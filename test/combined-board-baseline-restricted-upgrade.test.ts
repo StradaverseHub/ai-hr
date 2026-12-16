@@ -236,6 +236,16 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12860,version:'7',when:1795495009460,tag:'9460_spend_source_payroll_employer_once',breakpoints:true},
  // 15 Dec 2026 — Contract list: per-case permission check only for superior and PBP candidate cases (one function body).
  {idx:12870,version:'7',when:1795495009470,tag:'9470_contract_list_candidate_rows',breakpoints:true},
+ // 14 Dec 2026 (AI-native S6b, PROVISIONAL number) — the AI sensitivity mark (four type tables, derived backfill) and the strict-disclosure setting.
+ {idx:12900,version:'7',when:1795495009500,tag:'9500_ai_sensitive_type_mark',breakpoints:true},
+ // 14 Dec 2026 (AI-native rebuild S3, provisional 9510) — the AI change review record (three new tables and definers).
+ {idx:12910,version:'7',when:1795495009510,tag:'9510_ai_change_review',breakpoints:true},
+ // 15 Dec 2026 (AI-native rebuild S4, provisional 9520) — agents, agent mandates, agent runs and the acting session.
+ {idx:12920,version:'7',when:1795495009520,tag:'9520_ai_agent_runs',breakpoints:true},
+ // 15 Dec 2026 (AI-native follow-up, provisional 9530) — the AI control context's company scope checks each visible employment once.
+ {idx:12930,version:'7',when:1795495009530,tag:'9530_control_context_visible_check_once',breakpoints:true},
+ // 15 Dec 2026 (AI-native rebuild S7, provisional 9540, renumbered from 9530) — the run's goal, Today, ended-mandate triggers, one active agent mandate and agent_skill_planning.
+ {idx:12940,version:'7',when:1795495009540,tag:'9540_ai_agent_skill_runs',breakpoints:true},
  // 15 Dec 2026 (6b7f4edf rev 2) — Alliance Excel bank files: nullable bytes and media type on bank_payment_export, exactly-one content check.
  {idx:12960,version:'7',when:1795495009560,tag:'9560_bank_payment_export_bytes',breakpoints:true},
 ];

@@ -5,6 +5,8 @@ export const AI_FEATURES = [
   {id:'module_agent_evaluation',module:'assistant',kind:'feature',setting:null},
   {id:'personnel_import_mapping',module:'employees',kind:'feature',setting:null},
   {id:'module_agent_planning',module:'assistant',kind:'feature',setting:null},
+  // AI-native S7: the model planner of an agent skill run (agent_planner_step_v1). Its switch is its `feature:` policy row.
+  {id:'agent_skill_planning',module:'assistant',kind:'feature',setting:null},
   {id:'readiness_reminders',module:'notifications',kind:'agent',setting:'notifications.readiness_nudge_enabled'},
   {id:'claims_triage',module:'claims',kind:'agent',setting:'claims.input_triage_enabled'},
   // WP13 (R18): deterministic scheduled reminders under the agent principal. Listed so AI management can switch

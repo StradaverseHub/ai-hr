@@ -20,7 +20,156 @@ content (the column was NOT NULL) and no bytes or type, so every existing row pa
 only writer is the bank-file download in `localization/my/ocbc-payment.ts`. Covered by the table-level `SELECT, INSERT`
 grant of 0684 and its column-blind read and insert policies; no grant, policy, function or data change. DROP NOT NULL
 and ADD COLUMN without a default are catalogue-only; the check reads the small table once, under `lock_timeout = 5s`.
-This entry carries no deployment authority.
+Merged with main `44d4e51c7f` on 16 December 2026, after AI-native phase 0 was accepted on staging; that
+journal ends at `9540_ai_agent_skill_runs` (index `12940`), so 9560 still orders last. This entry carries no deployment authority.
+
+# AI-native S7: one Leave skill end to end (provisional), 15 December 2026
+
+Provisional `9540_ai_agent_skill_runs`, journal index `12940`, timestamp `1795495009540`, renumbered from 9530 because PR
+510's `9530_control_context_visible_check_once` took 9530. SQL written in the S7 build (SHA-256
+`4f7136559fcdff39183e8a5da86258f7ca51268abed68878f9a85ac418ab272a`; changes until it is applied anywhere, and again if renumbered).
+Reserved provisionally for branch `claude/ai-native-s7-db` (built from `claude/ai-native-s7` at `168b58b5e1` and merged
+with it at `dcc5b11514`, whose journal ends at `9530_control_context_visible_check_once`, index `12930`). It must stay
+above 9530; never at 9700 or above. Renumber it above whatever has landed at integration, under the owner's decision of
+8 December 2026 recorded in the 8690 entry. Competing reservations: `9500_ai_sensitive_type_mark` (S6b),
+`9510_ai_change_review` (S3), `9520_ai_agent_runs` (S4) and `9530_control_context_visible_check_once` (PR 510), all
+already in this branch's journal and ordered before 9540. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner.
+
+Content (the S7 addendum of `docs/adr/2026-12-14-ai-native-rebuild.md`, section 4 with section 14's review revisions 2,
+5 and 6): the `bulk_job_kind` row `ai_agent_run`; new table `app.ai_agent_run_goal` (row security enabled and forced,
+`REVOKE ALL` from `PUBLIC` and `ai_hr_app`, one definer policy) with its put and read definers and a retention trigger
+on `app.ai_agent_run`; the Today reader `app.ai_agent_run_today` (open runs first, newest first, then those finished in
+the last 3 days, most recently finished first) with partial indexes of a grantor's open runs, `ai_agent_run_grantor_open`,
+and finished runs, `ai_agent_run_grantor_finished`; the agent list `app.ai_agent_list` (any signed-in person of the
+tenant with a current principal, not an acting session); AFTER UPDATE triggers on `public.teras_mandate` (revoked agent
+mandates) and `app.ai_agent` (retired agents) that end open runs waiting on no ended card refused `mandate_ended` and
+close their prepared cards with no decider (a woken run is left to the resume tick), and the owner-only resume-tick
+statement `app.ai_agent_run_close_ended` for expiry, the agent job type switched off and the stop switch, driven from
+those causes (it returns what each ended run's outcome summary needs), with a partial index of open runs by tenant and
+mandate (`ai_agent_run_open`), a partial index of unrevoked agent-skill mandates by expiry on `public.teras_mandate`
+(`teras_mandate_agent_skill_expiry`) read from a durable watermark, new one-row table `app.ai_agent_run_expiry_sweep`
+(row security enabled and forced, `REVOKE ALL` from `PUBLIC` and `ai_hr_app`, owner-session read and move policies),
+and an owner-session read policy on `app.ai_agent_run`; `app.ai_agent_run_finish` and `app.ai_agent_run_cancel`
+restated from 9520 (a run about to wait whose mandate or agent ended during its step ends refused `mandate_ended` with
+its card closed; a stop of a run waiting on a committed card completes it); older duplicate agent mandates revoked, a partial unique index for one active mandate per grantor and agent, and
+`app.ai_agent_mandate_grant` restated to revoke the previous one; and the AI feature `agent_skill_planning`, restating
+`_ai_control_context_for_purpose`, `ai_control_policy_guard`, `_ai_spend_policy_context`, `_ai_optional_root_allowed`
+and `ai_spend_budget_save` from their latest bodies with that one addition. The name has the word `ai`, so the release
+coordinator regenerates the agent source manifest. This entry carries no deployment authority.
+
+# AI-native follow-up: the AI control context checks each visible employment once (provisional), 15 December 2026
+
+Provisional `9530_control_context_visible_check_once`, journal index `12930`, timestamp `1795495009530`, SQL SHA-256
+`8b896b22458d8376e3fb86ac612a249d82fba7298372d44081d6c16d2d12c8bf` (changes until it is applied anywhere, and again if renumbered). Reserved provisionally,
+pending the release coordinator's confirmation, for branch `claude/ai-native-admission-fix` (cut from
+`claude/ai-native-phase0` at `00f38ed4b9` and fast-forwarded to `cd7c9a3495`, whose journal ends at `9520_ai_agent_runs`,
+index `12920`). It must stay above 9520; never at 9700 or above. Renumber it above whatever has landed at integration,
+under the owner's decision of 8 December 2026 recorded in the 8690 entry. Competing reservations: 9500, 9510 and 9520,
+all merged into `claude/ai-native-phase0` and ordered before 9530. Admission must recheck both installations'
+watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Content: `app._ai_control_context_policy_facts(text,boolean,boolean)` (4338) replaced in place, refused unless its owner,
+invoker security, volatility, private execute grant and body (md5 `45d741e359e91bceb65be88e8b2ad18e`) are 4338's. The one
+change moves `app.can_see_employment` into the materialized set of navigation-visible employments, on that set's own id,
+so the check runs once per visible employment in every plan; a connection's cached generic plan built for an
+administrator had applied it to every employment of the tenant on each later call (about 1.4 s per employee call on the
+71-company scale fixture, three or four calls per model admission under the tenant's ai-control lock). Same companies,
+signature, volatility, search_path, owner and privileges; no table, policy, grant, index or data change; no Access
+configuration lock. The name has no `ai`, `agent`, `assistant` or `specialist` word, so the file is outside the agent
+source scope (`scripts/ai-agent-source-scope.mjs`) and the agent source manifest is not regenerated; if the coordinator
+wants it inside that scope, renaming it with such a word requires the manifest to be regenerated. This entry carries no
+deployment authority.
+
+# AI-native S4: multi-step runner and agent identity (provisional), 15 December 2026
+
+Provisional `9520_ai_agent_runs`, journal index `12920`, timestamp `1795495009520`. SQL written in the S4 build (SHA-256
+`ce20b74900f36b6a1e44af41b6b40e56e08c8c9a07520e7485dfaa0ee29dfae9` since the main sync of 15 December 2026, before 9520 was applied anywhere; `7c1efff9…3ac6a` before; changes until it
+is applied anywhere, and again if renumbered).
+Reserved provisionally for branch `claude/ai-native-s4-runner` (built from `claude/ai-native-phase0` at `d862e06f62`,
+whose journal ends at `9510_ai_change_review`, index `12910`). It must stay above 9510; never at 9700 or above.
+Renumber it above whatever has landed at integration, under the owner's decision of 8 December 2026 recorded in the 8690
+entry. Competing reservation: S6b's `9500_ai_sensitive_type_mark` (index `12900`), merged into `claude/ai-native-phase0`
+at `a42dd6622d` and so into this branch; 9500 and 9510 order before 9520. Admission
+must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner.
+
+Content (the S4 addendum of `docs/adr/2026-12-14-ai-native-rebuild.md`, with its "Build adjustments"): new tables
+`app.ai_agent`, `app.ai_agent_run`, `app.ai_agent_run_step` and `app.ai_agent_release_gate` (one row, `do_it_enabled`
+false, owner only), each with row security enabled and forced and `REVOKE ALL` from `PUBLIC` and `ai_hr_app`; nullable
+`agent_id`, `company_ids` and `contracts` on `public.teras_mandate` with the `agent_skill` job type in its CHECK and the
+enablement table's, and two defaulted caps on the enablement table; owner-only definers (agents, the agent-mandate
+grant, run admission, claim, plan, step begin, step record, finish, settle, resume, readers, erasure, and five acting
+record definers on `app.ai_change_review`, with two partial indexes there); triggers on `domain_event` (attribution),
+`app.assistant_own_leave_review` and nine control tables (refuse an acting session), decided-state guards on 17 decision
+tables, and the resume trigger on `app.ai_change_review` with a retention-session policy on `app.ai_agent_run`; three
+additive RESTRICTIVE policies. No `bulk_job_kind` row (S7 adds the kind with its handler and lane). The name has the
+word `ai`, so the release coordinator regenerates the agent source manifest. This entry carries no deployment authority.
+Main sync, 15 December 2026 (branch `claude/ai-native-phase0-main-sync`, merging main `b5100c5f57`, whose journal ends at
+`9210_perkeso_first_registered`, index `12610`): 9520 now also guards the tables main added that look like a decision,
+edited in place because 9520 is applied nowhere: `reward_access_carryover` (9010), `reward_budget_sharing`,
+`reward_budget_transfer` and `reward_budget_transfer_event` (9110) refuse any write while acting; the leave type priority
+rules `leave_approval_rule` and `leave_approval_rule_cutover` (8990) and `reward_access_review` (9010) are person-only.
+8970's `leave_approval_cc_delivery` is listed as not a decision in `test/agent-run-acting.test.ts`. No main migration
+below 9500 changes an object that 9500 to 9530 guard or replace.
+
+# AI-native S6b: the sensitive type mark and the strict disclosure setting (PROVISIONAL), 14 December 2026
+
+PROVISIONAL reservation, confirmed by the release coordinator on 14 December 2026: `9500_ai_sensitive_type_mark`,
+journal index `12900`, timestamp `1795495009500`, SQL SHA-256
+`4031e259b9dea37261492bb5f3f76dceb2a01bed776798a46695b0c3e588e872` (since 15 December 2026, when the S6b follow-up corrected two
+comments, the index build's lock and the strictness reader's name, before 9500 was applied anywhere; the hashes before
+were `a362930f…0bff5` and `4155dbc1…7f75`), on branch
+`claude/ai-native-s6b-sensitive-mark` (base `claude/ai-native-phase0`, whose journal then ended at
+`8940_account_access_reasons`, index `12340`), merged into `claude/ai-native-phase0` on 15 December 2026. Under the owner's decision of
+8 December 2026 recorded in the 8690 entry it is renumbered above whatever has landed when it is integrated; it never takes
+9700 or above. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner.
+
+Decision: docs/adr/2026-12-14-ai-native-rebuild.md, "Data sent to a model", gaps 2 and 3, with the coordinator's rulings
+of 14 December 2026. One NOT NULL boolean `ai_sensitive` on `leave_type`, `claim_type`, `claim_item` and `pay_component`
+(added with a constant default, so no table rewrite), backfilled once for existing rows: true exactly when a name the
+application shows for the type (a leave type's name and localized names, a claim type's or item's name, a pay item's
+name and payslip label) matches the word list in `core/harness/disclosure.ts` as it stood on 14 December 2026, case-folded
+for ASCII letters only. The default then becomes true, so a type an administrator or an import creates afterwards starts
+sensitive; the product's own standard types are marked in application code by the same frozen rule
+(`core/ai-sensitive-names.ts`). `leave_type`'s 0925 rule-version trigger is replaced in place (CREATE OR REPLACE: same name, function and
+argument, so the same firing order) with a WHEN condition that skips it when only `ai_sensitive` (or a column the function already ignores)
+changed; every update that leaves `ai_sensitive` alone behaves exactly as before, and the backfill moves no rule version.
+The migration refuses to run unless the trigger's definition is exactly 0925's and `app.teras_bump_version()`'s body is
+exactly 0924's (md5 `20c706b8b3a32536341edf558e1d81e9`), or if row security is forced on any of the four tables. One new
+table `app.ai_disclosure_setting` keyed `(tenant_id, company_id)` (one row per company that was ever set; no row means
+off; row security on, no policy, no application grant; foreign keys to `tenant` and `app_user`, and deliberately none to
+`company`: the setter accepts only a company of the caller's tenant and the reader ignores a row whose company is gone).
+Two definers executable by `ai_hr_app`: `app.ai_strict_disclosure_companies(uuid[])` (the strict companies of the
+caller's tenant among those given, all of them for NULL) and `app.ai_strict_disclosure_set(uuid,boolean)` (a current
+group administrator acting as a person, never an agent; inserts the row with ON CONFLICT DO NOTHING, locks and reads it,
+updates it only if it differs, and returns the value it found). No policy, existing grant, index or other data change;
+no Access configuration lock (the four ADD COLUMNs hold their tables' ACCESS EXCLUSIVE locks until commit, briefly, as
+before). This entry carries no deployment authority.
+Competing reservation since 15 December 2026: `9510_ai_change_review` (index `12910`, timestamp `1795495009510`, AI-native
+S3), merged into `claude/ai-native-phase0` and so into this branch; 9500 orders before it. If 9510 is applied anywhere
+first, 9500 must be renumbered above it rather than left with the lower timestamp.
+
+# AI-native S3: checkpoint and one change path (provisional), 14 December 2026
+
+Provisional `9510_ai_change_review`, journal index `12910`, timestamp `1795495009510`. SQL written in S3a part 1; S4's
+S3 changes 1 to 3 and 7 to 8 and the S3 re-review notes were folded into it in place before it was applied anywhere (SHA-256
+`43625a472fe6fd31d8bda4e2c4373c0cd677c42e37ab64a99578774fd21bf884`; changes until it is applied anywhere, and again if renumbered).
+Reserved provisionally for branch `claude/ai-native-s3-checkpoint` (built from `claude/ai-native-phase0` at
+`e6cece5dc0`, whose journal ends at `8940_account_access_reasons`, index `12340`). Renumber it above whatever has landed
+at integration, under the owner's decision of 8 December 2026 recorded in the 8690 entry. Competing reservation: the
+S6b worktree holds an uncommitted `9500_ai_sensitive_type_mark` at index `12900`. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Planned content (design in the S3 addendum of `docs/adr/2026-12-14-ai-native-rebuild.md`): three new tables,
+`app.ai_change_review`, `app.ai_change_review_pending` (sealed input, deleted at the terminal state) and
+`app.ai_change_review_approver`, each with row security enabled and forced, a tenant policy, `REVOKE ALL` from `PUBLIC`
+and `ai_hr_app`, and access only through owner-only definers executable by `ai_hr_app`. One restatement of
+`app.assistant_action_outcome_summary` (0674) with a second arm over the new record, guarded by the current body's hash.
+One erasure definer. No existing table, column, policy, grant or data change. The name has the word `ai`, so the file
+is in the agent source scope and the release coordinator regenerates the agent source manifest. This entry carries no
+deployment authority.
 
 # Contract list: per-case permission check only for superior and PBP candidate cases, 15 December 2026
 

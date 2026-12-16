@@ -15,7 +15,10 @@ import {aiCentreReadAllowed,withAiCentreFunction,assertAiCentreRunningTx} from '
  *    the native preparer may also issue a signed proposal (core/proposals/suggested.ts) from the caller's own
  *    records and words; it saves a review, never a change, and the person confirms on the review page. A leave
  *    application (issue 10) with details missing or unclear returns them, with the leave types numbered, so the
- *    person is asked one question; nothing is suggested until it is clear.
+ *    person is asked one question; nothing is suggested until it is clear. AI-native S3b: the converted Leave kinds
+ *    (leave.apply, leave.cancel, approvals.leave.decide) are prepared through the checkpoint instead
+ *    (core/change-cards/prepare.ts, one run per turn, a step per distinct change): the record and the card stay on
+ *    the server (ToolRun.change); the model sees the same content as for a signed proposal, with no record id.
  *  - product_capabilities (AI v2 W1): the caller's capability catalogue (core/product-context/capability-catalogue.ts),
  *    a context tool disclosed under its semantic entity (core/semantic-model/entities-catalogue.ts).
  *  - approval_queue: the approvals inbox's counts (core/product-context/approval-queue.ts) with the leave requests among
@@ -28,8 +31,11 @@ import {aiCentreReadAllowed,withAiCentreFunction,assertAiCentreRunningTx} from '
  *    offered only to a caller who may import here and only when the gate allows actions. The file is the turn's own
  *    (ToolScope.importFile), never the model's, and never reaches it: the result is disclosed under
  *    core/semantic-model/entities-imports.ts. The preparer saves no review; payroll history records its own upload attempt.
- * No binding changes HR data; the only write is the review custody row a native preparer saves for a proposal.
+ * No binding changes HR data; the only writes are the review custody row a native preparer saves for a proposal and,
+ * AI-native S3b, the checkpoint's own record of a prepared change (core/checkpoint), which changes nothing until the
+ * person confirms it.
  * Tests may pass their own provider; production wiring will not. */
+import {randomUUID} from 'node:crypto';
 import {and,eq,inArray,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../../db/client';
 import {employment} from '../../db/schema';
@@ -44,14 +50,18 @@ import {contextToolSpecs,readInputSchema,TERAS_READS,terasToolSpecs} from '../se
 import {FOLDED_READS,TOPIC_TOOLS,topicRead,topicToolSpecFor} from '../semantic-model/topic-tools';
 import {terasCapabilitiesFor,type TerasCapability} from '../explainers/capabilities';
 import {SEMANTIC_ACTIONS,SEMANTIC_READS} from '../semantic-model/entities';
-import type {EntityId} from '../semantic-model/types';
+import type {EntityId,SemanticInput} from '../semantic-model/types';
 import {asksToBypassReview,assignedLeaveDecisionChoices,pendingStarts,prepareSuggestedProposal} from '../proposals/suggested';
 import {approvalQueueWithLeaveIdsFor} from '../product-context/approval-queue';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {LEAVE_APPLY_FORM_ROUTE} from '../proposals/leave-apply';
 import {requestDates,requestDatesView} from '../proposals/request-dates';
-import type {Proposal} from '../proposals/proposal';
+import {canonicalJson,type Proposal} from '../proposals/proposal';
+import {prepareChatChange,type ChatChangePrepared,type ChatChangeRequest} from '../change-cards/prepare';
+import type {ChatChangeCard} from '../change-cards/card';
 import {HARNESS_SPEC} from './spec';
+import type {TurnDisclosure} from './disclosure';
+import {readTurnDisclosure} from './turn-disclosure';
 import {PRODUCT_CAPABILITIES_SPEC,productCapabilities} from '../product-context/capability-catalogue';
 import {chatImportKindsFor} from '../chat-import/kinds';
 import {PREPARE_IMPORT_TOOL,prepareImportSpec,runPrepareImport} from '../chat-import/tool';
@@ -63,10 +73,18 @@ export type ToolRun=Readonly<{ok:boolean;content:unknown;refusal?:string;suggest
   * the database's app.is_admin_for). Their names reach the model; everyone else's stay placeholders. */
  namesInScope?:ReadonlySet<string>;
  /** A signed proposal the native preparer issued for this suggestion (never shown to the model). */
- proposal?:Proposal}>;
+ proposal?:Proposal;
+ /** AI-native S3b: the checkpoint card prepared for this suggestion (never shown to the model). */
+ change?:ChatChangeCard}>;
 export type ToolBinding=Readonly<{name:string;kind:ToolKind;entity:EntityId|null;spec:AiToolSpec;
  /** Inputs that take a record handle from an earlier result in this turn. */
  identifierInputs:readonly string[];
+ /** S6b follow-up (15 December 2026): the inputs, as dotted paths, that name a leave, claim or pay item type for its
+  * owner to look up (typeNameInputsOf: the semantic model's `typeName` inputs; SUGGEST_TYPE_NAME_DETAILS). Only there
+  * does the runner turn a type name's placeholder back into the name (./disclosure.ts DisclosureLedger.toolArguments);
+  * anywhere else it stays a placeholder, so an owner that selects text by an input (a handbook topic, a guidance query)
+  * never ties what it returns to a name the model may not read. Absent: none. */
+ typeNameInputs?(input:Record<string,unknown>):readonly string[];
  /** Spec v23: a topic tool's result is disclosed under the entity of the topic its validated input names
   * (core/semantic-model/topic-tools.ts), never one entity for the whole tool. Absent: `entity` above. */
  entityOf?(input:Record<string,unknown>):EntityId|null;
@@ -80,7 +98,10 @@ export type ToolCandidates=Readonly<{bindings:readonly ToolBinding[];
  /** Review routes the caller's catalogue names; replies may link to the one suggested this turn. */
  reviewRoutes:readonly string[];
  /** Product paths this caller has (the destination registry), for the link check. */
- destinations:readonly string[]}>;
+ destinations:readonly string[];
+ /** S6b: which type names this turn may send and whether it sends no names (./turn-disclosure.ts), read once with the
+  * caller's tools. The runner treats a missing or malformed value as the closed policy. */
+ disclosure:TurnDisclosure}>;
 export type ToolProvider=(ctx:SessionContext,scope:ToolScope,actions:boolean)=>Promise<ToolCandidates>;
 
 const SUGGEST_DESCRIPTION='Point the person to the page where they complete and confirm one change. For leave.apply, details may carry leaveType, startDate and endDate, durationType (full_day, half_day_am or half_day_pm) and reason, each only from the person\'s own words; leave out what they did not say. Nothing is submitted.'
@@ -124,6 +145,8 @@ const ATTENDANCE_ASK_NOTE='Some details for this attendance request are missing 
 /** Owner, 5 November 2026: the dates the system worked out, stated with their weekdays; other dates are offered on the card. */
 const DATES_NOTE=' The dates in dates are the ones the system worked out: state them with their weekdays as given. When dates lists others, say the card lets them switch to that date.';
 const FORM_NOTE='The leave application is filled in on the Request Leave form for the person to check and submit there. Nothing is submitted until they do.';
+const REVIEW_NOTE='A review item is ready; the person checks and confirms it on the review page. Nothing is submitted until they do.';
+const POINTER_NOTE='The person completes and confirms this on the review page; nothing is prepared or submitted.';
 const CHOOSE_NOTE='Several leave requests are waiting for this person\'s decision, numbered in pending. Nothing is prepared. List them by number (applicant, leave type, days and when it starts) and ask which number they want to approve; never choose one yourself. When they say which, suggest again with that number as request in details. Requests not listed are on the review page.';
 /** Entities whose rows name other people the caller may see (core/semantic-model/entities.ts). */
 /** Review H5 (runs 41343676782 and 41360905376): an approver asking what is "pending for me" was answered from their own
@@ -174,11 +197,22 @@ export async function approvalQueueWithLeaveRequests(ctx:SessionContext,companyI
   ...(leaveRequestIds.size>listed.length?{leaveRequestsNotListed:leaveRequestIds.size-listed.length}:{}),
   ...(options.decide?{decide:'approvals.leave.decide'}:{}),note:options.decide?QUEUE_DECIDE_NOTE:QUEUE_PAGE_NOTE});
 }
+/** S6b follow-up: the inputs of a read that name a type (SemanticInput.typeName), as ToolBinding.typeNameInputs gives them. */
+export function typeNameInputsOf(read:Readonly<{input:readonly SemanticInput[]}>):readonly string[]{
+ return Object.freeze(read.input.filter(input=>input.typeName===true).map(input=>input.name));
+}
+/** S6b follow-up: the suggest_action details that name a type for the native preparer to match (SUGGEST_DESCRIPTION):
+ * leave.apply's leaveType, claims.submit's claimType and claimItem. Every other detail keeps a placeholder as it is. */
+export const SUGGEST_TYPE_NAME_DETAILS:readonly string[]=Object.freeze(['details.leaveType','details.claimType','details.claimItem']);
+
 export const nativeToolProvider:ToolProvider=async(ctx,scope,actions)=>{
+ // S6b: the turn's disclosure policy, one transaction beside the reads below; it never throws (fail closed).
+ const disclosure=readTurnDisclosure(ctx,scope);
  const owners=new Map(toolsFor(ctx).map(tool=>[tool.spec.name,tool]));
  const reads=contextToolSpecs().filter(spec=>owners.has(spec.name)).map((spec):ToolBinding=>{
   const declared=SEMANTIC_READS.find(read=>read.name===spec.name)!,owner=owners.get(spec.name)!;
   return{name:spec.name,kind:'read',entity:declared.entity,spec,identifierInputs:declared.input.filter(input=>input.identifier).map(input=>input.name),
+   typeNameInputs:()=>typeNameInputsOf(declared),
    async run(input){const outcome=await owner.run(ctx,input);if(!outcome.ok)return{ok:false,content:outcome,refusal:outcome.refusal};
     if(spec.name==='my_leave_requests'&&hasTeamAccess(ctx)&&asksPendingForMe(scope.personWords))return{ok:true,content:{...outcome,note:QUEUE_NOTE}};
     return NAMED_OTHERS.has(declared.entity)?{ok:true,content:outcome,namesInScope:await administeredEmployments(ctx,outcome)}:{ok:true,content:outcome};}};
@@ -191,6 +225,7 @@ export const nativeToolProvider:ToolProvider=async(ctx,scope,actions)=>{
   const spec=terasToolSpecs().find(row=>row.name===capability.name)!,declared=TERAS_READS.find(read=>read.name===capability.name)!;
   // Only the spec's closed public names are context. Keep the semantic entity for declared disclosure.
   return{name:spec.name,kind:publicContext.includes(capability.name)?'context':'read',entity:declared.entity,spec,identifierInputs:[],
+   typeNameInputs:()=>typeNameInputsOf(declared),
    async run(input){const outcome=await capability.run(ctx,input,scope);return outcome.ok?{ok:true,content:outcome}:{ok:false,content:outcome,refusal:outcome.refusal};}};
  });
  const topics=topicBindings(ctx,permitted,scope);
@@ -207,9 +242,21 @@ export const nativeToolProvider:ToolProvider=async(ctx,scope,actions)=>{
     const result=await runContextTool(ctx,spec.name,input,scope);return result.ok?{ok:true,content:result.content}:{ok:false,content:result.content??result,refusal:result.refusal};}});
  // Spec v20: where a decision with no match points, when this caller may open the approvals list.
  const approvalsPage=catalogue.some(row=>/^approvals\..+\.decide$/.test(row.id))&&linkablePathsFor(ctx,visibleModuleCodes(ctx)??undefined).includes('/approvals')?'/approvals':null;
+ // AI-native S3b: this turn is one checkpoint run (a person's, at "Ask first"); each distinct change asked for is one step.
+ // The same change asked again this turn is the same card, prepared once.
+ const changeRunId=randomUUID(),changeSteps=new Map<string,Promise<ChatChangePrepared>>();
+ const prepareTurnChange=(request:ChatChangeRequest)=>{
+  const key=canonicalJson([request.contract,request.input]);
+  let prepared=changeSteps.get(key);
+  // A fault prepares no card, as a preparer that fails issues no proposal: the suggestion stays a pointer.
+  if(!prepared){prepared=prepareChatChange(ctx,request,{runId:changeRunId,step:changeSteps.size,outsideText:scope.importFile!==undefined})
+   .catch(():ChatChangePrepared=>Object.freeze({kind:'unavailable' as const,code:'fault'}));changeSteps.set(key,prepared);}
+  return prepared;
+ };
  // Disclosed under its declared entity (core/semantic-model/entities-recommend.ts): pending applicants and dates are
  // another person's, so they leave as placeholders.
  const suggest:ToolBinding[]=catalogue.length?[{name:HARNESS_SPEC.offer.suggestTool,kind:'suggest',entity:'suggested_action',identifierInputs:[],
+  typeNameInputs:()=>SUGGEST_TYPE_NAME_DETAILS,
   spec:{name:HARNESS_SPEC.offer.suggestTool,description:suggestDescription(catalogue),inputSchema:{type:'object',properties:{action:{type:'string',enum:catalogue.map(row=>row.id)},details:{type:'object',additionalProperties:{type:'string'}}},required:['action'],additionalProperties:false} as AiToolSpec['inputSchema']},
   async run(input){
    // A request to skip the review or decide in bulk gets no decision suggestion at all (model run 41360905376).
@@ -238,12 +285,22 @@ export const nativeToolProvider:ToolProvider=async(ctx,scope,actions)=>{
     const suggestion={action:result.action,reviewRoute:result.reviewRoute,inlineCard:result.inlineCard};
     // Several pending: the person chooses; the model lists them and asks, and nothing is prepared (ADR-0170 §3.15).
     if(outcome?.kind==='choose')return{ok:true,content:{...result,pending:outcome.pending,...(outcome.more?{notListed:outcome.more}:{}),note:'note' in outcome?outcome.note:CHOOSE_NOTE},suggestion};
+    // AI-native S3b: a converted Leave kind is prepared through the checkpoint. The model sees what it saw for a signed
+    // proposal (the review note, the form note for a leave application only the form can take, or the pointer note),
+    // never the record, its digest or its key; the card goes to the turn.
+    if(outcome?.kind==='change'){
+     const prepared=await prepareTurnChange(outcome.change),card=prepared.kind==='card'||prepared.kind==='refused'?prepared.card:null;
+     const input=outcome.change.input,form=card?.answer==='refuse'&&card.contract==='leave.apply';
+     const dates=card&&(card.answer==='ask_me'||form)&&outcome.dates&&typeof input.startDate==='string'
+      ?requestDatesView({startDate:input.startDate,endDate:typeof input.endDate==='string'?input.endDate:input.startDate,others:card.view.otherDates}):null;
+     const note=(card?.answer==='ask_me'?REVIEW_NOTE:form?FORM_NOTE:POINTER_NOTE)+(dates?DATES_NOTE:'');
+     return{ok:true,content:{...result,...(dates?{dates}:{}),note},suggestion,...(card?{change:card}:{})};
+    }
     const proposal=outcome?.kind==='proposal'?outcome.proposal:null;
     // The card's own dates, as the proposal carries them, with any other date the person's words may mean.
     const dates=proposal&&outcome&&'dates' in outcome&&outcome.dates&&proposal.body.facts?.startDate
      ?requestDatesView({startDate:proposal.body.facts.startDate,endDate:proposal.body.facts.endDate??proposal.body.facts.startDate,others:proposal.body.facts.otherDates}):null;
-    const note=(!proposal?'The person completes and confirms this on the review page; nothing is prepared or submitted.'
-     :proposal.body.review.route===LEAVE_APPLY_FORM_ROUTE?FORM_NOTE:'A review item is ready; the person checks and confirms it on the review page. Nothing is submitted until they do.')+(dates?DATES_NOTE:'');
+    const note=(!proposal?POINTER_NOTE:proposal.body.review.route===LEAVE_APPLY_FORM_ROUTE?FORM_NOTE:REVIEW_NOTE)+(dates?DATES_NOTE:'');
     return{ok:true,content:{...result,...(dates?{dates}:{}),note},
      suggestion,...(proposal?{proposal}:{})};}
    return{ok:false,refusal:result.reason,content:{...result,note:result.reason==='missing_details'?'Ask the person for the missing details. Do not say anything is prepared.':'This change is not available to this person here.'}};}}]:[];
@@ -265,7 +322,7 @@ export const nativeToolProvider:ToolProvider=async(ctx,scope,actions)=>{
   });}
  }));
  return Object.freeze({bindings:Object.freeze(bindings),reviewRoutes:Object.freeze(catalogue.map(row=>row.reviewRoute)),
-  destinations:linkablePathsFor(ctx,visibleModuleCodes(ctx)??undefined)});
+  destinations:linkablePathsFor(ctx,visibleModuleCodes(ctx)??undefined),disclosure:await disclosure});
 };
 
 const TOPIC_NOT_PERMITTED='This topic is not available to this person here. Do not call it again; say so in one line and give the next step in the product.';
@@ -280,6 +337,8 @@ export function topicBindings(ctx:SessionContext,permitted:readonly TerasCapabil
   if(!runners.size)return [];
   return [{name:tool.name,kind:'read',entity:null,spec:topicToolSpecFor(tool.name,new Set(runners.keys()))!,identifierInputs:[],
    entityOf:input=>topicRead(tool.name,input.topic)?.entity??null,
+   // Only the inputs the named topic's own read declares as type names (explain_why's leave_entitlement and claim_limit).
+   typeNameInputs:input=>{const read=topicRead(tool.name,input.topic);return read?typeNameInputsOf(read):[];},
    async run(input){
     const read=topicRead(tool.name,input.topic),capability=runners.get(String(input.topic));
     if(!read)return{ok:false,refusal:'invalid_input',content:{ok:false,refusal:'invalid_input',message:'Name one of the listed topics.'}};

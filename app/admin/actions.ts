@@ -2300,12 +2300,16 @@ export async function updateLeaveTypeAction(fd: FormData) {
         }
       : { employeeCancelApproved: false };
   const leaveTypeId = String(fd.get('id'));
+  // AI-native S6b: "Keep this type's name from the AI" posts its own `aiSensitivity=1` marker, so an unticked box is
+  // a real choice and any other sub-form leaves the mark untouched (tri-state).
+  const aiSensitiveFields = fd.get('aiSensitivity') === '1' ? { aiSensitive: fd.get('aiSensitive') === 'on' } : {};
   try {
     await updateLeaveType(s, {
       id: leaveTypeId,
       a2cInBackground: true,
       name: String(fd.get('name') ?? '').trim(),
       ...identityFields,
+      ...aiSensitiveFields,
       eligibility,
       probationEligibility,
       durations,

@@ -147,8 +147,25 @@ export const HARNESS_SPEC=freeze({
   * (core/semantic-model/entities-attendance-on-behalf.ts: managers and administrators holding the on-behalf permission
   * key, read only, no new tool). No instruction line is added, as for v29.
   * 31: three literal public page-guidance topics for Offboarding requisitions, document signing and Payroll history records;
-  * administrator/module gates, unchanged disclosure fields, no business records and no new standalone tool or action. */
- version:31,
+  * administrator/module gates, unchanged disclosure fields, no business records and no new standalone tool or action.
+  * 32: AI-native S6a (owner decision, 14 December 2026; ADR-0169 addendum of that date): names in the person's own
+  * words leave as text placeholders. The new typedNames section below is the whole change: no instruction line, gate
+  * pattern, budget, offer or disclosure class differs from v31.
+  * 33: AI-native S6b part B (owner decision, 14 December 2026; ADR-0169 addendum of that date): each turn reads its
+  * disclosure policy once. A type's name leaves only when no type marked sensitive shows it (the type's own mark, no
+  * word list), and a strict turn (its chat's company, or a strict company the caller administers, is set to send no
+  * names) sends no person's or type's name. The person's notice under the reply is a translated messages key, not part
+  * of this spec. The new disclosurePolicy section below is the whole change: no instruction line, gate pattern,
+  * budget, offer, disclosure class or typedNames entry differs from v32. Amended in place before any release, after the
+  * S6b follow-up review of 15 December 2026 (disclosurePolicy rule 2): while any company of the tenant is strict, no
+  * turn releases a type name; a chat company that is not well formed is a failed read, not a strict one; and a type
+  * name's placeholder handed back in a tool call goes back to the name only in an input declared as a type name.
+  * 34: AI-native S5 (design accepted as the working plan, 14 December 2026; owner decisions (a) to (e) with the combined
+  * review; ADR 2026-12-14-ai-native-rebuild, S5 addendum): the reply streams. The words of the final answer reach the
+  * person as they pass the release rule (core/harness/stream-release.ts), and progress lines are keys the browser
+  * translates. The new stream section below is the whole change: no instruction line, gate pattern, budget, offer,
+  * disclosure class, typedNames or disclosurePolicy entry differs from v33, and the model is sent exactly what it was. */
+ version:34,
  /** The pre-read gate's pattern revision (lib/product-context/request-gate.ts). The gate is code outside this
   * spec, so a pattern change raises this and the spec version, and the trace's spec version names both. 2: step 3
   * sensitive topics, harms rule and named-possessive statutory records (step 4's run 41308136839). 3: review B2 and
@@ -356,6 +373,80 @@ export const HARNESS_SPEC=freeze({
   /** Task memory is advisory context for the model, never HR truth; it is re-authorised every turn. */
   maxCompletedReads:20,maxOpenProposals:5,maxGoalChars:300,
  },
+ /** v32, AI-native S6a: names in the person's own words leave as text placeholders (core/harness/typed-names.ts), in the
+  * question, the kept history and the task memory; a name found there keeps its placeholder in what a tool returns, and
+  * the reply restores it for the person who typed it. The step reads text only: no session, no record, no directory, so
+  * it replaces the same words for every caller and cannot tell anyone whether a person exists. The pre-read gate still
+  * runs first, on the words as typed, and is unchanged. */
+ typedNames:{
+  /** The revision of the rule and word lists in core/harness/typed-names.ts; a change there raises this and the spec version. */
+  rule:1,
+  /** The ledger source of a typed name. Never a tool's name, so the person who typed a name always gets it back. */
+  source:'@person-words',
+  /** Characters the step reads in one turn: the question, the kept history and the memory. Over it the turn fails closed. */
+  maxChars:200_000,
+  /** Milliseconds the step may take in one turn, and again on one tool result. Its work grows with the text and not
+   * with the number of names, so this is a ceiling it should never meet; past it the turn fails closed. */
+  maxMillis:2_000,
+  /** Joins the system text only on a turn where a typed name was replaced. */
+  note:'A placeholder such as {{T1}} in the person\'s own words, in the conversation goal or in an earlier turn stands for a name they typed; the name itself was not sent to you. Write the same placeholder wherever you refer to that person, and pass it unchanged where a tool asks for a name. Never guess who it is, and never say whether such a person exists or works here unless a tool result shows it.',
+  /** The whole reply when the step cannot vouch for its output: no model call is made. English, as every fixed reply. */
+  failureReply:'I could not prepare that message safely just now, so nothing was sent. Please try again in a moment, or open the page in the product where this is shown.',
+  /** The model-side history row of such a turn, in place of the words that were not sent. */
+  unsentQuestion:'[The person\'s message could not be prepared safely; it was not sent.]',
+ },
+ /** v33, AI-native S6b part B: what one turn may send of type names and of people's names, read once at its start
+  * (core/harness/turn-disclosure.ts) and applied by the disclosure step (core/harness/disclosure.ts) to every tool
+  * result. A field the semantic model screens as a leave type, claim type, claim item or pay item name sends a name
+  * only when no type of the tenant marked sensitive shows it; any other value, a name the read did not return included,
+  * leaves as a text placeholder, the same one for that name throughout the turn. A strict turn (its chat's company, or
+  * a strict company the caller administers by app.is_admin_for, is set to send no names) releases no type name and
+  * sends no name field at all, in the administered scope or not; names the person typed are placeholders already
+  * (typedNames). A read that fails counts as strict and releases no type name. Rule 2 (the S6b follow-up, 15 December
+  * 2026): while any company of the tenant is strict, no turn releases a type name, strict or not, because a turn reads
+  * records of companies other than its chat's (who is away, a delegated decision, the person's other employments); a
+  * chat company id that is not well formed is a failed read; and a type name's placeholder the model hands back reaches
+  * a tool's owner as the name only in an input the tool declares as a type name. */
+ disclosurePolicy:{
+  /** The revision of the rule in those two files; a change there raises this and the spec version. 2: the S6b
+   * follow-up, amended into v33 before any release (tenantStrictTypeNames, typeNameArguments, a malformed chat company
+   * as a failed read). */
+  rule:2,
+  /** What decides whether a type's name may be sent: the type's own sensitive mark (core/ai-sensitivity.ts). */
+  typeNames:'ai_sensitive_mark',
+  /** Distinct type names one turn reads (core/ai-sensitivity.ts AI_TYPE_NAMES_MAX); past it the read counts as failed. */
+  maxTypeNames:20_000,
+  /** A failed or malformed read: the turn is strict and no type name is released. */
+  onReadFailure:'strict_no_type_names',
+  /** Which companies make a turn strict: its chat's company, and any company the caller administers (app.is_admin_for). */
+  strictScope:'chat_company_or_administered',
+  /** A strict turn releases no type name, whatever its mark. */
+  strictTypeNames:'none',
+  /** Rule 2: while any company of the tenant is strict, no turn of the tenant releases a type name; people's names
+   * keep strictScope. */
+  tenantStrictTypeNames:'none',
+  /** Rule 2: where a type name's placeholder in a tool call's arguments goes back to the name: only in the inputs the
+   * tool declares as type names (core/harness/tools.ts ToolBinding.typeNameInputs); anywhere else it stays. */
+  typeNameArguments:'declared_inputs',
+  /** Joins the system text on a strict turn. */
+  strictNote:'No name is sent to you in this turn: every person\'s name, in the person\'s words or in what a tool returns, and every leave, claim or pay item type\'s name a tool returns is a placeholder such as {{T1}}. Write the same placeholder wherever you refer to that name, and never ask for or guess it.',
+ },
+ /** v34, AI-native S5: a streamed turn. Only the reply field of the final answer streams; each piece is released by the
+  * rule in core/harness/stream-release.ts (whole sentences, a held identifier run, the identifier screen over all the
+  * text so far, the reply checks in this turn's context, placeholders restored) and the whole reply is judged at the end
+  * as before. Text already shown that the accepted reply does not start with is withdrawn. Nothing here is sent to the
+  * model. */
+ stream:{
+  /** The revision of the release rule in core/harness/stream-release.ts; a change there raises this and the spec version. */
+  rule:1,
+  /** A streamed call is aborted when its first token takes longer than this after the request is sent, or when no chunk
+   * arrives for idleMs. Both sit inside budgets.callTimeoutMs. */
+  firstTokenMs:15_000,idleMs:20_000,
+  /** Progress lines, as keys from this closed list (aiCentre.conversation.progress.<key>), never text: `start` when the
+   * turn starts, before admission or any model call; one key per kind of tool when an offered tool runs; `final` when
+   * the model starts writing its final answer. A refused call shows no line. */
+  progress:{start:'reading',final:'writing',tools:{read:'looking_up',context:'checking',suggest:'preparing'}},
+ },
 } as const);
 export type HarnessSpec=typeof HARNESS_SPEC;
 export type ReplyCheckName=HarnessSpec['replyChecks']['order'][number];
@@ -404,6 +495,12 @@ export const HARNESS_SPEC_DIGESTS:Readonly<Record<number,string>>=Object.freeze(
  30:'750548d4761d28330d642919378c22a944532c8781d59784b5aa8e52c62942bd',
  // Literal public page guidance, administrator/module gated, no new data or action.
  31:'72e606d0853616c03d0c406fa0c8478996caa31de90c571ee32103758d308246',
+ // AI-native S6a: the typedNames section (names in the person's own words leave as text placeholders).
+ 32:'d0e596b148e39b7bb35bba5bddac101a34fe8073fa90da402256be1502f1bfb7',
+ // AI-native S6b part B: the disclosurePolicy section (type names by each type's sensitive mark; strict sends no names).
+ 33:'6d63cc3560e82a360a998147f4efa93b71bc399c3b283cee44b349561674c1b5',
+ // AI-native S5: the stream section (streamed call limits, the release rule's revision and the progress keys).
+ 34:'87fff822db692f71b18d91ba33146d94dd9778f1440e538ea7c72337e3d36fda',
 });
 
 /** Parallel v24 deployed before the histories converged. Its number also identifies main's payroll-learning spec. */

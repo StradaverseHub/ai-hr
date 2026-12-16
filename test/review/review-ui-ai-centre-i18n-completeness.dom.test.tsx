@@ -43,14 +43,18 @@ const HARDENING = ['aiCentre.payrollCycle.groups.member'];
 const PHASE2 = [...ARGUMENTS_ONLY, ...BODIES, ...HANDBOOK, ...QUALITY, ...HARDENING];
 // AI-native batch (Exceptions grouped): SKBBK (Lindung 24 Jam) is the scheme's own name in every language.
 const SKBBK = 'aiCentre.exceptions.grouped.component.skbbk';
-const SAME_AS_ENGLISH_ALLOWED: Readonly<Record<string, readonly string[]>> = { ms: ['aiCentre.how.layers.model', LOOP_STEP, 'aiCentre.loops.cases.columns.status', ...PHASE2,
+// AI-native S3b: the chat's leave change card title is only its arguments ("{leaveType}, {dates}"), the same in every
+// language that writes a Latin comma.
+const CARD_TITLE = 'aiCentre.conversation.change.titles.apply';
+const SAME_AS_ENGLISH_ALLOWED: Readonly<Record<string, readonly string[]>> = { ms: ['aiCentre.how.layers.model', LOOP_STEP, CARD_TITLE, 'aiCentre.loops.cases.columns.status', ...PHASE2,
   'aiCentre.autonomy.actions.columns.status', 'aiCentre.payrollCycle.salaryPage.columns.status', 'aiCentre.payrollCycle.runType.bonus', 'aiCentre.payrollCycle.byCompany.columns.audit',
   'aiCentre.quality.gaps.status',
   // AI-native batch (Exceptions grouped): Malay writes Bonus and Zakat as English does.
   'aiCentre.exceptions.grouped.component.bonus', 'aiCentre.exceptions.grouped.component.zakat', SKBBK],
   zh: [LOOP_STEP, ...PHASE2],
   // AI-native batch (Exceptions grouped): Vietnamese keeps Zakat as the loanword.
-  vi: [LOOP_STEP, ...PHASE2, 'aiCentre.exceptions.grouped.component.zakat', SKBBK], ta: [LOOP_STEP, ...PHASE2, SKBBK], th: [LOOP_STEP, ...PHASE2, SKBBK] };
+  vi: [LOOP_STEP, CARD_TITLE, ...PHASE2, 'aiCentre.exceptions.grouped.component.zakat', SKBBK], ta: [LOOP_STEP, CARD_TITLE, ...PHASE2, SKBBK],
+  th: [LOOP_STEP, CARD_TITLE, ...PHASE2, SKBBK] };
 
 function flat(d: Dict, prefix = ''): Record<string, string> {
   const out: Record<string, string> = {};
@@ -158,7 +162,9 @@ describe('AI centre catalogue completeness', () => {
       minimum: 3, present: 2,
       // Board f9b437f4: the entry age estimated from the Group Join Date when no PERKESO registration date is recorded
       // (aiCentre.exceptions.grouped.detail.socsoEntryDateEstimated.category1 and category2).
-      age: 52 };
+      age: 52,
+      // AI-native S3b: the dates a leave change card names (aiCentre.conversation.change.titles.*).
+      dates: 'Thu, Nov 5 to Fri, Nov 6' };
     for (const key of Object.keys(flat(messages))) t(key as never, values as never);
     expect(errors).toEqual([]);
   });

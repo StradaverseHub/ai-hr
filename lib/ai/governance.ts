@@ -3,7 +3,9 @@ import { AiGatewayError, type AiUsage, type AiRunObservation, type ResolvedAiCon
 import { readOpenRouterOptions } from './providers/openrouter-configuration';
 import { readGatewayOptions } from './providers/gateway-options';
 export type AiOperation='draft'|'conversation'|'image'|'probe';
-export type AiAdmission={operation:AiOperation;reservedTokens:number;inputDigest?:string};
+/** `delivery:'stream'` (AI-native S5, conversation only): the admitted exchange is delivered as a stream. A reviewed
+ *  spend carrier must be reviewed for that delivery (lib/ai/providers/openrouter-fixed-metered-carrier.ts). */
+export type AiAdmission={operation:AiOperation;reservedTokens:number;inputDigest?:string;delivery?:'stream'};
 export type AiGovernance={run<T>(request:AiAdmission,call:(record:(usage:AiUsage)=>void,observe?:(observation:AiRunObservation)=>void)=>Promise<T>,configuration?:ResolvedAiConfig):Promise<T>};
 declare const probeBrand:unique symbol;
 /** Operational connection checks only: no workload prompt, model turn or allowance bypass. */

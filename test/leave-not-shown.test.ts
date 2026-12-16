@@ -23,8 +23,10 @@ beforeEach(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-not-shown-passphra
 type Row=Record<string,unknown>;
 async function employee(){
  const admin=adminCtx(base);
+ // AI-native S6b: the type's sensitive mark is cleared, so its name reaches the model and the row can be found by it; this
+ // test is about the hidden lines, and test/harness-turn-disclosure-db.test.ts about the mark.
  const [medical]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'MEDICAL',name:'Medical Leave',paid:true,
-  essViewConfig:{broughtForward:false,forfeited:false}}).returning({id:schema.leaveType.id});
+  essViewConfig:{broughtForward:false,forfeited:false},aiSensitive:false}).returning({id:schema.leaveType.id});
  await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'UNPAID',name:'Unpaid Leave',paid:false});
  await seedEntitlement(admin,{leaveTypeId:base.annualLeaveTypeId,annualDays:17.25,validFrom:'2020-01-01'});
  await seedEntitlement(admin,{leaveTypeId:medical.id,annualDays:11.5,validFrom:'2020-01-01'});

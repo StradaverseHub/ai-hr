@@ -25,6 +25,7 @@ import { AiImageReadError,imageReadError,validImageBytes } from './image-protoco
 import type { ImageReadArgs } from './types';
 export { AiImageReadError } from './image-protocol';
 export type { AiImageMime,ImageReadArgs } from './types';
+import {AiAdmissionRefusal} from './admission-refusal';
 import {
   AiGatewayError,
   type AiAdapter,
@@ -32,6 +33,8 @@ import {
   type AiRunObservation,
   type ConverseArgs,
   type ConverseResult,
+  type ConverseStreamEvent,
+  type ConverseStreamLimits,
   type GenerateArgs,
   type ResolvedAiConfig,
 } from './types';
@@ -49,6 +52,8 @@ export type {
   AiUsage,
   ConverseArgs,
   ConverseResult,
+  ConverseStreamEvent,
+  ConverseStreamLimits,
 } from './types';
 export { PROVIDERS, PROVIDER_META, isProvider, defaultModelFor, envFallbackConfig, hasEnvFallback } from './registry';
 export { isSecretStorable, SecretConfigError } from './crypto';
@@ -156,20 +161,49 @@ export function supportsConverse(provider: AiProvider): boolean {
  * Raw history, system text, tool data and provider continuation cannot obtain a flag-based bypass.
  */
 export async function converse(cfg: ResolvedAiConfig, args: ConverseArgs): Promise<ConverseResult> {
+  return exchange(cfg,args,null);
+}
+
+/**
+ * AI-native S5: the same ONE exchange, delivered as a stream where the provider route allows it. Admission, privacy
+ * binding, egress, spend and settlement are converse()'s own; the admission is marked `delivery:'stream'`, so a
+ * reviewed spend carrier must be the streamed profile. `onEvent` receives hints only (ConverseStreamEvent); the
+ * returned result is authoritative and is checked exactly as converse()'s.
+ *
+ * The whole exchange is used instead, with no events, when the adapter cannot stream or when the reviewed spend
+ * carrier has no streamed profile (a refused admission makes no reservation and no provider call, and leaves the
+ * one-use privacy binding unused). The caller treats both deliveries alike.
+ */
+export async function converseStream(cfg: ResolvedAiConfig, args: ConverseArgs, onEvent: (event: ConverseStreamEvent) => void, limits?: ConverseStreamLimits): Promise<ConverseResult> {
+  if (typeof onEvent !== 'function') throw new AiGatewayError('The AI stream could not be confirmed.');
+  // The adapter clamps both into the call's own timeout; anything that is not a pair of whole milliseconds is refused.
+  if (limits !== undefined && !(limits && Number.isSafeInteger(limits.firstTokenMs) && Number.isSafeInteger(limits.idleMs) && limits.firstTokenMs > 0 && limits.idleMs > 0))
+    throw new AiGatewayError('The AI stream could not be confirmed.');
+  const timing = limits === undefined ? undefined : Object.freeze({ firstTokenMs: limits.firstTokenMs, idleMs: limits.idleMs });
+  try { return await exchange(cfg,args,onEvent,timing); }
+  catch (error) {
+    if (error instanceof AiAdmissionRefusal && error.code === 'spend_capability_unavailable' && adapterFor(cfg.provider).converseStream) return exchange(cfg,args,null);
+    throw error;
+  }
+}
+
+async function exchange(cfg: ResolvedAiConfig, args: ConverseArgs, onEvent: ((event: ConverseStreamEvent) => void) | null, limits?: ConverseStreamLimits): Promise<ConverseResult> {
   cfg=captureAiConfig(cfg);
   args=captureConversationInput(args);
   const adapter = adapterFor(cfg.provider);
   if (!adapter.converse) throw new AiGatewayError('This AI provider does not support the assistant.');
+  const stream = onEvent && adapter.converseStream ? { adapter: adapter.converseStream.bind(adapter), onEvent } : null;
   // Defaults are normalised HERE, not per adapter, so a fourth adapter cannot silently send `undefined`
   // and inherit a server-side default nobody chose.
   const text=args.system.join('')+JSON.stringify(args.tools)+args.turns.map(t=>t.role==='tool'?t.results.map(r=>r.content).join(''):t.content).join('');
   const inputDigest=conversationInputDigest(args);
   assertProviderPrivacyRequest(cfg,'conversation',inputDigest);
-  return governed(cfg,{operation:'conversation',reservedTokens:textReservation(text,args.maxTokens),inputDigest},async(record,observe)=>{
+  return governed(cfg,{operation:'conversation',reservedTokens:textReservation(text,args.maxTokens),inputDigest,...(stream?{delivery:'stream' as const}:{})},async(record,observe)=>{
    const assertPrivacy=consumeProviderPrivacyRequest(cfg,'conversation',inputDigest);
-   return withProviderEgressDispatch(cfg,{operation:'conversation',inputDigest},async()=>{let terminalObserved=false;const terminal:{usage:AiRunObservation['usage']}={usage:null};const result=await adapter.converse!(cfg,{...args,...(cfg.provider==='openrouter'?{onObservation:(observation:AiRunObservation)=>{
+   return withProviderEgressDispatch(cfg,{operation:'conversation',inputDigest},async()=>{let terminalObserved=false;const terminal:{usage:AiRunObservation['usage']}={usage:null};const request={...args,...(cfg.provider==='openrouter'?{onObservation:(observation:AiRunObservation)=>{
    terminalObserved=true;terminal.usage=observation.usage;observe?.(observation);if(observation.usage)record(observation.usage);
-  }}:{}),maxTokens:args.maxTokens??2048,timeoutMs:args.timeoutMs??120_000});
+  }}:{}),maxTokens:args.maxTokens??2048,timeoutMs:args.timeoutMs??120_000};
+  const result=stream?await stream.adapter(cfg,request,stream.onEvent,limits):await adapter.converse!(cfg,request);
   if(terminalObserved){const usage=terminal.usage,reported=result.usageReported===true;if(reported?(!usage||usage.inputTokens!==result.usage.inputTokens||usage.outputTokens!==result.usage.outputTokens||usage.cachedInputTokens!==result.usage.cachedInputTokens):usage!==null)throw new AiGatewayError('The AI provider usage could not be confirmed.');}
   // A charged-but-rejected completion may never return. Actual terminal usage is already recorded
   // by the trusted adapter callback; do not double-record successful OpenRouter counters.

@@ -1479,6 +1479,10 @@ export const leaveType = pgTable('leave_type', {
   // the insert fails. Loud on the first attempt. Set it explicitly in new code anyway.
   country: text('country').notNull().default('MY'),
   name: text('name').notNull(),
+  // AI-native S6b (migration 9500): true keeps this type's name from the AI model. A new type starts sensitive;
+  // an administrator clears the mark on the type's settings screen. Existing types were marked from the word list
+  // the AI disclosure step used before (core/ai-sensitivity.ts).
+  aiSensitive: boolean('ai_sensitive').notNull().default(true),
   // Leave Type master page (feedback 097de541): optional free-text description shown to HR admins in the
   // master listing + the identity edit form. Nullable (existing rows ⇒ NULL ⇒ rendered "—"). No enforcement.
   description: text('description'),
@@ -7364,6 +7368,8 @@ export const payComponent = pgTable(
     // mirroring the System Labels label field on department/cost_center. No unique index — house rule
     // (core/admin.ts): label uniqueness, if ever specified, is enforced in the service, not a DB index.
     label: text('label'),
+    /** AI-native S6b (migration 9500): true keeps this pay item's name and label from the AI model (core/ai-sensitivity.ts). */
+    aiSensitive: boolean('ai_sensitive').notNull().default(true),
     description: text('description'),
     appliedCompanyIds: uuid('applied_company_ids').array(),
     // Imported calculations have no operands yet. NULL preserves the existing ready/fixed contract;
@@ -8729,6 +8735,8 @@ export const claimType = pgTable(
     tenantId: tenantId(),
     code: text('code').notNull(), // e.g. 'MEDICAL', 'TRAVEL', 'MEALS'
     name: text('name').notNull(),
+    /** AI-native S6b (migration 9500): true keeps this claim type's name from the AI model (core/ai-sensitivity.ts). */
+    aiSensitive: boolean('ai_sensitive').notNull().default(true),
     /** Free-text description of the claim category (ccbd0508 — claim-type basic info). */
     description: text('description'),
     /** Seeds each new claim's `taxable`; the approver confirms/overrides per claim (flat tax, ADR-0021). */
@@ -9000,11 +9008,15 @@ export const claimItem = pgTable(
       .references(() => claimType.id),
     code: text('code').notNull(),
     name: text('name').notNull(),
+    /** AI-native S6b (migration 9500): true keeps this claim item's name from the AI model (core/ai-sensitivity.ts). */
+    aiSensitive: boolean('ai_sensitive').notNull().default(true),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
     index('claim_item_type_idx').on(t.claimTypeId),
+    // AI-native S6b (migration 9500): the AI turn reads every item of the tenant, archived ones included.
+    index('claim_item_tenant_idx').on(t.tenantId),
     // One live code per (type) — mirrors claim_type's partial-unique (archived rows may re-use a code).
     uniqueIndex('claim_item_type_code_uq').on(t.tenantId, t.claimTypeId, t.code).where(sql`archived_at IS NULL`),
   ],
@@ -11478,6 +11490,13 @@ export const aiModelRun=pgTable('ai_model_run',{
 
 /** Private allocation metadata; migrations grant no direct table access to the app role. */
 const aiSpendPrivate=pgSchema('app');
+/** AI-native S6b (migration 9500): each company's strict disclosure setting. No application grant: read through
+ * app.ai_strict_disclosure_companies(uuid[]) and written through app.ai_strict_disclosure_set(uuid,boolean)
+ * (core/ai-sensitivity.ts). No row means off. No foreign key to company, on purpose (see the migration). */
+export const aiDisclosureSetting=aiSpendPrivate.table('ai_disclosure_setting',{
+ tenantId:uuid('tenant_id').notNull().references(()=>tenant.id),companyId:uuid('company_id').notNull(),strict:boolean('strict').notNull().default(false),
+ changedByUserId:uuid('changed_by_user_id').notNull().references(()=>appUser.id),changedAt:timestamp('changed_at',{withTimezone:true}).notNull().defaultNow(),
+},t=>[primaryKey({columns:[t.tenantId,t.companyId]})]);
 export const aiSpendCapability=aiSpendPrivate.table('ai_spend_capability',{
  digest:text('digest').primaryKey(),provider:text('provider').notNull(),model:text('model').notNull(),operation:text('operation').notNull(),
  maxRequestNanos:bigint('max_request_nanos',{mode:'bigint'}).notNull(),sourceDigest:text('source_digest').notNull(),verifiedAt:timestamp('verified_at',{withTimezone:true}).notNull(),expiresAt:timestamp('expires_at',{withTimezone:true}).notNull(),revokedAt:timestamp('revoked_at',{withTimezone:true}),semantics:text('semantics').notNull(),

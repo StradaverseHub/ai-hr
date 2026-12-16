@@ -31,6 +31,7 @@ import {issueConversationContinuation,MAX_HISTORY_MESSAGES} from '../core/teras-
 import {CHAT_LIMITS,ChatUnavailable,DELETED_CHAT_DIGEST,chatTurnAad,deleteOwnChat,eraseOwnChats,isDeletedOwnChat,listOwnChats,readChatRetention,recordChatTurn,reopenOwnChat,setChatRetention,type ChatModelRow} from '../core/teras-chats';
 import {isGroupAdmin} from '../lib/authz-model';
 import {decryptSecret,encryptSecret} from '../lib/ai/crypto';
+import {stubOperatorAiAccount} from './helpers/operator-ai-account';
 import {openrouterAdapter} from '../lib/ai/providers/openrouter';
 import type {ConverseArgs,ConverseResult} from '../lib/ai/types';
 import {runAiRetentionTick} from '../scripts/ai-retention-runner';
@@ -361,8 +362,8 @@ describe('the floating panel and Ask share one stored chat',()=>{
  }
  it('a chat started in the panel reopens in Ask from the stored model-side rows and continues as the same chat',async()=>{
   const me=await hire(b,'Fictional Panel Asker','employee'),admin=await hire(b,'Fictional Switch Administrator','hr_admin');
-  await owner.db.insert(schema.aiProviderConfig).values({tenantId:b.tenantId,provider:'openrouter',model:'fictional/model',apiKeyCiphertext:encryptSecret('fictional-no-network-key',b.tenantId),keyLast4:'-key',isActive:true,
-   providerOptions:{version:1,routing:{allowedProviders:['azure'],allowFallbacks:false,sort:'latency'}}});
+  // AI-native S8: AI HR's operator account, from server configuration, answers for the tenant.
+  stubOperatorAiAccount({provider:'openrouter',model:'fictional/model',apiKey:'fictional-no-network-key',allowedProviders:['azure'],allowFallbacks:false,sort:'latency'});
   await setWorkerSwitch(admin.ctx,{workerId:'conversation',enabled:true});
   const record=(question:string,turn:Awaited<ReturnType<typeof runConversationTurn>>)=>recordChatTurn(me.ctx,{conversationId:turn.trace.conversationId,conversationScope:scope(),companyId:b.companyId,
    question,reply:turn.reply,modelRows:turn.modelTurn,withheld:turn.sensitive||turn.refused});

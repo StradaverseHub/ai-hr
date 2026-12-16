@@ -21,7 +21,7 @@ import {provenanceField} from './entities-explain';
 import {AUDIT_CONTROL_IDS,AUDIT_STATUTORY_FORMS} from '../payroll-audit/types';
 import type {DisclosureClass,FieldType,SemanticEntity,SemanticField,SemanticRead} from './types';
 
-const f=(name:string,type:FieldType,disclosure:DisclosureClass,meaning:string,extra:Partial<Pick<SemanticField,'values'|'of'>>={}):SemanticField=>({name,type,disclosure,meaning,...extra});
+const f=(name:string,type:FieldType,disclosure:DisclosureClass,meaning:string,extra:Partial<Pick<SemanticField,'values'|'of'|'screen'>>={}):SemanticField=>({name,type,disclosure,meaning,...extra});
 const freeze=<T>(value:T):T=>{if(value&&typeof value==='object'){for(const child of Object.values(value))freeze(child);Object.freeze(value);}return value;};
 
 /** The owners' closed vocabularies, repeated here so this file imports no service (test/payroll-loop-reads.test.ts pins
@@ -108,11 +108,11 @@ export const PAYROLL_LOOP_ENTITIES:readonly SemanticEntity[]=freeze([
     f('source','enum','full','default, admin (set by an administrator) or proposal (an approved proposal).',{values:SETTING_SOURCES}),
     f('interval','enum','full','How often the Pre-salary loop checks the company.',{values:CHECK_INTERVAL_VALUES}),
     f('thresholdPercent','number','full','The net-swing threshold, in percent.'),
-    f('exclusions','list','full','Pay patterns excluded from the net-swing check.',{of:[f('exclusion','label','minimum','A pay item\'s name, or a cause key (cause:<kind>), or "unknown pay item" when the item is no longer in the catalogue.')]}),
+    f('exclusions','list','full','Pay patterns excluded from the net-swing check.',{of:[f('exclusion','label','minimum','A pay item\'s name, or a cause key (cause:<kind>), or "unknown pay item" when the item is no longer in the catalogue. Screened as a type name: a cause key or anything else the turn\'s marks do not release leaves as a placeholder.',{screen:'sensitive_label'})]}),
     f('proposals','list','full','Threshold proposals waiting for an administrator\'s decision.',{of:[
      f('kind','enum','full','threshold (raise the threshold) or exclusion (exclude a pay pattern).',{values:['threshold','exclusion']}),
      f('fromPercent','number','full','The threshold now, in percent.'),f('toPercent','number','full','The proposed threshold, in percent; null for an exclusion.'),
-     f('exclusion','label','minimum','The pay pattern an exclusion proposal names, as for exclusions; null for a threshold proposal.'),
+     f('exclusion','label','minimum','The pay pattern an exclusion proposal names, as for exclusions (screened the same way); null for a threshold proposal.',{screen:'sensitive_label'}),
      f('windowDays','integer','full','The days the evidence covers.'),f('flags','integer','bands','Flags in that window.'),
      f('expected','integer','bands','Of them, found expected.'),f('problems','integer','bands','Of them, found a real problem.')]})]}),
    provenanceField]},

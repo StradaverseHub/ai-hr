@@ -441,7 +441,9 @@ normally `last-ok`. The helper admits one other state, exactly:
 - `last-ok` is a different previous release;
 - no deploy is pending; `aihr` is active and `/health` is ok;
 - the lease is held for that candidate in phase **`installing`**;
-- the installed worker runs `last-ok`'s source.
+- the installed worker passes the unchanged prior-installation check (unit, environment, root-owned receipt and the
+  live service) for the source its unit names. That source may be `last-ok`'s or any other release that root installed
+  and the live service runs, exactly as the normal arrived path admits (ADR-0185 amendment, 16 December 2026).
 
 That is what `deploy.sh` leaves when a release adds a bulk-job kind the old worker cannot serve and
 `AIHR_IMPORT_WORKER_REQUIRED=1` fails the final check. Then run `check` and `upgrade` as below, followed by

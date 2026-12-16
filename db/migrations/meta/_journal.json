@@ -8753,6 +8753,41 @@
       "breakpoints": true
     },
     {
+      "idx": 12900,
+      "version": "7",
+      "when": 1795495009500,
+      "tag": "9500_ai_sensitive_type_mark",
+      "breakpoints": true
+    },
+    {
+      "idx": 12910,
+      "version": "7",
+      "when": 1795495009510,
+      "tag": "9510_ai_change_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 12920,
+      "version": "7",
+      "when": 1795495009520,
+      "tag": "9520_ai_agent_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 12930,
+      "version": "7",
+      "when": 1795495009530,
+      "tag": "9530_control_context_visible_check_once",
+      "breakpoints": true
+    },
+    {
+      "idx": 12940,
+      "version": "7",
+      "when": 1795495009540,
+      "tag": "9540_ai_agent_skill_runs",
+      "breakpoints": true
+    },
+    {
       "idx": 12960,
       "version": "7",
       "when": 1795495009560,

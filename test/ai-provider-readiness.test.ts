@@ -1,20 +1,23 @@
 /** Actual app-role custody and governance for a fictional provider transport.
- * This suite supplies its own synthetic review boundary and spend capability.
+ * This suite supplies its own synthetic review boundary.
+ * AI-native S8 (ADR-0023 addendum): AI HR's operator account serves every company, so a company's OpenRouter
+ * candidate can no longer be saved, evaluated or promoted. The cases that proved that retired flow were replaced by
+ * the server-side refusals below; a candidate stored before S8 is never used.
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { withTenant, type SessionContext } from '../db/client';
+import { withTenant } from '../db/client';
 import * as schema from '../db/schema';
-import { getAiConfigView, resolveActiveAiConfig, saveAiProviderConfig, setActiveProvider } from '../core/ai-config';
-import { evaluateProviderCandidate } from '../core/ai-provider-readiness';
-import {setAiSpendBudget} from '../core/ai-spend-management';
-import { installSyntheticSpendCapability } from './ai-spend-fixture';
+import { resolveActiveAiConfig, saveAiProviderConfig, setActiveProvider } from '../core/ai-config';
+import { activateOpenRouterCandidateTx, evaluateProviderCandidate, providerCandidatesTx, saveOpenRouterCandidateTx } from '../core/ai-provider-readiness';
+import { encryptSecret } from '../lib/ai/crypto';
 import { assertAiProviderSnapshotFeature, resolveAiProviderCandidateSnapshotTx, resolveAiProviderSnapshotTx } from '../core/ai-provider-snapshot';
 import { governedAiConfig } from '../core/ai-governance';
 import { readOpenRouterOptions } from '../lib/ai/providers/openrouter-configuration';
 import { assertProviderDataContractReviewed } from '../lib/ai/provider-data-reviews';
 import { PROVIDER_DATA_TRANSFORM_SOURCE_DIGEST } from '../lib/ai/provider-data-source-manifest';
-import { syntheticConsentFor, syntheticProviderTransport, evaluateSyntheticCandidate, activateSyntheticCandidate } from './provider-evaluation-fixture';
+import { syntheticConsent, syntheticConsentFor, syntheticProviderTransport, evaluateSyntheticCandidate } from './provider-evaluation-fixture';
+import { clearOperatorAiAccount, stubOperatorAiAccount } from './helpers/operator-ai-account';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 const blockedProviderFetch = vi.hoisted(() => vi.fn<typeof fetch>(async () => {
   throw new Error('Provider network is disabled in this fixture');
@@ -41,7 +44,7 @@ beforeEach(async () => {
   blockedProviderFetch.mockClear();
   vi.stubGlobal('fetch', blockedProviderFetch);
   vi.stubEnv('AI_CONFIG_SECRET', 'fictional-provider-readiness-test-passphrase');
-  for (const key of ['ANTHROPIC_API_KEY','OPENAI_API_KEY','GOOGLE_API_KEY','GEMINI_API_KEY']) vi.stubEnv(key,'');
+  clearOperatorAiAccount();
   await resetDb(); base = await seedBase();
 });
 afterEach(() => {
@@ -50,19 +53,15 @@ afterEach(() => {
 });
 afterAll(async () => { await closeAll(); vi.unstubAllEnvs(); });
 const options = (route = 'approved-a') => readOpenRouterOptions({ version: 1, routing: { allowedProviders: [route], allowFallbacks: false, sort: 'latency' } });
-const candidate = async () => saveAiProviderConfig(adminCtx(base), { provider: 'openrouter', model: 'fictional/model', apiKey: 'fixture-only-key', providerOptions: options() });
+/** A candidate key saved before S8, written directly: no service can save one any more. */
+const legacyCandidate = () => owner.db.execute(sql`insert into public.ai_provider_candidate(tenant_id,provider,model,api_key_ciphertext,key_last4,provider_options,updated_by_user_id)
+  values(${base.tenantId}::uuid,'openrouter','fictional/legacy',${encryptSecret('fictional-legacy-candidate-key',base.tenantId)},'-key',${JSON.stringify(options())}::jsonb,${base.adminUserId}::uuid)`);
 const config = () => withTenant(adminCtx(base), tx => resolveActiveAiConfig(tx, adminCtx(base)));
 const runs = () => owner.db.select().from(schema.aiModelRun).where(eq(schema.aiModelRun.tenantId, base.tenantId));
 const receipts = async () => owner.db.execute(sql`select id,consumed_at,promoted_at from ai_provider_protocol_evaluation where tenant_id=${base.tenantId}::uuid`);
-// Only the explicitly mocked fixed-total transport is certified here. Real route issuance and
-// provider receipt verification remain separate requirements; this preserves actual admission SQL.
-async function evaluateWithSyntheticSpend(...args:Parameters<typeof evaluateProviderCandidate>){
-  const capability=await installSyntheticSpendCapability(args[0],{provider:'openrouter',model:'fictional/model'});
-  try{return await evaluateProviderCandidate(...args);}finally{capability.restore();}
-}
 
 
-describe('explicit candidate evaluation and activation', () => {
+describe('provider readiness after S8: no company candidate is saved, evaluated or promoted', () => {
   it('keeps fictional review exact and confined to the installed no-network transport', async () => {
     const actual = await vi.importActual<typeof import('../lib/ai/provider-data-reviews')>('../lib/ai/provider-data-reviews');
     const staleDigest = PROVIDER_DATA_TRANSFORM_SOURCE_DIGEST.replace(/^./, value => value === '0' ? '1' : '0');
@@ -84,22 +83,27 @@ describe('explicit candidate evaluation and activation', () => {
     } finally { mock.restore(); }
     assertRealReview();
   });
-  it('saves/edit candidates without changing live configuration or admitting model work', async () => {
-    const ctx = adminCtx(base);
-    await saveAiProviderConfig(ctx,{provider:'openai',model:'fictional-direct',apiKey:'fixture-live-key',makeActive:true});
-    await candidate();
-    expect(await config()).toMatchObject({provider:'openai',apiKey:'fixture-live-key'});
-    const view = await getAiConfigView(ctx), card = view.providers.find(p => p.provider==='openrouter')!;
-    expect(card).toMatchObject({candidateSaved:true,isActive:false,activeModel:null,model:'fictional/model'});
-    expect(JSON.stringify(view)).not.toContain('fixture-only-key');
-    await saveAiProviderConfig(ctx,{provider:'openrouter',model:'fictional/new',providerOptions:options('approved-b')});
-    expect(await config()).toMatchObject({provider:'openai',apiKey:'fixture-live-key'});
-    expect(await runs()).toEqual([]);
-    await expect(saveAiProviderConfig(ctx,{provider:'openrouter',model:'fictional/new',makeActive:true})).rejects.toThrow();
-    await expect(setActiveProvider(ctx,{provider:'openrouter'})).rejects.toThrow();
+  it('refuses a company candidate save, evaluation and activation on the server: nothing is stored, sent or billed (S8)', async () => {
+    stubOperatorAiAccount({provider:'openai',model:'fictional-direct',apiKey:'fictional-operator-openai-key'});
+    const ctx = adminCtx(base), mock = syntheticProviderTransport();
+    try {
+      await expect(saveAiProviderConfig(ctx,{provider:'openrouter',model:'fictional/model',apiKey:'fixture-only-key',providerOptions:options()})).rejects.toMatchObject({reason:'operator_account'});
+      await expect(withTenant(ctx,tx=>saveOpenRouterCandidateTx(tx,ctx,{model:'fictional/model',apiKey:'fixture-only-key',providerOptions:options()}))).rejects.toMatchObject({code:'unavailable'});
+      await expect(evaluateProviderCandidate(ctx,await syntheticConsentFor(ctx))).rejects.toMatchObject({name:'AiProviderReadinessError',code:'unavailable'});
+      await expect(setActiveProvider(ctx,{provider:'openrouter',evaluationReceipt:'fictional-receipt'})).rejects.toMatchObject({reason:'operator_account'});
+      await expect(withTenant(ctx,tx=>activateOpenRouterCandidateTx(tx,ctx,'fictional-receipt'))).rejects.toMatchObject({code:'unavailable'});
+      expect(mock.draft).not.toHaveBeenCalled(); expect(mock.conversation).not.toHaveBeenCalled();
+      expect(await runs()).toEqual([]); expect(await receipts()).toEqual([]);
+      expect(await owner.db.execute(sql`select id from ai_provider_candidate where tenant_id=${base.tenantId}::uuid`)).toHaveLength(0);
+      // The operator account is unchanged by every refused attempt.
+      expect(await config()).toMatchObject({provider:'openai',model:'fictional-direct',apiKey:'fictional-operator-openai-key'});
+    } finally { mock.restore(); }
+    // The shared fixture's evaluation helper reaches the same refusal, with nothing recorded.
+    await expect(evaluateSyntheticCandidate(ctx)).rejects.toMatchObject({code:'unavailable'});
+    expect(await runs()).toEqual([]); expect(await receipts()).toEqual([]);
   });
-  it('requires exact affirmative human consent before any transport/admission', async () => {
-    await candidate(); const mock = syntheticProviderTransport(), syntheticConsent = await syntheticConsentFor(adminCtx(base));
+  it('still requires exact affirmative human consent before anything else', async () => {
+    const mock = syntheticProviderTransport(), syntheticConsent = await syntheticConsentFor(adminCtx(base));
     try {
       for (const input of [{...syntheticConsent,syntheticProbeConsent:false},{...syntheticConsent,review:{...syntheticConsent.review,accountDefaultsReviewed:false}},{...syntheticConsent,extra:true}]) {
         await expect(evaluateProviderCandidate(adminCtx(base),input as never)).rejects.toMatchObject({code:'consent_required'});
@@ -108,140 +112,34 @@ describe('explicit candidate evaluation and activation', () => {
       expect(await runs()).toEqual([]); expect(await receipts()).toEqual([]);
     } finally { mock.restore(); }
   });
-  it('refuses synthetic evaluation before provider access when a finite USD cap has no certified spend capability', async () => {
-    await candidate();
-    // Spend administration is group-admin only (service isGroupAdmin, Control Tower card, SQL is_group_admin):
-    // a real group-wide hr_admin session carries that grant; a roles-only context does not.
-    const ctx:SessionContext={...adminCtx(base),grants:[{role:'hr_admin',companyId:null}]};
-    await setAiSpendBudget(ctx,{kind:'tenant',monthlyUsd:'1',rootUsd:'1'});
-    const consent=await syntheticConsentFor(ctx), mock=syntheticProviderTransport();
+  it('never uses a candidate key saved before S8: its snapshot and evaluation refuse, and the operator account serves calls', async () => {
+    await legacyCandidate(); const ctx=adminCtx(base), mock=syntheticProviderTransport();
     try {
-      await expect(evaluateProviderCandidate(ctx,consent)).rejects.toThrow();
-      expect(mock.draft).not.toHaveBeenCalled(); expect(mock.conversation).not.toHaveBeenCalled();
-      expect(await runs()).toEqual([]); expect(await receipts()).toEqual([]); expect(await config()).toBeNull();
-    } finally { mock.restore(); }
-  });
-  it('refuses stale displayed candidates or malformed bindings before any reservation or network', async () => {
-    await candidate(); const ctx=adminCtx(base), displayed=await syntheticConsentFor(ctx);
-    await saveAiProviderConfig(ctx,{provider:'openrouter',model:'fictional/replaced',providerOptions:options('approved-b')});
-    const current=await syntheticConsentFor(ctx), mock=syntheticProviderTransport();
-    try {
-      for(const input of [displayed,{...current,candidateId:'not-a-uuid'},{...current,candidateVersion:'not-a-uuid'},
-        {...current,candidateId:'00000000-0000-4000-8000-000000000001'}, {...current,candidateVersion:displayed.candidateVersion},
-        {...current,candidateId:undefined}]) {
-        await expect(evaluateProviderCandidate(ctx,input as never)).rejects.toMatchObject({code:typeof input.candidateId==='string'&&/^[0-9a-f-]{36}$/.test(input.candidateId)&&typeof input.candidateVersion==='string'&&/^[0-9a-f-]{36}$/.test(input.candidateVersion)?'candidate_required':'consent_required'});
-      }
+      await expect(withTenant(ctx,tx=>resolveAiProviderCandidateSnapshotTx(tx,ctx,'openrouter'))).rejects.toThrow('The current AI configuration could not be confirmed.');
+      const legacy=await withTenant(ctx,async tx=>(await providerCandidatesTx(tx,ctx))[0]);
+      expect(legacy).toMatchObject({provider:'openrouter',model:'fictional/legacy',keyLast4:'-key'});
+      await expect(evaluateProviderCandidate(ctx,{...syntheticConsent,candidateId:legacy.id,candidateVersion:legacy.version})).rejects.toMatchObject({code:'unavailable'});
       expect(mock.draft).not.toHaveBeenCalled(); expect(mock.conversation).not.toHaveBeenCalled();
       expect(await runs()).toEqual([]); expect(await receipts()).toEqual([]);
-    } finally {mock.restore();}
-  });
-  it('records three actual governed synthetic outcomes, then atomically promotes once with exact receipt', async () => {
-    await candidate(); const ctx = adminCtx(base), proof = await evaluateSyntheticCandidate(ctx);
-    const actual = await runs(); expect(actual).toHaveLength(3);
-    expect(actual.every(row => row.featureId==='provider_evaluation' && row.state==='completed' && row.actualTokens===0)).toBe(true);
-    expect(proof.summary).toMatchObject({calls:3,usageReportedCalls:3,inputTokens:0,accountChargeCredits:null});
-    expect(await config()).toBeNull();
-    await setActiveProvider(ctx,{provider:'openrouter',evaluationReceipt:proof.receipt});
-    expect(await config()).toMatchObject({provider:'openrouter',model:'fictional/model',apiKey:'fixture-only-key'});
-    const before = await receipts(); expect(before[0].consumed_at).not.toBeNull(); expect(before[0].promoted_at).not.toBeNull();
-    await expect(setActiveProvider(ctx,{provider:'openrouter',evaluationReceipt:proof.receipt})).rejects.toThrow();
-    expect(await receipts()).toEqual(before);
-    const serialized = JSON.stringify(await owner.db.select().from(schema.domainEvent));
-    expect(serialized).not.toContain('fixture-only-key'); expect(serialized).not.toContain(proof.receipt);
-  });
-  it.each(['model','key','routes','resave'] as const)('refuses an evaluation after candidate %s changes and keeps live provider unchanged', async kind => {
-    await candidate(); const ctx=adminCtx(base), proof=await evaluateSyntheticCandidate(ctx);
-    await saveAiProviderConfig(ctx,{provider:'openrouter',model:kind==='model'?'fictional/new':'fictional/model',
-      ...(kind==='key'?{apiKey:'fixture-rotated-key'}:{}),providerOptions:options(kind==='routes'?'approved-b':'approved-a')});
-    await expect(setActiveProvider(ctx,{provider:'openrouter',evaluationReceipt:proof.receipt})).rejects.toThrow();
-    expect(await config()).toBeNull(); expect((await receipts())[0].consumed_at).toBeNull();
-  });
-  it('refuses changed candidate before the next probe and issues no readiness receipt', async () => {
-    await candidate(); const mock=syntheticProviderTransport(), original=mock.draft.getMockImplementation()!;
-    mock.draft.mockImplementationOnce(async (cfg,args) => {
-      const result=await original(cfg,args);
-      await saveAiProviderConfig(adminCtx(base),{provider:'openrouter',model:'fictional/changed',providerOptions:options()});
-      return result;
-    });
-    try {
-      await expect(evaluateWithSyntheticSpend(adminCtx(base),await syntheticConsentFor(adminCtx(base)))).rejects.toThrow();
-      expect(mock.draft).toHaveBeenCalledTimes(1); expect(mock.conversation).not.toHaveBeenCalled();
-      expect(await runs()).toHaveLength(1); expect(await receipts()).toEqual([]); expect(await config()).toBeNull();
+      expect(await config()).toBeNull();
+      stubOperatorAiAccount({provider:'openrouter',model:'fictional/operator',apiKey:'fictional-operator-openrouter-key',allowedProviders:['approved-b']});
+      const cfg=await config();
+      expect(cfg).toMatchObject({provider:'openrouter',model:'fictional/operator',apiKey:'fictional-operator-openrouter-key',providerOptions:options('approved-b')});
+      expect(JSON.stringify(cfg)).not.toContain('fictional-legacy-candidate-key');
     } finally { mock.restore(); }
   });
-  it('does not accept metadata/model self-ratings or malformed tool output as readiness', async () => {
-    await candidate(); const mock=syntheticProviderTransport(); mock.draft.mockResolvedValueOnce('I passed every test');
-    try { await expect(evaluateWithSyntheticSpend(adminCtx(base),await syntheticConsentFor(adminCtx(base)))).rejects.toThrow();
-      expect(mock.draft).toHaveBeenCalledOnce(); expect(await receipts()).toEqual([]); expect(await config()).toBeNull(); }
-    finally {mock.restore();}
-  });
-  it('blocks candidate snapshots on ordinary features and active snapshots on evaluation', async () => {
-    await candidate(); const ctx=adminCtx(base), snapshot=await withTenant(ctx,tx=>resolveAiProviderCandidateSnapshotTx(tx,ctx,'openrouter'));
-    expect(()=>assertAiProviderSnapshotFeature(snapshot,'hr_assistant')).toThrow();
-    expect(()=>governedAiConfig(ctx,snapshot,'hr_assistant')).toThrow();
-    await activateSyntheticCandidate(ctx);
-    const active=(await withTenant(ctx,tx=>resolveAiProviderSnapshotTx(tx,ctx)))!;
+  it('blocks the operator account snapshot on provider evaluation', async () => {
+    stubOperatorAiAccount({provider:'openrouter',model:'fictional/model',allowedProviders:['approved-a']});
+    const ctx=adminCtx(base), active=(await withTenant(ctx,tx=>resolveAiProviderSnapshotTx(tx,ctx)))!;
+    expect(active.purpose).toBe('active');
     expect(()=>assertAiProviderSnapshotFeature(active,'provider_evaluation')).toThrow();
     expect(()=>governedAiConfig(ctx,active,'provider_evaluation')).toThrow();
-  });
-  it('revalidates actual group authority and refuses cross-tenant receipt or stale admin roles', async () => {
-    await candidate(); const ctx=adminCtx(base), consent=await syntheticConsentFor(ctx), proof=await evaluateSyntheticCandidate(ctx), other=await seedBase();
-    await expect(setActiveProvider(adminCtx(other),{provider:'openrouter',evaluationReceipt:proof.receipt})).rejects.toThrow();
-    await owner.db.delete(schema.roleAssignment).where(and(eq(schema.roleAssignment.appUserId,base.adminUserId),eq(schema.roleAssignment.tenantId,base.tenantId)));
-    const mock=syntheticProviderTransport();
-    try { await expect(evaluateProviderCandidate(ctx,consent)).rejects.toThrow('Current AI calling authority could not be confirmed.');
-      await expect(setActiveProvider(ctx,{provider:'openrouter',evaluationReceipt:proof.receipt})).rejects.toThrow();
-      expect(mock.draft).not.toHaveBeenCalled(); expect(mock.conversation).not.toHaveBeenCalled(); }
-    finally {mock.restore();}
-    expect((await receipts())[0].consumed_at).toBeNull();
-  });
-  it('binds the receipt to the exact reviewing user even when another user is a current group admin', async () => {
-    await candidate(); const proof=await evaluateSyntheticCandidate(adminCtx(base));
-    const [user]=await owner.db.insert(schema.appUser).values({tenantId:base.tenantId,workosUserId:'fixture-second-reviewer',personId:null}).returning();
-    await owner.db.insert(schema.roleAssignment).values({tenantId:base.tenantId,appUserId:user.id,companyId:null,role:'hr_admin'});
-    const other={...adminCtx(base),userId:user.id};
-    await expect(setActiveProvider(other,{provider:'openrouter',evaluationReceipt:proof.receipt})).rejects.toThrow();
-    expect((await receipts())[0].consumed_at).toBeNull();
-  });
-  it('refuses changed routing after the final actual response before recording readiness', async () => {
-    await candidate(); const mock=syntheticProviderTransport(), original=mock.conversation.getMockImplementation()!;
-    mock.conversation.mockImplementation(async (cfg,args)=>{
-      const result=await original(cfg,args);
-      if(args.turns.length===3) await saveAiProviderConfig(adminCtx(base),{provider:'openrouter',model:'fictional/model',providerOptions:options('approved-b')});
-      return result;
-    });
-    try { await expect(evaluateWithSyntheticSpend(adminCtx(base),await syntheticConsentFor(adminCtx(base)))).rejects.toThrow();
-      expect(await runs()).toHaveLength(3); expect(mock.draft).toHaveBeenCalledOnce(); expect(await receipts()).toEqual([]); expect(await config()).toBeNull(); }
-    finally {mock.restore();}
-  });
-  it('does not convert completed model calls into a receipt when evidence storage fails', async () => {
-    await candidate();
-    await owner.db.execute(sql`create function test_provider_evidence_failure() returns trigger language plpgsql as $$begin raise exception 'fixture injection'; end$$`);
-    await owner.db.execute(sql`create trigger test_provider_evidence_failure before insert on ai_provider_protocol_evaluation for each row execute function test_provider_evidence_failure()`);
-    try { await expect(evaluateSyntheticCandidate(adminCtx(base))).rejects.toThrow();
-      expect(await runs()).toHaveLength(3); expect((await runs()).every(row=>row.state==='completed')).toBe(true);
-      expect(await receipts()).toEqual([]); expect(await config()).toBeNull(); }
-    finally {await owner.db.execute(sql`drop trigger test_provider_evidence_failure on ai_provider_protocol_evaluation`);
-      await owner.db.execute(sql`drop function test_provider_evidence_failure()`);}
+    expect(()=>assertAiProviderSnapshotFeature(active,'hr_assistant')).not.toThrow();
   });
   it('withholds custody tables/ciphertext from ordinary app-role SELECT', async () => {
-    await candidate(); const ctx=adminCtx(base);
+    await legacyCandidate(); const ctx=adminCtx(base);
     for(const table of ['ai_provider_candidate','ai_provider_protocol_evaluation']) {
       await expect(withTenant(ctx,tx=>tx.execute(sql.raw(`select * from ${table}`)))).rejects.toThrow();
     }
-  });
-  it('rolls receipt consumption back if actual promotion storage fails, allowing the same proof after repair', async () => {
-    await candidate(); const ctx=adminCtx(base), proof=await evaluateSyntheticCandidate(ctx);
-    await owner.db.execute(sql`create function test_provider_promotion_failure() returns trigger language plpgsql as $$begin raise exception 'fixture injection'; end$$`);
-    await owner.db.execute(sql`create trigger test_provider_promotion_failure before insert or update on ai_provider_config for each row execute function test_provider_promotion_failure()`);
-    try {
-      await expect(setActiveProvider(ctx,{provider:'openrouter',evaluationReceipt:proof.receipt})).rejects.toThrow();
-      expect((await receipts())[0].consumed_at).toBeNull(); expect(await config()).toBeNull();
-    } finally {
-      await owner.db.execute(sql`drop trigger test_provider_promotion_failure on ai_provider_config`);
-      await owner.db.execute(sql`drop function test_provider_promotion_failure()`);
-    }
-    await setActiveProvider(ctx,{provider:'openrouter',evaluationReceipt:proof.receipt});
-    expect(await config()).toMatchObject({provider:'openrouter'});
   });
 });

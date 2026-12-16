@@ -114,6 +114,9 @@ function componentFields(formData: FormData, normalizeCode = true): PayComponent
     // deliberate untick and would silently drop a pay item out of somebody's overtime rate.
     orpUnpaidLeave: bool(formData, 'orpUnpaidLeave'),
     orpOvertime: bool(formData, 'orpOvertime'),
+    // AI-native S6b — "Keep this pay item's name from the AI": only the edit screen posts the `aiSensitivity=1`
+    // marker, so an unticked box there is a real choice and every other caller leaves the mark untouched.
+    ...(formData.get('aiSensitivity') === '1' ? { aiSensitive: bool(formData, 'aiSensitive') } : {}),
   };
 }
 

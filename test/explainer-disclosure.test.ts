@@ -3,6 +3,7 @@
  * pay figures are banded; record ids become handles; operator free text never appears. */
 import {describe,expect,it} from 'vitest';
 import {DisclosureLedger,discloseToolOutput} from '../core/harness/disclosure';
+import {openDisclosure} from './helpers/turn-disclosure';
 
 const ID='44444444-4444-4444-8444-444444444444';
 describe('explainer disclosure',()=>{
@@ -28,7 +29,9 @@ describe('explainer disclosure',()=>{
   expect(payroll.applied.banded).toEqual(['data.rows[0].gross','data.rows[0].deductions','data.rows[0].net']);
   const text=JSON.stringify(payroll.value);for(const figure of ['5234.5','812.25','4422.25'])expect(text).not.toContain(figure);
   expect(text).toContain('"payPeriod":"2026-08"');expect(text).toContain('"runSeq":1');expect(text).not.toContain(ID);
-  const typed=discloseToolOutput('my_module_work','module_work',{module:'typed_pay_components',data:[{payslipId:ID,payPeriod:'2026-08',currency:'MYR',lines:[{code:'BASIC',name:'Basic',amount:5000}]}]},ledger);
+  const typed=discloseToolOutput('my_module_work','module_work',{module:'typed_pay_components',data:[{payslipId:ID,payPeriod:'2026-08',currency:'MYR',lines:[{code:'BASIC',name:'Basic',amount:5000}]}]},ledger,
+   // AI-native S6b: the pay item's sensitive mark is cleared, so its code may be sent.
+   {disclosure:openDisclosure('BASIC','Basic')});
   expect(typed.applied.banded).toEqual(['data[0].lines[0].amount']);expect(JSON.stringify(typed.value)).toContain('"code":"BASIC"');
   const attendance=discloseToolOutput('my_module_work','module_work',{module:'attendance',data:[{employmentId:ID,company:'Fictional Ceria',date:'2026-07-01',status:'late',workedMinutes:490,otMinutes:30}]},ledger);
   expect(attendance.applied.banded).toEqual([]);expect(attendance.applied.undeclared).toEqual([]);expect(JSON.stringify(attendance.value)).toContain('"workedMinutes":490');
