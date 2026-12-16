@@ -1,0 +1,69 @@
+VERDICT: Partly there already   ·   SIZE: Quick
+
+THE SITUATION TODAY
+
+The EA Form already takes the Job Designation (Part A, item 2) from the employee's Position, but it prints the Position's internal code instead of its name. In your screenshot that is J0255. The Employee Profile shows the readable name, so the EA and the profile do not match.
+
+Both EA screens, Payroll › Statutory Forms › EA Form and Payroll › My EA, are built from the same source, so both show the code today.
+
+WHAT WE'LL CHANGE
+
+- Job Designation on the EA will show the Position name exactly as it appears in Profile › Employment › Position, for example "Senior Executive, Payroll" instead of J0255.
+
+- The internal Position code is never printed in that box.
+
+- Both EA screens, Statutory Forms › EA Form and My EA, show the same name. They also print the same name in the downloaded PDF.
+
+WHAT YOU'LL GET
+
+The EA Form's Job Designation matches what HR sees on the Employee Profile, on both the HR screen and the employee's own My EA. The picture shows the box before and after.
+
+GOOD TO KNOW
+
+- Which position is used does not change. As today, it is the position held on 31 December of the tax year, or on the leaving date for someone who left during the year. Only the wording printed for it changes.
+
+- The EA is drawn fresh each time it is opened or downloaded. If a Position's name is changed in the system, the next EA opened shows the new name. EAs already downloaded or printed are not changed.
+
+- If a Position has no name recorded, the EA falls back to what the profile shows for it, so the box is never left empty when the profile has a value.
+
+- Nothing else on the form changes: no amounts, tax figures, other boxes, layout or the way EAs are generated.
+
+- A few other statutory forms also print a job title for employees or for the person signing, for example the CP39 form, Borang A and the SIP registration. They are not part of this request and stay as they are. If you want them to follow the profile in the same way, please raise a separate request.
+
+------------------------------------------------------------
+
+BUILD NOTES (technical - skip this if you are reviewing the request)
+
+Facts (origin/main 146717287c, checked 2026-12-16):
+- The single source is localization/my/reports.ts eaStatement.
+  - Part A Jawatan is read at about line 2461: select jobTitle as position.title from the assignment in force at the year end, or at the termination date (the r209 fix).
+  - It is mapped to employee.jobTitle at about line 2621.
+  - It is drawn by lib/ea-pdf.ts (row A2, line 1280). Register: lib/ea-field-register.ts box A2, sources employee.jobTitle.
+- Callers:
+  - The HR EA Form goes through core/reporting.ts pack.eaStatement (about lines 885, 997, 1717): statutory-forms view, preview, download and batch.
+  - My EA is app/me/ea/document.ts, which calls core/reporting myEaStatement and then the same pack.eaStatement.
+  - So one change covers both screens.
+- Data on staging (read-only aggregate, 2026-12-16): 533 active positions. 475 have a code-shaped title (for example J0255), and all 475 carry a label. No label is code-shaped. In this tenant position.title holds the code and position.label the name.
+- The Employee Profile shows positions through lib/organisation-choice-label.ts organisationChoiceLabel, using label, else description, else name, else title, else code (app/admin/personnel/[employmentId]/page.tsx 724, 798).
+- EA overrides (core/ea-override.ts) cover money and statutory fields only. Jawatan is never overridden or stored, and the form is rendered on demand.
+
+Change:
+- In the eaStatement Jawatan query, select position.title, position.label and position.description. Set employee.jobTitle to organisationChoiceLabel({ title, label, description }), or null when there is no position.
+  - Use the single-row helper, not organisationChoiceLabels: no "(code)" collision qualifier on a statutory form.
+  - Keep the same assignment selection: superseded excluded, in force at titleAsOf, newest validFrom first.
+- Update the wording of the A2 note in lib/ea-field-register.ts and the Jawatan comment in lib/ea-readiness.ts (about line 105) to say "the Position's display name (as on the Employee Profile)".
+- Out of scope, unchanged, listed for a possible follow-up: localization/my/cp39-form.ts 203, localization/my/borang-a.ts 217, localization/my/sip-registration-read.ts 129/204, core/reporting.ts 1392/1461/1807 (CP22/CP21 particulars and the declarant title).
+- No i18n change. No migration. No permission change.
+- AI coverage: localization/my/reports.ts is in the provider manifest (checked read-only), so regenerate both manifests and have the coordinator re-bind under scale rule 19. lib/ea-field-register.ts and lib/ea-readiness.ts are not covered.
+
+Tests:
+- DB test on eaStatement:
+  - title J0255 with label "Senior Executive, Payroll" gives employee.jobTitle equal to the label;
+  - with the label null, it uses the description; with both null, it uses the title;
+  - with no position, the value is null;
+  - a leaver whose position changed before termination gets the name of the position held on the termination date;
+  - the HR statement and myEaStatement return the identical jobTitle for the same employment and year.
+- Rendered check: the lib/ea-pdf.ts text layer for row A2 contains the name and not the code (pattern: test/ea-pdf.test.ts).
+- Keep these green: test/ea-form-mapping.test.ts, test/ea-agency-grid.test.ts, test/r219-ea-cp8a-form.test.ts, test/statutory-forms-page.test.ts.
+
+Mockup: docs/mockups/0a107ca2-ea-job-designation.html (png attached).

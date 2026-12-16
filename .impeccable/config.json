@@ -47,6 +47,15 @@
         ],
         "createdAt": "2026-11-26T04:08:09.904Z",
         "reason": "Claude: vitest mock of next/image in a DOM test, same pattern as test/editorial-login.dom.test.tsx; not shipped UI"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "arial",
+        "files": [
+          "docs/mockups/0a107ca2-ea-job-designation.html"
+        ],
+        "createdAt": "2026-12-16T05:17:50.915Z",
+        "reason": "Claude: the sketch reproduces the official EA PDF form, which prints in Arial/Helvetica; not app UI"
       }
     ]
   }
