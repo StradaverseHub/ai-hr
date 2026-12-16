@@ -8,6 +8,7 @@
  * the component's constants are checked against them, not used to compute them.
  */
 import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {act, cleanup, fireEvent, render, within} from '@testing-library/react';
 import {NextIntlClientProvider} from 'next-intl';
@@ -60,7 +61,7 @@ const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 const originalMatchMedia = window.matchMedia;
 /** The page beside the menu: outside the React tree, as the main column is to the rail. */
 let page: HTMLButtonElement;
-let onPageClick: ReturnType<typeof vi.fn>;
+let pageClicks = 0;
 /** Where the simulated mouse is, and the element under it. */
 let at: Element | null = null;
 let x = 20;
@@ -103,8 +104,8 @@ beforeEach(() => {
   at = null;
   page = document.createElement('button');
   page.textContent = 'A control on the page';
-  onPageClick = vi.fn();
-  page.addEventListener('click', onPageClick);
+  pageClicks = 0;
+  page.addEventListener('click', () => { pageClicks += 1; });
   document.body.appendChild(page);
 });
 afterEach(() => {
@@ -233,7 +234,7 @@ describe.each(['classic', 'atelier'] as const)('%s rail', (theme) => {
     expect(fireEvent.pointerDown(page, {pointerType: 'mouse', clientX: x, clientY: y})).toBe(true);
     expect(openPanels()).toHaveLength(0);
     expect(fireEvent.click(page, {detail: 1})).toBe(true);
-    expect(onPageClick).toHaveBeenCalledTimes(1);
+    expect(pageClicks).toBe(1);
   });
 
   it('Escape closes a mouse-opened panel at once and leaves focus where the person was typing', () => {
@@ -445,7 +446,8 @@ describe('a collapsed rail peeks over the page and keeps the remembered setting'
   });
 
   it('Atelier: the peek styles keep the 4rem footprint, put the rail over the page and respect reduced motion', () => {
-    const css = readFileSync(new URL('../app/atelier.css', import.meta.url), 'utf8');
+    // jsdom's import.meta.url is not a file URL; the DOM tests read sources from the checkout root.
+    const css = readFileSync(join(process.cwd(), 'app/atelier.css'), 'utf8');
     const start = css.indexOf('Board 7c0525d3');
     expect(start).toBeGreaterThan(0);
     const block = css.slice(start, css.indexOf('@media (max-width: 639px)', start));
