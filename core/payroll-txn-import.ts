@@ -59,6 +59,8 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { employmentPayComponent, payComponent, payrollCycle, payrollIndividualTxn } from '../db/schema';
 import { listEmployees } from './read';
+import { EmployeeCodeIndex } from './employee-code-subject';
+import { periodFactsOfEmploymentRow } from '../lib/employee-code-period';
 import { INDIVIDUAL_IMPORT_MAX_RECORDS } from '../lib/individual-import-job';
 // ADR-0080 D9 — payroll is a PACK, and this module is spine, so every payroll service comes through the
 // FACADE rather than reaching into core/pay-components, core/pay-rule, core/payroll-individual-txn or
@@ -218,7 +220,9 @@ type ResolvedEmployee = {
 };
 type Catalogs = {
   /** employee_code (upper-cased) → employment. A code held by two people in scope is AMBIGUOUS and every
-   *  row naming it is refused; silently picking one would post money to the wrong person. */
+   *  row naming it is refused; silently picking one would post money to the wrong person. A code held by several
+   *  periods of ONE person (a1412a3d: Rehired, Keep existing Employee ID) means the person's NEWEST period, the
+   *  one a payroll transaction is entered for (core/employee-code-subject.ts). */
   employeeByCode: Map<string, ResolvedEmployee | 'ambiguous'>;
   componentByCode: Map<
     string,
@@ -233,12 +237,13 @@ async function loadCatalogs(ctx: SessionContext, scopeIds: string[]): Promise<Ca
   // an import is the last place a fail-OPEN belongs — it writes money against whoever it resolves.
   const employees = scopeIds.length === 0 ? [] : await listEmployees(ctx, scopeIds);
   const employeeByCode = new Map<string, ResolvedEmployee | 'ambiguous'>();
-  for (const e of employees) {
-    const code = (e.employeeCode ?? '').trim().toUpperCase();
-    if (!code) continue;
+  const periods = new EmployeeCodeIndex(employees, (e) => (e.employeeCode ?? '').trim().toUpperCase(), periodFactsOfEmploymentRow);
+  for (const code of periods.keys()) {
+    const e = periods.resolve(code);
+    if (e === undefined) continue;
     employeeByCode.set(
       code,
-      employeeByCode.has(code)
+      e === 'ambiguous'
         ? 'ambiguous'
         : { employmentId: e.employmentId, companyId: e.companyId, departmentId: e.departmentId, name: e.name },
     );

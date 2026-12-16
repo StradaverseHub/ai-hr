@@ -14,9 +14,11 @@
  *   - candidates that belong to two different people (only possible for keys folded by the caller, e.g. a
  *     lower-cased file value matching "abc" and "ABC") are AMBIGUOUS: never a silent pick.
  *
- * Periods of one person never overlap (Rehired admits an effective date only after the latest end of the person's
- * periods, core/rehire.ts), and at most one of them is open, so ordering by end date (open last) is their order in
- * time. Only the end date is used: a period's start can move (an internal transfer moves join_date, an earlier
+ * Periods of one person sharing an Employee ID never overlap (Rehired keeps an ID only when every other period
+ * holding it has ended, migration 9690's claim, and admits an effective date only after the latest end of the
+ * person's periods, core/rehire.ts), so at most one of them is open and ordering by end date (open last) is their
+ * order in time; two open candidates are ambiguous. The rule is for EMPLOYEE ID matches only: a person's
+ * employments found by email or IC may run side by side, and such matches must not be resolved here. Only the end date is used: a period's start can move (an internal transfer moves join_date, an earlier
  * Group Join Date moves hired_on), its end cannot be earlier than the next period's start.
  *
  * It resolves among the rows the CALLER read, under the caller's own visibility (row security, company and
@@ -88,6 +90,9 @@ export function chooseEmployeeCodePeriod<T>(
   if (rows.length === 1) return rows[0].row;
   const people = new Set(rows.map(({ f }) => f.personId ?? null));
   if (people.size !== 1 || people.has(null)) return 'ambiguous';
+  // Two OPEN periods of one person run side by side, which a kept Employee ID never produces (Rehired needs every
+  // other period ended): nothing here can say which one is meant.
+  if (rows.filter(({ f }) => day(f.end) === null).length > 1) return 'ambiguous';
   rows.sort((a, b) => chronological(a.f, b.f));
   const date = day(asOf ?? null);
   if (date) {
@@ -120,6 +125,7 @@ export function chooseEmployeeCodePeriodForRange<T>(
   if (rows.length <= 1) return rows[0];
   const people = new Set(rows.map((row) => facts(row).personId ?? null));
   if (people.size !== 1 || people.has(null)) return 'ambiguous';
+  if (rows.filter((row) => day(facts(row).end) === null).length > 1) return 'ambiguous';
   const covering = rows.filter((row) => {
     const f = facts(row), start = day(f.start ?? null), end = day(f.end);
     return (start === null || start <= last) && (end === null || end >= first);

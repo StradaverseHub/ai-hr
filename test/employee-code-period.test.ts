@@ -4,7 +4,7 @@
  * different people behind one key are ambiguous, never a silent pick. Fictional data only.
  */
 import {describe,expect,it} from 'vitest';
-import {chooseEmployeeCodePeriod,EmployeeCodeIndex,periodFactsOf,type EmployeeCodePeriodFacts} from '../lib/employee-code-period';
+import {chooseEmployeeCodePeriod,chooseEmployeeCodePeriodForRange,EmployeeCodeIndex,periodFactsOf,periodFactsOfEmploymentRow,type EmployeeCodePeriodFacts} from '../lib/employee-code-period';
 
 type Row={id:string;personId:string|null;code:string;periodEnd:string|null;periodOrder:string|null};
 // One person, three periods sharing FIC0067: 2018-2019, 2021-2023 (ended by a Last Working Date), and the open one.
@@ -88,5 +88,56 @@ describe('EmployeeCodeIndex',()=>{
     expect(folded.resolve('fic0067')).toBe('ambiguous');
     expect(folded.resolveOne('fic0067')).toBeUndefined();
     expect(index.resolveOne('fic0067','2019-01-01')).toBe(first);
+  });
+});
+
+describe('two open periods of one person',()=>{
+  it('are ambiguous: a kept Employee ID never produces them, so nothing can say which is meant',()=>{
+    const concurrent:Row={...current,id:'emp-4',periodOrder:'20240601000000000000'};
+    expect(chooseEmployeeCodePeriod([current,concurrent],'2024-07-01',facts)).toBe('ambiguous');
+    expect(chooseEmployeeCodePeriod([first,current,concurrent],null,facts)).toBe('ambiguous');
+    expect(chooseEmployeeCodePeriodForRange([current,concurrent],'2024-07-01','2024-07-31',r=>({...facts(r),start:'2024-01-01'}))).toBe('ambiguous');
+  });
+});
+
+describe('chooseEmployeeCodePeriodForRange',()=>{
+  type Ranged=Row&{periodStart:string|null};
+  const a:Ranged={...first,periodStart:'2018-01-01'},b:Ranged={...second,periodStart:'2021-01-01'},c:Ranged={...current,periodStart:'2024-01-01'};
+  const ranged=(r:Ranged)=>periodFactsOf(r);
+  it('the one period overlapping the month is the answer',()=>{
+    expect(chooseEmployeeCodePeriodForRange([a,b,c],'2022-05-01','2022-05-31',ranged)).toBe(b);
+    expect(chooseEmployeeCodePeriodForRange([c,a,b],'2019-06-01','2019-06-30',ranged)).toBe(a);
+    expect(chooseEmployeeCodePeriodForRange([a,b,c],'2024-02-01','2024-02-29',ranged)).toBe(c);
+  });
+  it('a month two periods overlap (a rehire inside it) is ambiguous',()=>{
+    const early:Ranged={...a,periodEnd:'2021-01-10'};
+    expect(chooseEmployeeCodePeriodForRange([early,b],'2021-01-01','2021-01-31',ranged)).toBe('ambiguous');
+  });
+  it('a month no period overlaps falls back to the single-date rule on its first day',()=>{
+    expect(chooseEmployeeCodePeriodForRange([a,b,c],'2020-03-01','2020-03-31',ranged)).toBe(b);
+  });
+  it('without a full range it is the undated rule; one candidate or none answer directly',()=>{
+    expect(chooseEmployeeCodePeriodForRange([a,b,c],null,'2022-05-31',ranged)).toBe(c);
+    expect(chooseEmployeeCodePeriodForRange([b],'1990-01-01','1990-01-31',ranged)).toBe(b);
+    expect(chooseEmployeeCodePeriodForRange([] as Ranged[],'2022-01-01','2022-01-31',ranged)).toBeUndefined();
+  });
+  it('two people behind one key are ambiguous',()=>{
+    expect(chooseEmployeeCodePeriodForRange([a,{...other,periodStart:'2020-01-01'}],'2018-02-01','2018-02-28',ranged)).toBe('ambiguous');
+  });
+});
+
+describe('periodFactsOfEmploymentRow',()=>{
+  it('ends a period at the earliest exit date it carries and orders it by hire date',()=>{
+    expect(periodFactsOfEmploymentRow({employmentId:'e-1',personId:'p-1',employeeCode:'FIC0067',resignationDate:'2023-02-01',lastWorkingDate:'2023-03-31',terminatedOn:null,hiredOn:'2021-01-04'}))
+      .toEqual({id:'e-1',personId:'p-1',end:'2023-02-01',order:'2021-01-04',start:'2021-01-04'});
+    expect(periodFactsOfEmploymentRow({employmentId:'e-2',personId:'p-1',employeeCode:'FIC0067',hiredOn:'2024-01-01'}).end).toBeNull();
+  });
+  it('without a person id the exact stored Employee ID stands in for the person, so case-folded twins stay two people',()=>{
+    const rows=[{employmentId:'e-1',employeeCode:'FIC0067',terminatedOn:'2019-06-30',hiredOn:'2018-01-01'},{employmentId:'e-2',employeeCode:'FIC0067',hiredOn:'2024-01-01'}];
+    const index=new EmployeeCodeIndex(rows,r=>r.employeeCode.toLowerCase(),periodFactsOfEmploymentRow);
+    expect(index.resolve('fic0067')).toBe(rows[1]);
+    expect(index.resolve('fic0067','2019-01-01')).toBe(rows[0]);
+    const twins=new EmployeeCodeIndex([rows[1],{employmentId:'e-3',employeeCode:'fic0067',hiredOn:'2024-02-01'}],r=>r.employeeCode.toLowerCase(),periodFactsOfEmploymentRow);
+    expect(twins.resolve('fic0067')).toBe('ambiguous');
   });
 });

@@ -210,8 +210,9 @@ export async function listAllCompanyStatutoryAuthorities(ctx: SessionContext) {
  * company must not appear twice.
  *
  * 3c2f55d7 rev 2 — `employeeCode` rides along so the picker can be SEARCHED by Employee ID as well as by
- * name. That is what forces the JavaScript de-duplication below: employee_code is unique per EMPLOYMENT
- * (db/schema.ts employment_employee_code_uq), so adding it to a `selectDistinct` would make two concurrent
+ * name. That is what forces the JavaScript de-duplication below: employee_code may differ between a person's
+ * EMPLOYMENTS (one person per Employee ID since a1412a3d, employment_employee_code_person_ex; each employment may
+ * still carry its own), so adding it to a `selectDistinct` would make two concurrent
  * employments of the same person in the same company two distinct rows again — the exact duplicate this
  * function has always been careful to avoid. The first row wins, which under the existing ORDER BY is a
  * stable choice rather than an arbitrary one.

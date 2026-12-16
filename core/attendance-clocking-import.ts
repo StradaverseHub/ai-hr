@@ -583,7 +583,7 @@ export function matchClockingLines(decided: Decided[], emps: EmpRow[], companyId
     const levels = [byCard.get(ref.toLowerCase()), byCode.get(ref.toLowerCase()), onlyDigits(ref) ? byIc.get(onlyDigits(ref)) : undefined];
     let sawInactive: EmpRow | null = null;
     let decidedHere = false;
-    for (const cands of levels) {
+    for (const [level, cands] of levels.entries()) {
       if (!cands || cands.length === 0) continue;
       const active = cands.filter((e) => employedOn(e, d.read.date!));
       if (active.length === 1) {
@@ -597,9 +597,10 @@ export function matchClockingLines(decided: Decided[], emps: EmpRow[], companyId
         break;
       }
       if (active.length > 1) {
-        // a1412a3d — periods of ONE person (an Employee ID kept on Rehired) resolve to the period current on the
-        // day (core/employee-code-subject.ts); two people stay ambiguous.
-        const period = chooseEmployeeCodePeriod(active, d.read.date!, (e) => ({ id: e.id, personId: e.personId ?? null, end: e.periodEnd ?? e.end, order: e.start }));
+        // a1412a3d — at the Employee ID level only (level 1), periods of ONE person (an Employee ID kept on
+        // Rehired, which never run side by side) resolve to the period current on the day
+        // (core/employee-code-subject.ts); two people, a card or an IC stay ambiguous.
+        const period = level === 1 ? chooseEmployeeCodePeriod(active, d.read.date!, (e) => ({ id: e.id, personId: e.personId ?? null, end: e.periodEnd ?? e.end, order: e.start })) : 'ambiguous';
         if (period !== undefined && period !== 'ambiguous') {
           d.emp = period;
           if (companyId !== undefined && d.emp.companyId !== companyId) {
