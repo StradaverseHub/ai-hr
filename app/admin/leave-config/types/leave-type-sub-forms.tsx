@@ -134,7 +134,7 @@ type EarnedToDateRule =
   | { kind: 'bands'; ranges: string }
   | { kind: 'up' | 'down' | 'nearest_half' }
   | null;
-function earnedToDateRuleOf(rules: Pick<LeaveTypeRules, 'roundingMethod' | 'roundingBands'>): EarnedToDateRule {
+function earnedToDateRuleOf(rules: LeaveTypeRules): EarnedToDateRule {
   const m = rules.roundingMethod;
   if (m === 'custom') {
     const bands = rules.roundingBands;
@@ -189,16 +189,15 @@ function RoundingBandsEditor({
   t,
   rows,
   setRows,
-  /** 845903a3 (r313) — which column this table posts into. The accrual table keeps its original name, so
-   *  every existing post is byte-identical; the Entitlement table is the same editor under another name.
-   *  ONE component means the two tables cannot drift in validation, tidying or warnings — which is the
-   *  whole reason the reporter's request to reuse the framework was the right call. */
-  fieldName = 'roundingBands',
+  /** 845903a3 (r313) — which column this table posts into. ONE component means two tables could never drift
+   *  in validation, tidying or warnings. a76bbe93: the accrual table (`roundingBands`) left the screen, so
+   *  there is no default any more; every mount names its column (today only `entitlementRoundingBands`). */
+  fieldName,
 }: {
   t: ReturnType<typeof useTranslations>;
   rows: BandRow[];
   setRows: (next: BandRow[]) => void;
-  fieldName?: string;
+  fieldName: string;
 }) {
   const cell = 'px-1.5 py-1';
   const problems: RoundingBandProblem[] = rows.length === 0 ? [] : checkRoundingBands(rowsToBands(rows));
@@ -419,10 +418,10 @@ export type EarnedSweepFacts = {
  * Earning Method + Rounding — IA §3.1 F9, moved to TAB 3 out of the old *General setting* step, because
  * it is the first half of "how many days" and the tables below it are the second.
  *
- * MARKERS: `earningRendered=1` (method, accrual day and both rounding rules are gated on it inside ONE
- * `...(earningRendered ? {} : {})` in the action) and `entitlementRoundingMethodRendered=1` (the inner
- * marker that reads 'none' as an explicit CLEAR of the Entitlement rounding). Dropping either is a
- * half-save. a76bbe93: `roundingMethodRendered` is deliberately NOT posted any more. Without it the action
+ * MARKERS: `earningRendered=1` (method, accrual day and the `rounding_*` readers are gated on it inside ONE
+ * `...(earningRendered ? {} : {})` in the action) and `entitlementRoundingMethodRendered=1` (its own marker,
+ * read outside that block, which reads 'none' as an explicit CLEAR of the Entitlement rounding). Dropping
+ * either is a half-save. a76bbe93: `roundingMethodRendered` is deliberately NOT posted any more. Without it the action
  * leaves `rounding_*` (the Earned to Date rule) exactly as stored, which is the point: this form shows that
  * rule read-only and can no longer change it.
  * r299: `annualLeaveRendered=1` + `isAnnualLeave` ('1' / '0'), posted ONLY while the Annual Leave switch is
