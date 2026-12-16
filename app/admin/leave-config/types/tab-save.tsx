@@ -159,21 +159,22 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
   const [phase, setPhase] = useState<Phase>('idle');
   const [general, setGeneral] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const dirtyRef = useRef(dirty);
-  useEffect(() => {
-    dirtyRef.current = dirty;
-  }, [dirty]);
+  // The changed cards as of the last report — what Save sends. Kept in step with `dirty` where it changes.
+  const dirtyRef = useRef<ReadonlySet<string>>(dirty);
   const busy = useRef(false);
 
   const setDirty = useCallback((id: string, isDirty: boolean) => {
-    setDirtyIds((prev) => {
-      if (prev.has(id) === isDirty) return prev;
-      const next = new Set(prev);
-      if (isDirty) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+    const current = dirtyRef.current;
+    // A card that reports what it already reported changes nothing: drawing a card's problem, for one, must not
+    // clear the "nothing was saved" the bar is showing about it.
+    if (current.has(id) === isDirty) return;
+    const next = new Set(current);
+    if (isDirty) next.add(id);
+    else next.delete(id);
+    dirtyRef.current = next;
+    setDirtyIds(next);
     if (isDirty) {
+      // A card that newly holds a change: the bar's last "Saved" or "nothing was saved" no longer describes the tab.
       setPhase((p) => (p === 'saving' ? p : 'idle'));
       setGeneral(null);
     }
