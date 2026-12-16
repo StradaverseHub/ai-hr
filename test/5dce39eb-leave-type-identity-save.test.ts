@@ -188,11 +188,20 @@ describe('5dce39eb · the three forms under More settings still write what they 
     const { id } = await createLeaveType(adminCtx(b), { code: code(), name: 'Sabbatical (fictional)', paid: false });
     await run(() =>
       updateLeaveTypeAction(
+        fd([['id', id], ['name', 'Sabbatical (fictional)'], ['placement', '1'], ['placementValue', 'primary']]),
+      ),
+    );
+    const shown = await row(id);
+    expect(shown.essPlacement).toBe('primary');
+    expect(shown.visibleToEmployee).toBe(true);
+    await run(() =>
+      updateLeaveTypeAction(
         fd([['id', id], ['name', 'Sabbatical (fictional)'], ['placement', '1'], ['placementValue', 'hidden']]),
       ),
     );
     const r = await row(id);
-    expect(r.essPlacement).toBe('hidden');
+    // Hidden is stored as no placement override plus the visibility flag switched off (core/admin.ts updateLeaveType).
+    expect(r.essPlacement).toBeNull();
     expect(r.visibleToEmployee).toBe(false);
   });
 
