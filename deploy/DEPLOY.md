@@ -592,7 +592,7 @@ or a transaction opened with a bare `BEGIN`, is fine. Inside a `REPEATABLE READ`
 refused with SQLSTATE `25001` and "Change the admin_scope_memo mode under READ COMMITTED"; nothing has changed, so run the
 same statement again outside that transaction. The refusal exists because an older snapshot would miss a tenant's
 serving row committed after it began, and that tenant would keep being served. A `TRUNCATE` of
-`payroll_read_access_tenant` or `payroll_read_access_control` is refused the same way. Other steps are not affected. Every step is `legacy` until a separate owner request switches it on staging, and production needs its own.
+`payroll_read_access_tenant` or `payroll_read_access_control` is refused the same way. From migration 10010 the same switch also installs the bodies of `app.is_admin_for`, `app.can_admin_payroll_for` and `app.has_role_for` in its transaction: the previous bodies for `legacy` and `shadow`, the served ones for `precomputed`; other sessions use the new bodies once the switch commits. It refuses with "is not the reviewed body" if a reviewed source was changed, and nothing changes. Other steps are not affected. Every step is `legacy` until a separate owner request switches it on staging, and production needs its own.
 
 The last line is **readiness 2.1 (r296) and it is a DETECTOR, not a sweep** — it changes nothing, and
 every transaction it opens is `SET TRANSACTION READ ONLY`, so the server refuses a write from it. It is

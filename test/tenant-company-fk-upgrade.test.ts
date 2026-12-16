@@ -467,6 +467,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13040,version:'7',when:1795495009640,tag:'9640_leave_entitlement_rounding_one_setting',breakpoints:true},
  // 16 Dec 2026 (access sweep Part 1.2, 9660, first allocated 9620) — the administration-scope fast path, installed legacy; its owner-only admin_scope_serving is keyed by tenant (ON DELETE CASCADE), no company key.
  {idx:13060,version:'7',when:1795495009660,tag:'9660_access_admin_scope_fast_path',breakpoints:true},
+ // 17 Dec 2026 (access sweep Part 1.2 follow-up, 10010) — the step's mode installs the administration checks' bodies; two owner policies restated as plain quals. No company or tenant key.
+ {idx:13410,version:'7',when:1795495010010,tag:'10010_access_admin_scope_mode_bodies',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -941,11 +943,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const publicFunctions:string[]=[
    // 9660: the administration-scope memo's served path keeps the default PUBLIC EXECUTE, as app.is_company_descendant
    // (the question it answers) does: the invoker functions app.is_admin_for and app.can_admin_payroll_for call it as
-   // whichever role evaluates them. Their workers likewise, as the two invokers themselves are: each invoker's whole
-   // body is one call of its worker, inlined into the caller.
-   'app.admin_scope_can_admin_payroll_for(uuid)',
+   // whichever role evaluates them. (10010 dropped 9660's two workers.)
    'app.admin_scope_descendant(uuid,uuid)',
-   'app.admin_scope_is_admin_for(uuid)',
    // 8050: the full set-up rights predicate is executable by every role (row-security predicates call it).
    'app.reward_full_config_admin()',
    // 8070: the full set-up rights rows list is IMMUTABLE and executable by every role, like the predicate.
@@ -2177,8 +2176,6 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // assembled from, the step's own comparison and the invalidation trigger functions are owner only.
    {fn:'app.admin_scope_descendant(uuid,uuid)',app:true,acl:'{=X/OWNER,OWNER=X/OWNER,ai_hr_app=X/OWNER}'},
    {fn:'app.admin_scope_descendant_fast(uuid,uuid)',app:false},
-   {fn:'app.admin_scope_is_admin_for(uuid)',app:true,acl:'{=X/OWNER,OWNER=X/OWNER,ai_hr_app=X/OWNER}'},
-   {fn:'app.admin_scope_can_admin_payroll_for(uuid)',app:true,acl:'{=X/OWNER,OWNER=X/OWNER,ai_hr_app=X/OWNER}'},
    {fn:'app.is_admin_for_legacy(uuid)',app:false},
    {fn:'app.is_admin_for_fast(uuid)',app:false},
    {fn:'app.can_admin_payroll_for_legacy(uuid)',app:false},
@@ -2195,6 +2192,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.admin_scope_serving_trust()',app:false},
    {fn:'app.admin_scope_serving_mode()',app:false},
    {fn:'app.admin_scope_serving_truncated()',app:false},
+   // 10010: the bodies for the step's mode, installed by the mode triggers; owner only.
+   {fn:'app.admin_scope_install_bodies(boolean)',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -4078,6 +4077,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'payroll_history_ineffective_payslip','payroll_history_ineffective_commit',
    'payroll_batch_summary_state','payroll_batch_summary','payroll_read_access_view','admin_scope_serving'];
   const accessPilotOwner='for all using(app.acting_as_owner()) with check(app.acting_as_owner())';
+  const ownerQual="pg_catalog.pg_has_role(CURRENT_USER,(SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='public.app_user'::pg_catalog.regclass),'USAGE')";
+  const accessPilotOwnerQual=`for all using(${ownerQual}) with check(${ownerQual})`;
   const accessPilotView="j.company_id=ANY((SELECT app.access_workforce_companies('workforce.view'))::uuid[])";
   const accessPilotRevision=(extra:string)=>`tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.job_document j WHERE j.tenant_id=job_document_revision.tenant_id AND j.id=job_document_revision.job_id AND ${accessPilotView}${extra})`;
   const accessPilotMaintain=" AND j.company_id=ANY((SELECT app.access_workforce_companies('workforce.maintain'))::uuid[])";
@@ -4092,7 +4093,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const accessPilotKey=(row:Record<string,unknown>)=>String(row.tablename)+'.'+String(row.policyname);
   const accessPilotSort=<T extends Record<string,unknown>>(rows:readonly T[])=>[...rows].sort((a,b)=>accessPilotKey(a)<accessPilotKey(b)?-1:1);
   const accessPilotAfter=accessPilotSort(await accessPilotExpected([
-   ...accessPilotTables.map(table=>({table,name:table+'_owner',sql:accessPilotOwner})),
+   // 10010 states admin_scope_serving's owner policy as app.acting_as_owner()'s predicate, a plain qual.
+   ...accessPilotTables.map(table=>({table,name:table+'_owner',sql:table==='admin_scope_serving'?accessPilotOwnerQual:accessPilotOwner})),
    {table:'job_document',name:'job_document_read',sql:"for select to ai_hr_app using(tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.access_workforce_companies('workforce.view'))::uuid[]))"},
    {table:'job_document_revision',name:'job_document_revision_read',sql:`for select to ai_hr_app using(${accessPilotRevision('')})`},
    {table:'job_document_revision',name:'job_document_revision_write',sql:`for all to ai_hr_app using(${accessPilotRevision(accessPilotMaintain)}) with check(${accessPilotRevision(accessPilotMaintain)})`},

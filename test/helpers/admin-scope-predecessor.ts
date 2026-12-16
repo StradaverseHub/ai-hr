@@ -18,5 +18,6 @@ function reviewed(file:string,head:string,bodyMd5:string){
  * owner-only _legacy copy. */
 export const REVIEWED_PAYROLL_AUTHORITY_PREDECESSOR=reviewed('db/migrations/2304_payroll_grant_direct_scan.sql',
  'CREATE OR REPLACE FUNCTION app.can_admin_payroll_for(p_company uuid)','fc01a7300d64de6a324c63d973b98fd5');
-/** The body 9660 installs: one call of its PL/pgSQL worker (test/access-admin-scope-fast-path.test.ts pins the same). */
-export const PAYROLL_AUTHORITY_9660_BODY=' SELECT app.admin_scope_can_admin_payroll_for(p_company) ';
+/** The body installed while the admin_scope_memo step is off (10010; the step is off here): 2304's, byte for byte,
+ * as app.can_admin_payroll_for_legacy keeps it (test/access-admin-scope-fast-path.test.ts pins both). */
+export const PAYROLL_AUTHORITY_INSTALLED_BODY=(()=>{const d=REVIEWED_PAYROLL_AUTHORITY_PREDECESSOR,open=d.indexOf('AS $$')+5;return d.slice(open,d.lastIndexOf('$$;'));})();

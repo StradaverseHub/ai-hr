@@ -386,6 +386,61 @@ The first form bounded the served total at 0.6 times. That bound fitted the whol
 answer in one read. With an answer cache the total depends on how often the workload repeats a pair, so each kind of
 call is bounded by what it does instead. Staging measurements per tenant follow the release.
 
+### Amendment, 17 December 2026: the step's mode installs the bodies (migration 10010)
+
+**Why.** On staging (window 2, 16 December 2026, alternating rounds, best of twelve, as the owner role), 9660's bodies
+cost more than the previous ones on the employment read rule's two administration checks, both with the step off and
+served. The reasons, found locally under the same roles (owner without superuser or BYPASSRLS, forced RLS):
+
+- The one-call invokers add a PL/pgSQL call per row. For a group-wide grant that is about 10% on a check that never
+  reaches the tree.
+- The serving row and the epoch are read through `app.acting_as_owner()`, a SQL function with a setting. It is never
+  inlined, so it runs per row (about 17 µs locally). The CI and local superuser runs skipped RLS, so they did not show it.
+
+Local superuser measurements were the wrong basis, and the 9660 bounds held there.
+
+**Decision (integrator option (a), 17 December 2026).** Keep staging at `shadow` and fix the cost at its source:
+
+- **Off (`legacy`, `shadow`).** `app.is_admin_for` and `app.can_admin_payroll_for` are their previous bodies, byte for
+  byte. `app.has_role_for` is its `_fast` source with the previous walk.
+- **Served (`precomputed`).** Each function's `_fast` source with `app.admin_scope_descendant` in place of the walk. For
+  the two invokers that is the previous SQL text with one function renamed, so the planner sees the same body.
+- **How the switch works.** The mode triggers call the owner-only `app.admin_scope_install_bodies(boolean)`, in the
+  transaction that sets the mode. A rollback leaves the bodies as they were. The function installs only the reviewed
+  `_fast` sources (md5-checked) and refuses otherwise. Attributes, owner and grants are checked to be unchanged.
+- **Policies.** The owner policies of `admin_scope_serving` and `company_organisation_source_epoch` state
+  `app.acting_as_owner()`'s predicate as a plain qual.
+- **Dropped.** 9660's two PL/pgSQL workers.
+- **Correctness unchanged.** The memo stays per transaction, with the same invalidation. The 9660 tests still pass
+  with the step switched by DDL: the equivalence corpus, same-transaction writes, savepoints, two connections at READ
+  COMMITTED, and the comparison.
+
+**Bounds** (`test/access-admin-scope-restricted-cost.test.ts`, `COST_RESTRICTED_10010`). Measured as staging runs them:
+
+- the restricted owner and forced RLS;
+- the application role;
+- 1,000 employments over 70 companies;
+- `count(*) FILTER (WHERE is_admin_for(x) OR can_admin_payroll_for(x))`, the read rule's form;
+- 13 alternating rounds, first dropped, minimum.
+
+| Bound | Group administrator | Company administrator (two leaf companies) |
+|---|---|---|
+| Off: at most 1.03 times the previous body | 1.017 | 0.995 |
+| Served: less than the previous body | 1.007 (see below) | 0.404 (second statement 0.381) |
+| Negative control: 9660's bodies, off, more than 1.03 | 1.099 | 1.127 |
+| Negative control: 9660's bodies, served, at least 1 | 1.109 | 1.176 |
+
+Per descendant pair, served and warm, compared with the previous walk: 13.0 µs against 36.9 µs.
+
+- **Group administrator, served.** The grant never reaches the tree, so served runs the previous plan. "Less than
+  previous" cannot hold strictly; the test bounds it at 1.03 times, pending the integrator's ruling.
+- **Re-planned callers, served, later calls.** The 9660 test's bound for a caller that re-plans per row is at most 0.6
+  times the previous body. With the served body now SQL (planned per call there, like the previous body), it measures
+  0.58–0.60, and one local run measured 0.602. 9660's PL/pgSQL worker kept its plans and reached about 0.33 there, but
+  it costs the group administrator about 10% on the read rule. The bound is unchanged, pending the integrator's
+  ruling.
+- **Staging.** Staging stays at `shadow` until these are measured again there, with the user's go for each step.
+
 ### Recorded case for Part 1.4, 15 December 2026: Person writes and `can_see_employment`
 
 The `label_selection_guard` trigger (3400) on `person`, `person_emergency_contact`, `employee_dependent` and

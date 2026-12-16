@@ -708,6 +708,12 @@ export const APPROVED_UPGRADE_TAIL=[
  // that move the tenant's organisation epoch, one control row, and the owner-only table admin_scope_serving (empty) with
  // its triggers on the 7460 tables; no existing table, key or data change.
  {idx:13060,when:1795495009660,tag:'9660_access_admin_scope_fast_path'},
+ // 17 Dec 2026 (access-primitive sweep Part 1.2 follow-up, 10010) — the admin_scope_memo step's mode installs the
+ // bodies of app.is_admin_for, app.can_admin_payroll_for and app.has_role_for (off: the previous bodies; precomputed: the
+ // previous SQL text with the memo's served path), through the owner-only app.admin_scope_install_bodies called by the
+ // mode triggers; 9660's two PL/pgSQL workers dropped; the two invokers' _fast copies restated as SQL; the owner policies
+ // of admin_scope_serving and company_organisation_source_epoch restated as a plain qual. No table, key or data change.
+ {idx:13410,when:1795495010010,tag:'10010_access_admin_scope_mode_bodies'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -814,6 +820,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9600_leave_event_quota':'96178a7f11dc39f526e7faa7e3730621f906a44d63a8b049b6fb456ca158ede4',
  '9640_leave_entitlement_rounding_one_setting':'44004b13e40bc84e48bc422fea8962c978da2420eecce5b959186c7b537c4357',
  '9660_access_admin_scope_fast_path':'387653fae2934cbe575a1de9916bfb64e6cce4284e50f5e6b87e3e0378c51e5a',
+ '10010_access_admin_scope_mode_bodies':'81f9049b537152001d71ac0e591e6d737dfc250c1de405c1a0f5ddd49c76f989',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

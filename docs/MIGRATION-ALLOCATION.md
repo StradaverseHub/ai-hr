@@ -27,6 +27,23 @@ both installations' watermarks, ordered applied hashes and every competing reser
 arriving after a higher one is applied would be silently skipped. Migrations apply as the restricted owner. This entry
 reserves no number and carries no deployment authority.
 
+# Access sweep Part 1.2 follow-up: the step's mode installs the bodies, 17 December 2026
+
+Proposed `10010_access_admin_scope_mode_bodies`, journal index `13410`, timestamp `1795495010010` (the five-digit
+formulas). `10000` is taken by the movement-import branch (PR 546). Not yet accepted by the release coordinator
+(ORCHESTRATOR): this entry records the request, not a reservation, until it is.
+
+- **Branch.** `claude/access-admin-scope-mode-bodies`, on PR 543's head `306679f490` (five-digit numbering; main
+  `7adde4cd34` with 9660). PR 543 must merge first.
+- **Ordering.** After `9660` (it refuses unless 9660's bodies are installed as reviewed) and after BOARD 2's `9680` and
+  `9690`, as every five-digit migration. Admission must recheck both installations' watermarks and ordered applied
+  hashes. Staging has 9660 at `shadow`; production has no 9660, which stays out of production packages until this lands.
+- **SHA-256.** Recorded in `test/helpers/approved-upgrade.ts`. It changes until 10010 is applied anywhere.
+- **Content.** Function bodies and two owner policies restated (`admin_scope_serving`,
+  `company_organisation_source_epoch`); one new owner-only function; 9660's two PL/pgSQL workers dropped. No table,
+  key or data change. Installs the bodies for the step's current mode: on staging at `shadow`, the previous bodies.
+  Applies as the restricted owner.
+
 # Access sweep Part 1.2: administration-scope fast path, 16 December 2026
 
 Reserve `9660_access_admin_scope_fast_path`, journal index `13060`, timestamp `1795495009660`, accepted by the release

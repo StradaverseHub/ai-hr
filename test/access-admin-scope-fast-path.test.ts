@@ -49,11 +49,13 @@ const UNCHANGED={'app.can_admin_perfcomp_for(uuid)':'57f094709f0279dfb4c21c4002d
  'app.is_company_descendant(uuid,uuid)':'c2eef5afe581a29e6d041200bdcac85c',
  'app.company_org_descendant_for_tenant(uuid,uuid,uuid)':'611ae737787339a50c98e136d4b0e964',
  'app.company_org_parent_for_tenant(uuid,uuid)':'3ae3f6628230ba9775a4a5609922e1e2'};
-/** The reviewed memo block (app.admin_scope_descendant_fast) and the three fast bodies, as 9660 pins them. */
+/** The reviewed memo block (app.admin_scope_descendant_fast) and the three fast bodies, as 9660 and 10010 pin them. */
 const FAST={
  'app.admin_scope_descendant_fast(uuid,uuid)':'6aa92c7f99ee522c987c71f05f8e338b',
- 'app.is_admin_for_fast(uuid)':'3336b76663e2b939da58806a5ff6d0c1',
- 'app.can_admin_payroll_for_fast(uuid)':'dd549b8d9c569d459ea2e2daf50da32c',
+ // 10010: the two invokers' copies are their previous SQL bodies with the walk renamed (they were PL/pgSQL copies of the
+ // same predicate, 3336b766... and dd549b8d...).
+ 'app.is_admin_for_fast(uuid)':'ac84e47d9dc522524f40321066aa116d',
+ 'app.can_admin_payroll_for_fast(uuid)':'5f9666a5d6332870cd9da62a50ffc171',
  'app.has_role_for_fast(text,uuid)':'4bc131e1b2db7271fb35d7f06cd2c742',
 };
 const HEAD='\nDECLARE k text;memo text;r bigint;hit integer;answer boolean;bucket text;t uuid;cur uuid;nxt uuid;seen uuid[];\nBEGIN\n SELECT e.revision INTO r FROM public.company_organisation_source_epoch e WHERE e.tenant_id=app.current_tenant_id();\n';
@@ -67,10 +69,14 @@ const SERVES=` IF coalesce(current_setting('app.user_id',true),'')<>'' AND coale
 /** The serve decision's row: its trigger functions' bodies and its ACL (owner only; OWNER is the storage owner). */
 const SERVING_TRIGGERS={
  'app.admin_scope_serving_trust()':'32418836fbef4eb029d04a65c9a88461',
- 'app.admin_scope_serving_mode()':'4cf4039e36802fe6b2953a6ea04f245b',
- 'app.admin_scope_serving_truncated()':'a7c2b33f3b16533d2a96fa1b4f5c6f73',
+ // 10010: the mode triggers also install the bodies for the mode (app.admin_scope_install_bodies, owner only).
+ 'app.admin_scope_serving_mode()':'5e17e051f74895601219970a1685064d',
+ 'app.admin_scope_serving_truncated()':'9150327d0fe280f08ce77b0e820b05d0',
+ 'app.admin_scope_install_bodies(boolean)':'9b492af9283d967932c16fa37436c958',
 };
 const SERVING_ACL='{OWNER=arwdDxt/OWNER}';
+/** 10010: app.acting_as_owner()'s predicate as a plain qual, as pg_policies prints it (also the epoch's owner policy). */
+const OWNER_QUAL="pg_has_role(CURRENT_USER, ( SELECT c.relowner\n   FROM pg_class c\n  WHERE (c.oid = ('app_user'::regclass)::oid)), 'USAGE'::text)";
 const md5=(t:string)=>createHash('md5').update(t).digest('hex');
 /** The memo's 256 parts (one per first two hex digits of the company asked about), '' when unset, as one SQL expression. */
 const HEX=[...'0123456789abcdef'].flatMap(a=>[...'0123456789abcdef'].map(b=>a+b));
@@ -194,8 +200,8 @@ async function retrust(){
 async function defs(){
  const rows=await owner.client<{sig:string;def:string}[]>`select p.oid::regprocedure::text as sig,pg_get_functiondef(p.oid) as def from pg_proc p
   where p.oid in ('app.is_admin_for(uuid)'::regprocedure,'app.can_admin_payroll_for(uuid)'::regprocedure,'app.has_role_for(text,uuid)'::regprocedure,
-   'app.admin_scope_descendant(uuid,uuid)'::regprocedure,'app.is_admin_for_fast(uuid)'::regprocedure,'app.admin_scope_is_admin_for(uuid)'::regprocedure,
-   'app.admin_scope_can_admin_payroll_for(uuid)'::regprocedure,'app.admin_scope_serving_trust()'::regprocedure)`;
+   'app.admin_scope_descendant(uuid,uuid)'::regprocedure,'app.is_admin_for_fast(uuid)'::regprocedure,'app.can_admin_payroll_for_fast(uuid)'::regprocedure,
+   'app.admin_scope_serving_trust()'::regprocedure)`;
  return Object.fromEntries(rows.map(r=>[r.sig,r.def]));
 }
 
@@ -251,9 +257,8 @@ describe('administration-scope fast path (9660)',()=>{
   const o=by['app.is_admin_for(uuid)'].owner;
   expect(shape(by['app.is_admin_for(uuid)'])).toEqual({secdef:false,vol:'s',cost:100,par:'u',lang:'sql',config:null,strict:false,leak:false,app:true,pub:true,owner:o});
   expect(shape(by['app.can_admin_payroll_for(uuid)'])).toEqual({secdef:false,vol:'s',cost:100,par:'u',lang:'sql',config:null,strict:false,leak:false,app:true,pub:true,owner:o});
-  // Their workers: PL/pgSQL, otherwise as the invokers they serve.
-  for(const w of ['app.admin_scope_is_admin_for(uuid)','app.admin_scope_can_admin_payroll_for(uuid)'])
-   expect(shape(by[w]),w).toEqual({secdef:false,vol:'s',cost:100,par:'u',lang:'plpgsql',config:null,strict:false,leak:false,app:true,pub:true,owner:o});
+  // 10010 dropped 9660's PL/pgSQL workers: the invokers' bodies are SQL in every mode.
+  for(const w of ['app.admin_scope_is_admin_for(uuid)','app.admin_scope_can_admin_payroll_for(uuid)'])expect(by[w],w).toBeUndefined();
   expect(shape(by['app.has_role_for(text,uuid)'])).toEqual({secdef:true,vol:'s',cost:100,par:'u',lang:'plpgsql',config:sp,strict:false,leak:false,app:true,pub:true,owner:o});
   // The served path is executable as app.is_company_descendant is (the invokers call it as their caller).
   expect(shape(by['app.admin_scope_descendant(uuid,uuid)'])).toEqual({...shape(by['app.is_company_descendant(uuid,uuid)']),lang:'plpgsql',app:true,pub:true});
@@ -272,32 +277,28 @@ describe('administration-scope fast path (9660)',()=>{
    expect({app:by[sig].app,pub:by[sig].pub},sig).toEqual({app:false,pub:false});
   // The reviewed sources (md5-pinned by the migration and here), and the installed bodies made of exactly them.
   for(const[sig,body]of Object.entries(FAST))expect(md5(by[sig].src),sig).toBe(body);
-  // The two invokers stay SQL functions whose whole body is one call of their worker (no sub-query: inlined, below);
-  // each worker and app.has_role_for is its reviewed _fast source with the served path's name.
-  for(const[sig,worker]of [['app.is_admin_for(uuid)','app.admin_scope_is_admin_for'],['app.can_admin_payroll_for(uuid)','app.admin_scope_can_admin_payroll_for']]){
-   expect(by[sig].src,sig).toBe(` SELECT ${worker}(p_company) `);
-   expect(by[`${worker}(uuid)`].src,worker).toBe(by[sig.replace('(','_fast(')].src.replace('app.admin_scope_descendant_fast(','app.admin_scope_descendant('));
-  }
-  expect(by['app.has_role_for(text,uuid)'].src).toBe(by['app.has_role_for_fast(text,uuid)'].src.replace('app.admin_scope_descendant_fast(','app.admin_scope_descendant('));
-  // Inlined: a statement calling either invoker per row plans the worker's call in its place, so a caller that re-plans
-  // per row (Part 1.1's personnel_posting path) plans no sub-query per row. Negative control: the same SQL body with
-  // its EXISTS sub-query (the previous form, here with the served path's name) is not inlined.
-  const plannedCall=async(replace:string|null,fn:string)=>rolledBack(async tx=>{
-   if(replace)await tx.unsafe(replace);
-   await tx`set local role ai_hr_app`;
-   const rows=await tx.unsafe(`explain (verbose, costs off) select app.${fn}(c.id) from company c`);
-   return rows.map(r=>(r as unknown as Record<string,string>)['QUERY PLAN']).join('\n');
-  });
-  for(const[fn,worker]of [['is_admin_for','admin_scope_is_admin_for'],['can_admin_payroll_for','admin_scope_can_admin_payroll_for']]){
-   const inlined=await plannedCall(null,fn);
-   expect(inlined,fn).toMatch(new RegExp(`Output: app\\.${worker}\\((c\\.)?id\\)`));
-   expect(inlined,fn).not.toContain(`app.${fn}(`);
-   const subLinkBody=by[`app.${fn}_legacy(uuid)`].src.replace('app.is_company_descendant(','app.admin_scope_descendant(');
-   expect(subLinkBody).toContain('SELECT EXISTS (');
-   const notInlined=await plannedCall(`CREATE OR REPLACE FUNCTION app.${fn}(p_company uuid) RETURNS boolean LANGUAGE sql STABLE AS $v$${subLinkBody}$v$`,fn);
-   expect(notInlined,`${fn} with a sub-query`).toMatch(new RegExp(`Output: app\\.${fn}\\((c\\.)?id\\)`));
-   expect(notInlined,`${fn} with a sub-query`).not.toContain(`app.${worker}(`);
-  }
+  // 10010: with the step off ('legacy', 'shadow') the two invokers are their previous bodies byte for byte, and
+  // app.has_role_for its _fast source with the previous walk: nothing on their path reads the serving row or the epoch.
+  for(const sig of ['app.is_admin_for(uuid)','app.can_admin_payroll_for(uuid)'])expect(by[sig].src,sig).toBe(by[sig.replace('(','_legacy(')].src);
+  expect(by['app.has_role_for(text,uuid)'].src).toBe(by['app.has_role_for_fast(text,uuid)'].src.replace('app.admin_scope_descendant_fast(','app.is_company_descendant('));
+  // The invokers' _fast copies (the comparison's served side): their previous SQL bodies with the walk renamed.
+  for(const fn of ['is_admin_for','can_admin_payroll_for'])expect(by[`app.${fn}_fast(uuid)`].src,fn)
+   .toBe(by[`app.${fn}_legacy(uuid)`].src.replace('app.is_company_descendant(p_company, g.company_id)','app.admin_scope_descendant_fast(p_company, g.company_id)'));
+  // 'precomputed' installs each _fast source with the served path's name, in the transaction that sets the mode;
+  // 'shadow' and 'legacy' put the off bodies back; a mode change rolled back leaves them as they were. The attributes,
+  // owner and grants stay as checked above in every mode.
+  const installed=async()=>Object.fromEntries((await owner.client<{sig:string;src:string;attrs:string}[]>`select p.oid::regprocedure::text as sig,p.prosrc as src,
+    concat_ws('|',p.prosecdef,p.provolatile,p.procost,p.proparallel,p.prolang,p.proconfig::text,p.proowner,p.proacl::text,p.proisstrict,p.proleakproof) as attrs
+   from pg_proc p where p.oid in ('app.is_admin_for(uuid)'::regprocedure,'app.can_admin_payroll_for(uuid)'::regprocedure,'app.has_role_for(text,uuid)'::regprocedure)`).map(r=>[r.sig,{src:r.src,attrs:r.attrs}]));
+  const off=await installed();
+  const served=Object.fromEntries(Object.entries(off).map(([sig,o])=>[sig,{...o,src:by[sig.replace('(','_fast(')].src.replace('app.admin_scope_descendant_fast(','app.admin_scope_descendant(')}]));
+  const seen:Record<string,Awaited<ReturnType<typeof installed>>>={};
+  try{for(const mode of ['precomputed','shadow','legacy'] as const){await setStep(mode);seen[mode]=await installed();}}finally{await setStep('legacy');}
+  expect(seen).toEqual({precomputed:served,shadow:off,legacy:off});
+  await expect(owner.client.begin(async tx=>{await tx`select app.payroll_read_access_set_mode(${STEP},'precomputed')`;throw new Error('rolled back');})).rejects.toThrow('rolled back');
+  expect(await installed()).toEqual(off);
+  // The invokers keep the previous form in every mode (an EXISTS sub-query: never inlined, one opaque call per row).
+  for(const fn of ['is_admin_for','can_admin_payroll_for'])expect(by[`app.${fn}_legacy(uuid)`].src,fn).toContain('SELECT EXISTS (');
   const fast=by['app.admin_scope_descendant_fast(uuid,uuid)'].src;
   expect(fast.startsWith(HEAD)&&fast.endsWith(TAIL)).toBe(true);
   const block=fast.slice(HEAD.length,fast.length-TAIL.length);
@@ -337,21 +338,21 @@ describe('administration-scope fast path (9660)',()=>{
   for(const role of ['ai_hr_app','public'])for(const priv of ['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'])
    expect(await owner.client<{ok:boolean}[]>`select has_table_privilege(${role},'public.admin_scope_serving',${priv}) as ok`.then(r=>r[0].ok),`${role} ${priv}`).toBe(false);
   expect(await owner.client`select policyname::text,cmd::text,roles::text,qual,with_check from pg_policies where schemaname='public' and tablename='admin_scope_serving'`)
-   .toEqual([{policyname:'admin_scope_serving_owner',cmd:'ALL',roles:'{public}',qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}]);
+   .toEqual([{policyname:'admin_scope_serving_owner',cmd:'ALL',roles:'{public}',qual:OWNER_QUAL,with_check:OWNER_QUAL}]);
   expect((await owner.client<{o:string}[]>`select pg_get_userbyid(relowner) as o from pg_class where oid='public.admin_scope_serving'::regclass`)[0].o).toBe(o);
   // Its three trigger functions: definers with a pinned search_path, owner only, the reviewed bodies.
   for(const[sig,body]of Object.entries(SERVING_TRIGGERS)){
    expect(shape(by[sig]),sig).toEqual({secdef:true,vol:'v',cost:100,par:'u',lang:'plpgsql',config:sp,strict:false,leak:false,app:false,pub:false,owner:o});
    expect(md5(by[sig].src),sig).toBe(body);
   }
-  // A caller's plan and estimates are the same in every mode: each function stays one opaque call per row (the two
-  // invokers as their workers' calls, inlined; app.can_admin_perfcomp_for, a SQL function calling them, inlines as before).
+  // A caller's plan and estimates are the same in every mode: each function stays one opaque call per row
+  // (app.can_admin_perfcomp_for, a SQL function calling them, inlines as before).
   const plan=async()=>(await withTenant(actors['subtree administrator (A1)'],tx=>tx.execute<{'QUERY PLAN':string}>(sql`explain (verbose) select c.id from company c
    where app.is_admin_for(c.id) or app.can_admin_payroll_for(c.id) or app.has_role_for('manager',c.id) or app.can_admin_perfcomp_for(c.id)`))).map(r=>r['QUERY PLAN']).join('\n');
   await stepTrust(true);
   const plans:string[]=[];
   try{for(const mode of ['legacy','shadow','precomputed'] as const){await setStep(mode);plans.push(await plan());}}finally{await setStep('legacy');await stepTrust(null);}
-  expect(plans[0]).toMatch(/Filter: \(app\.admin_scope_is_admin_for\(c\.id\) OR app\.admin_scope_can_admin_payroll_for\(c\.id\) OR app\.has_role_for\('manager'::text, c\.id\) OR app\.admin_scope_is_admin_for\(c\.id\) OR app\.has_role_for\('performance_comp_partner'::text, c\.id\)\)/);
+  expect(plans[0]).toMatch(/Filter: \(app\.is_admin_for\(c\.id\) OR app\.can_admin_payroll_for\(c\.id\) OR app\.has_role_for\('manager'::text, c\.id\) OR app\.is_admin_for\(c\.id\) OR app\.has_role_for\('performance_comp_partner'::text, c\.id\)\)/);
   expect(new Set(plans).size).toBe(1);
  },600_000);
 
@@ -929,7 +930,7 @@ describe('administration-scope fast path (9660)',()=>{
    expect(run).toMatchObject({stepsCompared:1,comparisonsFailed:0,comparisonsDiffering:0,untrusted:0});
    expect(payrollReadAccessExitCode(run)).toBe(0);
    // A wrong fast side (every company administered): the comparison counts it and distrusts the tenant.
-   const wrong=fastDef.def.replace(/BEGIN\n RETURN EXISTS \(/,'BEGIN\n RETURN p_company IS NOT NULL OR EXISTS (');
+   const wrong=fastDef.def.replace(/\n  SELECT EXISTS \(/,'\n  SELECT p_company IS NOT NULL OR EXISTS (');
    expect(wrong).not.toBe(fastDef.def);
    await owner.client.unsafe(wrong);
    const nightly=await payrollReadAccessCheck(owner.db,l=>lines.push(l));
@@ -938,14 +939,20 @@ describe('administration-scope fast path (9660)',()=>{
    expect(lines.join('\n')).toMatch(/DIFFERENCE step=admin_scope_memo tenant=[0-9a-f-]+ users=\d+ values=[1-9]\d* raises=0/);
    const[t]=await owner.client<{trusted:boolean;n:number}[]>`select trusted,last_difference_count::int as n from payroll_read_access_tenant where tenant_id=${b.tenantId}::uuid and step=${STEP}`;
    expect(t.trusted).toBe(false);expect(t.n).toBeGreaterThanOrEqual(1);
-   // Untrusted: even in 'precomputed' the memo does not serve.
-   await setStep('precomputed');
-   const walked=await answers(actors['subtree administrator (A1)']);
-   expect(typeof walked!=='string'&&walked.memo).toBe(false);
+   // 10010: the switch to 'precomputed' installs only the reviewed _fast sources; with this one changed it refuses, and
+   // the step and the bodies stay as they were.
+   await expect(setStep('precomputed')).rejects.toThrow(/is not the reviewed body/);
+   expect((await owner.client<{mode:string}[]>`select mode from payroll_read_access_control where step=${STEP}`)[0].mode).toBe('shadow');
+   expect((await owner.client<{src:string}[]>`select prosrc as src from pg_proc where oid='app.is_admin_for(uuid)'::regprocedure`)[0].src)
+    .toBe((await owner.client<{src:string}[]>`select prosrc as src from pg_proc where oid='app.is_admin_for_legacy(uuid)'::regprocedure`)[0].src);
    const refused=await retrust();
    expect(refused).toMatchObject({step:STEP,trusted:false});
    expect(refused.valuesDiffer).toBeGreaterThanOrEqual(1);
    await owner.client.unsafe(fastDef.def);
+   // Untrusted: even in 'precomputed' the memo does not serve.
+   await setStep('precomputed');
+   const walked=await answers(actors['subtree administrator (A1)']);
+   expect(typeof walked!=='string'&&walked.memo).toBe(false);
    expect(await retrust()).toMatchObject({step:STEP,trusted:true,valuesDiffer:0,raisesDiffer:0});
    const served=await answers(actors['subtree administrator (A1)']);
    expect(typeof served!=='string'&&served.memo).toBe(true);
