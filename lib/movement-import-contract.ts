@@ -19,10 +19,19 @@ export type MovementImportRecord={row:number;employeeCode:string;
   *  a Group Join Date Correction / Join Date Change row may then move across closed payroll, which stays as paid. */
  acknowledgeClosedPayroll?:boolean;cells:Partial<Record<MovementFormField,string>>;ignoredOrganisation?:{parentCompany?:string;businessUnit?:string};errors:string[];incrementAmount?:string;importVersion?:2;source?:{sheet:string;row:number};companyCode?:string;companyId?:string;employeeName?:string;before?:Record<string,string>;sourceRows?:number[];action?:MovementImportAction;movementId?:string;reason?:string;
  /** Board 154511c4 — classified as history for this employee (see core/movement-history.ts classifyHistoryRows). */
- history?:boolean;requestedHistory?:boolean};
+ history?:boolean;requestedHistory?:boolean;
+ /** Board 0fa3eb53 — a version 5 ("New events") row: the file has no Company ID; the server resolves the company
+  *  from the Employee ID (core/movement-import.ts resolveRecordCompanies) and refuses an ambiguous or unknown one. */
+ companyFromEmployee?:true};
 export type MovementImportRow={row:number;employeeCode:string;eventType:string;effectiveDate:string;status:'valid'|'invalid'|'excluded'|'imported'|'failed';errors:string[];warnings?:string[];source?:{sheet:string;row:number};sourceRows?:number[];companyCode?:string;baselineDate?:string;before?:Record<string,string|null>;proposed?:Record<string,string|null>;scheduled?:boolean;payrollFlaggedPeriods?:string[];action?:MovementImportAction;movementId?:string;closedPayrollPeriods?:string[];
  /** Board 154511c4 — recorded as history: the period [from, to] is rewritten with the Before values. */
- history?:{from:string;to:string}};
+ history?:{from:string;to:string};
+ /** Board 0fa3eb53 — the check's Payroll effect column (core/movement.ts movementPayrollEffect). */
+ payrollEffect?:MovementImportPayrollEffect};
+/** Board 0fa3eb53 — what a checked movement hands to payroll. `historyOnly`: a Record history row, whose pay is kept as
+ * evidence and never reaches live payroll. Otherwise the Basic Salary record and/or Payment Method that apply from
+ * `from`; neither present means no payroll effect. */
+export type MovementImportPayrollEffect={historyOnly:true}|{from:string;basicSalary?:string;currency?:string|null;payMode?:string|null;paymentTerm?:string|null;paymentMethod?:string|null};
 /** `key` identifies one employee of one company in a multi-company file (selection and fingerprints). */
 export type MovementImportEmployee={employeeCode:string;employmentId:string|null;name:string|null;rows:MovementImportRow[];fingerprint:string|null;key?:string;companyId?:string|null;companyName?:string|null};
 export type MovementImportPreview={inputHash:string;selection:number[];fileErrors:string[];employees:MovementImportEmployee[];excluded:number;valid:number};

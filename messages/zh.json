@@ -2890,7 +2890,9 @@
           "movement_correction_boundary": "%date% 的仅信息更正无法在此异动后保留。请先检查该更正。",
           "movement_correction_boundary_label": "自 %date% 起的仅信息更正所设定的[[legalEntity.oneLower]]无法使用此异动设定的部门、职位、[[businessGroup.oneLower]]、成本中心或工作地点。请先更正该信息，或选择该[[legalEntity.oneLower]]可用的值。",
           "movement_correction_company_record": "%date% 的仅信息更正记录了该日期之前的另一家[[legalEntity.oneLower]]，因此无法将此异动放在其之前。请先使用仅信息更正从入职日期起更正[[legalEntity.oneLower]]，或使用 %date% 当日或之后的日期。",
-          "termination_before_reporting_line": "此终止日期早于一条涉及此员工的汇报关系，该关系从 %date% 开始（另一名员工开始向其汇报，或其本人的直属上级变更）。请打开该员工的异动页面查看是哪条记录，先更正该记录，或使用较晚的终止日期。"
+          "termination_before_reporting_line": "此终止日期早于一条涉及此员工的汇报关系，该关系从 %date% 开始（另一名员工开始向其汇报，或其本人的直属上级变更）。请打开该员工的异动页面查看是哪条记录，先更正该记录，或使用较晚的终止日期。",
+          "employee_company_unknown": "在您可导入调动的[[legalEntity.oneLower]]中，没有使用此员工编号的员工。",
+          "employee_company_ambiguous": "此员工编号匹配到多名员工。请使用“更正现有事件”模板并填写[[legalEntity.one]]编号。"
         },
         "v2": {
           "type": "人事异动类型",
@@ -2967,7 +2969,7 @@
           "colValue": "变更后应填写的值",
           "colLabel": "含义",
           "allCompanies": "所有[[legalEntity.otherLower]]",
-          "screenHint": "所有调动类型和[[legalEntity.oneLower]]共用一个模板。每个变更的字段填写一行；[[legalEntity.oneLower]]、员工、日期和事件类型相同的行构成一项调动。",
+          "screenHint": "下载“新事件”以记录新的调动，或下载“更正现有事件”以更新或撤销已记录的调动。每个变更的字段填写一行；员工、日期和事件类型相同的行构成一项调动。",
           "downloadTemplate": "下载模板",
           "history": "导入历史",
           "wholeEmployee": "每名员工的调动要么全部导入，要么全部不导入。其他员工仍会继续导入。",
@@ -2987,7 +2989,8 @@
             "after": "变更后",
             "action": "操作",
             "movementId": "异动事件编号",
-            "reason": "原因"
+            "reason": "原因",
+            "newValue": "新值"
           },
           "action": {
             "create": "新建",
@@ -3003,9 +3006,38 @@
           "closedPayrollRow": "{periods} 的薪资已关闭。",
           "closedPayrollTitle": "部分更正涉及薪资已关闭期间的异动（{periods}）。",
           "closedPayrollBody": "这些变更会更新员工记录及未来处理。已结算的薪资、已发放的工资单及法定申报保持原状。",
-          "closedPayrollAcknowledge": "我了解已关闭的薪资不会改变。"
+          "closedPayrollAcknowledge": "我了解已关闭的薪资不会改变。",
+          "colNewValue": "新值中应填写的值",
+          "whereLocations": "[[legalEntity.oneLower]]的地点",
+          "whereLabels": "系统标签",
+          "tooManyUnread": "值太多，无法在此列出。",
+          "tooManyValues": "%count% 个值：太多，无法在此列出。",
+          "tooManyWhere": "请填写 %where% 中显示的代码。检查文件时会确认该值是否允许。",
+          "superiorNote": "填写上级的员工编号（与人员管理中显示的一致）。检查文件时会确认该上级存在且可被选择。",
+          "guideSuperior": "直属上级：填写上级的员工编号（与人员管理中显示的一致）。检查文件时会确认该上级存在且可被选择。",
+          "guideRowsNew": "请使用 Movements 工作表。每个变更的字段填写一行。员工编号、生效日期和事件类型相同的行会作为一项调动一起导入。",
+          "guideCompanyNew": "没有[[legalEntity.one]]编号列：[[legalEntity.oneLower]]取自员工编号。如果员工编号在您可导入的[[legalEntity.otherLower]]中找不到员工，或匹配到多名员工，检查文件时会被拒绝。",
+          "guideNewValue": "新值是自生效日期起适用的值。职级、部门、职位、地点及其他列表请使用 Reference 工作表中的代码。",
+          "guideNoRowNew": "没有字段变更的调动（例如不调薪的转正）填写一行，系统字段和新值留空。",
+          "guideReasonNew": "原因：调动发生的原因，会保存为该调动的备注。同一调动的每一行请使用相同的原因，或只在其中一行填写。",
+          "guideCorrectTemplate": "如需更正或撤销已记录的调动，请下载“更正现有事件”模板。",
+          "templateChoice": "模板",
+          "templateNew": "新事件",
+          "templateNewHint": "员工编号、员工姓名、生效日期、事件类型、系统字段、新值和原因。[[legalEntity.oneLower]]取自员工编号。",
+          "templateCorrect": "更正现有事件",
+          "templateCorrectHint": "完整布局，含[[legalEntity.one]]编号、变更前、操作、异动事件编号和原因，用于更新或撤销已记录的调动。",
+          "referenceCompaniesPicked": "Reference 工作表中的[[legalEntity.otherLower]]",
+          "referenceCompaniesHint": "Reference 工作表只列出这些[[legalEntity.otherLower]]允许的值。文件仍可填写您可导入的任何[[legalEntity.oneLower]]的员工。",
+          "selectAllCompanies": "全选",
+          "clearCompanies": "清除"
         },
-        "historyRow": "记录为历史：{from} 至 {to} 采用“之前”的值。{date} 起的记录不变。"
+        "historyRow": "记录为历史：{from} 至 {to} 采用“之前”的值。{date} 起的记录不变。",
+        "payrollEffect": "薪酬影响",
+        "payrollEffectSalary": "基本薪资自 {date} 起变为 {amount}",
+        "payrollEffectPaymentMethod": "付款方式自 {date} 起变为 {method}",
+        "payrollEffectNone": "无",
+        "payrollEffectHistory": "仅为历史记录 - 不用于薪酬计算",
+        "viewPayroll": "打开薪酬"
       },
       "headerAssistance": {
         "title": "核对列标题",

@@ -2890,7 +2890,9 @@
           "movement_correction_boundary": "Không thể giữ lần sửa thông tin đơn thuần ngày %date% sau biến động này. Hãy xem lại lần sửa đó trước.",
           "movement_correction_boundary_label": "Lần sửa thông tin đơn thuần từ %date% đặt một [[legalEntity.oneLower]] không thể dùng phòng ban, chức vụ, [[businessGroup.oneLower]], trung tâm chi phí hoặc nơi làm việc mà biến động này đặt. Hãy sửa thông tin đó trước, hoặc chọn giá trị [[legalEntity.oneLower]] đó có thể dùng.",
           "movement_correction_company_record": "Lần sửa thông tin đơn thuần ngày %date% đã ghi một [[legalEntity.oneLower]] khác trước ngày đó, nên không thể đặt biến động này trước nó. Hãy sửa [[legalEntity.oneLower]] từ Ngày gia nhập bằng Sửa thông tin đơn thuần trước, hoặc dùng ngày từ %date% trở đi.",
-          "termination_before_reporting_line": "Ngày chấm dứt hợp đồng này trước một quan hệ báo cáo liên quan đến nhân viên này, bắt đầu từ %date% (một nhân viên khác bắt đầu báo cáo cho họ, hoặc cấp trên trực tiếp của chính họ thay đổi). Hãy mở trang Biến động của nhân viên để xem đó là bản ghi nào, sửa bản ghi đó trước, hoặc dùng ngày chấm dứt hợp đồng muộn hơn."
+          "termination_before_reporting_line": "Ngày chấm dứt hợp đồng này trước một quan hệ báo cáo liên quan đến nhân viên này, bắt đầu từ %date% (một nhân viên khác bắt đầu báo cáo cho họ, hoặc cấp trên trực tiếp của chính họ thay đổi). Hãy mở trang Biến động của nhân viên để xem đó là bản ghi nào, sửa bản ghi đó trước, hoặc dùng ngày chấm dứt hợp đồng muộn hơn.",
+          "employee_company_unknown": "Không có nhân viên nào có Mã nhân viên này trong [[legalEntity.oneLower]] bạn được phép nhập biến động.",
+          "employee_company_ambiguous": "Mã nhân viên này khớp với nhiều hơn một nhân viên. Dùng mẫu Sửa sự kiện hiện có và nhập Mã [[legalEntity.oneLower]]."
         },
         "v2": {
           "type": "Loại Biến động",
@@ -2967,7 +2969,7 @@
           "colValue": "Giá trị nhập vào Sau",
           "colLabel": "Ý nghĩa",
           "allCompanies": "Tất cả [[legalEntity.otherLower]]",
-          "screenHint": "Một mẫu cho mọi loại biến động và mọi [[legalEntity.oneLower]]. Nhập một dòng cho mỗi trường thay đổi; các dòng cùng [[legalEntity.oneLower]], nhân viên, ngày và loại sự kiện là một biến động.",
+          "screenHint": "Tải Sự kiện mới để ghi nhận biến động mới, hoặc Sửa sự kiện hiện có để cập nhật hay hoàn tác biến động đã ghi nhận. Nhập một dòng cho mỗi trường thay đổi; các dòng cùng nhân viên, ngày và loại sự kiện là một biến động.",
           "downloadTemplate": "Tải mẫu",
           "history": "Lịch sử nhập",
           "wholeEmployee": "Các biến động của mỗi nhân viên được nhập cùng nhau hoặc không nhập. Các nhân viên khác vẫn được xử lý.",
@@ -2987,7 +2989,8 @@
             "after": "Sau",
             "action": "Thao tác",
             "movementId": "Mã sự kiện biến động",
-            "reason": "Lý do"
+            "reason": "Lý do",
+            "newValue": "Giá trị mới"
           },
           "action": {
             "create": "Tạo",
@@ -3003,9 +3006,38 @@
           "closedPayrollRow": "Bảng lương kỳ {periods} đã đóng.",
           "closedPayrollTitle": "Một số chỉnh sửa thay đổi biến động thuộc kỳ lương đã đóng ({periods}).",
           "closedPayrollBody": "Các thay đổi này cập nhật hồ sơ nhân viên và việc xử lý trong tương lai. Bảng lương đã khóa, phiếu lương đã phát hành và hồ sơ kê khai theo luật giữ nguyên như khi hoàn tất.",
-          "closedPayrollAcknowledge": "Tôi hiểu rằng bảng lương đã đóng sẽ không thay đổi."
+          "closedPayrollAcknowledge": "Tôi hiểu rằng bảng lương đã đóng sẽ không thay đổi.",
+          "colNewValue": "Giá trị nhập vào Giá trị mới",
+          "whereLocations": "Địa điểm của [[legalEntity.oneLower]]",
+          "whereLabels": "Nhãn hệ thống",
+          "tooManyUnread": "Quá nhiều giá trị để liệt kê ở đây.",
+          "tooManyValues": "%count% giá trị: quá nhiều để liệt kê ở đây.",
+          "tooManyWhere": "Nhập mã hiển thị trong %where%. Bước kiểm tra tệp sẽ xác nhận giá trị được phép.",
+          "superiorNote": "Nhập Mã nhân viên của cấp trên, như hiển thị trong Quản lý nhân sự. Bước kiểm tra tệp sẽ xác nhận cấp trên tồn tại và có thể được chọn.",
+          "guideSuperior": "Cấp trên trực tiếp: nhập Mã nhân viên của cấp trên, như hiển thị trong Quản lý nhân sự. Bước kiểm tra tệp sẽ xác nhận cấp trên tồn tại và có thể được chọn.",
+          "guideRowsNew": "Dùng trang Movements. Nhập một dòng cho mỗi trường thay đổi. Các dòng cùng Mã nhân viên, Ngày hiệu lực và Loại sự kiện được nhập cùng nhau thành một biến động.",
+          "guideCompanyNew": "Không có cột Mã [[legalEntity.oneLower]]: [[legalEntity.oneLower]] được lấy từ Mã nhân viên. Mã nhân viên không khớp với nhân viên nào, hoặc khớp với nhiều hơn một người, trong các [[legalEntity.otherLower]] bạn được phép nhập sẽ bị từ chối khi kiểm tra tệp.",
+          "guideNewValue": "Giá trị mới là giá trị áp dụng từ Ngày hiệu lực. Dùng mã trong trang Reference cho bậc, phòng ban, vị trí, địa điểm và các danh sách khác.",
+          "guideNoRowNew": "Một biến động không thay đổi trường nào (ví dụ Xác nhận chính thức không thay đổi lương) là một dòng để trống Trường hệ thống và Giá trị mới.",
+          "guideReasonNew": "Lý do: vì sao biến động xảy ra. Lý do được lưu làm Ghi chú của biến động. Dùng cùng một Lý do trên mọi dòng của một biến động, hoặc chỉ điền ở một dòng.",
+          "guideCorrectTemplate": "Để sửa hoặc hoàn tác một biến động đã ghi nhận, hãy tải mẫu Sửa sự kiện hiện có.",
+          "templateChoice": "Mẫu",
+          "templateNew": "Sự kiện mới",
+          "templateNewHint": "Mã nhân viên, Tên nhân viên, Ngày hiệu lực, Loại sự kiện, Trường hệ thống, Giá trị mới và Lý do. [[legalEntity.one]] được lấy từ Mã nhân viên.",
+          "templateCorrect": "Sửa sự kiện hiện có",
+          "templateCorrectHint": "Bố cục đầy đủ với Mã [[legalEntity.oneLower]], Trước, Thao tác, Mã sự kiện biến động và Lý do, để cập nhật hoặc hoàn tác các biến động đã ghi nhận.",
+          "referenceCompaniesPicked": "[[legalEntity.other]] trong trang Reference",
+          "referenceCompaniesHint": "Trang Reference chỉ liệt kê các giá trị được phép của những [[legalEntity.otherLower]] này. Tệp vẫn có thể nêu nhân viên của bất kỳ [[legalEntity.oneLower]] nào bạn được phép nhập.",
+          "selectAllCompanies": "Chọn tất cả",
+          "clearCompanies": "Bỏ chọn"
         },
-        "historyRow": "Ghi nhận là lịch sử: {from} đến {to} nhận các giá trị Trước. Hồ sơ từ {date} không thay đổi."
+        "historyRow": "Ghi nhận là lịch sử: {from} đến {to} nhận các giá trị Trước. Hồ sơ từ {date} không thay đổi.",
+        "payrollEffect": "Ảnh hưởng đến lương",
+        "payrollEffectSalary": "Lương cơ bản thành {amount} từ {date}",
+        "payrollEffectPaymentMethod": "Phương thức thanh toán thành {method} từ {date}",
+        "payrollEffectNone": "Không",
+        "payrollEffectHistory": "Chỉ là lịch sử - không dùng để tính lương",
+        "viewPayroll": "Mở Lương"
       },
       "headerAssistance": {
         "title": "Kiểm tra tiêu đề cột",

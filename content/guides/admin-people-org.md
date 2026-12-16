@@ -24,6 +24,19 @@ To record an event in which nothing about the job changes, such as a yearly revi
 
 Opening an **Information corrected** line, or a Group Join Date Correction, shows the **Corrected values** first, with the Effective Date, the reason and who recorded it. Choose **Show values before this correction** to see what was there before. The earlier values remain in the audit history.
 
+### Movement import
+
+Open [Personnel import](/admin/personnel/import) and choose **Movement**. Under **Template**, choose:
+
+- **New events** (the default) to record new movements. Its columns are Employee ID, Employee Name, Effective Date, Event Type, System Fields, New value and Reason. There is no company column: the company is taken from the Employee ID. An Employee ID that matches no employee, or more than one, in the companies you may import for is refused when you check the file. Reason is saved as the movement's Remarks.
+- **Correct existing events** to update or roll back movements that are already recorded. It keeps the full layout with Company ID, Before, Action, Movement Event ID and Reason.
+
+Files made from either template, and files made from the earlier templates, are all accepted.
+
+Where you can import for several companies, open **Companies on the Reference sheet** and tick the companies whose allowed values you need. The Reference sheet lists only those companies. A file can still name employees of any company you may import for. Direct Superior is not listed person by person: enter the superior's Employee ID, and Check file confirms the superior exists and may be chosen. A list that is too long to be useful in a spreadsheet is replaced by a short note saying where the codes are maintained; Check file still accepts every allowed value.
+
+After **Check file**, each movement shows its **Payroll effect**: the Basic Salary or Payment Method it sets and the date it applies from, **None**, or **History only - not used by payroll** for a Record history row. After the import, **Open Payroll** opens the Payroll tab of each employee whose salary or payment method changed.
+
 ## Malaysian tax and payroll details
 
 Review tax circumstances, dependants and the employee's employment-specific statutory selections. Use the structured TP1, TP3 and zakat screens where appropriate. Prior-employer TP3 figures and imported payroll history are different inputs; do not enter the same earnings in both without reviewing the migration treatment. Use payroll's calculation detail to verify the resulting treatment.

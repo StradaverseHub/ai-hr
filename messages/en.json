@@ -2890,7 +2890,9 @@
           "movement_correction_boundary": "An information-only correction on %date% could not be kept after this movement. Review that correction first.",
           "movement_correction_boundary_label": "An information-only correction from %date% sets a [[legalEntity.oneLower]] that cannot use the department, position, [[businessGroup.oneLower]], cost centre or work location this movement sets. Correct that information first, or choose values the [[legalEntity.oneLower]] can use.",
           "movement_correction_company_record": "An information-only correction dated %date% recorded a different [[legalEntity.oneLower]] before that date, so this movement cannot be placed before it. Correct the [[legalEntity.oneLower]] from the Join Date with Information-Only Correction first, or use a date on or after %date%.",
-          "termination_before_reporting_line": "This termination date is before a reporting line involving this employee, which starts on %date% (another employee starts reporting to them, or their own Direct Superior changes). Open the employee’s Movement page to see which record it is, correct that record first, or use a later termination date."
+          "termination_before_reporting_line": "This termination date is before a reporting line involving this employee, which starts on %date% (another employee starts reporting to them, or their own Direct Superior changes). Open the employee’s Movement page to see which record it is, correct that record first, or use a later termination date.",
+          "employee_company_unknown": "No employee with this Employee ID in a [[legalEntity.oneLower]] you can import movements for.",
+          "employee_company_ambiguous": "This Employee ID matches more than one employee. Use the Correct existing events template and enter the [[legalEntity.one]] ID."
         },
         "v2": {
           "type": "Movement type",
@@ -2967,7 +2969,7 @@
           "colValue": "Value to enter in After",
           "colLabel": "Meaning",
           "allCompanies": "All [[legalEntity.otherLower]]",
-          "screenHint": "One template for every movement type and [[legalEntity.oneLower]]. Enter one row per field that changes; rows with the same [[legalEntity.oneLower]], employee, date and event type are one movement.",
+          "screenHint": "Download New events to record new movements, or Correct existing events to update or roll back recorded ones. Enter one row per field that changes; rows with the same employee, date and event type are one movement.",
           "downloadTemplate": "Download template",
           "history": "Import history",
           "wholeEmployee": "Each employee’s movements are imported together or not at all. Other employees still go through.",
@@ -2987,7 +2989,8 @@
             "after": "After",
             "action": "Action",
             "movementId": "Movement Event ID",
-            "reason": "Reason"
+            "reason": "Reason",
+            "newValue": "New value"
           },
           "action": {
             "create": "Create",
@@ -3003,9 +3006,38 @@
           "closedPayrollRow": "Payroll for {periods} is already closed.",
           "closedPayrollTitle": "Some corrections change movements behind closed payroll ({periods}).",
           "closedPayrollBody": "These changes update employee records and future processing. Closed payroll, released payslips and statutory submissions remain as finalised.",
-          "closedPayrollAcknowledge": "I understand that closed payroll will not change."
+          "closedPayrollAcknowledge": "I understand that closed payroll will not change.",
+          "colNewValue": "Value to enter in New value",
+          "whereLocations": "the [[legalEntity.oneLower]]’s Locations",
+          "whereLabels": "System Labels",
+          "tooManyUnread": "Too many values to list here.",
+          "tooManyValues": "%count% values: too many to list here.",
+          "tooManyWhere": "Enter the code shown in %where%. Check file confirms it is allowed.",
+          "superiorNote": "Enter the superior’s Employee ID, as shown in People Management. Check file confirms the superior exists and may be chosen.",
+          "guideSuperior": "Direct Superior: enter the superior’s Employee ID, as shown in People Management. Check file confirms the superior exists and may be chosen.",
+          "guideRowsNew": "Use the Movements sheet. Enter one row for each field that changes. Rows with the same Employee ID, Effective Date and Event Type are imported together as one movement.",
+          "guideCompanyNew": "There is no [[legalEntity.one]] ID column: the [[legalEntity.oneLower]] is taken from the Employee ID. An Employee ID that matches no employee, or more than one, in the [[legalEntity.otherLower]] you may import for is refused when the file is checked.",
+          "guideNewValue": "New value is the value that applies from the Effective Date. Use the code from the Reference sheet for grades, departments, positions, locations and other lists.",
+          "guideNoRowNew": "A movement with no field change (for example a Confirmation with no salary change) is one row with System Fields and New value left blank.",
+          "guideReasonNew": "Reason: why the movement happened. It is saved as the movement’s Remarks. Use the same Reason on every row of one movement, or fill it on one row only.",
+          "guideCorrectTemplate": "To correct or roll back a movement that is already recorded, download the Correct existing events template.",
+          "templateChoice": "Template",
+          "templateNew": "New events",
+          "templateNewHint": "Employee ID, Employee Name, Effective Date, Event Type, System Fields, New value and Reason. The [[legalEntity.oneLower]] is taken from the Employee ID.",
+          "templateCorrect": "Correct existing events",
+          "templateCorrectHint": "The full layout with [[legalEntity.one]] ID, Before, Action, Movement Event ID and Reason, to update or roll back recorded movements.",
+          "referenceCompaniesPicked": "[[legalEntity.other]] on the Reference sheet",
+          "referenceCompaniesHint": "The Reference sheet lists the allowed values of these [[legalEntity.otherLower]] only. A file can still name employees of any [[legalEntity.oneLower]] you may import for.",
+          "selectAllCompanies": "Select all",
+          "clearCompanies": "Clear"
         },
-        "historyRow": "Recorded as history: {from} to {to} takes the Before values. The record from {date} does not change."
+        "historyRow": "Recorded as history: {from} to {to} takes the Before values. The record from {date} does not change.",
+        "payrollEffect": "Payroll effect",
+        "payrollEffectSalary": "Basic Salary becomes {amount} from {date}",
+        "payrollEffectPaymentMethod": "Payment Method becomes {method} from {date}",
+        "payrollEffectNone": "None",
+        "payrollEffectHistory": "History only - not used by payroll",
+        "viewPayroll": "Open Payroll"
       },
       "headerAssistance": {
         "title": "Review column headings",

@@ -2890,7 +2890,9 @@
           "movement_correction_boundary": "Pembetulan maklumat sahaja pada %date% tidak dapat dikekalkan selepas pergerakan ini. Semak pembetulan itu dahulu.",
           "movement_correction_boundary_label": "Pembetulan maklumat sahaja mulai %date% menetapkan [[legalEntity.oneLower]] yang tidak boleh menggunakan jabatan, jawatan, [[businessGroup.oneLower]], pusat kos atau lokasi kerja yang ditetapkan oleh pergerakan ini. Betulkan maklumat itu dahulu, atau pilih nilai yang boleh digunakan oleh [[legalEntity.oneLower]] itu.",
           "movement_correction_company_record": "Pembetulan maklumat sahaja bertarikh %date% merekodkan [[legalEntity.oneLower]] yang berbeza sebelum tarikh itu, jadi pergerakan ini tidak boleh diletakkan sebelumnya. Betulkan [[legalEntity.oneLower]] dari Tarikh Sertai dengan Pembetulan Maklumat Sahaja dahulu, atau gunakan tarikh pada atau selepas %date%.",
-          "termination_before_reporting_line": "Tarikh penamatan ini adalah sebelum talian pelaporan yang melibatkan pekerja ini, yang bermula pada %date% (pekerja lain mula melapor kepadanya, atau Ketua Langsungnya sendiri berubah). Buka halaman Pergerakan pekerja untuk melihat rekod yang berkenaan, betulkan rekod itu dahulu, atau gunakan tarikh penamatan yang lebih lewat."
+          "termination_before_reporting_line": "Tarikh penamatan ini adalah sebelum talian pelaporan yang melibatkan pekerja ini, yang bermula pada %date% (pekerja lain mula melapor kepadanya, atau Ketua Langsungnya sendiri berubah). Buka halaman Pergerakan pekerja untuk melihat rekod yang berkenaan, betulkan rekod itu dahulu, atau gunakan tarikh penamatan yang lebih lewat.",
+          "employee_company_unknown": "Tiada pekerja dengan ID Pekerja ini dalam [[legalEntity.oneLower]] yang boleh anda import pergerakan.",
+          "employee_company_ambiguous": "ID Pekerja ini sepadan dengan lebih daripada seorang pekerja. Gunakan templat Betulkan peristiwa sedia ada dan masukkan ID [[legalEntity.one]]."
         },
         "v2": {
           "type": "Jenis Pergerakan",
@@ -2967,7 +2969,7 @@
           "colValue": "Nilai untuk dimasukkan dalam Selepas",
           "colLabel": "Maksud",
           "allCompanies": "Semua [[legalEntity.otherLower]]",
-          "screenHint": "Satu templat untuk setiap jenis pergerakan dan [[legalEntity.oneLower]]. Masukkan satu baris bagi setiap medan yang berubah; baris dengan [[legalEntity.oneLower]], pekerja, tarikh dan jenis peristiwa yang sama ialah satu pergerakan.",
+          "screenHint": "Muat turun Peristiwa baharu untuk merekod pergerakan baharu, atau Betulkan peristiwa sedia ada untuk mengemas kini atau membatalkan pergerakan yang direkodkan. Masukkan satu baris bagi setiap medan yang berubah; baris dengan pekerja, tarikh dan jenis peristiwa yang sama ialah satu pergerakan.",
           "downloadTemplate": "Muat turun templat",
           "history": "Sejarah import",
           "wholeEmployee": "Pergerakan setiap pekerja diimport bersama atau tidak langsung. Pekerja lain tetap diteruskan.",
@@ -2987,7 +2989,8 @@
             "after": "Selepas",
             "action": "Tindakan",
             "movementId": "ID Peristiwa Pergerakan",
-            "reason": "Sebab"
+            "reason": "Sebab",
+            "newValue": "Nilai baharu"
           },
           "action": {
             "create": "Cipta",
@@ -3003,9 +3006,38 @@
           "closedPayrollRow": "Gaji bagi {periods} sudah ditutup.",
           "closedPayrollTitle": "Sesetengah pembetulan mengubah pergerakan di sebalik gaji yang telah ditutup ({periods}).",
           "closedPayrollBody": "Perubahan ini mengemas kini rekod pekerja dan pemprosesan akan datang. Gaji yang ditutup, slip gaji yang dikeluarkan dan penyerahan berkanun kekal seperti dimuktamadkan.",
-          "closedPayrollAcknowledge": "Saya faham bahawa gaji yang telah ditutup tidak akan berubah."
+          "closedPayrollAcknowledge": "Saya faham bahawa gaji yang telah ditutup tidak akan berubah.",
+          "colNewValue": "Nilai untuk dimasukkan dalam Nilai baharu",
+          "whereLocations": "Lokasi [[legalEntity.oneLower]]",
+          "whereLabels": "Label Sistem",
+          "tooManyUnread": "Terlalu banyak nilai untuk disenaraikan di sini.",
+          "tooManyValues": "%count% nilai: terlalu banyak untuk disenaraikan di sini.",
+          "tooManyWhere": "Masukkan kod yang ditunjukkan dalam %where%. Semak fail mengesahkan bahawa ia dibenarkan.",
+          "superiorNote": "Masukkan ID Pekerja penyelia, seperti yang ditunjukkan dalam Pengurusan Kakitangan. Semak fail mengesahkan bahawa penyelia wujud dan boleh dipilih.",
+          "guideSuperior": "Penyelia Langsung: masukkan ID Pekerja penyelia, seperti yang ditunjukkan dalam Pengurusan Kakitangan. Semak fail mengesahkan bahawa penyelia wujud dan boleh dipilih.",
+          "guideRowsNew": "Gunakan helaian Movements. Masukkan satu baris bagi setiap medan yang berubah. Baris dengan ID Pekerja, Tarikh Berkuat Kuasa dan Jenis Peristiwa yang sama diimport bersama sebagai satu pergerakan.",
+          "guideCompanyNew": "Tiada lajur ID [[legalEntity.one]]: [[legalEntity.oneLower]] diambil daripada ID Pekerja. ID Pekerja yang tidak sepadan dengan mana-mana pekerja, atau sepadan dengan lebih daripada seorang, dalam [[legalEntity.otherLower]] yang boleh anda import akan ditolak semasa fail disemak.",
+          "guideNewValue": "Nilai baharu ialah nilai yang terpakai mulai Tarikh Berkuat Kuasa. Gunakan kod daripada helaian Reference untuk gred, jabatan, jawatan, lokasi dan senarai lain.",
+          "guideNoRowNew": "Pergerakan tanpa perubahan medan (contohnya Pengesahan tanpa perubahan gaji) ialah satu baris dengan Medan Sistem dan Nilai baharu dibiarkan kosong.",
+          "guideReasonNew": "Sebab: mengapa pergerakan itu berlaku. Ia disimpan sebagai Catatan pergerakan. Gunakan Sebab yang sama pada setiap baris satu pergerakan, atau isikan pada satu baris sahaja.",
+          "guideCorrectTemplate": "Untuk membetulkan atau membatalkan pergerakan yang telah direkodkan, muat turun templat Betulkan peristiwa sedia ada.",
+          "templateChoice": "Templat",
+          "templateNew": "Peristiwa baharu",
+          "templateNewHint": "ID Pekerja, Nama Pekerja, Tarikh Berkuat Kuasa, Jenis Peristiwa, Medan Sistem, Nilai baharu dan Sebab. [[legalEntity.one]] diambil daripada ID Pekerja.",
+          "templateCorrect": "Betulkan peristiwa sedia ada",
+          "templateCorrectHint": "Susun atur penuh dengan ID [[legalEntity.one]], Sebelum, Tindakan, ID Peristiwa Pergerakan dan Sebab, untuk mengemas kini atau membatalkan pergerakan yang direkodkan.",
+          "referenceCompaniesPicked": "[[legalEntity.other]] dalam helaian Reference",
+          "referenceCompaniesHint": "Helaian Reference menyenaraikan nilai yang dibenarkan bagi [[legalEntity.otherLower]] ini sahaja. Fail masih boleh menamakan pekerja daripada mana-mana [[legalEntity.oneLower]] yang boleh anda import.",
+          "selectAllCompanies": "Pilih semua",
+          "clearCompanies": "Kosongkan"
         },
-        "historyRow": "Direkodkan sebagai sejarah: {from} hingga {to} mengambil nilai Sebelum. Rekod dari {date} tidak berubah."
+        "historyRow": "Direkodkan sebagai sejarah: {from} hingga {to} mengambil nilai Sebelum. Rekod dari {date} tidak berubah.",
+        "payrollEffect": "Kesan gaji",
+        "payrollEffectSalary": "Gaji Pokok menjadi {amount} mulai {date}",
+        "payrollEffectPaymentMethod": "Kaedah Pembayaran menjadi {method} mulai {date}",
+        "payrollEffectNone": "Tiada",
+        "payrollEffectHistory": "Sejarah sahaja - tidak digunakan oleh gaji",
+        "viewPayroll": "Buka Gaji"
       },
       "headerAssistance": {
         "title": "Semak tajuk lajur",

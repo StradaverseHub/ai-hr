@@ -3026,6 +3026,40 @@ function movementDeltas(p: CreateMovementInput, cur: MovementCurrentState) {
 }
 
 /**
+ * Board 0fa3eb53 — PAYROLL EFFECT: what one movement hands to payroll, and from which date: the Basic Salary record
+ * (setCompensation: amount, currency, pay mode, payment term) and the Payment Method (setEmploymentPaymentMethod).
+ * Derived from movementDeltas, the very deltas the comparison writer acts on (compChanged decides the salary write,
+ * dPaymentMethod the payment-method write), so the movement import's check shows it without a second rule. Pure: no
+ * read, no write. `cur` is the state the movement is diffed against (as of its effective date, the baseline
+ * createMovementEventTx's own pre-check reads). A movement that is not a comparison kind has no payroll effect (only
+ * `from`); null means the writer would refuse the input and reports why itself. A new movement's pay starts on its
+ * effective date (the re-dating after closed payroll applies to corrections, never to a new movement).
+ */
+export type MovementPayrollEffect = { from: string; basicSalary?: string; currency?: string | null; payMode?: string | null; paymentTerm?: string | null; paymentMethod?: string | null };
+export function movementPayrollEffect(p: CreateMovementInput, cur: MovementCurrentState): MovementPayrollEffect | null {
+  if (!isComparisonKind(p.kind)) return { from: p.effectiveDate };
+  let d: ReturnType<typeof movementDeltas>;
+  try { d = movementDeltas(p, cur); } catch { return null; }
+  const effect: MovementPayrollEffect = { from: p.effectiveDate };
+  if (d.compChanged) {
+    const basicSalary = d.dSalary ?? Number(cur.basicSalary ?? NaN);
+    if (!Number.isFinite(basicSalary)) return null;
+    effect.basicSalary = String(basicSalary);
+    effect.currency = d.dCurrency ?? cur.currency;
+    effect.payMode = d.dPayMode ?? cur.payMode;
+    effect.paymentTerm = d.dPaymentTerm ?? cur.paymentTerm;
+  }
+  if (d.dPaymentMethod !== undefined) effect.paymentMethod = d.dPaymentMethod;
+  return effect;
+}
+/** The payroll effect of `p` (`kind` the resolved behaviour), its baseline read as of the effective date. Read-only. */
+export async function movementPayrollEffectTx(tx: Tx, p: CreateMovementInput): Promise<MovementPayrollEffect | null> {
+  if (!isComparisonKind(p.kind)) return { from: p.effectiveDate };
+  if (!isCalendarDate(p.effectiveDate)) return null;
+  return movementPayrollEffect(p, await currentStateTx(tx, p.employmentId, p.effectiveDate));
+}
+
+/**
  * 1d58019a Step 2 (ADR-0166) — the event type's FIELD CONTROLS and supporting documents, for one comparison
  * movement about to be written (a new one, or a correction being re-recorded).
  *

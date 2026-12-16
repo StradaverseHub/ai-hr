@@ -26,7 +26,7 @@ import {personnelFormField,personnelFormChoices} from '../lib/personnel-form-con
 import {personnelImportOptionLookup} from '../lib/personnel-import-lookup';
 import {MOVEMENT_IMPORT_LIMITS,parseMovementImport,movementImportCellIssues,movementImportDate,type MovementImportAction,type MovementImportRecord,type MovementImportRow,type MovementImportEmployee,type MovementImportPreview,type MovementImportResult} from '../lib/movement-import-contract';
 import {payslipPeriodsBetweenTx} from './comp';
-import {createMovementEventTx,MovementBeforeGroupJoinDateError,movementCurrentStateTx,applyDueMovementsTx,rehearseMovementSequenceTx,applyMovementSequenceTx,MovementSequenceDeferred,movementLedgerMarkerTx,movementRowsAfterSequenceTx,movementCorrectionBaseTx,editMovementEventTx,reverseMovementForImportTx,MovementClosedPayrollAcknowledgementError,MovementFieldRuleError,MovementNoChangeError,MovementNotCorrectableError,MovementReasonRequiredError,type MovementSequenceCreate,type CreateMovementInput} from './movement';
+import {createMovementEventTx,movementPayrollEffectTx,MovementBeforeGroupJoinDateError,movementCurrentStateTx,applyDueMovementsTx,rehearseMovementSequenceTx,applyMovementSequenceTx,MovementSequenceDeferred,movementLedgerMarkerTx,movementRowsAfterSequenceTx,movementCorrectionBaseTx,editMovementEventTx,reverseMovementForImportTx,MovementClosedPayrollAcknowledgementError,MovementFieldRuleError,MovementNoChangeError,MovementNotCorrectableError,MovementReasonRequiredError,type MovementSequenceCreate,type CreateMovementInput} from './movement';
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
 import {allocationCompanyCode,matchAllocationCompany} from './cost-allocation-import';
 import {recordImportItemTx} from './import-history';
@@ -41,6 +41,7 @@ import {HISTORY_FIELDS,classifyHistoryRows,dayBefore,historyVersionsTx,recordHis
 import {lockEmploymentStatutoryOwnerTx,AssignmentBeforeCurrentStartError,ReportingLineAfterTerminationError,EmploymentAlreadyInCompanyError,CrossCompanyError,DestinationCompanyNotAdministered} from './org';
 import {deriveEmploymentStatus} from './employment-status';
 import {visibleLabelIdsCondition} from './system-labels';
+import {anyUuid,uuidArrayParam} from '../db/sql-arrays';
 import {reprojectEntitlementForEmployment} from '../packs/leave/service';
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 /** One active type as the workbook and the import see it. 1d58019a Step 2 — with its controls (the reasons a
@@ -81,13 +82,15 @@ function managerRowsTx(tx:Tx,ctx:SessionContext,only?:string){
  return tx.select({value:employment.id,label:employment.employeeCode,name:person.fullName,companyId:employment.companyId,isTestRecord:employment.isTestRecord,hiredOn:employment.hiredOn,terminatedOn:employment.terminatedOn,lastWorkingDate:employment.lastWorkingDate,resignationDate:employment.resignationDate,blacklistedAt:employment.blacklistedAt}).from(employment).innerJoin(person,and(eq(person.id,employment.personId),eq(person.tenantId,employment.tenantId))).where(and(eq(employment.tenantId,ctx.tenantId),only?eq(employment.id,only):undefined,isNull(employment.terminatedOn),workforceEmploymentSetPredicate({tenantId:sql`${employment.tenantId}`,companyId:sql`${employment.companyId}`,voidedAt:sql`${employment.voidedAt}`,importPendingAttemptId:sql`${employment.importPendingAttemptId}`},'view'))).orderBy(asc(employment.employeeCode),asc(employment.id)).limit(MOVEMENT_IMPORT_LIMITS.referenceRows+1);
 }
 type ManagerRow=Awaited<ReturnType<typeof managerRowsTx>>[number];
-/** The company-independent part of a catalogue: types, companies, grades, the manager list and profile options. */
-async function sharedCatalogRowsTx(tx:Tx,ctx:SessionContext){
+/** The company-independent part of a catalogue: types, companies, grades, the manager list and profile options.
+ * Board 0fa3eb53 — the template passes `managers:false`: its Reference no longer lists superiors person by person,
+ * so it does not read them (the check still reads and validates them exactly as before). */
+async function sharedCatalogRowsTx(tx:Tx,ctx:SessionContext,p:{managers?:boolean}={}){
  const types=(await activeMovementEventTypeChoicesTx(tx,ctx.tenantId)).map(importType);
  // ac6645ec — the destination of an Entity Transfer may be named by the same Company ID as the row's company.
  const companies=(await tx.select({value:company.id,label:company.legalName,code:company.companyLabel,registration:company.registrationNo}).from(company).where(and(eq(company.tenantId,ctx.tenantId),isNull(company.archivedAt),sql`app.is_admin_for(${company.id}) and app.access_workforce_company(${company.id},'workforce.view') and app.access_workforce_company(${company.id},'workforce.maintain')`)).orderBy(asc(company.legalName),asc(company.id)).limit(MOVEMENT_IMPORT_LIMITS.referenceRows+1)).map(({code,registration,...row})=>({...row,codes:[code,registration].filter((v):v is string=>!!v?.trim())}));
  const grades=await tx.select({value:jobGrade.id,label:jobGrade.name,code:jobGrade.code}).from(jobGrade).where(and(eq(jobGrade.tenantId,ctx.tenantId),isNull(jobGrade.archivedAt))).orderBy(asc(jobGrade.code),asc(jobGrade.id)).limit(MOVEMENT_IMPORT_LIMITS.referenceRows+1);
- const managers=await managerRowsTx(tx,ctx);
+ const managers:ManagerRow[]=p.managers===false?[]:await managerRowsTx(tx,ctx);
  const options=await tx.select({category:profileOption.category,value:profileOption.value,label:profileOption.label}).from(profileOption).where(and(eq(profileOption.tenantId,ctx.tenantId),eq(profileOption.isActive,true))).orderBy(asc(profileOption.category),asc(profileOption.sortOrder),asc(profileOption.id)).limit(MOVEMENT_IMPORT_LIMITS.referenceRows+1);
  return{types,companies,grades,managers,options};
 }
@@ -101,10 +104,46 @@ async function companyCatalogRowsTx(tx:Tx,ctx:SessionContext,companyId:string){
  return{departments,positions,units,locations};
 }
 type CompanyCatalogRows=Awaited<ReturnType<typeof companyCatalogRowsTx>>;
+/**
+ * Board 0fa3eb53 — the template's lists for the companies HR picked, in four reads whatever the number of companies
+ * (no per-company loop: SCALE rule 3). Each label row carries the picked companies it is assigned to, so every
+ * company receives exactly the rows companyCatalogRowsTx reads for it alone (global, or assigned to it; locations of
+ * that company), in the same order. A list longer than the bounded read is named in `tooMany` and left empty: the
+ * Reference shows a note for it instead of refusing the download.
+ */
+async function templateCompanyRowsTx(tx:Tx,ctx:SessionContext,companyIds:string[]){
+ const ids=uuidArrayParam(companyIds),limit=MOVEMENT_IMPORT_LIMITS.referenceRows;
+ const assigned=(table:typeof department|typeof position|typeof businessUnit,kind:'department'|'position'|'business_unit')=>sql<string[]>`array(select lca.company_id::text from label_company_assignment lca where lca.tenant_id=${table.tenantId} and lca.label_kind=${kind} and lca.label_id=${table.id} and lca.company_id = any(${ids}) order by lca.company_id)`;
+ const departments=await tx.select({value:department.id,label:department.label,code:department.name,isGlobal:department.isGlobal,assigned:assigned(department,'department')}).from(department).where(and(eq(department.tenantId,ctx.tenantId),isNull(department.archivedAt),visibleLabelIdsCondition(department,'department',companyIds))).orderBy(asc(department.name),asc(department.id)).limit(limit+1);
+ const positions=await tx.select({value:position.id,label:position.label,code:position.title,isGlobal:position.isGlobal,assigned:assigned(position,'position')}).from(position).where(and(eq(position.tenantId,ctx.tenantId),isNull(position.archivedAt),visibleLabelIdsCondition(position,'position',companyIds))).orderBy(asc(position.title),asc(position.id)).limit(limit+1);
+ const units=await tx.select({value:businessUnit.id,label:businessUnit.label,code:businessUnit.code,name:businessUnit.name,isGlobal:businessUnit.isGlobal,assigned:assigned(businessUnit,'business_unit')}).from(businessUnit).where(and(eq(businessUnit.tenantId,ctx.tenantId),isNull(businessUnit.archivedAt),visibleLabelIdsCondition(businessUnit,'business_unit',companyIds))).orderBy(asc(businessUnit.name),asc(businessUnit.id)).limit(limit+1);
+ const locations=await tx.select({value:location.id,label:location.name,code:location.code,companyId:location.companyId}).from(location).where(and(eq(location.tenantId,ctx.tenantId),anyUuid(location.companyId,companyIds),isNull(location.archivedAt))).orderBy(asc(location.name),asc(location.id)).limit(limit+1);
+ const tooMany:MovementFormField[]=[];
+ const bounded=<T,>(rows:T[],field:MovementFormField)=>{if(rows.length<=limit)return rows;tooMany.push(field);return [];};
+ const d=bounded(departments,'departmentId'),ps=bounded(positions,'positionId'),u=bounded(units,'businessUnitId'),l=bounded(locations,'locationId');
+ const forCompany=<T extends {isGlobal:boolean;assigned:string[]}>(rows:T[],id:string)=>rows.filter(row=>row.isGlobal||row.assigned.includes(id));
+ const local=new Map<string,CompanyCatalogRows>(companyIds.map(id=>[id,{
+  departments:forCompany(d,id).map(({value,label,code})=>({value,label,code})),
+  positions:forCompany(ps,id).map(({value,label,code})=>({value,label,code})),
+  units:forCompany(u,id).map(({value,label,code,name})=>({value,label,code,name})),
+  locations:l.filter(row=>row.companyId===id).map(({value,label,code})=>({value,label,code})),
+ }]));
+ return{local,tooMany};
+}
 /** A catalogue from its rows, with the same limits and the same option shapes. `today` decides which managers are
- * eligible (hired, not resigned or blacklisted). */
-function assembleCatalog(shared:SharedCatalogRows,local:CompanyCatalogRows,today=todayInKualaLumpur()):MovementImportCatalog{
- const {types,companies,grades,managers,options}=shared,{departments,positions,units,locations}=local;
+ * eligible (hired, not resigned or blacklisted). `tooMany` (the template only) lists fields whose rows were too many
+ * to read: they are left empty rather than refused. */
+function assembleCatalog(shared:SharedCatalogRows,local:CompanyCatalogRows,today=todayInKualaLumpur(),tooMany?:MovementFormField[]):MovementImportCatalog{
+ const {types,companies,grades,managers}=shared,{departments,positions,units,locations}=local;
+ let {options}=shared;
+ if(tooMany){
+  // Board 0fa3eb53 — a reference list too long to read is a note on the template, never a refused download.
+  const over=(rows:unknown[])=>rows.length>MOVEMENT_IMPORT_LIMITS.referenceRows;
+  if(over(grades)&&!tooMany.includes('gradeId'))tooMany.push('gradeId');
+  if(over(options)){for(const field of Object.keys(fieldKinds) as MovementFormField[])if(!tooMany.includes(field))tooMany.push(field);options=[];}
+  if(over(companies))throw new Error('movement_reference_catalog_too_large');
+  return assembleCatalog({...shared,grades:over(grades)?[]:grades,options},local,today);
+ }
  if([companies,departments,positions,units,locations,grades,managers].some(rows=>rows.length>MOVEMENT_IMPORT_LIMITS.referenceRows))throw new Error('movement_reference_catalog_too_large');
  const managerLabels=new Map(companies.map(c=>[c.value,c.label]));
  const fields:MovementImportCatalog['fields']={companyId:companies,departmentId:departments.map(row=>({value:row.value,label:row.label?.trim()||row.code,codes:[row.code]})),positionId:positions.map(row=>({value:row.value,label:row.label?.trim()||row.code,codes:[row.code]})),businessUnitId:units.map(row=>({value:row.value,label:row.label?.trim()||row.code,codes:[row.code],aliases:[row.name]})),locationId:locations.map(row=>({value:row.value,label:row.label,codes:[row.code]})),gradeId:grades.map(row=>({value:row.value,label:row.code+' · '+row.label,codes:[row.code],aliases:[row.label]})),managerEmploymentId:managers.map(row=>({value:row.value,label:(row.label??'')+' · '+row.name,codes:row.label?[row.label]:[],aliases:[row.name,...(managerLabels.has(row.companyId)?[managerLabels.get(row.companyId)+' · '+(row.label??'')+' · '+row.name]:[])].filter(Boolean),companyId:row.companyId,isTestRecord:row.isTestRecord,eligible:row.hiredOn<=today&&!['resigned','blacklisted'].includes(deriveEmploymentStatus(row,today))}))};
@@ -368,15 +407,43 @@ type ImportCompany={id:string;name:string;label:string|null;registration:string|
 export async function movementImportCompaniesTx(tx:Tx,ctx:SessionContext):Promise<ImportCompany[]>{
  return tx.select({id:company.id,name:company.legalName,label:company.companyLabel,registration:company.registrationNo}).from(company).where(and(eq(company.tenantId,ctx.tenantId),isNull(company.archivedAt),sql`app.is_admin_for(${company.id}) and app.access_workforce_company(${company.id},'workforce.view') and app.access_workforce_company(${company.id},'workforce.maintain')`)).orderBy(asc(company.legalName),asc(company.id)).limit(MOVEMENT_IMPORT_LIMITS.referenceRows+1);
 }
+/**
+ * Board 0fa3eb53 — THE one place an Employee ID alone (a version 5 "New events" row) becomes an employment's company:
+ * one bounded read of the employments with these codes in the companies the actor may import movements for, under the
+ * same conditions subjectTx later applies to the company and code (tenant, administered company). A code with no such
+ * employment is `employee_company_unknown`; with more than one (the same code in two companies, or twice in one) it
+ * is `employee_company_ambiguous` and the Correct existing events template, which names the Company ID, is the way
+ * through. Kept in this single function so it can be pointed at the shared employee-code resolver (board a1412a3d)
+ * without touching its callers.
+ */
+async function employeeCodeCompaniesTx(tx:Tx,ctx:SessionContext,codes:string[],companyIds:string[]):Promise<Map<string,{companyId:string}|{error:'employee_company_unknown'|'employee_company_ambiguous'}>>{
+ const result=new Map<string,{companyId:string}|{error:'employee_company_unknown'|'employee_company_ambiguous'}>();
+ if(!codes.length)return result;
+ // One row per code (at most 50 codes, the file limit), whatever the number of employments behind it.
+ const rows=companyIds.length?await tx.select({code:employment.employeeCode,count:sql<number>`count(*)::int`,companyId:sql<string>`min(${employment.companyId}::text)`}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),inArray(employment.employeeCode,codes),anyUuid(employment.companyId,companyIds),sql`app.is_admin_for(${employment.companyId})`)).groupBy(employment.employeeCode).limit(codes.length):[];
+ const byCode=new Map(rows.map(row=>[row.code,row]));
+ for(const code of codes){
+  const found=byCode.get(code);
+  result.set(code,found?.count===1?{companyId:found.companyId}:{error:found?'employee_company_ambiguous':'employee_company_unknown'});
+ }
+ return result;
+}
 /** ac6645ec — Company ID per record, with the cost-allocation matcher (Company Code, registration number or
- * legal name; unknown, ambiguous and not-permitted companies refused). Returns copies; inputs stay intact. */
+ * legal name; unknown, ambiguous and not-permitted companies refused). Returns copies; inputs stay intact.
+ * Board 0fa3eb53 — a version 5 record (companyFromEmployee) takes its company from its Employee ID instead. */
 async function resolveRecordCompanies(ctx:SessionContext,records:MovementImportRecord[]){
  const names=new Map<string,string>();
  if(!records.some(r=>r.companyCode!==undefined))return{records,names};
- const companies=await withTenant(ctx,async tx=>{await limits(tx);return movementImportCompaniesTx(tx,ctx);});
+ const derive=[...new Set(records.filter(r=>r.companyFromEmployee).map(r=>r.employeeCode))];
+ const {companies,byCode}=await withTenant(ctx,async tx=>{await limits(tx);const companies=await movementImportCompaniesTx(tx,ctx);return{companies,byCode:await employeeCodeCompaniesTx(tx,ctx,derive,companies.map(c=>c.id))};});
  for(const c of companies)names.set(c.id,`${allocationCompanyCode(c)} · ${c.name}`);
  return{names,records:records.map(record=>{
   if(record.companyCode===undefined)return record;
+  if(record.companyFromEmployee){
+   const found=byCode.get(record.employeeCode),company='companyId' in (found??{})?companies.find(c=>c.id===(found as {companyId:string}).companyId):undefined;
+   if(!company)return{...record,companyId:undefined,errors:[...new Set([...record.errors,found&&'error' in found?found.error:'employee_company_unknown'])]};
+   return{...record,companyId:company.id,companyCode:allocationCompanyCode(company)};
+  }
   const matched=matchAllocationCompany(companies,record.companyCode);
   if('error' in matched)return{...record,companyId:undefined,errors:[...new Set([...record.errors,matched.error==='missing'?'company_required':matched.error==='ambiguous'?'company_ambiguous':'company_unknown'])]};
   return{...record,companyId:matched.company.id};
@@ -530,6 +597,10 @@ async function applyRowTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,i
  if(record.before&&Object.keys(record.before).length)checkBefore(record,before,readable(before,catalogBefore),catalogBefore);
  const catalogAfter=prepared?.catalog??(input.companyId&&input.companyId!==before.companyId?await catalogTx(tx,ctx,input.companyId,reads):catalogBefore);
  input=recordOnlyImportInput(input,behaviour);
+ // Board 0fa3eb53 — the check's Payroll effect, from the writer's own deltas against the state the movement meets on
+ // its date, read just before it is written (inside this employee's savepoint, in a nested savepoint so a refused read
+ // can never disturb the write: it shows no effect and the writer reports the row). The commit carries the checked view.
+ const payrollEffect=rehearsal?await tx.transaction(effectTx=>movementPayrollEffectTx(effectTx,{...input,kind:behaviour??input.kind})).catch(()=>null):null;
  const result=await (create?create(input):createMovementEventTx(tx,ctx,input)).catch(fieldRuleError);
  if('changed' in result&&result.changed===false)throw new Error('movement_has_no_changes');
  const recordOnly='recordOnly' in result&&result.recordOnly===true;
@@ -544,7 +615,7 @@ async function applyRowTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,i
  const changedFields=Object.entries(before).filter(([key,value])=>afterValues[key]!==value).map(([key])=>key);
  const extra=Object.fromEntries(Object.entries(input).filter(([key])=>!['employmentId','kind','effectiveDate','typeCode'].includes(key)&&!(key in after)).map(([key,value])=>[key,value==null?null:String(value)]));
  const organisation=await organisationWarningsTx(tx,ctx,{companyId:resolved.companyId||before.companyId,asOf:resolved.effectiveDate,businessUnit:record.cells.businessUnitId??record.ignoredOrganisation?.businessUnit,parentCompany:record.ignoredOrganisation?.parentCompany},reads);
- const view:MovementImportRow={...rowView(record),...(closedPayrollPeriods.length?{closedPayrollPeriods}:{}),...(record.sourceRows?{sourceRows:record.sourceRows}:{}),...(record.companyCode!==undefined?{companyCode:record.companyCode}:{}),eventType:input.kind,effectiveDate:input.effectiveDate,status:'valid',errors:[],warnings:[...(recordOnly?[MOVEMENT_RECORD_ONLY_WARNING]:[]),...adapted.warnings,...organisation.warnings],baselineDate:adapted.baselineDate,before:readable(before,catalogBefore),proposed:{...readable(after,catalogAfter),...extra},scheduled,payrollFlaggedPeriods:'payrollFlaggedPeriods' in result&&Array.isArray(result.payrollFlaggedPeriods)?result.payrollFlaggedPeriods:[]};
+ const view:MovementImportRow={...rowView(record),...(closedPayrollPeriods.length?{closedPayrollPeriods}:{}),...(payrollEffect?{payrollEffect:recordOnly?{from:payrollEffect.from}:payrollEffect}:{}),...(record.sourceRows?{sourceRows:record.sourceRows}:{}),...(record.companyCode!==undefined?{companyCode:record.companyCode}:{}),eventType:input.kind,effectiveDate:input.effectiveDate,status:'valid',errors:[],warnings:[...(recordOnly?[MOVEMENT_RECORD_ONLY_WARNING]:[]),...adapted.warnings,...organisation.warnings],baselineDate:adapted.baselineDate,before:readable(before,catalogBefore),proposed:{...readable(after,catalogAfter),...extra},scheduled,payrollFlaggedPeriods:'payrollFlaggedPeriods' in result&&Array.isArray(result.payrollFlaggedPeriods)?result.payrollFlaggedPeriods:[]};
  return {view,input,changedFields,references:adapted.references,rawAfter:afterValues,organisationWarnings:organisation.warnings};
 }
 /** Board 154511c4 — one history row: the Before values fill the period before its date (core/movement-history.ts). */
@@ -552,7 +623,7 @@ async function applyHistoryRowTx(tx:Tx,ctx:SessionContext,record:MovementImportR
  const v=await historyValuesTx(tx,ctx,record,id,await historyVersionsTx(tx,id),reads);
  const result=await recordHistoryMovementTx(tx,ctx,{employmentId:id,kind:v.behaviour,typeCode:v.typeCode,effectiveDate:v.effectiveDate,after:v.after,before:v.before,dates:v.dates,pay:v.pay,remarks:record.cells.remarks??null});
  const labels={...v.source,companies:v.source.companies,fields:{...v.source.fields,...Object.fromEntries(Object.entries(v.catalog.fields).map(([key,options])=>[key,[...(v.source.fields[key as MovementFormField]??[]),...(options??[])]]))}} as MovementImportCatalog;
- const view:MovementImportRow={...rowView(record),eventType:v.typeCode,effectiveDate:v.effectiveDate,status:'valid',errors:[],
+ const view:MovementImportRow={...rowView(record),eventType:v.typeCode,effectiveDate:v.effectiveDate,status:'valid',errors:[],payrollEffect:{historyOnly:true},
   warnings:result.closedPayrollPeriods.length&&!v.fields.includes('companyId')?['history_closed_payroll:'+result.closedPayrollPeriods.join(', ')]:[],
   before:{...readable(v.before as Record<string,string|null>,labels),...Object.fromEntries(Object.entries(v.dates).map(([key,fact])=>[key,fact.before]))},
   proposed:{...readable(v.after as Record<string,string|null>,labels),...Object.fromEntries(Object.entries(v.dates).map(([key,fact])=>[key,fact.after??null]))},history:{from:result.spanFrom,to:result.spanTo}};
@@ -1033,16 +1104,26 @@ export type MovementImportItemState={employeeCode:string;eventType:string;eventL
 export async function movementImportStateTx(tx:Tx,employmentId:string):Promise<Record<string,string|null>>{return{...await movementCurrentStateTx(tx,employmentId),...await lifecycleTx(tx,employmentId)};}
 
 /** ac6645ec — one template for every company the actor may import movements for: the tenant's active types,
- * each company's Company ID (Company Code, else registration number) and its allowed values. */
-export async function movementImportTemplateData(ctx:SessionContext){
+ * each company's Company ID (Company Code, else registration number) and its allowed values.
+ * Board 0fa3eb53 — `companyIds` narrows the Reference to the companies HR picked (each must be one the actor may
+ * import for, else company_not_available); none picked means every permitted company. The shared rows are read once
+ * and the company lists set-wise (templateCompanyRowsTx), so the download costs the same few statements for one
+ * company or forty-two; the superior list is not read (the template asks for the superior's Employee ID). The company
+ * list itself is the permission read: movementImportCompaniesTx applies the same administrator and Workforce
+ * view/maintain predicates assertPresentationCompany checks one company at a time. */
+export async function movementImportTemplateData(ctx:SessionContext,p:{companyIds?:readonly string[]}={}){
+ const wanted=p.companyIds?.length?[...new Set(p.companyIds)]:null;
+ if(wanted&&(wanted.length>MOVEMENT_IMPORT_LIMITS.referenceRows||wanted.some(id=>!UUID.test(id))))throw new Error('company_not_available');
  return withMovementImportPresentation(ctx,async(tx,captured)=>{
-  const types=(await activeMovementEventTypeChoicesTx(tx,captured.tenantId)).map(importType);
-  const companies=[];
-  for(const c of await movementImportCompaniesTx(tx,captured)){
-   await assertPresentationCompany(tx,captured,c.id);
-   companies.push({companyId:c.id,code:allocationCompanyCode(c),name:c.name,catalog:await catalogRowsTx(tx,captured,c.id)});
-  }
-  return{types,companies};
+  const permitted=await movementImportCompaniesTx(tx,captured);
+  if(wanted&&wanted.some(id=>!permitted.some(c=>c.id===id)))throw new Error('company_not_available');
+  const chosen=wanted?permitted.filter(c=>wanted.includes(c.id)):permitted;
+  const shared=await sharedCatalogRowsTx(tx,captured,{managers:false});
+  if(!chosen.length)return{types:shared.types,companies:[],tooMany:[] as MovementFormField[]};
+  const {local,tooMany}=await templateCompanyRowsTx(tx,captured,chosen.map(c=>c.id));
+  const today=todayInKualaLumpur();
+  const companies=chosen.map(c=>({companyId:c.id,code:allocationCompanyCode(c),name:c.name,catalog:assembleCatalog(shared,local.get(c.id)!,today,tooMany)}));
+  return{types:shared.types,companies,tooMany:[...new Set(tooMany)]};
  });
 }
 /** The tenant's active movement types (the catalogue a template is signed to). */

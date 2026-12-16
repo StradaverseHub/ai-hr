@@ -4,8 +4,10 @@ import {useTranslations} from 'next-intl';
 import Link from 'next/link';
 import {movementPageHref} from '@/lib/personnel-movement-navigation';
 import {Button,Card,Field,inputCls} from '@/components/ui';
-import {movementImportFieldLabel,movementImportIssueText} from '@/lib/movement-import-issues';
-import {movementEmployeeKey,type MovementImportPreview,type MovementImportResult,type MovementImportRow} from '@/lib/movement-import-contract';
+import {movementImportFieldLabel,movementImportIssueText,movementIssueDate} from '@/lib/movement-import-issues';
+import {movementEmployeeKey,type MovementImportPayrollEffect,type MovementImportPreview,type MovementImportResult,type MovementImportRow} from '@/lib/movement-import-contract';
+import {formatMoney} from '@/lib/money';
+import {isPaymentMethod} from '@/lib/payment-methods';
 import {MOVEMENT_CHECK_ALREADY_RUNNING,MOVEMENT_IMPORT_ALREADY_RUNNING,movementCheckJobActive,movementImportJobActive,type MovementCheckJobProgress,type MovementCheckJobResult,type MovementImportJobProgress} from '@/lib/movement-import-job';
 import {MovementImportJobPanel} from './movement-import-progress';
 import {ImportProblems} from './import-error-log';
@@ -18,18 +20,32 @@ const HISTORY='/admin/personnel/import/history';
  * Checking and confirming each start a background job; the screen follows it (and rejoins a running one after
  * navigation) and then shows the same preview or result the request used to return.
  */
-export function MovementImport({onCommitPendingChange}:{onCommitPendingChange?:(pending:boolean)=>void}){
+export function MovementImport({onCommitPendingChange,companies=[],defaultCompanyId}:{onCommitPendingChange?:(pending:boolean)=>void;companies?:{id:string;name:string}[];defaultCompanyId?:string}){
  const t=useTranslations('people.import.movement'),j=useTranslations('people.import.movementJob'),c=useTranslations('people.import.movementCheckJob'),labels=useTranslations(),tl=useTranslations('importErrorLogEmployee');
  const word=(key:string,fallback:string)=>t.has(`sheet.${key}`)?t(`sheet.${key}`):fallback;
  const [file,setFile]=useState<File|null>(null),[preview,setPreview]=useState<MovementImportPreview|null>(null),[result,setResult]=useState<MovementImportResult|null>(null);
  const [attempt,setAttempt]=useState<{attemptId:string;previewHash:string}|null>(null);
  const [selected,setSelected]=useState<string[]>([]),[acknowledge,setAcknowledge]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null);
  const [job,setJob]=useState<MovementImportJobProgress|null>(null),[check,setCheck]=useState<MovementCheckJobProgress|null>(null);
+ // Board 0fa3eb53 — which layout to download ("New events" is the default) and the companies its Reference lists.
+ const [template,setTemplate]=useState<'new'|'correct'>('new');
+ const [referenceCompanies,setReferenceCompanies]=useState<string[]>(()=>companies.some(co=>co.id===defaultCompanyId)?[defaultCompanyId!]:companies.slice(0,1).map(co=>co.id));
  const revision=useRef(0),pending=useRef(false),input=useRef<HTMLInputElement>(null),summary=useRef<HTMLDivElement>(null);
  const resolver=(key:string,fallback:string)=>labels.has(key)?labels(key):fallback;
  const fieldLabel=(key:string)=>movementImportFieldLabel(key,resolver);
  const eventLabel=(code:string)=>resolver('people.detail.movement.eventType.'+code,code);
  const issueText=(issue:string|readonly string[])=>movementImportIssueText(issue,resolver);
+ // Board 0fa3eb53 — the Payroll effect column: what reaches Payroll > Basic Salary and Payment Method, and from when.
+ // The same label key the Payment Method choice uses everywhere (lib/personnel-import-contract.ts personnelFieldChoices).
+ const paymentMethodLabel=(value:string|null)=>!value?'—':isPaymentMethod(value)?resolver(`people.detail.paymentMethod_${value}`,value):value;
+ const payrollEffectText=(effect:MovementImportPayrollEffect)=>{
+  if('historyOnly' in effect)return t('payrollEffectHistory');
+  const date=movementIssueDate(effect.from),parts:string[]=[];
+  if(effect.basicSalary!==undefined)parts.push(t('payrollEffectSalary',{amount:formatMoney(effect.basicSalary,effect.currency),date}));
+  if(effect.paymentMethod!==undefined)parts.push(t('payrollEffectPaymentMethod',{method:paymentMethodLabel(effect.paymentMethod),date}));
+  return parts.length?parts.join('; '):t('payrollEffectNone');
+ };
+ const reachesPayroll=(row:MovementImportRow)=>!!row.payrollEffect&&!('historyOnly' in row.payrollEffect)&&(row.payrollEffect.basicSalary!==undefined||row.payrollEffect.paymentMethod!==undefined);
  const reset=()=>{revision.current++;setPreview(null);setResult(null);setAttempt(null);setSelected([]);setAcknowledge(false);setError(null);};
  useEffect(()=>()=>{revision.current++;},[]);
  // A check or a confirmation running in the background keeps running after navigation: rejoin the newest active one.
@@ -72,10 +88,11 @@ export function MovementImport({onCommitPendingChange}:{onCommitPendingChange?:(
   try{
    const body=new FormData();body.set('operation',operation);
    if(operation==='preview'){if(!file)return;body.set('file',file);body.set('operationKey',crypto.randomUUID());}
+   if(operation==='download'){body.set('template',template);for(const id of referenceCompanies)body.append('companyIds',id);}
    if(operation==='apply'&&attempt){body.set('attemptId',attempt.attemptId);body.set('previewHash',attempt.previewHash);body.set('employees',JSON.stringify(selected));body.set('acknowledgeExcluded',String(acknowledge));body.set('operationKey',crypto.randomUUID());}
    const response=await fetch('/admin/personnel/import/movement',{method:'POST',body});
    if(current!==revision.current)return;
-   if(response.ok&&response.headers.get('content-type')?.includes('spreadsheetml')){download(await response.arrayBuffer(),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','movement-import.xlsx');return;}
+   if(response.ok&&response.headers.get('content-type')?.includes('spreadsheetml')){download(await response.arrayBuffer(),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',template==='new'?'movement-import-new-events.xlsx':'movement-import-correct-events.xlsx');return;}
    const value=await response.json();
    if(!response.ok||!value.ok){setError(value.error===MOVEMENT_IMPORT_ALREADY_RUNNING?j('otherRunning'):value.error===MOVEMENT_CHECK_ALREADY_RUNNING?c('otherRunning'):value.message??issueText(value.error??'change_refused'));return;}
    if(value.job){if(operation==='preview')setCheck(value.job);else setJob(value.job);return;}
@@ -100,7 +117,16 @@ export function MovementImport({onCommitPendingChange}:{onCommitPendingChange?:(
  return <section aria-label={t('title')} className="space-y-5" aria-busy={busy}>
   <Card className="space-y-4 p-5"><h2 className="font-medium">{t('title')}</h2>
    <p className="text-sm text-muted-foreground">{word('screenHint','One template for every movement type and company. Enter one row per field that changes; rows with the same company, employee, date and event type are one movement.')}</p>
-   <div className="flex flex-wrap items-center gap-2"><Button aria-busy={busy} type="button" disabled={busy} onClick={()=>void run('download')}>{word('downloadTemplate','Download template')}</Button><Link className="text-sm text-primary underline" href={`${HISTORY}?kind=movement`}>{word('history','Import history')}</Link></div>
+   <fieldset className="space-y-1 text-sm"><legend className="font-medium">{word('templateChoice','Template')}</legend>
+    <label className="flex items-start gap-2"><input className="mt-1" type="radio" name="movement-template" disabled={busy} checked={template==='new'} onChange={()=>setTemplate('new')}/><span>{word('templateNew','New events')}<span className="block text-xs text-muted-foreground">{word('templateNewHint','Employee ID, Employee Name, Effective Date, Event Type, System Fields, New value and Reason. The company is taken from the Employee ID.')}</span></span></label>
+    <label className="flex items-start gap-2"><input className="mt-1" type="radio" name="movement-template" disabled={busy} checked={template==='correct'} onChange={()=>setTemplate('correct')}/><span>{word('templateCorrect','Correct existing events')}<span className="block text-xs text-muted-foreground">{word('templateCorrectHint','The full layout with Company ID, Before, Action, Movement Event ID and Reason, to update or roll back recorded movements.')}</span></span></label>
+   </fieldset>
+   {companies.length>1&&<details className="text-sm"><summary className="cursor-pointer">{word('referenceCompaniesPicked','Companies on the Reference sheet')} ({referenceCompanies.length})</summary>
+    <p className="mt-1 text-xs text-muted-foreground">{word('referenceCompaniesHint','The Reference sheet lists the allowed values of these companies only. Files can still name employees of any company you may import for.')}</p>
+    <div className="mt-2 flex gap-3 text-xs"><button type="button" className="text-primary underline" disabled={busy} onClick={()=>setReferenceCompanies(companies.map(co=>co.id))}>{word('selectAllCompanies','Select all')}</button><button type="button" className="text-primary underline" disabled={busy} onClick={()=>setReferenceCompanies([])}>{word('clearCompanies','Clear')}</button></div>
+    <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">{companies.map(co=><li key={co.id}><label className="flex items-center gap-2"><input type="checkbox" disabled={busy} checked={referenceCompanies.includes(co.id)} onChange={e=>setReferenceCompanies(current=>e.target.checked?[...current,co.id]:current.filter(id=>id!==co.id))}/>{co.name}</label></li>)}</ul>
+   </details>}
+   <div className="flex flex-wrap items-center gap-2"><Button aria-busy={busy} type="button" disabled={busy||companies.length>1&&!referenceCompanies.length} onClick={()=>void run('download')}>{word('downloadTemplate','Download template')}</Button><Link className="text-sm text-primary underline" href={`${HISTORY}?kind=movement`}>{word('history','Import history')}</Link></div>
    <Field label={t('file')}><input ref={input} type="file" accept=".xlsx,.csv" disabled={busy||!!result||!!job||!!check} className={inputCls} onChange={e=>{reset();setFile(e.target.files?.[0]??null);}}/></Field>
    {file&&<p className="text-xs text-muted-foreground">{file.name}</p>}
    <Button aria-busy={busy} type="button" disabled={busy||!file||!!result||!!job||!!check} onClick={()=>void run('preview')}>{busy?t('working'):t('check')}</Button>
@@ -119,8 +145,10 @@ export function MovementImport({onCommitPendingChange}:{onCommitPendingChange?:(
      {row.errors.length>0&&<p className="text-xs text-destructive">{issueText(row.errors)}</p>}
      {!!row.closedPayrollPeriods?.length&&<p className="text-xs text-amber-700 dark:text-amber-400">{t('sheet.closedPayrollRow',{periods:row.closedPayrollPeriods.join(', ')})}</p>}
      {!!row.warnings?.length&&<p className="text-xs text-amber-700 dark:text-amber-400">{issueText(row.warnings)}</p>}
+     {row.payrollEffect&&<p className="text-xs" data-testid="movement-payroll-effect"><span className="font-medium">{t('payrollEffect')}:</span> {payrollEffectText(row.payrollEffect)}</p>}
      {row.proposed&&<><div className="grid grid-cols-3 text-xs font-medium"><span>{t('field')}</span><span>{t('current')}</span><span>{t('proposed')}</span></div>{compare(row)}</>}</li>)}</ul>
-    {result&&employee.employmentId&&<Link className="text-sm underline" href={movementPageHref(employee.employmentId,'history')}>{t('viewHistory')}</Link>}
+    {result&&employee.employmentId&&<div className="flex flex-wrap gap-3"><Link className="text-sm underline" href={movementPageHref(employee.employmentId,'history')}>{t('viewHistory')}</Link>
+     {employee.rows.some(row=>row.status==='imported'&&reachesPayroll(row))&&<Link className="text-sm underline" href={`/admin/personnel/${encodeURIComponent(employee.employmentId)}?tab=payroll`}>{t('viewPayroll')}</Link>}</div>}
    </section>;})}
    {result?<>{result.attemptId&&<Link className="block text-sm text-primary underline" href={`${HISTORY}/${result.attemptId}`}>{word('viewImport','View this import in Import History')}</Link>}<Button type="button" variant="secondary" onClick={()=>{reset();setFile(null);if(input.current)input.current.value='';}}>{t('startAgain')}</Button></>:<>
     {excludedEmployees>0&&<label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" disabled={busy} checked={acknowledge} onChange={e=>setAcknowledge(e.target.checked)}/>{t('excludeConfirmation',{count:preview!.employees.filter(e=>!selected.includes(movementEmployeeKey(e))).reduce((n,e)=>n+e.rows.length,0)})}</label>}
