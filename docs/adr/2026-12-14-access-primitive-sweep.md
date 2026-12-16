@@ -476,6 +476,18 @@ Per descendant pair, served and warm, compared with the previous walk: 13.0 µs 
       policy function once per serve-decision read (7,804 locally); 10010 calls it 0 times.
     - Timing figures are still logged. The timing bounds that measure a real difference stay: the step-off 1.03
       and the served bounds here, and the 9660 test's served first, later and total bounds for scoped personas.
+- **5,000-company first calls, root grant.** One focused run measured 1.157 against the 1.15 bound (run 49865965835,
+  kept failed).
+  - Diagnosis. 30 rotated iterations of best-of-5 in one job (run 49870000374) measured 0.884–0.941 for 10010's
+    served shape and 0.891–0.945 for 9660's, with identical call paths.
+  - The 9660 test had measured previous-then-served in the same order every round. On unchanged code that gave
+    0.97–1.16 on Actions and 0.90–1.05 locally.
+  - Now the two alternate which runs first; locally 0.898. The bound is unchanged.
+  - The path is counted:
+    - served enters the served path exactly where the previous body walks;
+    - it reads the serve decision and the epoch once each per entry;
+    - its walk scans no more company and mapping rows than the previous body's (locally 5,976 against 6,966).
+  - The 70-company variants are rotated per round too.
 - **Owner policies.** `test/access-admin-scope-owner-policy.test.ts` checks the plain qual against the function form.
   - Under both forms the decisions are the same and as expected: `ai_hr_owner`, `ai_hr_app`, a role with no grants,
     a member of the owner role, a member without inheritance, and a definer owned by the owner, in USING and WITH
