@@ -2264,7 +2264,10 @@
           "onwards": "{start} 起",
           "rehiredAs": "已重新雇用为 {code}",
           "rehiredFrom": "重新雇用自 {code}"
-        }
+        },
+        "replacedLine": "{count, plural, one {# 个事件已于 {date} 被异动导入替换} other {# 个事件已于 {date} 被异动导入替换}}",
+        "replacedByImport": "已被导入替换",
+        "correctedByImport": "由导入更正"
       },
       "salaryCurrency": "货币",
       "emergency": {
@@ -2852,7 +2855,7 @@
           "movement_id_other_employee": "此异动事件编号属于另一名员工。请检查此行的员工编号。",
           "movement_already_rolled_back": "此异动已被撤销。",
           "movement_superseded": "此异动已被之后的异动取代且从未生效，因此无需更改。",
-          "movement_hire_not_supported": "无法通过导入更改入职记录。请在变动标签页使用“更正入职信息”。",
+          "movement_hire_not_supported": "只有勾选“导入前移除所有现有异动事件”时才接受入职行。如只需更改入职信息，请在变动标签页使用“更正入职信息”。",
           "movement_update_not_supported": "此事件类型无法通过导入更新。请在变动标签页更正。",
           "movement_not_correctable": "无法按要求更改此异动",
           "movement_id_not_for_create": "新建异动时请将异动事件编号留空，或选择更新或删除。",
@@ -2892,7 +2895,16 @@
           "movement_correction_company_record": "%date% 的仅信息更正记录了该日期之前的另一家[[legalEntity.oneLower]]，因此无法将此异动放在其之前。请先使用仅信息更正从入职日期起更正[[legalEntity.oneLower]]，或使用 %date% 当日或之后的日期。",
           "termination_before_reporting_line": "此终止日期早于一条涉及此员工的汇报关系，该关系从 %date% 开始（另一名员工开始向其汇报，或其本人的直属上级变更）。请打开该员工的异动页面查看是哪条记录，先更正该记录，或使用较晚的终止日期。",
           "employee_company_unknown": "在您可导入调动的[[legalEntity.oneLower]]中，没有使用此员工编号的员工。",
-          "employee_company_ambiguous": "此员工编号匹配到多名员工。请使用“更正现有事件”模板并填写[[legalEntity.one]]编号。"
+          "employee_company_ambiguous": "此员工编号匹配到多名员工。请使用“更正现有事件”模板并填写[[legalEntity.one]]编号。",
+          "movement_hire_field_not_accepted": "入职行不能设置此系统字段。",
+          "movement_hire_before_not_used": "入职行的“变更前”请留空：检查文件时会显示当前入职信息。",
+          "movement_hire_duplicate": "每名员工只能有一项入职异动：请以同一生效日期填写所有入职信息。",
+          "movement_hire_refused": "“更正入职信息”拒绝了此入职行：%detail%",
+          "movement_replace_no_corrections": "勾选“导入前移除所有现有异动事件”时不能使用更新和删除行：所有现有事件都会被撤销。请删除这些行或取消勾选该选项。",
+          "movement_replace_blocked_rehired": "已排除：该员工有再次入职事件，因此无法通过导入移除其现有异动事件。",
+          "movement_replace_blocked_contractPosting": "已排除：该员工有合同人员派驻，因此无法通过导入移除其现有异动事件。",
+          "movement_replace_blocked_notReversible": "已排除：该员工有一个异动事件无法撤销，因此不移除任何事件。",
+          "movement_replace_blocked_protected": "已排除：无法撤销现有事件或更正：%detail%"
         },
         "v2": {
           "type": "人事异动类型",
@@ -3029,7 +3041,9 @@
           "referenceCompaniesPicked": "Reference 工作表中的[[legalEntity.otherLower]]",
           "referenceCompaniesHint": "Reference 工作表只列出这些[[legalEntity.otherLower]]允许的值。文件仍可填写您可导入的任何[[legalEntity.oneLower]]的员工。",
           "selectAllCompanies": "全选",
-          "clearCompanies": "清除"
+          "clearCompanies": "清除",
+          "hiredListLabel": "入职（仅在移除所有现有异动事件时）",
+          "guideHired": "入职：如需重新设定员工的入职信息，请填写入职行（每名员工一个生效日期）。生效日期为入职日期，每个系统字段为一项入职信息。只有在导入页面勾选“导入前移除所有现有异动事件”时才接受入职行。"
         },
         "historyRow": "记录为历史：{from} 至 {to} 采用“之前”的值。{date} 起的记录不变。",
         "payrollEffect": "薪酬影响",
@@ -3037,7 +3051,32 @@
         "payrollEffectPaymentMethod": "付款方式自 {date} 起变为 {method}",
         "payrollEffectNone": "无",
         "payrollEffectHistory": "仅为历史记录 - 不用于薪酬计算",
-        "viewPayroll": "打开薪酬"
+        "viewPayroll": "打开薪酬",
+        "replace": {
+          "option": "导入前移除所有现有异动事件",
+          "optionHint": "不勾选时，文件中的事件会照常追加到现有历史中。勾选后，对于文件中的每名员工，系统会先撤销其所有现有异动事件并撤回所有信息更正记录，入职行用于更正入职信息，然后再导入文件中的其他行。不会删除任何内容：被移除的事件仍可在“显示”下及审计记录中查看。有再次入职事件或合同人员派驻的员工将被排除。",
+          "checked": "本次检查会在导入文件前移除每名员工的现有异动事件。",
+          "notApplied": "本次检查未包含移除现有异动事件，因此保存时只会添加文件中的事件。请重新检查文件以包含移除操作。",
+          "excluded": "已排除：无法通过导入移除该员工的现有异动事件。该员工不会有任何变更。",
+          "removed": "{count, plural, one {将移除 # 个现有事件} other {将移除 # 个现有事件}}",
+          "withdrawn": "{count, plural, one {将撤回 # 条更正} other {将撤回 # 条更正}}",
+          "hireChanged": "入职信息将变为：{changes}",
+          "hireUnchanged": "入职行与当前入职信息一致：无变更。",
+          "hireKept": "保留入职信息：文件中没有入职行",
+          "newEvents": "{count, plural, =0 {没有新事件} one {# 个新事件} other {# 个新事件}}",
+          "fieldChange": "{field}：{before} → {after}",
+          "review": "移除现有事件并导入…",
+          "dialogTitle": "移除 {count, plural, one {# 名员工} other {# 名员工}}的现有异动事件？",
+          "dialogRemoved": "撤销的现有事件：{removed}。撤回的信息更正记录：{withdrawn}。",
+          "dialogHired": "{count, plural, =0 {不更正任何入职信息。} one {将根据文件更正 # 名员工的入职信息。} other {将根据文件更正 # 名员工的入职信息。}}",
+          "dialogExcluded": "{count, plural, one {# 名员工被排除，不会变更。} other {# 名员工被排除，不会变更。}}",
+          "dialogKept": "不会删除任何内容：被移除的事件仍保留在雇佣历史（“显示”下）及审计记录中。已关闭的工资单保持已发放状态。",
+          "dialogRevert": "导入历史中的“还原”只会撤销本次导入新增的事件，不会恢复被移除的事件或原始入职信息。",
+          "dialogClosed": "我了解已关闭的薪资（{periods}）保持已发放状态；任何差额将在后续薪资中复核。",
+          "typeLabel": "输入 {word} 以确认",
+          "cancel": "取消",
+          "confirm": "移除并导入"
+        }
       },
       "headerAssistance": {
         "title": "核对列标题",

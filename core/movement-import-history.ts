@@ -40,10 +40,11 @@ export async function sourceRecords(ctx:SessionContext,name:string,content:Buffe
  return{...parsed,catalogueHash:movementWorkbookCatalogue({types}),sourceHash:sha(content)};
 }
 /** Checks an uploaded file and records it as an import attempt with the original bytes. Nothing is saved. */
-export async function previewMovementUpload(ctx:SessionContext,input:{name:string;content:Buffer;operationKey?:string}&Words):Promise<{attemptId:string;previewHash:string;preview:MovementImportPreview}>{
+export async function previewMovementUpload(ctx:SessionContext,input:{name:string;content:Buffer;operationKey?:string;replaceHistory?:boolean}&Words):Promise<{attemptId:string;previewHash:string;preview:MovementImportPreview}>{
+ if(input.replaceHistory!==undefined&&typeof input.replaceHistory!=='boolean')throw new Error('invalid_selection');
  const source=await sourceRecords(ctx,input.name,input.content,input);
  let preview:MovementImportPreview={inputHash:'',selection:[],fileErrors:source.fileErrors,employees:[],excluded:0,valid:0};
- if(!source.fileErrors.length)preview=await previewMovementImport(ctx,{csv:'',records:source.records,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash});
+ if(!source.fileErrors.length)preview=await previewMovementImport(ctx,{csv:'',records:source.records,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash,...(input.replaceHistory===true?{replaceHistory:true}:{})});
  return recordMovementPreview(ctx,{...input,source,preview});
 }
 export type MovementCheckSource=Awaited<ReturnType<typeof sourceRecords>>;

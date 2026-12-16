@@ -652,7 +652,7 @@ export default async function EmployeePage({
   // projection above is untouched: `movements` stays the complete history and is what the Edit lookup,
   // the pending-movement banner and the detail view keep reading. Only the TABLE draws `visibleMovements`.
   const showCorrectedMovements = spShowCorrected === '1';
-  const { visible: visibleMovements, hiddenCount: correctedMovementCount } = partitionMovementRows(
+  const { visible: visibleMovements, hiddenCount: correctedMovementCount, replaced: replacedMovementGroups } = partitionMovementRows(
     latestPersonnelHistory([...movements, ...recordChanges]),
     showCorrectedMovements,
   );
@@ -3470,6 +3470,13 @@ export default async function EmployeePage({
                 )}
                 {m.orderConflict&&<details className="mt-1 text-xs text-amber-700 dark:text-amber-300"><summary className="cursor-pointer">{t('movement.orderConflict')}</summary><p className="mt-1 max-w-sm">{t('movement.orderConflictHint')}</p></details>}
                 {!!m.informationCorrections?.length&&<Link href={movementPageHref(employmentId,'view',m.id,movementContext)+'#information-correction-history'} className="ml-2 text-xs text-primary underline underline-offset-2">{m.informationCorrections.some(c=>c.needsReview)?t('movement.informationNeedsReview'):t('movement.informationCorrected')}</Link>}
+                {/* Board 0fa3eb53 step 1 — rolled back by a movement import that removed the existing events (shown
+                    only with Show; the default view folds these rows into the import's one line under the table). */}
+                {m.replacedBy && (
+                  <span data-testid="movement-replaced-by-import" className="ml-2 rounded border border-border px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-muted-foreground">
+                    {t('movement.replacedByImport')}
+                  </span>
+                )}
                 {m.reversed && (
                   <span className="ml-2 rounded border border-border px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-muted-foreground">
                     {m.reversed.corrected
@@ -3504,6 +3511,12 @@ export default async function EmployeePage({
                       <span className="rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300">
                         {t('movement.hireCorrection.badge')}
                       </span>
+                      {/* Board 0fa3eb53 step 1 — the latest hire correction was made by a movement import. */}
+                      {m.correctedByImport && (
+                        <span data-testid="hire-corrected-by-import" className="rounded border border-emerald-300 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-800 dark:border-emerald-500/40 dark:text-emerald-300">
+                          {t('movement.correctedByImport')}
+                        </span>
+                      )}
                       <span className="text-muted-foreground">
                         {m.hireCorrection.by ? `${t('movement.hireCorrection.by', { name: m.hireCorrection.by })} · ` : ''}
                         {formatDmy(m.hireCorrection.at)}
@@ -3582,6 +3595,16 @@ export default async function EmployeePage({
           figure built from it are untouched), and Show puts them back exactly as they used to render.
           correctedHidden carries a count placeholder — an ICU contract, so it is called WITH the
           argument; calling it bare throws at render while the route still returns 200. */}
+      {/* Board 0fa3eb53 step 1 — each movement import that removed the existing events: ONE line for exactly the rows
+          it rolled back (named by its marker event). Show draws them, as every hidden correction artefact. */}
+      {replacedMovementGroups.map((group) => (
+        <div key={group.attemptId} data-testid="movement-replaced-line" className="border-t border-border px-4 py-2.5 text-sm text-muted-foreground">
+          {t('movement.replacedLine', { count: group.count, date: formatDmy(group.at) })}{' '}
+          <Link href={movementVisibilityHref(true)} className="text-primary hover:underline">
+            {t('movement.showCorrected')}
+          </Link>
+        </div>
+      ))}
       {correctedMovementCount > 0 && (
         <div className="border-t border-border px-4 py-2.5 text-sm text-muted-foreground">
           {t('movement.correctedHidden', { count: correctedMovementCount })}{' '}

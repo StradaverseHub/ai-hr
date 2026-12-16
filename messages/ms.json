@@ -2264,7 +2264,10 @@
           "onwards": "{start} dan seterusnya",
           "rehiredAs": "Diambil semula sebagai {code}",
           "rehiredFrom": "Diambil semula daripada {code}"
-        }
+        },
+        "replacedLine": "{count, plural, one {# peristiwa diganti oleh import pergerakan pada {date}} other {# peristiwa diganti oleh import pergerakan pada {date}}}",
+        "replacedByImport": "Diganti oleh import",
+        "correctedByImport": "Dibetulkan oleh import"
       },
       "salaryCurrency": "Mata wang",
       "emergency": {
@@ -2852,7 +2855,7 @@
           "movement_id_other_employee": "ID Peristiwa Pergerakan ini milik pekerja lain. Semak ID Pekerja pada baris ini.",
           "movement_already_rolled_back": "Pergerakan ini telah pun dibatalkan.",
           "movement_superseded": "Pergerakan ini telah diatasi oleh pergerakan kemudian dan tidak pernah berkuat kuasa, jadi tiada apa yang perlu diubah.",
-          "movement_hire_not_supported": "Pengambilan tidak boleh diubah melalui import. Gunakan Betulkan butiran pengambilan pada tab Pergerakan.",
+          "movement_hire_not_supported": "Baris Diambil Bekerja hanya diterima apabila “Alih keluar semua peristiwa Pergerakan sedia ada sebelum import” ditandakan. Untuk mengubah pengambilan sahaja, gunakan Betulkan butiran pengambilan pada tab Pergerakan.",
           "movement_update_not_supported": "Jenis peristiwa ini tidak boleh dikemas kini melalui import. Betulkannya pada tab Pergerakan.",
           "movement_not_correctable": "Pergerakan ini tidak boleh diubah seperti yang diminta",
           "movement_id_not_for_create": "Biarkan ID Peristiwa Pergerakan kosong untuk pergerakan baharu, atau pilih Kemas kini atau Padam.",
@@ -2892,7 +2895,16 @@
           "movement_correction_company_record": "Pembetulan maklumat sahaja bertarikh %date% merekodkan [[legalEntity.oneLower]] yang berbeza sebelum tarikh itu, jadi pergerakan ini tidak boleh diletakkan sebelumnya. Betulkan [[legalEntity.oneLower]] dari Tarikh Sertai dengan Pembetulan Maklumat Sahaja dahulu, atau gunakan tarikh pada atau selepas %date%.",
           "termination_before_reporting_line": "Tarikh penamatan ini adalah sebelum talian pelaporan yang melibatkan pekerja ini, yang bermula pada %date% (pekerja lain mula melapor kepadanya, atau Ketua Langsungnya sendiri berubah). Buka halaman Pergerakan pekerja untuk melihat rekod yang berkenaan, betulkan rekod itu dahulu, atau gunakan tarikh penamatan yang lebih lewat.",
           "employee_company_unknown": "Tiada pekerja dengan ID Pekerja ini dalam [[legalEntity.oneLower]] yang boleh anda import pergerakan.",
-          "employee_company_ambiguous": "ID Pekerja ini sepadan dengan lebih daripada seorang pekerja. Gunakan templat Betulkan peristiwa sedia ada dan masukkan ID [[legalEntity.one]]."
+          "employee_company_ambiguous": "ID Pekerja ini sepadan dengan lebih daripada seorang pekerja. Gunakan templat Betulkan peristiwa sedia ada dan masukkan ID [[legalEntity.one]].",
+          "movement_hire_field_not_accepted": "Medan Sistem ini tidak boleh ditetapkan pada baris Diambil Bekerja.",
+          "movement_hire_before_not_used": "Biarkan Sebelum kosong pada baris Diambil Bekerja: Semak fail menunjukkan pengambilan semasa.",
+          "movement_hire_duplicate": "Hanya satu pergerakan Diambil Bekerja bagi setiap pekerja: masukkan setiap butiran pengambilan dengan Tarikh Berkuat Kuasa yang sama.",
+          "movement_hire_refused": "Betulkan butiran pengambilan menolak baris Diambil Bekerja ini: %detail%",
+          "movement_replace_no_corrections": "Baris Kemas kini dan Padam tidak boleh digunakan dengan “Alih keluar semua peristiwa Pergerakan sedia ada sebelum import”: setiap peristiwa sedia ada dibatalkan. Alih keluar baris ini atau nyahtanda pilihan itu.",
+          "movement_replace_blocked_rehired": "Dikecualikan: pekerja ini mempunyai peristiwa Diambil Semula, jadi peristiwa Pergerakan sedia ada tidak boleh dialih keluar melalui import.",
+          "movement_replace_blocked_contractPosting": "Dikecualikan: pekerja ini mempunyai penempatan Kakitangan Kontrak, jadi peristiwa Pergerakan sedia ada tidak boleh dialih keluar melalui import.",
+          "movement_replace_blocked_notReversible": "Dikecualikan: salah satu peristiwa Pergerakan pekerja ini tidak boleh dibatalkan, jadi tiada yang dialih keluar.",
+          "movement_replace_blocked_protected": "Dikecualikan: peristiwa atau pembetulan sedia ada tidak dapat dibatalkan: %detail%"
         },
         "v2": {
           "type": "Jenis Pergerakan",
@@ -3029,7 +3041,9 @@
           "referenceCompaniesPicked": "[[legalEntity.other]] dalam helaian Reference",
           "referenceCompaniesHint": "Helaian Reference menyenaraikan nilai yang dibenarkan bagi [[legalEntity.otherLower]] ini sahaja. Fail masih boleh menamakan pekerja daripada mana-mana [[legalEntity.oneLower]] yang boleh anda import.",
           "selectAllCompanies": "Pilih semua",
-          "clearCompanies": "Kosongkan"
+          "clearCompanies": "Kosongkan",
+          "hiredListLabel": "Diambil Bekerja (hanya dengan Alih keluar semua peristiwa Pergerakan sedia ada)",
+          "guideHired": "Diambil Bekerja: untuk menetapkan semula pengambilan pekerja, masukkan baris Diambil Bekerja (satu Tarikh Berkuat Kuasa bagi setiap pekerja). Tarikh Berkuat Kuasa ialah tarikh pengambilan dan setiap Medan Sistem ialah butiran pengambilan. Baris Diambil Bekerja hanya diterima apabila anda menandakan “Alih keluar semua peristiwa Pergerakan sedia ada sebelum import” pada halaman import."
         },
         "historyRow": "Direkodkan sebagai sejarah: {from} hingga {to} mengambil nilai Sebelum. Rekod dari {date} tidak berubah.",
         "payrollEffect": "Kesan gaji",
@@ -3037,7 +3051,32 @@
         "payrollEffectPaymentMethod": "Kaedah Pembayaran menjadi {method} mulai {date}",
         "payrollEffectNone": "Tiada",
         "payrollEffectHistory": "Sejarah sahaja - tidak digunakan oleh gaji",
-        "viewPayroll": "Buka Gaji"
+        "viewPayroll": "Buka Gaji",
+        "replace": {
+          "option": "Alih keluar semua peristiwa Pergerakan sedia ada sebelum import",
+          "optionHint": "Jika tidak ditandakan, peristiwa dalam fail ditambah kepada sejarah sedia ada, seperti hari ini. Jika ditandakan, bagi setiap pekerja dalam fail, setiap peristiwa Pergerakan sedia ada dibatalkan dan setiap rekod Maklumat Dibetulkan ditarik balik terlebih dahulu, baris Diambil Bekerja membetulkan pengambilan, kemudian baris lain dalam fail diimport. Tiada yang dipadam: peristiwa yang dialih keluar kekal di bawah Tunjukkan dan dalam jejak audit. Pekerja yang mempunyai peristiwa Diambil Semula atau penempatan Kakitangan Kontrak dikecualikan.",
+          "checked": "Semakan ini mengalih keluar peristiwa Pergerakan sedia ada setiap pekerja sebelum mengimport fail.",
+          "notApplied": "Semakan ini tidak termasuk mengalih keluar peristiwa Pergerakan sedia ada, jadi menyimpan hanya akan menambah peristiwa dalam fail. Semak fail sekali lagi untuk memasukkan pengalihan keluar.",
+          "excluded": "Dikecualikan: peristiwa Pergerakan sedia ada pekerja ini tidak boleh dialih keluar melalui import. Tiada perubahan bagi pekerja ini.",
+          "removed": "{count, plural, one {# peristiwa sedia ada untuk dialih keluar} other {# peristiwa sedia ada untuk dialih keluar}}",
+          "withdrawn": "{count, plural, one {# pembetulan untuk ditarik balik} other {# pembetulan untuk ditarik balik}}",
+          "hireChanged": "Diambil Bekerja menjadi: {changes}",
+          "hireUnchanged": "Baris Diambil Bekerja sepadan dengan pengambilan semasa: tiada perubahan.",
+          "hireKept": "Diambil Bekerja dikekalkan: tiada baris Diambil Bekerja dalam fail",
+          "newEvents": "{count, plural, =0 {Tiada peristiwa baharu} one {# peristiwa baharu} other {# peristiwa baharu}}",
+          "fieldChange": "{field}: {before} → {after}",
+          "review": "Alih keluar peristiwa sedia ada dan import…",
+          "dialogTitle": "Alih keluar peristiwa Pergerakan sedia ada bagi {count, plural, one {# pekerja} other {# pekerja}}?",
+          "dialogRemoved": "Peristiwa sedia ada yang dibatalkan: {removed}. Rekod Maklumat Dibetulkan yang ditarik balik: {withdrawn}.",
+          "dialogHired": "{count, plural, =0 {Tiada pengambilan dibetulkan.} one {Pengambilan # pekerja dibetulkan daripada fail.} other {Pengambilan # pekerja dibetulkan daripada fail.}}",
+          "dialogExcluded": "{count, plural, one {# pekerja dikecualikan dan tidak berubah.} other {# pekerja dikecualikan dan tidak berubah.}}",
+          "dialogKept": "Tiada yang dipadam: peristiwa yang dialih keluar kekal dalam Sejarah Pekerjaan (di bawah Tunjukkan) dan dalam jejak audit. Slip gaji yang ditutup kekal seperti yang dikeluarkan.",
+          "dialogRevert": "Kembalikan dalam Sejarah Import hanya membatalkan peristiwa yang ditambah oleh import ini. Ia tidak akan memulihkan peristiwa yang dialih keluar atau butiran pengambilan asal.",
+          "dialogClosed": "Saya faham bahawa gaji yang ditutup ({periods}) kekal seperti yang dikeluarkan; sebarang perbezaan disemak dalam gaji kemudian.",
+          "typeLabel": "Taip {word} untuk mengesahkan",
+          "cancel": "Batal",
+          "confirm": "Alih keluar dan import"
+        }
       },
       "headerAssistance": {
         "title": "Semak tajuk lajur",

@@ -2264,7 +2264,10 @@
           "onwards": "{start} onwards",
           "rehiredAs": "Rehired as {code}",
           "rehiredFrom": "Rehired from {code}"
-        }
+        },
+        "replacedLine": "{count, plural, one {# event replaced by movement import on {date}} other {# events replaced by movement import on {date}}}",
+        "replacedByImport": "Replaced by import",
+        "correctedByImport": "Corrected by import"
       },
       "salaryCurrency": "Currency",
       "emergency": {
@@ -2852,7 +2855,7 @@
           "movement_id_other_employee": "This Movement Event ID belongs to another employee. Check the Employee ID on this row.",
           "movement_already_rolled_back": "This movement has already been rolled back.",
           "movement_superseded": "This movement was overtaken by a later one and never took effect, so there is nothing to change.",
-          "movement_hire_not_supported": "The hire cannot be changed by import. Use Correct hire details on the Movement tab.",
+          "movement_hire_not_supported": "A Hired row is accepted only when “Remove all existing Movement events before import” is ticked. To change the hire alone, use Correct hire details on the Movement tab.",
           "movement_update_not_supported": "This event type cannot be updated by import. Correct it on the Movement tab.",
           "movement_not_correctable": "This movement cannot be changed as requested",
           "movement_id_not_for_create": "Leave Movement Event ID blank for a new movement, or choose Update or Delete.",
@@ -2892,7 +2895,16 @@
           "movement_correction_company_record": "An information-only correction dated %date% recorded a different [[legalEntity.oneLower]] before that date, so this movement cannot be placed before it. Correct the [[legalEntity.oneLower]] from the Join Date with Information-Only Correction first, or use a date on or after %date%.",
           "termination_before_reporting_line": "This termination date is before a reporting line involving this employee, which starts on %date% (another employee starts reporting to them, or their own Direct Superior changes). Open the employee’s Movement page to see which record it is, correct that record first, or use a later termination date.",
           "employee_company_unknown": "No employee with this Employee ID in a [[legalEntity.oneLower]] you can import movements for.",
-          "employee_company_ambiguous": "This Employee ID matches more than one employee. Use the Correct existing events template and enter the [[legalEntity.one]] ID."
+          "employee_company_ambiguous": "This Employee ID matches more than one employee. Use the Correct existing events template and enter the [[legalEntity.one]] ID.",
+          "movement_hire_field_not_accepted": "This System Field cannot be set on a Hired row.",
+          "movement_hire_before_not_used": "Leave Before blank on a Hired row: Check file shows the current hire.",
+          "movement_hire_duplicate": "Only one Hired movement per employee: enter every hire detail with the same Effective Date.",
+          "movement_hire_refused": "Correct hire details refused this Hired row: %detail%",
+          "movement_replace_no_corrections": "Update and Delete rows cannot be used with “Remove all existing Movement events before import”: every existing event is rolled back. Remove these rows or untick the option.",
+          "movement_replace_blocked_rehired": "Excluded: this employee has a Rehired event, so the existing Movement events cannot be removed by import.",
+          "movement_replace_blocked_contractPosting": "Excluded: this employee has a Contract Personnel posting, so the existing Movement events cannot be removed by import.",
+          "movement_replace_blocked_notReversible": "Excluded: one of this employee’s Movement events cannot be rolled back, so none are removed.",
+          "movement_replace_blocked_protected": "Excluded: an existing event or correction could not be undone: %detail%"
         },
         "v2": {
           "type": "Movement type",
@@ -3029,7 +3041,9 @@
           "referenceCompaniesPicked": "[[legalEntity.other]] on the Reference sheet",
           "referenceCompaniesHint": "The Reference sheet lists the allowed values of these [[legalEntity.otherLower]] only. A file can still name employees of any [[legalEntity.oneLower]] you may import for.",
           "selectAllCompanies": "Select all",
-          "clearCompanies": "Clear"
+          "clearCompanies": "Clear",
+          "hiredListLabel": "Hired (only with Remove all existing Movement events)",
+          "guideHired": "Hired: to set an employee’s hire again, enter Hired rows (one Effective Date per employee). The Effective Date is the hire date and each System Field is a hire detail. Hired rows are accepted only when you tick “Remove all existing Movement events before import” on the import page."
         },
         "historyRow": "Recorded as history: {from} to {to} takes the Before values. The record from {date} does not change.",
         "payrollEffect": "Payroll effect",
@@ -3037,7 +3051,32 @@
         "payrollEffectPaymentMethod": "Payment Method becomes {method} from {date}",
         "payrollEffectNone": "None",
         "payrollEffectHistory": "History only - not used by payroll",
-        "viewPayroll": "Open Payroll"
+        "viewPayroll": "Open Payroll",
+        "replace": {
+          "option": "Remove all existing Movement events before import",
+          "optionHint": "Unticked, the file’s events are added to the existing history, as today. Ticked, for each employee in the file every existing Movement event is rolled back and every Information Corrected record withdrawn first, a Hired row corrects the hire, and then the file’s other rows are imported. Nothing is erased: the removed events stay under Show and in the audit trail. Employees with a Rehired event or a Contract Personnel posting are excluded.",
+          "checked": "This check removes each employee’s existing Movement events before importing the file.",
+          "notApplied": "This check did not include removing the existing Movement events, so saving will only add the file’s events. Check the file again to include the removal.",
+          "excluded": "Excluded: this employee’s existing Movement events cannot be removed by import. Nothing changes for this employee.",
+          "removed": "{count, plural, one {# existing event to remove} other {# existing events to remove}}",
+          "withdrawn": "{count, plural, one {# correction to withdraw} other {# corrections to withdraw}}",
+          "hireChanged": "Hired becomes: {changes}",
+          "hireUnchanged": "Hired row matches the current hire: no change.",
+          "hireKept": "Hired kept: no Hired row in file",
+          "newEvents": "{count, plural, =0 {No new events} one {# new event} other {# new events}}",
+          "fieldChange": "{field}: {before} → {after}",
+          "review": "Remove existing events and import…",
+          "dialogTitle": "Remove the existing Movement events of {count, plural, one {# employee} other {# employees}}?",
+          "dialogRemoved": "Existing events rolled back: {removed}. Information Corrected records withdrawn: {withdrawn}.",
+          "dialogHired": "{count, plural, =0 {No hire is corrected.} one {The hire of # employee is corrected from the file.} other {The hires of # employees are corrected from the file.}}",
+          "dialogExcluded": "{count, plural, one {# employee is excluded and does not change.} other {# employees are excluded and do not change.}}",
+          "dialogKept": "Nothing is erased: the removed events stay in Employment History (under Show) and in the audit trail. Closed payslips stay as issued.",
+          "dialogRevert": "Revert in Import History rolls back only the events this import adds. It will not bring back the removed events or the original hire details.",
+          "dialogClosed": "I understand that closed payroll ({periods}) stays as issued; any difference is reviewed in a later payroll.",
+          "typeLabel": "Type {word} to confirm",
+          "cancel": "Cancel",
+          "confirm": "Remove and import"
+        }
       },
       "headerAssistance": {
         "title": "Review column headings",

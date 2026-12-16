@@ -119,7 +119,7 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
  const replaceClosed=[...new Set(chosenReplace.flatMap(r=>r.closedPayrollPeriods))].sort();
  const replaceWord='REPLACE',canReplace=canCommit&&typed.trim()===replaceWord&&(!replaceClosed.length||closedAck);
  const shownDate=(value:string|null)=>value?movementIssueDate(value):'—';
- const hireChanges=(hire:NonNullable<MovementReplaceSummary['hire']>)=>Object.keys(hire.after).map(key=>t('replace.fieldChange',{field:key==='hiredOn'?t('replace.hireDate'):fieldLabel(key),before:shownDate(hire.before[key]??null),after:shownDate(hire.after[key]??null)})).join('; ');
+ const hireChanges=(hire:NonNullable<MovementReplaceSummary['hire']>)=>Object.keys(hire.after).map(key=>t('replace.fieldChange',{field:fieldLabel(key),before:shownDate(hire.before[key]??null),after:shownDate(hire.after[key]??null)})).join('; ');
  const replaceSummary=(employee:MovementImportEmployee)=>{const r=employee.replace;if(!r)return null;return <div className="space-y-1 rounded-md border border-dashed border-amber-500/60 p-2 text-xs" data-testid="movement-replace-summary">
   {r.blocked?<p className="text-destructive">{t('replace.excluded')}</p>:<>
    <p>{t('replace.removed',{count:r.removed})}{r.withdrawn?' · '+t('replace.withdrawn',{count:r.withdrawn}):''}</p>

@@ -167,8 +167,7 @@ export async function buildMovementWorkbook(p:MovementTemplateInput){
   [words('guideDates','Dates: DD-MMM-YYYY (for example 01-Jan-2027) or YYYY-MM-DD. Blacklist uses the current Kuala Lumpur day.')],
   [words('guideLimits','At most 200 rows and 50 employees per file, and 20 movements per employee. Each employee’s movements are saved together or not at all; other employees still go through.')],
   [words('guideNoRowNew','A movement with no field change (for example a Confirmation with no salary change) is one row with System Fields and New value left blank.')],
-  [words('guideHired','Hired: to set an employee’s hire again, enter Hired rows (at most one Effective Date per employee): Effective Date is the hire date and each System Field is a hire detail. Hired rows are accepted only when you tick "Remove all existing Movement events before import" on the import page.')],
-  [words('guideReasonNew','Reason: why the movement happened. It is saved as the movement’s Remarks. Use the same Reason on every row of one movement, or fill it on one row only.')],
+  [words('guideHired','Hired: to set an employee’s hire again, enter Hired rows (one Effective Date per employee). The Effective Date is the hire date and each System Field is a hire detail. Hired rows are accepted only when you tick “Remove all existing Movement events before import” on the import page.')],  [words('guideReasonNew','Reason: why the movement happened. It is saved as the movement’s Remarks. Use the same Reason on every row of one movement, or fill it on one row only.')],
   [words('guideCorrectTemplate','To correct or roll back a movement that is already recorded, download the Correct existing events template.')],
  ]:[
   [p.resolve('people.import.movement.title','Movement Import')],

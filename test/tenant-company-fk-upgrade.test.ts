@@ -465,6 +465,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13000,version:'7',when:1795495009600,tag:'9600_leave_event_quota',breakpoints:true},
  // 16 Dec 2026 (a76bbe93) — one Entitlement rounding setting (a data copy into the 0475 columns of up-front leave types, and a read-only guard). No company or tenant key.
  {idx:13040,version:'7',when:1795495009640,tag:'9640_leave_entitlement_rounding_one_setting',breakpoints:true},
+ // 16 Dec 2026 (0fa3eb53 step 1) — movement_check may carry replaceHistory (a one-row bulk_job_kind UPDATE). No company or tenant key.
+ {idx:13400,version:'7',when:1795495010000,tag:'10000_movement_check_replace_history',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

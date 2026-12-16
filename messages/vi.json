@@ -2264,7 +2264,10 @@
           "onwards": "Từ {start}",
           "rehiredAs": "Đã tái tuyển dụng với mã {code}",
           "rehiredFrom": "Tái tuyển dụng từ {code}"
-        }
+        },
+        "replacedLine": "{count, plural, one {# sự kiện đã được thay thế bởi lần nhập biến động ngày {date}} other {# sự kiện đã được thay thế bởi lần nhập biến động ngày {date}}}",
+        "replacedByImport": "Thay thế bởi nhập dữ liệu",
+        "correctedByImport": "Điều chỉnh bởi nhập dữ liệu"
       },
       "salaryCurrency": "Tiền tệ",
       "emergency": {
@@ -2852,7 +2855,7 @@
           "movement_id_other_employee": "Mã sự kiện biến động này thuộc về nhân viên khác. Hãy kiểm tra Mã nhân viên ở dòng này.",
           "movement_already_rolled_back": "Biến động này đã được hoàn tác.",
           "movement_superseded": "Biến động này đã bị một biến động sau thay thế và chưa từng có hiệu lực, nên không có gì để thay đổi.",
-          "movement_hire_not_supported": "Không thể thay đổi việc tuyển dụng bằng nhập dữ liệu. Hãy dùng Điều chỉnh thông tin tuyển dụng trên thẻ Biến động.",
+          "movement_hire_not_supported": "Dòng Tuyển dụng chỉ được chấp nhận khi đánh dấu “Gỡ bỏ tất cả sự kiện Biến động hiện có trước khi nhập”. Để chỉ thay đổi thông tin tuyển dụng, hãy dùng Điều chỉnh thông tin tuyển dụng trên thẻ Biến động.",
           "movement_update_not_supported": "Loại sự kiện này không thể cập nhật bằng nhập dữ liệu. Hãy sửa trên thẻ Biến động.",
           "movement_not_correctable": "Không thể thay đổi biến động này theo yêu cầu",
           "movement_id_not_for_create": "Để trống Mã sự kiện biến động cho biến động mới, hoặc chọn Cập nhật hay Xóa.",
@@ -2892,7 +2895,16 @@
           "movement_correction_company_record": "Lần sửa thông tin đơn thuần ngày %date% đã ghi một [[legalEntity.oneLower]] khác trước ngày đó, nên không thể đặt biến động này trước nó. Hãy sửa [[legalEntity.oneLower]] từ Ngày gia nhập bằng Sửa thông tin đơn thuần trước, hoặc dùng ngày từ %date% trở đi.",
           "termination_before_reporting_line": "Ngày chấm dứt hợp đồng này trước một quan hệ báo cáo liên quan đến nhân viên này, bắt đầu từ %date% (một nhân viên khác bắt đầu báo cáo cho họ, hoặc cấp trên trực tiếp của chính họ thay đổi). Hãy mở trang Biến động của nhân viên để xem đó là bản ghi nào, sửa bản ghi đó trước, hoặc dùng ngày chấm dứt hợp đồng muộn hơn.",
           "employee_company_unknown": "Không có nhân viên nào có Mã nhân viên này trong [[legalEntity.oneLower]] bạn được phép nhập biến động.",
-          "employee_company_ambiguous": "Mã nhân viên này khớp với nhiều hơn một nhân viên. Dùng mẫu Sửa sự kiện hiện có và nhập Mã [[legalEntity.oneLower]]."
+          "employee_company_ambiguous": "Mã nhân viên này khớp với nhiều hơn một nhân viên. Dùng mẫu Sửa sự kiện hiện có và nhập Mã [[legalEntity.oneLower]].",
+          "movement_hire_field_not_accepted": "Không thể đặt Trường hệ thống này trên dòng Tuyển dụng.",
+          "movement_hire_before_not_used": "Để trống Trước trên dòng Tuyển dụng: Kiểm tra tệp sẽ hiển thị thông tin tuyển dụng hiện tại.",
+          "movement_hire_duplicate": "Mỗi nhân viên chỉ có một biến động Tuyển dụng: nhập mọi thông tin tuyển dụng với cùng Ngày hiệu lực.",
+          "movement_hire_refused": "Điều chỉnh thông tin tuyển dụng đã từ chối dòng Tuyển dụng này: %detail%",
+          "movement_replace_no_corrections": "Không thể dùng dòng Cập nhật và Xóa với “Gỡ bỏ tất cả sự kiện Biến động hiện có trước khi nhập”: mọi sự kiện hiện có đều được hoàn tác. Hãy bỏ các dòng này hoặc bỏ đánh dấu tùy chọn.",
+          "movement_replace_blocked_rehired": "Bị loại trừ: nhân viên này có sự kiện Tái tuyển dụng, nên không thể gỡ bỏ các sự kiện Biến động hiện có bằng nhập dữ liệu.",
+          "movement_replace_blocked_contractPosting": "Bị loại trừ: nhân viên này có điều động Nhân sự hợp đồng, nên không thể gỡ bỏ các sự kiện Biến động hiện có bằng nhập dữ liệu.",
+          "movement_replace_blocked_notReversible": "Bị loại trừ: một sự kiện Biến động của nhân viên này không thể hoàn tác, nên không sự kiện nào được gỡ bỏ.",
+          "movement_replace_blocked_protected": "Bị loại trừ: không thể hoàn tác một sự kiện hoặc điều chỉnh hiện có: %detail%"
         },
         "v2": {
           "type": "Loại Biến động",
@@ -3029,7 +3041,9 @@
           "referenceCompaniesPicked": "[[legalEntity.other]] trong trang Reference",
           "referenceCompaniesHint": "Trang Reference chỉ liệt kê các giá trị được phép của những [[legalEntity.otherLower]] này. Tệp vẫn có thể nêu nhân viên của bất kỳ [[legalEntity.oneLower]] nào bạn được phép nhập.",
           "selectAllCompanies": "Chọn tất cả",
-          "clearCompanies": "Bỏ chọn"
+          "clearCompanies": "Bỏ chọn",
+          "hiredListLabel": "Tuyển dụng (chỉ khi Gỡ bỏ tất cả sự kiện Biến động hiện có)",
+          "guideHired": "Tuyển dụng: để đặt lại thông tin tuyển dụng của nhân viên, hãy nhập các dòng Tuyển dụng (một Ngày hiệu lực cho mỗi nhân viên). Ngày hiệu lực là ngày tuyển dụng và mỗi Trường hệ thống là một thông tin tuyển dụng. Dòng Tuyển dụng chỉ được chấp nhận khi bạn đánh dấu “Gỡ bỏ tất cả sự kiện Biến động hiện có trước khi nhập” trên trang nhập."
         },
         "historyRow": "Ghi nhận là lịch sử: {from} đến {to} nhận các giá trị Trước. Hồ sơ từ {date} không thay đổi.",
         "payrollEffect": "Ảnh hưởng đến lương",
@@ -3037,7 +3051,32 @@
         "payrollEffectPaymentMethod": "Phương thức thanh toán thành {method} từ {date}",
         "payrollEffectNone": "Không",
         "payrollEffectHistory": "Chỉ là lịch sử - không dùng để tính lương",
-        "viewPayroll": "Mở Lương"
+        "viewPayroll": "Mở Lương",
+        "replace": {
+          "option": "Gỡ bỏ tất cả sự kiện Biến động hiện có trước khi nhập",
+          "optionHint": "Không đánh dấu: các sự kiện trong tệp được thêm vào lịch sử hiện có, như hiện nay. Đánh dấu: với mỗi nhân viên trong tệp, mọi sự kiện Biến động hiện có được hoàn tác và mọi bản ghi Điều chỉnh thông tin được rút lại trước, dòng Tuyển dụng điều chỉnh thông tin tuyển dụng, sau đó các dòng khác trong tệp được nhập. Không có gì bị xóa: các sự kiện đã gỡ bỏ vẫn nằm trong mục Hiển thị và nhật ký kiểm tra. Nhân viên có sự kiện Tái tuyển dụng hoặc điều động Nhân sự hợp đồng sẽ bị loại trừ.",
+          "checked": "Lần kiểm tra này gỡ bỏ các sự kiện Biến động hiện có của từng nhân viên trước khi nhập tệp.",
+          "notApplied": "Lần kiểm tra này không bao gồm việc gỡ bỏ các sự kiện Biến động hiện có, nên khi lưu chỉ thêm các sự kiện trong tệp. Hãy kiểm tra lại tệp để bao gồm việc gỡ bỏ.",
+          "excluded": "Bị loại trừ: không thể gỡ bỏ các sự kiện Biến động hiện có của nhân viên này bằng nhập dữ liệu. Nhân viên này không thay đổi.",
+          "removed": "{count, plural, one {# sự kiện hiện có sẽ được gỡ bỏ} other {# sự kiện hiện có sẽ được gỡ bỏ}}",
+          "withdrawn": "{count, plural, one {# điều chỉnh sẽ được rút lại} other {# điều chỉnh sẽ được rút lại}}",
+          "hireChanged": "Tuyển dụng trở thành: {changes}",
+          "hireUnchanged": "Dòng Tuyển dụng khớp với thông tin tuyển dụng hiện tại: không thay đổi.",
+          "hireKept": "Giữ nguyên Tuyển dụng: không có dòng Tuyển dụng trong tệp",
+          "newEvents": "{count, plural, =0 {Không có sự kiện mới} one {# sự kiện mới} other {# sự kiện mới}}",
+          "fieldChange": "{field}: {before} → {after}",
+          "review": "Gỡ bỏ sự kiện hiện có và nhập…",
+          "dialogTitle": "Gỡ bỏ các sự kiện Biến động hiện có của {count, plural, one {# nhân viên} other {# nhân viên}}?",
+          "dialogRemoved": "Sự kiện hiện có được hoàn tác: {removed}. Bản ghi Điều chỉnh thông tin được rút lại: {withdrawn}.",
+          "dialogHired": "{count, plural, =0 {Không có thông tin tuyển dụng nào được điều chỉnh.} one {Thông tin tuyển dụng của # nhân viên được điều chỉnh theo tệp.} other {Thông tin tuyển dụng của # nhân viên được điều chỉnh theo tệp.}}",
+          "dialogExcluded": "{count, plural, one {# nhân viên bị loại trừ và không thay đổi.} other {# nhân viên bị loại trừ và không thay đổi.}}",
+          "dialogKept": "Không có gì bị xóa: các sự kiện đã gỡ bỏ vẫn nằm trong Lịch sử công việc (mục Hiển thị) và nhật ký kiểm tra. Phiếu lương đã chốt giữ nguyên như đã phát hành.",
+          "dialogRevert": "Hoàn nguyên trong Lịch sử nhập chỉ hoàn tác các sự kiện mà lần nhập này thêm vào. Thao tác đó sẽ không khôi phục các sự kiện đã gỡ bỏ hoặc thông tin tuyển dụng ban đầu.",
+          "dialogClosed": "Tôi hiểu rằng bảng lương đã chốt ({periods}) giữ nguyên như đã phát hành; mọi chênh lệch sẽ được xem xét trong kỳ lương sau.",
+          "typeLabel": "Nhập {word} để xác nhận",
+          "cancel": "Hủy",
+          "confirm": "Gỡ bỏ và nhập"
+        }
       },
       "headerAssistance": {
         "title": "Kiểm tra tiêu đề cột",

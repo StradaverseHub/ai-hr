@@ -19,7 +19,11 @@ import type { MovementHistoryRow } from '../core/movement';
 
 /** The identity a visibility decision actually needs — so a caller can pass a whole history row or a
  *  test can pass the two fields that decide it, with no fixture ceremony. */
-export type MovementVisibilityRow = Pick<MovementHistoryRow, 'status' | 'reversed'>;
+export type MovementVisibilityRow = Pick<MovementHistoryRow, 'status' | 'reversed'> & Partial<Pick<MovementHistoryRow, 'replacedBy'>>;
+
+/** Board 0fa3eb53 step 1 — one movement import that removed the employee's existing events: the rows it rolled back
+ *  are folded into ONE line ("14 events replaced by movement import on 16/12/2026 · Show"). */
+export type MovementReplacedGroup = { attemptId: string; at: string; count: number };
 
 /** True when the row is a correction artefact that the default view takes off the profile. */
 export function isCorrectedMovementRow(row: MovementVisibilityRow): boolean {
@@ -33,8 +37,12 @@ export function isCorrectedMovementRow(row: MovementVisibilityRow): boolean {
 export type MovementVisibility<T> = {
   /** The rows the table draws. */
   visible: T[];
-  /** How many rows the default view took off the list — 0 whenever `showCorrected` is true. */
+  /** How many rows the default view took off the list — 0 whenever `showCorrected` is true. Rows folded into a
+   *  replacing import's line (`replaced`) are not counted here: that line names them. */
   hiddenCount: number;
+  /** Board 0fa3eb53 step 1 — per replacing movement import, newest first, the rows it rolled back. Only rows its marker
+   *  names are folded; empty whenever `showCorrected` is true (every row is then drawn, as before). */
+  replaced: MovementReplacedGroup[];
 };
 
 /**
@@ -48,7 +56,16 @@ export function partitionMovementRows<T extends MovementVisibilityRow>(
   rows: readonly T[],
   showCorrected: boolean,
 ): MovementVisibility<T> {
-  if (showCorrected) return { visible: [...rows], hiddenCount: 0 };
+  if (showCorrected) return { visible: [...rows], hiddenCount: 0, replaced: [] };
   const visible = rows.filter((r) => !isCorrectedMovementRow(r));
-  return { visible, hiddenCount: rows.length - visible.length };
+  const groups = new Map<string, MovementReplacedGroup>();
+  for (const r of rows) {
+    if (!isCorrectedMovementRow(r) || !r.replacedBy) continue;
+    const group = groups.get(r.replacedBy.attemptId) ?? { attemptId: r.replacedBy.attemptId, at: r.replacedBy.at, count: 0 };
+    group.count++;
+    groups.set(group.attemptId, group);
+  }
+  const replaced = [...groups.values()].sort((a, b) => b.at.localeCompare(a.at));
+  const folded = replaced.reduce((n, group) => n + group.count, 0);
+  return { visible, hiddenCount: rows.length - visible.length - folded, replaced };
 }
