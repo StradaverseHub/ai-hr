@@ -426,6 +426,15 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'template preview and the leave type Test panel), classified at the phase 0 main sync (15 December 2026). Approval routing is '
   +'configuration a person keeps (9520 refuses an agent\'s write to it) and no Leave tool reads it; a contract for these is the '
   +'owner\'s decision, not the merge\'s.',names:['getApprovalTemplate','previewApprovalTemplate','previewLeaveTypeApproval']},
+ {reason:'A composition variant of the Event / Lifetime Quota cycle (board 2e1666ba Part 3): it reads the quota already used '
+  +'inside the transaction its caller holds while applying, editing or previewing an application, so no tool call can run it on '
+  +'its own. Classified at the phase 0 main merge (16 December 2026).',names:['readEventQuotaTx']},
+ {reason:'Pure Event / Lifetime Quota arithmetic (board 2e1666ba Part 3) over values its caller already holds (a leave type row, '
+  +'the uses already read, an event date): it reads nothing by itself, so a tool call has nothing to ask it. Classified at the '
+  +'phase 0 main merge (16 December 2026).',names:['eventCycleRefusedFor','eventQuotaConfig','eventQuotaReason','eventQuotaRefusal','eventQuotaStatus']},
+ {reason:'Pure service-year date arithmetic for the Yearly Accrual earning method (board 2e1666ba Part 2) over dates its caller '
+  +'already holds: it reads nothing by itself. Classified at the phase 0 main merge (16 December 2026).',
+  names:['a2cFirstYearGrantApplies','completedServiceYearsBetween','joiningAnniversary']},
  {reason:'The HR date owner (lib/hr-date.ts), re-exported by the facade. Not a Leave function.',names:['todayInKualaLumpur']},
  {reason:'Shared date arithmetic (lib/completed-years.ts), re-exported by the facade. Not a Leave function.',names:['completedYearsAt','serviceYearsAt']},
 ]);
