@@ -38,9 +38,10 @@ Restart=on-failure
 RestartSec=3
 # Memory cap — IMPORTANT when co-locating with other services (e.g. a production app on the same
 # box): under memory pressure the kernel kills THIS unit, not its neighbours. Tune to your box;
-# drop these two lines if AI HR is the only thing running.
-MemoryHigh=1G
-MemoryMax=1536M
+# drop these two lines if AI HR is the only thing running. Keep them above the web heap flag:
+# DEPLOY.md, "Web heap" (about 850 MB live once every route has been served; flag 1280, MemoryMax 2G).
+MemoryHigh=1536M
+MemoryMax=2G
 NoNewPrivileges=true
 PrivateTmp=true
 

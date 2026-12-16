@@ -59,6 +59,17 @@ isolated so it can never disturb the incumbent:
 - **Memory cap** — keep the `MemoryHigh`/`MemoryMax` lines in `aihr.service` so that under memory
   pressure the kernel kills AI HR, never the neighbour. Cap the one-time build too:
   `NODE_OPTIONS=--max-old-space-size=2048 nice -n 10 pnpm build`.
+- **Web heap** — size the web process's V8 heap for every route, not for start-up. `next start` keeps each route's
+  modules and manifest once it has served that route, and never unloads them. Measured on the 16 Dec 2026 build
+  (1,011 routes, `preloadEntriesOnStart: false` in `next.config.ts`): about 180 MB live at start, 600–680 MB after
+  staging's own pages, and about 850 MB once every route has been served. A heap flag below that does not fail at
+  start: the process ends with "JavaScript heap out of memory" hours or days later, and systemd restarts it. Staging's
+  `--max-old-space-size=768` did this three times on 15–16 Dec. For `aihr.service`, set
+  `NODE_OPTIONS=--max-old-space-size=1280` (at least) in the unit's environment file rather than relying on Node's
+  default, which depends on the host's memory. Keep `MemoryMax` about 700 MB above the flag for the young generation,
+  code and native buffers: `MemoryHigh=1536M` and `MemoryMax=2G` in the template. A `MemoryHigh` below the working set
+  makes the kernel reclaim from the process continuously, which shows as swap. Measure again when the route count
+  grows. (`aihr-customer.service` unsets `NODE_OPTIONS` and gives the web process 10–12 GiB; see `CUSTOMER.md`.)
 
 ## 0. Prerequisites on the server
 
