@@ -1,8 +1,9 @@
+const { readFileSync } = require('node:fs');
 const previewTrust = require('./connections/trust.json');
 
 function required(name) {
   const value = process.env[name]?.trim();
-  if (!value) throw new Error(`Set ${name} before building AI HR for the stores.`);
+  if (!value) throw new Error(`Set ${name} before building AI-HR for the stores.`);
   return value;
 }
 
@@ -34,6 +35,25 @@ function workplaceTrust() {
   });
 }
 
+// The Firebase Android config comes from an EAS file environment variable (its value is the file's path), so it stays
+// out of the public repository. Push notifications on Android need it, and it must belong to the store package.
+function googleServicesFile(androidPackage) {
+  const path = required('AIHR_STORE_GOOGLE_SERVICES_JSON');
+  let services;
+  try {
+    services = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    throw new Error('AIHR_STORE_GOOGLE_SERVICES_JSON must point to the Firebase google-services.json for the store app.');
+  }
+  const packages = Array.isArray(services?.client)
+    ? services.client.map((client) => client?.client_info?.android_client_info?.package_name)
+    : [];
+  if (!packages.includes(androidPackage)) {
+    throw new Error(`The Firebase google-services.json has no Android app for ${androidPackage}.`);
+  }
+  return path;
+}
+
 module.exports = ({ config }) => {
   if (process.env.EXPO_PUBLIC_AIHR_STORE_BUILD !== '1') return config;
 
@@ -63,7 +83,7 @@ module.exports = ({ config }) => {
 
   return {
     ...config,
-    name: 'AI HR',
+    name: 'AI-HR',
     ios: {
       ...config.ios,
       bundleIdentifier,
@@ -74,6 +94,9 @@ module.exports = ({ config }) => {
       ...config.android,
       package: androidPackage,
       versionCode,
+      // Android cloud backup must not copy the workplace setup, offline records or cached HR data to another device.
+      allowBackup: false,
+      googleServicesFile: googleServicesFile(androidPackage),
       blockedPermissions: [...config.android.blockedPermissions, 'android.permission.SYSTEM_ALERT_WINDOW'],
     },
     extra: {
