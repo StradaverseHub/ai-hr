@@ -761,6 +761,8 @@ export function TabSaveScope({
 
       <div
         data-tab-save-bar
+        // Drawn over the fields that scroll under it: an open list treats it as its lower edge (fit-to-view.ts).
+        data-floating-bar=""
         className="sticky bottom-3 z-30 rounded-[1.25rem] border border-border bg-card/95 p-3 shadow-[var(--shadow-card)] backdrop-blur"
       >
         {/* WHAT THIS BAR COVERS, on the bar. See the `covers` prop: the scope encloses a contiguous run of
