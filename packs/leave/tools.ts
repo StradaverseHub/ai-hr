@@ -438,6 +438,18 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Pure rule selection for leave entitlement rounding (board a76bbe93): it picks which of a resolved policy\'s two rounding '
   +'rules rounds a credited figure, over a policy its caller already holds. It reads nothing by itself, so a tool call has nothing '
   +'to ask it. Classified by the a76bbe93 build (16 December 2026).',names:['creditRoundingFor']},
+ {reason:'Reads behind the entitlement table administration screens (board 16282297: the table cards, the Select Eligible '
+  +'Employees panel, View list and the leave type code check). Which employees an entitlement table holds is configuration a '
+  +'person keeps, no Leave tool reads it, and the agent capability inventory keeps the screen\'s actions on the backlog; a '
+  +'contract for these is the owner\'s decision, not the build\'s. Classified by the 16282297 build (17 December 2026).',
+  names:['checkEntitlementTableOverlap','findLeaveTypeWithCode','listEntitlementTableEmployees','searchEntitlementSelection']},
+ {reason:'The write behind Save Selection (board 16282297): it changes which employees an entitlement table holds, configuration a '
+  +'person keeps through the screen (its server action is backlog:approve in lib/ai/agent-capability-inventory.ts). A contract '
+  +'is the owner\'s decision, not the build\'s. Classified by the 16282297 build (17 December 2026).',
+  names:['saveEntitlementTableSelection']},
+ {reason:'Pure normalisation of a posted criteria object (board 16282297): it keeps the known axes and drops the rest, over a value '
+  +'its caller already holds. It reads nothing by itself, so a tool call has nothing to ask it. Classified by the 16282297 build '
+  +'(17 December 2026).',names:['cleanSelectionCriteria']},
  {reason:'The HR date owner (lib/hr-date.ts), re-exported by the facade. Not a Leave function.',names:['todayInKualaLumpur']},
  {reason:'Shared date arithmetic (lib/completed-years.ts), re-exported by the facade. Not a Leave function.',names:['completedYearsAt','serviceYearsAt']},
 ]);

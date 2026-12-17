@@ -13,7 +13,8 @@
  *  - budget: no measurement exceeds BUDGETS (transactions, statements). Budgets only go down; raising one needs an ADR
  *    note (ADR 0181 or ADR-0057);
  *  - no per-company or per-row loop: the panel over 71 companies costs no more statements than over one, and a save of
- *    about 1,500 named employees costs no more than a save of ten;
+ *    every active employee of 41 companies (the fixture weights its staff, so about 980 people) costs no more than a
+ *    save of ten;
  *  - the answers are right: the page counts the administrator's own active employees (an owner count), a save names
  *    exactly the employees picked, a company-scoped administrator cannot change a table naming employees of other
  *    companies, and the code check names the leave type that holds the code.
@@ -114,7 +115,7 @@ const ok=<T,>(r:{ok:true;value:T}|{ok:false;error:string}):T=>{
 };
 
 describe('16282297 selection actions at group scale (71 companies, 5,000 employments)',()=>{
- it('Save Selection names exactly the employees picked, in the same statements for ten as for 1,500, and refuses an administrator of one company',async()=>{
+ it('Save Selection names exactly the employees picked, in the same statements for ten as for nearly a thousand, and refuses an administrator of one company',async()=>{
   const ten=fixture.activeEmploymentIds.filter((_,i)=>i%7===0).slice(0,10);
   const restIds=new Set((await owner.db.select({id:schema.employment.id,companyId:schema.employment.companyId}).from(schema.employment)
    .where(eq(schema.employment.tenantId,b.tenantId))).filter(r=>restCompanies.includes(r.companyId)).map(r=>r.id));
@@ -125,7 +126,7 @@ describe('16282297 selection actions at group scale (71 companies, 5,000 employm
    ops:[{kind:'clear'},{kind:'add',employmentIds:tenRest}]}));
   expect(ok(small.result).memberCount).toBe(10);
   const expectedLarge=await activeIn(restCompanies);
-  expect(expectedLarge,'non-vacuous').toBeGreaterThan(1000);
+  expect(expectedLarge,'non-vacuous: far more than ten').toBeGreaterThan(500);
   const large=await measure('saveEntitlementSelectionAction','every active employee of 41 companies','group',()=>saveEntitlementSelectionAction({templateLineageId:tables.byName,mode:'named',
    ops:[{kind:'clear'},{kind:'addFiltered',filter:{criteria:{companyIds:restCompanies}}}]}));
   expect(ok(large.result).memberCount).toBe(expectedLarge);

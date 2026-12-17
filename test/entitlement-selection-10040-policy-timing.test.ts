@@ -57,10 +57,10 @@ let namedRuleId:string,namedMembers:string[]=[];
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();
  fixture=await buildScaleFixture(b,{employments:5000,events:200});
- const [lt]=await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:`T10040${randomUUID().slice(0,4)}`,name:'Fictional Timing Leave',paid:true,counting:'calendar_days'})
+ const [lt]=await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:`T10040${randomUUID().slice(0,4).toUpperCase()}`,name:'Fictional Timing Leave',paid:true,counting:'calendar_days'})
   .returning({id:schema.leaveType.id});
  leaveTypeId=lt.id;
- const [lt2]=await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:`S10040${randomUUID().slice(0,4)}`,name:'Fictional Saving Leave',paid:true,counting:'calendar_days'})
+ const [lt2]=await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:`S10040${randomUUID().slice(0,4).toUpperCase()}`,name:'Fictional Saving Leave',paid:true,counting:'calendar_days'})
   .returning({id:schema.leaveType.id});
  saveTypeId=lt2.id;
  const bands=[{fromYears:0,toYears:null,days:14}];

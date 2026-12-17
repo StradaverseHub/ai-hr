@@ -74,7 +74,7 @@ async function hire(name: string, departmentId: string) {
 async function newType(label: string) {
   const [row] = await owner.db
     .insert(schema.leaveType)
-    .values({ tenantId: b.tenantId, code: `S${tag()}`, name: `${label} ${tag()}`, paid: true, counting: 'calendar_days' })
+    .values({ tenantId: b.tenantId, code: `S${tag().toUpperCase()}`, name: `${label} ${tag()}`, paid: true, counting: 'calendar_days' })
     .returning({ id: schema.leaveType.id, code: schema.leaveType.code, name: schema.leaveType.name });
   return row;
 }
