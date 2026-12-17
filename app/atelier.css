@@ -262,22 +262,6 @@
   @media (prefers-reduced-motion: reduce) {
     :root[data-ui-theme='atelier'] .atelier-collapsed .atelier-rail { transition: none; }
   }
-  /* Board 7c0525d3 — a collapsed rail PEEKS while a mouse is in the menu (components/nav-hover.ts): the shell keeps
-     the collapsed rail's 4rem footprint, so the page beside it never moves, and the rail widens OVER the page with
-     its names. Narrowing back (atelier-peek-settling) it stays an overlay until it is 4rem again. The remembered
-     Collapse / Expand setting is untouched. Phones never peek. */
-  @media (min-width: 640px) {
-    :root[data-ui-theme='atelier'] :is(.atelier-peek, .atelier-peek-settling) { width: 4rem; }
-    :root[data-ui-theme='atelier'] :is(.atelier-peek, .atelier-peek-settling) .atelier-rail {
-      position: absolute; top: 0; bottom: 0; left: 0; z-index: 50; box-shadow: var(--shadow-pop);
-    }
-    :root[data-ui-theme='atelier'] .atelier-peek .atelier-rail { transition: width 150ms cubic-bezier(.23,1,.32,1); }
-    /* An open sub-menu floats beside the widened rail, not under it. */
-    :root[data-ui-theme='atelier'] .atelier-peek .atelier-flyout { left: calc(15.5rem + .5rem); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :root[data-ui-theme='atelier'] .atelier-peek .atelier-rail { transition: none; }
-  }
   @media (max-width: 639px) {
     :root[data-ui-theme='atelier'] [data-app-shell] { flex-direction: column; }
     :root[data-ui-theme='atelier'] [data-app-content] { min-height: 0; }
