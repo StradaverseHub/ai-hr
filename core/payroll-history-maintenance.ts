@@ -66,10 +66,11 @@ async function previewPayrollHistoryMaintenanceOwner(ctx:SessionContext,input:Pa
     employmentIds:sql<unknown>`case when ${domainEvent.eventType}=${PAYROLL_HISTORY_RECORDS_REVERTED} then ${domainEvent.payload}->'employmentIds' end`}).from(domainEvent)
     .where(and(eq(domainEvent.aggregateType,'payroll-history-import'),inArray(domainEvent.aggregateId,targets),inArray(domainEvent.eventType,[PAYROLL_HISTORY_SCOPE_REVERTED,PAYROLL_HISTORY_RECORDS_REVERTED])));
    const month=scope?historyRevertMonthScope(scope):undefined,chosen=scope?.employmentIds;
-   // Each import is reverted once: as a whole, once per company, period and pay cycle, or once per employee of one. An
-   // import already reverted as a whole (including by a Revert of its remainder) is refused whatever the scope.
-   if(events.some(row=>row.kind==='reverted'))fail('This import has already been reverted.');
-   if(month&&marks.some(row=>row.eventType===PAYROLL_HISTORY_SCOPE_REVERTED&&isSameScope(row.scope,month)))fail('This import has already been reverted for this company, period and pay cycle.');
+   if(month){
+    // Each import is reverted once: as a whole, once per company, period and pay cycle, or once per employee of one.
+    if(events.some(row=>row.kind==='reverted'))fail('This import has already been reverted.');
+    if(marks.some(row=>row.eventType===PAYROLL_HISTORY_SCOPE_REVERTED&&isSameScope(row.scope,month)))fail('This import has already been reverted for this company, period and pay cycle.');
+   }
    const ids=await tx.selectDistinct({id:revision.recordId,attemptId:revision.attemptId}).from(revision).where(inArray(revision.attemptId,targets));
    const found=ids.length?await tx.select().from(record).where(and(inArray(record.id,[...new Set(ids.map(row=>row.id))]),month?and(eq(record.companyId,month.companyId),eq(record.period,month.period),eq(record.cycleId,month.cycleId)):undefined,
     chosen?inArray(record.employmentId,chosen):undefined)):[];

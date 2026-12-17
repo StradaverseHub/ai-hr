@@ -221,7 +221,11 @@ describe('2c3ed4c6 — Revert down to the employee',()=>{
   expect(Object.keys(await grossBy(january)).sort()).toEqual([ids['0103'],ids['0104']].sort());
   expect(await grossBy(february)).toEqual(februaryBefore);
   expect(await wholeReverted(imported.attemptId)).toHaveLength(1);
-  await expect(previewPayrollHistoryRevert(ctx,imported.attemptId)).rejects.toThrow(/already been reverted/);
+  // Nothing is reverted twice: the month and its employees are refused (above, and here), and the whole-import Revert
+  // reviews again as a retry with nothing left to remove (its existing idempotent contract, test/payroll-history-revisions).
+  await expect(previewPayrollHistoryRevert(ctx,imported.attemptId,{scope,reason:'Fictional month again'})).rejects.toThrow(/already been reverted/);
+  expect((await previewPayrollHistoryRevert(ctx,imported.attemptId)).count).toBe(0);
+  expect(Object.keys(await grossBy(january)).sort()).toEqual([ids['0103'],ids['0104']].sort());
   // The import's run is never deleted; the other file is untouched.
   expect(await importRuns(imported.attemptId)).toHaveLength(1);
   expect(await wholeReverted(other.attemptId)).toEqual([]);
