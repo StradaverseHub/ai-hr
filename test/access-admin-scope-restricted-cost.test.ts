@@ -67,7 +67,8 @@ function body9660(fn:'is_admin_for'|'can_admin_payroll_for'){
  * the bound measures the bodies rather than the timer. The company administrator's costs about 170 ms as it is. */
 type Persona={name:'group administrator'|'company administrator';roles:string;grants:string;repeat:number};
 type Figures={first:number;second:number};
-type Touches={first:number;later:number;unkeptLater:number;unkeptFirst:number};
+type Touches={first:number;later:number;unkeptLater:number;unkeptFirst:number;rows:number;
+ overCap:{rows:number;prefixes:Record<string,number>;first:number;later:number;unkeptFirst:number;unkeptLater:number}};
 /** One statement's call path, counted (track_functions, pg_stat_xact_user_tables): calls of the functions named, and
  * scans of the serve decision's tables, per persona, the memo emptied first. */
 type Path={calls:Record<string,number>;servingScans:number};
@@ -170,18 +171,37 @@ async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<P
    if(r%2===0){await walk();await served();}else{await served();await walk();}
   }
   // Served, the memo is what saves the walk: deterministically, a statement whose pairs the memo already holds scans
-  // none of the walk's relations. The company administrator's checks over every row: the first statement walks (scans),
+  // none of the walk's relations. The company administrator's checks over the rows: the first statement walks (scans),
   // the second reads every answer back (no scan). Control: with a memo that keeps nothing, the second scans again.
+  // 9660's memo (unchanged by 10010, byte for byte) keeps a company's answers in the transaction-local setting named by
+  // the first two hex digits of the company's id, and adds no pair to a setting already past 512 characters: seven pairs
+  // fit, the eighth is never kept and walks on every statement, by design. The fixture's company ids are random
+  // (gen_random_uuid), and the company administrator asks two pairs per company, so whenever four or more of the 70
+  // companies share their first two hex digits (about one run in twenty) a pair of theirs walks again on the later
+  // statement (run 49976528766: later 288). So the rows are split by that rule, fixed in advance:
+  //  * in the cap (the company shares its prefix with at most two others, at most six pairs): the later statement scans
+  //    nothing, exactly as before, and the memo that keeps nothing scans on the same rows;
+  //  * over the cap (any others): the later statement scans no more than the memo that keeps nothing does on the same
+  //    rows, that is, no more than the previous walk. Every row, both groups, is also in the timing bounds above.
   let touches:Touches|undefined;
   if(state==='10010'&&mode==='precomputed'){
+   const perPrefix=new Map<string,Set<string>>();
+   for(const id of ids){const k=id.slice(0,2);if(!perPrefix.has(k))perPrefix.set(k,new Set());perPrefix.get(k)!.add(id);}
+   const inCap=ids.filter(id=>perPrefix.get(id.slice(0,2))!.size<=3);
+   const overCap=ids.filter(id=>perPrefix.get(id.slice(0,2))!.size>3);
+   const overCapPrefixes=Object.fromEntries([...perPrefix].filter(([,c])=>c.size>3).map(([k,c])=>[k,c.size]));
+   expect(inCap.length+overCap.length).toBe(ids.length);
+   expect(inCap.length).toBeGreaterThan(500);
    const scans=async()=>Number((await tx.unsafe(WALK_SCANS_SQL))[0].n);
-   const statement=()=>tx.unsafe(`select count(*) filter (where ${variants.installed.expr}) from unnest($1::uuid[]) x`,[`{${ids.join(',')}}`] as never[]);
-   const firstAndLater=async()=>{
+   const firstAndLater=async(rows:string[])=>{
+    if(rows.length===0)return{first:0,later:0};
+    const statement=()=>tx.unsafe(`select count(*) filter (where ${variants.installed.expr}) from unnest($1::uuid[]) x`,[`{${rows.join(',')}}`] as never[]);
     await tx.unsafe(CLEAR_MEMO_SQL);
     const s0=await scans();await statement();const s1=await scans();await statement();const s2=await scans();
     return{first:s1-s0,later:s2-s1};
    };
-   const kept=await firstAndLater();
+   const kept=await firstAndLater(inCap);
+   const keptOver=await firstAndLater(overCap);
    // The memo that keeps nothing: app.admin_scope_descendant without its one memo write (as the 9660 test's control).
    await tx`reset role`;
    const[{def}]=await tx<{def:string}[]>`select pg_get_functiondef('app.admin_scope_descendant(uuid,uuid)'::regprocedure) as def`;
@@ -189,10 +209,15 @@ async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<P
    expect(def.split(memoSet)).toHaveLength(2);
    await tx.unsafe(def.replace(memoSet,''));
    await tx`set local role ai_hr_app`;
-   const unkept=await firstAndLater();
-   // Within the first statement too, a pair asked again is read back: the 1,000 rows hold 140 distinct pairs.
+   const unkept=await firstAndLater(inCap);
+   const unkeptOver=await firstAndLater(overCap);
+   // Within the first statement too, a pair asked again is read back: the rows hold far fewer distinct pairs.
    expect(unkept.first).toBeGreaterThan(kept.first);
-   touches={first:kept.first,later:kept.later,unkeptLater:unkept.later,unkeptFirst:unkept.first};
+   // Over the cap: no more scans than the memo that keeps nothing (the previous walk), on the later statement and in all.
+   expect(keptOver.later).toBeLessThanOrEqual(unkeptOver.later);
+   expect(keptOver.first+keptOver.later).toBeLessThanOrEqual(unkeptOver.first+unkeptOver.later);
+   touches={first:kept.first,later:kept.later,unkeptLater:unkept.later,unkeptFirst:unkept.first,rows:inCap.length,
+    overCap:{rows:overCap.length,prefixes:overCapPrefixes,first:keptOver.first,later:keptOver.later,unkeptFirst:unkeptOver.first,unkeptLater:unkeptOver.later}};
   }
   // The call path of the bodies measured (10010 as installed, or 9660's), counted; after every timing, so the counting
   // costs no measurement.
