@@ -39,6 +39,7 @@ import {
   payItemLinesReconcile,
   storedComponentLines,
   payslipOvertimeLines,
+  payItemQuantityUnitWord,
   type OtLegKind,
   type PayItemRateDetail,
   type PayItemInputQuantity,
@@ -391,6 +392,9 @@ export type PayslipPdfLabels = {
    *  at render behind a 200 and this file is generated rather than rendered. */
   hourUnit: string;
   hoursUnit: string;
+  /** 0f4f9b77 — "90 minutes" beside a line keyed in Minutes, composed the same way. */
+  minuteUnit: string;
+  minutesUnit: string;
   /**
    * The five legs of the statutory overtime calculation, by the kernel's own stored `kind`.
    *
@@ -1485,7 +1489,8 @@ function payslipPayItemLabel(line: PayslipEarningLine, adminReview?: boolean): s
 function payItemQuantityLabel(line: PayslipEarningLine, t: PayslipPdfLabels, adminReview?: boolean): string | undefined {
   const q = line.detail ?? line.inputQuantity;
   if (!q) return adminReview ? '-' : undefined;
-  return `${q.qty}${q.unit === 'hours' ? ' ' + (q.qty === 1 ? t.hourUnit : t.hoursUnit) : q.unit === 'days' ? ' ' + (q.qty === 1 ? t.dayUnit : t.daysUnit) : ''}`;
+  const word = payItemQuantityUnitWord(q);
+  return `${q.qty}${word ? ' ' + t[word] : ''}`;
 }
 
 function earningsRowsOf(d: PayslipPdfData, t: PayslipPdfLabels, rate: (v: number) => string): Row[] {

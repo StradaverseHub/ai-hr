@@ -25,8 +25,11 @@
  *
  * `{#PayItemInput}("CODE")` of another item is deliberately NOT decided here: it keeps the documented saved monetary
  * amount (lib/pay-formula-registry.ts), which `savedInput` carries unchanged.
+ *
+ * 0f4f9b77 — Minutes is a quantity unit too (appended): a Minutes row's `{#Input}` is the minutes exactly as keyed, never
+ * converted. A formula that needs hours divides by 60 itself.
  */
-export const PAY_FORMULA_QUANTITY_UNITS = ['qty', 'hours', 'days', 'units'] as const;
+export const PAY_FORMULA_QUANTITY_UNITS = ['qty', 'hours', 'days', 'units', 'minutes'] as const;
 export type PayFormulaQuantityUnit = (typeof PAY_FORMULA_QUANTITY_UNITS)[number];
 export const isPayFormulaQuantityUnit = (unit: string | null | undefined): unit is PayFormulaQuantityUnit =>
   unit != null && (PAY_FORMULA_QUANTITY_UNITS as readonly string[]).includes(unit);

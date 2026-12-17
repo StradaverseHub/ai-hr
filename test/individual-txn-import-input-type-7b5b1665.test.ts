@@ -110,7 +110,8 @@ describe('One Total for the Month on a Formula Builder Pay Item', () => {
       monthly('ONOR', '', '', '105.40'),
       monthly('ONOR', 'hours', '', ''),
       monthly('OTIN', 'days', '2', ''),
-      monthly('ONOR', 'minutes', '2', ''),
+      // 0f4f9b77 — 'minutes' is now an Input Type (Formula Builder items take it); a word that is not one still refuses.
+      monthly('ONOR', 'mins', '2', ''),
     ]);
     expect(input.preview.rows.map((r) => [r.rowNum, r.ok, r.reason, r.detail])).toEqual([
       [2, false, 'amountAndQuantity', { row: 2, code: 'ONOR' }],

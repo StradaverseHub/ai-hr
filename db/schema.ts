@@ -7888,7 +7888,7 @@ export const payrollIndividualTxn = pgTable(
     amount: numeric('amount', { precision: 12, scale: 2 }).notNull().default('0'),
     // Descriptive qty/hours/days/units figure (nullable). NOT read by any kernel math in this slice.
     quantity: numeric('quantity', { precision: 12, scale: 2 }),
-    // One of TXN_UNITS ('amount'|'qty'|'hours'|'days'|'units'); validated app-side (mirror ROUNDING_METHODS).
+    // One of TXN_UNITS ('amount'|'qty'|'hours'|'days'|'units'|'minutes'); validated app-side (mirror ROUNDING_METHODS).
     unit: text('unit'),
     // NULL retains legacy raw formula input. Explicit methods store the final transaction amount.
     calculationMethod: text('calculation_method').$type<'amount' | 'formula'>(),
