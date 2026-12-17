@@ -740,6 +740,9 @@ export const APPROVED_UPGRADE_TAIL=[
  // 17 Dec 2026 (board 3da1419c stage 1, 10100) — Individual import stage timing and Stop Import: six nullable columns on
  // payroll_individual_import_job, the ready -> confirmed time trigger and the creator's bounded stop-request definer.
  {idx:13500,when:1795495010100,tag:'10100_individual_import_stop_timing'},
+ // 17 Dec 2026 (board 773bab8f, 10110) — Support Tickets stage 1: six new tenant tables (ticket, counter, message, file,
+ // history, staged upload), their grants and read rules, four owner functions. No existing table, policy or function changes.
+ {idx:13510,when:1795495010110,tag:'10110_support_tickets'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -854,6 +857,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10030_leave_type_category':'bfa8ee06a741ff7fb711a3c8178d7606e0dcf5eaf6ccb3533bbf966ee9274c45',
  '10040_entitlement_selection_members':'ef3a70803279a552a415c1c0b92c65412ada829ee47d5d83f925a8e641aabf4f',
  '10100_individual_import_stop_timing':'1440a23988345e1e7ddf7eccc9c0e831f217a71b6b592d143883ce7649d8043e',
+ '10110_support_tickets':'f6bfe30f8fa990eab069bc7f7b154f5ee4249c0d78ef1e6b14e68572c5179903',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

@@ -185,6 +185,8 @@ export const MODULE_CATALOG: ModuleCatalogEntry[] = [
    * has neither, which is backwards — you test what you own.
    */
   { code: 'system_testing', name: 'System Testing', category: 'platform', description: 'Test-case library and execution record — the written checks a release is run through, and what happened each time.', dependsOn: [], billable: true, isCore: false, parentModule: null, packBacked: false, sortOrder: 260 },
+  // Board 773bab8f: each customer's own HR administrators answer their users' support tickets; switched on per customer, not billed.
+  { code: 'support_tickets', name: 'Support Tickets', category: 'platform', description: 'Users raise support tickets with attachments; the customer\'s own HR administrators answer, assign, resolve and close them under one Ticket ID.', dependsOn: ['employees'], billable: false, isCore: false, parentModule: null, packBacked: true, sortOrder: 270 },
 ];
 
 /**
@@ -463,6 +465,7 @@ export const LEGACY_MODULE_ENV_GATES: Readonly<Record<string, string | null>> = 
    * row is disabled (C7), so a customer gets Recruitment only when it is sold to them.
    */
   recruitment: 'RECRUITMENT_ENABLED',
+  support_tickets: 'SUPPORT_TICKETS_ENABLED', // Board 773bab8f: reserved and never set; a missing tenant_module row is disabled.
 };
 
 /** The env var that gates each catalogued SETTING today. Same coverage rule, same drift assertion. */

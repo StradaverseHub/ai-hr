@@ -160,12 +160,14 @@ const MODULES_BEFORE:Record<Viewer,readonly string[]>={
  fullAdmin:['My Action Centre','People','On/Off Boarding','Leave','Attendance','Claims','Payroll','Probation Confirmation','Contract Management','HR Automation','System Configuration'],
  employee:['My Action Centre','Leave','Attendance','Payroll'],
 };
+// Board 773bab8f added the Support Tickets main menu after that recording; it shows for the two viewers whose rail expresses
+// no module opinion (enabledModules null), so it is the one label the BEFORE/AFTER comparison below sets aside.
 const MODULES_AFTER:Record<Viewer,readonly string[]>={
  probationConfigurer:['My Action Centre','On/Off Boarding','Leave','Employee Lifecycle'],
  contractsOnly:['My Action Centre','On/Off Boarding','Leave','Employee Lifecycle'],
  onOffAdmin:['My Action Centre','People','On/Off Boarding','Leave','System Configuration'],
- fullAdmin:['My Action Centre','People','On/Off Boarding','Leave','Attendance','Claims','Payroll','Employee Lifecycle','System Configuration'],
- employee:['My Action Centre','Leave','Attendance','Payroll'],
+ fullAdmin:['My Action Centre','Support Tickets','People','On/Off Boarding','Leave','Attendance','Claims','Payroll','Employee Lifecycle','System Configuration'],
+ employee:['My Action Centre','Support Tickets','Leave','Attendance','Payroll'],
 };
 const MOVED_PARENT:Record<string,string>={
  'Probation Confirmation':'Employee Lifecycle','Contract Management':'Employee Lifecycle','HR Automation':'On/Off Boarding',
@@ -213,7 +215,7 @@ describe.each(Object.keys(VIEWERS) as Viewer[])('%s',viewer=>{
   expect(menu.modules).toEqual(MODULES_AFTER[viewer]);
   // Only the three retired entries left the module list, and Employee Lifecycle appears only for a viewer who had one.
   const retired=Object.keys(MOVED_PARENT);
-  expect(MODULES_AFTER[viewer].filter(label=>!['Employee Lifecycle','On/Off Boarding'].includes(label)))
+  expect(MODULES_AFTER[viewer].filter(label=>!['Employee Lifecycle','On/Off Boarding','Support Tickets'].includes(label)))
    .toEqual(MODULES_BEFORE[viewer].filter(label=>!retired.includes(label)&&label!=='On/Off Boarding'));
   expect(MODULES_AFTER[viewer].includes('Employee Lifecycle')).toBe(MODULES_BEFORE[viewer].some(label=>label==='Probation Confirmation'||label==='Contract Management'));
  });

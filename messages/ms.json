@@ -671,7 +671,11 @@
     "payrollExclusion": "Pengecualian Gaji",
     "searchErrorId": "Cari ID Ralat",
     "organisationNames": "Nama organisasi",
-    "leaveManagement": "Pengurusan Cuti"
+    "leaveManagement": "Pengurusan Cuti",
+    "supportTickets": "Tiket Sokongan",
+    "myTickets": "Tiket Saya",
+    "submitTicket": "Hantar Tiket",
+    "supportDesk": "Meja Sokongan"
   },
   "dashboard": {
     "viewAll": "Lihat semua"
@@ -14020,7 +14024,8 @@
         "batchInvitation": "Pentadbir seluruh kumpulan sahaja.",
         "duplicateLogins": "Pentadbir seluruh kumpulan sahaja. Penggabungan hanya menggabungkan akaun log masuk; Profil Kakitangan dan rekod HR tidak berubah.",
         "loginActivation": "Pentadbir seluruh kumpulan sahaja, untuk orang yang belum mempunyai log masuk.",
-        "organisationNames": "Pentadbir boleh melihat nama ini. Hanya pentadbir seluruh kumpulan boleh mengubahnya, kerana nama dipaparkan pada skrin setiap [[legalEntity.oneLower]]."
+        "organisationNames": "Pentadbir boleh melihat nama ini. Hanya pentadbir seluruh kumpulan boleh mengubahnya, kerana nama dipaparkan pada skrin setiap [[legalEntity.oneLower]].",
+        "supportTickets": "Setiap akaun yang log masuk boleh menghantar tiket dan hanya melihat tiket serta drafnya sendiri. Menjawab tiket ialah lajur Meja Sokongan: pentadbir HR, bagi syarikat yang mereka tadbir."
       },
       "scopedTo": "Diskopkan kepada {company} dan anak [[legalEntity.otherLower]]nya",
       "screen": {
@@ -14036,7 +14041,8 @@
         "importHistory": "Sejarah Import",
         "rewardsDataCentre": "Pusat Data Reward Desk",
         "rewardsMatrices": "Matriks Reward Desk",
-        "leaveManagement": "Pengurusan Cuti"
+        "leaveManagement": "Pengurusan Cuti",
+        "supportDesk": "Jawab tiket sokongan"
       },
       "screenColumn": "Skrin",
       "sectionFunctionAccess": "Akses fungsi",
@@ -54136,6 +54142,276 @@
       "forbidden": "Hanya pentadbir sistem seluruh kumpulan boleh mengubah nama ini.",
       "readOnly": "Nama ini belum boleh diubah.",
       "unavailable": "Nama tidak dapat disimpan. Cuba lagi."
+    }
+  },
+  "supportTickets": {
+    "list": {
+      "title": "Tiket Saya",
+      "description": "Permintaan bantuan anda kepada pasukan HR, dan status setiap satu.",
+      "submit": "Hantar tiket",
+      "empty": "Anda belum mempunyai tiket."
+    },
+    "filters": {
+      "label": "Tapis tiket",
+      "all": "Semua",
+      "apply": "Guna",
+      "clear": "Kosongkan penapis",
+      "submittedOn": "Dihantar pada",
+      "sort": "Isih mengikut"
+    },
+    "sort": {
+      "updated": "Kemas kini terakhir",
+      "submitted": "Tarikh dihantar",
+      "priority": "Keutamaan"
+    },
+    "fields": {
+      "ticketNo": "ID Tiket",
+      "subject": "Subjek",
+      "description": "Penerangan",
+      "company": "Syarikat",
+      "category": "Kategori",
+      "module": "Modul",
+      "priority": "Keutamaan",
+      "status": "Status",
+      "assignee": "Ditugaskan kepada",
+      "team": "Pasukan",
+      "submittedAt": "Dihantar",
+      "updatedAt": "Kemas kini terakhir",
+      "page": "Halaman",
+      "affectedEmployee": "Pekerja terlibat",
+      "reporter": "Dihantar oleh",
+      "closedAt": "Ditutup",
+      "resolutionSummary": "Ringkasan penyelesaian",
+      "rootCause": "Punca utama",
+      "correctiveAction": "Tindakan pembetulan",
+      "resolvedAt": "Diselesaikan"
+    },
+    "category": {
+      "system_error": "Ralat sistem",
+      "function_not_working": "Fungsi tidak berfungsi",
+      "access_permission": "Akses dan kebenaran",
+      "payroll": "Gaji",
+      "attendance": "Kehadiran",
+      "leave": "Cuti",
+      "employee_personnel": "Pekerja dan personel",
+      "data_information": "Data dan maklumat",
+      "how_to": "Soalan cara guna",
+      "enhancement": "Permintaan penambahbaikan",
+      "other": "Lain-lain"
+    },
+    "priority": {
+      "low": "Rendah",
+      "normal": "Biasa",
+      "high": "Tinggi",
+      "critical": "Kritikal"
+    },
+    "module": {
+      "employees": "Pekerja",
+      "organisation": "Organisasi",
+      "leave": "Cuti",
+      "attendance": "Kehadiran",
+      "claims": "Tuntutan",
+      "payroll": "Gaji",
+      "performance": "Prestasi",
+      "rewards": "Ganjaran",
+      "recruitment": "Pengambilan",
+      "lifecycle": "Kemasukan dan pengakhiran",
+      "approvals": "Kelulusan",
+      "self_service": "Layan diri",
+      "reports": "Laporan",
+      "settings": "Tetapan",
+      "security": "Keselamatan dan akses",
+      "ai_centre": "AI Centre",
+      "other": "Lain-lain"
+    },
+    "status": {
+      "draft": "Draf",
+      "new": "Baharu",
+      "open": "Dibuka",
+      "assigned": "Ditugaskan",
+      "in_progress": "Dalam Proses",
+      "pending_user": "Menunggu Maklum Balas Pengguna",
+      "pending_development": "Menunggu Pembangunan",
+      "resolved": "Diselesaikan",
+      "closed": "Ditutup",
+      "reopened": "Dibuka Semula"
+    },
+    "closeReason": {
+      "confirmed": "disahkan oleh penulis",
+      "desk": "ditutup oleh pasukan HR",
+      "auto": "ditutup secara automatik selepas 7 hari"
+    },
+    "event": {
+      "submitted": "Dihantar",
+      "assigned": "Tugasan diubah",
+      "priority_changed": "Keutamaan diubah",
+      "status_changed": "Status diubah",
+      "replied": "Balasan ditambah",
+      "note_added": "Nota dalaman ditambah",
+      "resolved": "Diselesaikan",
+      "confirmed": "Penyelesaian disahkan",
+      "reopened": "Dibuka semula",
+      "closed": "Ditutup",
+      "auto_closed": "Ditutup secara automatik",
+      "copied_to_feedback": "Disalin ke Maklum Balas"
+    },
+    "detail": {
+      "reopened": "Dibuka semula {count, plural, other {# kali}}",
+      "conversation": "Perbualan",
+      "noMessages": "Belum ada balasan.",
+      "internalNote": "Nota dalaman",
+      "writer": "Penulis",
+      "desk": "Pasukan HR",
+      "history": "Sejarah",
+      "system": "Sistem",
+      "statusMove": "{from} → {to}",
+      "deskOnly": "Meja sahaja",
+      "closedNote": "Tiket ini telah ditutup. Untuk membangkitkan isu ini semula, hantar tiket baharu atau minta pasukan HR membuka semula tiket ini."
+    },
+    "files": {
+      "title": "Lampiran",
+      "add": "Lampirkan fail",
+      "remove": "Buang",
+      "uploading": "Memuat naik…",
+      "hint": "JPG, PNG, PDF, XLSX, DOCX atau CSV, sehingga 10 MB setiap satu, lima bagi setiap mesej.",
+      "limit": "Anda boleh melampirkan sehingga lima fail pada satu mesej.",
+      "attached": "Fail dilampirkan"
+    },
+    "errors": {
+      "module": "Tiket Sokongan tidak diaktifkan untuk organisasi anda.",
+      "signedIn": "Log masuk untuk menggunakan Tiket Sokongan.",
+      "notFound": "Tiket ini tidak ditemui, atau anda tidak boleh membukanya.",
+      "invalid": "Semak pilihan pada borang dan cuba lagi.",
+      "subject": "Masukkan subjek sehingga 200 aksara.",
+      "description": "Terangkan isu dalam sehingga 10,000 aksara.",
+      "company": "Pilih syarikat tempat anda bekerja atau yang anda tadbir.",
+      "employee": "Tiada seorang pekerja dengan ID Pekerja itu ditemui dalam syarikat ini.",
+      "status": "Tiket ini telah berubah sejak anda membukanya. Muat semula halaman dan cuba lagi.",
+      "permission": "Anda tidak boleh membuat perubahan ini pada tiket.",
+      "files": "Satu fail tidak lagi tersedia. Lampirkannya semula.",
+      "fileType": "Jenis fail ini tidak diterima. Gunakan JPG, PNG, PDF, XLSX, DOCX atau CSV.",
+      "fileTooLarge": "Fail ini melebihi 10 MB.",
+      "fileEmpty": "Fail ini kosong.",
+      "fileName": "Namakan semula fail dan cuba lagi.",
+      "tooManyFiles": "Lampirkan paling banyak lima fail pada satu mesej.",
+      "tooManyStaged": "Terlalu banyak fail menunggu untuk dihantar. Hantar atau buang sebahagian dahulu.",
+      "body": "Tulis mesej sehingga 10,000 aksara.",
+      "resolution": "Masukkan ringkasan penyelesaian. Setiap medan boleh memuatkan sehingga 4,000 aksara.",
+      "assignee": "Pilih pentadbir HR bagi syarikat ini.",
+      "feedbackClosed": "Menu Maklum Balas dimatikan, jadi ini tidak boleh disalin.",
+      "notEnhancement": "Hanya Permintaan Penambahbaikan boleh disalin ke Maklum Balas.",
+      "alreadyCopied": "Tiket ini telah disalin ke Maklum Balas.",
+      "uploadFailed": "Fail tidak dapat dimuat naik. Cuba lagi."
+    },
+    "form": {
+      "title": "Hantar Tiket",
+      "draftTitle": "Teruskan draf anda",
+      "description": "Beritahu pasukan HR anda apa yang anda perlukan bantuan. Hanya anda dan pentadbir HR syarikat itu boleh melihat tiket ini.",
+      "required": "wajib",
+      "choose": "Pilih…",
+      "pageHint": "Contohnya: Cuti › Mohon",
+      "employeeHint": "ID Pekerja, jika rekod seorang terlibat",
+      "descriptionHint": "Apa yang anda lakukan, apa yang anda jangkakan, dan apa yang berlaku?",
+      "afterSubmit": "Selepas dihantar, subjek dan penerangan tidak boleh diubah. Tambah maklumat lain sebagai balasan.",
+      "submit": "Hantar",
+      "saveDraft": "Simpan draf",
+      "deleteDraft": "Padam draf"
+    },
+    "toast": {
+      "draftSaved": "Draf disimpan.",
+      "submitted": "Tiket {ticketNo} dihantar.",
+      "draftDeleted": "Draf dipadam.",
+      "replied": "Balasan dihantar.",
+      "confirmed": "Terima kasih. Tiket telah ditutup.",
+      "reopened": "Tiket dibuka semula.",
+      "updated": "Tiket dikemas kini.",
+      "noted": "Nota dalaman ditambah.",
+      "resolved": "Tiket diselesaikan. Penulis diminta untuk mengesahkan.",
+      "closed": "Tiket ditutup.",
+      "copied": "Disalin ke Maklum Balas."
+    },
+    "confirm": {
+      "title": "Adakah isu anda telah diselesaikan?",
+      "description": "Pilih Ya untuk menutup tiket, atau Tidak untuk membukanya semula dengan ID Tiket yang sama. Jika anda tidak menjawab, tiket ditutup secara automatik {days} hari selepas diselesaikan.",
+      "comment": "Komen",
+      "commentHint": "Pilihan: beritahu pasukan HR apa yang masih tidak berfungsi.",
+      "yes": "Ya, tutup",
+      "no": "Tidak, buka semula"
+    },
+    "reply": {
+      "label": "Balas kepada pasukan HR",
+      "answerRequest": "Pasukan HR meminta maklumat lanjut. Balas di sini.",
+      "send": "Hantar balasan"
+    },
+    "desk": {
+      "title": "Meja Sokongan",
+      "description": "Tiket daripada warga syarikat yang anda tadbir. Tugaskan, jawab, selesaikan dan tutup di sini.",
+      "empty": "Tiada tiket yang sepadan.",
+      "noCompanies": "Anda tidak mentadbir mana-mana syarikat dalam konteks syarikat semasa.",
+      "newCount": "Baharu",
+      "waitingCount": "Menunggu kami",
+      "countCapped": "{count}+",
+      "unassigned": "Belum ditugaskan",
+      "assignee": {
+        "me": "Ditugaskan kepada saya",
+        "none": "Belum ditugaskan"
+      }
+    },
+    "deskForm": {
+      "messageKind": "Jenis mesej",
+      "reply": "Balas kepada penulis",
+      "internalNote": "Nota dalaman (pasukan HR sahaja)",
+      "message": "Mesej",
+      "requestInfo": "Minta maklumat lanjut daripada penulis (Menunggu Maklum Balas Pengguna)",
+      "noteHint": "Nota dalaman dan failnya tidak pernah ditunjukkan kepada penulis.",
+      "send": "Hantar",
+      "manage": "Urus tiket",
+      "keepStatus": "Kekalkan: {status}",
+      "save": "Simpan",
+      "resolveTitle": "Selesaikan",
+      "resolveHint": "Penulis diminta untuk mengesahkan. Tanpa jawapan, tiket ditutup 7 hari selepas diselesaikan.",
+      "resolve": "Selesaikan tiket",
+      "close": "Tutup tiket",
+      "reopen": "Buka semula tiket",
+      "feedbackTitle": "Permintaan penambahbaikan",
+      "feedbackCopied": "Disalin ke papan Maklum Balas.",
+      "feedbackOpen": "Buka Maklum Balas",
+      "feedbackCopy": "Salin ke Maklum Balas",
+      "feedbackClosed": "Menu Maklum Balas dimatikan untuk organisasi anda."
+    },
+    "notifications": {
+      "deskNew": {
+        "title": "Tiket sokongan baharu",
+        "body": "{ticketNo} sedang menunggu di Meja Sokongan."
+      },
+      "deskReply": {
+        "title": "Balasan tiket sokongan",
+        "body": "Penulis membalas pada {ticketNo}."
+      },
+      "deskReopened": {
+        "title": "Tiket sokongan dibuka semula",
+        "body": "Penulis membuka semula {ticketNo}."
+      },
+      "replied": {
+        "title": "Balasan pada tiket sokongan anda",
+        "body": "Pasukan HR membalas pada {ticketNo}."
+      },
+      "infoRequested": {
+        "title": "Maklumat lanjut diperlukan",
+        "body": "Pasukan HR memerlukan maklumat lanjut tentang {ticketNo}."
+      },
+      "resolved": {
+        "title": "Tiket sokongan diselesaikan",
+        "body": "{ticketNo} telah diselesaikan. Sila sahkan."
+      },
+      "closed": {
+        "title": "Tiket sokongan ditutup",
+        "body": "{ticketNo} telah ditutup."
+      },
+      "reopened": {
+        "title": "Tiket sokongan dibuka semula",
+        "body": "Pasukan HR membuka semula {ticketNo}."
+      }
     }
   }
 }

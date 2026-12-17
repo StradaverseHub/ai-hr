@@ -1,5 +1,6 @@
 import type {PayrollComparisonDefinition} from '../lib/payroll-period-comparison';
 import type { TestingCatalogueAppliedResult } from '../lib/system-testing/updates';
+import type { SupportTicketCategory, SupportTicketPriority, SupportTicketStatus, SupportTicketMessageKind, SupportTicketEventKind } from '../lib/support-tickets/model';
 import type { InstructionDefinition, PublishedInstruction, ExecutionStatus } from '../lib/system-testing/model';
 import {PERSONNEL_EMPLOYMENT_TYPES,PERSONNEL_PAY_MODES,PERSONNEL_PAYMENT_TERMS,PERSONNEL_EPF_CITIZENSHIPS} from '../lib/personnel-choice-vocabulary';
 import type { PendingPayInputKind } from '../lib/pay-component-contract';
@@ -12324,3 +12325,50 @@ export const lifecyclePersonnelCompletionCustody=pgTable('lifecycle_personnel_co
  documentId:text('document_id').notNull(),caseRevision:integer('case_revision').notNull(),actorUserId:uuid('actor_user_id').references(()=>appUser.id),
  transactionId:completionXid8('transaction_id').notNull(),operation:text('operation').notNull(),beforeHash:text('before_hash').notNull(),afterHash:text('after_hash').notNull(),createdAt:timestamp('created_at',{withTimezone:true}).notNull().defaultNow(),
 },table=>[index('personnel_completion_custody_lookup').on(table.tenantId,table.caseId,table.documentId,table.caseRevision,table.transactionId),check('lifecycle_personnel_completion_custody_operation_check',sql`${table.operation} in ('save','submit','refresh','override','adopt')`)]);
+
+/** Board 773bab8f (migration 10110) — Support Tickets, stage 1. Read rules, grants and the guard trigger are in the
+ * migration; this declaration only types the columns. The counter table (support_ticket_counter) is owner only and has
+ * no application declaration. */
+export const supportTicket = pgTable('support_ticket', {
+ id:id(),tenantId:tenantId(),ticketNo:text('ticket_no'),companyId:uuid('company_id').notNull().references(()=>company.id),
+ reporterUserId:uuid('reporter_user_id').notNull().references(()=>appUser.id),reporterEmploymentId:uuid('reporter_employment_id').references(()=>employment.id),
+ affectedEmploymentId:uuid('affected_employment_id').references(()=>employment.id),
+ category:text('category').notNull().$type<SupportTicketCategory>(),priority:text('priority').notNull().default('normal').$type<SupportTicketPriority>(),
+ priorityRank:smallint('priority_rank').generatedAlwaysAs(sql`CASE priority WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'normal' THEN 2 ELSE 1 END`),
+ moduleCode:text('module_code').notNull(),page:text('page'),subject:text('subject').notNull(),description:text('description').notNull(),
+ status:text('status').notNull().default('draft').$type<SupportTicketStatus>(),
+ assigneeUserId:uuid('assignee_user_id').references(()=>appUser.id),assignedTeam:text('assigned_team'),
+ rootCause:text('root_cause'),correctiveAction:text('corrective_action'),resolutionSummary:text('resolution_summary'),
+ resolvedAt:timestamp('resolved_at',{withTimezone:true}),resolvedBy:uuid('resolved_by').references(()=>appUser.id),
+ closedAt:timestamp('closed_at',{withTimezone:true}),closedBy:uuid('closed_by').references(()=>appUser.id),closeReason:text('close_reason').$type<'confirmed'|'desk'|'auto'>(),
+ reopenCount:integer('reopen_count').notNull().default(0),feedbackRequestId:uuid('feedback_request_id').references(()=>feedbackRequest.id),
+ submittedAt:timestamp('submitted_at',{withTimezone:true}),createdAt:createdAt(),updatedAt:timestamp('updated_at',{withTimezone:true}).defaultNow().notNull(),
+},t=>[
+ unique('support_ticket_no_uq').on(t.tenantId,t.ticketNo),
+ index('support_ticket_writer_list').on(t.tenantId,t.reporterUserId,t.updatedAt,t.id),
+]);
+export const supportTicketMessage = pgTable('support_ticket_message', {
+ id:id(),tenantId:tenantId(),ticketId:uuid('ticket_id').notNull().references(()=>supportTicket.id),companyId:uuid('company_id').notNull(),
+ reporterUserId:uuid('reporter_user_id').notNull(),kind:text('kind').notNull().$type<SupportTicketMessageKind>(),
+ authorUserId:uuid('author_user_id').notNull().references(()=>appUser.id),body:text('body').notNull(),createdAt:createdAt(),
+},t=>[index('support_ticket_message_thread').on(t.ticketId,t.createdAt,t.id)]);
+export const supportTicketAttachment = pgTable('support_ticket_attachment', {
+ id:id(),tenantId:tenantId(),ticketId:uuid('ticket_id').notNull().references(()=>supportTicket.id),companyId:uuid('company_id').notNull(),
+ reporterUserId:uuid('reporter_user_id').notNull(),messageId:uuid('message_id').references(()=>supportTicketMessage.id),
+ messageKind:text('message_kind').notNull().$type<'submission'|SupportTicketMessageKind>(),fileName:text('file_name').notNull(),
+ contentType:text('content_type').notNull(),sizeBytes:integer('size_bytes').notNull(),content:bytea('content').notNull(),sha256:text('sha256').notNull(),
+ uploadedBy:uuid('uploaded_by').notNull().references(()=>appUser.id),createdAt:createdAt(),
+});
+export const supportTicketEvent = pgTable('support_ticket_event', {
+ id:id(),tenantId:tenantId(),ticketId:uuid('ticket_id').notNull().references(()=>supportTicket.id),companyId:uuid('company_id').notNull(),
+ reporterUserId:uuid('reporter_user_id').notNull(),kind:text('kind').notNull().$type<SupportTicketEventKind>(),
+ visibility:text('visibility').notNull().$type<'all'|'desk'>(),actorUserId:uuid('actor_user_id').references(()=>appUser.id),
+ fromStatus:text('from_status').$type<SupportTicketStatus>(),toStatus:text('to_status').$type<SupportTicketStatus>(),
+ detail:jsonb('detail').$type<Record<string,string|number|boolean|null>>().notNull().default({}),createdAt:timestamp('created_at',{withTimezone:true}).notNull().default(sql`clock_timestamp()`),
+},t=>[index('support_ticket_event_history').on(t.ticketId,t.createdAt,t.id)]);
+export const supportTicketUpload = pgTable('support_ticket_upload', {
+ id:id(),tenantId:tenantId(),uploaderUserId:uuid('uploader_user_id').notNull().references(()=>appUser.id),
+ ticketId:uuid('ticket_id').references(()=>supportTicket.id,{onDelete:'cascade'}),fileName:text('file_name').notNull(),
+ contentType:text('content_type').notNull(),sizeBytes:integer('size_bytes').notNull(),content:bytea('content').notNull(),sha256:text('sha256').notNull(),
+ createdAt:createdAt(),
+});

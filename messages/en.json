@@ -671,7 +671,11 @@
     "payrollExclusion": "Payroll Exclusion",
     "searchErrorId": "Search Error ID",
     "organisationNames": "Organisation names",
-    "leaveManagement": "Leave Management"
+    "leaveManagement": "Leave Management",
+    "supportTickets": "Support Tickets",
+    "myTickets": "My Tickets",
+    "submitTicket": "Submit a Ticket",
+    "supportDesk": "Support Desk"
   },
   "dashboard": {
     "viewAll": "View all"
@@ -14020,7 +14024,8 @@
         "batchInvitation": "Group-wide administrators only.",
         "duplicateLogins": "Group-wide administrators only. A merge combines login accounts only; Personnel Profiles and HR records never change.",
         "loginActivation": "Group-wide administrators only, for a person who has no login yet.",
-        "organisationNames": "Administrators can view the names. Only a full-group administrator can change them, because a name shows on every [[legalEntity.oneLower]]’s screens."
+        "organisationNames": "Administrators can view the names. Only a full-group administrator can change them, because a name shows on every [[legalEntity.oneLower]]’s screens.",
+        "supportTickets": "Every signed-in account can submit tickets and sees only its own tickets and drafts. Answering tickets is the Support Desk column: HR administrators, for the companies they administer."
       },
       "scopedTo": "Scoped to {company} and its sub-[[legalEntity.otherLower]]",
       "screen": {
@@ -14036,7 +14041,8 @@
         "importHistory": "Import History",
         "rewardsDataCentre": "Reward Desk Data Centre",
         "rewardsMatrices": "Reward Desk Matrices",
-        "leaveManagement": "Leave Management"
+        "leaveManagement": "Leave Management",
+        "supportDesk": "Answer support tickets"
       },
       "screenColumn": "Screen",
       "sectionFunctionAccess": "Function access",
@@ -54136,6 +54142,276 @@
       "forbidden": "Only a full-group system administrator can change these names.",
       "readOnly": "These names cannot be changed yet.",
       "unavailable": "The names could not be saved. Try again."
+    }
+  },
+  "supportTickets": {
+    "list": {
+      "title": "My Tickets",
+      "description": "Your requests for help to your HR team, and where each one stands.",
+      "submit": "Submit a ticket",
+      "empty": "You have no tickets yet."
+    },
+    "filters": {
+      "label": "Filter tickets",
+      "all": "All",
+      "apply": "Apply",
+      "clear": "Clear filters",
+      "submittedOn": "Submitted on",
+      "sort": "Sort by"
+    },
+    "sort": {
+      "updated": "Last updated",
+      "submitted": "Date submitted",
+      "priority": "Priority"
+    },
+    "fields": {
+      "ticketNo": "Ticket ID",
+      "subject": "Subject",
+      "description": "Description",
+      "company": "Company",
+      "category": "Category",
+      "module": "Module",
+      "priority": "Priority",
+      "status": "Status",
+      "assignee": "Assigned to",
+      "team": "Team",
+      "submittedAt": "Submitted",
+      "updatedAt": "Last updated",
+      "page": "Page",
+      "affectedEmployee": "Affected employee",
+      "reporter": "Submitted by",
+      "closedAt": "Closed",
+      "resolutionSummary": "Resolution summary",
+      "rootCause": "Root cause",
+      "correctiveAction": "Corrective action",
+      "resolvedAt": "Resolved"
+    },
+    "category": {
+      "system_error": "System error",
+      "function_not_working": "Function not working",
+      "access_permission": "Access and permission",
+      "payroll": "Payroll",
+      "attendance": "Attendance",
+      "leave": "Leave",
+      "employee_personnel": "Employee and personnel",
+      "data_information": "Data and information",
+      "how_to": "How-to question",
+      "enhancement": "Enhancement request",
+      "other": "Other"
+    },
+    "priority": {
+      "low": "Low",
+      "normal": "Normal",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "module": {
+      "employees": "Employees",
+      "organisation": "Organisation",
+      "leave": "Leave",
+      "attendance": "Attendance",
+      "claims": "Claims",
+      "payroll": "Payroll",
+      "performance": "Performance",
+      "rewards": "Rewards",
+      "recruitment": "Recruitment",
+      "lifecycle": "Onboarding and offboarding",
+      "approvals": "Approvals",
+      "self_service": "Self service",
+      "reports": "Reports",
+      "settings": "Settings",
+      "security": "Security and access",
+      "ai_centre": "AI Centre",
+      "other": "Other"
+    },
+    "status": {
+      "draft": "Draft",
+      "new": "New",
+      "open": "Open",
+      "assigned": "Assigned",
+      "in_progress": "In Progress",
+      "pending_user": "Pending User Response",
+      "pending_development": "Pending Development",
+      "resolved": "Resolved",
+      "closed": "Closed",
+      "reopened": "Reopened"
+    },
+    "closeReason": {
+      "confirmed": "confirmed by the writer",
+      "desk": "closed by the HR team",
+      "auto": "closed automatically after 7 days"
+    },
+    "event": {
+      "submitted": "Submitted",
+      "assigned": "Assignment changed",
+      "priority_changed": "Priority changed",
+      "status_changed": "Status changed",
+      "replied": "Reply added",
+      "note_added": "Internal note added",
+      "resolved": "Resolved",
+      "confirmed": "Resolution confirmed",
+      "reopened": "Reopened",
+      "closed": "Closed",
+      "auto_closed": "Closed automatically",
+      "copied_to_feedback": "Copied to Feedback"
+    },
+    "detail": {
+      "reopened": "Reopened {count, plural, one {# time} other {# times}}",
+      "conversation": "Conversation",
+      "noMessages": "No replies yet.",
+      "internalNote": "Internal note",
+      "writer": "Writer",
+      "desk": "HR team",
+      "history": "History",
+      "system": "System",
+      "statusMove": "{from} → {to}",
+      "deskOnly": "Desk only",
+      "closedNote": "This ticket is closed. To raise the issue again, submit a new ticket or ask the HR team to reopen this one."
+    },
+    "files": {
+      "title": "Attachments",
+      "add": "Attach files",
+      "remove": "Remove",
+      "uploading": "Uploading…",
+      "hint": "JPG, PNG, PDF, XLSX, DOCX or CSV, up to 10 MB each, five per message.",
+      "limit": "You can attach up to five files to one message.",
+      "attached": "Attached files"
+    },
+    "errors": {
+      "module": "Support Tickets is not switched on for your organisation.",
+      "signedIn": "Sign in to use Support Tickets.",
+      "notFound": "This ticket was not found, or you cannot open it.",
+      "invalid": "Check the choices on the form and try again.",
+      "subject": "Enter a subject of up to 200 characters.",
+      "description": "Describe the issue in up to 10,000 characters.",
+      "company": "Choose a company you belong to or administer.",
+      "employee": "No single employee with that Employee ID was found in this company.",
+      "status": "This ticket has changed since you opened it. Reload the page and try again.",
+      "permission": "You cannot make this change to the ticket.",
+      "files": "A file is no longer available. Attach it again.",
+      "fileType": "This file type is not accepted. Use JPG, PNG, PDF, XLSX, DOCX or CSV.",
+      "fileTooLarge": "This file is larger than 10 MB.",
+      "fileEmpty": "This file is empty.",
+      "fileName": "Rename the file and try again.",
+      "tooManyFiles": "Attach at most five files to one message.",
+      "tooManyStaged": "Too many files are waiting to be sent. Send or remove some first.",
+      "body": "Write a message of up to 10,000 characters.",
+      "resolution": "Enter a resolution summary. Each field can hold up to 4,000 characters.",
+      "assignee": "Choose an HR administrator of this company.",
+      "feedbackClosed": "The Feedback menu is switched off, so this cannot be copied.",
+      "notEnhancement": "Only an Enhancement Request can be copied to Feedback.",
+      "alreadyCopied": "This ticket has already been copied to Feedback.",
+      "uploadFailed": "The file could not be uploaded. Try again."
+    },
+    "form": {
+      "title": "Submit a Ticket",
+      "draftTitle": "Continue your draft",
+      "description": "Tell your HR team what you need help with. Only you and the HR administrators of the company can see the ticket.",
+      "required": "required",
+      "choose": "Choose…",
+      "pageHint": "For example: Leave › Apply",
+      "employeeHint": "Employee ID, if one person's record is affected",
+      "descriptionHint": "What did you do, what did you expect, and what happened instead?",
+      "afterSubmit": "After you submit, the subject and description cannot be changed. Add anything else as a reply.",
+      "submit": "Submit",
+      "saveDraft": "Save draft",
+      "deleteDraft": "Delete draft"
+    },
+    "toast": {
+      "draftSaved": "Draft saved.",
+      "submitted": "Ticket {ticketNo} submitted.",
+      "draftDeleted": "Draft deleted.",
+      "replied": "Reply sent.",
+      "confirmed": "Thank you. The ticket is closed.",
+      "reopened": "The ticket is reopened.",
+      "updated": "Ticket updated.",
+      "noted": "Internal note added.",
+      "resolved": "Ticket resolved. The writer is asked to confirm.",
+      "closed": "Ticket closed.",
+      "copied": "Copied to Feedback."
+    },
+    "confirm": {
+      "title": "Has your issue been resolved?",
+      "description": "Choose Yes to close the ticket, or No to reopen it with the same Ticket ID. If you do not answer, it closes automatically {days} days after it was resolved.",
+      "comment": "Comment",
+      "commentHint": "Optional: tell the HR team what is still not working.",
+      "yes": "Yes, close it",
+      "no": "No, reopen it"
+    },
+    "reply": {
+      "label": "Reply to the HR team",
+      "answerRequest": "The HR team asked for more information. Reply here.",
+      "send": "Send reply"
+    },
+    "desk": {
+      "title": "Support Desk",
+      "description": "Tickets from the people of the companies you administer. Assign, answer, resolve and close them here.",
+      "empty": "No tickets match.",
+      "noCompanies": "You do not administer any company in the current company context.",
+      "newCount": "New",
+      "waitingCount": "Waiting for us",
+      "countCapped": "{count}+",
+      "unassigned": "Unassigned",
+      "assignee": {
+        "me": "Assigned to me",
+        "none": "Unassigned"
+      }
+    },
+    "deskForm": {
+      "messageKind": "Message type",
+      "reply": "Reply to the writer",
+      "internalNote": "Internal note (HR team only)",
+      "message": "Message",
+      "requestInfo": "Ask the writer for more information (Pending User Response)",
+      "noteHint": "An internal note and its files are never shown to the writer.",
+      "send": "Send",
+      "manage": "Manage ticket",
+      "keepStatus": "Keep: {status}",
+      "save": "Save",
+      "resolveTitle": "Resolve",
+      "resolveHint": "The writer is asked to confirm. Without an answer, the ticket closes 7 days after it is resolved.",
+      "resolve": "Resolve ticket",
+      "close": "Close ticket",
+      "reopen": "Reopen ticket",
+      "feedbackTitle": "Enhancement request",
+      "feedbackCopied": "Copied to the Feedback board.",
+      "feedbackOpen": "Open Feedback",
+      "feedbackCopy": "Copy to Feedback",
+      "feedbackClosed": "The Feedback menu is switched off for your organisation."
+    },
+    "notifications": {
+      "deskNew": {
+        "title": "New support ticket",
+        "body": "{ticketNo} is waiting on the Support Desk."
+      },
+      "deskReply": {
+        "title": "Support ticket reply",
+        "body": "The writer replied on {ticketNo}."
+      },
+      "deskReopened": {
+        "title": "Support ticket reopened",
+        "body": "The writer reopened {ticketNo}."
+      },
+      "replied": {
+        "title": "Reply on your support ticket",
+        "body": "The HR team replied on {ticketNo}."
+      },
+      "infoRequested": {
+        "title": "More information needed",
+        "body": "The HR team needs more information on {ticketNo}."
+      },
+      "resolved": {
+        "title": "Support ticket resolved",
+        "body": "{ticketNo} is resolved. Please confirm."
+      },
+      "closed": {
+        "title": "Support ticket closed",
+        "body": "{ticketNo} is closed."
+      },
+      "reopened": {
+        "title": "Support ticket reopened",
+        "body": "The HR team reopened {ticketNo}."
+      }
     }
   }
 }
