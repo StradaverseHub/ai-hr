@@ -30,7 +30,7 @@ const closedRun = (): UnlockPreview => ({
   historyImport: false,
   permitted: true,
   adoptedByImport: false,
-  warnings: { paymentDisbursed: false, statutoryFiled: false },
+  warnings: { paymentDisbursed: false, statutoryFiled: false, statutoryFiledCount: 0, statutoryReportCount: 0 },
   reprocessRequired: 0,
 });
 
@@ -89,7 +89,7 @@ describe('0cb383b6 · Unlock confirmation shows the status change', () => {
   });
 
   it('keeps Closed → Processed when the change log will mark employees, and still states who is marked', async () => {
-    await show({ ...closedRun(), reprocessRequired: 3, warnings: { paymentDisbursed: true, statutoryFiled: true } });
+    await show({ ...closedRun(), reprocessRequired: 3, warnings: { paymentDisbursed: true, statutoryFiled: true, statutoryFiledCount: 2, statutoryReportCount: 2 } });
     expect(summaryRows().slice(-2)).toEqual([[LABEL.current, VALUE.closed], [LABEL.next, VALUE.processed]]);
     expect(screen.getByText(/will be marked Reprocess Required/)).toBeVisible();
     expect(screen.getByText(en.payroll.batch.unlockWarnPayment)).toBeVisible();
