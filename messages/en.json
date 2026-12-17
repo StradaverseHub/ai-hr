@@ -7329,6 +7329,8 @@
       "unlockScreenMarked": "{n, plural, one {# employee} other {# employees}} changed while this run was closed and will be marked Reprocess Required. Everyone else keeps their result.",
       "unlockScreenNoneMarked": "No recorded changes were made while this run was closed, so nobody will be marked Reprocess Required. Changes made before this release cannot be detected: use Reprocess for employees you know changed.",
       "unlockScreenNotUndone": "Unlocking does not undo these. Any amendment is filed separately, as today.",
+      "unlockSummaryCurrentStatus": "Current status",
+      "unlockSummaryNewStatus": "New status",
       "revertImportAction": "Revert"
     },
     "reports": {

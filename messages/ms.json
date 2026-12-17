@@ -8077,6 +8077,8 @@
       "unlockScreenMarked": "{n, plural, one {# pekerja} other {# pekerja}} berubah semasa larian ini ditutup dan akan ditandakan Perlu Diproses Semula. Orang lain mengekalkan keputusan mereka.",
       "unlockScreenNoneMarked": "Tiada perubahan direkodkan semasa larian ini ditutup, jadi tiada sesiapa akan ditandakan Perlu Diproses Semula. Perubahan sebelum keluaran ini tidak dapat dikesan: gunakan Proses Semula bagi pekerja yang anda tahu telah berubah.",
       "unlockScreenNotUndone": "Membuka kunci tidak membatalkan perkara ini. Sebarang pindaan difailkan secara berasingan, seperti sekarang.",
+      "unlockSummaryCurrentStatus": "Status semasa",
+      "unlockSummaryNewStatus": "Status baharu",
       "revertImportAction": "Kembalikan"
     },
     "transactions": {

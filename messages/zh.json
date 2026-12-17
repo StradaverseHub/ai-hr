@@ -8077,6 +8077,8 @@
       "unlockScreenMarked": "本批次关闭期间有 {n, plural, other {# 名员工}}发生变更，将被标记为“需要重新处理”。其他人保留原结果。",
       "unlockScreenNoneMarked": "本批次关闭期间没有记录到变更，因此不会有人被标记为“需要重新处理”。本版本之前的变更无法检测：请对您知道已变更的员工使用“重新处理”。",
       "unlockScreenNotUndone": "解锁不会撤销这些操作。任何修订仍需按现行方式单独申报。",
+      "unlockSummaryCurrentStatus": "当前状态",
+      "unlockSummaryNewStatus": "新状态",
       "revertImportAction": "撤销"
     },
     "transactions": {

@@ -8077,6 +8077,8 @@
       "unlockScreenMarked": "{n, plural, other {# nhân viên}} đã thay đổi khi kỳ lương này đóng và sẽ được đánh dấu Cần xử lý lại. Những người khác giữ nguyên kết quả.",
       "unlockScreenNoneMarked": "Không có thay đổi nào được ghi nhận khi kỳ lương này đóng, nên không ai bị đánh dấu Cần xử lý lại. Không thể phát hiện các thay đổi trước bản phát hành này: hãy dùng Xử lý lại cho nhân viên mà bạn biết đã thay đổi.",
       "unlockScreenNotUndone": "Mở khóa không hoàn tác những việc này. Mọi bản sửa đổi được nộp riêng như hiện nay.",
+      "unlockSummaryCurrentStatus": "Trạng thái hiện tại",
+      "unlockSummaryNewStatus": "Trạng thái mới",
       "revertImportAction": "Hoàn tác"
     },
     "transactions": {
