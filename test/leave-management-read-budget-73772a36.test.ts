@@ -143,10 +143,11 @@ describe('73772a36: Leave Management at group scale',()=>{
   // The tab stays where it was: the tab strip, every tab link and the panel's selection links keep it.
   // The tab strip renders on the server; its links are client islands carrying their props.
   expect(byTestId(group.result,'leave-management-tabs')).toHaveLength(1);
-  const links=leaves(group.result,n=>(n.props as Record<string,unknown>|undefined)?.role==='tab') as {id:string;href:string;'aria-selected':boolean}[];
+  // The snapshot drops boolean props (aria-selected), so the selected tab is read from its data-state.
+  const links=leaves(group.result,n=>(n.props as Record<string,unknown>|undefined)?.role==='tab') as {id:string;href:string;'data-state':string}[];
   const keys=links.map(l=>l.id.replace('leave-management-tab-',''));
   expect(keys).toEqual(['entitlement','taken','history','adjustments']);
-  expect(links.filter(l=>l['aria-selected']).map(l=>l.id)).toEqual(['leave-management-tab-history']);
+  expect(links.filter(l=>l['data-state']==='active').map(l=>l.id)).toEqual(['leave-management-tab-history']);
   links.forEach((l,i)=>{const url=new URL(l.href,'http://x');expect(url.pathname).toBe('/admin/leave-config/leave-management');expect(url.searchParams.get('emp')).toBe(s1);expect(url.searchParams.get('tab')).toBe(keys[i]);});
   expect(pickerOf(group.result).preserve).toEqual({tab:'history'});
   expect(byTestId(group.result,'leave-management-tabpanel')[0]['data-tab']).toBe('history');

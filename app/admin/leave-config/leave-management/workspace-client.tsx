@@ -94,6 +94,7 @@ export function WorkspaceTabs({ tabs, active, label }: { tabs: WorkspaceTab[]; a
             role="tab"
             id={`leave-management-tab-${tab.key}`}
             aria-selected={selected}
+            data-state={selected ? 'active' : 'inactive'}
             aria-controls="leave-management-tabpanel"
             scroll={false}
             onClick={() => { if (!selected) announceWorkspaceView(tab.viewKey); }}
