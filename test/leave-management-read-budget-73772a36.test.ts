@@ -50,7 +50,10 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 const BUDGETS={page:{transactions:2,statements:34},
  // faec69d3: the Leave Entitlement tab adds the overview (Employee Balances' row read, the year inputs and the leave
  // years, and the ineligible-type count) to the same snapshot. Measured on CI (run 50018265680): 63 for every persona.
- entitlement:{transactions:2,statements:63}};
+ entitlement:{transactions:2,statements:63},
+ // e69ea031: an open Details section adds one savepoint and up to three bounded record reads to that same snapshot
+ // (63 + savepoint + 3 reads + release = 68). First-measurement ceiling, confirmed on CI.
+ details:{transactions:2,statements:68}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
 let s1:string,s2:string,s3:string,outsider:string,p1:string,p2:string,g1:string,g2:string;
@@ -167,6 +170,23 @@ describe('73772a36: Leave Management at group scale',()=>{
   }
   noWider(runs[0],runs[2]);
   await databaseMs('entitlement group',runs[0].statements);
+ },300_000);
+
+ it('e69ea031: an open Details section reads its records in the same snapshot, within budget, for every persona',async()=>{
+  state.session=personaCtx('single');
+  const links=byTestId(await render({emp:s1,tab:'entitlement'}),'view-details');
+  expect(links.length,'the employee has an overview row with View details').toBeGreaterThan(0);
+  const type=new URL(String(links[0].href),'http://x').searchParams.get('type')!;
+  const runs=[] as Awaited<ReturnType<typeof measure>>[];
+  for(const persona of ['group','multi','single'] as const)runs.push(await measure('details',persona,{emp:s1,tab:'entitlement',type},'details'));
+  for(const run of runs){
+   const [section]=byTestId(run.result,'leave-entitlement-details');
+   expect(section,'the Details section renders').toBeTruthy();
+   expect(section['data-leave-type-id']).toBe(type);
+   expect(byTestId(run.result,'leave-details-records-error'),'the records read succeeded').toHaveLength(0);
+  }
+  noWider(runs[0],runs[2]);
+  await databaseMs('details group',runs[0].statements);
  },300_000);
 
  it('the header follows the assignment in force today and the detailed status',async()=>{

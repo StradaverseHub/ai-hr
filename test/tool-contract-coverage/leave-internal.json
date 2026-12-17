@@ -58,6 +58,7 @@
  "leaveInquiryBalancePairsTx",
  "leaveInquiryRecordsKeysetPageTx",
  "leaveInquiryRecordsPageTx",
+ "leaveManagementDetailRecordsTx",
  "leaveManagementHeaderTx",
  "leaveManagementYearInputsTx",
  "leaveStepDecisionSql",

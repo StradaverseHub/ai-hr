@@ -24,6 +24,7 @@ export function WorkspaceSwitchGuard({
   employeeId,
   viewKey,
   watchViews,
+  viewScope = 'tab',
   loadingLabel,
   children,
 }: {
@@ -32,6 +33,8 @@ export function WorkspaceSwitchGuard({
   viewKey: string;
   /** The header listens to employee changes only; the tab content to view changes as well. */
   watchViews: boolean;
+  /** e69ea031 — the view changes this guard answers to (see WorkspaceViewPendingDetail.scope). */
+  viewScope?: string;
   loadingLabel: string;
   children: ReactNode;
 }) {
@@ -49,8 +52,8 @@ export function WorkspaceSwitchGuard({
       if (id && id !== employeeId) setPending(true);
     };
     const onView = (event: Event) => {
-      const key = (event as CustomEvent<WorkspaceViewPendingDetail>).detail?.key;
-      if (key && key !== viewKey) setPending(true);
+      const detail = (event as CustomEvent<WorkspaceViewPendingDetail>).detail;
+      if (detail?.key && (detail.scope ?? 'tab') === viewScope && detail.key !== viewKey) setPending(true);
     };
     // Back/forward restores another page entirely; never leave the guard stuck on its loading state.
     const onPop = () => setPending(false);
@@ -62,7 +65,7 @@ export function WorkspaceSwitchGuard({
       window.removeEventListener(WORKSPACE_VIEW_PENDING_EVENT, onView);
       window.removeEventListener('popstate', onPop);
     };
-  }, [employeeId, viewKey, watchViews]);
+  }, [employeeId, viewKey, watchViews, viewScope]);
   if (pending) {
     return (
       <div role="status" aria-live="polite" aria-busy="true" data-testid="leave-management-switching" className="space-y-2 py-2">
@@ -76,8 +79,36 @@ export function WorkspaceSwitchGuard({
 }
 
 /** Tell the guards a change of view is on its way (the workspace's own controls: tab, leave year, leave type). */
-export function announceWorkspaceView(key: string) {
-  window.dispatchEvent(new CustomEvent<WorkspaceViewPendingDetail>(WORKSPACE_VIEW_PENDING_EVENT, { detail: { key } }));
+export function announceWorkspaceView(key: string, scope?: string) {
+  window.dispatchEvent(new CustomEvent<WorkspaceViewPendingDetail>(WORKSPACE_VIEW_PENDING_EVENT, { detail: scope ? { key, scope } : { key } }));
+}
+
+/**
+ * e69ea031 — a link that changes one view of the workspace (View details, Back to Overview): it tells that view's
+ * guard first, so the previous leave type's details are never on screen under the next one's heading.
+ */
+export function WorkspaceViewLink({
+  href,
+  viewKey,
+  scope,
+  className,
+  children,
+  ...rest
+}: {
+  href: string;
+  viewKey: string;
+  scope: string;
+  className?: string;
+  children: ReactNode;
+  'aria-label'?: string;
+  'aria-current'?: 'true';
+  'data-testid'?: string;
+}) {
+  return (
+    <Link href={href} className={className} onClick={() => announceWorkspaceView(viewKey, scope)} {...rest}>
+      {children}
+    </Link>
+  );
 }
 
 export type WorkspaceTab = { key: string; label: string; href: string; viewKey: string };

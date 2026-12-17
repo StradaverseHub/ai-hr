@@ -67,8 +67,12 @@ describe('faec69d3 Leave Entitlement Overview', () => {
     expect(['fullEntitlement', 'ytdEntitled', 'broughtForward', 'forfeitedBf', 'adjustment', 'taken', 'pending', 'available', 'overutilized'].map((c) => cell(tr, c).textContent))
       .toEqual(['14.00', '7.00', '2.00', '0.50', '0.00', '3.00', '1.00', '5.00', '0.00']);
     expect(screen.getByText('Figures as of 2026-06-15')).toBeTruthy();
-    expect(within(tr).getByTestId('view-details').textContent).toBe('View details');
-    expect(within(tr).getByTestId('view-details').getAttribute('data-as-of')).toBe('2026-06-15');
+    // e69ea031: View details opens the Details section on this tab, keeping employee, tab and panel search.
+    const view = within(tr).getByTestId('view-details');
+    expect(view.textContent).toBe('View details');
+    const href = new URL(view.getAttribute('href')!, 'http://x');
+    expect(Object.fromEntries(href.searchParams)).toEqual({ emp: EMP, tab: 'entitlement', pickerQ: 'fictional', type: AL });
+    expect(href.hash).toBe('#leave-entitlement-details');
   });
 
   it('prints a missing figure as an em dash with a hint, never as 0.00, and a real zero as 0.00', async () => {
@@ -121,7 +125,7 @@ describe('faec69d3 Leave Entitlement Overview', () => {
     expect(screen.getByText('Figures as at the end of the 2025 leave year')).toBeTruthy();
     const [tr] = screen.getAllByTestId('leave-entitlement-overview-row');
     expect(within(tr).getByTestId('leave-entitlement-overview-caption').textContent).toBe('Leave year 2025-04-01 – 2026-03-31');
-    expect(within(tr).getByTestId('view-details').getAttribute('data-as-of')).toBe('2026-03-31');
+    expect(new URL(within(tr).getByTestId('view-details').getAttribute('href')!, 'http://x').searchParams.get('leaveYear')).toBe('2025');
   });
 
   it('offers only the given years and changes the year keeping the employee, tab and panel search', async () => {

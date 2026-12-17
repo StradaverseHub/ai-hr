@@ -12,4 +12,9 @@ export const EMPLOYEE_PANEL_SELECT_EVENT = 'aihr:employee-panel-select';
 export type EmployeePanelSelectDetail = { id: string };
 /** The same contract for the workspace's own controls (tab, leave year, leave type): a change of view is pending. */
 export const WORKSPACE_VIEW_PENDING_EVENT = 'aihr:workspace-view-pending';
-export type WorkspaceViewPendingDetail = { key: string };
+export type WorkspaceViewPendingDetail = {
+  key: string;
+  /** e69ea031 — which guard the change is for: the tab's content (`'tab'`, the default) or the Details section below
+   *  the overview (`'details'`), so opening a leave type's details never hides the overview beside it. */
+  scope?: string;
+};

@@ -1,12 +1,11 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { Card } from '@/components/ui';
-import { EntitlementBreakdown } from '@/components/leave/EntitlementBreakdown';
 import { formatDays } from '@/lib/day-format';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
 import { isPoolBorrower, otherContributors, poolBadges } from '@/lib/shared-leave-balance';
 import type { LeaveEntitlementOverview, LeaveEntitlementOverviewRow } from './overview-data';
-import { LeaveYearSelect } from './workspace-client';
+import { LeaveYearSelect, WorkspaceViewLink } from './workspace-client';
 
 /**
  * faec69d3 — THE LEAVE ENTITLEMENT TAB: the Leave Year selector, then one row per leave type that applies to the
@@ -20,17 +19,21 @@ import { LeaveYearSelect } from './workspace-client';
  * its name how many days it used from the pool's balance, and the pool's row says how many were used as each
  * borrower. The days are counted once, in the pool's Available Balance, exactly as on Employee Balances.
  *
- * View details opens the existing read-only breakdown panel from the row's own breakdown (no second read).
+ * View details (e69ea031) opens the Details section below this table, on the same tab (`?type=`): the row is
+ * highlighted while its details are open. It replaced faec69d3's interim side panel.
  */
 export async function EntitlementOverview({
   overview,
   action,
   hidden,
+  selectedType = null,
 }: {
   overview: LeaveEntitlementOverview;
-  /** The workspace address and the parameters a year change keeps (employee, tab, panel search). */
+  /** The workspace address and the parameters a year change keeps (employee, tab, panel search, open leave type). */
   action: string;
   hidden: Record<string, string>;
+  /** e69ea031 — the leave type whose Details section is open below the table (highlighted here). */
+  selectedType?: string | null;
 }) {
   const t = await getTranslations('admin.leaveManagement');
   const tMy = await getTranslations('leave.myLeave');
@@ -65,6 +68,14 @@ export async function EntitlementOverview({
   const sticky = 'sticky left-0 z-10 bg-card';
   const availableCls = 'bg-muted/60 font-semibold';
   const viewKeyFor = Object.fromEntries(years.map((y) => [String(y), `entitlement|${y}`]));
+  /** e69ea031 — a row's View details address: this employee, tab, year and panel search, plus the leave type. */
+  const detailsHref = (typeId: string) => {
+    const qs = new URLSearchParams(hidden);
+    qs.delete('type');
+    if (selectedYear !== currentYear) qs.set('leaveYear', String(selectedYear));
+    qs.set('type', typeId);
+    return `${action}?${qs.toString()}#leave-entitlement-details`;
+  };
 
   return (
     <Card className="space-y-3 p-4" data-testid="leave-entitlement-overview" data-leave-year={selectedYear} data-as-of={overview.asOf}>
@@ -112,8 +123,15 @@ export async function EntitlementOverview({
               {rows.map((r) => {
                 const notes = captions(r);
                 return (
-                  <tr key={r.leaveTypeId} data-testid="leave-entitlement-overview-row" data-leave-type-id={r.leaveTypeId}>
-                    <td className={`px-3 py-2 align-top ${sticky}`}>
+                  <tr
+                    key={r.leaveTypeId}
+                    id={`leave-entitlement-row-${r.leaveTypeId}`}
+                    data-testid="leave-entitlement-overview-row"
+                    data-leave-type-id={r.leaveTypeId}
+                    data-selected={r.leaveTypeId === selectedType ? 'true' : undefined}
+                    className={r.leaveTypeId === selectedType ? 'bg-primary/10' : undefined}
+                  >
+                    <td className={`px-3 py-2 align-top ${sticky} ${r.leaveTypeId === selectedType ? 'bg-primary/10' : ''}`}>
                       <div className="font-medium text-foreground">{r.leaveType}</div>
                       {r.code && <div className="text-xs text-muted-foreground">{r.code}</div>}
                       {notes.length > 0 && (
@@ -138,18 +156,17 @@ export async function EntitlementOverview({
                     </td>
                     <td className={tdNum} data-col="overutilized">{figure(r.overutilized)}</td>
                     <td className="px-3 py-2">
-                      {r.breakdown ? (
-                        <EntitlementBreakdown
-                          data={r.breakdown}
-                          summary={{ available: r.available }}
-                          visual={r.visual}
-                          asOf={r.asOf}
-                          action="/leave/employee-balances"
-                          hiddenParams={{ emp: overview.employmentId }}
-                          triggerLabel={t('viewDetails')}
-                          hrExplanation={r.hrExplanation}
-                          triggerClassName="whitespace-nowrap rounded-md border border-input bg-background px-2 py-1 text-xs font-medium text-foreground hover:bg-muted dark:hover:bg-muted/40"
-                        />
+                      {r.breakdown && r.cycleStart ? (
+                        <WorkspaceViewLink
+                          href={detailsHref(r.leaveTypeId)}
+                          viewKey={`${selectedYear}|${r.leaveTypeId}`}
+                          scope="details"
+                          data-testid="view-details"
+                          aria-current={r.leaveTypeId === selectedType ? 'true' : undefined}
+                          className="whitespace-nowrap rounded-md border border-input bg-background px-2 py-1 text-xs font-medium text-foreground hover:bg-muted dark:hover:bg-muted/40"
+                        >
+                          {t('viewDetails')}
+                        </WorkspaceViewLink>
                       ) : (
                         <span title={missing} className="text-muted-foreground">—</span>
                       )}

@@ -18,8 +18,9 @@ import {
   type LeaveManagementHeader,
 } from '@/packs/leave/service';
 import { WorkspaceSwitchGuard, WorkspaceTabs, type WorkspaceTab } from './workspace-client';
-import { leaveEntitlementOverviewTx, type LeaveEntitlementOverview } from './overview-data';
+import { leaveEntitlementDetailsTx, leaveEntitlementOverviewTx, type LeaveEntitlementDetails, type LeaveEntitlementOverview } from './overview-data';
 import { EntitlementOverview } from './entitlement-overview';
+import { EntitlementDetails } from './entitlement-details';
 
 /** One collapse state for this screen alone (r369): folding the list here says nothing about Employee Balances. */
 const PANEL_COOKIE = 'leave-management-panel';
@@ -69,19 +70,25 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
   let picker: LeaveInquiryPickerPage;
   let profile: LeaveManagementHeader | null;
   let overview: LeaveEntitlementOverview | null;
+  let details: LeaveEntitlementDetails | null;
+  // e69ea031 — `?type=`: the leave type whose Details section is open under the overview.
+  const rawType = typeof sp.type === 'string' && sp.type ? sp.type : undefined;
   // faec69d3 — `?leaveYear=`: the Leave Entitlement tab's year (narrowed to the offered years by My Leave's rule).
   const rawYear = typeof sp.leaveYear === 'string' ? sp.leaveYear : undefined;
   try {
     // Only `emp` reaches the inquiry query: the workspace has no date, type or paging filters of its own.
     const query = parseInquiryQuery({ emp: sp.emp }, 'balances');
-    const frame = await leaveInquirySnapshot(session, scopeIds, query, async (tx, scope) => ({
-      picker: await readLeaveInquiryPickerTx(tx, session, scope.companyIds, leaveInquiryPickerInput(sp, scope.selected?.employmentId, { extended: true }), locale),
-      profile: scope.selected ? await leaveManagementHeaderTx(tx, session, scope, query, today) : null,
-      overview: scope.selected && tab === 'entitlement' ? await leaveEntitlementOverviewTx(tx, session, scope, query, { today, rawYear, locale }) : null,
-    }));
+    const frame = await leaveInquirySnapshot(session, scopeIds, query, async (tx, scope) => {
+      const picker = await readLeaveInquiryPickerTx(tx, session, scope.companyIds, leaveInquiryPickerInput(sp, scope.selected?.employmentId, { extended: true }), locale);
+      const profile = scope.selected ? await leaveManagementHeaderTx(tx, session, scope, query, today) : null;
+      const overview = scope.selected && tab === 'entitlement' ? await leaveEntitlementOverviewTx(tx, session, scope, query, { today, rawYear, locale }) : null;
+      const details = overview ? await leaveEntitlementDetailsTx(tx, session, scope, query, overview, rawType) : null;
+      return { picker, profile, overview, details };
+    });
     picker = frame.picker;
     profile = frame.profile;
     overview = frame.overview;
+    details = frame.details;
   } catch (error) {
     if (!(error instanceof InquiryQueryError)) throw error;
     // An `?emp=` outside the administrator's companies (or malformed) is refused, never shown.
@@ -114,6 +121,16 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
   const yearHidden: Record<string, string> = Object.fromEntries(pickerParams);
   if (profile) yearHidden.emp = profile.employmentId;
   yearHidden.tab = 'entitlement';
+  // A change of year keeps the open leave type; the page closes it (with a note) if it does not apply that year.
+  if (details?.open) yearHidden.type = details.row.leaveTypeId;
+  /** The workspace address for this year, without (Back) or with (Retry) the open leave type. */
+  const yearAddress = (withType: boolean) => {
+    const qs = new URLSearchParams(yearHidden);
+    qs.delete('type');
+    if (overview && overview.selectedYear !== overview.currentYear) qs.set('leaveYear', String(overview.selectedYear));
+    if (withType && details?.open) qs.set('type', details.row.leaveTypeId);
+    return `${ROUTE}?${qs.toString()}`;
+  };
   const tabs: WorkspaceTab[] = TABS.map((key) => ({ key, label: t(TAB_LABEL[key]), href: hrefFor(key), viewKey: key }));
 
   const panelCookies = await cookies();
@@ -183,7 +200,33 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
             <div role="tabpanel" id="leave-management-tabpanel" aria-labelledby={`leave-management-tab-${tab}`} data-testid="leave-management-tabpanel" data-tab={tab}>
               <WorkspaceSwitchGuard employeeId={profile.employmentId} viewKey={overview ? `${tab}|${overview.selectedYear}` : tab} watchViews loadingLabel={t('loading')}>
                 {tab === 'entitlement' ? (
-                  overview && <EntitlementOverview overview={overview} action={ROUTE} hidden={yearHidden} />
+                  overview && (
+                    <div className="space-y-3">
+                      {details && !details.open && (
+                        <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground" data-testid="leave-details-closed-note">
+                          {t('details.closedNote', { year: overview.selectedYear })}
+                        </p>
+                      )}
+                      <EntitlementOverview overview={overview} action={ROUTE} hidden={yearHidden} selectedType={details?.open ? details.row.leaveTypeId : null} />
+                      {details?.open && (
+                        <WorkspaceSwitchGuard
+                          employeeId={profile.employmentId}
+                          viewKey={`${overview.selectedYear}|${details.row.leaveTypeId}`}
+                          watchViews
+                          viewScope="details"
+                          loadingLabel={t('details.loading')}
+                        >
+                          <EntitlementDetails
+                            details={details}
+                            employmentId={profile.employmentId}
+                            year={overview.selectedYear}
+                            backHref={`${yearAddress(false)}#leave-entitlement-row-${details.row.leaveTypeId}`}
+                            retryHref={`${yearAddress(true)}#leave-entitlement-details`}
+                          />
+                        </WorkspaceSwitchGuard>
+                      )}
+                    </div>
+                  )
                 ) : (
                 <TabPlaceholder tab={tab} employmentId={profile.employmentId} t={{
                   taken: t('takenPlaceholder'), history: t('historyPlaceholder'), openRecords: t('openRecords'),

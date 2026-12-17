@@ -3,7 +3,13 @@ import { leaveBalancesTx } from '@/core/read';
 import { leaveYearCycleBack, offeredLeaveYears, resolveSelectedLeaveYear } from '@/core/my-leave';
 import type { InquiryQuery } from '@/lib/leave-inquiry-query';
 import { balanceStoryTypeId } from '@/lib/shared-leave-balance';
-import { leaveManagementYearInputsTx, verifiedInquirySelectionTx, type LeaveInquiryContext } from '@/packs/leave/service';
+import {
+  leaveManagementDetailRecordsTx,
+  leaveManagementYearInputsTx,
+  verifiedInquirySelectionTx,
+  type LeaveInquiryContext,
+  type LeaveManagementDetailRecords,
+} from '@/packs/leave/service';
 import { employeeBalanceRows, type EmployeeBalanceRow } from '@/app/leave/employee-balances/rows';
 
 /** One overview row: Employee Balances' own row, plus the date its figures stand at. */
@@ -105,4 +111,46 @@ export async function leaveEntitlementOverviewTx(
   ).length;
 
   return { employmentId, currentYear, selectedYear, years, asOf, rows, ineligibleWithDays };
+}
+
+export type LeaveEntitlementDetails =
+  /** `?type=` names a leave type that has no row this year (or none at all): the section closes, with a note. */
+  | { open: false; closedNote: boolean }
+  | {
+      open: true;
+      row: LeaveEntitlementOverviewRow;
+      /** The records behind the figures; null when their read failed (that section shows an error with Retry). */
+      records: LeaveManagementDetailRecords | null;
+    };
+
+/**
+ * e69ea031 — THE DETAILS SECTION for one overview row (`?type=<leaveTypeId>`). Every figure is the overview row's own
+ * (its breakdown, derivation and HR explanation: no second breakdown read); the one supporting read adds who and when
+ * behind the adjustments, the applications behind Leave Taken and the entitlement table's effective date.
+ *
+ * The supporting read runs in a SAVEPOINT of the page's snapshot (leaveManagementDetailRecordsTx), so if it fails
+ * only its sections say so (with Retry) while the overview and the figures stay on screen.
+ *
+ * A `?type=` that is not a row of this year's overview (another year's type, an ineligible type, a malformed value)
+ * opens nothing: the section closes with a short note, never a figure for a type that does not apply.
+ */
+export async function leaveEntitlementDetailsTx(
+  tx: Tx,
+  ctx: SessionContext,
+  scope: LeaveInquiryContext,
+  query: InquiryQuery,
+  overview: LeaveEntitlementOverview,
+  rawType: string | undefined,
+): Promise<LeaveEntitlementDetails | null> {
+  if (!rawType) return null;
+  const row = overview.rows.find((r) => r.leaveTypeId === rawType && r.breakdown != null && r.cycleStart != null);
+  if (!row) return { open: false, closedNote: true };
+  const records = await leaveManagementDetailRecordsTx(tx, ctx, scope, query, {
+    leaveTypeId: row.leaveTypeId,
+    storyTypeId: row.breakdown!.leaveTypeId,
+    cycleStart: row.cycleStart!,
+    asOf: row.asOf,
+    tableName: row.breakdown!.derivation?.entitlement.tableName ?? row.entitlementTemplateName,
+  });
+  return { open: true, row, records };
 }

@@ -442,8 +442,9 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Shared date arithmetic (lib/completed-years.ts), re-exported by the facade. Not a Leave function.',names:['completedYearsAt','serviceYearsAt']},
  {reason:'Composition variants of the Leave Management workspace (board 73772a36): they read inside the Leave Inquiry snapshot '
   +'the page already holds, for the one employee that snapshot admitted, so no tool call can run them on their own. '
-  +'leaveManagementYearInputsTx (board faec69d3) reads the Leave Year selector\'s inputs the same way.',
-  names:['leaveManagementHeaderTx','leaveManagementYearInputsTx','verifiedInquirySelectionTx']},
+  +'leaveManagementYearInputsTx (board faec69d3) reads the Leave Year selector\'s inputs the same way, and '
+  +'leaveManagementDetailRecordsTx (board e69ea031) the records behind one overview row.',
+  names:['leaveManagementDetailRecordsTx','leaveManagementHeaderTx','leaveManagementYearInputsTx','verifiedInquirySelectionTx']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});
