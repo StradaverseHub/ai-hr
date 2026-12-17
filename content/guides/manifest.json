@@ -205,6 +205,13 @@
       "order": 28
     },
     {
+      "slug": "support-tickets",
+      "title": "Support Tickets: Asking Your HR Team for Help with AI-HR",
+      "audience": "all",
+      "category": "me",
+      "order": 118
+    },
+    {
       "slug": "admin-ai-loops",
       "title": "Admin Guide: AI Centre Loops",
       "audience": "hr_admin",

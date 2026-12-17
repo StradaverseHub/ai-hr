@@ -1,0 +1,103 @@
+# Support Tickets: a tenant-side help desk, internal notes the writer never reads (board 773bab8f stage 1)
+
+Date: 17 December 2026. Status: built on branch `claude/ticket-desk-773bab8f` for review. Migration:
+`10110_support_tickets` (journal index 13510). Not installed. The approved plan on board item 773bab8f (revision 2)
+and the owner's decisions of 17 December 2026 are the requirement. This record grants no deployment authority.
+
+## Context
+
+The reporter asked for a ticket loop inside AI-HR: anyone who uses the system raises a ticket (category, priority,
+module, page, description, files), follows it, answers questions, and confirms the fix; a support desk assigns,
+answers, writes internal notes, resolves and closes. Stage 2 (reports, SLA timers, configurable categories and
+numbering) is separate.
+
+Three owner decisions of 17 December 2026 shape it:
+
+1. **The desk is each customer's own HR administrators.** No operator console desk, no `app.operator_support_*`
+   function, and no operator read of ticket content or files. A ticket never leaves its tenant.
+2. **Not billable.** The module is a catalogue row only; no price, seat or meter.
+3. **Module switch only.** `support_tickets` is off by default and switched per customer like any other module; no
+   setting row. The two `packs/catalog.ts` entries (the `MODULE_CATALOG` row and the reserved
+   `LEGACY_MODULE_ENV_GATES` name) are the approved catalogue change, recorded in the restricted-upgrade
+   `leafAdditions`.
+
+## Decisions
+
+1. **Actors.** A *writer* is any signed-in account (every role; Function Access column "My Tickets", guard
+   `scopedSession`). The *desk* is an HR administrator (`hr_admin` or `super_admin`) for the ticket's company
+   (Function Access column "Answer support tickets", guard `scopedAdmin`). The plan's two permission names map onto
+   these columns: `support.ticket.submit` is the first, `support.ticket.answer` the second. Function Access is
+   derived from the guards repository-wide (`lib/permissions.ts` `canReach`), so neither is a separately grantable
+   key in stage 1; making answer authority grantable per role needs the read rules below to read that grant too, and
+   is left for a later decision rather than built half-way.
+2. **Rows and visibility (migration 10110, row security on, application role).**
+   - `support_ticket`: the writer reads their own tickets and drafts; the desk reads the *submitted* tickets of the
+     companies it administers. A draft is its writer's alone.
+   - `support_ticket_message`: replies are read by the writer and the desk; internal notes by the desk only.
+   - `support_ticket_attachment`: a file on an internal note is read by the desk only; the rest like their message.
+   - `support_ticket_event`: history rows marked `desk` (an internal note added, a copy to Feedback) are the desk's only.
+   - `support_ticket_upload`: a person's staged files, theirs alone, cleared after a day if never sent.
+   - `support_ticket_counter`: owner only, written by the guard trigger.
+   Every rule reads the administration scope once per statement,
+   `company_id = ANY ((SELECT app.admin_company_ids())::uuid[])` (ADR 0181), and no rule calls a function with a
+   column of the row. The application code never names `app.admin_company_ids()`; desk commands take the desk's
+   companies from the page (`scopedAdmin`) and the rule re-checks them. The writer's read
+   (`readSupportTicket(..., { view: 'writer' })`) also leaves out internal notes, their files and desk-only history,
+   and the writer's screens drop them once more (`components/support-tickets/ticket-views.tsx`), so a page can never
+   draw them even for a writer who also administers the company.
+3. **Append-only.** The application role has SELECT and INSERT only on messages, attachments and history: a reply,
+   a note, a file and a history row are never edited or removed. Only a draft can be deleted, by its writer.
+4. **The original stays the original.** `app.support_ticket_guard()` (BEFORE INSERT OR UPDATE, every writer,
+   the owner included) refuses any change to the Ticket ID, submitted time, company, category, module, page,
+   affected employee, subject or description once submitted, and any change of writer or identity ever. More
+   information arrives as a reply.
+5. **Ticket ID.** `TKT-YYYY-NNNNNN`, per tenant and per Malaysian calendar year of submission, allocated in the
+   submitting transaction by the guard under the counter row's lock (`INSERT … ON CONFLICT DO UPDATE … RETURNING`),
+   so concurrent submits never share or skip a number. Drafts have no number. A reopened ticket keeps its number.
+6. **Nine statuses after Draft.** New, Open, Assigned, In Progress, Pending User Response, Pending Development,
+   Resolved, Closed, Reopened. The guard enforces the machine: any active status moves to another active status or
+   to Resolved (desk); Resolved moves to Closed or Reopened; Closed moves to Reopened (desk). The writer has exactly
+   two moves of their own: answering a Pending User Response (back to Open) and confirming a Resolved ticket
+   (Yes closes it with reason `confirmed`; No reopens it with the same Ticket ID). Those two moves can change the
+   status only, never the desk's fields.
+7. **Auto-close.** A ticket Resolved for 7 days without an answer closes with reason `auto` in the nightly pass
+   (`scripts/review-sweep.ts`, job key `review.sweep`, whose job-run record now carries `supportTicketsAutoClosed`
+   and `supportTicketUploadsCleared`), through the owner connection in bounded batches. It writes a history row
+   with no actor and a `support-ticket.closed` event, so the writer is told. No new cron line or job kind.
+8. **Files.** Admitted by content, never by name or declared type (`lib/support-tickets/files.ts`): PNG, JPEG, PDF,
+   XLSX and DOCX by signature (the two Office types by their ZIP entries), CSV only when it is text without NUL
+   bytes; 10 MB a file, 5 a message (the database checks the signatures again and counts the files under an
+   advisory lock). Files are stored in the database (bytea), like feedback attachments. A download is
+   `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` and a
+   sandboxing CSP, never shown inline, and appends a `support-ticket.attachment-downloaded` event (the audit row).
+   A link the reader's rules do not admit answers 404, the same as a missing file. There is no malware scanning in
+   the codebase; content admission and download-only headers are the stage 1 protection.
+9. **Notifications.** Each command appends its domain event in the same transaction; eight registry recipes turn
+   them into notices: new ticket, writer replied and writer reopened go to the desk (the HR administrators of the
+   ticket's company); desk replied, more information requested, resolved, closed and reopened by the desk go to the
+   writer. Events never carry the subject, description or message text, only the Ticket ID. Stage 1 delivers them in
+   the app only (no email category), see Consequences.
+10. **Copy to Feedback.** An Enhancement Request can be copied by the desk to a Feedback item (category
+    enhancement), once, and only while the customer's Feedback menu is on. The link is kept on the ticket.
+11. **Reads.** Lists are keyset pages with capped counts (`listCountCap`), one company-array parameter, and the
+    desk's New and Waiting counters are bounded the same way. Every page and action has a read budget.
+
+## Consequences
+
+- An HR administrator is both a writer (their own tickets) and the desk (their companies' tickets). A ticket raised
+  by an HR administrator about their own company is visible to every HR administrator of that company, themselves
+  included; there is no "desk-only for others" split.
+- A customer whose HR team wants a ticket answered by the AI-HR operator still needs the existing Feedback route:
+  operators cannot read tickets by design.
+- Email delivery of ticket notices is not wired in stage 1 (in-app notices only). Adding an email category is a
+  registry change plus the category's consent defaults, and is left for the owner to schedule.
+- Answer authority follows the HR administrator role and company scope. If customers ask to give answering to a
+  non-administrator role, the read rules and the page guard change together.
+
+## Evidence
+
+`test/support-tickets-db.test.ts` (isolation as the application role across tenants, companies, writers and
+internal notes; numbering race; status machine; confirm and reopen; auto-close; append-only; immutable original;
+attachment admission in the database), `test/support-tickets-files.test.ts` (content sniffing and download headers),
+`test/support-tickets-10110-policy-timing.test.ts` (the read rules at 71-company scale), the read-budget tests and
+the rendered journeys in `test/support-tickets-journeys.dom.test.tsx`.

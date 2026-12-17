@@ -164,6 +164,9 @@ export const RECRUITMENT_ROW: ChildItem = modulePackById('recruitment')!.navLink
 // (/admin/leave) in the Administration group (group-gated adminOnly, no per-row flag — unchanged).
 // The `group` tag is the pack's placement declaration; position WITHIN the group stays this file's
 // concern.
+// Board 773bab8f — Support Tickets: one collapsible row (My Tickets, Submit a Ticket, and the Support Desk for HR
+// administrators), mounted from the pack's descriptor and gated by the `support_tickets` entitlement (MODULE_OF_HREF).
+const SUPPORT_TICKETS_ROW: CollapsibleGroupItem = {collapsible: true, ...modulePackById('support_tickets')!.navNodes!.find((n) => n.group === 'main')!};
 const LEAVE_LINKS = modulePackById('leave')!.navLinks!;
 const LEAVE_ABSENCE_ROW: CollapsibleGroupItem = {collapsible:true, ...modulePackById('leave')!.navNodes!.find((n) => n.group === 'main')!};
 // a00c4f64 — "Team Leave Tracker", the Leave Calendar's own screen after it left the Dashboard. It goes
@@ -220,6 +223,8 @@ export const MODULE_OF_HREF: ReadonlyMap<string, string> = new Map([
   ...(modulePackById('payroll')!.navLinks ?? []).map((l) => [l.href, 'payroll'] as const),
   ...(modulePackById('performance')!.navLinks ?? []).map((l) => [l.href, 'performance'] as const),
   ...(modulePackById('recruitment')!.navLinks ?? []).map((l) => [l.href, 'recruitment'] as const),
+  // Board 773bab8f — Support Tickets (sellable, default off): every row of the pack's node.
+  ...(modulePackById('support_tickets')!.navNodes ?? []).flatMap((n) => n.children.map((c) => [c.href, 'support_tickets'] as const)),
   // deec1691 — the ONE hand-written entry, and it has to be: `system_explorer` is a catalog module
   // with no pack (it owns no tables and contributes no service of its own), so there is no descriptor
   // to derive it from. The drift risk the comment above warns about is closed a different way here —
@@ -387,6 +392,7 @@ export const GROUPS: Group[] = [
       CLAIMS_ROW,
       LIFECYCLE_ROW,
       { href: '/feedback', labelKey: 'feedback', icon: MessageSquareText },
+      SUPPORT_TICKETS_ROW,
       // ADR-0082 slice 4 — sits beside Knowledge Base because they answer the same shape of question,
       // one from documents and one from the employee's own records. Module-gated via MODULE_OF_HREF
       // above; a user without a grant sees the row and is told who to ask, which is a better dead end
