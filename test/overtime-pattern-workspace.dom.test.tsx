@@ -41,8 +41,8 @@ const posted=()=>JSON.parse((document.querySelector('input[name="overtimeDraft"]
 beforeEach(()=>{cleanup();__resetUnsavedGuards();vi.clearAllMocks();mocks.preview.mockResolvedValue(readyPreview());mocks.save.mockResolvedValue({ok:true,value:{patternId,versionId,revision:8}});mocks.assign.mockResolvedValue({ok:true,value:{assignmentId:'assignment'}});mocks.choices.mockResolvedValue({ok:true,value:setup});});
 
 const gradeA='00000000-0000-4000-8000-0000000000c1',gradeB='00000000-0000-4000-8000-0000000000c2',earning='00000000-0000-4000-8000-0000000000e1';
-const dayEarning='00000000-0000-4000-8000-0000000000e2';
-const richSetup:OvertimePatternSetup={...setup,earningItems:[{id:earning,label:'Overtime Pay'}],payItems:[{id:earning,label:'OT15 · Overtime 1.5',unit:'hours',appliedCompanyIds:null},{id:dayEarning,label:'OTD · Overtime by day',unit:'days',appliedCompanyIds:[companyId]}],choices:{...setup.choices,dayType:[{id:'workday',label:'Workday'}],gradeId:[{id:gradeA,label:'Executive'},{id:gradeB,label:'Non-Executive'}]}};
+const dayEarning='00000000-0000-4000-8000-0000000000e2',noRateEarning='00000000-0000-4000-8000-0000000000e3',allowanceEarning='00000000-0000-4000-8000-0000000000e4';
+const richSetup:OvertimePatternSetup={...setup,earningItems:[{id:earning,label:'Overtime Pay'}],payItems:[{id:earning,label:'OT15 · Overtime 1.5',pricedBy:'hours',overtimeCategory:true,appliedCompanyIds:null},{id:dayEarning,label:'OTD · Overtime by day',pricedBy:'days',overtimeCategory:true,appliedCompanyIds:[companyId]},{id:noRateEarning,label:'OVERTIME · Overtime',pricedBy:null,overtimeCategory:true,appliedCompanyIds:null},{id:allowanceEarning,label:'ALW · Hourly allowance',pricedBy:'hours',overtimeCategory:false,appliedCompanyIds:null}],choices:{...setup.choices,dayType:[{id:'workday',label:'Workday'}],gradeId:[{id:gradeA,label:'Executive'},{id:gradeB,label:'Non-Executive'}]}};
 const futureDate='2099-12-01';
 function readyPreview(overrides:Record<string,unknown>={}) {return {ok:true,value:{asOf:todayInKualaLumpur(),matched:{count:2,capped:false},unmatched:{count:5,capped:false},scheduleGroup:{employees:{count:0,capped:false},groups:[]},conflicts:[],mayOverlap:[],rows:[{employmentId:employeeId,employeeCode:'SYNTH-01',name:'Fictional Employee',companyId,companyName:'Fictional Company',gradeName:'Executive',employmentType:'permanent'}],nextCursor:null,issues:[],ready:true,...overrides}};}
 function draftDetail(planned:unknown=null) {const item=detail();item.versions[0]={...item.versions[0],definition:{...pattern,rates:[]},plannedEligibility:planned};return item;}
@@ -75,7 +75,7 @@ describe('Overtime Pattern editor (board 4197534a)',()=>{
   expect(input.draft).toMatchObject({code:'OT001',name:'Standard Overtime',companyIds:[],plannedEligibility:{v:1,criteria:{},employmentIds:[],priority:100,from:null}});
   expect(input.draft.settings.rows).toHaveLength(1);
  });
- it('shows a starting template as one editable minute range and offers only Pay Items that price the chosen unit (948d1662)',()=>{
+ it('shows a starting template as one editable minute range and offers every Overtime Pay Item whatever the unit (948d1662, b6acf424)',()=>{
   wrap(<OvertimeWorkspace detail={null} setup={richSetup} starterKey="ot20" newPatternCompany={single}/>);
   const table=words.settingsTable,row=(key:keyof typeof table.aria,n:number)=>screen.getByLabelText(table.aria[key].replace('{row}',String(n)));
   expect(screen.getByRole('heading',{name:table.title})).toBeVisible();
@@ -84,14 +84,25 @@ describe('Overtime Pattern editor (board 4197534a)',()=>{
   for(const removed of ['OT Rate','PH rate','Hourly rate','Paid in Payroll as'])expect(screen.queryByText(removed)).toBeNull();
   expect(row('from',1)).toHaveValue('0');expect(row('unit',1)).toHaveValue('');
   fireEvent.change(row('unit',1),{target:{value:'hours'}});
+  // b6acf424: chosen by Payroll Category, never by unit; each option says how Payroll prices it.
   const hourOptions=within(row('payItem',1) as HTMLElement).getAllByRole('option').map(option=>option.textContent);
-  expect(hourOptions).toContain('OT15 · Overtime 1.5');expect(hourOptions).not.toContain('OTD · Overtime by day');
+  expect(hourOptions).toEqual([table.choosePayItem,'OT15 · Overtime 1.5 (per hour)','OTD · Overtime by day (per day)','OVERTIME · Overtime (no rate set)']);
   fireEvent.change(row('payItem',1),{target:{value:earning}});
-  // A unit the chosen item cannot price clears it; the day-priced item is offered instead, with Hours in one day.
+  // A unit change keeps the chosen item and says how it is converted.
   fireEvent.change(row('unit',1),{target:{value:'days'}});
-  expect(row('payItem',1)).toHaveValue('');
-  expect(within(row('payItem',1) as HTMLElement).getAllByRole('option').map(option=>option.textContent)).toContain('OTD · Overtime by day');
+  expect(row('payItem',1)).toHaveValue(earning);
   expect(screen.getByText(table.dayHours)).toBeVisible();
+  expect(screen.getByText(table.rowNotice.convertNeedsDayHours.replace('{item}','OT15 · Overtime 1.5').replace('{unit}',table.units.hours))).toBeInTheDocument();
+  fireEvent.change(screen.getByPlaceholderText('8'),{target:{value:'8'}});
+  expect(screen.getByText('Posted to OT15 · Overtime 1.5 as hours: 1 day = 8 hours.')).toBeInTheDocument();
+  fireEvent.change(row('unit',1),{target:{value:'hours'}});fireEvent.change(row('payItem',1),{target:{value:dayEarning}});
+  expect(screen.getByText('Posted to OTD · Overtime by day as days: 8 hours = 1 day.')).toBeInTheDocument();
+  fireEvent.change(screen.getByPlaceholderText('8'),{target:{value:''}});
+  expect(screen.getByText(table.problems.dayHours)).toBeInTheDocument();
+  // An item with no rate can be chosen but is flagged.
+  fireEvent.change(row('payItem',1),{target:{value:noRateEarning}});
+  expect(screen.getByText(table.rowNotice.noRate.replace('{item}','OVERTIME · Overtime'))).toBeInTheDocument();
+  fireEvent.change(row('unit',1),{target:{value:'days'}});
   fireEvent.change(row('to',1),{target:{value:'59'}});
   fireEvent.click(screen.getByRole('button',{name:table.addRow}));
   expect(row('from',2)).toHaveValue('60');expect(row('to',2)).toHaveValue('');
@@ -99,6 +110,29 @@ describe('Overtime Pattern editor (board 4197534a)',()=>{
   const draft=posted();
   expect(draft.settings.rows[1]).toEqual({from:'60',to:'',rounding:'none',roundTo:'',unit:'',earningItemId:'',remark:'Paid in hours'});
   expect(screen.getByText(table.problems.dayHours)).toBeInTheDocument();
+ });
+ it('keeps a saved Pay Item outside the Overtime category, flagged (b6acf424)',()=>{
+  const item=detail();
+  item.versions[0]={...item.versions[0],definition:{...pattern,rates:[{id:'ot_ranges',name:'Overtime Settings',description:'',priority:0,when:{id:'ot_ranges_all',type:'constant',value:true},timeBand:null,accumulation:'day',tierMode:'whole',tiers:[
+   {id:'ot_ranges_0',from:'0',to:null,payment:{method:'quantity',unit:'hours'},mapping:{earningItemId:allowanceEarning,currency:'MYR'}},
+  ]}]}};
+  wrap(<OvertimeWorkspace detail={item} version={item.versions[0]} setup={richSetup}/>);
+  const select=screen.getByLabelText(words.settingsTable.aria.payItem.replace('{row}','1'));
+  expect(select).toHaveValue(allowanceEarning);
+  expect(within(select as HTMLElement).getByRole('option',{name:'ALW · Hourly allowance (per hour) (not in the Overtime category)'})).toBeInTheDocument();
+ });
+ it('leaves Round To blank and disabled with No Rounding, clears a typed interval and saves none (b6acf424)',()=>{
+  wrap(<OvertimeWorkspace detail={null} setup={richSetup} starterKey="ot20" newPatternCompany={single}/>);
+  const table=words.settingsTable,row=(key:keyof typeof table.aria)=>screen.getByLabelText(table.aria[key].replace('{row}','1'));
+  expect(row('roundTo')).toBeDisabled();expect(row('roundTo')).toHaveValue('');expect(row('roundTo')).not.toHaveAttribute('placeholder');
+  fireEvent.change(row('rounding'),{target:{value:'up'}});
+  expect(row('roundTo')).toBeEnabled();
+  expect(screen.getByText(table.problems.roundTo)).toBeInTheDocument();
+  fireEvent.change(row('roundTo'),{target:{value:'15'}});
+  expect(posted().settings.rows[0]).toMatchObject({rounding:'up',roundTo:'15'});
+  fireEvent.change(row('rounding'),{target:{value:'none'}});
+  expect(row('roundTo')).toBeDisabled();expect(row('roundTo')).toHaveValue('');
+  expect(posted().settings.rows[0]).toMatchObject({rounding:'none',roundTo:''});
  });
  it('previews how one day of overtime is posted: range, rounded minutes, quantity and Pay Item (948d1662)',async()=>{
   const item=detail();

@@ -32395,11 +32395,11 @@
       "optional": "Pilihan",
       "remove": "Buang",
       "addRow": "+ Tambah baris",
-      "dayHours": "Jam dalam sehari (hanya apabila julat menggunakan Hari)",
+      "dayHours": "Jam dalam sehari (apabila julat menggunakan Hari atau Item Gaji dibayar mengikut hari)",
       "hoursInADay": "jam",
       "dayHoursHelp": "Hari = minit dibundarkan ÷ (jam ini × 60). Sistem tidak sekali-kali memilih nombor ini untuk anda.",
       "moneyFromPayItem": "Jumlah wang datang daripada tetapan setiap Item Gaji dalam Gaji (contohnya kadar sejam atau sehari). Jadual ini hanya menentukan berapa banyak masa dipos, dan dalam unit apa.",
-      "noPayItems": "Belum ada Item Gaji kerja lebih masa aktif yang membayar mengikut jam atau hari untuk [[legalEntity.otherLower]] ini. Sediakan satu dalam Gaji > Item Gaji dahulu.",
+      "noPayItems": "Belum ada Item Gaji aktif dengan Kategori Gaji Kerja Lebih Masa untuk [[legalEntity.otherLower]] ini. Sediakan satu dalam Gaji > Item Gaji dahulu.",
       "problems": {
         "rowsRequired": "Tambah sekurang-kurangnya satu julat.",
         "whole": "Dari, Hingga dan Bundarkan kepada ialah nombor bulat minit.",
@@ -32410,7 +32410,7 @@
         "roundTo": "Masukkan Bundarkan kepada lebih daripada 0 minit bagi julat yang dibundarkan.",
         "unit": "Pilih Tukar unit bagi setiap julat.",
         "earningItem": "Pilih Item Gaji bagi setiap julat.",
-        "dayHours": "Masukkan jam dalam sehari (lebih daripada 0 dan paling banyak 24) apabila julat menggunakan Hari.",
+        "dayHours": "Masukkan jam dalam sehari (lebih daripada 0 dan paling banyak 24) apabila julat menggunakan Hari atau dipos ke Item Gaji yang dibayar mengikut hari.",
         "remark": "Catatan paling banyak 500 aksara."
       },
       "custom": "Tetapan tersimpan ini menggunakan pilihan yang tidak dapat ditunjukkan oleh jadual (contohnya formula, amaun tetap, jalur masa atau had). Ia dikekalkan tepat seperti disimpan dan ditunjukkan secara baca sahaja.",
@@ -32430,7 +32430,21 @@
         "payItem": "Item Gaji",
         "nothingPosted": "Tiada yang dipos",
         "unavailablePayItem": "Item Gaji tersimpan (tidak lagi ditawarkan)",
-        "noPayItem": "Tiada Item Gaji dipilih"
+        "noPayItem": "Tiada Item Gaji dipilih",
+        "postedAs": "Dipos ke Item Gaji sebagai"
+      },
+      "payItemOption": "{item} ({pricing})",
+      "pricedBy": {
+        "hours": "sejam",
+        "days": "sehari",
+        "none": "tiada kadar ditetapkan"
+      },
+      "notOvertimeCategory": "{item} (bukan dalam kategori Kerja Lebih Masa)",
+      "rowNotice": {
+        "noRate": "{item} tiada kadar sejam atau sehari, jadi Gaji tidak dapat mengira kerja lebih masa ini. Tetapkan kadarnya dalam Gaji > Item Gaji, atau pilih Item Gaji lain.",
+        "convertToHours": "Dipos ke {item} sebagai jam: 1 hari = {hours} jam.",
+        "convertToDays": "Dipos ke {item} sebagai hari: {hours} jam = 1 hari.",
+        "convertNeedsDayHours": "Dipos ke {item} sebagai {unit}, ditukar dengan jam dalam sehari. Masukkan di bawah."
       }
     },
     "eligibilityStep": {
