@@ -19,7 +19,7 @@ vi.mock('@/lib/scope',()=>({scopedAdmin:async()=>({s:{userId:'viewer'},scopeIds:
 vi.mock('@/packs/payroll/service',()=>({readIndividualImportJob:m.readJob,readIndividualImportSummary:m.summary}));
 vi.mock('../app/payroll/transactions/individual/imports/[attemptId]/result-rows',()=>({IndividualImportRows:()=>null}));
 vi.mock('../app/payroll/transactions/individual/imports/batches/[jobId]/batch-controls',()=>({ImportBatchControls:()=>null}));
-vi.mock('../app/payroll/transactions/import-excel/individual-actions',()=>({revertIndividualImportAction:vi.fn()}));
+vi.mock('../app/payroll/transactions/import-excel/individual-actions',()=>({revertIndividualImportAction:vi.fn(),cancelIndividualImportAction:vi.fn()}));
 
 import ImportBatchPage from '../app/payroll/transactions/individual/imports/batches/[jobId]/page';
 

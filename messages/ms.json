@@ -11629,7 +11629,8 @@
         "failed": "Gagal",
         "stopped": "Terhenti",
         "reverting": "Sedang dibatalkan",
-        "reverted": "Dibatalkan"
+        "reverted": "Dibatalkan",
+        "cancelled": "Dibatalkan"
       },
       "open": "Import Excel",
       "log": "Log import",
@@ -11698,7 +11699,8 @@
         "confirmed": "Import disahkan",
         "reverted": "Import dibatalkan",
         "revert-refused": "Pembatalan ditolak",
-        "stopped": "Import terhenti"
+        "stopped": "Import terhenti",
+        "cancelled": "Henti diminta"
       },
       "inputType": "Jenis input",
       "inputTypeName": "{type, select, amount {Amaun} qty {Kuantiti} hours {Jam} days {Hari} units {Unit} minutes {Minit} other {{type}}}",
@@ -11730,7 +11732,35 @@
       "template": "Muat turun templat",
       "templateMonthly": "Jumlah Sekali Gus: satu baris dengan jumlah untuk bulan itu.",
       "templateDaily": "Hari demi hari: satu baris bagi setiap tarikh, masing-masing dengan Tarikh Berkuat Kuasa sendiri. Setiap baris menjadi transaksi tersendiri.",
-      "oldDailyFiles": "Fail yang telah disediakan dengan templat Hari demi Hari masih boleh dimuat naik dan diproses seperti sebelum ini."
+      "oldDailyFiles": "Fail yang telah disediakan dengan templat Hari demi Hari masih boleh dimuat naik dan diproses seperti sebelum ini.",
+      "waitingToStart": "Menunggu untuk bermula",
+      "queueWait": "Menunggu untuk bermula selama {wait}. Import dijalankan satu demi satu; import ini bermula apabila kelompok sebelumnya selesai.",
+      "waited": "menunggu {wait}",
+      "took": "mengambil masa {time}",
+      "durationHours": "{hours} j {minutes} min",
+      "durationMinutes": "{minutes} min {seconds} s",
+      "durationSeconds": "{seconds} s",
+      "confirmedAt": "Disahkan pada",
+      "importStartedAt": "Import bermula pada",
+      "stopRequestedAt": "Henti diminta pada",
+      "cancelledAt": "Dibatalkan pada",
+      "notImportedRows": "Tidak diimport",
+      "notImported": "Tidak diimport",
+      "cancelled": "Dihentikan oleh pengguna",
+      "cancelledNotice": "Import ini telah dibatalkan. {written} baris telah diimport dan kekal dalam gaji; baki baris tidak diimport. Batal Import membuang baris yang telah diimport.",
+      "stopUnavailable": "Import ini sudah selesai, jadi ia tidak boleh dihentikan lagi.",
+      "stopImport": "Hentikan import",
+      "stopTitle": "Hentikan import ini?",
+      "stopConfirm": "Hentikan import ini? Baris yang telah diimport kekal dalam gaji. Baris yang belum diimport tidak akan diimport.",
+      "keepImporting": "Teruskan import",
+      "stopping": "Sedang menghentikan… Baris yang telah diimport kekal dalam gaji; tiada lagi baris akan diimport.",
+      "rowFilter": "Tunjuk baris",
+      "rowFilters": {
+        "all": "Semua ({count})",
+        "imported": "Diimport ({count})",
+        "failed": "Gagal ({count})",
+        "not_imported": "Tidak diimport ({count})"
+      }
     },
     "kwspValidation": {
       "title": "Amaran pengesahan",

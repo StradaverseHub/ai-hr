@@ -737,6 +737,9 @@ export const APPROVED_UPGRADE_TAIL=[
  // selection_mode (NOT NULL DEFAULT 'criteria', so every existing rule reads 'criteria'; COMBINED_RELEASE_DEFAULT_COLUMNS)
  // and a unique (id, tenant_id) index, and the new entitlement_eligibility_member table holds a named rule's employees.
  {idx:13440,when:1795495010040,tag:'10040_entitlement_selection_members'},
+ // 17 Dec 2026 (board 3da1419c stage 1, 10100) — Individual import stage timing and Stop Import: six nullable columns on
+ // payroll_individual_import_job, the ready -> confirmed time trigger and the creator's bounded stop-request definer.
+ {idx:13500,when:1795495010100,tag:'10100_individual_import_stop_timing'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -850,6 +853,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10020_leave_type_cycle_from_company':'fe3f9387a288a8c3342bf99a09cc92895b8d3f327d1a9650019cf47512f83acb',
  '10030_leave_type_category':'bfa8ee06a741ff7fb711a3c8178d7606e0dcf5eaf6ccb3533bbf966ee9274c45',
  '10040_entitlement_selection_members':'ef3a70803279a552a415c1c0b92c65412ada829ee47d5d83f925a8e641aabf4f',
+ '10100_individual_import_stop_timing':'1440a23988345e1e7ddf7eccc9c0e831f217a71b6b592d143883ce7649d8043e',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1327,6 +1331,9 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * may hold a value there. migrateApprovedUpgrade proves each column present and null on every row once its
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
+ // 3da1419c: an Individual import batch's stage times, stop request and timing record; NULL (not recorded) on every existing batch.
+ {tag:'10100_individual_import_stop_timing',table:'payroll_individual_import_job',
+  columns:['confirmed_at','import_started_at','cancel_requested_at','cancel_requested_by','cancelled_at','metrics']},
  // 6b7f4edf rev 2: an Excel bank file's bytes and media type; NULL on every generated file that predates 9560 (text content).
  {tag:'9560_bank_payment_export_bytes',table:'bank_payment_export',columns:['content_bytes','content_type']},
  // 5932fc04: an entry's IR / ER case projection; NULL (no case on the list: the earlier marks apply) on every entry
