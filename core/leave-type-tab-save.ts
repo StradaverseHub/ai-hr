@@ -33,6 +33,8 @@ import { leaveType } from '../db/schema';
 import { setLeaveTypeRules, updateLeaveType } from './admin';
 import { setLeaveTypeDefaultTemplate } from './entitlement-template';
 import { saveLeaveApprovalRules, type LeaveRuleBasis } from './leave-approval-rules';
+import { assertNoEntitlementTableOverlapTx } from './entitlement-selection';
+import { todayInKualaLumpur } from '../lib/hr-date';
 
 /** The most cards one tab holds is tab 4's nine; the bound refuses a hand-made request, it never trims one. */
 export const LEAVE_TYPE_TAB_MAX_CARDS = 16;
@@ -70,7 +72,12 @@ const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export async function saveLeaveTypeTab(
   ctx: SessionContext,
-  p: { leaveTypeId: string; commands: LeaveTypeTabCommand[] },
+  p: {
+    leaveTypeId: string;
+    commands: LeaveTypeTabCommand[];
+    /** 16282297 — which tab's Save this is. 'entitlement' adds the entitlement table overlap guard below. */
+    tab?: string;
+  },
 ): Promise<LeaveTypeTabOutcome> {
   const leaveTypeId = String(p?.leaveTypeId ?? '');
   if (!UUID.test(leaveTypeId)) throw new LeaveTypeTabError('invalid', 'Choose a leave type.');
@@ -125,6 +132,16 @@ export async function saveLeaveTypeTab(
           });
         } catch (error) {
           failures.push({ index, error });
+        }
+      }
+      // 16282297 — THE ENTITLEMENT TAB'S SAVE RUNS THE SAME OVERLAP CHECK the selection save runs, after its cards and
+      // inside the same transaction, so it reads what would be committed (the default table choice included: the
+      // default is never a conflict). An employee inside two of this type's tables refuses the whole tab, by name.
+      if (failures.length === 0 && p.tab === 'entitlement') {
+        try {
+          await assertNoEntitlementTableOverlapTx(tx, { leaveTypeId, asOf: todayInKualaLumpur() });
+        } catch (error) {
+          failures.push({ index: -1, error });
         }
       }
       if (failures.length > 0) throw new TabRolledBack('A card was refused; nothing on the tab is saved.');

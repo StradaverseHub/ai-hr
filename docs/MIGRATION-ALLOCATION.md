@@ -1,3 +1,23 @@
+# Entitlement tables own their selection (board 16282297 phase A), 17 December 2026
+
+Reserve `10040_entitlement_selection_members`, journal index `13440`, timestamp `1795495010040`, SQL SHA-256
+`ef3a70803279a552a415c1c0b92c65412ada829ee47d5d83f925a8e641aabf4f`. Five-digit numbering (index = number + 3400,
+timestamp = 1795495000000 + number). Built on main `9fef8addf5`, whose journal ends at
+`10000_movement_check_replace_history` (index `13400`). Competing reservations, named so admission can recheck them:
+`10010` (another session), and BOARD 3's block `10020`–`10060`, of which `10020` and `10030` belong to two other BOARD 3
+builders and `10040` is this one. Index `13420` and `13430` are left unused by this entry; a lower number that arrives
+after this one is applied would be silently skipped, so `10010`, `10020` and `10030` must reach every installation
+before `10040`, or be renumbered above it. Applies as the restricted owner.
+
+Adds `entitlement_eligibility_rule.selection_mode` (`'criteria'` | `'named'`, NOT NULL DEFAULT `'criteria'`, so every
+existing rule is backfilled to `'criteria'` by the default), a unique index on `(id, tenant_id)` for the composite
+foreign key, and the new table `entitlement_eligibility_member` (tenant_id, rule_id → the rule VERSION, employment_id;
+composite foreign keys with ON DELETE CASCADE; unique (rule_id, employment_id); index (tenant_id, employment_id)) with
+grants copied from the sibling and RLS (tenant read; admin write), not FORCED because its siblings are not. Writers
+reviewed: only `core/entitlement-selection.ts` writes the member table; rule writers are unchanged apart from
+`updateEligibilityRule` refusing named rules. Timing evidence: `test/entitlement-selection-10040-policy-timing.test.ts`
+(registered in `test/read-cost-ratchets/policy-rewrite-evidence.json`).
+
 # Movement import: remove all existing Movement events before import (board 0fa3eb53 step 1), 16 December 2026
 
 Reserve `10000_movement_check_replace_history`, journal index `13400`, timestamp `1795495010000`, SQL SHA-256

@@ -1,0 +1,203 @@
+/** ADR 0181 read budgets for board 16282297 phase A (docs/architecture/FUTURE-BUILD-CONTRACT.md "Database read cost";
+ * docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3): the four server actions of
+ * app/admin/leave/entitlements/templates/selection-actions.ts —
+ *  - searchEntitlementSelectionAction (one page of the Select Eligible Employees panel, with its counts);
+ *  - saveEntitlementSelectionAction (Save Selection, and the recalculation job it queues);
+ *  - listEntitlementTableEmployeesAction (View list);
+ *  - checkLeaveTypeCodeAction (the set-up flow's code check).
+ *
+ * On the fictional 71-company group fixture at 5,000 employments (test/helpers/ai-centre-scale-fixture.ts), each action
+ * is called as the browser calls it (real modules; session and translations mocked at the Next.js edge only) for the
+ * group administrator, the administrator granted all 71 companies one by one, and a company-scoped administrator, and
+ * its statements and transactions are counted with observeStatements. It proves:
+ *  - budget: no measurement exceeds BUDGETS (transactions, statements). Budgets only go down; raising one needs an ADR
+ *    note (ADR 0181 or ADR-0057);
+ *  - no per-company or per-row loop: the panel over 71 companies costs no more statements than over one, and a save of
+ *    about 1,500 named employees costs no more than a save of ten;
+ *  - the answers are right: the page counts the administrator's own active employees (an owner count), a save names
+ *    exactly the employees picked, a company-scoped administrator cannot change a table naming employees of other
+ *    companies, and the code check names the leave type that holds the code.
+ * Every measurement is printed as one `SEL16282297_BUDGET {json}` line. All names are invented. */
+import {randomUUID} from 'node:crypto';
+import {and,eq,isNull,sql} from 'drizzle-orm';
+import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
+
+const state=vi.hoisted(()=>({session:undefined as unknown}));
+vi.mock('next/headers',()=>({
+ headers:async()=>new Headers({'x-pathname':'/admin/leave-config/types'}),
+ cookies:async()=>({get:()=>undefined,getAll:()=>[],has:()=>false}),
+}));
+vi.mock('next-intl/server',()=>{
+ const translator=(namespace?:string)=>{
+  const t=(key:string,values?:Record<string,unknown>)=>`${namespace?namespace+'.':''}${key}${values?JSON.stringify(values):''}`;
+  return Object.assign(t,{rich:t,markup:t,raw:(key:string)=>key,has:()=>true});
+ };
+ return {getLocale:async()=>'en',getTranslations:async(arg?:string|{namespace?:string})=>translator(typeof arg==='string'?arg:arg?.namespace)};
+});
+vi.mock('next/cache',async importOriginal=>({...await importOriginal<typeof import('next/cache')>(),revalidatePath:vi.fn(),revalidateTag:vi.fn()}));
+vi.mock('next/navigation',async importOriginal=>({...await importOriginal<typeof import('next/navigation')>(),
+ redirect:vi.fn((url:string)=>{throw Object.assign(new Error(`NEXT_REDIRECT ${url}`),{digest:`NEXT_REDIRECT;replace;${url}`});})}));
+vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof import('../lib/session')>(),
+ getSession:async()=>state.session,getBrowserCommandSession:async()=>state.session}));
+
+import type {SessionContext} from '../db/client';
+import * as schema from '../db/schema';
+import {
+ checkLeaveTypeCodeAction,
+ listEntitlementTableEmployeesAction,
+ saveEntitlementSelectionAction,
+ searchEntitlementSelectionAction,
+} from '../app/admin/leave/entitlements/templates/selection-actions';
+import {createEntitlementTemplate} from '../core/entitlement-template';
+import {todayInKualaLumpur} from '../lib/hr-date';
+import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
+import {observeStatements} from './helpers/statement-observer';
+
+type Key='searchEntitlementSelectionAction'|'saveEntitlementSelectionAction'|'listEntitlementTableEmployeesAction'|'checkLeaveTypeCodeAction';
+/** Recorded budgets: the largest (transactions, statements) over every persona below. Budgets only go down; raising
+ * one needs an ADR note. First values are the ceilings this change was built to; the measured values from the CI runner
+ * are printed (SEL16282297_BUDGET) and recorded here once measured. Save is two transactions: the save, and the
+ * recalculation job it queues afterwards. */
+const BUDGETS:Record<Key,{transactions:number;statements:number}>={
+ searchEntitlementSelectionAction:{transactions:1,statements:8},
+ saveEntitlementSelectionAction:{transactions:2,statements:45},
+ listEntitlementTableEmployeesAction:{transactions:1,statements:8},
+ checkLeaveTypeCodeAction:{transactions:1,statements:4},
+};
+type Persona='group'|'multi'|'single';
+const PERSONAS:Persona[]=['group','multi','single'];
+const TODAY=todayInKualaLumpur();
+let b:Base,fixture:ScaleFixture,leaveType:{id:string;code:string;name:string};
+const tables={byCriteria:'',byName:''};
+let restCompanies:string[]=[];
+const measured:Record<string,{transactions:number;statements:number}>={};
+
+beforeAll(async()=>{
+ await migrateTestDb();await resetDb();b=await seedBase();
+ fixture=await buildScaleFixture(b,{employments:5000,events:200});
+ const [lt]=await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:`B${randomUUID().slice(0,6).toUpperCase()}`,name:'Fictional Budget Leave',paid:true,counting:'calendar_days'})
+  .returning({id:schema.leaveType.id,code:schema.leaveType.code,name:schema.leaveType.name});
+ leaveType=lt;
+ const bands=[{fromYears:0,toYears:null,days:14}];
+ tables.byCriteria=(await createEntitlementTemplate(adminCtx(b),{leaveTypeId:lt.id,name:'First thirty companies',serviceBands:bands,validFrom:'2026-01-01'})).lineageId;
+ tables.byName=(await createEntitlementTemplate(adminCtx(b),{leaveTypeId:lt.id,name:'Chosen by name',serviceBands:bands,validFrom:'2026-01-01'})).lineageId;
+ const id=randomUUID();
+ await owner.db.insert(schema.entitlementEligibilityRule).values({id,tenantId:b.tenantId,lineageId:id,name:'First thirty companies',templateLineageId:tables.byCriteria,
+  criteria:{companyIds:fixture.companyIds.slice(0,30)},validFrom:'2026-01-01'});
+ restCompanies=fixture.companyIds.slice(30);
+ await owner.client.unsafe('analyze public.employment, public.person, public.company, public.entitlement_eligibility_rule');
+},600_000);
+afterAll(async()=>{console.log('SEL16282297_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
+
+const personaCtx=(persona:Persona):SessionContext=>({...fixture.personas[persona]});
+async function measure<T>(key:Key,label:string,persona:Persona,work:()=>Promise<T>){
+ state.session=personaCtx(persona);
+ const observed=await observeStatements(work);
+ const row={key,label,persona,transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms)};
+ console.log('SEL16282297_BUDGET '+JSON.stringify(row));
+ measured[`${key}|${label}|${persona}`]={transactions:row.transactions,statements:row.statements};
+ expect(row.transactions,`${key} ${label} ${persona} transactions`).toBeGreaterThan(0);
+ expect(row.transactions,`${key} ${label} ${persona} transactions`).toBeLessThanOrEqual(BUDGETS[key].transactions);
+ expect(row.statements,`${key} ${label} ${persona} statements`).toBeLessThanOrEqual(BUDGETS[key].statements);
+ return {...observed,row};
+}
+async function activeIn(companyIds:readonly string[]|null):Promise<number>{
+ const [{n}]=Array.from(await owner.db.execute<{n:number}>(sql`select count(*)::int as n from employment where tenant_id = ${b.tenantId}::uuid
+  and hired_on <= ${TODAY}::date and (terminated_on is null or terminated_on >= ${TODAY}::date)
+  ${companyIds?sql`and company_id = any(${`{${companyIds.join(',')}}`}::uuid[])`:sql``}`));
+ return n;
+}
+const ok=<T,>(r:{ok:true;value:T}|{ok:false;error:string}):T=>{
+ if(!r.ok)throw new Error(`expected ok, got ${r.error}`);
+ return r.value;
+};
+
+describe('16282297 selection actions at group scale (71 companies, 5,000 employments)',()=>{
+ it('Save Selection names exactly the employees picked, in the same statements for ten as for 1,500, and refuses an administrator of one company',async()=>{
+  const ten=fixture.activeEmploymentIds.filter((_,i)=>i%7===0).slice(0,10);
+  const restIds=new Set((await owner.db.select({id:schema.employment.id,companyId:schema.employment.companyId}).from(schema.employment)
+   .where(eq(schema.employment.tenantId,b.tenantId))).filter(r=>restCompanies.includes(r.companyId)).map(r=>r.id));
+  const tenRest=fixture.activeEmploymentIds.filter(id=>restIds.has(id)).slice(0,10);
+  expect(tenRest).toHaveLength(10);
+  expect(ten.length).toBe(10);
+  const small=await measure('saveEntitlementSelectionAction','ten named','group',()=>saveEntitlementSelectionAction({templateLineageId:tables.byName,mode:'named',
+   ops:[{kind:'clear'},{kind:'add',employmentIds:tenRest}]}));
+  expect(ok(small.result).memberCount).toBe(10);
+  const expectedLarge=await activeIn(restCompanies);
+  expect(expectedLarge,'non-vacuous').toBeGreaterThan(1000);
+  const large=await measure('saveEntitlementSelectionAction','every active employee of 41 companies','group',()=>saveEntitlementSelectionAction({templateLineageId:tables.byName,mode:'named',
+   ops:[{kind:'clear'},{kind:'addFiltered',filter:{criteria:{companyIds:restCompanies}}}]}));
+  expect(ok(large.result).memberCount).toBe(expectedLarge);
+  expect(large.row.statements,'a larger selection costs no more statements').toBeLessThanOrEqual(small.row.statements);
+  const multi=await measure('saveEntitlementSelectionAction','the same, granted every company','multi',()=>saveEntitlementSelectionAction({templateLineageId:tables.byName,mode:'named',
+   ops:[{kind:'clear'},{kind:'addFiltered',filter:{criteria:{companyIds:restCompanies}}}]}));
+  expect(ok(multi.result).memberCount).toBe(expectedLarge);
+  // A company-scoped administrator sees only their company; the table names employees of 41 others.
+  const single=await measure('saveEntitlementSelectionAction','a table naming other companies','single',()=>saveEntitlementSelectionAction({templateLineageId:tables.byName,mode:'named',
+   ops:[{kind:'clear'},{kind:'addFiltered',filter:{criteria:{companyIds:[fixture.singleCompanyId]}}}]}));
+  expect(single.result).toMatchObject({ok:false,error:'admin.entitlementSelection.errorOutOfScope'});
+  const [rule]=await owner.db.select({id:schema.entitlementEligibilityRule.id}).from(schema.entitlementEligibilityRule)
+   .where(and(eq(schema.entitlementEligibilityRule.templateLineageId,tables.byName),isNull(schema.entitlementEligibilityRule.validTo)));
+  const [{n}]=Array.from(await owner.db.execute<{n:number}>(sql`select count(*)::int as n from entitlement_eligibility_member where rule_id = ${rule.id}::uuid`));
+  expect(n,'the refused save changed nothing').toBe(expectedLarge);
+  // Overlapping the criteria table is refused, naming the conflict, and nothing is written.
+  const overlap=await measure('saveEntitlementSelectionAction','overlapping another table','group',()=>saveEntitlementSelectionAction({templateLineageId:tables.byName,mode:'named',
+   ops:[{kind:'add',employmentIds:ten}]}));
+  expect(overlap.result.ok).toBe(false);
+  expect(overlap.result.ok?0:overlap.result.conflictCount??0,'the employees in two tables are counted').toBe(10);
+  expect(overlap.result.ok?'':overlap.result.error).toMatch(/^admin\.entitlementSelection\.overlapRefused/);
+  const [{after}]=Array.from(await owner.db.execute<{after:number}>(sql`select count(*)::int as after from entitlement_eligibility_member m
+   join entitlement_eligibility_rule r on r.id = m.rule_id where r.template_lineage_id = ${tables.byName}::uuid and r.valid_to is null`));
+  expect(after).toBe(expectedLarge);
+ },600_000);
+
+ it('one panel page costs the same over 71 companies as over one, and counts the administrator\'s own employees',async()=>{
+  const pages:Record<Persona,{row:{statements:number;transactions:number}}>={} as never;
+  for(const persona of PERSONAS){
+   const observed=await measure('searchEntitlementSelectionAction','first page',persona,()=>searchEntitlementSelectionAction({templateLineageId:tables.byName,filter:{},ops:[]}));
+   const value=ok(observed.result);
+   const expected=persona==='single'?await activeIn([fixture.singleCompanyId]):await activeIn(null);
+   expect(expected,'non-vacuous').toBeGreaterThan(0);
+   expect(value.matching,persona).toBe(Math.min(expected,10_000));
+   expect(value.rows.length).toBe(Math.min(50,expected));
+   if(persona!=='single')expect(value.selected).toBe(await activeIn(restCompanies));
+   pages[persona]=observed;
+   const filtered=await measure('searchEntitlementSelectionAction','select all filtered, searched',persona,()=>searchEntitlementSelectionAction({templateLineageId:tables.byName,
+    filter:{search:'Tan'},ops:[{kind:'addFiltered',filter:{search:'Tan'}}]}));
+   const f=ok(filtered.result);
+   expect(f.matching,'every page row matches the search').toBeGreaterThan(0);
+   for(const r of f.rows)expect(r.name).toMatch(/Tan/);
+   for(const r of f.rows)expect(r.selected,'ticked by select all filtered').toBe(true);
+   const more=await measure('searchEntitlementSelectionAction','second page',persona,()=>searchEntitlementSelectionAction({templateLineageId:tables.byName,filter:{},ops:[],
+    after:{name:value.rows[value.rows.length-1].name,id:value.rows[value.rows.length-1].employmentId}}));
+   const second=ok(more.result);
+   if(value.more)expect(second.rows[0].employmentId).not.toBe(value.rows[0].employmentId);
+  }
+  expect(pages.group.row.statements,'71 companies, statements').toBeLessThanOrEqual(pages.single.row.statements);
+  expect(pages.group.row.transactions,'71 companies, transactions').toBeLessThanOrEqual(pages.single.row.transactions);
+ },600_000);
+
+ it('View list pages the table\'s employees in one transaction',async()=>{
+  for(const persona of PERSONAS){
+   const observed=await measure('listEntitlementTableEmployeesAction','first page',persona,()=>listEntitlementTableEmployeesAction({templateLineageId:tables.byName}));
+   const value=ok(observed.result);
+   if(persona!=='single'){
+    expect(value.rows.length).toBe(50);
+    expect(value.more).toBe(true);
+    const restIds=new Set((await owner.db.select({id:schema.employment.id,companyId:schema.employment.companyId}).from(schema.employment)
+     .where(eq(schema.employment.tenantId,b.tenantId))).filter(r=>restCompanies.includes(r.companyId)).map(r=>r.id));
+    for(const r of value.rows)expect(restIds.has(r.employmentId),'only the table\'s employees').toBe(true);
+   }
+  }
+ },300_000);
+
+ it('the code check names the leave type that holds a code, and finds nothing for a free one',async()=>{
+  for(const persona of PERSONAS){
+   const taken=await measure('checkLeaveTypeCodeAction','taken',persona,()=>checkLeaveTypeCodeAction({code:leaveType.code.toLowerCase()}));
+   expect(taken.result).toMatchObject({ok:true,taken:{code:leaveType.code,name:leaveType.name}});
+   const free=await measure('checkLeaveTypeCodeAction','free',persona,()=>checkLeaveTypeCodeAction({code:`FREE${randomUUID().slice(0,4)}`}));
+   expect(free.result).toMatchObject({ok:true,taken:null});
+  }
+ },120_000);
+});
