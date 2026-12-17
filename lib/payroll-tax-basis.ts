@@ -6,7 +6,21 @@ export type TaxBasisItem={code:string;name:string;amount:number;previousTreatmen
 export type TaxBasisMonth={payslipId:string;period:string;sourceHash:string;payrollInputsChanged?:boolean;beforeTaxable:number|null;difference:number|null;taxable:number;beforeExempt:number|null;exempt:number;ytdTaxable:number;ytdExempt:number;
  /** Board d9ded29c — the taxable BIK/VOLA this record owns, already inside `taxable` / `beforeTaxable` / `ytdTaxable`
   * (display split only; never a second addition). Absent on previews saved before the split existed. */
- benefits?:number;beforeBenefits?:number|null;ytdBenefits?:number;items:TaxBasisItem[];basis:TaxBasisValue};
+ benefits?:number;beforeBenefits?:number|null;ytdBenefits?:number;items:TaxBasisItem[];basis:TaxBasisValue;
+ /** Board 2431c098 — how the month's figures were obtained. Absent: recalculated from its Pay Item lines (every month
+  * of a preview saved before this existed). zero_month: no Pay Item lines and nothing paid (saved gross and other
+  * deductions 0.00), recalculated as zero. kept_as_processed: no Pay Item lines but money paid, so the month keeps its saved
+  * basis unchanged (`basis`, from `keptSource`) and no correction is written for it. */
+ provenance?:TaxBasisMonthProvenance;keptSource?:TaxBasisKeptSource};
+/** Board 2431c098 — see TaxBasisMonth.provenance. */
+export type TaxBasisMonthProvenance='zero_month'|'kept_as_processed';
+/** Board 2431c098 — where a kept month's saved basis came from: its current Income Tax Correction, its accepted import
+ * projection, or the payslip's own processing stamps. */
+export type TaxBasisKeptSource='correction'|'import'|'payslip';
+/** Board 2431c098 — the months of an employee's result kept as processed (a warning), in period order. */
+export function taxBasisKeptMonths(employee:Pick<TaxBasisEmployee,'months'>):TaxBasisMonth[]{
+ return employee.months.filter(month=>month.provenance==='kept_as_processed');
+}
 export type TaxBasisValue={version:1;pcb:number;exemptionUsed:Record<string,number>;lp?:number;items:TaxBasisItem[];rulesHash:string;[key:string]:unknown};
 export type TaxBasisMissingEvidence={field:string;affects:string[];reason:string};
 export type TaxBasisPartialMonth={payslipId:string;period:string;items:{code:string;name:string;amount:number;direction:'earning'|'deduction'|'noncash';includedInPcb:boolean;remunerationType:string|null;exemptionCode:string|null}[]};

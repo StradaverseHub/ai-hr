@@ -38225,7 +38225,8 @@
       "blocked": "Perlu perhatian",
       "completed": "Selesai",
       "failed": "Gagal",
-      "outdated": "Pratonton tidak terkini"
+      "outdated": "Pratonton tidak terkini",
+      "completedWithWarning": "Selesai dengan amaran"
     },
     "batchStates": {
       "pending": "Menunggu",
@@ -38391,7 +38392,12 @@
       "version": "Versi slip gaji {version}",
       "notRecorded": "Tidak direkodkan",
       "periodUnknown": "tempoh yang tidak direkodkan"
-    }
+    },
+    "monthProvenance": {
+      "recalculated": "Dikira semula",
+      "kept_as_processed": "Dikekalkan seperti diproses"
+    },
+    "keptMonthWarning": "{month}: Butiran Item Gaji tidak disimpan untuk bulan ini, jadi bulan ini tidak dapat dikira semula. Angka yang disimpan dikekalkan seperti diproses: pendapatan bercukai {taxable}, pendapatan dikecualikan {exempt}. Semua bulan lain telah dikira semula."
   },
   "entra": {
     "title": "Microsoft Entra ID",

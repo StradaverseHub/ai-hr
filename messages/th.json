@@ -38225,7 +38225,8 @@
       "blocked": "ต้องตรวจสอบ",
       "completed": "สำเร็จ",
       "failed": "ล้มเหลว",
-      "outdated": "ตัวอย่างล้าสมัย"
+      "outdated": "ตัวอย่างล้าสมัย",
+      "completedWithWarning": "สำเร็จพร้อมคำเตือน"
     },
     "batchStates": {
       "pending": "รอดำเนินการ",
@@ -38391,7 +38392,12 @@
       "version": "สลิปเงินเดือนฉบับที่ {version}",
       "notRecorded": "ไม่ได้บันทึก",
       "periodUnknown": "งวดที่ไม่ได้บันทึก"
-    }
+    },
+    "monthProvenance": {
+      "recalculated": "คำนวณใหม่แล้ว",
+      "kept_as_processed": "คงไว้ตามที่ประมวลผล"
+    },
+    "keptMonthWarning": "{month}: ไม่ได้บันทึกรายละเอียดรายการค่าจ้างของเดือนนี้ จึงคำนวณใหม่ไม่ได้ ตัวเลขที่บันทึกไว้จึงคงไว้ตามที่ประมวลผล: รายได้ที่ต้องเสียภาษี {taxable} รายได้ยกเว้นภาษี {exempt} เดือนอื่นทั้งหมดคำนวณใหม่แล้ว"
   },
   "entra": {
     "title": "Microsoft Entra ID",

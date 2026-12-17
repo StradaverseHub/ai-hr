@@ -38225,7 +38225,8 @@
       "blocked": "需处理",
       "completed": "已完成",
       "failed": "失败",
-      "outdated": "预览已过期"
+      "outdated": "预览已过期",
+      "completedWithWarning": "已完成（有警告）"
     },
     "batchStates": {
       "pending": "等待中",
@@ -38391,7 +38392,12 @@
       "version": "工资单版本 {version}",
       "notRecorded": "未记录",
       "periodUnknown": "未记录的期间"
-    }
+    },
+    "monthProvenance": {
+      "recalculated": "已重算",
+      "kept_as_processed": "按原处理结果保留"
+    },
+    "keptMonthWarning": "{month}：该月未保存薪资项目明细，因此无法重算。已按原处理结果保留其已保存的数据：应税收入 {taxable}，免税收入 {exempt}。其他月份均已重算。"
   },
   "entra": {
     "title": "Microsoft Entra ID",

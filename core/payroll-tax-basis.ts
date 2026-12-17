@@ -16,7 +16,7 @@ import {appendEvent,actorOf} from '../db/events';
 import {requirePackFor} from '../localization/registry';
 import type {StatutoryRuleset} from '../localization/country-pack';
 import {readHistoryField} from '../lib/payroll-history-import-schema';
-import {PayrollTaxBasisError,type TaxBasisSelection,type TaxBasisPreview,type TaxBasisEmployee,type TaxBasisMonth,type TaxBasisValue,type TaxBasisBatch,type TaxBasisOpening,type TaxBasisHoldReason,type TaxBasisLedgerEntry,type TaxBasisBounds,type TaxBasisHistoryRow,type TaxBasisHistoryCursor,type TaxBasisProgressState,type TaxBasisGroupOpening,type TaxBasisDrift,TAX_BASIS_HISTORY_PAGE_SIZE,TAX_BASIS_HISTORY_CHANGED,TaxBasisPreviewOutdatedError,taxBasisDecision,describeTaxBasisDrift,describeGroupOpeningDrift} from '../lib/payroll-tax-basis';
+import {PayrollTaxBasisError,type TaxBasisSelection,type TaxBasisPreview,type TaxBasisEmployee,type TaxBasisMonth,type TaxBasisValue,type TaxBasisBatch,type TaxBasisOpening,type TaxBasisHoldReason,type TaxBasisLedgerEntry,type TaxBasisBounds,type TaxBasisHistoryRow,type TaxBasisHistoryCursor,type TaxBasisProgressState,type TaxBasisGroupOpening,type TaxBasisDrift,type TaxBasisKeptSource,TAX_BASIS_HISTORY_PAGE_SIZE,TAX_BASIS_HISTORY_CHANGED,TaxBasisPreviewOutdatedError,taxBasisDecision,taxBasisKeptMonths,describeTaxBasisDrift,describeGroupOpeningDrift} from '../lib/payroll-tax-basis';
 import {assertModuleGate} from './module-gate';
 import {groupTaxHoldReason,groupTaxOpeningTx,summarizeGroupTaxOpening,type GroupTaxOpening} from './payroll-group-tax-opening';
 import {lockAccessConfigurationWriteTx} from './access-configuration-lock';
@@ -54,7 +54,42 @@ async function settingsTx(tx:Tx,lock=false){
 }
 type SourceSlip={id:string;period:string;runOrder:number;gross:string;deductions:string;basic:string;allowance:string;overtime:string;bonus:string;statutory:Record<string,unknown>;historyAttemptId:string|null;cycleId:string|null};
 type InputLine={code:string;amount:number;direction:'earning'|'deduction'|'noncash';settingId?:string;rowNum?:number;nonCashSource?:{source:'recurring'|'one_off';sourceId?:string};previousTreatment?:string|null};
-type SourceCache=Map<string,{retained:{name:string;sourceHash:string;rows:HistoryRevisionRow[]};rows:Awaited<ReturnType<typeof parsePayrollHistorySource>>}>&{codes?:Awaited<ReturnType<typeof resolveImportCodes>>;slips?:Map<string,SourceSlip[]>;country?:string;rules?:Map<string,Awaited<ReturnType<ReturnType<typeof requirePackFor>['payroll']['loadRulesetResolved']>>>;sourceHashes?:Map<string,string>;effective?:Awaited<ReturnType<typeof readEffectiveTaxBasesTx>>|null;superseded?:Map<string,string[]>;rulesStates?:Awaited<ReturnType<typeof importedTaxRulesStatesTx>>;openings?:Map<string,TaxOpeningRow>;withoutLedger?:boolean;group?:Map<string,RecalcGroupOpening>};
+type SourceCache=Map<string,{retained:{name:string;sourceHash:string;rows:HistoryRevisionRow[]};rows:Awaited<ReturnType<typeof parsePayrollHistorySource>>}>&{codes?:Awaited<ReturnType<typeof resolveImportCodes>>;slips?:Map<string,SourceSlip[]>;country?:string;rules?:Map<string,Awaited<ReturnType<ReturnType<typeof requirePackFor>['payroll']['loadRulesetResolved']>>>;sourceHashes?:Map<string,string>;effective?:Awaited<ReturnType<typeof readEffectiveTaxBasesTx>>|null;superseded?:Map<string,string[]>;rulesStates?:Awaited<ReturnType<typeof importedTaxRulesStatesTx>>;openings?:Map<string,TaxOpeningRow>;withoutLedger?:boolean;group?:Map<string,RecalcGroupOpening>;
+ /** Board 2431c098 — Recalculate Income Tax (preview, confirmation): a month without Pay Item lines is a zero month or is
+  * kept as processed (keptTaxBasisOf). Unset for the open-run replay, which keeps refusing such a month. */
+ keepUnitemised?:boolean};
+/**
+ * Board 2431c098 — the saved tax basis of a month that has no Pay Item lines and paid something: what payroll last
+ * recorded for that payslip. In order: its current Income Tax Correction; else, for imported history, its accepted
+ * import projection (state ready, bound to the saved cash base); else, for a native payslip, the processing stamps live
+ * payroll's year to date already reads for it (bases.pcb, exemptionUsed, lp, pcbNonCash), with the cash base taken as
+ * bases.pcb less the month's cumulative taxable benefits (d9ded29c). Processing stamps exemptionUsed only when a code was
+ * used, so an absent key is that record, not a substitute. Null when the basis is missing or does not validate, or when an
+ * earlier correction exists for the record but no longer applies: the month then stays on hold, as before. Never zero
+ * in place of a missing value; never a rounding of its own. The pack uses the result unchanged.
+ */
+function keptTaxBasisOf(slip:SourceSlip,effective:ReadonlyMap<string,EffectiveTaxBasis>|null,superseded:ReadonlyMap<string,string[]>,rulesHash:string):{basis:TaxBasisValue;source:TaxBasisKeptSource}|null{
+ const valid=(value:unknown):TaxBasisValue|null=>{try{const basis=validatedTaxBasis(value);return basis.period===slip.period?basis:null;}catch(error){if(error instanceof PayrollTaxBasisError)return null;throw error;}};
+ const correction=effective?.get(slip.id);
+ if(correction?.correction){const basis=valid(correction.basis);return basis?{basis,source:'correction'}:null;}
+ if((superseded.get(slip.id)??[]).length)return null;
+ const st=slip.statutory,exact=(value:unknown)=>typeof value==='number'?money(value):null;
+ if(slip.historyAttemptId||object(st.importedTaxBasis)){
+  const stamp=st.importedTaxBasis;
+  if(!object(stamp)||stamp.version!==1||stamp.state!=='ready'||stamp.year!==Number(slip.period.slice(0,4)))return null;
+  const basis=valid(stamp.basis);
+  return basis&&object(st.bases)&&st.bases.pcb===basis.pcb?{basis,source:'import'}:null;
+ }
+ const base=object(st.bases)?exact(st.bases.pcb):null;if(base===null)return null;
+ if(st.exemptionUsed!==undefined&&!object(st.exemptionUsed))return null;
+ const exemptionUsed:Record<string,number>={};
+ for(const [code,amount] of Object.entries(object(st.exemptionUsed)?st.exemptionUsed:{})){const value=exact(amount);if(!/^(PCB_|LP_)/.test(code)||value===null)return null;exemptionUsed[code]=value;}
+ const lp=st.lp===undefined?0:exact(st.lp);if(lp===null)return null;
+ const nc=st.pcbNonCash===undefined?null:readPcbNonCash(st.pcbNonCash);if(st.pcbNonCash!==undefined&&!nc)return null;
+ const cash=round(base-(nc?nc.cumulative.bik+nc.cumulative.vola:0));if(cash<0)return null;
+ const exempt=round(Object.entries(exemptionUsed).filter(([code])=>code.startsWith('PCB_')).reduce((n,[,value])=>n+value,0));
+ return {source:'payslip',basis:{version:1,period:slip.period,pcb:cash,exempt,lp,exemptionUsed,items:[],rulesHash,...(nc?{pcbNonCash:st.pcbNonCash}:{})}};
+}
 /** Preview and atomic continuation share exact released ownership, including detached native origins. */
 async function supersededTaxBasisRowsTx(tx:Tx,sourceIds:readonly string[]):Promise<Map<string,string[]>>{
  const ids=[...new Set(sourceIds)];if(!ids.length)return new Map();
@@ -210,17 +245,34 @@ async function employeeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection,w
   }
   // 4ce2c481 — a TP3 replaced by the group history contributes nothing; the group's usage is added, as processing adds it.
   const openingExemptionUsed=addUsage(tp3Replaced?{}:openingInfo?.used??{},groupUsed);
+  const saved:{effective:Awaited<ReturnType<typeof readEffectiveTaxBasesTx>>|null;superseded:Map<string,string[]>|null}={effective:null,superseded:null};
+  const readSaved=async()=>{
+   if(saved.superseded)return;
+   // A fresh correction may explicitly supersede a stale source. It must still be exactly reconstructible.
+   try{saved.effective=cache.effective!==undefined?cache.effective:await readEffectiveTaxBasesTx(tx,ctx,included.map(s=>s.id));}catch(error){if(!(error instanceof PayrollTaxBasisError)||!error.message.startsWith('Saved payroll changed')&&!error.message.startsWith('Imported wage inputs require review'))throw error;}
+   saved.superseded=cache.superseded??await supersededTaxBasisRowsTx(tx,included.map(slip=>slip.id));
+  };
+  // 2431c098 — a month without Pay Item lines that paid something carries its saved basis into the replay, which keeps
+  // it unchanged. Without one (keptTaxBasisOf null) the pack refuses the month with its unchanged message: held as before.
+  // Only such a month reads the saved bases before the replay; every other employee reads them after it, as before.
+  const keptSources=new Map<string,TaxBasisKeptSource>();
+  const unitemisedPaid=cache.keepUnitemised?input.filter(row=>!row.sourceLines.length&&!(row.expectedGross===0&&row.expectedOtherDeductions===0)):[];
+  if(unitemisedPaid.length){
+   await readSaved();
+   for(const row of unitemisedPaid){
+    const kept=keptTaxBasisOf(included.find(slip=>slip.id===row.id)!,saved.effective,saved.superseded!,rulesByPeriod[row.period].hash);
+    if(kept){row.keptBasis=kept.basis;keptSources.set(row.id,kept.source);}
+   }
+  }
   let replay:ReturnType<typeof pack.payroll.replayTaxBasis>;
-  try{replay=pack.payroll.replayTaxBasis({...replayInput,openingExemptionUsed,ledger:!cache.withoutLedger});}
+  try{replay=pack.payroll.replayTaxBasis({...replayInput,openingExemptionUsed,ledger:!cache.withoutLedger,...(cache.keepUnitemised?{keepUnitemised:true}:{})});}
   catch(error){
    if(!(error instanceof Error)||error.name!=='TaxBasisReplayError')throw error;
    const noncash=/noncash/i.test(error.message),deduction=/relief|deduction split/i.test(error.message);
    return heldDetail(error.message,noncash?'nonCashSourceOwnership':deduction?'optionalDeductionOwnership':'historicalTaxInputs',noncash?['noncashWages','pcbComparison']:deduction?['optionalDeductions','pcbComparison']:['taxableWages','exemptWages','pcbComparison']);
   }
-  let effective:Awaited<ReturnType<typeof readEffectiveTaxBasesTx>>|null=null;
-  // A fresh correction may explicitly supersede a stale source. It must still be exactly reconstructible.
-  try{effective=cache.effective!==undefined?cache.effective:await readEffectiveTaxBasesTx(tx,ctx,included.map(s=>s.id));}catch(error){if(!(error instanceof PayrollTaxBasisError)||!error.message.startsWith('Saved payroll changed')&&!error.message.startsWith('Imported wage inputs require review'))throw error;}
-  const superseded=cache.superseded??await supersededTaxBasisRowsTx(tx,included.map(slip=>slip.id));
+  await readSaved();
+  const effective=saved.effective,superseded=saved.superseded!;
   // Applied settings are the evidence each month replayed under. With both BASIC identities present, a month names only
   // the one its own lines used; otherwise the list is exactly what it was before c05796a3.
   const appliedSettingsFor=(payslipId:string,items:readonly{code:string}[])=>{
@@ -242,6 +294,14 @@ async function employeeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection,w
    const beforeBenefits=previous?benefitsOf(previous):nativeBase===null?null:nativeNc?round(nativeNc.owned.bik+nativeNc.owned.vola):0;
    const beforeTaxable=previous?round(previous.pcb+beforeBenefits!):nativeBase===null?null:nativeNc?round(nativeBase-(nativeNc.cumulative.bik+nativeNc.cumulative.vola-nativeNc.owned.bik-nativeNc.owned.vola)):nativeBase,beforeExempt=previous?money(previous.exempt):object(st.exemptionUsed)?round(Object.entries(st.exemptionUsed).filter(([code])=>code.startsWith('PCB_')).reduce((n,[,v])=>n+(money(v)??0),0)):null;
    const exempt=money(row.basis.exempt);if(exempt===null)fail('The country pack did not return exact exemption evidence.');
+   // 2431c098 — kept as processed: the month's saved basis, unchanged, with its own taxable and exempt figures (the same
+   // meaning as the earlier figure, so the difference is 0.00). It changes no payroll input and writes no revision.
+   if(row.provenance==='kept_as_processed'){
+    const benefits=benefitsOf(row.basis),taxable=round(row.basis.pcb+benefits);
+    ytdTaxable=round(ytdTaxable+taxable);ytdExempt=round(ytdExempt+exempt);ytdBenefits=round(ytdBenefits+benefits);
+    months.push({payrollInputsChanged:false,payslipId:source.id,period:source.period,sourceHash:hashes.get(source.id)!,beforeTaxable,taxable,difference:beforeTaxable===null?null:round(taxable-beforeTaxable),beforeExempt,exempt,ytdTaxable,ytdExempt,benefits,beforeBenefits,ytdBenefits,items:row.basis.items,basis:row.basis,provenance:'kept_as_processed',keptSource:keptSources.get(source.id)});
+    continue;
+   }
    const old=(superseded.get(source.id)??[]).map(id=>({id}));
    const items=row.basis.items.map((item,index)=>{const saved=previous?.items[index];return {...item,previousTreatment:saved?.code===item.code&&saved.amount===item.amount?saved.latestTreatment:item.previousTreatment};});
    const basis:TaxBasisValue={...validatedTaxBasis(row.basis),items,supersedes:old.map(r=>r.id),settingsHash,appliedSettings:appliedSettingsFor(row.payslipId,row.basis.items),rulesEvidence:rulesEvidence[row.period],rulesState:ruleStates.get(row.period),
@@ -249,7 +309,9 @@ async function employeeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection,w
      // excluded from comparison(), so an unchanged employee creates no new revision.
      ...(openingInfo&&openingInfo.source!=='saved_payslip'?{openingExemptionSource:openingInfo.source}:{}),
      ...(openingInfo?{openingExemption:openingInfo}:{}),
-     ...(Object.keys(groupUsed).length||tp3Replaced?{groupOpeningExemption:{used:groupUsed,tp3Replaced}}:{})};
+     ...(Object.keys(groupUsed).length||tp3Replaced?{groupOpeningExemption:{used:groupUsed,tp3Replaced}}:{}),
+     // 2431c098 — a verified zero month (no Pay Item lines, saved gross and other deductions 0.00). Additive, outside comparison().
+     ...(row.provenance==='zero_month'?{provenance:'zero_month'}:{})};
    const benefits=benefitsOf(basis),taxable=round(basis.pcb+benefits);
    ytdTaxable=round(ytdTaxable+taxable);ytdExempt=round(ytdExempt+exempt);ytdBenefits=round(ytdBenefits+benefits);
    const beforeNormal=previous?.normal??(object(st.pcbNonCash)?money(st.pcbNonCash.cashNormal):null);
@@ -260,10 +322,11 @@ async function employeeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection,w
     ||hash(previous?.exemptionUsed??(object(st.exemptionUsed)?st.exemptionUsed:{}))!==hash(basis.exemptionUsed)
     ||round(Number(previous?.lp??st.lp??0))!==round(Number(basis.lp??0))
     ||hash(nonCashInputs(previous?.pcbNonCash??st.pcbNonCash))!==hash(nonCashInputs(basis.pcbNonCash));
-   months.push({payrollInputsChanged,payslipId:source.id,period:source.period,sourceHash:hashes.get(source.id)!,beforeTaxable,taxable,difference:beforeTaxable===null?null:round(taxable-beforeTaxable),beforeExempt,exempt,ytdTaxable,ytdExempt,benefits,beforeBenefits,ytdBenefits,items:basis.items,basis});
+   months.push({payrollInputsChanged,payslipId:source.id,period:source.period,sourceHash:hashes.get(source.id)!,beforeTaxable,taxable,difference:beforeTaxable===null?null:round(taxable-beforeTaxable),beforeExempt,exempt,ytdTaxable,ytdExempt,benefits,beforeBenefits,ytdBenefits,items:basis.items,basis,...(row.provenance==='zero_month'?{provenance:'zero_month' as const}:{})});
   }
   const comparison=(basis:TaxBasisValue)=>({pcb:basis.pcb,normal:basis.normal,additional:basis.additional,exempt:basis.exempt,lp:basis.lp,nonCash:nonCashInputs(basis.pcbNonCash),exemptionUsed:basis.exemptionUsed,settings:importedTaxSettingEvidence(basis.appliedSettings),rulesState:basis.rulesState,rulesEvidence:basis.rulesEvidence,openingExemptionSource:comparableOpeningSource(basis.openingExemptionSource),items:basis.items.map(({previousTreatment,name,...item})=>item)});
-  const changed=months.some(month=>{const source=included.find(slip=>slip.id===month.payslipId)!,stamp=source.statutory.importedTaxBasis;const previous=effective?.get(month.payslipId)?.basis??(object(stamp)&&stamp.state==='ready'?{...validatedTaxBasis(stamp.basis),appliedSettings:stamp.settings,rulesState:stamp.rulesState,rulesEvidence:stamp.rulesEvidence}:null);return !previous||hash(comparison(previous))!==hash(comparison(month.basis));});
+  // 2431c098 — a month kept as processed is unchanged by definition; only recalculated months decide.
+  const changed=months.some(month=>{if(month.provenance==='kept_as_processed')return false;const source=included.find(slip=>slip.id===month.payslipId)!,stamp=source.statutory.importedTaxBasis;const previous=effective?.get(month.payslipId)?.basis??(object(stamp)&&stamp.state==='ready'?{...validatedTaxBasis(stamp.basis),appliedSettings:stamp.settings,rulesState:stamp.rulesState,rulesEvidence:stamp.rulesEvidence}:null);return !previous||hash(comparison(previous))!==hash(comparison(month.basis));});
   const beforeTaxable=months.some(m=>m.beforeTaxable===null)?null:round(months.reduce((n,m)=>n+m.beforeTaxable!,0)),taxable=round(months.reduce((n,m)=>n+m.taxable,0)),beforeExempt=months.some(m=>m.beforeExempt===null)?null:round(months.reduce((n,m)=>n+m.beforeExempt!,0)),exempt=round(months.reduce((n,m)=>n+m.exempt,0));
   // d9ded29c — the benefit part of the totals above (display split only; the totals already include it).
   const benefitTotals={benefits:round(months.reduce((n,m)=>n+(m.benefits??0),0)),beforeBenefits:months.some(m=>m.beforeBenefits==null)?null:round(months.reduce((n,m)=>n+m.beforeBenefits!,0))};
@@ -356,6 +419,7 @@ async function computeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection):P
  if(employees.length>1000)fail('Select up to 1,000 employees per preview. Split a larger company into selected employee groups.');
  const results:TaxBasisEmployee[]=[],cache:SourceCache=new Map(),started=Date.now();
  cache.country=company.country;cache.slips=new Map(employees.map(employee=>[employee.id,[]]));cache.sourceHashes=new Map();
+ cache.keepUnitemised=true;
  const allSlips:SourceSlip[]=[];
  if(employees.length){const [budget]=await tx.execute<{bytes:string}>(sql`select coalesce(sum(pg_column_size(p.statutory)),0)::text as bytes from payslip p join payroll_batch b on b.id=p.batch_id where p.employment_id=any(${uuidArray(employees.map(employee=>employee.id))}) and b.company_id=${selection.companyId}::uuid and b.pay_period like ${selection.year+'-%'} and b.status in ('processed','closed')`);if(Number(budget.bytes)>64*1024*1024)fail('The saved payroll sources exceed the preview budget. Select a smaller employee group.');}
  // Page saved sources set-wise, rather than issuing an employee/month query for every subject.
@@ -590,6 +654,7 @@ async function executeTaxBasisRecalculation(ctx:SessionContext,input:PreviewInpu
  if(processed.some(e=>['completed','completed_with_errors','failed'].includes(e.kind)))return {id:opened.id};
  const done=new Set(processed.filter(e=>e.employmentId).map(e=>e.employmentId));
  const chunk=opened.preview.employees.filter(e=>e.status==='ready'&&!done.has(e.id)).slice(0,50),started=Date.now(),cache:SourceCache=new Map();
+ cache.keepUnitemised=true;
  // Each employee/year commits with all correction rows and its audit event, or none of them.
  for(const reviewed of chunk){if(Date.now()-started>budgetMs)break;
   try{await withTenant(ctx,async tx=>{
@@ -607,9 +672,12 @@ async function executeTaxBasisRecalculation(ctx:SessionContext,input:PreviewInpu
    // the display-only sections attached after the preview hash (groupOpening); the fresh recomputation never has them.
    if(hash(taxBasisDecision(fresh))!==hash(taxBasisDecision(reviewed)))throw new TaxBasisPreviewOutdatedError(await describeOutdatedTx(tx,opened.selection,reviewed,fresh));
    await recordEventTx(tx,ctx,opened.id,opened.selection.companyId,'processing');
-   const ordinals=await tx.execute<{id:string;ordinal:number}>(sql`select payslip_id as id,max(ordinal)::integer as ordinal from payroll_tax_basis_revision where payslip_id=any(${uuidArray(reviewed.months.map(month=>month.payslipId))}) group by payslip_id`);
+   // 2431c098 — a month kept as processed keeps its saved basis: no revision is written for it. The audit event below
+   // records it (month, figures used and where they came from) with the confirming user and time.
+   const written=reviewed.months.filter(month=>month.provenance!=='kept_as_processed');
+   const ordinals=written.length?await tx.execute<{id:string;ordinal:number}>(sql`select payslip_id as id,max(ordinal)::integer as ordinal from payroll_tax_basis_revision where payslip_id=any(${uuidArray(written.map(month=>month.payslipId))}) group by payslip_id`):[];
    const next=new Map(ordinals.map(row=>[row.id,row.ordinal+1]));
-   if(reviewed.months.length)await tx.execute(sql`insert into payroll_tax_basis_revision(tenant_id,company_id,employment_id,payslip_id,period,source_hash,ordinal,batch_id,basis,supersedes) values ${sql.join(reviewed.months.map(month=>sql`(${ctx.tenantId}::uuid,${opened.selection.companyId}::uuid,${reviewed.id}::uuid,${month.payslipId}::uuid,${month.period},${month.sourceHash},${next.get(month.payslipId)??1},${opened.id}::uuid,${JSON.stringify(month.basis)}::jsonb,${uuidArray(month.basis.supersedes as string[])})`),sql`, `)}`);
+   if(written.length)await tx.execute(sql`insert into payroll_tax_basis_revision(tenant_id,company_id,employment_id,payslip_id,period,source_hash,ordinal,batch_id,basis,supersedes) values ${sql.join(written.map(month=>sql`(${ctx.tenantId}::uuid,${opened.selection.companyId}::uuid,${reviewed.id}::uuid,${month.payslipId}::uuid,${month.period},${month.sourceHash},${next.get(month.payslipId)??1},${opened.id}::uuid,${JSON.stringify(month.basis)}::jsonb,${uuidArray(month.basis.supersedes as string[])})`),sql`, `)}`);
    const firstChanged=reviewed.months.filter(m=>m.payrollInputsChanged).map(m=>m.period).sort()[0];
    if(firstChanged){
     const impacted=await tx.execute<{id:string}>(sql`select distinct b.id from payroll_batch b join payslip p on p.batch_id=b.id join pay_period period on period.id=b.pay_period_id
@@ -620,7 +688,8 @@ async function executeTaxBasisRecalculation(ctx:SessionContext,input:PreviewInpu
    // 02e2e6f6 — the runs that held this employee for income tax review (no payslip, so not marked above) are told, where
    // nothing else holds them now: the employee moves from "held for income tax review" to Reprocess Required.
    await resolveTaxHoldsTx(tx,ctx,{companyId:opened.selection.companyId,year:opened.selection.year,employmentId:reviewed.id,taxBasisBatchId:opened.id});
-   await recordEventTx(tx,ctx,opened.id,opened.selection.companyId,'employee_completed',reviewed,reviewed.id);await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'payroll-tax-basis',aggregateId:opened.id,eventType:'payroll.tax-basis.corrected',actor:actorOf(ctx),subjectEmploymentId:reviewed.id,payload:{companyId:opened.selection.companyId,year:opened.selection.year,upToMonth:opened.selection.upToMonth,recordCount:reviewed.recordCount,previewHash:input.previewHash}});
+   const kept=taxBasisKeptMonths(reviewed).map(month=>({payslipId:month.payslipId,period:month.period,taxable:month.taxable,exempt:month.exempt,source:month.keptSource??null}));
+   await recordEventTx(tx,ctx,opened.id,opened.selection.companyId,'employee_completed',reviewed,reviewed.id);await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'payroll-tax-basis',aggregateId:opened.id,eventType:'payroll.tax-basis.corrected',actor:actorOf(ctx),subjectEmploymentId:reviewed.id,payload:{companyId:opened.selection.companyId,year:opened.selection.year,upToMonth:opened.selection.upToMonth,recordCount:reviewed.recordCount,previewHash:input.previewHash,...(kept.length?{keptAsProcessed:kept}:{})}});
   });}catch(error){
    // Failed employee transactions are rolled back; the failure remains a separate durable outcome. d5dca0c1 — an
    // out-of-date preview is recorded under the same event kind (CHECK in migration 0874) with outcome 'preview_outdated'

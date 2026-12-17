@@ -38225,7 +38225,8 @@
       "blocked": "Needs attention",
       "completed": "Completed",
       "failed": "Failed",
-      "outdated": "Preview out of date"
+      "outdated": "Preview out of date",
+      "completedWithWarning": "Completed with warning"
     },
     "batchStates": {
       "pending": "Pending",
@@ -38391,7 +38392,12 @@
       "version": "Payslip version {version}",
       "notRecorded": "Not recorded",
       "periodUnknown": "an unrecorded period"
-    }
+    },
+    "monthProvenance": {
+      "recalculated": "Recalculated",
+      "kept_as_processed": "Kept as processed"
+    },
+    "keptMonthWarning": "{month}: Pay Item detail was not saved for this month, so it could not be recalculated. Its saved figures were kept as processed: taxable income {taxable}, exempt income {exempt}. All other months were recalculated."
   },
   "entra": {
     "title": "Microsoft Entra ID",
