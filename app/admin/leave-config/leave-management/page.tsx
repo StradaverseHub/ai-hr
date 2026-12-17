@@ -1,0 +1,215 @@
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { cookies } from 'next/headers';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { scopedAdmin } from '@/lib/scope';
+import { todayInKualaLumpur } from '@/lib/hr-date';
+import { Card, PageHeader, StatusBadge, pageWideCls } from '@/components/ui';
+import { CollapsibleEmployeePanel, EmployeeScopePanel } from '@/components/collapsible-employee-panel';
+import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
+import { INQUIRY_PICKER_KEYS } from '@/lib/inquiry-picker-context';
+import { LEAVE_MANAGEMENT_DEFAULT_SORT, LEAVE_MANAGEMENT_PICKER_KEYS, leaveInquiryPickerInput } from '@/lib/leave-inquiry-picker';
+import { InquiryQueryError, parseInquiryQuery } from '@/lib/leave-inquiry-query';
+import {
+  leaveInquirySnapshot,
+  leaveManagementHeaderTx,
+  readLeaveInquiryPickerTx,
+  type LeaveInquiryPickerPage,
+  type LeaveManagementHeader,
+} from '@/packs/leave/service';
+import { WorkspaceSwitchGuard, WorkspaceTabs, type WorkspaceTab } from './workspace-client';
+
+/** One collapse state for this screen alone (r369): folding the list here says nothing about Employee Balances. */
+const PANEL_COOKIE = 'leave-management-panel';
+const ROUTE = '/admin/leave-config/leave-management';
+const TABS = ['entitlement', 'taken', 'history', 'adjustments'] as const;
+type Tab = (typeof TABS)[number];
+const TAB_LABEL: Record<Tab, string> = {
+  entitlement: 'tabEntitlement',
+  taken: 'tabTaken',
+  history: 'tabHistory',
+  adjustments: 'tabAdjustments',
+};
+type SearchParams = Record<string, string | string[] | undefined>;
+
+/**
+ * 73772a36 — LEAVE > SETTINGS > LEAVE MANAGEMENT. The employee workspace: the shared employee panel on the left,
+ * the selected employee's header, and four tabs (Leave Entitlement, Leave Taken, Leave History, Adjustment
+ * History). Only those: no Settings cards and no other setting appear here (plan rev 2).
+ *
+ * WHO AND WHAT. The same people and the same employees as Employee Leave Inquiry: `scopedAdmin` (HR administrators,
+ * for the companies they administer) and ONE `leaveInquirySnapshot` (read-only, repeatable read) that admits the
+ * companies, refuses an `?emp=` outside them, reads the panel's page and reads the header for the selected
+ * employee. One transaction per request; no per-company or per-row read (the panel's facets and the header are one
+ * statement each).
+ *
+ * THE ADDRESS IS THE STATE: `?emp=` (selected employee), `?tab=` (active tab, kept when the employee changes) and the
+ * panel's picker keys. Nothing about one employee is held in the browser across a change of employee: the header
+ * and the tab are keyed by the employment id, and the switch guard (./workspace-client.tsx) hides the outgoing
+ * person the moment another is chosen.
+ *
+ * The four tabs are built by later items (faec69d3, e69ea031 …). Until then each says what it will hold and links
+ * to the existing screen that holds it today; Adjustment History has no such screen and shows its empty state.
+ */
+export default async function LeaveManagementPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const { s: session, scopeIds } = await scopedAdmin();
+  const header = await leaveConfigPageHeader('leaveManagement');
+  const t = await getTranslations('admin.leaveManagement');
+  const tStatus = await getTranslations('people.employeeStatus');
+  const tPeople = await getTranslations('people.list');
+  const tInq = await getTranslations('leave.inquiry');
+  const locale = await getLocale();
+  const sp = await searchParams;
+  const today = todayInKualaLumpur();
+  const tab: Tab = (TABS as readonly string[]).includes(typeof sp.tab === 'string' ? sp.tab : '') ? (sp.tab as Tab) : 'entitlement';
+
+  let picker: LeaveInquiryPickerPage;
+  let profile: LeaveManagementHeader | null;
+  try {
+    // Only `emp` reaches the inquiry query: the workspace has no date, type or paging filters of its own.
+    const query = parseInquiryQuery({ emp: sp.emp }, 'balances');
+    const frame = await leaveInquirySnapshot(session, scopeIds, query, async (tx, scope) => ({
+      picker: await readLeaveInquiryPickerTx(tx, session, scope.companyIds, leaveInquiryPickerInput(sp, scope.selected?.employmentId, { extended: true }), locale),
+      profile: scope.selected ? await leaveManagementHeaderTx(tx, session, scope, query, today) : null,
+    }));
+    picker = frame.picker;
+    profile = frame.profile;
+  } catch (error) {
+    if (!(error instanceof InquiryQueryError)) throw error;
+    // An `?emp=` outside the administrator's companies (or malformed) is refused, never shown.
+    return (
+      <WorkspaceFrame title={header.title} description={header.description}>
+        <Card role="alert" className="space-y-3 p-6" data-testid="leave-management-refused">
+          <p>{t('invalidSelection')}</p>
+          <Link href={ROUTE} className="text-sm text-primary underline underline-offset-4">{t('startAgain')}</Link>
+        </Card>
+      </WorkspaceFrame>
+    );
+  }
+
+  /** The panel keeps the active tab when it changes employee; the picker keys it manages itself. */
+  const panelPreserve: Record<string, string> = { tab };
+  /** A tab link keeps the employee and the panel's search, and changes only the tab. */
+  const pickerParams = new URLSearchParams();
+  for (const key of [...INQUIRY_PICKER_KEYS, ...LEAVE_MANAGEMENT_PICKER_KEYS]) {
+    const value = sp[key];
+    if (typeof value === 'string' && value) pickerParams.set(key, value);
+  }
+  const hrefFor = (next: Tab) => {
+    const qs = new URLSearchParams(pickerParams);
+    if (profile) qs.set('emp', profile.employmentId);
+    qs.set('tab', next);
+    return `${ROUTE}?${qs.toString()}`;
+  };
+  const tabs: WorkspaceTab[] = TABS.map((key) => ({ key, label: t(TAB_LABEL[key]), href: hrefFor(key), viewKey: key }));
+
+  const panelCookies = await cookies();
+  const panelDefaultOpen = !profile || (panelCookies.get(`${PANEL_COOKIE}-selected`)?.value === profile.employmentId && panelCookies.get(PANEL_COOKIE)?.value === '1');
+  const dash = '—';
+
+  return (
+    <WorkspaceFrame title={header.title} description={header.description}>
+      <CollapsibleEmployeePanel
+        defaultOpen={panelDefaultOpen}
+        collapseOnSelection={profile?.employmentId ?? null}
+        cookieKey={PANEL_COOKIE}
+        title={t('panelHeading')}
+        hideLabel={tInq('panelHide')}
+        showLabel={tInq('panelShow')}
+        detailHeader={
+          profile ? (
+            <WorkspaceSwitchGuard employeeId={profile.employmentId} viewKey="" watchViews={false} loadingLabel={t('loading')}>
+              {/* The employee header: name and Employee ID prominent, then the five profile fields. */}
+              <div className="min-w-0 flex-1 space-y-2" data-testid="leave-management-header" data-employment-id={profile.employmentId}>
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h2 className="text-lg font-semibold text-foreground">{profile.name}</h2>
+                  <span className="text-sm font-medium tabular-nums text-muted-foreground">
+                    {t('employeeId')}: <span className="text-foreground">{profile.employeeCode ?? dash}</span>
+                  </span>
+                </div>
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-3 xl:grid-cols-5">
+                  <div className="min-w-0"><dt className="text-muted-foreground">{tPeople('company')}</dt><dd className="truncate text-foreground">{profile.company}</dd></div>
+                  <div className="min-w-0"><dt className="text-muted-foreground">{t('department')}</dt><dd className="truncate text-foreground">{profile.department ?? dash}</dd></div>
+                  <div className="min-w-0"><dt className="text-muted-foreground">{t('position')}</dt><dd className="truncate text-foreground">{profile.position ?? dash}</dd></div>
+                  <div className="min-w-0"><dt className="text-muted-foreground">{t('grade')}</dt><dd className="truncate text-foreground">{profile.grade ?? dash}</dd></div>
+                  <div className="min-w-0"><dt className="text-muted-foreground">{t('status')}</dt><dd><StatusBadge status={profile.status} label={tStatus(profile.status)} /></dd></div>
+                </dl>
+              </div>
+            </WorkspaceSwitchGuard>
+          ) : (
+            <h2 className="min-w-0 flex-1 text-sm font-semibold text-foreground">{t('selectTitle')}</h2>
+          )
+        }
+        panel={
+          // The list scrolls on its own, beside the workspace (independent scroll on desktop widths).
+          <Card className="p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+            <h2 className="text-sm font-semibold">{t('panelHeading')}</h2>
+            <p className="mt-1 text-xs text-muted-foreground">{t('panelHint')}</p>
+            <div className="mt-3">
+              <EmployeeScopePanel
+                remote={{ initial: picker, endpoint: '/api/leave/inquiry/employees' }}
+                selectedId={profile?.employmentId ?? null}
+                basePath={ROUTE}
+                selectParam="emp"
+                preserve={panelPreserve}
+                preservePicker
+                showPositionFilter
+                showGradeFilter
+                showSort
+                showFilterChips
+                announceSelection
+                defaultSort={LEAVE_MANAGEMENT_DEFAULT_SORT}
+              />
+            </div>
+          </Card>
+        }
+      >
+        {profile ? (
+          <div className="min-w-0 space-y-3">
+            <WorkspaceTabs tabs={tabs} active={tab} label={t('tabsLabel')} />
+            <div role="tabpanel" id="leave-management-tabpanel" aria-labelledby={`leave-management-tab-${tab}`} data-testid="leave-management-tabpanel" data-tab={tab}>
+              <WorkspaceSwitchGuard employeeId={profile.employmentId} viewKey={tab} watchViews loadingLabel={t('loading')}>
+                <TabPlaceholder tab={tab} employmentId={profile.employmentId} t={{
+                  entitlement: t('entitlementPlaceholder'), openBalances: t('openBalances'),
+                  taken: t('takenPlaceholder'), history: t('historyPlaceholder'), openRecords: t('openRecords'),
+                  adjustments: t('adjustmentsEmpty'),
+                }} />
+              </WorkspaceSwitchGuard>
+            </div>
+          </div>
+        ) : (
+          <Card className="p-6" data-testid="leave-management-empty">
+            <p className="text-sm font-medium">{t('selectTitle')}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t('selectHint')}</p>
+          </Card>
+        )}
+      </CollapsibleEmployeePanel>
+    </WorkspaceFrame>
+  );
+}
+
+/** The page frame: the row's heading and the Back to Leave Settings link, then the workspace. */
+function WorkspaceFrame({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+  return (
+    <div className={pageWideCls}>
+      <PageHeader title={title} description={description} />
+      <LeaveConfigMap current="leaveManagement" />
+      {children}
+    </div>
+  );
+}
+
+/** Until each tab's own item is built: what the tab will hold, and where that lives today. */
+function TabPlaceholder({ tab, employmentId, t }: {
+  tab: Tab;
+  employmentId: string;
+  t: { entitlement: string; openBalances: string; taken: string; history: string; openRecords: string; adjustments: string };
+}) {
+  const emp = encodeURIComponent(employmentId);
+  const link = 'text-sm text-primary underline underline-offset-4';
+  if (tab === 'adjustments') return <Card className="p-6"><p className="text-sm text-muted-foreground">{t.adjustments}</p></Card>;
+  if (tab === 'entitlement') {
+    return <Card className="space-y-2 p-6"><p className="text-sm text-muted-foreground">{t.entitlement}</p><Link href={`/leave/employee-balances?emp=${emp}`} className={link}>{t.openBalances}</Link></Card>;
+  }
+  return <Card className="space-y-2 p-6"><p className="text-sm text-muted-foreground">{tab === 'taken' ? t.taken : t.history}</p><Link href={`/leave/employee-records?emp=${emp}`} className={link}>{t.openRecords}</Link></Card>;
+}

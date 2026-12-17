@@ -670,7 +670,8 @@
     "rewardDeskApprovalMatrix": "Matriks Kelulusan",
     "payrollExclusion": "Pengecualian Gaji",
     "searchErrorId": "Cari ID Ralat",
-    "organisationNames": "Nama organisasi"
+    "organisationNames": "Nama organisasi",
+    "leaveManagement": "Pengurusan Cuti"
   },
   "dashboard": {
     "viewAll": "Lihat semua"
@@ -13833,7 +13834,8 @@
         "childReliefReview": "Semakan pelepasan anak (PCB)",
         "importHistory": "Sejarah Import",
         "rewardsDataCentre": "Pusat Data Reward Desk",
-        "rewardsMatrices": "Matriks Reward Desk"
+        "rewardsMatrices": "Matriks Reward Desk",
+        "leaveManagement": "Pengurusan Cuti"
       },
       "screenColumn": "Skrin",
       "sectionFunctionAccess": "Akses fungsi",
@@ -16399,6 +16401,35 @@
       "standardWeekHint": "Kumpulan Standard menggunakan Minggu Bekerja sahaja. Pada hari bekerja, setiap pekerja bekerja mengikut waktu syif mereka sendiri.",
       "shiftFromEmployee": "Syif pekerja sendiri",
       "saveWeek": "Simpan minggu bekerja"
+    },
+    "leaveManagement": {
+      "pageDescription": "Cari pekerja, kemudian semak kelayakan cuti, cuti diambil, sejarah cuti dan sejarah pelarasan mereka.",
+      "panelHeading": "Pekerja",
+      "panelHint": "Cari mengikut ID Pekerja atau nama, kemudian pilih pekerja.",
+      "selectTitle": "Pilih pekerja",
+      "selectHint": "Pilih pekerja daripada senarai untuk melihat maklumat cuti mereka.",
+      "employeeId": "ID Pekerja",
+      "department": "Jabatan",
+      "position": "Jawatan",
+      "grade": "Gred Jawatan",
+      "status": "Status Pekerjaan",
+      "tabsLabel": "Bahagian Pengurusan Cuti",
+      "tabEntitlement": "Kelayakan Cuti",
+      "tabTaken": "Cuti Diambil",
+      "tabHistory": "Sejarah Cuti",
+      "tabAdjustments": "Sejarah Pelarasan",
+      "entitlementPlaceholder": "Tab ini akan menunjukkan kelayakan cuti pekerja. Sehingga itu, buka Baki Pekerja untuk pekerja ini.",
+      "openBalances": "Buka Baki Pekerja",
+      "takenPlaceholder": "Tab ini akan menunjukkan cuti yang telah diambil oleh pekerja ini. Sehingga itu, buka Rekod Cuti Pekerja untuk pekerja ini.",
+      "historyPlaceholder": "Tab ini akan menunjukkan sejarah cuti pekerja ini. Sehingga itu, buka Rekod Cuti Pekerja untuk pekerja ini.",
+      "openRecords": "Buka Rekod Cuti Pekerja",
+      "adjustmentsEmpty": "Belum ada sejarah pelarasan untuk pekerja ini.",
+      "loading": "Memuatkan butiran pekerja…",
+      "errorTitle": "Maklumat cuti pekerja tidak dapat dimuatkan.",
+      "errorHint": "Cuba lagi. Jika masalah berterusan, muat semula halaman.",
+      "retry": "Cuba lagi",
+      "invalidSelection": "Pekerja ini tidak dapat ditunjukkan. Mereka mungkin di luar syarikat yang anda tadbir.",
+      "startAgain": "Mula semula"
     }
   },
   "topbar": {
@@ -20590,7 +20621,18 @@
     "retry": "Cuba lagi",
     "previousPage": "Sebelumnya",
     "nextPage": "Seterusnya",
-    "pageRange": "{from}–{to} daripada {total, number}"
+    "pageRange": "{from}–{to} daripada {total, number}",
+    "filterPosition": "Jawatan",
+    "allPositions": "Semua jawatan",
+    "filterGrade": "Gred Jawatan",
+    "allGrades": "Semua gred jawatan",
+    "sortLabel": "Isih",
+    "sortNameAsc": "Nama Pekerja A–Z",
+    "sortNameDesc": "Nama Pekerja Z–A",
+    "sortCodeAsc": "ID Pekerja menaik",
+    "sortCodeDesc": "ID Pekerja menurun",
+    "removeFilter": "Buang penapis: {label}",
+    "clearAll": "Kosongkan semua"
   },
   "appliedInPayroll": {
     "searchPlaceholder": "Cari bulan, pekerja, [[legalEntity.oneLower]] atau amaun",

@@ -670,7 +670,8 @@
     "rewardDeskApprovalMatrix": "Approval Matrix",
     "payrollExclusion": "Payroll Exclusion",
     "searchErrorId": "Search Error ID",
-    "organisationNames": "Organisation names"
+    "organisationNames": "Organisation names",
+    "leaveManagement": "Leave Management"
   },
   "dashboard": {
     "viewAll": "View all"
@@ -13833,7 +13834,8 @@
         "childReliefReview": "Child relief review (PCB)",
         "importHistory": "Import History",
         "rewardsDataCentre": "Reward Desk Data Centre",
-        "rewardsMatrices": "Reward Desk Matrices"
+        "rewardsMatrices": "Reward Desk Matrices",
+        "leaveManagement": "Leave Management"
       },
       "screenColumn": "Screen",
       "sectionFunctionAccess": "Function access",
@@ -16399,6 +16401,35 @@
       "standardWeekHint": "The Standard group uses Working Week only. On working days each employee works the hours of their own assigned shift.",
       "shiftFromEmployee": "Employee's own shift",
       "saveWeek": "Save working week"
+    },
+    "leaveManagement": {
+      "pageDescription": "Find an employee, then review their leave entitlement, leave taken, leave history and adjustment history.",
+      "panelHeading": "Employees",
+      "panelHint": "Search by Employee ID or name, then choose an employee.",
+      "selectTitle": "Select an employee",
+      "selectHint": "Choose an employee from the list to see their leave information.",
+      "employeeId": "Employee ID",
+      "department": "Department",
+      "position": "Position",
+      "grade": "Job Grade",
+      "status": "Employment Status",
+      "tabsLabel": "Leave Management sections",
+      "tabEntitlement": "Leave Entitlement",
+      "tabTaken": "Leave Taken",
+      "tabHistory": "Leave History",
+      "tabAdjustments": "Adjustment History",
+      "entitlementPlaceholder": "This tab will show the employee’s leave entitlement. Until then, open Employee Balances for this employee.",
+      "openBalances": "Open Employee Balances",
+      "takenPlaceholder": "This tab will show the leave this employee has taken. Until then, open Employee Leave Record for this employee.",
+      "historyPlaceholder": "This tab will show this employee’s leave history. Until then, open Employee Leave Record for this employee.",
+      "openRecords": "Open Employee Leave Record",
+      "adjustmentsEmpty": "No adjustment history to show for this employee yet.",
+      "loading": "Loading the employee’s details…",
+      "errorTitle": "The employee’s leave information could not be loaded.",
+      "errorHint": "Try again. If it keeps happening, reload the page.",
+      "retry": "Retry",
+      "invalidSelection": "This employee cannot be shown. They may be outside the companies you administer.",
+      "startAgain": "Start again"
     }
   },
   "topbar": {
@@ -20590,7 +20621,18 @@
     "retry": "Retry",
     "previousPage": "Previous",
     "nextPage": "Next",
-    "pageRange": "{from}–{to} of {total, number}"
+    "pageRange": "{from}–{to} of {total, number}",
+    "filterPosition": "Position",
+    "allPositions": "All positions",
+    "filterGrade": "Job Grade",
+    "allGrades": "All job grades",
+    "sortLabel": "Sort",
+    "sortNameAsc": "Employee Name A–Z",
+    "sortNameDesc": "Employee Name Z–A",
+    "sortCodeAsc": "Employee ID ascending",
+    "sortCodeDesc": "Employee ID descending",
+    "removeFilter": "Remove filter: {label}",
+    "clearAll": "Clear all"
   },
   "appliedInPayroll": {
     "searchPlaceholder": "Search month, employee, [[legalEntity.oneLower]] or amount",

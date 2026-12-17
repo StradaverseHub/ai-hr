@@ -5,6 +5,7 @@ import { organisationFilterChoices } from '@/lib/organisation-choice-label';
 import { useEffect, useId, useMemo, useState, useTransition, type ReactNode } from 'react';
 import { INQUIRY_PICKER_KEYS } from '@/lib/inquiry-picker-context';
 import {employeeChoiceKey,isEmployeeChoicePage,type EmployeeChoicePage,type EmployeeChoice} from '@/lib/employee-choice';
+import { EMPLOYEE_PANEL_SELECT_EVENT, type EmployeePanelSelectDetail } from '@/lib/employee-panel-events';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Card, EmployeeName, Field, inputCls } from '@/components/ui';
@@ -250,6 +251,12 @@ export function EmployeeScopePanel({
   allowAll = false,
   preservePicker = false,
   resetToAll = false,
+  showPositionFilter = false,
+  showGradeFilter = false,
+  showSort = false,
+  showFilterChips = false,
+  announceSelection = false,
+  defaultSort = 'name_asc',
 }: {
   /** The already access-fenced employee set, mapped from the server's `listEmployees`. */
   employees?: ScopeEmployee[];
@@ -288,6 +295,20 @@ export function EmployeeScopePanel({
   resetToAll?: boolean;
   /** Leave Inquiry only: keep employee-search context separate from leave-code filters. */
   preservePicker?: boolean;
+  /**
+   * 73772a36 — LEAVE MANAGEMENT ONLY, AND ALL OFF BY DEFAULT. Position and Job Grade narrowers inside the fold, a
+   * Sort control above the list, a removable chip per chosen filter value with Clear all, and a selection event for
+   * the workspace beside it (lib/employee-panel-events.ts). Every other consumer passes none of these and renders
+   * exactly what it rendered before. They need `remote` (the server supplies the Position and Job Grade choices and
+   * applies the order); the client-side list ignores them.
+   */
+  showPositionFilter?: boolean;
+  showGradeFilter?: boolean;
+  showSort?: boolean;
+  showFilterChips?: boolean;
+  announceSelection?: boolean;
+  /** The order the list opens in when `showSort` is on. */
+  defaultSort?: string;
 }) {
   const t = useTranslations('employeePanel');
   const router = useRouter();
@@ -308,8 +329,23 @@ export function EmployeeScopePanel({
   const [businessUnitId, setBusinessUnitId] = useState(() => initialPickerValue('pickerBusinessUnit'));
   const [departmentId, setDepartmentId] = useState(() => initialPickerValue('pickerDepartment'));
   const [status, setStatus] = useState(() => initialPickerValue('pickerStatus'));
+  // 73772a36 — the opt-in three. With every flag off each stays '' and never reaches a request, a URL or the key.
+  const extraInitial = (key: 'pickerPosition' | 'pickerGrade' | 'pickerSort', fromRemote: string | undefined) => {
+    if (preservePicker && typeof window !== 'undefined') return new URLSearchParams(window.location.search).get(key) ?? fromRemote ?? '';
+    if (preservePicker && typeof preserve?.[key] === 'string') return preserve[key] as string;
+    return fromRemote ?? '';
+  };
+  const [positionId, setPositionId] = useState(() => showPositionFilter ? extraInitial('pickerPosition', remote?.initial.filters.positionId) : '');
+  const [gradeId, setGradeId] = useState(() => showGradeFilter ? extraInitial('pickerGrade', remote?.initial.filters.gradeId) : '');
+  const [sort, setSort] = useState(() => showSort ? (extraInitial('pickerSort', remote?.initial.filters.sort) || defaultSort) : '');
+  const extended = showPositionFilter || showGradeFilter;
+  const extraParams = (): Record<string, string> => ({
+    ...(showPositionFilter ? { pickerPosition: positionId } : {}),
+    ...(showGradeFilter ? { pickerGrade: gradeId } : {}),
+    ...(showSort ? { pickerSort: sort } : {}),
+  });
   const [offset,setOffset]=useState(()=>remote?.initial.offset??0),[retry,setRetry]=useState(0);
-  const remoteFilters={query,companyId,businessUnitId,departmentId,status};
+  const remoteFilters={query,companyId,businessUnitId,departmentId,status,positionId,gradeId,sort};
   const remoteKey=remote?remote.initial.contextId+employeeChoiceKey(remoteFilters,offset,remote.initial.labelMode)+':'+retry:'';
   const [remoteState,setRemoteState]=useState<{key:string;data?:EmployeeChoicePage;error?:boolean}>(()=>({
     key:remote?remote.initial.contextId+employeeChoiceKey(remote.initial.filters,remote.initial.offset,remote.initial.labelMode)+':0':'',data:remote?.initial,
@@ -324,7 +360,8 @@ export function EmployeeScopePanel({
     }
     const controller=new AbortController();let current=true;
     const timer=setTimeout(()=>{
-      const input={query,companyId,businessUnitId,departmentId,status:status||undefined,offset,limit:remote.initial.limit,labelMode:remote.initial.labelMode,selectedId:selectedId??undefined};
+      const input={query,companyId,businessUnitId,departmentId,status:status||undefined,offset,limit:remote.initial.limit,labelMode:remote.initial.labelMode,selectedId:selectedId??undefined,
+        ...(positionId?{positionId}:{}),...(gradeId?{gradeId}:{}),...(sort?{sort}:{}),...(extended?{extended:true}:{})};
       void fetch(remote.endpoint??'/api/employee-choices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),cache:'no-store',credentials:'same-origin',signal:controller.signal})
         .then(async response=>{
           if(!response.ok)throw Error('Employee choices unavailable');
@@ -334,15 +371,16 @@ export function EmployeeScopePanel({
         }).catch(()=>{if(current&&!controller.signal.aborted)setRemoteState({key:remoteKey,data:remoteData,error:true});});
     },180);
     return()=>{current=false;clearTimeout(timer);controller.abort();};
-  },[remoteKey,remoteState.key,remote,query,companyId,businessUnitId,departmentId,status,offset,selectedId]);
+  },[remoteKey,remoteState.key,remote,query,companyId,businessUnitId,departmentId,status,offset,selectedId,positionId,gradeId,sort,extended]);
   useEffect(() => {
     if (!preservePicker) return;
     const url = new URL(window.location.href);
-    for (const [key, value] of Object.entries({pickerQ:query,pickerCompany:companyId,pickerBusinessUnit:businessUnitId,pickerDepartment:departmentId,pickerStatus:status})) {
+    const extra = { ...(showPositionFilter ? { pickerPosition: positionId } : {}), ...(showGradeFilter ? { pickerGrade: gradeId } : {}), ...(showSort ? { pickerSort: sort } : {}) };
+    for (const [key, value] of Object.entries({pickerQ:query,pickerCompany:companyId,pickerBusinessUnit:businessUnitId,pickerDepartment:departmentId,pickerStatus:status,...extra})) {
       if (value) url.searchParams.set(key,value); else url.searchParams.delete(key);
     }
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url.href);
-  }, [preservePicker, query, companyId, businessUnitId, departmentId, status]);
+  }, [preservePicker, query, companyId, businessUnitId, departmentId, status, positionId, gradeId, sort, showPositionFilter, showGradeFilter, showSort]);
   /**
    * 009c8a37 — the More-filters fold, CONTROLLED and DELIBERATELY NOT PERSISTED.
    *
@@ -377,6 +415,8 @@ export function EmployeeScopePanel({
     if(remote)return remoteData?.departmentOptions??[];
     return organisationFilterChoices(inCompany.map(e=>({id:e.departmentId,name:e.department,code:e.departmentCode})));
   }, [inCompany,remote,remoteData]);
+  const positionOptions = remoteData?.positionOptions ?? [];
+  const gradeOptions = remoteData?.gradeOptions ?? [];
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -399,11 +439,13 @@ export function EmployeeScopePanel({
     // param scoped to the PREVIOUS employee (a payslip id, a page number) is wrong for the next one.
     const qs = preservedParams(preserve);
     if (preservePicker) {
-      for (const [key, value] of Object.entries({ pickerQ: query, pickerCompany: companyId, pickerBusinessUnit: businessUnitId, pickerDepartment: departmentId, pickerStatus: status })) {
+      for (const [key, value] of Object.entries({ pickerQ: query, pickerCompany: companyId, pickerBusinessUnit: businessUnitId, pickerDepartment: departmentId, pickerStatus: status, ...extraParams() })) {
         if (value) qs.set(key, value); else qs.delete(key);
       }
     }
     qs.set(selectParam, id);
+    // 73772a36 — tell the workspace beside the list, BEFORE navigating, so it can clear the outgoing person at once.
+    if (announceSelection) window.dispatchEvent(new CustomEvent<EmployeePanelSelectDetail>(EMPLOYEE_PANEL_SELECT_EVENT, { detail: { id } }));
     startTransition(() => router.push(`${basePath}?${qs.toString()}`));
   };
   /**
@@ -416,7 +458,7 @@ export function EmployeeScopePanel({
     const params = preservedParams(preserve);
     params.delete(selectParam); params.delete('page');
     if (preservePicker) {
-      for (const [key, value] of Object.entries({ pickerQ: query, pickerCompany: companyId, pickerBusinessUnit: businessUnitId, pickerDepartment: departmentId, pickerStatus: status })) {
+      for (const [key, value] of Object.entries({ pickerQ: query, pickerCompany: companyId, pickerBusinessUnit: businessUnitId, pickerDepartment: departmentId, pickerStatus: status, ...extraParams() })) {
         if (value) params.set(key, value); else params.delete(key);
       }
     }
@@ -430,9 +472,12 @@ export function EmployeeScopePanel({
     setBusinessUnitId('');
     setDepartmentId('');
     setStatus('');
+    if (showPositionFilter) setPositionId('');
+    if (showGradeFilter) setGradeId('');
+    if (showSort) setSort(defaultSort);
     if (resetToAll) {
       const qs = preservedParams(preserve);
-      for (const key of ['pickerQ', 'pickerCompany', 'pickerBusinessUnit', 'pickerDepartment', 'pickerStatus', selectParam, 'page']) qs.delete(key);
+      for (const key of ['pickerQ', 'pickerCompany', 'pickerBusinessUnit', 'pickerDepartment', 'pickerStatus', 'pickerPosition', 'pickerGrade', 'pickerSort', selectParam, 'page']) qs.delete(key);
       startTransition(() => router.push(qs.size ? `${basePath}?${qs}` : basePath));
     }
   };
@@ -442,7 +487,21 @@ export function EmployeeScopePanel({
    * while the fold is closed. The search box is NOT counted: it is the one control that never hides, so
    * counting it would report a narrowing the reader can already see.
    */
-  const activeFilterCount = [companyId, businessUnitId, departmentId, status].filter(Boolean).length;
+  const activeFilterCount = [companyId, businessUnitId, departmentId, status, positionId, gradeId].filter(Boolean).length;
+  /**
+   * 73772a36 — one removable chip per chosen value, so what narrows the list is visible while the fold is closed.
+   * Labels come from the same option lists the selects show; a value with no option (stale URL) reads as its id
+   * rather than disappearing, so a chip never hides a filter that is still applied.
+   */
+  const nameOf = (options: { id: string; name: string }[], id: string) => options.find((o) => o.id === id)?.name ?? id;
+  const chips: { key: string; label: string; clear: () => void }[] = showFilterChips ? [
+    ...(companyId ? [{ key: 'company', label: `${t('filterCompany')}: ${nameOf(companyOptions, companyId)}`, clear: () => { setCompanyId(''); setBusinessUnitId(''); setDepartmentId(''); setPositionId(''); setOffset(0); } }] : []),
+    ...(businessUnitId ? [{ key: 'businessUnit', label: `${t('filterBusinessUnit')}: ${nameOf(businessUnitOptions, businessUnitId)}`, clear: () => { setBusinessUnitId(''); setOffset(0); } }] : []),
+    ...(departmentId ? [{ key: 'department', label: `${t('filterDepartment')}: ${nameOf(departmentOptions, departmentId)}`, clear: () => { setDepartmentId(''); setOffset(0); } }] : []),
+    ...(positionId ? [{ key: 'position', label: `${t('filterPosition')}: ${nameOf(positionOptions, positionId)}`, clear: () => { setPositionId(''); setOffset(0); } }] : []),
+    ...(gradeId ? [{ key: 'grade', label: `${t('filterGrade')}: ${nameOf(gradeOptions, gradeId)}`, clear: () => { setGradeId(''); setOffset(0); } }] : []),
+    ...(status ? [{ key: 'status', label: `${t('filterStatus')}: ${status === 'active' ? t('statusActive') : t('statusEnded')}`, clear: () => { setStatus(''); setOffset(0); } }] : []),
+  ] : [];
 
   return (
     /**
@@ -479,6 +538,39 @@ export function EmployeeScopePanel({
           {t('reset')}
         </button>
       </div>
+
+      {/* 73772a36 — the chosen filter values, each removable, and Clear all. Leave Management only. */}
+      {chips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5" data-testid="employee-panel-chips">
+          {chips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              onClick={chip.clear}
+              aria-label={t('removeFilter', { label: chip.label })}
+              className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs text-foreground hover:bg-muted"
+            >
+              <span className="truncate">{chip.label}</span>
+              <span aria-hidden>×</span>
+            </button>
+          ))}
+          <button type="button" onClick={resetFilters} className="text-xs text-primary underline underline-offset-2">
+            {t('clearAll')}
+          </button>
+        </div>
+      )}
+
+      {/* 73772a36 — the list order. Leave Management only; the server applies it to the whole matching set. */}
+      {showSort && (
+        <Field label={t('sortLabel')}>
+          <select value={sort} onChange={(e) => { setSort(e.target.value); setOffset(0); }} className={inputCls} data-testid="employee-panel-sort">
+            <option value="name_asc">{t('sortNameAsc')}</option>
+            <option value="name_desc">{t('sortNameDesc')}</option>
+            <option value="code_asc">{t('sortCodeAsc')}</option>
+            <option value="code_desc">{t('sortCodeDesc')}</option>
+          </select>
+        </Field>
+      )}
 
       {/* ── 2. THE NAMES, directly under the search box. ── */}
       <div className="max-h-[28rem] divide-y divide-border overflow-y-auto rounded-md border border-border">
@@ -578,6 +670,8 @@ export function EmployeeScopePanel({
                 setOffset(0);
                 setBusinessUnitId('');
                 setDepartmentId('');
+                // 73772a36 — positions are company-scoped, so a new company clears the chosen one (Leave Management).
+                if (showPositionFilter) setPositionId('');
               }}
               className={inputCls}
             >
@@ -611,6 +705,30 @@ export function EmployeeScopePanel({
               </select>
             </Field>
           </div>
+          {(showPositionFilter || showGradeFilter) && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {showPositionFilter && (
+                <Field label={t('filterPosition')}>
+                  <select value={positionId} onChange={(e) => {setPositionId(e.target.value);setOffset(0);}} className={inputCls} data-testid="employee-panel-position">
+                    <option value="">{t('allPositions')}</option>
+                    {positionOptions.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+              {showGradeFilter && (
+                <Field label={t('filterGrade')}>
+                  <select value={gradeId} onChange={(e) => {setGradeId(e.target.value);setOffset(0);}} className={inputCls} data-testid="employee-panel-grade">
+                    <option value="">{t('allGrades')}</option>
+                    {gradeOptions.map((g) => (
+                      <option key={g.id} value={g.id}>{g.name}</option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+            </div>
+          )}
           <Field label={t('filterStatus')}>
             <select value={status} onChange={(e) => {setStatus(e.target.value);setOffset(0);}} className={inputCls}>
               <option value="">{t('allStatuses')}</option>

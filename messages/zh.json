@@ -670,7 +670,8 @@
     "rewardDeskApprovalMatrix": "审批矩阵",
     "payrollExclusion": "薪资排除",
     "searchErrorId": "搜索错误编号",
-    "organisationNames": "组织名称"
+    "organisationNames": "组织名称",
+    "leaveManagement": "假期管理"
   },
   "dashboard": {
     "viewAll": "查看全部"
@@ -13833,7 +13834,8 @@
         "childReliefReview": "子女税务减免检视（PCB）",
         "importHistory": "导入历史",
         "rewardsDataCentre": "Reward Desk 数据中心",
-        "rewardsMatrices": "Reward Desk 矩阵"
+        "rewardsMatrices": "Reward Desk 矩阵",
+        "leaveManagement": "假期管理"
       },
       "screenColumn": "屏幕",
       "sectionFunctionAccess": "功能访问",
@@ -16399,6 +16401,35 @@
       "standardWeekHint": "标准组仅使用工作周。在工作日，每位员工按其本人所分配班次的时间工作。",
       "shiftFromEmployee": "员工本人的班次",
       "saveWeek": "保存工作周"
+    },
+    "leaveManagement": {
+      "pageDescription": "查找员工，然后查看其假期额度、已休假期、假期历史和调整历史。",
+      "panelHeading": "员工",
+      "panelHint": "按员工编号或姓名搜索，然后选择一名员工。",
+      "selectTitle": "请选择员工",
+      "selectHint": "从列表中选择一名员工以查看其假期信息。",
+      "employeeId": "员工编号",
+      "department": "部门",
+      "position": "职位",
+      "grade": "职级",
+      "status": "雇佣状态",
+      "tabsLabel": "假期管理分区",
+      "tabEntitlement": "假期额度",
+      "tabTaken": "已休假期",
+      "tabHistory": "假期历史",
+      "tabAdjustments": "调整历史",
+      "entitlementPlaceholder": "此标签页将显示该员工的假期额度。在此之前，请打开该员工的员工假期余额。",
+      "openBalances": "打开员工假期余额",
+      "takenPlaceholder": "此标签页将显示该员工已休的假期。在此之前，请打开该员工的员工休假记录。",
+      "historyPlaceholder": "此标签页将显示该员工的假期历史。在此之前，请打开该员工的员工休假记录。",
+      "openRecords": "打开员工休假记录",
+      "adjustmentsEmpty": "该员工暂无调整历史。",
+      "loading": "正在加载员工信息…",
+      "errorTitle": "无法加载该员工的假期信息。",
+      "errorHint": "请重试。如果问题持续，请重新加载页面。",
+      "retry": "重试",
+      "invalidSelection": "无法显示该员工。该员工可能不在您管理的公司范围内。",
+      "startAgain": "重新开始"
     }
   },
   "topbar": {
@@ -20590,7 +20621,18 @@
     "retry": "重试",
     "previousPage": "上一页",
     "nextPage": "下一页",
-    "pageRange": "第 {from}–{to} 条，共 {total, number} 条"
+    "pageRange": "第 {from}–{to} 条，共 {total, number} 条",
+    "filterPosition": "职位",
+    "allPositions": "所有职位",
+    "filterGrade": "职级",
+    "allGrades": "所有职级",
+    "sortLabel": "排序",
+    "sortNameAsc": "员工姓名 A–Z",
+    "sortNameDesc": "员工姓名 Z–A",
+    "sortCodeAsc": "员工编号升序",
+    "sortCodeDesc": "员工编号降序",
+    "removeFilter": "移除筛选：{label}",
+    "clearAll": "全部清除"
   },
   "appliedInPayroll": {
     "searchPlaceholder": "搜索月份、员工、[[legalEntity.oneLower]]或金额",

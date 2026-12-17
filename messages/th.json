@@ -670,7 +670,8 @@
     "rewardDeskApprovalMatrix": "เมทริกซ์การอนุมัติ",
     "payrollExclusion": "การยกเว้นจากเงินเดือน",
     "searchErrorId": "ค้นหารหัสข้อผิดพลาด",
-    "organisationNames": "ชื่อองค์กร"
+    "organisationNames": "ชื่อองค์กร",
+    "leaveManagement": "การจัดการการลา"
   },
   "dashboard": {
     "viewAll": "ดูทั้งหมด"
@@ -13833,7 +13834,8 @@
         "childReliefReview": "การตรวจสอบค่าลดหย่อนบุตร (PCB)",
         "importHistory": "ประวัติการนำเข้า",
         "rewardsDataCentre": "ศูนย์ข้อมูล Reward Desk",
-        "rewardsMatrices": "เมทริกซ์ Reward Desk"
+        "rewardsMatrices": "เมทริกซ์ Reward Desk",
+        "leaveManagement": "การจัดการการลา"
       },
       "screenColumn": "หน้าจอ",
       "sectionFunctionAccess": "การเข้าถึงฟังก์ชัน",
@@ -16399,6 +16401,35 @@
       "standardWeekHint": "กลุ่มมาตรฐานใช้สัปดาห์ทำงานเท่านั้น ในวันทำงาน พนักงานแต่ละคนทำงานตามเวลาของกะที่ได้รับมอบหมายของตนเอง",
       "shiftFromEmployee": "กะของพนักงานเอง",
       "saveWeek": "บันทึกสัปดาห์ทำงาน"
+    },
+    "leaveManagement": {
+      "pageDescription": "ค้นหาพนักงาน แล้วตรวจสอบสิทธิ์การลา การลาที่ใช้ไป ประวัติการลา และประวัติการปรับปรุง",
+      "panelHeading": "พนักงาน",
+      "panelHint": "ค้นหาด้วยรหัสพนักงานหรือชื่อ แล้วเลือกพนักงาน",
+      "selectTitle": "เลือกพนักงาน",
+      "selectHint": "เลือกพนักงานจากรายชื่อเพื่อดูข้อมูลการลา",
+      "employeeId": "รหัสพนักงาน",
+      "department": "แผนก",
+      "position": "ตำแหน่ง",
+      "grade": "ระดับงาน",
+      "status": "สถานะการจ้างงาน",
+      "tabsLabel": "ส่วนของการจัดการการลา",
+      "tabEntitlement": "สิทธิ์การลา",
+      "tabTaken": "การลาที่ใช้ไป",
+      "tabHistory": "ประวัติการลา",
+      "tabAdjustments": "ประวัติการปรับปรุง",
+      "entitlementPlaceholder": "แท็บนี้จะแสดงสิทธิ์การลาของพนักงาน ระหว่างนี้ ให้เปิดยอดคงเหลือของพนักงานสำหรับพนักงานคนนี้",
+      "openBalances": "เปิดยอดคงเหลือของพนักงาน",
+      "takenPlaceholder": "แท็บนี้จะแสดงการลาที่พนักงานคนนี้ใช้ไป ระหว่างนี้ ให้เปิดบันทึกการลาของพนักงานสำหรับพนักงานคนนี้",
+      "historyPlaceholder": "แท็บนี้จะแสดงประวัติการลาของพนักงานคนนี้ ระหว่างนี้ ให้เปิดบันทึกการลาของพนักงานสำหรับพนักงานคนนี้",
+      "openRecords": "เปิดบันทึกการลาของพนักงาน",
+      "adjustmentsEmpty": "ยังไม่มีประวัติการปรับปรุงสำหรับพนักงานคนนี้",
+      "loading": "กำลังโหลดข้อมูลพนักงาน…",
+      "errorTitle": "ไม่สามารถโหลดข้อมูลการลาของพนักงานได้",
+      "errorHint": "ลองอีกครั้ง หากยังเกิดขึ้น ให้โหลดหน้าใหม่",
+      "retry": "ลองอีกครั้ง",
+      "invalidSelection": "ไม่สามารถแสดงพนักงานคนนี้ได้ อาจอยู่นอกบริษัทที่คุณดูแล",
+      "startAgain": "เริ่มใหม่"
     }
   },
   "topbar": {
@@ -20590,7 +20621,18 @@
     "retry": "ลองอีกครั้ง",
     "previousPage": "ก่อนหน้า",
     "nextPage": "ถัดไป",
-    "pageRange": "{from}–{to} จาก {total, number}"
+    "pageRange": "{from}–{to} จาก {total, number}",
+    "filterPosition": "ตำแหน่ง",
+    "allPositions": "ทุกตำแหน่ง",
+    "filterGrade": "ระดับงาน",
+    "allGrades": "ทุกระดับงาน",
+    "sortLabel": "เรียงลำดับ",
+    "sortNameAsc": "ชื่อพนักงาน A–Z",
+    "sortNameDesc": "ชื่อพนักงาน Z–A",
+    "sortCodeAsc": "รหัสพนักงานจากน้อยไปมาก",
+    "sortCodeDesc": "รหัสพนักงานจากมากไปน้อย",
+    "removeFilter": "นำตัวกรองออก: {label}",
+    "clearAll": "ล้างทั้งหมด"
   },
   "appliedInPayroll": {
     "searchPlaceholder": "ค้นหาเดือน พนักงาน [[legalEntity.oneLower]] หรือจำนวนเงิน",
