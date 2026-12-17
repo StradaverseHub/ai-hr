@@ -1,3 +1,28 @@
+# Recalculate Income Tax: Preview Recalculation Log read (board 8a648e1b, PR 568), 17 December 2026
+
+Reserve `10120_payroll_tax_basis_job_log`, journal index `13520`, timestamp `1795495010120`, SQL SHA-256
+`382bb2067595d2347857ad0ec12b5c64761d88dec3bfc61fac97e60978f93257`. Number allocated by the release coordinator on 17
+December 2026. Built on main `27a0d2e6de`, whose journal ends at `10000_movement_check_replace_history` (index
+`13400`). Competing reservations:
+`10100` (PR 559, Individual import, index `13500`) is lower and not yet on main; it and every other lower five-digit
+migration that ships must reach an installation before this one: a lower number arriving after a higher one is applied
+would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation. Applies as the restricted owner.
+
+One function and one index; no table, column, constraint, policy or existing grant changes, and no data is written.
+`app.payroll_tax_basis_job_log(timestamptz,uuid,integer)` (SECURITY DEFINER, STABLE, LANGUAGE sql, search path
+`pg_catalog, public, pg_temp`, PUBLIC revoked, `ai_hr_app` executes) lists `payroll_tax_basis_group` jobs, whoever
+started them, whose every company the caller may view: a current principal of the session's tenant, permitted
+companies computed once from that tenant's unarchived companies through `app.payroll_tax_basis_permission(company,
+'payroll.tax-basis.view')` (never from a client list), keyset paging by `(created_at, id)`, at most 51 rows. It returns
+job state, times, step counts, preview or recalculation, recorded counts, year, final month, scope, the permitted
+companies' names, the submitter's name, whether the caller submitted it and whether it was confirmed; never an
+employee identifier, preview, step payload, error text or input. It calls no access primitive. `bulk_job` row security
+stays creator-only, so opening, confirming and refreshing a job still need the submitter. The partial index
+`bulk_job_tax_basis_log` (`tenant_id, created_at DESC, id DESC` where `kind='payroll_tax_basis_group'`, precedent
+7570) is the migration's last statement; it takes SHARE on `bulk_job` for the build and waits at most 5 s for that
+lock. This entry carries no deployment authority.
+
 # Movement import: remove all existing Movement events before import (board 0fa3eb53 step 1), 16 December 2026
 
 Reserve `10000_movement_check_replace_history`, journal index `13400`, timestamp `1795495010000`, SQL SHA-256

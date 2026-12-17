@@ -719,6 +719,9 @@ export const APPROVED_UPGRADE_TAIL=[
  // 16 Dec 2026 (0fa3eb53 step 1) — the first five-digit migration: the movement_check job may carry replaceHistory
  // ("Remove all existing Movement events before import"), one bulk_job_kind input_shape key, a one-row UPDATE.
  {idx:13400,when:1795495010000,tag:'10000_movement_check_replace_history'},
+ // 17 Dec 2026 (board 8a648e1b, 10120) — the Preview Recalculation Log: one read-only definer listing tax-basis jobs of
+ // the companies the caller may view (app.payroll_tax_basis_permission) and its partial bulk_job index. No column.
+ {idx:13520,when:1795495010120,tag:'10120_payroll_tax_basis_job_log'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -828,6 +831,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9680_statutory_signatory_officer':'106db6ed07ff4161f98ff7fa8127697c11c03f87e64f2fe5a11a49f89ca0ed9a',
  '9690_employee_code_one_person':'b37f65c009e77c75a36aebb25fe90cff5155ef53b9f2b580c1942ebe3883896a',
  '10000_movement_check_replace_history':'931ce2e1f7c2666e7bc907a2c2c70b9b60c07fd67d2962bf0b53de74c9cc7617',
+ '10120_payroll_tax_basis_job_log':'382bb2067595d2347857ad0ec12b5c64761d88dec3bfc61fac97e60978f93257',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

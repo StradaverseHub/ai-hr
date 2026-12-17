@@ -152,7 +152,7 @@ describe('8a648e1b Refresh with the same choices',()=>{
 
 describe('8a648e1b Preview Recalculation Log',()=>{
   const row=(overrides:Partial<TaxBasisJobRow>):TaxBasisJobRow=>({id:'11111111-1111-4111-8111-111111111111',reference:'TAXJ-11111111',phase:'preview',status:'completed',
-    companies:[{id:'company-a',name:'Cendana Holdings'}],year:2026,upToMonth:9,selection:'all',selectedCount:null,submittedBy:'Fictional Payroll Admin',
+    companies:[{id:'company-a',name:'Cendana Holdings'}],mine:true,year:2026,upToMonth:9,selection:'all',selectedCount:null,submittedBy:'Fictional Payroll Admin',
     submittedAt:'2026-12-17T01:00:00.000Z',finishedAt:'2026-12-17T01:01:00.000Z',percent:100,counts:{total:3,done:3,failed:0,attention:0},review:null,confirmUntil:null,...overrides});
   it('is reachable beside Recalculation history',async()=>{
     mocks.options.mockResolvedValue(options);
@@ -184,5 +184,20 @@ describe('8a648e1b Preview Recalculation Log',()=>{
     expect(within(rows[3]).getByRole('link',{name:t.refreshPreview})).toHaveAttribute('href','/payroll/income-tax-recalculation?refreshJob=55555555-1111-4111-8111-111111111111');
     // Reading the log starts, confirms and refreshes nothing.
     expect(mocks.groupPreview).not.toHaveBeenCalled();expect(mocks.groupConfirm).not.toHaveBeenCalled();expect(mocks.refreshJob).not.toHaveBeenCalled();
+  });
+  it('lists a colleague\'s job with its submitter and status but no link to open, confirm or refresh it',async()=>{
+    mocks.jobs.mockResolvedValue({rows:[
+      row({id:'66666666-1111-4111-8111-111111111111',reference:'TAXJ-66666666',mine:false,submittedBy:'Fictional Colleague'}),
+      row({id:'77777777-1111-4111-8111-111111111111',reference:'TAXJ-77777777',mine:false,submittedBy:'Fictional Colleague',review:'confirmed'}),
+    ],next:null});
+    render(wrap(await TaxBasisJobLogView({ctx:{tenantId:'tenant-a',userId:'actor-a'} as never})));
+    const rows=within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    expect(rows.map(r=>within(r).getAllByRole('cell')[0].textContent)).toEqual(['TAXJ-66666666','TAXJ-77777777']);
+    for(const r of rows){
+      expect(within(r).getByText('Fictional Colleague')).toBeVisible();
+      expect(within(r).getByText(t.jobStates.completed)).toBeVisible();
+      expect(within(r).queryAllByRole('link')).toEqual([]);
+    }
+    expect(within(rows[1]).getByText(t.previewConfirmed)).toBeVisible();
   });
 });

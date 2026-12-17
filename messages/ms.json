@@ -38399,7 +38399,7 @@
     },
     "keptMonthWarning": "{month}: Butiran Item Gaji tidak disimpan untuk bulan ini, jadi bulan ini tidak dapat dikira semula. Angka yang disimpan dikekalkan seperti diproses: pendapatan bercukai {taxable}, pendapatan dikecualikan {exempt}. Semua bulan lain telah dikira semula.",
     "jobLog": "Log Pratonton Pengiraan Semula",
-    "jobLogDescription": "Pratonton dan pengiraan semula anda untuk [[legalEntity.otherLower]] yang boleh anda lihat, terbaharu dahulu. Buka tugas untuk menyemak pekerjanya; membuka tugas tidak akan menjalankannya semula.",
+    "jobLogDescription": "Pratonton dan pengiraan semula untuk [[legalEntity.otherLower]] yang boleh anda lihat, terbaharu dahulu, tanpa mengira siapa yang menghantarnya. Buka tugas anda sendiri untuk menyemak pekerjanya; membuka tugas tidak akan menjalankannya semula.",
     "noJobs": "Belum ada pratonton atau pengiraan semula.",
     "jobLogPagination": "Halaman Log Pratonton Pengiraan Semula",
     "jobReference": "Rujukan tugas {reference}",

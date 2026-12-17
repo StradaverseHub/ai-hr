@@ -189,9 +189,12 @@ export type TaxBasisJobSummary={year:number|null;upToMonth:number|null;selection
 /** Board 8a648e1b — one row of the Preview Recalculation Log: a preview or recalculation job of the caller. */
 export type TaxBasisJobRow={
  id:string;reference:string;phase:'preview'|'confirmation';status:TaxBasisProgressState;companies:{id:string;name:string}[];
+ /** The caller submitted it: only then can it be opened, confirmed or refreshed (bulk jobs stay with their submitter). */
+ mine:boolean;
  year:number|null;upToMonth:number|null;selection:'all'|'selected'|null;selectedCount:number|null;submittedBy:string;
  submittedAt:string;finishedAt:string|null;percent:number;counts:TaxBasisJobCounts|null;
- /** A finished preview: open (confirmable until confirmUntil), expired (refresh to confirm) or confirmed. */
+ /** A finished preview: open (confirmable until confirmUntil), expired (refresh to confirm) or confirmed. Open and
+  * expired only for the caller's own jobs. */
  review:'open'|'expired'|'confirmed'|null;confirmUntil:string|null;
 };
 export type TaxBasisJobCursor={createdAt:string;id:string};

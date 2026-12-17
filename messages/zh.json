@@ -38399,7 +38399,7 @@
     },
     "keptMonthWarning": "{month}：该月未保存薪资项目明细，因此无法重算。已按原处理结果保留其已保存的数据：应税收入 {taxable}，免税收入 {exempt}。其他月份均已重算。",
     "jobLog": "预览重新计算日志",
-    "jobLogDescription": "您可查看的[[legalEntity.otherLower]]中由您提交的预览和重新计算，最新的在前。打开作业可查看其员工；打开作业不会再次运行。",
+    "jobLogDescription": "您可查看的[[legalEntity.otherLower]]中所有人提交的预览和重新计算，最新的在前。打开您自己提交的作业可查看其员工；打开作业不会再次运行。",
     "noJobs": "尚无预览或重新计算。",
     "jobLogPagination": "预览重新计算日志分页",
     "jobReference": "作业编号 {reference}",

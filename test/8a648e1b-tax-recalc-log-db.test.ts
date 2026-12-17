@@ -4,9 +4,10 @@
  * fixtures: imported January–March 2026 history for one employee (travel allowance outside PCB when imported, inside it
  * now), plus native payroll in a second company where needed.
  *
- *  · the log lists the caller's own jobs, newest first, with reference, criteria and employee counts; reading it (or a
- *    job) never queues, runs or confirms anything; another user sees none of them; a job disappears once the caller may
- *    not view one of its companies;
+ *  · the log (app.payroll_tax_basis_job_log, 10120) lists the jobs of the companies the caller may view, whoever
+ *    submitted them, newest first, with reference, criteria and employee counts; reading it (or a job) never queues,
+ *    runs or confirms anything; only the submitter's own jobs carry a review state; a colleague sees a permitted job and
+ *    never one with a company they may not view; a job disappears once the caller may not view one of its companies;
  *  · an employee completed with a month kept as processed (2431c098) counts as need attention, never as done;
  *  · an expired preview cannot be confirmed; Refresh reads the same choices and queues one new preview per job;
  *  · the same selection gives identical results through the background job, the direct preview and a refresh;
@@ -74,14 +75,14 @@ beforeEach(async()=>{
 afterAll(closeAll);
 
 describe('8a648e1b Preview Recalculation Log',()=>{
- it('lists the caller\'s jobs with reference, criteria and counts; reading never runs a job; other users see none',async()=>{
+ it('lists jobs with reference, criteria and counts; reading never runs a job; a colleague sees the job but cannot review it',async()=>{
   const key=randomUUID();
   const id=await requestTaxBasisGroupPreview(ctx,[selection()],key);
   // A repeated submission with the same key (double click, page refresh) is the same job.
   expect(await requestTaxBasisGroupPreview(ctx,[selection()],key)).toBe(id);
   expect(await jobCount()).toBe(1);
   const [waiting]=(await listTaxBasisJobs(ctx)).rows;
-  expect(waiting).toMatchObject({id,reference:'TAXJ-'+id.slice(0,8).toUpperCase(),phase:'preview',status:'pending',year:2026,upToMonth:3,
+  expect(waiting).toMatchObject({id,mine:true,reference:'TAXJ-'+id.slice(0,8).toUpperCase(),phase:'preview',status:'pending',year:2026,upToMonth:3,
    selection:'selected',selectedCount:1,counts:null,finishedAt:null,review:null,companies:[{id:b.companyId}]});
 
   const preview=await finish(id);
@@ -94,9 +95,12 @@ describe('8a648e1b Preview Recalculation Log',()=>{
   for(let n=0;n<2;n++){await listTaxBasisJobs(ctx);await readTaxBasisGroupProgress(ctx,id);}
   expect(await jobCount()).toBe(1);
   expect(await owner.db.select().from(S.payrollTaxBasisRevision)).toEqual([]);
-  // Another payroll administrator sees none of this user's jobs.
+  // Another payroll administrator of the same company sees the job, submitted by someone else: no review state, so no
+  // confirmation from the log (jobs stay with their submitter).
   const colleague=await createAppUser(b.tenantId,null,'hr_admin');
-  expect((await listTaxBasisJobs({...ctx,userId:colleague})).rows).toEqual([]);
+  const seen=(await listTaxBasisJobs({...ctx,userId:colleague})).rows;
+  expect(seen).toEqual([{...page.rows[0],mine:false,review:null,confirmUntil:null}]);
+  expect(page.rows[0].mine).toBe(true);
 
   // The same selection gives identical results through the background job and the direct preview.
   const direct=await previewTaxBasisRecalculation(ctx,selection());
@@ -109,6 +113,7 @@ describe('8a648e1b Preview Recalculation Log',()=>{
   expect(after.map(row=>[row.id,row.phase,row.status])).toEqual([[confirmation,'confirmation','completed'],[id,'preview','completed']]);
   expect(after[0]).toMatchObject({year:2026,upToMonth:3,selection:'selected',selectedCount:1,counts:{total:1,done:1,failed:0,attention:0},review:null});
   expect(after[1].review).toBe('confirmed');
+  expect((await listTaxBasisJobs({...ctx,userId:colleague})).rows.map(row=>[row.id,row.mine,row.review])).toEqual([[confirmation,false,null],[id,false,'confirmed']]);
   expect(await owner.db.select().from(S.payrollTaxBasisRevision)).toHaveLength(3);
  },120000);
 
@@ -119,6 +124,29 @@ describe('8a648e1b Preview Recalculation Log',()=>{
   await denyView(b.companyId);
   expect((await listTaxBasisJobs(ctx)).rows).toEqual([]);
   expect(await readTaxBasisJobRefresh(ctx,id)).toBeNull();
+ },120000);
+
+ it('shows a second user a job of a company they may view, whoever submitted it, and never a job with a company they may not',async()=>{
+  const other=(await createCompany(ctx,{legalName:'Fictional Other Sdn Bhd',country:'MY',currency:'MYR'})).id;
+  const elsewhere={companyId:other,year:2026,upToMonth:3,employmentIds:null};
+  const permitted=await requestTaxBasisGroupPreview(ctx,[selection()],randomUUID());
+  const forbidden=await requestTaxBasisGroupPreview(ctx,[elsewhere],randomUUID());
+  const mixed=await requestTaxBasisGroupPreview(ctx,[selection(),elsewhere],randomUUID());
+  // The submitter may view both companies: all three jobs, newest first, each with its own companies.
+  const mine=(await listTaxBasisJobs(ctx)).rows;
+  expect(mine.map(row=>[row.id,row.mine,row.companies.map(company=>company.id).sort()])).toEqual([
+   [mixed,true,[b.companyId,other].sort()],[forbidden,true,[other]],[permitted,true,[b.companyId]]]);
+  // A second payroll administrator scoped to the first company only (the role assignment and the session agree).
+  const [user]=await owner.db.insert(S.appUser).values({tenantId:b.tenantId,workosUserId:'user_'+randomUUID(),personId:null}).returning({id:S.appUser.id});
+  await owner.db.insert(S.roleAssignment).values({tenantId:b.tenantId,appUserId:user.id,companyId:b.companyId,role:'hr_admin'});
+  const second:SessionContext={...ctx,userId:user.id,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:b.companyId}]};
+  const seen=(await listTaxBasisJobs(second)).rows;
+  // Only the permitted company's job; a job with the other company, alone or beside the permitted one, never appears.
+  expect(seen.map(row=>[row.id,row.mine,row.companies,row.submittedBy,row.review])).toEqual([[permitted,false,[{id:b.companyId,name:expect.any(String)}],mine[2].submittedBy,null]]);
+  expect(JSON.stringify(seen)).not.toContain(other);
+  expect(JSON.stringify(seen)).not.toContain('Fictional Other Sdn Bhd');
+  // A session without a current principal (a claimed grant the user does not hold) sees nothing.
+  expect((await listTaxBasisJobs({...second,grants:[{role:'hr_admin',companyId:other}]})).rows).toEqual([]);
  },120000);
 
  it('refuses to confirm an expired preview; Refresh queues one new preview with the same choices and identical results',async()=>{

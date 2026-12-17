@@ -269,60 +269,40 @@ async function jobSummaryTx(tx:Tx,ctx:SessionContext,job:BulkJobRow,rows:StepRow
   counts:{total,done:Math.max(0,completed-warned),failed,attention:outdated+warned+Math.max(0,total-completed-failed-outdated)},errors};
 }
 
-type JobListRow={id:string;state:string;createdAt:string;finishedAt:string|null;stepsTotal:number;stepsDone:number;failedSteps:number;
- phase:'preview'|'confirmation';summary:TaxBasisJobSummary|null;activeCriteria:Pick<TaxBasisJobSummary,'year'|'upToMonth'|'selection'|'selectedCount'>|null;
- reviewedCriteria:Pick<TaxBasisJobSummary,'year'|'upToMonth'|'selection'|'selectedCount'>|null;companies:{id:string;name:string}[];submittedBy:string;confirmed:boolean};
+type JobLogRow={id:string;state:string;created_at:string;finished_at:string|null;steps_total:number;steps_done:number;failed_steps:number;
+ phase:'preview'|'confirmation';summary:TaxBasisJobSummary|null;active_criteria:Pick<TaxBasisJobSummary,'year'|'upToMonth'|'selection'|'selectedCount'>|null;
+ reviewed_criteria:Pick<TaxBasisJobSummary,'year'|'upToMonth'|'selection'|'selectedCount'>|null;companies:{id:string;name:string}[];submitted_by:string;
+ created_by_me:boolean;confirmed:boolean};
 
-/** 8a648e1b — the Preview Recalculation Log: the caller's own preview and recalculation jobs, newest first, keyset
- * paged. Bulk jobs are readable only by their submitter (bulk_job_read), so other users' jobs are not listed here;
- * their confirmed recalculations stay in Recalculation history. A job is listed only while the caller may view every
- * company in it (payroll_tax_basis_permission, once per company), so a company the caller may not view never appears.
- * One statement; counts come from the summary each job recorded as it finished, never by re-reading previews. Reading
- * the log never runs, confirms or re-queues a job. */
+/** 8a648e1b — the Preview Recalculation Log: the preview and recalculation jobs of the companies the caller may view,
+ * whoever submitted them, newest first, keyset paged. One call of app.payroll_tax_basis_job_log (migration 10120), which
+ * computes the caller's permitted companies once in the database (payroll_tax_basis_permission, never a client list)
+ * and lists a job only while every company in it is permitted, so a company the caller may not view never appears.
+ * Counts come from the summary each job recorded as it finished, never by re-reading previews. Opening, confirming and
+ * refreshing stay with the submitter (bulk_job_read is creator-only), so only the caller's own jobs carry a review
+ * state; another user's job shows only whether it was confirmed. Reading the log never runs, confirms or re-queues a
+ * job. */
 export async function listTaxBasisJobs(ctx:SessionContext,{cursor=null}:{cursor?:TaxBasisJobCursor|null}={}):Promise<{rows:TaxBasisJobRow[];next:TaxBasisJobCursor|null}>{
  assertModuleGate(ctx,'payroll');
  if(!ctx.userId||cursor&&(!validId(cursor.id)||Number.isNaN(Date.parse(cursor.createdAt))))return {rows:[],next:null};
- const found=await withTenant(ctx,tx=>tx.execute<JobListRow>(sql`
-  with permitted as materialized (
-   select id,legal_name from company where tenant_id=${ctx.tenantId}::uuid and archived_at is null
-    and app.payroll_tax_basis_permission(id,'payroll.tax-basis.view')
-  )
-  select j.id,j.state,to_json(j.created_at)#>>'{}' as "createdAt",to_json(j.finished_at)#>>'{}' as "finishedAt",j.steps_total as "stepsTotal",j.steps_done as "stepsDone",
-   coalesce((j.counters->>'failed')::integer,0) as "failedSteps",
-   case when j.result->>'phase'='confirmation' or j.input->>'previewJobId' is not null or pj.id is not null then 'confirmation' else 'preview' end as phase,
-   j.result->'summary' as summary,
-   case when jsonb_typeof(j.input->'selections')='array' then jsonb_build_object(
-    'year',(j.input->'selections'->0->>'year')::integer,'upToMonth',(j.input->'selections'->0->>'upToMonth')::integer,
-    'selection',case when jsonb_typeof(j.input->'selections'->0->'employmentIds')='array' then 'selected' else 'all' end,
-    'selectedCount',(select sum(jsonb_array_length(x->'employmentIds')) from jsonb_array_elements(j.input->'selections') x where jsonb_typeof(x->'employmentIds')='array'))
-   end as "activeCriteria",
-   pj.result->'summary' as "reviewedCriteria",
-   (select coalesce(jsonb_agg(jsonb_build_object('id',c.id,'name',c.legal_name) order by c.legal_name,c.id),'[]'::jsonb) from permitted c where c.id=any(j.company_ids)) as companies,
-   coalesce(actor.full_name,'') as "submittedBy",
-   exists(select 1 from bulk_job cj where cj.tenant_id=j.tenant_id and cj.created_by=j.created_by and cj.operation_key=j.id and cj.kind=j.kind) as confirmed
-  from bulk_job j
-  left join bulk_job pj on pj.id=j.operation_key and pj.tenant_id=j.tenant_id and pj.created_by=j.created_by and pj.kind=j.kind
-  left join app_user u on u.id=j.created_by left join person actor on actor.id=u.person_id
-  where j.tenant_id=${ctx.tenantId}::uuid and j.created_by=${ctx.userId}::uuid and j.kind=${KIND}
-   and j.company_ids <@ array(select id from permitted)
-   ${cursor?sql`and (j.created_at,j.id)<(${cursor.createdAt}::timestamptz,${cursor.id}::uuid)`:sql``}
-  order by j.created_at desc,j.id desc limit ${TAX_BASIS_JOB_PAGE_SIZE+1}`),{readOnlySnapshot:true});
+ const found=await withTenant(ctx,tx=>tx.execute<JobLogRow>(sql`
+  select * from app.payroll_tax_basis_job_log(${cursor?.createdAt??null}::timestamptz,${cursor?.id??null}::uuid,${TAX_BASIS_JOB_PAGE_SIZE+1}::integer)`),{readOnlySnapshot:true});
  const now=Date.now();
  const rows=found.slice(0,TAX_BASIS_JOB_PAGE_SIZE).map((row):TaxBasisJobRow=>{
   const summary=row.state==='completed'?row.summary:null;
-  const criteria=summary??row.activeCriteria??row.reviewedCriteria??null;
-  const status=taxBasisJobStatus(row.state,summary,row.failedSteps);
+  const criteria=summary??row.active_criteria??row.reviewed_criteria??null;
+  const status=taxBasisJobStatus(row.state,summary,row.failed_steps);
   const finished=status==='completed'||status==='completed_with_errors'||status==='failed';
-  const confirmUntil=row.phase==='preview'&&row.state==='completed'&&row.finishedAt?new Date(Date.parse(row.finishedAt)+15*60_000).toISOString():null;
-  const confirmable=row.failedSteps===0&&(summary?.eligible===undefined||summary.eligible>0);
-  const review=!confirmUntil?null:row.confirmed?'confirmed':!confirmable?null:Date.parse(confirmUntil)>=now?'open':'expired';
-  return {id:row.id,reference:taxBasisJobReference(row.id),phase:row.phase,status,companies:row.companies,
+  const confirmUntil=row.phase==='preview'&&row.state==='completed'&&row.finished_at?new Date(Date.parse(row.finished_at)+15*60_000).toISOString():null;
+  const confirmable=row.failed_steps===0&&(summary?.eligible===undefined||summary.eligible>0);
+  const review=!confirmUntil?null:row.confirmed?'confirmed':!row.created_by_me||!confirmable?null:Date.parse(confirmUntil)>=now?'open':'expired';
+  return {id:row.id,reference:taxBasisJobReference(row.id),phase:row.phase,status,companies:row.companies,mine:row.created_by_me,
    year:criteria?.year??null,upToMonth:criteria?.upToMonth??null,selection:criteria?.selection??null,selectedCount:criteria?.selectedCount??null,
-   submittedBy:row.submittedBy,submittedAt:new Date(row.createdAt).toISOString(),finishedAt:row.finishedAt?new Date(row.finishedAt).toISOString():null,
-   percent:taxBasisProgressPercent(row.stepsDone,row.stepsTotal,finished),counts:summary?.counts??null,review,confirmUntil:review==='open'?confirmUntil:null};
+   submittedBy:row.submitted_by,submittedAt:new Date(row.created_at).toISOString(),finishedAt:row.finished_at?new Date(row.finished_at).toISOString():null,
+   percent:taxBasisProgressPercent(row.steps_done,row.steps_total,finished),counts:summary?.counts??null,review,confirmUntil:review==='open'?confirmUntil:null};
  });
  const last=found.length>TAX_BASIS_JOB_PAGE_SIZE?found[TAX_BASIS_JOB_PAGE_SIZE-1]:null;
- return {rows,next:last?{createdAt:last.createdAt,id:last.id}:null};
+ return {rows,next:last?{createdAt:last.created_at,id:last.id}:null};
 }
 
 /** A stable idempotency key per refreshed job, so a repeated Refresh (a second click, a page reload) returns the same new

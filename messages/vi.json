@@ -38399,7 +38399,7 @@
     },
     "keptMonthWarning": "{month}: Chi tiết khoản lương của tháng này không được lưu nên không thể tính lại. Các số liệu đã lưu được giữ nguyên như đã xử lý: thu nhập chịu thuế {taxable}, thu nhập miễn thuế {exempt}. Tất cả các tháng khác đã được tính lại.",
     "jobLog": "Nhật ký xem trước tính lại",
-    "jobLogDescription": "Các bản xem trước và lần tính lại của bạn cho các [[legalEntity.otherLower]] bạn có thể xem, mới nhất trước. Mở một công việc để xem nhân viên; mở công việc không chạy lại công việc đó.",
+    "jobLogDescription": "Các bản xem trước và lần tính lại cho các [[legalEntity.otherLower]] bạn có thể xem, bất kể ai gửi, mới nhất trước. Mở công việc của chính bạn để xem nhân viên; mở công việc không chạy lại công việc đó.",
     "noJobs": "Chưa có bản xem trước hoặc lần tính lại nào.",
     "jobLogPagination": "Các trang nhật ký xem trước tính lại",
     "jobReference": "Mã công việc {reference}",

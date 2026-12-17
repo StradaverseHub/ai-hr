@@ -38399,7 +38399,7 @@
     },
     "keptMonthWarning": "{month}: Pay Item detail was not saved for this month, so it could not be recalculated. Its saved figures were kept as processed: taxable income {taxable}, exempt income {exempt}. All other months were recalculated.",
     "jobLog": "Preview Recalculation Log",
-    "jobLogDescription": "Your previews and recalculations for the [[legalEntity.otherLower]] you can see, newest first. Open a job to review its employees; opening a job never runs it again.",
+    "jobLogDescription": "Previews and recalculations for the [[legalEntity.otherLower]] you can see, newest first, whoever submitted them. Open one of your own jobs to review its employees; opening a job never runs it again.",
     "noJobs": "No previews or recalculations yet.",
     "jobLogPagination": "Preview Recalculation Log pages",
     "jobReference": "Job reference {reference}",

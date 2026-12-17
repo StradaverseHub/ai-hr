@@ -6,9 +6,10 @@ import {PageHeader,pageWideCls} from '@/components/ui';
 import {TaxProgressBar,TaxStatePill} from './progress-bar';
 
 /** Board 8a648e1b — the Preview Recalculation Log, shown as the `view=log` view of Recalculate Income Tax (same route,
- * guard and function-access key, like Recalculation history): the caller's preview and recalculation jobs, newest
- * first. Server rendered on every visit, so status and progress are current when the user returns. Opening a job goes to
- * the page's existing job view (`group`), which only reads it. */
+ * guard and function-access key, like Recalculation history): the preview and recalculation jobs of the companies the
+ * caller may view, whoever submitted them, newest first. Server rendered on every visit, so status and progress are
+ * current when the user returns. Opening a job goes to the page's existing job view (`group`), which only reads it;
+ * jobs stay with their submitter, so only the caller's own jobs link there. */
 export const TAX_BASIS_JOB_LOG_HREF='/payroll/income-tax-recalculation?view=log';
 const RECALCULATION_HREF='/payroll/income-tax-recalculation';
 const link='font-medium text-primary underline underline-offset-2';
@@ -44,7 +45,7 @@ export async function TaxBasisJobLogView({ctx,after,pageKey}:{ctx:SessionContext
         <td className="p-3"><TaxStatePill state={row.status} label={t(`jobStates.${row.status}`)}/></td>
         <td className="p-3 whitespace-nowrap">{row.finishedAt?when(row.finishedAt):'—'}</td>
         <td className="p-3"><div className="flex flex-col gap-1">
-          <Link className={link} href={open(row)}>{t(row.review==='open'?'reviewAndConfirm':'openJob')}</Link>
+          {row.mine&&<Link className={link} href={open(row)}>{t(row.review==='open'?'reviewAndConfirm':'openJob')}</Link>}
           {row.review==='open'&&row.confirmUntil&&<span className="text-xs text-muted-foreground">{t('confirmUntil',{time:when(row.confirmUntil)})}</span>}
           {row.review==='expired'&&<><span className="text-xs text-muted-foreground">{t('previewExpired')}</span>
             <Link className={link} href={RECALCULATION_HREF+'?'+new URLSearchParams({refreshJob:row.id}).toString()}>{t('refreshPreview')}</Link></>}
