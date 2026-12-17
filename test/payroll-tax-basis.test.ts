@@ -489,9 +489,20 @@ it('owns imported BIK once across two historical cycles and reconstructs the com
  expect(snapshots.map(snapshot=>snapshot.owned.bik).sort((a,b)=>a-b)).toEqual([200,300]);expect(snapshots[0].before.bik).toBe(0);expect(snapshots[1].before.bik).toBe(snapshots[0].owned.bik);expect(snapshots[1].cumulative.bik).toBe(500);expect(new Set(snapshots.flatMap(snapshot=>snapshot.ownedEntries.map(entry=>entry.sourceId))).size).toBe(2);
  const preview=await previewTaxBasisRecalculation(ctx,selection());expect(preview.employees[0].months.filter(month=>month.period==='2026-01').map(month=>(month.basis.pcbNonCash as {owned:{bik:number}}).owned.bik).sort((a,b)=>a-b)).toEqual([200,300]);
  await expect(withTenant(ctx,tx=>readEffectiveTaxBasesTx(tx,ctx,sources.map(source=>source.id),{includeImported:true,sameMonth:true}))).rejects.toThrow(/monthly noncash source ownership/);
- // Confirmed imports close the immutable statutory month. Exercise that real endpoint boundary;
- // the same-month reader refusal above is independently required without bypassing a closed period.
- const closed=await owner.db.select().from(schema.payslip);await expect(createBatch(ctx,{companyId:b.companyId,payPeriod:'2026-01'})).rejects.toThrow(/pay period is closed/);expect(await owner.db.select().from(schema.payslip)).toEqual(closed);
+ // 2c3ed4c6 (ADR 2026-12-17 payroll month one record): a confirmed import finalises its employees for the month and
+ // cycle, not the month, so the same-month reader refusal above holds without any closed-period boundary behind it.
+ // Exercise the real endpoint: the AIHR run of the month opens, leaves the import-finalised employee out (named as
+ // skipped, IMPORTED_HISTORY), writes nothing for them, and their imported BIK is owned exactly as before.
+ const slipsById=async()=>(await owner.db.select().from(schema.payslip)).sort((x,y)=>x.id.localeCompare(y.id));
+ const imported=await slipsById();
+ const run=await createBatch(ctx,{companyId:b.companyId,payPeriod:'2026-01'});
+ const generated=await generatePayslips(ctx,{batchId:run.batchId});
+ const skipped='skipped' in generated&&Array.isArray(generated.skipped)?generated.skipped as {employmentId:string;reason:string}[]:[];
+ expect(skipped.filter(row=>row.reason==='IMPORTED_HISTORY').map(row=>row.employmentId)).toEqual([employee]);
+ expect(await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId,run.batchId))).toEqual([]);
+ expect(await slipsById()).toEqual(imported);
+ const after=await withTenant(ctx,tx=>readEffectiveTaxBasesTx(tx,ctx,sources.map(source=>source.id),{includeImported:true}));
+ expect(sources.map(source=>(after.get(source.id)!.basis.pcbNonCash as {owned:{bik:number}}).owned.bik)).toEqual(snapshots.map(snapshot=>snapshot.owned.bik));
 
 });
 
