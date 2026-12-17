@@ -110,6 +110,8 @@ export const labels: PayslipPdfLabels = {
   // other one does not.
   hourUnit: 'hour',
   hoursUnit: 'hours',
+  minuteUnit: 'minute',
+  minutesUnit: 'minutes',
   otLegs: {
     workday: 'Overtime - normal working day',
     rest_day: 'Overtime - rest day',

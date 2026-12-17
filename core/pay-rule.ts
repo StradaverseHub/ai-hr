@@ -489,6 +489,25 @@ export function payRuleInputUnit(rule: PayRule | null | undefined): 'hours' | 'd
 }
 
 /**
+ * 0f4f9b77 — may a one-off transaction on this pay item be keyed in MINUTES? The one definition, read by the entry
+ * screen (which offers Minutes only where this is true), the Excel import and the ledger's write guard.
+ *
+ * Minutes is a quantity kept exactly as keyed: 90 stays 90 minutes, and nothing converts it to hours. So it is accepted
+ * only where the item takes the quantity AS IT IS TYPED:
+ *   · a Pay Formula Builder item (`formula_builder`) — its saved formula receives the minutes as `{#Input}`
+ *     (lib/pay-formula-input.ts); a formula that needs hours divides by 60 itself;
+ *   · an item whose amount is typed (no rule, `fixed`, `qty_rate`, `percent_of`, `flat_capped` — none of them derives a
+ *     one-off's amount, see DERIVED_AMOUNT_RULE_KINDS) — the minutes are kept as the record of the typed amount.
+ * An item whose OWN rule prices the keyed quantity (`per_hour`, `per_day` at a fixed or the employee's daily rate, and
+ * "Calculated by Formula") keeps its unit: its rate or formula is for one hour or one day, or reads no keyed quantity
+ * at all, so paying it from minutes would pay the wrong amount. Formula Builder is not in DERIVED_AMOUNT_RULE_KINDS
+ * (it is priced by its saved formula), so the one predicate answers both halves.
+ */
+export function payRuleAcceptsMinutes(rule: PayRule | null | undefined): boolean {
+  return !payRuleDerivesAmount(rule);
+}
+
+/**
  * a96d320c — THE QUANTITY AND THE UNIT RATE THIS RULE MULTIPLIED, when that is literally what it did.
  *
  * The board item asked for "the rate and the input" behind a quantity-priced line — the reporter's example

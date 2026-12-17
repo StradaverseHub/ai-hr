@@ -2,7 +2,8 @@ import { isTxnUnit } from '../lib/payroll-transaction-units';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
 import {individualTxnPricingMarkerTx,preloadIndividualTxnPricingTx,priceIndividualTxnInputTx,profileDailyRateEntryOf,type IndividualCalculationMethod} from '../packs/payroll/individual-calculation';
 import { assertPayComponentCompaniesTx } from './pay-component-company';
-import { profileDailyRateDate, type IndividualTxnEntryStyle } from './pay-components';
+import { profileDailyRateDate, TxnQuantityRequiredError, type IndividualTxnEntryStyle } from './pay-components';
+import { payRuleAcceptsMinutes, payRuleInputUnit, type PayRule } from './pay-rule';
 import {payrollEmploymentEnd,payrollEmploymentPredicate,type PayrollEligibilityRun} from './payroll-employment-eligibility';
 /**
  * 1.2.2 Individual Transaction (ADR-0056, amended by f1564110 Phase 2) — a pure dated one-off payroll
@@ -105,7 +106,8 @@ export class InvalidTxnKindError extends Error {
   }
 }
 
-/** Thrown when an entry's `unit` is not one of the five supported units. */
+/** Thrown when an entry's `unit` is not one of TXN_UNITS (lib/payroll-transaction-units.ts), or (0f4f9b77) is Minutes on
+ *  a pay item whose own rule prices the quantity but reads no keyed hours or days (payRuleAcceptsMinutes). */
 export class InvalidTxnUnitError extends Error {
   constructor(public readonly unit: string) {
     super(`"${unit}" is not a valid individual-transaction unit.`);
@@ -446,10 +448,16 @@ const COMPONENT_KIND_TO_TXN_KIND: Record<string, TxnKind | undefined> = {
 };
 
 /** Validate a batch of (componentId, txnKind) pairs in ONE query. Throws InvalidTxnComponentError /
- *  ComponentRequiredError per the Phase-3 rules; returns silently when every pair is valid. */
+ *  ComponentRequiredError per the Phase-3 rules; returns silently when every pair is valid.
+ *
+ *  0f4f9b77 — the same read refuses a Minutes row on a pay item that does not take Minutes (payRuleAcceptsMinutes): an
+ *  item priced per hour or per day says which quantity it needs (TxnQuantityRequiredError, the refusal the screen and
+ *  the import already give for a missing Hours or Days), and a "Calculated by Formula" item that reads no keyed
+ *  quantity refuses the unit (InvalidTxnUnitError). Every write path reaches this check, so no ledger row is ever
+ *  priced by a rule from minutes. */
 async function assertTxnComponents(
   tx: Tx,
-  rows: Array<{ kind: TxnKind; componentId?: string | null }>,
+  rows: Array<{ kind: TxnKind; componentId?: string | null; unit?: string | null }>,
   // Create paths require a component on payable rows when the pay flag is on; the EDIT path passes false
   // (patching a legacy componentless row is not a NEW payable row — it keeps folding with defaults).
   // Was `= individualTxnPayEnabled()` — a DEFAULT ARGUMENT reading process.env. That cannot survive
@@ -466,7 +474,7 @@ async function assertTxnComponents(
   const ids = [...new Set(rows.map((r) => r.componentId).filter((v): v is string => v != null))];
   if (ids.length === 0) return;
   const comps = await tx
-    .select({ id: payComponent.id, code: payComponent.code, kind: payComponent.kind, archivedAt: payComponent.archivedAt, pendingInputKind: payComponent.pendingInputKind })
+    .select({ id: payComponent.id, code: payComponent.code, kind: payComponent.kind, archivedAt: payComponent.archivedAt, pendingInputKind: payComponent.pendingInputKind, rule: payComponent.rule })
     .from(payComponent)
     .where(inArray(payComponent.id, ids));
   const byId = new Map(comps.map((c) => [c.id, c]));
@@ -477,6 +485,10 @@ async function assertTxnComponents(
     if (c.archivedAt != null) throw new InvalidTxnComponentError('archived');
     assertPayComponentReady(c);
     if (COMPONENT_KIND_TO_TXN_KIND[c.kind] !== r.kind) throw new InvalidTxnComponentError('kind_mismatch');
+    if (r.unit === 'minutes' && !payRuleAcceptsMinutes(c.rule as PayRule | null)) {
+      const needs = payRuleInputUnit(c.rule as PayRule | null);
+      throw needs ? new TxnQuantityRequiredError(needs) : new InvalidTxnUnitError(r.unit);
+    }
   }
 }
 
@@ -805,7 +817,7 @@ export function createIndividualTxn(
     if (p.unit != null && !isTxnUnit(p.unit)) throw new InvalidTxnUnitError(p.unit);
     // Phase 3 — component pick: validated (exists / not archived / kind match), and REQUIRED for a new
     // payable (earning/deduction) row while INDIVIDUAL_TXN_PAY_ENABLED is on.
-    await assertTxnComponents(tx, [{ kind: p.kind, componentId: p.componentId }], individualTxnPayEnabled(ctx));
+    await assertTxnComponents(tx, [{ kind: p.kind, componentId: p.componentId, unit: p.unit }], individualTxnPayEnabled(ctx));
     const target = await resolveTxnTarget(tx, ctx, p);
     assertTransactionDate(p.txnDate);
     // C3 backstop on the unattached path too: the employment must belong to the target company (the batch
@@ -1570,7 +1582,7 @@ export function updateIndividualTxn(
         : PAYABLE_TXN_KINDS.includes(nextKind)
           ? existing.componentId
           : null;
-    await assertTxnComponents(tx, [{ kind: nextKind, componentId: nextComponentId }], false);
+    await assertTxnComponents(tx, [{ kind: nextKind, componentId: nextComponentId, unit: p.unit === undefined ? existing.unit : p.unit }], false);
     await assertPayComponentCompaniesTx(tx, ctx, [{componentId:nextComponentId,employmentId:existing.employmentId,effectiveDate:nextDate}]);
     // c11e81aa — the company comes from the ROW (attached rows get it from their batch either way), so a
     // cycle from another company is refused here rather than stored and acted on at generate time.

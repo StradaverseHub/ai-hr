@@ -25,7 +25,7 @@ describe('individual import data contracts',()=>{
    const bytes=await buildIndividualTxnWorkbook(method,reference,[{name:'Monthly',code:'ME',company:'Example'}],'Instructions');
    const workbook=XLSX.read(bytes,{type:'array'});expect(workbook.SheetNames[0]).toBe(method==='monthly'?'Monthly Transactions':'Daily Transactions');
    const first=XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]],{header:1});expect(first[0]).toEqual(INDIVIDUAL_IMPORT_HEADERS[method]);
-   expect(XLSX.utils.sheet_to_json(workbook.Sheets['Input Types'],{header:1})).toEqual([['amount'],['qty'],['hours'],['days'],['units']]);
+   expect(XLSX.utils.sheet_to_json(workbook.Sheets['Input Types'],{header:1})).toEqual([['amount'],['qty'],['hours'],['days'],['units'],['minutes']]); // 0f4f9b77 appended minutes
    expect(workbook.Sheets.Employees.A2.v).toBe('0001');expect(workbook.Sheets.Employees.B2.f).toBeUndefined();expect(workbook.Sheets.Employees.B2.t).toBe('s');
   }
  });

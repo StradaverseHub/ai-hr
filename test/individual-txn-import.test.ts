@@ -145,7 +145,8 @@ describe('durable Individual Transaction import',()=>{
   const daily=(date:string,unit:string,value:string)=>[employeeCode,'Import Example','2026-08','IMP','BONUS',date,unit,value,'daily'];
   await owner.db.update(schema.payComponent).set({rule:null}).where(eq(schema.payComponent.id,componentId));
   const a=await validate('daily',[
-   daily('2026-08-01','','9'),daily('2026-08-02','minutes','10'),
+   // 0f4f9b77 — 'minutes' is now an Input Type; 'mins' is still not one.
+   daily('2026-08-01','','9'),daily('2026-08-02','mins','10'),
    daily('2026-08-03','days','1'),daily('2026-08-04',' AMOUNT ','151.50'),
   ]);
   expect(a.preview.rows.map(r=>[r.rowNum,r.reason])).toEqual([[2,'inputTypeRequired'],[3,'inputTypeInvalid'],[4,'dailyInputTypeMismatch'],[5,'']]);

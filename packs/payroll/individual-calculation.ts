@@ -37,7 +37,7 @@ export async function priceIndividualTxnInputTx(tx:Tx,ctx:SessionContext,p:Indiv
   if(!Number.isFinite(p.amount)||p.amount<=0)throw new PayFormulaError('Enter a positive transaction amount.');
   return {amount:p.amount,calculationMethod:'amount' as const};
  }
- if(!isPayFormulaQuantityUnit(p.unit)||!Number.isFinite(p.quantity)||!(p.quantity!>0))throw new PayFormulaError('Enter a positive quantity, hours, days or units.');
+ if(!isPayFormulaQuantityUnit(p.unit)||!Number.isFinite(p.quantity)||!(p.quantity!>0))throw new PayFormulaError('Enter a positive quantity, hours, days, units or minutes.');
  if(Number(p.quantity!.toFixed(2))!==p.quantity)throw new PayFormulaError('Enter a quantity with at most two decimal places.');
  let cycleId=p.cycleId??null;
  if(p.batchId){

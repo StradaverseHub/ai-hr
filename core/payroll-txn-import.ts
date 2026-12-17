@@ -86,6 +86,7 @@ import {
   updateEmploymentPayComponent,
   type FixedTransactionCycle,
   payRuleInputUnit,
+  payRuleAcceptsMinutes,
   resolveDailyImportInput,
   isTxnUnit,
   PayRuleEvalError,
@@ -967,8 +968,11 @@ async function analyzeIndividual(
       if (!typedUnit && formulaKind === 'formula_builder') { push(fail(base, 'formulaInputTypeRequired', named)); continue; }
       if (typedUnit) {
         if (!isTxnUnit(typedUnit)) { push(fail(base, 'inputTypeInvalid')); continue; }
+        // 0f4f9b77 — Minutes on a Formula Builder item is its formula's Input, as keyed (never converted). A "Calculated
+        // by Formula" item does not take Minutes (payRuleAcceptsMinutes), even when it reads no keyed quantity.
         const accepted = typedUnit === 'amount' ||
-          (formulaKind === 'formula_builder' ? isPayFormulaQuantityUnit(typedUnit) : ruleInputUnit == null || typedUnit === ruleInputUnit);
+          (formulaKind === 'formula_builder' ? isPayFormulaQuantityUnit(typedUnit)
+            : (typedUnit !== 'minutes' || payRuleAcceptsMinutes(comp.rule)) && (ruleInputUnit == null || typedUnit === ruleInputUnit));
         if (!accepted) { push(fail(base, 'inputTypeNotAccepted', { ...named, value: typedUnit })); continue; }
         if ((rec.amount ?? '').trim() !== '' && (rec.quantity ?? '').trim() !== '') { push(fail(base, 'amountAndQuantity', named)); continue; }
         if (typedUnit === 'amount') calculationMethod = 'amount';

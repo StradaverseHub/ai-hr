@@ -5845,6 +5845,8 @@
       "employerBorneNote": "Ini ialah caruman statutori anda yang ditanggung oleh majikan. Ia tetap dilaporkan sepenuhnya kepada pihak berkuasa, dan ia TIDAK dipotong daripada gaji anda — sebab itu ia menunjukkan RM 0.00 di bawah Potongan di atas.",
       "hourUnit": "jam",
       "hoursUnit": "jam",
+      "minuteUnit": "minit",
+      "minutesUnit": "minit",
       "otLegWorkday": "Kerja lebih masa — hari bekerja biasa",
       "otLegRestDay": "Kerja lebih masa — hari rehat",
       "otLegRestDayExcess": "Kerja lebih masa — hari rehat, melebihi waktu biasa",
@@ -7922,6 +7924,7 @@
       "reprocessPayItemQuantity_days": ", {qty} hari",
       "reprocessPayItemQuantity_qty": ", kuantiti {qty}",
       "reprocessPayItemQuantity_units": ", {qty} unit",
+      "reprocessPayItemQuantity_minutes": ", {qty} minit",
       "reprocessOpenPayItem": "Buka Item Gaji",
       "reprocessOpenTransactions": "Buka transaksi",
       "reprocessOutcomeRecordedAt": "Direkodkan pada {at}",
@@ -8272,7 +8275,8 @@
           "qty": "Kuantiti",
           "hours": "Jam",
           "days": "Hari",
-          "units": "Unit"
+          "units": "Unit",
+          "minutes": "Minit"
         },
         "cycle": {
           "regular": "Biasa",
@@ -8461,7 +8465,8 @@
         "derivedAmountLabel": "Jumlah dikira",
         "quantityLabel": {
           "hours": "Jam",
-          "days": "Hari"
+          "days": "Hari",
+          "minutes": "Minit"
         },
         "derivedAmountHint": {
           "hours": "Item gaji ini mengira jumlahnya sendiri. Masukkan jam dan jumlah akan dikira daripada formula item — ia tidak ditaip.",
@@ -10219,12 +10224,12 @@
         "inputTypeRequired": "Masukkan Jenis Input.",
         "dailyInputTypeMismatch": "Gunakan {value} untuk item gaji ini.",
         "inputTypeInvalid": "Input Type mesti sepadan dengan unit manual yang disokong dan peraturan item gaji.",
-        "formulaInputTypeRequired": "Baris {row}: pilih Jenis Input untuk {code} — amount, atau qty, hours, days atau units",
+        "formulaInputTypeRequired": "Baris {row}: pilih Jenis Input untuk {code} — amount, atau qty, hours, days, units atau minutes",
         "inputTypeNotAccepted": "Baris {row}: {code} tidak menerima {value} sebagai Jenis Input",
         "amountAndQuantity": "Baris {row}: isi sama ada Amaun atau Kuantiti untuk {code}, bukan kedua-duanya",
         "formulaQuantityRequired": "Baris {row}: masukkan Kuantiti untuk {code} — formulanya mengira amaun daripadanya",
-        "duplicateInRunTyped": "Larian gaji ini sudah mempunyai {code} sebagai {type, select, amount {Amaun} qty {Kuantiti} hours {Jam} days {Hari} units {Unit} other {{type}}} {value} untuk pekerja ini (membayar MYR {pays}) — ia sudah ada di sana",
-        "duplicateInFileTyped": "Baris {row} fail ini sudah mempunyai {code} sebagai {type, select, amount {Amaun} qty {Kuantiti} hours {Jam} days {Hari} units {Unit} other {{type}}} {value} untuk pekerja ini",
+        "duplicateInRunTyped": "Larian gaji ini sudah mempunyai {code} sebagai {type, select, amount {Amaun} qty {Kuantiti} hours {Jam} days {Hari} units {Unit} minutes {Minit} other {{type}}} {value} untuk pekerja ini (membayar MYR {pays}) — ia sudah ada di sana",
+        "duplicateInFileTyped": "Baris {row} fail ini sudah mempunyai {code} sebagai {type, select, amount {Amaun} qty {Kuantiti} hours {Jam} days {Hari} units {Unit} minutes {Minit} other {{type}}} {value} untuk pekerja ini",
         "legacyFormulaImport": "Import terdahulu menyimpan {code} {value} sebagai Kuantiti (membayar MYR {pays}). Betulkan transaksi itu dahulu supaya pekerja tidak dibayar dua kali.",
         "legacyFormulaImportUnpriced": "Import terdahulu menyimpan {code} {value} sebagai Kuantiti. Betulkan transaksi itu dahulu supaya pekerja tidak dibayar dua kali.",
         "dailyAmountUseMonthly": "Hari demi Hari menerima {value} untuk item gaji ini. Untuk mengimport amaun, gunakan Jumlah Sekali Gus.",
@@ -10232,7 +10237,7 @@
         "cycleAmbiguous": "Kitaran gaji tiada atau tidak jelas. Pilih kod atau nama tepat kitaran [[legalEntity.oneLower]] pekerja.",
         "runAmbiguous": "Lebih daripada satu proses gaji boleh ditulis sepadan dengan kitaran dan bulan ini. Selesaikan pertindihan dahulu.",
         "previewChanged": "Item gaji atau amaun dikira berubah selepas pratonton. Sahkan import baharu sebelum meneruskan.",
-        "duplicateInRunDated": "Larian gaji sudah mempunyai {code} sebagai {type, select, amount {Amaun} qty {Kuantiti} hours {Jam} days {Hari} units {Unit} other {{type}}} {value} untuk pekerja ini pada {date}: semua medan sepadan dengan transaksi yang disimpan",
+        "duplicateInRunDated": "Larian gaji sudah mempunyai {code} sebagai {type, select, amount {Amaun} qty {Kuantiti} hours {Jam} days {Hari} units {Unit} minutes {Minit} other {{type}}} {value} untuk pekerja ini pada {date}: semua medan sepadan dengan transaksi yang disimpan",
         "duplicateInFileDated": "Pendua tepat bagi baris {row} fail ini: semua medan sepadan, termasuk Tarikh Berkuat Kuasa",
         "dailyRateNotDaily": "{employee} tidak dibayar mengikut hari pada {date} — item gaji ini menggunakan kadar harian pekerja sendiri",
         "dailyRateMissing": "{employee} tiada kadar harian disimpan untuk {date}",
@@ -10242,7 +10247,7 @@
         "runAlreadyProcessed": "Larian gaji {period} telah pun menghasilkan slip gaji. Baris ini akan ditambah dan larian ditanda untuk diproses semula — ia belum dibayar sehingga anda memprosesnya semula.",
         "bonusRunExists": "Bulan ini mempunyai larian bonus, dan {code} sedang menuju larian gaji biasa. Isi “bonus” dalam lajur Kitaran Gaji untuk menghantarnya ke larian bonus.",
         "employeeNameMismatch": "Nama pekerja tidak sepadan dengan Employee ID. Employee ID akan digunakan.",
-        "sameValueOtherDate": "{code} sebagai {type, select, amount {Amaun} qty {Kuantiti} hours {Jam} days {Hari} units {Unit} other {{type}}} {value} sudah disimpan untuk pekerja ini pada {date} dalam larian ini. Pastikan fail ini belum diimport sebelum ini."
+        "sameValueOtherDate": "{code} sebagai {type, select, amount {Amaun} qty {Kuantiti} hours {Jam} days {Hari} units {Unit} minutes {Minit} other {{type}}} {value} sudah disimpan untuk pekerja ini pada {date} dalam larian ini. Pastikan fail ini belum diimport sebelum ini."
       }
     },
     "borang8a": {
@@ -11684,7 +11689,7 @@
       "revertUnavailable": "Kelompok ini tiada rekod import lengkap untuk dibatalkan.",
       "importRowsChanged": "Rekod import telah berubah atau dibuang. Tiada rekod diterbalikkan.",
       "confirmProcessedRevert": "Sahkan bahawa gaji yang diproses memerlukan pengiraan semula sebelum membatalkan kelompok ini.",
-      "instructions": "Isi lembaran kerja pertama sahaja. Jangan ubah tajuk lajur. Bulan dengan Tahun menggunakan YYYY-MM; Tarikh Berkuat Kuasa menggunakan YYYY-MM-DD dan bebas daripada bulan pemprosesan. ID Pekerja dan Item Gaji menggunakan kod dalam lembaran rujukan. Kitaran Gaji menerima kod kitaran aktif yang dikonfigurasi atau nama tepat daripada [[legalEntity.oneLower]] pekerja; biarkan kosong hanya jika terdapat tepat satu kitaran yang sah. Nama Pekerja adalah pilihan. Jenis Input menerima amount, qty, hours, days atau units dan mesti sepadan dengan peraturan item gaji. Amaun berasaskan formula dikira oleh sistem. Bagi pekerja yang dibayar mengikut hari, baris dengan Jenis Input days pada item gaji yang tiada pengiraan sendiri dikira pada kadar harian dalam profil mereka (kadar yang berkuat kuasa pada hari terakhir Bulan dengan Tahun), dan sebarang Amaun yang ditaip pada baris itu akan diganti. Untuk Jumlah Sekali Gus, masukkan satu baris bagi bulan itu. Untuk catatan hari demi hari, masukkan satu baris bagi setiap tarikh dengan Tarikh Berkuat Kuasa sendiri; setiap baris disimpan sebagai transaksi berasingan dan tidak digabungkan dengan baris lain. Sesuatu baris hanya pendua tepat apabila ID Pekerja, Bulan dengan Tahun, Kitaran Gaji, Item Gaji, Tarikh Berkuat Kuasa, Jenis Input, Kuantiti dan Amaun semuanya sepadan. Kawalan gaji sedia ada terpakai.",
+      "instructions": "Isi lembaran kerja pertama sahaja. Jangan ubah tajuk lajur. Bulan dengan Tahun menggunakan YYYY-MM; Tarikh Berkuat Kuasa menggunakan YYYY-MM-DD dan bebas daripada bulan pemprosesan. ID Pekerja dan Item Gaji menggunakan kod dalam lembaran rujukan. Kitaran Gaji menerima kod kitaran aktif yang dikonfigurasi atau nama tepat daripada [[legalEntity.oneLower]] pekerja; biarkan kosong hanya jika terdapat tepat satu kitaran yang sah. Nama Pekerja adalah pilihan. Jenis Input menerima amount, qty, hours, days, units atau minutes dan mesti sepadan dengan peraturan item gaji. Amaun berasaskan formula dikira oleh sistem. Bagi pekerja yang dibayar mengikut hari, baris dengan Jenis Input days pada item gaji yang tiada pengiraan sendiri dikira pada kadar harian dalam profil mereka (kadar yang berkuat kuasa pada hari terakhir Bulan dengan Tahun), dan sebarang Amaun yang ditaip pada baris itu akan diganti. Untuk Jumlah Sekali Gus, masukkan satu baris bagi bulan itu. Untuk catatan hari demi hari, masukkan satu baris bagi setiap tarikh dengan Tarikh Berkuat Kuasa sendiri; setiap baris disimpan sebagai transaksi berasingan dan tidak digabungkan dengan baris lain. Sesuatu baris hanya pendua tepat apabila ID Pekerja, Bulan dengan Tahun, Kitaran Gaji, Item Gaji, Tarikh Berkuat Kuasa, Jenis Input, Kuantiti dan Amaun semuanya sepadan. Kawalan gaji sedia ada terpakai.",
       "downloadErrors": "Muat turun ralat baris",
       "older": "Import terdahulu",
       "audit": "Sejarah import dan pembatalan",
@@ -11696,7 +11701,7 @@
         "stopped": "Import terhenti"
       },
       "inputType": "Jenis input",
-      "inputTypeName": "{type, select, amount {Amaun} qty {Kuantiti} hours {Jam} days {Hari} units {Unit} other {{type}}}",
+      "inputTypeName": "{type, select, amount {Amaun} qty {Kuantiti} hours {Jam} days {Hari} units {Unit} minutes {Minit} other {{type}}}",
       "willPay": "Akan dibayar",
       "willPayAmount": "MYR {amount}",
       "methodAmountNote": "Amaun digunakan seperti yang ditaip; formula tidak digunakan",

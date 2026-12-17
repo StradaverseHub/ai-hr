@@ -227,3 +227,29 @@ No migration (10060, provisionally held, was not needed: see the marker below).
   server figure with "Daily rate × days", and on the grid a Daily rate column per line. No arithmetic in the browser.
   "One total for the month" is renamed "Lump Sum" in all six locales (screen, import layout name, template line,
   instructions and the two import refusals); message keys and the stored mode value `lump` are unchanged.
+
+## Amendment 0f4f9b77 — Minutes as an Input Type (17 December 2026)
+
+Board 0f4f9b77 (approved plan, revision 1): a quantity recorded in minutes (30 or 90 minutes of overtime) had to be turned
+into hours by hand. `minutes` is appended to the ledger's Input Types (`TXN_UNITS`, lib/payroll-transaction-units.ts) and
+to the Formula Builder quantity units (`PAY_FORMULA_QUANTITY_UNITS`, lib/pay-formula-input.ts). The other five keep their
+order and behaviour. No migration: `payroll_individual_txn.unit` is free text with no CHECK constraint.
+
+- **Never converted.** A Minutes quantity is stored, listed, exported, imported and shown exactly as keyed: 90 stays 90
+  minutes. On a Formula Builder item `{#Input}` is the minutes (method `formula`, priced and re-priced like Qty, Hours,
+  Days or Units); a formula that needs hours divides by 60 itself. Nothing in entry, storage, import, display or payroll
+  turns minutes into hours, and quantities of different units are never summed together (the panel's group total, the
+  payslip's grouped line and the re-priced item summary drop the quantity when units differ, as before).
+- **Which items take it (`payRuleAcceptsMinutes`, core/pay-rule.ts).** A Formula Builder item, and an item whose amount
+  is typed (no rule, `fixed`, `qty_rate`, `percent_of`, `flat_capped`), where the minutes are kept as the record of the
+  typed amount. An item whose own rule prices the keyed quantity keeps its unit: `per_hour` (Hours), `per_day` at a fixed
+  or the employee's daily rate (Days), and "Calculated by Formula". For a daily-paid employee on an item with no
+  calculation of its own (revision 2 above), only Days is priced at the profile rate; Minutes stays typed, like Hours.
+- **Refusals.** The screen offers Minutes only where the item takes it (`TxnPayItem.minutesAllowed`, resolved on the
+  server). The Lump Sum import refuses it on a per-hour or per-day item (`inputTypeInvalid`) and on a "Calculated by
+  Formula" item (`inputTypeNotAccepted`); the withdrawn Day by Day layout is unchanged (`dailyInputTypeMismatch` /
+  `dailyItemUnsupported`). The ledger's component check (`assertTxnComponents`) refuses Minutes on such an item on every
+  write path: `TxnQuantityRequiredError` for an item that needs Hours or Days, `InvalidTxnUnitError` otherwise.
+- **Display.** "Minutes" in the Input Type list, the quantity box, the transaction list and history, the import result
+  and error rows, and "90 minutes" on the payslip screen, the History panel and the payslip PDF
+  (`payItemQuantityUnitWord`, core/payslip-earning-lines.ts). The Excel template's Input Types sheet lists it.
