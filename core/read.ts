@@ -72,6 +72,8 @@ import {
   // r303 (31492f74) — the Anniversary-to-Calendar correction's reason prefix, so classifyLedgerAdjustment
   // treats its reversal row as the system correction it is.
   A2C_RECALC_REASON_PREFIX,
+  // 2e1666ba Part 3 — an Event / Lifetime Quota approval's credit (and its release) is an automatic row too.
+  EVENT_QUOTA_REASON,
   AGED_FORFEIT_REASON,
   CARRY_FORFEIT_REASON_CAP,
   CARRY_FORFEIT_REASON_EXPIRY,
@@ -87,6 +89,7 @@ import {
   recalcAdjustmentReasonCond,
   earnedCycleStart,
   isEarnedMethod,
+  YEARLY_ACCRUAL_METHOD,
   // r299 (3de1453a) — Earned Accrual covers Annual Leave only, so an earned method on any other type is
   // STRANDED; the breakdown's status says so, decided here with the engine's own predicate.
   isEarnedAccrualType,
@@ -101,6 +104,9 @@ import {
   // r335 (6af80f5d) — the Rounding Method applied to the DISPLAYED Earned to Date. Same shape as
   // displayEntitlementFor: a kernel helper this read PICKS, never arithmetic restated here.
   displayEarnedToDateDays,
+  // a76bbe93 — which of the type's two rounding rules rounded the credited figure (earned → rounding_*,
+  // up front → entitlement_rounding_*). The Earned to Date column and the Explain panel name that one.
+  creditRoundingFor,
   resolveCarryBreakdown,
   // r303 (31492f74) — the Leave Summary explanation reads the engine's own join-year and carry decisions
   // rather than restating them.
@@ -215,6 +221,7 @@ import type { EmploymentStatus } from './employment-status';
 import { employmentStatusSql, type EmploymentStatusColumns } from './employment-status-sql';
 
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { SIGNATORY_SEARCH_LIMIT, type SignatoryCandidate } from '../lib/signatory-candidate';
 import { directSuperiorRevision } from '../lib/direct-superior-period';
 
 // Unpaginated — returns the whole employee set (transfer-target dropdowns, the payroll batch picker,
@@ -1518,6 +1525,67 @@ export async function listEmployeesDirectoryPage(
   });
 }
 
+/**
+ * Board 3c2cbc4e — the authorised-signatory search of the Statutory setup screen, as the administrator types.
+ *
+ * The Employee Profile directory's own read (listEmployeesDirectoryPage), narrowed: the same name / Employee ID match
+ * (ILIKE, with the same 7320/7530 trigram narrowing in front), the same current-assignment department and position,
+ * the same derived Employee Status (employmentStatusSql), under the caller's row security. Only ACTIVE employments
+ * (terminated_on null), in every company the caller administers payroll for (app.payroll_admin_company_ids, read
+ * once per statement, the same set the save checks), whatever their department, branch or position. Nothing when
+ * the caller does not administer the company being edited.
+ *
+ * Ranked: the edited company's employees first, then an exact Employee ID, an ID that starts with the text, a name
+ * that starts with it, the rest; by name within each. One person once (their employment in the edited company
+ * first), at most SIGNATORY_SEARCH_LIMIT. One read statement (two when the trigram narrowing applies), no loop.
+ */
+export async function searchSignatoryCandidates(ctx: SessionContext, p: { companyId: string; q: string }): Promise<SignatoryCandidate[]> {
+  const q = p.q.trim().slice(0, 80);
+  if (!q || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.companyId)) return [];
+  return withTenant(ctx, async tx => {
+    const narrowing = await employmentSearchNarrowingTx(tx, ctx, sql`${employment.id}`, q, undefined, { email: false });
+    const escaped = q.replace(/[\\%_]/g, '\\$&');
+    const contains = '%' + escaped + '%', prefix = escaped + '%';
+    const scope = sql`(select app.payroll_admin_company_ids())::uuid[]`;
+    const sameCompany = sql<boolean>`(${employment.companyId} = ${p.companyId}::uuid)`;
+    const rank = sql<number>`(case when lower(coalesce(${employment.employeeCode}, '')) = lower(${q}) then 0
+      when ${employment.employeeCode} ilike ${prefix} then 1 when ${person.fullName} ilike ${prefix} then 2 else 3 end)`;
+    const rows = await tx
+      .select({
+        personId: person.id,
+        employmentId: employment.id,
+        name: person.fullName,
+        employeeCode: employment.employeeCode,
+        position: sql<string | null>`coalesce(nullif(trim(${position.label}), ''), ${position.title})`,
+        department: sql<string | null>`coalesce(nullif(trim(${department.label}), ''), ${department.name})`,
+        company: company.legalName,
+        companyId: employment.companyId,
+        sameCompany,
+        status: employmentStatusSql(),
+      })
+      .from(employment)
+      .innerJoin(person, eq(person.id, employment.personId))
+      .innerJoin(company, eq(company.id, employment.companyId))
+      .leftJoin(assignment, currentAssignmentJoin())
+      .leftJoin(department, eq(department.id, assignment.departmentId))
+      .leftJoin(position, eq(position.id, assignment.positionId))
+      .where(and(
+        isNull(employment.terminatedOn),
+        sql`${employment.companyId} = any(${scope})`,
+        sql`${p.companyId}::uuid = any(${scope})`,
+        sql`(${person.fullName} ilike ${contains} or ${employment.employeeCode} ilike ${contains})`,
+        narrowing,
+      ))
+      .orderBy(desc(sameCompany), rank, asc(person.fullName), asc(employment.id))
+      // A person with active employments in several companies appears once: the first row per person is kept below,
+      // and the bound leaves room for those repeats.
+      .limit(SIGNATORY_SEARCH_LIMIT * 3);
+    const seen = new Set<string>();
+    return rows.filter(r => !seen.has(r.personId) && seen.add(r.personId)).slice(0, SIGNATORY_SEARCH_LIMIT)
+      .map(r => ({ ...r, sameCompany: !!r.sameCompany }));
+  });
+}
+
 /** Which of `ids` the employee listing would return for these filters (the same FROM, joins and WHERE as
  *  listEmployeesPage's rows, restricted to the given employments). RLS-scoped like the listing. */
 export async function employeeListMembersTx(tx: Tx, p: EmployeeListFilters, ids: readonly string[]): Promise<string[]> {
@@ -1869,14 +1937,9 @@ export function listLeaveTypes(
         name: leaveType.name,
         // 9816a5ad step 2: the consolidated rule columns, so the Leave Type panel can EDIT them.
         // Read here rather than via a second query — the panel renders one row per type already.
+        // a76bbe93: the ENTITLEMENT rounding trio (845903a3) now rides this map too, because it rounds the
+        // days credited for leave given up front; the editor reads it from here.
         ...leaveTypeRuleColumns,
-        // 845903a3 (r313) — the ENTITLEMENT rounding rule, named explicitly rather than folded into
-        // `leaveTypeRuleColumns`: that map is the set the granting engines and the projection kernel must
-        // read IDENTICALLY, and these three must never reach a ledger write. The editor needs them, so
-        // this listing selects them on its own.
-        entitlementRoundingMethod: leaveType.entitlementRoundingMethod,
-        entitlementRoundingThreshold: leaveType.entitlementRoundingThreshold,
-        entitlementRoundingBands: leaveType.entitlementRoundingBands,
         // Leave Type master page (feedback 097de541): the free-text description shown in the master listing +
         // the identity edit form (MUST be projected here or the field renders empty on every reload).
         description: leaveType.description,
@@ -1973,6 +2036,11 @@ export function listLeaveTypes(
         // Leave Year Type override (e1a51aea): feeds the General step's "Leave Year Type" select (MUST be
         // projected or the select renders at its company-default on every reload). null ⇒ company cycle.
         yearCycleOverride: leaveType.yearCycleOverride,
+        // 2e1666ba Part 3 — the Event / Lifetime Quota: the admin panel's three quota fields and the Apply form's
+        // event-date field and notice. NULL unless the cycle is 'event'.
+        eventDaysPerEvent: leaveType.eventDaysPerEvent,
+        eventMaxEvents: leaveType.eventMaxEvents,
+        eventMaxTotalDays: leaveType.eventMaxTotalDays,
         // Probation eligibility (d6bdbd55): feeds the admin panel's Probation select in the eligibility editor
         // (MUST be projected or the select renders at its default on every reload). null ⇒ no restriction.
         probationEligibility: leaveType.probationEligibility,
@@ -4916,7 +4984,9 @@ export type LeaveEntitlementBreakdown = {
   /**
    * r335 (6af80f5d) — WHAT "EARNED TO DATE" SHOWS: `currentYearEntitlement` put through the leave type's
    * own Rounding Method (`leave_type.rounding_method` + `rounding_threshold` + `rounding_bands`), by the
-   * kernel's `displayEarnedToDateDays`. Equal to `currentYearEntitlement` to the byte whenever no rule is
+   * kernel's `displayEarnedToDateDays`. a76bbe93: that is the rule for an earned (accrual) method; for leave
+   * given up front it is the type's Entitlement rounding (`creditRoundingFor`), the rule that rounded the
+   * credit. Equal to `currentYearEntitlement` to the byte whenever no rule is
    * configured, whenever the rule is `custom` with no table, and whenever the figure is already whole.
    *
    * The reporter's case: EMP-0004 / Annual Leave / as at 23-09-2026 read 11.18 under a `custom` table
@@ -5084,11 +5154,14 @@ export type LedgerAdjustmentClass = 'config' | 'system' | 'forfeit';
  *  same function the Earned to Date predicate uses, so the two can never disagree about which rows they are. */
 export function systemCorrectionKind(
   reason: string | null,
-): 'policy_recalc' | 'profile_recalc' | 'a2c_recalc' | 'ineligible_grant_reversal' | null {
+): 'policy_recalc' | 'profile_recalc' | 'a2c_recalc' | 'ineligible_grant_reversal' | 'event_quota' | null {
   const recalc = entitlementRecalcKind(reason);
   if (recalc) return recalc;
   const r = reason ?? '';
   if (r.startsWith(`${A2C_RECALC_REASON_PREFIX}:`)) return 'a2c_recalc';
+  // 2e1666ba Part 3 — `sys:event_quota:<event date>`: the credit an Event / Lifetime Quota approval posts so the
+  // type's ledger records the leave without a debt, or its release on cancellation. Never typed by HR.
+  if (r.startsWith(`${EVENT_QUOTA_REASON}:`)) return 'event_quota';
   // An exact match, as the script that writes it stamps it (scripts/reverse-ineligible-leave-grants.ts).
   if (r === INELIGIBLE_GRANT_REVERSAL_REASON) return 'ineligible_grant_reversal';
   return null;
@@ -5132,12 +5205,9 @@ export function leaveEntitlementBreakdown(
  */
 const breakdownTypeColumns = () => ({
   id: leaveType.id, name: leaveType.name, code: leaveType.code, role: leaveType.role, i18n: leaveType.i18n, essViewConfig: leaveType.essViewConfig, formulaExplanations: leaveType.formulaExplanations, yearCycleOverride: leaveType.yearCycleOverride,
-  // 845903a3 (r313) — the ENTITLEMENT rounding trio, named here rather than added to
-  // `leaveTypeRuleColumns`. That map exists so the granting engines and the projection kernel
-  // read the IDENTICAL rule set; a rule one reads and the other does not posts a permanent
-  // oscillating delta on every reproject. These three must never reach a ledger write — the
-  // item's whole promise is that Earned to Date does not move — so they ride THIS read only.
-  entitlementRoundingMethod: leaveType.entitlementRoundingMethod, entitlementRoundingThreshold: leaveType.entitlementRoundingThreshold, entitlementRoundingBands: leaveType.entitlementRoundingBands,
+  // 845903a3 (r313) — the ENTITLEMENT rounding trio. a76bbe93 moved it into `leaveTypeRuleColumns`: it now
+  // rounds the days credited for leave given up front, so the granting engines and the projection kernel
+  // must read it identically, and this read gets it from the same map.
   ...leaveTypeRuleColumns,
 });
 /** The employment basics the breakdown reads — likewise one definition for both. */
@@ -5576,6 +5646,8 @@ export async function leaveEntitlementBreakdownTx(
         threshold: type.entitlementRoundingThreshold,
         bands: type.entitlementRoundingBands,
       },
+      // 2e1666ba Part 2 — Yearly Accrual's year is credited whole on the anniversary: never prorated.
+      method: policy?.method ?? null,
     });
 
     /**
@@ -5584,18 +5656,24 @@ export async function leaveEntitlementBreakdownTx(
      * and the exact ledger figure it is derived FROM (`cycleAccrual`) is returned unchanged.
      *
      * The rule is the one this function already resolves and already REPORTS to the Explain panel a few
-     * lines below (`derivation.earned.rounding` reads this same `policy.roundingMethod`, and names
+     * lines below (`derivation.earned.rounding` reads this same pick, and names
      * `custom_no_table` when the table is missing). Until now it was reported and never applied; handing
      * the very same three columns to `applyRounding` — via the kernel, never a sixth hand-written band
      * walk — is the whole of the fix.
      *
      * `policy == null` (no entitlement table reaches this employee) ⇒ no rule ⇒ the figure is untouched,
      * which is also exactly what `derivation.earned.rounding` reports as `null` for the same case.
+     *
+     * a76bbe93 — THE RULE IS THE ONE THAT ROUNDED THE CREDIT (`creditRoundingFor`): `rounding_*` for an
+     * earned (accrual) method, the Entitlement rounding for leave given up front. The Explain line below
+     * names the same pick. Migration 9640 made the two rules of every live up-front type identical before
+     * this switched, so no figure moved.
      */
+    const creditRounding = creditRoundingFor(policy);
     const currentYearEntitlementRounded = displayEarnedToDateDays(cycleAccrual, {
-      method: policy?.roundingMethod ?? null,
-      threshold: policy?.roundingThreshold ?? null,
-      bands: policy?.roundingBands,
+      method: creditRounding.method ?? null,
+      threshold: creditRounding.threshold ?? null,
+      bands: creditRounding.bands,
     });
 
     /**
@@ -5632,7 +5710,8 @@ export async function leaveEntitlementBreakdownTx(
       const cycleEnd = leaveCycleEnd(cycleStart);
       const override = type.yearCycleOverride;
       const joinedThisLeaveYear = emp.hiredOn >= cycleStart && emp.hiredOn <= cycleEnd;
-      const roundingMethod = policy?.roundingMethod ?? 'none';
+      // a76bbe93 — the rule `creditRounding` above picked: the one that rounded the credited figure.
+      const roundingMethod = creditRounding.method ?? 'none';
       derivation = {
         entitlement: {
           tableName: entitlementWinner?.templateName ?? null,
@@ -5658,7 +5737,7 @@ export async function leaveEntitlementBreakdownTx(
           rounding:
             policy == null
               ? null
-              : roundingMethod === 'custom' && policy.roundingBands == null
+              : roundingMethod === 'custom' && creditRounding.bands == null
                 ? 'custom_no_table'
                 : roundingMethod,
           // An EARNED method on an a2c ANNUAL type in its hire year is the one combination where the engines
@@ -5670,6 +5749,9 @@ export async function leaveEntitlementBreakdownTx(
             policy != null &&
             !(
               isEarnedMethod(policy.method) &&
+              // 2e1666ba: Yearly Accrual declines the a2c first-year grant in both engines, so its join-year
+              // rule is single and is named below.
+              policy.method !== YEARLY_ACCRUAL_METHOD &&
               hireYearGrantShape({ typeCode: type.code, yearCycleOverride: override, hiredOn: emp.hiredOn }) === 'a2c_up_front'
             )
               ? isEarnedMethod(policy.method)

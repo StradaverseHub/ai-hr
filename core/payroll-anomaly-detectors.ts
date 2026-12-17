@@ -96,11 +96,15 @@ export type DetectorContext = {
   /** Board f9b437f4 — the statutory facts the SOCSO checks read. `socsoCategoryBasis`: how Auto chose a non-citizen's
    *  SOCSO category, exactly as this payslip's own statutory trace recorded it (absent for everyone else and for a manual
    *  category). `nationalityConflict`: the record's Nationality is filled in and is not the country's own while its EPF
-   *  citizenship status says citizen. Absent (a context built before these facts existed) = neither check fires. */
+   *  citizenship status says citizen. Absent (a context built before these facts existed) = neither check fires.
+   *  `nationalityNotRecorded` (revision 3): the Nationality is blank, so SOCSO and EIS on Auto were calculated as for a
+   *  local, while the EPF citizenship status says Non-citizen or Permanent resident and SOCSO or EIS is on Auto. Optional:
+   *  absent reads as false. */
   statutoryFacts?: {
     socsoCategory: 1 | 2 | null;
     socsoCategoryBasis: { entrySource: string; entryDate: string | null; entryAge: number | null } | null;
     nationalityConflict: boolean;
+    nationalityNotRecorded?: { epfCitizenship: 'pr' | 'non_citizen' } | null;
   };
 };
 
@@ -582,9 +586,11 @@ const socsoEntryAgeUnknown: Detector = {
 
 /**
  * Board f9b437f4 — the record says the person's Nationality is not the country's own, but their EPF citizenship status
- * (which decides EPF, EIS and the SOCSO category) says Citizen. One of the two is wrong, and the statutory figures follow
- * the citizenship status. REVIEW: HR corrects whichever is wrong, or marks it expected. A blank Nationality is not a
- * conflict (nothing to compare), and a Permanent Resident of another nationality is the normal case, not this one.
+ * says Citizen. Unchanged by revision 3, which split the two facts by the reporter's ruling: EPF follows the citizenship
+ * status, while SOCSO and EIS follow the Nationality. So the check now also tells HR that EPF and SOCSO/EIS are worked
+ * out differently for this person. REVIEW: HR corrects whichever is wrong, or marks it expected. A blank Nationality is
+ * not a conflict (nothing to compare; see nationality-not-recorded), and a Permanent Resident of another nationality is
+ * the normal case, not this one.
  */
 const citizenshipNationalityMismatch: Detector = {
   id: 'citizenship-nationality-mismatch',
@@ -599,6 +605,29 @@ const citizenshipNationalityMismatch: Detector = {
           suggestedAction: 'anomaly.action.citizenshipNationalityMismatch',
         }]
       : [],
+};
+
+/**
+ * Board f9b437f4 revision 3 — "Nationality not recorded". SOCSO and EIS on Auto decide Malaysian or Non-Malaysian from
+ * the Nationality, and a blank Nationality is calculated as for a local (what these employees got before). When the EPF
+ * citizenship status says Non-citizen or Permanent resident, that may be wrong for SOCSO and EIS, so HR is asked to fill
+ * in the Nationality. WARNING ONLY (review): it never changes a figure and never blocks. Fires only when SOCSO or EIS is
+ * on Auto (a manual category does not read the Nationality).
+ */
+const nationalityNotRecorded: Detector = {
+  id: 'nationality-not-recorded',
+  requires: { priorCycles: 0 },
+  evaluate: (ctx) => {
+    const fact = ctx.statutoryFacts?.nationalityNotRecorded;
+    if (!fact) return [];
+    return [{
+      detectorId: 'nationality-not-recorded',
+      severity: 'review',
+      facts: { epfCitizenship: fact.epfCitizenship, eisEmployee: num(ctx.current.statutory.eisEmployee) },
+      sourceEventIds: ctx.eventIds,
+      suggestedAction: 'anomaly.action.nationalityNotRecorded',
+    }];
+  },
 };
 
 /**
@@ -620,6 +649,7 @@ export const DETECTORS: readonly Detector[] = [
   socsoEntryDateEstimated,
   socsoEntryAgeUnknown,
   citizenshipNationalityMismatch,
+  nationalityNotRecorded,
 ];
 
 /**

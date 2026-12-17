@@ -185,7 +185,8 @@ describe('app/me: the /me preview is untouched', () => {
 
 describe('LeaveDurationFields: summary + day-by-day disclosure', () => {
   it('takes a REQUIRED summaryAction prop (no speculative optionality)', () => {
-    expect(fields.includes('summaryAction: (p: { employmentId: string; leaveTypeId: string }) =>')).toBe(true);
+    // 2e1666ba Part 3 added the optional event date an Event / Lifetime Quota type sends; the prop stays required.
+    expect(fields.includes('summaryAction: (p: { employmentId: string; leaveTypeId: string; eventDate?: string }) =>')).toBe(true);
     expect(fields.includes('summaryAction?:')).toBe(false);
   });
 
@@ -280,7 +281,10 @@ describe('LeaveDurationFields: summary + day-by-day disclosure', () => {
     expect(at).toBeGreaterThan(-1);
     const effect = fields.slice(fields.lastIndexOf('useEffect(', at), fields.indexOf('}, [summaryAction'));
     expect(effect.includes('const employmentReady = !employeeOptions || !!employmentId;')).toBe(true);
-    expect(fields.includes('}, [summaryAction, employeeOptions, employmentId, typeId]);')).toBe(true);
+    // 2e1666ba Part 3 — `sentEventDate` is the event date of an Event / Lifetime Quota type and undefined for every
+    // other type, so the summary is still keyed on (employmentId, typeId) alone for them; the LEAVE dates never re-fetch it.
+    expect(fields.includes('}, [summaryAction, employeeOptions, employmentId, typeId, sentEventDate]);')).toBe(true);
+    expect(fields.includes('const sentEventDate = eventQuotaType && eventDate ? eventDate : undefined;')).toBe(true);
   });
 
   it('guards stale responses with a monotonic request id in BOTH effects', () => {

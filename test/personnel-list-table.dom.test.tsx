@@ -5,7 +5,6 @@ import {NextIntlClientProvider} from 'next-intl';
 import en from '../messages/en.json';
 import {EMPLOYEE_COLUMN_KEYS,type EmployeeColumnKey} from '../lib/employee-columns';
 import {PersonnelListTable} from '../app/admin/personnel/list-table';
-import {PersonnelExportOptions} from '../app/admin/personnel/export-options';
 import {PersonnelAutoFilters} from '../app/admin/personnel/auto-filter';
 const controls=vi.hoisted(()=>({save:vi.fn(),refresh:vi.fn(),replace:vi.fn(),push:vi.fn()}));
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:controls.refresh,replace:controls.replace,push:controls.push})}));
@@ -101,35 +100,4 @@ it('reports a failed automatic filter and retries the same scoped private POST',
  }
 });
 
-it('renders the two distinct Excel download choices', async () => {
- // An identity search keeps the direct All Employee Details download (its search token is short-lived).
- render(<NextIntlClientProvider locale="en" messages={en}>
-  <PersonnelExportOptions pageHref="/admin/personnel/export?mode=page&page=1&size=25" allHref="/admin/personnel/export?mode=all" allParams={null} startAll={vi.fn()} hasPage hasEmployees/>
- </NextIntlClientProvider>);
- fireEvent.click(screen.getByRole('button', { name: 'Export' }));
- expect(screen.getByRole('link', { name: 'Export Current Page Information' })).toHaveAttribute('href', expect.stringContaining('mode=page&page=1'));
- expect(screen.getByRole('link', { name: 'Export All Employee Details' })).toHaveAttribute('href', expect.stringContaining('mode=all'));
- expect(screen.getByRole('link', { name: 'Prepared exports' })).toHaveAttribute('href', '/admin/personnel/exports');
- await captureAiReviewScreenshots(aiReviewDomHtml(document.body), 'en', 'feedback-personnel-export-choices',
-  'Actual Personnel export choice dialog with fictional scoped downloads');
-}, 120_000);
-
-it('5b6320fd: All Employee Details queues the listing filters in the background and opens Prepared exports', async () => {
- const startAll = vi.fn(async (_form: FormData) => '/admin/personnel/exports?job=fixture-job');
- render(<NextIntlClientProvider locale="en" messages={en}>
-  <PersonnelExportOptions pageHref="/admin/personnel/export?mode=page&page=1&size=25" allHref={null}
-   allParams="companies=fixture-company&bucket=active" startAll={startAll} hasPage hasEmployees/>
- </NextIntlClientProvider>);
- fireEvent.click(screen.getByRole('button', { name: 'Export' }));
- expect(screen.queryByRole('link', { name: /Export All Employee Details/ })).toBeNull();
- fireEvent.click(screen.getByRole('button', { name: /Export All Employee Details/ }));
- await waitFor(() => expect(controls.push).toHaveBeenCalledWith('/admin/personnel/exports?job=fixture-job'));
- expect(startAll).toHaveBeenCalledTimes(1);
- expect(startAll.mock.calls[0][0].get('params')).toBe('companies=fixture-company&bucket=active');
- // An answer that is not Prepared exports never navigates anywhere.
- controls.push.mockReset();
- startAll.mockResolvedValueOnce('https://elsewhere.invalid/');
- fireEvent.click(screen.getByRole('button', { name: /Export All Employee Details/ }));
- await waitFor(() => expect(startAll).toHaveBeenCalledTimes(2));
- expect(controls.push).not.toHaveBeenCalled();
-});
+// The Personnel Export dialog (board f5526935) is covered by test/personnel-export-options-f5526935.dom.test.tsx.

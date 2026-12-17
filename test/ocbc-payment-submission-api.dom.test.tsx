@@ -19,6 +19,9 @@ vi.mock('../app/payroll/payment-submission/registry', () => ({ submissionFormat:
   'my.ocbc.socso': { available: true, transport: 'bank-post', periodKind: 'month', testIndicator: true },
   'my.ocbc.lhdn': { available: true, transport: 'bank-post', periodKind: 'month', testIndicator: false },
   'my.ocbc.zakat': { available: true, transport: 'bank-post', periodKind: 'month', testIndicator: false },
+  // 6b7f4edf — two Alliance Excel formats, as the real registry lists them.
+  'my.alliance.kwsp_excel': { available: true, transport: 'bank-post', periodKind: 'month', testIndicator: false },
+  'my.alliance.salary_bp_excel': { available: true, transport: 'bank-post', periodKind: 'month-cycle', testIndicator: false },
 } as Record<string, unknown>)[id] }));
 import { GET, POST } from '../app/payroll/payment-submission/bank-file/route';
 import { GET as governmentDownload } from '../app/payroll/payment-submission/download/route';
@@ -115,6 +118,25 @@ describe('OCBC bank file route', () => {
     // AI v2 P2-2b: each hand-over is recorded with the company, month, format and the bytes themselves.
     expect(access.recordPayrollExport).toHaveBeenCalledTimes(2);
     expect(access.recordPayrollExport).toHaveBeenCalledWith(expect.anything(), { surface: 'bank_file', companyId, payPeriod: '2026-10', format: 'txt', detail: 'my.ocbc.salary' }, 'BANK\r\n');
+  });
+  it('serves an Excel bank file as its stored bytes and media type, recorded as that kind of file (6b7f4edf)', async () => {
+    const bytes = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0x00, 0xff, 0x0d, 0x0a]);
+    m.download.mockResolvedValueOnce({ filename: 'KWSP_20261031001.xls', content: bytes, contentType: 'application/vnd.ms-excel' });
+    const {runSeq: _run, ...wholeMonth} = generated;
+    const response = await post({ ...wholeMonth, formatId: 'my.alliance.kwsp_excel' });
+    expect(response.status).toBe(200);
+    expect([response.headers.get('Content-Type'), response.headers.get('Content-Disposition'), response.headers.get('X-Content-Type-Options')])
+      .toEqual(['application/vnd.ms-excel', 'attachment; filename="KWSP_20261031001.xls"', 'nosniff']);
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
+    expect(access.recordPayrollExport).toHaveBeenCalledWith(expect.anything(), { surface: 'bank_file', companyId, payPeriod: '2026-10', format: 'xls', detail: 'my.alliance.kwsp_excel' }, bytes);
+    m.download.mockResolvedValueOnce({ filename: 'BP_20261031001.xlsx', content: bytes, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    expect((await post({ ...generated, formatId: 'my.alliance.salary_bp_excel' })).headers.get('Content-Type')).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    expect(access.recordPayrollExport).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ format: 'xlsx' }), bytes);
+    // Bytes of any other type never leave.
+    m.download.mockResolvedValueOnce({ filename: 'BP_20261031001.html', content: bytes, contentType: 'text/html' });
+    const refused = await post(generated);
+    expect(refused.status).toBe(500);
+    expect(access.recordPayrollExport).toHaveBeenCalledTimes(2);
   });
   it('reports stale preview conflicts and hides unknown internal errors', async () => {
     m.download.mockRejectedValueOnce(new BankPaymentFileError('Payroll changed. Preview again.', 409));

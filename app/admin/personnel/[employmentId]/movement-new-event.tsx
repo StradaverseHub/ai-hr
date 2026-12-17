@@ -19,9 +19,10 @@ import {DerivedOrganisationFields,useDerivedOrganisation} from '@/components/der
 //
 // Every option list is pre-loaded and pre-translated by the server page; this island owns only the form
 // state. The tab shell injects the hidden `tab` field on submit, so the save lands back on the Movement tab.
-import { startTransition, useRef, useState, useActionState } from 'react';
+import { startTransition, useEffect, useReducer, useRef, useState, useActionState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Combobox } from '@/components/ui/combobox';
+import { ChoiceSelect } from '@/components/ui/choice-select';
+import { legacyChoice } from '@/components/ui/choice-options';
 import { organisationChoiceLabels, sortChoicesByLabel } from '@/lib/organisation-choice-label';
 import { personnelWorkflowControl, personnelWorkflowInput, personnelFormLabel, personnelFormCatalog, personnelFormChoices } from '@/lib/personnel-form-contract';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
@@ -37,6 +38,8 @@ import { HistoryMovementDateFields } from './history-movement-date-fields';
 import type {MovementPageContext} from '@/lib/personnel-movement-navigation';
 import {MOVEMENT_FORM_IDS, movementFormFields} from '@/lib/movement-form-contract';
 import {isComparisonKind} from '@/core/movement-kinds';
+import {recordOnlyMovementKind} from '@/core/movement-kinds';
+import {movementFormChangesNothing,type MovementRecordOnlyCurrent} from '@/lib/movement-record-only';
 import {MOVEMENT_PENDING_INPUT_FIELDS,type MovementPendingFormValues} from '@/lib/movement-pending-input';
 import {MOVEMENT_DOCUMENT_MIME_TYPES,defaultMovementFieldRule,type MovementFieldRule,type MovementRuleField} from '@/lib/movement-field-rules';
 import {RehireEventForm,type RehireFormProps} from './rehire-form';
@@ -166,6 +169,8 @@ export type MovementEditTarget = {
   /** Present only for an authorized pending intent; omission must not become today's default. */
   pendingInput?: MovementPendingFormValues;
   pendingUnavailable?: boolean;
+  /** Board ba3d0460 — the event being corrected was saved as a record only. */
+  recordOnly?: boolean;
 };
 
 /**
@@ -447,6 +452,31 @@ export function MovementNewEvent({
   const historyScope = orgByCompany?.[historyCompany || current.companyId] ?? { departments, positions, businessUnits, locations };
   const historyOrganisation = useDerivedOrganisation({ companyId: historyCompany || current.companyId, asOf: correctionDate });
 
+  /**
+   * Board ba3d0460 — RECORD ONLY. When the After column still matches the employee's record, the event would change
+   * nothing; it may then be saved only as a record-only event, with an explicit tick (Save waits for it). The form
+   * re-reads its own values after every change (a searchable pick updates a hidden input without a change event,
+   * hence the click and key captures); the service diffs again on save and honours the tick only if nothing differs.
+   * Entity Transfer and Contract Renewal never offer it, and an Edit offers it only for a record-only event. A type
+   * whose Field Controls mark a field Required to Change never offers it either: that rule asks for a change.
+   */
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const [formVersion, formChanged] = useReducer((version: number) => version + 1, 0);
+  const [changesNothing, setChangesNothing] = useState(false);
+  const [recordOnlyTicked, setRecordOnlyTicked] = useState(edit?.recordOnly === true);
+  const recordOnlyOffered = isComparisonKind(behaviour) && recordOnlyMovementKind(behaviour) && !historyMode && !posting
+    && (!edit || edit.recordOnly === true) && !typeRules?.some((rule) => rule.mustChange);
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form || !recordOnlyOffered) { setChangesNothing(false); return; }
+    const data = new FormData(form);
+    setChangesNothing(movementFormChangesNothing((name) => {
+      const value = data.get(name);
+      return typeof value === 'string' ? value : null;
+    }, current as MovementRecordOnlyCurrent, behaviour, correctionDate));
+  }, [formVersion, recordOnlyOffered, behaviour, correctionDate, current, afterType, destCompanyId]);
+  const recordOnlyShown = recordOnlyOffered && changesNothing;
+
   /** One comparison row: the field label, the read-only current value, and the editable new value. */
   const row = (field: MovementRuleField, key: string, label: string, currentDisplay: string | null, control: React.ReactNode) => {
     const rule = ruleFor(field);
@@ -503,26 +533,33 @@ export function MovementNewEvent({
    * empties INTO. An empty Department is refused by name ("Department is required"), which is the honest
    * outcome.
    *
-   * de4294b2 — the long reference pickers are the searchable Combobox the Currency row already uses (A to Z,
-   * type-ahead). Display only: the value posted under the same name is the id it always was.
+   * de4294b2 — the reference pickers are A to Z. Display only: the value posted under the same name is the id
+   * it always was. 9d152a92 — each is a ChoiceSelect: fewer than 5 choices in the scoped list is a plain
+   * select, 5 or more opens with a search box (decided when the list mounts, so again on a company change).
    *
-   * CROSS-COMPANY ISOLATION: Combobox resurrects an off-list value as a pre-selected "legacy" row and posts it.
-   * So it is given the sanitized `preselect` (empty when the id is not in the scoped list), never the raw
-   * after.* value, and keeps the scopeCompanyId remount key: on an Entity Transfer the leaving company's
-   * department/position is blanked, never submitted.
+   * CROSS-COMPANY ISOLATION: the field is given the sanitized `preselect` (empty when the id is not in the
+   * scoped list), never the raw after.* value, and no legacy row, and it keeps the scopeCompanyId remount key:
+   * on an Entity Transfer the leaving company's department/position is blanked, never submitted.
    *
-   * CONTROLLED MODE: only Combobox's controlled mode drops its empty row from a search, which is what lets a
-   * non-matching search show "No results found" (the reporter's approved behaviour). So each pick is held in
-   * `picks`, keyed by its slot. A select() slot carries the scope company, so a pick made for one company is
-   * never offered as the value under another.
+   * CONTROLLED: each pick is held in `picks`, keyed by its slot. A select() slot carries the scope company, so
+   * a pick made for one company is never offered as the value under another. A non-matching search shows
+   * "No results found" (the reporter's approved behaviour).
    *
-   * TOUCHED: a Combobox selection changes its hidden input through React state, so no bubbling change event
+   * TOUCHED: a searchable pick changes its hidden input through React state, so no bubbling change event
    * reaches onChangeCapture below. The pick handler records the field instead, exactly as a native select did.
    */
   const [picks, setPicks] = useState<Record<string, string>>({});
   const pick = (slot: string, field: keyof typeof MOVEMENT_FORM_IDS | null) => (next: string) => {
     setPicks((previous) => ({ ...previous, [slot]: next }));
+    formChanged();
     if (field) touched.current.add(personnelWorkflowControl(movementField(field),'movement').name);
+  };
+  /** 9d152a92 — the same for every other counted list (any of them is the search box at 5 or more choices): record
+   *  the field as touched, as the bubbling change event of the native select did, then act. */
+  const touchedPick = (field: keyof typeof MOVEMENT_FORM_IDS, then?: (next: string) => void) => (next: string) => {
+    touched.current.add(personnelWorkflowControl(movementField(field),'movement').name);
+    formChanged();
+    then?.(next);
   };
   const select = (
     name: keyof typeof MOVEMENT_FORM_IDS,
@@ -533,64 +570,67 @@ export function MovementNewEvent({
     const preselect = options.some((o) => o.id === value) ? (value ?? '') : '';
     const slot = `${name}-${scopeCompanyId}`;
     return (
-      <Combobox
+      <ChoiceSelect
         key={slot}
-        controlled
         name={personnelWorkflowControl(movementField(name),'movement').name}
         value={picks[slot] ?? preselect}
         options={sortChoicesByLabel(options.map((o) => ({ value: o.id, label: o.name })))}
-        placeholder={emptyLabel ?? t('form.selectPlaceholder')}
+        blank={emptyLabel ?? t('form.selectPlaceholder')}
         searchPlaceholder={t('form.searchPlaceholder')}
         noResultsLabel={t('form.noResults')}
-        legacySuffix={tPay('optionLegacySuffix')}
-        onValueChange={pick(slot, name)}
+        className={inputCls}
+        onChange={pick(slot, name)}
       />
     );
   };
 
-  /** de4294b2 — the organisation labels: duplicate labels are still qualified by organisationChoiceLabels, then A to Z. */
-  const text = (name: 'orgDivision'|'employmentCategory'|'orgRegion'|'orgBranch'|'orgTeam'|'orgSection'|'orgLine'|'orgBase', value: string | null) => (
-    <Combobox
-      key={name}
-      controlled
-      name={personnelWorkflowControl(movementField(name),'movement').name}
-      value={picks[name] ?? value}
-      options={sortChoicesByLabel(organisationChoiceLabels(personnelFormCatalog(movementField(name),profileOptions)).map((o) => ({ value: o.value, label: o.displayLabel })))}
-      placeholder={tPay('optionNotSet')}
-      searchPlaceholder={t('form.searchPlaceholder')}
-      noResultsLabel={t('form.noResults')}
-      legacySuffix={tPay('optionLegacySuffix')}
-      onValueChange={pick(name, name)}
-    />
-  );
+  /** de4294b2 — the organisation labels: duplicate labels are still qualified by organisationChoiceLabels, then A to Z.
+   *  9d152a92 — counted like every list (fewer than 5 labels stays plain); a stored label no longer offered
+   *  stays as its "(existing value)" row, as it did. */
+  const text = (name: 'orgDivision'|'employmentCategory'|'orgRegion'|'orgBranch'|'orgTeam'|'orgSection'|'orgLine'|'orgBase', value: string | null) => {
+    const options = sortChoicesByLabel(organisationChoiceLabels(personnelFormCatalog(movementField(name),profileOptions)).map((o) => ({ value: o.value, label: o.displayLabel })));
+    return (
+      <ChoiceSelect
+        key={name}
+        name={personnelWorkflowControl(movementField(name),'movement').name}
+        value={picks[name] ?? value ?? ''}
+        options={options}
+        blank={tPay('optionNotSet')}
+        legacy={legacyChoice(value, options, (stored) => `${stored} ${tPay('optionLegacySuffix')}`)}
+        searchPlaceholder={t('form.searchPlaceholder')}
+        noResultsLabel={t('form.noResults')}
+        className={inputCls}
+        onChange={pick(name, name)}
+      />
+    );
+  };
 
   // The requested field order, top to bottom (feedback 08913328).
-  /** Board 154511c4 — one Before choice of "Record history" (blank = not recorded). */
+  /** Board 154511c4 — one Before choice of "Record history" (blank = not recorded). 9d152a92 — every list,
+   *  Company and Employment Type included, follows the 5-choice rule (this replaces de4294b2's native-only
+   *  Company and Employment Type): fewer than 5 choices is a plain select, 5 or more opens with a search box. */
   const historySelect = (field: 'companyId' | 'departmentId' | 'positionId' | 'businessUnitId' | 'locationId' | 'employmentType', options: MovementOption[]) => (
     <label key={field} className="block space-y-1 text-sm">
       <span className="text-xs font-medium text-muted-foreground">{label(movementField(field))}</span>
       {field === 'companyId' || field === 'employmentType' ? (
-        // de4294b2 — Company (short, and it re-scopes the pickers below) and Employment Type (a short curated order) stay native.
-        <select key={field}
+        // Company (it re-scopes the pickers below) and Employment Type (a short curated order) keep their order.
+        <ChoiceSelect key={field}
           name={`history.${field}`} defaultValue={field === 'companyId' ? historyCompany : ''} className={inputCls}
-          onChange={field === 'companyId' ? (event) => setHistoryCompany(event.target.value) : undefined}>
-          <option value="">{t('form.historyUnchanged')}</option>
-          {options.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-        </select>
+          onChange={field === 'companyId' ? setHistoryCompany : undefined}
+          blank={t('form.historyUnchanged')}
+          options={options.map((o) => ({ value: o.id, label: o.name }))}
+          searchPlaceholder={t('form.searchPlaceholder')}
+          noResultsLabel={t('form.noResults')} />
       ) : (
-        // de4294b2 — the long placement lists are searchable and A to Z; still remounted (blank) on a company change.
-        <Combobox key={historyCompany} controlled
+        // de4294b2 — the placement lists are A to Z; still remounted (blank) on a company change.
+        <ChoiceSelect key={historyCompany}
           name={`history.${field}`} value={picks[`history.${field}-${historyCompany}`] ?? ''}
-          onValueChange={pick(`history.${field}-${historyCompany}`, null)}
+          onChange={pick(`history.${field}-${historyCompany}`, null)}
           options={sortChoicesByLabel(options.map((o) => ({ value: o.id, label: o.name })))}
-          placeholder={t('form.historyUnchanged')}
+          blank={t('form.historyUnchanged')}
           searchPlaceholder={t('form.searchPlaceholder')}
           noResultsLabel={t('form.noResults')}
-          legacySuffix={tPay('optionLegacySuffix')} />
+          className={inputCls} />
       )}
     </label>
   );
@@ -622,20 +662,19 @@ export function MovementNewEvent({
       'companyId', 'company', label(movementField('companyId')),
       current.companyName,
       isEntityTransfer ? (
-        <select
+        // 9d152a92 — the 5-choice rule (replacing de4294b2's native-only Company): 5 or more companies to move
+        // to opens with a search box. Picking one still re-scopes every org picker below it.
+        <ChoiceSelect
           {...personnelWorkflowControl(movementField('companyId'), 'movement', 'edit')}
           value={destCompanyId}
-          onChange={(e) => setDestCompanyId(e.target.value)}
+          onChange={touchedPick('companyId', setDestCompanyId)}
           className={inputCls}
-        >
-          {(companies?.length ? companies : [{ id: current.companyId, name: current.companyName ?? '' }]).map(
-            (c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ),
+          options={(companies?.length ? companies : [{ id: current.companyId, name: current.companyName ?? '' }]).map(
+            (c) => ({ value: c.id, label: c.name }),
           )}
-        </select>
+          searchPlaceholder={t('form.searchPlaceholder')}
+          noResultsLabel={t('form.noResults')}
+        />
       ) : (
         <span className="text-sm text-muted-foreground">{t('form.companyReadOnly')}</span>
       ),
@@ -661,13 +700,8 @@ export function MovementNewEvent({
       select('locationId', after.locationId, scoped.locations, t('form.none'))),
     row('employmentType', 'employmentType', label(movementField('employmentType')),
       employmentTypes.find((o) => o.value === current.employmentType)?.label ?? null,
-      <select {...personnelWorkflowControl(movementField('employmentType'), 'movement', 'edit')} defaultValue={after.employmentType ?? ''} onChange={(e) => setAfterType(e.target.value)} className={inputCls}>
-        {employmentTypes.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>),
+      <ChoiceSelect {...personnelWorkflowControl(movementField('employmentType'), 'movement', 'edit')} defaultValue={after.employmentType ?? ''} onChange={touchedPick('employmentType', setAfterType)} className={inputCls}
+        options={employmentTypes} searchPlaceholder={t('form.searchPlaceholder')} noResultsLabel={t('form.noResults')} />),
     afterType === 'contract' ? row('contractEndDate', 'contractEndDate', label(movementField('contractEndDate')), current.contractEndDate ? formatDmy(current.contractEndDate) : null,
       <>
         <DateField key={`contractEndDate-${typeChanges}`} {...personnelWorkflowControl(movementField('contractEndDate'), 'movement', 'edit')} label={label(movementField('contractEndDate'))}
@@ -691,9 +725,11 @@ export function MovementNewEvent({
           aria-label={label(movementField(period.value))} defaultValue={after[period.value] ?? ''} />),
       row(period.unit, period.unit, label(movementField(period.unit)),
         periodUnitLabel(period.unit, current[period.unit]),
-        <select {...personnelWorkflowControl(movementField(period.unit), 'movement')} className={inputCls}
+        <ChoiceSelect {...personnelWorkflowControl(movementField(period.unit), 'movement')} className={inputCls}
           aria-label={label(movementField(period.unit))}
-          defaultValue={after[period.unit] ?? ''}><option value="">{tRoot('people.detail.employmentInfo.unit')}</option>{personnelFormChoices(movementField(period.unit)).map(option=><option key={option.value} value={option.value}>{tRoot(option.labelKey)}</option>)}</select>),
+          defaultValue={after[period.unit] ?? ''} onChange={touchedPick(period.unit)} blank={tRoot('people.detail.employmentInfo.unit')}
+          options={personnelFormChoices(movementField(period.unit)).map(option=>({value:option.value,label:tRoot(option.labelKey)}))}
+          searchPlaceholder={t('form.searchPlaceholder')} noResultsLabel={t('form.noResults')} />),
     ]),
     row('managerEmploymentId', 'manager', label(movementField('managerEmploymentId')), nameOf(managers, current.managerEmploymentId),
       select('managerEmploymentId', after.managerEmploymentId, scopedManagers, t('form.none'))),
@@ -704,30 +740,21 @@ export function MovementNewEvent({
         className={inputCls}
       />),
     row('paymentMethod','paymentMethod',label(movementField('paymentMethod')),current.paymentMethod?tRoot(`people.detail.paymentMethod_${current.paymentMethod}`):null,
-      <select {...personnelWorkflowControl(movementField('paymentMethod'),'movement','edit')} defaultValue={after.paymentMethod??''} className={inputCls}>
-        <option value="">{t('form.none')}</option>
-        {personnelFormChoices(movementField('paymentMethod')).map(choice=><option key={choice.value} value={choice.value}>{tRoot(choice.labelKey)}</option>)}
-      </select>),
+      <ChoiceSelect {...personnelWorkflowControl(movementField('paymentMethod'),'movement','edit')} defaultValue={after.paymentMethod??''} onChange={touchedPick('paymentMethod')} className={inputCls}
+        blank={t('form.none')} options={personnelFormChoices(movementField('paymentMethod')).map(choice=>({value:choice.value,label:tRoot(choice.labelKey)}))}
+        searchPlaceholder={t('form.searchPlaceholder')} noResultsLabel={t('form.noResults')} />),
     row('currency', 'currency', label(movementField('currency')), current.currency,
       <CurrencySelect name={personnelWorkflowControl(movementField('currency'), 'movement', 'edit').name} value={after.currency} />),
     // Labels via the KNOWN option lists only — a stored value outside them falls back to itself rather
     // than rendering a raw i18n key (same rule as the event-type label map above).
     row('payMode', 'payMode', label(movementField('payMode')), payModeLabel(current.payMode),
-      <select {...personnelWorkflowControl(movementField('payMode'), 'movement', 'edit')} defaultValue={after.payMode ?? 'monthly'} className={inputCls}>
-        {PAY_MODE_OPTIONS.map((m) => (
-          <option key={m} value={m}>
-            {tPay(`payMode_${m}` as 'payMode_monthly')}
-          </option>
-        ))}
-      </select>),
+      <ChoiceSelect {...personnelWorkflowControl(movementField('payMode'), 'movement', 'edit')} defaultValue={after.payMode ?? 'monthly'} onChange={touchedPick('payMode')} className={inputCls}
+        options={PAY_MODE_OPTIONS.map((m) => ({ value: m, label: tPay(`payMode_${m}` as 'payMode_monthly') }))}
+        searchPlaceholder={t('form.searchPlaceholder')} noResultsLabel={t('form.noResults')} />),
     row('paymentTerm', 'paymentTerm', label(movementField('paymentTerm')), paymentTermLabel(current.paymentTerm),
-      <select {...personnelWorkflowControl(movementField('paymentTerm'), 'movement', 'edit')} defaultValue={after.paymentTerm ?? 'monthly'} className={inputCls}>
-        {PAYMENT_TERM_OPTIONS.map((f) => (
-          <option key={f} value={f}>
-            {tPay(`paymentTerm_${f}` as 'paymentTerm_monthly')}
-          </option>
-        ))}
-      </select>),
+      <ChoiceSelect {...personnelWorkflowControl(movementField('paymentTerm'), 'movement', 'edit')} defaultValue={after.paymentTerm ?? 'monthly'} onChange={touchedPick('paymentTerm')} className={inputCls}
+        options={PAYMENT_TERM_OPTIONS.map((f) => ({ value: f, label: tPay(`paymentTerm_${f}` as 'paymentTerm_monthly') }))}
+        searchPlaceholder={t('form.searchPlaceholder')} noResultsLabel={t('form.noResults')} />),
   ];
 
   const kindOptions: readonly string[] = posting ? [posting.kind] : edit ? edit.allowedKinds : (historyMode ? catalog : forwardTypes).map((c) => c.code);
@@ -752,13 +779,9 @@ export function MovementNewEvent({
         <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             {label(movementField('kind'))}
-            <select {...personnelWorkflowControl(movementField('kind'), 'movement', 'edit')} form="movement-rehire-type" value={kind} onChange={(e) => setKind(e.target.value)} className={inputCls}>
-              {kindOptions.map((k) => (
-                <option key={k} value={k}>
-                  {kindLabel(k)}
-                </option>
-              ))}
-            </select>
+            <ChoiceSelect {...personnelWorkflowControl(movementField('kind'), 'movement', 'edit')} form="movement-rehire-type" value={kind} onChange={setKind} className={inputCls}
+              options={kindOptions.map((k) => ({ value: k, label: kindLabel(k) }))}
+              searchPlaceholder={t('form.searchPlaceholder')} noResultsLabel={t('form.noResults')} />
             {byCode.get(kind)?.description && (
               <span data-testid="movement-type-description" className="text-xs text-muted-foreground">
                 {byCode.get(kind)!.description}
@@ -784,7 +807,9 @@ export function MovementNewEvent({
     // today's date beside an error about the 2024 date they had typed). onSubmit below hands the data to
     // pageAction itself, which keeps what the user entered on screen next to the explanation.
     <form aria-busy={pagePending||postingPending} action={posting && postingAction ? postingFormAction : pageContext ? undefined : saved ? submitPendingCorrection : edit ? editMovementEventAction : createMovementEventAction}
-      ref={form=>{if(saved&&form&&!initialFields.current)initialFields.current=new Map(Array.from(new FormData(form).entries()).filter((entry):entry is [string,string]=>typeof entry[1]==='string'));}}
+      ref={form=>{formRef.current=form;if(saved&&form&&!initialFields.current)initialFields.current=new Map(Array.from(new FormData(form).entries()).filter((entry):entry is [string,string]=>typeof entry[1]==='string'));}}
+      onClickCapture={formChanged}
+      onKeyUpCapture={formChanged}
       onSubmit={event=>{
         if(pagePending||postingPending){event.preventDefault();return;}
         // Every path that ends without preventDefault must go through here: with no `action` on a page form,
@@ -820,6 +845,7 @@ export function MovementNewEvent({
         }
       }}
       onChangeCapture={event=>{
+        formChanged();
         const target: EventTarget = event.target;
         if(target instanceof HTMLInputElement&&['tenderResignationDate','resignationEffectiveDate','resignationDate','endDate','lastWorkingDate'].includes(target.name))setLifecycleTargets(previous=>({...previous,[target.name]:target.value}));
         if (!saved) return;
@@ -870,13 +896,9 @@ export function MovementNewEvent({
       <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {label(movementField('kind'))}
-          <select {...personnelWorkflowControl(movementField('kind'), 'movement', 'edit')} value={kind} onChange={(e) => setKind(e.target.value)} className={inputCls}>
-            {kindOptions.map((k) => (
-              <option key={k} value={k}>
-                {kindLabel(k)}
-              </option>
-            ))}
-          </select>
+          <ChoiceSelect {...personnelWorkflowControl(movementField('kind'), 'movement', 'edit')} value={kind} onChange={setKind} className={inputCls}
+            options={kindOptions.map((k) => ({ value: k, label: kindLabel(k) }))}
+            searchPlaceholder={t('form.searchPlaceholder')} noResultsLabel={t('form.noResults')} />
           {/* 1d58019a — the organisation's note for this event type, from Movement Settings. */}
           {byCode.get(kind)?.description && (
             <span data-testid="movement-type-description" className="text-xs text-muted-foreground">
@@ -957,28 +979,23 @@ export function MovementNewEvent({
           <>
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
               {label(movementField('terminationReasonCode'))}
-              <select
+              <ChoiceSelect
                 {...personnelWorkflowControl(movementField('terminationReasonCode'), 'movement', 'record')}
 
                 value={terminationReason}
-                onChange={(e) => setTerminationReason(e.target.value)}
+                onChange={touchedPick('terminationReasonCode', setTerminationReason)}
                 className={inputCls}
-              >
-                <option value="">{t('form.terminationReasonPlaceholder')}</option>
-                {/* One optgroup per category — the Voluntary / Involuntary split the reporter asked for.
-                    Deduped on the fly so the grouping comes from the catalogue's own order, not a second list. */}
-                {[...new Set(offeredReasons.map((r) => r.category))].map((cat) => (
-                  <optgroup key={cat} label={offeredReasons.find((r) => r.category === cat)!.categoryLabel}>
-                    {offeredReasons
-                      .filter((r) => r.category === cat)
-                      .map((r) => (
-                        <option key={r.code} value={r.code}>
-                          {r.label}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
-              </select>
+                blank={t('form.terminationReasonPlaceholder')}
+                // One optgroup per category — the Voluntary / Involuntary split the reporter asked for. Deduped on
+                // the fly so the grouping comes from the catalogue's own order, not a second list. With 5 or more
+                // reasons the category is each row's second line in the search box.
+                options={[...new Set(offeredReasons.map((r) => r.category))].flatMap((cat) => {
+                  const group = offeredReasons.find((r) => r.category === cat)!.categoryLabel;
+                  return offeredReasons.filter((r) => r.category === cat).map((r) => ({ value: r.code, label: r.label, group }));
+                })}
+                searchPlaceholder={t('form.searchPlaceholder')}
+                noResultsLabel={t('form.noResults')}
+              />
               {/* Read-only, not a second control: the classification is DERIVED from the reason server-side. */}
               {terminationTypeLabel && (
                 <span className="text-xs text-muted-foreground">
@@ -1011,9 +1028,9 @@ export function MovementNewEvent({
           // The folded-in Blacklist box: Set / Clear map to the same audited service the old card used.
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             {label(movementField('blacklisted'))}
-            <select {...personnelWorkflowControl(movementField('blacklisted'), 'movement', 'edit')} defaultValue={saved?.blacklisted ?? (isBlacklisted ? 'false' : 'true')} className={inputCls}>
-              {personnelFormChoices(movementField('blacklisted')).map(choice=><option key={choice.value} value={choice.value}>{tPay(choice.labelKey.slice(14))}</option>)}
-            </select>
+            <ChoiceSelect {...personnelWorkflowControl(movementField('blacklisted'), 'movement', 'edit')} defaultValue={saved?.blacklisted ?? (isBlacklisted ? 'false' : 'true')} onChange={touchedPick('blacklisted')} className={inputCls}
+              options={personnelFormChoices(movementField('blacklisted')).map(choice=>({value:choice.value,label:tPay(choice.labelKey.slice(14))}))}
+              searchPlaceholder={t('form.searchPlaceholder')} noResultsLabel={t('form.noResults')} />
           </label>
         )}
 
@@ -1080,6 +1097,17 @@ export function MovementNewEvent({
         </fieldset>
       ))}
 
+      {recordOnlyShown && (
+        <label data-testid="movement-record-only"
+          className="mx-4 mt-4 flex items-start gap-3 rounded-md border border-primary/40 bg-primary/5 px-3 py-2.5 text-sm">
+          <input type="checkbox" name="recordOnly" value="1" className="mt-0.5 h-4 w-4 accent-primary"
+            checked={recordOnlyTicked} onChange={(event) => setRecordOnlyTicked(event.target.checked)} />
+          <span>
+            <span className="font-medium text-foreground">{t('form.recordOnly')}</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">{t('form.recordOnlyHint')}</span>
+          </span>
+        </label>
+      )}
       <div className="flex items-center justify-end gap-2 border-t border-border p-4">
         <a href={cancelHref} className={btnGhost}>
           {t('form.cancel')}
@@ -1098,7 +1126,7 @@ export function MovementNewEvent({
             {t('form.save')}
           </ConfirmSubmit>
         ) : (
-          <ActionButton actionKind="saving" className={btnPrimary}>{edit ? t('form.saveCorrection') : t('form.save')}</ActionButton>
+          <ActionButton actionKind="saving" className={btnPrimary} disabled={recordOnlyShown && !recordOnlyTicked}>{edit ? t('form.saveCorrection') : t('form.save')}</ActionButton>
         )}
       </div>
     </form>

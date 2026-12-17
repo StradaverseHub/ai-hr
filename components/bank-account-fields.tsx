@@ -37,11 +37,15 @@ import { inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';
 import { personnelInput, personnelControl } from '@/lib/personnel-form-contract';
 import { clientCountryPacks } from '@/localization/registry.client';
+import { ChoiceSelect } from '@/components/ui/choice-select';
+import { legacyChoice } from '@/components/ui/choice-options';
 
 /** Canonical bank names for the picker (item ef720d3a), served by the CLIENT-SAFE pack registry
  *  (ADR-0080 rung 5b, D4): each pack's `bankNames` is its jurisdiction's payment-directory projection
  *  (MY: the BNM catalog the bank-file builders already use). Union across packs in catalog order. */
 const BANK_NAMES = clientCountryPacks().flatMap((p) => p.bankNames);
+/** 9d152a92 — the catalog as ChoiceSelect rows (30 banks for MY, so the picker opens with a search box). */
+const BANK_CHOICES = BANK_NAMES.map((name) => ({ value: name, label: name }));
 
 type Mode =
   | { mode: 'form' }
@@ -61,30 +65,26 @@ export function BankAccountFields(props: BankAccountFieldsProps) {
   const mode=props.mode==='controlled' ? 'draft' : 'edit';
   const current = props.bankName?.trim() || '';
   const accountNo = props.bankAccountNo ?? '';
-  // Preserve a legacy / hand-typed bank name so an existing value isn't silently dropped from the picker.
-  const options = current && !BANK_NAMES.includes(current) ? [current, ...BANK_NAMES] : BANK_NAMES;
+  // Preserve a legacy / hand-typed bank name so an existing value isn't silently dropped from the picker. It is
+  // the row right under the placeholder, as before, and (9d152a92) it is not counted as a choice.
+  const legacy = legacyChoice(current, BANK_CHOICES, (name) => name);
 
   return (
     <>
       <PersonnelField fieldId="bank_statutory.bank_information.bankname" mode={mode} className={props.fieldClassName}>
-        <select
+        <ChoiceSelect
           {...personnelControl('bank_statutory.bank_information.bankname',mode)}
           className={inputCls}
           {...(props.mode === 'form'
             ? { defaultValue: current }
             : {
                 value: current,
-                onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
-                  props.onChange({ bankName: e.target.value }),
+                onChange: (bankName: string) => props.onChange({ bankName }),
               })}
-        >
-          <option value="">{t('bankSelectPlaceholder')}</option>
-          {options.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
+          blank={t('bankSelectPlaceholder')}
+          legacy={legacy}
+          options={BANK_CHOICES}
+        />
       </PersonnelField>
       <PersonnelField fieldId="bank_statutory.bank_information.bankaccountno" mode={mode} className={props.fieldClassName}>
         <input

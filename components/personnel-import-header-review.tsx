@@ -1,8 +1,9 @@
 /** Client-local header review. No provider/action/storage/commit import; sample values never leave
  * this component's browser memory. The parent applies a new revision then requires fresh validation. */
 'use client';
-import {useEffect,useId,useRef,useState} from 'react';
+import {useCallback,useEffect,useId,useMemo,useRef,useState} from 'react';
 import {Button,inputCls} from './ui';
+import {KeyedChoiceSelect} from './keyed-choice-select';
 import {personnelHeaderSuggestions,preparePersonnelHeaderAssistancePacket,type PersonnelImportSource} from '@/lib/personnel-import-assistance-source';
 import {z} from 'zod';
 import {EmployeeImportEvaluationBindingSchema,type EmployeeImportEvaluationBinding} from '@/lib/personnel-import-evaluation';
@@ -78,6 +79,11 @@ export function PersonnelImportHeaderReview({source,companyId,options,choices,me
   const binding=proposal.saved.binding!;setAdopted(old=>({attemptId:binding.attemptId,attemptVersion:binding.attemptVersion,fields:{...(old?.attemptId===binding.attemptId?old.fields:{}),[index]:field}}));
  };
  const duplicates=new Set(selected.filter((key,index)=>key&&selected.indexOf(key)!==index));
+ // 9d152a92 — every column's destination picker follows the 5-choice rule (a search box at 5 or more fields). The list
+ // can hold 128 columns of ~120 fields each, so all rows share ONE options array and ONE stable handler, and a row's
+ // picker re-renders only when its own value, issue or disabled state changes (KeyedChoiceSelect).
+ const destinationOptions=useMemo(()=>choices.map(choice=>({value:choice.key,label:choice.label})),[choices]);
+ const pickDestination=useCallback((rowKey:string,field:string)=>{const index=Number(rowKey);setSelected(old=>old.map((value,i)=>i===index?field:value));setAdopted(old=>{if(!old)return null;const fields={...old.fields};delete fields[index];return{...old,fields};});},[]);
  const ready=selected.length===source.matrix[0].length&&selected.every(key=>choices.some(choice=>choice.key===key))&&duplicates.size===0;
  return <section aria-labelledby={id} className="space-y-4 rounded-lg border border-border bg-background p-4">
   <div><h3 id={id} className="text-sm font-semibold">{messages.title}</h3><p className="mt-1 text-sm text-muted-foreground">{messages.localOnly}</p>
@@ -86,8 +92,7 @@ export function PersonnelImportHeaderReview({source,companyId,options,choices,me
    {suggestions.map((row,index)=>{const issue=duplicates.has(selected[index])?messages.duplicate:!selected[index]?row.matches.length>1?messages.ambiguous:messages.unresolved:null;
     return <tr key={index} className="border-t border-border align-top"><td className="p-3">{source.provenance?.rows[0]?.cells[index]?.column??index+1}</td><th scope="row" className="max-w-64 break-words p-3 font-medium">{row.raw}</th>
      <td className="max-w-64 p-3"><ul className="space-y-1">{source.matrix.slice(1,4).map((values,r)=><li key={r} className="break-words whitespace-pre-wrap">{source.provenance?.rows.find(row=>row.row===source.rowNumbers[r+1])?.cells[index]?.display??values[index]??'—'}</li>)}</ul></td>
-     <td className="min-w-52 p-3"><label htmlFor={`${id}-${index}`} className="sr-only">{messages.destination}: {row.raw}</label><select id={`${id}-${index}`} className={inputCls} value={selected[index]??''} disabled={disabled} aria-invalid={!!issue} aria-describedby={issue?`${id}-issue-${index}`:undefined} onChange={e=>{setSelected(old=>old.map((value,i)=>i===index?e.target.value:value));setAdopted(old=>{if(!old)return null;const fields={...old.fields};delete fields[index];return{...old,fields};});}}>
-      <option value="">{messages.chooseField}</option>{choices.map(choice=><option key={choice.key} value={choice.key}>{choice.label}</option>)}</select>{issue&&<p id={`${id}-issue-${index}`} className="mt-1 text-destructive">{issue}</p>}</td></tr>;
+     <td className="min-w-52 p-3"><label htmlFor={`${id}-${index}`} className="sr-only">{messages.destination}: {row.raw}</label><KeyedChoiceSelect id={`${id}-${index}`} className={inputCls} value={selected[index]??''} disabled={disabled} aria-invalid={!!issue} aria-describedby={issue?`${id}-issue-${index}`:undefined} blank={messages.chooseField} options={destinationOptions} rowKey={String(index)} onPick={pickDestination}/>{issue&&<p id={`${id}-issue-${index}`} className="mt-1 text-destructive">{issue}</p>}</td></tr>;
    })}
   </tbody></table></div>
   {allowAi&&<details className="rounded-md border border-border p-3"><summary className="cursor-pointer text-sm font-medium">{messages.aiTitle}</summary>

@@ -1313,6 +1313,9 @@ async function completeEmployeeDraftTx(tx:Tx,ctx:SessionContext,id:string):Promi
       // date: the setter keeps what is stored, which for a new person is nothing, and the payroll estimates it. The
       // setter refuses a date that is not real or after today, inside this transaction, so nothing is created.
       perkesoFirstRegisteredOn: str(s.perkesoFirstRegisteredOn),
+      // Board f9b437f4 revision 3 — "Malaysian Permanent Resident". Blank or absent (a draft saved before this field) is
+      // not sent: the setter keeps what is stored, which for a new person is No.
+      socsoEisPermanentResident: boolOrUndef(s.socsoEisPermanentResident),
       // r393 (685d2380 step 3b) — the legacy mirror of the residency, from the effective value: every choice
       // but Non-Resident is resident (the setter's own rule for the scoped column). A pre-r393 draft's
       // `isResident` maps to the same boolean it always did; no residency at all stays undefined (⇒ true).

@@ -222,8 +222,10 @@ describe('cdb1c6ca · B — the audit record names the run', () => {
       fromStatus: 'processed',
       toStatus: 'closed',
     });
-    // ADR-0030 — no figure rides the audit payload.
-    expect(JSON.stringify(ev.payload)).not.toMatch(/5000|gross|net|amount/i);
+    // ADR-0030 — no figure rides the audit payload. Ids and timestamps are references whose text is random
+    // (company id …d35000 matched "5000" in gate 49767024776), so they are masked before the figure check.
+    const figureText = JSON.stringify(ev.payload, (key, value) => (/(?:Id|At)$/.test(key) ? '<ref>' : value));
+    expect(figureText).not.toMatch(/5000|gross|net|amount/i);
   });
 });
 

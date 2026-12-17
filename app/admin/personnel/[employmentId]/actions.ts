@@ -69,6 +69,7 @@ import { setEmploymentScheduleGroup } from '@/core/roster';
 import { setClockingControl, ClockingLocationRequiredError, ClockingLocationNotAvailableError, setAttendancePhotoSetting, type AttendancePhotoSetting } from '@/packs/attendance/service';
 import { recordLocationSource } from '@/core/location';
 import { FixedTransactionAmountError, FixedTransactionBackwardsError, FixedTransactionDateError, FixedTransactionMidMonthError, FixedTransactionOverlapError, FixedTransactionPaidError, setEmploymentPayComponent, UnsupportedFixedCurrencyError } from '@/core/pay-components';
+import { EmployeeDailyRateRecurringError } from '@/core/pay-rule';
 import {
   addEmployeeDocument,
   deleteEmployeeDocument,
@@ -293,7 +294,11 @@ export async function setEmploymentComponentAction(formData: FormData) {
                   ? t('payComponentMidMonth', { code: e.code, nextFirst: e.nextFirstOfMonth })
                   : e instanceof FixedTransactionPaidError
                     ? t('payComponentClosedRun', { code: e.code, period: e.payPeriod })
-                    : publicErrorMessage(e);
+                    : // 7fbcc1e0 — an employee-daily-rate pay item is one-off only; the core write guard
+                      // refuses it here as on the Fixed Transaction screen, worded from payRule.errors.
+                      e instanceof EmployeeDailyRateRecurringError
+                      ? (await getTranslations('payRule.errors'))('EMPLOYEE_DAILY_RATE_RECURRING', { code: e.code })
+                      : publicErrorMessage(e);
     redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(msg)}`));
   }
   revalidatePath(`/admin/personnel/${employmentId}`);
@@ -486,6 +491,8 @@ function parseMovementForm(formData: FormData, mode: 'create' | 'edit' = 'create
     tenderResignationDate: optional('tenderResignationDate'),
     resignationEffectiveDate: optional('resignationEffectiveDate'),
     blacklisted: String(formData.get('blacklisted') ?? 'true') !== 'false',
+    // Board ba3d0460 — the "Save this event as a record only" tick. The service honours it only when nothing differs.
+    recordOnly: formData.get('recordOnly') === '1',
   };
 }
 
@@ -598,7 +605,8 @@ export async function createMovementEventAction(formData: FormData) {
     // kinds are. This is NOT the leave PAYOUT, which the approved plan defers to the final-settlement step.
     // 3ced1040 — `confirmation` used to be named here explicitly and is not any more: it is a comparison
     // kind now, so isComparisonKind covers it. The set is otherwise unchanged.
-    if (movementNeedsEntitlementReprojection(res.behaviourKind)) {
+    // Board ba3d0460 — a record-only event changed nothing, so there is nothing to recompute.
+    if (!('recordOnly' in res && res.recordOnly === true) && movementNeedsEntitlementReprojection(res.behaviourKind)) {
       // The movement's own effective date, NOT today: a promotion effective 1 July keyed in September is
       // recorded as having taken effect on 1 July. It reaches the AUDIT row only — the ledger row keeps
       // the posting date, because re-dating money is a separate decision (see the migration's header).
@@ -1834,6 +1842,10 @@ async function applyStatutorySection(
     // Board f9b437f4 — "Date first registered with PERKESO" (beside the number). Blank clears it; a form without the
     // input sends nothing, so the stored date is kept. The setter refuses a date that is not real or after today.
     perkesoFirstRegisteredOn: formData.has('perkesoFirstRegisteredOn') ? (String(formData.get('perkesoFirstRegisteredOn') ?? '').trim() || null) : undefined,
+    // Board f9b437f4 revision 3 — "Malaysian Permanent Resident". The card renders it (with a `__present` marker) only
+    // while the Nationality is filled in and not Malaysian: then an unticked box clears it; without it, the stored tick
+    // is kept.
+    socsoEisPermanentResident: formData.has('socsoEisPermanentResident__present') ? formData.get('socsoEisPermanentResident') === 'on' : undefined,
     // Item 5a461b99 — "Subject to SKBBK" stays its own switch (SKBBK is not part of the SOCSO category).
     subjectToSkbbk: formData.get('subjectToSkbbk') === 'on',
     employerBearsSocso: formData.get('employerBearsSocso') === 'on',

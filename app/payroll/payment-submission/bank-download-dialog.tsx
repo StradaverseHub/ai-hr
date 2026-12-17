@@ -19,7 +19,7 @@ type Props = {
   defaultPaymentDate: string;
 };
 const categoryLabels = {
-  kwsp: 'bankCategoryKwsp', socso: 'bankCategorySocso', lhdn: 'bankCategoryLhdn', zakat: 'bankCategoryZakat',
+  kwsp: 'bankCategoryKwsp', socso: 'bankCategorySocso', eis: 'bankCategoryEis', lhdn: 'bankCategoryLhdn', zakat: 'bankCategoryZakat',
 } as const;
 const accountIssueLabels = {
   missing: 'bankAccountsNotSetUp',
@@ -258,6 +258,13 @@ export function BankDownloadDialog(p: Props) {
           <p>{preview.summary.periodKey} · {preview.summary.paymentDate}</p>
           <p>{t('bankPreviewTotals', { count: preview.summary.recordCount, total: formatMoney(preview.summary.totalCents / 100, 'MYR', locale) })}</p>
           {selectedFormat?.testIndicator && <p>{testFile ? t('bankTestFile') : t('bankLiveFile')}</p>}
+          {/* 6b7f4edf: employees this file leaves out for a stated reason, by name, so nobody is missed. */}
+          {preview.summary.notices?.length ? <div data-bank-notices className="mt-2">
+            <p className="font-medium">{t('bankNoticesTitle', { count: preview.summary.notices.length })}</p>
+            <ul className="list-disc pl-5">{preview.summary.notices.map(notice => <li key={notice.key}>
+              {notice.state ? t('bankZakatOtherState', { name: notice.name, code: notice.key, state: notice.state }) : t('bankZakatStateMissing', { name: notice.name, code: notice.key })}
+            </li>)}</ul>
+          </div> : null}
         </div>}
         {error && <p role="alert" className="mt-3 whitespace-pre-line text-sm text-destructive">{error}</p>}
         {generated && <p role="status" className="mt-3 text-sm">{t('bankGenerated')}</p>}

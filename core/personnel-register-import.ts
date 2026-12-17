@@ -7,6 +7,7 @@ import {company,employment,person,employeeQualification,personEmergencyContact,p
 import {PersonnelImportCatalog,normalizePersonnelCatalogRecord} from '../lib/personnel-import-catalog';
 import {personnelImportProposedValues,personnelImportFields} from '../lib/personnel-import-contract';
 import {normalizeEmployeeCode} from '../lib/employee-code';
+import {EmployeeCodeIndex,periodFactsOfEmploymentRow} from '../lib/employee-code-period';
 import {deriveEmploymentStatus} from './employment-status';
 import {publicErrorMessage} from '../lib/public-error';
 import {validateQualificationInputTx,type QualificationInput} from './qualifications';
@@ -31,7 +32,11 @@ export async function loadSubjectsTx(tx:Tx,records:ImportRecord[],lock:boolean):
     resignationDate:employment.resignationDate,lastWorkingDate:employment.lastWorkingDate,terminatedOn:employment.terminatedOn,blacklistedAt:employment.blacklistedAt,hiredOn:employment.hiredOn})
     .from(employment).innerJoin(person,eq(person.id,employment.personId)).innerJoin(company,eq(company.id,employment.companyId))
     .where(and(inArray(sql`upper(trim(${employment.employeeCode}))`,codes),sql`app.is_admin_for(${employment.companyId})`,workforceEmploymentPredicate(sql`${employment.id}`,'view'),workforceEmploymentPredicate(sql`${employment.id}`,'maintain')));
-  const rows=lock?await query.for('update'):await query;
+  const read=lock?await query.for('update'):await query;
+  // a1412a3d — an Employee ID kept on Rehired names several periods of one person; a register row (undated) means
+  // the newest. A key the resolver cannot settle keeps all its rows, so the collision below still refuses it.
+  const periods=new EmployeeCodeIndex(read,row=>normalizeEmployeeCode(row.employeeCode),periodFactsOfEmploymentRow);
+  const rows=[...periods.keys()].flatMap(key=>{const meant=periods.resolveOne(key);return meant?[meant]:[...periods.candidates(key)];});
   return rows.map(row=>({...row,employeeCode:normalizeEmployeeCode(row.employeeCode),valid:!row.archivedAt && !['resigned','blacklisted'].includes(deriveEmploymentStatus(row))}));
 }
 /** No writes. Callers must pass the same explicit Tx to all owner validators/readers. */

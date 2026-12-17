@@ -1,0 +1,407 @@
+/**
+ * 3ac01b97 · One Save per tab of a leave type — RENDERED (app/admin/leave-config/types/tab-save.tsx).
+ *
+ * The owner-approved plan, as the administrator sees each of the five tabs:
+ *   · the tab's only Save is in a bar at the bottom of the tab, with "Discard changes" beside it; no card has a Save
+ *     of its own; Save is greyed out until something changes, and the bar says how many cards changed;
+ *   · Save sends every changed card on the tab in ONE call, in the order they appear, each exactly as its form posts
+ *     it — a card nobody changed is not sent;
+ *   · a card that fails its own check stops the save before anything is sent, and says so on the card; a card the
+ *     server refuses shows the server's message on that card, and nothing is saved;
+ *   · only a Name, Code or Paid change asks "Save changes?" (pinned in test/73cbffa1-leave-type-identity-pickers);
+ *     no other card asks;
+ *   · after saving the administrator stays on the same tab and sees "Saved";
+ *   · changes survive a switch to another tab, and the bar there names the tab that still holds them;
+ *   · Discard changes draws the tab again from what is stored.
+ * What the server then writes is pinned in test/3ac01b97-leave-type-tab-save.test.ts.
+ *
+ * Mounted under the SHIPPING catalogues with next-intl's onError collected, so a missing message fails here.
+ * Fictional data only.
+ */
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
+
+const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ replace, push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn() }),
+}));
+// Tab 5's rules editor imports its server actions; inside the tab it never calls them (the bar saves).
+vi.mock('../app/admin/leave-config/types/approval-rules-actions', () => ({
+  saveLeaveTypeApprovalRulesAction: vi.fn(),
+  convertLeaveApprovalAssignmentsAction: vi.fn(),
+  previewLeaveTypeApprovalAction: vi.fn(),
+  searchLeaveRuleEmployeesAction: vi.fn(async () => ({ ok: true, value: { rows: [], more: false } })),
+}));
+
+import en from '../messages/en.json';
+import ms from '../messages/ms.json';
+import ta from '../messages/ta.json';
+import th from '../messages/th.json';
+import vi_ from '../messages/vi.json';
+import zh from '../messages/zh.json';
+
+import { LeaveTypeTabs, TAB_KEYS, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
+import { TabCardForm, type SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
+import {
+  LeaveTypeApprovalRules,
+  type ApprovalRulesEditorData,
+  type LeaveRuleRowData,
+} from '../app/admin/leave-config/types/approval-rules-editor';
+import type { ApprovalPreviewLabels } from '../app/admin/leave-config/approval-chains/labels';
+
+const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
+type Locale = keyof typeof CATALOGUES;
+const LOCALES = Object.keys(CATALOGUES) as Locale[];
+type TabKey = (typeof TAB_KEYS)[number];
+type Messages = {
+  admin: {
+    leave: Record<string, string>;
+    leaveConfigTypes: { tab: Record<string, string>; tabsLabel: string; tabHint: Record<string, string>; saveBar: Record<string, string> };
+  };
+  leaveApprovalRules: Record<string, string>;
+};
+const M = (loc: Locale) => CATALOGUES[loc] as unknown as Messages;
+const BAR = en.admin.leaveConfigTypes.saveBar;
+
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+  replace.mockClear();
+});
+
+const noop = () => {};
+const LEAVE_TYPE = '0aaaaaaa-0000-4000-8000-0000000003ac';
+const COMPANY = '0bbbbbbb-0000-4000-8000-0000000003ac';
+const TPL = '0ddddddd-0000-4000-8000-0000000003ac';
+const LINEAGE = '0eeeeeee-0000-4000-8000-0000000003ac';
+
+function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
+  return {
+    id: LEAVE_TYPE,
+    name: 'Compassionate Leave',
+    code: 'COMPASSION_FIC',
+    description: 'For a death in the family (fictional).',
+    paid: true,
+    aiSensitive: true,
+    archived: false,
+    inUse: true,
+    cascadeApprovalRules: [],
+    cascadeBalanceSourceOf: [],
+    eligibility: null,
+    durations: null,
+    requiresDocument: false,
+    mandatoryAfterDays: null,
+    allowedMimeTypes: null,
+    maxDocBytes: 10 * 1024 * 1024,
+    employeeRemarkRequired: false,
+    hrRemarkRequired: false,
+    backdatingLimitDays: null,
+    maxDaysPerLeaveYear: null,
+    maxDaysPeriod: null,
+    maxConsecutiveDays: null,
+    maxConsecutiveUnit: null,
+    minAdvanceDays: null,
+    minAdvanceDayType: null,
+    customMessages: null,
+    essViewConfig: null,
+    formulaExplanations: null,
+    dayTypeInclusion: null,
+    color: null,
+    icon: null,
+    leaveUnit: 'day',
+    yearCycleOverride: null,
+    probationEligibility: null,
+    visibleToEmployee: null,
+    employeeCanApply: null,
+    essPlacement: 'secondary',
+    role: null,
+    counting: 'working_days',
+    perDateApproval: false,
+    duplicateApplicationPolicy: 'allow',
+    overrideRules: null,
+    allowNegativeBalance: false,
+    maxNegativeBalance: null,
+    balanceSourceTypeId: null,
+    allowUnpaidLeave: false,
+    employeeCancelApproved: false,
+    cancelNoticeDays: 0,
+    cancelAutoApprove: false,
+    cancelNotify: false,
+    sendToPayroll: false,
+    rules: {},
+    ...over,
+  };
+}
+
+/** Stand-in for the server-composed default table card (entitlement-tables-block.tsx): the same card, same fields. */
+const defaultTableSection = (
+  <TabCardForm kind="defaultTable" action={noop} className="flex flex-wrap items-end gap-3">
+    <input type="hidden" name="leaveTypeId" value={LEAVE_TYPE} />
+    <select name="defaultTemplateLineageId" aria-label="Default table (fictional)" defaultValue="">
+      <option value="">No default (fictional)</option>
+      <option value="tpl-fictional-a">Fictional Table A</option>
+    </select>
+  </TabCardForm>
+);
+const rulesData: ApprovalRulesEditorData = {
+  active: true,
+  adminCompanyIds: [COMPANY],
+  companies: [{ id: COMPANY, name: 'Fictional Harbour Sdn Bhd' }],
+  departments: [],
+  businessUnits: [], grades: [], gradeGroups: [], positions: [], divisions: [], profileFields: {},
+  templates: [{ id: TPL, name: 'Fictional HR only', summary: 'HR Admin', active: true, isTenantDefault: true }],
+  employees: [],
+  fallbackSummary: 'HR Admin',
+  previewLabels: {} as ApprovalPreviewLabels,
+};
+const RULES: LeaveRuleRowData[] = [
+  { lineageId: LINEAGE, version: 2, priority: 10, companyIds: [COMPANY], criteria: {}, minDays: 3, maxDays: null, templateId: TPL },
+];
+const rulesSection = <LeaveTypeApprovalRules leaveTypeId={LEAVE_TYPE} rules={RULES} data={rulesData} />;
+
+type SaveSpy = Mock<SaveLeaveTypeTab>;
+const saveSpy = (): SaveSpy => vi.fn<SaveLeaveTypeTab>(async (input) => ({ ok: true, saved: input.cards.length }));
+
+function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy(), extra: { data?: LeaveTypeTabsData } = {}) {
+  const errors: string[] = [];
+  const view = render(
+    <NextIntlClientProvider
+      locale={loc}
+      timeZone="Asia/Kuala_Lumpur"
+      messages={CATALOGUES[loc]}
+      onError={(e) => {
+        errors.push(String((e as Error).message ?? e));
+      }}
+    >
+      <LeaveTypeTabs
+        type={extra.data ?? typeData()}
+        sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
+        orgAssignmentOptions={{}}
+        balanceSourceOptions={[]}
+        formulaTemplate={null}
+        entitlementTablesSection={defaultTableSection}
+        approvalReadoutSection={rulesSection as ReactNode}
+        openTab={openTab}
+        updateTypeAction={noop}
+        archiveTypeAction={noop}
+        deleteTypeAction={noop}
+        setTypeRulesAction={noop}
+        saveTabAction={saveTab}
+      />
+    </NextIntlClientProvider>,
+  );
+  return { view, errors };
+}
+
+const panel = (container: HTMLElement, tab: TabKey) =>
+  container.querySelector(`[data-tab-save-panel="${tab}"]`) as HTMLElement;
+/** The bar of the tab on screen (a tab the administrator left stays drawn, hidden, with its own bar). */
+const visibleBar = () => {
+  const bars = screen.getAllByTestId('tab-save-bar').filter((bar) => !bar.closest('[hidden]'));
+  expect(bars, 'one tab on screen').toHaveLength(1);
+  return bars[0];
+};
+const barSave = (loc: Locale = 'en') =>
+  within(visibleBar()).getByRole('button', { name: M(loc).admin.leave.save }) as HTMLButtonElement;
+const barDiscard = () => within(visibleBar()).getByRole('button', { name: en.admin.leave.discardChanges }) as HTMLButtonElement;
+const cardWith = (container: HTMLElement, marker: string) =>
+  container.querySelector(`input[type="hidden"][name="${marker}"][value="1"]`)!.closest('form') as HTMLFormElement;
+const fieldsOf = (card: Parameters<SaveLeaveTypeTab>[0]['cards'][number]) =>
+  'entries' in card ? Object.fromEntries(card.entries) : {};
+async function pressSave(user: ReturnType<typeof userEvent.setup>) {
+  await waitFor(() => expect(barSave().disabled, 'Save is enabled once something changed').toBe(false));
+  await user.click(barSave());
+}
+
+describe('3ac01b97 · each tab has one Save, in the bar, greyed out until something changes', () => {
+  it.each(TAB_KEYS)('%s — the only Save is the bar\'s; no card has a Save of its own', (tab) => {
+    const { view, errors } = mount('en', tab);
+    const own = panel(view.container, tab);
+    expect(own, `the ${tab} tab is drawn`).toBeTruthy();
+    const cards = own.querySelectorAll('form[data-tab-card]');
+    expect(cards.length, 'non-vacuous: the tab has cards that take part').toBeGreaterThan(0);
+    expect(own.querySelectorAll('form[data-tab-card] button[type="submit"]'), 'no card submits on its own').toHaveLength(0);
+    const saves = within(own).getAllByRole('button', { name: /^Save/ });
+    expect(saves, 'exactly one Save on the tab').toHaveLength(1);
+    expect(visibleBar().contains(saves[0])).toBe(true);
+    expect(saves[0]).toHaveProperty('disabled', true);
+    expect(barDiscard().disabled).toBe(true);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  it.each(LOCALES)('%s — the bar and the new tab-4 hint are translated, none missing', (loc) => {
+    const { errors } = mount(loc, 'application');
+    const m = M(loc).admin.leaveConfigTypes;
+    expect(visibleBar().getAttribute('aria-label')).toBe(m.saveBar.label);
+    expect(screen.getByText(m.tabHint.application)).toBeTruthy();
+    if (loc === 'en') {
+      expect(m.tabHint.application).toBe('What an application for this leave type has to satisfy. Save saves every changed card on this tab.');
+    }
+    for (const key of Object.keys(BAR)) expect(m.saveBar[key]?.trim(), `${loc} saveBar.${key}`).toBeTruthy();
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+});
+
+describe('3ac01b97 · Save sends every changed card on the tab together', () => {
+  it('tab 1 — two changed cards in one call, in screen order, without a confirmation; untouched cards are not sent', async () => {
+    const user = userEvent.setup();
+    const saveTab = saveSpy();
+    const { view } = mount('en', 'identity', saveTab);
+    await user.click(within(cardWith(view.container, 'payrollImpact')).getByRole('checkbox', { name: en.admin.leave.sendToPayrollLabel }));
+    // Placement sits in the closed More settings section (5dce39eb): open it, as the administrator would.
+    await user.click(view.container.querySelector('details[data-testid="more-settings"] > summary') as HTMLElement);
+    await user.selectOptions(cardWith(view.container, 'placement').querySelector('select[name="placementValue"]') as HTMLSelectElement, 'primary');
+    await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
+    await pressSave(user);
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    const { leaveTypeId, cards } = saveTab.mock.calls[0][0];
+    expect(leaveTypeId).toBe(LEAVE_TYPE);
+    expect(cards.map((c) => c.kind)).toEqual(['type', 'type']);
+    expect(fieldsOf(cards[0])).toMatchObject({ payrollImpact: '1', sendToPayroll: 'on', name: 'Compassionate Leave' });
+    expect(fieldsOf(cards[1])).toMatchObject({ placement: '1', placementValue: 'primary' });
+    // Stays on the same tab and says so.
+    await waitFor(() => expect(within(visibleBar()).getByText(BAR.saved)).toBeTruthy());
+    expect(panel(view.container, 'identity').hidden).toBe(false);
+    expect(barSave().disabled).toBe(true);
+    expect(replace, 'the page below the frame is drawn again').toHaveBeenCalledTimes(1);
+  });
+
+  it('tab 2 — the eligibility card is the tab\'s one card', () => {
+    const { view } = mount('en', 'eligibility');
+    expect(panel(view.container, 'eligibility').querySelectorAll('form[data-tab-card="type"]')).toHaveLength(1);
+  });
+
+  it('tab 3 — a rules card, the default table and a leave type card go in one call, each with its kind', async () => {
+    const user = userEvent.setup();
+    const saveTab = saveSpy();
+    const { view } = mount('en', 'entitlement', saveTab);
+    const carry = cardWith(view.container, 'carryBlockRendered');
+    await user.selectOptions(within(carry).getByRole('combobox', { name: en.admin.leave.subStep.carryPolicyLabel }), 'fixed_max');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Default table (fictional)' }), 'tpl-fictional-a');
+    const negative = cardWith(view.container, 'negativeBalance');
+    await user.click(negative.querySelector('input[name="allowNegativeBalanceValue"][value="yes"]') as HTMLInputElement);
+    // Yes needs its floor (required) — the card's own check, as before.
+    await user.type(negative.querySelector('input[name="maxNegativeBalance"]') as HTMLInputElement, '2');
+    await waitFor(() => expect(visibleBar().textContent).toContain('3 cards changed'));
+    await pressSave(user);
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
+    const { cards } = saveTab.mock.calls[0][0];
+    expect(cards.map((c) => c.kind)).toEqual(['rules', 'defaultTable', 'type']);
+    expect(fieldsOf(cards[0])).toMatchObject({ leaveTypeId: LEAVE_TYPE, carryBlockRendered: '1', carryForwardEnabled: 'on' });
+    expect(fieldsOf(cards[1])).toMatchObject({ leaveTypeId: LEAVE_TYPE, defaultTemplateLineageId: 'tpl-fictional-a' });
+    expect(fieldsOf(cards[2])).toMatchObject({ negativeBalance: '1', allowNegativeBalanceValue: 'yes', maxNegativeBalance: '2' });
+  });
+
+  it('tab 4 — two changed cards in one call; the rest of the tab is not sent', async () => {
+    const user = userEvent.setup();
+    const saveTab = saveSpy();
+    const { view } = mount('en', 'application', saveTab);
+    await user.type(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, '5');
+    await user.click(cardWith(view.container, 'duplicatePolicy').querySelector('input[name="duplicatePolicyValue"][value="restrict_same"]') as HTMLInputElement);
+    await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
+    await pressSave(user);
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    const { cards } = saveTab.mock.calls[0][0];
+    expect(cards).toHaveLength(2);
+    expect(fieldsOf(cards[0])).toMatchObject({ backdating: '1', backdatingLimitDays: '5' });
+    expect(fieldsOf(cards[1])).toMatchObject({ duplicatePolicy: '1', duplicatePolicyValue: 'restrict_same' });
+    await waitFor(() => expect(within(visibleBar()).getByText(BAR.saved)).toBeTruthy());
+  });
+
+  it('tab 5 — the priority rules and the per-date approval card go in one call; the editor has no Save of its own', async () => {
+    const user = userEvent.setup();
+    const saveTab = saveSpy();
+    const { view } = mount('en', 'approvers', saveTab);
+    const R = en.leaveApprovalRules;
+    expect(screen.queryByRole('button', { name: R.save })).toBeNull();
+    await user.click(screen.getByRole('button', { name: R.addRule }));
+    await user.click(within(cardWith(view.container, 'partialApproval')).getByRole('checkbox', { name: en.admin.leave.perDateApprovalLabel }));
+    await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
+    await pressSave(user);
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
+    const { cards } = saveTab.mock.calls[0][0];
+    expect(cards.map((c) => c.kind)).toEqual(['approvalRules', 'type']);
+    const rules = cards[0];
+    expect(rules.kind === 'approvalRules' && rules.basis).toEqual([{ lineageId: LINEAGE, version: 2 }]);
+    expect(rules.kind === 'approvalRules' && (rules.rules as { priority: number }[]).map((r) => r.priority)).toEqual([10, 11]);
+    expect(fieldsOf(cards[1])).toMatchObject({ partialApproval: '1', perDateApproval: 'on' });
+  });
+});
+
+describe('3ac01b97 · one card with a problem means nothing on the tab is saved', () => {
+  it('a field out of range: nothing is sent, and that card says so', async () => {
+    const user = userEvent.setup();
+    const saveTab = saveSpy();
+    const { view } = mount('en', 'application', saveTab);
+    await user.click(cardWith(view.container, 'duplicatePolicy').querySelector('input[name="duplicatePolicyValue"][value="restrict_any"]') as HTMLInputElement);
+    const backdating = cardWith(view.container, 'backdating');
+    const days = backdating.querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
+    await user.click(days);
+    // Below the field's min="0" — the card's own check refuses it.
+    fireEvent.change(days, { target: { value: '-1' } });
+    expect(days.validity.valid, 'non-vacuous: the value is out of range').toBe(false);
+    await pressSave(user);
+    await waitFor(() => expect(within(backdating).getByRole('alert').textContent).toBe(BAR.cardInvalid));
+    expect(saveTab).not.toHaveBeenCalled();
+    expect(within(visibleBar()).getByRole('alert').textContent).toBe(BAR.failed);
+    expect(backdating.getAttribute('data-card-problem')).toBe('true');
+    expect(cardWith(view.container, 'duplicatePolicy').getAttribute('data-card-problem')).toBeNull();
+  });
+
+  it('the server refuses one card: its message shows on that card, and the changes stay to fix and save again', async () => {
+    const user = userEvent.setup();
+    const saveTab = vi.fn<SaveLeaveTypeTab>(async () => ({ ok: false, errors: [{ index: 1, error: 'Refused for the test (fictional).' }] }));
+    const { view } = mount('en', 'application', saveTab);
+    await user.type(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, '5');
+    await user.click(cardWith(view.container, 'duplicatePolicy').querySelector('input[name="duplicatePolicyValue"][value="restrict_any"]') as HTMLInputElement);
+    await pressSave(user);
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
+    const refused = cardWith(view.container, 'duplicatePolicy');
+    await waitFor(() => expect(within(refused).getByRole('alert').textContent).toBe('Refused for the test (fictional).'));
+    expect(within(cardWith(view.container, 'backdating')).queryByRole('alert')).toBeNull();
+    expect(within(visibleBar()).getByRole('alert').textContent).toBe(BAR.failed);
+    expect(barSave().disabled, 'nothing was saved, so the changes are still there').toBe(false);
+    expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('3ac01b97 · changes are kept until the administrator leaves the leave type', () => {
+  it('a switch to another tab keeps them, and the bar there names the tab that holds them', async () => {
+    const user = userEvent.setup();
+    const { view } = mount('en', 'application');
+    const tabs = screen.getByRole('list', { name: en.admin.leaveConfigTypes.tabsLabel });
+    await user.type(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, '5');
+    await waitFor(() => expect(visibleBar().textContent).toContain('1 card changed'));
+
+    await user.click(within(tabs).getByRole('button', { name: new RegExp(en.admin.leaveConfigTypes.tab.identity) }));
+    expect(panel(view.container, 'application').hidden).toBe(true);
+    const reminder = within(visibleBar()).getByTestId('tab-save-reminder');
+    expect(reminder.textContent).toContain(BAR.otherTabs);
+    expect(reminder.textContent).toContain(BAR.otherTabsHelp);
+    expect(barSave().disabled, 'this tab has nothing to save').toBe(true);
+
+    await user.click(within(reminder).getByRole('button', { name: en.admin.leaveConfigTypes.tab.application }));
+    expect(panel(view.container, 'application').hidden).toBe(false);
+    expect((cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement).value).toBe('5');
+    expect(visibleBar().textContent).toContain('1 card changed');
+  });
+
+  it('Discard changes draws the tab again from what is stored', async () => {
+    const user = userEvent.setup();
+    const { view } = mount('en', 'application', saveSpy(), { data: typeData({ backdatingLimitDays: 3 }) });
+    const input = () => cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
+    await user.clear(input());
+    await user.type(input(), '9');
+    await waitFor(() => expect(barDiscard().disabled).toBe(false));
+    await user.click(barDiscard());
+    expect(input().value).toBe('3');
+    expect(barSave().disabled).toBe(true);
+    expect(visibleBar().textContent).not.toContain('changed');
+  });
+});

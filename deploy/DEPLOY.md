@@ -59,6 +59,17 @@ isolated so it can never disturb the incumbent:
 - **Memory cap** — keep the `MemoryHigh`/`MemoryMax` lines in `aihr.service` so that under memory
   pressure the kernel kills AI HR, never the neighbour. Cap the one-time build too:
   `NODE_OPTIONS=--max-old-space-size=2048 nice -n 10 pnpm build`.
+- **Web heap** — size the web process's V8 heap for every route, not for start-up. `next start` keeps each route's
+  modules and manifest once it has served that route, and never unloads them. Measured on the 16 Dec 2026 build
+  (1,011 routes, `preloadEntriesOnStart: false` in `next.config.ts`): about 180 MB live at start, 600–680 MB after
+  staging's own pages, and about 850 MB once every route has been served. A heap flag below that does not fail at
+  start: the process ends with "JavaScript heap out of memory" hours or days later, and systemd restarts it. Staging's
+  `--max-old-space-size=768` did this three times on 15–16 Dec. For `aihr.service`, set
+  `NODE_OPTIONS=--max-old-space-size=1280` (at least) in the unit's environment file rather than relying on Node's
+  default, which depends on the host's memory. Keep `MemoryMax` about 700 MB above the flag for the young generation,
+  code and native buffers: `MemoryHigh=1536M` and `MemoryMax=2G` in the template. A `MemoryHigh` below the working set
+  makes the kernel reclaim from the process continuously, which shows as swap. Measure again when the route count
+  grows. (`aihr-customer.service` unsets `NODE_OPTIONS` and gives the web process 10–12 GiB; see `CUSTOMER.md`.)
 
 ## 0. Prerequisites on the server
 
@@ -575,7 +586,13 @@ and counts only until an operator fixes the cause and runs `select app.payroll_r
 id>')` as the owner (which compares again and trusts only a clean result). Each step is switched on its own with
 `select app.payroll_read_access_set_mode('<step>', 'shadow' | 'precomputed' | 'legacy')` (the swap takes the payroll
 tables' locks for a moment; it waits at most five seconds). `shadow` keeps the old policy text and turns on the nightly
-comparison. Every step is `legacy` until a separate owner request switches it on staging, and production needs its own.
+comparison. **The `admin_scope_memo` step (migration 9660) must be switched, including its rollback
+`select app.payroll_read_access_set_mode('admin_scope_memo', 'legacy')`, at READ COMMITTED**: plain `psql` in autocommit,
+or a transaction opened with a bare `BEGIN`, is fine. Inside a `REPEATABLE READ` or `SERIALIZABLE` transaction it is
+refused with SQLSTATE `25001` and "Change the admin_scope_memo mode under READ COMMITTED"; nothing has changed, so run the
+same statement again outside that transaction. The refusal exists because an older snapshot would miss a tenant's
+serving row committed after it began, and that tenant would keep being served. A `TRUNCATE` of
+`payroll_read_access_tenant` or `payroll_read_access_control` is refused the same way. Other steps are not affected. Every step is `legacy` until a separate owner request switches it on staging, and production needs its own.
 
 The last line is **readiness 2.1 (r296) and it is a DETECTOR, not a sweep** — it changes nothing, and
 every transaction it opens is `SET TRANSACTION READ ONLY`, so the server refuses a write from it. It is

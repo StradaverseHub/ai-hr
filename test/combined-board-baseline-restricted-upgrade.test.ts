@@ -246,6 +246,22 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12930,version:'7',when:1795495009530,tag:'9530_control_context_visible_check_once',breakpoints:true},
  // 15 Dec 2026 (AI-native rebuild S7, provisional 9540, renumbered from 9530) — the run's goal, Today, ended-mandate triggers, one active agent mandate and agent_skill_planning.
  {idx:12940,version:'7',when:1795495009540,tag:'9540_ai_agent_skill_runs',breakpoints:true},
+ // 15 Dec 2026 (6b7f4edf rev 2) — Alliance Excel bank files: nullable bytes and media type on bank_payment_export, exactly-one content check.
+ {idx:12960,version:'7',when:1795495009560,tag:'9560_bank_payment_export_bytes',breakpoints:true},
+ // 15 Dec 2026 (f9b437f4 revision 3) — "Malaysian Permanent Resident" for SOCSO and EIS (one defaulted boolean, its backfill, the ESS insert baseline).
+ {idx:12980,version:'7',when:1795495009580,tag:'9580_socso_eis_permanent_resident',breakpoints:true},
+ // 15 Dec 2026 (2e1666ba Part 3) — Event / Lifetime Quota leave cycle (override CHECK widened, three nullable quota columns, a nullable request event date). No company or tenant key.
+ {idx:13000,version:'7',when:1795495009600,tag:'9600_leave_event_quota',breakpoints:true},
+ // 16 Dec 2026 (a76bbe93) — one Entitlement rounding setting (a data copy into the 0475 columns of up-front leave types, and a read-only guard). No company or tenant key.
+ {idx:13040,version:'7',when:1795495009640,tag:'9640_leave_entitlement_rounding_one_setting',breakpoints:true},
+ // 16 Dec 2026 (access sweep Part 1.2, 9660, first allocated 9620) — the administration-scope fast path, installed legacy (function bodies, invalidation triggers, the owner-only serving table, one control row).
+ {idx:13060,version:'7',when:1795495009660,tag:'9660_access_admin_scope_fast_path',breakpoints:true},
+ // 16 Dec 2026 (board 3c2cbc4e, 9680) — the authorised signatory's shared owner: functions only. No company or tenant key.
+ {idx:13080,version:'7',when:1795495009680,tag:'9680_statutory_signatory_officer',breakpoints:true},
+ // 16 Dec 2026 (board a1412a3d, 9690) — one person per Employee ID (exclusion constraint on (tenant_id, employee_code, person_id)); tenant-keyed, no company key.
+ {idx:13090,version:'7',when:1795495009690,tag:'9690_employee_code_one_person',breakpoints:true},
+ // 16 Dec 2026 (0fa3eb53 step 1) — movement_check may carry replaceHistory (one bulk_job_kind input_shape key, a one-row UPDATE).
+ {idx:13400,version:'7',when:1795495010000,tag:'10000_movement_check_replace_history',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -629,6 +645,16 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     // the moved setup row off (company-scoped rows are untouched); test/reward-group-grant-move-upgrade.test.ts proves
     // the move field by field. Here every original setup row must still exist (none deleted, none added).
     if(table==='public.reward_setup_grant'){expect(retained[table].rows,table+' keeps every setup grant row').toHaveLength(original.rows.length);continue;}
+    // 10000 (0fa3eb53 step 1) is a one-row UPDATE: the movement_check kind's input_shape gains the optional key
+    // replaceHistory. Every original kind row is still there, and nothing else in any of them changes.
+    if(table==='public.bulk_job_kind'){
+     type KindRow={kind:string;input_shape:Record<string,string>|null};
+     const byKind=(rows:string[])=>new Map(rows.map(row=>{const value=JSON.parse(row) as KindRow;return [value.kind,value] as const;}));
+     const before=byKind(original.rows),after=byKind(retained[table].rows);
+     expect(before.size,table+' has one row per kind').toBe(original.rows.length);expect(before.has('movement_check'),table+' has the movement_check kind').toBe(true);
+     for(const [kind,row]of before)expect(after.get(kind),table+' keeps '+kind).toEqual(kind==='movement_check'?{...row,input_shape:{...row.input_shape,replaceHistory:'boolean?'}}:row);
+     continue;
+    }
     const counts=new Map<string,number>();for(const row of retained[table].rows)counts.set(row,(counts.get(row)??0)+1);
     for(const row of original.rows){expect(counts.get(row)??0,table+' retains each1069 PostgreSQL row image with multiplicity').toBeGreaterThan(0);counts.set(row,counts.get(row)!-1);}
    }

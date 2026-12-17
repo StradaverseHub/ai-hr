@@ -12,7 +12,8 @@ describe('workspace navigation keeps controls reachable',()=>{
  });
  it('keeps scrolling inside the navigation and the Classic rail collapse outside that container',()=>{
   expect(source).toContain('overflow-y-auto overflow-x-hidden');
-  const collapse=source.indexOf("aria-label={collapsed ? t('expand') : t('collapse')}");
+  // 7c0525d3: the control names the remembered setting (collapsedSetting), which a peeking rail does not change.
+  const collapse=source.indexOf("aria-label={collapsedSetting ? t('expand') : t('collapse')}");
   expect(collapse).toBeGreaterThan(0);
   const navClose=source.lastIndexOf('</nav>',collapse);
   expect(navClose).toBeGreaterThan(source.indexOf('data-app-sidebar'));

@@ -539,20 +539,20 @@
       "reason": "Board 154511c4: chooses that this New Event records what the employee had before its effective date (history) instead of a change from that date; an instruction to the history writer, not a Personnel fact."
     },
     {
-      "tag": "select",
-      "context": "historySelect",
-      "nameExpression": "`history.${field}`",
+      "tag": "input",
+      "context": "MovementNewEvent",
+      "name": "recordOnly",
       "hidden": false,
       "occurrences": 1,
-      "reason": "Board 154511c4: the Before value of a history entry for a dated placement field; core/movement-history.ts validates it against the record on the effective date and writes the period before it."
+      "reason": "Board ba3d0460: confirms that this New Event records a movement with no field change (record only); shown only when nothing differs and required then. An instruction to the movement writer (createMovementEvent recordOnly), not a Personnel fact: the writer changes no Personnel field for it."
     },
     {
-      "tag": "Combobox",
+      "tag": "ChoiceSelect",
       "context": "historySelect",
       "nameExpression": "`history.${field}`",
       "hidden": false,
-      "occurrences": 1,
-      "reason": "Board 154511c4: the Before value of a history entry for a dated placement field; core/movement-history.ts validates it against the record on the effective date and writes the period before it. de4294b2: the long Department, Position, Business Unit and Location lists of the same field render as the searchable Combobox (same name, same posted id); Company and Employment Type stay on the select entry."
+      "occurrences": 2,
+      "reason": "Board 154511c4: the Before value of a history entry for a dated placement field; core/movement-history.ts validates it against the record on the effective date and writes the period before it. 9d152a92: two render sites of the same field (Company and Employment Type in their own order; Department, Position, Business Unit and Location A to Z, keyed by the history company), both ChoiceSelect (same name, same posted id)."
     },
     {
       "tag": "input",
@@ -719,11 +719,11 @@
       "reason": "Read-only document table search/category/type/upload-date filter; document metadata/upload controls are separately bound."
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "context": "DocumentsManager",
       "hidden": false,
       "occurrences": 2,
-      "reason": "Read-only document table search/category/type/upload-date filter; document metadata/upload controls are separately bound."
+      "reason": "Read-only document table search/category/type/upload-date filter; document metadata/upload controls are separately bound. 9d152a92: the category and type filters are ChoiceSelect (a search box once 5 or more categories or types are on file); they still post nothing."
     },
     {
       "tag": "DateField",
@@ -953,7 +953,7 @@
       "hidden": true,
       "occurrences": 1,
       "name": "employeeIdMode",
-      "reason": "Auto Running Number or Manual Key In, derived from the company's Employee ID setup and whether HR kept the suggested number; core/rehire.ts re-resolves the live setup and refuses a manual ID the setup does not allow. It carries no Personnel fact."
+      "reason": "Keep existing Employee ID (board a1412a3d), Auto Running Number or Manual Key In: Keep is HR's radio choice; auto/manual derive from the company's Employee ID setup. core/rehire.ts re-checks Keep against the previous period (same person only, migration 9690) and re-resolves the live setup, refusing a manual ID the setup does not allow. It carries no Personnel fact."
     }
   ],
   "components/salary-recording-choices.tsx": [
@@ -965,11 +965,11 @@
       "reason": "Native command operation selector: chooses new event, update or amendment; it is not an employee fact. The command validates the exact finite operation."
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "name": "salaryMovementId",
       "context": "SalaryRecordingChoices",
       "occurrences": 1,
-      "reason": "Guarded record pointer selecting the latest applicable native movement; the salary command repeats current subject scope and applicable-event checks."
+      "reason": "Guarded record pointer selecting the latest applicable native movement; the salary command repeats current subject scope and applicable-event checks. 9d152a92: rendered as ChoiceSelect under the 5-choice rule (a search box once 5 or more applicable events are listed); same name, same posted id."
     }
   ],
   "app/admin/personnel/[employmentId]/history-movement-edit-form.tsx": [
@@ -1030,7 +1030,7 @@
       "reason": "Optimistic concurrency pointer checked by the historical correction command."
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "context": "HistoryMovementEditForm",
       "hidden": false,
       "occurrences": 1,
@@ -1038,19 +1038,11 @@
       "name": "history.companyId"
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "context": "HistoryMovementEditForm",
       "hidden": false,
-      "occurrences": 1,
-      "reason": "Historical Before placement goes through the protected history writer and is validated against the effective-dated assignment.",
-      "nameExpression": "`history.${field}`"
-    },
-    {
-      "tag": "Combobox",
-      "context": "HistoryMovementEditForm",
-      "hidden": false,
-      "occurrences": 1,
-      "reason": "Historical Before placement goes through the protected history writer and is validated against the effective-dated assignment. de4294b2: the long Department, Position, Business Unit and Location lists of the same field render as the searchable Combobox (same name, same posted id); Company and Employment Type stay on the select entry.",
+      "occurrences": 2,
+      "reason": "Historical Before placement goes through the protected history writer and is validated against the effective-dated assignment. 9d152a92: two render sites of the same field (Employment Type in its own order; Department, Position, Business Unit and Location A to Z with None first), both ChoiceSelect (same name, same posted id).",
       "nameExpression": "`history.${field}`"
     }
   ],
@@ -1082,7 +1074,7 @@
       "reason": "Historical pay evidence is submitted separately from live salary and payment fields and checked under native Payroll company scope."
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "context": "HistoryMovementPayFields",
       "nameExpression": "`historyPay.${side}.paymentMethod`",
       "hidden": false,

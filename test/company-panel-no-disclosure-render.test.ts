@@ -166,8 +166,21 @@ const richProps = {
       signatoryPersonId: 'gone-person',
     },
   ],
-  // 3c2f55d7 rev 2 — the picker searches by Employee ID as well as by name, so a candidate carries its code.
-  signatories: [{ personId: 'p1', name: 'Aminah binti Ali', employeeCode: 'EMP-0001' }],
+  // Board 3c2cbc4e — each body's SAVED signatory as the shared owner describes them (the panel only flags one who is
+  // no longer active; the picker is on the dedicated screen).
+  signatories: [
+    {
+      authority: STATUTORY_AUTHORITIES[1],
+      personId: 'p1',
+      name: 'Aminah binti Ali',
+      employeeCode: 'EMP-0001',
+      position: 'Finance Manager',
+      companyName: 'Demo Sdn Bhd',
+      sameCompany: true,
+      active: true,
+      employed: true,
+    },
+  ],
   stateOptions: [{ value: 'Selangor', label: 'Selangor' }],
   activeCycleNames: ['Monthly', 'Fortnightly'],
   actions,

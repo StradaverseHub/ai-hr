@@ -25,6 +25,12 @@
  * store it; that refusal still lives in `setLeaveTypeRules` (`isUserRoundingMethod`) and is pinned by
  * test/leave-rounding-bands.test.ts §2.
  *
+ * ── a76bbe93: THE EARNING FORM NO LONGER POSTS THE MARKER ────────────────────────────────────────────
+ * The Rounding method field left the screen (one rounding setting, Entitlement rounding). §1 still drives
+ * the action WITH `roundingMethodRendered`, because the parsers and the writer's tri-state are unchanged and
+ * a posted marker keeps its meaning. §2 drives the FormData the earning form posts now, and pins that a save
+ * of it leaves `rounding_*` (the Earned to Date rule) exactly as stored while it writes the Entitlement rule.
+ *
  * These are BEHAVIOURAL tests: they drive the real server actions with the exact FormData each form
  * submits and assert what was stored, which is the regression a static "does the source contain a hidden
  * input" grep cannot catch on its own. The static guard lives in leave-entitlement-rounding.test.ts.
@@ -76,6 +82,23 @@ const fd = (fields: Record<string, string>): FormData => {
   const f = new FormData();
   for (const [k, v] of Object.entries(fields)) f.set(k, v);
   return f;
+};
+
+/** a76bbe93 — both rounding trios, and the earning method, as stored. */
+const bothRulesOf = async () => {
+  const [row] = await owner.db
+    .select({
+      accrualMethod: schema.leaveType.accrualMethod,
+      roundingMethod: schema.leaveType.roundingMethod,
+      roundingThreshold: schema.leaveType.roundingThreshold,
+      roundingBands: schema.leaveType.roundingBands,
+      entitlementRoundingMethod: schema.leaveType.entitlementRoundingMethod,
+      entitlementRoundingThreshold: schema.leaveType.entitlementRoundingThreshold,
+      entitlementRoundingBands: schema.leaveType.entitlementRoundingBands,
+    })
+    .from(schema.leaveType)
+    .where(eq(schema.leaveType.id, b.annualLeaveTypeId));
+  return row!;
 };
 
 /** The leave TYPE's stored rounding, which is where 8fec719e put it. */
@@ -265,5 +288,76 @@ describe('§1 8fec719e — the TYPE-level round trip: method and table are saved
       ),
     );
     expect((await typeRulesOf()).roundingBands).toEqual(HALF_DAY_TABLE);
+  });
+});
+
+describe('§2 a76bbe93 — a save of the earning form as it posts now leaves the Earned to Date rule alone', () => {
+  /** A different table, so the two stored rules can be told apart. */
+  const WHOLE_DAY_TABLE: RoundingBand[] = [
+    { from: 0, to: 0.49, result: 0 },
+    { from: 0.5, to: 0.99, result: 1 },
+  ];
+  /** The stored state an earned type has after migration 9640: its own rule in `rounding_*`, untouched. */
+  const storeEarnedRule = async (method: 'earned_monthly' | 'grant_on_hire_prorated') => {
+    await owner.db
+      .update(schema.leaveType)
+      .set({ accrualMethod: method, roundingMethod: 'custom', roundingBands: HALF_DAY_TABLE })
+      .where(eq(schema.leaveType.id, b.annualLeaveTypeId));
+  };
+  /** Exactly the fields EarningMethodForm posts: the earning half and the Entitlement rounding, NO
+   *  `roundingMethodRendered`, `roundingMethod` or `roundingBands`. */
+  const earningFormPost = (method: string, entitlement: Record<string, string>) =>
+    fd({
+      leaveTypeId: b.annualLeaveTypeId,
+      earningRendered: '1',
+      method,
+      entitlementRoundingMethodRendered: '1',
+      ...entitlement,
+    });
+
+  it('setting the Entitlement rounding to Custom writes it and keeps rounding_* byte for byte', async () => {
+    await storeEarnedRule('earned_monthly');
+    const before = await bothRulesOf();
+    await run(() =>
+      setLeaveTypeRulesAction(
+        earningFormPost('earned_monthly', {
+          entitlementRoundingMethod: 'custom',
+          entitlementRoundingBands: JSON.stringify(WHOLE_DAY_TABLE),
+        }),
+      ),
+    );
+    const after = await bothRulesOf();
+    expect(after.entitlementRoundingMethod).toBe('custom');
+    expect(after.entitlementRoundingBands).toEqual(WHOLE_DAY_TABLE);
+    expect({ m: after.roundingMethod, t: after.roundingThreshold, b: after.roundingBands }).toEqual({
+      m: before.roundingMethod,
+      t: before.roundingThreshold,
+      b: before.roundingBands,
+    });
+    expect(after.roundingMethod).toBe('custom');
+    expect(after.roundingBands).toEqual(HALF_DAY_TABLE);
+  });
+
+  it('No Rounding clears ONLY the Entitlement rounding; the Earned to Date rule survives', async () => {
+    await storeEarnedRule('earned_monthly');
+    await run(() =>
+      setLeaveTypeRulesAction(
+        earningFormPost('earned_monthly', { entitlementRoundingMethod: 'custom', entitlementRoundingBands: JSON.stringify(WHOLE_DAY_TABLE) }),
+      ),
+    );
+    await run(() => setLeaveTypeRulesAction(earningFormPost('earned_monthly', { entitlementRoundingMethod: 'none' })));
+    const after = await bothRulesOf();
+    expect(after.entitlementRoundingMethod).toBeNull();
+    expect(after.roundingMethod).toBe('custom');
+    expect(after.roundingBands).toEqual(HALF_DAY_TABLE);
+  });
+
+  it('changing the earning method on the same form does not touch rounding_* either', async () => {
+    await storeEarnedRule('earned_monthly');
+    await run(() => setLeaveTypeRulesAction(earningFormPost('grant_on_hire_prorated', { entitlementRoundingMethod: 'none' })));
+    const after = await bothRulesOf();
+    expect(after.accrualMethod).toBe('grant_on_hire_prorated');
+    expect(after.roundingMethod).toBe('custom');
+    expect(after.roundingBands).toEqual(HALF_DAY_TABLE);
   });
 });

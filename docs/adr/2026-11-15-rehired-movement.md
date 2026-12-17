@@ -43,6 +43,8 @@ and HR re-keyed details the system already held. The model already keeps one PER
 
 ## Consequences
 
-- Keeping the old Employee ID and Rehired in the movement import are not built.
+- Keeping the old Employee ID and Rehired in the movement import are not built. (16 December 2026: keeping the old
+  Employee ID is built by [ADR 2026-12-16](2026-12-16-rehire-keep-employee-id.md), which supersedes the "new Employee
+  ID" part of decisions 2 and 4; Rehired in the movement import is still not built.)
 - The previous period's events are untouched, so the Rehired audit lives on the new employment only.
 - New translations in all six locales need translation review.

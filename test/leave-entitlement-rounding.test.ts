@@ -42,6 +42,16 @@
  *  (7) static-source guard: the ONE dropdown-rendering form (Earning Method) posts the tri-state marker;
  *      the Carry Forward form posts no marker, so the writer preserves.
  *
+ * ── a76bbe93: LEAVE GIVEN UP FRONT IS NOW CREDITED THROUGH THE ENTITLEMENT ROUNDING ────────────────────
+ * The hire grant, the year-open and the kernel's up-front branches read `leave_type.entitlement_rounding_*`
+ * (`creditRoundingFor`); an earned method still reads `rounding_*`. Every up-front fixture below therefore
+ * stores its rule in BOTH trios, which is exactly the state migration 9640 leaves behind (it copies
+ * `rounding_*` into the entitlement columns and leaves `rounding_*` as it was). The stored `rounding_method`
+ * is also what keeps these otherwise rule-less fixtures RULED, as before (`hasAnyLeaveTypeRule` does not
+ * count the entitlement trio). Every arithmetic assertion is unchanged. That the entitlement trio, not
+ * `rounding_*`, is the one an up-front credit reads when the two DIFFER is pinned in
+ * test/a76bbe93-entitlement-rounding-one-setting-db.test.ts.
+ *
  * The persistence round-trip through the server actions lives in leave-rounding-persistence.test.ts
  * (it needs the action-layer module mocks); i18n parity for the five new keys is appended to the
  * hardcoded key array in leave-type-general-substeps.test.ts.
@@ -60,6 +70,7 @@ import {
   projectExpectedEntitlement,
   reprojectEntitlementForLeaveTypeCohort,
   PROFILE_RECALC_REASON_PREFIX,
+  isEarnedMethod,
 } from '../core/leave';
 import { applyRounding, bandFor, type LeaveRoundingMethod, type ServiceBand } from '../core/leave-compute';
 import { annualEntitlement } from '../localization/my/leave';
@@ -126,7 +137,12 @@ const entitlement = async (p: {
     validFrom: p.validFrom ?? '2026-01-01',
   });
   const rules: Partial<typeof schema.leaveType.$inferInsert> = {};
-  if (p.roundingMethod !== undefined) rules.roundingMethod = p.roundingMethod;
+  if (p.roundingMethod !== undefined) {
+    rules.roundingMethod = p.roundingMethod;
+    // a76bbe93 — leave given up front is credited through the Entitlement rounding: store the rule there
+    // too, exactly as migration 9640 does (see the header).
+    if (!isEarnedMethod(p.method)) rules.entitlementRoundingMethod = p.roundingMethod;
+  }
   if (p.method !== undefined) rules.accrualMethod = p.method;
   if (Object.keys(rules).length > 0) await setTypeRules(rules);
   return tpl;
@@ -413,8 +429,9 @@ describe('b81d3c52 · RECALC ON A ROUNDING CHANGE — the configured rule reache
 
     // Flipping the rule re-figures every already-earned balance to the rounded value. The correction is
     // ACCRUAL-class, so it lands ON the entitlement figure (leaveBalances.accrued / breakdown.cycleAccrual),
-    // not beside it as a separate adjustment.
-    await setTypeRules({ roundingMethod: 'up' });
+    // not beside it as a separate adjustment. a76bbe93: the rule an up-front credit reads is the Entitlement
+    // rounding; both trios are stored, as migration 9640 leaves them.
+    await setTypeRules({ roundingMethod: 'up', entitlementRoundingMethod: 'up' });
     const res = await recalcCohort('2026-06-30');
     expect(res).toEqual({ employees: 1, affected: 1, totalDelta: 0.6 });
     expect(await balance(emp.employmentId)).toBe(13); // ceil(12.4)
@@ -468,16 +485,18 @@ describe('b81d3c52 · RECALC ON A ROUNDING CHANGE — the configured rule reache
   it('turning rounding OFF (up ⇒ none) restores the exact earned figure (symmetric)', async () => {
     await entitlement({ annualDays: 12.4 });
     const emp = await hire('2026-01-01');
-    await setTypeRules({ roundingMethod: 'up' });
+    await setTypeRules({ roundingMethod: 'up', entitlementRoundingMethod: 'up' });
     await recalcCohort('2026-06-30');
     expect(await balance(emp.employmentId)).toBe(13);
 
     // Clearing the rule back to No Rounding is a rounding change up ⇒ none; the reproject restores 12.4.
-    await setTypeRules({ roundingMethod: null });
+    // a76bbe93: on an up-front type that rule is the Entitlement rounding, the one the screen still edits.
+    // The stored `rounding_method` is left as it was and no longer rounds this type's credit.
+    await setTypeRules({ entitlementRoundingMethod: null });
     const off = await recalcCohort('2026-06-30');
     expect(off).toEqual({ employees: 1, affected: 1, totalDelta: -0.6 });
     expect(await balance(emp.employmentId)).toBe(12.4);
-    expect(await storedRounding()).toBeNull();
+    expect(await storedRounding()).toBe('up');
   });
 });
 
@@ -496,7 +515,7 @@ describe('b81d3c52 · LEDGER AGREEMENT — the projection rounds exactly like th
       floor,
       '2026-12-31',
       null,
-      { roundingMethod: 'up' },
+      { roundingMethod: 'up', entitlementRoundingMethod: 'up' },
       bandsFor(flat(20)),
     );
     expect(joiner!.expected).toBe(12); // 11.67 raw ⇒ rounded up, matching the hire grant
@@ -507,10 +526,23 @@ describe('b81d3c52 · LEDGER AGREEMENT — the projection rounds exactly like th
       floor,
       '2026-12-31',
       null,
-      { roundingMethod: 'up' },
+      { roundingMethod: 'up', entitlementRoundingMethod: 'up' },
       bandsFor(flat(20)),
     );
     expect(existing!.expected).toBe(20); // already whole — rounding is a no-op, not a drift source
+
+    // a76bbe93 — on these up-front branches the kernel rounds with the Entitlement rounding, exactly as the
+    // hire grant and the year-open do. A rule stored only in `rounding_*` no longer rounds them.
+    const accrualRuleOnly = projectExpectedEntitlement(
+      { hiredOn: '2026-06-15', leaveCycle: 'calendar', gradeId: null, companyId: b.companyId },
+      'ANNUAL',
+      floor,
+      '2026-12-31',
+      null,
+      { roundingMethod: 'up' },
+      bandsFor(flat(20)),
+    );
+    expect(accrualRuleOnly!.expected).toBe(11.67);
   });
 
   it('projectExpectedEntitlement rounds the EARNED branch too', () => {
@@ -569,33 +601,37 @@ describe('b81d3c52 · UI source guard — the dropdown-rendering form posts the 
   const pageSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/page.tsx'), 'utf8');
   const actionsSrc = readFileSync(resolve(here, '../app/admin/actions.ts'), 'utf8');
 
-  it('EarningMethodForm renders the Rounding Method select AND posts the tri-state marker', () => {
+  it('a76bbe93 — EarningMethodForm renders ONE rounding select, Entitlement rounding, and never posts rounding_*', () => {
     const form = panelSrc.slice(panelSrc.indexOf('function EarningMethodForm'), panelSrc.indexOf('function CarryPolicyForm'));
-    expect(form).toContain("name=\"roundingMethod\"");
-    expect(form).toContain("t('subStep.roundingMethodLabel')");
+    // The Rounding method select, its marker, its label and its help are gone from the form, so no save of
+    // it can write `rounding_*`: the action leaves the three columns as stored when the marker is absent.
+    expect(form).not.toContain('name="roundingMethod"');
+    expect(form).not.toContain('name="roundingMethodRendered"');
+    expect(form).not.toContain("t('subStep.roundingMethodLabel')");
+    expect(form).not.toContain("t('subStep.roundingHelp')");
+    // The earning form's own body ends where the next function (the carry expiry fields) begins.
+    const earningForm = form.slice(0, form.indexOf('function CarryExpiryFields'));
+    expect(earningForm.match(/<select\b/g)?.length, 'the earning method and Entitlement rounding, nothing else').toBe(2);
+    // The one rounding setting keeps its two options; the retired three must not survive on this form.
+    expect(form).toContain('name="entitlementRoundingMethod"');
+    expect(form).toContain('name="entitlementRoundingMethodRendered"');
     expect(form).toContain("t('subStep.roundingNone')");
-    // 8fec719e — two options, and the retired three must not survive on this form.
     expect(form).toContain("t('subStep.roundingCustom')");
     expect(form).not.toContain("t('subStep.roundingUp')");
     expect(form).not.toContain("t('subStep.roundingDown')");
     expect(form).not.toContain("t('subStep.roundingNearestHalf')");
-    expect(form).toContain("t('subStep.roundingHelp')");
-    // 9816a5ad step 2: the initial value comes from the leave TYPE's own rules, not a policy row.
-    //
-    // 9f5164d8 made the select CONTROLLED rather than defaultValue'd, and the reason is behavioural, not
-    // stylistic: the band table (8fec719e; the "Customize decimal thresholds" checkbox before it) renders
-    // only under the tunable method, and the worked example recomputes as the method changes. An
-    // uncontrolled select cannot drive either. The SEED is unchanged — `roundingMethodValue(rules.roundingMethod)`
-    // is still what the state starts from — so what an administrator sees on load is byte-identical.
-    expect(form).toContain("value={rounding}");
-    expect(form).toContain('useState<LeaveRoundingMethod>(roundingMethodValue(rules.roundingMethod))');
-    // renders the dropdown ⇒ posts the marker so 'none' CLEARS and 'custom' SETS.
-    expect(form).toContain('name="roundingMethodRendered"');
+    // 9f5164d8's controlled select survives on the Entitlement rule, seeded from the leave TYPE's own row.
+    expect(form).toContain('value={entRounding}');
+    expect(form).toContain('roundingMethodValue(rules.entitlementRoundingMethod)');
+    // The stored Earned to Date rule is SHOWN, read-only, from the same row.
+    expect(form).toContain('earnedToDateRuleOf(rules)');
+    expect(form).toContain("t('subStep.earnedToDateRoundingLine'");
   });
 
   it('CarryPolicyForm posts NO marker and NO hidden roundingMethod input — the writer preserves it', () => {
     const form = panelSrc.slice(panelSrc.indexOf('function CarryPolicyForm'));
-    const body = form.slice(0, form.indexOf('</form>'));
+    // 3ac01b97 — the carry form is a card of tab 3's one Save (<TabCardForm>, rendering the same <form>).
+    const body = form.slice(0, form.indexOf('</TabCardForm>'));
     // tri-state (this ticket): the fragile hidden pass-through input is gone; absent marker ⇒ preserve.
     expect(body).not.toContain('name="roundingMethod"');
     expect(body).not.toContain('name="roundingMethodRendered"');
@@ -613,8 +649,10 @@ describe('b81d3c52 · UI source guard — the dropdown-rendering form posts the 
     // REPOINTED, not deleted. The assertion was `roundingMethod: acc?.roundingMethod` — the policy row's
     // JSONB. 9816a5ad step 2 moved the rule to the type, so the same guard now names the type's column:
     // the panel must be seeded from the surface the writer writes, or the dropdown shows one value while
-    // the engine spends another.
+    // the engine spends another. a76bbe93: it now seeds the read-only Earned to Date line, and the
+    // Entitlement rounding (the one editable rule) is seeded from its own column.
     expect(pageSrc).toContain('roundingMethod: (lt.roundingMethod as LeaveRoundingMethod | null) ?? null');
+    expect(pageSrc).toContain('entitlementRoundingMethod: (lt.entitlementRoundingMethod as LeaveRoundingMethod | null) ?? null');
   });
 
   it('every action that writes rounding threads the SAME normalized field', () => {
@@ -628,5 +666,8 @@ describe('b81d3c52 · UI source guard — the dropdown-rendering form posts the 
     // 8fec719e — the band table has exactly ONE reader too, on the same marker, for the same reason.
     expect(actionsSrc).toContain('const roundingBandsField =');
     expect(actionsSrc.match(/roundingBands: roundingBandsField\(formData\)/g)?.length).toBe(1);
+    // a76bbe93 — the readers stay, and stay gated on `roundingMethodRendered`: with no form posting that
+    // marker any more, every save leaves `rounding_*` exactly as stored.
+    expect(actionsSrc).toContain("if (fd.get('roundingMethodRendered') == null) return undefined;");
   });
 });

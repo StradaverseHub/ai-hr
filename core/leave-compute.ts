@@ -74,8 +74,18 @@ export type ResolvedPolicy = {
    *  never change what 'up' / 'down' / 'none' produce. */
   roundingThreshold?: number | null;
   /** 8fec719e — the CUSTOM ROUNDING TABLE, read ONLY by the 'custom' method. null/absent ⇒ nothing to
-   *  apply, so 'custom' with no table is byte-identical to No Rounding. See `applyRoundingBands`. */
+   *  apply, so 'custom' with no table is byte-identical to No Rounding. See `applyRoundingBands`.
+   *
+   *  a76bbe93 — the three `rounding*` fields above are the EARNED TO DATE rule: they round only what an
+   *  earned (accrual) method credits and shows. See `creditRoundingFor` (core/leave.ts). */
   roundingBands?: RoundingBand[] | null;
+  /** a76bbe93 — the leave type's ENTITLEMENT rounding rule (`leave_type.entitlement_rounding_*`), resolved by
+   *  the same filters as the three fields above. It rounds the Entitlement shown after proration and, for a
+   *  type whose leave is given up front (any method that is not earned), the days credited and the Earned to
+   *  Date figure shown for them. Never read for an earned method's accrual. See `creditRoundingFor`. */
+  entitlementRoundingMethod?: LeaveRoundingMethod;
+  entitlementRoundingThreshold?: number | null;
+  entitlementRoundingBands?: RoundingBand[] | null;
 };
 
 /**
@@ -789,6 +799,12 @@ export type LeaveTypeRules = {
   /** 8fec719e (migration 0358) — the thirteenth column: the custom rounding table. jsonb, so it arrives as
    *  a parsed value of unknown shape and is validated at the boundary rather than trusted. */
   roundingBands?: unknown;
+  /** a76bbe93 (migration 9640) — the Entitlement rounding trio (845903a3, migration 0475), now an engine rule
+   *  for up-front types: it rides `leaveTypeRuleColumns` so the granting engines and the projection kernel
+   *  read it identically. Deliberately NOT part of `hasAnyLeaveTypeRule` (see the note there). */
+  entitlementRoundingMethod?: string | null;
+  entitlementRoundingThreshold?: string | number | null;
+  entitlementRoundingBands?: unknown;
   maxBalanceDays?: string | number | null;
 };
 
@@ -824,6 +840,13 @@ function finiteOrNull(v: string | number | null | undefined): number | null {
  * carry-forward and rounding configuration nobody asked to touch. The marker says "do not grant this
  * type"; it says nothing whatever about which rule set a type resolves through, and it must not be
  * allowed to answer a question it was never asked. test/leave-earning-method-simplified.test.ts pins it.
+ *
+ * a76bbe93 — THE ENTITLEMENT ROUNDING TRIO IS EXCLUDED TOO, although it now rounds up-front credits. Before
+ * a76bbe93 it was display-only, so a type whose only stored rule is its Entitlement rounding resolved as
+ * unruled and kept its template band's carry and balance rules. Counting it here would flip that type to
+ * "ruled" on deploy day and overlay NULL carry / maximum-balance rules over them, which moves balances. A
+ * type saved through the earning form carries an earning method, which engages the overlay on its own; one
+ * still NOT CONFIGURED grants nothing whatever its rounding says.
  */
 export function hasAnyLeaveTypeRule(rules: LeaveTypeRules | null | undefined): boolean {
   if (rules == null) return false;
@@ -965,6 +988,11 @@ export function applyLeaveTypeRules(
     // self-contradictory table resolves to null (no rounding) rather than reaching the engine, so a row
     // that bypassed the write-time validator can never round a balance by an unresolvable rule.
     roundingBands: isWellFormedRoundingBands(r.roundingBands) ? r.roundingBands : null,
+    // a76bbe93 — the Entitlement rounding rule, through the SAME three filters, so the up-front engines can
+    // only ever act on a rule the display already acted on.
+    entitlementRoundingMethod: isEngineRoundingMethod(r.entitlementRoundingMethod) ? r.entitlementRoundingMethod : undefined,
+    entitlementRoundingThreshold: finiteOrNull(r.entitlementRoundingThreshold),
+    entitlementRoundingBands: isWellFormedRoundingBands(r.entitlementRoundingBands) ? r.entitlementRoundingBands : null,
   };
 }
 
@@ -1142,4 +1170,109 @@ export function composeEntitlement(p: {
  */
 export function noEntitlementOpinion(p: { templateDays: number | null }): boolean {
   return p.templateDays == null;
+}
+
+// ── Event / Lifetime Quota leave cycle (board 2e1666ba Part 3, migration 9600) ─────────────────────────────────
+// ADR: docs/adr/2026-12-15-leave-event-lifetime-quota.md. Pure and client-safe, like everything in this module: the
+// settings form, the Apply form and the request service all read the same arithmetic.
+//
+// A type on this cycle has NO leave year. Nothing grants it by year (openLeaveYear, the hire grant and the
+// entitlement recalculation all skip it); its allowance is counted from the employee's own pending and approved
+// applications that name an event date:
+//   · per event   — the days applications for ONE event date may take, at most `daysPerEvent`;
+//   · max events  — how many DIFFERENT event dates may be used over the employment, when set;
+//   · max days    — how many days all events together may take over the employment, when set.
+// A pending application counts its charged days (days less any unpaid part); an approved one counts what its
+// approval actually debited, so a per-date partial approval or a part-cancellation counts only the days kept.
+// A rejected or cancelled application counts nothing, which is how a cancellation gives the quota back.
+
+/** The `leave_type.year_cycle_override` value for the Event / Lifetime Quota cycle. */
+export const EVENT_CYCLE_OVERRIDE = 'event' as const;
+
+/** `leave_ledger.reason` of the adjustment an event-cycle approval posts to credit exactly the days it debits
+ *  (and of the matching negative adjustment when days come back), so the type's ledger never shows a debt. */
+export const EVENT_QUOTA_REASON = 'sys:event_quota';
+
+/** The three numbers HR sets for an event-cycle type. */
+export type EventQuotaConfig = { daysPerEvent: number; maxEvents: number | null; maxTotalDays: number | null };
+
+/** One event date's use so far: the charged days of every pending or approved application naming it. */
+export type EventQuotaUse = { eventDate: string; days: number };
+
+/** Which rule stops an application, in the order an employee meets them. */
+export type EventQuotaLimit = 'per_event' | 'max_events' | 'max_total_days';
+
+export type EventQuotaStatus = EventQuotaConfig & {
+  /** The event asked about; null asks where a NEW event would stand. */
+  eventDate: string | null;
+  /** Charged days already taken or pending for THIS event date. */
+  usedThisEvent: number;
+  /** Different event dates already used (this one included when it is already used). */
+  eventsUsed: number;
+  /** True when no application names this event date yet: applying opens a new event. */
+  isNewEvent: boolean;
+  /** Charged days over every event. */
+  daysUsed: number;
+  /** The most this event can still take, never below 0. */
+  available: number;
+  /** The rule that sets `available`; null when the full per-event allowance is still open. */
+  limitedBy: EventQuotaLimit | null;
+};
+
+function round2q(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+/** The type's quota, or null when it is not on the event cycle (or the days per event are missing, which the
+ *  DB CHECK refuses for an 'event' row). */
+export function eventQuotaConfig(row: {
+  yearCycleOverride?: string | null;
+  eventDaysPerEvent?: string | number | null;
+  eventMaxEvents?: number | null;
+  eventMaxTotalDays?: string | number | null;
+} | null | undefined): EventQuotaConfig | null {
+  if (row?.yearCycleOverride !== EVENT_CYCLE_OVERRIDE) return null;
+  const daysPerEvent = Number(row.eventDaysPerEvent);
+  if (row.eventDaysPerEvent == null || !Number.isFinite(daysPerEvent) || daysPerEvent <= 0) return null;
+  const maxEvents = row.eventMaxEvents == null ? null : Number(row.eventMaxEvents);
+  const maxTotalDays = row.eventMaxTotalDays == null ? null : Number(row.eventMaxTotalDays);
+  return {
+    daysPerEvent: round2q(daysPerEvent),
+    maxEvents: maxEvents != null && Number.isFinite(maxEvents) && maxEvents >= 1 ? Math.floor(maxEvents) : null,
+    maxTotalDays: maxTotalDays != null && Number.isFinite(maxTotalDays) && maxTotalDays > 0 ? round2q(maxTotalDays) : null,
+  };
+}
+
+/** Where `eventDate` stands against the quota, given every OTHER pending or approved application's use. A null
+ *  `eventDate` asks where a new event would stand. */
+export function eventQuotaStatus(config: EventQuotaConfig, uses: readonly EventQuotaUse[], eventDate: string | null): EventQuotaStatus {
+  const byDate = new Map<string, number>();
+  for (const use of uses) byDate.set(use.eventDate, round2q((byDate.get(use.eventDate) ?? 0) + Math.max(0, Number(use.days) || 0)));
+  // An event whose applications now hold no charged day (every day given back, or every day unpaid) is not a used event.
+  for (const [date, days] of byDate) if (days <= 0) byDate.delete(date);
+  const usedThisEvent = eventDate == null ? 0 : byDate.get(eventDate) ?? 0;
+  const isNewEvent = eventDate == null || !byDate.has(eventDate);
+  const eventsUsed = byDate.size;
+  let daysUsed = 0;
+  for (const days of byDate.values()) daysUsed = round2q(daysUsed + days);
+  const perEventRoom = round2q(Math.max(0, config.daysPerEvent - usedThisEvent));
+  let available = perEventRoom;
+  let limitedBy: EventQuotaLimit | null = usedThisEvent > 0 ? 'per_event' : null;
+  if (isNewEvent && config.maxEvents != null && eventsUsed >= config.maxEvents) {
+    available = 0;
+    limitedBy = 'max_events';
+  } else if (config.maxTotalDays != null) {
+    const totalRoom = round2q(Math.max(0, config.maxTotalDays - daysUsed));
+    if (totalRoom < available) {
+      available = totalRoom;
+      limitedBy = 'max_total_days';
+    }
+  }
+  return { ...config, eventDate, usedThisEvent, eventsUsed, isNewEvent, daysUsed, available, limitedBy };
+}
+
+/** The rule that refuses `requestedDays` (charged days) for this event, or null when the quota covers them. */
+export function eventQuotaRefusal(status: EventQuotaStatus, requestedDays: number): EventQuotaLimit | null {
+  if (round2q(requestedDays) <= status.available) return null;
+  return status.limitedBy ?? 'per_event';
 }

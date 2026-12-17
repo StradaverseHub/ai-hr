@@ -66,12 +66,20 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
   // 5036 appends one nullable column to leave_type, the pending A2C year-cycle job. It must be present and null on
   // every retained type, and only then is the row compared without it; any other change still fails. 9500 (AI-native
   // S6b) appends the AI sensitivity mark, derived from the type's names: it must be present and equal that derivation.
+  // 9600 (2e1666ba Part 3) appends three nullable Event / Lifetime Quota columns: present and null on every retained type.
+  const EVENT_QUOTA_COLUMNS=['event_days_per_event','event_max_events','event_max_total_days'] as const;
   const withoutPendingYearCycle=(out:Record<string,unknown>)=>({...out,leave_type:(out.leave_type as {value:Record<string,unknown>}[]).map(({value})=>{
    expect(Object.hasOwn(value,'pending_year_cycle_job_id'),'leave_type.pending_year_cycle_job_id added by the tail').toBe(true);
    expect(value.pending_year_cycle_job_id,'leave_type.pending_year_cycle_job_id').toBeNull();
    expect(Object.hasOwn(value,'ai_sensitive'),'leave_type.ai_sensitive added by the tail').toBe(true);
    expect(value.ai_sensitive,'leave_type.ai_sensitive derived from '+JSON.stringify(value.name)).toBe(legacyAiSensitive('leave_type',value));
-   const original={...value};delete original.pending_year_cycle_job_id;delete original.ai_sensitive;return {value:original};
+   for(const column of EVENT_QUOTA_COLUMNS){
+    expect(Object.hasOwn(value,column),'leave_type.'+column+' added by the tail').toBe(true);
+    expect(value[column],'leave_type.'+column).toBeNull();
+   }
+   const original={...value};delete original.pending_year_cycle_job_id;delete original.ai_sensitive;
+   for(const column of EVENT_QUOTA_COLUMNS)delete original[column];
+   return {value:original};
   })});
   // 8970 (d2736b4c) appends leave_approval_template.cc, NOT NULL default '[]': present and empty on every retained
   // template, and only then compared without it.

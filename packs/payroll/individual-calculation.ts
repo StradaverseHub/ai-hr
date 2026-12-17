@@ -3,8 +3,8 @@ import {and,asc,eq,inArray,isNotNull,isNull,or,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../../db/client';
 import {actorOf,appendEvent} from '../../db/events';
 import {payComponent,payrollIndividualTxn,employment,person} from '../../db/schema';
-import {deriveIndividualTxnAmountTx,TxnQuantityRequiredError} from '../../core/pay-components';
-import {payRuleDerivesAmount,payRuleInputUnit} from '../../core/pay-rule';
+import {deriveIndividualTxnAmountTx,employeeDailyRateFactsTx,TxnQuantityRequiredError,type EmployeeDailyRateFact} from '../../core/pay-components';
+import {isEmployeeDailyRateRule,payRuleDerivesAmount,payRuleInputUnit} from '../../core/pay-rule';
 import {isDatabaseError} from '../../lib/db-error';
 import {PayFormulaError,PayFormulaAfterLeavingDateError} from '../../lib/pay-formula-model';
 import {isTransactionEffectiveDate} from '../../lib/transaction-effective-date';
@@ -80,8 +80,9 @@ const ruleHashSql=sql<string|null>`encode(sha256(convert_to(${payComponent.rule}
 /** The marker a ledger writer stores beside the amount it is about to write. Saved-formula rows carry the formula
  * revision that priced them. A legacy row (no input method) is marked only when its Pay Item rule derives the amount
  * from these exact inputs and produces exactly this amount, so a typed figure is never mistaken for a calculated one.
- * Read-only; `rules` caches each Pay Item's rule for one submission. */
-export async function individualTxnPricingMarkerTx(tx:Tx,ctx:SessionContext,p:{componentId:string|null;employmentId:string;companyId:string;payPeriod:string;txnDate:string;quantity:number|null;unit:string|null;amount:number;calculationMethod:IndividualCalculationMethod|null;formulaRevisionId?:string|null},rules=new Map<string,{rule:PayRule|null;hash:string|null}|null>()):Promise<IndividualTxnPricingMarker>{
+ * Read-only; `rules` caches each Pay Item's rule for one submission. 7fbcc1e0 — `dailyRates` carries the employee daily
+ * rates a bulk writer preloaded (preloadEmployeeDailyRatesTx), so an employee-daily-rate item is not re-read per line. */
+export async function individualTxnPricingMarkerTx(tx:Tx,ctx:SessionContext,p:{componentId:string|null;employmentId:string;companyId:string;payPeriod:string;txnDate:string;quantity:number|null;unit:string|null;amount:number;calculationMethod:IndividualCalculationMethod|null;formulaRevisionId?:string|null},rules=new Map<string,{rule:PayRule|null;hash:string|null}|null>(),dailyRates?:ReadonlyMap<string,EmployeeDailyRateFact>):Promise<IndividualTxnPricingMarker>{
  if(p.calculationMethod==='formula')return p.formulaRevisionId?{pricingSource:'saved_formula',pricingRef:p.formulaRevisionId,pricedAt:new Date()}:NO_MARKER;
  if(p.calculationMethod!=null||!p.componentId||!(p.amount>0))return NO_MARKER;
  if(!rules.has(p.componentId)){
@@ -93,10 +94,23 @@ export async function individualTxnPricingMarkerTx(tx:Tx,ctx:SessionContext,p:{c
  const inputUnit=payRuleInputUnit(item.rule);
  if(inputUnit!=null&&(p.unit!==inputUnit||p.quantity==null||!(p.quantity>0)))return NO_MARKER;
  try{
-  const d=await deriveIndividualTxnAmountTx(tx,ctx,{componentId:p.componentId,employmentId:p.employmentId,companyId:p.companyId,payPeriod:p.payPeriod,quantity:p.quantity,unit:p.unit,effectiveDate:p.txnDate});
+  const d=await deriveIndividualTxnAmountTx(tx,ctx,{componentId:p.componentId,employmentId:p.employmentId,companyId:p.companyId,payPeriod:p.payPeriod,quantity:p.quantity,unit:p.unit,effectiveDate:p.txnDate,dailyRates});
   if(!d.derived||d.zeroDivisor||ledgerMoney(d.amount)!==ledgerMoney(p.amount))return NO_MARKER;
  }catch{return NO_MARKER;}
  return {pricingSource:'pay_item_rule',pricingRef:'rule:'+item.hash,pricedAt:new Date()};
+}
+
+/** 7fbcc1e0 — ONE read of the Pay Item rules a bulk writer's marker loop will ask about (filling the same `rules` cache
+ * individualTxnPricingMarkerTx fills lazily) and, only when one of them is priced at the employee's own daily rate, ONE
+ * read of those employees' daily rates on the lines' dates. Returns the rates for the marker's `dailyRates`. */
+export async function preloadIndividualTxnPricingTx(tx:Tx,ctx:SessionContext,lines:readonly{componentId:string|null;employmentId:string;txnDate:string}[],rules:Map<string,{rule:PayRule|null;hash:string|null}|null>):Promise<Map<string,EmployeeDailyRateFact>>{
+ const ids=[...new Set(lines.map(l=>l.componentId).filter((id):id is string=>!!id&&!rules.has(id)))];
+ if(ids.length){
+  const items=await tx.select({id:payComponent.id,rule:payComponent.rule,hash:ruleHashSql}).from(payComponent).where(and(inArray(payComponent.id,ids),eq(payComponent.tenantId,ctx.tenantId)));
+  const found=new Map(items.map(i=>[i.id,i]));
+  for(const id of ids){const i=found.get(id);rules.set(id,i?{rule:i.rule as PayRule|null,hash:i.hash}:null);}
+ }
+ return employeeDailyRateFactsTx(tx,ctx,lines.filter(l=>l.componentId&&isEmployeeDailyRateRule(rules.get(l.componentId)?.rule)).map(l=>({employmentId:l.employmentId,date:l.txnDate})));
 }
 
 // Shared error contract stays dependency-free for job results and presentation.
@@ -126,6 +140,10 @@ export async function repriceIndividualLedgerTx(tx:Tx,ctx:SessionContext,p:{batc
  const failures=new Map<string,{row:typeof rows[number];dates:string[];reason:PayItemRepriceReason;detail:string|null;leftOn:string|null}>();
  type Source=Exclude<IndividualTxnPricingMarker['pricingSource'],null>;
  const changes:{row:typeof rows[number];amount:string;ref:string;source:Source}[]=[];
+ // 7fbcc1e0 — rows on a Pay Item priced at the employee's own daily rate re-read that rate (on each row's own date) in
+ // ONE statement for the run, so a corrected daily rate reaches every such row without a read per row.
+ const dailyRates=await employeeDailyRateFactsTx(tx,ctx,rows.filter(row=>row.pricingSource==='pay_item_rule'&&isEmployeeDailyRateRule(row.rule as PayRule|null))
+  .map(row=>({employmentId:row.employmentId,date:row.txnDate})));
  for(const row of rows){
   const quantity=row.quantity==null?null:Number(row.quantity);
   let priced:{amount:number;ref:string;source:Source}|{reason:PayItemRepriceReason;detail:string|null;leftOn?:string};
@@ -135,7 +153,7 @@ export async function repriceIndividualLedgerTx(tx:Tx,ctx:SessionContext,p:{batc
   const linked=row.pricingSource==='pay_item_rule'&&(row.rule as PayRule|null)?.kind==='formula_builder';
   if(row.pricingSource==='pay_item_rule'&&!linked){
    try{
-    const d=await deriveIndividualTxnAmountTx(tx,ctx,{componentId:row.componentId!,employmentId:row.employmentId,companyId:p.batch.companyId,payPeriod:p.batch.payPeriod,quantity,unit:row.unit,effectiveDate:row.txnDate});
+    const d=await deriveIndividualTxnAmountTx(tx,ctx,{componentId:row.componentId!,employmentId:row.employmentId,companyId:p.batch.companyId,payPeriod:p.batch.payPeriod,quantity,unit:row.unit,effectiveDate:row.txnDate,dailyRates});
     priced=!d.derived?{reason:'no_longer_calculates',detail:null}:d.zeroDivisor?{reason:'zero_divisor',detail:null}
      :!(Number(ledgerMoney(d.amount))>0)?{reason:'not_positive',detail:null}:{amount:d.amount,ref:'rule:'+row.ruleHash,source:'pay_item_rule'};
    }catch(e){

@@ -688,6 +688,37 @@ export const APPROVED_UPGRADE_TAIL=[
  // ai_agent, one active agent mandate per grantor and agent, and the AI feature agent_skill_planning (five restated
  // functions, each with one addition).
  {idx:12940,when:1795495009540,tag:'9540_ai_agent_skill_runs'},
+ // 15 Dec 2026 (6b7f4edf rev 2) — Alliance Excel bank files: nullable bytes and media type on bank_payment_export.
+ {idx:12960,when:1795495009560,tag:'9560_bank_payment_export_bytes'},
+ // 15 Dec 2026 (f9b437f4 revision 3) — "Malaysian Permanent Resident" for SOCSO and EIS: one defaulted boolean on
+ // employee_statutory_my, its one-time backfill (EPF pr + non-Malaysian Nationality), and the ESS insert baseline.
+ {idx:12980,when:1795495009580,tag:'9580_socso_eis_permanent_resident'},
+ // 15 Dec 2026 (2e1666ba Part 3) — Event / Lifetime Quota leave cycle: 'event' admitted by the override CHECK, three
+ // nullable quota columns on leave_type and a nullable event_date on leave_request (idx 13000: 12880-12990 are held
+ // by reservations that land before it).
+ {idx:13000,when:1795495009600,tag:'9600_leave_event_quota'},
+ // 16 Dec 2026 (a76bbe93) — one Entitlement rounding setting: up-front leave types whose Entitlement rounding is unset
+ // get their Rounding method copied into it (rounding_* untouched), behind a read-only guard that refuses when a type's
+ // two rules would round its credited days differently (idx 13040: 13020 is held for 9620).
+ {idx:13040,when:1795495009640,tag:'9640_leave_entitlement_rounding_one_setting'},
+ // 16 Dec 2026 (access-primitive sweep Part 1.2, 9660, first allocated 9620) — app.is_admin_for, app.can_admin_payroll_for
+ // and app.has_role_for keep the company-tree walk's answers in a capped per-transaction memo behind the 7460 step
+ // admin_scope_memo, installed legacy: function bodies replaced in place (same attributes and grants), private copies of
+ // the previous bodies, statement and row triggers on company, company_organisation_mapping and company_organisation_run
+ // that move the tenant's organisation epoch, one control row, and the owner-only table admin_scope_serving (empty) with
+ // its triggers on the 7460 tables; no existing table, key or data change.
+ {idx:13060,when:1795495009660,tag:'9660_access_admin_scope_fast_path'},
+ // 16 Dec 2026 (board 3c2cbc4e, 9680) — the authorised signatory's one shared owner: owner-only
+ // app.statutory_signatory_officer, the payroll-admin-bounded projection app.statutory_signatory_officers (EXECUTE to
+ // ai_hr_app), and app.ea_signatory restated on it (0698 predecessor pinned, same ACL); functions only, no table or data change.
+ {idx:13080,when:1795495009680,tag:'9680_statutory_signatory_officer'},
+ // 16 Dec 2026 (board a1412a3d, 9690) — one person per Employee ID: employment_employee_code_uq replaced by the exclusion
+ // constraint employment_employee_code_person_ex plus a btree index; app.employee_code_claim gains p_same_person (default
+ // NULL keeps every existing caller's answer); app.probation_form_import picks the newest period. No data change.
+ {idx:13090,when:1795495009690,tag:'9690_employee_code_one_person'},
+ // 16 Dec 2026 (0fa3eb53 step 1) — the first five-digit migration: the movement_check job may carry replaceHistory
+ // ("Remove all existing Movement events before import"), one bulk_job_kind input_shape key, a one-row UPDATE.
+ {idx:13400,when:1795495010000,tag:'10000_movement_check_replace_history'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -789,6 +820,14 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9520_ai_agent_runs':'ce20b74900f36b6a1e44af41b6b40e56e08c8c9a07520e7485dfaa0ee29dfae9',
  '9530_control_context_visible_check_once':'8b896b22458d8376e3fb86ac612a249d82fba7298372d44081d6c16d2d12c8bf',
  '9540_ai_agent_skill_runs':'4f7136559fcdff39183e8a5da86258f7ca51268abed68878f9a85ac418ab272a',
+ '9560_bank_payment_export_bytes':'69e5576f75a76392a38f5465631e17c4212b5d381131d46d0ce7462492506412',
+ '9580_socso_eis_permanent_resident':'76d85ef96fee317f2b61b492b329ed3b1b7b65200c8a8bec4b00bf2d1d52205f',
+ '9600_leave_event_quota':'96178a7f11dc39f526e7faa7e3730621f906a44d63a8b049b6fb456ca158ede4',
+ '9640_leave_entitlement_rounding_one_setting':'44004b13e40bc84e48bc422fea8962c978da2420eecce5b959186c7b537c4357',
+ '9660_access_admin_scope_fast_path':'387653fae2934cbe575a1de9916bfb64e6cce4284e50f5e6b87e3e0378c51e5a',
+ '9680_statutory_signatory_officer':'106db6ed07ff4161f98ff7fa8127697c11c03f87e64f2fe5a11a49f89ca0ed9a',
+ '9690_employee_code_one_person':'b37f65c009e77c75a36aebb25fe90cff5155ef53b9f2b580c1942ebe3883896a',
+ '10000_movement_check_replace_history':'931ce2e1f7c2666e7bc907a2c2c70b9b60c07fd67d2962bf0b53de74c9cc7617',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1256,6 +1295,8 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * may hold a value there. migrateApprovedUpgrade proves each column present and null on every row once its
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
+ // 6b7f4edf rev 2: an Excel bank file's bytes and media type; NULL on every generated file that predates 9560 (text content).
+ {tag:'9560_bank_payment_export_bytes',table:'bank_payment_export',columns:['content_bytes','content_type']},
  // 5932fc04: an entry's IR / ER case projection; NULL (no case on the list: the earlier marks apply) on every entry
  // that predates 8310 unless its person had a Data check ER mark, which the one-off backfill brings onto the list.
  // fc1ce5ce: the source a sync wrote for each changed person, and who asked for a requested run; NULL on every row that
@@ -1320,6 +1361,10 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'6691_payroll_history_native_baseline_source',table:'payroll_history_import_revision',columns:['native_source']},
  ...['department','position','cost_center','business_unit','label_company_assignment','profile_option','job_grade','grade_group','grade_group_member']
   .map(table=>({tag:'5070_system_label_import_staged_job',table,columns:['import_pending_attempt_id']})),
+ // 2e1666ba Part 3 (9600): no leave type that predates it is on the Event / Lifetime Quota cycle, and no request
+ // that predates it names an event date.
+ {tag:'9600_leave_event_quota',table:'leave_type',columns:['event_days_per_event','event_max_events','event_max_total_days']},
+ {tag:'9600_leave_event_quota',table:'leave_request',columns:['event_date']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false}] as const);
 /** NOT NULL columns a release adds to a table that already holds rows, with a value its migration derives from each

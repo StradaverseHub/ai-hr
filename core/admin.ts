@@ -10,6 +10,7 @@ import { tenantMutation } from '../db/tenant-mutation';
 import { and, desc, eq, getTableName, inArray, isNotNull, isNull, or, sql, type AnyColumn } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { inTenantTransaction } from './tenant-transaction';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import { lockAccessConfigurationWriteTx } from './access-configuration-lock';
 import { actorOf, appendEvent } from '../db/events';
@@ -68,6 +69,9 @@ import {
   // for year_cycle_override, plus the a2c first-year correction fired when the override moves to/from a2c.
   LEAVE_YEAR_CYCLE_OVERRIDES,
   A2C_OVERRIDE,
+  // 2e1666ba Part 3 — the Event / Lifetime Quota cycle and the roles it is refused for.
+  EVENT_CYCLE_OVERRIDE,
+  eventCycleRefusedFor,
   reprojectA2cEntitlement,
   type LeaveYearCycleOverride,
   // Feedback b81d3c52 — the Rounding Method value set persisted on `leave_policy.accrual`.
@@ -3351,6 +3355,36 @@ async function resolveAnnualLeaveSwitch(
   return { roleSet: { role: null }, roleBefore, roleAfter: null };
 }
 
+/** 2e1666ba Part 3 — the Event / Lifetime Quota columns a Leave Cycle save writes: the checked numbers when the cycle
+ *  is 'event' (days per event required, above 0; the two limits optional, blank ⇒ no limit; days in half days),
+ *  all three cleared for any other cycle. The DB CHECK of migration 9600 is defence in depth. */
+function validateEventQuotaInput(p: {
+  yearCycleOverride?: string | null;
+  eventDaysPerEvent?: number | null;
+  eventMaxEvents?: number | null;
+  eventMaxTotalDays?: number | null;
+}): { eventDaysPerEvent: string | null; eventMaxEvents: number | null; eventMaxTotalDays: string | null } {
+  if (p.yearCycleOverride !== EVENT_CYCLE_OVERRIDE) return { eventDaysPerEvent: null, eventMaxEvents: null, eventMaxTotalDays: null };
+  const halfDays = (v: number) => Number.isFinite(v) && Number.isInteger(Math.round(v * 100) / 50);
+  const perEvent = p.eventDaysPerEvent == null ? Number.NaN : Number(p.eventDaysPerEvent);
+  if (!halfDays(perEvent) || perEvent <= 0 || perEvent > 366) {
+    throw new LeaveTypeRuleError('Days per event must be more than 0 and at most 366, in half days (for example 3 or 2.5).');
+  }
+  const maxEvents = p.eventMaxEvents == null ? null : Number(p.eventMaxEvents);
+  if (maxEvents != null && (!Number.isInteger(maxEvents) || maxEvents < 1 || maxEvents > 999)) {
+    throw new LeaveTypeRuleError('Maximum events must be a whole number from 1 to 999, or blank for no limit.');
+  }
+  const maxTotal = p.eventMaxTotalDays == null ? null : Number(p.eventMaxTotalDays);
+  if (maxTotal != null && (!halfDays(maxTotal) || maxTotal <= 0 || maxTotal > 9999)) {
+    throw new LeaveTypeRuleError('Maximum days over service must be more than 0 and at most 9999, in half days, or blank for no limit.');
+  }
+  return {
+    eventDaysPerEvent: perEvent.toFixed(2),
+    eventMaxEvents: maxEvents,
+    eventMaxTotalDays: maxTotal == null ? null : maxTotal.toFixed(2),
+  };
+}
+
 export async function updateLeaveType(
   ctx: SessionContext,
   p: {
@@ -3481,6 +3515,12 @@ export async function updateLeaveType(
     // transaction) — HR never has to touch records one by one. Validated against the closed live set (the
     // DB CHECK, widened by migration 0310, is defence-in-depth).
     yearCycleOverride?: string | null;
+    /** 2e1666ba Part 3 — the Event / Lifetime Quota, posted with the Leave Cycle sub-step: days per event (required,
+     *  above 0, half days), the most events (blank ⇒ no limit) and the most days over the employment (blank ⇒ no
+     *  limit). Read only when the cycle saved is 'event'; any other Leave Cycle save clears all three. */
+    eventDaysPerEvent?: number | null;
+    eventMaxEvents?: number | null;
+    eventMaxTotalDays?: number | null;
     /** f3a64d90: tenant-local (MYT) "today" anchoring the a2c day-by-day correction fired on an override
      *  change. The action layer passes it; tests pass a fixed date. Defaults to todayInKualaLumpur(). */
     asOf?: string;
@@ -3583,6 +3623,8 @@ export async function updateLeaveType(
      *  service's `leave-type.updated` event; like every edit of the type, it moves the type's rule version. */
     aiSensitive?: boolean;
   },
+  /** 3ac01b97 — the tab's one Save runs every changed card in ONE transaction; it hands that transaction in. */
+  existingTx?: Tx,
 ) {
   const name = cleanName(p.name, 'Leave-type name');
   // r301 (83511d3b) — Cancel Approved Leave: its OWN tri-state, one marker for the whole card.
@@ -3739,11 +3781,14 @@ export async function updateLeaveType(
   const touchYearCycle = p.yearCycleOverride !== undefined;
   if (touchYearCycle && p.yearCycleOverride != null) {
     if (!(LEAVE_YEAR_CYCLE_OVERRIDES as readonly string[]).includes(p.yearCycleOverride)) {
-      throw new Error('Leave year type must be a2a (Anniversary to Anniversary), a2c (Anniversary to Calendar), c2c (Calendar to Calendar), or the company default.');
+      throw new Error('Leave cycle (leave year type) must be a2a (Anniversary Year), a2c (Anniversary to Calendar), c2c (Calendar Year), event (Event / Lifetime Quota), or the company default.');
     }
   }
+  // 2e1666ba Part 3 — the Event / Lifetime Quota's numbers, validated with the cycle that needs them. Saving any
+  // other cycle clears them, so a type that leaves the event cycle keeps no quota nobody can see.
+  const eventQuotaSet = touchYearCycle ? validateEventQuotaInput(p) : {};
   const yearCycleSet = touchYearCycle
-    ? { yearCycleOverride: (p.yearCycleOverride ?? null) as LeaveYearCycleOverride | null }
+    ? { yearCycleOverride: (p.yearCycleOverride ?? null) as LeaveYearCycleOverride | null, ...eventQuotaSet }
     : {};
   // Probation eligibility (d6bdbd55): OWN tri-state, mirroring touchLeaveUnit — posted with the eligibility
   // sub-form. undefined ⇒ column untouched; null ⇒ clear; else must be in the closed { confirmed_only,
@@ -4026,7 +4071,7 @@ export async function updateLeaveType(
     ? { overrideRules: nextOverrideRules && nextOverrideRules.length > 0 ? nextOverrideRules : null }
     : {};
 
-  return withTenant(ctx, async (tx) => {
+  return inTenantTransaction(ctx, existingTx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
     // Participating leave commands hold the shared side; busy configuration requires fresh review.
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
@@ -4092,6 +4137,10 @@ export async function updateLeaveType(
         leaveUnit: leaveType.leaveUnit,
         // Leave Year Type override (e1a51aea): selected for the before/after audit diff.
         yearCycleOverride: leaveType.yearCycleOverride,
+        // 2e1666ba Part 3 — the Event / Lifetime Quota, for the same diff.
+        eventDaysPerEvent: leaveType.eventDaysPerEvent,
+        eventMaxEvents: leaveType.eventMaxEvents,
+        eventMaxTotalDays: leaveType.eventMaxTotalDays,
         // Duplicate Leave Application Restriction (d5e51c34): selected for the before/after audit diff.
         duplicateApplicationPolicy: leaveType.duplicateApplicationPolicy,
         // Configurable Negative Leave Balance Validation (0ef0defd): selected for the before/after audit diff.
@@ -4140,12 +4189,16 @@ export async function updateLeaveType(
         throw new Error('A leave type cannot deduct from itself. Choose a different leave type.');
       }
       const [src] = await tx
-        .select({ name: leaveType.name, source: leaveType.balanceSourceTypeId, archivedAt: leaveType.archivedAt })
+        .select({ name: leaveType.name, source: leaveType.balanceSourceTypeId, archivedAt: leaveType.archivedAt, yearCycleOverride: leaveType.yearCycleOverride })
         .from(leaveType)
         .where(eq(leaveType.id, p.balanceSourceTypeId))
         .limit(1);
       // RLS scopes this read to the tenant, so a "not found" here also covers a cross-tenant id.
       if (!src) throw new Error('The selected balance deduction source is not a leave type of this tenant.');
+      // 2e1666ba Part 3 — an Event / Lifetime Quota type has no balance to lend: its days are counted per event.
+      if (src.yearCycleOverride === EVENT_CYCLE_OVERRIDE) {
+        throw new Error(`${src.name} is given per event (Event / Lifetime Quota) and has no balance to deduct from. Pick a leave type that keeps a balance.`);
+      }
       if (src.archivedAt) {
         throw new Error(`${src.name} is archived and cannot be used as a balance deduction source.`);
       }
@@ -4163,6 +4216,39 @@ export async function updateLeaveType(
         throw new Error(
           `${borrower.name} already deducts from this leave type, so this one must keep its own balance.`,
         );
+      }
+    }
+    // 2e1666ba Part 3 — EVENT / LIFETIME QUOTA, judged on the row as it will be after this save. Refused, with the
+    // reason, for the types whose days the law decides (Annual Leave, Maternity, Paternity — role first, the seeded
+    // code when unclassified; migration 9600's CHECK asks the same question), and for a type that borrows another
+    // type's balance or lends its own: the quota is counted per event, so there is no balance to share.
+    if (before) {
+      const cycleAfter = touchYearCycle ? (p.yearCycleOverride ?? null) : before.yearCycleOverride;
+      if (cycleAfter === EVENT_CYCLE_OVERRIDE) {
+        const roleAfter = roleSet.role !== undefined ? roleSet.role : before.role;
+        if (eventCycleRefusedFor({ role: roleAfter, code: before.code })) {
+          throw new LeaveTypeRuleError(
+            `${before.name}: Event / Lifetime Quota is not available for Annual Leave, Maternity Leave or Paternity Leave — their statutory rules decide their days. Choose another Leave Cycle.`,
+          );
+        }
+        const sourceAfter = touchBalanceSource ? (p.balanceSourceTypeId ?? null) : before.balanceSourceTypeId;
+        if (sourceAfter != null) {
+          throw new LeaveTypeRuleError(
+            `${before.name}: an Event / Lifetime Quota type keeps its own quota, so it cannot deduct from another leave type. Clear its Balance Deduction Source first.`,
+          );
+        }
+        if (touchYearCycle && before.yearCycleOverride !== EVENT_CYCLE_OVERRIDE) {
+          const [lender] = await tx
+            .select({ name: leaveType.name })
+            .from(leaveType)
+            .where(eq(leaveType.balanceSourceTypeId, p.id))
+            .limit(1);
+          if (lender) {
+            throw new LeaveTypeRuleError(
+              `${lender.name} deducts from ${before.name}, so ${before.name} must keep a balance and cannot use Event / Lifetime Quota.`,
+            );
+          }
+        }
       }
     }
     // Name uniqueness on rename (feedback 097de541): only when the name actually changes (case-insensitive),
@@ -4421,6 +4507,8 @@ export async function updateLeaveType(
           ...(touchLeaveUnit ? { leaveUnit: before?.leaveUnit ?? null } : {}),
           // A deferred move to a2c is recorded by the A2C job's release, with the change itself.
           ...(touchYearCycle && !deferredA2cJobId ? { yearCycleOverride: before?.yearCycleOverride ?? null } : {}),
+          // 2e1666ba Part 3 — the Event / Lifetime Quota numbers travel with the cycle.
+          ...(touchYearCycle && !deferredA2cJobId ? { eventDaysPerEvent: before?.eventDaysPerEvent ?? null, eventMaxEvents: before?.eventMaxEvents ?? null, eventMaxTotalDays: before?.eventMaxTotalDays ?? null } : {}),
           ...(touchProbation ? { probationEligibility: before?.probationEligibility ?? null } : {}),
           ...(touchVisibleToEmployee ? { visibleToEmployee: before?.visibleToEmployee ?? null } : {}),
           ...(touchEmployeeCanApply ? { employeeCanApply: before?.employeeCanApply ?? null } : {}),
@@ -4503,6 +4591,7 @@ export async function updateLeaveType(
           ...(touchVisual ? { color: nextColor ?? null, icon: nextIcon ?? null } : {}),
           ...(touchLeaveUnit ? { leaveUnit: p.leaveUnit ?? before?.leaveUnit ?? null } : {}),
           ...(touchYearCycle && !deferredA2cJobId ? { yearCycleOverride: p.yearCycleOverride ?? null } : {}),
+          ...(touchYearCycle && !deferredA2cJobId ? eventQuotaSet : {}),
           ...(touchProbation ? { probationEligibility: p.probationEligibility ?? null } : {}),
           ...(touchVisibleToEmployee ? { visibleToEmployee: p.visibleToEmployee ?? null } : {}),
           ...(touchEmployeeCanApply ? { employeeCanApply: p.employeeCanApply ?? null } : {}),
@@ -4575,14 +4664,15 @@ export async function setLeaveTypeRules(
      *  tests for null, not for emptiness). */
     roundingBands?: RoundingBand[] | null;
     /**
-     * 845903a3 (r313) — THE SECOND ROUNDING RULE, applied only to the DISPLAYED Entitlement figure after
+     * 845903a3 (r313) — THE SECOND ROUNDING RULE, applied to the DISPLAYED Entitlement figure after
      * proration. Same three shapes, same validation, same normalisation as the trio above, because
      * applyRounding takes its configuration as arguments and cannot tell the two apart.
      *
-     * ⚠️ It never reaches a ledger write. The accrual trio above is read by the granting engines AND the
-     * projection kernel through `leaveTypeRuleColumns`; these three are deliberately outside that map, so
-     * storing one cannot move a day count. That is the reporter's requirement stated as a constraint:
-     * EARNED TO DATE MUST NOT CHANGE.
+     * a76bbe93 (migration 9640) — it is now the ONE rounding rule an administrator edits. Besides the
+     * displayed Entitlement it rounds the days credited for leave given up front (hire grant, year-open,
+     * projection kernel), so it rides `leaveTypeRuleColumns`. It still never touches an earned (accrual)
+     * type's Earned to Date, which keeps the trio above; that trio is no longer edited by any screen, and
+     * a save that does not post `roundingMethodRendered` leaves it exactly as stored.
      */
     entitlementRoundingMethod?: 'custom' | null;
     entitlementRoundingThreshold?: number | null;
@@ -4596,6 +4686,8 @@ export async function setLeaveTypeRules(
      */
     isAnnualLeave?: boolean;
   },
+  /** 3ac01b97 — as `updateLeaveType`: the tab's one Save hands its transaction in. */
+  existingTx?: Tx,
 ) {
   const intIn = (v: number | null | undefined, lo: number, hi: number, label: string) => {
     if (v === null || v === undefined) return v;
@@ -4784,7 +4876,7 @@ export async function setLeaveTypeRules(
   if (clearsUnconfigured) set.accrualUnconfigured = null;
   if (Object.keys(set).length === 0 && p.isAnnualLeave === undefined) return { unconfiguredCleared: false };
 
-  return withTenant(ctx, async (tx) => {
+  return inTenantTransaction(ctx, existingTx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
     // Participating leave commands hold the shared side; busy configuration requires fresh review.
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
@@ -4815,6 +4907,11 @@ export async function setLeaveTypeRules(
         roundingMethod: leaveType.roundingMethod,
         roundingThreshold: leaveType.roundingThreshold,
         roundingBands: leaveType.roundingBands,
+        // a76bbe93 — the Entitlement rounding trio now rounds the days credited for leave given up front, so
+        // its change is a rule change like any other and the audit trail records both sides of it.
+        entitlementRoundingMethod: leaveType.entitlementRoundingMethod,
+        entitlementRoundingThreshold: leaveType.entitlementRoundingThreshold,
+        entitlementRoundingBands: leaveType.entitlementRoundingBands,
         maxBalanceDays: leaveType.maxBalanceDays,
       })
       .from(leaveType)
@@ -4848,7 +4945,7 @@ export async function setLeaveTypeRules(
       !isEarnedAccrualType({ role: annualSwitch.roleAfter, code: identity.code })
     ) {
       throw new LeaveTypeRuleError(
-        `${identity.name} is not your Annual Leave. Earned Accrual (Monthly or Daily Accrual) applies only to Annual Leave; every other leave type is entitlement-based. Choose None, or switch on “This is our Annual Leave” if this is your Annual Leave.`,
+        `${identity.name} is not your Annual Leave. Earned Accrual (Monthly, Daily or Yearly Accrual) applies only to Annual Leave; every other leave type is entitlement-based. Choose Full Entitlement (Upfront), or switch on “This is our Annual Leave” if this is your Annual Leave.`,
       );
     }
     if (annualSwitch.roleAfter !== annualSwitch.roleBefore) {

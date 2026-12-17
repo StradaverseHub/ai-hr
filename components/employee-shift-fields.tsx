@@ -6,6 +6,7 @@ import { inputCls } from '@/components/ui';
 import {PersonnelField} from '@/components/personnel-field';
 import {personnelControl,personnelInput,personnelFormLabel} from '@/lib/personnel-form-contract';
 import { DateField } from '@/components/ui/date-field';
+import { ChoiceSelect } from '@/components/ui/choice-select';
 import {rotationVersionOn} from '@/core/week-pattern';
 
 type ShiftOption = { id: string; label: string; archived?:boolean };
@@ -32,6 +33,10 @@ type AllowedPool={baseShiftIds:string[];versions:{effectiveFrom:string;allowedSh
  * was not, so saving here replaced the old shift with no date and no history. The date sits on the SAME row
  * as Shift type and Backup shift (matching the Location card) and is `required` with no default of its own:
  * the page passes today's date in the tenant's calendar, exactly as the Location card does.
+ *
+ * 9d152a92 — the 5-choice rule: Shift type (2) stays a plain select; the Backup shift opens with a search box
+ * when 5 or more shifts are offered. The placeholder is not a choice, and neither is the disabled row that
+ * keeps a stored shift visible after it was archived or left the allowed pool (a legacy row).
  */
 export function EmployeeShiftFields({
   defaultType,
@@ -74,14 +79,13 @@ export function EmployeeShiftFields({
           </select>
         </PersonnelField>
         <PersonnelField fieldId="attendance.work_location_and_shift_arrangement.backupshiftid">
-          <select {...personnelControl('attendance.work_location_and_shift_arrangement.backupshiftid')} value={selectedShift} onChange={e=>setSelectedShift(e.target.value)} className={inputCls}>
-            <option value="">{t('defaultShiftChoose')}</option>
-            {options.map((sh) => (
-              <option key={sh.id} value={sh.id} disabled={!!sh.archived||!!allowed&&!allowed.has(sh.id)}>
-                {sh.label}
-              </option>
-            ))}
-          </select>
+          <ChoiceSelect {...personnelControl('attendance.work_location_and_shift_arrangement.backupshiftid')} value={selectedShift} onChange={setSelectedShift} className={inputCls}
+            blank={t('defaultShiftChoose')}
+            options={options.map((sh) => {
+              const disabled=!!sh.archived||!!allowed&&!allowed.has(sh.id);
+              return { value: sh.id, label: sh.label, disabled, uncounted: disabled };
+            })}
+          />
         </PersonnelField>
         {/* 18504ca6 — pushed to the end of the row (sm:ml-auto) so it lands where the Location card's own
             Effective date lands, which is the symmetry the reporter photographed. */}

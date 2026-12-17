@@ -66,6 +66,19 @@ const nextConfig: NextConfig = {
    * WITHOUT a prefetch is always rendered fresh.
    */
   experimental: {
+    /**
+     * Staging heap OOM, 15–16 Dec 2026. Off: `next start` loads a route's modules when that route is first requested.
+     * Next's default (true) loads all 1,011 route entries at startup. Measured on the deployed build
+     * 71xFncFPJdBKRuiNCtnjw with staging's 768 MB old-space flag (816 MB heap limit):
+     *   - Startup: 506 MB live before any request. 405 MB of that is server script source text, and 272 MB is
+     *     51 byte-identical copies of one shared route-handler chunk.
+     *   - Staging's 299 GET routes, then every static page: the default aborted with "heap out of memory" at about
+     *     757 MB live. With this off the same run survived: 177 MB at startup, 676 MB at its peak.
+     * Cost: about 18 ms more on each route's first request. Next never unloads a module, so a process that serves every
+     * route still ends near the default's figure (about 850 MB). The web heap flag must cover that (deploy/DEPLOY.md,
+     * "Web heap"). Guarded by test/next-start-route-preload.test.ts.
+     */
+    preloadEntriesOnStart: false,
     staleTimes: { static: 30 },
     serverActions: { bodySizeLimit: Math.max(PHOTO_ACTION_BODY_LIMIT,PROFILE_ATTACHMENT_ACTION_BODY_LIMIT) },
     // Retain a complete bounded body for Notice multipart and profile evidence actions;

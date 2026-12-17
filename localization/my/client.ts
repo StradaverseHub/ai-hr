@@ -20,6 +20,8 @@ import { validPassportMY } from './passport';
 import { entitlement } from './leave';
 import { BNM_BANKS } from './bank-files/bnm-codes';
 import { defaultSocsoEisNumber } from './socso-eis';
+// Board f9b437f4 revision 3 — the SOCSO & EIS card's Auto lines, from the db-free leaf the payroll kernel reads.
+import { socsoEisAutoExplainMY, socsoEisPermanentResidentApplicableMY } from './socso-category';
 // 04b88724 — THE child-relief derivation, from the same db-free leaf the server pack's
 // `childReliefAmountFor` is built on. This is the whole point of putting it in a leaf: the Identification &
 // Tax card prices the grid the admin is typing into with the PACK's arithmetic, not a copy of it.
@@ -39,6 +41,8 @@ export const myClientPack: CountryPackClient = {
     // 35b7af0a group 7 — the SAME default the Personnel card applies server-side, so the wizard's
     // shared SOCSO/EIS group cannot drift from it. From ./socso-eis, a db-free leaf (see its header).
     defaultSocsoEisNumber,
+    socsoEisAuto: socsoEisAutoExplainMY,
+    socsoEisPermanentResidentApplicable: socsoEisPermanentResidentApplicableMY,
     validatePassport: validPassportMY,
     creationDefaults: {subjectToSkbbk: true},
     // r393 (685d2380 step 3b) — the Create New Employee draft names a refused EPF box and a refused income

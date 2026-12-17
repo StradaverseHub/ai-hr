@@ -1,0 +1,505 @@
+'use client';
+/**
+ * 3ac01b97 (owner-approved plan) — ONE SAVE PER TAB of Leave Setting › Entitlements › (a leave type).
+ *
+ * Every card on a tab used to carry its own Save, each saving only that card, so changing two cards and pressing
+ * one Save lost the other change. Now each tab has exactly one Save, in a bar fixed to the bottom of the tab with
+ * "Discard changes" beside it, and it saves every changed card on the tab together:
+ *
+ *   · each card still posts exactly what its own Save posted (its hidden `id`/`name` and tri-state marker), so the
+ *     server reads it with the same translation and the same service — see `saveLeaveTypeTabAction`
+ *     (app/admin/actions.ts) and core/leave-type-tab-save.ts, which runs every changed card in ONE transaction;
+ *   · a card nobody changed is not sent, so nothing of it is written;
+ *   · if any card has a problem nothing on the tab is saved, and that card is outlined with its message;
+ *   · Save stays greyed out until something on the tab changes; changing the Name, Code or Paid setting still asks
+ *     "Save changes?" first, and no other confirmation is added;
+ *   · after saving the administrator stays on the same tab and sees "Saved".
+ *
+ * HOW A CARD TAKES PART. A card that is a <form> renders <TabCardForm kind=…> in place of <form>. It snapshots what
+ * the form would post when it appears, and compares again after each edit inside it, so a card is "changed" exactly
+ * when what it would post differs from what it posted when it was drawn — the same test the details card's own Save
+ * used. Changes a component makes to itself before anybody touches the card (a picker settling its hidden input)
+ * refresh the snapshot instead. The approval rules editor, which is not a form, takes part through
+ * `useTabSaveCard`.
+ *
+ * Non-save actions are untouched and stay immediate: Archive / Delete, the benefit scheme rows (create, stop,
+ * delete), and the approval rule editor's Add / Remove of a row, which edit the list the bar then saves.
+ */
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type FormHTMLAttributes,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { Button } from '@/components/ui';
+import { ConfirmDialog } from '@/components/ui/confirm-submit';
+import { redrawPageKeepingFrame } from '@/lib/action-navigation';
+import { cn } from '@/lib/utils';
+import type { LeaveTypeTabCard, SaveLeaveTypeTabResult } from '@/app/admin/actions';
+
+export type SaveLeaveTypeTab = (input: { leaveTypeId: string; cards: LeaveTypeTabCard[] }) => Promise<SaveLeaveTypeTabResult>;
+
+/** A card's problem, shown on the card: the server's words, or "a field here is missing or out of range". */
+export type TabCardProblem = { message?: string; invalid?: boolean; code?: string; row?: number | null };
+
+/** What a card hands the bar when Save is pressed: what to send, or that its own check refused. */
+export type TabCardCollected = { card: LeaveTypeTabCard } | { refused: true };
+
+type CardHandle = {
+  element: () => HTMLElement | null;
+  collect: () => TabCardCollected;
+  /** Whether this card's change needs the "Save changes?" confirmation (Name, Code or Paid). */
+  needsConfirm: () => boolean;
+  /** The save committed: what the card shows now is what is stored. */
+  saved: () => void;
+  showProblem: (problem: TabCardProblem | null) => void;
+  /** Bring the card into view (opening a folded section around it) and point at what needs fixing. */
+  reveal: () => void;
+};
+
+type PanelApi = {
+  register: (id: string, handle: CardHandle) => () => void;
+  setDirty: (id: string, dirty: boolean) => void;
+  requestSave: () => void;
+};
+
+type Phase = 'idle' | 'saving' | 'saved' | 'failed';
+
+type PanelState = {
+  tab: string;
+  changed: number;
+  phase: Phase;
+  general: string | null;
+  requestSave: () => void;
+  discard: () => void;
+};
+
+/** What the leave type's tabs share: which type, the action, and which tabs hold unsaved changes. */
+export type TabSaveScopeValue = {
+  leaveTypeId: string;
+  saveTab: SaveLeaveTypeTab;
+  /** Tab keys in walk order with their labels, for the reminder. */
+  tabs: { key: string; label: string }[];
+  /** How many changed cards each tab holds now. */
+  unsaved: Record<string, number>;
+  report: (tab: string, changed: number) => void;
+  discard: (tab: string) => void;
+  goTo: (tab: string) => void;
+};
+
+const ScopeContext = createContext<TabSaveScopeValue | null>(null);
+const PanelContext = createContext<PanelApi | null>(null);
+const PanelStateContext = createContext<PanelState | null>(null);
+
+export function TabSaveScope({ value, children }: { value: TabSaveScopeValue; children: ReactNode }) {
+  return <ScopeContext.Provider value={value}>{children}</ScopeContext.Provider>;
+}
+
+/** Everything a form would post, in order — the same pairs `new FormData(form)` sends. */
+function entriesOf(form: HTMLFormElement): [string, string][] {
+  const out: [string, string][] = [];
+  new FormData(form).forEach((value, name) => {
+    out.push([name, typeof value === 'string' ? value : value.name]);
+  });
+  return out;
+}
+
+const valuesOf = (entries: [string, string][], name: string) =>
+  entries
+    .filter(([k]) => k === name)
+    .map(([, v]) => v)
+    .join('\u0001');
+
+/** Open every folded <details> around `el`, so a problem inside "More settings" can be seen and fixed. */
+function openFoldsAround(el: Element) {
+  for (let fold = el.closest('details'); fold; fold = fold.parentElement?.closest('details') ?? null) {
+    fold.open = true;
+  }
+}
+
+/** The changed cards, in the order they appear on the tab — the order the server applies them in. */
+function changedInScreenOrder(cards: Map<string, CardHandle>, dirty: ReadonlySet<string>): CardHandle[] {
+  return [...cards.entries()]
+    .filter(([id]) => dirty.has(id))
+    .map(([, handle]) => handle)
+    .sort((a, b) => {
+      const ea = a.element();
+      const eb = b.element();
+      if (!ea || !eb || ea === eb) return 0;
+      return ea.compareDocumentPosition(eb) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+    });
+}
+
+function scrollToCard(el: Element) {
+  if (typeof (el as HTMLElement).scrollIntoView === 'function') {
+    (el as HTMLElement).scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+}
+
+/**
+ * One tab's save: the registry of its cards and the state its bar shows. Wraps the tab's content; the bar itself is
+ * <TabSaveBar />, placed inside the tab's card so it sits at the bottom of the tab.
+ */
+export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: boolean; children: ReactNode }) {
+  const scope = useContext(ScopeContext);
+  const router = useRouter();
+  const tBar = useTranslations('admin.leaveConfigTypes.saveBar');
+  const cards = useRef(new Map<string, CardHandle>());
+  const [dirty, setDirtyIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [general, setGeneral] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  // The changed cards as of the last report — what Save sends. Kept in step with `dirty` where it changes.
+  const dirtyRef = useRef<ReadonlySet<string>>(dirty);
+  const busy = useRef(false);
+
+  const setDirty = useCallback((id: string, isDirty: boolean) => {
+    const current = dirtyRef.current;
+    // A card that reports what it already reported changes nothing: drawing a card's problem, for one, must not
+    // clear the "nothing was saved" the bar is showing about it.
+    if (current.has(id) === isDirty) return;
+    const next = new Set(current);
+    if (isDirty) next.add(id);
+    else next.delete(id);
+    dirtyRef.current = next;
+    setDirtyIds(next);
+    if (isDirty) {
+      // A card that newly holds a change: the bar's last "Saved" or "nothing was saved" no longer describes the tab.
+      setPhase((p) => (p === 'saving' ? p : 'idle'));
+      setGeneral(null);
+    }
+  }, []);
+
+  const register = useCallback(
+    (id: string, handle: CardHandle) => {
+      cards.current.set(id, handle);
+      return () => {
+        cards.current.delete(id);
+        setDirty(id, false);
+      };
+    },
+    [setDirty],
+  );
+
+  const report = scope?.report;
+  useEffect(() => {
+    report?.(tab, dirty.size);
+  }, [report, tab, dirty.size]);
+
+  const save = async () => {
+    if (!scope || busy.current) return;
+    const list = changedInScreenOrder(cards.current, dirtyRef.current);
+    if (list.length === 0) return;
+    setGeneral(null);
+    for (const card of list) card.showProblem(null);
+    const sent: LeaveTypeTabCard[] = [];
+    const refused: CardHandle[] = [];
+    for (const card of list) {
+      const collected = card.collect();
+      if ('refused' in collected) refused.push(card);
+      else sent.push(collected.card);
+    }
+    if (refused.length > 0) {
+      // A card's own check refused (a required value missing, a number out of range, a rule list that does not
+      // hold together): nothing is sent, so nothing on the tab is saved.
+      setPhase('failed');
+      refused[0].reveal();
+      return;
+    }
+    busy.current = true;
+    setPhase('saving');
+    let result: SaveLeaveTypeTabResult;
+    try {
+      result = await scope.saveTab({ leaveTypeId: scope.leaveTypeId, cards: sent });
+    } catch {
+      busy.current = false;
+      setPhase('failed');
+      setGeneral(tBar('unexpected'));
+      return;
+    }
+    busy.current = false;
+    if (result.ok) {
+      for (const card of list) card.saved();
+      setPhase('saved');
+      redrawPageKeepingFrame(router);
+      return;
+    }
+    setPhase('failed');
+    let first: CardHandle | null = null;
+    for (const e of result.errors) {
+      const card = e.index >= 0 ? list[e.index] : undefined;
+      if (!card) {
+        setGeneral(e.error);
+        continue;
+      }
+      card.showProblem({ message: e.error, code: e.code, row: e.row ?? null });
+      first ??= card;
+    }
+    first?.reveal();
+  };
+  const saveRef = useRef(save);
+  useEffect(() => {
+    saveRef.current = save;
+  });
+
+  const requestSave = useCallback(() => {
+    if (busy.current || dirtyRef.current.size === 0) return;
+    const list = changedInScreenOrder(cards.current, dirtyRef.current);
+    if (list.some((card) => card.needsConfirm())) setConfirming(true);
+    else void saveRef.current();
+  }, []);
+
+  const api = useMemo<PanelApi>(() => ({ register, setDirty, requestSave }), [register, setDirty, requestSave]);
+  const discard = useCallback(() => scope?.discard(tab), [scope, tab]);
+  const state = useMemo<PanelState>(
+    () => ({ tab, changed: dirty.size, phase, general, requestSave, discard }),
+    [tab, dirty.size, phase, general, requestSave, discard],
+  );
+  const tLeave = useTranslations('admin.leave');
+
+  return (
+    <PanelContext.Provider value={api}>
+      <PanelStateContext.Provider value={state}>
+        <div hidden={hidden} data-tab-save-panel={tab}>
+          {children}
+        </div>
+        {confirming ? (
+          <ConfirmDialog
+            variant="default"
+            title={tLeave('saveConfirmTitle')}
+            description={tLeave('saveConfirmDescription')}
+            confirmLabel={tLeave('saveConfirmConfirm')}
+            onConfirm={() => {
+              setConfirming(false);
+              void saveRef.current();
+            }}
+            onCancel={() => setConfirming(false)}
+          />
+        ) : null}
+      </PanelStateContext.Provider>
+    </PanelContext.Provider>
+  );
+}
+
+/** The tab's one Save, with Discard changes, the count of changed cards, "Saved", and other tabs' unsaved work. */
+export function TabSaveBar() {
+  const state = useContext(PanelStateContext);
+  const scope = useContext(ScopeContext);
+  const tBar = useTranslations('admin.leaveConfigTypes.saveBar');
+  const tLeave = useTranslations('admin.leave');
+  if (!state) return null;
+  const { tab, changed, phase, general, requestSave, discard } = state;
+  const saving = phase === 'saving';
+  const elsewhere = (scope?.tabs ?? []).filter((x) => x.key !== tab && (scope?.unsaved[x.key] ?? 0) > 0);
+  return (
+    <div
+      role="region"
+      aria-label={tBar('label')}
+      data-testid="tab-save-bar"
+      className="sticky bottom-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-b-[1.25rem] border-t border-border bg-card/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80"
+    >
+      {elsewhere.length > 0 ? (
+        <div data-testid="tab-save-reminder" className="flex w-full flex-wrap items-center gap-2 text-xs text-amber-800 dark:text-amber-300">
+          <span>{tBar('otherTabs')}</span>
+          {elsewhere.map((x) => (
+            <Button key={x.key} type="button" size="sm" variant="link" className="h-auto p-0 text-xs" onClick={() => scope?.goTo(x.key)}>
+              {x.label}
+            </Button>
+          ))}
+          <span className="text-muted-foreground">{tBar('otherTabsHelp')}</span>
+        </div>
+      ) : null}
+      <div className="min-w-0 flex-1 text-sm" aria-live="polite">
+        {phase === 'failed' ? (
+          <p role="alert" className="text-destructive">
+            {general ?? tBar('failed')}
+          </p>
+        ) : phase === 'saved' && changed === 0 ? (
+          <p role="status" className="text-emerald-700 dark:text-emerald-400">
+            {tBar('saved')}
+          </p>
+        ) : changed > 0 ? (
+          <p role="status" className="text-amber-800 dark:text-amber-300">
+            {tBar('changed', { count: changed })}
+          </p>
+        ) : null}
+      </div>
+      <div className="flex items-center gap-2">
+        <Button type="button" size="sm" variant="outline" disabled={changed === 0 || saving} onClick={discard}>
+          {tLeave('discardChanges')}
+        </Button>
+        <Button type="button" size="sm" disabled={changed === 0 || saving} aria-busy={saving} onClick={requestSave}>
+          {saving ? tBar('saving') : tLeave('save')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A card that is a form. Renders the <form> it replaces — same action, same fields — and takes part in the tab's
+ * one Save. Pressing Enter in a field asks the bar to save, as the bar's Save button does.
+ *
+ * `confirmFields`: the fields whose change asks "Save changes?" before saving (the details card's Name, Code and
+ * Paid).
+ */
+export function TabCardForm({
+  kind,
+  confirmFields,
+  className,
+  children,
+  ...rest
+}: {
+  kind: 'type' | 'rules' | 'defaultTable';
+  confirmFields?: string[];
+  children?: ReactNode;
+} & Omit<FormHTMLAttributes<HTMLFormElement>, 'children' | 'onSubmit'>) {
+  const panel = useContext(PanelContext);
+  const tBar = useTranslations('admin.leaveConfigTypes.saveBar');
+  const ref = useRef<HTMLFormElement>(null);
+  const id = useId();
+  const [problem, setProblem] = useState<TabCardProblem | null>(null);
+  const confirmKey = (confirmFields ?? []).join('\u0001');
+
+  useEffect(() => {
+    const form = ref.current;
+    if (!form || !panel) return;
+    const fields = confirmKey ? confirmKey.split('\u0001') : [];
+    let snapshot = entriesOf(form);
+    let snapshotKey = JSON.stringify(snapshot);
+    // Until somebody edits the card, a change in what it would post is the component settling, not an edit.
+    let touched = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const compare = () => {
+      timer = undefined;
+      const now = entriesOf(form);
+      const nowKey = JSON.stringify(now);
+      if (!touched) {
+        snapshot = now;
+        snapshotKey = nowKey;
+        return;
+      }
+      panel.setDirty(id, nowKey !== snapshotKey);
+    };
+    // After React has applied whatever the edit changed (a controlled field, a row added by a button).
+    const later = () => {
+      if (timer === undefined) timer = setTimeout(compare, 0);
+    };
+    const edited = () => {
+      touched = true;
+      later();
+    };
+    const EDITS = ['input', 'change', 'click', 'keydown', 'focusin'] as const;
+    for (const type of EDITS) form.addEventListener(type, edited);
+    const observer = new MutationObserver(later);
+    observer.observe(form, { subtree: true, childList: true, attributes: true });
+    const unregister = panel.register(id, {
+      element: () => form,
+      collect: () => {
+        if (!form.checkValidity()) {
+          setProblem({ invalid: true });
+          return { refused: true };
+        }
+        return { card: { kind, entries: entriesOf(form) } };
+      },
+      needsConfirm: () => {
+        if (fields.length === 0) return false;
+        const now = entriesOf(form);
+        return fields.some((name) => valuesOf(snapshot, name) !== valuesOf(now, name));
+      },
+      saved: () => {
+        snapshot = entriesOf(form);
+        snapshotKey = JSON.stringify(snapshot);
+        touched = false;
+        setProblem(null);
+        panel.setDirty(id, false);
+      },
+      showProblem: setProblem,
+      reveal: () => {
+        openFoldsAround(form);
+        scrollToCard(form);
+        if (!form.checkValidity()) form.reportValidity();
+      },
+    });
+    return () => {
+      for (const type of EDITS) form.removeEventListener(type, edited);
+      observer.disconnect();
+      if (timer !== undefined) clearTimeout(timer);
+      unregister();
+    };
+  }, [panel, id, kind, confirmKey]);
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    if (!panel) return;
+    // The card has no Save of its own: Enter in a field asks the tab's bar, which saves every changed card.
+    event.preventDefault();
+    panel.requestSave();
+  };
+
+  return (
+    <form
+      ref={ref}
+      {...rest}
+      onSubmit={onSubmit}
+      data-tab-card={kind}
+      data-card-problem={problem ? 'true' : undefined}
+      className={cn(className, problem && 'ring-2 ring-destructive/60')}
+    >
+      {problem ? (
+        <p role="alert" className="col-span-full w-full basis-full text-xs font-medium text-destructive">
+          {problem.invalid ? tBar('cardInvalid') : problem.message}
+        </p>
+      ) : null}
+      {children}
+    </form>
+  );
+}
+
+/**
+ * A card that is not a form (the approval rules editor). It tells the bar whether it holds a change, hands over
+ * what to send when Save is pressed, and shows its own problem. Returns whether a tab bar owns Save — outside a tab
+ * the component keeps its own Save.
+ */
+export function useTabSaveCard(card: {
+  dirty: boolean;
+  element: RefObject<HTMLElement | null>;
+  collect: () => TabCardCollected;
+  saved: () => void;
+  showProblem: (problem: TabCardProblem | null) => void;
+}): boolean {
+  const panel = useContext(PanelContext);
+  const id = useId();
+  const latest = useRef(card);
+  useEffect(() => {
+    latest.current = card;
+  });
+  useEffect(() => {
+    if (!panel) return;
+    return panel.register(id, {
+      element: () => latest.current.element.current,
+      collect: () => latest.current.collect(),
+      needsConfirm: () => false,
+      saved: () => latest.current.saved(),
+      showProblem: (problem) => latest.current.showProblem(problem),
+      reveal: () => {
+        const el = latest.current.element.current;
+        if (el) scrollToCard(el);
+      },
+    });
+  }, [panel, id]);
+  const isDirty = card.dirty;
+  useEffect(() => {
+    panel?.setDirty(id, isDirty);
+  }, [panel, id, isDirty]);
+  return panel !== null;
+}

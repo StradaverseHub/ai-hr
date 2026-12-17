@@ -434,11 +434,24 @@ describe('System Labels authenticated Excel browser journey',()=>{
   expect((await downloadCategory('religion')).map(row=>row.values.Code)).toContain('BROWSER_RELIGION_ONLY');
 
   await navigate(page,labelsPath,en);
+  // Board c1deede9: Export downloads exactly the rows on screen. Departments open on Active, so the archived
+  // department is neither on screen nor in the file.
+  const departmentCodes=async()=>(await downloadCategory('department')).map(row=>row.values.Code);
+  const departments=await departmentCodes();
+  expect(departments).toContain('Finance');
+  expect(departments).not.toContain('BROWSER_INACTIVE_DEPARTMENT');
+  expect(departments).not.toContain('BROWSER_POSITION_ONLY');
   await page.getByRole('button',{name:en.admin.systemLabels.filter,exact:true}).click();
-  await page.getByPlaceholder(en.admin.systemLabels.searchPlaceholder,{exact:true}).fill('A code absent from the table');
-  const departments=await downloadCategory('department');
-  expect(departments.map(row=>row.values.Code)).toEqual(expect.arrayContaining(['Finance','BROWSER_INACTIVE_DEPARTMENT']));
-  expect(departments.map(row=>row.values.Code)).not.toContain('BROWSER_POSITION_ONLY');
+  // All statuses shows every row, so the file is the whole category, archived rows included (today's request).
+  await page.locator('select').filter({has:page.locator('option[value="archived"]')}).selectOption('all');
+  expect(await departmentCodes()).toEqual(expect.arrayContaining(['Finance','BROWSER_INACTIVE_DEPARTMENT']));
+  const search=page.getByPlaceholder(en.admin.systemLabels.searchPlaceholder,{exact:true});
+  await search.fill('BROWSER_INACTIVE');
+  expect(await departmentCodes()).toEqual(['BROWSER_INACTIVE_DEPARTMENT']);
+  // A search nothing matches gives an empty table and a file with the headings and no rows.
+  await search.fill('A code absent from the table');
+  expect(await departmentCodes()).toEqual([]);
+  await search.fill('');
   await page.getByRole('button',{name:/^Positions/}).click();
   const positions=await downloadCategory('position');
   expect(positions.map(row=>row.values.Code)).toContain('BROWSER_POSITION_ONLY');

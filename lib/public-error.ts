@@ -108,7 +108,8 @@ export function databaseErrorReason(d: PgErrorDetail): DatabaseErrorReason | und
     case '23502':
       return 'required';
     case '23P01':
-      return 'overlap';
+      // a1412a3d — the one-person-per-Employee-ID exclusion (migration 9690) is a duplicate ID, not a date overlap.
+      return d.constraint === 'employment_employee_code_person_ex' ? undefined : 'overlap';
     case '23503':
       // Postgres words the two directions differently; the wording is the server's, not ours.
       if (/^update or delete on table/i.test(message)) return 'inUse';
