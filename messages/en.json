@@ -32854,7 +32854,7 @@
       "dayHours": "Hours in one day (when a range uses Days or a Pay Item priced by the day)",
       "hoursInADay": "hours",
       "dayHoursHelp": "Days = rounded minutes ÷ (these hours × 60). The system never picks this number for you.",
-      "moneyFromPayItem": "The money comes from each Pay Item's own setting in Payroll (for example its rate per hour or per day). This table only decides how much time is posted, and in which unit.",
+      "moneyFromPayItem": "The money comes from each Pay Item's own setting in Payroll (for example its rate per hour or per day, or its Formula ID). This table only decides how much time is posted, and in which unit.",
       "noPayItems": "No active Pay Item with the Payroll Category Overtime applies to these [[legalEntity.otherLower]] yet. Set one up in Payroll > Pay Items first.",
       "problems": {
         "rowsRequired": "Add at least one range.",
@@ -32893,14 +32893,18 @@
       "pricedBy": {
         "hours": "per hour",
         "days": "per day",
+        "formula": "calculated by formula",
         "none": "no rate set"
       },
       "notOvertimeCategory": "{item} (not in the Overtime category)",
       "rowNotice": {
-        "noRate": "{item} has no hourly or daily rate, so Payroll cannot work out this overtime. Set its rate under Payroll > Pay Items, or choose another Pay Item.",
+        "noRate": "{item} has no hourly or daily rate and no Formula ID that Payroll can use, so Payroll cannot work out this overtime. Set its rate or Formula ID under Payroll > Pay Items, or choose another Pay Item.",
         "convertToHours": "Posted to {item} as hours: 1 day = {hours} hours.",
         "convertToDays": "Posted to {item} as days: {hours} hours = 1 day.",
-        "convertNeedsDayHours": "Posted to {item} as {unit}, converted with the hours in one day. Enter them below."
+        "convertNeedsDayHours": "Posted to {item} as {unit}, converted with the hours in one day. Enter them below.",
+        "formulaMinutes": "Posted to {item} as minutes; {item}'s formula works out the amount.",
+        "formulaHours": "Posted to {item} as hours; {item}'s formula works out the amount.",
+        "formulaDays": "Posted to {item} as days; {item}'s formula works out the amount."
       }
     },
     "eligibilityStep": {

@@ -39,7 +39,22 @@ export async function priceIndividualTxnInputTx(tx:Tx,ctx:SessionContext,p:Indiv
  }
  if(!isPayFormulaQuantityUnit(p.unit)||!Number.isFinite(p.quantity)||!(p.quantity!>0))throw new PayFormulaError('Enter a positive quantity, hours, days, units or minutes.');
  if(Number(p.quantity!.toFixed(2))!==p.quantity)throw new PayFormulaError('Enter a quantity with at most two decimal places.');
- let cycleId=p.cycleId??null;
+ const cycleId=await calculationCycleTx(tx,ctx,{companyId:p.companyId,payPeriod:p.payPeriod,cycleId:p.cycleId??null,batchId:p.batchId??null});
+ if(item.rule?.kind!=='formula_builder')throw new PayFormulaError('The Pay Item no longer has an assigned Formula ID. Reopen the transaction.');
+ // The selected payroll month owns payroll sources; retain an out-of-month work date on the ledger.
+ const end=payPeriodEnd(p.payPeriod);
+ // ad6ed930 — the work date also goes as itself: it bounds the price at the employee's last day, and a former
+ // employee's late claim is priced in the month the work was done (see simulatePayFormulaTx).
+ const {result,formula}=await savedFormulaEvaluationTx(tx,ctx,{code:item.code,formulaId:item.rule.formulaId,companyId:p.companyId,employmentId:p.employmentId,payPeriod:p.payPeriod,asOf:p.txnDate.startsWith(p.payPeriod+'-')?p.txnDate:end,workDate:p.txnDate,cycleId,batchId:p.batchId??null,input:payFormulaKeyedInput({amount:p.amount,quantity:p.quantity,unit:p.unit,calculationMethod:'formula'}).value!});
+ if(!result.passed||result.amount==null)throw new PayFormulaError(result.error??'The saved formula could not calculate this transaction.');
+ const amount=Number(result.amount);if(!Number.isFinite(amount)||amount<=0)throw new PayFormulaError('The formula must produce a positive transaction amount.');
+ return {amount,calculationMethod:'formula' as const,formulaId:formula.id,formulaRevisionId:formula.revisionId};
+}
+const payPeriodEnd=(payPeriod:string)=>new Date(Date.UTC(Number(payPeriod.slice(0,4)),Number(payPeriod.slice(5)),0)).toISOString().slice(0,10);
+/** The payroll cycle a Formula Builder price is evaluated in: the run's own cycle, else the one configured cycle of the
+ * run's type (or, with no run, the one regular cycle). Shared by entry pricing and overtime posting. */
+async function calculationCycleTx(tx:Tx,ctx:SessionContext,p:{companyId:string;payPeriod:string;cycleId:string|null;batchId:string|null}):Promise<string>{
+ let cycleId=p.cycleId;
  if(p.batchId){
   const [batch]=await tx.execute<{cycleId:string|null;runType:string}>(sql`select payroll_cycle_id as "cycleId",run_type as "runType" from payroll_batch where id=${p.batchId}::uuid and company_id=${p.companyId}::uuid and tenant_id=${ctx.tenantId}::uuid and pay_period=${p.payPeriod}`);
   if(!batch)throw new PayFormulaError('The selected payroll run is unavailable.');
@@ -48,16 +63,36 @@ export async function priceIndividualTxnInputTx(tx:Tx,ctx:SessionContext,p:Indiv
   if(!cycleId){const cycles=await tx.execute<{id:string}>(sql`select id from payroll_cycle where company_id=${p.companyId}::uuid and tenant_id=${ctx.tenantId}::uuid and archived_at is null and run_type=${batch.runType}`);if(cycles.length!==1)throw new PayFormulaError('Choose the exact configured payroll cycle before calculating.');cycleId=cycles[0].id;}
  }
  if(!cycleId){const cycles=await tx.execute<{id:string}>(sql`select id from payroll_cycle where company_id=${p.companyId}::uuid and tenant_id=${ctx.tenantId}::uuid and archived_at is null and run_type='regular'`);if(cycles.length!==1)throw new PayFormulaError('Choose the configured payroll cycle before calculating.');cycleId=cycles[0].id;}
- if(item.rule?.kind!=='formula_builder')throw new PayFormulaError('The Pay Item no longer has an assigned Formula ID. Reopen the transaction.');
- const formula=await loadSavedFormulaProgramTx(tx,ctx,item.rule.formulaId,p.companyId);
- // The selected payroll month owns payroll sources; retain an out-of-month work date on the ledger.
- const end=new Date(Date.UTC(Number(p.payPeriod.slice(0,4)),Number(p.payPeriod.slice(5)),0)).toISOString().slice(0,10);
- // ad6ed930 — the work date also goes as itself: it bounds the price at the employee's last day, and a former
- // employee's late claim is priced in the month the work was done (see simulatePayFormulaTx).
- const result=await simulatePayFormulaTx(tx,ctx,formula,{companyId:p.companyId,employmentId:p.employmentId,period:p.payPeriod,asOf:p.txnDate.startsWith(p.payPeriod+'-')?p.txnDate:end,cycleId,currentCode:item.code,input:payFormulaKeyedInput({amount:p.amount,quantity:p.quantity,unit:p.unit,calculationMethod:'formula'}).value!,...(p.batchId?{batchId:p.batchId}:{})},{workDate:p.txnDate});
- if(!result.passed||result.amount==null)throw new PayFormulaError(result.error??'The saved formula could not calculate this transaction.');
- const amount=Number(result.amount);if(!Number.isFinite(amount)||amount<=0)throw new PayFormulaError('The formula must produce a positive transaction amount.');
- return {amount,calculationMethod:'formula' as const,formulaId:formula.id,formulaRevisionId:formula.revisionId};
+ return cycleId;
+}
+/** The one Formula Builder evaluation of a Pay Item's saved formula with `{#Input}` = `input`, shared by entry pricing and
+ * overtime posting. Loading refuses an unavailable formula with PayFormulaError; each caller judges the result. */
+async function savedFormulaEvaluationTx(tx:Tx,ctx:SessionContext,p:{code:string;formulaId:string;companyId:string;employmentId:string;payPeriod:string;asOf:string;workDate:string;cycleId:string;batchId:string|null;input:string}){
+ const formula=await loadSavedFormulaProgramTx(tx,ctx,p.formulaId,p.companyId);
+ const result=await simulatePayFormulaTx(tx,ctx,formula,{companyId:p.companyId,employmentId:p.employmentId,period:p.payPeriod,asOf:p.asOf,cycleId:p.cycleId,currentCode:p.code,input:p.input,...(p.batchId?{batchId:p.batchId}:{})},{workDate:p.workDate});
+ return {result,formula};
+}
+
+/**
+ * c6abbfa9 — Overtime Pattern posting to a Pay Formula Builder (Formula ID) Pay Item. One employment's overtime for one
+ * Pay Item in one Convert Unit (minutes, hours or days) is priced ONCE, here, with `{#Input}` = the exact group quantity
+ * in that unit (never converted; a formula that needs hours from minutes divides by 60 itself) and the run's company,
+ * pay month and cycle, exactly as a keyed Formula Builder entry is priced. `workDate` is the group's latest overtime
+ * date, which bounds a leaver's price at the last day (simulatePayFormulaTx). Returns the payable amount text (two
+ * decimals at most). Refuses with PayFormulaError: a Pay Item that is no longer a Formula ID item, an unavailable formula,
+ * a formula that cannot calculate (a zero divisor included) or a negative or non-finite result. Authorization is the
+ * formula runtime's own payroll subject check; the caller's transaction owns catalogue and run locking.
+ */
+export async function priceOvertimeFormulaQuantityTx(tx:Tx,ctx:SessionContext,p:{componentId:string;employmentId:string;batch:{id:string;companyId:string;payPeriod:string};quantity:string;unit:'minutes'|'hours'|'days';workDate:string}):Promise<{amount:string;formulaId:string;formulaRevisionId:string}>{
+ const [item]=await tx.execute<{code:string;rule:PayRule|null}>(sql`select code,rule from pay_component where id=${p.componentId}::uuid and tenant_id=${ctx.tenantId}::uuid and archived_at is null`);
+ if(!item||item.rule?.kind!=='formula_builder')throw new PayFormulaError('The Pay Item no longer has an assigned Formula ID.');
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(p.batch.payPeriod)||!isTransactionEffectiveDate(p.workDate))throw new PayFormulaError('Choose a valid payroll month and effective date.');
+ if(!isPayFormulaQuantityUnit(p.unit)||!/^\d{1,9}(?:\.\d{1,12})?$/.test(p.quantity)||!(Number(p.quantity)>0))throw new PayFormulaError('Enter a positive quantity, hours, days, units or minutes.');
+ const cycleId=await calculationCycleTx(tx,ctx,{companyId:p.batch.companyId,payPeriod:p.batch.payPeriod,cycleId:null,batchId:p.batch.id});
+ const {result,formula}=await savedFormulaEvaluationTx(tx,ctx,{code:item.code,formulaId:item.rule.formulaId,companyId:p.batch.companyId,employmentId:p.employmentId,payPeriod:p.batch.payPeriod,asOf:payPeriodEnd(p.batch.payPeriod),workDate:p.workDate,cycleId,batchId:p.batch.id,input:p.quantity});
+ if(!result.passed||result.amount==null)throw new PayFormulaError(result.error??'The formula could not calculate this overtime.');
+ const amount=String(result.amount),value=Number(amount);if(!Number.isFinite(value)||value<0)throw new PayFormulaError('The formula must produce a payable amount of zero or more.');
+ return {amount,formulaId:formula.id,formulaRevisionId:formula.revisionId};
 }
 export function previewIndividualTxnInput(ctx:SessionContext,p:IndividualCalculationInput){return withTenant(ctx,tx=>priceIndividualTxnInputTx(tx,ctx,p));}
 
