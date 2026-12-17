@@ -243,7 +243,10 @@ its confirmation only; `keepUnitemised` in the replay input):
    tax basis are unchanged, and later payroll keeps reading it as processed. The employee is confirmable and shows
    "Completed with warning". The confirmation records each kept month (month, taxable and exempt figures used, and where
    they came from) in the employee's completed event and in the `payroll.tax-basis.corrected` event payload
-   (`keptAsProcessed`), with the confirming user and time.
+   (`keptAsProcessed`), with the confirming user and time. Recalculation history shows them: the recalculation's detail
+   page lists each kept month (employee, month, "Kept as processed", taxable and exempt income used, who confirmed it
+   and when), read from that event, and the run's history row counts them (the count is kept on each batch's final
+   event when it finishes). Every confirmed employee gets that event, whether or not any revision is written.
 3. Still held, as before. A paid month whose saved basis is missing (for example a native payslip without a `bases.pcb`
    stamp, or a held import projection), does not validate, or has an earlier correction that no longer applies (its
    payslip changed after the correction) is refused with the unchanged message, and the employee stays on hold. A missing

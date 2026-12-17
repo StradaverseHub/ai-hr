@@ -15,6 +15,7 @@ import type {TaxBasisBatch,TaxBasisEmployee,TaxBasisHistoryRow,TaxBasisMonth} fr
 
 const mocks=vi.hoisted(()=>({get:vi.fn(),options:vi.fn()}));
 vi.mock('../packs/payroll/service',()=>({getTaxBasisBatch:mocks.get,taxBasisOptions:mocks.options}));
+vi.mock('../app/payroll/income-tax-recalculation/actions',()=>({continueTaxBasisAction:vi.fn(),recoverTaxBasisAction:vi.fn()}));
 vi.mock('../lib/authz',()=>({requirePayrollAccess:async()=>({tenantId:'tenant-a',userId:'actor-a'})}));
 vi.mock('next/navigation',()=>({useRouter:()=>({push:vi.fn(),refresh:vi.fn()}),notFound:()=>{throw Error('NEXT_NOT_FOUND');}}));
 vi.mock('next/link',()=>({default:({href,children,...props}:any)=><a href={href} {...props}>{children}</a>}));
