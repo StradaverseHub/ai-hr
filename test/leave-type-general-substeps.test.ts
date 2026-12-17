@@ -214,21 +214,28 @@ describe('4d6eae7b · Leave Year Type (per-type cycle override) — on tab 1, wi
     const seg = tabSegment('identity');
     expect(seg).toContain('<input type="hidden" name="yearCycle" value="1" />');
     expect(seg).toContain('name="yearCycleValue"');
-    // The three cycle options + the company-default fallback.
-    for (const v of ['value=""', 'value="a2a"', 'value="a2c"', 'value="c2c"']) {
+    // 2e1666ba rev 4 — the four cycles, listed by the shared DescribedSelect, and no "Company default" fallback any
+    // more (a type still on NULL shows the required "Choose a leave cycle" instead).
+    expect(seg).toContain('<DescribedSelect');
+    for (const v of ["value: 'c2c'", "value: 'a2a'", "value: 'a2c'", "value: 'event'"]) {
       expect(seg.includes(v), `option ${v}`).toBe(true);
     }
+    expect(tabsSrc).toContain("const LEAVE_CYCLE_CHOICES = ['c2c', 'a2a', 'a2c', 'event'] as const;");
+    expect(seg).not.toContain("t('subStep.yearTypeCompanyDefault')");
+    expect(seg).toContain("placeholder={t('subStep.yearTypeChoose')}");
   });
 
   // f3a64d90 switched Anniversary-to-Calendar ON (its engine semantics shipped with that item), so the
   // option is now SELECTABLE and its pending-engine note is gone — the inverse of the e1a51aea assertion.
   it('renders Anniversary-to-Calendar SELECTABLE with no pending-engine note (f3a64d90)', () => {
     const seg = tabSegment('identity');
-    expect(seg).not.toMatch(/value="a2c" disabled/);
-    expect(seg).toContain('<option value="a2c">');
+    // 2e1666ba rev 4 — the option is a DescribedSelect entry with no `disabled` key at all.
+    expect(seg).toContain("{ value: 'a2c', label: t('subStep.yearTypeA2c'), description: t('subStep.yearTypeA2cHelp') },");
     expect(seg).not.toContain("t('subStep.pendingEngineNote')");
-    // The stored value must round-trip into the select's defaultValue, or the choice renders as lost.
-    expect(seg).toContain("yearCycleOverride === 'a2c'");
+    // The stored value must round-trip into the field's value, or the choice renders as lost: a stored a2c is one of
+    // the listed choices, so it is the field's starting value.
+    expect(tabsSrc).toContain('(LEAVE_CYCLE_CHOICES as readonly string[]).includes(yearCycleOverride) ? yearCycleOverride');
+    expect(seg).toContain('value={cycleChoice}');
   });
 
   // ONE HOME — the invariant 1e4eb8af introduced, kept verbatim and simply pointed the other way.
@@ -287,9 +294,11 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
     // choices they actually asked for. The mapping assertion moves with it rather than being deleted:
     // what this test is really pinning is that the select speaks a UI vocabulary and something maps it to
     // an engine value, which is still true — the vocabulary changed, the invariant did not.
-    expect(panelSrc).toContain("c === 'monthly'");
+    // 2e1666ba rev 4 — the UI choice is `choice`, and Yearly on the last day maps to the new earned method.
+    expect(panelSrc).toContain("choice === 'monthly'");
     expect(panelSrc).toContain("'earned_monthly'");
     expect(panelSrc).toContain("'earned_daily'");
+    expect(panelSrc).toContain("const YEARLY_END_METHOD = 'earned_yearly_end';");
   });
 
   it('the per-policy scope picker is gone, because there is no longer a scope', () => {
@@ -338,27 +347,28 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
   });
 
   // 2e1666ba Part 2 — Yearly Accrual is the fourth choice, Annual Leave only like Monthly and Daily.
-  it('the earning method list is exactly four choices', () => {
+  // 2e1666ba rev 4 — UPDATED, NOT LOOSENED: "Full Entitlement (Upfront)" is Yearly Accrual credited on the 1st day of
+  // the year, so the list is three choices; Monthly and Daily stay greyed out unless the type is Annual Leave, and
+  // Yearly is open to every type (its last-day credit is the part that is Annual Leave only).
+  it('the earning method list is exactly three choices', () => {
     const earningForm = panelSrc.slice(
       panelSrc.indexOf('function EarningMethodForm'),
       panelSrc.indexOf('function CarryPolicyForm'),
     );
-    expect(earningForm).toContain("<option value=\"none\">{t('subStep.earningNone')}</option>");
-    // r299 (3de1453a) — UPDATED, NOT LOOSENED: Monthly and Daily are still two of the three choices, and now
-    // carry `disabled={!annualOn}` because only Annual Leave may earn ("This is our Annual Leave").
-    expect(earningForm).toMatch(
-      /<option value="monthly" disabled=\{!annualOn\}>\s*\{t\('subStep\.earningByMonth'\)\}\s*<\/option>/,
+    expect(earningForm).not.toContain("t('subStep.earningNone')");
+    expect(earningForm).toContain(
+      "{ value: 'monthly', label: t('subStep.earningByMonth'), description: t('subStep.earningByMonthHelp'), disabled: !annualOn }",
     );
-    expect(earningForm).toMatch(/<option value="daily" disabled=\{!annualOn\}>\s*\{t\('subStep\.earningDaily'\)\}\s*<\/option>/);
-    expect(earningForm).toMatch(/<option value="yearly" disabled=\{!annualOn\}>\s*\{t\('subStep\.earningYearly'\)\}\s*<\/option>/);
-    // Exactly three real choices (the Not configured placeholder is value ""), counted in the earning select
-    // only — the Rounding select below it has its own "none". a76bbe93: that select is now the Entitlement
-    // rounding (the Rounding method left the form), so the slice ends at ITS marker.
-    const roundingAt = earningForm.indexOf('name="entitlementRoundingMethodRendered"');
-    expect(roundingAt, 'the Entitlement rounding marker').toBeGreaterThan(0);
-    const earningSelect = earningForm.slice(0, roundingAt);
-    expect([...earningSelect.matchAll(/<option value="(none|monthly|daily|yearly)"/g)].map((m) => m[1])).toEqual([
-      'none',
+    expect(earningForm).toContain(
+      "{ value: 'daily', label: t('subStep.earningDaily'), description: t('subStep.earningDailyHelp'), disabled: !annualOn }",
+    );
+    expect(earningForm).toContain("{ value: 'yearly', label: t('subStep.earningYearly'), description: t('subStep.earningYearlyHelp') }");
+    // Exactly three real choices (the Not configured placeholder is value '' and the legacy hold is 'legacy'),
+    // counted in the earning field only — the Credit on fields below carry 'start' / 'end'.
+    const creditAt = earningForm.indexOf("choice === 'monthly' && (");
+    expect(creditAt, 'the Credit on fields').toBeGreaterThan(0);
+    const earningSelect = earningForm.slice(earningForm.indexOf('<DescribedSelect'), creditAt);
+    expect([...earningSelect.matchAll(/\{ value: '(none|monthly|daily|yearly)'/g)].map((m) => m[1])).toEqual([
       'monthly',
       'daily',
       'yearly',
@@ -370,15 +380,20 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
     expect(earningForm).toContain('unknownStoredMethod');
   });
 
-  it('the accrual-day field is revealed by Monthly Accrual only, and is required there', () => {
+  // 2e1666ba rev 4 — the day-of-month box became "Credit on": the 1st (day 1) or the last day (31), with a day saved
+  // earlier kept as "Day N (current setting)". The accrual day is still posted by Monthly Accrual only.
+  it('the accrual day rides the Monthly Credit on choice, posted by Monthly Accrual only', () => {
     const earningForm = panelSrc.slice(
       panelSrc.indexOf('function EarningMethodForm'),
       panelSrc.indexOf('function CarryPolicyForm'),
     );
-    expect(earningForm).toContain("choice === 'monthly' && (");
-    expect(earningForm).toContain('name="accrualDay"');
-    expect(earningForm).toContain('required');
-    expect(earningForm).toContain('max={31}');
+    const monthly = earningForm.slice(earningForm.indexOf("choice === 'monthly' && ("), earningForm.indexOf("choice === 'yearly' && ("));
+    expect(monthly).toContain('<input type="hidden" name="accrualDay" value={accrualDayToPost} />');
+    expect(monthly).toContain("t('subStep.monthStart')");
+    expect(monthly).toContain("t('subStep.monthEnd')");
+    expect(monthly).toContain("t('subStep.accrualDayCurrent', { n: currentAccrualDay })");
+    expect([...earningForm.matchAll(/name="accrualDay"/g)]).toHaveLength(1);
+    expect(earningForm).toContain("monthCredit === 'end' ? '31'");
   });
 
   it('the carry front door reuses CarryExpiryFields (the existing days/months expiry switch)', () => {
@@ -553,6 +568,25 @@ describe('e1a51aea · i18n — all six locales', () => {
         'earningOptionsLabel',
         'earningYearly',
         'earningYearlyHelp',
+        // 2e1666ba rev 4 — the required Leave Cycle prompt, the Event option's shorter description, Credit on and its
+        // choices, the stored-day option, the two Yearly names the notes quote, and the earlier Yearly Accrual.
+        'yearTypeChoose',
+        'yearTypeEventOptionHelp',
+        'creditOn',
+        'monthStart',
+        'monthStartHelp',
+        'monthEnd',
+        'monthEndHelp',
+        'yearStart',
+        'yearStartHelp',
+        'yearEnd',
+        'yearEndHelp',
+        'accrualDayCurrent',
+        'accrualDayCurrentHelp',
+        'earningYearlyStartName',
+        'earningYearlyEndName',
+        'earningYearlyLegacy',
+        'earningYearlyLegacyHelp',
         // Feedback b81d3c52 — Rounding Method, configured directly under Earning Method. This array is
         // HARDCODED (the loop only asserts the keys literally listed here), so every new sub-step key MUST
         // be appended or a locale that drops it still passes green.

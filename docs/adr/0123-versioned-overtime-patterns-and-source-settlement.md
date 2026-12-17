@@ -151,12 +151,50 @@ Recorded from the reporter-approved plan of board item b6acf424. It amends the 9
   Item's own pricing rounds once, as before. Same-unit ranges post exactly the quantity they posted before. The
   recorded calculation (line unit and quantity) is unchanged. The hours in one day become required when a Minutes or
   Hours range posts to an item priced by the day (a Days range already required them).
-- A Pay Item that cannot price a quantity (no rule, a fixed amount, a Formula ID item) may be chosen and saved, but
+- A Pay Item that cannot price a quantity (no rule, a fixed amount; a Formula ID item until c6abbfa9 below) may be chosen and saved, but
   activation refuses it with a named problem, and transfer still refuses it with `mapping`, so overtime is never paid
   at zero unnoticed. Already-activated versions are not re-validated.
 - No Rounding has no interval: the Round To field is blank and disabled, and nothing is saved for it (unchanged
   storage; Round Up or Down without an interval remains an activation problem).
 - No migration; the definition shape is unchanged. Permissions are unchanged.
+
+### Addendum — c6abbfa9 Formula ID Pay Items receive the range's Convert Unit (17 December 2026)
+
+Recorded from the reporter-approved plan of board item c6abbfa9 (Overtime Patterns — support Pay Items using Pay
+Formula Builder, Convert Unit for payroll posting). It amends the 948d1662 and b6acf424 addenda above; it builds on
+board 0f4f9b77 (Minutes as an Individual Transaction input type and Formula Builder quantity unit).
+
+- A Pay Formula Builder (Formula ID) Pay Item can now price a range. It qualifies when it is an active, payable earning
+  item with no pending input kind, its Payroll Category is `overtime`, it applies to the pattern's companies, and its
+  saved formula is available to Payroll (`app.pay_formula_saved`: saved, not deleted, current evaluator and registry).
+  One owner decides this for activation, the screen and posting: `overtimePayItemPricing` in
+  core/overtime-pattern-pay-item.ts returns `{kind:'rate',unit:'hours'|'days'}`, `{kind:'formula_builder'}` or null.
+  Rate items qualify exactly as before. The screen labels the item "calculated by formula".
+- **The Convert Unit is the unit the formula receives.** A Formula ID item is posted the range's recorded quantity in
+  the range's own unit (Minute as minutes, Hours as hours, Days as days), never converted; Days still use the pattern's
+  hours in one day to work out the days from the minutes, as before. A formula that needs hours from minutes divides
+  by 60 itself; AI-HR does not guess the conversion. Rate items keep the b6acf424 conversion unchanged.
+- Each employment's Formula ID overtime for one Pay Item and one unit in a run is priced **once**, through the Formula
+  Builder entry-pricing owner (`priceOvertimeFormulaQuantityTx`, packs/payroll/individual-calculation.ts), with
+  `{#Input}` = the exact group quantity written to the formula language's twelve decimals (exact whenever it ends within
+  them), the run's company, pay month and cycle, the pay month's end as the price date and the group's latest overtime
+  date as the work date (which bounds a leaver's price). The formula's own rounding decides the cents, which are
+  allocated to the dated lines by the existing largest remainder. An unavailable formula, a formula that cannot
+  calculate (a zero divisor included) or a negative or unrounded amount refuses with `mapping`; a zero amount is
+  allowed and the statutory floor decides it. The statutory floor and the Payroll policy caps run unchanged after
+  pricing. LLMs never take part in the amount.
+- Transfer takes the Pay Item catalogue reader lock (shared Access, then the shared catalogue key) first, as payroll
+  generation and close take Access before the batch, because evaluating the saved formula reads under the shared Access
+  lock.
+- A line posted to a Formula ID item records what it posted (`posted`: unit, exact quantity, formula and revision) on the
+  overtime cash line; its payslip line carries the quantity in that unit to two decimals ("90 minutes") while the whole
+  priced amount is paid. Lines posted to rate items carry nothing new and stay byte-identical, so already-active
+  patterns post exactly as before.
+- The "no rate set" problem remains only for an item with neither an hourly or daily rate nor a usable Formula ID; its
+  wording now says a Formula ID also works. The separate attendance formula-binding path
+  (`readAttendanceFormulaOvertimeBindingTx`) is unchanged.
+- No migration: the line evidence and payslip lines are JSON, and the unit words already exist. Permissions are
+  unchanged: the formula runtime's own Payroll subject check applies when the formula is evaluated.
 
 ## Options considered
 

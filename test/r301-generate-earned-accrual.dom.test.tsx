@@ -1,5 +1,5 @@
 /**
- * r301 (board e5018593) — step ④ of Generate Entitlement, RENDERED, with an earned Annual Leave half.
+ * r301 (board e5018593) — Validation & Preview (step ③ since 9e2b2778) of Generate Entitlement, RENDERED, with an earned Annual Leave half.
  *
  * The node file (test/r301-generate-earned-accrual.test.ts) pins what the engines return. This file pins what
  * the operator READS from it, which no server test can see: the two summary tables the mockup draws ("Entitlement
@@ -101,7 +101,7 @@ beforeEach(() => {
   current = base;
 });
 
-describe('r301 · step ④ shows both parts of the run', () => {
+describe('r301 · Validation & Preview shows both parts of the run', () => {
   it('"Entitlement to grant" and "Earned Annual Leave to add" render the server’s figures', async () => {
     const { container } = await openValidation();
     const grant = await screen.findByRole('table', { name: L.generateGrantTitle });
@@ -110,7 +110,15 @@ describe('r301 · step ④ shows both parts of the run', () => {
     expect(cells(earned)).toEqual([['*Annual Leave', '1', '1', '8.5']]);
     expect(container.textContent).toContain(L.generateAccrualAsAt.replace('{date}', '2026-09-17'));
     expect(container.textContent).not.toContain('admin.leave');
-    expect(container.textContent).not.toMatch(/generate[A-Z][A-Za-z_]+/);
+    // A raw key (missing translation) renders as its own text. Test each text
+    // node, not the joined textContent: adjacent elements join without a
+    // space, so the Step 1 title "What to generate" + the "Year" label would
+    // read "generateYear" (9e2b2778).
+    const texts: string[] = [];
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n.nodeValue ?? '');
+    expect(texts.length).toBeGreaterThan(0);
+    expect(texts.filter((s) => /generate[A-Z][A-Za-z_]+/.test(s))).toEqual([]);
   });
 
   it('a REACHED earned line leaves the issues table; an unreached one stays, with its own label', async () => {
@@ -118,8 +126,10 @@ describe('r301 · step ④ shows both parts of the run', () => {
     const issues = await screen.findByRole('table', { name: L.generateIssuesAria });
     const rows = cells(issues);
     expect(rows).toEqual([['Dev', '*Annual Leave', L.generateOutcome_earned_method]]);
-    // The Failed tile is the SERVER's count, not a recount of the table.
-    const tiles = document.querySelector('form > section:nth-of-type(4) dl')!;
+    // The Failed tile is the SERVER's count, not a recount of the table. Validation & Preview is the THIRD
+    // section since 9e2b2778, and its tiles are found by their own hook because the choices summary above
+    // them is also a <dl>.
+    const tiles = document.querySelector('form > section:nth-of-type(3) [data-testid="generate-validation-tiles"]')!;
     expect(tiles.textContent).toContain('Failed1');
   });
 

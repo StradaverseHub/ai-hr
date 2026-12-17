@@ -40,7 +40,6 @@ import {isSecurityDestination} from '@/lib/security-center-navigation';
 import { openCommandBar } from '@/lib/command-bar-events';
 import { V9_SHARED_NAVIGATION } from '@/lib/lifecycle-v9-navigation';
 import { NavigationSubmenus, submenuHeading } from '@/components/navigation-submenus';
-import { useNavHover } from '@/components/nav-hover';
 
 import { isCollapsible, SUPPORT_TICKETS_ROW, type ChildItem, type CollapsibleGroupItem, type Row, type Group } from '@/lib/navigation/shell-inventory';
 import { resolveShellNavigation, type ShellNavigationFacts } from '@/lib/navigation/shell-resolver';
@@ -132,7 +131,7 @@ export function Sidebar({
   // nav.appName, which does not exist — and a MISSING_MESSAGE passes tsc, the suite and `next build`
   // alike, so nothing would have told us until the screen rendered.
   const tCommon = useTranslations('common');
-  const [savedCollapsed, setCollapsed] = useState(defaultCollapsed);
+  const [collapsedPref, setCollapsed] = useState(defaultCollapsed);
   // r398 — Monolith's rail is always open on desktop (README §3: "the boards assume the rail is always open
   // on desktop"), so it offers no collapse and ignores the preference. Classic reads it exactly as before;
   // the `rail_collapsed` cookie is neither read differently nor written by Monolith.
@@ -144,24 +143,14 @@ export function Sidebar({
   // r398 — Monolith shows a module's children INLINE (no flyout panel). An explicit open/close per module
   // overrides "open while you are inside it"; the default is the active module open, every other closed.
   const [railKids, setRailKids] = useState<Readonly<Record<string, boolean>>>({});
+  // Single-open flyout state (fdc20776): the labelKey of the open module, or null. Clicking a
+  // parent sets it (replacing any other open module); clicking the same parent again closes.
+  const [openKey, setOpenKey] = useState<string | null>(null);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const mobileNavigationTrigger = useRef<HTMLButtonElement | null>(null);
-  // The remembered Collapse / Expand setting as it applies here (the collapse control shows and flips THIS).
-  const collapsedSetting = monolith ? false : savedCollapsed && !(mobileNavigationOpen && !atelier);
-  // Single-open flyout state (fdc20776): the labelKey of the open module, or null. Only one module is open at a
-  // time. Board 7c0525d3: WHEN it opens and closes is the shared hover controller's (components/nav-hover.ts) —
-  // a mouse opens by resting on a module or clicking it, and the panel closes after the mouse leaves the rail and
-  // panel; a keyboard or touch activation still toggles. It also lets a collapsed rail peek: widened over the page
-  // while a mouse is in it, the setting itself untouched.
-  const navHover = useNavHover({ enabled: !monolith, canPeek: collapsedSetting });
-  const { openKey, reset: resetNavHover } = navHover;
-  // What the rail SHOWS: the setting, unless it is peeking.
-  const collapsedPref = savedCollapsed && navHover.peek !== 'on';
   // D-P1-28 — Classic's phone drawer shows the rail with its labels whatever the desktop collapse preference is
   // (an icon strip is no menu on a phone). Atelier's own phone navigation keeps its rules.
   const collapsed = monolith ? false : collapsedPref && !(mobileNavigationOpen && !atelier);
-  // Peeking or narrowing back from a peek: the rail is an overlay and keeps its collapsed footprint.
-  const railOverlay = navHover.peek !== 'off';
   /**
    * WHICH SECTIONS ARE EXPANDED — the fix for a rail that did not fit.
    *
@@ -193,13 +182,12 @@ export function Sidebar({
   // (mandatory: the Reports children share one pathname and differ only in the query, so this
   // effect never fires when switching report categories).
   useEffect(() => {
-    // Board 7c0525d3: also drops any pending hover open, close or peek, so nothing fires on the new page.
-    resetNavHover();
+    setOpenKey(null);
     setMobileNavigationOpen(false);
     setInlineOpen({});
     setRailKids({});
     setWorkspaceChoice(null);
-  }, [pathname, search, resetNavHover]);
+  }, [pathname, search]);
   const { destinations, commandEntries, lifecycleNavigation, canSeeChild } = resolveShellNavigation({
     isAdmin, canConfigureIdentityEmail, canConfigureLoginPresentation, canConfigurePasswordPolicy,
     canPreviewIdentityEmail, canApprove, hasAssignedAttendanceApproval, hasAssignedApproval,
@@ -266,7 +254,7 @@ export function Sidebar({
   const workspaceSwitch = () => availableWorkspaces.length > 1 ? <div role="group" aria-label={t('workspaceSwitch')}
     className={cn('flex gap-1 rounded-lg border border-border p-1',compactWorkspace&&'flex-col')}>
     {availableWorkspaces.map(workspace=><button key={workspace} type="button" aria-pressed={selectedWorkspace===workspace}
-      onClick={()=>{setWorkspaceChoice(workspace);navHover.closePanel();setInlineOpen({});setRailKids({});}}
+      onClick={()=>{setWorkspaceChoice(workspace);setOpenKey(null);setInlineOpen({});setRailKids({});}}
       className={cn('min-h-11 flex-1 rounded-md font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring',compactWorkspace?'px-1 text-xs':'px-2 text-sm',selectedWorkspace===workspace?'bg-accent text-accent-foreground':'text-muted-foreground hover:bg-accent/60')}>
       {t(workspace==='ops'?'workspaceOps':'workspaceStrata')}
     </button>)}
@@ -392,15 +380,12 @@ export function Sidebar({
     .filter((c) => isRowActive(c))
     .sort((a, b) => b.href.split('?')[0].length - a.href.split('?')[0].length)[0]?.href;
 
-  const toggle = () => {
-    // Board 7c0525d3: the setting changes, so a peek ends at once (it never writes the setting itself).
-    navHover.stopPeek();
+  const toggle = () =>
     setCollapsed((c) => {
       const next = !c;
       document.cookie = `rail_collapsed=${next ? '1' : '0'}; path=/; max-age=31536000; samesite=lax`;
       return next;
     });
-  };
 
   const rowBase =
     'group flex items-center rounded-2xl transition duration-150 ease-snappy active:scale-[0.98]';
@@ -587,8 +572,7 @@ export function Sidebar({
       const Icon = item.icon;
       const label = t(item.labelKey);
       const kidsId = `atelier-flyout-${item.labelKey}`;
-      // Board 7c0525d3: hover, mouse click, keyboard and touch, from the one controller Classic uses too.
-      const trigger = navHover.trigger(item.labelKey);
+      const flip = () => setOpenKey(expanded ? null : item.labelKey);
       const register = (element: HTMLButtonElement | null) => { triggerRefs.current[item.labelKey] = element; };
       // Collapsed (b953a339), a module is its icon: it opens the floating sub-menu, which lists every page
       // the module has — including a landing page, which is always one of its children.
@@ -599,13 +583,13 @@ export function Sidebar({
               <Link prefetchOnIntentOnly href={item.defaultHref} onClick={()=>setMobileNavigationOpen(false)} className="flex min-w-0 flex-1 items-center gap-2.5 text-inherit no-underline">
                 <Icon aria-hidden /><span className="truncate">{label}</span>
               </Link>
-              <button ref={register} type="button" aria-label={label} aria-expanded={expanded} aria-controls={kidsId} {...trigger}
+              <button ref={register} type="button" aria-label={label} aria-expanded={expanded} aria-controls={kidsId} onClick={flip}
                 className="atelier-row atelier-module-toggle">
                 <ChevronDown aria-hidden className="atelier-chevron" />
               </button>
             </div>
           ) : (
-            <button ref={register} type="button" aria-expanded={expanded} aria-controls={kidsId} {...trigger} title={collapsed ? label : undefined} className={cn('atelier-row', (active || expanded) && 'bg-accent font-medium text-foreground')}>
+            <button ref={register} type="button" aria-expanded={expanded} aria-controls={kidsId} onClick={flip} title={collapsed ? label : undefined} className={cn('atelier-row', (active || expanded) && 'bg-accent font-medium text-foreground')}>
               <Icon aria-hidden /><span className="atelier-label truncate">{label}</span>
               <ChevronDown aria-hidden className="atelier-chevron" />
             </button>
@@ -619,13 +603,11 @@ export function Sidebar({
         if(event.key==='Escape'&&!openNode&&mobileNavigationOpen){event.preventDefault();setMobileNavigationOpen(false);mobileNavigationTrigger.current?.focus();}
       }}>
       <button ref={mobileNavigationTrigger} type="button" className="atelier-mobile-toggle" aria-expanded={mobileNavigationOpen} aria-controls="atelier-mobile-navigation"
-        onClick={()=>{setMobileNavigationOpen(open=>!open);navHover.closePanel();}}>
+        onClick={()=>{setMobileNavigationOpen(open=>!open);setOpenKey(null);}}>
         <PanelLeftOpen aria-hidden className="size-4"/><span>{t('workspaceSwitch')}</span>
       </button>
-      <div id="atelier-mobile-navigation" className={cn('atelier-navigation-shell relative h-full shrink-0 sm:flex', mobileNavigationOpen?'flex':'hidden', openNode && 'atelier-flyout-open z-50', collapsed && 'atelier-collapsed',
-        // Board 7c0525d3 — a collapsed rail peeking over the page (app/atelier.css .atelier-peek), then narrowing back.
-        railOverlay && 'z-50', navHover.peek === 'on' && 'atelier-peek', navHover.peek === 'settling' && 'atelier-peek-settling')}>
-        <aside data-app-sidebar data-atelier-navigation className="atelier-rail" {...navHover.rail}>
+      <div id="atelier-mobile-navigation" className={cn('atelier-navigation-shell relative h-full shrink-0 sm:flex', mobileNavigationOpen?'flex':'hidden', openNode && 'atelier-flyout-open z-50', collapsed && 'atelier-collapsed')}>
+        <aside data-app-sidebar data-atelier-navigation className="atelier-rail">
           <Link prefetchOnIntentOnly href="/" aria-label={t('home')} className="atelier-workspace">
             <span data-brand-tile aria-hidden>AI</span>
             <span className="atelier-label">{tCommon('appName')}</span>
@@ -679,11 +661,10 @@ export function Sidebar({
             ))}
           </nav>
           {/* b953a339 — Classic's collapse control, in Atelier's styling. Same remembered setting (rail_collapsed). */}
-          {/* Board 7c0525d3 — it shows and flips the remembered setting, also while the rail peeks. */}
-          <button type="button" onClick={toggle} aria-label={collapsedSetting ? t('expand') : t('collapse')} title={collapsedSetting ? t('expand') : t('collapse')}
-            aria-pressed={collapsedSetting} data-atelier-collapse className="atelier-row atelier-collapse">
-            {collapsedSetting ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
-            <span className="atelier-label truncate">{collapsedSetting ? t('expand') : t('collapse')}</span>
+          <button type="button" onClick={toggle} aria-label={collapsed ? t('expand') : t('collapse')} title={collapsed ? t('expand') : t('collapse')}
+            aria-pressed={collapsed} data-atelier-collapse className="atelier-row atelier-collapse">
+            {collapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
+            <span className="atelier-label truncate">{collapsed ? t('expand') : t('collapse')}</span>
           </button>
           {viewerName && (
             <div className="atelier-user" data-rail-user title={collapsed ? viewerName : undefined}>
@@ -698,8 +679,7 @@ export function Sidebar({
         {openNode && <NavFlyoutPanel key={openNode.labelKey} layout="atelier" labelKey={openNode.labelKey}
           items={openChildren.map(child=>({...child,sectionKey:sectionLabel(child.href),pendingCount:child.href==='/tasks'?taskCount:child.href==='/approvals'?approvalCount:0})) as FlyoutChild[]}
           isActive={href=>href===activeChildHref} rowBase="atelier-row" panelId={`atelier-flyout-${openNode.labelKey}`}
-          mouseOpened={navHover.mouseOpened} region={navHover.panel}
-          onClose={()=>{navHover.close();setMobileNavigationOpen(false);}} onEscape={()=>{if(!navHover.mouseOpened||navHover.focusInMenu())pendingTriggerFocus.current=openNode.labelKey;navHover.closePanel();}}/>}
+          onClose={()=>{setOpenKey(null);setMobileNavigationOpen(false);}} onEscape={()=>{pendingTriggerFocus.current=openNode.labelKey;setOpenKey(null);}}/>}
       </div>
       </div>
     );
@@ -715,7 +695,7 @@ export function Sidebar({
       if (event.key === 'Escape' && !openNode && mobileNavigationOpen) { event.preventDefault(); closeMobileNavigation(); }
     }}>
     <button ref={mobileNavigationTrigger} type="button" data-mobile-navigation-toggle aria-expanded={mobileNavigationOpen} aria-controls="app-mobile-navigation"
-      onClick={() => { setMobileNavigationOpen(open => !open); navHover.closePanel(); }}
+      onClick={() => { setMobileNavigationOpen(open => !open); setOpenKey(null); }}
       className={cn('flex min-h-11 shrink-0 items-center gap-2.5 rounded-[1.25rem] border border-border bg-card px-4 text-left text-sm font-medium text-foreground shadow-[var(--shadow-card)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring monolith:mx-4 monolith:mt-4 monolith:rounded-none monolith:border-0 monolith:border-b monolith:border-hairline monolith:bg-background monolith:px-0 monolith:shadow-none sm:hidden')}>
       <PanelLeftOpen aria-hidden className="size-4 shrink-0" /><span>{t('workspaceSwitch')}</span>
     </button>
@@ -729,15 +709,12 @@ export function Sidebar({
         swap in one click); the raise is conditional so onboarding-tour stacking is unaffected otherwise. */}
     <div className={cn('relative hidden h-full shrink-0', pathname === '/manage/my-team' ? 'min-[900px]:block' : 'sm:block', openNode && 'z-50',
       // D-P1-28 — open on a phone: the same wrapper, fixed over the page above the backdrop.
-      mobileNavigationOpen && 'max-sm:fixed max-sm:inset-y-0 max-sm:left-0 max-sm:z-50 max-sm:block max-sm:h-auto max-sm:p-3 monolith:max-sm:p-0',
-      // Board 7c0525d3 — a peeking rail keeps the collapsed rail's footprint, so the page beside it never moves.
-      railOverlay && 'z-50 w-[66px]')}>
+      mobileNavigationOpen && 'max-sm:fixed max-sm:inset-y-0 max-sm:left-0 max-sm:z-50 max-sm:block max-sm:h-auto max-sm:p-3 monolith:max-sm:p-0')}>
     {/* r398 (parent): the Monolith rail follows Classic's breakpoints. The README hides it below 900px, but the app
         has no other way to open navigation at those widths, so hiding it would leave a tablet with no navigation. */}
       <aside
         id="app-mobile-navigation"
         data-app-sidebar
-        {...navHover.rail}
         className={cn(
           'flex h-full flex-col overflow-hidden rounded-[1.25rem] border border-border bg-sidebar py-4 shadow-[var(--shadow-card)] transition-[width] duration-200 ease-snappy',
           collapsed ? 'w-[66px] items-center px-3' : 'w-[232px] px-3',
@@ -746,9 +723,6 @@ export function Sidebar({
           // r398 — Monolith (README §3): no floating panel — square, no shadow, one hairline on the right,
           // the board's 22/20/24/24 padding and 22px between blocks. Classic's computed style is untouched.
           'monolith:gap-[22px] monolith:rounded-none monolith:border-0 monolith:border-r monolith:border-hairline monolith:bg-background monolith:pt-[22px] monolith:pr-5 monolith:pb-6 monolith:pl-6 monolith:shadow-none',
-          // Board 7c0525d3 — peeking: widened OVER the page (out of flow), lifted with a shadow, no width animation
-          // for reduced motion.
-          railOverlay && 'absolute inset-y-0 left-0 z-50 shadow-[var(--shadow-pop)] motion-reduce:transition-none',
         )}
       >
         {monolith ? monolithRail() : (<>
@@ -844,7 +818,9 @@ export function Sidebar({
                       collapsed={collapsed}
                       rowBase={rowBase}
                       panelId={`nav-flyout-${item.labelKey}`}
-                      trigger={navHover.trigger(item.labelKey)}
+                      onToggle={() =>
+                        setOpenKey((k) => (k === item.labelKey ? null : item.labelKey))
+                      }
                       triggerRef={(el) => {
                         triggerRefs.current[item.labelKey] = el;
                       }}
@@ -905,12 +881,11 @@ export function Sidebar({
           ))}
         </nav>
 
-        {/* Board 7c0525d3 — it shows and flips the remembered setting, also while the rail peeks. */}
         <button
           type="button"
           onClick={toggle}
-          aria-label={collapsedSetting ? t('expand') : t('collapse')}
-          title={collapsedSetting ? t('expand') : t('collapse')}
+          aria-label={collapsed ? t('expand') : t('collapse')}
+          title={collapsed ? t('expand') : t('collapse')}
           className={cn(
             rowBase,
             'mt-2 text-muted-foreground hover:bg-accent/60 hover:text-foreground',
@@ -921,11 +896,6 @@ export function Sidebar({
         >
           {collapsed ? (
             <PanelLeftOpen className="size-[20px] shrink-0" strokeWidth={2} />
-          ) : collapsedSetting ? (
-            <>
-              <PanelLeftOpen className="size-[20px] shrink-0" strokeWidth={2} />
-              <span className="truncate text-sm">{t('expand')}</span>
-            </>
           ) : (
             <>
               <PanelLeftClose className="size-[20px] shrink-0" strokeWidth={2} />
@@ -943,15 +913,10 @@ export function Sidebar({
           isActive={(href) => href === activeChildHref}
           rowBase={rowBase}
           panelId={`nav-flyout-${openNode.labelKey}`}
-          mouseOpened={navHover.mouseOpened}
-          region={navHover.panel}
-          // Board 7c0525d3 — beside the widened rail while it peeks (232px is the expanded rail's width above).
-          className={navHover.peek === 'on' ? 'sm:left-[calc(232px+0.75rem)] lg:left-[calc(232px+1rem)]' : undefined}
-          onClose={() => navHover.close()}
+          onClose={() => setOpenKey(null)}
           onEscape={() => {
-            const returnFocus = !navHover.mouseOpened || navHover.focusInMenu();
-            navHover.closePanel();
-            if (returnFocus) triggerRefs.current[openNode.labelKey]?.focus();
+            setOpenKey(null);
+            triggerRefs.current[openNode.labelKey]?.focus();
           }}
         />
       )}

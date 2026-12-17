@@ -10,6 +10,7 @@
 - **Builds on:** [ADR-0155](0155-shared-import-history-and-revert.md) (shared import history and revert).
 - **Migration:** none.
 - **Amended by:** [ADR-0164](0164-movement-corrections-behind-closed-payroll.md) slice C (template version 4: Action, Movement Event ID and Reason columns; Update and Delete rows and their revert).
+  Board 3d0e6c77 (§4 below): template version 6, one row per event, Hired rows outside replace, and Rate as a movement field.
 
 ## 1. Context
 
@@ -57,3 +58,48 @@ record, an import history and a safe undo of a whole import.
 - The field check compares current values, so a later change that restores the imported value does not block a
   revert. Movements recorded before this change have no attempt and are rolled back one by one as today.
 >>>
+
+## 4. Amendment — one row per event (board 3d0e6c77, 2026-12-17)
+
+1. **Template version 6, "Movement events (one row per event)", is the default download.** One header row in the
+   order of the customer's sample: Employee ID, Employee Name (Optional), Effective Date, Event Type, Company,
+   Business Unit, Department, Position, Job Grade, Employment Type, Division, Branch, Region, Line, Section, Team, Base,
+   Category, Group Join Date (First Hired), Join Date, Probation Period — Value / — Unit, Extended Probation Period — Value /
+   — Unit, Confirmation Date, the two Notice … Confirmation — Value / — Unit pairs, Tender Resignation Date, Resignation Date, Last Working Date, Direct Superior, Basic salary, Pay Mode, Payment
+   Method, Currency, Payment Term, Rate (per day) / (per hours); then Work Location, Termination Reason, Contract End
+   Date and Remarks, which some events cannot be saved without. `_meta` version 6 signs these captions exactly as
+   versions 3 to 5 sign theirs; the upload also accepts any shipped language's caption and the sample's spelling
+   "Employement Type" (the printed captions are the sample's, cell for cell, except "Employment Type"). Header
+   cells match ignoring case and surrounding spaces, as versions 3 to 5 do, and the captions printed before the sample's
+   ("Probation Period Unit", "Basic Salary"…) are still accepted. A CSV with the version 6 header, or with only the
+   sample's 39 columns, reads the same way. The column list and the reader are
+   `lib/movement-import-wide.ts`.
+2. **One row is one record.** Its cells are keyed by the New Event form field, so the check, the commit, the
+   per-employee savepoints, the fingerprints, Import History and the Error Log are unchanged. The company comes from
+   the Employee ID (as version 5); Company is the destination of an Entity Transfer. Resignation Date is a
+   Resignation's resignation date and a Termination's resignation date; Last Working Date is the event's end date
+   (the last working day, or the end of a Probation Extension, Secondment or Acting Position).
+3. **Blank is no change; a repeated value is no change.** A filled cell the event type cannot change is dropped
+   when it repeats the value in force on the row's date, read inside the employee's rehearsed sequence (so earlier
+   rows of the file count), and refused as `not_applicable:<field>` when it differs. Group Join Date and Join Date
+   on any row but Hired may only repeat the hire dates (or a Group Join Date Correction's / Join Date Change's own
+   date). Cells the event type can change keep today's rule: the writer ignores a value equal to the current one.
+4. **A Hired row corrects the first hire without "Remove all".** Event Type Hired, New Hired or First Hired goes
+   through the same `correctHireFromImportTx` the replace path uses, with nothing removed, before the employee's
+   other rows (so they are checked against the corrected hire). Correct hire details' own rule applies: later
+   events keep what they set themselves and only inherited values follow; a Join Date after a later joining
+   decision is refused. At most one Hired row per employee. On version 6 the Group Join Date (First Hired) column
+   is the corrected Group Join Date (blank keeps it) and the Effective Date must be the resulting Join Date or Group
+   Join Date (`movement_hire_date_mismatch`); earlier versions keep "Effective Date is the hire date". Currency, Pay
+   Mode, Payment Term and Rate on a Hired row are refused (`movement_hire_field_not_accepted`) unless they repeat the
+   value in force. Closed payroll the correction reaches needs the closed-payroll box (sealed as
+   `hireClosedPayrollPeriods`); the import item records the correction and a revert keeps it, as for replace.
+5. **Rate (per day / per hour) is a movement field** (`rateAmount`, registry id
+   `payroll.basic_salary_and_salary_history.rateamount`) on every comparison type, in the import and on the New
+   Event form. A given rate is written on the movement's salary record (omitted keeps the current rate, as before);
+   the salary owner's rule that daily or hourly pay needs a rate greater than zero applies
+   (`movement_rate_required`). The rate has no Field Control of its own: it follows Pay Mode's (the stored
+   vocabulary is unchanged, no migration). The Payroll effect shows the rate.
+6. Version 5 is no longer offered for download; version 5 files are still read. Version 4 ("Correct existing
+   events") is unchanged. Not in version 6: Internship End Date, Termination Notice Days, Blacklisted and Increment
+   Amount (use Basic Salary); a Blacklist row is recorded through Remarks.

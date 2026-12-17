@@ -27,7 +27,7 @@ describe('participating canonical entitlement configuration commands', () => {
     const employee = await hireEmployee(ctx, { person: { fullName: 'Fictional Entitlement Participation',
       primaryEmail: `entitlement-${randomUUID()}@t.local` }, companyId: b.companyId,
       departmentId: b.deptA, employmentType: 'full_time', hiredOn: afterDays(today, -800) });
-    const type = await createLeaveType(ctx, { code: 'CFG_ENT', name: 'Fictional Entitlement Type' });
+    const type = await createLeaveType(ctx, { category: 'operational', code: 'CFG_ENT', name: 'Fictional Entitlement Type' });
     const bands = [{ fromYears: 0, toYears: null, days: 12 }];
     const template = await createEntitlementTemplate(ctx, { leaveTypeId: type.id, name: 'Fictional Target Table', serviceBands: bands, validFrom: future });
     const ruleTemplate = await createEntitlementTemplate(ctx, { leaveTypeId: type.id, name: 'Fictional Rule Table', serviceBands: bands, validFrom: future });

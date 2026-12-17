@@ -611,7 +611,21 @@ describe('b81d3c52 · UI source guard — the dropdown-rendering form posts the 
     expect(form).not.toContain("t('subStep.roundingHelp')");
     // The earning form's own body ends where the next function (the carry expiry fields) begins.
     const earningForm = form.slice(0, form.indexOf('function CarryExpiryFields'));
-    expect(earningForm.match(/<select\b/g)?.length, 'the earning method and Entitlement rounding, nothing else').toBe(2);
+    // 2e1666ba rev 4 — the earning method left the native <select> for a DescribedSelect (each option described in the
+    // list), and Credit on (Monthly's and Yearly's, one shown at a time) joined it. Every choice control on the form is
+    // pinned by its label key, in source order — a native <select> by its aria-label, a *Select component by its
+    // label — so a rounding control of either kind cannot come back unnoticed.
+    expect(earningForm.length, 'the earning form slice').toBeGreaterThan(1000);
+    const choiceControls = [...earningForm.matchAll(/<(select|[A-Z]\w*Select)\b[\s\S]*?\blabel=\{t\('([^']+)'\)\}/g)].map(
+      (m) => `${m[1]}:${m[2]}`,
+    );
+    expect(choiceControls, 'the earning method, Credit on and Entitlement rounding, nothing else').toEqual([
+      'DescribedSelect:subStep.earningMethodLabel',
+      'DescribedSelect:subStep.creditOn',
+      'DescribedSelect:subStep.creditOn',
+      'select:subStep.entitlementRoundingMethodLabel',
+    ]);
+    expect(earningForm.match(/<select\b/g)?.length, 'Entitlement rounding is the one native select').toBe(1);
     // The one rounding setting keeps its two options; the retired three must not survive on this form.
     expect(form).toContain('name="entitlementRoundingMethod"');
     expect(form).toContain('name="entitlementRoundingMethodRendered"');

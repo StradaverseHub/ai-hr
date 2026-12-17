@@ -342,6 +342,17 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/leave/employee-records'],
     hasScopeNote: false,
   },
+  // 73772a36 — Leave > Settings > Leave Management, the employee workspace. The same people as Employee Leave
+  // Inquiry (HR administrators, for the companies they administer): the page reads through the same inquiry
+  // snapshot, so the guard is the same `scopedAdmin`. Its own row so Function Access names it.
+  {
+    screenKey: 'leaveManagement',
+    href: '/admin/leave-config/leave-management',
+    labelKey: 'admin.users.screen.leaveManagement',
+    guard: 'scopedAdmin',
+    routes: ['/admin/leave-config/leave-management'],
+    hasScopeNote: false,
+  },
   {
     screenKey: 'attendance',
     href: '/attendance',
@@ -1220,6 +1231,11 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: [
       '/payroll',
       '/payroll/[batchId]',
+      // 2c3ed4c6 — the payroll month view: every employee of one company, month and payroll cycle once, AIHR-processed
+      // and imported together, with the source of each (the Payroll Process row's View) and "Revert selected" for the
+      // imported ones. Same scopedAdmin guard and company scope as the list it is reached from; Revert itself is
+      // authorized by payroll.history.revert per company inside the history maintenance service.
+      '/payroll/month/[batchId]',
       // e440991b — the dedicated Reprocess Selected Employees screen. Same requireAdmin guard as the run
       // page it is reached from. Registered here because test/function-access.test.ts checks reverse
       // completeness: a guarded page with no matrix column fails the suite rather than silently

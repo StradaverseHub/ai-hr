@@ -305,6 +305,8 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
       // reason every other addition is: a row added under app/admin/leave-config by anything OTHER than
       // the commit that names it here still fails.
       '/admin/leave-config/special-setting',
+      // 73772a36 — Leave Management, the Leave > Settings employee workspace, named here as each addition is.
+      '/admin/leave-config/leave-management',
     ]);
     // The one child that is deliberately NOT a Leave Config screen, named so the filter above cannot
     // silently start hiding a second one (its own shape is pinned in test/r269-*).

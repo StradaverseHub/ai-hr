@@ -55,6 +55,7 @@ import { packFor } from '../localization/registry';
 import { assertModuleEnabled, isModuleEnabled, ModuleNotEnabledError } from './entitlements';
 import { isAttendanceTrace, type AttendanceTraceV1 } from './attendance-trace';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { leaveCategoryFor } from '../lib/leave-category';
 import { isAdmin } from '../lib/authz-model';
 import { creditRegisterFigures, projectCreditUsage, frozenCreditDates, type CreditRegisterStatus, type CreditUsageDate } from '../lib/leave-credit-register';
 // r406 952129bb — HR's row-grant: the roster adjudication (pure) and the approved-overtime read the employee's
@@ -342,8 +343,10 @@ async function ensureReplacementLeaveType(tx: Tx, tenantId: string): Promise<str
     // function does not receive. Picking one here would be inventing a rule slice 6 has to live with.
     // Harmless today (one pack), and the unique index makes a wrong guess collide rather than hide.
     // AI-native S6b: a standard type the product creates is marked by the frozen word-list rule (core/ai-sensitive-names.ts).
+    // 030d6d8d: and placed in its category by the one rule (lib/leave-category.ts): Operational, by "replacement".
     .values({ tenantId, code: 'REPLACEMENT', name: REPLACEMENT_LEAVE_NAME, paid: true, counting: 'working_days',
-      aiSensitive: seededLeaveTypeAiSensitive(REPLACEMENT_LEAVE_NAME, null) })
+      aiSensitive: seededLeaveTypeAiSensitive(REPLACEMENT_LEAVE_NAME, null),
+      category: leaveCategoryFor({ role: null, name: REPLACEMENT_LEAVE_NAME }) })
     .onConflictDoNothing()
     .returning({ id: leaveType.id });
   if (created) return created.id;

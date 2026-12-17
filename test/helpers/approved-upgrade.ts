@@ -9,6 +9,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import type {createDb} from '../../db/client';
 import {AI_SENSITIVE_TABLES,legacyAiSensitive,legacyTypeNames,type AiSensitiveTable} from './ai-sensitive-legacy';
+import {leaveCategoryFor} from '../../lib/leave-category';
 type Database=ReturnType<typeof createDb>;
 type Row=Record<string,unknown>;
 export const APPROVED_UPGRADE_TAIL=[
@@ -719,6 +720,26 @@ export const APPROVED_UPGRADE_TAIL=[
  // 16 Dec 2026 (0fa3eb53 step 1) — the first five-digit migration: the movement_check job may carry replaceHistory
  // ("Remove all existing Movement events before import"), one bulk_job_kind input_shape key, a one-row UPDATE.
  {idx:13400,when:1795495010000,tag:'10000_movement_check_replace_history'},
+ // 17 Dec 2026 (access-primitive sweep Part 1.2 follow-up, 10010) — the admin_scope_memo step's mode installs the
+ // bodies of app.is_admin_for, app.can_admin_payroll_for and app.has_role_for (off: the previous bodies; precomputed: the
+ // previous SQL text with the memo's served path), through the owner-only app.admin_scope_install_bodies called by the
+ // mode triggers; 9660's two PL/pgSQL workers dropped; the two invokers' _fast copies restated as SQL; the owner policies
+ // of admin_scope_serving and company_organisation_source_epoch restated as a plain qual. No table, key or data change.
+ {idx:13410,when:1795495010010,tag:'10010_access_admin_scope_mode_bodies'},
+ // 17 Dec 2026 (2e1666ba rev 4) — Leave Cycle without "Company default": per tenant whose companies all share one
+ // leave cycle, its leave types still on NULL take c2c (calendar) or a2a (anniversary); mixed tenants keep NULL. Data only.
+ {idx:13420,when:1795495010020,tag:'10020_leave_type_cycle_from_company'},
+ // 17 Dec 2026 (board 030d6d8d, 10030; index 13420 is 10020's, left free) — leave_type.category, NOT NULL with a
+ // CHECK, placed for every existing type from its role and name (COMBINED_RELEASE_DERIVED_COLUMNS), a BEFORE INSERT
+ // fill trigger, and the rule-version trigger skipping a change to the category alone.
+ {idx:13430,when:1795495010030,tag:'10030_leave_type_category'},
+ // 17 Dec 2026 (board 16282297, 10040) — entitlement tables own their selection: entitlement_eligibility_rule gains
+ // selection_mode (NOT NULL DEFAULT 'criteria', so every existing rule reads 'criteria'; COMBINED_RELEASE_DEFAULT_COLUMNS)
+ // and a unique (id, tenant_id) index, and the new entitlement_eligibility_member table holds a named rule's employees.
+ {idx:13440,when:1795495010040,tag:'10040_entitlement_selection_members'},
+ // 17 Dec 2026 (board 3da1419c stage 1, 10100) — Individual import stage timing and Stop Import: six nullable columns on
+ // payroll_individual_import_job, the ready -> confirmed time trigger and the creator's bounded stop-request definer.
+ {idx:13500,when:1795495010100,tag:'10100_individual_import_stop_timing'},
  // 17 Dec 2026 (board 773bab8f, 10110) — Support Tickets stage 1: six new tenant tables (ticket, counter, message, file,
  // history, staged upload), their grants and read rules, four owner functions. No existing table, policy or function changes.
  {idx:13510,when:1795495010110,tag:'10110_support_tickets'},
@@ -831,6 +852,11 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9680_statutory_signatory_officer':'106db6ed07ff4161f98ff7fa8127697c11c03f87e64f2fe5a11a49f89ca0ed9a',
  '9690_employee_code_one_person':'b37f65c009e77c75a36aebb25fe90cff5155ef53b9f2b580c1942ebe3883896a',
  '10000_movement_check_replace_history':'931ce2e1f7c2666e7bc907a2c2c70b9b60c07fd67d2962bf0b53de74c9cc7617',
+ '10010_access_admin_scope_mode_bodies':'24fd7ea6ce9a76504b434053b97e4f8e3f2e41303779b46a7957b1d5a96bcd79',
+ '10020_leave_type_cycle_from_company':'fe3f9387a288a8c3342bf99a09cc92895b8d3f327d1a9650019cf47512f83acb',
+ '10030_leave_type_category':'bfa8ee06a741ff7fb711a3c8178d7606e0dcf5eaf6ccb3533bbf966ee9274c45',
+ '10040_entitlement_selection_members':'ef3a70803279a552a415c1c0b92c65412ada829ee47d5d83f925a8e641aabf4f',
+ '10100_individual_import_stop_timing':'1440a23988345e1e7ddf7eccc9c0e831f217a71b6b592d143883ce7649d8043e',
  '10110_support_tickets':'f6bfe30f8fa990eab069bc7f7b154f5ee4249c0d78ef1e6b14e68572c5179903',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
@@ -1290,7 +1316,17 @@ export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:st
  for(const entry of APPROVED_UPGRADE_TAIL)expect(createHash('sha256').update(readFileSync('db/migrations/'+entry.tag+'.sql')).digest('hex'),entry.tag+' reviewed pending SQL identity').toBe(APPROVED_UPGRADE_HASHES[entry.tag]);
 }
 const payload={capabilityId:'probation.module',scope:'tenant',initialHolders:'current-named-admins-and-system-administrators',legacyAssignmentsRetained:true};
-export type ApprovedUpgradeWitness={events:Row[];eventsRaw:Row[];grants:Row[];overrides:Row[];configurations:{before:Row;after:Row}[];generations:{before:Row;after:Row}[]};
+export type ApprovedUpgradeWitness={events:Row[];eventsRaw:Row[];grants:Row[];overrides:Row[];configurations:{before:Row;after:Row}[];generations:{before:Row;after:Row}[];
+ /** 10020 (2e1666ba rev 4): each leave type the backfill gave a cycle, with its exact before and after values. */
+ leaveCycles:{id:string;before:Row;after:Row}[]};
+/** The cycle 10020 gives a leave type with none of its own: the one cycle every company of its tenant uses (c2c for
+ * calendar, a2a for anniversary); null for a tenant with mixed cycles, another cycle or no company. Derived from the
+ * company rows, which 10020 reads and never writes, by the same rule as its SQL. */
+async function leaveCycleFromCompanies(db:Database){
+ const cycles=new Map<string,Set<string>>();
+ for(const row of await db.client`select tenant_id::text as tenant_id,leave_cycle from public.company`)cycles.set(String(row.tenant_id),(cycles.get(String(row.tenant_id))??new Set<string>()).add(String(row.leave_cycle)));
+ return (tenantId:string)=>{const one=cycles.get(tenantId);if(one?.size!==1)return null;const [cycle]=[...one];return cycle==='calendar'?'c2c':cycle==='anniversary'?'a2a':null;};
+}
 const canonical=(row:unknown)=>JSON.stringify(row,(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))):value);
 const ordered=(rows:Row[])=>rows.map(canonical).sort();
 async function table(db:Database,name:string):Promise<Row[]>{return (await db.client.unsafe('select to_jsonb(t) value from '+name+' t order by to_jsonb(t)::text')).map(row=>row.value as Row);}
@@ -1299,6 +1335,9 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * may hold a value there. migrateApprovedUpgrade proves each column present and null on every row once its
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
+ // 3da1419c: an Individual import batch's stage times, stop request and timing record; NULL (not recorded) on every existing batch.
+ {tag:'10100_individual_import_stop_timing',table:'payroll_individual_import_job',
+  columns:['confirmed_at','import_started_at','cancel_requested_at','cancel_requested_by','cancelled_at','metrics']},
  // 6b7f4edf rev 2: an Excel bank file's bytes and media type; NULL on every generated file that predates 9560 (text content).
  {tag:'9560_bank_payment_export_bytes',table:'bank_payment_export',columns:['content_bytes','content_type']},
  // 5932fc04: an entry's IR / ER case projection; NULL (no case on the list: the earlier marks apply) on every entry
@@ -1370,7 +1409,9 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'9600_leave_event_quota',table:'leave_type',columns:['event_days_per_event','event_max_events','event_max_total_days']},
  {tag:'9600_leave_event_quota',table:'leave_request',columns:['event_date']},
 ]);
-export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false}] as const);
+export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
+ // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.
+ {tag:'10040_entitlement_selection_members',table:'entitlement_eligibility_rule',column:'selection_mode',value:'criteria'}] as const);
 /** NOT NULL columns a release adds to a table that already holds rows, with a value its migration derives from each
  * row's own columns. The columns that derivation reads must all be in the row (a full-row capture); the value must
  * equal it, and only then is a retained row compared without the column. assertCombinedReleaseNulls proves the same
@@ -1378,8 +1419,12 @@ export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_a
 export const COMBINED_RELEASE_DERIVED_COLUMNS:readonly {tag:string;table:AiSensitiveTable;column:string;reads:readonly string[];derive:(row:Row)=>unknown}[]=Object.freeze(
  // 9500 (AI-native S6b): a type existing before 9500 is marked sensitive exactly when today's word list matches one of
  // its shown names (coordinator ruling 1, 14 Dec 2026), frozen in test/helpers/ai-sensitive-legacy.ts.
- AI_SENSITIVE_TABLES.map(table=>({tag:'9500_ai_sensitive_type_mark',table,column:'ai_sensitive',
-  reads:table==='leave_type'?['name','i18n']:table==='pay_component'?['name','label']:['name'],derive:(row:Row)=>legacyAiSensitive(table,row)})));
+ [...AI_SENSITIVE_TABLES.map(table=>({tag:'9500_ai_sensitive_type_mark',table,column:'ai_sensitive',
+  reads:table==='leave_type'?['name','i18n']:table==='pay_component'?['name','label']:['name'],derive:(row:Row)=>legacyAiSensitive(table,row)})),
+ // 10030 (030d6d8d): a leave type existing before 10030 is placed in its category by the one rule (lib/leave-category.ts),
+ // from its role first and then its name.
+ {tag:'10030_leave_type_category',table:'leave_type' as const,column:'category',reads:['role','name'],
+  derive:(row:Row)=>leaveCategoryFor({role:row.role as string|null,name:row.name as string})}]);
 // Snapshot keys that name a widened table by another word.
 const SNAPSHOT_TABLE_ALIASES:Readonly<Record<string,string>>={audit:'domain_event',people:'person'};
 /** A retained row of a widened table, compared without the combined release's columns. Each one the row carries
@@ -1481,7 +1526,23 @@ export async function migrateApprovedUpgrade(db:Database, migrationsFolder = 'db
   });
   expect(await table(db,'public.access_group')).toEqual(groups);expect(await table(db,'public.app_user')).toEqual(users);
   const [movementClock]=await db.client`select clock_timestamp()::text at`;
+  // 10020 (2e1666ba rev 4) is in this final phase: capture every leave type's cycle and rule version before it runs.
+  const appliesLeaveCycles=(JSON.parse(readFileSync(join(migrationsFolder,'meta/_journal.json'),'utf8')) as {entries:{tag:string}[]}).entries.some(row=>row.tag==='10020_leave_type_cycle_from_company');
+  const leaveTypesBefore=appliesLeaveCycles?[...await db.client`select id::text as id,tenant_id::text as tenant_id,year_cycle_override,rule_version from public.leave_type order by id`]:[];
   await migrate(db.db,{migrationsFolder});
+  // Each leave type with no cycle of its own in a one-cycle tenant now holds exactly that cycle and moved rule_version
+  // once (the 0925/9500 trigger); every other leave type kept its cycle. Retained rows are restored only for these.
+  const leaveCycleFor=await leaveCycleFromCompanies(db);
+  const leaveTypesAfter=new Map((await db.client`select id::text as id,year_cycle_override,rule_version from public.leave_type`).map(row=>[String(row.id),row] as const));
+  const leaveCycles=leaveTypesBefore.flatMap(before=>{
+   const after=leaveTypesAfter.get(String(before.id));
+   expect(after,'leave_type '+before.id+' is retained').toBeDefined();
+   const expected=before.year_cycle_override===null?leaveCycleFor(String(before.tenant_id)):null;
+   if(expected===null){expect(after!.year_cycle_override,'leave_type '+before.id+' keeps its cycle').toBe(before.year_cycle_override);return [];}
+   expect(after!.year_cycle_override,'leave_type '+before.id+' cycle from its tenant (10020)').toBe(expected);
+   expect(Number(after!.rule_version),'leave_type '+before.id+' rule_version moved once by 10020').toBe(Number(before.rule_version)+1);
+   return [{id:String(before.id),before:{year_cycle_override:before.year_cycle_override,rule_version:before.rule_version},after:{year_cycle_override:after!.year_cycle_override,rule_version:after!.rule_version}}];
+  });
   expect(await db.client`select id from public.company where display_group_field is not null or display_group_option_id is not null`).toEqual([]);
   expect(await db.client`select user_id from public.reward_group_role_grant`).toEqual([]);
   // The combined release appends nullable columns (5012 adds the staged-import marker to domain_event). Each is
@@ -1498,7 +1559,7 @@ export async function migrateApprovedUpgrade(db:Database, migrationsFolder = 'db
   expect((await table(db,'public.access_capability')).filter(row=>row.id==='workforce.movement.delete')).toEqual(includesMovement?[{id:'workforce.movement.delete',scope:'company',supported:true,bindings:[{owner:'core/movement.ts:reverseMovementEvent',operation:'delete'},{owner:'core/movement.ts:reverseMovementForImportTx',operation:'import-delete-revert'},{owner:'app/admin/personnel/[employmentId]/movement-history-actions.tsx',operation:'delete-affordance'}]}]:[]);
   expect(await table(db,'public.access_user_override')).toEqual(overrideAfter);
   expect(await table(db,'public.access_configuration')).toEqual(configsAfter);expect(await table(db,'app.access_profile_write_generation')).toEqual(generationsAfter);
-  return {events,eventsRaw:eventsRaw.filter(row=>events.some(event=>event.id===row.id)),grants:[...grants,...movementGrants],overrides,configurations,generations:generationPairs};
+  return {events,eventsRaw:eventsRaw.filter(row=>events.some(event=>event.id===row.id)),grants:[...grants,...movementGrants],overrides,configurations,generations:generationPairs,leaveCycles};
  }finally{rmSync(folder,{recursive:true,force:true});}
 }
 /** Remove ONLY exact independently validated new rows, or restore ONLY exact independently
@@ -1535,6 +1596,12 @@ export function retainedUpgradeRows(name:string,rows:unknown[],witness?:Approved
     // the fully validated transition before its original value is restored for comparison.
     normalized={...normalized};
     for(const key of Object.keys(pair.before))if(key in row&&canonical(pair.before[key])!==canonical(pair.after[key])){expect(row[key]).toEqual(pair.after[key]);normalized[key]=pair.before[key];}
+   }
+   // 10020: a leave type the backfill gave a cycle must hold exactly the validated values before its originals return.
+   const cycle=tableName==='leave_type'?witness.leaveCycles.find(value=>value.id===String(row.id)):undefined;
+   if(cycle){
+    normalized={...normalized};
+    for(const key of ['year_cycle_override','rule_version'])if(key in row){expect(canonical(row[key]),'leave_type.'+key+' (10020) on '+row.id).toEqual(canonical(cycle.after[key]));normalized[key]=cycle.before[key];}
    }
   }
   return [typeof item==='string'?canonical(normalized):field?{...wrapper,[field]:normalized}:normalized];

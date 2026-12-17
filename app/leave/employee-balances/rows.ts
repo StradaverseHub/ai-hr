@@ -208,7 +208,7 @@ export function employeeBalanceRows(
   asOf: string,
   locale: string,
   filter?: { q?: string; typeIds?: string[]; dir?: 'asc' | 'desc' },
-  opts?: { audience?: 'hr'; requestedTypeIds?: string[]; tx?: Tx },
+  opts?: { audience?: 'hr'; requestedTypeIds?: string[]; tx?: Tx; includeIneligible?: boolean },
 ): Promise<EmployeeBalanceRow[]>;
 export function employeeBalanceRows(
   ctx: SessionContext,
@@ -224,7 +224,7 @@ export async function employeeBalanceRows(
   asOf: string,
   locale: string,
   filter: { q?: string; typeIds?: string[]; dir?: 'asc' | 'desc' } = {},
-  opts: { audience?: BalanceAudience; requestedTypeIds?: string[]; tx?: Tx } = {},
+  opts: { audience?: BalanceAudience; requestedTypeIds?: string[]; tx?: Tx; includeIneligible?: boolean } = {},
 ): Promise<EmployeeBalanceRow[] | SelfBalanceRow[]> {
   const self = opts.audience === 'self';
   // 994a5287: `includeHidden` — this is HR's own screen, so a leave type HR has hidden from EMPLOYEE
@@ -255,6 +255,10 @@ export async function employeeBalanceRows(
   // `leaveBalances` BEFORE its visibility filter, so the hidden Emergency Leave's days still appear in Annual
   // Leave's Share column and its "EL" badge — the plan says so in as many words.
   const balanceOptions = self ? { includeHidden: false, includeArchived: true, includeIneligible: false, asOf } : { includeHidden: true, includeArchived: true, includeIneligible: true, asOf };
+  // faec69d3 — `includeIneligible: false` is an HR OPT-IN for the Leave Management overview, which lists only the
+  // types that apply to the employee and names the ineligible ones that still hold days in a line under its table
+  // instead. Omitted, HR reads exactly as above (Employee Balances and its export are unchanged).
+  if (!self && opts.includeIneligible === false) balanceOptions.includeIneligible = false;
   const balances = opts.tx ? await leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions) : await leaveBalances(ctx, employmentId, locale, balanceOptions);
   // r303 (31492f74): `derivation: true` — this is an HR screen, and its Explain panel prints the per-line working.
   // Same read, same date; the working rides on the very `bd` every figure in the row comes from.

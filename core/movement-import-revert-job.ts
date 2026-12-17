@@ -83,6 +83,9 @@ const TRIGGER_MAINTAINED=new Set(['domain_event_chain_pending','notification_eve
  * what was written. The release's own statements maintain them exactly, and the scheduled check
  * (app.access_visible_employment_verify) compares them with a from-scratch rebuild. They are neither replayed nor
  * counted. */
+/** The organisation source epoch: in TRIGGER_MAINTAINED, but from 10010 moved once per writing statement, so the
+ * release models its count from its own statements (see releaseTx) instead of summing the rehearsals'. */
+const SOURCE_EPOCH='company_organisation_source_epoch';
 const DERIVED_ACCESS=new Set(['access_reporting_reach','access_department_closure','access_employment_state']);
 /** Columns the database assigns to an appended event (sequence, chain, time): never copied. */
 const EVENT_ASSIGNED=new Set(['sequence','chain_seq','prev_hash','hash','occurred_at']);
@@ -208,6 +211,14 @@ async function releaseTx(tx:Tx,ctx:SessionContext,job:BulkJobRow,unit:BulkJobUni
  phase('Checks');
  const [{now}]=await tx.execute<{now:string}>(sql`select to_jsonb(now())#>>'{}' as now`);
  const before=await countsTx(tx);
+ // The organisation source epoch (10010) moves once per writing statement, from statement triggers over transition
+ // tables, so its write count follows how the release groups the writes, not how many rows the rehearsals wrote. Which
+ // tables and events carry that trigger is read from the catalogue; before 10010 there are none, and the epoch is
+ // compared with the plan's counts like every other table the database maintains.
+ const statementEpoch=new Set((await tx.execute<{k:string}>(sql`select c.relname||'|'||e.op as k from pg_trigger g join pg_class c on c.oid=g.tgrelid
+  join pg_namespace n on n.oid=c.relnamespace cross join lateral (values (4,'INSERT'),(8,'DELETE'),(16,'UPDATE')) e(bit,op)
+  where n.nspname='public' and not g.tgisinternal and (g.tgtype&1)=0 and (g.tgtype&e.bit)<>0 and g.tgfoid=to_regprocedure('app.company_org_source_rows_changed()')`)).map(r=>r.k));
+ let epochStatements=0;
  // The recorded writes, set-based: one statement per group of writes of the same table, kind and changed columns (and
  // the same ordinal write of a row), the groups in an order every employee's own write order agrees with; then the
  // events, in the rollback's order. Each write sets exactly the columns it changed, so the same triggers run on the
@@ -239,6 +250,7 @@ async function releaseTx(tx:Tx,ctx:SessionContext,job:BulkJobRow,unit:BulkJobUni
   else if(op==='INSERT')await tx.execute(sql`insert into ${ident(table)}(${sql.join(columns.map(ident),sql`, `)}) select ${sql.join(columns.map(c=>sql`v.${ident(c)}`),sql`, `)} from jsonb_populate_recordset(null::${ident(table)},${json}::jsonb) with ordinality v order by v.ordinality`);
   else await tx.execute(sql`delete from ${ident(table)} where id=any(${pgUuids(rows.map(r=>String(r.id)))})`);
   add(table,op==='INSERT'?[rows.length,0,0]:op==='UPDATE'?[0,rows.length,0]:[0,0,rows.length]);
+  if(statementEpoch.has(table+'|'+op))epochStatements++;
   if(process.env.MOVEMENT_REVERT_PROFILE)console.log('[revert release]',key,rows.length,Math.round(performance.now()-mark));
  }
  phase('Writes');
@@ -269,6 +281,14 @@ async function releaseTx(tx:Tx,ctx:SessionContext,job:BulkJobRow,unit:BulkJobUni
   if(DERIVED_ACCESS.has(table))continue;
   const w=written[table]??[0,0,0];
   if(SCOPED.some(s=>s.table===table)||table==='domain_event'){if(!same(w,replayed[table]??[0,0,0]))throw new ReleaseRefused('count:'+table);continue;}
+  // The organisation source epoch under its statement triggers: exactly one move of this tenant's revision per replayed
+  // statement on a table carrying one (every replayed row is this tenant's). The first move inserts the tenant's row only
+  // where the rehearsals found none; nothing deletes it; and it moves in the release exactly when it moved in the plan.
+  if(table===SOURCE_EPOCH&&statementEpoch.size){
+   const p=planned[table]??[0,0,0];
+   if(w[0]+w[1]!==epochStatements||w[2]!==0||w[0]>(p[0]>0?1:0)||(epochStatements>0)!==(p[0]+p[1]>0))throw new ReleaseRefused('count:'+table);
+   continue;
+  }
   // A table the database maintains: the replay writes it through the same triggers exactly as often as the rehearsal.
   if(!same(w,planned[table]??[0,0,0]))throw new ReleaseRefused('count:'+table);
  }

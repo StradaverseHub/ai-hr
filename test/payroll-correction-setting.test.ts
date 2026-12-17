@@ -70,11 +70,13 @@ describe('group-admin payroll correction setting', () => {
     expect((await events()).map(event=>event.actorId)).toEqual([base.adminUserId,user.id,base.adminUserId]);
   });
 
-  it('does not change another tenant or the platform-only unlock setting', async () => {
+  it('does not change another tenant or a platform-only setting', async () => {
     const other = await seedBase();
     await setTenantSetting(group(), { key, value: true });
     expect(getSetting(await resolved({ ...group(), tenantId: other.tenantId }), key)).toBe(false);
-    await expect(setTenantSetting(group(), { key: 'payroll.unlock_enabled', value: true })).rejects.toMatchObject({ reason: 'not_tenant_scoped' });
+    // 0cb383b6 (ADR-0162, 17 December 2026): payroll.unlock_enabled is tenant-scoped now and covered by
+    // test/payroll-unlock-switch-0cb383b6.test.ts; the audit hash chain is still a platform switch.
+    await expect(setTenantSetting(group(), { key: 'audit.hash_chain_enabled', value: true })).rejects.toMatchObject({ reason: 'not_tenant_scoped' });
     expect((await events()).length).toBe(1);
   });
 

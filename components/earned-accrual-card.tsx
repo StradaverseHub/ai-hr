@@ -114,7 +114,9 @@ export function EarnedAccrualCard({
         ? t('earnedMethodDaily')
         : m === 'earned_yearly'
           ? t('earnedMethodYearly')
-          : t('earnedMethodMonthly');
+          : m === 'earned_yearly_end'
+            ? t('earnedMethodYearlyEnd')
+            : t('earnedMethodMonthly');
 
   const onPreview = () =>
     start(async () => {

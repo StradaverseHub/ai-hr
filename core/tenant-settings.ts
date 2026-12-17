@@ -39,7 +39,7 @@ import {isOrganisationNamesSetting,ORGANISATION_NAMES_KEY,type OrganisationNames
  *     cannot do anything must be told so on the spot. `aiAgentSwitches` returns the gates beside the
  *     value for exactly that, and never reports a switch as effective when its gate is shut.
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { appendEvent, actorOf } from '../db/events';
 import * as schema from '../db/schema';
@@ -148,6 +148,50 @@ export async function setTenantSetting(
     });
   };
   if(outerTx)await run(outerTx);else await withTenant(ctx,run);
+}
+
+/**
+ * ADR-0162 (17 December 2026 amendment, board 0cb383b6) — PAYROLL CORRECTION CONTROLS: the two tenant-wide payroll
+ * switches a group administrator saves together on Payroll > Setup > Payroll correction controls. `payroll.reset_enabled`
+ * gates reset and employee removal; `payroll.unlock_enabled` gates Unlock of a closed run. Neither key comes from the
+ * caller, and saving never touches payroll: each service still asserts its own switch, permission and state.
+ *
+ * One transaction. Current group authority is re-proved live (`app.is_group_admin()`) on EVERY save, a save that changes
+ * nothing included, so a revoked or company-only admin is refused rather than told "saved". Then only a switch whose
+ * stored value differs is written, each through `setTenantSetting` (its own live re-check, `source: 'customer'` and the
+ * actor-attributed `tenant-setting.changed` event): the audit trail names each change once, and a save that changes
+ * nothing writes nothing. A missing row reads the catalogue default, false for both; nothing here creates a row unasked.
+ */
+export async function setPayrollCorrectionControls(
+  ctx: SessionContext,
+  next: { resetEnabled: boolean; unlockEnabled: boolean },
+): Promise<{ changed: ('payroll.reset_enabled' | 'payroll.unlock_enabled')[] }> {
+  if (!isGroupAdmin(ctx)) throw new TenantSettingError('not_group_admin');
+  if (typeof next.resetEnabled !== 'boolean' || typeof next.unlockEnabled !== 'boolean') throw new TenantSettingError('wrong_type');
+  return withTenant(ctx, async (tx) => {
+    // The same order as setTenantSetting: the login binding takes Access first, then current group authority.
+    try {
+      await assertAiPrincipalTx(tx, ctx);
+      const [live] = await tx.execute<{ allowed: boolean }>(sql`select app.is_group_admin() as allowed`);
+      if (live?.allowed !== true) throw new TenantSettingError('not_group_admin');
+    } catch { throw new TenantSettingError('not_group_admin'); }
+    // One keyed read of at most two rows: the stored values, not the request's snapshot.
+    const rows = await tx
+      .select({ key: schema.tenantSetting.key, value: schema.tenantSetting.value })
+      .from(schema.tenantSetting)
+      .where(and(eq(schema.tenantSetting.tenantId, ctx.tenantId), inArray(schema.tenantSetting.key, ['payroll.reset_enabled', 'payroll.unlock_enabled'])));
+    const stored = (key: string) => rows.find((row) => row.key === key)?.value === true;
+    const changed: ('payroll.reset_enabled' | 'payroll.unlock_enabled')[] = [];
+    if (next.resetEnabled !== stored('payroll.reset_enabled')) {
+      await setTenantSetting(ctx, { key: 'payroll.reset_enabled', value: next.resetEnabled }, tx);
+      changed.push('payroll.reset_enabled');
+    }
+    if (next.unlockEnabled !== stored('payroll.unlock_enabled')) {
+      await setTenantSetting(ctx, { key: 'payroll.unlock_enabled', value: next.unlockEnabled }, tx);
+      changed.push('payroll.unlock_enabled');
+    }
+    return { changed };
+  });
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════════

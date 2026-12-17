@@ -473,6 +473,17 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13090,version:'7',when:1795495009690,tag:'9690_employee_code_one_person',breakpoints:true},
  // 16 Dec 2026 (0fa3eb53 step 1) — movement_check may carry replaceHistory (a one-row bulk_job_kind UPDATE). No company or tenant key.
  {idx:13400,version:'7',when:1795495010000,tag:'10000_movement_check_replace_history',breakpoints:true},
+ // 17 Dec 2026 (access sweep Part 1.2 follow-up, 10010) — the step's mode installs the administration checks' bodies; two owner policies restated as plain quals. No company or tenant key.
+ {idx:13410,version:'7',when:1795495010010,tag:'10010_access_admin_scope_mode_bodies',breakpoints:true},
+ // 17 Dec 2026 (2e1666ba rev 4) — leave types on "Company default" take the one cycle every company of their tenant uses (a year_cycle_override data backfill). No key change.
+ {idx:13420,version:'7',when:1795495010020,tag:'10020_leave_type_cycle_from_company',breakpoints:true},
+ // 17 Dec 2026 (board 030d6d8d, 10030) — leave_type.category (placed from role and name, NOT NULL, CHECK, an insert fill trigger). No company or tenant key.
+ {idx:13430,version:'7',when:1795495010030,tag:'10030_leave_type_category',breakpoints:true},
+ // 17 Dec 2026 (board 16282297, 10040) — entitlement_eligibility_rule.selection_mode and the new
+ // entitlement_eligibility_member table (tenant-keyed through its rule and employment). No company key.
+ {idx:13440,version:'7',when:1795495010040,tag:'10040_entitlement_selection_members',breakpoints:true},
+ // 17 Dec 2026 (board 3da1419c stage 1, 10100) — Individual import stage timing and Stop Import; the batch's existing tenant and company keys are unchanged.
+ {idx:13500,version:'7',when:1795495010100,tag:'10100_individual_import_stop_timing',breakpoints:true},
  // 17 Dec 2026 (board 773bab8f, 10110) — Support Tickets stage 1: the ticket carries a validated NO ACTION company/tenant key.
  {idx:13510,version:'7',when:1795495010110,tag:'10110_support_tickets',breakpoints:true},
 ];
@@ -949,11 +960,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const publicFunctions:string[]=[
    // 9660: the administration-scope memo's served path keeps the default PUBLIC EXECUTE, as app.is_company_descendant
    // (the question it answers) does: the invoker functions app.is_admin_for and app.can_admin_payroll_for call it as
-   // whichever role evaluates them. Their workers likewise, as the two invokers themselves are: each invoker's whole
-   // body is one call of its worker, inlined into the caller.
-   'app.admin_scope_can_admin_payroll_for(uuid)',
+   // whichever role evaluates them. (10010 dropped 9660's two workers.)
    'app.admin_scope_descendant(uuid,uuid)',
-   'app.admin_scope_is_admin_for(uuid)',
    // 8050: the full set-up rights predicate is executable by every role (row-security predicates call it).
    'app.reward_full_config_admin()',
    // 8070: the full set-up rights rows list is IMMUTABLE and executable by every role, like the predicate.
@@ -2191,8 +2199,6 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // assembled from, the step's own comparison and the invalidation trigger functions are owner only.
    {fn:'app.admin_scope_descendant(uuid,uuid)',app:true,acl:'{=X/OWNER,OWNER=X/OWNER,ai_hr_app=X/OWNER}'},
    {fn:'app.admin_scope_descendant_fast(uuid,uuid)',app:false},
-   {fn:'app.admin_scope_is_admin_for(uuid)',app:true,acl:'{=X/OWNER,OWNER=X/OWNER,ai_hr_app=X/OWNER}'},
-   {fn:'app.admin_scope_can_admin_payroll_for(uuid)',app:true,acl:'{=X/OWNER,OWNER=X/OWNER,ai_hr_app=X/OWNER}'},
    {fn:'app.is_admin_for_legacy(uuid)',app:false},
    {fn:'app.is_admin_for_fast(uuid)',app:false},
    {fn:'app.can_admin_payroll_for_legacy(uuid)',app:false},
@@ -2202,7 +2208,6 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.admin_scope_compare(uuid)',app:false},
    {fn:'app.admin_scope_tree_write_begin()',app:false},
    {fn:'app.admin_scope_tree_write_end()',app:false},
-   {fn:'app.admin_scope_mapping_epoch()',app:false},
    {fn:'app.admin_scope_run_epoch()',app:false},
    {fn:'app.admin_scope_company_tenant_moved()',app:false},
    {fn:'app.admin_scope_tree_truncated()',app:false},
@@ -2216,6 +2221,21 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 9690 (board a1412a3d): the Employee ID claim owner is re-created with the optional same-person argument; same
    // grant as before (PUBLIC revoked, ai_hr_app executes).
    {fn:'app.employee_code_claim(uuid,text,uuid,uuid,uuid)',app:true},
+   // 10010: the bodies for the step's mode, installed by the mode triggers; owner only.
+   {fn:'app.admin_scope_install_bodies(boolean)',app:false},
+   // 10010: the epoch bumps once per writing statement (statement triggers over transition tables); owner only. They
+   // replace 9660's app.admin_scope_mapping_epoch() and 2126's two row-trigger functions.
+   {fn:'app.admin_scope_mapping_rows_epoch()',app:false},
+   {fn:'app.company_org_source_rows_changed()',app:false},
+   {fn:'app.company_org_identity_rows_changed()',app:false},
+   // 10030 (board 030d6d8d): the leave category rule (PUBLIC revoked, ai_hr_app executes: the insert fill trigger runs
+   // as the inserting role) and that fill trigger function (owner only).
+   {fn:'app.leave_type_category_rule(text,text)',app:true},
+   {fn:'app.leave_type_category_fill()',app:false},
+   // 10100 (board 3da1419c): the creator's bounded Stop Import request (PUBLIC revoked, ai_hr_app executes) and the
+   // owner-only Confirm time trigger function (triggers need no EXECUTE grant).
+   {fn:'app.payroll_individual_import_request_cancel(uuid)',app:true},
+   {fn:'app.payroll_individual_import_job_confirmed_at()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2302,6 +2322,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_tax_basis_worker_managed(uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, pg_temp"]},
    {"fn":"app.payroll_txn_import_lock_step_bindings(uuid,integer[])","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.payroll_individual_import_request_revert(uuid,jsonb)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
+   {"fn":"app.payroll_individual_import_request_cancel(uuid)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.payroll_tax_basis_source_digest(uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.v9_document_shared_routing_row(jsonb,jsonb)","owner":"OWNER","definer":false,"volatility":"i","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.v9_offboarding_document_routings(uuid,integer,text[])","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
@@ -3506,6 +3527,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // no grant, read and moved only in the owner's own session.
    'app.ai_agent_run_goal':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
    'app.ai_agent_run_expiry_sweep':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 10040 (16282297): a named selection's employees, per rule version; row security on, not forced (as its rule's
+   // table), and the application reads and writes it under the four policies registered below.
+   'entitlement_eligibility_member':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
    // 10110 (board 773bab8f): Support Tickets. Tickets: read, insert, update (drafts, the writer's two answers, the desk) and
    // delete (drafts only, by policy). Messages, files and history: append-only (read, insert). Staged uploads: the
    // uploader's own. The counter: owner only, written by the guard trigger.
@@ -3844,6 +3868,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'teras_outcome_followup',name:'teras_outcome_followup_not_acting',restrictive:true,cmd:'INSERT',role:'ai_hr_app',using:null,check:'NOT (SELECT app.ai_agent_acting_present())'},
    {table:'teras_learning_signal',name:'teras_learning_signal_not_acting',restrictive:true,cmd:'INSERT',role:'ai_hr_app',using:null,check:'NOT (SELECT app.ai_agent_acting_present())'},
    {table:'teras_task_memory',name:'teras_task_memory_not_acting',restrictive:true,cmd:'ALL',role:'ai_hr_app',using:'NOT (SELECT app.ai_agent_acting_present())',check:'NOT (SELECT app.ai_agent_acting_present())'},
+   // 10040 (16282297): the tenant reads a named selection's employees; an administrator writes them (the rule's own
+   // company-scoped write policy, 0409, governs which selections). Each function runs once per statement.
+   {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_read',cmd:'SELECT',role:'public',using:'tenant_id = (SELECT app.current_tenant_id())',check:null},
+   {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
+   {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_update',cmd:'UPDATE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
+   {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_delete',cmd:'DELETE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:null},
    // 10110 (board 773bab8f) Support Tickets: the writer reads their own tickets, replies, files and 'all' history; the desk
    // reads its companies' submitted tickets with notes. Company lists are one InitPlan per statement (ADR 0181).
    {table:'support_ticket',name:'support_ticket_read',cmd:'SELECT',role:'public',using:"tenant_id = app.current_tenant_id() AND (reporter_user_id = (SELECT app.current_user_id()) OR (status <> 'draft' AND (SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])))",check:null},
@@ -4133,6 +4163,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'payroll_history_ineffective_payslip','payroll_history_ineffective_commit',
    'payroll_batch_summary_state','payroll_batch_summary','payroll_read_access_view','admin_scope_serving'];
   const accessPilotOwner='for all using(app.acting_as_owner()) with check(app.acting_as_owner())';
+  const ownerQual="pg_catalog.pg_has_role(CURRENT_USER,(SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='public.app_user'::pg_catalog.regclass),'USAGE')";
+  const accessPilotOwnerQual=`for all using(${ownerQual}) with check(${ownerQual})`;
   const accessPilotView="j.company_id=ANY((SELECT app.access_workforce_companies('workforce.view'))::uuid[])";
   const accessPilotRevision=(extra:string)=>`tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.job_document j WHERE j.tenant_id=job_document_revision.tenant_id AND j.id=job_document_revision.job_id AND ${accessPilotView}${extra})`;
   const accessPilotMaintain=" AND j.company_id=ANY((SELECT app.access_workforce_companies('workforce.maintain'))::uuid[])";
@@ -4147,7 +4179,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const accessPilotKey=(row:Record<string,unknown>)=>String(row.tablename)+'.'+String(row.policyname);
   const accessPilotSort=<T extends Record<string,unknown>>(rows:readonly T[])=>[...rows].sort((a,b)=>accessPilotKey(a)<accessPilotKey(b)?-1:1);
   const accessPilotAfter=accessPilotSort(await accessPilotExpected([
-   ...accessPilotTables.map(table=>({table,name:table+'_owner',sql:accessPilotOwner})),
+   // 10010 states admin_scope_serving's owner policy as app.acting_as_owner()'s predicate, a plain qual.
+   ...accessPilotTables.map(table=>({table,name:table+'_owner',sql:table==='admin_scope_serving'?accessPilotOwnerQual:accessPilotOwner})),
    {table:'job_document',name:'job_document_read',sql:"for select to ai_hr_app using(tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.access_workforce_companies('workforce.view'))::uuid[]))"},
    {table:'job_document_revision',name:'job_document_revision_read',sql:`for select to ai_hr_app using(${accessPilotRevision('')})`},
    {table:'job_document_revision',name:'job_document_revision_write',sql:`for all to ai_hr_app using(${accessPilotRevision(accessPilotMaintain)}) with check(${accessPilotRevision(accessPilotMaintain)})`},
@@ -4276,6 +4309,14 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const stageAfter9010=afterPerformancePrivileges.policies.filter(isStage8610);
   expect(stageAfter9010.map(row=>[row.tablename,row.permissive,row.roles])).toEqual(beforePerformancePrivileges.policies.filter(isStage8610).map(row=>[row.tablename,row.permissive,row.roles]));
   for(const row of stageAfter9010)expect(String(row.with_check),row.policyname).toContain("g.role <> 'hr_admin'::text");
+  // 10010 restates the organisation source epoch's owner policy (2126) as app.acting_as_owner()'s predicate, a plain
+  // qual: checked here, then compared as it was.
+  const epochOwnerQual="pg_has_role(CURRENT_USER, ( SELECT c.relowner\n   FROM pg_class c\n  WHERE (c.oid = ('app_user'::regclass)::oid)), 'USAGE'::text)";
+  type PolicyRow=(typeof afterPerformancePrivileges.policies)[number];
+  const isEpochOwner=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename==='company_organisation_source_epoch'&&row.policyname==='company_org_epoch_owner';
+  expect(afterPerformancePrivileges.policies.filter(isEpochOwner).map(row=>({qual:row.qual,with_check:row.with_check}))).toEqual([{qual:epochOwnerQual,with_check:epochOwnerQual}]);
+  expect(beforePerformancePrivileges.policies.filter(isEpochOwner).map(row=>({qual:row.qual,with_check:row.with_check}))).toEqual([{qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}]);
+  const restoreEpochOwner=(row:PolicyRow):PolicyRow=>isEpochOwner(row)?{...row,qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}:row;
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
     row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
@@ -4285,9 +4326,14 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
     isClaimPolicy(row)?{...row,qual:expectedClaimQuals[0]}:isEmploymentPolicy(row)?{...row,qual:expectedEmploymentQuals[0]}:isPersonPolicy(row)?{...row,qual:expectedPersonQuals[0]}:isDelegatedLeavePolicy(row)?{...row,qual:beforeDelegated.get(String(row.policyname))!.qual}:
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
-     .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row),
+     .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row)
+     .map(restoreEpochOwner),
   };
-  expect(terminalComparable).toEqual({...beforePerformancePrivileges,functions:beforePerformancePrivileges.functions.filter(row=>!droppedFunctions.includes(row.fn)),policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
+  // 10010 drops 2126's two row-trigger epoch functions (replaced by statement-trigger functions, listed as added).
+  const droppedBy10010=['app.company_org_identity_changed()','app.company_org_source_changed()'];
+  expect(beforePerformancePrivileges.functions.filter(row=>droppedBy10010.includes(row.fn)).map(row=>row.fn).sort()).toEqual(droppedBy10010);
+  expect(afterPerformancePrivileges.functions.filter(row=>droppedBy10010.includes(row.fn))).toEqual([]);
+  expect(terminalComparable).toEqual({...beforePerformancePrivileges,functions:beforePerformancePrivileges.functions.filter(row=>!droppedFunctions.includes(row.fn)&&!droppedBy10010.includes(row.fn)),policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
   const complete=await ledger();expect(complete).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);expect(complete.slice(0,671)).toEqual(afterLedger);
   expect(complete.slice(0,performanceStart)).toEqual(beforePerformanceLedger);
   expect(complete.slice(671).map(row=>({hash:row.hash,created_at:row.created_at}))).toEqual(APPROVED_UPGRADE_TAIL.map(entry=>({hash:hash(readFileSync('db/migrations/'+entry.tag+'.sql')),created_at:String(entry.when)})));

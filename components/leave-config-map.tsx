@@ -185,7 +185,9 @@ export type LeaveConfigScreenId =
    * named for the half-day rule would have had to be renamed on that day, which is the rename of a screen
    * the customer has already learned that this component exists to avoid.
    */
-  | 'specialSetting';
+  | 'specialSetting'
+  // 73772a36 — Leave Management (Leave > Settings), the employee workspace. One screen, one row, LAST.
+  | 'leaveManagement';
 
 /**
  * 10b59703 — GROUPED BY THE ROWS OF THE LEFT SUBMENU, and nothing else.
@@ -255,7 +257,9 @@ export type LeaveConfigGroupId =
   // r281 (a73d1e14) — LAST, after Employee Leave Inquiry, where the reporter drew it. A one-screen row
   // like `generate`, `earnedAccrual` and `companyRules`: the tab strip draws nothing for it today and
   // appears on its own the day a second special setting joins the group.
-  | 'specialSetting';
+  | 'specialSetting'
+  // 73772a36 — a one-screen row after Special Setting, where its Settings card sits.
+  | 'leaveManagement';
 
 /** The `nav.*` key of the submenu row each group IS — the heading of every page in the group. */
 export type LeaveConfigRowNavKey =
@@ -271,7 +275,8 @@ export type LeaveConfigRowNavKey =
   | 'leaveEarnedAccrual'
   | 'leaveApprovalWorkflow'
   | 'leaveCompanyRules'
-  | 'leaveSpecialSetting';
+  | 'leaveSpecialSetting'
+  | 'leaveManagement';
 
 type Group = {
   id: LeaveConfigGroupId;
@@ -376,6 +381,8 @@ export const LEAVE_CONFIG_MAP: Group[] = [
   // in THIS list while its row follows the inquiry row in the fly-out — the two orders still agree,
   // because the agreement is asserted over the rows whose destinations live under the module.
   { id: 'specialSetting', navKey: 'leaveSpecialSetting', items: [{ id: 'specialSetting', href: '/admin/leave-config/special-setting' }] },
+  // 73772a36 — the Leave Management workspace, after Special Setting as its Settings card is.
+  { id: 'leaveManagement', navKey: 'leaveManagement', items: [{ id: 'leaveManagement', href: '/admin/leave-config/leave-management' }] },
 ];
 
 /**
@@ -496,6 +503,7 @@ const ROW_DESCRIPTION_KEY: Record<LeaveConfigGroupId, [namespace: string, key: s
   approval: ['admin.leaveConfigApprovalChains', 'pageDescription'],
   companyRules: ['admin.leaveConfigCompanyRules', 'pageDescription'],
   specialSetting: ['admin.leaveConfigSpecialSetting', 'pageDescription'],
+  leaveManagement: ['admin.leaveManagement', 'pageDescription'],
 };
 
 /** The PageHeader of any Leave Config screen: its row's title and its row's description. Every page in

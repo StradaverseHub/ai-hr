@@ -132,6 +132,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/job-descriptions/configuration','page:/admin/job-descriptions/new','page:/admin/leave','page:/admin/leave-approval',
  'page:/admin/leave-config/bf-import','page:/admin/leave-config/data-import','page:/admin/leave-config/entitlement-tables',
  'page:/admin/leave-config/history-import','page:/admin/leave-config/import','page:/admin/leave-config/leave-credit/rules',
+ // 73772a36 (owner decision, 17 Dec 2026, "List beside siblings"): the new Leave Management page ships beside these Leave
+ // Settings pages with the same three gaps; its semantic read would be a new AI guidance purpose, outside this change.
+ 'page:/admin/leave-config/leave-management',
  'page:/admin/leave-config/records','page:/admin/leave-config/records/balances','page:/admin/leave-config/records/entitlement',
  'page:/admin/leave-config/special-setting','page:/admin/leave/adjustments','page:/admin/leave/application-rules',
  'page:/admin/leave/approval','page:/admin/leave/audit','page:/admin/leave/entitlements','page:/admin/leave/entitlements/archive',

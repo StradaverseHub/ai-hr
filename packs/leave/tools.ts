@@ -438,8 +438,32 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Pure rule selection for leave entitlement rounding (board a76bbe93): it picks which of a resolved policy\'s two rounding '
   +'rules rounds a credited figure, over a policy its caller already holds. It reads nothing by itself, so a tool call has nothing '
   +'to ask it. Classified by the a76bbe93 build (16 December 2026).',names:['creditRoundingFor']},
+ {reason:'Reads behind the entitlement table administration screens (board 16282297: the table cards, the Select Eligible '
+  +'Employees panel, View list, the leave type code check and the new leave type set-up\'s Review). Which employees an entitlement table holds is configuration a '
+  +'person keeps, no Leave tool reads it, and the agent capability inventory keeps the screen\'s actions on the backlog; a '
+  +'contract for these is the owner\'s decision, not the build\'s. Classified by the 16282297 build (17 December 2026).',
+  names:['checkEntitlementTableOverlap','findLeaveTypeWithCode','getLeaveTypeSetupBasics','listEntitlementTableEmployees','listLeaveTypeUncoveredEmployees','reviewLeaveTypeSetup','searchEntitlementSelection']},
+ {reason:'The new leave type set-up\'s Complete (board 16282297 phase B): it re-reads the Review and refuses an unfinished '
+  +'set-up, writing nothing. It is the last step of a screen a person walks through (its server action is backlog:confirm '
+  +'in lib/ai/agent-capability-inventory.ts, like creating the leave type); a contract is the owner\'s decision, not the '
+  +'build\'s. Classified by the 16282297 build (17 December 2026).',names:['completeLeaveTypeSetup']},
+ {reason:'The write behind Save Selection (board 16282297): it changes which employees an entitlement table holds, configuration a '
+  +'person keeps through the screen (its server action is backlog:approve in lib/ai/agent-capability-inventory.ts). A contract '
+  +'is the owner\'s decision, not the build\'s. Classified by the 16282297 build (17 December 2026).',
+  names:['saveEntitlementTableSelection']},
+ {reason:'Pure normalisation of a posted criteria object (board 16282297): it keeps the known axes and drops the rest, over a value '
+  +'its caller already holds. It reads nothing by itself, so a tool call has nothing to ask it. Classified by the 16282297 build '
+  +'(17 December 2026).',names:['cleanSelectionCriteria']},
+ {reason:'Pure set-up arithmetic (board 16282297 phase B): which of the Review\'s rules one table breaks (no name, a tier '
+  +'without days, nobody selected), over values its caller already holds. It reads nothing by itself. Classified by the '
+  +'16282297 build (17 December 2026).',names:['setupTableProblems']},
  {reason:'The HR date owner (lib/hr-date.ts), re-exported by the facade. Not a Leave function.',names:['todayInKualaLumpur']},
  {reason:'Shared date arithmetic (lib/completed-years.ts), re-exported by the facade. Not a Leave function.',names:['completedYearsAt','serviceYearsAt']},
+ {reason:'Composition variants of the Leave Management workspace (board 73772a36): they read inside the Leave Inquiry snapshot '
+  +'the page already holds, for the one employee that snapshot admitted, so no tool call can run them on their own. '
+  +'leaveManagementYearInputsTx (board faec69d3) reads the Leave Year selector\'s inputs the same way, and '
+  +'leaveManagementDetailRecordsTx (board e69ea031) the records behind one overview row.',
+  names:['leaveManagementDetailRecordsTx','leaveManagementHeaderTx','leaveManagementYearInputsTx','verifiedInquirySelectionTx']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

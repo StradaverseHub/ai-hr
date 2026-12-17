@@ -236,7 +236,18 @@ describe('payroll processing background job',()=>{
   // prepare + begin + the first chunk of two employees.
   await runUntil(jobId,applied=>applied>=2);
   const chunks=await owner.client<{ids:string[]}[]>`select array(select jsonb_array_elements_text(payload->'employmentIds')) as ids from bulk_job_step where job_id=${jobId}::uuid and kind='employees' order by seq`;
-  const [paidId]=chunks[0].ids,[laterId]=chunks[2].ids;
+  // The two employees are chosen by label, not by position: the run's employee read has no ORDER BY, so which
+  // employee lands in which chunk is the planner's row order. Devi is hired on 15 May, so a salary edit from 1 May is
+  // refused for her (SalaryBeforeCurrentRecordError); either other kind of employee proves the rule.
+  const paidLabel=chunks[0].ids.map(id=>f.names.get(id)).find(label=>label&&label!=='Devi');
+  // "Not reached yet" is read from the job itself: a chunk whose step is not applied.
+  const pending=await owner.client<{ids:string[]}[]>`select array(select jsonb_array_elements_text(payload->'employmentIds')) as ids from bulk_job_step where job_id=${jobId}::uuid and kind='employees' and state<>'applied' order by seq`;
+  const laterLabel=pending.flatMap(chunk=>chunk.ids).map(id=>f.names.get(id)).find(label=>label&&label!=='Devi');
+  expect(paidLabel,'an employee other than Devi in the chunk already paid').toBeTruthy();
+  expect(laterLabel,'an employee other than Devi in a chunk not reached yet').toBeTruthy();
+  const paidId=f.hired.get(paidLabel!)!.employmentId,laterId=f.hired.get(laterLabel!)!.employmentId;
+  expect(chunks[0].ids).toContain(paidId);
+  expect(chunks[0].ids).not.toContain(laterId);
   const [paidBefore]=await owner.db.select({basic:schema.payslip.basicSalary}).from(schema.payslip).where(eq(schema.payslip.employmentId,paidId));
   expect(paidBefore).toBeDefined();
   // Both edits commit at once: the job holds the company's inputs key only for one chunk, never between chunks.

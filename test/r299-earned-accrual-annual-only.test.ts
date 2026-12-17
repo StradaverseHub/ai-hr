@@ -365,8 +365,8 @@ describe('§3 the services', () => {
 
   it('an earned method is REFUSED on a type that is not Annual Leave, and nothing is written', async () => {
     const sick = await mkType('SICK', 'Medical Leave');
-    // 2e1666ba Part 2 — Yearly Accrual is Annual Leave only too.
-    for (const method of ['earned_monthly', 'earned_daily', 'earned_yearly']) {
+    // 2e1666ba Part 2 — Yearly Accrual is Annual Leave only too; rev 4 — and so is its last-day-of-the-year credit.
+    for (const method of ['earned_monthly', 'earned_daily', 'earned_yearly', 'earned_yearly_end']) {
       const e = await refusal(setLeaveTypeRules(ctx(), { id: sick, accrualMethod: method, accrualDay: 1 }));
       expect(e).toBeInstanceOf(LeaveTypeRuleError);
       expect((e as Error).message).toContain('Medical Leave is not your Annual Leave');
@@ -446,10 +446,10 @@ describe('§3 the services', () => {
   it('…and through CREATE of a type the code fallback would make Annual Leave', async () => {
     await setArchived(b.annualLeaveTypeId, true);
     await mkType('AL', '*Annual Leave', 'annual');
-    const e = await refusal(createLeaveType(ctx(), { code: 'ANNUAL', name: 'Annual Leave 2' }));
+    const e = await refusal(createLeaveType(ctx(), { category: 'statutory', code: 'ANNUAL', name: 'Annual Leave 2' }));
     expect(e).toBeInstanceOf(LeaveTypeRuleError);
     // CONTROL — an ordinary code creates as it always did.
-    await createLeaveType(ctx(), { code: 'STUDY', name: 'Study Leave' });
+    await createLeaveType(ctx(), { category: 'extended', code: 'STUDY', name: 'Study Leave' });
   });
 
   it('switching OFF while an earned method is stored is refused — unless the same save changes the method', async () => {

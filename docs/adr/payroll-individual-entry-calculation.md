@@ -185,3 +185,84 @@ schema constrains its keys.
   employee's tenure and holidays, as the engine counts them), "rate × days", and the in-addition note. Day by day says
   each line uses the rate in force on its own date. The working-day count is an explanation; it does not narrow for a
   company move or a Payroll Exclusion within the month.
+
+## Amendment 7fbcc1e0 revision 2 — a daily-paid employee's days priced at their profile daily rate (17 December 2026)
+
+Board 7fbcc1e0 (approved plan, revision 2): for an employee whose pay mode is Daily, the daily rate applies with no Pay
+Item set-up. Revision 1's `employee_daily_rate` rate source stays exactly as decided above, for items set up that way.
+No migration (10060, provisionally held, was not needed: see the marker below).
+
+- **Scope.** A one-off Individual Transaction on a Pay Item with no calculation of its own (no rule, or a `fixed` rule;
+  `payRuleUsesProfileDailyRate`, core/pay-rule.ts), keyed in Days with a quantity above 0, for an employee whose
+  compensation in force on the rate date has pay mode `daily`. Every other case is unchanged: a monthly- or hourly-paid
+  employee's entry stays typed; Amount, Qty, Hours or Units stay typed (Amount is how a daily-paid employee is paid a
+  fixed sum); items with their own calculation (`formula`, `per_hour`, `per_day` fixed or `employee_daily_rate`,
+  `formula_builder`) and the typed kinds (`qty_rate`, `percent_of`, `flat_capped`) keep their behaviour; recurring
+  assignments are not involved.
+- **One pricing owner.** `deriveIndividualTxnAmountTx` takes the entry style (`profileDailyRate: 'lump' | 'daily'`) from
+  every caller that prices a keyed entry: the screen's preview and save, the day-by-day grid, both import passes, the
+  pricing marker and open-run re-pricing. Omitted, nothing changes for anyone else. The amount is
+  `payrollRateBasic(rate, days)`, the engine's own round2(rate × days) for daily pay, so RM100 × 30 is 3,000.00 and five
+  lines of 1 day at RM100 total 500.00. Callers pricing many lines extend the one `employeeDailyRateFactsTx` read
+  (`preloadEmployeeDailyRatesTx`, `preloadIndividualTxnPricingTx`); no line reads compensation on its own.
+- **Which date's rate (plan revision 2).** Lump Sum reads the rate in force on the pay month's last day; Day by day reads
+  each line's own Effective Date, so a mid-month rate change prices each line at its own date's rate
+  (`profileDailyRateDate`). This differs from revision 1's single date rule because the entry style is now recorded:
+  a row the profile rate priced carries the `pay_item_rule` marker with `pricing_ref` `profile_daily_rate:lump` or
+  `profile_daily_rate:daily` (packs/payroll/individual-calculation.ts). The 5125 check (`payroll_individual_txn_pricing_marker_check`) already accepts that shape
+  (method NULL, non-null reference and pricing time), and payroll and `{#Input}` read only the source, so no migration.
+  Re-pricing an open run re-reads the rate on the recorded style's date; an Edit keeps the row's style. The Lump Sum
+  import layout prices at the month's last day, the withdrawn Day by Day layout at each row's date. A dated day-by-day
+  row in the Lump Sum layout is therefore priced at the month-end rate; enter it Day by day on screen for each date's
+  own rate.
+- **Refusals.** A daily-paid employee with no positive daily rate is refused by name before anything is saved
+  (`EmployeeDailyRateUnavailableError` `no_rate`; `dailyRateMissing`). Re-pricing a marked row for an employee no
+  longer paid by the day refuses by name (`not_daily`, reported as `formula_failed`) rather than keeping the old figure.
+- **Imports.** In the Lump Sum layout a `days` row priced this way replaces any typed Amount, as other calculating items
+  do, and the instructions say so. The Day by Day layout accepts `days` on an item with no rule only for an employee paid
+  by the day on the row's date. Confirmation re-prices under its locks and refuses `previewChanged` when the figure or
+  the employee's pay mode changed. Headings and sheet names are unchanged, so older files are still recognised.
+- **Screens and names.** The screen asks `fetchEmployeeDailyRateBasisAction` whether the picked employee is paid by the
+  day (rate on the month's last day and the automatic working days), then shows the revision 1 strip, the read-only
+  server figure with "Daily rate × days", and on the grid a Daily rate column per line. No arithmetic in the browser.
+  "One total for the month" is renamed "Lump Sum" in all six locales (screen, import layout name, template line,
+  instructions and the two import refusals); message keys and the stored mode value `lump` are unchanged.
+
+## Amendment 0f4f9b77 — Minutes as an Input Type (17 December 2026)
+
+Board 0f4f9b77 (approved plan, revision 1): a quantity recorded in minutes (30 or 90 minutes of overtime) had to be turned
+into hours by hand. `minutes` is appended to the ledger's Input Types (`TXN_UNITS`, lib/payroll-transaction-units.ts) and
+to the Formula Builder quantity units (`PAY_FORMULA_QUANTITY_UNITS`, lib/pay-formula-input.ts). The other five keep their
+order and behaviour. No migration: `payroll_individual_txn.unit` is free text with no CHECK constraint.
+
+- **Never converted.** A Minutes quantity is stored, listed, exported, imported and shown exactly as keyed: 90 stays 90
+  minutes. On a Formula Builder item `{#Input}` is the minutes (method `formula`, priced and re-priced like Qty, Hours,
+  Days or Units); a formula that needs hours divides by 60 itself. Nothing in entry, storage, import, display or payroll
+  turns minutes into hours, and quantities of different units are never summed together (the panel's group total, the
+  payslip's grouped line and the re-priced item summary drop the quantity when units differ, as before).
+- **Which items take it (`payRuleAcceptsMinutes`, core/pay-rule.ts).** A Formula Builder item, and an item whose amount
+  is typed (no rule, `fixed`, `qty_rate`, `percent_of`, `flat_capped`), where the minutes are kept as the record of the
+  typed amount. An item whose own rule prices the keyed quantity keeps its unit: `per_hour` (Hours), `per_day` at a fixed
+  or the employee's daily rate (Days), and "Calculated by Formula". For a daily-paid employee on an item with no
+  calculation of its own (revision 2 above), only Days is priced at the profile rate; Minutes stays typed, like Hours.
+- **Refusals.** The screen offers Minutes only where the item takes it (`TxnPayItem.minutesAllowed`, resolved on the
+  server). The Lump Sum import refuses it on a per-hour or per-day item (`inputTypeInvalid`) and on a "Calculated by
+  Formula" item (`inputTypeNotAccepted`); the withdrawn Day by Day layout is unchanged (`dailyInputTypeMismatch` /
+  `dailyItemUnsupported`). The ledger's component check (`assertTxnComponents`) refuses Minutes on such an item on every
+  write path: `TxnQuantityRequiredError` for an item that needs Hours or Days, `InvalidTxnUnitError` otherwise.
+- **Display.** "Minutes" in the Input Type list, the quantity box, the transaction list and history, the import result
+  and error rows, and "90 minutes" on the payslip screen, the History panel and the payslip PDF
+  (`payItemQuantityUnitWord`, core/payslip-earning-lines.ts). The Excel template's Input Types sheet lists it.
+
+## Amendment c6abbfa9 — Overtime Pattern posting priced by the same owner (17 December 2026)
+
+Board c6abbfa9 (approved plan, revision 1; ADR-0123 addendum c6abbfa9): an Overtime Pattern range may post to a Formula
+Builder item. The posting is priced here, by `priceOvertimeFormulaQuantityTx`, which shares this owner's run-cycle
+resolution and saved-formula evaluation (`calculationCycleTx`, `savedFormulaEvaluationTx`; keyed entry pricing behaves
+exactly as before). One employment's overtime for one item and one Convert Unit in a run is evaluated once with
+`{#Input}` = the exact group quantity in that unit (up to the formula language's twelve decimals, so it is not limited to
+the two decimals a keyed quantity has), the run's company, month and cycle, the month's end as the price date and the
+latest overtime date as the work date. It refuses (PayFormulaError) an item that is no longer a Formula ID item, an
+unavailable formula, a formula that cannot calculate and a negative result; zero is allowed, because the overtime
+statutory floor then decides. It takes no catalogue lock of its own: the transfer, generation and close transactions
+already hold the shared Access lock before the run, and the formula runtime checks the Payroll subject itself.

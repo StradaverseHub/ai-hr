@@ -1,7 +1,7 @@
 'use server';
 
 import { requireAdmin } from '@/lib/authz';
-import { ENTITLEMENT_TEMPLATES, fail, failEntitlements, okEntitlements, okToast } from '@/app/admin/_redirects';
+import { ENTITLEMENT_TEMPLATES, fail, failEntitlements, failSetup, okEntitlements, okSetup, okToast } from '@/app/admin/_redirects';
 import { orgCriteriaFromFields, countOrgCriteriaTargets } from '@/core/org-criteria';
 import {
   createEligibilityRule,
@@ -76,8 +76,18 @@ function returnFor(fd: FormData): string {
   return String(fd.get('embeddedLeaveTypeId') ?? '').trim();
 }
 
-/** Success: back to the embedded step if that is where the form was, otherwise the standalone screen. */
+/** 16282297 phase B — the new leave type's set-up posts `setupLeaveTypeId` instead, so a table saved on its
+ *  Entitlement Tables step returns to that step. Only a well-formed id is honoured: it is interpolated into a fixed
+ *  internal path (lib/leave-type-setup.ts), never used as a URL. */
+function setupReturnFor(fd: FormData): string {
+  const id = String(fd.get('setupLeaveTypeId') ?? '').trim();
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id : '';
+}
+
+/** Success: back to the set-up or the embedded step if that is where the form was, otherwise the standalone screen. */
 function saved(fd: FormData, msg: string): never {
+  const setup = setupReturnFor(fd);
+  if (setup) okSetup(msg, setup);
   const embedded = returnFor(fd);
   if (embedded) okEntitlements(msg, embedded);
   okToast(ENTITLEMENT_TEMPLATES, msg);
@@ -85,6 +95,8 @@ function saved(fd: FormData, msg: string): never {
 
 /** Failure: the same rule. A message about a form the operator can no longer see is not a message. */
 function refused(fd: FormData, e: unknown): never {
+  const setup = setupReturnFor(fd);
+  if (setup) failSetup(e, setup);
   const embedded = returnFor(fd);
   if (embedded) failEntitlements(e, embedded);
   fail(ENTITLEMENT_TEMPLATES, e);

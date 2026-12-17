@@ -1205,29 +1205,30 @@ describe('slice 2 — getSetting', () => {
     // predicate on a table ai_hr_app holds full CRUD over by design. The fold now drops that row.
     //
     // Defence in DEPTH, not a replacement: the write policy is still the control. This is what makes a
-    // policy regression visible instead of silently effective — payroll.unlock_enabled reopens a
-    // finalised payroll run.
+    // policy regression visible instead of silently effective — audit.hash_chain_enabled is the
+    // tamper-evidence itself. (Until 17 December 2026 this used payroll.unlock_enabled, which ADR-0162's
+    // amendment made tenant-scoped and group-admin controlled, so it is no longer a platform key.)
     await owner.db.execute(
       sql`INSERT INTO tenant_setting (tenant_id, key, value, source)
-          VALUES (${base.tenantId}, 'payroll.unlock_enabled', 'true'::jsonb, 'customer')`,
+          VALUES (${base.tenantId}, 'audit.hash_chain_enabled', 'true'::jsonb, 'customer')`,
     );
     const ctx = await ctxFor(base.tenantId);
     expect(ctx.entitlements!.settings, 'the row must not reach the snapshot at all').not.toHaveProperty(
-      'payroll.unlock_enabled',
+      'audit.hash_chain_enabled',
     );
-    expect(getSetting(ctx, 'payroll.unlock_enabled'), 'a customer cannot self-grant a platform switch').toBe(false);
+    expect(getSetting(ctx, 'audit.hash_chain_enabled'), 'a customer cannot self-grant a platform switch').toBe(false);
 
     // …and the two legitimate cases still work, so the filter is a provenance check and not a blanket ban:
     // a PLATFORM-written value on a platform-scoped key, and a CUSTOMER-written value on a tenant-scoped one.
     await owner.db.execute(
-      sql`UPDATE tenant_setting SET source = 'platform' WHERE tenant_id = ${base.tenantId} AND key = 'payroll.unlock_enabled'`,
+      sql`UPDATE tenant_setting SET source = 'platform' WHERE tenant_id = ${base.tenantId} AND key = 'audit.hash_chain_enabled'`,
     );
     await owner.db.execute(
       sql`INSERT INTO tenant_setting (tenant_id, key, value, source)
           VALUES (${base.tenantId}, 'payroll.individual_txn_pay_enabled', 'true'::jsonb, 'customer')`,
     );
     const after = await ctxFor(base.tenantId);
-    expect(getSetting(after, 'payroll.unlock_enabled'), 'Stradaverse may set it').toBe(true);
+    expect(getSetting(after, 'audit.hash_chain_enabled'), 'Stradaverse may set it').toBe(true);
     expect(getSetting(after, 'payroll.individual_txn_pay_enabled'), 'a tenant-scoped key IS customer-writable').toBe(
       true,
     );

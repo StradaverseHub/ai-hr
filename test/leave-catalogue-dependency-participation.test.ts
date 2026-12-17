@@ -20,10 +20,10 @@ describe('participating canonical leave catalogue commands', () => {
     const employee = await hireEmployee(ctx, { person: { fullName: 'Fictional Catalogue Participation',
       primaryEmail: `catalogue-${randomUUID()}@t.local` }, companyId: b.companyId,
       departmentId: b.deptA, employmentType: 'full_time', hiredOn: '2020-01-01' });
-    const { id } = await createLeaveType(ctx, { code: 'CFG_OWNED', name: 'Fictional Config Owned' });
+    const { id } = await createLeaveType(ctx, { category: 'operational', code: 'CFG_OWNED', name: 'Fictional Config Owned' });
     const mutate = async () => {
       switch (command) {
-        case 'create': return createLeaveType(ctx, { code: 'CFG_NEW', name: 'Fictional Config New' });
+        case 'create': return createLeaveType(ctx, { category: 'operational', code: 'CFG_NEW', name: 'Fictional Config New' });
         case 'update': return updateLeaveType(ctx, { id, name: 'Fictional Config Renamed' });
         case 'rules': return setLeaveTypeRules(ctx, { id, carryForwardEnabled: true, carryForwardMax: 3 });
         case 'archive': return archiveLeaveType(ctx, { id, archived: true });

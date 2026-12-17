@@ -92,6 +92,9 @@ function findingText(t: T, h: LeaveConfigHealth, f: LeaveConfigFinding): string 
       return t('healthMaxBalanceZero', { tables: list(h.zeroMaxBalanceTables) });
     case 'earned_method_not_annual_leave':
       return t('healthEarnedMethodNotAnnualLeave');
+    // 16282297 — drift: employees inside two or more tables' selections of this type.
+    case 'employees_in_several_tables':
+      return t('healthEmployeesInSeveralTables', { count: h.employeesInSeveralTables });
   }
 }
 

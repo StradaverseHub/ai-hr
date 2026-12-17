@@ -200,7 +200,7 @@ describe('r212 — explaining why an employee resolves to no entitlement table',
 
   it('CASE 4 — ONE table and no rule: the table applies, and that is not a missing rule', async () => {
     const ctx = adminCtx(b);
-    const hosp = await createLeaveType(ctx, { code: 'HOSP', name: 'Hospitalization Leave' });
+    const hosp = await createLeaveType(ctx, { category: 'statutory', code: 'HOSP', name: 'Hospitalization Leave' });
     const tpl = await createEntitlementTemplate(ctx, {
       leaveTypeId: hosp.id,
       name: 'Hospitalization',
@@ -269,7 +269,7 @@ describe('r212 — explaining why an employee resolves to no entitlement table',
    */
   it('a SOLE TABLE that resolves for somebody outside their employment window has ONE verdict, not two', async () => {
     const ctx = adminCtx(b);
-    const hosp = await createLeaveType(ctx, { code: 'HOSP2', name: 'Hospitalization Leave' });
+    const hosp = await createLeaveType(ctx, { category: 'statutory', code: 'HOSP2', name: 'Hospitalization Leave' });
     await createEntitlementTemplate(ctx, {
       leaveTypeId: hosp.id,
       name: 'Hospitalization',

@@ -3,7 +3,7 @@
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {PRE_7240_VISIBILITY,REVIEWED_VISIBILITY_PREDECESSOR,installPre7240} from './helpers/reviewed-visibility';
-import {PAYROLL_AUTHORITY_9660_BODY,REVIEWED_PAYROLL_AUTHORITY_PREDECESSOR} from './helpers/admin-scope-predecessor';
+import {PAYROLL_AUTHORITY_INSTALLED_BODY,REVIEWED_PAYROLL_AUTHORITY_PREDECESSOR} from './helpers/admin-scope-predecessor';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
@@ -200,9 +200,10 @@ it('replays the real append on populated predecessor data with exact native befo
    await tx.unsafe(REVIEWED_PAYROLL_AUTHORITY_PREDECESSOR);await tx.unsafe(REVIEWED_VISIBILITY_PREDECESSOR);await tx.unsafe(migration);await tx.unsafe(partnerMigration);
    await tx.unsafe(PRE_7240_VISIBILITY);await tx.unsafe(current.d);
   });
-  // 9660's body is installed again (and the snapshot below checks its whole definition, owner and grants).
+  // The installed body is in place again (with the step off, 10010 installs 2304's; the snapshot below checks the whole
+  // definition, owner and grants).
   const[payrollAuthority]=await owner.client`select prosrc from pg_proc where oid='app.can_admin_payroll_for(uuid)'::regprocedure`;
-  expect(payrollAuthority.prosrc).toBe(PAYROLL_AUTHORITY_9660_BODY);
+  expect(payrollAuthority.prosrc).toBe(PAYROLL_AUTHORITY_INSTALLED_BODY);
   expect(await installedPolicy()).toEqual(installed);
   expect(await securitySnapshot()).toEqual(metadata);
   const after=await authority(f);expect(after).toEqual(before);

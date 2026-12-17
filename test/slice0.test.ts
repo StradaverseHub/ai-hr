@@ -1812,7 +1812,7 @@ describe('Leave-type code integrity (0031)', () => {
   it('uppercases codes so the statutory floor applies; rejects duplicates and junk', async () => {
     const b = await seedBase(); // fresh tenant — only its own ANNUAL exists
     const a = adminCtx(b);
-    const lt = await createLeaveType(a, { code: ' sick ', name: '  Sick   Leave ' });
+    const lt = await createLeaveType(a, { category: 'statutory', code: ' sick ', name: '  Sick   Leave ' });
     const [row] = await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id, lt.id));
     expect(row.code).toBe('SICK');
     expect(row.name).toBe('Sick Leave');
@@ -1831,8 +1831,8 @@ describe('Leave-type code integrity (0031)', () => {
       grantLeaveTypes: [{ id: lt.id, code: row.code }],
     });
     expect(await ledgerBalance(employmentId, lt.id)).toBe(14);
-    await expect(createLeaveType(a, { code: 'sick', name: 'Dupe' })).rejects.toThrow(/already exists/i);
-    await expect(createLeaveType(a, { code: 'sick!', name: 'Bad' })).rejects.toThrow(/letters/i);
+    await expect(createLeaveType(a, { category: 'operational', code: 'sick', name: 'Dupe' })).rejects.toThrow(/already exists/i);
+    await expect(createLeaveType(a, { category: 'operational', code: 'sick!', name: 'Bad' })).rejects.toThrow(/letters/i);
   });
 });
 

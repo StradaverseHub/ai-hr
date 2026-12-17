@@ -317,7 +317,7 @@ describe('db55d08a — the figure reaches Brought Forward, per employee, on the 
   });
 
   it('the figure lands on the BALANCE type’s ledger when the filed type borrows its balance', async () => {
-    const pooled = await createLeaveType(adminCtx(b), { code: 'EMERG', name: 'Emergency Leave' });
+    const pooled = await createLeaveType(adminCtx(b), { category: 'operational', code: 'EMERG', name: 'Emergency Leave' });
     await owner.db
       .update(schema.leaveType)
       .set({ balanceSourceTypeId: b.annualLeaveTypeId })
@@ -381,7 +381,7 @@ describe('db55d08a — validation: the reporter’s list, as errors and as warni
   });
 
   it('names the LENDER in the carry error when the filed type borrows its balance', async () => {
-    const pooled = await createLeaveType(adminCtx(b), { code: 'EMERG2', name: 'Emergency Leave 2' });
+    const pooled = await createLeaveType(adminCtx(b), { category: 'operational', code: 'EMERG2', name: 'Emergency Leave 2' });
     await owner.db
       .update(schema.leaveType)
       .set({ balanceSourceTypeId: b.annualLeaveTypeId })

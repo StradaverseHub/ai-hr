@@ -479,7 +479,7 @@ describe('EXISTING TYPES UNCHANGED, NEW TYPES OFF', () => {
   });
 
   it('a type created from now on starts switched OFF — through HR’s form, and through any other insert', async () => {
-    const created = await createLeaveType(adminCtx(b), { code: 'STUDY', name: 'Study Leave' });
+    const created = await createLeaveType(adminCtx(b), { category: 'extended', code: 'STUDY', name: 'Study Leave' });
     expect(await ruleRow(created.id)).toEqual({ allowed: false, notice: 0, auto: false, notify: false });
     const [raw] = await owner.db
       .insert(schema.leaveType)

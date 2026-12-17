@@ -128,6 +128,9 @@ const ADDED_SINCE: readonly { href: string; labelKey: string }[] = [
   // (`NavChildDescriptor` has no `children`), so the sketch's third level is the PAGE this row opens
   // rather than a nested row; the plan says that to the reporter and offers reject-and-say-so.
   { href: '/admin/leave-config/special-setting', labelKey: 'leaveSpecialSetting' },
+  // 73772a36 — Leave Management, appended LAST. It is a Leave > Settings card (LEAVE_SETTINGS_KEYS), so the rail
+  // shows it under the Settings row, and the eight existing Settings entries keep their order ahead of it.
+  { href: '/admin/leave-config/leave-management', labelKey: 'leaveManagement' },
 ] as const;
 
 /**
@@ -283,6 +286,9 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
         // destination: the half-day card it holds was already behind that column on Company rules, so a
         // screen key of its own would invent a permission for a card that changed address.
         '/admin/leave-config/special-setting': 'leaveConfig',
+        // 73772a36 — Leave Management is its own Function Access row, guarded like Employee Leave Inquiry
+        // (`scopedAdmin`): it reads the same employees through the same inquiry snapshot.
+        '/admin/leave-config/leave-management': 'leaveManagement',
       // db55d08a (r369) — Leave B/F Data Import, on `leaveConfig` like both importers beside it. A
       // screenKey of its own would invent a permission NOBODY HAS BEEN GRANTED and split one area's
       // access in two: anyone who could open Leave Balance Import could already load balance movements,
@@ -544,16 +550,18 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // row, and the inquiry row immediately before the row r281 added. A row inserted anywhere between
     // them still fails, and a row appended below Special Setting must name itself here — the same
     // discipline the ADDED_SINCE list above applies.
-    expect(DESTINATIONS.children.map((c) => c.labelKey).slice(-3)).toEqual([
+    // 73772a36 — UPDATED, NOT LOOSENED: Leave Management is appended below Special Setting and names itself here.
+    expect(DESTINATIONS.children.map((c) => c.labelKey).slice(-4)).toEqual([
       'leaveCompanyRules',
       'employeeLeaveInquiry',
       'leaveSpecialSetting',
+      'leaveManagement',
     ]);
-    expect(DESTINATIONS.children.at(-1)!.href).toBe('/admin/leave-config/special-setting');
+    expect(DESTINATIONS.children.at(-1)!.href).toBe('/admin/leave-config/leave-management');
     // Company rules is still the last of the rows the a6fe37fc cutover left, which is what that round
     // promised: the only config row below it is the one r281 named above.
     const CONFIG_ROWS = DESTINATIONS.children.filter((c) => c.href.startsWith('/admin/leave-config/'));
-    expect(CONFIG_ROWS.at(-2)!.href).toBe('/admin/leave-config/company-rules');
+    expect(CONFIG_ROWS.at(-3)!.href).toBe('/admin/leave-config/company-rules');
     expect(read('packs/leave/index.ts')).not.toContain("labelKey: 'leaveAudit'");
   });
 

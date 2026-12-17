@@ -29,6 +29,113 @@ transaction (no table scan: the new tables are empty). The module (`support_tick
 catalogue row in `packs/catalog.ts`, approved by the owner on 17 December 2026. This entry carries no deployment
 authority.
 
+# Individual import: stage timing and Stop Import (board 3da1419c stage 1), 17 December 2026
+
+Reserve `10100_individual_import_stop_timing`, journal index `13500`, timestamp `1795495010100`, SQL SHA-256
+`1440a23988345e1e7ddf7eccc9c0e831f217a71b6b592d143883ce7649d8043e`. Merged onto main `27a0d2e6de` (which carries the
+Individual import speed fix, PR 562, no migration), whose journal ends at `10000_movement_check_replace_history`
+(index `13400`, timestamp `1795495010000`); 10100 is above that tail and unused on main. Allocated by the release coordinator on 17
+December. Competing reservations: `10010`–`10040` on the leave chain (BOARD 3's block `10020`–`10060`), `10050`–`10090`
+held by the release coordinator, and `10110` given to board 773bab8f; this entry uses none of them. Every lower five-digit migration that ships must reach an installation before this one:
+a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+`payroll_individual_import_job` gains six nullable columns with no default (no rewrite, no backfill; NULL on every
+existing batch): `confirmed_at`, `import_started_at`, `cancel_requested_at`, `cancel_requested_by`, `cancelled_at`
+and `metrics` (a bounded jsonb object, at most 2 KB, checked on the new column only). The ADD COLUMN step waits at
+most 5 s for its lock. A BEFORE UPDATE OF state-and-the-new-columns trigger (owner-only function
+`app.payroll_individual_import_job_confirmed_at()`) stamps `confirmed_at` on the creator's ready -> confirmed update,
+so the application gets no column grant, and refuses (42501) any change `ai_hr_app` itself makes to the six new
+columns, which default privileges could otherwise allow inside the confirm update. `app.payroll_individual_import_request_cancel(uuid)` (SECURITY DEFINER,
+pinned search path, PUBLIC revoked, `ai_hr_app` executes) records the creator's stop request once for a pending,
+validating, confirmed or importing batch; it calls no access primitive (the caller proves company scope through the
+job's row-security read in the same transaction). Writers of the table reviewed: the submit insert and the confirm
+update (`core/individual-import-job.ts`), the worker (owner), `app.payroll_individual_import_request_revert` (7140)
+and the new definer. No existing column, constraint, policy or grant changes. This entry carries no deployment
+authority.
+
+# Entitlement tables own their selection (board 16282297 phase A), 17 December 2026
+
+Reserve `10040_entitlement_selection_members`, journal index `13440`, timestamp `1795495010040`, SQL SHA-256
+`ef3a70803279a552a415c1c0b92c65412ada829ee47d5d83f925a8e641aabf4f`. Five-digit numbering (index = number + 3400,
+timestamp = 1795495000000 + number). Built on main `9fef8addf5`, whose journal ends at
+`10000_movement_check_replace_history` (index `13400`). Competing reservations, named so admission can recheck them:
+`10010` (another session), and BOARD 3's block `10020`–`10060`, of which `10020` and `10030` belong to two other BOARD 3
+builders and `10040` is this one. Index `13420` is left unused by this entry. Phase B stacks this branch on 030d6d8d,
+so its journal runs `10030_leave_type_category` (index `13430`) then `10040`. A lower number that arrives after this one
+is applied would be silently skipped, so `10010` and `10020` must reach every installation before `10040`, or be
+renumbered above it. Applies as the restricted owner.
+
+Adds `entitlement_eligibility_rule.selection_mode` (`'criteria'` | `'named'`, NOT NULL DEFAULT `'criteria'`, so every
+existing rule is backfilled to `'criteria'` by the default), a unique index on `(id, tenant_id)` for the composite
+foreign key, and the new table `entitlement_eligibility_member` (tenant_id, rule_id → the rule VERSION, employment_id;
+composite foreign keys with ON DELETE CASCADE; unique (rule_id, employment_id); index (tenant_id, employment_id)) with
+grants copied from the sibling and RLS (tenant read; admin write), not FORCED because its siblings are not. Writers
+reviewed: only `core/entitlement-selection.ts` writes the member table; rule writers are unchanged apart from
+`updateEligibilityRule` refusing named rules. Timing evidence: `test/entitlement-selection-10040-policy-timing.test.ts`
+(registered in `test/read-cost-ratchets/policy-rewrite-evidence.json`).
+
+# Leave type categories (board 030d6d8d), 17 December 2026
+
+Reserve `10030_leave_type_category`, journal index `13430`, timestamp `1795495010030`, SQL SHA-256
+`bfa8ee06a741ff7fb711a3c8178d7606e0dcf5eaf6ccb3533bbf966ee9274c45`. Allocated from BOARD 3's reservation `10020`-`10060`.
+Built on main `9fef8addf5`, whose journal ends at `10000_movement_check_replace_history` (index `13400`). Competing
+reservations at allocation: `10010` (another session, not landed) and `10020` (board 2e1666ba, index `13420`, not
+landed; that index is left free here). Whichever reaches an installation first decides the order: a lower number
+arriving after `10030` is applied there would be silently skipped, so it would have to be renumbered above `10030`.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies
+as the restricted owner.
+
+Adds `leave_type.category` (`text`, then `NOT NULL` with `CHECK leave_type_category_check` over `statutory`,
+`operational`, `special_event`, `extended`) and places every existing row, archived included, in one set-based UPDATE by
+`app.leave_type_category_rule(role, name)` (role, then name keywords, else `operational`; the rule of
+`lib/leave-category.ts`); a NOTICE gives the counts per category and per rule and names each fallback row. Replaces
+9500's `leave_type_rule_version` trigger in place so a category-only change does not move `rule_version`, and adds the
+`BEFORE INSERT` trigger `leave_type_category_fill` (fills a NULL category from the same rule) so the previous release's
+writers stay correct during the window and after a code rollback. `ai_hr_app` may execute the rule function (the fill
+trigger is SECURITY INVOKER); `PUBLIC` may execute neither. No table grant or policy changes. Writers of `leave_type`
+reviewed: `createLeaveType` (requires the category), `seedReferenceDataMY` and `ensureReplacementLeaveType` (name it
+through `leaveCategoryFor`), `updateLeaveType` and the other update paths (never write it), test fixtures (the fill
+trigger). Locks: `ADD COLUMN` takes `leave_type`'s ACCESS EXCLUSIVE lock until commit, `lock_timeout` 5 s; one small
+table (56 rows on staging). ADR `docs/adr/2026-12-17-leave-type-category.md`. This entry carries no deployment
+authority.
+
+# Leave Type: Leave Cycle without "Company default" (board 2e1666ba, plan revision 4), 17 December 2026
+
+Reserve `10020_leave_type_cycle_from_company`, journal index `13420`, timestamp `1795495010020`, SQL SHA-256
+`fe3f9387a288a8c3342bf99a09cc92895b8d3f327d1a9650019cf47512f83acb`. Number given by BOARD 3, which holds
+`10020`–`10060`. Built on `9fef8addf5`, whose journal ends at `10000_movement_check_replace_history` (index `13400`).
+Competing reservation: `10010` belongs to another session and has not landed; index `13410` is kept for it, so this
+branch's journal jumps from `13400` to `13420` (deliberate, as in the entries below). `10010` must reach every
+installation before this one, or never be used: a lower number arriving after a higher one is applied would be
+silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner.
+
+A set-based backfill, nothing else: per tenant, when every company stores the same `company.leave_cycle` and it is
+`calendar` or `anniversary`, each `leave_type` row whose `year_cycle_override` is NULL gets `c2c` or `a2a`, archived
+types included. That is the cycle NULL already resolved to (`resolveLeaveYearCycle`), so no balance moves. Mixed
+tenants and tenants without a company keep NULL; the editor asks HR to choose. Counts go to the deploy log as NOTICEs.
+A read-only preflight refuses if row security is forced on `leave_type` or `company`. Writers of
+`year_cycle_override` reviewed (listed in the file header). No new table, column, constraint, grant, policy or
+function. ADR `docs/adr/2026-12-17-leave-cycle-and-credit-day.md`. This entry carries no deployment authority.
+
+# Access sweep Part 1.2 follow-up: the step's mode installs the bodies, 17 December 2026
+
+Proposed `10010_access_admin_scope_mode_bodies`, journal index `13410`, timestamp `1795495010010` (the five-digit
+formulas). `10000` (movement import) is on main; 10010 follows it in the journal. Not yet accepted by the release coordinator
+(ORCHESTRATOR): this entry records the request, not a reservation, until it is.
+
+- **Branch.** `claude/access-admin-scope-mode-bodies`, with main `9fef8addf5` merged in (PR 543's numbering, 9660,
+  9680, 9690 and 10000 all on main).
+- **Ordering.** After `9660` (it refuses unless 9660's bodies are installed as reviewed) and after BOARD 2's `9680` and
+  `9690`, as every five-digit migration. Admission must recheck both installations' watermarks and ordered applied
+  hashes. Staging has 9660 at `shadow`; production has no 9660, which stays out of production packages until this lands.
+- **SHA-256.** Recorded in `test/helpers/approved-upgrade.ts`. It changes until 10010 is applied anywhere.
+- **Content.** Function bodies and two owner policies restated (`admin_scope_serving`,
+  `company_organisation_source_epoch`); one new owner-only function; 9660's two PL/pgSQL workers dropped. No table,
+  key or data change. Installs the bodies for the step's current mode: on staging at `shadow`, the previous bodies.
+  Applies as the restricted owner.
+
 # Movement import: remove all existing Movement events before import (board 0fa3eb53 step 1), 16 December 2026
 
 Reserve `10000_movement_check_replace_history`, journal index `13400`, timestamp `1795495010000`, SQL SHA-256

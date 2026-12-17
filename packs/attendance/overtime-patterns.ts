@@ -43,7 +43,7 @@ import {PERSONNEL_EMPLOYMENT_TYPES} from '../../lib/personnel-choice-vocabulary'
 import {validateOvertimePattern,validateOvertimePatternDraft,analyzeOvertimePattern,validateOvertimeAssignmentTarget} from '../../lib/overtime-pattern-schema';
 import {resolveOvertimePattern,evaluateOvertimePattern,evaluateOvertimePatternDuration} from '../../lib/overtime-pattern-evaluate';
 import {overtimeDurationProofInput} from '../../lib/overtime-duration-input';
-import {overtimePayItemFits,overtimePayItemQuantityUnit,type PayRule} from '../payroll/service';
+import {overtimeFormulaAvailableSql,overtimePayItemFits,overtimePayItemPricing,overtimePayItemQuantityUnit,type PayRule} from '../payroll/service';
 import {OVERTIME_LIMITS,OvertimePatternError,overtimeQuantityPattern,type OvertimePattern,type OvertimeAssignmentTarget,type OvertimeCandidate,type OvertimeFacts,type OvertimeInput,type OvertimeEvaluation,type OvertimeDurationEvaluation,type OvertimeField,type OvertimeResolution,type OvertimeIssue,type OvertimeQuantity} from '../../lib/overtime-pattern-model';
 
 /** companyIds may be empty for a draft (board 4197534a: Save Draft needs only the Code and Name); activation needs them. */
@@ -58,11 +58,12 @@ export type OvertimePatternListItem={id:string;kind:'formula'|'legacy';code:stri
  companyCount:number;companyIds:string[];companyNames:string[];writable:boolean};
 export type OvertimePatternDetail={pattern:typeof s.overtimePattern.$inferSelect;versions:OvertimePatternVersionView[];assignments:(typeof s.overtimePatternAssignment.$inferSelect)[];writable:boolean};
 export type OvertimeSetupOption={id:string;label:string};
-/** Board 948d1662 (amended by b6acf424): a payable earning Pay Item an Overtime Settings range may post to — `pricedBy`
- * is how Payroll prices its quantity (by hours, by days, or null: no rate set, which activation refuses), with the
+/** Board 948d1662 (amended by b6acf424 and c6abbfa9): a payable earning Pay Item an Overtime Settings range may post to —
+ * `pricedBy` is how Payroll prices its quantity (by hours, by days, 'formula': an Overtime-category Formula ID item with an
+ * available saved formula, which receives the range's own unit; or null: no rate set, which activation refuses), with the
  * companies it applies to (null = every company). The screen offers the items whose Payroll Category is Overtime
  * (`overtimeCategory`); the others are returned only so a saved mapping keeps its name and is flagged. */
-export type OvertimeSetupPayItem={id:string;label:string;pricedBy:'hours'|'days'|null;overtimeCategory:boolean;appliedCompanyIds:string[]|null};
+export type OvertimeSetupPayItem={id:string;label:string;pricedBy:'hours'|'days'|'formula'|null;overtimeCategory:boolean;appliedCompanyIds:string[]|null};
 export type OvertimePatternSetup={companies:{id:string;name:string;currency:string;minorScale:number}[];employees:{id:string;companyId:string;employeeCode:string|null;name:string}[];employeeNextCursor:string|null;earningItems:OvertimeSetupOption[];payItems:OvertimeSetupPayItem[];choices:Partial<Record<OvertimeField,OvertimeSetupOption[]>>;readerLimitations:string[]};
 type DistributiveInput<T>=T extends OvertimeInput?Omit<T,'mode'|'patternVersionId'|'assignmentId'>:never;
 export type CanonicalOvertimeInput=DistributiveInput<OvertimeInput>;
@@ -148,18 +149,20 @@ async function validateReferencesTx(tx:Tx,ctx:SessionContext,definition:unknown,
  * (by hours or by days) and applies to every company of the pattern. The range's unit need not match: Payroll converts
  * it with the pattern's minutes in one day, which is therefore required when a Minutes or Hours range posts to an item
  * priced by the day (a Days range already requires it). One set-based read for all ranges. */
+/** c6abbfa9 — the screen's word for how a Pay Item prices posted overtime (overtimePayItemPricing, the one owner). */
+const setupPricedBy=(item:Parameters<typeof overtimePayItemPricing>[0]):OvertimeSetupPayItem['pricedBy']=>{const pricing=overtimePayItemPricing(item);return pricing?.kind==='formula_builder'?'formula':pricing?.unit??null;};
 async function quantityPayItemIssuesTx(tx:Tx,ctx:SessionContext,definition:OvertimePattern,companyIds:readonly string[]):Promise<OvertimeIssue[]>{
  if(!overtimeQuantityPattern(definition))return [];
  const tiers=definition.rates.flatMap((rate,i)=>rate.tiers.map((tier,j)=>({tier,path:`rates.${i}.tiers.${j}.mapping`})));
  const ids=[...new Set(tiers.map(row=>row.tier.mapping.earningItemId))];
- const rows=ids.length?await tx.select({id:s.payComponent.id,kind:s.payComponent.kind,isNonPayable:s.payComponent.isNonPayable,archivedAt:s.payComponent.archivedAt,pendingInputKind:s.payComponent.pendingInputKind,rule:s.payComponent.rule,appliedCompanyIds:s.payComponent.appliedCompanyIds}).from(s.payComponent).where(and(eq(s.payComponent.tenantId,ctx.tenantId),inArray(s.payComponent.id,ids))):[];
+ const rows=ids.length?await tx.select({id:s.payComponent.id,kind:s.payComponent.kind,isNonPayable:s.payComponent.isNonPayable,archivedAt:s.payComponent.archivedAt,pendingInputKind:s.payComponent.pendingInputKind,rule:s.payComponent.rule,appliedCompanyIds:s.payComponent.appliedCompanyIds,displayCategory:s.payComponent.displayCategory,formulaAvailable:overtimeFormulaAvailableSql(s.payComponent.rule)}).from(s.payComponent).where(and(eq(s.payComponent.tenantId,ctx.tenantId),inArray(s.payComponent.id,ids))):[];
  const byId=new Map(rows.map(row=>[row.id,{...row,rule:row.rule as PayRule|null}]));
  // One problem for the pattern (not one per range) when a Minutes or Hours range posts to a day-priced item without
  // the hours in one day.
  const needsDay=!definition.dayMinutes&&tiers.some(({tier})=>{const item=byId.get(tier.mapping.earningItemId);return tier.payment.method==='quantity'&&tier.payment.unit!=='days'&&!!item&&overtimePayItemQuantityUnit(item)==='days';});
  const dayIssue:OvertimeIssue[]=needsDay?[{code:'invalid',path:'dayMinutes',severity:'error',detail:'Enter the hours in one day: a range posts to a Pay Item priced by the day.'}]:[];
  return [...dayIssue,...tiers.flatMap(({tier,path}):OvertimeIssue[]=>{const item=byId.get(tier.mapping.earningItemId);
-  if(tier.payment.method!=='quantity'||!item||!overtimePayItemFits(item,companyIds))return [{code:'invalid',path,severity:'error',detail:'Choose a Pay Item with an hourly or daily rate (per hour, per day, or a formula that reads hours or days) that applies to every company of this pattern. A Pay Item with no rate set cannot price overtime: set its rate under Payroll > Pay Items, or choose another Pay Item.'}];
+  if(tier.payment.method!=='quantity'||!item||!overtimePayItemFits(item,companyIds))return [{code:'invalid',path,severity:'error',detail:'Choose a Pay Item with an hourly or daily rate (per hour, per day, or a formula that reads hours or days), or an Overtime Pay Item with a Formula ID, that applies to every company of this pattern. A Pay Item with neither a rate nor a Formula ID that Payroll can use cannot price overtime: set its rate or Formula ID under Payroll > Pay Items, or choose another Pay Item.'}];
   return [];})];
 }
 async function patternWritable(tx:Tx,ctx:SessionContext,pattern:typeof s.overtimePattern.$inferSelect){if(pattern.kind!=='formula'||!pattern.creationCompanyId)return false;const ids=await tx.select({id:s.overtimePatternVersionCompany.companyId}).from(s.overtimePatternVersionCompany).innerJoin(s.overtimePatternVersion,eq(s.overtimePatternVersion.id,s.overtimePatternVersionCompany.versionId)).where(eq(s.overtimePatternVersion.patternId,pattern.id));try{await administerCompanies(tx,ctx,[pattern.creationCompanyId,...ids.map(row=>row.id)]);return true;}catch(error){if(error instanceof OvertimeOwnerError&&error.code==='permission')return false;throw error;}}
@@ -320,9 +323,9 @@ export function overtimePatternSetup(ctx:SessionContext,p:{companyIds?:string[];
  // One bounded statement: every payable earning item (labels for saved mappings) and, from the same rows, the Pay Items
  // a range may post to (b6acf424: offered by Payroll Category Overtime, whatever their unit, each with how Payroll
  // prices it; company applicability is checked again at activation).
- const items=bounded(await tx.select({id:s.payComponent.id,code:s.payComponent.code,label:s.payComponent.name,displayCategory:s.payComponent.displayCategory,kind:s.payComponent.kind,isNonPayable:s.payComponent.isNonPayable,archivedAt:s.payComponent.archivedAt,pendingInputKind:s.payComponent.pendingInputKind,rule:s.payComponent.rule,appliedCompanyIds:s.payComponent.appliedCompanyIds}).from(s.payComponent).where(and(eq(s.payComponent.tenantId,ctx.tenantId),isNull(s.payComponent.archivedAt),isNull(s.payComponent.pendingInputKind),eq(s.payComponent.kind,'allowance'),eq(s.payComponent.isNonPayable,false))).orderBy(asc(s.payComponent.code),asc(s.payComponent.id)).limit(501),500);
+ const items=bounded(await tx.select({id:s.payComponent.id,code:s.payComponent.code,label:s.payComponent.name,displayCategory:s.payComponent.displayCategory,kind:s.payComponent.kind,isNonPayable:s.payComponent.isNonPayable,archivedAt:s.payComponent.archivedAt,pendingInputKind:s.payComponent.pendingInputKind,rule:s.payComponent.rule,appliedCompanyIds:s.payComponent.appliedCompanyIds,formulaAvailable:overtimeFormulaAvailableSql(s.payComponent.rule)}).from(s.payComponent).where(and(eq(s.payComponent.tenantId,ctx.tenantId),isNull(s.payComponent.archivedAt),isNull(s.payComponent.pendingInputKind),eq(s.payComponent.kind,'allowance'),eq(s.payComponent.isNonPayable,false))).orderBy(asc(s.payComponent.code),asc(s.payComponent.id)).limit(501),500);
  const earningItems=items.map(item=>({id:item.id,label:item.label}));
- const payItems=items.flatMap(item=>item.appliedCompanyIds==null||companyIds.some(id=>item.appliedCompanyIds!.includes(id))?[{id:item.id,label:[item.code,item.label].filter(Boolean).join(' · '),pricedBy:overtimePayItemQuantityUnit({...item,rule:item.rule as PayRule|null}),overtimeCategory:item.displayCategory==='overtime',appliedCompanyIds:item.appliedCompanyIds??null}]:[]);
+ const payItems=items.flatMap(item=>item.appliedCompanyIds==null||companyIds.some(id=>item.appliedCompanyIds!.includes(id))?[{id:item.id,label:[item.code,item.label].filter(Boolean).join(' · '),pricedBy:setupPricedBy({...item,rule:item.rule as PayRule|null}),overtimeCategory:item.displayCategory==='overtime',appliedCompanyIds:item.appliedCompanyIds??null}]:[]);
  const choices:OvertimePatternSetup['choices']={companyId:companies.filter(c=>companyIds.includes(c.id)).map(c=>({id:c.id,label:c.name})),employmentId:employees.map(e=>({id:e.id,label:[e.employeeCode,e.name].filter(Boolean).join(' — ')})),employmentType:PERSONNEL_EMPLOYMENT_TYPES.map(id=>({id,label:id})),dayType:['workday','off_day','rest_day','holiday'].map(id=>({id,label:id})),attendanceStatus:s.attendanceStatusEnum.enumValues.map(id=>({id,label:id}))};
  choices.positionId=(await positionChoicesTx(tx,ctx,companyIds)).items;
  for(const field of ['departmentId','businessUnitId'] as const){const table=UUID_FIELDS[field],kind={departmentId:'department',businessUnitId:'business_unit',positionId:'position'}[field] as 'department'|'business_unit'|'position';const code=field==='departmentId'?s.department.name:s.businessUnit.code;const description=field==='departmentId'?s.department.description:s.businessUnit.name;const candidates=bounded(await tx.select({id:table.id,label:table.label,code,description}).from(table).where(and(eq(table.tenantId,ctx.tenantId),isNull(table.archivedAt),visibleLabelIdsCondition(table,kind,companyIds))).orderBy(asc(table.id)).limit(501),500);choices[field]=organisationChoiceLabels(candidates).map(row=>({id:row.id,label:row.displayLabel}));}

@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { payrollRunLabel } from '@/core/payslip-cycle-label';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { scopedAdmin } from '@/lib/scope';
 import { requireModule } from '@/lib/authz';
@@ -34,7 +33,7 @@ import {
   cycleFilterOptions,
   dashboardCycleLabel,
   dashboardHref,
-  groupImportRows,
+  groupPayrollMonthRows,
   hasExplicitPeriod,
   monthCells,
   needsReprocess,
@@ -99,6 +98,13 @@ const STATUS_STYLE: Record<string, string> = {
 const REPROCESS_PILL =
   'bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/40';
 
+/**
+ * 2c3ed4c6 — the pill of a month that only has imported employees ("Imported"). Separate from STATUS_STYLE for the same
+ * reason as REPROCESS_PILL: it is not a payroll status (the imported run is stored closed, and the status filter and
+ * summary still count it as closed); it says where the month came from, and the month itself stays open for AIHR.
+ */
+const IMPORTED_PILL = 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300';
+
 /** Header cells never wrap: "Payroll Period", not "Payroll" over "Period" (the request's §5). */
 const TH = 'whitespace-nowrap px-3 py-2 font-medium first:pl-4 last:pr-4';
 
@@ -131,7 +137,7 @@ export default async function PayrollPage({
   // never offers a door the destination will refuse. This screen did not read the flag before: it had
   // no reprocess action at all, which was the whole complaint.
   const multiCycleOn = isModuleEnabledOrFalse(s, 'multi_cycle_payroll');
-  // 02e2e6f6 — the Unlock row action rides the tenant's platform-set payroll.unlock_enabled switch (ADR-0162), the same
+  // 02e2e6f6 — the Unlock row action rides the tenant's payroll.unlock_enabled switch (group admins, ADR-0162), the same
   // switch unlockClosedBatch asserts: off, the list never offers it and asks nothing about it.
   const unlockOn = settingEnabledOrDefault(s, 'payroll.unlock_enabled');
   const sp = await searchParams;
@@ -202,9 +208,11 @@ export default async function PayrollPage({
     yearBatches.filter((b) => b.status === 'processed').map((b) => b.id),
     RUN_OUTSTANDING_FRESH_MS,
   );
-  // 02e2e6f6 — several imports of one company, period and pay cycle read as ONE "By Import" row, grouped from this same
-  // read (groupImportRows; storage keeps every import separate). Native runs are untouched.
-  const yearRows = groupImportRows(yearBatches).map((b) => ({ ...b, outstandingCount: outstanding.get(b.id)?.count ?? null,
+  // 2c3ed4c6 — ONE ROW PER COMPANY, PAYROLL MONTH AND PAYROLL CYCLE, whatever the source: the AIHR run and the imports it
+  // treats as already paid are one row, and imports with no such run combine among themselves (02e2e6f6). Grouped in
+  // memory from this same read (groupPayrollMonthRows); storage keeps every run separate. The AIHR run represents its row
+  // (id, status, actions), so every native row action below keeps its own condition unchanged.
+  const yearRows = groupPayrollMonthRows(yearBatches).map((b) => ({ ...b, outstandingCount: outstanding.get(b.id)?.count ?? null,
     heldCount: outstanding.get(b.id)?.held ?? null }));
 
   // TWO passes, and the split is what makes the timeline honest. The counts on the month cells are
@@ -239,7 +247,8 @@ export default async function PayrollPage({
     batchPage.filter((b) => b.status === 'processed').map((b) => b.companyId),
     {
       unlockCompanyIds: unlockOn ? batchPage.filter((b) => b.status === 'closed' && !b.historyImportAttemptId).map((b) => b.companyId) : [],
-      revertCompanyIds: batchPage.filter((b) => b.historyImportAttemptId).map((b) => b.companyId),
+      // 2c3ed4c6 — every row holding an import, an AIHR run's row included.
+      revertCompanyIds: batchPage.filter((b) => (b.importCount ?? 0) > 0).map((b) => b.companyId),
     },
   );
 
@@ -306,16 +315,21 @@ export default async function PayrollPage({
               this link or to Continue below, both of which go through `resumeHref` — so the
               most natural way into a run (clicking the run itself) was still landing on a
               screen whose Back went to a bare /payroll. */}
-          <Link href={resumeHref(b.id, b.status, fromQuery)} className="font-medium hover:text-primary">
+          <Link
+            href={b.monthSource === 'import' ? `/payroll/month/${b.id}?from=${fromQuery}` : resumeHref(b.id, b.status, fromQuery)}
+            className="font-medium hover:text-primary"
+          >
             {b.payPeriod}
           </Link>
         </td>
         {/* fd8156d4 — Payroll Cycle: the configured cycle's name ("Monthly", not "Regular"). Imported
             history keeps "<cycle> - By Import"; a run opened under no cycle keeps its run-type word and
             remarks exactly as before (dashboardCycleLabel). */}
+        {/* 2c3ed4c6 — a month with only imported employees reads its configured cycle ("Monthly"), not a separate
+            "Monthly - By Import" cycle: where the employees came from is the Employees and Status cells' business. */}
         <td className="whitespace-nowrap px-3 py-2.5 text-muted-foreground">
-          {b.historyImportAttemptId
-            ? payrollRunLabel(b, t(`runType.${b.runType}`))
+          {b.monthSource === 'import'
+            ? (b.payrollCycleName ?? (b.historyImportCycleName?.trim() || t(`runType.${b.filterRunType ?? b.runType}`)))
             : dashboardCycleLabel(b, t(`runType.${b.runType}`))}
         </td>
         <td className="px-3 py-2.5 text-muted-foreground">
@@ -331,7 +345,18 @@ export default async function PayrollPage({
         >
           {showDate(b.batchDate)}
         </td>
-        <td className="px-3 py-2.5 text-right tabular-nums">{b.employeeCount}</td>
+        <td className="px-3 py-2.5 text-right tabular-nums">
+          {b.employeeCount}
+          {/* 2c3ed4c6 — where the row's employees came from, each counted once (effective results). */}
+          <div className="mt-0.5 whitespace-nowrap text-xs text-muted-foreground" data-month-source={b.monthSource}>
+            {[
+              b.monthSource !== 'import' ? t('sourceSystem', { n: b.nativeEmployeeCount }) : null,
+              b.monthSource !== 'native' ? t('sourceImport', { n: b.importEmployeeCount }) : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </div>
+        </td>
         {/* Money goes through lib/money.formatMoney with the COMPANY's own currency — this
             list spans every company in scope, which is exactly where a hard-coded "RM" makes
             a false statement about somebody's pay. */}
@@ -344,7 +369,11 @@ export default async function PayrollPage({
               still `status = 'processed'`; only what this cell says changes. A CLOSED run
               never reaches this branch — `needsReprocess` keys on 'processed' — so the
               "Closed remains protected" rule holds however the flag was left. */}
-          {stale ? (
+          {b.monthSource === 'import' ? (
+            <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${IMPORTED_PILL}`} title={t('importedPillNote')}>
+              {t('importedPill')}
+            </span>
+          ) : stale ? (
             // a1a80747 r2 — the label is a way in too, to the same Reprocess Required tab as the count below, under
             // the same multi-cycle gate (plain text without it).
             multiCycleOn ? (
@@ -428,11 +457,11 @@ export default async function PayrollPage({
         </td>
         <td className="whitespace-nowrap px-3 py-2.5 text-right first:pl-4 last:pr-4">
           <div className="flex items-center justify-end gap-1.5">
-            {/* 02e2e6f6 — View on a combined By Import row lists every employee of all its imports together, on the
-                grouped history screen; any other row opens its run, as before. */}
-            {(b.importCount ?? 1) > 1 ? (
+            {/* 2c3ed4c6 — View on a row holding imports opens the month: every employee once, with their Payroll Source
+                (app/payroll/month). A row of an AIHR run alone opens its run, as before. */}
+            {(b.importCount ?? 0) > 0 ? (
               <Link
-                href={`/payroll/history-import/group/${b.id}?from=${fromQuery}`}
+                href={`/payroll/month/${b.id}?from=${fromQuery}`}
                 className="rounded-md px-2 py-1 text-xs font-medium text-primary hover:underline"
               >
                 {t('rowView')}
@@ -569,12 +598,13 @@ export default async function PayrollPage({
                   {tb('unlockAction')}
                 </Link>
               )}
-              {/* 02e2e6f6 — REVERT, on By Import rows only (never a native run), where the operator holds
-                  payroll.history.revert for the row's company. A LINK to the grouped history screen, which lists each
-                  import in the row and reverts the one chosen, all or nothing, through the history maintenance job. */}
-              {b.historyImportAttemptId && revertCompanies.has(b.companyId) && (
+              {/* 02e2e6f6 — REVERT, on rows holding imports (2c3ed4c6: an AIHR run's row too, for its imports; the run
+                  itself is never reverted), where the operator holds payroll.history.revert for the row's company. A
+                  LINK to the month view's Revert, which reverts chosen employees, or chosen imports for the month, all or
+                  nothing, through the history maintenance job. */}
+              {(b.importCount ?? 0) > 0 && revertCompanies.has(b.companyId) && (
                 <Link
-                  href={`/payroll/history-import/group/${b.id}?from=${fromQuery}#revert`}
+                  href={`/payroll/month/${b.id}?from=${fromQuery}#revert`}
                   className="rounded-md px-2 py-1 text-xs font-medium text-primary hover:underline"
                 >
                   {tb('revertImportAction')}
