@@ -7,7 +7,6 @@ import { ChevronRight, X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ApprovalCountBadge } from '@/components/approval-count-badge';
 import { NavigationSubmenus, submenuHeading } from '@/components/navigation-submenus';
-import type { NavHoverRegion, NavTriggerHandlers } from '@/components/nav-hover';
 
 /**
  * Flyout navigation for modules with sub-items (fdc20776 — replaces the accordion in
@@ -27,10 +26,6 @@ import type { NavHoverRegion, NavTriggerHandlers } from '@/components/nav-hover'
  * backdrop (language-switcher.tsx / company-switcher.tsx pattern). The rail sits ABOVE the
  * backdrop (z-50 vs z-40) so clicking another module swaps the panel in a single click — no
  * close-then-reopen race between an outside-click listener and the trigger's own onClick.
- *
- * Board 7c0525d3 — WHEN a panel opens and closes is the shared hover controller's concern
- * (components/nav-hover.ts): a panel a MOUSE opened has no backdrop and does not take focus, so the
- * first click outside reaches its target; keyboard and touch panels keep the backdrop and the focus.
  */
 
 export type FlyoutChild = {
@@ -116,7 +111,8 @@ export function NavFlyout({
   collapsed,
   rowBase,
   panelId,
-  trigger,
+  onToggle,
+  onOpen,
   triggerRef,
   tour,
 }: {
@@ -133,8 +129,8 @@ export function NavFlyout({
   rowBase: string;
   /** id of the panel this trigger controls (aria-controls). */
   panelId: string;
-  /** Board 7c0525d3 — open / toggle on pointer and keyboard, from the shared controller (components/nav-hover.ts). */
-  trigger: NavTriggerHandlers;
+  onToggle: () => void;
+  onOpen?: () => void;
   /** Registered with the sidebar so Escape can return focus here. */
   triggerRef: Ref<HTMLButtonElement>;
   tour?: string;
@@ -146,7 +142,8 @@ export function NavFlyout({
       ref={triggerRef}
       data-tour={tour}
       type="button"
-      {...trigger}
+      onClick={onOpen ?? onToggle}
+      onPointerEnter={event => { if (event.pointerType === 'mouse') onOpen?.(); }}
       aria-haspopup="true"
       aria-expanded={open}
       aria-controls={panelId}
@@ -185,9 +182,6 @@ export function NavFlyoutPanel({
   onClose,
   onEscape,
   layout = 'overlay',
-  mouseOpened = false,
-  region,
-  className,
 }: {
   labelKey: string;
   /** Already permission-filtered children, in display order. */
@@ -201,25 +195,17 @@ export function NavFlyoutPanel({
   /** Escape: close AND return focus to the trigger (the sidebar owns the trigger ref). */
   onEscape: () => void;
   layout?: 'overlay' | 'atelier';
-  /** Board 7c0525d3 — opened by a mouse: no backdrop (the first outside click lands) and no focus move. */
-  mouseOpened?: boolean;
-  /** Board 7c0525d3 — the panel is half of the hover region (components/nav-hover.ts). */
-  region?: NavHoverRegion;
-  /** Extra classes merged over the panel's own (Classic: the offset beside a peeking rail). */
-  className?: string;
 }) {
   const t = useTranslations('nav');
   const common = useTranslations('common');
   const label = t(labelKey);
   const firstLinkRef = useRef<HTMLAnchorElement | null>(null);
-  const panelClass = layout === 'atelier' ? 'atelier-flyout z-50 flex min-h-0 flex-col overflow-hidden px-3 py-4' : 'fixed inset-0 z-50 flex w-full flex-col overflow-hidden rounded-[1.25rem] sm:absolute sm:inset-auto sm:bottom-0 sm:left-[calc(100%+0.75rem)] sm:top-0 sm:w-64 border border-border bg-sidebar px-3 py-4 shadow-[var(--shadow-card)] lg:left-[calc(100%+1rem)]';
 
   // The panel is a DOM sibling of the aside, so programmatic focus keeps the keyboard flow
   // coherent: focus lands on the first sub-item on open; Escape returns it to the trigger.
-  // Board 7c0525d3: not for a mouse — the pointer is already where the person is looking.
   useEffect(() => {
-    if (!mouseOpened) firstLinkRef.current?.focus();
-  }, [mouseOpened]);
+    firstLinkRef.current?.focus();
+  }, []);
 
   // Close on Escape (filter-panel.tsx pattern: the component is mounted only while open, so the
   // listener exists only while open and is removed on close/unmount).
@@ -236,15 +222,13 @@ export function NavFlyoutPanel({
       {/* b953a339: Atelier's panel floats over the page (positioned in app/atelier.css) instead of taking
           width from it, exactly as the overlay layout below does. */}
       {/* Backdrop dismissal (language-switcher.tsx idiom). The rail is raised to z-50 by the
-          sidebar while open, so its rows stay clickable above this z-40 layer. A mouse-opened
-          panel has none: an outside pointerdown closes it and the click still lands (nav-hover.ts). */}
-      {!mouseOpened && <div className="fixed inset-0 z-40" onClick={onClose} />}
+          sidebar while open, so its rows stay clickable above this z-40 layer. */}
+      <div className="fixed inset-0 z-40" onClick={onClose} />
       {/* Phones replace the drawer with a viewport-bounded panel; wider screens keep the side flyout. */}
       <div
         id={panelId}
         aria-label={label}
-        {...region}
-        className={className ? cn(panelClass, className) : panelClass}
+        className={layout === 'atelier' ? 'atelier-flyout z-50 flex min-h-0 flex-col overflow-hidden px-3 py-4' : 'fixed inset-0 z-50 flex w-full flex-col overflow-hidden rounded-[1.25rem] sm:absolute sm:inset-auto sm:bottom-0 sm:left-[calc(100%+0.75rem)] sm:top-0 sm:w-64 border border-border bg-sidebar px-3 py-4 shadow-[var(--shadow-card)] lg:left-[calc(100%+1rem)]'}
       >
         <div className={layout === 'atelier' ? 'mb-2 flex items-center justify-between gap-2 px-2 text-sm font-semibold' : 'flex items-center justify-between gap-2 px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80'}>
           <span>{label}</span>
