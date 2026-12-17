@@ -9,6 +9,7 @@ import { MultiSelectPopover } from '@/components/ui/multi-select-popover';
 import { SubStepBar } from '@/components/leave-sub-step-bar';
 import { Button, Field, inputCls } from '@/components/ui';
 import { cn } from '@/lib/utils';
+import { formatDmy } from '@/lib/date-display';
 import { matchesEmployeeSearch } from '@/lib/employee-search';
 import { mergeEmploymentSelection, resolveEmploymentSelection } from '@/lib/employment-selection';
 import type { EmployeePickOption } from '@/lib/employment-selection';
@@ -37,16 +38,24 @@ type PreviewAction = (p: {
 }) => Promise<LeaveGenerationResult>;
 
 /**
- * 93249794 — GENERATE ENTITLEMENT as the reporter's five-step internal flow.
+ * 93249794 — GENERATE ENTITLEMENT as the reporter's internal flow. FOUR steps since 9e2b2778:
  *
- * ① Leave Selection · ② Generation Settings · ③ Employee Selection · ④ Validation & Preview · ⑤ Process.
+ * ① Leave Selection · ② Employee Selection · ③ Validation & Preview · ④ Process.
+ *
+ * 9e2b2778 REMOVED THE GENERATION SETTINGS STEP. It never held a control — only three notes saying what this
+ * run does NOT decide — so it was a stop in the walk with nothing to choose. Its content is now a short
+ * read-only panel beside the year and leave types on step ①, and step ③'s summary repeats it, so every choice
+ * the run actually makes is on the first screen. The two options that were asked for and do not exist
+ * (generate until a chosen month, recalculate previous year) are still NOT controls, for the reason the
+ * panel's own comment gives. Nothing posted changed: test/9e2b2778-generate-payload.dom.test.tsx pins the
+ * submitted fields against a hand-written list that was run green on the five-step wizard first.
  *
  * This REPLACES the plain year-and-a-button page 4b0e76ae shipped, in place, exactly as that page's own
  * header said it would ("the wizard replaces it in place"). The Process button still posts to
  * `openLeaveYearAction` — the ONE route from a browser to the grant sweep, guarded as such by
  * test/leave-generate-page.test.ts — so a leave year remains openable at every point in this change.
  *
- * ── WHAT MAKES STEP ④ TRUSTWORTHY ─────────────────────────────────────────────────────────────────────
+ * ── WHAT MAKES STEP ③ TRUSTWORTHY ─────────────────────────────────────────────────────────────────────
  * It is not a checklist. `previewAction` runs the REAL engine with `dryRun: true`, so the verdict shown
  * for each employee is produced by the same pass that will produce the grant. The plan's build notes are
  * explicit that anything else drifts, and this component is deliberately incapable of drifting: it renders
@@ -72,8 +81,8 @@ type PreviewAction = (p: {
  * can read. `action` / `previewAction` are the exception the framework allows.
  */
 
-/** The five steps, in walk order. These strings are STORAGE KEYS — renaming one strands every browser. */
-const STEP_KEYS = ['types', 'settings', 'employees', 'validate', 'process'] as const;
+/** The four steps, in walk order. These strings are STORAGE KEYS — renaming one strands every browser. */
+const STEP_KEYS = ['types', 'employees', 'validate', 'process'] as const;
 type StepKey = (typeof STEP_KEYS)[number];
 
 /**
@@ -88,13 +97,29 @@ type StepKey = (typeof STEP_KEYS)[number];
  * here pointing at wherever its content went — never just deleted, because an unmapped stored key is
  * invisible: this is PER-BROWSER state no test and no render can see, and the only person who finds out is
  * the user who lands somewhere blank.
+ *
+ * 'settings' is the first retirement (9e2b2778). The Generation Settings step is gone and its notes live on
+ * step ①, so a browser that had it open lands on step ① — where that content went.
  */
-const STEP_REMAP: Record<string, StepKey> = { validate: 'types', process: 'types' };
+const STEP_REMAP: Record<string, StepKey> = { settings: 'types', validate: 'types', process: 'types' };
 
 const STORAGE_KEY = 'leaveGenerateFlow';
 
-/** The Step ⑤ confirmation, captured from the form at the same moment the preview is asked for. */
-type ReviewSummary = { year: string; leaveTypeIds: string[] };
+/**
+ * What the form held at the moment the preview was asked for, so step ③'s summary and step ④'s confirmation
+ * describe the SAME form the rehearsal ran over. `criteria` and `employmentIds` are the very values handed to
+ * `previewAction` (9e2b2778), not a second reading of the controls.
+ */
+type ReviewSummary = {
+  year: string;
+  leaveTypeIds: string[];
+  targetMode: 'criteria' | 'individual';
+  criteria: Record<string, string[] | string>;
+  employmentIds: string[];
+};
+
+/** Step ③ names up to this many chosen employees, then says how many more; the count above covers the rest. */
+const REVIEW_NAME_LIMIT = 10;
 
 export function GenerateForm({
   action,
@@ -142,7 +167,7 @@ export function GenerateForm({
   const formRef = useRef<HTMLFormElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // ── ③ PICK INDIVIDUALLY: two ways in, one list out ──────────────────────────────────────────────────
+  // ── ② PICK INDIVIDUALLY: two ways in, one list out ──────────────────────────────────────────────────
   // The popover's chosen ids, and the paste box's text. Both are held HERE rather than read off the form
   // for display, because the Next button and the chip strip must update on the keystroke, not 250ms later
   // when the debounced preview happens to run. What is POSTED is still the form's own fields, and
@@ -203,10 +228,6 @@ export function GenerateForm({
     }
     const leaveTypeIds = fd.getAll('leaveTypeIds').map(String).filter(Boolean);
     const year = String(fd.get('year') ?? '');
-    // Snapshotted HERE, in the same pass that asks for the preview, rather than read off the form again
-    // while Step ⑤ renders: reading a ref during render is a React rule violation that can silently miss
-    // an update, and the confirmation and the counts must describe the SAME form.
-    setSummary({ year, leaveTypeIds });
     const payload = {
       year: Number(year),
       leaveTypeIds,
@@ -230,6 +251,17 @@ export function GenerateForm({
             )
           : [],
     };
+    // Snapshotted HERE, in the same pass that asks for the preview, rather than read off the form again
+    // while steps ③ and ④ render: reading a ref during render is a React rule violation that can silently
+    // miss an update, and the summary, the confirmation and the counts must all describe the SAME form.
+    // 9e2b2778: the selection itself is taken from `payload`, so the summary names exactly who was asked about.
+    setSummary({
+      year,
+      leaveTypeIds,
+      targetMode: payload.targetMode,
+      criteria: payload.criteria,
+      employmentIds: payload.employmentIds,
+    });
     startPreview(async () => {
       try {
         setPreview(await previewAction(payload));
@@ -327,7 +359,7 @@ export function GenerateForm({
    * r287 — Next is OFF while Pick individually has nobody in it. The plan's words: "keep Next switched off
    * until at least one is chosen."
    *
-   * ONLY on step ③, and ONLY in individual mode. In CRITERIA mode an empty set is a legitimate choice
+   * ONLY on step ②, and ONLY in individual mode. In CRITERIA mode an empty set is a legitimate choice
    * meaning "everyone" (`generateEveryoneWarning` says so on screen), so blocking it there would break the
    * behaviour the bare Generate button this screen replaces has always had.
    */
@@ -355,6 +387,63 @@ export function GenerateForm({
   }, [preview]);
   const accrual = preview?.accrual ?? null;
 
+  // ── 9e2b2778 · STEP ③'s SUMMARY, composed from the snapshot the rehearsal ran over ─────────────────────
+  // Names, never ids: the summary is for reading. Every lookup falls back to the raw value rather than
+  // dropping it, so a value this screen cannot name is still visibly part of the run.
+  const leaveTypeLabel = useMemo(() => new Map(leaveTypes.map((o) => [o.value, o.label])), [leaveTypes]);
+  const reviewTypes = summary?.leaveTypeIds.map((id) => leaveTypeLabel.get(id) ?? id) ?? [];
+  /** One line per criterion the form actually sent, in the order the picker lists them. */
+  const reviewCriteria = useMemo(() => {
+    const out: { name: string; label: string; values: string }[] = [];
+    if (!summary) return out;
+    for (const section of criteriaSections) {
+      for (const f of section.fields) {
+        const value = summary.criteria[f.name];
+        if (value == null) continue;
+        const shown = Array.isArray(value)
+          ? value.map((v) => f.options?.find((o) => o.value === v)?.label ?? v)
+          : [f.kind === 'date' ? formatDmy(value) : value];
+        if (shown.length > 0) out.push({ name: f.name, label: f.label, values: shown.join(', ') });
+      }
+    }
+    return out;
+  }, [summary, criteriaSections]);
+  /**
+   * Who Pick individually sent: the people this screen can name, and the pasted references it could not
+   * read (they are still sent and still resolve to nobody — the same rule step ② states under the paste box).
+   */
+  const reviewPeople = useMemo(() => {
+    const named: string[] = [];
+    const unread: string[] = [];
+    for (const id of summary?.employmentIds ?? []) {
+      const row = employeeById.get(id);
+      if (row) named.push(row.employeeCode ? `${row.name} · ${row.employeeCode}` : row.name);
+      else unread.push(id);
+    }
+    return { named, unread };
+  }, [summary, employeeById]);
+
+  /**
+   * 9e2b2778 — HOW THIS RUN TREATS JOINERS AND LEAVERS, said once and read-only. These replace the Generation
+   * Settings step, which held the same three statements and no control.
+   *
+   * THE LEAVER LINE IS DELIBERATELY CONDITIONAL. The only leaver cap in the engine is the Anniversary to
+   * Calendar first year of Annual Leave (`a2cFirstYearEntitledToDate`'s `serviceEnd`, core/leave.ts): a
+   * months-remaining Annual Leave grant, a full-year type and an earned method are not cut at the last day of
+   * service. "Limited to the time served in their first year" would therefore be untrue for most leave types,
+   * so the copy says "where the leave type's rules prorate on leaving" instead.
+   *
+   * NO SWITCH, NO DISABLED CHECKBOX. A disabled control implies "switch this on later and it works"; the two
+   * options that do not exist would change how entitlement is calculated (generate until a month) or rewrite a
+   * closed year (recalculate previous year), and both proration rules are automatic, not a choice this run
+   * makes. Literal keys, so the i18n guard's static check sees every one.
+   */
+  const treatment = [
+    { key: 'joiners', label: t('generateTreatmentJoiners'), note: t('generateTreatmentJoinersNote') },
+    { key: 'leavers', label: t('generateTreatmentLeavers'), note: t('generateTreatmentLeaversNote') },
+    { key: 'notYet', label: t('generateTreatmentNotYet'), note: t('generateTreatmentNotYetNote') },
+  ];
+
   return (
     <form ref={formRef} aria-busy={previewPending} data-action-region action={action} className="space-y-5" onChange={schedulePreview}>
       <SubStepBar
@@ -363,7 +452,6 @@ export function GenerateForm({
         onSelect={(k) => selectStep(k as StepKey)}
         steps={[
           { key: 'types', label: t('generateStepTypes') },
-          { key: 'settings', label: t('generateStepSettings') },
           { key: 'employees', label: t('generateStepWho') },
           { key: 'validate', label: t('generateStepValidate') },
           { key: 'process', label: t('generateStepProcess') },
@@ -371,60 +459,69 @@ export function GenerateForm({
       />
 
       {/* ── ① Leave Selection ─────────────────────────────────────────────────────────────────────── */}
+      {/* 9e2b2778 — two groups: what this run generates (the only choices step ① makes), and beside it how the
+          run treats joiners and leavers, read-only. The year and the leave types keep their exact controls
+          and field names; only the frame around them is new. */}
       <section className={cn('space-y-3', shown('types'))}>
-        <Field label={t('yearLabel')}>
-          <select name="year" defaultValue={String(defaultYear)} className={`${inputCls} w-28`}>
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <ChipMultiSelect
-          name="leaveTypeIds"
-          // NOT `generateStepTypes` — that is the STEP's name ("Leave Selection"), and using it here put
-          // two controls with the same accessible name on one screen. Found by rendering it. This is the
-          // FIELD's name, reused from the Adjustments flow where it already ships in all six locales.
-          label={t('adjustmentsStepTypes')}
-          options={leaveTypes}
-          addPlaceholder={t('eligibilityChipAddPlaceholder')}
-          removeLabelFor={chipRemove}
-          searchPlaceholder={t('adjustmentsSearchPlaceholder')}
-          selectAllLabel={t('adjustmentsSelectAll')}
-          clearAllLabel={t('adjustmentsDeselectAll')}
-          // A chip is a <button>, so toggling one fires NO form change event — without this the preview
-          // would keep describing the previous set of leave types.
-          onSelectionChange={schedulePreview}
-        />
-        {/* Picking none is a real and useful choice, not an unfinished form — it is what the button this
-            page replaces always did. Said out loud so nobody reads an empty picker as an error. */}
-        <p className="rounded-lg bg-muted px-3 py-2 text-[11px] text-muted-foreground">{t('generateAllTypesNote')}</p>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div
+            role="group"
+            aria-labelledby="generate-what-title"
+            className="min-w-0 space-y-3 rounded-lg border border-border px-3 py-3"
+          >
+            <span id="generate-what-title" className="block text-xs font-semibold text-foreground">
+              {t('generateWhatTitle')}
+            </span>
+            <Field label={t('yearLabel')}>
+              <select name="year" defaultValue={String(defaultYear)} className={`${inputCls} w-28`}>
+                {years.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <ChipMultiSelect
+              name="leaveTypeIds"
+              // NOT `generateStepTypes` — that is the STEP's name ("Leave Selection"), and using it here put
+              // two controls with the same accessible name on one screen. Found by rendering it. This is the
+              // FIELD's name, reused from the Adjustments flow where it already ships in all six locales.
+              label={t('adjustmentsStepTypes')}
+              options={leaveTypes}
+              addPlaceholder={t('eligibilityChipAddPlaceholder')}
+              removeLabelFor={chipRemove}
+              searchPlaceholder={t('adjustmentsSearchPlaceholder')}
+              selectAllLabel={t('adjustmentsSelectAll')}
+              clearAllLabel={t('adjustmentsDeselectAll')}
+              // A chip is a <button>, so toggling one fires NO form change event — without this the preview
+              // would keep describing the previous set of leave types.
+              onSelectionChange={schedulePreview}
+            />
+            {/* Picking none is a real and useful choice, not an unfinished form — it is what the button this
+                page replaces always did. Said out loud so nobody reads an empty picker as an error. */}
+            <p className="rounded-lg bg-muted px-3 py-2 text-[11px] text-muted-foreground">{t('generateAllTypesNote')}</p>
+          </div>
+          <div
+            role="group"
+            aria-labelledby="generate-treatment-title"
+            className="min-w-0 space-y-2 rounded-lg border border-border bg-card/40 px-3 py-3"
+          >
+            <span id="generate-treatment-title" className="block text-xs font-semibold text-foreground">
+              {t('generateTreatmentTitle')}
+            </span>
+            <dl className="space-y-2.5">
+              {treatment.map((row) => (
+                <div key={row.key}>
+                  <dt className="text-xs font-medium text-foreground">{row.label}</dt>
+                  <dd className="pt-0.5 text-[11px] text-muted-foreground">{row.note}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
       </section>
 
-      {/* ── ② Generation Settings ─────────────────────────────────────────────────────────────────── */}
-      <section className={cn('space-y-3', shown('settings'))}>
-        {/* THREE HONEST NOTES INSTEAD OF THREE CONTROLS THAT WOULD LIE.
-            • Prorate for new employees is not a decision this sweep makes: it only ever visits employments
-              hired BEFORE the year starts, and a joiner's prorated grant is posted at hire.
-            • Generate Leave Until <month> CHANGES WHAT THE CALCULATION DOES — it is a new proration rule
-              the hire grant, the accrual engine and the recalc kernel would all have to learn in the same
-              breath or the next profile save would claw the difference back.
-            • Recalculate Previous Year rewrites a closed year's ledger history. The approved plan puts it
-              in release two behind its own preview and its own confirmation.
-            A disabled checkbox implies "switch this on later and it works". A sentence does not. */}
-        <p className="text-xs text-muted-foreground">{t('generateSettingsIntro')}</p>
-        <ul className="space-y-2">
-          {(['Prorate', 'UntilMonth', 'Recalc'] as const).map((k) => (
-            <li key={k} className="rounded-lg border border-border bg-card/40 px-3 py-2">
-              <span className="block text-xs font-semibold text-foreground">{t(`generateSetting${k}`)}</span>
-              <span className="block pt-1 text-[11px] text-muted-foreground">{t(`generateSetting${k}Note`)}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* ── ③ Employee Selection ──────────────────────────────────────────────────────────────────── */}
+      {/* ── ② Employee Selection ──────────────────────────────────────────────────────────────────── */}
       <section className={cn('space-y-3', shown('employees'))}>
         <span className="block text-xs font-medium text-muted-foreground">{t('adjustmentsSelectionMethod')}</span>
         <input type="hidden" name="targetMode" value={mode} />
@@ -615,12 +712,97 @@ export function GenerateForm({
         </p>
       </section>
 
-      {/* ── ④ Validation & Preview ────────────────────────────────────────────────────────────────── */}
+      {/* ── ③ Validation & Preview ────────────────────────────────────────────────────────────────── */}
       <section className={cn('space-y-3', shown('validate'))}>
         <p className="text-[11px] text-muted-foreground">{t('generateValidationHelp')}</p>
+        {/* 9e2b2778 — EVERY CHOICE THE RUN MAKES, ONE LIST, ABOVE THE REHEARSAL. Read from the snapshot the
+            preview was asked with, so it can never describe a different form from the figures below it. It
+            renders while the rehearsal is still working or has failed: the choices are known either way. */}
+        {summary && (
+          <div role="group" aria-labelledby="generate-review-title" className="space-y-1.5">
+            <span id="generate-review-title" className="block text-xs font-semibold text-foreground">
+              {t('generateReviewTitle')}
+            </span>
+            <dl className="divide-y divide-border rounded-lg border border-border bg-card/40 px-3 text-xs">
+              <div className="flex justify-between gap-4 py-1.5">
+                <dt className="shrink-0 text-muted-foreground">{t('yearLabel')}</dt>
+                <dd className="min-w-0 text-right font-medium text-foreground">{summary.year}</dd>
+              </div>
+              <div className="flex justify-between gap-4 py-1.5">
+                <dt className="shrink-0 text-muted-foreground">{t('generateStepTypes')}</dt>
+                <dd className="min-w-0 text-right font-medium text-foreground">
+                  {reviewTypes.length === 0 ? t('generateReviewAllTypes') : reviewTypes.join(', ')}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4 py-1.5">
+                <dt className="shrink-0 text-muted-foreground">{t('generateTreatmentJoiners')}</dt>
+                <dd className="min-w-0 text-right font-medium text-foreground">{t('generateReviewJoiners')}</dd>
+              </div>
+              <div className="flex justify-between gap-4 py-1.5">
+                <dt className="shrink-0 text-muted-foreground">{t('generateTreatmentLeavers')}</dt>
+                <dd className="min-w-0 text-right font-medium text-foreground">{t('generateReviewLeavers')}</dd>
+              </div>
+              <div className="flex justify-between gap-4 py-1.5">
+                <dt className="shrink-0 text-muted-foreground">{t('adjustmentsSelectionMethod')}</dt>
+                <dd className="min-w-0 text-right font-medium text-foreground">
+                  {summary.targetMode === 'criteria' ? t('adjustmentsByCriteria') : t('adjustmentsByIndividual')}
+                </dd>
+              </div>
+              {summary.targetMode === 'criteria' ? (
+                <div className="flex justify-between gap-4 py-1.5">
+                  <dt className="shrink-0 text-muted-foreground">{t('generateReviewCriteria')}</dt>
+                  <dd className="min-w-0 text-right font-medium text-foreground">
+                    {reviewCriteria.length === 0 ? (
+                      t('generateReviewCriteriaNone')
+                    ) : (
+                      <ul className="space-y-0.5">
+                        {reviewCriteria.map((c) => (
+                          <li key={c.name}>{t('generateReviewCriterion', { label: c.label, values: c.values })}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </dd>
+                </div>
+              ) : (
+                <div className="flex justify-between gap-4 py-1.5">
+                  <dt className="shrink-0 text-muted-foreground">{t('generateReviewEmployeesChosen')}</dt>
+                  <dd className="min-w-0 text-right font-medium text-foreground">
+                    {reviewPeople.named.length === 0 && reviewPeople.unread.length === 0 ? (
+                      t('generateReviewEmployeesNone')
+                    ) : (
+                      <>
+                        {reviewPeople.named.length > 0 && (
+                          <span className="block">
+                            {reviewPeople.named.slice(0, REVIEW_NAME_LIMIT).join(', ')}
+                            {reviewPeople.named.length > REVIEW_NAME_LIMIT &&
+                              ` ${t('generateReviewMore', { count: reviewPeople.named.length - REVIEW_NAME_LIMIT })}`}
+                          </span>
+                        )}
+                        {reviewPeople.unread.length > 0 && (
+                          <span className="block pt-0.5 font-normal text-destructive">
+                            {t('generatePasteUnmatched', { list: reviewPeople.unread.join(', ') })}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </dd>
+                </div>
+              )}
+              {preview && (
+                <div className="flex justify-between gap-4 py-1.5">
+                  {/* REACHED, the figure step ④ confirms — the tiles below already show the selected count. */}
+                  <dt className="shrink-0 text-muted-foreground">{t('generateReviewEmployees')}</dt>
+                  <dd className="min-w-0 text-right font-medium text-foreground">{preview.employeesReached}</dd>
+                </div>
+              )}
+            </dl>
+          </div>
+        )}
         {preview ? (
           <>
-            <dl className="grid grid-cols-3 gap-3">
+            {/* The rehearsal's own counts. `data-testid` because step ③ now holds two <dl>s and the tests read
+                these figures, not the summary's. */}
+            <dl data-testid="generate-validation-tiles" className="grid grid-cols-3 gap-3">
               {(
                 [
                   ['generateValidationSelected', preview.employeesSelected],
@@ -800,7 +982,7 @@ export function GenerateForm({
             )}
           </>
         ) : (
-          // r287 — the same three-state rule as step ③: a preview that FAILED says so rather than
+          // r287 — the same three-state rule as step ②: a preview that FAILED says so rather than
           // going on claiming to be working.
           <p className="text-xs text-muted-foreground">
             {previewFailed ? t('generateMatchedUnknown') : t('adjustmentsMatchedPending')}
@@ -808,7 +990,7 @@ export function GenerateForm({
         )}
       </section>
 
-      {/* ── ⑤ Process ─────────────────────────────────────────────────────────────────────────────── */}
+      {/* ── ④ Process ─────────────────────────────────────────────────────────────────────────────── */}
       <section className={cn('space-y-3', shown('process'))}>
         {canProcess && summary ? (
           <>
@@ -847,7 +1029,7 @@ export function GenerateForm({
       </section>
 
       {/* Back / Next — one row, so the walk has an obvious direction from every step. Process lives INSIDE
-          step ⑤ beside its confirmation, never out here: a submit button visible from step ① is a way to
+          step ④ beside its confirmation, never out here: a submit button visible from step ① is a way to
           generate a year's entitlement without ever reading the validation. */}
       <div className="flex items-center gap-2">
         {stepIndex > 0 && (
