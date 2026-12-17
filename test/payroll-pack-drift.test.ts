@@ -54,6 +54,8 @@ const BOUNDARIES = [
   'core/payroll-closed-runs',
   // Board 6c833a14 — Payroll Exclusion's owner: payroll implementation, consumed through the facade.
   'core/payroll-exclusion',
+  // Board 34beedcd — Payroll Exclusion's set-based Add (many employees at once), beside its owner.
+  'core/payroll-exclusion-bulk',
   'core/payroll-leave',
   'core/payroll-attendance-allowance',
   // The approved formula-OT pricing/transfer implementation is exported by the Payroll facade.
@@ -113,6 +115,7 @@ const ALWAYS_ALLOWED = [
   'core/back-pay.ts', // 2ef69d1e — Back Pay (Arrears); see the BOUNDARIES note above
   'core/payroll-closed-runs.ts', // r424 — see the BOUNDARIES note above
   'core/payroll-exclusion.ts', // Board 6c833a14 — see the BOUNDARIES note above
+  'core/payroll-exclusion-bulk.ts', // Board 34beedcd — see the BOUNDARIES note above
   'core/payroll-leave.ts',
   'core/payroll-cycle.ts',
   'core/payroll-config.ts',

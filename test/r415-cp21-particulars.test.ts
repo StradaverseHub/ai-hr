@@ -509,6 +509,17 @@ export function eaIncomePartsForSource(source:{basic:unknown;overtime:unknown;bo
       `,
       ...(taxBasisCorrections.length ? {taxBasisCorrections} : {})`];
     for (const addition of taxBasisAdditions) { expect(withoutMineBoundary.split(addition), addition).toHaveLength(2); withoutMineBoundary = withoutMineBoundary.replace(addition, ''); }
+    // 0a107ca2 (17 Dec 2026) — Job Designation prints the Position's display name (organisationChoiceLabel), not
+    // its bare internal title. A Part A identity field only: which assignment is read, and every financial byte,
+    // are unchanged. Undo ONLY these exact reviewed changes (the select of the three position columns with its
+    // note, and the jobTitle projection); nothing else may move.
+    const jobDesignation: readonly [string, string][] = [
+      ["    //\n    // 0a107ca2 — the box prints the Position's DISPLAY NAME, exactly as Profile › Employment › Position shows it\n    // (organisationChoiceLabel: label, else description, else title), never the bare internal code a tenant\n    // keeps in `title` (e.g. J0255). The single-row helper on purpose: no \"(code)\" collision qualifier on a\n    // statutory form. Which assignment is read is unchanged.\n    const [asg] = await tx\n      .select({ positionTitle: position.title, positionLabel: position.label, positionDescription: position.description })",
+       "    const [asg] = await tx\n      .select({ jobTitle: position.title })"],
+      ["        jobTitle:\n          asg?.positionTitle == null\n            ? null\n            : organisationChoiceLabel({\n                title: asg.positionTitle,\n                label: asg.positionLabel,\n                description: asg.positionDescription,\n              }) || null,",
+       "        jobTitle: asg?.jobTitle ?? null,"],
+    ];
+    for (const [current, original] of jobDesignation) { expect(withoutMineBoundary.split(current), current).toHaveLength(2); withoutMineBoundary = withoutMineBoundary.replace(current, original); }
     expect(withoutMineBoundary).toBe(slice(show('localization/my/reports.ts')));
     const ea = fs.readFileSync(path.join(ROOT, 'lib/ea-pdf.ts'), 'utf8');
     expect(code(ea).length).toBeGreaterThan(2000);
