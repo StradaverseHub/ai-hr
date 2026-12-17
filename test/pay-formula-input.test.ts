@@ -9,7 +9,7 @@ describe('payFormulaKeyedInput', () => {
     // {#PayItemInput} keeps the documented saved monetary amount; only the row's own {#Input} moves.
     expect(payFormulaRowInputs(row)).toEqual({ formulaInput: '120.40', currentInput: '9.00' });
   });
-  it.each(['qty', 'hours', 'days', 'units'])('entry method formula reads the keyed %s', (unit) => {
+  it.each(['qty', 'hours', 'days', 'units', 'minutes'])('entry method formula reads the keyed %s', (unit) => {
     expect(payFormulaKeyedInput({ amount: 999, quantity: 2, unit, calculationMethod: 'formula' })).toEqual({ basis: 'quantity', value: '2' });
   });
   it('an Amount-entered row, a recurring or batch figure and an unmarked historical raw input keep the saved amount', () => {
@@ -30,7 +30,11 @@ describe('payFormulaKeyedInput', () => {
       { amount: '100.00', quantity: '', unit: 'days', pricingSource: 'pay_item_rule' },
     ]) expect(payFormulaKeyedInput(row)).toEqual({ basis: 'quantity', value: null });
   });
-  it('recognises exactly the four entry quantity units', () => {
-    expect(['qty', 'hours', 'days', 'units', 'amount', '', null, 'HOURS'].map(isPayFormulaQuantityUnit)).toEqual([true, true, true, true, false, false, false, false]);
+  it('recognises exactly the five entry quantity units (0f4f9b77 appended minutes)', () => {
+    expect(['qty', 'hours', 'days', 'units', 'minutes', 'amount', '', null, 'HOURS', 'mins', 'MINUTES'].map(isPayFormulaQuantityUnit))
+      .toEqual([true, true, true, true, true, false, false, false, false, false, false]);
+  });
+  it('0f4f9b77: a Minutes row reads its minutes as keyed — 90 stays 90, never 1.5 hours', () => {
+    expect(payFormulaKeyedInput({ amount: '15.00', quantity: '90.00', unit: 'minutes', calculationMethod: 'formula' })).toEqual({ basis: 'quantity', value: '90.00' });
   });
 });

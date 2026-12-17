@@ -396,6 +396,30 @@ describe('access_workforce_company fast path (9170)',()=>{
   await set7210('precomputed');
   const personas={'group administrator':actors['group administrator'],'leaf administrator':actors['leaf administrator'],'employee':actors['employee'],'manager':actors['manager']};
   const legacy:Record<string,{buffers:number;us:number}>={},fast:Record<string,{buffers:number;us:number}>={};
+  // The bounds measure the algorithm's per-call reads, so the tables those reads touch are vacuumed first. Without it the
+  // count tracks the dead-version backlog that earlier files in the same worker database leave in
+  // access_effective_company, cleared whenever autovacuum happens to reach it. In CI, about 10,800 dead versions gave
+  // 22.4 per call for the group administrator, 18 after autovacuum and 12 after a manual VACUUM; combined runs reached
+  // 32. Per-call cost under churn is asserted by 10010's epoch churn tests (test/access-admin-scope-epoch-statement.test.ts)
+  // for the served rows; here the churned reading is logged before the VACUUM, as information, not a gate.
+  const READ_TABLES=['access_effective_company','access_company_closure','access_company_state','payroll_read_access_control','payroll_read_access_tenant','access_precompute_control'];
+  const deadTuples=async()=>{
+   await owner.client`select pg_stat_force_next_flush()`;
+   return owner.client.begin(async tx=>{
+    await tx`select pg_stat_clear_snapshot()`;
+    return Object.fromEntries((await tx<{rel:string;dead:number}[]>`select relname as rel,n_dead_tup::int as dead from pg_stat_user_tables where schemaname='public' and relname=any(${READ_TABLES}) order by 1`).map(r=>[r.rel,r.dead]));
+   });
+  };
+  await stepTrust(true);await setStep('precomputed');
+  let churned:{buffers:number;us:number};
+  try{churned=await perCall(actors['group administrator']);}finally{await setStep('legacy');}
+  const deadBefore=await deadTuples();
+  await owner.client.unsafe(`vacuum (analyze) ${READ_TABLES.map(t=>'public.'+t).join(', ')}`).simple();
+  const deadAfter=await deadTuples();
+  console.log(`[access-workforce-company] churned group administrator ${JSON.stringify({churned,deadBefore})} after vacuum ${JSON.stringify({deadAfter})}`);
+  expect(Object.keys(deadAfter).sort()).toEqual([...READ_TABLES].sort());
+  // Near zero: nothing else writes this database while the file runs.
+  for(const[rel,dead]of Object.entries(deadAfter))expect(dead,rel).toBeLessThanOrEqual(5);
   for(const[label,ctx]of Object.entries(personas))legacy[label]=await perCall(ctx);
   const readerLegacy=await reader(actors['group administrator']);
   await stepTrust(true);await setStep('precomputed');

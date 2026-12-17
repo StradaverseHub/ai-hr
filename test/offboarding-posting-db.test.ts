@@ -134,7 +134,8 @@ it('pins the Access owner bodies and security attributes used by the derived hum
   ['app.access_workforce_employment_permitted(uuid,uuid,timestamp with time zone,uuid,uuid[])','4dcea99560326ecaba91f1f7942d402c','sql',false,null],
   // 9620 keeps this body byte for byte in has_role_for_legacy and, as PL/pgSQL, answers identically from a per-transaction
   // company-tree memo only when the 'admin_scope_memo' read step serves the session (test/access-admin-scope-fast-path.test.ts).
-  ['app.has_role_for(text,uuid)','9367fd8090fd2be91c37b3007696973d','plpgsql',true,'search_path=pg_catalog, public, pg_temp'],
+  // 10010: with the read step off (as installed here) the PL/pgSQL body takes the previous walk directly.
+  ['app.has_role_for(text,uuid)','8eb69e7bd610147596b6fd3ad3297fbb','plpgsql',true,'search_path=pg_catalog, public, pg_temp'],
   ['app.has_role_for_legacy(text,uuid)','e8a6315d53cf3e89b21852823e1d3589','sql',true,'search_path=pg_catalog, public, pg_temp'],
   ['app.grants_have_role_for(jsonb,text,uuid)','3f18bf0fb0482ea472c649521198989c','sql',true,'search_path=pg_catalog, public, app'],
  ] as const;

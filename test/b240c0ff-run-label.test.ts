@@ -60,7 +60,6 @@ const SURFACES: [string, RegExp][] = [
   ['app/payroll/[batchId]/remove/page.tsx', /payrollRunLabel\(batch,/],
   ['app/payroll/[batchId]/reset/page.tsx', /payrollRunLabel\(batch,/],
   ['app/payroll/[batchId]/page.tsx', /payrollRunLabel\(batch,/],
-  ['app/payroll/page.tsx', /payrollRunLabel\(b,/],
   ['app/payroll/multi-cycle-worksheet/page.tsx', /payrollRunLabel\(r,/],
   ['app/payroll/statutory-detail/statutory-detail-view.tsx', /payrollRunLabel\(ctx,/],
   ['app/payroll/[batchId]/transaction-detail-report.ts', /payrollRunLabel\(r,/],
@@ -76,6 +75,17 @@ describe('every listed surface labels a run through payrollRunLabel', () => {
       expect(src).toMatch(/from .@\/core\/payslip-cycle-label.|from .\.\/payslip-cycle-label./);
     });
   }
+
+  // 2c3ed4c6 — Payroll Process no longer lists imported history as a separate "Monthly - By Import" cycle: a month with
+  // only imported employees is ONE row of its configured cycle ("Monthly"), the AIHR run's row takes the imports it
+  // treats as paid, and the source is said by the Employees and Status cells. It still never prints "Adjustment": the
+  // fallback is the file's Pay Cycle, then the run type of the cycle it was imported for (filterRunType).
+  it('app/payroll/page.tsx names an imported month by its cycle, never "Adjustment"', () => {
+    const src = readFileSync('app/payroll/page.tsx', 'utf8');
+    expect(src.length).toBeGreaterThan(0);
+    expect(src).toMatch(/b\.monthSource === 'import'\s*\?\s*\(b\.payrollCycleName \?\? \(b\.historyImportCycleName\?\.trim\(\) \|\| t\(`runType\.\$\{b\.filterRunType \?\? b\.runType\}`\)\)\)/);
+    expect(src).toContain('groupPayrollMonthRows(yearBatches)');
+  });
 
   it('the run pickers and statutory previews read a cycle name the database resolved to "… - By Import"', () => {
     const view = readFileSync('core/payroll-view.ts', 'utf8');

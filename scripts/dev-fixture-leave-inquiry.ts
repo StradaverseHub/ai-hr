@@ -74,7 +74,7 @@ async function main() {
   const types: string[] = [];
   for (const code of ['INQ15_A', 'INQ15_B']) {
     let [type] = await owner.db.select().from(s.leaveType).where(and(eq(s.leaveType.tenantId, tenantId), eq(s.leaveType.code, code)));
-    if (!type) { const created = await createLeaveType(bootstrap, { code, name: `Inquiry fixture ${code.slice(-1)}`, paid: true }); [type] = await owner.db.select().from(s.leaveType).where(eq(s.leaveType.id, created.id)); }
+    if (!type) { const created = await createLeaveType(bootstrap, { category: 'operational', code, name: `Inquiry fixture ${code.slice(-1)}`, paid: true }); [type] = await owner.db.select().from(s.leaveType).where(eq(s.leaveType.id, created.id)); }
     if (type.archivedAt) throw new Error('Fixture type archived; preserving it.'); types.push(type.id);
   }
   const targets = people.filter(p => p.key.startsWith('employee'));

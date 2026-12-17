@@ -130,6 +130,8 @@ import { ESS_VIEW_COMPONENT_KEYS, type EssViewConfig } from '@/core/ess-view';
 import { LEAVE_EXPLANATION_KEYS, type LeaveFormulaConfig } from '@/core/leave-formula';
 import { requireAdmin } from '@/lib/authz';
 import { LeaveRuleError } from '@/lib/leave-approval-rules';
+import type { LeaveCategory } from '@/lib/leave-category';
+import { leaveTypeSetupHref } from '@/lib/leave-type-setup';
 import { LeaveTypeTabError, saveLeaveTypeTab, type LeaveTypeTabCommand, type LeaveTypeTabOutcome } from '@/core/leave-type-tab-save';
 import {
   createGradeGroup,
@@ -150,7 +152,7 @@ import { setToilPolicy } from '@/core/toil';
 import { createReplacementYearCloseJob, createToilExpiryJob, TOIL_SWEEP_ALREADY_RUNNING } from '@/core/toil-sweep-job';
 import { REPLACEMENT_ELIGIBILITY_CRITERIA, type ReplacementRequestEligibility } from '@/core/replacement-eligibility';
 import { setEncashmentPolicy } from '@/core/leave-encashment';
-import { LeaveTeamMinimumError, setLeaveTeamMinimum } from '@/packs/leave/service';
+import { LeaveTeamMinimumError, OverlappingEntitlementSelectionError, setLeaveTeamMinimum } from '@/packs/leave/service';
 import type { ToilAccrualBasis, ToilExpiryAction, ToilExpiryUnit, ToilReplacementLeaveFrom } from '@/db/schema';
 import { upsertCompanyBankProfile, removeCompanyBankProfile, type DisbursementBank } from '@/core/bank-profile';
 import { isMyBankKey, myBankLabel } from '@/lib/my-banks';
@@ -780,6 +782,10 @@ export async function createLeaveTypeAction(formData: FormData) {
       // Leave Unit Configuration (e4980382): the add-type form carries a Day/Hour select beside "Paid".
       // Anything other than 'hour' falls back to 'day' (default), so an absent field ⇒ Day.
       leaveUnit: formData.get('leaveUnit') === 'hour' ? 'hour' : 'day',
+      // Leave type categories (030d6d8d): the hidden field the "+ Add New Leave" dialog of one category puts in
+      // the form (components/leave-type-add-dialog.tsx). Passed through as posted: createLeaveType refuses a
+      // missing or forged value, so this cast names the field's intended type and checks nothing.
+      category: String(formData.get('category') ?? '') as LeaveCategory,
     });
   } catch (e) {
     // 8cc268c4: the add form lives in the Entitlements workspace's "Add Leave Type" dialog now, so both
@@ -787,10 +793,11 @@ export async function createLeaveTypeAction(formData: FormData) {
     // The ?error= banner is mirrored inside the still-open dialog by the page.
     fail(ENTITLEMENTS, e);
   }
-  // Success: carry the stay-on-save #type-<id> anchor (the 097de541 deep-link contract) so the workspace
-  // selects the just-created type and closes the add dialog.
+  // 16282297 phase B — success continues into the new type's three-step set-up (Basic Leave Info → Entitlement
+  // Tables → Review, app/admin/leave-config/types/setup). The step lives in the URL; leaving part-way keeps what was
+  // saved, and the type is on the list from this moment. Complete opens it on its tabs (#type-<id>).
   revalidatePath(ENTITLEMENTS);
-  redirect(`${ENTITLEMENTS}#type-${created.id}`);
+  redirect(leaveTypeSetupHref(created.id, 'basic'));
 }
 
 /** ADR-0038 carry-forward expiry: an empty month/day field means "no expiry" → null. */
@@ -2238,10 +2245,11 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
     ? { leaveUnit: (fd.get('leaveUnitValue') === 'hour' ? 'hour' : 'day') as 'day' | 'hour' }
     : {};
   // Leave Year Type override (e1a51aea): the General step's "Leave Year Type" sub-step posts `yearCycle=1`
-  // (marker) plus a `yearCycleValue` select ('' = company default ⇒ null | a2a | c2c | a2c — all three
-  // values are LIVE since 18e15fc1). The raw value is forwarded UNSANITISED so the service rejects any
-  // unknown value loudly against its closed set — silently coercing here would store nothing and hide the
-  // error. Any other sub-form save omits the marker ⇒ tri-state untouched.
+  // (marker) plus a `yearCycleValue` select (a2a | c2c | a2c | event — all LIVE). The raw value is forwarded
+  // UNSANITISED so the service rejects any unknown value loudly against its closed set — silently coercing here
+  // would store nothing and hide the error. Any other sub-form save omits the marker ⇒ tri-state untouched.
+  // 2e1666ba rev 4 — "Company default" is no longer offered, so a blank is forwarded as '' (not null) and the
+  // service refuses it: the card's required field is the first guard, this is the one a hand-made POST meets.
   const touchYearCycle = fd.get('yearCycle') === '1';
   const yearCycleRaw = String(fd.get('yearCycleValue') ?? '').trim();
   // 2e1666ba Part 3 — the Event / Lifetime Quota's three numbers post with the same sub-form. Forwarded raw (blank ⇒
@@ -2252,7 +2260,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   };
   const yearCycleFields = touchYearCycle
     ? {
-        yearCycleOverride: yearCycleRaw === '' ? null : yearCycleRaw,
+        yearCycleOverride: yearCycleRaw,
         ...(yearCycleRaw === 'event'
           ? { eventDaysPerEvent: eventNumber('eventDaysPerEvent'), eventMaxEvents: eventNumber('eventMaxEvents'), eventMaxTotalDays: eventNumber('eventMaxTotalDays') }
           : {}),
@@ -2476,7 +2484,7 @@ function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): L
   return null;
 }
 
-export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards: LeaveTypeTabCard[] }): Promise<SaveLeaveTypeTabResult> {
+export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards: LeaveTypeTabCard[]; tab?: string }): Promise<SaveLeaveTypeTabResult> {
   const s = await requireAdmin();
   const t = await getTranslations('admin.leaveConfigTypes.saveBar');
   const leaveTypeId = String(input?.leaveTypeId ?? '');
@@ -2485,7 +2493,11 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
   if (commands.length === 0 || commands.some((c) => c === null)) return { ok: false, errors: [{ index: -1, error: t('invalid') }] };
   let outcome: LeaveTypeTabOutcome;
   try {
-    outcome = await saveLeaveTypeTab(s, { leaveTypeId, commands: commands as LeaveTypeTabCommand[] });
+    outcome = await saveLeaveTypeTab(s, {
+      leaveTypeId,
+      commands: commands as LeaveTypeTabCommand[],
+      tab: typeof input?.tab === 'string' ? input.tab : undefined,
+    });
   } catch (e) {
     if (e instanceof LeaveTypeTabError) return { ok: false, errors: [{ index: -1, error: t(e.code === 'notFound' ? 'notFound' : 'invalid') }] };
     console.error('saveLeaveTypeTabAction — unexpected failure:', e);
@@ -2497,7 +2509,20 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
     const payroll = await getTranslations('payrollLeaveFollowup');
     const leave = await getTranslations('admin.leave');
     const rules = await getTranslations('leaveApprovalRules.errors');
+    const selection = await getTranslations('admin.entitlementSelection');
+    const overlapMessage = (e: OverlappingEntitlementSelectionError) =>
+      selection('overlapRefused', {
+        count: e.conflictCount,
+        names: e.conflicts
+          .slice(0, 3)
+          .map((c) => `${c.name}${c.employeeCode ? ` (${c.employeeCode})` : ''}: ${c.tables.map((x) => x.name).join(' + ')}`)
+          .join('; '),
+      });
     const errors = outcome.failures.map(({ index, error: e }): LeaveTypeTabCardError => {
+      // 16282297 — the Entitlement tab's overlap guard: named employees and tables, worded for the tab.
+      if (e instanceof OverlappingEntitlementSelectionError) {
+        return { index, error: overlapMessage(e), code: 'overlap' };
+      }
       if (commands[index]?.kind === 'approvalRules') {
         if (e instanceof LeaveRuleError) return { index, error: rules(e.code, { row: e.row ?? 0 }), code: e.code, row: e.row };
         console.error('saveLeaveTypeTabAction — approval rules card failed:', e);

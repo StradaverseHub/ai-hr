@@ -80,6 +80,8 @@ export type MovementCurrentValues = MovementEmploymentPeriods & {
   currency: string | null;
   payMode: string | null;
   paymentTerm: string | null;
+  /** Board 3d0e6c77 — the per-day / per-hour rate of the salary record in force. */
+  rateAmount?: string | null;
   paymentMethod?:string|null;
   orgDivision: string | null;
   employmentCategory: string | null;
@@ -478,8 +480,10 @@ export function MovementNewEvent({
   const recordOnlyShown = recordOnlyOffered && changesNothing;
 
   /** One comparison row: the field label, the read-only current value, and the editable new value. */
-  const row = (field: MovementRuleField, key: string, label: string, currentDisplay: string | null, control: React.ReactNode) => {
-    const rule = ruleFor(field);
+  /** Board 3d0e6c77 — `ruleOf` draws a row whose field has no Field Control of its own (the Rate follows Pay Mode's):
+   *  it is shown and editable exactly when that field is, and takes no document. */
+  const row = (field: MovementRuleField | 'rateAmount', key: string, label: string, currentDisplay: string | null, control: React.ReactNode, ruleOf?: MovementRuleField) => {
+    const rule = ruleOf ? { ...ruleFor(ruleOf), mustChange: false, document: 'none' as const } : ruleFor(field as MovementRuleField);
     if (!rule.included) return null;
     const readOnly = !rule.editable||!isComparison;
     return (
@@ -755,6 +759,10 @@ export function MovementNewEvent({
       <ChoiceSelect {...personnelWorkflowControl(movementField('paymentTerm'), 'movement', 'edit')} defaultValue={after.paymentTerm ?? 'monthly'} onChange={touchedPick('paymentTerm')} className={inputCls}
         options={PAYMENT_TERM_OPTIONS.map((f) => ({ value: f, label: tPay(`paymentTerm_${f}` as 'paymentTerm_monthly') }))}
         searchPlaceholder={t('form.searchPlaceholder')} noResultsLabel={t('form.noResults')} />),
+    // Board 3d0e6c77 — the per-day / per-hour rate a daily or hourly salary change carries (blank keeps the current rate).
+    row('rateAmount', 'rateAmount', label(movementField('rateAmount')), current.rateAmount ?? null,
+      <input {...personnelWorkflowInput(movementField('rateAmount'), 'movement', 'edit')} defaultValue={after.rateAmount ?? ''} className={inputCls} />,
+      'payMode'),
   ];
 
   const kindOptions: readonly string[] = posting ? [posting.kind] : edit ? edit.allowedKinds : (historyMode ? catalog : forwardTypes).map((c) => c.code);

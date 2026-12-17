@@ -82,7 +82,7 @@ describe('Atelier navigation remains reachable in actual compact CSS',()=>{
   expect(screen.queryByRole('navigation',{name:en.nav.securityCenter})).toBeNull();
   if(width<640)expect(screen.getByRole('button',{name:en.nav.workspaceSwitch}).getAttribute('aria-expanded')).toBe('false');
  });
- it('shows the gear and the shield as single icon triggers in the collapsed rail; a passing pointer opens nothing (7c0525d3: only a rest does), a click opens, and they dismiss outside',async()=>{
+ it('shows the gear and the shield as single icon triggers in the collapsed rail; they open on click, not hover, and dismiss outside',async()=>{
   await page.viewport(1280,900);mount(en,true,true);
   const pinned=document.querySelector<HTMLElement>('[data-nav-pinned]')!;
   expect(within(pinned).getAllByRole('button').map(button=>button.closest('[data-atelier-module]')?.getAttribute('data-atelier-module'))).toEqual(['systemConfiguration','securityCenter']);

@@ -387,8 +387,55 @@ export function eaIncomePartsForSource(source:{basic:unknown;overtime:unknown;bo
     // restored the same way, so a grouped row can say "3 days". A bare null unit is still ABSENT-only below.
     if (!code) continue;`;
         const groupingWas = `    if (!code || (kind === 'deduction' && code !== 'ABSENT')) continue;`;
-        expect(unchanged.split(groupingNow).length).toBe(2);
-        const beforeGrouping = unchanged.replace(groupingNow, groupingWas);
+        // 2026-12-17 — 0f4f9b77 (PR 560, owner-approved Minutes input type): a keyed Minutes quantity is carried for the
+        // payslip display only. It widens PayItemInputQuantity['unit'], adds the unit-word mapping every renderer shares,
+        // and lets storedInputQuantity accept 'minutes'. No EA file reads inputQuantity or the unit word; no amount moves.
+        // Undo exactly those three edits (each must occur once) and the rest of the file must match the pinned history.
+        const minutesEdits: Array<[string, string]> = [
+          [
+            [
+              '/** A pay item as a renderer needs it: its own code, its own description, and what it contributed.',
+              ' *  0f4f9b77 — a keyed Minutes quantity is carried as minutes, exactly as keyed; it is never read as hours. */',
+              "export type PayItemInputQuantity = { qty: number; unit: 'hours' | 'days' | 'qty' | 'units' | 'amount' | 'minutes' | null };",
+              '',
+            ].join('\n'),
+            [
+              '/** A pay item as a renderer needs it: its own code, its own description, and what it contributed. */',
+              "export type PayItemInputQuantity = { qty: number; unit: 'hours' | 'days' | 'qty' | 'units' | 'amount' | null };",
+              '',
+            ].join('\n'),
+          ],
+          [
+            [
+              '/** The payslip word printed after a line\'s quantity ("10 hours", "2 days", "90 minutes"), as the label key every',
+              ' *  renderer resolves from its own catalogue (`me.payslip.*` on screen, PayslipPdfLabels in the document). Null for a',
+              ' *  bare count (Qty, Units, a `qty_rate` detail), which is printed with no unit word, exactly as before. One mapping, so',
+              ' *  the payslip screen, the History panel and the PDF cannot name a quantity differently. */',
+              "export type PayItemQuantityUnitWord = 'hourUnit' | 'hoursUnit' | 'dayUnit' | 'daysUnit' | 'minuteUnit' | 'minutesUnit';",
+              'export function payItemQuantityUnitWord(q: { qty: number; unit: string | null }): PayItemQuantityUnitWord | null {',
+              '  const one = q.qty === 1;',
+              "  if (q.unit === 'hours') return one ? 'hourUnit' : 'hoursUnit';",
+              "  if (q.unit === 'days') return one ? 'dayUnit' : 'daysUnit';",
+              "  if (q.unit === 'minutes') return one ? 'minuteUnit' : 'minutesUnit';",
+              '  return null;',
+              '}',
+              '',
+              '',
+            ].join('\n'),
+            '',
+          ],
+          [
+            "  if (input.unit != null && !['hours','days','qty','units','amount','minutes'].includes(String(input.unit))) return null;",
+            "  if (input.unit != null && !['hours','days','qty','units','amount'].includes(String(input.unit))) return null;",
+          ],
+        ];
+        let beforeMinutes = unchanged;
+        for (const [nowText, wasText] of minutesEdits) {
+          expect(beforeMinutes.split(nowText).length).toBe(2);
+          beforeMinutes = beforeMinutes.replace(nowText, () => wasText);
+        }
+        expect(beforeMinutes.split(groupingNow).length).toBe(2);
+        const beforeGrouping = beforeMinutes.replace(groupingNow, groupingWas);
         // The follow-up changes only the overtime presentation reader, outside EA's financial path.
         expect(beforeGrouping.replace(overtimeReader(followup), overtimeReader(payrollDisplay))).toBe(payrollDisplay);
       }else expect(unchanged === show(f), f).toBe(true);

@@ -90,7 +90,7 @@ async function pickDailyWages(user: ReturnType<typeof userEvent.setup>) {
 
 beforeEach(() => { vi.clearAllMocks(); });
 
-describe('7fbcc1e0 — One total for the month', () => {
+describe('7fbcc1e0 — Lump Sum', () => {
   it("shows the server's daily rate, the automatic working days, rate × days and the in-addition note", async () => {
     const user = userEvent.setup();
     renderWorkspace();
@@ -104,7 +104,8 @@ describe('7fbcc1e0 — One total for the month', () => {
     expect(basis).toHaveTextContent(`${t.dailyRatePayBasis}${t.dailyRatePayBasisDaily}`);
     expect(basis).toHaveTextContent(`${t.dailyRateFromProfile}MYR 100.00`);
     expect(basis).toHaveTextContent(`${t.dailyRateAutomaticDays}21 working days`);
-    expect(basis).toHaveTextContent('MYR 100.00 daily rate × 30 days');
+    // Plan revision 2 wording, as the mockup: "Daily rate RM x × n days".
+    expect(basis).toHaveTextContent('Daily rate MYR 100.00 × 30 days');
     expect(basis).toHaveTextContent(
       'These 30 days are paid in addition to the 21 working days the payroll already pays Fictional Daily Worker automatically at their daily rate.',
     );
@@ -151,6 +152,6 @@ describe('7fbcc1e0 — Day by day', () => {
       'These 5 days are paid in addition to the 21 working days the payroll already pays Fictional Daily Worker automatically at their daily rate.',
     );
     // Each line carries its own rate, so the single "rate × days" line is not shown here.
-    expect(basis).not.toHaveTextContent('daily rate × 5 days');
+    expect(basis).not.toHaveTextContent('× 5 days');
   });
 });

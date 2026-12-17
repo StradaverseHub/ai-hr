@@ -74,7 +74,7 @@ async function hire(gradeId: string, hiredOn = '2018-01-01') {
  */
 async function customTypeWithServiceEntitlement(code: string, name: string, days = 3) {
   const ctx = adminCtx(b);
-  const type = await createLeaveType(ctx, { code, name, paid: true });
+  const type = await createLeaveType(ctx, { category: 'operational', code, name, paid: true });
   const grade = await createJobGrade(ctx, { code: `G_${code.slice(0, 4)}`, name: `Grade ${code}` });
   const template = await seedEntitlement(ctx, {
     leaveTypeId: type.id,

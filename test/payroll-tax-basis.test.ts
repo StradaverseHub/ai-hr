@@ -492,9 +492,36 @@ it('owns imported BIK once across two historical cycles and reconstructs the com
  expect(snapshots.map(snapshot=>snapshot.owned.bik).sort((a,b)=>a-b)).toEqual([200,300]);expect(snapshots[0].before.bik).toBe(0);expect(snapshots[1].before.bik).toBe(snapshots[0].owned.bik);expect(snapshots[1].cumulative.bik).toBe(500);expect(new Set(snapshots.flatMap(snapshot=>snapshot.ownedEntries.map(entry=>entry.sourceId))).size).toBe(2);
  const preview=await previewTaxBasisRecalculation(ctx,selection());expect(preview.employees[0].months.filter(month=>month.period==='2026-01').map(month=>(month.basis.pcbNonCash as {owned:{bik:number}}).owned.bik).sort((a,b)=>a-b)).toEqual([200,300]);
  await expect(withTenant(ctx,tx=>readEffectiveTaxBasesTx(tx,ctx,sources.map(source=>source.id),{includeImported:true,sameMonth:true}))).rejects.toThrow(/monthly noncash source ownership/);
- // Confirmed imports close the immutable statutory month. Exercise that real endpoint boundary;
- // the same-month reader refusal above is independently required without bypassing a closed period.
- const closed=await owner.db.select().from(schema.payslip);await expect(createBatch(ctx,{companyId:b.companyId,payPeriod:'2026-01'})).rejects.toThrow(/pay period is closed/);expect(await owner.db.select().from(schema.payslip)).toEqual(closed);
+ // 2c3ed4c6 (ADR 2026-12-17 payroll month one record): a confirmed import finalises its employees for the month and
+ // cycle, not the month, so the same-month reader refusal above holds without any closed-period boundary behind it.
+ // Exercise the real endpoint: the AIHR run of the month opens, leaves the import-finalised employee out (named as
+ // skipped, IMPORTED_HISTORY), writes nothing for them, and their imported BIK is owned exactly as before.
+ // The same month also has an employee no import covered: the run pays them from their own sources only. Neither the
+ // run nor its draft tax check reads the skipped employee's imported results (the same-month read above would refuse,
+ // and that refused the whole run before the run's earlier-cycle read was limited to its own employees).
+ const normal=await hireEmployee(ctx,{person:{fullName:'Fictional Normal Pay',primaryEmail:'tax-normal@example.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',employeeCode:'0009',hiredOn:'2025-01-01'});
+ await setCompensation(ctx,{employmentId:normal.employmentId,basicSalary:4000,effectiveFrom:'2025-01-01'});
+ await setStatutoryProfileMY(ctx,{personId:normal.personId,icNumber:'900303035555',taxCategory:1,numChildren:0});
+ const slipsById=async()=>(await owner.db.select().from(schema.payslip)).sort((x,y)=>x.id.localeCompare(y.id));
+ const imported=await slipsById();
+ const run=await createBatch(ctx,{companyId:b.companyId,payPeriod:'2026-01'});
+ const checkId=await requestDraftTaxReadiness(ctx,run.batchId,randomUUID());
+ let check=await readDraftTaxReadiness(ctx,run.batchId,checkId,0);
+ for(let attempt=0;attempt<15&&check.state!=='done';attempt++){
+  await runBulkJobTick(owner.client,{handlers:[draftTaxReadinessJobHandler]});
+  check=await readDraftTaxReadiness(ctx,run.batchId,checkId,0);
+  expect(check.state).not.toBe('failed');
+ }
+ expect(check).toMatchObject({state:'done',blockers:0,rows:[]});
+ const generated=await generatePayslips(ctx,{batchId:run.batchId});
+ const skipped='skipped' in generated&&Array.isArray(generated.skipped)?generated.skipped as {employmentId:string;reason:string}[]:[];
+ expect(skipped.filter(row=>row.reason==='IMPORTED_HISTORY').map(row=>row.employmentId)).toEqual([employee]);
+ const runSlips=await owner.db.select({employmentId:schema.payslip.employmentId,basic:schema.payslip.basicSalary}).from(schema.payslip).where(eq(schema.payslip.batchId,run.batchId));
+ expect(runSlips.find(slip=>slip.employmentId===normal.employmentId)?.basic).toBe('4000.00');
+ expect(runSlips.filter(slip=>slip.employmentId===employee)).toEqual([]);
+ expect((await slipsById()).filter(slip=>slip.batchId!==run.batchId)).toEqual(imported);
+ const after=await withTenant(ctx,tx=>readEffectiveTaxBasesTx(tx,ctx,sources.map(source=>source.id),{includeImported:true}));
+ expect(sources.map(source=>(after.get(source.id)!.basis.pcbNonCash as {owned:{bik:number}}).owned.bik)).toEqual(snapshots.map(snapshot=>snapshot.owned.bik));
 
 });
 

@@ -55,7 +55,7 @@ beforeEach(async () => {
 describe('73cbffa1 · identity + leaveUnit + visual in one save', () => {
   it('applies every field and writes ONE event with the name/paid/unit/description/icon/colour diffs and the reason', async () => {
     const code = uniqCode();
-    const { id } = await createLeaveType(adminCtx(b), { code, name: 'Study Leave (fictional)', paid: true });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'extended', code, name: 'Study Leave (fictional)', paid: true });
     await owner.db.update(schema.leaveType).set({ color: 'blue', icon: 'palmtree' }).where(eq(schema.leaveType.id, id));
     const eventsBefore = await updatedEventCount(id);
 
@@ -98,7 +98,7 @@ describe('73cbffa1 · identity + leaveUnit + visual in one save', () => {
 
   it('a combined save that keeps the stored icon/colour leaves them exactly as they were', async () => {
     const code = uniqCode();
-    const { id } = await createLeaveType(adminCtx(b), { code, name: 'Marriage Leave (fictional)', paid: true });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'special_event', code, name: 'Marriage Leave (fictional)', paid: true });
     await owner.db.update(schema.leaveType).set({ color: 'red', icon: 'heart' }).where(eq(schema.leaveType.id, id));
 
     await updateLeaveType(adminCtx(b), {
@@ -119,7 +119,7 @@ describe('73cbffa1 · identity + leaveUnit + visual in one save', () => {
 
   it('Default (empty) in either picker clears to null — the standard look', async () => {
     const code = uniqCode();
-    const { id } = await createLeaveType(adminCtx(b), { code, name: 'Birthday Leave (fictional)', paid: true });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code, name: 'Birthday Leave (fictional)', paid: true });
     await owner.db.update(schema.leaveType).set({ color: 'teal', icon: 'cake' }).where(eq(schema.leaveType.id, id));
     await updateLeaveType(adminCtx(b), {
       id,

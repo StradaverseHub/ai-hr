@@ -20,6 +20,11 @@ const HISTORY='/admin/personnel/import/history';
  * Checking and confirming each start a background job; the screen follows it (and rejoins a running one after
  * navigation) and then shows the same preview or result the request used to return.
  */
+/** Board 3d0e6c77 — the closed payroll months the chosen employees' Hired rows reach, on an ordinary (not replace) check. */
+function hireClosedOf(preview:MovementImportPreview|null,selected:readonly string[]){
+ if(!preview||preview.replaceHistory)return [];
+ return [...new Set(preview.employees.filter(e=>selected.includes(movementEmployeeKey(e))).flatMap(e=>e.rows.filter(r=>r.eventType==='hired').flatMap(r=>r.closedPayrollPeriods??[])))].sort();
+}
 export function MovementImport({onCommitPendingChange,companies=[],defaultCompanyId}:{onCommitPendingChange?:(pending:boolean)=>void;companies?:{id:string;name:string}[];defaultCompanyId?:string}){
  const t=useTranslations('people.import.movement'),j=useTranslations('people.import.movementJob'),c=useTranslations('people.import.movementCheckJob'),labels=useTranslations(),tl=useTranslations('importErrorLogEmployee');
  const word=(key:string,fallback:string)=>t.has(`sheet.${key}`)?t(`sheet.${key}`):fallback;
@@ -47,6 +52,8 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
   if('historyOnly' in effect)return t('payrollEffectHistory');
   const date=movementIssueDate(effect.from),parts:string[]=[];
   if(effect.basicSalary!==undefined)parts.push(t('payrollEffectSalary',{amount:formatMoney(effect.basicSalary,effect.currency),date}));
+  // Board 3d0e6c77 — the per-day / per-hour rate the new salary record carries.
+  if(effect.rateAmount!=null)parts.push(t('payrollEffectRate',{amount:formatMoney(effect.rateAmount,effect.currency),date}));
   if(effect.paymentMethod!==undefined)parts.push(t('payrollEffectPaymentMethod',{method:paymentMethodLabel(effect.paymentMethod),date}));
   return parts.length?parts.join('; '):t('payrollEffectNone');
  };
@@ -95,7 +102,9 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
    if(operation==='preview'){if(!file)return;body.set('file',file);body.set('operationKey',crypto.randomUUID());if(replaceHistory)body.set('replaceHistory','true');}
    if(operation==='download'){body.set('template',template);for(const id of referenceCompanies)body.append('companyIds',id);}
    if(operation==='apply'&&attempt){body.set('attemptId',attempt.attemptId);body.set('previewHash',attempt.previewHash);body.set('employees',JSON.stringify(selected));body.set('acknowledgeExcluded',String(acknowledge));body.set('operationKey',crypto.randomUUID());
-    if(preview?.replaceHistory){body.set('confirmReplace',typed.trim());if(closedAck)body.set('acknowledgeClosedPayroll','true');}}
+    if(preview?.replaceHistory){body.set('confirmReplace',typed.trim());if(closedAck)body.set('acknowledgeClosedPayroll','true');}
+    // Board 3d0e6c77 — an ordinary import whose Hired row corrects the hire across closed payroll: the box below.
+    else if(closedAck&&hireClosedOf(preview,selected).length)body.set('acknowledgeClosedPayroll','true');}
    const response=await fetch('/admin/personnel/import/movement',{method:'POST',body});
    if(current!==revision.current)return;
    if(response.ok&&response.headers.get('content-type')?.includes('spreadsheetml')){download(await response.arrayBuffer(),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',template==='new'?'movement-import-new-events.xlsx':'movement-import-correct-events.xlsx');return;}
@@ -113,6 +122,8 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
  const closedPeriods=[...new Set((preview?.employees??[]).filter(e=>selected.includes(movementEmployeeKey(e))).flatMap(e=>e.rows.flatMap(r=>r.closedPayrollPeriods??[])))].sort();
  const actionLabel=(row:MovementImportRow)=>row.action&&row.action!=='create'?word('action.'+row.action,row.action)+' · ':'';
  const canCommit=!!preview&&!!attempt&&!result&&!job&&!check&&!preview.fileErrors.length&&selected.length>0&&(!excludedEmployees||acknowledge);
+ // Board 3d0e6c77 — the closed months a chosen employee's Hired row reaches (an ordinary import corrects the hire).
+ const hireClosed=hireClosedOf(preview,selected);
  // Board 0fa3eb53 step 1 — a replace check: what the chosen employees' removal does, for the confirmation.
  const replacing=!!preview?.replaceHistory&&!result;
  const chosenReplace=(preview?.employees??[]).filter(e=>selected.includes(movementEmployeeKey(e))&&e.replace&&!e.replace.blocked).map(e=>e.replace!);
@@ -137,9 +148,9 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
  const problemLines=result?movementResultProblemLines(result,preview,resolver):preview?movementPreviewProblemLines(preview,resolver):[];
  return <section aria-label={t('title')} className="space-y-5" aria-busy={busy}>
   <Card className="space-y-4 p-5"><h2 className="font-medium">{t('title')}</h2>
-   <p className="text-sm text-muted-foreground">{word('screenHint','One template for every movement type and company. Enter one row per field that changes; rows with the same company, employee, date and event type are one movement.')}</p>
+   <p className="text-sm text-muted-foreground">{word('screenHintEvents','Download Movement events to record new and historical movements, one row per event, or Correct existing events to update or roll back recorded ones.')}</p>
    <fieldset className="space-y-1 text-sm"><legend className="font-medium">{word('templateChoice','Template')}</legend>
-    <label className="flex items-start gap-2"><input className="mt-1" type="radio" name="movement-template" disabled={busy} checked={template==='new'} onChange={()=>setTemplate('new')}/><span>{word('templateNew','New events')}<span className="block text-xs text-muted-foreground">{word('templateNewHint','Employee ID, Employee Name, Effective Date, Event Type, System Fields, New value and Reason. The company is taken from the Employee ID.')}</span></span></label>
+    <label className="flex items-start gap-2"><input className="mt-1" type="radio" name="movement-template" disabled={busy} checked={template==='new'} onChange={()=>setTemplate('new')}/><span>{word('templateEvents','Movement events (one row per event)')}<span className="block text-xs text-muted-foreground">{word('templateEventsHint','One row for each event: Employee ID, Effective Date, Event Type and a column for each field. A blank cell means no change. Hired rows update the first hire.')}</span></span></label>
     <label className="flex items-start gap-2"><input className="mt-1" type="radio" name="movement-template" disabled={busy} checked={template==='correct'} onChange={()=>setTemplate('correct')}/><span>{word('templateCorrect','Correct existing events')}<span className="block text-xs text-muted-foreground">{word('templateCorrectHint','The full layout with Company ID, Before, Action, Movement Event ID and Reason, to update or roll back recorded movements.')}</span></span></label>
    </fieldset>
    {companies.length>1&&<details className="text-sm"><summary className="cursor-pointer">{word('referenceCompaniesPicked','Companies on the Reference sheet')} ({referenceCompanies.length})</summary>
@@ -179,7 +190,8 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
     {excludedEmployees>0&&<label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" disabled={busy} checked={acknowledge} onChange={e=>setAcknowledge(e.target.checked)}/>{t('excludeConfirmation',{count:preview!.employees.filter(e=>!selected.includes(movementEmployeeKey(e))).reduce((n,e)=>n+e.rows.length,0)})}</label>}
     {closedPeriods.length>0&&<div className="space-y-1 rounded-lg border border-amber-500/60 p-3 text-sm"><p className="font-medium">{t('sheet.closedPayrollTitle',{periods:closedPeriods.join(', ')})}</p><p className="text-muted-foreground">{t('sheet.closedPayrollBody')}</p>
     </div>}
-    {!replacing&&<Button aria-busy={busy} type="button" disabled={busy||!canCommit} onClick={()=>void run('apply')}>{busy?t('working'):t('confirm')}</Button>}
+    {!replacing&&hireClosed.length>0&&<label className="flex items-start gap-2 text-sm" data-testid="movement-hire-closed"><input className="mt-1" type="checkbox" disabled={busy} checked={closedAck} onChange={e=>setClosedAck(e.target.checked)}/>{t('wide.hireClosedAcknowledge',{periods:hireClosed.join(', ')})}</label>}
+    {!replacing&&<Button aria-busy={busy} type="button" disabled={busy||!canCommit||hireClosed.length>0&&!closedAck} onClick={()=>void run('apply')}>{busy?t('working'):t('confirm')}</Button>}
     {replacing&&!confirming&&<Button aria-busy={busy} type="button" variant="destructive" disabled={busy||!canCommit} onClick={()=>{setConfirming(true);setTyped('');setClosedAck(false);}}>{t('replace.review')}</Button>}
     {replacing&&confirming&&<div role="dialog" aria-labelledby="movement-replace-title" className="space-y-3 rounded-lg border border-destructive/60 p-4" data-testid="movement-replace-dialog">
      <h3 id="movement-replace-title" className="font-medium">{t('replace.dialogTitle',{count:selected.length})}</h3>

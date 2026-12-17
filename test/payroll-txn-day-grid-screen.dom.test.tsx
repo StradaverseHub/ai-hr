@@ -11,7 +11,7 @@ import {captureAiReviewScreenshots,aiReviewDomHtml} from './helpers/ai-review-sc
  * it with a DOM test; this is the same answer.
  *
  * WHAT IS ASSERTED:
- *   · the Input Method selector exists on a new entry, defaults to One total for the month, and is NOT
+ *   · the Input Method selector exists on a new entry, defaults to Lump Sum (7fbcc1e0 r2: was "One total for the month"), and is NOT
  *     offered on an edit (an existing row IS one day);
  *   · choosing Day by day replaces the single date + quantity with a dated grid, and Add date grows it;
  *   · the pay item is picked ONCE for the whole grid — which is the friction the request is about;
@@ -291,12 +291,12 @@ describe('39c7 · exact field labels and separate Effective Date guidance', () =
 });
 
 describe('4e403268 · the Input Method selector', () => {
-  it('offers both methods on a new entry, with One total for the month chosen', async () => {
+  it('offers both methods on a new entry, with Lump Sum chosen', async () => {
     const user = userEvent.setup();
     renderWorkspace();
     await openAddForm(user);
 
-    const lump = screen.getByRole('radio', { name: 'One total for the month' });
+    const lump = screen.getByRole('radio', { name: 'Lump Sum' });
     const daily = screen.getByRole('radio', { name: 'Day by day' });
     expect(lump).toBeChecked();
     expect(daily).not.toBeChecked();
@@ -326,7 +326,7 @@ describe('4e403268 · the Input Method selector', () => {
     await user.click(screen.getByRole('option', { name: /^OT1_5 —/ }));
     await user.click(screen.getByRole('radio', { name: 'Day by day' }));
     expect(screen.getByRole('button', {name:'Payroll item',expanded:false})).toHaveTextContent('OT1_5 — Overtime 1.5');
-    await user.click(screen.getByRole('radio', { name: 'One total for the month' }));
+    await user.click(screen.getByRole('radio', { name: 'Lump Sum' }));
     expect(screen.getByRole('button', {name:'Payroll item',expanded:false})).toHaveTextContent('OT1_5 — Overtime 1.5');
     expect(screen.getByLabelText('Effective date')).toBeInTheDocument();
   });
@@ -579,7 +579,7 @@ describe('4e403268 · the grouped listing', () => {
 
     expect(await screen.findByRole('heading', { name: 'Edit transaction' })).toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: 'Day by day' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('radio', { name: 'One total for the month' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Lump Sum' })).not.toBeInTheDocument();
   });
 
   it('still offers the flat, editable list — grouped is a view, not a replacement', async () => {
@@ -852,7 +852,7 @@ describe('c11e81aa · Add and Edit open in a prompt', () => {
     expect(screen.getByRole('dialog', { name: 'Add transactions day by day' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'New transaction' })).toBeNull();
 
-    await user.click(screen.getByRole('radio', { name: 'One total for the month' }));
+    await user.click(screen.getByRole('radio', { name: 'Lump Sum' }));
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(screen.getByRole('dialog', { name: 'New transaction' })).toBeInTheDocument();
   });

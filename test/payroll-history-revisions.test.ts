@@ -58,7 +58,7 @@ describe('immutable payroll history correction and recovery',()=>{
   expect((await confirm(preview)).importedRows).toBe(5);
   const review=await whileLocked(()=>previewPayrollHistoryRevert(ctx,preview.attemptId));
   expect(review.count).toBe(1);
-  expect(await revertPayrollHistoryUpload(ctx,preview.attemptId,review.previewHash)).toMatchObject({restored:1});
+  expect(await revertPayrollHistoryUpload(ctx,preview.attemptId,review.previewHash,{acknowledgeWarnings:true})).toMatchObject({restored:1});
  });
 
  it('preserves original rows while replacing and reverting the effective money exactly once',async()=>{
@@ -77,10 +77,10 @@ describe('immutable payroll history correction and recovery',()=>{
   expect(await owner.db.select().from(schema.payslip)).toHaveLength(2);
 
   const recovery=await previewPayrollHistoryRevert(ctx,correction.attemptId);expect(recovery).toMatchObject({attemptId:correction.attemptId,count:1,previewHash:expect.stringMatching(/^[0-9a-f]{64}$/)});
-  await revertPayrollHistoryUpload(ctx,correction.attemptId,recovery.previewHash);expect((await effective()).map(row=>Number(row.grossPay))).toEqual([5000]);
+  await revertPayrollHistoryUpload(ctx,correction.attemptId,recovery.previewHash,{acknowledgeWarnings:true});expect((await effective()).map(row=>Number(row.grossPay))).toEqual([5000]);
   expect(await payrollDashboardCounts(ctx,[b.companyId])).toEqual({hasRuns:(await listBatches(ctx,[b.companyId])).length>0,unpublishedCount:0});
   const [unchanged]=await owner.db.select().from(schema.payslip).where(eq(schema.payslip.id,original.id));expect(unchanged).toEqual(original);
-  const revisionsBeforeRetry=await owner.db.select().from(schema.payrollHistoryImportRevision),eventsBeforeRetry=await owner.db.select().from(schema.payrollHistoryImportEvent);expect(await revertPayrollHistoryUpload(ctx,correction.attemptId,recovery.previewHash)).toMatchObject({attemptId:correction.attemptId,restored:1});expect(await owner.db.select().from(schema.payrollHistoryImportRevision)).toEqual(revisionsBeforeRetry);expect(await owner.db.select().from(schema.payrollHistoryImportEvent)).toEqual(eventsBeforeRetry);
+  const revisionsBeforeRetry=await owner.db.select().from(schema.payrollHistoryImportRevision),eventsBeforeRetry=await owner.db.select().from(schema.payrollHistoryImportEvent);expect(await revertPayrollHistoryUpload(ctx,correction.attemptId,recovery.previewHash,{acknowledgeWarnings:true})).toMatchObject({attemptId:correction.attemptId,restored:1});expect(await owner.db.select().from(schema.payrollHistoryImportRevision)).toEqual(revisionsBeforeRetry);expect(await owner.db.select().from(schema.payrollHistoryImportEvent)).toEqual(eventsBeforeRetry);
   await expect(owner.db.update(schema.payslip).set({grossPay:'1.00'}).where(eq(schema.payslip.id,initial.changes[0].snapshotId!))).rejects.toMatchObject({cause:{code:'23514',message:expect.stringMatching(/immutable/)}});
   expect((await owner.db.select().from(schema.payslip).where(eq(schema.payslip.id,original.id)))[0]).toEqual(original);
  });
@@ -139,7 +139,7 @@ describe('immutable payroll history correction and recovery',()=>{
   expect((await myPayslipDetail(own,original.id))?.basic).toBe(original.basicSalary);
   // Revert puts the processed figures back for everyone.
   const recovery=await previewPayrollHistoryRevert(ctx,preview.attemptId);
-  await revertPayrollHistoryUpload(ctx,preview.attemptId,recovery.previewHash);
+  await revertPayrollHistoryUpload(ctx,preview.attemptId,recovery.previewHash,{acknowledgeWarnings:true});
   expect((await effective()).map(p=>p.id)).toEqual([original.id]);
  });
  it('d28501b8 r2: a processed payslip cannot be adopted under figures it never had',async()=>{
@@ -154,7 +154,7 @@ describe('immutable payroll history correction and recovery',()=>{
   await expect(owner.db.insert(schema.payrollHistoryImportSnapshot).values({id:original.id,tenantId:b.tenantId,recordId:rec.id,valueHash:'0'.repeat(64),values:forged})).rejects.toThrow();
  });
  it('retires a newly created effective entry without erasing its physical snapshot or audit',async()=>{
-  const first=await upload();await confirm(first);const recovery=await previewPayrollHistoryRevert(ctx,first.attemptId);await revertPayrollHistoryUpload(ctx,first.attemptId,recovery.previewHash);
+  const first=await upload();await confirm(first);const recovery=await previewPayrollHistoryRevert(ctx,first.attemptId);await revertPayrollHistoryUpload(ctx,first.attemptId,recovery.previewHash,{acknowledgeWarnings:true});
   expect(await effective()).toEqual([]);expect(await owner.db.select().from(schema.payslip)).toHaveLength(1);
   expect(await listBatches(ctx,[b.companyId])).toEqual([]);
   const logs=await listPayrollHistoryAttempts(ctx);const originalLog=logs.items.find(item=>item.id===first.attemptId);expect(originalLog?.events.map(event=>event.kind)).toEqual(['confirmed','reverted']);
@@ -164,7 +164,7 @@ describe('immutable payroll history correction and recovery',()=>{
   const first=await upload();await confirm(first);const recovery=await previewPayrollHistoryRevert(ctx,first.attemptId);
   const a=await upload('6000.00'),b=await upload('7000.00');await confirm(a);
   await expect(confirm(b)).rejects.toThrow(/changed/);
-  await expect(revertPayrollHistoryUpload(ctx,first.attemptId,recovery.previewHash)).rejects.toThrow(/changed/);
+  await expect(revertPayrollHistoryUpload(ctx,first.attemptId,recovery.previewHash,{acknowledgeWarnings:true})).rejects.toThrow(/changed/);
   expect((await effective()).map(row=>Number(row.grossPay))).toEqual([6000]);
  });
  it('compares only effective imported runs and exact headcounts across correction and recovery',async()=>{
@@ -173,14 +173,14 @@ describe('immutable payroll history correction and recovery',()=>{
   const compare=()=>withTenant(ctx,tx=>payrollComparisonSourcesTx(tx,ctx,{companyIds:[b.companyId],previousPeriod:period,currentPeriod:next,runType:'all',payItemCode:'BASIC'}));
   expect((await compare()).sources.map(row=>row.amount).sort()).toEqual(['4000.00','5000.00']);
   const correction=await upload('6000.00');await confirm(correction);const changed=await compare();expect(changed.runs).toHaveLength(2);expect(changed.sources.map(row=>row.amount).sort()).toEqual(['4000.00','6000.00']);
-  const recovery=await previewPayrollHistoryRevert(ctx,correction.attemptId);await revertPayrollHistoryUpload(ctx,correction.attemptId,recovery.previewHash);
+  const recovery=await previewPayrollHistoryRevert(ctx,correction.attemptId);await revertPayrollHistoryUpload(ctx,correction.attemptId,recovery.previewHash,{acknowledgeWarnings:true});
   const restored=await compare();expect(restored.runs).toHaveLength(2);expect(restored.sources.map(row=>row.amount).sort()).toEqual(['4000.00','5000.00']);
  });
  it('removes retired history from own EA eligibility and attendance protection owner reads',async()=>{
   const userId=await createAppUser(b.tenantId,employeePersonId,'employee'),own={...ctx,userId,personId:employeePersonId,roles:['employee'],grants:undefined};
   const protection=()=>withTenant(ctx,tx=>tx.execute(sql`select * from app.attendance_payroll_protection(${employeeId}::uuid)`));
   const first=await upload();await confirm(first);expect(await myEaSources(own)).toMatchObject([{employmentId:employeeId,year:String(year),available:true}]);expect(await protection()).toHaveLength(1);
-  const recovery=await previewPayrollHistoryRevert(ctx,first.attemptId);await revertPayrollHistoryUpload(ctx,first.attemptId,recovery.previewHash);
+  const recovery=await previewPayrollHistoryRevert(ctx,first.attemptId);await revertPayrollHistoryUpload(ctx,first.attemptId,recovery.previewHash,{acknowledgeWarnings:true});
   expect(await myEaSources(own)).toEqual([]);expect(await protection()).toHaveLength(0);
  });
  it('binds immutable snapshot evidence to actual payroll money and its validated attempt',async()=>{
@@ -208,7 +208,7 @@ describe('immutable payroll history correction and recovery',()=>{
   await confirm(preview);expect(new Set((await effective()).map(row=>row.employmentId))).toEqual(new Set([employeeId,second.employmentId]));
 
   const repeated=await previewPayrollHistoryUpload(ctx,{name:'same-file.csv',content});expect(repeated.plan.counts).toEqual({created:0,replaced:0,unchanged:2,invalid:0});await confirm(repeated);expect(await owner.db.select().from(schema.payslip)).toHaveLength(2);
-  const recovery=await previewPayrollHistoryRevert(ctx,preview.attemptId);expect(recovery.count).toBe(2);await revertPayrollHistoryUpload(ctx,preview.attemptId,recovery.previewHash);expect(await effective()).toEqual([]);expect(await owner.db.select().from(schema.payslip)).toHaveLength(2);
+  const recovery=await previewPayrollHistoryRevert(ctx,preview.attemptId);expect(recovery.count).toBe(2);await revertPayrollHistoryUpload(ctx,preview.attemptId,recovery.previewHash,{acknowledgeWarnings:true});expect(await effective()).toEqual([]);expect(await owner.db.select().from(schema.payslip)).toHaveLength(2);
  });
  it('refuses accumulated batch overflow during preview before any payroll writes',async()=>{
   await hireEmployee(ctx,{person:{fullName:'Second overflow fixture',primaryEmail:'overflow@fixture.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',employeeCode:'0008',hiredOn:`${year-1}-01-01`});
@@ -239,8 +239,8 @@ describe('immutable payroll history correction and recovery',()=>{
  it('holds a stale recovery review, then accepts freshly reviewed removal while retaining the exact statutory artifact',async()=>{
   const first=await upload();await confirm(first);const recovery=await previewPayrollHistoryRevert(ctx,first.attemptId),money=await owner.db.select().from(schema.payslip);
   const [artifact]=await owner.db.insert(schema.statutoryReport).values({tenantId:b.tenantId,companyId:b.companyId,jurisdiction:'MY',reportType:'my.contributions',periodKind:'month',periodKey:period,status:'draft',generatedBy:ctx.userId}).returning();
-  await expect(revertPayrollHistoryUpload(ctx,first.attemptId,recovery.previewHash)).rejects.toThrow(/changed/);expect((await effective()).map(row=>Number(row.grossPay))).toEqual([5000]);
-  const reviewed=await previewPayrollHistoryRevert(ctx,first.attemptId);expect(reviewed.impact.some(item=>/statutory/i.test(item.message))).toBe(true);await revertPayrollHistoryUpload(ctx,first.attemptId,reviewed.previewHash);
+  await expect(revertPayrollHistoryUpload(ctx,first.attemptId,recovery.previewHash,{acknowledgeWarnings:true})).rejects.toThrow(/changed/);expect((await effective()).map(row=>Number(row.grossPay))).toEqual([5000]);
+  const reviewed=await previewPayrollHistoryRevert(ctx,first.attemptId);expect(reviewed.impact.some(item=>/statutory/i.test(item.message))).toBe(true);await revertPayrollHistoryUpload(ctx,first.attemptId,reviewed.previewHash,{acknowledgeWarnings:true});
   expect(await effective()).toEqual([]);expect(await owner.db.select().from(schema.payslip)).toEqual(money);expect((await owner.db.select().from(schema.statutoryReport).where(eq(schema.statutoryReport.id,artifact.id)))[0]).toEqual(artifact);
  });
  it('reviews recovery without changing money or audit and binds confirmation to the exact preview',async()=>{
@@ -249,12 +249,12 @@ describe('immutable payroll history correction and recovery',()=>{
   const recovery=await previewPayrollHistoryRevert(ctx,first.attemptId);expect(await previewPayrollHistoryRevert(ctx,first.attemptId)).toEqual(recovery);
   expect(await owner.db.select().from(schema.payrollHistoryImportRevision)).toEqual(revisions);expect(await owner.db.select().from(schema.payrollHistoryImportEvent)).toEqual(events);expect(await effective()).toEqual(money);
   await expect(revertPayrollHistoryUpload(ctx,first.attemptId,'0'.repeat(64))).rejects.toThrow(/preview.*changed/);
-  await expect(revertPayrollHistoryUpload(ctx,first.attemptId,'not-a-preview')).rejects.toThrow(/Review the current/);
+  await expect(revertPayrollHistoryUpload(ctx,first.attemptId,'not-a-preview',{acknowledgeWarnings:true})).rejects.toThrow(/Review the current/);
   expect(await owner.db.select().from(schema.payrollHistoryImportRevision)).toEqual(revisions);expect(await effective()).toEqual(money);
   const other=await seedBase();await setModule(other.tenantId,'payroll','active');const foreign=await entitledCtx(other);
   await expect(previewPayrollHistoryRevert(foreign,first.attemptId)).rejects.toThrow(/unavailable/);
-  await expect(revertPayrollHistoryUpload(foreign,first.attemptId,recovery.previewHash)).rejects.toThrow(/unavailable/);expect(await effective()).toEqual(money);
-  await revertPayrollHistoryUpload(ctx,first.attemptId,recovery.previewHash);const afterRemoval=await owner.db.select().from(schema.payrollHistoryImportRevision),retryReview=await previewPayrollHistoryRevert(ctx,first.attemptId);expect(retryReview.count).toBe(0);expect(retryReview.plan.counts.unchanged).toBe(1);expect(await owner.db.select().from(schema.payrollHistoryImportRevision)).toEqual(afterRemoval);expect(await effective()).toEqual([]);
+  await expect(revertPayrollHistoryUpload(foreign,first.attemptId,recovery.previewHash,{acknowledgeWarnings:true})).rejects.toThrow(/unavailable/);expect(await effective()).toEqual(money);
+  await revertPayrollHistoryUpload(ctx,first.attemptId,recovery.previewHash,{acknowledgeWarnings:true});const afterRemoval=await owner.db.select().from(schema.payrollHistoryImportRevision),retryReview=await previewPayrollHistoryRevert(ctx,first.attemptId);expect(retryReview.count).toBe(0);expect(retryReview.plan.counts.unchanged).toBe(1);expect(await owner.db.select().from(schema.payrollHistoryImportRevision)).toEqual(afterRemoval);expect(await effective()).toEqual([]);
  });
  it('labels recorded audit actors without granting a personnel directory or foreign attempt lookup',async()=>{
   const [actor]=await owner.db.insert(schema.person).values({tenantId:b.tenantId,fullName:'Payroll audit owner',primaryEmail:'payroll-audit-owner@fixture.test'}).returning();await owner.db.update(schema.appUser).set({personId:actor.id}).where(eq(schema.appUser.id,ctx.userId!));ctx={...ctx,personId:actor.id};

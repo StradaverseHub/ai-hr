@@ -461,7 +461,7 @@ export type MovementRowSummary = Pick<
 >;
 
 export type MovementIntentField = 'tenderResignationDate' | 'resignationEffectiveDate' | 'company' | 'businessUnit' | 'department' | 'position' | 'location' |
-  'confirmationDate' | 'grade' | 'employmentType' | 'manager' | 'basicSalary' | 'currency' | 'payMode' | 'paymentTerm' | 'paymentMethod' | MovementFlatField | MovementEndDateField | MovementEmploymentPeriodField;
+  'confirmationDate' | 'grade' | 'employmentType' | 'manager' | 'basicSalary' | 'currency' | 'payMode' | 'paymentTerm' | 'rateAmount' | 'paymentMethod' | MovementFlatField | MovementEndDateField | MovementEmploymentPeriodField;
 
 /** Saved targets only: not an applied snapshot or an invented historical before-state. */
 export type MovementPendingIntent = { values: { field: MovementIntentField; value: string | null }[] };
@@ -534,7 +534,7 @@ const FIELD_RULE_NAMES: Record<string, string> = {
   companyId: 'the company', businessUnitId: 'the business unit', departmentId: 'the department',
   positionId: 'the position', gradeId: 'the grade', employmentType: 'the employment type',
   locationId: 'the work location', managerEmploymentId: 'the reporting manager', basicSalary: 'the basic salary',
-  currency: 'the currency', payMode: 'the pay mode', paymentTerm: 'the payment term', paymentMethod:'the payment method', orgDivision: 'the division',
+  currency: 'the currency', payMode: 'the pay mode', paymentTerm: 'the payment term', rateAmount: 'the rate', paymentMethod:'the payment method', orgDivision: 'the division',
   employmentCategory: 'the category', orgRegion: 'the region', orgBranch: 'the branch', orgTeam: 'the team',
   orgSection: 'the section', orgLine: 'the line', orgBase: 'the base',
 };
@@ -2298,7 +2298,7 @@ async function pendingIntentTx(tx: Tx, tenantId: string, event: RawEvent): Promi
       .where(and(eq(employment.tenantId, tenantId), eq(person.tenantId, tenantId), eq(employment.id, id))).limit(1);
     return row?.name ?? null;
   });
-  for (const field of ['tenderResignationDate','resignationEffectiveDate','employmentType', 'basicSalary', 'currency', 'payMode', 'paymentTerm', 'paymentMethod', ...MOVEMENT_FLAT_FIELDS, ...MOVEMENT_END_DATE_FIELDS, ...MOVEMENT_EMPLOYMENT_PERIOD_FIELDS, 'confirmationDate'] as const) {
+  for (const field of ['tenderResignationDate','resignationEffectiveDate','employmentType', 'basicSalary', 'currency', 'payMode', 'paymentTerm', 'rateAmount', 'paymentMethod', ...MOVEMENT_FLAT_FIELDS, ...MOVEMENT_END_DATE_FIELDS, ...MOVEMENT_EMPLOYMENT_PERIOD_FIELDS, 'confirmationDate'] as const) {
     if (!(field in input)) continue; // Omitted is not a clear and not today's value.
     const value: unknown = Reflect.get(input, field);
     if (value === null || typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) {
@@ -2587,6 +2587,8 @@ export type MovementCurrentState = {
   currency: string | null;
   payMode: string | null;
   paymentTerm: string | null;
+  /** Board 3d0e6c77 — the per-day / per-hour rate (ADR-0078 compensation.rate_amount) a movement may now set. */
+  rateAmount: string | null;
   paymentMethod?: string | null;
   /** 3ced1040 — the date a Confirmation movement moves. Read like every other current value so the delta
    *  rule covers it: re-confirming on the date already stored is a no-op, not a second history row. */
@@ -2675,6 +2677,7 @@ async function currentStateTx(tx: Tx, employmentId: string,asOf=todayInKualaLump
       currency: compensation.currency,
       payMode: compensation.payMode,
       paymentTerm: compensation.paymentTerm,
+      rateAmount: compensation.rateAmount,
     })
     .from(compensation)
     .where(
@@ -2707,6 +2710,7 @@ async function currentStateTx(tx: Tx, employmentId: string,asOf=todayInKualaLump
     currency: comp?.currency ?? null,
     payMode: comp?.payMode ?? null,
     paymentTerm: comp?.paymentTerm ?? null,
+    rateAmount: comp?.rateAmount ?? null,
     paymentMethod:await employmentPaymentMethodOnTx(tx,employmentId,asOf),
     confirmationDate: emp.confirmationDate,
     contractStartDate: emp.contractStartDate,
@@ -2784,6 +2788,10 @@ export type CreateMovementInput = {
   currency?: string;
   payMode?: string;
   paymentTerm?: string;
+  /** Board 3d0e6c77 — the per-day / per-hour rate (RM) the new salary record carries. Omitted keeps the current
+   *  rate (setCompensation's carry-forward); null clears it. A daily or hourly pay mode still needs a rate greater
+   *  than zero (core/comp.ts assertRateForMode, applied by the salary owner). */
+  rateAmount?: number | null;
   paymentMethod?:string|null;
   /**
    * ae9350f2 — `terminationType` is GONE from this input. It is now DERIVED from the reason code below, and
@@ -2951,6 +2959,14 @@ function movementDeltas(p: CreateMovementInput, cur: MovementCurrentState) {
   const dCurrency = delta(p.currency, cur.currency);
   const dPayMode = delta(p.payMode, cur.payMode);
   const dPaymentTerm = delta(p.paymentTerm, cur.paymentTerm);
+  // Board 3d0e6c77 — the rate is money: compared to the cent, never as text ("150" and "150.00" are the same rate).
+  // undefined = not given (the salary record keeps the current rate); null = an explicit clear.
+  const dRate: number | null | undefined =
+    p.rateAmount === undefined ? undefined
+      : p.rateAmount === null ? (cur.rateAmount == null ? undefined : null)
+        : cur.rateAmount != null && Math.round(Number(p.rateAmount) * 100) === Math.round(Number(cur.rateAmount) * 100) ? undefined
+          : p.rateAmount;
+  if (dRate != null && (!Number.isFinite(dRate) || dRate <= 0)) throw new Error('A valid rate greater than zero is required.');
   const dPaymentMethod = delta(p.paymentMethod,cur.paymentMethod??null);
   if(dPaymentMethod!==undefined&&dPaymentMethod!==null&&!(PAYMENT_METHODS as readonly string[]).includes(dPaymentMethod))throw new Error('Payment method is invalid.');
 
@@ -2980,7 +2996,7 @@ function movementDeltas(p: CreateMovementInput, cur: MovementCurrentState) {
   const hasComp = cur.basicSalary != null;
   const compChanged =
     dSalary !== undefined ||
-    (hasComp && (dCurrency !== undefined || dPayMode !== undefined || dPaymentTerm !== undefined));
+    (hasComp && (dCurrency !== undefined || dPayMode !== undefined || dPaymentTerm !== undefined || dRate !== undefined));
 
   const confirmationChanged = dConfirmation !== undefined;
   // b7b22514 — the company move is a change in its own right: an Entity Transfer that moves ONLY the
@@ -3025,6 +3041,7 @@ function movementDeltas(p: CreateMovementInput, cur: MovementCurrentState) {
     add('currency', cur.currency, dCurrency);
     add('payMode', cur.payMode, dPayMode);
     add('paymentTerm', cur.paymentTerm, dPaymentTerm);
+    if (dRate !== undefined) add('rateAmount', cur.rateAmount, dRate === null ? null : String(dRate));
   }
   // Named in `fields` too, so two pending confirmations of the same employee resolve against each other
   // through supersededScheduledIds exactly as two pending raises do.
@@ -3035,7 +3052,7 @@ function movementDeltas(p: CreateMovementInput, cur: MovementCurrentState) {
     cur, periods, periodsChanged,
     dCompany, dJoinDate,
     dDept, dPos, dBu, dLoc, dType, dGrade, dManager, flat, endDates,
-    dSalary, dCurrency, dPayMode, dPaymentTerm, dPaymentMethod, dConfirmation,
+    dSalary, dCurrency, dPayMode, dPaymentTerm, dRate, dPaymentMethod, dConfirmation,
     assignmentChanged, gradeChanged, flatChanged, managerChanged, compChanged, hasComp,
     confirmationChanged, companyChanged, joinDateChanged, endDatesChanged,
     nothingChanged,
@@ -3054,7 +3071,7 @@ function movementDeltas(p: CreateMovementInput, cur: MovementCurrentState) {
  * `from`); null means the writer would refuse the input and reports why itself. A new movement's pay starts on its
  * effective date (the re-dating after closed payroll applies to corrections, never to a new movement).
  */
-export type MovementPayrollEffect = { from: string; basicSalary?: string; currency?: string | null; payMode?: string | null; paymentTerm?: string | null; paymentMethod?: string | null };
+export type MovementPayrollEffect = { from: string; basicSalary?: string; currency?: string | null; payMode?: string | null; paymentTerm?: string | null; rateAmount?: string | null; paymentMethod?: string | null };
 export function movementPayrollEffect(p: CreateMovementInput, cur: MovementCurrentState): MovementPayrollEffect | null {
   if (!isComparisonKind(p.kind)) return { from: p.effectiveDate };
   let d: ReturnType<typeof movementDeltas>;
@@ -3067,6 +3084,8 @@ export function movementPayrollEffect(p: CreateMovementInput, cur: MovementCurre
     effect.currency = d.dCurrency ?? cur.currency;
     effect.payMode = d.dPayMode ?? cur.payMode;
     effect.paymentTerm = d.dPaymentTerm ?? cur.paymentTerm;
+    // Board 3d0e6c77 — the rate the new salary record carries (the given one, else the current one carried forward).
+    effect.rateAmount = d.dRate !== undefined ? (d.dRate === null ? null : d.dRate.toFixed(2)) : cur.rateAmount;
   }
   if (d.dPaymentMethod !== undefined) effect.paymentMethod = d.dPaymentMethod;
   return effect;
@@ -3111,6 +3130,12 @@ async function assertMovementFieldRulesTx(
   const supplied = new Set<string>([...documents.map((d) => d.field), ...carriedFields]);
   if(managed)supplied.delete('businessUnitId');
   const violations = movementFieldRuleViolations(activeRules, changed, supplied);
+  // Board 3d0e6c77 — the rate has no control of its own (the stored Field Controls vocabulary is unchanged): it is part
+  // of the pay structure and follows Pay Mode's. A type that may not change Pay Mode may not change the rate either.
+  const payModeRule = activeRules.find((rule) => rule.field === 'payMode');
+  if (changed.has('rateAmount') && payModeRule && (!payModeRule.included || !payModeRule.editable)) {
+    violations.push({ code: payModeRule.included ? 'field_not_editable' : 'field_not_included', field: 'payMode' });
+  }
   if (violations.length) throw new MovementFieldRuleError(violations[0]);
   return documents;
 }
@@ -3239,7 +3264,7 @@ async function applyComparisonLegsTx(
       periods, periodsChanged,
       dCompany, dJoinDate,
       dDept, dPos, dBu, dLoc, dType, dGrade, dManager, flat, endDates,
-      dSalary, dCurrency, dPayMode, dPaymentTerm, dPaymentMethod, dConfirmation,
+      dSalary, dCurrency, dPayMode, dPaymentTerm, dRate, dPaymentMethod, dConfirmation,
       assignmentChanged, gradeChanged, flatChanged, compChanged, confirmationChanged,
       companyChanged, joinDateChanged, endDatesChanged,
     } = d;
@@ -3424,6 +3449,8 @@ async function applyComparisonLegsTx(
           ...(dCurrency ? { currency: dCurrency } : {}),
           ...(dPayMode ? { payMode: dPayMode } : {}),
           ...(dPaymentTerm ? { paymentTerm: dPaymentTerm } : {}),
+          // Board 3d0e6c77 — a given rate; omitted keeps the current one (the salary owner's carry-forward).
+          ...(dRate !== undefined ? { rateAmount: dRate } : {}),
           ...(remarks ? { remarks } : {}),
           // 646355e5 — an acknowledged correction never re-dates a salary into closed months.
           effectiveFrom: hasClosedPayrollCorrectionAuthorityTx(tx, p.employmentId)
@@ -5029,9 +5056,9 @@ async function replayInputOfTx(tx: Tx, r: ProjectedRow, g: RawEvent[], behaviour
         if(p.retainedDecision===true){
           for(const field of MOVEMENT_PENDING_COMPARISON_FIELDS)if(Object.hasOwn(p.input??{},field))input[field]=(p.input??{})[field];
           if(typeof p.salaryReferenceId==='string'){
-            const [terms]=await tx.select({basicSalary:compensation.basicSalary,currency:compensation.currency,payMode:compensation.payMode,paymentTerm:compensation.paymentTerm}).from(compensation).where(eq(compensation.id,p.salaryReferenceId));
+            const [terms]=await tx.select({basicSalary:compensation.basicSalary,currency:compensation.currency,payMode:compensation.payMode,paymentTerm:compensation.paymentTerm,rateAmount:compensation.rateAmount}).from(compensation).where(eq(compensation.id,p.salaryReferenceId));
             if(!terms)throw new MovementNotCorrectableError('The retained salary decision has no readable source record.');
-            input.basicSalary=Number(terms.basicSalary);input.currency=terms.currency;input.payMode=terms.payMode;input.paymentTerm=terms.paymentTerm;
+            input.basicSalary=Number(terms.basicSalary);input.currency=terms.currency;input.payMode=terms.payMode;input.paymentTerm=terms.paymentTerm;input.rateAmount=terms.rateAmount==null?null:Number(terms.rateAmount);
           }
         }
         break;
@@ -5059,7 +5086,7 @@ async function replayInputOfTx(tx: Tx, r: ProjectedRow, g: RawEvent[], behaviour
         break;
       case 'compensation.set': {
         const [row] = await tx
-          .select({ basicSalary: compensation.basicSalary, currency: compensation.currency, payMode: compensation.payMode, paymentTerm: compensation.paymentTerm })
+          .select({ basicSalary: compensation.basicSalary, currency: compensation.currency, payMode: compensation.payMode, paymentTerm: compensation.paymentTerm, rateAmount: compensation.rateAmount })
           .from(compensation)
           .where(eq(compensation.id, e.aggregateId))
           .limit(1);
@@ -5068,6 +5095,8 @@ async function replayInputOfTx(tx: Tx, r: ProjectedRow, g: RawEvent[], behaviour
         input.currency = row.currency;
         input.payMode = row.payMode;
         input.paymentTerm = row.paymentTerm;
+        // Board 3d0e6c77 — the replayed salary keeps the rate it recorded.
+        input.rateAmount = row.rateAmount == null ? null : Number(row.rateAmount);
         break;
       }
       case 'employment.terminated':
@@ -6260,6 +6289,7 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
         same(p.currency, cur.currency) &&
         same(p.payMode, cur.payMode) &&
         same(p.paymentTerm, cur.paymentTerm) &&
+        (p.rateAmount === undefined || (p.rateAmount === null ? cur.rateAmount == null : cur.rateAmount != null && Math.round(Number(p.rateAmount) * 100) === Math.round(Number(cur.rateAmount) * 100))) &&
         same(p.paymentMethod,cur.paymentMethod??null) &&
         same(p.confirmationDate, cur.confirmationDate) &&
         (!p.employmentType || p.employmentType === cur.employmentType) &&

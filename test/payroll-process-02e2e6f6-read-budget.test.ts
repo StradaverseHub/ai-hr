@@ -4,7 +4,10 @@
  *  - the Payroll Process list (app/payroll/page.tsx): the Unlock and Revert row actions are resolved for the whole page
  *    in its one row-action read, and the combined "By Import" row is grouped in memory from the one list read;
  *  - the Unlock screen (app/payroll/[batchId]/unlock/page.tsx): one preview read;
- *  - the combined row's View (app/payroll/history-import/group/[batchId]/page.tsx): one bounded group read.
+ *  - the combined row's View (app/payroll/history-import/group/[batchId]/page.tsx): one bounded group read;
+ *  - 2c3ed4c6: the list now combines a month's AIHR run and its imports into one row (in memory over the same one list
+ *    read) and links the row to the month view (app/payroll/month/[batchId]/page.tsx): one read of the month's runs and
+ *    one keyset page of its employees, whatever the number of imports or employees.
  *
  * Each page function runs as the request runs it (the real module; the session, scope, cookies and translator mocked
  * at the Next.js edge only), and its statements and transactions are counted with observeStatements
@@ -42,6 +45,7 @@ import * as schema from '../db/schema';
 import PayrollListPage from '../app/payroll/page';
 import UnlockPayrollPage from '../app/payroll/[batchId]/unlock/page';
 import PayrollHistoryImportGroupPage from '../app/payroll/history-import/group/[batchId]/page';
+import PayrollMonthPage from '../app/payroll/month/[batchId]/page';
 import {previewPayrollHistoryUpload,confirmPayrollHistoryUpload,createBatch,generatePayslips,closeBatch} from '../packs/payroll/service';
 import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
@@ -53,7 +57,7 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
 import {observeStatements} from './helpers/statement-observer';
 
-type Budgeted='listPage'|'unlockPage'|'groupPage';
+type Budgeted='listPage'|'unlockPage'|'groupPage'|'monthPage';
 /** Recorded budgets: the largest (transactions, statements) measured below. Budgets only go down; raising one needs an
  * ADR note (docs/adr/0181-database-read-cost-architecture.md). */
 const BUDGETS:Record<Budgeted,{transactions:number;statements:number}>={
@@ -61,6 +65,9 @@ const BUDGETS:Record<Budgeted,{transactions:number;statements:number}>={
  listPage:{transactions:5,statements:20},
  unlockPage:{transactions:1,statements:10},
  groupPage:{transactions:1,statements:10},
+ // 2c3ed4c6 — new: the month view's one transaction (runs, one employee page, importer names, revert permission). CI run
+ // 49979142208 measured monthPage 1/7 (two and five imports) and 1/6 (closed run, no importer names); small headroom kept.
+ monthPage:{transactions:1,statements:8},
 };
 let b:Base,ctx:SessionContext;
 const year=Number(todayInKualaLumpur().slice(0,4))-2,importPeriod=`${year}-01`,closedPeriod=`${year}-03`;
@@ -78,6 +85,16 @@ async function importFile(name:string,employees:string[],amount:string){
 }
 const importRuns=async()=>(await owner.db.select().from(schema.payrollBatch).where(eq(schema.payrollBatch.tenantId,b.tenantId))).filter(run=>run.historyImportAttemptId);
 
+/** 2c3ed4c6 — the rows the month view hands its employee table (a client component the page does not render here). */
+type MonthRow={code:string;name:string;source:string;status:string};
+function monthRows(node:unknown):MonthRow[]|null{
+ if(node==null||typeof node!=='object')return null;
+ if(Array.isArray(node)){for(const child of node){const found=monthRows(child);if(found)return found;}return null;}
+ const props=(node as {props?:Record<string,unknown>}).props;
+ if(!props)return null;
+ if(Array.isArray(props.rows)&&'revert' in props)return props.rows as MonthRow[];
+ return monthRows(props.children);
+}
 function collectText(node:unknown,out:string[]=[]):string[]{
  if(node==null||typeof node==='boolean')return out;
  if(typeof node==='string'||typeof node==='number'){out.push(String(node));return out;}
@@ -115,7 +132,7 @@ beforeAll(async()=>{
 },300_000);
 afterAll(async()=>{console.log('PAGE_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
 
-describe('02e2e6f6 — Payroll Process list, Unlock screen and combined By Import view read budgets',()=>{
+describe('02e2e6f6 and 2c3ed4c6 — Payroll Process list, Unlock screen, combined By Import view and month view read budgets',()=>{
  it('reads each page in a bounded number of statements, whatever the number of imports combined or employees paid',async()=>{
   // The closed run is processed before the imports: a later month calculated over imported history needs the import's
   // tax projection reviewed first, which is not what this test measures.
@@ -132,11 +149,16 @@ describe('02e2e6f6 — Payroll Process list, Unlock screen and combined By Impor
   const listTwo=await measure('listPage','two imports',()=>PayrollListPage(listParams));
   const textTwo=collectText(listTwo.result).join(' ');
   expect(textTwo).toContain('payroll.list.importsCombined{"n":2}');
-  expect(textTwo).toContain('/payroll/history-import/group/');
+  // 2c3ed4c6 — the row's View opens the month view.
+  expect(textTwo).toContain('/payroll/month/');
   expect(textTwo).toContain(`/payroll/${closed.batchId}/unlock`);
   const groupAnchor=runsTwo[0].id;
   const groupTwo=await measure('groupPage','two imports',()=>PayrollHistoryImportGroupPage({params:Promise.resolve({batchId:groupAnchor}),searchParams:Promise.resolve({})}));
   expect(collectText(groupTwo.result).join(' ')).toContain('Fictional Budget Person RB04');
+  const monthTwo=await measure('monthPage','two imports',()=>PayrollMonthPage({params:Promise.resolve({batchId:groupAnchor}),searchParams:Promise.resolve({})}));
+  // Every employee once: the four imported, and the rest of the month's regular population not yet processed.
+  expect(monthRows(monthTwo.result)?.map(row=>[row.code,row.source,row.status])).toEqual([
+   ...codes.slice(0,4).map(code=>[code,'import','imported']),...codes.slice(4).map(code=>[code,'system','not_processed'])]);
   const unlockFew=await measure('unlockPage','closed run',()=>UnlockPayrollPage({params:Promise.resolve({batchId:closed.batchId}),searchParams:Promise.resolve({})}));
   expect(collectText(unlockFew.result).join(' ')).toContain('payroll.batch.unlockTitle');
 
@@ -156,6 +178,19 @@ describe('02e2e6f6 — Payroll Process list, Unlock screen and combined By Impor
   expect(listFive.transactions).toBe(listTwo.transactions);
   expect(groupFive.statements.length).toBe(groupTwo.statements.length);
   expect(groupFive.transactions).toBe(groupTwo.transactions);
+  const monthFive=await measure('monthPage','five imports',()=>PayrollMonthPage({params:Promise.resolve({batchId:groupAnchor}),searchParams:Promise.resolve({})}));
+  expect(monthRows(monthFive.result)?.map(row=>row.code)).toEqual(codes);
+  expect(monthFive.statements.length).toBe(monthTwo.statements.length);
+  expect(monthFive.transactions).toBe(monthTwo.transactions);
+  // The month of the closed AIHR run (eight employees, no import) reads the same way; with no import there are no
+  // importer names to look up, so it never costs more.
+  const monthClosed=await measure('monthPage','closed run',()=>PayrollMonthPage({params:Promise.resolve({batchId:closed.batchId}),searchParams:Promise.resolve({})}));
+  expect(monthRows(monthClosed.result)?.map(row=>[row.code,row.source,row.status])).toEqual(codes.map(code=>[code,'system','closed']));
+  // The run has no configured cycle, so its label is the run type's, read from payroll.list where the six catalogues
+  // carry it (test/payroll-run-type-label-namespace.test.ts); the translator here echoes namespace.key.
+  expect(collectText(monthClosed.result).join(' ')).toContain('payroll.list.runType.regular');
+  expect(monthClosed.transactions).toBe(monthTwo.transactions);
+  expect(monthClosed.statements.length).toBeLessThanOrEqual(monthTwo.statements.length);
   const unlockAgain=await measure('unlockPage','closed run again',()=>UnlockPayrollPage({params:Promise.resolve({batchId:closed.batchId}),searchParams:Promise.resolve({})}));
   expect(unlockAgain.statements.length).toBe(unlockFew.statements.length);
  },300_000);

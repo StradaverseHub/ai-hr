@@ -14,6 +14,7 @@ import { Button, Field, inputCls } from '@/components/ui';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { ChipMultiSelect } from '@/components/ui/chip-multi-select';
+import { DescribedSelect } from '@/components/ui/described-select';
 import {
   ApplicationLimitsForm,
   BalanceSourceForm,
@@ -23,7 +24,6 @@ import {
   LeaveIconPicker,
   MaxConsecutiveForm,
   NegativeBalanceForm,
-  OptionGuide,
   ViewConfigSection,
   asEligList,
   type Action,
@@ -77,6 +77,8 @@ import { TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveType
 
 /** The five tabs, in walk order. THE KEYS ARE STORAGE KEYS (see the header's storage-key rule). */
 export const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const;
+/** 2e1666ba rev 4 — the Leave Cycle values the dropdown offers (the service's closed set; no "Company default"). */
+const LEAVE_CYCLE_CHOICES = ['c2c', 'a2a', 'a2c', 'event'] as const;
 export type TabKey = (typeof TAB_KEYS)[number];
 
 /**
@@ -371,9 +373,11 @@ export function LeaveTypeTabs({
   const [unsaved, setUnsaved] = useState<Record<string, number>>({});
   /** Bumped by a tab's "Discard changes": the tab's content is drawn again from what is stored. */
   const [discards, setDiscards] = useState<Record<string, number>>({});
-  // 2e1666ba Part 3 — the Leave Cycle choice decides whether the Event / Lifetime Quota numbers are asked for. The
-  // select itself stays uncontrolled (its defaultValue round-trips the stored value); this mirrors its onChange.
-  const [cycleChoice, setCycleChoice] = useState<string>(yearCycleOverride === 'event' ? 'event' : '');
+  // 2e1666ba — the Leave Cycle choice. Rev 4: the dropdown (DescribedSelect) is controlled by it, and it decides whether
+  // the Event / Lifetime Quota numbers are asked for. A type with no cycle of its own (NULL, "Company default" before
+  // rev 4) starts blank: the field asks HR to choose one and will not save blank.
+  const storedCycle = yearCycleOverride != null && (LEAVE_CYCLE_CHOICES as readonly string[]).includes(yearCycleOverride) ? yearCycleOverride : '';
+  const [cycleChoice, setCycleChoice] = useState<string>(storedCycle);
   const [applyNoticeEnabled, setApplyNoticeEnabled] = useState<boolean>(!!customMessages?.applyNotice);
   // r301 (83511d3b) — the Cancel Approved Leave switch: its three settings are shown only while it is ticked.
   const [cancelApprovedOn, setCancelApprovedOn] = useState<boolean>(employeeCancelApproved);
@@ -457,7 +461,7 @@ export function LeaveTypeTabs({
   const discardTab = (tab: string) => {
     setDiscards((prev) => ({ ...prev, [tab]: (prev[tab] ?? 0) + 1 }));
     // The three switches whose state lives up here rather than in a card go back to what is stored too.
-    if (tab === 'identity') setCycleChoice(yearCycleOverride === 'event' ? 'event' : '');
+    if (tab === 'identity') setCycleChoice(storedCycle);
     if (tab === 'application') {
       setApplyNoticeEnabled(!!customMessages?.applyNotice);
       setCancelApprovedOn(employeeCancelApproved);
@@ -657,33 +661,29 @@ export function LeaveTypeTabs({
                   <input type="hidden" name="name" value={name} />
                   {/* marker: tells the action to touch the year_cycle_override column (tri-state guard) */}
                   <input type="hidden" name="yearCycle" value="1" />
-                  <Field label={t('subStep.yearTypeLabel')}>
-                    <select
-                      name="yearCycleValue"
-                      defaultValue={
-                        yearCycleOverride === 'a2a' || yearCycleOverride === 'c2c' || yearCycleOverride === 'a2c' || yearCycleOverride === 'event'
-                          ? yearCycleOverride
-                          : ''
-                      }
-                      // 2e1666ba Part 3 — the choice is mirrored into state only to show or hide the quota numbers.
-                      onChange={(e) => setCycleChoice(e.target.value)}
-                      aria-label={t('subStep.yearTypeLabel')}
-                      className={cn(inputCls, 'w-72')}
-                    >
-                      {/* The blank option is kept deliberately: it is the state every type that has never
-                          made an explicit choice is in. */}
-                      <option value="">{t('subStep.yearTypeCompanyDefault')}</option>
-                      <option value="a2a">{t('subStep.yearTypeA2a')}</option>
-                      <option value="a2c">{t('subStep.yearTypeA2c')}</option>
-                      <option value="c2c">{t('subStep.yearTypeC2c')}</option>
-                      {/* 2e1666ba Part 3 — Event / Lifetime Quota (migration 9600). Disabled for the annual,
-                          maternity and paternity roles, which the service and the DB CHECK refuse too. */}
-                      {/* Refused for the statutory types (eventCycleRefused, decided on the server): shown disabled, not hidden. */}
-                      <option value="event" disabled={eventCycleRefused && cycleChoice !== 'event'}>
-                        {t('subStep.yearTypeEvent')}
-                      </option>
-                    </select>
-                  </Field>
+                  {/* 2e1666ba rev 4 — four cycles, each described inside the list; no "Company default". A type still on
+                      NULL shows the required "Choose a leave cycle" and cannot be saved blank. Event / Lifetime Quota
+                      is greyed out, with no reason, for the statutory types (eventCycleRefused, decided on the server). */}
+                  <DescribedSelect
+                    label={t('subStep.yearTypeLabel')}
+                    name="yearCycleValue"
+                    value={cycleChoice}
+                    onValueChange={setCycleChoice}
+                    placeholder={t('subStep.yearTypeChoose')}
+                    required
+                    testId="leave-cycle-field"
+                    options={[
+                      { value: 'c2c', label: t('subStep.yearTypeC2c'), description: t('subStep.yearTypeC2cHelp') },
+                      { value: 'a2a', label: t('subStep.yearTypeA2a'), description: t('subStep.yearTypeA2aHelp') },
+                      { value: 'a2c', label: t('subStep.yearTypeA2c'), description: t('subStep.yearTypeA2cHelp') },
+                      {
+                        value: 'event',
+                        label: t('subStep.yearTypeEvent'),
+                        description: t('subStep.yearTypeEventOptionHelp'),
+                        disabled: eventCycleRefused && cycleChoice !== 'event',
+                      },
+                    ]}
+                  />
                   {cycleChoice === 'event' ? (
                     <div data-testid="event-quota-fields" className="grid gap-2 sm:grid-cols-3">
                       <Field label={t('subStep.eventDaysPerEvent')}>
@@ -728,20 +728,6 @@ export function LeaveTypeTabs({
                       <p className="text-xs text-muted-foreground sm:col-span-3">{t('subStep.eventQuotaHelp')}</p>
                     </div>
                   ) : null}
-                  {/* 2e1666ba — every Leave Cycle option, named and described on screen. A <select> cannot carry a
-                      description per option, so they are listed under it in the same order; the stored values
-                      and the control are exactly as before. */}
-                  <OptionGuide
-                    label={t('subStep.yearTypeOptionsLabel')}
-                    testId="leave-cycle-options"
-                    options={[
-                      { key: '', name: t('subStep.yearTypeCompanyDefault'), help: t('subStep.yearTypeCompanyDefaultHelp') },
-                      { key: 'c2c', name: t('subStep.yearTypeC2c'), help: t('subStep.yearTypeC2cHelp') },
-                      { key: 'a2a', name: t('subStep.yearTypeA2a'), help: t('subStep.yearTypeA2aHelp') },
-                      { key: 'a2c', name: t('subStep.yearTypeA2c'), help: t('subStep.yearTypeA2cHelp') },
-                      { key: 'event', name: t('subStep.yearTypeEvent'), help: t('subStep.yearTypeEventHelp') },
-                    ]}
-                  />
                 </TabCardForm>
                 <p className="text-xs text-muted-foreground">{t('subStep.yearTypeHelp')}</p>
               </div>

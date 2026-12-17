@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui';
@@ -53,6 +54,244 @@ async function errorMessage(response: Response, fallback: string): Promise<strin
   }
 }
 
+const reducedMotion = () =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Plan revision 4 — the preview table scrolls in ONE box of its own, on both axes, with a bounded height, so its
+ * horizontal scroll bar stays at the bottom of that box, in view, however many of the 100 rows there are.
+ *
+ * - The header cells stick to the top; Company code and Legal name (ALWAYS_FIELDS, always the first two columns of
+ *   the one row builder) stick to the left, the second offset by the first's measured width, so every value still
+ *   shows its company. Long legal names wrap inside a capped width rather than letting the pinned pair fill a phone.
+ * - `.report-scroll` (app/globals.css) draws a thicker, always-shown bar in this box only; the global rule is untouched.
+ * - Scroll left / Scroll right, the "Columns a–b of n" counter and the edge fades work where a browser hides its bars.
+ *
+ * Everything here is arithmetic on LAYOUT (widths and scroll offsets), never on report data. The rows, the columns
+ * and the .xls file are exactly as revision 3 built them.
+ */
+const PINNED_COLUMNS = ALWAYS_FIELDS.length;
+/** Legal name, the second pinned column: its text wraps inside a capped width. */
+const NAME_COLUMN = 1;
+/** One press scrolls most of the columns' visible width, so the last column seen stays in view for orientation. */
+const SCROLL_STEP = 0.9;
+
+type ScrollView = Readonly<{
+  atStart: boolean;
+  atEnd: boolean;
+  /** 1-based first and last columns in view. */
+  from: number;
+  to: number;
+  /** Left offset of each pinned column, and their total width. */
+  pins: readonly number[];
+  pinnedWidth: number;
+  /** The box's own vertical and horizontal bars, so the edge fades sit inside them. */
+  barRight: number;
+  barBottom: number;
+}>;
+
+/**
+ * Reads the box and the header cells. A column counts as in view when its box crosses the part of the viewport that
+ * the pinned columns do not cover. While nothing is hidden to the left the range starts at 1, because the pinned
+ * columns lead it; once scrolled it names the scrolling columns in view.
+ */
+function measureView(box: HTMLElement, table: HTMLTableElement | null, total: number): ScrollView {
+  const cells = table?.tHead?.rows[0]?.cells;
+  // Sub-pixel widths where the engine gives them; offsets are rounded down so the pinned cells overlap, never gap.
+  const widths = cells ? Array.from(cells, (cell) => cell.getBoundingClientRect().width || cell.offsetWidth) : [];
+  const pinned = Math.min(PINNED_COLUMNS, widths.length);
+  const pins: number[] = [];
+  let pinnedWidth = 0;
+  for (let i = 0; i < pinned; i++) { pins.push(Math.floor(pinnedWidth)); pinnedWidth += widths[i]; }
+  const { scrollLeft, scrollWidth, clientWidth } = box;
+  let from = 1;
+  let to = total;
+  if (clientWidth > 0 && widths.length > 0) {
+    const start = scrollLeft + pinnedWidth;
+    const end = scrollLeft + clientWidth;
+    let first = 0;
+    let last = 0;
+    let left = 0;
+    widths.forEach((width, i) => {
+      const right = left + width;
+      if (i >= pinned && right > start + 1 && left < end - 1) { if (!first) first = i + 1; last = i + 1; }
+      left = right;
+    });
+    if (!first) { from = 1; to = pinned; } else { from = first === pinned + 1 ? 1 : first; to = last; }
+  }
+  return {
+    atStart: scrollLeft <= 1,
+    atEnd: scrollLeft + clientWidth >= scrollWidth - 1,
+    from, to, pins, pinnedWidth,
+    barRight: Math.max(0, box.offsetWidth - clientWidth - 2 * box.clientLeft),
+    barBottom: Math.max(0, box.offsetHeight - box.clientHeight - 2 * box.clientTop),
+  };
+}
+
+const sameNumbers = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+/** Keep the current object (and its `pins` array) when nothing changed, so scrolling re-renders only the toolbar. */
+function settle(current: ScrollView, next: ScrollView): ScrollView {
+  const pins = sameNumbers(current.pins, next.pins) ? current.pins : next.pins;
+  const same = pins === current.pins
+    && (Object.keys(next) as (keyof ScrollView)[]).every((key) => key === 'pins' || current[key] === next[key]);
+  return same ? current : { ...next, pins };
+}
+
+/** The 100-row table. Memoised: a scroll changes the toolbar, never these cells; only a new preview or pin offset does. */
+const PreviewGrid = memo(function PreviewGrid({
+  preview,
+  pins,
+  tableRef,
+}: {
+  preview: OrganizationReportPreview;
+  pins: readonly number[];
+  tableRef: RefObject<HTMLTableElement | null>;
+}) {
+  const pinned = Math.min(PINNED_COLUMNS, preview.headers.length);
+  const stuck = (i: number) => (i < pinned ? { left: pins[i] ?? 0 } : undefined);
+  return (
+    <table ref={tableRef} className="min-w-full border-separate border-spacing-0 text-xs" data-testid="organization-report-preview">
+      <thead className="text-left">
+        <tr>
+          {preview.headers.map((h, i) => (
+            <th
+              key={i}
+              scope="col"
+              data-group={preview.groups[i]}
+              style={stuck(i)}
+              className={cn(
+                'sticky top-0 whitespace-nowrap border-b border-border bg-muted px-2 py-1.5 align-bottom font-semibold',
+                i < pinned ? 'z-30' : 'z-20',
+                i === pinned - 1 && 'border-r',
+              )}
+            >
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="[&>tr:last-child>td]:border-b-0">
+        {preview.rows.map((row, r) => (
+          <tr key={r}>
+            {row.map((v, c) => (
+              <td
+                key={c}
+                style={stuck(c)}
+                className={cn('whitespace-nowrap border-b border-border px-2 py-1', c < pinned && 'sticky z-10 bg-popover', c === pinned - 1 && 'border-r')}
+              >
+                {c === NAME_COLUMN ? <span className="block max-w-[min(16rem,40vw)] whitespace-normal">{v ?? ''}</span> : (v ?? '')}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+});
+
+const FADE = 'pointer-events-none absolute z-40 w-6 from-foreground/15 to-transparent transition-opacity duration-150';
+
+function ReportPreviewTable({ preview }: { preview: OrganizationReportPreview }) {
+  const t = useTranslations('admin.organization');
+  const boxId = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const table = useRef<HTMLTableElement>(null);
+  const total = preview.headers.length;
+  const [view, setView] = useState<ScrollView>(() => ({
+    atStart: true, atEnd: true, from: 1, to: total, pins: [], pinnedWidth: 0, barRight: 0, barBottom: 0,
+  }));
+
+  const measure = useCallback(() => {
+    const el = box.current;
+    if (el) setView((current) => settle(current, measureView(el, table.current, total)));
+  }, [total]);
+
+  // A new preview (other ticks, other widths) is measured before it paints; resizes and font loads re-measure.
+  useLayoutEffect(() => { measure(); }, [measure, preview]);
+  useEffect(() => {
+    const el = box.current;
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => measure()) : null;
+    if (el) observer?.observe(el);
+    if (table.current) observer?.observe(table.current);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [measure]);
+
+  const range = t('report.columnsRange', { single: view.from === view.to ? 'yes' : 'no', from: view.from, to: view.to, total });
+  // Screen readers hear the counter once scrolling settles, not on every frame of it.
+  const [announced, setAnnounced] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setAnnounced(range), 600);
+    return () => clearTimeout(timer);
+  }, [range]);
+
+  const scrollColumns = (direction: -1 | 1) => {
+    const el = box.current;
+    if (!el) return;
+    // "One screen-width" is the width the scrolling columns get: the box less the pinned columns.
+    const { pinnedWidth } = measureView(el, table.current, total);
+    const visible = Math.max(el.clientWidth - pinnedWidth, el.clientWidth / 4);
+    const left = direction * Math.round(visible * SCROLL_STEP);
+    const max = el.scrollWidth - el.clientWidth;
+    const target = Math.min(max, Math.max(0, el.scrollLeft + left));
+    if (typeof el.scrollBy === 'function') el.scrollBy({ left, behavior: reducedMotion() ? 'auto' : 'smooth' });
+    else el.scrollLeft = target;
+    // The press that reaches an edge disables its own button; keep keyboard focus in the preview instead of losing it.
+    if (target <= 1 || target >= max - 1) el.focus({ preventScroll: true });
+  };
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" size="sm" aria-controls={boxId} disabled={view.atStart} onClick={() => scrollColumns(-1)}>
+          <ChevronLeft aria-hidden="true" className="size-4" />
+          <span className="max-sm:sr-only">{t('report.scrollLeft')}</span>
+        </Button>
+        <Button type="button" variant="outline" size="sm" aria-controls={boxId} disabled={view.atEnd} onClick={() => scrollColumns(1)}>
+          <span className="max-sm:sr-only">{t('report.scrollRight')}</span>
+          <ChevronRight aria-hidden="true" className="size-4" />
+        </Button>
+        <span data-testid="organization-report-columns" className="rounded bg-accent px-2 py-0.5 text-xs font-semibold tabular-nums text-accent-foreground">
+          {range}
+        </span>
+        <span aria-live="polite" aria-atomic="true" className="sr-only" data-testid="organization-report-columns-live">{announced}</span>
+      </div>
+      <div className="relative">
+        <div
+          ref={box}
+          id={boxId}
+          role="region"
+          tabIndex={0}
+          aria-label={t('report.previewRegionLabel', { columns: total, shown: preview.rows.length, rows: preview.rowCount })}
+          onScroll={measure}
+          data-testid="organization-report-scroller"
+          className="report-scroll max-h-[max(12rem,min(60dvh,calc(100dvh-22rem)))] overflow-auto rounded-md border border-border"
+        >
+          <PreviewGrid preview={preview} pins={view.pins} tableRef={table} />
+        </div>
+        <div
+          aria-hidden="true"
+          data-testid="organization-report-fade-start"
+          data-shown={!view.atStart}
+          className={cn(FADE, 'bg-gradient-to-r', view.atStart ? 'opacity-0' : 'opacity-100')}
+          style={{ left: 1 + view.pinnedWidth, top: 1, bottom: 1 + view.barBottom }}
+        />
+        <div
+          aria-hidden="true"
+          data-testid="organization-report-fade-end"
+          data-shown={!view.atEnd}
+          className={cn(FADE, 'bg-gradient-to-l', view.atEnd ? 'opacity-0' : 'opacity-100')}
+          style={{ right: 1 + view.barRight, top: 1, bottom: 1 + view.barBottom }}
+        />
+      </div>
+    </>
+  );
+}
+
 export function OrganizationReportDialog({
   filters,
   companyCount,
@@ -70,6 +309,8 @@ export function OrganizationReportDialog({
   const [failure, setFailure] = useState<string | null>(null);
   const shown = useRef(false);
   const request = useRef<AbortController | null>(null);
+  const previewSection = useRef<HTMLElement>(null);
+  const reveal = useRef(false);
 
   const fields = useMemo(() => normalizeReportFields([...selected]), [selected]);
   const optionalTicked = fields.some((k) => !ALWAYS_FIELDS.includes(k));
@@ -106,9 +347,20 @@ export function OrganizationReportDialog({
   }, [fields, canRun, load]);
   useEffect(() => () => request.current?.abort(), []);
 
+  // Below the two-column layout the field groups sit above the preview: once Preview has drawn the table, bring the
+  // preview to the top of the window. Only after a press of Preview, never when a tick refreshes it.
+  useEffect(() => {
+    if (preview.kind === 'error') reveal.current = false;
+    if (preview.kind !== 'ready' || !reveal.current) return;
+    reveal.current = false;
+    const wide = typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 64rem)').matches;
+    if (!wide) previewSection.current?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }, [preview.kind]);
+
   const runPreview = () => {
     if (!canRun) return;
     shown.current = true;
+    reveal.current = true;
     setFailure(null);
     void load(fields);
   };
@@ -269,7 +521,7 @@ export function OrganizationReportDialog({
                 })}
               </div>
 
-              <section aria-label={t('report.previewTitle')} className="min-w-0 space-y-2">
+              <section ref={previewSection} aria-label={t('report.previewTitle')} className="min-w-0 scroll-mt-4 space-y-2">
                 {preview.kind === 'idle' && (
                   <p className="rounded-md border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">
                     {t('report.previewIdle', { limit: PREVIEW_ROWS })}
@@ -285,24 +537,7 @@ export function OrganizationReportDialog({
                         shown: ready.rows.length, rows: ready.rowCount, companies: ready.companyCount, columns: ready.columnCount,
                       })}
                     </p>
-                    <div className="overflow-x-auto rounded-md border border-border">
-                      <table className="min-w-full text-xs" data-testid="organization-report-preview">
-                        <thead className="bg-muted/50 text-left">
-                          <tr>
-                            {ready.headers.map((h, i) => (
-                              <th key={i} scope="col" data-group={ready.groups[i]} className="whitespace-nowrap px-2 py-1.5 align-bottom font-semibold">{h}</th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                          {ready.rows.map((row, r) => (
-                            <tr key={r}>
-                              {row.map((v, c) => <td key={c} className="whitespace-nowrap px-2 py-1">{v ?? ''}</td>)}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <ReportPreviewTable preview={ready} />
                     {ready.rowCount > ready.rows.length && (
                       <p className="text-xs text-muted-foreground">{t('report.moreRows', { count: ready.rowCount - ready.rows.length })}</p>
                     )}

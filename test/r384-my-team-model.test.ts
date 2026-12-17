@@ -443,7 +443,7 @@ describe('My Team attendance review is per user, observation and fresh authority
 describe('My Team canonical balance and independent reader integration',()=>{
  it('consumes shared annual reservations exactly once before and after the actual borrower decision',async()=>{
   const admin=adminCtx(b);await setLeaveApprovalPolicy(admin,{companyId:b.companyId,levels:['direct_manager']});
-  const borrower=await createLeaveType(admin,{code:`SYN_BORROW_${randomUUID().slice(0,8).toUpperCase()}`,name:'Synthetic Annual borrower',paid:true});
+  const borrower=await createLeaveType(admin,{category:'statutory',code:`SYN_BORROW_${randomUUID().slice(0,8).toUpperCase()}`,name:'Synthetic Annual borrower',paid:true});
   await updateLeaveType(admin,{id:borrower.id,name:'Synthetic Annual borrower',balanceSourceTypeId:b.annualLeaveTypeId});
   const next=addDaysIso(weekRangeOf(today).from,7);
   const borrowed=await requestLeave(admin,{employmentId:subject.employmentId,leaveTypeId:borrower.id,startDate:next,endDate:addDaysIso(next,1)});

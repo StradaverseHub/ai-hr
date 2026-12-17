@@ -21,6 +21,7 @@ import { CrossCompanyError } from './org';
 import { isEssViewComponentKey, type EssViewConfig } from './ess-view';
 import { normalizeLeaveFormulaConfig, type LeaveFormulaConfig } from './leave-formula';
 import { isLeaveColorToken, isLeaveIconKey } from '@/lib/leave-visual-keys';
+import { isLeaveCategory, type LeaveCategory } from '../lib/leave-category';
 import { isCurrencyCode } from '../lib/currencies';
 import { pgErrorChain, pgSqlState, isDatabaseError } from '../lib/db-error';
 // f1bbc572 — the tokens a label refusal may travel as, so the client can say it in the reader's language
@@ -801,7 +802,10 @@ export async function createLeaveType(
   // create-time active/inactive status (default active). Code + name stay required.
   // Leave Unit Configuration (e4980382): whether this type is managed in Days or Hours. Optional; the service
   // defaults to 'day' so an omitted value reproduces today's behaviour. Validated against the closed set.
-  p: { code: string; name: string; paid?: boolean; description?: string | null; active?: boolean; leaveUnit?: 'day' | 'hour' },
+  // Leave type categories (030d6d8d): the category of the "+ Add New Leave" button the type is created from.
+  // REQUIRED and checked here, never defaulted: a missing or forged value is refused. It is set only here;
+  // updateLeaveType never reads or writes it (docs/adr/2026-12-17-leave-type-category.md).
+  p: { code: string; name: string; category: LeaveCategory; paid?: boolean; description?: string | null; active?: boolean; leaveUnit?: 'day' | 'hour' },
 ) {
   // The code is the semantic key the statutory floor / standing grants / carry-forward match on
   // (exact, uppercase). Normalize hard so 'annual' can never silently miss the EA floor.
@@ -814,6 +818,11 @@ export async function createLeaveType(
   const leaveUnit = p.leaveUnit ?? 'day';
   if (leaveUnit !== 'day' && leaveUnit !== 'hour') {
     throw new Error('Leave unit must be day or hour.');
+  }
+  // 030d6d8d — the category arrives from a form field, so it is checked as untrusted text against the four values.
+  const category: unknown = p.category;
+  if (!isLeaveCategory(category)) {
+    throw new Error('Choose the category to add the leave type to: Statutory, Operational, Special / Event-Based or Extended.');
   }
   // Leave Type master page (feedback 097de541): trim the optional description; empty ⇒ null (never store "").
   const description = typeof p.description === 'string' && p.description.trim() !== '' ? p.description.trim() : null;
@@ -855,6 +864,10 @@ export async function createLeaveType(
         );
       }
     }
+    // 2e1666ba rev 4 — a new type shows its own Leave Cycle ("Company default" is no longer offered): Anniversary Year
+    // when every company of the tenant runs anniversary cycles, otherwise Calendar Year. One bounded read.
+    const companyCycles = await tx.selectDistinct({ cycle: company.leaveCycle }).from(company).limit(2);
+    const newTypeCycle = companyCycles.length === 1 && companyCycles[0]!.cycle === 'anniversary' ? 'a2a' : 'c2c';
     const [row] = await tx
       .insert(leaveType)
       .values({
@@ -866,10 +879,12 @@ export async function createLeaveType(
         description,
         paid: p.paid ?? true,
         leaveUnit,
+        category,
         // r301 (83511d3b, migration 0471) — a type created from now on starts with employee cancellation of
         // approved leave SWITCHED OFF, as the reporter asked. The column default already says false; written
         // out here so this writer's intent does not depend on a default somebody may one day change.
         employeeCancelApproved: false,
+        yearCycleOverride: newTypeCycle,
         ...(active ? {} : { archivedAt: sql`now()` }),
       })
       .returning({ id: leaveType.id })
@@ -883,7 +898,7 @@ export async function createLeaveType(
       aggregateId: row.id,
       eventType: 'leave-type.created',
       actor: actorOf(ctx),
-      payload: { code, name, paid: p.paid ?? true, description, active, leaveUnit },
+      payload: { code, name, paid: p.paid ?? true, description, active, leaveUnit, category },
     });
     return row;
   });
@@ -3779,6 +3794,12 @@ export async function updateLeaveType(
   // to match, so the previous explicit rejection is gone. The membership test below stays the primary
   // guard; the CHECK is defence-in-depth against a hand-crafted write.
   const touchYearCycle = p.yearCycleOverride !== undefined;
+  // 2e1666ba rev 4 — the Leave Cycle card no longer offers "Company default": it posts its choice, and a type still on
+  // NULL shows a required "Choose a leave cycle". A BLANK posted from that card (the action forwards it as '') is
+  // therefore refused rather than read as "clear to the company cycle". `null` from any other caller still clears.
+  if (p.yearCycleOverride === '') {
+    throw new LeaveTypeRuleError('Choose a leave cycle for this leave type: Calendar Year, Anniversary Year, Anniversary to Calendar or Event / Lifetime Quota.');
+  }
   if (touchYearCycle && p.yearCycleOverride != null) {
     if (!(LEAVE_YEAR_CYCLE_OVERRIDES as readonly string[]).includes(p.yearCycleOverride)) {
       throw new Error('Leave cycle (leave year type) must be a2a (Anniversary Year), a2c (Anniversary to Calendar), c2c (Calendar Year), event (Event / Lifetime Quota), or the company default.');
@@ -4945,7 +4966,7 @@ export async function setLeaveTypeRules(
       !isEarnedAccrualType({ role: annualSwitch.roleAfter, code: identity.code })
     ) {
       throw new LeaveTypeRuleError(
-        `${identity.name} is not your Annual Leave. Earned Accrual (Monthly, Daily or Yearly Accrual) applies only to Annual Leave; every other leave type is entitlement-based. Choose Full Entitlement (Upfront), or switch on “This is our Annual Leave” if this is your Annual Leave.`,
+        `${identity.name} is not your Annual Leave. Earned Accrual (Monthly Accrual, Daily Accrual, or Yearly Accrual credited on the last day of the year) applies only to Annual Leave; every other leave type is entitlement-based. Choose Yearly Accrual credited on the 1st day of the year, or switch on “This is our Annual Leave” if this is your Annual Leave.`,
       );
     }
     if (annualSwitch.roleAfter !== annualSwitch.roleBefore) {

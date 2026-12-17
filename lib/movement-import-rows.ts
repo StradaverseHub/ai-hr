@@ -45,7 +45,9 @@ const ACTION_CAPTIONS={create:'Create',update:'Update',delete:'Delete',history:'
 export const movementActionLabel=(action:typeof MOVEMENT_ACTIONS[number],resolve:PersonnelLabelResolver)=>resolve('people.import.movement.sheet.action.'+action,ACTION_CAPTIONS[action]);
 /** One sheet row in the eleven version 4 positions; `row` is the spreadsheet row number shown to the user.
  * `template` 5 marks a row of the version 5 "New events" template (Company ID derived, Reason is the Remarks). */
-export type MovementSheetRow={row:number;values:string[];template?:5};
+/** Board 3d0e6c77 — `template` 6 marks a row of the one-row-per-event template, its values in that template's own order
+ * (lib/movement-import-wide.ts movementWideRowsToRecords reads it). */
+export type MovementSheetRow={row:number;values:string[];template?:5|6};
 export type MovementSystemField={key:string;label:string};
 /** The System Fields an event type may change: the per-behaviour inputs, except the row's own date. */
 export function movementSystemFields(type:MovementWorkbookType,resolve:PersonnelLabelResolver):MovementSystemField[]{
@@ -88,7 +90,7 @@ export const MOVEMENT_HIRED_TYPE='hired';
 export const movementHiredTypeLabel=(resolve:PersonnelLabelResolver)=>resolve('people.detail.movement.eventType.hired','Hired');
 /** The version 5 drop-down entry for Hired: it says the row needs the "Remove all existing Movement events" tick box. */
 export const movementHiredListLabel=(resolve:PersonnelLabelResolver)=>resolve('people.import.movement.sheet.hiredListLabel','Hired (only with Remove all existing Movement events)');
-function isHiredType(raw:string,resolvers:PersonnelLabelResolver[]){const value=key(raw);return value==='hired'||value==='hire'||resolvers.some(resolve=>key(movementHiredTypeLabel(resolve))===value||key(movementHiredListLabel(resolve))===value);}
+function isHiredType(raw:string,resolvers:PersonnelLabelResolver[]){const value=key(raw);return ['hired','hire','new hired','first hired'].includes(value)||resolvers.some(resolve=>key(movementHiredTypeLabel(resolve))===value||key(movementHiredListLabel(resolve))===value);}
 /** Board 0fa3eb53 step 1 — the System Fields a Hired row may name: the hire facts Correct hire details corrects
  * (organisation fields, the hire information, Basic Salary, Payment Method and the type's end date), under the captions
  * the Movement template already uses. Any other System Field on a Hired row is refused by name

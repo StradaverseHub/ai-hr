@@ -18,6 +18,7 @@ import { deriveHistoryBreakdown, type BreakdownSubLine } from './history-breakdo
 // repaired from the catalogue at READ time with the words that were typed kept beside it as the remark.
 import {
   payItemLabel,
+  payItemQuantityUnitWord,
   recordLineIdentity,
   type OtLegKind,
   type PayItemNames,
@@ -154,12 +155,11 @@ export function HistoryTable({
   const tIp = useTranslations('payroll.individualPayslip');
   // 5a5309d5 — "4 hours" beside an overtime line: the composition the payslip screens already print.
   const otLegLabel = (k: OtLegKind) => tSlip(OT_LEG_LABEL[k]);
-  const qtyLabel = (d: {qty:number;unit:string|null}) =>
-    d.unit === 'hours'
-      ? `${d.qty} ${tSlip(d.qty === 1 ? 'hourUnit' : 'hoursUnit')}`
-      : d.unit === 'days'
-        ? `${d.qty} ${tSlip(d.qty === 1 ? 'dayUnit' : 'daysUnit')}`
-        : `${d.qty}`;
+  // 0f4f9b77 — and "90 minutes" for a line keyed in Minutes (payItemQuantityUnitWord, shared with the PDF).
+  const qtyLabel = (d: {qty:number;unit:string|null}) => {
+    const word = payItemQuantityUnitWord(d);
+    return word ? `${d.qty} ${tSlip(word)}` : `${d.qty}`;
+  };
   const [open, setOpen] = useState<Set<string>>(new Set());
   const q = useClientPageQuery();
   const { rows: pageRows, state } = paginateRows(rows, q);

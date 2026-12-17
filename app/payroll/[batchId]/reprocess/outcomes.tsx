@@ -41,7 +41,9 @@ export async function ReprocessOutcomeStatus({ outcome }: { outcome: ReprocessEm
 }
 
 const PAY_ITEM_REPRICE_REASONS = new Set(['formula_failed', 'not_positive', 'zero_divisor', 'input_missing', 'no_longer_calculates']);
-const PAY_ITEM_QUANTITY_UNITS = new Set(['hours', 'days', 'qty', 'units']);
+// 0f4f9b77 — Minutes rows re-priced by a Formula Builder formula are summed only with other Minutes rows (a mixed-unit
+// item carries no unit, packs/payroll/individual-calculation.ts), and are named in minutes.
+const PAY_ITEM_QUANTITY_UNITS = new Set(['hours', 'days', 'qty', 'units', 'minutes']);
 
 export async function ReprocessOutcomeRemarks({
   outcome, batchId, from, jobId, currency = null, taxReviewHref = null, payPeriod = null,

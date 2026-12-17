@@ -52,6 +52,11 @@ a month whose run was CLOSED in Payroll. HR needs to correct or migrate figures 
 
 ## Addendum, 5 December 2026 (board 02e2e6f6): combined display, scoped Revert, closed-run change log
 
+> Amended 17 December 2026 by [a payroll month is one record per company, period and cycle](2026-12-17-payroll-month-one-record.md)
+> (board 2c3ed4c6): the AIHR run and its imports are one Payroll Process row with one month view, imports no longer
+> close the pay period, Revert scopes down to the employee, and a whole-import Revert after a partial one reverts the
+> remainder instead of refusing.
+
 1. **Combined display.** Payroll Process lists the imported runs of one company, payroll period, pay cycle and imported
    cycle name as one "By Import" row ("N imports combined"), grouped in memory from the list's one read
    (`groupImportRows`). Employees and net pay are added from `payroll_history_effective_batch`, which counts an employee

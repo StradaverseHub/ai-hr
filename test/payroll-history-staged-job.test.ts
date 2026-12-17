@@ -212,8 +212,8 @@ it('holds the versioned workbook over a closed native payroll result until the c
 
   const syncReview=await previewPayrollHistoryRevert(sync.ctx,a.preview.attemptId),jobReview=await previewPayrollHistoryRevert(job.ctx,bv.preview.attemptId);
   expect(jobReview.count).toBe(syncReview.count);
-  await revertPayrollHistoryUpload(sync.ctx,a.preview.attemptId,syncReview.previewHash);
-  const revert=await requestPayrollHistoryRevert(job.ctx,bv.preview.attemptId,jobReview.previewHash);
+  await revertPayrollHistoryUpload(sync.ctx,a.preview.attemptId,syncReview.previewHash,{acknowledgeWarnings:true});
+  const revert=await requestPayrollHistoryRevert(job.ctx,bv.preview.attemptId,jobReview.previewHash,{acknowledgeWarnings:true});
   expect(await drain(revert.jobId)).toBe('completed');
   expect(await state(job,bv.preview.attemptId)).toEqual(await state(sync,a.preview.attemptId));
  },240000);
@@ -266,8 +266,8 @@ it('holds the versioned workbook over a closed native payroll result until the c
   const sync=await tenant(),job=await tenant();
   for(const t of [sync,job]){const v=await validated(t);await confirmPayrollHistoryUpload(t.ctx,v.input);const run=await createBatch(t.ctx,{companyId:t.b.companyId,payPeriod:`${year}-04`});await generatePayslips(t.ctx,{batchId:run.batchId});Object.assign(t,{attemptId:v.preview.attemptId});}
   const syncId=(sync as Tenant&{attemptId:string}).attemptId,jobId=(job as Tenant&{attemptId:string}).attemptId,beforeSync=await state(sync,syncId),beforeJob=await state(job,jobId),hash='0'.repeat(64);
-  const refusal=await revertPayrollHistoryUpload(sync.ctx,syncId,hash).then(()=>null,(error:Error)=>error.message);expect(refusal).toMatch(/removal preview.*unavailable or changed/);
-  await expect(requestPayrollHistoryRevert(job.ctx,jobId,hash)).rejects.toThrow(refusal??'Expected the reviewed-removal refusal');
+  const refusal=await revertPayrollHistoryUpload(sync.ctx,syncId,hash,{acknowledgeWarnings:true}).then(()=>null,(error:Error)=>error.message);expect(refusal).toMatch(/removal preview.*unavailable or changed/);
+  await expect(requestPayrollHistoryRevert(job.ctx,jobId,hash,{acknowledgeWarnings:true})).rejects.toThrow(refusal??'Expected the reviewed-removal refusal');
   expect(await state(sync,syncId)).toEqual(beforeSync);expect(await state(job,jobId)).toEqual(beforeJob);expect(await owner.client`select 1 from bulk_job where tenant_id=${job.b.tenantId}::uuid`).toHaveLength(0);
  },240000);
 
@@ -379,7 +379,7 @@ it('holds the versioned workbook over a closed native payroll result until the c
   const review=await previewPayrollHistoryRevert(t.ctx,v.preview.attemptId);
   process.env.PAYROLL_HISTORY_CHUNK_BUDGET_MS='1';
   try{
-   const revert=await requestPayrollHistoryRevert(t.ctx,v.preview.attemptId,review.previewHash);
+   const revert=await requestPayrollHistoryRevert(t.ctx,v.preview.attemptId,review.previewHash,{acknowledgeWarnings:true});
    for(let i=0;i<50;i++){await tick();const [r]=await owner.client<{n:number}[]>`select count(*)::int as n from app.payroll_history_staged_row where stage_id=${revert.jobId}::uuid`;if(r.n>=1)break;}
    // A later month is processed while the revert is staged: the restored basis would change what it was worked from.
    const run=await createBatch(t.ctx,{companyId:t.b.companyId,payPeriod:`${year}-04`});await generatePayslips(t.ctx,{batchId:run.batchId});

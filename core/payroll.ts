@@ -4,7 +4,7 @@ import {movementPayrollInvalidationDeferredTx} from './workforce-payroll-invalid
 import {employmentPaymentMethodOnSql} from './employment-payment-method';
 import {personnelGroupingReadinessTx} from './personnel-quality';
 import {pgErrorDetail} from '../lib/db-error';
-import {payrollEmploymentPredicate,payrollExclusionCoversPeriod,payrollExclusionCoversDay,payrollTenureCoversDay,outstandingPaymentPredicate,payrollCompensationEffectiveOn,payrollEmploymentEnd,payrollRunContextsTx,type PayrollEligibilityRun} from './payroll-employment-eligibility';
+import {payrollEmploymentPredicate,payrollImportedHistorySkippedTx,payrollExclusionCoversPeriod,payrollExclusionCoversDay,payrollTenureCoversDay,outstandingPaymentPredicate,payrollCompensationEffectiveOn,payrollEmploymentEnd,payrollRunContextsTx,type PayrollEligibilityRun} from './payroll-employment-eligibility';
 import {PayrollTaxBasisError} from '../lib/payroll-tax-basis';
 import type {ReprocessTaxEmployee,ReprocessTaxReadiness} from '../lib/payroll-reprocess-readiness';
 import {readPayrollComponentInputsTx,readPayrollIndividualLedgerTx,readPayrollAttendanceHoursTx} from './payroll-formula-inputs';
@@ -36,6 +36,7 @@ import {
   lockNativePayrollBatchPeriodTx, tryLockNativePayrollClosePeriodTx, PayrollPeriodOwnershipUnavailable, withRunPayPeriod,
 } from './payroll-period-lock';
 import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, assertOvertimeCashInsideTenureTx, readPayrollOvertimeCoverageTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
+import { overtimePostedQuantityDisplay } from './overtime-pattern-pay-item';
 import { releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
 import {readPcbExemptions, type PcbExemptionRow} from './pcb-exemptions';
 import { classifyNonCashBenefit, nonCashBenefitStream, NonCashBenefitConfigurationError, readPcbNonCash, totalNonCash, taxableNonCash, taxableNonCashByStream, versionedPcbNonCash, withNonCashStream, type NonCashEntry, type NonCashEaEntry } from '../localization/noncash-benefits';
@@ -877,7 +878,8 @@ export type PayrollSkipReason =
   | 'NO_TRANSACTION_FOR_CYCLE'
   | 'NO_ADDITIONAL_PAY_THIS_RUN'
   | 'NOTHING_PAYABLE_THIS_PERIOD'
-  | 'DEDUCTION_ONLY_THIS_PERIOD';
+  | 'DEDUCTION_ONLY_THIS_PERIOD'
+  | 'IMPORTED_HISTORY';
 
 /**
  * ADR-0033 — a worked day already banked as time-in-lieu contributes NO overtime. Cash XOR leave.
@@ -1627,7 +1629,7 @@ export async function completePayrollProcessingTx(tx: Tx, ctx: SessionContext, p
   const runSchedule = payrollScheduleFor(cutOffSchedule.defaultConfig, cutOffSchedule.companyCfg, batch.payPeriod);
   const perCycle = runFrequency !== 'monthly' && runSchedule.periods.length > 1;
   return completeFullGenerationTx(tx, ctx, {
-    batchId: p.batchId, companyId: batch.companyId, payPeriod: batch.payPeriod,
+    batchId: p.batchId, companyId: batch.companyId, payPeriod: batch.payPeriod, runType: batch.runType, payrollCycleId: batch.payrollCycleId,
     employmentIds: paid.map((r) => r.employmentId), totals,
     individualTxnPay: settingEnabled(ctx, 'payroll.individual_txn_pay_enabled'),
     postEmploymentIds: p.chunks.flatMap((c) => c.postEmploymentIds), postEmploymentTxnIds: p.chunks.flatMap((c) => c.postEmploymentTxnIds),
@@ -5923,8 +5925,11 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         .innerJoin(payrollBatch, eq(payrollBatch.id, payslip.batchId))
         // 016276b7 — a processing chunk reads only its own employees' earlier runs too (every use below is keyed by
         // employment), so one held employee's earlier-run source cannot fail every other chunk of the company.
+        // 2c3ed4c6 — a full generation as well: an employee an import already finalised for the month is not in `emps`,
+        // and their imported results are not this run's history, so they are never read here (a read of them in the
+        // month's mode would refuse the whole run). Same filter as the chunk, so both paths read the same rows.
         .where(and(eq(payrollBatch.companyId,batch.companyId),eq(payrollBatch.payPeriodId, batch.payPeriodId), lt(payrollBatch.runSeq, batch.runSeq),
-          subset || processing?.phase === 'employees' ? inArray(payslip.employmentId,empIds) : undefined));
+          inArray(payslip.employmentId,empIds)));
       for(const source of await taxBasisSourceRowsTx(tx,earlier.map(slip=>slip.id)))if(!taxOpeningPrefix.some(saved=>saved.id===source.id))taxOpeningPrefix.push(source);
       const correctedEarlier = await readEffectiveTaxBasesTx(tx, ctx, earlier.map(s => s.id),{includeImported:true,sameMonth:true,reprocess:reprocessTaxRead});
       for (const r of earlier) {
@@ -8424,7 +8429,10 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           }
         }
         for(const line of patternLines) { const amount = allocations.get(line.settlementId+':'+line.lineId) ?? 0;
-          if(amount>0) stampComponentLines.push({code:line.earningItemCode,name:line.earningItemName,amount,buckets:[{bucket:'ot',amount}],...line.treatment}); }
+          // c6abbfa9 — a line posted to a Formula ID item shows its posted quantity in the range's Convert Unit ("90 minutes"),
+          // only while the whole priced amount is paid (a policy cap never sits beside the whole quantity). Rate lines unchanged.
+          const posted = line.posted && amount === Number(line.amountMinorUnits)/100 ? { inputQuantity: { qty: overtimePostedQuantityDisplay(line.posted), unit: line.posted.unit } } : {};
+          if(amount>0) stampComponentLines.push({code:line.earningItemCode,name:line.earningItemName,amount,buckets:[{bucket:'ot',amount}],...line.treatment,...posted}); }
       }
       // Version 1 (byte for byte as before) unless an entry is Additional, then version 2 with every stream explicit.
       const nonCashSnapshot=versionedPcbNonCash({current:totalNonCash(cumulativeEntries),ownedCurrent:totalNonCash(ownedEntries),owned:nonCashOwned,cumulative:nonCashCumulative,before:nonCashBefore,
@@ -9651,7 +9659,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     }
 
     return completeFullGenerationTx(tx, ctx, { batchId: p.batchId, companyId: batch.companyId, payPeriod: batch.payPeriod,
-      employmentIds: emps.map((e) => e.employmentId), totals, individualTxnPay, postEmploymentIds: [...postEmploymentIds],
+      runType: batch.runType, payrollCycleId: batch.payrollCycleId, employmentIds: emps.map((e) => e.employmentId), totals, individualTxnPay, postEmploymentIds: [...postEmploymentIds],
       postEmploymentTxnIds: [...postEmploymentTxnIds], appliedLoanCentsByEmp, deductionClampsByEmp, skippedEmployees,
       runFrequency, runSchedule, perCycle });
 }
@@ -9659,7 +9667,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
 /** The full draft→processed generation's tail, after every payslip is written: run status and totals, the ledgers,
  * claims, events and the audit-loop capture. Shared by generatePayslipsTx and the processing job's finalize, which
  * hands it the same per-employee facts the payslip loop produced (in the run's order). */
-export type PayrollGenerationCompletion={batchId:string;companyId:string;payPeriod:string;employmentIds:string[];
+export type PayrollGenerationCompletion={batchId:string;companyId:string;payPeriod:string;
+ /** 2c3ed4c6 — the run's type and cycle, for the employees an import already finalised (named as skipped below). */
+ runType:string;payrollCycleId:string|null;employmentIds:string[];
  totals:{gross:number;net:number;epfEmployee:number;epfEmployer:number;socsoEmployee:number;socsoEmployer:number;eisEmployee:number;eisEmployer:number;pcb:number;hrdfEmployer:number;deductions:number;employerCost:number};
  individualTxnPay:boolean;postEmploymentIds:string[];postEmploymentTxnIds:string[];appliedLoanCentsByEmp:Map<string,number>;
  deductionClampsByEmp:Map<string,Record<string,number>>;skippedEmployees:SkippedEmployee[];
@@ -9775,6 +9785,14 @@ export async function completeFullGenerationTx(tx: Tx, ctx: SessionContext, run:
     });
   }
 
+  // 2c3ed4c6 — the employees an import already finalised for this month and cycle were never selected
+  // (payrollEmploymentPredicate leaves them out, so nobody is paid twice); they are named on the run's skipped list as
+  // "By Import – skipped". One set-based read for the whole run.
+  const alreadySkipped = new Set(run.skippedEmployees.map((e) => e.employmentId));
+  const importedSkipped: SkippedEmployee[] = (
+    await payrollImportedHistorySkippedTx(tx, { companyId: run.companyId, payPeriod: run.payPeriod, runType: run.runType, payrollCycleId: run.payrollCycleId, id: run.batchId }, run.individualTxnPay)
+  ).filter((e) => !alreadySkipped.has(e.employmentId)).map((e) => ({ ...e, reason: 'IMPORTED_HISTORY' as const }));
+  const skippedEmployees = importedSkipped.length ? [...run.skippedEmployees, ...importedSkipped] : run.skippedEmployees;
   await appendEvent(tx, {
     tenantId: ctx.tenantId,
     aggregateType: 'payroll-batch',
@@ -9787,10 +9805,10 @@ export async function completeFullGenerationTx(tx: Tx, ctx: SessionContext, run:
       // "why are there five payslips and forty-five employees" without the one-shot result payload.
       count: run.employmentIds.length,
       totalNet: run.totals.net,
-      ...(run.skippedEmployees.length > 0
+      ...(skippedEmployees.length > 0
         ? {
-            skippedCount: run.skippedEmployees.length,
-            skipped: run.skippedEmployees.map((s) => ({ employmentId: s.employmentId, reason: s.reason })),
+            skippedCount: skippedEmployees.length,
+            skipped: skippedEmployees.map((s) => ({ employmentId: s.employmentId, reason: s.reason })),
           }
         : {}),
       // 016276b7 — the employees held for income tax review, with the month and the tax reader's reason. The durable
@@ -9810,7 +9828,7 @@ export async function completeFullGenerationTx(tx: Tx, ctx: SessionContext, run:
   // r226 — `payslips` is the number of payslips WRITTEN (it always was; the skip is what made the
   // distinction visible), and `skipped` names everyone this run had nothing to pay. The subset-reprocess
   // branch returns its own shape above and never carries a skip: it recomputes existing payslips.
-  return { payslips: run.employmentIds.length, totalNet: run.totals.net, skipped: run.skippedEmployees, taxHeld: run.taxHeld ?? [] };
+  return { payslips: run.employmentIds.length, totalNet: run.totals.net, skipped: skippedEmployees, taxHeld: run.taxHeld ?? [] };
 }
 
 /** 1b0943d5 — the cross-batch segment coverage of a run with split months (see the call site in generatePayslipsTx).

@@ -50,6 +50,9 @@ const sections: CriteriaSection[] = buildOrgCriteriaSections(
     positions: [],
     costCenters: [],
     businessUnits: [],
+    // 16282297 — the entitlement screens pass the work locations, which is what offers the Location axis
+    // (`workLocationIds`); this fixture builds the editor those screens build.
+    locations: [],
     profileOptions: {
       division: [{ id: 'd1', category: 'division', value: 'PROJECT', label: 'Project Division', isActive: true }],
     } as never,

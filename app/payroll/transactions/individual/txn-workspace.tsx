@@ -12,11 +12,13 @@ import { formatMoney } from '@/lib/money';
 import { formatDate } from '@/lib/utils';
 import { isTransactionEffectiveDate } from '@/lib/transaction-effective-date';
 import { payFormulaInputIsKeyedQuantity } from '@/lib/pay-formula-input';
+import { TXN_UNITS } from '@/lib/payroll-transaction-units';
 import {
   createIndividualTxnAction,
   createIndividualTxnDayGridAction,
   deleteIndividualTxnAction,
   fetchBatchImpactAction,
+  fetchEmployeeDailyRateBasisAction,
   fetchEmployeeTxnPanelAction,
   fetchTxnDetailAction,
   previewTxnAmountAction,
@@ -81,9 +83,10 @@ const isPeriod = (v: string) => /^\d{4}-\d{2}$/.test(v);
 const KINDS = ['earning', 'deduction', 'overtime', 'unpaid', 'leave'] as const;
 type TxnKind = (typeof KINDS)[number];
 
-/** Client-side mirror of TXN_UNITS — the request's "Input Type (Value, Days, Hours, Minutes)". The ledger
- *  has no minutes unit, so the five it does have are offered rather than four it does not. */
-const UNITS = ['amount', 'qty', 'hours', 'days', 'units'] as const;
+/** The Input Types the ledger records (TXN_UNITS, lib/payroll-transaction-units.ts, dependency-free so this client
+ *  component reads the owner itself). 0f4f9b77 — Minutes is the last of them and is offered only on a pay item that
+ *  takes it (TxnPayItem.minutesAllowed); the other five are offered exactly as before. */
+const UNITS = TXN_UNITS;
 
 /** Map a Payroll Item Master kind onto one of the ledger kinds. 'allowance' ⇒ earning, 'deduction' ⇒
  *  deduction (the two payable one-off classes). */
@@ -116,6 +119,10 @@ type ItemOption = {
   readsCalendarDays: boolean;
   /** 7fbcc1e0 — see TxnPayItem.employeeDailyRate. */
   employeeDailyRate?: boolean;
+  /** 7fbcc1e0 (plan revision 2) — see TxnPayItem.profileDailyRate. */
+  profileDailyRate?: boolean;
+  /** 0f4f9b77 — see TxnPayItem.minutesAllowed. */
+  minutesAllowed?: boolean;
 };
 const componentIdOf = (value: string): string | null => (value.startsWith('c:') ? value.slice(2) : null);
 /** aac17dd0 — may the single form take a typed Amount on this item? A Formula Builder item always could. */
@@ -202,6 +209,16 @@ export type TxnPayItem = {
   /** 7fbcc1e0 — a per-day item priced at the EMPLOYEE's own daily rate (isEmployeeDailyRateRule, on the server). Only
    *  labels the item and explains the server's figure; optional so callers that predate it read as "no". */
   employeeDailyRate?: boolean;
+  /** 7fbcc1e0 (plan revision 2) — a pay item with no calculation of its own (no rule, or a fixed one;
+   *  payRuleUsesProfileDailyRate, on the server): a DAILY-PAID employee's Days on it are priced at their profile daily
+   *  rate. Tells the screen to ask whether the picked employee is paid by the day; the server decides the figure.
+   *  Optional so callers that predate it read as "no". */
+  profileDailyRate?: boolean;
+  /** 0f4f9b77 — may a one-off on this item be keyed in Minutes (payRuleAcceptsMinutes, on the server)? True for a Pay
+   *  Formula Builder item (the minutes are its formula's Input, as keyed) and an item whose amount is typed (the minutes
+   *  are kept as the record); false for an item priced per hour, per day or by its own formula, which keeps its unit.
+   *  Optional so callers that predate it read as "no". */
+  minutesAllowed?: boolean;
 };
 
 export type TxnCompany = { id: string; name: string; currency: string | null };
@@ -266,6 +283,9 @@ type FormState = {
   quantity: string;
   unit: string;
   notes: string;
+  /** 7fbcc1e0 (plan revision 2) — an EDIT of a row keyed Day by day (IndividualTxnDetail.entry): its preview reads a
+   *  daily-paid employee's profile rate on the row's own date, as the save does. Absent ⇒ Lump Sum. */
+  entry?: 'lump' | 'daily';
 };
 
 /**
@@ -368,6 +388,8 @@ export function TxnWorkspace({
         variesByDay: c.variesByDay,
         readsCalendarDays: c.readsCalendarDays === true,
         employeeDailyRate: c.employeeDailyRate === true,
+        profileDailyRate: c.profileDailyRate === true,
+        minutesAllowed: c.minutesAllowed === true,
       }));
     return master;
   }, [payItems, itemCompanyId]);
@@ -375,7 +397,8 @@ export function TxnWorkspace({
     // Existing componentless ledger rows can still be edited with their original kind.
     const legacy = KINDS.map((kind): ItemOption => ({
       value: `k:${kind}`, label: t(`kindLabel.${kind}`), kind, fromMaster: false,
-      derives: false, inputUnit: null, variesByDay: true, readsCalendarDays: false,
+      // 0f4f9b77 — a componentless row's amount is typed, so it may record Minutes like any other typed item.
+      derives: false, inputUnit: null, variesByDay: true, readsCalendarDays: false, minutesAllowed: true,
     }));
     return new Map([...itemOptions, ...legacy].map(option => [option.value, option]));
   }, [itemOptions, t]);
@@ -900,9 +923,45 @@ export function TxnWorkspace({
   const inlineFormula = pickedItem?.amountEntryAllowed===true && !formulaBuilder;
   /** The operator chose Amount on a formula item: the typed figure is paid and the formula is not used. */
   const amountMode = form != null && allowsAmountEntry(pickedItem) && form.unit==='amount';
-  const derives = !amountMode && (pickedItem?.derives === true || formulaBuilder);
+
+  // ── 7fbcc1e0 (plan revision 2) — is the picked employee PAID BY THE DAY this month? ──
+  /**
+   * Asked only for a pay item with no calculation of its own (TxnPayItem.profileDailyRate): for a daily-paid employee
+   * a Days entry on it is priced at their profile daily rate, so the screen must know before anything is keyed whether
+   * the Amount box is the operator's. The answer is the server's (the rate in force on the month's last day, and the
+   * working days the payroll already pays automatically), stored WITH its key like every read on this screen. Null ⇒
+   * not paid by the day then (or not known): the entry stays typed exactly as before. The save prices on the server
+   * regardless, so a stale or failed answer can change what is SHOWN, never what is stored.
+   */
+  const profileBasisKey =
+    pickedItem?.profileDailyRate === true && pickedItem.fromMaster && selected && isPeriod(formPeriod)
+      ? [selected.employmentId, selected.companyId, formPeriod].join('|')
+      : '';
+  const [profileBasisState, setProfileBasisState] = useState<{ key: string; basis: TxnDailyRateBasis | null }>({ key: '', basis: null });
+  useEffect(() => {
+    if (!profileBasisKey) return;
+    let live = true;
+    const [employmentId, companyId, payPeriod] = profileBasisKey.split('|');
+    fetchEmployeeDailyRateBasisAction({ employmentId: employmentId!, companyId: companyId!, payPeriod: payPeriod! })
+      .then((basis) => {
+        if (live) setProfileBasisState({ key: profileBasisKey, basis });
+      })
+      .catch(() => {
+        if (live) setProfileBasisState({ key: profileBasisKey, basis: null });
+      });
+    return () => {
+      live = false;
+    };
+  }, [profileBasisKey]);
+  const profileBasis = profileBasisKey !== '' && profileBasisState.key === profileBasisKey ? profileBasisState.basis : null;
+  /** The picked employee is paid by the day this month and the picked item has no calculation of its own. */
+  const profileDaily = profileBasis != null;
+  /** …and the entry is keyed in Days (the grid always is), so the server prices it: profile daily rate × days. */
+  const profileActive = profileDaily && (form != null ? form.unit === 'days' : daily != null);
+
+  const derives = !amountMode && (pickedItem?.derives === true || formulaBuilder || profileActive);
   /** The quantity this item's rule needs keyed, or null when it needs none (qty_rate carries its own). */
-  const requiredUnit: ItemInputUnit = derives ? pickedItem!.inputUnit : null;
+  const requiredUnit: ItemInputUnit = derives ? (profileActive ? 'days' : pickedItem!.inputUnit) : null;
   /** True once the operator has supplied that quantity — the point at which a figure can be asked for. */
   const quantityReady = formulaBuilder ? Number(form?.quantity)>0 : requiredUnit == null || (form?.unit === requiredUnit && Number(form?.quantity) > 0);
   /**
@@ -943,6 +1002,8 @@ export function TxnWorkspace({
           // 34062f81 — the Effective Date is part of the question (`calendar_days` is its month's length),
           // so changing it re-asks and a reply for the previous date can never paint over this one.
           dayEntryDate(form?.txnDate ?? ''),
+          // 7fbcc1e0 (plan revision 2) — the entry style decides the date a profile daily rate is read on.
+          form?.entry ?? 'lump',
           ...(formulaBuilder?[resolvedCycleId,resolvedBatchId]:[]),
         ].join('|')
       : '';
@@ -959,7 +1020,7 @@ export function TxnWorkspace({
   useEffect(() => {
     if (!derivedKey) return;
     let live = true;
-    const [componentId, employmentId, companyId, payPeriod, quantity, unit, txnDate,cycleId,batchId] = derivedKey.split('|');
+    const [componentId, employmentId, companyId, payPeriod, quantity, unit, txnDate, entry, cycleId, batchId] = derivedKey.split('|');
     previewTxnAmountAction({
       componentId: componentId!,
       employmentId: employmentId!,
@@ -968,6 +1029,7 @@ export function TxnWorkspace({
       quantity: quantity === '' ? null : Number(quantity),
       unit: unit === '' ? null : unit!,
       txnDate: txnDate ? txnDate : null,
+      ...(entry === 'daily' ? { entry: 'daily' as const } : {}),
       ...(formulaBuilder?{calculationMethod:'formula' as const,cycleId:cycleId||null,batchId:batchId||null}:{}),
     })
       .then((r) => {
@@ -1023,6 +1085,8 @@ export function TxnWorkspace({
   const [dailyDerived, setDailyDerived] = useState<{
     key: string;
     amounts: Record<string, string>;
+    /** 7fbcc1e0 (plan revision 2) — the profile daily rate each (date, quantity) line used, by the same key. */
+    rates?: Record<string, string>;
     zeroDivisor: string | null;
     error: string | null;
     /** 7fbcc1e0 — as derivedState's. */
@@ -1053,8 +1117,12 @@ export function TxnWorkspace({
         else if (!r.derived) setDailyDerived({ key: dailyDerivedKey, amounts: {}, zeroDivisor: null, error: null });
         else {
           const amounts: Record<string, string> = {};
-          for (const a of r.amounts) amounts[dayEntryKey(a)] = a.amount;
-          setDailyDerived({ key: dailyDerivedKey, amounts, zeroDivisor: r.zeroDivisor, error: null, dailyRate: r.dailyRate ?? null });
+          const rates: Record<string, string> = {};
+          for (const a of r.amounts) {
+            amounts[dayEntryKey(a)] = a.amount;
+            if (a.rate != null) rates[dayEntryKey(a)] = a.rate;
+          }
+          setDailyDerived({ key: dailyDerivedKey, amounts, rates, zeroDivisor: r.zeroDivisor, error: null, dailyRate: r.dailyRate ?? null });
         }
       })
       .catch(() => {
@@ -1145,7 +1213,8 @@ export function TxnWorkspace({
     if (o?.formulaBuilder) return 'qty';
     // aac17dd0 — an inline formula item opens on its own quantity (or None); Amount is the operator's explicit choice.
     if (o?.amountEntryAllowed) return o.inputUnit ?? '';
-    return o?.inputUnit ?? current;
+    // 0f4f9b77 — Minutes carried over from the previous item is dropped when the new item does not take it.
+    return o?.inputUnit ?? (current === 'minutes' && o?.minutesAllowed !== true ? '' : current);
   };
 
   const blankForm = (period: string): FormState => ({
@@ -1295,6 +1364,8 @@ export function TxnWorkspace({
           // aac17dd0 — a typed Amount saved on an inline formula item reopens as Amount, not the formula's quantity.
           :itemByValue.get(resolvedItem)?.amountEntryAllowed&&detail.calculationMethod==='amount'?'amount':unitFor(resolvedItem, detail.unit ?? ''),
         notes: detail.notes ?? '',
+        // 7fbcc1e0 (plan revision 2) — a Day by day line re-prices on its own date; a Duplicate is a new Lump Sum.
+        ...(mode === 'edit' && detail.entry === 'daily' ? { entry: 'daily' as const } : {}),
       });
     });
   };
@@ -1329,6 +1400,15 @@ export function TxnWorkspace({
     // refusal about a field they cannot reach; what they can be missing is the QUANTITY the rule reads.
     // The check itself survives — it just moves onto the derived figure, which is what actually gets
     // stored, and which the service asserts again authoritatively.
+    // 7fbcc1e0 (plan revision 2) — a daily-paid employee's Days on an item with no calculation of its own: the figure
+    // is the server's (profile daily rate × days), so what can be missing is the days, then the figure.
+    if (opt.profileDailyRate && profileDaily && f.unit === 'days') {
+      if (!(Number(f.quantity) > 0)) return 'quantityRequiredDays';
+      if (derivedError) return derivedError;
+      if (derivedAmount == null) return 'derivedAmountPending';
+      if (!(Number(derivedAmount) > 0)) return 'amountNotPositive';
+      return null;
+    }
     // aac17dd0 — Amount chosen on a formula item: the typed amount is the figure, checked below like any other.
     if (!(allowsAmountEntry(opt) && f.unit==='amount') && (opt.derives || opt.formulaBuilder)) {
       if(opt.formulaBuilder && !(Number(f.quantity)>0))return 'rowIncomplete';
@@ -2164,7 +2244,9 @@ export function TxnWorkspace({
                   <Field label={t('inputType')}>
                     <select
                       value={form.unit}
-                      disabled={!formulaBuilder && !inlineFormula && requiredUnit != null}
+                      // 7fbcc1e0 (plan revision 2) — on a daily-paid employee's item with no calculation of its own the
+                      // Input Type stays the operator's: Days is priced at the daily rate, any other type stays typed.
+                      disabled={!formulaBuilder && !inlineFormula && !profileActive && requiredUnit != null}
                       onChange={(e) => patchForm({ unit: e.target.value, amount: '', quantity: '' })}
                       className={inputCls}
                     >
@@ -2180,7 +2262,8 @@ export function TxnWorkspace({
                       ) : (
                         <>
                           {!formulaBuilder&&<option value="">{t('inputTypeNone')}</option>}
-                          {UNITS.map((u) => (
+                          {/* 0f4f9b77 — Minutes only where the item takes it; never on an item priced per hour or per day. */}
+                          {UNITS.filter((u) => u !== 'minutes' || pickedItem?.minutesAllowed === true).map((u) => (
                             <option key={u} value={u}>
                               {t(`unitLabel.${u}`)}
                             </option>
@@ -2189,7 +2272,8 @@ export function TxnWorkspace({
                       )}
                     </select>
                   </Field>
-                  {form.unit!=='amount'&&<Field label={requiredUnit ? t(`quantityLabel.${requiredUnit}` as never) : t('quantity')}>
+                  {/* 0f4f9b77 — a Minutes entry's box says Minutes, so the operator keys minutes, not hours. */}
+                  {form.unit!=='amount'&&<Field label={requiredUnit ? t(`quantityLabel.${requiredUnit}` as never) : form.unit === 'minutes' ? t('quantityLabel.minutes') : t('quantity')}>
                     <input
                       type="number"
                       step="0.01"
@@ -2229,13 +2313,26 @@ export function TxnWorkspace({
                 {/* Two different statements, and which one is true depends on the item picked: a plain
                     amount item is paid as typed; a calculating item is paid what its own rule produces. */}
                 <p className="text-xs text-muted-foreground">
-                  {derives ? t(requiredUnit ? `derivedAmountHint.${requiredUnit}` : 'derivedAmountHint.none') : amountMode ? t('amountManualFormulaHint') : t('amountIsFinalHint')}
+                  {profileActive && selected
+                    ? t('profileDailyRateHint', { employee: selected.name })
+                    : derives ? t(requiredUnit ? `derivedAmountHint.${requiredUnit}` : 'derivedAmountHint.none') : amountMode ? t('amountManualFormulaHint') : t('amountIsFinalHint')}
                 </p>
-                {/* 7fbcc1e0 — the employee's daily rate and the days payroll already pays automatically, beside the figure. */}
+                {/* 7fbcc1e0 — the employee's daily rate and the days payroll already pays automatically, beside the figure.
+                    Plan revision 2: also for a daily-paid employee on an item with no calculation of its own — shown as soon
+                    as the item is picked (the profile's rate), and with "Daily rate × days" once Days are priced. */}
                 {pickedItem?.employeeDailyRate && derivedDailyRate && selected && (
                   <EmployeeDailyRateBasis
                     basis={derivedDailyRate}
                     days={Number(form.quantity) > 0 ? Number(form.quantity) : null}
+                    employee={selected.name}
+                    rm={rm}
+                    perLine={false}
+                  />
+                )}
+                {!pickedItem?.employeeDailyRate && profileDaily && selected && (
+                  <EmployeeDailyRateBasis
+                    basis={(profileActive ? derivedDailyRate : null) ?? profileBasis!}
+                    days={profileActive && derivedAmount != null && Number(form.quantity) > 0 ? Number(form.quantity) : null}
                     employee={selected.name}
                     rm={rm}
                     perLine={false}
@@ -2433,6 +2530,8 @@ export function TxnWorkspace({
                         <th className="px-3 py-2 text-right font-medium">
                           {requiredUnit ? t(`quantityLabel.${requiredUnit}` as never) : t('quantity')}
                         </th>
+                        {/* 7fbcc1e0 (plan revision 2) — the daily rate each line's amount used (its own date's). */}
+                        {profileActive && <th className="px-3 py-2 text-right font-medium">{t('dayGridDailyRate')}</th>}
                         <th className="px-3 py-2 text-right font-medium">
                           {derives ? t('derivedAmountLabel') : t('colAmount')}
                         </th>
@@ -2475,6 +2574,11 @@ export function TxnWorkspace({
                                 className={`${inputCls} text-right`}
                               />
                             </td>
+                            {profileActive && (
+                              <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-muted-foreground" data-testid="txn-day-line-rate">
+                                {dailyDerivedPending ? '…' : (dailyDerivedCurrent?.rates?.[dayEntryKey(l)] ?? '—')}
+                              </td>
+                            )}
                             <td className="px-3 py-2">
                               <input
                                 type={derives ? 'text' : 'number'}
@@ -2536,6 +2640,7 @@ export function TxnWorkspace({
                           {dailyTotals?.quantity ??
                             /* No line carries a quantity — an item that needs none. */ '—'}
                         </td>
+                        {profileActive && <td className="px-3 py-2" />}
                         <td className="px-3 py-2 text-right tabular-nums">
                           {dailyTotals?.amount != null ? rm(dailyTotals.amount) : t('derivedAmountPending')}
                         </td>
@@ -2552,7 +2657,9 @@ export function TxnWorkspace({
                 </div>
 
                 <p className="text-xs text-muted-foreground">
-                  {derives
+                  {profileActive && selected
+                    ? t('profileDailyRateGridHint', { employee: selected.name })
+                    : derives
                     ? t(requiredUnit ? `derivedAmountHint.${requiredUnit}` : 'derivedAmountHint.none')
                     : t('amountIsFinalHint')}
                 </p>
@@ -2563,9 +2670,9 @@ export function TxnWorkspace({
                     that date is worth — but it is a surprise unless it is said. */}
                 {derives && <p className="text-xs text-muted-foreground">{t('dayGridRoundingHint')}</p>}
                 {/* 7fbcc1e0 — as on One total, with each line's own rate (the rate in force on that line's date). */}
-                {derives && pickedItem?.employeeDailyRate && dailyDerivedCurrent?.dailyRate && selected && (
+                {derives && (pickedItem?.employeeDailyRate || profileActive) && (dailyDerivedCurrent?.dailyRate ?? (profileActive ? profileBasis : null)) && selected && (
                   <EmployeeDailyRateBasis
-                    basis={dailyDerivedCurrent.dailyRate}
+                    basis={(dailyDerivedCurrent?.dailyRate ?? profileBasis)!}
                     days={dailyTotals?.quantity != null ? Number(dailyTotals.quantity) : null}
                     employee={selected.name}
                     rm={rm}

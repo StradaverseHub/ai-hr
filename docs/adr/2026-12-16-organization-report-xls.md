@@ -63,3 +63,40 @@ screens and was not changed.
 - The report's i18n keys live in `messages/*.json`, which is covered by the AI provider-data source manifest. The
   release coordinator regenerates the manifests and re-binds approvals under rule 19 of
   `docs/SCALE-AND-RELEASE-RULES.md`.
+
+## Revision 4 note: the preview's scroll box (17 December 2026)
+
+The reporter asked for the preview's sideways scrolling to be easy to see and use on every screen size (plan
+revision 4). Revision 3 put the table in an `overflow-x-auto` wrapper inside the window's vertically scrolling body, so
+the horizontal bar sat under up to 100 rows and the global thin, pale scrollbar rule (`app/globals.css`) applied. Only
+the preview changed. The columns, the rows, the `.xls` file and the audit record are unchanged.
+
+1. **One scroll box.** The table sits in one element that scrolls on both axes, with its height bounded by
+   `max(12rem, min(60dvh, 100dvh - 22rem))`. The `22rem` allows for the window's header, footer, filter line, caption and
+   toolbar, so the box's horizontal bar is in view without scrolling the window. The header cells are
+   `position: sticky; top: 0` with an opaque background. Company code and Legal name, which `ALWAYS_FIELDS` makes the
+   first two columns, are sticky on the left. The second column's offset is the first column's measured width. The table
+   uses separated borders so the pinned cells keep their own borders while they stick. Legal name wraps inside
+   `min(16rem, 40vw)` in the preview only, so on a phone the two pinned columns cannot cover the whole box.
+2. **A scoped, visible bar.** The `.report-scroll` class styles this box only. It reserves a stable gutter and draws a
+   12 px bar from theme tokens: a `--muted-foreground` handle (at least 3:1 against the window in Classic, Monolith and
+   Atelier, light and dark) on a grey track mixed from the same token. Chromium and WebKit draw it with
+   `::-webkit-scrollbar`, which also keeps it shown where macOS would overlay it. Chromium ignores those pseudo-elements
+   while `scrollbar-width` or `scrollbar-color` is set, so the class sets both to `auto` where the pseudo-elements are
+   supported. Firefox receives `scrollbar-color` and `scrollbar-width: auto` and stays overlay where its system asks for
+   overlay bars. The global rule is unchanged.
+3. **Buttons, counter and fades.** Scroll left and Scroll right move by 0.9 of the box width less the pinned columns'
+   width. Using the full box width (the build notes' figure) would skip columns that never came into view, most of a
+   view on a phone. They use `behavior: 'auto'` under `prefers-reduced-motion`, are disabled at the edges and control the
+   box (`aria-controls`). The press that reaches an edge moves focus to the box so a keyboard user does not lose it.
+   "Columns a–b of n" names the columns whose header cell crosses the part of the box the pinned columns do not cover
+   (starting at 1 while nothing is hidden to the left). A polite live region repeats it after scrolling settles. Edge
+   fades show where columns are hidden. All of it is arithmetic on layout, never on report data. The table is memoised,
+   so a scroll re-renders only the toolbar.
+4. **Accessibility and narrow screens.** The box is a focusable region (`tabIndex=0`) named "Report preview, n columns,
+   x of y rows". Arrow keys scroll it natively, and the global focus ring marks it. Below the two-column layout, a
+   successful preview started by Preview scrolls the preview section to the top of the window. A refresh after a tick
+   does not.
+
+Rendered checks (390–1440 px, light and dark, Chromium and WebKit) belong to staging acceptance. The DOM tests in
+`test/organization-report-scroll-c8fceddc.dom.test.tsx` pin the structure and arithmetic against stubbed layout.

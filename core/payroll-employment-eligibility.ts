@@ -2,7 +2,7 @@ import type {Tx} from '../db/client';
 /** Payroll eligibility is a payment fact, separate from continued employment.
  * These predicates never reactivate Personnel or widen database visibility. */
 import {and,or,sql,lte,isNull,eq,inArray,type SQL,type AnyColumn} from 'drizzle-orm';
-import {employment,compensation,payrollCycle} from '../db/schema';
+import {employment,compensation,payrollCycle,person} from '../db/schema';
 import {employedByCompanyDuring} from './employment-company';
 export type PayrollEligibilityRun={companyId:string;payPeriod:string;id?:string;batchId?:string;runType?:string;payrollCycleId?:string|null};
 /** 7da649d3 (owner decision 2026-11-25) — payroll's last day is the EMPLOYMENT END DATE: the earlier of the termination
@@ -90,7 +90,33 @@ export async function payrollDaysOutsideTenureTx(tx:Tx,days:readonly{employmentI
  * transaction widening) reads this one predicate, so they agree with no per-employee step. A partly excluded month
  * stays in the population and is paid for its remaining days (core/payroll.ts generatePayslipsTx). */
 export function payrollEmploymentPredicate(run:PayrollEligibilityRun,enabled:boolean):SQL{
- return and(payrollEmploymentBasePredicate(run,enabled),sql`not ${payrollExclusionCoversPeriod(run)}`)!;
+ return and(payrollEmploymentBasePredicate(run,enabled),sql`not ${payrollExclusionCoversPeriod(run)}`,sql`not ${payrollImportedHistoryCoversPeriod(run)}`)!;
+}
+/** 2c3ed4c6 — the pay cycles of THIS run that an imported month counts against, as a filter on the imported run's
+ * `payroll_cycle_id` (alias `hb`): the regular run pays every regular cycle of the company (collectableCycleIds), any
+ * other run only its own cycle; a non-regular run with no cycle of its own covers none. */
+export function payrollImportedHistoryCycleFilter(run:Pick<PayrollEligibilityRun,'companyId'|'runType'|'payrollCycleId'>):SQL{
+ if((run.runType??'regular')==='regular')return sql`hb.payroll_cycle_id in (select ihc.id from payroll_cycle ihc where ihc.company_id=${run.companyId}::uuid and ihc.run_type='regular')`;
+ return run.payrollCycleId?sql`hb.payroll_cycle_id=${run.payrollCycleId}::uuid`:sql`false`;
+}
+/** 2c3ed4c6 — an IMPORTED result already finalises this employee for the run's month and cycle: an effective payslip of a
+ * Payroll History import run (the payslip relation shows only effective results, so a reverted import no longer counts)
+ * whose record did not start from an AIHR payslip. An import that corrected an AIHR payslip (its record's first revision
+ * is that payslip, kind 'adopted') leaves the employee on the AIHR run exactly as before, so a reset and reprocess of that
+ * run still pays them and the correction stays the month's figures. One uncorrelated sub-select per run (hashed by the
+ * planner), so every consumer of payrollEmploymentPredicate stays one statement. */
+export function payrollImportedHistoryCoversPeriod(run:Pick<PayrollEligibilityRun,'companyId'|'payPeriod'|'runType'|'payrollCycleId'>):SQL{
+ return sql`(${employment.id} in (select hp.employment_id from payslip hp join payroll_batch hb on hb.id=hp.batch_id
+  where hb.company_id=${run.companyId}::uuid and hb.pay_period=${run.payPeriod} and hb.history_import_attempt_id is not null and ${payrollImportedHistoryCycleFilter(run)}
+   and not exists(select 1 from payroll_history_import_snapshot hs join payroll_history_import_revision hv on hv.record_id=hs.record_id and hv.kind='adopted' where hs.id=hp.id)))`;
+}
+/** 2c3ed4c6 — who an AIHR run leaves out because an import already finalised them (payrollImportedHistoryCoversPeriod):
+ * the rest of the run's population (employed in the month, not excluded), named for the run's skipped list. One
+ * statement, whatever the headcount. */
+export async function payrollImportedHistorySkippedTx(tx:Tx,run:PayrollEligibilityRun,enabled:boolean):Promise<{employmentId:string;name:string;employeeCode:string|null}[]>{
+ return tx.select({employmentId:employment.id,name:person.fullName,employeeCode:employment.employeeCode}).from(employment).innerJoin(person,eq(person.id,employment.personId))
+  .where(and(payrollEmploymentBasePredicate(run,enabled),sql`not ${payrollExclusionCoversPeriod(run)}`,payrollImportedHistoryCoversPeriod(run)))
+  .orderBy(person.fullName,employment.id);
 }
 /** A departed employee's reference pay record is the one at departure, never a later salary. */
 export function payrollCompensationEffectiveOn(period:string):SQL{

@@ -262,6 +262,17 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13090,version:'7',when:1795495009690,tag:'9690_employee_code_one_person',breakpoints:true},
  // 16 Dec 2026 (0fa3eb53 step 1) — movement_check may carry replaceHistory (one bulk_job_kind input_shape key, a one-row UPDATE).
  {idx:13400,version:'7',when:1795495010000,tag:'10000_movement_check_replace_history',breakpoints:true},
+ // 17 Dec 2026 (access sweep Part 1.2 follow-up, 10010) — the step's mode installs the administration checks' bodies; two owner policies restated as plain quals.
+ {idx:13410,version:'7',when:1795495010010,tag:'10010_access_admin_scope_mode_bodies',breakpoints:true},
+ // 17 Dec 2026 (2e1666ba rev 4) — leave types on "Company default" take the one cycle every company of their tenant uses (a set-based year_cycle_override backfill; mixed tenants untouched).
+ {idx:13420,version:'7',when:1795495010020,tag:'10020_leave_type_cycle_from_company',breakpoints:true},
+ // 17 Dec 2026 (board 030d6d8d, 10030) — leave_type.category (placed from role and name, NOT NULL, CHECK, an insert fill trigger). No company or tenant key.
+ {idx:13430,version:'7',when:1795495010030,tag:'10030_leave_type_category',breakpoints:true},
+ // 17 Dec 2026 (board 16282297, 10040) — entitlement_eligibility_rule.selection_mode (default 'criteria') and the new
+ // entitlement_eligibility_member table (tenant-keyed through its rule and employment; no company key).
+ {idx:13440,version:'7',when:1795495010040,tag:'10040_entitlement_selection_members',breakpoints:true},
+ // 17 Dec 2026 (board 3da1419c stage 1, 10100) — Individual import stage timing and Stop Import (nullable columns, a trigger, one definer).
+ {idx:13500,version:'7',when:1795495010100,tag:'10100_individual_import_stop_timing',breakpoints:true},
  // 17 Dec 2026 (board 8a648e1b, 10120) — Preview Recalculation Log read, employee search history part (two read-only definers) and a partial bulk_job index.
  {idx:13520,version:'7',when:1795495010120,tag:'10120_payroll_tax_basis_job_log',breakpoints:true},
 ];
@@ -386,13 +397,29 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     "  'organisation.names': null, // Board 0364a272: never a deployment flag; an absent row reads the default names.\n",
    ],
   };
+  // Board 0cb383b6 (owner decision, 17 December 2026, "Approve exceptions"): ONE approved line REPLACEMENT in the catalogue
+  // source, which no additive leaf can express. payroll.unlock_enabled moves from platform to tenant scope so group admins
+  // control it (ADR-0162, 17 December 2026 amendment). Exactly this frozen F8 line becomes exactly this line, nothing else;
+  // it is mapped back below before the byte comparison, so every other F8 byte of packs/catalog.ts stays pinned. This one
+  // pair is the whole exception, not a mechanism: any other changed catalogue byte still fails.
+  const unlockScopeLine={
+   frozen:"  { key: 'payroll.unlock_enabled', moduleCode: 'payroll', scope: 'platform', valueType: 'boolean', defaultValue: false, defaultOnInstall: false, customerVisible: true, description: 'Allow unlocking a closed payroll run back to processed. Reverses the statutory freeze; enabling is an audited platform action.', sortOrder: 20 },\n",
+   approved:"  { key: 'payroll.unlock_enabled', moduleCode: 'payroll', scope: 'tenant', valueType: 'boolean', defaultValue: false, defaultOnInstall: false, customerVisible: true, description: 'Allow unlocking a closed payroll run back to processed. Group admins control this tenant-wide setting; changes are audited.', sortOrder: 20 },\n",
+  };
   for(const [file,additions]of Object.entries(leafAdditions)){
    const archived=readFileSync(join(source,file),'utf8');let prepared=readFileSync(join(root,file),'utf8');
    for(const addition of additions){
     expect(archived.includes(addition),file+' leaf is absent from the frozen runtime').toBe(false);
     expect(prepared.split(addition)).toHaveLength(2);prepared=prepared.replace(addition,'');
    }
-   expect(withFrozenPostgresPatchHash(file,prepared,archived,root),file+' only the exact approved additive leaf differs').toBe(archived);
+   if(file==='packs/catalog.ts'){
+    expect(archived.split(unlockScopeLine.frozen),'F8 carries the frozen unlock line exactly once').toHaveLength(2);
+    expect(archived.includes(unlockScopeLine.approved),'the approved unlock line is absent from the frozen runtime').toBe(false);
+    expect(prepared.split(unlockScopeLine.approved),'the approved unlock line occurs exactly once').toHaveLength(2);
+    expect(prepared.includes(unlockScopeLine.frozen),'the frozen unlock line is replaced, not kept beside it').toBe(false);
+    prepared=prepared.replace(unlockScopeLine.approved,unlockScopeLine.frozen);
+   }
+   expect(withFrozenPostgresPatchHash(file,prepared,archived,root),file+' only the exact approved additive leaf (and, for the catalogue, the one approved unlock line) differs').toBe(archived);
   }
   symlinkSync(realpathSync(join(root,'node_modules')),join(source,'node_modules'),'dir');
   const currentJournal=JSON.parse(readFileSync(join(root,'db/migrations/meta/_journal.json'),'utf8')) as Journal;
@@ -655,6 +682,21 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
      const before=byKind(original.rows),after=byKind(retained[table].rows);
      expect(before.size,table+' has one row per kind').toBe(original.rows.length);expect(before.has('movement_check'),table+' has the movement_check kind').toBe(true);
      for(const [kind,row]of before)expect(after.get(kind),table+' keeps '+kind).toEqual(kind==='movement_check'?{...row,input_shape:{...row.input_shape,replaceHistory:'boolean?'}}:row);
+     continue;
+    }
+    // 10020 (2e1666ba rev 4) is a set-based UPDATE: a leave type with no cycle of its own (year_cycle_override NULL) gets
+    // the cycle every company of its tenant uses, c2c for calendar and a2a for anniversary; a tenant with mixed cycles or
+    // no company keeps NULL. The 0925/9500 trigger moves rule_version on each such row. Every original row is still
+    // there, the expected cycle is derived here from the original company rows, and nothing else in any row changes.
+    if(table==='public.leave_type'){
+     type TypeRow={id:string;tenant_id:string;year_cycle_override?:string|null;rule_version?:number};
+     const cycles=new Map<string,Set<string>>();
+     for(const row of combinedRows['public.company'].rows){const value=JSON.parse(row) as {tenant_id:string;leave_cycle:string};cycles.set(value.tenant_id,(cycles.get(value.tenant_id)??new Set<string>()).add(value.leave_cycle));}
+     const backfill=(row:TypeRow)=>{if(!('year_cycle_override' in row)||row.year_cycle_override!==null)return null;const one=cycles.get(row.tenant_id);if(one?.size!==1)return null;const cycle=[...one][0];return cycle==='calendar'?'c2c':cycle==='anniversary'?'a2a':null;};
+     const byId=(rows:string[])=>new Map(rows.map(row=>{const value=JSON.parse(row) as TypeRow;return [value.id,value] as const;}));
+     const before=byId(original.rows),after=byId(retained[table].rows);
+     expect(before.size,table+' has one row per id').toBe(original.rows.length);expect(after.size,table+' keeps every leave type').toBe(before.size);
+     for(const [id,row]of before){const to=backfill(row);expect(after.get(id),table+' keeps '+id).toEqual(to===null?row:{...row,year_cycle_override:to,...('rule_version' in row?{rule_version:Number(row.rule_version)+1}:{})});}
      continue;
     }
     const counts=new Map<string,number>();for(const row of retained[table].rows)counts.set(row,(counts.get(row)??0)+1);

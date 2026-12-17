@@ -194,7 +194,7 @@ describe('stored payroll history barrier (7490)',()=>{
   await bothModes(h,'released');
   // Revert the staged attempt: the March records it replaced return to their earlier snapshots.
   const revert=await previewPayrollHistoryRevert(h.ctx,stagedAttempt);
-  await revertPayrollHistoryUpload(h.ctx,stagedAttempt,revert.previewHash);
+  await revertPayrollHistoryUpload(h.ctx,stagedAttempt,revert.previewHash,{acknowledgeWarnings:true});
   await expectConsistent(h,'reverted');
   await bothModes(h,'reverted');
   // The every-user comparison of the piece agrees too.

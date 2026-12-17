@@ -663,6 +663,7 @@ async function resolveEligibilityRuleScopes(tx: Tx, lineageIds?: string[]): Prom
       lineageId: entitlementEligibilityRule.lineageId,
       name: entitlementEligibilityRule.name,
       criteria: entitlementEligibilityRule.criteria,
+      selectionMode: entitlementEligibilityRule.selectionMode,
     })
     .from(entitlementEligibilityRule)
     .where(and(...conds))
@@ -697,6 +698,9 @@ async function resolveEligibilityRuleScopes(tx: Tx, lineageIds?: string[]): Prom
       return out;
     };
 
+    // 16282297 — a NAMED table lists people, and the rule matrix has no "these people" scope: its companies
+    // alone would widen the assignment to everyone in them. Refused, the safe direction, like an unassignable axis.
+    if (r.selectionMode === 'named') return refuse('chooses its employees by name, which an approval template cannot express.');
     const unexpressible = narrowedOrgCriteriaAxes(criteria).filter((a) => !ASSIGNABLE_ELIGIBILITY_AXES.has(a));
     if (unexpressible.length) {
       return refuse(

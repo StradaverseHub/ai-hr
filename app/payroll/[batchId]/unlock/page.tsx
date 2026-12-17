@@ -62,6 +62,11 @@ export default async function UnlockPayrollPage({
     { label: t('summaryPeriod'), value: month },
     { label: t('summaryCycle'), value: cycle },
     { label: t('closeSummaryPayslips'), value: String(preview.payslipCount) },
+    // 0cb383b6 — the status change, in the Payroll Process list's own status words. Copy only: the summary renders
+    // only past the refusal below, which admits a Closed native run alone, and unlockClosedBatch sets it to processed.
+    // Employees the change log marks are stated beneath (unlockScreenMarked); the list then reads them Reprocess Required.
+    { label: t('unlockSummaryCurrentStatus'), value: tl('status.closed') },
+    { label: t('unlockSummaryNewStatus'), value: tl('status.processed') },
   ];
 
   const header = (
@@ -99,7 +104,7 @@ export default async function UnlockPayrollPage({
       <ErrorBanner message={sp.error} />
 
       <Card className="px-4 py-3">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {summary.map((f) => (
             <div key={f.label}>
               <div className="text-[0.65rem] font-semibold uppercase tracking-wide text-muted-foreground">{f.label}</div>
