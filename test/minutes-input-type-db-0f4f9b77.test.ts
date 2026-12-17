@@ -155,12 +155,16 @@ describe('0f4f9b77 — the Excel import', () => {
       monthly('MIN_FB', 'minutes', '30', '', '2026-05-11'),
       monthly('MIN_FB', 'minutes', '30', '', '2026-05-12'),
     ]);
-    expect(input.preview.rows.map((r) => [r.rowNum, r.ok, r.reason, r.inputType, r.amount])).toEqual([
-      [2, true, '', 'minutes', '15.00'],
-      [3, true, '', 'minutes', '40.00'],
-      [4, true, '', 'minutes', '5.00'],
-      [5, true, '', 'minutes', '5.00'],
+    expect(input.preview.rows.map((r) => [r.rowNum, r.ok, r.reason, r.amount])).toEqual([
+      [2, true, '', '15.00'],
+      [3, true, '', '40.00'],
+      [4, true, '', '5.00'],
+      [5, true, '', '5.00'],
     ]);
+    // A Formula Builder row names its Input Type and the formula's Input (the minutes, as keyed). A typed-amount row
+    // carries no input method, exactly as an Hours row on it always has; its result row shows the uploaded cell.
+    expect([0, 2, 3].map((i) => [input.preview.rows[i].inputType, input.preview.rows[i].inputValue, input.preview.rows[i].calculationMethod]))
+      .toEqual([['minutes', 90, 'formula'], ['minutes', 30, 'formula'], ['minutes', 30, 'formula']]);
     expect((await confirm(input.id)).written).toBe(4);
     const rows = (await ledger()).map((r) => [r.componentId === fbId ? 'MIN_FB' : 'MIN_TYPED', r.txnDate, r.quantity, r.unit, r.amount]);
     expect(rows.sort()).toEqual([
@@ -186,7 +190,7 @@ describe('0f4f9b77 — the Excel import', () => {
     ]);
     expect(input.preview.rows[1].detail).toEqual({ row: 3, code: 'OTIN', value: 'minutes' });
     // Hours on the per-hour item is unchanged: 2 × 12.00.
-    expect(input.preview.rows[3]).toMatchObject({ amount: '24.00', inputType: 'hours' });
+    expect(input.preview.rows[3]).toMatchObject({ ok: true, amount: '24.00' });
     const failures = await listIndividualImportFailures(ctx, input.id, [base.companyId]);
     // What the error log's Input Type column prints (the route reads row.inputType, else the uploaded cell).
     expect(failures.map(({ row, record }) => [row.rowNum, row.inputType ?? record?.__input_unit])).toEqual([[2, 'minutes'], [3, 'minutes'], [4, 'mins']]);
