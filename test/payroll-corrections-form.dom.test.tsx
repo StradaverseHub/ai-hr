@@ -102,7 +102,7 @@ describe('payroll correction settings form', () => {
   it('rejects malformed or duplicate switch values without writing', async () => {
     for (const field of ['resetEnabled', 'unlockEnabled']) {
       for (const values of [['true'], ['on', 'on'], ['off']]) {
-        expect(await savePayrollCorrections({}, post(values.map(value => [field, value])))).toEqual({ error: 'invalid' });
+        expect(await savePayrollCorrections({}, post(values.map((value): [string, string] => [field, value])))).toEqual({ error: 'invalid' });
       }
     }
     expect(mocks.save).not.toHaveBeenCalled();
