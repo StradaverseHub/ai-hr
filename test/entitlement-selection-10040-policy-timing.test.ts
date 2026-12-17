@@ -189,7 +189,7 @@ describe('10040 entitlement_eligibility_member rules at group scale (71 companie
  },600_000);
 
  it('the overlap check finds exactly the named employees, never the default table, in one statement',async()=>{
-  const OVERLAP=/with sel\(employment_id, lineage_id, leave_type_id\)/i;
+  const OVERLAP=/sel\(employment_id, lineage_id, leave_type_id\) as \(/i;
   let groupCount=0;
   for(const [label,ctx] of personas()){
    const observed=await observeStatements(()=>checkEntitlementTableOverlap(ctx,{leaveTypeIds:[leaveTypeId],asOf:TODAY}));

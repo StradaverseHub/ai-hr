@@ -34,7 +34,10 @@ tables of the same leave type to be shown and refused, never decided quietly.
    never a selection and never a conflict. Saving a selection, and the Entitlement tab's Save, run it inside the saving
    transaction and refuse with `OverlappingEntitlementSelectionError`, naming the employees and the tables. Nothing
    moves anybody between tables; HR decides. This supersedes silent most-specific-wins for new writes; the ranking
-   stays as the runtime fallback for configurations made before this.
+   stays as the runtime fallback for configurations made before this. The check, and each table's View list, read the
+   active employments of the companies the administrator may view on the directory, once per statement (the panel's
+   own scope). Employment's row security asks per-row authority functions of rows outside those companies, which cost
+   a one-company administrator 2.6 s on the 5,000-employment fixture when the check read employment once per branch.
 5. **Drift is reported.** Leave configuration health gains `employees_in_several_tables` (warning), from the same check
    as at today, measured by the Entitlement tables loader.
 6. **The Location axis returns as `workLocationIds`** (`assignment.location_id`, as at the date), because the panel
