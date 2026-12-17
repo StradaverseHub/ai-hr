@@ -26,7 +26,9 @@ export type MovementImportPlan=ImportPlanBase&{kind:'movement';inputHash:string;
   /** Board d3ba1e9f — the employee's refused rows as issue codes, for the Error Log in the viewer's language (additive). */
   checked?:MovementProblemRow[];
   /** Board 0fa3eb53 step 1 — a replace check's employee: the closed payroll months its removal or hire correction reaches. */
-  replaceClosedPayrollPeriods?:string[]}[];
+  replaceClosedPayrollPeriods?:string[];
+  /** Board 3d0e6c77 — an ordinary check's employee whose Hired row corrects the hire across closed payroll: those months. */
+  hireClosedPayrollPeriods?:string[]}[];
  /** Board 0fa3eb53 step 1 — sealed only from a check that itself removed each employee's existing events first (its
   *  preview says so). The commit replaces only when this is true; it is covered by the preview hash. */
  replaceHistory?:true;
@@ -55,7 +57,8 @@ export async function recordMovementPreview(ctx:SessionContext,input:{name:strin
  const describe=(errors:readonly string[])=>movementImportIssueText(errors,input.resolve);
  const replace=preview.replaceHistory===true;
  const employees=preview.employees.map(e=>{const errors=e.rows.flatMap(r=>r.errors);return{key:movementEmployeeKey(e),employeeCode:e.employeeCode,companyId:e.companyId??null,name:e.name,rows:e.rows.map(r=>r.row),valid:!!e.fingerprint&&e.rows.every(r=>r.status==='valid'),errors:errors.length?[describe(errors)]:[],...(errors.length?{checked:movementRecordedProblemRows(e.rows)}:{}),
-  ...(replace&&e.replace?.closedPayrollPeriods.length?{replaceClosedPayrollPeriods:[...e.replace.closedPayrollPeriods]}:{})};});
+  ...(replace&&e.replace?.closedPayrollPeriods.length?{replaceClosedPayrollPeriods:[...e.replace.closedPayrollPeriods]}:{}),
+  ...(()=>{if(replace)return{};const periods=[...new Set(e.rows.filter(r=>r.eventType==='hired').flatMap(r=>r.closedPayrollPeriods??[]))].sort();return periods.length?{hireClosedPayrollPeriods:periods}:{};})()};});
  const movements=preview.employees.reduce((n,e)=>n+e.rows.length,0),valid=employees.filter(e=>e.valid).reduce((n,e)=>n+e.rows.length,0);
  const plan=sealImportPlan<MovementImportPlan>({version:1,kind:'movement',inputHash:preview.inputHash,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash,fingerprints:Object.fromEntries(preview.employees.filter(e=>e.fingerprint).map(e=>[movementEmployeeKey(e),e.fingerprint!])),employees,
   counts:{total:movements,valid,invalid:movements-valid},issues:source.fileErrors.map(code=>({rowNum:1,reason:describe([code])})),...(source.fileErrors.length?{fileErrors:[...source.fileErrors]}:{}),...(replace?{replaceHistory:true as const}:{}),previewHash:''});
@@ -105,7 +108,11 @@ export async function movementAttemptSource(ctx:SessionContext,held:HeldMovement
  * employee's removal or hire correction reaches closed payroll (closed payslips stay as issued). Nothing for any other
  * attempt. */
 export function movementReplaceConfirmation(plan:MovementImportPlan,selected:MovementImportPlan['employees'],input:Pick<MovementConfirmInput,'confirmReplace'|'acknowledgeClosedPayroll'>){
- if(plan.replaceHistory!==true)return;
+ // Board 3d0e6c77 — an ordinary import's Hired row that corrects the hire across closed payroll needs the same box.
+ if(plan.replaceHistory!==true){
+  if(selected.some(e=>e.hireClosedPayrollPeriods?.length)&&input.acknowledgeClosedPayroll!==true)throw new ImportHistoryError('Confirm that closed payroll stays as issued before correcting the hire.');
+  return;
+ }
  if(input.confirmReplace?.trim()!==MOVEMENT_REPLACE_CONFIRMATION)throw new ImportHistoryError('Type REPLACE to confirm removing the existing Movement events.');
  if(selected.some(e=>e.replaceClosedPayrollPeriods?.length)&&input.acknowledgeClosedPayroll!==true)throw new ImportHistoryError('Confirm that closed payroll stays as issued before removing these Movement events.');
 }

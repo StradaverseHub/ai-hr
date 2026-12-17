@@ -147,6 +147,24 @@ describe('Movement template Reference size',()=>{
   expect(picked.some(r=>r.includes(companyCode(10)))).toBe(false);
  },60_000);
 
+ // Board 3d0e6c77 — the production shape as the one-row-per-event template (version 6, the screen's default now): it
+ // downloads bounded in every shipped language and reads a row back as one event.
+ it('downloads the production-shape Movement events template (version 6) in every language, bounded, and reads one row as one event',async()=>{
+  const companies=tenantShape(PRODUCTION);
+  for(const bundle of [en,ms,ta,th,vi_,zh]){
+   const bytes=await buildMovementWorkbook({tenantId:tenant,types,companies,resolve:messages(bundle),version:6});
+   const wb=XLSX.read(bytes,{type:'buffer'}),reference=XLSX.utils.sheet_to_json<string[]>(wb.Sheets.Reference,{header:1,defval:''});
+   expect(JSON.parse(String(wb.Sheets._meta.A1.v)).version).toBe(6);
+   expect(reference.length).toBeLessThan(MOVEMENT_WORKBOOK_SHEET_ROWS.Reference/10);
+   expect(new Set(JSON.parse(String(wb.Sheets._meta.A1.v)).captions).size).toBe(43);
+  }
+  const bytes=await buildMovementWorkbook({tenantId:tenant,types,companies,resolve:fallback,version:6});
+  const row=Array.from({length:43},()=>'');row[0]='E1001';row[2]='01-Jan-2027';row[3]='Promotion';row[7]='P00001';row[42]='Promoted to analyst';
+  const one=await source(await fill(bytes,[row]));
+  expect(one.fileErrors).toEqual([]);expect(one.records).toHaveLength(1);
+  expect(one.records[0]).toMatchObject({row:2,companyFromEmployee:true,wide:true,employeeCode:'E1001',errors:[],cells:{kind:'promotion',effectiveDate:'01-Jan-2027',positionId:'P00001',remarks:'Promoted to analyst'}});
+ },120_000);
+
  it('builds and reads back the four-times template inside the archive, cell and byte budgets',async()=>{
   const bytes=await buildMovementWorkbook({tenantId:tenant,types,companies:tenantShape(FOUR_TIMES),resolve:fallback});
   expect(await source(bytes)).toEqual({records:[],fileErrors:['no_movement_entries']});

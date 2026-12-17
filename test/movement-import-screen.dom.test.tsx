@@ -111,7 +111,8 @@ describe('New events template and Payroll effect (0fa3eb53)',()=>{
   // Only the Movement form's download requests count (the workbench may read other things).
   const downloads=()=>mocks.fetch.mock.calls.filter(([url,init])=>url==='/admin/personnel/import/movement'&&(init?.body as FormData|undefined)?.get('operation')==='download').map(([,init])=>init.body as FormData);
   mount(true);
-  expect(screen.getByRole('radio',{name:new RegExp('^'+m.sheet.templateNew)})).toBeChecked();
+  // Board 3d0e6c77 — the default download is now Movement events (one row per event).
+  expect(screen.getByRole('radio',{name:new RegExp('^'+m.sheet.templateEvents.replace(/[()]/g,'\\$&'))})).toBeChecked();
   fireEvent.click(screen.getByRole('button',{name:'Download template'}));
   await waitFor(()=>expect(downloads()).toHaveLength(1));
   const [first]=downloads();expect(first.get('template')).toBe('new');expect(first.getAll('companyIds')).toEqual(['a']);
