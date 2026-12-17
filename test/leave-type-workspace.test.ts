@@ -142,14 +142,14 @@ describe('8cc268c4 · Add New Leave opens the pop-up (no right-pane swap)', () =
     expect(saveIdx).toBeGreaterThan(cancelIdx);
   });
 
-  it('save selects the new type: the action redirects to the Entitlements tab with #type-<new id>', () => {
-    // createLeaveTypeAction captures the created row and lands back on the workspace carrying the
-    // 097de541 deep-link anchor…
+  it('save continues into the new type\'s set-up; the workspace still selects a type named by #type-<id>', () => {
+    // createLeaveTypeAction captures the created row and (16282297 phase B) continues into that type's three-step
+    // set-up, whose Complete lands back on the workspace carrying the 097de541 deep-link anchor…
     const actionIdx = actionsSrc.indexOf('export async function createLeaveTypeAction');
     expect(actionIdx).toBeGreaterThan(-1);
     const actionSlice = actionsSrc.slice(actionIdx, actionsSrc.indexOf('\n}\n', actionIdx));
     expect(actionSlice).toContain('created = await createLeaveType(');
-    expect(actionSlice).toContain('redirect(`${ENTITLEMENTS}#type-${created.id}`)');
+    expect(actionSlice).toContain("redirect(leaveTypeSetupHref(created.id, 'basic'))");
     expect(actionSlice).toContain('fail(ENTITLEMENTS, e)');
     // …and the workspace's hash effect both selects the targeted type AND dismisses the add dialog.
     expect(workspaceSrc).toMatch(/setSelected\(m\[1\]\);\s*setAddOpen\(false\);/);

@@ -479,6 +479,9 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13420,version:'7',when:1795495010020,tag:'10020_leave_type_cycle_from_company',breakpoints:true},
  // 17 Dec 2026 (board 030d6d8d, 10030) — leave_type.category (placed from role and name, NOT NULL, CHECK, an insert fill trigger). No company or tenant key.
  {idx:13430,version:'7',when:1795495010030,tag:'10030_leave_type_category',breakpoints:true},
+ // 17 Dec 2026 (board 16282297, 10040) — entitlement_eligibility_rule.selection_mode and the new
+ // entitlement_eligibility_member table (tenant-keyed through its rule and employment). No company key.
+ {idx:13440,version:'7',when:1795495010040,tag:'10040_entitlement_selection_members',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3509,6 +3512,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // no grant, read and moved only in the owner's own session.
    'app.ai_agent_run_goal':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
    'app.ai_agent_run_expiry_sweep':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 10040 (16282297): a named selection's employees, per rule version; row security on, not forced (as its rule's
+   // table), and the application reads and writes it under the four policies registered below.
+   'entitlement_eligibility_member':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -3838,6 +3844,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'teras_outcome_followup',name:'teras_outcome_followup_not_acting',restrictive:true,cmd:'INSERT',role:'ai_hr_app',using:null,check:'NOT (SELECT app.ai_agent_acting_present())'},
    {table:'teras_learning_signal',name:'teras_learning_signal_not_acting',restrictive:true,cmd:'INSERT',role:'ai_hr_app',using:null,check:'NOT (SELECT app.ai_agent_acting_present())'},
    {table:'teras_task_memory',name:'teras_task_memory_not_acting',restrictive:true,cmd:'ALL',role:'ai_hr_app',using:'NOT (SELECT app.ai_agent_acting_present())',check:'NOT (SELECT app.ai_agent_acting_present())'},
+   // 10040 (16282297): the tenant reads a named selection's employees; an administrator writes them (the rule's own
+   // company-scoped write policy, 0409, governs which selections). Each function runs once per statement.
+   {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_read',cmd:'SELECT',role:'public',using:'tenant_id = (SELECT app.current_tenant_id())',check:null},
+   {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
+   {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_update',cmd:'UPDATE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
+   {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_delete',cmd:'DELETE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:null},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

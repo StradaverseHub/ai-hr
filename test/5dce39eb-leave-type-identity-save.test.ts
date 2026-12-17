@@ -255,7 +255,8 @@ describe('5dce39eb · the Add Leave Type dialog without its Leave Unit field', (
       .from(schema.leaveType)
       .where(and(eq(schema.leaveType.tenantId, b.tenantId), eq(schema.leaveType.code, c)));
     expect(created, 'the type was created').toBeTruthy();
-    expect(to).toContain(`#type-${created.id}`);
+    // 16282297 phase B: the new type continues into its set-up, on Basic Leave Info.
+    expect(to).toContain(`/admin/leave-config/types?setup=${created.id}&step=basic`);
     expect(created.leaveUnit).toBe('day');
     expect(created.paid).toBe(true);
     expect(created.category).toBe('special_event');

@@ -7,6 +7,7 @@ import { listLeaveTypes, listCompanies, listDepartments, listJobGrades, listEmpl
 import { listBusinessUnits, listCostCenters, listPositions } from '@/core/admin';
 import { listAllProfileOptions } from '@/core/profile-options';
 import { buildOrgCriteriaSections } from '@/core/org-criteria-form';
+import { listLocationChoices } from '@/core/location';
 import { listLeaveGenerationRuns } from '@/packs/leave/service';
 import { Card, ErrorBanner, PageHeader, SectionHeader } from '@/components/ui';
 import { GenerateForm } from '@/components/leave/generate-form';
@@ -119,8 +120,11 @@ export default async function LeaveConfigGeneratePage({
       listEmployees(s, companyIds),
     ]);
 
+  // 16282297 — the work locations for the Location axis (`workLocationIds`), read on its own so the array
+  // destructure above keeps its positions.
+  const locations = await listLocationChoices(s);
   const criteriaSections = buildOrgCriteriaSections(
-    { companies, departments, grades, positions, costCenters, businessUnits, profileOptions },
+    { companies, departments, grades, positions, costCenters, businessUnits, locations, profileOptions },
     { crit: tCrit, org: tOrg, employmentType: tEmploymentType },
   );
 
