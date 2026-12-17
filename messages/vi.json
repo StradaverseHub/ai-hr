@@ -15717,7 +15717,7 @@
       "selectedCount": "Đã chọn {count} người",
       "colEmployee": "Nhân viên",
       "colEmployeeId": "Mã nhân viên",
-      "colCompany": "Công ty",
+      "colCompany": "[[legalEntity.one]]",
       "tickRow": "Đưa {name} vào",
       "noMatches": "Không có nhân viên nào khớp.",
       "loadMore": "Hiển thị thêm",
@@ -15755,7 +15755,7 @@
       "editSelection": "Sửa lựa chọn: {table}",
       "overlapRefused": "Chưa lưu: {count} nhân viên sẽ thuộc nhiều hơn một bảng của loại nghỉ phép này ({names}). Hãy thay đổi lựa chọn để mỗi người chỉ thuộc một bảng.",
       "errorEmptyNamed": "Hãy đánh dấu ít nhất một nhân viên, hoặc chọn Tất cả những người khớp với các bộ lọc này.",
-      "errorOutOfScope": "Bảng này có nhân viên ở các công ty bạn không quản lý, nên chỉ quản trị viên của các công ty đó mới có thể thay đổi.",
+      "errorOutOfScope": "Bảng này có nhân viên ở các [[legalEntity.otherLower]] bạn không quản lý, nên chỉ quản trị viên của các [[legalEntity.otherLower]] đó mới có thể thay đổi.",
       "errorTableMissing": "Bảng định mức phép đó không còn tồn tại.",
       "errorInvalid": "Không thể đọc lựa chọn đó. Hãy tải lại trang và thử lại.",
       "codeTaken": "Mã {code} đã được {name} sử dụng. Hãy chọn mã khác."
