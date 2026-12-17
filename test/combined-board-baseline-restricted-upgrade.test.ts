@@ -262,6 +262,9 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13090,version:'7',when:1795495009690,tag:'9690_employee_code_one_person',breakpoints:true},
  // 16 Dec 2026 (0fa3eb53 step 1) — movement_check may carry replaceHistory (one bulk_job_kind input_shape key, a one-row UPDATE).
  {idx:13400,version:'7',when:1795495010000,tag:'10000_movement_check_replace_history',breakpoints:true},
+ // 17 Dec 2026 (board 16282297, 10040) — entitlement_eligibility_rule.selection_mode (default 'criteria') and the new
+ // entitlement_eligibility_member table (tenant-keyed through its rule and employment; no company key).
+ {idx:13440,version:'7',when:1795495010040,tag:'10040_entitlement_selection_members',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

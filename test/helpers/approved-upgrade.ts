@@ -719,6 +719,10 @@ export const APPROVED_UPGRADE_TAIL=[
  // 16 Dec 2026 (0fa3eb53 step 1) — the first five-digit migration: the movement_check job may carry replaceHistory
  // ("Remove all existing Movement events before import"), one bulk_job_kind input_shape key, a one-row UPDATE.
  {idx:13400,when:1795495010000,tag:'10000_movement_check_replace_history'},
+ // 17 Dec 2026 (board 16282297, 10040) — entitlement tables own their selection: entitlement_eligibility_rule gains
+ // selection_mode (NOT NULL DEFAULT 'criteria', so every existing rule reads 'criteria'; COMBINED_RELEASE_DEFAULT_COLUMNS)
+ // and a unique (id, tenant_id) index, and the new entitlement_eligibility_member table holds a named rule's employees.
+ {idx:13440,when:1795495010040,tag:'10040_entitlement_selection_members'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -828,6 +832,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9680_statutory_signatory_officer':'106db6ed07ff4161f98ff7fa8127697c11c03f87e64f2fe5a11a49f89ca0ed9a',
  '9690_employee_code_one_person':'b37f65c009e77c75a36aebb25fe90cff5155ef53b9f2b580c1942ebe3883896a',
  '10000_movement_check_replace_history':'931ce2e1f7c2666e7bc907a2c2c70b9b60c07fd67d2962bf0b53de74c9cc7617',
+ '10040_entitlement_selection_members':'ef3a70803279a552a415c1c0b92c65412ada829ee47d5d83f925a8e641aabf4f',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1366,7 +1371,9 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'9600_leave_event_quota',table:'leave_type',columns:['event_days_per_event','event_max_events','event_max_total_days']},
  {tag:'9600_leave_event_quota',table:'leave_request',columns:['event_date']},
 ]);
-export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false}] as const);
+export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
+ // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.
+ {tag:'10040_entitlement_selection_members',table:'entitlement_eligibility_rule',column:'selection_mode',value:'criteria'}] as const);
 /** NOT NULL columns a release adds to a table that already holds rows, with a value its migration derives from each
  * row's own columns. The columns that derivation reads must all be in the row (a full-row capture); the value must
  * equal it, and only then is a retained row compared without the column. assertCombinedReleaseNulls proves the same
