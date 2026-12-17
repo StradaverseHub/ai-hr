@@ -18,6 +18,8 @@ import {
   type LeaveManagementHeader,
 } from '@/packs/leave/service';
 import { WorkspaceSwitchGuard, WorkspaceTabs, type WorkspaceTab } from './workspace-client';
+import { leaveEntitlementOverviewTx, type LeaveEntitlementOverview } from './overview-data';
+import { EntitlementOverview } from './entitlement-overview';
 
 /** One collapse state for this screen alone (r369): folding the list here says nothing about Employee Balances. */
 const PANEL_COOKIE = 'leave-management-panel';
@@ -48,8 +50,9 @@ type SearchParams = Record<string, string | string[] | undefined>;
  * and the tab are keyed by the employment id, and the switch guard (./workspace-client.tsx) hides the outgoing
  * person the moment another is chosen.
  *
- * The four tabs are built by later items (faec69d3, e69ea031 …). Until then each says what it will hold and links
- * to the existing screen that holds it today; Adjustment History has no such screen and shows its empty state.
+ * Leave Entitlement is the overview (faec69d3, ./overview-data.ts, read in the same snapshot, only when that tab is
+ * open). The other three are built by later items. Until then each says what it will hold and links to the
+ * existing screen that holds it today; Adjustment History has no such screen and shows its empty state.
  */
 export default async function LeaveManagementPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { s: session, scopeIds } = await scopedAdmin();
@@ -65,15 +68,20 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
 
   let picker: LeaveInquiryPickerPage;
   let profile: LeaveManagementHeader | null;
+  let overview: LeaveEntitlementOverview | null;
+  // faec69d3 — `?leaveYear=`: the Leave Entitlement tab's year (narrowed to the offered years by My Leave's rule).
+  const rawYear = typeof sp.leaveYear === 'string' ? sp.leaveYear : undefined;
   try {
     // Only `emp` reaches the inquiry query: the workspace has no date, type or paging filters of its own.
     const query = parseInquiryQuery({ emp: sp.emp }, 'balances');
     const frame = await leaveInquirySnapshot(session, scopeIds, query, async (tx, scope) => ({
       picker: await readLeaveInquiryPickerTx(tx, session, scope.companyIds, leaveInquiryPickerInput(sp, scope.selected?.employmentId, { extended: true }), locale),
       profile: scope.selected ? await leaveManagementHeaderTx(tx, session, scope, query, today) : null,
+      overview: scope.selected && tab === 'entitlement' ? await leaveEntitlementOverviewTx(tx, session, scope, query, { today, rawYear, locale }) : null,
     }));
     picker = frame.picker;
     profile = frame.profile;
+    overview = frame.overview;
   } catch (error) {
     if (!(error instanceof InquiryQueryError)) throw error;
     // An `?emp=` outside the administrator's companies (or malformed) is refused, never shown.
@@ -88,7 +96,7 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
   }
 
   /** The panel keeps the active tab when it changes employee; the picker keys it manages itself. */
-  const panelPreserve: Record<string, string> = { tab };
+  const panelPreserve: Record<string, string> = { tab, ...(rawYear ? { leaveYear: rawYear } : {}) };
   /** A tab link keeps the employee and the panel's search, and changes only the tab. */
   const pickerParams = new URLSearchParams();
   for (const key of [...INQUIRY_PICKER_KEYS, ...LEAVE_MANAGEMENT_PICKER_KEYS]) {
@@ -99,8 +107,13 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
     const qs = new URLSearchParams(pickerParams);
     if (profile) qs.set('emp', profile.employmentId);
     qs.set('tab', next);
+    if (rawYear) qs.set('leaveYear', rawYear);
     return `${ROUTE}?${qs.toString()}`;
   };
+  /** What a change of leave year keeps: the employee, the tab and the panel's search. */
+  const yearHidden: Record<string, string> = Object.fromEntries(pickerParams);
+  if (profile) yearHidden.emp = profile.employmentId;
+  yearHidden.tab = 'entitlement';
   const tabs: WorkspaceTab[] = TABS.map((key) => ({ key, label: t(TAB_LABEL[key]), href: hrefFor(key), viewKey: key }));
 
   const panelCookies = await cookies();
@@ -168,12 +181,15 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
           <div className="min-w-0 space-y-3">
             <WorkspaceTabs tabs={tabs} active={tab} label={t('tabsLabel')} />
             <div role="tabpanel" id="leave-management-tabpanel" aria-labelledby={`leave-management-tab-${tab}`} data-testid="leave-management-tabpanel" data-tab={tab}>
-              <WorkspaceSwitchGuard employeeId={profile.employmentId} viewKey={tab} watchViews loadingLabel={t('loading')}>
+              <WorkspaceSwitchGuard employeeId={profile.employmentId} viewKey={overview ? `${tab}|${overview.selectedYear}` : tab} watchViews loadingLabel={t('loading')}>
+                {tab === 'entitlement' ? (
+                  overview && <EntitlementOverview overview={overview} action={ROUTE} hidden={yearHidden} />
+                ) : (
                 <TabPlaceholder tab={tab} employmentId={profile.employmentId} t={{
-                  entitlement: t('entitlementPlaceholder'), openBalances: t('openBalances'),
                   taken: t('takenPlaceholder'), history: t('historyPlaceholder'), openRecords: t('openRecords'),
                   adjustments: t('adjustmentsEmpty'),
                 }} />
+                )}
               </WorkspaceSwitchGuard>
             </div>
           </div>
@@ -201,15 +217,12 @@ function WorkspaceFrame({ title, description, children }: { title: string; descr
 
 /** Until each tab's own item is built: what the tab will hold, and where that lives today. */
 function TabPlaceholder({ tab, employmentId, t }: {
-  tab: Tab;
+  tab: Exclude<Tab, 'entitlement'>;
   employmentId: string;
-  t: { entitlement: string; openBalances: string; taken: string; history: string; openRecords: string; adjustments: string };
+  t: { taken: string; history: string; openRecords: string; adjustments: string };
 }) {
   const emp = encodeURIComponent(employmentId);
   const link = 'text-sm text-primary underline underline-offset-4';
   if (tab === 'adjustments') return <Card className="p-6"><p className="text-sm text-muted-foreground">{t.adjustments}</p></Card>;
-  if (tab === 'entitlement') {
-    return <Card className="space-y-2 p-6"><p className="text-sm text-muted-foreground">{t.entitlement}</p><Link href={`/leave/employee-balances?emp=${emp}`} className={link}>{t.openBalances}</Link></Card>;
-  }
   return <Card className="space-y-2 p-6"><p className="text-sm text-muted-foreground">{tab === 'taken' ? t.taken : t.history}</p><Link href={`/leave/employee-records?emp=${emp}`} className={link}>{t.openRecords}</Link></Card>;
 }

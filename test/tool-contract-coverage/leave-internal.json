@@ -59,6 +59,7 @@
  "leaveInquiryRecordsKeysetPageTx",
  "leaveInquiryRecordsPageTx",
  "leaveManagementHeaderTx",
+ "leaveManagementYearInputsTx",
  "leaveStepDecisionSql",
  "leaveSubjectFactsSql",
  "leaveTypeCohortRecalcCandidatesTx",

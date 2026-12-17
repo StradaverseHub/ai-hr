@@ -47,7 +47,10 @@ import {explainStatements,observeStatements,type Captured} from './helpers/state
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 /** Measured on CI (run 50014821056): 2 transactions and 34 statements with an employee selected, 27 without. */
-const BUDGETS={page:{transactions:2,statements:34}};
+const BUDGETS={page:{transactions:2,statements:34},
+ // faec69d3: the Leave Entitlement tab adds the overview (Employee Balances' row read, the year inputs and the leave
+ // years, and the ineligible-type count) to the same snapshot. First-measurement ceiling, to be lowered to CI.
+ entitlement:{transactions:2,statements:120}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
 let s1:string,s2:string,s3:string,outsider:string,p1:string,p2:string,g1:string,g2:string;
@@ -83,15 +86,15 @@ afterAll(async()=>{console.log('LEAVE_MANAGEMENT_BUDGET_SUMMARY '+JSON.stringify
 
 const personaCtx=(persona:Persona):SessionContext=>({...fixture.personas[persona]});
 const render=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(LeaveManagementPage,{searchParams:Promise.resolve(sp)}));
-async function measure(label:string,persona:Persona,sp:Record<string,string>){
+async function measure(label:string,persona:Persona,sp:Record<string,string>,budget:keyof typeof BUDGETS='page'){
  state.session=personaCtx(persona);state.cookies={};
  const observed=await observeStatements(()=>render(sp));
  const row={label,persona,transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms)};
  console.log('LEAVE_MANAGEMENT_BUDGET '+JSON.stringify(row));
  measured[`${label}|${persona}`]=row;
  expect(row.transactions,`${label} ${persona} transactions`).toBeGreaterThan(0);
- expect(row.transactions,`${label} ${persona} transactions`).toBeLessThanOrEqual(BUDGETS.page.transactions);
- expect(row.statements,`${label} ${persona} statements`).toBeLessThanOrEqual(BUDGETS.page.statements);
+ expect(row.transactions,`${label} ${persona} transactions`).toBeLessThanOrEqual(BUDGETS[budget].transactions);
+ expect(row.statements,`${label} ${persona} statements`).toBeLessThanOrEqual(BUDGETS[budget].statements);
  return {...observed,row};
 }
 async function databaseMs(label:string,statements:readonly Captured[]){
@@ -152,6 +155,19 @@ describe('73772a36: Leave Management at group scale',()=>{
   expect(pickerOf(group.result).preserve).toEqual({tab:'history'});
   expect(byTestId(group.result,'leave-management-tabpanel')[0]['data-tab']).toBe('history');
  },600_000);
+
+ it('faec69d3: the Leave Entitlement tab reads the overview in the same snapshot, within budget, for every persona',async()=>{
+  const runs=[] as Awaited<ReturnType<typeof measure>>[];
+  for(const persona of ['group','multi','single'] as const)runs.push(await measure('entitlement',persona,{emp:s1},'entitlement'));
+  for(const run of runs){
+   const [overview]=byTestId(run.result,'leave-entitlement-overview');
+   expect(overview,'the overview renders').toBeTruthy();
+   expect(Number(overview['data-leave-year'])).toBe(Number(String(overview['data-as-of']).slice(0,4)));
+   expect(byTestId(run.result,'leave-management-tabpanel')[0]['data-tab']).toBe('entitlement');
+  }
+  noWider(runs[0],runs[2]);
+  await databaseMs('entitlement group',runs[0].statements);
+ },300_000);
 
  it('the header follows the assignment in force today and the detailed status',async()=>{
   state.session=personaCtx('single');

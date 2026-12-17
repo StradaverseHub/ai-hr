@@ -11,7 +11,8 @@
  * Its children are keyed by those ids, so no client state survives a change of employee.
  */
 import Link from 'next/link';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
   EMPLOYEE_PANEL_SELECT_EVENT,
   WORKSPACE_VIEW_PENDING_EVENT,
@@ -109,5 +110,64 @@ export function WorkspaceTabs({ tabs, active, label }: { tabs: WorkspaceTab[]; a
         );
       })}
     </div>
+  );
+}
+
+/**
+ * faec69d3 — THE LEAVE YEAR SELECTOR above the overview. A plain GET form (it works without script, as My Leave's
+ * does): its choices are the years `offeredLeaveYears` offered, and it carries the employee, tab and panel search as
+ * hidden fields so choosing a year changes nothing else. With script, choosing a year navigates at once and tells
+ * the guard first, so the previous year's figures are never on screen beside the new year's heading.
+ */
+export function LeaveYearSelect({
+  action,
+  hidden,
+  years,
+  selected,
+  label,
+  applyLabel,
+  viewKeyFor,
+}: {
+  action: string;
+  hidden: Record<string, string>;
+  years: number[];
+  selected: number;
+  label: string;
+  applyLabel: string;
+  /** The tab content's view key for a year (the guard compares it with what it is showing). */
+  viewKeyFor: Record<string, string>;
+}) {
+  const router = useRouter();
+  const go = (year: string) => {
+    if (year === String(selected)) return;
+    const qs = new URLSearchParams(hidden);
+    qs.set('leaveYear', year);
+    announceWorkspaceView(viewKeyFor[year] ?? year);
+    router.push(`${action}?${qs.toString()}`, { scroll: false });
+  };
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    go(String(new FormData(event.currentTarget).get('leaveYear') ?? ''));
+  };
+  return (
+    <form method="GET" action={action} onSubmit={onSubmit} className="flex items-center gap-1.5" data-testid="leave-management-year">
+      {Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+      <label htmlFor="leave-management-year" className="text-xs text-muted-foreground">{label}</label>
+      <select
+        id="leave-management-year"
+        name="leaveYear"
+        defaultValue={String(selected)}
+        onChange={(event) => go(event.currentTarget.value)}
+        className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+      >
+        {years.map((y) => <option key={y} value={String(y)}>{y}</option>)}
+      </select>
+      <button
+        type="submit"
+        className="h-9 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground hover:bg-muted dark:hover:bg-muted/40"
+      >
+        {applyLabel}
+      </button>
+    </form>
   );
 }

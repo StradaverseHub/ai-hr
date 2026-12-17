@@ -14,8 +14,9 @@
 import { sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../db/client';
 import { anyUuid } from '../db/sql-arrays';
-import { assignment, company, department, employment, jobGrade, person, position } from '../db/schema';
+import { assignment, company, department, employment, jobGrade, leaveType, person, position } from '../db/schema';
 import { deriveEmploymentStatus, type EmploymentStatus } from './employment-status';
+import { resolveLeaveYearCycle } from './leave';
 import { verifiedInquirySelectionTx, type LeaveInquiryContext } from './leave-inquiry';
 import { InquiryQueryError, type InquiryQuery } from '../lib/leave-inquiry-query';
 
@@ -97,5 +98,37 @@ export async function leaveManagementHeaderTx(
       },
       today,
     ),
+  };
+}
+
+/**
+ * faec69d3 — WHAT THE LEAVE YEAR SELECTOR NEEDS for the selected employee: the join date and, for each leave type the
+ * overview lists, the leave-year cycle it runs on (`resolveLeaveYearCycle`: the type's own override, else the
+ * company's cycle — the one resolver My Leave and the engine use). ONE statement for ONE employment, under the same
+ * verified selection as the header. The years themselves come from My Leave's `offeredLeaveYears`; nothing here
+ * decides a year.
+ */
+export async function leaveManagementYearInputsTx(
+  tx: Tx,
+  ctx: SessionContext,
+  scope: LeaveInquiryContext,
+  query: InquiryQuery,
+  leaveTypeIds: readonly string[],
+): Promise<{ hiredOn: string | null; cycleByType: Map<string, string | null | undefined> }> {
+  const selection = await verifiedInquirySelectionTx(tx, ctx, scope, query);
+  const ids = [...new Set(leaveTypeIds)];
+  const [row] = await tx.execute<{ hiredOn: string | null; companyCycle: string | null; overrides: Record<string, string | null> | null }>(sql`
+    select ${employment.hiredOn}::text as "hiredOn", ${company.leaveCycle} as "companyCycle",
+      (select coalesce(jsonb_object_agg(lt.id, lt.year_cycle_override), '{}'::jsonb)
+         from ${leaveType} lt where ${anyUuid(sql`lt.id`, ids)}) as overrides
+    from ${employment}
+    inner join ${company} on ${company.id} = ${employment.companyId}
+    where ${employment.id} = ${selection.employmentId}::uuid and ${anyUuid(employment.companyId, selection.companyIds)}
+  `);
+  if (!row) throw new InquiryQueryError('Employee is unavailable in the selected companies');
+  const overrides = row.overrides ?? {};
+  return {
+    hiredOn: row.hiredOn,
+    cycleByType: new Map(ids.map((id) => [id, resolveLeaveYearCycle(overrides[id], row.companyCycle)])),
   };
 }
