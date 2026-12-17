@@ -29,8 +29,20 @@ export const OVERTIME_SETTINGS_RATE_ID='ot_ranges';
 export const OVERTIME_SETTINGS_ROUNDING:readonly OvertimeSettingsRounding[]=['none','down','up'];
 export const OVERTIME_SETTINGS_UNITS:readonly OvertimeQuantityUnit[]=['minutes','hours','days'];
 export const OVERTIME_REMARK_MAX=500;
-/** The Pay Item pricing a unit needs: Minutes and Hours post to an item that pays by hours, Days to one that pays by days. */
+/** The Pay Item pricing a unit needs without conversion: Minutes and Hours by hours, Days by days. */
 export function overtimePayItemUnitFor(unit:OvertimeQuantityUnit):'hours'|'days' {return unit==='days'?'days':'hours';}
+/** How Payroll prices a chosen Pay Item: by hours, by days, null when it has no rate set, undefined when unknown here. */
+export type OvertimePayItemPricing=(earningItemId:string)=>'hours'|'days'|null|undefined;
+/** b6acf424: the unit a row is posted in when its Pay Item prices the other unit (null when no conversion applies).
+ * Payroll converts with the hours in one day; the Pay Item's own rate then prices the converted quantity. */
+export function overtimeRowConversion(row:Pick<OvertimeSettingsRow,'unit'|'earningItemId'>,pricing:OvertimePayItemPricing):'hours'|'days'|null {
+ const pricedBy=row.unit&&row.earningItemId?pricing(row.earningItemId):undefined;
+ return pricedBy&&row.unit&&overtimePayItemUnitFor(row.unit)!==pricedBy?pricedBy:null;
+}
+/** True when the hours in one day are needed: a range uses Days, or posts to a Pay Item priced by the day. */
+export function overtimeSettingsNeedDayHours(settings:OvertimeSettings,pricing:OvertimePayItemPricing=()=>undefined):boolean {
+ return settings.rows.some(row=>row.unit==='days'||overtimeRowConversion(row,pricing)==='days');
+}
 
 export function blankOvertimeSettingsRow(from=''):OvertimeSettingsRow {return {from,to:'',rounding:'none',roundTo:'',unit:'',earningItemId:'',remark:''};}
 export function blankOvertimeSettings():OvertimeSettings {return {rows:[blankOvertimeSettingsRow('0')],dayHours:''};}
@@ -126,7 +138,7 @@ export function definitionToOvertimeSettings(pattern:OvertimePattern,paysByHours
 
 /** Editor-side checks shown next to the table (the activation validator remains the authority). */
 export type OvertimeSettingsProblem='rowsRequired'|'whole'|'firstFrom'|'gap'|'order'|'openEnded'|'roundTo'|'unit'|'earningItem'|'dayHours'|'remark';
-export function overtimeSettingsProblems(settings:OvertimeSettings):OvertimeSettingsProblem[] {
+export function overtimeSettingsProblems(settings:OvertimeSettings,pricing:OvertimePayItemPricing=()=>undefined):OvertimeSettingsProblem[] {
  const problems=new Set<OvertimeSettingsProblem>();
  const whole=(text:string)=>WHOLE.test(text.trim())?Number(text.trim()):null;
  if(!settings.rows.length)problems.add('rowsRequired');
@@ -142,7 +154,7 @@ export function overtimeSettingsProblems(settings:OvertimeSettings):OvertimeSett
   if(row.remark.length>OVERTIME_REMARK_MAX)problems.add('remark');
  });
  if(settings.rows.length&&settings.rows.at(-1)!.to.trim()!=='')problems.add('openEnded');
- if(settings.rows.some(row=>row.unit==='days')){
+ if(overtimeSettingsNeedDayHours(settings,pricing)){
   const minutes=overtimeDayHoursToMinutes(settings.dayHours);
   if(!WHOLE.test(minutes)||Number(minutes)<=0||Number(minutes)>1440)problems.add('dayHours');
  }
@@ -176,10 +188,12 @@ export function parseOvertimeSettings(raw:unknown):OvertimeSettings {
 export type OvertimeSettingsPreview=
  |{state:'notIncluded'}
  |{state:'incomplete'}
- |{state:'ready';row:number;from:string;to:string;rounded:number;unit:OvertimeQuantityUnit;quantity:string;earningItemId:string};
-export function overtimeSettingsPreview(settings:OvertimeSettings,minutes:number,dayType:string,includedDayTypes:readonly string[]|null):OvertimeSettingsPreview {
+ |{state:'ready';row:number;from:string;to:string;rounded:number;unit:OvertimeQuantityUnit;quantity:string;earningItemId:string;posted?:{unit:'hours'|'days';quantity:string}};
+/** Display only: an exact ratio to two decimals, half away from zero. */
+const twoDecimals=(numerator:number,divisor:number)=>{const hundredths=Math.round(numerator*100/divisor);return `${Math.floor(hundredths/100)}.${String(hundredths%100).padStart(2,'0')}`;};
+export function overtimeSettingsPreview(settings:OvertimeSettings,minutes:number,dayType:string,includedDayTypes:readonly string[]|null,pricing:OvertimePayItemPricing=()=>undefined):OvertimeSettingsPreview {
  if(includedDayTypes&&!includedDayTypes.includes(dayType))return {state:'notIncluded'};
- if(!Number.isInteger(minutes)||minutes<0||overtimeSettingsProblems(settings).some(problem=>problem!=='earningItem'&&problem!=='remark'))return {state:'incomplete'};
+ if(!Number.isInteger(minutes)||minutes<0||overtimeSettingsProblems(settings,pricing).some(problem=>problem!=='earningItem'&&problem!=='remark'))return {state:'incomplete'};
  const index=settings.rows.findIndex(row=>minutes>=Number(row.from)&&(row.to.trim()===''||minutes<=Number(row.to)));
  if(index<0)return {state:'incomplete'};
  const row=settings.rows[index],step=Number(row.roundTo);
@@ -187,7 +201,9 @@ export function overtimeSettingsPreview(settings:OvertimeSettings,minutes:number
  const unit=row.unit as OvertimeQuantityUnit;
  const divisor=unit==='minutes'?1:unit==='hours'?60:Number(overtimeDayHoursToMinutes(settings.dayHours));
  // Display only, to two decimals (half away from zero on the exact integer ratio); Payroll prices the exact value.
- const hundredths=Math.round(rounded*100/divisor);
- const quantity=unit==='minutes'?String(rounded):`${Math.floor(hundredths/100)}.${String(hundredths%100).padStart(2,'0')}`;
- return {state:'ready',row:index,from:row.from,to:row.to,rounded,unit,quantity,earningItemId:row.earningItemId};
+ const quantity=unit==='minutes'?String(rounded):twoDecimals(rounded,divisor);
+ // b6acf424: a Pay Item priced in the other unit receives the converted quantity (the same conversion Payroll makes).
+ const converted=overtimeRowConversion(row,pricing);
+ const posted=converted?{unit:converted,quantity:twoDecimals(rounded,converted==='hours'?60:Number(overtimeDayHoursToMinutes(settings.dayHours)))}:undefined;
+ return {state:'ready',row:index,from:row.from,to:row.to,rounded,unit,quantity,earningItemId:row.earningItemId,...(posted?{posted}:{})};
 }

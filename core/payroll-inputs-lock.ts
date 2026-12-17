@@ -54,6 +54,28 @@ export async function lockPayrollInputsTx(tx:Tx,subject:{employmentIds?:readonly
  for(const {key} of keys)await acquireBoundedAdvisoryLockTx(tx,key,true);
 }
 
+/**
+ * Board 34beedcd — lockPayrollInputsTx for a large selection (the bulk Payroll Exclusion add): the same keys, resolved in
+ * one statement, then taken SHARED in key order by one more statement that tries each in turn and stops at the first a
+ * payroll run holds exclusively (a recursive step runs only after the previous key was taken, so no later key is ever
+ * held while an earlier one is awaited: the sorted lock order of lockPayrollInputsTx is kept). That key and the ones
+ * after it go through acquireBoundedAdvisoryLockTx in order, with its bounded wait and 55P03 "busy, retry". Two
+ * statements in the ordinary case, whatever the number of companies.
+ */
+export async function lockPayrollInputsBulkTx(tx:Tx,subject:{employmentIds:readonly string[]}){
+ const ids=[...new Set(subject.employmentIds.filter((id):id is string=>typeof id==='string'))];
+ if(!ids.length)return;
+ const keys=Array.from(await tx.execute<{key:string}>(sql`select k as key from app.payroll_input_lock_keys(
+   ARRAY(select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))::uuid[],null::uuid) k order by k`)).map(r=>r.key);
+ if(!keys.length)return;
+ const [row]=await tx.execute<{missed:string[]|null}>(sql`with recursive
+   ks as (select k, row_number() over (order by k)::int as n from jsonb_array_elements_text(${JSON.stringify(keys)}::jsonb) as u(k)),
+   taken(n, ok) as (select 0, true
+     union all select ks.n, pg_try_advisory_xact_lock_shared(hashtextextended(ks.k,0)) from taken join ks on ks.n=taken.n+1 where taken.ok)
+   select array_agg(k order by k) filter (where n>(select max(n) from taken where ok)) as missed from ks`);
+ for(const key of row?.missed??[])await acquireBoundedAdvisoryLockTx(tx,key,true);
+}
+
 /** Exclusive mode for payroll lifecycle owners. Ids must already be PostgreSQL-normalised UUID text. */
 export async function lockPayrollRunInputsTx(tx:Tx,tenantId:string,companyIds:readonly string[],tryOnly=false):Promise<boolean>{
  for(const key of [...new Set(companyIds.map(companyId=>inputsKey(tenantId,companyId)))].sort()){

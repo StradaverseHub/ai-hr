@@ -47,7 +47,7 @@ the reader has chosen.
 | --- | --- | --- | --- | --- | --- | --- |
 | A | A | BUTIRAN PEKERJA | heading (takes no value) | The form itself — printed on every copy, nothing goes in it |  | `payroll.ea.sectionAEmployeeParticulars` |
 | A | 1 | Nama Penuh Pekerja / Pesara (Encik/Cik/Puan) | text | The employee’s staff record (employee.name) |  | `payroll.ea.name` |
-| A | 2 | Jawatan | text | The employee’s staff record (employee.jobTitle) | The title on the assignment in force at the END of the employment’s year — a leaver has one, an open assignment is not required. | `payroll.ea.jobTitle` |
+| A | 2 | Jawatan | text | The employee’s staff record (employee.jobTitle) | The Position’s display name (as on the Employee Profile), never its internal code, from the assignment in force at the END of the employment’s year — a leaver has one, an open assignment is not required. | `payroll.ea.jobTitle` |
 | A | 3 | No. Kakitangan / No. Gaji | text | The employee’s staff record (employee.employeeNo) |  | `payroll.ea.employeeNo` |
 | A | 4 | No. K.P. Baru | text | The employee’s staff record (employee.ic) |  | `payroll.ea.icNo` |
 | A | 5 | No. Pasport | text | The employee’s staff record (employee.passport) |  | `payroll.ea.passportNo` |

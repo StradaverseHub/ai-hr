@@ -74,7 +74,7 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
   const summary=useEligibilitySummary();
   const [pattern,setPattern]=useState<OvertimePattern>(()=>initialDefinition);
   // 948d1662: a saved Pay Item is kept on a projected older draft only when it pays by hours (the table's Minutes/Hours units).
-  const [settings,setSettings]=useState<OvertimeSettings|null>(()=>definitionToOvertimeSettings(initialDefinition,id=>setup.payItems.some(item=>item.id===id&&item.unit==='hours')));
+  const [settings,setSettings]=useState<OvertimeSettings|null>(()=>definitionToOvertimeSettings(initialDefinition,id=>setup.payItems.some(item=>item.id===id&&item.pricedBy==='hours')));
   const [code,setCode]=useState(detail?.pattern.code??'');
   const [name,setName]=useState(version?.name??overtimeStarter(starterKey)?.name??'');
   const [description,setDescription]=useState(version?.description??'');

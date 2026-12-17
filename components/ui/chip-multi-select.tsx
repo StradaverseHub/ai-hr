@@ -73,6 +73,12 @@
  * pre-existing caller; only the filtered case changes, and only for callers that pass BOTH searchPlaceholder
  * and clearAllLabel (components/leave/adjustment-form.tsx and components/leave/generate-form.tsx).
  *
+ * No-results line and second line (b3170ce6, both opt-in): `noResultsLabel` is shown in place of the rows when a
+ * typed filter matches nothing; an option's `description` is drawn as a muted second line under its label (the
+ * Leave eligibility organisation pickers name the companies a company-limited choice belongs to). The filter
+ * still matches the label only, and neither changes what the form posts. Callers that pass neither render
+ * exactly as before.
+ *
  * Dismissal & keyboard (b9c30be0 — the 2449fbb7 standardize-dropdown idiom, same as combobox.tsx and
  * multi-select-popover.tsx): while open, a document `mousedown` listener closes the popover when the event
  * target is outside the root ref. There is no full-viewport backdrop, so a click on any other control acts
@@ -98,6 +104,7 @@ export function ChipMultiSelect({
   selectAllLabel,
   clearAllLabel,
   searchPlaceholder,
+  noResultsLabel,
   allSelectedLabel,
   countLabelFor,
   triggerSummaryFor,
@@ -105,7 +112,7 @@ export function ChipMultiSelect({
   summaryThreshold = 4,
 }: {
   name: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; description?: string }[];
   /** Translated placeholder shown on the popover trigger, e.g. t('chipAddPlaceholder'). */
   addPlaceholder: string;
   /** Translated aria-label for a chip's remove button, e.g. (label) => t('chipRemoveLabel', { value: label }). */
@@ -119,6 +126,8 @@ export function ChipMultiSelect({
   clearAllLabel?: string;
   /** Opt-in: translated placeholder for a filter box at the top of the popover. Omit to hide it. */
   searchPlaceholder?: string;
+  /** Opt-in (b3170ce6): translated line shown when the typed filter matches no option. */
+  noResultsLabel?: string;
   /** Opt-in: translated text shown (instead of chips) once every option is selected, e.g. "All selected". */
   allSelectedLabel?: string;
   /** Opt-in: translated collapsed summary when the selection count exceeds summaryThreshold, e.g. (n) => t('nSelected', { count: n }). */
@@ -308,6 +317,11 @@ export function ChipMultiSelect({
               />
             )}
             <div className="max-h-56 min-h-0 overflow-y-auto">
+              {noResultsLabel != null && visible.length === 0 && query.trim() !== '' && (
+                <p role="status" className="px-2 py-1.5 text-sm text-muted-foreground">
+                  {noResultsLabel}
+                </p>
+              )}
               {visible.map((o) => (
                 <button
                   key={o.value}
@@ -332,7 +346,14 @@ export function ChipMultiSelect({
                       </svg>
                     )}
                   </span>
-                  <span className="truncate">{o.label}</span>
+                  {o.description ? (
+                    <span className="min-w-0">
+                      <span className="block truncate">{o.label}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{o.description}</span>
+                    </span>
+                  ) : (
+                    <span className="truncate">{o.label}</span>
+                  )}
                 </button>
               ))}
             </div>
