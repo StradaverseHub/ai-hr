@@ -5,7 +5,7 @@ import { listBatches } from '@/core/payroll';
 import { listCompanies, listEmployees } from '@/core/read';
 import { listPayComponents } from '@/core/pay-components';
 import { listPayrollCycles } from '@/core/payroll-cycle';
-import { isEmployeeDailyRateRule, payRuleAllowsDayByDay, payRuleDerivesAmount, payRuleInputUnit, payRuleReadsOperand, type PayRule } from '@/core/pay-rule';
+import { isEmployeeDailyRateRule, payRuleAllowsDayByDay, payRuleDerivesAmount, payRuleInputUnit, payRuleReadsOperand, payRuleUsesProfileDailyRate, type PayRule } from '@/core/pay-rule';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { payrollLeavingDate } from '@/lib/payroll-leaving-date';
 import { ErrorBanner, PageHeader, pageWideCls } from '@/components/ui';
@@ -85,6 +85,9 @@ export default async function IndividualTransactionPage({
     // 7fbcc1e0 — a per-day item priced at the EMPLOYEE's own daily rate. Only labels the item and explains the figure
     // (rate, automatic working days, the in-addition note); the figures themselves come from the server preview.
     employeeDailyRate: isEmployeeDailyRateRule(c.rule as PayRule | null),
+    // 7fbcc1e0 (plan revision 2) — an item with no calculation of its own: a DAILY-PAID employee's Days on it are priced
+    // at their profile daily rate. The screen asks whether the picked employee is paid by the day; the server prices.
+    profileDailyRate: payRuleUsesProfileDailyRate(c.rule as PayRule | null),
   }));
 
   // The Company pre-filter is view-only narrowing on the already access-fenced employee list, so scope the

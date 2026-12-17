@@ -8461,7 +8461,7 @@
           "none": "Mục lương này tự tính số tiền theo công thức của nó, nên không cần gõ số tiền."
         },
         "inputMethod": "Cách nhập",
-        "inputMethodLump": "Một tổng cho cả tháng",
+        "inputMethodLump": "Tổng gộp",
         "inputMethodDaily": "Theo từng ngày",
         "dayGridTitle": "Thêm giao dịch theo từng ngày",
         "dayGridAddDate": "Thêm ngày",
@@ -8515,7 +8515,10 @@
         "dailyRateWorking": "{days, plural, other {Mức lương ngày {rate} × # ngày}}",
         "dailyRateInAddition": "{days, plural, other {# ngày này}} được trả <strong>thêm vào</strong> {automatic, plural, other {# ngày làm việc}} mà bảng lương đã tự động trả cho {employee} theo mức lương ngày.",
         "dailyRateInAdditionNoCount": "{days, plural, other {# ngày này}} được trả <strong>thêm vào</strong> các ngày làm việc mà bảng lương đã tự động trả cho {employee} theo mức lương ngày.",
-        "dailyRatePerLineHint": "Mỗi dòng dùng mức lương ngày có hiệu lực vào ngày đó."
+        "dailyRatePerLineHint": "Mỗi dòng dùng mức lương ngày có hiệu lực vào ngày đó.",
+        "profileDailyRateHint": "{employee} hưởng lương theo ngày, nên số tiền là mức lương ngày của nhân viên × số ngày đã nhập và không thể gõ đè. Để trả một số tiền khác, hãy chọn Số tiền làm Loại nhập liệu.",
+        "profileDailyRateGridHint": "{employee} hưởng lương theo ngày, nên số tiền của mỗi dòng là mức lương ngày của nhân viên × số ngày của dòng đó và không thể gõ đè.",
+        "dayGridDailyRate": "Mức lương ngày"
       },
       "tp1": {
         "title": "Miễn giảm TP1",
@@ -10213,8 +10216,8 @@
         "duplicateInFileTyped": "Dòng {row} của tệp này đã có {code} dạng {type, select, amount {Số tiền} qty {Số lượng} hours {Giờ} days {Ngày} units {Đơn vị} other {{type}}} {value} cho nhân viên này",
         "legacyFormulaImport": "Một lần nhập trước đã lưu {code} {value} dưới dạng Số lượng (trả MYR {pays}). Hãy sửa giao dịch đó trước để nhân viên không bị trả hai lần.",
         "legacyFormulaImportUnpriced": "Một lần nhập trước đã lưu {code} {value} dưới dạng Số lượng. Hãy sửa giao dịch đó trước để nhân viên không bị trả hai lần.",
-        "dailyAmountUseMonthly": "Theo ngày chỉ nhận {value} cho mục lương này. Để nhập số tiền, hãy dùng Một tổng cho cả tháng.",
-        "dailyItemAmountUseMonthly": "Mục lương này không hỗ trợ nhập theo ngày. Để nhập số tiền, hãy dùng Một tổng cho cả tháng.",
+        "dailyAmountUseMonthly": "Theo ngày chỉ nhận {value} cho mục lương này. Để nhập số tiền, hãy dùng Tổng gộp.",
+        "dailyItemAmountUseMonthly": "Mục lương này không hỗ trợ nhập theo ngày. Để nhập số tiền, hãy dùng Tổng gộp.",
         "cycleAmbiguous": "Chu kỳ lương bị thiếu hoặc không rõ. Chọn mã hoặc tên chính xác thuộc [[legalEntity.oneLower]] nhân viên.",
         "runAmbiguous": "Có nhiều kỳ có thể sửa khớp với chu kỳ và tháng. Giải quyết sự trùng khớp trước khi nhập.",
         "previewChanged": "Khoản lương hoặc số tiền tính đã thay đổi sau xem trước. Kiểm tra một lần nhập mới trước khi xác nhận.",
@@ -11620,7 +11623,7 @@
       "workflow": "Tải mẫu, kiểm tra tệp, xem các dòng rồi xác nhận giao dịch hợp lệ.",
       "choose": "1. Tải mẫu và chọn tệp",
       "method": "Phương thức nhập",
-      "monthly": "Một tổng cho cả tháng",
+      "monthly": "Tổng gộp",
       "daily": "Theo từng ngày",
       "downloadNewDailyTemplate": "Đây là tệp Theo từng ngày phiên bản cũ, không có cột Loại nhập. Tải mẫu hiện tại và nhập mỗi ngày một dòng.",
       "file": "Tệp",
@@ -11670,7 +11673,7 @@
       "revertUnavailable": "Lô này không có bản ghi nhập hoàn tất để hoàn tác.",
       "importRowsChanged": "Bản ghi nhập đã thay đổi hoặc bị xóa. Không có bản ghi nào được đảo.",
       "confirmProcessedRevert": "Xác nhận cần tính lại lương đã xử lý trước khi hoàn tác lô này.",
-      "instructions": "Chỉ điền trang tính đầu tiên. Giữ nguyên tiêu đề cột. Tháng và Năm dùng định dạng YYYY-MM; Ngày hiệu lực dùng YYYY-MM-DD và độc lập với tháng xử lý. Mã nhân viên và Khoản lương dùng mã trong các trang tham chiếu. Kỳ lương nhận mã kỳ đang hoạt động đã cấu hình hoặc tên chính xác thuộc [[legalEntity.oneLower]] của nhân viên; chỉ để trống khi có đúng một kỳ hợp lệ. Tên nhân viên là tùy chọn. Loại nhập nhận amount, qty, hours, days hoặc units và phải khớp quy tắc của khoản lương. Số tiền do công thức xác định được hệ thống tính. Với tổng theo tháng, nhập một dòng cho tháng. Với nhập theo từng ngày, nhập mỗi ngày một dòng với Ngày hiệu lực riêng; mỗi dòng được lưu thành một giao dịch riêng và không gộp với dòng khác. Một dòng chỉ là bản trùng hoàn toàn khi Mã nhân viên, Tháng và Năm, Kỳ lương, Khoản lương, Ngày hiệu lực, Loại nhập, Số lượng và Số tiền đều khớp. Các kiểm soát bảng lương hiện có vẫn áp dụng.",
+      "instructions": "Chỉ điền trang tính đầu tiên. Giữ nguyên tiêu đề cột. Tháng và Năm dùng định dạng YYYY-MM; Ngày hiệu lực dùng YYYY-MM-DD và độc lập với tháng xử lý. Mã nhân viên và Khoản lương dùng mã trong các trang tham chiếu. Kỳ lương nhận mã kỳ đang hoạt động đã cấu hình hoặc tên chính xác thuộc [[legalEntity.oneLower]] của nhân viên; chỉ để trống khi có đúng một kỳ hợp lệ. Tên nhân viên là tùy chọn. Loại nhập nhận amount, qty, hours, days hoặc units và phải khớp quy tắc của khoản lương. Số tiền do công thức xác định được hệ thống tính. Với nhân viên hưởng lương theo ngày, dòng có Loại nhập days trên khoản lương không có cách tính riêng được tính theo mức lương ngày trong hồ sơ của nhân viên (mức có hiệu lực vào ngày cuối cùng của Tháng và Năm), và mọi Số tiền đã gõ trên dòng đó sẽ bị thay thế. Với Tổng gộp, nhập một dòng cho tháng. Với nhập theo từng ngày, nhập mỗi ngày một dòng với Ngày hiệu lực riêng; mỗi dòng được lưu thành một giao dịch riêng và không gộp với dòng khác. Một dòng chỉ là bản trùng hoàn toàn khi Mã nhân viên, Tháng và Năm, Kỳ lương, Khoản lương, Ngày hiệu lực, Loại nhập, Số lượng và Số tiền đều khớp. Các kiểm soát bảng lương hiện có vẫn áp dụng.",
       "downloadErrors": "Tải lỗi theo dòng",
       "older": "Các lần nhập cũ hơn",
       "audit": "Lịch sử nhập và hoàn tác",
@@ -11709,7 +11712,7 @@
       "nextPage": "Tiếp",
       "pending": "Chưa nhập",
       "template": "Tải mẫu",
-      "templateMonthly": "Tổng theo tháng: một dòng với tổng của tháng.",
+      "templateMonthly": "Tổng gộp: một dòng với tổng của tháng.",
       "templateDaily": "Theo từng ngày: mỗi ngày một dòng, mỗi dòng có Ngày hiệu lực riêng. Mỗi dòng là một giao dịch riêng.",
       "oldDailyFiles": "Tệp đã chuẩn bị theo mẫu Theo từng ngày vẫn tải lên được và được xử lý như trước."
     },

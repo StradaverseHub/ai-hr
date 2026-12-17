@@ -9,7 +9,7 @@ import {domainEvent,payComponent,payrollBatch,payrollIndividualTxn,payrollTxnImp
 import {adminCompaniesTx} from './read';
 import {isAdmin} from '../lib/authz-model';
 import {analyzeTxnImport,txnImportReason} from './payroll-txn-import';
-import {BatchNotDraftError,WRITABLE_BATCH_STATUSES,createIndividualTxnsBulkTx,deleteImportedIndividualTxnsTx,lockNativePayrollPeriodsTx,deriveIndividualTxnAmountTx,employeeDailyRateFactsTx,isEmployeeDailyRateRule,priceIndividualTxnInputTx,resolveDailyImportInput,type PayRule,type WritableBatchStatus} from '../packs/payroll/service';
+import {BatchNotDraftError,WRITABLE_BATCH_STATUSES,createIndividualTxnsBulkTx,dailyImportUsesProfileDays,deleteImportedIndividualTxnsTx,lockNativePayrollPeriodsTx,deriveIndividualTxnAmountTx,employeeDailyRateFactsTx,isEmployeeDailyRateRule,isProfileDailyRateCandidate,priceIndividualTxnInputTx,profileDailyRateDate,resolveDailyImportInput,type PayRule,type WritableBatchStatus} from '../packs/payroll/service';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
 import {detectIndividualImportMethod,parseIndividualImport} from '../lib/individual-txn-import-contract';
 import type {IndividualImportMethod,TxnImportPreview,TxnImportRow} from '../lib/payroll-txn-import-schema';
@@ -158,9 +158,15 @@ async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,
   if(runs.length)await tx.select({id:payrollBatch.id}).from(payrollBatch).where(inArray(payrollBatch.id,runs)).orderBy(asc(payrollBatch.id)).for('update');
   const items=new Map((await tx.select({id:payComponent.id,rule:payComponent.rule}).from(payComponent)
    .where(inArray(payComponent.id,[...new Set(candidates.map(c=>c.resolved.componentId))])).orderBy(asc(payComponent.id)).for('share')).map(item=>[item.id,item.rule as PayRule|null]));
-  // 7fbcc1e0 — the employee daily rates the employee-daily-rate rows re-price from: one read for this step's rows.
-  const dailyRates=await employeeDailyRateFactsTx(tx,ctx,candidates.filter(c=>c.resolved.calculationMethod==null&&isEmployeeDailyRateRule(items.get(c.resolved.componentId)))
-   .map(c=>({employmentId:c.resolved.employmentId,date:c.resolved.txnDate})));
+  // 7fbcc1e0 — the employee daily rates the employee-daily-rate rows re-price from: one read for this step's rows. Plan
+  // revision 2: and the rows the preview priced at a daily-paid employee's profile daily rate, on the layout's date
+  // (Lump Sum: the month's last day; Day by Day: the row's own date).
+  const entry=method==='daily'?'daily' as const:'lump' as const;
+  const dailyRates=await employeeDailyRateFactsTx(tx,ctx,candidates.filter(c=>c.resolved.calculationMethod==null).flatMap(c=>{
+   const rule=items.get(c.resolved.componentId),r=c.resolved;
+   if(isEmployeeDailyRateRule(rule))return [{employmentId:r.employmentId,date:r.txnDate}];
+   return isProfileDailyRateCandidate(rule,r.unit,r.quantity)?[{employmentId:r.employmentId,date:profileDailyRateDate(entry,r.payPeriod,r.txnDate)}]:[];
+  }));
   const ready:typeof candidates=[];
   for(const c of candidates){
    const {resolved,row}=c;
@@ -169,7 +175,10 @@ async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,
     const rule=items.get(resolved.componentId)??null;
     if(method==='daily'){
      const daily=resolveDailyImportInput(rule,resolved.explicitDailyInput);
-     if('reason' in daily||daily.unit!==resolved.unit||resolved.explicitDailyRuleHash&&resolved.explicitDailyRuleHash!==digest(JSON.stringify(rule??null)))throw new IndividualImportError('previewChanged');
+     // 7fbcc1e0 (plan revision 2) — Days on an item with no rule were accepted because the preview priced them at a
+     // daily-paid employee's profile daily rate; the re-pricing below confirms that is still so.
+     const unit='reason' in daily?(resolved.profileDailyRate&&dailyImportUsesProfileDays(rule,resolved.explicitDailyInput)?'days':null):daily.unit;
+     if(unit==null||unit!==resolved.unit||resolved.explicitDailyRuleHash&&resolved.explicitDailyRuleHash!==digest(JSON.stringify(rule??null)))throw new IndividualImportError('previewChanged');
     }
     // 7b5b1665 — a One Total for the Month row with an Input Type: Amount still needs a formula Pay Item, and Qty,
     // Hours, Days or Units must still price, with the entry pricing owner, to the previewed amount.
@@ -182,9 +191,13 @@ async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,
      if(priced.amount.toFixed(2)!==row.amount)throw new IndividualImportError('previewChanged');
     }
     // A typed-amount item has nothing to re-price; a calculating item must still price to the previewed amount.
-    else if(rule!=null){
-     const priced=await tx.transaction(savepoint=>deriveIndividualTxnAmountTx(savepoint,ctx,{componentId:resolved.componentId,employmentId:resolved.employmentId,companyId:resolved.companyId,payPeriod:resolved.payPeriod,quantity:resolved.quantity,unit:resolved.unit,effectiveDate:resolved.txnDate,dailyRates}));
+    // 7fbcc1e0 (plan revision 2) — and so must a daily-paid employee's Days row on an item with no calculation of its
+    // own: priced again at the profile daily rate, refused by name if the employee is no longer paid by the day.
+    else if(rule!=null||resolved.profileDailyRate){
+     const priced=await tx.transaction(savepoint=>deriveIndividualTxnAmountTx(savepoint,ctx,{componentId:resolved.componentId,employmentId:resolved.employmentId,companyId:resolved.companyId,payPeriod:resolved.payPeriod,quantity:resolved.quantity,unit:resolved.unit,effectiveDate:resolved.txnDate,dailyRates,
+      profileDailyRate:entry,...(resolved.profileDailyRate?{requireProfileDailyRate:true}:{})}));
      if(priced.derived&&priced.amount.toFixed(2)!==row.amount)throw new IndividualImportError('previewChanged');
+     if(resolved.profileDailyRate&&!priced.derived)throw new IndividualImportError('previewChanged');
     }
     ready.push(c);
    }catch(e){fail(row,e);}
@@ -196,6 +209,8 @@ async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,
    ...(r.targetBatchId?{batchId:r.targetBatchId}:{companyId:r.companyId,payPeriod:r.payPeriod}),employmentIds:[r.employmentId],intendedCycleId:r.intendedCycleId,
    rows:target.map(({resolved:x})=>({kind:x.kind,componentId:x.componentId,txnDate:x.txnDate,amount:x.amount,quantity:x.quantity,unit:x.unit,notes:x.notes,source:'import',sourceRef:x.sourceRef,
     ...(x.calculationMethod?{calculationMethod:x.calculationMethod}:{})})),
+   // 7fbcc1e0 (plan revision 2) — the layout's entry style, so a profile-daily-rate row is marked for re-pricing.
+   entry,
   });});
   for(const group of groups.values()){
    if(Date.now()>ceilingAt&&part.length>1)throw new StepOverrun();

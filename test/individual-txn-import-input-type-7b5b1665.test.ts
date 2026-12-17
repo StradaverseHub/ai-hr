@@ -187,14 +187,15 @@ describe('inline "Calculated by Formula" item and Day by Day', () => {
     expect(rows.map((r) => [r.amount, r.quantity, r.unit, r.calculationMethod]).sort()).toEqual([['100.00', '2.00', 'hours', null], ['88.50', null, 'amount', 'amount']]);
   });
 
-  it('keeps Day by Day quantity-only and points an Amount to One Total for the Month', async () => {
+  it('keeps Day by Day quantity-only and points an Amount to Lump Sum', async () => {
     const input = await validate('daily', [daily('OTIN', 'amount', '88.50'), daily('ONOR', 'amount', '105.40'), daily('OTIN', 'hours', '2')]);
     expect(input.preview.rows.map((r) => [r.ok, r.reason, r.detail])).toEqual([
       [false, 'dailyAmountUseMonthly', { value: 'hours' }],
       [false, 'dailyItemAmountUseMonthly', undefined],
       [true, '', undefined],
     ]);
-    expect(t('dailyAmountUseMonthly', { value: 'hours' })).toBe('Day by Day takes hours for this pay item. To import an amount, use One Total for the Month.');
-    expect(t('dailyItemAmountUseMonthly')).toContain('use One Total for the Month');
+    // 7fbcc1e0 (plan revision 2) — the layout is now named Lump Sum.
+    expect(t('dailyAmountUseMonthly', { value: 'hours' })).toBe('Day by Day takes hours for this pay item. To import an amount, use Lump Sum.');
+    expect(t('dailyItemAmountUseMonthly')).toContain('use Lump Sum.');
   });
 });

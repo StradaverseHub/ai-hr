@@ -1,7 +1,8 @@
 import { isTxnUnit } from '../lib/payroll-transaction-units';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
-import {individualTxnPricingMarkerTx,preloadIndividualTxnPricingTx,priceIndividualTxnInputTx,type IndividualCalculationMethod} from '../packs/payroll/individual-calculation';
+import {individualTxnPricingMarkerTx,preloadIndividualTxnPricingTx,priceIndividualTxnInputTx,profileDailyRateEntryOf,type IndividualCalculationMethod} from '../packs/payroll/individual-calculation';
 import { assertPayComponentCompaniesTx } from './pay-component-company';
+import { profileDailyRateDate, type IndividualTxnEntryStyle } from './pay-components';
 import {payrollEmploymentEnd,payrollEmploymentPredicate,type PayrollEligibilityRun} from './payroll-employment-eligibility';
 /**
  * 1.2.2 Individual Transaction (ADR-0056, amended by f1564110 Phase 2) — a pure dated one-off payroll
@@ -698,6 +699,10 @@ export type IndividualTxnDetail = {
   /** 792053e5 pricing marker. Lets Edit tell a priced amount (quantity is the input) from a raw input; see
    *  lib/pay-formula-input.ts. */
   pricingSource?: string | null;
+  /** 7fbcc1e0 (plan revision 2) — how the row was keyed, for the one thing it decides: the date a daily-paid employee's
+   *  profile daily rate is read on when the row is edited. `daily` only for a row the profile rate priced as a Day by
+   *  day line (its pricing marker says so); every other row is edited as a Lump Sum, the single form's own style. */
+  entry?: IndividualTxnEntryStyle;
   notes: string | null;
   /** c11e81aa — the configured Pay Cycle this row was saved against, or null when it named none. The
    *  Edit form prefills its Pay Cycle from this; attach-on-generate routes the row by it. */
@@ -744,6 +749,7 @@ export function getIndividualTxn(ctx: SessionContext, p: { id: string }): Promis
         unit: payrollIndividualTxn.unit,
         calculationMethod: payrollIndividualTxn.calculationMethod,
         pricingSource: payrollIndividualTxn.pricingSource,
+        pricingRef: payrollIndividualTxn.pricingRef,
         notes: payrollIndividualTxn.notes,
         intendedCycleId: payrollIndividualTxn.intendedCycleId,
         batchStatus: payrollBatch.status,
@@ -753,9 +759,11 @@ export function getIndividualTxn(ctx: SessionContext, p: { id: string }): Promis
       .where(eq(payrollIndividualTxn.id, p.id))
       .limit(1);
     if (!row) return null;
-    const { batchStatus, ...rest } = row;
+    // The reference itself (a rule hash or a formula revision) does not cross to the screen; only the entry style.
+    const { batchStatus, pricingRef, ...rest } = row;
     return {
       ...rest,
+      entry: (row.pricingSource === 'pay_item_rule' ? profileDailyRateEntryOf(pricingRef) : null) ?? 'lump',
       // The write guard is "unattached, or attached to a batch in WRITABLE_BATCH_STATUSES"
       // (loadWritableBatch throws otherwise). Anything else — a closed run, or a status this build does not
       // know — is reported as not editable, because the mistake that matters is offering an edit the
@@ -1201,6 +1209,13 @@ export function createIndividualTxnsBulk(
      * pay keep their existing rules (omitted ⇒ unchanged).
      */
     refuseAfterLeavingDate?: boolean;
+    /**
+     * 7fbcc1e0 (plan revision 2) — how the rows were keyed: `lump` (the single form, the Lump Sum import layout) or
+     * `daily` (the Day by day grid, the withdrawn Day by Day layout). Given, a row the employee's profile daily rate
+     * priced carries a marker naming it, so open-run re-pricing reads the rate on the same date the entry did.
+     * Omitted ⇒ no such marker, exactly as before (back pay, rewards and other module writers).
+     */
+    entry?: IndividualTxnEntryStyle;
   },
 ): Promise<{ ids: string[]; widenedEmploymentIds: string[] }> {
   return withTenant(ctx, (tx) => createIndividualTxnsBulkTx(tx, ctx, p));
@@ -1293,8 +1308,11 @@ export async function createIndividualTxnsBulkTx(
     const pricingRules:Parameters<typeof individualTxnPricingMarkerTx>[3]=new Map();
     // 7fbcc1e0 — the marker's Pay Item rules in one read (it read them per item before) and, for an item priced at the
     // employee's own daily rate, those employees' rates on the lines' dates in one more, so no line reads its own.
+    // 7fbcc1e0 (plan revision 2) — and the same read covers Days rows on pay items with no calculation of their own, on
+    // the date their profile daily rate is read (the entry style's), so a grid of a daily-paid employee's days is one read.
     const dailyRates=await preloadIndividualTxnPricingTx(tx,ctx,employmentIds.flatMap(eid=>validated.filter(r=>r.calculationMethod===undefined&&r.componentId)
-      .map(r=>({componentId:r.componentId??null,employmentId:eid,txnDate:r.txnDate}))),pricingRules);
+      .map(r=>({componentId:r.componentId??null,employmentId:eid,txnDate:r.txnDate,
+        ...(p.entry?{unit:r.unit??null,quantity:r.quantity??null,profileDate:profileDailyRateDate(p.entry,payPeriod,r.txnDate)}:{})}))),pricingRules);
     for (const eid of employmentIds) {
       for (const r of validated) {
         const priced=r.calculationMethod===undefined?null:await priceIndividualTxnInputTx(tx,ctx,{
@@ -1307,7 +1325,7 @@ export async function createIndividualTxnsBulkTx(
         // saved formula. A typed amount is never marked; see individualTxnPricingMarkerTx.
         const marker=await individualTxnPricingMarkerTx(tx,ctx,{componentId:r.componentId??null,employmentId:eid,companyId:targetCompanyId,payPeriod,txnDate:r.txnDate,
           quantity:r.quantity??null,unit:r.unit??null,amount:priced?.amount??r.amount,calculationMethod:priced?.calculationMethod??null,
-          formulaRevisionId:priced&&'formulaRevisionId' in priced?priced.formulaRevisionId:null},pricingRules,dailyRates);
+          formulaRevisionId:priced&&'formulaRevisionId' in priced?priced.formulaRevisionId:null,...(p.entry?{entry:p.entry}:{})},pricingRules,dailyRates);
         const [row] = await tx
           .insert(payrollIndividualTxn)
           .values({
@@ -1519,6 +1537,10 @@ export function updateIndividualTxn(
     /** ad6ed930 — as on createIndividualTxnsBulk: refuse MOVING the Effective Date after the employee's last day. A
      *  row already dated there stays editable (its other fields), so saved transactions keep working as before. */
     refuseAfterLeavingDate?: boolean;
+    /** 7fbcc1e0 (plan revision 2) — as on createIndividualTxnsBulk: the edit was keyed through an entry screen, so a
+     *  row its profile daily rate priced is marked. The row's own style (`entry` on IndividualTxnDetail) is the one
+     *  to pass; omitted ⇒ no such marker, exactly as before. */
+    entry?: IndividualTxnEntryStyle;
   },
 ): Promise<{ id: string }> {
   return withTenant(ctx, async (tx) => {
@@ -1590,7 +1612,7 @@ export function updateIndividualTxn(
         ?{pricingSource:existing.pricingSource,pricingRef:existing.pricingRef,pricedAt:existing.pricedAt}
         :await individualTxnPricingMarkerTx(tx,ctx,{componentId:nextComponentId??null,employmentId:existing.employmentId,companyId:batch?.companyId??existing.companyId!,payPeriod,
           txnDate:nextDate,quantity:nextQuantity,unit:(patch.unit!==undefined?patch.unit:existing.unit) as string|null,amount:Number(patch.amount??existing.amount),
-          calculationMethod:nextMethod,formulaRevisionId:priced&&'formulaRevisionId' in priced?priced.formulaRevisionId:null});
+          calculationMethod:nextMethod,formulaRevisionId:priced&&'formulaRevisionId' in priced?priced.formulaRevisionId:null,...(p.entry?{entry:p.entry}:{})});
       Object.assign(patch,marker);
     }
     if (Object.keys(patch).length > 0) {
