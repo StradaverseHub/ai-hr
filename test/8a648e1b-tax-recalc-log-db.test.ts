@@ -12,12 +12,14 @@
  *  · an expired preview cannot be confirmed; Refresh reads the same choices and queues one new preview per job;
  *  · the same selection gives identical results through the background job, the direct preview and a refresh;
  *  · search without a company covers every permitted company, one line per employment, never a forbidden company;
+ *    nothing is preloaded; its history part (app.payroll_tax_basis_subject_search, 10120) finds an employee who left
+ *    during the tax year under the company that paid them, and never a company the caller may not view, even asked;
  *  · each company's years come from processed or closed payroll only.
  */
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
-import {and,eq} from 'drizzle-orm';
+import {and,eq,sql} from 'drizzle-orm';
 import {randomUUID} from 'node:crypto';
-import type {SessionContext} from '../db/client';
+import {withTenant,type SessionContext} from '../db/client';
 import * as S from '../db/schema';
 import {runBulkJobTick} from '../core/bulk-job-worker';
 import {createCompany} from '../core/admin';
@@ -159,6 +161,8 @@ describe('8a648e1b Preview Recalculation Log',()=>{
 
   const refresh=await readTaxBasisJobRefresh(ctx,id);
   expect(refresh?.selections).toEqual([selection()]);
+  // The selected employee's name line comes from the job's own preview (nothing is preloaded).
+  expect(refresh?.employees).toEqual([{id:employee,companyId:b.companyId,employeeNo:'0007',name:'Fictional Aina'}]);
   expect((await readTaxBasisJobRefresh(ctx,id))?.operationKey).toBe(refresh?.operationKey);
   expect(refresh?.operationKey).not.toBe(id);
   // Only the submitter's own finished preview can be refreshed.
@@ -227,6 +231,30 @@ describe('8a648e1b search and years',()=>{
   expect(await searchCurrentTaxBasisEmployees(ctx,[restricted],'m101')).toEqual([]);
   expect(await searchCurrentTaxBasisEmployees(ctx,null,'restricted')).toEqual([]);
   expect(await searchCurrentTaxBasisEmployees(ctx,null,'m')).toEqual([]);
+  // Nothing is preloaded: Selected Employees searches.
+  expect((await taxBasisOptions(ctx)).employees).toEqual([]);
+ },120000);
+
+ it('finds an employee who left during the tax year under the company that paid them, never a company the caller may not view',async()=>{
+  // Fictional Aina (0007) was paid January to March 2026 (imported history) and left on 31 March 2026.
+  await owner.db.update(S.employment).set({terminatedOn:'2026-03-31'}).where(eq(S.employment.id,employee));
+  const line={id:employee,companyId:b.companyId,employeeNo:'0007',name:'Fictional Aina'};
+  expect(await searchCurrentTaxBasisEmployees(ctx,null,'0007')).toEqual([line]);
+  expect(await searchCurrentTaxBasisEmployees(ctx,[b.companyId],'aina')).toEqual([line]);
+  // The history part alone finds the leaver through the payslips that company processed.
+  const history=(who:SessionContext,companies:string[]|null,term:string)=>withTenant(who,async tx=>[...await tx.execute<{id:string;company_id:string;employee_no:string;name:string}>(sql`
+   select * from app.payroll_tax_basis_subject_search(${companies===null?sql`null::uuid[]`:sql`array[${sql.join(companies.map(id=>sql`${id}::uuid`),sql`,`)}]::uuid[]`},${term}::text,null::text,null::uuid,null::uuid,1000)`)]);
+  expect(await history(ctx,null,'aina')).toEqual([{id:employee,company_id:b.companyId,employee_no:'0007',name:'Fictional Aina'}]);
+  // Bounds: a one-character term and a half cursor return nothing.
+  expect(await history(ctx,null,'a')).toEqual([]);
+  expect(await withTenant(ctx,async tx=>[...await tx.execute(sql`select * from app.payroll_tax_basis_subject_search(null::uuid[],'aina'::text,'0007'::text,null::uuid,null::uuid,30)`)])).toEqual([]);
+  // Once the caller may not view the paying company, neither the search nor its history part returns the leaver, even
+  // when the client sends that company's id.
+  await denyView(b.companyId);
+  expect(await searchCurrentTaxBasisEmployees(ctx,null,'0007')).toEqual([]);
+  expect(await searchCurrentTaxBasisEmployees(ctx,[b.companyId],'0007')).toEqual([]);
+  expect(await history(ctx,[b.companyId],'aina')).toEqual([]);
+  expect(await history(ctx,null,'aina')).toEqual([]);
  },120000);
 
  it('offers each company\'s years from processed or closed payroll only, moving forward when a newer year is processed',async()=>{

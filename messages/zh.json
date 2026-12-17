@@ -38442,7 +38442,8 @@
       "exempt": "免税收入",
       "confirmedBy": "确认人",
       "confirmedAt": "确认时间"
-    }
+    },
+    "searchToFind": "输入员工编号或姓名的至少 2 个字符以查找员工，包括已离职员工。"
   },
   "entra": {
     "title": "Microsoft Entra ID",

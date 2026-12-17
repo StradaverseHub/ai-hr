@@ -38442,7 +38442,8 @@
       "exempt": "Thu nhập được miễn",
       "confirmedBy": "Người xác nhận",
       "confirmedAt": "Thời điểm xác nhận"
-    }
+    },
+    "searchToFind": "Nhập ít nhất 2 ký tự của mã hoặc tên nhân viên để tìm nhân viên, kể cả những người đã nghỉ việc."
   },
   "entra": {
     "title": "Microsoft Entra ID",

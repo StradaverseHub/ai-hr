@@ -262,7 +262,7 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13090,version:'7',when:1795495009690,tag:'9690_employee_code_one_person',breakpoints:true},
  // 16 Dec 2026 (0fa3eb53 step 1) — movement_check may carry replaceHistory (one bulk_job_kind input_shape key, a one-row UPDATE).
  {idx:13400,version:'7',when:1795495010000,tag:'10000_movement_check_replace_history',breakpoints:true},
- // 17 Dec 2026 (board 8a648e1b, 10120) — Preview Recalculation Log: one read-only definer and a partial bulk_job index.
+ // 17 Dec 2026 (board 8a648e1b, 10120) — Preview Recalculation Log read, employee search history part (two read-only definers) and a partial bulk_job index.
  {idx:13520,version:'7',when:1795495010120,tag:'10120_payroll_tax_basis_job_log',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[

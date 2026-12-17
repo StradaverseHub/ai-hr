@@ -4,7 +4,7 @@ import {assertModuleGate} from './module-gate';
 import {createHash} from 'node:crypto';
 import {bulkJobProgress,bulkJobTx,enqueueBulkJobTx,type BulkJobRow} from './bulk-job';
 import type {BulkJobPreparedStepHandler} from './bulk-job-worker';
-import {calculateTaxBasisPreview,continueTaxBasisBatch,planTaxBasisPreviewTx,prepareReviewedTaxBasisConfirmation,saveTaxBasisPreviewTx} from './payroll-tax-basis';
+import {calculateTaxBasisPreview,continueTaxBasisBatch,planTaxBasisPreviewTx,prepareReviewedTaxBasisConfirmation,saveTaxBasisPreviewTx,type TaxBasisSubject} from './payroll-tax-basis';
 import {PayrollTaxBasisError,TAX_BASIS_HISTORY_CHANGED,TAX_BASIS_JOB_PAGE_SIZE,TAX_BASIS_PREVIEW_CHUNK_SIZE,taxBasisJobReference,taxBasisJobStatus,taxBasisProgressPercent,type TaxBasisEmployee,type TaxBasisHistoryRow,type TaxBasisJobCursor,type TaxBasisJobRow,type TaxBasisJobSummary,type TaxBasisPreview,type TaxBasisSelection} from '../lib/payroll-tax-basis';
 
 const KIND='payroll_tax_basis_group';
@@ -316,7 +316,7 @@ function refreshOperationKey(jobId:string){
  * and employee choice, read from the job's saved previews, with a stable idempotency key. Null when the job is not the
  * caller's finished preview, or a company in it is no longer one the caller may recalculate. Reads only; the caller
  * queues the new preview through the existing request, which checks permission again. */
-export async function readTaxBasisJobRefresh(ctx:SessionContext,id:string):Promise<{selections:TaxBasisSelection[];operationKey:string}|null>{
+export async function readTaxBasisJobRefresh(ctx:SessionContext,id:string):Promise<{selections:TaxBasisSelection[];operationKey:string;employees:TaxBasisSubject[]}|null>{
  if(!validId(id))return null;
  assertModuleGate(ctx,'payroll');
  return withTenant(ctx,async tx=>{
@@ -340,7 +340,17 @@ export async function readTaxBasisJobRefresh(ctx:SessionContext,id:string):Promi
   const selections=job.companyIds.map(companyId=>{const row=byCompany.get(companyId)!;
    return {companyId,year:row.year,upToMonth:row.upToMonth,employmentIds:row.all?null:[...new Set(row.employmentIds)]};});
   try{validateSelections(selections);}catch(error){if(error instanceof PayrollTaxBasisError)return null;throw error;}
-  return {selections,operationKey:refreshOperationKey(id)};
+  // The selected employees' name lines as the job's own previews recorded them (nothing is preloaded any more), so the
+  // refreshed selection shows who is in it. One statement over the same saved previews.
+  const employees=await tx.execute<TaxBasisSubject>(sql`
+   select distinct on (p.company_id,x->>'id') x->>'id' as id,p.company_id as "companyId",coalesce(x->>'employeeNo','') as "employeeNo",coalesce(x->>'name','') as name
+   from bulk_job j cross join lateral jsonb_array_elements(j.result->'refs') r(ref)
+   join payroll_tax_basis_preview p on p.id=(r.ref->>'previewId')::uuid and p.company_id=(r.ref->>'companyId')::uuid
+    and p.tenant_id=j.tenant_id and p.created_by=j.created_by
+   cross join lateral jsonb_array_elements(case when jsonb_typeof(p.preview->'employees')='array' then p.preview->'employees' else '[]'::jsonb end) x
+   where j.id=${id}::uuid and j.kind=${KIND} and jsonb_typeof(p.selection->'employmentIds')='array' and (p.selection->'employmentIds') @> jsonb_build_array(x->>'id')
+   order by p.company_id,x->>'id'`);
+  return {selections,operationKey:refreshOperationKey(id),employees:[...employees]};
  },{readOnlySnapshot:true});
 }
 

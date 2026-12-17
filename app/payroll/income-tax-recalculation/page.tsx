@@ -1,10 +1,10 @@
 import {getTranslations} from 'next-intl/server';
 import {requirePayrollAccess} from '@/lib/authz';
 import Link from 'next/link';
-import {taxBasisOptions,getTaxBasisBatch,readTaxBasisJobRefresh} from '@/packs/payroll/service';
+import {taxBasisOptions,getTaxBasisBatch,readTaxBasisJobRefresh,taxBasisLinkedEmployee} from '@/packs/payroll/service';
 import {PageHeader,pageWideCls} from '@/components/ui';
 import type {TaxBasisSelection} from '@/lib/payroll-tax-basis';
-import {TaxBasisWorkflow,type TaxBasisGroupProgressLink} from './workflow';
+import {TaxBasisWorkflow,type TaxBasisGroupProgressLink,type TaxBasisOptions} from './workflow';
 import {TaxBasisHistoryView,TAX_BASIS_HISTORY_HREF} from './history-view';
 import {TaxBasisJobLogView,TAX_BASIS_JOB_LOG_HREF} from './job-log-view';
 
@@ -23,11 +23,20 @@ export default async function TaxBasisPage({searchParams}:{searchParams:Promise<
       && Number.isInteger(finalMonth) && finalMonth>=1 && finalMonth<=12
       ? {companyId:company,year:assessmentYear,upToMonth:finalMonth,employmentIds:employee && /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(employee) ? [employee] : null}
       : undefined;
+  // 8a648e1b — no employee is preloaded: the employees a retry, a link or a refresh pre-selects get their name lines here.
+  const preselected:TaxBasisOptions['employees']=[];
   if(retry&&/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(retry)){
     const batch=await getTaxBasisBatch(ctx,retry);
     // d5dca0c1 — failed employees and employees whose preview was out of date get a fresh preview together.
-    const failed=batch?.employees.filter(employee=>employee.status==='failed'||employee.status==='outdated').map(employee=>employee.id)??[];
-    if(batch&&failed.length)initialSelection={companyId:batch.companyId,year:batch.year,upToMonth:batch.upToMonth,employmentIds:failed};
+    const failedEmployees=batch?.employees.filter(employee=>employee.status==='failed'||employee.status==='outdated')??[];
+    if(batch&&failedEmployees.length){
+      initialSelection={companyId:batch.companyId,year:batch.year,upToMonth:batch.upToMonth,employmentIds:failedEmployees.map(employee=>employee.id)};
+      preselected.push(...failedEmployees.map(employee=>({id:employee.id,companyId:batch.companyId,employeeNo:employee.employeeNo,name:employee.name})));
+    }
+  }
+  if(!preselected.length&&initialSelection?.employmentIds?.length===1){
+    const linked=await taxBasisLinkedEmployee(ctx,initialSelection.companyId,initialSelection.employmentIds[0]);
+    if(linked)preselected.push(linked);
   }
   // "Refresh preview" starts the fresh preview at once. It is never confirmed automatically: the user reviews and confirms.
   const autoPreview=refresh==='1'&&!!initialSelection?.employmentIds&&!initialGroup;
@@ -36,6 +45,6 @@ export default async function TaxBasisPage({searchParams}:{searchParams:Promise<
   const refreshing=refreshJob&&!initialGroup&&/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/.test(refreshJob)?await readTaxBasisJobRefresh(ctx,refreshJob):undefined;
   return <div className={pageWideCls}><PageHeader title={t('title')} description={t('description')} back={{href:'/payroll/setup',label:t('backSettings')}}
     actions={<div className="flex flex-wrap gap-3"><Link href={TAX_BASIS_JOB_LOG_HREF} className={headerLink}>{t('jobLog')}</Link><Link href={TAX_BASIS_HISTORY_HREF} className={headerLink}>{t('history')}</Link></div>}/>
-    <TaxBasisWorkflow options={options} initialSelection={initialSelection} initialGroup={initialGroup} autoPreview={autoPreview}
+    <TaxBasisWorkflow options={{...options,employees:[...options.employees,...preselected,...(refreshing?.employees??[])]}} initialSelection={initialSelection} initialGroup={initialGroup} autoPreview={autoPreview}
       initialRefresh={refreshing??undefined} refreshUnavailable={refreshing===null}/></div>;
 }

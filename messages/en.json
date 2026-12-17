@@ -38442,7 +38442,8 @@
       "exempt": "Exempt income",
       "confirmedBy": "Confirmed by",
       "confirmedAt": "Confirmed"
-    }
+    },
+    "searchToFind": "Type at least 2 characters of an Employee ID or name to find employees, including those who have left."
   },
   "entra": {
     "title": "Microsoft Entra ID",

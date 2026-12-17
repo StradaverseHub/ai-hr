@@ -38442,7 +38442,8 @@
       "exempt": "Pendapatan dikecualikan",
       "confirmedBy": "Disahkan oleh",
       "confirmedAt": "Disahkan"
-    }
+    },
+    "searchToFind": "Taip sekurang-kurangnya 2 aksara ID atau nama pekerja untuk mencari pekerja, termasuk yang telah berhenti."
   },
   "entra": {
     "title": "Microsoft Entra ID",

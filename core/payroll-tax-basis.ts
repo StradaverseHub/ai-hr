@@ -455,27 +455,62 @@ async function computeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection):P
  const skippedCount=results.filter(r=>r.status==='skipped').length;
  return {companyId:selection.companyId,companyName:company.name,year:selection.year,upToMonth:selection.upToMonth,selection:selection.employmentIds===null?'all':'selected',settingsHash,totals:{beforeTaxable,taxable,difference:beforeTaxable===null||taxable===null?null:round(taxable-beforeTaxable),beforeExempt:sum('beforeExempt'),exempt:sum('exempt')},eligibleCount:ready.length,unchangedCount:results.filter(r=>r.status==='unchanged').length,blockedCount:results.filter(r=>r.status==='blocked').length,...(skippedCount?{skippedCount}:{}),recordCount:ready.reduce((n,r)=>n+r.recordCount,0),employees:results};
 }
-/** Current employees may have no saved payroll yet. The historical picker remains the authority
- * for original-employer records after a transfer. This bounded search adds current matches only.
- * Board 8a648e1b — companyIds null searches every company the caller may view and recalculate, without a company
- * chosen first: one statement, permission checked once per company. Each employment stays its own line with its own
- * company (the same Employee ID in two companies is two lines; never merged). */
-export async function searchCurrentTaxBasisEmployees(ctx:SessionContext,companyIds:string[]|null,query:string){
+export type TaxBasisSubject={id:string;companyId:string;employeeNo:string;name:string};
+export type TaxBasisSubjectCursor={employeeNo:string;companyId:string;id:string};
+const TAX_BASIS_SEARCH_LIMIT=30;
+/** C-collation order of the employee search, matching both statements' ORDER BY: Employee ID, company, employment. */
+const subjectOrder=(a:TaxBasisSubject,b:TaxBasisSubject)=>a.employeeNo<b.employeeNo?-1:a.employeeNo>b.employeeNo?1:a.companyId<b.companyId?-1:a.companyId>b.companyId?1:a.id<b.id?-1:a.id>b.id?1:0;
+/** Board 8a648e1b — Selected Employees' search, replacing the preload of every past employee (owner approval,
+ * 17 December 2026). Two set-based statements in one transaction, merged and cut to 30 lines:
+ *  · current employments of the permitted companies, under row security (they may have no saved payroll yet);
+ *  · the history part, app.payroll_tax_basis_subject_search (migration 10120): an employment with each permitted company
+ *    that paid it an effective processed or closed payslip, so a leaver or an employee who moved company is found under
+ *    the company that paid them (the historical picker stays the authority for original-employer records).
+ * companyIds null searches every company the caller may view and recalculate; a list only narrows that set (each
+ * statement computes the permitted companies itself, once). Each employment stays its own line with its own company:
+ * the same Employee ID in two companies is two lines, never merged. Keyset paged by (Employee ID, company, employment). */
+export async function searchCurrentTaxBasisEmployees(ctx:SessionContext,companyIds:string[]|null,query:string,after:TaxBasisSubjectCursor|null=null):Promise<TaxBasisSubject[]>{
  const term=query.trim().slice(0,120).toLowerCase();
  if(term.length<2||companyIds!==null&&(!Array.isArray(companyIds)||!companyIds.length||companyIds.length>500||companyIds.some(id=>!uuid.test(id))))return [];
+ if(after&&(typeof after.employeeNo!=='string'||after.employeeNo.length>200||!uuid.test(after.companyId)||!uuid.test(after.id)))return [];
  assertModuleGate(ctx,'payroll');
- return withTenant(ctx,async tx=>[...await tx.execute<{id:string;companyId:string;employeeNo:string;name:string}>(sql`
-  with permitted as materialized (
-   select id from company where tenant_id=${ctx.tenantId}::uuid ${companyIds===null?sql``:sql`and id=any(${uuidArray(companyIds)})`} and archived_at is null
-    and app.payroll_tax_basis_permission(id,'payroll.tax-basis.view')
-    and app.payroll_tax_basis_permission(id,'payroll.tax-basis.recalculate')
-  )
-  select e.id,e.company_id as "companyId",coalesce(e.employee_code,'') as "employeeNo",p.full_name as name
-   from permitted c join employment e on e.company_id=c.id
-   join person p on p.id=e.person_id and p.tenant_id=e.tenant_id
-   where e.tenant_id=${ctx.tenantId}::uuid
-    and (position(${term} in lower(coalesce(e.employee_code,'')))>0 or position(${term} in lower(p.full_name))>0)
-   order by coalesce(e.employee_code,''),e.company_id,e.id limit 30`)]);
+ return withTenant(ctx,async tx=>{
+  await lockPayrollHistoryReadTx(tx,ctx.tenantId);
+  const current=await tx.execute<TaxBasisSubject>(sql`
+   with permitted as materialized (
+    select id from company where tenant_id=${ctx.tenantId}::uuid ${companyIds===null?sql``:sql`and id=any(${uuidArray(companyIds)})`} and archived_at is null
+     and app.payroll_tax_basis_permission(id,'payroll.tax-basis.view')
+     and app.payroll_tax_basis_permission(id,'payroll.tax-basis.recalculate')
+   )
+   select e.id,e.company_id as "companyId",coalesce(e.employee_code,'') as "employeeNo",p.full_name as name
+    from permitted c join employment e on e.company_id=c.id
+    join person p on p.id=e.person_id and p.tenant_id=e.tenant_id
+    where e.tenant_id=${ctx.tenantId}::uuid
+     and (position(${term} in lower(coalesce(e.employee_code,'')))>0 or position(${term} in lower(p.full_name))>0)
+     ${after?sql`and (coalesce(e.employee_code,'') collate "C",e.company_id,e.id)>(${after.employeeNo} collate "C",${after.companyId}::uuid,${after.id}::uuid)`:sql``}
+    order by coalesce(e.employee_code,'') collate "C",e.company_id,e.id limit ${TAX_BASIS_SEARCH_LIMIT}`);
+  const historical=await tx.execute<TaxBasisSubject>(sql`
+   select id,company_id as "companyId",employee_no as "employeeNo",name
+    from app.payroll_tax_basis_subject_search(${companyIds===null?sql`null::uuid[]`:uuidArray(companyIds)},${term}::text,${after?.employeeNo??null}::text,${after?.companyId??null}::uuid,${after?.id??null}::uuid,${TAX_BASIS_SEARCH_LIMIT}::integer)`);
+  const lines=new Map([...current,...historical].map(row=>[row.id+':'+row.companyId,{id:row.id,companyId:row.companyId,employeeNo:row.employeeNo,name:row.name}]));
+  return [...lines.values()].sort(subjectOrder).slice(0,TAX_BASIS_SEARCH_LIMIT);
+ });
+}
+/** Board 8a648e1b — the name line of an employee a link pre-selects (Draft payroll's "review income tax" link), since
+ * nothing is preloaded any more: one row under row security, only for a company the caller may view and recalculate. */
+export async function taxBasisLinkedEmployee(ctx:SessionContext,companyId:string,employmentId:string):Promise<TaxBasisSubject|null>{
+ if(!uuid.test(companyId)||!uuid.test(employmentId))return null;
+ assertModuleGate(ctx,'payroll');
+ return withTenant(ctx,async tx=>{
+  const [row]=await tx.execute<TaxBasisSubject>(sql`
+   select e.id,c.id as "companyId",coalesce(e.employee_code,'') as "employeeNo",p.full_name as name
+    from company c join employment e on e.id=${employmentId}::uuid and e.tenant_id=c.tenant_id
+    join person p on p.id=e.person_id and p.tenant_id=e.tenant_id
+    where c.id=${companyId}::uuid and c.tenant_id=${ctx.tenantId}::uuid and c.archived_at is null
+     and app.payroll_tax_basis_permission(c.id,'payroll.tax-basis.view')
+     and app.payroll_tax_basis_permission(c.id,'payroll.tax-basis.recalculate')`);
+  return row?{id:row.id,companyId:row.companyId,employeeNo:row.employeeNo,name:row.name}:null;
+ },{readOnlySnapshot:true});
 }
 export async function taxBasisOptions(ctx:SessionContext){return withTenant(ctx,async tx=>{
  await lockPayrollHistoryReadTx(tx,ctx.tenantId);
@@ -485,12 +520,10 @@ export async function taxBasisOptions(ctx:SessionContext){return withTenant(ctx,
  const companies=await tx.execute<{id:string;name:string;code:string|null;canRecalculate:boolean;years:number[]}>(sql`select c.id,c.legal_name as name,nullif(btrim(c.company_label),'') as code,app.payroll_tax_basis_permission(c.id,'payroll.tax-basis.recalculate') as "canRecalculate",
   coalesce((select array_agg(distinct left(pb.pay_period,4)::integer order by left(pb.pay_period,4)::integer desc) from payroll_batch pb where pb.company_id=c.id and pb.status in ('processed','closed')),'{}'::integer[]) as years
   from company c where c.archived_at is null and app.payroll_tax_basis_permission(c.id,'payroll.tax-basis.view') order by c.legal_name,c.id`);
- const canRecalculate=companies.some(company=>company.canRecalculate),ids=companies.map(company=>company.id);if(!ids.length)fail('Income-tax recalculation access is unavailable.');
- const employees:{id:string;companyId:string;employeeNo:string;name:string}[]=[];
- for(let offset=0;;offset+=500){
-  const page=await tx.execute<{id:string;companyId:string;employeeNo:string;name:string}>(sql`select * from app.payroll_tax_basis_subject_page(${uuidArray(ids)},${offset},500)`);
-  employees.push(...page);if(page.length<500)break;
- }
+ const canRecalculate=companies.some(company=>company.canRecalculate);if(!companies.length)fail('Income-tax recalculation access is unavailable.');
+ // Board 8a648e1b — no employee is preloaded (the 500-row page loop is gone): Selected Employees searches
+ // (searchCurrentTaxBasisEmployees), and the page adds only the employees a link or a retry pre-selects.
+ const employees:TaxBasisSubject[]=[];
  const years=[...new Set(companies.flatMap(company=>company.years))].sort((a,b)=>b-a);return {companies:[...companies],employees,years,canRecalculate};
  });}
 /** The preview computes in one read-only snapshot with no tenant-wide lock: everything it reads is committed
