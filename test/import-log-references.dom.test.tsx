@@ -30,7 +30,7 @@ vi.mock('@/core/import-history',()=>({getImportRun:m.personnelRun}));
 vi.mock('@/packs/attendance/service',()=>({listClockingImportRuns:m.clockList,getClockingImportRun:m.clockGet}));
 vi.mock('../app/payroll/transactions/individual/imports/[attemptId]/result-rows',()=>({IndividualImportRows:()=>null}));
 vi.mock('../app/payroll/transactions/individual/imports/batches/[jobId]/batch-controls',()=>({ImportBatchControls:()=>null}));
-vi.mock('../app/payroll/transactions/import-excel/individual-actions',()=>({revertIndividualImportAction:vi.fn()}));
+vi.mock('../app/payroll/transactions/import-excel/individual-actions',()=>({revertIndividualImportAction:vi.fn(),cancelIndividualImportAction:vi.fn()}));
 vi.mock('../app/payroll/history-import/revision-preview',()=>({RevisionPreview:()=>null}));
 vi.mock('../app/payroll/history-import/logs/[attemptId]/revert-control',()=>({RevertControl:({attemptId}:{attemptId:string})=><button data-attempt={attemptId}>revert</button>}));
 // The log page's "recent imports" table is an async server component of its own (tested directly below).

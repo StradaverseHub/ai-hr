@@ -1,3 +1,28 @@
+# Individual import: stage timing and Stop Import (board 3da1419c stage 1), 17 December 2026
+
+Reserve `10100_individual_import_stop_timing`, journal index `13500`, timestamp `1795495010100`, SQL SHA-256
+`1440a23988345e1e7ddf7eccc9c0e831f217a71b6b592d143883ce7649d8043e`. Merged onto main `27a0d2e6de` (which carries the
+Individual import speed fix, PR 562, no migration), whose journal ends at `10000_movement_check_replace_history`
+(index `13400`, timestamp `1795495010000`); 10100 is above that tail and unused on main. Allocated by the release coordinator on 17
+December. Competing reservations: `10010`–`10040` on the leave chain (BOARD 3's block `10020`–`10060`), `10050`–`10090`
+held by the release coordinator, and `10110` given to board 773bab8f; this entry uses none of them. Every lower five-digit migration that ships must reach an installation before this one:
+a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+`payroll_individual_import_job` gains six nullable columns with no default (no rewrite, no backfill; NULL on every
+existing batch): `confirmed_at`, `import_started_at`, `cancel_requested_at`, `cancel_requested_by`, `cancelled_at`
+and `metrics` (a bounded jsonb object, at most 2 KB, checked on the new column only). The ADD COLUMN step waits at
+most 5 s for its lock. A BEFORE UPDATE OF state-and-the-new-columns trigger (owner-only function
+`app.payroll_individual_import_job_confirmed_at()`) stamps `confirmed_at` on the creator's ready -> confirmed update,
+so the application gets no column grant, and refuses (42501) any change `ai_hr_app` itself makes to the six new
+columns, which default privileges could otherwise allow inside the confirm update. `app.payroll_individual_import_request_cancel(uuid)` (SECURITY DEFINER,
+pinned search path, PUBLIC revoked, `ai_hr_app` executes) records the creator's stop request once for a pending,
+validating, confirmed or importing batch; it calls no access primitive (the caller proves company scope through the
+job's row-security read in the same transaction). Writers of the table reviewed: the submit insert and the confirm
+update (`core/individual-import-job.ts`), the worker (owner), `app.payroll_individual_import_request_revert` (7140)
+and the new definer. No existing column, constraint, policy or grant changes. This entry carries no deployment
+authority.
+
 # Entitlement tables own their selection (board 16282297 phase A), 17 December 2026
 
 Reserve `10040_entitlement_selection_members`, journal index `13440`, timestamp `1795495010040`, SQL SHA-256

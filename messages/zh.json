@@ -11629,7 +11629,8 @@
         "failed": "失败",
         "stopped": "已停止",
         "reverting": "正在撤销",
-        "reverted": "已撤销"
+        "reverted": "已撤销",
+        "cancelled": "已取消"
       },
       "open": "导入 Excel",
       "log": "导入日志",
@@ -11698,7 +11699,8 @@
         "confirmed": "已确认导入",
         "reverted": "已撤销导入",
         "revert-refused": "撤销被拒绝",
-        "stopped": "导入已停止"
+        "stopped": "导入已停止",
+        "cancelled": "已请求停止"
       },
       "inputType": "输入类型",
       "inputTypeName": "{type, select, amount {金额} qty {数量} hours {小时} days {天数} units {单位} minutes {分钟} other {{type}}}",
@@ -11730,7 +11732,35 @@
       "template": "下载模板",
       "templateMonthly": "一次性总额：每月一行，填写当月总额。",
       "templateDaily": "逐日输入：每个日期一行，各有自己的生效日期。每一行都会成为单独的交易。",
-      "oldDailyFiles": "已按“逐日输入”模板准备的文件仍可上传，并按原方式处理。"
+      "oldDailyFiles": "已按“逐日输入”模板准备的文件仍可上传，并按原方式处理。",
+      "waitingToStart": "等待开始",
+      "queueWait": "已等待 {wait}。导入逐个运行；前面的批次完成后即开始此导入。",
+      "waited": "等待了 {wait}",
+      "took": "用时 {time}",
+      "durationHours": "{hours} 小时 {minutes} 分钟",
+      "durationMinutes": "{minutes} 分 {seconds} 秒",
+      "durationSeconds": "{seconds} 秒",
+      "confirmedAt": "确认时间",
+      "importStartedAt": "导入开始时间",
+      "stopRequestedAt": "请求停止时间",
+      "cancelledAt": "取消时间",
+      "notImportedRows": "未导入",
+      "notImported": "未导入",
+      "cancelled": "已由用户停止",
+      "cancelledNotice": "此导入已取消。已导入 {written} 行，这些行保留在薪资中；其余行未导入。撤销可删除已导入的行。",
+      "stopUnavailable": "此导入已结束，无法再停止。",
+      "stopImport": "停止导入",
+      "stopTitle": "停止此导入？",
+      "stopConfirm": "停止此导入？已导入的行将保留在薪资中。尚未导入的行将不会被导入。",
+      "keepImporting": "继续导入",
+      "stopping": "正在停止… 已导入的行保留在薪资中；不会再导入更多行。",
+      "rowFilter": "显示行",
+      "rowFilters": {
+        "all": "全部（{count}）",
+        "imported": "已导入（{count}）",
+        "failed": "失败（{count}）",
+        "not_imported": "未导入（{count}）"
+      }
     },
     "kwspValidation": {
       "title": "验证警告",
