@@ -93,11 +93,34 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
    expect(value.cc,'leave_approval_template.cc').toEqual([]);
    const original={...value};delete original.cc;return {value:original};
   })});
-  expect(withoutTemplateCc(withoutPendingYearCycle(await snapshot()))).toEqual(old);
+  // 10020 (2e1666ba rev 4) gives a leave type with no cycle of its own (year_cycle_override NULL) the one cycle every
+  // company of its tenant uses: c2c for calendar, a2a for anniversary; a tenant with mixed cycles or no company keeps NULL.
+  // The expected cycle is derived here from the company rows (10020's input, which it never writes); each backfilled row
+  // must hold exactly that before it is compared with its original value, and the rule-version trigger (0925/9500) moves
+  // its rule_version once (checked below). Any other change still fails.
+  const companyCycles=new Map<string,Set<string>>();
+  for(const row of (await target.client.unsafe(`select tenant_id::text as tenant_id,leave_cycle from public.company`)) as unknown as {tenant_id:string;leave_cycle:string}[])
+   companyCycles.set(row.tenant_id,(companyCycles.get(row.tenant_id)??new Set<string>()).add(row.leave_cycle));
+  const cycleFromCompanies=(tenantId:string)=>{const one=companyCycles.get(tenantId);if(one?.size!==1)return null;const [cycle]=[...one];return cycle==='calendar'?'c2c':cycle==='anniversary'?'a2a':null;};
+  const oldTypes=new Map((old.leave_type as {value:Record<string,unknown>}[]).map(({value})=>[String(value.id),value] as const));
+  const backfilled=new Set<string>();
+  const withoutCycleBackfill=(out:Record<string,unknown>)=>({...out,leave_type:(out.leave_type as {value:Record<string,unknown>}[]).map(({value})=>{
+   const before=oldTypes.get(String(value.id));
+   const expected=before&&Object.hasOwn(before,'year_cycle_override')&&before.year_cycle_override===null?cycleFromCompanies(String(value.tenant_id)):null;
+   if(expected===null)return {value};
+   expect(value.year_cycle_override,'leave_type.year_cycle_override backfilled by 10020 for '+JSON.stringify(value.name)).toBe(expected);
+   backfilled.add(String(value.id));
+   return {value:{...value,year_cycle_override:null}};
+  })});
+  expect(withoutCycleBackfill(withoutTemplateCc(withoutPendingYearCycle(await snapshot())))).toEqual(old);
+  expect(backfilled.size,'10020 backfilled the populated leave types of a one-cycle tenant').toBeGreaterThan(0);
   const afterLedger=await target.db.execute<{hash:string;created_at:string}>(sql`select hash,created_at::text from drizzle.__drizzle_migrations order by created_at,id`);
   expect(afterLedger.slice(0,installed.length)).toEqual(beforeLedger);
   expect(afterLedger.slice(installed.length)).toEqual(tail.map(({tag,when})=>({hash:createHash('sha256').update(readFileSync(`db/migrations/${tag}.sql`)).digest('hex'),created_at:String(when)})));
-  for(const table of ['leave_type','leave_approval_policy','leave_approval_template']){
+  // Versioned at 1 by the tail; a leave type 10020 backfilled moved once more, to 2 (its documented trigger effect).
+  const typeVersions=Object.fromEntries(((await target.client.unsafe(`select id::text as id,rule_version from public.leave_type`)) as unknown as {id:string;rule_version:number}[]).map(row=>[row.id,row.rule_version]));
+  expect(typeVersions).toEqual(Object.fromEntries([...oldTypes.keys()].map(id=>[id,backfilled.has(id)?2:1])));
+  for(const table of ['leave_approval_policy','leave_approval_template']){
    expect(await target.client.unsafe(`select distinct rule_version from public.${table}`)).toEqual([{rule_version:1}]);
   }
   await target.client.unsafe(`update public.leave_approval_policy set levels='["hr_admin"]'::jsonb`);

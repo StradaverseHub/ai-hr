@@ -1303,7 +1303,17 @@ export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:st
  for(const entry of APPROVED_UPGRADE_TAIL)expect(createHash('sha256').update(readFileSync('db/migrations/'+entry.tag+'.sql')).digest('hex'),entry.tag+' reviewed pending SQL identity').toBe(APPROVED_UPGRADE_HASHES[entry.tag]);
 }
 const payload={capabilityId:'probation.module',scope:'tenant',initialHolders:'current-named-admins-and-system-administrators',legacyAssignmentsRetained:true};
-export type ApprovedUpgradeWitness={events:Row[];eventsRaw:Row[];grants:Row[];overrides:Row[];configurations:{before:Row;after:Row}[];generations:{before:Row;after:Row}[]};
+export type ApprovedUpgradeWitness={events:Row[];eventsRaw:Row[];grants:Row[];overrides:Row[];configurations:{before:Row;after:Row}[];generations:{before:Row;after:Row}[];
+ /** 10020 (2e1666ba rev 4): each leave type the backfill gave a cycle, with its exact before and after values. */
+ leaveCycles:{id:string;before:Row;after:Row}[]};
+/** The cycle 10020 gives a leave type with none of its own: the one cycle every company of its tenant uses (c2c for
+ * calendar, a2a for anniversary); null for a tenant with mixed cycles, another cycle or no company. Derived from the
+ * company rows, which 10020 reads and never writes, by the same rule as its SQL. */
+async function leaveCycleFromCompanies(db:Database){
+ const cycles=new Map<string,Set<string>>();
+ for(const row of await db.client`select tenant_id::text as tenant_id,leave_cycle from public.company`)cycles.set(String(row.tenant_id),(cycles.get(String(row.tenant_id))??new Set<string>()).add(String(row.leave_cycle)));
+ return (tenantId:string)=>{const one=cycles.get(tenantId);if(one?.size!==1)return null;const [cycle]=[...one];return cycle==='calendar'?'c2c':cycle==='anniversary'?'a2a':null;};
+}
 const canonical=(row:unknown)=>JSON.stringify(row,(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))):value);
 const ordered=(rows:Row[])=>rows.map(canonical).sort();
 async function table(db:Database,name:string):Promise<Row[]>{return (await db.client.unsafe('select to_jsonb(t) value from '+name+' t order by to_jsonb(t)::text')).map(row=>row.value as Row);}
@@ -1498,7 +1508,23 @@ export async function migrateApprovedUpgrade(db:Database, migrationsFolder = 'db
   });
   expect(await table(db,'public.access_group')).toEqual(groups);expect(await table(db,'public.app_user')).toEqual(users);
   const [movementClock]=await db.client`select clock_timestamp()::text at`;
+  // 10020 (2e1666ba rev 4) is in this final phase: capture every leave type's cycle and rule version before it runs.
+  const appliesLeaveCycles=(JSON.parse(readFileSync(join(migrationsFolder,'meta/_journal.json'),'utf8')) as {entries:{tag:string}[]}).entries.some(row=>row.tag==='10020_leave_type_cycle_from_company');
+  const leaveTypesBefore=appliesLeaveCycles?[...await db.client`select id::text as id,tenant_id::text as tenant_id,year_cycle_override,rule_version from public.leave_type order by id`]:[];
   await migrate(db.db,{migrationsFolder});
+  // Each leave type with no cycle of its own in a one-cycle tenant now holds exactly that cycle and moved rule_version
+  // once (the 0925/9500 trigger); every other leave type kept its cycle. Retained rows are restored only for these.
+  const leaveCycleFor=await leaveCycleFromCompanies(db);
+  const leaveTypesAfter=new Map((await db.client`select id::text as id,year_cycle_override,rule_version from public.leave_type`).map(row=>[String(row.id),row] as const));
+  const leaveCycles=leaveTypesBefore.flatMap(before=>{
+   const after=leaveTypesAfter.get(String(before.id));
+   expect(after,'leave_type '+before.id+' is retained').toBeDefined();
+   const expected=before.year_cycle_override===null?leaveCycleFor(String(before.tenant_id)):null;
+   if(expected===null){expect(after!.year_cycle_override,'leave_type '+before.id+' keeps its cycle').toBe(before.year_cycle_override);return [];}
+   expect(after!.year_cycle_override,'leave_type '+before.id+' cycle from its tenant (10020)').toBe(expected);
+   expect(Number(after!.rule_version),'leave_type '+before.id+' rule_version moved once by 10020').toBe(Number(before.rule_version)+1);
+   return [{id:String(before.id),before:{year_cycle_override:before.year_cycle_override,rule_version:before.rule_version},after:{year_cycle_override:after!.year_cycle_override,rule_version:after!.rule_version}}];
+  });
   expect(await db.client`select id from public.company where display_group_field is not null or display_group_option_id is not null`).toEqual([]);
   expect(await db.client`select user_id from public.reward_group_role_grant`).toEqual([]);
   // The combined release appends nullable columns (5012 adds the staged-import marker to domain_event). Each is
@@ -1515,7 +1541,7 @@ export async function migrateApprovedUpgrade(db:Database, migrationsFolder = 'db
   expect((await table(db,'public.access_capability')).filter(row=>row.id==='workforce.movement.delete')).toEqual(includesMovement?[{id:'workforce.movement.delete',scope:'company',supported:true,bindings:[{owner:'core/movement.ts:reverseMovementEvent',operation:'delete'},{owner:'core/movement.ts:reverseMovementForImportTx',operation:'import-delete-revert'},{owner:'app/admin/personnel/[employmentId]/movement-history-actions.tsx',operation:'delete-affordance'}]}]:[]);
   expect(await table(db,'public.access_user_override')).toEqual(overrideAfter);
   expect(await table(db,'public.access_configuration')).toEqual(configsAfter);expect(await table(db,'app.access_profile_write_generation')).toEqual(generationsAfter);
-  return {events,eventsRaw:eventsRaw.filter(row=>events.some(event=>event.id===row.id)),grants:[...grants,...movementGrants],overrides,configurations,generations:generationPairs};
+  return {events,eventsRaw:eventsRaw.filter(row=>events.some(event=>event.id===row.id)),grants:[...grants,...movementGrants],overrides,configurations,generations:generationPairs,leaveCycles};
  }finally{rmSync(folder,{recursive:true,force:true});}
 }
 /** Remove ONLY exact independently validated new rows, or restore ONLY exact independently
@@ -1552,6 +1578,12 @@ export function retainedUpgradeRows(name:string,rows:unknown[],witness?:Approved
     // the fully validated transition before its original value is restored for comparison.
     normalized={...normalized};
     for(const key of Object.keys(pair.before))if(key in row&&canonical(pair.before[key])!==canonical(pair.after[key])){expect(row[key]).toEqual(pair.after[key]);normalized[key]=pair.before[key];}
+   }
+   // 10020: a leave type the backfill gave a cycle must hold exactly the validated values before its originals return.
+   const cycle=tableName==='leave_type'?witness.leaveCycles.find(value=>value.id===String(row.id)):undefined;
+   if(cycle){
+    normalized={...normalized};
+    for(const key of ['year_cycle_override','rule_version'])if(key in row){expect(canonical(row[key]),'leave_type.'+key+' (10020) on '+row.id).toEqual(canonical(cycle.after[key]));normalized[key]=cycle.before[key];}
    }
   }
   return [typeof item==='string'?canonical(normalized):field?{...wrapper,[field]:normalized}:normalized];
