@@ -365,8 +365,8 @@ describe('§3 the services', () => {
 
   it('an earned method is REFUSED on a type that is not Annual Leave, and nothing is written', async () => {
     const sick = await mkType('SICK', 'Medical Leave');
-    // 2e1666ba Part 2 — Yearly Accrual is Annual Leave only too.
-    for (const method of ['earned_monthly', 'earned_daily', 'earned_yearly']) {
+    // 2e1666ba Part 2 — Yearly Accrual is Annual Leave only too; rev 4 — and so is its last-day-of-the-year credit.
+    for (const method of ['earned_monthly', 'earned_daily', 'earned_yearly', 'earned_yearly_end']) {
       const e = await refusal(setLeaveTypeRules(ctx(), { id: sick, accrualMethod: method, accrualDay: 1 }));
       expect(e).toBeInstanceOf(LeaveTypeRuleError);
       expect((e as Error).message).toContain('Medical Leave is not your Annual Leave');

@@ -2238,10 +2238,11 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
     ? { leaveUnit: (fd.get('leaveUnitValue') === 'hour' ? 'hour' : 'day') as 'day' | 'hour' }
     : {};
   // Leave Year Type override (e1a51aea): the General step's "Leave Year Type" sub-step posts `yearCycle=1`
-  // (marker) plus a `yearCycleValue` select ('' = company default ⇒ null | a2a | c2c | a2c — all three
-  // values are LIVE since 18e15fc1). The raw value is forwarded UNSANITISED so the service rejects any
-  // unknown value loudly against its closed set — silently coercing here would store nothing and hide the
-  // error. Any other sub-form save omits the marker ⇒ tri-state untouched.
+  // (marker) plus a `yearCycleValue` select (a2a | c2c | a2c | event — all LIVE). The raw value is forwarded
+  // UNSANITISED so the service rejects any unknown value loudly against its closed set — silently coercing here
+  // would store nothing and hide the error. Any other sub-form save omits the marker ⇒ tri-state untouched.
+  // 2e1666ba rev 4 — "Company default" is no longer offered, so a blank is forwarded as '' (not null) and the
+  // service refuses it: the card's required field is the first guard, this is the one a hand-made POST meets.
   const touchYearCycle = fd.get('yearCycle') === '1';
   const yearCycleRaw = String(fd.get('yearCycleValue') ?? '').trim();
   // 2e1666ba Part 3 — the Event / Lifetime Quota's three numbers post with the same sub-form. Forwarded raw (blank ⇒
@@ -2252,7 +2253,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   };
   const yearCycleFields = touchYearCycle
     ? {
-        yearCycleOverride: yearCycleRaw === '' ? null : yearCycleRaw,
+        yearCycleOverride: yearCycleRaw,
         ...(yearCycleRaw === 'event'
           ? { eventDaysPerEvent: eventNumber('eventDaysPerEvent'), eventMaxEvents: eventNumber('eventMaxEvents'), eventMaxTotalDays: eventNumber('eventMaxTotalDays') }
           : {}),

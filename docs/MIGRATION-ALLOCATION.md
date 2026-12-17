@@ -1,3 +1,22 @@
+# Leave Type: Leave Cycle without "Company default" (board 2e1666ba, plan revision 4), 17 December 2026
+
+Reserve `10020_leave_type_cycle_from_company`, journal index `13420`, timestamp `1795495010020`, SQL SHA-256
+`fe3f9387a288a8c3342bf99a09cc92895b8d3f327d1a9650019cf47512f83acb`. Number given by BOARD 3, which holds
+`10020`–`10060`. Built on `9fef8addf5`, whose journal ends at `10000_movement_check_replace_history` (index `13400`).
+Competing reservation: `10010` belongs to another session and has not landed; index `13410` is kept for it, so this
+branch's journal jumps from `13400` to `13420` (deliberate, as in the entries below). `10010` must reach every
+installation before this one, or never be used: a lower number arriving after a higher one is applied would be
+silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner.
+
+A set-based backfill, nothing else: per tenant, when every company stores the same `company.leave_cycle` and it is
+`calendar` or `anniversary`, each `leave_type` row whose `year_cycle_override` is NULL gets `c2c` or `a2a`, archived
+types included. That is the cycle NULL already resolved to (`resolveLeaveYearCycle`), so no balance moves. Mixed
+tenants and tenants without a company keep NULL; the editor asks HR to choose. Counts go to the deploy log as NOTICEs.
+A read-only preflight refuses if row security is forced on `leave_type` or `company`. Writers of
+`year_cycle_override` reviewed (listed in the file header). No new table, column, constraint, grant, policy or
+function. ADR `docs/adr/2026-12-17-leave-cycle-and-credit-day.md`. This entry carries no deployment authority.
+
 # Movement import: remove all existing Movement events before import (board 0fa3eb53 step 1), 16 December 2026
 
 Reserve `10000_movement_check_replace_history`, journal index `13400`, timestamp `1795495010000`, SQL SHA-256

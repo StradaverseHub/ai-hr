@@ -855,6 +855,10 @@ export async function createLeaveType(
         );
       }
     }
+    // 2e1666ba rev 4 — a new type shows its own Leave Cycle ("Company default" is no longer offered): Anniversary Year
+    // when every company of the tenant runs anniversary cycles, otherwise Calendar Year. One bounded read.
+    const companyCycles = await tx.selectDistinct({ cycle: company.leaveCycle }).from(company).limit(2);
+    const newTypeCycle = companyCycles.length === 1 && companyCycles[0]!.cycle === 'anniversary' ? 'a2a' : 'c2c';
     const [row] = await tx
       .insert(leaveType)
       .values({
@@ -870,6 +874,7 @@ export async function createLeaveType(
         // approved leave SWITCHED OFF, as the reporter asked. The column default already says false; written
         // out here so this writer's intent does not depend on a default somebody may one day change.
         employeeCancelApproved: false,
+        yearCycleOverride: newTypeCycle,
         ...(active ? {} : { archivedAt: sql`now()` }),
       })
       .returning({ id: leaveType.id })
@@ -3779,6 +3784,12 @@ export async function updateLeaveType(
   // to match, so the previous explicit rejection is gone. The membership test below stays the primary
   // guard; the CHECK is defence-in-depth against a hand-crafted write.
   const touchYearCycle = p.yearCycleOverride !== undefined;
+  // 2e1666ba rev 4 — the Leave Cycle card no longer offers "Company default": it posts its choice, and a type still on
+  // NULL shows a required "Choose a leave cycle". A BLANK posted from that card (the action forwards it as '') is
+  // therefore refused rather than read as "clear to the company cycle". `null` from any other caller still clears.
+  if (p.yearCycleOverride === '') {
+    throw new LeaveTypeRuleError('Choose a leave cycle for this leave type: Calendar Year, Anniversary Year, Anniversary to Calendar or Event / Lifetime Quota.');
+  }
   if (touchYearCycle && p.yearCycleOverride != null) {
     if (!(LEAVE_YEAR_CYCLE_OVERRIDES as readonly string[]).includes(p.yearCycleOverride)) {
       throw new Error('Leave cycle (leave year type) must be a2a (Anniversary Year), a2c (Anniversary to Calendar), c2c (Calendar Year), event (Event / Lifetime Quota), or the company default.');
@@ -4945,7 +4956,7 @@ export async function setLeaveTypeRules(
       !isEarnedAccrualType({ role: annualSwitch.roleAfter, code: identity.code })
     ) {
       throw new LeaveTypeRuleError(
-        `${identity.name} is not your Annual Leave. Earned Accrual (Monthly, Daily or Yearly Accrual) applies only to Annual Leave; every other leave type is entitlement-based. Choose Full Entitlement (Upfront), or switch on “This is our Annual Leave” if this is your Annual Leave.`,
+        `${identity.name} is not your Annual Leave. Earned Accrual (Monthly Accrual, Daily Accrual, or Yearly Accrual credited on the last day of the year) applies only to Annual Leave; every other leave type is entitlement-based. Choose Yearly Accrual credited on the 1st day of the year, or switch on “This is our Annual Leave” if this is your Annual Leave.`,
       );
     }
     if (annualSwitch.roleAfter !== annualSwitch.roleBefore) {

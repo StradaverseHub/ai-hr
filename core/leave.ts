@@ -9941,9 +9941,11 @@ function logRow(
  *  different changes and only the first was asked for. Deleting the recognition here would collapse a
  *  stored 'earned_quarterly' onto the LUMP path, i.e. hand its holders a full year up front — the exact
  *  silent-downgrade class eee43966 already cost this codebase once. */
-export const EARNED_METHODS = ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly'] as const;
+export const EARNED_METHODS = ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly', 'earned_yearly_end'] as const;
 export function isEarnedMethod(m: unknown): m is (typeof EARNED_METHODS)[number] {
-  return m === 'earned_monthly' || m === 'earned_quarterly' || m === 'earned_daily' || m === 'earned_yearly';
+  return (
+    m === 'earned_monthly' || m === 'earned_quarterly' || m === 'earned_daily' || m === 'earned_yearly' || m === 'earned_yearly_end'
+  );
 }
 
 /**
@@ -9990,9 +9992,32 @@ export function creditRoundingFor(pol: ResolvedPolicy | null | undefined): {
  */
 export const YEARLY_ACCRUAL_METHOD = 'earned_yearly';
 
-/** Anniversary to Calendar's up-front first-year grant, for a resolved method: every method except Yearly Accrual
- *  (see `YEARLY_ACCRUAL_METHOD`). The two kernels that decide between the a2c grant and the earned arithmetic —
- *  `accrueEarnedLeave` and `projectExpectedEntitlement` — both ask this, so they cannot disagree. */
+/**
+ * 2e1666ba rev 4 — YEARLY ACCRUAL CREDITED ON THE LAST DAY OF THE YEAR: "the full year's leave once the leave year is
+ * completed. Nothing can be taken from it before then."
+ *
+ * The Earning Method dropdown now offers Monthly, Daily and Yearly Accrual, and Monthly and Yearly carry a "Credit on"
+ * choice. Yearly on the 1st day of the year is leave given up front, stored exactly as before (null, 'none' or
+ * 'grant_on_hire_prorated'); Yearly on the last day of the year is THIS method. Its arithmetic, in `earnedToDateFor`:
+ *
+ *  - nothing until the last day of the leave-cycle year (`leaveCycleEnd` of the cycle that holds `asOf`);
+ *  - on that day the year's entitlement, or, for an employee who joined during a calendar-cycle year, the share the
+ *    leave given up front grants for that year (`hireYearGrantDays`, the hire grant's own shaping), so the two
+ *    credit days of Yearly Accrual differ in WHEN the days arrive and never in how many;
+ *  - an Anniversary Year cycle opens in the hire month, so its first year is a whole year.
+ *
+ * It is an earned method in every other respect: Annual Leave only, skipped by the year-open and the hire grant,
+ * credited by Run Earned Accrual on a run dated the year's last day, projected by the recalc kernel, shaped by the
+ * Earned to Date rounding, carry-forward and Maximum Balance rules. Like Yearly Accrual on the joining anniversary it
+ * declines the Anniversary to Calendar up-front first year (`a2cFirstYearGrantApplies`): that grant is what "nothing
+ * before the year's last day" rules out, and its part-year share is credited on 31 December instead.
+ */
+export const YEARLY_END_ACCRUAL_METHOD = 'earned_yearly_end';
+
+/** Anniversary to Calendar's up-front first-year grant, for a resolved method: every method except the two Yearly
+ *  Accrual methods that credit nothing before a date (see `YEARLY_ACCRUAL_METHOD`, `YEARLY_END_ACCRUAL_METHOD`). The
+ *  two kernels that decide between the a2c grant and the earned arithmetic — `accrueEarnedLeave` and
+ *  `projectExpectedEntitlement` — both ask this, so they cannot disagree. */
 export function a2cFirstYearGrantApplies(
   override: string | null | undefined,
   typeCode: string,
@@ -10000,7 +10025,11 @@ export function a2cFirstYearGrantApplies(
   asOf: string,
   method: string | null | undefined,
 ): boolean {
-  return method !== YEARLY_ACCRUAL_METHOD && isA2cFirstYear(override, typeCode, hiredOn, asOf);
+  return (
+    method !== YEARLY_ACCRUAL_METHOD &&
+    method !== YEARLY_END_ACCRUAL_METHOD &&
+    isA2cFirstYear(override, typeCode, hiredOn, asOf)
+  );
 }
 
 /**
@@ -10242,10 +10271,36 @@ export function earnedToDateFor(p: {
   /** The EFFECTIVE cycle for this (type, company) pair: 'anniversary' or anything else (⇒ calendar). */
   leaveCycle: string | null | undefined;
   asOf: string;
+  /** 2e1666ba rev 4 — Yearly Accrual on the last day of the year only: the leave type's code and RAW stored cycle
+   *  and the employee's last day of service, which shape a joiner's first-year share exactly as the hire grant
+   *  shapes it (`hireYearGrantDays`). Every other method ignores them. */
+  typeCode?: string;
+  yearCycleOverride?: string | null;
+  serviceEnd?: string | null;
 }): number {
   const { method, annualDays, cycleStart, hiredOn, leaveCycle, asOf } = p;
   if (!isEarnedMethod(method)) return 0;
   if (!(annualDays > 0)) return 0;
+
+  // 2e1666ba rev 4 — earned_yearly_end: nothing before the last day of the leave-cycle year that holds `asOf`, then
+  // the year's entitlement on it. `cycleStart` is that year's start, so `asOf` can only reach its end, never pass it.
+  // A calendar-cycle joiner's first year is the share the up-front path grants for it, shaped by the same function
+  // the hire grant and the year-open use (months remaining for ANNUAL, the a2c part-year, in full otherwise). An
+  // anniversary cycle opens in the hire month, so its first year is whole, and so is every year after the first.
+  if (method === YEARLY_END_ACCRUAL_METHOD) {
+    if (asOf < leaveCycleEnd(cycleStart) || hiredOn > asOf) return 0;
+    const joinedThisYear = leaveCycle !== 'anniversary' && hiredOn > cycleStart;
+    const days = joinedThisYear
+      ? hireYearGrantDays({
+          days: annualDays,
+          typeCode: p.typeCode ?? '',
+          yearCycleOverride: p.yearCycleOverride ?? null,
+          hiredOn,
+          serviceEnd: p.serviceEnd ?? null,
+        })
+      : annualDays;
+    return round2(Math.min(days, annualDays));
+  }
 
   if (method === 'earned_daily') {
     const accrualStart = earnedAccrualStart({ method, cycleStart, hiredOn, leaveCycle });
@@ -11371,6 +11426,10 @@ export async function accrueEarnedLeave(
               hiredOn: e.hiredOn,
               leaveCycle: cyc,
               asOf: p.asOf,
+              // 2e1666ba rev 4 — Yearly Accrual on the last day shapes a joiner's first year as the hire grant does.
+              typeCode: a2cType?.code ?? '',
+              yearCycleOverride: a2cType?.yearCycleOverride ?? null,
+              serviceEnd: e.terminatedOn ?? null,
             });
         // Feedback b81d3c52 — Rounding Method (the Accrual Process surface). The CUMULATIVE-to-date figure
         // is tidied every period, before the room-cap, so the running balance the Accrual Process credits
@@ -11702,6 +11761,10 @@ export function projectExpectedEntitlement(
       hiredOn: emp.hiredOn,
       leaveCycle: emp.leaveCycle,
       asOf,
+      // 2e1666ba rev 4 — the same first-year shaping inputs the accrual engine passes.
+      typeCode,
+      yearCycleOverride: yearCycleOverride ?? null,
+      serviceEnd: emp.terminatedOn ?? null,
     });
   } else if (emp.hiredOn >= windowStart && typeCode === 'ANNUAL') {
     // Joiner during the current leave year: ANNUAL pro-rates by hire month (core/org.ts formula).

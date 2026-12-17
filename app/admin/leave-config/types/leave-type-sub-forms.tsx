@@ -35,6 +35,7 @@ import {
 } from '@/lib/leave-visual';
 import { Button, Field, inputCls } from '@/components/ui';
 import { AnchoredPanel, useAnchoredPanel } from '@/components/ui/anchored-panel';
+import { DescribedSelect } from '@/components/ui/described-select';
 // 3ac01b97 — every card here takes part in its tab's one Save (tab-save.tsx).
 import { TabCardForm } from './tab-save';
 
@@ -313,73 +314,31 @@ function RoundingBandsEditor({
   );
 }
 
-/**
- * 2e1666ba — WHAT EACH OPTION OF A DROPDOWN MEANS, ON SCREEN.
- *
- * The reporter asked for the Leave Cycle and Earning Method choices to carry a one-line description each.
- * A native <select> cannot show text per option, and the selects themselves are pinned contracts (their
- * `name`, tri-state markers and option values are read by the save action and by several guards), so the
- * descriptions are listed beside the control in the same order instead of replacing it. `current` marks
- * the option the form currently holds, where the form knows it.
- */
-export function OptionGuide({
-  label,
-  testId,
-  options,
-  current,
-}: {
-  label: string;
-  testId: string;
-  options: { key: string; name: string; help: string }[];
-  current?: string;
-}) {
-  return (
-    <dl aria-label={label} data-testid={testId} className="space-y-1 rounded-md bg-muted/40 px-3 py-2 text-xs">
-      {options.map((o) => {
-        const selected = current !== undefined && o.key === current;
-        return (
-          <div key={o.key || 'default'} data-option={o.key} data-selected={selected ? 'true' : undefined}>
-            <dt className={cn('font-medium', selected ? 'text-primary' : 'text-foreground')}>{o.name}</dt>
-            <dd className="text-muted-foreground">{o.help}</dd>
-          </div>
-        );
-      })}
-    </dl>
-  );
-}
-
 /* ── Earning method + rounding (TAB 3) ─────────────────────────────────────────────────────────── */
 
 /** r299 (3de1453a) — `legacy` is the STORED legacy earned method (a stranded `earned_quarterly`) held as the
  *  select's own value on a type that is not Annual Leave, so it is re-posted verbatim until HR picks
- *  something else. It maps to no fixed engine value; `methodToStore` reads the stored one. */
-type EarningChoice = '' | 'none' | 'monthly' | 'daily' | 'yearly' | 'legacy';
-/** A stored value outside this set (a legacy 'earned_quarterly', or anything a hand-crafted POST once
- *  put there) takes the READ-ONLY branch rather than being silently collapsed onto a choice nobody made —
+ *  something else. It maps to no fixed engine value; `methodToStore` reads the stored one.
+ *  2e1666ba rev 4 — the choices are Monthly, Daily and Yearly Accrual; "Full Entitlement (Upfront)" is Yearly Accrual
+ *  credited on the 1st day of the year (see `CreditOn`). The earlier Yearly Accrual on the joining anniversary
+ *  ('earned_yearly') is held as `legacy` on every type, so it is kept exactly as stored until HR picks another. */
+type EarningChoice = '' | 'monthly' | 'daily' | 'yearly' | 'legacy';
+/** 2e1666ba rev 4 — WHEN Monthly and Yearly Accrual credit: the 1st or the last day of the month (accrual_day 1 or 31,
+ *  which `effectiveAccrualDay` clamps to the month's last day) or of the leave year (leave given up front, or
+ *  'earned_yearly_end'). `current` is a Monthly credit day saved before this choice existed (accrual_day 2..30),
+ *  shown as "Day N (current setting)" and re-posted unchanged until HR picks 1st or last day. */
+type CreditOn = 'start' | 'end' | 'current';
+/** The stored methods of leave given up front, which the dropdown names "Yearly Accrual · 1st day of the year". A
+ *  save that keeps that choice re-posts the stored one VERBATIM (null, 'none' or 'grant_on_hire_prorated'). */
+const UP_FRONT_METHODS = ['', 'none', 'grant_on_hire_prorated'];
+const YEARLY_END_METHOD = 'earned_yearly_end';
+/** A stored value outside this set (a legacy 'earned_quarterly' or 'earned_yearly', or anything a hand-crafted POST
+ *  once put there) takes the READ-ONLY branch rather than being silently collapsed onto a choice nobody made —
  *  except, since r299, a legacy EARNED method on a type that is not Annual Leave (see `legacyReplaceable`). */
-// 2e1666ba Part 2 — 'earned_yearly' (Yearly Accrual) is the fourth choice.
-const KNOWN_EARNING_METHODS = ['', 'grant_on_hire_prorated', 'earned_monthly', 'earned_daily', 'earned_yearly'];
+const KNOWN_EARNING_METHODS = [...UP_FRONT_METHODS, 'earned_monthly', 'earned_daily', YEARLY_END_METHOD];
 const isKnownEarningMethod = (m?: string | null) => KNOWN_EARNING_METHODS.includes(m ?? '');
 const earningChoiceOf = (m?: string, unconfigured?: boolean): EarningChoice =>
-  unconfigured
-    ? ''
-    : m === 'earned_monthly'
-      ? 'monthly'
-      : m === 'earned_daily'
-        ? 'daily'
-        : m === 'earned_yearly'
-          ? 'yearly'
-          : 'none';
-const earningMethodOf = (c: EarningChoice): string =>
-  c === 'monthly'
-    ? 'earned_monthly'
-    : c === 'daily'
-      ? 'earned_daily'
-      : c === 'yearly'
-        ? 'earned_yearly'
-        : c === 'none'
-        ? 'grant_on_hire_prorated'
-        : '';
+  unconfigured ? '' : m === 'earned_monthly' ? 'monthly' : m === 'earned_daily' ? 'daily' : 'yearly';
 
 /**
  * r288 (686dc512) → r299 (3de1453a) — WHAT THIS FORM NEEDS TO KNOW ABOUT EARNED ACCRUAL, DECIDED ON THE SERVER.
@@ -462,19 +421,28 @@ export function EarningMethodForm({
    * about the read-only branch is unchanged, including Annual Leave on a legacy method (its method is valid
    * there and the sweep honours it) and any unknown value that is not an earned method.
    */
+  // 2e1666ba rev 4 — the earlier Yearly Accrual ('earned_yearly', on each joining anniversary) is held the same way
+  // on EVERY type, Annual Leave included: listed as the chosen option and re-posted verbatim until HR picks another.
   const legacyReplaceable =
     unknownStoredMethod &&
     sweep.earnedMethods.includes(storedMethod) &&
-    sweep.annualSwitch !== 'on' &&
-    sweep.annualSwitch !== 'by_code';
+    (storedMethod === 'earned_yearly' || (sweep.annualSwitch !== 'on' && sweep.annualSwitch !== 'by_code'));
   const legacyReadOnly = unknownStoredMethod && !legacyReplaceable;
   const [choice, setChoice] = useState<EarningChoice>(
     // An unconfigured type starts on the Not configured placeholder, exactly as the known branch does.
     legacyReplaceable && !unconfigured ? 'legacy' : earningChoiceOf(rules.accrualMethod ?? undefined, unconfigured),
   );
-  const [accrualDay, setAccrualDay] = useState<string>(
-    rules.accrualDay == null ? '' : String(rules.accrualDay),
+  /** 2e1666ba rev 4 — the stored Monthly credit day when it is neither the 1st nor the last day (2..30): offered as
+   *  "Day N (current setting)" and re-posted unchanged until HR picks one of the two. */
+  const currentAccrualDay = rules.accrualDay != null && rules.accrualDay !== 1 && rules.accrualDay !== 31 ? rules.accrualDay : null;
+  const [monthCredit, setMonthCredit] = useState<CreditOn>(
+    rules.accrualDay === 31 ? 'end' : currentAccrualDay != null ? 'current' : 'start',
   );
+  const [yearCredit, setYearCredit] = useState<CreditOn>(storedMethod === YEARLY_END_METHOD ? 'end' : 'start');
+  /** The accrual day Monthly Accrual posts. 1st day re-posts a stored NULL as NULL (both mean day 1), so a save
+   *  that keeps the 1st rewrites nothing. */
+  const accrualDayToPost =
+    monthCredit === 'end' ? '31' : monthCredit === 'current' && currentAccrualDay != null ? String(currentAccrualDay) : rules.accrualDay == null ? '' : '1';
   // a76bbe93 — the Earned to Date rule as stored, for the read-only line. Not state: nothing here edits it.
   const earnedRule = earnedToDateRuleOf(rules);
   // 845903a3 (r313) — the Entitlement rounding rule. a76bbe93: the ONE rounding setting this form edits.
@@ -495,7 +463,23 @@ export function EarningMethodForm({
   const [annualOn, setAnnualOn] = useState<boolean>(sweep.annualSwitch === 'on' || sweep.annualSwitch === 'by_code');
   /** The value the hidden `method` input posts on whichever branch is rendered — the literal that WOULD BE
    *  STORED, so a legacy `earned_quarterly` on the read-only branch is judged exactly like Monthly Accrual. */
-  const methodToStore = legacyReadOnly || choice === 'legacy' ? storedMethod : earningMethodOf(choice);
+  /** 2e1666ba rev 4 — Yearly Accrual on the 1st day of the year IS leave given up front: a type already stored on an
+   *  up-front method re-posts it VERBATIM (null, 'none' or 'grant_on_hire_prorated'), so no stored value changes; a
+   *  type moving onto it (or out of Not configured) stores 'grant_on_hire_prorated', as "Full Entitlement (Upfront)"
+   *  did. On the last day of the year it stores 'earned_yearly_end'. */
+  const upFrontToStore = !unconfigured && UP_FRONT_METHODS.includes(storedMethod) ? storedMethod : 'grant_on_hire_prorated';
+  const methodToStore =
+    legacyReadOnly || choice === 'legacy'
+      ? storedMethod
+      : choice === 'monthly'
+        ? 'earned_monthly'
+        : choice === 'daily'
+          ? 'earned_daily'
+          : choice === 'yearly'
+            ? yearCredit === 'end'
+              ? YEARLY_END_METHOD
+              : upFrontToStore
+            : '';
   const methodIsEarned = sweep.earnedMethods.includes(methodToStore);
   /** Held ON exactly where the save would otherwise be refused: switching a recorded Annual Leave off while
    *  an earned method stays stored ("change its earning method first"), or switching off after choosing a
@@ -570,10 +554,10 @@ export function EarningMethodForm({
           {switchHeldByMethod && (
             <p data-testid="annual-leave-switch-held" className="text-xs text-muted-foreground">
               {t('subStep.annualLeaveSwitchHeldHelp', {
-                none: t('subStep.earningNone'),
+                none: t('subStep.earningYearlyStartName'),
                 monthly: t('subStep.earningByMonth'),
                 daily: t('subStep.earningDaily'),
-                yearly: t('subStep.earningYearly'),
+                yearly: t('subStep.earningYearlyEndName'),
               })}
             </p>
           )}
@@ -600,74 +584,84 @@ export function EarningMethodForm({
               not annual leave this re-posts a stored earned method VERBATIM until the administrator picks
               something else, which is how a stranded method is kept rather than rewritten. */}
           <input type="hidden" name="method" value={methodToStore} />
-          <Field label={t('subStep.earningMethodLabel')}>
-            <select
-              value={choice}
-              onChange={(e) => setChoice(e.target.value as EarningChoice)}
-              aria-label={t('subStep.earningMethodLabel')}
-              className={`${inputCls} w-72`}
-            >
-              {/* The NOT-CONFIGURED placeholder, offered only while the type actually is. Not disabled:
-                  someone who opens the dropdown and thinks better of it must be able to leave the type
-                  unconfigured rather than be forced into a choice by the UI. */}
-              {choice === '' && <option value="">{t('subStep.earningNotConfigured')}</option>}
-              {/* r299 — the stored legacy earned method, named, on a type that is not annual leave. Listed so
-                  the select shows what is stored; disabled like Monthly and Daily, because only annual leave
-                  may choose an earned method — once HR moves off it, it is not offered back. (Lower case on
-                  purpose: test/r288-earned-sweep-warning.test.ts scans this file for hardcoded type names.) */}
-              {legacyReplaceable && (
-                <option value="legacy" disabled={!annualOn}>
-                  {storedMethod === 'earned_quarterly' ? t('earnedMethodQuarterly') : storedMethod}
-                </option>
-              )}
-              <option value="none">{t('subStep.earningNone')}</option>
-              {/* r299 — LISTED, and disabled unless the switch is on: the reporter's mockup greys them
-                  rather than hiding them, so the administrator can see what the switch unlocks. */}
-              <option value="monthly" disabled={!annualOn}>
-                {t('subStep.earningByMonth')}
-              </option>
-              <option value="daily" disabled={!annualOn}>
-                {t('subStep.earningDaily')}
-              </option>
-              {/* 2e1666ba Part 2 — Yearly Accrual, disabled unless the annual switch is on, like Monthly and Daily. */}
-              <option value="yearly" disabled={!annualOn}>
-                {t('subStep.earningYearly')}
-              </option>
-            </select>
-          </Field>
-          {/* 2e1666ba — each choice named and described, in the dropdown's order. */}
-          <OptionGuide
-            label={t('subStep.earningOptionsLabel')}
-            testId="earning-method-options"
-            current={choice}
+          {/* 2e1666ba rev 4 — Monthly, Daily and Yearly Accrual, each described inside the list. Monthly, Daily and
+              Yearly on the last day are earned over time, so only annual leave may choose them: greyed out, with
+              no reason, while the annual leave switch is off. Yearly on the 1st day (leave given up front) is
+              open to every type. (Lower case on purpose: see the r288 note on the legacy option below.) */}
+          <DescribedSelect
+            label={t('subStep.earningMethodLabel')}
+            value={choice}
+            onValueChange={(v) => setChoice(v as EarningChoice)}
+            placeholder={t('subStep.earningNotConfigured')}
+            testId="earning-method-field"
             options={[
-              { key: 'none', name: t('subStep.earningNone'), help: t('subStep.earningNoneHelp') },
-              { key: 'monthly', name: t('subStep.earningByMonth'), help: t('subStep.earningByMonthHelp') },
-              { key: 'daily', name: t('subStep.earningDaily'), help: t('subStep.earningDailyHelp') },
-              { key: 'yearly', name: t('subStep.earningYearly'), help: t('subStep.earningYearlyHelp') },
+              // The NOT-CONFIGURED placeholder, offered only while the type actually is. Not disabled: someone who
+              // opens the dropdown and thinks better of it must be able to leave the type unconfigured.
+              ...(choice === '' ? [{ value: '', label: t('subStep.earningNotConfigured') }] : []),
+              // r299 — the stored legacy earned method, named. Disabled unless the switch is on: only annual leave
+              // may choose an earned method, so once HR moves off it, it is not offered back. (Lower case on
+              // purpose: test/r288-earned-sweep-warning.test.ts scans this file for hardcoded type names.)
+              ...(legacyReplaceable
+                ? [
+                    {
+                      value: 'legacy',
+                      label:
+                        storedMethod === 'earned_quarterly'
+                          ? t('earnedMethodQuarterly')
+                          : storedMethod === 'earned_yearly'
+                            ? t('subStep.earningYearlyLegacy')
+                            : storedMethod,
+                      description: storedMethod === 'earned_yearly' ? t('subStep.earningYearlyLegacyHelp') : undefined,
+                      disabled: !annualOn,
+                    },
+                  ]
+                : []),
+              { value: 'monthly', label: t('subStep.earningByMonth'), description: t('subStep.earningByMonthHelp'), disabled: !annualOn },
+              { value: 'daily', label: t('subStep.earningDaily'), description: t('subStep.earningDailyHelp'), disabled: !annualOn },
+              { value: 'yearly', label: t('subStep.earningYearly'), description: t('subStep.earningYearlyHelp') },
             ]}
           />
           {choice === '' && (
             <p className="text-xs text-amber-600 dark:text-amber-400">{t('subStep.earningNotConfiguredNote')}</p>
           )}
+          {/* 2e1666ba rev 4 — CREDIT ON. Monthly: the 1st (accrual day 1, or a stored NULL) or the last day of the
+              month (31, which the engine clamps to each month's end); a day saved earlier stays as "Day N (current
+              setting)". Yearly: the 1st day of the leave year (up front) or its last day ('earned_yearly_end'). */}
           {choice === 'monthly' && (
             <>
-              <Field label={t('subStep.accrualDayLabel')}>
-                <input
-                  name="accrualDay"
-                  type="number"
-                  min={1}
-                  max={31}
-                  step={1}
-                  required
-                  value={accrualDay}
-                  onChange={(e) => setAccrualDay(e.target.value)}
-                  aria-label={t('subStep.accrualDayLabel')}
-                  className={cn(inputCls, 'w-28')}
-                />
-              </Field>
-              <p className="text-xs text-muted-foreground">{t('subStep.accrualDayHelp')}</p>
+              <input type="hidden" name="accrualDay" value={accrualDayToPost} />
+              <DescribedSelect
+                label={t('subStep.creditOn')}
+                value={monthCredit}
+                onValueChange={(v) => setMonthCredit(v as CreditOn)}
+                testId="credit-on-month"
+                options={[
+                  { value: 'start', label: t('subStep.monthStart'), description: t('subStep.monthStartHelp') },
+                  { value: 'end', label: t('subStep.monthEnd'), description: t('subStep.monthEndHelp') },
+                  ...(currentAccrualDay != null
+                    ? [
+                        {
+                          value: 'current',
+                          label: t('subStep.accrualDayCurrent', { n: currentAccrualDay }),
+                          description: t('subStep.accrualDayCurrentHelp'),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
             </>
+          )}
+          {choice === 'yearly' && (
+            <DescribedSelect
+              label={t('subStep.creditOn')}
+              value={yearCredit}
+              onValueChange={(v) => setYearCredit(v as CreditOn)}
+              testId="credit-on-year"
+              options={[
+                { value: 'start', label: t('subStep.yearStart'), description: t('subStep.yearStartHelp') },
+                { value: 'end', label: t('subStep.yearEnd'), description: t('subStep.yearEndHelp'), disabled: !annualOn },
+              ]}
+            />
           )}
         </>
       )}
@@ -675,22 +669,14 @@ export function EarningMethodForm({
           unknown/known branch so a legacy stored method is covered too, and LIVE on the switch.
             · stranded — an earned method is still stored on a type Earned Accrual does not cover. Nothing is
               rewritten; the note names the fix. Leave Balance Health raises the same fact as a finding.
-            · otherwise — the reporter's own sentence from the mockup: this type is entitlement-based. */}
-      {!annualOn &&
-        (stranded ? (
-          <p role="note" data-testid="earning-stranded" className="text-xs text-amber-600 dark:text-amber-400">
-            {/* The option is named through its OWN label, so the note and the dropdown cannot disagree. */}
-            {t('subStep.earningStrandedNote', { type: sweep.leaveTypeName, none: t('subStep.earningNone') })}
-          </p>
-        ) : (
-          <p
-            role="note"
-            data-testid="earning-entitlement-based"
-            className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground"
-          >
-            {t('subStep.earningEntitlementBasedNote', { type: sweep.leaveTypeName })}
-          </p>
-        ))}
+          2e1666ba rev 4 — the "entitlement-based" note is no longer shown: the reporter asked for greyed-out
+          options with no explanation. The stranded warning stays, because it names a fix. */}
+      {stranded && (
+        <p role="note" data-testid="earning-stranded" className="text-xs text-amber-600 dark:text-amber-400">
+          {/* The option is named through its OWN label, so the note and the dropdown cannot disagree. */}
+          {t('subStep.earningStrandedNote', { type: sweep.leaveTypeName, none: t('subStep.earningYearlyStartName') })}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">{t('subStep.earningMappingHelp')}</p>
       {/* a76bbe93 — THE EARNED TO DATE RULE, READ-ONLY. "Rounding method" and its table are gone from this
           form; an earned (accrual) type that already has a rule keeps it, and this line says so. Shown only

@@ -67,8 +67,14 @@ describe('2e1666ba Part 2 · Yearly Accrual is an earned method, stored as earne
     expect(YEARLY_ACCRUAL_METHOD).toBe('earned_yearly');
     expect(EARNED_METHODS).toContain('earned_yearly');
     expect(isEarnedMethod('earned_yearly')).toBe(true);
-    // The family's other members are unchanged.
-    expect([...EARNED_METHODS].filter((m) => m !== 'earned_yearly')).toEqual(['earned_monthly', 'earned_quarterly', 'earned_daily']);
+    // The family's other members are unchanged; rev 4 appends Yearly Accrual on the last day of the year
+    // ('earned_yearly_end', pinned in test/leave-yearly-end-2e1666ba.test.ts).
+    expect([...EARNED_METHODS].filter((m) => m !== 'earned_yearly')).toEqual([
+      'earned_monthly',
+      'earned_quarterly',
+      'earned_daily',
+      'earned_yearly_end',
+    ]);
   });
 });
 
