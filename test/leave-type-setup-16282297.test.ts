@@ -190,7 +190,7 @@ describe('A · Step 1, Basic Leave Info', () => {
     expectSetupStep(landed, id, 'basic');
     expect(landed.toString()).toContain(leaveTypeSetupHref(id, 'basic'));
     const basics = await getLeaveTypeSetupBasics(ctx(), { leaveTypeId: id });
-    expect(basics).toMatchObject({ id, code, name: 'Fictional Study Leave', paid: true, category: 'extended', archived: false, defaultTableLineageId: null });
+    expect(basics).toMatchObject({ id, code, name: 'Fictional Study Leave', paid: true, archived: false, defaultTableLineageId: null });
     // Leaving after Step 1 keeps the type as saved, with no table (the leave type's notice says so).
     expect(await listEntitlementTemplates(ctx(), { leaveTypeId: id })).toEqual([]);
   });

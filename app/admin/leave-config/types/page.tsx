@@ -110,11 +110,19 @@ export default async function LeaveConfigTypesPage({
   searchParams: Promise<{ error?: string; editTemplate?: string; editRule?: string; setup?: string; step?: string; edit?: string }>;
 }) {
   const s = await requireAdmin();
-  const { error, editTemplate, editRule, setup, step, edit } = await searchParams;
   // 16282297 phase B — "+ Add New Leave" continues into the new type's three-step set-up, drawn here instead of the
   // workspace while the address names it (`?setup=<id>&step=…`, lib/leave-type-setup.ts). Asked before the workspace's
   // reads, so a set-up step costs only its own (setup/leave-type-setup.tsx).
-  if (setup) return <LeaveTypeSetup s={s} params={{ setup, step, edit, error }} />;
+  const setupParams = await searchParams;
+  if (setupParams.setup) {
+    return (
+      <LeaveTypeSetup
+        s={s}
+        params={{ setup: setupParams.setup, step: setupParams.step, edit: setupParams.edit, error: setupParams.error }}
+      />
+    );
+  }
+  const { error, editTemplate, editRule } = await searchParams;
   const t = await getTranslations('admin.leave');
   const header = await leaveConfigPageHeader('leaveTypes');
 

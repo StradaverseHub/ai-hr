@@ -879,7 +879,6 @@ export type LeaveTypeSetupBasics = {
   country: string;
   name: string;
   role: string | null;
-  category: string;
   description: string | null;
   paid: boolean;
   icon: string | null;
@@ -906,7 +905,6 @@ export async function getLeaveTypeSetupBasics(ctx: SessionContext, p: { leaveTyp
         country: leaveType.country,
         name: leaveType.name,
         role: leaveType.role,
-        category: leaveType.category,
         description: leaveType.description,
         paid: leaveType.paid,
         icon: leaveType.icon,
