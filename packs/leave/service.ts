@@ -90,6 +90,9 @@ export * from '../../core/benefit-scheme';
 // documented to only ever shrink.
 export * from '../../core/entitlement-template';
 export * from '../../core/entitlement-archive';
+// 16282297 — entitlement tables own their selection: the selection write, the overlap check and the selection panel's
+// reads. Same registration discipline (BOUNDARIES + ALWAYS_ALLOWED in test/leave-pack-drift.test.ts, no allowlist entry).
+export * from '../../core/entitlement-selection';
 // c8052ae3 — the read-only record of the leave_ledger rows the Medical / Hospitalization reset removes.
 // Same registration discipline as the two lines above (BOUNDARIES + ALWAYS_ALLOWED in
 // test/leave-pack-drift.test.ts, no allowlist entry): the only outside reader is app/admin/leave/, which

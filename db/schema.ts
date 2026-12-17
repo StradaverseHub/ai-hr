@@ -2258,6 +2258,11 @@ export const entitlementEligibilityRule = pgTable(
      *  EMPTY object is a real, meaningful value — it means "everyone", exactly as it does for the Notice
      *  Board — and it is how a tenant expresses a single default table. */
     criteria: jsonb('criteria').notNull(),
+    /** 16282297 (migration 10040) — HOW this rule picks its employees. 'criteria' (the default, and every rule written
+     *  before 10040): `criteria` above. 'named': the employees in `entitlement_eligibility_member` for THIS VERSION,
+     *  intersected with `criteria`, which the service sets to `{ companyIds: <the members' companies> }` so 0409's
+     *  company-scoped WITH CHECK still governs who may write it. */
+    selectionMode: text('selection_mode').$type<'criteria' | 'named'>().notNull().default('criteria'),
     validFrom: date('valid_from').notNull(),
     validTo: date('valid_to'),
     createdAt: createdAt(),
@@ -2268,6 +2273,39 @@ export const entitlementEligibilityRule = pgTable(
       .where(sql`valid_to is null`),
     index('entitlement_eligibility_rule_template_idx').on(t.tenantId, t.templateLineageId),
     index('entitlement_eligibility_rule_window_idx').on(t.tenantId, t.validFrom, t.validTo),
+    // 10040 — the target of the member table's composite (rule_id, tenant_id) key.
+    uniqueIndex('entitlement_eligibility_rule_id_tenant_uq').on(t.id, t.tenantId),
+  ],
+);
+
+// entitlement_eligibility_member = the NAMED employees of one eligibility rule VERSION (16282297, migration 10040).
+//
+// One owner for "who is in a named selection": this table, keyed to the rule VERSION. An edit that supersedes the rule
+// inserts a successor with its own rows, so the closed version keeps the list it applied with. Read tenant-wide (the
+// accrual kernel resolves under non-admin sessions); written by administrators only. Both keys are composite with
+// tenant_id, so a row can never name another tenant's rule or employment.
+export const entitlementEligibilityMember = pgTable(
+  'entitlement_eligibility_member',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    ruleId: uuid('rule_id').notNull(),
+    employmentId: uuid('employment_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'entitlement_eligibility_member_rule_fk',
+      columns: [t.ruleId, t.tenantId],
+      foreignColumns: [entitlementEligibilityRule.id, entitlementEligibilityRule.tenantId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'entitlement_eligibility_member_employment_fk',
+      columns: [t.employmentId, t.tenantId],
+      foreignColumns: [employment.id, employment.tenantId],
+    }).onDelete('cascade'),
+    uniqueIndex('entitlement_eligibility_member_uq').on(t.ruleId, t.employmentId),
+    index('entitlement_eligibility_member_employment_idx').on(t.tenantId, t.employmentId),
   ],
 );
 

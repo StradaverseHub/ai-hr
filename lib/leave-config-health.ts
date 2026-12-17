@@ -109,6 +109,17 @@ export type HealthLeaveType = {
    * flag a projection forgets defaults to "no finding" and the finding goes quiet behind a green suite.
    */
   earnedMethodNotAnnualLeave: boolean;
+  /**
+   * 16282297 — HOW MANY EMPLOYEES TODAY FALL INSIDE MORE THAN ONE ENTITLEMENT TABLE'S SELECTION of this leave type
+   * (the default table excluded), measured by `checkEntitlementTableOverlap` (core/entitlement-selection.ts) in one
+   * set-based statement. Every save that could create an overlap refuses it, so a non-zero count is DRIFT: an
+   * employee transferred into a second table's department, or tables configured before overlaps were refused.
+   *
+   * OPTIONAL, deliberately, against the note on `defaultEntitlementTemplateLineageId`: this is a measurement of
+   * employees rather than a projection of the leave type row, and only the Entitlement tables loader makes it.
+   * Omitted ⇒ not measured ⇒ no finding; it never stands for "no overlap was found".
+   */
+  employeesInSeveralTables?: number;
 };
 
 /**
@@ -147,7 +158,10 @@ export type LeaveConfigFinding =
   | 'max_balance_zero'
   /** BLOCKING — r299 (3de1453a): an earned method is stored on a type that is not Annual Leave. No engine
    *  grants it a day (see `HealthLeaveType.earnedMethodNotAnnualLeave`). Reported, never rewritten. */
-  | 'earned_method_not_annual_leave';
+  | 'earned_method_not_annual_leave'
+  /** WARNING — 16282297: some employees fall inside more than one table's selection of this type (see
+   *  `HealthLeaveType.employeesInSeveralTables`). The engine still picks one by specificity; HR should choose. */
+  | 'employees_in_several_tables';
 
 const BLOCKING: ReadonlySet<LeaveConfigFinding> = new Set<LeaveConfigFinding>([
   'no_earning_method',
@@ -207,6 +221,8 @@ export type LeaveConfigHealth = {
   /** 3fb1a611 fix pass — the tables in force on a type whose days come only from Leave Credit (the ones to
    *  remove). Empty for every other type. */
   leaveCreditTables: string[];
+  /** 16282297 — employees inside more than one table's selection today; 0 when not measured. */
+  employeesInSeveralTables: number;
 };
 
 /** In force at `on`: started on or before it, and not stopped on or before it. Half-open, exactly as
@@ -368,6 +384,8 @@ export function leaveTypeConfigHealth(p: {
   if (expiringRules.length > 0) findings.push('rule_expiring');
   if (gradesWithoutTable.length > 0) findings.push('grades_without_table');
   if (zeroMaxBalanceTables.length > 0) findings.push('max_balance_zero');
+  const employeesInSeveralTables = leaveType.employeesInSeveralTables ?? 0;
+  if (employeesInSeveralTables > 0) findings.push('employees_in_several_tables');
 
   /**
    * 3fb1a611 (r299 fix pass, D9) — A TYPE WHOSE DAYS COME ONLY FROM LEAVE CREDIT IS JUDGED ON ONE QUESTION: is an
@@ -415,6 +433,7 @@ export function leaveTypeConfigHealth(p: {
     gradesWithoutTable,
     zeroMaxBalanceTables,
     leaveCreditTables,
+    employeesInSeveralTables,
   };
 }
 

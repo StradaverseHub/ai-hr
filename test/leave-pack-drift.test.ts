@@ -124,6 +124,11 @@ const BOUNDARIES = [
   // leave-approval-rules, core/admin's leave type writers) in one transaction. In BOTH lists for the reason every note
   // above gives. No allowlist entry: its only outside importer, app/admin/actions.ts, is already audited debt there.
   'core/leave-type-tab-save',
+  // 16282297 — entitlement tables own their selection (the selection write, the overlap check, the panel's reads). In
+  // BOTH lists for the reason every note above gives. No allowlist entry: its outside importers are app/admin/leave/
+  // (always allowed) and core/leave-type-tab-save (pack implementation); everything else reaches it through
+  // packs/leave/service.
+  'core/entitlement-selection',
 ];
 
 /** The pack surface (see packs/leave/index.ts header): wiring/facade, implementation, routes. */
@@ -156,6 +161,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-ledger-archive.ts', // c8052ae3 — see the BOUNDARIES note above
   'core/leave-team-minimum.ts', // 12 November 2026 — see the BOUNDARIES note above
   'core/leave-type-tab-save.ts', // 3ac01b97 — see the BOUNDARIES note above
+  'core/entitlement-selection.ts', // 16282297 — see the BOUNDARIES note above
   'core/leave-generation.ts', // 93249794 — a leave SERVICE (it drives openLeaveYear), so it is pack
   // implementation, not a consumer. Declared here rather than allowlisted, following entitlement-template's
   // precedent: the allowlist is audited debt that may only shrink.

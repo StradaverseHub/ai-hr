@@ -47,7 +47,9 @@ import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { cn } from '@/lib/utils';
 import type { LeaveTypeTabCard, SaveLeaveTypeTabResult } from '@/app/admin/actions';
 
-export type SaveLeaveTypeTab = (input: { leaveTypeId: string; cards: LeaveTypeTabCard[] }) => Promise<SaveLeaveTypeTabResult>;
+// 16282297 — `tab` names which tab's Save this is, so the Entitlement tab's Save also runs the entitlement table
+// overlap check on the server.
+export type SaveLeaveTypeTab = (input: { leaveTypeId: string; cards: LeaveTypeTabCard[]; tab?: string }) => Promise<SaveLeaveTypeTabResult>;
 
 /** A card's problem, shown on the card: the server's words, or "a field here is missing or out of range". */
 export type TabCardProblem = { message?: string; invalid?: boolean; code?: string; row?: number | null };
@@ -220,7 +222,7 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
     setPhase('saving');
     let result: SaveLeaveTypeTabResult;
     try {
-      result = await scope.saveTab({ leaveTypeId: scope.leaveTypeId, cards: sent });
+      result = await scope.saveTab({ leaveTypeId: scope.leaveTypeId, cards: sent, tab });
     } catch {
       busy.current = false;
       setPhase('failed');

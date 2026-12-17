@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import { listLeaveTypes, listCompanies, listDepartments, listJobGrades } from '@/core/read';
 import { listBusinessUnits, listCostCenters, listPositions } from '@/core/admin';
 import { listAllProfileOptions } from '@/core/profile-options';
+import { listLocationChoices } from '@/core/location';
 import { buildOrgCriteriaSections } from '@/core/org-criteria-form';
 import type { CriteriaSection } from '@/core/org-criteria-form';
 import type { SessionContext } from '@/db/client';
@@ -14,6 +15,7 @@ import type { SessionContext } from '@/db/client';
 import { isModuleEnabledOrFalse } from '@/core/entitlements';
 import { healthLeaveType } from '@/core/leave-config-health-input';
 import {
+  checkEntitlementTableOverlap,
   eligibilityRuleCountsByTemplate,
   entitlementDeleteBlocks,
   isDeletableLineage,
@@ -24,6 +26,8 @@ import {
   type EligibilityRuleRow,
   type EntitlementTemplateRow,
   type EntitlementUsageBlock,
+  type OverlapConflict,
+  type TableSelectionSummary,
 } from '@/packs/leave/service';
 // The grade-group ⇄ job-grade arithmetic, shared with the client rule form so "whole group" cannot come to
 // mean two different things on the two halves of this screen.
@@ -74,6 +78,7 @@ import { inheritedConditions, type LeaveTypeEligibility } from './leave-type-con
 // lets anybody save; see its header for why a bare form was the wrong shape for this one write.
 import { EveryoneRuleForm } from './everyone-rule-form';
 import { TabCardForm } from '@/app/admin/leave-config/types/tab-save';
+import { EntitlementTableCards } from './entitlement-table-cards';
 // 4a1abc4a — the Entitlement Table is where day figures are TYPED, so it is the one screen where the
 // summary line and the editor cell beside it must agree digit for digit.
 import { DAY_DASH, formatDayInput, formatDays } from '@/lib/day-format';
@@ -178,6 +183,22 @@ export type EntitlementTablesData = {
    *  table" is measured against. Read here rather than in the health module because the module is pure. */
   activeGrades: { id: string; name: string }[];
   today: string;
+  /**
+   * 16282297 — EVERY TABLE'S SELECTION AS AT TODAY, from `checkEntitlementTableOverlap` (one configuration read and
+   * one set-based statement for every listed leave type). Plain records so the cards and the client islands can read
+   * them. Keyed by table lineage, except `conflictCountByType` / `uncoveredByType` (by leave type).
+   */
+  selection: EntitlementSelectionData;
+};
+
+export type EntitlementSelectionData = {
+  conflicts: OverlapConflict[];
+  conflictCount: number;
+  conflictCountByType: Record<string, number>;
+  conflictTables: string[];
+  membersByTable: Record<string, number>;
+  uncoveredByType: Record<string, number>;
+  selectionByTable: Record<string, TableSelectionSummary>;
 };
 
 /**
@@ -236,11 +257,18 @@ export async function loadEntitlementTablesData(s: SessionContext): Promise<Enti
     entitlementDeleteBlocks(s),
   ]);
 
+  // 16282297 — read APART from the destructure above (see its warning): the work locations for the Location axis, and
+  // every table's selection as at today (the cards, the conflict list and the health finding all read this one report).
+  const [locations, overlap] = await Promise.all([
+    listLocationChoices(s),
+    checkEntitlementTableOverlap(s, { leaveTypeIds: leaveTypes.filter((x) => !x.archivedAt).map((x) => x.id), asOf: today }),
+  ]);
+
   // The OFFER is unchanged: the Job Grade criteria field lists the ACTIVE catalogue and nothing else, so
   // no archived grade becomes newly pickable anywhere the shared builder renders.
   const activeGrades = grades.filter((g) => g.archivedAt == null);
   const criteriaSections = buildOrgCriteriaSections(
-    { companies, departments, grades: activeGrades, positions, costCenters, businessUnits, profileOptions },
+    { companies, departments, grades: activeGrades, positions, costCenters, businessUnits, locations, profileOptions },
     { crit: tCrit, org: tOrg, employmentType: tEmploymentType },
   );
 
@@ -259,6 +287,8 @@ export async function loadEntitlementTablesData(s: SessionContext): Promise<Enti
     // (core/leave-config-health-input.ts, which carries the 76ffdcf2 / r299 notes on why each is required).
     leaveTypes: leaveTypes.map((x) => ({
       ...healthLeaveType(x, leaveCreditLive),
+      // 16282297 — measured for the listed (not archived) types only; an archived type is not measured.
+      employeesInSeveralTables: x.archivedAt ? undefined : (overlap.conflictCountByType.get(x.id) ?? 0),
       eligibility: (x.eligibility ?? null) as LeaveTypeEligibility | null,
       probationEligibility: (x.probationEligibility ?? null) as 'confirmed_only' | 'probation_only' | null,
     })),
@@ -272,6 +302,15 @@ export async function loadEntitlementTablesData(s: SessionContext): Promise<Enti
     archivedMemberGrades,
     activeGrades: activeGrades.map((g) => ({ id: g.id, name: g.name })),
     today,
+    selection: {
+      conflicts: overlap.conflicts,
+      conflictCount: overlap.conflictCount,
+      conflictCountByType: Object.fromEntries(overlap.conflictCountByType),
+      conflictTables: [...overlap.conflictTables],
+      membersByTable: Object.fromEntries(overlap.membersByTable),
+      uncoveredByType: Object.fromEntries(overlap.uncoveredByType),
+      selectionByTable: Object.fromEntries(overlap.selectionByTable),
+    },
   };
 }
 
@@ -308,7 +347,13 @@ const toEditable = (
  *               column on the row would then read as days somebody gets.
  */
 export type EntitlementGridReach =
-  | { kind: 'scheme'; ruleId: string; criteria: Record<string, unknown> | null }
+  | {
+      kind: 'scheme';
+      ruleId: string;
+      criteria: Record<string, unknown> | null;
+      /** 16282297 — the table's selection lists employees by name; its criteria carry only their companies. */
+      named?: boolean;
+    }
   | { kind: 'default' }
   | { kind: 'everyone' }
   | { kind: 'unreached' }
@@ -386,7 +431,7 @@ export function entitlementGridRows(input: {
   /** Version ids in force on the page's own `today`. NOT `validTo == null`: a future-dated supersede
    *  leaves the FUTURE version open while the one deciding pay today is already closed (r270 D2). */
   inForceIds: ReadonlySet<string>;
-  rulesByTemplateLineage: ReadonlyMap<string, readonly { id: string; criteria: unknown }[]>;
+  rulesByTemplateLineage: ReadonlyMap<string, readonly { id: string; criteria: unknown; selectionMode?: 'criteria' | 'named' }[]>;
   defaultLineageByType: ReadonlyMap<string, string>;
   soleTableTypeIds: ReadonlySet<string>;
 }): EntitlementGridRow[] {
@@ -406,6 +451,8 @@ export function entitlementGridRows(input: {
         kind: 'scheme',
         ruleId: r.id,
         criteria: (r.criteria ?? null) as Record<string, unknown> | null,
+        // Present only when named, so every criteria scheme's reach reads exactly as before.
+        ...(r.selectionMode === 'named' ? { named: true } : {}),
       }));
       if (isDefaultTable) reaches.push({ kind: 'default' });
       // Only where nothing else reaches it: "everyone, because it is the only table" and "everyone the
@@ -459,7 +506,10 @@ export async function EntitlementTablesBlock({
   editTemplate,
   editRule,
   showConfigHealth = true,
-  showBenefitSchemes = true,
+  // 16282297 — DEFAULT NOW OFF: the leave type's Entitlement tab shows the table cards (each table carries its own
+  // employees) instead of the separate Benefit schemes list and the default-table select. Both stay in source, GATED
+  // by this flag rather than deleted, until the set-up flow (phase B) lands; a mount that passes `true` gets them back.
+  showBenefitSchemes = false,
   tablesReadOnly = false,
 }: {
   data: EntitlementTablesData;
@@ -972,9 +1022,12 @@ export async function EntitlementTablesBlock({
   /** The grid's Job grade cell. `scheme` goes through `coversCell` — ONE rendering of one criteria object,
    *  so the grid and the tables list below it cannot describe the same scheme two ways. The other three
    *  states are populations, not grades, and each says which population it is rather than leaving a blank. */
+  // 16282297 — a NAMED selection's criteria are only its employees' companies; printing them would claim the table
+  // covers everyone in those companies, so the cell says what it is instead.
+  const namedCell = <span className="block">{t('coversNamed')}</span>;
   const gridGradeCell = (reach: EntitlementGridReach) =>
     reach.kind === 'scheme' ? (
-      coversOfScheme(reach.criteria)
+      reach.named ? namedCell : coversOfScheme(reach.criteria)
     ) : reach.kind === 'default' ? (
       // r271 — `coversDefaultTable` ("Anyone no benefit scheme covers — this leave type's default table"),
       // NOT the sketch's "Everyone else". A default table whose leave type has no schemes at all produces
@@ -1411,6 +1464,20 @@ export async function EntitlementTablesBlock({
           type does now make the picker expressible here, and it still must not appear — that would put the
           same setting on two screens, which is the duplication this whole item exists to remove. */}
       {embedded && scopedType ? (
+        // 16282297 — THE TABLE CARDS take this slot: each table carries its own employees, the overlap list sits above
+        // them, and "Use for anyone not in another table" (today's default table) is a choice on the card, saved by
+        // the same card form kind as the select below. The select stays, GATED by `showBenefitSchemes`, not deleted.
+        !showBenefitSchemes ? (
+          <EntitlementTableCards
+            leaveTypeId={scopedType.id}
+            tables={inForceTemplates.filter((x) => x.leaveTypeId === scopedType.id)}
+            defaultLineageId={scopedType.defaultEntitlementTemplateLineageId ?? null}
+            selection={data.selection}
+            criteriaSections={criteriaSections}
+            returnField={returnField}
+            manageHref={manageTableHref}
+          />
+        ) : (
         <Card>
           <SectionHeader title={t('defaultTableTitle')} />
           <div className="space-y-3 p-4">
@@ -1446,6 +1513,7 @@ export async function EntitlementTablesBlock({
             ) : null}
           </div>
         </Card>
+        )
       ) : null}
 
       {/* ── STEP 2: WHO GETS WHICH TABLE ──────────────────────────────────────────────────────────

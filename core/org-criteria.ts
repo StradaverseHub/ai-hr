@@ -91,6 +91,18 @@ export const ORG_DATED_ASSIGNMENT_CRITERIA = [
   // approval-template assignment TODAY. With the axis gone such a rule is no longer narrowed by a site, so
   // the refusal no longer fires. Measured count of affected rules: 0. Pinned by
   // test/location-criteria-axis-removal.test.ts.
+  //
+  // 16282297 (plan revision 2, owner-approved) — THE LOCATION AXIS RETURNS, UNDER A NEW KEY. The Select Eligible
+  // Employees panel filters by "Location: available work locations", and the location register survives as
+  // Attendance › Locations (`location`, `assignment.location_id`). The key is `workLocationIds`, NOT `locationIds`:
+  // every criteria object stored before r331 still carries `locationIds`, and ADR-0086 measured and then WIDENED
+  // those records to "no site restriction". Reusing the old key would silently narrow them again, years later, on
+  // whatever sites their ids now name. A new key starts empty everywhere, so every stored rule, notice, batch and
+  // generation run resolves exactly as it did, and `locationIds` stays inert (test/location-criteria-axis-removal
+  // claim 1 still holds). ASSIGNABLE_ELIGIBILITY_AXES (core/leave-approval-template.ts) does not include it, so a
+  // rule narrowing by work location is REFUSED for approval-template assignment: the safe direction. Recorded in
+  // docs/adr/2026-12-17-entitlement-tables-own-selection.md as a partial reversal of ADR-0086 step 5.
+  { key: 'workLocationIds', column: 'locationId' },
 ] as const satisfies readonly { key: string; column: keyof typeof assignment.$inferSelect }[];
 
 /** Axes that are a plain (undated) column on `employment`. Job Grade is the only one 18103ba4 adds. */
@@ -140,6 +152,8 @@ export type OrgCriteria = {
   businessUnitIds?: string[];
   positionIds?: string[];
   costCenterIds?: string[];
+  /** 16282297 — the work location (`assignment.location_id`) in force on `asOf`. Not the retired `locationIds`. */
+  workLocationIds?: string[];
   gradeIds?: string[];
   genders?: string[];
   nationalities?: string[];
@@ -366,6 +380,16 @@ export type OrgCriteriaResolution = {
      */
     employmentIds?: string[];
 };
+
+/**
+ * 16282297 — THE SAME PREDICATE, as one SQL condition over the table `employment` (unaliased), for a caller that
+ * composes a larger set-based statement: the entitlement table overlap check (core/entitlement-selection.ts) unions
+ * one branch per selection and groups the result, which `resolveOrgCriteriaTargets` cannot express. It is
+ * `orgCriteriaConditions` itself, so the two can never select different people.
+ */
+export function orgCriteriaPredicate(p: OrgCriteriaResolution): SQL {
+  return and(...orgCriteriaConditions(p)) ?? sql`true`;
+}
 
 /** THE predicate of `resolveOrgCriteriaTargets` over `employment`, shared by the single and the batched resolution. */
 function orgCriteriaConditions(p: OrgCriteriaResolution): (SQL | undefined)[] {
