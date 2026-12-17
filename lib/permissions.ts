@@ -334,6 +334,18 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/leave/employee-balances'],
     hasScopeNote: false,
   },
+  // 73772a36 — the Leave Management workspace (Leave › Settings › Leave Management). The SAME people as
+  // Employee Leave Inquiry above (HR administrators, for the companies they administer): the page calls
+  // scopedAdmin and resolves its employee through the same inquiry snapshot, so it can show nobody the
+  // inquiry screens could not. Its own row so the grid names it; no new scope, no All/My Staff/Team.
+  {
+    screenKey: 'leaveManagement',
+    href: '/admin/leave-config/leave-management',
+    labelKey: 'admin.users.screen.leaveManagement',
+    guard: 'scopedAdmin',
+    routes: ['/admin/leave-config/leave-management'],
+    hasScopeNote: false,
+  },
   {
     screenKey: 'leaveEmployeeRecords',
     href: '/leave/employee-records',

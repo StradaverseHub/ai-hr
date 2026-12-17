@@ -105,6 +105,8 @@ describe('296fc027 · Replacement Leave configuration page', () => {
       '/admin/leave-config/generate', '/admin/leave-config/earned-accrual',
       '/admin/leave-config/approval-chains', '/admin/leave-config/company-rules',
       '/admin/leave-config/special-setting',
+      // 73772a36 — the ninth card, last: the Leave Management employee workspace.
+      '/admin/leave-config/leave-management',
     ]);
     // The approved consolidation changes menu placement, keeping the existing guarded route.
     expect(REGISTERED_ROUTES.has('/admin/leave-config/company-rules')).toBe(true);

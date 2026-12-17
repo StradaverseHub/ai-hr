@@ -12,13 +12,15 @@ const expectedSettings = [
   '/admin/leave-config/types', '/admin/leave-config/shared-groups', '/admin/leave-config/balance-health', '/admin/leave-config/generate',
   '/admin/leave-config/earned-accrual', '/admin/leave-config/approval-chains',
   '/admin/leave-config/company-rules', '/admin/leave-config/special-setting',
+  // 73772a36 — the ninth card, last: the Leave Management employee workspace.
+  '/admin/leave-config/leave-management',
 ];
 const expectedOperations = [
   '/admin/leave-config/adjustments', '/admin/leave-config/data-import',
   '/admin/leave-config/leave-credit', '/leave/employee-balances',
 ];
 describe('Leave Settings retains every destination with exactly one menu owner', () => {
-  it('moves exactly the eight approved destinations into Settings, retaining operations in order', () => {
+  it('moves exactly the approved destinations into Settings (the eight, then Leave Management), retaining operations in order', () => {
     expect(LEAVE_SETTINGS_DESTINATIONS.map(row => row.href)).toEqual(expectedSettings);
     expect(sidebar.children.map(row => row.href)).toEqual([...expectedOperations, LEAVE_SETTINGS_HREF]);
     expect([...LEAVE_SETTINGS_DESTINATIONS.map(row => row.href), ...expectedOperations].sort())
@@ -37,7 +39,9 @@ describe('Leave Settings retains every destination with exactly one menu owner',
     for (const row of LEAVE_SETTINGS_DESTINATIONS) {
       expect(fs.existsSync(path.join(root, `app${row.href}/page.tsx`))).toBe(true);
       const screen = SCREENS.find(screen => screen.routes.includes(row.href))!;
-      expect(screen.screenKey).toBe(row.labelKey === 'leaveApprovalWorkflow' ? 'leaveApproval' : 'leaveConfig');
+      // 73772a36 — Leave Management is NEW, not moved: its owner is its own scopedAdmin row (the Employee
+      // Leave Inquiry guard), by the approved plan. The eight moved cards keep the owner they always had.
+      expect(screen.screenKey).toBe(row.labelKey === 'leaveApprovalWorkflow' ? 'leaveApproval' : row.labelKey === 'leaveManagement' ? 'leaveManagement' : 'leaveConfig');
     }
   });
   it('highlights Settings on every moved screen/subscreen and keeps operations distinct', () => {

@@ -149,7 +149,9 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // r378 consolidates the two import rows into one.
     // 50d9b809 — ELEVEN: Shared Leave Groups took a row and a group in the same commit, directly after
     // Entitlements (its editor was a pop-up on that screen), so the two `toEqual`s above moved together.
-    expect(ROWS).toHaveLength(11);
+    // 73772a36 — TWELVE: Leave Management took a row and a group in the same commit, like every row before
+    // it, so the two `toEqual`s above moved together. It is the ninth Leave Settings card, not a rail row.
+    expect(ROWS).toHaveLength(12);
   });
 
   it('5ca446db — the Leave Inquiry door is the only child with no map group, and it is where r269 put it', () => {
@@ -170,10 +172,12 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // Setting, because THAT is where the reporter drew the new row: below the inquiry row, at the very
     // bottom. "Last" was never this row's property — "immediately after Company rules" was — so the
     // spelling follows the property rather than the index, and both neighbours are pinned.
-    expect(CHILDREN.map((c) => c.labelKey).slice(-3)).toEqual([
+    // 73772a36 — UPDATED, NOT LOOSENED: Leave Management follows Special Setting; the pairs above are kept.
+    expect(CHILDREN.map((c) => c.labelKey).slice(-4)).toEqual([
       'leaveCompanyRules',
       'employeeLeaveInquiry',
       'leaveSpecialSetting',
+      'leaveManagement',
     ]);
     // Its route is registered, unmoved, and on its OWN column — not on leaveConfig.
     expect(REGISTERED_ROUTES.has('/leave/employee-balances')).toBe(true);
@@ -222,6 +226,9 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
       // r281 — its ROW is last (after the inquiry row, where the reporter drew it), so its screen is last
       // among the rows whose destinations live under the module.
       '/admin/leave-config/special-setting',
+      // 73772a36 — the Leave Management workspace follows it, as its row does. Its route is on its OWN
+      // scopedAdmin key (`leaveManagement`), not on leaveConfig, so the loop above does not see it.
+      '/admin/leave-config/leave-management',
     ]);
   });
 
@@ -296,7 +303,12 @@ describe('§B · no Leave Config page renders the nine-screen pill row', () => {
       const own = rel.replace(/^app/, '').replace(/\/page\.tsx$/, '');
       expect(leaveConfigGroupOf(id).items.map((i) => i.href), `${rel} mounts a tab of another row`).toContain(own);
       // …and it is the only thing that looks like a strip: no second <nav> of leave-config links.
-      expect((src.match(/<nav /g) ?? []).length, `${rel} renders a second navigation strip`).toBe(0);
+      // 73772a36 — ONE named exception: the Leave Management workspace's <nav> is its EMPLOYEE TAB strip —
+      // four views of the one selected person, as query params on its own address — not a strip of Leave
+      // Config destinations. Pinned as exactly that one nav, drawn from LEAVE_MANAGEMENT_TABS.
+      const tabStrip = rel === 'app/admin/leave-config/leave-management/page.tsx';
+      expect((src.match(/<nav /g) ?? []).length, `${rel} renders a second navigation strip`).toBe(tabStrip ? 1 : 0);
+      if (tabStrip) expect(src).toMatch(/<nav aria-label=\{t\('tabsLabel'\)\}[^]*?LEAVE_MANAGEMENT_TABS\.map/);
     }
   });
 
@@ -334,7 +346,8 @@ describe('§C · every page\'s heading is its submenu row, and its description i
       // `expect(ids).toHaveLength(13)`.
       // r378 one canonical import id replaces two row ids.
       // 50d9b809 — FOURTEEN, with `sharedGroups`: the one screen of its own row.
-      expect(ids).toHaveLength(14);
+      // 73772a36 — FIFTEEN, with `leaveManagement`: the one screen of its own row.
+      expect(ids).toHaveLength(15);
     for (const id of ids) {
       const group = leaveConfigGroupOf(id);
       const header = await leaveConfigPageHeader(id);

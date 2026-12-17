@@ -338,7 +338,7 @@ export async function listLeaveInquiryEmployeesTx(ctx:SessionContext,tx:Tx,compa
 /** Minimal exact legacy picker candidates. All company/org/status predicates are
  * native; Unicode search candidates remain conservative until the JS matcher. */
 export type LeaveInquiryPickerIdentity=Pick<LeaveInquiryEmployee,'employmentId'|'name'|'employeeCode'|'company'|'companyId'>&{assignmentId:string|null};
-export type LeaveInquiryPickerFilters={query:string;companyId:string;businessUnitId:string;departmentId:string;status:string};
+export type LeaveInquiryPickerFilters={query:string;companyId:string;businessUnitId:string;departmentId:string;status:string;positionId?:string;gradeId?:string};
 export async function listLeaveInquiryPickerIdentitiesTx(ctx:SessionContext,tx:Tx,companyIds:readonly string[],filters:LeaveInquiryPickerFilters){
  ctx=structuredClone(ctx);companyIds=companyIds.slice();filters={...filters};await assertReadCompositionPrincipalTx(tx,ctx);
  if(!companyIds.length)return [];
@@ -354,6 +354,8 @@ export async function listLeaveInquiryPickerIdentitiesTx(ctx:SessionContext,tx:T
   and ${filters.businessUnitId?sql`${assignment.businessUnitId}=${filters.businessUnitId}::uuid`:sql`true`}
   and ${filters.departmentId?sql`${assignment.departmentId}=${filters.departmentId}::uuid`:sql`true`}
   and ${filters.status?filters.status==='active'?sql`${employment.terminatedOn} is null`:sql`${employment.terminatedOn} is not null`:sql`true`}
+  ${filters.positionId?sql`and ${assignment.positionId}=${filters.positionId}::uuid`:sql``}
+  ${filters.gradeId?sql`and ${employment.gradeId}=${filters.gradeId}::uuid`:sql``}
   and ${search} order by ${person.fullName}`);
 }
 export type LeaveInquiryPickerFacet=Pick<LeaveInquiryEmployee,'companyId'|'company'|'departmentId'|'department'|'businessUnitId'|'businessUnit'>;
@@ -366,6 +368,48 @@ export async function leaveInquiryPickerFacetsTx(ctx:SessionContext,tx:Tx,compan
   ${assignment.businessUnitId} as "businessUnitId",${businessUnit.name} as "businessUnit",(count(*) over())::int as "populationTotal"
   ${payrollProcessEmployeeFrom} where ${anyUuid(employment.companyId, companyIds)}`);
  return {populationTotal:rows[0]?.populationTotal??0,rows:rows.map(({populationTotal,...row})=>row)};
+}
+/** 73772a36 — the Position and Job Grade choices of the Leave Management panel: ONE native walk of the same
+ * population as the facets above (position from the open assignment, grade from the employment), never a
+ * per-company or per-row read. Only screens that opted in (`facets:'workforce'`) pay for it. */
+export type LeaveInquiryWorkforceFacet={companyId:string;positionId:string|null;positionTitle:string|null;positionLabel:string|null;gradeId:string|null;gradeName:string|null;gradeCode:string|null};
+export async function leaveInquiryPickerWorkforceFacetsTx(ctx:SessionContext,tx:Tx,companyIds:readonly string[]){
+ ctx=structuredClone(ctx);companyIds=companyIds.slice();await assertReadCompositionPrincipalTx(tx,ctx);
+ if(!companyIds.length)return [] as LeaveInquiryWorkforceFacet[];
+ return tx.execute<LeaveInquiryWorkforceFacet>(sql`select distinct ${employment.companyId} as "companyId",
+  ${assignment.positionId} as "positionId",${position.title} as "positionTitle",${position.label} as "positionLabel",
+  ${employment.gradeId} as "gradeId",${jobGrade.name} as "gradeName",${jobGrade.code} as "gradeCode"
+  ${payrollProcessEmployeeFrom} left join ${jobGrade} on ${jobGrade.id} = ${employment.gradeId}
+  where ${anyUuid(employment.companyId, companyIds)} and (${assignment.positionId} is not null or ${employment.gradeId} is not null)`);
+}
+/** 73772a36 — the Leave Management header: one row for one employment, placement IN FORCE on `asOf`
+ * (getAssignmentAsOf's rule: from <= asOf < to, superseded versions excluded), grade from the employment,
+ * and the lifecycle dates `deriveEmploymentStatus` reads. Fenced to the admitted companies. */
+export type LeaveInquiryHeaderRow={employmentId:string;name:string;employeeCode:string|null;company:string;companyId:string;
+ department:string|null;position:string|null;grade:string|null;gradeCode:string|null;hiredOn:string|null;confirmationDate:string|null;finalConfirmationDate:string|null;
+ probationEndDate:string|null;provisionalEndOn:string|null;resignationDate:string|null;lastWorkingDate:string|null;terminatedOn:string|null;blacklistedAt:string|null};
+export async function leaveInquiryHeaderRowTx(ctx:SessionContext,tx:Tx,companyIds:readonly string[],employmentId:string,asOf:string):Promise<LeaveInquiryHeaderRow|null>{
+ ctx=structuredClone(ctx);companyIds=companyIds.slice();await assertReadCompositionPrincipalTx(tx,ctx);
+ if(!companyIds.length||!isCalendarDate(asOf))return null;
+ const [row]=await tx.execute<LeaveInquiryHeaderRow>(sql`select ${employment.id} as "employmentId",${person.fullName} as name,
+  ${employment.employeeCode} as "employeeCode",${company.legalName} as company,${employment.companyId} as "companyId",
+  ${department.name} as department,coalesce(nullif(btrim(${position.label}),''),${position.title}) as position,
+  ${jobGrade.name} as grade,${jobGrade.code} as "gradeCode",
+  ${employment.hiredOn}::text as "hiredOn",${employment.confirmationDate}::text as "confirmationDate",${employment.finalConfirmationDate}::text as "finalConfirmationDate",
+  ${employment.probationEndDate}::text as "probationEndDate",${employment.provisionalEndOn}::text as "provisionalEndOn",
+  ${employment.resignationDate}::text as "resignationDate",${employment.lastWorkingDate}::text as "lastWorkingDate",
+  ${employment.terminatedOn}::text as "terminatedOn",${employment.blacklistedAt}::text as "blacklistedAt"
+  from ${employment}
+  inner join ${person} on ${person.id} = ${employment.personId}
+  inner join ${company} on ${company.id} = ${employment.companyId}
+  left join lateral (select a.department_id,a.position_id from ${assignment} a where a.employment_id = ${employment.id}
+    and a.superseded_at is null and a.valid_from <= ${asOf}::date and (a.valid_to is null or a.valid_to > ${asOf}::date)
+    order by a.valid_from desc limit 1) placed on true
+  left join ${department} on ${department.id} = placed.department_id
+  left join ${position} on ${position.id} = placed.position_id
+  left join ${jobGrade} on ${jobGrade.id} = ${employment.gradeId}
+  where ${employment.id} = ${employmentId}::uuid and ${anyUuid(employment.companyId, companyIds)}`);
+ return row??null;
 }
 /** Hydrate only retained candidate rows, preserving the legacy join identity. */
 export async function leaveInquiryPickerDisplayRowsTx(ctx:SessionContext,tx:Tx,companyIds:readonly string[],identities:readonly LeaveInquiryPickerIdentity[]){

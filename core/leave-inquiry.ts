@@ -1,7 +1,7 @@
 /** Authorized inquiry selection/count/page contract. Leave calculations remain in the Leave owner. */
 import {sql} from 'drizzle-orm';
 import {randomUUID} from 'node:crypto';
-import {sortInquiryEmployees} from '../lib/leave-inquiry';
+import {sortInquiryEmployees,sortPickerEmployees} from '../lib/leave-inquiry';
 import {matchesLeaveInquiryPicker,normalizeLeaveInquiryPicker} from '../lib/leave-inquiry-picker';
 import {organisationFilterChoices} from '../lib/organisation-choice-label';
 import type {EmployeeChoice,EmployeeChoiceInput,EmployeeChoicePage} from '../lib/employee-choice';
@@ -9,7 +9,8 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { isAdmin } from '../lib/authz-model';
 import { InquiryQueryError, type InquiryQuery } from '../lib/leave-inquiry-query';
 import type { KeysetPageQuery } from '../lib/pagination';
-import { adminCompanies, adminCompaniesTx, listLeaveInquiryEmployeesTx, createLeaveInquiryMembershipReaderTx, listLeaveRequestsPageTx, listLeaveRequestsKeysetPageTx, type LeaveInquiryEmployee, listLeaveInquiryPickerIdentitiesTx,leaveInquiryPickerFacetsTx,leaveInquiryPickerDisplayRowsTx } from './read';
+import { adminCompanies, adminCompaniesTx, listLeaveInquiryEmployeesTx, createLeaveInquiryMembershipReaderTx, listLeaveRequestsPageTx, listLeaveRequestsKeysetPageTx, type LeaveInquiryEmployee, listLeaveInquiryPickerIdentitiesTx,leaveInquiryPickerFacetsTx,leaveInquiryPickerDisplayRowsTx,leaveInquiryPickerWorkforceFacetsTx,leaveInquiryHeaderRowTx } from './read';
+import {deriveEmploymentStatus,type EmploymentStatus} from './employment-status';
 import {isAiPresentationPrincipalCurrentTx,isAiPrincipalCurrentTx} from './ai-principal';
 import {boundPersonnelStatementTx} from './personnel-read-bounds';
 
@@ -178,14 +179,16 @@ export async function readLeaveInquiryPicker(ctx:SessionContext,companyIds:reado
 }
 export async function readLeaveInquiryPickerTx(tx:Tx,ctx:SessionContext,companyIds:readonly string[],input:EmployeeChoiceInput,locale:string,signal?:AbortSignal):Promise<LeaveInquiryPickerPage>{
  ctx=captureSession(ctx);companyIds=companyIds.slice();input=structuredClone(input);
- const {filters,offset,limit,selectedId}=normalizeLeaveInquiryPicker(input);
+ const {filters,offset,limit,selectedId,sort,workforceFacets}=normalizeLeaveInquiryPicker(input);
  signal?.throwIfAborted();
  const [carrier]=await tx.execute<{snapshot:boolean}>(sql`select current_setting('transaction_isolation')='repeatable read' and current_setting('transaction_read_only')='on' as snapshot`);
  if(carrier?.snapshot!==true)throw new InquiryQueryError('Forbidden');
  await assertInquiryPrincipalTx(tx,ctx);signal?.throwIfAborted();
  const admitted=(await adminCompaniesTx(tx)).filter(company=>companyIds.includes(company.id)).map(company=>company.id);
  const candidates=await listLeaveInquiryPickerIdentitiesTx(ctx,tx,admitted,filters);signal?.throwIfAborted();
- const matches=sortInquiryEmployees(candidates.filter(row=>matchesLeaveInquiryPicker(row,filters.query)),locale);
+ const matched=candidates.filter(row=>matchesLeaveInquiryPicker(row,filters.query));
+ // 73772a36 — an explicit order only when the screen asked for one; otherwise today's Company → Name order.
+ const matches=sort?sortPickerEmployees(matched,sort,locale):sortInquiryEmployees(matched,locale);
  const identities=matches.slice(offset,offset+limit);
  const display=await leaveInquiryPickerDisplayRowsTx(ctx,tx,admitted,identities);signal?.throwIfAborted();
  const byIdentity=new Map(display.map(row=>[row.employmentId+'|'+(row.assignmentId??''),row]));
@@ -205,5 +208,31 @@ export async function readLeaveInquiryPickerTx(tx:Tx,ctx:SessionContext,companyI
   // The financial filter has always retained represented IDs with an unavailable
   // name as an em dash. Picker dropdowns separately keep their shared display labels.
   allDepartmentOptions:[...new Map(facets.rows.filter(row=>row.departmentId).map(row=>[row.departmentId!,{id:row.departmentId!,name:row.department??'—'}])).values()].sort((a,b)=>a.name.localeCompare(b.name)),
+  ...(workforceFacets?await workforceOptionsTx(tx,ctx,admitted,filters.companyId,signal):{}),
  };
+}
+/** 73772a36 — Position / Job Grade choices, narrowed by the chosen company like Business Unit and Department. */
+async function workforceOptionsTx(tx:Tx,ctx:SessionContext,admitted:readonly string[],companyId:string,signal?:AbortSignal){
+ const rows=(await leaveInquiryPickerWorkforceFacetsTx(ctx,tx,admitted)).filter(row=>!companyId||row.companyId===companyId);signal?.throwIfAborted();
+ return {
+  positionOptions:organisationFilterChoices(rows.map(row=>({id:row.positionId,name:row.positionLabel?.trim()||row.positionTitle}))),
+  gradeOptions:organisationFilterChoices(rows.map(row=>({id:row.gradeId,name:row.gradeName,code:row.gradeCode}))),
+ };
+}
+/** 73772a36 — the Leave Management header for the employee the VERIFIED inquiry context selected. It reads
+ * nothing the context did not already admit: no selection, or a context this request did not authorize,
+ * gets no header. Status is derived by the People module's owner, as of the caller's HR date. */
+export type LeaveManagementHeader={employmentId:string;name:string;employeeCode:string|null;company:string;department:string|null;
+ position:string|null;grade:string|null;status:EmploymentStatus};
+export async function leaveManagementHeaderTx(tx:Tx,ctx:SessionContext,scope:LeaveInquiryContext,query:InquiryQuery,today:string):Promise<LeaveManagementHeader|null>{
+ query=structuredClone(query);
+ const verified=authorizedContexts.get(scope);
+ scope=authorizedScope(ctx,scope,query);
+ if(verified!.tx!==tx)throw new InquiryQueryError('Forbidden');
+ await assertInquiryPrincipalTx(tx,verified!.session);
+ if(!scope.selected)return null;
+ const row=await leaveInquiryHeaderRowTx(verified!.session,tx,scope.companyIds,scope.selected.employmentId,today);
+ if(!row)return null;
+ return {employmentId:row.employmentId,name:row.name,employeeCode:row.employeeCode,company:row.company,department:row.department,
+  position:row.position,grade:row.grade,status:deriveEmploymentStatus(row,today)};
 }

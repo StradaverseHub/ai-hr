@@ -24,6 +24,26 @@ export function sortInquiryEmployees<T extends Pick<InquiryEmployee,'employmentI
   return [...rows].sort((a, b) => cmp(a.company, b.company) || cmp(a.name, b.name) || a.employmentId.localeCompare(b.employmentId));
 }
 
+/**
+ * 73772a36 — the Leave Management panel's four orders. Same collator as the default order above (locale,
+ * case- and accent-insensitive) so a name list never splits "Acme"/"acme". Employee ID compares
+ * NUMERICALLY ("E2" before "E10", which is how a reader expects IDs) and a missing ID sorts LAST in both
+ * directions — "no ID" is not a value that belongs at the top of a descending list. Ties fall to name,
+ * then to the internal id, so the order is total and a page never repeats or skips a person.
+ */
+export function sortPickerEmployees<T extends Pick<InquiryEmployee,'employmentId'|'name'|'employeeCode'>>(rows: T[], sort: 'name_asc'|'name_desc'|'code_asc'|'code_desc', locale?: string): T[] {
+  const names = new Intl.Collator(locale, { sensitivity: 'base' }).compare;
+  const codes = new Intl.Collator(locale, { sensitivity: 'base', numeric: true }).compare;
+  const dir = sort.endsWith('_desc') ? -1 : 1;
+  const tie = (a: T, b: T) => names(a.name, b.name) || a.employmentId.localeCompare(b.employmentId);
+  return [...rows].sort((a, b) => {
+    if (sort.startsWith('name')) return dir * names(a.name, b.name) || (a.employeeCode ?? '').localeCompare(b.employeeCode ?? '') || a.employmentId.localeCompare(b.employmentId);
+    const ac = a.employeeCode?.trim() || null, bc = b.employeeCode?.trim() || null;
+    if (ac === null || bc === null) return ac === bc ? tie(a, b) : ac === null ? 1 : -1;
+    return dir * codes(ac, bc) || tie(a, b);
+  });
+}
+
 /** Legacy first-person selection helper, retained for compatibility.
  * 23e87eef: inquiry screens AND downloads now use the explicit All/single authorized contract in
  * core/leave-inquiry.ts. They never call this fallback, including for stale or inaccessible IDs.

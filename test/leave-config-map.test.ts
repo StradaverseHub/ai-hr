@@ -21,8 +21,10 @@ import { LEAVE_CONFIG_MAP, LEAVE_CONFIG_RECORDS_HREF, type LeaveConfigScreenId }
 import { SCREENS } from '../lib/permissions';
 import { leavePack, LEAVE_ADMIN_DESTINATIONS } from '../packs/leave';
 
+// 73772a36 — `leaveManagement` joins: the Leave Management workspace is its own Function Access row
+// (scopedAdmin, the Employee Leave Inquiry guard), and its map item is declared there, not on leaveConfig.
 const declaredRoutes = new Set(
-  SCREENS.filter((s) => s.screenKey === 'leaveConfig' || s.screenKey === 'leaveApproval').flatMap(
+  SCREENS.filter((s) => s.screenKey === 'leaveConfig' || s.screenKey === 'leaveApproval' || s.screenKey === 'leaveManagement').flatMap(
     (s) => [...s.routes, s.href],
   ),
 );
@@ -196,6 +198,9 @@ describe('a6fe37fc — the leave configuration map', () => {
       // Config page), so the two orders still agree — the agreement below is over the rows whose
       // destinations live under the module, and this is the last of those.
       'specialSetting',
+      // 73772a36 — UPDATED, NOT LOOSENED: `leaveManagement` is LAST now, because its ROW is: the ninth
+      // Leave Settings card, after Special Setting. One screen; its four tabs are query params, not items.
+      'leaveManagement',
     ]);
     const byGroup = Object.fromEntries(LEAVE_CONFIG_MAP.map((g) => [g.id, g.items.map((i) => i.id)]));
     // The two rows with tabs, exactly as the approved pictures draw them; the other three own one screen.

@@ -463,6 +463,11 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     //
     // NO `ownedSubpaths`: one screen, no tabs, no sub-screen.
     { href: '/admin/leave-config/special-setting', labelKey: 'leaveSpecialSetting', icon: Settings2 },
+    // 73772a36 — LEAVE MANAGEMENT, the employee workspace (search, filter, sort, select; a fixed employee
+    // header over four tabs). Reached ONLY from Leave › Settings, as the reporter asked, so it is a
+    // Settings key below and never a rail row of its own. Same guard as Employee Leave Inquiry
+    // (scopedAdmin); its own Function Access row. No ownedSubpaths: one screen, its tabs are query params.
+    { href: '/admin/leave-config/leave-management', labelKey: 'leaveManagement', icon: UserSearch },
   ],
 };
 
@@ -481,6 +486,8 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
 const LEAVE_SETTINGS_KEYS = new Set([
   'leaveEntitlements', 'leaveSharedGroups', 'leaveBalanceHealth', 'leaveGenerate', 'leaveEarnedAccrual',
   'leaveApprovalWorkflow', 'leaveCompanyRules', 'leaveSpecialSetting',
+  // 73772a36 — the ninth card, LAST, after the eight existing entries (whose order and labels are unchanged).
+  'leaveManagement',
 ]);
 export const LEAVE_SETTINGS_DESTINATIONS = LEAVE_ADMIN_DESTINATIONS.children.filter(row => LEAVE_SETTINGS_KEYS.has(row.labelKey));
 export const LEAVE_SETTINGS_HREF = '/admin/leave-config/settings';

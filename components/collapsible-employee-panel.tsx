@@ -250,6 +250,9 @@ export function EmployeeScopePanel({
   allowAll = false,
   preservePicker = false,
   resetToAll = false,
+  showPositionFilter = false,
+  showGradeFilter = false,
+  showSort = false,
 }: {
   /** The already access-fenced employee set, mapped from the server's `listEmployees`. */
   employees?: ScopeEmployee[];
@@ -288,15 +291,26 @@ export function EmployeeScopePanel({
   resetToAll?: boolean;
   /** Leave Inquiry only: keep employee-search context separate from leave-code filters. */
   preservePicker?: boolean;
+  /**
+   * 73772a36 — OPT-IN workforce narrowers and order, switched on by the Leave Management workspace only.
+   * They need the native read (`remote`) because Position and Job Grade are not on the plain employee
+   * rows; without `remote` they render nothing. Any of them on also shows the chosen values as removable
+   * chips. All three default OFF, so every other screen's panel renders exactly as before.
+   */
+  showPositionFilter?: boolean;
+  showGradeFilter?: boolean;
+  showSort?: boolean;
 }) {
   const t = useTranslations('employeePanel');
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
-  const initialPickerValue = (key: typeof INQUIRY_PICKER_KEYS[number]) => {
+  const workforce = Boolean(remote) && (showPositionFilter || showGradeFilter || showSort);
+  const initialPickerValue = (key: typeof INQUIRY_PICKER_KEYS[number] | 'pickerPosition' | 'pickerGrade' | 'pickerSort') => {
     if (!preservePicker) {
       if(!remote)return '';
-      const values={pickerQ:remote.initial.filters.query,pickerCompany:remote.initial.filters.companyId,pickerBusinessUnit:remote.initial.filters.businessUnitId,pickerDepartment:remote.initial.filters.departmentId,pickerStatus:remote.initial.filters.status};
+      const values={pickerQ:remote.initial.filters.query,pickerCompany:remote.initial.filters.companyId,pickerBusinessUnit:remote.initial.filters.businessUnitId,pickerDepartment:remote.initial.filters.departmentId,pickerStatus:remote.initial.filters.status,
+        pickerPosition:remote.initial.filters.positionId??'',pickerGrade:remote.initial.filters.gradeId??'',pickerSort:remote.initial.filters.sort??''};
       return values[key];
     }
     // After collapsing/reopening, server props may predate the last client-side filter change.
@@ -308,8 +322,15 @@ export function EmployeeScopePanel({
   const [businessUnitId, setBusinessUnitId] = useState(() => initialPickerValue('pickerBusinessUnit'));
   const [departmentId, setDepartmentId] = useState(() => initialPickerValue('pickerDepartment'));
   const [status, setStatus] = useState(() => initialPickerValue('pickerStatus'));
+  const [positionId, setPositionId] = useState(() => workforce ? initialPickerValue('pickerPosition') : '');
+  const [gradeId, setGradeId] = useState(() => workforce ? initialPickerValue('pickerGrade') : '');
+  const [sort, setSort] = useState(() => workforce ? initialPickerValue('pickerSort') : '');
   const [offset,setOffset]=useState(()=>remote?.initial.offset??0),[retry,setRetry]=useState(0);
-  const remoteFilters={query,companyId,businessUnitId,departmentId,status};
+  // 73772a36 — the opt-in three ride along ONLY when switched on, so every other screen's request, key and URL are unchanged.
+  const remoteFilters={query,companyId,businessUnitId,departmentId,status,...(workforce?{positionId,gradeId,sort}:{})};
+  const pickerParams:Record<string,string>={pickerQ:query,pickerCompany:companyId,pickerBusinessUnit:businessUnitId,pickerDepartment:departmentId,pickerStatus:status,
+    ...(workforce?{pickerPosition:positionId,pickerGrade:gradeId,pickerSort:sort}:{})};
+  const pickerParamsKey=JSON.stringify(pickerParams);
   const remoteKey=remote?remote.initial.contextId+employeeChoiceKey(remoteFilters,offset,remote.initial.labelMode)+':'+retry:'';
   const [remoteState,setRemoteState]=useState<{key:string;data?:EmployeeChoicePage;error?:boolean}>(()=>({
     key:remote?remote.initial.contextId+employeeChoiceKey(remote.initial.filters,remote.initial.offset,remote.initial.labelMode)+':0':'',data:remote?.initial,
@@ -324,7 +345,8 @@ export function EmployeeScopePanel({
     }
     const controller=new AbortController();let current=true;
     const timer=setTimeout(()=>{
-      const input={query,companyId,businessUnitId,departmentId,status:status||undefined,offset,limit:remote.initial.limit,labelMode:remote.initial.labelMode,selectedId:selectedId??undefined};
+      const input={query,companyId,businessUnitId,departmentId,status:status||undefined,offset,limit:remote.initial.limit,labelMode:remote.initial.labelMode,selectedId:selectedId??undefined,
+        ...(workforce?{positionId:positionId||undefined,gradeId:gradeId||undefined,sort:sort||undefined,facets:'workforce' as const}:{})};
       void fetch(remote.endpoint??'/api/employee-choices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),cache:'no-store',credentials:'same-origin',signal:controller.signal})
         .then(async response=>{
           if(!response.ok)throw Error('Employee choices unavailable');
@@ -334,15 +356,15 @@ export function EmployeeScopePanel({
         }).catch(()=>{if(current&&!controller.signal.aborted)setRemoteState({key:remoteKey,data:remoteData,error:true});});
     },180);
     return()=>{current=false;clearTimeout(timer);controller.abort();};
-  },[remoteKey,remoteState.key,remote,query,companyId,businessUnitId,departmentId,status,offset,selectedId]);
+  },[remoteKey,remoteState.key,remote,query,companyId,businessUnitId,departmentId,status,offset,selectedId,workforce,positionId,gradeId,sort]);
   useEffect(() => {
     if (!preservePicker) return;
     const url = new URL(window.location.href);
-    for (const [key, value] of Object.entries({pickerQ:query,pickerCompany:companyId,pickerBusinessUnit:businessUnitId,pickerDepartment:departmentId,pickerStatus:status})) {
+    for (const [key, value] of Object.entries(JSON.parse(pickerParamsKey) as Record<string,string>)) {
       if (value) url.searchParams.set(key,value); else url.searchParams.delete(key);
     }
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url.href);
-  }, [preservePicker, query, companyId, businessUnitId, departmentId, status]);
+  }, [preservePicker, pickerParamsKey]);
   /**
    * 009c8a37 — the More-filters fold, CONTROLLED and DELIBERATELY NOT PERSISTED.
    *
@@ -399,7 +421,7 @@ export function EmployeeScopePanel({
     // param scoped to the PREVIOUS employee (a payslip id, a page number) is wrong for the next one.
     const qs = preservedParams(preserve);
     if (preservePicker) {
-      for (const [key, value] of Object.entries({ pickerQ: query, pickerCompany: companyId, pickerBusinessUnit: businessUnitId, pickerDepartment: departmentId, pickerStatus: status })) {
+      for (const [key, value] of Object.entries(pickerParams)) {
         if (value) qs.set(key, value); else qs.delete(key);
       }
     }
@@ -416,7 +438,7 @@ export function EmployeeScopePanel({
     const params = preservedParams(preserve);
     params.delete(selectParam); params.delete('page');
     if (preservePicker) {
-      for (const [key, value] of Object.entries({ pickerQ: query, pickerCompany: companyId, pickerBusinessUnit: businessUnitId, pickerDepartment: departmentId, pickerStatus: status })) {
+      for (const [key, value] of Object.entries(pickerParams)) {
         if (value) params.set(key, value); else params.delete(key);
       }
     }
@@ -430,9 +452,11 @@ export function EmployeeScopePanel({
     setBusinessUnitId('');
     setDepartmentId('');
     setStatus('');
+    setPositionId('');
+    setGradeId('');
     if (resetToAll) {
       const qs = preservedParams(preserve);
-      for (const key of ['pickerQ', 'pickerCompany', 'pickerBusinessUnit', 'pickerDepartment', 'pickerStatus', selectParam, 'page']) qs.delete(key);
+      for (const key of ['pickerQ', 'pickerCompany', 'pickerBusinessUnit', 'pickerDepartment', 'pickerStatus', ...(workforce ? ['pickerPosition', 'pickerGrade'] : []), selectParam, 'page']) qs.delete(key);
       startTransition(() => router.push(qs.size ? `${basePath}?${qs}` : basePath));
     }
   };
@@ -442,7 +466,21 @@ export function EmployeeScopePanel({
    * while the fold is closed. The search box is NOT counted: it is the one control that never hides, so
    * counting it would report a narrowing the reader can already see.
    */
-  const activeFilterCount = [companyId, businessUnitId, departmentId, status].filter(Boolean).length;
+  const activeFilterCount = [companyId, businessUnitId, departmentId, status, positionId, gradeId].filter(Boolean).length;
+  /**
+   * 73772a36 — the chosen values as removable chips, shown only on a screen that opted into the workforce
+   * controls. The order is the fold's order; removing one is the same state change as choosing "All" in its
+   * dropdown, so the two can never disagree. Sort is an order, not a narrowing, so it is not a chip.
+   */
+  const nameOf = (options: { id: string; name: string }[] | undefined, id: string) => options?.find((o) => o.id === id)?.name ?? id;
+  const chips = !workforce ? [] : [
+    companyId && { key: 'company', label: t('filterCompany'), value: nameOf(companyOptions, companyId), clear: () => { setCompanyId(''); setBusinessUnitId(''); setDepartmentId(''); } },
+    businessUnitId && { key: 'businessUnit', label: t('filterBusinessUnit'), value: nameOf(businessUnitOptions, businessUnitId), clear: () => setBusinessUnitId('') },
+    departmentId && { key: 'department', label: t('filterDepartment'), value: nameOf(departmentOptions, departmentId), clear: () => setDepartmentId('') },
+    positionId && { key: 'position', label: t('filterPosition'), value: nameOf(remoteData?.positionOptions, positionId), clear: () => setPositionId('') },
+    gradeId && { key: 'grade', label: t('filterGrade'), value: nameOf(remoteData?.gradeOptions, gradeId), clear: () => setGradeId('') },
+    status && { key: 'status', label: t('filterStatus'), value: status === 'active' ? t('statusActive') : t('statusEnded'), clear: () => setStatus('') },
+  ].filter((chip): chip is { key: string; label: string; value: string; clear: () => void } => Boolean(chip));
 
   return (
     /**
@@ -479,6 +517,30 @@ export function EmployeeScopePanel({
           {t('reset')}
         </button>
       </div>
+      {workforce && showSort && (
+        <Field label={t('sortLabel')}>
+          <select value={sort} onChange={(e) => {setSort(e.target.value);setOffset(0);}} className={inputCls}>
+            <option value="">{t('sortDefault')}</option>
+            <option value="name_asc">{t('sortNameAsc')}</option>
+            <option value="name_desc">{t('sortNameDesc')}</option>
+            <option value="code_asc">{t('sortCodeAsc')}</option>
+            <option value="code_desc">{t('sortCodeDesc')}</option>
+          </select>
+        </Field>
+      )}
+      {chips.length > 0 && (
+        <ul aria-label={t('activeFilters')} className="flex flex-wrap items-center gap-2">
+          {chips.map((chip) => (
+            <li key={chip.key}>
+              <button type="button" onClick={() => { chip.clear(); setOffset(0); }} aria-label={t('removeFilter', { label: chip.label, value: chip.value })}
+                className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs text-foreground hover:bg-muted/70">
+                <span className="text-muted-foreground">{chip.label}:</span> {chip.value} <span aria-hidden>×</span>
+              </button>
+            </li>
+          ))}
+          <li><button type="button" onClick={resetFilters} className="text-xs text-primary underline underline-offset-4">{t('clearAll')}</button></li>
+        </ul>
+      )}
 
       {/* ── 2. THE NAMES, directly under the search box. ── */}
       <div className="max-h-[28rem] divide-y divide-border overflow-y-auto rounded-md border border-border">
@@ -578,6 +640,8 @@ export function EmployeeScopePanel({
                 setOffset(0);
                 setBusinessUnitId('');
                 setDepartmentId('');
+                // 73772a36 — positions belong to a company; a kept one would silently match nobody.
+                setPositionId('');
               }}
               className={inputCls}
             >
@@ -611,6 +675,26 @@ export function EmployeeScopePanel({
               </select>
             </Field>
           </div>
+          {workforce && (showPositionFilter || showGradeFilter) && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {showPositionFilter && (
+                <Field label={t('filterPosition')}>
+                  <select value={positionId} onChange={(e) => {setPositionId(e.target.value);setOffset(0);}} className={inputCls}>
+                    <option value="">{t('allPositions')}</option>
+                    {(remoteData?.positionOptions ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                  </select>
+                </Field>
+              )}
+              {showGradeFilter && (
+                <Field label={t('filterGrade')}>
+                  <select value={gradeId} onChange={(e) => {setGradeId(e.target.value);setOffset(0);}} className={inputCls}>
+                    <option value="">{t('allGrades')}</option>
+                    {(remoteData?.gradeOptions ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                  </select>
+                </Field>
+              )}
+            </div>
+          )}
           <Field label={t('filterStatus')}>
             <select value={status} onChange={(e) => {setStatus(e.target.value);setOffset(0);}} className={inputCls}>
               <option value="">{t('allStatuses')}</option>
