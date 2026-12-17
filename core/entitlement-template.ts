@@ -167,7 +167,7 @@ export const NAMED_SELECTION_SPECIFICITY = 1000;
 
 /** The specificity `beatsEligibility` ranks by: the criteria's own for a criteria rule (unchanged), the named
  *  constant for a named one. */
-export function eligibilityRuleSpecificity(r: Pick<EligibilityRuleRow, 'criteria' | 'selectionMode'>): number {
+function eligibilityRuleSpecificity(r: Pick<EligibilityRuleRow, 'criteria' | 'selectionMode'>): number {
   return r.selectionMode === 'named' ? NAMED_SELECTION_SPECIFICITY : orgCriteriaSpecificity(r.criteria);
 }
 
@@ -1918,7 +1918,7 @@ export type TemplateResolverInputs = {
  * statement over `entitlement_eligibility_member` (indexed on (tenant_id, employment_id) and unique on (rule_id,
  * employment_id)); no statement at all when no rule is named or the batch is empty.
  */
-export async function namedRuleMembersIn(
+async function namedRuleMembersIn(
   tx: Tx,
   rules: readonly Pick<EligibilityRuleRow, 'id' | 'selectionMode'>[],
   employmentIds: readonly string[],
