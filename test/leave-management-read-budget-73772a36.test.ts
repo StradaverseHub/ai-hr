@@ -12,7 +12,7 @@
  *  - an employee outside a one-company administrator's companies cannot be selected by URL (non-vacuous: the group
  *    administrator sees that same employee);
  *  - the active tab is kept in every tab link and in the panel's selection links.
- * BUDGETS are first-measurement ceilings, to be lowered to the CI values. All names are invented. */
+ * BUDGETS are the CI measurements. All names are invented. */
 import {createElement} from 'react';
 import {and,asc,desc,eq} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
@@ -46,8 +46,8 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-/** First-measurement ceilings (see the header): to be lowered to the CI values. */
-const BUDGETS={page:{transactions:6,statements:45}};
+/** Measured on CI (run 50014821056): 2 transactions and 34 statements with an employee selected, 27 without. */
+const BUDGETS={page:{transactions:2,statements:34}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
 let s1:string,s2:string,s3:string,outsider:string,p1:string,p2:string,g1:string,g2:string;
@@ -131,7 +131,7 @@ describe('73772a36: Leave Management at group scale',()=>{
   const none=await measure('nobody','group',{});
   expect(byTestId(none.result,'leave-management-empty')).toHaveLength(1);
   expect(byTestId(none.result,'leave-management-header')).toHaveLength(0);
-  expect(byType(none.result,'WorkspaceTabs')).toHaveLength(0);
+  expect(byTestId(none.result,'leave-management-tabs')).toHaveLength(0);
   // The header: independent expected values for s1 (current assignment, grade, confirmed, no end date).
   for(const run of [group,single]){
    const header=byTestId(run.result,'leave-management-header');
@@ -141,12 +141,13 @@ describe('73772a36: Leave Management at group scale',()=>{
    for(const want of ['Fictional Finance 73772a36','Fictional Payroll Clerk','Fictional Grade Five','people.employeeStatus.active'])expect(text,want).toContain(want);
   }
   // The tab stays where it was: the tab strip, every tab link and the panel's selection links keep it.
-  const tabs=byType(group.result,'WorkspaceTabs');
-  expect(tabs).toHaveLength(1);
-  expect(tabs[0].active).toBe('history');
-  const links=(tabs[0].tabs as {key:string;href:string}[]);
-  expect(links.map(l=>l.key)).toEqual(['entitlement','taken','history','adjustments']);
-  for(const l of links){const url=new URL(l.href,'http://x');expect(url.pathname).toBe('/admin/leave-config/leave-management');expect(url.searchParams.get('emp')).toBe(s1);expect(url.searchParams.get('tab')).toBe(l.key);}
+  // The tab strip renders on the server; its links are client islands carrying their props.
+  expect(byTestId(group.result,'leave-management-tabs')).toHaveLength(1);
+  const links=leaves(group.result,n=>(n.props as Record<string,unknown>|undefined)?.role==='tab') as {id:string;href:string;'aria-selected':boolean}[];
+  const keys=links.map(l=>l.id.replace('leave-management-tab-',''));
+  expect(keys).toEqual(['entitlement','taken','history','adjustments']);
+  expect(links.filter(l=>l['aria-selected']).map(l=>l.id)).toEqual(['leave-management-tab-history']);
+  links.forEach((l,i)=>{const url=new URL(l.href,'http://x');expect(url.pathname).toBe('/admin/leave-config/leave-management');expect(url.searchParams.get('emp')).toBe(s1);expect(url.searchParams.get('tab')).toBe(keys[i]);});
   expect(pickerOf(group.result).preserve).toEqual({tab:'history'});
   expect(byTestId(group.result,'leave-management-tabpanel')[0]['data-tab']).toBe('history');
  },600_000);

@@ -58,6 +58,7 @@
  "leaveInquiryBalancePairsTx",
  "leaveInquiryRecordsKeysetPageTx",
  "leaveInquiryRecordsPageTx",
+ "leaveManagementHeaderTx",
  "leaveStepDecisionSql",
  "leaveSubjectFactsSql",
  "leaveTypeCohortRecalcCandidatesTx",
@@ -109,5 +110,6 @@
  "setLeaveTeamMinimumTx",
  "submitReviewedReplacementLeaveRequestTx",
  "todayInKualaLumpur",
- "updateEntitlementTemplateTx"
+ "updateEntitlementTemplateTx",
+ "verifiedInquirySelectionTx"
 ]
