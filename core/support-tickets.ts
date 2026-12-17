@@ -25,7 +25,7 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { uuidArrayParam } from '../db/sql-arrays';
 import { isAdmin } from '../lib/authz-model';
-import { assertModuleEnabled, getSettingOrFallback } from './entitlements';
+import { assertModuleEnabled, settingEnabled } from './entitlements';
 import { submitFeedback } from './feedback';
 import {
   ACTIVE_STATUSES, SUPPORT_TICKET_MAX_FILE_BYTES, SUPPORT_TICKET_MAX_FILES_PER_MESSAGE, SUPPORT_TICKET_MAX_STAGED_UPLOADS,
@@ -495,9 +495,10 @@ export async function closeOrReopenSupportTicket(ctx: SessionContext, deskCompan
   });
 }
 
-/** Whether this customer's Feedback board is open (operator switch 0696, the same key app/feedback/board.ts reads). */
+/** Whether this customer's Feedback board is open (operator switch 0696, the same key app/feedback/board.ts reads).
+ *  A service decision, so the loud form: an unreadable entitlement snapshot throws rather than answering "closed". */
 export function supportTicketFeedbackOpen(ctx: SessionContext): boolean {
-  return getSettingOrFallback<boolean>(ctx, 'feedback.menu_enabled', false) === true;
+  return settingEnabled(ctx, 'feedback.menu_enabled');
 }
 
 /** Copy an Enhancement Request to the Feedback board (only while the Feedback menu is on). Once per ticket. */

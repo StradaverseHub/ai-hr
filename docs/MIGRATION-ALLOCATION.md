@@ -1,7 +1,7 @@
 # Support Tickets: the ticket loop (board 773bab8f stage 1), 17 December 2026
 
 Reserve `10110_support_tickets`, journal index `13510`, timestamp `1795495010110`, SQL SHA-256
-`645cba1d2db35c2d71341e80a7d138aba8b172aaebc2ba62789268f3fc74c2ff`. Allocated by the release coordinator on
+`f6bfe30f8fa990eab069bc7f7b154f5ee4249c0d78ef1e6b14e68572c5179903`. Allocated by the release coordinator on
 17 December 2026; built on main `27a0d2e6de` (first cut from `15a15ea5ae`), whose journal ends at `10000_movement_check_replace_history` (index
 `13400`). Competing reservations: `10010`–`10040` (board 3 leave chain, releasing next) and `10100` (board 3da1419c).
 Each must reach every installation before this one, or this one after them: a lower number arriving after a higher

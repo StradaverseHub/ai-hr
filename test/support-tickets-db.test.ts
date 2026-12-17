@@ -361,14 +361,16 @@ describe('Support Tickets: the record', () => {
     expect((await owner.db.execute(sql`select 1 from support_ticket`)).length, 'nothing was submitted').toBe(0);
 
     const ticket = await submit({ uploadIds: six.slice(0, 5) });
+    const bare = await submit();
     // The database checks the signature and the count again, for any writer.
-    const forged = (contentType: string, content: Uint8Array, messageId: string | null = null, kind = 'submission') => owner.db.execute(sql`insert into support_ticket_attachment
+    const forged = (ticketId: string, contentType: string, content: Uint8Array, messageId: string | null = null, kind = 'submission') => owner.db.execute(sql`insert into support_ticket_attachment
       (tenant_id, ticket_id, company_id, reporter_user_id, message_id, message_kind, file_name, content_type, size_bytes, content, sha256, uploaded_by)
-      values (${b.tenantId}::uuid, ${ticket.id}::uuid, ${w.a1}::uuid, ${w.writer.userId}::uuid, ${messageId}::uuid, ${kind}, 'forged.bin', ${contentType},
+      values (${b.tenantId}::uuid, ${ticketId}::uuid, ${w.a1}::uuid, ${w.writer.userId}::uuid, ${messageId}::uuid, ${kind}, 'forged.bin', ${contentType},
         ${content.length}, ${Buffer.from(content)}, ${'0'.repeat(64)}, ${w.writer.userId}::uuid)`);
-    expect(await dbError(forged('image/png', PDF))).toMatch(/^23514 .*support_ticket_attachment_signature/);
-    expect(await dbError(forged('application/pdf', PDF)), 'a sixth file on the submission').toMatch(/^23514 A support ticket message carries at most five files/);
+    expect(await dbError(forged(bare.id, 'image/png', PDF)), 'a PDF that claims to be a PNG').toMatch(/^23514 .*support_ticket_attachment_signature/);
+    expect(await dbError(forged(ticket.id, 'application/pdf', PDF)), 'a sixth file on the submission').toMatch(/^23514 A support ticket message carries at most five files/);
     expect((await owner.db.execute(sql`select 1 from support_ticket_attachment where ticket_id = ${ticket.id}::uuid`)).length).toBe(5);
+    expect((await owner.db.execute(sql`select 1 from support_ticket_attachment where ticket_id = ${bare.id}::uuid`)).length).toBe(0);
   });
 });
 
@@ -395,7 +397,9 @@ describe('Support Tickets: switches and links', () => {
   it('Copy to Feedback: Enhancement Requests only, once, and only while the Feedback menu is on; the writer never sees it', async () => {
     const enhancement = await submit({ category: 'enhancement', subject: 'Fictional: export leave to Excel' });
     const question = await submit({ category: 'how_to' });
-    expect(await refusal(copySupportTicketToFeedback(w.deskOne, [w.a1], enhancement.id))).toBe('feedbackClosed');
+    // The Feedback menu ships on (catalogue default); the operator switch turns it off for this customer.
+    await setSetting(b.tenantId, 'feedback.menu_enabled', false);
+    expect(await refusal(copySupportTicketToFeedback(fresh(w.deskOne), [w.a1], enhancement.id))).toBe('feedbackClosed');
     await setSetting(b.tenantId, 'feedback.menu_enabled', true);
     const desk = fresh(w.deskOne);
     expect(await refusal(copySupportTicketToFeedback(desk, [w.a1], question.id))).toBe('notEnhancement');

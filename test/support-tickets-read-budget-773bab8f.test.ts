@@ -145,7 +145,7 @@ async function ownerCount(where:ReturnType<typeof sql>){
 
 describe('773bab8f: Support Tickets at group scale',()=>{
  it('renders the writer\'s pages in a bounded number of reads',async()=>{
-  const render=(key:'myTickets'|'submitTicket'|'myTicket',label:string,element:Parameters<typeof createElement>[0],props:Record<string,unknown>)=>{
+  const render=(key:'myTickets'|'submitTicket'|'myTicket',label:string,element:unknown,props:Record<string,unknown>)=>{
    state.path=key==='myTickets'?'/support/tickets':key==='submitTicket'?'/support/tickets/new':`/support/tickets/${worked.id}`;
    return measure(key,label,'writer','all',()=>serverTreeSnapshot(createElement(element as never,props as never)));
   };

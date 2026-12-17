@@ -328,6 +328,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.support_ticket TO ai_hr_app;
 --> statement-breakpoint
 GRANT SELECT, INSERT ON public.support_ticket_message, public.support_ticket_attachment, public.support_ticket_event TO ai_hr_app;
 --> statement-breakpoint
+-- deploy/bootstrap-db.sql gives every new table SELECT, INSERT, UPDATE, DELETE for ai_hr_app by default privilege, so
+-- the append-only grant above is only true once the rest is taken away explicitly (the 0313/0722 recipe).
+REVOKE UPDATE, DELETE, TRUNCATE ON public.support_ticket_message, public.support_ticket_attachment, public.support_ticket_event FROM ai_hr_app;
+--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.support_ticket_upload TO ai_hr_app;
 --> statement-breakpoint
 -- The writer reads their own tickets (drafts included); the desk reads the submitted tickets of its companies.

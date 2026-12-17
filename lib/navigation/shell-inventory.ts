@@ -166,7 +166,7 @@ export const RECRUITMENT_ROW: ChildItem = modulePackById('recruitment')!.navLink
 // concern.
 // Board 773bab8f — Support Tickets: one collapsible row (My Tickets, Submit a Ticket, and the Support Desk for HR
 // administrators), mounted from the pack's descriptor and gated by the `support_tickets` entitlement (MODULE_OF_HREF).
-const SUPPORT_TICKETS_ROW: CollapsibleGroupItem = {collapsible: true, ...modulePackById('support_tickets')!.navNodes!.find((n) => n.group === 'main')!};
+export const SUPPORT_TICKETS_ROW: CollapsibleGroupItem = {collapsible: true, ...modulePackById('support_tickets')!.navNodes!.find((n) => n.group === 'main')!};
 const LEAVE_LINKS = modulePackById('leave')!.navLinks!;
 const LEAVE_ABSENCE_ROW: CollapsibleGroupItem = {collapsible:true, ...modulePackById('leave')!.navNodes!.find((n) => n.group === 'main')!};
 // a00c4f64 — "Team Leave Tracker", the Leave Calendar's own screen after it left the Dashboard. It goes

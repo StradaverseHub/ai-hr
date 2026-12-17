@@ -46,7 +46,9 @@ Three owner decisions of 17 December 2026 shape it:
    and the writer's screens drop them once more (`components/support-tickets/ticket-views.tsx`), so a page can never
    draw them even for a writer who also administers the company.
 3. **Append-only.** The application role has SELECT and INSERT only on messages, attachments and history: a reply,
-   a note, a file and a history row are never edited or removed. Only a draft can be deleted, by its writer.
+   a note, a file and a history row are never edited or removed. Only a draft can be deleted, by its writer. The
+   migration revokes UPDATE, DELETE and TRUNCATE explicitly, because `deploy/bootstrap-db.sql` gives every new table
+   full write by default privilege (the 0313 recipe); `test/support-tickets-db.test.ts` proves the refusal as the app role.
 4. **The original stays the original.** `app.support_ticket_guard()` (BEFORE INSERT OR UPDATE, every writer,
    the owner included) refuses any change to the Ticket ID, submitted time, company, category, module, page,
    affected employee, subject or description once submitted, and any change of writer or identity ever. More
@@ -81,6 +83,9 @@ Three owner decisions of 17 December 2026 shape it:
     enhancement), once, and only while the customer's Feedback menu is on. The link is kept on the ticket.
 11. **Reads.** Lists are keyset pages with capped counts (`listCountCap`), one company-array parameter, and the
     desk's New and Waiting counters are bounded the same way. Every page and action has a read budget.
+12. **Menu.** One "Support Tickets" main menu in the shared part of the rail (both workspaces): My Tickets, Submit a
+    Ticket, and the Support Desk for HR administrators. It shows only while the module is on for the customer
+    (`MODULE_OF_HREF`), and every page refuses on its own when the module is off.
 
 ## Consequences
 
