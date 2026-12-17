@@ -136,15 +136,15 @@ describe('3da1419c — Stop Import, stage timing and paging of an Individual imp
   const {attempt_id:attemptId}=(await readIndividualImportJob(a,id,scopeIds()))!;
   const writes:number[]=[];
   let work:Promise<boolean>|null=null;
-  // Hold the attempt's row lock: the worker's first write transaction (past its stop check) waits on it.
+  // Hold the import's own write target: the worker's first write transaction, past its stop check and its attempt read,
+  // waits at its first insert of a transaction. Nothing else in a tick writes that table.
   await owner.client.begin(async tx=>{
-   await tx`select id from payroll_txn_import_attempt where id=${attemptId} for update`;
+   await tx`lock table payroll_individual_txn in share mode`;
    work=tick({tickMs:600_000,timings:writes});
-   // Wait until the worker is blocked in its write transaction's own attempt read (readStep's `for update of a`).
    let waiting=0;
-   for(let i=0;i<400&&!waiting;i++){
-    waiting=(await owner.client<{n:number}[]>`select count(*)::int as n from pg_stat_activity where wait_event_type='Lock' and datname=current_database()
-     and pid<>pg_backend_pid() and query ilike '%from payroll_txn_import_attempt a%for update of a%'`)[0].n;
+   for(let i=0;i<1000&&!waiting;i++){
+    waiting=(await owner.client<{n:number}[]>`select count(*)::int as n from pg_locks where not granted and locktype='relation'
+     and relation='public.payroll_individual_txn'::regclass and mode='RowExclusiveLock'`)[0].n;
     if(!waiting)await new Promise(resolve=>setTimeout(resolve,10));
    }
    expect(waiting).toBeGreaterThan(0);
@@ -220,11 +220,13 @@ describe('3da1419c — Stop Import, stage timing and paging of an Individual imp
   expect(await withTenant(a,tx=>tx.execute(sql`update payroll_individual_import_job set cancel_requested_at=now() where id=${id}::uuid returning id`))).toHaveLength(0);
   expect(await jobRow(id)).toMatchObject({cancel_requested_at:null,cancel_requested_by:null,state:'pending'});
   await tick();
-  expect((await jobRow(id)).state).toBe('ready');
+  const ready=await jobRow(id);
+  expect(ready.state).toBe('ready');
   for(const forged of [sql`cancel_requested_at=now()`,sql`cancel_requested_by=${base.adminUserId}::uuid`,sql`confirmed_at=now()-interval '1 day'`,
    sql`import_started_at=now()`,sql`cancelled_at=now()`,sql`metrics='{}'::jsonb`])
    expect(await sqlCode(sql`update payroll_individual_import_job set state='confirmed',${forged} where id=${id}::uuid`)).toBe('42501');
-  expect(await jobRow(id)).toMatchObject({state:'ready',confirmed_at:null,cancel_requested_at:null,cancel_requested_by:null,metrics:null});
+  expect(await jobRow(id)).toEqual(ready);
+  expect(ready).toMatchObject({confirmed_at:null,import_started_at:null,cancel_requested_at:null,cancel_requested_by:null,cancelled_at:null});
   // Confirm itself still works, and the database stamps its time.
   expect(await queueIndividualImportConfirmation(a,id,scopeIds())).toBe(true);
   expect((await jobRow(id)).confirmed_at).not.toBeNull();
