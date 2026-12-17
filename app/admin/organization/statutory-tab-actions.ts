@@ -44,6 +44,9 @@
 import { publicErrorMessage } from '@/lib/public-error';
 import { revalidatePath } from 'next/cache';
 import { getSession } from '@/lib/session';
+import { isAdmin } from '@/lib/authz-model';
+import { searchSignatoryCandidates } from '@/core/read';
+import type { SignatoryCandidate } from '@/lib/signatory-candidate';
 // ADR-0080 D9/D11 — through the PACK FACADE, not `core/statutory-authority` directly. The pack-drift
 // ratchet (test/payroll-pack-drift.test.ts) only ever shrinks, and app/admin/actions.ts is on its
 // allowlist as audited kernel-contract debt; a NEW file must not add an entry. The facade re-exports the
@@ -108,6 +111,8 @@ async function applyAuthoritySection(s: Session, authority: string, fd: FormData
     phone: (fd.get('phone') as string) || null,
     email: (fd.get('email') as string) || null,
     signatoryPersonId: (fd.get('signatoryPersonId') as string) || null,
+    // Board 3c2cbc4e — the card's "Keep this signatory for now" tick (a checkbox posts its value only when ticked).
+    keepInactiveSignatory: isTicked(fd.get('keepInactiveSignatory')),
   });
 
   // `filingCountry` is deliberately NOT called `country`: that name is taken on this same card by the
@@ -129,6 +134,24 @@ async function applyAuthoritySection(s: Session, authority: string, fd: FormData
     if (!pack?.companyStatutory) throw new Error(`No statutory pack for ${filingCountry}`);
     await pack.companyStatutory.set(s, { companyId, ...filing });
   }
+}
+
+/** A ticked checkbox posts its value; an unticked one posts nothing (or '' through the consolidated save). */
+function isTicked(value: FormDataEntryValue | null): boolean {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+/**
+ * Board 3c2cbc4e — the Authorised Signatory search of every statutory card, as the administrator types: active
+ * employees of every company they manage, the edited company's first, at most ten (core/read.ts
+ * `searchSignatoryCandidates`). A read, not a save; the same organisation-administrator access the screen's own guard
+ * (`scopedAdmin`) asks, and the database answers only for companies the caller administers. The chosen person is
+ * checked again by the save (`upsertCompanyStatutoryAuthority`), so a result list never grants anything.
+ */
+export async function searchStatutorySignatoriesAction(companyId: string, query: string): Promise<SignatoryCandidate[]> {
+  const s = await getSession();
+  if (!isAdmin(s)) return [];
+  return searchSignatoryCandidates(s, { companyId: String(companyId ?? ''), q: String(query ?? '').slice(0, 80) });
 }
 
 export async function saveCompanyStatutoryTabAction(formData: FormData): Promise<TabSaveResult> {

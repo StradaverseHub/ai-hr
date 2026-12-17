@@ -78,6 +78,12 @@ Statutory calculations depend on the effective country configuration, employee c
 
 Use [Payment submission](/payroll/payment-submission) and [Statutory forms](/payroll/statutory-forms). A downloaded file is not evidence that a bank or agency accepted a submission. Keep the external acknowledgement and use available receipt/status fields.
 
+### Authorised signatory
+
+Each statutory body's card on the company's Statutory page in [Organization](/admin/organization) names the authorised signatory whose name, identity number and position print on that body's forms. Type part of a name or Employee ID in **Authorised signatory**: the list shows up to ten active employees of the companies whose payroll you manage, this company's employees first, each with position, department, company and Employee Status. A person employed by another company carries an **Other company** tag. Choose a person from the list, then save the card.
+
+If the saved signatory is no longer an active employee, the card shows **Review signatory** and the company's Statutory tab shows **Signatory inactive – review**. Nothing is changed for you. Choose a new signatory, or tick **Keep this signatory for now** to save the card while keeping them; the card cannot be saved without one or the other. Forms keep printing the saved signatory's name until you change it.
+
 ### PERKESO forms and their Detail Listings
 
 Under Statutory forms, the SOCSO / EIS (PERKESO) shelf opens each form after you choose the company, year and month (and, for Borang 8A and the EIS (SIP) schedule, the payroll cycles). Every form preview has **Back** at the top left, which returns to that selection with your choices kept.
@@ -99,9 +105,11 @@ The initial LHDN and Zakat layouts leave the reserved Hash Total field blank. Ba
 
 ### Generate an Alliance Bank payment file
 
-First set up the account: on the company's **Bank Account** tab, open the Alliance Bank account and complete **Alliance Bank file settings**. Choose the salary payment file type (Payroll / Bulk Payment, or Bulk Single Payment) and the output for each category. Each category is set separately. An output whose Alliance layout is not available yet shows **Waiting for the bank's layout** and cannot be chosen. Today these are the Salary and LHDN / PCB text files. Optionally enter a salary payment description of up to 20 characters; if you leave it blank, the file uses SALARY and the paid month, for example SALARY JAN 2027. Tick the ID check only if your BizSmart arrangement asks the bank to check each employee's IC or passport number.
+First set up the account: on the company's **Bank Account** tab, open the Alliance Bank account and complete **Alliance Bank file settings**. Choose the salary payment file type (Payroll / Bulk Payment, or Bulk Single Payment) and, for each category, **Text**, **Excel** or **Not produced**: Salary, KWSP / EPF, SOCSO / PERKESO (with SKBBK, November 2026 layout), SOCSO EIS / SIP, LHDN / PCB and Zakat. Each category is set separately; changing one never changes another. Excel files follow the bank's own templates. The KWSP file uses the contact name and phone on this tab as the officer in charge. Optionally enter a salary payment description of up to 20 characters; if you leave it blank, the file uses SALARY and the paid month, for example SALARY JAN 2027. Tick the ID check only if your BizSmart arrangement asks the bank to check each employee's IC or passport number.
 
-Then open Payment submission and choose the Alliance card, and follow the same steps as for an OCBC file. Salary records to an Alliance account are intrabank payments; records to other banks go by IBG and are limited to RM500,000 each. Before any file is made, every employee is checked, and each problem is listed with the Employee ID, for example a missing bank account. Correct the employee details and preview again. A refused attempt is recorded without a file. Do a test upload in Alliance BizSmart before live use.
+Then open Payment submission and choose the Alliance card, and follow the same steps as for an OCBC file. The statutory payment type list includes SOCSO EIS / SIP, which only an Alliance account produces. Salary records to an Alliance account are intrabank payments; records to other banks go by IBG and are limited to RM500,000 each. Before any file is made, every employee is checked for what that file needs, and each problem is listed with the Employee ID: for example the EPF member number or IC number for KWSP, a Malaysian IC number for SOCSO and EIS (the bank's layouts have no passport field), the tax number for LHDN, and the home address (permanent address) and mobile phone number for Zakat. Correct the employee details and preview again. A refused attempt is recorded without a file.
+
+The Zakat file pays Lembaga Zakat Selangor only. Employees whose zakat state is another state, or is not recorded, are listed by name in the preview as not in this file; pay their zakat through that state's own channel. The LHDN Excel file holds at most 1,905 employees, as the template does; use the Text file for a larger month. Do a test upload of each file in Alliance BizSmart before live use.
 
 ## Maintain imported payroll history
 

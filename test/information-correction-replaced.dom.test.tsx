@@ -12,6 +12,7 @@ import en from '../messages/en.json';import ms from '../messages/ms.json';import
 import {INFORMATION_EXTENDED_FIELDS,type InformationPreview} from '../lib/information-correction';
 import {HireCorrectionModes,InformationChangesTable,InformationCorrectionAudit,InformationReplacedCorrections} from '../app/admin/personnel/information-correction-form';
 import {InformationCorrectionImport} from '../app/admin/personnel/import/information-correction-import';
+import {isSearchableChoice,pickOption} from './helpers/choice-select';
 
 const values={...Object.fromEntries(INFORMATION_EXTENDED_FIELDS.map(field=>[field,null])) as Record<typeof INFORMATION_EXTENDED_FIELDS[number],null>,companyId:'co-gamma',hiredOn:'2025-01-02',joinDate:'2025-01-02',gradeId:null,employmentType:'full_time',contractEndDate:null,internshipEndDate:null};
 const preview:InformationPreview={effectiveOn:'2025-03-01',employmentId:'fictional-employee',employeeCode:'LS-UI',name:'Fictional Reviewer',fingerprint:'fictional-fingerprint',
@@ -63,6 +64,23 @@ describe('the review of a correction that replaces earlier ones',()=>{
   expect(confirm).toBeEnabled();
   fireEvent.click(confirm);
   await vi.waitFor(()=>expect(actions.save).toHaveBeenCalledTimes(1));
+ });
+ /** 9d152a92 — five companies open the Company field with a search box; the picked company is what is previewed. */
+ it('previews a company picked from the searchable Company list',async()=>{
+  const companies=['ALPHA','BETA','GAMMA','DELTA','EPSILON'].map(code=>({id:'co-'+code.toLowerCase(),code,name:code[0]+code.slice(1).toLowerCase()+' Fictional Sdn Bhd'}));
+  const context={preview:{...preview,changed:[],after:values,today:'2026-11-16',earliestEffectiveOn:'2025-01-02'},options:{companies,grades:[],employmentTypes:['full_time']},history:[]};
+  actions.context.mockResolvedValue(context);actions.preview.mockResolvedValue(preview);
+  render(<NextIntlClientProvider locale="en" messages={en}><HireCorrectionModes employmentId={preview.employmentId}><p>Existing correction form</p></HireCorrectionModes></NextIntlClientProvider>);
+  fireEvent.click(screen.getByRole('radio',{name:en.people.informationCorrection.title}));
+  // The caption labels the picker's trigger (and its required proxy); the trigger is what a person presses.
+  const company=(await screen.findAllByLabelText(en.people.informationCorrection.fields.companyId)).find(element=>element.tagName==='BUTTON')!;
+  expect(company).toHaveTextContent('GAMMA · Gamma Fictional Sdn Bhd');
+  expect(isSearchableChoice(company)).toBe(true);
+  pickOption(company,'ALPHA · Alpha Fictional Sdn Bhd');
+  fireEvent.change(screen.getByLabelText(en.people.informationCorrection.reason),{target:{value:preview.reason}});
+  fireEvent.click(screen.getByRole('button',{name:en.people.informationCorrection.review}));
+  await vi.waitFor(()=>expect(actions.preview).toHaveBeenCalledTimes(1));
+  expect(actions.preview.mock.calls[0][0]).toMatchObject({employmentId:preview.employmentId,changes:{companyId:'co-alpha'},reason:preview.reason});
  });
  it('shows the replaced corrections on each Excel row review',async()=>{
   actions.upload.mockResolvedValue({attemptId:'fictional-attempt',plan:{version:1,previewHash:'checked',counts:{total:1,valid:1,invalid:0},issues:[],rows:[{row:2,companyCode:'GAMMA',employeeCode:'LS-UI',values:{},errors:[],preview}]}});

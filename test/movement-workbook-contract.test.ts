@@ -19,6 +19,12 @@ const resolve=(_key:string,fallback:string)=>fallback;
 const departments=(n:number)=>Array.from({length:n},(_,i)=>({value:`dept-${i}`,codes:[`D${String(i).padStart(6,'0')}`],label:`Fictional department ${i}`}));
 const catalog=(n:number):MovementImportCatalog=>({types,companies:[{value:tenant,label:'Fictional Co'}],fields:{departmentId:departments(n)}});
 const build=(n:number)=>buildMovementWorkbook({tenantId:tenant,types,companies:[{companyId:tenant,code:'FIC',name:'Fictional Co',catalog:catalog(n)}],resolve});
+/** Board 0fa3eb53 — one list longer than MOVEMENT_REFERENCE_LIST_LIMIT is now a single note, so a large Reference comes
+ * from many companies each listing its own departments (each list within the limit), as a large tenant's would. */
+const buildMany=(companies:number,perCompany:number)=>buildMovementWorkbook({tenantId:tenant,types,resolve,companies:Array.from({length:companies},(_,c)=>{
+ const id=`00000000-0000-4000-8000-${String(c+1).padStart(12,'0')}`;
+ return{companyId:id,code:c?`FIC${c}`:'FIC',name:`Fictional Co ${c+1}`,catalog:{types,companies:[{value:id,label:`Fictional Co ${c+1}`}],fields:{departmentId:Array.from({length:perCompany},(_,i)=>({value:`dept-${c}-${i}`,codes:[`D${c}-${String(i).padStart(6,'0')}`],label:`Fictional department ${c}-${i}`}))}}};
+})});
 const rows=(bytes:Buffer,tenantId=tenant,list=types)=>readMovementWorkbookRows(bytes,{tenantId,types:list});
 const source=(bytes:Buffer,name='movement-import.xlsx')=>readMovementSource(name,bytes,{tenantId:tenant,types,resolve});
 const deptLabel=movementSystemFields(types[0],resolve).find(f=>f.key==='departmentId')!.label;
@@ -41,7 +47,7 @@ describe('per-sheet-role workbook contract (d9e33556)',()=>{
 
  describe('with a Reference catalogue above the old 10005-row guard',()=>{
   let big:Buffer;
-  beforeEach(async()=>{big??=await build(10_400);},60_000);
+  beforeEach(async()=>{big??=await buildMany(6,1_750);},60_000);
 
   it('round-trips a blank unchanged download to "no movement entries", not a structure error',async()=>{
    const wb=XLSX.read(big,{type:'buffer'});expect(XLSX.utils.decode_range(wb.Sheets.Reference['!ref']!).e.r+1).toBeGreaterThan(10_005);
@@ -94,7 +100,7 @@ describe('per-sheet-role workbook contract (d9e33556)',()=>{
  },60_000);
 
  it('fails the download explicitly when the catalogue exceeds the supported Reference bound',async()=>{
-  await expect(build(50_000)).rejects.toThrow('movement_template_too_large');
+  await expect(buildMany(26,2_000)).rejects.toThrow('movement_template_too_large');
  },60_000);
 
  it('keeps the standard bound on Movements and other sheets; more than 200 entered rows is a data limit',async()=>{

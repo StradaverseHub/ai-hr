@@ -185,11 +185,13 @@ describe('§1 the Schedule Group field on the Personnel Attendance tab', () => {
     expect(end, 'the following card bounds this assertion').toBeGreaterThan(from);
     const card = page.slice(from, end);
     expect(card.length).toBeGreaterThan(100);
-    expect(card, 'a select, never a checkbox — the 57840a6e collapse must stay impossible').toContain('<select');
+    // 9d152a92 — a ChoiceSelect: the plain select below 5 groups, the search box from 5. Still a single choice.
+    expect(card, 'a select, never a checkbox — the 57840a6e collapse must stay impossible').toContain('<ChoiceSelect');
     expect(hasPersonnelPostedBinding(card, 'attendance.holiday_calendar_and_schedule.schedulegroupname', 'attendanceRuleId')).toBe(true);
     expect(card).not.toContain('type="checkbox"');
     expect(card).toContain("defaultValue={scheduleGroupCurrentId ?? ''}");
-    const blank = card.indexOf('<option value="">');
+    // ChoiceSelect's `blank` row is always its FIRST row (value "").
+    const blank = card.indexOf("blank={t('scheduleGroupNone')}");
     expect(blank, 'the blank option is present').toBeGreaterThan(-1);
     expect(blank, 'and it comes FIRST, so a stored value can never be shadowed by a named group').toBeLessThan(
       card.indexOf('scheduleGroupOptions.map'),

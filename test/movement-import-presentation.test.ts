@@ -31,7 +31,9 @@ it('returns the native complete catalogue and template under Access, History, Wo
  const expected=await movementImportCatalog(actor,b.companyId),template=await movementImportTemplateData(actor),types=await movementImportTypes(actor);
  expect(expected.types.length).toBeGreaterThan(0);expect(expected.fields.departmentId?.map(row=>row.value)).toContain(b.deptA);
  expect(expected.fields.managerEmploymentId?.find(row=>row.value===subject.employmentId)).toMatchObject({codes:['NATIVE-TEMPLATE'],companyId:b.companyId});
- expect(template.companies).toHaveLength(1);expect(template.companies[0]).toMatchObject({companyId:b.companyId,catalog:expected});expect(template.types).toEqual(types);
+ // Board 0fa3eb53 — the template lists no superior person by person (HR enters the superior's Employee ID); every other
+ // list is the company's native catalogue.
+ expect(template.companies).toHaveLength(1);expect(template.companies[0]).toMatchObject({companyId:b.companyId,catalog:{...expected,fields:{...expected.fields,managerEmploymentId:[]}}});expect(template.types).toEqual(types);
  const events=[...await owner.client`select to_jsonb(e) as value from domain_event e where tenant_id=${b.tenantId}::uuid order by id`];
  const actual=database.withTenant,modes:{role:string;isolation:string;mode:string;advisory:boolean}[]=[];
  const spy=vi.spyOn(database,'withTenant').mockImplementation(<T>(context:SessionContext,read:(tx:Tx)=>Promise<T>,options?:Parameters<typeof database.withTenant>[2])=>actual(context,async tx=>{

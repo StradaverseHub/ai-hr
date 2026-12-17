@@ -161,3 +161,46 @@ it('explains missing account setup and disables preview', async () => {
   expect(await screen.findByText(words.bankAccountsNotSetUp)).toBeVisible();
   expect(screen.getByRole('button', { name: words.bankPreview })).toBeDisabled();
 });
+
+// Board 6b7f4edf stages 2 and 3 — the Alliance statutory dialog in each language: SOCSO EIS / SIP is a payment type, the
+// preview names each employee whose zakat is paid elsewhere, and an Excel file is saved exactly as the server sent it.
+it.each([['en', en], ['ms', ms], ['zh', zh], ['ta', ta], ['th', th], ['vi', vi_]] as const)('%s: offers EIS, names zakat paid elsewhere, and saves an Excel file as sent', async (locale, messages) => {
+  const w = messages.payroll.paymentSubmission, errors: unknown[] = [], blobs: Blob[] = [], saved: string[] = [];
+  const xls = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0x00, 0xff]);
+  URL.createObjectURL = vi.fn((blob: Blob) => { blobs.push(blob); return 'blob:generated'; });
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download); });
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') return new Response(xls, { headers: { 'Content-Type': 'application/vnd.ms-excel', 'Content-Disposition': 'attachment; filename="ZAKAT_20261030001.xls"' } });
+    if (url.includes('operation=options')) return Response.json({
+      accounts: [{ id: bankProfileId, label: 'Operations', bankName: 'Alliance Bank', accountNumber: '142081213456789', formatId: 'my.alliance.zakat_excel' }],
+      configuredAccountId: null, accountIssue: null, usesStatutoryAccount: false, periods: [{ periodKey: '2026-10', runs: [] }],
+    });
+    return Response.json({ ...summary, recordCount: 1, notices: [
+      { kind: 'zakat-state', key: 'E002', name: 'FICTIONAL JOHOR PAYEE', state: 'Johor' },
+      { kind: 'zakat-state', key: 'E003', name: 'FICTIONAL UNRECORDED PAYEE', state: null },
+    ] });
+  });
+  render(<NextIntlClientProvider locale={locale} messages={messages} onError={error => errors.push(error)}>
+    <BankDownloadDialog {...props} group="bankStatutory" formats={[{ id: 'my.alliance.zakat_excel', label: 'Alliance Zakat (Excel)', description: 'Zakat', verification: 'Field table', testIndicator: false }]} />
+  </NextIntlClientProvider>);
+  fireEvent.click(screen.getByRole('button', { name: openLabel(w.bankStatutoryPayment, w.bankDownloadAction) }));
+  fireEvent.change(screen.getByLabelText(w.company), { target: { value: companyId } });
+  const types = within(screen.getByLabelText(w.bankPaymentType)).getAllByRole('option');
+  expect(types.map(option => [option.getAttribute('value'), option.textContent])).toEqual([['', w.bankChooseCategory], ['kwsp', w.bankCategoryKwsp], ['socso', w.bankCategorySocso],
+    ['eis', w.bankCategoryEis], ['lhdn', w.bankCategoryLhdn], ['zakat', w.bankCategoryZakat]]);
+  fireEvent.change(screen.getByLabelText(w.bankPaymentType), { target: { value: 'zakat' } });
+  await screen.findByRole('option', { name: /Operations.*142081213456789/ });
+  fireEvent.change(screen.getByLabelText(w.bankAccount), { target: { value: bankProfileId } });
+  fireEvent.click(screen.getByRole('button', { name: w.bankPreview }));
+  await screen.findByText(w.bankPreviewTitle);
+  const notices = document.querySelector('[data-bank-notices]')!;
+  expect(notices.querySelectorAll('li')).toHaveLength(2);
+  expect(notices.textContent).toContain(w.bankNoticesTitle.replace('{count}', '2'));
+  expect(notices.textContent).toContain(w.bankZakatOtherState.replace('{name}', 'FICTIONAL JOHOR PAYEE').replace('{code}', 'E002').replace('{state}', 'Johor'));
+  expect(notices.textContent).toContain(w.bankZakatStateMissing.replace('{name}', 'FICTIONAL UNRECORDED PAYEE').replace('{code}', 'E003'));
+  fireEvent.click(screen.getByRole('button', { name: w.download }));
+  await screen.findByText(w.bankGenerated);
+  expect(saved).toEqual(['ZAKAT_20261030001.xls']);
+  expect(new Uint8Array(await blobs[0].arrayBuffer())).toEqual(xls);
+  expect(errors).toEqual([]);
+});

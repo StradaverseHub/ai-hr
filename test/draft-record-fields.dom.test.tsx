@@ -27,7 +27,8 @@ vi.mock('../components/derived-organisation-fields',()=>({useDerivedOrganisation
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {EXPECTED_EPF_UI_CHOICES} from './helpers/epf-election-expectations';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { choiceLabels, isSearchableChoice, pickOption } from './helpers/choice-select';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import messages from '../messages/en.json';
@@ -295,11 +296,15 @@ describe('Bank & Statutory — the EPF category, the employer-bears switches, th
   it('the EPF category offers eight distinct names and stores the one picked', async () => {
     wrap();
     await openTab(messages.people.detail.tabs.bankStatutory);
-    const sel = field(detail.epfMode) as HTMLSelectElement;
+    // 9d152a92 — eight categories, so under the 5-choice rule the category opens with a search box. The draft
+    // control is controlled and posts nothing itself, so its rows are read by their visible names, in order; the
+    // value behind each name is what Save stores (and the record's form-mode test reads it from the posted field).
+    const epf = field(detail.epfMode);
+    expect(isSearchableChoice(epf), 'eight categories: the searchable picker').toBe(true);
     // The UI keeps manual percentage and legacy top-up distinct even though other categories share
     // persisted calculation modes. 'manual_fixed' is retired and offered on neither screen.
-    expect([...sel.options].map((o) => ({value:o.value,label:o.textContent}))).toEqual(EXPECTED_EPF_UI_CHOICES.map(choice=>({value:choice.value,label:detail[choice.message]})));
-    await userEvent.selectOptions(sel, 'semi_auto');
+    expect(choiceLabels(epf)).toEqual(EXPECTED_EPF_UI_CHOICES.map((choice) => detail[choice.message]));
+    pickOption(epf, detail.epfModeSemiAuto); await act(async () => {});
     await save();
     expect(savedData().statutory?.epfMode).toBe('semi_auto');
   });

@@ -76,11 +76,14 @@ describe('Passport identity — leaf helper + static wiring (e3ce0d4d)', () => {
     expect(PAGE.includes('setPassportAction={setPassportAction}')).toBe(true);
     // The old direct island usages moved into the client wrapper.
     expect(PAGE.includes('<IcDobAutofill')).toBe(false);
-    // Re-pinned for dce55aff: the page's ONLY direct <Combobox> is the Direct Superior picker — the
+    // Re-pinned for dce55aff: the page's ONLY direct <Combobox> was the Direct Superior picker — the
     // nationality combobox must stay inside the NationalityField client wrapper (the original intent
     // of the blanket "no <Combobox on the page" check written before any other combobox existed).
-    expect((PAGE.match(/<Combobox\b/g) ?? []).length).toBe(1);
-    const from = PAGE.indexOf('<Combobox');
+    // 9d152a92 — the Direct Superior picker is now a ChoiceSelect, so the page draws no Combobox at all and
+    // the nationality picker still lives only in the wrapper.
+    expect((PAGE.match(/<Combobox\b/g) ?? []).length).toBe(0);
+    expect(PAGE.includes('<NationalityPicker')).toBe(false);
+    const from = PAGE.indexOf('<ChoiceSelect {...personnelControl("employment.direct_superior_and_history.superioremploymentid"');
     const end = PAGE.indexOf('/>', from);
     expect(from).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(from);

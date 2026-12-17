@@ -18,6 +18,7 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { inTenantTransaction } from './tenant-transaction';
 import { actorOf, appendEvent } from '../db/events';
 import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import {
@@ -332,12 +333,14 @@ export type LeaveRuleBasis = { lineageId: string; version: number }[];
  * refuses the write anyway). Changed and removed rules are superseded and changed ones re-inserted as the next
  * version, in two statements.
  */
-export async function saveLeaveApprovalRules(ctx: SessionContext, p: { leaveTypeId: string; rules: unknown; basis: LeaveRuleBasis; reason?: string | null }) {
+export async function saveLeaveApprovalRules(ctx: SessionContext, p: { leaveTypeId: string; rules: unknown; basis: LeaveRuleBasis; reason?: string | null },
+  /** 3ac01b97 — the leave type tab's one Save runs every changed card in ONE transaction; it hands that transaction in. */
+  existingTx?: Tx) {
   const leaveTypeId = String(p.leaveTypeId ?? '');
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(leaveTypeId)) throw new LeaveRuleError('invalid', 'Choose a leave type.');
   const drafts = validateLeaveRuleList(p.rules);
   const basis = Array.isArray(p.basis) ? p.basis.map((b) => ({ lineageId: String(b?.lineageId), version: Number(b?.version) })) : [];
-  return withTenant(ctx, async (tx) => {
+  return inTenantTransaction(ctx, existingTx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${ctx.tenantId + ':leave-approval-rules:' + leaveTypeId},0))`);

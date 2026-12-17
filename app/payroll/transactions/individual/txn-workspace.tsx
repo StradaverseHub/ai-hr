@@ -24,6 +24,7 @@ import {
   updateIndividualTxnAction,
   type TxnActionResult,
   type TxnBatchImpact,
+  type TxnDailyRateBasis,
   type TxnScopeConfirm,
 } from './actions';
 import { buildTxnGroups, type TxnPanel, type TxnPanelRow } from './existing-context';
@@ -113,6 +114,8 @@ type ItemOption = {
   variesByDay: boolean;
   /** 34062f81 — see TxnPayItem.readsCalendarDays. */
   readsCalendarDays: boolean;
+  /** 7fbcc1e0 — see TxnPayItem.employeeDailyRate. */
+  employeeDailyRate?: boolean;
 };
 const componentIdOf = (value: string): string | null => (value.startsWith('c:') ? value.slice(2) : null);
 /** aac17dd0 — may the single form take a typed Amount on this item? A Formula Builder item always could. */
@@ -196,6 +199,9 @@ export type TxnPayItem = {
    *  Effective Date. Only drives an explanatory line on screen; resolved on the server
    *  (payRuleReadsOperand). Optional so callers that predate it read as "no". */
   readsCalendarDays?: boolean;
+  /** 7fbcc1e0 — a per-day item priced at the EMPLOYEE's own daily rate (isEmployeeDailyRateRule, on the server). Only
+   *  labels the item and explains the server's figure; optional so callers that predate it read as "no". */
+  employeeDailyRate?: boolean;
 };
 
 export type TxnCompany = { id: string; name: string; currency: string | null };
@@ -361,6 +367,7 @@ export function TxnWorkspace({
         inputUnit: c.inputUnit,
         variesByDay: c.variesByDay,
         readsCalendarDays: c.readsCalendarDays === true,
+        employeeDailyRate: c.employeeDailyRate === true,
       }));
     return master;
   }, [payItems, itemCompanyId]);
@@ -515,6 +522,10 @@ export function TxnWorkspace({
     if (key === 'txnAfterLeavingDate') {
       const date = values?.leftOn ?? leftOn;
       if (date) return t('txnAfterLeavingDate', { date: formatDate(date) });
+    }
+    // 7fbcc1e0 — the employee-daily-rate refusals name the person and the date the rate was read on.
+    if ((key === 'dailyRateNotDaily' || key === 'dailyRateMissing') && values?.date) {
+      return t(key, { employee: values.employee ?? '', date: formatDate(values.date) });
     }
     return t(key as never, values as never);
   };
@@ -940,6 +951,10 @@ export function TxnWorkspace({
     amount: string | null;
     zeroDivisor: string | null;
     error: string | null;
+    /** 7fbcc1e0 — the refusal's values (the employee and date of an employee-daily-rate refusal). */
+    errorValues?: Record<string, string>;
+    /** 7fbcc1e0 — the server's daily rate and automatic working days, for an employee-daily-rate item. */
+    dailyRate?: TxnDailyRateBasis | null;
   }>({ key: '', amount: null, zeroDivisor: null, error: null });
   useEffect(() => {
     if (!derivedKey) return;
@@ -957,9 +972,9 @@ export function TxnWorkspace({
     })
       .then((r) => {
         if (!live) return;
-        if (!r.ok) setDerivedState({ key: derivedKey, amount: null, zeroDivisor: null, error: r.error });
+        if (!r.ok) setDerivedState({ key: derivedKey, amount: null, zeroDivisor: null, error: r.error, errorValues: r.errorValues });
         else if (!r.derived) setDerivedState({ key: derivedKey, amount: null, zeroDivisor: null, error: null });
-        else setDerivedState({ key: derivedKey, amount: r.amount, zeroDivisor: r.zeroDivisor, error: null });
+        else setDerivedState({ key: derivedKey, amount: r.amount, zeroDivisor: r.zeroDivisor, error: null, dailyRate: r.dailyRate ?? null });
       })
       .catch(() => {
         // A failed read must NOT fall back to the typed amount: on a calculating item there is no typed
@@ -974,6 +989,8 @@ export function TxnWorkspace({
   const derivedAmount = derives ? (derivedCurrent?.amount ?? null) : null;
   const derivedError = derives ? (derivedCurrent?.error ?? null) : null;
   const derivedZeroDivisor = derives ? (derivedCurrent?.zeroDivisor ?? null) : null;
+  const derivedErrorValues = derives ? derivedCurrent?.errorValues : undefined;
+  const derivedDailyRate = derives ? (derivedCurrent?.dailyRate ?? null) : null;
   const derivedPending = derives && derivedKey !== '' && derivedState.key !== derivedKey;
 
   // ── 4e403268 — the SAME derivation, for a whole day-by-day grid, in ONE request ──
@@ -1008,6 +1025,9 @@ export function TxnWorkspace({
     amounts: Record<string, string>;
     zeroDivisor: string | null;
     error: string | null;
+    /** 7fbcc1e0 — as derivedState's. */
+    errorValues?: Record<string, string>;
+    dailyRate?: TxnDailyRateBasis | null;
   }>({ key: '', amounts: {}, zeroDivisor: null, error: null });
   useEffect(() => {
     if (!dailyDerivedKey) return;
@@ -1029,12 +1049,12 @@ export function TxnWorkspace({
     })
       .then((r) => {
         if (!live) return;
-        if (!r.ok) setDailyDerived({ key: dailyDerivedKey, amounts: {}, zeroDivisor: null, error: r.error });
+        if (!r.ok) setDailyDerived({ key: dailyDerivedKey, amounts: {}, zeroDivisor: null, error: r.error, errorValues: r.errorValues });
         else if (!r.derived) setDailyDerived({ key: dailyDerivedKey, amounts: {}, zeroDivisor: null, error: null });
         else {
           const amounts: Record<string, string> = {};
           for (const a of r.amounts) amounts[dayEntryKey(a)] = a.amount;
-          setDailyDerived({ key: dailyDerivedKey, amounts, zeroDivisor: r.zeroDivisor, error: null });
+          setDailyDerived({ key: dailyDerivedKey, amounts, zeroDivisor: r.zeroDivisor, error: null, dailyRate: r.dailyRate ?? null });
         }
       })
       .catch(() => {
@@ -2117,7 +2137,7 @@ export function TxnWorkspace({
                           value: option.value,
                           label: option.label,
                           keywords: option.searchDescription,
-                          description: option.nonPayable ? t('nonPayableItemOption') : undefined,
+                          description: option.nonPayable ? t('nonPayableItemOption') : option.employeeDailyRate ? t('employeeDailyRateItemOption') : undefined,
                         })),
                       ]}
                     />
@@ -2211,6 +2231,16 @@ export function TxnWorkspace({
                 <p className="text-xs text-muted-foreground">
                   {derives ? t(requiredUnit ? `derivedAmountHint.${requiredUnit}` : 'derivedAmountHint.none') : amountMode ? t('amountManualFormulaHint') : t('amountIsFinalHint')}
                 </p>
+                {/* 7fbcc1e0 — the employee's daily rate and the days payroll already pays automatically, beside the figure. */}
+                {pickedItem?.employeeDailyRate && derivedDailyRate && selected && (
+                  <EmployeeDailyRateBasis
+                    basis={derivedDailyRate}
+                    days={Number(form.quantity) > 0 ? Number(form.quantity) : null}
+                    employee={selected.name}
+                    rm={rm}
+                    perLine={false}
+                  />
+                )}
                 {/* The figure is a real 0 because a live divisor was zero for this employee this month —
                     the explanation, in the same words the pay-item screen uses, rather than an unexplained
                     RM 0.00 that the save will then refuse. */}
@@ -2228,7 +2258,7 @@ export function TxnWorkspace({
                     {t('leaverInfo', { date: formatDate(leftOn!) })}
                   </p>
                 )}
-                {derivedError && <p className="text-xs text-destructive">{tErr(derivedError)}</p>}
+                {derivedError && <p className="text-xs text-destructive">{tErr(derivedError, derivedErrorValues)}</p>}
 
                 {/* c11e81aa — THE BANNER NOW ALSO FIRES WHEN THE NAMED CYCLE HAS NO RUN YET, AND NAMES IT.
                     It used to fire only when the month had no run at all and promise "the regular run";
@@ -2384,7 +2414,7 @@ export function TxnWorkspace({
                           value: option.value,
                           label: option.label,
                           keywords: option.searchDescription,
-                          description: option.nonPayable ? t('nonPayableItemOption') : undefined, disabled: !option.variesByDay,
+                          description: option.nonPayable ? t('nonPayableItemOption') : option.employeeDailyRate ? t('employeeDailyRateItemOption') : undefined, disabled: !option.variesByDay,
                         })),
                       ]}
                     />
@@ -2532,6 +2562,16 @@ export function TxnWorkspace({
                     five). Per-day is the right answer — the amount shown against a date has to be what
                     that date is worth — but it is a surprise unless it is said. */}
                 {derives && <p className="text-xs text-muted-foreground">{t('dayGridRoundingHint')}</p>}
+                {/* 7fbcc1e0 — as on One total, with each line's own rate (the rate in force on that line's date). */}
+                {derives && pickedItem?.employeeDailyRate && dailyDerivedCurrent?.dailyRate && selected && (
+                  <EmployeeDailyRateBasis
+                    basis={dailyDerivedCurrent.dailyRate}
+                    days={dailyTotals?.quantity != null ? Number(dailyTotals.quantity) : null}
+                    employee={selected.name}
+                    rm={rm}
+                    perLine
+                  />
+                )}
                 {/* 34062f81 — said only when the item's formula actually reads Calendar Days in the Month,
                     so it explains a figure on screen rather than standing as boilerplate. */}
                 {derives && pickedItem?.readsCalendarDays && (
@@ -2543,7 +2583,7 @@ export function TxnWorkspace({
                   </p>
                 )}
                 {dailyDerivedCurrent?.error && (
-                  <p className="text-xs text-destructive">{tErr(dailyDerivedCurrent.error)}</p>
+                  <p className="text-xs text-destructive">{tErr(dailyDerivedCurrent.error, dailyDerivedCurrent.errorValues)}</p>
                 )}
                 {/* An item with NO rule at all — ABSENT and UNPAID LEAVE on this tenant today. The grid
                     still records the days; the amount is simply the operator's to key until a formula is
@@ -3236,6 +3276,61 @@ function InputMethod({
         <p className="mt-1 text-xs text-muted-foreground">{dailyDisabledHint}</p>
       )}
     </fieldset>
+  );
+}
+
+/**
+ * 7fbcc1e0 — what the screen says beside a Pay Item priced at the EMPLOYEE's own daily rate, every figure the server's:
+ * the employee's pay basis, the daily rate the amount used, and the working days the monthly payroll already pays them
+ * automatically that month — then the note that the days keyed here are paid IN ADDITION, so nobody pays the same days
+ * twice by accident. `days` is the quantity keyed (One total) or the grid's day total (Day by day); nothing is
+ * multiplied here, the amounts on screen are the server's.
+ */
+function EmployeeDailyRateBasis({
+  basis,
+  days,
+  employee,
+  rm,
+  perLine,
+}: {
+  basis: TxnDailyRateBasis;
+  days: number | null;
+  employee: string;
+  rm: (v: string | number) => string;
+  perLine: boolean;
+}) {
+  const t = useTranslations('payroll.transactions.individual');
+  const strong = (chunks: ReactNode) => <strong>{chunks}</strong>;
+  return (
+    <div className="space-y-2" data-testid="txn-daily-rate-basis">
+      <dl className="grid grid-cols-1 gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs sm:grid-cols-3">
+        <div>
+          <dt className="text-muted-foreground">{t('dailyRatePayBasis')}</dt>
+          <dd className="font-medium">{t('dailyRatePayBasisDaily')}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">{t('dailyRateFromProfile')}</dt>
+          <dd className="font-medium tabular-nums">{basis.rate != null ? rm(basis.rate) : '—'}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">{t('dailyRateAutomaticDays')}</dt>
+          <dd className="font-medium tabular-nums">
+            {basis.automaticWorkingDays != null ? t('dailyRateWorkingDays', { count: basis.automaticWorkingDays }) : '—'}
+          </dd>
+        </div>
+      </dl>
+      {!perLine && basis.rate != null && days != null && (
+        <p className="text-xs text-emerald-700 dark:text-emerald-400">{t('dailyRateWorking', { rate: rm(basis.rate), days })}</p>
+      )}
+      {days != null && (
+        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-400">
+          {basis.automaticWorkingDays != null
+            ? t.rich('dailyRateInAddition', { days, automatic: basis.automaticWorkingDays, employee, strong })
+            : t.rich('dailyRateInAdditionNoCount', { days, employee, strong })}
+        </p>
+      )}
+      {perLine && <p className="text-xs text-muted-foreground">{t('dailyRatePerLineHint')}</p>}
+    </div>
   );
 }
 

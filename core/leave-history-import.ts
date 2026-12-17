@@ -160,6 +160,7 @@ import {
 import { holidayDatesByEmployment } from './holidays';
 import { earnedCycleStart, resolveLeaveYearCycle, leaveWorkingDaysCounterTx } from './leave';
 import { listLeaveTypes } from './read';
+import { employeeCodePeriodColumns, EmployeeCodeIndex, periodFactsOf } from './employee-code-subject';
 import { creatorOf, resolveImportActors } from './import-actor-label';
 
 export {
@@ -319,9 +320,11 @@ async function analyze(
     const rows = await tx
       .select({
         id: employment.id,
+        personId: employment.personId,
         companyId: employment.companyId,
         code: employment.employeeCode,
         terminatedOn: employment.terminatedOn,
+        ...employeeCodePeriodColumns(),
         // r367 - `hiredOn` and the company's leave cycle are what resolve the ENTITLEMENT YEAR a start
         // date falls in (the anniversary cycle is anchored to the hire month), and `fullName` is for the
         // balance-impact preview: HR reads a name there, not an employment id. Both ride on the select
@@ -334,9 +337,9 @@ async function analyze(
       .innerJoin(company, eq(company.id, employment.companyId))
       .innerJoin(person, eq(person.id, employment.personId))
       .where(employmentScope ? eq(employment.id, employmentScope) : undefined);
-    // Leave references already in the system. `employment_employee_code_uq` (tenant_id, employee_code)
-    // and `leave_request_external_reference_uq` (tenant_id, external_reference) are the DB invariants
-    // behind treating both of these as maps rather than as multimaps.
+    // Leave references already in the system. `leave_request_external_reference_uq` (tenant_id,
+    // external_reference) is the DB invariant behind treating them as a set. Employee Numbers are NOT unique
+    // per employment since a1412a3d (one PERSON per ID, migration 9690): they are resolved per row below.
     const refs = await tx
       .select({ ref: leaveRequest.externalReference })
       .from(leaveRequest)
@@ -347,22 +350,23 @@ async function analyze(
     };
   });
 
-  const byCode = new Map<
-    string,
-    { id: string; companyId: string; terminated: boolean; hiredOn: string; leaveCycle: string | null; fullName: string }
-  >();
-  for (const e of emps) {
-    if (e.code) {
-      byCode.set(e.code.toLowerCase(), {
-        id: e.id,
-        companyId: e.companyId,
-        terminated: e.terminatedOn != null,
-        hiredOn: e.hiredOn,
-        leaveCycle: e.leaveCycle,
-        fullName: e.fullName,
-      });
-    }
-  }
+  // a1412a3d — one Employee No. may name several periods of ONE person (Rehired, Keep existing Employee ID). A
+  // leave belongs to the period current on its Leave Start Date (no valid date: the newest period); two different
+  // people behind one case-folded number are an error, never a silent pick (core/employee-code-subject.ts).
+  const periods = new EmployeeCodeIndex(emps, (e) => (e.code ? e.code.toLowerCase() : ''),
+    (e) => periodFactsOf({ id: e.id, personId: e.personId, periodEnd: e.periodEnd, periodOrder: e.periodOrder }));
+  const employeeOf = (code: string, asOf: string | null) => {
+    const found = periods.resolve(code.toLowerCase(), asOf);
+    if (found === undefined || found === 'ambiguous') return found;
+    return {
+      id: found.id,
+      companyId: found.companyId,
+      terminated: found.terminatedOn != null,
+      hiredOn: found.hiredOn,
+      leaveCycle: found.leaveCycle,
+      fullName: found.fullName,
+    };
+  };
 
   const presentColumns = new Set(
     records.length ? Object.keys(records[0]) : [],
@@ -392,8 +396,10 @@ async function analyze(
 
     // ── Employee ────────────────────────────────────────────────────────────────────────────────
     if (!employeeNo) errors.push('Employee No. is required');
-    const emp = employeeNo ? byCode.get(employeeNo.toLowerCase()) : undefined;
-    if (employeeNo && !emp) errors.push('Employee No. not found');
+    const match = employeeNo ? employeeOf(employeeNo, toIsoDate(startRaw)) : undefined;
+    const emp = match === 'ambiguous' ? undefined : match;
+    if (match === 'ambiguous') errors.push('Employee No. matches more than one employee');
+    else if (employeeNo && !emp) errors.push('Employee No. not found');
     if (emp?.terminated) warnings.push('Employee has been terminated');
     // Authority here, not at commit, so the preview never shows a Valid row RLS would then refuse.
     if (emp && !(groupAdmin || hasGrantFor(effective, 'hr_admin', emp.companyId))) {

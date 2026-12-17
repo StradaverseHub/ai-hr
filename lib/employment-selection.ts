@@ -100,9 +100,11 @@ type CodeIndex = { byId: Set<string>; byCode: Map<string, string | null>; byFold
 /**
  * Employee code → employment id, built once per call from the rows the caller already holds.
  *
- * TWO MAPS, NOT ONE, AND THE ORDER THEY ARE CONSULTED IN IS THE WHOLE DESIGN. `employee_code` is unique
- * per tenant (`employment_employee_code_uq` on `(tenant_id, employee_code)`, migration 0003), which is what
- * makes code → id unambiguous — but only for the code AS STORED. Folding is lossy: `EMP-0008` and
+ * TWO MAPS, NOT ONE, AND THE ORDER THEY ARE CONSULTED IN IS THE WHOLE DESIGN. `employee_code` names one
+ * PERSON per tenant (`employment_employee_code_person_ex`, migration 9690; was unique per employment), which is
+ * what makes code → person unambiguous — but only for the code AS STORED, and a person who kept their ID on
+ * Rehired has two periods under it: two rows of the caller's list on one key are a collision here, reported as
+ * unrecognised (the picker reaches the period meant). Folding is lossy: `EMP-0008` and
  * `EMP0008` are two legitimately different codes that fold to one key. So an exact (case-insensitive)
  * match is tried first and a folded match second, and either map records `null` where two employments
  * collide on the same key.

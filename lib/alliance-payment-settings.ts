@@ -4,17 +4,18 @@ import {z} from 'zod';
  * Board 6b7f4edf — Alliance Bank (BizSmart) file settings for one company bank account.
  *
  * Each category has its own output format, set separately; changing one never changes another. A format whose Alliance
- * layout is not yet built (`ALLIANCE_LAYOUTS`) cannot be chosen: stage 1 builds the salary text files (Payroll / Bulk
- * Payment and Bulk Single Payment) and the LHDN / PCB text file. KWSP, SOCSO, EIS and Zakat wait for the bank's answers,
- * and every Excel output waits for the bank's templates.
+ * layout is not built (`ALLIANCE_LAYOUTS`) cannot be chosen. Stage 1 built the salary and LHDN / PCB text files; stages 2
+ * and 3 (rev 2 of the board item) build every category in Text and Excel: Salary (Payroll / Bulk Payment and Bulk Single
+ * Payment), KWSP / EPF, SOCSO / PERKESO with SKBBK (November 2026 layout), SOCSO EIS / SIP, LHDN / PCB and Zakat.
+ * Null still means "not produced" for that category.
  */
 export const ALLIANCE_FILE_CATEGORIES = ['salary', 'kwsp', 'socso', 'eis', 'lhdn', 'zakat'] as const;
 export type AllianceFileCategory = (typeof ALLIANCE_FILE_CATEGORIES)[number];
 export const ALLIANCE_OUTPUTS = ['text', 'excel'] as const;
 export type AllianceOutput = (typeof ALLIANCE_OUTPUTS)[number];
-/** The outputs whose Alliance layout exists. Grows as stages 2 and 3 land; never lists a layout that is not built. */
+/** The outputs whose Alliance layout exists; never lists a layout that is not built. Every one is built since stage 3. */
 export const ALLIANCE_LAYOUTS: Readonly<Record<AllianceFileCategory, readonly AllianceOutput[]>> = Object.freeze({
-  salary: ['text'], kwsp: [], socso: [], eis: [], lhdn: ['text'], zakat: [],
+  salary: ['text', 'excel'], kwsp: ['text', 'excel'], socso: ['text', 'excel'], eis: ['text', 'excel'], lhdn: ['text', 'excel'], zakat: ['text', 'excel'],
 });
 export const allianceLayoutAvailable = (category: AllianceFileCategory, output: AllianceOutput) => ALLIANCE_LAYOUTS[category].includes(output);
 

@@ -150,6 +150,16 @@ import {
   type LeaveTypeRules,
   type ResolvedPolicy,
   type ServiceBand,
+  // 2e1666ba Part 3 — the Event / Lifetime Quota kernel (migration 9600). Re-exported below.
+  EVENT_CYCLE_OVERRIDE,
+  EVENT_QUOTA_REASON,
+  eventQuotaConfig,
+  eventQuotaStatus,
+  eventQuotaRefusal,
+  type EventQuotaConfig,
+  type EventQuotaLimit,
+  type EventQuotaStatus,
+  type EventQuotaUse,
 } from './leave-compute';
 // Override Leave Application (56910869) — the rule vocabulary. Pure (no db), so the engine, the write
 // validator and the admin panel all read ONE definition of what a rule is and when it engages.
@@ -223,6 +233,15 @@ export {
   type LeaveTypeRules,
   type ResolvedPolicy,
   type ServiceBand,
+  EVENT_CYCLE_OVERRIDE,
+  EVENT_QUOTA_REASON,
+  eventQuotaConfig,
+  eventQuotaStatus,
+  eventQuotaRefusal,
+  type EventQuotaConfig,
+  type EventQuotaLimit,
+  type EventQuotaStatus,
+  type EventQuotaUse,
 };
 import {
   assignment,
@@ -312,6 +331,33 @@ export class InsufficientLeaveBalanceOnSubmitError extends Error {
   constructor() {
     super('Insufficient leave balance for this application');
     this.name = 'InsufficientLeaveBalanceOnSubmitError';
+  }
+}
+
+/** 2e1666ba Part 3 — an application for an Event / Lifetime Quota type must name the event it is for. */
+export class EventDateRequiredError extends Error {
+  readonly leaveTypeName: string;
+  constructor(leaveTypeName: string) {
+    super(`${leaveTypeName} is given per event: enter the date of the event this leave is for.`);
+    this.name = 'EventDateRequiredError';
+    this.leaveTypeName = leaveTypeName;
+  }
+}
+
+/** 2e1666ba Part 3 — the Event / Lifetime Quota refuses this application. `limit` names the rule, so the employee
+ *  is told whether this event's days are spent, the number of events is reached, or the days over their service. */
+export class EventLeaveQuotaExceededError extends Error {
+  readonly leaveTypeName: string;
+  readonly limit: EventQuotaLimit;
+  readonly status: EventQuotaStatus;
+  readonly requestedDays: number;
+  constructor(p: { leaveTypeName: string; limit: EventQuotaLimit; status: EventQuotaStatus; requestedDays: number }) {
+    super(`${p.leaveTypeName}: this application of ${p.requestedDays} day(s) is more than the ${p.status.available} day(s) the quota still allows (${p.limit}).`);
+    this.name = 'EventLeaveQuotaExceededError';
+    this.leaveTypeName = p.leaveTypeName;
+    this.limit = p.limit;
+    this.status = p.status;
+    this.requestedDays = p.requestedDays;
   }
 }
 
@@ -1818,6 +1864,112 @@ export async function availableLeaveBalance(
   return round2(balance-pending);
 }
 
+// ── 2e1666ba Part 3: Event / Lifetime Quota — the request-side half (the arithmetic is core/leave-compute.ts) ──
+
+/** The roles whose statutory rules the Event / Lifetime Quota may not replace: Annual Leave (EA s.60E, and the
+ *  earning methods), Maternity (s.37) and Paternity (s.60FA). Role first, the seeded code when unclassified —
+ *  the same question the DB CHECK of migration 9600 asks. */
+export const EVENT_CYCLE_REFUSED_ROLES = ['annual', 'maternity', 'paternity'] as const satisfies readonly LeaveTypeRole[];
+
+/** Is the Event / Lifetime Quota refused for this type? */
+export function eventCycleRefusedFor(lt: { role?: string | null; code?: string | null } | null | undefined): boolean {
+  return EVENT_CYCLE_REFUSED_ROLES.some((role) => leaveTypeIs(lt, role));
+}
+
+/** `leave_ledger.reason` of one event's approval credits (and their releases). */
+export function eventQuotaReason(eventDate: string): string {
+  return `${EVENT_QUOTA_REASON}:${eventDate}`;
+}
+
+/** The event date an event-cycle application must carry: an ISO calendar date, or EventDateRequiredError. */
+function requireEventDate(leaveTypeName: string, eventDate: string | null | undefined): string {
+  const value = (eventDate ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new EventDateRequiredError(leaveTypeName);
+  const [y, m, d] = value.split('-').map(Number);
+  const probe = new Date(Date.UTC(y, m - 1, d));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== m - 1 || probe.getUTCDate() !== d) throw new EventDateRequiredError(leaveTypeName);
+  return value;
+}
+
+/** Refuses `chargedDays` past the quota, naming the rule that refuses them. */
+function assertEventQuotaCovers(leaveTypeName: string, status: EventQuotaStatus, chargedDays: number): void {
+  const limit = eventQuotaRefusal(status, chargedDays);
+  if (limit) throw new EventLeaveQuotaExceededError({ leaveTypeName, limit, status, requestedDays: round2(chargedDays) });
+}
+
+/**
+ * Where one event stands for one employment and one event-cycle type: ONE statement over that employment's own
+ * applications of the type that name an event date, grouped by the date. A pending application counts its charged
+ * days (days less any unpaid part); an approved one counts what its approval debited (the net of the ledger rows
+ * sourced to it), so a per-date partial approval or a part-cancellation counts only the days kept. Rejected and
+ * cancelled applications count nothing. `excludeRequestId` leaves out the application being decided or edited.
+ * `eventDate` null asks where a NEW event would stand (the apply summary before a date is entered).
+ */
+export async function readEventQuotaTx(
+  tx: Tx,
+  p: { employmentId: string; leaveTypeId: string; eventDate: string | null; excludeRequestId?: string },
+  config: EventQuotaConfig,
+): Promise<EventQuotaStatus> {
+  const uses = await readEventQuotaUsesTx(tx, p.employmentId, [p.leaveTypeId], p.excludeRequestId);
+  return eventQuotaStatus(config, uses.get(p.leaveTypeId) ?? [], p.eventDate);
+}
+
+/** The use behind `readEventQuotaTx`, for one or more event-cycle types of ONE employment in ONE statement, keyed by
+ *  leave type and ordered by event date. */
+async function readEventQuotaUsesTx(
+  tx: Tx,
+  employmentId: string,
+  leaveTypeIds: readonly string[],
+  excludeRequestId?: string,
+): Promise<Map<string, EventQuotaUse[]>> {
+  const out = new Map<string, EventQuotaUse[]>();
+  if (leaveTypeIds.length === 0) return out;
+  const rows = await tx.execute<{ leave_type_id: string; event_date: string; days: string }>(sql`
+    select r.leave_type_id::text as leave_type_id, r.event_date::text as event_date,
+      coalesce(sum(case when r.status = 'pending' then r.days - coalesce(r.unpaid_days, 0)
+        else coalesce((select -sum(l.days) from public.leave_ledger l where l.source_request_id = r.id), 0) end), 0) as days
+    from public.leave_request r
+    where r.employment_id = ${employmentId}::uuid and r.leave_type_id = any(${`{${leaveTypeIds.join(',')}}`}::uuid[])
+      and r.status in ('pending', 'approved') and r.event_date is not null
+      ${excludeRequestId ? sql`and r.id <> ${excludeRequestId}::uuid` : sql``}
+    group by r.leave_type_id, r.event_date
+    order by r.leave_type_id, r.event_date
+  `);
+  for (const row of rows) {
+    const list = out.get(String(row.leave_type_id)) ?? [];
+    list.push({ eventDate: String(row.event_date), days: Number(row.days) });
+    out.set(String(row.leave_type_id), list);
+  }
+  return out;
+}
+
+/** A cancellation gave `restoredDays` back to an event-cycle type's ledger: release as much of that event's approval
+ *  credit, so the type's ledger returns to where it stood before the approval. Nothing for any other request. */
+async function releaseEventQuotaCreditTx(
+  tx: Tx,
+  ctx: SessionContext,
+  req: { employmentId: string; leaveTypeId: string; startDate: string; eventDate: string | null },
+  restoredDays: number,
+): Promise<void> {
+  if (req.eventDate == null || !(restoredDays > 0)) return;
+  const reason = eventQuotaReason(req.eventDate);
+  const [held] = await tx
+    .select({ credit: sql<string>`coalesce(sum(${leaveLedger.days}), 0)` })
+    .from(leaveLedger)
+    .where(and(eq(leaveLedger.employmentId, req.employmentId), eq(leaveLedger.leaveTypeId, req.leaveTypeId), eq(leaveLedger.reason, reason)));
+  const release = round2(Math.min(restoredDays, Number(held?.credit ?? 0)));
+  if (release <= 0) return;
+  await tx.insert(leaveLedger).values({
+    tenantId: ctx.tenantId,
+    employmentId: req.employmentId,
+    leaveTypeId: req.leaveTypeId,
+    entryType: 'adjustment',
+    days: (-release).toFixed(2),
+    reason,
+    effectiveOn: req.startDate,
+  });
+}
+
 /**
  * Employee apply-popup entitlement summary (Pending / Taken / Balance / Available) for ONE
  * (employment, leave type) pair.
@@ -1845,7 +1997,7 @@ export async function availableLeaveBalance(
  */
 export async function leaveTypeApplySummary(
   ctx: SessionContext,
-  p: { employmentId: string; leaveTypeId: string },
+  p: { employmentId: string; leaveTypeId: string; eventDate?: string | null },
 ): Promise<{
   pending: number;
   taken: number;
@@ -1858,6 +2010,10 @@ export async function leaveTypeApplySummary(
    */
   expiringSoon: number | null;
   essViewConfig: Record<string, boolean> | null;
+  /** 2e1666ba Part 3 — present only for an Event / Lifetime Quota type: where the event named by `eventDate` (a new
+   *  event when absent) stands against the quota. `available` is then that event's quota rather than a ledger
+   *  figure, because such a type has no ledger grant. Absent for every other type. */
+  eventQuota?: EventQuotaStatus;
 }> {
   return withTenant(ctx, async (tx) => {
     // Balance Deduction Source (cdf9ca48): report the balance the employee will actually spend. A borrowing
@@ -1865,10 +2021,20 @@ export async function leaveTypeApplySummary(
     // day count — the same "0.0 / 0.0 / 0.0" nonsense the panel already suppresses for Emergency Leave.
     const {balance,taken,pending}=await readLeaveBalancePositionTx(tx,p.employmentId,p.leaveTypeId);
     const [lt] = await tx
-      .select({ essViewConfig: leaveType.essViewConfig, role: leaveType.role, code: leaveType.code })
+      .select({
+        essViewConfig: leaveType.essViewConfig, role: leaveType.role, code: leaveType.code,
+        // 2e1666ba Part 3 — the Event / Lifetime Quota (NULL on every other type, so no further read for them).
+        yearCycleOverride: leaveType.yearCycleOverride, eventDaysPerEvent: leaveType.eventDaysPerEvent,
+        eventMaxEvents: leaveType.eventMaxEvents, eventMaxTotalDays: leaveType.eventMaxTotalDays,
+      })
       .from(leaveType)
       .where(eq(leaveType.id, p.leaveTypeId))
       .limit(1);
+    const eventConfig = eventQuotaConfig(lt);
+    const eventDate = p.eventDate && /^\d{4}-\d{2}-\d{2}$/.test(p.eventDate) ? p.eventDate : null;
+    const eventQuota = eventConfig
+      ? await readEventQuotaTx(tx, { employmentId: p.employmentId, leaveTypeId: p.leaveTypeId, eventDate }, eventConfig)
+      : undefined;
     return {
       pending: round2(pending),
       taken: round2(taken),
@@ -1876,6 +2042,9 @@ export async function leaveTypeApplySummary(
       // Not clamped at zero: an overdrawn type must read the same negative figure the guard measures, or the
       // popup would understate how far the employee is already committed.
       available: round2(balance - pending),
+      // 2e1666ba Part 3 — an event-cycle type has no ledger grant: its Available is the quota the submission will
+      // measure against instead (same key, so its place in the object is unchanged).
+      ...(eventQuota ? { available: eventQuota.available, eventQuota } : {}),
       // 3fb1a611 fix pass (D8) — and ONLY while the tenant's Leave Credit register is live (the paid `toil`
       // module). Without it there are no credits to expire, so the figure is not "0", it is not a thing: null,
       // and the Apply form draws exactly main@60a40452's summary (components/leave-duration-fields.tsx renders
@@ -1927,7 +2096,12 @@ export async function leaveTypeApplySummaries(
   if (ids.length === 0) return new Map();
   const read = async (tx: Tx) => {
     const own = inputs?.answers(tx, employmentId) ? inputs : undefined;
-    const typeColumns = { id: leaveType.id, src: leaveType.balanceSourceTypeId, essViewConfig: leaveType.essViewConfig, role: leaveType.role, code: leaveType.code };
+    const typeColumns = {
+      id: leaveType.id, src: leaveType.balanceSourceTypeId, essViewConfig: leaveType.essViewConfig, role: leaveType.role, code: leaveType.code,
+      // 2e1666ba Part 3 — the Event / Lifetime Quota (NULL on every other type).
+      yearCycleOverride: leaveType.yearCycleOverride, eventDaysPerEvent: leaveType.eventDaysPerEvent,
+      eventMaxEvents: leaveType.eventMaxEvents, eventMaxTotalDays: leaveType.eventMaxTotalDays,
+    };
     const typeQuery = tx.select(typeColumns).from(leaveType).where(inArray(leaveType.id, ids));
     const typeRows = own
       ? own.typeRows<Awaited<typeof typeQuery>[number]>(typeColumns, (type) => ids.includes(type.id))
@@ -1980,12 +2154,18 @@ export async function leaveTypeApplySummaries(
     const takenBy = new Map(takenRows.map((r) => [r.typeId, r.taken]));
     const pendingBy = new Map(pendingRows.map((r) => [r.src, Number(r.pending ?? 0)]));
     let expiring: Promise<number> | null = null;
+    // 2e1666ba Part 3 — an Event / Lifetime Quota type reads the quota a NEW event would have, as the Apply form does
+    // before a date is entered: one more statement, and only when one of the asked types is on the event cycle.
+    const eventConfigs = new Map(ids.flatMap((id) => { const c = eventQuotaConfig(typeById.get(id)); return c ? [[id, c] as const] : []; }));
+    const eventUses = await readEventQuotaUsesTx(tx, employmentId, [...eventConfigs.keys()]);
     const out = new Map<string, LeaveTypeApplySummary>();
     for (const id of ids) {
       const sourceTypeId = sourceOf.get(id)!;
       const balance = balanceBy.get(sourceTypeId) ?? 0;
       const pending = pendingBy.get(sourceTypeId) ?? 0;
       const lt = typeById.get(id);
+      const eventConfig = eventConfigs.get(id);
+      const eventQuota = eventConfig ? eventQuotaStatus(eventConfig, eventUses.get(id) ?? [], null) : undefined;
       const expiringSoon =
         leaveTypeIs(lt, 'replacement') && leaveCreditRegisterLive(ctx)
           ? await (expiring ??= replacementExpiringSoonTx(tx, employmentId, todayInKualaLumpur()))
@@ -1997,6 +2177,8 @@ export async function leaveTypeApplySummaries(
         available: round2(balance - pending),
         expiringSoon,
         essViewConfig: (lt?.essViewConfig ?? null) as Record<string, boolean> | null,
+        // 2e1666ba Part 3 — as leaveTypeApplySummary: an event-cycle type's Available is the quota left.
+        ...(eventQuota ? { available: eventQuota.available, eventQuota } : {}),
       });
     }
     return out;
@@ -2992,6 +3174,8 @@ async function insertLeaveRequest(
     confinementDate?: string | null;
     allowanceEligible?: boolean | null;
     maternityAllowanceEvent?: Record<string, unknown> | null;
+    // 2e1666ba Part 3 — an Event / Lifetime Quota application's event date; NULL for every other request.
+    eventDate?: string | null;
     // Configurable backdated-leave restriction (0133): set only when an HR admin SUCCESSFULLY overrode the
     // limit (the request is backdated beyond the type's window but isAdmin let it through). Stamps the
     // override onto the submitted event payload for the audit trail (CLAUDE.md substrate discipline: an admin
@@ -3050,6 +3234,7 @@ async function insertLeaveRequest(
       survivingChildren: v.survivingChildren ?? null,
       confinementDate: v.confinementDate ?? null,
       allowanceEligible: v.allowanceEligible ?? null,
+      eventDate: v.eventDate ?? null,
     })
     .returning({ id: leaveRequest.id });
   // Resolve the step snapshot before appending the event takes the tenant audit-chain lock.
@@ -3241,6 +3426,10 @@ const leaveTypeRequestColumns = {
   maxDaysPerLeaveYear: leaveType.maxDaysPerLeaveYear,
   maxDaysPeriod: leaveType.maxDaysPeriod,
   yearCycleOverride: leaveType.yearCycleOverride,
+  // 2e1666ba Part 3 — the Event / Lifetime Quota a type on the 'event' cycle is measured against (NULL otherwise).
+  eventDaysPerEvent: leaveType.eventDaysPerEvent,
+  eventMaxEvents: leaveType.eventMaxEvents,
+  eventMaxTotalDays: leaveType.eventMaxTotalDays,
   maxNegativeBalance: leaveType.maxNegativeBalance,
   // Balance Deduction Source (cdf9ca48) / Allow Unpaid Leave (a7fab30b): the two settings that decide
   // WHICH balance this application is measured against and what happens to the part it cannot cover.
@@ -3386,6 +3575,9 @@ export async function requestLeave(
     // (withheld ⇒ leave granted UNPAID). When absent the leave stays paid + a maternityAllowanceWarning fires.
     survivingChildren?: number;
     confinementDate?: string;
+    // 2e1666ba Part 3 — the date of the event (the wedding, the bereavement) an Event / Lifetime Quota application
+    // is for. Required for such a type, ignored (stored NULL) for every other type.
+    eventDate?: string;
     // Configurable backdated-leave restriction (0133): the tenant-local "today" (ISO yyyy-mm-dd) against
     // which the backdating window is judged. The action layer computes it in Asia/Kuala_Lumpur and passes it
     // in; core defaults to todayInKualaLumpur() so importer/legacy callers still work.
@@ -3423,7 +3615,7 @@ export async function requestLeave(
       || (p.durationType ?? 'full_day') !== 'full_day' || p.document !== undefined || p.hasDocument !== undefined
       || p.hours !== undefined || p.fromTime !== undefined || p.toTime !== undefined || p.reasonCategory !== undefined
       || p.unpaidConsent !== undefined || p.overrideConsent !== undefined || p.survivingChildren !== undefined
-      || p.confinementDate !== undefined) throw new LeaveReviewedEffectError('unsupported');
+      || p.confinementDate !== undefined || p.eventDate !== undefined) throw new LeaveReviewedEffectError('unsupported');
     if (p.employmentId !== reviewedOwnLeave.employmentId || p.leaveTypeId !== reviewedOwnLeave.leaveTypeId
       || p.startDate !== reviewedOwnLeave.date || p.endDate !== reviewedOwnLeave.date)
       throw new LeaveReviewedEffectError('changed');
@@ -3919,6 +4111,15 @@ export async function requestLeave(
     // Math.max(0, available) rather than `available` itself so an already-negative balance (permitted earlier
     // under allow_negative_balance) makes the whole request unpaid rather than manufacturing extra paid days.
     let unpaidDays = 0;
+    // 2e1666ba Part 3 — EVENT / LIFETIME QUOTA. A type on the 'event' cycle has no ledger grant to measure: its
+    // availability is the quota left for THIS event date (eventQuotaStatus), and that figure stands in for the
+    // ledger figure in every branch below, so an Override rule or Allow Unpaid Leave splits against the quota
+    // exactly as they split against a balance. With neither configured the quota refuses here, naming the rule.
+    const eventConfig = eventQuotaConfig(lt);
+    const eventQuota = eventConfig
+      ? await readEventQuotaTx(tx, { employmentId: p.employmentId, leaveTypeId: p.leaveTypeId, eventDate: requireEventDate(lt?.name ?? 'This leave', p.eventDate) }, eventConfig)
+      : null;
+    const submitAvailable = (): Promise<number> => eventQuota ? Promise.resolve(eventQuota.available) : availableLeaveBalance(tx, p.employmentId, p.leaveTypeId);
     // ── Override Leave Application (56910869) · TRIGGER 2: the balance does not cover the application ──
     //
     // THIS IS fef49b9a, SHIPPED AS A RULE. It sits AHEAD of the three legacy branches below rather than
@@ -3936,7 +4137,7 @@ export async function requestLeave(
       'insufficient_balance',
     );
     if (balanceRule) {
-      const available = await availableLeaveBalance(tx, p.employmentId, p.leaveTypeId);
+      const available = await submitAvailable();
       const shortfall = round2(Math.max(0, days - Math.max(0, available)));
       if (shortfall > 0) {
         // A `block` rule refuses with the SAME error the unconfigured path would — see trigger 1's note on
@@ -3966,8 +4167,11 @@ export async function requestLeave(
         };
       }
     } else if (lt?.allowUnpaidLeave === true) {
-      const available = await availableLeaveBalance(tx, p.employmentId, p.leaveTypeId);
+      const available = await submitAvailable();
       unpaidDays = round2(Math.max(0, days - Math.max(0, available)));
+    } else if (eventQuota) {
+      // 2e1666ba Part 3 — the quota is a ceiling, not a balance: Allow Negative Balance never lets an event type past it.
+      assertEventQuotaCovers(lt?.name ?? 'This leave', eventQuota, days);
     } else if (lt?.allowNegativeBalance === false) {
       const available = await availableLeaveBalance(tx, p.employmentId, p.leaveTypeId);
       if (round2(available - days) < 0) throw new InsufficientLeaveBalanceOnSubmitError();
@@ -4180,6 +4384,8 @@ export async function requestLeave(
       confinementDate: maternity?.confinementDate ?? null,
       allowanceEligible: maternity?.allowanceEligible ?? null,
       maternityAllowanceEvent: maternity?.event ?? null,
+      // 2e1666ba Part 3 — the event the quota was measured for; NULL for every type not on the event cycle.
+      eventDate: eventQuota ? eventQuota.eventDate : null,
       // Configurable backdated-leave restriction (0133): stamp the override onto the submitted event only when
       // an HR admin actually bypassed the type's limit (computed at the guard above).
       backdatingAudit: backdatedOverride
@@ -4283,7 +4489,7 @@ export async function requestLeave(
   if (ctx.userId && ctx.personId && !ctx.agent && !isAdmin(ctx)
     && (p.durationType ?? 'full_day') === 'full_day' && !p.document && !p.hasDocument
     && !p.overrideConsent?.length && p.reasonCategory === undefined && !p.unpaidConsent
-    && p.survivingChildren === undefined && p.confinementDate === undefined) {
+    && p.survivingChildren === undefined && p.confinementDate === undefined && p.eventDate === undefined) {
     try {
       return await withTenant(ctx, tx => perform(tx, true));
     } catch (error) {
@@ -4333,6 +4539,9 @@ export async function previewLeaveDeduction(
     fromTime?: string;
     toTime?: string;
     hours?: number;
+    /** 2e1666ba Part 3 — the event date of an Event / Lifetime Quota application. For such a type the preview's
+     *  balance figures are the quota left for that event (a new event's when absent); ignored for any other type. */
+    eventDate?: string;
   },
   /** Caller-scoped transaction for a command's live recheck. This preview remains advisory:
    * requestLeave owns eligibility, acceptance and the persisted deduction. */
@@ -4362,6 +4571,9 @@ export async function previewLeaveDeduction(
    *  are reported too — the form shows why the application will be refused rather than letting the employee
    *  fill the whole thing in first. */
   overrides?: LeaveOverridePreview[];
+  /** 2e1666ba Part 3 — present only for an Event / Lifetime Quota type: where the event stands against the quota.
+   *  Its `available` is also the figure every balance field above reports for such a type. */
+  eventQuota?: EventQuotaStatus;
 }> {
   const previewDurationType: LeaveDurationType = p.durationType ?? 'full_day';
   // D5(c): resolved before the transaction, as requestLeave resolves the window before it counts a day.
@@ -4391,6 +4603,11 @@ export async function previewLeaveDeduction(
         // wall calendar and stay silent about a conversion the submission is about to demand consent for.
         minAdvanceDayType: leaveType.minAdvanceDayType,
         overrideRules: leaveType.overrideRules,
+        // 2e1666ba Part 3 — the Event / Lifetime Quota, so the preview measures what the submission will.
+        yearCycleOverride: leaveType.yearCycleOverride,
+        eventDaysPerEvent: leaveType.eventDaysPerEvent,
+        eventMaxEvents: leaveType.eventMaxEvents,
+        eventMaxTotalDays: leaveType.eventMaxTotalDays,
       })
       .from(leaveType)
       .where(eq(leaveType.id, p.leaveTypeId))
@@ -4398,7 +4615,14 @@ export async function previewLeaveDeduction(
     // Balance Deduction Source (cdf9ca48): EL only decomposes while it has NO configured source — the same
     // condition requestLeave branches on, so the preview never promises a split the submission will not make.
     const isEmergencySplit = leaveTypeIs(lt, 'emergency') && lt.balanceSourceTypeId == null;
-    const balanceAvailable = await leaveBalance(tx, p.employmentId, lt?.balanceSourceTypeId ?? p.leaveTypeId);
+    // 2e1666ba Part 3 — an event-cycle type has no ledger grant; the quota left for the event is its balance.
+    const previewEventConfig = eventQuotaConfig(lt);
+    const previewEventDate = p.eventDate && /^\d{4}-\d{2}-\d{2}$/.test(p.eventDate) ? p.eventDate : null;
+    const eventQuota = previewEventConfig
+      ? await readEventQuotaTx(tx, { employmentId: p.employmentId, leaveTypeId: p.leaveTypeId, eventDate: previewEventDate }, previewEventConfig)
+      : undefined;
+    const previewAvailable = (): Promise<number> => eventQuota ? Promise.resolve(eventQuota.available) : availableLeaveBalance(tx, p.employmentId, p.leaveTypeId);
+    const balanceAvailable = eventQuota ? eventQuota.available : await leaveBalance(tx, p.employmentId, lt?.balanceSourceTypeId ?? p.leaveTypeId);
 
     let days = 0;
     let hasHalfScheduleDate = false;
@@ -4445,7 +4669,7 @@ export async function previewLeaveDeduction(
     // type, so no extra query on any other type.
     const unpaidDays =
       lt?.allowUnpaidLeave === true
-        ? round2(Math.max(0, days - Math.max(0, await availableLeaveBalance(tx, p.employmentId, p.leaveTypeId))))
+        ? round2(Math.max(0, days - Math.max(0, await previewAvailable())))
         : 0;
 
     // ── Override Leave Application (56910869): what the employee is about to be asked ────────────────
@@ -4504,7 +4728,7 @@ export async function previewLeaveDeduction(
       }
       const balanceRule = resolveLeaveOverrideRule(rules, 'insufficient_balance');
       if (balanceRule) {
-        const available = await availableLeaveBalance(tx, p.employmentId, p.leaveTypeId);
+        const available = await previewAvailable();
         const shortfall = round2(Math.max(0, days - Math.max(0, available)));
         if (shortfall > 0) {
           overrides.push({
@@ -4521,7 +4745,7 @@ export async function previewLeaveDeduction(
     }
 
     const availableBalance = p.includeAvailableBalance
-      ? await availableLeaveBalance(tx, p.employmentId, p.leaveTypeId)
+      ? await previewAvailable()
       : undefined;
     const holidayWarnings = p.includeHolidayWarnings
       ? lt?.counting === 'working_days'
@@ -4543,6 +4767,7 @@ export async function previewLeaveDeduction(
         ? { availableBalance, availableAfter: round2(availableBalance - (days - unpaidDays)) }
         : {}),
       ...(holidayWarnings !== undefined ? { holidayWarnings } : {}),
+      ...(eventQuota ? { eventQuota } : {}),
     };
   };
   return existingTx ? perform(existingTx) : withTenant(ctx, perform);
@@ -5810,7 +6035,7 @@ export async function resolveSubjectHead(
 // unpaidDays (a7fab30b) is widened in for the same reason: at runtime every caller passes the full
 // leave_request row, so it is always present; the type just exposes it. Optional so a hand-built test row
 // (or a caller predating the column) still type-checks as fully paid.
-type DecidableLeave = { id: string; employmentId: string; leaveTypeId: string; days: string; startDate: string; endDate: string; unpaidDays?: string | null };
+type DecidableLeave = { id: string; employmentId: string; leaveTypeId: string; days: string; startDate: string; endDate: string; unpaidDays?: string | null; eventDate?: string | null };
 
 /** Final approval: balance gate + ledger debit + status flip + event. daysOverride (ADR-0068 §4E) lets the
  *  per-date finalization debit only the sum of APPROVED dates instead of the whole request span; it defaults
@@ -5857,6 +6082,12 @@ async function finalizeLeaveApproval(
       // the switch alone, is what unlocks it.
       allowNegativeBalance: leaveType.allowNegativeBalance,
       maxNegativeBalance: leaveType.maxNegativeBalance,
+      // 2e1666ba Part 3 — the Event / Lifetime Quota, re-checked and credited below.
+      name: leaveType.name,
+      yearCycleOverride: leaveType.yearCycleOverride,
+      eventDaysPerEvent: leaveType.eventDaysPerEvent,
+      eventMaxEvents: leaveType.eventMaxEvents,
+      eventMaxTotalDays: leaveType.eventMaxTotalDays,
     })
     .from(leaveType)
     .where(eq(leaveType.id, req.leaveTypeId))
@@ -5901,10 +6132,38 @@ async function finalizeLeaveApproval(
   //
   // The floor is enforced against the SAME balance this gate reads (the resolved balance source), so the
   // submit-time check and this one can never be talking about different ledgers.
+  // 2e1666ba Part 3 — EVENT / LIFETIME QUOTA. Re-checked here for the reason every limit below is (a second
+  // application for the same event, approved first, or a quota HR lowered since submission), with THIS request
+  // excluded so the pending row it is counts once. The type has no ledger grant, so the approval credits exactly
+  // the days it is about to debit (EVENT_QUOTA_REASON, keyed to the event date so a cancellation of any request for
+  // that event, a part-cancelled segment included, releases that event's credit and no other): the ledger records the leave as taken and never shows the type below zero. A request
+  // filed before its type moved to the event cycle names no event and is decided on its ledger as before.
+  const eventConfig = eventQuotaConfig(lt);
+  const eventDate = eventConfig
+    ? (req.eventDate !== undefined ? req.eventDate
+      : (await tx.select({ eventDate: leaveRequest.eventDate }).from(leaveRequest).where(eq(leaveRequest.id, req.id)).limit(1))[0]?.eventDate ?? null)
+    : null;
+  let eventCredit = 0;
+  if (eventConfig && eventDate != null && balanceTypeId === req.leaveTypeId) {
+    const quota = await readEventQuotaTx(tx, { employmentId: req.employmentId, leaveTypeId: req.leaveTypeId, eventDate, excludeRequestId: req.id }, eventConfig);
+    assertEventQuotaCovers(lt?.name ?? 'This leave', quota, need);
+    if (need > 0) {
+      await tx.insert(leaveLedger).values({
+        tenantId: ctx.tenantId,
+        employmentId: req.employmentId,
+        leaveTypeId: req.leaveTypeId,
+        entryType: 'adjustment',
+        days: need.toFixed(2),
+        reason: eventQuotaReason(eventDate),
+        effectiveOn: req.startDate,
+      });
+      eventCredit = need;
+    }
+  }
   const negativeFloor = lt?.allowNegativeBalance === true ? Number(lt.maxNegativeBalance ?? Number.NaN) : Number.NaN;
   const negativeAllowed = Number.isFinite(negativeFloor) && negativeFloor > 0;
   if (negativeAllowed) {
-    if (round2(balance - need) < -negativeFloor) {
+    if (round2(balance + eventCredit - need) < -negativeFloor) {
       throw new NegativeLeaveBalanceLimitExceededError({
         leaveTypeName: lt?.code ?? 'leave',
         maxNegativeBalance: negativeFloor,
@@ -5912,7 +6171,7 @@ async function finalizeLeaveApproval(
         requestedDays: need,
       });
     }
-  } else if (balance - need < 0) {
+  } else if (balance + eventCredit - need < 0) {
     throw new InsufficientLeaveBalanceError();
   }
   // Combined Leave Type Limit (R44 4c48fd1f, Stage 2): re-check the shared pool at approval time (a second
@@ -7735,6 +7994,8 @@ async function applyLeaveCancellationApprovalTx(
           survivingChildren: req.survivingChildren,
           confinementDate: req.confinementDate,
           allowanceEligible: req.allowanceEligible,
+          // 2e1666ba Part 3 — a kept segment still belongs to the event, so the quota keeps counting it.
+          eventDate: req.eventDate,
           unpaidDays: req.unpaidDays,
           entitlementYear: req.entitlementYear,
           submittedOn: req.submittedOn,
@@ -7867,6 +8128,8 @@ async function applyLeaveCancellationApprovalTx(
   // balance is backed credit by credit in toil_accrual, and a ledger-only restore is exactly the ghost credit
   // the old flat refusal existed to prevent. Reverse FIFO; refuses (rolling this whole approval back, so the
   // leave stays approved) when a credit has expired since it was used, naming it.
+  // 2e1666ba Part 3 — the days given back to the ledger take the approval's event-quota credit with them.
+  await releaseEventQuotaCreditTx(tx, ctx, req, restoredDays);
   if (leaveTypeIs(decLt, 'replacement') && restoredDays > 0) {
     try {
       await restoreReplacementLeaveTx(tx, ctx, {
@@ -8013,6 +8276,8 @@ export async function adminCancelLeave(
         effectiveOn: req.startDate, // same cycle/carry window as the original debit
       });
     }
+    // 2e1666ba Part 3 — and the approval's event-quota credit goes with the days (no-op for any other leave).
+    await releaseEventQuotaCreditTx(tx, ctx, req, restoredDays);
 
     // 1b) 3fb1a611 — …and give the CREDIT back to the register, for Replacement Leave. Refuses, naming the credit
     //     and its expiry date, where a credit expired since the leave used it; the refusal rolls this whole
@@ -8167,6 +8432,8 @@ type LeaveEditInput = {
   fromTime?: string;
   toTime?: string;
   today?: string;
+  /** 2e1666ba Part 3 — the event date of an Event / Lifetime Quota application. Absent ⇒ the request keeps its own. */
+  eventDate?: string;
 };
 
 /** Caller-owned transaction used by the Assistant's reviewed action. */
@@ -8246,6 +8513,11 @@ async function editLeaveRequestInTransaction(
         // type, the dates, or the duration, any of which moves the boundary — carrying the old split forward
         // would leave the request claiming unpaid days it no longer has (or paying for days it cannot cover).
         allowUnpaidLeave: leaveType.allowUnpaidLeave,
+        // 2e1666ba Part 3 — an edit is measured against the Event / Lifetime Quota exactly as a submission is.
+        yearCycleOverride: leaveType.yearCycleOverride,
+        eventDaysPerEvent: leaveType.eventDaysPerEvent,
+        eventMaxEvents: leaveType.eventMaxEvents,
+        eventMaxTotalDays: leaveType.eventMaxTotalDays,
       })
       .from(leaveType)
       .where(eq(leaveType.id, p.leaveTypeId))
@@ -8427,9 +8699,16 @@ async function editLeaveRequestInTransaction(
     // uncovered part instead, against the resolved balance source (cdf9ca48) and excluding this request's own
     // reservation. Recomputed rather than carried, since the edit may have changed the days or the type.
     let unpaidDays = 0;
+    // 2e1666ba Part 3 — an Event / Lifetime Quota type: the quota left for this event, this request excluded.
+    const editEventConfig = eventQuotaConfig(lt);
+    const editEventQuota = editEventConfig
+      ? await readEventQuotaTx(tx, { employmentId: req.employmentId, leaveTypeId: p.leaveTypeId, eventDate: requireEventDate(lt.name, p.eventDate ?? req.eventDate), excludeRequestId: req.id }, editEventConfig)
+      : null;
     if (lt.allowUnpaidLeave === true) {
-      const available = await availableLeaveBalance(tx, req.employmentId, p.leaveTypeId, req.id);
+      const available = editEventQuota ? editEventQuota.available : await availableLeaveBalance(tx, req.employmentId, p.leaveTypeId, req.id);
       unpaidDays = round2(Math.max(0, days - Math.max(0, available)));
+    } else if (editEventQuota) {
+      assertEventQuotaCovers(lt.name, editEventQuota, days);
     } else if (lt.allowNegativeBalance === false) {
       const available = await availableLeaveBalance(tx, req.employmentId, p.leaveTypeId, req.id);
       if (round2(available - days) < 0) throw new InsufficientLeaveBalanceOnSubmitError();
@@ -8485,6 +8764,8 @@ async function editLeaveRequestInTransaction(
         // that moves the request onto a type without the setting, or back inside the balance, CLEARS a stale
         // unpaid portion rather than leaving it to be honoured at approval.
         unpaidDays: unpaidDays ? unpaidDays.toFixed(2) : null,
+        // 2e1666ba Part 3 — the event the quota was measured for; NULL once the request is on any other type.
+        eventDate: editEventQuota ? editEventQuota.eventDate : null,
         // d2736b4c — the CC people follow the re-resolved routing, exactly as the steps below do.
         approvalCc,
       })
@@ -8598,6 +8879,8 @@ export async function cancelOwnLeaveTx(
         effectiveOn: req.startDate,
       });
     }
+    // 2e1666ba Part 3 — and the approval's event-quota credit goes with the days (no-op for any other leave).
+    await releaseEventQuotaCreditTx(tx, ctx, req, restoredDays);
 
     await tx.update(leaveRequest).set({ status: 'cancelled' }).where(eq(leaveRequest.id, req.id));
 
@@ -8928,6 +9211,14 @@ export const leaveTypeRuleColumns = {
   // does not would make every reproject post a permanent oscillating delta against a ledger written under
   // a rule the kernel cannot see.
   roundingBands: leaveType.roundingBands,
+  // a76bbe93 (migration 9640): the Entitlement rounding trio (845903a3, 0475). It was kept OUT of this map
+  // while it only shaped a displayed figure. It now rounds the days credited for leave given up front, so it
+  // belongs here for the reason the header gives: the hire grant, the year-open and the projection kernel
+  // must read the identical rule or every reproject posts a permanent oscillating delta. See
+  // `creditRoundingFor` for which rule rounds which figure.
+  entitlementRoundingMethod: leaveType.entitlementRoundingMethod,
+  entitlementRoundingThreshold: leaveType.entitlementRoundingThreshold,
+  entitlementRoundingBands: leaveType.entitlementRoundingBands,
   maxBalanceDays: leaveType.maxBalanceDays,
 } as const;
 
@@ -9238,6 +9529,8 @@ export async function openLeaveYear(
     // the wizard can only ever ask for LESS than the unscoped run. Empty ⇒ every type this sweep grants.
     const types = allTypes.filter(
       (t) =>
+        // 2e1666ba Part 3 — an Event / Lifetime Quota type has no leave year to open: its days come per event.
+        t.yearCycleOverride !== EVENT_CYCLE_OVERRIDE &&
         (standing.has(t.code) || configuredIds.has(t.id)) &&
         (scopeTypeIds.length === 0 || scopeTypeIds.includes(t.id)),
     );
@@ -9521,7 +9814,9 @@ export async function openLeaveYear(
         // / the recalc kernel's projection) so the ledger and the kernel can never disagree. The carry-in
         // (`rawCarry`) is deliberately NOT rounded — a fractional carry-over plus a whole-day grant still
         // yields a fractional balance; rounding shapes the ENTITLEMENT, not every balance.
-        const grantRoundedRaw = applyRounding(days, pol?.roundingMethod, pol?.roundingThreshold, pol?.roundingBands);
+        // a76bbe93 — an up-front grant, so its rule is the type's Entitlement rounding (`creditRoundingFor`).
+        const grantRounding = creditRoundingFor(pol);
+        const grantRoundedRaw = applyRounding(days, grantRounding.method, grantRounding.threshold, grantRounding.bands);
         // bc36c768 — THE NOT-CONFIGURED GATE HERE IS A ZEROED GRANT, NOT A `continue`, and the distinction
         // is the whole reason this gate reads differently from the other four.
         //
@@ -9646,9 +9941,90 @@ function logRow(
  *  different changes and only the first was asked for. Deleting the recognition here would collapse a
  *  stored 'earned_quarterly' onto the LUMP path, i.e. hand its holders a full year up front — the exact
  *  silent-downgrade class eee43966 already cost this codebase once. */
-export const EARNED_METHODS = ['earned_monthly', 'earned_quarterly', 'earned_daily'] as const;
+export const EARNED_METHODS = ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly'] as const;
 export function isEarnedMethod(m: unknown): m is (typeof EARNED_METHODS)[number] {
-  return m === 'earned_monthly' || m === 'earned_quarterly' || m === 'earned_daily';
+  return m === 'earned_monthly' || m === 'earned_quarterly' || m === 'earned_daily' || m === 'earned_yearly';
+}
+
+/**
+ * a76bbe93 (migration 9640, ADR 2026-12-16-leave-entitlement-rounding-one-setting) — WHICH ROUNDING RULE OWNS A
+ * CREDITED FIGURE. One answer per figure, decided by the resolved earning method and nothing else:
+ *
+ *   - an EARNED (accrual) method → `leave_type.rounding_*`, the Earned to Date rule. It rounds the accrual
+ *     cumulative, the projection kernel's earned branch and the Earned to Date figure shown for that type.
+ *   - every other method (leave given up front) → `leave_type.entitlement_rounding_*`. It rounds the hire grant,
+ *     the year-open grant, the projection kernel's up-front branches and the Earned to Date figure shown for
+ *     that type. The displayed Entitlement (`displayEntitlementFor`) reads the same columns, as it always has.
+ *
+ * Before a76bbe93 every credited figure read `rounding_*`. Migration 9640 copied `rounding_*` into the
+ * entitlement columns of every up-front type that had no Entitlement rounding, and refuses to apply while a
+ * live up-front type stores two different rules, so this switch moves no figure on the day it ships.
+ *
+ * Every caller that rounds a credited or credited-derived figure asks here; a second spelling of the split is
+ * how the grant engines and the kernel would come to disagree by a day.
+ */
+export function creditRoundingFor(pol: ResolvedPolicy | null | undefined): {
+  method: LeaveRoundingMethod | undefined;
+  threshold: number | null | undefined;
+  bands: RoundingBand[] | null | undefined;
+} {
+  if (pol == null) return { method: undefined, threshold: undefined, bands: undefined };
+  return isEarnedMethod(pol.method)
+    ? { method: pol.roundingMethod, threshold: pol.roundingThreshold, bands: pol.roundingBands }
+    : { method: pol.entitlementRoundingMethod, threshold: pol.entitlementRoundingThreshold, bands: pol.entitlementRoundingBands };
+}
+
+/**
+ * 2e1666ba Part 2 — YEARLY ACCRUAL: "the year's entitlement is credited once the employee completes each full
+ * year of service, on their joining anniversary. Nothing is credited before the first anniversary."
+ *
+ * It is an earned method like Monthly and Daily Accrual in every respect but its arithmetic: Annual Leave only
+ * (`isEarnedAccrualType`), skipped by the year-open and the hire grant, credited by Run Earned Accrual, projected
+ * by the recalc kernel, and shaped by the same rounding, carry-forward and Maximum Balance rules — because all of
+ * those ask `isEarnedMethod`, and the arithmetic lives in the one shared kernel, `earnedToDateFor`.
+ *
+ * ⚠️ IT IS NOT SUBJECT TO THE ANNIVERSARY-TO-CALENDAR FIRST-YEAR GRANT. For Monthly and Daily Accrual an a2c
+ * hire year is granted its part-year share up front (d58bfa3f). That grant is exactly what Yearly Accrual says
+ * must not happen ("nothing before the first anniversary"), so both granting paths ask `a2cFirstYearGrantApplies`,
+ * which declines it for this method only; every other method keeps the a2c first year unchanged.
+ */
+export const YEARLY_ACCRUAL_METHOD = 'earned_yearly';
+
+/** Anniversary to Calendar's up-front first-year grant, for a resolved method: every method except Yearly Accrual
+ *  (see `YEARLY_ACCRUAL_METHOD`). The two kernels that decide between the a2c grant and the earned arithmetic —
+ *  `accrueEarnedLeave` and `projectExpectedEntitlement` — both ask this, so they cannot disagree. */
+export function a2cFirstYearGrantApplies(
+  override: string | null | undefined,
+  typeCode: string,
+  hiredOn: string,
+  asOf: string,
+  method: string | null | undefined,
+): boolean {
+  return method !== YEARLY_ACCRUAL_METHOD && isA2cFirstYear(override, typeCode, hiredOn, asOf);
+}
+
+/**
+ * 2e1666ba — THE DATE SERVICE YEAR `year − hire year` IS COMPLETED: the joining anniversary in `year`. A 29 February
+ * joiner's anniversary in an ordinary year is 28 February, so a year is never skipped (the same clamp
+ * `effectiveAccrualDay` applies to a credit day). Pure date-only arithmetic, no instant, no timezone.
+ */
+export function joiningAnniversary(hiredOn: string, year: number): string {
+  const mm = hiredOn.slice(5, 7);
+  const lastDay = new Date(Date.UTC(year, Number(mm), 0)).getUTCDate();
+  const day = Math.min(Number(hiredOn.slice(8, 10)), lastDay);
+  return `${String(year).padStart(4, '0')}-${mm}-${String(day).padStart(2, '0')}`;
+}
+
+/** 2e1666ba — how many full years of service were completed on a day inside [from, asOf], both ends included.
+ *  The hire date itself completes nothing; the first anniversary completes year one. */
+export function completedServiceYearsBetween(hiredOn: string, from: string, asOf: string): number {
+  if (asOf < from) return 0;
+  let n = 0;
+  for (let y = Math.max(Number(hiredOn.slice(0, 4)) + 1, Number(from.slice(0, 4))); y <= Number(asOf.slice(0, 4)); y += 1) {
+    const anniversary = joiningAnniversary(hiredOn, y);
+    if (anniversary >= from && anniversary <= asOf) n += 1;
+  }
+  return n;
 }
 
 /**
@@ -9808,7 +10184,8 @@ export function earnedAccrualStart(p: {
   leaveCycle: string | null | undefined;
 }): string {
   if (p.leaveCycle === 'anniversary' || p.hiredOn <= p.cycleStart) return p.cycleStart;
-  return p.method === 'earned_daily' ? p.hiredOn : `${p.hiredOn.slice(0, 7)}-01`;
+  // 2e1666ba — Yearly Accrual counts service from the hire date itself, as Daily Accrual does.
+  return p.method === 'earned_daily' || p.method === YEARLY_ACCRUAL_METHOD ? p.hiredOn : `${p.hiredOn.slice(0, 7)}-01`;
 }
 
 /**
@@ -9877,6 +10254,15 @@ export function earnedToDateFor(p: {
     return round2(Math.min((annualDays / leaveYearDays) * elapsed, annualDays));
   }
 
+  // 2e1666ba Part 2 — earned_yearly: the year's entitlement for every full year of service completed inside
+  // this cycle, i.e. whose joining anniversary falls between the cycle start and `asOf`. A leave cycle is one
+  // year long, so that is at most one anniversary, and the cap keeps it to one year's entitlement whatever the
+  // window. Nothing before the first anniversary: the hire date completes no year.
+  if (method === YEARLY_ACCRUAL_METHOD) {
+    const completed = completedServiceYearsBetween(hiredOn, cycleStart, asOf);
+    return round2(Math.min(annualDays * completed, annualDays));
+  }
+
   const totalPeriods = method === 'earned_quarterly' ? 4 : 12;
   const accrualStart = earnedAccrualStart({ method, cycleStart, hiredOn, leaveCycle });
   let periods = accrualPeriods(accrualStart, asOf, method);
@@ -9895,7 +10281,7 @@ export function earnedToDateFor(p: {
  *  went live with f3a64d90 — its leave YEAR is the calendar year (see resolveLeaveYearCycle), and the ONLY
  *  novel behaviour is the HIRE-year ANNUAL up-front part-year entitlement (a2cFirstYearEntitledToDate).
  *  Migration 0310 widened the DB CHECK to match this set (defence-in-depth). */
-export const LEAVE_YEAR_CYCLE_OVERRIDES = ['a2a', 'c2c', 'a2c'] as const;
+export const LEAVE_YEAR_CYCLE_OVERRIDES = ['a2a', 'c2c', 'a2c', EVENT_CYCLE_OVERRIDE] as const;
 export type LeaveYearCycleOverride = (typeof LEAVE_YEAR_CYCLE_OVERRIDES)[number];
 
 /** Anniversary to Calendar (feedback f3a64d90): the raw stored override string. Deliberately NOT a third
@@ -9983,10 +10369,13 @@ export function a2cFirstYearEntitledToDate(
  * joined part way through the leave year, then rounded by the leave type's own ENTITLEMENT rounding rule.
  *
  * PURE, AND DISPLAY-ONLY BY CONSTRUCTION. It returns a figure and the working behind it. It writes
- * nothing, it is not consulted by any granting engine or by the projection kernel, and its rounding
- * configuration is deliberately absent from `leaveTypeRuleColumns` — a rule the grant engine reads and
- * the kernel does not is the permanent oscillating delta that map exists to prevent. The reporter's
+ * nothing and it is not consulted by any granting engine or by the projection kernel. The reporter's
  * requirement is the same statement from the other side: EARNED TO DATE MUST NOT CHANGE.
+ *
+ * a76bbe93 — UNCHANGED BY THAT ITEM, but its rounding columns are no longer display-only. The Entitlement
+ * rounding trio now also rounds the days credited for leave given up front, so it rides
+ * `leaveTypeRuleColumns` (`creditRoundingFor` decides which rule rounds which figure). This function still
+ * reads exactly the same three columns, and an earned type's accrual still never reads them.
  *
  * THE ARITHMETIC IS `a2cFirstYearEntitledToDate`, NOT A COPY OF IT. That helper already computes
  * min((entitled / 365) x days-from-hire-to-31-Dec-inclusive, entitled) — the reporter's formula to the
@@ -10031,6 +10420,10 @@ export function displayEntitlementFor(p: {
   asOf: string;
   serviceEnd?: string | null;
   rounding?: { method?: string | null; threshold?: string | number | null; bands?: unknown } | null;
+  /** 2e1666ba Part 2 — the type's RESOLVED earning method. Yearly Accrual credits a whole year's entitlement
+   *  on each joining anniversary and never a part-year share, so its column is never prorated. Absent ⇒
+   *  every other method, unchanged. */
+  method?: string | null;
 }): DisplayEntitlement {
   const annual = round2(p.annualEntitlementDays);
   const flat: DisplayEntitlement = {
@@ -10047,6 +10440,7 @@ export function displayEntitlementFor(p: {
   // statutory floor, which is the same reason isA2cFirstYear carries an annual-only guard of its own.
   if (!isEarnedAccrualType(p.type)) return flat;
   if (annual <= 0) return flat;
+  if (p.method === YEARLY_ACCRUAL_METHOD) return flat;
   // Joined before this leave year opened ⇒ the whole year's allowance, untouched and unrounded.
   if (!(p.hiredOn > p.cycleStart)) return flat;
 
@@ -10093,11 +10487,12 @@ export function displayEntitlementFor(p: {
  * 11.18 on the ledger for the rest of the cycle, and every ledger-derived screen prints it. That is the
  * production shape the reporter is looking at, and it can only be answered at the display layer.
  *
- * THE RULE IS THE ACCRUAL ROUNDING RULE, not the entitlement one. `displayEntitlementFor` above rounds the
- * prorated ENTITLEMENT with `leave_type.entitlement_rounding_*`; this figure is what the accrual engines
- * credited, so it is shaped by `leave_type.rounding_*` — the same three columns `applyRounding` is handed
- * at every engine call site, resolved once by `applyLeaveTypeRules`. Two figures, two configured rules,
- * neither borrowing the other's.
+ * THE RULE IS THE ONE THAT ROUNDED THE CREDIT. This figure is what the granting engines credited, so it is
+ * shaped by the rule those engines used, resolved once by `applyLeaveTypeRules` and picked by
+ * `creditRoundingFor` (a76bbe93): `leave_type.rounding_*` for an earned (accrual) method, and
+ * `leave_type.entitlement_rounding_*` for leave given up front. The caller (core/read.ts) passes that pick;
+ * this function only applies it. Before a76bbe93 every type passed `rounding_*`; migration 9640 made the
+ * up-front types' two rules identical before the pick changed, so no figure moved.
  *
  * NO `round2` WRAPPER, DELIBERATELY. Every branch of `applyRounding` that MOVES a value already returns
  * 2dp; the branches that do not move it return the value untouched. The input here is the r2-accumulated
@@ -10964,7 +11359,9 @@ export async function accrueEarnedLeave(
         // Year two onward is untouched: `isA2cFirstYear` is false once the hire year ends, and an a2c type
         // is an ordinary calendar type from then on.
         const a2cType = earnedTypes.find((t) => t.id === typeId);
-        let earnedToDate = isA2cFirstYear(a2cType?.yearCycleOverride, a2cType?.code ?? '', e.hiredOn, p.asOf)
+        // 2e1666ba: Yearly Accrual declines the a2c up-front first year (`a2cFirstYearGrantApplies`) — the same
+        // predicate the projection kernel asks, so the engine and the kernel still agree to the day.
+        let earnedToDate = a2cFirstYearGrantApplies(a2cType?.yearCycleOverride, a2cType?.code ?? '', e.hiredOn, p.asOf, pol!.method)
           ? a2cFirstYearEntitledToDate(e.hiredOn, p.asOf, entitlement, e.terminatedOn ?? null)
           : earnedToDateFor({
               method: pol!.method,
@@ -10982,6 +11379,8 @@ export async function accrueEarnedLeave(
         // guard never posts a NEGATIVE top-up, switching to 'down' mid-cycle cannot claw back what is
         // already credited — only forward periods accrue less (the forward-only contract; the save-time
         // recalc kernel deliberately does not reproject on a rounding-only edit either).
+        // a76bbe93 — unchanged: only earned methods reach this line, and their rule is the Earned to Date one
+        // (`rounding_*`), which is what `creditRoundingFor` answers for them.
         earnedToDate = applyRounding(earnedToDate, pol!.roundingMethod, pol!.roundingThreshold, pol!.roundingBands);
         // Feedback 9d8cf621 — Maximum Balance Days: cap the cumulative earned so retainedCarry + earned
         // never exceeds the cap (i.e. the running balance stays ≤ cap across the cycle). null ⇒ no cap.
@@ -11230,7 +11629,8 @@ export function projectExpectedEntitlement(
   // Anniversary to Calendar (f3a64d90): the first-year window is the CALENDAR year, whatever the resolved
   // policy method says — a2c resolves to 'calendar' so cycleStartEarned already equals yearStart, but
   // stating it here keeps the invariant explicit rather than incidental.
-  const a2cFirstYear = isA2cFirstYear(yearCycleOverride, typeCode, emp.hiredOn, asOf);
+  // 2e1666ba: Yearly Accrual declines the a2c up-front first year — the same predicate accrueEarnedLeave asks.
+  const a2cFirstYear = a2cFirstYearGrantApplies(yearCycleOverride, typeCode, emp.hiredOn, asOf, resolved.pol?.method);
   const windowStart = !a2cFirstYear && earnedMethod ? cycleStartEarned : yearStart;
 
   // ⚠️ ONE-COMPOSITION INVARIANT — identical to openLeaveYear / the hire grant / accrueEarnedLeave: the
@@ -11316,7 +11716,11 @@ export function projectExpectedEntitlement(
   // joiner pro-ration, full grant). REQUIRED for ledger agreement: without it, any reproject triggered by
   // an unrelated days/method change would compare a raw projection against a rounded ledger and post a
   // permanent oscillating delta. `pol` null (floor-only / scheme-only) ⇒ no method ⇒ pass-through.
-  expected = applyRounding(expected, pol?.roundingMethod, pol?.roundingThreshold, pol?.roundingBands);
+  // a76bbe93 — the rule is the one the engine that CREDITED this figure used: the Earned to Date rule
+  // (`rounding_*`) for an earned method, the Entitlement rounding for leave given up front
+  // (`creditRoundingFor`), so the kernel and the three granting engines still agree to the day.
+  const projectedRounding = creditRoundingFor(pol);
+  expected = applyRounding(expected, projectedRounding.method, projectedRounding.threshold, projectedRounding.bands);
   // Feedback 9d8cf621 mirrored into the kernel (ae5b84d5): the winning band's Maximum Balance cap bounds
   // what the granting engines will ever materialize this cycle (applyMaxBalance at year-open/hire; the
   // earned room-cap in accrueEarnedLeave), so the projection must not exceed it either — on BOTH the
@@ -11859,6 +12263,8 @@ export async function reprojectEntitlementForEmployment(
       // here makes all three engines agree: a STRANDED method posts nothing until HR changes it, and Leave
       // Balance Health names it (earned_method_not_annual_leave).
       if (isEarnedMethod(type.accrualMethod) && !isEarnedAccrualType(type)) continue;
+      // 2e1666ba Part 3 — an Event / Lifetime Quota type is never granted by year, so there is nothing to re-project.
+      if (type.yearCycleOverride === EVENT_CYCLE_OVERRIDE) continue;
       // Leave Year Type override (e1a51aea): the kernel receives the EFFECTIVE cycle for this type — a
       // per-type 'a2a'/'c2c' override wins; null falls back to the company cycle (byte-identical).
       const projected = projectExpectedEntitlement(

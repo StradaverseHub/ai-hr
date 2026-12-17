@@ -176,9 +176,12 @@ describe('845903a3 · it is display-only, which is the promise that must not bre
   /**
    * The reporter forbade any change to Earned to Date twice, in their own words. The structural proof is
    * that this function is PURE: it takes figures and returns figures. It has no transaction, no context
-   * and no database handle, so there is no code path by which it could write a ledger row — and the
-   * entitlement rounding columns are deliberately outside `leaveTypeRuleColumns`, the map the granting
-   * engines and the projection kernel read.
+   * and no database handle, so there is no code path by which it could write a ledger row.
+   *
+   * a76bbe93 — the entitlement rounding columns are no longer outside `leaveTypeRuleColumns`: they now also
+   * round the days CREDITED for leave given up front (test/a76bbe93-entitlement-rounding-one-setting-db.test.ts
+   * pins that no figure moved). An earned (accrual) type's Earned to Date still never reads them, and this
+   * function is still pure and still the only reader of the displayed Entitlement.
    */
   it('returns the same answer however many times it is asked', () => {
     const args = { ...base, type: AL, hiredOn: '2026-03-15', rounding: ROUND_DOWN } as const;

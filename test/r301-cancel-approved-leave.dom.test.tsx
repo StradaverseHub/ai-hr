@@ -13,7 +13,12 @@
  *   · a record with a cancellation waiting reads "Pending Cancellation" on its card, and its panel shows the
  *     levels — requested, level 1 approved, level 2 waiting, cancelled — without repeating the pill.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+// 3ac01b97 — the tab's save bar redraws the page below the frame after a save (lib/action-navigation.ts).
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn() }),
+}));
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -22,13 +27,13 @@ import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 import ta from '../messages/ta.json';
 import th from '../messages/th.json';
-import vi from '../messages/vi.json';
+import viCatalogue from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
 import { LeaveTypeTabs, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
 import { LeaveHistoryCards, type LeaveHistoryEntry } from '../components/leave/leave-history-cards';
 
-const CATALOGUES = { en, ms, ta, th, vi, zh } as const;
+const CATALOGUES = { en, ms, ta, th, vi: viCatalogue, zh } as const;
 type Locale = keyof typeof CATALOGUES;
 const LOCALES = Object.keys(CATALOGUES) as Locale[];
 const adminLeave = (loc: Locale) =>
@@ -119,6 +124,7 @@ function mountTabs(loc: Locale, data: LeaveTypeTabsData) {
         archiveTypeAction={noop}
         deleteTypeAction={noop}
         setTypeRulesAction={noop}
+        saveTabAction={async () => ({ ok: true as const, saved: 0 })}
       />
     </NextIntlClientProvider>,
   );

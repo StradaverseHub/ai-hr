@@ -20,12 +20,17 @@ const preview=(text:string)=>previewMovementImport(adminCtx(b),{companyId:b.comp
 const commit=(csv:string,value:MovementImportPreview)=>commitMovementImport(adminCtx(b),{companyId:b.companyId,csv,selection:value.selection,inputHash:value.inputHash,fingerprints:Object.fromEntries(value.employees.filter(row=>row.fingerprint).map(row=>[row.employeeCode,row.fingerprint!])),acknowledgeExcluded:true});
 beforeAll(migrateTestDb);beforeEach(async()=>{await resetDb();b=await seedBase();});afterAll(closeAll);
 describe('Movement Direct Superior uses the canonical dated edge',()=>{
- it('refuses an unchanged manager without changing edge identity, dates or reporting events',async()=>{
+ // Board ba3d0460 — an unchanged manager is no longer refused: Check file shows the row as a record only, and the
+ // commit saves that line alone, without changing edge identity, dates or reporting events.
+ it('records an unchanged manager as a record only without changing edge identity, dates or reporting events',async()=>{
   const employee=await hire('NOP001'),manager=await hire('NOP002'),ctx=adminCtx(b);
   await setReportingLine(ctx,{subordinateEmploymentId:employee.employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:dateOffset(-10)});
   const before=await lines(employee.employmentId),audit=await events(employee.employmentId),text=file('NOP001','NOP002');
-  const value=await preview(text);expect(value.valid).toBe(0);expect(value.employees[0].rows[0].status).toBe('invalid');
-  expect((await commit(text,value)).imported).toBe(0);expect(await lines(employee.employmentId)).toEqual(before);expect(await events(employee.employmentId)).toEqual(audit);
+  const value=await preview(text);expect(value.valid).toBe(1);expect(value.employees[0].rows[0].warnings).toContain('movement_record_only');
+  expect((await commit(text,value)).imported).toBe(1);expect(await lines(employee.employmentId)).toEqual(before);expect(await events(employee.employmentId)).toEqual(audit);
+  expect((await movementHistory(ctx,employee.employmentId)).find(row=>row.kind==='reportingLineChange')).toMatchObject({recordOnly:true,status:'applied'});
+  // The same file again is refused rather than adding a second identical line.
+  expect((await preview(text)).valid).toBe(0);
  });
  it('changes a genuine manager via the canonical owner exactly once; a fresh retry is a no-op refusal',async()=>{
   const employee=await hire('NOP011'),first=await hire('NOP012'),second=await hire('NOP013'),ctx=adminCtx(b);
@@ -38,7 +43,9 @@ describe('Movement Direct Superior uses the canonical dated edge',()=>{
   const employee=await hire('NOP021'),first=await hire('NOP022'),future=await hire('NOP023'),ctx=adminCtx(b);
   await setReportingLine(ctx,{subordinateEmploymentId:employee.employmentId,managerEmploymentId:first.employmentId,lineType:'administrative',validFrom:dateOffset(-10)});
   await createMovementEvent(ctx,{employmentId:employee.employmentId,kind:'reportingLineChange',managerEmploymentId:future.employmentId,effectiveDate:dateOffset(10)});
-  const before=await lines(employee.employmentId),audit=await events(employee.employmentId);expect((await preview(file('NOP021','NOP022'))).valid).toBe(0);
+  // Board ba3d0460 — today's unchanged manager is checked as a record only (rolled back by the preview), never a change.
+  const before=await lines(employee.employmentId),audit=await events(employee.employmentId),unchanged=await preview(file('NOP021','NOP022'));
+  expect(unchanged.valid).toBe(1);expect(unchanged.employees[0].rows[0].warnings).toContain('movement_record_only');
   const pending=(await movementHistory(ctx,employee.employmentId)).filter(row=>row.status==='pending');expect(pending).toEqual([expect.objectContaining({kind:'reportingLineChange',effectiveDate:dateOffset(10),status:'pending'})]);
   const intents=await owner.db.select().from(s.domainEvent).where(and(eq(s.domainEvent.subjectEmploymentId,employee.employmentId),eq(s.domainEvent.eventType,'employment.movement.scheduled'))).orderBy(s.domainEvent.sequence);
   expect(intents).toEqual([expect.objectContaining({payload:expect.objectContaining({type:'reportingLineChange',effectiveDate:dateOffset(10),input:expect.objectContaining({managerEmploymentId:future.employmentId})})})]);expect(pending.map(row=>row.id).sort()).toEqual(intents.map(row=>row.id).sort());
@@ -60,7 +67,9 @@ describe('Movement Direct Superior uses the canonical dated edge',()=>{
    let blocked=false;const deadline=Date.now()+900;
    while(Date.now()<deadline){const rows=await owner.db.execute(sql`select exists(select 1 from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and ${writerPid}::int=ANY(pg_blocking_pids(pid))) as blocked`) as unknown as {blocked:boolean}[];if(rows[0]?.blocked){blocked=true;break;}await new Promise(resolve=>setTimeout(resolve,10));}
    expect(blocked).toBe(true);release();await writer;const before=await lines(employee.employmentId),audit=await events(employee.employmentId);expect(before).toHaveLength(1);
-   expect((await checking).valid).toBe(0);expect(await lines(employee.employmentId)).toEqual(before);expect(await events(employee.employmentId)).toEqual(audit);
+   // Board ba3d0460 — the recheck sees the committed manager, so the row is an unchanged (record-only) row, not a change.
+   const checked=await checking;expect(checked.valid).toBe(1);expect(checked.employees[0].rows[0].warnings).toContain('movement_record_only');
+   expect(await lines(employee.employmentId)).toEqual(before);expect(await events(employee.employmentId)).toEqual(audit);
   }finally{release();await Promise.allSettled([writer,...(checking?[checking]:[])]);}
  });
 });

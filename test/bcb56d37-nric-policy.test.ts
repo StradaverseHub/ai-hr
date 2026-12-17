@@ -87,7 +87,8 @@ describe('bcb56d37 tenant NRIC policy: actual app role and atomic admission',()=
     await policy(true);await setIcProfileMY(ctx,{personId:c.personId,icNumber:'900101 01 1234'});
     expect(a.personId).not.toBe(c.personId);expect(await ic(a.personId)).toBe(identity);expect(await ic(c.personId)).toBe(identity);expect(await occupants()).toBe(2);
     const users=await owner.db.select().from(schema.appUser).where(eq(schema.appUser.personId,c.personId));expect(users).toHaveLength(0);
-    await refusal(withTenant(ctx,tx=>tx.insert(schema.employment).values({tenantId:b.tenantId,personId:c.personId,companyId:b.companyId,employeeCode:'A',hiredOn:'2020-01-01'})),'23505');
+    // a1412a3d (migration 9690): one PERSON per Employee ID; another person taking A is the exclusion constraint's 23P01.
+    await refusal(withTenant(ctx,tx=>tx.insert(schema.employment).values({tenantId:b.tenantId,personId:c.personId,companyId:b.companyId,employeeCode:'A',hiredOn:'2020-01-01'})),'23P01');
   });
 
   it('keeps tenant admission independent and previews hidden-company conflicts without holder details',async()=>{

@@ -45,6 +45,35 @@ fi
 [[ "${1:-}" == stats ]] && { echo 'Missing owned container' >&2; exit 2; }
 [[ "${1:-}" == stop ]] && exit 0
 [[ "${1:-}" == reset ]] || exit 2
+# Docker Hub refused or stalled GitHub-hosted runner pulls of the pinned image (focused runs 49896359236, 49901286410;
+# gates 49897490285, 49901037080; 16 Dec 2026). The digest pin makes the source an availability question only: Docker
+# checks every byte against it whichever registry serves them. Google's Docker Hub mirror serves the identical index
+# digest, and as a daemon registry mirror it keeps the reference unchanged (docker.io/library/postgres@sha256:...), so
+# Config.Image, the evidence tests and the restricted-port qualifier still see the same pinned name. dockerd tries the
+# mirror first and falls back to Docker Hub by itself; registry-mirrors is reloadable, so running containers stay up.
+registry_mirror=https://mirror.gcr.io
+mirror_configured(){ docker info --format '{{json .RegistryConfig.Mirrors}}' 2>/dev/null | grep -qF "${registry_mirror#https://}"; }
+if ! docker image inspect "$image" >/dev/null 2>&1; then
+  if ! (
+    flock -w 120 9 || exit 1
+    mirror_configured && exit 0
+    current="$(sudo -n cat /etc/docker/daemon.json 2>/dev/null || true)"; [[ -n "$current" ]] || current='{}'
+    merged="$(jq -ce --arg m "$registry_mirror" '.["registry-mirrors"]=([$m]+((.["registry-mirrors"]//[])-[$m]))' <<<"$current")" || exit 1
+    printf '%s\n' "$merged" | sudo -n tee /etc/docker/daemon.json.aihr-new >/dev/null || exit 1
+    sudo -n mv /etc/docker/daemon.json.aihr-new /etc/docker/daemon.json && sudo -n systemctl reload docker || exit 1
+    for _ in $(seq 1 20); do mirror_configured && exit 0; sleep 1; done
+    exit 1
+  ) 9>"${RUNNER_TEMP:-/tmp}/aihr-ci-registry-mirror.lock"; then
+    echo "::warning::Docker registry mirror $registry_mirror not configured; pulling the pinned image from Docker Hub only"
+  fi
+  pulled=0
+  for attempt in 1 2 3; do
+    if timeout 120 docker pull -q "$image" >/dev/null; then pulled=1; break; fi
+    [[ "$attempt" == 3 ]] || sleep $((attempt * 15))
+  done
+  [[ "$pulled" == 1 ]] || { echo "Pinned PostgreSQL image unavailable from $registry_mirror and Docker Hub" >&2; exit 1; }
+  echo "Pinned PostgreSQL image pulled (registry mirrors: $(docker info --format '{{json .RegistryConfig.Mirrors}}' 2>/dev/null || echo unknown))"
+fi
 if [[ -n "$fake_today" ]]; then
   # The pinned server image plus a reviewed wall-clock shim (pg-clock-offset.c), preloaded ONLY into the final
   # server. The stock entrypoint initialises through initdb and a temporary server started by pg_ctl from its own

@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PersonnelImportEvaluationPanel, type PersonnelImportEvaluationHandle } from '../components/personnel-import-evaluation-panel';
 import type { EmployeeImportEvaluationReceipt } from '../lib/personnel-import-evaluation';
+import { choiceLabels, isSearchableChoice, pickOption } from './helpers/choice-select';
 const actions = vi.hoisted(() => ({ begin: vi.fn(), prepare: vi.fn(), reopen: vi.fn(), record: vi.fn(), associate: vi.fn() }));
 vi.mock('../app/admin/personnel/import/actions', () => ({ beginEmployeeImportEvaluationAction: actions.begin, prepareEmployeeImportEvaluationCommitAction: actions.prepare, reopenEmployeeImportEvaluationAction: actions.reopen, recordEmployeeImportEvaluationTelemetryAction: actions.record, associateReusedEmployeeImportHeaderAction: actions.associate }));
 vi.mock('next-intl', () => ({ useTranslations: () => ((key: string) => key) }));
@@ -51,4 +52,26 @@ describe('explicit Employee Master measurement protocol', () => {
     it('requires explicit assisted selection for staged guided data and keeps unknown cost distinct from zero', async () => { const { rendered, props } = mount(); rendered.rerender(<PersonnelImportEvaluationPanel {...props} baselineAvailable={false}/>); expect((screen.getByRole('button', { name: 'begin' }) as HTMLButtonElement).disabled).toBe(true); fireEvent.change(screen.getByLabelText('mode'), { target: { value: 'assisted' } }); actions.begin.mockImplementation(async (metadata: {
         cohortId: string;
     }) => ({ kind: 'evaluation', receipt: receipt({ mode: 'assisted', cohortId: metadata.cohortId, accounting: { admittedRuns: 2, pendingRuns: 0, failedRuns: 1, canonicalActualTokens: null, providerReportedTokens: null, accountCostCredits: null, unit: null, observedRoundTripMilliseconds: null, complete: false, attribution: 'this_job_admissions' } }) })); await begin(); expect(screen.getAllByText('unknown').length).toBeGreaterThan(0); expect(actions.prepare).not.toHaveBeenCalled(); });
+    /** 9d152a92 — "New group" plus four earlier groups is five choices: the group picker opens with a search box when it
+     *  next mounts, and Begin joins the group picked from it, exactly as with the plain select. */
+    it('9d152a92: four earlier groups make the group picker searchable, and Begin joins the group picked from it', async () => {
+        let started = 0;
+        actions.begin.mockImplementation(async (metadata: { cohortId: string; mode: 'baseline' | 'assisted' }) => { started += 1; return { kind: 'evaluation', receipt: receipt({ attemptId: `10000000-0000-4000-8000-0000000001${String(started).padStart(2, '0')}`, cohortId: metadata.cohortId, mode: metadata.mode, createdAt: `2026-10-2${started}T00:00:00Z` }) }; });
+        const { rendered, props } = mount();
+        expect(isSearchableChoice(screen.getByLabelText('group'))).toBe(false);
+        // Each new source clears the open receipt (unmounting the picker) and keeps the earlier groups.
+        for (let epoch = 1; epoch <= 4; epoch++) { await begin(); rendered.rerender(<PersonnelImportEvaluationPanel {...props} sourceEpoch={epoch}/>); }
+        const picker = screen.getByLabelText('group');
+        expect(isSearchableChoice(picker)).toBe(true);
+        const labels = choiceLabels(picker);
+        expect(labels).toHaveLength(5);
+        expect(labels[0]).toBe('newGroup');
+        expect(labels.slice(1).every(label => label.startsWith('previousGroup · '))).toBe(true);
+        // Newest group first, as before: the fourth row is the second group begun.
+        pickOption(picker, labels[3]);
+        await begin();
+        expect(actions.begin).toHaveBeenCalledTimes(5);
+        expect(actions.begin.mock.calls[4][0].cohortId).toBe(actions.begin.mock.calls[1][0].cohortId);
+        expect(new Set(actions.begin.mock.calls.slice(0, 4).map(call => call[0].cohortId)).size).toBe(4);
+    });
 });

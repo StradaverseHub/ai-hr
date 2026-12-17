@@ -17,7 +17,7 @@ import {
   setStatus,
   updatePolicy,
 } from '@/core/payroll-policy';
-import type { PayRule } from '@/core/pay-rule';
+import { EmployeeDailyRateRecurringError, type PayRule } from '@/core/pay-rule';
 import type { PayrollPolicyConfig } from '@/db/schema';
 
 const PAGE = '/admin/payroll-policy';
@@ -195,6 +195,8 @@ async function errorMessage(e: unknown): Promise<string> {
   if (e instanceof PolicyInUseError) return t('inUse');
   if (e instanceof DefaultPolicyInUseError) return t('defaultInUse');
   if (e instanceof PolicyCompanyMismatchError) return t('companyMismatch');
+  // 7fbcc1e0 — the converted-overtime pay item is priced at the employee's own daily rate (one-off items only).
+  if (e instanceof EmployeeDailyRateRecurringError) return (await getTranslations('payRule'))('errors.EMPLOYEE_DAILY_RATE_RECURRING', { code: e.code });
   return publicErrorMessage(e);
 }
 

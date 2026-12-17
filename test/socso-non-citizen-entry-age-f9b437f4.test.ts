@@ -1,14 +1,17 @@
 /**
  * Board f9b437f4 — Auto SOCSO category for a non-citizen follows PERKESO's entry-age rule (pure half).
  *
- * The rule (localization/my/socso-category.ts): citizens and PRs unchanged (First Category, Second from 60); a
- * non-citizen is in the First Category when they first entered PERKESO before 55 and are under 60 today, else the
+ * The rule (localization/my/socso-category.ts): Malaysians and PRs unchanged (First Category, Second from 60); a
+ * foreign worker is in the First Category when they first entered PERKESO before 55 and are under 60 today, else the
  * Second Category. The entry date is the recorded "Date first registered with PERKESO", else the employment's Group
  * Join Date (estimated); no date of birth keeps the Second Category. Money still comes only from PERKESO's band tables.
  *
  * Every expected ringgit figure below is READ BY HAND from the PERKESO tables in localization/my/statutory-tables.ts
  * (MY_SOCSO_CATEGORY1 / MY_SOCSO_CATEGORY2 / MY_SOCSO_SKBBK_PHASE1 / MY_EIS_BANDS) and written as a literal, so the test
  * does not reuse the lookup it checks. The kernel/database half is test/socso-non-citizen-entry-age-f9b437f4-db.test.ts.
+ *
+ * Revision 3 (15 December 2026): who is "foreign" for SOCSO and EIS is decided from the Nationality, not EPF
+ * citizenship (test/socso-eis-residency-f9b437f4-r3.test.ts); the leaf now takes that residency.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -46,24 +49,24 @@ describe('fullYearsBetween — the age on a day (lib/hr-date.ts)', () => {
   });
 });
 
-describe('autoSocsoCategoryMY — citizens and PRs are byte-identical to the rule they had', () => {
-  it('reproduces (age >= 60 ? 2 : 1) for every citizen and PR, with no basis recorded', () => {
+describe('autoSocsoCategoryMY — Malaysians and PRs are byte-identical to the rule they had', () => {
+  it('reproduces (age >= 60 ? 2 : 1) for every Malaysian and PR, with no basis recorded', () => {
     expect(SOCSO_FIRST_CATEGORY_AGE_LIMIT).toBe(60);
-    for (const citizenship of ['citizen', 'pr', null, undefined] as const) {
+    for (const residency of ['malaysian', 'permanent_resident'] as const) {
       for (const age of [null, 18, 30, 54, 55, 59, 60, 61, 75]) {
         for (const recordedEntryDate of [null, '2010-01-01']) {
           const before = (age != null && age >= 60) ? 2 : 1;
-          const r = autoSocsoCategoryMY({ citizenship, age, dateOfBirth: '1980-01-01', recordedEntryDate, groupJoinDate: '2020-01-01' });
-          expect(r, `${citizenship} ${age}`).toEqual({ category: before, basis: null });
+          const r = autoSocsoCategoryMY({ residency, age, dateOfBirth: '1980-01-01', recordedEntryDate, groupJoinDate: '2020-01-01' });
+          expect(r, `${residency} ${age}`).toEqual({ category: before, basis: null });
         }
       }
     }
   });
 });
 
-describe('autoSocsoCategoryMY — a non-citizen by the age on the PERKESO entry date', () => {
+describe('autoSocsoCategoryMY — a foreign worker by the age on the PERKESO entry date', () => {
   const nc = (over: Partial<Parameters<typeof autoSocsoCategoryMY>[0]>) =>
-    autoSocsoCategoryMY({ citizenship: 'non_citizen', age: 36, dateOfBirth: '1990-03-15', recordedEntryDate: null, groupJoinDate: null, ...over });
+    autoSocsoCategoryMY({ residency: 'foreign', age: 36, dateOfBirth: '1990-03-15', recordedEntryDate: null, groupJoinDate: null, ...over });
 
   it('entered at 30 (recorded): First Category', () => {
     expect(nc({ recordedEntryDate: '2020-06-01' })).toEqual({ category: 1,
@@ -202,6 +205,7 @@ describe('the kernel and the multicycle replay read the rule through the pack', 
     const src = code('core/payroll.ts');
     const call = src.slice(src.indexOf('const autoSocso = pack.payroll.autoSocsoCategory('), src.indexOf('const autoSocsoCategory = autoSocso.category;'));
     expect(call.length).toBeGreaterThan(40);
+    expect(call).toContain('residency: socsoEisResidency.residency, age, dateOfBirth: e.dateOfBirth,');
     expect(call).toContain('recordedEntryDate: e.perkesoFirstRegisteredOn, groupJoinDate: e.hiredOn });');
     expect(src).not.toMatch(/autoSocsoCategory = \(\(age != null && age >= 60\) \|\| /);
     expect(src).not.toContain('firstHireByPerson');
@@ -210,7 +214,7 @@ describe('the kernel and the multicycle replay read the rule through the pack', 
 
   it('localization/my/multicycle-worksheet.ts mirrors the kernel term for term', () => {
     const src = code('localization/my/multicycle-worksheet.ts');
-    expect(src).toContain('autoSocsoCategoryMY({ citizenship, age: age ?? null, dateOfBirth: e.dateOfBirth,');
+    expect(src).toContain('autoSocsoCategoryMY({ residency, age: age ?? null, dateOfBirth: e.dateOfBirth,');
     expect(src).toContain('recordedEntryDate: e.perkesoFirstRegisteredOn, groupJoinDate: e.groupJoinDate }).category;');
     expect(src).toContain('groupJoinDate: employment.hiredOn,');
     expect(src).not.toMatch(/min\(\$\{employment\.hiredOn\}\)/);
@@ -230,10 +234,11 @@ describe('"Date first registered with PERKESO" on the statutory setter', () => {
     expect(() => readPerkesoRegistrationDateMY('01/06/2020', '2026-12-15')).toThrow(InvalidPerkesoRegistrationDateError);
   });
 
-  it('a change to the EPF citizenship status or the entry date marks processed runs (the recalc field list)', () => {
+  it('a change to the EPF citizenship status, the entry date or the Permanent Resident tick marks processed runs (the recalc field list)', () => {
     const src = code('localization/my/statutory.ts');
     const list = src.slice(src.indexOf('export const STATUTORY_RECALC_FIELDS_MY'), src.indexOf('] as const;', src.indexOf('export const STATUTORY_RECALC_FIELDS_MY')));
     expect(list).toContain("'epfCitizenship'");
     expect(list).toContain("'perkesoFirstRegisteredOn'");
+    expect(list).toContain("'socsoEisPermanentResident'");
   });
 });

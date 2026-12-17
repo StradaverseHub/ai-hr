@@ -1,7 +1,6 @@
 import { companyDisplayGroups } from '@/core/company-display-group';
 import Link from 'next/link';
 import { companyRegistrationOverview } from '@/core/company-registration-readiness';
-import type { CompanyRegistrationStatus } from '@/lib/company-registration-readiness';
 import { getTranslations } from 'next-intl/server';
 import { scopedAdmin } from '@/lib/scope';
 import { companyTree } from '@/core/read';
@@ -21,8 +20,10 @@ import {
 import { cn } from '@/lib/utils';
 import { Pager } from '@/components/pager';
 import { pageState, parsePageQuery, paginateRows } from '@/lib/pagination';
-import { CompanyRows, COMPANY_STATUS_FILTERS, selectCompanyRows } from './company-rows';
+import { CompanyRows, COMPANY_STATUS_FILTERS, displayGroupText, organizationListingRows, selectCompanyRows } from './company-rows';
 import { resolveGroupTree } from './group-tree';
+import { OrganizationReportDialog } from '@/components/organization-report-dialog';
+import { isModuleEnabledOrFalse } from '@/core/entitlements';
 // 3c2f55d7 rev 2 — the listing's Archive action. Reuses the EXISTING company archive action (the same one
 // the company's own maintenance page posts to); no new service, no new permission surface.
 import { archiveCompanyAction } from '../actions';
@@ -99,23 +100,14 @@ export default async function OrganizationPage({
 
   const { parentBy } = resolveGroupTree(companies, tree);
 
-  const groupByCompany = new Map(groups.map(group => {
-    const field = t(`displayGrouping.fields.${group.field}`);
-    const value = group.label && group.code && group.label !== group.code
-      ? `${group.code} – ${group.label}`
-      : group.label ?? t('displayGrouping.unavailable');
-    return [group.companyId, `${field} · ${value}`] as const;
-  }));
-  const rows = selectCompanyRows(companies, parentBy, { q, status, sort })
-    .map(row=>({...row,displayGroup:groupByCompany.get(row.id),statutoryStatus:(statBy.get(row.id)?.status??'missing') as CompanyRegistrationStatus,activeEmployees:statBy.get(row.id)?.activeEmployees??0,registrationCounted:statBy.get(row.id)?.counted??false}))
-    .filter(row=>!['complete','missing','not_required'].includes(sp.statutory??'')||(row.statutoryStatus===sp.statutory&&(sp.statutory!=='missing'||row.registrationCounted)));
-  rows.sort((a, b) => {
-    if (groups.length) {
-      const byGroup = Number(!a.displayGroup) - Number(!b.displayGroup) ||
-        (a.displayGroup ?? '').localeCompare(b.displayGroup ?? '');
-      if (byGroup) return byGroup;
-    }
-    return Number(b.activeEmployees > 0) - Number(a.activeEmployees > 0);
+  // Board c8fceddc — the display-group caption, the Statutory filter and the display order live in listing-rows.ts
+  // (moved there unchanged) so the Organisation report lists exactly these rows in exactly this order.
+  const groupByCompany = new Map(groups.map(group => [group.companyId, displayGroupText(group, (key) => t(key as never))] as const));
+  const rows = organizationListingRows(selectCompanyRows(companies, parentBy, { q, status, sort }), {
+    registration: statBy,
+    displayGroups: groupByCompany,
+    statutory: sp.statutory,
+    hasGroups: groups.length > 0,
   });
   const pq = parsePageQuery(sp);
   const { rows: pageRows } = paginateRows(rows, pq);
@@ -137,12 +129,21 @@ export default async function OrganizationPage({
         title={t('pageTitle')}
         description={t('pageDescription')}
         actions={
-          <Link href="/admin/organization/new" data-tour="people-org-add" className={btnPrimary}>
-            <span aria-hidden className="text-base leading-none">
-              +
-            </span>
-            {t('addNewCompany')}
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Board c8fceddc — the Organisation report: the APPLIED filters (this address) and the total across all
+                pages, so the window's "N match" is this screen's own count. Same gate as this page and the Edit pages. */}
+            <OrganizationReportDialog
+              filters={{ q, status, statutory: sp.statutory, sort }}
+              companyCount={rows.length}
+              payrollOn={isModuleEnabledOrFalse(s, 'payroll')}
+            />
+            <Link href="/admin/organization/new" data-tour="people-org-add" className={btnPrimary}>
+              <span aria-hidden className="text-base leading-none">
+                +
+              </span>
+              {t('addNewCompany')}
+            </Link>
+          </div>
         }
       />
       <ErrorBanner message={error} />

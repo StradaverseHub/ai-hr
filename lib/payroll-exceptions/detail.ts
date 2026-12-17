@@ -131,6 +131,10 @@ export function findingDetail(checkId: string, rawFacts: Readonly<Record<string,
       return { key: 'detail.socsoEntryAgeUnknown', money: {}, numbers: {} };
     case 'citizenship-nationality-mismatch':
       return { key: 'detail.citizenshipNationalityMismatch', money: {}, numbers: {} };
+    // Board f9b437f4 revision 3 — what the EPF citizenship status says while the Nationality is blank.
+    case 'nationality-not-recorded':
+      return facts.epfCitizenship === 'pr' || facts.epfCitizenship === 'non_citizen'
+        ? { key: `detail.nationalityNotRecorded.${facts.epfCitizenship === 'pr' ? 'pr' : 'nonCitizen'}`, money: {}, numbers: {} } : GENERIC;
     default:
       return GENERIC;
   }
@@ -143,5 +147,5 @@ export const DETAIL_KEYS: readonly string[] = Object.freeze([
   'detail.missingTaxProfile.withTax', 'detail.missingTaxProfile.noTax', 'detail.payWithoutAttendance', 'detail.prorationMismatch',
   'detail.duplicateEmploymentPay', 'detail.netSwing', 'detail.netSwingExplained', 'detail.componentAppeared', 'detail.componentVanished', 'detail.hypothesis',
   'detail.socsoEntryDateEstimated.category1', 'detail.socsoEntryDateEstimated.category2', 'detail.socsoEntryAgeUnknown',
-  'detail.citizenshipNationalityMismatch',
+  'detail.citizenshipNationalityMismatch', 'detail.nationalityNotRecorded.pr', 'detail.nationalityNotRecorded.nonCitizen',
 ]);

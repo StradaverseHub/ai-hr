@@ -157,7 +157,9 @@ const results = await pipeline(
         `migration, append its db/migrations/meta/_journal.json entry as usual — the golden template will not ` +
         `include it, so run your own migrate afterward to pick it up.)\n\n` +
         `IMPLEMENT the approved plan below EXACTLY — scope strictly to it, add no extras. Follow the repo's ` +
-        `conventions without exception: Drizzle hand-written migrations (db/migrations/NNNN_*.sql + a manual ` +
+        `conventions without exception: Drizzle hand-written migrations (db/migrations/<number>_*.sql, where ` +
+        `the number is the one allocated in docs/MIGRATION-ALLOCATION.md: five digits from 10000, never 9700-9999, ` +
+        `with idx = number + 3400 and when = 1795495000000 + number in a manual ` +
         `db/migrations/meta/_journal.json append), the DomainEvent substrate on every state-changing service ` +
         `method (appendEvent/actorOf), i18n in all 6 locales (messages/{en,ms,ta,th,vi,zh}.json), and RLS for ` +
         `any new table. Add the tests the plan specifies.\n\n` +

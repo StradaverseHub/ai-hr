@@ -57,3 +57,13 @@ export function movementKindLabel(
     default: return kind.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
   }
 }
+
+/**
+ * Board ba3d0460 — the kind a history row is CAPTIONED as. The employee's first event reads "First Hired"
+ * (movement.eventType.hired); on a period that began with a Rehired event the hire row is the returning
+ * employee's, so it is captioned Rehired instead. Display only: `kind` itself stays 'hired', which is what the
+ * Correct hire details action and every service check read.
+ */
+export function movementDisplayKind(row: { kind: string; rehiredPeriod?: boolean }): string {
+  return row.kind === 'hired' && row.rehiredPeriod ? 'rehire' : row.kind;
+}

@@ -25,7 +25,7 @@ const labels=(kind:AssignmentRecordSource['kind']):MovementRecordChangeLabels=>(
  view:en.people.detail.movement.view,changed:r.changed,before:en.people.detail.movement.detail.beforeChanges,after:en.people.detail.movement.detail.afterChanges,
  effectiveDate:en.people.informationCorrection.effectiveDate,correct:r.correct,hint:kind==='mapping'?r.mappingHint:kind==='correction'?r.editHint:r.correctHint,
  edit:en.people.detail.movement.edit,delete:en.people.detail.movement.delete,earlierVersions:r.earlierVersions,earlierRecorded:{'fictional-earlier-event':'by SAMPLE HR USER on 10-Nov-2026'},
- deletedBadge:r.deletedBadge,deleted:'',reason:r.reason,whyNoActions:'',unavailable:''});
+ deletedBadge:r.deletedBadge,deleted:'',reason:r.reason,whyNoActions:'',unavailable:'',correctedValues:r.correctedValues,showBefore:r.showBefore});
 const wrap=(node:ReactNode)=>render(<NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kuala_Lumpur">{node}</NextIntlClientProvider>);
 afterEach(()=>{cleanup();vi.clearAllMocks();});
 

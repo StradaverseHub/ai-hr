@@ -314,7 +314,10 @@ to these tables is traceable to the exact runs it affects.
   entry age is <55 and current age <60, else Cat 2; no date of birth keeps Cat 2. Citizens and PRs are
   unchanged (Cat 2 from 60). The basis is in the statutory trace, and payroll checks list estimated or unknown
   entry ages; the leaf is `localization/my/socso-category.ts`, golden test
-  `test/socso-non-citizen-entry-age-f9b437f4.test.ts`. Still to confirm against the customer's PERKESO records:
+  `test/socso-non-citizen-entry-age-f9b437f4.test.ts`. **Revision 3 (same day):** "non-citizen" for SOCSO and
+  EIS means a filled-in Nationality that is not Malaysian, without the "Malaysian Permanent Resident" tick
+  (`socso_eis_permanent_resident`, migration 9580); EPF citizenship is no longer read here, and a blank Nationality
+  is calculated as Malaysian (leaf `socsoEisResidencyMY`). Still to confirm against the customer's PERKESO records:
   the recorded dates themselves; (3) payslip
   shows the SKBBK line (circular 5.8) — **display line still TODO**; (4) new combined SOCSO+EIS textfile
   (mandatory 1 Oct 2026) — Phase P (#73).

@@ -228,8 +228,12 @@ export type ConfigSectionDescriptor = {
  */
 export class BankPaymentFileError extends Error { constructor(message:string,public readonly status:404|409|422=422){super(message);this.name='BankPaymentFileError';} }
 export type BankPaymentRequest = {companyId:string;bankProfileId:string;formatId:string;periodKey:string;paymentDate:string;runSeq?:number;testFile:boolean;reference:string;closedPayrollOnly?:true};
-export type BankPaymentPreview = {digest:string;recordCount:number;totalCents:number;companyName:string;paymentDate:string;periodKey:string};
-export const BANK_PAYMENT_CATEGORIES = ['salary', 'kwsp', 'socso', 'lhdn', 'zakat'] as const;
+/** 6b7f4edf — an employee left out of a file for a reason the operator must see; the file is still right without them.
+ *  `zakat-state`: their zakat goes to another state's zakat body than the one this file pays. */
+export type BankPaymentNotice = {kind:'zakat-state';key:string;name:string;state:string|null};
+export type BankPaymentPreview = {digest:string;recordCount:number;totalCents:number;companyName:string;paymentDate:string;periodKey:string;notices?:BankPaymentNotice[]};
+/** 6b7f4edf — `eis` (SOCSO EIS / SIP) is its own payment category; only a pack with an EIS bank file offers it. */
+export const BANK_PAYMENT_CATEGORIES = ['salary', 'kwsp', 'socso', 'eis', 'lhdn', 'zakat'] as const;
 export type BankPaymentCategory = (typeof BANK_PAYMENT_CATEGORIES)[number];
 export type BankPaymentOptions = {
   accounts: { id: string; bankName: string; label: string; accountNumber: string; formatId: string }[];
@@ -238,11 +242,16 @@ export type BankPaymentOptions = {
   accountIssue: 'missing' | 'incompatible' | 'multiple-primary' | 'statutory-account' | null;
   periods: { periodKey: string; runs: { runSeq: number; cycleName: string | null; runType: string }[] }[];
 };
+/** The generated file: a text file's exact characters, or (6b7f4edf) an Excel workbook's exact bytes and its media type. */
+export const BANK_PAYMENT_BINARY_TYPES = ['application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'] as const;
+export type BankPaymentDownload =
+  | {content:string;filename:string;contentType?:undefined}
+  | {content:Uint8Array;filename:string;contentType:(typeof BANK_PAYMENT_BINARY_TYPES)[number]};
 export type BankPaymentFiles = {
  /** Operator-only selection data. Account numbers stay inside the authorised download dialog. */
  submissionOptions:(ctx:SessionContext,p:{companyId:string;category:BankPaymentCategory})=>Promise<BankPaymentOptions>;
  preview:(ctx:SessionContext,p:BankPaymentRequest)=>Promise<BankPaymentPreview>;
- download:(ctx:SessionContext,p:BankPaymentRequest & {expectedDigest:string;requestKey:string})=>Promise<{content:string;filename:string}>;
+ download:(ctx:SessionContext,p:BankPaymentRequest & {expectedDigest:string;requestKey:string})=>Promise<BankPaymentDownload>;
  /** AI v2 P2-2a — one payroll run's salary bank file as the Salary payroll loop checks it: the pack picks the company's
   *  bank account and salary format it supports and previews that file (no Tape ID, nothing written). Null when the
   *  company has no account this pack can produce a salary file for. Which bank, currency and format is the pack's to
@@ -319,6 +328,13 @@ export interface CountryPackClient {
       icNumber?: string | null;
       nationality?: string | null;
     }) => string | undefined;
+    /**
+     * Board f9b437f4 revision 3 — the SOCSO & EIS card's "Auto: ..." lines and its Permanent Resident tick, from the SAME
+     * leaf the payroll kernel reads (MY: localization/my/socso-category.ts), so the card cannot say something the payroll
+     * does not do. Optional: a jurisdiction with no such scheme shows neither.
+     */
+    socsoEisAuto?: typeof import('./my/socso-category').socsoEisAutoExplainMY;
+    socsoEisPermanentResidentApplicable?: typeof import('./my/socso-category').socsoEisPermanentResidentApplicableMY;
     /**
      * r393 (685d2380 step 3b) — would the statutory writer REFUSE this EPF election? Takes the raw screen
      * values exactly as the record's statutory form posts them (UI category; rates in percent; amounts in
@@ -571,6 +587,14 @@ export interface CountryPack {
      * kernel supplies the facts it loads set-based; the rule is the pack's.
      */
     autoSocsoCategory: typeof import('./my/socso-category').autoSocsoCategoryMY;
+    /**
+     * Board f9b437f4 revision 3 — who SOCSO and EIS treat as Malaysian: from the Nationality only (EPF citizenship is EPF's
+     * own fact), a non-local Nationality with the Permanent Resident tick as a local, a blank Nationality as a local. The
+     * kernel and the multicycle worksheet both ask here, then pass the residency to `autoSocsoCategory` and `eisAutoReason`.
+     */
+    socsoEisResidency: typeof import('./my/socso-category').socsoEisResidencyMY;
+    /** Board f9b437f4 revision 3 — why EIS on Auto does not apply (null when it does), for the residency above. */
+    eisAutoReason: typeof import('./my/socso-category').eisAutoReasonMY;
     eis: (wage: number, cfg?: StatutoryRuleset['eis']) => { employer: number; employee: number };
     pcbMonth: (p: {
       monthlyWage: number;

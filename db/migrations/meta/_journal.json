@@ -8786,6 +8786,62 @@
       "when": 1795495009540,
       "tag": "9540_ai_agent_skill_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 12960,
+      "version": "7",
+      "when": 1795495009560,
+      "tag": "9560_bank_payment_export_bytes",
+      "breakpoints": true
+    },
+    {
+      "idx": 12980,
+      "version": "7",
+      "when": 1795495009580,
+      "tag": "9580_socso_eis_permanent_resident",
+      "breakpoints": true
+    },
+    {
+      "idx": 13000,
+      "version": "7",
+      "when": 1795495009600,
+      "tag": "9600_leave_event_quota",
+      "breakpoints": true
+    },
+    {
+      "idx": 13040,
+      "version": "7",
+      "when": 1795495009640,
+      "tag": "9640_leave_entitlement_rounding_one_setting",
+      "breakpoints": true
+    },
+    {
+      "idx": 13060,
+      "version": "7",
+      "when": 1795495009660,
+      "tag": "9660_access_admin_scope_fast_path",
+      "breakpoints": true
+    },
+    {
+      "idx": 13080,
+      "version": "7",
+      "when": 1795495009680,
+      "tag": "9680_statutory_signatory_officer",
+      "breakpoints": true
+    },
+    {
+      "idx": 13090,
+      "version": "7",
+      "when": 1795495009690,
+      "tag": "9690_employee_code_one_person",
+      "breakpoints": true
+    },
+    {
+      "idx": 13400,
+      "version": "7",
+      "when": 1795495010000,
+      "tag": "10000_movement_check_replace_history",
+      "breakpoints": true
     }
   ]
 }

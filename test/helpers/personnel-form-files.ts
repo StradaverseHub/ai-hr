@@ -8,6 +8,8 @@ const GENERIC_BOUNDARIES:Record<string,string>={
   'components/personnel-field.tsx':'Shared descriptor caption renderer; the owning form supplies the stable field ID.',
   'components/ic-dob-autofill.tsx':'Generic input/autofill primitive; IdentityNumberField supplies the canonical binding.',
   'components/currency-select.tsx':'Generic currency catalog primitive; its Personnel caller supplies the owner binding.',
+  // 9d152a92: ProfileOptionSelect's State/Country wrapper that the Same-as-Permanent island can read and write.
+  'components/coordinated-choice-select.tsx':'Generic ChoiceSelect wrapper; ProfileOptionSelect and its owning Personnel widget supply the binding.',
 };
 export const PERSONNEL_FORM_ROOTS=['app/admin/personnel/[employmentId]/page.tsx','app/admin/personnel/new/wizard.tsx','app/admin/personnel/new/create-form.tsx'] as const;
 /** Discover mounted local JSX modules from the real roots; a newly extracted form cannot disappear. */

@@ -7,11 +7,12 @@
  *
  * ONE ACTIVE config per scope is enforced both by two partial unique indexes (the race-safe net) and by a
  * friendly service pre-check. Two ACTIVE configs may never share a prefix (case-insensitive), because
- * employee_code is unique tenant-wide — two companies both starting at 0001 with the same prefix would clash.
+ * an Employee ID names one person tenant-wide — two companies both starting at 0001 with the same prefix would clash.
  *
  * generateEmployeeCode(tx, tenantId, companyId) resolves the applicable ACTIVE config (company-specific first,
  * else global), atomically advances its running number (row-locked UPDATE ... RETURNING), and formats
- * prefix + zero-padded(number). The tenant-wide employment_employee_code_uq index is the ultimate collision net.
+ * prefix + zero-padded(number). The tenant-wide employment_employee_code_person_ex constraint (one person per
+ * Employee ID, migration 9690; was employment_employee_code_uq) is the ultimate collision net.
  *
  * NO-GAPS is NOT guaranteed; NO-DUPLICATES IS. The increment lives in the SAME transaction as the hire, so an
  * aborted hire rolls the number back — but deletions, manual-code interleaving, and inactivating/replacing a
@@ -388,7 +389,7 @@ export async function issueEmployeeCode(
 ): Promise<{ code: string; configId: string; number: number } | null> {
   // Company-specific wins over global. One SELECT ordered so the company row (company_id = companyId) sorts
   // before the global row (company_id NULL); FOR UPDATE row-locks the chosen config so concurrent hires
-  // serialize on it (belt-and-braces with the tenant-wide employee_code unique index).
+  // serialize on it (belt-and-braces with the tenant-wide one-person-per-Employee-ID constraint).
   const rows = await tx
     .select({
       id: employeeIdConfig.id,

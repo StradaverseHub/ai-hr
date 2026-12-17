@@ -4,6 +4,7 @@ import {NextIntlClientProvider} from 'next-intl';
 import en from '../messages/en.json';
 import {CostCenterAllocations} from '../components/personnel/cost-center-allocations';
 import type {EmploymentCostAllocationView} from '../core/employment-cost-allocations';
+import {choiceLabels,isSearchableChoice,pickOption} from './helpers/choice-select';
 const ports=vi.hoisted(()=>({preview:vi.fn(),save:vi.fn(),read:vi.fn(),refresh:vi.fn()}));
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:ports.refresh})}));
 vi.mock('../app/admin/personnel/[employmentId]/cost-allocation-actions',()=>({readCostAllocationsAction:ports.read,previewCostAllocationsAction:ports.preview,saveCostAllocationsAction:ports.save}));
@@ -45,4 +46,18 @@ it('shows a hire-company review notice and permits an explicit empty replacement
  render(<NextIntlClientProvider locale="en" messages={en}><CostCenterAllocations value={{...value,needsReplacement:true}}/></NextIntlClientProvider>);
  expect(screen.getByRole('alert').textContent).toBe(en.costAllocations.replacementReview);
  expect(screen.getByRole('button',{name:en.costAllocations.preview}).hasAttribute('disabled')).toBe(false);
+});
+/** 9d152a92 — five cost centres open the row's picker with a search box; the picked centre is what is previewed and saved. */
+it('picks a cost centre from the searchable list when five or more are offered',async()=>{
+ const many:EmploymentCostAllocationView={...value,choices:['A','B','C','D','E'].map(code=>({id:code.toLowerCase(),code,label:'Fictional centre '+code,displayLabel:'Fictional centre '+code}))};
+ render(<NextIntlClientProvider locale="en" messages={en}><CostCenterAllocations value={many}/></NextIntlClientProvider>);
+ fireEvent.click(screen.getByRole('button',{name:'Add cost center'}));
+ const picker=screen.getByLabelText('Cost Center 1');
+ expect(isSearchableChoice(picker)).toBe(true);
+ expect(choiceLabels(picker).slice(1)).toEqual(['A','B','C','D','E'].map(code=>'Fictional centre '+code));
+ pickOption(picker,'Fictional centre E');
+ fireEvent.change(screen.getByLabelText('Allocation (%) 1'),{target:{value:'50.00'}});
+ fireEvent.click(screen.getByRole('button',{name:'Preview changes'}));await screen.findByRole('heading',{name:'Review the complete replacement set'});
+ await confirmPreview();
+ await waitFor(()=>expect(ports.save).toHaveBeenCalledWith({employmentId:'employment',effectiveDate:'2026-01-01',expectedRevision:3,operation:'replace',rows:[{costCenterId:'e',percentage:'50.00'}]},'d'.repeat(64)));
 });

@@ -203,6 +203,9 @@ export async function applyBankStatutoryPatchTx(tx:Tx,ctx:SessionContext,subject
    socsoCategory:m.socso_category||'auto',eisCategory:m.eis_category==='none'?'none':'auto',
    // Board f9b437f4 — only when this file (or a revert) names it; otherwise the setter keeps the stored date.
    ...('perkeso_first_registered_on' in patch?{perkesoFirstRegisteredOn:nullable(m.perkeso_first_registered_on)}:{}),
+   // Board f9b437f4 revision 3 — "Malaysian Permanent Resident": an optional column; a file without it (or a blank cell)
+   // keeps the stored tick, and a new row has No.
+   ...('socso_eis_permanent_resident' in patch?{socsoEisPermanentResident:yes(m.socso_eis_permanent_resident)}:{}),
    subjectToSkbbk:yes(m.subject_to_skbbk),employerBearsSocso:yes(m.employer_bears_socso),employerBearsEis:yes(m.employer_bears_eis),employerBearsSkbbk:yes(m.employer_bears_skbbk),employerBearsEpf:yes(m.employer_bears_epf),
    epfCitizenship:(['citizen','pr','non_citizen'].includes(m.epf_citizenship)?m.epf_citizenship:'citizen') as 'citizen'|'pr'|'non_citizen',
    ...retainLegacyTotalTopup(mapEpfUiMode(m.epf_category||'auto',m.epf_employee_rate||null,m.epf_employer_rate||null,m.epf_employee_amount||null,m.epf_employer_amount||null,m.epf_manual_reason||null),row),

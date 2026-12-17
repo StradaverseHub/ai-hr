@@ -4,11 +4,25 @@ import {NextIntlClientProvider} from 'next-intl';
 import en from '../messages/en.json';
 import {BankImportProgress} from '../app/admin/personnel/import/bank-import-progress';
 import type {BankImportProgress as Progress} from '../lib/bank-import-job';
+import {isSearchableChoice,pickOption} from './helpers/choice-select';
 const job:Progress={id:'11111111-1111-4111-8111-111111111111',sourceName:'bank.csv',state:'importing',total:100001,validated:100001,valid:100000,invalid:0,unchanged:1,processed:50001,saved:50000,failed:0,uploadedBytes:100,sourceBytes:100,attemptId:null,error:null,updatedAt:new Date().toISOString(),createdAt:new Date().toISOString()};
 const response=(data:unknown)=>Promise.resolve({ok:true,json:()=>Promise.resolve(data)} as Response);
 const view=()=>render(<NextIntlClientProvider locale="en" messages={en}><BankImportProgress/></NextIntlClientProvider>);
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 describe('background import progress',()=>{
+ // 9d152a92 — five recent imports open the Recent imports picker with a search box; a pick reopens that import.
+ it('reopens an import picked from the searchable Recent imports list',async()=>{
+  const jobs:Progress[]=['first','second','third','fourth','fifth'].map((name,i)=>({...job,id:`1111111${i}-1111-4111-8111-111111111111`,sourceName:`${name}.csv`,state:'ready',processed:0,saved:0}));
+  const fetch=vi.fn((url:string)=>response(url.endsWith('/jobs')?{jobs}:{job:jobs.find(v=>url.includes(v.id))??jobs[0],rows:[]}));vi.stubGlobal('fetch',fetch);view();
+  expect(await screen.findByRole('heading',{name:'first.csv'})).toBeVisible();
+  // The trigger is named by its field label and shows the import on screen.
+  const picker=screen.getByRole('button',{name:'Recent imports'});
+  expect(picker).toHaveTextContent('first.csv');
+  expect(isSearchableChoice(picker)).toBe(true);
+  pickOption(picker,/^fourth\.csv · /);
+  expect(await screen.findByRole('heading',{name:'fourth.csv'})).toBeVisible();
+  await waitFor(()=>expect(fetch.mock.calls.some(([url])=>String(url).includes(jobs[3].id))).toBe(true));
+ });
  it('reopens durable progress after a page reload and explains that work continues',async()=>{
   const fetch=vi.fn((url:string)=>response(url.endsWith('/jobs')?{jobs:[job]}:{job,rows:[]}));vi.stubGlobal('fetch',fetch);view();
   expect(await screen.findByText('Importing')).toBeVisible();expect(await screen.findByText('You can leave this page. Progress is saved and the import continues.')).toBeVisible();

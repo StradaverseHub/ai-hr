@@ -90,16 +90,17 @@ const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
 const TABS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const;
 
 /**
- * Slice ONE tab's rendered block out of leave-type-tabs.tsx: from its own `{activeTab === 'x' && (` gate
+ * Slice ONE tab's rendered block out of leave-type-tabs.tsx: from its own `{drawn('x') && (` gate (3ac01b97: a tab is
+ * drawn while active or once left, and hidden unless active)
  * to the next tab's. This is the direct successor of the old `generalSegment()` / `customSegment()`
  * card-title slices — same technique, new container — and it is what lets every "…lives in THIS part of
  * the screen, and only there" assertion below survive the rewrite intact.
  */
 function tabSegment(key: (typeof TABS)[number]): string {
-  const start = tabsSrc.indexOf(`{activeTab === '${key}' && (`);
+  const start = tabsSrc.indexOf(`{drawn('${key}') && (`);
   expect(start, `tab '${key}' has no gated block`).toBeGreaterThan(-1);
   const next = TABS.slice(TABS.indexOf(key) + 1)
-    .map((k) => tabsSrc.indexOf(`{activeTab === '${k}' && (`))
+    .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
     .find((i) => i > start);
   return tabsSrc.slice(start, next ?? tabsSrc.length);
 }
@@ -137,7 +138,8 @@ describe('e1a51aea · reusable sub-step control', () => {
       "export const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const",
     );
     for (const key of TABS) {
-      expect(tabsSrc.includes(`{activeTab === '${key}' && (`), `tab '${key}' gated`).toBe(true);
+      expect(tabsSrc.includes(`{drawn('${key}') && (`), `tab '${key}' gated`).toBe(true);
+      expect(tabsSrc.includes(`hidden={activeTab !== '${key}'}`), `tab '${key}' hidden unless active`).toBe(true);
     }
     // NO nested bar: the sub-step walk is the thing being replaced, so re-creating one inside a tab would
     // reintroduce exactly the arrangement IA §1.2 names as the defect.
@@ -165,15 +167,17 @@ describe('e1a51aea · reusable sub-step control', () => {
 });
 
 describe('e1a51aea · Details keeps the existing General content — as tab 1', () => {
-  it('the identity form and the leave unit live on tab 1, which is what "the leave type" means', () => {
+  it('the identity form lives on tab 1, which is what "the leave type" means (5dce39eb removed the leave unit)', () => {
     // 73cbffa1 — the identity form is its own component (keyed so a save remounts it clean); tab 1 mounts
     // it, and the markers are asserted on that component's source.
     const identity = tabSegment('identity');
     expect(identity).toContain('<LeaveTypeIdentityForm');
     const component = tabsSrc.slice(tabsSrc.indexOf('function LeaveTypeIdentityForm('));
-    for (const needle of ['name="identity"', 'name="leaveUnit"', 'name="visual"']) {
+    for (const needle of ['name="identity"', 'name="visual"']) {
       expect(component.includes(needle), `${needle} on tab 1`).toBe(true);
     }
+    // 5dce39eb — the Leave Unit field and its marker are gone, so no save from this screen touches leave_unit.
+    expect(component.includes('name="leaveUnit"')).toBe(false);
   });
 
   it('per-date approval MOVED to tab 5, because it answers who approves it (IA §2)', () => {
@@ -275,7 +279,7 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
       panelSrc.indexOf('function EarningMethodForm'),
       panelSrc.indexOf('function CarryPolicyForm'),
     );
-    expect(earningForm).toContain('<form action={action}');
+    expect(earningForm).toContain('<TabCardForm kind="rules" action={action}');
     // The reporter's vocabulary still maps onto the engine's method values; only the destination moved.
     expect(earningForm).toContain('name="method"');
     expect(earningForm).toContain('name="leaveTypeId"');
@@ -333,7 +337,8 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
     expect(panelSrc).not.toMatch(/value="by_year"/);
   });
 
-  it('the earning method list is exactly three choices', () => {
+  // 2e1666ba Part 2 — Yearly Accrual is the fourth choice, Annual Leave only like Monthly and Daily.
+  it('the earning method list is exactly four choices', () => {
     const earningForm = panelSrc.slice(
       panelSrc.indexOf('function EarningMethodForm'),
       panelSrc.indexOf('function CarryPolicyForm'),
@@ -345,13 +350,18 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
       /<option value="monthly" disabled=\{!annualOn\}>\s*\{t\('subStep\.earningByMonth'\)\}\s*<\/option>/,
     );
     expect(earningForm).toMatch(/<option value="daily" disabled=\{!annualOn\}>\s*\{t\('subStep\.earningDaily'\)\}\s*<\/option>/);
+    expect(earningForm).toMatch(/<option value="yearly" disabled=\{!annualOn\}>\s*\{t\('subStep\.earningYearly'\)\}\s*<\/option>/);
     // Exactly three real choices (the Not configured placeholder is value ""), counted in the earning select
-    // only — the Rounding select below it has its own "none".
-    const earningSelect = earningForm.slice(0, earningForm.indexOf('name="roundingMethodRendered"'));
-    expect([...earningSelect.matchAll(/<option value="(none|monthly|daily)"/g)].map((m) => m[1])).toEqual([
+    // only — the Rounding select below it has its own "none". a76bbe93: that select is now the Entitlement
+    // rounding (the Rounding method left the form), so the slice ends at ITS marker.
+    const roundingAt = earningForm.indexOf('name="entitlementRoundingMethodRendered"');
+    expect(roundingAt, 'the Entitlement rounding marker').toBeGreaterThan(0);
+    const earningSelect = earningForm.slice(0, roundingAt);
+    expect([...earningSelect.matchAll(/<option value="(none|monthly|daily|yearly)"/g)].map((m) => m[1])).toEqual([
       'none',
       'monthly',
       'daily',
+      'yearly',
     ]);
     // The quarterly round-trip option is gone from the dropdown. It survives as a READ-ONLY re-post for a
     // type that still stores it (see the unknown-method branch), which is what lets the option go without
@@ -512,6 +522,12 @@ describe('e1a51aea · i18n — all six locales', () => {
         'yearTypeA2c',
         'yearTypeC2c',
         'yearTypeHelp',
+        // 2e1666ba Part 1 — each Leave Cycle option's one-line description, listed under the dropdown.
+        'yearTypeCompanyDefaultHelp',
+        'yearTypeC2cHelp',
+        'yearTypeA2aHelp',
+        'yearTypeA2cHelp',
+        'yearTypeOptionsLabel',
         // bc36c768 retired 'resignationPendingNote', 'earningByYear' and 'earningResignation' with the two
         // options and the amber note they named. 'methodEarnedQuarterly' (admin.leave, not subStep) is
         // deliberately KEPT — the entitlement-timeline badge can still meet a legacy stored value.
@@ -530,16 +546,30 @@ describe('e1a51aea · i18n — all six locales', () => {
         'dailyRoundingWarning',
         'earningMappingHelp',
         'earningHelp',
+        // 2e1666ba Part 1 — each earning method's one-line description; Part 2 — Yearly Accrual and its own.
+        'earningNoneHelp',
+        'earningByMonthHelp',
+        'earningDailyHelp',
+        'earningOptionsLabel',
+        'earningYearly',
+        'earningYearlyHelp',
         // Feedback b81d3c52 — Rounding Method, configured directly under Earning Method. This array is
         // HARDCODED (the loop only asserts the keys literally listed here), so every new sub-step key MUST
         // be appended or a locale that drops it still passes green.
         // 8fec719e reduced the choice to two and retired 'roundingUp' / 'roundingDown' with the options
         // they named; 'roundingCustom' is the second choice and the band-table keys live in
         // leave-config-ui-r86a.test.ts, which owns that surface.
-        'roundingMethodLabel',
+        // a76bbe93 — ONE rounding setting. 'roundingMethodLabel' and 'roundingHelp' retired with the Rounding
+        // method field (asserted absent below); 'roundingNone' / 'roundingCustom' are the Entitlement
+        // rounding's two choices; the read-only Earned to Date line and its three retired-method phrases.
         'roundingNone',
         'roundingCustom',
-        'roundingHelp',
+        'entitlementRoundingMethodLabel',
+        'entitlementRoundingHelp',
+        'earnedToDateRoundingLine',
+        'earnedToDateRoundingUp',
+        'earnedToDateRoundingDown',
+        'earnedToDateRoundingNearestHalf',
         'carryPolicyLabel',
         'carryNone',
         // ed6f7a7b — the line that says a maximum RETAINED while carry is off is dormant. Appended here
@@ -566,6 +596,12 @@ describe('e1a51aea · i18n — all six locales', () => {
       for (const key of ['workflow', 'workflowUnavailable']) {
         expect(sub[key], `${loc}.admin.leave.subStep.${key} should be retired`).toBeUndefined();
       }
+      // a76bbe93 — retired with the Rounding method field, their only caller.
+      for (const key of ['roundingMethodLabel', 'roundingHelp']) {
+        expect(sub[key], `${loc}.admin.leave.subStep.${key} should be retired`).toBeUndefined();
+      }
+      // The Earned to Date line is filled with the rule; every catalogue must keep the placeholder.
+      expect(sub.earnedToDateRoundingLine, `${loc} earnedToDateRoundingLine names the rule`).toContain('{rule}');
     }
   });
 });

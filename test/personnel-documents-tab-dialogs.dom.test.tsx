@@ -29,6 +29,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import messages from '../messages/en.json';
 import { DocumentsManager, type DocumentVM } from '../app/admin/personnel/[employmentId]/documents-manager';
+import { choiceLabels, isSearchableChoice, pickOption } from './helpers/choice-select';
 
 // The server actions, stubbed. They are a 'use server' module that reaches Postgres (and the document
 // store) on import; this file is about the screen in front of them, and their own behaviour — upload,
@@ -189,5 +190,40 @@ describe('0386b95d — Documents tab wears the Qualification shape', () => {
     expect(screen.getByText('No documents uploaded yet.')).toBeInTheDocument();
     // …and the Add button is still there, so an empty tab is not a dead end.
     expect(screen.getByRole('button', { name: 'Add document' })).toBeInTheDocument();
+  });
+});
+
+/**
+ * 9d152a92 — the 5-choice rule on the Documents filters: five categories on file open the Category filter with
+ * a search box, while two file types keep the plain Type filter. A pick filters the list exactly as before.
+ */
+describe('9d152a92 — Documents filters follow the 5-choice rule', () => {
+  it('filters by a category picked in the searchable Category filter; the 2-type filter stays plain', () => {
+    const copy = messages.people.detail.documents;
+    wrap(
+      <DocumentsManager
+        employmentId="emp-1"
+        canMaintain
+        docs={DOCS}
+        categories={['Contract', 'Identity', 'Fictional Medical', 'Fictional Payslip', 'Fictional Training']}
+        types={['PDF', 'PNG']}
+      />,
+    );
+    const category = screen.getByRole('button', { name: copy.allCategories });
+    expect(isSearchableChoice(category)).toBe(true);
+    expect(choiceLabels(category)).toEqual([copy.allCategories, 'Contract', 'Identity', 'Fictional Medical', 'Fictional Payslip', 'Fictional Training']);
+    const type = screen.getByRole('option', { name: copy.allTypes }).closest('select')!;
+    expect(isSearchableChoice(type)).toBe(false);
+    expect(screen.getByText('Signed contract')).toBeInTheDocument();
+    pickOption(category, 'Identity');
+    expect(screen.getByText('Passport copy')).toBeInTheDocument();
+    expect(screen.queryByText('Signed contract')).toBeNull();
+    pickOption(category, 'Fictional Payslip');
+    expect(screen.queryByText('Passport copy')).toBeNull();
+    expect(screen.getByText(copy.noMatches)).toBeInTheDocument();
+    pickOption(type, 'PNG');
+    pickOption(category, copy.allCategories);
+    expect(screen.getByText('Passport copy')).toBeInTheDocument();
+    expect(screen.queryByText('Signed contract')).toBeNull();
   });
 });

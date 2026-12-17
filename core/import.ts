@@ -80,6 +80,7 @@ import { addDependentTx, syncChildReliefFromFamily, assertDependentsValid, type 
 // whose country resolves no pack fails the import loudly (D3) instead of validating under MY rules.
 import { requirePackFor, type CountryPack } from '../localization/registry';
 import { normalizeEmployeeCode, isValidEmployeeCode, EMPLOYEE_CODE_MAX_LEN } from '../lib/employee-code';
+import { employeeCodePeriodColumns, EmployeeCodeIndex, periodFactsOf } from './employee-code-subject';
 import { listCompanies, listDepartments, listLeaveTypes, listJobGrades } from './read';
 import { listPositions, listCostCenters, listBusinessUnits } from './admin';
 import { appendEvent, actorOf } from '../db/events';
@@ -472,7 +473,7 @@ async function analyze(
     // `direct_superior` cell may name somebody who is ALREADY employed (the usual case: a new intake
     // reporting to a manager who has been here for years) as well as somebody further down the file.
     const superiorCandidates = await tx
-      .select({ id: employment.id, code: employment.employeeCode, email: person.primaryEmail })
+      .select({ id: employment.id, personId: employment.personId, code: employment.employeeCode, email: person.primaryEmail, ...employeeCodePeriodColumns() })
       .from(employment)
       .innerJoin(person, eq(person.id, employment.personId))
       .where(workforceEmploymentPredicate(sql`${employment.id}`,'view'));
@@ -494,10 +495,12 @@ async function analyze(
       .where(isNotNull(employeeDraft.reservedEmployeeCode));
     const catalog = new PersonnelImportCatalog();
     for(const option of options)catalog.addOption(option);
-    const superiorByCode = new Map<string, string>();
+    // a1412a3d — an Employee ID may name several periods of ONE person (Rehired, Keep existing Employee ID): the
+    // superior is the period current on the new row's hire date (core/employee-code-subject.ts).
+    const superiorByCode = new EmployeeCodeIndex(superiorCandidates, (e) => (e.code ? normalizeEmployeeCode(e.code) : ''),
+      (e) => periodFactsOf({ id: e.id, personId: e.personId, periodEnd: e.periodEnd, periodOrder: e.periodOrder }));
     const superiorByEmail = new Map<string, string|null>();
     for (const e of superiorCandidates) {
-      if (e.code) superiorByCode.set(normalizeEmployeeCode(e.code), e.id);
       addUniqueImportAlias(superiorByEmail,e.email.toLowerCase(),e.id);
     }
     return {
@@ -1093,10 +1096,12 @@ async function analyze(
     if (e && !emailToRow.has(e)) emailToRow.set(e, i);
   });
   /** Which row (or existing employment) does this cell name? */
-  const findSuperior = (raw: string): NonNullable<ResolvedRow['superior']> | 'unknown' | 'ambiguous' => {
+  const findSuperior = (raw: string, asOf: string | null): NonNullable<ResolvedRow['superior']> | 'unknown' | 'ambiguous' => {
     const asCode = normalizeEmployeeCode(raw);
-    if(!superiorByCode.has(asCode) && superiorByEmail.get(raw.toLowerCase())===null)return 'ambiguous';
-    const existingById = superiorByCode.get(asCode) ?? superiorByEmail.get(raw.toLowerCase());
+    const byCode = superiorByCode.resolve(asCode, asOf);
+    if (byCode === 'ambiguous') return 'ambiguous';
+    if(!byCode && superiorByEmail.get(raw.toLowerCase())===null)return 'ambiguous';
+    const existingById = byCode?.id ?? superiorByEmail.get(raw.toLowerCase());
     if (existingById) return { kind: 'existing', employmentId: existingById };
     const rowIndex = codeToRow.get(asCode) ?? emailToRow.get(raw.toLowerCase());
     if (rowIndex !== undefined) return { kind: 'row', index: rowIndex };
@@ -1105,7 +1110,8 @@ async function analyze(
   superiorRaw.forEach((raw, idx) => {
     if (!raw) return;
     const row = resolved[idx];
-    const found = findSuperior(raw);
+    const hiredOn = norm(records[idx]?.hired_on ?? '');
+    const found = findSuperior(raw, isCalendarDate(hiredOn) ? hiredOn : null);
     if(found==='ambiguous')rowIssue(row.result,'direct_superior','Ambiguous direct_superior email — use the exact Employee ID for the intended employment');
     else if (found === 'unknown') {
       rowIssue(row.result,'direct_superior',`Unknown direct_superior "${raw}" (no employee with that Employee ID or email)`);
