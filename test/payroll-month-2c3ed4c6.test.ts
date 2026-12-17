@@ -52,8 +52,12 @@ const rows=(code:string,amount:string,month:string)=>[
  [code,month,'ME','BASIC','000AC',amount],[code,month,'ME','EEEPF','000AC','0.00'],[code,month,'ME','EESOCSO','000AC','0.00'],
  [code,month,'ME','EEEIS','000AC','0.00'],[code,month,'ME','PCB','000AC','0.00'],
 ];
-async function importFile(name:string,...lines:string[][][]){
- const preview=await previewPayrollHistoryUpload(ctx,{name,content:Buffer.from(toCsv([Array.from(PAYROLL_HISTORY_HEADERS),...lines.flat()])),operationKey:randomUUID()});
+async function importFile(name:string,...lines:string[][][]){return importWith(undefined,name,...lines);}
+/** `replace` is the upload screen's default treatment (app/payroll/history-import/upload/route.ts). A record that was
+ * reverted carries the reviewed-maintenance lineage, so importing it again goes through a treatment, as the screen does. */
+async function importWith(mode:'replace'|undefined,name:string,...lines:string[][][]){
+ const preview=await previewPayrollHistoryUpload(ctx,{name,content:Buffer.from(toCsv([Array.from(PAYROLL_HISTORY_HEADERS),...lines.flat()])),operationKey:randomUUID(),
+  ...(mode?{maintenance:{version:1 as const,mode}}:{})});
  expect(preview.plan.counts.invalid,name+' '+JSON.stringify(preview.plan.issues)).toBe(0);
  await confirmPayrollHistoryUpload(ctx,{attemptId:preview.attemptId,previewHash:preview.plan.previewHash,confirmReplacement:true,acknowledgeWarnings:true});
  return preview;
@@ -298,7 +302,7 @@ describe('2c3ed4c6 — Revert down to the employee',()=>{
   expect(await wholeReverted(first.attemptId)).toHaveLength(1);
   expect(await grossBy(january)).toEqual({});
   // 8 — Ben is imported again for January…
-  const again=await importFile('january-ben-corrected.csv',rows('0102','3200.00',january));
+  const again=await importWith('replace','january-ben-corrected.csv',rows('0102','3200.00',january));
   expect(await grossBy(january)).toEqual({[ids['0102']]:'3200.00'});
   // …and the new import's Ben can be reverted in turn (the old import's revert of him does not block it).
   const review=await previewPayrollHistoryRevert(ctx,again.attemptId,{scope:{...scope,employmentIds:[ids['0102']]},reason:'Fictional revert of the correction'});

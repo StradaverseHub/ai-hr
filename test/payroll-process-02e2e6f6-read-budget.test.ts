@@ -65,8 +65,9 @@ const BUDGETS:Record<Budgeted,{transactions:number;statements:number}>={
  listPage:{transactions:5,statements:20},
  unlockPage:{transactions:1,statements:10},
  groupPage:{transactions:1,statements:10},
- // 2c3ed4c6 — new: the month view's one transaction (runs, one employee page, importer names, revert permission).
- monthPage:{transactions:1,statements:12},
+ // 2c3ed4c6 — new: the month view's one transaction (runs, one employee page, importer names, revert permission). CI run
+ // 49979142208 measured monthPage 1/7 (two and five imports) and 1/6 (closed run, no importer names); small headroom kept.
+ monthPage:{transactions:1,statements:8},
 };
 let b:Base,ctx:SessionContext;
 const year=Number(todayInKualaLumpur().slice(0,4))-2,importPeriod=`${year}-01`,closedPeriod=`${year}-03`;
@@ -181,10 +182,12 @@ describe('02e2e6f6 and 2c3ed4c6 — Payroll Process list, Unlock screen, combine
   expect(monthRows(monthFive.result)?.map(row=>row.code)).toEqual(codes);
   expect(monthFive.statements.length).toBe(monthTwo.statements.length);
   expect(monthFive.transactions).toBe(monthTwo.transactions);
-  // The month of the closed AIHR run (eight employees, no import) reads the same way.
+  // The month of the closed AIHR run (eight employees, no import) reads the same way; with no import there are no
+  // importer names to look up, so it never costs more.
   const monthClosed=await measure('monthPage','closed run',()=>PayrollMonthPage({params:Promise.resolve({batchId:closed.batchId}),searchParams:Promise.resolve({})}));
   expect(monthRows(monthClosed.result)?.map(row=>[row.code,row.source,row.status])).toEqual(codes.map(code=>[code,'system','closed']));
-  expect(monthClosed.statements.length).toBe(monthTwo.statements.length);
+  expect(monthClosed.transactions).toBe(monthTwo.transactions);
+  expect(monthClosed.statements.length).toBeLessThanOrEqual(monthTwo.statements.length);
   const unlockAgain=await measure('unlockPage','closed run again',()=>UnlockPayrollPage({params:Promise.resolve({batchId:closed.batchId}),searchParams:Promise.resolve({})}));
   expect(unlockAgain.statements.length).toBe(unlockFew.statements.length);
  },300_000);
