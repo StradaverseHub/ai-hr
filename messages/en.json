@@ -16637,7 +16637,7 @@
       "errorTitle": "The employee’s leave information could not be loaded.",
       "errorHint": "Try again. If it keeps happening, reload the page.",
       "retry": "Retry",
-      "invalidSelection": "This employee cannot be shown. They may be outside the companies you administer.",
+      "invalidSelection": "This employee cannot be shown. They may be outside the [[legalEntity.otherLower]] you administer.",
       "startAgain": "Start again",
       "overviewTitle": "Leave Entitlement Overview",
       "overviewAsOfToday": "Figures as of {date}",

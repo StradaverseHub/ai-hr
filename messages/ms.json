@@ -16637,7 +16637,7 @@
       "errorTitle": "Maklumat cuti pekerja tidak dapat dimuatkan.",
       "errorHint": "Cuba lagi. Jika masalah berterusan, muat semula halaman.",
       "retry": "Cuba lagi",
-      "invalidSelection": "Pekerja ini tidak dapat ditunjukkan. Mereka mungkin di luar syarikat yang anda tadbir.",
+      "invalidSelection": "Pekerja ini tidak dapat ditunjukkan. Mereka mungkin di luar [[legalEntity.otherLower]] yang anda tadbir.",
       "startAgain": "Mula semula",
       "overviewTitle": "Gambaran Keseluruhan Kelayakan Cuti",
       "overviewAsOfToday": "Angka setakat {date}",

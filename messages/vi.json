@@ -16637,7 +16637,7 @@
       "errorTitle": "Không thể tải thông tin nghỉ phép của nhân viên.",
       "errorHint": "Hãy thử lại. Nếu vẫn xảy ra, hãy tải lại trang.",
       "retry": "Thử lại",
-      "invalidSelection": "Không thể hiển thị nhân viên này. Họ có thể nằm ngoài các công ty bạn quản lý.",
+      "invalidSelection": "Không thể hiển thị nhân viên này. Họ có thể nằm ngoài các [[legalEntity.otherLower]] bạn quản lý.",
       "startAgain": "Bắt đầu lại",
       "overviewTitle": "Tổng quan quyền nghỉ phép",
       "overviewAsOfToday": "Số liệu tính đến {date}",
