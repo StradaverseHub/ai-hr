@@ -708,6 +708,17 @@ export const APPROVED_UPGRADE_TAIL=[
  // that move the tenant's organisation epoch, one control row, and the owner-only table admin_scope_serving (empty) with
  // its triggers on the 7460 tables; no existing table, key or data change.
  {idx:13060,when:1795495009660,tag:'9660_access_admin_scope_fast_path'},
+ // 16 Dec 2026 (board 3c2cbc4e, 9680) — the authorised signatory's one shared owner: owner-only
+ // app.statutory_signatory_officer, the payroll-admin-bounded projection app.statutory_signatory_officers (EXECUTE to
+ // ai_hr_app), and app.ea_signatory restated on it (0698 predecessor pinned, same ACL); functions only, no table or data change.
+ {idx:13080,when:1795495009680,tag:'9680_statutory_signatory_officer'},
+ // 16 Dec 2026 (board a1412a3d, 9690) — one person per Employee ID: employment_employee_code_uq replaced by the exclusion
+ // constraint employment_employee_code_person_ex plus a btree index; app.employee_code_claim gains p_same_person (default
+ // NULL keeps every existing caller's answer); app.probation_form_import picks the newest period. No data change.
+ {idx:13090,when:1795495009690,tag:'9690_employee_code_one_person'},
+ // 16 Dec 2026 (0fa3eb53 step 1) — the first five-digit migration: the movement_check job may carry replaceHistory
+ // ("Remove all existing Movement events before import"), one bulk_job_kind input_shape key, a one-row UPDATE.
+ {idx:13400,when:1795495010000,tag:'10000_movement_check_replace_history'},
  // 17 Dec 2026 (access-primitive sweep Part 1.2 follow-up, 10010) — the admin_scope_memo step's mode installs the
  // bodies of app.is_admin_for, app.can_admin_payroll_for and app.has_role_for (off: the previous bodies; precomputed: the
  // previous SQL text with the memo's served path), through the owner-only app.admin_scope_install_bodies called by the
@@ -820,6 +831,9 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9600_leave_event_quota':'96178a7f11dc39f526e7faa7e3730621f906a44d63a8b049b6fb456ca158ede4',
  '9640_leave_entitlement_rounding_one_setting':'44004b13e40bc84e48bc422fea8962c978da2420eecce5b959186c7b537c4357',
  '9660_access_admin_scope_fast_path':'387653fae2934cbe575a1de9916bfb64e6cce4284e50f5e6b87e3e0378c51e5a',
+ '9680_statutory_signatory_officer':'106db6ed07ff4161f98ff7fa8127697c11c03f87e64f2fe5a11a49f89ca0ed9a',
+ '9690_employee_code_one_person':'b37f65c009e77c75a36aebb25fe90cff5155ef53b9f2b580c1942ebe3883896a',
+ '10000_movement_check_replace_history':'931ce2e1f7c2666e7bc907a2c2c70b9b60c07fd67d2962bf0b53de74c9cc7617',
  '10010_access_admin_scope_mode_bodies':'24fd7ea6ce9a76504b434053b97e4f8e3f2e41303779b46a7957b1d5a96bcd79',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',

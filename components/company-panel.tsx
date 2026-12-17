@@ -18,6 +18,7 @@ import { MY_BANKS, myBankLabel } from '@/lib/my-banks';
 import { salaryFileBankGroups, type SalaryFileCapability } from '@/lib/salary-file-capabilities';
 import { accountLast4 } from '@/lib/bank-account-last4';
 import { STATUTORY_AUTHORITIES } from '@/lib/statutory-authorities';
+import type { SavedSignatory } from '@/lib/signatory-candidate';
 // 15e5bd93 rev 2 (r353) — the marks and the r226 filing-field map moved to lib/, because the reporter's
 // approved rev-2 redesign gives the statutory bodies a DEDICATED screen and both that screen and this
 // panel's read-only list must agree about a body's logo and about which of the three filing numbers is
@@ -198,14 +199,13 @@ export type PanelStatutoryAuthority = {
   signatoryPersonId: string | null;
 };
 /**
- * An ACTIVE employee of this company — the authorised-signatory picker is company-scoped.
- *
- * 3c2f55d7 rev 2 — `employeeCode` is carried so the picker can be SEARCHED by Employee ID as well as by
- * name (the reporter asked for both). The scope rule is unchanged: the service still refuses to newly
- * appoint anyone who is not an active employee of THIS company, so widening this list would only produce
- * saves that fail.
+ * Board 3c2cbc4e — a body's SAVED authorised signatory, as the shared signatory owner describes them
+ * (core/statutory-signatory.ts): name, Employee ID, position, company and whether they are still active, wherever
+ * they work. It replaced the list of this company's active employees the picker used to filter in the browser
+ * (3c2f55d7 rev 2): the picker now asks the server as the administrator types, across every company they manage.
+ * No IC or e-mail: the screens do not show them, so they never reach the browser.
  */
-export type PanelSignatory = { personId: string; name: string; employeeCode: string | null };
+export type PanelSignatory = SavedSignatory;
 
 const badge = {
   amber:
@@ -441,6 +441,7 @@ function BankAccountForm({
 function StatutoryBodyRow({
   authority,
   row,
+  signatory = null,
   statutory,
   subordinate = false,
   filingCountry,
@@ -448,6 +449,8 @@ function StatutoryBodyRow({
 }: {
   authority: string;
   row: PanelStatutoryAuthority | null;
+  /** Board 3c2cbc4e — the body's saved signatory, when it has one. */
+  signatory?: PanelSignatory | null;
   // r226 — the company's statutory IDENTITY row, so the row can show this body's filing number next to
   // its payment setup. The whole row is passed and the face picks its own field (MY_FILING_FIELD).
   statutory: PanelStatutory;
@@ -559,8 +562,16 @@ function StatutoryBodyRow({
           <span className="block text-xs leading-snug text-muted-foreground">
             {t(`authorityDesc_${authority}` as never)}
           </span>
-          <span className={configured ? badge.emerald : badge.muted}>
-            {configured ? t('authorityConfigured') : t('authorityNotConfigured')}
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span className={configured ? badge.emerald : badge.muted}>
+              {configured ? t('authorityConfigured') : t('authorityNotConfigured')}
+            </span>
+            {/* Board 3c2cbc4e — the same warning the setup screen shows, noticed without opening it. */}
+            {configured && signatory && signatory.personId === r?.signatoryPersonId && !signatory.active && (
+              <span className={badge.amber} data-statutory-signatory-inactive={authority}>
+                {t('authoritySignatoryInactive')}
+              </span>
+            )}
           </span>
         </span>
 
@@ -656,8 +667,8 @@ export function CompanyPanel({
   statutory: PanelStatutory;
   bankProfiles: PanelBankProfile[];
   salaryFileCapabilities?: readonly SalaryFileCapability[];
-  // R46 orgbank (84719377) — per-authority statutory payment configuration + the company-scoped
-  // authorised-signatory candidates (active employees of THIS company).
+  // R46 orgbank (84719377) — per-authority statutory payment configuration; board 3c2cbc4e — each body's saved
+  // authorised signatory, so the Statutory tab can flag one who is no longer active.
   statutoryAuthorities?: PanelStatutoryAuthority[];
   signatories?: PanelSignatory[];
   // Enhance Company General Tab (bc5d4891) — tenant-wide catalog for the Contact-Info State picker. The
@@ -1336,6 +1347,7 @@ export function CompanyPanel({
                       key={a}
                       authority={a}
                       row={statutoryAuthorities.find((r) => r.authority === a) ?? null}
+                      signatory={signatories.find((sg) => sg.authority === a) ?? null}
                       /** efe424b0 — EIS is drawn beneath SOCSO as part of one PERKESO group. */
                       subordinate={c.country === 'MY' && a === 'eis'}
                       statutory={statutory}

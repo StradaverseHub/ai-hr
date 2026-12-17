@@ -30,6 +30,43 @@ Use the relevant dated change action for salary and assignment changes. Check th
 
 Use the movement or termination workflow for employment changes. A resignation request, an offboarding checklist, an employment end date and account access are separate records; completing one is not proof that the others are complete.
 
+### Employment History
+
+Open the employee's profile, then **Movement**, to review Employment History. The employee's first event is **First Hired**; its detail shows one **Initial details** column with the starting record. A returning employee's new period starts with **Rehired** instead.
+
+To record an event in which nothing about the job changes, such as a yearly review, choose **New Event**, select the event type and Effective Date, and leave every After value as it is. A box appears above Save: tick **No employment details change. Save this event as a record only.** Save stays unavailable until you tick it. The event is listed with a **Record only** badge and changes no department, position, salary, payroll, leave or payment details. Required fields, permissions and Effective Date rules still apply, and you can edit or roll back the event like any other. Entity Transfer and Contract Renewal always need a change. In the Movement import, a row that matches the employee's current details is shown in Check file as **No change - will be recorded only**; untick that employee before confirming if it was a mistake.
+
+Opening an **Information corrected** line, or a Group Join Date Correction, shows the **Corrected values** first, with the Effective Date, the reason and who recorded it. Choose **Show values before this correction** to see what was there before. The earlier values remain in the audit history.
+
+When a resigned employee returns, record **Rehired** from their previous employment's Movement tab (**New Event**). It starts a new employment period for the same person; the previous period, its payslips and its history are not changed. Choose **Keep existing Employee ID** (the default, shown read-only) or **Use new Employee ID**. A new ID follows the company's Employee ID numbering: where that numbering does not allow manual entry, the next running number is shown and cannot be edited. An Employee ID belongs to one person. Only the same person returning can keep it, and a new ID already used by another employee or reserved by an unfinished draft is refused. Keep is not offered when the previous period has no Employee ID. With a kept ID, Personnel shows both periods under the same ID. Imports that carry a date (leave, leave brought forward, clocking, payroll history, movements and information corrections) apply each row to the period that covers that date, and undated rows apply to the newest period. A row that could belong to either period is refused, not guessed; review the preview before confirming. Roll Back of a Rehired event removes only the new period, and the previous period keeps its Employee ID.
+
+### Movement import
+
+Open [Personnel import](/admin/personnel/import) and choose **Movement**. Under **Template**, choose:
+
+- **New events** (the default) to record new movements. Its columns are Employee ID, Employee Name, Effective Date, Event Type, System Fields, New value and Reason. There is no company column: the company is taken from the Employee ID. An Employee ID that matches no employee, or more than one, in the companies you may import for is refused when you check the file. Reason is saved as the movement's Remarks.
+- **Correct existing events** to update or roll back movements that are already recorded. It keeps the full layout with Company ID, Before, Action, Movement Event ID and Reason.
+
+Files made from either template, and files made from the earlier templates, are all accepted.
+
+Where you can import for several companies, open **Companies on the Reference sheet** and tick the companies whose allowed values you need. The Reference sheet lists only those companies. A file can still name employees of any company you may import for. Direct Superior is not listed person by person: enter the superior's Employee ID, and Check file confirms the superior exists and may be chosen. A list that is too long to be useful in a spreadsheet is replaced by a short note saying where the codes are maintained; Check file still accepts every allowed value.
+
+After **Check file**, each movement shows its **Payroll effect**: the Basic Salary or Payment Method it sets and the date it applies from, **None**, or **History only - not used by payroll** for a Record history row. After the import, **Open Payroll** opens the Payroll tab of each employee whose salary or payment method changed.
+
+### Movement import: remove all existing Movement events
+
+Tick **Remove all existing Movement events before import** (unticked by default) when a file should become the employees' whole movement history. Unticked, the import adds the file's events to the existing history, as before. Ticked, for each employee in the file the import:
+
+- withdraws the employee's Information Corrected records and rolls back every existing movement event after Hired, newest first;
+- sets the hire from the file's **Hired** row, if there is one, through the same Correct hire details the employee's Movement tab uses. The Effective Date is the Group Join Date, and each System Field is a hire detail (company, Join Date, department, position, direct superior, grade, employment type, Basic Salary, Payment Method and so on). Use one Effective Date for an employee's Hired rows. Without a Hired row the hire is kept;
+- then imports the file's other rows in Effective Date order.
+
+Nothing is erased. The rolled-back events stay in the record and in the audit trail. On the Movement tab they are folded into one line, for example "14 events replaced by movement import on 16-Dec-2026", and **Show** lists them. The corrected Hired row is tagged **Corrected by import**. Profiles, personal, bank and statutory details, payroll transactions and payslips are not touched, and closed payslips stay as issued.
+
+**Check file** shows, for each employee, the events to remove, the corrections to withdraw, what Hired becomes (or **Hired kept: no Hired row in file**) and the new events. An employee with a Rehired event or a Contract Personnel posting, or with an event that cannot be rolled back, is excluded with the reason and is not changed. Update and Delete rows cannot be used with this option. Hired rows are accepted only with this option ticked; to change only the hire, use **Correct hire details** on the employee's Movement tab.
+
+To save, type **REPLACE** in the confirmation window, and confirm closed payroll when the window lists closed months. If payroll closes for one of an employee's months after the check, that employee is not saved until closed payroll is confirmed. Each employee is done completely or not at all. Reverting the import from Import History rolls back only the events the import created: it does not bring back the removed events or the original hire details. If the result says the check did not include the removal, the file was checked without it: check the file again before saving.
+
 ## Malaysian tax and payroll details
 
 Review tax circumstances, dependants and the employee's employment-specific statutory selections. Use the structured TP1, TP3 and zakat screens where appropriate. Prior-employer TP3 figures and imported payroll history are different inputs; do not enter the same earnings in both without reviewing the migration treatment. Use payroll's calculation detail to verify the resulting treatment.

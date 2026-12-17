@@ -9,6 +9,7 @@ import {lockAccessConfigurationTx,accessLockModeHeldTx,inAccessDisplayRead,withA
 import {joinWorkforceBarrierTx} from './workforce-lock-mode';
 import {lockLabelCriteriaTx,visibleLabelIdsCondition} from './system-labels';
 import {provenCompanyDatesTx} from './employment-company';
+import {chooseEmployeeCodePeriod,employeeCodePeriodColumns,periodFactsOf} from './employee-code-subject';
 import {prepareCostAllocationsTx,saveEmploymentCostAllocations} from './employment-cost-allocations';
 import {normalizedAllocationRows,CostAllocationError,percentageHundredths,formatAllocationPercent,ALLOCATION_SHEET} from '../lib/employment-cost-allocation';
 import {allocationBindingKey,companyCodeKey,parseCostAllocationCsv,AllocationFileError,type AllocationImportRecords,type AllocationImportGroup,type AllocationImportPreview,type CostAllocationImportPlan} from '../lib/cost-allocation-import';
@@ -94,9 +95,12 @@ export async function previewCostAllocationImportTx(tx:Tx,ctx:SessionContext,rec
     if(candidates.length!==1||g.effectiveDate<candidates[0].hiredOn)throw new CostAllocationError('binding');g.newEmployeeIndex=candidates[0].index;
    }else{
     // The employee is matched WITHIN the row's company on the effective date, never tenant-wide.
-    const candidates=await tx.select({id:employment.id}).from(employment).where(and(eq(employment.employeeCode,g.employeeCode),workforceEmploymentPredicate(sql`${employment.id}`,'maintain'))).orderBy(asc(employment.id));
+    const candidates=await tx.select({id:employment.id,personId:employment.personId,...employeeCodePeriodColumns()}).from(employment).where(and(eq(employment.employeeCode,g.employeeCode),workforceEmploymentPredicate(sql`${employment.id}`,'maintain'))).orderBy(asc(employment.id));
     const proof=candidates.length?await provenCompanyDatesTx(tx,candidates.map(c=>({employmentId:c.id,date:g.effectiveDate}))):new Map();
-    const matches=candidates.filter(c=>proof.get(`${c.id}|${g.effectiveDate}`)?.companyId===co.id);
+    const proven=candidates.filter(c=>proof.get(`${c.id}|${g.effectiveDate}`)?.companyId===co.id);
+    // a1412a3d — an Employee ID kept on Rehired names several periods of one person: the effective date picks one.
+    const meant=chooseEmployeeCodePeriod(proven,g.effectiveDate,periodFactsOf);
+    const matches=meant===undefined?[]:meant==='ambiguous'?proven:[meant];
     if(matches.length!==1){g.errors.push(matches.length?`${rows}: Employee ID ${g.employeeCode} matches more than one employee of ${companyLabel(co)}.`:`${rows}: Employee ID ${g.employeeCode} is not an employee of ${companyLabel(co)} on ${g.effectiveDate}.`);continue;}
     g.employmentId=matches[0].id;
     const[h]=await tx.select().from(employmentCostAllocationHead).where(eq(employmentCostAllocationHead.employmentId,g.employmentId));g.expectedRevision=h?.revision??0;

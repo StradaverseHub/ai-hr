@@ -32,7 +32,9 @@ export const MOVEMENT_IMPORT_CHUNK_BUDGET_MS=Number(process.env.MOVEMENT_IMPORT_
 type StepPayload={key:string;records:MovementImportRecord[]};
 /** What the job keeps between units (no movement values: those stay in the step payloads, removed at the end). */
 export type MovementImportStoredPlan={sourceName:string;attemptId:string;attemptPlan?:MovementImportPlan;selection?:number[];total?:number;names?:[string,string][];
- commit?:{inputHash:string;fingerprints:Record<string,string>;catalogueHash?:string;acknowledgeClosedPayroll:boolean};
+ commit?:{inputHash:string;fingerprints:Record<string,string>;catalogueHash?:string;acknowledgeClosedPayroll:boolean;
+  /** Board 0fa3eb53 step 1 — from the attempt's sealed plan only (movementConfirmCommitInput). */
+  replaceHistory?:true};
  /** File order: an employee with no chosen row is kept as read; the others point at their step. */
  order?:{key:string;seq?:number;excluded?:MovementImportEmployee}[];
  /** A confirmed attempt answers with its recorded counts, as the synchronous confirmation did. */
@@ -70,7 +72,7 @@ async function refusalText(job:BulkJobRow,error:unknown){
 function stepEmployee(plan:MovementImportStoredPlan,payload:StepPayload,names:Map<string,string>):MovementCommitEmployee{
  const commit=plan.commit!;
  return{key:payload.key,records:payload.records,names,selection:plan.selection!,inputHash:commit.inputHash,fingerprints:commit.fingerprints,catalogueHash:commit.catalogueHash,
-  history:{attemptId:plan.attemptId},acknowledgeClosedPayroll:commit.acknowledgeClosedPayroll,batchId:plan.attemptId};
+  history:{attemptId:plan.attemptId},acknowledgeClosedPayroll:commit.acknowledgeClosedPayroll,batchId:plan.attemptId,...(commit.replaceHistory===true?{replaceHistory:true}:{})};
 }
 /** The reads of the chunk transaction now open for a job (replaced at every chunk start, never kept across one). */
 const chunkReads=new Map<string,MovementChunkReads>();
@@ -111,7 +113,7 @@ export const movementImportJobHandler:BulkJobHandler<StepPayload>={
    order.push({key,seq:steps.length});steps.push({kind:'employee',rowNum:Math.min(...records.map(r=>r.row)),payload:{key,records}});
   }
   const plan:MovementImportStoredPlan={...base,attemptPlan:held.plan,selection:planned.selection,total:planned.total,names:planned.names,order,
-   commit:{inputHash:commitInput.inputHash,fingerprints:commitInput.fingerprints,catalogueHash:commitInput.catalogueHash,acknowledgeClosedPayroll:commitInput.acknowledgeClosedPayroll===true}};
+   commit:{inputHash:commitInput.inputHash,fingerprints:commitInput.fingerprints,catalogueHash:commitInput.catalogueHash,acknowledgeClosedPayroll:commitInput.acknowledgeClosedPayroll===true,...(commitInput.replaceHistory===true?{replaceHistory:true as const}:{})}};
   return{steps,plan,counters:{employees:steps.length,movements:planned.selection.length}};
  },
  /** The steps become runnable only while the attempt still passes the confirmation checks, under its row lock. */

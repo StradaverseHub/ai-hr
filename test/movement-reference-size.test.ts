@@ -2,13 +2,14 @@
  * Movement template Reference size (production: "Download template" refused with
  * movement_reference_catalog_too_large for 42 companies). A value every company in the template offers — a global
  * position, department or business unit, a tenant-wide grade or profile option — is listed ONCE under "All companies";
- * company-scoped labels, locations and managers stay per company. The Reference sheet is documentation: the upload
- * never reads it and the signature binds the movement-type catalogue, so a fresh download uploads unchanged.
- * Synthetic fixtures only (fictional companies, codes and people).
+ * company-scoped labels and locations stay per company. Board 0fa3eb53 — Direct Superior is one note (enter the
+ * superior's Employee ID), never a per-person list, and a block longer than MOVEMENT_REFERENCE_LIST_LIMIT is one note.
+ * The Reference sheet is documentation: the upload never reads it and the signature binds the movement-type
+ * catalogue, so a fresh download uploads unchanged. Synthetic fixtures only (fictional companies, codes and people).
  */
 import {beforeEach,afterEach,describe,it,expect,vi} from 'vitest';
 import * as XLSX from 'xlsx';
-import {buildMovementWorkbook,movementReferenceSheet,readMovementSource,MOVEMENT_WORKBOOK_SHEET_ROWS,type MovementTemplateCompany} from '../lib/movement-workbook.server';
+import {buildMovementWorkbook,movementReferenceSheet,readMovementSource,MOVEMENT_REFERENCE_LIST_LIMIT,MOVEMENT_WORKBOOK_SHEET_ROWS,type MovementTemplateCompany} from '../lib/movement-workbook.server';
 import {movementColumnCaptions,movementSystemFields} from '../lib/movement-import-rows';
 import {movementImportIssueText} from '../lib/movement-import-issues';
 import type {MovementImportCatalog,MovementImportOption} from '../core/movement-import';
@@ -26,7 +27,10 @@ const types=BEHAVIOURS.map(behaviour=>({code:behaviour.toLowerCase(),label:behav
 const fallback=(_key:string,text:string)=>text;
 const messages=(bundle:unknown)=>(key:string,text:string)=>{const v=key.split('.').reduce<unknown>((o,k)=>(o as Record<string,unknown>)?.[k],bundle);return typeof v==='string'?v:text;};
 const ORG_FIELDS=['orgDivision','employmentCategory','orgRegion','orgBranch','orgTeam','orgSection','orgLine','orgBase'] as const;
-const REFERENCE_FIELDS:MovementFormField[]=['businessUnitId','departmentId','positionId','gradeId','locationId','managerEmploymentId',...ORG_FIELDS];
+const REFERENCE_FIELDS:MovementFormField[]=['businessUnitId','departmentId','positionId','gradeId','locationId',...ORG_FIELDS];
+/** The fields the previous generator listed, the per-person Direct Superior list included (for the "before" count). */
+const PREVIOUS_FIELDS:MovementFormField[]=[...REFERENCE_FIELDS,'managerEmploymentId'];
+const SUPERIOR_NOTE='Enter the superior’s Employee ID, as shown in People Management. Check file confirms the superior exists and may be chosen.';
 const UUID=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const companyId=(i:number)=>`00000000-0000-4000-8000-${String(i+1).padStart(12,'0')}`;
 const companyCode=(i:number)=>`FIC${String(i+1).padStart(3,'0')}`;
@@ -59,14 +63,16 @@ function valueRows(reference:string[][]){
 }
 /** What the previous generator wrote: the same sheet with every company's full list repeated under its Company ID. */
 function previousRowCount(companies:MovementTemplateCompany[],reference:string[][],fieldLabels:Map<string,string>){
- const repeated=companies.reduce((sum,company)=>sum+REFERENCE_FIELDS.filter(f=>fieldLabels.has(f)).reduce((n,f)=>n+expectedValues(company,f).length,0),0);
- return reference.length-valueRows(reference).length+repeated;
+ const repeated=companies.reduce((sum,company)=>sum+PREVIOUS_FIELDS.filter(f=>fieldLabels.has(f)).reduce((n,f)=>n+expectedValues(company,f).length,0),0);
+ return reference.length-valueRows(reference).length-1+repeated;
 }
 function assertSameAllowedValues(companies:MovementTemplateCompany[],reference:string[][],fieldLabels:Map<string,string>,all='All companies'){
  const rows=valueRows(reference),codes=new Set(companies.map(c=>c.code));
  expect(rows.every(r=>r[0]===all||codes.has(r[0]))).toBe(true);
  for(const company of companies)for(const field of REFERENCE_FIELDS){
   const label=fieldLabels.get(field);if(!label)continue;
+  // A block too long to list is one note (no value) under All companies or the company; its values are not listed.
+  if(rows.some(r=>r[1]===label&&!r[2]&&(r[0]===all||r[0]===company.code)))continue;
   const shared=rows.filter(r=>r[0]===all&&r[1]===label).map(r=>r[2]+'|'+r[3]),own=rows.filter(r=>r[0]===company.code&&r[1]===label).map(r=>r[2]+'|'+r[3]);
   // Exactly the company's allowed set: the shared rows plus its own rows, nothing listed twice and nothing extra.
   expect(new Set([...shared,...own])).toEqual(new Set(expectedValues(company,field)));
@@ -81,6 +87,7 @@ afterEach(()=>{vi.unstubAllEnvs();});
 describe('Movement template Reference size',()=>{
  it('fits the production shape well inside the Reference bound; the previous layout did not fit',()=>{
   const companies=tenantShape(PRODUCTION),{reference,fieldLabels}=sheetOf(companies);
+  expect(PRODUCTION.positions).toBeLessThan(MOVEMENT_REFERENCE_LIST_LIMIT);
   for(const field of ['businessUnitId','departmentId','positionId','gradeId','locationId','managerEmploymentId'])expect(fieldLabels.has(field)).toBe(true);
   const before=previousRowCount(companies,reference,fieldLabels),after=reference.length;
   console.info(`[movement reference rows] production shape: before ${before}, after ${after}, bound ${MOVEMENT_WORKBOOK_SHEET_ROWS.Reference}`);
@@ -88,17 +95,21 @@ describe('Movement template Reference size',()=>{
   expect(after).toBeLessThan(MOVEMENT_WORKBOOK_SHEET_ROWS.Reference/4);
   const rows=valueRows(reference),position=fieldLabels.get('positionId')!,manager=fieldLabels.get('managerEmploymentId')!,site=fieldLabels.get('locationId')!;
   expect(rows.filter(r=>r[1]===position).every(r=>r[0]==='All companies')).toBe(true);expect(rows.filter(r=>r[1]===position)).toHaveLength(PRODUCTION.positions);
-  expect(rows.filter(r=>r[1]===manager).every(r=>r[0]!=='All companies')).toBe(true);expect(rows.filter(r=>r[1]===manager)).toHaveLength(PRODUCTION.managers);
+  // Board 0fa3eb53 — 3,498 superiors are not listed: one note asks for the superior's Employee ID.
+  expect(rows.filter(r=>r[1]===manager)).toEqual([]);expect(reference.filter(r=>r[1]===manager)).toEqual([['',manager,'',SUPERIOR_NOTE]]);
   expect(rows.filter(r=>r[1]===site&&r[0]===companyCode(7))).toHaveLength(PRODUCTION.locationsPerCompany);
   assertSameAllowedValues(companies,reference,fieldLabels);
   expect(reference.flat().some(v=>UUID.test(v))).toBe(false);
  });
 
- it('stays under half the Reference bound for a tenant four times the production shape',()=>{
+ it('stays under half the Reference bound for a tenant four times the production shape; a list too long to be useful is a note',()=>{
   const companies=tenantShape(FOUR_TIMES),{reference,fieldLabels}=sheetOf(companies);
   const before=previousRowCount(companies,reference,fieldLabels),after=reference.length;
   console.info(`[movement reference rows] 4x production shape: before ${before}, after ${after}, bound ${MOVEMENT_WORKBOOK_SHEET_ROWS.Reference}`);
   expect(after).toBeLessThan(MOVEMENT_WORKBOOK_SHEET_ROWS.Reference/2);
+  // 4,624 global positions: one note under All companies saying how many and where the codes are maintained.
+  const position=fieldLabels.get('positionId')!;
+  expect(reference.filter(r=>r[1]===position)).toEqual([['All companies',position,'',`${FOUR_TIMES.positions} values: too many to list here. Enter the code shown in System Labels. Check file confirms it is allowed.`]]);
   assertSameAllowedValues(companies,reference,fieldLabels);
  });
 
@@ -115,6 +126,25 @@ describe('Movement template Reference size',()=>{
   const one=await source(await fill(bytes,[[companyCode(41),'E1001','Alex Example','01-Jan-2027','Promotion',position,'','P00001']]));
   expect(one.fileErrors).toEqual([]);expect(one.records).toHaveLength(1);
   expect(one.records[0]).toMatchObject({row:2,companyCode:companyCode(41),employeeCode:'E1001',errors:[],cells:{kind:'promotion',positionId:'P00001'}});
+ },60_000);
+
+ // Board 0fa3eb53 — the 42-company fixture as the New events template (the screen's default): it downloads, its Reference
+ // is bounded with no per-person superior list, only the picked companies are listed, and a row needs no Company ID.
+ it('downloads the production-shape New events template (version 5), bounded, and reads a row with no Company ID',async()=>{
+  const companies=tenantShape(PRODUCTION),bytes=await buildMovementWorkbook({tenantId:tenant,types,companies,resolve:fallback,version:5});
+  const wb=XLSX.read(bytes,{type:'buffer'}),reference=XLSX.utils.sheet_to_json<string[]>(wb.Sheets.Reference,{header:1,defval:''});
+  expect(JSON.parse(String(wb.Sheets._meta.A1.v)).version).toBe(5);
+  console.info(`[movement reference rows] production shape, New events template: ${reference.length}, bound ${MOVEMENT_WORKBOOK_SHEET_ROWS.Reference}`);
+  expect(reference.length).toBeLessThan(MOVEMENT_WORKBOOK_SHEET_ROWS.Reference/10);
+  expect(reference.flat().map(String).some(v=>/^E\d{6}$/.test(v)||v.startsWith('Fictional manager'))).toBe(false);
+  const position=movementSystemFields(types.find(t=>t.behaviour==='promotion')!,fallback).find(f=>f.key==='positionId')!.label;
+  const one=await source(await fill(bytes,[['E1001','Alex Example','01-Jan-2027','Promotion',position,'P00001','Promoted to analyst']]));
+  expect(one.fileErrors).toEqual([]);expect(one.records).toHaveLength(1);
+  expect(one.records[0]).toMatchObject({row:2,companyCode:'',companyFromEmployee:true,employeeCode:'E1001',errors:[],cells:{kind:'promotion',positionId:'P00001',remarks:'Promoted to analyst'}});
+  // Only the companies picked for the download are listed.
+  const picked=sheetOf(companies.slice(0,3)).reference;
+  expect(valueRows(picked).every(r=>r[0]==='All companies'||[0,1,2].map(companyCode).includes(r[0]))).toBe(true);
+  expect(picked.some(r=>r.includes(companyCode(10)))).toBe(false);
  },60_000);
 
  it('builds and reads back the four-times template inside the archive, cell and byte budgets',async()=>{
@@ -137,10 +167,12 @@ describe('Movement template Reference size',()=>{
   expect(valueRows(reference)).toEqual([
    ['All companies',label('departmentId'),'D1','Shared department'],
    ['All companies',label('positionId'),'G1','Global one'],['All companies',label('positionId'),'G2','Global two'],
-   ['FICA',label('positionId'),'A1','Only A'],['FICA',label('positionId'),'AB','A and B'],['FICA',label('positionId'),'X','Same code'],['FICA',label('locationId'),'S0','Site 0'],['FICA',label('managerEmploymentId'),'E0','Manager 0'],
-   ['FICB',label('positionId'),'AB','A and B'],['FICB',label('positionId'),'X','Same code'],['FICB',label('locationId'),'S1','Site 1'],['FICB',label('managerEmploymentId'),'E1','Manager 1'],
-   ['FICC',label('positionId'),'X','Other meaning'],['FICC',label('locationId'),'S2','Site 2'],['FICC',label('managerEmploymentId'),'E2','Manager 2'],
+   ['FICA',label('positionId'),'A1','Only A'],['FICA',label('positionId'),'AB','A and B'],['FICA',label('positionId'),'X','Same code'],['FICA',label('locationId'),'S0','Site 0'],
+   ['FICB',label('positionId'),'AB','A and B'],['FICB',label('positionId'),'X','Same code'],['FICB',label('locationId'),'S1','Site 1'],
+   ['FICC',label('positionId'),'X','Other meaning'],['FICC',label('locationId'),'S2','Site 2'],
   ]);
+  // No superior is listed by name or code, test records and leavers included: the note asks for the Employee ID.
+  expect(reference.flat().some(v=>/^E[0-9TX]$/.test(v)||/Manager \d|Test manager|^Left$/.test(v))).toBe(false);
   assertSameAllowedValues(companies,reference,fieldLabels);
   // Only the companies in the template are compared and listed: a company the admin cannot maintain never appears.
   const two=sheetOf(companies.slice(0,2));expect(valueRows(two.reference).some(r=>r[0]==='FICC'||r[3]==='Other meaning'||r[2]==='S2')).toBe(false);

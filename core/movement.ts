@@ -106,6 +106,7 @@ import {
   MOVEMENT_KINDS,
   isComparisonKind,
   movementNeedsEntitlementReprojection,
+  recordOnlyMovementKind,
   type ComparisonKind,
   type MovementKind,
 } from './movement-kinds';
@@ -353,11 +354,22 @@ export type MovementHistoryRow = {
   recordedResignation?: MovementRecordedResignation | null;
   /** Board 511aa74a — on a Rehired row only: the previous period it started from, as recorded on the event. */
   rehiredFrom?: { employmentId: string; employeeCode: string | null } | null;
+  /** Board ba3d0460 — on the Hired row of a period that began with a Rehired event. That row is the returning
+   *  employee's hire, not the person's first, so it is labelled Rehired rather than First Hired. */
+  rehiredPeriod?: boolean;
+  /** Board ba3d0460 — saved as a record only: HR recorded the event on purpose although no employment detail
+   *  differed, so it wrote no assignment, pay, payment-method, reporting-line or date change. */
+  recordOnly?: boolean;
   superiorChange?: SuperiorChange;
   /** Board 8f959c7a — applied Direct Superior rows only: From and inclusive To (null = current). */
   superiorPeriod?: DirectSuperiorPeriod;
   /** Board eb01800b — only on a `recordChange` row (see MovementRecordChangeRow). */
   recordChange?: AssignmentRecordSource;
+  /** Board 0fa3eb53 step 1 — rolled back by a movement import that removed the employee's existing events
+   *  (MOVEMENT_HISTORY_REPLACED_EVENT names this row). Employment History folds that import's rows into one line. */
+  replacedBy?: { attemptId: string; at: string };
+  /** Board 0fa3eb53 step 1 — on the Hired row: its latest hire correction was made by such an import. */
+  correctedByImport?: boolean;
 };
 
 /**
@@ -445,7 +457,7 @@ export type MovementFlatChange = { field: MovementFlatField | MovementEndDateFie
 /** The identity half of a history row (no correction affordances — the detail view never offers them). */
 export type MovementRowSummary = Pick<
   MovementHistoryRow,
-  'id' | 'kind' | 'effectiveDate' | 'entryDate' | 'status' | 'endDate' | 'remarks' | 'reversed'
+  'id' | 'kind' | 'effectiveDate' | 'entryDate' | 'status' | 'endDate' | 'remarks' | 'reversed' | 'rehiredPeriod' | 'recordOnly'
 >;
 
 export type MovementIntentField = 'tenderResignationDate' | 'resignationEffectiveDate' | 'company' | 'businessUnit' | 'department' | 'position' | 'location' |
@@ -533,6 +545,12 @@ const FIELD_RULE_NAMES: Record<string, string> = {
 // Board f3d30999 — INFORMATION_CORRECTION_WITHDRAWN_EVENT is a deleted (withdrawn) information correction. It projects
 // no row; the correction it names is read as WITHDRAWN_CORRECTION_VIEW_TYPE (markWithdrawnCorrections), so no reader
 // treats it as controlling. It is not passive Org evidence (test/organisation-projection-lineage-source.test.ts).
+/** Board 0fa3eb53 step 1 (ADR 2026-12-16 movement import replace) — a movement import that removed an employee's
+ * existing Movement events before importing the file: the import attempt, how many events it rolled back and Information
+ * Corrected records it withdrew, the rows it rolled back and the hire correction it made. It projects NO row; Employment
+ * History reads it to fold exactly those rows into one line and to tag the corrected Hired row. Appended only by
+ * core/movement-import-replace.ts, inside the employee's import savepoint, after the owners' own events. */
+export const MOVEMENT_HISTORY_REPLACED_EVENT = 'employment.movement.history-replaced';
 const MOVEMENT_EVENT_TYPES = [
   'employment.hired',
   'assignment.transferred',
@@ -579,6 +597,7 @@ const MOVEMENT_EVENT_TYPES = [
   MOVEMENT_HISTORY_EDITED_EVENT,
   MOVEMENT_HISTORY_REVERTED_EVENT,
   INFORMATION_CORRECTION_WITHDRAWN_EVENT,
+  MOVEMENT_HISTORY_REPLACED_EVENT,
 ];
 
 /* 30325fc1 — EXTENDED_PROBATION_FIELDS / RESIGNATION_FIELDS were DELETED here. They were the field groups
@@ -616,6 +635,8 @@ type ProjectedRow = Pick<MovementHistoryRow, 'id' | 'kind' | 'effectiveDate' | '
   fields: string[];
   /** Board 154511c4 — recorded as history: it rewrote the period before its date. */
   history?: boolean;
+  /** Board ba3d0460 — a record-only event (payload.recordOnly): it changed nothing. */
+  recordOnly?: boolean;
 };
 
 /** A movement kind the tag may legitimately name (guards a tampered/unknown tag from becoming a label). */
@@ -1069,6 +1090,7 @@ async function projectRows(tx: Tx, tenantId: string, employmentId: string, today
           endDate: p.endDate ?? null,
           remarks: p.remarks ?? null,
           fields:Array.isArray(p.fields)?p.fields:[],
+          ...(p.recordOnly===true?{recordOnly:true}:{}),
         });
         break;
       case 'employment.movement.scheduled':
@@ -1083,6 +1105,7 @@ async function projectRows(tx: Tx, tenantId: string, employmentId: string, today
           endDate: (p.endDate as string | null) ?? null,
           remarks: (p.remarks as string | null) ?? null,
           fields: Array.isArray(p.fields) ? (p.fields as string[]) : [],
+          ...(p.recordOnly===true?{recordOnly:true}:{}),
         });
         break;
 
@@ -1094,6 +1117,10 @@ async function projectRows(tx: Tx, tenantId: string, employmentId: string, today
 
       case HIRE_CORRECTED_EVENT:
         // c063eea9 — no row: the trace is attached to the Hired row by the callers that render it.
+        break;
+
+      case MOVEMENT_HISTORY_REPLACED_EVENT:
+        // Board 0fa3eb53 step 1 — no row: Employment History reads it to fold the rows that import rolled back.
         break;
 
       case MOVEMENT_HISTORY_EVENT:
@@ -1838,6 +1865,11 @@ async function personnelCorrectionViewTx(tx:Tx,tenantId:string,employmentId:stri
  }};
 }
 
+/** Board ba3d0460 — true when this employment period was started by a (live) Rehired event. */
+function startedByRehire(rows: readonly Pick<ProjectedRow, 'kind' | 'reversed'>[]): boolean {
+  return rows.some(row => row.kind === 'rehire' && !row.reversed);
+}
+
 /** Board 511aa74a — the previous period a Rehired event names (core/rehire.ts writes both keys). */
 function rehiredFromOf(payload: unknown): { employmentId: string; employeeCode: string | null } | null {
   const p = (payload ?? {}) as { fromEmploymentId?: unknown; previousEmployeeCode?: unknown };
@@ -1930,6 +1962,9 @@ async function projectMovementHistoryTx(tx:Tx,ctx:SessionContext,employmentId:st
     }
     const superiorLabels = await superiorChangeLabelsTx(tx, ctx.tenantId, [...superiorByRow.values()]);
     const superiorLines = superiorByRow.size ? await directSuperiorLinesTx(tx, ctx.tenantId, employmentId) : [];
+    // Board ba3d0460 — a period that began with a Rehired event: its Hired row is not the person's First Hired.
+    const rehiredPeriod = startedByRehire(rows);
+    const replaced = movementReplacementsOf(events);
     const movements: MovementHistoryRow[] = rows.map((r) => {
       const primaryEvent = eventsById.get(r.id);
       const g = r.groupId ? eventsByGroup.get(r.groupId) ?? [] : primaryEvent ? [primaryEvent] : [];
@@ -1989,6 +2024,10 @@ async function projectMovementHistoryTx(tx:Tx,ctx:SessionContext,employmentId:st
         recordedExit: primaryEvent ? movementRecordedExitOf(primaryEvent, (code) => resolvedTypes.get(code)?.behaviourKind) : null,
         recordedResignation:primaryEvent?movementRecordedResignationOf(primaryEvent):null,
         ...(r.kind==='rehire'&&primaryEvent?{rehiredFrom:rehiredFromOf(primaryEvent.payload)}:{}),
+        ...(r.kind==='hired'&&rehiredPeriod?{rehiredPeriod:true}:{}),
+        ...(r.recordOnly?{recordOnly:true}:{}),
+        ...(r.reversed&&replaced.rows.has(r.id)?{replacedBy:replaced.rows.get(r.id)!}:{}),
+        ...(r.kind==='hired'&&replaced.hireCorrectedByImport?{correctedByImport:true}:{}),
       };
     });
     const resignation=includeResignation?await resignationInformationFromProjection(tx,employmentId,projection):null;
@@ -2490,6 +2529,8 @@ async function projectMovementDetailTx(tx:Tx,ctx:SessionContext,employmentId:str
         endDate: row.endDate,
         remarks: row.remarks,
         reversed: row.reversed,
+        ...(row.kind==='hired'&&startedByRehire(rows)?{rehiredPeriod:true}:{}),
+        ...(row.recordOnly?{recordOnly:true}:{}),
       },
       ...(exitBoundary ? { exitInformation: { effectiveDate: row.effectiveDate } } : {}),
       informationCorrections:correctionView.corrections.get(row.id)??[],
@@ -2787,6 +2828,14 @@ export type CreateMovementInput = {
    * scheduled intent (scheduledInputOf ignores it). The movement import never supplies any.
    */
   documents?: MovementDocumentUpload[];
+  /**
+   * Board ba3d0460 — HR ticked "Save this event as a record only". Honoured only when the submitted values
+   * change nothing and the behaviour admits it (recordOnlyMovementKind): the event is then appended as an
+   * `employment.movement.recorded` with an empty change set and no owner writer runs. When any value
+   * differs the flag is ignored and the event is an ordinary movement; without it, a no-change event is
+   * still refused (MovementNoChangeError).
+   */
+  recordOnly?: boolean;
 } & Partial<Record<MovementFlatField | MovementEndDateField | MovementEmploymentPeriodField, string | null>>;
 
 /** 941c9dac — one field a movement moved, resolved to raw values. The audit record the reporter asked
@@ -2993,6 +3042,40 @@ function movementDeltas(p: CreateMovementInput, cur: MovementCurrentState) {
     changes,
     fields: changes.map((c) => c.field),
   };
+}
+
+/**
+ * Board 0fa3eb53 — PAYROLL EFFECT: what one movement hands to payroll, and from which date: the Basic Salary record
+ * (setCompensation: amount, currency, pay mode, payment term) and the Payment Method (setEmploymentPaymentMethod).
+ * Derived from movementDeltas, the very deltas the comparison writer acts on (compChanged decides the salary write,
+ * dPaymentMethod the payment-method write), so the movement import's check shows it without a second rule. Pure: no
+ * read, no write. `cur` is the state the movement is diffed against (as of its effective date, the baseline
+ * createMovementEventTx's own pre-check reads). A movement that is not a comparison kind has no payroll effect (only
+ * `from`); null means the writer would refuse the input and reports why itself. A new movement's pay starts on its
+ * effective date (the re-dating after closed payroll applies to corrections, never to a new movement).
+ */
+export type MovementPayrollEffect = { from: string; basicSalary?: string; currency?: string | null; payMode?: string | null; paymentTerm?: string | null; paymentMethod?: string | null };
+export function movementPayrollEffect(p: CreateMovementInput, cur: MovementCurrentState): MovementPayrollEffect | null {
+  if (!isComparisonKind(p.kind)) return { from: p.effectiveDate };
+  let d: ReturnType<typeof movementDeltas>;
+  try { d = movementDeltas(p, cur); } catch { return null; }
+  const effect: MovementPayrollEffect = { from: p.effectiveDate };
+  if (d.compChanged) {
+    const basicSalary = d.dSalary ?? Number(cur.basicSalary ?? NaN);
+    if (!Number.isFinite(basicSalary)) return null;
+    effect.basicSalary = String(basicSalary);
+    effect.currency = d.dCurrency ?? cur.currency;
+    effect.payMode = d.dPayMode ?? cur.payMode;
+    effect.paymentTerm = d.dPaymentTerm ?? cur.paymentTerm;
+  }
+  if (d.dPaymentMethod !== undefined) effect.paymentMethod = d.dPaymentMethod;
+  return effect;
+}
+/** The payroll effect of `p` (`kind` the resolved behaviour), its baseline read as of the effective date. Read-only. */
+export async function movementPayrollEffectTx(tx: Tx, p: CreateMovementInput): Promise<MovementPayrollEffect | null> {
+  if (!isComparisonKind(p.kind)) return { from: p.effectiveDate };
+  if (!isCalendarDate(p.effectiveDate)) return null;
+  return movementPayrollEffect(p, await currentStateTx(tx, p.employmentId, p.effectiveDate));
 }
 
 /**
@@ -3415,13 +3498,33 @@ async function scheduleMovementTx(
   }
   const cur = admission?.baseline ?? live;
   const d = movementDeltas(p, cur);
-  if (d.nothingChanged) throw new MovementNoChangeError();
+  // Board ba3d0460 — a future record-only event is kept as a pending line with no intended values; the sweep
+  // marks it applied on its date and writes nothing (applyDueMovementsTx).
+  const recordOnly = d.nothingChanged && recordOnlyRequested(tx, p, kind);
+  if (d.nothingChanged && !recordOnly) throw new MovementNoChangeError();
+  if (recordOnly) await assertRecordOnlyWithinEmploymentTx(tx, ctx, p, p.typeCode ?? kind);
   await assertMovementDateOrderTx(tx,ctx,p,d.fields);
   admission?.capture?.({...cur});
 
   const remarks = p.remarks?.trim() || null;
   const endDate = p.endDate?.trim() || null;
   const groupId = randomUUID();
+  if (recordOnly) {
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId,
+      aggregateType: 'employment',
+      aggregateId: p.employmentId,
+      eventType: 'employment.movement.scheduled',
+      actor: actorOf(ctx),
+      subjectEmploymentId: p.employmentId,
+      payload: {
+        type: p.typeCode ?? kind, effectiveDate: p.effectiveDate, endDate, remarks,
+        recordOnly: true, fields: [], input: {},
+        movement: { type: p.typeCode ?? kind, groupId, remarks, endDate } satisfies MovementTag,
+      },
+    });
+    return { employmentId: p.employmentId, scheduled: true as const, effectiveDate: p.effectiveDate, groupId, recordOnly: true as const };
+  }
   await appendEvent(tx, {
     tenantId: ctx.tenantId,
     aggregateType: 'employment',
@@ -3449,6 +3552,67 @@ async function scheduleMovementTx(
     },
   });
   return { employmentId: p.employmentId, scheduled: true as const, effectiveDate: p.effectiveDate, groupId };
+}
+
+/**
+ * Board ba3d0460 — HR asked to keep a no-change event as a record only, and its behaviour admits that
+ * (recordOnlyMovementKind: every comparison behaviour except Entity Transfer and the Contract Renewal posting).
+ * A Contract Personnel posting never arrives as a record-only event.
+ */
+function recordOnlyRequested(tx: Tx, p: CreateMovementInput, kind: string): boolean {
+  return p.recordOnly === true && recordOnlyMovementKind(kind) && !p.contractPostingId
+    && !contractPostingMovementAuthorityTx(tx, p as unknown as Record<string, unknown>);
+}
+
+/**
+ * Board ba3d0460 — the Effective Date rule a writer would otherwise enforce. A record-only event runs no writer,
+ * so it is checked here: on or after the Group Join Date and not after a recorded exit.
+ *
+ * A record only is also refused when the same event type already stands on the same Effective Date (pending or
+ * applied, not rolled back): it would add a second identical line that changes nothing. This keeps a re-run of the
+ * same Movement import file a refusal ("would not change the employee") instead of a duplicate line per row.
+ */
+async function assertRecordOnlyWithinEmploymentTx(tx: Tx, ctx: SessionContext, p: CreateMovementInput, type: string) {
+  const [dates] = await tx.select({ hiredOn: employment.hiredOn, terminatedOn: employment.terminatedOn,
+    lastWorkingDate: employment.lastWorkingDate, resignationDate: employment.resignationDate })
+    .from(employment).where(eq(employment.id, p.employmentId)).limit(1);
+  if (!dates) throw new Error('Employment not found');
+  if (p.effectiveDate < dates.hiredOn) throw new MovementBeforeGroupJoinDateError(dates.hiredOn);
+  const exit = [dates.terminatedOn, dates.lastWorkingDate, dates.resignationDate].filter((date): date is string => !!date).sort()[0];
+  if (exit && p.effectiveDate > exit) throw new Error('The Effective Date must fall within the employee’s employment.');
+  const { rows, events } = await projectRows(tx, ctx.tenantId, p.employmentId);
+  if (rows.some(row => !row.reversed && row.effectiveDate === p.effectiveDate
+    && recordedMovementKind(row, groupEventsOf(events, row)) === type)) {
+    throw new MovementNoChangeError('This event is already recorded on this Effective Date and would not change anything — there is nothing new to record.');
+  }
+}
+
+/**
+ * Board ba3d0460 — save a record-only event dated today or earlier: the standard `employment.movement.recorded`
+ * event with an empty change set, tagged so it owns its Employment History line (and any supporting documents).
+ * No owner writer runs: assignment, grade, pay, payment method, reporting line and employment dates are untouched,
+ * so nothing later needs replaying and payroll has nothing to recalculate.
+ */
+async function recordOnlyMovementTx(tx: Tx, ctx: SessionContext, p: CreateMovementInput, kind: string) {
+  await assertRecordOnlyWithinEmploymentTx(tx, ctx, p, p.typeCode ?? kind);
+  await assertMovementDateOrderTx(tx, ctx, p, []);
+  const remarks = p.remarks?.trim() || null;
+  const endDate = p.endDate?.trim() || null;
+  const groupId = randomUUID();
+  const type = p.typeCode ?? kind;
+  await appendEvent(tx, {
+    tenantId: ctx.tenantId,
+    aggregateType: 'employment',
+    aggregateId: p.employmentId,
+    eventType: 'employment.movement.recorded',
+    actor: actorOf(ctx),
+    subjectEmploymentId: p.employmentId,
+    payload: {
+      type, effectiveDate: p.effectiveDate, endDate, remarks, recordOnly: true, fields: [], changes: [],
+      movement: { type, groupId, remarks, endDate } satisfies MovementTag,
+    },
+  });
+  return { employmentId: p.employmentId, groupId, recordOnly: true as const, changes: [] as MovementChange[] };
 }
 
 // Resignation information is a lifecycle effect, not a termination or final-pay command.
@@ -3968,16 +4132,20 @@ export async function createMovementEventTx(tx:Tx,ctx:SessionContext,rawInput:Cr
   await lockLeaveConfigurationForWriterTx(tx, ctx.tenantId);
   if (!probationMovementAuthorityTx(tx, rawInput)) assertMovementAdmin(ctx, 'record a movement');
   await lockPayrollInputsTx(tx, { employmentIds: [rawInput.employmentId], companyIds: rawInput.companyId ? [rawInput.companyId] : [] });
+  // Board ba3d0460 — a record-only event (nothing differs on its Effective Date) changes no state, so it is
+  // neither a Direct Superior change nor an insert that later movements must be replayed over.
+  let recordOnly=false;
   if(!probationMovementAuthorityTx(tx,rawInput)&&isCalendarDate(rawInput.effectiveDate)&&rawInput.effectiveDate<=todayInKualaLumpur()){
     const resolved=await resolveInputTypeTx(tx,ctx,rawInput,'record');
     if(isComparisonKind(resolved.kind)){
       await lockMovementSubjectTx(tx,resolved.employmentId);
       const delta=movementDeltas(resolved,await currentStateTx(tx,resolved.employmentId,resolved.effectiveDate));
-      if(resolved.kind==='reportingLineChange'&&!delta.fields.includes('managerEmploymentId'))throw new DirectSuperiorUnchangedError();
+      recordOnly=delta.nothingChanged&&recordOnlyRequested(tx,resolved,resolved.kind);
+      if(resolved.kind==='reportingLineChange'&&!recordOnly&&!delta.fields.includes('managerEmploymentId'))throw new DirectSuperiorUnchangedError();
       await assertMovementDateOrderTx(tx,ctx,resolved,delta.fields);
     }
   }
-  if (!probationMovementAuthorityTx(tx, rawInput) && isCalendarDate(rawInput.effectiveDate) && rawInput.effectiveDate < todayInKualaLumpur()) {
+  if (!recordOnly && !probationMovementAuthorityTx(tx, rawInput) && isCalendarDate(rawInput.effectiveDate) && rawInput.effectiveDate < todayInKualaLumpur()) {
     const input = await resolveInputTypeTx(tx, ctx, rawInput, 'record');
     if (isComparisonKind(input.kind)) {
       return withProtectedMovementHistoryTx(tx, ctx, rawInput.employmentId,
@@ -4081,7 +4249,13 @@ async function dispatchMovementEventTx(tx:Tx,ctx:SessionContext,rawInput:CreateM
     const documents = await assertMovementFieldRulesTx(tx, ctx, p, carriedFields, () =>
       future && futureAdmission?.baseline ? Promise.resolve(futureAdmission.baseline) : currentStateTx(tx, p.employmentId),
     );
-    const written = future
+    // Board ba3d0460 — today or earlier, nothing differs on the Effective Date and HR asked for a record only:
+    // record the event and run no writer. A future one is kept pending by scheduleMovementTx.
+    const recordOnly = !future && recordOnlyRequested(tx, p, p.kind)
+      && movementDeltas(p, await currentStateTx(tx, p.employmentId, p.effectiveDate)).nothingChanged;
+    const written = recordOnly
+      ? await recordOnlyMovementTx(tx, ctx, p, p.kind)
+      : future
       ? await scheduleMovementTx(tx, ctx, p, p.kind as ComparisonKind, futureAdmission)
       : await applyComparisonMovementTx(tx, ctx, p, p.kind);
     if (correction) await storeCorrectionDocumentsTx(tx, ctx, p.employmentId, correction.fromGroupId, written.groupId, carriedFields, documents);
@@ -4419,7 +4593,9 @@ export async function applyDueMovementsTx(
     };
 
     let changes: MovementChange[] = [];
-    try {
+    // Board ba3d0460 — a record-only event takes effect by being marked applied: it has no values to write.
+    if (payload.recordOnly === true) noop += 1;
+    else try {
       await withProtectedMovementHistoryTx(tx, ctx, employmentId, async () => {
       const isContractPosting = !!input.contractPostingId;
       const applyContract = () => withContractPostingIntentTx(tx,input.contractPostingId ?? '',async intent=>{
@@ -5370,6 +5546,61 @@ export async function movementRowsAfterSequenceTx(tx: Tx, ctx: SessionContext, e
 }
 
 /** ac6645ec — a whole-import revert rolls each movement back through the one rollback body, with its reason. */
+/** Board 0fa3eb53 step 1 — the rows each replacing movement import rolled back (named by its marker event), and whether
+ * the hire's latest correction was made by one of those imports. Only the rows a marker names are folded; a row rolled
+ * back any other way displays exactly as before. */
+function movementReplacementsOf(events: RawEvent[]) {
+  const rows = new Map<string, { attemptId: string; at: string }>(), hireIds = new Set<string>();
+  for (const event of events) {
+    if (event.eventType !== MOVEMENT_HISTORY_REPLACED_EVENT) continue;
+    const p = (event.payload ?? {}) as { attemptId?: unknown; reversedMovementIds?: unknown; hireCorrectionEventId?: unknown };
+    if (typeof p.attemptId !== 'string') continue;
+    for (const id of Array.isArray(p.reversedMovementIds) ? p.reversedMovementIds : []) if (typeof id === 'string') rows.set(id, { attemptId: p.attemptId, at: new Date(event.occurredAt).toISOString() });
+    if (typeof p.hireCorrectionEventId === 'string') hireIds.add(p.hireCorrectionEventId);
+  }
+  const latestHire = [...events].reverse().find((event) => event.eventType === HIRE_CORRECTED_EVENT);
+  return { rows, hireCorrectedByImport: !!latestHire && hireIds.has(latestHire.id) };
+}
+
+/** Board 0fa3eb53 step 1 — what removing an employee's existing Movement events would roll back, read from the same
+ * projection and the same correctability rule Roll Back uses (no second rule):
+ *  - `movements`: every live row (not Hired, not already rolled back, not superseded; a pending one is cancelled), newest
+ *    first (effective date, then ledger order), so each Roll Back finds no later live movement to replay;
+ *  - `corrections`: every Information Corrected record the 8160 withdrawal owner can withdraw (manual or Excel, dated,
+ *    not already withdrawn, the latest of its edit chain), newest first;
+ *  - `blocker`: the first row the import may not roll back. A Rehired event (only its own Roll Back undoes it), a
+ *    Contract Personnel posting, or any other row Roll Back refuses: the employee is excluded and left unchanged.
+ * Corrections other owners recorded (hire corrections of the original hire, Direct Superior periods, older processes)
+ * are not withdrawn; when one protects a row, that row's Roll Back refuses with its own sentence. */
+export type MovementReplacementPlan = {
+  movements: { id: string; kind: string; effectiveDate: string; sequence: number; pending: boolean }[];
+  corrections: { id: string; effectiveOn: string; sequence: number }[];
+  blocker: { reason: 'rehired' | 'contractPosting' | 'notReversible'; kind: string; effectiveDate: string } | null;
+};
+export async function movementReplacementPlanTx(tx: Tx, ctx: SessionContext, employmentId: string): Promise<MovementReplacementPlan> {
+  const { events, rows, statusOf, resolvedTypes } = await projectRows(tx, ctx.tenantId, employmentId);
+  const movements: MovementReplacementPlan['movements'] = [];
+  let blocker: MovementReplacementPlan['blocker'] = null;
+  for (const row of rows) {
+    if (row.kind === 'hired' || row.reversed) continue;
+    const status = statusOf(row);
+    if (status === 'superseded') continue;
+    const group = groupEventsOf(events, row), behaviour = resolvedTypes.get(recordedMovementKind(row, group))?.behaviourKind ?? null;
+    const reason = behaviour === 'rehire' || row.kind === 'rehire' ? 'rehired'
+      : (behaviour && isContractPostingMovementKind(behaviour)) || group.some((event) => !!(event.payload as { movement?: MovementTag } | null)?.movement?.contractPostingId) ? 'contractPosting'
+      : !correctabilityOf(row, group, true, behaviour).canReverse ? 'notReversible' : null;
+    if (reason) { blocker ??= { reason, kind: row.kind, effectiveDate: row.effectiveDate }; continue; }
+    movements.push({ id: row.id, kind: row.kind, effectiveDate: row.effectiveDate, sequence: row.sequence, pending: status === 'pending' });
+  }
+  movements.sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate) || b.sequence - a.sequence);
+  const live = events.filter((event) => event.eventType === 'employment.information.corrected');
+  const withdrawn = withdrawnCorrections(events), edited = editedCorrectionSequences(live, withdrawn);
+  const corrections = live.filter((event) => correctionWithdrawalBlock(event, withdrawn, edited) === null)
+    .map((event) => ({ id: event.id, effectiveOn: String((event.payload as { effectiveOn?: unknown } | null)?.effectiveOn ?? ''), sequence: event.sequence }))
+    .sort((a, b) => b.effectiveOn.localeCompare(a.effectiveOn) || b.sequence - a.sequence);
+  return { movements, corrections, blocker };
+}
+
 export async function reverseMovementForImportTx(tx: Tx, ctx: SessionContext, employmentId: string, movementId: string, reason: string, opts?: { acknowledgeClosedPayroll?: boolean }) {
   assertMovementAdmin(ctx, 'roll back a movement');
   if (!reason.trim()) throw new MovementReasonRequiredError('A reason is required. Record why this movement event is being rolled back.');
@@ -5394,7 +5625,8 @@ async function deleteMovementInEffectiveOrderBodyTx(tx:Tx,ctx:SessionContext,emp
  await reversalGuardTx(tx,ctx,employmentId,movementId);
  const group=groupEventsOf(events,row);
  const spanEnd=Math.max(...group.map(event=>event.sequence));
- const later=row.scheduled&&statusOf(row)==='pending'?[]:
+ // Board ba3d0460 — a record-only event wrote nothing, so deleting it steps back over no later movement.
+ const later=row.recordOnly||(row.scheduled&&statusOf(row)==='pending')?[]:
   await laterReplayPlanTx(tx,events,rows,statusOf,resolvedTypes,row,spanEnd,row.effectiveDate);
  for(const step of [...later].sort((a,b)=>b.sequence-a.sequence)){
   await reverseMovementTx(tx,ctx,employmentId,step.movementId,reason,true,{replayOf:movementId});
@@ -5438,7 +5670,7 @@ export async function movementCorrectionBaseTx(tx: Tx, ctx: SessionContext, empl
         const value: unknown = Reflect.get(saved, key);
         if (value === null || typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) retained[key] = value;
       }
-      input = { ...retained, ...plain } as CreateMovementInput;
+      input = { ...retained, ...plain, ...(row.recordOnly ? { recordOnly: true } : {}) } as CreateMovementInput;
     } else if (['secondment','actingPosition','probationExtension','joinDateChange','groupJoinDateCorrection'].includes(behaviour)) input = plain;
     else if(behaviour==='blacklist'){
       const leg=g.find(event=>['employment.blacklisted','employment.blacklist.cleared'].includes(event.eventType));
@@ -5446,7 +5678,8 @@ export async function movementCorrectionBaseTx(tx: Tx, ctx: SessionContext, empl
     }
     else if (isComparisonKind(behaviour) || behaviour === 'resignation') {
       const { typeCode: _code, ...replayed } = await replayInputOfTx(tx, row, g, behaviour);
-      input = { ...replayed, employmentId, kind: recordedKind };
+      // Board ba3d0460 — a record-only event re-records (an import revert) as a record only again.
+      input = { ...replayed, employmentId, kind: recordedKind, ...(row.recordOnly ? { recordOnly: true } : {}) };
       const moved = g.find((e) => e.eventType === 'employment.company.transferred');
       const to = (moved?.payload as { after?: { companyId?: string } } | undefined)?.after?.companyId;
       if (to) input.companyId = to;
@@ -5763,14 +5996,24 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
       // inverse back as part of this transaction (including when called by an import).
       const interchangeable = rowBehaviour !== null && isComparisonKind(rowBehaviour) && isComparisonKind(p.kind)
         && !crossesConfirmation(rowBehaviour, p.kind) && !crossesEntityTransfer(rowBehaviour, p.kind);
-      if ((rowBehaviour !== p.kind && !interchangeable) || ['probationExtension','joinDateChange','groupJoinDateCorrection','blacklist'].includes(rowBehaviour ?? '')) {
-        if(rowBehaviour===p.kind && p.effectiveDate===row.effectiveDate && (rawEdit.endDate===undefined||endDate===row.endDate) && (rawEdit.remarks===undefined||remarks===row.remarks) && p.kind!=='blacklist')throw new MovementNoChangeError();
+      // Board ba3d0460 — a record-only event is corrected like a replaced one: its (empty) inverse, then the corrected
+      // event through the New Event dispatcher, which records it again as a record only when it still changes
+      // nothing and HR ticked that, or applies it as an ordinary movement when values now differ.
+      const recordOnlyRow = !!row.recordOnly && isComparisonKind(p.kind);
+      const recordOnlyAgain = recordOnlyRow && recordOnlyRequested(tx, p, p.kind)
+        && movementDeltas(p, await currentStateTx(tx, p.employmentId, p.effectiveDate)).nothingChanged;
+      if (recordOnlyRow && recordOnlyAgain && (p.typeCode ?? p.kind) === recordedMovementKind(row, groupEventsOf(events, row))
+        && p.effectiveDate === row.effectiveDate && (rawEdit.endDate === undefined || endDate === row.endDate)
+        && (rawEdit.remarks === undefined || remarks === row.remarks)) throw new MovementNoChangeError();
+      if (recordOnlyRow || (rowBehaviour !== p.kind && !interchangeable) || ['probationExtension','joinDateChange','groupJoinDateCorrection','blacklist'].includes(rowBehaviour ?? '')) {
+        if(!recordOnlyRow && rowBehaviour===p.kind && p.effectiveDate===row.effectiveDate && (rawEdit.endDate===undefined||endDate===row.endDate) && (rawEdit.remarks===undefined||remarks===row.remarks) && p.kind!=='blacklist')throw new MovementNoChangeError();
         const sourceGroup = groupEventsOf(events, row);
         const eligibility = correctabilityOf(row, sourceGroup, true, rowBehaviour);
         if (status === 'superseded' || !eligibility.canReverse) {
           throw new MovementNotCorrectableError('This event cannot be replaced safely from Movement. Review its recorded history before changing the event type.');
         }
-        if (status === 'applied' && (eligibility.stateChanging || !['secondment', 'actingPosition'].includes(p.kind))) {
+        // A record-only replacement changes nothing either, so no later movement needs stepping back over.
+        if (status === 'applied' && !recordOnlyAgain && (eligibility.stateChanging || !['secondment', 'actingPosition'].includes(p.kind))) {
           const spanEnd = Math.max(...sourceGroup.map(event => event.sequence));
           replay = await laterReplayPlanTx(tx, events, rows, statusOf, resolvedTypes, row, spanEnd, p.effectiveDate!);
           for (const later of [...replay].reverse()) {

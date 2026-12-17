@@ -5,10 +5,10 @@ import { listCompanies } from '@/core/read';
 import { listProfileOptions } from '@/core/profile-options';
 import { packFor } from '@/localization/registry';
 import { listCompanyBankProfiles } from '@/core/bank-profile';
-import { listCompanyStatutoryAuthorities, listSignatoryCandidates } from '@/packs/payroll/service';
+import { listCompanyStatutoryAuthorities, listSavedSignatories } from '@/packs/payroll/service';
 import { Card, ErrorBanner, PageHeader, pageWideCls } from '@/components/ui';
 import { StatutorySetupScreen } from '@/components/statutory-setup-screen';
-import { saveCompanyStatutoryTabAction } from '../../statutory-tab-actions';
+import { saveCompanyStatutoryTabAction, searchStatutorySignatoriesAction } from '../../statutory-tab-actions';
 import {
   removeCompanyStatutoryAuthorityAction,
   setCompanyStatutoryAuthorityAction,
@@ -81,7 +81,9 @@ export default async function CompanyStatutorySetupPage({
     // number and its HRD Corp rate (company_statutory_my — the COUNTRY axis, not Payroll), so hiding the
     // screen would take that identity away from a tenant without Payroll. r298's reasoning, unchanged.
     listCompanyStatutoryAuthorities(s, companyId),
-    listSignatoryCandidates(s),
+    // Board 3c2cbc4e — each body's SAVED signatory, named wherever they work (core/statutory-signatory.ts). The
+    // candidates are no longer read here: the picker asks the server as the administrator types.
+    listSavedSignatories(s, companyId),
     listProfileOptions(s, 'state', { activeOnly: true }),
   ]);
 
@@ -109,6 +111,7 @@ export default async function CompanyStatutorySetupPage({
         {isMY ? (
           <StatutorySetupScreen
             companyId={c.id}
+            companyName={c.name}
             filingCountry={c.country}
             statutory={statutory ? {
               epfEmployerNo: statutory.epfEmployerNo,
@@ -118,15 +121,14 @@ export default async function CompanyStatutorySetupPage({
             } : null}
             statutoryAuthorities={authorities}
             bankProfiles={bankProfiles}
-            // The authorised-signatory picker is COMPANY-scoped: the service refuses to newly appoint
-            // anyone who is not an active employee of this company, so a tenant-wide list would only
-            // offer choices that fail on save.
-            signatories={signatories.filter((sg) => sg.companyId === companyId)}
+            // Board 3c2cbc4e — the saved signatories only; the search for a new one runs on the server across
+            // every company this administrator manages (`searchSignatories` below).
+            signatories={signatories}
             stateOptions={stateOpts.map((o) => ({ value: o.value, label: o.label }))}
             backHref={backHref}
             actions={{
               /**
-               * Three server actions, each declared in a `'use server'` module and passed BY REFERENCE,
+               * Four server actions, each declared in a `'use server'` module and passed BY REFERENCE,
                * never wrapped in a closure built here (the r123 hazard, which
                * test/server-client-boundary.test.ts pins). `saveStatutoryScreen` is the one Save;
                * `setStatutoryAuthority` is each card form's own binding, which the save scope intercepts;
@@ -135,6 +137,7 @@ export default async function CompanyStatutorySetupPage({
               saveStatutoryScreen: saveCompanyStatutoryTabAction,
               setStatutoryAuthority: setCompanyStatutoryAuthorityAction,
               removeStatutoryAuthority: removeCompanyStatutoryAuthorityAction,
+              searchSignatories: searchStatutorySignatoriesAction,
             }}
           />
         ) : (

@@ -103,6 +103,7 @@ import { controlDisplay, fieldLabel, hiddenInputIsUserFacing, isMirrorInput } fr
 import { EmployeeSearchField } from '../components/employee-search-field';
 import { __resetUnsavedGuards } from '../lib/unsaved-changes';
 import type { TabSaveResult } from '../lib/tab-save-sections';
+import type { SavedSignatory, SignatoryCandidate } from '../lib/signatory-candidate';
 
 const org = messages.admin.organization;
 const noop = () => undefined;
@@ -153,10 +154,54 @@ const IDENTITY = {
   hrdfStatus: 'mandatory' as const,
 };
 
-const SIGNATORIES = [
-  { personId: 'p1', name: 'Aminah binti Ali', employeeCode: 'EMP-0001' },
-  { personId: 'p2', name: 'Bala a/l Muthu', employeeCode: 'EMP-0002' },
+/**
+ * Board 3c2cbc4e — the SAVED signatory of each body, as the page reads them through the shared signatory owner
+ * (core/statutory-signatory.ts). EPF's is Aminah, still an active employee of this company.
+ */
+const SIGNATORIES: SavedSignatory[] = [
+  {
+    authority: 'epf',
+    personId: 'p1',
+    name: 'Aminah binti Ali',
+    employeeCode: 'EMP-0001',
+    position: 'Finance Manager',
+    companyName: 'Demo Sdn Bhd',
+    sameCompany: true,
+    active: true,
+    employed: true,
+  },
 ];
+
+/** What the server search answers: Aminah of this company, and Bala, a director employed by a sister company. */
+const CANDIDATES: SignatoryCandidate[] = [
+  {
+    personId: 'p1',
+    employmentId: 'e1',
+    name: 'Aminah binti Ali',
+    employeeCode: 'EMP-0001',
+    position: 'Finance Manager',
+    department: 'Finance',
+    company: 'Demo Sdn Bhd',
+    companyId: 'c1',
+    sameCompany: true,
+    status: 'active',
+  },
+  {
+    personId: 'p2',
+    employmentId: 'e2',
+    name: 'Bala a/l Muthu',
+    employeeCode: 'EMP-0002',
+    position: 'Director',
+    department: 'Board',
+    company: 'Sister Sdn Bhd',
+    companyId: 'c2',
+    sameCompany: false,
+    status: 'active',
+  },
+];
+const searchSignatories = vi.fn(async (_companyId: string, query: string) =>
+  CANDIDATES.filter((c) => `${c.employeeCode} ${c.name}`.toLowerCase().includes(query.toLowerCase())),
+);
 
 const wrap = (node: React.ReactNode) =>
   render(
@@ -169,6 +214,7 @@ const wrap = (node: React.ReactNode) =>
 function mountScreen(over: Record<string, unknown> = {}, save?: (fd: FormData) => Promise<TabSaveResult>) {
   const props = {
     companyId: 'c1',
+    companyName: 'Demo Sdn Bhd',
     filingCountry: 'MY',
     statutory: IDENTITY,
     statutoryAuthorities: [SAVED_EPF],
@@ -180,6 +226,7 @@ function mountScreen(over: Record<string, unknown> = {}, save?: (fd: FormData) =
       saveStatutoryScreen: save ?? (async () => ({ ok: true, saved: [] })),
       setStatutoryAuthority: noop,
       removeStatutoryAuthority: noop,
+      searchSignatories,
     },
     ...over,
   };
@@ -239,6 +286,7 @@ beforeEach(() => {
   push.mockClear();
   toastSuccess.mockClear();
   toastError.mockClear();
+  searchSignatories.mockClear();
 });
 
 afterEach(() => {
@@ -533,7 +581,7 @@ describe('§2 one Save for the whole screen, and it writes ONLY the bodies you t
       ok: false,
       saved: [],
       failedSection: 'epf',
-      error: 'Choose a signatory who is an active employee of this company',
+      error: 'Choose a signatory who is an active employee of a company you manage',
     }));
     mountScreen({}, save);
     await u.type(fieldIn('epf', 'accountNo'), 'X');
@@ -542,7 +590,7 @@ describe('§2 one Save for the whole screen, and it writes ONLY the bodies you t
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     // Still here, still eight cards, and the refusal is on the screen that holds the boxes it is about.
     expect(document.querySelectorAll('[data-statutory-card]')).toHaveLength(STATUTORY_AUTHORITIES.length);
-    expect(screen.getByRole('alert').textContent).toContain('active employee of this company');
+    expect(screen.getByRole('alert').textContent).toContain('active employee of a company you manage');
     expect(push, 'a refusal navigates nowhere').not.toHaveBeenCalled();
   });
 });
@@ -635,12 +683,13 @@ describe('§3 what each body’s card actually submits', () => {
   });
 
   /**
-   * A DEPARTED SIGNATORY STAYS POSTED. `EmployeeSearchField` drops a value that is not in its own option
-   * list, which would have turned "edit the phone number" into "clear the authorised signatory" — so the
-   * stored person is injected as an option and the hidden input keeps posting their id.
+   * A SAVED SIGNATORY THE OWNER CANNOT DESCRIBE STAYS POSTED. Board 3c2cbc4e: the page now names every saved
+   * signatory wherever they work (core/statutory-signatory.ts), so this is only the fallback for an id the owner
+   * returned nothing for. The hidden input keeps posting the id on record, so "edit the phone number" can never
+   * turn into "clear the authorised signatory".
    */
-  it('keeps a signatory who has since LEFT selectable rather than silently clearing them', () => {
-    mountScreen({ signatories: [SIGNATORIES[1]] });
+  it('keeps a saved signatory the page could not describe posted, named as kept on record', () => {
+    mountScreen({ signatories: [] });
     expect(fieldIn('epf', 'signatoryPersonId').value, 'still on record').toBe('p1');
     /**
      * AND THE HALF THAT TELLS THE OPERATOR. The searchable field shows its selection as the VALUE of its
@@ -652,6 +701,16 @@ describe('§3 what each body’s card actually submits', () => {
     expect(combo.value, 'named as kept on record, not shown blank').toContain(org.authoritySignatoryFormer);
   });
 
+  it('names the saved signatory and their current job under the box', () => {
+    mountScreen();
+    const combo = cardOf('epf').querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    expect(combo.value).toBe('EMP-0001 · Aminah binti Ali');
+    const detail = cardOf('epf').querySelector('[data-signatory-selection]')!;
+    expect(detail.textContent).toContain('Finance Manager · Demo Sdn Bhd');
+    expect(cardOf('epf').querySelector('[data-signatory-inactive]'), 'an active signatory raises no warning').toBeNull();
+    expect(cardOf('epf').querySelector('[data-statutory-card-signatory-review]')).toBeNull();
+  });
+
   it('a signatory pick reaches the hidden input the form submits', async () => {
     const u = userEvent.setup();
     mountScreen({ statutoryAuthorities: [{ ...SAVED_EPF, signatoryPersonId: null }] });
@@ -659,6 +718,103 @@ describe('§3 what each body’s card actually submits', () => {
     await u.type(combo, 'Bala');
     await u.click(await screen.findByText(/Bala a\/l Muthu/));
     expect(fieldIn('epf', 'signatoryPersonId').value).toBe('p2');
+    expect(searchSignatories, 'the search asks about THIS company').toHaveBeenLastCalledWith('c1', 'Bala');
+    // A director of a sister company is a deliberate choice: the box says so after the pick.
+    expect(cardOf('epf').querySelector('[data-signatory-selection]')!.textContent).toContain(org.signatoryOtherCompany);
+  });
+});
+
+/**
+ * Board 3c2cbc4e — A SAVED SIGNATORY WHO HAS LEFT. Named, warned and never replaced or cleared for the
+ * administrator: the card saves only after they choose someone else or tick "Keep this signatory for now".
+ */
+describe('§3b a saved signatory who is no longer an active employee', () => {
+  const LEFT: SavedSignatory = {
+    ...SIGNATORIES[0],
+    position: 'Finance Manager',
+    active: false,
+  };
+
+  it('names them, says they have left, and flags the card for review', () => {
+    mountScreen({ signatories: [LEFT] });
+    const card = cardOf('epf');
+    expect(fieldIn('epf', 'signatoryPersonId').value, 'still the saved signatory').toBe('p1');
+    expect(card.querySelector<HTMLInputElement>('input[role="combobox"]')!.value).toBe('EMP-0001 · Aminah binti Ali');
+    const detail = card.querySelector('[data-signatory-selection]')!.textContent ?? '';
+    expect(detail).toContain(org.signatoryLast.replace('{details}', 'Finance Manager · Demo Sdn Bhd'));
+    expect(detail).toContain(messages.people.employeeStatus.resigned);
+    const warning = card.querySelector('[data-signatory-inactive="epf"]')!;
+    expect(warning.textContent).toContain(
+      org.signatoryInactiveWarningTitle.replace('{signatory}', 'Aminah binti Ali (EMP-0001)'),
+    );
+    expect(warning.textContent).toContain(org.signatoryInactiveWarningBody);
+    expect(card.querySelector('[data-statutory-card-signatory-review="epf"]')!.textContent).toBe(org.signatoryReviewBadge);
+    // The status word keeps its own meaning beside the review chip.
+    expect(card.querySelector('[data-statutory-card-status="epf"]')!.textContent).toBe(org.statutoryCardSetUp);
+    // Only the body whose signatory left is flagged.
+    expect(document.querySelectorAll('[data-statutory-card-signatory-review]')).toHaveLength(1);
+  });
+
+  it('offers "Keep this signatory for now" as a required tick inside the card’s own form', () => {
+    mountScreen({ signatories: [LEFT] });
+    const keep = fieldIn('epf', 'keepInactiveSignatory');
+    expect(keep.type).toBe('checkbox');
+    expect(keep.checked, 'never ticked for them').toBe(false);
+    expect(keep.required, 'the card cannot be saved with neither choice made').toBe(true);
+    expect(keep.closest('form')).toBe(formOf('epf'));
+    expect(fieldLabel(keep), 'the change summary names the choice').toBe(org.signatoryKeep);
+    expect(document.getElementById(keep.getAttribute('aria-describedby')!)!.textContent).toBe(org.signatoryKeepHint);
+  });
+
+  it('blocks the Save of that card until the tick or a new signatory, and posts the tick when given', async () => {
+    const u = userEvent.setup();
+    const seen: FormData[] = [];
+    const save = vi.fn(async (fd: FormData) => {
+      seen.push(fd);
+      return { ok: true, saved: ['epf'] };
+    });
+    mountScreen({ signatories: [LEFT] }, save);
+    await u.type(fieldIn('epf', 'phone'), '9');
+    await waitFor(() => expect(saveButton('bar').disabled).toBe(false));
+    await u.click(saveButton('bar'));
+    expect(save, 'the browser validation of the dirty card stops the save').not.toHaveBeenCalled();
+
+    // `swallowNavigation` cancels EVERY click's default action, and a checkbox's default action is the tick itself;
+    // it is set aside for this one click on a control that navigates nowhere.
+    document.removeEventListener('click', swallowNavigation);
+    await u.click(fieldIn('epf', 'keepInactiveSignatory'));
+    document.addEventListener('click', swallowNavigation);
+    expect(fieldIn('epf', 'keepInactiveSignatory').checked).toBe(true);
+    await u.click(saveButton('bar'));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(seen[0].get('section.epf.signatoryPersonId'), 'the saved signatory is kept').toBe('p1');
+    expect(seen[0].get('section.epf.keepInactiveSignatory'), 'and the choice travels with the save').toBe(
+      org.signatoryKeepValue,
+    );
+  }, FULL_SCREEN_JOURNEY_TIMEOUT);
+
+  it('choosing someone else takes the warning and the tick away', async () => {
+    const u = userEvent.setup();
+    mountScreen({ signatories: [LEFT] });
+    const combo = cardOf('epf').querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    await u.clear(combo);
+    await u.type(combo, 'Bala');
+    await u.click(await screen.findByText(/Bala a\/l Muthu/));
+    expect(fieldIn('epf', 'signatoryPersonId').value).toBe('p2');
+    expect(cardOf('epf').querySelector('[data-signatory-inactive]')).toBeNull();
+    expect(cardOf('epf').querySelector('[name="keepInactiveSignatory"]')).toBeNull();
+  });
+
+  it('a saved signatory with no employment at all reads "Not an employee", never a job', () => {
+    mountScreen({
+      signatories: [{ ...LEFT, employeeCode: null, position: null, companyName: null, employed: false }],
+    });
+    const detail = cardOf('epf').querySelector('[data-signatory-selection]')!.textContent ?? '';
+    expect(detail).toContain(org.signatoryNotEmployee);
+    expect(detail).not.toContain(messages.people.employeeStatus.resigned);
+    expect(
+      cardOf('epf').querySelector('[data-signatory-inactive="epf"]')!.textContent,
+    ).toContain(org.signatoryInactiveWarningTitle.replace('{signatory}', 'Aminah binti Ali'));
   });
 });
 
@@ -741,6 +897,20 @@ describe('§4 the searchable field is still legible to the tab-save walker (carr
     for (const a of STATUTORY_AUTHORITIES) {
       expect(fieldIn(a, 'signatoryPersonId').getAttribute('data-field-label'), a).toBe(org.authoritySignatory);
     }
+  });
+
+  /**
+   * Board 3c2cbc4e — THE SCREEN'S OWN FIELD has the same shape. The cards no longer mount `EmployeeSearchField`
+   * (it keeps its other consumers); they mount `SignatorySearchField`, which must stay legible to the walker too.
+   */
+  it('the screen’s signatory field is user-facing and shows the person, not the id', () => {
+    mountScreen();
+    const el = fieldIn('epf', 'signatoryPersonId');
+    expect(el.type).toBe('hidden');
+    expect(hiddenInputIsUserFacing(el)).toBe(true);
+    expect(controlDisplay(el)).toContain('Aminah binti Ali');
+    expect(controlDisplay(el)).not.toContain('p1');
+    expect(fieldLabel(el)).toBe(org.authoritySignatory);
   });
 
   /** A signatory-only edit makes the screen dirty — the r352 defect, executed on this screen. */

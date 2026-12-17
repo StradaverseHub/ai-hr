@@ -206,6 +206,8 @@ describe('03877e — the specific explanation for each refusal', () => {
       drizzleError('22000', 'some other data exception'),
       drizzleError('42501', 'permission denied for table payroll_batch'),
       drizzleError('23505', 'duplicate key value violates unique constraint'),
+      // a1412a3d: the one-person-per-Employee-ID exclusion is a duplicate ID, never "overlapping dates".
+      drizzleError('23P01', 'conflicting key value violates exclusion constraint', { constraint_name: 'employment_employee_code_person_ex' }),
     ]) {
       const parsed = parseDatabaseErrorRef(publicErrorMessage(e));
       expect(parsed).not.toBeNull();

@@ -93,6 +93,15 @@ export const isComparisonKind = (k: string): k is ComparisonKind =>
   (COMPARISON_KINDS as readonly string[]).includes(k);
 
 /**
+ * Board ba3d0460 — the comparison behaviours that may be saved as a RECORD-ONLY event: an event HR records
+ * on purpose although no employment detail differs (a yearly review, a re-signed letter). Entity Transfer
+ * exists to move the employee to another company, and Contract Renewal is posted by the contract process,
+ * so neither may be saved without a change. Every other comparison behaviour may, with the explicit tick.
+ */
+export const recordOnlyMovementKind = (behaviour: string): boolean =>
+  isComparisonKind(behaviour) && behaviour !== 'entityTransfer' && !isContractPostingMovementKind(behaviour);
+
+/**
  * 3ced1040 — the comparison kinds that are INTERCHANGEABLE with one another: the set a correction may
  * re-classify a movement inside, and the set a tenant's own event type may be mapped onto.
  *

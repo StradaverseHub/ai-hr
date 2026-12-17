@@ -607,6 +607,8 @@ export async function setCompanyStatutoryAuthorityAction(formData: FormData) {
       phone: (formData.get('phone') as string) || null,
       email: (formData.get('email') as string) || null,
       signatoryPersonId: (formData.get('signatoryPersonId') as string) || null,
+      // Board 3c2cbc4e — "Keep this signatory for now" (posted only when ticked).
+      keepInactiveSignatory: String(formData.get('keepInactiveSignatory') ?? '').trim() !== '',
     });
 
     // r226 — the card is ONE body, so it saves with ONE button, and that means this action writes the

@@ -54,8 +54,9 @@ export function isImportSection(v: string): v is ImportSection {
  * THE KEY. Every section file is keyed on Employee ID and nothing else.
  *
  * Not email: an email address is edited (marriage, a domain migration), and the whole promise of this
- * feature is that the row you upload lands on the person you meant. `employee_code` is tenant-unique
- * and is the identifier HR already types on every other screen.
+ * feature is that the row you upload lands on the person you meant. `employee_code` names one PERSON per
+ * tenant (a1412a3d, migration 9690: a returning employee may keep it, so it can name several of that person's
+ * periods, and the importer updates the newest) and is the identifier HR already types on every other screen.
  */
 export const SECTION_KEY_COLUMN = 'employee_code';
 

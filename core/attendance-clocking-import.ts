@@ -75,6 +75,7 @@ import {
 import { MAX_IMPORT_CSV_BYTES } from '../lib/import-file';
 import { timeInKualaLumpur, todayInKualaLumpur } from '../lib/hr-date';
 import { creatorOf, resolveImportActors, type ImportRowActors } from './import-actor-label';
+import { chooseEmployeeCodePeriod, employmentPeriodEndSql } from './employee-code-subject';
 import type { ImportActor } from '../lib/import-reference';
 
 // ─── Mapping library ──────────────────────────────────────────────────────────────────────────────────
@@ -420,6 +421,10 @@ type EmpRow = {
   ic: string | null;
   start: string;
   end: string | null;
+  /** a1412a3d — the person, and the period's end as Employee Status derives it (the earliest exit date), so two
+   *  periods of ONE person both "employed" on a day (a resigned period without terminated_on) resolve by date. */
+  personId?: string;
+  periodEnd?: string | null;
 };
 
 /** "Employed on the date", the clocking import's rule, shared with the offline claim adjudicator: from the start,
@@ -528,6 +533,8 @@ export async function readClockingEmploymentsTx(tx: Tx, ids?: readonly string[])
         cardId: employment.cardId,
         ic: employeeStatutoryMy.icNumber,
         ...clockingEmploymentSpan,
+        personId: employment.personId,
+        periodEnd: employmentPeriodEndSql(),
       })
       .from(employment)
       .innerJoin(person, eq(person.id, employment.personId))
@@ -576,7 +583,7 @@ export function matchClockingLines(decided: Decided[], emps: EmpRow[], companyId
     const levels = [byCard.get(ref.toLowerCase()), byCode.get(ref.toLowerCase()), onlyDigits(ref) ? byIc.get(onlyDigits(ref)) : undefined];
     let sawInactive: EmpRow | null = null;
     let decidedHere = false;
-    for (const cands of levels) {
+    for (const [level, cands] of levels.entries()) {
       if (!cands || cands.length === 0) continue;
       const active = cands.filter((e) => employedOn(e, d.read.date!));
       if (active.length === 1) {
@@ -590,6 +597,19 @@ export function matchClockingLines(decided: Decided[], emps: EmpRow[], companyId
         break;
       }
       if (active.length > 1) {
+        // a1412a3d — at the Employee ID level only (level 1), periods of ONE person (an Employee ID kept on
+        // Rehired, which never run side by side) resolve to the period current on the day
+        // (core/employee-code-subject.ts); two people, a card or an IC stay ambiguous.
+        const period = level === 1 ? chooseEmployeeCodePeriod(active, d.read.date!, (e) => ({ id: e.id, personId: e.personId ?? null, end: e.periodEnd ?? e.end, order: e.start })) : 'ambiguous';
+        if (period !== undefined && period !== 'ambiguous') {
+          d.emp = period;
+          if (companyId !== undefined && d.emp.companyId !== companyId) {
+            d.result = 'other';
+            d.detail = CLOCKING_OTHER_COMPANY;
+          }
+          decidedHere = true;
+          break;
+        }
         d.result = 'ambiguous_card';
         decidedHere = true;
         break;

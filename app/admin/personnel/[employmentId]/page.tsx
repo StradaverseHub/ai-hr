@@ -141,7 +141,7 @@ import {
 import { partitionMovementRows } from '@/lib/movement-visibility';
 // e6a144d4 — the Employment History event-type caption, shared with the Download Excel route so the file
 // and the screen cannot print different names for the same event.
-import { movementKindLabel as movementKindLabelOf } from '@/lib/movement-kind-label';
+import { movementDisplayKind, movementKindLabel as movementKindLabelOf } from '@/lib/movement-kind-label';
 // 476f23ed — the tenant's configurable movement event-type catalogue.
 import { listMovementEventTypes } from '@/core/movement-type';
 import { readPersonnelMovementFormData } from './movement-form-data';
@@ -652,7 +652,7 @@ export default async function EmployeePage({
   // projection above is untouched: `movements` stays the complete history and is what the Edit lookup,
   // the pending-movement banner and the detail view keep reading. Only the TABLE draws `visibleMovements`.
   const showCorrectedMovements = spShowCorrected === '1';
-  const { visible: visibleMovements, hiddenCount: correctedMovementCount } = partitionMovementRows(
+  const { visible: visibleMovements, hiddenCount: correctedMovementCount, replaced: replacedMovementGroups = [] } = partitionMovementRows(
     latestPersonnelHistory([...movements, ...recordChanges]),
     showCorrectedMovements,
   );
@@ -2647,7 +2647,7 @@ export default async function EmployeePage({
     events:movementTypes.filter(type=>type.active&&isComparisonKind(type.behaviourKind)&&!['entityTransfer','confirmation'].includes(type.behaviourKind))
       .filter(type=>!(typeControls(type.code).rules??[]).some(rule=>(rule.mustChange&&!['basicSalary','paymentMethod','currency','payMode','paymentTerm'].includes(rule.field))||(rule.document==='required'&&['basicSalary','paymentMethod'].includes(rule.field))||(['basicSalary','paymentMethod'].includes(rule.field)&&(!rule.included||!rule.editable))))
       .map(type=>({code:type.code,label:movementKindLabelOf(type.code,type.label,t)})),
-    latest:latestApplicableMovementCandidates(movements,today).map(row=>({id:row.id,label:movementKindLabelOf(row.kind,movementTypeByCode.get(row.kind)?.label,t),effectiveDate:row.effectiveDate,
+    latest:latestApplicableMovementCandidates(movements,today).map(row=>({id:row.id,label:movementKindLabelOf(movementDisplayKind(row),movementTypeByCode.get(row.kind)?.label,t),effectiveDate:row.effectiveDate,
       canUpdate:row.kind==='hired'||row.canEdit&&isComparisonKind(movementTypeByCode.get(row.correctionKind??row.kind)?.behaviourKind??row.kind),paymentMethod:methodAtSalaryDate(row.effectiveDate)})),
     closedPeriods:closedPayrollPeriods,
   };
@@ -3336,6 +3336,9 @@ export default async function EmployeePage({
     edit: t('movement.edit'),
     delete: t('movement.delete'),
     earlierVersions: t('movement.recordChange.earlierVersions'),
+    // Board ba3d0460 — View leads with the corrected values; the values before the correction fold under these.
+    correctedValues: t('movement.recordChange.correctedValues'),
+    showBefore: t('movement.recordChange.showBefore'),
     earlierRecorded: Object.fromEntries((record.earlier ?? []).map((v) => [v.eventId, v.actorName
       ? t('movement.recordChange.recordedBy', { name: v.actorName, date: formatDmy(v.recordedAt) })
       : t('movement.recordChange.recordedOn', { date: formatDmy(v.recordedAt) })])),
@@ -3438,7 +3441,7 @@ export default async function EmployeePage({
               <td className="px-4 py-2.5 font-medium text-foreground">
                 {m.recordChange ? <MovementRecordChangeSummary record={m.recordChange} fieldLabels={recordFieldLabels} labels={recordChangeLabels(m.recordChange)} /> : <>
                 <span className={m.reversed || m.status === 'superseded' ? 'line-through' : undefined}>
-                  {movementRecordLabel(m.kind, m.superiorChange)}
+                  {movementRecordLabel(movementDisplayKind(m), m.superiorChange)}
                 </span>
                 {m.superiorChange && <dl className="mt-1 space-y-1 text-xs font-normal text-muted-foreground">
                   <div><dt className="inline">{t('directSuperiorPrevious')} </dt><dd className="inline">{superiorFactLabel(m.superiorChange.before)}</dd></div>
@@ -3453,6 +3456,13 @@ export default async function EmployeePage({
                     {t('movement.historyBadge')}
                   </span>
                 )}
+                {/* Board ba3d0460 — saved on purpose although nothing differed: it changed no employment detail. */}
+                {m.recordOnly && <>
+                  <span data-testid="record-only-badge" className="ml-2 rounded border border-primary/40 bg-primary/5 px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-primary">
+                    {t('movement.recordOnlyBadge')}
+                  </span>
+                  <span className="mt-1 block text-xs font-normal text-muted-foreground">{t('movement.recordOnlyNoChanges')}</span>
+                </>}
                 {m.rehiredFrom && (
                   <Link href={`/admin/personnel/${m.rehiredFrom.employmentId}?tab=careerMovement`} data-testid="rehired-from" className="ml-2 text-xs text-primary underline underline-offset-2">
                     {t('movement.rehire.previousId', { code: m.rehiredFrom.employeeCode ?? '—' })}
@@ -3460,6 +3470,13 @@ export default async function EmployeePage({
                 )}
                 {m.orderConflict&&<details className="mt-1 text-xs text-amber-700 dark:text-amber-300"><summary className="cursor-pointer">{t('movement.orderConflict')}</summary><p className="mt-1 max-w-sm">{t('movement.orderConflictHint')}</p></details>}
                 {!!m.informationCorrections?.length&&<Link href={movementPageHref(employmentId,'view',m.id,movementContext)+'#information-correction-history'} className="ml-2 text-xs text-primary underline underline-offset-2">{m.informationCorrections.some(c=>c.needsReview)?t('movement.informationNeedsReview'):t('movement.informationCorrected')}</Link>}
+                {/* Board 0fa3eb53 step 1 — rolled back by a movement import that removed the existing events (shown
+                    only with Show; the default view folds these rows into the import's one line under the table). */}
+                {m.replacedBy && (
+                  <span data-testid="movement-replaced-by-import" className="ml-2 rounded border border-border px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-muted-foreground">
+                    {t('movement.replacedByImport')}
+                  </span>
+                )}
                 {m.reversed && (
                   <span className="ml-2 rounded border border-border px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-muted-foreground">
                     {m.reversed.corrected
@@ -3494,6 +3511,12 @@ export default async function EmployeePage({
                       <span className="rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300">
                         {t('movement.hireCorrection.badge')}
                       </span>
+                      {/* Board 0fa3eb53 step 1 — the latest hire correction was made by a movement import. */}
+                      {m.correctedByImport && (
+                        <span data-testid="hire-corrected-by-import" className="rounded border border-emerald-300 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-800 dark:border-emerald-500/40 dark:text-emerald-300">
+                          {t('movement.correctedByImport')}
+                        </span>
+                      )}
                       <span className="text-muted-foreground">
                         {m.hireCorrection.by ? `${t('movement.hireCorrection.by', { name: m.hireCorrection.by })} · ` : ''}
                         {formatDmy(m.hireCorrection.at)}
@@ -3542,7 +3565,7 @@ export default async function EmployeePage({
                   labels={recordChangeLabels(m.recordChange, recordActionsNote(m))} effectiveDateText={formatDmy(m.effectiveDate)} canCorrect={canCorrectMovement}
                   canEdit={m.canEdit} editOpen={!!rawSearchParams.editCorrection && m.recordChange.eventId === rawSearchParams.editCorrection} deleteHref={canDeleteMovement && m.canReverse && m.recordChange.eventId ? movementPageHref(employmentId, 'delete-correction', m.recordChange.eventId, movementContext) : undefined} /> : <>
                 <MovementHistoryActions context={movementContext} employmentId={employmentId} row={m} standalone={movementPage==='history'}
-                  eventLabel={`${movementRecordLabel(m.kind, m.superiorChange)} · ${formatDmy(m.effectiveDate)}`}
+                  eventLabel={`${movementRecordLabel(movementDisplayKind(m), m.superiorChange)} · ${formatDmy(m.effectiveDate)}`}
                   canCorrect={canCorrectMovement} canDelete={canDeleteMovement} reverseAction={reverseMovementEventAction}
                   rehireRollBack={m.kind === 'rehire' ? {action: rollBackRehireAction, labels: {
                     button: t('movement.rehire.rollBack'), title: t('movement.rehire.rollBackTitle'),
@@ -3572,6 +3595,16 @@ export default async function EmployeePage({
           figure built from it are untouched), and Show puts them back exactly as they used to render.
           correctedHidden carries a count placeholder — an ICU contract, so it is called WITH the
           argument; calling it bare throws at render while the route still returns 200. */}
+      {/* Board 0fa3eb53 step 1 — each movement import that removed the existing events: ONE line for exactly the rows
+          it rolled back (named by its marker event). Show draws them, as every hidden correction artefact. */}
+      {replacedMovementGroups.map((group) => (
+        <div key={group.attemptId} data-testid="movement-replaced-line" className="border-t border-border px-4 py-2.5 text-sm text-muted-foreground">
+          {t('movement.replacedLine', { count: group.count, date: formatDmy(group.at) })}{' '}
+          <Link href={movementVisibilityHref(true)} className="text-primary hover:underline">
+            {t('movement.showCorrected')}
+          </Link>
+        </div>
+      ))}
       {correctedMovementCount > 0 && (
         <div className="border-t border-border px-4 py-2.5 text-sm text-muted-foreground">
           {t('movement.correctedHidden', { count: correctedMovementCount })}{' '}
@@ -3648,7 +3681,7 @@ export default async function EmployeePage({
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 p-4 text-sm sm:grid-cols-3">
         <div>
           <dt className="text-xs text-muted-foreground">{t('movement.columns.eventType')}</dt>
-          <dd className="font-medium text-foreground">{movementRecordLabel(movementDetailData.row.kind, movementDetailData.superiorChange)}</dd>
+          <dd className="font-medium text-foreground">{movementRecordLabel(movementDisplayKind(movementDetailData.row), movementDetailData.superiorChange)}</dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">{t('movement.columns.effectiveDate')}</dt>
@@ -3677,6 +3710,11 @@ export default async function EmployeePage({
           <dd className="font-medium text-foreground">{movementDetailData.row.remarks ?? '—'}</dd>
         </div>
       </dl>
+      {/* Board ba3d0460 — a record-only event: its Before and After columns below are identical by design. */}
+      {movementDetailData.row.recordOnly && <p data-testid="record-only-detail" className="border-t border-border bg-primary/5 px-4 py-3 text-sm text-foreground">
+        <span className="mr-2 rounded border border-primary/40 px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-primary">{t('movement.recordOnlyBadge')}</span>
+        {t('movement.recordOnlyDetail')}
+      </p>}
       {!!movementDetailData.payrollAdjustmentReview?.periods.length&&<div role="status" className="border-t border-border bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:bg-amber-950/20 dark:text-amber-100">
         <p>{t('movement.payrollAdjustmentReview')}</p>
         <p className="mt-1">{movementDetailData.payrollAdjustmentReview.periods.join(', ')}</p>
@@ -3812,7 +3850,12 @@ export default async function EmployeePage({
         </section>
       ) : (
       <MovementComparisonTable rows={movementComparisonRows} hasBefore={!!movementDetailData.before}
-        labels={{field:t('movement.detail.field'),before:t('movement.detail.beforeChanges'),after:t('movement.detail.afterChanges'),firstRecord:t('movement.detail.firstRecord')}}
+        labels={{field:t('movement.detail.field'),before:t('movement.detail.beforeChanges'),after:t('movement.detail.afterChanges'),initialDetails:t('movement.detail.initialDetails')}}
+        // Board ba3d0460 — a Group Join Date Correction shows the corrected values; the comparison folds under them.
+        corrected={(movementTypeByCode.get(movementDetailData.row.kind)?.behaviourKind ?? movementDetailData.row.kind) === 'groupJoinDateCorrection' ? {
+          title:t('movement.recordChange.correctedValues'),
+          showBefore:t('movement.recordChange.showBefore'),
+        } : undefined}
         exit={movementDetailData.exitInformation ? {
           title:t('movement.detail.exitInformation'),
           note:t('movement.detail.exitInformationNote',{date:formatDmy(movementDetailData.exitInformation.effectiveDate)}),
@@ -4014,6 +4057,7 @@ export default async function EmployeePage({
           payrollWarning: movementEditRow.payrollWarning,
           payrollClosedPeriods: movementEditRow.payrollClosedPeriods,
           availableClosedPayrollPeriods: closedPayrollPeriods,
+          ...(movementEditRow.recordOnly ? { recordOnly: true } : {}),
         }}
       />
       )}
@@ -4061,7 +4105,8 @@ export default async function EmployeePage({
               </div>}
               <HireCorrectionForm
                 employmentId={employmentId}
-                heading={`${movementKindLabel('hired')} · ${formatDmy(hireCorrection.hiredOn)}`}
+                // Board ba3d0460 — First Hired, or Rehired when this period began with a rehire (read from the loaded history).
+                heading={`${movementKindLabel(movementDisplayKind(movements.find(m => m.kind === 'hired') ?? { kind: 'hired' }))} · ${formatDmy(hireCorrection.hiredOn)}`}
                 fields={fields}
                 information={[
                   {field:'companyId',label:t('movement.field.company'),value:hireCorrection.companyId,display:hireCorrection.companyName??'—',type:'select',required:true,options:hireHeaderOptions?.companies},

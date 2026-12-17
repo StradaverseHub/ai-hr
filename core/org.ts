@@ -250,6 +250,10 @@ export type HireParams = {
    *  being activated. It excludes exactly one row and nothing else; any OTHER draft holding the code is
    *  still a refusal. */
   fromEmployeeDraftId?: string;
+  /** Board a1412a3d — Rehired "Keep existing Employee ID" (core/rehire.ts only): the employeeCode may be one the SAME
+   *  person's ENDED earlier period holds (one person per Employee ID, migration 9690). Honoured only with an existing
+   *  `person.id`; any other person's employment, the person's open period and every draft still refuse the code. */
+  keepEmployeeCodeOfPerson?: true;
   /** Seniority grade (ADR-0041 2E) — drives grade-scoped leave entitlements. Optional; null = ungraded. */
   gradeId?: string | null;
   /** Hiring enhancement: the administrative manager this new hire reports to (an employment id). When
@@ -474,12 +478,13 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
     let employeeCode: string;
     if (p.employeeCode != null && p.employeeCode.trim() !== '') {
       employeeCode = requireEmployeeCode(p.employeeCode);
-      await assertEmployeeCodeUnique(tx, ctx.tenantId, employeeCode, undefined, p.fromEmployeeDraftId);
+      await assertEmployeeCodeUnique(tx, ctx.tenantId, employeeCode, undefined, p.fromEmployeeDraftId, p.keepEmployeeCodeOfPerson && p.person.id ? p.person.id : undefined);
     } else {
       // Employee ID Auto Running Number Setup (feedback 3d0031e6): when an ACTIVE config resolves for this
       // hire's company (company-specific first, else the tenant-wide GLOBAL config), generate the code from it
       // and advance its running number. With NO active config the legacy EMP-#### counter still runs, keeping
-      // the demo seed + test corpus byte-identical. employment_employee_code_uq is the ultimate collision net.
+      // the demo seed + test corpus byte-identical. The one-person-per-ID constraint (employment_employee_code_person_ex,
+      // migration 9690) is the ultimate collision net.
       const generated = await generateEmployeeCode(tx, ctx.tenantId, p.companyId);
       employeeCode = generated ?? (await nextEmployeeCode(tx, ctx.tenantId));
     }
@@ -2140,9 +2145,10 @@ export function updatePersonProfilePartial(ctx:SessionContext,p:{personId:string
 /**
  * Employee ID uniqueness pre-check (feedback 38668d9b). Throws a clear, user-facing error if `code`
  * (already normalized) is used by another employment in the same tenant. `excludeEmploymentId` skips the
- * employment being edited so re-saving its own unchanged code is not a false collision. The DB unique
- * index (employment_employee_code_uq on tenant + code) is the race-safety net; this gives the friendly
- * message instead of a raw 23505.
+ * employment being edited so re-saving its own unchanged code is not a false collision. The DB constraint
+ * (employment_employee_code_person_ex since migration 9690: one PERSON per tenant + code) and the per-code advisory
+ * lock of app.employee_code_claim are the race-safety net; this gives the friendly message. `samePersonId` (Rehired
+ * Keep only, board a1412a3d) lets that person's own ended periods share the code.
  *
  * IT IS NOW A TWO-TABLE QUESTION (item 06f0cb8f). A Draft holds an Employee ID from the moment it is
  * created, so an ID can be spoken for without any employment carrying it yet. This check runs on EVERY
@@ -2157,8 +2163,9 @@ async function assertEmployeeCodeUnique(
   code: string,
   excludeEmploymentId?: string,
   excludeDraftId?: string,
+  samePersonId?: string,
 ): Promise<void> {
-  const claim = await findEmployeeCodeClaim(tx, tenantId, code, { excludeEmploymentId, excludeDraftId });
+  const claim = await findEmployeeCodeClaim(tx, tenantId, code, { excludeEmploymentId, excludeDraftId, samePersonId });
   if (claim === 'employment') throw new Error(`Employee ID "${code}" is already in use`);
   // Named differently ON PURPOSE. "Already in use" sends HR looking for an employee who does not exist;
   // the ID is being held by an unfinished record, and the way out is to find that Draft in the employee

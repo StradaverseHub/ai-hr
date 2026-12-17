@@ -385,7 +385,8 @@ describe('/admin/organization/[companyId] — the scope refusal and the parent p
    *   · `saveStatutoryScreen`      — the one Save, pressed on this screen
    *   · `setStatutoryAuthority`    — each card's own form binding, intercepted by the save scope
    *   · `removeStatutoryAuthority` — Clear, which is bucket (b) and still redirects
-   * The signatory candidates come back for the same reason: there are eight pickers on this page.
+   * The signatory candidates came back for the same reason: there are eight pickers on this page. Board 3c2cbc4e
+   * replaced that list with `searchSignatories`, a read the pickers call as the administrator types.
    */
   it('renders the SCREEN for the company it DOES administer, with all three writers wired', async () => {
     scope.s = await scopedAdminCtx(ids['Beta Sdn Bhd']);
@@ -402,10 +403,14 @@ describe('/admin/organization/[companyId] — the scope refusal and the parent p
     expect(typeof props.actions.removeStatutoryAuthority, 'Clear').toBe('function');
     // Back and Cancel both return to the company's STATUTORY tab, not to the company list.
     expect(props.backHref).toBe(`/admin/organization/${ids['Beta East Sdn Bhd']}?tab=statutory`);
-    // The signatory candidates are COMPANY-scoped: the service refuses to newly appoint anyone who is not
-    // an active employee of this company, so a tenant-wide list would only offer choices that fail on save.
+    // Board 3c2cbc4e — no candidate list is loaded with the page any more: the picker asks the server as the
+    // administrator types (the fourth action), and the page carries only each body's SAVED signatory.
+    expect(typeof props.actions.searchSignatories, 'the signatory search').toBe('function');
+    expect(props.companyName).toBe('Beta East Sdn Bhd');
     for (const sg of props.signatories ?? []) {
-      expect(sg.personId, 'a candidate is a person of this company').toBeTruthy();
+      expect(sg.personId, 'a saved signatory is a person').toBeTruthy();
+      expect(sg, 'with no IC or e-mail sent to the browser').not.toHaveProperty('ic');
+      expect(sg).not.toHaveProperty('email');
     }
   });
 
