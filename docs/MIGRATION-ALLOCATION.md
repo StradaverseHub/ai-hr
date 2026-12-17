@@ -1,9 +1,9 @@
 # Individual import: stage timing and Stop Import (board 3da1419c stage 1), 17 December 2026
 
 Reserve `10100_individual_import_stop_timing`, journal index `13500`, timestamp `1795495010100`, SQL SHA-256
-`1440a23988345e1e7ddf7eccc9c0e831f217a71b6b592d143883ce7649d8043e`. Built on main `15a15ea5ae`, whose journal ends at
-`10000_movement_check_replace_history` (index `13400`), stacked on the Individual import speed fix
-(`claude/production-perf-regression-bd00d0` @ `df77701794`, no migration). Allocated by the release coordinator on 17
+`1440a23988345e1e7ddf7eccc9c0e831f217a71b6b592d143883ce7649d8043e`. Merged onto main `27a0d2e6de` (which carries the
+Individual import speed fix, PR 562, no migration), whose journal ends at `10000_movement_check_replace_history`
+(index `13400`, timestamp `1795495010000`); 10100 is above that tail and unused on main. Allocated by the release coordinator on 17
 December. Competing reservations: `10010`–`10040` on the leave chain (BOARD 3's block `10020`–`10060`), `10050`–`10090`
 held by the release coordinator, and `10110` given to board 773bab8f; this entry uses none of them. Every lower five-digit migration that ships must reach an installation before this one:
 a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck both

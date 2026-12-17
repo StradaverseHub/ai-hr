@@ -164,10 +164,12 @@ async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,
    .map(c=>({employmentId:c.resolved.employmentId,date:c.resolved.txnDate})));
   const ready:typeof candidates=[];
   for(const c of candidates){
-   // Production 17 Dec 2026 — the ceiling is also checked while re-pricing, before each row: a formula row costs about
-   // 0.5 s there, and a 32-row group used to be priced in full (about 17 s) before the check below rolled it back.
-   if(Date.now()>ceilingAt&&part.length>1)throw new StepOverrun();
    const {resolved,row}=c;
+   // Production 17 Dec 2026 — the ceiling is also checked while re-pricing, before each row that is priced: a formula
+   // row costs about 0.5 s there, and a 32-row group used to be priced in full (about 17 s) before the check below
+   // rolled it back. A typed amount costs nothing here, so it never rolls the transaction back.
+   const repriced=resolved.calculationMethod==='formula'||(resolved.calculationMethod!=='amount'&&items.get(resolved.componentId)!=null);
+   if(repriced&&Date.now()>ceilingAt&&part.length>1)throw new StepOverrun();
    try{
     if(!items.has(resolved.componentId))throw new IndividualImportError('previewChanged');
     const rule=items.get(resolved.componentId)??null;
@@ -266,8 +268,8 @@ function confirmPaceOf(id:string):ConfirmPace{
  * 0.5 s each on production). So the slice is re-checked in windows: a window holds every row up to the attempt's
  * measured number of priced rows (INDIVIDUAL_IMPORT_WINDOW_TARGET_MS to re-check and write them), and another window
  * starts while the round's time remains. A window with priced rows is written in full before the round yields, so no
- * priced row is re-checked twice, and its priced rows start at the write size the re-check's cost per row allows, so no
- * write transaction is rolled back for them. A slice without priced rows is one window, exactly as before.
+ * priced row is re-checked twice, and a write transaction holds only as many priced rows as the re-check's cost per row
+ * allows, so none is rolled back for them. A slice without priced rows is one window, exactly as before.
  */
 export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:string;scopeIds:string[]},options:{tickMs?:number;timings?:number[];
  /** Board 3da1419c — the time each write transaction waited for its catalogue and payroll period locks. */
@@ -301,6 +303,8 @@ export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:strin
   }
   const writable=nominee.rows.slice(offset,end).filter(row=>row.ok).map(row=>row.rowNum);
   const windowStarted=Date.now();
+  // How many priced rows one write transaction may hold: the writer prices each again, at about the re-check's cost.
+  let pricedPerPart=Infinity;
   if(writable.length){
    records??=(await withTenant(ctx,tx=>tx.select({records:attempt.records}).from(attempt).where(eq(attempt.id,nominee.id))))[0].records;
    const checked=Date.now();
@@ -309,13 +313,15 @@ export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:strin
    for(const row of safePreview(fresh.preview).rows)freshRows.set(row.rowNum,row);
    for(const [rowNum,row] of fresh.resolved)resolvedRows.set(rowNum,row);
    recheckMs=Date.now()-checked;
-   // The writer prices these rows again: start their transactions at the size the re-check's cost per row allows.
-   if(count)pace.size=Math.min(pace.size,Math.max(1,Math.floor(count*INDIVIDUAL_IMPORT_STEP_TARGET_MS/Math.max(recheckMs,1))));
+   if(count)pricedPerPart=Math.max(1,Math.floor(count*INDIVIDUAL_IMPORT_STEP_TARGET_MS/Math.max(recheckMs,1)));
   }
   const ends=tickEnds??=(count?roundStarted:Date.now())+(options.tickMs??INDIVIDUAL_IMPORT_TICK_MS);
   while(offset<end){
    if(await cancelled())return finish(last);
-   const part=nominee.rows.slice(offset,Math.min(end,offset+pace.size));
+   // Up to the pace's size, stopping before the priced row after the most one transaction may hold.
+   let stop=offset,inPart=0;
+   for(;stop<end&&stop-offset<pace.size;stop++){if(priced(nominee.rows[stop])){if(inPart===pricedPerPart)break;inPart++;}}
+   const part=nominee.rows.slice(offset,stop);
    const selections=part.filter(row=>row.ok).flatMap(row=>{const b=nominee.bindings[String(row.rowNum)];return b?[{companyId:b.companyId,payPeriod:b.payPeriod}]:[];});
    const started=Date.now();
    let result:{progress:IndividualImportProgress;moved:boolean};

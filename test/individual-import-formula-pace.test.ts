@@ -5,9 +5,10 @@
  * before looking at the 1 s write ceiling, rolled it back, and retried with 16, 8, 4 and 2 rows before writing 1. The
  * round started again at 250 and 32 every time. Production prices one row in about 0.54 s (about 25 statements).
  *
- * Pins: with formula pricing slowed to a production-like 250 ms a row, every worker round stays bounded, the file is
- * priced about twice per row in total (the re-check and the writer's locked re-price), every write transaction stays
- * near the ceiling, and every row lands with its formula figure. A file mixing Amount and Hours rows imports whole.
+ * Pins: with formula pricing slowed to a production-like 250 ms a row, every worker round stays bounded, each row is
+ * priced three times in total (the re-check, the writer's locked re-price and the insert's own pricing), every write
+ * transaction stays near the ceiling, and every row lands with its formula figure. A file mixing Amount and Hours rows
+ * imports whole.
  *
  * Fictional data only. EXPECTED FIGURES ARE HAND-COMPUTED LITERALS: the saved formula is `{#Input} * 25`, so h hours
  * pay h × 25.00.
@@ -116,12 +117,13 @@ async function importAtProductionPace(rows: string[][]) {
 }
 
 describe('Individual import of Hours rows on a formula Pay Item, at production pricing cost', () => {
-  it('writes every row in bounded rounds, pricing each row about twice in all', async () => {
+  it('writes every row in bounded rounds, pricing each row three times in all', async () => {
     const rows = Array.from({ length: 24 }, (_, i) => hoursRow(i + 1, i + 1));
     const { state, priced } = await importAtProductionPace(rows);
     expect(state).toMatchObject({ state: 'completed', processed: 24, written: 24, failed_rows: 0 });
-    // The fresh re-check and the writer's locked re-price: twice a row, with a little room for one rolled-back group.
-    // Before the fix each round re-priced up to 250 rows and priced whole 32-row groups it then rolled back.
+    // Three times a row and no more: the fresh re-check, the writer's locked re-price against the preview, and the
+    // insert's own pricing (createIndividualTxnsBulkTx). Nothing is priced again by a second re-check or a rolled-back
+    // write. Before the fix each round re-priced up to 250 rows and priced whole 32-row groups it then rolled back.
     expect(priced).toBeLessThanOrEqual(24 * 3);
     const saved = await ledger();
     expect(saved).toHaveLength(24);
