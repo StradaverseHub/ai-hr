@@ -509,12 +509,32 @@ describe('93249794 · E. every computed message key resolves in all six locales'
     }
   });
 
-  it('the three Generation Settings notes exist for every locale (also computed keys)', () => {
+  /**
+   * 9e2b2778 RETIRED the Generation Settings step. Its three notes were COMPUTED keys
+   * (`t(`generateSetting${k}`)`), which is why this file used to check them; the read-only panel on step ①
+   * that replaced them calls literal keys, so test/i18n-coverage.test.ts check C sees those itself. What is
+   * left to pin here is that the retired copy left every catalogue with the step (no orphan sentence
+   * describing a step that no longer exists), and that the replacement panel is translated rather than
+   * English copied through.
+   */
+  it('the retired Generation Settings copy is gone from every locale; its replacement is translated', () => {
+    const retired = [
+      'generateStepSettings', 'generateSettingsIntro', 'generateSettingProrate', 'generateSettingProrateNote',
+      'generateSettingUntilMonth', 'generateSettingUntilMonthNote', 'generateSettingRecalc', 'generateSettingRecalcNote',
+    ];
+    const panel = [
+      'generateWhatTitle', 'generateTreatmentTitle', 'generateTreatmentJoiners', 'generateTreatmentJoinersNote',
+      'generateTreatmentLeavers', 'generateTreatmentLeaversNote', 'generateTreatmentNotYet', 'generateTreatmentNotYetNote',
+      'generateReviewTitle', 'generateReviewJoiners', 'generateReviewLeavers', 'generateReviewCriteria',
+      'generateReviewCriteriaNone', 'generateReviewEmployeesChosen', 'generateReviewEmployeesNone',
+    ];
+    const en = msgs('en')?.admin?.leave ?? {};
     for (const loc of LOCALES) {
       const leave = msgs(loc)?.admin?.leave ?? {};
-      for (const k of ['Prorate', 'UntilMonth', 'Recalc']) {
-        expect(typeof leave[`generateSetting${k}`], `${loc} generateSetting${k}`).toBe('string');
-        expect(typeof leave[`generateSetting${k}Note`], `${loc} generateSetting${k}Note`).toBe('string');
+      expect(retired.filter((k) => k in leave), `${loc} still carries retired Generation Settings copy`).toEqual([]);
+      for (const k of panel) {
+        expect(String(leave[k] ?? '').trim().length, `${loc} admin.leave.${k} missing`).toBeGreaterThan(0);
+        if (loc !== 'en') expect(leave[k], `${loc} admin.leave.${k} is the English string`).not.toBe(en[k]);
       }
     }
   });
@@ -529,6 +549,9 @@ describe('93249794 · E. every computed message key resolves in all six locales'
       generateDecidedByLine: ['rule', 'template', 'also'],
       generateRunsHeading: ['year'],
       generateRunsLine: ['selected', 'passed', 'failed', 'granted', 'forfeits'],
+      // 9e2b2778 — step ③'s summary: one criterion per line, and the "more" count after ten named people.
+      generateReviewCriterion: ['label', 'values'],
+      generateReviewMore: ['count'],
     };
     for (const loc of LOCALES) {
       const leave = msgs(loc)?.admin?.leave ?? {};
@@ -544,8 +567,9 @@ describe('93249794 · E. every computed message key resolves in all six locales'
 
   it('the plain new keys the flow reads exist in every locale', () => {
     const keys = [
-      'generateFlowAria', 'generateStepTypes', 'generateStepSettings', 'generateStepWho',
-      'generateStepValidate', 'generateStepProcess', 'generateAllTypesNote', 'generateSettingsIntro',
+      // 9e2b2778 — 'generateStepSettings' and 'generateSettingsIntro' left with the Generation Settings step.
+      'generateFlowAria', 'generateStepTypes', 'generateStepWho',
+      'generateStepValidate', 'generateStepProcess', 'generateAllTypesNote',
       'generateAsAtNote', 'generateEveryoneWarning', 'generateValidationHelp', 'generateValidationSelected',
       'generateValidationPassed', 'generateValidationFailed', 'generateIssuesNone', 'generateIssuesEmployee',
       'generateIssuesType', 'generateIssuesReason', 'generateDecidedByTitle', 'generateDecidedByNote',
