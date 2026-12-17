@@ -14025,7 +14025,7 @@
         "duplicateLogins": "仅限集团级管理员。合并只合并登录账户，人员档案和人事记录不会改变。",
         "loginActivation": "仅限集团级管理员，适用于尚无登录账户的人员。",
         "organisationNames": "管理员可以查看这些名称。只有全集团管理员可以更改，因为名称会显示在每家[[legalEntity.oneLower]]的页面上。",
-        "supportTickets": "每个已登录账户都可以提交工单，并且只能看到自己的工单和草稿。回复工单属于支持服务台一栏：HR 管理员，仅限其管理的公司。"
+        "supportTickets": "每个已登录账户都可以提交工单，并且只能看到自己的工单和草稿。回复工单属于支持服务台一栏：HR 管理员，仅限其管理的[[legalEntity.otherLower]]。"
       },
       "scopedTo": "范围限定为 {company} 及其子[[legalEntity.otherLower]]",
       "screen": {
@@ -54168,7 +54168,7 @@
       "ticketNo": "工单编号",
       "subject": "主题",
       "description": "描述",
-      "company": "公司",
+      "company": "[[legalEntity.one]]",
       "category": "类别",
       "module": "模块",
       "priority": "优先级",
@@ -54284,8 +54284,8 @@
       "invalid": "请检查表单中的选项后重试。",
       "subject": "请输入不超过 200 个字符的主题。",
       "description": "请用不超过 10,000 个字符描述问题。",
-      "company": "请选择您所属或您管理的公司。",
-      "employee": "在此公司中找不到唯一一位使用该员工编号的员工。",
+      "company": "请选择您所属或您管理的[[legalEntity.oneLower]]。",
+      "employee": "在此[[legalEntity.oneLower]]中找不到唯一一位使用该员工编号的员工。",
       "status": "自您打开后此工单已有变化。请刷新页面后重试。",
       "permission": "您无法对此工单进行此项更改。",
       "files": "某个文件已不可用。请重新附加。",
@@ -54297,7 +54297,7 @@
       "tooManyStaged": "等待发送的文件过多。请先发送或移除部分文件。",
       "body": "请输入不超过 10,000 个字符的消息。",
       "resolution": "请输入解决摘要。每个字段最多 4,000 个字符。",
-      "assignee": "请选择此公司的一位 HR 管理员。",
+      "assignee": "请选择此[[legalEntity.oneLower]]的一位 HR 管理员。",
       "feedbackClosed": "意见反馈菜单已关闭，因此无法复制。",
       "notEnhancement": "只有改进建议可以复制到意见反馈。",
       "alreadyCopied": "此工单已复制到意见反馈。",
@@ -54306,7 +54306,7 @@
     "form": {
       "title": "提交工单",
       "draftTitle": "继续编辑草稿",
-      "description": "告诉 HR 团队您需要什么帮助。只有您和该公司的 HR 管理员可以查看此工单。",
+      "description": "告诉 HR 团队您需要什么帮助。只有您和该[[legalEntity.oneLower]]的 HR 管理员可以查看此工单。",
       "required": "必填",
       "choose": "请选择…",
       "pageHint": "例如：休假 › 申请",
@@ -54345,9 +54345,9 @@
     },
     "desk": {
       "title": "支持服务台",
-      "description": "来自您所管理公司人员的工单。在此分配、回复、解决和关闭工单。",
+      "description": "来自您所管理[[legalEntity.otherLower]]人员的工单。在此分配、回复、解决和关闭工单。",
       "empty": "没有符合条件的工单。",
-      "noCompanies": "在当前公司范围内，您未管理任何公司。",
+      "noCompanies": "在当前[[legalEntity.oneLower]]范围内，您未管理任何[[legalEntity.oneLower]]。",
       "newCount": "新建",
       "waitingCount": "等待我们处理",
       "countCapped": "{count}+",

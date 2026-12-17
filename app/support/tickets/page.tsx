@@ -40,7 +40,7 @@ export default async function MyTicketsPage({ searchParams }: { searchParams: Pr
     <div className={pageWideCls}>
       <PageHeader title={t('list.title')} description={t('list.description')}
         actions={<Link href="/support/tickets/new" className={btnPrimary} data-submit-ticket>{t('list.submit')}</Link>} />
-      <Card>
+      <Card data-tour="support-tickets-mine">
         <form className="grid grid-cols-1 items-end gap-3 p-4 sm:grid-cols-3 lg:grid-cols-4" role="search" aria-label={t('filters.label')}>
           <Field label={t('fields.ticketNo')}>
             <input name="ticketNo" defaultValue={active.ticketNo ?? ''} placeholder="TKT-2026-000001" className={inputCls} autoComplete="off" spellCheck={false} />

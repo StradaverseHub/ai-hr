@@ -14025,7 +14025,7 @@
         "duplicateLogins": "Chỉ quản trị viên cấp tập đoàn. Gộp chỉ gộp tài khoản đăng nhập; Hồ sơ nhân sự và dữ liệu nhân sự không thay đổi.",
         "loginActivation": "Chỉ quản trị viên cấp tập đoàn, cho người chưa có tài khoản đăng nhập.",
         "organisationNames": "Quản trị viên có thể xem các tên này. Chỉ quản trị viên toàn tập đoàn mới có thể thay đổi, vì tên hiển thị trên màn hình của mọi [[legalEntity.oneLower]].",
-        "supportTickets": "Mọi tài khoản đã đăng nhập đều có thể gửi phiếu và chỉ thấy phiếu cùng bản nháp của chính mình. Việc trả lời phiếu là cột Bộ phận hỗ trợ: quản trị viên HR, cho các công ty họ quản lý."
+        "supportTickets": "Mọi tài khoản đã đăng nhập đều có thể gửi phiếu và chỉ thấy phiếu cùng bản nháp của chính mình. Việc trả lời phiếu là cột Bộ phận hỗ trợ: quản trị viên HR, cho các [[legalEntity.otherLower]] họ quản lý."
       },
       "scopedTo": "Phạm vi đến {company} và các [[legalEntity.otherLower]] con của nó",
       "screen": {
@@ -54168,7 +54168,7 @@
       "ticketNo": "Mã phiếu",
       "subject": "Tiêu đề",
       "description": "Mô tả",
-      "company": "Công ty",
+      "company": "[[legalEntity.one]]",
       "category": "Loại",
       "module": "Phân hệ",
       "priority": "Mức ưu tiên",
@@ -54284,8 +54284,8 @@
       "invalid": "Hãy kiểm tra các lựa chọn trên biểu mẫu và thử lại.",
       "subject": "Nhập tiêu đề tối đa 200 ký tự.",
       "description": "Mô tả vấn đề trong tối đa 10.000 ký tự.",
-      "company": "Chọn công ty bạn làm việc hoặc quản lý.",
-      "employee": "Không tìm thấy đúng một nhân viên có Mã nhân viên đó trong công ty này.",
+      "company": "Chọn [[legalEntity.oneLower]] bạn làm việc hoặc quản lý.",
+      "employee": "Không tìm thấy đúng một nhân viên có Mã nhân viên đó trong [[legalEntity.oneLower]] này.",
       "status": "Phiếu này đã thay đổi kể từ khi bạn mở. Hãy tải lại trang và thử lại.",
       "permission": "Bạn không thể thực hiện thay đổi này đối với phiếu.",
       "files": "Một tệp không còn khả dụng. Hãy đính kèm lại.",
@@ -54297,7 +54297,7 @@
       "tooManyStaged": "Có quá nhiều tệp đang chờ gửi. Hãy gửi hoặc gỡ bớt trước.",
       "body": "Viết tin nhắn tối đa 10.000 ký tự.",
       "resolution": "Nhập tóm tắt cách giải quyết. Mỗi ô chứa tối đa 4.000 ký tự.",
-      "assignee": "Chọn một quản trị viên HR của công ty này.",
+      "assignee": "Chọn một quản trị viên HR của [[legalEntity.oneLower]] này.",
       "feedbackClosed": "Menu Góp ý đang tắt nên không thể sao chép.",
       "notEnhancement": "Chỉ Đề xuất cải tiến mới có thể sao chép sang Góp ý.",
       "alreadyCopied": "Phiếu này đã được sao chép sang Góp ý.",
@@ -54306,7 +54306,7 @@
     "form": {
       "title": "Gửi phiếu hỗ trợ",
       "draftTitle": "Tiếp tục bản nháp",
-      "description": "Cho nhóm HR biết bạn cần giúp gì. Chỉ bạn và các quản trị viên HR của công ty mới xem được phiếu này.",
+      "description": "Cho nhóm HR biết bạn cần giúp gì. Chỉ bạn và các quản trị viên HR của [[legalEntity.oneLower]] mới xem được phiếu này.",
       "required": "bắt buộc",
       "choose": "Chọn…",
       "pageHint": "Ví dụ: Nghỉ phép › Đăng ký",
@@ -54345,9 +54345,9 @@
     },
     "desk": {
       "title": "Bộ phận hỗ trợ",
-      "description": "Phiếu từ nhân sự của các công ty bạn quản lý. Phân công, trả lời, giải quyết và đóng phiếu tại đây.",
+      "description": "Phiếu từ nhân sự của các [[legalEntity.otherLower]] bạn quản lý. Phân công, trả lời, giải quyết và đóng phiếu tại đây.",
       "empty": "Không có phiếu phù hợp.",
-      "noCompanies": "Bạn không quản lý công ty nào trong phạm vi công ty hiện tại.",
+      "noCompanies": "Bạn không quản lý [[legalEntity.oneLower]] nào trong phạm vi [[legalEntity.oneLower]] hiện tại.",
       "newCount": "Mới",
       "waitingCount": "Đang chờ chúng ta",
       "countCapped": "{count}+",

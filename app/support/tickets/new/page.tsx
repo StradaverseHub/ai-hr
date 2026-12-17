@@ -35,7 +35,7 @@ export default async function SubmitTicketPage({ searchParams }: { searchParams:
     <div className={pageWideCls}>
       <PageHeader title={draft ? t('form.draftTitle') : t('form.title')} description={t('form.description')}
         back={{ href: '/support/tickets', label: t('list.title') }} />
-      <Card className="p-5">
+      <Card className="p-5" data-tour="support-ticket-form">
         <ActionNavigateForm action={saveSupportTicketAction} className="grid grid-cols-1 gap-4 md:grid-cols-2" data-support-ticket-form>
           {draft && <input type="hidden" name="draftId" value={draft.id} />}
           <Field label={t('fields.company')} required requiredAriaLabel={required}>

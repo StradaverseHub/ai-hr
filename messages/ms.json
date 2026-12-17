@@ -14025,7 +14025,7 @@
         "duplicateLogins": "Pentadbir seluruh kumpulan sahaja. Penggabungan hanya menggabungkan akaun log masuk; Profil Kakitangan dan rekod HR tidak berubah.",
         "loginActivation": "Pentadbir seluruh kumpulan sahaja, untuk orang yang belum mempunyai log masuk.",
         "organisationNames": "Pentadbir boleh melihat nama ini. Hanya pentadbir seluruh kumpulan boleh mengubahnya, kerana nama dipaparkan pada skrin setiap [[legalEntity.oneLower]].",
-        "supportTickets": "Setiap akaun yang log masuk boleh menghantar tiket dan hanya melihat tiket serta drafnya sendiri. Menjawab tiket ialah lajur Meja Sokongan: pentadbir HR, bagi syarikat yang mereka tadbir."
+        "supportTickets": "Setiap akaun yang log masuk boleh menghantar tiket dan hanya melihat tiket serta drafnya sendiri. Menjawab tiket ialah lajur Meja Sokongan: pentadbir HR, bagi [[legalEntity.otherLower]] yang mereka tadbir."
       },
       "scopedTo": "Diskopkan kepada {company} dan anak [[legalEntity.otherLower]]nya",
       "screen": {
@@ -54168,7 +54168,7 @@
       "ticketNo": "ID Tiket",
       "subject": "Subjek",
       "description": "Penerangan",
-      "company": "Syarikat",
+      "company": "[[legalEntity.one]]",
       "category": "Kategori",
       "module": "Modul",
       "priority": "Keutamaan",
@@ -54284,8 +54284,8 @@
       "invalid": "Semak pilihan pada borang dan cuba lagi.",
       "subject": "Masukkan subjek sehingga 200 aksara.",
       "description": "Terangkan isu dalam sehingga 10,000 aksara.",
-      "company": "Pilih syarikat tempat anda bekerja atau yang anda tadbir.",
-      "employee": "Tiada seorang pekerja dengan ID Pekerja itu ditemui dalam syarikat ini.",
+      "company": "Pilih [[legalEntity.oneLower]] tempat anda bekerja atau yang anda tadbir.",
+      "employee": "Tiada seorang pekerja dengan ID Pekerja itu ditemui dalam [[legalEntity.oneLower]] ini.",
       "status": "Tiket ini telah berubah sejak anda membukanya. Muat semula halaman dan cuba lagi.",
       "permission": "Anda tidak boleh membuat perubahan ini pada tiket.",
       "files": "Satu fail tidak lagi tersedia. Lampirkannya semula.",
@@ -54297,7 +54297,7 @@
       "tooManyStaged": "Terlalu banyak fail menunggu untuk dihantar. Hantar atau buang sebahagian dahulu.",
       "body": "Tulis mesej sehingga 10,000 aksara.",
       "resolution": "Masukkan ringkasan penyelesaian. Setiap medan boleh memuatkan sehingga 4,000 aksara.",
-      "assignee": "Pilih pentadbir HR bagi syarikat ini.",
+      "assignee": "Pilih pentadbir HR bagi [[legalEntity.oneLower]] ini.",
       "feedbackClosed": "Menu Maklum Balas dimatikan, jadi ini tidak boleh disalin.",
       "notEnhancement": "Hanya Permintaan Penambahbaikan boleh disalin ke Maklum Balas.",
       "alreadyCopied": "Tiket ini telah disalin ke Maklum Balas.",
@@ -54306,7 +54306,7 @@
     "form": {
       "title": "Hantar Tiket",
       "draftTitle": "Teruskan draf anda",
-      "description": "Beritahu pasukan HR anda apa yang anda perlukan bantuan. Hanya anda dan pentadbir HR syarikat itu boleh melihat tiket ini.",
+      "description": "Beritahu pasukan HR anda apa yang anda perlukan bantuan. Hanya anda dan pentadbir HR [[legalEntity.oneLower]] itu boleh melihat tiket ini.",
       "required": "wajib",
       "choose": "Pilih…",
       "pageHint": "Contohnya: Cuti › Mohon",
@@ -54345,9 +54345,9 @@
     },
     "desk": {
       "title": "Meja Sokongan",
-      "description": "Tiket daripada warga syarikat yang anda tadbir. Tugaskan, jawab, selesaikan dan tutup di sini.",
+      "description": "Tiket daripada warga [[legalEntity.otherLower]] yang anda tadbir. Tugaskan, jawab, selesaikan dan tutup di sini.",
       "empty": "Tiada tiket yang sepadan.",
-      "noCompanies": "Anda tidak mentadbir mana-mana syarikat dalam konteks syarikat semasa.",
+      "noCompanies": "Anda tidak mentadbir mana-mana [[legalEntity.oneLower]] dalam konteks [[legalEntity.oneLower]] semasa.",
       "newCount": "Baharu",
       "waitingCount": "Menunggu kami",
       "countCapped": "{count}+",

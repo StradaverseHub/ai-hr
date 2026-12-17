@@ -54168,7 +54168,7 @@
       "ticketNo": "டிக்கெட் ID",
       "subject": "தலைப்பு",
       "description": "விவரம்",
-      "company": "நிறுவனம்",
+      "company": "[[legalEntity.one]]",
       "category": "வகை",
       "module": "தொகுதி",
       "priority": "முன்னுரிமை",

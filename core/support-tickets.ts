@@ -25,6 +25,7 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { uuidArrayParam } from '../db/sql-arrays';
 import { isAdmin } from '../lib/authz-model';
+import { chooseEmployeeCodePeriod, employmentPeriodEndSql, employmentPeriodOrderSql, periodFactsOf } from './employee-code-subject';
 import { assertModuleEnabled, settingEnabled } from './entitlements';
 import { submitFeedback } from './feedback';
 import {
@@ -131,13 +132,25 @@ function cleanUploadIds(ids: readonly string[] | undefined): string[] {
   return out;
 }
 
-/** The affected employee, by Employee ID in the ticket's company, as far as the writer can already see (read rules). */
+/** The employment columns the shared Employee ID resolver needs, for the alias `e` below. */
+const AFFECTED_PERIOD_SOURCE = {
+  resignationDate: sql`e.resignation_date`, lastWorkingDate: sql`e.last_working_date`,
+  terminatedOn: sql`e.terminated_on`, createdAt: sql`e.created_at`,
+};
+
+/** The affected employee, by Employee ID in the ticket's company, as far as the writer can already see (read rules).
+ *  An Employee ID kept on Rehired names several periods of one person (board a1412a3d): the shared resolver picks the
+ *  newest (the ticket carries no date); anything it cannot settle is refused, never guessed. */
 async function affectedEmploymentTx(tx: Tx, companyId: string, code: string | null): Promise<string | null> {
   if (!code) return null;
-  const rows = await tx.execute<{ id: string }>(sql`select e.id from employment e
-    where e.company_id = ${companyId}::uuid and e.employee_code = ${code} order by e.hired_on desc, e.id limit 2`);
-  if (rows.length !== 1) throw new SupportTicketError('employee');
-  return rows[0].id;
+  const rows = await tx.execute<{ id: string; personId: string | null; periodEnd: string | null; periodOrder: string | null }>(sql`select
+      e.id, e.person_id as "personId", ${employmentPeriodEndSql(AFFECTED_PERIOD_SOURCE)} as "periodEnd",
+      ${employmentPeriodOrderSql(AFFECTED_PERIOD_SOURCE)} as "periodOrder"
+    from employment e
+    where e.company_id = ${companyId}::uuid and e.employee_code = ${code} order by e.id limit 50`);
+  const meant = chooseEmployeeCodePeriod(rows, null, periodFactsOf);
+  if (meant === undefined || meant === 'ambiguous') throw new SupportTicketError('employee');
+  return meant.id;
 }
 
 /** The writer's employment for notices: one in the ticket's company, else any current one, else none. */

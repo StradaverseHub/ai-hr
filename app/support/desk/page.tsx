@@ -52,7 +52,7 @@ export default async function SupportDeskPage({ searchParams }: { searchParams: 
   return (
     <div className={pageWideCls}>
       <PageHeader title={t('desk.title')} description={t('desk.description')} />
-      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+      <div className="grid grid-cols-2 gap-3 sm:max-w-md" data-tour="support-desk-queue">
         <Link href="/support/desk?status=new" className="rounded-lg border border-border p-4 hover:bg-accent" data-desk-counter="new">
           <div className="text-xs text-muted-foreground">{t('desk.newCount')}</div>
           <div className="text-2xl font-semibold tabular-nums">{count(page.newCount)}</div>
