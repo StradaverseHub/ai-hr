@@ -31,15 +31,16 @@ export async function POST(request:Request){
  try{
   const data=await form(request),operation=String(data.get('operation')??'');
   if(operation==='download'){
-   // Board 0fa3eb53 — `template` is "new" (version 5, New events; the default) or "correct" (version 4, Correct
-   // existing events); `companyIds` are the companies HR picked for the Reference sheet (none: every permitted one).
+   // Board 0fa3eb53 — `template` is "new" or "correct" (version 4, Correct existing events); `companyIds` are the
+   // companies HR picked for the Reference sheet (none: every permitted one). Board 3d0e6c77 — "new" is now version 6,
+   // "Movement events (one row per event)"; the version 5 layout is no longer offered but its files are still read.
    // The server decides which of them the actor may import for; an unknown or refused one is company_not_available.
    const choice=String(data.get('template')??'new');if(choice!=='new'&&choice!=='correct')throw new Error('invalid_selection');
    const companyIds=data.getAll('companyIds').map(String).filter(Boolean);if(companyIds.length>1000)throw new Error('invalid_selection');
    // A list too large to read for the template is a template that cannot be built: one plain refusal, not "use Personnel".
    try{
     const template=await movementImportTemplateData(ctx,{companyIds});
-    return download(await buildMovementWorkbook({tenantId:ctx.tenantId,types:template.types,companies:template.companies,resolve,version:choice==='new'?5:4,tooMany:template.tooMany}),choice==='new'?'movement-import-new-events.xlsx':'movement-import-correct-events.xlsx');
+    return download(await buildMovementWorkbook({tenantId:ctx.tenantId,types:template.types,companies:template.companies,resolve,version:choice==='new'?6:4,tooMany:template.tooMany}),choice==='new'?'movement-import-new-events.xlsx':'movement-import-correct-events.xlsx');
    }catch(error){if(error instanceof Error&&error.message==='movement_reference_catalog_too_large')throw new Error('movement_template_too_large');throw error;}
   }
   if(operation==='preview'){

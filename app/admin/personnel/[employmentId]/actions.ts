@@ -442,6 +442,8 @@ function parseMovementForm(formData: FormData, mode: 'create' | 'edit' = 'create
     return String(v).trim() || null;
   };
   const rawSalary = String(formData.get('basicSalary') ?? '').trim();
+  // Board 3d0e6c77 — the per-day / per-hour rate; blank keeps the current rate.
+  const rawRate = String(formData.get('rateAmount') ?? '').trim();
   const rawNoticeDays = String(formData.get('terminationNoticeDays') ?? '').trim();
   // ae9350f2 — the `terminationType` field is no longer parsed. The form does not post it and the
   // dispatcher would ignore it: the classification is derived from the reason code, in one place.
@@ -470,6 +472,7 @@ function parseMovementForm(formData: FormData, mode: 'create' | 'edit' = 'create
     currency: optional('currency') ?? undefined,
     payMode: optional('payMode') ?? undefined,
     paymentTerm: optional('paymentTerm') ?? undefined,
+    rateAmount: rawRate === '' ? undefined : Number(rawRate.replace(/,/g, '')),
     paymentMethod: optional('paymentMethod'),
     // The flat, non-dated org columns the comparison screen now carries (Division … Category).
     ...Object.fromEntries(MOVEMENT_FLAT_FIELDS.map((f) => [f, optional(f)])),
