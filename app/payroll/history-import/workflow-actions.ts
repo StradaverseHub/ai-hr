@@ -23,10 +23,11 @@ export async function previewHistoryRevertAction(id:string,options?:{scope?:Payr
  const ctx=await requireAdmin();try{return {ok:true as const,result:await previewPayrollHistoryRevert(ctx,id,options??{})};}catch(error){if(!(error instanceof PayrollHistoryRevisionError))console.error('[history revert eligibility]',error);return {ok:false as const,error:error instanceof PayrollHistoryRevisionError?error.message:null};}
 }
 /** Revert starts the background job after the attempt's checks; the log screen follows it and refreshes when done. */
-export async function revertHistoryUploadAction(id:string,previewHash:string){
+export async function revertHistoryUploadAction(id:string,previewHash:string,options?:{acknowledgeWarnings?:boolean}){
  const ctx=await requireAdmin();
  try{
-  const started=await requestPayrollHistoryRevert(ctx,id,previewHash);
+  // 2c3ed4c6 — the review's acknowledgement is re-checked by the service when the reverted results were already used.
+  const started=await requestPayrollHistoryRevert(ctx,id,previewHash,{acknowledgeWarnings:options?.acknowledgeWarnings===true});
   return {ok:true as const,jobId:started.jobId};
  }catch(error){
   if(!(error instanceof PayrollHistoryRevisionError))console.error('[history import revert]',error);

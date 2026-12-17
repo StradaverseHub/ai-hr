@@ -256,7 +256,7 @@ describe('payroll history: the owner\'s own attempt, confirmed once, reverted by
   expect(await confirmChatImport(ctx,{proposal,confirm:true})).toEqual({...done,replayed:true});
   expect(await slips()).toHaveLength(1);
   const recovery=await previewPayrollHistoryRevert(ctx,attempt.id);
-  const reverted=await revertPayrollHistoryUpload(ctx,attempt.id,recovery.previewHash);
+  const reverted=await revertPayrollHistoryUpload(ctx,attempt.id,recovery.previewHash,{acknowledgeWarnings:true});
   expect(reverted).toEqual({attemptId:attempt.id,restored:1});
   const historyImage=async()=>({
    attempts:await owner.db.execute(sql`select to_jsonb(a) as row from payroll_history_import_attempt a where tenant_id=${base.tenantId}::uuid order by id`),
@@ -273,7 +273,7 @@ describe('payroll history: the owner\'s own attempt, confirmed once, reverted by
    from payroll_history_import_revision where tenant_id=${base.tenantId}::uuid order by ordinal desc limit 1`);
   expect(latest).toEqual({snapshot_id:null,operation:'remove_batch'});
   // Repeating the same actor-bound reviewed removal returns its accepted outcome without another write.
-  expect(await revertPayrollHistoryUpload(ctx,attempt.id,recovery.previewHash)).toEqual(reverted);
+  expect(await revertPayrollHistoryUpload(ctx,attempt.id,recovery.previewHash,{acknowledgeWarnings:true})).toEqual(reverted);
   expect(await historyImage()).toEqual(beforeReplay);
  });
  it('a file with an invalid row is not confirmable here: every row is fixed on the import page first',async()=>{

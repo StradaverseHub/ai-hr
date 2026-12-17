@@ -37,7 +37,7 @@ export function GroupRevertControl({scope,imports}:{scope:PayrollHistoryRevertSc
  const finished=useCallback((job:BulkJobProgress)=>{setJobId(null);setBusy(false);reset();if(job.state!=='completed')setError(job.error??t('failed'));redrawPageKeepingFrame(router);},[router,t]);
  async function revert(){
   if(!previewHash)return;setBusy(true);setError(null);let following=false;
-  try{const result=await revertHistoryUploadAction(anchor,previewHash);if(!result.ok){setError(result.error??t('failed'));reset();}else{following=true;setJobId(result.jobId);}}
+  try{const result=await revertHistoryUploadAction(anchor,previewHash,{acknowledgeWarnings:confirmed});if(!result.ok){setError(result.error??t('failed'));reset();}else{following=true;setJobId(result.jobId);}}
   catch{setError(t('failed'));reset();}finally{if(!following)setBusy(false);}
  }
  const field='min-h-11 w-full rounded-lg border px-3 py-2 text-sm';

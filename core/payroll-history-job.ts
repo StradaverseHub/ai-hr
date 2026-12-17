@@ -90,10 +90,12 @@ export async function requestPayrollHistoryConfirm(ctx:SessionContext,input:Hist
  });
 }
 /** Web side of revert: authority and the attempt's state (a refusal records the failure and throws, as before). */
-export async function requestPayrollHistoryRevert(ctx:SessionContext,attemptId:string,previewHash:string):Promise<{jobId:string;existing:boolean}>{
+export async function requestPayrollHistoryRevert(ctx:SessionContext,attemptId:string,previewHash:string,options:{acknowledgeWarnings?:boolean}={}):Promise<{jobId:string;existing:boolean}>{
  ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(g=>({...g}))};
  const {payrollHistoryMaintenanceRevertReceipt}=await import('./payroll-history-maintenance');const receipt=await payrollHistoryMaintenanceRevertReceipt(ctx,attemptId,previewHash);
- if(receipt){const input={attemptId:receipt.id,previewHash,confirmReplacement:true};const checked=await checkPayrollHistoryConfirm(ctx,input);return withTenant(ctx,tx=>admitTx(tx,ctx,{operation:'confirm',...input} satisfies ConfirmJobInput,checked.companyIds));}
+ // 2c3ed4c6 — the operator's acknowledgement of what the reverted results were already used for travels in the job's
+ // input (acknowledgeWarnings, an allowed field since 5055) and is checked with the confirmation's other checks.
+ if(receipt){const input={attemptId:receipt.id,previewHash,confirmReplacement:true,...(options.acknowledgeWarnings?{acknowledgeWarnings:true}:{})};const checked=await checkPayrollHistoryConfirm(ctx,input);return withTenant(ctx,tx=>admitTx(tx,ctx,{operation:'confirm',...input} satisfies ConfirmJobInput,checked.companyIds));}
  throw new PayrollHistoryRevisionError('The removal preview is unavailable or changed. Preview the current history again.');
 }
 /** The creator's own job, for the screen's progress panel. */

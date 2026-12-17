@@ -6719,7 +6719,11 @@
       "rowContinue": "继续",
       "rowMoreActions": "更多操作",
       "reprocessHeld": "{n, plural, other {# 名因所得税复核暂缓}}",
-      "importsCombined": "{n, plural, other {已合并 # 次导入}}"
+      "importsCombined": "{n, plural, other {已合并 # 次导入}}",
+      "sourceSystem": "系统处理 {n} 人",
+      "sourceImport": "导入 {n} 人",
+      "importedPill": "已导入",
+      "importedPillNote": "本月目前所有员工均从薪资历史导入。该月份保持开放，其他员工仍可在 AIHR 中处理。"
     },
     "reports": {
       "pageTitle": "薪资",
@@ -7711,7 +7715,8 @@
           "NO_TRANSACTION_FOR_CYCLE": "本薪资周期没有交易记录",
           "NO_ADDITIONAL_PAY_THIS_RUN": "本次运行类型无款项 — 其固定月薪由常规薪资运行发放",
           "NOTHING_PAYABLE_THIS_PERIOD": "没有月度基本薪资，本月也没有应付款项。",
-          "DEDUCTION_ONLY_THIS_PERIOD": "仅有一笔扣款在等待，却没有可扣的薪资 — 从零中扣款会反欠员工款项"
+          "DEDUCTION_ONLY_THIS_PERIOD": "仅有一笔扣款在等待，却没有可扣的薪资 — 从零中扣款会反欠员工款项",
+          "IMPORTED_HISTORY": "导入 – 已跳过：已导入的薪资历史结果已涵盖其本月薪资"
         }
       },
       "preChecksConfirmRequired": "生成工资单前，请先确认处理前检查警告。",
@@ -9232,7 +9237,8 @@
         "NO_TRANSACTION_FOR_CYCLE": "本薪资周期没有交易记录",
         "NO_ADDITIONAL_PAY_THIS_RUN": "本次运行类型无款项 — 其固定月薪由常规薪资运行发放",
         "NOTHING_PAYABLE_THIS_PERIOD": "没有月度基本薪资，本月也没有应付款项。",
-        "DEDUCTION_ONLY_THIS_PERIOD": "仅有一笔扣款在等待，却没有可扣的薪资 — 从零中扣款会反欠员工款项"
+        "DEDUCTION_ONLY_THIS_PERIOD": "仅有一笔扣款在等待，却没有可扣的薪资 — 从零中扣款会反欠员工款项",
+        "IMPORTED_HISTORY": "导入 – 已跳过：其本月薪资已导入"
       },
       "overall": {
         "succeeded": "成功",
@@ -12089,6 +12095,56 @@
       "revertReview": "检查撤销",
       "revertImpactHelp": "已使用此历史的后续月份：已处理的月份会标记为需重新处理；已关闭的月份保持已发放的状态并显示通知。已生成的银行文件和法定申报不会重做。",
       "revertChooseAll": "此行中的全部导入（{n}）"
+    },
+    "month": {
+      "back": "返回薪资处理",
+      "title": "薪资月份",
+      "description": "{month} · {company} · {cycle}",
+      "noCycle": "无发薪周期",
+      "employeesHeading": "员工",
+      "employeesHelp": "本月每位员工只列出一次，并标明其薪资来源：在 AIHR 中系统处理，或从薪资历史文件导入。",
+      "counts": "系统处理 {system} 人 · 导入 {imported} 人 · 尚未处理 {pending} 人",
+      "search": "搜索",
+      "searchPlaceholder": "姓名或员工编号",
+      "filterSource": "薪资来源",
+      "filterStatus": "状态",
+      "all": "全部",
+      "apply": "应用",
+      "clear": "清除筛选",
+      "source": {
+        "system": "系统处理",
+        "import": "导入"
+      },
+      "status": {
+        "processed": "已处理",
+        "reprocess_required": "需重新处理",
+        "closed": "已关闭",
+        "imported": "已导入",
+        "not_processed": "尚未处理"
+      },
+      "colSelect": "选择撤销",
+      "colSource": "薪资来源",
+      "colStatus": "状态",
+      "colFrom": "来自",
+      "colNetPay": "实发工资",
+      "fromRun": "第 {seq} 次运行",
+      "fromImport": "{file} · {date}",
+      "employeesEmpty": "本月尚无员工的薪资记录。",
+      "employeesEmptyFiltered": "没有符合这些筛选条件的员工。",
+      "runHeading": "AIHR 薪资运行",
+      "noRun": "本月尚未在 AIHR 中运行薪资。没有导入结果的员工仍可按常规流程处理。",
+      "importsHeading": "本月的导入",
+      "revertEmployeesHint": "如只需撤销部分员工，请在上方列表中勾选他们，然后选择\"撤销所选\"。在下方可撤销本月的整次导入。",
+      "selectHelp": "只有\"导入\"来源的员工可以勾选撤销，每次限一个发薪周期。\"系统处理\"的员工永远不会被撤销。",
+      "selectEmployee": "选择撤销 {name}",
+      "selectedCount": "{n, plural, other {已选择 # 名员工}}",
+      "revertSelected": "撤销所选（{n}）",
+      "reviewHeading": "撤销已导入的薪资",
+      "reviewUnchanged": "只会删除上方列出的员工和月份。其他已导入的员工、系统处理的员工以及其他月份保持不变。",
+      "usedHeading": "已被使用",
+      "acknowledgeUsed": "我了解这些结果已被使用，并授权此次撤销。",
+      "afterRevert": "撤销后，这些员工的该月份可以重新导入，或在 AIHR 中处理。",
+      "revertRecords": "{n, plural, other {撤销 # 条记录}}"
     }
   },
   "admin": {

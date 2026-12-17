@@ -279,7 +279,7 @@ async function historyFixture(){
  const upload=()=>previewPayrollHistoryUpload(ctx,{name:'fictional-attendance-history.csv',content:csv,operationKey:randomUUID(),maintenance:{version:1,mode:'replace'}});
  const first=await upload();expect(first.plan.counts).toMatchObject({created:1,invalid:0});const imported=await confirmPayrollHistoryUpload(ctx,{attemptId:first.attemptId,previewHash:first.plan.previewHash,confirmReplacement:true});expect(imported.changes).toHaveLength(1);const snapshotId=imported.changes[0].snapshotId;if(!snapshotId)throw Error('Missing real imported snapshot');
  expect((await withTenant(ctx,tx=>tx.execute<{active:boolean}>(sql`select app.payroll_history_effective(${snapshotId}::uuid) as active`)))[0].active).toBe(true);
- const revert=await previewPayrollHistoryRevert(ctx,first.attemptId);expect(revert.count).toBe(1);expect(await revertPayrollHistoryUpload(ctx,first.attemptId,revert.previewHash)).toMatchObject({restored:1});
+ const revert=await previewPayrollHistoryRevert(ctx,first.attemptId);expect(revert.count).toBe(1);expect(await revertPayrollHistoryUpload(ctx,first.attemptId,revert.previewHash,{acknowledgeWarnings:true})).toMatchObject({restored:1});
  expect((await withTenant(ctx,tx=>tx.execute<{active:boolean}>(sql`select app.payroll_history_effective(${snapshotId}::uuid) as active`)))[0].active).toBe(false);
  const[record]=await owner.db.select().from(s.payrollHistoryImportRecord).where(and(eq(s.payrollHistoryImportRecord.employmentId,target.employmentId),eq(s.payrollHistoryImportRecord.period,period)));expect(record).toBeTruthy();
  const candidate=await upload();expect(candidate.plan.counts.invalid).toBe(0);expect(candidate.plan.rows).toHaveLength(1);
@@ -339,7 +339,7 @@ it('BEFORE-ledger legacy history injection is refused at native custody entry an
 it('later separate-root actual native history import and revert preserve the original recorded Attendance receipt',async()=>{
  const f=await historyFixture(),pick=await prepared(D.action,f.date),done=await confirm(pick);expect(done.kind).toBe('completed');
  const next=await f.upload();const imported=await confirmPayrollHistoryUpload(ctx,{attemptId:next.attemptId,previewHash:next.plan.previewHash,confirmReplacement:true});expect(imported.changes).toHaveLength(1);expect(await reopen(pick)).toEqual(done);
- const revert=await previewPayrollHistoryRevert(ctx,next.attemptId);expect(await revertPayrollHistoryUpload(ctx,next.attemptId,revert.previewHash)).toMatchObject({restored:1});expect(await reopen(pick)).toEqual(done);
+ const revert=await previewPayrollHistoryRevert(ctx,next.attemptId);expect(await revertPayrollHistoryUpload(ctx,next.attemptId,revert.previewHash,{acknowledgeWarnings:true})).toMatchObject({restored:1});expect(await reopen(pick)).toEqual(done);
 });
 
 async function cutoffFixture(kind:'policy'|'company'|'default'){
