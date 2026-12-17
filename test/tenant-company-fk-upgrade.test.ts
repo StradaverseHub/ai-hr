@@ -477,6 +477,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13410,version:'7',when:1795495010010,tag:'10010_access_admin_scope_mode_bodies',breakpoints:true},
  // 17 Dec 2026 (2e1666ba rev 4) — leave types on "Company default" take the one cycle every company of their tenant uses (a year_cycle_override data backfill). No key change.
  {idx:13420,version:'7',when:1795495010020,tag:'10020_leave_type_cycle_from_company',breakpoints:true},
+ // 17 Dec 2026 (board 030d6d8d, 10030) — leave_type.category (placed from role and name, NOT NULL, CHECK, an insert fill trigger). No company or tenant key.
+ {idx:13430,version:'7',when:1795495010030,tag:'10030_leave_type_category',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2213,6 +2215,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.admin_scope_mapping_rows_epoch()',app:false},
    {fn:'app.company_org_source_rows_changed()',app:false},
    {fn:'app.company_org_identity_rows_changed()',app:false},
+   // 10030 (board 030d6d8d): the leave category rule (PUBLIC revoked, ai_hr_app executes: the insert fill trigger runs
+   // as the inserting role) and that fill trigger function (owner only).
+   {fn:'app.leave_type_category_rule(text,text)',app:true},
+   {fn:'app.leave_type_category_fill()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

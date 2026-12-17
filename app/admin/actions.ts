@@ -130,6 +130,7 @@ import { ESS_VIEW_COMPONENT_KEYS, type EssViewConfig } from '@/core/ess-view';
 import { LEAVE_EXPLANATION_KEYS, type LeaveFormulaConfig } from '@/core/leave-formula';
 import { requireAdmin } from '@/lib/authz';
 import { LeaveRuleError } from '@/lib/leave-approval-rules';
+import type { LeaveCategory } from '@/lib/leave-category';
 import { LeaveTypeTabError, saveLeaveTypeTab, type LeaveTypeTabCommand, type LeaveTypeTabOutcome } from '@/core/leave-type-tab-save';
 import {
   createGradeGroup,
@@ -780,6 +781,10 @@ export async function createLeaveTypeAction(formData: FormData) {
       // Leave Unit Configuration (e4980382): the add-type form carries a Day/Hour select beside "Paid".
       // Anything other than 'hour' falls back to 'day' (default), so an absent field ⇒ Day.
       leaveUnit: formData.get('leaveUnit') === 'hour' ? 'hour' : 'day',
+      // Leave type categories (030d6d8d): the hidden field the "+ Add New Leave" dialog of one category puts in
+      // the form (components/leave-type-add-dialog.tsx). Passed through as posted: createLeaveType refuses a
+      // missing or forged value, so this cast names the field's intended type and checks nothing.
+      category: String(formData.get('category') ?? '') as LeaveCategory,
     });
   } catch (e) {
     // 8cc268c4: the add form lives in the Entitlements workspace's "Add Leave Type" dialog now, so both

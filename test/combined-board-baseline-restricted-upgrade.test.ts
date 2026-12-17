@@ -266,6 +266,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13410,version:'7',when:1795495010010,tag:'10010_access_admin_scope_mode_bodies',breakpoints:true},
  // 17 Dec 2026 (2e1666ba rev 4) — leave types on "Company default" take the one cycle every company of their tenant uses (a set-based year_cycle_override backfill; mixed tenants untouched).
  {idx:13420,version:'7',when:1795495010020,tag:'10020_leave_type_cycle_from_company',breakpoints:true},
+ // 17 Dec 2026 (board 030d6d8d, 10030) — leave_type.category (placed from role and name, NOT NULL, CHECK, an insert fill trigger). No company or tenant key.
+ {idx:13430,version:'7',when:1795495010030,tag:'10030_leave_type_category',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

@@ -132,7 +132,7 @@ beforeEach(async () => {
 describe('5dce39eb · the identity save after Reason and Leave Unit were removed', () => {
   it('an Hour type saved through the identity form stays Hour, and the save still records ONE event with no reason', async () => {
     const c = code();
-    const { id } = await createLeaveType(adminCtx(b), { code: c, name: 'Study Release (fictional)', paid: true, leaveUnit: 'hour' });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'extended', code: c, name: 'Study Release (fictional)', paid: true, leaveUnit: 'hour' });
     expect((await row(id)).leaveUnit, 'fixture is an Hour type').toBe('hour');
     const before = await updatedEvents(id);
 
@@ -153,7 +153,7 @@ describe('5dce39eb · the identity save after Reason and Leave Unit were removed
 
   it('the identity save leaves the AI mark exactly as stored (the box moved to its own form)', async () => {
     const c = code();
-    const { id } = await createLeaveType(adminCtx(b), { code: c, name: 'Volunteer Leave (fictional)', paid: true });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: c, name: 'Volunteer Leave (fictional)', paid: true });
     await owner.db.update(schema.leaveType).set({ aiSensitive: false }).where(eq(schema.leaveType.id, id));
     await run(() => updateLeaveTypeAction(identityPost(id, c, 'Community Leave (fictional)')));
     const r = await row(id);
@@ -165,7 +165,7 @@ describe('5dce39eb · the identity save after Reason and Leave Unit were removed
 describe('5dce39eb · the three forms under More settings still write what they wrote before', () => {
   it('the AI form posts a real "no" with its own marker and changes nothing else', async () => {
     const c = code();
-    const { id } = await createLeaveType(adminCtx(b), { code: c, name: 'Wellness Leave (fictional)', paid: true, leaveUnit: 'hour' });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: c, name: 'Wellness Leave (fictional)', paid: true, leaveUnit: 'hour' });
     expect((await row(id)).aiSensitive, 'new types start ticked').toBe(true);
     await run(() =>
       updateLeaveTypeAction(fd([['id', id], ['name', 'Wellness Leave (fictional)'], ['aiSensitivity', '1']])),
@@ -185,7 +185,7 @@ describe('5dce39eb · the three forms under More settings still write what they 
   });
 
   it('the placement form still hides a type from the employee (ess_placement + the shared visibility flag)', async () => {
-    const { id } = await createLeaveType(adminCtx(b), { code: code(), name: 'Sabbatical (fictional)', paid: false });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: code(), name: 'Sabbatical (fictional)', paid: false });
     await run(() =>
       updateLeaveTypeAction(
         fd([['id', id], ['name', 'Sabbatical (fictional)'], ['placement', '1'], ['placementValue', 'primary']]),
@@ -206,7 +206,7 @@ describe('5dce39eb · the three forms under More settings still write what they 
   });
 
   it('the view configuration form still writes the summary lines and their explanations together', async () => {
-    const { id } = await createLeaveType(adminCtx(b), { code: code(), name: 'Exam Leave (fictional)', paid: true });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'special_event', code: code(), name: 'Exam Leave (fictional)', paid: true });
     await run(() =>
       updateLeaveTypeAction(
         fd([
@@ -240,6 +240,8 @@ describe('5dce39eb · the Add Leave Type dialog without its Leave Unit field', (
     const to = await run(() =>
       createLeaveTypeAction(
         fd([
+          // 030d6d8d: the dialog posts the category of the "+ Add New Leave" it was opened from.
+          ['category', 'special_event'],
           ['code', c],
           ['name', 'Graduation Leave (fictional)'],
           ['description', ''],
@@ -249,12 +251,13 @@ describe('5dce39eb · the Add Leave Type dialog without its Leave Unit field', (
       ),
     );
     const [created] = await owner.db
-      .select({ id: schema.leaveType.id, leaveUnit: schema.leaveType.leaveUnit, paid: schema.leaveType.paid })
+      .select({ id: schema.leaveType.id, leaveUnit: schema.leaveType.leaveUnit, paid: schema.leaveType.paid, category: schema.leaveType.category })
       .from(schema.leaveType)
       .where(and(eq(schema.leaveType.tenantId, b.tenantId), eq(schema.leaveType.code, c)));
     expect(created, 'the type was created').toBeTruthy();
     expect(to).toContain(`#type-${created.id}`);
     expect(created.leaveUnit).toBe('day');
     expect(created.paid).toBe(true);
+    expect(created.category).toBe('special_event');
   });
 });

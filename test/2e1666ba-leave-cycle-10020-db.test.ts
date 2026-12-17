@@ -270,21 +270,21 @@ describe('§2 golden balances: nothing on the ledger moves, and the engines answ
 // ── §3 ────────────────────────────────────────────────────────────────────────────────────────────────
 describe('§3 the writers', () => {
   it('createLeaveType stores Calendar Year in a calendar tenant, Anniversary Year when every company is anniversary, and Calendar Year in a mixed one', async () => {
-    const calendar = await createLeaveType(adminCtx(b), { code: 'CYC_CAL', name: 'Calendar fixture' });
+    const calendar = await createLeaveType(adminCtx(b), { category: 'operational', code: 'CYC_CAL', name: 'Calendar fixture' });
     expect(await storedCycle(calendar.id)).toBe('c2c');
 
     const anniversary = await seedBase();
     await setCompanyCycle(anniversary.companyId, 'anniversary');
-    const a = await createLeaveType(adminCtx(anniversary), { code: 'CYC_ANN', name: 'Anniversary fixture' });
+    const a = await createLeaveType(adminCtx(anniversary), { category: 'operational', code: 'CYC_ANN', name: 'Anniversary fixture' });
     expect(await storedCycle(a.id)).toBe('a2a');
 
     // A second company on the calendar cycle makes the tenant mixed: Calendar Year.
     await owner.db.insert(schema.company).values({ tenantId: anniversary.tenantId, legalName: 'Second Co (fictional)', leaveCycle: 'calendar' });
-    const mixed = await createLeaveType(adminCtx(anniversary), { code: 'CYC_MIX', name: 'Mixed fixture' });
+    const mixed = await createLeaveType(adminCtx(anniversary), { category: 'operational', code: 'CYC_MIX', name: 'Mixed fixture' });
     expect(await storedCycle(mixed.id)).toBe('c2c');
 
     // An inactive type is created with its cycle too.
-    const inactive = await createLeaveType(adminCtx(b), { code: 'CYC_OFF', name: 'Inactive fixture', active: false });
+    const inactive = await createLeaveType(adminCtx(b), { category: 'operational', code: 'CYC_OFF', name: 'Inactive fixture', active: false });
     expect(await storedCycle(inactive.id)).toBe('c2c');
   });
 

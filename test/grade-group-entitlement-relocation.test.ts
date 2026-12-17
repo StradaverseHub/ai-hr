@@ -208,11 +208,14 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
     // 50d9b809 — `sharedGroups` LEFT this destructure again, WITH the editor it fed (Leave Settings ›
     // Shared Leave Groups reads its own catalogue). The expected shape shrinks to three and the arity +
     // position assertions are unchanged — they are the guard.
+    // 030d6d8d — `typeCategories` JOINS this destructure, last, for the rail's category groups. The expected
+    // shape grows to four and the arity + position assertions are unchanged — they are the guard.
     const { names, calls } = destructuredAwaitAll(entitlementsCode, 'const [types,');
-    expect(names).toEqual(['types', 'companies', 'profileOptionsActive']);
+    expect(names).toEqual(['types', 'companies', 'profileOptionsActive', 'typeCategories']);
     expect(calls).toHaveLength(names.length);
     expect(calls[0]).toMatch(/^listLeaveTypes\(/);
     expect(calls[names.indexOf('profileOptionsActive')]).toMatch(/^listAllProfileOptions\(/);
+    expect(calls[names.indexOf('typeCategories')]).toMatch(/^listLeaveTypeCategories\(/);
     expect(entitlementsCode).not.toContain('listLeaveSharedGroups(');
     // …and the read did NOT stay behind on the screen the editor left: an unmounted card's data prep is a
     // query per render for a surface nobody sees (the e4238594 precedent this file cites twice).

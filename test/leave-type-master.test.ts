@@ -62,6 +62,7 @@ describe('Leave Type master page (097de541)', () => {
   it('creates with a description + inactive status → stored, archived, and projected on reload', async () => {
     const code = uniqCode();
     const { id } = await createLeaveType(adminCtx(b), {
+      category: 'statutory',
       code,
       name: 'Maternity Leave',
       paid: true,
@@ -83,29 +84,29 @@ describe('Leave Type master page (097de541)', () => {
   });
 
   it('empty description ⇒ null (never stored as "")', async () => {
-    const { id } = await createLeaveType(adminCtx(b), { code: uniqCode(), name: 'Blank Desc', description: '   ' });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: uniqCode(), name: 'Blank Desc', description: '   ' });
     expect((await typeRow(id)).description).toBeNull();
   });
 
   it('rejects a duplicate name (case-insensitive) among ACTIVE types', async () => {
-    await createLeaveType(adminCtx(b), { code: uniqCode(), name: 'Study Leave' });
+    await createLeaveType(adminCtx(b), { category: 'extended', code: uniqCode(), name: 'Study Leave' });
     await expect(
-      createLeaveType(adminCtx(b), { code: uniqCode(), name: 'study leave' }),
+      createLeaveType(adminCtx(b), { category: 'extended', code: uniqCode(), name: 'study leave' }),
     ).rejects.toBeInstanceOf(DuplicateError);
   });
 
   it('allows a name that only collides with an ARCHIVED type', async () => {
-    const first = await createLeaveType(adminCtx(b), { code: uniqCode(), name: 'Sabbatical' });
+    const first = await createLeaveType(adminCtx(b), { category: 'operational', code: uniqCode(), name: 'Sabbatical' });
     await archiveLeaveType(adminCtx(b), { id: first.id, archived: true });
     // Now an active type may reuse the name (mirrors the partial code index).
     await expect(
-      createLeaveType(adminCtx(b), { code: uniqCode(), name: 'Sabbatical' }),
+      createLeaveType(adminCtx(b), { category: 'operational', code: uniqCode(), name: 'Sabbatical' }),
     ).resolves.toBeTruthy();
   });
 
   it('rename to an existing active name → DuplicateError; keeping own name → ok', async () => {
-    await createLeaveType(adminCtx(b), { code: uniqCode(), name: 'Alpha Leave' });
-    const beta = await createLeaveType(adminCtx(b), { code: uniqCode(), name: 'Beta Leave' });
+    await createLeaveType(adminCtx(b), { category: 'operational', code: uniqCode(), name: 'Alpha Leave' });
+    const beta = await createLeaveType(adminCtx(b), { category: 'operational', code: uniqCode(), name: 'Beta Leave' });
     await expect(
       updateLeaveType(adminCtx(b), { id: beta.id, name: 'alpha leave' }),
     ).rejects.toBeInstanceOf(DuplicateError);
@@ -114,14 +115,14 @@ describe('Leave Type master page (097de541)', () => {
   });
 
   it('description tri-state: a save that omits `description` leaves the column untouched', async () => {
-    const { id } = await createLeaveType(adminCtx(b), { code: uniqCode(), name: 'Tri State', description: 'keep me' });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: uniqCode(), name: 'Tri State', description: 'keep me' });
     // Simulate a backdating-only save (identity marker absent ⇒ description undefined).
     await updateLeaveType(adminCtx(b), { id, name: 'Tri State', backdatingLimitDays: 3 });
     expect((await typeRow(id)).description).toBe('keep me');
   });
 
   it('updates + audits the description when the identity save sends it', async () => {
-    const { id } = await createLeaveType(adminCtx(b), { code: uniqCode(), name: 'Audit Desc', description: 'old' });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: uniqCode(), name: 'Audit Desc', description: 'old' });
     await updateLeaveType(adminCtx(b), { id, name: 'Audit Desc', description: 'new text' });
     expect((await typeRow(id)).description).toBe('new text');
     const payload = await latestEventPayload(b.tenantId, id, 'leave-type.updated');
@@ -132,7 +133,7 @@ describe('Leave Type master page (097de541)', () => {
   });
 
   it('clears the description when an explicit blank is sent through the identity save', async () => {
-    const { id } = await createLeaveType(adminCtx(b), { code: uniqCode(), name: 'Clear Desc', description: 'temp' });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: uniqCode(), name: 'Clear Desc', description: 'temp' });
     await updateLeaveType(adminCtx(b), { id, name: 'Clear Desc', description: '' });
     expect((await typeRow(id)).description).toBeNull();
   });

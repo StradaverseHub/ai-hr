@@ -13,9 +13,14 @@
  * stay-on-save redirect's anchor (app/admin/actions.ts) select the targeted type in the workspace.
  *
  * 8cc268c4 (Add Leave Type pop-up): the Add Leave button no longer swaps the right pane to the create form
- * (the old ADD-sentinel selection) — it opens a Radix Dialog titled "Add Leave Type" over the current view,
- * whose body is the same server-rendered create form. Save's redirect carries #type-<new id> so the
- * workspace selects the new type and closes the dialog; Cancel closes without saving.
+ * (the old ADD-sentinel selection) — it opens a Radix Dialog over the current view, whose body is the same
+ * server-rendered create form. Save's redirect carries #type-<new id> so the workspace selects the new type and
+ * closes the dialog; Cancel closes without saving.
+ *
+ * 030d6d8d (leave type categories): the rail is grouped by category, each group with its own "+ Add New Leave",
+ * and the pop-up moved to components/leave-type-add-dialog.tsx, titled "Add New Leave - <category>". Its
+ * behaviour is pinned in test/leave-category-rail.dom.test.tsx; this file keeps the c979aa8b / 8cc268c4 /
+ * 1bd9a911 source contracts, re-pointed where the code moved.
  *
  * Static source guard (repo convention for this DOM-runner-less feature area; see
  * leave-type-config-categories.test.ts). Browser verification covers the interactive behaviour.
@@ -27,6 +32,7 @@ import { describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const workspaceSrc = readFileSync(resolve(here, '../components/leave-type-workspace.tsx'), 'utf8');
+const dialogSrc = readFileSync(resolve(here, '../components/leave-type-add-dialog.tsx'), 'utf8');
 /**
  * a6fe37fc ROUND 5 (cutover) — RE-POINTED, NOT DELETED. `components/leave-type-panel.tsx` (3,367 lines)
  * was DELETED with the page that mounted it: the four steps and six sub-steps it carried are the FIVE
@@ -48,11 +54,13 @@ const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
 
 describe('c979aa8b · entitlements page renders the two-pane workspace', () => {
   it('the page mounts LeaveTypeWorkspace and feeds it the type list, the per-type panels and the add form', () => {
-    // 8cc268c4: the page also imports AddLeaveTypeCancel for the dialog form's footer.
-    expect(pageSrc).toMatch(/import \{ AddLeaveTypeCancel, LeaveTypeWorkspace \} from '@\/components\/leave-type-workspace'/);
+    // 8cc268c4: the page also imports AddLeaveTypeCancel for the dialog form's footer; 030d6d8d: from the dialog's
+    // own file, with the hidden category field.
+    expect(pageSrc).toMatch(/import \{ LeaveTypeWorkspace \} from '@\/components\/leave-type-workspace'/);
+    expect(pageSrc).toMatch(/import \{ AddLeaveTypeCancel, AddLeaveTypeCategoryField \} from '@\/components\/leave-type-add-dialog'/);
     expect(pageSrc).toContain('<LeaveTypeWorkspace');
     // Left-panel list entries carry the visual config (colour dot / icon) alongside identity.
-    for (const field of ['color: lt.color ?? null', 'icon: lt.icon ?? null', 'archived: !!lt.archivedAt']) {
+    for (const field of ['color: lt.color ?? null', 'icon: lt.icon ?? null', 'archived: !!lt.archivedAt', 'category: categoryOf(lt)']) {
       expect(pageSrc).toContain(field);
     }
     // The panels slot map: every type's LeaveTypePanel, server actions bound as before.
@@ -76,10 +84,11 @@ describe('c979aa8b · internal left panel: list + highlight + Add Leave + mobile
     expect(workspaceSrc).toContain('bg-accent');
   });
 
-  it('defaults to the first type and offers Add Leave from the bottom of the panel', () => {
+  it('defaults to the first type and offers Add New Leave at the foot of every category group', () => {
     expect(workspaceSrc).toContain("useState<string>(items[0]?.id ?? '')");
-    // 8cc268c4: the Add button opens the Add Leave Type dialog instead of swapping the right pane.
-    expect(workspaceSrc).toMatch(/onClick=\{\(\) => setAddOpen\(true\)\}/);
+    // 8cc268c4: an Add button opens the dialog instead of swapping the right pane. 030d6d8d: one per category
+    // group, opening the dialog for that category.
+    expect(workspaceSrc).toMatch(/onClick=\{\(\) => openAdd\(addTo\)\}/);
   });
 
   it('collapses to a dropdown on mobile (the chosen small-screen treatment)', () => {
@@ -89,16 +98,18 @@ describe('c979aa8b · internal left panel: list + highlight + Add Leave + mobile
   });
 });
 
-describe('8cc268c4 · Add Leave opens the "Add Leave Type" pop-up (no right-pane swap)', () => {
+describe('8cc268c4 · Add New Leave opens the pop-up (no right-pane swap)', () => {
   it('replaces the ADD sentinel swap with a Radix Dialog wrapping the addForm slot', () => {
-    expect(workspaceSrc).toContain("import * as Dialog from '@radix-ui/react-dialog'");
-    // Controlled open state so BOTH triggers (desktop panel bottom + mobile beside the dropdown) share one
+    expect(dialogSrc).toContain("import * as Dialog from '@radix-ui/react-dialog'");
+    // Controlled open state so EVERY trigger (each category group's + the phone's beside the dropdown) shares one
     // dialog, and the post-save hash effect can dismiss it.
     expect(workspaceSrc).toContain('const [addOpen, setAddOpen] = useState(false)');
-    expect(workspaceSrc).toMatch(/<Dialog\.Root open=\{addOpen\} onOpenChange=\{setAddOpen\}>/);
-    // Title + the untouched server-rendered form as the dialog body.
-    expect(workspaceSrc).toMatch(/<Dialog\.Title[^>]*>\{t\('addTypeDialogTitle'\)\}<\/Dialog\.Title>/);
-    expect(workspaceSrc).toMatch(/<div className="mt-4">\{addForm\}<\/div>/);
+    expect(dialogSrc).toMatch(/<Dialog\.Root open=\{open\} onOpenChange=\{onOpenChange\}>/);
+    expect(workspaceSrc).toMatch(/<LeaveTypeAddDialog\s+open=\{addOpen\}\s+onOpenChange=\{setAddOpen\}/);
+    // Title (030d6d8d: it names the category) + the untouched server-rendered form as the dialog body.
+    expect(dialogSrc).toMatch(/<Dialog\.Title[^>]*>\s*\{category \? t\('addNewLeaveDialogTitle', \{ category: label\(category\) \}\)/);
+    expect(dialogSrc).toMatch(/<div className="mt-4">\{form\}<\/div>/);
+    expect(workspaceSrc).toContain('form={addForm}');
     // The sentinel path is GONE: no ADD constant, no conditional right-pane swap — the right workspace
     // always renders the selected type's panel.
     expect(workspaceSrc.includes("const ADD")).toBe(false);
@@ -108,15 +119,17 @@ describe('8cc268c4 · Add Leave opens the "Add Leave Type" pop-up (no right-pane
   });
 
   it('desktop and mobile both trigger the one dialog', () => {
-    const triggers = workspaceSrc.match(/onClick=\{\(\) => setAddOpen\(true\)\}/g) ?? [];
-    expect(triggers.length).toBe(2);
+    // 030d6d8d: each group's button names its category; the phone's names none, so the dialog asks first.
+    expect(workspaceSrc.match(/onClick=\{\(\) => openAdd\(addTo\)\}/g) ?? []).toHaveLength(1);
+    expect(workspaceSrc.match(/onClick=\{\(\) => openAdd\(null\)\}/g) ?? []).toHaveLength(1);
+    expect(workspaceSrc).toMatch(/const openAdd = \(category: LeaveCategory \| null\) => \{\s*setAddCategory\(category\);\s*setAddOpen\(true\);/);
   });
 
   it('offers Cancel: the ✕ close plus the exported AddLeaveTypeCancel the form footer mounts', () => {
-    // The workspace exports the Dialog.Close wrapper so the SERVER-rendered form can carry the standard
+    // The dialog exports the Dialog.Close wrapper so the SERVER-rendered form can carry the standard
     // bottom-right Cancel/Save footer (Radix context resolves because the slot mounts inside the dialog).
-    expect(workspaceSrc).toMatch(/export function AddLeaveTypeCancel/);
-    expect(workspaceSrc).toMatch(/AddLeaveTypeCancel[\s\S]*?<Dialog\.Close asChild>/);
+    expect(dialogSrc).toMatch(/export function AddLeaveTypeCancel/);
+    expect(dialogSrc).toMatch(/AddLeaveTypeCancel[\s\S]*?<Dialog\.Close asChild>/);
     // The page's create form ends with Cancel then Save, bottom-right.
     const formStart = pageSrc.indexOf('action={createLeaveTypeAction}');
     const formEnd = pageSrc.indexOf('</form>', formStart);
@@ -144,40 +157,41 @@ describe('8cc268c4 · Add Leave opens the "Add Leave Type" pop-up (no right-pane
 });
 
 describe('1bd9a911 · left-side type list: A–Z order + its own scrollbar', () => {
-  it('the page sorts the workspace list active-first then A–Z (server-side, so desktop + mobile agree)', () => {
+  it('the page sorts the workspace list active-first, by category, then A–Z (server-side, so desktop + mobile agree)', () => {
     // The sort lives on the page, on a display copy of `types`, and feeds the workspace's items prop.
     expect(pageSrc).toContain('const workspaceItems = [...types].sort(');
     expect(pageSrc).toContain('Number(!!a.archivedAt) - Number(!!b.archivedAt)');
+    // 030d6d8d — the category order, between the two.
+    expect(pageSrc).toContain('LEAVE_CATEGORIES.indexOf(categoryOf(a)) - LEAVE_CATEGORIES.indexOf(categoryOf(b))');
     expect(pageSrc).toContain("a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })");
     expect(pageSrc).toContain('items={workspaceItems.map((lt) => ({');
     // `panels` stays keyed by id off the unsorted list — order is irrelevant there, so it is untouched.
     expect(pageSrc).toContain('panels={Object.fromEntries(');
-    // The client keeps its plain first-item default: items[0] is now the alphabetically first ACTIVE type.
+    // The client keeps its plain first-item default: items[0] is now the first ACTIVE type of the first category.
     expect(workspaceSrc).toContain("useState<string>(items[0]?.id ?? '')");
   });
 
-  it('caps the desktop list to a fixed height with its own vertical scrollbar', () => {
-    const ul = workspaceSrc.match(/<ul[^>]*className="[^"]*"/)?.[0] ?? '';
-    expect(ul).toContain('overflow-y-auto');
-    expect(ul).toMatch(/max-h-\[/);
-    // The Add Leave button stays OUTSIDE the scrolling <ul>, at the bottom of the nav.
-    const ulEnd = workspaceSrc.indexOf('</ul>');
-    expect(ulEnd).toBeGreaterThan(-1);
-    // r88/1ef1cf95 — the Add Leave Type button gained a SIBLING (the Shared Leave Groups control), so the
-    // two now sit in a shared `mt-auto` flex column instead of the button carrying `mt-auto` itself. The
-    // assertion's subject is unchanged and still checked: the bottom-pinned block sits AFTER </ul>, i.e.
-    // outside the scrolling list. Pinning the literal old class string would have failed on a layout that
-    // still satisfies the rule.
-    expect(workspaceSrc.indexOf('className="mt-auto', ulEnd)).toBeGreaterThan(ulEnd);
+  it('caps the desktop rail to the window with its own vertical scrollbar, and keeps it in view', () => {
+    // 030d6d8d — the groups scroll together inside one area capped by the sticky rail's own height (the window),
+    // rather than one capped list: a fixed 28rem cap under four headings would hide most of every group.
+    const area = workspaceSrc.match(/<div ref=\{railRef\} className="[^"]*"/)?.[0] ?? '';
+    expect(area).toContain('overflow-y-auto');
+    const nav = workspaceSrc.match(/<nav[\s\S]*?className="([^"]*)"/)?.[1] ?? '';
+    expect(nav).toContain('md:sticky');
+    expect(nav).toMatch(/md:max-h-\[/);
+    // Shared Leave Groups stays OUTSIDE the scrolling area, at the bottom of the nav.
+    const areaEnd = workspaceSrc.indexOf('</div>', workspaceSrc.indexOf('})}', workspaceSrc.indexOf('{railGroups.map(')));
+    expect(areaEnd).toBeGreaterThan(workspaceSrc.indexOf('{railGroups.map('));
+    expect(workspaceSrc.indexOf('className="mt-auto', areaEnd)).toBeGreaterThan(areaEnd);
   });
 
   it('keeps the selected type visible inside the scroll panel', () => {
     expect(workspaceSrc).toMatch(/import \{[^}]*useRef[^}]*\} from 'react'/);
-    expect(workspaceSrc).toContain('<ul ref={listRef}');
-    expect(workspaceSrc).toContain('listRef.current?.querySelector(\'[aria-current="true"]\')');
+    expect(workspaceSrc).toContain('<div ref={railRef}');
+    expect(workspaceSrc).toContain('railRef.current?.querySelector(\'[aria-current="true"]\')');
     expect(workspaceSrc).toContain("scrollIntoView({ block: 'nearest' })");
-    // …re-run whenever the selection changes (hash deep-link, just-added type, click).
-    expect(workspaceSrc).toMatch(/scrollIntoView[\s\S]{0,80}\}, \[selected\]\);/);
+    // …re-run whenever the selection changes (hash deep-link, just-added type, click) or a group unfolds.
+    expect(workspaceSrc).toMatch(/scrollIntoView[\s\S]{0,80}\}, \[selected, folded\]\);/);
   });
 });
 
@@ -218,7 +232,7 @@ describe('c979aa8b · workspace strings exist in every locale', () => {
     for (const loc of LOCALES) {
       const msgs = JSON.parse(readFileSync(resolve(here, `../messages/${loc}.json`), 'utf8'));
       const leave = msgs?.admin?.leave ?? {};
-      for (const key of ['workspaceTypeListLabel', 'workspaceStepsLabel', 'addTypeDialogTitle']) {
+      for (const key of ['workspaceTypeListLabel', 'workspaceStepsLabel', 'addNewLeaveDialogTitle']) {
         expect(typeof leave[key], `${loc}.admin.leave.${key}`).toBe('string');
         expect((leave[key] as string).length, `${loc}.admin.leave.${key} non-empty`).toBeGreaterThan(0);
       }

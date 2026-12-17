@@ -8856,6 +8856,13 @@
       "when": 1795495010020,
       "tag": "10020_leave_type_cycle_from_company",
       "breakpoints": true
+    },
+    {
+      "idx": 13430,
+      "version": "7",
+      "when": 1795495010030,
+      "tag": "10030_leave_type_category",
+      "breakpoints": true
     }
   ]
 }
