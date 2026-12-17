@@ -1,3 +1,34 @@
+# Support Tickets: the ticket loop (board 773bab8f stage 1), 17 December 2026
+
+Reserve `10110_support_tickets`, journal index `13510`, timestamp `1795495010110`, SQL SHA-256
+`645cba1d2db35c2d71341e80a7d138aba8b172aaebc2ba62789268f3fc74c2ff`. Allocated by the release coordinator on
+17 December 2026; built on main `27a0d2e6de` (first cut from `15a15ea5ae`), whose journal ends at `10000_movement_check_replace_history` (index
+`13400`). Competing reservations: `10010`–`10040` (board 3 leave chain, releasing next) and `10100` (board 3da1419c).
+Each must reach every installation before this one, or this one after them: a lower number arriving after a higher
+one is applied would be silently skipped, so admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation. Not renumbered here; the coordinator settles the order. Applies as the
+restricted owner.
+
+Six new tables, all with RLS enabled (not forced, like the sibling tenant tables) and composite tenant keys:
+`support_ticket` (one per ticket or draft; Ticket ID `TKT-YYYY-NNNNNN` given on submit), `support_ticket_counter`
+(owner only, no application grant), and the append-only `support_ticket_message`, `support_ticket_attachment` and
+`support_ticket_event` (application: SELECT and INSERT only), plus `support_ticket_upload` (a person's staged files).
+Four functions: `app.support_ticket_guard()` (BEFORE INSERT OR UPDATE on `support_ticket`: numbering under the
+counter row's lock, identity and content immutable after submit, the status machine),
+`app.support_ticket_message_touch()`, `app.support_ticket_attachment_limit()` (five files a message, under an
+advisory transaction lock) and `app.support_ticket_company_in_use(uuid)` (the company-reference check of
+`core/company-refs.ts`). Every new policy reads the administration scope once per statement
+(`company_id = ANY ((SELECT app.admin_company_ids())::uuid[])`); no policy calls a function with a column of the row.
+Timed by `test/support-tickets-10110-policy-timing.test.ts`.
+
+Writers reviewed: the new tables have no writer outside `core/support-tickets.ts` and the nightly sweep
+(`packs/support-tickets/sweep.ts`, owner connection). No existing table, column, constraint, grant, policy or function
+changes. Locks: `CREATE TABLE` and `CREATE INDEX` on new, empty tables only; the foreign keys take a SHARE ROW EXCLUSIVE
+lock on `tenant`, `company`, `app_user`, `employment` and `feedback_request` for the length of the migration
+transaction (no table scan: the new tables are empty). The module (`support_tickets`, default off, not billable) is a
+catalogue row in `packs/catalog.ts`, approved by the owner on 17 December 2026. This entry carries no deployment
+authority.
+
 # Movement import: remove all existing Movement events before import (board 0fa3eb53 step 1), 16 December 2026
 
 Reserve `10000_movement_check_replace_history`, journal index `13400`, timestamp `1795495010000`, SQL SHA-256

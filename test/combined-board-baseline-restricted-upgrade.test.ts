@@ -262,6 +262,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13090,version:'7',when:1795495009690,tag:'9690_employee_code_one_person',breakpoints:true},
  // 16 Dec 2026 (0fa3eb53 step 1) — movement_check may carry replaceHistory (one bulk_job_kind input_shape key, a one-row UPDATE).
  {idx:13400,version:'7',when:1795495010000,tag:'10000_movement_check_replace_history',breakpoints:true},
+ // 17 Dec 2026 (board 773bab8f, 10110) — Support Tickets stage 1: six new tables, grants, read rules and four owner functions.
+ {idx:13510,version:'7',when:1795495010110,tag:'10110_support_tickets',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -382,6 +384,11 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
    'packs/catalog.ts':[
     "  // Board 0364a272: what each organisation level and its head are called on screen (lib/organisation-names.ts); words only.\n  { key: 'organisation.names', moduleCode: 'org', scope: 'tenant', valueType: 'json', defaultValue: { version: 1, revision: '00000000-0000-0000-0000-000000000000', names: {} }, defaultOnInstall: null, customerVisible: true, description: 'Display names of the organisation levels and their role titles, per language. Labels only; codes, access and routes are unchanged.', sortOrder: 330 },\n",
     "  'organisation.names': null, // Board 0364a272: never a deployment flag; an absent row reads the default names.\n",
+    // Board 773bab8f (owner decision, 17 December 2026: approved, not billable, module switch only): the Support Tickets module is
+    // an approved additive leaf. Only its MODULE_CATALOG row with its comment line and its reserved, unset LEGACY_MODULE_ENV_GATES
+    // row are approved; the frozen runtime seeds without the module, and a missing tenant_module row is disabled.
+    "  // Board 773bab8f: each customer's own HR administrators answer their users' support tickets; switched on per customer, not billed.\n  { code: 'support_tickets', name: 'Support Tickets', category: 'platform', description: 'Users raise support tickets with attachments; the customer\\'s own HR administrators answer, assign, resolve and close them under one Ticket ID.', dependsOn: ['employees'], billable: false, isCore: false, parentModule: null, packBacked: true, sortOrder: 270 },\n",
+    "  support_tickets: 'SUPPORT_TICKETS_ENABLED', // Board 773bab8f: reserved and never set; a missing tenant_module row is disabled.\n",
    ],
   };
   for(const [file,additions]of Object.entries(leafAdditions)){
