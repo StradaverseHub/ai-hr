@@ -22,7 +22,9 @@ import { SCREENS } from '../lib/permissions';
 import { leavePack, LEAVE_ADMIN_DESTINATIONS } from '../packs/leave';
 
 const declaredRoutes = new Set(
-  SCREENS.filter((s) => s.screenKey === 'leaveConfig' || s.screenKey === 'leaveApproval').flatMap(
+  // 73772a36 — `leaveManagement` (Leave > Settings > Leave Management) is the third screen key a map entry may sit
+  // on: its own Function Access row, guarded like Employee Leave Inquiry because it reads the same employees.
+  SCREENS.filter((s) => s.screenKey === 'leaveConfig' || s.screenKey === 'leaveApproval' || s.screenKey === 'leaveManagement').flatMap(
     (s) => [...s.routes, s.href],
   ),
 );
@@ -196,6 +198,8 @@ describe('a6fe37fc — the leave configuration map', () => {
       // Config page), so the two orders still agree — the agreement below is over the rows whose
       // destinations live under the module, and this is the last of those.
       'specialSetting',
+      // 73772a36 — Leave Management LAST, because its row (a Leave > Settings card) is last.
+      'leaveManagement',
     ]);
     const byGroup = Object.fromEntries(LEAVE_CONFIG_MAP.map((g) => [g.id, g.items.map((i) => i.id)]));
     // The two rows with tabs, exactly as the approved pictures draw them; the other three own one screen.
@@ -232,5 +236,7 @@ describe('a6fe37fc — the leave configuration map', () => {
     // Special Setting; the rail is two levels, so the row IS Special Setting and the setting is its page.
     // A SECOND special setting later becomes a second item here and the strip appears by itself.
     expect(byGroup.specialSetting).toEqual<LeaveConfigScreenId[]>(['specialSetting']);
+    // 73772a36 — one screen (the workspace draws its own four tabs inside the page, not a map tab row).
+    expect(byGroup.leaveManagement).toEqual<LeaveConfigScreenId[]>(['leaveManagement']);
   });
 });

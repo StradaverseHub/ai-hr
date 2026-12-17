@@ -63,6 +63,9 @@
  "leaveInquiryBalancePairsTx",
  "leaveInquiryRecordsKeysetPageTx",
  "leaveInquiryRecordsPageTx",
+ "leaveManagementDetailRecordsTx",
+ "leaveManagementHeaderTx",
+ "leaveManagementYearInputsTx",
  "leaveStepDecisionSql",
  "leaveSubjectFactsSql",
  "leaveTypeCohortRecalcCandidatesTx",
@@ -120,5 +123,6 @@
  "setupTableProblems",
  "submitReviewedReplacementLeaveRequestTx",
  "todayInKualaLumpur",
- "updateEntitlementTemplateTx"
+ "updateEntitlementTemplateTx",
+ "verifiedInquirySelectionTx"
 ]
