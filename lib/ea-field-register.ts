@@ -132,7 +132,7 @@ export const EA_REGISTER: EaRegisterRow[] = [
   { section: 'A', box: 'A', wording: 'BUTIRAN PEKERJA', caption: label('sectionAEmployeeParticulars'), value: 'heading', sources: [], feed: 'form' },
   { section: 'A', box: '1', wording: 'Nama Penuh Pekerja / Pesara (Encik/Cik/Puan)', caption: label('name'), value: 'text', sources: ['employee.name'], feed: 'staff' },
   { section: 'A', box: '2', wording: 'Jawatan', caption: label('jobTitle'), value: 'text', sources: ['employee.jobTitle'], feed: 'staff',
-    note: 'The title on the assignment in force at the END of the employment’s year — a leaver has one, an open assignment is not required.' },
+    note: 'The Position’s display name (as on the Employee Profile), never its internal code, from the assignment in force at the END of the employment’s year — a leaver has one, an open assignment is not required.' },
   { section: 'A', box: '3', wording: 'No. Kakitangan / No. Gaji', caption: label('employeeNo'), value: 'text', sources: ['employee.employeeNo'], feed: 'staff' },
   { section: 'A', box: '4', wording: 'No. K.P. Baru', caption: label('icNo'), value: 'text', sources: ['employee.ic'], feed: 'staff' },
   { section: 'A', box: '5', wording: 'No. Pasport', caption: label('passportNo'), value: 'text', sources: ['employee.passport'], feed: 'staff' },
