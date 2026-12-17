@@ -605,6 +605,10 @@ checks until the chain is pruned or vacuumed:
 Production may not be switched to `precomputed` until those writers stop producing hundreds of versions per
 transaction. Staging may run `precomputed` for measurement. If a tenant degrades, roll back with the `legacy` switch
 above, at READ COMMITTED.
+Recorded limit, not a blocker: the memo holds at most 7 pairs per setting (a company id's first two hex digits), so an
+administrator with four or more checked companies under one prefix walks the extra pairs on every statement, at the
+previous body's cost and never more. Staging's shared fictional tenant (about 76 companies) will show it occasionally;
+the staging re-measure reports each measured administrator's over-cap settings.
 
 The last line is **readiness 2.1 (r296) and it is a DETECTOR, not a sweep** — it changes nothing, and
 every transaction it opens is `SET TRANSACTION READ ONLY`, so the server refuses a write from it. It is

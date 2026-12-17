@@ -68,7 +68,8 @@ function body9660(fn:'is_admin_for'|'can_admin_payroll_for'){
 type Persona={name:'group administrator'|'company administrator';roles:string;grants:string;repeat:number};
 type Figures={first:number;second:number};
 type Touches={first:number;later:number;unkeptLater:number;unkeptFirst:number;rows:number;
- overCap:{rows:number;prefixes:Record<string,number>;first:number;later:number;unkeptFirst:number;unkeptLater:number}};
+ overCap:{rows:number;prefixes:Record<string,number>;first:number;later:number;unkeptFirst:number;unkeptLater:number};
+ forced:{first:number;later:number;unkeptFirst:number;unkeptLater:number}};
 /** One statement's call path, counted (track_functions, pg_stat_xact_user_tables): calls of the functions named, and
  * scans of the serve decision's tables, per persona, the memo emptied first. */
 type Path={calls:Record<string,number>;servingScans:number};
@@ -86,6 +87,10 @@ const replannedCaller=(name:string,a:string,c:string)=>`CREATE FUNCTION app.${na
 let ids:string[]=[];
 let personas:Persona[]=[];
 let grantCompany='';
+/** Five companies of this file only (the shared fixture is unchanged), whose ids share the prefix 'ab' by choice, not by
+ * draw: siblings of the first granted leaf, so the company administrator asks two pairs for each, ten in one memo
+ * setting, past its seven. Every run therefore measures rows that really overflow the memo (the over-cap check). */
+const OVERFLOW_IDS=[1,2,3,4,5].map(n=>`ab000000-0000-4000-8000-${String(n).padStart(12,'0')}`);
 
 /** One rolled-back transaction: the step's mode (and the tenant's trust when served), 10010 as installed or 9660's
  * bodies and policies restored, the restricted owner, then every measurement as ai_hr_app. */
@@ -183,6 +188,9 @@ async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<P
   //    nothing, exactly as before, and the memo that keeps nothing scans on the same rows;
   //  * over the cap (any others): the later statement scans no more than the memo that keeps nothing does on the same
   //    rows, that is, no more than the previous walk. Every row, both groups, is also in the timing bounds above.
+  //  * so that the over-cap check never passes vacuously, the same holds every run on OVERFLOW_IDS, five companies
+  //    whose ids share 'ab' by choice: there the later statement must walk again (the cap is real) and less than
+  //    the memo that keeps nothing.
   let touches:Touches|undefined;
   if(state==='10010'&&mode==='precomputed'){
    const perPrefix=new Map<string,Set<string>>();
@@ -202,6 +210,7 @@ async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<P
    };
    const kept=await firstAndLater(inCap);
    const keptOver=await firstAndLater(overCap);
+   const keptForced=await firstAndLater(OVERFLOW_IDS);
    // The memo that keeps nothing: app.admin_scope_descendant without its one memo write (as the 9660 test's control).
    await tx`reset role`;
    const[{def}]=await tx<{def:string}[]>`select pg_get_functiondef('app.admin_scope_descendant(uuid,uuid)'::regprocedure) as def`;
@@ -211,13 +220,20 @@ async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<P
    await tx`set local role ai_hr_app`;
    const unkept=await firstAndLater(inCap);
    const unkeptOver=await firstAndLater(overCap);
+   const unkeptForced=await firstAndLater(OVERFLOW_IDS);
    // Within the first statement too, a pair asked again is read back: the rows hold far fewer distinct pairs.
    expect(unkept.first).toBeGreaterThan(kept.first);
    // Over the cap: no more scans than the memo that keeps nothing (the previous walk), on the later statement and in all.
    expect(keptOver.later).toBeLessThanOrEqual(unkeptOver.later);
    expect(keptOver.first+keptOver.later).toBeLessThanOrEqual(unkeptOver.first+unkeptOver.later);
+   // Over the cap, every run (the five 'ab' companies, ten pairs in one setting): the pairs past the seventh are not kept,
+   // so the later statement walks again, but only for them, and never more than the memo that keeps nothing.
+   expect(keptForced.later).toBeGreaterThan(0);
+   expect(keptForced.later).toBeLessThan(unkeptForced.later);
+   expect(keptForced.first+keptForced.later).toBeLessThanOrEqual(unkeptForced.first+unkeptForced.later);
    touches={first:kept.first,later:kept.later,unkeptLater:unkept.later,unkeptFirst:unkept.first,rows:inCap.length,
-    overCap:{rows:overCap.length,prefixes:overCapPrefixes,first:keptOver.first,later:keptOver.later,unkeptFirst:unkeptOver.first,unkeptLater:unkeptOver.later}};
+    overCap:{rows:overCap.length,prefixes:overCapPrefixes,first:keptOver.first,later:keptOver.later,unkeptFirst:unkeptOver.first,unkeptLater:unkeptOver.later},
+    forced:{first:keptForced.first,later:keptForced.later,unkeptFirst:unkeptForced.first,unkeptLater:unkeptForced.later}};
   }
   // The call path of the bodies measured (10010 as installed, or 9660's), counted; after every timing, so the counting
   // costs no measurement.
@@ -252,6 +268,10 @@ beforeAll(async()=>{
  const leaves=(await owner.client<{id:string}[]>`select c.id::text as id from company c where c.tenant_id=${b.tenantId}::uuid
   and not exists(select 1 from company k where k.parent_company_id=c.id) and c.id=any(${level2}::uuid[]) order by c.id`).map(r=>r.id);
  grantCompany=leaves[0];
+ await owner.client`insert into company(id,tenant_id,legal_name,parent_company_id)
+  select x.id,${b.tenantId}::uuid,'Fictional overflow '||x.k||' Sdn Bhd',(select c.parent_company_id from company c where c.id=${grantCompany}::uuid)
+  from unnest(${OVERFLOW_IDS}::uuid[]) with ordinality x(id,k)`;
+ expect((await owner.client`select count(*)::int as n from company where tenant_id=${b.tenantId}::uuid and id=any(${OVERFLOW_IDS}::uuid[]) and parent_company_id is not null`)[0].n).toBe(5);
  personas=[
   {name:'group administrator',roles:'hr_admin',grants:JSON.stringify([{role:'hr_admin',companyId:null}]),repeat:10},
   {name:'company administrator',roles:'employee,hr_admin',grants:JSON.stringify([{role:'employee',companyId:null},{role:'hr_admin',companyId:leaves[0]},{role:'hr_admin',companyId:leaves[leaves.length-1]}]),repeat:1},

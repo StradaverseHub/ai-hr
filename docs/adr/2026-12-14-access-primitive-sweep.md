@@ -578,6 +578,13 @@ Per descendant pair, served and warm, compared with the previous walk: 13.0 µs 
     worker chunk, and `processCompanyOrganisationRun` if it is ever used. The rewrite of those writers is separate
     work, not part of 10010. `precomputed` on staging is allowed for the re-measure. `deploy/DEPLOY.md` records the
     same precondition next to the rollback.
+  - **Recorded limit: 7 pairs per memo setting (integrator, 17 December 2026; not a blocker).** The memo holds at most 7
+    pairs in each setting named by a company id's first two hex digits. An administrator whose checked companies put
+    four or more in one setting (two pairs each) walks the pairs past the seventh on every statement, at the previous
+    body's cost and never more (asserted every run in `test/access-admin-scope-restricted-cost.test.ts` on five
+    companies with chosen ids sharing one prefix; focused run 49976528766 hit it by chance on the fixture's random ids).
+    Staging's shared fictional tenant has about 76 companies, so expect it there occasionally: the staging re-measure
+    reports, for each measured administrator, how many settings are over the cap.
   - **Sizing measurement, reported, not gated** (`test/access-admin-scope-import-churn.test.ts`). Served per-call
     buffers in a tenant are read in three places: from another connection every 5 seconds while the import's
     transaction is open, right after a committed 1,000-hire synchronous import before any vacuum, and again after a
