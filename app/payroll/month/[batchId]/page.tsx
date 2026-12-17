@@ -41,8 +41,11 @@ export default async function PayrollMonthPage({params,searchParams}:{params:Pro
  const status=(PAYROLL_MONTH_STATUSES as readonly string[]).includes(sp.status??'')?sp.status:undefined;
  const q=(sp.q??'').trim().slice(0,PAYROLL_MONTH_SEARCH_MAX);
  const pq=parseKeysetPageQuery(sp);
- const [t,tg,tl,labels,format,locale]=await Promise.all([getTranslations('payroll.month'),getTranslations('payroll.historyGroup'),getTranslations('payroll.list'),
+ const [t,tg,labels,format,locale]=await Promise.all([getTranslations('payroll.month'),getTranslations('payroll.historyGroup'),
   getTranslations('importLog'),getFormatter(),getLocale()]);
+ // The run's cycle and status labels live in payroll.list (r134). Bound by name, so each runType label call is tied to
+ // the namespace it reads (test/payroll-run-type-label-namespace.test.ts checks that namespace in all six catalogues).
+ const tl=await getTranslations('payroll.list');
  const view=await payrollMonthView(s,scopeIds,batchId,{source,status,search:q,page:pq});if(!view)notFound();
  const pgState=keysetPageState(pq,view.read,view.employees.map(row=>row.employmentId));
  const month=formatPayPeriodMonth(view.payPeriod,locale);

@@ -15719,7 +15719,7 @@
       "selectedCount": "{count} selected",
       "colEmployee": "Employee",
       "colEmployeeId": "Employee ID",
-      "colCompany": "Company",
+      "colCompany": "[[legalEntity.one]]",
       "tickRow": "Include {name}",
       "noMatches": "No employees match.",
       "loadMore": "Show more",
@@ -15757,7 +15757,7 @@
       "editSelection": "Edit selection: {table}",
       "overlapRefused": "Not saved: {count} employees would be in more than one table of this leave type ({names}). Change a selection so each is in one table.",
       "errorEmptyNamed": "Tick at least one employee, or choose Everyone matching these filters.",
-      "errorOutOfScope": "This table lists employees in companies you do not manage, so only an administrator of those companies can change it.",
+      "errorOutOfScope": "This table lists employees in [[legalEntity.otherLower]] you do not manage, so only an administrator of those [[legalEntity.otherLower]] can change it.",
       "errorTableMissing": "That entitlement table no longer exists.",
       "errorInvalid": "That selection could not be read. Reload the page and try again.",
       "codeTaken": "The code {code} is already used by {name}. Choose another code."

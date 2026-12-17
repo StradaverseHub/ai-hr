@@ -15719,7 +15719,7 @@
       "selectedCount": "已选 {count} 人",
       "colEmployee": "员工",
       "colEmployeeId": "员工编号",
-      "colCompany": "公司",
+      "colCompany": "[[legalEntity.one]]",
       "tickRow": "包括 {name}",
       "noMatches": "没有符合的员工。",
       "loadMore": "显示更多",
@@ -15757,7 +15757,7 @@
       "editSelection": "编辑选择：{table}",
       "overlapRefused": "未保存：{count} 名员工将属于此假期类型的多个表（{names}）。请更改选择，使每名员工只在一个表中。",
       "errorEmptyNamed": "请至少勾选一名员工，或选择“所有符合这些筛选条件的人”。",
-      "errorOutOfScope": "此表列出了您不管理的公司中的员工，因此只有这些公司的管理员才能更改。",
+      "errorOutOfScope": "此表列出了您不管理的[[legalEntity.otherLower]]中的员工，因此只有这些[[legalEntity.otherLower]]的管理员才能更改。",
       "errorTableMissing": "该额度表已不存在。",
       "errorInvalid": "无法读取该选择。请重新加载页面后重试。",
       "codeTaken": "代码 {code} 已被 {name} 使用。请选择其他代码。"

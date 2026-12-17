@@ -15719,7 +15719,7 @@
       "selectedCount": "{count} dipilih",
       "colEmployee": "Pekerja",
       "colEmployeeId": "ID Pekerja",
-      "colCompany": "Syarikat",
+      "colCompany": "[[legalEntity.one]]",
       "tickRow": "Masukkan {name}",
       "noMatches": "Tiada pekerja yang sepadan.",
       "loadMore": "Tunjuk lagi",
@@ -15757,7 +15757,7 @@
       "editSelection": "Edit pilihan: {table}",
       "overlapRefused": "Tidak disimpan: {count} pekerja akan berada dalam lebih daripada satu jadual bagi jenis cuti ini ({names}). Ubah pilihan supaya setiap pekerja berada dalam satu jadual.",
       "errorEmptyNamed": "Tanda sekurang-kurangnya seorang pekerja, atau pilih Semua yang sepadan dengan penapis ini.",
-      "errorOutOfScope": "Jadual ini menyenaraikan pekerja dalam syarikat yang tidak anda urus, jadi hanya pentadbir syarikat tersebut boleh mengubahnya.",
+      "errorOutOfScope": "Jadual ini menyenaraikan pekerja dalam [[legalEntity.otherLower]] yang tidak anda urus, jadi hanya pentadbir [[legalEntity.otherLower]] tersebut boleh mengubahnya.",
       "errorTableMissing": "Jadual kelayakan itu sudah tiada.",
       "errorInvalid": "Pilihan itu tidak dapat dibaca. Muat semula halaman dan cuba lagi.",
       "codeTaken": "Kod {code} sudah digunakan oleh {name}. Pilih kod lain."

@@ -15719,7 +15719,7 @@
       "selectedCount": "{count} தேர்ந்தெடுக்கப்பட்டனர்",
       "colEmployee": "ஊழியர்",
       "colEmployeeId": "ஊழியர் ஐடி",
-      "colCompany": "நிறுவனம்",
+      "colCompany": "[[legalEntity.one]]",
       "tickRow": "{name} ஐச் சேர்",
       "noMatches": "பொருந்தும் ஊழியர்கள் இல்லை.",
       "loadMore": "மேலும் காட்டு",
