@@ -1,3 +1,42 @@
+# Recalculate Income Tax: Preview Recalculation Log and employee search (board 8a648e1b, PR 568), 17 December 2026
+
+Reserve `10120_payroll_tax_basis_job_log`, journal index `13520`, timestamp `1795495010120`, SQL SHA-256
+`4e1e8a65715aea4ea10637946d20f38a94e670fffcb0b906366e07cf084a30be`. Number allocated by the release coordinator on 17
+December 2026; the employee search was added to it on the owner's approval of the same day, before it was applied
+anywhere. Built on main `27a0d2e6de`, whose journal ends at `10000_movement_check_replace_history` (index `13400`).
+Main `d81e9c7962` (staging batch7b) since carries `10010`–`10040` and `10100` (indices `13410`–`13440`, `13500`), merged
+below this entry in the journal. Competing reservation: `10110` (PR 567, index `13510`) is lower and not yet on main; it
+and every other lower five-digit migration that ships must reach an installation before this one: a lower number arriving after
+a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner.
+
+Two functions and one index; no table, column, constraint, policy or existing grant changes, and no application data
+is written. The index goes through `online_migration.index_or_defer` (2103): built inline while `bulk_job` is under
+8 MB, otherwise one `online_migration.deferred_index` row is recorded and `scripts/post-migrate-online.ts` builds it
+with CREATE INDEX CONCURRENTLY after the migration.
+Both functions are SECURITY DEFINER, STABLE, LANGUAGE sql, search path `pg_catalog, public, pg_temp`, PUBLIC revoked,
+`ai_hr_app` executes; both require a current principal, compute the caller's permitted companies once from the
+session tenant's unarchived companies through `app.payroll_tax_basis_permission` (never from a client list), page by
+keyset with the limit enforced in SQL, and call no access primitive.
+
+- `app.payroll_tax_basis_job_log(timestamptz,uuid,integer)` lists `payroll_tax_basis_group` jobs, whoever started
+  them, whose every company the caller may view; at most 51 rows by `(created_at, id)`. It returns job state, times,
+  step counts, preview or recalculation, recorded counts, year, final month, scope, the permitted companies' names, the
+  submitter's name, whether the caller submitted it and whether it was confirmed; never an employee identifier,
+  preview, step payload, error text or input. `bulk_job` row security stays creator-only, so opening, confirming and
+  refreshing a job still need the submitter.
+- `app.payroll_tax_basis_subject_search(uuid[],text,text,uuid,uuid,integer)` is the history part of Selected
+  Employees' search and replaces the page-by-page preload of 7011 (`app.payroll_tax_basis_subject_page`, left
+  installed, no longer called by the application). For a 2 to 120 character term it returns each employment whose
+  Employee ID or name contains it, with each company (view and recalculate permitted; a client company list only
+  narrows) that paid it an effective, visible payslip of a processed or closed run (one
+  `app.payroll_history_effective_ids` call over every candidate); at most 30 rows by (Employee ID in C collation,
+  company, employment). It returns the employment, company, Employee ID and name only.
+
+The partial index `bulk_job_tax_basis_log` (`tenant_id, created_at DESC, id DESC` where
+`kind='payroll_tax_basis_group'`, precedent 7570) is the migration's last statement; it takes SHARE on `bulk_job` for
+the build and waits at most 5 s for that lock. This entry carries no deployment authority.
+
 # Individual import: stage timing and Stop Import (board 3da1419c stage 1), 17 December 2026
 
 Reserve `10100_individual_import_stop_timing`, journal index `13500`, timestamp `1795495010100`, SQL SHA-256

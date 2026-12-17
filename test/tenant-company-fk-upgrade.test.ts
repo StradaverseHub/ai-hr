@@ -484,6 +484,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13440,version:'7',when:1795495010040,tag:'10040_entitlement_selection_members',breakpoints:true},
  // 17 Dec 2026 (board 3da1419c stage 1, 10100) — Individual import stage timing and Stop Import; the batch's existing tenant and company keys are unchanged.
  {idx:13500,version:'7',when:1795495010100,tag:'10100_individual_import_stop_timing',breakpoints:true},
+ // 17 Dec 2026 (board 8a648e1b, 10120) — Preview Recalculation Log read, employee search history part and a partial bulk_job index. No company or tenant key.
+ {idx:13520,version:'7',when:1795495010120,tag:'10120_payroll_tax_basis_job_log',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2228,6 +2230,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // owner-only Confirm time trigger function (triggers need no EXECUTE grant).
    {fn:'app.payroll_individual_import_request_cancel(uuid)',app:true},
    {fn:'app.payroll_individual_import_job_confirmed_at()',app:false},
+   // 10120 (board 8a648e1b): the Preview Recalculation Log read and the employee search's history part (PUBLIC revoked,
+   // ai_hr_app executes).
+   {fn:'app.payroll_tax_basis_job_log(timestamp with time zone,uuid,integer)',app:true},
+   {fn:'app.payroll_tax_basis_subject_search(uuid[],text,text,uuid,uuid,integer)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2315,6 +2321,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_txn_import_lock_step_bindings(uuid,integer[])","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.payroll_individual_import_request_revert(uuid,jsonb)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.payroll_individual_import_request_cancel(uuid)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
+   {"fn":"app.payroll_tax_basis_job_log(timestamp with time zone,uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_tax_basis_subject_search(uuid[],text,text,uuid,uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_tax_basis_source_digest(uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.v9_document_shared_routing_row(jsonb,jsonb)","owner":"OWNER","definer":false,"volatility":"i","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.v9_offboarding_document_routings(uuid,integer,text[])","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},

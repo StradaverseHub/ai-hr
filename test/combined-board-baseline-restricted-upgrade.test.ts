@@ -273,6 +273,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13440,version:'7',when:1795495010040,tag:'10040_entitlement_selection_members',breakpoints:true},
  // 17 Dec 2026 (board 3da1419c stage 1, 10100) — Individual import stage timing and Stop Import (nullable columns, a trigger, one definer).
  {idx:13500,version:'7',when:1795495010100,tag:'10100_individual_import_stop_timing',breakpoints:true},
+ // 17 Dec 2026 (board 8a648e1b, 10120) — Preview Recalculation Log read, employee search history part (two read-only definers) and a partial bulk_job index.
+ {idx:13520,version:'7',when:1795495010120,tag:'10120_payroll_tax_basis_job_log',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

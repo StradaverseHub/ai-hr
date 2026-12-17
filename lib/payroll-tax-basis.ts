@@ -6,7 +6,25 @@ export type TaxBasisItem={code:string;name:string;amount:number;previousTreatmen
 export type TaxBasisMonth={payslipId:string;period:string;sourceHash:string;payrollInputsChanged?:boolean;beforeTaxable:number|null;difference:number|null;taxable:number;beforeExempt:number|null;exempt:number;ytdTaxable:number;ytdExempt:number;
  /** Board d9ded29c — the taxable BIK/VOLA this record owns, already inside `taxable` / `beforeTaxable` / `ytdTaxable`
   * (display split only; never a second addition). Absent on previews saved before the split existed. */
- benefits?:number;beforeBenefits?:number|null;ytdBenefits?:number;items:TaxBasisItem[];basis:TaxBasisValue};
+ benefits?:number;beforeBenefits?:number|null;ytdBenefits?:number;items:TaxBasisItem[];basis:TaxBasisValue;
+ /** Board 2431c098 — how the month's figures were obtained. Absent: recalculated from its Pay Item lines (every month
+  * of a preview saved before this existed). zero_month: no Pay Item lines and nothing paid (saved gross and other
+  * deductions 0.00), recalculated as zero. kept_as_processed: no Pay Item lines but money paid, so the month keeps its saved
+  * basis unchanged (`basis`, from `keptSource`) and no correction is written for it. */
+ provenance?:TaxBasisMonthProvenance;keptSource?:TaxBasisKeptSource};
+/** Board 2431c098 — see TaxBasisMonth.provenance. */
+export type TaxBasisMonthProvenance='zero_month'|'kept_as_processed';
+/** Board 2431c098 — where a kept month's saved basis came from: its current Income Tax Correction, its accepted import
+ * projection, or the payslip's own processing stamps. */
+export type TaxBasisKeptSource='correction'|'import'|'payslip';
+/** Board 2431c098 — the months of an employee's result kept as processed (a warning), in period order. */
+export function taxBasisKeptMonths(employee:Pick<TaxBasisEmployee,'months'>):TaxBasisMonth[]{
+ return employee.months.filter(month=>month.provenance==='kept_as_processed');
+}
+/** Board 2431c098 — one month kept as processed in a confirmed recalculation, as Recalculation history shows it: the
+ * employee, the month, the figures used and where they came from, and when the confirmation recorded it (who confirmed
+ * is the batch's actor). Read from the employee's completed event, which records the reviewed result. */
+export type TaxBasisKeptRecord={employmentId:string;employeeNo:string;name:string;period:string;taxable:number;exempt:number;source:TaxBasisKeptSource|null;confirmedAt:string};
 export type TaxBasisValue={version:1;pcb:number;exemptionUsed:Record<string,number>;lp?:number;items:TaxBasisItem[];rulesHash:string;[key:string]:unknown};
 export type TaxBasisMissingEvidence={field:string;affects:string[];reason:string};
 export type TaxBasisPartialMonth={payslipId:string;period:string;items:{code:string;name:string;amount:number;direction:'earning'|'deduction'|'noncash';includedInPcb:boolean;remunerationType:string|null;exemptionCode:string|null}[]};
@@ -36,7 +54,7 @@ export type TaxBasisEmployee={groupOpening?:TaxBasisGroupOpening;outcome?:'previ
  /** Board d9ded29c — the benefit-in-kind part already inside `taxable` / `beforeTaxable` (display split only). */
  benefits?:number;beforeBenefits?:number|null;months:TaxBasisMonth[];pcbComparison?:{state:'unavailable';originalPaid:number|null;missingInputs:string[]};partialMonths?:TaxBasisPartialMonth[];missingEvidence?:TaxBasisMissingEvidence[]};
 export type TaxBasisPreview={previewId:string;previewHash:string;companyId:string;companyName:string;year:number;upToMonth:number;selection:'all'|'selected';createdAt:string;expiresAt:string;settingsHash:string;totals:{beforeTaxable:number|null;taxable:number|null;difference:number|null;beforeExempt:number|null;exempt:number|null};eligibleCount:number;unchangedCount:number;blockedCount:number;skippedCount?:number;recordCount:number;employees:TaxBasisEmployee[]};
-export type TaxBasisBatch={id:string;reference:string;companyId:string;companyName:string;year:number;upToMonth:number;selection:'all'|'selected';status:'pending'|'processing'|'completed'|'completed_with_errors'|'failed';createdAt:string;completedAt:string|null;actorName:string;recoverable?:boolean;workerManaged?:boolean;lastProgressAt?:string;employeeCount:number;recordCount:number;completedCount:number;failedCount:number;
+export type TaxBasisBatch={id:string;reference:string;companyId:string;companyName:string;year:number;upToMonth:number;selection:'all'|'selected';status:'pending'|'processing'|'completed'|'completed_with_errors'|'failed';createdAt:string;completedAt:string|null;actorName:string;recoverable?:boolean;workerManaged?:boolean;lastProgressAt?:string;keptMonths?:TaxBasisKeptRecord[];employeeCount:number;recordCount:number;completedCount:number;failedCount:number;
  /** Board d5dca0c1 — employees whose reviewed preview was out of date at confirmation (not counted in failedCount). */
  outdatedCount?:number;
  /** The status to show: needs_refresh when the batch finished with only out-of-date employees left. The stored final
@@ -140,8 +158,53 @@ export type TaxBasisHistoryRow={
  outdatedCount:number;
  /** Unfinished, not worker-owned and without progress for 5 minutes: review it from a batch's detail page. */
  interrupted:boolean;
+ /** Board 2431c098 — months kept as processed in this run's confirmed employees, as recorded when each batch finished;
+ * present only when there is at least one (absent for batches finished before it was recorded). */
+ keptMonthCount?:number;
  /** The saved employee-group batches behind this row, oldest first; each has its own detail page. Empty when queued. */
  batches:{id:string;reference:string}[];
 };
 export type TaxBasisHistoryCursor={createdAt:string;id:string};
 export const TAX_BASIS_HISTORY_PAGE_SIZE=25;
+
+/** Board 8a648e1b — the years offered for the selected companies: the latest year with processed or closed payroll in
+ * any of them and the year before it, each only when it has processed or closed payroll there. Never today's date: no
+ * processed payroll offers no year. Recomputed whenever the selected companies change. */
+export function taxBasisOfferedYears(companies:readonly{id:string;years?:readonly number[]}[],selected:readonly string[]):number[]{
+ const wanted=new Set(selected),years=new Set(companies.filter(company=>wanted.has(company.id)).flatMap(company=>company.years??[]));
+ if(!years.size)return [];
+ const latest=Math.max(...years);
+ return [latest,latest-1].filter(year=>years.has(year));
+}
+/** Board 8a648e1b — the reference of one preview or recalculation job (bulk job id), as the Preview Recalculation Log and
+ * the running job show it. */
+export const taxBasisJobReference=(id:string)=>'TAXJ-'+id.slice(0,8).toUpperCase();
+/** Board 8a648e1b — employee counts of one finished job, recorded once when it finishes. need attention: blocked or
+ * out-of-date employees, employees with a month kept as processed (2431c098, never a clean success) and eligible
+ * employees of a company that was refused; failed: employees whose work failed. done + failed + attention = total. */
+export type TaxBasisJobCounts={total:number;done:number;failed:number;attention:number};
+export type TaxBasisJobSummary={year:number|null;upToMonth:number|null;selection:'all'|'selected'|null;selectedCount:number|null;counts:TaxBasisJobCounts;errors:number;
+ /** A preview: its employees ready to recalculate (none: nothing to confirm). */
+ eligible?:number};
+/** Board 8a648e1b — one row of the Preview Recalculation Log: a preview or recalculation job of the caller. */
+export type TaxBasisJobRow={
+ id:string;reference:string;phase:'preview'|'confirmation';status:TaxBasisProgressState;companies:{id:string;name:string}[];
+ /** The caller submitted it: only then can it be opened, confirmed or refreshed (bulk jobs stay with their submitter). */
+ mine:boolean;
+ year:number|null;upToMonth:number|null;selection:'all'|'selected'|null;selectedCount:number|null;submittedBy:string;
+ submittedAt:string;finishedAt:string|null;percent:number;counts:TaxBasisJobCounts|null;
+ /** A finished preview: open (confirmable until confirmUntil), expired (refresh to confirm) or confirmed. Open and
+  * expired only for the caller's own jobs. */
+ review:'open'|'expired'|'confirmed'|null;confirmUntil:string|null;
+};
+export type TaxBasisJobCursor={createdAt:string;id:string};
+export const TAX_BASIS_JOB_PAGE_SIZE=20;
+/** Board 8a648e1b — the log status of a job from its stored state and recorded outcome. Completed only when every
+ * employee finished cleanly; any failed or need-attention employee, failed step or refused company reads Completed
+ * with errors. */
+export function taxBasisJobStatus(state:string,summary:Pick<TaxBasisJobSummary,'counts'|'errors'>|null,failedSteps:number):TaxBasisProgressState{
+ if(state==='queued'||state==='preparing')return 'pending';
+ if(state==='failed'||state==='cancelled')return 'failed';
+ if(state!=='completed')return 'processing';
+ return failedSteps>0||!!summary&&(summary.errors>0||summary.counts.failed>0||summary.counts.attention>0)?'completed_with_errors':'completed';
+}

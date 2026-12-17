@@ -38694,7 +38694,8 @@
       "blocked": "ต้องตรวจสอบ",
       "completed": "สำเร็จ",
       "failed": "ล้มเหลว",
-      "outdated": "ตัวอย่างล้าสมัย"
+      "outdated": "ตัวอย่างล้าสมัย",
+      "completedWithWarning": "สำเร็จพร้อมคำเตือน"
     },
     "batchStates": {
       "pending": "รอดำเนินการ",
@@ -38860,7 +38861,58 @@
       "version": "สลิปเงินเดือนฉบับที่ {version}",
       "notRecorded": "ไม่ได้บันทึก",
       "periodUnknown": "งวดที่ไม่ได้บันทึก"
-    }
+    },
+    "monthProvenance": {
+      "recalculated": "คำนวณใหม่แล้ว",
+      "kept_as_processed": "คงไว้ตามที่ประมวลผล"
+    },
+    "keptMonthWarning": "{month}: ไม่ได้บันทึกรายละเอียดรายการค่าจ้างของเดือนนี้ จึงคำนวณใหม่ไม่ได้ ตัวเลขที่บันทึกไว้จึงคงไว้ตามที่ประมวลผล: รายได้ที่ต้องเสียภาษี {taxable} รายได้ยกเว้นภาษี {exempt} เดือนอื่นทั้งหมดคำนวณใหม่แล้ว",
+    "jobLog": "บันทึกตัวอย่างการคำนวณใหม่",
+    "jobLogDescription": "ตัวอย่างและการคำนวณใหม่สำหรับ[[legalEntity.otherLower]]ที่คุณดูได้ ไม่ว่าใครเป็นผู้ส่ง รายการล่าสุดอยู่ก่อน เปิดงานของคุณเองเพื่อตรวจสอบพนักงาน การเปิดงานจะไม่เรียกใช้งานซ้ำ",
+    "noJobs": "ยังไม่มีตัวอย่างหรือการคำนวณใหม่",
+    "jobLogPagination": "หน้าบันทึกตัวอย่างการคำนวณใหม่",
+    "jobReference": "เลขอ้างอิงงาน {reference}",
+    "jobType": "งาน",
+    "jobPhases": {
+      "preview": "ตัวอย่าง",
+      "confirmation": "การคำนวณใหม่"
+    },
+    "jobStates": {
+      "pending": "รอดำเนินการ",
+      "processing": "กำลังประมวลผล",
+      "completed": "เสร็จสิ้น",
+      "completed_with_errors": "เสร็จสิ้นโดยมีข้อผิดพลาด",
+      "failed": "ล้มเหลว"
+    },
+    "companies": "[[legalEntity.other]]",
+    "scope": "ขอบเขต",
+    "scopeSelected": "{count, plural, other {พนักงานที่เลือก # คน}}",
+    "jobProgressFor": "ความคืบหน้าของ {reference}",
+    "jobCounts": "เสร็จ {done} · ล้มเหลว {failed} · ต้องตรวจสอบ {attention}",
+    "openJob": "เปิด",
+    "reviewAndConfirm": "ตรวจสอบและยืนยัน",
+    "confirmUntil": "ยืนยันได้ถึง {time} MYT",
+    "previewExpired": "ตัวอย่างหมดอายุ: รีเฟรชเพื่อยืนยัน",
+    "previewConfirmed": "ยืนยันแล้ว",
+    "companyCount": "{count, plural, other {# [[legalEntity.oneLower]]}}",
+    "selectedCompanies": "[[legalEntity.other]]ที่เลือก",
+    "removeCompany": "นำ {company} ออกจากการเลือก",
+    "moreCompanies": "อีก {count} รายการ",
+    "noSearchResultsAnyCompany": "ไม่พบพนักงานที่ตรงกันใน[[legalEntity.otherLower]]ที่คุณคำนวณใหม่ได้",
+    "refreshUnavailable": "รีเฟรชตัวอย่างนี้ไม่ได้แล้ว โปรดเลือก[[legalEntity.otherLower]] ปี และพนักงานอีกครั้ง",
+    "keptMonthCount": "{count, plural, other {# เดือนคงไว้ตามที่ประมวลผล}}",
+    "keptMonthsTitle": "เดือนที่คงไว้ตามที่ประมวลผล",
+    "keptMonthsHint": "ไม่ได้บันทึกรายละเอียดรายการค่าจ้างของเดือนเหล่านี้ จึงไม่ได้คำนวณใหม่ ตัวเลขที่บันทึกไว้คงไว้ตามที่ประมวลผล และไม่มีการบันทึกการแก้ไขสำหรับเดือนเหล่านี้",
+    "keptMonthColumns": {
+      "employee": "พนักงาน",
+      "month": "เดือน",
+      "treatment": "การดำเนินการ",
+      "taxable": "เงินได้ที่ต้องเสียภาษี",
+      "exempt": "เงินได้ที่ได้รับยกเว้น",
+      "confirmedBy": "ยืนยันโดย",
+      "confirmedAt": "ยืนยันเมื่อ"
+    },
+    "searchToFind": "พิมพ์รหัสพนักงานหรือชื่ออย่างน้อย 2 ตัวอักษรเพื่อค้นหาพนักงาน รวมถึงผู้ที่ลาออกแล้ว"
   },
   "entra": {
     "title": "Microsoft Entra ID",

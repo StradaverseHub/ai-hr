@@ -4,11 +4,22 @@ import type {TaxBasisItem,TaxBasisValue,TaxBasisLedgerEntry,TaxBasisBounds} from
 import type {StatutoryRuleset} from './statutory-tables';
 export class TaxBasisReplayError extends Error {constructor(message:string){super(message);this.name='TaxBasisReplayError';}}
 export type TaxBasisItemSetting={id:string;code:string;name:string;kind:string;includedInPcb:boolean;pcbRemunerationType:'normal'|'additional'|'optional_deduction'|null;pcbExemptionCode:string|null;isNonPayable:boolean;epfBonus2012:boolean;archivedAt?:unknown;displayCategory?:string|null;eaFormLine?:string|null};
-export type TaxBasisSourceSlip={id:string;period:string;runOrder:number;sourceKind?:'import'|'native';sourceLines:{code:string;amount:number;direction:'earning'|'deduction'|'noncash';settingId?:string;rowNum?:number;nonCashSource?:{source:'recurring'|'one_off';sourceId?:string};previousTreatment?:string|null}[];statutory:Record<string,unknown>;expectedGross:number;expectedOtherDeductions:number};
+export type TaxBasisSourceSlip={id:string;period:string;runOrder:number;sourceKind?:'import'|'native';sourceLines:{code:string;amount:number;direction:'earning'|'deduction'|'noncash';settingId?:string;rowNum?:number;nonCashSource?:{source:'recurring'|'one_off';sourceId?:string};previousTreatment?:string|null}[];statutory:Record<string,unknown>;expectedGross:number;expectedOtherDeductions:number;
+ /** Board 2431c098 — this month's saved tax basis (an earlier Income Tax Correction, an accepted import projection, or
+  * the payslip's own processing stamps), read and validated by the caller. Read only for a month with no Pay Item lines
+  * that paid something, under `keepUnitemised`; it is then used unchanged. Absent: that month stays refused. */
+ keptBasis?:TaxBasisValue|null};
 export type TaxBasisReplayInput={year:number;upToMonth:number;slips:TaxBasisSourceSlip[];settings:TaxBasisItemSetting[];rulesByPeriod:Record<string,{rules:StatutoryRuleset;hash:string}>;openingExemptionUsed:Record<string,number>;nonCashPrefixComplete?:boolean;
  /** Also return each capped Pay Item's draw on its annual exemption limit (board item 0af23331). Additive; values are unchanged. */
- ledger?:boolean};
-export type TaxBasisReplayRow={payslipId:string;period:string;basis:TaxBasisValue};
+ ledger?:boolean;
+ /** Board 2431c098 (Recalculate Income Tax only). A month with no Pay Item lines is a zero month when its saved gross pay
+  * and saved other deductions are both 0.00 (replayed as an ordinary month with no lines), or is kept as processed from
+  * its `keptBasis` when it paid something. Off (import projection, the open-run replay, review bounds): every month
+  * without lines is refused, as before. */
+ keepUnitemised?:boolean};
+/** Board 2431c098 — how a month's figures were obtained. Absent: recalculated from its Pay Item lines. */
+export type TaxBasisReplayProvenance='zero_month'|'kept_as_processed';
+export type TaxBasisReplayRow={payslipId:string;period:string;basis:TaxBasisValue;provenance?:TaxBasisReplayProvenance};
 function fail(message:string):never{throw new TaxBasisReplayError(message);}
 const round=(n:number)=>Math.round(n*100)/100;
 function money(value:unknown,label:string):number{if(typeof value!=='number'||!Number.isFinite(value)||value<0||!Number.isSafeInteger(Math.round(value*100))||Math.abs(value*100-Math.round(value*100))>1e-6)fail(`${label}: an exact non-negative monetary amount is required.`);return value as number;}
@@ -50,7 +61,29 @@ export function replayMyTaxBasis(input:TaxBasisReplayInput):TaxBasisReplayRow[]{
   const declaredYears:string[]=resolution.rules.version.match(/20\d{2}/g)??[];
   if(declaredYears.length&&!declaredYears.includes(String(input.year)))fail(`${slip.period}: the resolved statutory rules belong to a different assessment year.`);
   const tables=resolution.rules.pcbExemptions;
-  if(!Array.isArray(slip.sourceLines)||!slip.sourceLines.length)fail(`${slip.period}: original Pay Item lines are unavailable.`);
+  let provenance:TaxBasisReplayProvenance|undefined;
+  if(!Array.isArray(slip.sourceLines)||!slip.sourceLines.length){
+   // 2431c098 — a month without Pay Item lines. Nothing paid (saved gross and other deductions both 0.00): a verified zero
+   // month, replayed below as a month with no lines, so its relief, noncash and reconciliation checks still apply. Money
+   // paid: the month keeps its saved basis unchanged, and only its saved exemption usage and benefit ownership carry into
+   // the later months. No saved basis: refused, as before. A missing value is never read as zero.
+   if(!input.keepUnitemised||!Array.isArray(slip.sourceLines))fail(`${slip.period}: original Pay Item lines are unavailable.`);
+   if(money(slip.expectedGross,'Original gross')===0&&money(slip.expectedOtherDeductions,'Original deductions')===0)provenance='zero_month';
+   else{
+    const kept=slip.keptBasis;
+    if(!kept)fail(`${slip.period}: original Pay Item lines are unavailable.`);
+    if(kept.version!==1||kept.period!==slip.period||!obj(kept.exemptionUsed))fail(`${slip.period}: the saved tax basis kept for this month is malformed.`);
+    for(const [code,amount] of Object.entries(kept.exemptionUsed)){
+     if(!/^(PCB_|LP_)/.test(code))fail(`${slip.period}: the saved tax basis kept for this month is malformed.`);
+     const value=money(amount,`${slip.period}: saved ${code}`);if(value>0)used[code]=round((used[code]??0)+value);
+    }
+    const savedNonCash=kept.pcbNonCash===undefined?null:readPcbNonCash(kept.pcbNonCash);
+    if(kept.pcbNonCash!==undefined&&!savedNonCash)fail(`${slip.period}: original noncash ownership is malformed.`);
+    try{nonCashReplay({period:slip.period,cashNormal:savedNonCash?.cashNormal??0,owned:savedNonCash?.ownedEntries??[],ownedEa:savedNonCash?.ownedEaEntries??[],original:savedNonCash,completeSource:slip.sourceKind==='import'||savedNonCash!==null});}
+    catch(error){fail(`${slip.period}: ${error instanceof NonCashBenefitConfigurationError?error.componentCode:'Noncash'} original month source ownership is incomplete or duplicated.`);}
+    return {payslipId:slip.id,period:slip.period,basis:kept,provenance:'kept_as_processed' as const};
+   }
+  }
   // An owned noncash allocation must remain under its original owner; never tax an informational line.
   const nc=slip.statutory.pcbNonCash;
   if(nc!==undefined&&!readPcbNonCash(nc))fail(`${slip.period}: original noncash ownership is malformed.`);
@@ -122,7 +155,7 @@ export function replayMyTaxBasis(input:TaxBasisReplayInput):TaxBasisReplayRow[]{
   // Its taxable benefits ride in `pcbNonCash`; every reader takes the PCB base as pcb + cumulative taxable benefits
   // (board d9ded29c, localization/noncash-benefits.ts pcbBaseWithNonCash), as live payroll stamps bases.pcb.
   const basis:TaxBasisValue={version:1,period:slip.period,pcb:round(normal+additional),normal,additional,exempt,lp:round(preservedLp+declaredLp),exemptionUsed,items,rulesHash:resolution.hash,...((nonCash.eaEntries.length||savedNonCash)?{pcbNonCash:nonCash}:{}),...(input.ledger?{exemptionLedger:{version:1,entries:ledger}}:{})};
-  return {payslipId:slip.id,period:slip.period,basis};
+  return {payslipId:slip.id,period:slip.period,basis,...(provenance?{provenance}:{})};
  });
 }
 /** Review-only ranges while the prior-employer opening is held (board item 0af23331). The same validated replay with no

@@ -38694,7 +38694,8 @@
       "blocked": "需处理",
       "completed": "已完成",
       "failed": "失败",
-      "outdated": "预览已过期"
+      "outdated": "预览已过期",
+      "completedWithWarning": "已完成（有警告）"
     },
     "batchStates": {
       "pending": "等待中",
@@ -38860,7 +38861,58 @@
       "version": "工资单版本 {version}",
       "notRecorded": "未记录",
       "periodUnknown": "未记录的期间"
-    }
+    },
+    "monthProvenance": {
+      "recalculated": "已重算",
+      "kept_as_processed": "按原处理结果保留"
+    },
+    "keptMonthWarning": "{month}：该月未保存薪资项目明细，因此无法重算。已按原处理结果保留其已保存的数据：应税收入 {taxable}，免税收入 {exempt}。其他月份均已重算。",
+    "jobLog": "预览重新计算日志",
+    "jobLogDescription": "您可查看的[[legalEntity.otherLower]]中所有人提交的预览和重新计算，最新的在前。打开您自己提交的作业可查看其员工；打开作业不会再次运行。",
+    "noJobs": "尚无预览或重新计算。",
+    "jobLogPagination": "预览重新计算日志分页",
+    "jobReference": "作业编号 {reference}",
+    "jobType": "作业",
+    "jobPhases": {
+      "preview": "预览",
+      "confirmation": "重新计算"
+    },
+    "jobStates": {
+      "pending": "等待中",
+      "processing": "处理中",
+      "completed": "已完成",
+      "completed_with_errors": "已完成（有错误）",
+      "failed": "失败"
+    },
+    "companies": "[[legalEntity.other]]",
+    "scope": "范围",
+    "scopeSelected": "{count, plural, other {已选择 # 名员工}}",
+    "jobProgressFor": "{reference} 的进度",
+    "jobCounts": "{done} 名完成 · {failed} 名失败 · {attention} 名需要关注",
+    "openJob": "打开",
+    "reviewAndConfirm": "查看并确认",
+    "confirmUntil": "可在 {time} MYT 前确认",
+    "previewExpired": "预览已过期：请刷新后再确认",
+    "previewConfirmed": "已确认",
+    "companyCount": "{count, plural, other {# 家[[legalEntity.oneLower]]}}",
+    "selectedCompanies": "已选择的[[legalEntity.otherLower]]",
+    "removeCompany": "从选择中移除 {company}",
+    "moreCompanies": "还有 {count} 个",
+    "noSearchResultsAnyCompany": "在您可重新计算的[[legalEntity.otherLower]]中没有匹配的员工。",
+    "refreshUnavailable": "此预览已无法刷新。请重新选择[[legalEntity.otherLower]]、年份和员工。",
+    "keptMonthCount": "{count, plural, other {# 个月按原处理结果保留}}",
+    "keptMonthsTitle": "按原处理结果保留的月份",
+    "keptMonthsHint": "这些月份未保存薪资项目明细，因此未重算。其已保存的数据按原处理结果保留，且未为其写入更正。",
+    "keptMonthColumns": {
+      "employee": "员工",
+      "month": "月份",
+      "treatment": "处理方式",
+      "taxable": "应税收入",
+      "exempt": "免税收入",
+      "confirmedBy": "确认人",
+      "confirmedAt": "确认时间"
+    },
+    "searchToFind": "输入员工编号或姓名的至少 2 个字符以查找员工，包括已离职员工。"
   },
   "entra": {
     "title": "Microsoft Entra ID",
