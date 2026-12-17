@@ -253,3 +253,16 @@ order and behaviour. No migration: `payroll_individual_txn.unit` is free text wi
 - **Display.** "Minutes" in the Input Type list, the quantity box, the transaction list and history, the import result
   and error rows, and "90 minutes" on the payslip screen, the History panel and the payslip PDF
   (`payItemQuantityUnitWord`, core/payslip-earning-lines.ts). The Excel template's Input Types sheet lists it.
+
+## Amendment c6abbfa9 — Overtime Pattern posting priced by the same owner (17 December 2026)
+
+Board c6abbfa9 (approved plan, revision 1; ADR-0123 addendum c6abbfa9): an Overtime Pattern range may post to a Formula
+Builder item. The posting is priced here, by `priceOvertimeFormulaQuantityTx`, which shares this owner's run-cycle
+resolution and saved-formula evaluation (`calculationCycleTx`, `savedFormulaEvaluationTx`; keyed entry pricing behaves
+exactly as before). One employment's overtime for one item and one Convert Unit in a run is evaluated once with
+`{#Input}` = the exact group quantity in that unit (up to the formula language's twelve decimals, so it is not limited to
+the two decimals a keyed quantity has), the run's company, month and cycle, the month's end as the price date and the
+latest overtime date as the work date. It refuses (PayFormulaError) an item that is no longer a Formula ID item, an
+unavailable formula, a formula that cannot calculate and a negative result; zero is allowed, because the overtime
+statutory floor then decides. It takes no catalogue lock of its own: the transfer, generation and close transactions
+already hold the shared Access lock before the run, and the formula runtime checks the Payroll subject itself.

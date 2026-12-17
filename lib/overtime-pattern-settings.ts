@@ -31,13 +31,15 @@ export const OVERTIME_SETTINGS_UNITS:readonly OvertimeQuantityUnit[]=['minutes',
 export const OVERTIME_REMARK_MAX=500;
 /** The Pay Item pricing a unit needs without conversion: Minutes and Hours by hours, Days by days. */
 export function overtimePayItemUnitFor(unit:OvertimeQuantityUnit):'hours'|'days' {return unit==='days'?'days':'hours';}
-/** How Payroll prices a chosen Pay Item: by hours, by days, null when it has no rate set, undefined when unknown here. */
-export type OvertimePayItemPricing=(earningItemId:string)=>'hours'|'days'|null|undefined;
+/** How Payroll prices a chosen Pay Item: by hours, by days, by its Formula ID ('formula', c6abbfa9), null when it has no
+ * rate set, undefined when unknown here. */
+export type OvertimePayItemPricing=(earningItemId:string)=>'hours'|'days'|'formula'|null|undefined;
 /** b6acf424: the unit a row is posted in when its Pay Item prices the other unit (null when no conversion applies).
- * Payroll converts with the hours in one day; the Pay Item's own rate then prices the converted quantity. */
+ * Payroll converts with the hours in one day; the Pay Item's own rate then prices the converted quantity. c6abbfa9: a
+ * Formula ID item is never converted: it receives the row's own Convert Unit. */
 export function overtimeRowConversion(row:Pick<OvertimeSettingsRow,'unit'|'earningItemId'>,pricing:OvertimePayItemPricing):'hours'|'days'|null {
  const pricedBy=row.unit&&row.earningItemId?pricing(row.earningItemId):undefined;
- return pricedBy&&row.unit&&overtimePayItemUnitFor(row.unit)!==pricedBy?pricedBy:null;
+ return pricedBy&&pricedBy!=='formula'&&row.unit&&overtimePayItemUnitFor(row.unit)!==pricedBy?pricedBy:null;
 }
 /** True when the hours in one day are needed: a range uses Days, or posts to a Pay Item priced by the day. */
 export function overtimeSettingsNeedDayHours(settings:OvertimeSettings,pricing:OvertimePayItemPricing=()=>undefined):boolean {
