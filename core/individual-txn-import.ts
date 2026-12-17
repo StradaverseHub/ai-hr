@@ -9,7 +9,7 @@ import {domainEvent,payComponent,payrollBatch,payrollIndividualTxn,payrollTxnImp
 import {adminCompaniesTx} from './read';
 import {isAdmin} from '../lib/authz-model';
 import {analyzeTxnImport,txnImportReason} from './payroll-txn-import';
-import {BatchNotDraftError,WRITABLE_BATCH_STATUSES,createIndividualTxnsBulkTx,deleteImportedIndividualTxnsTx,lockNativePayrollPeriodsTx,deriveIndividualTxnAmountTx,employeeDailyRateFactsTx,isEmployeeDailyRateRule,priceIndividualTxnInputTx,resolveDailyImportInput,type PayRule,type WritableBatchStatus} from '../packs/payroll/service';
+import {BatchNotDraftError,WRITABLE_BATCH_STATUSES,createIndividualTxnsBulkTx,deleteImportedIndividualTxnsTx,lockNativePayrollPeriodsTx,deriveIndividualTxnAmountTx,employeeDailyRateFactsTx,isEmployeeDailyRateRule,resolveDailyImportInput,type PayRule,type WritableBatchStatus} from '../packs/payroll/service';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
 import {detectIndividualImportMethod,parseIndividualImport} from '../lib/individual-txn-import-contract';
 import type {IndividualImportMethod,TxnImportPreview,TxnImportRow} from '../lib/payroll-txn-import-schema';
@@ -137,6 +137,10 @@ class StepOverrun extends Error {}
  * Writes `part` (consecutive preview rows) in the caller's transaction and returns one outcome per row, in order.
  * Rows of the same payee, run and cycle are written by one createIndividualTxnsBulkTx call (its own checks, one
  * insert and one event per row); a group the writer refuses is retried row by row, so each row keeps its own outcome.
+ *
+ * A Qty, Hours, Days or Units row on a Formula Builder item is priced once here: by the insert's own pricing
+ * (createIndividualTxnsBulkTx, the entry pricing owner under this transaction's locks). Its stored amount is compared
+ * with the reviewed preview inside the write's savepoint, so a row priced differently is rolled back as previewChanged.
  */
 async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,part:TxnImportRow[],bindings:Record<string,PayrollTxnImportBinding>,
  fresh:Map<number,TxnImportRow>,resolvedRows:Map<number,ResolvedRow>,ceilingAt:number):Promise<IndividualImportOutcome[]>{
@@ -164,10 +168,10 @@ async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,
   const ready:typeof candidates=[];
   for(const c of candidates){
    const {resolved,row}=c;
-   // Production 17 Dec 2026 — the ceiling is also checked while re-pricing, before each row that is priced: a formula
-   // row costs about 0.5 s there, and a 32-row group used to be priced in full (about 17 s) before the check below
-   // rolled it back. A typed amount costs nothing here, so it never rolls the transaction back.
-   const repriced=resolved.calculationMethod==='formula'||(resolved.calculationMethod!=='amount'&&items.get(resolved.componentId)!=null);
+   // Production 17 Dec 2026 — the ceiling is also checked while re-pricing, before each row that is priced here: a
+   // 32-row group used to be priced in full (about 17 s) before the check below rolled it back. A typed amount costs
+   // nothing here, so it never rolls the transaction back; nor does a formula row, which only its insert prices.
+   const repriced=resolved.calculationMethod==null&&items.get(resolved.componentId)!=null;
    if(repriced&&Date.now()>ceilingAt&&part.length>1)throw new StepOverrun();
    try{
     if(!items.has(resolved.componentId))throw new IndividualImportError('previewChanged');
@@ -177,14 +181,12 @@ async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,
      if('reason' in daily||daily.unit!==resolved.unit||resolved.explicitDailyRuleHash&&resolved.explicitDailyRuleHash!==digest(JSON.stringify(rule??null)))throw new IndividualImportError('previewChanged');
     }
     // 7b5b1665 — a One Total for the Month row with an Input Type: Amount still needs a formula Pay Item, and Qty,
-    // Hours, Days or Units must still price, with the entry pricing owner, to the previewed amount.
+    // Hours, Days or Units must still price, with the entry pricing owner, to the previewed amount. That pricing is the
+    // insert's own, under this transaction's locks; its stored amount is compared with the preview where it is written.
     if(resolved.calculationMethod==='amount'){
      if(rule?.kind!=='formula'&&rule?.kind!=='formula_builder')throw new IndividualImportError('previewChanged');
     }else if(resolved.calculationMethod==='formula'){
      if(rule?.kind!=='formula_builder')throw new IndividualImportError('previewChanged');
-     const priced=await tx.transaction(savepoint=>priceIndividualTxnInputTx(savepoint,ctx,{componentId:resolved.componentId,employmentId:resolved.employmentId,companyId:resolved.companyId,payPeriod:resolved.payPeriod,txnDate:resolved.txnDate,
-      quantity:resolved.quantity,unit:resolved.unit,amount:0,method:'formula',cycleId:resolved.intendedCycleId??null,batchId:resolved.targetBatchId}));
-     if(priced.amount.toFixed(2)!==row.amount)throw new IndividualImportError('previewChanged');
     }
     // A typed-amount item has nothing to re-price; a calculating item must still price to the previewed amount.
     else if(rule!=null){
@@ -197,11 +199,21 @@ async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,
   const groups=new Map<string,typeof ready>();
   for(const c of ready){const r=c.resolved,key=[r.targetBatchId??'',r.companyId,r.payPeriod,r.employmentId,r.intendedCycleId??''].join('|');groups.set(key,[...(groups.get(key)??[]),c]);}
   const written:{row:TxnImportRow;id:string;batchId:string|null}[]=[];
-  const write=(target:typeof ready)=>tx.transaction(savepoint=>{const r=target[0].resolved;return createIndividualTxnsBulkTx(savepoint,ctx,{
+  const write=(target:typeof ready)=>tx.transaction(async savepoint=>{const r=target[0].resolved;const result=await createIndividualTxnsBulkTx(savepoint,ctx,{
    ...(r.targetBatchId?{batchId:r.targetBatchId}:{companyId:r.companyId,payPeriod:r.payPeriod}),employmentIds:[r.employmentId],intendedCycleId:r.intendedCycleId,
    rows:target.map(({resolved:x})=>({kind:x.kind,componentId:x.componentId,txnDate:x.txnDate,amount:x.amount,quantity:x.quantity,unit:x.unit,notes:x.notes,source:'import',sourceRef:x.sourceRef,
     ...(x.calculationMethod?{calculationMethod:x.calculationMethod}:{})})),
-  });});
+  });
+   if(result.ids.length!==target.length)throw new IndividualImportError('importFailed');
+   // The insert priced each formula row under this transaction's locks: it is kept only at the amount the reviewer saw.
+   const formula=target.flatMap((c,i)=>c.resolved.calculationMethod==='formula'?[{id:result.ids[i],amount:c.row.amount}]:[]);
+   if(formula.length){
+    const stored=new Map((await savepoint.select({id:payrollIndividualTxn.id,amount:payrollIndividualTxn.amount}).from(payrollIndividualTxn)
+     .where(inArray(payrollIndividualTxn.id,formula.map(f=>f.id)))).map(row=>[row.id,row.amount]));
+    if(formula.some(f=>stored.get(f.id)!==f.amount))throw new IndividualImportError('previewChanged');
+   }
+   return result;
+  });
   for(const group of groups.values()){
    if(Date.now()>ceilingAt&&part.length>1)throw new StepOverrun();
    try{const result=await write(group);if(result.ids.length!==group.length)throw new IndividualImportError('importFailed');group.forEach((c,i)=>written.push({row:c.row,id:result.ids[i],batchId:c.resolved.targetBatchId}));}
