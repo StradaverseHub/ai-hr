@@ -112,7 +112,8 @@ describe('3da1419c — Stop Import, stage timing and paging of an Individual imp
   const times=await jobRow(id);
   const order=[times.created_at,times.started_at,times.confirmed_at,times.import_started_at,times.cancel_requested_at,times.cancelled_at,times.finished_at];
   expect(order.every(Boolean)).toBe(true);
-  for(let i=1;i<order.length;i++)expect(order[i]!.getTime(),`stage ${i}`).toBeGreaterThanOrEqual(order[i-1]!.getTime());
+  const ms=(value:Date|string|null)=>new Date(value!).getTime();
+  for(let i=1;i<order.length;i++)expect(ms(order[i]),`stage ${i}`).toBeGreaterThanOrEqual(ms(order[i-1]));
   expect(times.cancel_requested_by).toBe(base.adminUserId);
   expect(Object.keys(times.metrics!).every(key=>(INDIVIDUAL_IMPORT_METRIC_KEYS as readonly string[]).includes(key))).toBe(true);
   expect(times.metrics).toMatchObject({validateMs:expect.any(Number),ticks:1,writes:expect.any(Number)});
@@ -139,9 +140,11 @@ describe('3da1419c — Stop Import, stage timing and paging of an Individual imp
   await owner.client.begin(async tx=>{
    await tx`select id from payroll_txn_import_attempt where id=${attemptId} for update`;
    work=tick({tickMs:600_000,timings:writes});
+   // Wait until the worker is blocked in its write transaction's own attempt read (readStep's `for update of a`).
    let waiting=0;
    for(let i=0;i<400&&!waiting;i++){
-    waiting=(await owner.client<{n:number}[]>`select count(*)::int as n from pg_stat_activity where wait_event_type='Lock' and datname=current_database()`)[0].n;
+    waiting=(await owner.client<{n:number}[]>`select count(*)::int as n from pg_stat_activity where wait_event_type='Lock' and datname=current_database()
+     and pid<>pg_backend_pid() and query ilike '%from payroll_txn_import_attempt a%for update of a%'`)[0].n;
     if(!waiting)await new Promise(resolve=>setTimeout(resolve,10));
    }
    expect(waiting).toBeGreaterThan(0);
@@ -150,15 +153,18 @@ describe('3da1419c — Stop Import, stage timing and paging of an Individual imp
   await work;
   const stopped=(await readIndividualImportJob(a,id,scopeIds()))!;
   expect(stopped).toMatchObject({state:'stopped',error:'cancelled'});
-  // Exactly the one transaction already in flight committed, whole: its rows and their outcomes, nothing after it.
-  expect(writes).toHaveLength(1);
+  // The transaction already in flight either committed whole (its rows and their outcomes) or, had its lock wait pushed
+  // it past the 1 s ceiling, rolled back whole; either way no transaction started after the stop.
   const recorded=await outcomes(attemptId!);
   const first=Math.min(32,INDIVIDUAL_IMPORT_STEP_ROWS);
-  expect(recorded.map(row=>row.row_num)).toEqual(range(rowNum(0),rowNum(first-1)));
-  expect(await imported()).toBe(recorded.filter(row=>row.state==='imported').length);
-  expect(await imported()).toBe(first-1);
+  console.log('[3da1419c in-flight stop]',JSON.stringify({committedTransactions:writes.length,rows:recorded.length}));
+  expect(writes.length).toBeLessThanOrEqual(1);
+  expect(recorded.map(row=>row.row_num)).toEqual(writes.length?range(rowNum(0),rowNum(first-1)):[]);
+  const written=recorded.filter(row=>row.state==='imported').length;
+  expect(written).toBe(writes.length?first-1:0);
+  expect(await imported()).toBe(written);
   expect(await tick()).toBe(false);
-  expect(await imported()).toBe(first-1);
+  expect(await imported()).toBe(written);
  },300_000);
 
  it('stops before Confirm, while queued and while the file is checked without writing; a ready or finished batch cannot be stopped',async()=>{
@@ -209,9 +215,19 @@ describe('3da1419c — Stop Import, stage timing and paging of an Individual imp
   const [elsewhere]=await owner.db.insert(schema.company).values({tenantId:base.tenantId,legalName:'Fictional Elsewhere Sdn Bhd'}).returning({id:schema.company.id});
   await expect(requestIndividualImportCancel(a,id,[elsewhere.id])).rejects.toThrow('importAccessDenied');
   await expect(requestIndividualImportCancel({...a,agent:true} as never,id,scopeIds())).rejects.toThrow('importAccessDenied');
-  // The application cannot write the request columns itself.
-  expect(await sqlCode(sql`update payroll_individual_import_job set cancel_requested_at=now() where id=${id}::uuid`)).toBe('42501');
+  // The application cannot write the request columns itself: row security admits no update of a queued batch, and in
+  // the one update it admits (its creator's Confirm of a ready batch) the database refuses any of the new columns.
+  expect(await withTenant(a,tx=>tx.execute(sql`update payroll_individual_import_job set cancel_requested_at=now() where id=${id}::uuid returning id`))).toHaveLength(0);
   expect(await jobRow(id)).toMatchObject({cancel_requested_at:null,cancel_requested_by:null,state:'pending'});
+  await tick();
+  expect((await jobRow(id)).state).toBe('ready');
+  for(const forged of [sql`cancel_requested_at=now()`,sql`cancel_requested_by=${base.adminUserId}::uuid`,sql`confirmed_at=now()-interval '1 day'`,
+   sql`import_started_at=now()`,sql`cancelled_at=now()`,sql`metrics='{}'::jsonb`])
+   expect(await sqlCode(sql`update payroll_individual_import_job set state='confirmed',${forged} where id=${id}::uuid`)).toBe('42501');
+  expect(await jobRow(id)).toMatchObject({state:'ready',confirmed_at:null,cancel_requested_at:null,cancel_requested_by:null,metrics:null});
+  // Confirm itself still works, and the database stamps its time.
+  expect(await queueIndividualImportConfirmation(a,id,scopeIds())).toBe(true);
+  expect((await jobRow(id)).confirmed_at).not.toBeNull();
  },300_000);
 
  it('pages a large stopped batch by row number at every size and filter, with counts equal to the batch\'s',async()=>{

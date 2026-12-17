@@ -1,7 +1,7 @@
 # Individual import: stage timing and Stop Import (board 3da1419c stage 1), 17 December 2026
 
 Reserve `10100_individual_import_stop_timing`, journal index `13500`, timestamp `1795495010100`, SQL SHA-256
-`69ed4ee003ab5151353faa4f1f80590e401015584023b2fd2072e3c4fe95e3a3`. Built on main `15a15ea5ae`, whose journal ends at
+`1440a23988345e1e7ddf7eccc9c0e831f217a71b6b592d143883ce7649d8043e`. Built on main `15a15ea5ae`, whose journal ends at
 `10000_movement_check_replace_history` (index `13400`), stacked on the Individual import speed fix
 (`claude/production-perf-regression-bd00d0` @ `df77701794`, no migration). Allocated by the release coordinator on 17
 December. Competing reservations: `10010`–`10040` on the leave chain (BOARD 3's block `10020`–`10060`), `10050`–`10090`
@@ -12,9 +12,10 @@ installations' watermarks, ordered applied hashes and every competing reservatio
 `payroll_individual_import_job` gains six nullable columns with no default (no rewrite, no backfill; NULL on every
 existing batch): `confirmed_at`, `import_started_at`, `cancel_requested_at`, `cancel_requested_by`, `cancelled_at`
 and `metrics` (a bounded jsonb object, at most 2 KB, checked on the new column only). The ADD COLUMN step waits at
-most 5 s for its lock. A BEFORE UPDATE OF state trigger (owner-only function
+most 5 s for its lock. A BEFORE UPDATE OF state-and-the-new-columns trigger (owner-only function
 `app.payroll_individual_import_job_confirmed_at()`) stamps `confirmed_at` on the creator's ready -> confirmed update,
-so the application gets no column grant. `app.payroll_individual_import_request_cancel(uuid)` (SECURITY DEFINER,
+so the application gets no column grant, and refuses (42501) any change `ai_hr_app` itself makes to the six new
+columns, which default privileges could otherwise allow inside the confirm update. `app.payroll_individual_import_request_cancel(uuid)` (SECURITY DEFINER,
 pinned search path, PUBLIC revoked, `ai_hr_app` executes) records the creator's stop request once for a pending,
 validating, confirmed or importing batch; it calls no access primitive (the caller proves company scope through the
 job's row-security read in the same transaction). Writers of the table reviewed: the submit insert and the confirm
