@@ -9017,6 +9017,8 @@
         "title": "Payroll correction controls",
         "label": "Allow payroll reset and employee removal",
         "description": "Show Reset payroll and Remove Employee Payroll on calculated, unpublished runs. Turning this off also blocks those actions. Existing payroll permissions and checks still apply.",
+        "unlockLabel": "Allow unlocking closed payroll",
+        "unlockDescription": "Show Unlock on Closed payroll periods to everyone with the Unlock permission (HR Admin and Super Admin by default), whoever created, processed or closed the period. Turning this off also blocks Unlock. Unlocking still requires a reason and recalculates nobody.",
         "scope": "Applies to all [[legalEntity.otherLower]] in this tenant. Saving this setting does not change any payroll results.",
         "readOnly": "Only group admins can change this setting.",
         "save": "Save correction setting",

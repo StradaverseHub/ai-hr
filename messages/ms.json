@@ -9017,6 +9017,8 @@
         "title": "Kawalan pembetulan gaji",
         "label": "Benarkan tetapan semula gaji dan pembuangan gaji pekerja",
         "description": "Paparkan Tetapkan semula gaji dan Buang Gaji Pekerja pada larian yang telah dikira tetapi belum diterbitkan. Mematikannya turut menyekat tindakan tersebut. Kebenaran dan semakan gaji sedia ada masih terpakai.",
+        "unlockLabel": "Benarkan buka kunci gaji tertutup",
+        "unlockDescription": "Paparkan Buka kunci pada tempoh gaji yang Ditutup kepada semua yang mempunyai kebenaran Buka kunci (Pentadbir HR dan Pentadbir Super secara lalai), tidak kira siapa yang mencipta, memproses atau menutup tempoh itu. Mematikannya turut menyekat Buka kunci. Buka kunci tetap memerlukan sebab dan tidak mengira semula sesiapa.",
         "scope": "Terpakai kepada semua [[legalEntity.otherLower]] dalam penyewa ini. Menyimpan tetapan ini tidak mengubah hasil gaji.",
         "readOnly": "Hanya pentadbir kumpulan boleh mengubah tetapan ini.",
         "save": "Simpan tetapan pembetulan",

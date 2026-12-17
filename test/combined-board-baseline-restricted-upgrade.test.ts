@@ -384,13 +384,29 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     "  'organisation.names': null, // Board 0364a272: never a deployment flag; an absent row reads the default names.\n",
    ],
   };
+  // Board 0cb383b6 (owner decision, 17 December 2026, "Approve exceptions"): ONE approved line REPLACEMENT in the catalogue
+  // source, which no additive leaf can express. payroll.unlock_enabled moves from platform to tenant scope so group admins
+  // control it (ADR-0162, 17 December 2026 amendment). Exactly this frozen F8 line becomes exactly this line, nothing else;
+  // it is mapped back below before the byte comparison, so every other F8 byte of packs/catalog.ts stays pinned. This one
+  // pair is the whole exception, not a mechanism: any other changed catalogue byte still fails.
+  const unlockScopeLine={
+   frozen:"  { key: 'payroll.unlock_enabled', moduleCode: 'payroll', scope: 'platform', valueType: 'boolean', defaultValue: false, defaultOnInstall: false, customerVisible: true, description: 'Allow unlocking a closed payroll run back to processed. Reverses the statutory freeze; enabling is an audited platform action.', sortOrder: 20 },\n",
+   approved:"  { key: 'payroll.unlock_enabled', moduleCode: 'payroll', scope: 'tenant', valueType: 'boolean', defaultValue: false, defaultOnInstall: false, customerVisible: true, description: 'Allow unlocking a closed payroll run back to processed. Group admins control this tenant-wide setting; changes are audited.', sortOrder: 20 },\n",
+  };
   for(const [file,additions]of Object.entries(leafAdditions)){
    const archived=readFileSync(join(source,file),'utf8');let prepared=readFileSync(join(root,file),'utf8');
    for(const addition of additions){
     expect(archived.includes(addition),file+' leaf is absent from the frozen runtime').toBe(false);
     expect(prepared.split(addition)).toHaveLength(2);prepared=prepared.replace(addition,'');
    }
-   expect(withFrozenPostgresPatchHash(file,prepared,archived,root),file+' only the exact approved additive leaf differs').toBe(archived);
+   if(file==='packs/catalog.ts'){
+    expect(archived.split(unlockScopeLine.frozen),'F8 carries the frozen unlock line exactly once').toHaveLength(2);
+    expect(archived.includes(unlockScopeLine.approved),'the approved unlock line is absent from the frozen runtime').toBe(false);
+    expect(prepared.split(unlockScopeLine.approved),'the approved unlock line occurs exactly once').toHaveLength(2);
+    expect(prepared.includes(unlockScopeLine.frozen),'the frozen unlock line is replaced, not kept beside it').toBe(false);
+    prepared=prepared.replace(unlockScopeLine.approved,unlockScopeLine.frozen);
+   }
+   expect(withFrozenPostgresPatchHash(file,prepared,archived,root),file+' only the exact approved additive leaf (and, for the catalogue, the one approved unlock line) differs').toBe(archived);
   }
   symlinkSync(realpathSync(join(root,'node_modules')),join(source,'node_modules'),'dir');
   const currentJournal=JSON.parse(readFileSync(join(root,'db/migrations/meta/_journal.json'),'utf8')) as Journal;

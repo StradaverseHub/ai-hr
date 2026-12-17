@@ -131,7 +131,7 @@ export default async function PayrollPage({
   // never offers a door the destination will refuse. This screen did not read the flag before: it had
   // no reprocess action at all, which was the whole complaint.
   const multiCycleOn = isModuleEnabledOrFalse(s, 'multi_cycle_payroll');
-  // 02e2e6f6 — the Unlock row action rides the tenant's platform-set payroll.unlock_enabled switch (ADR-0162), the same
+  // 02e2e6f6 — the Unlock row action rides the tenant's payroll.unlock_enabled switch (group admins, ADR-0162), the same
   // switch unlockClosedBatch asserts: off, the list never offers it and asks nothing about it.
   const unlockOn = settingEnabledOrDefault(s, 'payroll.unlock_enabled');
   const sp = await searchParams;
