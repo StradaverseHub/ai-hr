@@ -52,14 +52,16 @@ import {observeStatements} from './helpers/statement-observer';
 type Key='payrollExclusionCandidatesAction'|'payrollExclusionCandidateIdsAction'|'payrollExclusionMatchingAction'
  |'payrollExclusionFilterOptionsAction'|'reviewPayrollExclusionBulkAction'|'confirmPayrollExclusionBulkAction';
 /** Recorded budgets: the largest (transactions, statements) measured over every persona, scope and size below. Budgets
- * only go down; raising one needs an ADR note. First recorded from alpha-focused-checks on this branch (see the PR). */
+ * only go down; raising one needs an ADR note. Recorded from alpha-focused-checks run 49964945326 on this branch: every
+ * action 2 transactions; candidates 10 statements (11 only on the cold first call, hence the warm-up), every match 9,
+ * still-matches 9, filter choices 13, Review 11 and Exclude 18 at both 5 and 2,000 employees. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- payrollExclusionCandidatesAction:{transactions:3,statements:16},
- payrollExclusionCandidateIdsAction:{transactions:3,statements:14},
- payrollExclusionMatchingAction:{transactions:3,statements:14},
- payrollExclusionFilterOptionsAction:{transactions:3,statements:18},
- reviewPayrollExclusionBulkAction:{transactions:3,statements:18},
- confirmPayrollExclusionBulkAction:{transactions:3,statements:32},
+ payrollExclusionCandidatesAction:{transactions:2,statements:10},
+ payrollExclusionCandidateIdsAction:{transactions:2,statements:9},
+ payrollExclusionMatchingAction:{transactions:2,statements:9},
+ payrollExclusionFilterOptionsAction:{transactions:2,statements:13},
+ reviewPayrollExclusionBulkAction:{transactions:2,statements:11},
+ confirmPayrollExclusionBulkAction:{transactions:2,statements:18},
 };
 /** Wall-clock ceilings at 2,000 employees on the CI runner: generous, they catch a per-row cost, not jitter. */
 const MS_AT_MAX={review:15_000,confirm:30_000};
@@ -112,6 +114,8 @@ describe('34beedcd: the Add Employee window reads at group scale',()=>{
    where e.tenant_id=${b.tenantId}::uuid and e.company_id=${companyId}::uuid and e.voided_at is null and e.hired_on<=${today}::date
     and (e.terminated_on is null or e.terminated_on>=${today}::date) order by p.full_name, e.id limit 25`)).map(r=>r.id);
   expect(expected).toHaveLength(25);
+  // Warm the process once (first-call caches), as the 8210 page test does, so every persona is measured alike.
+  state.session=personaCtx('group');state.cookies={};await payrollExclusionCandidatesAction({companyIds:[companyId]});
   const sets:Record<string,Record<string,Awaited<ReturnType<typeof measure>>>>={list:{},options:{},ids:{},match:{}};
   for(const {persona,scope} of scopes){
    const k=`${persona}|${scope}`;

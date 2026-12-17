@@ -83,7 +83,12 @@ describe('34beedcd Payroll Exclusion: add many at once', () => {
     const gone = await hire('Fictional Delta Already Gone', { code: 'FX-D04' });
     await terminateEmployment(ctx, { employmentId: gone.employmentId, terminationDate: '2026-10-31', terminationType: 'voluntary' });
     const voided = await hire('Fictional Echo Voided', { code: 'FX-E05' });
-    await owner.db.update(schema.employment).set({ voidedAt: new Date() }).where(eq(schema.employment.id, voided.employmentId));
+    // A voided employment as an import Void leaves it (employment_void_complete_ck), written without the void guard trigger.
+    await owner.client.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update employment set voided_at = now(), voided_by = ${base.adminUserId}::uuid, void_reason = 'Fictional import error',
+        voided_import_attempt_id = gen_random_uuid(), voided_employee_code = employee_code, employee_code = null where id = ${voided.employmentId}::uuid`;
+    });
     await hire('Fictional Foxtrot Not Yet Hired', { hiredOn: '2027-01-01', code: 'FX-F06' });
     const other = await hire('Fictional Golf Second Entity', { companyId: two.companyId, departmentId: two.departmentId, code: 'FX-G07' });
 

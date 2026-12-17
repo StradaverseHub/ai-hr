@@ -251,14 +251,14 @@ export function payrollExclusionCandidateIds(
  * Of the selected ids, those the companies and filters still match (the search is ignored: it is a way of finding
  * people, not a rule about them). Drives the "No longer matches the filters" marker. One read.
  */
-export function payrollExclusionCandidatesMatching(
+export async function payrollExclusionCandidatesMatching(
   ctx: SessionContext,
   p: PayrollExclusionCandidateFilter & { scopeIds: readonly string[]; employmentIds: readonly string[]; today?: string },
 ): Promise<string[]> {
   const today = p.today ?? todayInKualaLumpur();
   const wanted = ids(p.employmentIds);
-  if (wanted.length > PAYROLL_EXCLUSION_BULK_MAX) return Promise.reject(new PayrollExclusionBulkTooManyError(wanted.length));
-  if (wanted.length === 0) return Promise.resolve([]);
+  if (wanted.length > PAYROLL_EXCLUSION_BULK_MAX) throw new PayrollExclusionBulkTooManyError(wanted.length);
+  if (wanted.length === 0) return [];
   return withTenant(
     ctx,
     async (tx) => {
@@ -485,7 +485,7 @@ function validatedBulk(p: PayrollExclusionBulkInput): { window: ExclusionWindow;
 }
 
 /** Review: who is ready, who cannot be excluded and why, and the heads-up counts. Nothing is written. */
-export function reviewPayrollExclusionBulk(ctx: SessionContext, p: PayrollExclusionBulkInput): Promise<PayrollExclusionBulkReview> {
+export async function reviewPayrollExclusionBulk(ctx: SessionContext, p: PayrollExclusionBulkInput): Promise<PayrollExclusionBulkReview> {
   const v = validatedBulk(p);
   return withTenant(
     ctx,
@@ -509,10 +509,10 @@ export type PayrollExclusionBulkResult =
  * statement), and the processed runs of their companies that paid them for a month the window touches become
  * Reprocess Required in one set-based mark; closed runs are only named (at most 60 listed, counted in full).
  */
-export function confirmPayrollExclusionBulk(ctx: SessionContext, p: PayrollExclusionBulkInput & { readyIds: readonly string[] }): Promise<PayrollExclusionBulkResult> {
+export async function confirmPayrollExclusionBulk(ctx: SessionContext, p: PayrollExclusionBulkInput & { readyIds: readonly string[] }): Promise<PayrollExclusionBulkResult> {
   const v = validatedBulk(p);
   const expected = ids(p.readyIds).sort();
-  if (expected.length === 0) return Promise.reject(new PayrollExclusionBulkEmptyError());
+  if (expected.length === 0) throw new PayrollExclusionBulkEmptyError();
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationTx(tx, ctx.tenantId);
     const allowed = await payrollExclusionAddCompanyIdsTx(tx, ctx, p.scopeIds);
