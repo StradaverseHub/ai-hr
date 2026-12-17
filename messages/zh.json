@@ -16745,7 +16745,7 @@
       "errorTitle": "无法加载该员工的假期信息。",
       "errorHint": "请重试。如果问题持续，请重新加载页面。",
       "retry": "重试",
-      "invalidSelection": "无法显示该员工。该员工可能不在您管理的公司范围内。",
+      "invalidSelection": "无法显示该员工。该员工可能不在您管理的[[legalEntity.otherLower]]范围内。",
       "startAgain": "重新开始",
       "overviewTitle": "假期权益概览",
       "overviewAsOfToday": "截至 {date} 的数字",
