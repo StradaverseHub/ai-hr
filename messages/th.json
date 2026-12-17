@@ -38397,7 +38397,40 @@
       "recalculated": "คำนวณใหม่แล้ว",
       "kept_as_processed": "คงไว้ตามที่ประมวลผล"
     },
-    "keptMonthWarning": "{month}: ไม่ได้บันทึกรายละเอียดรายการค่าจ้างของเดือนนี้ จึงคำนวณใหม่ไม่ได้ ตัวเลขที่บันทึกไว้จึงคงไว้ตามที่ประมวลผล: รายได้ที่ต้องเสียภาษี {taxable} รายได้ยกเว้นภาษี {exempt} เดือนอื่นทั้งหมดคำนวณใหม่แล้ว"
+    "keptMonthWarning": "{month}: ไม่ได้บันทึกรายละเอียดรายการค่าจ้างของเดือนนี้ จึงคำนวณใหม่ไม่ได้ ตัวเลขที่บันทึกไว้จึงคงไว้ตามที่ประมวลผล: รายได้ที่ต้องเสียภาษี {taxable} รายได้ยกเว้นภาษี {exempt} เดือนอื่นทั้งหมดคำนวณใหม่แล้ว",
+    "jobLog": "บันทึกตัวอย่างการคำนวณใหม่",
+    "jobLogDescription": "ตัวอย่างและการคำนวณใหม่ของคุณสำหรับ[[legalEntity.otherLower]]ที่คุณดูได้ รายการล่าสุดอยู่ก่อน เปิดงานเพื่อตรวจสอบพนักงาน การเปิดงานจะไม่เรียกใช้งานซ้ำ",
+    "noJobs": "ยังไม่มีตัวอย่างหรือการคำนวณใหม่",
+    "jobLogPagination": "หน้าบันทึกตัวอย่างการคำนวณใหม่",
+    "jobReference": "เลขอ้างอิงงาน {reference}",
+    "jobType": "งาน",
+    "jobPhases": {
+      "preview": "ตัวอย่าง",
+      "confirmation": "การคำนวณใหม่"
+    },
+    "jobStates": {
+      "pending": "รอดำเนินการ",
+      "processing": "กำลังประมวลผล",
+      "completed": "เสร็จสิ้น",
+      "completed_with_errors": "เสร็จสิ้นโดยมีข้อผิดพลาด",
+      "failed": "ล้มเหลว"
+    },
+    "companies": "[[legalEntity.other]]",
+    "scope": "ขอบเขต",
+    "scopeSelected": "{count, plural, other {พนักงานที่เลือก # คน}}",
+    "jobProgressFor": "ความคืบหน้าของ {reference}",
+    "jobCounts": "เสร็จ {done} · ล้มเหลว {failed} · ต้องตรวจสอบ {attention}",
+    "openJob": "เปิด",
+    "reviewAndConfirm": "ตรวจสอบและยืนยัน",
+    "confirmUntil": "ยืนยันได้ถึง {time} MYT",
+    "previewExpired": "ตัวอย่างหมดอายุ: รีเฟรชเพื่อยืนยัน",
+    "previewConfirmed": "ยืนยันแล้ว",
+    "companyCount": "{count, plural, other {# [[legalEntity.oneLower]]}}",
+    "selectedCompanies": "[[legalEntity.other]]ที่เลือก",
+    "removeCompany": "นำ {company} ออกจากการเลือก",
+    "moreCompanies": "อีก {count} รายการ",
+    "noSearchResultsAnyCompany": "ไม่พบพนักงานที่ตรงกันใน[[legalEntity.otherLower]]ที่คุณคำนวณใหม่ได้",
+    "refreshUnavailable": "รีเฟรชตัวอย่างนี้ไม่ได้แล้ว โปรดเลือก[[legalEntity.otherLower]] ปี และพนักงานอีกครั้ง"
   },
   "entra": {
     "title": "Microsoft Entra ID",

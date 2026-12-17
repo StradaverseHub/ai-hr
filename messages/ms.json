@@ -38397,7 +38397,40 @@
       "recalculated": "Dikira semula",
       "kept_as_processed": "Dikekalkan seperti diproses"
     },
-    "keptMonthWarning": "{month}: Butiran Item Gaji tidak disimpan untuk bulan ini, jadi bulan ini tidak dapat dikira semula. Angka yang disimpan dikekalkan seperti diproses: pendapatan bercukai {taxable}, pendapatan dikecualikan {exempt}. Semua bulan lain telah dikira semula."
+    "keptMonthWarning": "{month}: Butiran Item Gaji tidak disimpan untuk bulan ini, jadi bulan ini tidak dapat dikira semula. Angka yang disimpan dikekalkan seperti diproses: pendapatan bercukai {taxable}, pendapatan dikecualikan {exempt}. Semua bulan lain telah dikira semula.",
+    "jobLog": "Log Pratonton Pengiraan Semula",
+    "jobLogDescription": "Pratonton dan pengiraan semula anda untuk [[legalEntity.otherLower]] yang boleh anda lihat, terbaharu dahulu. Buka tugas untuk menyemak pekerjanya; membuka tugas tidak akan menjalankannya semula.",
+    "noJobs": "Belum ada pratonton atau pengiraan semula.",
+    "jobLogPagination": "Halaman Log Pratonton Pengiraan Semula",
+    "jobReference": "Rujukan tugas {reference}",
+    "jobType": "Tugas",
+    "jobPhases": {
+      "preview": "Pratonton",
+      "confirmation": "Pengiraan semula"
+    },
+    "jobStates": {
+      "pending": "Menunggu",
+      "processing": "Sedang diproses",
+      "completed": "Selesai",
+      "completed_with_errors": "Selesai dengan ralat",
+      "failed": "Gagal"
+    },
+    "companies": "[[legalEntity.other]]",
+    "scope": "Skop",
+    "scopeSelected": "{count, plural, other {# pekerja dipilih}}",
+    "jobProgressFor": "Kemajuan untuk {reference}",
+    "jobCounts": "{done} selesai · {failed} gagal · {attention} perlu perhatian",
+    "openJob": "Buka",
+    "reviewAndConfirm": "Semak dan sahkan",
+    "confirmUntil": "Boleh disahkan sehingga {time} MYT",
+    "previewExpired": "Pratonton tamat tempoh: muat semula untuk mengesahkan",
+    "previewConfirmed": "Telah disahkan",
+    "companyCount": "{count, plural, other {# [[legalEntity.oneLower]]}}",
+    "selectedCompanies": "[[legalEntity.other]] dipilih",
+    "removeCompany": "Keluarkan {company} daripada pilihan",
+    "moreCompanies": "+{count} lagi",
+    "noSearchResultsAnyCompany": "Tiada pekerja sepadan dalam [[legalEntity.otherLower]] yang boleh anda kira semula.",
+    "refreshUnavailable": "Pratonton ini tidak lagi boleh dimuat semula. Pilih [[legalEntity.otherLower]], tahun dan pekerja sekali lagi."
   },
   "entra": {
     "title": "Microsoft Entra ID",

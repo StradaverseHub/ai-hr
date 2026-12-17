@@ -159,3 +159,42 @@ export type TaxBasisHistoryRow={
 };
 export type TaxBasisHistoryCursor={createdAt:string;id:string};
 export const TAX_BASIS_HISTORY_PAGE_SIZE=25;
+
+/** Board 8a648e1b — the years offered for the selected companies: the latest year with processed or closed payroll in
+ * any of them and the year before it, each only when it has processed or closed payroll there. Never today's date: no
+ * processed payroll offers no year. Recomputed whenever the selected companies change. */
+export function taxBasisOfferedYears(companies:readonly{id:string;years?:readonly number[]}[],selected:readonly string[]):number[]{
+ const wanted=new Set(selected),years=new Set(companies.filter(company=>wanted.has(company.id)).flatMap(company=>company.years??[]));
+ if(!years.size)return [];
+ const latest=Math.max(...years);
+ return [latest,latest-1].filter(year=>years.has(year));
+}
+/** Board 8a648e1b — the reference of one preview or recalculation job (bulk job id), as the Preview Recalculation Log and
+ * the running job show it. */
+export const taxBasisJobReference=(id:string)=>'TAXJ-'+id.slice(0,8).toUpperCase();
+/** Board 8a648e1b — employee counts of one finished job, recorded once when it finishes. need attention: blocked or
+ * out-of-date employees, employees with a month kept as processed (2431c098, never a clean success) and eligible
+ * employees of a company that was refused; failed: employees whose work failed. done + failed + attention = total. */
+export type TaxBasisJobCounts={total:number;done:number;failed:number;attention:number};
+export type TaxBasisJobSummary={year:number|null;upToMonth:number|null;selection:'all'|'selected'|null;selectedCount:number|null;counts:TaxBasisJobCounts;errors:number;
+ /** A preview: its employees ready to recalculate (none: nothing to confirm). */
+ eligible?:number};
+/** Board 8a648e1b — one row of the Preview Recalculation Log: a preview or recalculation job of the caller. */
+export type TaxBasisJobRow={
+ id:string;reference:string;phase:'preview'|'confirmation';status:TaxBasisProgressState;companies:{id:string;name:string}[];
+ year:number|null;upToMonth:number|null;selection:'all'|'selected'|null;selectedCount:number|null;submittedBy:string;
+ submittedAt:string;finishedAt:string|null;percent:number;counts:TaxBasisJobCounts|null;
+ /** A finished preview: open (confirmable until confirmUntil), expired (refresh to confirm) or confirmed. */
+ review:'open'|'expired'|'confirmed'|null;confirmUntil:string|null;
+};
+export type TaxBasisJobCursor={createdAt:string;id:string};
+export const TAX_BASIS_JOB_PAGE_SIZE=20;
+/** Board 8a648e1b — the log status of a job from its stored state and recorded outcome. Completed only when every
+ * employee finished cleanly; any failed or need-attention employee, failed step or refused company reads Completed
+ * with errors. */
+export function taxBasisJobStatus(state:string,summary:Pick<TaxBasisJobSummary,'counts'|'errors'>|null,failedSteps:number):TaxBasisProgressState{
+ if(state==='queued'||state==='preparing')return 'pending';
+ if(state==='failed'||state==='cancelled')return 'failed';
+ if(state!=='completed')return 'processing';
+ return failedSteps>0||!!summary&&(summary.errors>0||summary.counts.failed>0||summary.counts.attention>0)?'completed_with_errors':'completed';
+}

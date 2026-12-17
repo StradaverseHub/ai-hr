@@ -456,14 +456,17 @@ async function computeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection):P
  return {companyId:selection.companyId,companyName:company.name,year:selection.year,upToMonth:selection.upToMonth,selection:selection.employmentIds===null?'all':'selected',settingsHash,totals:{beforeTaxable,taxable,difference:beforeTaxable===null||taxable===null?null:round(taxable-beforeTaxable),beforeExempt:sum('beforeExempt'),exempt:sum('exempt')},eligibleCount:ready.length,unchangedCount:results.filter(r=>r.status==='unchanged').length,blockedCount:results.filter(r=>r.status==='blocked').length,...(skippedCount?{skippedCount}:{}),recordCount:ready.reduce((n,r)=>n+r.recordCount,0),employees:results};
 }
 /** Current employees may have no saved payroll yet. The historical picker remains the authority
- * for original-employer records after a transfer. This bounded search adds current matches only. */
-export async function searchCurrentTaxBasisEmployees(ctx:SessionContext,companyIds:string[],query:string){
+ * for original-employer records after a transfer. This bounded search adds current matches only.
+ * Board 8a648e1b — companyIds null searches every company the caller may view and recalculate, without a company
+ * chosen first: one statement, permission checked once per company. Each employment stays its own line with its own
+ * company (the same Employee ID in two companies is two lines; never merged). */
+export async function searchCurrentTaxBasisEmployees(ctx:SessionContext,companyIds:string[]|null,query:string){
  const term=query.trim().slice(0,120).toLowerCase();
- if(term.length<2||!Array.isArray(companyIds)||!companyIds.length||companyIds.length>500||companyIds.some(id=>!uuid.test(id)))return [];
+ if(term.length<2||companyIds!==null&&(!Array.isArray(companyIds)||!companyIds.length||companyIds.length>500||companyIds.some(id=>!uuid.test(id))))return [];
  assertModuleGate(ctx,'payroll');
  return withTenant(ctx,async tx=>[...await tx.execute<{id:string;companyId:string;employeeNo:string;name:string}>(sql`
   with permitted as materialized (
-   select id from company where id=any(${uuidArray(companyIds)}) and archived_at is null
+   select id from company where tenant_id=${ctx.tenantId}::uuid ${companyIds===null?sql``:sql`and id=any(${uuidArray(companyIds)})`} and archived_at is null
     and app.payroll_tax_basis_permission(id,'payroll.tax-basis.view')
     and app.payroll_tax_basis_permission(id,'payroll.tax-basis.recalculate')
   )
@@ -472,19 +475,23 @@ export async function searchCurrentTaxBasisEmployees(ctx:SessionContext,companyI
    join person p on p.id=e.person_id and p.tenant_id=e.tenant_id
    where e.tenant_id=${ctx.tenantId}::uuid
     and (position(${term} in lower(coalesce(e.employee_code,'')))>0 or position(${term} in lower(p.full_name))>0)
-   order by e.company_id,e.employee_code,e.id limit 30`)]);
+   order by coalesce(e.employee_code,''),e.company_id,e.id limit 30`)]);
 }
 export async function taxBasisOptions(ctx:SessionContext){return withTenant(ctx,async tx=>{
  await lockPayrollHistoryReadTx(tx,ctx.tenantId);
  assertModuleGate(ctx,'payroll');
- const companies=await tx.execute<{id:string;name:string;code:string|null;canRecalculate:boolean}>(sql`select id,legal_name as name,nullif(btrim(company_label),'') as code,app.payroll_tax_basis_permission(id,'payroll.tax-basis.recalculate') as "canRecalculate" from company where archived_at is null and app.payroll_tax_basis_permission(id,'payroll.tax-basis.view') order by legal_name,id`);
+ // Board 8a648e1b — each company's years with processed or closed payroll (never a draft, pending or failed run), so the
+ // screen offers the years of the companies selected. Same statement: one row per company the caller may view.
+ const companies=await tx.execute<{id:string;name:string;code:string|null;canRecalculate:boolean;years:number[]}>(sql`select c.id,c.legal_name as name,nullif(btrim(c.company_label),'') as code,app.payroll_tax_basis_permission(c.id,'payroll.tax-basis.recalculate') as "canRecalculate",
+  coalesce((select array_agg(distinct left(pb.pay_period,4)::integer order by left(pb.pay_period,4)::integer desc) from payroll_batch pb where pb.company_id=c.id and pb.status in ('processed','closed')),'{}'::integer[]) as years
+  from company c where c.archived_at is null and app.payroll_tax_basis_permission(c.id,'payroll.tax-basis.view') order by c.legal_name,c.id`);
  const canRecalculate=companies.some(company=>company.canRecalculate),ids=companies.map(company=>company.id);if(!ids.length)fail('Income-tax recalculation access is unavailable.');
  const employees:{id:string;companyId:string;employeeNo:string;name:string}[]=[];
  for(let offset=0;;offset+=500){
   const page=await tx.execute<{id:string;companyId:string;employeeNo:string;name:string}>(sql`select * from app.payroll_tax_basis_subject_page(${uuidArray(ids)},${offset},500)`);
   employees.push(...page);if(page.length<500)break;
  }
- const years=await tx.execute<{year:number}>(sql`select distinct left(pay_period,4)::integer as year from payroll_batch where company_id=any(${uuidArray(ids)}) and status in ('processed','closed') order by year desc`);return {companies,employees,years:years.map(r=>r.year),canRecalculate};
+ const years=[...new Set(companies.flatMap(company=>company.years))].sort((a,b)=>b-a);return {companies:[...companies],employees,years,canRecalculate};
  });}
 /** The preview computes in one read-only snapshot with no tenant-wide lock: everything it reads is committed
  * whole by its writers (a history import or revert, a correction employee), so a snapshot sees each of them all or

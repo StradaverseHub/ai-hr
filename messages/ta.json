@@ -38397,7 +38397,40 @@
       "recalculated": "மறுகணக்கிடப்பட்டது",
       "kept_as_processed": "செயலாக்கியபடியே வைக்கப்பட்டது"
     },
-    "keptMonthWarning": "{month}: இந்த மாதத்திற்கான ஊதிய உருப்படி விவரங்கள் சேமிக்கப்படவில்லை, எனவே இதை மறுகணக்கிட முடியவில்லை. சேமிக்கப்பட்ட தொகைகள் செயலாக்கியபடியே வைக்கப்பட்டன: வரிக்குட்பட்ட வருமானம் {taxable}, வரிவிலக்கு வருமானம் {exempt}. மற்ற அனைத்து மாதங்களும் மறுகணக்கிடப்பட்டன."
+    "keptMonthWarning": "{month}: இந்த மாதத்திற்கான ஊதிய உருப்படி விவரங்கள் சேமிக்கப்படவில்லை, எனவே இதை மறுகணக்கிட முடியவில்லை. சேமிக்கப்பட்ட தொகைகள் செயலாக்கியபடியே வைக்கப்பட்டன: வரிக்குட்பட்ட வருமானம் {taxable}, வரிவிலக்கு வருமானம் {exempt}. மற்ற அனைத்து மாதங்களும் மறுகணக்கிடப்பட்டன.",
+    "jobLog": "முன்னோட்ட மறுகணக்கீட்டுப் பதிவு",
+    "jobLogDescription": "நீங்கள் பார்க்கக்கூடிய [[legalEntity.otherLower]] தொடர்பான உங்கள் முன்னோட்டங்களும் மறுகணக்கீடுகளும், புதியவை முதலில். ஒரு பணியின் பணியாளர்களைப் பார்க்க அதைத் திறக்கவும்; திறப்பது அதை மீண்டும் இயக்காது.",
+    "noJobs": "இன்னும் முன்னோட்டங்கள் அல்லது மறுகணக்கீடுகள் இல்லை.",
+    "jobLogPagination": "முன்னோட்ட மறுகணக்கீட்டுப் பதிவின் பக்கங்கள்",
+    "jobReference": "பணிக் குறிப்பு {reference}",
+    "jobType": "பணி",
+    "jobPhases": {
+      "preview": "முன்னோட்டம்",
+      "confirmation": "மறுகணக்கீடு"
+    },
+    "jobStates": {
+      "pending": "காத்திருக்கிறது",
+      "processing": "செயலாக்கத்தில்",
+      "completed": "முடிந்தது",
+      "completed_with_errors": "பிழைகளுடன் முடிந்தது",
+      "failed": "தோல்வியடைந்தது"
+    },
+    "companies": "[[legalEntity.other]]",
+    "scope": "வரம்பு",
+    "scopeSelected": "{count, plural, one {# பணியாளர் தேர்ந்தெடுக்கப்பட்டார்} other {# பணியாளர்கள் தேர்ந்தெடுக்கப்பட்டனர்}}",
+    "jobProgressFor": "{reference} முன்னேற்றம்",
+    "jobCounts": "{done} முடிந்தது · {failed} தோல்வி · {attention} கவனம் தேவை",
+    "openJob": "திற",
+    "reviewAndConfirm": "பார்த்து உறுதிப்படுத்து",
+    "confirmUntil": "{time} MYT வரை உறுதிப்படுத்தலாம்",
+    "previewExpired": "முன்னோட்டம் காலாவதியானது: உறுதிப்படுத்த புதுப்பிக்கவும்",
+    "previewConfirmed": "உறுதிப்படுத்தப்பட்டது",
+    "companyCount": "{count, plural, one {# [[legalEntity.oneLower]]} other {# [[legalEntity.otherLower]]}}",
+    "selectedCompanies": "தேர்ந்தெடுக்கப்பட்ட [[legalEntity.otherLower]]",
+    "removeCompany": "{company} ஐத் தேர்விலிருந்து நீக்கு",
+    "moreCompanies": "+{count} மேலும்",
+    "noSearchResultsAnyCompany": "நீங்கள் மறுகணக்கிடக்கூடிய [[legalEntity.otherLower]] எதிலும் பொருந்தும் பணியாளர்கள் இல்லை.",
+    "refreshUnavailable": "இந்த முன்னோட்டத்தை இனி புதுப்பிக்க முடியாது. [[legalEntity.otherLower]], ஆண்டு மற்றும் பணியாளர்களை மீண்டும் தேர்ந்தெடுக்கவும்."
   },
   "entra": {
     "title": "Microsoft Entra ID",
