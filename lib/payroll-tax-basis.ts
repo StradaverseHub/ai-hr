@@ -158,8 +158,8 @@ export type TaxBasisHistoryRow={
  outdatedCount:number;
  /** Unfinished, not worker-owned and without progress for 5 minutes: review it from a batch's detail page. */
  interrupted:boolean;
- /** Board 2431c098 — months kept as processed in this run's confirmed employees, as recorded when each batch finished
- * (0 for batches finished before it was recorded). */
+ /** Board 2431c098 — months kept as processed in this run's confirmed employees, as recorded when each batch finished;
+ * present only when there is at least one (absent for batches finished before it was recorded). */
  keptMonthCount?:number;
  /** The saved employee-group batches behind this row, oldest first; each has its own detail page. Empty when queued. */
  batches:{id:string;reference:string}[];

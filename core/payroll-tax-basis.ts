@@ -867,7 +867,7 @@ export async function listTaxBasisHistory(ctx:SessionContext,options:{cursor?:Ta
     id:row.key,kind:'batch' as const,reference:'TAX-'+row.batchIds[0].toUpperCase(),companyId:row.companyId,companyName:row.companyName??'',
     year:row.year,upToMonth:row.upToMonth,status,createdAt:row.startedAt,completedAt:finished?row.finalAt:null,actorName:row.actorName,
     employeeCount:row.employeeCount,processedCount:row.completed+row.failed+row.outdated,completedCount:row.completed,failedCount:row.failed,outdatedCount:row.outdated,
-    notIncludedCount:row.notIncluded,interrupted:row.interrupted===true,keptMonthCount:row.keptMonths,batches:row.batchIds.map(id=>({id,reference:'TAX-'+id.toUpperCase()})),
+    notIncludedCount:row.notIncluded,interrupted:row.interrupted===true,...(row.keptMonths>0?{keptMonthCount:row.keptMonths}:{}),batches:row.batchIds.map(id=>({id,reference:'TAX-'+id.toUpperCase()})),
    };
   });
   const last=visible.at(-1);
