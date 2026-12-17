@@ -79,8 +79,22 @@ export const OT_LEG_KINDS: readonly OtLegKind[] = [
  *  null for a bare keyed quantity (`qty_rate`), so the renderer prints the count with no unit word. */
 export type PayItemRateDetail = { qty: number; rate: number; unit: 'hours' | 'days' | null };
 
-/** A pay item as a renderer needs it: its own code, its own description, and what it contributed. */
-export type PayItemInputQuantity = { qty: number; unit: 'hours' | 'days' | 'qty' | 'units' | 'amount' | null };
+/** A pay item as a renderer needs it: its own code, its own description, and what it contributed.
+ *  0f4f9b77 — a keyed Minutes quantity is carried as minutes, exactly as keyed; it is never read as hours. */
+export type PayItemInputQuantity = { qty: number; unit: 'hours' | 'days' | 'qty' | 'units' | 'amount' | 'minutes' | null };
+
+/** The payslip word printed after a line's quantity ("10 hours", "2 days", "90 minutes"), as the label key every
+ *  renderer resolves from its own catalogue (`me.payslip.*` on screen, PayslipPdfLabels in the document). Null for a
+ *  bare count (Qty, Units, a `qty_rate` detail), which is printed with no unit word, exactly as before. One mapping, so
+ *  the payslip screen, the History panel and the PDF cannot name a quantity differently. */
+export type PayItemQuantityUnitWord = 'hourUnit' | 'hoursUnit' | 'dayUnit' | 'daysUnit' | 'minuteUnit' | 'minutesUnit';
+export function payItemQuantityUnitWord(q: { qty: number; unit: string | null }): PayItemQuantityUnitWord | null {
+  const one = q.qty === 1;
+  if (q.unit === 'hours') return one ? 'hourUnit' : 'hoursUnit';
+  if (q.unit === 'days') return one ? 'dayUnit' : 'daysUnit';
+  if (q.unit === 'minutes') return one ? 'minuteUnit' : 'minutesUnit';
+  return null;
+}
 
 export type NamedPayItemLine = {
   inputQuantity?: PayItemInputQuantity;
@@ -454,6 +468,6 @@ export function payslipOvertimeLines(lines: StoredComponentLine[], statutory: un
 function storedInputQuantity(line: StoredComponentLine, amount: number): PayItemInputQuantity | null {
   const input = line.inputQuantity;
   if (!input || !Number.isFinite(Number(input.qty)) || Number(input.qty) < 0 || round2(n(line.amount)) !== amount) return null;
-  if (input.unit != null && !['hours','days','qty','units','amount'].includes(String(input.unit))) return null;
+  if (input.unit != null && !['hours','days','qty','units','amount','minutes'].includes(String(input.unit))) return null;
   return {qty: Number(input.qty), unit: input.unit == null ? null : input.unit as PayItemInputQuantity['unit']};
 }

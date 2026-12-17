@@ -5877,6 +5877,8 @@
       "employerBorneNote": "These are your statutory contributions, funded by your employer. They are still reported in full to the authorities, and they have NOT been deducted from your pay — which is why they read RM 0.00 under Deductions above.",
       "hourUnit": "hour",
       "hoursUnit": "hours",
+      "minuteUnit": "minute",
+      "minutesUnit": "minutes",
       "otLegWorkday": "Overtime — normal working day",
       "otLegRestDay": "Overtime — rest day",
       "otLegRestDayExcess": "Overtime — rest day, beyond normal hours",
@@ -7168,6 +7170,7 @@
       "reprocessPayItemQuantity_days": ", {qty} days",
       "reprocessPayItemQuantity_qty": ", quantity {qty}",
       "reprocessPayItemQuantity_units": ", {qty} units",
+      "reprocessPayItemQuantity_minutes": ", {qty} minutes",
       "reprocessOpenPayItem": "Open Pay Item",
       "reprocessOpenTransactions": "Open transactions",
       "reprocessOutcomeRecordedAt": "Recorded at {at}",
@@ -8264,7 +8267,8 @@
           "qty": "Qty",
           "hours": "Hours",
           "days": "Days",
-          "units": "Units"
+          "units": "Units",
+          "minutes": "Minutes"
         },
         "cycle": {
           "regular": "Regular",
@@ -8453,7 +8457,8 @@
         "derivedAmountLabel": "Calculated amount",
         "quantityLabel": {
           "hours": "Hours",
-          "days": "Days"
+          "days": "Days",
+          "minutes": "Minutes"
         },
         "derivedAmountHint": {
           "hours": "This pay item calculates its own amount. Enter the hours and the amount is worked out from the item’s formula — it is not typed in.",
@@ -10208,12 +10213,12 @@
         "inputTypeRequired": "Enter an Input Type.",
         "dailyInputTypeMismatch": "Use {value} for this pay item.",
         "inputTypeInvalid": "Input Type must match a supported manual-entry unit and the pay item rule.",
-        "formulaInputTypeRequired": "Row {row}: choose an Input Type for {code} — amount, or qty, hours, days or units",
+        "formulaInputTypeRequired": "Row {row}: choose an Input Type for {code} — amount, or qty, hours, days, units or minutes",
         "inputTypeNotAccepted": "Row {row}: {code} does not take {value} as its Input Type",
         "amountAndQuantity": "Row {row}: fill in either Amount or Quantity for {code}, not both",
         "formulaQuantityRequired": "Row {row}: enter the Quantity for {code} — its formula works the amount out from it",
-        "duplicateInRunTyped": "The pay run already has {code} as {type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} other {{type}}} {value} for this employee (pays MYR {pays}) — it is already there",
-        "duplicateInFileTyped": "Row {row} of this file already has {code} as {type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} other {{type}}} {value} for this employee",
+        "duplicateInRunTyped": "The pay run already has {code} as {type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} minutes {Minutes} other {{type}}} {value} for this employee (pays MYR {pays}) — it is already there",
+        "duplicateInFileTyped": "Row {row} of this file already has {code} as {type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} minutes {Minutes} other {{type}}} {value} for this employee",
         "legacyFormulaImport": "An earlier import saved {code} {value} as Qty (pays MYR {pays}). Correct that transaction first, so the employee is not paid twice.",
         "legacyFormulaImportUnpriced": "An earlier import saved {code} {value} as Qty. Correct that transaction first, so the employee is not paid twice.",
         "dailyAmountUseMonthly": "Day by Day takes {value} for this pay item. To import an amount, use Lump Sum.",
@@ -10221,7 +10226,7 @@
         "cycleAmbiguous": "Pay Cycle is missing or ambiguous for this employee [[legalEntity.oneLower]]. Choose its exact configured cycle code or name.",
         "runAmbiguous": "More than one writable run matches this cycle and month. Resolve the run ambiguity before importing.",
         "previewChanged": "The pay item or calculated amount changed after preview. Validate a new import before confirming.",
-        "duplicateInRunDated": "The pay run already has {code} as {type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} other {{type}}} {value} for this employee on {date}: every field matches a saved transaction",
+        "duplicateInRunDated": "The pay run already has {code} as {type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} minutes {Minutes} other {{type}}} {value} for this employee on {date}: every field matches a saved transaction",
         "duplicateInFileDated": "Exact duplicate of row {row} of this file: every field matches, including the Effective Date",
         "dailyRateNotDaily": "{employee} is not paid by the day on {date} — this pay item uses the employee's own daily rate",
         "dailyRateMissing": "{employee} has no daily rate saved for {date}",
@@ -10231,7 +10236,7 @@
         "runAlreadyProcessed": "The {period} pay run has already produced payslips. This row will be added and the run marked for reprocessing — it is not paid until you reprocess it.",
         "bonusRunExists": "This month has a bonus run, and {code} is going to the salary run. Put “bonus” in the Payroll Cycle column to send it to the bonus run instead.",
         "employeeNameMismatch": "The supplied Employee Name differs from the employee identified by Employee ID. Employee ID will be used.",
-        "sameValueOtherDate": "{code} as {type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} other {{type}}} {value} is already saved for this employee on {date} in this run. Check this file has not been imported before."
+        "sameValueOtherDate": "{code} as {type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} minutes {Minutes} other {{type}}} {value} is already saved for this employee on {date} in this run. Check this file has not been imported before."
       }
     },
     "borang8a": {
@@ -11673,7 +11678,7 @@
       "revertUnavailable": "This batch has no completed imported records to reverse.",
       "importRowsChanged": "An imported record changed or was removed. Nothing was reversed.",
       "confirmProcessedRevert": "Confirm that processed payroll will need recalculation before reversing this batch.",
-      "instructions": "Fill in the first worksheet only. Keep the column headings unchanged. Month with Year uses YYYY-MM; Effective Date uses YYYY-MM-DD and is independent of the processing month. Employee ID and Pay Item use the codes in the reference sheets. Pay Cycle accepts an active configured cycle code or exact name from the employee [[legalEntity.oneLower]]; leave blank only when there is exactly one valid cycle. Employee Name is optional. Input Type accepts amount, qty, hours, days or units and must match the pay item rule. Formula-owned amounts are calculated by the system. For an employee paid by the day, a row with Input Type days on a pay item with no calculation of its own is priced at the daily rate in their profile (the rate in force on the last day of the Month with Year), and any Amount typed on that row is replaced. For a Lump Sum, enter one row for the month. For day-by-day entry, enter one row per date with its own Effective Date; each row is saved as a separate transaction and is never combined with another. A row is an exact duplicate only when Employee ID, Month with Year, Pay Cycle, Pay Item, Effective Date, Input Type, Quantity and Amount all match. Existing payroll controls apply.",
+      "instructions": "Fill in the first worksheet only. Keep the column headings unchanged. Month with Year uses YYYY-MM; Effective Date uses YYYY-MM-DD and is independent of the processing month. Employee ID and Pay Item use the codes in the reference sheets. Pay Cycle accepts an active configured cycle code or exact name from the employee [[legalEntity.oneLower]]; leave blank only when there is exactly one valid cycle. Employee Name is optional. Input Type accepts amount, qty, hours, days, units or minutes and must match the pay item rule. Formula-owned amounts are calculated by the system. For an employee paid by the day, a row with Input Type days on a pay item with no calculation of its own is priced at the daily rate in their profile (the rate in force on the last day of the Month with Year), and any Amount typed on that row is replaced. For a Lump Sum, enter one row for the month. For day-by-day entry, enter one row per date with its own Effective Date; each row is saved as a separate transaction and is never combined with another. A row is an exact duplicate only when Employee ID, Month with Year, Pay Cycle, Pay Item, Effective Date, Input Type, Quantity and Amount all match. Existing payroll controls apply.",
       "downloadErrors": "Download row errors",
       "older": "Older imports",
       "audit": "Import and reversal history",
@@ -11685,7 +11690,7 @@
         "stopped": "Import stopped"
       },
       "inputType": "Input type",
-      "inputTypeName": "{type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} other {{type}}}",
+      "inputTypeName": "{type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} minutes {Minutes} other {{type}}}",
       "willPay": "Will pay",
       "willPayAmount": "MYR {amount}",
       "methodAmountNote": "Amount used as typed; the formula is not used",

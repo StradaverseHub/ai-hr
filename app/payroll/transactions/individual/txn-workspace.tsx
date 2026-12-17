@@ -12,6 +12,7 @@ import { formatMoney } from '@/lib/money';
 import { formatDate } from '@/lib/utils';
 import { isTransactionEffectiveDate } from '@/lib/transaction-effective-date';
 import { payFormulaInputIsKeyedQuantity } from '@/lib/pay-formula-input';
+import { TXN_UNITS } from '@/lib/payroll-transaction-units';
 import {
   createIndividualTxnAction,
   createIndividualTxnDayGridAction,
@@ -82,9 +83,10 @@ const isPeriod = (v: string) => /^\d{4}-\d{2}$/.test(v);
 const KINDS = ['earning', 'deduction', 'overtime', 'unpaid', 'leave'] as const;
 type TxnKind = (typeof KINDS)[number];
 
-/** Client-side mirror of TXN_UNITS — the request's "Input Type (Value, Days, Hours, Minutes)". The ledger
- *  has no minutes unit, so the five it does have are offered rather than four it does not. */
-const UNITS = ['amount', 'qty', 'hours', 'days', 'units'] as const;
+/** The Input Types the ledger records (TXN_UNITS, lib/payroll-transaction-units.ts, dependency-free so this client
+ *  component reads the owner itself). 0f4f9b77 — Minutes is the last of them and is offered only on a pay item that
+ *  takes it (TxnPayItem.minutesAllowed); the other five are offered exactly as before. */
+const UNITS = TXN_UNITS;
 
 /** Map a Payroll Item Master kind onto one of the ledger kinds. 'allowance' ⇒ earning, 'deduction' ⇒
  *  deduction (the two payable one-off classes). */
@@ -119,6 +121,8 @@ type ItemOption = {
   employeeDailyRate?: boolean;
   /** 7fbcc1e0 (plan revision 2) — see TxnPayItem.profileDailyRate. */
   profileDailyRate?: boolean;
+  /** 0f4f9b77 — see TxnPayItem.minutesAllowed. */
+  minutesAllowed?: boolean;
 };
 const componentIdOf = (value: string): string | null => (value.startsWith('c:') ? value.slice(2) : null);
 /** aac17dd0 — may the single form take a typed Amount on this item? A Formula Builder item always could. */
@@ -210,6 +214,11 @@ export type TxnPayItem = {
    *  rate. Tells the screen to ask whether the picked employee is paid by the day; the server decides the figure.
    *  Optional so callers that predate it read as "no". */
   profileDailyRate?: boolean;
+  /** 0f4f9b77 — may a one-off on this item be keyed in Minutes (payRuleAcceptsMinutes, on the server)? True for a Pay
+   *  Formula Builder item (the minutes are its formula's Input, as keyed) and an item whose amount is typed (the minutes
+   *  are kept as the record); false for an item priced per hour, per day or by its own formula, which keeps its unit.
+   *  Optional so callers that predate it read as "no". */
+  minutesAllowed?: boolean;
 };
 
 export type TxnCompany = { id: string; name: string; currency: string | null };
@@ -380,6 +389,7 @@ export function TxnWorkspace({
         readsCalendarDays: c.readsCalendarDays === true,
         employeeDailyRate: c.employeeDailyRate === true,
         profileDailyRate: c.profileDailyRate === true,
+        minutesAllowed: c.minutesAllowed === true,
       }));
     return master;
   }, [payItems, itemCompanyId]);
@@ -387,7 +397,8 @@ export function TxnWorkspace({
     // Existing componentless ledger rows can still be edited with their original kind.
     const legacy = KINDS.map((kind): ItemOption => ({
       value: `k:${kind}`, label: t(`kindLabel.${kind}`), kind, fromMaster: false,
-      derives: false, inputUnit: null, variesByDay: true, readsCalendarDays: false,
+      // 0f4f9b77 — a componentless row's amount is typed, so it may record Minutes like any other typed item.
+      derives: false, inputUnit: null, variesByDay: true, readsCalendarDays: false, minutesAllowed: true,
     }));
     return new Map([...itemOptions, ...legacy].map(option => [option.value, option]));
   }, [itemOptions, t]);
@@ -1202,7 +1213,8 @@ export function TxnWorkspace({
     if (o?.formulaBuilder) return 'qty';
     // aac17dd0 — an inline formula item opens on its own quantity (or None); Amount is the operator's explicit choice.
     if (o?.amountEntryAllowed) return o.inputUnit ?? '';
-    return o?.inputUnit ?? current;
+    // 0f4f9b77 — Minutes carried over from the previous item is dropped when the new item does not take it.
+    return o?.inputUnit ?? (current === 'minutes' && o?.minutesAllowed !== true ? '' : current);
   };
 
   const blankForm = (period: string): FormState => ({
@@ -2250,7 +2262,8 @@ export function TxnWorkspace({
                       ) : (
                         <>
                           {!formulaBuilder&&<option value="">{t('inputTypeNone')}</option>}
-                          {UNITS.map((u) => (
+                          {/* 0f4f9b77 — Minutes only where the item takes it; never on an item priced per hour or per day. */}
+                          {UNITS.filter((u) => u !== 'minutes' || pickedItem?.minutesAllowed === true).map((u) => (
                             <option key={u} value={u}>
                               {t(`unitLabel.${u}`)}
                             </option>
@@ -2259,7 +2272,8 @@ export function TxnWorkspace({
                       )}
                     </select>
                   </Field>
-                  {form.unit!=='amount'&&<Field label={requiredUnit ? t(`quantityLabel.${requiredUnit}` as never) : t('quantity')}>
+                  {/* 0f4f9b77 — a Minutes entry's box says Minutes, so the operator keys minutes, not hours. */}
+                  {form.unit!=='amount'&&<Field label={requiredUnit ? t(`quantityLabel.${requiredUnit}` as never) : form.unit === 'minutes' ? t('quantityLabel.minutes') : t('quantity')}>
                     <input
                       type="number"
                       step="0.01"

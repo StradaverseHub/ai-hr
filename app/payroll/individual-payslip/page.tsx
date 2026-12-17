@@ -198,7 +198,7 @@ import { SourceTxnBlock, SourceTxnLink } from '../transaction-view/source-txn-bl
 // own code and description, never the category it was classified into.
 // 417d4937 — and the read-time repair for RECORD lines, whose stored name was a free-text remark until
 // r196 and stays wrong on every run calculated before that deploy unless the screen reads the catalogue.
-import { earningRowShown, recordLineIdentity } from '@/core/payslip-earning-lines';
+import { earningRowShown, payItemQuantityUnitWord, recordLineIdentity } from '@/core/payslip-earning-lines';
 
 /** One cookie per screen — each collapses independently (the convention f3ae3245 set for Fixed). */
 export const PAYSLIP_PANEL_COOKIE = 'payslip_panel';
@@ -489,7 +489,9 @@ export default async function IndividualPayslipPage({
   const b = row ? deriveHistoryBreakdown(row, sourceTxns) : null;
   const quantityFor = (line:{ detail?: {qty:number;unit:string|null}|null; inputQuantity?: {qty:number;unit:string|null} }) => {
     const q=line.detail ?? line.inputQuantity;
-    return q ? `${q.qty}${q.unit==='hours'?' '+tSlip(q.qty===1?'hourUnit':'hoursUnit'):q.unit==='days'?' '+tSlip(q.qty===1?'dayUnit':'daysUnit'):''}` : '—';
+    // 0f4f9b77 — the same unit words as the History panel and the PDF, Minutes included (payItemQuantityUnitWord).
+    const word=q?payItemQuantityUnitWord(q):null;
+    return q ? `${q.qty}${word?' '+tSlip(word):''}` : '—';
   };
   const otLegLabels = {workday:'otLegWorkday',rest_day:'otLegRestDay',rest_day_excess:'otLegRestDayExcess',holiday:'otLegHoliday',holiday_excess:'otLegHolidayExcess'} as const;
   const eb = row ? payslipEmployerBorne(row.statutory) : null;
