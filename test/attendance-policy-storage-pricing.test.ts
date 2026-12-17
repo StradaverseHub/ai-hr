@@ -45,7 +45,7 @@ const hrDay=createPinnedHrDay(),day=hrDay.day;
 
 beforeAll(migrateTestDb);afterAll(closeAll);
 afterEach(()=>hrDay.release());
-beforeEach(async()=>{hrDay.pin();await resetDb();b=await seedBase();await setModule(b.tenantId,'attendance','active');ctx=adminCtx(b);});
+beforeEach(async()=>{await hrDay.pin();await resetDb();b=await seedBase();await setModule(b.tenantId,'attendance','active');ctx=adminCtx(b);},hrDay.hookTimeoutMs);
 const {capturedClock,fixture,header,part}=createAttendancePolicyStorageFixtures({get b(){return b;},get ctx(){return ctx;},day});
 
 type Fixture=Awaited<ReturnType<typeof fixture>>;
