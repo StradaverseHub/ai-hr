@@ -6,9 +6,9 @@
  * round started again at 250 and 32 every time. Production prices one row in about 0.54 s (about 25 statements).
  *
  * Pins: with formula pricing slowed to a production-like 250 ms a row, every worker round stays bounded, each row is
- * priced three times in total (the re-check, the writer's locked re-price and the insert's own pricing), every write
- * transaction stays near the ceiling, and every row lands with its formula figure. A file mixing Amount and Hours rows
- * imports whole.
+ * priced twice in total (the re-check and the insert's own locked pricing, whose stored amount must equal the reviewed
+ * preview), every write transaction stays near the ceiling, and every row lands with its formula figure. A file mixing
+ * Amount and Hours rows imports whole. A row whose locked pricing differs from the preview is refused alone.
  *
  * Fictional data only. EXPECTED FIGURES ARE HAND-COMPUTED LITERALS: the saved formula is `{#Input} * 25`, so h hours
  * pay h × 25.00.
@@ -25,16 +25,18 @@ import { seedPayComponentCatalog, upsertPayComponent, type PayComponentInput } f
 import type { PayRule } from '../core/pay-rule';
 import { savePayFormula } from '../core/pay-formula';
 import { queueIndividualImportConfirmation, readIndividualImportJob, submitIndividualImportJob } from '../core/individual-import-job';
+import { confirmIndividualImport, validateIndividualImport } from '../core/individual-txn-import';
 import { runIndividualImportTick } from '../core/individual-import-worker';
 import { INDIVIDUAL_IMPORT_HEADERS } from '../lib/payroll-txn-import-schema';
 import { INDIVIDUAL_IMPORT_STEP_CEILING_MS, INDIVIDUAL_IMPORT_TICK_MS } from '../lib/individual-import-job';
 import { buildXlsx } from '../lib/spreadsheet';
+import { toCsv } from '../lib/csv';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, setSetting, type Base } from './harness';
 
 /** The entry pricing owner, counted and slowed to production's cost while a test asks for it. It is replaced at the module
  *  that defines it, not at the packs/payroll/service barrel that the import code imports it through: a barrel mock counted
  *  no call at all on CI (focused run 50012182382), while this one counted every row the re-check and the writer priced. */
-const pricing = vi.hoisted(() => ({ delayMs: 0, calls: 0 }));
+const pricing = vi.hoisted(() => ({ delayMs: 0, calls: 0, skewAfter: null as number | null }));
 vi.mock('../packs/payroll/individual-calculation', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../packs/payroll/individual-calculation')>();
   return {
@@ -42,7 +44,9 @@ vi.mock('../packs/payroll/individual-calculation', async (importOriginal) => {
     priceIndividualTxnInputTx: async (...args: Parameters<typeof actual.priceIndividualTxnInputTx>) => {
       pricing.calls++;
       if (pricing.delayMs) await new Promise((resolve) => setTimeout(resolve, pricing.delayMs));
-      return actual.priceIndividualTxnInputTx(...args);
+      const priced = await actual.priceIndividualTxnInputTx(...args);
+      // A formula saved between the re-check and the write's locks: every pricing after `skewAfter` pays one sen more.
+      return pricing.skewAfter != null && pricing.calls > pricing.skewAfter ? { ...priced, amount: priced.amount + 0.01 } : priced;
     },
   };
 });
@@ -58,7 +62,7 @@ const scopeIds = () => [base.companyId];
 beforeAll(migrateTestDb);
 afterAll(closeAll);
 beforeEach(async () => {
-  pricing.delayMs = 0; pricing.calls = 0;
+  pricing.delayMs = 0; pricing.calls = 0; pricing.skewAfter = null;
   await resetDb(); base = await seedBase();
   await setModule(base.tenantId, 'typed_pay_components', 'active'); await setSetting(base.tenantId, 'payroll.individual_txn_pay_enabled', true);
   ctx = await entitledCtx(base);
@@ -117,14 +121,15 @@ async function importAtProductionPace(rows: string[][]) {
 }
 
 describe('Individual import of Hours rows on a formula Pay Item, at production pricing cost', () => {
-  it('writes every row in bounded rounds, pricing each row three times in all', async () => {
+  it('writes every row in bounded rounds, pricing each row twice in all', async () => {
     const rows = Array.from({ length: 24 }, (_, i) => hoursRow(i + 1, i + 1));
     const { state, priced } = await importAtProductionPace(rows);
     expect(state).toMatchObject({ state: 'completed', processed: 24, written: 24, failed_rows: 0 });
-    // Three times a row and no more: the fresh re-check, the writer's locked re-price against the preview, and the
-    // insert's own pricing (createIndividualTxnsBulkTx). Nothing is priced again by a second re-check or a rolled-back
-    // write. Before the fix each round re-priced up to 250 rows and priced whole 32-row groups it then rolled back.
-    expect(priced).toBeLessThanOrEqual(24 * 3);
+    // Twice a row and no more: the fresh re-check, and the insert's own pricing under the write's locks
+    // (createIndividualTxnsBulkTx), whose stored amount is compared with the preview. The writer no longer prices the
+    // row a third time before inserting it, and nothing is priced again by a second re-check or a rolled-back write.
+    // Before PR 562 each round re-priced up to 250 rows and priced whole 32-row groups it then rolled back.
+    expect(priced).toBeLessThanOrEqual(24 * 2);
     const saved = await ledger();
     expect(saved).toHaveLength(24);
     expect(saved.map((row) => [row.txnDate, row.quantity, row.unit, row.calculationMethod, row.amount]).sort())
@@ -135,9 +140,28 @@ describe('Individual import of Hours rows on a formula Pay Item, at production p
     const rows = Array.from({ length: 20 }, (_, i) => (i % 2 === 0 ? hoursRow(i + 1, 2) : amountRow(i + 1, '12.34')));
     const { state, priced } = await importAtProductionPace(rows);
     expect(state).toMatchObject({ state: 'completed', processed: 20, written: 20, failed_rows: 0 });
-    expect(priced).toBeLessThanOrEqual(10 * 3);
+    expect(priced).toBeLessThanOrEqual(10 * 2);
     const saved = await ledger();
     expect(saved.filter((row) => row.calculationMethod === 'formula').map((row) => row.amount)).toEqual(Array(10).fill('50.00'));
     expect(saved.filter((row) => row.calculationMethod !== 'formula').map((row) => row.amount)).toEqual(Array(10).fill('12.34'));
+  }, 120_000);
+});
+
+describe('The write keeps a Hours row only at its reviewed amount', () => {
+  it('refuses a Hours row whose locked pricing differs from the preview, and still writes the Amount row beside it', async () => {
+    const input = await validateIndividualImport(ctx, { operationId: randomUUID(), sourceName: 'fictional-skew.xlsx', method: 'monthly', scopeIds: scopeIds(),
+      csv: toCsv([[...INDIVIDUAL_IMPORT_HEADERS.monthly], hoursRow(1, 2), amountRow(2, '12.34')]) });
+    expect(input.preview.rows.map((row) => [row.rowNum, row.ok, row.amount])).toEqual([[2, true, '50.00'], [3, true, '12.34']]);
+    // The fresh re-check prices the Hours row once, unskewed, and agrees with the preview; every pricing after it (under
+    // the write's locks) pays 50.01, as if the formula were saved in between.
+    pricing.calls = 0; pricing.skewAfter = 1;
+    const saved = await confirmIndividualImport(ctx, { id: input.id, scopeIds: scopeIds() });
+    expect(pricing.calls).toBeGreaterThan(1);
+    expect(saved.written).toBe(1);
+    expect(saved.outcomes.map((o) => [o.row.rowNum, o.state, o.state === 'failed' ? o.row.reason : o.row.amount]))
+      .toEqual([[2, 'failed', 'previewChanged'], [3, 'imported', '12.34']]);
+    const rows = await ledger();
+    expect(rows.map((row) => [row.txnDate, row.amount])).toEqual([[`${PERIOD}-02`, '12.34']]);
+    expect(rows[0].calculationMethod).not.toBe('formula');
   }, 120_000);
 });
