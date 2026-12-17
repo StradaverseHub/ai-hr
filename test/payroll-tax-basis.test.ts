@@ -15,7 +15,7 @@ import {setStatutoryProfileMY} from '../localization/my/statutory';
 import {createBatch,generatePayslips} from '../core/payroll';
 import {seedPayrollCycleCatalog} from '../core/payroll-cycle';
 import {previewPayrollHistoryUpload,confirmPayrollHistoryUpload} from '../core/payroll-history-revisions';
-import {previewTaxBasisRecalculation,confirmTaxBasisRecalculation,taxBasisOptions,getTaxBasisBatch,listTaxBasisBatches,listTaxBasisHistory,continueTaxBasisBatch,recoverTaxBasisBatch} from '../core/payroll-tax-basis';
+import {previewTaxBasisRecalculation,confirmTaxBasisRecalculation,taxBasisOptions,searchCurrentTaxBasisEmployees,getTaxBasisBatch,listTaxBasisBatches,listTaxBasisHistory,continueTaxBasisBatch,recoverTaxBasisBatch} from '../core/payroll-tax-basis';
 import {requestTaxBasisGroupPreview,requestTaxBasisGroupConfirmation,readTaxBasisGroupProgress,listQueuedTaxBasisRuns,taxBasisGroupJobHandler} from '../core/payroll-tax-basis-group';
 import {taxBasisSourceRowsTx,hashTaxBasisSource,readEffectiveTaxBasesTx} from '../core/payroll-tax-basis-read';
 import {lockPayrollHistoryWriteTx} from '../core/payroll-history-lock';
@@ -268,7 +268,10 @@ describe('authorized immutable historical income tax corrections',()=>{
   const other=await createCompany(ctx,{legalName:'Fictional destination employer',country:'MY',currency:'MYR'});
   await owner.db.update(schema.employment).set({companyId:other.id}).where(eq(schema.employment.id,employee));
   const originalCompanyOnly={...ctx,grants:[{role:'hr_admin',companyId:b.companyId}]};
-  const options=await taxBasisOptions(originalCompanyOnly);expect(options.employees).toContainEqual(expect.objectContaining({id:employee,companyId:b.companyId}));
+  // 8a648e1b: Selected Employees searches instead of preloading; its history part finds the employee under the original
+  // company that paid them, never under the destination the caller may not view.
+  const found=await searchCurrentTaxBasisEmployees(originalCompanyOnly,null,'0007');expect(found).toContainEqual(expect.objectContaining({id:employee,companyId:b.companyId}));
+  expect(found.filter(line=>line.companyId===other.id)).toEqual([]);expect((await taxBasisOptions(originalCompanyOnly)).employees).toEqual([]);
   const p=await previewTaxBasisRecalculation(originalCompanyOnly,selection());expect(p.employees[0].status).toBe('ready');expect(p.employees[0].groupOpening).toBeUndefined();const batch=await confirmTaxBasisRecalculation(originalCompanyOnly,{previewId:p.previewId,previewHash:p.previewHash});expect((await getTaxBasisBatch(ctx,batch.id))?.completedCount).toBe(1);
   await expect(previewTaxBasisRecalculation(originalCompanyOnly,{...selection(),companyId:other.id,employmentIds:null})).rejects.toThrow(/access|unavailable/);
   const destination=await previewTaxBasisRecalculation(ctx,{...selection(),companyId:other.id,employmentIds:null});expect(destination.employees).toEqual([]);
@@ -460,7 +463,7 @@ it('keeps import source identities and scoped subject pages stable while a repla
   const request=await requestPayrollHistoryConfirm(ctx,{attemptId:draft.attemptId,previewHash:draft.plan.previewHash,confirmReplacement:true,acknowledgeWarnings:true});if(!('jobId' in request))throw new Error('Expected staged history job');
   let staged=false;
   for(let tick=0;tick<50;tick++){await runBulkJobTick(owner.client,{handlers:[payrollHistoryJobHandler]});const [count]=await owner.client<{n:number}[]>`select count(*)::int as n from app.payroll_history_staged_row where stage_id=${request.jobId}::uuid and relation='payroll_history_import_revision'`;if(count.n){staged=true;break;}}
-  expect(staged).toBe(true);expect(await source(ctx)).toEqual(before);expect(await source(self)).toEqual(before);expect((await taxBasisOptions(ctx)).employees.map(person=>person.id)).toEqual([employee]);
+  expect(staged).toBe(true);expect(await source(ctx)).toEqual(before);expect(await source(self)).toEqual(before);expect((await searchCurrentTaxBasisEmployees(ctx,null,'0007')).map(person=>person.id)).toEqual([employee]);
   let completed=false;
   for(let tick=0;tick<100;tick++){await runBulkJobTick(owner.client,{handlers:[payrollHistoryJobHandler]});const [job]=await owner.client<{state:string}[]>`select state from bulk_job where id=${request.jobId}::uuid`;if(job.state==='completed'){completed=true;break;}if(job.state==='failed')throw new Error('History stage failed');}
   expect(completed).toBe(true);expect(await source(ctx)).toEqual([]);expect(await source(self)).toEqual([]);

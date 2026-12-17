@@ -213,3 +213,56 @@ balances changed" on every attempt. Nothing was saved by those attempts.
 Unchanged: the LHDN formula, the group opening rules (`core/payroll-group-tax-opening.ts`), the TP3 replacement rule,
 correction authority per original employer (revisions only for the selected company), per-company EA/CP8A, and the
 semantics of ADR-0009, ADR-0010 and ADR-0014.
+
+## Amendment, 17 December 2026: a month without Pay Item lines (board 2431c098)
+
+Status: plan revision 1 of board item 2431c098 approved by the reporter; implementation candidate. PCB review outcome:
+pending. This is a statutory Malaysian PCB calculation change and needs a review by someone who knows Malaysian PCB before
+release. No review result is recorded here.
+
+Before: the country pack refused any month whose list of original Pay Item lines was empty ("original Pay Item lines are
+unavailable"), and the whole employee was held, so no month of the year was recalculated. The evidence rule above
+("missing values are not treated as zero") stays. This amendment adds one rule for Recalculate Income Tax (the preview and
+its confirmation only; `keepUnitemised` in the replay input):
+
+1. Zero month. A month with no Pay Item lines whose saved gross pay is 0.00 AND whose saved other deductions are 0.00 is
+   replayed as an ordinary month with no lines: every figure is 0.00, and its relief, noncash ownership and reconciliation
+   checks still apply. It is a verified zero, not an assumption, and carries no warning. Its revision records
+   `provenance: 'zero_month'` (an additive key outside the comparison, so an unchanged month writes no new revision).
+2. Kept as processed. A month with no Pay Item lines that paid something keeps its saved tax basis unchanged. The saved
+   basis is, in this order: the month's current Income Tax Correction; else, for imported history, its accepted import
+   projection (state ready, bound to the saved cash base); else, for a native payslip, the processing stamps live
+   payroll's year to date already reads for it: `bases.pcb` (cash base = `bases.pcb` less the month's cumulative taxable
+   benefits, board d9ded29c), `exemptionUsed` (processing stamps it only when a code was used, so an absent key means none
+   used), `lp` (absent reads 0, as the year-to-date fold reads it) and `pcbNonCash`. The month's taxable income is that
+   cash base plus the benefits it owns and its exempt income is its saved PCB_ exemption usage: the same figures the
+   screen already shows as the month's earlier figure, so its difference is 0.00. Its saved exemption usage (PCB_ and LP_)
+   is added to the year's running exemption ledger exactly as saved, with no cap applied again, and its benefit ownership
+   continues the noncash accumulation, so the later months' annual limits see what was actually used. The other months are
+   recalculated as before. No correction is written for a kept month: its payslip, PCB paid, issued payslips and effective
+   tax basis are unchanged, and later payroll keeps reading it as processed. The employee is confirmable and shows
+   "Completed with warning". The confirmation records each kept month (month, taxable and exempt figures used, and where
+   they came from) in the employee's completed event and in the `payroll.tax-basis.corrected` event payload
+   (`keptAsProcessed`), with the confirming user and time. Recalculation history shows them: the recalculation's detail
+   page lists each kept month (employee, month, "Kept as processed", taxable and exempt income used, who confirmed it
+   and when), read from that event, and the run's history row counts them (the count is kept on each batch's final
+   event when it finishes). Every confirmed employee gets that event, whether or not any revision is written.
+3. Still held, as before. A paid month whose saved basis is missing (for example a native payslip without a `bases.pcb`
+   stamp, or a held import projection), does not validate, or has an earlier correction that no longer applies (its
+   payslip changed after the correction) is refused with the unchanged message, and the employee stays on hold. A missing
+   value is never replaced by zero.
+
+Worked example (fictional). January to October 2026. Every month pays basic RM4,000.00 and a travel allowance RM500.00
+except September, which paid RM4,200.00 but kept no Pay Item lines; payroll processed September with `bases.pcb`
+4,200.00 and no exemption used. Today travel is set as exempt under an annual limit of RM6,000.00, and no earlier
+employer used it. Recalculated months: taxable RM4,000.00 and exempt RM500.00 each (January to October less September:
+9 × RM500.00 = RM4,500.00, within the limit). September is kept: taxable RM4,200.00, exempt RM0.00. Year to date to
+October: taxable 9 × 4,000.00 + 4,200.00 = RM40,200.00, exempt RM4,500.00. Had September been read as RM0.00, the year's
+taxable income would be RM36,000.00, RM4,200.00 lower than what was paid and reported. If September's stamps had recorded
+RM300.00 of that travel exemption, October would see RM300.00 more of the limit used.
+
+Unchanged: every other refusal (lines that do not reconcile to the saved totals, a missing or archived Pay Item, noncash
+or relief ownership, rules, openings); the import projection, the open-run replay and the review bounds still refuse a
+month without lines; the LHDN formula, rounding, PCB already paid, issued payslips, EA/CP8D rules and the semantics of
+ADR-0009, ADR-0010 and ADR-0014. When the month's Pay Item detail is restored (reprocessing the payslip, or re-importing
+the month with lines), the next recalculation recalculates it fully; nothing is locked.
