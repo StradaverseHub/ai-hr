@@ -32346,11 +32346,11 @@
       "optional": "可选",
       "remove": "删除",
       "addRow": "+ 添加行",
-      "dayHours": "一天的小时数（仅当区间使用“天”时）",
+      "dayHours": "一天的小时数（当区间使用“天”或薪资项目按天计薪时）",
       "hoursInADay": "小时",
       "dayHoursHelp": "天数 = 取整后分钟数 ÷（此小时数 × 60）。系统绝不会替您选择这个数字。",
       "moneyFromPayItem": "金额来自每个薪资项目在薪资模块中的自身设置（例如每小时或每天的费率）。本表只决定记入多少时间以及使用哪个单位。",
-      "noPayItems": "这些[[legalEntity.otherLower]]尚无按小时或按天计薪的有效加班薪资项目。请先在 薪资 > 薪资项目 中设置。",
+      "noPayItems": "这些[[legalEntity.otherLower]]尚无薪资类别为“加班”的有效薪资项目。请先在 薪资 > 薪资项目 中设置。",
       "problems": {
         "rowsRequired": "请至少添加一个区间。",
         "whole": "从、至和取整到必须是整数分钟。",
@@ -32361,7 +32361,7 @@
         "roundTo": "对需要取整的区间，请输入大于 0 分钟的取整值。",
         "unit": "请为每个区间选择换算单位。",
         "earningItem": "请为每个区间选择薪资项目。",
-        "dayHours": "当区间使用“天”时，请输入一天的小时数（大于 0 且不超过 24）。",
+        "dayHours": "当区间使用“天”或记入按天计薪的薪资项目时，请输入一天的小时数（大于 0 且不超过 24）。",
         "remark": "备注最多 500 个字符。"
       },
       "custom": "这些已保存的设置使用了表格无法显示的选项（例如公式、固定金额、时段或上限）。它们按保存时原样保留，并以只读方式显示。",
@@ -32381,7 +32381,21 @@
         "payItem": "薪资项目",
         "nothingPosted": "不记入",
         "unavailablePayItem": "已保存的薪资项目（已不再提供）",
-        "noPayItem": "未选择薪资项目"
+        "noPayItem": "未选择薪资项目",
+        "postedAs": "记入薪资项目的单位"
+      },
+      "payItemOption": "{item}（{pricing}）",
+      "pricedBy": {
+        "hours": "按小时",
+        "days": "按天",
+        "none": "未设置费率"
+      },
+      "notOvertimeCategory": "{item}（不属于加班类别）",
+      "rowNotice": {
+        "noRate": "{item} 没有按小时或按天的费率，因此薪资无法计算此加班。请在 薪资 > 薪资项目 中设置其费率，或选择其他薪资项目。",
+        "convertToHours": "以小时记入 {item}：1 天 = {hours} 小时。",
+        "convertToDays": "以天记入 {item}：{hours} 小时 = 1 天。",
+        "convertNeedsDayHours": "以{unit}记入 {item}，按一天的小时数换算。请在下方输入。"
       }
     },
     "eligibilityStep": {

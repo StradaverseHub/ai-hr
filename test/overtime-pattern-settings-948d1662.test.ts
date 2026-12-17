@@ -195,14 +195,13 @@ describe('editor checks, posted table and the posting preview (board 948d1662)',
 
 describe('which Pay Items can receive a range (board 948d1662)',()=>{
  const item=(patch:Partial<OvertimePayItemFacts>={}):OvertimePayItemFacts=>({kind:'allowance',isNonPayable:false,archivedAt:null,pendingInputKind:null,rule:{kind:'per_hour',rate:12},appliedCompanyIds:null,...patch});
- it('offers active payable earnings priced by hours or by days, for every company of the pattern',()=>{
+ it('accepts active payable earnings priced by hours or by days, for every company of the pattern (b6acf424: whatever the range unit)',()=>{
   expect(overtimePayItemQuantityUnit(item())).toBe('hours');
   expect(overtimePayItemQuantityUnit(item({rule:{kind:'per_day',rate:90}}))).toBe('days');
-  expect(overtimePayItemFits(item(),'minutes',[uuid(10)])).toBe(true);
-  expect(overtimePayItemFits(item(),'hours',[uuid(10)])).toBe(true);
-  expect(overtimePayItemFits(item(),'days',[uuid(10)])).toBe(false);
-  expect(overtimePayItemFits(item({appliedCompanyIds:[uuid(10)]}),'hours',[uuid(10),uuid(11)])).toBe(false);
-  expect(overtimePayItemFits(item({appliedCompanyIds:[uuid(10),uuid(11)]}),'hours',[uuid(10),uuid(11)])).toBe(true);
+  expect(overtimePayItemFits(item(),[uuid(10)])).toBe(true);
+  expect(overtimePayItemFits(item({rule:{kind:'per_day',rate:90}}),[uuid(10)])).toBe(true);
+  expect(overtimePayItemFits(item({appliedCompanyIds:[uuid(10)]}),[uuid(10),uuid(11)])).toBe(false);
+  expect(overtimePayItemFits(item({appliedCompanyIds:[uuid(10),uuid(11)]}),[uuid(10),uuid(11)])).toBe(true);
  });
  it.each([
   ['a fixed amount',item({rule:{kind:'fixed'}})],
@@ -213,6 +212,6 @@ describe('which Pay Items can receive a range (board 948d1662)',()=>{
   ['a deduction',item({kind:'deduction'})],
  ] as const)('refuses %s',(_label,value)=>{
   expect(overtimePayItemQuantityUnit(value)).toBeNull();
-  expect(overtimePayItemFits(value,'hours',[uuid(10)])).toBe(false);
+  expect(overtimePayItemFits(value,[uuid(10)])).toBe(false);
  });
 });

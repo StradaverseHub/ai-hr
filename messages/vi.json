@@ -32346,11 +32346,11 @@
       "optional": "Không bắt buộc",
       "remove": "Xóa",
       "addRow": "+ Thêm dòng",
-      "dayHours": "Số giờ trong một ngày (chỉ khi một khoảng dùng Ngày)",
+      "dayHours": "Số giờ trong một ngày (khi một khoảng dùng Ngày hoặc Khoản lương tính theo ngày)",
       "hoursInADay": "giờ",
       "dayHoursHelp": "Ngày = số phút đã làm tròn ÷ (số giờ này × 60). Hệ thống không bao giờ tự chọn con số này thay bạn.",
       "moneyFromPayItem": "Số tiền lấy từ cài đặt riêng của từng Khoản lương trong Bảng lương (ví dụ mức theo giờ hoặc theo ngày). Bảng này chỉ quyết định ghi nhận bao nhiêu thời gian và theo đơn vị nào.",
-      "noPayItems": "Chưa có Khoản lương tăng ca đang hoạt động nào trả theo giờ hoặc theo ngày áp dụng cho các [[legalEntity.otherLower]] này. Hãy thiết lập trước trong Bảng lương > Khoản lương.",
+      "noPayItems": "Chưa có Khoản lương đang hoạt động nào thuộc Nhóm bảng lương Tăng ca áp dụng cho các [[legalEntity.otherLower]] này. Hãy thiết lập trước trong Bảng lương > Khoản lương.",
       "problems": {
         "rowsRequired": "Thêm ít nhất một khoảng.",
         "whole": "Từ, Đến và Làm tròn đến là số phút nguyên.",
@@ -32361,7 +32361,7 @@
         "roundTo": "Nhập Làm tròn đến lớn hơn 0 phút cho các khoảng có làm tròn.",
         "unit": "Chọn Đơn vị quy đổi cho mọi khoảng.",
         "earningItem": "Chọn Khoản lương cho mọi khoảng.",
-        "dayHours": "Nhập số giờ trong một ngày (lớn hơn 0 và tối đa 24) khi một khoảng dùng Ngày.",
+        "dayHours": "Nhập số giờ trong một ngày (lớn hơn 0 và tối đa 24) khi một khoảng dùng Ngày hoặc ghi nhận vào Khoản lương tính theo ngày.",
         "remark": "Ghi chú tối đa 500 ký tự."
       },
       "custom": "Các cài đặt đã lưu này dùng những tùy chọn mà bảng không thể hiển thị (ví dụ công thức, số tiền cố định, khung giờ hoặc mức trần). Chúng được giữ nguyên như đã lưu và chỉ hiển thị để xem.",
@@ -32381,7 +32381,21 @@
         "payItem": "Khoản lương",
         "nothingPosted": "Không ghi nhận",
         "unavailablePayItem": "Khoản lương đã lưu (không còn được cung cấp)",
-        "noPayItem": "Chưa chọn Khoản lương"
+        "noPayItem": "Chưa chọn Khoản lương",
+        "postedAs": "Ghi nhận vào Khoản lương theo"
+      },
+      "payItemOption": "{item} ({pricing})",
+      "pricedBy": {
+        "hours": "theo giờ",
+        "days": "theo ngày",
+        "none": "chưa đặt mức"
+      },
+      "notOvertimeCategory": "{item} (không thuộc nhóm Tăng ca)",
+      "rowNotice": {
+        "noRate": "{item} không có mức theo giờ hoặc theo ngày, nên Bảng lương không thể tính khoản tăng ca này. Hãy đặt mức trong Bảng lương > Khoản lương, hoặc chọn Khoản lương khác.",
+        "convertToHours": "Ghi nhận vào {item} theo giờ: 1 ngày = {hours} giờ.",
+        "convertToDays": "Ghi nhận vào {item} theo ngày: {hours} giờ = 1 ngày.",
+        "convertNeedsDayHours": "Ghi nhận vào {item} theo {unit}, quy đổi bằng số giờ trong một ngày. Hãy nhập bên dưới."
       }
     },
     "eligibilityStep": {
