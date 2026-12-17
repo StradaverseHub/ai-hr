@@ -1,7 +1,7 @@
 # Recalculate Income Tax: Preview Recalculation Log and employee search (board 8a648e1b, PR 568), 17 December 2026
 
 Reserve `10120_payroll_tax_basis_job_log`, journal index `13520`, timestamp `1795495010120`, SQL SHA-256
-`914bf8e46eb66e05265a02255cb04ab4f931eb51f09dbd60915ba12f779d46d9`. Number allocated by the release coordinator on 17
+`4e1e8a65715aea4ea10637946d20f38a94e670fffcb0b906366e07cf084a30be`. Number allocated by the release coordinator on 17
 December 2026; the employee search was added to it on the owner's approval of the same day, before it was applied
 anywhere. Built on main `27a0d2e6de`, whose journal ends at `10000_movement_check_replace_history` (index `13400`).
 Competing reservations: `10100` (PR 559, Individual import, index `13500`) is lower and not yet on main; it and every
@@ -9,7 +9,10 @@ other lower five-digit migration that ships must reach an installation before th
 a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered
 applied hashes and every competing reservation. Applies as the restricted owner.
 
-Two functions and one index; no table, column, constraint, policy or existing grant changes, and no data is written.
+Two functions and one index; no table, column, constraint, policy or existing grant changes, and no application data
+is written. The index goes through `online_migration.index_or_defer` (2103): built inline while `bulk_job` is under
+8 MB, otherwise one `online_migration.deferred_index` row is recorded and `scripts/post-migrate-online.ts` builds it
+with CREATE INDEX CONCURRENTLY after the migration.
 Both functions are SECURITY DEFINER, STABLE, LANGUAGE sql, search path `pg_catalog, public, pg_temp`, PUBLIC revoked,
 `ai_hr_app` executes; both require a current principal, compute the caller's permitted companies once from the
 session tenant's unarchived companies through `app.payroll_tax_basis_permission` (never from a client list), page by

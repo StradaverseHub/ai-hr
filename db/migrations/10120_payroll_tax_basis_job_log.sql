@@ -32,10 +32,10 @@
 --    * returns the employment, company, Employee ID and name only.
 --    Current employees, including those with no payroll yet, are found by the application's own search under row
 --    security; it merges both.
--- 3. The log's order. Partial: only this kind's rows, so no other kind's writes pay for it (precedent 7570). CREATE
---    INDEX takes SHARE on bulk_job (job writes wait, reads continue) for the build; it is the last statement here, and
---    lock_timeout 5s bounds the wait for the lock, so a long transaction holding bulk_job makes the release fail cleanly
---    instead of queueing job writes behind it.
+-- 3. The log's order. Partial: only this kind's rows, so no other kind's writes pay for it (precedent 7570). It goes
+--    through online_migration.index_or_defer (2103), as 2132 and 7920 do: built here while bulk_job is under 8 MB,
+--    otherwise recorded and built with CREATE INDEX CONCURRENTLY by deploy's post-migration step
+--    (scripts/post-migrate-online.ts), which blocks no read or write. Until then the log reads without it.
 -- No table, column, constraint, policy or existing grant changes. Applies as the restricted owner: the functions, the
 -- index and the grants belong to the migration owner (no purpose role owns any object touched here). Neither function
 -- calls an access primitive.
@@ -144,8 +144,4 @@ REVOKE ALL ON FUNCTION app.payroll_tax_basis_subject_search(uuid[],text,text,uui
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.payroll_tax_basis_subject_search(uuid[],text,text,uuid,uuid,integer) TO ai_hr_app;
 --> statement-breakpoint
-SET LOCAL lock_timeout='5s';
---> statement-breakpoint
-CREATE INDEX bulk_job_tax_basis_log ON public.bulk_job(tenant_id,created_at DESC,id DESC) WHERE kind='payroll_tax_basis_group';
---> statement-breakpoint
-SET LOCAL lock_timeout TO DEFAULT;
+SELECT online_migration.index_or_defer('public.bulk_job','bulk_job_tax_basis_log','ON public.bulk_job(tenant_id,created_at DESC,id DESC) WHERE kind=''payroll_tax_basis_group''');
