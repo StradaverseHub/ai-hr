@@ -45,20 +45,21 @@ export const MOVEMENT_WIDE_COLUMNS=[
  ['employmentCategory','Category'],
  ['groupJoinDate','Group Join Date (First Hired)'],
  ['joinDate','Join Date'],
- ['probationValue','Probation Period'],
- ['probationUnit','Probation Period Unit'],
- ['extendedProbationValue','Extended Probation Period'],
- ['extendedProbationUnit','Extended Probation Period Unit'],
- ['noticeBeforeConfirmationValue','Notice Before Confirmation'],
- ['noticeBeforeConfirmationUnit','Notice Before Confirmation Unit'],
- ['noticeAfterConfirmationValue','Notice After Confirmation'],
- ['noticeAfterConfirmationUnit','Notice After Confirmation Unit'],
+ // The sample's own captions: an em dash (U+2014) with a space on each side.
+ ['probationValue','Probation Period — Value'],
+ ['probationUnit','Probation Period — Unit'],
+ ['extendedProbationValue','Extended Probation Period — Value'],
+ ['extendedProbationUnit','Extended Probation Period — Unit'],
  ['confirmationDate','Confirmation Date'],
+ ['noticeBeforeConfirmationValue','Notice Before Confirmation — Value'],
+ ['noticeBeforeConfirmationUnit','Notice Before Confirmation — Unit'],
+ ['noticeAfterConfirmationValue','Notice After Confirmation — Value'],
+ ['noticeAfterConfirmationUnit','Notice After Confirmation — Unit'],
  ['tenderResignationDate','Tender Resignation Date'],
  ['resignationDate','Resignation Date'],
  ['lastWorkingDate','Last Working Date'],
  ['managerEmploymentId','Direct Superior'],
- ['basicSalary','Basic Salary'],
+ ['basicSalary','Basic salary'],
  ['payMode','Pay Mode'],
  ['paymentMethod','Payment Method'],
  ['currency','Currency'],
@@ -73,7 +74,11 @@ export const MOVEMENT_WIDE_COLUMNS=[
 export type MovementWideColumn=(typeof MOVEMENT_WIDE_COLUMNS)[number][0];
 export const MOVEMENT_WIDE_KEYS:readonly MovementWideColumn[]=MOVEMENT_WIDE_COLUMNS.map(([key])=>key);
 /** Other spellings accepted on upload, in addition to the caption in every shipped language. */
-const ALIASES:Partial<Record<MovementWideColumn,string[]>>={employmentType:['Employement Type'],companyId:['Company'],businessUnitId:['Business Unit'],employeeName:['Employee Name'],rateAmount:['Rate','Rate (per day)','Rate (per hours)','Rate (per hour)']};
+const ALIASES:Partial<Record<MovementWideColumn,string[]>>={employmentType:['Employement Type'],companyId:['Company'],businessUnitId:['Business Unit'],employeeName:['Employee Name'],rateAmount:['Rate','Rate (per day)','Rate (per hours)','Rate (per hour)'],
+ // Board 3d0e6c77 review — the captions printed before the sample's own were adopted, still accepted.
+ basicSalary:['Basic Salary'],probationValue:['Probation Period'],probationUnit:['Probation Period Unit'],extendedProbationValue:['Extended Probation Period'],
+ extendedProbationUnit:['Extended Probation Period Unit'],noticeBeforeConfirmationValue:['Notice Before Confirmation'],noticeBeforeConfirmationUnit:['Notice Before Confirmation Unit'],
+ noticeAfterConfirmationValue:['Notice After Confirmation'],noticeAfterConfirmationUnit:['Notice After Confirmation Unit']};
 /** The columns whose cells are dates (Excel may store them as serial numbers). */
 export const MOVEMENT_WIDE_DATE_COLUMNS:ReadonlySet<MovementWideColumn>=new Set(['effectiveDate','groupJoinDate','joinDate','confirmationDate','tenderResignationDate','resignationDate','lastWorkingDate','contractEndDate']);
 /** The columns with a drop-down list of fixed choices (Event Type has its own list). */
@@ -82,17 +87,24 @@ export const MOVEMENT_WIDE_CHOICE_COLUMNS=['employmentType','probationUnit','ext
 const ENGLISH=new Map<MovementWideColumn,string>(MOVEMENT_WIDE_COLUMNS);
 export const movementWideCaption=(column:MovementWideColumn,resolve:PersonnelLabelResolver)=>resolve('people.import.movement.wide.col.'+column,ENGLISH.get(column)!);
 export const movementWideCaptions=(resolve:PersonnelLabelResolver)=>MOVEMENT_WIDE_KEYS.map(column=>movementWideCaption(column,resolve));
-const key=(value:string)=>value.trim().toLowerCase().replace(/\s+/g,' ');
+/** As the version 3 to 5 header match does (lib/movement-import-rows.ts): case and surrounding spaces only. */
+const key=(value:string)=>value.trim().toLowerCase();
 /** Whether a header cell names this column: its caption in any shipped language, or an accepted alias. */
 export function movementWideHeaderMatches(column:MovementWideColumn,cell:string,resolvers:readonly PersonnelLabelResolver[]){
  const value=key(cell);
  return resolvers.some(resolve=>key(movementWideCaption(column,resolve))===value)||(ALIASES[column]??[]).some(alias=>key(alias)===value);
 }
-/** True when a header row is the version 6 layout (trailing blank cells ignored). */
-export function movementWideHeader(header:readonly string[],resolvers:readonly PersonnelLabelResolver[]){
+/** The customer's sample ends at Rate (per day) / (per hours): its 39 columns are the shortest version 6 header. */
+export const MOVEMENT_WIDE_SAMPLE_WIDTH=MOVEMENT_WIDE_KEYS.indexOf('rateAmount')+1;
+/** The number of version 6 columns a header row names, in order (trailing blank cells ignored): every column, or the
+ * sample's 39 and any of the four added after them; 0 when the row is not the version 6 layout. */
+export function movementWideHeaderWidth(header:readonly string[],resolvers:readonly PersonnelLabelResolver[]){
  const cells=header.map(value=>value??'');while(cells.length&&!cells[cells.length-1].trim())cells.pop();
- return cells.length===MOVEMENT_WIDE_KEYS.length&&MOVEMENT_WIDE_KEYS.every((column,index)=>movementWideHeaderMatches(column,cells[index],resolvers));
+ if(cells.length<MOVEMENT_WIDE_SAMPLE_WIDTH||cells.length>MOVEMENT_WIDE_KEYS.length)return 0;
+ return cells.every((cell,index)=>movementWideHeaderMatches(MOVEMENT_WIDE_KEYS[index],cell,resolvers))?cells.length:0;
 }
+/** True when a header row is the version 6 layout. */
+export const movementWideHeader=(header:readonly string[],resolvers:readonly PersonnelLabelResolver[])=>movementWideHeaderWidth(header,resolvers)>0;
 /** The caption of the column that fills a form field (the Error Log and the Reference sheet name the column HR sees). */
 export function movementWideFieldCaption(field:string,resolve:PersonnelLabelResolver):string|null{
  const column=field==='hiredOn'?'groupJoinDate':field==='endDate'?'lastWorkingDate':field==='resignationEffectiveDate'?'resignationDate':field;

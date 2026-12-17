@@ -64,12 +64,15 @@ record, an import history and a safe undo of a whole import.
 1. **Template version 6, "Movement events (one row per event)", is the default download.** One header row in the
    order of the customer's sample: Employee ID, Employee Name (Optional), Effective Date, Event Type, Company,
    Business Unit, Department, Position, Job Grade, Employment Type, Division, Branch, Region, Line, Section, Team, Base,
-   Category, Group Join Date (First Hired), Join Date, the probation and notice value/unit pairs, Confirmation Date,
-   Tender Resignation Date, Resignation Date, Last Working Date, Direct Superior, Basic Salary, Pay Mode, Payment
+   Category, Group Join Date (First Hired), Join Date, Probation Period — Value / — Unit, Extended Probation Period — Value /
+   — Unit, Confirmation Date, the two Notice … Confirmation — Value / — Unit pairs, Tender Resignation Date, Resignation Date, Last Working Date, Direct Superior, Basic salary, Pay Mode, Payment
    Method, Currency, Payment Term, Rate (per day) / (per hours); then Work Location, Termination Reason, Contract End
    Date and Remarks, which some events cannot be saved without. `_meta` version 6 signs these captions exactly as
    versions 3 to 5 sign theirs; the upload also accepts any shipped language's caption and the sample's spelling
-   "Employement Type". A CSV with the version 6 header reads the same way. The column list and the reader are
+   "Employement Type" (the printed captions are the sample's, cell for cell, except "Employment Type"). Header
+   cells match ignoring case and surrounding spaces, as versions 3 to 5 do, and the captions printed before the sample's
+   ("Probation Period Unit", "Basic Salary"…) are still accepted. A CSV with the version 6 header, or with only the
+   sample's 39 columns, reads the same way. The column list and the reader are
    `lib/movement-import-wide.ts`.
 2. **One row is one record.** Its cells are keyed by the New Event form field, so the check, the commit, the
    per-employee savepoints, the fingerprints, Import History and the Error Log are unchanged. The company comes from

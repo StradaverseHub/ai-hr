@@ -17,9 +17,9 @@ const types=[{code:'transfer',label:'Transfer',behaviour:'transfer'},{code:'sala
 const resolve=(_key:string,fallback:string)=>fallback;
 /** The sample's column order, written out (not read from the module under test). */
 const HEADER=['Employee ID','Employee Name (Optional)','Effective Date','Event Type','Company','Business Unit','Department','Position','Job Grade','Employment Type',
- 'Division','Branch','Region','Line','Section','Team','Base','Category','Group Join Date (First Hired)','Join Date','Probation Period','Probation Period Unit',
- 'Extended Probation Period','Extended Probation Period Unit','Notice Before Confirmation','Notice Before Confirmation Unit','Notice After Confirmation',
- 'Notice After Confirmation Unit','Confirmation Date','Tender Resignation Date','Resignation Date','Last Working Date','Direct Superior','Basic Salary','Pay Mode',
+ 'Division','Branch','Region','Line','Section','Team','Base','Category','Group Join Date (First Hired)','Join Date','Probation Period — Value','Probation Period — Unit',
+ 'Extended Probation Period — Value','Extended Probation Period — Unit','Confirmation Date','Notice Before Confirmation — Value','Notice Before Confirmation — Unit',
+ 'Notice After Confirmation — Value','Notice After Confirmation — Unit','Tender Resignation Date','Resignation Date','Last Working Date','Direct Superior','Basic salary','Pay Mode',
  'Payment Method','Currency','Payment Term','Rate (per day) / (per hours)','Work Location','Termination Reason','Contract End Date','Remarks'];
 /** A row with only the named columns filled (by caption), everything else blank. */
 const row=(cells:Record<string,string>)=>HEADER.map(caption=>cells[caption]??'');
@@ -60,7 +60,7 @@ describe('Movement events template (version 6, one row per event)',()=>{
  it('reads one record per row, in any order, keyed by the form field; a blank cell is absent and Remarks is the remarks',async()=>{
   const bytes=await fill(await make(),[
    row({'Employee ID':'E1001','Effective Date':'01-Dec-2026','Event Type':'Transfer','Department':'FIN','Remarks':'Moved to Finance'}),
-   row({'Employee ID':'E1002','Effective Date':'2026-11-01','Event Type':'Salary Adjustment','Basic Salary':'3,200','Pay Mode':'Daily','Rate (per day) / (per hours)':'120.50'}),
+   row({'Employee ID':'E1002','Effective Date':'2026-11-01','Event Type':'Salary Adjustment','Basic salary':'3,200','Pay Mode':'Daily','Rate (per day) / (per hours)':'120.50'}),
    row({'Employee ID':'E1001','Effective Date':'01-Jan-2026','Event Type':'Resignation','Tender Resignation Date':'01-Jan-2026','Resignation Date':'02-Jan-2026','Last Working Date':'31-Jan-2026','Remarks':'Back-dated'}),
   ]);
   const read=await source('m.xlsx',bytes);
@@ -90,12 +90,50 @@ describe('Movement events template (version 6, one row per event)',()=>{
  it('accepts the sample spelling "Employement Type" from CSV, and refuses a value beyond the last column',async()=>{
   const sample=HEADER.map(caption=>caption==='Employment Type'?'Employement Type':caption);
   expect(movementWideHeader(sample,[resolve])).toBe(true);
-  expect(movementWideHeader(HEADER.slice(0,42),[resolve])).toBe(false);
+  // Fewer than the sample's 39 columns is not this layout; the sample's 39 plus some of the four added ones is.
+  expect(movementWideHeader(HEADER.slice(0,38),[resolve])).toBe(false);
+  expect(movementWideHeader(HEADER.slice(0,42),[resolve])).toBe(true);
   const csv=await source('m.csv',Buffer.from(toCsv([sample,row({'Employee ID':'E1001','Effective Date':'2026-12-01','Event Type':'Transfer','Employment Type':'contract','Contract End Date':'2027-11-30'})])));
   expect(csv.fileErrors).toEqual([]);
   expect(csv.records[0]).toMatchObject({employeeCode:'E1001',wide:true,companyFromEmployee:true,errors:[],cells:{kind:'transfer',effectiveDate:'2026-12-01',employmentType:'contract',contractEndDate:'2027-11-30'}});
   const wider=await source('m.csv',Buffer.from(toCsv([sample,[...row({'Employee ID':'E1001','Effective Date':'2026-12-01','Event Type':'Transfer'}),'extra']])));
   expect(wider.fileErrors).toEqual(['workbook_columns_changed']);
+ });
+
+ it('prints the customer sample header exactly (columns A to AM), and reads the sample header row on upload',async()=>{
+  // The header row of the customer's sample file (board attachment ee370ed0), cell for cell: "Employement Type" as the
+  // sample spells it, an em dash in the period captions and "Basic salary" in lower case.
+  const SAMPLE=['Employee ID','Employee Name (Optional)','Effective Date','Event Type','Company','Business Unit','Department','Position','Job Grade','Employement Type',
+   'Division','Branch','Region','Line','Section','Team','Base','Category','Group Join Date (First Hired)','Join Date','Probation Period \u2014 Value','Probation Period \u2014 Unit',
+   'Extended Probation Period \u2014 Value','Extended Probation Period \u2014 Unit','Confirmation Date','Notice Before Confirmation \u2014 Value','Notice Before Confirmation \u2014 Unit',
+   'Notice After Confirmation \u2014 Value','Notice After Confirmation \u2014 Unit','Tender Resignation Date','Resignation Date','Last Working Date','Direct Superior','Basic salary',
+   'Pay Mode','Payment Method','Currency','Payment Term','Rate (per day) / (per hours)'];
+  expect(SAMPLE).toHaveLength(39);
+  const wb=XLSX.read(await make(),{type:'buffer'});
+  const printed=Array.from({length:39},(_,c)=>String(wb.Sheets.Movements[XLSX.utils.encode_cell({r:0,c})]?.v));
+  // Every printed caption is the sample's, in its order, except the spelling the plan settled on.
+  expect(printed).toEqual(SAMPLE.map(caption=>caption==='Employement Type'?'Employment Type':caption));
+  expect(printed.filter((caption,c)=>caption!==SAMPLE[c])).toEqual(['Employment Type']);
+  // The four added columns follow the sample's.
+  expect(Array.from({length:4},(_,c)=>wb.Sheets.Movements[XLSX.utils.encode_cell({r:0,c:39+c})]?.v)).toEqual(['Work Location','Termination Reason','Contract End Date','Remarks']);
+  // The sample's own header row (39 columns) is read on upload; the missing added columns are blank.
+  const cells:Record<string,string>={'Employee ID':'E1001','Effective Date':'2026-12-01','Event Type':'Salary Adjustment','Basic salary':'3300','Probation Period \u2014 Value':'3','Probation Period \u2014 Unit':'months','Confirmation Date':'2027-03-01'};
+  const sampleRow=SAMPLE.map(caption=>cells[caption]??'');
+  expect(movementWideHeader(SAMPLE,[resolve])).toBe(true);
+  const read=await source('sample.csv',Buffer.from(toCsv([SAMPLE,sampleRow])));
+  expect(read.fileErrors).toEqual([]);
+  expect(read.records[0]).toMatchObject({employeeCode:'E1001',wide:true,errors:[],cells:{kind:'salaryadjustment',effectiveDate:'2026-12-01',basicSalary:'3300',probationValue:'3',probationUnit:'months',confirmationDate:'2027-03-01'}});
+  // A value beyond the sample's last column, under no header, is a changed layout.
+  const beyond=await source('sample.csv',Buffer.from(toCsv([SAMPLE,[...sampleRow,'extra']])));
+  expect(beyond.fileErrors).toEqual(['workbook_columns_changed']);
+  // The captions printed before (no em dash, "Basic Salary"), and any case or surrounding spaces, are still accepted.
+  const earlier=SAMPLE.map(caption=>caption.replace(/ \u2014 Value$/,'').replace(/ \u2014 Unit$/,' Unit').replace('Basic salary','Basic Salary'));
+  expect(earlier[20]).toBe('Probation Period');expect(earlier[21]).toBe('Probation Period Unit');
+  expect(movementWideHeader(earlier,[resolve])).toBe(true);
+  expect(movementWideHeader(SAMPLE.map(caption=>'  '+caption.toUpperCase()+' '),[resolve])).toBe(true);
+  // The old order (Confirmation Date after the notice pairs) is not this layout.
+  const reordered=[...SAMPLE.slice(0,24),...SAMPLE.slice(25,29),SAMPLE[24],...SAMPLE.slice(29)];
+  expect(movementWideHeader(reordered,[resolve])).toBe(false);
  });
 
  it('refuses a changed header in the signed workbook, a formula and an internal reference',async()=>{

@@ -16,7 +16,7 @@ import {signMovementTemplate,verifyMovementTemplate} from './movement-workbook-m
 import {MOVEMENT_IMPORT_LIMITS,type MovementImportRecord} from './movement-import-contract';
 import {MOVEMENT_ACTIONS,MOVEMENT_HIRED_TYPE,MOVEMENT_SHEET,movementActionLabel,movementHiredListLabel,movementHiredSystemFields,movementCanonicalValues,movementColumnCaption,movementColumnCaptions,movementColumnsFor,movementHeaderIssue,movementHeaderVersion,movementRowsToRecords,movementHistorySystemFields,movementSystemFields,movementTypeDisplay,type MovementColumn,type MovementSheetRow,type MovementTemplateVersion} from './movement-import-rows';
 import {MOVEMENT_FORM_IDS,type MovementFormField} from './movement-form-contract';
-import {MOVEMENT_WIDE_CHOICE_COLUMNS,MOVEMENT_WIDE_DATE_COLUMNS,MOVEMENT_WIDE_KEYS,movementWideCaptions,movementWideField,movementWideFieldCaption,movementWideHeader,movementWideHeaderMatches,movementWideHiredLabel,movementWideRowsToRecords,type MovementWideColumn} from './movement-import-wide';
+import {MOVEMENT_WIDE_CHOICE_COLUMNS,MOVEMENT_WIDE_DATE_COLUMNS,MOVEMENT_WIDE_KEYS,movementWideCaptions,movementWideField,movementWideFieldCaption,movementWideHeaderMatches,movementWideHeaderWidth,movementWideHiredLabel,movementWideRowsToRecords,type MovementWideColumn} from './movement-import-wide';
 import type {PersonnelLabelResolver} from './personnel-import-contract';
 import {personnelImportLabelResolvers} from './personnel-import-labels.server';
 import {parseCsv} from './csv';
@@ -363,7 +363,9 @@ export async function readMovementWorkbookRows(bytes:Buffer,p:{tenantId:string;t
 export function readMovementCsvRows(text:string,resolvers:PersonnelLabelResolver[]):MovementSheetRow[]{
  const grid=parseCsv(text.replace(/^﻿/,''));if(!grid.length)throw new Error('empty_file');
  // Board 3d0e6c77 — the version 6 captions (any shipped language, or an accepted spelling) read in that layout.
- if(movementWideHeader(grid[0],resolvers)){const width=MOVEMENT_WIDE_KEYS.length;return grid.slice(1).map((values,index)=>{if(values.slice(width).some(v=>v.trim()))throw new Error('workbook_columns_changed');return{row:index+2,values:Array.from({length:width},(_,c)=>values[c]??''),template:6 as const};}).filter(row=>row.values.some(v=>v.trim()));}
+ // The sample's own 39 columns (without the four added after them) read the same way, the missing columns blank.
+ const wideWidth=movementWideHeaderWidth(grid[0],resolvers);
+ if(wideWidth){return grid.slice(1).map((values,index)=>{if(values.slice(wideWidth).some(v=>v.trim()))throw new Error('workbook_columns_changed');return{row:index+2,values:Array.from({length:MOVEMENT_WIDE_KEYS.length},(_,c)=>c<wideWidth?values[c]??'':''),template:6 as const};}).filter(row=>row.values.some(v=>v.trim()));}
  const issue=movementHeaderIssue(grid[0],resolvers);if(issue)throw new Error(issue);
  const version:MovementTemplateVersion=movementHeaderVersion(grid[0],resolvers)??4,width=movementColumnsFor(version).length;
  return grid.slice(1).map((values,index)=>{if(values.slice(width).some(v=>v.trim()))throw new Error('workbook_columns_changed');return{row:index+2,values:movementCanonicalValues(version,values.slice(0,width)),...(version===5?{template:5 as const}:{})};}).filter(row=>row.values.some(v=>v.trim()));

@@ -28,9 +28,9 @@ const first=(months:number)=>{const t=todayInKualaLumpur();return new Date(Date.
 const resolve=personnelImportLabelResolvers[0];
 /** The version 6 captions in the sample's order, written out (not read from the module under test). */
 const HEADER=['Employee ID','Employee Name (Optional)','Effective Date','Event Type','Company','Business Unit','Department','Position','Job Grade','Employment Type',
- 'Division','Branch','Region','Line','Section','Team','Base','Category','Group Join Date (First Hired)','Join Date','Probation Period','Probation Period Unit',
- 'Extended Probation Period','Extended Probation Period Unit','Notice Before Confirmation','Notice Before Confirmation Unit','Notice After Confirmation',
- 'Notice After Confirmation Unit','Confirmation Date','Tender Resignation Date','Resignation Date','Last Working Date','Direct Superior','Basic Salary','Pay Mode',
+ 'Division','Branch','Region','Line','Section','Team','Base','Category','Group Join Date (First Hired)','Join Date','Probation Period — Value','Probation Period — Unit',
+ 'Extended Probation Period — Value','Extended Probation Period — Unit','Confirmation Date','Notice Before Confirmation — Value','Notice Before Confirmation — Unit',
+ 'Notice After Confirmation — Value','Notice After Confirmation — Unit','Tender Resignation Date','Resignation Date','Last Working Date','Direct Superior','Basic salary','Pay Mode',
  'Payment Method','Currency','Payment Term','Rate (per day) / (per hours)','Work Location','Termination Reason','Contract End Date','Remarks'];
 /** One event: Employee ID, Effective Date, Event Type and the named columns; every other cell blank. */
 const event=(code:string,date:string,type:string,cells:Record<string,string>={})=>HEADER.map(caption=>({'Employee ID':code,'Effective Date':date,'Event Type':type,...cells} as Record<string,string>)[caption]??'');
@@ -119,9 +119,9 @@ describe('Movement events template, one row per event (3d0e6c77)',()=>{
  it('sets Rate (per day / per hour) with the movement; a daily or hourly pay mode without a rate is refused',async()=>{
   await setCompensation(a,{employmentId:ac3,basicSalary:3000,payMode:'daily',rateAmount:110,effectiveFrom:first(-2)});
   const checked=await upload([
-   event('AC001',first(-1),'salaryAdjustment',{'Basic Salary':'3100','Pay Mode':'Daily','Remarks':'Fictional move to daily pay'}),
-   event('AC002',first(-1),'salaryAdjustment',{'Basic Salary':'3100','Pay Mode':'Hourly','Rate (per day) / (per hours)':'25','Remarks':'Fictional move to hourly pay'}),
-   event('AC003',first(-1),'salaryAdjustment',{'Basic Salary':'3100','Rate (per day) / (per hours)':'130.5','Remarks':'Fictional daily rate review'}),
+   event('AC001',first(-1),'salaryAdjustment',{'Basic salary':'3100','Pay Mode':'Daily','Remarks':'Fictional move to daily pay'}),
+   event('AC002',first(-1),'salaryAdjustment',{'Basic salary':'3100','Pay Mode':'Hourly','Rate (per day) / (per hours)':'25','Remarks':'Fictional move to hourly pay'}),
+   event('AC003',first(-1),'salaryAdjustment',{'Basic salary':'3100','Rate (per day) / (per hours)':'130.5','Remarks':'Fictional daily rate review'}),
   ]);
   expect(errorsOf(checked.preview,'AC001')).toContain('movement_rate_required');
   const hourly=employeeOf(checked.preview,'AC002'),daily=employeeOf(checked.preview,'AC003');
@@ -171,7 +171,7 @@ describe('Movement events template, one row per event (3d0e6c77)',()=>{
  },120_000);
 
  it('saves each employee whole or not at all; a hire correction reaching closed payroll needs the confirmation',async()=>{
-  const rows=[event('AC001',day(-400),'Hired',{'Basic Salary':'3300'}),event('AC001',day(-30),'Transfer',{'Department':'Operations'}),event('AC002',day(-30),'Transfer',{'Department':'Operations'})];
+  const rows=[event('AC001',day(-400),'Hired',{'Basic salary':'3300'}),event('AC001',day(-30),'Transfer',{'Department':'Operations'}),event('AC002',day(-30),'Transfer',{'Department':'Operations'})];
   const checked=await upload(rows);
   expect(keysOf(checked.preview)).toHaveLength(2);
   // After the check, payroll closes a month the corrected hire salary reaches: AC001 fails whole at save, AC002 is saved.
