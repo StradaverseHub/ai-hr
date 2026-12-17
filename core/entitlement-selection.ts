@@ -248,7 +248,14 @@ export type TableOverlapReport = {
  *    table. The default table is left out: it is a fallback, not a selection, and never a conflict. Counts per table
  *    and the employees in no table come from the same statement.
  *
- * The cost does not depend on the number of employees beyond one scan per rule (rules are the populations HR
+ * ONE READ OF EMPLOYMENT, IN THE DIRECTORY SCOPE. The active employments of the companies the administrator may view on
+ * the directory (`IN_WORKFORCE_SCOPE`, the panel's own scope) are read once into `emp`, and every branch, the names and
+ * the "in no table" count read that. Employment's row security asks per-row authority functions of a row outside the
+ * administrator's companies; the scope is an index condition, so those rows are never fetched, and the policy runs once
+ * for the rows that are (the first version read employment five times and cost 2.6 s for a one-company administrator
+ * on the 5,000-employment fixture, run 49985248556).
+ *
+ * The cost does not depend on the number of employees beyond one scan of `emp` per rule (rules are the populations HR
  * describes, tens), and nothing loops per employee.
  */
 export async function checkEntitlementTableOverlapTx(
@@ -321,7 +328,7 @@ export async function checkEntitlementTableOverlapTx(
         ? sql` and exists (select 1 from entitlement_eligibility_member bm where bm.rule_id = ${r.id}::uuid and bm.employment_id = employment.id)`
         : sql``;
     branches.push(
-      sql`select employment.id, ${r.templateLineageId}::uuid, ${r.leaveTypeId}::uuid from employment where ${predicate}${named}`,
+      sql`select employment.id, ${r.templateLineageId}::uuid, ${r.leaveTypeId}::uuid from emp as employment where ${predicate}${named}`,
     );
   }
   const union = sql.join(branches, sql` union all `);
@@ -335,7 +342,9 @@ export async function checkEntitlementTableOverlapTx(
       tables: string[] | null;
       members: Record<string, number> | null;
       uncovered: Record<string, number> | null;
-    }>(sql`with sel(employment_id, lineage_id, leave_type_id) as (${union}),
+    }>(sql`with emp as materialized (
+        select employment.* from employment where ${IN_WORKFORCE_SCOPE} and ${activeOn(p.asOf)}),
+      sel(employment_id, lineage_id, leave_type_id) as (${union}),
       multi as (
         select employment_id, leave_type_id, array_agg(distinct lineage_id::text order by lineage_id::text) as lineages
           from sel group by employment_id, leave_type_id having count(distinct lineage_id) > 1)
@@ -344,14 +353,14 @@ export async function checkEntitlementTableOverlapTx(
         (select jsonb_object_agg(t.lt, t.n) from (select leave_type_id::text as lt, count(*)::int as n from multi group by leave_type_id) t) as by_type,
         (select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'code', x.code, 'lt', x.lt, 'lineages', x.lineages) order by x.name, x.id)
            from (select m.employment_id as id, cp.full_name as name, ce.employee_code as code, m.leave_type_id as lt, m.lineages
-                   from multi m join employment ce on ce.id = m.employment_id join person cp on cp.id = ce.person_id
+                   from multi m join emp ce on ce.id = m.employment_id join person cp on cp.id = ce.person_id
                   order by cp.full_name, m.employment_id limit ${limit}) x) as conflicts,
         (select array_agg(distinct l) from multi, unnest(multi.lineages) l) as tables,
         (select jsonb_object_agg(c.lineage_id, c.n) from (select lineage_id::text as lineage_id, count(distinct employment_id)::int as n from sel group by lineage_id) c) as members,
         (select jsonb_object_agg(u.lt, u.n) from (
            select lt.id::text as lt,
-                  (select count(*)::int from employment where ${activeOn(p.asOf)}
-                     and not exists (select 1 from sel s where s.employment_id = employment.id and s.leave_type_id = lt.id)) as n
+                  (select count(*)::int from emp as employment
+                    where not exists (select 1 from sel s where s.employment_id = employment.id and s.leave_type_id = lt.id)) as n
              from unnest(${uuidArrayParam(typeIds)}) as lt(id)) u) as uncovered`),
   );
 
@@ -675,7 +684,8 @@ export type TableEmployee = { employmentId: string; name: string; employeeCode: 
 
 /**
  * "VIEW LIST": the employees a table's selection holds today, a keyset page at a time. Two statements: the table's
- * rules in force, then the page (one branch per rule, the resolver's predicate; a named rule its own members).
+ * rules in force, then the page (one branch per rule, the resolver's predicate; a named rule its own members), within
+ * the administrator's directory scope like the panel (`IN_WORKFORCE_SCOPE`).
  */
 export async function listEntitlementTableEmployees(
   ctx: SessionContext,
@@ -712,7 +722,7 @@ export async function listEntitlementTableEmployees(
       await tx.execute<{ id: string; name: string; code: string | null; company: string }>(sql`
         select employment.id, lp.full_name as name, employment.employee_code as code, lc.legal_name as company
           from employment join person lp on lp.id = employment.person_id join company lc on lc.id = employment.company_id
-         where (${anyRule})
+         where ${IN_WORKFORCE_SCOPE} and (${anyRule})
            ${after ? sql`and (lp.full_name, employment.id) > (${after.name}::text, ${after.id}::uuid)` : sql``}
          order by lp.full_name, employment.id
          limit ${SELECTION_PAGE + 1}`),
