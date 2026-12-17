@@ -8,7 +8,11 @@
  * On the fictional 71-company group fixture (test/helpers/ai-centre-scale-fixture.ts, 2,000 employments), each is
  * called as the browser calls it (real modules; session and translations mocked at the Next.js edge only) for the
  * group administrator, the administrator granted all 71 companies one by one, and a company-scoped administrator, and
- * its statements and transactions are counted with observeStatements. It proves:
+ * its statements and transactions are counted with observeStatements. The driver's own array-type lookup, which
+ * postgres.js sends once on each connection the pool newly opens, is connection set-up and not part of the work: it is
+ * counted apart (`connectionsOpened`), as test/tool-catalogue-db.test.ts and test/ai-centre-scale-equivalence.test.ts
+ * do, because whether it appears depends on the pool (the first ten-read step opens connections), not on the work. It
+ * proves:
  *  - budget: no measurement exceeds BUDGETS (transactions, statements). Budgets only go down; raising one needs an ADR
  *    note (ADR 0181 or ADR-0057);
  *  - no per-company or per-row loop: every measurement over 71 companies costs no more statements than over one;
@@ -70,6 +74,8 @@ let b:Base,fixture:ScaleFixture;
 const types={clean:'',overlap:'',partial:''};
 let firstThirty:string[]=[];
 const measured:Record<string,{transactions:number;statements:number}>={};
+// The driver's own array-type lookup, sent once on each connection the pool newly opens (test/tool-catalogue-db.test.ts).
+const driverSetUp=(text:string)=>/^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(text);
 
 async function newType(name:string){
  const [lt]=await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:`S${randomUUID().slice(0,6).toUpperCase()}`,name,paid:true,counting:'calendar_days'})
@@ -109,13 +115,21 @@ async function landing(run:()=>Promise<unknown>):Promise<URL>{
 async function measure<T>(key:Key,label:string,persona:Persona,work:()=>Promise<T>){
  state.session=personaCtx(persona);
  const observed=await observeStatements(work);
- const row={key,label,persona,transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms)};
+ const sent=observed.statements.filter(s=>!driverSetUp(s.sql));
+ const row={key,label,persona,transactions:observed.transactions,statements:sent.length,connectionsOpened:observed.statements.length-sent.length,ms:Math.round(observed.ms)};
  console.log('SETUP16282297_BUDGET '+JSON.stringify(row));
  measured[`${key}|${label}|${persona}`]={transactions:row.transactions,statements:row.statements};
  expect(row.transactions,`${key} ${label} ${persona} transactions`).toBeGreaterThan(0);
  expect(row.transactions,`${key} ${label} ${persona} transactions`).toBeLessThanOrEqual(BUDGETS[key].transactions);
  expect(row.statements,`${key} ${label} ${persona} statements`).toBeLessThanOrEqual(BUDGETS[key].statements);
- return {...observed,row};
+ return {...observed,row,texts:sent.map(s=>statementText(s.sql))};
+}
+/** One statement's text, whitespace folded and cut, to name a difference between two personas' statements. */
+const statementText=(text:string)=>text.replace(/\s+/g,' ').trim().slice(0,160);
+/** The statements `a` sent beyond `b`'s (as multisets of text): what a larger count than another persona's consists of. */
+function beyond(a:readonly string[],b:readonly string[]):string[]{
+ const left=new Map<string,number>();for(const x of b)left.set(x,(left.get(x)??0)+1);
+ return a.filter(x=>{const n=left.get(x)??0;if(n>0){left.set(x,n-1);return false;}return true;});
 }
 const fd=(fields:Record<string,string>)=>{const f=new FormData();for(const [k,v] of Object.entries(fields))f.set(k,v);return f;};
 async function activeOutside(companyIds:readonly string[],within:readonly string[]|null):Promise<Set<string>>{
@@ -165,15 +179,16 @@ describe('16282297 phase B set-up at group scale (71 companies, 2,000 employment
  it('each set-up step costs the same over 71 companies as over one',async()=>{
   const steps=[['setupStepBasic','basic'],['setupStepTables','tables'],['setupStepReview','review']] as const;
   for(const [key,step] of steps){
-   const statements:Record<Persona,number>={} as never;
+   const statements:Record<Persona,number>={} as never,texts:Record<Persona,string[]>={} as never;
    for(const persona of PERSONAS){
     const observed=await measure(key,step,persona,async()=>
      JSON.stringify(await serverTreeSnapshot(await LeaveConfigTypesPage({searchParams:Promise.resolve({setup:types.overlap,step})}))));
     expect(observed.result,`${step} ${persona}`).toContain('"data-testid":"leave-type-setup"');
     expect(observed.result).toContain('"data-testid":"setup-step-bar"');
-    statements[persona]=observed.row.statements;
+    statements[persona]=observed.row.statements;texts[persona]=observed.texts;
    }
-   expect(statements.group,`${step}: 71 companies cost no more than one`).toBeLessThanOrEqual(statements.single);
+   expect(statements.group,`${step}: 71 companies cost no more than one; beyond the single company's: ${JSON.stringify(beyond(texts.group,texts.single))}`)
+    .toBeLessThanOrEqual(statements.single);
   }
  },600_000);
 });
