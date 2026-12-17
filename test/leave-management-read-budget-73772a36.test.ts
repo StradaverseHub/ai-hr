@@ -49,8 +49,8 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 /** Measured on CI (run 50014821056): 2 transactions and 34 statements with an employee selected, 27 without. */
 const BUDGETS={page:{transactions:2,statements:34},
  // faec69d3: the Leave Entitlement tab adds the overview (Employee Balances' row read, the year inputs and the leave
- // years, and the ineligible-type count) to the same snapshot. First-measurement ceiling, to be lowered to CI.
- entitlement:{transactions:2,statements:120}};
+ // years, and the ineligible-type count) to the same snapshot. Measured on CI (run 50018265680): 63 for every persona.
+ entitlement:{transactions:2,statements:63}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
 let s1:string,s2:string,s3:string,outsider:string,p1:string,p2:string,g1:string,g2:string;

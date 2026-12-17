@@ -42,9 +42,11 @@ async function hire(name: string, hiredOn: string) {
 }
 /** The overview as the page reads it: inside the Leave Inquiry snapshot, after it admitted `?emp=`. */
 const read = (rawYear?: string, employmentId = emp) => {
+  // One session object: the snapshot admits the scope for THIS actor, and a read under another object is refused.
+  const ctx = adminCtx(b);
   const q = parseInquiryQuery({ emp: employmentId, asOf: TODAY }, 'balances');
-  return leaveInquirySnapshot(adminCtx(b), [b.companyId], q, (tx, scope) =>
-    leaveEntitlementOverviewTx(tx, adminCtx(b), scope, q, { today: TODAY, rawYear, locale: 'en' }));
+  return leaveInquirySnapshot(ctx, [b.companyId], q, (tx, scope) =>
+    leaveEntitlementOverviewTx(tx, ctx, scope, q, { today: TODAY, rawYear, locale: 'en' }));
 };
 const byType = (o: LeaveEntitlementOverview) => new Map(o.rows.map((r) => [r.leaveTypeId, r]));
 
@@ -95,7 +97,8 @@ describe('faec69d3 Leave Entitlement Overview', () => {
     expect(rows.get(anniversary)!.available).toBe(11);
     // Employee Balances' own screen reader, same employee and date: identical figures, column by column.
     const q = parseInquiryQuery({ emp, asOf: TODAY, type: [annual, anniversary, hidden, archived] }, 'balances');
-    const screen = await leaveInquirySnapshot(adminCtx(b), [b.companyId], q, (tx, scope) => inquiryBalancePage(adminCtx(b), scope, q, 'en', q.pq, tx));
+    const ctx = adminCtx(b);
+    const screen = await leaveInquirySnapshot(ctx, [b.companyId], q, (tx, scope) => inquiryBalancePage(ctx, scope, q, 'en', q.pq, tx));
     expect(screen.rows).toHaveLength(4);
     const cols = ['fullEntitlement', 'ytdEntitled', 'broughtForward', 'forfeitedBf', 'adjustment', 'taken', 'pending', 'available', 'overutilized', 'balance', 'share', 'cycleStart', 'cycleEnd'] as const;
     for (const r of screen.rows) {
@@ -134,10 +137,14 @@ describe('faec69d3 Leave Entitlement Overview', () => {
   it('reads only the employee its snapshot admitted', async () => {
     const q = parseInquiryQuery({ emp, asOf: TODAY }, 'balances');
     const otherQuery = parseInquiryQuery({ emp: other, asOf: TODAY }, 'balances');
-    await expect(leaveInquirySnapshot(adminCtx(b), [b.companyId], q, (tx, scope) =>
-      leaveEntitlementOverviewTx(tx, adminCtx(b), scope, otherQuery, { today: TODAY, rawYear: undefined, locale: 'en' }))).rejects.toBeInstanceOf(InquiryQueryError);
+    const ctx = adminCtx(b);
+    // The same actor and query reads (the control), another employee's query under that admission is refused.
+    await expect(leaveInquirySnapshot(ctx, [b.companyId], q, (tx, scope) =>
+      leaveEntitlementOverviewTx(tx, ctx, scope, q, { today: TODAY, rawYear: undefined, locale: 'en' }))).resolves.toMatchObject({ employmentId: emp });
+    await expect(leaveInquirySnapshot(ctx, [b.companyId], q, (tx, scope) =>
+      leaveEntitlementOverviewTx(tx, ctx, scope, otherQuery, { today: TODAY, rawYear: undefined, locale: 'en' }))).rejects.toBeInstanceOf(InquiryQueryError);
     // And not at all outside the administrator's companies: the snapshot refuses the selection itself.
-    await expect(leaveInquirySnapshot(adminCtx(b), [], q, (tx, scope) =>
-      leaveEntitlementOverviewTx(tx, adminCtx(b), scope, q, { today: TODAY, rawYear: undefined, locale: 'en' }))).rejects.toThrow();
+    await expect(leaveInquirySnapshot(ctx, [], q, (tx, scope) =>
+      leaveEntitlementOverviewTx(tx, ctx, scope, q, { today: TODAY, rawYear: undefined, locale: 'en' }))).rejects.toThrow();
   });
 });
