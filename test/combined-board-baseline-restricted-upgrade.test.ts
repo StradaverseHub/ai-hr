@@ -264,6 +264,9 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13400,version:'7',when:1795495010000,tag:'10000_movement_check_replace_history',breakpoints:true},
  // 17 Dec 2026 (board 030d6d8d, 10030) — leave_type.category (placed from role and name, NOT NULL, CHECK, an insert fill trigger). No company or tenant key.
  {idx:13430,version:'7',when:1795495010030,tag:'10030_leave_type_category',breakpoints:true},
+ // 17 Dec 2026 (board 16282297, 10040) — entitlement_eligibility_rule.selection_mode (default 'criteria') and the new
+ // entitlement_eligibility_member table (tenant-keyed through its rule and employment; no company key).
+ {idx:13440,version:'7',when:1795495010040,tag:'10040_entitlement_selection_members',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
