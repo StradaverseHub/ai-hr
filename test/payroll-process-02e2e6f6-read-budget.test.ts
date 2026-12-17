@@ -186,6 +186,9 @@ describe('02e2e6f6 and 2c3ed4c6 — Payroll Process list, Unlock screen, combine
   // importer names to look up, so it never costs more.
   const monthClosed=await measure('monthPage','closed run',()=>PayrollMonthPage({params:Promise.resolve({batchId:closed.batchId}),searchParams:Promise.resolve({})}));
   expect(monthRows(monthClosed.result)?.map(row=>[row.code,row.source,row.status])).toEqual(codes.map(code=>[code,'system','closed']));
+  // The run has no configured cycle, so its label is the run type's, read from payroll.list where the six catalogues
+  // carry it (test/payroll-run-type-label-namespace.test.ts); the translator here echoes namespace.key.
+  expect(collectText(monthClosed.result).join(' ')).toContain('payroll.list.runType.regular');
   expect(monthClosed.transactions).toBe(monthTwo.transactions);
   expect(monthClosed.statements.length).toBeLessThanOrEqual(monthTwo.statements.length);
   const unlockAgain=await measure('unlockPage','closed run again',()=>UnlockPayrollPage({params:Promise.resolve({batchId:closed.batchId}),searchParams:Promise.resolve({})}));
