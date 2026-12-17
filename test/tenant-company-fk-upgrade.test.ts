@@ -2210,6 +2210,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 9690 (board a1412a3d): the Employee ID claim owner is re-created with the optional same-person argument; same
    // grant as before (PUBLIC revoked, ai_hr_app executes).
    {fn:'app.employee_code_claim(uuid,text,uuid,uuid,uuid)',app:true},
+   // 10030 (board 030d6d8d): the leave category rule (PUBLIC revoked, ai_hr_app executes: the insert fill trigger runs
+   // as the inserting role) and that fill trigger function (owner only).
+   {fn:'app.leave_type_category_rule(text,text)',app:true},
+   {fn:'app.leave_type_category_fill()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

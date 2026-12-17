@@ -88,7 +88,7 @@ describe('c979aa8b · internal left panel: list + highlight + Add Leave + mobile
     expect(workspaceSrc).toContain("useState<string>(items[0]?.id ?? '')");
     // 8cc268c4: an Add button opens the dialog instead of swapping the right pane. 030d6d8d: one per category
     // group, opening the dialog for that category.
-    expect(workspaceSrc).toMatch(/onClick=\{\(\) => openAdd\(g\.key\)\}/);
+    expect(workspaceSrc).toMatch(/onClick=\{\(\) => openAdd\(addTo\)\}/);
   });
 
   it('collapses to a dropdown on mobile (the chosen small-screen treatment)', () => {
@@ -120,7 +120,7 @@ describe('8cc268c4 · Add New Leave opens the pop-up (no right-pane swap)', () =
 
   it('desktop and mobile both trigger the one dialog', () => {
     // 030d6d8d: each group's button names its category; the phone's names none, so the dialog asks first.
-    expect(workspaceSrc.match(/onClick=\{\(\) => openAdd\(g\.key\)\}/g) ?? []).toHaveLength(1);
+    expect(workspaceSrc.match(/onClick=\{\(\) => openAdd\(addTo\)\}/g) ?? []).toHaveLength(1);
     expect(workspaceSrc.match(/onClick=\{\(\) => openAdd\(null\)\}/g) ?? []).toHaveLength(1);
     expect(workspaceSrc).toMatch(/const openAdd = \(category: LeaveCategory \| null\) => \{\s*setAddCategory\(category\);\s*setAddOpen\(true\);/);
   });

@@ -297,6 +297,9 @@ export function LeaveTypeWorkspace({
           {railGroups.map((g) => {
             const open = !folded.has(g.key);
             const listId = `${railId}-${g.key}`;
+            // The category a group's Add New Leave creates in; the Archived group has none (a type is added to a
+            // category, never to the archive).
+            const addTo = g.key === 'archived' ? null : g.key;
             return (
               <div key={g.key} role="group" aria-label={g.label}>
                 <h3>
@@ -314,10 +317,10 @@ export function LeaveTypeWorkspace({
                 {open ? (
                   <div id={listId}>
                     <ul className="mt-1 space-y-1">{g.rows.map(row)}</ul>
-                    {g.key !== 'archived' ? (
+                    {addTo ? (
                       <button
                         type="button"
-                        onClick={() => openAdd(g.key)}
+                        onClick={() => openAdd(addTo)}
                         className="mt-1 w-full rounded-md px-3 py-1.5 text-left text-xs font-medium text-primary transition-colors hover:bg-accent/60 hover:underline"
                       >
                         {t('addNewLeave')}

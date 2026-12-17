@@ -78,7 +78,7 @@ it('places every existing leave type by the one rule, changes nothing else, and 
    for(const [key,id] of Object.entries(tenants))await tx`insert into tenant(id,workos_org_id,name) values(${id},${'org_'+randomUUID()},${'Fictional category group '+key})`;
    for(const f of fixtures){
     const id=randomUUID();ids.set(id,f);
-    await tx`insert into leave_type(id,tenant_id,code,name,role,archived_at) values(${id},${tenants[f.tenant]},${f.code},${f.name},${f.role??null},${f.archived?new Date('2026-06-01T00:00:00Z'):null})`;
+    await tx`insert into leave_type(id,tenant_id,code,name,role,archived_at) values(${id},${tenants[f.tenant]},${f.code},${f.name},${f.role??null},${f.archived?'2026-06-01T00:00:00Z':null})`;
    }
   });
   const read=async()=>new Map((await client.unsafe(`select id::text as id,to_jsonb(t) as value from public.leave_type t`)).map(row=>[String(row.id),row.value as Row]));

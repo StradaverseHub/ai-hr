@@ -240,6 +240,8 @@ describe('5dce39eb · the Add Leave Type dialog without its Leave Unit field', (
     const to = await run(() =>
       createLeaveTypeAction(
         fd([
+          // 030d6d8d: the dialog posts the category of the "+ Add New Leave" it was opened from.
+          ['category', 'special_event'],
           ['code', c],
           ['name', 'Graduation Leave (fictional)'],
           ['description', ''],
@@ -249,12 +251,13 @@ describe('5dce39eb · the Add Leave Type dialog without its Leave Unit field', (
       ),
     );
     const [created] = await owner.db
-      .select({ id: schema.leaveType.id, leaveUnit: schema.leaveType.leaveUnit, paid: schema.leaveType.paid })
+      .select({ id: schema.leaveType.id, leaveUnit: schema.leaveType.leaveUnit, paid: schema.leaveType.paid, category: schema.leaveType.category })
       .from(schema.leaveType)
       .where(and(eq(schema.leaveType.tenantId, b.tenantId), eq(schema.leaveType.code, c)));
     expect(created, 'the type was created').toBeTruthy();
     expect(to).toContain(`#type-${created.id}`);
     expect(created.leaveUnit).toBe('day');
     expect(created.paid).toBe(true);
+    expect(created.category).toBe('special_event');
   });
 });
