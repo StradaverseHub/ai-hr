@@ -21,7 +21,9 @@
  *   - the selection panel's server-side search (keyset pages, counts, the ticked state with the panel's pending
  *     changes applied in SQL: "Select all filtered" never sends every employee to the browser);
  *   - the table's "View list";
- *   - the leave-type code check the set-up flow's Next uses (phase B wires it).
+ *   - the leave-type code check the set-up flow's Next uses;
+ *   - the set-up flow's Review (phase B): every table of the new leave type with its tiers and employee count, the
+ *     employees in more than one table, the employees in no table, and whether Complete may finish.
  *
  * COMPANY SCOPE. The panel lists, and a named selection can hold, only employees of companies the administrator may
  * view on the directory (`app.access_workforce_companies('workforce.view')`, 7210's set reader, once per statement).
@@ -35,6 +37,7 @@ import { entitlementEligibilityMember, entitlementEligibilityRule, entitlementTe
 import { entitlementEditMode } from '../lib/entitlement-edit-mode';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
+import type { ServiceBand } from './leave-compute';
 import { orgCriteriaFromFields, orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
 
 // ── Vocabulary ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -734,6 +737,70 @@ export async function listEntitlementTableEmployees(
   });
 }
 
+/**
+ * "VIEW LIST" FOR THE EMPLOYEES IN NO TABLE of one leave type (the Review step's warning, phase B): the active
+ * employees no selecting table of the type holds today, a keyset page at a time. The same population as
+ * `checkEntitlementTableOverlapTx`'s `uncoveredByType`: the default table is a fallback, not a selection, so it never
+ * covers anybody here, and both read the administrator's directory scope. Two statements: the type's selecting rules
+ * in force, then the page.
+ */
+export async function listLeaveTypeUncoveredEmployees(
+  ctx: SessionContext,
+  p: { leaveTypeId: string; after?: unknown; today?: string },
+): Promise<{ rows: TableEmployee[]; more: boolean }> {
+  if (!UUID.test(p.leaveTypeId)) throw new EntitlementSelectionError('invalid', 'Choose a valid leave type.');
+  const after = cleanCursor(p.after);
+  const today = p.today ?? todayInKualaLumpur();
+  return withTenant(ctx, async (tx) => {
+    const rules = await tx
+      .select({
+        id: entitlementEligibilityRule.id,
+        criteria: entitlementEligibilityRule.criteria,
+        selectionMode: entitlementEligibilityRule.selectionMode,
+      })
+      .from(entitlementEligibilityRule)
+      .innerJoin(
+        entitlementTemplate,
+        and(
+          eq(entitlementTemplate.lineageId, entitlementEligibilityRule.templateLineageId),
+          sql`${entitlementTemplate.validFrom} <= ${today}::date and (${entitlementTemplate.validTo} is null or ${entitlementTemplate.validTo} > ${today}::date)`,
+        ),
+      )
+      .innerJoin(leaveType, eq(leaveType.id, entitlementTemplate.leaveTypeId))
+      .where(
+        and(
+          eq(entitlementTemplate.leaveTypeId, p.leaveTypeId),
+          sql`${entitlementEligibilityRule.templateLineageId} is distinct from ${leaveType.defaultEntitlementTemplateLineageId}`,
+          sql`${entitlementEligibilityRule.validFrom} <= ${today}::date and (${entitlementEligibilityRule.validTo} is null or ${entitlementEligibilityRule.validTo} > ${today}::date)`,
+        ),
+      );
+    const covered = rules.length
+      ? sql.join(
+          rules.map((r) => {
+            const predicate = orgCriteriaPredicate({ criteria: (r.criteria ?? {}) as OrgCriteria, asOf: today });
+            return r.selectionMode === 'named'
+              ? sql`(${predicate} and exists (select 1 from entitlement_eligibility_member um where um.rule_id = ${r.id}::uuid and um.employment_id = employment.id))`
+              : sql`(${predicate})`;
+          }),
+          sql` or `,
+        )
+      : sql`false`;
+    const rows = Array.from(
+      await tx.execute<{ id: string; name: string; code: string | null; company: string }>(sql`
+        select employment.id, up.full_name as name, employment.employee_code as code, uc.legal_name as company
+          from employment join person up on up.id = employment.person_id join company uc on uc.id = employment.company_id
+         where ${IN_WORKFORCE_SCOPE} and ${activeOn(today)} and not (${covered})
+           ${after ? sql`and (up.full_name, employment.id) > (${after.name}::text, ${after.id}::uuid)` : sql``}
+         order by up.full_name, employment.id
+         limit ${SELECTION_PAGE + 1}`),
+    );
+    return {
+      rows: rows.slice(0, SELECTION_PAGE).map((r) => ({ employmentId: r.id, name: r.name, employeeCode: r.code, company: r.company })),
+      more: rows.length > SELECTION_PAGE,
+    };
+  });
+}
+
 // ── The set-up flow's code check (phase B wires it to Next) ───────────────────────────────────────────────────────
 
 /**
@@ -765,4 +832,227 @@ export async function findLeaveTypeWithCode(
       .limit(1);
     return row ?? null;
   });
+}
+
+// ── The new-type set-up's Review (phase B) ────────────────────────────────────────────────────────────────────────
+
+/** Why one table holds Complete back. A table without a name cannot be saved today (the name CHECK); it is still
+ *  named here so the rule the reporter approved is stated in one place. */
+export type SetupTableProblem = 'no_name' | 'tier_without_days' | 'no_employees';
+
+export type SetupReviewTable = {
+  lineageId: string;
+  name: string;
+  serviceBands: ServiceBand[];
+  validFrom: string;
+  /** False for a table whose first version starts later: it is listed, and checked from that day. */
+  inForce: boolean;
+  /** "Use for anyone not in another table". */
+  isDefault: boolean;
+  /** Employees its selection holds today; for the default table, the employees in no other table. */
+  employees: number;
+  mode: SelectionMode | null;
+  /** The saved selection's criteria, so the panel opens on them; null when the table has none. */
+  criteria: Record<string, unknown> | null;
+  /** Rules in force on the table (more than one is a legacy shape the next save collapses). */
+  ruleCount: number;
+  inConflict: boolean;
+  problems: SetupTableProblem[];
+};
+
+export type LeaveTypeSetupReview = {
+  leaveType: { id: string; name: string; code: string };
+  asOf: string;
+  tables: SetupReviewTable[];
+  conflicts: OverlapConflict[];
+  conflictCount: number;
+  /** Active employees in no table (the default table, if any, takes them). A warning; it never blocks Complete. */
+  uncovered: number;
+  /** Complete finishes only when this is true: no table problem and nobody in two tables. */
+  ready: boolean;
+};
+
+/** What the set-up's Basic Leave Info step shows and every step's header names: the first tab's own columns. */
+export type LeaveTypeSetupBasics = {
+  id: string;
+  code: string;
+  country: string;
+  name: string;
+  role: string | null;
+  category: string;
+  description: string | null;
+  paid: boolean;
+  icon: string | null;
+  color: string | null;
+  yearCycleOverride: string | null;
+  eventDaysPerEvent: string | null;
+  eventMaxEvents: number | null;
+  eventMaxTotalDays: string | null;
+  employeeCanApply: boolean;
+  sendToPayroll: boolean;
+  /** "Use for anyone not in another table" (`leave_type.default_entitlement_template_lineage_id`). */
+  defaultTableLineageId: string | null;
+  archived: boolean;
+};
+
+/** One leave type's set-up basics, one statement; null when it is not this tenant's. */
+export async function getLeaveTypeSetupBasics(ctx: SessionContext, p: { leaveTypeId: string }): Promise<LeaveTypeSetupBasics | null> {
+  if (!UUID.test(p.leaveTypeId)) return null;
+  return withTenant(ctx, async (tx) => {
+    const [row] = await tx
+      .select({
+        id: leaveType.id,
+        code: leaveType.code,
+        country: leaveType.country,
+        name: leaveType.name,
+        role: leaveType.role,
+        category: leaveType.category,
+        description: leaveType.description,
+        paid: leaveType.paid,
+        icon: leaveType.icon,
+        color: leaveType.color,
+        yearCycleOverride: leaveType.yearCycleOverride,
+        eventDaysPerEvent: leaveType.eventDaysPerEvent,
+        eventMaxEvents: leaveType.eventMaxEvents,
+        eventMaxTotalDays: leaveType.eventMaxTotalDays,
+        employeeCanApply: leaveType.employeeCanApply,
+        sendToPayroll: leaveType.sendToPayroll,
+        defaultTableLineageId: leaveType.defaultEntitlementTemplateLineageId,
+        archivedAt: leaveType.archivedAt,
+      })
+      .from(leaveType)
+      .where(eq(leaveType.id, p.leaveTypeId))
+      .limit(1);
+    if (!row) return null;
+    const { archivedAt, ...rest } = row;
+    // `employee_can_apply` null is the never-chosen state, which the first tab shows ticked (`!== false`).
+    return { ...rest, role: rest.role ?? null, employeeCanApply: rest.employeeCanApply !== false, archived: archivedAt != null };
+  });
+}
+
+/** A table's own problems, from what the Review already holds. Pure. */
+export function setupTableProblems(t: {
+  name: string;
+  serviceBands: readonly Partial<ServiceBand>[] | null | undefined;
+  isDefault: boolean;
+  inForce: boolean;
+  employees: number;
+}): SetupTableProblem[] {
+  const problems: SetupTableProblem[] = [];
+  if (!t.name.trim()) problems.push('no_name');
+  const bands = t.serviceBands ?? [];
+  if (bands.length === 0 || bands.some((b) => b.days == null || !Number.isFinite(Number(b.days)))) problems.push('tier_without_days');
+  if (t.inForce && !t.isDefault && t.employees === 0) problems.push('no_employees');
+  return problems;
+}
+
+/**
+ * THE REVIEW STEP, READ ONCE: the leave type, its open tables (one row per lineage, the version in force today or the
+ * first one to come), and the overlap report of `checkEntitlementTableOverlapTx` for this leave type only. Three
+ * statements, whatever the number of employees. Null when the leave type is not this tenant's.
+ */
+export async function reviewLeaveTypeSetupTx(
+  tx: Tx,
+  p: { leaveTypeId: string; asOf: string },
+): Promise<LeaveTypeSetupReview | null> {
+  if (!UUID.test(p.leaveTypeId)) return null;
+  const [type] = await tx
+    .select({
+      id: leaveType.id,
+      name: leaveType.name,
+      code: leaveType.code,
+      defaultLineageId: leaveType.defaultEntitlementTemplateLineageId,
+    })
+    .from(leaveType)
+    .where(eq(leaveType.id, p.leaveTypeId))
+    .limit(1);
+  if (!type) return null;
+  const versions = await tx
+    .select({
+      lineageId: entitlementTemplate.lineageId,
+      name: entitlementTemplate.name,
+      serviceBands: entitlementTemplate.serviceBands,
+      validFrom: entitlementTemplate.validFrom,
+    })
+    .from(entitlementTemplate)
+    .where(
+      and(
+        eq(entitlementTemplate.leaveTypeId, p.leaveTypeId),
+        sql`(${entitlementTemplate.validTo} is null or ${entitlementTemplate.validTo} > ${p.asOf}::date)`,
+      ),
+    )
+    .orderBy(asc(entitlementTemplate.validFrom), asc(entitlementTemplate.id));
+  // One row per lineage: the version in force on `asOf`, else the earliest one still to come.
+  const byLineage = new Map<string, (typeof versions)[number]>();
+  for (const v of versions) {
+    const known = byLineage.get(v.lineageId);
+    if (!known || (v.validFrom <= p.asOf && v.validFrom >= known.validFrom)) byLineage.set(v.lineageId, v);
+  }
+  const report = await checkEntitlementTableOverlapTx(tx, { leaveTypeIds: [p.leaveTypeId], asOf: p.asOf });
+  const uncovered = report.uncoveredByType.get(p.leaveTypeId) ?? 0;
+  const tables = [...byLineage.values()]
+    .map((v): SetupReviewTable => {
+      const inForce = v.validFrom <= p.asOf;
+      const isDefault = v.lineageId === type.defaultLineageId;
+      const employees = !inForce ? 0 : isDefault ? uncovered : (report.membersByTable.get(v.lineageId) ?? 0);
+      const serviceBands = (v.serviceBands ?? []) as ServiceBand[];
+      return {
+        lineageId: v.lineageId,
+        name: v.name,
+        serviceBands,
+        validFrom: v.validFrom,
+        inForce,
+        isDefault,
+        employees,
+        mode: report.selectionByTable.get(v.lineageId)?.mode ?? null,
+        criteria: (report.selectionByTable.get(v.lineageId)?.criteria as Record<string, unknown> | undefined) ?? null,
+        ruleCount: report.selectionByTable.get(v.lineageId)?.ruleCount ?? 0,
+        inConflict: report.conflictTables.has(v.lineageId),
+        problems: setupTableProblems({ name: v.name, serviceBands, isDefault, inForce, employees }),
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.lineageId.localeCompare(b.lineageId));
+  return {
+    leaveType: { id: type.id, name: type.name, code: type.code },
+    asOf: p.asOf,
+    tables,
+    conflicts: report.conflicts,
+    conflictCount: report.conflictCount,
+    uncovered,
+    ready: report.conflictCount === 0 && tables.every((t) => t.problems.length === 0),
+  };
+}
+
+/** The Review from a `SessionContext`, in one read-only transaction. */
+export function reviewLeaveTypeSetup(
+  ctx: SessionContext,
+  p: { leaveTypeId: string; asOf?: string },
+): Promise<LeaveTypeSetupReview | null> {
+  return withTenant(ctx, (tx) => reviewLeaveTypeSetupTx(tx, { leaveTypeId: p.leaveTypeId, asOf: p.asOf ?? todayInKualaLumpur() }));
+}
+
+/** Complete, refused: the Review is not ready. Carries the Review so the screen can say which table and why. */
+export class LeaveTypeSetupIncompleteError extends Error {
+  constructor(readonly review: LeaveTypeSetupReview) {
+    const held = review.tables.filter((t) => t.problems.length > 0).map((t) => `${t.name || '(no name)'}: ${t.problems.join(', ')}`);
+    super(`The set-up of ${review.leaveType.name} cannot be completed yet: ${held.join('; ')}.`);
+    this.name = 'LeaveTypeSetupIncompleteError';
+  }
+}
+
+/**
+ * COMPLETE, DECIDED ON THE SERVER. The leave type and its tables are already saved by the steps before; Complete
+ * writes nothing. It re-reads the Review and refuses — `OverlappingEntitlementSelectionError` when anybody is in two
+ * tables, `LeaveTypeSetupIncompleteError` for a table problem — so a post that skips the greyed-out button finishes
+ * nothing. Returns the Review it accepted.
+ */
+export async function completeLeaveTypeSetup(
+  ctx: SessionContext,
+  p: { leaveTypeId: string; asOf?: string },
+): Promise<LeaveTypeSetupReview> {
+  const review = await reviewLeaveTypeSetup(ctx, p);
+  if (!review) throw new EntitlementSelectionError('invalid', 'Choose a valid leave type.');
+  if (review.conflictCount > 0) throw new OverlappingEntitlementSelectionError(review.conflicts, review.conflictCount);
+  if (!review.ready) throw new LeaveTypeSetupIncompleteError(review);
+  return review;
 }

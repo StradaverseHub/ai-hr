@@ -34,6 +34,7 @@ import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
 import { LeaveTypeApprovalReadout, loadLeaveTypeApprovalReadout } from '../approval-readout';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from './leave-type-tabs';
+import { LeaveTypeSetup } from './setup/leave-type-setup';
 import { LeaveTypeApprovalRules, type ApprovalRulesEditorData, type LeaveRuleRowData } from './approval-rules-editor';
 import { LEAVE_APPROVAL_FALLBACK_CHAIN, leaveRuleCatalogue, leaveRuleEmployeeLabels, loadLeaveTypeRulesView } from '@/core/leave-approval-rules';
 import { listApprovalTemplates } from '@/core/leave-approval-template';
@@ -106,11 +107,15 @@ export default async function LeaveConfigTypesPage({
 }: {
   /** `editTemplate` / `editRule` are the embedded Entitlement Tables' edit state — the same two params
    *  the standalone screen uses, so the one shared block reads one contract on every mount. */
-  searchParams: Promise<{ error?: string; editTemplate?: string; editRule?: string }>;
+  searchParams: Promise<{ error?: string; editTemplate?: string; editRule?: string; setup?: string; step?: string; edit?: string }>;
 }) {
   const s = await requireAdmin();
+  const { error, editTemplate, editRule, setup, step, edit } = await searchParams;
+  // 16282297 phase B — "+ Add New Leave" continues into the new type's three-step set-up, drawn here instead of the
+  // workspace while the address names it (`?setup=<id>&step=…`, lib/leave-type-setup.ts). Asked before the workspace's
+  // reads, so a set-up step costs only its own (setup/leave-type-setup.tsx).
+  if (setup) return <LeaveTypeSetup s={s} params={{ setup, step, edit, error }} />;
   const t = await getTranslations('admin.leave');
-  const { error, editTemplate, editRule } = await searchParams;
   const header = await leaveConfigPageHeader('leaveTypes');
 
   // 10b59703 — the job-grade list LEFT this read with Run earned accrual, whose scope selector was its

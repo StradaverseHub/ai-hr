@@ -314,12 +314,38 @@ export async function loadEntitlementTablesData(s: SessionContext): Promise<Enti
   };
 }
 
+/**
+ * 16282297 phase B — THE CRITERIA VOCABULARY ALONE, for the new leave type's set-up, whose Entitlement Tables step needs
+ * the selection panel's filters but none of the rest of `loadEntitlementTablesData` (every type, rule, grade group and
+ * delete blocker of the tenant). The same readers and the same `buildOrgCriteriaSections` call as above, so the two
+ * mounts offer the same filters; the active job-grade catalogue only, as above.
+ */
+export async function loadSelectionCriteriaSections(s: SessionContext): Promise<CriteriaSection[]> {
+  const tOrg = await getTranslations('admin.profileOptions.category');
+  const tEmploymentType = await getTranslations('people.wizard.employmentType');
+  const tCrit = await getTranslations('admin.leave.adjustmentsCriteria');
+  const [companies, departments, grades, positions, costCenters, businessUnits, profileOptions, locations] = await Promise.all([
+    listCompanies(s),
+    listDepartments(s),
+    listJobGrades(s),
+    listPositions(s),
+    listCostCenters(s),
+    listBusinessUnits(s),
+    listAllProfileOptions(s),
+    listLocationChoices(s),
+  ]);
+  return buildOrgCriteriaSections(
+    { companies, departments, grades: grades.filter((g) => g.archivedAt == null), positions, costCenters, businessUnits, locations, profileOptions },
+    { crit: tCrit, org: tOrg, employmentType: tEmploymentType },
+  );
+}
+
 /** The stored JSONB back into the editor's string cells. An absent optional column stays BLANK, never 0
  *  — a blank box and a typed 0 are different facts everywhere else in this file, and `formatDayInput`
  *  is built around exactly that distinction (4a1abc4a). The three DAY columns open at 2dp so the box
  *  already shows what the on-blur tidier would produce; the YEAR columns are untouched — they count
  *  years of service, and "0.00 years" would say something about that column that is not true. */
-const toEditable = (
+export const toEditable = (
   bands: { fromYears: number; toYears: number | null; days: number; carryForwardDays?: number | null; maxBalanceDays?: number | null }[],
 ): EditableBand[] =>
   bands.map((b) => ({

@@ -23,6 +23,7 @@ import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import type { OverlapConflict, SelectionCandidate, SelectionCursor, SelectionOp, TableEmployee } from '@/packs/leave/service';
 import {
   listEntitlementTableEmployeesAction,
+  listLeaveTypeUncoveredEmployeesAction,
   saveEntitlementSelectionAction,
   searchEntitlementSelectionAction,
 } from './selection-actions';
@@ -340,6 +341,48 @@ function SelectionDrawer({
 
 function TableEmployeesDrawer({ templateLineageId, tableName, onClose }: { templateLineageId: string; tableName: string; onClose: () => void }) {
   const t = useTranslations('admin.entitlementSelection');
+  const fetchPage = useCallback(
+    (after: SelectionCursor | null) => listEntitlementTableEmployeesAction({ templateLineageId, after }),
+    [templateLineageId],
+  );
+  return <EmployeeListDrawer title={t('viewListTitle', { table: tableName })} fetchPage={fetchPage} onClose={onClose} />;
+}
+
+/**
+ * Phase B — the set-up Review's "in no table" warning: its count and a View list of the leave type's active employees
+ * no selecting table holds (`listLeaveTypeUncoveredEmployeesAction`), in the same keyset-paged drawer as a table's list.
+ */
+export function LeaveTypeUncoveredList({ leaveTypeId, label, title }: { leaveTypeId: string; label: string; title: string }) {
+  const t = useTranslations('admin.entitlementSelection');
+  const [open, setOpen] = useState(false);
+  const fetchPage = useCallback(
+    (after: SelectionCursor | null) => listLeaveTypeUncoveredEmployeesAction({ leaveTypeId, after }),
+    [leaveTypeId],
+  );
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <span>{label}</span>
+      <button type="button" className={btn} onClick={() => setOpen(true)} data-testid="uncovered-view-list">
+        {t('viewListButton')}
+      </button>
+      {open ? <EmployeeListDrawer title={title} fetchPage={fetchPage} onClose={() => setOpen(false)} /> : null}
+    </span>
+  );
+}
+
+type EmployeePage = { ok: true; value: { rows: TableEmployee[]; more: boolean } } | { ok: false; error: string };
+
+/** One keyset-paged list of employees in a drawer: a table's View list, or the employees in no table. */
+function EmployeeListDrawer({
+  title,
+  fetchPage,
+  onClose,
+}: {
+  title: string;
+  fetchPage: (after: SelectionCursor | null) => Promise<EmployeePage>;
+  onClose: () => void;
+}) {
+  const t = useTranslations('admin.entitlementSelection');
   const [rows, setRows] = useState<TableEmployee[]>([]);
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -348,7 +391,7 @@ function TableEmployeesDrawer({ templateLineageId, tableName, onClose }: { templ
   const load = useCallback(
     async (after: SelectionCursor | null) => {
       setBusy(true);
-      const res = await listEntitlementTableEmployeesAction({ templateLineageId, after });
+      const res = await fetchPage(after);
       setBusy(false);
       if (!res.ok) {
         setError(res.error);
@@ -357,7 +400,7 @@ function TableEmployeesDrawer({ templateLineageId, tableName, onClose }: { templ
       setRows((prev) => (after ? [...prev, ...res.value.rows] : res.value.rows));
       setMore(res.value.more);
     },
-    [templateLineageId],
+    [fetchPage],
   );
   useEffect(() => {
     void load(null);
@@ -365,7 +408,7 @@ function TableEmployeesDrawer({ templateLineageId, tableName, onClose }: { templ
   const lastRow = rows[rows.length - 1];
 
   return (
-    <Drawer open onOpenChange={(o) => (o ? null : onClose())} title={t('viewListTitle', { table: tableName })}>
+    <Drawer open onOpenChange={(o) => (o ? null : onClose())} title={title}>
       <div className="space-y-3">
         {error ? (
           <p role="alert" className="text-sm text-destructive">

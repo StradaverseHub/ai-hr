@@ -131,6 +131,7 @@ import { LEAVE_EXPLANATION_KEYS, type LeaveFormulaConfig } from '@/core/leave-fo
 import { requireAdmin } from '@/lib/authz';
 import { LeaveRuleError } from '@/lib/leave-approval-rules';
 import type { LeaveCategory } from '@/lib/leave-category';
+import { leaveTypeSetupHref } from '@/lib/leave-type-setup';
 import { LeaveTypeTabError, saveLeaveTypeTab, type LeaveTypeTabCommand, type LeaveTypeTabOutcome } from '@/core/leave-type-tab-save';
 import {
   createGradeGroup,
@@ -792,10 +793,11 @@ export async function createLeaveTypeAction(formData: FormData) {
     // The ?error= banner is mirrored inside the still-open dialog by the page.
     fail(ENTITLEMENTS, e);
   }
-  // Success: carry the stay-on-save #type-<id> anchor (the 097de541 deep-link contract) so the workspace
-  // selects the just-created type and closes the add dialog.
+  // 16282297 phase B — success continues into the new type's three-step set-up (Basic Leave Info → Entitlement
+  // Tables → Review, app/admin/leave-config/types/setup). The step lives in the URL; leaving part-way keeps what was
+  // saved, and the type is on the list from this moment. Complete opens it on its tabs (#type-<id>).
   revalidatePath(ENTITLEMENTS);
-  redirect(`${ENTITLEMENTS}#type-${created.id}`);
+  redirect(leaveTypeSetupHref(created.id, 'basic'));
 }
 
 /** ADR-0038 carry-forward expiry: an empty month/day field means "no expiry" → null. */

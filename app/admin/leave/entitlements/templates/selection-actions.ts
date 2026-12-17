@@ -2,7 +2,8 @@
 
 /**
  * 16282297 — the server actions of an entitlement table's selection: the Select Eligible Employees panel (search, Save
- * Selection), the table's View list, and the leave-type code check the set-up flow's Next uses (phase B).
+ * Selection), the table's View list, and, for the new leave type's set-up (phase B), the code check its Next uses and
+ * the Review's list of employees in no table.
  *
  * Every one asks `requireAdmin()` — the leave configuration administrator, as every other entitlement table action —
  * and reaches the services through packs/leave/service. Each is measured with `observeStatements` on the 5,000
@@ -23,6 +24,7 @@ import {
   cleanSelectionCriteria,
   findLeaveTypeWithCode,
   listEntitlementTableEmployees,
+  listLeaveTypeUncoveredEmployees,
   reprojectEntitlementForLeaveTypeCohort,
   saveEntitlementTableSelection,
   searchEntitlementSelection,
@@ -137,6 +139,25 @@ export async function listEntitlementTableEmployeesAction(input: {
       ok: true,
       value: await listEntitlementTableEmployees(s, {
         templateLineageId: String(input?.templateLineageId ?? ''),
+        after: input?.after ?? null,
+      }),
+    };
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+/** The set-up Review's "in no table" View list (phase B): the leave type's active employees no selecting table holds. */
+export async function listLeaveTypeUncoveredEmployeesAction(input: {
+  leaveTypeId: string;
+  after?: SelectionCursor | null;
+}): Promise<{ ok: true; value: { rows: TableEmployee[]; more: boolean } } | Failure> {
+  const s = await requireAdmin();
+  try {
+    return {
+      ok: true,
+      value: await listLeaveTypeUncoveredEmployees(s, {
+        leaveTypeId: String(input?.leaveTypeId ?? ''),
         after: input?.after ?? null,
       }),
     };

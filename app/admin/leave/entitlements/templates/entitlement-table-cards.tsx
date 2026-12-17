@@ -2,7 +2,7 @@
  * 16282297 — THE LEAVE TYPE'S ENTITLEMENT TABLES AS CARDS, EACH CARRYING ITS OWN EMPLOYEES.
  *
  * Replaces the separate "Benefit schemes" list on the leave type's Entitlement tab (the list stays in source, gated
- * off by `showBenefitSchemes`, until phase B removes it). Each card shows the table's name, its tiers, "Eligible
+ * off by `showBenefitSchemes`, pinned by r270/r369 until a clean-up removes it). Each card shows the table's name, its tiers, "Eligible
  * employees: N", how they are chosen, and the two buttons that open the selection panel and the list
  * (`EntitlementTableSelection`). A table holding an employee another table also holds is marked red, and the list of
  * those employees sits above the cards with an "Edit selection" link per table.
@@ -59,6 +59,7 @@ export async function EntitlementTableCards({
   criteriaSections,
   returnField,
   manageHref,
+  formFooter,
 }: {
   leaveTypeId: string;
   /** This leave type's tables in force today (one row per lineage). */
@@ -69,6 +70,9 @@ export async function EntitlementTableCards({
   returnField: ReactNode;
   /** Where the table's own editor opens (rename, tiers, delete). */
   manageHref: (lineageId: string) => string;
+  /** Phase B: the new leave type's set-up has no tab save bar, so it passes its own Save for the default choice here,
+   *  inside the form. The Entitlement tab passes nothing: its one Save sends this card with the rest of the tab. */
+  formFooter?: ReactNode;
 }) {
   const t = await getTranslations('admin.entitlementSelection');
   const filterFields = selectionFilterFields(criteriaSections);
@@ -164,6 +168,7 @@ export async function EntitlementTableCards({
             <input type="radio" name="defaultTemplateLineageId" value="" defaultChecked={!defaultLineageId} />
             {t('noDefault')}
           </label>
+          {formFooter}
         </TabCardForm>
         {uncovered > 0 ? (
           <p className="text-xs text-amber-800 dark:text-amber-300" data-testid="entitlement-uncovered">

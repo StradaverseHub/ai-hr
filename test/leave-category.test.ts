@@ -202,11 +202,19 @@ describe('§2 030d6d8d · migration 10030 spells the same rule', () => {
 describe('§3 030d6d8d · the migration is allocated as recorded', () => {
   const sha = createHash('sha256').update(readFileSync(resolve(ROOT, `db/migrations/${TAG}.sql`))).digest('hex');
 
-  it('is the last journal entry, at its reserved index and timestamp, with 13420 left free', () => {
+  // 16282297 (stacked on this branch) appends 10040 after it, so the entry is found by its tag and every later
+  // entry must sort after it by index and timestamp; it was the last entry when 030d6d8d was built.
+  it('is in the journal at its reserved index and timestamp, before every later entry, with 13420 left free', () => {
     const journal = JSON.parse(read('db/migrations/meta/_journal.json')) as {
       entries: { idx: number; version: string; when: number; tag: string; breakpoints: boolean }[];
     };
-    expect(journal.entries.at(-1)).toEqual({ idx: 13430, version: '7', when: 1795495010030, tag: TAG, breakpoints: true });
+    const at = journal.entries.findIndex((e) => e.tag === TAG);
+    expect(at, 'the entry').toBeGreaterThan(-1);
+    expect(journal.entries[at]).toEqual({ idx: 13430, version: '7', when: 1795495010030, tag: TAG, breakpoints: true });
+    for (const later of journal.entries.slice(at + 1)) {
+      expect(later.idx, later.tag).toBeGreaterThan(13430);
+      expect(later.when, later.tag).toBeGreaterThan(1795495010030);
+    }
     expect(journal.entries.some((e) => e.idx === 13420)).toBe(false);
   });
 
