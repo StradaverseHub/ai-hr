@@ -151,7 +151,7 @@ describe('Pay Items chosen by Payroll Category, unit converted when posted (boar
   expect(byId.get(daily.id)).toMatchObject({pricedBy:'days',overtimeCategory:true});
   expect(byId.get(noRate.id)).toMatchObject({pricedBy:null,overtimeCategory:true});
   expect(byId.get(allowance.id)).toMatchObject({pricedBy:'hours',overtimeCategory:false});
-  expect(byId.get(hourly.id)!.label).toMatch(/^OTQ_[0-9a-f]{8} · Fictional OT hourly$/);
+  expect(byId.get(hourly.id)!.label).toMatch(/^OTQ_[0-9A-F]{8} · Fictional OT hourly$/);
   // An item added under Payroll > Pay Items appears on the next load.
   const later=await payItem(ctx,{kind:'per_hour',rate:60},'overtime','Fictional OT added later');
   expect((await offered()).find(item=>item.id===later.id)).toMatchObject({overtimeCategory:true,pricedBy:'hours'});

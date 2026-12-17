@@ -154,10 +154,13 @@ async function quantityPayItemIssuesTx(tx:Tx,ctx:SessionContext,definition:Overt
  const ids=[...new Set(tiers.map(row=>row.tier.mapping.earningItemId))];
  const rows=ids.length?await tx.select({id:s.payComponent.id,kind:s.payComponent.kind,isNonPayable:s.payComponent.isNonPayable,archivedAt:s.payComponent.archivedAt,pendingInputKind:s.payComponent.pendingInputKind,rule:s.payComponent.rule,appliedCompanyIds:s.payComponent.appliedCompanyIds}).from(s.payComponent).where(and(eq(s.payComponent.tenantId,ctx.tenantId),inArray(s.payComponent.id,ids))):[];
  const byId=new Map(rows.map(row=>[row.id,{...row,rule:row.rule as PayRule|null}]));
- return tiers.flatMap(({tier,path}):OvertimeIssue[]=>{const item=byId.get(tier.mapping.earningItemId);
+ // One problem for the pattern (not one per range) when a Minutes or Hours range posts to a day-priced item without
+ // the hours in one day.
+ const needsDay=!definition.dayMinutes&&tiers.some(({tier})=>{const item=byId.get(tier.mapping.earningItemId);return tier.payment.method==='quantity'&&tier.payment.unit!=='days'&&!!item&&overtimePayItemQuantityUnit(item)==='days';});
+ const dayIssue:OvertimeIssue[]=needsDay?[{code:'invalid',path:'dayMinutes',severity:'error',detail:'Enter the hours in one day: a range posts to a Pay Item priced by the day.'}]:[];
+ return [...dayIssue,...tiers.flatMap(({tier,path}):OvertimeIssue[]=>{const item=byId.get(tier.mapping.earningItemId);
   if(tier.payment.method!=='quantity'||!item||!overtimePayItemFits(item,companyIds))return [{code:'invalid',path,severity:'error',detail:'Choose a Pay Item with an hourly or daily rate (per hour, per day, or a formula that reads hours or days) that applies to every company of this pattern. A Pay Item with no rate set cannot price overtime: set its rate under Payroll > Pay Items, or choose another Pay Item.'}];
-  if(tier.payment.unit!=='days'&&overtimePayItemQuantityUnit(item)==='days'&&!definition.dayMinutes)return [{code:'invalid',path:'dayMinutes',severity:'error',detail:'Enter the hours in one day: a range posts to a Pay Item priced by the day.'}];
-  return [];});
+  return [];})];
 }
 async function patternWritable(tx:Tx,ctx:SessionContext,pattern:typeof s.overtimePattern.$inferSelect){if(pattern.kind!=='formula'||!pattern.creationCompanyId)return false;const ids=await tx.select({id:s.overtimePatternVersionCompany.companyId}).from(s.overtimePatternVersionCompany).innerJoin(s.overtimePatternVersion,eq(s.overtimePatternVersion.id,s.overtimePatternVersionCompany.versionId)).where(eq(s.overtimePatternVersion.patternId,pattern.id));try{await administerCompanies(tx,ctx,[pattern.creationCompanyId,...ids.map(row=>row.id)]);return true;}catch(error){if(error instanceof OvertimeOwnerError&&error.code==='permission')return false;throw error;}}
 /** 2f803985 — the legacy compatibility pattern that carries a Schedule Group's overtime bands (one per group,
