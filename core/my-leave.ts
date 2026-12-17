@@ -238,22 +238,25 @@ const primaryRank = (code: string | null) => {
  * force today (earnedCycleStart stepped back a day at a time — the mapping myLeaveDashboard renders with). For a
  * January–December type this is exactly the calendar years with rows. Never a future year.
  */
-async function offeredLeaveYears(
+export async function offeredLeaveYears(
   ctx: SessionContext,
   employmentId: string,
   today: string,
   hiredOn: string,
   cycleByType: Map<string, string | null | undefined>,
+  existingTx?: Tx,
 ): Promise<number[]> {
   const currentYear = Number(today.slice(0, 4));
   const typeIds = [...cycleByType.keys()];
   if (typeIds.length === 0) return [currentYear];
-  const rows = await withTenant(ctx, (tx) =>
+  // faec69d3 — exported for Leave Management's Leave Year selector, which reads inside its own snapshot (`existingTx`);
+  // My Leave omits it and reads in its own transaction exactly as before.
+  const read = (tx: Tx) =>
     tx
       .selectDistinct({ typeId: leaveLedger.leaveTypeId, d: leaveLedger.effectiveOn })
       .from(leaveLedger)
-      .where(and(eq(leaveLedger.employmentId, employmentId), inArray(leaveLedger.leaveTypeId, typeIds), lt(leaveLedger.effectiveOn, today))),
-  );
+      .where(and(eq(leaveLedger.employmentId, employmentId), inArray(leaveLedger.leaveTypeId, typeIds), lt(leaveLedger.effectiveOn, today)));
+  const rows = await (existingTx ? read(existingTx) : withTenant(ctx, read));
   const backs = new Set<number>();
   for (const typeId of typeIds) {
     const cycle = cycleByType.get(typeId);
@@ -272,6 +275,18 @@ async function offeredLeaveYears(
     }
   }
   return [currentYear, ...[...backs].sort((a, b) => a - b).map((n) => currentYear - n)];
+}
+
+/**
+ * The leave year a selection maps to for ONE leave type: the cycle in force today, then one cycle back per year
+ * before the current one (`back` = currentYear − selectedYear). The day before a cycle opens belongs to the cycle
+ * before it, so this can neither repeat a cycle nor skip one. My Leave's cards and Leave Management's overview
+ * (faec69d3) both map a year through this, so the two screens cannot show different leave years for one choice.
+ */
+export function leaveYearCycleBack(hiredOn: string, today: string, cycle: string | null | undefined, back: number): { cycleStart: string; cycleEnd: string } {
+  let cycleStart = earnedCycleStart(hiredOn, today, cycle);
+  for (let n = back; n > 0; n--) cycleStart = earnedCycleStart(hiredOn, dayBefore(cycleStart), cycle);
+  return { cycleStart, cycleEnd: leaveCycleEnd(cycleStart) };
 }
 
 /** Bounds offeredLeaveYears' walk back (a century of leave years). */
@@ -410,11 +425,7 @@ async function buildMyLeaveDashboard(
     const cycle = cycleByType.get(storyId);
     // The cycle in force today, then one cycle back per year before the current one (see the header): the day
     // before a cycle opens belongs to the cycle before it, so this can neither repeat a cycle nor skip one.
-    let cycleStart = earnedCycleStart(hiredOn, today, cycle);
-    for (let back = currentYear - selectedYear; back > 0; back--) {
-      cycleStart = earnedCycleStart(hiredOn, dayBefore(cycleStart), cycle);
-    }
-    const cycleEnd = leaveCycleEnd(cycleStart);
+    const { cycleStart, cycleEnd } = leaveYearCycleBack(hiredOn, today, cycle, currentYear - selectedYear);
     const asOf = cycleEnd;
     const isCurrentCycle = cycleStart <= today && today <= cycleEnd;
     // r302 hand-fix (defect 3b) — a leave year that ended before the employee joined is not theirs to show.

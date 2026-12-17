@@ -340,7 +340,9 @@ export async function listLeaveInquiryEmployeesTx(ctx:SessionContext,tx:Tx,compa
 /** Minimal exact legacy picker candidates. All company/org/status predicates are
  * native; Unicode search candidates remain conservative until the JS matcher. */
 export type LeaveInquiryPickerIdentity=Pick<LeaveInquiryEmployee,'employmentId'|'name'|'employeeCode'|'company'|'companyId'>&{assignmentId:string|null};
-export type LeaveInquiryPickerFilters={query:string;companyId:string;businessUnitId:string;departmentId:string;status:string};
+export type LeaveInquiryPickerFilters={query:string;companyId:string;businessUnitId:string;departmentId:string;status:string;
+ /** 73772a36 — Leave Management's opt-in narrowers: the current assignment's position, the employment's job grade. */
+ positionId?:string;gradeId?:string};
 export async function listLeaveInquiryPickerIdentitiesTx(ctx:SessionContext,tx:Tx,companyIds:readonly string[],filters:LeaveInquiryPickerFilters){
  ctx=structuredClone(ctx);companyIds=companyIds.slice();filters={...filters};await assertReadCompositionPrincipalTx(tx,ctx);
  if(!companyIds.length)return [];
@@ -356,6 +358,8 @@ export async function listLeaveInquiryPickerIdentitiesTx(ctx:SessionContext,tx:T
   and ${filters.businessUnitId?sql`${assignment.businessUnitId}=${filters.businessUnitId}::uuid`:sql`true`}
   and ${filters.departmentId?sql`${assignment.departmentId}=${filters.departmentId}::uuid`:sql`true`}
   and ${filters.status?filters.status==='active'?sql`${employment.terminatedOn} is null`:sql`${employment.terminatedOn} is not null`:sql`true`}
+  ${filters.positionId?sql`and ${assignment.positionId}=${filters.positionId}::uuid`:sql``}
+  ${filters.gradeId?sql`and ${employment.gradeId}=${filters.gradeId}::uuid`:sql``}
   and ${search} order by ${person.fullName}`);
 }
 export type LeaveInquiryPickerFacet=Pick<LeaveInquiryEmployee,'companyId'|'company'|'departmentId'|'department'|'businessUnitId'|'businessUnit'>;
@@ -368,6 +372,19 @@ export async function leaveInquiryPickerFacetsTx(ctx:SessionContext,tx:Tx,compan
   ${assignment.businessUnitId} as "businessUnitId",${businessUnit.name} as "businessUnit",(count(*) over())::int as "populationTotal"
   ${payrollProcessEmployeeFrom} where ${anyUuid(employment.companyId, companyIds)}`);
  return {populationTotal:rows[0]?.populationTotal??0,rows:rows.map(({populationTotal,...row})=>row)};
+}
+/** 73772a36 — the Position and Job Grade choices the Leave Management picker offers: the positions on the admitted
+ *  population's current assignments and the grades on its employments, one statement for both (no per-company read),
+ *  each tagged with the company it was seen in so the caller can narrow positions to a chosen company. */
+export type LeaveInquiryPickerOrgFacet={kind:'position'|'grade';id:string;name:string;companyId:string};
+export async function leaveInquiryPickerOrgFacetsTx(ctx:SessionContext,tx:Tx,companyIds:readonly string[]){
+ ctx=structuredClone(ctx);companyIds=companyIds.slice();await assertReadCompositionPrincipalTx(tx,ctx);
+ if(!companyIds.length)return [] as LeaveInquiryPickerOrgFacet[];
+ return tx.execute<LeaveInquiryPickerOrgFacet>(sql`select distinct 'position' as kind,${position.id} as id,${position.title} as name,${employment.companyId} as "companyId"
+  ${payrollProcessEmployeeFrom} where ${anyUuid(employment.companyId, companyIds)} and ${position.id} is not null
+  union
+  select distinct 'grade' as kind,${jobGrade.id} as id,${jobGrade.name} as name,${employment.companyId} as "companyId"
+  ${payrollProcessEmployeeFrom} inner join ${jobGrade} on ${jobGrade.id}=${employment.gradeId} where ${anyUuid(employment.companyId, companyIds)}`);
 }
 /** Hydrate only retained candidate rows, preserving the legacy join identity. */
 export async function leaveInquiryPickerDisplayRowsTx(ctx:SessionContext,tx:Tx,companyIds:readonly string[],identities:readonly LeaveInquiryPickerIdentity[]){

@@ -153,3 +153,5 @@ export {myLeaveDashboard,myCurrentLeaveCards,myCurrentLeaveSnapshotCards} from '
 export { benefitSchemeViewTx, ownBenefitSchemeViewTx } from '../../core/entitlement-scheme-view';
 // 23e87eef: authorized All/single inquiry read contract, registered with the pack drift guard.
 export * from '../../core/leave-inquiry';
+// 73772a36 — Leave Management workspace reads, under the inquiry snapshot above. In BOTH drift lists.
+export * from '../../core/leave-management';
