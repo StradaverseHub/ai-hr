@@ -32406,7 +32406,7 @@
       "dayHours": "Số giờ trong một ngày (khi một khoảng dùng Ngày hoặc Khoản lương tính theo ngày)",
       "hoursInADay": "giờ",
       "dayHoursHelp": "Ngày = số phút đã làm tròn ÷ (số giờ này × 60). Hệ thống không bao giờ tự chọn con số này thay bạn.",
-      "moneyFromPayItem": "Số tiền lấy từ cài đặt riêng của từng Khoản lương trong Bảng lương (ví dụ mức theo giờ hoặc theo ngày). Bảng này chỉ quyết định ghi nhận bao nhiêu thời gian và theo đơn vị nào.",
+      "moneyFromPayItem": "Số tiền lấy từ cài đặt riêng của từng Khoản lương trong Bảng lương (ví dụ mức theo giờ hoặc theo ngày, hoặc Mã công thức). Bảng này chỉ quyết định ghi nhận bao nhiêu thời gian và theo đơn vị nào.",
       "noPayItems": "Chưa có Khoản lương đang hoạt động nào thuộc Nhóm bảng lương Tăng ca áp dụng cho các [[legalEntity.otherLower]] này. Hãy thiết lập trước trong Bảng lương > Khoản lương.",
       "problems": {
         "rowsRequired": "Thêm ít nhất một khoảng.",
@@ -32445,14 +32445,18 @@
       "pricedBy": {
         "hours": "theo giờ",
         "days": "theo ngày",
+        "formula": "tính theo công thức",
         "none": "chưa đặt mức"
       },
       "notOvertimeCategory": "{item} (không thuộc nhóm Tăng ca)",
       "rowNotice": {
-        "noRate": "{item} không có mức theo giờ hoặc theo ngày, nên Bảng lương không thể tính khoản tăng ca này. Hãy đặt mức trong Bảng lương > Khoản lương, hoặc chọn Khoản lương khác.",
+        "noRate": "{item} không có mức theo giờ hoặc theo ngày và không có Mã công thức mà Bảng lương dùng được, nên Bảng lương không thể tính khoản tăng ca này. Hãy đặt mức hoặc Mã công thức trong Bảng lương > Khoản lương, hoặc chọn Khoản lương khác.",
         "convertToHours": "Ghi nhận vào {item} theo giờ: 1 ngày = {hours} giờ.",
         "convertToDays": "Ghi nhận vào {item} theo ngày: {hours} giờ = 1 ngày.",
-        "convertNeedsDayHours": "Ghi nhận vào {item} theo {unit}, quy đổi bằng số giờ trong một ngày. Hãy nhập bên dưới."
+        "convertNeedsDayHours": "Ghi nhận vào {item} theo {unit}, quy đổi bằng số giờ trong một ngày. Hãy nhập bên dưới.",
+        "formulaMinutes": "Ghi nhận vào {item} theo phút; công thức của {item} sẽ tính số tiền.",
+        "formulaHours": "Ghi nhận vào {item} theo giờ; công thức của {item} sẽ tính số tiền.",
+        "formulaDays": "Ghi nhận vào {item} theo ngày; công thức của {item} sẽ tính số tiền."
       }
     },
     "eligibilityStep": {

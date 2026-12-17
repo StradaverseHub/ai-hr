@@ -36,6 +36,7 @@ import {
   lockNativePayrollBatchPeriodTx, tryLockNativePayrollClosePeriodTx, PayrollPeriodOwnershipUnavailable, withRunPayPeriod,
 } from './payroll-period-lock';
 import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, assertOvertimeCashInsideTenureTx, readPayrollOvertimeCoverageTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
+import { overtimePostedQuantityDisplay } from './overtime-pattern-pay-item';
 import { releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
 import {readPcbExemptions, type PcbExemptionRow} from './pcb-exemptions';
 import { classifyNonCashBenefit, nonCashBenefitStream, NonCashBenefitConfigurationError, readPcbNonCash, totalNonCash, taxableNonCash, taxableNonCashByStream, versionedPcbNonCash, withNonCashStream, type NonCashEntry, type NonCashEaEntry } from '../localization/noncash-benefits';
@@ -8424,7 +8425,10 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           }
         }
         for(const line of patternLines) { const amount = allocations.get(line.settlementId+':'+line.lineId) ?? 0;
-          if(amount>0) stampComponentLines.push({code:line.earningItemCode,name:line.earningItemName,amount,buckets:[{bucket:'ot',amount}],...line.treatment}); }
+          // c6abbfa9 — a line posted to a Formula ID item shows its posted quantity in the range's Convert Unit ("90 minutes"),
+          // only while the whole priced amount is paid (a policy cap never sits beside the whole quantity). Rate lines unchanged.
+          const posted = line.posted && amount === Number(line.amountMinorUnits)/100 ? { inputQuantity: { qty: overtimePostedQuantityDisplay(line.posted), unit: line.posted.unit } } : {};
+          if(amount>0) stampComponentLines.push({code:line.earningItemCode,name:line.earningItemName,amount,buckets:[{bucket:'ot',amount}],...line.treatment,...posted}); }
       }
       // Version 1 (byte for byte as before) unless an entry is Additional, then version 2 with every stream explicit.
       const nonCashSnapshot=versionedPcbNonCash({current:totalNonCash(cumulativeEntries),ownedCurrent:totalNonCash(ownedEntries),owned:nonCashOwned,cumulative:nonCashCumulative,before:nonCashBefore,

@@ -14,7 +14,9 @@ const next=(to:string)=>/^\d{1,6}$/.test(to.trim())?String(Number(to.trim())+1):
  * activation checks own the meaning (lib/overtime-pattern-settings.ts). Pay Items offered (b6acf424): every Pay Item whose
  * Payroll Category is Overtime and that applies to every company chosen in Eligibility, whatever its unit; each says
  * how Payroll prices it. A unit that differs is converted when posted (shown under the row); an item with no rate is
- * flagged, and activation refuses it. A saved item outside the Overtime category is kept and flagged. */
+ * flagged, and activation refuses it. A saved item outside the Overtime category is kept and flagged. c6abbfa9: a Formula
+ * ID item receives the row's own Convert Unit, never converted, and its formula works out the amount (shown under the row);
+ * only an item with neither a rate nor a usable Formula ID is flagged. */
 export function OvertimeSettingsTable({value,onChange,payItems,companyIds,disabled=false}:{value:OvertimeSettings;onChange:(next:OvertimeSettings)=>void;payItems:OvertimePatternSetup['payItems'];companyIds:readonly string[];disabled?:boolean}) {
   const t=useTranslations('overtimePatterns.settingsTable');
   const pricing:OvertimePayItemPricing=id=>payItems.find(item=>item.id===id)?.pricedBy;
@@ -30,6 +32,7 @@ export function OvertimeSettingsTable({value,onChange,payItems,companyIds,disabl
   const rowNotice=(row:OvertimeSettingsRow)=>{
     const item=payItems.find(entry=>entry.id===row.earningItemId);if(!item)return null;
     if(item.pricedBy===null)return t('rowNotice.noRate',{item:item.label});
+    if(item.pricedBy==='formula')return row.unit?t(row.unit==='minutes'?'rowNotice.formulaMinutes':row.unit==='hours'?'rowNotice.formulaHours':'rowNotice.formulaDays',{item:item.label}):null;
     const converted=overtimeRowConversion(row,pricing);if(!converted)return null;
     if(!dayHours)return t('rowNotice.convertNeedsDayHours',{item:item.label,unit:t(`units.${converted}`)});
     return t(converted==='hours'?'rowNotice.convertToHours':'rowNotice.convertToDays',{item:item.label,hours:dayHours});

@@ -32406,7 +32406,7 @@
       "dayHours": "Jam dalam sehari (apabila julat menggunakan Hari atau Item Gaji dibayar mengikut hari)",
       "hoursInADay": "jam",
       "dayHoursHelp": "Hari = minit dibundarkan ÷ (jam ini × 60). Sistem tidak sekali-kali memilih nombor ini untuk anda.",
-      "moneyFromPayItem": "Jumlah wang datang daripada tetapan setiap Item Gaji dalam Gaji (contohnya kadar sejam atau sehari). Jadual ini hanya menentukan berapa banyak masa dipos, dan dalam unit apa.",
+      "moneyFromPayItem": "Jumlah wang datang daripada tetapan setiap Item Gaji dalam Gaji (contohnya kadar sejam atau sehari, atau ID formulanya). Jadual ini hanya menentukan berapa banyak masa dipos, dan dalam unit apa.",
       "noPayItems": "Belum ada Item Gaji aktif dengan Kategori Gaji Kerja Lebih Masa untuk [[legalEntity.otherLower]] ini. Sediakan satu dalam Gaji > Item Gaji dahulu.",
       "problems": {
         "rowsRequired": "Tambah sekurang-kurangnya satu julat.",
@@ -32445,14 +32445,18 @@
       "pricedBy": {
         "hours": "sejam",
         "days": "sehari",
+        "formula": "dikira oleh formula",
         "none": "tiada kadar ditetapkan"
       },
       "notOvertimeCategory": "{item} (bukan dalam kategori Kerja Lebih Masa)",
       "rowNotice": {
-        "noRate": "{item} tiada kadar sejam atau sehari, jadi Gaji tidak dapat mengira kerja lebih masa ini. Tetapkan kadarnya dalam Gaji > Item Gaji, atau pilih Item Gaji lain.",
+        "noRate": "{item} tiada kadar sejam atau sehari dan tiada ID formula yang boleh digunakan oleh Gaji, jadi Gaji tidak dapat mengira kerja lebih masa ini. Tetapkan kadar atau ID formulanya dalam Gaji > Item Gaji, atau pilih Item Gaji lain.",
         "convertToHours": "Dipos ke {item} sebagai jam: 1 hari = {hours} jam.",
         "convertToDays": "Dipos ke {item} sebagai hari: {hours} jam = 1 hari.",
-        "convertNeedsDayHours": "Dipos ke {item} sebagai {unit}, ditukar dengan jam dalam sehari. Masukkan di bawah."
+        "convertNeedsDayHours": "Dipos ke {item} sebagai {unit}, ditukar dengan jam dalam sehari. Masukkan di bawah.",
+        "formulaMinutes": "Dipos ke {item} sebagai minit; formula {item} mengira jumlahnya.",
+        "formulaHours": "Dipos ke {item} sebagai jam; formula {item} mengira jumlahnya.",
+        "formulaDays": "Dipos ke {item} sebagai hari; formula {item} mengira jumlahnya."
       }
     },
     "eligibilityStep": {

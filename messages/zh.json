@@ -32406,7 +32406,7 @@
       "dayHours": "一天的小时数（当区间使用“天”或薪资项目按天计薪时）",
       "hoursInADay": "小时",
       "dayHoursHelp": "天数 = 取整后分钟数 ÷（此小时数 × 60）。系统绝不会替您选择这个数字。",
-      "moneyFromPayItem": "金额来自每个薪资项目在薪资模块中的自身设置（例如每小时或每天的费率）。本表只决定记入多少时间以及使用哪个单位。",
+      "moneyFromPayItem": "金额来自每个薪资项目在薪资模块中的自身设置（例如每小时或每天的费率，或其公式编号）。本表只决定记入多少时间以及使用哪个单位。",
       "noPayItems": "这些[[legalEntity.otherLower]]尚无薪资类别为“加班”的有效薪资项目。请先在 薪资 > 薪资项目 中设置。",
       "problems": {
         "rowsRequired": "请至少添加一个区间。",
@@ -32445,14 +32445,18 @@
       "pricedBy": {
         "hours": "按小时",
         "days": "按天",
+        "formula": "按公式计算",
         "none": "未设置费率"
       },
       "notOvertimeCategory": "{item}（不属于加班类别）",
       "rowNotice": {
-        "noRate": "{item} 没有按小时或按天的费率，因此薪资无法计算此加班。请在 薪资 > 薪资项目 中设置其费率，或选择其他薪资项目。",
+        "noRate": "{item} 没有按小时或按天的费率，也没有薪资可用的公式编号，因此薪资无法计算此加班。请在 薪资 > 薪资项目 中设置其费率或公式编号，或选择其他薪资项目。",
         "convertToHours": "以小时记入 {item}：1 天 = {hours} 小时。",
         "convertToDays": "以天记入 {item}：{hours} 小时 = 1 天。",
-        "convertNeedsDayHours": "以{unit}记入 {item}，按一天的小时数换算。请在下方输入。"
+        "convertNeedsDayHours": "以{unit}记入 {item}，按一天的小时数换算。请在下方输入。",
+        "formulaMinutes": "以分钟记入 {item}；由 {item} 的公式计算金额。",
+        "formulaHours": "以小时记入 {item}；由 {item} 的公式计算金额。",
+        "formulaDays": "以天记入 {item}；由 {item} 的公式计算金额。"
       }
     },
     "eligibilityStep": {
