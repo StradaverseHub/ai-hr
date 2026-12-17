@@ -116,12 +116,15 @@ export const draftTaxReadinessJobHandler: BulkJobHandler<Step> = {
       for (let i = 0; i < members.length; i += EMPLOYEES_PER_STEP) {
         steps.push({kind: 'prior', payload: {employmentIds: members.slice(i, i + EMPLOYEES_PER_STEP).map(row => row.id), sameMonth: false}});
       }
-      // Processing reads the company's earlier cycles if this run needs its same-month history.
+      // Processing reads the company's earlier cycles if this run needs its same-month history, and only for the run's own
+      // employees (2c3ed4c6): someone an import already finalised for the month is skipped, so their imported results
+      // are never read and are not a blocker here. Filtered against the members already in hand, no extra statement.
       if (batch.runType !== 'regular' || batch.runSeq > 1 || members.some(row => row.outstanding)) {
-        const earlier = await tx.selectDistinct({id: payslip.employmentId}).from(payslip)
+        const memberIds = new Set(members.map(row => row.id));
+        const earlier = (await tx.selectDistinct({id: payslip.employmentId}).from(payslip)
           .innerJoin(payrollBatch, eq(payrollBatch.id, payslip.batchId))
           .where(and(eq(payrollBatch.companyId, batch.companyId), eq(payrollBatch.payPeriodId, batch.payPeriodId),
-            lt(payrollBatch.runSeq, batch.runSeq))).orderBy(payslip.employmentId);
+            lt(payrollBatch.runSeq, batch.runSeq))).orderBy(payslip.employmentId)).filter(row => memberIds.has(row.id));
         for (let i = 0; i < earlier.length; i += EMPLOYEES_PER_STEP) {
           steps.push({kind: 'earlier', payload: {employmentIds: earlier.slice(i, i + EMPLOYEES_PER_STEP).map(row => row.id), sameMonth: true}});
         }

@@ -5924,8 +5924,11 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         .innerJoin(payrollBatch, eq(payrollBatch.id, payslip.batchId))
         // 016276b7 — a processing chunk reads only its own employees' earlier runs too (every use below is keyed by
         // employment), so one held employee's earlier-run source cannot fail every other chunk of the company.
+        // 2c3ed4c6 — a full generation as well: an employee an import already finalised for the month is not in `emps`,
+        // and their imported results are not this run's history, so they are never read here (a read of them in the
+        // month's mode would refuse the whole run). Same filter as the chunk, so both paths read the same rows.
         .where(and(eq(payrollBatch.companyId,batch.companyId),eq(payrollBatch.payPeriodId, batch.payPeriodId), lt(payrollBatch.runSeq, batch.runSeq),
-          subset || processing?.phase === 'employees' ? inArray(payslip.employmentId,empIds) : undefined));
+          inArray(payslip.employmentId,empIds)));
       for(const source of await taxBasisSourceRowsTx(tx,earlier.map(slip=>slip.id)))if(!taxOpeningPrefix.some(saved=>saved.id===source.id))taxOpeningPrefix.push(source);
       const correctedEarlier = await readEffectiveTaxBasesTx(tx, ctx, earlier.map(s => s.id),{includeImported:true,sameMonth:true,reprocess:reprocessTaxRead});
       for (const r of earlier) {
