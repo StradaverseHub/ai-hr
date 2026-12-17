@@ -8077,6 +8077,8 @@
       "unlockScreenMarked": "{n, plural, one {# pekerja} other {# pekerja}} berubah semasa larian ini ditutup dan akan ditandakan Perlu Diproses Semula. Orang lain mengekalkan keputusan mereka.",
       "unlockScreenNoneMarked": "Tiada perubahan direkodkan semasa larian ini ditutup, jadi tiada sesiapa akan ditandakan Perlu Diproses Semula. Perubahan sebelum keluaran ini tidak dapat dikesan: gunakan Proses Semula bagi pekerja yang anda tahu telah berubah.",
       "unlockScreenNotUndone": "Membuka kunci tidak membatalkan perkara ini. Sebarang pindaan difailkan secara berasingan, seperti sekarang.",
+      "unlockSummaryCurrentStatus": "Status semasa",
+      "unlockSummaryNewStatus": "Status baharu",
       "revertImportAction": "Kembalikan"
     },
     "transactions": {
@@ -9018,6 +9020,8 @@
         "title": "Kawalan pembetulan gaji",
         "label": "Benarkan tetapan semula gaji dan pembuangan gaji pekerja",
         "description": "Paparkan Tetapkan semula gaji dan Buang Gaji Pekerja pada larian yang telah dikira tetapi belum diterbitkan. Mematikannya turut menyekat tindakan tersebut. Kebenaran dan semakan gaji sedia ada masih terpakai.",
+        "unlockLabel": "Benarkan buka kunci gaji tertutup",
+        "unlockDescription": "Paparkan Buka kunci pada tempoh gaji yang Ditutup kepada semua yang mempunyai kebenaran Buka kunci (Pentadbir HR dan Pentadbir Super secara lalai), tidak kira siapa yang mencipta, memproses atau menutup tempoh itu. Mematikannya turut menyekat Buka kunci. Buka kunci tetap memerlukan sebab dan tidak mengira semula sesiapa.",
         "scope": "Terpakai kepada semua [[legalEntity.otherLower]] dalam penyewa ini. Menyimpan tetapan ini tidak mengubah hasil gaji.",
         "readOnly": "Hanya pentadbir kumpulan boleh mengubah tetapan ini.",
         "save": "Simpan tetapan pembetulan",

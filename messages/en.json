@@ -7329,6 +7329,8 @@
       "unlockScreenMarked": "{n, plural, one {# employee} other {# employees}} changed while this run was closed and will be marked Reprocess Required. Everyone else keeps their result.",
       "unlockScreenNoneMarked": "No recorded changes were made while this run was closed, so nobody will be marked Reprocess Required. Changes made before this release cannot be detected: use Reprocess for employees you know changed.",
       "unlockScreenNotUndone": "Unlocking does not undo these. Any amendment is filed separately, as today.",
+      "unlockSummaryCurrentStatus": "Current status",
+      "unlockSummaryNewStatus": "New status",
       "revertImportAction": "Revert"
     },
     "reports": {
@@ -9018,6 +9020,8 @@
         "title": "Payroll correction controls",
         "label": "Allow payroll reset and employee removal",
         "description": "Show Reset payroll and Remove Employee Payroll on calculated, unpublished runs. Turning this off also blocks those actions. Existing payroll permissions and checks still apply.",
+        "unlockLabel": "Allow unlocking closed payroll",
+        "unlockDescription": "Show Unlock on Closed payroll periods to everyone with the Unlock permission (HR Admin and Super Admin by default), whoever created, processed or closed the period. Turning this off also blocks Unlock. Unlocking still requires a reason and recalculates nobody.",
         "scope": "Applies to all [[legalEntity.otherLower]] in this tenant. Saving this setting does not change any payroll results.",
         "readOnly": "Only group admins can change this setting.",
         "save": "Save correction setting",

@@ -422,7 +422,9 @@ describe('module catalog — the pack correspondence, both directions', () => {
       expect(cat, `bootstrap defines unknown setting '${d.key}'`).toBeDefined();
       // ADR-0162 deliberately makes reset tenant-controlled through the catalog seed. Preserve
       // immutable 0313 bytes: its original platform scope remains the safe pre-seed bootstrap.
-      const bootstrapScope = d.key === 'payroll.reset_enabled' ? 'platform' : cat!.scope;
+      // Its 17 December 2026 amendment (board 0cb383b6, owner approval "Approve exceptions") does the same for unlock:
+      // the catalog seed makes it tenant-scoped and 0313's platform scope stays the safe pre-seed bootstrap. No other key.
+      const bootstrapScope = d.key === 'payroll.reset_enabled' || d.key === 'payroll.unlock_enabled' ? 'platform' : cat!.scope;
       expect(d.scope, `'${d.key}' retains its reviewed bootstrap scope`).toBe(bootstrapScope);
     }
   });

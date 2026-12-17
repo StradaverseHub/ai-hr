@@ -8077,6 +8077,8 @@
       "unlockScreenMarked": "本批次关闭期间有 {n, plural, other {# 名员工}}发生变更，将被标记为“需要重新处理”。其他人保留原结果。",
       "unlockScreenNoneMarked": "本批次关闭期间没有记录到变更，因此不会有人被标记为“需要重新处理”。本版本之前的变更无法检测：请对您知道已变更的员工使用“重新处理”。",
       "unlockScreenNotUndone": "解锁不会撤销这些操作。任何修订仍需按现行方式单独申报。",
+      "unlockSummaryCurrentStatus": "当前状态",
+      "unlockSummaryNewStatus": "新状态",
       "revertImportAction": "撤销"
     },
     "transactions": {
@@ -9018,6 +9020,8 @@
         "title": "薪资更正控制",
         "label": "允许重置薪资和移除员工薪资",
         "description": "在已计算但尚未发布的批次中显示“重置薪资”和“移除员工薪资”。关闭此设置也会阻止这些操作。现有的薪资权限和检查仍然适用。",
+        "unlockLabel": "允许解锁已关闭薪资",
+        "unlockDescription": "向所有拥有解锁权限的用户（默认为 HR 管理员和超级管理员）在已关闭的薪资期间显示“解锁”，无论该期间由谁创建、处理或关闭。关闭此设置也会阻止解锁。解锁仍需填写原因，且不会重新计算任何人。",
         "scope": "适用于此租户的所有[[legalEntity.otherLower]]。保存此设置不会更改任何薪资结果。",
         "readOnly": "只有集团管理员可以更改此设置。",
         "save": "保存更正设置",

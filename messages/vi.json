@@ -8077,6 +8077,8 @@
       "unlockScreenMarked": "{n, plural, other {# nhân viên}} đã thay đổi khi kỳ lương này đóng và sẽ được đánh dấu Cần xử lý lại. Những người khác giữ nguyên kết quả.",
       "unlockScreenNoneMarked": "Không có thay đổi nào được ghi nhận khi kỳ lương này đóng, nên không ai bị đánh dấu Cần xử lý lại. Không thể phát hiện các thay đổi trước bản phát hành này: hãy dùng Xử lý lại cho nhân viên mà bạn biết đã thay đổi.",
       "unlockScreenNotUndone": "Mở khóa không hoàn tác những việc này. Mọi bản sửa đổi được nộp riêng như hiện nay.",
+      "unlockSummaryCurrentStatus": "Trạng thái hiện tại",
+      "unlockSummaryNewStatus": "Trạng thái mới",
       "revertImportAction": "Hoàn tác"
     },
     "transactions": {
@@ -9018,6 +9020,8 @@
         "title": "Kiểm soát điều chỉnh bảng lương",
         "label": "Cho phép đặt lại bảng lương và xóa lương nhân viên",
         "description": "Hiển thị Đặt lại bảng lương và Xóa lương nhân viên trên các đợt đã tính nhưng chưa công bố. Tắt cài đặt cũng chặn các thao tác này. Các quyền và kiểm tra bảng lương hiện có vẫn áp dụng.",
+        "unlockLabel": "Cho phép mở khóa kỳ lương đã đóng",
+        "unlockDescription": "Hiển thị Mở khóa trên các kỳ lương Đã đóng cho mọi người có quyền Mở khóa (mặc định là Quản trị HR và Quản trị viên cấp cao), bất kể ai đã tạo, xử lý hay đóng kỳ đó. Tắt cài đặt này cũng chặn Mở khóa. Mở khóa vẫn cần lý do và không tính lại lương của ai.",
         "scope": "Áp dụng cho tất cả [[legalEntity.otherLower]] trong đơn vị này. Lưu cài đặt không thay đổi kết quả bảng lương.",
         "readOnly": "Chỉ quản trị viên cấp tập đoàn mới có thể thay đổi cài đặt này.",
         "save": "Lưu cài đặt điều chỉnh",
