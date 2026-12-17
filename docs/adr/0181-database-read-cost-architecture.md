@@ -346,6 +346,14 @@ payroll truth stays in its source tables.
   alpha-focused-checks run 45778899374: Add 13 -> 14, Edit 15 -> 16). Budgets `saveCp38DialogAction` 15 -> 16,
   `deleteCp38DialogAction` 14 -> 15, `deleteCp38Action` 12 -> 13. Same number of transactions; the CP38 page reads
   did not move.
+- Raised budget, board 34beedcd (16 December 2026): `app/payroll/exclusion/page.tsx` 19 -> 20 statements
+  (test/payroll-exclusion-8210-policy-timing.test.ts). The extra statement is one read of the payroll-administration
+  company set (`app.payroll_admin_company_ids()`, asked once) in `payrollExclusionActionsAllowed`, so "+ Add Employee"
+  is offered only for companies the session administers for payroll and holds `payroll.exclusion.add` for, and the row
+  actions follow their writers' own company rule. One statement whatever the number of companies; same number of
+  transactions. The window's six new server actions are measured and budgeted in
+  test/payroll-exclusion-bulk-34beedcd-timing.test.ts, including Review and Exclude of 2,000 employees at the same
+  statement count as 5.
 
 ### 9. The largest combined reads reuse their plans (planning cost, 26 November 2026)
 

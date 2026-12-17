@@ -58,8 +58,11 @@ type Key='page'|'savePayrollExclusionAction'|'removePayrollExclusionAction'|'pay
 // Review round (still unmerged): the page's +1 transaction / +5 statements is the row-action permission read
 // (payrollExclusionActionsAllowed, three statements whatever the number of companies); save and remove each lost one
 // statement when the run mark became one own-company read.
+// Board 34beedcd: the page's +1 statement is the payroll-administration set read once in payrollExclusionActionsAllowed
+// (the Add Employee window is offered only for companies this session administers for payroll AND may add for, and the
+// row actions follow the same rule as their writers); it is one statement whatever the number of companies.
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- page:{transactions:6,statements:19},
+ page:{transactions:6,statements:20},
  savePayrollExclusionAction:{transactions:2,statements:18},
  removePayrollExclusionAction:{transactions:2,statements:17},
  payrollExclusionFactsAction:{transactions:2,statements:5},

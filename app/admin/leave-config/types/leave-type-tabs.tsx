@@ -214,6 +214,7 @@ export function LeaveTypeTabs({
   type,
   sweep,
   orgAssignmentOptions,
+  orgInactiveLabels,
   balanceSourceOptions,
   formulaTemplate,
   entitlementTablesSection,
@@ -251,8 +252,12 @@ export function LeaveTypeTabs({
    * storage would move the tab an administrator chose for every later visit.
    */
   openTab?: TabKey;
-  /** The ACTIVE picker values for each of the eight org fields, keyed by profile_option category. */
-  orgAssignmentOptions: Record<string, { value: string; label: string }[]>;
+  /** The ACTIVE picker values for each of the eight org fields, keyed by profile_option category. A choice limited
+   *  to particular companies carries their names as `description` (b3170ce6). */
+  orgAssignmentOptions: Record<string, { value: string; label: string; description?: string }[]>;
+  /** b3170ce6 — names of INACTIVE values per category (value → label), used only to show a value a rule already
+   *  holds; never offered as a new choice. */
+  orgInactiveLabels?: Record<string, Record<string, string>>;
   /** The types THIS one may draw its balance from — prepared once at page level, not per panel. */
   balanceSourceOptions: { id: string; name: string }[];
   formulaTemplate: Record<string, LeaveFormulaEntry> | null;
@@ -502,12 +507,23 @@ export function LeaveTypeTabs({
                 : null;
   // ChipMultiSelect DROPS any defaultSelected absent from its options, so an option list that omitted a
   // stored value would let a plain Save erase a rule nobody meant to touch. Union what is stored on.
-  const withStored = (options: { value: string; label: string }[], stored: string[]) => [
+  // b3170ce6: `labelFor` names a stored value that is no longer offered (default: the value itself).
+  const withStored = <O extends { value: string; label: string }>(
+    options: O[],
+    stored: string[],
+    labelFor: (v: string) => string = (v) => v,
+  ) => [
     ...options,
-    ...stored.filter((v) => !options.some((o) => o.value === v)).map((v) => ({ value: v, label: v })),
+    ...stored.filter((v) => !options.some((o) => o.value === v)).map((v) => ({ value: v, label: labelFor(v) })),
   ];
-  const orgCriterionOptions = (category: string, key: OrgAssignmentCriterionKey) =>
-    withStored(orgAssignmentOptions[category] ?? [], asEligList(eligibility?.[key]));
+  // b3170ce6 — an org value a rule holds that is no longer offered stays selected (so Save never drops it) and reads
+  // as its catalogue name marked "(inactive)" when the catalogue still knows it; an unknown value shows as stored.
+  const orgCriterionOptions = (category: string, key: OrgAssignmentCriterionKey) => {
+    const inactive = orgInactiveLabels?.[category] ?? {};
+    return withStored(orgAssignmentOptions[category] ?? [], asEligList(eligibility?.[key]), (v) =>
+      inactive[v] ? t('eligibilityInactiveChoice', { label: inactive[v] }) : v,
+    );
+  };
 
   const dayTypeLabel = (k: string) => t(`dayTypeInclusion.${k}`);
 
@@ -956,6 +972,8 @@ export function LeaveTypeTabs({
                         options={orgCriterionOptions(c.category, c.key)}
                         defaultSelected={asEligList(eligibility?.[c.key])}
                         addPlaceholder={t('eligibilityChipAddPlaceholder')}
+                        searchPlaceholder={t('eligibilitySearchPlaceholder')}
+                        noResultsLabel={t('eligibilityNoResults')}
                         removeLabelFor={(label) => t('chipRemoveAria', { name: label })}
                       />
                     ))}
