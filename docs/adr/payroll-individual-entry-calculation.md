@@ -185,3 +185,45 @@ schema constrains its keys.
   employee's tenure and holidays, as the engine counts them), "rate × days", and the in-addition note. Day by day says
   each line uses the rate in force on its own date. The working-day count is an explanation; it does not narrow for a
   company move or a Payroll Exclusion within the month.
+
+## Amendment 7fbcc1e0 revision 2 — a daily-paid employee's days priced at their profile daily rate (17 December 2026)
+
+Board 7fbcc1e0 (approved plan, revision 2): for an employee whose pay mode is Daily, the daily rate applies with no Pay
+Item set-up. Revision 1's `employee_daily_rate` rate source stays exactly as decided above, for items set up that way.
+No migration (10060, provisionally held, was not needed: see the marker below).
+
+- **Scope.** A one-off Individual Transaction on a Pay Item with no calculation of its own (no rule, or a `fixed` rule;
+  `payRuleUsesProfileDailyRate`, core/pay-rule.ts), keyed in Days with a quantity above 0, for an employee whose
+  compensation in force on the rate date has pay mode `daily`. Every other case is unchanged: a monthly- or hourly-paid
+  employee's entry stays typed; Amount, Qty, Hours or Units stay typed (Amount is how a daily-paid employee is paid a
+  fixed sum); items with their own calculation (`formula`, `per_hour`, `per_day` fixed or `employee_daily_rate`,
+  `formula_builder`) and the typed kinds (`qty_rate`, `percent_of`, `flat_capped`) keep their behaviour; recurring
+  assignments are not involved.
+- **One pricing owner.** `deriveIndividualTxnAmountTx` takes the entry style (`profileDailyRate: 'lump' | 'daily'`) from
+  every caller that prices a keyed entry: the screen's preview and save, the day-by-day grid, both import passes, the
+  pricing marker and open-run re-pricing. Omitted, nothing changes for anyone else. The amount is
+  `payrollRateBasic(rate, days)`, the engine's own round2(rate × days) for daily pay, so RM100 × 30 is 3,000.00 and five
+  lines of 1 day at RM100 total 500.00. Callers pricing many lines extend the one `employeeDailyRateFactsTx` read
+  (`preloadEmployeeDailyRatesTx`, `preloadIndividualTxnPricingTx`); no line reads compensation on its own.
+- **Which date's rate (plan revision 2).** Lump Sum reads the rate in force on the pay month's last day; Day by day reads
+  each line's own Effective Date, so a mid-month rate change prices each line at its own date's rate
+  (`profileDailyRateDate`). This differs from revision 1's single date rule because the entry style is now recorded:
+  a row the profile rate priced carries the `pay_item_rule` marker with `pricing_ref` `profile_daily_rate:lump` or
+  `profile_daily_rate:daily` (packs/payroll/individual-calculation.ts). The 5125 check (`payroll_individual_txn_pricing_marker_check`) already accepts that shape
+  (method NULL, non-null reference and pricing time), and payroll and `{#Input}` read only the source, so no migration.
+  Re-pricing an open run re-reads the rate on the recorded style's date; an Edit keeps the row's style. The Lump Sum
+  import layout prices at the month's last day, the withdrawn Day by Day layout at each row's date. A dated day-by-day
+  row in the Lump Sum layout is therefore priced at the month-end rate; enter it Day by day on screen for each date's
+  own rate.
+- **Refusals.** A daily-paid employee with no positive daily rate is refused by name before anything is saved
+  (`EmployeeDailyRateUnavailableError` `no_rate`; `dailyRateMissing`). Re-pricing a marked row for an employee no
+  longer paid by the day refuses by name (`not_daily`, reported as `formula_failed`) rather than keeping the old figure.
+- **Imports.** In the Lump Sum layout a `days` row priced this way replaces any typed Amount, as other calculating items
+  do, and the instructions say so. The Day by Day layout accepts `days` on an item with no rule only for an employee paid
+  by the day on the row's date. Confirmation re-prices under its locks and refuses `previewChanged` when the figure or
+  the employee's pay mode changed. Headings and sheet names are unchanged, so older files are still recognised.
+- **Screens and names.** The screen asks `fetchEmployeeDailyRateBasisAction` whether the picked employee is paid by the
+  day (rate on the month's last day and the automatic working days), then shows the revision 1 strip, the read-only
+  server figure with "Daily rate × days", and on the grid a Daily rate column per line. No arithmetic in the browser.
+  "One total for the month" is renamed "Lump Sum" in all six locales (screen, import layout name, template line,
+  instructions and the two import refusals); message keys and the stored mode value `lump` are unchanged.

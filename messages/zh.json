@@ -8461,7 +8461,7 @@
           "none": "此薪资项目按其公式自行计算金额，因此无需手动输入金额。"
         },
         "inputMethod": "录入方式",
-        "inputMethodLump": "当月一笔总额",
+        "inputMethodLump": "一次性总额",
         "inputMethodDaily": "按日录入",
         "dayGridTitle": "按日新增交易",
         "dayGridAddDate": "新增日期",
@@ -8515,7 +8515,10 @@
         "dailyRateWorking": "{days, plural, other {日薪 {rate} × # 天}}",
         "dailyRateInAddition": "这 {days, plural, other {# 天}}是在薪资已按日薪自动支付给 {employee} 的 {automatic, plural, other {# 个工作日}}之外<strong>额外</strong>支付的。",
         "dailyRateInAdditionNoCount": "这 {days, plural, other {# 天}}是在薪资已按日薪自动支付给 {employee} 的工作日之外<strong>额外</strong>支付的。",
-        "dailyRatePerLineHint": "每一行使用该日期当日生效的日薪。"
+        "dailyRatePerLineHint": "每一行使用该日期当日生效的日薪。",
+        "profileDailyRateHint": "{employee} 按日计薪，因此金额为其日薪 × 输入的天数，不能手动改写。如需支付其他金额，请将输入类型选为“金额”。",
+        "profileDailyRateGridHint": "{employee} 按日计薪，因此每行金额为其日薪 × 该行天数，不能手动改写。",
+        "dayGridDailyRate": "日薪"
       },
       "tp1": {
         "title": "TP1 减免",
@@ -10213,8 +10216,8 @@
         "duplicateInFileTyped": "本文件第 {row} 行已有该员工按{type, select, amount {金额} qty {数量} hours {小时} days {天数} units {单位} other {{type}}} {value} 录入的 {code}",
         "legacyFormulaImport": "之前的导入已将 {code} {value} 保存为数量（支付 MYR {pays}）。请先更正该交易，以免员工被重复支付。",
         "legacyFormulaImportUnpriced": "之前的导入已将 {code} {value} 保存为数量。请先更正该交易，以免员工被重复支付。",
-        "dailyAmountUseMonthly": "逐日录入时此工资项目请使用 {value}。如需导入金额，请使用每月总额。",
-        "dailyItemAmountUseMonthly": "此工资项目不支持逐日录入。如需导入金额，请使用每月总额。",
+        "dailyAmountUseMonthly": "逐日录入时此工资项目请使用 {value}。如需导入金额，请使用一次性总额。",
+        "dailyItemAmountUseMonthly": "此工资项目不支持逐日录入。如需导入金额，请使用一次性总额。",
         "cycleAmbiguous": "员工[[legalEntity.oneLower]]的薪资周期缺失或不明确。请选择准确的周期代码或名称。",
         "runAmbiguous": "该周期和月份存在多个可修改的薪资批次，请先解决歧义。",
         "previewChanged": "预览后薪资项目或计算金额已变更。请重新验证新导入后再确认。",
@@ -11620,7 +11623,7 @@
       "workflow": "下载模板，验证文件，检查各行，然后确认有效交易。",
       "choose": "1. 下载模板并选择文件",
       "method": "输入方式",
-      "monthly": "每月总额",
+      "monthly": "一次性总额",
       "daily": "逐日输入",
       "downloadNewDailyTemplate": "这是没有“输入类型”列的旧版逐日文件。请下载当前模板，并为每个日期填写一行。",
       "file": "文件",
@@ -11670,7 +11673,7 @@
       "revertUnavailable": "此批次没有可撤销的已完成导入记录。",
       "importRowsChanged": "导入记录已变更或删除，未撤销任何记录。",
       "confirmProcessedRevert": "请先确认撤销后需要重新计算已处理薪资。",
-      "instructions": "只填写第一个工作表，不要修改列标题。“月份及年份”使用 YYYY-MM；“生效日期”使用 YYYY-MM-DD，与处理月份无关。员工编号和薪资项目使用参考工作表中的代码。薪资周期可填写员工所属[[legalEntity.oneLower]]已配置的有效周期代码或准确名称；只有在恰好只有一个有效周期时才可留空。员工姓名为选填。输入类型可填写 amount、qty、hours、days 或 units，并须符合薪资项目规则。由公式决定的金额由系统计算。月度总额请为该月填写一行。逐日输入请每个日期填写一行，并填写各自的生效日期；每行都会保存为单独的交易，不会与其他行合并。只有当员工编号、月份及年份、薪资周期、薪资项目、生效日期、输入类型、数量和金额全部相同时，该行才属于完全重复。现有薪资控制依然适用。",
+      "instructions": "只填写第一个工作表，不要修改列标题。“月份及年份”使用 YYYY-MM；“生效日期”使用 YYYY-MM-DD，与处理月份无关。员工编号和薪资项目使用参考工作表中的代码。薪资周期可填写员工所属[[legalEntity.oneLower]]已配置的有效周期代码或准确名称；只有在恰好只有一个有效周期时才可留空。员工姓名为选填。输入类型可填写 amount、qty、hours、days 或 units，并须符合薪资项目规则。由公式决定的金额由系统计算。对于按日计薪的员工，若薪资项目本身没有计算方式且输入类型为 days，该行按员工档案中的日薪计价（以“月份及年份”最后一天生效的日薪为准），该行填写的金额将被替换。一次性总额请为该月填写一行。逐日输入请每个日期填写一行，并填写各自的生效日期；每行都会保存为单独的交易，不会与其他行合并。只有当员工编号、月份及年份、薪资周期、薪资项目、生效日期、输入类型、数量和金额全部相同时，该行才属于完全重复。现有薪资控制依然适用。",
       "downloadErrors": "下载行错误",
       "older": "更早的导入",
       "audit": "导入及撤销历史",
@@ -11709,7 +11712,7 @@
       "nextPage": "下一页",
       "pending": "尚未导入",
       "template": "下载模板",
-      "templateMonthly": "月度总额：每月一行，填写当月总额。",
+      "templateMonthly": "一次性总额：每月一行，填写当月总额。",
       "templateDaily": "逐日输入：每个日期一行，各有自己的生效日期。每一行都会成为单独的交易。",
       "oldDailyFiles": "已按“逐日输入”模板准备的文件仍可上传，并按原方式处理。"
     },

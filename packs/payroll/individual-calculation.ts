@@ -3,7 +3,7 @@ import {and,asc,eq,inArray,isNotNull,isNull,or,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../../db/client';
 import {actorOf,appendEvent} from '../../db/events';
 import {payComponent,payrollIndividualTxn,employment,person} from '../../db/schema';
-import {deriveIndividualTxnAmountTx,employeeDailyRateFactsTx,TxnQuantityRequiredError,type EmployeeDailyRateFact} from '../../core/pay-components';
+import {deriveIndividualTxnAmountTx,employeeDailyRateFactsTx,employeeDailyRateKey,isProfileDailyRateCandidate,profileDailyRateDate,TxnQuantityRequiredError,type EmployeeDailyRateFact,type IndividualTxnEntryStyle} from '../../core/pay-components';
 import {isEmployeeDailyRateRule,payRuleDerivesAmount,payRuleInputUnit} from '../../core/pay-rule';
 import {isDatabaseError} from '../../lib/db-error';
 import {PayFormulaError,PayFormulaAfterLeavingDateError} from '../../lib/pay-formula-model';
@@ -77,12 +77,29 @@ export type IndividualTxnPricingMarker={pricingSource:'pay_item_rule'|'saved_for
 const ledgerMoney=(v:number)=>Number(v).toFixed(2);
 const ruleHashSql=sql<string|null>`encode(sha256(convert_to(${payComponent.rule}::text,'UTF8')),'hex')`;
 
+/**
+ * 7fbcc1e0 (plan revision 2) — the marker of a row a daily-paid employee's PROFILE daily rate priced (a pay item with
+ * no calculation of its own, keyed in Days). It rides the existing `pay_item_rule` source, whose 5125 check already
+ * accepts it (method NULL, a non-null reference, a pricing time), so no migration: `pricing_ref` names the entry style
+ * instead of a rule hash, because the one thing re-pricing must know that the ledger does not store is which date the
+ * rate is read on (Lump Sum ⇒ the pay month's last day, Day by day ⇒ the line's own date; IndividualTxnEntryStyle).
+ * Payroll and `{#Input}` read the source only (lib/pay-formula-input.ts: the amount is a price, the quantity the input),
+ * exactly as for every other `pay_item_rule` row.
+ */
+export const PROFILE_DAILY_RATE_REF={lump:'profile_daily_rate:lump',daily:'profile_daily_rate:daily'} as const satisfies Record<IndividualTxnEntryStyle,string>;
+/** The entry style a profile-daily-rate marker records, or null for any other reference. */
+export function profileDailyRateEntryOf(pricingRef:string|null|undefined):IndividualTxnEntryStyle|null{
+ return pricingRef===PROFILE_DAILY_RATE_REF.lump?'lump':pricingRef===PROFILE_DAILY_RATE_REF.daily?'daily':null;
+}
+
 /** The marker a ledger writer stores beside the amount it is about to write. Saved-formula rows carry the formula
  * revision that priced them. A legacy row (no input method) is marked only when its Pay Item rule derives the amount
  * from these exact inputs and produces exactly this amount, so a typed figure is never mistaken for a calculated one.
  * Read-only; `rules` caches each Pay Item's rule for one submission. 7fbcc1e0 — `dailyRates` carries the employee daily
  * rates a bulk writer preloaded (preloadEmployeeDailyRatesTx), so an employee-daily-rate item is not re-read per line. */
-export async function individualTxnPricingMarkerTx(tx:Tx,ctx:SessionContext,p:{componentId:string|null;employmentId:string;companyId:string;payPeriod:string;txnDate:string;quantity:number|null;unit:string|null;amount:number;calculationMethod:IndividualCalculationMethod|null;formulaRevisionId?:string|null},rules=new Map<string,{rule:PayRule|null;hash:string|null}|null>(),dailyRates?:ReadonlyMap<string,EmployeeDailyRateFact>):Promise<IndividualTxnPricingMarker>{
+export async function individualTxnPricingMarkerTx(tx:Tx,ctx:SessionContext,p:{componentId:string|null;employmentId:string;companyId:string;payPeriod:string;txnDate:string;quantity:number|null;unit:string|null;amount:number;calculationMethod:IndividualCalculationMethod|null;formulaRevisionId?:string|null;
+ /** 7fbcc1e0 (plan revision 2) — how the row was keyed; given, a row the profile daily rate priced is marked. */
+ entry?:IndividualTxnEntryStyle},rules=new Map<string,{rule:PayRule|null;hash:string|null}|null>(),dailyRates?:ReadonlyMap<string,EmployeeDailyRateFact>):Promise<IndividualTxnPricingMarker>{
  if(p.calculationMethod==='formula')return p.formulaRevisionId?{pricingSource:'saved_formula',pricingRef:p.formulaRevisionId,pricedAt:new Date()}:NO_MARKER;
  if(p.calculationMethod!=null||!p.componentId||!(p.amount>0))return NO_MARKER;
  if(!rules.has(p.componentId)){
@@ -90,6 +107,18 @@ export async function individualTxnPricingMarkerTx(tx:Tx,ctx:SessionContext,p:{c
   rules.set(p.componentId,item?{rule:item.rule as PayRule|null,hash:item.hash}:null);
  }
  const item=rules.get(p.componentId);
+ // 7fbcc1e0 (plan revision 2) — marked only when the profile daily rate produced exactly this amount from these inputs
+ // (a monthly-paid employee's typed Days row derives nothing, so it is never marked or re-priced).
+ if(item&&p.entry&&isProfileDailyRateCandidate(item.rule,p.unit,p.quantity)){
+  // An employee the preloaded facts say is not paid by the day then: typed, as before, with no pricing call.
+  const fact=dailyRates?.get(employeeDailyRateKey(p.employmentId,profileDailyRateDate(p.entry,p.payPeriod,p.txnDate)));
+  if(fact&&fact.payMode!=='daily')return NO_MARKER;
+  try{
+   const d=await deriveIndividualTxnAmountTx(tx,ctx,{componentId:p.componentId,employmentId:p.employmentId,companyId:p.companyId,payPeriod:p.payPeriod,quantity:p.quantity,unit:p.unit,effectiveDate:p.txnDate,dailyRates,profileDailyRate:p.entry});
+   if(!d.derived||!d.profileDailyRate||ledgerMoney(d.amount)!==ledgerMoney(p.amount))return NO_MARKER;
+  }catch{return NO_MARKER;}
+  return {pricingSource:'pay_item_rule',pricingRef:PROFILE_DAILY_RATE_REF[p.entry],pricedAt:new Date()};
+ }
  if(!item?.hash||!payRuleDerivesAmount(item.rule)||item.rule?.kind==='formula_builder')return NO_MARKER;
  const inputUnit=payRuleInputUnit(item.rule);
  if(inputUnit!=null&&(p.unit!==inputUnit||p.quantity==null||!(p.quantity>0)))return NO_MARKER;
@@ -103,14 +132,24 @@ export async function individualTxnPricingMarkerTx(tx:Tx,ctx:SessionContext,p:{c
 /** 7fbcc1e0 — ONE read of the Pay Item rules a bulk writer's marker loop will ask about (filling the same `rules` cache
  * individualTxnPricingMarkerTx fills lazily) and, only when one of them is priced at the employee's own daily rate, ONE
  * read of those employees' daily rates on the lines' dates. Returns the rates for the marker's `dailyRates`. */
-export async function preloadIndividualTxnPricingTx(tx:Tx,ctx:SessionContext,lines:readonly{componentId:string|null;employmentId:string;txnDate:string}[],rules:Map<string,{rule:PayRule|null;hash:string|null}|null>):Promise<Map<string,EmployeeDailyRateFact>>{
+export async function preloadIndividualTxnPricingTx(tx:Tx,ctx:SessionContext,lines:readonly{componentId:string|null;employmentId:string;txnDate:string;
+ /** 7fbcc1e0 (plan revision 2) — a line's Input Type, quantity and the date its profile daily rate is read on
+ *  (profileDailyRateDate). Given ⇒ a Days line on a pay item with no calculation of its own is preloaded on it too. */
+ unit?:string|null;quantity?:number|null;profileDate?:string}[],rules:Map<string,{rule:PayRule|null;hash:string|null}|null>):Promise<Map<string,EmployeeDailyRateFact>>{
  const ids=[...new Set(lines.map(l=>l.componentId).filter((id):id is string=>!!id&&!rules.has(id)))];
  if(ids.length){
   const items=await tx.select({id:payComponent.id,rule:payComponent.rule,hash:ruleHashSql}).from(payComponent).where(and(inArray(payComponent.id,ids),eq(payComponent.tenantId,ctx.tenantId)));
   const found=new Map(items.map(i=>[i.id,i]));
   for(const id of ids){const i=found.get(id);rules.set(id,i?{rule:i.rule as PayRule|null,hash:i.hash}:null);}
  }
- return employeeDailyRateFactsTx(tx,ctx,lines.filter(l=>l.componentId&&isEmployeeDailyRateRule(rules.get(l.componentId)?.rule)).map(l=>({employmentId:l.employmentId,date:l.txnDate})));
+ const pairs:{employmentId:string;date:string}[]=[];
+ for(const l of lines){
+  const item=l.componentId?rules.get(l.componentId):null;
+  if(!item)continue;
+  if(isEmployeeDailyRateRule(item.rule))pairs.push({employmentId:l.employmentId,date:l.txnDate});
+  else if(l.profileDate&&isProfileDailyRateCandidate(item.rule,l.unit,l.quantity))pairs.push({employmentId:l.employmentId,date:l.profileDate});
+ }
+ return employeeDailyRateFactsTx(tx,ctx,pairs);
 }
 
 // Shared error contract stays dependency-free for job results and presentation.
@@ -140,12 +179,22 @@ export async function repriceIndividualLedgerTx(tx:Tx,ctx:SessionContext,p:{batc
  const failures=new Map<string,{row:typeof rows[number];dates:string[];reason:PayItemRepriceReason;detail:string|null;leftOn:string|null}>();
  type Source=Exclude<IndividualTxnPricingMarker['pricingSource'],null>;
  const changes:{row:typeof rows[number];amount:string;ref:string;source:Source}[]=[];
+ // 7fbcc1e0 (plan revision 2) — the entry style a row the employee's PROFILE daily rate priced was keyed with (null for
+ // every other row), which decides the date its rate is re-read on.
+ const profileEntry=(row:typeof rows[number])=>row.pricingSource==='pay_item_rule'?profileDailyRateEntryOf(row.pricingRef):null;
  // 7fbcc1e0 — rows on a Pay Item priced at the employee's own daily rate re-read that rate (on each row's own date) in
- // ONE statement for the run, so a corrected daily rate reaches every such row without a read per row.
- const dailyRates=await employeeDailyRateFactsTx(tx,ctx,rows.filter(row=>row.pricingSource==='pay_item_rule'&&isEmployeeDailyRateRule(row.rule as PayRule|null))
-  .map(row=>({employmentId:row.employmentId,date:row.txnDate})));
+ // ONE statement for the run, so a corrected daily rate reaches every such row without a read per row. Revision 2: rows
+ // the profile daily rate priced join the same statement, each on its entry style's date.
+ const dailyRates=await employeeDailyRateFactsTx(tx,ctx,rows.flatMap(row=>{
+  if(row.pricingSource!=='pay_item_rule')return [];
+  if(isEmployeeDailyRateRule(row.rule as PayRule|null))return [{employmentId:row.employmentId,date:row.txnDate}];
+  const entry=profileEntry(row);
+  return entry&&isProfileDailyRateCandidate(row.rule as PayRule|null,row.unit,row.quantity==null?null:Number(row.quantity))
+   ?[{employmentId:row.employmentId,date:profileDailyRateDate(entry,p.batch.payPeriod,row.txnDate)}]:[];
+ }));
  for(const row of rows){
   const quantity=row.quantity==null?null:Number(row.quantity);
+  const entry=profileEntry(row);
   let priced:{amount:number;ref:string;source:Source}|{reason:PayItemRepriceReason;detail:string|null;leftOn?:string};
   // The Pay Item that priced this legacy row has since been linked to a saved Formula Builder formula. Its stored
   // amount is a price, not an input: re-price it from the keyed Hours, Days or Quantity exactly as entry prices a
@@ -153,9 +202,13 @@ export async function repriceIndividualLedgerTx(tx:Tx,ctx:SessionContext,p:{batc
   const linked=row.pricingSource==='pay_item_rule'&&(row.rule as PayRule|null)?.kind==='formula_builder';
   if(row.pricingSource==='pay_item_rule'&&!linked){
    try{
-    const d=await deriveIndividualTxnAmountTx(tx,ctx,{componentId:row.componentId!,employmentId:row.employmentId,companyId:p.batch.companyId,payPeriod:p.batch.payPeriod,quantity,unit:row.unit,effectiveDate:row.txnDate,dailyRates});
+    // 7fbcc1e0 (plan revision 2) — a profile-daily-rate row is re-priced as it was keyed (its entry style's date), and an
+    // employee no longer paid by the day, or with no positive rate, refuses by name (formula_failed with the reason).
+    const d=await deriveIndividualTxnAmountTx(tx,ctx,{componentId:row.componentId!,employmentId:row.employmentId,companyId:p.batch.companyId,payPeriod:p.batch.payPeriod,quantity,unit:row.unit,effectiveDate:row.txnDate,dailyRates,
+     ...(entry?{profileDailyRate:entry,requireProfileDailyRate:true}:{})});
     priced=!d.derived?{reason:'no_longer_calculates',detail:null}:d.zeroDivisor?{reason:'zero_divisor',detail:null}
-     :!(Number(ledgerMoney(d.amount))>0)?{reason:'not_positive',detail:null}:{amount:d.amount,ref:'rule:'+row.ruleHash,source:'pay_item_rule'};
+     :!(Number(ledgerMoney(d.amount))>0)?{reason:'not_positive',detail:null}
+     :{amount:d.amount,ref:d.profileDailyRate?PROFILE_DAILY_RATE_REF[d.profileDailyRate.entry]:'rule:'+row.ruleHash,source:'pay_item_rule'};
    }catch(e){
     if(!(e instanceof Error)||isDatabaseError(e))throw e;
     priced=e instanceof TxnQuantityRequiredError?{reason:'input_missing',detail:null}:{reason:'formula_failed',detail:e.message};

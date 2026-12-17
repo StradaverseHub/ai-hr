@@ -54,7 +54,7 @@ import { cutOffWindowFor } from './payroll-policy-config';
 import { isTransactionEffectiveDate } from '../lib/transaction-effective-date';
 // 7fbcc1e0 — the employee-daily-rate pricing source: the engine's own day-rate rounding and working-day owners, the
 // holiday owner and payroll's employment-end definition, so the entry screen's note counts what the run pays.
-import { eligibleWorkingDays, payrollRoundAmount } from '../lib/payroll-basic';
+import { eligibleWorkingDays, payrollRateBasic, payrollRoundAmount } from '../lib/payroll-basic';
 import { holidayDatesFor } from './holidays';
 import { payrollEmploymentEnd, payrollPeriodBounds } from './payroll-employment-eligibility';
 import { uuidArrayParam } from '../db/sql-arrays';
@@ -71,6 +71,7 @@ import {
   payRuleDependencies as payRuleDependenciesOf,
   payRuleDerivesAmount,
   payRuleInputUnit,
+  payRuleUsesProfileDailyRate,
   planResolutionOrder,
   resolvePayComponentSet,
   resolvePayRule,
@@ -1475,9 +1476,40 @@ export type IndividualTxnAmountDerivation =
       /** Set when `amount` is 0 because a LIVE divisor resolved to zero for this employee — the
        *  explanation, not a failure (see PayRuleZeroDivisorNotice). */
       zeroDivisor: { divisor: string; step: number } | null;
-      /** 7fbcc1e0 — the employee's own Daily Rate this amount multiplied (an `employee_daily_rate` per-day item only). */
+      /** 7fbcc1e0 — the employee's own Daily Rate this amount multiplied (an `employee_daily_rate` per-day item, or a pay
+       *  item with no calculation of its own keyed in Days for a daily-paid employee). */
       dailyRate?: number;
+      /** 7fbcc1e0 (plan revision 2) — set only when the amount is the employee's PROFILE daily rate × the days keyed on a
+       *  pay item with no calculation of its own (payRuleUsesProfileDailyRate): the entry style it was priced for and
+       *  the date the rate was read on. The pricing marker and open-run re-pricing key off it. */
+      profileDailyRate?: { entry: IndividualTxnEntryStyle; rateDate: string };
     };
+
+/**
+ * 7fbcc1e0 (plan revision 2) — HOW a one-off was keyed, for the one question it changes: which date a daily-paid
+ * employee's profile daily rate is read on. `lump` (Lump Sum, the single entry form and the Lump Sum import layout)
+ * reads the rate in force on the pay month's last day; `daily` (Day by day: the grid and the withdrawn Day by Day
+ * layout) reads the rate in force on each line's own Effective Date, so a mid-month rate change prices each line at
+ * its own date's rate. Not stored as a column: a row the profile rate priced carries it in its pricing marker
+ * (packs/payroll/individual-calculation.ts), which is what re-pricing reads.
+ */
+export type IndividualTxnEntryStyle = 'lump' | 'daily';
+
+/** 7fbcc1e0 (plan revision 2) — the date a profile-daily-rate one-off reads the employee's rate on (see
+ *  IndividualTxnEntryStyle). A Day by day line without a date yet reads the month's last day, as the preview does. */
+export function profileDailyRateDate(entry: IndividualTxnEntryStyle, payPeriod: string, effectiveDate?: string | null): string {
+  if (entry === 'daily' && effectiveDate) return effectiveDate;
+  const [year, month1] = payPeriod.split('-').map(Number);
+  // Date.UTC with day 0 of the NEXT month is the last day of this one — leap years included.
+  return new Date(Date.UTC(year, month1, 0)).toISOString().slice(0, 10);
+}
+
+/** 7fbcc1e0 (plan revision 2) — would the pricing owner price this one-off at a daily-paid employee's profile daily
+ *  rate? The item's half of the question (the employee's pay mode is read by the owner): a pay item with no calculation
+ *  of its own, keyed in Days with a positive quantity. Used by callers that preload rates for many lines. */
+export function isProfileDailyRateCandidate(rule: PayRule | null | undefined, unit: string | null | undefined, quantity: number | null | undefined): boolean {
+  return payRuleUsesProfileDailyRate(rule) && unit === 'days' && quantity != null && Number.isFinite(quantity) && quantity > 0;
+}
 
 // ── 7fbcc1e0 — a per-day pay item priced at the EMPLOYEE's own daily rate ─────────────────────────────
 
@@ -1562,7 +1594,17 @@ export function employeeDailyRateFacts(ctx: SessionContext, pairs: readonly { em
 export async function preloadEmployeeDailyRatesTx(
   tx: Tx,
   ctx: SessionContext,
-  rows: readonly { componentId: string | null | undefined; employmentId: string; date: string }[],
+  rows: readonly {
+    componentId: string | null | undefined;
+    employmentId: string;
+    date: string;
+    /** 7fbcc1e0 (plan revision 2) — the line's Input Type, quantity and the date its PROFILE daily rate would be read
+     *  on (profileDailyRateDate). Given ⇒ a line on a pay item with no calculation of its own, keyed in Days, is
+     *  preloaded too, on that date; omitted ⇒ only `employee_daily_rate` items are, exactly as before. */
+    unit?: string | null;
+    quantity?: number | null;
+    profileDate?: string;
+  }[],
 ): Promise<Map<string, EmployeeDailyRateFact>> {
   const ids = [...new Set(rows.map((r) => r.componentId).filter((id): id is string => !!id))];
   if (ids.length === 0) return new Map();
@@ -1571,8 +1613,16 @@ export async function preloadEmployeeDailyRatesTx(
     .from(payComponent)
     .where(and(eq(payComponent.tenantId, ctx.tenantId), inArray(payComponent.id, ids)));
   const daily = new Set(items.filter((i) => isEmployeeDailyRateRule(i.rule as PayRule | null)).map((i) => i.id));
-  if (daily.size === 0) return new Map();
-  return employeeDailyRateFactsTx(tx, ctx, rows.filter((r) => r.componentId && daily.has(r.componentId)));
+  const profile = new Set(items.filter((i) => payRuleUsesProfileDailyRate(i.rule as PayRule | null)).map((i) => i.id));
+  const pairs: { employmentId: string; date: string }[] = [];
+  for (const r of rows) {
+    if (!r.componentId) continue;
+    if (daily.has(r.componentId)) pairs.push({ employmentId: r.employmentId, date: r.date });
+    else if (profile.has(r.componentId) && r.profileDate && r.unit === 'days' && r.quantity != null && r.quantity > 0) {
+      pairs.push({ employmentId: r.employmentId, date: r.profileDate });
+    }
+  }
+  return employeeDailyRateFactsTx(tx, ctx, pairs);
 }
 
 /** preloadEmployeeDailyRatesTx in its own tenant transaction (the day-by-day preview and save). */
@@ -1634,7 +1684,9 @@ export function employeeDailyRateBasis(ctx: SessionContext, p: Parameters<typeof
  * same evaluator, the same scope assembly and the same recorded resolution order the payslip uses. There
  * is no second implementation to drift.
  *
- * WHAT IT DOES NOT DO. It does not touch an item with a null or `fixed` rule (byte-identical to before),
+ * WHAT IT DOES NOT DO. It does not touch an item with a null or `fixed` rule (byte-identical to before)
+ * unless the caller names the entry style (`profileDailyRate`, 7fbcc1e0 plan revision 2: then a Days row for a
+ * DAILY-PAID employee is priced at their profile daily rate, and everyone else's stays typed exactly as before),
  * it does not rewrite any transaction already on file, and it is not consulted by the payroll kernel —
  * the kernel still pays a one-off row's STORED amount, which is what keeps every existing figure exactly
  * where it is. All this changes is what gets stored when a new row is keyed.
@@ -1665,6 +1717,19 @@ export function deriveIndividualTxnAmount(
     /** 7fbcc1e0 — facts a caller pricing many lines has already read set-based (employeeDailyRateFactsTx, keyed by
      *  employeeDailyRateKey). A pair missing from the map is read here. */
     dailyRates?: ReadonlyMap<string, EmployeeDailyRateFact>;
+    /**
+     * 7fbcc1e0 (plan revision 2) — how the one-off was keyed. Given, a pay item with no calculation of its own
+     * (payRuleUsesProfileDailyRate) keyed in Days with a positive quantity is priced at the employee's PROFILE daily
+     * rate when their pay mode is Daily on the rate date (profileDailyRateDate: Lump Sum ⇒ the pay month's last day,
+     * Day by day ⇒ the line's own date): round2(days × rate), or refused by name (EmployeeDailyRateUnavailableError
+     * 'no_rate') when no positive rate is saved. A monthly- or hourly-paid employee's entry stays typed
+     * (`derived: false`). Omitted ⇒ no such pricing at all, exactly as before: the callers that price a keyed entry
+     * (the screen's preview and save, both import passes, the pricing marker and open-run re-pricing) pass it.
+     */
+    profileDailyRate?: IndividualTxnEntryStyle;
+    /** 7fbcc1e0 (plan revision 2) — re-pricing a row the profile daily rate priced: an employee no longer paid by the
+     *  day on the rate date is refused by name ('not_daily'), never silently left at the old figure or re-typed. */
+    requireProfileDailyRate?: boolean;
   },
 ): Promise<IndividualTxnAmountDerivation> {
   if (p.effectiveDate != null && !isTransactionEffectiveDate(p.effectiveDate)) {
@@ -1706,7 +1771,35 @@ export async function deriveIndividualTxnAmountTx(
     // Builder inputs are persisted verbatim and evaluated by the payroll provider in its real cycle.
     // A one-off entry cannot substitute a guessed cycle or replace its raw input with a preview result.
     if (rule?.kind==='formula_builder') return { derived: false };
-    if (!payRuleDerivesAmount(rule)) return { derived: false };
+    if (!payRuleDerivesAmount(rule)) {
+      // 7fbcc1e0 (plan revision 2) — a pay item with no calculation of its own, keyed in Days, for a DAILY-PAID
+      // employee: days × the daily rate in their profile, no pay item set-up needed. The rate is the compensation in
+      // force on the entry style's date (ADR-0078, the same facts read as the `employee_daily_rate` rule), multiplied
+      // and rounded by the engine's own daily-pay owner (payrollRateBasic: round2(rate × days)), so 100 × 30 is
+      // 3,000.00 on the preview, the save, both import passes and open-run re-pricing alike. Anyone not paid by the
+      // day keeps today's typed amount; a daily-paid employee with no positive rate is refused before anything is saved.
+      if (!p.profileDailyRate || !isProfileDailyRateCandidate(rule, p.unit, p.quantity)) return { derived: false };
+      const code = item.code.trim().toUpperCase();
+      const rateDate = profileDailyRateDate(p.profileDailyRate, p.payPeriod, p.effectiveDate);
+      const key = employeeDailyRateKey(p.employmentId, rateDate);
+      const fact = p.dailyRates?.has(key)
+        ? p.dailyRates.get(key)
+        : (await employeeDailyRateFactsTx(tx, ctx, [{ employmentId: p.employmentId, date: rateDate }])).get(key);
+      if (fact?.payMode !== 'daily' && !p.requireProfileDailyRate) return { derived: false };
+      const refusal = employeeDailyRateRefusal(fact, rateDate, code);
+      if (refusal) throw refusal;
+      const rate = fact!.rate!;
+      return {
+        derived: true,
+        amount: payrollRateBasic(rate, p.quantity!),
+        code,
+        ruleKind: rule?.kind ?? 'none',
+        inputUnit: 'days',
+        zeroDivisor: null,
+        dailyRate: rate,
+        profileDailyRate: { entry: p.profileDailyRate, rateDate },
+      };
+    }
 
     const inputUnit = payRuleInputUnit(rule);
     if (inputUnit != null && (p.unit !== inputUnit || p.quantity == null || !(p.quantity > 0))) {

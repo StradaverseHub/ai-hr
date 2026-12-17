@@ -110,6 +110,11 @@ import {
   PayRuleOneOffOnlyError,
   employeeDailyRateFacts,
   isEmployeeDailyRateRule,
+  // 7fbcc1e0 (plan revision 2) — a daily-paid employee's Days on a pay item with no calculation of its own.
+  dailyImportUsesProfileDays,
+  employeeDailyRateKey,
+  isProfileDailyRateCandidate,
+  profileDailyRateDate,
 } from '../packs/payroll/service';
 import { isTransactionEffectiveDate } from '../lib/transaction-effective-date';
 import { PayFormulaError } from '../lib/pay-formula-model';
@@ -365,6 +370,9 @@ type ResolvedIndividual = {
   calculationMethod?: IndividualEntryMethod;
   explicitDailyInput?: string;
   explicitDailyRuleHash?: string;
+  /** 7fbcc1e0 (plan revision 2) — the amount is a daily-paid employee's profile daily rate × the row's days (a pay item
+   *  with no calculation of its own). Confirmation re-prices it and refuses by name if that is no longer so. */
+  profileDailyRate?: true;
 };
 
 /** The rows already in the ledger for the employments a file names, read ONCE for the whole file. The
@@ -806,6 +814,11 @@ async function analyzeFixed(
   return { preview: { kind: 'fixed', total: rows.length, valid, invalid: rows.length - valid, rows }, resolved };
 }
 
+/** 7fbcc1e0 (plan revision 2) — the entry style a record's layout keys (the Lump Sum layout is 'monthly'); null for the
+ *  legacy individual dialog, which never prices from a profile daily rate. */
+const profileEntryOf = (rec: TxnImportRecord): 'lump' | 'daily' | null =>
+  rec.__method === 'daily' ? 'daily' : rec.__method === 'monthly' ? 'lump' : null;
+
 async function analyzeIndividual(
   ctx: SessionContext,
   records: TxnImportRecord[],
@@ -836,6 +849,9 @@ async function analyzeIndividual(
   const cycles = records.some(r=>r.__method) ? await withTenant(ctx,tx=>tx.select({id:payrollCycle.id,companyId:payrollCycle.companyId,code:payrollCycle.code,name:payrollCycle.name,runType:payrollCycle.runType}).from(payrollCycle).where(and(inArray(payrollCycle.companyId,[...new Set([...cat.employeeByCode.values()].filter((e):e is ResolvedEmployee=>e!=='ambiguous').map(e=>e.companyId))]),isNull(payrollCycle.archivedAt)))) : [];
   // 7fbcc1e0 — every row on a Pay Item priced at the employee's own daily rate reads that employee's rate on the row's
   // own date. ONE read for the whole file, handed to the pricing owner, so the file never reads compensation per row.
+  // Plan revision 2: the same read covers Days rows on pay items with no calculation of their own, on the date a
+  // daily-paid employee's PROFILE rate prices them: the month's last day in the Lump Sum layout, the row's own date in
+  // the (withdrawn) Day by Day layout. Rows of an employee not paid by the day then stay typed exactly as before.
   const dailyRatePairs: { employmentId: string; date: string }[] = [];
   for (const [i, rec] of records.entries()) {
     if (focus && !focus.has(i + 2)) continue;
@@ -844,6 +860,14 @@ async function analyzeIndividual(
     const date = (rec.transaction_date ?? '').trim();
     if (emp && emp !== 'ambiguous' && comp && isEmployeeDailyRateRule(comp.rule) && isIsoDate(date) && isTransactionEffectiveDate(date)) {
       dailyRatePairs.push({ employmentId: emp.employmentId, date });
+    }
+    const entry = profileEntryOf(rec);
+    if (emp && emp !== 'ambiguous' && comp && entry &&
+      isProfileDailyRateCandidate(comp.rule, (rec.__input_unit ?? '').trim().toLowerCase(), parseAmountCell((rec.quantity ?? '').trim()))) {
+      const period = rec.__pay_period ?? '';
+      if (entry === 'daily' ? isIsoDate(date) && isTransactionEffectiveDate(date) : /^\d{4}-(?:0[1-9]|1[0-2])$/.test(period)) {
+        dailyRatePairs.push({ employmentId: emp.employmentId, date: profileDailyRateDate(entry, period, date) });
+      }
     }
   }
   const dailyRates = dailyRatePairs.length ? await employeeDailyRateFacts(ctx, dailyRatePairs) : undefined;
@@ -914,7 +938,11 @@ async function analyzeIndividual(
     const typedUnit = (rec.__input_unit ?? '').trim().toLowerCase();
     if (rec.__method === 'daily') {
       const daily = resolveDailyImportInput(comp.rule, explicitDaily ? typedUnit : undefined);
-      if ('reason' in daily) {
+      // 7fbcc1e0 (plan revision 2) — Days on an item with no rule, for an employee paid by the day on the row's date: the
+      // pricing owner prices it at their profile daily rate (below), so the layout's "amount only" answer does not apply.
+      const profileDays = 'reason' in daily && explicitDaily && dailyImportUsesProfileDays(comp.rule, typedUnit) &&
+        isTransactionEffectiveDate(txnDate) && dailyRates?.get(employeeDailyRateKey(emp.employmentId, txnDate))?.payMode === 'daily';
+      if ('reason' in daily && !profileDays) {
         // 7b5b1665 (owner, 24 Nov 2026: decision aac17dd0 kept) — Day by Day stays quantity-only and Formula Builder
         // items stay unavailable there. A typed Amount is still refused; the refusal now says where an amount goes.
         if (typedUnit === 'amount' && daily.reason === 'dailyInputTypeMismatch' && daily.expected) push(fail(base, 'dailyAmountUseMonthly', { value: daily.expected }));
@@ -922,7 +950,7 @@ async function analyzeIndividual(
         else push(fail(base, daily.reason, daily.expected ? { value: daily.expected } : undefined));
         continue;
       }
-      inputUnit = daily.unit;
+      inputUnit = 'reason' in daily ? 'days' : daily.unit;
     }
     // 7b5b1665 — ONE TOTAL FOR THE MONTH KEEPS EACH ROW'S INPUT TYPE on a formula Pay Item, exactly as Add new
     // transaction does (decision aac17dd0): Amount pays the typed figure with no formula (method 'amount'); Qty, Hours,
@@ -968,6 +996,10 @@ async function analyzeIndividual(
     } else if (calculationMethod === undefined && ruleInputUnit != null && !(Number(quantity) > 0)) {
       push(fail(base, inputUnit === 'hours' ? 'quantityRequiredHours' : 'quantityRequiredDays'));
       continue;
+    } else if (rec.__method === 'daily' && ruleInputUnit == null && inputUnit === 'days' && !(Number(quantity) > 0)) {
+      // 7fbcc1e0 (plan revision 2) — a profile-daily-rate Day by Day row: the days are what it is priced from.
+      push(fail(base, 'quantityRequiredDays'));
+      continue;
     }
 
     const typed = directDaily ? enteredValue : calculationMethod === 'formula' ? null : parseAmountCell(rec.amount ?? '');
@@ -982,7 +1014,12 @@ async function analyzeIndividual(
     // pricing owner once its run is known (below), because the saved formula may read that run.
     let amount = typed ?? 0;
     let unit: string | null = inputUnit;
-    if (comp.rule != null && calculationMethod === undefined) {
+    // 7fbcc1e0 (plan revision 2) — the layout is the entry style: Lump Sum ('monthly') or Day by Day ('daily'). A Days
+    // row for a daily-paid employee on an item with no calculation of its own is priced at their profile daily rate,
+    // and any Amount typed on it is replaced (the instructions say so), exactly as on a calculating item.
+    const profileEntry = profileEntryOf(rec);
+    let pricedByProfile = false;
+    if ((comp.rule != null || (profileEntry != null && isProfileDailyRateCandidate(comp.rule, inputUnit, quantity))) && calculationMethod === undefined) {
       try {
         const d = await deriveIndividualTxnAmount(ctx, {
           componentId: comp.id,
@@ -994,10 +1031,12 @@ async function analyzeIndividual(
           // 34062f81 — priced exactly as the entry form saves it: calendar_days follows the row's own date.
           effectiveDate: txnDate,
           dailyRates,
+          ...(profileEntry ? { profileDailyRate: profileEntry } : {}),
         });
         if (d.derived) {
           amount = d.amount;
           unit = d.inputUnit ?? inputUnit;
+          pricedByProfile = d.profileDailyRate != null;
         }
       } catch (e) {
         const { reason, detail } = txnImportReason(e);
@@ -1052,6 +1091,7 @@ async function analyzeIndividual(
         intendedCycleId, method:rec.__method,
         ...(calculationMethod ? { calculationMethod } : {}),
         ...(explicitDaily ? {explicitDailyInput: typedUnit, explicitDailyRuleHash: createHash('sha256').update(JSON.stringify(comp.rule ?? null)).digest('hex')} : {}),
+        ...(pricedByProfile ? { profileDailyRate: true as const } : {}),
       },
     });
   }

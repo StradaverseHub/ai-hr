@@ -563,6 +563,29 @@ export function payRuleAllowsDayByDay(rule: PayRule | null | undefined): boolean
   return false;
 }
 
+/**
+ * 7fbcc1e0 (plan revision 2) — is a one-off on this pay item, keyed in Days, priced at a DAILY-PAID employee's own
+ * profile daily rate? True for a pay item with no calculation of its own: no rule at all, or a `fixed` rule (one stored
+ * figure, which a one-off transaction never reads). Every other kind keeps its own behaviour: `per_hour`, `per_day`
+ * (fixed rate or `employee_daily_rate`) and `formula` derive by their own rule, `formula_builder` is priced by its saved
+ * formula, and `qty_rate`, `percent_of` and `flat_capped` stay typed. Whether the employee is paid by the day, and at
+ * what rate, is read from their compensation by the one pricing owner (deriveIndividualTxnAmountTx), never decided from
+ * the rule alone; so a monthly- or hourly-paid employee's entry on these items stays typed exactly as before.
+ */
+export function payRuleUsesProfileDailyRate(rule: PayRule | null | undefined): boolean {
+  return rule == null || rule.kind === 'fixed';
+}
+
+/**
+ * 7fbcc1e0 (plan revision 2) — a withdrawn-layout Day by Day import row typed `days` on a pay item with no rule. That
+ * layout otherwise takes only `amount` on such an item (resolveDailyImportInput); a `days` row is accepted when, and
+ * only when, the pricing owner prices it at the employee's profile daily rate on the row's date, which the caller
+ * confirms for that employee. A `fixed` item is one figure for the month and stays refused, as it is on the grid.
+ */
+export function dailyImportUsesProfileDays(rule: PayRule | null | undefined, submitted?: string): boolean {
+  return submitted?.trim().toLowerCase() === 'days' && payRuleUsesProfileDailyRate(rule) && payRuleAllowsDayByDay(rule);
+}
+
 /** Shared by preview and locked confirmation. Older admitted daily files had implicit quantity types. */
 type DailyImportInput =
   | { unit: TxnUnit }
