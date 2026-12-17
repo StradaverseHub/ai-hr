@@ -28,7 +28,14 @@ export type MovementImportRecord={row:number;employeeCode:string;
   *  (core/movement-import-replace.ts) and its Effective Date the corrected hire date. */
  hired?:true;
  /** Board 0fa3eb53 step 1 — a Hired row's Join Date ([[legalEntity.one]] join date), as entered; checked by Correct hire details. */
- hireJoinDate?:string};
+ hireJoinDate?:string;
+ /** Board 3d0e6c77 — a row of the version 6 "one row per event" template (lib/movement-import-wide.ts). Its cells are the
+  *  columns HR filled; a filled cell the event type cannot change is dropped when it repeats the value in force on the row's
+  *  date (core/movement-import.ts wideInForceTx) and refused (not_applicable) when it differs. */
+ wide?:true;
+ /** Board 3d0e6c77 — the Group Join Date (First Hired) column, as entered. On a Hired row it is the corrected Group Join
+  *  Date; on any other row it must repeat the value in force. */
+ hireGroupJoinDate?:string};
 export type MovementImportRow={row:number;employeeCode:string;eventType:string;effectiveDate:string;status:'valid'|'invalid'|'excluded'|'imported'|'failed';errors:string[];warnings?:string[];source?:{sheet:string;row:number};sourceRows?:number[];companyCode?:string;baselineDate?:string;before?:Record<string,string|null>;proposed?:Record<string,string|null>;scheduled?:boolean;payrollFlaggedPeriods?:string[];action?:MovementImportAction;movementId?:string;closedPayrollPeriods?:string[];
  /** Board 154511c4 — recorded as history: the period [from, to] is rewritten with the Before values. */
  history?:{from:string;to:string};
@@ -37,7 +44,7 @@ export type MovementImportRow={row:number;employeeCode:string;eventType:string;e
 /** Board 0fa3eb53 — what a checked movement hands to payroll. `historyOnly`: a Record history row, whose pay is kept as
  * evidence and never reaches live payroll. Otherwise the Basic Salary record and/or Payment Method that apply from
  * `from`; neither present means no payroll effect. */
-export type MovementImportPayrollEffect={historyOnly:true}|{from:string;basicSalary?:string;currency?:string|null;payMode?:string|null;paymentTerm?:string|null;paymentMethod?:string|null};
+export type MovementImportPayrollEffect={historyOnly:true}|{from:string;basicSalary?:string;currency?:string|null;payMode?:string|null;paymentTerm?:string|null;rateAmount?:string|null;paymentMethod?:string|null};
 /** `key` identifies one employee of one company in a multi-company file (selection and fingerprints). */
 export type MovementImportEmployee={employeeCode:string;employmentId:string|null;name:string|null;rows:MovementImportRow[];fingerprint:string|null;key?:string;companyId?:string|null;companyName?:string|null;
  /** Board 0fa3eb53 step 1 — what removing this employee's existing Movement events does (replace checks only). */

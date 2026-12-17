@@ -1,5 +1,6 @@
 import 'server-only';
 import {createHmac,timingSafeEqual} from 'node:crypto';
+import {MOVEMENT_WIDE_KEYS} from './movement-import-wide';
 export const MOVEMENT_WORKBOOK_VERSION=2;
 export type MovementWorkbookBinding={sheet:string;code:string;behaviour:string;columns:string[];captions:string[];annotationCaption?:string;identities?:{row:number;employeeCode:string}[]};
 export type MovementWorkbookMetadata={version:2;keyId:string;companyName:string;companyReference:string;downloadedAt:string;catalogue:string;sheets:MovementWorkbookBinding[];signature:string};
@@ -55,10 +56,11 @@ export function verifyMovementErrorReceipt(token:string,context:{tenantId:string
 /** 646355e5 slice C — version 4 signs the eleven captions (Action, Movement Event ID and Reason appended);
  * version 3 (eight captions) stays readable and imports as Create only. Board 0fa3eb53 — version 5 ("New events")
  * signs its seven captions; the tenant reference binds the version, so a signature never moves between layouts. */
-export type MovementTemplateMetadata={version:3|4|5;keyId:string;tenantReference:string;downloadedAt:string;catalogue:string;captions:string[];signature:string};
-const TEMPLATE_CAPTION_COUNT={3:8,4:11,5:7} as const;
+/** Board 3d0e6c77 — version 6 ("Movement events, one row per event") signs its column captions (lib/movement-import-wide.ts). */
+export type MovementTemplateMetadata={version:3|4|5|6;keyId:string;tenantReference:string;downloadedAt:string;catalogue:string;captions:string[];signature:string};
+const TEMPLATE_CAPTION_COUNT={3:8,4:11,5:7,6:MOVEMENT_WIDE_KEYS.length} as const;
 function templatePayload(m:Omit<MovementTemplateMetadata,'signature'>){return {version:m.version,keyId:m.keyId,tenantReference:m.tenantReference,downloadedAt:m.downloadedAt,catalogue:m.catalogue,captions:m.captions};}
-export function signMovementTemplate(p:{tenantId:string;downloadedAt:string;catalogue:string;captions:string[];version?:3|4|5}):MovementTemplateMetadata{
+export function signMovementTemplate(p:{tenantId:string;downloadedAt:string;catalogue:string;captions:string[];version?:3|4|5|6}):MovementTemplateMetadata{
  const version=p.version??4;
  const base=templatePayload({version,keyId:key().id,tenantReference:'t1_'+mac('tenant',[p.tenantId,version]),downloadedAt:p.downloadedAt,catalogue:p.catalogue,captions:p.captions});
  return {...base,signature:mac('template',base)};
@@ -68,7 +70,7 @@ export function verifyMovementTemplate(raw:unknown,tenantId:string):MovementTemp
  const m=raw as MovementTemplateMetadata;
  // A per-type workbook (version 2) is a retired layout, not a corrupt file: say so plainly.
  if((raw as {version?:unknown}).version===2)throw new Error('workbook_old_layout');
- if(m.version!==3&&m.version!==4&&m.version!==5||m.captions?.length!==TEMPLATE_CAPTION_COUNT[m.version]||m.keyId!==key().id||typeof m.tenantReference!=='string'||typeof m.downloadedAt!=='string'||!/^\d{4}-\d{2}-\d{2}T/.test(m.downloadedAt)||typeof m.catalogue!=='string'||!Array.isArray(m.captions)||m.captions.length>20||m.captions.some(c=>typeof c!=='string'||c.length>200)||typeof m.signature!=='string')throw new Error('workbook_metadata_invalid');
+ if(m.version!==3&&m.version!==4&&m.version!==5&&m.version!==6||m.captions?.length!==TEMPLATE_CAPTION_COUNT[m.version]||m.keyId!==key().id||typeof m.tenantReference!=='string'||typeof m.downloadedAt!=='string'||!/^\d{4}-\d{2}-\d{2}T/.test(m.downloadedAt)||typeof m.catalogue!=='string'||!Array.isArray(m.captions)||m.captions.length>64||m.captions.some(c=>typeof c!=='string'||c.length>200)||typeof m.signature!=='string')throw new Error('workbook_metadata_invalid');
  const base=templatePayload(m);
  if(!same(m.signature,mac('template',base)))throw new Error('workbook_metadata_invalid');
  if(!same(m.tenantReference,'t1_'+mac('tenant',[tenantId,m.version])))throw new Error('workbook_metadata_invalid');

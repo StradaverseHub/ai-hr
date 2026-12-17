@@ -180,7 +180,7 @@ describe('Movement import: remove all existing Movement events before import (0f
   expect(chain.checked).toBeGreaterThan(0);
  },180_000);
 
- it('keeps the hire when the file has no Hired row; without the tick a Hired row is refused and points to Correct hire details',async()=>{
+ it('keeps the hire when the file has no Hired row; without the tick a Hired row corrects the hire and removes nothing',async()=>{
   await createMovementEvent(a,{employmentId:ac2,kind:'transfer',effectiveDate:day(-300),departmentId:b.deptB});
   const checked=await upload([create('AC002',day(-30),'Transfer','departmentId','Finance')]);
   expect(employeeOf(checked.preview,'AC002').replace).toMatchObject({removed:1,withdrawn:0,hire:null});
@@ -191,12 +191,13 @@ describe('Movement import: remove all existing Movement events before import (0f
   expect(await state(ac2)).toMatchObject({departmentId:b.deptA});
   expect((await movementHistory(a,ac2)).find(row=>row.kind==='hired')?.correctedByImport).toBeUndefined();
 
-  const plain=await upload([create('AC001',day(-400),'Hired','departmentId','Operations'),create('AC001',day(-30),'Transfer','departmentId','Operations')],false);
-  const refused=employeeOf(plain.preview,'AC001');
+  // Board 3d0e6c77 — without the tick a Hired row now corrects the first hire, removing nothing (no replace summary).
+  const plain=await upload([create('AC001',day(-400),'Hired','departmentId','Operations'),create('AC001',day(-30),'Transfer','departmentId','Finance')],false);
+  const corrected=employeeOf(plain.preview,'AC001');
   expect(plain.preview.replaceHistory).toBeUndefined();
-  expect(refused.fingerprint).toBeNull();
-  expect(refused.replace).toBeUndefined();
-  expect(refused.rows.find(row=>row.eventType==='hired')?.errors).toContain('movement_hire_not_supported');
+  expect(corrected.fingerprint,JSON.stringify(corrected.rows.flatMap(row=>row.errors))).toBeTruthy();
+  expect(corrected.replace).toBeUndefined();
+  expect(corrected.rows.find(row=>row.eventType==='hired')).toMatchObject({status:'valid',errors:[]});
  },120_000);
 
  it('a statutory-country change or a second Hired row refuses that employee only; the others are replaced',async()=>{

@@ -16,6 +16,7 @@ import {signMovementTemplate,verifyMovementTemplate} from './movement-workbook-m
 import {MOVEMENT_IMPORT_LIMITS,type MovementImportRecord} from './movement-import-contract';
 import {MOVEMENT_ACTIONS,MOVEMENT_HIRED_TYPE,MOVEMENT_SHEET,movementActionLabel,movementHiredListLabel,movementHiredSystemFields,movementCanonicalValues,movementColumnCaption,movementColumnCaptions,movementColumnsFor,movementHeaderIssue,movementHeaderVersion,movementRowsToRecords,movementHistorySystemFields,movementSystemFields,movementTypeDisplay,type MovementColumn,type MovementSheetRow,type MovementTemplateVersion} from './movement-import-rows';
 import {MOVEMENT_FORM_IDS,type MovementFormField} from './movement-form-contract';
+import {MOVEMENT_WIDE_CHOICE_COLUMNS,MOVEMENT_WIDE_DATE_COLUMNS,MOVEMENT_WIDE_KEYS,movementWideCaptions,movementWideField,movementWideFieldCaption,movementWideHeader,movementWideHeaderMatches,movementWideHiredLabel,movementWideRowsToRecords,type MovementWideColumn} from './movement-import-wide';
 import type {PersonnelLabelResolver} from './personnel-import-contract';
 import {personnelImportLabelResolvers} from './personnel-import-labels.server';
 import {parseCsv} from './csv';
@@ -63,7 +64,7 @@ export type MovementTemplateCompany={code:string;name:string;catalog:MovementImp
 /** Board 0fa3eb53 — `version` 5 is the "New events" template (the screen's default), 4 "Correct existing events"
  * (today's layout). `companies` are the companies HR picked for the Reference sheet. `tooMany` names lists the
  * template could not read in full (more values than the bounded read): they are a note, never a refusal. */
-export type MovementTemplateInput={tenantId:string;types:MovementWorkbookType[];companies:MovementTemplateCompany[];resolve:PersonnelLabelResolver;version?:4|5;tooMany?:MovementFormField[]};
+export type MovementTemplateInput={tenantId:string;types:MovementWorkbookType[];companies:MovementTemplateCompany[];resolve:PersonnelLabelResolver;version?:4|5|6;tooMany?:MovementFormField[]};
 const optionCode=(option:MovementImportOption)=>option.codes?.[0]??(UUID.test(option.value)?'':option.value);
 /** Board 0fa3eb53 — Direct Superior is no longer listed person by person (production had 3,498 entries): HR enters the
  * superior's Employee ID, which the check resolves and validates (core/movement-import.ts, movementImportRulesTx). */
@@ -93,19 +94,29 @@ function companyReferenceValues(company:MovementTemplateCompany,field:MovementFo
  * Employee ID); a block of more than MOVEMENT_REFERENCE_LIST_LIMIT values, or a list the template could not read in
  * full (`tooMany`), is one note saying where the codes are maintained.
  */
-export function movementReferenceSheet(p:{types:MovementWorkbookType[];companies:MovementTemplateCompany[];resolve:PersonnelLabelResolver;captions?:string[];version?:4|5;tooMany?:MovementFormField[]}){
+export function movementReferenceSheet(p:{types:MovementWorkbookType[];companies:MovementTemplateCompany[];resolve:PersonnelLabelResolver;captions?:string[];version?:4|5|6;tooMany?:MovementFormField[]}){
  const words=(key:string,fallback:string)=>p.resolve('people.import.movement.sheet.'+key,fallback);
- const companyCaption=movementColumnCaption('companyId',p.resolve),fieldCaption=movementColumnCaption('systemField',p.resolve);
- const reference:string[][]=[[words('referenceTypes','Event types and the System Fields each may change')],[words('colEventType','Event Type'),words('colCode','Code'),words('colFields','System Fields')]];
+ // Board 3d0e6c77 — the version 6 Reference names the template's own columns, not System Fields.
+ const wide=p.version===6,wideWords=(key:string,fallback:string)=>p.resolve('people.import.movement.wide.'+key,fallback);
+ const companyCaption=movementColumnCaption('companyId',p.resolve),fieldCaption=wide?wideWords('colColumn','Column'):movementColumnCaption('systemField',p.resolve);
+ const reference:string[][]=wide?[[wideWords('referenceTypes','Event types and the columns each may change')],[words('colEventType','Event Type'),words('colCode','Code'),wideWords('colColumns','Columns')]]:[[words('referenceTypes','Event types and the System Fields each may change')],[words('colEventType','Event Type'),words('colCode','Code'),words('colFields','System Fields')]];
  const fieldLabels=new Map<string,string>();
- for(const field of movementHistorySystemFields(p.resolve))fieldLabels.set(field.key,field.label);
+ if(wide){
+  // Every column that fills a field, under its template caption; a type lists the columns it may change.
+  for(const column of MOVEMENT_WIDE_KEYS){const field=movementWideField(column,undefined);if(field&&field!=='remarks')fieldLabels.set(field==='hiredOn'||field==='joinDate'?column:field,movementWideFieldCaption(field,p.resolve)??column);}
+  fieldLabels.set('resignationEffectiveDate',movementWideFieldCaption('resignationEffectiveDate',p.resolve)!);
+  const captionOf=(field:string)=>movementWideFieldCaption(field,p.resolve);
+  const hired=movementHiredSystemFields(p.resolve).map(f=>captionOf(f.key)).filter((c):c is string=>!!c&&c!==captionOf('remarks'));
+  reference.push([movementWideHiredLabel(p.resolve),MOVEMENT_HIRED_TYPE,[captionOf('hiredOn')!,...hired].join(' · ')].map(business));
+  for(const type of p.types){const columns=[...new Set(movementSystemFields(type,p.resolve).map(f=>f.key==='remarks'?null:captionOf(f.key)).filter((c):c is string=>!!c))];reference.push([movementTypeDisplay(p.types,type,p.resolve),type.code,columns.join(' · ')||wideWords('noColumns','No column change (fill only Employee ID, Effective Date, Event Type and Remarks)')].map(business));}
+ }else for(const field of movementHistorySystemFields(p.resolve))fieldLabels.set(field.key,field.label);
  // Board 0fa3eb53 step 1 — the "New events" template lists Hired first: its System Fields are the hire facts, and the
  // row is accepted only when "Remove all existing Movement events before import" is ticked on the import page.
- if(p.version===5){const fields=movementHiredSystemFields(p.resolve);for(const f of fields)if(!fieldLabels.has(f.key))fieldLabels.set(f.key,f.label);reference.push([movementHiredListLabel(p.resolve),MOVEMENT_HIRED_TYPE,fields.map(f=>f.label).join(' · ')].map(business));}
- for(const type of p.types){const fields=movementSystemFields(type,p.resolve);for(const f of fields)if(!fieldLabels.has(f.key))fieldLabels.set(f.key,f.label);reference.push([movementTypeDisplay(p.types,type,p.resolve),type.code,fields.map(f=>f.label).join(' · ')||words('noFields','No field change (leave System Fields blank)')].map(business));}
+ if(p.version===5&&!wide){const fields=movementHiredSystemFields(p.resolve);for(const f of fields)if(!fieldLabels.has(f.key))fieldLabels.set(f.key,f.label);reference.push([movementHiredListLabel(p.resolve),MOVEMENT_HIRED_TYPE,fields.map(f=>f.label).join(' · ')].map(business));}
+ if(!wide)for(const type of p.types){const fields=movementSystemFields(type,p.resolve);for(const f of fields)if(!fieldLabels.has(f.key))fieldLabels.set(f.key,f.label);reference.push([movementTypeDisplay(p.types,type,p.resolve),type.code,fields.map(f=>f.label).join(' · ')||words('noFields','No field change (leave System Fields blank)')].map(business));}
  reference.push([],[words('referenceCompanies','Company ID to enter for each company')],[companyCaption,words('colCompany','Company')]);
  for(const company of p.companies)reference.push([company.code,company.name].map(business));
- reference.push([],[words('referenceValues','Allowed values for each company')],[companyCaption,fieldCaption,p.version===5?words('colNewValue','Value to enter in New value'):words('colValue','Value to enter in After'),words('colLabel','Meaning')]);
+ reference.push([],[words('referenceValues','Allowed values for each company')],[companyCaption,fieldCaption,wide?wideWords('colValue','Value to enter'):p.version===5?words('colNewValue','Value to enter in New value'):words('colValue','Value to enter in After'),words('colLabel','Meaning')]);
  const fields=REFERENCE_FIELDS.filter(field=>fieldLabels.has(field));
  const tooMany=new Set(p.tooMany??[]);
  const where=(field:MovementFormField)=>field==='locationId'?words('whereLocations','the company’s Locations'):words('whereLabels','System Labels');
@@ -154,12 +165,28 @@ export async function buildMovementWorkbook(p:MovementTemplateInput){
  const XLSX=await import('xlsx'),{default:JSZip}=await import('jszip');
  const words=(key:string,fallback:string)=>p.resolve('people.import.movement.sheet.'+key,fallback);
  if(!p.types.length)throw new Error('unknown_or_inactive_event_type');
- const version=p.version??4,columnsOf=movementColumnsFor(version);
- const captions=movementColumnCaptions(p.resolve,version).map(business),now=new Date();
+ const version=p.version??4,wide=version===6,columnsOf:readonly MovementColumn[]=version===6?[]:movementColumnsFor(version);
+ const captions=(version===6?movementWideCaptions(p.resolve):movementColumnCaptions(p.resolve,version)).map(business),now=new Date();
  const meta=signMovementTemplate({tenantId:p.tenantId,downloadedAt:now.toISOString(),catalogue:movementWorkbookCatalogue({types:p.types}),captions,version});
  const wb=XLSX.utils.book_new();
  const superior=[words('guideSuperior','Direct Superior: enter the superior’s Employee ID, as shown in People Management. Check file confirms the superior exists and may be chosen.')];
- const instructions=version===5?[
+ const wideWords=(key:string,fallback:string)=>p.resolve('people.import.movement.wide.'+key,fallback);
+ // Board 3d0e6c77 — version 6, one row per event.
+ const instructions=wide?[
+  [p.resolve('people.import.movement.title','Movement Import')],
+  [wideWords('guideRows','Use the Movements sheet. Enter one row for each event: Employee ID, Effective Date and Event Type, then only the columns the event changes. Rows may be in any order: each employee’s events are put in Effective Date order when the file is checked.')],
+  [wideWords('guideBlank','A blank cell means no change: the value in force stays. A cell that repeats the value already in force on that date is also no change, so you can paste a full row. A different value in a column the event type cannot change is refused, naming the row and the column.')],
+  [wideWords('guideCompany','The company is taken from the Employee ID. Fill Company only on an Entity Transfer, with the Company ID of the company the employee moves to (see the Reference sheet).')],
+  [wideWords('guideColumns','Event Type and the list columns have drop-down lists. The Reference sheet shows which columns each event type may change and the allowed values for each company. Use the code from the Reference sheet for grades, departments, positions, locations and other lists.')],
+  superior,
+  [wideWords('guideEndDates','Resignation Date and Last Working Date: on a Resignation, the resignation date and the last working day; on a Termination, the resignation date (when the reason is resignation) and the last working day. Last Working Date is also the end date of a Probation Extension, Secondment or Acting Position.')],
+  [words('guideDates','Dates: DD-MMM-YYYY (for example 01-Jan-2027) or YYYY-MM-DD. Blacklist uses the current Kuala Lumpur day.')],
+  [wideWords('guideRate','Rate (per day) / (per hours): the daily or hourly rate that applies from the Effective Date. An employee paid daily or hourly needs a rate greater than zero.')],
+  [wideWords('guideHired','Hired (also New Hired or First Hired) updates the employee’s first Hired event; it never adds a second one. Group Join Date (First Hired) and Join Date correct the hire dates, and the Effective Date must be the resulting Join Date or Group Join Date. Later events keep the values they set themselves. Currency, Pay Mode, Payment Term and Rate cannot be changed on a Hired row: change them on the Payroll tab. One Hired row per employee.')],
+  [wideWords('guideRemarks','Remarks: why the event happened. It is required on a row dated before the employee’s later events.')],
+  [words('guideLimits','At most 200 rows and 50 employees per file, and 20 movements per employee. Each employee’s movements are saved together or not at all; other employees still go through.')],
+  [words('guideCorrectTemplate','To correct or roll back a movement that is already recorded, download the Correct existing events template.')],
+ ]:version===5?[
   [p.resolve('people.import.movement.title','Movement Import')],
   [words('guideRowsNew','Use the Movements sheet. Enter one row for each field that changes. Rows with the same Employee ID, Effective Date and Event Type are imported together as one movement.')],
   [words('guideCompanyNew','There is no Company ID column: the company is taken from the Employee ID. An Employee ID that matches no employee, or more than one, in the companies you may import for is refused when the file is checked.')],
@@ -190,10 +217,10 @@ export async function buildMovementWorkbook(p:MovementTemplateInput){
  ];
  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(instructions.map(row=>row.map(business))),'Instructions');
  const rows=MOVEMENT_IMPORT_LIMITS.rows;
- const data:string[][]=[captions,...Array.from({length:rows},()=>columnsOf.map(()=>''))];
+ const data:string[][]=[captions,...Array.from({length:rows},()=>captions.map(()=>''))];
  const sheet=XLSX.utils.aoa_to_sheet(data);
- for(let r=1;r<=rows;r++)for(let c=0;c<columnsOf.length;c++){const address=col(c)+(r+1),cell=sheet[address]??={t:'s',v:''};cell.z='@';}
- sheet['!cols']=columnsOf.map(column=>({wch:column==='employeeName'||column==='systemField'?26:column==='before'||column==='after'||column==='reason'?30:column==='movementId'?38:18}));
+ for(let r=1;r<=rows;r++)for(let c=0;c<captions.length;c++){const address=col(c)+(r+1),cell=sheet[address]??={t:'s',v:''};cell.z='@';}
+ sheet['!cols']=wide?MOVEMENT_WIDE_KEYS.map(column=>({wch:column==='employeeName'||column==='remarks'?30:column==='rateAmount'||column==='groupJoinDate'?26:18})):columnsOf.map(column=>({wch:column==='employeeName'||column==='systemField'?26:column==='before'||column==='after'||column==='reason'?30:column==='movementId'?38:18}));
  XLSX.utils.book_append_sheet(wb,sheet,MOVEMENT_SHEET);
  const {reference,fieldLabels}=movementReferenceSheet({types:p.types,companies:p.companies,resolve:p.resolve,version,tooMany:p.tooMany});
  if(reference.length>MOVEMENT_WORKBOOK_SHEET_ROWS.Reference)throw new Error('movement_template_too_large');
@@ -203,8 +230,12 @@ export async function buildMovementWorkbook(p:MovementTemplateInput){
  // The hidden Lists keep one column per drop-down (Company ID, Event Type, System Fields, Action) in every version;
  // a version without the column simply has no validation pointing at it.
  const listed:MovementColumn[]=['companyId','eventType','systemField','action'];
- const lists:string[][]=[listed.map(column=>business(movementColumnCaption(column,p.resolve)))];
- const columns=[p.companies.map(c=>c.code),[...(version===5?[movementHiredListLabel(p.resolve)]:[]),...p.types.map(type=>movementTypeDisplay(p.types,type,p.resolve))],[...fieldLabels.values()],MOVEMENT_ACTIONS.map(action=>movementActionLabel(action,p.resolve))].map(values=>[...new Set(values.filter(v=>v.trim()))]);
+ // Board 3d0e6c77 — version 6 lists Company, Event Type and each fixed-choice column (in the shown names the upload reads).
+ const wideListed:MovementWideColumn[]=['companyId','eventType',...MOVEMENT_WIDE_CHOICE_COLUMNS];
+ const typeValues=[...(wide?[movementWideHiredLabel(p.resolve)]:version===5?[movementHiredListLabel(p.resolve)]:[]),...p.types.map(type=>movementTypeDisplay(p.types,type,p.resolve))];
+ const lists:string[][]=[wide?wideListed.map(column=>business(captions[MOVEMENT_WIDE_KEYS.indexOf(column)])):listed.map(column=>business(movementColumnCaption(column,p.resolve)))];
+ const columns=(wide?[p.companies.map(c=>c.code),typeValues,...MOVEMENT_WIDE_CHOICE_COLUMNS.map(column=>movementWorkbookScalarChoices(movementWideField(column,undefined) as MovementFormField,p.types).map(choice=>movementWorkbookChoiceLabel(choice,p.resolve)))]:
+  [p.companies.map(c=>c.code),typeValues,[...fieldLabels.values()],MOVEMENT_ACTIONS.map(action=>movementActionLabel(action,p.resolve))]).map(values=>[...new Set(values.filter(v=>v.trim()))]);
  if(Math.max(...columns.map(values=>values.length))+1>MOVEMENT_WORKBOOK_SHEET_ROWS.Lists)throw new Error('movement_template_too_large');
  columns.forEach((values,c)=>values.forEach((value,r)=>{lists[r+1]??=[];lists[r+1][c]=business(value);}));
  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(lists),'Lists');
@@ -215,7 +246,7 @@ export async function buildMovementWorkbook(p:MovementTemplateInput){
  const path='xl/worksheets/sheet2.xml',entry=zip.file(path);if(!entry)throw new Error('workbook_layout_invalid');let text=await entry.async('string');
  text=text.replace(/<sheetViews>[\s\S]*?<\/sheetViews>/,'<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>');
  if(!text.includes('<sheetViews>'))text=text.replace(/<sheetFormatPr\b|<cols>|<sheetData/,match=>'<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'+match);
- const validated=listed.map((column,list)=>[columnsOf.indexOf(column),list]).filter(([c,list])=>c>=0&&columns[list].length);
+ const validated=(wide?wideListed.map((column,list)=>[MOVEMENT_WIDE_KEYS.indexOf(column),list]):listed.map((column,list)=>[columnsOf.indexOf(column),list])).filter(([c,list])=>c>=0&&columns[list].length);
  const validation=`<dataValidations count="${validated.length}">${validated.map(([c,list])=>`<dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="${col(c)}2:${col(c)}${rows+1}"><formula1>${xml('AIHR_Movement_List_'+list)}</formula1></dataValidation>`).join('')}</dataValidations>`;
  const at=text.search(/<(?:hyperlinks|printOptions|pageMargins|pageSetup|headerFooter|rowBreaks|colBreaks|customProperties|cellWatches|ignoredErrors|smartTags|drawing|legacyDrawing|picture|oleObjects|controls|webPublishItems|tableParts|extLst)\b|<\/worksheet>/);if(at<0)throw new Error('workbook_layout_invalid');
  if(validated.length)text=text.slice(0,at)+validation+text.slice(at);
@@ -308,17 +339,21 @@ export async function readMovementWorkbookRows(bytes:Buffer,p:{tenantId:string;t
  const sheet=wb.Sheets[MOVEMENT_SHEET],range=XLSX.utils.decode_range(sheet['!ref']??'A1');
  // 646355e5 slice C — a version 3 template has the first eight columns; its rows read as Create.
  // Board 0fa3eb53 — a version 5 template has its own seven; every version is read into the version 4 positions.
- const version=metadata.version,columnsOf=movementColumnsFor(version),width=columnsOf.length;
- for(let c=0;c<width;c++){const header=sheet[XLSX.utils.encode_cell({r:0,c})];if(String(header?.v??'')!==metadata.captions[c])throw new Error('workbook_columns_changed');}
+ // Board 3d0e6c77 — version 6 is read in its own column order (lib/movement-import-wide.ts); its header may also use an
+ // accepted spelling of a caption (the customer's sample spells "Employement Type").
+ const version=metadata.version,wide=version===6,columnsOf:readonly MovementColumn[]=version===6?[]:movementColumnsFor(version),width=wide?MOVEMENT_WIDE_KEYS.length:columnsOf.length;
+ const resolvers=personnelImportLabelResolvers;
+ for(let c=0;c<width;c++){const header=String(sheet[XLSX.utils.encode_cell({r:0,c})]?.v??'');if(header!==metadata.captions[c]&&!(wide&&movementWideHeaderMatches(MOVEMENT_WIDE_KEYS[c],header,resolvers)))throw new Error('workbook_columns_changed');}
+ const isDate=(c:number)=>wide?MOVEMENT_WIDE_DATE_COLUMNS.has(MOVEMENT_WIDE_KEYS[c]):DATE_COLUMNS.has(columnsOf[c]);
  const read=(r:number,c:number)=>{const cell=sheet[XLSX.utils.encode_cell({r,c})];if(!cell||cell.v==null)return '';
-  const column=columnsOf[c];
-  if(cell.t==='n'&&DATE_COLUMNS.has(column)&&(column==='effectiveDate'||/[dy]/i.test(String(cell.z??''))&&!/^General$/i.test(String(cell.z??'')))){const d=XLSX.SSF.parse_date_code(Number(cell.v));if(d)return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;}
+  const always=wide?MOVEMENT_WIDE_DATE_COLUMNS.has(MOVEMENT_WIDE_KEYS[c]):columnsOf[c]==='effectiveDate';
+  if(cell.t==='n'&&isDate(c)&&(always||/[dy]/i.test(String(cell.z??''))&&!/^General$/i.test(String(cell.z??'')))){const d=XLSX.SSF.parse_date_code(Number(cell.v));if(d)return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;}
   return String(cell.v);};
  const rows:MovementSheetRow[]=[];
  for(let r=1;r<=range.e.r;r++){
   for(let c=width;c<=range.e.c;c++)if(String(sheet[XLSX.utils.encode_cell({r,c})]?.v??'').trim())throw new Error('workbook_columns_changed');
-  const entered=columnsOf.map((_,c)=>read(r,c));if(entered.some(v=>v.length>32767))throw new Error('workbook_structure_invalid');
-  if(entered.some(v=>v.trim()))rows.push({row:r+1,values:movementCanonicalValues(version,entered),...(version===5?{template:5 as const}:{})});
+  const entered=Array.from({length:width},(_,c)=>read(r,c));if(entered.some(v=>v.length>32767))throw new Error('workbook_structure_invalid');
+  if(entered.some(v=>v.trim()))rows.push(version===6?{row:r+1,values:entered,template:6 as const}:{row:r+1,values:movementCanonicalValues(version,entered),...(version===5?{template:5 as const}:{})});
  }
  return rows;
 }
@@ -327,6 +362,8 @@ export async function readMovementWorkbookRows(bytes:Buffer,p:{tenantId:string;t
  * the seven version 5 captions are the "New events" layout (Company ID from the Employee ID). */
 export function readMovementCsvRows(text:string,resolvers:PersonnelLabelResolver[]):MovementSheetRow[]{
  const grid=parseCsv(text.replace(/^﻿/,''));if(!grid.length)throw new Error('empty_file');
+ // Board 3d0e6c77 — the version 6 captions (any shipped language, or an accepted spelling) read in that layout.
+ if(movementWideHeader(grid[0],resolvers)){const width=MOVEMENT_WIDE_KEYS.length;return grid.slice(1).map((values,index)=>{if(values.slice(width).some(v=>v.trim()))throw new Error('workbook_columns_changed');return{row:index+2,values:Array.from({length:width},(_,c)=>values[c]??''),template:6 as const};}).filter(row=>row.values.some(v=>v.trim()));}
  const issue=movementHeaderIssue(grid[0],resolvers);if(issue)throw new Error(issue);
  const version:MovementTemplateVersion=movementHeaderVersion(grid[0],resolvers)??4,width=movementColumnsFor(version).length;
  return grid.slice(1).map((values,index)=>{if(values.slice(width).some(v=>v.trim()))throw new Error('workbook_columns_changed');return{row:index+2,values:movementCanonicalValues(version,values.slice(0,width)),...(version===5?{template:5 as const}:{})};}).filter(row=>row.values.some(v=>v.trim()));
@@ -344,5 +381,7 @@ export async function readMovementSource(name:string,content:Buffer,p:{tenantId:
   const code=error instanceof Error?error.message:'';
   return{records:[],fileErrors:[(MOVEMENT_FILE_CODES as readonly string[]).includes(code)?code:'workbook_structure_invalid']};
  }
+ // Board 3d0e6c77 — a version 6 file is one record per row; every other version groups field rows into movements.
+ if(rows.some(row=>row.template===6))return movementWideRowsToRecords(rows,p.types,resolvers);
  return movementRowsToRecords(rows,p.types,resolvers);
 }
