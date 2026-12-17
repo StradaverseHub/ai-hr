@@ -109,7 +109,7 @@ async function importAtProductionPace(rows: string[][]) {
   const priced = pricing.calls;
   pricing.delayMs = 0;
   console.log('[formula pace]', JSON.stringify({ rows: rows.length, rounds: rounds.length, pricings: priced,
-    maxRoundMs: Math.round(Math.max(...rounds)), maxWriteMs: Math.round(Math.max(...writes)) }));
+    maxRoundMs: Math.round(Math.max(...rounds)), maxWriteMs: Math.round(Math.max(...writes)), roundMs: rounds.map(Math.round), writeMs: writes }));
   // Every write transaction holding payroll period locks stays near the 1 s ceiling.
   expect(Math.max(...writes)).toBeLessThan(1_500);
   return { state, priced };

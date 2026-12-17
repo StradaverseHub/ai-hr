@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {and,asc,desc,eq,inArray,lt,or,sql} from 'drizzle-orm';
-import {INDIVIDUAL_IMPORT_MAX_CSV_BYTES,INDIVIDUAL_IMPORT_PAGE_ROWS,INDIVIDUAL_IMPORT_RECHECK_START_PRICED,INDIVIDUAL_IMPORT_RECHECK_TARGET_MS,INDIVIDUAL_IMPORT_STEP_CEILING_MS,INDIVIDUAL_IMPORT_STEP_ROWS,INDIVIDUAL_IMPORT_STEP_TARGET_MS,INDIVIDUAL_IMPORT_TICK_MS} from '../lib/individual-import-job';
+import {INDIVIDUAL_IMPORT_MAX_CSV_BYTES,INDIVIDUAL_IMPORT_PAGE_ROWS,INDIVIDUAL_IMPORT_WINDOW_START_PRICED,INDIVIDUAL_IMPORT_WINDOW_TARGET_MS,INDIVIDUAL_IMPORT_STEP_CEILING_MS,INDIVIDUAL_IMPORT_STEP_ROWS,INDIVIDUAL_IMPORT_STEP_TARGET_MS,INDIVIDUAL_IMPORT_TICK_MS} from '../lib/individual-import-job';
 import {z} from 'zod';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {appendEvent,actorOf} from '../db/events';
@@ -245,7 +245,7 @@ const CONFIRM_PACES_KEPT=32;
 function confirmPaceOf(id:string):ConfirmPace{
  const known=confirmPaces.get(id);
  if(known)return known;
- const pace={priced:INDIVIDUAL_IMPORT_RECHECK_START_PRICED,size:Math.min(32,INDIVIDUAL_IMPORT_STEP_ROWS)};
+ const pace={priced:INDIVIDUAL_IMPORT_WINDOW_START_PRICED,size:Math.min(32,INDIVIDUAL_IMPORT_STEP_ROWS)};
  confirmPaces.set(id,pace);
  for(const old of confirmPaces.keys()){if(confirmPaces.size<=CONFIRM_PACES_KEPT)break;confirmPaces.delete(old);}
  return pace;
@@ -263,8 +263,10 @@ function confirmPaceOf(id:string):ConfirmPace{
  * Production 17 Dec 2026 — THE RE-CHECK COVERS WHAT THE ROUND CAN WRITE. A Qty, Hours, Days or Units row on a Formula
  * Builder item is priced by the entry pricing owner in the re-check and again by the writer under the locks (about
  * 0.5 s each on production). So the slice is re-checked in windows: a window holds every row up to the attempt's
- * measured number of priced rows (INDIVIDUAL_IMPORT_RECHECK_TARGET_MS of re-check), is written, and another window
- * follows while the round's time allows. A slice without priced rows is one window, exactly as before.
+ * measured number of priced rows (INDIVIDUAL_IMPORT_WINDOW_TARGET_MS to re-check and write them), and another window
+ * starts while the round's time remains. A window with priced rows is written in full before the round yields, so no
+ * priced row is re-checked twice, and its priced rows start at the write size the re-check's cost per row allows, so no
+ * write transaction is rolled back for them. A slice without priced rows is one window, exactly as before.
  */
 export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:string;scopeIds:string[]},options:{tickMs?:number;timings?:number[]}={}):Promise<IndividualImportProgress>{
  const nominee=await withTenant(ctx,tx=>readStep(tx,ctx,p.id,p.scopeIds,false));
@@ -274,7 +276,10 @@ export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:strin
  const priced=(row:TxnImportRow)=>row.ok&&nominee.bindings[String(row.rowNum)]?.calculationMethod==='formula';
  const freshRows=new Map<number,TxnImportRow>(),resolvedRows=new Map<number,ResolvedRow>();
  let records:typeof attempt.$inferSelect.records|null=null;
- // The round's budget starts after its first re-check, as before; a later window starts only if its re-check fits.
+ // The round's budget starts after its first re-check, as before, or with the round when that window holds priced rows
+ // (its re-check is then part of the round's work). A later window starts while the round's time remains when it holds
+ // priced rows, otherwise only if its re-check fits.
+ const roundStarted=Date.now();
  let tickEnds:number|null=null,recheckMs=0;
  let offset=0,last:IndividualImportProgress=progressOf(nominee);
  const finish=(progress:IndividualImportProgress)=>{if(progress.state!=='importing')confirmPaces.delete(nominee.id);return progress;};
@@ -287,6 +292,7 @@ export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:strin
    count++;
   }
   const writable=nominee.rows.slice(offset,end).filter(row=>row.ok).map(row=>row.rowNum);
+  const windowStarted=Date.now();
   if(writable.length){
    records??=(await withTenant(ctx,tx=>tx.select({records:attempt.records}).from(attempt).where(eq(attempt.id,nominee.id))))[0].records;
    const checked=Date.now();
@@ -295,10 +301,10 @@ export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:strin
    for(const row of safePreview(fresh.preview).rows)freshRows.set(row.rowNum,row);
    for(const [rowNum,row] of fresh.resolved)resolvedRows.set(rowNum,row);
    recheckMs=Date.now()-checked;
-   // Aim the next window's re-check at the target from this one's measured cost per priced row (at most 4× larger).
-   if(count)pace.priced=Math.max(1,Math.min(INDIVIDUAL_IMPORT_STEP_ROWS,pace.priced*4,Math.floor(count*INDIVIDUAL_IMPORT_RECHECK_TARGET_MS/Math.max(recheckMs,1))));
+   // The writer prices these rows again: start their transactions at the size the re-check's cost per row allows.
+   if(count)pace.size=Math.min(pace.size,Math.max(1,Math.floor(count*INDIVIDUAL_IMPORT_STEP_TARGET_MS/Math.max(recheckMs,1))));
   }
-  const ends=tickEnds??=Date.now()+(options.tickMs??INDIVIDUAL_IMPORT_TICK_MS);
+  const ends=tickEnds??=(count?roundStarted:Date.now())+(options.tickMs??INDIVIDUAL_IMPORT_TICK_MS);
   while(offset<end){
    const part=nominee.rows.slice(offset,Math.min(end,offset+pace.size));
    const selections=part.filter(row=>row.ok).flatMap(row=>{const b=nominee.bindings[String(row.rowNum)];return b?[{companyId:b.companyId,payPeriod:b.payPeriod}]:[];});
@@ -343,9 +349,14 @@ export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:strin
    offset+=part.length;
    // Aim the next transaction at the target from this one's measured cost per row.
    pace.size=Math.max(1,Math.min(INDIVIDUAL_IMPORT_STEP_ROWS,Math.floor(part.length*INDIVIDUAL_IMPORT_STEP_TARGET_MS/Math.max(elapsed,1))));
-   if(Date.now()>ends)return finish(last);
+   // Yield when the round's time is up, unless a re-checked priced row is still to be written: that would be priced again.
+   if(Date.now()>ends&&!(count&&nominee.rows.slice(offset,end).some(priced)))return finish(last);
   }
-  if(Date.now()+recheckMs>ends)break;
+  if(count){
+   // Aim the next window at the target from this one's measured cost per priced row, re-check and writes (at most 4× larger).
+   pace.priced=Math.max(1,Math.min(INDIVIDUAL_IMPORT_STEP_ROWS,pace.priced*4,Math.floor(count*INDIVIDUAL_IMPORT_WINDOW_TARGET_MS/Math.max(Date.now()-windowStarted,1))));
+   if(Date.now()>ends)break;
+  }else if(Date.now()+recheckMs>ends)break;
  }
  return finish(last);
 }
