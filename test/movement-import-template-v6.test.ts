@@ -66,7 +66,7 @@ describe('Movement events template (version 6, one row per event)',()=>{
   const read=await source('m.xlsx',bytes);
   expect(read.fileErrors).toEqual([]);
   expect(read.records.map(r=>r.row)).toEqual([2,3,4]);
-  expect(read.records[0]).toEqual({row:2,employeeCode:'E1001',cells:{kind:'transfer',effectiveDate:'01-Dec-2026',departmentId:'FIN',remarks:'Moved to Finance'},errors:[],importVersion:2,
+  expect(read.records[0]).toEqual({row:2,employeeCode:'E1001',companyCode:'',cells:{kind:'transfer',effectiveDate:'01-Dec-2026',departmentId:'FIN',remarks:'Moved to Finance'},errors:[],importVersion:2,
    source:{sheet:'Movements',row:2},sourceRows:[2],companyFromEmployee:true,wide:true});
   expect(read.records[1].cells).toEqual({kind:'salaryadjustment',effectiveDate:'2026-11-01',basicSalary:'3,200',payMode:'daily',rateAmount:'120.50'});
   // On a Resignation, Resignation Date is its resignation date and Last Working Date its last working day.

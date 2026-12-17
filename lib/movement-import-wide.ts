@@ -136,7 +136,8 @@ export function movementWideRowsToRecords(rows:readonly MovementWideSheetRow[],t
   const employeeCode=normalizeEmployeeCode(cell('employeeId')),typeRaw=cell('eventType'),dateRaw=cell('effectiveDate');
   const typeCode=typeRaw&&!typeLookup.isAmbiguous(typeRaw)?typeLookup.get(typeRaw):undefined,type=types.find(t=>t.code===typeCode);
   const hired=!type&&!!typeRaw&&isHired(typeRaw,resolvers);
-  const record:MovementImportRecord={row:sheetRow.row,employeeCode,employeeName:cell('employeeName')||undefined,cells:{kind:typeCode??(hired?'hired':typeRaw),...(dateRaw?{effectiveDate:dateRaw}:{})},errors:[],importVersion:2,
+  // companyCode '' marks a per-row company that the check derives from the Employee ID (as version 5 does).
+  const record:MovementImportRecord={row:sheetRow.row,employeeCode,companyCode:'',employeeName:cell('employeeName')||undefined,cells:{kind:typeCode??(hired?'hired':typeRaw),...(dateRaw?{effectiveDate:dateRaw}:{})},errors:[],importVersion:2,
    source:{sheet:'Movements',row:sheetRow.row},sourceRows:[sheetRow.row],companyFromEmployee:true,wide:true,...(hired?{hired:true as const}:{})};
   if(!isValidEmployeeCode(employeeCode))record.errors.push('invalid_employee_code');
   if(!typeRaw)record.errors.push('event_type_required');
