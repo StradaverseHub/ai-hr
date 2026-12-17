@@ -16,7 +16,8 @@ import { formatPayPeriodMonth, todayInKualaLumpur } from '@/lib/hr-date';
 import { formatDmy, formatDmyTime } from '@/lib/date-display';
 import { Badge, Button, Card, Field, PageHeader, SectionHeader, inputCls, pageWideCls } from '@/components/ui';
 import { Pager } from '@/components/pager';
-import { ExclusionAddButton, ExclusionRowActions, type ExclusionDialogLabels, type ExclusionHistoryItem } from './exclusion-dialog';
+import { ExclusionRowActions, type ExclusionDialogLabels, type ExclusionHistoryItem } from './exclusion-dialog';
+import { ExclusionBulkAddButton } from './exclusion-bulk-add';
 
 /**
  * Board 6c833a14 — Payroll > Payroll Exclusion: the employees a company keeps in Personnel but does not pay through
@@ -75,11 +76,14 @@ export default async function PayrollExclusionPage({
     payrollExclusionStatusCounts(s, filter),
   ]);
   const pgState = keysetPageState(pq, read, rows.map((r) => r.id));
-  // History and the row actions this session may use (Edit/Remove hidden without payroll.exclusion.edit/.remove).
+  // History and the actions this session may use: Edit/Remove per row (hidden without payroll.exclusion.edit/.remove)
+  // and, board 34beedcd, the companies "+ Add Employee" offers (payroll administration and payroll.exclusion.add). One
+  // resolution for the rows' and the switcher's companies together.
   const [history, actions] = await Promise.all([
     rows.length ? listPayrollExclusionHistory(s, rows.map((r) => r.id)) : Promise.resolve([]),
-    payrollExclusionActionsAllowed(s, rows.map((r) => r.companyId)),
+    payrollExclusionActionsAllowed(s, [...rows.map((r) => r.companyId), ...companies.map((c) => c.id)]),
   ]);
+  const addCompanies = companies.filter((c) => actions.get(c.id)?.add === true).map((c) => ({ id: c.id, name: c.name }));
 
   const filterParams: Record<string, string> = {
     ...(companyId ? { company: companyId } : {}),
@@ -140,14 +144,11 @@ export default async function PayrollExclusionPage({
   for (const h of history) historyByRow.set(h.exclusionId, [...(historyByRow.get(h.exclusionId) ?? []), historyItem(h)]);
 
   const labels: ExclusionDialogLabels = {
-    add: t('add'), addTitle: t('addTitle'), edit: t('edit'), editTitle: t('editTitle'), view: t('view'), viewTitle: t('viewTitle'),
+    edit: t('edit'), editTitle: t('editTitle'), view: t('view'), viewTitle: t('viewTitle'),
     remove: t('remove'), removeTitle: t('removeTitle'), removeReason: t('removeReason'), removeReasonPlaceholder: t('removeReasonPlaceholder'),
     save: t('save'), saving: t('saving'), close: t('close'), cancel: t('cancel'),
     discard: { title: t('discardTitle'), keep: t('keepEditing'), discard: t('discard') },
-    company: t('company'), companyChoose: t('companyChoose'), employee: t('employee'), employeeSearch: t('employeeSearch'),
-    employeeSearchPlaceholder: t('searchPlaceholder'), employeeChooseCompanyFirst: t('employeeChooseCompanyFirst'),
-    employeeLoading: t('employeeLoading'), employeeLoadFailed: t('employeeLoadFailed'), employeeNone: t('employeeNone'),
-    employeeMore: t('employeeMore'), employeeChange: t('employeeChange'),
+    company: t('company'), employee: t('employee'),
     department: t('colDepartment'), position: t('colPosition'), basicSalary: t('colBasicSalary'),
     from: t('colFrom'), to: t('colTo'), toHint: t('toHint'), reason: t('reason'), reasonPlaceholder: t('reasonPlaceholder'),
     headsUpTitle: t('headsUpTitle'), headsUp: t('headsUp'),
@@ -171,8 +172,9 @@ export default async function PayrollExclusionPage({
         title={tNav('payrollExclusion')}
         description={t('subtitle')}
         actions={
-          companies.length > 0 ? (
-            <ExclusionAddButton companies={companies.map((c) => ({ id: c.id, name: c.name }))} defaultCompanyId={companyId ?? (companies.length === 1 ? companies[0].id : '')}
+          addCompanies.length > 0 ? (
+            <ExclusionBulkAddButton companies={addCompanies}
+              defaultCompanyIds={companyId ? [companyId] : addCompanies.length === 1 ? [addCompanies[0].id] : []}
               defaultFrom={`${today.slice(0, 7)}-01`} returnTo={returnTo} labels={labels} />
           ) : undefined
         }

@@ -102,8 +102,9 @@ const filled = (v: string | null | undefined) => (v ?? '').trim() !== '';
  * reports module).
  *
  * WHAT IS DELIBERATELY NOT HERE, though the register calls it staff-fed:
- *   • Jawatan (A2) — the title on the assignment in force at the END of the year. A person still employed
- *     on an open assignment legitimately has none, so an empty box is not a fault.
+ *   • Jawatan (A2) — the Position's display name (as on the Employee Profile) on the assignment in force at
+ *     the END of the year. A person still employed on an open assignment legitimately has none, so an empty
+ *     box is not a fault.
  *   • No. Kakitangan / No. Gaji (A3) — the EMPLOYER's own staff number. It identifies the person to the
  *     employer, not to LHDN, and an employer that does not number its staff is not incomplete.
  *   • Bilangan anak (A8) — a whole number, where zero is an answer and not an absence.

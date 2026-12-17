@@ -136,6 +136,28 @@ rate table above (OT Rate, rest/off day rate, PH rate, monthly hours and the sin
 - Permissions are unchanged: the Attendance module and company administration for the editor, and the Payroll
   financial scope at transfer.
 
+### Addendum — b6acf424 Pay Items are chosen by Payroll Category; the unit is converted, not filtered (17 December 2026)
+
+Recorded from the reporter-approved plan of board item b6acf424. It amends the 948d1662 addendum above.
+
+- The range's Pay Item list is every active, payable earning Pay Item whose Payroll Category
+  (`pay_component.display_category`, presentation only) is `overtime` and that applies to the pattern's companies.
+  The Convert unit no longer hides an item; each option states how Payroll prices it (per hour, per day, no rate set).
+  Other categories are not offered. A saved mapping to an item outside the category is kept, shown flagged, and still
+  activates and posts.
+- A range whose unit differs from the Pay Item's pricing unit is **converted when posted**, not refused: Payroll turns
+  the recorded quantity into the Pay Item's unit with the exact recorded version's minutes in one day
+  (hours = days x day minutes / 60; days = minutes / day minutes), as an exact rational with no new rounding; the Pay
+  Item's own pricing rounds once, as before. Same-unit ranges post exactly the quantity they posted before. The
+  recorded calculation (line unit and quantity) is unchanged. The hours in one day become required when a Minutes or
+  Hours range posts to an item priced by the day (a Days range already required them).
+- A Pay Item that cannot price a quantity (no rule, a fixed amount, a Formula ID item) may be chosen and saved, but
+  activation refuses it with a named problem, and transfer still refuses it with `mapping`, so overtime is never paid
+  at zero unnoticed. Already-activated versions are not re-validated.
+- No Rounding has no interval: the Round To field is blank and disabled, and nothing is saved for it (unchanged
+  storage; Round Up or Down without an interval remains an activation problem).
+- No migration; the definition shape is unchanged. Permissions are unchanged.
+
 ## Options considered
 
 | Option | Consequence |

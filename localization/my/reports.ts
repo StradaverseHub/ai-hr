@@ -69,6 +69,7 @@ export const EA_FUND_NAME = 'KWSP';
 // model is what refuses to print a month it cannot name. Imported here so the read degrades on the same
 // rule the model enforces, rather than on a second copy of the regex that could drift from it.
 import { isCp39PeriodKey } from '../../lib/cp39-form';
+import { organisationChoiceLabel } from '../../lib/organisation-choice-label';
 import { runSelectionSet } from '../../lib/payroll-run-selection';
 import { todayInKualaLumpur } from '../../lib/hr-date';
 
@@ -1549,8 +1550,9 @@ export type EaStatement = {
      *  passport_number) or on one join away (the position title on the dated assignment) — which is why
      *  the plan says "no migration". `passport` is the same column cp39FormExtras reads for the same
      *  purpose; a second passport source is a second answer to "which passport is on this person's tax
-     *  paperwork". `jobTitle` is the title on the assignment IN FORCE at the end of the employment's year,
-     *  NOT on an open assignment — a leaver has none, and an EA is chiefly a leaver's document. */
+     *  paperwork". `jobTitle` is the position on the assignment IN FORCE at the end of the employment's year,
+     *  NOT on an open assignment — a leaver has none, and an EA is chiefly a leaver's document. 0a107ca2: it is
+     *  that position's display name as the Employee Profile shows it, never its bare internal code. */
     employeeNo: string | null;
     jobTitle: string | null;
     passport: string | null;
@@ -2457,8 +2459,13 @@ export async function eaStatement(
     // change closes the old row and opens the new one on the SAME date) in favour of the newer row.
     const yearEnd = `${p.year}-12-31`;
     const titleAsOf = info.terminatedOn && info.terminatedOn < yearEnd ? info.terminatedOn : yearEnd;
+    //
+    // 0a107ca2 — the box prints the Position's DISPLAY NAME, exactly as Profile › Employment › Position shows it
+    // (organisationChoiceLabel: label, else description, else title), never the bare internal code a tenant
+    // keeps in `title` (e.g. J0255). The single-row helper on purpose: no "(code)" collision qualifier on a
+    // statutory form. Which assignment is read is unchanged.
     const [asg] = await tx
-      .select({ jobTitle: position.title })
+      .select({ positionTitle: position.title, positionLabel: position.label, positionDescription: position.description })
       .from(informationReportRelation('assignment',p.companyId,p.year))
       .leftJoin(position, eq(position.id, assignment.positionId))
       .where(
@@ -2618,7 +2625,14 @@ export async function eaStatement(
         hiredOn: info.hiredOn,
         terminatedOn: info.terminatedOn,
         employeeNo: info.employeeNo ?? null,
-        jobTitle: asg?.jobTitle ?? null,
+        jobTitle:
+          asg?.positionTitle == null
+            ? null
+            : organisationChoiceLabel({
+                title: asg.positionTitle,
+                label: asg.positionLabel,
+                description: asg.positionDescription,
+              }) || null,
         passport: info.passport ?? null,
       },
       partB: {

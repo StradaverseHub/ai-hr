@@ -9,7 +9,6 @@ import { DateField } from '@/components/ui/date-field';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { useActionFeedbackToast } from '@/components/ui/toast-trigger';
 import { ACTION_NAVIGATION_FIELD, inAppHref, splitActionFeedback } from '@/lib/action-navigation';
-import { EMPLOYEE_CHOICE_PAGE_SIZE, isEmployeeChoicePage, type EmployeeChoice } from '@/lib/employee-choice';
 import { monthBoundsOf } from '@/lib/payroll-exclusion-dates';
 import { formatDmy } from '@/lib/date-display';
 import type { PayrollExclusionEmployeeFacts } from '@/core/payroll-exclusion';
@@ -26,11 +25,11 @@ import {
  * open with the typing intact and the reason inside it; a successful one closes it and navigates in-app to the list
  * (lib/action-navigation.ts) — the app frame is not redrawn. Closing a changed form asks "Discard your changes?" first.
  *
- * Add: Company, then a remote employee search of that company's active employees (/api/employee-choices: one bounded
- * page at a time, never the whole workforce), the chosen employee's facts box (department, position, basic salary)
- * and a "Heads up" naming what would wait while they are excluded (loan instalments, approved claims, CP38, zakat,
- * fixed items — booleans read by payrollExclusionFactsAction, never amounts), Effective From, Effective To
- * (blank = until removed), Reason, and the partial-month hint when a date falls inside a month.
+ * Edit: the employee's facts box (department, position, basic salary) and a "Heads up" naming what would wait while
+ * they are excluded (loan instalments, approved claims, CP38, zakat, fixed items — booleans read by
+ * payrollExclusionFactsAction, never amounts), Effective From, Effective To (blank = until removed), Reason, and the
+ * partial-month hint when a date falls inside a month. Board 34beedcd: Add Employee is the many-at-once window in
+ * exclusion-bulk-add.tsx; the single-employee Add form that lived here is gone.
  *
  * Every prop is plain data with pre-translated labels (the page is a server component).
  */
@@ -52,8 +51,6 @@ export type ExclusionDialogRecord = {
 };
 export type ExclusionHistoryItem = { id: string; title: string; by: string; at: string; lines: string[] };
 export type ExclusionDialogLabels = {
-  add: string;
-  addTitle: string;
   edit: string;
   editTitle: string;
   view: string;
@@ -68,16 +65,7 @@ export type ExclusionDialogLabels = {
   cancel: string;
   discard: { title: string; keep: string; discard: string };
   company: string;
-  companyChoose: string;
   employee: string;
-  employeeSearch: string;
-  employeeSearchPlaceholder: string;
-  employeeChooseCompanyFirst: string;
-  employeeLoading: string;
-  employeeLoadFailed: string;
-  employeeNone: string;
-  employeeMore: string;
-  employeeChange: string;
   department: string;
   position: string;
   basicSalary: string;
@@ -95,14 +83,15 @@ export type ExclusionDialogLabels = {
   historyEmpty: string;
 };
 
-type DirtyCheck = RefObject<() => boolean>;
+export type DirtyCheck = RefObject<() => boolean>;
 function formSnapshot(form: HTMLFormElement): string {
   return JSON.stringify(Array.from(new FormData(form), ([k, v]) => [k, typeof v === 'string' ? v : v.name]));
 }
 const money = (v: string | null) =>
   v == null ? '—' : Number(v).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-function Shell({ trigger, title, open, onOpenChange, closeLabel, dirty, discard, children }: {
+/** The pop-up frame shared by these dialogs and the Add Employee window (exclusion-bulk-add.tsx, `wide`). */
+export function Shell({ trigger, title, open, onOpenChange, closeLabel, dirty, discard, wide, children }: {
   trigger: ReactNode;
   title: string;
   open: boolean;
@@ -110,6 +99,7 @@ function Shell({ trigger, title, open, onOpenChange, closeLabel, dirty, discard,
   closeLabel: string;
   dirty?: DirtyCheck;
   discard?: ExclusionDialogLabels['discard'];
+  wide?: boolean;
   children: (requestClose: () => void) => ReactNode;
 }) {
   const [asking, setAsking] = useState(false);
@@ -124,7 +114,7 @@ function Shell({ trigger, title, open, onOpenChange, closeLabel, dirty, discard,
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-4rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-lg"
+          className={`fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-4rem)] w-[calc(100%-2rem)] ${wide ? 'max-w-6xl' : 'max-w-2xl'} -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-lg`}
         >
           <div className="flex items-start justify-between gap-4">
             <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
@@ -194,82 +184,6 @@ export function exclusionIsPartial(from: string, to: string | null): boolean {
   return to != null && /^\d{4}-\d{2}-\d{2}$/.test(to) && monthBoundsOf(to).end !== to;
 }
 
-/** One company's active employees, one bounded page at a time, searched by name or Employee ID. */
-function EmployeeSearch({ companyId, labels, onPick }: { companyId: string; labels: ExclusionDialogLabels; onPick: (c: EmployeeChoice) => void }) {
-  const [query, setQuery] = useState('');
-  const [limit, setLimit] = useState(EMPLOYEE_CHOICE_PAGE_SIZE);
-  const [state, setState] = useState<{ key: string; rows?: EmployeeChoice[]; total?: number; failed?: true } | null>(null);
-  const key = JSON.stringify([companyId, query.trim().toLowerCase(), limit]);
-  useEffect(() => {
-    if (!companyId) return;
-    const controller = new AbortController();
-    let active = true;
-    const timer = setTimeout(() => {
-      void fetch('/api/employee-choices', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store', credentials: 'same-origin', signal: controller.signal,
-        body: JSON.stringify({ query, companyId, status: 'active', offset: 0, limit, labelMode: 'names' }),
-      })
-        .then(async (response) => {
-          if (!response.ok) throw Error('Employee choices unavailable');
-          const data: unknown = await response.json();
-          if (!isEmployeeChoicePage(data)) throw Error('Employee choices unavailable');
-          if (active) setState({ key, rows: data.rows.filter((r) => r.companyId === companyId), total: data.total });
-        })
-        .catch(() => {
-          if (active && !controller.signal.aborted) setState({ key, failed: true });
-        });
-    }, query ? 180 : 0);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [companyId, query, limit, key]);
-  if (!companyId) return <p className="text-xs text-muted-foreground">{labels.employeeChooseCompanyFirst}</p>;
-  const current = state?.key === key ? state : null;
-  return (
-    <div className="space-y-2" data-exclusion-employee-search="">
-      <input
-        type="search"
-        aria-label={labels.employeeSearch}
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setLimit(EMPLOYEE_CHOICE_PAGE_SIZE);
-        }}
-        placeholder={labels.employeeSearchPlaceholder}
-        className={inputCls}
-      />
-      {!current && <p role="status" className="text-xs text-muted-foreground">{labels.employeeLoading}</p>}
-      {current?.failed && <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{labels.employeeLoadFailed}</p>}
-      {current?.rows && current.rows.length === 0 && <p className="text-xs text-muted-foreground">{labels.employeeNone}</p>}
-      {current?.rows && current.rows.length > 0 && (
-        <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded-md border border-border">
-          {current.rows.map((r) => (
-            <li key={r.employmentId}>
-              <button
-                type="button"
-                onClick={() => onPick(r)}
-                className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
-                data-exclusion-employee-option={r.employmentId}
-              >
-                <span className="font-mono text-xs text-muted-foreground">{r.employeeCode ?? '—'}</span>
-                <span className="flex-1">{r.name}</span>
-                <span className="text-xs text-muted-foreground">{r.department ?? ''}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {current?.rows && current.total != null && current.total > current.rows.length && limit < 200 && (
-        <Button type="button" size="sm" variant="outline" onClick={() => setLimit((n) => Math.min(200, n + EMPLOYEE_CHOICE_PAGE_SIZE))}>
-          {labels.employeeMore}
-        </Button>
-      )}
-    </div>
-  );
-}
-
 function FactsBox({ facts, labels }: { facts: Pick<PayrollExclusionEmployeeFacts, 'department' | 'position' | 'basicSalary'>; labels: ExclusionDialogLabels }) {
   return (
     <dl className="grid grid-cols-3 gap-3 rounded-md bg-muted/50 px-3 py-2 text-xs" data-exclusion-facts="">
@@ -306,11 +220,8 @@ function HeadsUp({ warnings, labels }: { warnings: PayrollExclusionEmployeeFacts
   );
 }
 
-function ExclusionForm({ record, companies, defaultCompanyId, defaultFrom, returnTo, labels, onDone, onCancel, dirty }: {
-  record: ExclusionDialogRecord | null;
-  companies: readonly { id: string; name: string }[];
-  defaultCompanyId: string;
-  defaultFrom: string;
+function ExclusionForm({ record, returnTo, labels, onDone, onCancel, dirty }: {
+  record: ExclusionDialogRecord;
   returnTo: string;
   labels: ExclusionDialogLabels;
   onDone: () => void;
@@ -319,11 +230,10 @@ function ExclusionForm({ record, companies, defaultCompanyId, defaultFrom, retur
 }) {
   const { pending, message, submit } = useExclusionSubmit(onDone);
   const formRef = useRef<HTMLFormElement>(null);
-  const [companyId, setCompanyId] = useState(record?.companyId ?? defaultCompanyId);
-  const [picked, setPicked] = useState<EmployeeChoice | null>(null);
+  const companyId = record.companyId;
   const [facts, setFacts] = useState<PayrollExclusionEmployeeFacts | null>(null);
-  const [from, setFrom] = useState(record?.effectiveFrom ?? defaultFrom);
-  const [to, setTo] = useState(record?.effectiveTo ?? '');
+  const [from, setFrom] = useState(record.effectiveFrom);
+  const [to, setTo] = useState(record.effectiveTo ?? '');
   useEffect(() => {
     const form = formRef.current;
     if (!form) return;
@@ -333,8 +243,8 @@ function ExclusionForm({ record, companies, defaultCompanyId, defaultFrom, retur
       dirty.current = () => false;
     };
   }, [dirty]);
-  // The chosen employee's facts and warnings: one bounded read per pick (and per Effective From on Edit).
-  const factsFor = record ? record.employmentId : picked?.employmentId;
+  // The employee's facts and warnings: one bounded read when the pop-up opens.
+  const factsFor = record.employmentId;
   useEffect(() => {
     if (!factsFor || !companyId) return;
     let active = true;
@@ -351,72 +261,28 @@ function ExclusionForm({ record, companies, defaultCompanyId, defaultFrom, retur
     // Effective From only narrows which CP38 / fixed items are still running; re-read when the employee changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [factsFor, companyId]);
-  const shownFacts = facts ?? (record ? { department: record.department, position: record.position, basicSalary: record.basicSalary } : null);
+  const shownFacts = facts ?? { department: record.department, position: record.position, basicSalary: record.basicSalary };
   return (
     <form ref={formRef} onSubmit={submit(savePayrollExclusionAction)} className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2" data-exclusion-form="">
       <input type="hidden" name="returnTo" value={returnTo} />
-      {record && <input type="hidden" name="id" value={record.id} />}
-      <input type="hidden" name="employmentId" value={record?.employmentId ?? picked?.employmentId ?? ''} />
+      <input type="hidden" name="id" value={record.id} />
+      <input type="hidden" name="employmentId" value={record.employmentId} />
       {message && (
         <p role="alert" className="rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300 sm:col-span-2">
           {message}
         </p>
       )}
       <Field label={labels.company} required className="sm:col-span-2">
-        {record ? (
-          <p className="text-sm font-medium">{record.company}</p>
-        ) : (
-          <select
-            name="companyId"
-            required
-            value={companyId}
-            onChange={(e) => {
-              setCompanyId(e.target.value);
-              setPicked(null);
-              setFacts(null);
-            }}
-            className={inputCls}
-          >
-            <option value="">{labels.companyChoose}</option>
-            {companies.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        )}
+        <p className="text-sm font-medium">{record.company}</p>
       </Field>
       <Field label={labels.employee} required className="sm:col-span-2">
-        {record ? (
-          <p className="text-sm font-medium">
-            <span className="font-mono text-xs text-muted-foreground">{record.employeeCode ?? '—'}</span> {record.employeeName}
-          </p>
-        ) : picked ? (
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-medium" data-exclusion-picked={picked.employmentId}>
-              <span className="font-mono text-xs text-muted-foreground">{picked.employeeCode ?? '—'}</span> {picked.name}
-            </p>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setPicked(null);
-                setFacts(null);
-              }}
-            >
-              {labels.employeeChange}
-            </Button>
-          </div>
-        ) : (
-          <EmployeeSearch companyId={companyId} labels={labels} onPick={setPicked} />
-        )}
+        <p className="text-sm font-medium">
+          <span className="font-mono text-xs text-muted-foreground">{record.employeeCode ?? '—'}</span> {record.employeeName}
+        </p>
       </Field>
-      {shownFacts && (record || picked) && (
-        <div className="sm:col-span-2">
-          <FactsBox facts={shownFacts} labels={labels} />
-        </div>
-      )}
+      <div className="sm:col-span-2">
+        <FactsBox facts={shownFacts} labels={labels} />
+      </div>
       <Field label={labels.from} required>
         <DateField name="from" required defaultValue={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} label={labels.from} />
       </Field>
@@ -430,55 +296,18 @@ function ExclusionForm({ record, companies, defaultCompanyId, defaultFrom, retur
         </p>
       )}
       <Field label={labels.reason} required className="sm:col-span-2">
-        <textarea name="reason" required maxLength={500} rows={2} defaultValue={record?.reason ?? ''} placeholder={labels.reasonPlaceholder} className={inputCls} />
+        <textarea name="reason" required maxLength={500} rows={2} defaultValue={record.reason} placeholder={labels.reasonPlaceholder} className={inputCls} />
       </Field>
       <HeadsUp warnings={facts?.warnings ?? null} labels={labels} />
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button type="button" variant="outline" onClick={onCancel} disabled={pending} data-exclusion-cancel="">
           {labels.cancel}
         </Button>
-        <Button type="submit" disabled={pending || (!record && !picked)}>
+        <Button type="submit" disabled={pending}>
           {pending ? labels.saving : labels.save}
         </Button>
       </div>
     </form>
-  );
-}
-
-/** "+ Add Employee": choose the company and the employee in the pop-up. */
-export function ExclusionAddButton({ companies, defaultCompanyId, defaultFrom, returnTo, labels }: {
-  companies: readonly { id: string; name: string }[];
-  defaultCompanyId: string;
-  defaultFrom: string;
-  returnTo: string;
-  labels: ExclusionDialogLabels;
-}) {
-  const [open, setOpen] = useState(false);
-  const dirty: DirtyCheck = useRef(() => false);
-  return (
-    <Shell
-      trigger={<Button size="sm" data-exclusion-add="">{labels.add}</Button>}
-      title={labels.addTitle}
-      open={open}
-      onOpenChange={setOpen}
-      closeLabel={labels.close}
-      dirty={dirty}
-      discard={labels.discard}
-    >
-      {(requestClose) => (
-        <ExclusionForm
-          record={null}
-          companies={companies}
-          defaultCompanyId={defaultCompanyId}
-          defaultFrom={defaultFrom}
-          returnTo={returnTo}
-          labels={labels}
-          onDone={() => setOpen(false)}
-          onCancel={requestClose}
-          dirty={dirty}
-        />
-      )}
-    </Shell>
   );
 }
 
@@ -565,9 +394,6 @@ export function ExclusionRowActions({ record, returnTo, labels, history, removeD
           {(requestClose) => (
             <ExclusionForm
               record={record}
-              companies={[]}
-              defaultCompanyId={record.companyId}
-              defaultFrom={record.effectiveFrom}
               returnTo={returnTo}
               labels={labels}
               onDone={() => setEditOpen(false)}
