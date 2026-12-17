@@ -134,7 +134,8 @@ describe('2431c098 Recalculate Income Tax with a month that has no Pay Item line
   expect(who.status).toBe('blocked');
   expect(who.reason).toBe('2026-02: original Pay Item lines are unavailable.');
   expect(who.missingEvidence).toEqual([{field:'historicalTaxInputs',affects:['taxableWages','exemptWages','pcbComparison'],reason:'2026-02: original Pay Item lines are unavailable.'}]);
-  expect(preview.totals.taxable).toBeNull();
+  // A held employee adds nothing to the totals.
+  expect(preview.totals.taxable).toBe(0);
  });
 
  it('never bypasses an earlier correction that no longer applies: the month stays on hold',async()=>{
