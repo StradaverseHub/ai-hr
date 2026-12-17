@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {and,asc,desc,eq,inArray,lt,or,sql} from 'drizzle-orm';
-import {INDIVIDUAL_IMPORT_MAX_CSV_BYTES,INDIVIDUAL_IMPORT_PAGE_ROWS,INDIVIDUAL_IMPORT_STEP_CEILING_MS,INDIVIDUAL_IMPORT_STEP_ROWS,INDIVIDUAL_IMPORT_STEP_TARGET_MS,INDIVIDUAL_IMPORT_TICK_MS} from '../lib/individual-import-job';
+import {INDIVIDUAL_IMPORT_MAX_CSV_BYTES,INDIVIDUAL_IMPORT_PAGE_ROWS,INDIVIDUAL_IMPORT_WINDOW_START_PRICED,INDIVIDUAL_IMPORT_WINDOW_TARGET_MS,INDIVIDUAL_IMPORT_STEP_CEILING_MS,INDIVIDUAL_IMPORT_STEP_ROWS,INDIVIDUAL_IMPORT_STEP_TARGET_MS,INDIVIDUAL_IMPORT_TICK_MS} from '../lib/individual-import-job';
 import {z} from 'zod';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {appendEvent,actorOf} from '../db/events';
@@ -170,6 +170,11 @@ async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,
   const ready:typeof candidates=[];
   for(const c of candidates){
    const {resolved,row}=c;
+   // Production 17 Dec 2026 — the ceiling is also checked while re-pricing, before each row that is priced: a formula
+   // row costs about 0.5 s there, and a 32-row group used to be priced in full (about 17 s) before the check below
+   // rolled it back. A typed amount costs nothing here, so it never rolls the transaction back.
+   const repriced=resolved.calculationMethod==='formula'||(resolved.calculationMethod!=='amount'&&items.get(resolved.componentId)!=null);
+   if(repriced&&Date.now()>ceilingAt&&part.length>1)throw new StepOverrun();
    try{
     if(!items.has(resolved.componentId))throw new IndividualImportError('previewChanged');
     const rule=items.get(resolved.componentId)??null;
@@ -246,6 +251,24 @@ async function finalCounts(tx:Tx,id:string,recalcBefore:string[]){
 }
 
 /**
+ * Production 17 Dec 2026 — an attempt's measured pace, kept between this process's confirmation rounds: how many priced
+ * rows one re-check window holds, and how many rows one write transaction takes. A 500-row Hours file on a Formula
+ * Builder item wrote one row every 2 min 45 s because each round started again at 250 and 32. A restarted worker
+ * measures the pace again from the starting values; the oldest attempt's pace is forgotten first.
+ */
+type ConfirmPace={priced:number;size:number};
+const confirmPaces=new Map<string,ConfirmPace>();
+const CONFIRM_PACES_KEPT=32;
+function confirmPaceOf(id:string):ConfirmPace{
+ const known=confirmPaces.get(id);
+ if(known)return known;
+ const pace={priced:INDIVIDUAL_IMPORT_WINDOW_START_PRICED,size:Math.min(32,INDIVIDUAL_IMPORT_STEP_ROWS)};
+ confirmPaces.set(id,pace);
+ for(const old of confirmPaces.keys()){if(confirmPaces.size<=CONFIRM_PACES_KEPT)break;confirmPaces.delete(old);}
+ return pace;
+}
+
+/**
  * 0ec0ee00 — one tick of confirmation. The next INDIVIDUAL_IMPORT_STEP_ROWS rows are re-checked against a fresh
  * analysis of the whole stored file focused on them (same digest/sourceRef, row numbers and run targeting the reviewer
  * approved), then written by short transactions, each owning only its rows' payroll periods and step-scoped bindings.
@@ -253,69 +276,110 @@ async function finalCounts(tx:Tx,id:string,recalcBefore:string[]){
  * that passes INDIVIDUAL_IMPORT_STEP_CEILING_MS is rolled back and retried with fewer rows, so payroll processing and
  * other writers of those periods never wait long. Outcomes are appended in the same transaction as the rows, so a
  * resumed worker continues after the last committed transaction. The attempt completes with its last row.
+ *
+ * Production 17 Dec 2026 — THE RE-CHECK COVERS WHAT THE ROUND CAN WRITE. A Qty, Hours, Days or Units row on a Formula
+ * Builder item is priced by the entry pricing owner in the re-check and again by the writer under the locks (about
+ * 0.5 s each on production). So the slice is re-checked in windows: a window holds every row up to the attempt's
+ * measured number of priced rows (INDIVIDUAL_IMPORT_WINDOW_TARGET_MS to re-check and write them), and another window
+ * starts while the round's time remains. A window with priced rows is written in full before the round yields, so no
+ * priced row is re-checked twice, and a write transaction holds only as many priced rows as the re-check's cost per row
+ * allows, so none is rolled back for them. A slice without priced rows is one window, exactly as before.
  */
 export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:string;scopeIds:string[]},options:{tickMs?:number;timings?:number[]}={}):Promise<IndividualImportProgress>{
  const nominee=await withTenant(ctx,tx=>readStep(tx,ctx,p.id,p.scopeIds,false));
  if(nominee.state!=='validated'&&nominee.state!=='importing')return progressOf(nominee);
  if(nominee.fileError)throw new IndividualImportError(nominee.fileError);
- const writable=nominee.rows.filter(row=>row.ok).map(row=>row.rowNum);
- let analysis:IndividualAnalysis|null=null;
- if(writable.length){
-  const [{records}]=await withTenant(ctx,tx=>tx.select({records:attempt.records}).from(attempt).where(eq(attempt.id,nominee.id)));
-  const fresh=await analyzeTxnImport(ctx,{kind:'individual',scopeIds:p.scopeIds,records,focus:new Set(writable)});
-  if(fresh.kind!=='individual')throw new IndividualImportError('templateMismatch');
-  analysis=fresh;
- }
- const freshRows=new Map((analysis?safePreview(analysis.preview).rows:[]).map(row=>[row.rowNum,row]));
- const resolvedRows=analysis?.resolved??new Map<number,ResolvedRow>();
- const tickEnds=Date.now()+(options.tickMs??INDIVIDUAL_IMPORT_TICK_MS);
- let offset=0,size=Math.min(32,INDIVIDUAL_IMPORT_STEP_ROWS),last:IndividualImportProgress=progressOf(nominee);
+ const pace=confirmPaceOf(nominee.id);
+ const priced=(row:TxnImportRow)=>row.ok&&nominee.bindings[String(row.rowNum)]?.calculationMethod==='formula';
+ const freshRows=new Map<number,TxnImportRow>(),resolvedRows=new Map<number,ResolvedRow>();
+ let records:typeof attempt.$inferSelect.records|null=null;
+ // The round's budget starts after its first re-check, as before, or with the round when that window holds priced rows
+ // (its re-check is then part of the round's work). A later window starts while the round's time remains when it holds
+ // priced rows, otherwise only if its re-check fits.
+ const roundStarted=Date.now();
+ let tickEnds:number|null=null,recheckMs=0;
+ let offset=0,last:IndividualImportProgress=progressOf(nominee);
+ const finish=(progress:IndividualImportProgress)=>{if(progress.state!=='importing')confirmPaces.delete(nominee.id);return progress;};
  while(offset<nominee.rows.length){
-  const part=nominee.rows.slice(offset,offset+size);
-  const selections=part.filter(row=>row.ok).flatMap(row=>{const b=nominee.bindings[String(row.rowNum)];return b?[{companyId:b.companyId,payPeriod:b.payPeriod}]:[];});
-  const started=Date.now();
-  let result:{progress:IndividualImportProgress;moved:boolean};
-  try{
-   result=await withTenant(ctx,async tx=>{
-    // 7b5b1665 — rows with an Input Type are priced and written under the shared catalogue lock. Take it BEFORE the
-    // payroll period, in generation's catalogue → period order, never as an upgrade after owning the period.
-    if(part.some(row=>row.ok&&nominee.bindings[String(row.rowNum)]?.calculationMethod))await lockPayComponentCatalogReadTx(tx,ctx);
-    if(selections.length)await lockNativePayrollPeriodsTx(tx,ctx,selections);
-    const r=await readStep(tx,ctx,p.id,p.scopeIds,true,false);
-    // Another runner moved this attempt meanwhile: report where it is; the caller reads again.
-    if((r.state!=='validated'&&r.state!=='importing')||r.processed!==nominee.processed+offset)return {progress:progressOf(r),moved:true};
-    const lockable=part.filter(row=>row.ok&&nominee.bindings[String(row.rowNum)]).map(row=>row.rowNum);
-    // The bounded owner helper locks only these rows' immutable canonical identities.
-    // Employment intentionally has no runtime UPDATE grant, so ordinary SELECT FOR SHARE is unavailable.
-    if(lockable.length){try{await tx.execute(sql`select app.payroll_txn_import_lock_step_bindings(${r.id}::uuid,${intArray(lockable)}::int[])`);}catch{throw new IndividualImportError('previewChanged');}}
-    const outcomes=await writeRows(tx,ctx,r.method,part,nominee.bindings,freshRows,resolvedRows,started+INDIVIDUAL_IMPORT_STEP_CEILING_MS);
-    await tx.insert(outcomeTable).values(outcomes.map(o=>({attemptId:r.id,rowNum:o.row.rowNum,tenantId:ctx.tenantId,state:o.state,transactionId:o.transactionId??null,outcome:o})));
-    const processed=r.processed+outcomes.length,written=r.written+outcomes.filter(o=>o.state==='imported').length;
-    if(processed>=r.total){
-     const [head]=await tx.select({recalc:attempt.recalcBatchIds}).from(attempt).where(eq(attempt.id,r.id));
-     const counts=await finalCounts(tx,r.id,head.recalc);
-     await tx.update(attempt).set({state:'completed',processed:counts.processed,written:counts.written,recalcBatchIds:counts.recalc}).where(eq(attempt.id,r.id));
-     await stamp(tx,ctx,r.id,'confirmed',{written:counts.written,failed:counts.failed});
-     return {progress:progressOf({state:'completed',total:r.total,processed:counts.processed,written:counts.written}),moved:false};
-    }
-    // The first transaction marks the attempt importing; later ones only append outcomes.
-    if(r.state==='validated')await tx.update(attempt).set({state:'importing'}).where(eq(attempt.id,r.id));
-    return {progress:progressOf({state:'importing',total:r.total,processed,written}),moved:false};
-   });
-  }catch(e){
-   if(e instanceof StepOverrun&&size>1){size=Math.max(1,Math.floor(size/2));continue;}
-   throw e;
+  // This window: every row from `offset` up to, not including, the priced row after the pace's count of them.
+  let end=offset,count=0;
+  for(;end<nominee.rows.length;end++){
+   if(!priced(nominee.rows[end]))continue;
+   if(count===pace.priced)break;
+   count++;
   }
-  const elapsed=Date.now()-started;
-  options.timings?.push(elapsed);
-  last=result.progress;
-  if(result.moved||last.state!=='importing')return last;
-  offset+=part.length;
-  // Aim the next transaction at the target from this one's measured cost per row.
-  size=Math.max(1,Math.min(INDIVIDUAL_IMPORT_STEP_ROWS,Math.floor(part.length*INDIVIDUAL_IMPORT_STEP_TARGET_MS/Math.max(elapsed,1))));
-  if(Date.now()>tickEnds)break;
+  const writable=nominee.rows.slice(offset,end).filter(row=>row.ok).map(row=>row.rowNum);
+  const windowStarted=Date.now();
+  // How many priced rows one write transaction may hold: the writer prices each again, at about the re-check's cost.
+  let pricedPerPart=Infinity;
+  if(writable.length){
+   records??=(await withTenant(ctx,tx=>tx.select({records:attempt.records}).from(attempt).where(eq(attempt.id,nominee.id))))[0].records;
+   const checked=Date.now();
+   const fresh=await analyzeTxnImport(ctx,{kind:'individual',scopeIds:p.scopeIds,records,focus:new Set(writable)});
+   if(fresh.kind!=='individual')throw new IndividualImportError('templateMismatch');
+   for(const row of safePreview(fresh.preview).rows)freshRows.set(row.rowNum,row);
+   for(const [rowNum,row] of fresh.resolved)resolvedRows.set(rowNum,row);
+   recheckMs=Date.now()-checked;
+   if(count)pricedPerPart=Math.max(1,Math.floor(count*INDIVIDUAL_IMPORT_STEP_TARGET_MS/Math.max(recheckMs,1)));
+  }
+  const ends=tickEnds??=(count?roundStarted:Date.now())+(options.tickMs??INDIVIDUAL_IMPORT_TICK_MS);
+  while(offset<end){
+   // Up to the pace's size, stopping before the priced row after the most one transaction may hold.
+   let stop=offset,inPart=0;
+   for(;stop<end&&stop-offset<pace.size;stop++){if(priced(nominee.rows[stop])){if(inPart===pricedPerPart)break;inPart++;}}
+   const part=nominee.rows.slice(offset,stop);
+   const selections=part.filter(row=>row.ok).flatMap(row=>{const b=nominee.bindings[String(row.rowNum)];return b?[{companyId:b.companyId,payPeriod:b.payPeriod}]:[];});
+   const started=Date.now();
+   let result:{progress:IndividualImportProgress;moved:boolean};
+   try{
+    result=await withTenant(ctx,async tx=>{
+     // 7b5b1665 — rows with an Input Type are priced and written under the shared catalogue lock. Take it BEFORE the
+     // payroll period, in generation's catalogue → period order, never as an upgrade after owning the period.
+     if(part.some(row=>row.ok&&nominee.bindings[String(row.rowNum)]?.calculationMethod))await lockPayComponentCatalogReadTx(tx,ctx);
+     if(selections.length)await lockNativePayrollPeriodsTx(tx,ctx,selections);
+     const r=await readStep(tx,ctx,p.id,p.scopeIds,true,false);
+     // Another runner moved this attempt meanwhile: report where it is; the caller reads again.
+     if((r.state!=='validated'&&r.state!=='importing')||r.processed!==nominee.processed+offset)return {progress:progressOf(r),moved:true};
+     const lockable=part.filter(row=>row.ok&&nominee.bindings[String(row.rowNum)]).map(row=>row.rowNum);
+     // The bounded owner helper locks only these rows' immutable canonical identities.
+     // Employment intentionally has no runtime UPDATE grant, so ordinary SELECT FOR SHARE is unavailable.
+     if(lockable.length){try{await tx.execute(sql`select app.payroll_txn_import_lock_step_bindings(${r.id}::uuid,${intArray(lockable)}::int[])`);}catch{throw new IndividualImportError('previewChanged');}}
+     const outcomes=await writeRows(tx,ctx,r.method,part,nominee.bindings,freshRows,resolvedRows,started+INDIVIDUAL_IMPORT_STEP_CEILING_MS);
+     await tx.insert(outcomeTable).values(outcomes.map(o=>({attemptId:r.id,rowNum:o.row.rowNum,tenantId:ctx.tenantId,state:o.state,transactionId:o.transactionId??null,outcome:o})));
+     const processed=r.processed+outcomes.length,written=r.written+outcomes.filter(o=>o.state==='imported').length;
+     if(processed>=r.total){
+      const [head]=await tx.select({recalc:attempt.recalcBatchIds}).from(attempt).where(eq(attempt.id,r.id));
+      const counts=await finalCounts(tx,r.id,head.recalc);
+      await tx.update(attempt).set({state:'completed',processed:counts.processed,written:counts.written,recalcBatchIds:counts.recalc}).where(eq(attempt.id,r.id));
+      await stamp(tx,ctx,r.id,'confirmed',{written:counts.written,failed:counts.failed});
+      return {progress:progressOf({state:'completed',total:r.total,processed:counts.processed,written:counts.written}),moved:false};
+     }
+     // The first transaction marks the attempt importing; later ones only append outcomes.
+     if(r.state==='validated')await tx.update(attempt).set({state:'importing'}).where(eq(attempt.id,r.id));
+     return {progress:progressOf({state:'importing',total:r.total,processed,written}),moved:false};
+    });
+   }catch(e){
+    // Halve what was attempted, not the pace: a part cut short by its window's end is smaller than the pace.
+    if(e instanceof StepOverrun&&part.length>1){pace.size=Math.max(1,Math.floor(part.length/2));continue;}
+    throw e;
+   }
+   const elapsed=Date.now()-started;
+   options.timings?.push(elapsed);
+   last=result.progress;
+   if(result.moved||last.state!=='importing')return finish(last);
+   offset+=part.length;
+   // Aim the next transaction at the target from this one's measured cost per row.
+   pace.size=Math.max(1,Math.min(INDIVIDUAL_IMPORT_STEP_ROWS,Math.floor(part.length*INDIVIDUAL_IMPORT_STEP_TARGET_MS/Math.max(elapsed,1))));
+   // Yield when the round's time is up, unless a re-checked priced row is still to be written: that would be priced again.
+   if(Date.now()>ends&&!(count&&nominee.rows.slice(offset,end).some(priced)))return finish(last);
+  }
+  if(count){
+   // Aim the next window at the target from this one's measured cost per priced row, re-check and writes (at most 4× larger).
+   pace.priced=Math.max(1,Math.min(INDIVIDUAL_IMPORT_STEP_ROWS,pace.priced*4,Math.floor(count*INDIVIDUAL_IMPORT_WINDOW_TARGET_MS/Math.max(Date.now()-windowStarted,1))));
+   if(Date.now()>ends)break;
+  }else if(Date.now()+recheckMs>ends)break;
  }
- return last;
+ return finish(last);
 }
 
 /**

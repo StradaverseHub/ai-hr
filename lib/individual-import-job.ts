@@ -16,6 +16,13 @@ export const INDIVIDUAL_IMPORT_STEP_TARGET_MS = 250;
 export const INDIVIDUAL_IMPORT_STEP_CEILING_MS = 1000;
 /** Wall time one worker tick spends on an import before the shared runner loop moves on. */
 export const INDIVIDUAL_IMPORT_TICK_MS = 2000;
+/** Production 17 Dec 2026 — a Qty, Hours, Days or Units row on a Formula Builder item is priced twice on its way in: by
+ *  the fresh re-check and by the writer under the locks (about 0.5 s each on production). So one window, re-checked and
+ *  then written in full, holds only as many of those priced rows as about this much time for both allows, measured per
+ *  attempt. Rows that are not priced join a window without limit. */
+export const INDIVIDUAL_IMPORT_WINDOW_TARGET_MS = 1000;
+/** Priced rows in an attempt's first window, before its pace has been measured. */
+export const INDIVIDUAL_IMPORT_WINDOW_START_PRICED = 2;
 /** Rows shown per page of an Import Log batch. */
 export const INDIVIDUAL_IMPORT_PAGE_ROWS = 100;
 
