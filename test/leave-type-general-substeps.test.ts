@@ -214,21 +214,28 @@ describe('4d6eae7b · Leave Year Type (per-type cycle override) — on tab 1, wi
     const seg = tabSegment('identity');
     expect(seg).toContain('<input type="hidden" name="yearCycle" value="1" />');
     expect(seg).toContain('name="yearCycleValue"');
-    // The three cycle options + the company-default fallback.
-    for (const v of ['value=""', 'value="a2a"', 'value="a2c"', 'value="c2c"']) {
+    // 2e1666ba rev 4 — the four cycles, listed by the shared DescribedSelect, and no "Company default" fallback any
+    // more (a type still on NULL shows the required "Choose a leave cycle" instead).
+    expect(seg).toContain('<DescribedSelect');
+    for (const v of ["value: 'c2c'", "value: 'a2a'", "value: 'a2c'", "value: 'event'"]) {
       expect(seg.includes(v), `option ${v}`).toBe(true);
     }
+    expect(tabsSrc).toContain("const LEAVE_CYCLE_CHOICES = ['c2c', 'a2a', 'a2c', 'event'] as const;");
+    expect(seg).not.toContain("t('subStep.yearTypeCompanyDefault')");
+    expect(seg).toContain("placeholder={t('subStep.yearTypeChoose')}");
   });
 
   // f3a64d90 switched Anniversary-to-Calendar ON (its engine semantics shipped with that item), so the
   // option is now SELECTABLE and its pending-engine note is gone — the inverse of the e1a51aea assertion.
   it('renders Anniversary-to-Calendar SELECTABLE with no pending-engine note (f3a64d90)', () => {
     const seg = tabSegment('identity');
-    expect(seg).not.toMatch(/value="a2c" disabled/);
-    expect(seg).toContain('<option value="a2c">');
+    // 2e1666ba rev 4 — the option is a DescribedSelect entry with no `disabled` key at all.
+    expect(seg).toContain("{ value: 'a2c', label: t('subStep.yearTypeA2c'), description: t('subStep.yearTypeA2cHelp') },");
     expect(seg).not.toContain("t('subStep.pendingEngineNote')");
-    // The stored value must round-trip into the select's defaultValue, or the choice renders as lost.
-    expect(seg).toContain("yearCycleOverride === 'a2c'");
+    // The stored value must round-trip into the field's value, or the choice renders as lost: a stored a2c is one of
+    // the listed choices, so it is the field's starting value.
+    expect(tabsSrc).toContain('(LEAVE_CYCLE_CHOICES as readonly string[]).includes(yearCycleOverride) ? yearCycleOverride');
+    expect(seg).toContain('value={cycleChoice}');
   });
 
   // ONE HOME — the invariant 1e4eb8af introduced, kept verbatim and simply pointed the other way.
@@ -287,9 +294,11 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
     // choices they actually asked for. The mapping assertion moves with it rather than being deleted:
     // what this test is really pinning is that the select speaks a UI vocabulary and something maps it to
     // an engine value, which is still true — the vocabulary changed, the invariant did not.
-    expect(panelSrc).toContain("c === 'monthly'");
+    // 2e1666ba rev 4 — the UI choice is `choice`, and Yearly on the last day maps to the new earned method.
+    expect(panelSrc).toContain("choice === 'monthly'");
     expect(panelSrc).toContain("'earned_monthly'");
     expect(panelSrc).toContain("'earned_daily'");
+    expect(panelSrc).toContain("const YEARLY_END_METHOD = 'earned_yearly_end';");
   });
 
   it('the per-policy scope picker is gone, because there is no longer a scope', () => {

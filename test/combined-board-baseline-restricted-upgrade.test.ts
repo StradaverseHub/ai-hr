@@ -657,6 +657,21 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
      for(const [kind,row]of before)expect(after.get(kind),table+' keeps '+kind).toEqual(kind==='movement_check'?{...row,input_shape:{...row.input_shape,replaceHistory:'boolean?'}}:row);
      continue;
     }
+    // 10020 (2e1666ba rev 4) is a set-based UPDATE: a leave type with no cycle of its own (year_cycle_override NULL) gets
+    // the cycle every company of its tenant uses, c2c for calendar and a2a for anniversary; a tenant with mixed cycles or
+    // no company keeps NULL. The 0925/9500 trigger moves rule_version on each such row. Every original row is still
+    // there, the expected cycle is derived here from the original company rows, and nothing else in any row changes.
+    if(table==='public.leave_type'){
+     type TypeRow={id:string;tenant_id:string;year_cycle_override?:string|null;rule_version?:number};
+     const cycles=new Map<string,Set<string>>();
+     for(const row of combinedRows['public.company'].rows){const value=JSON.parse(row) as {tenant_id:string;leave_cycle:string};cycles.set(value.tenant_id,(cycles.get(value.tenant_id)??new Set<string>()).add(value.leave_cycle));}
+     const backfill=(row:TypeRow)=>{if(!('year_cycle_override' in row)||row.year_cycle_override!==null)return null;const one=cycles.get(row.tenant_id);if(one?.size!==1)return null;const cycle=[...one][0];return cycle==='calendar'?'c2c':cycle==='anniversary'?'a2a':null;};
+     const byId=(rows:string[])=>new Map(rows.map(row=>{const value=JSON.parse(row) as TypeRow;return [value.id,value] as const;}));
+     const before=byId(original.rows),after=byId(retained[table].rows);
+     expect(before.size,table+' has one row per id').toBe(original.rows.length);expect(after.size,table+' keeps every leave type').toBe(before.size);
+     for(const [id,row]of before){const to=backfill(row);expect(after.get(id),table+' keeps '+id).toEqual(to===null?row:{...row,year_cycle_override:to,...('rule_version' in row?{rule_version:Number(row.rule_version)+1}:{})});}
+     continue;
+    }
     const counts=new Map<string,number>();for(const row of retained[table].rows)counts.set(row,(counts.get(row)??0)+1);
     for(const row of original.rows){expect(counts.get(row)??0,table+' retains each1069 PostgreSQL row image with multiplicity').toBeGreaterThan(0);counts.set(row,counts.get(row)!-1);}
    }
