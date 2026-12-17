@@ -475,6 +475,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13400,version:'7',when:1795495010000,tag:'10000_movement_check_replace_history',breakpoints:true},
  // 17 Dec 2026 (access sweep Part 1.2 follow-up, 10010) — the step's mode installs the administration checks' bodies; two owner policies restated as plain quals. No company or tenant key.
  {idx:13410,version:'7',when:1795495010010,tag:'10010_access_admin_scope_mode_bodies',breakpoints:true},
+ // 17 Dec 2026 (2e1666ba rev 4) — leave types on "Company default" take the one cycle every company of their tenant uses (a year_cycle_override data backfill). No key change.
+ {idx:13420,version:'7',when:1795495010020,tag:'10020_leave_type_cycle_from_company',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

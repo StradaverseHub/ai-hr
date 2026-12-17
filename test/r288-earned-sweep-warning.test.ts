@@ -49,9 +49,12 @@ describe('§1 the engine facts the editor is decided on', () => {
     expect([...STANDING_LEAVE_CODES]).toEqual(['ANNUAL', 'SICK', 'HOSPITALIZATION']);
   });
 
-  // 2e1666ba Part 2: Yearly Accrual ('earned_yearly') is the fourth member.
-  it('the earned family is four methods, and the legacy one is still in it', () => {
-    expect([...EARNED_METHODS]).toEqual(['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly']);
+  // 2e1666ba Part 2: Yearly Accrual ('earned_yearly') is the fourth member. Rev 4: Yearly Accrual credited on the
+  // last day of the leave year ('earned_yearly_end') is the fifth.
+  it('the earned family is five methods, and the legacy ones are still in it', () => {
+    expect([...EARNED_METHODS]).toEqual(['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly', 'earned_yearly_end']);
+    expect(isEarnedMethod('earned_yearly')).toBe(true);
+    expect(isEarnedMethod('earned_yearly_end')).toBe(true);
     // The dropdown no longer offers quarterly; a row that still stores it renders on the read-only branch,
     // and on a type that is not Annual Leave it is just as stranded. The dom file pins that it says so.
     expect(isEarnedMethod('earned_quarterly')).toBe(true);
@@ -120,11 +123,12 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
       read(FORMS).indexOf('function EarningMethodForm'),
       read(FORMS).indexOf('function CarryPolicyForm'),
     );
-    expect(form).toContain('<option value="monthly" disabled={!annualOn}>');
-    expect(form).toContain('<option value="daily" disabled={!annualOn}>');
-    expect(form).toContain('<option value="yearly" disabled={!annualOn}>'); // 2e1666ba Part 2
-    // The None choice is never disabled — it is what every other leave type is offered.
-    expect(form).toContain('<option value="none">');
+    expect(form).toContain("{ value: 'monthly', label: t('subStep.earningByMonth'), description: t('subStep.earningByMonthHelp'), disabled: !annualOn }");
+    expect(form).toContain("{ value: 'daily', label: t('subStep.earningDaily'), description: t('subStep.earningDailyHelp'), disabled: !annualOn }");
+    // 2e1666ba rev 4 — Yearly Accrual is what every other leave type is offered (credited on the 1st day of the
+    // year, as None / Upfront was), so it is never disabled; its LAST-day credit is, unless the switch is on.
+    expect(form).toContain("{ value: 'yearly', label: t('subStep.earningYearly'), description: t('subStep.earningYearlyHelp') }");
+    expect(form).toContain("{ value: 'end', label: t('subStep.yearEnd'), description: t('subStep.yearEndHelp'), disabled: !annualOn }");
     expect(form).toContain('<input type="hidden" name="annualLeaveRendered" value="1" />');
     expect(form).toContain("<input type=\"hidden\" name=\"isAnnualLeave\" value={annualOn ? '1' : '0'} />");
     // The marker is posted only while the switch is editable — a locked switch touches no role.
@@ -192,8 +196,12 @@ describe('§4 the catalogue keys', () => {
     'annualLeaveSwitchByCodeHelp',
     'annualLeaveSwitchOtherRoleHelp',
     'annualLeaveSwitchHeldHelp',
+    // 2e1666ba rev 4 — earningEntitlementBasedNote is no longer shown (options are greyed out with no reason); the
+    // key stays in the catalogues. The two Yearly names are what the held and stranded notes now quote.
     'earningEntitlementBasedNote',
     'earningStrandedNote',
+    'earningYearlyStartName',
+    'earningYearlyEndName',
   ];
 
   it('exist, are non-empty, and carry the right placeholders in all six locales', () => {

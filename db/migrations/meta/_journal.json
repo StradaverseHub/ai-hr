@@ -8849,6 +8849,13 @@
       "when": 1795495010010,
       "tag": "10010_access_admin_scope_mode_bodies",
       "breakpoints": true
+    },
+    {
+      "idx": 13420,
+      "version": "7",
+      "when": 1795495010020,
+      "tag": "10020_leave_type_cycle_from_company",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,8 @@
  *
  *   - The fifth Leave Cycle value posts 'event' and asks for its three numbers; any other value hides them.
  *   - Annual, Maternity and Paternity show the value disabled (the service and the DB CHECK refuse it too).
+ *   - 2e1666ba rev 4: the Leave Cycle is the shared DescribedSelect (a listbox with each option's description), so the
+ *     option is read from the open list and picked by clicking its row; the disabled row carries no reason.
  *   - The Apply form asks an event-cycle type for its event date, states the quota, sends the date to the summary
  *     action, and shows what the event and the employee's service have used. No other type changes.
  */
@@ -114,19 +116,30 @@ function mountTabs(loc: Locale, data: LeaveTypeTabsData) {
   return { errors };
 }
 
-const cycleSelect = (loc: Locale) => screen.getByRole('combobox', { name: sub(loc).yearTypeLabel }) as HTMLSelectElement;
-const eventOption = (loc: Locale) => [...cycleSelect(loc).options].find((o) => o.value === 'event')!;
+type User = ReturnType<typeof userEvent.setup>;
+const cycleField = (loc: Locale) => screen.getByRole('combobox', { name: sub(loc).yearTypeLabel });
+const cycleForm = (loc: Locale) => cycleField(loc).closest('form') as HTMLFormElement;
+/** The Event / Lifetime Quota row of the open list (opened here; the caller closes it or picks from it). */
+const eventOption = async (user: User, loc: Locale) => {
+  await user.click(cycleField(loc));
+  return screen.getByRole('listbox').querySelector('[data-value="event"]') as HTMLElement;
+};
+const isDisabled = (row: HTMLElement) => row.getAttribute('aria-disabled') === 'true';
+const choose = async (user: User, loc: Locale, value: string) => {
+  await user.click(cycleField(loc));
+  await user.click(screen.getByRole('listbox').querySelector(`[data-value="${value}"]`) as HTMLElement);
+};
 const posted = (form: HTMLFormElement) => [...new FormData(form).entries()].map(([k, v]) => `${k}=${String(v)}`);
 
 describe('Part 3 · Leave Cycle settings — Event / Lifetime Quota', () => {
   it('English: choosing it on Marriage Leave asks for the three numbers and posts them with the value event', async () => {
     const user = userEvent.setup();
     const { errors } = mountTabs('en', typeData());
-    const select = cycleSelect('en');
-    expect(eventOption('en').disabled).toBe(false);
+    expect(isDisabled(await eventOption(user, 'en'))).toBe(false);
+    await user.keyboard('{Escape}');
     expect(screen.queryByTestId('event-quota-fields')).toBeNull();
 
-    await user.selectOptions(select, 'event');
+    await choose(user, 'en', 'event');
     const fields = screen.getByTestId('event-quota-fields');
     const perEvent = screen.getByRole('spinbutton', { name: 'Days per event' }) as HTMLInputElement;
     const maxEvents = screen.getByRole('spinbutton', { name: 'Maximum events' }) as HTMLInputElement;
@@ -140,20 +153,22 @@ describe('Part 3 · Leave Cycle settings — Event / Lifetime Quota', () => {
 
     await user.type(perEvent, '3');
     await user.type(maxEvents, '1');
-    expect(posted(select.form!)).toEqual(
+    expect(posted(cycleForm('en'))).toEqual(
       expect.arrayContaining(['yearCycle=1', 'yearCycleValue=event', 'eventDaysPerEvent=3', 'eventMaxEvents=1', 'eventMaxTotalDays=']),
     );
 
     // Any other cycle hides the numbers, so they are not posted (the service clears them).
-    await user.selectOptions(select, 'c2c');
+    await choose(user, 'en', 'c2c');
     expect(screen.queryByTestId('event-quota-fields')).toBeNull();
-    expect(posted(select.form!).some((entry) => entry.startsWith('eventDaysPerEvent='))).toBe(false);
+    expect(posted(cycleForm('en')).some((entry) => entry.startsWith('eventDaysPerEvent='))).toBe(false);
+    expect(posted(cycleForm('en'))).toContain('yearCycleValue=c2c');
     expect(errors).toEqual([]);
   });
 
   it('a stored event quota re-renders selected with its numbers', () => {
     mountTabs('en', typeData({ yearCycleOverride: 'event', eventDaysPerEvent: 2.5, eventMaxEvents: null, eventMaxTotalDays: 10 }));
-    expect(cycleSelect('en').value).toBe('event');
+    expect(cycleField('en')).toHaveTextContent('Event / Lifetime Quota');
+    expect(posted(cycleForm('en'))).toContain('yearCycleValue=event');
     expect((screen.getByRole('spinbutton', { name: 'Days per event' }) as HTMLInputElement).value).toBe('2.5');
     expect((screen.getByRole('spinbutton', { name: 'Maximum events' }) as HTMLInputElement).value).toBe('');
     expect((screen.getByRole('spinbutton', { name: 'Maximum days over service' }) as HTMLInputElement).value).toBe('10');
@@ -161,26 +176,37 @@ describe('Part 3 · Leave Cycle settings — Event / Lifetime Quota', () => {
 
   // The refusal itself is the server's (core/leave.ts eventCycleRefusedFor, passed by page.tsx); its role/code cases
   // are pinned in test/2e1666ba-event-cycle-refusal.test.ts. The screen only draws the answer.
-  it('refused by the server: the value is shown disabled, not hidden', () => {
+  it('refused by the server: the value is shown disabled, not hidden, and with no reason (rev 4)', async () => {
+    const user = userEvent.setup();
     mountTabs('en', typeData({ role: 'maternity', code: 'ML', name: 'Statutory', eventCycleRefused: true }));
-    expect(eventOption('en').textContent).toBe('Event / Lifetime Quota');
-    expect(eventOption('en').disabled).toBe(true);
+    const row = await eventOption(user, 'en');
+    expect(row.querySelector('[data-option-label]')?.textContent).toBe('Event / Lifetime Quota');
+    expect(isDisabled(row)).toBe(true);
+    // Its description is the option's own, without the "Not available for …" sentence.
+    expect(row.querySelector('[data-option-description]')?.textContent).toBe(sub('en').yearTypeEventOptionHelp);
+    expect(row.textContent).not.toContain('Not available');
+    // A greyed-out row cannot be picked.
+    await user.click(row);
+    expect(posted(cycleForm('en'))).toContain('yearCycleValue=');
+    expect(screen.queryByTestId('event-quota-fields')).toBeNull();
   });
 
-  it('not refused (or not told): the value is selectable', () => {
+  it('not refused (or not told): the value is selectable', async () => {
+    const user = userEvent.setup();
     mountTabs('en', typeData({ role: 'marriage', code: 'MARRIAGE', name: 'Marriage', eventCycleRefused: false }));
-    expect(eventOption('en').disabled).toBe(false);
+    expect(isDisabled(await eventOption(user, 'en'))).toBe(false);
     cleanup();
     mountTabs('en', typeData({ code: 'COMPASSIONATE', name: 'Compassionate' }));
-    expect(eventOption('en').disabled).toBe(false);
+    expect(isDisabled(await eventOption(user, 'en'))).toBe(false);
   });
 
   it('Malay: the option, the three fields and the help, none missing', async () => {
     const user = userEvent.setup();
     const { errors } = mountTabs('ms', typeData({ code: 'COMPASSIONATE', name: 'Cuti Ihsan' }));
     const S = sub('ms');
-    expect(eventOption('ms').textContent).toBe('Kuota Peristiwa / Sepanjang Perkhidmatan');
-    await user.selectOptions(cycleSelect('ms'), 'event');
+    expect((await eventOption(user, 'ms')).querySelector('[data-option-label]')?.textContent).toBe('Kuota Peristiwa / Sepanjang Perkhidmatan');
+    await user.keyboard('{Escape}');
+    await choose(user, 'ms', 'event');
     for (const label of [S.eventDaysPerEvent, S.eventMaxEvents, S.eventMaxTotalDays]) {
       expect(screen.getByRole('spinbutton', { name: label })).toBeInTheDocument();
     }

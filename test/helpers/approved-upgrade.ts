@@ -725,6 +725,9 @@ export const APPROVED_UPGRADE_TAIL=[
  // mode triggers; 9660's two PL/pgSQL workers dropped; the two invokers' _fast copies restated as SQL; the owner policies
  // of admin_scope_serving and company_organisation_source_epoch restated as a plain qual. No table, key or data change.
  {idx:13410,when:1795495010010,tag:'10010_access_admin_scope_mode_bodies'},
+ // 17 Dec 2026 (2e1666ba rev 4) — Leave Cycle without "Company default": per tenant whose companies all share one
+ // leave cycle, its leave types still on NULL take c2c (calendar) or a2a (anniversary); mixed tenants keep NULL. Data only.
+ {idx:13420,when:1795495010020,tag:'10020_leave_type_cycle_from_company'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -835,6 +838,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9690_employee_code_one_person':'b37f65c009e77c75a36aebb25fe90cff5155ef53b9f2b580c1942ebe3883896a',
  '10000_movement_check_replace_history':'931ce2e1f7c2666e7bc907a2c2c70b9b60c07fd67d2962bf0b53de74c9cc7617',
  '10010_access_admin_scope_mode_bodies':'24fd7ea6ce9a76504b434053b97e4f8e3f2e41303779b46a7957b1d5a96bcd79',
+ '10020_leave_type_cycle_from_company':'fe3f9387a288a8c3342bf99a09cc92895b8d3f327d1a9650019cf47512f83acb',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

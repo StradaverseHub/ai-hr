@@ -53,7 +53,7 @@ const SWEEP: EarnedSweepFacts = {
   leaveTypeName: 'Annual Leave',
   annualSwitch: 'on',
   otherAnnualLeaveTypeNames: [],
-  earnedMethods: ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly'],
+  earnedMethods: ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly', 'earned_yearly_end'],
 };
 
 /** Production's table shape (migration 0473), stored as an earned type's Earned to Date rule. */
@@ -219,14 +219,21 @@ describe('§C the Daily Accrual warning sits beside the line it is about', () =>
 });
 
 describe('§D the line follows the earning method live, before anything is saved', () => {
-  it('choosing None (given up front) hides it; choosing Daily again shows it with the warning', async () => {
+  // 2e1666ba rev 4 — "None" / Full Entitlement (Upfront) is Yearly Accrual credited on the 1st day of the year, and the
+  // method is the shared DescribedSelect (a listbox): open it and click the row.
+  it('choosing Yearly on the 1st day (given up front) hides it; choosing Daily again shows it with the warning', async () => {
     const user = userEvent.setup();
     mount(earned('earned_monthly'));
-    const method = screen.getByRole('combobox', { name: en.admin.leave.subStep.earningMethodLabel }) as HTMLSelectElement;
+    const method = screen.getByRole('combobox', { name: en.admin.leave.subStep.earningMethodLabel });
+    const choose = async (value: string) => {
+      await user.click(method);
+      await user.click(screen.getByRole('listbox').querySelector(`[data-value="${value}"]`) as HTMLElement);
+    };
     expect(line()).not.toBeNull();
-    await user.selectOptions(method, 'none');
+    await choose('yearly');
+    expect(screen.getByRole('combobox', { name: en.admin.leave.subStep.creditOn })).toHaveTextContent(en.admin.leave.subStep.yearStart);
     expect(line()).toBeNull();
-    await user.selectOptions(method, 'daily');
+    await choose('daily');
     expect(line()).not.toBeNull();
     expect(dailyWarning()).not.toBeNull();
   });
