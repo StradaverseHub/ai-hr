@@ -343,6 +343,55 @@ body {
   border-radius: 9999px;
 }
 
+/* Board c8fceddc (plan revision 4): the Organisation report preview's own scroll box
+   (components/organization-report-dialog.tsx). The global rule above is unchanged; this one box draws a thicker bar,
+   a dark handle on a visible grey track, from the theme tokens, so light, dark, Monolith and Atelier all follow (the
+   handle is at least 3:1 against the window in each). Chromium and WebKit draw it with the ::-webkit-scrollbar
+   pseudo-elements, which also show the bar at all times where macOS would overlay it. Chromium ignores those
+   pseudo-elements while scrollbar-width or scrollbar-color is set (the global rule sets both), so this box sets them
+   back to auto there. Firefox has no such pseudo-elements and takes the standard properties; where its system asks
+   for overlay bars they stay overlay, and the box's Scroll left / Scroll right buttons do the same job. */
+.report-scroll {
+  --report-scroll-thumb: var(--muted-foreground);
+  --report-scroll-thumb-hover: color-mix(in srgb, var(--muted-foreground) 50%, var(--foreground));
+  --report-scroll-thumb-active: var(--foreground);
+  --report-scroll-track: color-mix(in srgb, var(--muted-foreground) 22%, var(--popover));
+  scrollbar-gutter: stable;
+}
+@supports selector(::-webkit-scrollbar) {
+  .report-scroll {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+}
+@supports not selector(::-webkit-scrollbar) {
+  .report-scroll {
+    scrollbar-width: auto;
+    scrollbar-color: var(--report-scroll-thumb) var(--report-scroll-track);
+  }
+}
+.report-scroll::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+  background-color: var(--report-scroll-track);
+}
+.report-scroll::-webkit-scrollbar-track,
+.report-scroll::-webkit-scrollbar-corner {
+  background-color: var(--report-scroll-track);
+}
+.report-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--report-scroll-thumb);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 9999px;
+}
+.report-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--report-scroll-thumb-hover);
+}
+.report-scroll::-webkit-scrollbar-thumb:active {
+  background-color: var(--report-scroll-thumb-active);
+}
+
 /* Shake feedback for a refused action — used when an employee tries to remove a MANDATORY dashboard card
    (feedback 578a2fcf). The card jitters horizontally and settles; paired with an inline alert message.
    Respects reduced-motion: the message still shows, but the jitter is suppressed. */
