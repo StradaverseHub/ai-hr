@@ -60,9 +60,11 @@ async function retireFormula(formulaId:string){
  await owner.client.begin(async sql=>{await sql`set local session_replication_role = replica`;await sql`insert into pay_formula_event(tenant_id,formula_id,kind,detail,actor_id) values (${b.tenantId}::uuid,${formula.id}::uuid,'deleted','{"reason":"Fictional retirement"}'::jsonb,${b.adminUserId}::uuid)`;});
 }
 /** One employee clocked 09:00 to `out` on `date`; a range table carries no eligible-minutes formula, so the whole recorded
- * duration is the day's overtime. The run is the date's pay month, in the company's one regular payroll cycle. */
-async function fixture(p:{date:string;out:string;basicSalary:number;item:(ctx:Ctx)=>Promise<{item:{id:string;code:string};formulaId?:string}>;settings:(itemId:string)=>OvertimeSettings}){
- at(p.date);
+ * duration is the day's overtime. The run is the date's pay month, in the company's one regular payroll cycle. The process
+ * clock stands at `clock` (default `date`): a later `date` with today's clock records attendance that captures no Personnel
+ * context, whose database guard reads the real date. */
+async function fixture(p:{date:string;clock?:string;out:string;basicSalary:number;item:(ctx:Ctx)=>Promise<{item:{id:string;code:string};formulaId?:string}>;settings:(itemId:string)=>OvertimeSettings}){
+ at(p.clock??p.date);
  const ctx=await entitledCtx(b);
  await owner.db.insert(s.payrollCycle).values({tenantId:b.tenantId,companyId:b.companyId,name:'Fictional monthly',code:'MONTHLY',runType:'regular'});
  const e=await hireEmployee(ctx,{person:{fullName:'Fictional formula overtime worker',primaryEmail:`formula-ot-${randomUUID()}@example.test`},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:'2024-01-01'});
@@ -138,13 +140,14 @@ describe('Overtime Settings ranges posted to a Formula ID Pay Item in the Conver
   expect(payItemLinesForBuckets(storedComponentLines(paid.statutory),['ot']).filter(row=>row.code===f.item.code).map(row=>row.inputQuantity)).toEqual([{qty:0.25,unit:'days'}]);
  });
  it('prices two days of minutes for one employee and item once, and allocates the exact cents (9.38 + 9.37 = 18.75, not 18.76)',async()=>{
-  // Two calendar days in one pay month; the calculation owner records each day on its own Kuala Lumpur date.
-  const first=hrDay.today(),[d1,d2]=hrDay.day(1).slice(0,7)===first.slice(0,7)?[first,hrDay.day(1)]:[hrDay.day(1),hrDay.day(2)];
-  const f=await fixture({date:d1,out:'09:45',basicSalary:5000,item:ctx=>formulaItem(ctx,'Return {#Input} / 60 * 12.5'),settings:oneRange('minutes')});
+  // Two calendar days in one pay month, both after today with the clock left at today: activation cannot backdate (in
+  // the service and in the database), and only a current-day first clocking captures Personnel context, which the
+  // database checks against the real date (run 50030536633 moved only the process clock to the second day and was refused).
+  const [d1,d2]=hrDay.day(1).slice(0,7)===hrDay.day(2).slice(0,7)?[hrDay.day(1),hrDay.day(2)]:[hrDay.day(2),hrDay.day(3)];
+  const f=await fixture({date:d1,clock:hrDay.today(),out:'09:45',basicSalary:5000,item:ctx=>formulaItem(ctx,'Return {#Input} / 60 * 12.5'),settings:oneRange('minutes')});
   await activate(f);
   const day1=await calculate(f,d1);
   expect((await transferOvertimePatternToPayroll(f.ctx,day1.transfer)).status).toBe('transferred');
-  at(d2);
   await checkIn(f.ctx,{employmentId:f.e.employmentId,date:d2,time:'09:00'});await checkOut(f.ctx,{employmentId:f.e.employmentId,date:d2,time:'09:45'});
   const day2=await calculate(f,d2);
   expect((await transferOvertimePatternToPayroll(f.ctx,day2.transfer)).status).toBe('transferred');
