@@ -11610,7 +11610,8 @@
         "failed": "Failed",
         "stopped": "Stopped",
         "reverting": "Reverting",
-        "reverted": "Reverted"
+        "reverted": "Reverted",
+        "cancelled": "Cancelled"
       },
       "open": "Import Excel",
       "log": "Import log",
@@ -11679,7 +11680,8 @@
         "confirmed": "Import confirmed",
         "reverted": "Import reverted",
         "revert-refused": "Reversal refused",
-        "stopped": "Import stopped"
+        "stopped": "Import stopped",
+        "cancelled": "Stop requested"
       },
       "inputType": "Input type",
       "inputTypeName": "{type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} other {{type}}}",
@@ -11711,7 +11713,35 @@
       "template": "Download template",
       "templateMonthly": "Monthly total: one row with the total for the month.",
       "templateDaily": "Day by day: one row per date, each with its own Effective Date. Each row becomes its own transaction.",
-      "oldDailyFiles": "Files already prepared on the Day by Day template can still be uploaded and are processed as before."
+      "oldDailyFiles": "Files already prepared on the Day by Day template can still be uploaded and are processed as before.",
+      "waitingToStart": "Waiting to start",
+      "queueWait": "Waiting to start for {wait}. Imports run one at a time; this one starts when the batches ahead of it finish.",
+      "waited": "waited {wait}",
+      "took": "took {time}",
+      "durationHours": "{hours} h {minutes} min",
+      "durationMinutes": "{minutes} min {seconds} s",
+      "durationSeconds": "{seconds} s",
+      "confirmedAt": "Confirmed at",
+      "importStartedAt": "Import started at",
+      "stopRequestedAt": "Stop requested at",
+      "cancelledAt": "Cancelled at",
+      "notImportedRows": "Not imported",
+      "notImported": "Not imported",
+      "cancelled": "Stopped by the user",
+      "cancelledNotice": "This import was cancelled. {written} rows were imported and stay in payroll; the rest were not imported. Revert removes the imported rows.",
+      "stopUnavailable": "This import has already finished, so it can no longer be stopped.",
+      "stopImport": "Stop import",
+      "stopTitle": "Stop this import?",
+      "stopConfirm": "Stop this import? Rows already imported stay in payroll. Rows not yet imported will not be imported.",
+      "keepImporting": "Keep importing",
+      "stopping": "Stopping… Rows already imported stay in payroll; no more rows will be imported.",
+      "rowFilter": "Show rows",
+      "rowFilters": {
+        "all": "All ({count})",
+        "imported": "Imported ({count})",
+        "failed": "Failed ({count})",
+        "not_imported": "Not imported ({count})"
+      }
     },
     "kwspValidation": {
       "title": "Validation warnings",

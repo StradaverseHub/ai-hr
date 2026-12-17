@@ -9,9 +9,11 @@ import type { IndividualImportPage } from '../lib/individual-txn-import-model';
 
 const m = vi.hoisted(() => ({ rows: vi.fn() }));
 vi.mock('next-intl/server', async () => {
-  const { createTranslator: tr } = await import('next-intl'); const messages = (await import('../messages/en.json')).default;
-  return { getTranslations: async (namespace?: string) => tr({ locale: 'en', messages, namespace: namespace as never }) };
+  const { createTranslator: tr, createFormatter: fmt } = await import('next-intl'); const messages = (await import('../messages/en.json')).default;
+  return { getTranslations: async (namespace?: string) => tr({ locale: 'en', messages, namespace: namespace as never }), getFormatter: async () => fmt({ locale: 'en', timeZone: 'Asia/Kuala_Lumpur' }) };
 });
+// 3da1419c — the shared pager is a server component with its own theme read; its paging is covered elsewhere.
+vi.mock('@/components/pager', () => ({ Pager: () => null }));
 vi.mock('@/lib/scope', () => ({ scopedAdmin: async () => ({ s: { userId: 'viewer' }, scopeIds: ['company-a'] }) }));
 vi.mock('@/packs/payroll/service', () => ({ listIndividualImportRows: m.rows }));
 
@@ -31,7 +33,7 @@ it('shows Input Type, Quantity, Amount, Will pay and the formula note for each r
       row: { ...base, rowNum: 4, amount: '80.00', ok: false, reason: 'amountAndQuantity', detail: { row: 4, code: 'ONOR' } } },
   ] };
   m.rows.mockResolvedValue(page);
-  render(await IndividualImportRows({ attemptId: 'attempt', page: 0, pageHref: (n) => `?page=${n}` }));
+  render(await IndividualImportRows({ attemptId: 'attempt', page: 0, basePath: '/payroll/transactions/individual/imports/attempt' }));
   expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
     'Excel row', 'Employee', 'Pay item', 'Payroll month', 'Pay cycle', 'Effective date', 'Input type', 'Quantity', 'Amount', 'Will pay', 'Remark', 'Outcome',
   ]);

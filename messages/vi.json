@@ -11610,7 +11610,8 @@
         "failed": "Thất bại",
         "stopped": "Đã dừng",
         "reverting": "Đang hoàn tác",
-        "reverted": "Đã hoàn tác"
+        "reverted": "Đã hoàn tác",
+        "cancelled": "Đã hủy"
       },
       "open": "Nhập Excel",
       "log": "Nhật ký nhập",
@@ -11679,7 +11680,8 @@
         "confirmed": "Đã xác nhận nhập",
         "reverted": "Đã hoàn tác nhập",
         "revert-refused": "Hoàn tác bị từ chối",
-        "stopped": "Đã dừng nhập"
+        "stopped": "Đã dừng nhập",
+        "cancelled": "Đã yêu cầu dừng"
       },
       "inputType": "Loại đầu vào",
       "inputTypeName": "{type, select, amount {Số tiền} qty {Số lượng} hours {Giờ} days {Ngày} units {Đơn vị} other {{type}}}",
@@ -11711,7 +11713,35 @@
       "template": "Tải mẫu",
       "templateMonthly": "Tổng theo tháng: một dòng với tổng của tháng.",
       "templateDaily": "Theo từng ngày: mỗi ngày một dòng, mỗi dòng có Ngày hiệu lực riêng. Mỗi dòng là một giao dịch riêng.",
-      "oldDailyFiles": "Tệp đã chuẩn bị theo mẫu Theo từng ngày vẫn tải lên được và được xử lý như trước."
+      "oldDailyFiles": "Tệp đã chuẩn bị theo mẫu Theo từng ngày vẫn tải lên được và được xử lý như trước.",
+      "waitingToStart": "Đang chờ bắt đầu",
+      "queueWait": "Đã chờ bắt đầu {wait}. Các lần nhập chạy lần lượt; lần nhập này bắt đầu khi các lô trước hoàn tất.",
+      "waited": "đã chờ {wait}",
+      "took": "mất {time}",
+      "durationHours": "{hours} giờ {minutes} phút",
+      "durationMinutes": "{minutes} phút {seconds} giây",
+      "durationSeconds": "{seconds} giây",
+      "confirmedAt": "Xác nhận lúc",
+      "importStartedAt": "Bắt đầu nhập lúc",
+      "stopRequestedAt": "Yêu cầu dừng lúc",
+      "cancelledAt": "Hủy lúc",
+      "notImportedRows": "Chưa nhập",
+      "notImported": "Chưa nhập",
+      "cancelled": "Người dùng đã dừng",
+      "cancelledNotice": "Lần nhập này đã bị hủy. {written} dòng đã được nhập và vẫn nằm trong bảng lương; các dòng còn lại không được nhập. Hoàn tác sẽ xóa các dòng đã nhập.",
+      "stopUnavailable": "Lần nhập này đã kết thúc nên không thể dừng nữa.",
+      "stopImport": "Dừng nhập",
+      "stopTitle": "Dừng lần nhập này?",
+      "stopConfirm": "Dừng lần nhập này? Các dòng đã nhập vẫn nằm trong bảng lương. Các dòng chưa nhập sẽ không được nhập.",
+      "keepImporting": "Tiếp tục nhập",
+      "stopping": "Đang dừng… Các dòng đã nhập vẫn nằm trong bảng lương; sẽ không nhập thêm dòng nào.",
+      "rowFilter": "Hiển thị dòng",
+      "rowFilters": {
+        "all": "Tất cả ({count})",
+        "imported": "Đã nhập ({count})",
+        "failed": "Thất bại ({count})",
+        "not_imported": "Chưa nhập ({count})"
+      }
     },
     "kwspValidation": {
       "title": "Cảnh báo kiểm tra",

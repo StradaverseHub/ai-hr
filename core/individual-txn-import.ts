@@ -1,7 +1,8 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {and,asc,desc,eq,inArray,lt,or,sql} from 'drizzle-orm';
-import {INDIVIDUAL_IMPORT_MAX_CSV_BYTES,INDIVIDUAL_IMPORT_PAGE_ROWS,INDIVIDUAL_IMPORT_WINDOW_START_PRICED,INDIVIDUAL_IMPORT_WINDOW_TARGET_MS,INDIVIDUAL_IMPORT_STEP_CEILING_MS,INDIVIDUAL_IMPORT_STEP_ROWS,INDIVIDUAL_IMPORT_STEP_TARGET_MS,INDIVIDUAL_IMPORT_TICK_MS} from '../lib/individual-import-job';
+import {INDIVIDUAL_IMPORT_MAX_CSV_BYTES,INDIVIDUAL_IMPORT_PAGE_ROWS,INDIVIDUAL_IMPORT_WINDOW_START_PRICED,INDIVIDUAL_IMPORT_WINDOW_TARGET_MS,INDIVIDUAL_IMPORT_STEP_CEILING_MS,INDIVIDUAL_IMPORT_STEP_ROWS,INDIVIDUAL_IMPORT_STEP_TARGET_MS,INDIVIDUAL_IMPORT_TICK_MS,type IndividualImportRowFilter} from '../lib/individual-import-job';
+import {PAGE_SIZE_OPTIONS} from '../lib/pagination';
 import {z} from 'zod';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {appendEvent,actorOf} from '../db/events';
@@ -268,7 +269,12 @@ function confirmPaceOf(id:string):ConfirmPace{
  * priced row is re-checked twice, and its priced rows start at the write size the re-check's cost per row allows, so no
  * write transaction is rolled back for them. A slice without priced rows is one window, exactly as before.
  */
-export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:string;scopeIds:string[]},options:{tickMs?:number;timings?:number[]}={}):Promise<IndividualImportProgress>{
+export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:string;scopeIds:string[]},options:{tickMs?:number;timings?:number[];
+ /** Board 3da1419c — the time each write transaction waited for its catalogue and payroll period locks. */
+ lockWaits?:number[];
+ /** Board 3da1419c — Stop Import: asked before each re-check window and each write transaction; true ends the round
+  *  with nothing more written, and the attempt's pace is forgotten (it will not import again). */
+ cancelled?:()=>Promise<boolean>}={}):Promise<IndividualImportProgress>{
  const nominee=await withTenant(ctx,tx=>readStep(tx,ctx,p.id,p.scopeIds,false));
  if(nominee.state!=='validated'&&nominee.state!=='importing')return progressOf(nominee);
  if(nominee.fileError)throw new IndividualImportError(nominee.fileError);
@@ -283,7 +289,9 @@ export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:strin
  let tickEnds:number|null=null,recheckMs=0;
  let offset=0,last:IndividualImportProgress=progressOf(nominee);
  const finish=(progress:IndividualImportProgress)=>{if(progress.state!=='importing')confirmPaces.delete(nominee.id);return progress;};
+ const cancelled=async()=>{if(!await options.cancelled?.())return false;confirmPaces.delete(nominee.id);return true;};
  while(offset<nominee.rows.length){
+  if(await cancelled())return finish(last);
   // This window: every row from `offset` up to, not including, the priced row after the pace's count of them.
   let end=offset,count=0;
   for(;end<nominee.rows.length;end++){
@@ -306,6 +314,7 @@ export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:strin
   }
   const ends=tickEnds??=(count?roundStarted:Date.now())+(options.tickMs??INDIVIDUAL_IMPORT_TICK_MS);
   while(offset<end){
+   if(await cancelled())return finish(last);
    const part=nominee.rows.slice(offset,Math.min(end,offset+pace.size));
    const selections=part.filter(row=>row.ok).flatMap(row=>{const b=nominee.bindings[String(row.rowNum)];return b?[{companyId:b.companyId,payPeriod:b.payPeriod}]:[];});
    const started=Date.now();
@@ -314,8 +323,10 @@ export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:strin
     result=await withTenant(ctx,async tx=>{
      // 7b5b1665 — rows with an Input Type are priced and written under the shared catalogue lock. Take it BEFORE the
      // payroll period, in generation's catalogue → period order, never as an upgrade after owning the period.
+     const locking=Date.now();
      if(part.some(row=>row.ok&&nominee.bindings[String(row.rowNum)]?.calculationMethod))await lockPayComponentCatalogReadTx(tx,ctx);
      if(selections.length)await lockNativePayrollPeriodsTx(tx,ctx,selections);
+     options.lockWaits?.push(Date.now()-locking);
      const r=await readStep(tx,ctx,p.id,p.scopeIds,true,false);
      // Another runner moved this attempt meanwhile: report where it is; the caller reads again.
      if((r.state!=='validated'&&r.state!=='importing')||r.processed!==nominee.processed+offset)return {progress:progressOf(r),moved:true};
@@ -419,7 +430,7 @@ export async function readIndividualImportSummary(ctx:SessionContext,id:string,s
   await scope(ctx,scopeIds,tx);
   const [r]=await tx.execute<{id:string;source_name:string;method:IndividualImportMethod;created_at:Date;state:IndividualImportAttemptState;company_ids:string[];
    total:number;invalid:number;processed:number;written:number;reverted_count:number;reverted_at:Date|null;reverted_by:string|null;
-   file_error:string|null;inline_outcomes:number;inline_failed:number;periods:string[];cycles:string[];job_id:string|null}>(sql`
+   file_error:string|null;inline_outcomes:number;inline_failed:number;processed_invalid:number;periods:string[];cycles:string[];job_id:string|null}>(sql`
    select a.id,a.source_name,a.method,a.created_at,a.state,a.company_ids,
     coalesce(a.total_rows,(a.preview->>'total')::int,0) as total,coalesce(a.invalid_rows,(a.preview->>'invalid')::int,0) as invalid,
     case when a.state='importing' then (select count(*)::int from payroll_txn_import_outcome o where o.attempt_id=a.id) else a.processed end as processed,
@@ -428,6 +439,7 @@ export async function readIndividualImportSummary(ctx:SessionContext,id:string,s
     case when a.total_rows is null or a.total_rows=0 then a.preview->>'fileError' end as file_error,
     case when a.processed=0 and a.state<>'validated' then jsonb_array_length(a.outcomes) else 0 end as inline_outcomes,
     case when a.processed=0 and a.state<>'validated' then (select count(*)::int from jsonb_array_elements(a.outcomes) o where o->>'state'<>'imported') else 0 end as inline_failed,
+    (select count(*)::int from payroll_txn_import_outcome o where o.attempt_id=a.id and o.state='invalid') as processed_invalid,
     facts.periods,facts.cycles,
     (select j.id from payroll_individual_import_job j where j.attempt_id=a.id limit 1) as job_id
    from payroll_txn_import_attempt a
@@ -437,10 +449,13 @@ export async function readIndividualImportSummary(ctx:SessionContext,id:string,s
   if(!r||r.company_ids.some(c=>!scopeIds.includes(c)))deny();
   const stepWritten=r.processed>0||(r.inline_outcomes===0&&r.state!=='validated');
   const failed=r.state==='validated'?0:stepWritten?r.processed-r.written:r.inline_failed;
+  // 3da1419c — rows the import never reached whose check passed: steps write rows in file order, so they are the rows
+  // after the last recorded outcome less the refused ones among them. An attempt confirmed in one go reached every row.
+  const notImported=r.state==='validated'?r.total-r.invalid:stepWritten?Math.max(0,r.total-r.processed-Math.max(0,r.invalid-r.processed_invalid)):0;
   const actors=await resolveImportActors(tx,'payroll_individual_attempt',[id]);
   return {id:r.id,sourceName:r.source_name,method:r.method,createdAt:new Date(r.created_at).toISOString(),state:r.state,
    total:r.total,valid:r.total-r.invalid,invalid:r.invalid,processed:stepWritten?r.processed:r.state==='validated'?0:r.inline_outcomes,
-   written:r.written,failed,revertedCount:r.reverted_count,fileError:r.file_error,revertedAt:r.reverted_at?new Date(r.reverted_at).toISOString():null,
+   written:r.written,failed,notImported,revertedCount:r.reverted_count,fileError:r.file_error,revertedAt:r.reverted_at?new Date(r.reverted_at).toISOString():null,
    periods:r.periods.slice(0,24),cycles:r.cycles.slice(0,24),hasErrors:r.invalid>0||failed>0,
    createdByActor:creatorOf(actors,id),revertedByActor:r.reverted_by?actorOn(actors,id,r.reverted_by):null,jobId:r.job_id,
    events:await importEvents(tx,id,actors)};
@@ -448,31 +463,73 @@ export async function readIndividualImportSummary(ctx:SessionContext,id:string,s
 }
 
 type RowSlice={state:IndividualImportAttemptState;total:number;processed:number;records:[number,Record<string,string>][];rows:[number,TxnImportRow][];inline:[number,IndividualImportOutcome][]|null};
-/** 0ec0ee00 — one page of an Import Log batch: the uploaded values, verdicts and outcomes of rows `from`..`to` (1-based). */
-export async function listIndividualImportRows(ctx:SessionContext,id:string,scopeIds:string[],page:number):Promise<IndividualImportPage>{
+/**
+ * 0ec0ee00 — one page of an Import Log batch: the uploaded values, verdicts and outcomes of its rows, read and paged in
+ * SQL. 3da1419c — `size` is one of the shared page sizes (lib/pagination.ts; 100 by default) and `filter` lists one
+ * outcome group once the import has started: imported, failed (refused by the check, or failed when written) or not
+ * imported (passed the check, never reached: still to come while importing, never once stopped). A batch's rows are
+ * addressed by their row number within one bounded upload (at most 10,000), so a page is a range of row numbers, or the
+ * n-th group of a filtered list numbered once in SQL; nothing is read beyond the batch, and the totals are the batch's
+ * own counts, the same as its summary's.
+ */
+export async function listIndividualImportRows(ctx:SessionContext,id:string,scopeIds:string[],page:number,
+ options:{size?:number;filter?:IndividualImportRowFilter}={}):Promise<IndividualImportPage>{
  uuid.parse(id);
- const size=INDIVIDUAL_IMPORT_PAGE_ROWS;
+ const size=(PAGE_SIZE_OPTIONS as readonly number[]).includes(options.size??0)?options.size!:INDIVIDUAL_IMPORT_PAGE_ROWS;
  return withTenant(ctx,async tx=>{
   await scope(ctx,scopeIds,tx);
-  const [head]=await tx.execute<{company_ids:string[];total:number}>(sql`select a.company_ids,coalesce(a.total_rows,jsonb_array_length(a.preview->'rows'))::int as total
-   from payroll_txn_import_attempt a where a.id=${id}::uuid and a.tenant_id=${ctx.tenantId}::uuid`);
+  const [head]=await tx.execute<{company_ids:string[];state:IndividualImportAttemptState;total:number;invalid:number;inline:boolean;inline_count:number;inline_imported:number;
+   outcomes:number;imported:number;processed_invalid:number}>(sql`
+   select a.company_ids,a.state,coalesce(a.total_rows,jsonb_array_length(a.preview->'rows'))::int as total,coalesce(a.invalid_rows,(a.preview->>'invalid')::int,0)::int as invalid,
+    x.inline,case when x.inline then jsonb_array_length(a.outcomes) else 0 end as inline_count,
+    case when x.inline then (select count(*)::int from jsonb_array_elements(a.outcomes) e where e->>'state'='imported') else 0 end as inline_imported,
+    c.outcomes,c.imported,c.processed_invalid
+   from payroll_txn_import_attempt a
+   cross join lateral (select (a.processed=0 and a.state<>'validated' and jsonb_array_length(a.outcomes)>0) as inline) x
+   cross join lateral (select count(*)::int as outcomes,count(*) filter (where o.state='imported')::int as imported,count(*) filter (where o.state='invalid')::int as processed_invalid
+    from payroll_txn_import_outcome o where o.attempt_id=a.id) c
+   where a.id=${id}::uuid and a.tenant_id=${ctx.tenantId}::uuid`);
   if(!head||head.company_ids.some(c=>!scopeIds.includes(c)))deny();
-  const pages=Math.max(1,Math.ceil(head.total/size)),current=Math.min(Math.max(0,Math.floor(Number.isFinite(page)?page:0)),pages-1);
-  const from=current*size+1,to=from+size-1;
+  // The batch's groups (summary counts): imported + failed + notImported = every row of the file.
+  const counts=head.state==='validated'?null:head.inline
+   ?{all:head.total,imported:head.inline_imported,failed:head.total-head.inline_imported,notImported:0}
+   :(()=>{const notImported=Math.max(0,head.total-head.outcomes-Math.max(0,head.invalid-head.processed_invalid));
+    return {all:head.total,imported:head.imported,failed:head.total-head.imported-notImported,notImported};})();
+  const filter:IndividualImportRowFilter=counts?options.filter??'all':'all';
+  const listed=!counts||filter==='all'?head.total:filter==='imported'?counts.imported:filter==='failed'?counts.failed:counts.notImported;
+  const pages=Math.max(1,Math.ceil(listed/size)),current=Math.min(Math.max(0,Math.floor(Number.isFinite(page)?page:0)),pages-1);
+  const from=current*size+1,to=Math.min(from+size-1,listed);
+  let indices:number[];
+  if(filter==='all')indices=Array.from({length:Math.max(0,to-from+1)},(_,k)=>from+k);
+  else{
+   // 1-based positions in the file (row number - 1). Steps record outcomes in file order, so the rows after the last
+   // recorded outcome are the ones the import has not reached.
+   const group=head.inline
+    ?filter==='not_imported'?sql`select null::int as i where false`
+     :sql`select t.i::int as i from payroll_txn_import_attempt a,jsonb_array_elements(a.outcomes) with ordinality t(e,i) where a.id=${id}::uuid and ${filter==='imported'?sql`t.e->>'state'='imported'`:sql`t.e->>'state'<>'imported'`}`
+    :filter==='imported'?sql`select o.row_num-1 as i from payroll_txn_import_outcome o where o.attempt_id=${id}::uuid and o.state='imported'`
+    :sql`${filter==='failed'?sql`select o.row_num-1 as i from payroll_txn_import_outcome o where o.attempt_id=${id}::uuid and o.state<>'imported' union all `:sql``}
+      select t.i::int as i from payroll_txn_import_attempt a,jsonb_array_elements(a.preview->'rows') with ordinality t(e,i)
+      where a.id=${id}::uuid and t.i>${head.outcomes} and (t.e->>'ok')::boolean is ${filter==='failed'?sql`not true`:sql`true`}`;
+   const [picked]=await tx.execute<{indices:number[]}>(sql`select coalesce(array_agg(x.i order by x.i),'{}')::int[] as indices
+    from (select g.i,row_number() over (order by g.i) as n from (${group}) g) x where x.n between ${from} and ${to}`);
+   indices=picked?.indices??[];
+  }
   const [slice]=await tx.execute<RowSlice>(sql`
    select a.state,coalesce(a.total_rows,jsonb_array_length(a.preview->'rows'))::int as total,a.processed,
-    (select coalesce(jsonb_agg(jsonb_build_array(i,e) order by i),'[]'::jsonb) from jsonb_array_elements(a.records) with ordinality t(e,i) where i between ${from} and ${to}) as records,
-    (select coalesce(jsonb_agg(jsonb_build_array(i,e) order by i),'[]'::jsonb) from jsonb_array_elements(a.preview->'rows') with ordinality t(e,i) where i between ${from} and ${to}) as rows,
+    (select coalesce(jsonb_agg(jsonb_build_array(i,e) order by i),'[]'::jsonb) from jsonb_array_elements(a.records) with ordinality t(e,i) where i=any(${intArray(indices)}::int[])) as records,
+    (select coalesce(jsonb_agg(jsonb_build_array(i,e) order by i),'[]'::jsonb) from jsonb_array_elements(a.preview->'rows') with ordinality t(e,i) where i=any(${intArray(indices)}::int[])) as rows,
     case when a.processed=0 and a.state<>'validated' and jsonb_array_length(a.outcomes)>0 then
-     (select coalesce(jsonb_agg(jsonb_build_array(i,e) order by i),'[]'::jsonb) from jsonb_array_elements(a.outcomes) with ordinality t(e,i) where i between ${from} and ${to}) end as inline
+     (select coalesce(jsonb_agg(jsonb_build_array(i,e) order by i),'[]'::jsonb) from jsonb_array_elements(a.outcomes) with ordinality t(e,i) where i=any(${intArray(indices)}::int[])) end as inline
    from payroll_txn_import_attempt a where a.id=${id}::uuid`);
-  const stepped=slice.state!=='validated'&&!slice.inline
+  const stepped=slice.state!=='validated'&&!slice.inline&&indices.length
    ?new Map((await tx.select({rowNum:outcomeTable.rowNum,outcome:outcomeTable.outcome}).from(outcomeTable)
-     .where(and(eq(outcomeTable.attemptId,id),sql`${outcomeTable.rowNum} between ${from+1} and ${to+1}`)).orderBy(asc(outcomeTable.rowNum))).map(row=>[row.rowNum,row.outcome]))
+     .where(and(eq(outcomeTable.attemptId,id),sql`${outcomeTable.rowNum}=any(${intArray(indices.map(i=>i+1))}::int[])`)).orderBy(asc(outcomeTable.rowNum))).map(row=>[row.rowNum,row.outcome]))
    :new Map<number,IndividualImportOutcome>();
   const records=new Map(slice.records),rows=new Map(slice.rows),inline=new Map(slice.inline??[]);
   const out:IndividualImportPageRow[]=[];
-  for(let i=from;i<=Math.min(to,slice.total);i++){
+  for(const i of indices){
+   if(i>slice.total)continue;
    const verdict=rows.get(i)??null,record=records.get(i)??null;
    const recorded=slice.inline?inline.get(i):stepped.get(i+1);
    if(slice.state==='validated'||!recorded){
@@ -482,7 +539,7 @@ export async function listIndividualImportRows(ctx:SessionContext,id:string,scop
     out.push({rowNum:i+1,record,row:recorded.row,outcome:recorded.state,snapshotUnit:typeof unit==='string'?unit:null});
    }
   }
-  return {rows:out,total:slice.total,page:current,pages};
+  return {rows:out,total:listed,page:current,pages,size,filter,state:head.state,counts};
  });
 }
 

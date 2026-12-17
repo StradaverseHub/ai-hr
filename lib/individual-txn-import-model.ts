@@ -13,6 +13,8 @@ export type IndividualImportAttempt={id:string;sourceName:string;method:Individu
 /** 0ec0ee00 — an Import Log entry without its rows, so a 10,000-row batch opens without reading them. */
 export type IndividualImportSummary={id:string;sourceName:string;method:IndividualImportMethod;createdAt:string;state:IndividualImportAttemptState;
  total:number;valid:number;invalid:number;processed:number;written:number;failed:number;revertedCount:number;
+ /** Board 3da1419c — rows never reached by the import whose check passed (a stopped batch's "Not imported"). */
+ notImported?:number;
  fileError:string|null;revertedAt:string|null;periods:string[];cycles:string[];hasErrors:boolean;
  createdByActor?:ImportActor;revertedByActor?:ImportActor|null;jobId:string|null;
  events:{type:string;at:string;actorId:string|null;actor?:ImportActor;reason?:string}[]};
@@ -20,4 +22,8 @@ export type IndividualImportSummary={id:string;sourceName:string;method:Individu
 /** One row of an Import Log page: the uploaded values, the verdict, and its outcome once written. */
 export type IndividualImportPageRow={rowNum:number;record:Record<string,string>|null;row:TxnImportRow|null;
  outcome:'valid'|'invalid'|'imported'|'failed'|'pending';snapshotUnit:string|null};
-export type IndividualImportPage={rows:IndividualImportPageRow[];total:number;page:number;pages:number};
+/** `total` and `pages` count the listed group (`filter`); `counts` are the batch's groups once its import has started
+ *  (null while it is only checked): imported + failed + notImported = every row of the file (board 3da1419c). */
+export type IndividualImportPage={rows:IndividualImportPageRow[];total:number;page:number;pages:number;
+ size?:number;filter?:'all'|'imported'|'failed'|'not_imported';state?:IndividualImportAttemptState;
+ counts?:{all:number;imported:number;failed:number;notImported:number}|null};
