@@ -202,12 +202,20 @@ describe('§2 030d6d8d · migration 10030 spells the same rule', () => {
 describe('§3 030d6d8d · the migration is allocated as recorded', () => {
   const sha = createHash('sha256').update(readFileSync(resolve(ROOT, `db/migrations/${TAG}.sql`))).digest('hex');
 
-  it('is the last journal entry, at its reserved index and timestamp, with 13420 left free', () => {
+  // BOARD 3 leave chain (17 Dec 2026): 10030 lands right after 2e1666ba's 10020 (index 13420, the index this branch had
+  // left free for it), and only later migrations (BOARD 3's 10040 first) may follow it, strictly higher on both axes.
+  it('sits at its reserved index and timestamp, right after 10020 at 13420, with only later entries after it', () => {
     const journal = JSON.parse(read('db/migrations/meta/_journal.json')) as {
       entries: { idx: number; version: string; when: number; tag: string; breakpoints: boolean }[];
     };
-    expect(journal.entries.at(-1)).toEqual({ idx: 13430, version: '7', when: 1795495010030, tag: TAG, breakpoints: true });
-    expect(journal.entries.some((e) => e.idx === 13420)).toBe(false);
+    const at = journal.entries.findIndex((e) => e.tag === TAG);
+    expect(journal.entries.filter((e) => e.tag === TAG)).toHaveLength(1);
+    expect(journal.entries[at]).toEqual({ idx: 13430, version: '7', when: 1795495010030, tag: TAG, breakpoints: true });
+    expect(journal.entries[at - 1]).toEqual({ idx: 13420, version: '7', when: 1795495010020, tag: '10020_leave_type_cycle_from_company', breakpoints: true });
+    for (const later of journal.entries.slice(at + 1)) {
+      expect(later.idx, later.tag).toBeGreaterThan(13430);
+      expect(later.when, later.tag).toBeGreaterThan(1795495010030);
+    }
   });
 
   it('the allocation record and the upgrade registry carry the applied bytes', () => {
