@@ -6719,7 +6719,11 @@
       "rowContinue": "Teruskan",
       "rowMoreActions": "Tindakan lain",
       "reprocessHeld": "{n, plural, other {# ditahan untuk semakan cukai pendapatan}}",
-      "importsCombined": "{n, plural, one {# import digabungkan} other {# import digabungkan}}"
+      "importsCombined": "{n, plural, one {# import digabungkan} other {# import digabungkan}}",
+      "sourceSystem": "{n} Diproses Sistem",
+      "sourceImport": "{n} Melalui Import",
+      "importedPill": "Diimport",
+      "importedPillNote": "Setakat ini semua pekerja bulan ini diimport daripada sejarah gaji. Bulan ini kekal terbuka, jadi pekerja lain boleh diproses dalam AIHR."
     },
     "reports": {
       "pageTitle": "Gaji",
@@ -7711,7 +7715,8 @@
           "NO_TRANSACTION_FOR_CYCLE": "Tiada catatan transaksi untuk kitaran gaji ini",
           "NO_ADDITIONAL_PAY_THIS_RUN": "Tiada apa-apa untuk jenis proses ini — gaji bulanan tetap mereka dibayar oleh proses gaji biasa",
           "NOTHING_PAYABLE_THIS_PERIOD": "Tiada gaji asas bulanan dan tiada apa-apa untuk dibayar bulan ini.",
-          "DEDUCTION_ONLY_THIS_PERIOD": "Hanya potongan yang menunggu dan tiada gaji untuk menolaknya — menolak daripada sifar akan menghutangi pekerja"
+          "DEDUCTION_ONLY_THIS_PERIOD": "Hanya potongan yang menunggu dan tiada gaji untuk menolaknya — menolak daripada sifar akan menghutangi pekerja",
+          "IMPORTED_HISTORY": "Melalui Import – dilangkau: hasil sejarah gaji yang diimport sudah meliputi mereka untuk bulan ini"
         }
       },
       "preChecksConfirmRequired": "Sila sahkan amaran pra-pemprosesan sebelum menjana slip gaji.",
@@ -9225,7 +9230,8 @@
         "NO_TRANSACTION_FOR_CYCLE": "Tiada catatan transaksi untuk kitaran gaji ini",
         "NO_ADDITIONAL_PAY_THIS_RUN": "Tiada apa-apa untuk jenis proses ini — gaji bulanan tetap mereka dibayar oleh proses gaji biasa",
         "NOTHING_PAYABLE_THIS_PERIOD": "Tiada gaji asas bulanan dan tiada apa-apa untuk dibayar bulan ini.",
-        "DEDUCTION_ONLY_THIS_PERIOD": "Hanya potongan yang menunggu dan tiada gaji untuk menolaknya — menolak daripada sifar akan menghutangi pekerja"
+        "DEDUCTION_ONLY_THIS_PERIOD": "Hanya potongan yang menunggu dan tiada gaji untuk menolaknya — menolak daripada sifar akan menghutangi pekerja",
+        "IMPORTED_HISTORY": "Melalui Import – dilangkau: gaji mereka untuk bulan ini sudah diimport"
       },
       "overall": {
         "succeeded": "Berjaya",
@@ -12036,6 +12042,56 @@
       "revertReview": "Semak pengembalian",
       "revertImpactHelp": "Bulan kemudian yang telah menggunakan sejarah ini: bulan yang telah diproses ditandakan Perlu Diproses Semula; bulan yang ditutup kekal seperti dikeluarkan dan menunjukkan notis. Fail bank dan penyata berkanun yang telah dihasilkan tidak dibuat semula.",
       "revertChooseAll": "Semua import dalam baris ini ({n})"
+    },
+    "month": {
+      "back": "Kembali ke Proses Gaji",
+      "title": "Bulan gaji",
+      "description": "{month} · {company} · {cycle}",
+      "noCycle": "Tiada kitaran gaji",
+      "employeesHeading": "Pekerja",
+      "employeesHelp": "Setiap pekerja bulan ini disenaraikan sekali, bersama sumber gaji mereka: Diproses Sistem dalam AIHR, atau Melalui Import daripada fail sejarah gaji.",
+      "counts": "{system} Diproses Sistem · {imported} Melalui Import · {pending} belum diproses",
+      "search": "Cari",
+      "searchPlaceholder": "Nama atau ID pekerja",
+      "filterSource": "Sumber Gaji",
+      "filterStatus": "Status",
+      "all": "Semua",
+      "apply": "Guna",
+      "clear": "Kosongkan penapis",
+      "source": {
+        "system": "Diproses Sistem",
+        "import": "Melalui Import"
+      },
+      "status": {
+        "processed": "Diproses",
+        "reprocess_required": "Perlu Proses Semula",
+        "closed": "Ditutup",
+        "imported": "Diimport",
+        "not_processed": "Belum diproses"
+      },
+      "colSelect": "Pilih untuk dibalikkan",
+      "colSource": "Sumber Gaji",
+      "colStatus": "Status",
+      "colFrom": "Daripada",
+      "colNetPay": "Gaji bersih",
+      "fromRun": "Proses {seq}",
+      "fromImport": "{file} · {date}",
+      "employeesEmpty": "Belum ada pekerja yang mempunyai gaji untuk bulan ini.",
+      "employeesEmptyFiltered": "Tiada pekerja yang sepadan dengan penapis ini.",
+      "runHeading": "Proses gaji AIHR",
+      "noRun": "Belum ada gaji yang diproses dalam AIHR untuk bulan ini. Pekerja tanpa hasil yang diimport masih boleh diproses seperti biasa.",
+      "importsHeading": "Import dalam bulan ini",
+      "revertEmployeesHint": "Untuk membalikkan sebahagian pekerja sahaja, tandakan mereka dalam senarai di atas dan pilih Balikkan yang dipilih. Di bawah, anda boleh membalikkan keseluruhan import bagi bulan ini.",
+      "selectHelp": "Hanya pekerja Melalui Import boleh ditandakan untuk dibalikkan, satu kitaran gaji pada satu masa. Pekerja Diproses Sistem tidak sekali-kali dibalikkan.",
+      "selectEmployee": "Pilih {name} untuk dibalikkan",
+      "selectedCount": "{n, plural, other {# pekerja dipilih}}",
+      "revertSelected": "Balikkan yang dipilih ({n})",
+      "reviewHeading": "Balikkan gaji yang diimport",
+      "reviewUnchanged": "Hanya pekerja dan bulan yang disenaraikan di atas akan dibuang. Pekerja lain yang diimport, pekerja Diproses Sistem dan bulan-bulan lain kekal seperti sedia ada.",
+      "usedHeading": "Sudah digunakan",
+      "acknowledgeUsed": "Saya faham hasil ini sudah digunakan, dan saya membenarkan pembalikan ini.",
+      "afterRevert": "Selepas dibalikkan, bulan pekerja ini boleh diimport semula atau diproses dalam AIHR.",
+      "revertRecords": "{n, plural, other {Balikkan # rekod}}"
     }
   },
   "admin": {

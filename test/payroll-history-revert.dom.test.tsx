@@ -27,7 +27,7 @@ describe('payroll history eligibility and exact recovery confirmation',()=>{
   mocks.fetch.mockResolvedValue({ok:true,json:async()=>finishedJob});vi.stubGlobal('fetch',mocks.fetch);
   const t=show(locale);expect(screen.queryByRole('checkbox')).toBeNull();await user.click(screen.getByRole('button',{name:t.reviewRevert}));expect(mocks.preview).toHaveBeenCalledExactlyOnceWith('attempt-a');
   const revert=screen.getByRole('button',{name:t.revert});expect(revert).toBeDisabled();await user.click(screen.getByRole('checkbox'));expect(revert).toBeEnabled();await user.click(revert);
-  expect(mocks.revert).toHaveBeenCalledExactlyOnceWith('attempt-a',hash);await waitFor(()=>expect(mocks.refresh).toHaveBeenCalledOnce());
+  expect(mocks.revert).toHaveBeenCalledExactlyOnceWith('attempt-a',hash,{acknowledgeWarnings:true});await waitFor(()=>expect(mocks.refresh).toHaveBeenCalledOnce());
   expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith('/payroll/history-import/job?id=job-a',{cache:'no-store'});expect(screen.queryByRole('alert')).toBeNull();expect(screen.queryByRole('checkbox')).toBeNull();
  });
  it('refuses an invalid preview, then uses the actual surviving contribution count instead of the original batch count',async()=>{

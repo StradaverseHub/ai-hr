@@ -6719,7 +6719,11 @@
       "rowContinue": "Continue",
       "rowMoreActions": "More actions",
       "reprocessHeld": "{n, plural, one {# held for income tax review} other {# held for income tax review}}",
-      "importsCombined": "{n, plural, one {# import combined} other {# imports combined}}"
+      "importsCombined": "{n, plural, one {# import combined} other {# imports combined}}",
+      "sourceSystem": "{n} System Processed",
+      "sourceImport": "{n} By Import",
+      "importedPill": "Imported",
+      "importedPillNote": "Every employee of this month so far was imported from payroll history. The month stays open, so the others can be processed in AIHR."
     },
     "batch": {
       "retiredFormulaReview": "Retired Attendance Formula inputs need review.",
@@ -6963,7 +6967,8 @@
           "NO_TRANSACTION_FOR_CYCLE": "No transaction entry for this payroll cycle",
           "NO_ADDITIONAL_PAY_THIS_RUN": "Nothing for this run type — their standing monthly pay is paid by the regular run",
           "NOTHING_PAYABLE_THIS_PERIOD": "No monthly basic salary and nothing was payable this month.",
-          "DEDUCTION_ONLY_THIS_PERIOD": "Only a deduction was waiting and no pay to take it from — deducting from nothing would owe them money"
+          "DEDUCTION_ONLY_THIS_PERIOD": "Only a deduction was waiting and no pay to take it from — deducting from nothing would owe them money",
+          "IMPORTED_HISTORY": "By Import – skipped: an imported payroll history result already covers them for this month"
         }
       },
       "preChecksConfirmRequired": "Please confirm the pre-processing warnings before generating payslips.",
@@ -9225,7 +9230,8 @@
         "NO_TRANSACTION_FOR_CYCLE": "No transaction entry for this payroll cycle",
         "NO_ADDITIONAL_PAY_THIS_RUN": "Nothing for this run type — their standing monthly pay is paid by the regular run",
         "NOTHING_PAYABLE_THIS_PERIOD": "No monthly basic salary and nothing was payable this month.",
-        "DEDUCTION_ONLY_THIS_PERIOD": "Only a deduction was waiting and no pay to take it from — deducting from nothing would owe them money"
+        "DEDUCTION_ONLY_THIS_PERIOD": "Only a deduction was waiting and no pay to take it from — deducting from nothing would owe them money",
+        "IMPORTED_HISTORY": "By Import – skipped: their payroll for this month was already imported"
       },
       "overall": {
         "succeeded": "Succeeded",
@@ -12036,6 +12042,56 @@
       "revertReview": "Review revert",
       "revertImpactHelp": "Later months that already used this history: processed months are marked Reprocess Required; closed months stay as issued and show a notice. Bank files and statutory returns already produced are not redone.",
       "revertChooseAll": "All imports in this row ({n})"
+    },
+    "month": {
+      "back": "Back to Payroll Process",
+      "title": "Payroll month",
+      "description": "{month} · {company} · {cycle}",
+      "noCycle": "No pay cycle",
+      "employeesHeading": "Employees",
+      "employeesHelp": "Every employee of this month once, with where their payroll came from: System Processed in AIHR, or By Import from a payroll history file.",
+      "counts": "{system} System Processed · {imported} By Import · {pending} not yet processed",
+      "search": "Search",
+      "searchPlaceholder": "Name or employee ID",
+      "filterSource": "Payroll Source",
+      "filterStatus": "Status",
+      "all": "All",
+      "apply": "Apply",
+      "clear": "Clear filters",
+      "source": {
+        "system": "System Processed",
+        "import": "By Import"
+      },
+      "status": {
+        "processed": "Processed",
+        "reprocess_required": "Reprocess Required",
+        "closed": "Closed",
+        "imported": "Imported",
+        "not_processed": "Not yet processed"
+      },
+      "colSelect": "Select for revert",
+      "colSource": "Payroll Source",
+      "colStatus": "Status",
+      "colFrom": "From",
+      "colNetPay": "Net pay",
+      "fromRun": "Run {seq}",
+      "fromImport": "{file} · {date}",
+      "employeesEmpty": "No employees have payroll for this month yet.",
+      "employeesEmptyFiltered": "No employees match these filters.",
+      "runHeading": "AIHR payroll run",
+      "noRun": "No payroll has been run in AIHR for this month yet. Employees without an imported result can still be processed the usual way.",
+      "importsHeading": "Imports in this month",
+      "revertEmployeesHint": "To revert only some employees, tick them in the list above and choose Revert selected. Below, you can revert whole imports for this month.",
+      "selectHelp": "Only By Import employees can be ticked for Revert, one pay cycle at a time. System Processed employees are never reverted.",
+      "selectEmployee": "Select {name} for revert",
+      "selectedCount": "{n, plural, one {# employee selected} other {# employees selected}}",
+      "revertSelected": "Revert selected ({n})",
+      "reviewHeading": "Revert imported payroll",
+      "reviewUnchanged": "Only the employees and month listed above are removed. Other imported employees, System Processed employees and other months stay as they are.",
+      "usedHeading": "Already used",
+      "acknowledgeUsed": "I understand these results were already used, and I authorise this revert.",
+      "afterRevert": "After the revert, these employees' month can be imported again or processed in AIHR.",
+      "revertRecords": "{n, plural, one {Revert # record} other {Revert # records}}"
     }
   },
   "admin": {

@@ -121,7 +121,7 @@ describe('02e2e6f6 — scoped Revert',()=>{
   const reviewA=await previewPayrollHistoryRevert(ctx,both.attemptId,{scope:scopeA,reason:'Fictional wrong figures for company A'});
   expect(reviewA.count).toBe(1);
   expect(reviewA.plan.rows.map(row=>row.employmentId)).toEqual([ana]);
-  await revertPayrollHistoryUpload(ctx,both.attemptId,reviewA.previewHash);
+  await revertPayrollHistoryUpload(ctx,both.attemptId,reviewA.previewHash,{acknowledgeWarnings:true});
   // Only company A's result is gone; company B's stays.
   expect((await effective()).map(row=>row.employmentId)).toEqual([cai]);
   const [eventA]=await scopeEvents(both.attemptId);
@@ -131,12 +131,15 @@ describe('02e2e6f6 — scoped Revert',()=>{
   const groupA=await payrollHistoryImportGroup(ctx,(await importRunOf(both.attemptId)).find(run=>run.companyId===b.companyId)!.id);
   expect(groupA!.runs).toMatchObject([{attemptId:both.attemptId,revertedHere:true,reverted:false}]);
 
-  // Once only per scope; the Log File's whole-import Revert would revert company A twice, so it is refused.
+  // Once only per scope. 2c3ed4c6 — the Log File's whole-import Revert now reviews the REMAINDER (company B's record
+  // only), so company A is never reverted twice; it is no longer refused.
   await expect(previewPayrollHistoryRevert(ctx,both.attemptId,{scope:scopeA,reason:'Fictional second try'})).rejects.toThrow(/already been reverted for this company/);
-  await expect(previewPayrollHistoryRevert(ctx,both.attemptId)).rejects.toThrow(/Part of this import has already been reverted/);
+  const rest=await previewPayrollHistoryRevert(ctx,both.attemptId);
+  expect(rest.plan.rows.map(row=>row.employmentId)).toEqual([cai]);
+  expect(rest.count).toBe(1);
 
   const reviewB=await previewPayrollHistoryRevert(ctx,both.attemptId,{scope:scopeB,reason:'Fictional wrong figures for company B'});
-  await revertPayrollHistoryUpload(ctx,both.attemptId,reviewB.previewHash);
+  await revertPayrollHistoryUpload(ctx,both.attemptId,reviewB.previewHash,{acknowledgeWarnings:true});
   expect(await effective()).toEqual([]);
   expect(await scopeEvents(both.attemptId)).toHaveLength(2);
   // Every scope reverted: the import now reads as reverted as a whole, exactly once.
@@ -154,7 +157,7 @@ describe('02e2e6f6 — scoped Revert',()=>{
   // A later correction of Ben changes a revision the review was based on.
   await confirm(await upload('correction.csv',rows('0008','3100.00')));
   const before=await effective();
-  await expect(revertPayrollHistoryUpload(ctx,first.attemptId,review.previewHash)).rejects.toThrow();
+  await expect(revertPayrollHistoryUpload(ctx,first.attemptId,review.previewHash,{acknowledgeWarnings:true})).rejects.toThrow();
   expect((await effective()).sort((x,y)=>x.id.localeCompare(y.id))).toEqual(before.sort((x,y)=>x.id.localeCompare(y.id)));
   expect(await scopeEvents(first.attemptId)).toEqual([]);
   expect(await reverted(first.attemptId)).toEqual([]);
@@ -180,7 +183,7 @@ describe('02e2e6f6 — scoped Revert',()=>{
   expect(closedSlips.map(row=>row.employmentId).sort(),'fixture: the closed run paid both employees').toEqual([ana,ben].sort());
 
   const review=await previewPayrollHistoryRevert(ctx,imported.attemptId,{scope:{companyId:b.companyId,period:january,cycleId:await cycleOf(b.companyId)},reason:'Fictional January file was wrong'});
-  await revertPayrollHistoryUpload(ctx,imported.attemptId,review.previewHash);
+  await revertPayrollHistoryUpload(ctx,imported.attemptId,review.previewHash,{acknowledgeWarnings:true});
 
   const [marked]=await owner.db.select().from(schema.payrollBatch).where(eq(schema.payrollBatch.id,processed.batchId));
   expect(marked.needsRecalcAt).not.toBeNull();
@@ -211,7 +214,7 @@ describe('02e2e6f6 — several imports of one combined row reverted together',()
   const review=await previewPayrollHistoryRevert(ctx,third.attemptId,{scope,reason:'Fictional two wrong files',alsoAttemptIds:[second.attemptId]});
   expect(review.count).toBe(2);
   expect(review.plan.rows.map(row=>row.employmentId).sort()).toEqual([ana,ben].sort());
-  await revertPayrollHistoryUpload(ctx,third.attemptId,review.previewHash);
+  await revertPayrollHistoryUpload(ctx,third.attemptId,review.previewHash,{acknowledgeWarnings:true});
   // The first import's figures are in use again; it was not touched.
   expect(await grossOf()).toEqual({[ana]:'5000.00',[ben]:'3000.00'});
   for(const chosen of [second,third]){
@@ -247,7 +250,7 @@ describe('02e2e6f6 — several imports of one combined row reverted together',()
   // once-only re-check at confirmation refuses — after the second import's scope was already handled in the same transaction.
   await withTenant(ctx,tx=>appendEvent(tx,{tenantId:b.tenantId,aggregateType:'payroll-history-import',aggregateId:first.attemptId,eventType:PAYROLL_HISTORY_SCOPE_REVERTED,actor:actorOf(ctx),
    payload:{scope,changes:[],maintenanceAttemptId:randomUUID(),operation:'remove_batch',reason:'Fictional injected refusal'}}));
-  await expect(revertPayrollHistoryUpload(ctx,second.attemptId,review.previewHash)).rejects.toThrow(/already been reverted for this company/);
+  await expect(revertPayrollHistoryUpload(ctx,second.attemptId,review.previewHash,{acknowledgeWarnings:true})).rejects.toThrow(/already been reverted for this company/);
   // Nothing was removed and nothing recorded for the import handled first.
   expect((await effective()).sort((x,y)=>x.id.localeCompare(y.id))).toEqual(before);
   expect(await scopeEvents(second.attemptId)).toEqual([]);
@@ -276,7 +279,7 @@ describe('02e2e6f6 — several imports reverted together: the screen\'s job and 
   // Ana's record holds the first, second and third imports: removing the second and third together returns her to the first.
   const review=await previewPayrollHistoryRevert(ctx,third.attemptId,{scope,reason:'Fictional two wrong files, one job',alsoAttemptIds:[second.attemptId]});
   expect(review.count).toBe(2);
-  const started=await requestPayrollHistoryRevert(ctx,third.attemptId,review.previewHash);
+  const started=await requestPayrollHistoryRevert(ctx,third.attemptId,review.previewHash,{acknowledgeWarnings:true});
   expect(await drain(started.jobId)).toBe('completed');
   expect(await owner.client`select count(*)::int as n from bulk_job where tenant_id=${b.tenantId}::uuid`,'one job for the whole removal').toEqual([{n:1}]);
   expect(await grossOf()).toEqual({[ana]:'5000.00',[ben]:'3000.00'});
@@ -348,7 +351,7 @@ describe('02e2e6f6 — Unlock of a run an import replaced',()=>{
   // 02e2e6f6 — after the import is reverted the payslip it set aside is in use again but stays frozen (migration 0660),
   // so Unlock is still refused with the same message. (Releasing it is an open owner decision, not built.)
   const review=await previewPayrollHistoryRevert(ctx,preview.attemptId,{scope:{companyId:b.companyId,period,cycleId:await cycleOf(b.companyId)},reason:'Fictional overwrite was wrong'});
-  await revertPayrollHistoryUpload(ctx,preview.attemptId,review.previewHash);
+  await revertPayrollHistoryUpload(ctx,preview.attemptId,review.previewHash,{acknowledgeWarnings:true});
   expect(await unlockClosedBatchPreview(ctx,run.batchId)).toMatchObject({status:'closed',adoptedByImport:true});
   await expect(unlockClosedBatch(ctx,{batchId:run.batchId,reason:'Fictional reopen after the revert'})).rejects.toMatchObject({name:'BatchOverwrittenByImportError',message:expect.stringMatching(refusal)});
  });

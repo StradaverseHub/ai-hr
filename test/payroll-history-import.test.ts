@@ -19,7 +19,7 @@
  *  · the EA Part-B split warning surviving the fold;
  *
  * plus the structural guarantees carried over from the wide contract: the imported batch is
- * run_type='adjustment'/status='closed' with populated counters and a closed parent pay_period, a
+ * run_type='adjustment'/status='closed' with populated counters and an OPEN parent pay_period (2c3ed4c6), a
  * completion domain event is appended, year-end (EA) and the monthly contributions report pick the
  * imported payslip up WITHOUT double-counting, and a non-admin commit is refused at the DB layer (RLS).
  */
@@ -559,7 +559,8 @@ describe('import payroll history — the long (seven-column) contract', () => {
     expect(byName.months[0].ok).toBe(true);
   });
 
-  it('imported batch is run_type=adjustment, status=closed, counters populated; parent period closed', async () => {
+  // 2c3ed4c6 — the import finalises its own run, never the month: the parent pay period stays open for an AIHR run.
+  it('imported batch is run_type=adjustment, status=closed, counters populated; parent period stays open', async () => {
     const a = adminCtx(b);
     await hire(a, 'A1001');
     await hire(a, 'A1002');
@@ -589,7 +590,7 @@ describe('import payroll history — the long (seven-column) contract', () => {
       .select()
       .from(schema.payPeriod)
       .where(eq(schema.payPeriod.id, payPeriodId));
-    expect(period.status).toBe('closed');
+    expect(period.status).toBe('open');
   });
 
   it('commits payroll and its immutable attempt audit together through the revision owner', async () => {

@@ -113,7 +113,7 @@ describe('Import Payroll History over a closed month (board 6a93d02e)',()=>{
 
  it('reverts an import over a closed month back to the payslip as issued',async()=>{
   const [issued]=await physical(),preview=await upload([['N001',period,'ME','BASIC','CLOSED','6000.00'],...statutoryZero(period)]);await confirm(preview,ack);
-  const review=await previewPayrollHistoryRevert(ctx,preview.attemptId);await revertPayrollHistoryUpload(ctx,preview.attemptId,review.previewHash);
+  const review=await previewPayrollHistoryRevert(ctx,preview.attemptId);await revertPayrollHistoryUpload(ctx,preview.attemptId,review.previewHash,{acknowledgeWarnings:true});
   expect((await effective()).map(p=>[p.id,p.grossPay])).toEqual([[issued.id,'4000.00']]);
   expect(await physical()).toEqual([issued]);
   expect(await listClosedRunHistoryChanges(ctx,batchId)).toEqual([expect.objectContaining({attemptId:preview.attemptId,reverted:true})]);

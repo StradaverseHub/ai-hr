@@ -6719,7 +6719,11 @@
       "rowContinue": "Tiếp tục",
       "rowMoreActions": "Thao tác khác",
       "reprocessHeld": "{n, plural, other {# tạm giữ để rà soát thuế thu nhập}}",
-      "importsCombined": "{n, plural, other {Gộp # lần nhập}}"
+      "importsCombined": "{n, plural, other {Gộp # lần nhập}}",
+      "sourceSystem": "{n} Hệ thống xử lý",
+      "sourceImport": "{n} Nhập từ tệp",
+      "importedPill": "Đã nhập",
+      "importedPillNote": "Đến nay mọi nhân viên của tháng này đều được nhập từ lịch sử lương. Tháng vẫn mở, nên những người khác có thể được xử lý trong AIHR."
     },
     "reports": {
       "pageTitle": "Bảng lương",
@@ -7711,7 +7715,8 @@
           "NO_TRANSACTION_FOR_CYCLE": "Không có giao dịch nào cho kỳ lương này",
           "NO_ADDITIONAL_PAY_THIS_RUN": "Không có khoản nào cho loại kỳ chạy này — lương hằng tháng cố định của họ được trả ở kỳ chạy thường",
           "NOTHING_PAYABLE_THIS_PERIOD": "Không có lương cơ bản hằng tháng và không có khoản nào phải trả trong tháng này.",
-          "DEDUCTION_ONLY_THIS_PERIOD": "Chỉ có một khoản trừ đang chờ mà không có lương để trừ — trừ từ số không sẽ thành nợ nhân viên"
+          "DEDUCTION_ONLY_THIS_PERIOD": "Chỉ có một khoản trừ đang chờ mà không có lương để trừ — trừ từ số không sẽ thành nợ nhân viên",
+          "IMPORTED_HISTORY": "Nhập từ tệp – bỏ qua: kết quả lịch sử lương đã nhập đã bao gồm họ cho tháng này"
         }
       },
       "preChecksConfirmRequired": "Vui lòng xác nhận các cảnh báo kiểm tra trước khi tạo phiếu lương.",
@@ -9225,7 +9230,8 @@
         "NO_TRANSACTION_FOR_CYCLE": "Không có giao dịch nào cho kỳ lương này",
         "NO_ADDITIONAL_PAY_THIS_RUN": "Không có khoản nào cho loại kỳ chạy này — lương hằng tháng cố định của họ được trả ở kỳ chạy thường",
         "NOTHING_PAYABLE_THIS_PERIOD": "Không có lương cơ bản hằng tháng và không có khoản nào phải trả trong tháng này.",
-        "DEDUCTION_ONLY_THIS_PERIOD": "Chỉ có một khoản trừ đang chờ mà không có lương để trừ — trừ từ số không sẽ thành nợ nhân viên"
+        "DEDUCTION_ONLY_THIS_PERIOD": "Chỉ có một khoản trừ đang chờ mà không có lương để trừ — trừ từ số không sẽ thành nợ nhân viên",
+        "IMPORTED_HISTORY": "Nhập từ tệp – bỏ qua: lương tháng này của họ đã được nhập"
       },
       "overall": {
         "succeeded": "Thành công",
@@ -12036,6 +12042,56 @@
       "revertReview": "Xem lại hoàn tác",
       "revertImpactHelp": "Các tháng sau đã dùng lịch sử này: tháng đã xử lý được đánh dấu Cần xử lý lại; tháng đã đóng giữ nguyên như đã phát hành và hiển thị thông báo. Tệp ngân hàng và tờ khai theo luật định đã lập không được làm lại.",
       "revertChooseAll": "Tất cả các lần nhập trong hàng này ({n})"
+    },
+    "month": {
+      "back": "Quay lại Xử lý lương",
+      "title": "Tháng lương",
+      "description": "{month} · {company} · {cycle}",
+      "noCycle": "Không có chu kỳ lương",
+      "employeesHeading": "Nhân viên",
+      "employeesHelp": "Mỗi nhân viên của tháng này xuất hiện một lần, kèm nguồn lương: Hệ thống xử lý trong AIHR, hoặc Nhập từ tệp lịch sử lương.",
+      "counts": "{system} Hệ thống xử lý · {imported} Nhập từ tệp · {pending} chưa xử lý",
+      "search": "Tìm kiếm",
+      "searchPlaceholder": "Tên hoặc mã nhân viên",
+      "filterSource": "Nguồn lương",
+      "filterStatus": "Trạng thái",
+      "all": "Tất cả",
+      "apply": "Áp dụng",
+      "clear": "Xoá bộ lọc",
+      "source": {
+        "system": "Hệ thống xử lý",
+        "import": "Nhập từ tệp"
+      },
+      "status": {
+        "processed": "Đã xử lý",
+        "reprocess_required": "Cần tính lại",
+        "closed": "Đã đóng",
+        "imported": "Đã nhập",
+        "not_processed": "Chưa xử lý"
+      },
+      "colSelect": "Chọn để hoàn tác",
+      "colSource": "Nguồn lương",
+      "colStatus": "Trạng thái",
+      "colFrom": "Từ",
+      "colNetPay": "Lương thực lãnh",
+      "fromRun": "Lần chạy {seq}",
+      "fromImport": "{file} · {date}",
+      "employeesEmpty": "Chưa có nhân viên nào có lương cho tháng này.",
+      "employeesEmptyFiltered": "Không có nhân viên nào khớp với các bộ lọc này.",
+      "runHeading": "Lần chạy lương AIHR",
+      "noRun": "Chưa chạy lương trong AIHR cho tháng này. Nhân viên chưa có kết quả nhập vẫn có thể được xử lý như thường lệ.",
+      "importsHeading": "Các lần nhập trong tháng này",
+      "revertEmployeesHint": "Để chỉ hoàn tác một số nhân viên, hãy đánh dấu họ trong danh sách phía trên rồi chọn Hoàn tác mục đã chọn. Bên dưới, bạn có thể hoàn tác toàn bộ các lần nhập của tháng này.",
+      "selectHelp": "Chỉ có thể đánh dấu hoàn tác nhân viên Nhập từ tệp, mỗi lần một chu kỳ lương. Nhân viên Hệ thống xử lý không bao giờ bị hoàn tác.",
+      "selectEmployee": "Chọn {name} để hoàn tác",
+      "selectedCount": "{n, plural, other {Đã chọn # nhân viên}}",
+      "revertSelected": "Hoàn tác mục đã chọn ({n})",
+      "reviewHeading": "Hoàn tác lương đã nhập",
+      "reviewUnchanged": "Chỉ những nhân viên và tháng liệt kê ở trên bị xoá. Các nhân viên đã nhập khác, nhân viên Hệ thống xử lý và các tháng khác giữ nguyên.",
+      "usedHeading": "Đã được sử dụng",
+      "acknowledgeUsed": "Tôi hiểu các kết quả này đã được sử dụng và tôi cho phép hoàn tác.",
+      "afterRevert": "Sau khi hoàn tác, tháng của các nhân viên này có thể được nhập lại hoặc xử lý trong AIHR.",
+      "revertRecords": "{n, plural, other {Hoàn tác # bản ghi}}"
     }
   },
   "admin": {
