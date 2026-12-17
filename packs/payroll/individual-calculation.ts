@@ -46,6 +46,7 @@ export async function priceIndividualTxnInputTx(tx:Tx,ctx:SessionContext,p:Indiv
  // ad6ed930 — the work date also goes as itself: it bounds the price at the employee's last day, and a former
  // employee's late claim is priced in the month the work was done (see simulatePayFormulaTx).
  const {result,formula}=await savedFormulaEvaluationTx(tx,ctx,{code:item.code,formulaId:item.rule.formulaId,companyId:p.companyId,employmentId:p.employmentId,payPeriod:p.payPeriod,asOf:p.txnDate.startsWith(p.payPeriod+'-')?p.txnDate:end,workDate:p.txnDate,cycleId,batchId:p.batchId??null,input:payFormulaKeyedInput({amount:p.amount,quantity:p.quantity,unit:p.unit,calculationMethod:'formula'}).value!});
+ if(!result.passed||result.amount==null)throw new PayFormulaError(result.error??'The saved formula could not calculate this transaction.');
  const amount=Number(result.amount);if(!Number.isFinite(amount)||amount<=0)throw new PayFormulaError('The formula must produce a positive transaction amount.');
  return {amount,calculationMethod:'formula' as const,formulaId:formula.id,formulaRevisionId:formula.revisionId};
 }

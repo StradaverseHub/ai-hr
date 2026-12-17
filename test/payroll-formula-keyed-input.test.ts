@@ -166,6 +166,17 @@ describe('NORMAL OT: keyed hours are the {#Input} after a Pay Item is linked to 
     expect(await slip(batchId)).toEqual(before);
   });
 
+  it('c6abbfa9 regression: entry pricing with a linked formula that cannot calculate refuses with the formula’s own reason', async () => {
+    await link('Return {#Input} / ({#Input} - {#Input})'); // saves (a possibly-zero divisor is a warning) but divides by zero at 9 hours
+    const entry = previewIndividualTxnInput(ctx, { componentId, employmentId: employee, companyId: base.companyId, payPeriod: PERIOD, txnDate: DATE,
+      amount: 0, quantity: 9, unit: 'hours', method: 'formula', cycleId });
+    await expect(entry).rejects.toThrow(/^Division by zero is not allowed \(line 1, column \d+\)$/);
+    await expect(createIndividualTxnsBulk(ctx, { companyId: base.companyId, payPeriod: PERIOD, employmentIds: [employee], intendedCycleId: cycleId,
+      rows: [{ kind: 'earning', componentId, txnDate: DATE, amount: 999, quantity: 9, unit: 'hours', calculationMethod: 'formula' }] }))
+      .rejects.toThrow(/Division by zero is not allowed/);
+    expect(await owner.db.select().from(schema.payrollIndividualTxn).where(eq(schema.payrollIndividualTxn.employmentId, employee))).toEqual([]);
+  });
+
   it('a whole-run processing with a failing linked formula names the Pay Item instead of paying the previous figure', async () => {
     const id = await key({ amount: 146.25, quantity: 9, unit: 'hours' });
     await link('Return {#Input} - 9');
