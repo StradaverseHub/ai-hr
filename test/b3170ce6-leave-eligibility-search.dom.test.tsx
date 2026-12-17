@@ -14,7 +14,12 @@
  * Mounted under the SHIPPING catalogues with next-intl's onError collected, so a missing message fails here.
  * Fictional data only.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+// The leave-type tabs redraw through the app router after a tab save (3ac01b97); the same mock main's tab tests use.
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn() }),
+}));
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -27,6 +32,7 @@ import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
 import { LeaveTypeTabs, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
+import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import { buildOrgEligibilityOptions } from '../lib/leave-org-eligibility-options';
 
 const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
@@ -37,6 +43,7 @@ const M = (loc: Locale) => (CATALOGUES[loc] as unknown as Msgs).admin;
 
 afterEach(() => cleanup());
 const noop = () => {};
+const savedNothing: SaveLeaveTypeTab = async () => ({ ok: true, saved: 0 });
 
 const COMPANIES = [
   { id: 'co-north', name: 'Northwind Trading (fictional)' },
@@ -91,6 +98,7 @@ function mount(loc: Locale, data: LeaveTypeTabsData) {
         archiveTypeAction={noop}
         deleteTypeAction={noop}
         setTypeRulesAction={noop}
+        saveTabAction={savedNothing}
       />
     </NextIntlClientProvider>,
   );
