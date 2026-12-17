@@ -21,6 +21,10 @@ export type TaxBasisKeptSource='correction'|'import'|'payslip';
 export function taxBasisKeptMonths(employee:Pick<TaxBasisEmployee,'months'>):TaxBasisMonth[]{
  return employee.months.filter(month=>month.provenance==='kept_as_processed');
 }
+/** Board 2431c098 — one month kept as processed in a confirmed recalculation, as Recalculation history shows it: the
+ * employee, the month, the figures used and where they came from, and when the confirmation recorded it (who confirmed
+ * is the batch's actor). Read from the employee's completed event, which records the reviewed result. */
+export type TaxBasisKeptRecord={employmentId:string;employeeNo:string;name:string;period:string;taxable:number;exempt:number;source:TaxBasisKeptSource|null;confirmedAt:string};
 export type TaxBasisValue={version:1;pcb:number;exemptionUsed:Record<string,number>;lp?:number;items:TaxBasisItem[];rulesHash:string;[key:string]:unknown};
 export type TaxBasisMissingEvidence={field:string;affects:string[];reason:string};
 export type TaxBasisPartialMonth={payslipId:string;period:string;items:{code:string;name:string;amount:number;direction:'earning'|'deduction'|'noncash';includedInPcb:boolean;remunerationType:string|null;exemptionCode:string|null}[]};
@@ -50,7 +54,7 @@ export type TaxBasisEmployee={groupOpening?:TaxBasisGroupOpening;outcome?:'previ
  /** Board d9ded29c — the benefit-in-kind part already inside `taxable` / `beforeTaxable` (display split only). */
  benefits?:number;beforeBenefits?:number|null;months:TaxBasisMonth[];pcbComparison?:{state:'unavailable';originalPaid:number|null;missingInputs:string[]};partialMonths?:TaxBasisPartialMonth[];missingEvidence?:TaxBasisMissingEvidence[]};
 export type TaxBasisPreview={previewId:string;previewHash:string;companyId:string;companyName:string;year:number;upToMonth:number;selection:'all'|'selected';createdAt:string;expiresAt:string;settingsHash:string;totals:{beforeTaxable:number|null;taxable:number|null;difference:number|null;beforeExempt:number|null;exempt:number|null};eligibleCount:number;unchangedCount:number;blockedCount:number;skippedCount?:number;recordCount:number;employees:TaxBasisEmployee[]};
-export type TaxBasisBatch={id:string;reference:string;companyId:string;companyName:string;year:number;upToMonth:number;selection:'all'|'selected';status:'pending'|'processing'|'completed'|'completed_with_errors'|'failed';createdAt:string;completedAt:string|null;actorName:string;recoverable?:boolean;workerManaged?:boolean;lastProgressAt?:string;employeeCount:number;recordCount:number;completedCount:number;failedCount:number;
+export type TaxBasisBatch={id:string;reference:string;companyId:string;companyName:string;year:number;upToMonth:number;selection:'all'|'selected';status:'pending'|'processing'|'completed'|'completed_with_errors'|'failed';createdAt:string;completedAt:string|null;actorName:string;recoverable?:boolean;workerManaged?:boolean;lastProgressAt?:string;keptMonths?:TaxBasisKeptRecord[];employeeCount:number;recordCount:number;completedCount:number;failedCount:number;
  /** Board d5dca0c1 — employees whose reviewed preview was out of date at confirmation (not counted in failedCount). */
  outdatedCount?:number;
  /** The status to show: needs_refresh when the batch finished with only out-of-date employees left. The stored final
@@ -154,6 +158,9 @@ export type TaxBasisHistoryRow={
  outdatedCount:number;
  /** Unfinished, not worker-owned and without progress for 5 minutes: review it from a batch's detail page. */
  interrupted:boolean;
+ /** Board 2431c098 — months kept as processed in this run's confirmed employees, as recorded when each batch finished
+ * (0 for batches finished before it was recorded). */
+ keptMonthCount?:number;
  /** The saved employee-group batches behind this row, oldest first; each has its own detail page. Empty when queued. */
  batches:{id:string;reference:string}[];
 };

@@ -38430,7 +38430,19 @@
     "removeCompany": "从选择中移除 {company}",
     "moreCompanies": "还有 {count} 个",
     "noSearchResultsAnyCompany": "在您可重新计算的[[legalEntity.otherLower]]中没有匹配的员工。",
-    "refreshUnavailable": "此预览已无法刷新。请重新选择[[legalEntity.otherLower]]、年份和员工。"
+    "refreshUnavailable": "此预览已无法刷新。请重新选择[[legalEntity.otherLower]]、年份和员工。",
+    "keptMonthCount": "{count, plural, other {# 个月按原处理结果保留}}",
+    "keptMonthsTitle": "按原处理结果保留的月份",
+    "keptMonthsHint": "这些月份未保存薪资项目明细，因此未重算。其已保存的数据按原处理结果保留，且未为其写入更正。",
+    "keptMonthColumns": {
+      "employee": "员工",
+      "month": "月份",
+      "treatment": "处理方式",
+      "taxable": "应税收入",
+      "exempt": "免税收入",
+      "confirmedBy": "确认人",
+      "confirmedAt": "确认时间"
+    }
   },
   "entra": {
     "title": "Microsoft Entra ID",

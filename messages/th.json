@@ -38430,7 +38430,19 @@
     "removeCompany": "นำ {company} ออกจากการเลือก",
     "moreCompanies": "อีก {count} รายการ",
     "noSearchResultsAnyCompany": "ไม่พบพนักงานที่ตรงกันใน[[legalEntity.otherLower]]ที่คุณคำนวณใหม่ได้",
-    "refreshUnavailable": "รีเฟรชตัวอย่างนี้ไม่ได้แล้ว โปรดเลือก[[legalEntity.otherLower]] ปี และพนักงานอีกครั้ง"
+    "refreshUnavailable": "รีเฟรชตัวอย่างนี้ไม่ได้แล้ว โปรดเลือก[[legalEntity.otherLower]] ปี และพนักงานอีกครั้ง",
+    "keptMonthCount": "{count, plural, other {# เดือนคงไว้ตามที่ประมวลผล}}",
+    "keptMonthsTitle": "เดือนที่คงไว้ตามที่ประมวลผล",
+    "keptMonthsHint": "ไม่ได้บันทึกรายละเอียดรายการค่าจ้างของเดือนเหล่านี้ จึงไม่ได้คำนวณใหม่ ตัวเลขที่บันทึกไว้คงไว้ตามที่ประมวลผล และไม่มีการบันทึกการแก้ไขสำหรับเดือนเหล่านี้",
+    "keptMonthColumns": {
+      "employee": "พนักงาน",
+      "month": "เดือน",
+      "treatment": "การดำเนินการ",
+      "taxable": "เงินได้ที่ต้องเสียภาษี",
+      "exempt": "เงินได้ที่ได้รับยกเว้น",
+      "confirmedBy": "ยืนยันโดย",
+      "confirmedAt": "ยืนยันเมื่อ"
+    }
   },
   "entra": {
     "title": "Microsoft Entra ID",

@@ -38430,7 +38430,19 @@
     "removeCompany": "Keluarkan {company} daripada pilihan",
     "moreCompanies": "+{count} lagi",
     "noSearchResultsAnyCompany": "Tiada pekerja sepadan dalam [[legalEntity.otherLower]] yang boleh anda kira semula.",
-    "refreshUnavailable": "Pratonton ini tidak lagi boleh dimuat semula. Pilih [[legalEntity.otherLower]], tahun dan pekerja sekali lagi."
+    "refreshUnavailable": "Pratonton ini tidak lagi boleh dimuat semula. Pilih [[legalEntity.otherLower]], tahun dan pekerja sekali lagi.",
+    "keptMonthCount": "{count, plural, other {# bulan dikekalkan seperti diproses}}",
+    "keptMonthsTitle": "Bulan yang dikekalkan seperti diproses",
+    "keptMonthsHint": "Butiran Item Gaji tidak disimpan untuk bulan-bulan ini, jadi ia tidak dikira semula. Angka yang disimpan dikekalkan seperti diproses dan tiada pembetulan ditulis untuknya.",
+    "keptMonthColumns": {
+      "employee": "Pekerja",
+      "month": "Bulan",
+      "treatment": "Layanan",
+      "taxable": "Pendapatan bercukai",
+      "exempt": "Pendapatan dikecualikan",
+      "confirmedBy": "Disahkan oleh",
+      "confirmedAt": "Disahkan"
+    }
   },
   "entra": {
     "title": "Microsoft Entra ID",

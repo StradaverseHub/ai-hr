@@ -16,7 +16,7 @@ import {appendEvent,actorOf} from '../db/events';
 import {requirePackFor} from '../localization/registry';
 import type {StatutoryRuleset} from '../localization/country-pack';
 import {readHistoryField} from '../lib/payroll-history-import-schema';
-import {PayrollTaxBasisError,type TaxBasisSelection,type TaxBasisPreview,type TaxBasisEmployee,type TaxBasisMonth,type TaxBasisValue,type TaxBasisBatch,type TaxBasisOpening,type TaxBasisHoldReason,type TaxBasisLedgerEntry,type TaxBasisBounds,type TaxBasisHistoryRow,type TaxBasisHistoryCursor,type TaxBasisProgressState,type TaxBasisGroupOpening,type TaxBasisDrift,type TaxBasisKeptSource,TAX_BASIS_HISTORY_PAGE_SIZE,TAX_BASIS_HISTORY_CHANGED,TaxBasisPreviewOutdatedError,taxBasisDecision,taxBasisKeptMonths,describeTaxBasisDrift,describeGroupOpeningDrift} from '../lib/payroll-tax-basis';
+import {PayrollTaxBasisError,type TaxBasisSelection,type TaxBasisPreview,type TaxBasisEmployee,type TaxBasisMonth,type TaxBasisValue,type TaxBasisBatch,type TaxBasisOpening,type TaxBasisHoldReason,type TaxBasisLedgerEntry,type TaxBasisBounds,type TaxBasisHistoryRow,type TaxBasisHistoryCursor,type TaxBasisProgressState,type TaxBasisGroupOpening,type TaxBasisDrift,type TaxBasisKeptSource,type TaxBasisKeptRecord,TAX_BASIS_HISTORY_PAGE_SIZE,TAX_BASIS_HISTORY_CHANGED,TaxBasisPreviewOutdatedError,taxBasisDecision,taxBasisKeptMonths,describeTaxBasisDrift,describeGroupOpeningDrift} from '../lib/payroll-tax-basis';
 import {assertModuleGate} from './module-gate';
 import {groupTaxHoldReason,groupTaxOpeningTx,summarizeGroupTaxOpening,type GroupTaxOpening} from './payroll-group-tax-opening';
 import {lockAccessConfigurationWriteTx} from './access-configuration-lock';
@@ -574,6 +574,11 @@ async function taxBasisInputsDigestTx(tx:Tx,ctx:SessionContext,selection:TaxBasi
  return hash({settings,subjects:[...subjects],selectedSubjects:[...selectedSubjects],company:company?.row??null,rules,rows:rows?.d??null,openings,...(group.length?{group}:{})});
 }
 async function recordEventTx(tx:Tx,ctx:SessionContext,batchId:string,companyId:string,kind:string,detail:unknown={},employmentId:string|null=null){await tx.execute(sql`insert into payroll_tax_basis_event(tenant_id,company_id,batch_id,employment_id,actor_id,kind,detail) values(${ctx.tenantId}::uuid,${companyId}::uuid,${batchId}::uuid,${employmentId}::uuid,${ctx.userId!}::uuid,${kind},${JSON.stringify(detail)}::jsonb)`);}
+/** Board 2431c098 — the months kept as processed across a batch's completed employees, summed once when the batch
+ * finishes and kept on its final event, so Recalculation history can count them without reading every employee's
+ * result. */
+const keptMonthTotal=sql`coalesce(sum(jsonb_array_length(jsonb_path_query_array(detail,${'$.months[*] ? (@.provenance == "kept_as_processed")'}::jsonpath))),0)::integer`;
+const keptMonthDetail=(kept:number)=>kept>0?{keptMonths:kept}:{};
 type PreviewInput={previewId:string;previewHash:string};
 type StoredPreview={preview:TaxBasisPreview;selection:TaxBasisSelection;previewHash:string;expired:boolean};
 type OpenedTaxBasisBatch=StoredPreview&{id:string;existing:boolean};
@@ -705,7 +710,7 @@ async function executeTaxBasisRecalculation(ctx:SessionContext,input:PreviewInpu
    await withTenant(ctx,async tx=>{await lockPayrollHistoryWriteTx(tx,ctx.tenantId);await lockAccessConfigurationWriteTx(tx,ctx.tenantId);await permission(tx,ctx,opened.selection.companyId,true);const already=await tx.execute(sql`select id from payroll_tax_basis_event where batch_id=${opened.id}::uuid and ((employment_id=${reviewed.id}::uuid and kind in ('employee_completed','employee_failed')) or kind in ('completed','completed_with_errors','failed'))`);if(already.length)return;await recordEventTx(tx,ctx,opened.id,opened.selection.companyId,'employee_failed',{...reviewed,status:'failed',reason:error instanceof PayrollTaxBasisError?error.message:'The employee could not be recalculated. Review the source before retrying.',...outdated},reviewed.id);});
   }
  }
- await withTenant(ctx,async tx=>{await lockPayrollHistoryWriteTx(tx,ctx.tenantId);await lockAccessConfigurationWriteTx(tx,ctx.tenantId);await permission(tx,ctx,opened.selection.companyId,true);const terminal=await tx.execute(sql`select id from payroll_tax_basis_event where batch_id=${opened.id}::uuid and kind in ('completed','completed_with_errors','failed')`);if(terminal.length)return;const [counts]=await tx.execute<{ok:number}>(sql`select count(distinct employment_id)::integer as ok from payroll_tax_basis_event where batch_id=${opened.id}::uuid and kind='employee_completed'`);const total=opened.preview.eligibleCount;const [processed]=await tx.execute<{count:number}>(sql`select count(distinct employment_id)::integer as count from payroll_tax_basis_event where batch_id=${opened.id}::uuid and kind in ('employee_completed','employee_failed')`);if(processed.count<total)return;await recordEventTx(tx,ctx,opened.id,opened.selection.companyId,counts.ok===total?'completed':counts.ok?'completed_with_errors':'failed');});return {id:opened.id};
+ await withTenant(ctx,async tx=>{await lockPayrollHistoryWriteTx(tx,ctx.tenantId);await lockAccessConfigurationWriteTx(tx,ctx.tenantId);await permission(tx,ctx,opened.selection.companyId,true);const terminal=await tx.execute(sql`select id from payroll_tax_basis_event where batch_id=${opened.id}::uuid and kind in ('completed','completed_with_errors','failed')`);if(terminal.length)return;const [counts]=await tx.execute<{ok:number;kept:number}>(sql`select count(distinct employment_id)::integer as ok,${keptMonthTotal} as kept from payroll_tax_basis_event where batch_id=${opened.id}::uuid and kind='employee_completed'`);const total=opened.preview.eligibleCount;const [processed]=await tx.execute<{count:number}>(sql`select count(distinct employment_id)::integer as count from payroll_tax_basis_event where batch_id=${opened.id}::uuid and kind in ('employee_completed','employee_failed')`);if(processed.count<total)return;await recordEventTx(tx,ctx,opened.id,opened.selection.companyId,counts.ok===total?'completed':counts.ok?'completed_with_errors':'failed',keptMonthDetail(counts.kept));});return {id:opened.id};
 }
 export async function listTaxBasisBatches(ctx:SessionContext,requestedId?:string):Promise<TaxBasisBatch[]>{
  return withTenant(ctx,async tx=>{
@@ -727,6 +732,10 @@ export async function listTaxBasisBatches(ctx:SessionContext,requestedId?:string
     ...event.detail,status:event.kind==='employee_completed'?'completed':event.detail?.outcome==='preview_outdated'?'outdated':'failed',
    });
    const employees=row.preview.employees.map(employee=>outcomes.get(employee.id)??employee);
+   // 2431c098 — each month kept as processed, from the completed employee's recorded result and the time it was recorded.
+   const keptMonths:TaxBasisKeptRecord[]=events.filter(event=>event.kind==='employee_completed'&&event.employmentId&&Array.isArray(event.detail?.months))
+    .flatMap(event=>taxBasisKeptMonths(event.detail).map(month=>({employmentId:event.employmentId!,employeeNo:event.detail.employeeNo,name:event.detail.name,
+     period:month.period,taxable:month.taxable,exempt:month.exempt,source:month.keptSource??null,confirmedAt:event.createdAt})));
    const completedCount=employees.filter(employee=>employee.status==='completed').length;
    const failedCount=employees.filter(employee=>employee.status==='failed').length;
    const outdatedCount=employees.filter(employee=>employee.status==='outdated').length;
@@ -739,7 +748,7 @@ export async function listTaxBasisBatches(ctx:SessionContext,requestedId?:string
     year:row.preview.year,upToMonth:row.preview.upToMonth,selection:row.preview.selection,
     status,displayStatus:final&&!failedCount&&outdatedCount?'needs_refresh':status,
     createdAt:row.createdAt,completedAt:final?.createdAt??null,actorName:row.actorName,employeeCount:row.preview.eligibleCount,
-    recordCount:row.preview.recordCount,completedCount,failedCount,outdatedCount,employees,lastProgressAt,workerManaged,
+    recordCount:row.preview.recordCount,completedCount,failedCount,outdatedCount,employees,keptMonths,lastProgressAt,workerManaged,
     recoverable:!final&&!workerManaged&&Date.now()-new Date(lastProgressAt).getTime()>300000,
    });
   }
@@ -759,7 +768,7 @@ export async function listTaxBasisHistory(ctx:SessionContext,options:{cursor?:Ta
  return withTenant(ctx,async tx=>{
   const [principal]=await tx.execute<{ok:boolean}>(sql`select app.principal_snapshot_current() as ok`);
   if(!principal?.ok)fail('Your payroll authority changed. Sign in again.');
-  const rows=await tx.execute<{key:string;companyId:string;startedAt:string;batchIds:string[];createdBy:string;actorName:string;companyName:string|null;year:number|null;upToMonth:number|null;employeeCount:number;notIncluded:number;completed:number;failed:number;outdated:number;finals:number;completedFinals:number;failedFinals:number;finalAt:string|null;processing:boolean;interrupted:boolean}>(sql`
+  const rows=await tx.execute<{key:string;companyId:string;startedAt:string;batchIds:string[];createdBy:string;actorName:string;companyName:string|null;year:number|null;upToMonth:number|null;employeeCount:number;notIncluded:number;completed:number;failed:number;outdated:number;finals:number;completedFinals:number;failedFinals:number;finalAt:string|null;keptMonths:number;processing:boolean;interrupted:boolean}>(sql`
    with permitted as materialized (
     select c.id from company c where c.tenant_id=${ctx.tenantId}::uuid and app.payroll_tax_basis_permission(c.id,'payroll.tax-basis.view')
    ), runs as (
@@ -777,7 +786,7 @@ export async function listTaxBasisHistory(ctx:SessionContext,options:{cursor?:Ta
     agg.employee_count::integer as "employeeCount",agg.not_included::integer as "notIncluded",
     coalesce(outcome.completed,0)::integer as completed,coalesce(outcome.failed,0)::integer as failed,coalesce(outcome.outdated,0)::integer as outdated,
     coalesce(fin.finals,0)::integer as finals,coalesce(fin.completed_finals,0)::integer as "completedFinals",coalesce(fin.failed_finals,0)::integer as "failedFinals",
-    fin.final_at::text as "finalAt",coalesce(pr.processing,false) as processing,
+    fin.final_at::text as "finalAt",coalesce(fin.kept_months,0)::integer as "keptMonths",coalesce(pr.processing,false) as processing,
     (coalesce(fin.finals,0)<cardinality(page.batch_ids) and not coalesce(wm.worker_managed,false) and pr.last_at<now()-interval '5 minutes') as interrupted
    from page
    left join app_user u on u.id=page.created_by left join person actor on actor.id=u.person_id
@@ -798,8 +807,9 @@ export async function listTaxBasisHistory(ctx:SessionContext,options:{cursor?:Ta
      order by e.batch_id,e.employment_id,e.created_at desc,e.id desc) o
    ) outcome on true
    left join lateral (
-    select count(*) as finals,count(*) filter (where f.kind='completed') as completed_finals,count(*) filter (where f.kind='failed') as failed_finals,max(f.created_at) as final_at
-    from (select distinct on (e.batch_id) e.kind,e.created_at from payroll_tax_basis_event e
+    select count(*) as finals,count(*) filter (where f.kind='completed') as completed_finals,count(*) filter (where f.kind='failed') as failed_finals,max(f.created_at) as final_at,
+     coalesce(sum(f.kept),0) as kept_months
+    from (select distinct on (e.batch_id) e.kind,e.created_at,(e.detail->>'keptMonths')::integer as kept from payroll_tax_basis_event e
      where e.batch_id=any(page.batch_ids) and e.kind in ('completed','completed_with_errors','failed')
      order by e.batch_id,e.created_at desc,e.id desc) f
    ) fin on true
@@ -824,7 +834,7 @@ export async function listTaxBasisHistory(ctx:SessionContext,options:{cursor?:Ta
     id:row.key,kind:'batch' as const,reference:'TAX-'+row.batchIds[0].toUpperCase(),companyId:row.companyId,companyName:row.companyName??'',
     year:row.year,upToMonth:row.upToMonth,status,createdAt:row.startedAt,completedAt:finished?row.finalAt:null,actorName:row.actorName,
     employeeCount:row.employeeCount,processedCount:row.completed+row.failed+row.outdated,completedCount:row.completed,failedCount:row.failed,outdatedCount:row.outdated,
-    notIncludedCount:row.notIncluded,interrupted:row.interrupted===true,batches:row.batchIds.map(id=>({id,reference:'TAX-'+id.toUpperCase()})),
+    notIncludedCount:row.notIncluded,interrupted:row.interrupted===true,keptMonthCount:row.keptMonths,batches:row.batchIds.map(id=>({id,reference:'TAX-'+id.toUpperCase()})),
    };
   });
   const last=visible.at(-1);
@@ -849,7 +859,8 @@ export async function recoverTaxBasisBatch(ctx:SessionContext,id:string):Promise
   const completed=new Set(events.filter(e=>e.kind==='employee_completed').map(e=>e.employmentId));
   const finished=new Set(events.filter(e=>e.kind==='employee_completed'||e.kind==='employee_failed').map(e=>e.employmentId));
   for(const reviewed of batch.preview.employees.filter(e=>e.status==='ready'&&!finished.has(e.id)))await recordEventTx(tx,ctx,id,batch.companyId,'employee_failed',{...reviewed,status:'failed',reason:'Processing was interrupted. Review a fresh preview before retrying.'},reviewed.id);
-  await recordEventTx(tx,ctx,id,batch.companyId,completed.size?'completed_with_errors':'failed');
+  const [kept]=completed.size?await tx.execute<{kept:number}>(sql`select ${keptMonthTotal} as kept from payroll_tax_basis_event where batch_id=${id}::uuid and kind='employee_completed'`):[{kept:0}];
+  await recordEventTx(tx,ctx,id,batch.companyId,completed.size?'completed_with_errors':'failed',keptMonthDetail(kept.kept));
   await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'payroll-tax-basis',aggregateId:id,eventType:'payroll.tax-basis.interruption-reviewed',actor:actorOf(ctx),payload:{companyId:batch.companyId,preservedEmployees:completed.size}});return {id};
  });
 }

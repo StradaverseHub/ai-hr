@@ -38430,7 +38430,19 @@
     "removeCompany": "Bỏ {company} khỏi lựa chọn",
     "moreCompanies": "+{count} mục khác",
     "noSearchResultsAnyCompany": "Không có nhân viên phù hợp trong các [[legalEntity.otherLower]] bạn có thể tính lại.",
-    "refreshUnavailable": "Không thể làm mới bản xem trước này nữa. Hãy chọn lại [[legalEntity.otherLower]], năm và nhân viên."
+    "refreshUnavailable": "Không thể làm mới bản xem trước này nữa. Hãy chọn lại [[legalEntity.otherLower]], năm và nhân viên.",
+    "keptMonthCount": "{count, plural, other {# tháng giữ nguyên như đã xử lý}}",
+    "keptMonthsTitle": "Các tháng giữ nguyên như đã xử lý",
+    "keptMonthsHint": "Chi tiết khoản lương của các tháng này không được lưu nên không được tính lại. Số liệu đã lưu được giữ nguyên như đã xử lý và không ghi điều chỉnh nào cho các tháng này.",
+    "keptMonthColumns": {
+      "employee": "Nhân viên",
+      "month": "Tháng",
+      "treatment": "Cách xử lý",
+      "taxable": "Thu nhập chịu thuế",
+      "exempt": "Thu nhập được miễn",
+      "confirmedBy": "Người xác nhận",
+      "confirmedAt": "Thời điểm xác nhận"
+    }
   },
   "entra": {
     "title": "Microsoft Entra ID",

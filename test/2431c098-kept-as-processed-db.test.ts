@@ -15,7 +15,7 @@ import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {setStatutoryProfileMY} from '../localization/my/statutory';
 import {createBatch,generatePayslips} from '../core/payroll';
-import {previewTaxBasisRecalculation,confirmTaxBasisRecalculation,getTaxBasisBatch} from '../core/payroll-tax-basis';
+import {previewTaxBasisRecalculation,confirmTaxBasisRecalculation,getTaxBasisBatch,listTaxBasisHistory} from '../core/payroll-tax-basis';
 import {taxBasisKeptMonths} from '../lib/payroll-tax-basis';
 import {closeAll,entitledCtx,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
@@ -82,6 +82,13 @@ describe('2431c098 Recalculate Income Tax with a month that has no Pay Item line
   const batch=await getTaxBasisBatch(ctx,result.id);
   expect(batch?.employees.map(e=>e.status)).toEqual(['completed']);
   expect(batch?.employees[0].months.map(month=>month.provenance??'recalculated')).toEqual(['recalculated','kept_as_processed','recalculated']);
+  // Recalculation history shows the kept month: employee, month, figures used and where they came from, and when the
+  // confirmation recorded it (who confirmed is the batch's actor); the run's row counts it.
+  expect(batch?.keptMonths).toEqual([{employmentId,employeeNo:batch?.employees[0].employeeNo,name:'Fictional kept-month employee',period:'2026-02',
+   taxable:5000,exempt:savedExempt(st),source:'payslip',confirmedAt:expect.any(String)}]);
+  expect(batch?.actorName).toBeTruthy();
+  const history=await listTaxBasisHistory(ctx);
+  expect(history.rows.map(row=>[row.batches.map(b=>b.id),row.status,row.keptMonthCount])).toEqual([[[result.id],'completed',1]]);
   // No correction is written for the kept month; the recalculated months get theirs.
   const saved=await revisions();
   expect(saved.map(row=>row.period).sort()).toEqual(['2026-01','2026-03']);

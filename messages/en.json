@@ -38430,7 +38430,19 @@
     "removeCompany": "Remove {company} from selection",
     "moreCompanies": "+{count} more",
     "noSearchResultsAnyCompany": "No matching employees in the [[legalEntity.otherLower]] you can recalculate.",
-    "refreshUnavailable": "This preview can no longer be refreshed. Choose the [[legalEntity.otherLower]], year and employees again."
+    "refreshUnavailable": "This preview can no longer be refreshed. Choose the [[legalEntity.otherLower]], year and employees again.",
+    "keptMonthCount": "{count, plural, one {# month kept as processed} other {# months kept as processed}}",
+    "keptMonthsTitle": "Months kept as processed",
+    "keptMonthsHint": "Pay Item detail was not saved for these months, so they were not recalculated. Their saved figures were kept as processed and no correction was written for them.",
+    "keptMonthColumns": {
+      "employee": "Employee",
+      "month": "Month",
+      "treatment": "Treatment",
+      "taxable": "Taxable income",
+      "exempt": "Exempt income",
+      "confirmedBy": "Confirmed by",
+      "confirmedAt": "Confirmed"
+    }
   },
   "entra": {
     "title": "Microsoft Entra ID",
