@@ -9,6 +9,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import type {createDb} from '../../db/client';
 import {AI_SENSITIVE_TABLES,legacyAiSensitive,legacyTypeNames,type AiSensitiveTable} from './ai-sensitive-legacy';
+import {leaveCategoryFor} from '../../lib/leave-category';
 type Database=ReturnType<typeof createDb>;
 type Row=Record<string,unknown>;
 export const APPROVED_UPGRADE_TAIL=[
@@ -719,6 +720,10 @@ export const APPROVED_UPGRADE_TAIL=[
  // 16 Dec 2026 (0fa3eb53 step 1) — the first five-digit migration: the movement_check job may carry replaceHistory
  // ("Remove all existing Movement events before import"), one bulk_job_kind input_shape key, a one-row UPDATE.
  {idx:13400,when:1795495010000,tag:'10000_movement_check_replace_history'},
+ // 17 Dec 2026 (board 030d6d8d, 10030; index 13420 is 10020's, left free) — leave_type.category, NOT NULL with a
+ // CHECK, placed for every existing type from its role and name (COMBINED_RELEASE_DERIVED_COLUMNS), a BEFORE INSERT
+ // fill trigger, and the rule-version trigger skipping a change to the category alone.
+ {idx:13430,when:1795495010030,tag:'10030_leave_type_category'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -828,6 +833,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9680_statutory_signatory_officer':'106db6ed07ff4161f98ff7fa8127697c11c03f87e64f2fe5a11a49f89ca0ed9a',
  '9690_employee_code_one_person':'b37f65c009e77c75a36aebb25fe90cff5155ef53b9f2b580c1942ebe3883896a',
  '10000_movement_check_replace_history':'931ce2e1f7c2666e7bc907a2c2c70b9b60c07fd67d2962bf0b53de74c9cc7617',
+ '10030_leave_type_category':'bfa8ee06a741ff7fb711a3c8178d7606e0dcf5eaf6ccb3533bbf966ee9274c45',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1374,8 +1380,12 @@ export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_a
 export const COMBINED_RELEASE_DERIVED_COLUMNS:readonly {tag:string;table:AiSensitiveTable;column:string;reads:readonly string[];derive:(row:Row)=>unknown}[]=Object.freeze(
  // 9500 (AI-native S6b): a type existing before 9500 is marked sensitive exactly when today's word list matches one of
  // its shown names (coordinator ruling 1, 14 Dec 2026), frozen in test/helpers/ai-sensitive-legacy.ts.
- AI_SENSITIVE_TABLES.map(table=>({tag:'9500_ai_sensitive_type_mark',table,column:'ai_sensitive',
-  reads:table==='leave_type'?['name','i18n']:table==='pay_component'?['name','label']:['name'],derive:(row:Row)=>legacyAiSensitive(table,row)})));
+ [...AI_SENSITIVE_TABLES.map(table=>({tag:'9500_ai_sensitive_type_mark',table,column:'ai_sensitive',
+  reads:table==='leave_type'?['name','i18n']:table==='pay_component'?['name','label']:['name'],derive:(row:Row)=>legacyAiSensitive(table,row)})),
+ // 10030 (030d6d8d): a leave type existing before 10030 is placed in its category by the one rule (lib/leave-category.ts),
+ // from its role first and then its name.
+ {tag:'10030_leave_type_category',table:'leave_type' as const,column:'category',reads:['role','name'],
+  derive:(row:Row)=>leaveCategoryFor({role:row.role as string|null,name:row.name as string})}]);
 // Snapshot keys that name a widened table by another word.
 const SNAPSHOT_TABLE_ALIASES:Readonly<Record<string,string>>={audit:'domain_event',people:'person'};
 /** A retained row of a widened table, compared without the combined release's columns. Each one the row carries

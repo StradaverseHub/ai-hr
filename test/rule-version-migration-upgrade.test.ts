@@ -17,6 +17,7 @@ import {setLeaveApprovalPolicy} from '../packs/leave/service';
 import {adminCtx,closeAll,owner,resetDb,seedBase} from './harness';
 import {copyTenantRowsAtPrefix} from './helpers/prefix-seed';
 import {legacyAiSensitive} from './helpers/ai-sensitive-legacy';
+import {leaveCategoryFor} from '../lib/leave-category';
 beforeAll(async()=>{await resetDb();});afterAll(closeAll);
 
 const TAIL=[['0924_teras_outcome_record_mandates','1793330000324'],['0925_teras_rule_version_labels','1793330000325']] as const;
@@ -67,6 +68,8 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
   // every retained type, and only then is the row compared without it; any other change still fails. 9500 (AI-native
   // S6b) appends the AI sensitivity mark, derived from the type's names: it must be present and equal that derivation.
   // 9600 (2e1666ba Part 3) appends three nullable Event / Lifetime Quota columns: present and null on every retained type.
+  // 10030 (030d6d8d) appends the leave type category, placed by the one rule from the type's role and name: it must be
+  // present and equal that rule, and placing it moves no rule version (checked below).
   const EVENT_QUOTA_COLUMNS=['event_days_per_event','event_max_events','event_max_total_days'] as const;
   const withoutPendingYearCycle=(out:Record<string,unknown>)=>({...out,leave_type:(out.leave_type as {value:Record<string,unknown>}[]).map(({value})=>{
    expect(Object.hasOwn(value,'pending_year_cycle_job_id'),'leave_type.pending_year_cycle_job_id added by the tail').toBe(true);
@@ -77,7 +80,9 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
     expect(Object.hasOwn(value,column),'leave_type.'+column+' added by the tail').toBe(true);
     expect(value[column],'leave_type.'+column).toBeNull();
    }
-   const original={...value};delete original.pending_year_cycle_job_id;delete original.ai_sensitive;
+   expect(Object.hasOwn(value,'category'),'leave_type.category added by the tail').toBe(true);
+   expect(value.category,'leave_type.category placed from '+JSON.stringify([value.role,value.name])).toBe(leaveCategoryFor({role:value.role as string|null,name:value.name as string}));
+   const original={...value};delete original.pending_year_cycle_job_id;delete original.ai_sensitive;delete original.category;
    for(const column of EVENT_QUOTA_COLUMNS)delete original[column];
    return {value:original};
   })});

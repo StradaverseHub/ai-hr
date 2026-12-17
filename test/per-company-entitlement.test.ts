@@ -286,7 +286,7 @@ describe('ADR-0066 back-compat — unrestricted entitlement unchanged', () => {
 
 // ── Festive / one-off grant ──────────────────────────────────────────────────────────────────────────────
 async function festiveType(): Promise<string> {
-  const lt = await createLeaveType(adminCtx(b), { code: 'FESTIVE', name: 'Festive Leave' });
+  const lt = await createLeaveType(adminCtx(b), { category: 'operational', code: 'FESTIVE', name: 'Festive Leave' });
   return lt.id;
 }
 

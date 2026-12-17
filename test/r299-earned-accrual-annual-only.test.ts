@@ -446,10 +446,10 @@ describe('§3 the services', () => {
   it('…and through CREATE of a type the code fallback would make Annual Leave', async () => {
     await setArchived(b.annualLeaveTypeId, true);
     await mkType('AL', '*Annual Leave', 'annual');
-    const e = await refusal(createLeaveType(ctx(), { code: 'ANNUAL', name: 'Annual Leave 2' }));
+    const e = await refusal(createLeaveType(ctx(), { category: 'statutory', code: 'ANNUAL', name: 'Annual Leave 2' }));
     expect(e).toBeInstanceOf(LeaveTypeRuleError);
     // CONTROL — an ordinary code creates as it always did.
-    await createLeaveType(ctx(), { code: 'STUDY', name: 'Study Leave' });
+    await createLeaveType(ctx(), { category: 'extended', code: 'STUDY', name: 'Study Leave' });
   });
 
   it('switching OFF while an earned method is stored is refused — unless the same save changes the method', async () => {

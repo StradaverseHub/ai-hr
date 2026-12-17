@@ -19,7 +19,8 @@ const quote=(name:string)=>'"'+name.replaceAll('"','""')+'"';
  * and test/ai-sensitive-type-mark-upgrade.test.ts). */
 const DERIVED_LATER_COLUMNS:Readonly<Record<string,readonly string[]>>=Object.freeze({
  // 9500 (AI-native S6b): whether a type's name is kept from the AI, marked from the type's names by the backfill.
- leave_type:['ai_sensitive'],claim_type:['ai_sensitive'],claim_item:['ai_sensitive'],pay_component:['ai_sensitive'],
+ // 10030 (030d6d8d): a leave type's category, placed from the type's role and name by the backfill.
+ leave_type:['ai_sensitive','category'],claim_type:['ai_sensitive'],claim_item:['ai_sensitive'],pay_component:['ai_sensitive'],
 });
 
 export async function copyTenantRowsAtPrefix(source:Database,target:Database,table:PgTable,tenantId:string):Promise<number>{

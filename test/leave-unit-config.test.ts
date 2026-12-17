@@ -51,14 +51,14 @@ beforeEach(async () => {
 
 describe('Leave Unit Configuration', () => {
   it('defaults a newly created type to Day when no unit is given', async () => {
-    const { id } = await createLeaveType(adminCtx(b), { code: mkCode(), name: 'Unitless' });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: mkCode(), name: 'Unitless' });
     expect(await storedUnit(id)).toBe('day');
     const payload = await latestEventPayload(b.tenantId, id, 'leave-type.created');
     expect(payload?.leaveUnit).toBe('day');
   });
 
   it('persists an explicit Hour unit on create and records it on the created event', async () => {
-    const { id } = await createLeaveType(adminCtx(b), { code: mkCode(), name: 'Hourly', leaveUnit: 'hour' });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: mkCode(), name: 'Hourly', leaveUnit: 'hour' });
     expect(await storedUnit(id)).toBe('hour');
     const payload = await latestEventPayload(b.tenantId, id, 'leave-type.created');
     expect(payload?.leaveUnit).toBe('hour');
@@ -67,12 +67,12 @@ describe('Leave Unit Configuration', () => {
   it('rejects an invalid unit on create', async () => {
     await expect(
       // @ts-expect-error deliberately out of the closed { day, hour } set
-      createLeaveType(adminCtx(b), { code: mkCode(), name: 'Bad', leaveUnit: 'week' }),
+      createLeaveType(adminCtx(b), { category: 'operational', code: mkCode(), name: 'Bad', leaveUnit: 'week' }),
     ).rejects.toThrow(/day or hour/i);
   });
 
   it('updates a type to Hour and emits a before/after diff', async () => {
-    const { id } = await createLeaveType(adminCtx(b), { code: mkCode(), name: 'Switcher' });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: mkCode(), name: 'Switcher' });
     expect(await storedUnit(id)).toBe('day');
 
     await updateLeaveType(adminCtx(b), { id, name: 'Switcher', leaveUnit: 'hour' });
@@ -86,7 +86,7 @@ describe('Leave Unit Configuration', () => {
   });
 
   it('rejects an invalid unit on update', async () => {
-    const { id } = await createLeaveType(adminCtx(b), { code: mkCode(), name: 'Guard' });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: mkCode(), name: 'Guard' });
     await expect(
       // @ts-expect-error deliberately out of the closed { day, hour } set
       updateLeaveType(adminCtx(b), { id, name: 'Guard', leaveUnit: 'minute' }),
@@ -97,7 +97,7 @@ describe('Leave Unit Configuration', () => {
 
   it('leaves leave_unit UNTOUCHED when an unrelated sub-form saves (no-clobber guard)', async () => {
     // Configure Hour, then simulate a name-only edit (no leaveUnit key ⇒ tri-state undefined).
-    const { id } = await createLeaveType(adminCtx(b), { code: mkCode(), name: 'Keep', leaveUnit: 'hour' });
+    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: mkCode(), name: 'Keep', leaveUnit: 'hour' });
     expect(await storedUnit(id)).toBe('hour');
 
     await updateLeaveType(adminCtx(b), { id, name: 'Keep Renamed' });

@@ -13,6 +13,7 @@
 import type { Tx } from '../../db/client';
 import { holiday, leaveType } from '../../db/schema';
 import { seededLeaveTypeAiSensitive } from '../../core/ai-sensitive-names';
+import { leaveCategoryFor } from '../../lib/leave-category';
 import { MY_LEAVE_TYPES } from './leave';
 import { MY_HOLIDAYS_2026, MY_STATE_HOLIDAYS_2026 } from './holidays';
 
@@ -43,6 +44,9 @@ export async function seedReferenceDataMY(tx: Tx, tenantId: string): Promise<Rec
         // AI-native S6b: the frozen word-list rule migration 9500 applied to existing tenants, so a new tenant's
         // catalogue is marked exactly as an existing tenant's was (core/ai-sensitive-names.ts).
         aiSensitive: seededLeaveTypeAiSensitive(lt.name, lt.i18n ?? null),
+        // 030d6d8d: the category the one rule (lib/leave-category.ts) gives the type's name, as migration 10030 placed
+        // an existing tenant's catalogue. The catalogue carries no role, so the name decides.
+        category: leaveCategoryFor({ role: null, name: lt.name }),
       })
       .returning({ id: leaveType.id });
     leaveTypeIds[lt.code] = row.id;

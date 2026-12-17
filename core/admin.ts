@@ -21,6 +21,7 @@ import { CrossCompanyError } from './org';
 import { isEssViewComponentKey, type EssViewConfig } from './ess-view';
 import { normalizeLeaveFormulaConfig, type LeaveFormulaConfig } from './leave-formula';
 import { isLeaveColorToken, isLeaveIconKey } from '@/lib/leave-visual-keys';
+import { isLeaveCategory, type LeaveCategory } from '../lib/leave-category';
 import { isCurrencyCode } from '../lib/currencies';
 import { pgErrorChain, pgSqlState, isDatabaseError } from '../lib/db-error';
 // f1bbc572 — the tokens a label refusal may travel as, so the client can say it in the reader's language
@@ -801,7 +802,10 @@ export async function createLeaveType(
   // create-time active/inactive status (default active). Code + name stay required.
   // Leave Unit Configuration (e4980382): whether this type is managed in Days or Hours. Optional; the service
   // defaults to 'day' so an omitted value reproduces today's behaviour. Validated against the closed set.
-  p: { code: string; name: string; paid?: boolean; description?: string | null; active?: boolean; leaveUnit?: 'day' | 'hour' },
+  // Leave type categories (030d6d8d): the category of the "+ Add New Leave" button the type is created from.
+  // REQUIRED and checked here, never defaulted: a missing or forged value is refused. It is set only here;
+  // updateLeaveType never reads or writes it (docs/adr/2026-12-17-leave-type-category.md).
+  p: { code: string; name: string; category: LeaveCategory; paid?: boolean; description?: string | null; active?: boolean; leaveUnit?: 'day' | 'hour' },
 ) {
   // The code is the semantic key the statutory floor / standing grants / carry-forward match on
   // (exact, uppercase). Normalize hard so 'annual' can never silently miss the EA floor.
@@ -814,6 +818,11 @@ export async function createLeaveType(
   const leaveUnit = p.leaveUnit ?? 'day';
   if (leaveUnit !== 'day' && leaveUnit !== 'hour') {
     throw new Error('Leave unit must be day or hour.');
+  }
+  // 030d6d8d — the category arrives from a form field, so it is checked as untrusted text against the four values.
+  const category: unknown = p.category;
+  if (!isLeaveCategory(category)) {
+    throw new Error('Choose the category to add the leave type to: Statutory, Operational, Special / Event-Based or Extended.');
   }
   // Leave Type master page (feedback 097de541): trim the optional description; empty ⇒ null (never store "").
   const description = typeof p.description === 'string' && p.description.trim() !== '' ? p.description.trim() : null;
@@ -866,6 +875,7 @@ export async function createLeaveType(
         description,
         paid: p.paid ?? true,
         leaveUnit,
+        category,
         // r301 (83511d3b, migration 0471) — a type created from now on starts with employee cancellation of
         // approved leave SWITCHED OFF, as the reporter asked. The column default already says false; written
         // out here so this writer's intent does not depend on a default somebody may one day change.
@@ -883,7 +893,7 @@ export async function createLeaveType(
       aggregateId: row.id,
       eventType: 'leave-type.created',
       actor: actorOf(ctx),
-      payload: { code, name, paid: p.paid ?? true, description, active, leaveUnit },
+      payload: { code, name, paid: p.paid ?? true, description, active, leaveUnit, category },
     });
     return row;
   });

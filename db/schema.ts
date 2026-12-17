@@ -4,6 +4,7 @@ import type { InstructionDefinition, PublishedInstruction, ExecutionStatus } fro
 import {PERSONNEL_EMPLOYMENT_TYPES,PERSONNEL_PAY_MODES,PERSONNEL_PAYMENT_TERMS,PERSONNEL_EPF_CITIZENSHIPS} from '../lib/personnel-choice-vocabulary';
 import type { PendingPayInputKind } from '../lib/pay-component-contract';
 import type { EmployeeMasterSpec } from '../lib/employee-master-report';
+import type { LeaveCategory } from '../lib/leave-category';
 import type { AttendanceAdminAmendment, AttendanceDayKindOverride, ManualOtRows } from '../lib/attendance-day-adjustment';
 import type {AttendanceGroupPolicy,AttendancePolicyDayClass} from '../lib/attendance-group-policy';
 import type {AttendanceClockPolicy} from '../lib/attendance-clock-policy';
@@ -1799,6 +1800,18 @@ export const leaveType = pgTable('leave_type', {
    * the database (leave_type_role_check).
    */
   role: text('role').$type<LeaveTypeRoleValue>(),
+  /**
+   * 030d6d8d (migration 10030) — the category the Leave types panel groups this type under: statutory,
+   * operational, special_event or extended (lib/leave-category.ts). Set once, when the type is created from a
+   * category's "+ Add New Leave"; no app path changes it afterwards (docs/adr/2026-12-17-leave-type-category.md).
+   * PRESENTATION ONLY: no entitlement, eligibility, approval, application, payroll or report reader may branch on
+   * it (test/leave-category-readers.test.ts), and listLeaveTypes does not project it.
+   *
+   * NOT NULL with CHECK (leave_type_category_check). There is no column default: an insert that names no category
+   * is given the rule's answer for its role and name by the BEFORE INSERT trigger leave_type_category_fill. The
+   * `$defaultFn` below only makes Drizzle send DEFAULT for an insert that omits it, so the trigger decides.
+   */
+  category: text('category').$type<LeaveCategory>().notNull().$defaultFn(() => sql`default`),
   // Leave Entitlement Formula Management (feedback 79011509, migration 0241): HR-owned, per-leave-type
   // plain-language EXPLANATIONS for each leave-view component — keyed by the widened explanation key set
   // (core/leave-formula.ts LEAVE_EXPLANATION_KEYS: the seven legacy §7 "Entitlement Calculation Breakdown"

@@ -1,3 +1,28 @@
+# Leave type categories (board 030d6d8d), 17 December 2026
+
+Reserve `10030_leave_type_category`, journal index `13430`, timestamp `1795495010030`, SQL SHA-256
+`bfa8ee06a741ff7fb711a3c8178d7606e0dcf5eaf6ccb3533bbf966ee9274c45`. Allocated from BOARD 3's reservation `10020`-`10060`.
+Built on main `9fef8addf5`, whose journal ends at `10000_movement_check_replace_history` (index `13400`). Competing
+reservations at allocation: `10010` (another session, not landed) and `10020` (board 2e1666ba, index `13420`, not
+landed; that index is left free here). Whichever reaches an installation first decides the order: a lower number
+arriving after `10030` is applied there would be silently skipped, so it would have to be renumbered above `10030`.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies
+as the restricted owner.
+
+Adds `leave_type.category` (`text`, then `NOT NULL` with `CHECK leave_type_category_check` over `statutory`,
+`operational`, `special_event`, `extended`) and places every existing row, archived included, in one set-based UPDATE by
+`app.leave_type_category_rule(role, name)` (role, then name keywords, else `operational`; the rule of
+`lib/leave-category.ts`); a NOTICE gives the counts per category and per rule and names each fallback row. Replaces
+9500's `leave_type_rule_version` trigger in place so a category-only change does not move `rule_version`, and adds the
+`BEFORE INSERT` trigger `leave_type_category_fill` (fills a NULL category from the same rule) so the previous release's
+writers stay correct during the window and after a code rollback. `ai_hr_app` may execute the rule function (the fill
+trigger is SECURITY INVOKER); `PUBLIC` may execute neither. No table grant or policy changes. Writers of `leave_type`
+reviewed: `createLeaveType` (requires the category), `seedReferenceDataMY` and `ensureReplacementLeaveType` (name it
+through `leaveCategoryFor`), `updateLeaveType` and the other update paths (never write it), test fixtures (the fill
+trigger). Locks: `ADD COLUMN` takes `leave_type`'s ACCESS EXCLUSIVE lock until commit, `lock_timeout` 5 s; one small
+table (56 rows on staging). ADR `docs/adr/2026-12-17-leave-type-category.md`. This entry carries no deployment
+authority.
+
 # Movement import: remove all existing Movement events before import (board 0fa3eb53 step 1), 16 December 2026
 
 Reserve `10000_movement_check_replace_history`, journal index `13400`, timestamp `1795495010000`, SQL SHA-256

@@ -71,6 +71,11 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   await storage.unsafe('ALTER TABLE public.employee_statutory_my ADD COLUMN socso_eis_permanent_resident boolean NOT NULL DEFAULT false');
   await storage.unsafe('ALTER TABLE public.leave_type ADD COLUMN event_days_per_event numeric(6,2), ADD COLUMN event_max_events integer, ADD COLUMN event_max_total_days numeric(7,2)');
   await storage.unsafe('ALTER TABLE public.leave_request ADD COLUMN event_date date');
+  // 10030 (board 030d6d8d) adds leave_type.category, which today's schema also names on every insert (as DEFAULT when the
+  // writer gives none; 10030's trigger then fills it). Same treatment, with 10030's type and no default: present and
+  // nullable only while the fixture seeds (the prefix has no fill trigger, so the harness's type holds null), dropped
+  // before the first snapshot, because 10030 adds it without IF NOT EXISTS.
+  await storage.unsafe('ALTER TABLE public.leave_type ADD COLUMN category text');
   // The application and harness singleton must first resolve against this owned disposable database.
   for(const key of keys){const target=new URL(original[key]!);target.pathname='/'+name;process.env[key]=target.toString();}
   const h=await import('./harness');close=h.closeAll;
@@ -209,6 +214,7 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   await storage.unsafe('ALTER TABLE public.employee_statutory_my DROP COLUMN socso_eis_permanent_resident');
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN event_days_per_event, DROP COLUMN event_max_events, DROP COLUMN event_max_total_days');
   await storage.unsafe('ALTER TABLE public.leave_request DROP COLUMN event_date');
+  await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN category');
   const before=await snapshot(),functionBefore=await proc(),ledger=await storage`select hash,created_at::text from drizzle.__drizzle_migrations order by created_at,id`;
   expect(functionBefore.body).toBe(oldBody);expect(ledger).toHaveLength(boundary);expect(before.sources.length).toBeGreaterThan(0);
   const code=async(work:()=>Promise<unknown>)=>{try{await work();return 'accepted';}catch(error){return pgSqlState(error);}};
