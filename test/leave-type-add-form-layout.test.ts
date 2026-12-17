@@ -115,7 +115,7 @@ describe('8cc268c4 · Add Leave Type form layout — modal two-column grid with 
     expect(saveIdx).toBeGreaterThan(cancelIdx);
     const buttonTag = form.slice(saveIdx, form.indexOf('>', saveIdx));
     expect(buttonTag).toMatch(/btnPrimary/);
-    // The Save label is the modal-standard t('save') — the trigger button outside carries t('addType').
+    // The Save label is the modal-standard t('save') — the trigger buttons outside carry t('addNewLeave') (030d6d8d).
     expect(form.slice(saveIdx)).toContain("{t('save')}");
   });
 

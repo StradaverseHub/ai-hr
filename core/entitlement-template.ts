@@ -96,12 +96,14 @@ import {
   assignment,
   employment,
   entitlementEligibilityRule,
+  entitlementEligibilityMember,
   entitlementTemplate,
   jobGrade,
   leaveLedger,
   leaveType,
   person,
 } from '../db/schema';
+import { anyUuid } from '../db/sql-arrays';
 import { bandFor, validateServiceBands, type AccrualConfig, type ServiceBand } from './leave-compute';
 import {
   narrowedOrgCriteriaAxes,
@@ -146,7 +148,28 @@ export type EligibilityRuleRow = {
   validFrom: string;
   validTo: string | null;
   createdAt: Date;
+  /**
+   * 16282297 — HOW THIS RULE CHOOSES ITS EMPLOYEES. 'criteria' (every rule before migration 10040) matches by
+   * `criteria` alone. 'named' matches the employees listed for THIS VERSION in `entitlement_eligibility_member`,
+   * and its `criteria` carries only those employees' companies (so the rule row's company scope still holds).
+   * Optional so a row built by hand (a test) reads as 'criteria'; `toRuleRow` always sets it.
+   */
+  selectionMode?: 'criteria' | 'named';
 };
+
+/**
+ * 16282297 — A NAMED SELECTION OUTRANKS EVERY CRITERIA RULE. Naming a person is the most specific statement HR can
+ * make about them; a criteria rule narrows by at most the ~25 axes of the vocabulary, so no criteria rule reaches
+ * this. Overlaps within one leave type are refused at configuration (core/entitlement-selection.ts), so this
+ * ranking only ever decides between a named table and a legacy criteria rule that was already there.
+ */
+export const NAMED_SELECTION_SPECIFICITY = 1000;
+
+/** The specificity `beatsEligibility` ranks by: the criteria's own for a criteria rule (unchanged), the named
+ *  constant for a named one. */
+function eligibilityRuleSpecificity(r: Pick<EligibilityRuleRow, 'criteria' | 'selectionMode'>): number {
+  return r.selectionMode === 'named' ? NAMED_SELECTION_SPECIFICITY : orgCriteriaSpecificity(r.criteria);
+}
 
 /**
  * r270 (65e4073a build 3) — WHY THE WINNER BEAT THE RUNNER-UP, IN THE TIE-BREAK'S OWN VOCABULARY.
@@ -193,7 +216,7 @@ export function winReasonFor(
   runnerUp: EligibilityRuleRow | null | undefined,
 ): EntitlementWinReason {
   if (!runnerUp) return 'sole_candidate';
-  if (orgCriteriaSpecificity(winner.criteria) !== orgCriteriaSpecificity(runnerUp.criteria)) return 'more_specific';
+  if (eligibilityRuleSpecificity(winner) !== eligibilityRuleSpecificity(runnerUp)) return 'more_specific';
   if (winner.validFrom !== runnerUp.validFrom) return 'later_start';
   // The THIRD term, checked rather than assumed. `beatsEligibility` returns false in both directions when
   // the creation instants are equal, so nothing separated the pair and the winner is query order. Falling
@@ -593,6 +616,12 @@ export async function updateEligibilityRule(
       .where(eq(entitlementEligibilityRule.lineageId, p.lineageId));
     const open = versions.find((v) => v.validTo === null);
     if (!open) throw new Error('That eligibility rule has no running version to edit.');
+    // 16282297 — a NAMED rule's employees and companies are owned by the table's selection
+    // (core/entitlement-selection.ts `saveEntitlementTableSelection`), which writes the rule and its members
+    // together. Editing its criteria here would leave the member list and the company scope disagreeing.
+    if (open.selectionMode === 'named') {
+      throw new Error('This table chooses its employees by name. Change them with Select employees on the table.');
+    }
 
     const mode = entitlementEditMode({ openValidFrom: open.validFrom, newValidFrom: p.validFrom, today });
     if (mode === 'refuse') {
@@ -1275,8 +1304,8 @@ export async function listEligibilityRules(
  * shape is mirrored rather than the terms copied.
  */
 export function beatsEligibility(a: EligibilityRuleRow, b: EligibilityRuleRow): boolean {
-  const sa = orgCriteriaSpecificity(a.criteria);
-  const sb = orgCriteriaSpecificity(b.criteria);
+  const sa = eligibilityRuleSpecificity(a);
+  const sb = eligibilityRuleSpecificity(b);
   if (sa !== sb) return sa > sb;
   if (a.validFrom !== b.validFrom) return a.validFrom > b.validFrom;
   return a.createdAt.getTime() > b.createdAt.getTime();
@@ -1384,6 +1413,8 @@ export type EligibilityRuleExplanation = {
   /** Every narrowed axis passes on its own and the rule still does not match: the axes that share one dated
    *  assignment row do not all hold on the SAME one. See this function's header. */
   failsOnCombination: boolean;
+  /** 16282297 — a named rule that does not list this employee (tested, not matched, no axis to blame). */
+  notNamed?: boolean;
   /** This rule narrows by an axis with no effective dating in the schema (`UNDATED_ELIGIBILITY_AXES`), so
    *  its answer is TODAY'S value however far back `asOf` reaches. */
   usesUndatedAxis: boolean;
@@ -1631,7 +1662,13 @@ export async function explainEntitlementEligibility(
     const inForce = inForceIds.has(rule.id);
     const pointsAtTableInForce = templatesInForce.has(rule.templateLineageId);
     const testable = inForce && pointsAtTableInForce && activeAtDate;
-    const matched = testable
+    // 16282297 — a NAMED rule first asks whether this employee is on its list (the same member read the resolver
+    // makes), and only then the same criteria question. Not on the list is its own answer, never an axis.
+    const notNamed =
+      testable && rule.selectionMode === 'named'
+        ? ((await namedRuleMembersIn(tx, [rule], [p.employmentId])).get(rule.id) ?? []).length === 0
+        : false;
+    const matched = testable && !notNamed
       ? (
           await resolveOrgCriteriaTargets(tx, {
             criteria: rule.criteria,
@@ -1642,7 +1679,7 @@ export async function explainEntitlementEligibility(
       : false;
 
     let firstFailure: EligibilityAxisFailure | null = null;
-    if (testable && !matched) {
+    if (testable && !matched && !notNamed) {
       // ONE AXIS AT A TIME, THROUGH THE SAME RESOLVER. The first subset that excludes this employee names
       // the axis; nothing is compared here.
       for (const axis of narrowedOrgCriteriaAxes(rule.criteria)) {
@@ -1672,7 +1709,8 @@ export async function explainEntitlementEligibility(
       matched,
       tested: testable,
       firstFailure,
-      failsOnCombination: testable && !matched && firstFailure === null,
+      failsOnCombination: testable && !matched && !notNamed && firstFailure === null,
+      notNamed,
       usesUndatedAxis: usesUndatedEligibilityAxis(rule.criteria),
     });
   }
@@ -1789,6 +1827,7 @@ export function eligibilityNoticeFrom(
         // A value with no axis to hang it on is noise, so both fall together.
         failingAxisValue: r.firstFailure ? r.firstFailure.employeeValue : null,
         failsOnCombination: r.failsOnCombination,
+        notNamed: r.notNamed === true,
         href: opts.href ? opts.href(r.ruleLineageId) : null,
       };
     }),
@@ -1873,6 +1912,29 @@ export type TemplateResolverInputs = {
   defaultLineages(leaveTypeIds: readonly string[]): { id: string; lineageId: string | null }[];
   rulesAt(asOf: string): RuleSelect[];
 };
+
+/**
+ * 16282297 — rule version id → its named employees among `employmentIds`, for the NAMED rules of `rules` only. One
+ * statement over `entitlement_eligibility_member` (indexed on (tenant_id, employment_id) and unique on (rule_id,
+ * employment_id)); no statement at all when no rule is named or the batch is empty.
+ */
+async function namedRuleMembersIn(
+  tx: Tx,
+  rules: readonly Pick<EligibilityRuleRow, 'id' | 'selectionMode'>[],
+  employmentIds: readonly string[],
+): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  const namedIds = rules.filter((r) => r.selectionMode === 'named').map((r) => r.id);
+  if (namedIds.length === 0 || employmentIds.length === 0) return out;
+  for (const id of namedIds) out.set(id, []);
+  const rows = await tx
+    .select({ ruleId: entitlementEligibilityMember.ruleId, employmentId: entitlementEligibilityMember.employmentId })
+    .from(entitlementEligibilityMember)
+    // One bind parameter per list (ADR 0181 decision 5): one statement shape whatever the batch size.
+    .where(and(anyUuid(entitlementEligibilityMember.ruleId, namedIds), anyUuid(entitlementEligibilityMember.employmentId, employmentIds)));
+  for (const row of rows) out.get(row.ruleId)?.push(row.employmentId);
+  return out;
+}
 
 export async function buildTemplateEntitlementResolver(
   tx: Tx,
@@ -1991,17 +2053,30 @@ export async function buildTemplateEntitlementResolver(
     return emptyWith(hasTemplatesFor);
   }
 
+  // 16282297 — A NAMED RULE'S CANDIDATES ARE ITS VERSION'S MEMBERS, read in ONE set-based statement and only when a
+  // named rule is in play, so a tenant without one pays nothing and every criteria rule resolves exactly as before.
+  // Each named rule is then asked the SAME `resolveOrgCriteriaTargets` question as any rule (active on `asOf`, its
+  // companies), narrowed to its members within the batch. ⚠️ An EMPTY `employmentIds` means NO restriction to that
+  // resolver, so a named rule with no member in the batch is never asked: it matches nobody.
+  const membersByRule = await namedRuleMembersIn(tx, ruleRows, empIds);
+  const candidateIds = (rule: EligibilityRuleRow): string[] | null =>
+    rule.selectionMode === 'named' ? (membersByRule.get(rule.id) ?? []) : empIds;
+
   // employmentId → the rules that match it, unranked. One query per rule, narrowed to the batch; from preloaded inputs,
   // the same query of every rule as one statement, each answer in its rule's place.
   const matchedByEmp = new Map<string, EligibilityRuleRow[]>();
-  const batched = pre
-    ? await resolveOrgCriteriaTargetsBatch(tx, ruleRows.map((rule) => ({ criteria: rule.criteria, asOf: p.asOf, employmentIds: empIds })))
+  const askable = ruleRows.filter((rule) => (candidateIds(rule) ?? []).length > 0);
+  const batchedAnswers = pre
+    ? await resolveOrgCriteriaTargetsBatch(tx, askable.map((rule) => ({ criteria: rule.criteria, asOf: p.asOf, employmentIds: candidateIds(rule)! })))
     : null;
-  for (const [index, rule] of ruleRows.entries()) {
-    const hits = batched ? batched[index] : await resolveOrgCriteriaTargets(tx, {
+  const batched = batchedAnswers ? new Map(askable.map((rule, i) => [rule.id, batchedAnswers[i]])) : null;
+  for (const rule of ruleRows) {
+    const ids = candidateIds(rule) ?? [];
+    if (ids.length === 0) continue;
+    const hits = batched ? (batched.get(rule.id) ?? []) : await resolveOrgCriteriaTargets(tx, {
       criteria: rule.criteria,
       asOf: p.asOf,
-      employmentIds: empIds,
+      employmentIds: ids,
     });
     for (const id of hits) {
       const arr = matchedByEmp.get(id);
@@ -2040,11 +2115,11 @@ export async function buildTemplateEntitlementResolver(
         templateName: template.name,
         templateLineageId: template.lineageId,
         serviceBands: template.serviceBands,
-        specificity: orgCriteriaSpecificity(winner.criteria),
+        specificity: eligibilityRuleSpecificity(winner),
         // Everything else that matched, so a screen can show WHY this one won rather than asserting it.
         alsoMatched: ranked
           .slice(1)
-          .map((r) => ({ ruleName: r.name, specificity: orgCriteriaSpecificity(r.criteria) })),
+          .map((r) => ({ ruleName: r.name, specificity: eligibilityRuleSpecificity(r) })),
         winReason,
         viaSoleTemplate: false,
         viaDefaultTemplate: false,
@@ -2526,6 +2601,7 @@ const toRuleRow = (r: RuleSelect): EligibilityRuleRow => ({
   validFrom: r.validFrom,
   validTo: r.validTo,
   createdAt: r.createdAt,
+  selectionMode: r.selectionMode === 'named' ? 'named' : 'criteria',
 });
 
 export type { ServiceBand };

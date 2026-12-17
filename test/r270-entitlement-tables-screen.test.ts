@@ -256,7 +256,11 @@ describe('§B · which mount switches what off, and what was gated rather than d
 
   it('both flags default to today’s behaviour and neither names the scope', () => {
     expect(block).toContain('showConfigHealth = true');
-    expect(block).toContain('showBenefitSchemes = true');
+    // 16282297 — UPDATED, NOT DELETED. The leave type's Entitlement tab now shows the table cards (each table carries
+    // its own employees) in place of the Benefit schemes list, so the flag's DEFAULT is off. The list and the
+    // default-table select are still GATED by it, not deleted (the gate is pinned below), and the Entitlement tables
+    // tab still passes `false` explicitly, so this case's other half is unchanged.
+    expect(block).toContain('showBenefitSchemes = false');
     // ⚠️ `test/entitlement-tables-embed.test.ts` proves this mount is UNFILTERED by slicing the mount text
     // to its first `/>` and asserting no `leaveTypeId` in it, and `test/leave-config-round3.test.ts`
     // asserts the whole page names no `leaveTypeId={`. A flag named after the scope trips both, so the
@@ -291,6 +295,8 @@ describe('§B · which mount switches what off, and what was gated rather than d
     expect(mountProps).toContain('showBenefitSchemes={false}');
     const types = read(TYPES_PAGE);
     expect(types).not.toContain('showConfigHealth={false}');
+    // 16282297 — still true of the text, and it now means the leave type tab takes the DEFAULT, which is the table
+    // cards (see the first case). The types page belongs to the set-up flow's owner and is not edited by 16282297.
     expect(types).not.toContain('showBenefitSchemes={false}');
     // r279 (3fbf7a02) — UPDATED, NOT DELETED, and this case's subject is untouched: the Entitlement
     // tables tab suppresses both surfaces, the leave type tab suppresses neither. What changed is which

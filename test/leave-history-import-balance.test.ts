@@ -475,7 +475,7 @@ describe('a POOLED record spends the pool’s ledger, not its own', () => {
 
   beforeEach(async () => {
     elCode = `EL${randomUUID().slice(0, 4).toUpperCase()}`;
-    const created = await createLeaveType(adminCtx(b), { code: elCode, name: 'Emergency Leave', paid: true });
+    const created = await createLeaveType(adminCtx(b), { category: 'operational', code: elCode, name: 'Emergency Leave', paid: true });
     elId = created.id;
     await updateLeaveType(adminCtx(b), {
       id: elId,
@@ -668,7 +668,7 @@ describe('EXCLUSION 2 — unpaid days payroll deducts (core/payroll.ts unpaidDay
 
   beforeEach(async () => {
     uplCode = `UPL${randomUUID().slice(0, 4).toUpperCase()}`;
-    const created = await createLeaveType(adminCtx(b), { code: uplCode, name: 'Unpaid Leave', paid: false });
+    const created = await createLeaveType(adminCtx(b), { category: 'operational', code: uplCode, name: 'Unpaid Leave', paid: false });
     uplId = created.id;
     periodStart = `${P_MON.slice(0, 7)}-01`;
     periodEnd = addDays(periodStart, 30);

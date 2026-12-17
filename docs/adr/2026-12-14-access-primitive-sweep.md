@@ -191,6 +191,17 @@ over five runs), so the bound sat inside a shared runner's noise and failed once
 application's prepared reads force generic plans, so "forced generic meets the same bound as auto against the previous
 body" is the guarantee that matters in production. The generic/auto ratio is still logged.
 
+**Open item before Part 1.1's production rollout (integrator, 17 December 2026).**
+- In production, `access_effective_company`'s per-call cost grows with its dead-version backlog between autovacuum
+  passes. In this fixture, about 10,800 dead versions (908 live) gave about 1.2× the vacuumed cost: 22.4 against 18
+  shared buffers per call for the group administrator. A manual VACUUM (ANALYZE) gave 12.
+- Precomputed refreshes are its writers.
+- Before rollout, check in the read-only window the table's autovacuum and fillfactor settings, and the churn its
+  refreshes produce. Nothing is changed now.
+- The 9170 test's per-call bound now vacuums the six tables its reads touch before measuring. It logs the churned
+  reading first, as information, not a gate. Combined CI runs had reached the bound of 32 on a dead-version backlog
+  left by earlier files.
+
 ### Amendment, 16 December 2026: Part 1.2's memo is keyed on the organisation source epoch (migration 9660, first allocated 9620)
 
 Part 1 item 2 keyed the administration-scope memo on "the access-write generation". A source check before building
@@ -385,6 +396,216 @@ executor is rebuilt per call, as under RLS):
 The first form bounded the served total at 0.6 times. That bound fitted the whole-subtree memo, which built every
 answer in one read. With an answer cache the total depends on how often the workload repeats a pair, so each kind of
 call is bounded by what it does instead. Staging measurements per tenant follow the release.
+
+### Amendment, 17 December 2026: the step's mode installs the bodies (migration 10010)
+
+**Why.** On staging (window 2, 16 December 2026, alternating rounds, best of twelve, as the owner role), 9660's bodies
+cost more than the previous ones on the employment read rule's two administration checks, both with the step off and
+served. The reasons, found locally under the same roles (owner without superuser or BYPASSRLS, forced RLS):
+
+- The one-call invokers add a PL/pgSQL call per row. For a group-wide grant that is about 10% on a check that never
+  reaches the tree.
+- The serving row and the epoch are read through `app.acting_as_owner()`, a SQL function with a setting. It is never
+  inlined, so it runs per row (about 17 µs locally). The CI and local superuser runs skipped RLS, so they did not show it.
+
+Local superuser measurements were the wrong basis, and the 9660 bounds held there.
+
+**Decision (integrator option (a), 17 December 2026).** Keep staging at `shadow` and fix the cost at its source:
+
+- **Off (`legacy`, `shadow`).** `app.is_admin_for` and `app.can_admin_payroll_for` are their previous bodies, byte for
+  byte. `app.has_role_for` is its `_fast` source with the previous walk.
+- **Served (`precomputed`).** Each function's `_fast` source with `app.admin_scope_descendant` in place of the walk. For
+  the two invokers that is the previous SQL text with one function renamed, so the planner sees the same body.
+- **How the switch works.** The mode triggers call the owner-only `app.admin_scope_install_bodies(boolean)`, in the
+  transaction that sets the mode. A rollback leaves the bodies as they were. The function installs only the reviewed
+  `_fast` sources (md5-checked) and refuses otherwise. Attributes, owner and grants are checked to be unchanged.
+- **Policies.** The owner policies of `admin_scope_serving` and `company_organisation_source_epoch` state
+  `app.acting_as_owner()`'s predicate as a plain qual.
+- **Dropped.** 9660's two PL/pgSQL workers.
+- **Correctness unchanged.** The memo stays per transaction, with the same invalidation. The 9660 tests still pass
+  with the step switched by DDL: the equivalence corpus, same-transaction writes, savepoints, two connections at READ
+  COMMITTED, and the comparison.
+
+**Bounds** (`test/access-admin-scope-restricted-cost.test.ts`, `COST_RESTRICTED_10010`; integrator's conditions and
+rulings, 17 December 2026; no tolerance fitted to the figures). Measured as staging runs them:
+
+- the restricted owner and forced RLS, and the application role;
+- 1,000 employments over 70 companies;
+- `count(*) FILTER (WHERE is_admin_for(x) OR can_admin_payroll_for(x))`, the read rule's form;
+- 13 alternating rounds, first dropped, minimum kept.
+
+The group administrator's statement asks about every row ten times (about 30 ms). Over the rows once it costs about
+3 ms, and identical bodies then measured up to 1.039 from timer noise.
+
+| Bound | Group administrator | Company administrator (two leaf companies) |
+|---|---|---|
+| Off: at most 1.03 times the previous body | 0.997 | 1.002 |
+| Served: less than the previous body (group: at most 1.03, below) | 1.010 | 0.405 (second statement 0.381) |
+| Served, later calls through a re-planned caller: less than the previous body | 0.997 (logged) | 0.525 |
+| Negative control: 9660's bodies, off, more than 1.03 | 1.117 | 1.108 |
+| Negative control: 9660's bodies, served, at least 1 | 1.114 | 1.127 |
+
+Per descendant pair, served and warm, compared with the previous walk: 13.0 µs against 36.9 µs.
+
+- **Group administrator, served: at most 1.03 times** (ruling 1). The grant never reaches the tree, so served runs the
+  previous body's plan and there is no walk to save. A strict win is impossible, so the bound is the step-off
+  no-regression bound. Staging's served figure for this persona must also come in at or below 1.03 before any
+  `precomputed` window.
+- **The memo skips the walk, asserted directly** (ruling 2). Served, the company administrator's second statement
+  scans none of the walk's relations (`company`, `company_organisation_mapping`, `company_organisation_run`; sequential
+  plus index scans in `pg_stat_xact_user_tables`): 0. The first statement does: 754. A memo that keeps nothing scans
+  on the second statement too: 21,420.
+- **The 9660 later-calls bound of 0.6 times is replaced.** That bound applied through a caller that re-plans per call.
+  It was a timing proxy for "a memo hit skips the walk", now asserted by the scan count above. The later calls keep a
+  strict no-regression timing bound: less than the previous body, there and in the 9660 test.
+  - 9660's PL/pgSQL worker met 0.6 times there (about 0.33), but cost about 10% on the read rule, which is what
+    screens pay.
+  - The served body is the previous SQL text, planned again per call there like the previous body: 0.51–0.60 in
+    the 9660 test.
+  - No served shape is chosen for that path at the read rule's expense.
+- **Staging.** Staging stays at `shadow` until these are measured again there, with the user's go for each step.
+- **Deterministic where timing compared identical work** (ruling of 17 December 2026: diagnose, don't rerun; make
+  the measurement deterministic where its shape is the problem; never widen a bound).
+  - Diagnosis. One focused run measured the 9660 test's employee persona served at 2.24 ms against a bound of
+    2.05 ms. The employee's grants never reach the tree, so the served body runs the previous text with one call
+    renamed in a branch it never reaches. Counted on Actions, its whole path is 280 calls of the invoker: no served
+    path, no walk, no serve-decision read.
+  - Distribution on Actions, 30 iterations of best-of-5, rotated in one job (run 49859463509), in ms per 280 calls:
+    - previous body: median 1.504 (1.475–1.555);
+    - served: 1.519 (1.481–1.582);
+    - the identical served text under another route: 1.515 (1.493–1.667).
+    None was over the bound. The miss was the runner.
+  - The same runs showed the 9660 test's step-off timing between byte-identical bodies anywhere from 0.81 to 1.41
+    times, and the 9660 negative control's company step-off ratio 1.06 and then 0.98.
+  - So:
+    - **Step off.** The 9660 test asserts the body that ran is the previous body, byte for byte, with the same
+      attributes. The restricted test asserts that its counted call path (served-path entries, policy-function
+      calls, serve-decision reads) equals the previous bodies'.
+    - **Group administrator and employee, served.** The 9660 test asserts the counted path is only the invoker.
+    - **Negative control.** Counted: 9660's bodies make one PL/pgSQL worker call per row (1,000 of 1,000) and
+      enter the served path with a serve-decision read for every pair even with the step off. Served, they call the
+      policy function once per serve-decision read (7,804 locally); 10010 calls it 0 times.
+    - Timing figures are still logged. The timing bounds that measure a real difference stay: the step-off 1.03
+      and the served bounds here, and the 9660 test's served first, later and total bounds for scoped personas.
+- **5,000-company first calls, root grant.** One focused run measured 1.157 against the 1.15 bound (run 49865965835,
+  kept failed).
+  - Diagnosis. 30 rotated iterations of best-of-5 in one job (run 49870000374) measured 0.884–0.941 for 10010's
+    served shape and 0.891–0.945 for 9660's, with identical call paths.
+  - The 9660 test had measured previous-then-served in the same order every round. On unchanged code that gave
+    0.97–1.16 on Actions and 0.90–1.05 locally.
+  - Now the two alternate which runs first; locally 0.898. The bound is unchanged.
+  - The path is counted:
+    - served enters the served path exactly where the previous body walks;
+    - it reads the serve decision and the epoch once each per entry;
+    - its walk scans no more company and mapping rows than the previous body's (locally 5,976 against 6,966).
+  - The 70-company variants are rotated per round too.
+- **Owner policies.** `test/access-admin-scope-owner-policy.test.ts` checks the plain qual against the function form.
+  - Under both forms the decisions are the same and as expected: `ai_hr_owner`, `ai_hr_app`, a role with no grants,
+    a member of the owner role, a member without inheritance, and a definer owned by the owner, in USING and WITH
+    CHECK.
+  - It fails if 0312's `app.acting_as_owner()` body stops producing the stored qual. A drifted body is the negative
+    control.
+  - A security review of 10010 (installer, mode triggers, body switch, policies) found no exploitable issue.
+
+**The epoch moves once per writing statement (10010, integrator decision of 17 December 2026).**
+- **Why.** A per-row bump left one epoch row version per row written. A 5,000-row statement left about 5,000 versions,
+  and the writing transaction cannot prune them. The served path's per-call reads (the serve decision and the
+  epoch row by key) then cost 33–36 shared buffers instead of 2–4. That churn caused the 5,000-company timing
+  misses.
+- **Why not once per transaction.** The revision is also the Group structure runs' freshness stamp: the preparer
+  copies it into `source_epoch`, and `app.company_org_run_fresh` compares the two. A run prepared between two writes
+  of one transaction would then read fresh.
+- **Why per statement keeps the meaning.** Row AFTER triggers already fire at statement end, so the revision only
+  ever moved at statement boundaries.
+- **Change.** The eleven row triggers (nine source tables, `app_external_identity` and `company_organisation_mapping`)
+  are replaced. Each table gets three statement triggers, one per event, `aa_<stem>_epoch_<event>`, over transition
+  tables, with the same filters as before:
+  - an identity bumps its user's tenant, and only when that user has one;
+  - mapping rows bump unless their run exists and is not published.
+  Tenants are bumped `ORDER BY` tenant. The `aa_` prefix makes them fire first among their table's AFTER STATEMENT
+  triggers, before 9660's `admin_scope_tree_write_end` re-enables serving. A migration check refuses any other
+  trigger that would sort ahead of them.
+  - The run triggers, the company tenant move and TRUNCATE stay as they were: one row at a time, or every tenant.
+  - The serving-trust upsert now rewrites its row only when the copy changes.
+  - `company_organisation_source_epoch` and `admin_scope_serving` take fillfactor 50 and prompt autovacuum (scale
+    factor 0, threshold 50).
+- **Proofs.**
+  - `test/access-admin-scope-epoch-statement.test.ts`:
+    - **Parity.** For each of the eleven tables, every INSERT, UPDATE and DELETE shape runs over rows of both
+      tenants, and over rows the old trigger ignored: an identity of no user, mapping rows of a run being prepared,
+      and statements that change no row. The same statements run under the previous row function (reinstalled from
+      2126 and 9660's text) and under the statement triggers. The same tenants move, each once per statement.
+    - **Order.** Two connections insert one row per tenant in opposite orders, with a test-only per-row sleep. The
+      statement bump never deadlocks. The previous row trigger deadlocks every time (negative control).
+    - **Churn.** One 5,000-row statement: 1 epoch-row update and a revision move of 1. Per-call reads afterwards:
+      serve 4 and epoch 2 buffers, within the bound of 6. The previous trigger gives 5,000 updates and 35/33
+      buffers, which fails both.
+    - Plus the serving no-op and the storage parameters.
+  - `test/group-structure-restore-bdaae643-db.test.ts`: write → prepare run R → write → commit leaves R stale through
+    the real `app.company_org_run_fresh`. Write → prepare → commit leaves it fresh. Both are checked for the
+    installed preparer and for the 2126 and 5010 texts.
+  - The existing correctness tests are unchanged: same transaction, savepoint rollback, two-connection READ
+    COMMITTED, BU confirm (still +2), publish, compare and equivalence, and the replay.
+- **Writers that issue one statement per row inside one transaction.** The statement bump does not merge their
+  statements, so each still leaves one version per statement. Measured: a synchronous employee import leaves 4
+  versions per hire (1, 10 and 100 rows gave 4, 40 and 400).
+  - **Employee import.**
+    - Worker per-row path: `applyStepTx`, up to 64 steps or 100 ms per chunk transaction, up to about 256.
+    - Group path: one classification statement per employment, up to 64.
+    - Synchronous whole-file import (`commitEmployeeImport`, used by chat import; the only cap is 900 KB of text):
+      4 per row, so thousands for a large file.
+  - **Group structure.**
+    - Publication job: 25 employees per chunk, about 3–5 statements each.
+    - Unused in-request `processCompanyOrganisationRun`, with 2126's `finish_company_organisation_publication` loop:
+      every changed employee in one transaction.
+    - `app.decide_company_business_unit`: one mapping insert per company, tens.
+  - **Bulk jobs.**
+    - Section import: up to 32 people per group, several statements each.
+    - Schedule Group bulk job: 32 per chunk, including rolled-back check steps.
+    - Movement import and its revert: 4 per chunk.
+  - **Labels.**
+    - System label import and the Settings bulk label save: per-label inserts, plus the per-row
+      `seed_label_company_criteria` trigger.
+    - `setLabelCriteriaBatch`: 2–3 per label.
+  - **Small loops:** leave half-day companies and per-role grant changes.
+  These counts are the same as under the per-row trigger (single-row statements). 10010 fixes set-based statements
+  and does not make these worse.
+  - **What that means for serving.** With the step at `precomputed`, every served administration check in a tenant
+    walks that tenant's epoch version chain. A synchronous import of thousands of hires, or a worker chunk of about
+    256, therefore degrades that tenant's served checks until the chain is pruned or vacuumed.
+  - **Hard precondition (integrator decision, 17 December 2026, option (a)).** `precomputed` on production is blocked
+    until these writers stop producing hundreds of versions per transaction: the synchronous and chat imports, the
+    worker chunk, and `processCompanyOrganisationRun` if it is ever used. The rewrite of those writers is separate
+    work, not part of 10010. `precomputed` on staging is allowed for the re-measure. `deploy/DEPLOY.md` records the
+    same precondition next to the rollback.
+  - **Recorded limit: 7 pairs per memo setting (integrator, 17 December 2026; not a blocker).** The memo holds at most 7
+    pairs in each setting named by a company id's first two hex digits. An administrator whose checked companies put
+    four or more in one setting (two pairs each) walks the pairs past the seventh on every statement, at the previous
+    body's cost and never more (asserted every run in `test/access-admin-scope-restricted-cost.test.ts` on five
+    companies with chosen ids sharing one prefix; focused run 49976528766 hit it by chance on the fixture's random ids).
+    Staging's shared fictional tenant has about 76 companies, so expect it there occasionally: the staging re-measure
+    reports, for each measured administrator, how many settings are over the cap.
+  - **Sizing measurement, reported, not gated** (`test/access-admin-scope-import-churn.test.ts`). Served per-call
+    buffers in a tenant are read in three places: from another connection every 5 seconds while the import's
+    transaction is open, right after a committed 1,000-hire synchronous import before any vacuum, and again after a
+    manual VACUUM.
+    - Local figures (serve decision / epoch row, in buffers): the import took 96 s and left 4,000 versions.
+      - Clean: 2/1.
+      - While the import was open: up to 28/27.
+      - Right after commit: 3/2. The first read after commit prunes the page's HOT chain.
+      - After VACUUM: 3/2.
+    - The degradation is therefore confined to the writing transaction's lifetime. For that whole time, every
+      served check in the tenant pays it.
+- **Security review of the new trigger functions.**
+  - All three are SECURITY DEFINER, owned like the tables, with `search_path=pg_catalog,public,pg_temp`. They are
+    revoked from PUBLIC and the application, and pinned by the epoch test.
+  - They take no argument and build no dynamic SQL. They read only their own statement's transition tables, which
+    exist only inside the trigger, plus `app_user` or `company_organisation_run` by key.
+  - They write only `company_organisation_source_epoch`.
+  - A writer cannot use them to read rows it cannot see. It can only move the epoch of tenants whose rows its own
+    statement wrote, as before.
+  - Definer rights are kept because the writer may not have rights on the epoch table, which is owner only.
+  - No exploitable issue was found.
 
 ### Recorded case for Part 1.4, 15 December 2026: Person writes and `can_see_employment`
 

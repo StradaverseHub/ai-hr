@@ -90,6 +90,7 @@ import {
   earnedCycleStart,
   isEarnedMethod,
   YEARLY_ACCRUAL_METHOD,
+  YEARLY_END_ACCRUAL_METHOD,
   // r299 (3de1453a) — Earned Accrual covers Annual Leave only, so an earned method on any other type is
   // STRANDED; the breakdown's status says so, decided here with the engine's own predicate.
   isEarnedAccrualType,
@@ -144,6 +145,7 @@ import { stagedHomeReads } from './calendar-window-inputs';
 // r303 (31492f74) — the per-line working HR's Leave Summary sentences are rendered from. Type only: the
 // renderer is a pure client-safe module and this read builds its input from the locals behind each figure.
 import type { LeaveSummaryDerivation } from '../lib/leave-summary-explain';
+import type { LeaveCategory } from '../lib/leave-category';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
 // server read and the two presentation layers that show it share ONE definition (lib/entitlement-status.ts).
 import {
@@ -2107,6 +2109,18 @@ export function listLeaveTypes(
       .sort((a, b) => a.name.localeCompare(b.name, opts.locale));
   };
   return outerTx?run(outerTx):withTenant(ctx,run);
+}
+
+/**
+ * Leave type categories (030d6d8d) — each leave type's category, archived types included, for the Leave types panel
+ * (app/admin/leave-config/types/page.tsx) and nothing else. One statement for the tenant (row security scopes it).
+ *
+ * NOT a column of listLeaveTypes, on purpose: that projection feeds employee screens, the mobile app, the AI context
+ * and imports, and the category only groups this one admin panel. No entitlement, eligibility, approval, application,
+ * payroll or report reader may read it (test/leave-category-readers.test.ts).
+ */
+export function listLeaveTypeCategories(ctx: SessionContext): Promise<{ id: string; category: LeaveCategory }[]> {
+  return withTenant(ctx, async (tx) => tx.select({ id: leaveType.id, category: leaveType.category }).from(leaveType));
 }
 
 /**
@@ -5750,11 +5764,23 @@ export async function leaveEntitlementBreakdownTx(
             !(
               isEarnedMethod(policy.method) &&
               // 2e1666ba: Yearly Accrual declines the a2c first-year grant in both engines, so its join-year
-              // rule is single and is named below.
+              // rule is single and is named below. Yearly Accrual on the last day of the year (rev 4) credits
+              // the a2c part-year on 31 December, so the "up front" sentence would be wrong for it: none is named.
               policy.method !== YEARLY_ACCRUAL_METHOD &&
               hireYearGrantShape({ typeCode: type.code, yearCycleOverride: override, hiredOn: emp.hiredOn }) === 'a2c_up_front'
             )
-              ? isEarnedMethod(policy.method)
+              ? policy.method === YEARLY_END_ACCRUAL_METHOD
+                ? {
+                    // 2e1666ba rev 4 — the joiner's share is the up-front path's (`earnedToDateFor`), credited on the
+                    // year's last day; an anniversary cycle opens in the hire month, so its first year is whole.
+                    hiredOn: emp.hiredOn,
+                    rule:
+                      effectiveCycle === 'anniversary'
+                        ? 'full'
+                        : hireYearGrantShape({ typeCode: type.code, yearCycleOverride: override, hiredOn: emp.hiredOn }),
+                    earnedFrom: null,
+                  }
+                : isEarnedMethod(policy.method)
                 ? {
                     hiredOn: emp.hiredOn,
                     rule: 'earned_from',

@@ -296,3 +296,52 @@ describe('bdaae643 revision 2: the parent company setting',()=>{
   expect(await parentOf()).toBe(b.companyId);
  },300_000);
 });
+
+describe('10010: the epoch moves after every writing statement, so a run prepared between two writes of one transaction reads stale',()=>{
+ // 10010 bumps the epoch once per writing statement instead of once per row. The revision is the Group structure runs'
+ // freshness stamp (the preparer copies it into source_epoch; app.company_org_run_fresh compares), so a write after the
+ // preparation in the same transaction must still end the run's freshness. Pinned for the installed preparer and for
+ // the 2126 and 5010 versions of it (reinstalled from their migration text for the test, then put back).
+ const preparerText=(file:string)=>{
+  const text=readFileSync(file,'utf8');
+  const at=text.search(/CREATE (OR REPLACE )?FUNCTION app\.prepare_company_organisation_run\(p_input jsonb\)/);
+  expect(at).toBeGreaterThan(-1);
+  // The body's dollar quote ($$ in 2126, $function$ in 5010's pg_get_functiondef text).
+  const open=/AS (\$[a-z_]*\$)/.exec(text.slice(at))!;
+  const end=text.indexOf(open[1]+';',at+open.index+open[0].length);
+  expect(end).toBeGreaterThan(at);
+  return text.slice(at,end+open[1].length+1).replace(/^CREATE (OR REPLACE )?FUNCTION/,'CREATE OR REPLACE FUNCTION');
+ };
+ const fresh=async(id:string)=>(await owner.withTenant(admin,tx=>tx.execute<{fresh:boolean}>(sql`select app.company_org_run_fresh(${id}::uuid) as fresh`)))[0].fresh;
+ const revision=async()=>Number((await owner.client<{r:string}[]>`select revision::text as r from company_organisation_source_epoch where tenant_id=${b.tenantId}::uuid`)[0]?.r??0);
+ for(const version of ['installed','2126','5010'] as const)it(`with the ${version} preparer`,async()=>{
+  await publish(admin,[{companyId:b.companyId,businessUnitId:unitA,parentCompanyId:null}],'2024-01-01');
+  const[{def:installed}]=await owner.client<{def:string}[]>`select pg_get_functiondef('app.prepare_company_organisation_run(jsonb)'::regprocedure) as def`;
+  if(version!=='installed')await owner.client.unsafe(preparerText(version==='2126'?'db/migrations/2126_company_organisation_tagging.sql':'db/migrations/5010_employee_import_staged_job.sql')).simple();
+  try{
+   await refreshOrganisationAdmission(admin);
+   const input=(effectiveOn:string)=>JSON.stringify({kind:'mapping',companyIds:[b.companyId],effectiveOn,changes:[{companyId:b.companyId,businessUnitId:unitB,parentCompanyId:null}]});
+   // One writing statement of a source table, as the administrator: a company row rewritten as it is.
+   const write=async(tx:Parameters<Parameters<typeof withTenant>[1]>[0])=>{
+    const rows=await tx.execute<{id:string}>(sql`update company set legal_name=legal_name where id=${b.companyId}::uuid returning id::text as id`);
+    expect(rows).toHaveLength(1);
+   };
+   const prepare=async(tx:Parameters<Parameters<typeof withTenant>[1]>[0],day:string)=>
+    (await tx.execute<{id:string}>(sql`select app.prepare_company_organisation_run(${input(day)}::jsonb)::text as id`))[0].id;
+   // Control: write, prepare, commit. The run is fresh: nothing changed after it was prepared.
+   const before=await revision();
+   const control=await withTenant(admin,async tx=>{await write(tx);return prepare(tx,'2090-01-01');});
+   expect(await revision()).toBeGreaterThan(before);
+   expect(await fresh(control)).toBe(true);
+   // Write, prepare, write, commit, in one transaction: the second write moves the revision after the run copied it.
+   const stamped=await revision();
+   const run=await withTenant(admin,async tx=>{await write(tx);const id=await prepare(tx,'2091-01-01');await write(tx);return id;});
+   expect(await revision()).toBeGreaterThanOrEqual(stamped+2);
+   const[{source}]=await owner.client<{source:string}[]>`select source_epoch::text as source from company_organisation_run where id=${run}::uuid`;
+   expect(Number(source)).toBe(stamped+1);
+   expect(await fresh(run)).toBe(false);
+  }finally{
+   await owner.client.unsafe(installed).simple();
+  }
+ },300_000);
+});

@@ -118,7 +118,7 @@ async function row(id: string) {
   return r;
 }
 async function newType(name: string) {
-  return (await createLeaveType(ctx(), { code: code(), name, paid: true })).id;
+  return (await createLeaveType(ctx(), { category: 'operational', code: code(), name, paid: true })).id;
 }
 
 beforeAll(migrateTestDb);
@@ -219,7 +219,7 @@ describe('3ac01b97 · saving every changed card on a tab together', () => {
 describe('3ac01b97 · one name per save', () => {
   it('a rename and another card in one save keep the new name; a carried copy never renames the type back', async () => {
     const c = code();
-    const { id } = await createLeaveType(ctx(), { code: c, name: 'Sabbatical (fictional)', paid: true });
+    const { id } = await createLeaveType(ctx(), { category: 'operational', code: c, name: 'Sabbatical (fictional)', paid: true });
     const identity = typeCard([
       ['id', id], ['identity', '1'], ['visual', '1'], ['code', c], ['icon', ''], ['color', ''],
       ['name', 'Career Break (fictional)'], ['paid', 'on'], ['description', ''],

@@ -144,6 +144,8 @@ const ALL_TABLES = [
   // leaked template would trip the (tenant, leave_type, lower(name)) partial-unique index in a later test
   // file, and a leaked archive row would be counted by the listing/CSV assertions.
   'entitlement_template', 'entitlement_eligibility_rule', 'entitlement_reset_archive',
+  // 16282297 (10040) — a named selection's members. Cascades from its rule, listed explicitly per the convention above.
+  'entitlement_eligibility_member',
   'tp1_relief', 'employee_tp3_draft',
   'employee_dependent',
   // 23ad620e — emergency-contact register: a leaked live 'primary' row would trip the partial unique

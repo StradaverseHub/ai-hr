@@ -619,7 +619,7 @@ describe('a real .xlsx round-trips through the encoder, the decoder and the impo
 // ── Types a leave type of a different code is not confused with ───────────────────────────────────
 describe('a second leave type does not bleed into the first', () => {
   it('two codes resolve to their own types', async () => {
-    const { id: mcId } = await createLeaveType(adminCtx(b), { code: 'MC', name: 'Medical Leave' });
+    const { id: mcId } = await createLeaveType(adminCtx(b), { category: 'statutory', code: 'MC', name: 'Medical Leave' });
     await commitLeaveHistoryImport(adminCtx(b), {
       records: recs([
         good({ leave_reference: `LV/${YEAR}/T1`, leave_code: 'ANNUAL' }),

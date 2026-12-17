@@ -1,14 +1,16 @@
 /**
- * 2e1666ba PART 1 — "LEAVE YEAR TYPE" IS NOW "LEAVE CYCLE", "NONE" IS NOW "FULL ENTITLEMENT (UPFRONT)", AND
- * EVERY OPTION IS DESCRIBED ON SCREEN. Rendered, under the shipping catalogues, in English and Malay.
+ * 2e1666ba — THE LEAVE CYCLE AND EARNING METHOD DROPDOWNS, RENDERED under the shipping catalogues, in English and Malay.
  *
- * What the reporter approved, word for word (plan, WHAT WE'LL CHANGE, Part 1):
- *   1. Leave Cycle — Company default: follow the company's leave cycle · Calendar Year: 1 January to
- *      31 December · Anniversary Year: from the employee's joining date to the day before the next joining
- *      anniversary · Anniversary to Calendar: from the employee's joining date to 31 December of the same year.
- *   2. "None" becomes "Full Entitlement (Upfront)", described as "The full entitlement is given at the start
- *      of the leave cycle." Monthly and Daily Accrual keep their names and get a one-line description each.
- *   3. Only the words change: the controls post exactly the values they posted before.
+ * Part 1 (rev 1) renamed "Leave Year Type" to Leave Cycle and described every option on screen. Revision 4 (the plan on
+ * board item 2e1666ba, WHAT WE'LL CHANGE 1, 2 and 5) is what this file now pins:
+ *   1. Leave Cycle: Calendar Year, Anniversary Year, Anniversary to Calendar, Event / Lifetime Quota. No "Company
+ *      default". A type with no cycle of its own shows the required, unselected "Choose a leave cycle" and cannot be
+ *      saved blank.
+ *   2. Earning Method: Monthly, Daily and Yearly Accrual. Full Entitlement (Upfront) is Yearly Accrual credited on the
+ *      1st day of the year, and a type stored on it re-posts exactly what it stores.
+ *   5. Every option's description is inside the dropdown, under its name; the chosen one's description is under the
+ *      closed field; the grey description boxes are gone.
+ * The Credit on choice is test/2e1666ba-credit-on.dom.test.tsx; the shared control is test/described-select.dom.test.tsx.
  *
  * The catalogues are rendered through next-intl with onError collected, so a missing key or a broken
  * placeholder fails here rather than painting MISSING_MESSAGE in a browser nobody opened.
@@ -131,7 +133,7 @@ function EarningMount({ rules }: { rules: LeaveTypeRules }) {
         leaveTypeName: 'Annual Leave',
         annualSwitch: 'on',
         otherAnnualLeaveTypeNames: [],
-        earnedMethods: ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly'],
+        earnedMethods: ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly', 'earned_yearly_end'],
       }}
     />
   );
@@ -147,140 +149,158 @@ function mountEarning(loc: Locale, rules: LeaveTypeRules) {
   return { view, errors };
 }
 
-const cycleSelect = (loc: Locale) => screen.getByRole('combobox', { name: sub(loc).yearTypeLabel }) as HTMLSelectElement;
-const optionTexts = (select: HTMLSelectElement) => [...select.options].map((o) => [o.value, o.textContent]);
-const guideEntries = (el: HTMLElement) =>
-  [...el.querySelectorAll('[data-option]')].map((row) => [
-    row.getAttribute('data-option'),
-    row.querySelector('dt')?.textContent,
-    row.querySelector('dd')?.textContent,
-  ]);
+type User = ReturnType<typeof userEvent.setup>;
+const fieldNamed = (name: string) => screen.getByRole('combobox', { name });
+/** The open list's rows as [value, label, description, disabled]; the list is closed again afterwards. */
+const listOf = async (user: User, field: HTMLElement) => {
+  await user.click(field);
+  const rows = within(screen.getByRole('listbox'))
+    .getAllByRole('option')
+    .map((o) => [
+      o.getAttribute('data-value'),
+      o.querySelector('[data-option-label]')?.textContent ?? null,
+      o.querySelector('[data-option-description]')?.textContent ?? null,
+      o.getAttribute('aria-disabled') === 'true',
+    ]);
+  await user.keyboard('{Escape}');
+  return rows;
+};
+const choose = async (user: User, field: HTMLElement, value: string) => {
+  await user.click(field);
+  await user.click(screen.getByRole('listbox').querySelector(`[data-value="${value}"]`) as HTMLElement);
+};
+/** The description shown under the closed field (the chosen option's). */
+const chosenHelp = (testId: string) => screen.getByTestId(testId).querySelector('[data-described-select-help]')?.textContent ?? null;
 const posted = (form: HTMLFormElement) => [...new FormData(form).entries()].map(([k, v]) => `${k}=${String(v)}`);
 
-describe('Part 1 · Leave Cycle — renamed, every option described, stored values unchanged', () => {
-  it('English: the plan’s own names and descriptions', () => {
-    const { errors } = mountTabs('en', typeData());
+describe('Leave Cycle — four cycles, each described in the list, no Company default', () => {
+  it('English: the plan’s own names and descriptions, the Event row greyed on a refused type with no reason', async () => {
+    const user = userEvent.setup();
+    const { view, errors } = mountTabs('en', typeData({ yearCycleOverride: 'c2c', eventCycleRefused: true }));
     expect(screen.getByText('Leave Cycle')).toBeInTheDocument();
     expect(screen.queryByText('Leave Year Type')).toBeNull();
-    const select = cycleSelect('en');
-    expect(select.getAttribute('name')).toBe('yearCycleValue');
+    const field = fieldNamed(sub('en').yearTypeLabel);
+    expect(field).toHaveTextContent('Calendar Year');
+    expect(chosenHelp('leave-cycle-field')).toBe('1 January to 31 December.');
     // The option VALUES are the stored values, untouched; only the words beside them changed.
-    expect(optionTexts(select)).toEqual([
-      ['', 'Company default'],
-      ['a2a', 'Anniversary Year'],
-      ['a2c', 'Anniversary to Calendar'],
-      ['c2c', 'Calendar Year'],
-      // Part 3 — the fifth value, disabled on this Annual Leave type (pinned in 2e1666ba-event-quota.dom.test.tsx).
-      ['event', 'Event / Lifetime Quota'],
-    ]);
-    expect(guideEntries(screen.getByTestId('leave-cycle-options'))).toEqual([
-      ['', 'Company default', "Follow the company's leave cycle."],
-      ['c2c', 'Calendar Year', '1 January to 31 December.'],
-      ['a2a', 'Anniversary Year', "From the employee's joining date to the day before the next joining anniversary."],
-      ['a2c', 'Anniversary to Calendar', "From the employee's joining date to 31 December of the same year."],
+    expect(await listOf(user, field)).toEqual([
+      ['c2c', 'Calendar Year', '1 January to 31 December.', false],
+      ['a2a', 'Anniversary Year', "From the employee's joining date to the day before the next joining anniversary.", false],
+      ['a2c', 'Anniversary to Calendar', "From the employee's joining date to 31 December of the same year.", false],
       [
         'event',
         'Event / Lifetime Quota',
-        "No leave year. Days are given per event (a marriage, a bereavement): up to the days per event, and optionally up to a number of events and a number of days over the employee's service. The employee enters the event date when applying. Not available for Annual, Maternity or Paternity leave, whose statutory rules decide their days.",
+        "No leave year. Days are given per event (a marriage, a bereavement): up to the days per event, and optionally up to a number of events and a number of days over the employee's service. The employee enters the event date when applying.",
+        true,
       ],
     ]);
+    // No "Company default" anywhere, and the grey description box is gone.
+    expect(view.container.textContent).not.toContain('Company default');
+    expect(screen.queryByTestId('leave-cycle-options')).toBeNull();
     expect(errors).toEqual([]);
   });
 
-  it('Malay: the same five options, in Malay', () => {
-    const { errors } = mountTabs('ms', typeData());
+  it('Malay: the same four options, in Malay, none missing', async () => {
+    const user = userEvent.setup();
+    const { errors } = mountTabs('ms', typeData({ yearCycleOverride: 'a2a' }));
     const S = sub('ms');
     expect(screen.getByText('Kitaran Cuti')).toBeInTheDocument();
-    expect(optionTexts(cycleSelect('ms')).map(([v]) => v)).toEqual(['', 'a2a', 'a2c', 'c2c', 'event']);
-    expect(optionTexts(cycleSelect('ms')).map(([, t]) => t)).toEqual([
-      S.yearTypeCompanyDefault,
-      'Tahun Ulang Tahun',
-      'Ulang Tahun ke Kalendar',
-      'Tahun Kalendar',
-      'Kuota Peristiwa / Sepanjang Perkhidmatan',
+    const rows = await listOf(user, fieldNamed(S.yearTypeLabel));
+    expect(rows.map(([v, label, help]) => [v, label, help])).toEqual([
+      ['c2c', 'Tahun Kalendar', '1 Januari hingga 31 Disember.'],
+      ['a2a', 'Tahun Ulang Tahun', 'Dari tarikh pekerja menyertai hingga sehari sebelum ulang tahun penyertaan yang berikutnya.'],
+      ['a2c', 'Ulang Tahun ke Kalendar', 'Dari tarikh pekerja menyertai hingga 31 Disember tahun yang sama.'],
+      ['event', 'Kuota Peristiwa / Sepanjang Perkhidmatan', S.yearTypeEventOptionHelp],
     ]);
-    const guide = guideEntries(screen.getByTestId('leave-cycle-options'));
-    expect(guide.map(([k, , help]) => [k, help])).toEqual([
-      ['', S.yearTypeCompanyDefaultHelp],
-      ['c2c', '1 Januari hingga 31 Disember.'],
-      ['a2a', 'Dari tarikh pekerja menyertai hingga sehari sebelum ulang tahun penyertaan yang berikutnya.'],
-      ['a2c', 'Dari tarikh pekerja menyertai hingga 31 Disember tahun yang sama.'],
-      ['event', S.yearTypeEventHelp],
-    ]);
-    for (const [, name, help] of guide) {
-      expect(name).not.toMatch(/MISSING_MESSAGE|admin\.leave|\[\[/);
+    for (const [, label, help] of rows) {
+      expect(label).not.toMatch(/MISSING_MESSAGE|admin\.leave|\[\[/);
       expect(help).not.toMatch(/MISSING_MESSAGE|admin\.leave|\[\[/);
     }
     expect(errors).toEqual([]);
   });
 
-  it.each([null, 'a2a', 'a2c', 'c2c'])('a stored %s re-renders selected and posts the same value', (stored) => {
+  it('a type with no cycle of its own: the required "Choose a leave cycle", which cannot be saved blank', async () => {
+    const user = userEvent.setup();
+    mountTabs('en', typeData({ yearCycleOverride: null }));
+    const field = fieldNamed(sub('en').yearTypeLabel);
+    expect(field).toHaveTextContent('Choose a leave cycle');
+    expect(field).toHaveAttribute('aria-required', 'true');
+    expect(chosenHelp('leave-cycle-field')).toBeNull();
+    const form = field.closest('form') as HTMLFormElement;
+    // The browser refuses the form: the required proxy is empty. Nothing in the list posts a blank.
+    expect(form.checkValidity()).toBe(false);
+    expect((await listOf(user, field)).map(([v]) => v)).toEqual(['c2c', 'a2a', 'a2c', 'event']);
+    await choose(user, field, 'c2c');
+    expect(form.checkValidity()).toBe(true);
+    expect(posted(form)).toEqual(expect.arrayContaining(['yearCycle=1', 'yearCycleValue=c2c']));
+    expect(field).toHaveTextContent('Calendar Year');
+  });
+
+  it.each(['a2a', 'a2c', 'c2c', 'event'])('a stored %s re-renders chosen and posts the same value', (stored) => {
     mountTabs('en', typeData({ yearCycleOverride: stored }));
-    const select = cycleSelect('en');
-    expect(select.value).toBe(stored ?? '');
-    expect(posted(select.form!)).toEqual(expect.arrayContaining(['yearCycle=1', `yearCycleValue=${stored ?? ''}`]));
+    const form = fieldNamed(sub('en').yearTypeLabel).closest('form') as HTMLFormElement;
+    // The required choice is met (an event type's own quota numbers are its own fields, pinned in the event file).
+    const proxy = screen.getByTestId('leave-cycle-field').querySelector('[data-described-select-required]') as HTMLInputElement;
+    expect(proxy.validity.valid).toBe(true);
+    expect(posted(form)).toEqual(expect.arrayContaining(['yearCycle=1', `yearCycleValue=${stored}`]));
   });
 });
 
-describe('Part 1 · Earning Method — None is Full Entitlement (Upfront), each choice described', () => {
-  it('English: names, descriptions, and the stored value None always stored', async () => {
+describe('Earning Method — Monthly, Daily and Yearly Accrual, each described in the list', () => {
+  it('English: Upfront shows as Yearly Accrual, 1st day of the year, and re-posts what it stores', async () => {
     const user = userEvent.setup();
     const { view, errors } = mountEarning('en', { accrualMethod: 'grant_on_hire_prorated' });
-    const select = screen.getByRole('combobox', { name: sub('en').earningMethodLabel }) as HTMLSelectElement;
-    expect(optionTexts(select)).toEqual([
-      ['none', 'Full Entitlement (Upfront)'],
-      ['monthly', 'Monthly Accrual'],
-      ['daily', 'Daily Accrual'],
-      // Part 2.
-      ['yearly', 'Yearly Accrual'],
-    ]);
-    const guide = screen.getByTestId('earning-method-options');
-    expect(guideEntries(guide)).toEqual([
-      ['none', 'Full Entitlement (Upfront)', 'The full entitlement is given at the start of the leave cycle.'],
-      ['monthly', 'Monthly Accrual', 'One twelfth of the entitlement is earned each month, on the credit day you choose.'],
+    const field = fieldNamed(sub('en').earningMethodLabel);
+    expect(field).toHaveTextContent('Yearly Accrual');
+    expect(chosenHelp('earning-method-field')).toBe(sub('en').earningYearlyHelp);
+    expect(fieldNamed(sub('en').creditOn)).toHaveTextContent('1st day of the year');
+    expect(await listOf(user, field)).toEqual([
+      ['monthly', 'Monthly Accrual', 'One twelfth of the entitlement is earned each month, credited on the 1st or the last day of the month.', false],
       [
         'daily',
         'Daily Accrual',
         'Earned day by day: entitlement × days completed ÷ days in the leave year. 16 days after 180 days = 7.89 days.',
+        false,
       ],
-      [
-        'yearly',
-        'Yearly Accrual',
-        "The year's entitlement is credited after each full year of service, on the joining anniversary.",
-      ],
+      ['yearly', 'Yearly Accrual', "The year's entitlement is credited once a year, on the 1st or the last day of the leave year.", false],
     ]);
-    // The option the form holds is the one marked.
-    expect(within(guide).getByText('Full Entitlement (Upfront)').closest('[data-option]')).toHaveAttribute('data-selected', 'true');
-    // The renamed option stores exactly what None always stored.
+    // No Full Entitlement (Upfront) option, and the grey description box is gone.
+    expect(view.container.textContent).not.toContain('Full Entitlement (Upfront)');
+    expect(screen.queryByTestId('earning-method-options')).toBeNull();
     const form = view.container.querySelector('form') as HTMLFormElement;
     expect(posted(form)).toContain('method=grant_on_hire_prorated');
-    await user.selectOptions(select, 'daily');
+    await choose(user, field, 'daily');
     expect(posted(form)).toContain('method=earned_daily');
-    expect(within(guide).getByText('Daily Accrual').closest('[data-option]')).toHaveAttribute('data-selected', 'true');
-    // Part 2 — Yearly Accrual stores 'earned_yearly'.
-    await user.selectOptions(select, 'yearly');
-    expect(posted(form)).toContain('method=earned_yearly');
+    expect(screen.queryByRole('combobox', { name: sub('en').creditOn })).toBeNull();
+    // Back to Yearly: the 1st day of the year stores what this type stored, exactly.
+    await choose(user, field, 'yearly');
+    expect(posted(form)).toContain('method=grant_on_hire_prorated');
     expect(errors).toEqual([]);
   });
 
-  it('Malay: names and descriptions in Malay, none missing', () => {
+  it.each([
+    ['none', 'none'],
+    [null, ''],
+  ] as const)('a stored up-front %s re-posts verbatim (%s) as Yearly Accrual, 1st day', (stored, posts) => {
+    const { view } = mountEarning('en', { accrualMethod: stored });
+    expect(fieldNamed(sub('en').earningMethodLabel)).toHaveTextContent('Yearly Accrual');
+    expect(posted(view.container.querySelector('form') as HTMLFormElement)).toContain(`method=${posts}`);
+  });
+
+  it('Malay: names and descriptions in Malay, none missing', async () => {
+    const user = userEvent.setup();
     const { errors } = mountEarning('ms', { accrualMethod: 'earned_monthly', accrualDay: 1 });
-    const select = screen.getByRole('combobox', { name: sub('ms').earningMethodLabel }) as HTMLSelectElement;
-    expect(optionTexts(select)).toEqual([
-      ['none', 'Kelayakan Penuh (Diberi Awal)'],
-      ['monthly', 'Akruan Bulanan'],
-      ['daily', 'Akruan Harian'],
-      ['yearly', 'Akruan Tahunan'],
-    ]);
-    expect(guideEntries(screen.getByTestId('earning-method-options')).map(([k, , help]) => [k, help])).toEqual([
-      ['none', 'Kelayakan penuh diberikan pada permulaan kitaran cuti.'],
-      ['monthly', 'Satu perdua belas daripada kelayakan diperoleh setiap bulan, pada hari kredit yang anda pilih.'],
+    const rows = await listOf(user, fieldNamed(sub('ms').earningMethodLabel));
+    expect(rows.map(([v, label, help]) => [v, label, help])).toEqual([
+      ['monthly', 'Akruan Bulanan', 'Satu perdua belas daripada kelayakan diperoleh setiap bulan, dikreditkan pada hari pertama atau hari terakhir bulan.'],
       [
         'daily',
+        'Akruan Harian',
         'Diperoleh hari demi hari: kelayakan × hari yang telah dilalui ÷ bilangan hari dalam tahun cuti. 16 hari selepas 180 hari = 7.89 hari.',
       ],
-      ['yearly', 'Kelayakan setahun dikreditkan selepas setiap tahun perkhidmatan penuh, pada ulang tahun penyertaan.'],
+      ['yearly', 'Akruan Tahunan', 'Kelayakan setahun dikreditkan sekali setahun, pada hari pertama atau hari terakhir tahun cuti.'],
     ]);
+    expect(fieldNamed(sub('ms').creditOn)).toHaveTextContent('Hari pertama bulan');
     expect(errors).toEqual([]);
   });
 });

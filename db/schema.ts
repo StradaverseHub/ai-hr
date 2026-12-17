@@ -4,6 +4,7 @@ import type { InstructionDefinition, PublishedInstruction, ExecutionStatus } fro
 import {PERSONNEL_EMPLOYMENT_TYPES,PERSONNEL_PAY_MODES,PERSONNEL_PAYMENT_TERMS,PERSONNEL_EPF_CITIZENSHIPS} from '../lib/personnel-choice-vocabulary';
 import type { PendingPayInputKind } from '../lib/pay-component-contract';
 import type { EmployeeMasterSpec } from '../lib/employee-master-report';
+import type { LeaveCategory } from '../lib/leave-category';
 import type { AttendanceAdminAmendment, AttendanceDayKindOverride, ManualOtRows } from '../lib/attendance-day-adjustment';
 import type {AttendanceGroupPolicy,AttendancePolicyDayClass} from '../lib/attendance-group-policy';
 import type {AttendanceClockPolicy} from '../lib/attendance-clock-policy';
@@ -1799,6 +1800,18 @@ export const leaveType = pgTable('leave_type', {
    * the database (leave_type_role_check).
    */
   role: text('role').$type<LeaveTypeRoleValue>(),
+  /**
+   * 030d6d8d (migration 10030) — the category the Leave types panel groups this type under: statutory,
+   * operational, special_event or extended (lib/leave-category.ts). Set once, when the type is created from a
+   * category's "+ Add New Leave"; no app path changes it afterwards (docs/adr/2026-12-17-leave-type-category.md).
+   * PRESENTATION ONLY: no entitlement, eligibility, approval, application, payroll or report reader may branch on
+   * it (test/leave-category-readers.test.ts), and listLeaveTypes does not project it.
+   *
+   * NOT NULL with CHECK (leave_type_category_check). There is no column default: an insert that names no category
+   * is given the rule's answer for its role and name by the BEFORE INSERT trigger leave_type_category_fill. The
+   * `$defaultFn` below only makes Drizzle send DEFAULT for an insert that omits it, so the trigger decides.
+   */
+  category: text('category').$type<LeaveCategory>().notNull().$defaultFn(() => sql`default`),
   // Leave Entitlement Formula Management (feedback 79011509, migration 0241): HR-owned, per-leave-type
   // plain-language EXPLANATIONS for each leave-view component — keyed by the widened explanation key set
   // (core/leave-formula.ts LEAVE_EXPLANATION_KEYS: the seven legacy §7 "Entitlement Calculation Breakdown"
@@ -1833,8 +1846,10 @@ export const leaveType = pgTable('leave_type', {
   //
   //   accrualMethod — `accrual.method`. Open value set BY CONTRACT (no DB CHECK): isEarnedMethod()
   //     recognises 'earned_monthly' / 'earned_quarterly' / 'earned_daily' (bc36c768) / 'earned_yearly'
-  //     (2e1666ba, Yearly Accrual — added without a migration, which is what the open contract is for) and
-  //     reads everything else, absent included, as the lump-sum 'grant_on_hire_prorated' path.
+  //     (2e1666ba, Yearly Accrual — added without a migration, which is what the open contract is for) /
+  //     'earned_yearly_end' (2e1666ba rev 4, Yearly Accrual credited on the last day of the leave year, also
+  //     without a migration) and reads everything else, absent included, as the lump-sum
+  //     'grant_on_hire_prorated' path.
   //
   //     bc36c768 narrowed the CHOICES to three — None, Monthly Accrual, Daily Accrual — without narrowing
   //     the stored set. 'earned_quarterly' stays RECOGNISED by the engine and keeps its arithmetic branch:
@@ -2245,6 +2260,11 @@ export const entitlementEligibilityRule = pgTable(
      *  EMPTY object is a real, meaningful value — it means "everyone", exactly as it does for the Notice
      *  Board — and it is how a tenant expresses a single default table. */
     criteria: jsonb('criteria').notNull(),
+    /** 16282297 (migration 10040) — HOW this rule picks its employees. 'criteria' (the default, and every rule written
+     *  before 10040): `criteria` above. 'named': the employees in `entitlement_eligibility_member` for THIS VERSION,
+     *  intersected with `criteria`, which the service sets to `{ companyIds: <the members' companies> }` so 0409's
+     *  company-scoped WITH CHECK still governs who may write it. */
+    selectionMode: text('selection_mode').$type<'criteria' | 'named'>().notNull().default('criteria'),
     validFrom: date('valid_from').notNull(),
     validTo: date('valid_to'),
     createdAt: createdAt(),
@@ -2255,6 +2275,39 @@ export const entitlementEligibilityRule = pgTable(
       .where(sql`valid_to is null`),
     index('entitlement_eligibility_rule_template_idx').on(t.tenantId, t.templateLineageId),
     index('entitlement_eligibility_rule_window_idx').on(t.tenantId, t.validFrom, t.validTo),
+    // 10040 — the target of the member table's composite (rule_id, tenant_id) key.
+    uniqueIndex('entitlement_eligibility_rule_id_tenant_uq').on(t.id, t.tenantId),
+  ],
+);
+
+// entitlement_eligibility_member = the NAMED employees of one eligibility rule VERSION (16282297, migration 10040).
+//
+// One owner for "who is in a named selection": this table, keyed to the rule VERSION. An edit that supersedes the rule
+// inserts a successor with its own rows, so the closed version keeps the list it applied with. Read tenant-wide (the
+// accrual kernel resolves under non-admin sessions); written by administrators only. Both keys are composite with
+// tenant_id, so a row can never name another tenant's rule or employment.
+export const entitlementEligibilityMember = pgTable(
+  'entitlement_eligibility_member',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    ruleId: uuid('rule_id').notNull(),
+    employmentId: uuid('employment_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'entitlement_eligibility_member_rule_fk',
+      columns: [t.ruleId, t.tenantId],
+      foreignColumns: [entitlementEligibilityRule.id, entitlementEligibilityRule.tenantId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'entitlement_eligibility_member_employment_fk',
+      columns: [t.employmentId, t.tenantId],
+      foreignColumns: [employment.id, employment.tenantId],
+    }).onDelete('cascade'),
+    uniqueIndex('entitlement_eligibility_member_uq').on(t.ruleId, t.employmentId),
+    index('entitlement_eligibility_member_employment_idx').on(t.tenantId, t.employmentId),
   ],
 );
 

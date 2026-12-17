@@ -3,7 +3,7 @@ import { buildOrgEligibilityOptions } from '@/lib/leave-org-eligibility-options'
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
-import { listLeaveTypes, listCompanies } from '@/core/read';
+import { listLeaveTypes, listCompanies, listLeaveTypeCategories } from '@/core/read';
 import { readTypeSensitivity } from '@/core/ai-sensitivity';
 // r288 (686dc512) → r299 (3de1453a) — WHAT THE EARNED SWEEP IS ACTUALLY DECIDED ON, read from the engine that
 // decides it: the earned-method family, and the ONE predicate for "Earned Accrual applies to this type"
@@ -17,7 +17,9 @@ import { leaveFormulaTemplateFrom, type LeaveFormulaEntry } from '@/core/leave-f
 import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
 import { Card, ErrorBanner, Field, PageHeader, SectionHeader, btnPrimary, inputCls } from '@/components/ui';
-import { AddLeaveTypeCancel, LeaveTypeWorkspace } from '@/components/leave-type-workspace';
+import { LeaveTypeWorkspace } from '@/components/leave-type-workspace';
+import { AddLeaveTypeCancel, AddLeaveTypeCategoryField } from '@/components/leave-type-add-dialog';
+import { LEAVE_CATEGORIES, leaveCategoryFor } from '@/lib/leave-category';
 import {
   EntitlementTablesBlock,
   loadEntitlementTablesData,
@@ -31,6 +33,7 @@ import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
 import { LeaveTypeApprovalReadout, loadLeaveTypeApprovalReadout } from '../approval-readout';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from './leave-type-tabs';
+import { LeaveTypeSetup } from './setup/leave-type-setup';
 import { LeaveTypeApprovalRules, type ApprovalRulesEditorData, type LeaveRuleRowData } from './approval-rules-editor';
 import { LEAVE_APPROVAL_FALLBACK_CHAIN, leaveRuleCatalogue, leaveRuleEmployeeLabels, loadLeaveTypeRulesView } from '@/core/leave-approval-rules';
 import { listApprovalTemplates } from '@/core/leave-approval-template';
@@ -103,24 +106,38 @@ export default async function LeaveConfigTypesPage({
 }: {
   /** `editTemplate` / `editRule` are the embedded Entitlement Tables' edit state — the same two params
    *  the standalone screen uses, so the one shared block reads one contract on every mount. */
-  searchParams: Promise<{ error?: string; editTemplate?: string; editRule?: string }>;
+  searchParams: Promise<{ error?: string; editTemplate?: string; editRule?: string; setup?: string; step?: string; edit?: string }>;
 }) {
   const s = await requireAdmin();
-  const t = await getTranslations('admin.leave');
+  // 16282297 phase B — "+ Add New Leave" continues into the new type's three-step set-up, drawn here instead of the
+  // workspace while the address names it (`?setup=<id>&step=…`, lib/leave-type-setup.ts). Asked before the workspace's
+  // reads, so a set-up step costs only its own (setup/leave-type-setup.tsx).
+  const setupParams = await searchParams;
+  if (setupParams.setup) {
+    return (
+      <LeaveTypeSetup
+        s={s}
+        params={{ setup: setupParams.setup, step: setupParams.step, edit: setupParams.edit, error: setupParams.error }}
+      />
+    );
+  }
   const { error, editTemplate, editRule } = await searchParams;
+  const t = await getTranslations('admin.leave');
   const header = await leaveConfigPageHeader('leaveTypes');
 
   // 10b59703 — the job-grade list LEFT this read with Run earned accrual, whose scope selector was its
   // only consumer here; Generate Entitlement reads it for the dialog now (generate/page.tsx).
   // 50d9b809 — `sharedGroups` LEFT this destructure WITH the editor it fed (Leave Settings › Shared Leave
   // Groups reads its own catalogue now). Name and element left together, so no later slot shifts.
-  const [types, companies, profileOptionsAll] = await Promise.all([
+  const [types, companies, profileOptionsAll, typeCategories] = await Promise.all([
     listLeaveTypes(s, { includeArchived: true }),
     listCompanies(s),
     // The picker values for the eight org fields come from the SAME master list the profile Organisation
     // Assignment screen reads. b3170ce6: read every row (one query, as before) so the page can offer every
     // ACTIVE choice whatever its company scope, and still name a saved choice that was since switched off.
     listAllProfileOptions(s),
+    // 030d6d8d — each type's category, for the rail's groups only (one statement; listLeaveTypes stays without it).
+    listLeaveTypeCategories(s),
   ]);
   // AI-native S6b: every type's "Keep this type's name from the AI" mark, in one read for the whole list.
   const aiMarks = await readTypeSensitivity(s, types.map((lt) => ({ kind: 'leave_type' as const, id: lt.id })));
@@ -298,9 +315,16 @@ export default async function LeaveConfigTypesPage({
 
   // The rail's order is decided here, on the server, so the desktop list and the mobile dropdown (one
   // `items` prop) get one ordering: active types first, then archived, each A–Z case-insensitively.
+  // 030d6d8d — active types are grouped by category in the panel's order (lib/leave-category.ts), A–Z within each;
+  // archived types stay one A–Z list, because the rail shows them as one Archived group. The workspace keeps this
+  // order inside every group. A type created between the two reads, which the category read did not see, takes
+  // the rule's answer, as the database gave it.
+  const categoryById = new Map(typeCategories.map((row) => [row.id, row.category]));
+  const categoryOf = (lt: (typeof types)[number]) => categoryById.get(lt.id) ?? leaveCategoryFor(lt);
   const workspaceItems = [...types].sort(
     (a, b) =>
       Number(!!a.archivedAt) - Number(!!b.archivedAt) ||
+      (a.archivedAt ? 0 : LEAVE_CATEGORIES.indexOf(categoryOf(a)) - LEAVE_CATEGORIES.indexOf(categoryOf(b))) ||
       a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
   );
 
@@ -408,6 +432,7 @@ export default async function LeaveConfigTypesPage({
             name: lt.name,
             code: lt.code,
             archived: !!lt.archivedAt,
+            category: categoryOf(lt),
             color: lt.color ?? null,
             icon: lt.icon ?? null,
             // The r209 finding READ rather than recomputed, so the badge and the card are one derivation.
@@ -569,6 +594,8 @@ export default async function LeaveConfigTypesPage({
             /* The SAME create form and the SAME `createLeaveTypeAction` the old screen posts. Its
                redirect carries #type-<new id>, which this workspace reads to select the new type. */
             <form action={createLeaveTypeAction} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+              {/* 030d6d8d — the category of the "+ Add New Leave" button that opened the dialog, as a hidden field. */}
+              <AddLeaveTypeCategoryField />
               {/* A failed save redirects back with ?error= while the dialog is still open, so the
                   page-level banner would sit behind the modal — mirror it where the admin is looking. */}
               {error && (

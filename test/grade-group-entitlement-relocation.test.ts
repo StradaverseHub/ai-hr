@@ -211,12 +211,14 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
     // b3170ce6 (17 Dec 2026) — the third name is RENAMED, not moved: `profileOptionsActive` became
     // `profileOptionsAll` because the read no longer filters to active rows (the eligibility pickers offer every
     // active choice whatever its company scope, and still name a saved choice since switched off). Same slot, same
-    // element (`listAllProfileOptions(`), so the arity + position assertions are unchanged — they are the guard.
+    // element (`listAllProfileOptions(`). 030d6d8d — `typeCategories` JOINS this destructure, last, for the rail's
+    // category groups. The arity + position assertions are unchanged — they are the guard.
     const { names, calls } = destructuredAwaitAll(entitlementsCode, 'const [types,');
-    expect(names).toEqual(['types', 'companies', 'profileOptionsAll']);
+    expect(names).toEqual(['types', 'companies', 'profileOptionsAll', 'typeCategories']);
     expect(calls).toHaveLength(names.length);
     expect(calls[0]).toMatch(/^listLeaveTypes\(/);
     expect(calls[names.indexOf('profileOptionsAll')]).toMatch(/^listAllProfileOptions\(/);
+    expect(calls[names.indexOf('typeCategories')]).toMatch(/^listLeaveTypeCategories\(/);
     expect(entitlementsCode).not.toContain('listLeaveSharedGroups(');
     // …and the read did NOT stay behind on the screen the editor left: an unmounted card's data prep is a
     // query per render for a surface nobody sees (the e4238594 precedent this file cites twice).
