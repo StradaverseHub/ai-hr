@@ -64,7 +64,10 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // (semantic, corpus; its guide gap is closed by admin-users-roles-audit) beside Role / User Groups. Board 0364a272 (owner decision
 // 14 Dec 2026, "List like siblings"): +1 entry, page:/admin/settings/organisation-names (semantic, guide, corpus), beside the other
 // System Settings pages. Recounted from the merged gap list: 365/354/232/4/348.
-const CEILING={entries:365,semantic:354,guide:232,readiness:4,corpus:348} as const;
+// Board 773bab8f (Support Tickets, pending owner decision, "List like siblings" asked): +3 entries, page:/support/tickets,
+// page:/support/tickets/new and page:/support/desk (semantic, corpus; their guide gap is closed by support-tickets), beside
+// the other self-service pages. No AI reads, tools or corpus turns name support tickets in stage 1: 368/357/232/4/351.
+const CEILING={entries:368,semantic:357,guide:232,readiness:4,corpus:351} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){
