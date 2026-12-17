@@ -69,15 +69,15 @@ describe('Movement events template, one row per event (3d0e6c77)',()=>{
  });
 
  it('applies rows in Effective Date order whatever the file order; a back-dated row is refused without Remarks and inserted with them',async()=>{
-  await createMovementEvent(a,{employmentId:ac2,kind:'transfer',effectiveDate:day(-100),departmentId:b.deptB});
-  await createMovementEvent(a,{employmentId:ac3,kind:'transfer',effectiveDate:day(-100),departmentId:b.deptB});
+  // A Salary Adjustment needs Remarks in any case, so the back-dated rows are Transfers dated before a recorded raise.
+  for(const id of [ac2,ac3])await createMovementEvent(a,{employmentId:id,kind:'salaryAdjustment',effectiveDate:day(-100),basicSalary:3100,remarks:'Fictional raise'});
   const checked=await upload([
    // AC001: the later row comes first in the file.
    event('AC001',day(-30),'Transfer',{'Department':'Finance'}),
    event('AC001',day(-200),'Transfer',{'Department':'Operations'}),
-   // Both are dated before the transfer already recorded on day -100.
-   event('AC002',day(-200),'salaryAdjustment',{'Basic Salary':'3200'}),
-   event('AC003',day(-200),'salaryAdjustment',{'Basic Salary':'3200','Remarks':'Fictional back pay review'}),
+   // Both are dated before the raise already recorded on day -100.
+   event('AC002',day(-200),'Transfer',{'Department':'Operations'}),
+   event('AC003',day(-200),'Transfer',{'Department':'Operations','Remarks':'Fictional back-dated transfer'}),
   ]);
   expect(checked.preview.fileErrors).toEqual([]);
   expect(employeeOf(checked.preview,'AC001').fingerprint,JSON.stringify(errorsOf(checked.preview,'AC001'))).toBeTruthy();
@@ -90,10 +90,12 @@ describe('Movement events template, one row per event (3d0e6c77)',()=>{
   expect((await confirm(checked)).failed).toBe(0);
   expect(await liveDates(ac1)).toEqual([['transfer',day(-200)],['transfer',day(-30)]]);
   expect((await state(ac1)).departmentId).toBe(b.deptA);
-  expect(await liveDates(ac2)).toEqual([['transfer',day(-100)]]);
+  const raise=(await live(ac2)).map(row=>row.kind);expect(raise).toHaveLength(1);
+  expect(await liveDates(ac2)).toEqual([[raise[0],day(-100)]]);
   const inserted=(await live(ac3)).find(row=>row.effectiveDate===day(-200))!;
-  expect(inserted.remarks).toBe('Fictional back pay review');
-  expect(await liveDates(ac3)).toEqual([[inserted.kind,day(-200)],['transfer',day(-100)]]);
+  expect(inserted.remarks).toBe('Fictional back-dated transfer');
+  expect(await liveDates(ac3)).toEqual([['transfer',day(-200)],[raise[0],day(-100)]]);
+  expect((await state(ac3)).departmentId).toBe(b.deptB);
  },120_000);
 
  it('drops a cell that repeats the value in force and refuses a different value by column',async()=>{
@@ -118,8 +120,8 @@ describe('Movement events template, one row per event (3d0e6c77)',()=>{
   await setCompensation(a,{employmentId:ac3,basicSalary:3000,payMode:'daily',rateAmount:110,effectiveFrom:first(-2)});
   const checked=await upload([
    event('AC001',first(-1),'salaryAdjustment',{'Basic Salary':'3100','Pay Mode':'Daily','Remarks':'Fictional move to daily pay'}),
-   event('AC002',first(-1),'salaryAdjustment',{'Basic Salary':'3100','Pay Mode':'Hourly','Rate (per day) / (per hours)':'25'}),
-   event('AC003',first(-1),'salaryAdjustment',{'Basic Salary':'3100','Rate (per day) / (per hours)':'130.5'}),
+   event('AC002',first(-1),'salaryAdjustment',{'Basic Salary':'3100','Pay Mode':'Hourly','Rate (per day) / (per hours)':'25','Remarks':'Fictional move to hourly pay'}),
+   event('AC003',first(-1),'salaryAdjustment',{'Basic Salary':'3100','Rate (per day) / (per hours)':'130.5','Remarks':'Fictional daily rate review'}),
   ]);
   expect(errorsOf(checked.preview,'AC001')).toContain('movement_rate_required');
   const hourly=employeeOf(checked.preview,'AC002'),daily=employeeOf(checked.preview,'AC003');
@@ -177,7 +179,8 @@ describe('Movement events template, one row per event (3d0e6c77)',()=>{
   const slips=()=>owner.db.select().from(s.payslip).where(eq(s.payslip.employmentId,ac1));
   const issued=await slips();expect(issued).toHaveLength(1);
   const result=await confirm(checked);
-  expect(result.failed).toBe(1);
+  // Both of AC001's rows fail together (counted per row); none of them is saved.
+  expect(result.failed).toBe(2);
   expect(result.employees.find(e=>e.employeeCode==='AC001')!.rows.flatMap(row=>row.errors)).toContain('closed_payroll_acknowledgement_required:'+period);
   expect(await liveDates(ac1)).toEqual([]);
   expect(await eventsOf(ac1,HIRE_CORRECTED_EVENT)).toEqual([]);
