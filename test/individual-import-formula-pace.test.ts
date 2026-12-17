@@ -30,10 +30,12 @@ import { INDIVIDUAL_IMPORT_STEP_CEILING_MS, INDIVIDUAL_IMPORT_TICK_MS } from '..
 import { buildXlsx } from '../lib/spreadsheet';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, setSetting, type Base } from './harness';
 
-/** The entry pricing owner, counted and slowed to production's cost while a test asks for it. */
+/** The entry pricing owner, counted and slowed to production's cost while a test asks for it. It is replaced at the module
+ *  that defines it, not at the packs/payroll/service barrel that the import code imports it through: a barrel mock counted
+ *  no call at all on CI (focused run 50012182382), while this one counted every row the re-check and the writer priced. */
 const pricing = vi.hoisted(() => ({ delayMs: 0, calls: 0 }));
-vi.mock('../packs/payroll/service', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../packs/payroll/service')>();
+vi.mock('../packs/payroll/individual-calculation', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../packs/payroll/individual-calculation')>();
   return {
     ...actual,
     priceIndividualTxnInputTx: async (...args: Parameters<typeof actual.priceIndividualTxnInputTx>) => {
@@ -98,7 +100,7 @@ async function importAtProductionPace(rows: string[][]) {
     await tick(writes);
     rounds.push(performance.now() - started);
     // One worker round stays bounded: its budget, plus about one re-check window and one write transaction past it.
-    // Before the fix the first round of the 24-row file took about 17 s here (and 2 min 45 s on production).
+    // Before the fix a production round took about 2 min 45 s.
     expect(rounds.at(-1)).toBeLessThan(INDIVIDUAL_IMPORT_TICK_MS + 3 * INDIVIDUAL_IMPORT_STEP_CEILING_MS);
     state = await job(id);
     expect(['importing', 'completed']).toContain(state.state);
@@ -119,7 +121,7 @@ describe('Individual import of Hours rows on a formula Pay Item, at production p
     const { state, priced } = await importAtProductionPace(rows);
     expect(state).toMatchObject({ state: 'completed', processed: 24, written: 24, failed_rows: 0 });
     // The fresh re-check and the writer's locked re-price: twice a row, with a little room for one rolled-back group.
-    // Before the fix each round re-priced every remaining row and wasted about two more groups' worth (about 320 here).
+    // Before the fix each round re-priced up to 250 rows and priced whole 32-row groups it then rolled back.
     expect(priced).toBeLessThanOrEqual(24 * 3);
     const saved = await ledger();
     expect(saved).toHaveLength(24);
