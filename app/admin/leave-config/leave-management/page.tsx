@@ -21,6 +21,9 @@ import { WorkspaceSwitchGuard, WorkspaceTabs, type WorkspaceTab } from './worksp
 import { leaveEntitlementDetailsTx, leaveEntitlementOverviewTx, type LeaveEntitlementDetails, type LeaveEntitlementOverview } from './overview-data';
 import { EntitlementOverview } from './entitlement-overview';
 import { EntitlementDetails } from './entitlement-details';
+import { readReportTabTx, type ReportTabData } from './tab-data';
+import { AdjustmentsTab, HistoryTab, PeriodBar, TakenTab } from './report-tabs';
+import { parseReportingPeriod, reportingPeriodParams } from '@/lib/reporting-period';
 
 /** One collapse state for this screen alone (r369): folding the list here says nothing about Employee Balances. */
 const PANEL_COOKIE = 'leave-management-panel';
@@ -32,6 +35,13 @@ const TAB_LABEL: Record<Tab, string> = {
   taken: 'tabTaken',
   history: 'tabHistory',
   adjustments: 'tabAdjustments',
+};
+/** a8ccc5ab — the short line under the tab strip saying what the open tab answers (the reporter's wording). */
+const TAB_DESCRIPTION: Record<Tab, string> = {
+  entitlement: 'tabDescEntitlement',
+  taken: 'tabDescTaken',
+  history: 'tabDescHistory',
+  adjustments: 'tabDescAdjustments',
 };
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -52,8 +62,11 @@ type SearchParams = Record<string, string | string[] | undefined>;
  * person the moment another is chosen.
  *
  * Leave Entitlement is the overview (faec69d3, ./overview-data.ts, read in the same snapshot, only when that tab is
- * open). The other three are built by later items. Until then each says what it will hold and links to the
- * existing screen that holds it today; Adjustment History has no such screen and shows its empty state.
+ * open). a8ccc5ab built the other three (./tab-data.ts, ./report-tabs.tsx), each read in the same snapshot and only
+ * when it is open: Leave Taken (actual leave and its deductions in a period), Leave History (every application and
+ * what happened to it) and Adjustment History (manual balance changes by effective date). They share one reporting
+ * period (`?period=`, `?from=`, `?to=`, lib/reporting-period.ts), kept when moving between those three tabs; Leave
+ * Entitlement keeps its own Leave Year selector.
  */
 export default async function LeaveManagementPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { s: session, scopeIds } = await scopedAdmin();
@@ -71,6 +84,7 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
   let profile: LeaveManagementHeader | null;
   let overview: LeaveEntitlementOverview | null;
   let details: LeaveEntitlementDetails | null;
+  let report: ReportTabData | null;
   // e69ea031 — `?type=`: the leave type whose Details section is open under the overview.
   const rawType = typeof sp.type === 'string' && sp.type ? sp.type : undefined;
   // faec69d3 — `?leaveYear=`: the Leave Entitlement tab's year (narrowed to the offered years by My Leave's rule).
@@ -83,12 +97,14 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
       const profile = scope.selected ? await leaveManagementHeaderTx(tx, session, scope, query, today) : null;
       const overview = scope.selected && tab === 'entitlement' ? await leaveEntitlementOverviewTx(tx, session, scope, query, { today, rawYear, locale }) : null;
       const details = overview ? await leaveEntitlementDetailsTx(tx, session, scope, query, overview, rawType) : null;
-      return { picker, profile, overview, details };
+      const report = scope.selected && tab !== 'entitlement' ? await readReportTabTx(tx, session, scope, query, { tab, sp, today, locale }) : null;
+      return { picker, profile, overview, details, report };
     });
     picker = frame.picker;
     profile = frame.profile;
     overview = frame.overview;
     details = frame.details;
+    report = frame.report;
   } catch (error) {
     if (!(error instanceof InquiryQueryError)) throw error;
     // An `?emp=` outside the administrator's companies (or malformed) is refused, never shown.
@@ -110,13 +126,21 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
     const value = sp[key];
     if (typeof value === 'string' && value) pickerParams.set(key, value);
   }
+  // a8ccc5ab — the report tabs share one period: a valid one rides along when moving between them.
+  const periodRead = parseReportingPeriod({ period: sp.period, from: sp.from, to: sp.to }, today);
+  const periodKeep = periodRead.ok ? reportingPeriodParams(periodRead.period) : {};
   const hrefFor = (next: Tab) => {
     const qs = new URLSearchParams(pickerParams);
     if (profile) qs.set('emp', profile.employmentId);
     qs.set('tab', next);
     if (rawYear) qs.set('leaveYear', rawYear);
+    if (next !== 'entitlement') for (const [k, v] of Object.entries(periodKeep)) qs.set(k, v);
     return `${ROUTE}?${qs.toString()}`;
   };
+  /** The report tabs' address before their own period and filters: the panel's search, the employee and the tab. */
+  const reportBase = { route: ROUTE, params: { ...Object.fromEntries(pickerParams), ...(profile ? { emp: profile.employmentId } : {}), tab } };
+  /** The report tab's view, for the switch guard: a change of period, filter or page is a new view. */
+  const reportView = report ? `${tab}|${new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (k === 'emp' || k === 'tab' || k.startsWith('picker') ? [] : (Array.isArray(v) ? v : v == null ? [] : [v]).map((x) => [k, x])))).toString()}` : tab;
   /** What a change of leave year keeps: the employee, the tab and the panel's search. */
   const yearHidden: Record<string, string> = Object.fromEntries(pickerParams);
   if (profile) yearHidden.emp = profile.employmentId;
@@ -197,8 +221,9 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
         {profile ? (
           <div className="min-w-0 space-y-3">
             <WorkspaceTabs tabs={tabs} active={tab} label={t('tabsLabel')} />
+            <p className="text-sm text-muted-foreground" data-testid="leave-management-tab-description">{t(TAB_DESCRIPTION[tab])}</p>
             <div role="tabpanel" id="leave-management-tabpanel" aria-labelledby={`leave-management-tab-${tab}`} data-testid="leave-management-tabpanel" data-tab={tab}>
-              <WorkspaceSwitchGuard employeeId={profile.employmentId} viewKey={overview ? `${tab}|${overview.selectedYear}` : tab} watchViews loadingLabel={t('loading')}>
+              <WorkspaceSwitchGuard employeeId={profile.employmentId} viewKey={overview ? `${tab}|${overview.selectedYear}` : reportView} watchViews loadingLabel={t('loading')}>
                 {tab === 'entitlement' ? (
                   overview && (
                     <div className="space-y-3">
@@ -227,12 +252,15 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
                       )}
                     </div>
                   )
-                ) : (
-                <TabPlaceholder tab={tab} employmentId={profile.employmentId} t={{
-                  taken: t('takenPlaceholder'), history: t('historyPlaceholder'), openRecords: t('openRecords'),
-                  adjustments: t('adjustmentsEmpty'),
-                }} />
-                )}
+                ) : report?.kind === 'refused' ? (
+                  <PeriodBar base={reportBase} keep={{}} period={null} refused={report.result} />
+                ) : report?.kind === 'taken' ? (
+                  <TakenTab data={report} base={reportBase} />
+                ) : report?.kind === 'history' ? (
+                  <HistoryTab data={report} base={reportBase} />
+                ) : report?.kind === 'adjustments' ? (
+                  <AdjustmentsTab data={report} base={reportBase} />
+                ) : null}
               </WorkspaceSwitchGuard>
             </div>
           </div>
@@ -256,16 +284,4 @@ function WorkspaceFrame({ title, description, children }: { title: string; descr
       {children}
     </div>
   );
-}
-
-/** Until each tab's own item is built: what the tab will hold, and where that lives today. */
-function TabPlaceholder({ tab, employmentId, t }: {
-  tab: Exclude<Tab, 'entitlement'>;
-  employmentId: string;
-  t: { taken: string; history: string; openRecords: string; adjustments: string };
-}) {
-  const emp = encodeURIComponent(employmentId);
-  const link = 'text-sm text-primary underline underline-offset-4';
-  if (tab === 'adjustments') return <Card className="p-6"><p className="text-sm text-muted-foreground">{t.adjustments}</p></Card>;
-  return <Card className="space-y-2 p-6"><p className="text-sm text-muted-foreground">{tab === 'taken' ? t.taken : t.history}</p><Link href={`/leave/employee-records?emp=${emp}`} className={link}>{t.openRecords}</Link></Card>;
 }
