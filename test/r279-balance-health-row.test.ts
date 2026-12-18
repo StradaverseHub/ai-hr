@@ -168,7 +168,8 @@ describe('r279 §A — the row, the page, and the mount that moved', () => {
     expect(LEAVE_SETTINGS_DESTINATIONS.map((c) => c.labelKey).slice(0, 3)).toEqual(['leaveEntitlements', 'leaveSharedGroups', 'leaveBalanceHealth']);
     expect(LEAVE_SETTINGS_DESTINATIONS[0].href).toBe(TYPES_HREF);
     // 67ecc50f — Leave Data Import left the HR group for the last Leave > Settings card.
-    expect(NODE.children.map(c => c.labelKey)).toEqual(['leaveAdjustments','leaveCredit','employeeLeaveInquiry','leaveSettings']);
+    // 60c7dca0 — Request/Approve on Behalf sit after Employee Leave Inquiry and before Settings.
+    expect(NODE.children.map(c => c.labelKey)).toEqual(['leaveAdjustments','leaveCredit','employeeLeaveInquiry','leaveRequestOnBehalf','leaveApproveOnBehalf','leaveSettings']);
 
   });
 
