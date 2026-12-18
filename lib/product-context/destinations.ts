@@ -248,6 +248,11 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  // (app.recruitment_referral_eligible); no role or tenant-wide module says who that is.
  '/me/referrals',
  '/me/referrals/mine',
+ // 6e7d2d2f — Payroll › Transaction Submission admits a login by its own submitter grant or reviewer row for a company
+ // (app.payroll_txn_submit_company_ids / app.payroll_txn_review_company_ids, 10180); no role or tenant-wide module says who.
+ '/payroll/transaction-submission',
+ '/payroll/transaction-submission/review',
+ '/payroll/transaction-submission/settings',
 ]);
 export function classifyPage(route:string,source:string):Readonly<{audience:DestinationAudience;module:string|null}>|null{
  if(NOT_LINKABLE.some(area=>under(route,area))||FORWARD_STUBS.has(route)||NATIVE_SCOPE_ONLY_PAGES.has(route))return null;

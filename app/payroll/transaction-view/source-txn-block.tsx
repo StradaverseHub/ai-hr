@@ -48,6 +48,7 @@ const SOURCE_KEY: Record<string, string> = {
   leave: 'leave',
   import: 'import',
   system: 'system',
+  submission: 'submission',
 };
 
 const rm = (n: unknown) =>

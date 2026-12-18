@@ -7972,6 +7972,209 @@ export const payrollIndividualTxn = pgTable(
   ],
 );
 
+// ── Board 6e7d2d2f (migration 10180) — Payroll > Transaction Submission, stage 1 ─────────────────────────────────────
+// Non-HR submitters key payroll transactions for the companies and Pay Items an administrator granted them; the
+// company's reviewers return, reject or confirm them, and a confirmed submission is transferred into
+// payroll_individual_txn (source 'submission', source_ref = line id) by core/payroll-txn-submission-transfer.ts. The one
+// owner of every write is core/payroll-txn-submission.ts. Row security and the status guard are in the migration.
+export const payrollTxnSubmitterGrant = pgTable(
+  'payroll_txn_submitter_grant',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    appUserId: uuid('app_user_id').notNull().references(() => appUser.id),
+    companyId: uuid('company_id').notNull().references(() => company.id),
+    active: boolean('active').notNull().default(true),
+    createdBy: uuid('created_by').references(() => appUser.id),
+    createdAt: createdAt(),
+    updatedBy: uuid('updated_by').references(() => appUser.id),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({ name: 'payroll_txn_submitter_grant_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
+    unique('payroll_txn_submitter_grant_uq').on(t.tenantId, t.appUserId, t.companyId),
+    unique('payroll_txn_submitter_grant_identity_uq').on(t.id, t.appUserId, t.companyId),
+    index('payroll_txn_submitter_grant_company_idx').on(t.tenantId, t.companyId),
+  ],
+);
+
+export const payrollTxnSubmitterPayItem = pgTable(
+  'payroll_txn_submitter_pay_item',
+  {
+    grantId: uuid('grant_id').notNull(),
+    tenantId: tenantId(),
+    appUserId: uuid('app_user_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    componentId: uuid('component_id').notNull().references(() => payComponent.id),
+    createdBy: uuid('created_by').references(() => appUser.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.grantId, t.componentId] }),
+    foreignKey({ name: 'payroll_txn_submitter_pay_item_grant_fk', columns: [t.grantId, t.appUserId, t.companyId],
+      foreignColumns: [payrollTxnSubmitterGrant.id, payrollTxnSubmitterGrant.appUserId, payrollTxnSubmitterGrant.companyId] }).onDelete('cascade'),
+    index('payroll_txn_submitter_pay_item_user_idx').on(t.tenantId, t.appUserId, t.companyId),
+  ],
+);
+
+export const payrollTxnSubmissionReviewer = pgTable(
+  'payroll_txn_submission_reviewer',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    appUserId: uuid('app_user_id').notNull().references(() => appUser.id),
+    companyId: uuid('company_id').notNull().references(() => company.id),
+    createdBy: uuid('created_by').references(() => appUser.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({ name: 'payroll_txn_submission_reviewer_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
+    unique('payroll_txn_submission_reviewer_uq').on(t.tenantId, t.appUserId, t.companyId),
+    index('payroll_txn_submission_reviewer_company_idx').on(t.tenantId, t.companyId),
+  ],
+);
+
+export const payrollTxnSubmission = pgTable(
+  'payroll_txn_submission',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    companyId: uuid('company_id').notNull().references(() => company.id),
+    payPeriod: text('pay_period').notNull(),
+    refYear: integer('ref_year').notNull(),
+    refSeq: integer('ref_seq').notNull(),
+    reference: text('reference').notNull(),
+    description: text('description'),
+    status: text('status').notNull().default('draft').$type<import('../lib/payroll-txn-submission-model').SubmissionStatus>(),
+    version: integer('version').notNull().default(1),
+    round: integer('round').notNull().default(0),
+    submittedBy: uuid('submitted_by').notNull().references(() => appUser.id),
+    submitterName: text('submitter_name'),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    reviewStartedBy: uuid('review_started_by').references(() => appUser.id),
+    reviewStartedAt: timestamp('review_started_at', { withTimezone: true }),
+    decidedBy: uuid('decided_by').references(() => appUser.id),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionReason: text('decision_reason'),
+    confirmedBy: uuid('confirmed_by').references(() => appUser.id),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    transferredBy: uuid('transferred_by').references(() => appUser.id),
+    transferredAt: timestamp('transferred_at', { withTimezone: true }),
+    transferJobId: uuid('transfer_job_id'),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({ name: 'payroll_txn_submission_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
+    unique('payroll_txn_submission_reference_uq').on(t.tenantId, t.refYear, t.refSeq),
+    unique('payroll_txn_submission_identity_uq').on(t.id, t.tenantId, t.companyId, t.submittedBy),
+    index('payroll_txn_submission_submitter_idx').on(t.tenantId, t.submittedBy, t.createdAt.desc(), t.id.desc()),
+    index('payroll_txn_submission_company_idx').on(t.tenantId, t.companyId, t.status, t.createdAt.desc(), t.id.desc()),
+  ],
+);
+
+/** The composite key every child of a submission carries, so its row security needs no join. */
+const submissionChild = (t: { submissionId: AnyPgColumn; tenantId: AnyPgColumn; companyId: AnyPgColumn; submitterUserId: AnyPgColumn }, name: string) =>
+  foreignKey({ name, columns: [t.submissionId, t.tenantId, t.companyId, t.submitterUserId],
+    foreignColumns: [payrollTxnSubmission.id, payrollTxnSubmission.tenantId, payrollTxnSubmission.companyId, payrollTxnSubmission.submittedBy] });
+
+export const payrollTxnSubmissionLine = pgTable(
+  'payroll_txn_submission_line',
+  {
+    id: id(),
+    tenantId: uuid('tenant_id').notNull(),
+    submissionId: uuid('submission_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    submitterUserId: uuid('submitter_user_id').notNull(),
+    lineNo: integer('line_no').notNull(),
+    employmentId: uuid('employment_id').notNull().references(() => employment.id),
+    employeeCode: text('employee_code'),
+    employeeName: text('employee_name').notNull(),
+    componentId: uuid('component_id').notNull().references(() => payComponent.id),
+    txnDate: date('txn_date').notNull(),
+    unit: text('unit'),
+    quantity: numeric('quantity', { precision: 12, scale: 2 }),
+    amount: numeric('amount', { precision: 12, scale: 2 }),
+    remarks: text('remarks'),
+    source: text('source').notNull().default('manual').$type<'manual' | 'import'>(),
+    importRow: integer('import_row'),
+    /** The Individual Transaction row this line became. No foreign key: deleting that row works exactly as before. */
+    txnId: uuid('txn_id'),
+    transferredAt: timestamp('transferred_at', { withTimezone: true }),
+    transferError: text('transfer_error'),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    submissionChild(t, 'payroll_txn_submission_line_submission_fk'),
+    unique('payroll_txn_submission_line_no_uq').on(t.submissionId, t.lineNo),
+    index('payroll_txn_submission_line_submission_idx').on(t.submissionId, t.lineNo),
+  ],
+);
+
+export const payrollTxnSubmissionLineVersion = pgTable(
+  'payroll_txn_submission_line_version',
+  {
+    id: id(),
+    tenantId: uuid('tenant_id').notNull(),
+    submissionId: uuid('submission_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    submitterUserId: uuid('submitter_user_id').notNull(),
+    round: integer('round').notNull(),
+    lines: jsonb('lines').notNull(),
+    createdBy: uuid('created_by').notNull().references(() => appUser.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    submissionChild(t, 'payroll_txn_submission_line_version_submission_fk'),
+    unique('payroll_txn_submission_line_version_uq').on(t.submissionId, t.round),
+  ],
+);
+
+export const payrollTxnSubmissionAttachment = pgTable(
+  'payroll_txn_submission_attachment',
+  {
+    id: id(),
+    tenantId: uuid('tenant_id').notNull(),
+    submissionId: uuid('submission_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    submitterUserId: uuid('submitter_user_id').notNull(),
+    fileName: text('file_name').notNull(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    content: bytea('content').notNull(),
+    uploadedBy: uuid('uploaded_by').notNull().references(() => appUser.id),
+    uploadedAt: timestamp('uploaded_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    submissionChild(t, 'payroll_txn_submission_attachment_submission_fk'),
+    index('payroll_txn_submission_attachment_submission_idx').on(t.submissionId, t.uploadedAt),
+  ],
+);
+
+export const payrollTxnSubmissionAction = pgTable(
+  'payroll_txn_submission_action',
+  {
+    id: id(),
+    tenantId: uuid('tenant_id').notNull(),
+    submissionId: uuid('submission_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    submitterUserId: uuid('submitter_user_id').notNull(),
+    action: text('action').notNull(),
+    actorUserId: uuid('actor_user_id').notNull().references(() => appUser.id),
+    actorName: text('actor_name'),
+    round: integer('round').notNull().default(0),
+    reason: text('reason'),
+    counts: jsonb('counts'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    submissionChild(t, 'payroll_txn_submission_action_submission_fk'),
+    index('payroll_txn_submission_action_submission_idx').on(t.submissionId, t.createdAt, t.id),
+  ],
+);
+
 /**
  * r292 — the statuses that mean "this return has been LODGED WITH THE AGENCY".
  *

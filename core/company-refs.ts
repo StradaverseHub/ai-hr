@@ -80,6 +80,9 @@ export type CompanyRef = {
 };
 
 export const COMPANY_REFERRERS: readonly CompanyRef[] = [
+  // Board 6e7d2d2f (migration 10180) — who may submit payroll transactions for the company (with which Pay Items) and who reviews.
+  {table:'payroll_txn_submitter_grant',column:'company_id',disposition:'other',note:'A submitter grant for the company: its submissions name it, so the company keeps its access history.'},
+  {table:'payroll_txn_submission_reviewer',column:'company_id',disposition:'other',note:'A reviewer of the company\'s Transaction Submissions: retained with the review history it explains.'},
   {table:'contract_system_digest',column:'company_id',disposition:'other',existsFunction:'app.replan_retained_company_in_use',note:'Retain private Contract digest provenance without exposing its content.'},
   {table:'contract_posting_producer',column:'company_id',disposition:'other',existsFunction:'app.replan_retained_company_in_use',note:'Retain the first actual Contract posting producer through its actual retained Contract case and immutable workflow provenance.'},
   {table:'contract_shared_settings',column:'company_id',disposition:'other',existsFunction:'app.contract_shared_company_in_use',note:'Retain Contract configuration and its audit references.'},
@@ -267,6 +270,8 @@ export const COMPANY_REFERRERS: readonly CompanyRef[] = [
   { table: 'payroll_batch', column: 'company_id', disposition: 'payroll', note: 'A payroll run. Its payslips hang off it, so this is where every payslip is counted.' },
   // Board 6c833a14 (migration 8210) — who payroll does not pay, with its audit trail (soft removal only, no DELETE grant).
   { table: 'payroll_exclusion', column: 'company_id', disposition: 'payroll', note: 'A Payroll Exclusion with who added, changed or removed it: payroll history that stays with the company.' },
+  // Board 6e7d2d2f (migration 10180) — Payroll Transaction Submissions: keyed payroll inputs, their review and transfer history.
+  { table: 'payroll_txn_submission', column: 'company_id', disposition: 'payroll', note: 'A Payroll Transaction Submission with its rows, review and transfer history: payroll input history that stays with the company.' },
   { table: 'pay_period', column: 'company_id', disposition: 'payroll', note: 'A payroll period opened or closed for the company.' },
   { table: 'pcb_payment', column: 'company_id', disposition: 'payroll', note: 'A recorded PCB tax payment to LHDN. Money that has left the company.' },
   { table: 'payroll_individual_txn', column: 'company_id', disposition: 'payroll', note: 'A one-off payroll transaction keyed for an employee.' },

@@ -146,6 +146,9 @@ const ALL_TABLES = [
   'entitlement_template', 'entitlement_eligibility_rule', 'entitlement_reset_archive',
   // 16282297 (10040) — a named selection's members. Cascades from its rule, listed explicitly per the convention above.
   'entitlement_eligibility_member',
+  // 6e7d2d2f (10180) — Payroll Transaction Submission: grants, reviewers, submissions and their children, listed explicitly.
+  'payroll_txn_submission_action', 'payroll_txn_submission_attachment', 'payroll_txn_submission_line_version', 'payroll_txn_submission_line',
+  'payroll_txn_submission', 'payroll_txn_submitter_pay_item', 'payroll_txn_submitter_grant', 'payroll_txn_submission_reviewer',
   'tp1_relief', 'employee_tp3_draft',
   'employee_dependent',
   // 23ad620e — emergency-contact register: a leaked live 'primary' row would trip the partial unique

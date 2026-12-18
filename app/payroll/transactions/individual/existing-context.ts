@@ -119,7 +119,7 @@ export type StrandedInputRow = {
  *  WRITABLE_BATCH_STATUSES is: this pure module and the client component that consumes it must never
  *  import the DB-touching service across the RSC boundary. core/payroll-individual-txn.ts TXN_SOURCES is
  *  authoritative; test/existing-txn-context.test.ts pins the two lists equal. */
-export const TXN_SOURCE_LABELS = ['manual', 'attendance', 'leave', 'import', 'system'] as const;
+export const TXN_SOURCE_LABELS = ['manual', 'attendance', 'leave', 'import', 'system', 'submission'] as const;
 
 /** A stored `source` as the screen reads it. NULL — every row written before 0432 — means 'manual', which
  *  is the truth about all of them, and NOT "unknown". An unrecognised value degrades the same way rather

@@ -84,6 +84,8 @@ export const PAYROLL_NAV_PHASE: Readonly<Record<string, number>> = {
   // nav list, so the stable sort places it right after Settings, where the approved plan puts it.
   '/payroll/exclusion': 1,
   '/payroll/transactions': 2,
+  // 6e7d2d2f — Transaction Submission is keying of payroll inputs by non-HR submitters, reviewed into Individual Transaction.
+  '/payroll/transaction-submission': 2,
   // 6d72816e — staff loans are a payroll INPUT: a recurring deduction reserved onto a regular draft
   // run (ADR-0060, core/loans.ts). Same phase as the other transaction keying screens.
   // 4df29517 — KEPT DELIBERATELY THOUGH THE MENU ROW IS GONE. This map answers "which payroll phase

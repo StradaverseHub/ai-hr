@@ -75,6 +75,8 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  company_business_unit_retag:{messages:'companyBusinessUnitRetag',linkPath:'/admin/organization'},
  // 87757bca (8630) — a Group structure publication finished updating employees.
  company_organisation_publication:{messages:'companyOrganisationPublication',linkPath:'/admin/organization/organisation-tagging'},
+ // 6e7d2d2f (10180) — a Payroll Transaction Submission's transfer into Individual Transaction finished.
+ payroll_txn_submission_transfer:{messages:'payrollTxnSubmissionTransfer',linkPath:'/payroll/transaction-submission/review'},
 };
 export function bulkJobNoticeKeys(kind:string,outcome:string){
  const notice=BULK_JOB_NOTICES[kind];

@@ -1048,6 +1048,15 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
+      "id": "shell.payrollTransactionSubmission",
+      "sourceOwner": "lib/navigation/shell-inventory.ts",
+      "sourceKey": "shell-slot:payrollTransactionSubmission",
+      "declaredHref": "/payroll/transaction-submission",
+      "status": "uncovered",
+      "owner": "lib/navigation/shell-inventory.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
       "id": "shell.letterApproval",
       "sourceOwner": "lib/letter-navigation.ts",
       "sourceKey": "shell-slot:letterApproval",
