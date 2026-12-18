@@ -41,7 +41,7 @@ import { openCommandBar } from '@/lib/command-bar-events';
 import { V9_SHARED_NAVIGATION } from '@/lib/lifecycle-v9-navigation';
 import { NavigationSubmenus, submenuHeading } from '@/components/navigation-submenus';
 
-import { isCollapsible, type ChildItem, type CollapsibleGroupItem, type Row, type Group } from '@/lib/navigation/shell-inventory';
+import { isCollapsible, SUPPORT_TICKETS_ROW, type ChildItem, type CollapsibleGroupItem, type Row, type Group } from '@/lib/navigation/shell-inventory';
 import { resolveShellNavigation, type ShellNavigationFacts } from '@/lib/navigation/shell-resolver';
 export { SIDEBAR_AUDIENCE_INVENTORY } from '@/lib/navigation/shell-inventory';
 
@@ -90,6 +90,7 @@ export function Sidebar({
   feedbackAccess,
   privateCaseHandler,
   referralPortal,
+  supportDeskAccess,
   payrollSubmissionAccess,
   canConfigurePeopleGeneral = false,
   defaultCollapsed,
@@ -197,7 +198,7 @@ export function Sidebar({
     rewardDestinations, canAdministerOnehr, canAdministerRecruitment, performanceAdminHref, probationAccess,
     contractStaffAccess, offboardingPostingsAccess, onboardingAccess, onboardingV9Access, onboardingV9Navigation,
     onboardingMaster, onboardingRequisitionsAccess, enabledModules, assistantAccess,
-    feedbackAccess, privateCaseHandler, referralPortal, payrollSubmissionAccess,
+    feedbackAccess, privateCaseHandler, referralPortal, supportDeskAccess, payrollSubmissionAccess,
   });
   const navigation = placeNavigation(destinations);
   const availableWorkspaces = (['ops','strata'] as const).filter(workspace =>
@@ -220,7 +221,12 @@ export function Sidebar({
   });
   const sharedRows = navigation.placed.filter(row=>row.placement.area==='shared').map(row=>row.destination);
   const inboxRows = sharedRows.filter(row=>['/tasks','/approvals','/system-testing',...V9_SHARED_NAVIGATION.map(item=>item.href)].includes(row.href));
-  const sharedItems: Row[] = sharedRows.filter(row=>!inboxRows.includes(row));
+  // Board 773bab8f: Support Tickets is one main menu (My Tickets, Submit a Ticket, and the Support Desk for HR
+  // administrators), kept together where its first visible row would sit. Presentation only: the rows are the viewer's
+  // already-authorized destinations (the support_tickets entitlement and adminOnly decided them).
+  const supportRows = sharedRows.filter(row=>SUPPORT_TICKETS_ROW.children.some(child=>child.href===row.href));
+  const sharedItems: Row[] = sharedRows.filter(row=>!inboxRows.includes(row)).flatMap<Row>(row=>!supportRows.includes(row) ? [row]
+    : row===supportRows[0] ? [{collapsible:true,activeMatch:'children',labelKey:SUPPORT_TICKETS_ROW.labelKey,icon:SUPPORT_TICKETS_ROW.icon,children:supportRows} satisfies CollapsibleGroupItem] : []);
   if (inboxRows.length) sharedItems.splice(Math.min(2,sharedItems.length),0,{
     collapsible:true,activeMatch:'children',labelKey:'inbox',icon:ListChecks,children:inboxRows,
     tour:inboxRows.some(row=>row.tour==='nav-approvals')?'nav-approvals':undefined,

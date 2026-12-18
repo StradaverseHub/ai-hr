@@ -2,28 +2,25 @@ import { todayInKualaLumpur } from '@/lib/hr-date';
 import { ActionButton } from '@/components/ui/action-button';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { scopedAdmin } from '@/lib/scope';
 import { listCompanies } from '@/core/read';
-import { listPolicies, POLICY_TYPES, type PolicyRow } from '@/core/payroll-policy';
-import { listPayComponents } from '@/core/pay-components';
-import { CUT_OFF_PER_TYPES, PAYROLL_FREQUENCIES, cutOffWindowFor, payrollFrequencyOf, payrollScheduleFor } from '@/core/payroll-policy-config';
+import { listPolicies, POLICY_TYPES } from '@/core/payroll-policy';
 import { Card, ErrorBanner, PageHeader, SectionHeader, btnPrimary, inputCls, pageWideCls } from '@/components/ui';
 import { settingsBack } from '@/app/payroll/setup/back';
 import { Badge } from '@/components/ui/badge';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { copyPolicyAction, deletePolicyAction, setStatusAction } from './actions';
-import { PolicyWizard, type WizardCutOff, type WizardPolicy } from './policy-wizard';
+import { AutoSubmitSelect } from './auto-submit-select';
+import { POLICY_LIST_HREF as PAGE, policyEditHref, policyNewHref } from './wizard-props';
 
-const PAGE = '/admin/payroll-policy';
-// 2.1.4 — Monthly, Daily, Hourly and Custom-period are all selectable. Hourly persists its per-hour rate + the
-// "only pull hours within shift schedule" toggle; the live end-to-end hourly payslip computation is a deferred
-// follow-up (gated on the rate-storage decision). Custom-period persists a cut-off WINDOW (an anchor day for a
-// non-calendar operational window) — recorded + validated now, but NOT yet applied to payroll calculation
-// (deferred follow-up); statutory months stay calendar-bound by law.
-const ENABLED_TYPES = new Set(['monthly', 'daily', 'hourly', 'custom_period']);
-// Anchor-day bounds mirror core/payroll-policy-config.ts (1..28 — avoids the 29–31 month-length trap).
-const ANCHOR_MIN = 1;
-const ANCHOR_MAX = 28;
+/**
+ * Payroll Policies — the LIST. 2b4ef17c: the list is the page. Search sits as one compact box in the toolbar
+ * beside Create new policy (the Pay Items shape, app/admin/pay-components/page.tsx), with Type, Status and Sort as
+ * small filters that apply on change; the matching is unchanged (name, code and description; type; status; sort).
+ * Create and Edit open their own pages (new/page.tsx, [id]/edit/page.tsx) instead of unfolding the wizard under
+ * the list. Old addresses (?new=1, ?edit=<id>) forward to those pages.
+ */
 type SortKey = 'name' | 'type' | 'status' | 'updated';
 
 export default async function PayrollPolicyPage({
@@ -34,12 +31,13 @@ export default async function PayrollPolicyPage({
   const { s, scopeIds } = await scopedAdmin();
   const t = await getTranslations('payrollPolicy');
   const { error, edit, new: newParam, q, type, status, sort } = await searchParams;
+  // 2b4ef17c — links saved from the old screen open the new Create / Edit pages.
+  if (edit) redirect(policyEditHref(edit));
+  if (newParam) redirect(policyNewHref());
 
   const all = await listCompanies(s);
   const companies = all.filter((c) => scopeIds.includes(c.id));
   const policies = await listPolicies(s, scopeIds);
-  // f3148da1 Step 4 — pay components offered as the "convert OT excess to pay item" target (earnings only).
-  const payComponents = (await listPayComponents(s, { readyOnly: true })).filter((c) => c.kind === 'allowance');
 
   // Search / filter / sort (the catalog is small — applied in-page over the server-rendered list).
   const sortKey: SortKey = (['name', 'type', 'status', 'updated'] as const).includes(sort as SortKey) ? (sort as SortKey) : 'name';
@@ -57,23 +55,6 @@ export default async function PayrollPolicyPage({
     if (sortKey === 'updated') return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
     return a.name.localeCompare(b.name);
   });
-
-  const editing: PolicyRow | null = edit ? policies.find((p) => p.id === edit) ?? null : null;
-  // 61d77e82 — the field-level prefill (cut-off window, per-type/per-frequency anchors, proration/OT/leave/
-  // rounding groups) now lives inside <PolicyWizard>, which derives it from editing.config. The page keeps only
-  // the values the wizard's Review step needs as read-only props: the stored frequency, the raw cut-off config,
-  // and the derived From/To + schedule previews.
-  const editingCutOff = editing?.config?.cutOff;
-  const editingFrequency = payrollFrequencyOf(editing?.config ?? null);
-  // From/To preview: for the CURRENT month, the window each transaction type's saved cut-off resolves to
-  // (derived, not stored). Read-only — it reflects the LAST SAVED config.
-  const previewPeriod = new Date().toISOString().slice(0, 7); // 'YYYY-MM'
-  const cutOffPreview = (['salary', ...CUT_OFF_PER_TYPES] as const).map((type) => ({
-    type,
-    window: cutOffWindowFor(type, editing?.config ?? null, null, previewPeriod),
-  }));
-  // The GENERATED cut-off periods for the saved frequency (monthly ⇒ 1 cycle; weekly/biweekly ⇒ tiled cycles).
-  const schedulePreview = payrollScheduleFor(editing?.config ?? null, null, previewPeriod);
 
   return (
     <div className={pageWideCls}>
@@ -98,45 +79,45 @@ export default async function PayrollPolicyPage({
       ) : (
         <>
           <Card className="overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 pr-4">
-              <SectionHeader title={t('catalogTitle')} count={rows.length} />
-              {/* 61d77e82 — Create New Policy launches the guided setup wizard below. */}
-              <Link href={`${PAGE}?new=1`} className={btnPrimary}>
+            <SectionHeader title={t('catalogTitle')} count={rows.length} />
+
+            {/* 2b4ef17c — one compact toolbar (the Pay Items shape): Create, then a small search box and three small
+                filters in one GET form. Enter in the box searches; a filter applies as soon as it changes. */}
+            <div className="flex flex-wrap items-center gap-3 px-4 pb-3">
+              <Link href={policyNewHref()} className={btnPrimary}>
                 {t('createNewPolicy')}
               </Link>
+              <form action={PAGE} method="get" role="search" className="flex flex-wrap items-center gap-2">
+                <input
+                  type="search"
+                  name="q"
+                  defaultValue={q ?? ''}
+                  placeholder={t('searchPlaceholder')}
+                  aria-label={t('searchLabel')}
+                  className={`${inputCls} w-56`}
+                />
+                <AutoSubmitSelect name="type" defaultValue={type ?? ''} aria-label={t('filterType')} className={`${inputCls} w-auto text-xs`}>
+                  <option value="">{t('filterTypeAll')}</option>
+                  {POLICY_TYPES.map((ty) => (
+                    <option key={ty} value={ty}>{t(`types.${ty}`)}</option>
+                  ))}
+                </AutoSubmitSelect>
+                <AutoSubmitSelect name="status" defaultValue={status ?? ''} aria-label={t('filterStatus')} className={`${inputCls} w-auto text-xs`}>
+                  <option value="">{t('filterStatusAll')}</option>
+                  <option value="active">{t('status.active')}</option>
+                  <option value="inactive">{t('status.inactive')}</option>
+                  <option value="draft">{t('status.draft')}</option>
+                </AutoSubmitSelect>
+                <AutoSubmitSelect name="sort" defaultValue={sortKey} aria-label={t('sortLabel')} className={`${inputCls} w-auto text-xs`}>
+                  <option value="name">{t('sortName')}</option>
+                  <option value="type">{t('sortType')}</option>
+                  <option value="status">{t('sortStatus')}</option>
+                  <option value="updated">{t('sortUpdated')}</option>
+                </AutoSubmitSelect>
+              </form>
             </div>
 
-            {/* Search / filter / sort — a GET form so the controls are server-driven (no client state). */}
-            <form method="get" className="flex flex-wrap items-end gap-2 px-4 pt-3">
-              <input
-                name="q"
-                defaultValue={q ?? ''}
-                placeholder={t('searchPlaceholder')}
-                aria-label={t('searchLabel')}
-                className={`${inputCls} w-48`}
-              />
-              <select name="type" defaultValue={type ?? ''} aria-label={t('filterType')} className={`${inputCls} w-auto`}>
-                <option value="">{t('filterTypeAll')}</option>
-                {POLICY_TYPES.map((ty) => (
-                  <option key={ty} value={ty}>{t(`types.${ty}`)}</option>
-                ))}
-              </select>
-              <select name="status" defaultValue={status ?? ''} aria-label={t('filterStatus')} className={`${inputCls} w-auto`}>
-                <option value="">{t('filterStatusAll')}</option>
-                <option value="active">{t('status.active')}</option>
-                <option value="inactive">{t('status.inactive')}</option>
-                <option value="draft">{t('status.draft')}</option>
-              </select>
-              <select name="sort" defaultValue={sortKey} aria-label={t('sortLabel')} className={`${inputCls} w-auto`}>
-                <option value="name">{t('sortName')}</option>
-                <option value="type">{t('sortType')}</option>
-                <option value="status">{t('sortStatus')}</option>
-                <option value="updated">{t('sortUpdated')}</option>
-              </select>
-              <button className={btnPrimary}>{t('apply')}</button>
-            </form>
-
-            <div className="mt-3 overflow-x-auto">
+            <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
@@ -151,7 +132,7 @@ export default async function PayrollPolicyPage({
                 </thead>
                 <tbody className="divide-y divide-border">
                   {rows.map((p) => (
-                    <tr key={p.id} className={editing?.id === p.id ? 'bg-primary/5' : undefined}>
+                    <tr key={p.id}>
                       <td className="px-4 py-2.5 font-medium">
                         {p.name}
                         {p.code && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{p.code}</span>}
@@ -166,7 +147,7 @@ export default async function PayrollPolicyPage({
                       <td className="px-4 py-2.5 text-muted-foreground tabular-nums">{todayInKualaLumpur(new Date(p.updatedAt))}</td>
                       <td className="px-4 py-2.5">
                         <div className="flex items-center justify-end gap-3">
-                          <Link href={`${PAGE}?edit=${p.id}`} className="text-xs font-medium text-primary hover:underline">
+                          <Link href={policyEditHref(p.id)} className="text-xs font-medium text-primary hover:underline">
                             {t('edit')}
                           </Link>
                           {/* 2.1.2 — Copy: duplicate the policy (type + rate + config) under a "(copy)" name. */}
@@ -209,39 +190,6 @@ export default async function PayrollPolicyPage({
             </div>
           </Card>
 
-          {(editing || newParam) && (
-            <PolicyWizard
-              mode={editing ? 'edit' : 'create'}
-              editing={
-                editing
-                  ? {
-                      id: editing.id,
-                      name: editing.name,
-                      code: editing.code,
-                      description: editing.description,
-                      policyType: editing.policyType,
-                      status: editing.status,
-                      payRule: editing.payRule as WizardPolicy['payRule'],
-                      config: (editing.config ?? null) as WizardPolicy['config'],
-                    }
-                  : null
-              }
-              companies={companies.map((c) => ({ id: c.id, name: c.name }))}
-              payComponents={payComponents.map((c) => ({ id: c.id, name: c.name, code: c.code }))}
-              policyTypes={POLICY_TYPES}
-              enabledTypes={[...ENABLED_TYPES]}
-              cutOffPerTypes={CUT_OFF_PER_TYPES}
-              payrollFrequencies={PAYROLL_FREQUENCIES}
-              editingFrequency={editingFrequency}
-              editingCutOff={(editingCutOff ?? null) as WizardCutOff}
-              cutOffPreview={cutOffPreview.map((r) => ({ type: r.type, start: r.window.start, end: r.window.end }))}
-              schedulePreview={{ frequency: schedulePreview.frequency, periods: schedulePreview.periods.map((p) => ({ seq: p.seq, start: p.start, end: p.end })) }}
-              previewPeriod={previewPeriod}
-              anchorMin={ANCHOR_MIN}
-              anchorMax={ANCHOR_MAX}
-              cancelHref={PAGE}
-            />
-          )}
         </>
       )}
     </div>

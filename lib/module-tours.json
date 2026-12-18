@@ -1343,5 +1343,58 @@
         }
       }
     ]
+  },
+  "supportTickets": {
+    "id": "supportTickets",
+    "steps": [
+      {
+        "id": "1",
+        "route": "/support/tickets",
+        "target": "[data-tour=\"support-tickets-mine\"]",
+        "placement": "bottom",
+        "text": {
+          "title": "Find your tickets",
+          "body": "My Tickets lists your own tickets and drafts. Search by Ticket ID or filter by category, module, priority, status or submission date, then open a ticket to read its conversation and history.",
+          "lang": "en"
+        }
+      },
+      {
+        "id": "2",
+        "route": "/support/tickets/new",
+        "target": "[data-tour=\"support-ticket-form\"]",
+        "placement": "top",
+        "text": {
+          "title": "Raise a ticket",
+          "body": "Choose the company, category, module and priority, then describe what you did, what you expected and what you saw. Attach up to five files to each message. Submit gives the ticket its Ticket ID; Save draft keeps it private to you.",
+          "lang": "en"
+        }
+      },
+      {
+        "id": "3",
+        "route": "/support/tickets",
+        "target": null,
+        "placement": "center",
+        "text": {
+          "title": "Reply, confirm or reopen",
+          "body": "When the HR team asks for more information, reply in the ticket. When it is resolved, confirm to close it or reopen it with the same Ticket ID. A resolved ticket you do not answer closes 7 days after it was resolved.",
+          "lang": "en"
+        }
+      },
+      {
+        "id": "4",
+        "route": "/support/desk",
+        "target": "[data-tour=\"support-desk-queue\"]",
+        "placement": "bottom",
+        "text": {
+          "title": "Work the Support Desk",
+          "body": "HR administrators see the submitted tickets of the companies they administer. New and Waiting for us count the tickets that need the desk; open one to assign it, reply, ask for information, add an internal note or resolve it.",
+          "lang": "en"
+        },
+        "roles": [
+          "hr_admin",
+          "super_admin"
+        ]
+      }
+    ]
   }
 }

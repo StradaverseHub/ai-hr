@@ -507,16 +507,12 @@ describe('§3 the services', () => {
     expect((await rowOf(b.annualLeaveTypeId)).role).toBe('annual');
   });
 
-  it('switching ON is refused while employees are blocked from applying — the statutory promise must be true on day one', async () => {
+  it('bcf3c0ce — a stored "employees cannot apply" no longer blocks switching ON: the switch is not read any more', async () => {
+    // The refusal protected a promise ("employees can always apply for Annual Leave") that eligibility now keeps
+    // on its own: the can-apply switch left the screen and requestLeave no longer reads the column.
     await setArchived(b.annualLeaveTypeId, true);
     const al = await mkType('AL', '*Annual Leave');
     await owner.db.update(schema.leaveType).set({ employeeCanApply: false }).where(eq(schema.leaveType.id, al));
-    const e = await refusal(updateLeaveType(ctx(), { id: al, name: '*Annual Leave', isAnnualLeave: true }));
-    expect(e).toBeInstanceOf(LeaveTypeRuleError);
-    expect((e as Error).message).toContain('blocked from applying');
-    expect((await rowOf(al)).role).toBeNull();
-    // CONTROL — allow applications and the same save goes through.
-    await owner.db.update(schema.leaveType).set({ employeeCanApply: true }).where(eq(schema.leaveType.id, al));
     await updateLeaveType(ctx(), { id: al, name: '*Annual Leave', isAnnualLeave: true });
     expect((await rowOf(al)).role).toBe('annual');
   });

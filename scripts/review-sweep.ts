@@ -50,6 +50,7 @@ import { sweepLeaveApprovalEscalations } from '../core/leave-escalation';
 import { sweepAttendanceWorkflowEscalations } from '../core/attendance-workflow-escalation';
 import { sweepDueMovements } from '../core/movement-apply';
 import { sweepRewardAccessLeavers, sweepRewardAccessRequestLapses } from '../packs/rewards/access-leaver-sweep';
+import { sweepSupportTickets } from '../packs/support-tickets/sweep';
 import { runAutomaticChasers, runHrOrchestrator } from '../core/hr-orchestrator';
 import { engineWorkingDayCalendar } from '../core/automatic-chasers';
 import { maintainModuleAgentReleasesAsScheduledAgent } from '../core/module-agent-maintenance';
@@ -143,6 +144,8 @@ async function main() {
   let loopCasesClosed = 0;
   let loopRunsStopped = 0;
   let loopRunsFailed = 0;
+  let totalSupportTicketsAutoClosed = 0;
+  let totalSupportTicketUploadsCleared = 0;
   for (const t of tenants) {
     try {
       // Engine jobs retain the legacy no-login context: actorOf stamps system.
@@ -187,6 +190,12 @@ async function main() {
       // b47378d2: stale Reward Desk access requests lapse here, not inside the Access page read.
       const rewardLapsed = isModuleEnabled(ctx, 'rewards') ? await sweepRewardAccessRequestLapses(ctx, owner.withTenant) : 0;
       if (rewardLapsed) console.log(`  · Reward Desk access: ${rewardLapsed} stale access request(s) lapsed`);
+      // Board 773bab8f: Support Tickets Resolved for 7 days close automatically (the writer is told), and staged files
+      // never sent are cleared. Owner connection, bounded batches; before dispatch so the close notices go out tonight.
+      const supportTickets = isModuleEnabled(ctx, 'support_tickets') ? await sweepSupportTickets(ctx, owner.withTenant) : null;
+      if (supportTickets && (supportTickets.autoClosed || supportTickets.uploadsCleared)) console.log(`  · Support Tickets: ${supportTickets.autoClosed} ticket(s) closed after 7 days Resolved, ${supportTickets.uploadsCleared} unsent file(s) cleared`);
+      totalSupportTicketsAutoClosed += supportTickets?.autoClosed ?? 0;
+      totalSupportTicketUploadsCleared += supportTickets?.uploadsCleared ?? 0;
       // ADR-0084 §2.5 — chase incomplete records. Runs BEFORE dispatch so the nudge events it appends
       // become notifications in this same pass rather than waiting a day for the next admin page load.
       // Returns `disabled` for a tenant that has not switched it on, which is the default and is not a
@@ -426,6 +435,8 @@ async function main() {
         digestsStopped: morning.totals?.stopped ?? 0,
         digestsFailed: (morning.totals?.failed ?? 0) + (morning.totals?.failedTenants ?? 0) + (morning.totals ? 0 : 1),
         digestsCappedTenants: morning.totals?.cappedTenants ?? 0,
+        supportTicketsAutoClosed: totalSupportTicketsAutoClosed,
+        supportTicketUploadsCleared: totalSupportTicketUploadsCleared,
       },
     });
   } catch (e) {

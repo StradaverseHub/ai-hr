@@ -225,6 +225,7 @@ export default async function ApprovalsPage({
   const parsedCategory = parseApprovalCategory(focus?assignedApprovalCategory(focus.kind):categoryParam, { admin, resignationAccess:resignationWork.total>0 });
   const category = attendanceOnly && !['all','attendance','overtime'].includes(parsedCategory) ? 'all' : parsedCategory;
   const t = await getTranslations('approvals');
+  const tOnBehalf = await getTranslations('leaveOnBehalf');
   const tResignation=await getTranslations('resignationJourney');
   // L5: the Probation category names each step the same way /tasks does (lib/probation-task-labels.ts).
   const tProbation = await getTranslations('probation');
@@ -646,6 +647,12 @@ export default async function ApprovalsPage({
                       <div className="mt-0.5 max-w-[16rem] whitespace-normal text-xs text-muted-foreground/80">
                         <span className="font-medium text-foreground/60">{t('employeeRemark')}:</span>{' '}
                         {r.employeeRemark || r.reason}
+                      </div>
+                    )}
+                    {/* 60c7dca0 — filed for the employee by someone else (Leave › Request on Behalf). */}
+                    {r.submittedByName && (
+                      <div className="mt-0.5 max-w-[16rem] whitespace-normal text-xs text-muted-foreground/80" data-submitted-on-behalf>
+                        {tOnBehalf('submittedOnBehalfBy', { name: r.submittedByName })}
                       </div>
                     )}
                   </td>

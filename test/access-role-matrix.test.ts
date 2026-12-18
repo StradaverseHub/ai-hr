@@ -36,6 +36,15 @@ describe('matrix definition',()=>{
   // Personnel maintenance is one enforced capability: it is offered as Edit only, never as separate Add/Delete.
   expect(ROLE_PERMISSION_MATRIX.find(row=>row.key==='employeeRecords')?.cells.flatMap(cell=>cell.actions)).toEqual(['view','edit']);
  });
+ it('offers Answer support tickets as one company-scoped cell without requirements (board 132ddc4b)',()=>{
+  expect(ROLE_PERMISSION_MATRIX.find(row=>row.key==='supportTickets')).toEqual({key:'supportTickets',module:'supportTickets',
+   cells:[{capabilityId:'support.ticket.answer',actions:['view','add','edit'],requires:[]}]});
+  const withSupport=[...catalog,{id:'support.ticket.answer',scope:'company' as const,supported:true,bindings:bind}];
+  expect(()=>assertRoleGrantHierarchy([{capabilityId:'support.ticket.answer',companyId:child}],withSupport,evidence)).not.toThrow();
+  expect(toggleRoleGrant([{capabilityId:'workforce.view',companyId:other}],withSupport,'support.ticket.answer',child,true))
+   .toEqual([{capabilityId:'workforce.view',companyId:other},{capabilityId:'support.ticket.answer',companyId:child}]);
+  expect(toggleRoleGrant([{capabilityId:'support.ticket.answer',companyId:child}],withSupport,'support.ticket.answer',child,false)).toEqual([]);
+ });
 });
 
 describe('hierarchy',()=>{

@@ -78,6 +78,8 @@ describe('slice 4 — which modules the rail may advertise', () => {
       'performance',
       'recruitment',
       'rewards',
+      // Board 773bab8f — Support Tickets (pack-backed, default off).
+      'support_tickets',
       'system_explorer',
       'system_testing',
       'toil',
@@ -168,6 +170,8 @@ describe('slice 4 — the page-entry courtesy redirect', () => {
     // e6be5a3b (r330) — the test-case library. Its two child routes (/new, /[id]) carry the same pair of
     // guards; only the ENTRY page is listed here, which is this map's contract.
     system_testing: 'app/admin/system-testing/page.tsx',
+    // Board 773bab8f — My Tickets; Submit a Ticket, the ticket page and the Support Desk carry the same guard.
+    support_tickets: 'app/support/tickets/page.tsx',
   };
 
   // ADR-0082 — the one entry page that must NOT redirect. With the module off, /assistant still renders

@@ -300,22 +300,22 @@ describe('the ring, the order, the hidden types, the Taken-only card', () => {
     expect(d.cards.filter((c) => c.annualLeave).map((c) => c.leaveTypeId).sort()).toEqual([b.annualLeaveTypeId, byRole].sort());
   });
 
-  it('Hidden types are absent; Primary types come before Secondary ones', async () => {
+  it('bcf3c0ce — no type is hidden any more; Primary (by role) comes before Secondary, whatever HR stored', async () => {
     const emp = await hire('2019-03-01');
-    // Two ways a type resolves to Hidden: HR's switch (visible_to_employee = false — leaveBalances already drops
-    // it) and a code-keyed DEFAULT with no HR choice (UNPAID_MEDICAL — leaveBalances keeps it with placement
-    // 'hidden', and only the dashboard's own filter removes it). Both must be absent.
+    // Two ways a type used to resolve to Hidden: HR's switch (visible_to_employee = false) and a code-keyed
+    // default (UNPAID_MEDICAL). Eligibility alone decides now, so both are on the page. HR's stored placement is
+    // not read either: a type HR set to Primary with no Primary role/code sits with the Secondary ones.
     const hidden = await type({ name: 'AAA Hidden', visibleToEmployee: false });
     const hiddenByDefault = await type({ name: 'AAA Unpaid medical', code: 'UNPAID_MEDICAL', visibleToEmployee: null });
-    const secondary = await type({ name: 'AAA Secondary', essPlacement: 'secondary' });
-    const primary = await type({ name: 'ZZZ Primary', essPlacement: 'primary' });
+    const secondary = await type({ name: 'AAA Secondary', essPlacement: 'primary' });
+    const primary = await type({ name: 'ZZZ Primary', role: 'emergency' });
     for (const t of [hidden, hiddenByDefault, secondary, primary]) await ledger(emp.employmentId, t, 'accrual', 1, `${YEAR}-01-01`);
     const d = await myLeaveDashboard(emp.ctx, emp.employmentId, { today: TODAY });
     const ids = d.cards.map((c) => c.leaveTypeId);
-    expect(ids).not.toContain(hidden);
-    expect(ids).not.toContain(hiddenByDefault);
-    // (sanity: the read under the dashboard does return it, marked hidden — so the absence above is the filter)
-    expect((await leaveBalances(emp.ctx, emp.employmentId)).find((r) => r.leaveTypeId === hiddenByDefault)?.placement).toBe('hidden');
+    expect(ids).toContain(hidden);
+    expect(ids).toContain(hiddenByDefault);
+    expect((await leaveBalances(emp.ctx, emp.employmentId)).find((r) => r.leaveTypeId === hiddenByDefault)?.placement).toBe('secondary');
+    expect(d.cards.find((c) => c.leaveTypeId === secondary)?.placement).toBe('secondary');
     expect(ids.indexOf(primary)).toBeGreaterThan(-1);
     expect(ids.indexOf(primary), 'Primary before Secondary, whatever the names say').toBeLessThan(ids.indexOf(secondary));
     const firstSecondary = d.cards.findIndex((c) => c.placement === 'secondary');
@@ -338,14 +338,13 @@ describe('the ring, the order, the hidden types, the Taken-only card', () => {
     expect(d2.cards.find((x) => x.leaveTypeId === credit)!.takenOnly).toBe(false);
   });
 
-  it('a figure HR hid from employees never crosses to the page', async () => {
+  it('bcf3c0ce — a figure HR hid before the change is shown now: the stored view setting is not read', async () => {
     const emp = await hire('2019-03-01');
     const T = await type({ essViewConfig: { available: false, pendingApproval: false } });
     await ledger(emp.employmentId, T, 'accrual', 4, `${YEAR}-01-01`);
     const c = (await myLeaveDashboard(emp.ctx, emp.employmentId, { today: TODAY })).cards.find((x) => x.leaveTypeId === T)!;
-    expect(c.balance).toBeNull();
-    expect(c.canApplyFor).toBeNull();
-    expect(c.pending).toBeNull();
+    expect(c.balance).toBe(4);
+    expect(c.pending).toBe(0);
     expect(c.taken).toBe(0);
   });
 });

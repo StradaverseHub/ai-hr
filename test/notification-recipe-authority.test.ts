@@ -13,12 +13,12 @@ const readers:NotificationRecipientReaders<Probe>={
  assessmentReviewTask:(state,_event,phase)=>{state.calls.push({port:'assessmentReviewTask',selector:phase});return Promise.resolve([resolved]);},
  assessmentKpiApproval:port('assessmentKpiApproval'),legacyReviewStarted:port('legacyReviewStarted'),legacyReviewEvaluated:port('legacyReviewEvaluated'),legacyReviewDecidedLetter:port('legacyReviewDecidedLetter'),legacyReviewReminder:port('legacyReviewReminder'),
  delegationStarted:port('delegationStarted'),delegationEnded:port('delegationEnded'),leaveEscalation:port('leaveEscalation'),attendanceEscalation:port('attendanceEscalation'),automaticReviewChase:port('automaticReviewChase'),
- missingClockFollowup:port('missingClockFollowup'),passportFollowup:port('passportFollowup'),lifecycleFollowup:port('lifecycleFollowup'),employeeLoopDigest:port('employeeLoopDigest'),noticePublished:port('noticePublished'),payrollClosed:port('payrollClosed'),bulkJobInitiator:port('bulkJobInitiator'),payrollSubmissionNotice:port('payrollSubmissionNotice'),
+ missingClockFollowup:port('missingClockFollowup'),passportFollowup:port('passportFollowup'),lifecycleFollowup:port('lifecycleFollowup'),employeeLoopDigest:port('employeeLoopDigest'),noticePublished:port('noticePublished'),payrollClosed:port('payrollClosed'),bulkJobInitiator:port('bulkJobInitiator'),supportDesk:port('supportDesk'),payrollSubmissionNotice:port('payrollSubmissionNotice'),
  approvalChase:source=>state=>{state.calls.push({port:'approvalChase',selector:source});return Promise.resolve([resolved]);},
 };
 const registry=createNotificationRegistry(readers),recipes=Object.entries(registry).flatMap(([eventType,value])=>(Array.isArray(value)?value:[value]).map(spec=>({eventType,spec})));
 const eligible=(spec:NotificationSpec<Probe>):NotificationPayload=>spec.recipientGuard?{[spec.recipientGuard.field]:spec.recipientGuard.not?false:true}:{};
-const unsupported=new Set(['attendanceEscalation','bulkJobInitiator','payrollSubmissionNotice','rewardPlanCompanyAdded','rewardPlanRebound','rewardReviewCancelled','rewardConfigChanged','rewardLimitsReapplied','rewardBranchInputsChanged','rewardOffcycleOpened','rewardDataUpdated','rewardDataFinal','rewardDataSyncFailed','rewardPreparationReleased','rewardPreparationChanged','rewardPreparationInvalidated','probation','leaveSubmitted','leaveCancellationSubmitted','overtimeSubmitted','readinessNudge','peerFeedback','assessmentReviewTask','assessmentKpiApproval','legacyReviewStarted','legacyReviewEvaluated','legacyReviewDecidedLetter','legacyReviewReminder','leaveEscalation','automaticReviewChase','missingClockFollowup','passportFollowup','lifecycleFollowup','employeeLoopDigest','approvalChase','rewardEligibilityChanged']);
+const unsupported=new Set(['attendanceEscalation','bulkJobInitiator','supportDesk','payrollSubmissionNotice','rewardPlanCompanyAdded','rewardPlanRebound','rewardReviewCancelled','rewardConfigChanged','rewardLimitsReapplied','rewardBranchInputsChanged','rewardOffcycleOpened','rewardDataUpdated','rewardDataFinal','rewardDataSyncFailed','rewardPreparationReleased','rewardPreparationChanged','rewardPreparationInvalidated','probation','leaveSubmitted','leaveCancellationSubmitted','overtimeSubmitted','readinessNudge','peerFeedback','assessmentReviewTask','assessmentKpiApproval','legacyReviewStarted','legacyReviewEvaluated','legacyReviewDecidedLetter','legacyReviewReminder','leaveEscalation','automaticReviewChase','missingClockFollowup','passportFollowup','lifecycleFollowup','employeeLoopDigest','approvalChase','rewardEligibilityChanged']);
 
 // Reviewed domain identities, independent of the registry's runtime count/factory expansion.
 const expectedRecipeKeys=[
@@ -53,6 +53,7 @@ const expectedRecipeKeys=[
  'leave-request.admin-cancelled|leave.admin-cancelled',
  'leave-request.approved|leave.approved',
  'leave-request.escalation-due|leave.escalation',
+ 'leave-request.on-behalf-decided|leave.on-behalf-decided',
  'leave-request.rejected|leave.rejected',
  'leave-request.self-cancelled|leave.self-cancelled',
  'letter-request.declined|letter-request.declined',
@@ -112,6 +113,15 @@ const expectedRecipeKeys=[
  'toil.accrued|toil.accrued',
  'toil.converted|toil.converted',
  'toil.lapsed|toil.lapsed',
+ // 773bab8f Support Tickets: three desk notices (reader supportDesk) and five to the ticket's writer (subject).
+ 'support-ticket.submitted|support.desk-new',
+ 'support-ticket.writer-replied|support.desk-reply',
+ 'support-ticket.reopened|support.desk-reopened',
+ 'support-ticket.replied|support.ticket-replied',
+ 'support-ticket.info-requested|support.ticket-info-requested',
+ 'support-ticket.resolved|support.ticket-resolved',
+ 'support-ticket.closed|support.ticket-closed',
+ 'support-ticket.desk-reopened|support.ticket-reopened',
 ];
 
 it('executes every actual canonical recipe and independently observes its declared audience/reader binding',async()=>{

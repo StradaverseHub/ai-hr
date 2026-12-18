@@ -5,12 +5,12 @@
  *   · "Reason for change" and "Leave Unit" are gone, and the identity save posts neither the reason nor the
  *     `leaveUnit=1` marker — so saving an Hour type's details keeps it Hour (what the action then stores is pinned
  *     in test/5dce39eb-leave-type-identity-save.test.ts);
- *   · "Keep this type's name from the AI", Employee Tab Placement and Employee Leave View Configuration sit together
- *     in one "More settings" section at the bottom of the tab, CLOSED by default;
- *   · each of the three keeps its own form and marker, and still posts what it posted before — since 3ac01b97 through
- *     the tab's one save bar, which sends only the cards that changed and asks "Save changes?" only for Name, Code
- *     and Paid;
- *   · the other tab-1 settings (leave cycle, employee visibility, payroll) stay outside the section.
+ *   · "Keep this type's name from the AI" sits in one "More settings" section at the bottom of the tab, CLOSED by
+ *     default. bcf3c0ce removed the section's other two settings (Employee Tab Placement and Employee Leave View
+ *     Configuration) and Employee Visibility above it, so the AI box is the section's only form;
+ *   · it keeps its own form and marker, and still posts what it posted before — since 3ac01b97 through the tab's one
+ *     save bar, which sends only the cards that changed and asks "Save changes?" only for Name, Code and Paid;
+ *   · the other tab-1 settings (leave cycle, payroll) stay outside the section.
  *
  * Mounted under the SHIPPING catalogues of all six locales with next-intl's onError collected, so a missing message
  * fails here. Fictional data only.
@@ -41,7 +41,7 @@ const LOCALES = Object.keys(CATALOGUES) as Locale[];
 type Catalogue = {
   admin: {
     leave: Record<string, string> & { placement: Record<string, string>; essView: Record<string, string> };
-    leaveConfigTypes: { moreSettings: { title: string; hint: string } };
+    leaveConfigTypes: { moreSettings: { title: string; hint: string }; employeeAccessNote: string };
   };
 };
 const M = (loc: Locale) => (CATALOGUES[loc] as unknown as Catalogue).admin;
@@ -81,17 +81,12 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     minAdvanceDays: null,
     minAdvanceDayType: null,
     customMessages: null,
-    essViewConfig: { taken: true, available: true, eligible: false },
-    formulaExplanations: null,
     dayTypeInclusion: null,
     color: null,
     icon: null,
     leaveUnit: 'hour',
     yearCycleOverride: null,
     probationEligibility: null,
-    visibleToEmployee: null,
-    employeeCanApply: null,
-    essPlacement: 'secondary',
     role: null,
     counting: 'working_days',
     perDateApproval: false,
@@ -127,7 +122,6 @@ function mount(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab =
         sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         orgAssignmentOptions={{}}
         balanceSourceOptions={[]}
-        formulaTemplate={null}
         openTab="identity"
         updateTypeAction={noop}
         archiveTypeAction={noop}
@@ -161,8 +155,8 @@ async function pressSave(user: ReturnType<typeof userEvent.setup>) {
   await user.click(barSave());
 }
 
-describe('5dce39eb · More settings, closed by default, in every locale', () => {
-  it.each(LOCALES)('%s — one closed section holding the AI box, placement and the view configuration', (loc) => {
+describe('5dce39eb + bcf3c0ce · More settings, closed by default, in every locale', () => {
+  it.each(LOCALES)('%s — one closed section holding only the AI box; no placement, view configuration or visibility', (loc) => {
     const { view, errors } = mount(loc, typeData());
     const m = M(loc);
     const section = moreSettings(view.container);
@@ -172,24 +166,41 @@ describe('5dce39eb · More settings, closed by default, in every locale', () => 
     const summary = section.querySelector('summary')!;
     expect(summary.textContent).toContain(m.leaveConfigTypes.moreSettings.title);
     expect(section.textContent).toContain(m.leaveConfigTypes.moreSettings.hint);
-    for (const marker of ['aiSensitivity', 'placement', 'essView', 'formula']) {
-      const form = formWithMarker(view.container, marker);
-      expect(form, `${marker} form rendered`).toBeTruthy();
-      expect(section.contains(form), `${marker} lives inside More settings`).toBe(true);
-    }
+    const ai = formWithMarker(view.container, 'aiSensitivity');
+    expect(ai, 'aiSensitivity form rendered').toBeTruthy();
+    expect(section.contains(ai), 'the AI box lives inside More settings').toBe(true);
+    expect(section.querySelectorAll('form'), 'the AI box is the section\'s only form').toHaveLength(1);
     expect(section.textContent).toContain(m.leave.aiSensitiveLabel);
-    expect(section.textContent).toContain(m.leave.placement.sectionTitle);
-    expect(section.textContent).toContain(m.leave.essView.sectionTitle);
+    // bcf3c0ce — the three employee display settings are gone from the whole tab.
+    for (const marker of ['placement', 'essView', 'formula', 'visibility']) {
+      expect(formWithMarker(view.container, marker), `${marker} form is gone`).toBeFalsy();
+    }
+    const tab = view.container.querySelector('[id^="tab-identity-"]')!;
+    for (const name of ['placementValue', 'employeeCanApply', 'essView_taken', 'formula_taken_description']) {
+      expect(tab.querySelector(`[name="${name}"]`), `${name} no longer renders`).toBeNull();
+    }
+    expect(tab.textContent).not.toContain(m.leave.placement.sectionTitle);
+    expect(tab.textContent).not.toContain(m.leave.essView.sectionTitle);
+    // The one line of help that replaces them, outside the section.
+    const note = screen.getByTestId('employee-access-note');
+    expect(note.textContent).toBe(m.leaveConfigTypes.employeeAccessNote);
+    expect(m.leaveConfigTypes.employeeAccessNote.trim()).not.toBe('');
+    expect(section.contains(note)).toBe(false);
     // The other tab-1 settings stay where they were, outside the section.
-    for (const marker of ['identity', 'yearCycle', 'visibility', 'payrollImpact']) {
+    for (const marker of ['identity', 'yearCycle', 'payrollImpact']) {
       const form = formWithMarker(view.container, marker);
       expect(form, `${marker} form rendered`).toBeTruthy();
       expect(section.contains(form), `${marker} stays outside More settings`).toBe(false);
     }
     // More settings is the last thing on the tab.
-    const tab = view.container.querySelector('[id^="tab-identity-"]')!;
     expect(tab.lastElementChild).toBe(section);
     expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  it('the English help line names eligibility as the one rule, word for word from the approved plan', () => {
+    expect(M('en').leaveConfigTypes.employeeAccessNote).toBe(
+      'Employees see and can apply for this leave type when they are eligible for it. Set this on Who is eligible.',
+    );
   });
 });
 
@@ -226,46 +237,7 @@ describe('5dce39eb · Reason for change and Leave Unit are gone', () => {
   });
 });
 
-describe('5dce39eb · the forms under More settings post what they posted before (through the tab bar since 3ac01b97)', () => {
-  it('Employee Tab Placement posts placement=1 with the chosen value, the id and the stored name', async () => {
-    const user = userEvent.setup();
-    const action = saveSpy();
-    const { view } = mount('en', typeData(), action);
-    const form = formWithMarker(view.container, 'placement');
-    // No Save of its own: the tab's bar is the only one.
-    expect(within(form).queryByRole('button', { name: M('en').leave.save, hidden: true })).toBeNull();
-    await user.selectOptions(form.querySelector('select[name="placementValue"]') as HTMLSelectElement, 'hidden');
-    await pressSave(user);
-    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole('alertdialog'), 'only Name, Code and Paid ask first').toBeNull();
-    const sent = sentForms(action);
-    expect(sent, 'only the changed card is sent').toHaveLength(1);
-    const [fd] = sent;
-    expect(fd.get('placement')).toBe('1');
-    expect(fd.get('placementValue')).toBe('hidden');
-    expect(fd.get('id')).toBe('lt-study-hours');
-    expect(fd.get('name')).toBe('Study Release');
-    expect(fd.has('identity')).toBe(false);
-  });
-
-  it('Employee Leave View Configuration posts essView=1 and formula=1 together with the ticked lines', async () => {
-    const user = userEvent.setup();
-    const action = saveSpy();
-    const { view } = mount('en', typeData(), action);
-    const form = formWithMarker(view.container, 'essView');
-    expect(form).toBe(formWithMarker(view.container, 'formula'));
-    await user.click(form.querySelector('input[name="essView_eligible"]') as HTMLInputElement);
-    await pressSave(user);
-    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
-    const [fd] = sentForms(action);
-    expect(fd.get('essView')).toBe('1');
-    expect(fd.get('formula')).toBe('1');
-    expect(fd.get('essView_taken')).toBe('on');
-    expect(fd.get('essView_available')).toBe('on');
-    expect(fd.get('essView_eligible')).toBe('on');
-    expect(fd.get('name')).toBe('Study Release');
-  });
-
+describe('5dce39eb · the AI box under More settings posts what it posted before (through the tab bar since 3ac01b97)', () => {
   it('the AI box posts aiSensitivity=1, and nothing from the identity form', async () => {
     const user = userEvent.setup();
     const action = saveSpy();
@@ -278,13 +250,12 @@ describe('5dce39eb · the forms under More settings post what they posted before
     expect([...fd.keys()].sort()).toEqual(['aiSensitivity', 'id', 'name']);
   });
 
-  it('changing two of them sends both in one save, in the order they appear, and nothing else', async () => {
+  it('changing the payroll card and the AI box sends both in one save, in screen order, and nothing else', async () => {
     const user = userEvent.setup();
     const action = saveSpy();
     const { view } = mount('en', typeData(), action);
-    await user.selectOptions(
-      formWithMarker(view.container, 'placement').querySelector('select[name="placementValue"]') as HTMLSelectElement,
-      'primary',
+    await user.click(
+      within(formWithMarker(view.container, 'payrollImpact')).getByRole('checkbox', { name: M('en').leave.sendToPayrollLabel, hidden: true }),
     );
     await user.click(
       within(formWithMarker(view.container, 'aiSensitivity')).getByRole('checkbox', { name: M('en').leave.aiSensitiveLabel, hidden: true }),
@@ -293,6 +264,6 @@ describe('5dce39eb · the forms under More settings post what they posted before
     await pressSave(user);
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     const sent = sentForms(action);
-    expect(sent.map((fd) => (fd.has('aiSensitivity') ? 'ai' : fd.has('placement') ? 'placement' : 'other'))).toEqual(['ai', 'placement']);
+    expect(sent.map((fd) => (fd.has('aiSensitivity') ? 'ai' : fd.has('payrollImpact') ? 'payroll' : 'other'))).toEqual(['payroll', 'ai']);
   });
 });

@@ -26,7 +26,7 @@ import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
 import { LEAVE_CONFIG_MAP } from '../components/leave-config-map';
-import { leavePack } from '../packs/leave';
+import { LEAVE_SETTINGS_DESTINATIONS, LEAVE_SETTINGS_HREF, leavePack } from '../packs/leave';
 import { REGISTERED_ROUTES, SCREENS } from '../lib/permissions';
 import { IMPORT_FILE_MESSAGE_KEYS } from '../lib/import-file';
 import {
@@ -51,9 +51,13 @@ const ACTIONS = 'app/admin/leave-config/history-import/actions.ts';
 
 describe('the three registries agree about the new row', () => {
   it('the fly-out row, the map group and the permission route all name the same address', () => {
+    // 67ecc50f — the row is a Leave > Settings CARD now: the fly-out's Settings row owns its href and sub-screens.
     const children = leavePack.navNodes!.find((n) => n.group === 'admin')!.children;
-    const row = children.find((c) => c.href === HREF);
-    expect(row, 'the Leave Config fly-out must carry the row').toBeTruthy();
+    expect(children.find((c) => c.href === HREF), 'no HR-group row any more').toBeUndefined();
+    expect(children.find((c) => c.href === LEAVE_SETTINGS_HREF)!.ownedSubpaths).toEqual(
+      expect.arrayContaining([HREF, '/admin/leave-config/history-import', '/admin/leave-config/bf-import']));
+    const row = LEAVE_SETTINGS_DESTINATIONS.find((c) => c.href === HREF);
+    expect(row, 'Leave > Settings must carry the card').toBeTruthy();
     expect(row!.labelKey).toBe('leaveDataImport');
     // One page, no tabs, no sub-screen — so nothing for the row to stay lit on beyond its own href.
     expect(row!.ownedSubpaths ?? []).toEqual(['/admin/leave-config/history-import', '/admin/leave-config/bf-import']);
@@ -73,13 +77,11 @@ describe('the three registries agree about the new row', () => {
     expect(owner.guard).toBe('requireAdmin');
   });
 
-  it('it sits immediately after Leave Adjustments — the balance importer, then the record importer', () => {
-    const labels = leavePack.navNodes!.find((n) => n.group === 'admin')!.children.map((c) => c.labelKey);
-    const i = labels.indexOf('leaveAdjustments');
-    expect(labels[i + 1]).toBe('leaveDataImport');
-    // …and the same order in the map, which is what test/r266 asserts both ways.
-    const ids = LEAVE_CONFIG_MAP.map((g) => g.id);
-    expect(ids[ids.indexOf('adjustments') + 1]).toBe('leaveDataImport');
+  // 67ecc50f — UPDATED, NOT LOOSENED: the row left the HR group (it sat directly after Leave Adjustments) and is
+  // the LAST Leave > Settings card, so every existing card keeps its place. The map follows the row, as r266 asserts.
+  it('is the last Leave > Settings card, and the map group follows it', () => {
+    expect(LEAVE_SETTINGS_DESTINATIONS.at(-1)!.labelKey).toBe('leaveDataImport');
+    expect(LEAVE_CONFIG_MAP.at(-1)!.id).toBe('leaveDataImport');
   });
 
   it('the older importer is RENAMED, not moved: same id, same route, new label only', () => {

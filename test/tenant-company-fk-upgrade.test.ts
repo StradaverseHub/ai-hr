@@ -486,6 +486,16 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13500,version:'7',when:1795495010100,tag:'10100_individual_import_stop_timing',breakpoints:true},
  // 17 Dec 2026 (board 8a648e1b, 10120) — Preview Recalculation Log read, employee search history part and a partial bulk_job index. No company or tenant key.
  {idx:13520,version:'7',when:1795495010120,tag:'10120_payroll_tax_basis_job_log',breakpoints:true},
+ // 17 Dec 2026 (board 773bab8f, 10130) — Support Tickets stage 1: the ticket carries a validated NO ACTION company/tenant key.
+ {idx:13530,version:'7',when:1795495010130,tag:'10130_support_tickets',breakpoints:true},
+ // 18 Dec 2026 (board 60c7dca0, 10140) — leave on-behalf submitter and acting-mode columns (employment and app_user references, no company key), app.approval_history_page redefined and one read definer.
+ {idx:13540,version:'7',when:1795495010140,tag:'10140_leave_on_behalf',breakpoints:true},
+ // 18 Dec 2026 (board 132ddc4b, 10150) — "Answer support tickets": one capability, its grants and the desk read rules. No company or tenant key.
+ {idx:13550,version:'7',when:1795495010150,tag:'10150_support_ticket_answer_access',breakpoints:true},
+ // 18 Dec 2026 (board f092b402, 10160) — Support ticket emails (opt-in): an email category and three restated functions. No company or tenant key.
+ {idx:13560,version:'7',when:1795495010160,tag:'10160_support_ticket_email',breakpoints:true},
+ // 18 Dec 2026 (board 0a9934e0 stage 1, 10170) — leave_type.min_days_per_application (nullable, CHECK). No company or tenant key.
+ {idx:13570,version:'7',when:1795495010170,tag:'10170_leave_type_min_days_per_application',breakpoints:true},
  // 18 Dec 2026 (board 6e7d2d2f stage 1, 10180) — Payroll Transaction Submission for non-HR users; eight new tables keyed by tenant (and company where scoped) with row security and grants.
  {idx:13580,version:'7',when:1795495010180,tag:'10180_payroll_txn_submission',breakpoints:true},
 ];
@@ -2097,6 +2107,18 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.error_record_review(uuid,text,text,text)',app:true},
    {fn:'app.error_record_company_in_use(uuid)',app:true},
    {fn:'app.error_record_guard()',app:false},
+   // 10130 (board 773bab8f) Support Tickets: the ticket guard and the two file/reply triggers are private; the company delete
+   // panel asks whether a company has a ticket.
+   {fn:'app.support_ticket_guard()',app:false},
+   {fn:'app.support_ticket_message_touch()',app:false},
+   {fn:'app.support_ticket_attachment_limit()',app:false},
+   {fn:'app.support_ticket_company_in_use(uuid)',app:true},
+   // 10150 (board 132ddc4b): the desk's companies and the Assign to list / desk notice recipients are the application's;
+   // the per-company answerer list they share is owner-only.
+   {fn:'app.support_desk_company_ids()',app:true},
+   {fn:'app.support_ticket_answerers(uuid,uuid)',app:false},
+   {fn:'app.support_ticket_answerer_ids(uuid)',app:true},
+   {fn:'app.support_ticket_desk_recipients(uuid)',app:true},
    // 9110 (189d139a): budget sharing within a Business Unit — the exemption's save and attachments, a review's transfers,
    // and the transfer commands (lock, raise, decide, reverse); the pair check, row read and Exemptions section stay owner-only.
    {fn:'app.reward_budget_sharing_section(uuid,uuid)',app:false},
@@ -2236,6 +2258,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // ai_hr_app executes).
    {fn:'app.payroll_tax_basis_job_log(timestamp with time zone,uuid,integer)',app:true},
    {fn:'app.payroll_tax_basis_subject_search(uuid[],text,text,uuid,uuid,integer)',app:true},
+   // 10140 (board 60c7dca0): the employee's own on-behalf names read (PUBLIC revoked, ai_hr_app executes).
+   {fn:'app.own_leave_request_acting(uuid[])',app:true},
    // 10180 (board 6e7d2d2f): the caller's submit and review company sets, the submitter employee lookup and the reference
    // counter (PUBLIC revoked, ai_hr_app executes), and the three edit guards (owner only; triggers need no grant).
    {fn:'app.payroll_txn_submit_company_ids()',app:true},
@@ -2336,6 +2360,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_individual_import_request_cancel(uuid)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.payroll_tax_basis_job_log(timestamp with time zone,uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_tax_basis_subject_search(uuid[],text,text,uuid,uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.own_leave_request_acting(uuid[])","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_submit_company_ids()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_review_company_ids()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_submitter_employees(uuid,text,text,text[],uuid[],integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
@@ -3548,6 +3573,15 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10040 (16282297): a named selection's employees, per rule version; row security on, not forced (as its rule's
    // table), and the application reads and writes it under the four policies registered below.
    'entitlement_eligibility_member':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   // 10130 (board 773bab8f): Support Tickets. Tickets: read, insert, update (drafts, the writer's two answers, the desk) and
+   // delete (drafts only, by policy). Messages, files and history: append-only (read, insert). Staged uploads: the
+   // uploader's own. The counter: owner only, written by the guard trigger.
+   'support_ticket':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   'support_ticket_counter':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'support_ticket_message':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'support_ticket_attachment':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'support_ticket_event':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'support_ticket_upload':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
    // 10180 (6e7d2d2f): the eight Payroll Transaction Submission tables; row security on, not forced, and the application
    // writes only what each flow needs (versions and actions are append-only, submissions are never deleted).
    'payroll_txn_submitter_grant':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
@@ -3893,6 +3927,23 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
    {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_update',cmd:'UPDATE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
    {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_delete',cmd:'DELETE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:null},
+   // 10130 (board 773bab8f) Support Tickets: the writer reads their own tickets, replies, files and 'all' history; the desk
+   // reads its companies' submitted tickets with notes. Company lists are one InitPlan per statement (ADR 0181).
+   // 10150 (board 132ddc4b): the desk branches read app.support_desk_company_ids() ("Answer support tickets"); the
+   // writer's own insert and draft rules keep their 10130 text.
+   {table:'support_ticket',name:'support_ticket_read',cmd:'SELECT',role:'public',using:"tenant_id = app.current_tenant_id() AND (reporter_user_id = (SELECT app.current_user_id()) OR (status <> 'draft' AND (SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])))",check:null},
+   {table:'support_ticket',name:'support_ticket_insert',cmd:'INSERT',role:'public',using:null,check:"tenant_id = app.current_tenant_id() AND reporter_user_id = (SELECT app.current_user_id()) AND status IN ('draft','new') AND (SELECT app.principal_snapshot_current()) AND (company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) OR company_id IN (SELECT g.company_id FROM app.current_grants() g WHERE g.company_id IS NOT NULL) OR company_id IN (SELECT e.company_id FROM public.employment e JOIN public.app_user u ON u.tenant_id = e.tenant_id AND u.person_id = e.person_id WHERE u.id = (SELECT app.current_user_id()) AND e.terminated_on IS NULL)) AND (affected_employment_id IS NULL OR EXISTS (SELECT 1 FROM public.employment v WHERE v.id = support_ticket.affected_employment_id))"},
+   {table:'support_ticket',name:'support_ticket_draft_update',cmd:'UPDATE',role:'public',using:"tenant_id = app.current_tenant_id() AND reporter_user_id = (SELECT app.current_user_id()) AND status = 'draft'",check:"tenant_id = app.current_tenant_id() AND reporter_user_id = (SELECT app.current_user_id()) AND status IN ('draft','new') AND (SELECT app.principal_snapshot_current()) AND (company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) OR company_id IN (SELECT g.company_id FROM app.current_grants() g WHERE g.company_id IS NOT NULL) OR company_id IN (SELECT e.company_id FROM public.employment e JOIN public.app_user u ON u.tenant_id = e.tenant_id AND u.person_id = e.person_id WHERE u.id = (SELECT app.current_user_id()) AND e.terminated_on IS NULL)) AND (affected_employment_id IS NULL OR EXISTS (SELECT 1 FROM public.employment v WHERE v.id = support_ticket.affected_employment_id))"},
+   {table:'support_ticket',name:'support_ticket_writer_answer',cmd:'UPDATE',role:'public',using:"tenant_id = app.current_tenant_id() AND reporter_user_id = (SELECT app.current_user_id()) AND status IN ('pending_user','resolved')",check:"tenant_id = app.current_tenant_id() AND reporter_user_id = (SELECT app.current_user_id()) AND status IN ('open','closed','reopened') AND (status <> 'closed' OR (close_reason = 'confirmed' AND closed_by = (SELECT app.current_user_id())))"},
+   {table:'support_ticket',name:'support_ticket_desk_update',cmd:'UPDATE',role:'public',using:"tenant_id = app.current_tenant_id() AND status <> 'draft' AND (SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])",check:"tenant_id = app.current_tenant_id() AND status <> 'draft' AND (SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])"},
+   {table:'support_ticket',name:'support_ticket_draft_delete',cmd:'DELETE',role:'public',using:"tenant_id = app.current_tenant_id() AND reporter_user_id = (SELECT app.current_user_id()) AND status = 'draft'",check:null},
+   {table:'support_ticket_message',name:'support_ticket_message_read',cmd:'SELECT',role:'public',using:"tenant_id = app.current_tenant_id() AND ((kind = 'reply' AND reporter_user_id = (SELECT app.current_user_id())) OR ((SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])))",check:null},
+   {table:'support_ticket_message',name:'support_ticket_message_insert',cmd:'INSERT',role:'public',using:null,check:"tenant_id = app.current_tenant_id() AND author_user_id = (SELECT app.current_user_id()) AND ( (kind = 'reply' AND reporter_user_id = (SELECT app.current_user_id()) AND EXISTS (SELECT 1 FROM public.support_ticket t WHERE t.id = support_ticket_message.ticket_id AND t.status NOT IN ('draft','closed'))) OR ((SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[]) AND EXISTS (SELECT 1 FROM public.support_ticket t WHERE t.id = support_ticket_message.ticket_id AND t.status <> 'draft')))"},
+   {table:'support_ticket_attachment',name:'support_ticket_attachment_read',cmd:'SELECT',role:'public',using:"tenant_id = app.current_tenant_id() AND ((message_kind <> 'internal_note' AND reporter_user_id = (SELECT app.current_user_id())) OR ((SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])))",check:null},
+   {table:'support_ticket_attachment',name:'support_ticket_attachment_insert',cmd:'INSERT',role:'public',using:null,check:"tenant_id = app.current_tenant_id() AND uploaded_by = (SELECT app.current_user_id()) AND (message_id IS NULL OR EXISTS (SELECT 1 FROM public.support_ticket_message m WHERE m.id = support_ticket_attachment.message_id AND m.author_user_id = (SELECT app.current_user_id()))) AND ((reporter_user_id = (SELECT app.current_user_id()) AND message_kind IN ('submission','reply') AND EXISTS (SELECT 1 FROM public.support_ticket t WHERE t.id = support_ticket_attachment.ticket_id AND t.status NOT IN ('draft','closed'))) OR ((SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[]) AND message_kind IN ('reply','internal_note') AND EXISTS (SELECT 1 FROM public.support_ticket t WHERE t.id = support_ticket_attachment.ticket_id AND t.status <> 'draft')))"},
+   {table:'support_ticket_event',name:'support_ticket_event_read',cmd:'SELECT',role:'public',using:"tenant_id = app.current_tenant_id() AND ((visibility = 'all' AND reporter_user_id = (SELECT app.current_user_id())) OR ((SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])))",check:null},
+   {table:'support_ticket_event',name:'support_ticket_event_insert',cmd:'INSERT',role:'public',using:null,check:"tenant_id = app.current_tenant_id() AND actor_user_id = (SELECT app.current_user_id()) AND ( (reporter_user_id = (SELECT app.current_user_id()) AND visibility = 'all' AND kind IN ('submitted','replied','status_changed','confirmed','reopened','closed')) OR ((SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])))"},
+   {table:'support_ticket_upload',name:'support_ticket_upload_own',cmd:'ALL',role:'public',using:"tenant_id = app.current_tenant_id() AND uploader_user_id = (SELECT app.current_user_id())",check:"tenant_id = app.current_tenant_id() AND uploader_user_id = (SELECT app.current_user_id())"},
    // 10180 (6e7d2d2f): Payroll Transaction Submission. Tenant-pinned; submitters see and write their own rows in the
    // companies they may submit for, reviewers and payroll administrators read their companies' rows. Each function
    // runs once per statement (initPlan).
@@ -4395,6 +4446,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    { rel: 'leave_approval_cc_delivery', conname: 'leave_approval_cc_delivery_company_tenant_fk', convalidated: true, action: 'a' },
    // 9150 (board a8305c22, renumbered from 9090): error records' validated NO ACTION company/tenant key (ADR-0174).
    { rel: 'app.error_record', conname: 'error_record_company_tenant_fk', convalidated: true, action: 'a' },
+   // 10130 (board 773bab8f): the ticket's validated NO ACTION company/tenant key (ADR-0174).
+   { rel: 'support_ticket', conname: 'support_ticket_company_tenant_fk', convalidated: true, action: 'a' },
    // 10180 (board 6e7d2d2f): Payroll Transaction Submission's grant, reviewer and submission tables carry the same
    // validated NO ACTION company/tenant key (lines, versions, attachments and actions reach it through the submission).
    { rel: 'payroll_txn_submitter_grant', conname: 'payroll_txn_submitter_grant_company_tenant_fk', convalidated: true, action: 'a' },

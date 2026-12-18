@@ -63,6 +63,13 @@ function relTime(d: Date): string {
   return `${Math.floor(days / 7)}w`;
 }
 
+/** Support Tickets notice kinds (core/notification-registry.ts supportTicketRecipes) → their message keys. */
+const SUPPORT_TICKET_NOTICE_KEYS={
+  'support.desk-new':'deskNew','support.desk-reply':'deskReply','support.desk-reopened':'deskReopened',
+  'support.ticket-replied':'replied','support.ticket-info-requested':'infoRequested','support.ticket-resolved':'resolved',
+  'support.ticket-closed':'closed','support.ticket-reopened':'reopened',
+} as const;
+
 export function NotificationCenter({
   unread:shellUnread,
   items:shellItems,
@@ -156,10 +163,17 @@ export function NotificationCenter({
     if(cancelled)return{title:tRewardsConfig('cancelNotificationTitle',{company:cancelled[1],year:cancelled[2],by:tRewardsConfig(`cancelledByRole.${cancelled[3] as 'gr'|'ctro'|'hr_admin'}`)}),body:tRewardsConfig('cancelNotificationBody')};
     return null;
   },[tReviewPlans,tRewardsConfig]);
-  const notificationText=useCallback((item:NotificationRow)=>reminderText(item)??bulkJobText(item)??submissionText(item)??reviewPlanText(item)??(item.kind==='employee-home.greeting'
+  // 773bab8f Support Tickets: a fixed kind → key contract; the body is the Ticket ID (TKT-YYYY-NNNNNN), passed as a value.
+  const tSupport=useTranslations('supportTickets.notifications');
+  const supportTicketText=useCallback((item:NotificationRow)=>{
+    const key=SUPPORT_TICKET_NOTICE_KEYS[item.kind as keyof typeof SUPPORT_TICKET_NOTICE_KEYS];
+    if(!key||item.title!==`supportTickets.notifications.${key}.title`||!/^(TKT-\d{4}-\d{6,})?$/.test(item.body))return null;
+    return {title:tSupport(`${key}.title`),body:tSupport(`${key}.body`,{ticketNo:item.body})};
+  },[tSupport]);
+  const notificationText=useCallback((item:NotificationRow)=>reminderText(item)??bulkJobText(item)??submissionText(item)??reviewPlanText(item)??supportTicketText(item)??(item.kind==='employee-home.greeting'
     &&item.title==='employeeHome.greetingNotification.title'&&item.body==='employeeHome.greetingNotification.body'
     ?{title:tGreeting('title'),body:tGreeting('body')}:typeof item.kind==='string'&&item.body==='letters.notifications.body'&&item.title==='letters.notifications.'+item.kind.slice(7)&&['letter.approval','letter.approvalReminder','letter.escalation','letter.issued','letter.acknowledgementReminder','letter.returned','letter.rejected','letter.approved','letter.acknowledged','letter.signed','letter.created'].includes(item.kind)
-    ?{title:tLetter(item.kind.slice(7)),body:tLetter('body')}:{title:item.title,body:item.body}),[tGreeting,tLetter,reminderText,bulkJobText,submissionText,reviewPlanText]);
+    ?{title:tLetter(item.kind.slice(7)),body:tLetter('body')}:{title:item.title,body:item.body}),[tGreeting,tLetter,reminderText,bulkJobText,submissionText,reviewPlanText,supportTicketText]);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<TabKey>('notifications');

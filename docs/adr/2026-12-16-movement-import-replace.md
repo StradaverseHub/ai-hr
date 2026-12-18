@@ -94,3 +94,28 @@ Two facts constrain what "remove" can mean:
 - The import's audit trail is the owners' own events plus the marker, and Import History records one item per replaced
   employee (what was rolled back and withdrawn, the hire before and after).
 - A later need to restore the pre-import history is a separate request.
+
+## Amendment, 18 December 2026 (board 0eb763ed): Direct Superior keeps its own dates
+
+Owner-approved plan 0eb763ed. The Direct Superior is maintained independently by its own Effective Date:
+
+- `movementReplacementPlanTx` no longer rolls back a standalone Direct Superior change (a "Changed Direct Superior"
+  event that changed only the administrative reporting line: an Employment-tab change, or an earlier import's own Direct
+  Superior row; a pending one stays pending). It is kept with its original Effective Date. The file's Direct Superior
+  value replaces the superior from that row's date; a blank cell, or one repeating the superior in force, is no change
+  and writes no Direct Superior event. A Direct Superior set as one leg of another movement (a Transfer with a superior)
+  is still rolled back with that movement. The ledger cannot tell an Employment-tab change from an earlier import's
+  standalone Direct Superior row without an unindexed Import History read, so both are kept.
+- `laterReplayPlanTx` (Roll Back, edit, and the import's rollbacks alike) treats a standalone Direct Superior change
+  dated before the corrected date as independent: writeDirectSuperiorTx bounds it by the next line and never
+  re-applies later movements, so it no longer refuses with "falls after the later reportingLineChange event".
+- Rolling back a movement whose own leg set the Direct Superior restores the superior in force just before its date
+  from the dated reporting lines (the line ending on its date inside the recorded predecessor's former period), not
+  only the recorded predecessor id, which a later-entered earlier-dated change splits. If that cannot be done exactly
+  the rollback refuses, naming both dates.
+- The import judges a Direct Superior on the row's Effective Date, the Employment tab's rule: viewable by the importer
+  (otherwise "unknown", revealing nothing), employed on that date, in the employee's company on that date (the
+  destination on an Entity Transfer row), and no reporting loop. A former employee may be named by Employee ID on a row
+  dated while they were employed.
+- The check shows the Direct Superior in force on each row's date ("kept, since …" or "from this row"); Employment
+  History shows it under each event that did not itself change the superior. The two records are never merged.
