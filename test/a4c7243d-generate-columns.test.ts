@@ -75,7 +75,7 @@ describe('a4c7243d stage 3 · the rows carry the figures, the reasons stay as th
 
   it('the run history stores no figures, so its rows have none', () => {
     const rows = runResultRows({
-      employees: [{ employmentId: 'e1', name: 'Aina', employeeCode: null, lines: [{ leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', outcome: 'no_entitlement' }] }],
+      employees: [{ employmentId: 'e1', name: 'Aina', employeeCode: null, lines: [{ leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', outcome: 'no_entitlement', earnedMethodNotAnnualLeave: false }] }],
     });
     expect(rows[0].lines).toBeUndefined();
   });
