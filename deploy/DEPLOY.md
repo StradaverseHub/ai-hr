@@ -848,6 +848,63 @@ readable:
       echo "$LOG"
     # then: tail -f "$LOG"   and   deploy/deploy-state.sh status
 
+#### Recovering `incomplete`: announced and transferred, never launched (`aihr-announced-unlaunched-recovery/v1`)
+
+The CI operator's normal `deploy` writes `pending <candidate>`, rsyncs the source, then revalidates and
+launches. If it exits between the rsync and the launch (18 December 2026: a GitHub secondary rate limit
+during that revalidation), the box reports `state=incomplete`, `ref=<candidate>`, `stale_build=1`, and the
+service keeps serving the previous build. A normal `deploy` retry then refuses ("no complete, stable
+deployed baseline"), and it should. The GitHub calls in verification and revalidation now retry transient
+failures (rate limit, secondary limit, 5xx, network) for up to about 10 minutes, so this is rarer. It can
+still happen.
+
+Use `verify-announced-recovery`, then `deploy-announced-recovery`. Both take the normal `deploy` arguments:
+the same candidate worktree and the same gate run. The route proceeds only when ALL of these hold.
+Otherwise it refuses and says why:
+
+- `state=incomplete`, the status `ref` and the `pending` marker both name the exact verified candidate,
+  and no `deploy.sh` process is alive on the box.
+- The running build is the untouched last complete deploy. `build_id`, `built_build_id` and `built_ref`
+  equal the `current` record (`result=ok`, `exit_code=0`) and `last-ok`. That record is the baseline for
+  every later check: ledger preflight, environment snapshot `baselineBuildId`, and the grant.
+- The applied migration ledger is exactly the baseline's expected ledger. Nothing has migrated.
+- The same gate evidence verifies as for a normal deploy. The lease is valid and still in phase
+  `installing` for this candidate. On `deploy-…`, `AIHR_ANNOUNCED_REVIEWED_CONTROLLER` equals the clean
+  operator controller.
+
+It then follows the normal path. It asserts the existing `pending` marker (it never writes deploy-state
+records), re-runs the idempotent canonical source rsync, and initializes a fresh installation. It sends
+the same gate-verified CI build packet and launches it. The arrival verification is the same as for a
+normal deploy. It never builds on the host. A partly-copied source tree from the earlier attempt is not
+proven by the route's preflight. The profile check compares only `package.json`, against the candidate's.
+The re-run canonical rsync completes the copy before the launch. After the build, arrival runs the full
+`--checksum` comparison of the whole source tree, before and after owned cleanup. If either finds a
+difference, the route refuses and the previous build is retained.
+
+Before the launch, the operator refuses if the installation grant has 5 minutes or less left. `deploy.sh`
+checks expiry only after `begin` clears `pending`, which would turn a recoverable `incomplete` into
+`failed`. GitHub retry waits during the pre-launch revalidations also stop at that deadline. Both rules
+apply to the normal `deploy` as well. A refusal there leaves the state `incomplete`, and this route can
+be run again with a gate that is still under 24 hours old.
+
+If the operator controller is newer than the gate's controller, it must descend from that controller.
+`git diff --name-status --no-renames` must list only added or modified files from
+`ANNOUNCED_CONTROLLER_DELTA` (`.github/ci/announced-recovery.mjs`). Renames, copies and deletions refuse.
+In `alpha-staging.yml`, the only allowed change is these hosted tests added to the integrity step. It also
+needs a successful same-day `controller_only` diagnostic of that controller (`AIHR_RECOVERY_CONTROLLER_RUN_ID`).
+Plan, policy, grant and installer code stay byte-identical to what the gate ran.
+
+    cd /ABSOLUTE/CANDIDATE
+    AIHR_RECOVERY_CONTROLLER_RUN_ID=CONTROLLER_ONLY_RUN AIHR_SSH_CONFIG=/PRIVATE/ssh_config \
+      node --import tsx /ABSOLUTE/CONTROLLER/.github/ci/operator-release.mjs verify-announced-recovery /ABSOLUTE/CANDIDATE GATE_RUN_ID
+    # after review, with the staging lease:
+    AIHR_ANNOUNCED_REVIEWED_CONTROLLER=CONTROLLER_SHA AIHR_RECOVERY_CONTROLLER_RUN_ID=CONTROLLER_ONLY_RUN \
+      AIHR_SSH_CONFIG=/PRIVATE/ssh_config AIHR_STAGING_LEASE_FILE=/PRIVATE/lease.json \
+      node --import tsx /ABSOLUTE/CONTROLLER/.github/ci/operator-release.mjs deploy-announced-recovery /ABSOLUTE/CANDIDATE GATE_RUN_ID
+
+The gate run must still be under 24 hours old, as for any deploy. The earlier attempt's initialized
+`~/.aihr-ci-builds/<installId>` is left in place for explicit owner cleanup.
+
 ### ONE-SHOT: entitlement parity, at the ADR-0077 slice-3 deploy only
 
 Slice 3 turns eight `*_ENABLED` env flags into per-tenant entitlement rows. Migration 0313 already
