@@ -17,9 +17,24 @@ export const MODULE_READ_CODES = Object.freeze(MODULE_READ_CAPABILITIES.map(([co
 export function isModuleReadCode(value: unknown): value is ModuleReadCode {
   return typeof value === 'string' && MODULE_READ_CODES.some(code => code === value);
 }
-/** Unknown future modules are explicitly unsupported until a real canonical binding is shipped. */
+/** Catalogue modules deliberately kept outside every AI read. Each entry is an owner decision, never a
+ * default: no capability, action, job or presentation exists for them, and a model never sees their records. */
+export const MODULE_AGENT_EXCLUSIONS = Object.freeze([
+  // Owner decision 2026-12-18 (board 773bab8f): ticket text and attachments stay between the raiser and HR.
+  'support_tickets',
+] as const);
+export type ModuleAgentExclusion = typeof MODULE_AGENT_EXCLUSIONS[number];
+export function isAgentExcludedModule(value: unknown): value is ModuleAgentExclusion {
+  return typeof value === 'string' && MODULE_AGENT_EXCLUSIONS.some(code => code === value);
+}
+/** Unknown future modules are explicitly unsupported until a real canonical binding is shipped. An excluded
+ * module reports no capability and says so, so coverage checks can tell a decision from a gap. */
 export function moduleReadCoverage(catalogue: readonly { code: string }[]) {
-  return catalogue.map(({ code }) => ({ code, capability: MODULE_READ_CAPABILITIES.find(entry => entry[0] === code)?.[1] ?? null }));
+  return catalogue.map(({ code }) => ({
+    code,
+    capability: MODULE_READ_CAPABILITIES.find(entry => entry[0] === code)?.[1] ?? null,
+    ...(isAgentExcludedModule(code) ? { excluded: true as const } : {}),
+  }));
 }
 
 /** Compatibility names for in-flight consumers; these are read bindings, not autonomous actors. */
