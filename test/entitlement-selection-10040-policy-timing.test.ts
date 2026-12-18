@@ -59,6 +59,10 @@ beforeAll(async()=>{
  { const t=await owner.client.unsafe(`select schemaname||'.'||relname as rel,n_live_tup::int as live,pg_total_relation_size(relid)::bigint as bytes from pg_stat_user_tables where n_live_tup>0 order by n_live_tup desc limit 40`);
    const big=await owner.client.unsafe(`select schemaname||'.'||relname as rel,pg_total_relation_size(relid)::bigint as bytes from pg_stat_user_tables order by pg_total_relation_size(relid) desc limit 25`);
    console.log('PROBE4_10040 '+JSON.stringify({pool:process.env.VITEST_POOL_ID??null,afterReset:t,largest:big})); }
+ { const modes=await owner.client.unsafe(`select step,mode from public.payroll_read_access_control order by step`);
+   const tenants=await owner.client.unsafe(`select step,trusted,count(*)::int as n from public.payroll_read_access_tenant group by 1,2 order by 1,2`);
+   const caps=await owner.client.unsafe(`select id,supported from public.access_capability where supported order by id`);
+   console.log('PROBE5_10040 '+JSON.stringify({pool:process.env.VITEST_POOL_ID??null,modes,tenants,caps})); }
  fixture=await buildScaleFixture(b,{employments:5000,events:200});
  const [lt]=await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:`T10040${randomUUID().slice(0,4).toUpperCase()}`,name:'Fictional Timing Leave',paid:true,counting:'calendar_days'})
   .returning({id:schema.leaveType.id});
