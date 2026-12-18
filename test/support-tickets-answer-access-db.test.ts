@@ -31,8 +31,8 @@ const CAPABILITY = 'support.ticket.answer';
 type AssignedGrant = Grant & { role: (typeof schema.roleEnum.enumValues)[number] };
 type World = {
   a1: string; a2: string; otherCompany: string; helperGroup: string;
-  writer: SessionContext; helper: SessionContext; deskOne: SessionContext; deskTwo: SessionContext; otherTenant: SessionContext;
-  employments: { writer: string; helper: string; deskOne: string; deskTwo: string };
+  writer: SessionContext; writerTwo: SessionContext; helper: SessionContext; deskOne: SessionContext; deskTwo: SessionContext; otherTenant: SessionContext;
+  employments: { writer: string; writerTwo: string; helper: string; deskOne: string; deskTwo: string };
 };
 
 let b: Base, w: World;
@@ -67,17 +67,19 @@ async function world(): Promise<World> {
   const helper = await hire('Fictional Answer Helper', a1, b.deptA, 'AH-002');
   const deskOne = await hire('Fictional Answer Desk One', a1, b.deptB, 'AD-003');
   const deskTwo = await hire('Fictional Answer Desk Two', c2.id, d2.id, 'AD-004');
+  const writerTwo = await hire('Fictional Answer Writer Two', c2.id, d2.id, 'AW-005');
   const [t2] = await owner.db.insert(schema.tenant).values({ workosOrgId: `org_${randomUUID()}`, name: 'Fictional Answer Other Group' }).returning({ id: schema.tenant.id });
   const [oc] = await owner.db.insert(schema.company).values({ tenantId: t2.id, legalName: 'Fictional Answer Other Sdn Bhd' }).returning({ id: schema.company.id });
   await setModule(t2.id, MODULE, 'active');
   const out = {
     a1, a2: c2.id, otherCompany: oc.id,
     writer: await login(b.tenantId, writer.personId, [{ role: 'employee', companyId: null }]),
+    writerTwo: await login(b.tenantId, writerTwo.personId, [{ role: 'employee', companyId: null }]),
     helper: await login(b.tenantId, helper.personId, [{ role: 'employee', companyId: null }]),
     deskOne: await login(b.tenantId, deskOne.personId, [{ role: 'hr_admin', companyId: a1 }]),
     deskTwo: await login(b.tenantId, deskTwo.personId, [{ role: 'hr_admin', companyId: c2.id }]),
     otherTenant: await login(t2.id, null, [{ role: 'hr_admin', companyId: null }]),
-    employments: { writer: writer.employmentId, helper: helper.employmentId, deskOne: deskOne.employmentId, deskTwo: deskTwo.employmentId },
+    employments: { writer: writer.employmentId, writerTwo: writerTwo.employmentId, helper: helper.employmentId, deskOne: deskOne.employmentId, deskTwo: deskTwo.employmentId },
   };
   await configured({ ...root, grants: [{ role: 'hr_admin', companyId: null }] });
   // A custom role holding only "Answer support tickets", the helper a member of it for the second company.
@@ -138,7 +140,7 @@ describe('Answer support tickets: who answers (10150)', () => {
 
   it('a custom role for one company reads, answers and is assigned only that company\'s tickets', async () => {
     const one = await submitSupportTicket(w.writer, ticketInput(w.a1));
-    const two = await submitSupportTicket(w.writer, ticketInput(w.a2));
+    const two = await submitSupportTicket(w.writerTwo, ticketInput(w.a2));
     expect(await visibleTickets(w.helper)).toEqual([two.id]);
     const list = await listDeskSupportTickets(w.helper, [w.a2], { filters: {}, page: page() });
     expect(list.rows.map((r) => r.id)).toEqual([two.id]);
@@ -156,7 +158,7 @@ describe('Answer support tickets: who answers (10150)', () => {
     // Writers are unaffected: the helper still files and reads their own ticket.
     const own = await submitSupportTicket(w.helper, ticketInput(w.a1));
     expect((await listMySupportTickets(w.helper, { filters: {}, page: page() })).rows.map((r) => r.id)).toEqual([own.id]);
-    expect((await readSupportTicket(w.helper, own.id))?.id).toBe(own.id);
+    expect((await readSupportTicket(w.helper, own.id, { view: 'writer' }))?.id).toBe(own.id);
   });
 
   it('taken away from HR administrators: no desk companies, no rows, no commands, no assignment; the writer still reads', async () => {
@@ -181,13 +183,13 @@ describe('Answer support tickets: who answers (10150)', () => {
     const found = await readSupportTicketForDesk(root(), null, one.id);
     expect(found?.assignees.map((a) => a.userId).sort()).toEqual(sorted(await groupAdmins()));
     // Writers are unaffected.
-    expect((await readSupportTicket(w.writer, one.id))?.id).toBe(one.id);
-    expect((await readSupportTicket(w.deskOne, mine.id))?.id).toBe(mine.id);
+    expect((await readSupportTicket(w.writer, one.id, { view: 'writer' }))?.id).toBe(one.id);
+    expect((await readSupportTicket(w.deskOne, mine.id, { view: 'writer' }))?.id).toBe(mine.id);
   });
 
   it('desk notices go to the people who answer the ticket\'s company, never across companies or to the writer', async () => {
     await setModule(b.tenantId, 'notifications', 'active');
-    const two = await submitSupportTicket(w.writer, ticketInput(w.a2));
+    const two = await submitSupportTicket(w.writerTwo, ticketInput(w.a2));
     await dispatchNotifications(adminCtx(b));
     const notices = await owner.db.execute<{ recipient_employment_id: string; link_path: string }>(sql`select recipient_employment_id, link_path
       from notification where tenant_id = ${b.tenantId}::uuid and kind = 'support.desk-new' order by recipient_employment_id`);
@@ -196,18 +198,18 @@ describe('Answer support tickets: who answers (10150)', () => {
   });
 
   it('nothing crosses tenants, and nobody but the ticket\'s desk lists its answerers', async () => {
-    const two = await submitSupportTicket(w.writer, ticketInput(w.a2));
+    const two = await submitSupportTicket(w.writerTwo, ticketInput(w.a2));
     expect(await desk(w.otherTenant)).not.toContain(w.a1);
     expect(await desk(w.otherTenant)).not.toContain(w.a2);
     const answerers = (ctx: SessionContext, ticketId: string) => withTenant(ctx, (tx) => tx.execute<{ id: string }>(sql`select a as id from app.support_ticket_answerer_ids(${ticketId}::uuid) a`)).then((rows) => [...rows].map((r) => r.id));
     expect(await answerers(w.otherTenant, two.id)).toEqual([]);
-    expect(await answerers(w.writer, two.id)).toEqual([]);
+    expect(await answerers(w.writerTwo, two.id)).toEqual([]);
     expect(await answerers(w.deskOne, two.id)).toEqual([]);
     expect(sorted(await answerers(w.deskTwo, two.id))).toEqual(sorted([w.helper.userId!, w.deskTwo.userId!, ...await groupAdmins()]));
     const [event] = await owner.db.execute<{ id: string }>(sql`select id from domain_event where aggregate_id = ${two.id}::uuid and event_type = 'support-ticket.submitted'`);
     const recipients = (ctx: SessionContext) => withTenant(ctx, (tx) => tx.execute<{ id: string }>(sql`select a as id from app.support_ticket_desk_recipients(${event.id}::uuid) a`)).then((rows) => [...rows].map((r) => r.id));
     expect(await recipients(w.otherTenant)).toEqual([]);
-    expect(sorted(await recipients(w.writer))).toEqual(sorted([w.helper.userId!, w.deskTwo.userId!, ...await groupAdmins()]));
+    expect(sorted(await recipients(w.writerTwo))).toEqual(sorted([w.helper.userId!, w.deskTwo.userId!, ...await groupAdmins()]));
     // The shared per-company list is the owner's only.
     const direct = await withTenant(w.deskTwo, (tx) => tx.execute(sql`select app.support_ticket_answerers(${b.tenantId}::uuid, ${w.a2}::uuid)`)).then(() => 'ran', (error: unknown) => (((error as { cause?: unknown }).cause ?? error) as { code?: string }).code);
     expect(direct).toBe('42501');

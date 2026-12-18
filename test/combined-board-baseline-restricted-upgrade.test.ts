@@ -735,6 +735,8 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     'public.reward_branch_rating':()=>['id','created_at','updated_at','note'],
     'public.reward_yer_branch':()=>['branch_rating_id','updated_at'],
     'public.reward_branch_legacy':()=>['recorded_at'],
+    // 10150 (132ddc4b) grants "Answer support tickets" to each administrator group with a fresh grant id at the time it ran.
+    'public.access_group_grant':row=>row.capability_id==='support.ticket.answer'?['id','created_at']:[],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];

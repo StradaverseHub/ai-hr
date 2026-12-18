@@ -18,7 +18,8 @@
 --     5071) decides one company (an active login, configured access, the permission as this tenant's catalogue
 --     publishes it, no deny override covering the company, and an allow override or a role membership plus that role's
 --     grant both covering it), set-wise: the person's few grant scopes are read once and each company is tested against
---     them, with no per-company call of the permission owner. A customer whose access is not configured yet (no
+--     them through one walk of the company tree (app.access_company_closure_compute, 7210), with no per-company call of
+--     the permission owner. A customer whose access is not configured yet (no
 --     Roles and User Groups screen exists for it) keeps stage 1's desk: an hr_admin or super_admin role assignment
 --     covering the company. test/support-tickets-answer-access-db.test.ts compares it with app.access_capability_allowed for
 --     every company and person.
@@ -120,26 +121,37 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
    JOIN public.access_group_grant a ON a.group_id=g.id AND a.tenant_id=g.tenant_id AND a.capability_id=p.id AND a.retired_at IS NULL
  ),
  deny_scope AS MATERIALIZED (
-  SELECT o.company_id AS denied FROM me JOIN permission p ON true
+  SELECT DISTINCT o.company_id AS denied FROM me JOIN permission p ON true
    JOIN public.access_user_override o ON o.tenant_id=me.tenant_id AND o.user_id=me.user_id AND o.capability_id=p.id
     AND o.effect='deny' AND o.retired_at IS NULL
  ),
  -- Not configured yet: stage 1's desk, an HR administrator or super administrator role covering the company.
  legacy_scope AS MATERIALIZED (
-  SELECT r.company_id AS held FROM me JOIN public.role_assignment r ON r.tenant_id=me.tenant_id AND r.app_user_id=me.user_id
+  SELECT DISTINCT r.company_id AS held FROM me JOIN public.role_assignment r ON r.tenant_id=me.tenant_id AND r.app_user_id=me.user_id
   WHERE NOT me.configured AND r.role::text IN ('hr_admin','super_admin')
+ ),
+ -- What a scope covers, as app.access_scope_covers decides it: the company and every company below it in this tenant's
+ -- tree (app.access_company_closure_compute walks the tree app.company_org_descendant_for_tenant walks), and for NULL
+ -- every company of the tenant (the all-zero key). Walked once per statement, and only when the person holds a scope.
+ cover AS MATERIALIZED (
+  SELECT k.ancestor_id AS scope,k.descendant_id AS company_id FROM me CROSS JOIN LATERAL app.access_company_closure_compute(me.tenant_id) k
+  WHERE EXISTS(SELECT 1 FROM allow_scope) OR EXISTS(SELECT 1 FROM legacy_scope)
+  UNION ALL
+  SELECT '00000000-0000-0000-0000-000000000000'::uuid,c.id FROM me JOIN public.company c ON c.tenant_id=me.tenant_id
+  WHERE EXISTS(SELECT 1 FROM allow_scope) OR EXISTS(SELECT 1 FROM legacy_scope)
+ ),
+ allowed AS (
+  SELECT h.company_id FROM allow_scope s
+   JOIN cover h ON h.scope=coalesce(s.held,'00000000-0000-0000-0000-000000000000'::uuid)
+   JOIN cover g ON g.scope=coalesce(s.granted,'00000000-0000-0000-0000-000000000000'::uuid) AND g.company_id=h.company_id
+  EXCEPT
+  SELECT d.company_id FROM deny_scope x JOIN cover d ON d.scope=coalesce(x.denied,'00000000-0000-0000-0000-000000000000'::uuid)
+ ),
+ legacy AS (
+  SELECT h.company_id FROM legacy_scope l JOIN cover h ON h.scope=coalesce(l.held,'00000000-0000-0000-0000-000000000000'::uuid)
  )
- SELECT coalesce(array_agg(c.id ORDER BY c.id),'{}'::uuid[])
- FROM me JOIN public.company c ON c.tenant_id=me.tenant_id
- WHERE CASE WHEN me.configured THEN
-   EXISTS(SELECT 1 FROM allow_scope s
-    WHERE (s.held IS NULL OR s.held=c.id OR app.access_scope_covers(s.held,c.id,me.tenant_id))
-     AND (s.granted IS NULL OR s.granted=c.id OR app.access_scope_covers(s.granted,c.id,me.tenant_id)))
-   AND NOT EXISTS(SELECT 1 FROM deny_scope d
-    WHERE d.denied IS NULL OR d.denied=c.id OR app.access_scope_covers(d.denied,c.id,me.tenant_id))
-  ELSE
-   EXISTS(SELECT 1 FROM legacy_scope l WHERE l.held IS NULL OR l.held=c.id OR app.access_scope_covers(l.held,c.id,me.tenant_id))
-  END;
+ SELECT coalesce(array_agg(DISTINCT x.company_id ORDER BY x.company_id),'{}'::uuid[])
+ FROM (SELECT company_id FROM allowed UNION SELECT company_id FROM legacy) x;
 $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.support_desk_company_ids() FROM PUBLIC;

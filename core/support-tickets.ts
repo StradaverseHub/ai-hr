@@ -734,7 +734,10 @@ export async function listDeskSupportTickets(ctx: SessionContext, deskCompanyIds
   const companies = input.filters.companyId && deskCompanyIds.includes(input.filters.companyId) ? [input.filters.companyId] : [...deskCompanyIds];
   const cap = listCountCap(input.page.size);
   return withTenant(ctx, async (tx) => {
-    const scope = sql`t.tenant_id = ${ctx.tenantId}::uuid and t.company_id = any(${uuidArrayParam(companies)}) and t.status <> 'draft'`;
+    // The page's companies, and only those this person answers for (10150): a ticket the person merely wrote is not
+    // queued here even though its writer's read rule shows it to them.
+    const scope = sql`t.tenant_id = ${ctx.tenantId}::uuid and t.company_id = any(${uuidArrayParam(companies)}) and t.status <> 'draft'
+      and t.company_id = any((select app.support_desk_company_ids()))`;
     const where = sql.join([scope, ...filterSql(input.filters, me, true)], sql` and `);
     const extra = sql`,
       (select count(*)::int from (select 1 from support_ticket t where ${scope} and t.status = 'new' limit ${cap + 1}) n) as "newCount",
@@ -767,7 +770,7 @@ export async function readSupportTicket(ctx: SessionContext, ticketId: string, a
   const writerOnly = (condition: SQL) => (as.view === 'writer' ? sql`and ${condition}` : sql``);
   return withTenant(ctx, async (tx) => {
     const scope = as.view === 'desk'
-      ? sql`t.status <> 'draft' and t.company_id = any(app.support_desk_company_ids())${as.deskCompanyIds === null ? sql`` : sql` and t.company_id = any(${uuidArrayParam(as.deskCompanyIds)})`}`
+      ? sql`t.status <> 'draft' and t.company_id = any((select app.support_desk_company_ids()))${as.deskCompanyIds === null ? sql`` : sql` and t.company_id = any(${uuidArrayParam(as.deskCompanyIds)})`}`
       : sql`t.reporter_user_id = ${me}::uuid`;
     const [t] = await tx.execute<Record<string, unknown>>(sql`select t.id, t.ticket_no, t.status, t.company_id, c.legal_name as company_name,
         t.category, t.priority, t.module_code, t.page, t.subject, t.description, t.reporter_user_id,

@@ -1,7 +1,7 @@
 # Support Tickets: who answers (board 132ddc4b), 18 December 2026
 
 Reserve `10150_support_ticket_answer_access`, journal index `13550`, timestamp `1795495010150`, SQL SHA-256
-`534d7ff484b9f9ac889a70a485a8113f2481c8c775ac80abf3a47140300daa2f`. Granted by the release coordinator on 18 December 2026. Built on branch `claude/ticket-desk-773bab8f` (PR 567,
+`0aa7ef6e6f7e3b3265dafacd42555f93ffc0f1d92e10c836ab1c61480ab50af6`. Granted by the release coordinator on 18 December 2026. Built on branch `claude/ticket-desk-773bab8f` (PR 567,
 `10130_support_tickets`, index `13530`, not yet on main), so it applies after 10130; main's journal ends at
 `10120_payroll_tax_basis_job_log` (index `13520`). Applies as the restricted owner.
 
