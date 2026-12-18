@@ -752,7 +752,8 @@ export const APPROVED_UPGRADE_TAIL=[
  // with it in the HR list, two desk-scope definers and the Support Tickets desk read rules rewritten onto them.
  {idx:13550,when:1795495010150,tag:'10150_support_ticket_answer_access'},
  // 18 Dec 2026 (board f092b402, 10160) — Support ticket emails, opt-in: the support_tickets email category (policy check and
- // app.notification_email_enqueue restated with it; no policy row) and the Ticket-ID-only message in app.private_workflow_mail.
+ // app.notification_email_enqueue restated with it; no policy row), the Ticket-ID-only message in app.private_workflow_mail,
+ // and the Assistant preference completion check (app.assistant_module_action_review_complete) restated with the category.
  {idx:13560,when:1795495010160,tag:'10160_support_ticket_email'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
@@ -871,7 +872,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10120_payroll_tax_basis_job_log':'4e1e8a65715aea4ea10637946d20f38a94e670fffcb0b906366e07cf084a30be',
  '10130_support_tickets':'7877bccae99b52db2bddbb1b49def721c3a05944baad06a274326a9b88ad8bc6',
  '10150_support_ticket_answer_access':'c3a063b6a7ec87b98ee7469f4c17514a9224fe4dfd9c9de4b0714c7f44c54743',
- '10160_support_ticket_email':'b2df80991f49e864b7c4735ef88c81129e824f54f736a6dae4da8361d152d475',
+ '10160_support_ticket_email':'f7f53051cf8ae7a506a2a8cfea6267147f2c24641fdf33f34bc6450229ffaafe',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

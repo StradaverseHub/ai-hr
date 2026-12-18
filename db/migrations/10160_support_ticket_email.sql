@@ -11,6 +11,9 @@
 --     six languages, and only when the delivery's recipient is the ticket's writer; otherwise no message (skipped).
 --     Both delivery paths read it (embedded login: app.private_workflow_mail; the compatibility relay:
 --     identity_email.private_workflow_mail, which wraps it), so no relay template changes.
+--  4. app.assistant_module_action_review_complete (0622), the Assistant's own email-preferences completion check, is
+--     restated with support_tickets in its fixed category list (it requires one preference row per category), so the
+--     Assistant preference flow keeps completing once preference saving writes the new category's row.
 --
 -- Not changed: identity_email.delivery_target and its employment/letter halves, contact erasure, preference saving,
 -- the in-app notices, desk notices (bell only) and internal notes (they raise no event, so they never email).
@@ -26,6 +29,10 @@ BEGIN
  SELECT * INTO STRICT p FROM pg_catalog.pg_proc WHERE oid='app.private_workflow_mail(uuid,uuid,text,boolean)'::regprocedure;
  IF pg_catalog.md5(p.prosrc) IS DISTINCT FROM '59b83a3de40143fce007f98834f687c8' OR NOT p.prosecdef OR p.provolatile<>'s' THEN
   RAISE EXCEPTION 'Unexpected app.private_workflow_mail(uuid,uuid,text,boolean) predecessor' USING ERRCODE='55000';
+ END IF;
+ SELECT * INTO STRICT p FROM pg_catalog.pg_proc WHERE oid='app.assistant_module_action_review_complete(uuid,text,text,uuid)'::regprocedure;
+ IF pg_catalog.md5(p.prosrc) IS DISTINCT FROM 'f9d333821b93cf5b509c521bb60bb0d3' OR NOT p.prosecdef OR p.provolatile<>'v' THEN
+  RAISE EXCEPTION 'Unexpected app.assistant_module_action_review_complete(uuid,text,text,uuid) predecessor' USING ERRCODE='55000';
  END IF;
  SELECT array_agg(m[1] ORDER BY m[1]) INTO held
   FROM pg_catalog.pg_constraint c CROSS JOIN LATERAL regexp_matches(pg_catalog.pg_get_constraintdef(c.oid),'''([a-z_]+)''','g') m
@@ -118,4 +125,44 @@ BEGIN
  ELSE RETURN jsonb_build_object('required',false,'message',NULL);
  END IF;
  RETURN jsonb_build_object('required',true,'message',message);
+END $$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION app.assistant_module_action_review_complete(p_id uuid,p_kind text,p_reviewed_digest text,p_event uuid) RETURNS jsonb
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE r app.assistant_own_leave_review%ROWTYPE;d public.domain_event%ROWTYPE;t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();
+ categories text[]:=ARRAY['attendance','claims','delegation','leave','notice','offboarding','payroll','onboarding','performance','profile','readiness','review','rewards','support_tickets','toil','employee_master_reports'];
+BEGIN
+ IF p_kind IS DISTINCT FROM 'notifications.email_preferences.save' OR t IS NULL OR u IS NULL
+  OR current_setting('transaction_isolation')<>'read committed' OR current_setting('transaction_read_only')<>'off' THEN
+  RAISE EXCEPTION 'Module review unavailable' USING ERRCODE='42501';END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('access-configuration:'||t::text,0));
+ SELECT * INTO r FROM app.assistant_own_leave_review WHERE id=p_id AND action_kind=p_kind AND tenant_id=t AND user_id=u FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Module review unavailable' USING ERRCODE='42501';END IF;
+ PERFORM app._assistant_own_leave_review_identity(r.person_id,r.employment_id,r.company_id);
+ IF p_event IS NULL THEN RAISE EXCEPTION 'Module review unavailable' USING ERRCODE='42501';END IF;
+ IF r.state='completed' THEN
+  IF r.notification_event_id IS DISTINCT FROM p_event THEN RAISE EXCEPTION 'Module review unavailable' USING ERRCODE='42501';END IF;
+ ELSIF r.state='awaiting_confirmation' AND clock_timestamp()<r.expires_at THEN
+  IF p_reviewed_digest IS DISTINCT FROM r.reviewed_digest THEN RAISE EXCEPTION 'Module review unavailable' USING ERRCODE='42501';END IF;
+  SELECT * INTO d FROM public.domain_event WHERE id=p_event AND tenant_id=t AND actor_type='user' AND actor_id=u
+   AND aggregate_type='employment' AND aggregate_id=r.employment_id AND subject_employment_id=r.employment_id
+   AND event_type='notification-email.consent-changed' AND xmin=pg_current_xact_id()::xid;
+  IF NOT FOUND OR jsonb_typeof(d.payload->'enabledCategories') IS DISTINCT FROM 'array'
+   OR (d.payload-'enabledCategories'-'locale')<>'{}'::jsonb
+   OR d.payload->>'locale' IS NULL OR d.payload->>'locale' NOT IN ('en','ms','zh','vi','ta','th') THEN
+   RAISE EXCEPTION 'Module review unavailable' USING ERRCODE='42501';END IF;
+  IF EXISTS(SELECT 1 FROM jsonb_array_elements(d.payload->'enabledCategories') v
+    WHERE jsonb_typeof(v)<>'string' OR NOT (v#>>'{}')=ANY(categories))
+   OR jsonb_array_length(d.payload->'enabledCategories')<>(SELECT count(DISTINCT v) FROM jsonb_array_elements(d.payload->'enabledCategories') v)
+   OR (SELECT count(*) FROM public.notification_pref p WHERE p.tenant_id=t AND p.recipient_employment_id=r.employment_id AND p.channel='email')<>cardinality(categories)
+   OR EXISTS(SELECT 1 FROM public.notification_pref p WHERE p.tenant_id=t AND p.recipient_employment_id=r.employment_id AND p.channel='email'
+    AND (NOT p.category=ANY(categories) OR p.xmin<>pg_current_xact_id()::xid
+     OR p.enabled IS DISTINCT FROM ((d.payload->'enabledCategories') ? p.category)
+     OR p.email_locale IS DISTINCT FROM d.payload->>'locale'
+     OR (p.enabled AND p.email_consent_user_id IS DISTINCT FROM u))) THEN
+   RAISE EXCEPTION 'Module review unavailable' USING ERRCODE='42501';END IF;
+  UPDATE app.assistant_own_leave_review SET intent_digest=NULL,reviewed_digest=NULL,state='completed',notification_event_id=p_event WHERE id=r.id;
+  DELETE FROM app.assistant_own_leave_review_content WHERE action_id=r.id;
+ ELSE RAISE EXCEPTION 'Module review unavailable' USING ERRCODE='42501';END IF;
+ RETURN app._assistant_module_action_review_json(r.id);
 END $$;
