@@ -12326,7 +12326,7 @@ export const lifecyclePersonnelCompletionCustody=pgTable('lifecycle_personnel_co
  transactionId:completionXid8('transaction_id').notNull(),operation:text('operation').notNull(),beforeHash:text('before_hash').notNull(),afterHash:text('after_hash').notNull(),createdAt:timestamp('created_at',{withTimezone:true}).notNull().defaultNow(),
 },table=>[index('personnel_completion_custody_lookup').on(table.tenantId,table.caseId,table.documentId,table.caseRevision,table.transactionId),check('lifecycle_personnel_completion_custody_operation_check',sql`${table.operation} in ('save','submit','refresh','override','adopt')`)]);
 
-/** Board 773bab8f (migration 10110) — Support Tickets, stage 1. Read rules, grants and the guard trigger are in the
+/** Board 773bab8f (migration 10130) — Support Tickets, stage 1. Read rules, grants and the guard trigger are in the
  * migration; this declaration only types the columns. The counter table (support_ticket_counter) is owner only and has
  * no application declaration. */
 export const supportTicket = pgTable('support_ticket', {

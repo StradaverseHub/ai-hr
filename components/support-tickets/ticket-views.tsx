@@ -2,7 +2,7 @@
  * Board 773bab8f — Support Tickets server views shared by the writer's pages (/support/tickets) and the desk's pages
  * (/support/desk): the ticket list table, the ticket's details, its conversation with files, and its history. All text
  * comes from the `supportTickets` catalogue. What a view shows is what the read already returned: internal notes, their
- * files and desk-only history rows are never in a writer's read (core/support-tickets.ts and migration 10110).
+ * files and desk-only history rows are never in a writer's read (core/support-tickets.ts and migration 10130).
  */
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';

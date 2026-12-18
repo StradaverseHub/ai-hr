@@ -2,7 +2,7 @@
  * Support Tickets (board 773bab8f, stage 1) — the shared, client-safe vocabulary: categories, priorities, the affected
  * module list, the nine statuses and who may move a ticket where. No database, no server import.
  *
- * Codes are stable and stored as text (migration 10110 checks the same lists); labels live in the `supportTickets`
+ * Codes are stable and stored as text (migration 10130 checks the same lists); labels live in the `supportTickets`
  * message namespace, so stage 2 can make the lists configurable without rewriting stored tickets.
  */
 export const SUPPORT_TICKET_CATEGORIES = [

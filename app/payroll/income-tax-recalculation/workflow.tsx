@@ -7,13 +7,16 @@ import {useRouter} from 'next/navigation';
 import {useFormatter,useTranslations} from 'next-intl';
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import {formatMoney} from '@/lib/money';
-import {taxBasisProgressPercent,type TaxBasisEmployee,type TaxBasisPreview,type TaxBasisSelection} from '@/lib/payroll-tax-basis';
+import {taxBasisJobReference,taxBasisOfferedYears,taxBasisProgressPercent,type TaxBasisEmployee,type TaxBasisPreview,type TaxBasisSelection} from '@/lib/payroll-tax-basis';
 import {TaxProgressBar,TaxStatePill} from './progress-bar';
 import {queueTaxBasisGroupPreviewAction,queueTaxBasisGroupConfirmationAction,taxBasisGroupProgressAction,searchCurrentTaxBasisEmployeesAction} from './actions';
 import {TaxBasisResults} from './results';
 import {MultiSelectPopover} from '@/components/ui/multi-select-popover';
 
-export type TaxBasisOptions={companies:{id:string;name:string;code?:string|null;canRecalculate?:boolean}[];employees:{id:string;companyId:string;employeeNo:string;name:string}[];years:number[];canRecalculate:boolean};
+/** companies[].years (8a648e1b): that company's years with processed or closed payroll; absent, the combined `years`. */
+export type TaxBasisOptions={companies:{id:string;name:string;code?:string|null;canRecalculate?:boolean;years?:number[]}[];employees:{id:string;companyId:string;employeeNo:string;name:string}[];years:number[];canRecalculate:boolean};
+/** 8a648e1b — how many selected-company tags show before "+N more". */
+const COMPANY_TAGS_SHOWN=10;
 const input='mt-1 block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 const button='inline-flex items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const primary=button+' border-primary bg-primary text-primary-foreground hover:bg-primary/90';
@@ -54,10 +57,13 @@ function updateGroupProgressLink(job:TaxBasisGroupProgressLink|null){
   window.history.replaceState(null,'',url);
 }
 
-export function TaxBasisWorkflow({options,initialSelection,initialGroup,autoPreview=false}:{options:TaxBasisOptions;initialSelection?:TaxBasisSelection;initialGroup?:TaxBasisGroupProgressLink;autoPreview?:boolean}){
+export function TaxBasisWorkflow({options,initialSelection,initialGroup,autoPreview=false,initialRefresh,refreshUnavailable=false}:{options:TaxBasisOptions;initialSelection?:TaxBasisSelection;initialGroup?:TaxBasisGroupProgressLink;autoPreview?:boolean;
+  /** 8a648e1b — Refresh from the Preview Recalculation Log: these exact choices are previewed at once (never confirmed). */
+  initialRefresh?:{selections:TaxBasisSelection[];operationKey:string};refreshUnavailable?:boolean}){
   const t=useTranslations('payrollTaxBasis'),format=useFormatter(),router=useRouter();
   const refresh=router.refresh;
-  const [companyIds,setCompanyIds]=useState(()=>[initialSelection?.companyId??options.companies[0]?.id].filter((id):id is string=>!!id));
+  const [companyIds,setCompanyIds]=useState(()=>initialRefresh?initialRefresh.selections.map(selection=>selection.companyId):[initialSelection?.companyId??options.companies[0]?.id].filter((id):id is string=>!!id));
+  const [showAllCompanies,setShowAllCompanies]=useState(false);
   const [previewJobId,setPreviewJobId]=useState<string|null>(null);
   const [previewCompanies,setPreviewCompanies]=useState<CompanyPreview[]>([]);
   const [resultOffset,setResultOffset]=useState(0);
@@ -67,10 +73,12 @@ export function TaxBasisWorkflow({options,initialSelection,initialGroup,autoPrev
   const [jobProgress,setJobProgress]=useState<{active:'pending'|'processing';done:number;total:number;counts:{processed:number;total:number;failures:number}|null;companies:{companyId:string;name:string;state:'pending'|'processing'|'completed'|'failed';processed:number;total:number;failures:number}[]}|null>(null);
   const [companyOutcomes,setCompanyOutcomes]=useState<{companyId:string;companyName:string;id:string|null;error:string|null;refreshable?:boolean}[]>([]);
   const autoPreviewed=useRef(false);
-  const [year,setYear]=useState(initialSelection?.year??options.years[0]??0);
-  const [upToMonth,setUpToMonth]=useState(initialSelection?.upToMonth??12);
-  const [all,setAll]=useState(initialSelection?.employmentIds==null);
-  const [selected,setSelected]=useState(()=>initialSelection?.employmentIds?.map(id=>employeeKey({id,companyId:initialSelection.companyId}))??[]);
+  const pinned=initialRefresh?.selections[0]??initialSelection;
+  const [year,setYear]=useState(pinned?.year??0);
+  const [upToMonth,setUpToMonth]=useState(pinned?.upToMonth??12);
+  const [all,setAll]=useState(initialRefresh?initialRefresh.selections.every(selection=>selection.employmentIds===null):initialSelection?.employmentIds==null);
+  const [selected,setSelected]=useState(()=>initialRefresh?initialRefresh.selections.flatMap(selection=>(selection.employmentIds??[]).map(id=>employeeKey({id,companyId:selection.companyId})))
+    :initialSelection?.employmentIds?.map(id=>employeeKey({id,companyId:initialSelection.companyId}))??[]);
   const [search,setSearch]=useState('');
   const [currentMatches,setCurrentMatches]=useState<TaxBasisOptions['employees']>([]);
   const [selectedCurrent,setSelectedCurrent]=useState<TaxBasisOptions['employees']>([]);
@@ -86,28 +94,41 @@ export function TaxBasisWorkflow({options,initialSelection,initialGroup,autoPrev
   const permittedIds=new Set(permittedCompanies.map(company=>company.id));
   const companySet=new Set(companyIds);
   const canRecalculate=companyIds.length>0&&companyIds.every(id=>permittedCompanies.some(company=>company.id===id));
+  // 8a648e1b — Selected Employees needs no company chosen first: search covers every company the user may recalculate.
+  const canSelectEmployees=permittedCompanies.length>0&&companyIds.every(id=>permittedIds.has(id));
+  const companyLabel=(id:string)=>{const company=byId.get(id);return company?.code?company.code+' · '+company.name:company?.name??'';};
+  // 8a648e1b — years from processed or closed payroll of the selected companies only: the latest and the year before.
+  // A deep-linked retry or refresh keeps its own year while those companies have processed payroll in it.
+  const yearOptions=options.companies.map(company=>({id:company.id,years:company.years??options.years}));
+  const processedYears=new Set(yearOptions.filter(company=>companySet.has(company.id)).flatMap(company=>company.years));
+  const yearChoices=[...new Set([...taxBasisOfferedYears(yearOptions,companyIds),...(pinned&&processedYears.has(pinned.year)?[pinned.year]:[])])].sort((a,b)=>b-a);
+  const selectedYear=yearChoices.includes(year)?year:yearChoices[0]??0;
+  // Each employment is its own line with its own company; the same Employee ID in two companies stays two lines.
   const employees=[...new Map([...options.employees,...selectedCurrent,...currentMatches]
-    .filter(employee=>companySet.has(employee.companyId)).map(employee=>[employeeKey(employee),employee])).values()];
+    .filter(employee=>permittedIds.has(employee.companyId)||companySet.has(employee.companyId)).map(employee=>[employeeKey(employee),employee])).values()];
   const selectedKeys=new Set(selected);
-  const includedEmployees=employees.filter(employee=>selectedKeys.has(employeeKey(employee)));
-  const matching=employees.filter(employee=>(employee.employeeNo+' '+employee.name+' '+namedCompanies.get(employee.companyId)).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+  const includedEmployees=employees.filter(employee=>selectedKeys.has(employeeKey(employee))&&companySet.has(employee.companyId));
+  const term=search.trim().toLocaleLowerCase();
+  const matching=term
+    ?employees.filter(employee=>(employee.employeeNo+' '+employee.name+' '+namedCompanies.get(employee.companyId)).toLocaleLowerCase().includes(term))
+    :employees.filter(employee=>companySet.has(employee.companyId));
   const pages=Math.max(1,Math.ceil(matching.length/30));
   const eligible=preview?.employees.filter(employee=>employee.status==='ready')??[];
   function invalidate(){updateGroupProgressLink(null);setPreview(null);setPreviewJobId(null);setPreviewCompanies([]);setCompanyOutcomes([]);setError(null);setConfirmOpen(false);setAcknowledged(false);}
-  function changeCompanies(ids:string[]){invalidate();setCurrentMatches([]);setCompanyIds(ids);setEmployeePage(0);}
+  function changeCompanies(ids:string[]){invalidate();setCompanyIds(ids);setEmployeePage(0);}
   useEffect(()=>{
-    if(all||search.trim().length<2||!companyIds.length)return;
+    if(all||search.trim().length<2)return;
     let cancelled=false;
     const timer=setTimeout(async()=>{
       try{
-        const found=await searchCurrentTaxBasisEmployeesAction(companyIds,search);
+        const found=await searchCurrentTaxBasisEmployeesAction(null,search);
         if(!cancelled)setCurrentMatches(found);
       }catch{
         if(!cancelled)setCurrentMatches([]);
       }
     },250);
     return ()=>{cancelled=true;clearTimeout(timer);};
-  },[all,companyIds,search]);
+  },[all,search]);
   useEffect(()=>{
     if(!job)return;
     let cancelled=false;
@@ -164,16 +185,19 @@ export function TaxBasisWorkflow({options,initialSelection,initialGroup,autoPrev
       setSelected(values=>[...values,id]);
       const current=currentMatches.find(employee=>employeeKey(employee)===id);
       if(current)setSelectedCurrent(values=>[...values,current]);
+      // 8a648e1b — selecting a record adds its company, so the companies used always match the ones shown.
+      const companyId=employees.find(employee=>employeeKey(employee)===id)?.companyId;
+      if(companyId&&!companySet.has(companyId))setCompanyIds(ids=>ids.includes(companyId)?ids:[...ids,companyId]);
     }
   }
-  async function generatePreview(){
+  async function generatePreview(refresh?:{selections:TaxBasisSelection[];operationKey:string}){
     updateGroupProgressLink(null);setPreview(null);setPreviewJobId(null);setPreviewCompanies([]);
     setCompanyOutcomes([]);setError(null);setBusy('preview');
     try{
-      const selections=companyIds.map(companyId=>({companyId,year,upToMonth,
+      const selections=refresh?.selections??companyIds.map(companyId=>({companyId,year:selectedYear,upToMonth,
         employmentIds:all?null:includedEmployees.filter(employee=>employee.companyId===companyId).map(employee=>employee.id),
       }));
-      const id=await queueTaxBasisGroupPreviewAction(selections,crypto.randomUUID());
+      const id=await queueTaxBasisGroupPreviewAction(selections,refresh?.operationKey??crypto.randomUUID());
       const queued={id,phase:'preview' as const};
       updateGroupProgressLink(queued);setJob(queued);
     }catch{setError(t('unexpectedError'));setBusy(null);}
@@ -199,11 +223,21 @@ export function TaxBasisWorkflow({options,initialSelection,initialGroup,autoPrev
     void generatePreview();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once for the page's own initial selection
   },[autoPreview,canRecalculate]);
+  // 8a648e1b — Refresh from the Preview Recalculation Log previews the expired job's exact choices once per job.
+  const refreshedKey=useRef<string|null>(null);
+  useEffect(()=>{
+    if(!initialRefresh||initialGroup||refreshedKey.current===initialRefresh.operationKey)return;
+    refreshedKey.current=initialRefresh.operationKey;
+    const url=new URL(window.location.href);url.searchParams.delete('refreshJob');window.history.replaceState(null,'',url);
+    void generatePreview(initialRefresh);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once for the page's own refresh request
+  },[initialRefresh,initialGroup]);
   const money=(value:number|null)=>value===null?t('unavailable'):formatMoney(value,'MYR');
   if(options.companies.length===0||options.years.length===0)return <section className="rounded-xl border border-border p-6"><p className="text-sm text-muted-foreground">{t('noHistoryAvailable')}</p></section>;
   return <div className="space-y-6">
     {!canRecalculate&&<p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">{t('readOnly')}</p>}
     {initialSelection?.employmentIds&&<p role="status" className="rounded-lg border border-border bg-muted/30 p-4 text-sm">{t('retryHint')}</p>}
+    {refreshUnavailable&&<p role="alert" className="rounded-lg border border-destructive/30 p-4 text-sm text-destructive">{t('refreshUnavailable')}</p>}
     <section className="space-y-5 rounded-xl border border-border p-5" aria-labelledby="tax-basis-period-title">
       <fieldset disabled={busy!==null||loadingResultPage} className="space-y-5 disabled:opacity-70">
         <legend id="tax-basis-period-title" className="font-semibold">{t('recalculationPeriod')}</legend>
@@ -217,21 +251,29 @@ export function TaxBasisWorkflow({options,initialSelection,initialGroup,autoPrev
               matchOption={(option,query)=>{const company=byId.get(option.id),q=query.toLocaleLowerCase();return !!company&&(company.name.toLocaleLowerCase().includes(q)||!!company.code?.toLocaleLowerCase().includes(q));}}
               optionDisabled={option=>!companySet.has(option.id)&&!permittedIds.has(option.id)} selectAllScope="all"/>
           </div>
-          <label className="text-sm font-medium" htmlFor="tax-year">{t('year')}<select id="tax-year" disabled={!canRecalculate} className={input} value={year} onChange={event=>{invalidate();setYear(Number(event.target.value));}}>{options.years.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
+          {yearChoices.length?<label className="text-sm font-medium" htmlFor="tax-year">{t('year')}<select id="tax-year" disabled={!canRecalculate} className={input} value={selectedYear} onChange={event=>{invalidate();setYear(Number(event.target.value));}}>{yearChoices.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
+            :<div className="text-sm"><p className="font-medium">{t('year')}</p><p role="status" className="mt-2 text-xs text-muted-foreground">{t('noHistoryAvailable')}</p></div>}
           <label className="text-sm font-medium" htmlFor="tax-month">{t('upToMonth')}<select id="tax-month" disabled={!canRecalculate} className={input} value={upToMonth} onChange={event=>{invalidate();setUpToMonth(Number(event.target.value));}}>{Array.from({length:12},(_,index)=><option key={index+1} value={index+1}>{t(`months.${index+1}`)}</option>)}</select></label>
         </div>
-        <p className="text-xs text-muted-foreground">{t('periodHint',{year,month:t(`months.${upToMonth}`)})}</p>
-        <fieldset disabled={!canRecalculate} className="space-y-3 border-t border-border pt-5"><legend className="pt-4 font-semibold">{t('employeeSelection')}</legend>
+        {companyIds.length>0&&<div className="space-y-2">
+          <p className="text-xs text-muted-foreground">{t('companiesSelected',{count:companyIds.length})}</p>
+          <ul aria-label={t('selectedCompanies')} className="flex flex-wrap gap-2">
+            {(showAllCompanies?companyIds:companyIds.slice(0,COMPANY_TAGS_SHOWN)).map(id=><li key={id}><button type="button" className="rounded-lg border border-border bg-muted/30 px-3 py-1.5 text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={()=>changeCompanies(companyIds.filter(value=>value!==id))} aria-label={t('removeCompany',{company:companyLabel(id)})}>{companyLabel(id)} <span aria-hidden="true" className="ml-2">×</span></button></li>)}
+            {!showAllCompanies&&companyIds.length>COMPANY_TAGS_SHOWN&&<li><button type="button" className="rounded-lg px-3 py-1.5 text-xs font-medium text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-expanded={false} onClick={()=>setShowAllCompanies(true)}>{t('moreCompanies',{count:companyIds.length-COMPANY_TAGS_SHOWN})}</button></li>}
+          </ul>
+        </div>}
+        {!!selectedYear&&<p className="text-xs text-muted-foreground">{t('periodHint',{year:selectedYear,month:t(`months.${upToMonth}`)})}</p>}
+        <fieldset disabled={!canSelectEmployees} className="space-y-3 border-t border-border pt-5"><legend className="pt-4 font-semibold">{t('employeeSelection')}</legend>
           <div className="flex flex-wrap gap-6 text-sm"><label className="flex items-center gap-2"><input type="radio" name="tax-selection" checked={all} onChange={()=>{invalidate();setAll(true);}}/>{t('allEmployees')}</label><label className="flex items-center gap-2"><input type="radio" name="tax-selection" checked={!all} onChange={()=>{invalidate();setAll(false);}}/>{t('selectedEmployees')}</label></div>
           <p className="text-xs text-muted-foreground">{t('employeeHint')}</p>
           {!all&&<div className="space-y-3">
             <label htmlFor="tax-search" className="block text-sm font-medium">{t('searchEmployees')}<input id="tax-search" type="search" className={input} value={search} placeholder={t('searchPlaceholder')} onChange={event=>{setSearch(event.target.value);setCurrentMatches([]);setEmployeePage(0);}}/></label>
             {includedEmployees.length>0&&<ul aria-label={t('selectedEmployees')} className="flex flex-wrap gap-2">{includedEmployees.map(employee=> <li key={employeeKey(employee)}><button type="button" className="rounded-lg border border-border bg-muted/30 px-3 py-1.5 text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={()=>toggleEmployee(employeeKey(employee))} aria-label={t('removeEmployee',{employee:employee.employeeNo+' · '+employee.name})}>{employee.employeeNo} · {employee.name}{companyIds.length>1&&' · '+namedCompanies.get(employee.companyId)} <span aria-hidden="true" className="ml-2">×</span></button></li>)}</ul>}
-            <div className="max-h-64 overflow-y-auto rounded-lg border border-border p-2">{matching.length===0?<p className="p-3 text-sm text-muted-foreground">{t('noSearchResults')}</p>:matching.slice(employeePage*30,(employeePage+1)*30).map(employee=><label key={employeeKey(employee)} className="flex cursor-pointer items-center gap-3 rounded px-3 py-2 text-sm hover:bg-muted/50"><input type="checkbox" checked={selectedKeys.has(employeeKey(employee))} onChange={()=>toggleEmployee(employeeKey(employee))}/><span>{employee.employeeNo} · {employee.name}{companyIds.length>1&&' · '+namedCompanies.get(employee.companyId)}</span></label>)}</div>
+            <div className="max-h-64 overflow-y-auto rounded-lg border border-border p-2">{matching.length===0?<p className="p-3 text-sm text-muted-foreground">{t(term.length>=2?'noSearchResultsAnyCompany':'searchToFind')}</p>:matching.slice(employeePage*30,(employeePage+1)*30).map(employee=><label key={employeeKey(employee)} className="flex cursor-pointer items-center gap-3 rounded px-3 py-2 text-sm hover:bg-muted/50"><input type="checkbox" checked={selectedKeys.has(employeeKey(employee))} onChange={()=>toggleEmployee(employeeKey(employee))}/><span>{employee.employeeNo} · {employee.name}{(term||companyIds.length>1)&&' · '+namedCompanies.get(employee.companyId)}</span></label>)}</div>
             {pages>1&&<nav aria-label={t('employeePagination')} className="flex items-center justify-end gap-3 text-xs"><button type="button" className={button} disabled={employeePage===0} onClick={()=>setEmployeePage(page=>page-1)}>{t('previous')}</button><span>{t('page',{current:employeePage+1,total:pages})}</span><button type="button" className={button} disabled={employeePage+1===pages} onClick={()=>setEmployeePage(page=>page+1)}>{t('next')}</button></nav>}
           </div>}
         </fieldset>
-        <div className="flex justify-end"><ActionButton guardNavigation={false} aria-busy={busy==='preview'} actionKind="generating" type="button" className={button} onClick={generatePreview} disabled={!canRecalculate||!year||(!all&&includedEmployees.length===0)}>{t(busy==='preview'?'previewing':'previewAction')}</ActionButton></div>
+        <div className="flex justify-end"><ActionButton guardNavigation={false} aria-busy={busy==='preview'} actionKind="generating" type="button" className={button} onClick={()=>generatePreview()} disabled={!canRecalculate||!selectedYear||(!all&&includedEmployees.length===0)}>{t(busy==='preview'?'previewing':'previewAction')}</ActionButton></div>
       </fieldset>
     </section>
     {job&&<section aria-labelledby="tax-job-title" className="space-y-3 rounded-xl border border-border p-5 text-sm">
@@ -239,6 +281,7 @@ export function TaxBasisWorkflow({options,initialSelection,initialGroup,autoPrev
         <h2 id="tax-job-title" className="font-semibold">{t(job.phase==='preview'?'previewProgressTitle':'recalculationProgressTitle')}</h2>
         <TaxStatePill state={jobProgress?.active??'pending'} label={t(`batchStates.${jobProgress?.active??'pending'}`)}/>
       </div>
+      <p className="font-mono text-xs">{t('jobReference',{reference:taxBasisJobReference(job.id)})}</p>
       <TaxProgressBar percent={taxBasisProgressPercent(jobProgress?.counts?.processed??0,jobProgress?.counts?.total??0,false)} state={jobProgress?.active??'pending'} label={t('progressLabel')}/>
       {!!jobProgress?.counts?.total&&<p>{t('employeesProcessed',{processed:jobProgress.counts.processed,total:jobProgress.counts.total})}{jobProgress.counts.failures>0&&' · '+t('employeesFailedSoFar',{count:jobProgress.counts.failures})}</p>}
       <p role="status" className="text-xs text-muted-foreground">{t(job.phase==='preview'?'previewInBackground':'recalculationInBackground')}</p>
@@ -260,7 +303,7 @@ export function TaxBasisWorkflow({options,initialSelection,initialGroup,autoPrev
       </li>)}</ul>
       {companyOutcomes.some(company=>company.refreshable)&&canRecalculate&&<div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-amber-300 bg-amber-50/40 p-4 dark:border-amber-700 dark:bg-amber-950/10">
         <p className="max-w-3xl text-sm">{t('outdatedHint')}</p>
-        <ActionButton guardNavigation={false} actionKind="generating" type="button" className={primary} onClick={generatePreview} disabled={busy!==null}>{t('refreshPreview')}</ActionButton>
+        <ActionButton guardNavigation={false} actionKind="generating" type="button" className={primary} onClick={()=>generatePreview()} disabled={busy!==null}>{t('refreshPreview')}</ActionButton>
       </div>}
     </section>}
     {error&&<p role="alert" className="rounded-lg border border-destructive/30 p-4 text-sm text-destructive">{error}</p>}

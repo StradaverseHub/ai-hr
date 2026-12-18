@@ -38700,7 +38700,8 @@
       "blocked": "Cần xem xét",
       "completed": "Hoàn tất",
       "failed": "Thất bại",
-      "outdated": "Bản xem trước đã cũ"
+      "outdated": "Bản xem trước đã cũ",
+      "completedWithWarning": "Hoàn tất có cảnh báo"
     },
     "batchStates": {
       "pending": "Đang chờ",
@@ -38866,7 +38867,58 @@
       "version": "Phiên bản phiếu lương {version}",
       "notRecorded": "Không được ghi nhận",
       "periodUnknown": "một kỳ không được ghi nhận"
-    }
+    },
+    "monthProvenance": {
+      "recalculated": "Đã tính lại",
+      "kept_as_processed": "Giữ nguyên như đã xử lý"
+    },
+    "keptMonthWarning": "{month}: Chi tiết khoản lương của tháng này không được lưu nên không thể tính lại. Các số liệu đã lưu được giữ nguyên như đã xử lý: thu nhập chịu thuế {taxable}, thu nhập miễn thuế {exempt}. Tất cả các tháng khác đã được tính lại.",
+    "jobLog": "Nhật ký xem trước tính lại",
+    "jobLogDescription": "Các bản xem trước và lần tính lại cho các [[legalEntity.otherLower]] bạn có thể xem, bất kể ai gửi, mới nhất trước. Mở công việc của chính bạn để xem nhân viên; mở công việc không chạy lại công việc đó.",
+    "noJobs": "Chưa có bản xem trước hoặc lần tính lại nào.",
+    "jobLogPagination": "Các trang nhật ký xem trước tính lại",
+    "jobReference": "Mã công việc {reference}",
+    "jobType": "Công việc",
+    "jobPhases": {
+      "preview": "Xem trước",
+      "confirmation": "Tính lại"
+    },
+    "jobStates": {
+      "pending": "Đang chờ",
+      "processing": "Đang xử lý",
+      "completed": "Hoàn tất",
+      "completed_with_errors": "Hoàn tất có lỗi",
+      "failed": "Thất bại"
+    },
+    "companies": "[[legalEntity.other]]",
+    "scope": "Phạm vi",
+    "scopeSelected": "{count, plural, other {# nhân viên được chọn}}",
+    "jobProgressFor": "Tiến độ của {reference}",
+    "jobCounts": "{done} hoàn tất · {failed} thất bại · {attention} cần chú ý",
+    "openJob": "Mở",
+    "reviewAndConfirm": "Xem và xác nhận",
+    "confirmUntil": "Có thể xác nhận đến {time} MYT",
+    "previewExpired": "Bản xem trước đã hết hạn: làm mới để xác nhận",
+    "previewConfirmed": "Đã xác nhận",
+    "companyCount": "{count, plural, other {# [[legalEntity.oneLower]]}}",
+    "selectedCompanies": "[[legalEntity.other]] đã chọn",
+    "removeCompany": "Bỏ {company} khỏi lựa chọn",
+    "moreCompanies": "+{count} mục khác",
+    "noSearchResultsAnyCompany": "Không có nhân viên phù hợp trong các [[legalEntity.otherLower]] bạn có thể tính lại.",
+    "refreshUnavailable": "Không thể làm mới bản xem trước này nữa. Hãy chọn lại [[legalEntity.otherLower]], năm và nhân viên.",
+    "keptMonthCount": "{count, plural, other {# tháng giữ nguyên như đã xử lý}}",
+    "keptMonthsTitle": "Các tháng giữ nguyên như đã xử lý",
+    "keptMonthsHint": "Chi tiết khoản lương của các tháng này không được lưu nên không được tính lại. Số liệu đã lưu được giữ nguyên như đã xử lý và không ghi điều chỉnh nào cho các tháng này.",
+    "keptMonthColumns": {
+      "employee": "Nhân viên",
+      "month": "Tháng",
+      "treatment": "Cách xử lý",
+      "taxable": "Thu nhập chịu thuế",
+      "exempt": "Thu nhập được miễn",
+      "confirmedBy": "Người xác nhận",
+      "confirmedAt": "Thời điểm xác nhận"
+    },
+    "searchToFind": "Nhập ít nhất 2 ký tự của mã hoặc tên nhân viên để tìm nhân viên, kể cả những người đã nghỉ việc."
   },
   "entra": {
     "title": "Microsoft Entra ID",

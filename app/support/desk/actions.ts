@@ -3,7 +3,7 @@
  * Board 773bab8f — Support Tickets, the desk's saves. The desk is the customer's own HR administrators (owner decision
  * 17 Dec 2026): scopedAdmin admits administrators only, and its role-covered companies are the desk's scope. The owner
  * (packs/support-tickets/service) re-checks the ticket against that scope, and the database's read rules (migration
- * 10110, app.admin_company_ids) decide again on every statement. Each save keeps the app frame (ADR 0181 decision 4).
+ * 10130, app.admin_company_ids) decide again on every statement. Each save keeps the app frame (ADR 0181 decision 4).
  */
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';

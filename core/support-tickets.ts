@@ -7,7 +7,7 @@
  *
  * Every command:
  *  - refuses unless the tenant has the Support Tickets module (assertModuleEnabled, fails closed);
- *  - runs in ONE transaction under the application role, so migration 10110's read rules decide every row: a writer
+ *  - runs in ONE transaction under the application role, so migration 10130's read rules decide every row: a writer
  *    sees their own tickets and drafts, replies, non-note files and the history marked 'all'; the desk sees the
  *    submitted tickets of the companies it administers, notes included;
  *  - writes its history row (support_ticket_event) and its domain event (the notification intent) in that same

@@ -1,7 +1,7 @@
 # Support Tickets: a tenant-side help desk, internal notes the writer never reads (board 773bab8f stage 1)
 
 Date: 17 December 2026. Status: built on branch `claude/ticket-desk-773bab8f` for review. Migration:
-`10110_support_tickets` (journal index 13510). Not installed. The approved plan on board item 773bab8f (revision 2)
+`10130_support_tickets` (journal index 13530). Not installed. The approved plan on board item 773bab8f (revision 2)
 and the owner's decisions of 17 December 2026 are the requirement. This record grants no deployment authority.
 
 ## Context
@@ -30,7 +30,7 @@ Three owner decisions of 17 December 2026 shape it:
    derived from the guards repository-wide (`lib/permissions.ts` `canReach`), so neither is a separately grantable
    key in stage 1; making answer authority grantable per role needs the read rules below to read that grant too, and
    is left for a later decision rather than built half-way.
-2. **Rows and visibility (migration 10110, row security on, application role).**
+2. **Rows and visibility (migration 10130, row security on, application role).**
    - `support_ticket`: the writer reads their own tickets and drafts; the desk reads the *submitted* tickets of the
      companies it administers. A draft is its writer's alone.
    - `support_ticket_message`: replies are read by the writer and the desk; internal notes by the desk only.
@@ -104,5 +104,5 @@ Three owner decisions of 17 December 2026 shape it:
 `test/support-tickets-db.test.ts` (isolation as the application role across tenants, companies, writers and
 internal notes; numbering race; status machine; confirm and reopen; auto-close; append-only; immutable original;
 attachment admission in the database), `test/support-tickets-files.test.ts` (content sniffing and download headers),
-`test/support-tickets-10110-policy-timing.test.ts` (the read rules at 71-company scale), the read-budget tests and
+`test/support-tickets-10130-policy-timing.test.ts` (the read rules at 71-company scale), the read-budget tests and
 the rendered journeys in `test/support-tickets-journeys.dom.test.tsx`.

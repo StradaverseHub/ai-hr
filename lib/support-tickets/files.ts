@@ -8,7 +8,7 @@
  *    document (`word/document.xml`), with no macro project (`vbaProject.bin`) anywhere;
  *  - CSV: no signature exists, so the name must end in .csv and the bytes must be UTF-8 text without NUL bytes.
  * The name's extension must match the sniffed type. AI-HR scans no file for viruses (plan, Good to know); downloads are
- * always `Content-Disposition: attachment` with `nosniff`, never rendered in the browser. Migration 10110 re-checks the
+ * always `Content-Disposition: attachment` with `nosniff`, never rendered in the browser. Migration 10130 re-checks the
  * signatures in the database.
  */
 export const SUPPORT_TICKET_FILE_TYPES = {

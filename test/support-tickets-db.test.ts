@@ -1,5 +1,5 @@
 /**
- * Board 773bab8f — Support Tickets stage 1, against the real database as the application role (migration 10110).
+ * Board 773bab8f — Support Tickets stage 1, against the real database as the application role (migration 10130).
  *
  * The fixture is one fictional group with two companies and a second, unrelated tenant:
  *  - Writer: an employee of the first company (employee role only);

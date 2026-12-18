@@ -1,4 +1,4 @@
-/** ADR 0181 access-rule timing evidence for migration 10110 (db/migrations/10110_support_tickets.sql, board 773bab8f):
+/** ADR 0181 access-rule timing evidence for migration 10130 (db/migrations/10130_support_tickets.sql, board 773bab8f):
  * the read rules of the four Support Tickets tables a screen reads (support_ticket, support_ticket_message,
  * support_ticket_attachment, support_ticket_event), timed with explain (analyze, buffers) on the fictional 71-company /
  * 1,000-employment group fixture (buildScaleFixture, test/helpers/ai-centre-scale-fixture.ts), with two submitted tickets
@@ -15,7 +15,7 @@
  * company-scoped administrator over their one company, and the writer (a plain employee login). For every plan it asserts
  * the rows are exactly the authorised ones (non-vacuous; compared with an independent owner query), no node over the
  * table loops more than once, every InitPlan runs once, and execution, planning and shared buffers stay within
- * PLAN_LIMITS. Every plan is printed as one `POLICY_TIMING_10110 {json}` line. All names are invented. */
+ * PLAN_LIMITS. Every plan is printed as one `POLICY_TIMING_10130 {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {asc,eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -111,7 +111,7 @@ function expectBounded(label:string,table:Table,explained:Explained){
  const tableNodes=all.filter(n=>n['Relation Name']===table);
  const initPlans=all.filter(n=>/^InitPlan/.test(n['Subplan Name']??''));
  const buffers=(explained.plan['Shared Hit Blocks']??0)+(explained.plan['Shared Read Blocks']??0);
- console.log('POLICY_TIMING_10110 '+JSON.stringify({label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers,
+ console.log('POLICY_TIMING_10130 '+JSON.stringify({label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers,
   nodes:all.map(n=>({node:n['Node Type'],relation:n['Relation Name']??n['Index Name']??null,subplan:n['Subplan Name']??null,rows:n['Actual Rows']??0,loops:n['Actual Loops']??0,filter:n.Filter?n.Filter.slice(0,240):null}))}));
  expect(tableNodes.length,`${label}: the plan reads ${table}`).toBeGreaterThan(0);
  expect(Math.max(...tableNodes.map(n=>n['Actual Loops']??0)),`${label}: the table is scanned once`).toBeLessThanOrEqual(1);
@@ -124,7 +124,7 @@ function expectBounded(label:string,table:Table,explained:Explained){
 const readAll=(ctx:SessionContext,table:Table)=>withTenant(ctx,tx=>tx.execute<{id:string}>(sql`select id from ${sql.raw('public.'+table)} order by id`)).then(rows=>Array.from(rows).map(r=>r.id));
 const deskExpected=(table:Table,companyIds:readonly string[])=>[...company.get(table)!].filter(([,c])=>companyIds.includes(c)).map(([id])=>id).sort();
 
-describe('10110 Support Tickets read rules at group scale (71 companies, two tickets per staffed company)',()=>{
+describe('10130 Support Tickets read rules at group scale (71 companies, two tickets per staffed company)',()=>{
  it('an administrator reads exactly the rows of their companies, internal notes included, in one bounded statement',async()=>{
   for(const table of TABLES){
    for(const [label,ctx,companyIds] of [

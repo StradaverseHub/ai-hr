@@ -38700,7 +38700,8 @@
       "blocked": "Needs attention",
       "completed": "Completed",
       "failed": "Failed",
-      "outdated": "Preview out of date"
+      "outdated": "Preview out of date",
+      "completedWithWarning": "Completed with warning"
     },
     "batchStates": {
       "pending": "Pending",
@@ -38866,7 +38867,58 @@
       "version": "Payslip version {version}",
       "notRecorded": "Not recorded",
       "periodUnknown": "an unrecorded period"
-    }
+    },
+    "monthProvenance": {
+      "recalculated": "Recalculated",
+      "kept_as_processed": "Kept as processed"
+    },
+    "keptMonthWarning": "{month}: Pay Item detail was not saved for this month, so it could not be recalculated. Its saved figures were kept as processed: taxable income {taxable}, exempt income {exempt}. All other months were recalculated.",
+    "jobLog": "Preview Recalculation Log",
+    "jobLogDescription": "Previews and recalculations for the [[legalEntity.otherLower]] you can see, newest first, whoever submitted them. Open one of your own jobs to review its employees; opening a job never runs it again.",
+    "noJobs": "No previews or recalculations yet.",
+    "jobLogPagination": "Preview Recalculation Log pages",
+    "jobReference": "Job reference {reference}",
+    "jobType": "Job",
+    "jobPhases": {
+      "preview": "Preview",
+      "confirmation": "Recalculation"
+    },
+    "jobStates": {
+      "pending": "Waiting",
+      "processing": "Processing",
+      "completed": "Completed",
+      "completed_with_errors": "Completed with errors",
+      "failed": "Failed"
+    },
+    "companies": "[[legalEntity.other]]",
+    "scope": "Scope",
+    "scopeSelected": "{count, plural, one {# selected employee} other {# selected employees}}",
+    "jobProgressFor": "Progress for {reference}",
+    "jobCounts": "{done} done · {failed} failed · {attention} need attention",
+    "openJob": "Open",
+    "reviewAndConfirm": "Review and confirm",
+    "confirmUntil": "Can be confirmed until {time} MYT",
+    "previewExpired": "Preview expired: refresh to confirm",
+    "previewConfirmed": "Confirmed",
+    "companyCount": "{count, plural, one {# [[legalEntity.oneLower]]} other {# [[legalEntity.otherLower]]}}",
+    "selectedCompanies": "Selected [[legalEntity.otherLower]]",
+    "removeCompany": "Remove {company} from selection",
+    "moreCompanies": "+{count} more",
+    "noSearchResultsAnyCompany": "No matching employees in the [[legalEntity.otherLower]] you can recalculate.",
+    "refreshUnavailable": "This preview can no longer be refreshed. Choose the [[legalEntity.otherLower]], year and employees again.",
+    "keptMonthCount": "{count, plural, one {# month kept as processed} other {# months kept as processed}}",
+    "keptMonthsTitle": "Months kept as processed",
+    "keptMonthsHint": "Pay Item detail was not saved for these months, so they were not recalculated. Their saved figures were kept as processed and no correction was written for them.",
+    "keptMonthColumns": {
+      "employee": "Employee",
+      "month": "Month",
+      "treatment": "Treatment",
+      "taxable": "Taxable income",
+      "exempt": "Exempt income",
+      "confirmedBy": "Confirmed by",
+      "confirmedAt": "Confirmed"
+    },
+    "searchToFind": "Type at least 2 characters of an Employee ID or name to find employees, including those who have left."
   },
   "entra": {
     "title": "Microsoft Entra ID",

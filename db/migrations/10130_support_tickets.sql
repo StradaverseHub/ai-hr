@@ -1,5 +1,6 @@
--- Board 773bab8f (Support Tickets, stage 1: the ticket loop). Number 10110 allocated by the release coordinator on
--- 17 December 2026 (journal index 13510, timestamp 1795495010110). Owner decision of 17 December 2026 (plan revision 2):
+-- Board 773bab8f (Support Tickets, stage 1: the ticket loop). Number 10130 allocated by the release coordinator on
+-- 18 December 2026 (journal index 13530, timestamp 1795495010130; first allocated 10110, renumbered
+-- because 10120 was applied first). Owner decision of 17 December 2026 (plan revision 2):
 -- each customer's own HR administrators answer their own users' tickets inside the customer's HR screens. There is no
 -- operator desk and no operator read of ticket content or attachments; the module row (support_tickets) comes from the
 -- catalogue seed (packs/catalog.ts), never from this migration, and a tenant without a tenant_module row has it off.

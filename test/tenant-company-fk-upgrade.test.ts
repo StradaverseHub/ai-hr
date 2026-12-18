@@ -484,8 +484,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13440,version:'7',when:1795495010040,tag:'10040_entitlement_selection_members',breakpoints:true},
  // 17 Dec 2026 (board 3da1419c stage 1, 10100) — Individual import stage timing and Stop Import; the batch's existing tenant and company keys are unchanged.
  {idx:13500,version:'7',when:1795495010100,tag:'10100_individual_import_stop_timing',breakpoints:true},
- // 17 Dec 2026 (board 773bab8f, 10110) — Support Tickets stage 1: the ticket carries a validated NO ACTION company/tenant key.
- {idx:13510,version:'7',when:1795495010110,tag:'10110_support_tickets',breakpoints:true},
+ // 17 Dec 2026 (board 8a648e1b, 10120) — Preview Recalculation Log read, employee search history part and a partial bulk_job index. No company or tenant key.
+ {idx:13520,version:'7',when:1795495010120,tag:'10120_payroll_tax_basis_job_log',breakpoints:true},
+ // 17 Dec 2026 (board 773bab8f, 10130) — Support Tickets stage 1: the ticket carries a validated NO ACTION company/tenant key.
+ {idx:13530,version:'7',when:1795495010130,tag:'10130_support_tickets',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2095,7 +2097,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.error_record_review(uuid,text,text,text)',app:true},
    {fn:'app.error_record_company_in_use(uuid)',app:true},
    {fn:'app.error_record_guard()',app:false},
-   // 10110 (board 773bab8f) Support Tickets: the ticket guard and the two file/reply triggers are private; the company delete
+   // 10130 (board 773bab8f) Support Tickets: the ticket guard and the two file/reply triggers are private; the company delete
    // panel asks whether a company has a ticket.
    {fn:'app.support_ticket_guard()',app:false},
    {fn:'app.support_ticket_message_touch()',app:false},
@@ -2236,6 +2238,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // owner-only Confirm time trigger function (triggers need no EXECUTE grant).
    {fn:'app.payroll_individual_import_request_cancel(uuid)',app:true},
    {fn:'app.payroll_individual_import_job_confirmed_at()',app:false},
+   // 10120 (board 8a648e1b): the Preview Recalculation Log read and the employee search's history part (PUBLIC revoked,
+   // ai_hr_app executes).
+   {fn:'app.payroll_tax_basis_job_log(timestamp with time zone,uuid,integer)',app:true},
+   {fn:'app.payroll_tax_basis_subject_search(uuid[],text,text,uuid,uuid,integer)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2323,6 +2329,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_txn_import_lock_step_bindings(uuid,integer[])","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.payroll_individual_import_request_revert(uuid,jsonb)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.payroll_individual_import_request_cancel(uuid)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
+   {"fn":"app.payroll_tax_basis_job_log(timestamp with time zone,uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_tax_basis_subject_search(uuid[],text,text,uuid,uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_tax_basis_source_digest(uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.v9_document_shared_routing_row(jsonb,jsonb)","owner":"OWNER","definer":false,"volatility":"i","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.v9_offboarding_document_routings(uuid,integer,text[])","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
@@ -3530,7 +3538,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10040 (16282297): a named selection's employees, per rule version; row security on, not forced (as its rule's
    // table), and the application reads and writes it under the four policies registered below.
    'entitlement_eligibility_member':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
-   // 10110 (board 773bab8f): Support Tickets. Tickets: read, insert, update (drafts, the writer's two answers, the desk) and
+   // 10130 (board 773bab8f): Support Tickets. Tickets: read, insert, update (drafts, the writer's two answers, the desk) and
    // delete (drafts only, by policy). Messages, files and history: append-only (read, insert). Staged uploads: the
    // uploader's own. The counter: owner only, written by the guard trigger.
    'support_ticket':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
@@ -3874,7 +3882,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
    {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_update',cmd:'UPDATE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
    {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_delete',cmd:'DELETE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:null},
-   // 10110 (board 773bab8f) Support Tickets: the writer reads their own tickets, replies, files and 'all' history; the desk
+   // 10130 (board 773bab8f) Support Tickets: the writer reads their own tickets, replies, files and 'all' history; the desk
    // reads its companies' submitted tickets with notes. Company lists are one InitPlan per statement (ADR 0181).
    {table:'support_ticket',name:'support_ticket_read',cmd:'SELECT',role:'public',using:"tenant_id = app.current_tenant_id() AND (reporter_user_id = (SELECT app.current_user_id()) OR (status <> 'draft' AND (SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])))",check:null},
    {table:'support_ticket',name:'support_ticket_insert',cmd:'INSERT',role:'public',using:null,check:"tenant_id = app.current_tenant_id() AND reporter_user_id = (SELECT app.current_user_id()) AND status IN ('draft','new') AND (SELECT app.principal_snapshot_current()) AND (company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) OR company_id IN (SELECT g.company_id FROM app.current_grants() g WHERE g.company_id IS NOT NULL) OR company_id IN (SELECT e.company_id FROM public.employment e JOIN public.app_user u ON u.tenant_id = e.tenant_id AND u.person_id = e.person_id WHERE u.id = (SELECT app.current_user_id()) AND e.terminated_on IS NULL)) AND (affected_employment_id IS NULL OR EXISTS (SELECT 1 FROM public.employment v WHERE v.id = support_ticket.affected_employment_id))"},
@@ -4364,7 +4372,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    { rel: 'leave_approval_cc_delivery', conname: 'leave_approval_cc_delivery_company_tenant_fk', convalidated: true, action: 'a' },
    // 9150 (board a8305c22, renumbered from 9090): error records' validated NO ACTION company/tenant key (ADR-0174).
    { rel: 'app.error_record', conname: 'error_record_company_tenant_fk', convalidated: true, action: 'a' },
-   // 10110 (board 773bab8f): the ticket's validated NO ACTION company/tenant key (ADR-0174).
+   // 10130 (board 773bab8f): the ticket's validated NO ACTION company/tenant key (ADR-0174).
    { rel: 'support_ticket', conname: 'support_ticket_company_tenant_fk', convalidated: true, action: 'a' },
   ];
   const boardReleaseNames = new Set(boardReleaseKeys.map(row => row.conname));
