@@ -13759,6 +13759,8 @@
       "generateNotIncluded_joined_and_left_in_year": "在 {year} 年内入职并离职（{from} 至 {to}）；其额度已在入职时发放。",
       "generateNotIncluded_no_leave_type": "所选假别均不在本次生成范围内：在 {year} 年内都没有生效的额度表。",
       "generateNotIncluded_not_reached": "本次生成未涉及此员工。",
+      "generateNotIncluded_information_correction_review": "需要审核：此员工的记录已更正，生效日期晚于 {year} 年 1 月 1 日，因此其 {year} 年的假期权益须单独审核。请将其排除在本次生成之外。",
+      "generateNeedsReviewNotice": "{count, plural, other {# 名员工}}需要审核后才能生成 {year} 年的假期权益：{names}{more, plural, =0 {} other {，另有 # 名}}。他们的记录已更正，生效日期晚于 {year} 年 1 月 1 日。请选择“逐个选择”并将他们排除，或先审核他们之前的假期。",
       "generateProcessNotGranted": "{count, plural, other {# 名员工将不会获得发放}}。原因请见“验证与预览”。",
       "generateRunsViewResults": "查看结果",
       "generateRunsHideResults": "隐藏结果",

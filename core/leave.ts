@@ -6553,11 +6553,17 @@ function withLeaveTx<T>(ctx: SessionContext, existingTx: Tx | undefined, run: (t
   return existingTx ? run(existingTx) : withTenant(ctx, run, readOnlySnapshot ? { readOnlySnapshot: true } : undefined);
 }
 
-/** Information-only corrections apply to future processing. Earlier leave runs require an
- * independent historical review rather than interpreting today's corrected service/grade/company.
- * This guard runs after the ordinary dependency locks and before any ledger writes. */
-export async function assertInformationLeavePeriodTx(tx:Tx,asOf:string,scope:{employmentIds?:readonly string[];companyIds?:readonly string[];gradeIds?:readonly string[]}={}){
- const [protectedPeriod]=await tx.select({id:employment.id}).from(employment).where(and(
+/** The refusal `assertInformationLeavePeriodTx` throws. The sentence is unchanged; the type lets a screen or a tool
+ * recognise it as a domain refusal rather than an unexpected failure. */
+export const INFORMATION_LEAVE_REVIEW_MESSAGE='Historical leave processing before an information-only correction requires review. Use a current processing date or exclude the corrected employee.';
+export class LeaveInformationCorrectionReviewError extends Error {
+ constructor(){super(INFORMATION_LEAVE_REVIEW_MESSAGE);this.name='LeaveInformationCorrectionReviewError';}
+}
+type InformationLeaveScope={employmentIds?:readonly string[];companyIds?:readonly string[];gradeIds?:readonly string[]};
+/** The one predicate for "this employment has an information-only correction (or a closed-payroll Movement
+ * reversal) dated after `asOf` that leave processing reads". Shared by the guard and the preview's reader. */
+function informationLeavePeriodWhere(asOf:string,scope:InformationLeaveScope){
+ return and(
   scope.employmentIds!==undefined?(scope.employmentIds.length?inArray(employment.id,[...scope.employmentIds]):sql`false`):undefined,
   scope.companyIds?.length?inArray(employment.companyId,[...scope.companyIds]):undefined,
   scope.gradeIds?.length?inArray(employment.gradeId,[...scope.gradeIds]):undefined,
@@ -6566,8 +6572,24 @@ export async function assertInformationLeavePeriodTx(tx:Tx,asOf:string,scope:{em
   // probation-length or Direct Superior correction does not change any leave answer; an event without a
   // field list (none is written) is treated as relevant.
   sql`exists(select 1 from domain_event ev where ev.tenant_id=app.current_tenant_id() and ev.subject_employment_id=${employment.id} and ((ev.event_type='employment.information.corrected' and ev.payload->>'effectiveOn'>${asOf} and (coalesce(jsonb_typeof(ev.payload->'fields'),'none')<>'array' or exists(select 1 from jsonb_array_elements_text(ev.payload->'fields') field where field in (${sql.join(INFORMATION_LEAVE_FIELDS.map(field=>sql`${field}`),sql`,`)})))) or (ev.event_type='employment.movement.reversed' and ev.payload->>'closedPayrollCorrectedOn'>${asOf})))`,
- )).limit(1);
- if(protectedPeriod)throw new Error('Historical leave processing before an information-only correction requires review. Use a current processing date or exclude the corrected employee.');
+ );
+}
+
+/** Information-only corrections apply to future processing. Earlier leave runs require an
+ * independent historical review rather than interpreting today's corrected service/grade/company.
+ * This guard runs after the ordinary dependency locks and before any ledger writes. */
+export async function assertInformationLeavePeriodTx(tx:Tx,asOf:string,scope:InformationLeaveScope={}){
+ const [protectedPeriod]=await tx.select({id:employment.id}).from(employment).where(informationLeavePeriodWhere(asOf,scope)).limit(1);
+ if(protectedPeriod)throw new LeaveInformationCorrectionReviewError();
+}
+
+/** Read-only: WHICH of the given employments the guard above would refuse at `asOf`, in one statement. For a
+ * preview that names them and leaves them out instead of failing the whole selection. It never relaxes the
+ * guard: the run still calls `assertInformationLeavePeriodTx` over its own scope. */
+export async function informationLeaveReviewEmploymentIdsTx(tx:Tx,asOf:string,employmentIds:readonly string[]):Promise<string[]>{
+ if(!employmentIds.length)return [];
+ const rows=await tx.select({id:employment.id}).from(employment).where(informationLeavePeriodWhere(asOf,{employmentIds})).orderBy(employment.id);
+ return rows.map(row=>row.id);
 }
 
 /** A cohort writer owns its complete ordered subject set before any calculation. These are

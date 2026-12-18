@@ -360,7 +360,25 @@ export function GenerateForm({
    * selects a group that was all hired during the year, and offering Process for a run that will do
    * nothing is how an operator concludes the feature is broken.
    */
-  const canProcess = (preview?.employeesReached ?? 0) > 0;
+  const reviewEmployees = (preview?.employees ?? []).filter((e) => e.notIncluded?.reason === 'information_correction_review');
+  /**
+   * An employee with an information-only correction dated after 1 January makes the run refuse the WHOLE
+   * selection (the engine's review guard, `assertInformationLeavePeriodTx`). The preview names them instead of
+   * failing; Process stays off until they are left out, because pressing it would only be refused.
+   */
+  const reviewNotice =
+    preview && reviewEmployees.length > 0
+      ? t('generateNeedsReviewNotice', {
+          count: reviewEmployees.length,
+          year: preview.year,
+          names: reviewEmployees
+            .slice(0, 5)
+            .map((e) => (e.employeeCode ? `${e.name} (${e.employeeCode})` : e.name))
+            .join(', '),
+          more: Math.max(reviewEmployees.length - 5, 0),
+        })
+      : null;
+  const canProcess = (preview?.employeesReached ?? 0) > 0 && reviewEmployees.length === 0;
   /**
    * r287 — Next is OFF while Pick individually has nobody in it. The plan's words: "keep Next switched off
    * until at least one is chosen."
@@ -903,6 +921,11 @@ export function GenerateForm({
               {preview.employeesFailed + preview.employeesNotIncluded === 0 && (
                 <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">{t('generateIssuesNone')}</p>
               )}
+              {reviewNotice && (
+                <p data-testid="generate-needs-review" role="status" className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                  {reviewNotice}
+                </p>
+              )}
               <GenerateResultsList rows={resultRows} year={preview.year} ariaLabel={t('generateResultsTitle')} />
             </div>
             {/* 6e9a126e — WHICH RULE DECIDED THIS EMPLOYEE. Empty for every tenant today: the entitlement
@@ -978,6 +1001,10 @@ export function GenerateForm({
               {t('generateButton')}
             </Button>
           </>
+        ) : reviewNotice ? (
+          <p data-testid="generate-process-needs-review" role="status" className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+            {reviewNotice}
+          </p>
         ) : (
           <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
             {t('generateNothingToProcess')}

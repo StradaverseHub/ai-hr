@@ -13759,6 +13759,8 @@
       "generateNotIncluded_joined_and_left_in_year": "Vào làm và nghỉ việc trong năm {year} ({from} đến {to}); quyền lợi đã được cấp khi vào làm.",
       "generateNotIncluded_no_leave_type": "Không loại nghỉ nào đã chọn được đợt chạy này cấp: không loại nào có bảng quyền lợi có hiệu lực trong năm {year}.",
       "generateNotIncluded_not_reached": "Đợt chạy này không áp dụng đến nhân viên này.",
+      "generateNotIncluded_information_correction_review": "Cần xem xét: hồ sơ của nhân viên này đã được sửa với ngày hiệu lực sau ngày 1 tháng 1 năm {year}, nên quyền lợi nghỉ phép năm {year} của họ phải được xem xét riêng. Hãy loại họ khỏi đợt chạy này.",
+      "generateNeedsReviewNotice": "{count, plural, other {# nhân viên cần}} được xem xét trước khi có thể tạo quyền lợi nghỉ phép năm {year}: {names}{more, plural, =0 {} other { và # người khác}}. Hồ sơ của họ đã được sửa với ngày hiệu lực sau ngày 1 tháng 1 năm {year}. Hãy chọn “Chọn từng người” và loại họ ra, hoặc cho xem xét nghỉ phép trước đó của họ trước.",
       "generateProcessNotGranted": "{count, plural, other {# nhân viên sẽ không được cấp}}. Xem lý do ở bước Kiểm tra & Xem trước.",
       "generateRunsViewResults": "Xem kết quả",
       "generateRunsHideResults": "Ẩn kết quả",
