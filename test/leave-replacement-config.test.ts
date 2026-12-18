@@ -97,7 +97,10 @@ describe('296fc027 · Replacement Leave configuration page', () => {
     const node = leavePack.navNodes!.find(n => n.group === 'admin')!;
     expect(node.children.map(c => c.href)).toEqual([
       '/admin/leave-config/adjustments', '/admin/leave-config/data-import',
-      '/admin/leave-config/leave-credit', '/leave/employee-balances', '/admin/leave-config/settings',
+      '/admin/leave-config/leave-credit', '/leave/employee-balances',
+      // 60c7dca0 — Leave › HR: Request on Behalf and Approve on Behalf, before Settings.
+      '/leave/on-behalf/request', '/leave/on-behalf/approve',
+      '/admin/leave-config/settings',
     ]);
     // 50d9b809 — Shared Leave Groups is a Settings card directly after Entitlements.
     expect(LEAVE_SETTINGS_DESTINATIONS.map(c => c.href)).toEqual([

@@ -744,6 +744,10 @@ export const APPROVED_UPGRADE_TAIL=[
  // the companies the caller may view (app.payroll_tax_basis_permission), the employee search's history part (replaces the
  // 7011 preload) and a partial bulk_job index through online_migration.index_or_defer (2103). No column.
  {idx:13520,when:1795495010120,tag:'10120_payroll_tax_basis_job_log'},
+ // 18 Dec 2026 (board 60c7dca0, 10140) — Leave Request on Behalf / Approve on Behalf: nullable submitter and acting-mode
+ // columns on leave_request and leave_approval_step (COMBINED_RELEASE_NULL_COLUMNS), app.approval_history_page redefined
+ // with the same signature, and the owner-only-rows definer app.own_leave_request_acting.
+ {idx:13540,when:1795495010140,tag:'10140_leave_on_behalf'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -859,6 +863,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10040_entitlement_selection_members':'ef3a70803279a552a415c1c0b92c65412ada829ee47d5d83f925a8e641aabf4f',
  '10100_individual_import_stop_timing':'1440a23988345e1e7ddf7eccc9c0e831f217a71b6b592d143883ce7649d8043e',
  '10120_payroll_tax_basis_job_log':'4e1e8a65715aea4ea10637946d20f38a94e670fffcb0b906366e07cf084a30be',
+ '10140_leave_on_behalf':'1d9be41c7f6613529a94ae250f169c8dd37582c42697b6cc6e47946789aaf9ad',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1409,6 +1414,9 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  // that predates it names an event date.
  {tag:'9600_leave_event_quota',table:'leave_type',columns:['event_days_per_event','event_max_events','event_max_total_days']},
  {tag:'9600_leave_event_quota',table:'leave_request',columns:['event_date']},
+ // 60c7dca0 (10140): no request or step that predates it records who submitted it on behalf or how it was decided.
+ {tag:'10140_leave_on_behalf',table:'leave_request',columns:['submitted_by_user_id','submitted_by_employment_id','decided_acting_mode','decided_on_behalf_of_employment_id','decided_by_user_id']},
+ {tag:'10140_leave_on_behalf',table:'leave_approval_step',columns:['acting_mode','on_behalf_of_employment_id','decided_by_user_id']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.

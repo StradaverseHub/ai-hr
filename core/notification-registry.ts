@@ -311,6 +311,19 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
     category: 'leave',
     render: () => ({ severity: 'warning', title: 'Leave not approved', body: 'Your leave request was rejected.', linkPath: '/me' }),
   },
+  // 60c7dca0 — Approve on Behalf: information only, to the approver it was decided FOR (the event's subject is that
+  // approver's employment, set by decideLeaveOnBehalf). Nothing for them to do; the employee's own approved / rejected
+  // notices above are unchanged. English-only body (registry convention).
+  'leave-request.on-behalf-decided': {recipientAudience:'subject',
+    kind: 'leave.on-behalf-decided',
+    category: 'leave',
+    render: (p) => ({
+      severity: 'info',
+      title: p?.decision === 'rejected' ? 'Leave rejected on your behalf' : 'Leave approved on your behalf',
+      body: `HR ${p?.decision === 'rejected' ? 'rejected' : 'approved'} a leave application (${p?.startDate ?? ''} → ${p?.endDate ?? ''}) that was waiting for you, on your behalf.${typeof p?.actingNote === 'string' && p.actingNote ? ` Note: ${p.actingNote}` : ''}`.slice(0, 500),
+      linkPath: '/approvals/history',
+    }),
+  },
   // HR cancelled a leave on the employee's behalf (feedback 22e68ff0). Default recipient = the event's
   // subjectEmploymentId (the affected employee) — no fan-out resolver. The payload carries the display facts
   // (type + dates) the ticket wants in the notice. English-only strings, matching every other registry entry.

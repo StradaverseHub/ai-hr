@@ -330,6 +330,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/delegations','everyone',null],['/feedback','everyone',null],['/knowledge-base','everyone',null],['/leave','admin','leave'],
  ['/leave/credit','everyone','leave'],['/leave/credit-details','everyone','leave'],['/leave/details','everyone','leave'],
  ['/leave/employee-balances','admin','leave'],['/leave/employee-records','admin','leave'],['/leave/history','everyone','leave'],
+ ['/leave/on-behalf/approve','everyone','leave'],['/leave/on-behalf/request','everyone','leave'],
  ['/leave/tracker','admin','leave'],['/letters/approval','admin','employees'],['/letters/fields','admin','employees'],
  ['/letters/generate','admin','employees'],['/letters/generate/new','admin','employees'],['/letters/register','admin','employees'],
  ['/letters/reports','admin','employees'],['/letters/settings','admin','employees'],['/letters/settings/automation','admin','employees'],

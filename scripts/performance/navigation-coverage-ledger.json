@@ -643,6 +643,24 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
+      "id": "shell.leaveRequestOnBehalf",
+      "sourceOwner": "packs/leave/index.ts",
+      "sourceKey": "shell-slot:leaveRequestOnBehalf",
+      "declaredHref": "/leave/on-behalf/request",
+      "status": "uncovered",
+      "owner": "packs/leave/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.leaveApproveOnBehalf",
+      "sourceOwner": "packs/leave/index.ts",
+      "sourceKey": "shell-slot:leaveApproveOnBehalf",
+      "declaredHref": "/leave/on-behalf/approve",
+      "status": "uncovered",
+      "owner": "packs/leave/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
       "id": "shell.leaveSettings",
       "sourceOwner": "packs/leave/index.ts",
       "sourceKey": "shell-slot:leaveSettings",

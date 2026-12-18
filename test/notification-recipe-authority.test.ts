@@ -53,6 +53,7 @@ const expectedRecipeKeys=[
  'leave-request.admin-cancelled|leave.admin-cancelled',
  'leave-request.approved|leave.approved',
  'leave-request.escalation-due|leave.escalation',
+ 'leave-request.on-behalf-decided|leave.on-behalf-decided',
  'leave-request.rejected|leave.rejected',
  'leave-request.self-cancelled|leave.self-cancelled',
  'letter-request.declined|letter-request.declined',

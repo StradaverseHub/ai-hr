@@ -84,6 +84,8 @@ export const REVIEWED_SHELL_BINDINGS:Readonly<Record<string,Binding>> = {
   "audience/admin/leaveConfig/leaveDataImport": {"id": "shell.leaveDataImport", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveDataImport", "status": "declared"},
   "audience/admin/leaveConfig/leaveCredit": {"id": "shell.leaveCredit", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveCredit", "status": "declared"},
   "audience/admin/leaveConfig/employeeLeaveInquiry": {"id": "shell.employeeLeaveInquiry", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:employeeLeaveInquiry", "status": "declared"},
+  "audience/admin/leaveConfig/leaveRequestOnBehalf": {"id": "shell.leaveRequestOnBehalf", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveRequestOnBehalf", "status": "declared"},
+  "audience/admin/leaveConfig/leaveApproveOnBehalf": {"id": "shell.leaveApproveOnBehalf", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveApproveOnBehalf", "status": "declared"},
   "audience/admin/leaveConfig/leaveSettings": {"id": "shell.leaveSettings", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveSettings", "status": "declared"},
   "audience/admin/attendanceSettings/employeeAttendance": {"id": "shell.employeeAttendance", "sourceOwner": "packs/attendance/index.ts", "sourceKey": "shell-slot:employeeAttendance", "status": "declared"},
   "audience/admin/attendanceSettings/applicationHistory": {"id": "shell.applicationHistory", "sourceOwner": "packs/attendance/index.ts", "sourceKey": "shell-slot:applicationHistory", "status": "declared"},
