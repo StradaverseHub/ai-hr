@@ -320,7 +320,7 @@ describe('6e7d2d2f: notices (plan point 7)', () => {
     // A reviewer of another company in the same tenant, and another submitter of this company.
     const [other] = await owner.db.insert(schema.company).values({ tenantId: base.tenantId, legalName: 'Fictional Other Sdn Bhd' }).returning({ id: schema.company.id });
     const otherReviewer = await login('Fictional Other Company Reviewer', 'employee', base, other.id);
-    await owner.db.insert(schema.payrollTxnSubmissionReviewer).values({ tenantId: base.tenantId, appUserId: otherReviewer.userId, companyId: other.id });
+    await owner.db.insert(schema.payrollTxnSubmissionReviewer).values({ tenantId: base.tenantId, appUserId: otherReviewer.userId!, companyId: other.id });
     const otherSubmitter = await login('Fictional Other Clerk');
     await saveSubmitterGrant(admin, { companyId: base.companyId, appUserId: otherSubmitter.userId, active: true, componentIds: [allowanceId] });
     const reviewers = [reviewer.employmentId, plainReviewer.employmentId].sort();
