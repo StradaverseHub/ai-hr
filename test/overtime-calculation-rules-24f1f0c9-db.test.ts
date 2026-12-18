@@ -4,7 +4,7 @@
  * pattern's companies, a stale revision and malformed rules are refused and write nothing. */
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {randomUUID} from 'node:crypto';
-import {asc,eq} from 'drizzle-orm';
+import {asc,eq,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,setModule,type Base} from './harness';
@@ -90,6 +90,7 @@ describe('Step 3 Calculation Rules save (board 24f1f0c9)',()=>{
   expect(unknown).toMatchObject({ok:false,code:'unavailable',reason:'eligibilityReference'});
   const ok=await saveOvertimeDraftAction({patternId:saved.patternId,versionId:saved.versionId,expectedRevision:saved.revision,draft:posted([b.companyId],rules,{scheduleGroupId:[group.id]})});
   expect(ok).toMatchObject({ok:true});
-  expect((await stored(saved.versionId)).version.plannedEligibility).toEqual({v:1,criteria:{scheduleGroupId:[group.id]},employmentIds:[],priority:100,from:null});
+  const [row]=await owner.db.execute(sql`select planned_eligibility from overtime_pattern_version where id=${saved.versionId}::uuid`) as unknown as {planned_eligibility:unknown}[];
+  expect(row.planned_eligibility).toEqual({v:1,criteria:{scheduleGroupId:[group.id]},employmentIds:[],priority:100,from:null});
  });
 });
