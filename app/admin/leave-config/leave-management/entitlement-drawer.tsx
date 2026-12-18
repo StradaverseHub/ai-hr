@@ -1,0 +1,216 @@
+'use client';
+/**
+ * 6da9ffc4 — THE LEAVE ENTITLEMENT TAB'S TWO CLIENT ISLANDS. Plain-data props and server-rendered children only.
+ *
+ * OverviewFilters: the search box and the four quick filters over the server-rendered overview rows. They HIDE rows
+ * on screen (the `hidden` attribute, from the facts each row carries as data attributes) and never change, re-read
+ * or re-sort a figure. A pool's group heading hides with the last of its rows.
+ *
+ * EntitlementDrawer: the Details drawer for the open leave type (`?type=`), on the shared Drawer
+ * (components/ui/drawer.tsx: Radix modal, focus trap, Escape, full screen below `lg`). The address is the state:
+ * opening, switching leave type and closing are navigations, so refresh and Back keep the place. Closing returns
+ * focus to the row's own Details button, whichever way the drawer was opened.
+ */
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Drawer } from '@/components/ui/drawer';
+import { OVERVIEW_FILTERS, detailsButtonId, overviewRowVisible, type OverviewFilter, type OverviewFilterFacts } from '@/lib/leave-entitlement-overview';
+import { announceWorkspaceView, WorkspaceViewLink } from './workspace-client';
+
+const FILTER_LABEL_KEY: Record<OverviewFilter, string> = {
+  all: 'filterAll', with_balance: 'filterWithBalance', zero_balance: 'filterZeroBalance', shared: 'filterShared',
+};
+
+export type FilterRow = { id: string; group: string | null; facts: OverviewFilterFacts };
+
+export function OverviewFilters({
+  tableId,
+  rows,
+}: {
+  /** The overview table these controls filter. */
+  tableId: string;
+  /** Each row's filter facts (the same facts the rows carry as data attributes), in table order. */
+  rows: FilterRow[];
+}) {
+  const t = useTranslations('admin.leaveManagement');
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<OverviewFilter>('all');
+  const searchId = useId();
+  const visible = new Set(rows.filter((r) => overviewRowVisible(r.facts, filter, search)).map((r) => r.id));
+  const visibleKey = [...visible].join(',');
+  useEffect(() => {
+    // Visibility only: the server-rendered rows keep every figure; a pool's heading hides with its last row.
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    const shown = new Set(visibleKey ? visibleKey.split(',') : []);
+    const groups = new Set<string>();
+    for (const row of table.querySelectorAll<HTMLTableRowElement>('tr[data-filter-row]')) {
+      const on = shown.has(row.dataset.leaveTypeId ?? '');
+      row.hidden = !on;
+      if (on && row.dataset.group) groups.add(row.dataset.group);
+    }
+    for (const heading of table.querySelectorAll<HTMLTableRowElement>('tr[data-group-heading]')) {
+      heading.hidden = !groups.has(heading.dataset.groupHeading ?? '');
+    }
+  }, [tableId, visibleKey]);
+  const counts = { shown: visible.size, total: rows.length };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="leave-entitlement-filters">
+      <label htmlFor={searchId} className="sr-only">{t('filterSearch')}</label>
+      <input
+        id={searchId}
+        type="search"
+        value={search}
+        onChange={(event) => setSearch(event.currentTarget.value)}
+        placeholder={t('filterSearchPlaceholder')}
+        aria-controls={tableId}
+        data-testid="leave-entitlement-search"
+        className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground sm:w-56"
+      />
+      <div role="group" aria-label={t('filterGroup')} className="flex flex-wrap gap-1">
+        {OVERVIEW_FILTERS.map((f) => (
+          <button
+            key={f}
+            type="button"
+            aria-pressed={filter === f}
+            aria-controls={tableId}
+            data-filter={f}
+            onClick={() => setFilter(f)}
+            className={`h-8 rounded-full border px-3 text-xs font-medium ${
+              filter === f ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-background text-foreground hover:bg-muted dark:hover:bg-muted/40'
+            }`}
+          >
+            {t(FILTER_LABEL_KEY[f])}
+          </button>
+        ))}
+      </div>
+      <p role="status" aria-live="polite" className="text-xs text-muted-foreground" data-testid="leave-entitlement-filter-count">
+        {counts.shown === 0 ? t('filterNone') : counts.shown < counts.total ? t('filterShowing', { shown: counts.shown, total: counts.total }) : null}
+      </p>
+    </div>
+  );
+}
+
+export type DrawerFigure = { key: string; label: string; value: string; negative?: boolean };
+export type DrawerTypeOption = { id: string; label: string; href: string };
+
+export function EntitlementDrawer({
+  open,
+  typeId,
+  viewYear,
+  title,
+  context,
+  figures,
+  options,
+  closeHref,
+  children,
+}: {
+  /** The server says a leave type is open (`?type=` names a row of this year's overview). */
+  open: boolean;
+  typeId: string | null;
+  viewYear: number;
+  title: string;
+  /** Leave year, employee name and ID: the context the drawer keeps. */
+  context: string;
+  /** The row's own seven figures, as the overview prints them. */
+  figures: DrawerFigure[];
+  /** Every leave type with details this year, in the overview's order (the picker, Previous and Next). */
+  options: DrawerTypeOption[];
+  /** The workspace address without `?type=`. */
+  closeHref: string;
+  children: ReactNode;
+}) {
+  const t = useTranslations('admin.leaveManagement.details');
+  const labels = { close: t('close'), previous: t('previous'), next: t('next'), picker: t('picker'), figures: t('figuresLabel') };
+  const router = useRouter();
+  // Closing is shown at once (the exit animation), before the address without `?type=` arrives from the server.
+  const [closing, setClosing] = useState(false);
+  const [lastOpenKey, setLastOpenKey] = useState(open ? typeId : null);
+  const openKey = open ? typeId : null;
+  if (openKey !== lastOpenKey) {
+    setLastOpenKey(openKey);
+    setClosing(false);
+  }
+  const shownOpen = open && !closing;
+  // The exit animation keeps showing what the drawer held (and focus returns to ITS row), not an empty panel.
+  const current = { typeId, title, context, figures, children };
+  const [kept, setKept] = useState(open ? current : null);
+  if (open && (kept === null || kept.typeId !== typeId || kept.title !== title || kept.context !== context || kept.figures !== figures || kept.children !== children)) {
+    setKept(current);
+  }
+  const body = open ? current : kept;
+  const returnId = body?.typeId ?? null;
+
+  const index = typeId ? options.findIndex((o) => o.id === typeId) : -1;
+  const previous = index > 0 ? options[index - 1] : null;
+  const next = index >= 0 && index < options.length - 1 ? options[index + 1] : null;
+  const viewKey = (id: string) => `${viewYear}|${id}`;
+  const close = () => {
+    setClosing(true);
+    announceWorkspaceView(`${viewYear}|`, 'details');
+    router.push(closeHref, { scroll: false });
+  };
+  const nav = 'inline-flex h-8 items-center gap-1 rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground hover:bg-muted dark:hover:bg-muted/40';
+
+  return (
+    <Drawer
+      open={shownOpen}
+      onOpenChange={(next) => { if (!next) close(); }}
+      title={body?.title ?? ''}
+      description={body?.context}
+      closeLabel={labels.close}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        const button = returnId ? document.getElementById(detailsButtonId(returnId)) : null;
+        button?.focus();
+      }}
+    >
+      <div className="space-y-4" data-testid="leave-entitlement-drawer" data-leave-type-id={typeId ?? undefined}>
+        <div className="flex flex-wrap items-center gap-2" data-testid="leave-entitlement-drawer-nav">
+          {previous ? (
+            <WorkspaceViewLink href={previous.href} viewKey={viewKey(previous.id)} scope="details" scroll={false} className={nav} data-testid="leave-details-previous">
+              <ChevronLeft className="size-3.5" aria-hidden />{labels.previous}
+            </WorkspaceViewLink>
+          ) : (
+            <span aria-disabled="true" className={`${nav} pointer-events-none opacity-50`}><ChevronLeft className="size-3.5" aria-hidden />{labels.previous}</span>
+          )}
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            {labels.picker}
+            <select
+              value={typeId ?? ''}
+              data-testid="leave-details-picker"
+              onChange={(event) => {
+                const target = options.find((o) => o.id === event.currentTarget.value);
+                if (!target || target.id === typeId) return;
+                announceWorkspaceView(viewKey(target.id), 'details');
+                router.push(target.href, { scroll: false });
+              }}
+              className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+            >
+              {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+            </select>
+          </label>
+          {next ? (
+            <WorkspaceViewLink href={next.href} viewKey={viewKey(next.id)} scope="details" scroll={false} className={nav} data-testid="leave-details-next">
+              {labels.next}<ChevronRight className="size-3.5" aria-hidden />
+            </WorkspaceViewLink>
+          ) : (
+            <span aria-disabled="true" className={`${nav} pointer-events-none opacity-50`}>{labels.next}<ChevronRight className="size-3.5" aria-hidden /></span>
+          )}
+        </div>
+        <dl aria-label={labels.figures} className="grid grid-cols-2 gap-2 rounded-md border border-border bg-muted/30 p-2 sm:grid-cols-4" data-testid="leave-entitlement-drawer-figures">
+          {(body?.figures ?? []).map((f) => (
+            <div key={f.key} data-figure-key={f.key} className={f.key === 'available' ? 'rounded bg-muted/70 px-1' : 'px-1'}>
+              <dt className="text-[11px] text-muted-foreground">{f.label}</dt>
+              <dd className={`text-sm tabular-nums ${f.key === 'available' ? 'font-semibold' : ''} ${f.negative ? 'text-destructive' : 'text-foreground'}`}>{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+        {body?.children}
+      </div>
+    </Drawer>
+  );
+}
