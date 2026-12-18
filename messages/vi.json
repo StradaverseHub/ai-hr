@@ -672,6 +672,8 @@
     "searchErrorId": "Tra cứu mã lỗi",
     "organisationNames": "Tên tổ chức",
     "leaveManagement": "Quản lý nghỉ phép",
+    "leaveRequestOnBehalf": "Đăng ký thay",
+    "leaveApproveOnBehalf": "Duyệt thay",
     "supportTickets": "Phiếu hỗ trợ",
     "myTickets": "Phiếu hỗ trợ của tôi",
     "submitTicket": "Gửi phiếu hỗ trợ",
@@ -1107,6 +1109,8 @@
       "directSuperiorPeriodFrom": "Từ",
       "directSuperiorPeriodTo": "Đến",
       "directSuperiorPeriodCurrent": "Hiện tại",
+      "directSuperiorOnDate": "Cấp trên trực tiếp vào ngày này: {name} (từ {date})",
+      "directSuperiorOnDateNone": "Cấp trên trực tiếp vào ngày này: không có",
       "directSuperiorPeriodsTitle": "Các giai đoạn Cấp trên trực tiếp",
       "directSuperiorPeriodEdit": "Sửa",
       "directSuperiorPeriodRemove": "Xóa",
@@ -2838,6 +2842,9 @@
           "whole_employee_selection_required": "Đưa vào hoặc loại ra toàn bộ chuỗi sự kiện của một nhân viên. Không thể bỏ qua từng sự kiện riêng lẻ.",
           "employee_sequence_invalid": "Một sự kiện khác của nhân viên này có lỗi. Hãy sửa toàn bộ chuỗi sự kiện trước khi lưu.",
           "test_superior_not_available": "Hồ sơ việc làm này được đánh dấu là hồ sơ thử nghiệm và không thể được chọn làm Cấp trên trực tiếp mới.",
+          "superior_not_employed_on_date": "Cấp trên trực tiếp không làm việc vào Ngày hiệu lực. Nhập cấp trên áp dụng vào ngày đó.",
+          "superior_other_company_on_date": "Cấp trên trực tiếp thuộc [[legalEntity.oneLower]] khác vào Ngày hiệu lực. Nhập cấp trên thuộc [[legalEntity.oneLower]] của nhân viên vào ngày đó.",
+          "superior_reporting_loop": "Cấp trên trực tiếp này sẽ tạo vòng báo cáo vào Ngày hiệu lực (chính nhân viên, hoặc người báo cáo cho họ). Hãy chọn cấp trên khác.",
           "position_or_grade_required": "Nhập Chức danh hoặc Cấp bậc công việc mới.",
           "probation_required": "Nhân viên này hiện không trong thời gian thử việc. Hãy kiểm tra các mốc ngày đã ghi nhận trong hồ sơ việc làm.",
           "probation_end_must_be_later": "Nhập ngày kết thúc thử việc sau ngày kết thúc thử việc cuối cùng đang áp dụng cho nhân viên.",
@@ -3058,6 +3065,9 @@
           "templateCorrectHint": "Bố cục đầy đủ với Mã [[legalEntity.oneLower]], Trước, Thao tác, Mã sự kiện biến động và Lý do, để cập nhật hoặc hoàn tác các biến động đã ghi nhận.",
           "referenceCompaniesPicked": "[[legalEntity.other]] trong trang Reference",
           "referenceCompaniesHint": "Trang Reference chỉ liệt kê các giá trị được phép của những [[legalEntity.otherLower]] này. Tệp vẫn có thể nêu nhân viên của bất kỳ [[legalEntity.oneLower]] nào bạn được phép nhập.",
+          "referenceDetailCompanies": "Hiển thị giá trị chi tiết (phòng ban, chức vụ…) cho các [[legalEntity.otherLower]] này",
+          "referenceDetailHint": "Danh sách thả xuống [[legalEntity.one]] và bảng ID [[legalEntity.one]] liệt kê mọi [[legalEntity.oneLower]] bạn được phép nhập. Giá trị chi tiết chỉ được liệt kê cho các [[legalEntity.otherLower]] đã chọn. Các dòng của bất kỳ [[legalEntity.oneLower]] nào vẫn được chấp nhận.",
+          "referenceDetailNote": "Giá trị chi tiết được liệt kê cho %count% trên %total% [[legalEntity.otherLower]]. Các dòng của bất kỳ [[legalEntity.oneLower]] nào trong bảng trên đều được chấp nhận.",
           "selectAllCompanies": "Chọn tất cả",
           "clearCompanies": "Bỏ chọn",
           "hiredListLabel": "Tuyển dụng (chỉ khi Gỡ bỏ tất cả sự kiện Biến động hiện có)",
@@ -3071,6 +3081,11 @@
         "payrollEffectSalary": "Lương cơ bản thành {amount} từ {date}",
         "payrollEffectPaymentMethod": "Phương thức thanh toán thành {method} từ {date}",
         "payrollEffectNone": "Không",
+        "companyOnDate": "[[legalEntity.one]] vào ngày này: {name}",
+        "superiorOnDateNone": "Cấp trên trực tiếp vào ngày này: không có",
+        "superiorOnDateFromRow": "Cấp trên trực tiếp vào ngày này: {name} (từ dòng này)",
+        "superiorOnDateKept": "Cấp trên trực tiếp vào ngày này: {name} (giữ nguyên, từ {date})",
+        "superiorOnDateHidden": "không hiển thị (ngoài quyền truy cập của bạn)",
         "payrollEffectHistory": "Chỉ là lịch sử - không dùng để tính lương",
         "viewPayroll": "Mở Lương",
         "replace": {
@@ -4369,7 +4384,8 @@
       "cancellationAdminOnly": "Chỉ quản trị viên HR mới có thể hủy nghỉ phép thay cho nhân viên.",
       "cancellationAdminOwnLeave": "Bạn không thể hủy nghỉ phép của chính mình tại đây. Hãy yêu cầu hủy từ trang Nghỉ phép của tôi.",
       "cancellationAlreadyFinal": "Kỳ nghỉ này đã bị từ chối hoặc đã hủy, nên không có gì để hủy.",
-      "cancellationAlreadyApproved": "Kỳ nghỉ này đã được duyệt. Hãy dùng Hủy ngày để yêu cầu hủy."
+      "cancellationAlreadyApproved": "Kỳ nghỉ này đã được duyệt. Hãy dùng Hủy ngày để yêu cầu hủy.",
+      "leaveTypeApplicationTooShort": "{typeName} cần ít nhất {minDays} ngày cho mỗi đơn; đơn này tính {days} ngày. Vui lòng đăng ký thêm ngày."
     },
     "documentLabel": "Tài liệu hỗ trợ",
     "documentHint": "Bắt buộc đối với một số loại nghỉ phép (ví dụ: giấy chứng nhận y tế). Loại tệp và giới hạn kích thước được phép tùy thuộc vào loại nghỉ phép đã chọn.",
@@ -4811,7 +4827,11 @@
       "cancelledByAt": "Được hủy bởi {name} · {date}",
       "cancelledAt": "Đã hủy {date}",
       "cancelledAutomaticallyAt": "Việc hủy được duyệt tự động · {date}",
-      "cancellationRequestedAt": "Yêu cầu hủy lúc {date}"
+      "cancellationRequestedAt": "Yêu cầu hủy lúc {date}",
+      "progressSubmittedOnBehalf": "Được {name} gửi thay",
+      "actingOnBehalf": "{name}, thay mặt {approver} (Duyệt thay)",
+      "actingAdministrator": "{name} (HR, thay {approver})",
+      "actingDelegate": "{name} (người thay thế cho {approver})"
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -13667,7 +13687,18 @@
         "partial": "{count} nhân viên không thể xử lý và được giữ nguyên: {reason} Hãy chạy lại để hoàn tất.",
         "alreadyRunning": "Một quản trị viên khác đang chạy tác vụ này. Hãy thử lại khi tác vụ đó hoàn tất.",
         "failedNothingChanged": "Quá trình đã dừng: {reason} Không có gì bị thay đổi."
-      }
+      },
+      "workspaceSearchLabel": "Tìm loại nghỉ phép",
+      "workspaceSearchPlaceholder": "Tìm theo tên hoặc mã",
+      "workspaceSearchNoMatch": "Không có loại nghỉ phép nào khớp với tìm kiếm.",
+      "workspaceUnsavedDot": "Thay đổi chưa lưu",
+      "workspaceLeaveUnsavedTitle": "Rời đi mà không lưu?",
+      "workspaceLeaveUnsavedDescription": "Loại nghỉ phép này có thay đổi chưa được lưu. Nếu rời đi bây giờ, các thay đổi sẽ bị mất.",
+      "workspaceLeaveUnsavedLeave": "Rời đi không lưu",
+      "workspaceLeaveUnsavedStay": "Ở lại",
+      "bannerShowDetails": "Xem chi tiết",
+      "bannerHideDetails": "Ẩn chi tiết",
+      "followUpJobsBanner": "{count, plural, other {Đang chạy # lần tính lại tiếp theo}}"
     },
     "holidays": {
       "pageTitle": "Ngày lễ",
@@ -14025,6 +14056,8 @@
         "duplicateLogins": "Chỉ quản trị viên cấp tập đoàn. Gộp chỉ gộp tài khoản đăng nhập; Hồ sơ nhân sự và dữ liệu nhân sự không thay đổi.",
         "loginActivation": "Chỉ quản trị viên cấp tập đoàn, cho người chưa có tài khoản đăng nhập.",
         "organisationNames": "Quản trị viên có thể xem các tên này. Chỉ quản trị viên toàn tập đoàn mới có thể thay đổi, vì tên hiển thị trên màn hình của mọi [[legalEntity.oneLower]].",
+        "leaveRequestOnBehalf": "Chỉ liệt kê nhân viên đang làm việc của [[legalEntity.otherLower]] mà bạn có quyền leave.apply_on_behalf (mặc định HR Admin và Super Admin). Đơn tuân theo quy định nghỉ phép, số dư và chuỗi phê duyệt của chính nhân viên.",
+        "leaveApproveOnBehalf": "Chỉ liệt kê người duyệt trong [[legalEntity.otherLower]] mà bạn có quyền leave.approve_on_behalf (mặc định HR Admin và Super Admin). Mỗi quyết định cần ghi chú và được ghi nhận là thực hiện thay người duyệt.",
         "supportTickets": "Mọi tài khoản đã đăng nhập đều có thể gửi phiếu và chỉ thấy phiếu cùng bản nháp của chính mình. Việc trả lời phiếu là cột Bộ phận hỗ trợ: quản trị viên HR, cho các [[legalEntity.otherLower]] họ quản lý."
       },
       "scopedTo": "Phạm vi đến {company} và các [[legalEntity.otherLower]] con của nó",
@@ -15896,7 +15929,7 @@
       "codeRequired": "Nhập mã.",
       "codeShape": "Dùng 2 đến 32 chữ in hoa, chữ số hoặc dấu gạch dưới, bắt đầu bằng một chữ cái (ví dụ AL hoặc STUDY_LEAVE).",
       "codeTaken": "Mã {code} đã được {name} sử dụng. Hãy chọn mã khác.",
-      "basicMoreSettingsNote": "Các cài đặt ít khi thay đổi (Ẩn tên khỏi AI, Vị trí tab của nhân viên và chế độ xem nghỉ phép của nhân viên) vẫn nằm ở tab đầu tiên của loại nghỉ phép.",
+      "basicMoreSettingsNote": "Cài đặt ít khi thay đổi Ẩn tên khỏi AI vẫn nằm ở tab đầu tiên của loại nghỉ phép.",
       "saving": "Đang lưu…",
       "next": "Tiếp",
       "back": "Quay lại",
@@ -16003,7 +16036,7 @@
       },
       "moreSettings": {
         "title": "Cài đặt khác",
-        "hint": "Vị trí loại nghỉ phép này trên tab Nghỉ phép của nhân viên, những gì nhân viên thấy trong bản tóm tắt nghỉ phép, và AI có được biết tên loại này hay không."
+        "hint": "AI có được biết tên của loại này hay không."
       },
       "entitlementStep": {
         "schemeExplainer": "Điều kiện (thẻ Ai đủ điều kiện) quyết định nhân viên có được nghỉ loại phép này hay không. Chế độ phúc lợi quyết định nhân viên nhận BẢNG định mức nào khi có nhiều hơn một bảng; người không được chế độ nào áp dụng sẽ nhận bảng định mức mặc định chỉ định ở đây."
@@ -16019,7 +16052,61 @@
         "otherTabsHelp": "Thay đổi được giữ cho đến khi bạn rời loại nghỉ phép này.",
         "invalid": "Chưa có gì được lưu. Hãy tải lại trang và thử lại.",
         "notFound": "Loại nghỉ phép này không còn tồn tại. Chưa có gì được lưu.",
-        "unexpected": "Không thể lưu do sự cố ngoài dự kiến. Chưa có gì được lưu. Vui lòng thử lại."
+        "unexpected": "Không thể lưu do sự cố ngoài dự kiến. Chưa có gì được lưu. Vui lòng thử lại.",
+        "discardConfirmTitle": "Hủy các thay đổi ở bước này?",
+        "discardConfirmDescription": "Các thay đổi bạn đã thực hiện ở bước này sẽ bị mất và cài đặt đã lưu sẽ được hiển thị lại.",
+        "discardConfirmKeep": "Tiếp tục chỉnh sửa"
+      },
+      "employeeAccessNote": "Nhân viên thấy và có thể nộp đơn loại nghỉ phép này khi họ đủ điều kiện. Thiết lập tại Ai đủ điều kiện.",
+      "stepUnsaved": "Bước này có thay đổi chưa lưu",
+      "stepFailed": "Lần lưu gần nhất ở bước này không thành công",
+      "step1Rules": {
+        "limitsTitle": "Giới hạn đơn nghỉ",
+        "limitsHint": "Một đơn của loại nghỉ này có thể ngắn nhất và dài nhất bao nhiêu.",
+        "minDaysLabel": "Số ngày tối thiểu mỗi đơn",
+        "minDaysPlaceholder": "Không có tối thiểu",
+        "minDaysHelp": "Theo bước 0,5 ngày. Để trống nếu không có tối thiểu. Được kiểm tra khi nhân viên gửi hoặc sửa đơn, dựa trên số ngày đơn được tính. Các đơn đang chờ duyệt không được kiểm tra lại.",
+        "minDaysMessageHelp": "Hiển thị cho nhân viên thay cho thông báo tiêu chuẩn khi đơn dưới mức tối thiểu.",
+        "minDaysEmergency": "Nghỉ khẩn cấp không có tối thiểu: đơn được nộp sau sự việc.",
+        "halfDayWarning": "Loại nghỉ này cho phép đơn nửa ngày, nhưng mức tối thiểu là {min} ngày, nên mọi đơn nửa ngày sẽ bị từ chối.",
+        "durationTitle": "Cách tính thời lượng nghỉ",
+        "durationCalendar": "Tính mọi ngày theo lịch",
+        "durationWorking": "Chỉ tính ngày làm việc",
+        "durationAlsoCount": "Tính thêm các ngày sau:",
+        "durationHelp": "Ví dụ: đơn từ thứ Sáu đến thứ Hai, thứ Bảy là ngày nghỉ ngơi và Chủ nhật là ngày nghỉ. Tính mọi ngày theo lịch: 4 ngày. Chỉ tính ngày làm việc: 2 ngày; chọn Ngày nghỉ ngơi thì là 3 ngày; chọn thêm Ngày nghỉ thì là 4 ngày. Ngày lễ trong đơn chỉ được tính khi chọn Ngày lễ.",
+        "durationLocked": "Không thể thay đổi lựa chọn này nữa vì loại nghỉ này đã có đơn: khi hủy một phần đơn đã duyệt, số ngày được hoàn theo quy tắc hiện tại. Hãy tạo loại nghỉ mới nếu cần quy tắc khác.",
+        "durationTicksNotApplied": "Một số loại ngày đã được chọn, nhưng loại nghỉ này tính mọi ngày theo lịch nên các lựa chọn đó không được áp dụng.",
+        "durationRestOffNote": "Ngày nghỉ ngơi và ngày nghỉ chỉ được phân biệt trên lịch luân phiên. Trên lịch tuần cố định, hai lựa chọn hoạt động như một.",
+        "carryTitle": "Chuyển phép sang năm sau",
+        "carryNone": "Không chuyển phép",
+        "carryFixed": "Tối đa {n} ngày",
+        "carryPercent": "{n}% số dư còn lại",
+        "timingTitle": "Thời điểm nộp đơn",
+        "timingEmergency": "Nghỉ khẩn cấp không có giới hạn nộp lùi ngày hay báo trước: đơn được nộp sau sự việc.",
+        "fieldsTitle": "Trường thông tin của đơn",
+        "attachmentLabel": "Tệp đính kèm",
+        "reasonLabel": "Lý do",
+        "required": "Bắt buộc",
+        "optional": "Không bắt buộc",
+        "fieldsHelp": "Chi tiết tệp đính kèm (sau bao nhiêu ngày, loại tệp và dung lượng) nằm ở bước 4, Cách nộp đơn, và áp dụng khi tệp đính kèm là Bắt buộc.",
+        "movedEdit": "Sửa ở Bước 1",
+        "movedNote": "Thiết lập ở Bước 1, Loại nghỉ.",
+        "valueNotSet": "Chưa thiết lập",
+        "valueDays": "{n} ngày"
+      },
+      "step1Layout": {
+        "basicTitle": "Thông tin cơ bản",
+        "visualTitle": "Giao diện hiển thị",
+        "cycleTitle": "Chu kỳ nghỉ phép",
+        "required": "Bắt buộc",
+        "previewLabel": "Nhân viên sẽ thấy như sau:",
+        "visualNote": "Các thiết lập này chỉ thay đổi giao diện; không ảnh hưởng đến quyền lợi hay cách tính.",
+        "limitsSummary": "Tối thiểu {min} · Tối đa {max}",
+        "timingSummary": "Nộp lùi ngày: {back} · Báo trước: {advance}",
+        "timingSummaryEmergency": "Không giới hạn nộp lùi ngày hay báo trước (Nghỉ khẩn cấp)",
+        "fieldsSummary": "Tệp đính kèm: {attachment} · Lý do: {reason}",
+        "payrollSendOn": "Được gửi sang phân hệ lương",
+        "payrollSendOff": "Không gửi sang phân hệ lương"
       }
     },
     "leaveConfigBalanceHealth": {
@@ -17863,6 +17950,11 @@
       "extended": "Đã gia hạn",
       "terminated": "Đã chấm dứt",
       "escalated": "Đã chuyển cấp"
+    },
+    "acting": {
+      "delegate": "Người thay thế cho {name}",
+      "administrator": "HR, thay {name}",
+      "on_behalf": "{name} (Duyệt thay)"
     }
   },
   "payrollConfig": {
@@ -18204,6 +18296,7 @@
       "requiredHint": "Hoàn thành các trường bắt buộc ở bước này để tiếp tục.",
       "reviewHint": "Xem lại cấu hình bên dưới, sau đó Lưu. Dùng Quay lại để trở về bất kỳ bước nào và sửa.",
       "reviewDraftNote": "Chính sách được lưu dưới dạng bản nháp sẽ không áp dụng cho lương. Kích hoạt từ danh sách chính sách khi sẵn sàng.",
+      "unsavedChanges": "Bạn có thay đổi chưa lưu cho chính sách này. Rời trang này và bỏ các thay đổi?",
       "steps": {
         "info": "Thông tin chính sách",
         "cutOff": "Kỳ chốt",
@@ -54194,6 +54287,58 @@
       "forbidden": "Chỉ quản trị viên hệ thống toàn tập đoàn mới có thể thay đổi các tên này.",
       "readOnly": "Chưa thể thay đổi các tên này.",
       "unavailable": "Không thể lưu tên. Hãy thử lại."
+    }
+  },
+  "leaveOnBehalf": {
+    "requestTitle": "Đăng ký thay",
+    "requestHelp": "Chọn nhân viên, sau đó đăng ký nghỉ phép cho họ. Đơn tuân theo quy định nghỉ phép, số dư và chuỗi phê duyệt của chính họ, và không bao giờ được tự động duyệt.",
+    "approveTitle": "Duyệt thay",
+    "approveHelp": "Chọn người duyệt đang vắng mặt, sau đó duyệt hoặc từ chối các đơn nghỉ phép đang chờ họ ở cấp hiện tại.",
+    "noPermission": "Vai trò của bạn không có quyền này. Hãy hỏi quản trị viên nếu bạn cần.",
+    "requestSameRules": "Áp dụng cùng các kiểm tra, số dư và chuỗi phê duyệt như khi nhân viên tự đăng ký. Đơn ghi nhận bạn là người gửi.",
+    "noLeaveTypes": "Nhân viên này không có loại nghỉ phép nào có thể đăng ký.",
+    "searchEmployee": "Tìm nhân viên theo Mã nhân viên hoặc tên",
+    "searchApprover": "Tìm người duyệt theo Mã nhân viên hoặc tên",
+    "searchPlaceholder": "vd. EMP-0123 hoặc một tên",
+    "search": "Tìm",
+    "resultsEmployees": "Nhân viên bạn có thể đăng ký thay",
+    "resultsApprovers": "Người duyệt bạn có thể làm thay",
+    "choose": "Chọn",
+    "noResults": "Không có ai bạn có thể làm thay khớp với tìm kiếm này.",
+    "pages": "Trang",
+    "first": "Trang đầu",
+    "next": "Tiếp",
+    "banner": "Đang đăng ký thay cho {name}",
+    "approverBanner": "Đang làm thay người duyệt {name}",
+    "changeEmployee": "Đổi nhân viên",
+    "changeApprover": "Đổi người duyệt",
+    "pendingTitle": "Các đơn đang chờ {name}",
+    "pendingEmpty": "Không có gì đang chờ người duyệt này mà bạn có thể quyết định.",
+    "approveAudit": "Chỉ cấp hiện tại được quyết định. Lịch sử ghi nhận bạn là người thực hiện, thay mặt người duyệt này, kèm ghi chú của bạn.",
+    "reason": "Lý do",
+    "submittedOnBehalfBy": "Được {name} gửi thay",
+    "noteLabel": "Ghi chú (bắt buộc)",
+    "notePlaceholder": "Lý do bạn quyết định thay người duyệt",
+    "rejectReasonLabel": "Lý do từ chối (bắt buộc khi từ chối)",
+    "rejectReasonPlaceholder": "Hiển thị cho nhân viên",
+    "approveOnBehalf": "Duyệt thay",
+    "rejectOnBehalf": "Từ chối thay",
+    "submittedToast": "Đã gửi đơn nghỉ phép thay cho {name}.",
+    "stepRecorded": "Đã duyệt thay cấp này. Đơn chuyển sang người duyệt tiếp theo.",
+    "approvedToast": "Đã duyệt nghỉ phép thay người duyệt.",
+    "rejectedToast": "Đã từ chối nghỉ phép thay người duyệt.",
+    "errors": {
+      "notAllowed": "Bạn không có quyền làm thay cho nhân viên này.",
+      "notFound": "Không tìm thấy đơn này.",
+      "invalid": "Hãy kiểm tra thông tin và thử lại.",
+      "self": "Bạn không thể quyết định đơn nghỉ phép của chính mình.",
+      "isApprover": "Bạn là người duyệt đơn này. Hãy quyết định trong mục Phê duyệt.",
+      "notApprover": "Người được chọn không phải là người duyệt cấp hiện tại của đơn này.",
+      "notPending": "Đơn này không còn chờ quyết định.",
+      "submitter": "Bạn đã gửi đơn này thay nhân viên, nên không thể đồng thời quyết định thay người duyệt.",
+      "noteRequired": "Thêm ghi chú về lý do bạn quyết định thay người duyệt.",
+      "stale": "Đơn này đã thay đổi kể từ khi bạn mở. Hãy tải lại trang trước khi quyết định.",
+      "rejectReason": "Hãy nêu lý do từ chối."
     }
   },
   "supportTickets": {

@@ -8,6 +8,10 @@
 // or a null/absent config — ⇒ VISIBLE. So the default (every pre-0178 row has null) reproduces today's
 // exact behaviour: all components shown. Gating applies ONLY on /me; admin/HR always see everything.
 //
+// bcf3c0ce (owner-approved plan) removed the HR control: `resolveEssView` now resolves every line to visible
+// and the stored column is no longer read. The key lists below stay — they still name the lines the panels
+// draw and the Replacement Leave columns — and so does the stored data, so the change can be reversed.
+//
 // This is the single source of truth shared by: the validation allow-list in core/admin.ts updateLeaveType,
 // the resolver threaded into core/read.ts (leaveBalances / leaveEntitlementBreakdown), the admin checklist in
 // components/leave-type-panel.tsx, and the ESS gating in app/me + components/leave/EntitlementBreakdown.
@@ -77,16 +81,17 @@ export function isEssViewComponentKey(k: string): k is EssViewComponentKey {
 }
 
 /**
- * Resolve a stored (possibly null / partial) config into an explicit per-key visibility map. A missing key —
- * or a null config — resolves to `true` (visible), which is the backward-compatible default. Unknown keys in
- * the stored blob are ignored (writes are validated up front, but a read must never throw on legacy data).
+ * The per-key visibility map every employee surface renders from.
+ *
+ * bcf3c0ce (owner-approved plan) — EVERY LINE IS VISIBLE, FOR EVERY LEAVE TYPE. The Employee Leave View
+ * Configuration left the leave type screen; employees now see all nine Leave Summary lines wherever they appear
+ * (My Leave, Leave Details, the AI assistant, the manager's team view, leave change notices). The stored
+ * leave_type.ess_view_config is KEPT (so the change can be reversed) but is no longer read: the parameter stays
+ * only so the many call sites keep one choke point, and it is deliberately ignored here.
  */
-export function resolveEssView(config: Record<string, boolean> | null | undefined): ResolvedEssView {
+export function resolveEssView(_storedConfig?: Record<string, boolean> | null): ResolvedEssView {
   const out = {} as ResolvedEssView;
-  for (const key of ESS_VIEW_COMPONENT_KEYS) {
-    const v = config?.[key];
-    out[key] = v === undefined ? true : !!v;
-  }
+  for (const key of ESS_VIEW_COMPONENT_KEYS) out[key] = true;
   return out;
 }
 
@@ -236,16 +241,13 @@ export function isEssViewComponentKeyForCode(ref: LeaveTypeRef, k: string): bool
   return isReplacementLeaveType(ref) ? REPLACEMENT_KEY_SET.has(k) : KEY_SET.has(k);
 }
 
-/** Resolve a stored config for ONE leave type. Same semantics as `resolveEssView` (missing ⇒ visible,
- *  unknown stored keys ignored) but over that type's own key set. */
+/** The visibility map for ONE leave type, over that type's own key set (the six Replacement Leave columns or
+ *  the nine summary lines). bcf3c0ce: every key is visible; the stored config is no longer read. */
 export function resolveEssViewForCode(
   ref: LeaveTypeRef,
-  config: Record<string, boolean> | null | undefined,
+  _storedConfig?: Record<string, boolean> | null,
 ): Record<string, boolean> {
   const out: Record<string, boolean> = {};
-  for (const key of essViewKeysForCode(ref)) {
-    const v = config?.[key];
-    out[key] = v === undefined ? true : !!v;
-  }
+  for (const key of essViewKeysForCode(ref)) out[key] = true;
   return out;
 }

@@ -122,6 +122,8 @@ import {
   Settings2,
   Repeat2,
   SlidersHorizontal,
+  UserCheck,
+  UserPen,
   UserSearch,
 } from 'lucide-react';
 import { registerPack, type ModulePack, type NavLinkDescriptor, type NavNodeGroupDescriptor } from '../registry';
@@ -324,7 +326,8 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     //
     // NO `ownedSubpaths`: one page, no tabs, no sub-screen — nothing for the row to stay lit on beyond
     // its own href. NOT module-gated: leave is core, like every row here except Leave Credit.
-    { href: '/admin/leave-config/data-import', labelKey: 'leaveDataImport', icon: FileUp, ownedSubpaths: ['/admin/leave-config/history-import', '/admin/leave-config/bf-import'] },
+    // 67ecc50f — the Leave Data Import row described above MOVED: it is now the LAST Leave > Settings card
+    // (see the end of this list). Same href, same ownedSubpaths, same leaveConfig screen and guard.
     // db55d08a (r369) — LEAVE B/F DATA IMPORT, DIRECTLY AFTER THE RECORD IMPORTER, and the place is
     // again the point.
     //
@@ -469,6 +472,12 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // Employee Leave Inquiry (lib/permissions.ts `leaveManagement`, guard scopedAdmin). LAST, after Special
     // Setting, so the eight existing Settings entries keep their order.
     { href: '/admin/leave-config/leave-management', labelKey: 'leaveManagement', icon: UserSearch },
+    // 67ecc50f — LEAVE DATA IMPORT, a Leave > Settings card, LAST so every existing card keeps its place. It was a
+    // row of the HR group directly after Leave Adjustments (r362/db55d08a/r378 notes above). Its key is in
+    // LEAVE_SETTINGS_KEYS, so the rail drops the row and the Settings row's ownedSubpaths take over its href
+    // and both sub-screens (history-import, bf-import) — Settings stays lit on all three. Same URLs, same
+    // leaveConfig screen and requireAdmin guard, same page with both imports and their run history.
+    { href: '/admin/leave-config/data-import', labelKey: 'leaveDataImport', icon: FileUp, ownedSubpaths: ['/admin/leave-config/history-import', '/admin/leave-config/bf-import'] },
   ],
 };
 
@@ -487,13 +496,25 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
 const LEAVE_SETTINGS_KEYS = new Set([
   'leaveEntitlements', 'leaveSharedGroups', 'leaveBalanceHealth', 'leaveGenerate', 'leaveEarnedAccrual',
   'leaveApprovalWorkflow', 'leaveCompanyRules', 'leaveSpecialSetting', 'leaveManagement',
+  // 67ecc50f — Leave Data Import moves from the HR group to the last Settings card.
+  'leaveDataImport',
 ]);
 export const LEAVE_SETTINGS_DESTINATIONS = LEAVE_ADMIN_DESTINATIONS.children.filter(row => LEAVE_SETTINGS_KEYS.has(row.labelKey));
 export const LEAVE_SETTINGS_HREF = '/admin/leave-config/settings';
+/** 60c7dca0 — the two Leave › HR on-behalf rows (see LEAVE_ADMIN_NAV). */
+export const LEAVE_ON_BEHALF_ROWS = [
+  { href: '/leave/on-behalf/request', labelKey: 'leaveRequestOnBehalf', icon: UserPen, adminOnly: true },
+  { href: '/leave/on-behalf/approve', labelKey: 'leaveApproveOnBehalf', icon: UserCheck, adminOnly: true },
+] as const;
 const LEAVE_ADMIN_NAV: NavNodeGroupDescriptor = {
   ...LEAVE_ADMIN_DESTINATIONS,
   children: [
     ...LEAVE_ADMIN_DESTINATIONS.children.filter(row => !LEAVE_SETTINGS_KEYS.has(row.labelKey)),
+    // 60c7dca0 — Leave › HR: Request on Behalf and Approve on Behalf, after Employee Leave Inquiry and before Settings.
+    // Rail rows only (not Leave Config destinations: they are HR operations under /leave, with no Leave Config map
+    // group). adminOnly is the menu courtesy; each screen and action re-checks its own permission key
+    // (leave.apply_on_behalf / leave.approve_on_behalf) for the employee's or application's company.
+    ...LEAVE_ON_BEHALF_ROWS,
     { href: LEAVE_SETTINGS_HREF, labelKey: 'leaveSettings', icon: Settings2, adminOnly: true,
       ownedSubpaths: LEAVE_SETTINGS_DESTINATIONS.flatMap(row => [row.href, ...(row.ownedSubpaths ?? [])]) },
   ],

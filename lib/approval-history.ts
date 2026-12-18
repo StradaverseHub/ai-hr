@@ -96,9 +96,22 @@ export type ApprovalHistoryItem = {
   deciderName: string | null;
   isAuto: boolean;
   onBehalfOfName: string | null;
+  /** 60c7dca0 — how a leave decision was taken, when the decision recorded it (absent on older rows). With
+   *  `onBehalfOfName` it reads "{name} (Approve on Behalf)", "HR, for {name}" or "Stand-in for {name}". */
+  actingMode?: LeaveDecisionActingMode;
   /** ISO timestamp (serializable across the RSC boundary). */
   occurredAt: string;
 };
+
+/** 60c7dca0 — the acting modes a leave decision records (core/leave-on-behalf.ts LeaveActingMode). */
+export type LeaveDecisionActingMode = 'assigned' | 'delegate' | 'administrator' | 'on_behalf';
+const ACTING_MODES: readonly LeaveDecisionActingMode[] = ['assigned', 'delegate', 'administrator', 'on_behalf'];
+
+/** 60c7dca0 — the acting mode a decision event's payload records, or null for a row that predates it. */
+export function actingModeOf(payload: unknown): LeaveDecisionActingMode | null {
+  const mode = payload && typeof payload === 'object' ? (payload as { actingMode?: unknown }).actingMode : undefined;
+  return typeof mode === 'string' && (ACTING_MODES as readonly string[]).includes(mode) ? (mode as LeaveDecisionActingMode) : null;
+}
 
 /** The structural input shape (what listApprovalHistory returns) — kept structural so this module
  *  needs no import from core/read. */
@@ -115,7 +128,9 @@ type RawApprovalHistoryRow = {
 };
 
 export function shapeApprovalHistoryItems(rows: RawApprovalHistoryRow[]): ApprovalHistoryItem[] {
-  return rows.map((r) => ({
+  return rows.map((r) => {
+    const actingMode = actingModeOf(r.payload);
+    return {
     id: r.id,
     moduleKey: moduleOfAggregate[r.aggregateType] ?? 'leave',
     actionKey: actionKeyOf(r.eventType, r.payload),
@@ -125,6 +140,8 @@ export function shapeApprovalHistoryItems(rows: RawApprovalHistoryRow[]): Approv
     deciderName: loopActorOf(r.payload)?.label ?? r.deciderName,
     isAuto: r.isAuto,
     onBehalfOfName: r.onBehalfOfName,
+    ...(actingMode ? { actingMode } : {}),
     occurredAt: r.occurredAt.toISOString(),
-  }));
+    };
+  });
 }

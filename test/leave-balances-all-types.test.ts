@@ -117,7 +117,7 @@ describe('994a5287 — a type hidden from self-service still appears on the ADMI
     return emp;
   }
 
-  it('ADMIN (includeHidden) sees the hidden type; self-service does not', async () => {
+  it('ADMIN (includeHidden) sees the stored-hidden type; since bcf3c0ce self-service does too', async () => {
     const emp = await hiddenTypeSetup();
 
     const adminNames = new Set(
@@ -127,9 +127,9 @@ describe('994a5287 — a type hidden from self-service still appears on the ADMI
     // The eligible-but-inactive tail keeps working alongside it — this is the part that was already built.
     expect(adminNames.has('T_ANN')).toBe(true);
 
-    // Self-service is UNCHANGED: the default still hides it, so 7b11f1c1 is not weakened.
+    // bcf3c0ce: the stored hidden switch is no longer read, so self-service shows the eligible type too.
     const essNames = new Set((await leaveBalances(adminCtx(b), emp.employmentId)).map((r) => r.leaveType));
-    expect(essNames.has('T_HID')).toBe(false);
+    expect(essNames.has('T_HID')).toBe(true);
     expect(essNames.has('T_ANN')).toBe(true);
   });
 

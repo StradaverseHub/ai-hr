@@ -18,7 +18,7 @@ import { hireCorrectionViewTx } from './hire-correction';
 import { movementHistoryTx, movementDetailTx } from './movement';
 import { isChildReliefEligible, qualifyingChildReliefFor, qualifyingChildReliefReaderTx, type QualifyingChildRelief } from './dependents';
 import { packFor } from '../localization/registry';
-import { benefitSchemeViewTx, encashmentSnapshotForEmploymentTx, encashmentSnapshotsForEmploymentsTx, leaveBalancesTx, leaveEntitlementBreakdownTx, serviceYearsMonthsDaysAt, type EncashmentSnapshotView } from '../packs/leave/service';
+import { benefitSchemeViewTx, encashmentSnapshotForEmploymentTx, encashmentSnapshotsForEmploymentsTx, leaveBalancesTx, leaveEntitlementBreakdownTx, serviceYearsMonthsDaysAt, STANDARD_LEAVE_EXPLANATIONS, type EncashmentSnapshotView } from '../packs/leave/service';
 
 const nextDay=(value:unknown):string|null=>{const v=date(value);if(!v)return null;const d=new Date(v+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);};
 /**
@@ -358,7 +358,8 @@ export async function employeeMasterSubjectsTx(tx:Tx,ctx:SessionContext,spec:Emp
         const eligibility=object(raw.eligibility);
         const rules=Array.isArray(eligibility.rules)?eligibility.rules:[];
         for(const [index,rule]of rules.entries())explanations.push({...object(rule),id:balance.leaveTypeId+':rule:'+index,ruleName:object(rule).name,nonMatchReason:object(rule).failsOnCombination?'Criteria do not match the same assignment record':object(rule).failingAxisValue??object(rule).failingAxis});
-        for(const [key,entry]of Object.entries(breakdown.formulaExplanations??{}))if(entry)explanations.push({...entry,explanation:entry.formula,id:balance.leaveTypeId+':formula:'+key,balanceLine:key});
+        // bcf3c0ce: one standard explanation per Leave Summary line (no per-type HR wording any more).
+        for(const key of Object.keys(breakdown.formulaExplanations??{})){const text=STANDARD_LEAVE_EXPLANATIONS[key as keyof typeof STANDARD_LEAVE_EXPLANATIONS];if(text)explanations.push({description:text,explanation:text,id:balance.leaveTypeId+':formula:'+key,balanceLine:key});}
       }
       install('leaveBalance',balanceRows);install('leaveEligibility',explanations.filter(row=>String(row.id).includes(':rule:')));install('leaveFormula',explanations.filter(row=>String(row.id).includes(':formula:')));
     }

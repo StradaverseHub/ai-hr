@@ -445,16 +445,15 @@ describe('ed17a4f9: the admin checklist is DERIVED from the panel, so the two ca
     }
   });
 
-  it('the admin checklist renders the GROUPS, not the flat key list', () => {
+  it('bcf3c0ce — the admin checklist is removed from the leave type screen altogether', () => {
     const src = ['/app/admin/leave-config/types/page.tsx', '/app/admin/leave-config/types/leave-type-tabs.tsx', '/app/admin/leave-config/types/leave-type-sub-forms.tsx']
       .map((f) => read(f))
       .join('\n');
-    expect(src.includes('ESS_VIEW_CHECKLIST_GROUPS')).toBe(true);
+    // Employee Leave Summary Configuration left the screen: every line is shown with its standard explanation.
+    expect(src.includes('ESS_VIEW_CHECKLIST_GROUPS')).toBe(false);
     expect(src.includes('ESS_VIEW_COMPONENT_KEYS')).toBe(false);
-    expect(src.includes("useTranslations('leave.breakdown')")).toBe(true);
-    // The persistence contract is untouched: same marker + per-key checkbox names.
-    expect(src.includes('name="essView"')).toBe(true);
-    expect(src.includes('essView_${key}')).toBe(true);
+    expect(src.includes('name="essView"')).toBe(false);
+    expect(src.includes('essView_${key}')).toBe(false);
     // ed17a4f9: the seven legacy calc-breakdown sub-editors are gone with their section.
     expect(src.includes('LEAVE_FORMULA_COMPONENT_KEYS')).toBe(false);
     expect(src.includes('entitlementCalcBreakdown')).toBe(false);

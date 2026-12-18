@@ -747,6 +747,13 @@ export const APPROVED_UPGRADE_TAIL=[
  // 17 Dec 2026 (board 773bab8f, 10130) — Support Tickets stage 1: six new tenant tables (ticket, counter, message, file,
  // history, staged upload), their grants and read rules, four owner functions. No existing table, policy or function changes.
  {idx:13530,when:1795495010130,tag:'10130_support_tickets'},
+ // 18 Dec 2026 (board 60c7dca0, 10140) — Leave Request on Behalf / Approve on Behalf: nullable submitter and acting-mode
+ // columns on leave_request and leave_approval_step (COMBINED_RELEASE_NULL_COLUMNS), app.approval_history_page redefined
+ // with the same signature, and the owner-only-rows definer app.own_leave_request_acting.
+ {idx:13540,when:1795495010140,tag:'10140_leave_on_behalf'},
+ // 18 Dec 2026 (board 0a9934e0 stage 1, 10170) — leave_type.min_days_per_application: one nullable column with a CHECK
+ // (NULL, or a positive multiple of 0.5); NULL (no minimum) on every existing leave type.
+ {idx:13570,when:1795495010170,tag:'10170_leave_type_min_days_per_application'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -863,6 +870,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10100_individual_import_stop_timing':'1440a23988345e1e7ddf7eccc9c0e831f217a71b6b592d143883ce7649d8043e',
  '10120_payroll_tax_basis_job_log':'4e1e8a65715aea4ea10637946d20f38a94e670fffcb0b906366e07cf084a30be',
  '10130_support_tickets':'7877bccae99b52db2bddbb1b49def721c3a05944baad06a274326a9b88ad8bc6',
+ '10140_leave_on_behalf':'1d9be41c7f6613529a94ae250f169c8dd37582c42697b6cc6e47946789aaf9ad',
+ '10170_leave_type_min_days_per_application':'a1eed652cdf21034edba52eb301c233a08bfccc59ede4d96c201b3c4f2aa95a9',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1341,6 +1350,8 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
  // 3da1419c: an Individual import batch's stage times, stop request and timing record; NULL (not recorded) on every existing batch.
+ // 0a9934e0 stage 1: no leave type that predates 10170 has a minimum days per application.
+ {tag:'10170_leave_type_min_days_per_application',table:'leave_type',columns:['min_days_per_application']},
  {tag:'10100_individual_import_stop_timing',table:'payroll_individual_import_job',
   columns:['confirmed_at','import_started_at','cancel_requested_at','cancel_requested_by','cancelled_at','metrics']},
  // 6b7f4edf rev 2: an Excel bank file's bytes and media type; NULL on every generated file that predates 9560 (text content).
@@ -1413,6 +1424,9 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  // that predates it names an event date.
  {tag:'9600_leave_event_quota',table:'leave_type',columns:['event_days_per_event','event_max_events','event_max_total_days']},
  {tag:'9600_leave_event_quota',table:'leave_request',columns:['event_date']},
+ // 60c7dca0 (10140): no request or step that predates it records who submitted it on behalf or how it was decided.
+ {tag:'10140_leave_on_behalf',table:'leave_request',columns:['submitted_by_user_id','submitted_by_employment_id','decided_acting_mode','decided_on_behalf_of_employment_id','decided_by_user_id']},
+ {tag:'10140_leave_on_behalf',table:'leave_approval_step',columns:['acting_mode','on_behalf_of_employment_id','decided_by_user_id']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.

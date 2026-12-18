@@ -69,7 +69,11 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Board 773bab8f (Support Tickets, owner decision "List like siblings"): +3 entries, page:/support/tickets,
 // page:/support/tickets/new and page:/support/desk (semantic, corpus; their guide gap is closed by support-tickets), beside
 // the other self-service pages. No AI reads, tools or corpus turns name support tickets in stage 1: 369/358/233/4/352.
-const CEILING={entries:369,semantic:358,guide:233,readiness:4,corpus:352} as const;
+// Board 60c7dca0 (Leave Request on Behalf / Approve on Behalf): +2 entries, page:/leave/on-behalf/approve and
+// page:/leave/on-behalf/request (semantic, guide, corpus), beside the other Leave pages.
+// Board 2b4ef17c (Payroll Policies Create page): +1 entry, page:/admin/payroll-policy/new (semantic, guide, corpus),
+// beside its list and Pay Items /new. All three approved by the owner on 18 December 2026: 369/358/236/4/352.
+const CEILING={entries:369,semantic:358,guide:236,readiness:4,corpus:352} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

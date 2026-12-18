@@ -887,7 +887,6 @@ export type LeaveTypeSetupBasics = {
   eventDaysPerEvent: string | null;
   eventMaxEvents: number | null;
   eventMaxTotalDays: string | null;
-  employeeCanApply: boolean;
   sendToPayroll: boolean;
   /** "Use for anyone not in another table" (`leave_type.default_entitlement_template_lineage_id`). */
   defaultTableLineageId: string | null;
@@ -913,7 +912,6 @@ export async function getLeaveTypeSetupBasics(ctx: SessionContext, p: { leaveTyp
         eventDaysPerEvent: leaveType.eventDaysPerEvent,
         eventMaxEvents: leaveType.eventMaxEvents,
         eventMaxTotalDays: leaveType.eventMaxTotalDays,
-        employeeCanApply: leaveType.employeeCanApply,
         sendToPayroll: leaveType.sendToPayroll,
         defaultTableLineageId: leaveType.defaultEntitlementTemplateLineageId,
         archivedAt: leaveType.archivedAt,
@@ -923,8 +921,7 @@ export async function getLeaveTypeSetupBasics(ctx: SessionContext, p: { leaveTyp
       .limit(1);
     if (!row) return null;
     const { archivedAt, ...rest } = row;
-    // `employee_can_apply` null is the never-chosen state, which the first tab shows ticked (`!== false`).
-    return { ...rest, role: rest.role ?? null, employeeCanApply: rest.employeeCanApply !== false, archived: archivedAt != null };
+    return { ...rest, role: rest.role ?? null, archived: archivedAt != null };
   });
 }
 

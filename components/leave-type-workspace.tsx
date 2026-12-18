@@ -1,13 +1,16 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LEAVE_COLORS, LEAVE_ICONS, isLeaveColorToken, isLeaveIconKey } from '@/lib/leave-visual';
 import { LEAVE_CATEGORIES, LEAVE_CATEGORY_LABEL_KEYS, type LeaveCategory } from '@/lib/leave-category';
+import { matchesLeaveTypeSearch } from '@/lib/leave-type-search';
 import { LeaveTypeAddDialog } from './leave-type-add-dialog';
+import { LeaveTypeUnsavedContext, type LeaveTypeUnsavedReporter } from './leave-type-unsaved';
 import { Button, inputCls } from './ui';
+import { ConfirmDialog } from './ui/confirm-submit';
 
 /** One row of the internal left panel — the identity + visual config the list entry renders. */
 export type LeaveTypeWorkspaceItem = {
@@ -86,6 +89,16 @@ const unfolded = (folded: ReadonlySet<RailGroup>, group: RailGroup): ReadonlySet
  * category, then archived, each A–Z) — this component groups that order and never re-sorts it. On desktop the
  * rail stays in view beside the panel while it scrolls (sticky), with its own scrollbar when it is taller than
  * the window, and the selected row is scrolled into view within it (deep link / just-added type).
+ *
+ * 5bd47b9c stage 1 (owner-approved plan) — THE SCREEN FRAME, on large screens (lg+; narrower keeps the layout above):
+ *   · the workspace fills the space the page leaves it; the rail and the panel each scroll on their own, so the
+ *     page itself does not scroll (the rail's sticky/max-height trick is for md only);
+ *   · a search box at the top of the rail filters the types by name or code (case- and accent-insensitive); a
+ *     group with no match is hidden while searching, and clearing the box brings back the groups as they were
+ *     folded; group headings stay visible while their types scroll past;
+ *   · a dot marks the type with unsaved changes (reported by its tabs through LeaveTypeUnsavedContext);
+ *   · choosing another type, or following a link off the page, while it holds unsaved changes asks "Leave without
+ *     saving?" — Stay keeps the edits; closing or reloading the tab gets the browser's own warning.
  */
 export function LeaveTypeWorkspace({
   items,
@@ -114,6 +127,18 @@ export function LeaveTypeWorkspace({
   const [folded, setFolded] = useState<ReadonlySet<RailGroup>>(() => new Set<RailGroup>(['archived']));
   // 1bd9a911 — the rail's scroll area. Kept so the highlighted row can be revealed inside it.
   const railRef = useRef<HTMLDivElement | null>(null);
+  // 5bd47b9c — the rail search, the per-type unsaved counts its tabs report, and the switch/leave waiting on a
+  // "Leave without saving?" answer.
+  const [query, setQuery] = useState('');
+  const [unsaved, setUnsaved] = useState<Record<string, number>>({});
+  const [pending, setPending] = useState<{ kind: 'type'; id: string } | { kind: 'href'; href: string } | null>(null);
+  const report = useCallback((typeId: string, changed: number) => {
+    setUnsaved((prev) => ((prev[typeId] ?? 0) === changed ? prev : { ...prev, [typeId]: changed }));
+  }, []);
+  const reporter = useMemo<LeaveTypeUnsavedReporter>(() => ({ report }), [report]);
+  const hasUnsaved = Object.values(unsaved).some((n) => n > 0);
+  // Set once the administrator has answered "Leave without saving", so the browser does not ask a second time.
+  const leaving = useRef(false);
 
   const toggle = (group: RailGroup) =>
     setFolded((prev) => {
@@ -157,7 +182,7 @@ export function LeaveTypeWorkspace({
     railRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [selected, folded]);
 
-  const select = (next: string) => {
+  const choose = (next: string) => {
     setSelected(next);
     // Keep the URL's #type-<id> in sync (replaceState — no navigation, no history spam) so reloads and the
     // stay-on-save redirect land back on the same type.
@@ -169,6 +194,45 @@ export function LeaveTypeWorkspace({
       /* URL/history unavailable ⇒ selection still works, just not deep-linkable */
     }
   };
+
+  // 5bd47b9c — choosing another type unmounts the open one's tabs, and its unsaved edits with them: ask first.
+  const select = (next: string) => {
+    if (next !== selected && (unsaved[selected] ?? 0) > 0) setPending({ kind: 'type', id: next });
+    else choose(next);
+  };
+
+  // 5bd47b9c — leaving the page with unsaved changes: the browser's own prompt on close/reload, and ours on a link
+  // inside the app (a client navigation never fires beforeunload).
+  useEffect(() => {
+    if (!hasUnsaved) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (leaving.current) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!anchor || (anchor.target && anchor.target !== '_self') || anchor.hasAttribute('download')) return;
+      let url: URL;
+      try {
+        url = new URL(anchor.href, window.location.href);
+      } catch {
+        return;
+      }
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPending({ kind: 'href', href: url.pathname + url.search + url.hash });
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    document.addEventListener('click', onClick, true);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      document.removeEventListener('click', onClick, true);
+    };
+  }, [hasUnsaved]);
 
   const openAdd = (category: LeaveCategory | null) => {
     setAddCategory(category);
@@ -187,6 +251,13 @@ export function LeaveTypeWorkspace({
   // Every category is listed, even with no type yet (its Add button is how the first one is made). The Archived
   // group is listed whenever there is an archived type.
   const railGroups = groups.filter((g) => g.key !== 'archived' || g.rows.length > 0);
+  // 5bd47b9c — while searching, only the groups holding a match, each showing its matches (whatever its fold).
+  const searching = query.trim() !== '';
+  const shownGroups = searching
+    ? railGroups
+        .map((g) => ({ ...g, rows: g.rows.filter((item) => matchesLeaveTypeSearch(item, query)) }))
+        .filter((g) => g.rows.length > 0)
+    : railGroups;
 
   const row = (item: LeaveTypeWorkspaceItem) => {
     const active = selected === item.id;
@@ -223,6 +294,11 @@ export function LeaveTypeWorkspace({
             )}
           </span>
           <span className="min-w-0 flex-1 truncate">{item.name}</span>
+          {(unsaved[item.id] ?? 0) > 0 ? (
+            <span data-testid="leave-type-unsaved-dot" className="size-2 shrink-0 rounded-full bg-amber-500" title={t('workspaceUnsavedDot')}>
+              <span className="sr-only">{t('workspaceUnsavedDot')}</span>
+            </span>
+          ) : null}
           {/* a3411394 — the state, in words, on the row. The dimming stays (it is still a useful secondary
               cue) but it was the ONLY cue, and "a little lighter than the rest" is not something a reader can
               look for. Same message key and same treatment as the panel header's badge (leave-type-tabs.tsx),
@@ -248,7 +324,8 @@ export function LeaveTypeWorkspace({
   };
 
   return (
-    <div className="flex flex-col gap-4 p-4 md:flex-row">
+    <LeaveTypeUnsavedContext.Provider value={reporter}>
+    <div className="flex flex-col gap-4 p-4 md:flex-row lg:min-h-0 lg:flex-1 lg:overflow-hidden">
       {/* Mobile: the left panel collapses to a dropdown of the types + the Add button opening the dialog. */}
       <div className="flex flex-col gap-2 md:hidden">
         <div className="flex items-center gap-2">
@@ -291,21 +368,39 @@ export function LeaveTypeWorkspace({
           stays in view (sticky) while the panel beside it scrolls through the steps. */}
       <nav
         aria-label={t('workspaceTypeListLabel')}
-        className="hidden w-56 shrink-0 flex-col gap-3 md:sticky md:top-4 md:flex md:max-h-[calc(100vh-2rem)] md:self-start"
+        className="hidden w-56 shrink-0 flex-col gap-3 md:sticky md:top-4 md:flex md:max-h-[calc(100vh-2rem)] md:self-start lg:static lg:max-h-none lg:min-h-0 lg:self-stretch"
       >
+        {/* 5bd47b9c — search by name or code. */}
+        <label className="relative block shrink-0">
+          <span className="sr-only">{t('workspaceSearchLabel')}</span>
+          <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('workspaceSearchPlaceholder')}
+            aria-label={t('workspaceSearchLabel')}
+            data-testid="leave-type-search"
+            className={`${inputCls} w-full pl-8`}
+          />
+        </label>
         <div ref={railRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
-          {railGroups.map((g) => {
-            const open = !folded.has(g.key);
+          {searching && shownGroups.length === 0 ? (
+            <p role="status" className="px-1 py-2 text-xs text-muted-foreground">{t('workspaceSearchNoMatch')}</p>
+          ) : null}
+          {shownGroups.map((g) => {
+            const open = searching || !folded.has(g.key);
             const listId = `${railId}-${g.key}`;
             // The category a group's Add New Leave creates in; the Archived group has none (a type is added to a
             // category, never to the archive).
             const addTo = g.key === 'archived' ? null : g.key;
             return (
               <div key={g.key} role="group" aria-label={g.label}>
-                <h3>
+                <h3 className="sticky top-0 z-10 bg-card">
                   <button
                     type="button"
                     onClick={() => toggle(g.key)}
+                    disabled={searching}
                     aria-expanded={open}
                     aria-controls={listId}
                     className="flex w-full items-center gap-1 rounded-md px-1 py-1 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
@@ -338,7 +433,7 @@ export function LeaveTypeWorkspace({
       </nav>
 
       {/* Right workspace: the selected type's step-flow panel — never swapped for the add form (8cc268c4). */}
-      <div className="min-w-0 flex-1 md:border-l md:border-border md:pl-4">
+      <div className="min-w-0 flex-1 md:border-l md:border-border md:pl-4 lg:flex lg:min-h-0 lg:flex-col lg:overflow-hidden">
         {panels[selected] ?? (
           <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t('noLeaveTypes')}</p>
         )}
@@ -353,6 +448,30 @@ export function LeaveTypeWorkspace({
         onChooseCategory={setAddCategory}
         form={addForm}
       />
+
+      {/* 5bd47b9c — "Leave without saving?": Stay keeps the edits where they are; Leave goes on without them. */}
+      {pending ? (
+        <ConfirmDialog
+          variant="default"
+          title={t('workspaceLeaveUnsavedTitle')}
+          description={t('workspaceLeaveUnsavedDescription')}
+          confirmLabel={t('workspaceLeaveUnsavedLeave')}
+          cancelLabel={t('workspaceLeaveUnsavedStay')}
+          onConfirm={() => {
+            const next = pending;
+            setPending(null);
+            if (next.kind === 'type') choose(next.id);
+            // A full navigation: the edits are being left behind on purpose, and the page's own router is not
+            // reachable from this shared component.
+            else {
+              leaving.current = true;
+              window.location.assign(next.href);
+            }
+          }}
+          onCancel={() => setPending(null)}
+        />
+      ) : null}
     </div>
+    </LeaveTypeUnsavedContext.Provider>
   );
 }

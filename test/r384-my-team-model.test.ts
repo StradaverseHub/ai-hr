@@ -223,11 +223,13 @@ describe('My Team current scope and canonical projection',()=>{
   expect(bulk.get(subject.employmentId)).toEqual(individual);
   expect(bulk.get(downline.employmentId)).toEqual(await attendanceForEmploymentRange(managerCtx,downline.employmentId,week.from,week.to));
  });
- it('employee balance visibility hides available without inventing zero or subtracting pending twice',async()=>{
+ it('bcf3c0ce — a view setting stored before the change no longer hides the team\'s available or pending figures',async()=>{
+  const shown=(await readMyTeam(managerCtx,query)).employees.find(e=>e.employmentId===subject.employmentId)!;
   await owner.db.update(schema.leaveType).set({essViewConfig:{available:false,pendingApproval:false}}).where(eq(schema.leaveType.id,b.annualLeaveTypeId));
   const snapshot=await readMyTeam(managerCtx,query),employee=snapshot.employees.find(e=>e.employmentId===subject.employmentId)!;
-  expect(employee.annualAvailable).toBeNull();
-  expect(employee.balances.find(bal=>bal.leaveTypeId===b.annualLeaveTypeId)).toMatchObject({available:null,pending:null});
+  expect(employee.annualAvailable).not.toBeNull();expect(employee.annualAvailable).toEqual(shown.annualAvailable);
+  const row=employee.balances.find(bal=>bal.leaveTypeId===b.annualLeaveTypeId)!;
+  expect(row.available).not.toBeNull();expect(row.pending).not.toBeNull();
  });
 });
 

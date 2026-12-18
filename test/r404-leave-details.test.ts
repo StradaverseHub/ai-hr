@@ -407,12 +407,13 @@ describe('r404 · 2. SCOPE — no parameter reaches anybody else’s row', () =>
 });
 
 describe('r404 · 3. VISIBILITY — what the employee may and may not see', () => {
-  it('hidden, all-zero types are absent; the archived type with days is present; HR still sees every one', async () => {
+  it('bcf3c0ce — stored-hidden types are shown now; all-zero types are absent; the archived type with days is present; HR still sees every one', async () => {
     const w = await world();
     const self = byId(await employeeBalanceRows(w.aisyah.ctx, w.aisyah.employmentId, AS_OF_END, 'en', {}, { audience: 'self' }));
     const hr = byId(await employeeBalanceRows(adminCtx(b), w.aisyah.employmentId, AS_OF_END, 'en'));
-    expect(self.has(w.types.EL), 'Emergency Leave is hidden from employees (visible_to_employee=false)').toBe(false);
-    expect(self.has(w.types.HID), 'a hidden type holding days is still hidden').toBe(false);
+    // The stored visible_to_employee=false is no longer read: eligibility alone decides.
+    expect(self.has(w.types.EL), 'Emergency Leave stored as hidden is shown to the eligible employee').toBe(true);
+    expect(self.has(w.types.HID), 'a stored-hidden type holding days is shown').toBe(true);
     expect(self.has(w.types.ZERO), 'a type with nothing at all is left out').toBe(false);
     expect(self.has(w.types.ARC), 'a retired type that still holds days is shown').toBe(true);
     expect(self.has(w.types.AL)).toBe(true);
@@ -432,19 +433,16 @@ describe('r404 · 3. VISIBILITY — what the employee may and may not see', () =
     expect(self.has(INEL), 'the employee does not').toBe(false);
   });
 
-  it('an ESS-hidden figure is null on the employee’s row, the Explain panel is withheld, and HR still sees the number', async () => {
+  it('bcf3c0ce — a view setting stored before the change hides nothing: the employee row matches HR’s figures', async () => {
     const w = await world();
     await owner.db.update(schema.leaveType).set({ essViewConfig: { taken: false } }).where(eqId(w.types.AL));
     const self = byId(await employeeBalanceRows(w.aisyah.ctx, w.aisyah.employmentId, AS_OF_END, 'en', {}, { audience: 'self' })).get(w.types.AL)!;
     const hr = byId(await employeeBalanceRows(adminCtx(b), w.aisyah.employmentId, AS_OF_END, 'en')).get(w.types.AL)!;
-    expect(self.taken, 'Taken hidden').toBeNull();
-    expect(self.share, 'Share is the same days seen from the pool — hidden with Taken').toBeNull();
-    expect(self.balance, 'Balance needs Taken').toBeNull();
-    expect(self.breakdown, 'no Explain panel that could be read for the hidden figure').toBeNull();
-    expect(self.available, 'Available is still shown').toBe(hr.available);
-    expect(hr.taken, 'HR’s figure is untouched').not.toBeNull();
-    expect(hr.breakdown).not.toBeNull();
-    // …and the page prints a dash where the number would be, never the number.
+    expect(self.taken, 'Taken shown').not.toBeNull();
+    expect(self.taken).toBe(hr.taken);
+    expect(self.balance).toBe(hr.balance);
+    expect(self.available).toBe(hr.available);
+    expect(self.breakdown, 'the Explain panel is available').not.toBeNull();
     sessionHolder.s = w.aisyah.ctx;
     const markup = JSON.stringify(await LeaveDetailsPage({ searchParams: Promise.resolve({ asOf: AS_OF_END }) }));
     expect(markup).toContain('leave-details-table');
@@ -572,7 +570,7 @@ describe('r404 · HR’s audience is untouched', () => {
       const a = await employeeBalanceRows(adminCtx(b), w.aisyah.employmentId, asOf, 'en');
       const c = await employeeBalanceRows(adminCtx(b), w.aisyah.employmentId, asOf, 'en', {}, { audience: 'hr' });
       expect(JSON.stringify(c)).toBe(JSON.stringify(a));
-      expect(a.some((r) => r.leaveTypeId === w.types.EL), 'HR lists the hidden borrower').toBe(true);
+      expect(a.some((r) => r.leaveTypeId === w.types.EL), 'HR lists the stored-hidden borrower').toBe(true);
       expect(a.some((r) => r.leaveTypeId === w.types.ZERO), 'and the all-zero type').toBe(true);
     }
   });

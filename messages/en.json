@@ -672,6 +672,8 @@
     "searchErrorId": "Search Error ID",
     "organisationNames": "Organisation names",
     "leaveManagement": "Leave Management",
+    "leaveRequestOnBehalf": "Request on Behalf",
+    "leaveApproveOnBehalf": "Approve on Behalf",
     "supportTickets": "Support Tickets",
     "myTickets": "My Tickets",
     "submitTicket": "Submit a Ticket",
@@ -1107,6 +1109,8 @@
       "directSuperiorPeriodFrom": "From",
       "directSuperiorPeriodTo": "To",
       "directSuperiorPeriodCurrent": "Current",
+      "directSuperiorOnDate": "Direct Superior on this date: {name} (since {date})",
+      "directSuperiorOnDateNone": "Direct Superior on this date: none",
       "directSuperiorPeriodsTitle": "Direct Superior periods",
       "directSuperiorPeriodEdit": "Edit",
       "directSuperiorPeriodRemove": "Remove",
@@ -2838,6 +2842,9 @@
           "whole_employee_selection_required": "Include or exclude an employee’s complete sequence. Individual events cannot be skipped.",
           "employee_sequence_invalid": "Another event for this employee has an error. Correct the complete sequence before saving.",
           "test_superior_not_available": "This employment record is marked as a test record and cannot be selected as a new Direct Superior.",
+          "superior_not_employed_on_date": "The Direct Superior was not employed on the Effective Date. Enter the superior who applied on that date.",
+          "superior_other_company_on_date": "The Direct Superior was in a different [[legalEntity.oneLower]] on the Effective Date. Enter a superior from the employee's [[legalEntity.oneLower]] on that date.",
+          "superior_reporting_loop": "This Direct Superior would create a reporting loop on the Effective Date (the employee, or someone who reports to them). Choose another superior.",
           "position_or_grade_required": "Enter a new Position or Job Grade.",
           "probation_required": "This employee is not currently on probation. Check their recorded employment dates.",
           "probation_end_must_be_later": "Enter a probation end after the employee’s current final probation end.",
@@ -3058,6 +3065,9 @@
           "templateCorrectHint": "The full layout with [[legalEntity.one]] ID, Before, Action, Movement Event ID and Reason, to update or roll back recorded movements.",
           "referenceCompaniesPicked": "[[legalEntity.other]] on the Reference sheet",
           "referenceCompaniesHint": "The Reference sheet lists the allowed values of these [[legalEntity.otherLower]] only. A file can still name employees of any [[legalEntity.oneLower]] you may import for.",
+          "referenceDetailCompanies": "Show detailed values (departments, positions…) for these [[legalEntity.otherLower]]",
+          "referenceDetailHint": "The [[legalEntity.one]] drop-down and the [[legalEntity.one]] ID table list every [[legalEntity.oneLower]] you may import for. Detailed values are listed for the ticked [[legalEntity.otherLower]] only. Rows for any [[legalEntity.oneLower]] are still accepted.",
+          "referenceDetailNote": "Detailed values are listed for %count% of %total% [[legalEntity.otherLower]]. Rows for any [[legalEntity.oneLower]] in the table above are accepted.",
           "selectAllCompanies": "Select all",
           "clearCompanies": "Clear",
           "hiredListLabel": "Hired (only with Remove all existing Movement events)",
@@ -3071,6 +3081,11 @@
         "payrollEffectSalary": "Basic Salary becomes {amount} from {date}",
         "payrollEffectPaymentMethod": "Payment Method becomes {method} from {date}",
         "payrollEffectNone": "None",
+        "companyOnDate": "[[legalEntity.one]] on this date: {name}",
+        "superiorOnDateNone": "Direct Superior on this date: none",
+        "superiorOnDateFromRow": "Direct Superior on this date: {name} (from this row)",
+        "superiorOnDateKept": "Direct Superior on this date: {name} (kept, since {date})",
+        "superiorOnDateHidden": "not shown (outside your access)",
         "payrollEffectHistory": "History only - not used by payroll",
         "viewPayroll": "Open Payroll",
         "replace": {
@@ -4369,7 +4384,8 @@
       "cancellationAdminOnly": "Only an HR administrator can cancel leave on an employee's behalf.",
       "cancellationAdminOwnLeave": "You can't cancel your own leave here. Ask for a cancellation from My Leave instead.",
       "cancellationAlreadyFinal": "This leave is already rejected or cancelled, so there is nothing to cancel.",
-      "cancellationAlreadyApproved": "This leave is already approved. Use Cancel dates to ask for it to be cancelled."
+      "cancellationAlreadyApproved": "This leave is already approved. Use Cancel dates to ask for it to be cancelled.",
+      "leaveTypeApplicationTooShort": "{typeName} needs at least {minDays} day(s) per application; this one counts {days}. Please apply for more days."
     },
     "documentLabel": "Supporting document",
     "documentHint": "Required for some leave types (e.g. a medical certificate). Allowed types and size limits depend on the selected leave type.",
@@ -4811,7 +4827,11 @@
       "cancelledByAt": "Cancelled by {name} · {date}",
       "cancelledAt": "Cancelled {date}",
       "cancelledAutomaticallyAt": "Cancellation approved automatically · {date}",
-      "cancellationRequestedAt": "Cancellation requested {date}"
+      "cancellationRequestedAt": "Cancellation requested {date}",
+      "progressSubmittedOnBehalf": "Submitted on behalf by {name}",
+      "actingOnBehalf": "{name}, on behalf of {approver} (Approve on Behalf)",
+      "actingAdministrator": "{name} (HR, for {approver})",
+      "actingDelegate": "{name} (stand-in for {approver})"
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -13667,7 +13687,18 @@
         "partial": "{count} employee(s) could not be processed and were left unchanged: {reason} Run it again to complete them.",
         "alreadyRunning": "Another administrator is already running this. Try again when it has finished.",
         "failedNothingChanged": "The run stopped: {reason} Nothing was changed."
-      }
+      },
+      "workspaceSearchLabel": "Search leave types",
+      "workspaceSearchPlaceholder": "Search by name or code",
+      "workspaceSearchNoMatch": "No leave type matches your search.",
+      "workspaceUnsavedDot": "Unsaved changes",
+      "workspaceLeaveUnsavedTitle": "Leave without saving?",
+      "workspaceLeaveUnsavedDescription": "This leave type has changes that are not saved. If you leave now, they will be lost.",
+      "workspaceLeaveUnsavedLeave": "Leave without saving",
+      "workspaceLeaveUnsavedStay": "Stay",
+      "bannerShowDetails": "Show details",
+      "bannerHideDetails": "Hide details",
+      "followUpJobsBanner": "{count, plural, one {A follow-up recalculation is running} other {# follow-up recalculations are running}}"
     },
     "holidays": {
       "pageTitle": "Public holidays",
@@ -14025,6 +14056,8 @@
         "duplicateLogins": "Group-wide administrators only. A merge combines login accounts only; Personnel Profiles and HR records never change.",
         "loginActivation": "Group-wide administrators only, for a person who has no login yet.",
         "organisationNames": "Administrators can view the names. Only a full-group administrator can change them, because a name shows on every [[legalEntity.oneLower]]’s screens.",
+        "leaveRequestOnBehalf": "Lists only active employees of [[legalEntity.otherLower]] where you hold leave.apply_on_behalf (HR Admin and Super Admin by default). The application follows the employee's own leave rules, balance and approval chain.",
+        "leaveApproveOnBehalf": "Lists only approvers in [[legalEntity.otherLower]] where you hold leave.approve_on_behalf (HR Admin and Super Admin by default). Each decision needs a note and is recorded as taken on behalf of the approver.",
         "supportTickets": "Every signed-in account can submit tickets and sees only its own tickets and drafts. Answering tickets is the Support Desk column: HR administrators, for the [[legalEntity.otherLower]] they administer."
       },
       "scopedTo": "Scoped to {company} and its sub-[[legalEntity.otherLower]]",
@@ -15896,7 +15929,7 @@
       "codeRequired": "Enter a code.",
       "codeShape": "Use 2 to 32 capital letters, digits or underscores, starting with a letter (for example AL or STUDY_LEAVE).",
       "codeTaken": "The code {code} is already used by {name}. Choose another code.",
-      "basicMoreSettingsNote": "Rarely changed settings (Keep the name from the AI, Employee Tab Placement and the employee leave view) stay on the leave type's first tab.",
+      "basicMoreSettingsNote": "The rarely changed setting Keep the name from the AI stays on the leave type's first tab.",
       "saving": "Saving…",
       "next": "Next",
       "back": "Back",
@@ -16003,7 +16036,7 @@
       },
       "moreSettings": {
         "title": "More settings",
-        "hint": "Where this leave type appears on the employee’s Leave tab, what employees see in their leave summary, and whether the AI is told this type’s name."
+        "hint": "Whether the AI is told this type’s name."
       },
       "entitlementStep": {
         "schemeExplainer": "Eligibility (the Who is eligible tab) decides whether an employee can take this leave type. A benefit scheme decides WHICH entitlement table an employee receives where there is more than one; anyone no scheme covers receives the default entitlement table named here."
@@ -16019,7 +16052,61 @@
         "otherTabsHelp": "Changes are kept until you leave this leave type.",
         "invalid": "Nothing was saved. Reload the page and try again.",
         "notFound": "This leave type no longer exists. Nothing was saved.",
-        "unexpected": "We could not save because of an unexpected problem. Nothing was saved. Please try again."
+        "unexpected": "We could not save because of an unexpected problem. Nothing was saved. Please try again.",
+        "discardConfirmTitle": "Discard your changes to this step?",
+        "discardConfirmDescription": "The changes you made on this step will be lost and the saved settings shown again.",
+        "discardConfirmKeep": "Keep editing"
+      },
+      "employeeAccessNote": "Employees see and can apply for this leave type when they are eligible for it. Set this on Who is eligible.",
+      "stepUnsaved": "Unsaved changes on this step",
+      "stepFailed": "The last save on this step failed",
+      "step1Rules": {
+        "limitsTitle": "Application Limits",
+        "limitsHint": "How short and how long one application of this leave type may be.",
+        "minDaysLabel": "Minimum days per application",
+        "minDaysPlaceholder": "No minimum",
+        "minDaysHelp": "In steps of 0.5 days. Leave blank for no minimum. Checked when an employee submits or edits an application, on the days the application counts. Applications already pending are not re-checked.",
+        "minDaysMessageHelp": "Shown to the employee instead of the standard message when an application is below the minimum.",
+        "minDaysEmergency": "Emergency Leave has no minimum: it is applied for after the event.",
+        "halfDayWarning": "Half-day applications are allowed for this leave type, but the minimum is {min} days, so every half-day application will be refused.",
+        "durationTitle": "Leave Duration Calculation",
+        "durationCalendar": "Every calendar day counts",
+        "durationWorking": "Only working days count",
+        "durationAlsoCount": "Also count these days:",
+        "durationHelp": "Example: an application from Friday to Monday, with Saturday a rest day and Sunday an off day. Every calendar day counts: 4 days. Only working days count: 2 days; tick Rest Day and it is 3 days; tick Off Day as well and it is 4 days. A public holiday inside the application counts only when Public Holiday is ticked.",
+        "durationLocked": "This choice can no longer change because this leave type already has applications: cancelling part of an approved leave refunds days using the current rule. Create a new leave type if a different rule is needed.",
+        "durationTicksNotApplied": "Some day types are ticked, but this leave type counts every calendar day, so the ticks are not applied.",
+        "durationRestOffNote": "Rest days and off days are told apart only on rotating schedules. On a fixed weekly schedule the two ticks act as one.",
+        "carryTitle": "Carry Forward",
+        "carryNone": "No carry forward",
+        "carryFixed": "Up to {n} days",
+        "carryPercent": "{n}% of the remaining balance",
+        "timingTitle": "Application Timing",
+        "timingEmergency": "Emergency Leave has no backdating limit or advance notice: it is applied for after the event.",
+        "fieldsTitle": "Application Fields",
+        "attachmentLabel": "Attachment",
+        "reasonLabel": "Reason",
+        "required": "Required",
+        "optional": "Optional",
+        "fieldsHelp": "The attachment details (after how many days, file types and size) are in step 4, How it is applied for, and apply when the attachment is Required.",
+        "movedEdit": "Edit in Step 1",
+        "movedNote": "Set in Step 1, The leave type.",
+        "valueNotSet": "Not set",
+        "valueDays": "{n} day(s)"
+      },
+      "step1Layout": {
+        "basicTitle": "Basic Information",
+        "visualTitle": "Visual Appearance",
+        "cycleTitle": "Leave Cycle",
+        "required": "Required",
+        "previewLabel": "How employees will see it:",
+        "visualNote": "These settings change appearance only; they do not affect entitlement or calculation.",
+        "limitsSummary": "Minimum {min} · Maximum {max}",
+        "timingSummary": "Backdated: {back} · Advance notice: {advance}",
+        "timingSummaryEmergency": "No backdating limit or advance notice (Emergency Leave)",
+        "fieldsSummary": "Attachment: {attachment} · Reason: {reason}",
+        "payrollSendOn": "Sent to the payroll module",
+        "payrollSendOff": "Not sent to the payroll module"
       }
     },
     "leaveConfigBalanceHealth": {
@@ -17863,6 +17950,11 @@
       "extended": "Extended",
       "terminated": "Terminated",
       "escalated": "Escalated"
+    },
+    "acting": {
+      "delegate": "Stand-in for {name}",
+      "administrator": "HR, for {name}",
+      "on_behalf": "{name} (Approve on Behalf)"
     }
   },
   "payrollConfig": {
@@ -18204,6 +18296,7 @@
       "requiredHint": "Complete the required fields on this step to continue.",
       "reviewHint": "Review the configuration below, then Save. Use Previous to return to any step and amend.",
       "reviewDraftNote": "Saved as a draft, this policy is not applied to payroll. Activate it from the policy list when ready.",
+      "unsavedChanges": "You have unsaved changes to this policy. Leave this page and discard them?",
       "steps": {
         "info": "Policy information",
         "cutOff": "Cut-off window",
@@ -54194,6 +54287,58 @@
       "forbidden": "Only a full-group system administrator can change these names.",
       "readOnly": "These names cannot be changed yet.",
       "unavailable": "The names could not be saved. Try again."
+    }
+  },
+  "leaveOnBehalf": {
+    "requestTitle": "Request on Behalf",
+    "requestHelp": "Choose the employee, then apply for leave for them. The application follows their own leave rules, balance and approval chain, and is never approved automatically.",
+    "approveTitle": "Approve on Behalf",
+    "approveHelp": "Choose the approver who is unavailable, then approve or reject the leave applications waiting for them at their current level.",
+    "noPermission": "Your role does not have this permission. Ask an administrator if you need it.",
+    "requestSameRules": "The same checks, balance and approval chain apply as when the employee applies. The application records you as the person who submitted it.",
+    "noLeaveTypes": "This employee has no leave type they can apply for.",
+    "searchEmployee": "Search employees by Employee ID or name",
+    "searchApprover": "Search approvers by Employee ID or name",
+    "searchPlaceholder": "e.g. EMP-0123 or a name",
+    "search": "Search",
+    "resultsEmployees": "Employees you may apply for",
+    "resultsApprovers": "Approvers you may act for",
+    "choose": "Select",
+    "noResults": "No one you may act for matches this search.",
+    "pages": "Pages",
+    "first": "First page",
+    "next": "Next",
+    "banner": "Applying on behalf of {name}",
+    "approverBanner": "Acting for approver {name}",
+    "changeEmployee": "Change employee",
+    "changeApprover": "Change approver",
+    "pendingTitle": "Applications waiting for {name}",
+    "pendingEmpty": "Nothing is waiting for this approver that you may decide.",
+    "approveAudit": "Only the current level is decided. History records you as the person who acted, on behalf of this approver, with your note.",
+    "reason": "Reason",
+    "submittedOnBehalfBy": "Submitted on behalf by {name}",
+    "noteLabel": "Note (required)",
+    "notePlaceholder": "Why you are deciding for the approver",
+    "rejectReasonLabel": "Reason for rejecting (required to reject)",
+    "rejectReasonPlaceholder": "Shown to the employee",
+    "approveOnBehalf": "Approve on Behalf",
+    "rejectOnBehalf": "Reject on Behalf",
+    "submittedToast": "Leave application submitted on behalf of {name}.",
+    "stepRecorded": "Level approved on behalf. The application moves to the next approver.",
+    "approvedToast": "Leave approved on behalf of the approver.",
+    "rejectedToast": "Leave rejected on behalf of the approver.",
+    "errors": {
+      "notAllowed": "You do not have permission to act on behalf for this employee.",
+      "notFound": "This application was not found.",
+      "invalid": "Check the details and try again.",
+      "self": "You cannot decide your own leave application.",
+      "isApprover": "You are this application's approver. Decide it from Approvals instead.",
+      "notApprover": "The chosen person is not an approver of this application's current level.",
+      "notPending": "This application is no longer waiting for a decision.",
+      "submitter": "You submitted this application on the employee's behalf, so you cannot also decide it on behalf of the approver.",
+      "noteRequired": "Add a note saying why you are deciding for the approver.",
+      "stale": "This application has moved on since you opened it. Reload the page before deciding.",
+      "rejectReason": "Give a reason for rejecting."
     }
   },
   "supportTickets": {

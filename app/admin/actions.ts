@@ -126,8 +126,6 @@ import {
 } from './work-locations/location-fields';
 import { withQueryParam, workLocationsReturnTo } from '@/lib/return-to';
 import { countEmployeesInScope, listEmployeePickOptions, listCompanies } from '@/core/read';
-import { ESS_VIEW_COMPONENT_KEYS, type EssViewConfig } from '@/core/ess-view';
-import { LEAVE_EXPLANATION_KEYS, type LeaveFormulaConfig } from '@/core/leave-formula';
 import { requireAdmin } from '@/lib/authz';
 import { LeaveRuleError } from '@/lib/leave-approval-rules';
 import type { LeaveCategory } from '@/lib/leave-category';
@@ -1990,16 +1988,24 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
     employeeRemarkRequired?: boolean;
     hrRemarkRequired?: boolean;
   } = {};
+  // 0a9934e0 stage 1 — the two Required / Optional switches (attachment, reason) MOVED to Step 1's Application
+  // Fields, under their own `applicationFields=1` marker. The `document=1` card on tab 4 keeps the attachment
+  // details and the HR remark, and no longer posts the two switches, so it must not read them as off.
   if (touchDocument) {
     const afterRaw = String(fd.get('mandatoryAfterDays') ?? '').trim();
     const mbRaw = String(fd.get('maxFileSizeMb') ?? '').trim();
     docFields = {
-      requiresDocument: fd.get('requiresDocument') === 'on',
       mandatoryAfterDays: afterRaw === '' ? null : Number(afterRaw),
       allowedMimeTypes: fd.getAll('allowedMimeType').map(String),
       maxDocBytes: mbRaw === '' ? 10 * 1024 * 1024 : Math.round(Number(mbRaw) * 1024 * 1024),
-      employeeRemarkRequired: fd.get('employeeRemarkRequired') === 'on',
       hrRemarkRequired: fd.get('hrRemarkRequired') === 'on',
+    };
+  }
+  if (fd.get('applicationFields') === '1') {
+    docFields = {
+      ...docFields,
+      requiresDocument: fd.get('requiresDocumentValue') === 'required',
+      employeeRemarkRequired: fd.get('employeeRemarkRequiredValue') === 'required',
     };
   }
   // Unpaid payroll-impact: the sub-form posts `payrollImpact=1` (marker) so a rename / eligibility / durations
@@ -2146,47 +2152,10 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   const allowUplFields: { allowUnpaidLeave?: boolean } = touchAllowUpl
     ? { allowUnpaidLeave: fd.get('allowUnpaidLeaveValue') === 'yes' }
     : {};
-  // Employee Leave View Configuration (65dec703 / dup 1fedb473): the ESS-view checklist posts `essView=1`
-  // (marker) plus one checkbox per component (`essView_<key>`). An unchecked box does not post, so we build
-  // the COMPLETE map from the closed key list (checked ⇒ true/visible, absent ⇒ false/hidden) and replace
-  // the column wholesale. Any other sub-form save omits the marker ⇒ ess_view_config stays untouched.
-  // Consolidation (2bc2f2a3): the merged view-configuration sub-form posts BOTH markers (`essView=1` and
-  // `formula=1`) in ONE submit — selections land on ess_view_config, explanations on formula_explanations.
-  // The two tri-states stay independent so either marker alone still works.
-  const touchEssView = fd.get('essView') === '1';
-  const essViewFields = touchEssView
-    ? {
-        essViewConfig: Object.fromEntries(
-          ESS_VIEW_COMPONENT_KEYS.map((key) => [key, fd.get(`essView_${key}`) === 'on']),
-        ) as EssViewConfig,
-      }
-    : {};
-  // Leave Entitlement Formula Management (79011509, consolidated by 2bc2f2a3, narrowed by ed17a4f9): the
-  // view-configuration sub-form posts `formula=1` (marker) plus, per Leave Summary item, two free-text fields
-  // (`formula_<key>_description`, `formula_<key>_formula`). We build the COMPLETE { key: entry } map from
-  // LEAVE_EXPLANATION_KEYS, which ed17a4f9 reduced to exactly the ess-view key set (the summary's own items);
-  // a key the form never rendered posts nothing ⇒ '' ⇒ dropped by the service, which trims + drops blanks +
-  // normalises an all-blank map to null (clear). The third "Result / Date (optional)" field is gone at the
-  // reporter's request and is no longer read. Any other sub-form save omits the marker ⇒
-  // formula_explanations stays untouched (same tri-state guard as essView).
-  //
-  // Smart content reuse (ed17a4f9 §4) needs NOTHING here, and that is the design: the template only pre-fills
-  // the textareas, so what arrives in this FormData is whatever HR reviewed and left in the boxes. There is
-  // no separate "apply template" write path that could overwrite wording behind their back.
-  const touchFormula = fd.get('formula') === '1';
-  const formulaFields = touchFormula
-    ? {
-        formulaExplanations: Object.fromEntries(
-          LEAVE_EXPLANATION_KEYS.map((key) => [
-            key,
-            {
-              description: String(fd.get(`formula_${key}_description`) ?? ''),
-              formula: String(fd.get(`formula_${key}_formula`) ?? ''),
-            },
-          ]),
-        ) as LeaveFormulaConfig,
-      }
-    : {};
+  // bcf3c0ce (owner-approved plan): the `essView=1`, `formula=1`, `visibility=1` and `placement=1` markers are
+  // IGNORED. Employee Leave View Configuration, Employee Visibility and Employee Tab Placement left the leave
+  // type screen and the service no longer accepts those settings, so a stale form or hand-made POST that still
+  // carries one changes nothing.
   // Day Type Inclusion (feedback ef6d7146): the "Day Type Inclusion" sub-form posts `dayTypeInclusion=1`
   // (marker) plus one checkbox per day type (`dayType_<key>`). An unchecked box does not post, so we build the
   // COMPLETE five-key vector (checked ⇒ true/counted, absent ⇒ false/skipped) and hand it to the service,
@@ -2266,35 +2235,6 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
           : {}),
       }
     : {};
-  // Leave Type Employee Visibility (7b11f1c1, simplified by 464b58e6): its own sub-form posts `visibility=1`
-  // (marker) plus ONE checkbox — `employeeCanApply`, whether employees may apply for this type. A checked box
-  // posts 'on', an unchecked box does not post, so with the marker present we forward a concrete boolean:
-  // checked ⇒ true, absent ⇒ false. Any other sub-form save omits the marker ⇒ the column stays untouched
-  // (same tri-state guard as essView/leaveUnit). The service rejects employeeCanApply=false on a
-  // statutory-entitlement type, and the form now shows that switch locked rather than refusing after Save.
-  //
-  // `visibleToEmployee` IS DELIBERATELY NOT FORWARDED HERE, and re-adding it would be a silent data change,
-  // not a tidy-up. Its checkbox is gone from that sub-form, so `fd.get('visibleToEmployee')` is absent on
-  // every visibility save — reading it would evaluate to FALSE and HIDE every leave type HR touched from the
-  // employee's Leave tab. The column keeps its single writer: the placement sub-form (`placement=1`), whose
-  // Hidden option maps onto it in core/admin.ts. core/admin.ts still accepts p.visibleToEmployee — the
-  // placement mapping and the service tests use it — only this form stops posting it.
-  const touchVisibility = fd.get('visibility') === '1';
-  const visibilityFields = touchVisibility ? { employeeCanApply: fd.get('employeeCanApply') === 'on' } : {};
-  // Leave grouping visibility (b653ac1b): its own sub-form posts `placement=1` (marker) plus a
-  // `placementValue` of primary | secondary | hidden. With the marker present we forward the chosen value so
-  // the service maps it onto ess_placement + the shared visible_to_employee switch (hidden ⇒ flag false). Any
-  // other sub-form save omits the marker ⇒ ess_placement + the flag stay untouched (same tri-state guard).
-  const touchPlacement = fd.get('placement') === '1';
-  const placementRaw = String(fd.get('placementValue') || '');
-  const placementFields = touchPlacement
-    ? {
-        essPlacement: (['primary', 'secondary', 'hidden'].includes(placementRaw) ? placementRaw : 'secondary') as
-          | 'primary'
-          | 'secondary'
-          | 'hidden',
-      }
-    : {};
   // Custom validation messages (custom-messages migration): each rule's "Custom system message" textarea
   // lives in the SAME sub-form as its rule config (backdating ⇒ `backdating=1`; min-advance ⇒ `minAdvance=1`),
   // so each key is read/forwarded only when its own sub-form saved — one sub-form, one atomic save. The
@@ -2306,11 +2246,15 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   // a non-empty string stores the notice shown to employees on the leave apply form. Rides the SAME shared
   // customMessages JSONB + merge convention as the two block messages, so saving one never clobbers the others.
   const touchApplyNotice = fd.get('applyNotice') === '1';
+  // 0a9934e0 stage 1 — Minimum days per application posts `minDays=1` (marker) with the figure (blank ⇒ no
+  // minimum) and its own custom message; any other card leaves both untouched.
+  const touchMinDays = fd.get('minDays') === '1';
   const applyNoticeEnabled = fd.get('enableApplyNotice') === 'on';
   const customMessageFields =
-    touchBackdating || touchMinAdvance || touchApplyNotice
+    touchBackdating || touchMinAdvance || touchApplyNotice || touchMinDays
       ? {
           customMessages: {
+            ...(touchMinDays ? { minDaysPerApplication: String(fd.get('customMessageMinDays') ?? '').trim() } : {}),
             ...(touchBackdating ? { backdatingLimitDays: String(fd.get('customMessageBackdating') ?? '').trim() } : {}),
             ...(touchMinAdvance ? { minAdvanceDays: String(fd.get('customMessageMinAdvance') ?? '').trim() } : {}),
             ...(touchApplyNotice
@@ -2367,15 +2311,22 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       ...negativeBalanceFields,
       ...balanceSourceFields,
       ...allowUplFields,
-      ...essViewFields,
-      ...formulaFields,
       ...dayTypeInclusionFields,
+      // 0a9934e0 stage 1 — the minimum (blank ⇒ null) and the Leave Duration Calculation choice, each on its marker.
+      ...(touchMinDays
+        ? {
+            minDaysPerApplication: String(fd.get('minDaysPerApplication') ?? '').trim() === ''
+              ? null
+              : Number(String(fd.get('minDaysPerApplication')).trim()),
+          }
+        : {}),
+      ...(fd.get('counting') === '1'
+        ? { counting: (fd.get('countingValue') === 'working_days' ? 'working_days' : 'calendar_days') as 'calendar_days' | 'working_days' }
+        : {}),
       ...overrideRulesFields,
       ...visualFields,
       ...leaveUnitFields,
       ...yearCycleFields,
-      ...visibilityFields,
-      ...placementFields,
       ...customMessageFields,
       ...cancelApprovedFields,
       // 4ec5a940 — optional "why the change was made" note, recorded on the audit event.

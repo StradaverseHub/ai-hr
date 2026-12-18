@@ -277,6 +277,10 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13520,version:'7',when:1795495010120,tag:'10120_payroll_tax_basis_job_log',breakpoints:true},
  // 17 Dec 2026 (board 773bab8f, 10130) — Support Tickets stage 1: six new tables, grants, read rules and four owner functions.
  {idx:13530,version:'7',when:1795495010130,tag:'10130_support_tickets',breakpoints:true},
+ // 18 Dec 2026 (board 60c7dca0, 10140) — leave on-behalf submitter and acting-mode columns (nullable), app.approval_history_page redefined, one read definer.
+ {idx:13540,version:'7',when:1795495010140,tag:'10140_leave_on_behalf',breakpoints:true},
+ // 18 Dec 2026 (board 0a9934e0 stage 1, 10170) — leave_type.min_days_per_application (nullable, CHECK; no backfill).
+ {idx:13570,version:'7',when:1795495010170,tag:'10170_leave_type_min_days_per_application',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

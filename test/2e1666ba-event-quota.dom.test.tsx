@@ -64,17 +64,12 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     minAdvanceDays: null,
     minAdvanceDayType: null,
     customMessages: null,
-    essViewConfig: null,
-    formulaExplanations: null,
     dayTypeInclusion: null,
     color: null,
     icon: null,
     leaveUnit: 'day',
     yearCycleOverride: null,
     probationEligibility: null,
-    visibleToEmployee: null,
-    employeeCanApply: null,
-    essPlacement: null,
     role: null,
     counting: 'working_days',
     perDateApproval: false,
@@ -103,7 +98,6 @@ function mountTabs(loc: Locale, data: LeaveTypeTabsData) {
         sweep={{ leaveTypeName: data.name, annualSwitch: 'off', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         orgAssignmentOptions={{}}
         balanceSourceOptions={[]}
-        formulaTemplate={null}
         openTab="identity"
         updateTypeAction={noop}
         archiveTypeAction={noop}

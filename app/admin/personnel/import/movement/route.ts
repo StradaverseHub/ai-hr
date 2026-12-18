@@ -40,7 +40,7 @@ export async function POST(request:Request){
    // A list too large to read for the template is a template that cannot be built: one plain refusal, not "use Personnel".
    try{
     const template=await movementImportTemplateData(ctx,{companyIds});
-    return download(await buildMovementWorkbook({tenantId:ctx.tenantId,types:template.types,companies:template.companies,resolve,version:choice==='new'?6:4,tooMany:template.tooMany}),choice==='new'?'movement-import-new-events.xlsx':'movement-import-correct-events.xlsx');
+    return download(await buildMovementWorkbook({tenantId:ctx.tenantId,types:template.types,companies:template.companies,allCompanies:template.allCompanies,resolve,version:choice==='new'?6:4,tooMany:template.tooMany}),choice==='new'?'movement-import-new-events.xlsx':'movement-import-correct-events.xlsx');
    }catch(error){if(error instanceof Error&&error.message==='movement_reference_catalog_too_large')throw new Error('movement_template_too_large');throw error;}
   }
   if(operation==='preview'){

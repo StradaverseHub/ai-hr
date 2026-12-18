@@ -353,6 +353,11 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/admin/leave-config/leave-management'],
     hasScopeNote: false,
   },
+  // 60c7dca0 — Leave › HR › Request on Behalf / Approve on Behalf. Guarded like Attendance's two (96a54ed2): a session
+  // reaches the screen, which then shows only what the caller's permission key covers (leave.apply_on_behalf /
+  // leave.approve_on_behalf, company-scoped); every action re-checks it for the employee's or application's company.
+  {screenKey:'leaveRequestOnBehalf',href:'/leave/on-behalf/request',labelKey:'nav.leaveRequestOnBehalf',guard:'scopedSession',routes:['/leave/on-behalf/request'],hasScopeNote:true},
+  {screenKey:'leaveApproveOnBehalf',href:'/leave/on-behalf/approve',labelKey:'nav.leaveApproveOnBehalf',guard:'scopedSession',routes:['/leave/on-behalf/approve'],hasScopeNote:true},
   {
     screenKey: 'attendance',
     href: '/attendance',
@@ -1662,7 +1667,9 @@ export const SCREENS: readonly ScreenEntry[] = [
     href: '/admin/payroll-policy',
     labelKey: 'admin.users.screen.payrollPolicy',
     guard: 'scopedAdmin',
-    routes: ['/admin/payroll-policy'],
+    // 2b4ef17c — Create and Edit moved off the list onto their own pages. SAME screen key and guard: the same
+    // data behind the same scopedAdmin check, so the access answer does not change.
+    routes: ['/admin/payroll-policy', '/admin/payroll-policy/new', '/admin/payroll-policy/[id]/edit'],
   },
   {
     // Employee ID Auto Running Number Setup (feedback 3d0031e6) — the personnel-admin config for auto-numbered

@@ -180,8 +180,8 @@ describe('1bd9a911 · left-side type list: A–Z order + its own scrollbar', () 
     expect(nav).toContain('md:sticky');
     expect(nav).toMatch(/md:max-h-\[/);
     // Shared Leave Groups stays OUTSIDE the scrolling area, at the bottom of the nav.
-    const areaEnd = workspaceSrc.indexOf('</div>', workspaceSrc.indexOf('})}', workspaceSrc.indexOf('{railGroups.map(')));
-    expect(areaEnd).toBeGreaterThan(workspaceSrc.indexOf('{railGroups.map('));
+    const areaEnd = workspaceSrc.indexOf('</div>', workspaceSrc.indexOf('})}', workspaceSrc.indexOf('{shownGroups.map(')));
+    expect(areaEnd).toBeGreaterThan(workspaceSrc.indexOf('{shownGroups.map('));
     expect(workspaceSrc.indexOf('className="mt-auto', areaEnd)).toBeGreaterThan(areaEnd);
   });
 
