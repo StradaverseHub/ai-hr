@@ -14,7 +14,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {appendEvent,actorOf} from '../db/events';
 import {EMPLOYMENT_TEST_RECORD_EVENT,lockMovementImportReferenceAdmissionTx} from './movement-import-admission';
 import {movementImportRulesTx,recheckMovementManagerEvidenceTx,type MovementManagerEvidence} from './movement-import-rules';
-import {and,asc,eq,getTableName,gt,inArray,isNull,lte,ne,or,sql} from 'drizzle-orm';
+import {and,asc,eq,getTableName,gt,inArray,isNotNull,isNull,lte,ne,or,sql} from 'drizzle-orm';
 import {chooseEmployeeCodePeriod,EmployeeCodeIndex,employeeCodePeriodColumns,periodFactsOf} from './employee-code-subject';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {assignment,businessUnit,company,compensation,department,domainEvent,employment,jobGrade,location,person,position,profileOption,reportingLine,terminationReason} from '../db/schema';
@@ -88,6 +88,17 @@ function managerRowsTx(tx:Tx,ctx:SessionContext,only?:string){
  return tx.select({value:employment.id,label:employment.employeeCode,name:person.fullName,companyId:employment.companyId,isTestRecord:employment.isTestRecord,hiredOn:employment.hiredOn,terminatedOn:employment.terminatedOn,lastWorkingDate:employment.lastWorkingDate,resignationDate:employment.resignationDate,blacklistedAt:employment.blacklistedAt}).from(employment).innerJoin(person,and(eq(person.id,employment.personId),eq(person.tenantId,employment.tenantId))).where(and(eq(employment.tenantId,ctx.tenantId),only?eq(employment.id,only):undefined,isNull(employment.terminatedOn),workforceEmploymentSetPredicate({tenantId:sql`${employment.tenantId}`,companyId:sql`${employment.companyId}`,voidedAt:sql`${employment.voidedAt}`,importPendingAttemptId:sql`${employment.importPendingAttemptId}`},'view'))).orderBy(asc(employment.employeeCode),asc(employment.id)).limit(MOVEMENT_IMPORT_LIMITS.referenceRows+1);
 }
 type ManagerRow=Awaited<ReturnType<typeof managerRowsTx>>[number];
+/** Board 0eb763ed — the former employees (employment ended) a Direct Superior cell may name by Employee ID, with the
+ * manager list's own option shape and access rule. Read only when the live list has no match; bounded. */
+async function formerSuperiorOptionsTx(tx:Tx,ctx:SessionContext,raw:string,companies:readonly MovementImportOption[]):Promise<MovementImportOption[]>{
+ const codes=[...new Set(raw.split('·').map(part=>part.trim().toLowerCase()).filter(Boolean))].slice(0,4);
+ if(!codes.length)return [];
+ const rows=await tx.select({value:employment.id,label:employment.employeeCode,name:person.fullName,companyId:employment.companyId,isTestRecord:employment.isTestRecord}).from(employment).innerJoin(person,and(eq(person.id,employment.personId),eq(person.tenantId,employment.tenantId)))
+  .where(and(eq(employment.tenantId,ctx.tenantId),isNotNull(employment.terminatedOn),inArray(sql`lower(${employment.employeeCode})`,codes),workforceEmploymentSetPredicate({tenantId:sql`${employment.tenantId}`,companyId:sql`${employment.companyId}`,voidedAt:sql`${employment.voidedAt}`,importPendingAttemptId:sql`${employment.importPendingAttemptId}`},'view')))
+  .orderBy(asc(employment.employeeCode),asc(employment.id)).limit(21);
+ const companyLabel=new Map(companies.map(c=>[c.value,c.label]));
+ return rows.map(row=>({value:row.value,label:(row.label??'')+' · '+row.name,codes:row.label?[row.label]:[],aliases:[row.name,...(companyLabel.has(row.companyId)?[companyLabel.get(row.companyId)+' · '+(row.label??'')+' · '+row.name]:[])].filter(Boolean),companyId:row.companyId,isTestRecord:row.isTestRecord,eligible:false}));
+}
 /** The company-independent part of a catalogue: types, companies, grades, the manager list and profile options.
  * Board 0fa3eb53 — the template passes `managers:false`: its Reference no longer lists superiors person by person,
  * so it does not read them (the check still reads and validates them exactly as before). */
@@ -323,7 +334,16 @@ async function inputTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,empl
   const field=key as MovementFormField;if(field==='kind'||field==='effectiveDate'||raw==null)continue;
   if(field==='businessUnitId'&&(managed||tags.status!=='legacy'))continue;
   if(field==='companyId')input.companyId=targetCompanyId;
-  else if(field==='departmentId'||field==='positionId'||field==='businessUnitId'||field==='locationId'||field==='gradeId'||field==='managerEmploymentId')input[field]=lookup(raw,(catalog.fields[field]??[]).map(option=>({...option,aliases:[...(option.aliases??[]),...(source.companies.find(c=>c.value===targetCompanyId)?[option.label,...option.codes??[],...option.aliases??[]].map(alias=>source.companies.find(c=>c.value===targetCompanyId)!.label+' · '+alias):[])]})),field);
+  else if(field==='departmentId'||field==='positionId'||field==='businessUnitId'||field==='locationId'||field==='gradeId'||field==='managerEmploymentId'){
+   const options=(catalog.fields[field]??[]).map(option=>({...option,aliases:[...(option.aliases??[]),...(source.companies.find(c=>c.value===targetCompanyId)?[option.label,...option.codes??[],...option.aliases??[]].map(alias=>source.companies.find(c=>c.value===targetCompanyId)!.label+' · '+alias):[])]}));
+   try{input[field]=lookup(raw,options,field);}
+   catch(error){
+    // Board 0eb763ed — a historical row may name the superior who applied then and has since left: look them up by
+    // Employee ID among the former employees the importer may view (the rule then checks they were employed on the date).
+    if(field!=='managerEmploymentId'||!(error instanceof Error)||error.message!=='unknown_reference:managerEmploymentId')throw error;
+    input[field]=lookup(raw,await formerSuperiorOptionsTx(tx,ctx,raw,source.companies),field);
+   }
+  }
   else if(field==='endDate'||field==='resignationDate'||field==='tenderResignationDate'||field==='resignationEffectiveDate'||field==='contractEndDate'||field==='internshipEndDate'||field==='confirmationDate')input[field]=movementImportDate(raw)!;
   else if(field==='basicSalary'||field==='terminationNoticeDays'){
    if(!/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(raw)||!Number.isFinite(Number(raw)))throw new Error('invalid_number:'+field);
@@ -687,8 +707,24 @@ async function applyRowTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,i
  const changedFields=Object.entries(before).filter(([key,value])=>afterValues[key]!==value).map(([key])=>key);
  const extra=Object.fromEntries(Object.entries(input).filter(([key])=>!['employmentId','kind','effectiveDate','typeCode'].includes(key)&&!(key in after)).map(([key,value])=>[key,value==null?null:String(value)]));
  const organisation=await organisationWarningsTx(tx,ctx,{companyId:resolved.companyId||before.companyId,asOf:resolved.effectiveDate,businessUnit:record.cells.businessUnitId??record.ignoredOrganisation?.businessUnit,parentCompany:record.ignoredOrganisation?.parentCompany},reads);
- const view:MovementImportRow={...rowView(record),...(closedPayrollPeriods.length?{closedPayrollPeriods}:{}),...(payrollEffect?{payrollEffect:recordOnly?{from:payrollEffect.from}:payrollEffect}:{}),...(record.sourceRows?{sourceRows:record.sourceRows}:{}),...(record.companyCode!==undefined?{companyCode:record.companyCode}:{}),eventType:input.kind,effectiveDate:input.effectiveDate,status:'valid',errors:[],warnings:[...(recordOnly?[MOVEMENT_RECORD_ONLY_WARNING]:[]),...adapted.warnings,...organisation.warnings],baselineDate:adapted.baselineDate,before:readable(before,catalogBefore),proposed:{...readable(after,catalogAfter),...extra},scheduled,payrollFlaggedPeriods:'payrollFlaggedPeriods' in result&&Array.isArray(result.payrollFlaggedPeriods)?result.payrollFlaggedPeriods:[]};
+ // Board 0eb763ed — the Direct Superior in force on the row's date once the row is applied: the file's value from this
+ // row, or the superior kept with its own date (a blank cell, or a same-date Employment-tab change kept as its own record).
+ const superior=!scheduled||rehearsal?await importSuperiorOnDateTx(tx,ctx,id,input.effectiveDate,changedFields.includes('managerEmploymentId')||(input.managerEmploymentId!==undefined&&behaviour==='reportingLineChange')):undefined;
+ const view:MovementImportRow={...rowView(record),...(superior?{superior}:{}),...(closedPayrollPeriods.length?{closedPayrollPeriods}:{}),...(payrollEffect?{payrollEffect:recordOnly?{from:payrollEffect.from}:payrollEffect}:{}),...(record.sourceRows?{sourceRows:record.sourceRows}:{}),...(record.companyCode!==undefined?{companyCode:record.companyCode}:{}),eventType:input.kind,effectiveDate:input.effectiveDate,status:'valid',errors:[],warnings:[...(recordOnly?[MOVEMENT_RECORD_ONLY_WARNING]:[]),...adapted.warnings,...organisation.warnings],baselineDate:adapted.baselineDate,before:readable(before,catalogBefore),proposed:{...readable(after,catalogAfter),...extra},scheduled,payrollFlaggedPeriods:'payrollFlaggedPeriods' in result&&Array.isArray(result.payrollFlaggedPeriods)?result.payrollFlaggedPeriods:[]};
  return {view,input,changedFields,references:adapted.references,rawAfter:afterValues,organisationWarnings:organisation.warnings};
+}
+/** Board 0eb763ed — the administrative line in force on `date` for the employee, with the superior's Employee ID and name
+ * when the importer may view them (otherwise no name: nothing outside the importer's access is shown). One bounded read. */
+async function importSuperiorOnDateTx(tx:Tx,ctx:SessionContext,employmentId:string,date:string,fromRow:boolean):Promise<NonNullable<MovementImportRow['superior']>>{
+ const permitted=workforceEmploymentSetPredicate({tenantId:sql`m.tenant_id`,companyId:sql`m.company_id`,voidedAt:sql`m.voided_at`,importPendingAttemptId:sql`m.import_pending_attempt_id`},'view');
+ const [line]=await tx.execute<{since:string;name:string|null}>(sql`
+  select l.valid_from::text as since,
+   case when ${permitted} then concat_ws(' · ',nullif(m.employee_code,''),p.full_name) end as name
+  from reporting_line l join employment m on m.id=l.manager_employment_id and m.tenant_id=l.tenant_id join person p on p.id=m.person_id and p.tenant_id=m.tenant_id
+  where l.tenant_id=${ctx.tenantId}::uuid and l.subordinate_employment_id=${employmentId}::uuid and l.line_type='administrative' and l.superseded_at is null
+   and l.valid_from<=${date}::date and (l.valid_to is null or l.valid_to>${date}::date) and (l.valid_to is null or l.valid_to>l.valid_from)
+  order by l.valid_from desc limit 1`);
+ return line?{name:line.name,since:line.since,fromRow:fromRow&&line.since===date}:{name:null,since:null,fromRow:false};
 }
 /** Board 154511c4 — one history row: the Before values fill the period before its date (core/movement-history.ts). */
 async function applyHistoryRowTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,id:string,reads?:MovementChunkReads):Promise<RehearsedRow>{

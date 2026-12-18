@@ -57,6 +57,10 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
   if(effect.paymentMethod!==undefined)parts.push(t('payrollEffectPaymentMethod',{method:paymentMethodLabel(effect.paymentMethod),date}));
   return parts.length?parts.join('; '):t('payrollEffectNone');
  };
+ // Board 0eb763ed — the Direct Superior in force on the row's date: the file's value, or the one kept with its own date.
+ const superiorText=(superior:NonNullable<MovementImportRow['superior']>)=>!superior.since?t('superiorOnDateNone')
+  :superior.fromRow?t('superiorOnDateFromRow',{name:superior.name??t('superiorOnDateHidden')})
+  :t('superiorOnDateKept',{name:superior.name??t('superiorOnDateHidden'),date:movementIssueDate(superior.since)});
  const reachesPayroll=(row:MovementImportRow)=>!!row.payrollEffect&&!('historyOnly' in row.payrollEffect)&&(row.payrollEffect.basicSalary!==undefined||row.payrollEffect.paymentMethod!==undefined);
  const reset=()=>{revision.current++;setPreview(null);setResult(null);setAttempt(null);setSelected([]);setAcknowledge(false);setError(null);setConfirming(false);setTyped('');setClosedAck(false);};
  useEffect(()=>()=>{revision.current++;},[]);
@@ -181,6 +185,7 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
      {row.errors.length>0&&<p className="text-xs text-destructive">{issueText(row.errors)}</p>}
      {!!row.closedPayrollPeriods?.length&&<p className="text-xs text-amber-700 dark:text-amber-400">{t('sheet.closedPayrollRow',{periods:row.closedPayrollPeriods.join(', ')})}</p>}
      {!!row.warnings?.length&&<p className="text-xs text-amber-700 dark:text-amber-400">{issueText(row.warnings)}</p>}
+     {row.superior&&<p className="text-xs" data-testid="movement-superior-on-date">{superiorText(row.superior)}</p>}
      {row.payrollEffect&&<p className="text-xs" data-testid="movement-payroll-effect"><span className="font-medium">{t('payrollEffect')}:</span> {payrollEffectText(row.payrollEffect)}</p>}
      {row.proposed&&<><div className="grid grid-cols-3 text-xs font-medium"><span>{t('field')}</span><span>{t('current')}</span><span>{t('proposed')}</span></div>{compare(row)}</>}</li>)}</ul>
     {result&&employee.employmentId&&<div className="flex flex-wrap gap-3"><Link className="text-sm underline" href={movementPageHref(employee.employmentId,'history')}>{t('viewHistory')}</Link>

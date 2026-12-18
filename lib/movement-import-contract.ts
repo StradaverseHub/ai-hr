@@ -40,7 +40,11 @@ export type MovementImportRow={row:number;employeeCode:string;eventType:string;e
  /** Board 154511c4 — recorded as history: the period [from, to] is rewritten with the Before values. */
  history?:{from:string;to:string};
  /** Board 0fa3eb53 — the check's Payroll effect column (core/movement.ts movementPayrollEffect). */
- payrollEffect?:MovementImportPayrollEffect};
+ payrollEffect?:MovementImportPayrollEffect;
+ /** Board 0eb763ed — the Direct Superior in force on the row's date once applied. `fromRow`: this row set it; otherwise
+  *  it is kept with its own record since `since`. `name` is null when there is none or it is outside the importer's access
+  *  (`since` null: no Direct Superior on that date). */
+ superior?:{name:string|null;since:string|null;fromRow:boolean}};
 /** Board 0fa3eb53 — what a checked movement hands to payroll. `historyOnly`: a Record history row, whose pay is kept as
  * evidence and never reaches live payroll. Otherwise the Basic Salary record and/or Payment Method that apply from
  * `from`; neither present means no payroll effect. */
