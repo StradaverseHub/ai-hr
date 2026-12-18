@@ -14,7 +14,7 @@ import {AccessPermissionError,type AccessCapability,type CapabilityGrant,type Co
 export const ROLE_ACTIONS=['view','add','edit','delete'] as const;
 export type RoleAction=(typeof ROLE_ACTIONS)[number];
 export type RoleMatrixCell={capabilityId:string;actions:readonly RoleAction[];requires:readonly string[]};
-export type RoleMatrixRow={key:string;module:'securityCenter'|'people'|'lifecycle';cells:readonly RoleMatrixCell[]};
+export type RoleMatrixRow={key:string;module:'securityCenter'|'people'|'lifecycle'|'supportTickets';cells:readonly RoleMatrixCell[]};
 
 export const ROLE_PERMISSION_MATRIX:readonly RoleMatrixRow[]=[
  {key:'securityPermissions',module:'securityCenter',cells:[{capabilityId:'access.configure',actions:['view','add','edit','delete'],requires:[]}]},
@@ -25,6 +25,9 @@ export const ROLE_PERMISSION_MATRIX:readonly RoleMatrixRow[]=[
  {key:'movementHistory',module:'people',cells:[{capabilityId:'workforce.movement.delete',actions:['delete'],requires:['workforce.maintain','workforce.view']}]},
  {key:'profileReview',module:'people',cells:[{capabilityId:'profile.review',actions:['edit'],requires:[]}]},
  {key:'probation',module:'lifecycle',cells:[{capabilityId:'probation.module',actions:['view','add','edit','delete'],requires:[]}]},
+ // Board 132ddc4b: one permission opens the Support Desk and every desk command (read, reply, assign, resolve, close),
+ // per company scope. Delete stays unavailable: no one deletes a ticket.
+ {key:'supportTickets',module:'supportTickets',cells:[{capabilityId:'support.ticket.answer',actions:['view','add','edit'],requires:[]}]},
 ];
 
 /** The protected recovery authority is never a matrix cell; its holders come from the real role owner. */

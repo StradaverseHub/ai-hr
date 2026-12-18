@@ -90,6 +90,7 @@ export function Sidebar({
   feedbackAccess,
   privateCaseHandler,
   referralPortal,
+  supportDeskAccess,
   canConfigurePeopleGeneral = false,
   defaultCollapsed,
   viewerName = null,
@@ -196,7 +197,7 @@ export function Sidebar({
     rewardDestinations, canAdministerOnehr, canAdministerRecruitment, performanceAdminHref, probationAccess,
     contractStaffAccess, offboardingPostingsAccess, onboardingAccess, onboardingV9Access, onboardingV9Navigation,
     onboardingMaster, onboardingRequisitionsAccess, enabledModules, assistantAccess,
-    feedbackAccess, privateCaseHandler, referralPortal,
+    feedbackAccess, privateCaseHandler, referralPortal, supportDeskAccess,
   });
   const navigation = placeNavigation(destinations);
   const availableWorkspaces = (['ops','strata'] as const).filter(workspace =>

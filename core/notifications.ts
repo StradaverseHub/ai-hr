@@ -507,17 +507,17 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
       const rows=await tx.execute<{id:string}>(sql`select r as id from app.bulk_job_notice_recipients(${ev.id}::uuid) r`);
       return [...new Set(rows.map(row=>row.id))];
     },
-  // Board 773bab8f — the Support Desk of the ticket's company: every current HR administrator over it (a group-wide grant,
-  // a grant on the company or on a parent company), as one current employment each; never the writer themselves.
-  // The company comes from the event the ticket command wrote in the same transaction. Bounded.
+  // Board 773bab8f / 132ddc4b — the Support Desk of the ticket's company: everyone who holds "Answer support tickets" for
+  // it (app.support_ticket_desk_recipients, migration 10150: by default its HR administrators and System administrators;
+  // each customer may give or take it per role), as one current employment each; never the writer themselves. Keyed by
+  // the desk notice event the ticket command wrote, so it answers in the command's transaction and in the sweep alike.
+  // Bounded.
   supportDesk:async(tx,ev,payload)=>{
+      if(!ev.id)return [];
       const companyId=typeof payload?.companyId==='string'&&/^[0-9a-f-]{36}$/i.test(payload.companyId)?payload.companyId:null;
-      if(!companyId)return [];
       const rows=await tx.execute<{id:string}>(sql`select distinct on (u.id) e.id
-        from role_assignment r join app_user u on u.id=r.app_user_id and u.tenant_id=r.tenant_id
+        from app.support_ticket_desk_recipients(${ev.id}::uuid) a(user_id) join app_user u on u.id=a.user_id
         join employment e on e.person_id=u.person_id and e.tenant_id=u.tenant_id and e.terminated_on is null
-        where r.role in ('hr_admin','super_admin') and u.archived_at is null and not app.login_blocked(u.id)
-          and (r.company_id is null or r.company_id=${companyId}::uuid or app.is_company_descendant(${companyId}::uuid,r.company_id))
         order by u.id,(e.company_id=${companyId}::uuid) desc,e.hired_on,e.id limit 200`);
       return [...new Set(rows.map(row=>row.id))].filter(id=>id!==ev.subjectEmploymentId);
     },

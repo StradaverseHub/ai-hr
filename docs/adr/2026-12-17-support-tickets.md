@@ -30,6 +30,26 @@ Three owner decisions of 17 December 2026 shape it:
    derived from the guards repository-wide (`lib/permissions.ts` `canReach`), so neither is a separately grantable
    key in stage 1; making answer authority grantable per role needs the read rules below to read that grant too, and
    is left for a later decision rather than built half-way.
+
+   **Amended 18 December 2026 (board 132ddc4b, migration `10150_support_ticket_answer_access`, journal index 13550).**
+   Answering is now the grantable company-scoped permission `support.ticket.answer` ("Answer support tickets"), a
+   tickable cell (View, Add, Edit; Delete unavailable) in Roles and User Groups like any other capability. Day one
+   changes nothing: 10150 grants it to every active System administrator and HR administrator group, and
+   `app.access_install_defaults` gives it to a new customer's HR administrators; the grant moves no configuration
+   revision and writes no event (as 5773 did for movement deletion), and every later change through the editor is
+   audited by the existing `access-configuration.changed` history. One reader owns the answer:
+   `app.support_desk_company_ids()` (the companies the signed-in person answers for, one InitPlan per statement;
+   set-based, equal company by company to `app.access_allowed_for_tenant`; before a customer's Access configuration
+   is installed it keeps the stage 1 rule, an HR or super administrator role covering the company). The desk branches
+   of the 10130 read rules call it in place of `app.admin_company_ids()`; the writer's branches are unchanged. The
+   desk pages use `scopedSession` and send home anyone with no desk company; the desk commands check the ticket's
+   company against the same function inside their own transaction (the session's role no longer decides); the menu
+   row follows the shell fact `supportDeskAccess` from the same function. The Assign to list and the desk notices'
+   recipients come from `app.support_ticket_answerers(tenant, company)` (owner only), read through
+   `app.support_ticket_answerer_ids(ticket)` (a caller who answers that ticket) and
+   `app.support_ticket_desk_recipients(event)` (keyed by the ticket's desk notice event, as
+   `app.bulk_job_notice_recipients`), bounded to 500. Function Access lists the desk under `scopedSession` with a
+   scope note. Ticket writers are not affected.
 2. **Rows and visibility (migration 10130, row security on, application role).**
    - `support_ticket`: the writer reads their own tickets and drafts; the desk reads the *submitted* tickets of the
      companies it administers. A draft is its writer's alone.
@@ -96,8 +116,10 @@ Three owner decisions of 17 December 2026 shape it:
   operators cannot read tickets by design.
 - Email delivery of ticket notices is not wired in stage 1 (in-app notices only). Adding an email category is a
   registry change plus the category's consent defaults, and is left for the owner to schedule.
-- Answer authority follows the HR administrator role and company scope. If customers ask to give answering to a
-  non-administrator role, the read rules and the page guard change together.
+- Answer authority follows the "Answer support tickets" permission and its company scope (amended 18 December
+  2026, board 132ddc4b). A customer can give it to any role, or take it from HR administrators; the System
+  administrator role keeps every capability, so a group administrator always answers. A person who holds the
+  permission for a company sees every submitted ticket of it, internal notes included.
 
 ## Evidence
 
@@ -105,4 +127,8 @@ Three owner decisions of 17 December 2026 shape it:
 internal notes; numbering race; status machine; confirm and reopen; auto-close; append-only; immutable original;
 attachment admission in the database), `test/support-tickets-files.test.ts` (content sniffing and download headers),
 `test/support-tickets-10130-policy-timing.test.ts` (the read rules at 71-company scale), the read-budget tests and
-the rendered journeys in `test/support-tickets-journeys.dom.test.tsx`.
+the rendered journeys in `test/support-tickets-journeys.dom.test.tsx`. Board 132ddc4b adds
+`test/support-tickets-answer-access-db.test.ts` (grant and removal per role and company, a custom role for one
+company, the set reader against the canonical decision, the Assign to list, desk notices, tenants, writers, and the
+uninstalled-configuration fallback) and `test/support-tickets-10150-policy-timing.test.ts` (the rewritten rules at
+71-company scale, a custom-role reader and a removed grant).

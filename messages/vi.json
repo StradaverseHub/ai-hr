@@ -14025,7 +14025,8 @@
         "duplicateLogins": "Chỉ quản trị viên cấp tập đoàn. Gộp chỉ gộp tài khoản đăng nhập; Hồ sơ nhân sự và dữ liệu nhân sự không thay đổi.",
         "loginActivation": "Chỉ quản trị viên cấp tập đoàn, cho người chưa có tài khoản đăng nhập.",
         "organisationNames": "Quản trị viên có thể xem các tên này. Chỉ quản trị viên toàn tập đoàn mới có thể thay đổi, vì tên hiển thị trên màn hình của mọi [[legalEntity.oneLower]].",
-        "supportTickets": "Mọi tài khoản đã đăng nhập đều có thể gửi phiếu và chỉ thấy phiếu cùng bản nháp của chính mình. Việc trả lời phiếu là cột Bộ phận hỗ trợ: quản trị viên HR, cho các [[legalEntity.otherLower]] họ quản lý."
+        "supportTickets": "Mọi tài khoản đã đăng nhập đều có thể gửi phiếu và chỉ thấy phiếu cùng bản nháp của chính mình. Bộ phận hỗ trợ dành cho người có vai trò mang quyền Trả lời phiếu hỗ trợ (Vai trò và Nhóm người dùng), cho các [[legalEntity.otherLower]] mà quyền đó bao phủ; mặc định là quản trị viên HR và Quản trị viên hệ thống.",
+        "supportDesk": "Cần quyền Trả lời phiếu hỗ trợ (Vai trò và Nhóm người dùng), mặc định được cấp cho quản trị viên HR và Quản trị viên hệ thống. Chỉ hiển thị phiếu của các [[legalEntity.otherLower]] mà quyền đó bao phủ."
       },
       "scopedTo": "Phạm vi đến {company} và các [[legalEntity.otherLower]] con của nó",
       "screen": {
@@ -34535,14 +34536,16 @@
       "modules": {
         "securityCenter": "Trung tâm bảo mật",
         "people": "Nhân sự",
-        "lifecycle": "Vòng đời nhân viên"
+        "lifecycle": "Vòng đời nhân viên",
+        "supportTickets": "Phiếu hỗ trợ"
       },
       "rows": {
         "securityPermissions": "Bảo mật & Quyền",
         "employeeRecords": "Quản lý nhân sự (hồ sơ nhân viên)",
         "movementHistory": "Lịch sử biến động",
         "profileReview": "Duyệt yêu cầu thay đổi của nhân viên",
-        "probation": "Thử việc"
+        "probation": "Thử việc",
+        "supportTickets": "Bộ phận hỗ trợ (trả lời phiếu)"
       },
       "help": {
         "intro": "Chỉ những thao tác hệ thống đã thực thi mới có thể chọn. Phạm vi [[legalEntity.oneLower]] áp dụng cho quyền cấp [[legalEntity.oneLower]].",
@@ -34550,7 +34553,8 @@
         "employeeRecords": "Xem và duy trì hồ sơ nhân viên trong các [[legalEntity.otherLower]] đã chọn.",
         "movementHistory": "Xóa các sự kiện biến động đã ghi. Cần quyền Sửa hồ sơ nhân viên.",
         "profileReview": "Quyết định các yêu cầu thay đổi hồ sơ đủ điều kiện.",
-        "probation": "Cấu hình Thử việc cho mọi [[legalEntity.otherLower]] được hưởng. Toàn khách hàng."
+        "probation": "Cấu hình Thử việc cho mọi [[legalEntity.otherLower]] được hưởng. Toàn khách hàng.",
+        "supportTickets": "Đọc, trả lời, phân công và đóng phiếu hỗ trợ của các [[legalEntity.otherLower]] đã chọn trên Bộ phận hỗ trợ. Quản trị viên HR và Quản trị viên hệ thống có quyền này theo mặc định."
       }
     },
     "members": {
@@ -34643,7 +34647,8 @@
       "workforceMaintain": "Duy trì hồ sơ nhân viên",
       "movementDelete": "Xóa sự kiện thay đổi việc làm",
       "probationModule": "Quản lý Thử việc cho mọi [[legalEntity.otherLower]]",
-      "profileReview": "Xét duyệt thay đổi hồ sơ đủ điều kiện"
+      "profileReview": "Xét duyệt thay đổi hồ sơ đủ điều kiện",
+      "supportTicketAnswer": "Trả lời phiếu hỗ trợ cho các [[legalEntity.otherLower]] đã chọn"
     },
     "workforceReadOnly": "Bạn có thể xem hồ sơ nhân viên này. Quyền nhân sự hiện tại của bạn không cho phép thay đổi.",
     "workforceCommandHint": "Bạn có thể đổi mã nhân viên. Các thông tin khác trên trang này chỉ được xem.",

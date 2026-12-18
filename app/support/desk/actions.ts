@@ -1,13 +1,15 @@
 'use server';
 /**
- * Board 773bab8f — Support Tickets, the desk's saves. The desk is the customer's own HR administrators (owner decision
- * 17 Dec 2026): scopedAdmin admits administrators only, and its role-covered companies are the desk's scope. The owner
- * (packs/support-tickets/service) re-checks the ticket against that scope, and the database's read rules (migration
- * 10130, app.admin_company_ids) decide again on every statement. Each save keeps the app frame (ADR 0181 decision 4).
+ * Board 773bab8f — Support Tickets, the desk's saves. The desk is whoever holds "Answer support tickets" for the
+ * ticket's company (board 132ddc4b; by default the customer's HR administrators and System administrators). No role in
+ * the session decides it: the owner (packs/support-tickets/service) checks the ticket's company against
+ * app.support_desk_company_ids() in the command's own transaction, and the read rules (migration 10150) decide again on
+ * every statement. Each save keeps the app frame (ADR 0181 decision 4).
  */
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { scopedAdmin } from '@/lib/scope';
+import { getBrowserCommandSession } from '@/lib/session';
+import type { SessionContext } from '@/db/client';
 import { requestsClientNavigation, type ActionNavigation } from '@/lib/action-navigation';
 import { ModuleNotEnabledError } from '@/core/entitlements';
 import {
@@ -34,12 +36,13 @@ async function refusal(error: unknown): Promise<string> {
 }
 
 /** One desk save, with the ticket's address and the toast on success. */
-async function deskSave(data: FormData, toastKey: string, save: (ctx: Awaited<ReturnType<typeof scopedAdmin>>['s'], companies: string[], ticketId: string) => Promise<unknown>) {
+async function deskSave(data: FormData, toastKey: string, save: (ctx: SessionContext, companies: null, ticketId: string) => Promise<unknown>) {
   const t = await getTranslations('supportTickets');
   const ticketId = text(data, 'ticketId');
-  const { s, allowedCompanyIds } = await scopedAdmin();
+  const s = await getBrowserCommandSession();
   try {
-    await save(s, allowedCompanyIds ?? [], ticketId);
+    // null: every company this person answers for; the owner checks the ticket's company against it.
+    await save(s, null, ticketId);
     return go(data, ticketHref(ticketId, { toast: t(toastKey) }));
   } catch (error) {
     return go(data, ticketHref(ticketId, { error: await refusal(error) }));

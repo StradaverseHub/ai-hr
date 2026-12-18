@@ -14025,7 +14025,8 @@
         "duplicateLogins": "Pentadbir seluruh kumpulan sahaja. Penggabungan hanya menggabungkan akaun log masuk; Profil Kakitangan dan rekod HR tidak berubah.",
         "loginActivation": "Pentadbir seluruh kumpulan sahaja, untuk orang yang belum mempunyai log masuk.",
         "organisationNames": "Pentadbir boleh melihat nama ini. Hanya pentadbir seluruh kumpulan boleh mengubahnya, kerana nama dipaparkan pada skrin setiap [[legalEntity.oneLower]].",
-        "supportTickets": "Setiap akaun yang log masuk boleh menghantar tiket dan hanya melihat tiket serta drafnya sendiri. Menjawab tiket ialah lajur Meja Sokongan: pentadbir HR, bagi [[legalEntity.otherLower]] yang mereka tadbir."
+        "supportTickets": "Setiap akaun yang log masuk boleh menghantar tiket dan hanya melihat tiket serta drafnya sendiri. Meja Sokongan adalah untuk mereka yang peranannya mempunyai Jawab tiket sokongan (Peranan dan Kumpulan Pengguna), bagi [[legalEntity.otherLower]] yang diliputinya; secara lalai pentadbir HR dan Pentadbir Sistem.",
+        "supportDesk": "Memerlukan Jawab tiket sokongan (Peranan dan Kumpulan Pengguna), yang diberikan secara lalai kepada pentadbir HR dan Pentadbir Sistem. Hanya menunjukkan tiket [[legalEntity.otherLower]] yang diliputi oleh kebenaran itu."
       },
       "scopedTo": "Diskopkan kepada {company} dan anak [[legalEntity.otherLower]]nya",
       "screen": {
@@ -34535,14 +34536,16 @@
       "modules": {
         "securityCenter": "Pusat Keselamatan",
         "people": "Kakitangan",
-        "lifecycle": "Kitaran Hayat Pekerja"
+        "lifecycle": "Kitaran Hayat Pekerja",
+        "supportTickets": "Tiket Sokongan"
       },
       "rows": {
         "securityPermissions": "Keselamatan & Kebenaran",
         "employeeRecords": "Pengurusan Personel (rekod pekerja)",
         "movementHistory": "Sejarah pergerakan",
         "profileReview": "Semakan Permintaan Perubahan Pekerja",
-        "probation": "Percubaan"
+        "probation": "Percubaan",
+        "supportTickets": "Meja Sokongan (jawab tiket)"
       },
       "help": {
         "intro": "Hanya tindakan yang dikuatkuasakan oleh sistem boleh ditandakan. Skop [[legalEntity.oneLower]] digunakan pada kebenaran peringkat [[legalEntity.oneLower]].",
@@ -34550,7 +34553,8 @@
         "employeeRecords": "Lihat dan selenggara rekod pekerja dalam [[legalEntity.otherLower]] yang dipilih.",
         "movementHistory": "Padam peristiwa pergerakan yang direkodkan. Memerlukan Edit pada rekod pekerja.",
         "profileReview": "Putuskan permintaan perubahan profil yang layak.",
-        "probation": "Tetapkan Percubaan untuk semua [[legalEntity.otherLower]] yang layak. Seluruh pelanggan."
+        "probation": "Tetapkan Percubaan untuk semua [[legalEntity.otherLower]] yang layak. Seluruh pelanggan.",
+        "supportTickets": "Baca, balas, tugaskan dan tutup tiket sokongan [[legalEntity.otherLower]] yang dipilih di Meja Sokongan. Pentadbir HR dan Pentadbir Sistem mempunyainya secara lalai."
       }
     },
     "members": {
@@ -34643,7 +34647,8 @@
       "workforceMaintain": "Selenggara rekod pekerja",
       "movementDelete": "Padam peristiwa pergerakan pekerjaan",
       "probationModule": "Urus Percubaan untuk semua [[legalEntity.otherLower]]",
-      "profileReview": "Semak perubahan profil yang layak"
+      "profileReview": "Semak perubahan profil yang layak",
+      "supportTicketAnswer": "Jawab tiket sokongan bagi [[legalEntity.otherLower]] yang dipilih"
     },
     "workforceReadOnly": "Anda boleh melihat rekod pekerja ini. Kebenaran Tenaga Kerja semasa anda tidak membenarkan perubahan.",
     "workforceCommandHint": "Anda boleh menukar ID Pekerja. Maklumat lain pada halaman ini hanya boleh dilihat.",

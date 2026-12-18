@@ -1755,7 +1755,9 @@ export const SCREENS: readonly ScreenEntry[] = [
   // Board 773bab8f — Support Tickets (module switch only). Every role submits and follows its own tickets; the desk is the
   // customer's own HR administrators, for the companies they administer ("Answer support tickets"). No operator desk.
   { screenKey: 'supportTickets', href: '/support/tickets', labelKey: 'nav.myTickets', guard: 'scopedSession', routes: ['/support/tickets', '/support/tickets/new', '/support/tickets/[id]'], hasScopeNote: true },
-  { screenKey: 'supportDesk', href: '/support/desk', labelKey: 'admin.users.screen.supportDesk', guard: 'scopedAdmin', routes: ['/support/desk', '/support/desk/[id]'] },
+  // Board 132ddc4b: the desk follows "Answer support tickets" (support.ticket.answer, company scope), not a role name;
+  // the pages read app.support_desk_company_ids and every desk command checks it again.
+  { screenKey: 'supportDesk', href: '/support/desk', labelKey: 'admin.users.screen.supportDesk', guard: 'scopedSession', routes: ['/support/desk', '/support/desk/[id]'], conditionalAccess: true, hasScopeNote: true },
   // Reports hub + custom report builder (c440b365). scopedAdmin — every report surface is admin-gated.
   { screenKey: 'reports', href: '/reports', labelKey: 'nav.reports', guard: 'scopedAdmin', routes: ['/reports', '/reports/builder/[id]', '/reports/payroll-comparison/[id]'] },
 ] as const;
