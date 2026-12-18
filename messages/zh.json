@@ -4378,7 +4378,8 @@
       "cancellationAdminOnly": "只有人力资源管理员才能代员工取消休假。",
       "cancellationAdminOwnLeave": "您无法在此取消自己的休假。请在\"我的休假\"中申请取消。",
       "cancellationAlreadyFinal": "此休假已被拒绝或已取消，无需取消。",
-      "cancellationAlreadyApproved": "此休假已获批准。请使用“取消日期”申请取消。"
+      "cancellationAlreadyApproved": "此休假已获批准。请使用“取消日期”申请取消。",
+      "leaveTypeApplicationTooShort": "{typeName} 每次申请至少需要 {minDays} 天；本申请计为 {days} 天。请申请更多天数。"
     },
     "documentLabel": "证明文件",
     "documentHint": "某些请假类型需要（例如医疗证明）。允许的文件类型和大小限制取决于所选的请假类型。",
@@ -13676,7 +13677,18 @@
         "partial": "{count} 名员工无法处理，保持不变：{reason} 请再次运行以完成。",
         "alreadyRunning": "另一位管理员正在运行此操作。请在其完成后重试。",
         "failedNothingChanged": "运行已停止：{reason} 未做任何更改。"
-      }
+      },
+      "workspaceSearchLabel": "搜索休假类型",
+      "workspaceSearchPlaceholder": "按名称或代码搜索",
+      "workspaceSearchNoMatch": "没有与搜索匹配的休假类型。",
+      "workspaceUnsavedDot": "有未保存的更改",
+      "workspaceLeaveUnsavedTitle": "不保存就离开？",
+      "workspaceLeaveUnsavedDescription": "此休假类型有尚未保存的更改。现在离开，这些更改将丢失。",
+      "workspaceLeaveUnsavedLeave": "不保存并离开",
+      "workspaceLeaveUnsavedStay": "留下",
+      "bannerShowDetails": "显示详情",
+      "bannerHideDetails": "隐藏详情",
+      "followUpJobsBanner": "{count, plural, other {# 项后续重新计算正在进行}}"
     },
     "holidays": {
       "pageTitle": "公共假期",
@@ -15903,7 +15915,7 @@
       "codeRequired": "请输入代码。",
       "codeShape": "请使用 2 至 32 个大写字母、数字或下划线，并以字母开头（例如 AL 或 STUDY_LEAVE）。",
       "codeTaken": "代码 {code} 已被 {name} 使用。请选择其他代码。",
-      "basicMoreSettingsNote": "较少更改的设置（对 AI 隐藏名称、员工标签位置和员工假期视图）保留在假期类型的第一个标签页中。",
+      "basicMoreSettingsNote": "较少更改的设置“对 AI 隐藏名称”保留在假期类型的第一个标签页中。",
       "saving": "保存中…",
       "next": "下一步",
       "back": "上一步",
@@ -16010,7 +16022,7 @@
       },
       "moreSettings": {
         "title": "更多设置",
-        "hint": "此假期类型在员工休假页签中的位置、员工在假期摘要中看到的内容，以及是否向 AI 透露此类型的名称。"
+        "hint": "是否将此类型的名称告知 AI。"
       },
       "entitlementStep": {
         "schemeExplainer": "资格（“谁有资格”标签）决定员工能否休这种假。当存在多张额度表时，福利方案决定员工获得“哪一张”额度表；没有方案涵盖的员工，则获得此处指定的默认额度表。"
@@ -16026,7 +16038,61 @@
         "otherTabsHelp": "在您离开此休假类型之前，这些更改会一直保留。",
         "invalid": "未保存任何内容。请重新加载页面后重试。",
         "notFound": "此休假类型已不存在。未保存任何内容。",
-        "unexpected": "由于意外问题，无法保存。未保存任何内容。请重试。"
+        "unexpected": "由于意外问题，无法保存。未保存任何内容。请重试。",
+        "discardConfirmTitle": "放弃此步骤的更改？",
+        "discardConfirmDescription": "您在此步骤所做的更改将丢失，并重新显示已保存的设置。",
+        "discardConfirmKeep": "继续编辑"
+      },
+      "employeeAccessNote": "员工符合资格时即可查看并申请此假期类型。请在“谁符合资格”中设置。",
+      "stepUnsaved": "此步骤有未保存的更改",
+      "stepFailed": "此步骤上次保存失败",
+      "step1Rules": {
+        "limitsTitle": "申请限制",
+        "limitsHint": "此假期类型单次申请的最短和最长天数。",
+        "minDaysLabel": "每次申请最少天数",
+        "minDaysPlaceholder": "无最少天数",
+        "minDaysHelp": "以 0.5 天为单位。留空表示无最少天数。员工提交或修改申请时，按申请计算的天数进行检查。已在审批中的申请不会重新检查。",
+        "minDaysMessageHelp": "申请低于最少天数时，向员工显示此内容以代替标准提示。",
+        "minDaysEmergency": "紧急假没有最少天数：它在事件发生后申请。",
+        "halfDayWarning": "此假期类型允许半天申请，但最少天数为 {min} 天，因此所有半天申请都会被拒绝。",
+        "durationTitle": "假期天数计算",
+        "durationCalendar": "每个日历日都计算",
+        "durationWorking": "仅计算工作日",
+        "durationAlsoCount": "同时计算以下日子：",
+        "durationHelp": "示例：周五至周一的申请，周六为休息日，周日为非工作日。每个日历日都计算：4 天。仅计算工作日：2 天；勾选休息日为 3 天；再勾选非工作日为 4 天。申请期间的公共假期仅在勾选公共假期时计算。",
+        "durationLocked": "此假期类型已有申请，因此不能再更改此选项：部分取消已批准的假期时会按当前规则退还天数。如需不同规则，请新建假期类型。",
+        "durationTicksNotApplied": "已勾选部分日子类型，但此假期类型按每个日历日计算，因此这些勾选不会生效。",
+        "durationRestOffNote": "仅在轮班排班中才区分休息日和非工作日。在固定每周排班中，这两个勾选的作用相同。",
+        "carryTitle": "结转",
+        "carryNone": "不结转",
+        "carryFixed": "最多 {n} 天",
+        "carryPercent": "剩余余额的 {n}%",
+        "timingTitle": "申请时间",
+        "timingEmergency": "紧急假没有补申请期限或提前通知要求：它在事件发生后申请。",
+        "fieldsTitle": "申请字段",
+        "attachmentLabel": "附件",
+        "reasonLabel": "原因",
+        "required": "必填",
+        "optional": "选填",
+        "fieldsHelp": "附件详情（多少天后需要、文件类型和大小）在第 4 步“如何申请”中设置，并在附件为必填时适用。",
+        "movedEdit": "在第 1 步中编辑",
+        "movedNote": "在第 1 步“假期类型”中设置。",
+        "valueNotSet": "未设置",
+        "valueDays": "{n} 天"
+      },
+      "step1Layout": {
+        "basicTitle": "基本信息",
+        "visualTitle": "外观",
+        "cycleTitle": "假期周期",
+        "required": "必填",
+        "previewLabel": "员工看到的样式：",
+        "visualNote": "这些设置只改变外观，不影响假期权益或计算。",
+        "limitsSummary": "最少 {min} · 最多 {max}",
+        "timingSummary": "补申请：{back} · 提前通知：{advance}",
+        "timingSummaryEmergency": "无补申请期限或提前通知要求（紧急假）",
+        "fieldsSummary": "附件：{attachment} · 原因：{reason}",
+        "payrollSendOn": "发送至薪资模块",
+        "payrollSendOff": "不发送至薪资模块"
       }
     },
     "leaveConfigBalanceHealth": {

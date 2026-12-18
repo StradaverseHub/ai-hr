@@ -40,6 +40,7 @@ import {
   CombinedLeaveLimitExceededError,
   CombinedLeaveApplicationTooLongError,
   LeaveTypeApplicationTooLongError,
+  LeaveMinDaysPerApplicationError,
   LeaveYearApplicationLimitExceededError,
   // 2e1666ba Part 3 — the Event / Lifetime Quota's two refusals.
   EventDateRequiredError,
@@ -450,6 +451,13 @@ export async function localizeLeaveError(
   // so handing an employee the wrong one would send them to change a rule that was not refusing them. The
   // UNIT is passed through because the number alone is ambiguous: "at most 3 days, this one covers 4" reads
   // as a mistake to somebody who counted 2 working days.
+  // 0a9934e0 stage 1 — the minimum's refusal: HR's own wording verbatim when set, else the localized default.
+  if (e instanceof LeaveMinDaysPerApplicationError)
+    return e.customMessage ?? t('leaveTypeApplicationTooShort', {
+      typeName: e.leaveTypeName,
+      minDays: e.minDays,
+      days: e.requestedDays,
+    });
   if (e instanceof LeaveTypeApplicationTooLongError)
     return t('leaveTypeApplicationTooLong', {
       typeName: e.leaveTypeName,

@@ -95,7 +95,7 @@ describe('own-leave confirmation prerequisites share the caller transaction', ()
     expect(await previewLeaveDeduction(ctx, args)).toEqual(before);
   });
 
-  it('sees an uncommitted catalogue refusal and preserves the original menu after rollback', async () => {
+  it('sees an uncommitted catalogue change and preserves the original menu after rollback', async () => {
     const ctx = await entitledCtx(base);
     const employee = await hireEmployee(ctx, {
       person: { fullName: 'Fictional Catalogue Applicant', primaryEmail: 'own-leave-menu@acme.test' },
@@ -106,7 +106,8 @@ describe('own-leave confirmation prerequisites share the caller transaction', ()
       .toBe(true);
     const rollback = new Error('rollback fictional catalogue');
     await expect(withTenant(ctx, async tx => {
-      await tx.update(leaveType).set({ employeeCanApply: false }).where(eq(leaveType.id, base.annualLeaveTypeId));
+      // bcf3c0ce: eligibility alone gates the menu, so the uncommitted change is an eligibility rule.
+      await tx.update(leaveType).set({ eligibility: { minServiceMonths: 600 } }).where(eq(leaveType.id, base.annualLeaveTypeId));
       expect((await listEligibleLeaveTypesFor(ctx, employee.employmentId, undefined, tx))
         .some(row => row.id === base.annualLeaveTypeId)).toBe(false);
       throw rollback;

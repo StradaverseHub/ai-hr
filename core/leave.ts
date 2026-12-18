@@ -559,6 +559,53 @@ export class LeaveTypeApplicationTooLongError extends Error {
   }
 }
 
+// Minimum days per application (0a9934e0 stage 1, migration 10170): the application counts fewer days than this leave
+// TYPE's minimum. The counterpart of LeaveTypeApplicationTooLongError, measured on the days the application CHARGES
+// (after the type's counting rule). Carries STRUCTURED fields so the action layer re-localizes it, and HR's own wording
+// (customMessages.minDaysPerApplication) verbatim when one is set. Emergency Leave is exempt, like backdating.
+export class LeaveMinDaysPerApplicationError extends Error {
+  readonly leaveTypeName: string;
+  readonly minDays: number;
+  readonly requestedDays: number;
+  readonly customMessage?: string;
+  constructor(p: { leaveTypeName: string; minDays: number; requestedDays: number; customMessage?: string }) {
+    super(
+      p.customMessage ??
+        `Leave type "${p.leaveTypeName}" needs at least ${p.minDays} day(s) per application; this one counts ${p.requestedDays}`,
+    );
+    this.name = 'LeaveMinDaysPerApplicationError';
+    this.leaveTypeName = p.leaveTypeName;
+    this.minDays = p.minDays;
+    this.requestedDays = p.requestedDays;
+    this.customMessage = p.customMessage;
+  }
+}
+
+/** 0a9934e0 stage 1 — the pure minimum check shared by submission and edit. NULL ⇒ no minimum; Emergency Leave is
+ *  exempt. Throws LeaveMinDaysPerApplicationError when the counted days fall short. */
+export function assertMinDaysPerApplication(
+  lt: {
+    name: string;
+    role?: string | null;
+    code?: string | null;
+    minDaysPerApplication?: string | number | null;
+    customMessages?: Record<string, string> | null;
+  },
+  days: number,
+): void {
+  if (lt.minDaysPerApplication == null || leaveTypeIs(lt, 'emergency')) return;
+  const min = Number(lt.minDaysPerApplication);
+  if (!Number.isFinite(min) || min <= 0) return;
+  if (days < min) {
+    throw new LeaveMinDaysPerApplicationError({
+      leaveTypeName: lt.name,
+      minDays: min,
+      requestedDays: days,
+      customMessage: lt.customMessages?.minDaysPerApplication || undefined,
+    });
+  }
+}
+
 // Application Limits (feedback c6ffa725, migration 0335): this leave TYPE sets a maximum number of days an
 // employee may apply for within one leave year, and this application would push them past it.
 //
@@ -1161,6 +1208,9 @@ export class LeaveIneligibleError extends Error {
 // holds even if the UI is bypassed. HR admins (isAdmin) bypass it via the existing override path (like
 // backdating / min-advance), so HR can still book this leave on an employee's behalf. Carries the (localized)
 // leave-type name so the action layer can re-localize via getTranslations('leave.errors') before redirecting.
+// bcf3c0ce: requestLeave no longer throws it (the switch left the screen; eligibility alone decides). The class
+// stays because the assistant tool contract (packs/leave/tools.ts `apply_not_allowed`) and the action-layer
+// localizer still name it; removing that refusal code is a separate contract change.
 export class LeaveApplyNotAllowedError extends Error {
   readonly typeName?: string;
   constructor(typeName?: string) {
@@ -3412,9 +3462,6 @@ const leaveTypeRequestColumns = {
   // Custom validation messages (custom-messages migration): the admin-authored override map, keyed by
   // rule config field. Passed through the typed error so the localizer shows it verbatim.
   customMessages: leaveType.customMessages,
-  // Leave Type Employee Visibility (7b11f1c1): the can-apply switch. false ⇒ an ordinary employee may
-  // not apply for this type (rejected below); NULL ⇒ can apply (today's behaviour). isAdmin bypasses.
-  employeeCanApply: leaveType.employeeCanApply,
   // Duplicate Leave Application Restriction (d5e51c34): the same-date double-booking policy, enforced
   // below AFTER the AM/PM slot-clash guard. null ⇒ 'allow' (no extra check).
   duplicateApplicationPolicy: leaveType.duplicateApplicationPolicy,
@@ -3423,6 +3470,8 @@ const leaveTypeRequestColumns = {
   allowNegativeBalance: leaveType.allowNegativeBalance,
   maxConsecutiveDays: leaveType.maxConsecutiveDays,
   maxConsecutiveUnit: leaveType.maxConsecutiveUnit,
+  // 0a9934e0 stage 1 — Minimum days per application (NULL ⇒ no minimum), checked once `days` is known.
+  minDaysPerApplication: leaveType.minDaysPerApplication,
   maxDaysPerLeaveYear: leaveType.maxDaysPerLeaveYear,
   maxDaysPeriod: leaveType.maxDaysPeriod,
   yearCycleOverride: leaveType.yearCycleOverride,
@@ -3707,7 +3756,7 @@ export async function requestLeave(
       throw retryWithExclusiveAccess;
     }
     if (reviewedOwnLeave && (!lt || !leaveTypeIs(lt, 'annual') || !lt.paid || lt.archivedAt !== null
-      || lt.requiresDocument || lt.balanceSourceTypeId !== null || lt.employeeCanApply === false)) {
+      || lt.requiresDocument || lt.balanceSourceTypeId !== null)) {
       throw new LeaveReviewedEffectError('unsupported');
     }
     let overrideAudit: LeaveOverrideAudit | null = null;
@@ -3773,16 +3822,9 @@ export async function requestLeave(
     // other leave type pays for it (the check returns at once unless leaveTypeIs(lt, 'marriage')).
     await assertNoPendingMarriageLeave(tx, { lt, employmentId: p.employmentId });
 
-    // Leave Type Employee Visibility (7b11f1c1) — can-apply gate. When HR has set employee_can_apply=false,
-    // an ordinary employee may not submit a request for this type ("can look but can't apply"). This is the
-    // SERVER-SIDE authority behind the apply-dropdown filter (listEligibleLeaveTypesFor), so the rule holds
-    // even if the UI is bypassed. HR admins (isAdmin) bypass it — like backdating / min-advance below — so HR
-    // can still book this leave on the employee's behalf. NULL ⇒ can apply (backward compatible). The
-    // statutory guard in updateLeaveType prevents this ever being set on a lawful-entitlement code, so this
-    // gate can never block a statutory leave. Fails fast before any write, like the eligibility gate above.
-    if (!isAdmin(ctx) && lt?.employeeCanApply === false) {
-      throw new LeaveApplyNotAllowedError(lt?.name);
-    }
+    // bcf3c0ce (owner-approved plan) — NO SEPARATE CAN-APPLY GATE. The 7b11f1c1 "Employees can apply" switch left
+    // the leave type screen: eligibility (the gate above, which binds HR as well) alone decides who may apply.
+    // leave_type.employee_can_apply is kept in the database but no longer read.
 
     // Configurable backdated-leave restriction (0133). Non-HR users are blocked when the request's start date
     // (the earliest, most-backdated day of the request) is older than the type's window; HR admins (isAdmin)
@@ -4093,6 +4135,8 @@ export async function requestLeave(
     }
 
     if (days <= 0) throw new LeaveNoDaysInRangeError();
+    // 0a9934e0 stage 1 — Minimum days per application, on the days this application charges (Emergency exempt).
+    if (lt) assertMinDaysPerApplication(lt, days);
 
     // Configurable Negative Leave Balance Validation (0ef0defd): submit-time balance guard. When the leave type
     // has allow_negative_balance=false (the default), reject an application whose days exceed the employee's
@@ -8501,6 +8545,8 @@ async function editLeaveRequestInTransaction(
         // 7daac043: the unit the notice requirement is read in. An edit re-runs the SAME gate as submission,
         // so it must read the same column or an edit could rescue an application the submission refused.
         minAdvanceDayType: leaveType.minAdvanceDayType,
+        // 0a9934e0 stage 1 — the minimum an edit is held to, the same as submission.
+        minDaysPerApplication: leaveType.minDaysPerApplication,
         customMessages: leaveType.customMessages,
         // Duplicate Leave Application Restriction (d5e51c34): same-date double-booking policy — enforced below
         // after the AM/PM slot-clash guard, EXCLUDING this very request. null ⇒ 'allow'.
@@ -8690,6 +8736,8 @@ async function editLeaveRequestInTransaction(
     }
 
     if (days <= 0) throw new LeaveNoDaysInRangeError();
+    // 0a9934e0 stage 1 — the same minimum on an edit, measured on the edited days (Emergency exempt).
+    assertMinDaysPerApplication(lt, days);
 
     // Configurable Negative Leave Balance Validation (0ef0defd): submit/edit-time balance guard, mirroring the
     // requestLeave check. availableLeaveBalance EXCLUDES this very request (req.id) from its own pending

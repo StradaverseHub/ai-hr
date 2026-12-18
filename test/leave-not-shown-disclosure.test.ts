@@ -8,7 +8,7 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import type {SessionContext} from '../db/client';
 import {projectMineLeaveBalance} from '../core/assistant-leave-projection';
-import {resolveEssView} from '../core/ess-view';
+import {essViewHiding} from './helpers/ess-view-map';
 import {DisclosureLedger,discloseToolOutput} from '../core/harness/disclosure';
 import {HARNESS_TEST_ONLY,runTurn} from '../core/harness/runner';
 import {InMemoryTaskMemoryStore} from '../core/harness/memory';
@@ -23,7 +23,7 @@ import {openDisclosure} from './helpers/turn-disclosure';
 
 const ANNUAL='22222222-2222-4222-8222-222222222222',MEDICAL='44444444-4444-4444-8444-444444444444',UNPAID='55555555-5555-4555-8555-555555555555';
 const balance=(leaveTypeId:string,leaveType:string,days:number,hidden:Record<string,boolean>|null)=>projectMineLeaveBalance({leaveTypeId,leaveType,
- accrued:days,taken:0,pending:0,balance:days,available:days,essView:resolveEssView(hidden),sharedBalance:null});
+ accrued:days,taken:0,pending:0,balance:days,available:days,essView:essViewHiding(hidden),sharedBalance:null});
 /** Annual Leave shown in full, Medical Leave hiding its brought-forward and forfeited lines, Unpaid Leave with nothing. */
 const balances=()=>[balance(ANNUAL,'Annual Leave',17.25,null),balance(MEDICAL,'Medical Leave',11.5,{broughtForward:false,forfeited:false}),balance(UNPAID,'Unpaid Leave',0,null)];
 const balancesOutcome=()=>({ok:true,employments:[{employmentId:FICTIONAL.ownEmployment,company:FICTIONAL.company,balances:balances()}]});

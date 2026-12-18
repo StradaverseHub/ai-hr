@@ -77,7 +77,9 @@ describe('Mobile App Preview uses the viewer’s authorized records', () => {
     expect(view.leave.status).toBe('ready');
     if (view.leave.status !== 'ready') throw new Error('Missing balances');
     expect(view.leave.data.map(c => c.id)).toEqual(source.cards.map(c => c.leaveTypeId));
-    expect(view.leave.data.some(c => c.id === hidden.id)).toBe(false);
+    // bcf3c0ce: a type stored as hidden is shown now (eligibility alone decides) — on the dashboard and so on mobile.
+    expect(source.cards.some(c => c.leaveTypeId === hidden.id)).toBe(true);
+    expect(view.leave.data.some(c => c.id === hidden.id)).toBe(true);
     for (const c of view.leave.data) {
       const original = source.cards.find(o => o.leaveTypeId === c.id)!;
       expect(c).toMatchObject({ available: original.canApplyFor, balance: original.balance, pending: original.pending, taken: original.taken });

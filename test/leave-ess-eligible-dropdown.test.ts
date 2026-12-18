@@ -271,7 +271,8 @@ describe('ad965821 · eligibleLeaveTypeIdsFor — the on-behalf-of map', () => {
   });
 
   it('agrees with listEligibleLeaveTypesFor for the same employment — ONE predicate, two callers', async () => {
-    // Every gate input at once: a condition, a closed-to-employees type and a hidden-placement type.
+    // Every gate input at once: a condition and a probation rule. bcf3c0ce — a closed-to-employees type and a
+    // stored-hidden type are no longer gates (eligibility alone decides), so both must now be OFFERED.
     await leaveType(uniq('MAT'), { eligibility: { gender: ['female'] } });
     const noApply = await leaveType(uniq('NOAPPLY'), { employeeCanApply: false });
     const hidden = await leaveType(uniq('HIDDEN'), { visibleToEmployee: false });
@@ -284,9 +285,15 @@ describe('ad965821 · eligibleLeaveTypeIdsFor — the on-behalf-of map', () => {
     expect([...map[emp.employmentId]].sort()).toEqual(single);
     expect(single.length).toBeGreaterThan(0);
     expect(await withTenant(adminCtx(b),tx=>hasEligibleLeaveTypeForTx(tx,emp.employmentId))).toBe(true);
-    // …and all four gates actually bit, so the agreement above is not agreement on "everything".
-    for (const dropped of [noApply, hidden, probation]) expect(single).not.toContain(dropped);
+    // …and the eligibility gates actually bit, so the agreement above is not agreement on "everything".
+    expect(single).not.toContain(probation);
+    for (const offered of [noApply, hidden]) expect(single).toContain(offered);
+    // Closing every type to employees no longer empties the menu: the stored switch is not read (bcf3c0ce).
     await owner.db.update(schema.leaveType).set({employeeCanApply:false}).where(eq(schema.leaveType.tenantId,b.tenantId));
+    expect((await idsFor(emp.employmentId)).sort()).toEqual(single);
+    expect(await withTenant(adminCtx(b),tx=>hasEligibleLeaveTypeForTx(tx,emp.employmentId))).toBe(true);
+    // …while an eligibility rule every type fails still does.
+    await owner.db.update(schema.leaveType).set({eligibility:{minServiceMonths:600}}).where(eq(schema.leaveType.tenantId,b.tenantId));
     expect(await idsFor(emp.employmentId)).toEqual([]);
     expect(await withTenant(adminCtx(b),tx=>hasEligibleLeaveTypeForTx(tx,emp.employmentId))).toBe(false);
   });

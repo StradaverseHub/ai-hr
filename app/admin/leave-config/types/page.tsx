@@ -3,7 +3,7 @@ import { buildOrgEligibilityOptions } from '@/lib/leave-org-eligibility-options'
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
-import { listLeaveTypes, listCompanies, listLeaveTypeCategories } from '@/core/read';
+import { listLeaveTypes, listCompanies, listLeaveTypeCategories, listLeaveTypeApplicationRules } from '@/core/read';
 import { readTypeSensitivity } from '@/core/ai-sensitivity';
 // r288 (686dc512) → r299 (3de1453a) — WHAT THE EARNED SWEEP IS ACTUALLY DECIDED ON, read from the engine that
 // decides it: the earned-method family, and the ONE predicate for "Earned Accrual applies to this type"
@@ -13,7 +13,6 @@ import { readTypeSensitivity } from '@/core/ai-sensitivity';
 // database in.
 import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';
 import { eventCycleRefusedFor } from '@/core/leave';
-import { leaveFormulaTemplateFrom, type LeaveFormulaEntry } from '@/core/leave-formula';
 import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
 import { Card, ErrorBanner, Field, PageHeader, SectionHeader, btnPrimary, inputCls } from '@/components/ui';
@@ -31,6 +30,8 @@ import {
 import { leaveConfigHealthAll, tablesReachNobody } from '@/lib/leave-config-health';
 import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/components/leave-config-map';
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
+import { CompactBanner } from '@/components/leave/compact-banner';
+import { LeaveTypesBreadcrumb } from '@/components/leave/leave-types-breadcrumb';
 import { LeaveTypeApprovalReadout, loadLeaveTypeApprovalReadout } from '../approval-readout';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from './leave-type-tabs';
 import { LeaveTypeSetup } from './setup/leave-type-setup';
@@ -129,7 +130,7 @@ export default async function LeaveConfigTypesPage({
   // only consumer here; Generate Entitlement reads it for the dialog now (generate/page.tsx).
   // 50d9b809 — `sharedGroups` LEFT this destructure WITH the editor it fed (Leave Settings › Shared Leave
   // Groups reads its own catalogue now). Name and element left together, so no later slot shifts.
-  const [types, companies, profileOptionsAll, typeCategories] = await Promise.all([
+  const [types, companies, profileOptionsAll, typeCategories, applicationRules] = await Promise.all([
     listLeaveTypes(s, { includeArchived: true }),
     listCompanies(s),
     // The picker values for the eight org fields come from the SAME master list the profile Organisation
@@ -138,7 +139,10 @@ export default async function LeaveConfigTypesPage({
     listAllProfileOptions(s),
     // 030d6d8d — each type's category, for the rail's groups only (one statement; listLeaveTypes stays without it).
     listLeaveTypeCategories(s),
+    // 0a9934e0 stage 1 — each type's minimum days per application and whether it has applications (one statement).
+    listLeaveTypeApplicationRules(s),
   ]);
+  const applicationRulesById = new Map(applicationRules.map((r) => [r.id, r]));
   // AI-native S6b: every type's "Keep this type's name from the AI" mark, in one read for the whole list.
   const aiMarks = await readTypeSensitivity(s, types.map((lt) => ({ kind: 'leave_type' as const, id: lt.id })));
 
@@ -167,11 +171,6 @@ export default async function LeaveConfigTypesPage({
   const { options: orgAssignmentOptions, inactiveLabels: orgInactiveLabels } = buildOrgEligibilityOptions(
     profileOptionsAll,
     companies,
-  );
-  // The wording template a not-yet-configured leave type is PRE-FILLED from — the first type that
-  // already carries an Employee Leave View Configuration. Read-side only: it fills FORM DEFAULTS.
-  const formulaTemplate = leaveFormulaTemplateFrom(
-    types.map((lt) => lt.formulaExplanations as Record<string, LeaveFormulaEntry> | null),
   );
   const companyOptions = companies.map((c) => ({ id: c.id, name: c.name }));
 
@@ -328,8 +327,12 @@ export default async function LeaveConfigTypesPage({
       a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
   );
 
+  // 5bd47b9c stage 1 — on large screens the page is a column the height of the window's content area: one compact
+  // top line (breadcrumb + the three tabs), the notices as one-line banners, then the workspace filling the rest, so
+  // the page itself does not scroll. Narrower screens keep the stacked layout.
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-3 lg:space-y-0 lg:overflow-hidden lg:py-3">
+      <div className="lg:hidden">
       <PageHeader
         // 10b59703 — the heading is the SUBMENU ROW that opened this page ("Entitlements"), and the
         // description is the row's, read through the one helper every Leave Config page uses
@@ -359,13 +362,17 @@ export default async function LeaveConfigTypesPage({
         // PageHeader renders nothing when `actions` is absent (components/ui.tsx), so there is no empty
         // wrapper left behind. The address itself is untouched: no route moved, no bookmark broke.
       />
+      </div>
       {/* 10b59703 — the page's own tab row (Leave types · Entitlement tables · Configuration record),
           rendered by the same component that used to draw the nine-screen pill row on every page. The
           left submenu is the only way BETWEEN rows now; this row only moves within Entitlements.
           `current="leaveTypes"` because this IS that tab. */}
-      <LeaveConfigMap current="leaveTypes" />
+      <div className="lg:flex lg:shrink-0 lg:items-center lg:gap-4">
+        <LeaveTypesBreadcrumb />
+        <LeaveConfigMap current="leaveTypes" />
+      </div>
       <ErrorBanner message={error} />
-      <LeaveFollowUpJobs session={s} />
+      <LeaveFollowUpJobs session={s} compact />
 
       {/* r279 (3fbf7a02) — THE PAGE-LEVEL LEAVE BALANCE HEALTH CARD STOOD HERE, above the workspace,
           under a comment reading "it answers 'which of these can produce a balance at all', and every
@@ -399,6 +406,7 @@ export default async function LeaveConfigTypesPage({
       {/* r126 9861b8a4 — THE LIST THE PLAN PROMISED, CARRIED ACROSS (r258 fix pass). Rendered only when the
           set is non-empty: a permanent empty banner is furniture, and furniture stops being read. */}
       {negativeBalanceNeedsLimit.length > 0 && (
+        <CompactBanner tone="warning" summary={`${t('negativeBalanceNeedsLimitTitle')} (${negativeBalanceNeedsLimit.length})`}>
         <Card>
           <SectionHeader
             title={t('negativeBalanceNeedsLimitTitle')}
@@ -418,14 +426,17 @@ export default async function LeaveConfigTypesPage({
             </ul>
           </div>
         </Card>
+        </CompactBanner>
       )}
 
       {/* `data-tour="leave-config"` is the onboarding tour's anchor for the leave-config step
           (lib/module-tours.json → leave · config). Its `route` still names the OLD address, so the step
           still runs there; carrying the anchor means Round 5 repoints one route string and the tour keeps
           working, instead of a tour step that silently finds nothing. */}
-      <Card data-tour="leave-config">
-        <SectionHeader title={t('typesSectionTitle')} count={types.length} />
+      <Card data-tour="leave-config" className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+        <div className="lg:hidden">
+          <SectionHeader title={t('typesSectionTitle')} count={types.length} />
+        </div>
         <LeaveTypeWorkspace
           items={workspaceItems.map((lt) => ({
             id: lt.id,
@@ -477,9 +488,6 @@ export default async function LeaveConfigTypesPage({
                     ? lt.minAdvanceDayType
                     : null,
                 customMessages: (lt.customMessages as Record<string, string> | null) ?? null,
-                essViewConfig: (lt.essViewConfig as Record<string, boolean> | null) ?? null,
-                formulaExplanations:
-                  (lt.formulaExplanations as Record<string, LeaveFormulaEntry> | null) ?? null,
                 dayTypeInclusion: (lt.dayTypeInclusion as Record<string, boolean> | null) ?? null,
                 color: lt.color ?? null,
                 icon: lt.icon ?? null,
@@ -492,11 +500,14 @@ export default async function LeaveConfigTypesPage({
                 // The statutory refusal is the engine's own predicate (role first, then the seeded code).
                 eventCycleRefused: eventCycleRefusedFor(lt),
                 probationEligibility: lt.probationEligibility ?? null,
-                visibleToEmployee: lt.visibleToEmployee ?? null,
-                employeeCanApply: lt.employeeCanApply ?? null,
-                essPlacement: lt.essPlacement ?? null,
                 role: lt.role ?? null,
                 counting: lt.counting ?? 'working_days',
+                // 0a9934e0 stage 1 — the minimum, and the lock on the counting choice once applications exist.
+                minDaysPerApplication: (() => {
+                  const raw = applicationRulesById.get(lt.id)?.minDaysPerApplication;
+                  return raw == null ? null : Number(raw);
+                })(),
+                hasApplications: applicationRulesById.get(lt.id)?.hasApplications === true,
                 perDateApproval: lt.perDateApproval ?? false,
                 duplicateApplicationPolicy: lt.duplicateApplicationPolicy ?? null,
                 // A plain array of plain objects — serialisable, so it may cross the boundary.
@@ -562,7 +573,6 @@ export default async function LeaveConfigTypesPage({
                   balanceSourceOptions={types
                     .filter((x) => x.id !== lt.id && !x.archivedAt && x.balanceSourceTypeId == null)
                     .map((x) => ({ id: x.id, name: x.name }))}
-                  formulaTemplate={formulaTemplate}
                   entitlementTablesSection={entitlementTablesSectionFor(lt.id)}
                   /* r270 (995387c6) — the schemes editor is only here now, so a link carrying either edit
                      parameter means "open tab 3", whatever tab this reader last left open. */

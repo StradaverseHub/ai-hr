@@ -56,25 +56,21 @@ function identityForm(): string {
 describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
   const form = identityForm();
 
-  it('uses a responsive grid container, not the old flex-wrap row', () => {
-    // Container className lives on the opening <form ...> tag (before the first field).
-    const openTagEnd = form.indexOf('>');
-    const openTag = form.slice(0, openTagEnd);
-    // The className with grid classes may sit on a following line inside the tag; search the tag+attrs region.
-    const attrsRegion = form.slice(0, form.indexOf('<input'));
-    // Pull the actual container className value (ignore the explanatory comment which cites the old layout).
-    const classMatch = attrsRegion.match(/className="([^"]*)"/);
-    expect(classMatch, 'form container className present').not.toBeNull();
-    const containerClass = classMatch![1];
-    expect(containerClass).toMatch(/\bgrid\b/);
-    // 73cbffa1 — 1 column below lg, 3 at lg. 5dce39eb: Code · Icon · Colour / Name (two cells) · Paid / Description.
-    expect(containerClass).toMatch(/grid-cols-1/);
-    expect(containerClass).toMatch(/lg:grid-cols-3/);
-    expect(containerClass).toMatch(/items-start/);
-    // The old squeezed layout must be gone from the actual classes.
-    expect(containerClass).not.toMatch(/flex-wrap/);
-    // Guard we actually looked at the form open tag.
-    expect(openTag).toContain('action={updateTypeAction}');
+  it('uses responsive grids inside the form, not the old flex-wrap row (5bd47b9c stage 2: two fieldsets)', () => {
+    // 5bd47b9c stage 2 (owner-approved plan) — the ONE identity form is now two fieldsets, A Basic Information and
+    // B Visual Appearance, each a grid of one column that becomes two from sm: "two columns where fields belong
+    // together and full width for longer text". The form tag itself only spaces the two fieldsets.
+    expect(form).toContain('data-testid="step1-basic-info"');
+    expect(form).toContain('data-testid="step1-visual"');
+    const grids = [...form.matchAll(/className="(grid [^"]*)"/g)].map((m) => m[1]);
+    expect(grids.length, 'one grid per fieldset').toBe(2);
+    for (const cls of grids) {
+      expect(cls).toMatch(/grid-cols-1/);
+      expect(cls).toMatch(/sm:grid-cols-2/);
+      expect(cls).toMatch(/items-start/);
+      expect(cls).not.toMatch(/flex-wrap/);
+    }
+    expect(form.slice(0, form.indexOf('>'))).toContain('action={updateTypeAction}');
   });
 
   it('gives every field input a fluid width — no fixed w-40 / w-52 / w-64 remain', () => {
@@ -87,13 +83,13 @@ describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
   });
 
   it('makes Description span the full row and flow fluid, keeping the vertical resize handle', () => {
-    // The Description Field wrapper carries col-span-full.
+    // The Description Field wrapper spans the fieldset's full row (5bd47b9c stage 2: sm:col-span-2 of two columns).
     const descLabelIdx = form.indexOf("t('descriptionLabel')");
     expect(descLabelIdx).toBeGreaterThan(-1);
     // Its enclosing <Field ...> opening tag should have col-span-full.
     const fieldTagStart = form.lastIndexOf('<Field', descLabelIdx);
     const fieldTag = form.slice(fieldTagStart, form.indexOf('>', fieldTagStart));
-    expect(fieldTag).toMatch(/col-span-full/);
+    expect(fieldTag).toMatch(/sm:col-span-2/);
     // The textarea itself is fluid + resizable.
     const ta = form.slice(form.indexOf('<textarea'), form.indexOf('</textarea') + 1 || form.indexOf('/>', form.indexOf('<textarea')) + 2);
     const taBlock = form.slice(form.indexOf('name="description"'), form.indexOf('/>', form.indexOf('name="description"')) + 2);
@@ -102,32 +98,29 @@ describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
     void ta;
   });
 
-  it('closes the Name row with Paid, leaving no gap — Leave Unit and Reason are gone (13ec5d3b, 73cbffa1, 5dce39eb)', () => {
-    // 13ec5d3b's point was that Paid must not be orphaned or squeezed between text inputs. 5dce39eb removed
-    // Leave Unit (which Paid used to sit beside) and Reason for change, so Name spans two of the three cells and
-    // Paid takes the third: the row is full, and Description follows on its own full-width row.
+  it('Name and Code side by side, Description full width, then Paid as a switch — Leave Unit and Reason are gone (13ec5d3b, 73cbffa1, 5dce39eb, 5bd47b9c stage 2)', () => {
+    // 5bd47b9c stage 2 (owner-approved plan) — A. Basic Information: "Leave type name and Leave code side by side,
+    // Description full width, and Paid leave as a clear switch. Required fields are marked." 13ec5d3b's point (Paid
+    // never squeezed between text inputs) still holds: Paid is its own full-width row after Description.
     expect(form).not.toContain("t('leaveUnitLabel')");
     expect(form).not.toContain("t('reasonLabel')");
     expect(form).not.toContain('name="leaveUnitValue"');
     const nameLabelIdx = form.indexOf("t('nameLabel')");
-    const paidLabelIdx = form.indexOf("t('paidLabel')");
+    const codeLabelIdx = form.indexOf("t('codeLabel')");
     const descLabelIdx = form.indexOf("t('descriptionLabel')");
+    const paidLabelIdx = form.indexOf("t('paidLabel')");
     expect(nameLabelIdx).toBeGreaterThan(-1);
-    expect(paidLabelIdx).toBeGreaterThan(nameLabelIdx);
-    expect(descLabelIdx).toBeGreaterThan(paidLabelIdx);
-    const nameFieldStart = form.lastIndexOf('<Field', nameLabelIdx);
-    const nameFieldTag = form.slice(nameFieldStart, form.indexOf('>', nameFieldStart));
-    expect(nameFieldTag).toMatch(/lg:col-span-2/);
-    // No other field between Name and Paid.
-    const between = form.slice(nameLabelIdx, paidLabelIdx);
-    expect(between.match(/<Field/g)?.length ?? 0).toBe(1);
-    const paidFieldStart = form.lastIndexOf('<Field', paidLabelIdx);
-    const paidFieldTag = form.slice(paidFieldStart, form.indexOf('>', paidFieldStart));
-    expect(paidFieldTag).not.toMatch(/justify-self-end/);
-    expect(paidFieldTag).not.toMatch(/col-span/);
+    expect(codeLabelIdx).toBeGreaterThan(nameLabelIdx);
+    expect(descLabelIdx).toBeGreaterThan(codeLabelIdx);
+    expect(paidLabelIdx).toBeGreaterThan(descLabelIdx);
+    for (const idx of [nameLabelIdx, codeLabelIdx]) {
+      const tagStart = form.lastIndexOf('<Field', idx);
+      expect(form.slice(tagStart, form.indexOf('>', tagStart)), 'Name and Code are marked required').toMatch(/\brequired\b/);
+    }
     const paidBlock = form.slice(form.indexOf('type="checkbox"'), form.indexOf('/>', form.indexOf('type="checkbox"')) + 2);
     expect(paidBlock).toMatch(/name="paid"/);
     expect(paidBlock).toMatch(/defaultChecked=\{paid\}/);
+    expect(form).toContain('data-testid="paid-switch"');
   });
 
   it('3ac01b97 — Save and Discard changes moved together into the tab\'s one save bar, out of this form', () => {

@@ -4378,7 +4378,8 @@
       "cancellationAdminOnly": "Hanya pentadbir HR boleh membatalkan cuti bagi pihak pekerja.",
       "cancellationAdminOwnLeave": "Anda tidak boleh membatalkan cuti anda sendiri di sini. Minta pembatalan dari Cuti Saya.",
       "cancellationAlreadyFinal": "Cuti ini telah ditolak atau dibatalkan, jadi tiada apa-apa untuk dibatalkan.",
-      "cancellationAlreadyApproved": "Cuti ini telah diluluskan. Gunakan Batal tarikh untuk meminta pembatalan."
+      "cancellationAlreadyApproved": "Cuti ini telah diluluskan. Gunakan Batal tarikh untuk meminta pembatalan.",
+      "leaveTypeApplicationTooShort": "{typeName} memerlukan sekurang-kurangnya {minDays} hari bagi setiap permohonan; permohonan ini mengira {days}. Sila mohon lebih banyak hari."
     },
     "documentLabel": "Dokumen sokongan",
     "documentHint": "Diperlukan untuk sesetengah jenis cuti (cth. sijil perubatan). Jenis dan had saiz fail bergantung pada jenis cuti yang dipilih.",
@@ -13676,7 +13677,18 @@
         "partial": "{count} pekerja tidak dapat diproses dan tidak diubah: {reason} Jalankan sekali lagi untuk melengkapkannya.",
         "alreadyRunning": "Pentadbir lain sedang menjalankan proses ini. Cuba lagi apabila ia selesai.",
         "failedNothingChanged": "Proses dihentikan: {reason} Tiada apa-apa yang diubah."
-      }
+      },
+      "workspaceSearchLabel": "Cari jenis cuti",
+      "workspaceSearchPlaceholder": "Cari mengikut nama atau kod",
+      "workspaceSearchNoMatch": "Tiada jenis cuti yang sepadan dengan carian anda.",
+      "workspaceUnsavedDot": "Perubahan belum disimpan",
+      "workspaceLeaveUnsavedTitle": "Tinggalkan tanpa menyimpan?",
+      "workspaceLeaveUnsavedDescription": "Jenis cuti ini mempunyai perubahan yang belum disimpan. Jika anda keluar sekarang, perubahan itu akan hilang.",
+      "workspaceLeaveUnsavedLeave": "Tinggalkan tanpa menyimpan",
+      "workspaceLeaveUnsavedStay": "Kekal",
+      "bannerShowDetails": "Tunjuk butiran",
+      "bannerHideDetails": "Sembunyi butiran",
+      "followUpJobsBanner": "{count, plural, one {Satu pengiraan semula susulan sedang berjalan} other {# pengiraan semula susulan sedang berjalan}}"
     },
     "holidays": {
       "pageTitle": "Cuti umum",
@@ -15903,7 +15915,7 @@
       "codeRequired": "Masukkan kod.",
       "codeShape": "Gunakan 2 hingga 32 huruf besar, digit atau garis bawah, bermula dengan huruf (contohnya AL atau STUDY_LEAVE).",
       "codeTaken": "Kod {code} sudah digunakan oleh {name}. Pilih kod lain.",
-      "basicMoreSettingsNote": "Tetapan yang jarang diubah (Rahsiakan nama daripada AI, Kedudukan Tab Pekerja dan paparan cuti pekerja) kekal pada tab pertama jenis cuti.",
+      "basicMoreSettingsNote": "Tetapan yang jarang diubah, Rahsiakan nama daripada AI, kekal pada tab pertama jenis cuti.",
       "saving": "Menyimpan…",
       "next": "Seterusnya",
       "back": "Kembali",
@@ -16010,7 +16022,7 @@
       },
       "moreSettings": {
         "title": "Tetapan lain",
-        "hint": "Kedudukan jenis cuti ini pada tab Cuti pekerja, perkara yang dilihat pekerja dalam ringkasan cuti mereka, dan sama ada nama jenis ini diberitahu kepada AI."
+        "hint": "Sama ada AI diberitahu nama jenis ini."
       },
       "entitlementStep": {
         "schemeExplainer": "Kelayakan (tab Siapa yang layak) menentukan sama ada pekerja boleh mengambil jenis cuti ini. Skim faedah menentukan jadual kelayakan YANG MANA diterima oleh pekerja apabila terdapat lebih daripada satu; sesiapa yang tiada skim merangkuminya menerima jadual kelayakan lalai yang dinamakan di sini."
@@ -16026,7 +16038,61 @@
         "otherTabsHelp": "Perubahan dikekalkan sehingga anda meninggalkan jenis cuti ini.",
         "invalid": "Tiada apa-apa disimpan. Muat semula halaman dan cuba lagi.",
         "notFound": "Jenis cuti ini tidak lagi wujud. Tiada apa-apa disimpan.",
-        "unexpected": "Kami tidak dapat menyimpan kerana masalah yang tidak dijangka. Tiada apa-apa disimpan. Sila cuba lagi."
+        "unexpected": "Kami tidak dapat menyimpan kerana masalah yang tidak dijangka. Tiada apa-apa disimpan. Sila cuba lagi.",
+        "discardConfirmTitle": "Buang perubahan anda pada langkah ini?",
+        "discardConfirmDescription": "Perubahan yang anda buat pada langkah ini akan hilang dan tetapan yang disimpan akan dipaparkan semula.",
+        "discardConfirmKeep": "Teruskan menyunting"
+      },
+      "employeeAccessNote": "Pekerja melihat dan boleh memohon jenis cuti ini apabila mereka layak untuknya. Tetapkannya di Siapa yang layak.",
+      "stepUnsaved": "Perubahan belum disimpan pada langkah ini",
+      "stepFailed": "Simpanan terakhir pada langkah ini gagal",
+      "step1Rules": {
+        "limitsTitle": "Had Permohonan",
+        "limitsHint": "Tempoh paling singkat dan paling panjang bagi satu permohonan jenis cuti ini.",
+        "minDaysLabel": "Hari minimum bagi setiap permohonan",
+        "minDaysPlaceholder": "Tiada minimum",
+        "minDaysHelp": "Dalam langkah 0.5 hari. Biarkan kosong untuk tiada minimum. Disemak apabila pekerja menghantar atau mengedit permohonan, berdasarkan hari yang dikira oleh permohonan itu. Permohonan yang sedang menunggu tidak disemak semula.",
+        "minDaysMessageHelp": "Dipaparkan kepada pekerja menggantikan mesej standard apabila permohonan di bawah minimum.",
+        "minDaysEmergency": "Cuti Kecemasan tiada minimum: ia dipohon selepas kejadian.",
+        "halfDayWarning": "Permohonan separuh hari dibenarkan bagi jenis cuti ini, tetapi minimumnya {min} hari, jadi setiap permohonan separuh hari akan ditolak.",
+        "durationTitle": "Pengiraan Tempoh Cuti",
+        "durationCalendar": "Setiap hari kalendar dikira",
+        "durationWorking": "Hanya hari bekerja dikira",
+        "durationAlsoCount": "Kira juga hari-hari ini:",
+        "durationHelp": "Contoh: permohonan dari Jumaat hingga Isnin, dengan Sabtu hari rehat dan Ahad hari kelepasan. Setiap hari kalendar dikira: 4 hari. Hanya hari bekerja dikira: 2 hari; tandakan Hari Rehat dan ia menjadi 3 hari; tandakan juga Hari Kelepasan dan ia menjadi 4 hari. Cuti umum dalam permohonan hanya dikira apabila Cuti Umum ditandakan.",
+        "durationLocked": "Pilihan ini tidak boleh diubah lagi kerana jenis cuti ini sudah mempunyai permohonan: pembatalan sebahagian cuti yang diluluskan memulangkan hari mengikut peraturan semasa. Cipta jenis cuti baharu jika peraturan berbeza diperlukan.",
+        "durationTicksNotApplied": "Beberapa jenis hari ditandakan, tetapi jenis cuti ini mengira setiap hari kalendar, jadi tanda itu tidak digunakan.",
+        "durationRestOffNote": "Hari rehat dan hari kelepasan hanya dibezakan pada jadual bergilir. Pada jadual mingguan tetap, kedua-dua tanda bertindak sebagai satu.",
+        "carryTitle": "Bawa Ke Hadapan",
+        "carryNone": "Tiada bawa ke hadapan",
+        "carryFixed": "Sehingga {n} hari",
+        "carryPercent": "{n}% daripada baki yang tinggal",
+        "timingTitle": "Masa Permohonan",
+        "timingEmergency": "Cuti Kecemasan tiada had permohonan lampau atau notis awal: ia dipohon selepas kejadian.",
+        "fieldsTitle": "Medan Permohonan",
+        "attachmentLabel": "Lampiran",
+        "reasonLabel": "Sebab",
+        "required": "Wajib",
+        "optional": "Pilihan",
+        "fieldsHelp": "Butiran lampiran (selepas berapa hari, jenis fail dan saiz) berada di langkah 4, Cara memohon, dan terpakai apabila lampiran Wajib.",
+        "movedEdit": "Edit dalam Langkah 1",
+        "movedNote": "Ditetapkan dalam Langkah 1, Jenis cuti.",
+        "valueNotSet": "Tidak ditetapkan",
+        "valueDays": "{n} hari"
+      },
+      "step1Layout": {
+        "basicTitle": "Maklumat Asas",
+        "visualTitle": "Paparan Visual",
+        "cycleTitle": "Kitaran Cuti",
+        "required": "Wajib",
+        "previewLabel": "Cara pekerja akan melihatnya:",
+        "visualNote": "Tetapan ini hanya mengubah paparan; ia tidak menjejaskan kelayakan atau pengiraan.",
+        "limitsSummary": "Minimum {min} · Maksimum {max}",
+        "timingSummary": "Permohonan lampau: {back} · Notis awal: {advance}",
+        "timingSummaryEmergency": "Tiada had permohonan lampau atau notis awal (Cuti Kecemasan)",
+        "fieldsSummary": "Lampiran: {attachment} · Sebab: {reason}",
+        "payrollSendOn": "Dihantar ke modul gaji",
+        "payrollSendOff": "Tidak dihantar ke modul gaji"
       }
     },
     "leaveConfigBalanceHealth": {

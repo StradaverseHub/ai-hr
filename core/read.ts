@@ -2036,12 +2036,6 @@ export function listLeaveTypes(
         // Custom validation messages (custom-messages migration): feeds the admin panel's "Custom system
         // message" textarea (MUST be projected or the textarea renders empty on every reload).
         customMessages: leaveType.customMessages,
-        // Employee Leave View Configuration (65dec703): feeds the admin panel's ESS-view checklist (MUST be
-        // projected or every checkbox renders at its default on every reload). null ⇒ all-visible default.
-        essViewConfig: leaveType.essViewConfig,
-        // Leave Entitlement Formula Management (79011509): feeds the admin panel's formula editor (MUST be
-        // projected or every field renders empty on every reload). null ⇒ no explanations.
-        formulaExplanations: leaveType.formulaExplanations,
         // Day Type Inclusion (ef6d7146): feeds the admin panel's "Day Type Inclusion" toggles (MUST be
         // projected or every toggle renders unchecked on every reload). null ⇒ counting-mode default.
         dayTypeInclusion: leaveType.dayTypeInclusion,
@@ -2063,14 +2057,6 @@ export function listLeaveTypes(
         // Probation eligibility (d6bdbd55): feeds the admin panel's Probation select in the eligibility editor
         // (MUST be projected or the select renders at its default on every reload). null ⇒ no restriction.
         probationEligibility: leaveType.probationEligibility,
-        // Leave Type Employee Visibility (7b11f1c1): feeds the admin panel's two visibility checkboxes (MUST be
-        // projected or the checkboxes render at their default on every reload). null ⇒ visible / can-apply.
-        visibleToEmployee: leaveType.visibleToEmployee,
-        employeeCanApply: leaveType.employeeCanApply,
-        // Leave grouping visibility (b653ac1b): feeds the admin panel's placement control (MUST be projected
-        // or the control renders at its default on every reload). null ⇒ code-keyed default (the control
-        // resolves it via lib/leave-groups.ts, reading visibleToEmployee for the Hidden state).
-        essPlacement: leaveType.essPlacement,
         eligibility: leaveType.eligibility,
         durations: leaveType.durations,
         archivedAt: leaveType.archivedAt,
@@ -2141,26 +2127,46 @@ export function listLeaveTypeCategories(ctx: SessionContext): Promise<{ id: stri
 }
 
 /**
+ * 0a9934e0 stage 1 — each leave type's Minimum days per application and whether any application of it exists, for the
+ * Leave types panel's Step 1 only. One statement for the tenant (row security scopes it); the EXISTS stops at the
+ * first request. NOT a column of listLeaveTypes, for the same reason as the category above: that projection feeds
+ * employee screens, the mobile app and the AI context, and these two only drive this admin panel (the minimum is
+ * enforced in core/leave.ts from its own read; the application flag locks the Leave Duration Calculation choice,
+ * which updateLeaveType refuses on its own as well).
+ */
+export function listLeaveTypeApplicationRules(
+  ctx: SessionContext,
+): Promise<{ id: string; minDaysPerApplication: string | null; hasApplications: boolean }[]> {
+  return withTenant(ctx, async (tx) =>
+    tx
+      .select({
+        id: leaveType.id,
+        minDaysPerApplication: leaveType.minDaysPerApplication,
+        // Written out in full: inside a one-table select drizzle renders ${'$'}{leaveType.id} unqualified ("id"), which the
+        // subquery would resolve to lr.id and so never match.
+        hasApplications: sql<boolean>`exists (select 1 from leave_request lr where lr.leave_type_id = leave_type.id)`,
+      })
+      .from(leaveType),
+  );
+}
+
+/**
  * THE ONE EXPRESSION OF THE REQUEST-LEAVE DROPDOWN GATE (ad965821).
  *
- * Three independent questions decide whether a leave type may be OFFERED to an employee, and until this
- * item they were three chained `.filter()`s inline inside `listEligibleLeaveTypesFor`:
+ * bcf3c0ce (owner-approved plan) — ELIGIBILITY ALONE decides whether a leave type may be OFFERED to an
+ * employee: the CONDITION criteria HR configured on the type — gender, marital status, minimum service,
+ * probation status and the eight organisation-assignment keys — via `isLeaveEligible`, the pure twin of
+ * the `assertEligible` that `requestLeave` throws from. Nothing here is keyed on MATERNITY or PATERNITY:
+ * the engine is generic, which matters because production's catalogue codes those types MTL / PTL.
  *
- *   1. the CONDITION criteria HR configured on the type — gender, marital status, minimum service,
- *      probation status and the eight organisation-assignment keys — via `isLeaveEligible`, the pure
- *      twin of the `assertEligible` that `requestLeave` throws from. Nothing here is keyed on MATERNITY
- *      or PATERNITY: the engine is generic, which matters because production's catalogue codes those
- *      types MTL / PTL and anything code-keyed would silently miss them.
- *   2. `employee_can_apply = false` — HR has closed the type to employee applications (7b11f1c1).
- *   3. a placement that resolves to 'hidden' — via `visible_to_employee = false` or the code-keyed
- *      default-hidden set (6d78f373), resolved through lib/leave-groups `resolvePlacement`.
+ * The two switches this gate used to read as well — `employee_can_apply = false` (7b11f1c1) and a
+ * placement resolving to 'hidden' (`visible_to_employee = false` or the old default-hidden codes) — left
+ * the leave type screen with bcf3c0ce. Their columns are kept but no longer read.
  *
- * IT IS ONE FUNCTION BECAUSE 464b58e6 SPENT A ROUND REMOVING A SECOND READER OF (3). Two surfaces now
- * need this answer — the viewer's own dropdown (`listEligibleLeaveTypesFor`) and the on-behalf-of map
- * (`eligibleLeaveTypeIdsFor`) — and a restated rule is how they would drift. No third switch is being
- * introduced here: this names the switches that already exist.
+ * IT IS ONE FUNCTION so the viewer's own dropdown (`listEligibleLeaveTypesFor`) and the on-behalf-of map
+ * (`eligibleLeaveTypeIdsFor`) cannot drift apart.
  *
- * DEFENCE IN DEPTH ONLY. `requestLeave` re-derives all three server-side (core/leave.ts:2470 / :2493)
+ * DEFENCE IN DEPTH ONLY. `requestLeave` re-derives eligibility server-side (`assertEligible`)
  * and remains the authority, so a page left open too long still cannot submit an ineligible type.
  *
  * The probation rule is stored in `leave_type.probation_eligibility` (its own column, migration 0225)
@@ -2183,9 +2189,6 @@ type ApplyMenuType = {
   code: string | null;
   eligibility: unknown;
   probationEligibility: string | null;
-  employeeCanApply: boolean | null;
-  visibleToEmployee: boolean | null;
-  essPlacement: string | null;
   role: string | null;
 };
 /** The employee facts the gate reads — exactly `isLeaveEligible`'s own parameter, never a restated copy. */
@@ -2196,20 +2199,13 @@ function mayAppearInApplyMenu(t: ApplyMenuType, emp: ApplyMenuEmp, today: string
   const probation = (t.probationEligibility ?? null) as ProbationEligibility | null;
   const elig: LeaveEligibility | null =
     baseElig || probation ? { ...(baseElig ?? {}), ...(probation ? { probation } : {}) } : null;
-  return (
-    isLeaveEligible(elig, emp, today) &&
-    t.employeeCanApply !== false &&
-    resolvePlacement(t.code, t.essPlacement, t.visibleToEmployee, t.role) !== 'hidden'
-  );
+  return isLeaveEligible(elig, emp, today);
 }
 
 const applyMenuTypeColumns = {
   code: leaveType.code,
   eligibility: leaveType.eligibility,
   probationEligibility: leaveType.probationEligibility,
-  employeeCanApply: leaveType.employeeCanApply,
-  visibleToEmployee: leaveType.visibleToEmployee,
-  essPlacement: leaveType.essPlacement,
   role: leaveType.role,
 } as const;
 
@@ -2325,7 +2321,7 @@ function eligibleLeaveTypesFrom(types: readonly EligibleLeaveTypeRow[], emp: App
     return types
       .filter((t) => mayAppearInApplyMenu(t, emp, today))
       .map(
-        ({ i18n, eligibility, probationEligibility, employeeCanApply, visibleToEmployee, essPlacement, role, ...r }) => ({
+        ({ i18n, eligibility, probationEligibility, role, ...r }) => ({
           ...r,
           name: pickName(r.name, i18n, locale),
         }),
@@ -4330,10 +4326,9 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
         // Replacement Leave card and its per-credit panel) must ask the role, not a code the tenant never
         // used. null = unclassified ⇒ callers fall back to the code, i.e. pre-5ff7daff behaviour exactly.
         role: null as string | null,
-        // Leave grouping visibility (b653ac1b): the HR-resolved placement ('primary'|'secondary'|'hidden')
-        // for this type on the /me Leave tab. Placeholder; overwritten in the final pass once code +
-        // ess_placement + visible_to_employee are known (resolvePlacement, lib/leave-groups.ts). The planned
-        // cards-and-groups renderer (6d78f373) reads this to decide the type's card/group/hidden slot.
+        // Leave grouping (b653ac1b, bcf3c0ce): the built-in placement ('primary'|'secondary') for this type on
+        // the /me Leave tab. Placeholder; overwritten in the final pass once code + role are known
+        // (resolvePlacement, lib/leave-groups.ts).
         placement: 'secondary' as EssPlacement,
         // r209 — filled in the pooling pass below; null for every type that spends its own balance.
         sharedBalance: null as SharedLeaveBalanceInfo | null,
@@ -4375,11 +4370,11 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
     // yet — so the list is the full menu, not just types they've already accrued or requested.
     const typePresentation = {
       id: leaveType.id, color: leaveType.color, icon: leaveType.icon, code: leaveType.code,
-      role: leaveType.role, essPlacement: leaveType.essPlacement, visibleToEmployee: leaveType.visibleToEmployee,
+      role: leaveType.role,
       balanceSourceTypeId: leaveType.balanceSourceTypeId, archivedAt: leaveType.archivedAt,
       eligibility: leaveType.eligibility,
     };
-    const typeColumns = { ...typePresentation, name: leaveType.name, i18n: leaveType.i18n, essViewConfig: leaveType.essViewConfig };
+    const typeColumns = { ...typePresentation, name: leaveType.name, i18n: leaveType.i18n };
     const profileColumns = { gender: person.gender, marital: person.maritalStatus, hiredOn: employment.hiredOn, orgDivision: employment.orgDivision, orgBranch: employment.orgBranch, orgRegion: employment.orgRegion, orgLine: employment.orgLine, orgSection: employment.orgSection, orgTeam: employment.orgTeam, orgBase: employment.orgBase, employmentCategory: employment.employmentCategory };
     // Ordered by id for the same reason as `rows`: the eligible-but-inactive tail below follows this order.
     const typesQuery = tx.select(typeColumns).from(leaveType).where(isNull(leaveType.archivedAt)).orderBy(leaveType.id);
@@ -4412,9 +4407,8 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
     // R37 (2F-2): resolve every leave-type name to the viewer's locale (active types come from `types`;
     // archived types with old ledger entries fall back to their stored English name).
     const localName = new Map(types.map((t) => [t.id, pickName(t.name, t.i18n, locale)]));
-    // Employee Leave View Configuration (65dec703): resolve each active type's ESS-view config (missing ⇒
-    // all-visible). Archived types with only old ledger entries keep the all-visible placeholder set above.
-    const essViewByType = new Map(types.map((t) => [t.id, resolveEssView(t.essViewConfig as Record<string, boolean> | null)]));
+    // bcf3c0ce: every Leave Summary line is visible for every type (resolveEssView ignores the stored config).
+    const essViewByType = new Map(types.map((t) => [t.id, resolveEssView()]));
     // The active catalogue already carries presentation and pooling metadata. Only retained
     // ledger or pending rows outside that catalogue need a second lookup.
     const visualByType = new Map(types.map(type => [type.id, type] as const));
@@ -4423,7 +4417,7 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
       const retained = own
         ? own.typeRows<TypeRow>(typeColumns, (type) => retainedIds.includes(type.id))
         : await tx.select({
-        ...typePresentation, name: leaveType.name, i18n: leaveType.i18n, essViewConfig: leaveType.essViewConfig,
+        ...typePresentation, name: leaveType.name, i18n: leaveType.i18n,
       }).from(leaveType).where(inArray(leaveType.id, retainedIds));
       for (const type of retained) visualByType.set(type.id, type);
     }
@@ -4437,21 +4431,10 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
         r.code = v.code;
         r.role = v.role;
       }
-      // Leave grouping visibility (b653ac1b): resolve the HR-editable placement for this type. Precedence
-      // (single source of truth for hidden = visible_to_employee): flag false ⇒ 'hidden'; else an explicit
-      // ess_placement ('primary'|'secondary') wins; else the code-keyed default (lib/leave-groups.ts). This
-      // is PRESENTATION metadata only — it does not filter `out` here (7b11f1c1's flag gate below owns the
-      // ESS drop); the planned 6d78f373 cards-and-groups renderer consumes r.placement.
-      // 5ff7daff: the ROLE goes in too. `PRIMARY_CODES` holds the codes the seed writes, and this tenant's
-      // replacement type is coded `RL` — so a role-classified type with an unseeded code used to fall out
-      // of the Primary cards and into an "Other" group. Role is a DEFAULT only: an explicit ess_placement
-      // and the visibility flag still win, above.
-      r.placement = resolvePlacement(
-        v?.code ?? r.code,
-        v?.essPlacement ?? null,
-        v?.visibleToEmployee ?? null,
-        v?.role ?? r.role ?? null,
-      );
+      // Leave grouping (b653ac1b, reduced by bcf3c0ce): the built-in placement for this type — the role map,
+      // then the code map (lib/leave-groups.ts). No HR override and no hidden state any more: presentation
+      // metadata only, it never filters `out`.
+      r.placement = resolvePlacement(v?.code ?? r.code, v?.role ?? r.role ?? null      );
     }
     /**
      * r209 — THE SHARED POOL, READ AS ONE FIGURE.
@@ -4601,25 +4584,11 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
       }
     }
 
-    // Leave Type Employee Visibility (7b11f1c1) — visibility gate. HR can hide a whole leave type from the
-    // /me Leave tab (visible_to_employee=false) — its balance, its pending request, and its no-activity menu
-    // entry all disappear. SINGLE choke point covering all three ways a row enters `out` (ledger rows, the
-    // pending-only tail, the eligible-no-activity tail): build the hidden-type-id set from the active `types`
-    // select and filter `out` once here. NULL ⇒ visible (backward compatible). Archived types (present only
-    // via old ledger rows, not in `types`) are never flagged hidden — they are dropped by the SEPARATE
-    // archived gate immediately below (ec991c2a), which is a different question with a different flag.
-    //
-    // 994a5287: the gate is SELF-SERVICE ONLY, which is what `includeHidden` now makes true rather than
-    // merely asserted. Hiding a leave type from employees is a statement about what THEY see; it was never
-    // meant to remove the type from HR's own Employee Balances screen, and doing so is exactly the "some
-    // Leave Types may not appear" the reporter raised. Admin callers pass includeHidden and see everything.
-    // Because a hidden type is dropped here for self-service, leaveEntitlementBreakdown is never requested
-    // for it on that path (it is called per surviving balance row), so no separate change is needed there.
-    const hiddenTypeIds = new Set(types.filter((t) => t.visibleToEmployee === false).map((t) => t.id));
-    const visible =
-      opts.includeHidden || hiddenTypeIds.size === 0
-        ? out
-        : out.filter((r) => !hiddenTypeIds.has(r.leaveTypeId));
+    // bcf3c0ce (owner-approved plan) — NO SEPARATE VISIBILITY GATE. The 7b11f1c1 visible_to_employee switch left
+    // the leave type screen: every type the employee is ELIGIBLE for (the profile gate on the no-activity tail
+    // above, and the ledger/pending rows that already exist) appears. The column is kept but no longer read, so
+    // `includeHidden` no longer changes this read's answer; it stays in the options for its callers.
+    const visible = out;
 
     /**
      * a0b90c81 — A MEMBER OF A PLACED SHARED GROUP DRAWS NO CARD OF ITS OWN.
@@ -5235,7 +5204,7 @@ export function leaveEntitlementBreakdown(
  * against the engine's 5. Built at call time, exactly as the inline select always was.
  */
 const breakdownTypeColumns = () => ({
-  id: leaveType.id, name: leaveType.name, code: leaveType.code, role: leaveType.role, i18n: leaveType.i18n, essViewConfig: leaveType.essViewConfig, formulaExplanations: leaveType.formulaExplanations, yearCycleOverride: leaveType.yearCycleOverride,
+  id: leaveType.id, name: leaveType.name, code: leaveType.code, role: leaveType.role, i18n: leaveType.i18n, yearCycleOverride: leaveType.yearCycleOverride,
   // 845903a3 (r313) — the ENTITLEMENT rounding trio. a76bbe93 moved it into `leaveTypeRuleColumns`: it now
   // rounds the days credited for leave given up front, so the granting engines and the projection kernel
   // must read it identically, and this read gets it from the same map.
@@ -5868,13 +5837,16 @@ export async function leaveEntitlementBreakdownTx(
         sourceRequestId: r.sourceRequestId,
         reason: r.reason,
       })),
-      essView: resolveEssView(type.essViewConfig as Record<string, boolean> | null),
+      essView: resolveEssView(),
       // 00307068: resolved over THIS type's own key set — the six Replacement Leave columns for the
       // replacement type, the nine summary items for everything else.
       // 5ff7daff: by ROLE first (the row is passed whole, not just its code), so a tenant whose replacement
       // type is coded `RL` gets its COLUMN wording resolved instead of nine summary keys that name nothing
       // on its table.
-      formulaExplanations: resolveLeaveFormulaForCode(type, type.formulaExplanations as Record<string, LeaveFormulaEntry> | null),
+      // bcf3c0ce (owner-approved plan): HR's per-type wording is no longer shown. Every key resolves to null so
+      // each employee surface falls back to the ONE standard, translated explanation per line
+      // (leave.breakdown.summaryTip.*); the stored leave_type.formula_explanations is kept but not read.
+      formulaExplanations: resolveLeaveFormulaForCode(type, null),
       // r303: attached only when asked, so a caller that did not ask receives the object it always did.
       ...(derivation ? { derivation } : {}),
     };

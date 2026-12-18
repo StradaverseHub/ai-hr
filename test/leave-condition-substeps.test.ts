@@ -445,8 +445,12 @@ describe('08bc6841 · Leave Application Rules — the seven rule groups as a car
     // r301 (83511d3b) adds the TWELFTH: Cancel Approved Leave — whether, how early and with whose approval an
     // employee may cancel leave of this type after it was approved. It is last on the tab (after the apply
     // message), where the approved plan and its mockup place it.
+    //
+    // 0a9934e0 stage 1 (owner-approved plan) takes FOUR away: Maximum Consecutive Leave, Backdated leave, Advance
+    // notice and Day Type Inclusion MOVED to Step 1 (one place to edit each), leaving a read-only line here, which
+    // is a <MovedToStepOne> whose class lives in its component, not in this slice. Twelve less four is eight.
     const cards = rules.split('break-inside-avoid').length - 1;
-    expect(cards, 'every rule card (plus the half-day slot wrapper) carries break-inside-avoid').toBe(12);
+    expect(cards, 'every rule card (plus the half-day slot wrapper) carries break-inside-avoid').toBe(8);
   });
 
   it('each rule card is a single surface — no padded box nested inside a padded box', () => {
@@ -471,11 +475,19 @@ describe('08bc6841 · Leave Application Rules — the seven rule groups as a car
       '<NegativeBalanceForm',
     );
     expect(rules.includes('<NegativeBalanceForm'), 'and NOT also on tab 4 — one home per card').toBe(false);
+    // 0a9934e0 stage 1 — backdating, advance notice and day types MOVED to Step 1, in that order there; the
+    // cards that stay on tab 4 keep their source order.
+    const MOVED = ['name="backdating"', 'name="minAdvance"', 'name="dayTypeInclusion"'];
     let cursor = -1;
-    for (const marker of RULE_MARKERS.filter((m) => m !== 'name="negativeBalance"')) {
+    for (const marker of RULE_MARKERS.filter((m) => m !== 'name="negativeBalance"' && !MOVED.includes(m))) {
       const at = rules.indexOf(`<input type="hidden" ${marker} value="1" />`);
       expect(at, `${marker} rule card inside the rules grid, in source order`).toBeGreaterThan(cursor);
       cursor = at;
+    }
+    const step1 = tabSegment('identity');
+    for (const marker of MOVED) {
+      expect(rules.includes(`<input type="hidden" ${marker} value="1" />`), `${marker} left tab 4`).toBe(false);
+      expect(step1, `${marker} is on Step 1`).toContain(`<input type="hidden" ${marker} value="1" />`);
     }
   });
 
@@ -488,7 +500,8 @@ describe('08bc6841 · Leave Application Rules — the seven rule groups as a car
   });
 
   it('the EMERGENCY gates on backdating + advance-notice survive the re-layout (the EL config-trap)', () => {
-    const rules = subStepSlice(essSegment(), 'rules');
+    // 0a9934e0 stage 1 — the two gated groups moved to Step 1's Application Timing, gates and all.
+    const rules = tabSegment('identity');
     // Both gated groups still render only for non-EMERGENCY types.
     const gates = rules.match(/\{code !== 'EMERGENCY' && \(/g) ?? [];
     expect(gates.length).toBe(2);
