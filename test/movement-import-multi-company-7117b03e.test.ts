@@ -19,6 +19,8 @@ import {createMovementEvent,movementCurrentState,movementHistory} from '../core/
 import {commitMovementImport,movementImportTemplateData,previewMovementImport} from '../core/movement-import';
 import {buildMovementWorkbook} from '../lib/movement-workbook.server';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {movementImportIssueText} from '../lib/movement-import-issues';
+import en from '../messages/en.json';
 import {companyOnDate} from '../core/employment-company';
 import type {MovementImportPreview,MovementImportRecord} from '../lib/movement-import-contract';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
@@ -27,6 +29,8 @@ let b:Base;
 beforeAll(migrateTestDb);afterAll(closeAll);
 const day=(offset:number)=>new Date(Date.parse(todayInKualaLumpur()+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
 const resolve=(_key:string,fallback:string)=>fallback;
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dmy=(iso:string)=>`${iso.slice(8,10)}-${MONTHS[Number(iso.slice(5,7))-1]}-${iso.slice(0,4)}`;
 /** A version 5 record: no Company ID, the company comes from the Employee ID. */
 const fresh=(row:number,code:string,cells:MovementImportRecord['cells']):MovementImportRecord=>({row,employeeCode:code,companyCode:'',companyFromEmployee:true,cells,errors:[],importVersion:2,source:{sheet:'Movements',row},sourceRows:[row],before:{}});
 const SOURCE='fictional-multi-company';
@@ -80,22 +84,33 @@ describe('Movement import across companies (7117b03e)',()=>{
   ]);
  });
 
- it('checks a row dated before an existing later Entity Transfer against that period’s company, and refuses another company’s value on that row',async()=>{
+ it('refuses at the check, with the save’s own reason, a row dated before an existing later Entity Transfer, and the save writes nothing',async()=>{
   await createMovementEvent(ctx,{employmentId:emp,kind:'entityTransfer',effectiveDate:day(-200),companyId:companyB,departmentId:deptB,remarks:'Fictional move to Beta'});
   await createMovementEvent(ctx,{employmentId:emp,kind:'entityTransfer',effectiveDate:day(-50),companyId:companyC,departmentId:deptC,remarks:'Fictional move to Gamma'});
-  expect((await movementCurrentState(ctx,emp)).companyId).toBe(companyC);
-  // A value only Beta may use, on a row dated in the Beta period: accepted.
-  const valid=[fresh(2,'MC-0001',{kind:'transfer',effectiveDate:day(-100),departmentId:deptBOnly,remarks:'Fictional Beta transfer'})];
-  const p=await check(ctx,valid);
-  expect(rowsOf(p,'MC-0001')[0]).toMatchObject({status:'valid',errors:[],companyOnDate:'Fictional Beta Sdn Bhd'});
-  // The check writes nothing. (Saving an ordinary Transfer dated inside an earlier company period, before a later
-  // company record, is refused at save by the existing position-record rule; reported for a follow-up decision.)
-  expect(await movementCurrentState(ctx,emp)).toMatchObject({companyId:companyC,departmentId:deptC});
+  const stateBefore=await movementCurrentState(ctx,emp),historyBefore=(await movementHistory(ctx,emp)).length;
+  const events=async()=>(await owner.db.select({id:schema.domainEvent.id}).from(schema.domainEvent).where(eq(schema.domainEvent.subjectEmploymentId,emp))).length;
+  const eventsBefore=await events();
+  // Board 7117b03e (decision b) — importing history before a later Entity Transfer is refused for now, at the check.
+  const backdated=[fresh(2,'MC-0001',{kind:'transfer',effectiveDate:day(-100),departmentId:deptBOnly,remarks:'Fictional Beta transfer'})];
+  const p=await check(ctx,backdated);
+  const row=rowsOf(p,'MC-0001')[0];
+  expect(row).toMatchObject({status:'invalid',errors:[`movement_before_current_record:${day(-50)}`]});
+  expect(p.employees[0].fingerprint).toBeFalsy();
+  // The reason names the current record's date as DD-MMM-YYYY.
+  const text=movementImportIssueText(row.errors,(key,fallback)=>{const value=key.split('.').reduce<unknown>((node,part)=>(node as Record<string,unknown>|undefined)?.[part],en);return typeof value==='string'?value:fallback;});
+  expect(text).toContain(dmy(day(-50)));
+  // The save gives the same answer and writes nothing.
+  // (With no employee passing the check the save either refuses the request or imports nothing; either way nothing is written.)
+  const saved=await confirm(ctx,backdated,p).catch((error:unknown)=>error);
+  if(!(saved instanceof Error))expect(saved.imported).toBe(0);
+  expect(await events()).toBe(eventsBefore);
+  expect((await movementHistory(ctx,emp)).length).toBe(historyBefore);
+  expect(await movementCurrentState(ctx,emp)).toEqual(stateBefore);
   expect(await datedCompany(day(-100))).toBe(companyB);
-  // A Gamma-only value on a row dated in the Beta period: refused on that row.
-  const refused=await check(ctx,[fresh(2,'MC-0001',{kind:'transfer',effectiveDate:day(-90),departmentId:deptC,remarks:'Fictional wrong company'})]);
-  expect(rowsOf(refused,'MC-0001')[0].status).toBe('invalid');
-  expect(rowsOf(refused,'MC-0001')[0].errors.join(' ')).toContain('departmentId');
+  // A row on or after the current record's date is checked against the company in force then (Gamma).
+  const current=await check(ctx,[fresh(2,'MC-0001',{kind:'transfer',effectiveDate:day(-20),departmentId:deptBOnly,remarks:'Fictional wrong company'})]);
+  expect(rowsOf(current,'MC-0001')[0].status).toBe('invalid');
+  expect(rowsOf(current,'MC-0001')[0].errors.join(' ')).toContain('departmentId');
  });
 
  it('refuses a company outside the importer’s access exactly like an unknown company, without naming it',async()=>{

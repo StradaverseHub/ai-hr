@@ -24,8 +24,17 @@ only the company (and what follows it) changes from its date (b7b22514, the date
 2. **Each row on its own date's company.** The check and the save resolve a row's values against the company the
    employee is in on the row's Effective Date (`companyOnDate`, core/employment-company.ts, the dated assignment
    company), not today's employment company; an Entity Transfer row uses its destination. A row dated before an existing
-   later Entity Transfer therefore names that period's departments and positions; another company's value on that row
-   is refused on the row. The row needs import rights on that company, as an Entity Transfer row needs both.
+   later Entity Transfer is checked against that period's company. The row needs import rights on that company, as an
+   Entity Transfer row needs both.
+2a. **History before a later Entity Transfer is refused for now** (coordinator decision, option b, 18 Dec 2026). A row
+   that changes the company or position record (company, department, position, business unit, cost centre, location or
+   employment type) on a date before the employee's current company and position record is refused at the check with
+   the save's own reason, `movement_before_current_record` naming that record's date as DD-MMM-YYYY, so the check and
+   the save always give the same answer and nothing is written. Hired, history-classified and Update/Delete rows keep
+   their own owners; rows that change no company or position value (a back-dated salary change, for example) are
+   unaffected. Importing such history by replaying the later movements through the import (as createMovementEvent does
+   for a single back-dated movement) is a possible later item; it would replay statutory and payroll history and needs
+   its own decision.
 3. **Preview.** Each checked row shows "Company on this date" (with 0eb763ed's Direct Superior on this date). Employment
    History already shows each event's company as of its date (r78c) and the Employment tab today's company.
 4. **Isolation.** A Company ID outside the importer's access is refused with exactly the unknown-code refusal; nothing
