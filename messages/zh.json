@@ -32928,8 +32928,7 @@
       "noMatches": "没有匹配项",
       "groups": {
         "organisation": "组织",
-        "job": "职位与雇佣",
-        "attendance": "考勤"
+        "job": "职位与雇佣"
       },
       "namedEmployees": "另外包含这些员工（可选）",
       "searchEmployees": "搜索员工…",
@@ -33057,6 +33056,7 @@
       "order": "这些规则先选取并舍入当天符合条件的加班分钟。随后，1. 常规设置中的区间舍入在所选区间内适用。除非确实需要两者，请只在一处设置舍入。",
       "notSet": "此模式尚未设置计算规则。",
       "add": "添加计算规则",
+      "remove": "移除计算规则",
       "midnightSource": "当加班跨过午夜进入由另一模式处理的日期时，适用加班开始当天所用模式的规则。",
       "unsupportedRounding": "已保存的舍入（{rounding}）在此不提供。除非您选择其他选项，否则将保留。",
       "savedRounding": "已保存的舍入：{mode} {step}",

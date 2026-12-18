@@ -76,6 +76,9 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
   const summary=useEligibilitySummary();
   const rulesSummary=useCalculationRulesSummary();
   const [pattern,setPattern]=useState<OvertimePattern>(()=>initialDefinition);
+  // 24f1f0c9: Remove in Step 3 posts calculationRules:null so the server drops saved rules; an untouched draft never posts
+  // the key and the saved rules stay (lib/overtime-pattern-editor-scope.ts).
+  const [rulesRemoved,setRulesRemoved]=useState(false);
   // 948d1662: a saved Pay Item is kept on a projected older draft only when it pays by hours (the table's Minutes/Hours units).
   const [settings,setSettings]=useState<OvertimeSettings|null>(()=>definitionToOvertimeSettings(initialDefinition,id=>setup.payItems.some(item=>item.id===id&&item.pricedBy==='hours')));
   const [code,setCode]=useState(detail?.pattern.code??'');
@@ -100,6 +103,7 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
   const archived=Boolean(detail?.pattern.archivedAt);
   const editable=!readOnly&&(!detail||detail.writable)&&(!version||!version.activatedAt)&&!archived;
   const draft:OvertimeEditorDraft={code,name,description,definition:pattern,companyIds,...(settings?{settings}:{}),plannedEligibility:planned};
+  if(rulesRemoved&&!pattern.calculationRules)draft.definition={...pattern,calculationRules:null};
   const fingerprint=JSON.stringify(draft);
   const baseline=useRef(fingerprint);
   const dirty=fingerprint!==baseline.current;
@@ -203,7 +207,7 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
           <OvertimeEligibilityStep setup={setup} companyIds={companyIds} onCompanies={setCompanyIds} planned={planned} onPlanned={setPlanned} employeeOptions={employeeOptions} onEmployeeOptions={setEmployeeOptions} code={code} disabled={!editable}/>
         </div>
         <div role="tabpanel" id="ot-panel-calculation" aria-labelledby="ot-tab-calculation" hidden={section!=='calculation'} className="space-y-4 rounded-xl border border-border bg-card p-5">
-          <OvertimeCalculationRulesStep value={pattern.calculationRules} onChange={calculationRules=>setPattern(current=>({...current,calculationRules}))} disabled={!editable}/>
+          <OvertimeCalculationRulesStep value={pattern.calculationRules} onChange={calculationRules=>{setRulesRemoved(!calculationRules);setPattern(({calculationRules:_previous,...current})=>calculationRules?{...current,calculationRules}:current);}} disabled={!editable}/>
         </div>
       </fieldset>
       {editable?<div className="mt-4 flex items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{t(dirty?'unsaved':'savedState')}</span><ActionButton guardNavigation aria-busy={pending} type="submit" className={button} disabled={pending}>{t(pending?'working':'saveDraft')}</ActionButton></div>:<p className="mt-4 text-sm text-muted-foreground">{t(readOnly?'editor.viewOnly':'immutableHelp')}</p>}

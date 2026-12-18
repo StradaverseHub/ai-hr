@@ -251,8 +251,23 @@ describe('Step 3 Calculation Rules (board 24f1f0c9)',()=>{
   expect(within(panel).getByRole('checkbox',{name:new RegExp('^'+setting.splitAtMidnight)})).toBeChecked();
   expect(within(panel).getByRole('checkbox',{name:new RegExp('^'+setting.splitAtMidnight)})).toBeDisabled();
   expect(within(panel).queryByRole('button',{name:rules.add})).toBeNull();
+  expect(within(panel).queryByRole('button',{name:rules.remove})).toBeNull();
   const preview=tab('preview');
   expect(within(preview).getByText(`${setting.afterShift} · ${setting.splitAtMidnight} · ${setting.roundDown} · ${setting.stepMinutes.replace('{n}','30')}`)).toBeInTheDocument();
+ });
+ it('removes saved rules: the draft posts null so the server drops them, and Add brings defaults back',async()=>{
+  const item=draftDetail();item.versions[0]={...item.versions[0],definition:{...item.versions[0].definition as object,calculationRules:{beforeShift:true,afterShift:true,splitAtMidnight:false,offsetLateness:false,showLatenessExceptionAfterOffset:false,rounding:{mode:'down',step:15}}} as never};
+  wrap(<OvertimeWorkspace detail={item} version={item.versions[0]} setup={richSetup}/>);
+  const panel=tab('calculation');
+  expect(within(panel).getByRole('checkbox',{name:new RegExp('^'+setting.beforeShift)})).toBeChecked();
+  fireEvent.click(within(panel).getByRole('button',{name:rules.remove}));
+  expect(within(panel).getByText(rules.notSet)).toBeVisible();
+  expect(posted().definition.calculationRules).toBeNull();
+  fireEvent.click(screen.getAllByRole('button',{name:words.saveDraft})[0]);
+  await waitFor(()=>expect(mocks.save).toHaveBeenCalledOnce());
+  expect(mocks.save.mock.calls[0][0].draft.definition.calculationRules).toBeNull();
+  fireEvent.click(within(panel).getByRole('button',{name:rules.add}));
+  expect(posted().definition.calculationRules).toEqual({beforeShift:false,afterShift:true,splitAtMidnight:false,offsetLateness:false,showLatenessExceptionAfterOffset:false,rounding:{mode:'down',step:15}});
  });
 });
 

@@ -32928,8 +32928,7 @@
       "noMatches": "No matches",
       "groups": {
         "organisation": "Organisation",
-        "job": "Job and employment",
-        "attendance": "Attendance"
+        "job": "Job and employment"
       },
       "namedEmployees": "Also include these employees (optional)",
       "searchEmployees": "Search employees…",
@@ -33057,6 +33056,7 @@
       "order": "These rules select and round the day's eligible overtime minutes first. The range rounding in 1. General Settings then applies inside the chosen range, so set rounding in one place unless you mean both.",
       "notSet": "No Calculation Rules are set for this pattern yet.",
       "add": "Add Calculation Rules",
+      "remove": "Remove Calculation Rules",
       "midnightSource": "When overtime crosses midnight into a day handled by another pattern, the rules of the pattern for the day the overtime starts apply.",
       "unsupportedRounding": "The saved rounding ({rounding}) is not offered here. It is kept unless you choose another option.",
       "savedRounding": "Saved rounding: {mode} {step}",

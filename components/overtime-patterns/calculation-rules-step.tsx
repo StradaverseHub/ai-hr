@@ -3,7 +3,7 @@
  * Overtime (its labels and hints are reused), kept in this pattern version's definition. They are saved with the draft
  * through the existing Overtime Patterns owner (same administrator, company scope and revision checks) and are read by
  * the overtime calculation only after a company is switched over (Stage 2). A pattern without rules shows that plainly;
- * nothing is stored until HR adds them. */
+ * nothing is stored until HR adds them, and Remove takes them out of the draft again. */
 import {useTranslations} from 'next-intl';
 import {inputCls} from '@/components/ui';
 import {defaultOvertimePatternCalculationRules,overtimeCalculationRoundingOffered,OVERTIME_CALCULATION_OFFERED_MODES,OVERTIME_CALCULATION_OFFERED_STEPS,
@@ -26,7 +26,7 @@ export function useCalculationRulesSummary(){
   };
 }
 
-export function OvertimeCalculationRulesStep({value,onChange,disabled}:{value:OvertimePatternCalculationRules|undefined;onChange:(next:OvertimePatternCalculationRules)=>void;disabled:boolean}){
+export function OvertimeCalculationRulesStep({value,onChange,disabled}:{value:OvertimePatternCalculationRules|undefined;onChange:(next:OvertimePatternCalculationRules|null)=>void;disabled:boolean}){
   const t=useTranslations('overtimePatterns.calculationRules'),ts=useTranslations('scheduleOvertimeSetting');
   const intro=<div className="space-y-1"><p className="text-sm text-muted-foreground">{t('intro')}</p><p className="text-xs text-muted-foreground">{t('order')}</p></div>;
   if(!value)return <div className="space-y-4" data-ot-calculation-rules="unset">
@@ -46,6 +46,7 @@ export function OvertimeCalculationRulesStep({value,onChange,disabled}:{value:Ov
   const step=value.rounding.step;
   return <div className="space-y-4" data-ot-calculation-rules="set">
     {intro}
+    {!disabled?<button type="button" className={button} onClick={()=>onChange(null)}>{t('remove')}</button>:null}
     <section className={CARD} aria-label={ts('applicabilityTitle')}>
       <h4 className="text-sm font-semibold">{ts('applicabilityTitle')}</h4>
       {check('beforeShift',ts('beforeShift'),ts('beforeShiftHint'))}

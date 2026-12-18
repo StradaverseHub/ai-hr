@@ -1,5 +1,5 @@
-/** Board 24f1f0c9 (Stage 1): Overtime Patterns Step 3 Calculation Rules, the Schedule Group eligibility criterion and the
- * version-2 ("rules from pattern") group policy path in the duration owner. Version-1 revisions must compute exactly as
+/** Board 24f1f0c9 (Stage 1): Overtime Patterns Step 3 Calculation Rules, per-day pattern selection by Schedule Group (an
+ * advanced condition; the plain Eligibility criterion is held until Stage 2) and the version-2 ("rules from pattern") group policy path in the duration owner. Version-1 revisions must compute exactly as
  * before; a version-2 revision with the same rules must give the same minutes; nothing in Stage 1 can create version 2. */
 import {describe,expect,it} from 'vitest';
 import {deriveAttendancePolicyDurationProposal,attendancePolicyLatenessAfterOffset,type PolicyDurationProposalInput,type PolicyDurationProposalInputV2,type PolicyPatternRules} from '../packs/attendance/policy-duration';
@@ -10,7 +10,8 @@ import {attendancePolicySchedulePlacement,type PolicySchedulePlacementInput} fro
 import {OVERTIME_CALCULATION_ROUNDING_STEPS,defaultOvertimePatternCalculationRules,parseOvertimePatternCalculationRules,type OvertimePatternCalculationRules} from '../lib/overtime-pattern-calculation-rules';
 import {validateOvertimePattern,validateOvertimePatternDraft} from '../lib/overtime-pattern-schema';
 import {overtimeEditorDefinition} from '../lib/overtime-pattern-editor-scope';
-import {eligibilityCriteriaCondition,parsePlannedEligibility,plannedEligibilityTargets,selectionOnlyCriteria,OVERTIME_ELIGIBILITY_FIELDS} from '../lib/overtime-pattern-eligibility';
+import {parsePlannedEligibility,OVERTIME_ELIGIBILITY_FIELDS,OVERTIME_ELIGIBILITY_GROUPS} from '../lib/overtime-pattern-eligibility';
+import {resolveOvertimePattern} from '../lib/overtime-pattern-evaluate';
 import type {OvertimeFacts,OvertimePattern} from '../lib/overtime-pattern-model';
 import type {PolicyCalendarProof} from '../lib/attendance-policy-calendar';
 
@@ -55,10 +56,11 @@ function sameBothWays(policy:AttendanceGroupPolicy,over:Partial<PolicyDurationPr
 const known=(value:string|null)=>({state:'known' as const,value,provenance:{owner:'attendance' as const,reference:'fictional-day',asOf:sourceDate,basis:'recorded' as const}});
 const facts=(scheduleGroupId:string):OvertimeFacts=>({companyId:known(companyId),employmentId:known('00000000-0000-4000-8000-0000000000e1'),scheduleGroupId:known(scheduleGroupId)});
 const dayTypes=(values:string[]):OvertimePattern['eligibility']=>({id:'eligibility',type:'group',logic:'and',children:[{id:'days',type:'selection',field:'dayType',operator:'in',values}]});
+/** A group assignment on one Schedule Group, as Stage 2 will target it (the dated fact facts.scheduleGroupId). */
 function candidate(id:number,versionId:string,group:string,types:string[],rules:OvertimePatternCalculationRules|undefined,priority=100):PolicyPatternCandidate{
- const planned=parsePlannedEligibility({v:1,criteria:{scheduleGroupId:[group]},employmentIds:[],priority,from:sourceDate});
- return {assignmentId:`00000000-0000-4000-8000-${String(id).padStart(12,'0')}`,patternVersionId:versionId,priority:planned.priority,from:sourceDate,to:null,companyIds:[companyId],
-  target:plannedEligibilityTargets(planned).group,definition:{eligibility:dayTypes(types),...(rules?{calculationRules:rules}:{})}};
+ return {assignmentId:`00000000-0000-4000-8000-${String(id).padStart(12,'0')}`,patternVersionId:versionId,priority,from:sourceDate,to:null,companyIds:[companyId],
+  target:{type:'group',condition:{id:'eligibility',type:'group',logic:'and',children:[{id:'group',type:'selection',field:'scheduleGroupId',operator:'in',values:[group]}]}},
+  definition:{eligibility:dayTypes(types),...(rules?{calculationRules:rules}:{})}};
 }
 
 describe('Step 3 Calculation Rules contract',()=>{
@@ -90,17 +92,30 @@ describe('Step 3 Calculation Rules contract',()=>{
   expect('calculationRules' in overtimeEditorDefinition(base,{eligibility:base.eligibility},'MYR')).toBe(false);
   const changed={...rules,splitAtMidnight:true};
   expect(overtimeEditorDefinition({...base,calculationRules:rules},{eligibility:base.eligibility,calculationRules:changed},'MYR').calculationRules).toEqual(changed);
+  // Remove posts null: the saved rules go and nothing else changes.
+  const removed=overtimeEditorDefinition({...base,calculationRules:rules},{eligibility:base.eligibility,calculationRules:null},'MYR');
+  expect('calculationRules' in removed).toBe(false);
+  expect(JSON.stringify(removed)).toBe(JSON.stringify(overtimeEditorDefinition(base,{eligibility:base.eligibility},'MYR')));
  });
 });
 
-describe('Schedule Group eligibility criterion',()=>{
- it('is a plain id criterion compiled to the same selection condition the resolver reads',()=>{
-  expect(OVERTIME_ELIGIBILITY_FIELDS).toContain('scheduleGroupId');
-  const planned=parsePlannedEligibility({v:1,criteria:{scheduleGroupId:[groupA.toUpperCase(),groupA]},employmentIds:[],priority:100,from:null});
-  expect(planned.criteria).toEqual({scheduleGroupId:[groupA]});
-  expect(eligibilityCriteriaCondition(planned.criteria)).toEqual({id:'eligibility',type:'group',logic:'and',children:[{id:'eligibility_scheduleGroupId',type:'selection',field:'scheduleGroupId',operator:'in',values:[groupA]}]});
-  expect(selectionOnlyCriteria(eligibilityCriteriaCondition(planned.criteria))).toEqual({scheduleGroupId:[groupA]});
-  expect(()=>parsePlannedEligibility({v:1,criteria:{scheduleGroupId:['not-a-group']},employmentIds:[],priority:100,from:null})).toThrow();
+describe('Schedule Group pattern selection',()=>{
+ it('holds the plain Schedule Group Eligibility criterion until Stage 2: not offered, and refused when posted',()=>{
+  // Preview reads the employment's group today; the calculation reads the attendance day's resolved schedule rule
+  // (group, else shift, else Standard). Until one owner serves both, the criterion is not offered.
+  expect(OVERTIME_ELIGIBILITY_FIELDS).not.toContain('scheduleGroupId');
+  expect(Object.values(OVERTIME_ELIGIBILITY_GROUPS).flat()).not.toContain('scheduleGroupId');
+  expect(()=>parsePlannedEligibility({v:1,criteria:{scheduleGroupId:[groupA]},employmentIds:[],priority:100,from:null})).toThrow('Choose a supported eligibility field');
+ });
+ it('an unknown Schedule Group refuses wherever a Schedule Group pattern could win, which is why the criterion waits',()=>{
+  // Why the criterion waits: a day with no recorded schedule has an unknown group, and a candidate that could win then
+  // refuses. Stage 2 must supply the group from the same dated source for every employee before offering it.
+  const rules=defaultOvertimePatternCalculationRules();
+  const unknownGroup:OvertimeFacts={companyId:known(companyId),employmentId:known('00000000-0000-4000-8000-0000000000e1'),scheduleGroupId:{state:'unknown',reason:'recordedScheduleGroupUnavailable'}};
+  const {definition:_definition,...assignment}=candidate(1,patternFor.normal,groupA,['workday'],rules);
+  expect(resolveOvertimePattern([assignment],unknownGroup,sourceDate)).toMatchObject({status:'refused'});
+  expect(resolveOvertimePattern([assignment],facts(groupB),sourceDate)).toMatchObject({status:'none'});
+  expect(resolveOvertimePattern([assignment],facts(groupA),sourceDate)).toMatchObject({status:'selected'});
  });
  it('picks, per day type, the same pattern the Schedule Group setting chooses today',()=>{
   const policy=v1(),rules=attendanceGroupPolicyCalculationRules(policy);
@@ -150,7 +165,16 @@ describe('version-2 group policy: rules from the resolved pattern',()=>{
   expect(deriveAttendancePolicyDurationProposal(switchedInput(v1(),{},null))).toMatchObject({reason:'patternRulesUnavailable'});
   const off=v1({enabled:false});
   expect(deriveAttendancePolicyDurationProposal(switchedInput(off,{},undefined))).toEqual(deriveAttendancePolicyDurationProposal(input(off)));
-  expect(()=>deriveAttendancePolicyDurationProposal(switchedInput(v1(),{},{rules:{beforeShift:true}}))).toThrow();
+  // Malformed pattern-side input refuses (unavailable) rather than throwing or defaulting.
+  const unavailable={status:'unavailable',reason:'patternRulesUnavailable',authority:'proposalOnly'};
+  expect(deriveAttendancePolicyDurationProposal(switchedInput(v1(),{},{rules:{beforeShift:true}}))).toEqual(unavailable);
+  expect(deriveAttendancePolicyDurationProposal(switchedInput(v1(),{},{rules:'on'}))).toEqual(unavailable);
+  const good=patternRulesOf(v1());
+  expect(deriveAttendancePolicyDurationProposal(switchedInput(v1(),{},{...good,patternVersionIds:{normal:'not-an-id'}}))).toEqual(unavailable);
+  expect(deriveAttendancePolicyDurationProposal(switchedInput(v1(),{},{...good,patternVersionIds:{weekend:patternFor.normal} as never}))).toEqual(unavailable);
+  expect(deriveAttendancePolicyDurationProposal(switchedInput(v1(),{},{...good,patternVersionIds:[patternFor.normal] as never}))).toEqual(unavailable);
+  expect(attendancePolicyRules(toV2(v1()),2880,{rules:{beforeShift:true}})).toEqual({state:'unavailable',reason:'patternRulesUnavailable'});
+  expect(attendancePolicyLatenessAfterOffset(toV2(v1({offsetLateness:true})),{status:'calculated'} as never,{rules:{beforeShift:true}})).toBeNull();
  });
  it.each([[false,false],[true,false],[false,true],[true,true]])('gives the same before/after shift windows and minutes (before %s, after %s)',(beforeShift,afterShift)=>{
   const policy=v1({beforeShift,afterShift});

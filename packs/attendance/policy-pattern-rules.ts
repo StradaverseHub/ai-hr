@@ -1,10 +1,12 @@
 /** Board 24f1f0c9 (Stage 1) — which Overtime Pattern, and therefore which Step 3 Calculation Rules, a version-2 group
  * policy uses for one attendance day. Pure and DB-free: the canonical Attendance reader supplies the dated assignment
  * candidates (the same rows resolveOvertimePattern already reads), each with its version's Day Types Included and saved
- * calculationRules, plus the recorded facts of the day (including facts.scheduleGroupId from the dated schedule).
+ * calculationRules, plus the recorded facts of the day (facts.scheduleGroupId is the attendance day's resolved schedule
+ * rule: the employee's group, else the shift's rule, else Standard; unknown when no schedule was recorded).
  *
  * Today's version-1 Schedule Group setting names one pattern per day class. The version-2 equivalent is found through
- * Eligibility (now including Schedule Group) and Day Types Included: candidates whose pattern does not include the
+ * assignment targets (a Schedule Group condition; the plain Eligibility criterion is held until Stage 2, see ADR-0134)
+ * and Day Types Included: candidates whose pattern does not include the
  * day's type are set aside first, then the shared resolver applies its rank and priority rules unchanged (named
  * employees outrank groups; higher priority wins; an equal winner or an unknown that could win refuses).
  *

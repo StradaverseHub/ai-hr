@@ -48,8 +48,10 @@ export function overtimeEditorDefinition(base:unknown,posted:unknown,companyCurr
  const saved=overtimeObject(base,'pattern'),browser=overtimeObject(posted,'pattern');
  if(!('eligibility' in browser))overtimeRefuse('invalid','eligibility','Choose who this pattern applies to.');
  const next:Record<string,unknown>={...saved,eligibility:browser.eligibility};
- // Validated by the pack's draft owner (parseOvertimePatternCalculationRules) before it is stored.
- if(browser.calculationRules!==undefined&&browser.calculationRules!==null)next.calculationRules=browser.calculationRules;
+ // Validated by the pack's draft owner (parseOvertimePatternCalculationRules) before it is stored. Not posted: the saved
+ // rules (or none) stay. Posted null: HR removed them in Step 3, so the draft keeps no rules.
+ if(browser.calculationRules===null)delete next.calculationRules;
+ else if(browser.calculationRules!==undefined)next.calculationRules=browser.calculationRules;
  const currency=saved.currency as {code?:unknown}|undefined;
  if(!currency||typeof currency!=='object'||currency.code===''||currency.code===undefined)next.currency=overtimeEditorCurrency(companyCurrency);
  return next;

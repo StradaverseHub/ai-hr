@@ -32928,8 +32928,7 @@
       "noMatches": "Tiada padanan",
       "groups": {
         "organisation": "Organisasi",
-        "job": "Jawatan dan pekerjaan",
-        "attendance": "Kehadiran"
+        "job": "Jawatan dan pekerjaan"
       },
       "namedEmployees": "Sertakan juga pekerja ini (pilihan)",
       "searchEmployees": "Cari pekerja…",
@@ -33057,6 +33056,7 @@
       "order": "Peraturan ini memilih dan membundarkan minit kerja lebih masa yang layak pada hari itu terlebih dahulu. Pembundaran julat dalam 1. Tetapan Umum kemudian digunakan dalam julat yang dipilih, jadi tetapkan pembundaran di satu tempat sahaja melainkan anda memang mahukan kedua-duanya.",
       "notSet": "Belum ada Peraturan Pengiraan untuk corak ini.",
       "add": "Tambah Peraturan Pengiraan",
+      "remove": "Buang Peraturan Pengiraan",
       "midnightSource": "Apabila kerja lebih masa melepasi tengah malam ke hari yang dikendalikan oleh corak lain, peraturan corak bagi hari kerja lebih masa itu bermula akan digunakan.",
       "unsupportedRounding": "Pembundaran yang disimpan ({rounding}) tidak ditawarkan di sini. Ia dikekalkan melainkan anda memilih pilihan lain.",
       "savedRounding": "Pembundaran disimpan: {mode} {step}",

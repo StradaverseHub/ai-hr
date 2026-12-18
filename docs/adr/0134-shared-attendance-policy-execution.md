@@ -538,8 +538,13 @@ Owner-approved plan (board 24f1f0c9, two stages). Stage 1 builds the new owner w
   definition (same bytes and digest). Edited on Step 3 Calculation Rules (Preview is now Step 4) through the existing
   draft owner, so the existing administrator, company-scope and revision checks apply. Order is unchanged: these rules
   round the day's eligible minutes; range rounding then applies inside the chosen range.
-- **Eligibility.** Pattern Eligibility gains a Schedule Group criterion (`scheduleGroupId`), matched against the
-  canonical day's dated schedule group. The existing 0551 reference trigger already knows the field; no migration.
+- **Eligibility (held).** The plain Schedule Group Eligibility criterion is not offered in Stage 1 and the pack refuses
+  it. The calculation's `facts.scheduleGroupId` is the attendance day's resolved schedule rule (the employment's group,
+  else the shift's rule, else the tenant Standard; `core/attendance.ts`), and is unknown when no schedule was recorded,
+  while Preview can only read the employment's group today. An unknown group also makes any activated pattern targeting a
+  Schedule Group refuse for that employee's day. Stage 2 must give Preview and the calculation one set-based owner for
+  the group and supply it for every day before offering the criterion. Selection by Schedule Group is still proven at
+  the resolver with a Schedule Group target condition.
 - **Policy version 2.** `AttendanceGroupPolicyV2` ("rules from pattern") keeps approval, the Auto method, the unclocked
   permission, backdate control and the per-day-type minimum/maximum minutes (HR question 5: they stay with the group);
   it has no moved rules and no per-day-type pattern. `attendancePolicyRules` is the one place the rules source is
@@ -556,6 +561,7 @@ Owner-approved plan (board 24f1f0c9, two stages). Stage 1 builds the new owner w
 
 Evidence: `test/overtime-calculation-rules-24f1f0c9.test.ts` (version 1 byte-identical; version 2 with the same rules
 equals version 1 for before/after shift, midnight split across day types, lateness offset with exception, every rounding
-mode and step, and two groups sharing one pattern; Schedule Group eligibility picks today's per-day pattern),
+mode and step, and two groups sharing one pattern; a Schedule Group target picks today's per-day pattern; malformed
+pattern rules refuse instead of throwing),
 `test/overtime-calculation-rules-24f1f0c9-db.test.ts` (Step 3 save refused for non-admin, out-of-scope company, stale
-revision and malformed rules) and `test/overtime-pattern-workspace.dom.test.tsx` (Step 3 in six locales).
+revision and malformed rules; Remove drops saved rules; a posted Schedule Group criterion is refused) and `test/overtime-pattern-workspace.dom.test.tsx` (Step 3 in six locales).

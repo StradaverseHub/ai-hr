@@ -3,6 +3,7 @@
  * No old group receives these semantics merely because the new module exists. */
 import {overtimeDate,overtimeInteger,overtimeKeys,overtimeObject,overtimeRefuse,overtimeUuid} from './overtime-pattern-schema';
 import {parseOvertimePatternCalculationRules,type OvertimePatternCalculationRules} from './overtime-pattern-calculation-rules';
+import {OvertimePatternError} from './overtime-pattern-model';
 export const ATTENDANCE_POLICY_DAY_CLASSES=['normal','off','rest','publicHoliday','replacementHoliday'] as const;
 export type AttendancePolicyDayClass=typeof ATTENDANCE_POLICY_DAY_CLASSES[number];
 /** 2f803985 adds the 45-minute step the Overtime Setting offers (15, 30, 45); 5, 10 and 60 stay valid for stored policies. */
@@ -134,9 +135,18 @@ export function attendancePolicyRules(policy:StoredAttendanceGroupPolicy,maxPeri
  if(version!==2)return {state:'known',source:'groupPolicy',policy:validateAttendanceGroupPolicy(policy,maxPeriodMinutes)};
  const v2=validateAttendanceGroupPolicyV2(policy,maxPeriodMinutes);
  if(v2.overtime.enabled&&(pattern?.rules===undefined||pattern.rules===null))return {state:'unavailable',reason:'patternRulesUnavailable'};
- const rules=pattern?.rules===undefined||pattern.rules===null?null:parseOvertimePatternCalculationRules(pattern.rules);
- const ids=pattern?.patternVersionIds??{};
- for(const id of Object.values(ids))overtimeUuid(id,'pattern.patternVersionIds');
+ // The pattern side is read from another owner: anything malformed there refuses this calculation (unavailable),
+ // it never throws past the caller and never falls back to a default. Only known day classes may carry an id.
+ let rules:OvertimePatternCalculationRules|null=null;const ids:Partial<Record<AttendancePolicyDayClass,string>>={};
+ try{
+  rules=pattern?.rules===undefined||pattern.rules===null?null:parseOvertimePatternCalculationRules(pattern.rules);
+  const rawIds=pattern?.patternVersionIds??{};
+  if(!rawIds||typeof rawIds!=='object'||Array.isArray(rawIds))return {state:'unavailable',reason:'patternRulesUnavailable'};
+  for(const [key,id] of Object.entries(rawIds)){
+   if(!(ATTENDANCE_POLICY_DAY_CLASSES as readonly string[]).includes(key))return {state:'unavailable',reason:'patternRulesUnavailable'};
+   ids[key as AttendancePolicyDayClass]=overtimeUuid(id,'pattern.patternVersionIds.'+key);
+  }
+ }catch(error){if(error instanceof OvertimePatternError)return {state:'unavailable',reason:'patternRulesUnavailable'};throw error;}
  const ot=v2.overtime;
  return {state:'known',source:'pattern',policy:{version:1,clock:{...v2.clock},overtime:{enabled:ot.enabled,
   beforeShift:rules?.beforeShift??false,afterShift:rules?.afterShift??false,allowBackdatedWithoutClock:ot.allowBackdatedWithoutClock,

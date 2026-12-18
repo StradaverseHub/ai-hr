@@ -1,7 +1,8 @@
-/** Board 24f1f0c9 (Stage 1): Step 3 Calculation Rules save through the existing Overtime Patterns owner, and the new
- * Schedule Group eligibility criterion is checked against real records. Real database, through the actual server action:
- * an administrator's save stores the rules (and nothing else hidden changes); a non-admin, an administrator outside the
- * pattern's companies, a stale revision and malformed rules are refused and write nothing. */
+/** Board 24f1f0c9 (Stage 1): Step 3 Calculation Rules save through the existing Overtime Patterns owner. Real database,
+ * through the actual server action: an administrator's save stores the rules (and nothing else hidden changes) and
+ * Remove takes them out again; a non-admin, an administrator outside the pattern's companies, a stale revision and
+ * malformed rules are refused and write nothing. The Schedule Group Eligibility criterion is held until Stage 2, so a
+ * posted one is refused. */
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {randomUUID} from 'node:crypto';
 import {asc,eq,sql} from 'drizzle-orm';
@@ -64,7 +65,14 @@ describe('Step 3 Calculation Rules save (board 24f1f0c9)',()=>{
   const again=await saveOvertimeDraftAction({patternId:saved.patternId,versionId:saved.versionId,expectedRevision:after.version.revision,
    draft:{...(posted([b.companyId],undefined) as object),definition:definition()} as never});
   expect(again).toMatchObject({ok:true});
-  expect(((await stored(saved.versionId)).version.definition as unknown as Record<string,unknown>).calculationRules).toEqual(rules);
+  const kept=await stored(saved.versionId);
+  expect((kept.version.definition as unknown as Record<string,unknown>).calculationRules).toEqual(rules);
+  // Remove in Step 3 posts null: the rules go and every other hidden value stays.
+  const removed=await saveOvertimeDraftAction({patternId:saved.patternId,versionId:saved.versionId,expectedRevision:kept.version.revision,draft:posted([b.companyId],null)});
+  expect(removed).toMatchObject({ok:true});
+  const gone=(await stored(saved.versionId)).version.definition as unknown as Record<string,unknown>;
+  expect('calculationRules' in gone).toBe(false);
+  expect(JSON.stringify(gone)).toBe(JSON.stringify(before.version.definition));
  });
  it('refuses a stale revision, malformed rules, a non-admin and an administrator outside the pattern, writing nothing',async()=>{
   const ctx=adminCtx(b),other=await createCompany(ctx,{legalName:'Second fictional rules employer',country:'MY',currency:'MYR'});
@@ -82,15 +90,15 @@ describe('Step 3 Calculation Rules save (board 24f1f0c9)',()=>{
   await expect(saveOvertimeDraftAction({patternId:saved.patternId,versionId:saved.versionId,expectedRevision:saved.revision,draft:posted([b.companyId],rules)})).rejects.toThrow('authorization-refused');
   expect(await stored(saved.versionId)).toEqual(before);
  });
- it('accepts an active Schedule Group as an Eligibility criterion and refuses an unknown one',async()=>{
-  const ctx=adminCtx(b),saved=await draft(ctx,[b.companyId]);
+ it('refuses a Schedule Group Eligibility criterion until Stage 2, writing nothing',async()=>{
+  const ctx=adminCtx(b),saved=await draft(ctx,[b.companyId]),before=await stored(saved.versionId);
+  const plannedOf=async()=>((await owner.db.execute(sql`select planned_eligibility from overtime_pattern_version where id=${saved.versionId}::uuid`)) as unknown as {planned_eligibility:unknown}[])[0].planned_eligibility;
+  const plannedBefore=await plannedOf();
   const [group]=await withTenant(ctx,tx=>tx.insert(s.attendanceRule).values({tenantId:b.tenantId,name:'Fictional rules group'}).returning());
   actAs(ctx,[b.companyId]);
-  const unknown=await saveOvertimeDraftAction({patternId:saved.patternId,versionId:saved.versionId,expectedRevision:saved.revision,draft:posted([b.companyId],rules,{scheduleGroupId:[randomUUID()]})});
-  expect(unknown).toMatchObject({ok:false,code:'unavailable',reason:'eligibilityReference'});
-  const ok=await saveOvertimeDraftAction({patternId:saved.patternId,versionId:saved.versionId,expectedRevision:saved.revision,draft:posted([b.companyId],rules,{scheduleGroupId:[group.id]})});
-  expect(ok).toMatchObject({ok:true});
-  const [row]=await owner.db.execute(sql`select planned_eligibility from overtime_pattern_version where id=${saved.versionId}::uuid`) as unknown as {planned_eligibility:unknown}[];
-  expect(row.planned_eligibility).toEqual({v:1,criteria:{scheduleGroupId:[group.id]},employmentIds:[],priority:100,from:null});
+  const refused=await saveOvertimeDraftAction({patternId:saved.patternId,versionId:saved.versionId,expectedRevision:saved.revision,draft:posted([b.companyId],rules,{scheduleGroupId:[group.id]})});
+  expect(refused).toMatchObject({ok:false,code:'invalid'});
+  expect(await stored(saved.versionId)).toEqual(before);
+  expect(await plannedOf()).toEqual(plannedBefore);
  });
 });
