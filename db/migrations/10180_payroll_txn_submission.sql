@@ -1,7 +1,8 @@
 -- 10180 — Payroll > Transaction Submission, stage 1 (board 6e7d2d2f): controlled submission and review of payroll
 -- transactions by non-HR users, transferred by HR reviewers into Individual Transaction.
 --
--- ADDITIVE ONLY. Eight new tables, six new functions, two triggers and one bulk-job kind. No existing table, column,
+-- ADDITIVE ONLY. Eight new tables, six new functions, three edit-guard triggers, two agent-acting refusals and one
+-- bulk-job kind. No existing table, column,
 -- constraint, policy, function or grant changes; nothing existing is read differently. Payroll calculation is untouched:
 -- a transfer writes each confirmed row through the existing Individual Transaction writer (core/payroll-individual-txn.ts
 -- createIndividualTxnsBulkTx) as source 'submission' with the line id as source_ref, so the existing unique index
@@ -20,8 +21,8 @@
 -- (composite key to the submission), so each uses the same predicate without a join.
 --
 -- Data minimisation. A submitter cannot read employment or person rows. app.payroll_txn_submitter_employees returns,
--- for a company the caller holds an active grant for, only the employment id, Employee ID, name and whether the
--- employment covers the month; it reads nothing from pay.
+-- for a company the caller holds an active grant for, only the employment id, Employee ID, name, whether the
+-- employment covers the month and the period facts the shared Employee ID resolver needs; it reads nothing from pay.
 --
 -- Writers reviewed: core/payroll-txn-submission.ts (all writes) and core/payroll-txn-submission-transfer.ts (the
 -- 'payroll_txn_submission_transfer' job, which stamps lines and settles the submission). Applies as the restricted owner.
@@ -230,11 +231,14 @@ GRANT EXECUTE ON FUNCTION app.payroll_txn_review_company_ids() TO ai_hr_app;
 --> statement-breakpoint
 
 -- The submitter's employee lookup: only for a company the caller holds an ACTIVE grant for (otherwise no rows), only
--- employment id, Employee ID, name and whether the employment covers the month. Exactly one of p_ids (rows being
+-- employment id, Employee ID, name, whether the employment covers the month, and the period facts the shared Employee
+-- ID resolver needs to choose among one person's periods (board a1412a3d: person, period end = the earliest exit date,
+-- creation order, hire date; lib/employee-code-period.ts). Exactly one of p_ids (rows being
 -- saved), p_codes (an import's Employee IDs) or p_term (a search of at least two characters) selects; at most
 -- 2,000 rows, 30 for a search. Staged import rows stay hidden until released (app.import_marker_visible).
 CREATE FUNCTION app.payroll_txn_submitter_employees(p_company uuid, p_period text, p_term text, p_codes text[], p_ids uuid[], p_limit integer)
- RETURNS TABLE(employment_id uuid, employee_code text, display_name text, employed_in_period boolean)
+ RETURNS TABLE(employment_id uuid, employee_code text, display_name text, employed_in_period boolean, person_id uuid, period_end text,
+   period_order text, period_start text)
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
  WITH caller AS (
    SELECT g.company_id FROM public.payroll_txn_submitter_grant g
@@ -248,7 +252,9 @@ CREATE FUNCTION app.payroll_txn_submitter_employees(p_company uuid, p_period tex
    WHERE p_ids IS NULL AND p_codes IS NULL AND length(btrim(coalesce(p_term, ''))) BETWEEN 2 AND 100
  )
  SELECT e.id, e.employee_code, p.full_name,
-        coalesce(m.first_day IS NOT NULL AND e.hired_on <= m.last_day AND (e.terminated_on IS NULL OR e.terminated_on >= m.first_day), false)
+        coalesce(m.first_day IS NOT NULL AND e.hired_on <= m.last_day AND (e.terminated_on IS NULL OR e.terminated_on >= m.first_day), false),
+        e.person_id, (least(e.resignation_date, e.last_working_date, e.terminated_on))::text,
+        to_char(e.created_at AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS'), e.hired_on::text
  FROM caller c
  JOIN public.employment e ON e.tenant_id = app.current_tenant_id() AND e.company_id = c.company_id
  JOIN public.person p ON p.id = e.person_id AND p.tenant_id = e.tenant_id
@@ -552,3 +558,14 @@ $$;
 REVOKE ALL ON FUNCTION app.payroll_txn_submission_notice_recipients(uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.payroll_txn_submission_notice_recipients(uuid) TO ai_hr_app;
+--> statement-breakpoint
+
+-- Agent acting sessions (9520, ADR on agent runs). A submission's review is a human decision: the reviewer returns,
+-- rejects or confirms it, and every decision is recorded in payroll_txn_submission_action. Neither row may be written
+-- by an AI agent's acting step, so both refuse ANY write while app.ai_agent_acting is set (the 9520 'any' guard, as on
+-- attendance_workflow_decision and letter_approval_decision). People's own sessions and the transfer job are unaffected.
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.payroll_txn_submission
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.payroll_txn_submission_action
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');

@@ -31,6 +31,7 @@ import {
   submissionReference, type ImportHeaderProblem, type LineProblem, type PayItemEntry, type SubmissionLineInput, type SubmissionStatus,
 } from '../lib/payroll-txn-submission-model';
 import type { TxnUnit } from '../lib/payroll-transaction-units';
+import { chooseEmployeeCodePeriodForRange, EmployeeCodeIndex, type EmployeeCodePeriodFacts } from '../lib/employee-code-period';
 
 export const PAYROLL_TXN_SUBMISSION_TRANSFER_JOB = 'payroll_txn_submission_transfer';
 
@@ -252,17 +253,23 @@ export async function submitterPayItems(s: SessionContext, companyId: string): P
 }
 
 export type SubmitterEmployee = { employmentId: string; employeeCode: string | null; name: string; employedInPeriod: boolean };
+/** A looked-up employment with the period facts the shared Employee ID resolver chooses by (never sent to a screen). */
+type EmployeeCandidate = SubmitterEmployee & { facts: EmployeeCodePeriodFacts };
 /** The submitter's employee search for one company and month (at most 30). */
 export async function searchSubmitterEmployees(s: SessionContext, p: { companyId: string; payPeriod: string; term: string }): Promise<SubmitterEmployee[]> {
   if (!isId(p.companyId) || !PAY_PERIOD_RE.test(p.payPeriod)) return [];
-  return withTenant(s, (tx) => lookupEmployeesTx(tx, { companyId: p.companyId, payPeriod: p.payPeriod, term: p.term }), { readOnlySnapshot: true });
+  const rows = await withTenant(s, (tx) => lookupEmployeesTx(tx, { companyId: p.companyId, payPeriod: p.payPeriod, term: p.term }), { readOnlySnapshot: true });
+  return rows.map(({ facts: _f, ...e }) => e);
 }
-async function lookupEmployeesTx(tx: Tx, p: { companyId: string; payPeriod: string; term?: string; codes?: string[]; ids?: string[] }): Promise<SubmitterEmployee[]> {
-  const rows = await tx.execute<{ employment_id: string; employee_code: string | null; display_name: string; employed_in_period: boolean }>(sql`
-    select employment_id, employee_code, display_name, employed_in_period from app.payroll_txn_submitter_employees(${p.companyId}::uuid, ${p.payPeriod},
+async function lookupEmployeesTx(tx: Tx, p: { companyId: string; payPeriod: string; term?: string; codes?: string[]; ids?: string[] }): Promise<EmployeeCandidate[]> {
+  const rows = await tx.execute<{ employment_id: string; employee_code: string | null; display_name: string; employed_in_period: boolean;
+    person_id: string | null; period_end: string | null; period_order: string | null; period_start: string | null }>(sql`
+    select employment_id, employee_code, display_name, employed_in_period, person_id, period_end, period_order, period_start
+    from app.payroll_txn_submitter_employees(${p.companyId}::uuid, ${p.payPeriod},
       ${p.term ?? null}, ${p.codes ? sql`array(select jsonb_array_elements_text(${textArray(p.codes)}))` : sql`null::text[]`},
       ${p.ids ? uuidArray(p.ids) : sql`null::uuid[]`}, ${p.codes || p.ids ? 2000 : 30})`);
-  return rows.map((r) => ({ employmentId: r.employment_id, employeeCode: r.employee_code, name: r.display_name, employedInPeriod: r.employed_in_period }));
+  return rows.map((r) => ({ employmentId: r.employment_id, employeeCode: r.employee_code, name: r.display_name, employedInPeriod: r.employed_in_period,
+    facts: { id: r.employment_id, personId: r.person_id, end: r.period_end, order: r.period_order, start: r.period_start } }));
 }
 
 // ── Submissions: reading ────────────────────────────────────────────────────────────────────────────────────────────
@@ -492,6 +499,14 @@ export type LineDraft = { employeeCode?: string; employmentId?: string; componen
   amount: string | number | null; remarks: string | null };
 type ValidLine = SubmissionLineInput & { employeeCode: string | null; employeeName: string; source: 'manual' | 'import'; importRow: number | null };
 
+const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** The first and last day of a 'YYYY-MM' pay month, as 'YYYY-MM-DD' (null outside that shape). */
+function payMonthBounds(period: string): { first: string | null; last: string | null } {
+  if (!PAY_PERIOD_RE.test(period)) return { first: null, last: null };
+  const [y, m] = period.split('-').map(Number);
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { first: `${period}-01`, last: `${period}-${String(days).padStart(2, '0')}` };
+}
 /** Validate drafted rows against the caller's grant, Pay Items, the company's employees in the month and each other.
  *  Set-based: one employee lookup and one Pay Item read for the whole set. */
 async function validateLinesTx(tx: Tx, s: SessionContext, row: Locked, drafts: readonly (LineDraft & { source: 'manual' | 'import'; importRow: number | null })[],
@@ -499,21 +514,28 @@ async function validateLinesTx(tx: Tx, s: SessionContext, row: Locked, drafts: r
   const items = await grantedPayItemsTx(tx, s, row.company_id, row.submitted_by);
   const codes = [...new Set(drafts.flatMap((d) => (d.employmentId ? [] : d.employeeCode ? [d.employeeCode.trim()] : [])).filter(Boolean))];
   const ids = [...new Set(drafts.flatMap((d) => (isId(d.employmentId) ? [d.employmentId] : [])))];
-  const found = [
-    ...(codes.length ? await lookupEmployeesTx(tx, { companyId: row.company_id, payPeriod: row.pay_period, codes }) : []),
-    ...(ids.length ? await lookupEmployeesTx(tx, { companyId: row.company_id, payPeriod: row.pay_period, ids }) : []),
-  ];
-  const byCode = new Map<string, SubmitterEmployee[]>();
-  for (const e of found) if (e.employeeCode) byCode.set(e.employeeCode, [...(byCode.get(e.employeeCode) ?? []), e]);
-  const byId = new Map(found.map((e) => [e.employmentId, e]));
+  const byCodeRows = codes.length ? await lookupEmployeesTx(tx, { companyId: row.company_id, payPeriod: row.pay_period, codes }) : [];
+  const byIdRows = ids.length ? await lookupEmployeesTx(tx, { companyId: row.company_id, payPeriod: row.pay_period, ids }) : [];
+  // board a1412a3d: an Employee ID may name several employment periods of one person (Rehired, Keep existing Employee
+  // ID), so the period is chosen by the shared resolver, never by "the first row read": a dated row takes the period
+  // current on its date, an undated one the one period that overlaps the pay month; two people, or two periods in the
+  // month, are ambiguous and the row is refused ("choose an employee"), never silently picked.
+  const periods = new EmployeeCodeIndex(byCodeRows, (e) => (e.employeeCode ?? '').trim(), (e) => e.facts);
+  const month = payMonthBounds(row.pay_period);
+  const byId = new Map(byIdRows.map((e) => [e.employmentId, e]));
   const seen = new Set(existing);
   const valid: ValidLine[] = [];
   const problems: { index: number; problems: LineProblem[] }[] = [];
   drafts.forEach((d, index) => {
     const out: LineProblem[] = [];
-    let emp: SubmitterEmployee | undefined;
+    let emp: EmployeeCandidate | undefined;
     if (d.employmentId) emp = isId(d.employmentId) ? byId.get(d.employmentId) : undefined;
-    else { const list = byCode.get((d.employeeCode ?? '').trim()) ?? []; emp = list.find((e) => e.employedInPeriod) ?? list[0]; }
+    else {
+      const key = (d.employeeCode ?? '').trim();
+      const meant = ISO_DAY_RE.test(d.txnDate ?? '') ? periods.resolve(key, d.txnDate)
+        : chooseEmployeeCodePeriodForRange(periods.candidates(key), month.first, month.last, (e) => e.facts);
+      emp = meant === 'ambiguous' ? undefined : meant;
+    }
     if (!emp) out.push('employee'); else if (!emp.employedInPeriod) out.push('employeeNotEmployed');
     const item = isId(d.componentId) ? items.get(d.componentId) : undefined;
     if (!item) out.push('payItem');
@@ -602,14 +624,14 @@ export async function importSubmissionLines(s: SessionContext, p: { id: unknown;
     const row = await lockTx(tx, s, p.id, p.expectedVersion, 'submitter');
     if (!isEditableBySubmitter(row.status)) throw new SubmissionError('notEditable');
     const items = await grantedPayItemsTx(tx, s, row.company_id, row.submitted_by);
-    const itemByCode = new Map([...items.values()].map((i) => [i.code.trim().toUpperCase(), i.id]));
+    const payItemIdOf = new Map([...items.values()].map((i) => [i.code.trim().toUpperCase(), i.id]));
     const monthErrors = new Map<number, 'month'>();
     const drafts = parsed.rows.map((r, i) => {
       const month = r.month ? importedMonth(r.month) : row.pay_period;
       if (month !== row.pay_period) monthErrors.set(i, 'month');
       const unit = importedUnit(r.inputType);
       return {
-        employeeCode: r.employeeCode, componentId: itemByCode.get(r.payItem.trim().toUpperCase()) ?? '', txnDate: importedDate(r.txnDate) ?? '',
+        employeeCode: r.employeeCode, componentId: payItemIdOf.get(r.payItem.trim().toUpperCase()) ?? '', txnDate: importedDate(r.txnDate) ?? '',
         unit: unit === 'invalid' ? 'invalid' : unit, quantity: r.quantity || null, amount: r.amount || null, remarks: r.remarks || null,
         source: 'import' as const, importRow: r.rowNumber,
       };
