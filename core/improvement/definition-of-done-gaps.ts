@@ -101,7 +101,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/payroll/back-pay','page:/payroll/history-import','page:/payroll/payment-submission','page:/payroll/pcb-detail',
  'page:/payroll/statutory-adjustment','page:/payroll/statutory-detail','page:/payroll/statutory-forms',
  'page:/payroll/transaction-view','page:/payroll/transactions','page:/payroll/transactions/individual','page:/performance','page:/reports',
- 'page:/rewards','page:/roster',
+ 'page:/rewards','page:/roster','page:/support/desk','page:/support/tickets','page:/support/tickets/new',
  ],
  'semantic,guide':[
  'action:employees.bank.maintain',

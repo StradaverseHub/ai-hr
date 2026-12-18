@@ -26,7 +26,24 @@
  * built from the fixture's own lists or an owner count), no node over the member table filters by a call to an `app.`
  * function, every InitPlan runs once, and execution, planning and shared buffers stay within PLAN_LIMITS. Every plan is
  * printed as one `POLICY_TIMING_10040 {json}` line. Also: the backfill (every existing rule reads 'criteria'), the
- * grants, RLS enabled and not forced, and tenant isolation. All names are invented. */
+ * grants, RLS enabled and not forced, and tenant isolation. All names are invented.
+ *
+ * THE ACCESS CONFIGURATION MEASURED: the one staging runs, pinned in beforeAll and restored in afterAll. The member
+ * read, overlap and search statements also read employment, whose row rule's cost depends on installation-wide state
+ * the harness's resetDb leaves alone: the Workforce capabilities (access_capability) and the ADR 0181 read steps
+ * (payroll_read_access_control). Left to chance, the measurement depended on which earlier file ran in the same
+ * worker (about 40 files publish the capabilities; several flip read steps): the administrator granted all 71
+ * companies measured ~69k/~89k overlap/search buffers with the capabilities off and ~173k/~193k with them left on, all
+ * steps 'legacy' in both. Neither is production. So this file pins what staging runs:
+ *  - workforce.view, workforce.maintain and profile.review published (deploy/access/publish-workforce-capabilities.ts,
+ *    the installer staging ran; uninstalled first so it publishes afresh whatever an earlier file left);
+ *  - every read step 'precomputed' except 'admin_scope_memo', which staging runs at 'shadow' (STAGING_STEPS);
+ *  - 7210 'precomputed', the tenant's stored company access verified clean, and 'workforce_company_access' compared
+ *    clean for the tenant now, which that step needs before it serves (migration 9170's serving condition);
+ *    the generic steps serve a tenant with no untrusted row, as staging's clean nightly comparisons leave it.
+ * Every timing test first asserts this configuration is in force (expectStagingAccess), so a leak fails loudly instead
+ * of silently changing the measurement. afterAll puts back the capability rows, step modes, 7210 mode and this
+ * tenant's trust rows exactly as they were. */
 import {randomUUID} from 'node:crypto';
 import {and,eq,isNull,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -38,6 +55,7 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {isIdentityStatement,observeStatements,type Captured} from './helpers/statement-observer';
+import {publishWorkforceCapabilities,WORKFORCE_CAPABILITY_BINDINGS} from '../deploy/access/publish-workforce-capabilities';
 
 /** Ceilings per statement (ms on the CI runner, EXPLAIN ANALYZE overhead included; shared buffers of the whole
  * statement). Set generously for the first CI measurement; to be lowered to the measured values with room for variance. */
@@ -84,9 +102,70 @@ beforeAll(async()=>{
  namedRuleId=await rule(lineage.named,'Named third',{companyIds:Array.from(companiesOf).map(r=>r.company_id).sort()},'named');
  for(let i=0;i<namedMembers.length;i+=1000)
   await owner.db.insert(schema.entitlementEligibilityMember).values(namedMembers.slice(i,i+1000).map(employmentId=>({tenantId:b.tenantId,ruleId:namedRuleId,employmentId})));
+ await pinStagingAccess();
  await owner.client.unsafe('analyze public.entitlement_eligibility_member, public.entitlement_eligibility_rule, public.entitlement_template, public.employment, public.person, public.company');
+ await expectStagingAccess();
 },600_000);
-afterAll(closeAll);
+afterAll(async()=>{try{await restoreAccess();}finally{await closeAll();}});
+
+/** The read steps' modes as staging runs them (every step 'precomputed'; 'admin_scope_memo' at 'shadow'). A step this
+ * map does not name fails expectStagingAccess: decide its staging mode before measuring. */
+const STAGING_STEPS:Record<string,'legacy'|'shadow'|'precomputed'>={
+ p1_tax_reader_guards:'precomputed',p2_admin_companies:'precomputed',p3_own_payslips:'precomputed',p4_history_filter:'precomputed',
+ f_history_summary:'precomputed',employment_admin_companies:'precomputed',person_admin_companies:'precomputed',
+ audit_filter_anchors:'precomputed',workforce_company_access:'precomputed',admin_scope_memo:'shadow',
+};
+const CAPABILITIES=['workforce.view','workforce.maintain','profile.review'];
+type CapabilityRow={id:string;supported:boolean;bindings:unknown};
+type TrustRow={tenant_id:string;step:string;trusted:boolean;last_compared_at:Date|null;last_users:number;last_difference_count:string};
+let prior:{capabilities:CapabilityRow[];steps:{step:string;mode:string}[];precompute:string;trust:TrustRow[]}|undefined;
+
+async function pinStagingAccess(){
+ prior={
+  capabilities:await owner.client<CapabilityRow[]>`select id,supported,bindings from access_capability where id=any(${CAPABILITIES}::text[]) order by id`,
+  steps:await owner.client<{step:string;mode:string}[]>`select step,mode from payroll_read_access_control order by step`,
+  precompute:(await owner.client<{mode:string}[]>`select mode from access_precompute_control where singleton`)[0].mode,
+  trust:await owner.client<TrustRow[]>`select tenant_id::text,step,trusted,last_compared_at,last_users,last_difference_count from payroll_read_access_tenant where tenant_id=${b.tenantId}::uuid`,
+ };
+ expect(prior.capabilities.map(c=>c.id)).toEqual([...CAPABILITIES].sort());
+ // The installer refuses a partial catalogue (an earlier file's draft bindings); uninstall it so it publishes afresh.
+ await owner.client`update access_capability set supported=false,bindings='[]'::jsonb where id=any(${CAPABILITIES}::text[])`;
+ await publishWorkforceCapabilities(owner.client);
+ await owner.client`select app.access_precompute_set_mode('precomputed')`;
+ const verified=await owner.client<Record<string,unknown>[]>`select * from app.access_effective_company_verify(${b.tenantId}::uuid)`;
+ expect(verified[0],'the stored company access is clean').toMatchObject({closure_missing:0,closure_extra:0,rows_missing:0,rows_extra:0,trusted:true});
+ for(const [step,mode] of Object.entries(STAGING_STEPS))await owner.client`select app.payroll_read_access_set_mode(${step},${mode})`;
+ const [compared]=await owner.client<{r:{valuesDiffer:number;raisesDiffer:number;storedDiffer:number;trusted:boolean}}[]>`select app.payroll_read_access_compare('workforce_company_access',${b.tenantId}::uuid) as r`;
+ expect(compared.r,'workforce_company_access compares clean, so it serves the tenant').toMatchObject({valuesDiffer:0,raisesDiffer:0,storedDiffer:0,trusted:true});
+}
+/** The configuration staging runs is the one in force (see the header); run before every measurement. */
+async function expectStagingAccess(){
+ const capabilities=await owner.client<CapabilityRow[]>`select id,supported,bindings from access_capability where id=any(${CAPABILITIES}::text[]) order by id`;
+ expect(capabilities,'the Workforce capabilities are published exactly').toEqual([...WORKFORCE_CAPABILITY_BINDINGS].sort((x,y)=>x.id.localeCompare(y.id))
+  .map(c=>({id:c.id,supported:true,bindings:c.bindings.map(x=>({owner:x.owner,operation:x.operation}))})));
+ const steps=await owner.client<{step:string;mode:string}[]>`select step,mode from payroll_read_access_control order by step`;
+ expect(Object.fromEntries(steps.map(r=>[r.step,r.mode])),'every read step in its staging mode').toEqual(STAGING_STEPS);
+ const [state]=await owner.client<{precompute:string;stored:string|null;untrusted:number;workforce:boolean}[]>`select
+  (select mode from access_precompute_control where singleton) as precompute,
+  (select case when not s.trusted then 'untrusted' when s.computed_for is null or s.computed_for>(now() at time zone 'Asia/Kuala_Lumpur')::date
+    or (s.valid_until is not null and (now() at time zone 'Asia/Kuala_Lumpur')::date>=s.valid_until) then 'outside_window' end
+   from access_company_state s where s.tenant_id=${b.tenantId}::uuid) as stored,
+  (select count(*)::int from payroll_read_access_tenant t where t.tenant_id=${b.tenantId}::uuid and not t.trusted) as untrusted,
+  exists(select 1 from payroll_read_access_tenant t where t.tenant_id=${b.tenantId}::uuid and t.step='workforce_company_access'
+   and t.trusted and t.last_compared_at>now()-interval '2 days') as workforce`;
+ expect(state,'7210 precomputed and usable, no step untrusted, workforce_company_access compared clean').toEqual({precompute:'precomputed',stored:null,untrusted:0,workforce:true});
+}
+/** Exactly the state before pinStagingAccess, so later files in this worker are unaffected. */
+async function restoreAccess(){
+ if(!prior)return;
+ const p=prior;prior=undefined;
+ for(const c of p.capabilities)await owner.client`update access_capability set supported=${c.supported},bindings=${JSON.stringify(c.bindings)}::text::jsonb where id=${c.id}`;
+ for(const s of p.steps)await owner.client`select app.payroll_read_access_set_mode(${s.step},${s.mode})`;
+ await owner.client`select app.access_precompute_set_mode(${p.precompute})`;
+ await owner.client`delete from payroll_read_access_tenant where tenant_id=${b.tenantId}::uuid`;
+ for(const t of p.trust)await owner.client`insert into payroll_read_access_tenant(tenant_id,step,trusted,last_compared_at,last_users,last_difference_count)
+  values(${t.tenant_id}::uuid,${t.step},${t.trusted},${t.last_compared_at},${t.last_users},${t.last_difference_count})`;
+}
 
 type PlanNode={'Node Type':string;'Relation Name'?:string;'Index Name'?:string;'Subplan Name'?:string;
  'Actual Rows'?:number;'Actual Loops'?:number;'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number;Filter?:string;'Index Cond'?:string;Plans?:PlanNode[]};
@@ -172,6 +251,7 @@ describe('10040 entitlement_eligibility_member rules at group scale (71 companie
 
  it('the resolver reads the named members of every active employment in one bounded statement',async()=>{
   const READ=new RegExp(`from "${MEMBER}"`,'i');
+  await expectStagingAccess();
   const members=new Set(namedMembers);
   for(const [label,ctx] of personas()){
    const ids=[...fixture.activeEmploymentIds];
@@ -190,6 +270,7 @@ describe('10040 entitlement_eligibility_member rules at group scale (71 companie
 
  it('the overlap check finds exactly the named employees, never the default table, in one statement',async()=>{
   const OVERLAP=/sel\(employment_id, lineage_id, leave_type_id\) as \(/i;
+  await expectStagingAccess();
   let groupCount=0;
   for(const [label,ctx] of personas()){
    const observed=await observeStatements(()=>checkEntitlementTableOverlap(ctx,{leaveTypeIds:[leaveTypeId],asOf:TODAY}));
@@ -219,6 +300,7 @@ describe('10040 entitlement_eligibility_member rules at group scale (71 companie
 
  it('the selection panel reads a page with its ticks from the member table, bounded, for every administrator',async()=>{
   const PAGE=/order by rp\.full_name/i;
+  await expectStagingAccess();
   const [{single}]=Array.from(await owner.db.execute<{single:number}>(sql`select count(*)::int as single from employment
    where id = any(${`{${namedMembers.join(',')}}`}::uuid[]) and company_id = ${fixture.singleCompanyId}::uuid
      and hired_on <= ${TODAY}::date and (terminated_on is null or terminated_on >= ${TODAY}::date)`));
@@ -238,6 +320,7 @@ describe('10040 entitlement_eligibility_member rules at group scale (71 companie
 
  it('Save Selection writes the named members in one insert, the write rule answered once',async()=>{
   const INSERT=new RegExp(`insert into ${MEMBER}`,'i');
+  await expectStagingAccess();
   const expected=await activeIn([fixture.singleCompanyId]);
   expect(expected,'non-vacuous').toBeGreaterThan(0);
   for(const [label,ctx] of personas()){

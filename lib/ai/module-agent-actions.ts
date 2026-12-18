@@ -6,7 +6,7 @@
  */
 import {z} from 'zod';
 import {MODULE_CATALOG} from '../../packs/catalog';
-import {MODULE_AGENT_CAPABILITIES,isAgentModuleCode,type AgentModuleCode,type AgentCapability} from './module-agents';
+import {MODULE_AGENT_CAPABILITIES,isAgentModuleCode,isAgentExcludedModule,type AgentModuleCode,type AgentCapability} from './module-agents';
 import {agentActionById,agentActionsByModule,type AgentAction,type AgentActionServiceMember,type AgentActionAdapter,type AgentActionIdOfModule,type AgentActionOf,type AgentActionOwner,type AgentPreparableActionId} from './agent-action-registry';
 export const MODULE_AGENT_ACTION_CONTRACT_VERSION=1 as const;
 export type ModuleActionPhase='read'|'explain'|'prepare'|'confirm';
@@ -101,6 +101,6 @@ export function moduleAgentActionCoverage(catalogue:readonly{code:string}[]=MODU
   }
   for(const expectedAction of expected.actions)if(!row.actions.some(action=>action?.id===expectedAction.id))issues.push({code:'missing_action',module:row.module,action:expectedAction.id});
  }
- for(const code of catalogueSeen)if(!seen.has(code))issues.push({code:'missing_module',module:code});
+ for(const code of catalogueSeen)if(!seen.has(code)&&!isAgentExcludedModule(code))issues.push({code:'missing_module',module:code});
  return Object.freeze({closed:issues.length===0,issues:Object.freeze(issues.map(issue=>Object.freeze(issue))),coverage:'source_declaration_only' as const});
 }
