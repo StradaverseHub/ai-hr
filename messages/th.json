@@ -28397,7 +28397,8 @@
       "rewards": "รางวัล",
       "toil": "วันหยุดชดเชย",
       "employee_master_reports": "ไฟล์แนบรายงานข้อมูลหลักพนักงาน",
-      "onboarding": "การเตรียมพนักงานใหม่"
+      "onboarding": "การเตรียมพนักงานใหม่",
+      "support_tickets": "ทิกเก็ตช่วยเหลือ"
     },
     "groupAdminHelp": "ต้องเป็นผู้ดูแลระดับกลุ่มจึงจะเปลี่ยนหมวดหมู่สำหรับทั้งองค์กรได้",
     "assessmentReminder": {
@@ -37824,7 +37825,8 @@
       "workflow_readiness": "ความครบถ้วนของข้อมูล",
       "workflow_review": "การทบทวนการจ้างงาน",
       "workflow_rewards": "รางวัล",
-      "workflow_toil": "วันหยุดชดเชย"
+      "workflow_toil": "วันหยุดชดเชย",
+      "workflow_support_tickets": "ทิกเก็ตช่วยเหลือ"
     },
     "list": "อีเมลอัตโนมัติทั้งหมด",
     "when": "เวลาที่ส่ง",

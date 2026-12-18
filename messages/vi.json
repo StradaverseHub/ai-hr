@@ -28397,7 +28397,8 @@
       "rewards": "Khen thưởng",
       "toil": "Nghỉ bù",
       "employee_master_reports": "Tệp đính kèm báo cáo Hồ sơ nhân viên",
-      "onboarding": "Hội nhập nhân viên"
+      "onboarding": "Hội nhập nhân viên",
+      "support_tickets": "Phiếu hỗ trợ"
     },
     "groupAdminHelp": "Cần quản trị viên cấp tập đoàn để thay đổi danh mục cho toàn tổ chức.",
     "assessmentReminder": {
@@ -37824,7 +37825,8 @@
       "workflow_readiness": "Mức độ hoàn thiện",
       "workflow_review": "Đánh giá việc làm",
       "workflow_rewards": "Khen thưởng",
-      "workflow_toil": "Nghỉ bù"
+      "workflow_toil": "Nghỉ bù",
+      "workflow_support_tickets": "Phiếu hỗ trợ"
     },
     "list": "Tất cả email tự động",
     "when": "Thời điểm gửi",

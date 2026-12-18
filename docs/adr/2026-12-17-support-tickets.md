@@ -99,6 +99,17 @@ Three owner decisions of 17 December 2026 shape it:
    ticket's company); desk replied, more information requested, resolved, closed and reopened by the desk go to the
    writer. Events never carry the subject, description or message text, only the Ticket ID. Stage 1 delivers them in
    the app only (no email category), see Consequences.
+
+   *Amended 18 December 2026 (board f092b402, migration 10160).* Owner 18 Dec 2026: opt-in like other email types,
+   superseding the plan's default-on. The five notices that go to the writer (desk replied, more information
+   requested, resolved, closed, reopened by the desk) are the new "Support tickets" email category
+   (`support_tickets`). As for every other category, the customer's switch is off until a group administrator turns it
+   on, and each person opts in through the existing verified-identity consent flow; nothing is on by default. The email
+   goes only to the person who raised the ticket and carries only the Ticket ID and the link to open the ticket: the
+   text comes from `app.private_workflow_mail`, which answers only for a delivery whose recipient is the ticket's
+   writer, so no subject, description, message, internal note or file travels by email. Desk notices stay in the
+   bell, and internal notes raise no event, so they never email. Both delivery paths (embedded login and the
+   compatibility relay) read the same database message.
 10. **Copy to Feedback.** An Enhancement Request can be copied by the desk to a Feedback item (category
     enhancement), once, and only while the customer's Feedback menu is on. The link is kept on the ticket.
 11. **Reads.** Lists are keyset pages with capped counts (`listCountCap`), one company-array parameter, and the
@@ -114,8 +125,10 @@ Three owner decisions of 17 December 2026 shape it:
   included; there is no "desk-only for others" split.
 - A customer whose HR team wants a ticket answered by the AI-HR operator still needs the existing Feedback route:
   operators cannot read tickets by design.
-- Email delivery of ticket notices is not wired in stage 1 (in-app notices only). Adding an email category is a
-  registry change plus the category's consent defaults, and is left for the owner to schedule.
+- Email delivery of ticket notices was not wired in stage 1 (in-app notices only). Since 18 December 2026 (board
+  f092b402) the writer's notices can also be emailed, opt-in per customer and per person like every other email type;
+  the Support Desk's notices stay in the bell. A compatibility identity-email relay built before this change skips the
+  new category (`notEligible`, nothing sent) until it is rebuilt; embedded-login installations need no host change.
 - Answer authority follows the "Answer support tickets" permission and its company scope (amended 18 December
   2026, board 132ddc4b). A customer can give it to any role, or take it from HR administrators; the System
   administrator role keeps every capability, so a group administrator always answers. A person who holds the
@@ -131,4 +144,6 @@ the rendered journeys in `test/support-tickets-journeys.dom.test.tsx`. Board 132
 `test/support-tickets-answer-access-db.test.ts` (grant and removal per role and company, a custom role for one
 company, the set reader against the canonical decision, the Assign to list, desk notices, tenants, writers, and the
 uninstalled-configuration fallback) and `test/support-tickets-10150-policy-timing.test.ts` (the rewritten rules at
-71-company scale, a custom-role reader and a removed grant).
+71-company scale, a custom-role reader and a removed grant). Board f092b402 adds
+`test/support-tickets-email-db.test.ts` (switch off, no consent, the five notices to the writer only, internal notes
+and desk notices never emailed, the Ticket-ID-only text in a stored locale, and no text for anyone but the writer).

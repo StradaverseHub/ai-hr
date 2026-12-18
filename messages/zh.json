@@ -28397,7 +28397,8 @@
       "rewards": "奖励",
       "toil": "补休",
       "employee_master_reports": "员工主档报表附件",
-      "onboarding": "入职"
+      "onboarding": "入职",
+      "support_tickets": "支持工单"
     },
     "groupAdminHelp": "只有集团管理员可更改整个组织的类别设置。",
     "assessmentReminder": {
@@ -37824,7 +37825,8 @@
       "workflow_readiness": "资料完整性",
       "workflow_review": "雇佣评审",
       "workflow_rewards": "奖励",
-      "workflow_toil": "补休"
+      "workflow_toil": "补休",
+      "workflow_support_tickets": "支持工单"
     },
     "list": "所有自动邮件",
     "when": "发送时机",

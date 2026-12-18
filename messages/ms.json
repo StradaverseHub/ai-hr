@@ -28397,7 +28397,8 @@
       "rewards": "Ganjaran",
       "toil": "Cuti gantian",
       "employee_master_reports": "Lampiran laporan Induk Pekerja",
-      "onboarding": "Penerimaan pekerja"
+      "onboarding": "Penerimaan pekerja",
+      "support_tickets": "Tiket sokongan"
     },
     "groupAdminHelp": "Pentadbir kumpulan diperlukan untuk menukar kategori bagi seluruh organisasi.",
     "assessmentReminder": {
@@ -37824,7 +37825,8 @@
       "workflow_readiness": "Kelengkapan rekod",
       "workflow_review": "Semakan pekerjaan",
       "workflow_rewards": "Ganjaran",
-      "workflow_toil": "Cuti gantian"
+      "workflow_toil": "Cuti gantian",
+      "workflow_support_tickets": "Tiket sokongan"
     },
     "list": "Semua e-mel automatik",
     "when": "Bila dihantar",

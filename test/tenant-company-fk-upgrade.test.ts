@@ -490,6 +490,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13530,version:'7',when:1795495010130,tag:'10130_support_tickets',breakpoints:true},
  // 18 Dec 2026 (board 132ddc4b, 10150) — "Answer support tickets": one capability, its grants and the desk read rules. No company or tenant key.
  {idx:13550,version:'7',when:1795495010150,tag:'10150_support_ticket_answer_access',breakpoints:true},
+ // 18 Dec 2026 (board f092b402, 10160) — Support ticket emails (opt-in): an email category and two restated functions. No company or tenant key.
+ {idx:13560,version:'7',when:1795495010160,tag:'10160_support_ticket_email',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

@@ -102,10 +102,12 @@ export function assertNotificationRecipeAudience<Reader>(value:unknown,readers:N
  }else throw Error('Unknown canonical notification audience');
 }
 const ticketNo=(p:NotificationPayload)=>typeof p?.ticketNo==='string'&&/^TKT-\d{4}-\d{6,}$/.test(p.ticketNo)?p.ticketNo:'';
-function supportTicketRecipes<Reader>(readers:NotificationRecipientReaders<Reader>):Record<string,NotificationSpec<Reader>>{
+// f092b402 (10160): the writer's five notices are the support_tickets email category (opt-in like every other email
+// type; the email carries only the Ticket ID, app.private_workflow_mail). Desk notices stay in the bell (category null).
+function supportTicketRecipes<Reader>(readers:NotificationRecipientReaders<Reader>,email:{category:NotificationEmailCategory}):Record<string,NotificationSpec<Reader>>{
  const desk=(kind:string,key:string):NotificationSpec<Reader>=>({recipientAudience:'reader',kind,category:null,recipientPort:'supportDesk',recipients:readers.supportDesk,
   render:(p,event)=>({severity:'action',title:`supportTickets.notifications.${key}.title`,body:ticketNo(p),linkPath:`/support/desk/${event.aggregateId}`})});
- const writer=(kind:string,key:string,severity:'info'|'action'):NotificationSpec<Reader>=>({recipientAudience:'subject',kind,category:null,
+ const writer=(kind:string,key:string,severity:'info'|'action'):NotificationSpec<Reader>=>({recipientAudience:'subject',kind,category:email.category,
   render:(p,event)=>({severity,title:`supportTickets.notifications.${key}.title`,body:ticketNo(p),linkPath:`/support/tickets/${event.aggregateId}`})});
  return {
   'support-ticket.submitted':desk('support.desk-new','deskNew'),
@@ -883,7 +885,7 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
   // Never the subject, description, a reply or a note. The desk (the HR administrators of the ticket's company, reader
   // port supportDesk) hears of new tickets, the writer's replies and the writer's "No, reopen"; the writer hears of the
   // desk's replies, requests for information, resolution, closing (by the desk or after 7 days) and a desk reopen.
-  ...supportTicketRecipes(readers),
+  ...supportTicketRecipes(readers,{category:'support_tickets'}),
   // Shared bulk-job kernel (core/bulk-job-worker.ts): the person who started a background import is told when it
   // finished, failed or was stopped. Only the job's recorded notice event, appended by its creator, resolves a recipient
   // (app.bulk_job_notice_recipients, migration 5011). In-app only (no email category). Stored as message KEYS like the
