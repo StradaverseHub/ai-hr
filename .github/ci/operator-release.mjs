@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
-import {verifyCi,revalidateCi,cleanHead,controllerRoot} from './release-ci.mjs';
+import {verifyCi,revalidateCi,cleanHead,controllerRoot,verifyCiAtBoundController,revalidateCiAtBoundController} from './release-ci.mjs';
 import {STAGING,bindStaging,stagingTransport,strictPendingCommand} from './staging-transport.mjs';
 import {stagingInstallerCommand,transferAndLaunchCiBuild,installationGrantFromVerifiedFiles,validateInstalledArrival,validatePrelaunchState,validateFinalCleanup} from './staging-ci-promotion.mjs';
 import {expectedMigrationLedger,expectedBaselineMigrationLedger,validateMigrationLedgerRows,stagingLedgerProbeCommand,LEDGER_QUERY,verifyBaselineMigrationPreflight} from './staging-migration-ledger.mjs';
@@ -19,7 +19,10 @@ import {verifyDbUnitRecoveredCi,revalidateDbUnitRecoveredCi} from './db-unit-rec
 import {verifyBuildRecoveredCi,revalidateBuildRecoveredCi} from './build-recovery.mjs';
 import {probeStagingProfile} from './staging-preflight.mjs';
 import {readLease,guardCommand,guardedRsync,leasePhase,leaseAssert,redactLeaseError} from '../../scripts/staging/lease.mjs';
-import {resumeArrival,findResumeEvidenceDirectory,readResumeEvidence,splitDeployFollow,IMPORT_WORKER_CHECK_COMMAND,SERVICE_HEALTH_COMMAND,DEPLOY_FINISH_COMMAND} from './resume-arrival.mjs';
+import {resumeArrival,findResumeEvidenceDirectory,readResumeEvidence,splitDeployFollow,validateHeldLease,IMPORT_WORKER_CHECK_COMMAND,SERVICE_HEALTH_COMMAND,DEPLOY_FINISH_COMMAND} from './resume-arrival.mjs';
+import {ANNOUNCED_RECOVERY_POLICY,announcedStateProbeCommand,parseAnnouncedRecords,validateAnnouncedState,announcedPendingCommand,requireReviewedAnnouncedController,bindAnnouncedController,sameBinding} from './announced-recovery.mjs';
+import {ghApiJson} from './gh-api-retry.mjs';
+import {REPOSITORY} from './release-policy.mjs';
 export {STAGING,bindStaging};
 // A full-tree --checksum dry run over SSH reads every candidate file on both sides; 120 s timed out on 12 Nov 2026
 // after build activation (a manual rerun took 4.3 s on a warm cache). Match the source transfer's 600 s deadline.
@@ -118,6 +121,75 @@ export async function completeVerifiedArrival({official,ssh,sshRaw,lease,transpo
  }catch(error){save('release-learning-warning.json',{error:String(error)});console.warn('Release learning requires retry; arrival evidence is retained: '+String(error));}
  return {arrival,ownedResourceCleanupVerified:ownedCleanup};
 }
+/** aihr-announced-unlaunched-recovery/v1 (announced-recovery.mjs). Separate entry: the normal routes keep
+ * the ready-baseline rule and strictPendingCommand unchanged; this one admits only an announced, source-transferred,
+ * never-launched normal deploy whose running build is still the last complete ok record. */
+export async function announcedRecoveryRelease(options){try{return await leasedAnnouncedRecovery(options);}catch(error){throw redactLeaseError(error);}}
+async function leasedAnnouncedRecovery({candidatePath,runId,execute=false}){
+ candidatePath=resolve(candidatePath);bindStaging(process.env);runId=Number(runId);
+ const candidate=cleanHead(candidatePath),verificationController=cleanHead(controllerRoot);
+ requireReviewedAnnouncedController({execute,controller:verificationController,reviewedController:process.env.AIHR_ANNOUNCED_REVIEWED_CONTROLLER});
+ const packetTransport=execute?assertRsyncPacketCapability():null;
+ const load=async path=>{const raw=await import(pathToFileURL(join(candidatePath,path)).href);return {...(raw.default??{}),...raw};};
+ const official=await load('scripts/improve/release.ts');
+ const {recordReleaseLearning}=await load('scripts/improve/release-learning.ts');
+ const transport=stagingTransport(candidatePath,process.env);
+ const lease=execute?readLease(candidate):null;
+ const sshRaw=(command,options={})=>execFileSync('ssh',transport.sshArgs(command),{encoding:'utf8',timeout:30000,maxBuffer:64*1024*1024,...options});
+ const ssh=(command,options={})=>sshRaw(lease?guardCommand(lease,command):command,options);
+ const status=()=>official.parseDeployStatus(ssh('cd /opt/ai-hr && deploy/deploy-state.sh status'));
+ // Records first, then status: both must describe the same quiet announced state.
+ const observe=()=>{const records=parseAnnouncedRecords(ssh(announcedStateProbeCommand()));const st=status();return {status:st,records,admitted:validateAnnouncedState(st,records,{candidate})};};
+ const initial=observe(),{baseline,baselineBuildId}=initial.admitted;
+ const heldLease=execute?validateHeldLease(leaseAssert(lease,sshRaw),{lease,candidate}):null;
+ const profilePreflight=await probeStagingProfile({candidatePath,baseline,announced:true,ssh});
+ const expectedBaseline=expectedBaselineMigrationLedger(candidatePath,baseline);
+ const baselineLedger=verifyBaselineMigrationPreflight({candidatePath,baseline,ssh});
+ const gh=path=>ghApiJson(`repos/${REPOSITORY}/${path}`);
+ const jobsOf=id=>{const all=[];for(let page=1;page<=10;page++){const data=gh(`actions/runs/${id}/jobs?filter=all&per_page=100&page=${page}`);if(!Array.isArray(data.jobs))throw Error('Missing API inventory');all.push(...data.jobs);if(data.jobs.length<100)return all;}throw Error('API inventory exceeded bound');};
+ const bind=()=>{
+  const run=gh(`actions/runs/${runId}`);
+  const diagnosticId=Number(process.env.AIHR_RECOVERY_CONTROLLER_RUN_ID);
+  const diagnostic=run.head_sha!==verificationController&&Number.isSafeInteger(diagnosticId)&&diagnosticId>0?{run:gh(`actions/runs/${diagnosticId}`),jobs:jobsOf(diagnosticId)}:null;
+  return bindAnnouncedController({run,runId,verificationController,controllerRoot,diagnostic});
+ };
+ const binding=bind();
+ const evidence=await verifyCiAtBoundController({candidatePath,runId,baseline,binding});
+ const announcedRecovery={policy:ANNOUNCED_RECOVERY_POLICY,admitted:initial.admitted,status:initial.status,records:initial.records,heldLease};
+ const save=(name,data)=>writeFileSync(join(evidence.evidenceDirectory,name),JSON.stringify(data,null,2)+'\n',{flag:'wx',mode:0o600});
+ save('operator-preflight.json',{...evidence,target:STAGING,announcedRecovery,baselineLedger,profilePreflight,execute,packetTransport});
+ if(!execute)return {...evidence,announcedRecovery,installationAuthorized:false};
+ const frozen=()=>{if(cleanHead(candidatePath)!==evidence.sha||cleanHead(controllerRoot)!==evidence.verificationController)throw Error('Verified source changed');};
+ // Every revalidation (both calls inside transferAndLaunchCiBuild) uses the announced checks: the source is already
+ // announced, so the normal pre-announcement form cannot apply. Nothing is migrated before launch, so the ledger
+ // must still equal the baseline prefix observed at preflight.
+ const revalidate=async()=>{
+  validateHeldLease(leaseAssert(lease,sshRaw),{lease,candidate});
+  await probeStagingProfile({candidatePath,baseline,announced:true,ssh});
+  sameBinding(bind(),evidence.controllerBinding);
+  await revalidateCiAtBoundController(evidence);
+  const now=observe();
+  if(now.admitted.baseline!==baseline||now.admitted.baselineBuildId!==baselineBuildId)throw Error('Announced baseline changed');
+  validatePrelaunchState(now.status,{baseline,baselineBuildId,candidate:evidence.sha,announced:true});
+  const actual=JSON.parse(ssh(stagingLedgerProbeCommand(),{input:LEDGER_QUERY,timeout:20000,maxBuffer:4*1024**2}));
+  if(validateMigrationLedgerRows(expectedBaseline,actual).actualSha256!==baselineLedger.actualSha256)throw Error('Applied migration history changed before launch');
+ };
+ frozen();await revalidate();
+ // The lease is asserted (phase installing) above; no phase change until arrival.
+ const snapshot=JSON.parse(ssh(stagingEnvironmentProbeCommand()));
+ if(Object.keys(snapshot).sort().join(',')!=='baselineBuildId,environmentSha256'||snapshot.baselineBuildId!==baselineBuildId)throw Error('Actual baseline build differs from the last complete ok deployment');
+ const grant=installationGrantFromVerifiedFiles({evidence,run:JSON.parse(readFileSync(join(evidence.evidenceDirectory,'run.json'))),
+  jobs:JSON.parse(readFileSync(join(evidence.evidenceDirectory,'jobs.json'))),...snapshot});
+ await transferAndLaunchCiBuild({grant,evidence,official,ssh,save,frozen,revalidate,pendingCommand:announcedPendingCommand(evidence.sha),
+  transferSource:()=>execFileSync('rsync',guardedRsync(lease,transport.rsyncArgs(official,candidatePath)),{stdio:'inherit',timeout:600000}),
+  transferPacket:(packet,destination)=>execFileSync('rsync',guardedRsync(lease,transport.packetRsyncArgs(packet,destination)),{stdio:'inherit',timeout:120000})});
+ const remote=followStagingDeployment(official,ssh);save('remote-build-result.json',remote);
+ requireSuccessfulBuild(official,remote,evidence.sha);
+ if(remote.built_build_id!==grant.build.nextBuildId)throw Error('Actual installed build differs from original CI build');
+ const {arrival}=await completeVerifiedArrival({official,ssh,sshRaw,lease,transport,candidatePath,evidence,grant,status:remote,baseline,save,frozen,recordReleaseLearning});
+ return {...evidence,announcedRecovery,remoteBuild:remote,installId:grant.installId,testingBuildRecordId:grant.build.buildRecordId,arrival,
+  arrivalVerified:true,ownedResourceCleanupVerified:true,releaseHandbackVerified:false};
+}
 /** aihr-resume-arrival/v1 (resume-arrival.mjs). Separate entry: the normal routes keep readyProductionBaseline and
  * requireSuccessfulBuild unchanged; this one admits only the activated-then-worker-check-failed record. */
 export async function resumeArrivalRelease(options){try{return await leasedResumeArrival(options);}catch(error){throw redactLeaseError(error);}}
@@ -171,7 +243,10 @@ export function buildRecoveryOptions(options){
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const [mode,candidatePath,runId,focused]=process.argv.slice(2),recovering=['verify-recovery','deploy-recovery'].includes(mode),repairing=['verify-repair','deploy-repair'].includes(mode),browsing=['verify-browser-recovery','deploy-browser-recovery'].includes(mode),rebuilding=['verify-build-recovery','deploy-build-recovery'].includes(mode),dbUnit=['verify-db-unit-recovery','deploy-db-unit-recovery'].includes(mode);
  const done=promise=>promise.then(result=>{console.log(JSON.stringify(result,null,2));process.exit(0);}).catch(error=>{console.error(error);process.exit(1);});
- if(['verify-resume-arrival','resume-arrival'].includes(mode)){
+ if(['verify-announced-recovery','deploy-announced-recovery'].includes(mode)){
+  if(!candidatePath||!/^\d+$/.test(runId??'')||focused!==undefined)throw Error('Usage: node --import tsx operator-release.mjs <verify-announced-recovery|deploy-announced-recovery> <candidate-worktree> <gate-run-id>');
+  done(announcedRecoveryRelease({candidatePath,runId,execute:mode==='deploy-announced-recovery'}));
+ }else if(['verify-resume-arrival','resume-arrival'].includes(mode)){
   if(!candidatePath||!/^\d+$/.test(runId??'')||focused!==undefined)throw Error('Usage: node --import tsx operator-release.mjs <verify-resume-arrival|resume-arrival> <candidate-worktree> <original-run-id>');
   done(resumeArrivalRelease({candidatePath,runId,execute:mode==='resume-arrival'}));
  }else{
