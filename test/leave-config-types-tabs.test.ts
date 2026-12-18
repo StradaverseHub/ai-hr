@@ -807,7 +807,9 @@ describe('5dce39eb · tab 1 — no Reason, no Leave Unit, and a closed More sett
     expect(outside).not.toContain('name="aiSensitivity"');
     expect(outside).not.toContain('name="placement"');
     expect(outside).not.toContain('<ViewConfigSection');
-    for (const marker of ['yearCycle', 'visibility', 'payrollImpact']) {
+    // 9fc1a7ab — `yearCycle` (the Leave Cycle) left tab 1 for the Leave Policy tab's entitlement step.
+    expect(outside).not.toContain('<input type="hidden" name="yearCycle" value="1" />');
+    for (const marker of ['visibility', 'payrollImpact']) {
       expect(outside, marker).toContain(`<input type="hidden" name="${marker}" value="1" />`);
       expect(more, marker).not.toContain(`name="${marker}"`);
     }

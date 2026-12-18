@@ -385,7 +385,7 @@
     "organization": "Organisasi",
     "systemLabels": "Label Sistem",
     "leaveConfig": "Konfigurasi cuti",
-    "leaveEntitlements": "Kelayakan",
+    "leaveEntitlements": "Konfigurasi Cuti",
     "leaveSharedGroups": "Kumpulan Cuti Dikongsi",
     "leaveBalanceHealth": "Kesihatan Baki Cuti",
     "leaveAdjustments": "Pelarasan Cuti",
@@ -15805,7 +15805,8 @@
       "uncoveredHide": "Sembunyikan senarai",
       "explainWhyNotNamed": "Tiada dalam senarai pekerja jadual ini.",
       "healthEmployeesInSeveralTables": "{count} pekerja berada dalam lebih daripada satu jadual kelayakan bagi jenis ini. Buka tab Kelayakan jenis ini untuk memilih satu jadual bagi setiap pekerja.",
-      "coversNamed": "Pekerja yang dinamakan sahaja"
+      "coversNamed": "Pekerja yang dinamakan sahaja",
+      "assignmentMovedPointer": "Cari seorang pekerja, dan pekerja yang tidak dicapai oleh mana-mana jadual, di Penugasan Pekerja"
     },
     "entitlementSelection": {
       "selectButton": "Pilih Pekerja Layak",
@@ -15950,10 +15951,10 @@
     "leaveConfigMap": {
       "label": "Tab halaman ini",
       "item": {
-        "leaveTypes": "Jenis cuti",
+        "leaveTypes": "Jenis Cuti",
         "companyRules": "Peraturan [[legalEntity.oneLower]]",
         "specialSetting": "Potongan separuh hari",
-        "entitlementTables": "Jadual kelayakan",
+        "entitlementTables": "Jadual Kelayakan",
         "sharedGroups": "Kumpulan Cuti Dikongsi",
         "balanceHealth": "Kesihatan baki cuti",
         "approvalChain": "Rantaian kelulusan",
@@ -15969,7 +15970,9 @@
         "leaveCreditRules": "Peraturan",
         "leaveHistoryImport": "Import Data Sejarah Cuti",
         "leaveBfImport": "Import Data B/F Cuti",
-        "leaveDataImport": "Import Data Cuti"
+        "leaveDataImport": "Import Data Cuti",
+        "leavePolicy": "Polisi Cuti",
+        "employeeAssignment": "Penugasan Pekerja"
       }
     },
     "leaveConfigRecords": {
@@ -15979,7 +15982,7 @@
       "tabsLabel": "Rekod pada halaman ini"
     },
     "leaveConfigTypes": {
-      "rowDescription": "Setiap jenis cuti, apa yang dilayakkan kepada pekerja, dan siapa yang menerima jadual yang mana.",
+      "rowDescription": "Setiap jenis cuti, polisinya, jadual kelayakannya dan pekerja yang dicapai oleh setiap jadual.",
       "tabsLabel": "Tab konfigurasi jenis cuti",
       "tab": {
         "identity": "Jenis cuti",
@@ -16014,6 +16017,109 @@
         "invalid": "Tiada apa-apa disimpan. Muat semula halaman dan cuba lagi.",
         "notFound": "Jenis cuti ini tidak lagi wujud. Tiada apa-apa disimpan.",
         "unexpected": "Kami tidak dapat menyimpan kerana masalah yang tidak dijangka. Tiada apa-apa disimpan. Sila cuba lagi."
+      },
+      "policyTab": {
+        "entitlement": "Kitaran, perolehan dan baki",
+        "application": "Peraturan permohonan",
+        "review": "Semak & Aktifkan"
+      },
+      "policyTabHint": {
+        "entitlement": "Kitaran cuti dan perolehan, pro-rata dan pembundaran, bawa ke hadapan dan baki. Jadual ditetapkan di tab Jadual Kelayakan, dan siapa mendapat jadual mana di Penugasan Pekerja."
+      },
+      "status": {
+        "label": "Status",
+        "active": "Aktif",
+        "inactive": "Tidak aktif"
+      },
+      "duplicate": {
+        "button": "Salin sebagai jenis cuti baharu",
+        "title": "Salin {name} sebagai jenis cuti baharu",
+        "intro": "Beri jenis cuti baharu kod dan nama sendiri. Ia bermula tidak aktif, jadi tidak ditawarkan kepada pekerja atau diproses sehingga anda mengaktifkannya di Polisi Cuti › Semak & Aktifkan.",
+        "code": "Kod",
+        "name": "Nama",
+        "defaultName": "{name} (salinan)",
+        "copies": "Disalin: setiap tetapan jenis cuti dan jadual kelayakannya seperti hari ini. Tidak disalin: baki, permohonan, sejarah, siapa mendapat jadual mana dan siapa meluluskannya.",
+        "cancel": "Batal",
+        "confirm": "Cipta salinan",
+        "done": "Salinan dicipta dengan {tables} jadual kelayakan. Ia tidak aktif sehingga anda mengaktifkannya di Semak & Aktifkan."
+      },
+      "archiveCheck": {
+        "title": "Arkibkan {name}?",
+        "intro": "Semak apa yang masih berkaitan dengan jenis cuti ini sebelum anda mengarkibkannya.",
+        "nothingAttached": "Tiada apa-apa yang berkaitan dengan jenis cuti ini hari ini.",
+        "employeesCovered": "{count} pekerja masih dicapai oleh salah satu jadual kelayakannya.",
+        "futureTableVersions": "{count} versi jadual kelayakan bermula selepas hari ini.",
+        "pendingApplications": "{count} permohonan untuknya sedang menunggu keputusan.",
+        "employeesWithBalance": "{count} pekerja masih mempunyai baki di dalamnya.",
+        "keepsRecords": "Pengarkiban menyimpan setiap rekod. Jenis cuti tidak lagi ditawarkan kepada pekerja dan tidak lagi diproses oleh Jana Kelayakan atau akruan.",
+        "confirm": "Arkibkan",
+        "cancel": "Batal"
+      },
+      "review": {
+        "title": "Semak & Aktifkan",
+        "intro": "Seluruh polisi jenis cuti ini dalam satu halaman, dengan semakan yang perlu diselesaikan sebelum ia digunakan.",
+        "yes": "Ya",
+        "no": "Tidak",
+        "none": "Tiada",
+        "days": "{days} hari",
+        "companyCycle": "Kitaran cuti syarikat",
+        "roundingCustom": "Jadual tersuai",
+        "roundingStandard": "Standard",
+        "roundingNone": "Tiada pembundaran",
+        "carryPercent": "{percent}% daripada baki",
+        "carryCap": "Sehingga {days} hari",
+        "expiryMonths": "Selepas {months} bulan",
+        "expiryDate": "Pada tarikh tetap",
+        "negativeNoLimit": "Dibenarkan, tiada had",
+        "section": {
+          "cycleEarning": "Kitaran cuti dan perolehan",
+          "prorationRounding": "Pro-rata dan pembundaran",
+          "carryBalance": "Bawa ke hadapan dan baki",
+          "application": "Peraturan permohonan",
+          "tables": "Jadual kelayakan"
+        },
+        "row": {
+          "cycle": "Kitaran cuti",
+          "earning": "Kaedah perolehan",
+          "postingDay": "Hari pengkreditan",
+          "rounding": "Pembundaran",
+          "entitlementRounding": "Pembundaran kelayakan",
+          "carry": "Bawa ke hadapan",
+          "expiry": "Luput bawa ke hadapan",
+          "maxBalance": "Baki maksimum",
+          "negative": "Baki negatif",
+          "halfDay": "Separuh hari",
+          "backdating": "Had tarikh ke belakang",
+          "notice": "Notis awal",
+          "maxConsecutive": "Hari berturut-turut maksimum",
+          "reason": "Sebab diperlukan",
+          "attachment": "Lampiran diperlukan",
+          "tablesInForce": "Jadual berkuat kuasa hari ini"
+        },
+        "edit": "Edit",
+        "checksTitle": "Semakan",
+        "allClear": "Tiada masalah ditemui.",
+        "mustFix": "Mesti dibaiki",
+        "check": "Semak",
+        "fix": "Baiki",
+        "checkText": {
+          "eventDaysMissing": "Kitaran Peristiwa / Kuota Seumur Hidup tidak mempunyai hari bagi setiap peristiwa.",
+          "roundingInvalid": "Jadual pembundaran tersuai mempunyai ralat.",
+          "entitlementRoundingInvalid": "Jadual pembundaran kelayakan tersuai mempunyai ralat.",
+          "cycleNotChosen": "Tiada kitaran cuti dipilih, jadi kitaran syarikat digunakan.",
+          "earningNotChosen": "Kaedah perolehan tidak pernah dipilih, jadi jenis cuti ini tidak memberi atau memperoleh apa-apa.",
+          "noTableInForce": "Tiada jadual kelayakan berkuat kuasa hari ini.",
+          "employeesUncovered": "{count} pekerja tidak dicapai oleh mana-mana jadual dan tiada jadual lalai.",
+          "employeesInTwoTables": "{count} pekerja berada dalam lebih daripada satu jadual.",
+          "negativeWithoutLimit": "Baki negatif dibenarkan tanpa had."
+        },
+        "statusLine": "Status: {status}",
+        "statusActive": "Aktif",
+        "statusInactive": "Tidak aktif",
+        "activate": "Aktifkan",
+        "activateHelp": "Pekerja kemudian boleh memohonnya, dan Jana Kelayakan serta akruan memprosesnya.",
+        "activateBlocked": "Baiki semakan bertanda Mesti dibaiki sebelum jenis cuti ini boleh diaktifkan.",
+        "activeHelp": "Jenis cuti ini aktif. Arkibkannya di tab Jenis Cuti untuk berhenti menggunakannya."
       }
     },
     "leaveConfigBalanceHealth": {
@@ -16853,6 +16959,28 @@
         "status_cancelled": "Dibatalkan",
         "noBroughtForward": "Tiada hari dibawa ke hadapan ke tahun cuti ini"
       }
+    },
+    "leaveAssignment": {
+      "leaveTypeLabel": "Jenis cuti",
+      "show": "Tunjuk",
+      "intro": "Siapa mendapat jadual kelayakan mana untuk jenis cuti ini, dan jadual lalai untuk orang lain. Jadual itu sendiri diedit di tab Jadual Kelayakan.",
+      "saveDefault": "Simpan jadual lalai",
+      "noTables": "{type} tidak mempunyai jadual kelayakan yang berkuat kuasa.",
+      "addTable": "Tambah jadual",
+      "overviewTitle": "Pekerja ini merentas semua jenis cuti",
+      "overviewIntro": "Setiap jenis cuti aktif untuk pekerja ini pada {date}.",
+      "colLeaveType": "Jenis cuti",
+      "colConditions": "Syarat jenis cuti",
+      "colTable": "Jadual kelayakan",
+      "colWhy": "Sebab",
+      "conditionsMet": "Dipenuhi",
+      "conditionsNotMet": "Tidak dipenuhi",
+      "noTableReaches": "Tiada jadual mencapai pekerja ini",
+      "noTablesForType": "Tiada jadual untuk jenis cuti ini",
+      "viaRule": "Oleh {rule}",
+      "viaDefault": "Jadual lalai",
+      "viaSole": "Satu-satunya jadual",
+      "explain": "Terangkan"
     }
   },
   "topbar": {

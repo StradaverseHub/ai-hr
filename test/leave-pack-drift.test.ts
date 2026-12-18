@@ -107,6 +107,9 @@ const BOUNDARIES = [
   // 73772a36 — the Leave Management workspace's reads (header, entitlement overview, details). BOTH lists, same
   // reasoning as its sibling above; outside callers reach it through packs/leave/service.
   'core/leave-management',
+  // 9fc1a7ab — Review & Activate's checks (the Leave Policy tab and the activation guard in archiveLeaveType). BOTH
+  // lists, same reasoning as its siblings; it reads the rounding validator of core/leave-compute.
+  'core/leave-policy-review',
   'core/leave-split-review',
   'core/benefit-scheme',
   // 6e9a126e — the entitlement redesign's new layer + its archive reader. In BOTH lists, same reasoning as
@@ -157,6 +160,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-credit-request.ts', // r343 cbfa8b0b — see the BOUNDARIES note above
   'core/leave-inquiry.ts',
   'core/leave-management.ts', // 73772a36 — see the BOUNDARIES note above
+  'core/leave-policy-review.ts', // 9fc1a7ab — see the BOUNDARIES note above
   'core/leave-split-review.ts',
   'core/leave-credit-history.ts', // r389 bc3e203d — see the BOUNDARIES note above
   'core/benefit-scheme.ts',

@@ -825,6 +825,12 @@ export const SCREENS: readonly ScreenEntry[] = [
       // absence so it cannot happen by accident.
       '/admin/leave-config/company-rules',
       '/admin/leave-config/entitlement-tables',
+      // 9fc1a7ab (Stage 1) — LEAVE CONFIGURATION's two new tabs, Leave Policy and Employee Assignment. Same admin
+      // surface behind the same `requireAdmin` guard as the Leave Type and Entitlement Table tabs beside them, so
+      // they are ROUTES on this screen key and no new permission is created: everything they show and save was
+      // already on those two tabs, under this key.
+      '/admin/leave-config/policy',
+      '/admin/leave-config/assignment',
       '/admin/leave-config/generate',
       // r281 (09386e29) — RUN EARNED ACCRUAL's own address. It was a card filed underneath the generation
       // wizard on `/admin/leave-config/generate`, which is the one operation it must not be confused with

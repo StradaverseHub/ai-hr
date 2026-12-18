@@ -17,6 +17,7 @@ import {
   archiveCostCenter,
   archiveDepartment,
   archiveLeaveType,
+  duplicateLeaveType,
   archivePosition,
   assignRole,
   createBusinessUnit,
@@ -2564,8 +2565,42 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
 
 export async function archiveLeaveTypeAction(fd: FormData) {
   const s = await getSession();
-  try { await archiveLeaveType(s, { id: String(fd.get('id')), archived: archived(fd) }); } catch (e) { fail(LEAVE, e); }
+  // 9fc1a7ab — "Make active" on the Leave Policy tab's Review & Activate posts here too, and returns there (on the same
+  // leave type) so a refusal is read beside the checks that explain it. Every other caller keeps today's return.
+  const id = String(fd.get('id'));
+  if (fd.get('returnTo') === 'policy') {
+    const anchor = /^[0-9a-f-]{36}$/i.test(id) ? `#type-${id}` : '';
+    try { await archiveLeaveType(s, { id, archived: archived(fd) }); } catch (e) {
+      redirect(`/admin/leave-config/policy?error=${encodeURIComponent(publicErrorMessage(e))}${anchor}`);
+    }
+    redirect(`/admin/leave-config/policy${anchor}`);
+  }
+  try { await archiveLeaveType(s, { id, archived: archived(fd) }); } catch (e) { fail(LEAVE, e); }
   ok(LEAVE);
+}
+/**
+ * 9fc1a7ab (Stage 1) — "Duplicate as new leave type". Copies the source type's settings and entitlement tables (never
+ * balances or history) into a new, INACTIVE type and opens it on the Leave Policy tab, where Review & Activate says
+ * what is left to do before it is made active. requireAdmin, like every other leave type command here; the service
+ * runs under the session's tenant and row-level security. Redirects without revalidating (FUTURE-BUILD-CONTRACT rule
+ * 4): the target page is rendered fresh by the navigation itself.
+ */
+export async function duplicateLeaveTypeAction(fd: FormData) {
+  const s = await requireAdmin();
+  const sourceId = String(fd.get('sourceId') ?? '');
+  const sourceRef = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sourceId) ? sourceId : '';
+  let created: { id: string; tablesCopied: number };
+  try {
+    created = await duplicateLeaveType(s, {
+      sourceId,
+      code: String(fd.get('code') ?? ''),
+      name: String(fd.get('name') ?? ''),
+    });
+  } catch (e) {
+    redirect(`${LEAVE}?duplicate=${sourceRef}&error=${encodeURIComponent(publicErrorMessage(e))}${sourceRef ? `#type-${sourceRef}` : ''}`);
+  }
+  const t = await getTranslations('admin.leaveConfigTypes.duplicate');
+  redirect(`/admin/leave-config/policy?toast=${encodeURIComponent(t('done', { tables: created!.tablesCopied }))}#type-${created!.id}`);
 }
 export async function deleteLeaveTypeAction(fd: FormData) {
   const s = await getSession();

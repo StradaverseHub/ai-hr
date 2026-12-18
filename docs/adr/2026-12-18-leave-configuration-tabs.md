@@ -1,0 +1,48 @@
+# Leave Configuration: four tabs over today's owners (board 9fc1a7ab, Stage 1)
+
+Date: 18 December 2026. Status: built on branch `claude/leave-config-tabs-9fc1a7ab` for review. No migration. Not
+installed. The approved plan on board item 9fc1a7ab (revision 2, Stage 1) is the requirement. This record grants no
+deployment authority. Stages 2 and 3 (dated policy versions, custom application fields, expiry in days) are not built.
+
+## Context
+
+Leave > Settings > Entitlements had two tabs (Leave types, Entitlement tables). The leave type workspace held five
+steps — identity, who is eligible, what they are entitled to, how it is applied for, who approves it — and the
+"who gets which table" answers (the selection cards, the named-employee explain panel, the uncovered-employees list)
+were spread over the leave type's entitlement step and the Entitlement tables tab. The owner asked for one Leave
+Configuration area with four tabs: Leave Type, Leave Policy, Entitlement Table and Employee Assignment, a review before
+a leave type is used, a safer archive and a way to start a new type from an existing one.
+
+## Decisions
+
+1. **A presentation over today's owners, not a second store.** The row is renamed Leave Configuration and gets two
+   more tabs (`/admin/leave-config/policy`, `/admin/leave-config/assignment`) under the existing `leaveConfig`
+   permission and `requireAdmin`. Leave Type and Leave Policy are one page component (`types/page.tsx`) drawn in two
+   views (lib/leave-configuration-tabs.ts): Leave Type = identity, who is eligible, who approves it; Leave Policy =
+   the entitlement step (now opening with the Leave Cycle, ahead of earning, proration and rounding, carry forward and
+   balance), the application rules and Review & Activate. Every card still saves through `saveLeaveTypeTabAction`,
+   `setLeaveTypeRules` and the entitlement table/eligibility writers, so a value saved on Leave Policy is the column
+   the engine reads. No calculation changed.
+2. **Employee Assignment composes existing surfaces.** The table selection cards (16282297) for a chosen leave type,
+   the explain panel (r212) and the uncovered-employees card (9e2a89e9) moved here; the employee look-up adds one
+   set-based read, `employeeAssignmentOverviewFor` (core/read.ts): one catalogue read, one employee read and one
+   batched resolver over every active leave type, the same answer `resolveEntitlementForEmployment` gives per type.
+   The legacy benefit-scheme editor stays on the Leave Policy entitlement step, inside the shared tables block, in
+   Stage 1.
+3. **Review & Activate blocks only what the engine cannot act on.** core/leave-policy-review.ts: blocking = an
+   Event / Lifetime Quota cycle with no days per event, or a custom rounding table the editor's own validator rejects;
+   warnings = no cycle of its own, no earning method, no table in force, employees no table reaches, employees in two
+   tables, a negative balance without a limit. The guard runs in `archiveLeaveType` when an inactive type is restored,
+   so a new type created inactive stays inactive until it passes. Warnings never refuse, because seeded types have no
+   cycle of their own and unpaid leave has no table, and both work today.
+4. **Status is Active / Inactive.** `leave_type` has one status column (`archived_at`). A distinct Archived state
+   (and Draft) needs a schema change and is left for a later decision; Inactive here is today's archived.
+5. **Archive pre-check, read on demand.** Archive on a leave type in use opens a card counting employees a table
+   reaches, future-dated table versions, pending applications and employees with a balance (the last two capped at
+   1,000), for that one type, then posts the existing archive action. Archiving keeps every record.
+6. **Duplicate copies settings and running tables only.** `duplicateLeaveType` copies every leave type column except
+   identity, role, status, creation time, a pending cycle job and the default table (re-pointed at its copy), and each
+   table's running version as a new lineage. It never copies balances, ledger rows, applications, assignment rules or
+   approval rules. The copy starts inactive; one transaction, audited as `leave-type.created` with `duplicatedFrom`.
+7. **Old addresses redirect.** `types?editTemplate=` → the Entitlement Table tab on that table; `types?editRule=` →
+   Leave Policy with the same parameter; the explain parameters on the Entitlement Table tab → Employee Assignment.

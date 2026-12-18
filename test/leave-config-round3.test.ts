@@ -62,6 +62,12 @@ const SCREENS_BUILT = {
     route: '/admin/leave-config/entitlement-tables',
     mapId: 'entitlementTables',
   },
+  // 9fc1a7ab — Employee Assignment, where the F49 explain panel and the uncovered-employees card moved.
+  employeeAssignment: {
+    file: 'app/admin/leave-config/assignment/page.tsx',
+    route: '/admin/leave-config/assignment',
+    mapId: 'employeeAssignment',
+  },
   generate: {
     file: 'app/admin/leave-config/generate/page.tsx',
     route: '/admin/leave-config/generate',
@@ -343,7 +349,8 @@ describe('a6fe37fc R3 · the seven routes are registered, and the menu stays whe
 /** IA §3 function → the new page that must carry it, and the mount that proves it is not a copy. */
 const MOUNTS: [string, ScreenKey, string][] = [
   ['F33 entitlement tables, unfiltered', 'entitlementTables', '<EntitlementTablesBlock data={data}'],
-  ['F49 employee eligibility explain panel (r212)', 'entitlementTables', '<EligibilityExplainPanel s={s} data={data}'],
+  // 9fc1a7ab — moved to Employee Assignment with its four GET parameters (the old address redirects there).
+  ['F49 employee eligibility explain panel (r212)', 'employeeAssignment', '<EligibilityExplainPanel s={s} data={data}'],
   ['F41 the five-step generate wizard', 'generate', '<GenerateForm'],
   ['F42 the four-step adjustment flow', 'adjustments', '<AdjustmentForm'],
   ['F44 the ledger importer', 'import', '<LeaveLedgerImport />'],
@@ -470,11 +477,13 @@ describe('a6fe37fc R3 · nothing the six unchanged screens do was dropped in the
   it('F49 the eligibility explain panel keeps its four addressable GET parameters', () => {
     // r212 made every answer a link on purpose. Dropping a parameter does not break the panel visibly —
     // it silently stops carrying the employee, the type or the date through.
+    // 9fc1a7ab — on Employee Assignment now; the Entitlement Table tab forwards all four to it (an old link still works).
     for (const p of ['explainQ', 'explainEmployment', 'explainLeaveType', 'explainAsOf']) {
-      expect(src.entitlementTables).toContain(`${p}?: string`);
+      expect(src.employeeAssignment).toContain(`${p}?: string`);
+      expect(src.entitlementTables).toContain(`'${p}'`);
     }
     // The whole `sp` is handed on, so a parameter added to the panel later needs no change here.
-    expect(src.entitlementTables).toContain('params={sp}');
+    expect(src.employeeAssignment).toContain('params={sp}');
   });
 
   it('F45 / F46 the two records keep their capture picker and their CSV', () => {
@@ -897,6 +906,8 @@ describe('a6fe37fc R5 · a function is live on exactly ONE screen, and the cutov
    * means both.
    */
   const DESTINATION: Record<string, string> = {
+    // 9fc1a7ab — the explain panel's second move: from the Entitlement Table tab to Employee Assignment.
+    'the explain panel': 'app/admin/leave-config/assignment/page.tsx',
     'the half-day card': 'app/admin/leave-config/special-setting/page.tsx',
     // 50d9b809 — the shared groups' current home is their own page under Leave Settings.
     'shared leave groups': 'app/admin/leave-config/shared-groups/page.tsx',

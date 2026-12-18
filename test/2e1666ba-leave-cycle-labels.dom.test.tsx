@@ -109,7 +109,9 @@ function mountTabs(loc: Locale, data: LeaveTypeTabsData) {
         orgAssignmentOptions={{}}
         balanceSourceOptions={[]}
         formulaTemplate={null}
-        openTab="identity"
+        /* 9fc1a7ab — the Leave Cycle moved from tab 1 to the policy step "What they are entitled to" (Leave Policy tab). */
+        view="policy"
+        openTab="entitlement"
         updateTypeAction={noop}
         archiveTypeAction={noop}
         deleteTypeAction={noop}

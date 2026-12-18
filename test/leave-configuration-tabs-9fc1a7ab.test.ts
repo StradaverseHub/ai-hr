@@ -1,0 +1,198 @@
+/** Board 9fc1a7ab (Stage 1) — Leave Configuration's four tabs, without a database: the tab map and its permission,
+ * which workspace tab draws which step, the leave type kept across tabs, Review & Activate's checks, and where each
+ * save returns. The database half (budgets, the look-up against the engine, duplicate, activation, redirects) is
+ * test/leave-configuration-9fc1a7ab.test.ts. */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { LEAVE_CONFIG_MAP } from '../components/leave-config-map';
+import { SCREENS } from '../lib/permissions';
+import {
+  LEAVE_ASSIGNMENT_HREF,
+  LEAVE_POLICY_HREF,
+  LEAVE_WORKSPACE_STEPS,
+  leaveConfigTabHref,
+  leaveWorkspaceStepIn,
+  selectedLeaveTypeFrom,
+} from '../lib/leave-configuration-tabs';
+import {
+  leavePolicyBlockingFindings,
+  leavePolicyFindings,
+  leavePolicyMayActivate,
+  type LeavePolicyRuleFacts,
+} from '../core/leave-policy-review';
+
+const read = (p: string) => readFileSync(p, 'utf8');
+const ID = '0b6c3a52-4d1e-4a39-9e51-7f1c2d3e4f50';
+
+describe('9fc1a7ab · the Leave Configuration tab row', () => {
+  it('is four tabs in the approved order, each on its own address, under the one leaveConfig permission', () => {
+    const group = LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!;
+    expect(group.navKey).toBe('leaveEntitlements');
+    expect(group.items.map((i) => [i.id, i.href])).toEqual([
+      ['leaveTypes', '/admin/leave-config/types'],
+      ['leavePolicy', LEAVE_POLICY_HREF],
+      ['entitlementTables', '/admin/leave-config/entitlement-tables'],
+      ['employeeAssignment', LEAVE_ASSIGNMENT_HREF],
+    ]);
+    const owners = SCREENS.filter((s) => s.routes.includes(LEAVE_POLICY_HREF) || s.routes.includes(LEAVE_ASSIGNMENT_HREF));
+    expect(owners.map((s) => s.screenKey)).toEqual(['leaveConfig']);
+    expect(owners[0].routes).toEqual(expect.arrayContaining(['/admin/leave-config/types', LEAVE_POLICY_HREF, LEAVE_ASSIGNMENT_HREF]));
+  });
+
+  it('both new pages are guarded by requireAdmin before any read', () => {
+    const assignment = read('app/admin/leave-config/assignment/page.tsx');
+    expect(assignment.indexOf('await requireAdmin()')).toBeGreaterThan(-1);
+    expect(assignment.indexOf('await requireAdmin()')).toBeLessThan(assignment.indexOf('loadEntitlementTablesData(s)'));
+    // The policy page draws the leave type page, whose first line of work is requireAdmin.
+    const types = read('app/admin/leave-config/types/page.tsx');
+    expect(read('app/admin/leave-config/policy/page.tsx')).toContain('return LeaveTypesPage(');
+    expect(types.indexOf('const s = await requireAdmin();')).toBeGreaterThan(-1);
+    expect(types.indexOf('const s = await requireAdmin();')).toBeLessThan(types.indexOf('listLeaveTypes(s'));
+  });
+});
+
+describe('9fc1a7ab · which workspace tab draws which step', () => {
+  it('Leave Type keeps the type, who is eligible and who approves it; Leave Policy the rules and Review & Activate', () => {
+    expect(LEAVE_WORKSPACE_STEPS.type).toEqual(['identity', 'eligibility', 'approvers']);
+    expect(LEAVE_WORKSPACE_STEPS.policy).toEqual(['entitlement', 'application', 'review']);
+    // Every one of the five stored steps is on exactly one tab.
+    const all = [...LEAVE_WORKSPACE_STEPS.type, ...LEAVE_WORKSPACE_STEPS.policy].filter((s) => s !== 'review');
+    expect(new Set(all).size).toBe(5);
+  });
+
+  it('a step of the other tab opens that tab\'s first step instead', () => {
+    expect(leaveWorkspaceStepIn('policy', 'identity')).toBe('entitlement');
+    expect(leaveWorkspaceStepIn('type', 'application')).toBe('identity');
+    expect(leaveWorkspaceStepIn('policy', 'review')).toBe('review');
+    expect(leaveWorkspaceStepIn('type', null)).toBe('identity');
+  });
+
+  it('the Leave Cycle is drawn on the policy step, ahead of the earning method', () => {
+    const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
+    const tab3 = tabs.slice(tabs.indexOf("{drawn('entitlement') && ("), tabs.indexOf("{drawn('application') && ("));
+    const tab1 = tabs.slice(tabs.indexOf("{drawn('identity') && ("), tabs.indexOf("{drawn('eligibility') && ("));
+    expect(tab3.length).toBeGreaterThan(1000);
+    expect(tab3).toContain('name="yearCycleValue"');
+    expect(tab1).not.toContain('name="yearCycleValue"');
+    expect(tab3.indexOf('name="yearCycleValue"')).toBeLessThan(tab3.indexOf('<EarningMethodForm'));
+  });
+});
+
+describe('9fc1a7ab · the leave type is kept when moving between tabs', () => {
+  it('reads a well-formed id from the fragment, then the query, and nothing else', () => {
+    expect(selectedLeaveTypeFrom({ hash: `#type-${ID}` })).toBe(ID);
+    expect(selectedLeaveTypeFrom({ search: `?leaveType=${ID}` })).toBe(ID);
+    expect(selectedLeaveTypeFrom({ hash: '#type-javascript:alert(1)', search: '?leaveType=../../x' })).toBeNull();
+    expect(selectedLeaveTypeFrom({})).toBeNull();
+  });
+
+  it('carries it to every tab, as the query Employee Assignment reads on the server', () => {
+    expect(leaveConfigTabHref(LEAVE_POLICY_HREF, ID)).toBe(`${LEAVE_POLICY_HREF}#type-${ID}`);
+    expect(leaveConfigTabHref(LEAVE_ASSIGNMENT_HREF, ID)).toBe(`${LEAVE_ASSIGNMENT_HREF}?leaveType=${ID}#type-${ID}`);
+    expect(leaveConfigTabHref('/admin/leave-config/types', null)).toBe('/admin/leave-config/types');
+    expect(leaveConfigTabHref('/admin/leave-config/types', 'not-an-id')).toBe('/admin/leave-config/types');
+  });
+});
+
+const facts = (over: Partial<LeavePolicyRuleFacts> = {}): LeavePolicyRuleFacts => ({
+  yearCycleOverride: 'c2c',
+  eventDaysPerEvent: null,
+  accrualUnconfigured: null,
+  roundingMethod: null,
+  roundingBands: null,
+  entitlementRoundingMethod: null,
+  entitlementRoundingBands: null,
+  allowNegativeBalance: false,
+  maxNegativeBalance: null,
+  ...over,
+});
+const tables = { tablesInForce: 1, uncoveredEmployees: 0, employeesInTwoTables: 0 };
+
+describe('9fc1a7ab · Review & Activate checks', () => {
+  it('a complete policy has no finding and may be activated', () => {
+    const f = leavePolicyFindings(facts(), tables);
+    expect(f).toEqual([]);
+    expect(leavePolicyMayActivate(f)).toBe(true);
+  });
+
+  it('blocks only on rules the engine cannot act on: an event cycle with no days, an invalid custom rounding table', () => {
+    expect(leavePolicyBlockingFindings(facts({ yearCycleOverride: 'event' })).map((x) => x.code)).toEqual(['eventDaysMissing']);
+    expect(leavePolicyBlockingFindings(facts({ yearCycleOverride: 'event', eventDaysPerEvent: 3 }))).toEqual([]);
+    const broken = [{ upTo: 'x' }];
+    expect(leavePolicyBlockingFindings(facts({ roundingMethod: 'custom', roundingBands: broken })).map((x) => x.code)).toEqual(['roundingInvalid']);
+    expect(
+      leavePolicyBlockingFindings(facts({ entitlementRoundingMethod: 'custom', entitlementRoundingBands: broken })).map((x) => x.code),
+    ).toEqual(['entitlementRoundingInvalid']);
+  });
+
+  it('warns, without blocking, on what works today: the company cycle, no earning method, no table, gaps and overlaps', () => {
+    // A seeded leave type has no cycle of its own and unpaid leave has no table: both are real, working set-ups.
+    const f = leavePolicyFindings(
+      facts({ yearCycleOverride: null, accrualUnconfigured: new Date(), allowNegativeBalance: true }),
+      { tablesInForce: 0, uncoveredEmployees: 4, employeesInTwoTables: 2 },
+    );
+    expect(f.map((x) => [x.code, x.severity, x.count ?? null])).toEqual([
+      ['cycleNotChosen', 'warning', null],
+      ['earningNotChosen', 'warning', null],
+      ['noTableInForce', 'warning', null],
+      ['employeesUncovered', 'warning', 4],
+      ['employeesInTwoTables', 'warning', 2],
+      ['negativeWithoutLimit', 'warning', null],
+    ]);
+    expect(leavePolicyMayActivate(f)).toBe(true);
+    // An event cycle grants per event, so no table is not a finding there.
+    expect(leavePolicyFindings(facts({ yearCycleOverride: 'event', eventDaysPerEvent: 2 }), { ...tables, tablesInForce: 0 })).toEqual([]);
+  });
+
+  it('every finding has its words in all six catalogues', () => {
+    const codes = ['eventDaysMissing', 'roundingInvalid', 'entitlementRoundingInvalid', 'cycleNotChosen', 'earningNotChosen',
+      'noTableInForce', 'employeesUncovered', 'employeesInTwoTables', 'negativeWithoutLimit'];
+    for (const loc of ['en', 'ms', 'ta', 'th', 'vi', 'zh']) {
+      const m = JSON.parse(read(`messages/${loc}.json`));
+      for (const c of codes) expect(typeof m.admin.leaveConfigTypes.review.checkText[c], `${loc} ${c}`).toBe('string');
+      for (const k of ['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment'])
+        expect(typeof m.admin.leaveConfigMap.item[k], `${loc} ${k}`).toBe('string');
+      expect(typeof m.admin.leaveAssignment.overviewTitle, loc).toBe('string');
+    }
+  });
+
+  it('the activation guard sits in the archive/restore service, on the restore path only', () => {
+    const admin = read('core/admin.ts');
+    const fn = admin.slice(admin.indexOf('export function archiveLeaveType('), admin.indexOf('\nexport ', admin.indexOf('export function archiveLeaveType(') + 10));
+    expect(fn.length).toBeGreaterThan(500);
+    expect(fn).toContain('if (!p.archived) {');
+    expect(fn).toContain('if (blocking.length > 0) throw new LeavePolicyActivationError(blocking);');
+  });
+});
+
+describe('9fc1a7ab · saves return to the tab they were made on', () => {
+  it('the table actions return to Employee Assignment or the Leave Policy step when posted from there', () => {
+    const actions = read('app/admin/leave/entitlements/templates/actions.ts');
+    expect(actions).toContain("fd.get('assignmentLeaveTypeId')");
+    expect(actions).toContain("fd.get('embeddedReturnView') === 'policy'");
+    expect(read('app/admin/leave-config/assignment/page.tsx')).toContain('name="assignmentLeaveTypeId"');
+    expect(read('app/admin/leave-config/types/page.tsx')).toContain('embeddedReturnView="policy"');
+  });
+
+  it('the new command redirects without revalidating (frame-redraw rule), and Make active returns to the policy tab', () => {
+    const src = read('app/admin/actions.ts');
+    const dup = src.slice(src.indexOf('export async function duplicateLeaveTypeAction('), src.indexOf('export async function deleteLeaveTypeAction('));
+    expect(dup.length).toBeGreaterThan(200);
+    expect(dup).toContain('await requireAdmin()');
+    expect(dup).not.toContain('revalidatePath');
+    expect(read('app/admin/leave-config/policy/policy-review.tsx')).toContain('name="returnTo" value="policy"');
+  });
+
+  it('Generate Entitlement, accrual and the apply menu read active leave types only (an inactive type is not processed)', () => {
+    const leave = read('core/leave.ts');
+    for (const fn of ['export async function openLeaveYear(', 'export async function accrueEarnedLeave(']) {
+      const at = leave.indexOf(fn);
+      const body = leave.slice(at, leave.indexOf('\nexport ', at + 10));
+      expect(body.length, fn).toBeGreaterThan(1000);
+      expect(body, fn).toContain('isNull(leaveType.archivedAt)');
+    }
+    const readSrc = read('core/read.ts');
+    const menu = readSrc.slice(readSrc.indexOf('export function listEligibleLeaveTypesFor('), readSrc.indexOf('/** listEligibleLeaveTypesFor'));
+    expect(menu).toContain('.where(isNull(leaveType.archivedAt))');
+  });
+});

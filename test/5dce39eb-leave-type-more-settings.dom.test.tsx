@@ -180,8 +180,10 @@ describe('5dce39eb · More settings, closed by default, in every locale', () => 
     expect(section.textContent).toContain(m.leave.aiSensitiveLabel);
     expect(section.textContent).toContain(m.leave.placement.sectionTitle);
     expect(section.textContent).toContain(m.leave.essView.sectionTitle);
-    // The other tab-1 settings stay where they were, outside the section.
-    for (const marker of ['identity', 'yearCycle', 'visibility', 'payrollImpact']) {
+    // The other tab-1 settings stay where they were, outside the section. (9fc1a7ab — the Leave Cycle moved to the
+    // Leave Policy tab's "What they are entitled to" step, so it is not on tab 1 at all: asserted below.)
+    expect(formWithMarker(view.container, 'yearCycle'), 'the leave cycle is no longer on tab 1').toBeFalsy();
+    for (const marker of ['identity', 'visibility', 'payrollImpact']) {
       const form = formWithMarker(view.container, marker);
       expect(form, `${marker} form rendered`).toBeTruthy();
       expect(section.contains(form), `${marker} stays outside More settings`).toBe(false);

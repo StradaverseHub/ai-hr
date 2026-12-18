@@ -385,7 +385,7 @@
     "organization": "Organization",
     "systemLabels": "System Labels",
     "leaveConfig": "Leave config",
-    "leaveEntitlements": "Entitlements",
+    "leaveEntitlements": "Leave Configuration",
     "leaveSharedGroups": "Shared Leave Groups",
     "leaveBalanceHealth": "Leave Balance Health",
     "leaveAdjustments": "Leave Adjustments",
@@ -15805,7 +15805,8 @@
       "uncoveredHide": "Hide list",
       "explainWhyNotNamed": "Not on this table's list of employees.",
       "healthEmployeesInSeveralTables": "{count} employees are in more than one entitlement table of this type. Open the type's Entitlement tab to choose one table for each.",
-      "coversNamed": "Named employees only"
+      "coversNamed": "Named employees only",
+      "assignmentMovedPointer": "Look up one employee, and the employees no table reaches, on Employee Assignment"
     },
     "entitlementSelection": {
       "selectButton": "Select Eligible Employees",
@@ -15950,10 +15951,10 @@
     "leaveConfigMap": {
       "label": "Tabs of this page",
       "item": {
-        "leaveTypes": "Leave types",
+        "leaveTypes": "Leave Type",
         "companyRules": "[[legalEntity.one]] rules",
         "specialSetting": "Half-day deduction",
-        "entitlementTables": "Entitlement tables",
+        "entitlementTables": "Entitlement Table",
         "sharedGroups": "Shared Leave Groups",
         "balanceHealth": "Leave balance health",
         "approvalChain": "Approval chain",
@@ -15969,7 +15970,9 @@
         "leaveCreditRules": "Rules",
         "leaveHistoryImport": "Leave History Data Import",
         "leaveBfImport": "Leave B/F Data Import",
-        "leaveDataImport": "Leave Data Import"
+        "leaveDataImport": "Leave Data Import",
+        "leavePolicy": "Leave Policy",
+        "employeeAssignment": "Employee Assignment"
       }
     },
     "leaveConfigRecords": {
@@ -15979,7 +15982,7 @@
       "tabsLabel": "Records on this page"
     },
     "leaveConfigTypes": {
-      "rowDescription": "Each leave type, what it entitles an employee to, and who receives which table.",
+      "rowDescription": "Each leave type, its policy, its entitlement tables and which employees each table reaches.",
       "tabsLabel": "Leave type configuration tabs",
       "tab": {
         "identity": "The leave type",
@@ -16014,6 +16017,109 @@
         "invalid": "Nothing was saved. Reload the page and try again.",
         "notFound": "This leave type no longer exists. Nothing was saved.",
         "unexpected": "We could not save because of an unexpected problem. Nothing was saved. Please try again."
+      },
+      "policyTab": {
+        "entitlement": "Cycle, earning and balance",
+        "application": "Application rules",
+        "review": "Review & Activate"
+      },
+      "policyTabHint": {
+        "entitlement": "Leave cycle and earning, proration and rounding, carry forward and balance. The tables are set on the Entitlement Table tab, and who gets which table on Employee Assignment."
+      },
+      "status": {
+        "label": "Status",
+        "active": "Active",
+        "inactive": "Inactive"
+      },
+      "duplicate": {
+        "button": "Duplicate as new leave type",
+        "title": "Duplicate {name} as a new leave type",
+        "intro": "Give the new leave type its own code and name. It starts inactive, so it is not offered to employees or processed until you make it active on Leave Policy › Review & Activate.",
+        "code": "Code",
+        "name": "Name",
+        "defaultName": "{name} (copy)",
+        "copies": "Copied: every setting of the leave type and its entitlement tables as they stand today. Not copied: balances, applications, history, who gets which table and who approves it.",
+        "cancel": "Cancel",
+        "confirm": "Create copy",
+        "done": "Copy created with {tables} entitlement tables. It is inactive until you make it active on Review & Activate."
+      },
+      "archiveCheck": {
+        "title": "Archive {name}?",
+        "intro": "Check what is still attached to this leave type before you archive it.",
+        "nothingAttached": "Nothing is attached to this leave type today.",
+        "employeesCovered": "{count} employees are still reached by one of its entitlement tables.",
+        "futureTableVersions": "{count} entitlement table versions start after today.",
+        "pendingApplications": "{count} applications for it are waiting for a decision.",
+        "employeesWithBalance": "{count} employees still have a balance in it.",
+        "keepsRecords": "Archiving keeps every record. The leave type stops being offered to employees and is no longer processed by Generate Entitlement or accrual.",
+        "confirm": "Archive",
+        "cancel": "Cancel"
+      },
+      "review": {
+        "title": "Review & Activate",
+        "intro": "The whole policy of this leave type on one page, with the checks to clear before it is used.",
+        "yes": "Yes",
+        "no": "No",
+        "none": "None",
+        "days": "{days} days",
+        "companyCycle": "The company's leave cycle",
+        "roundingCustom": "Custom table",
+        "roundingStandard": "Standard",
+        "roundingNone": "No rounding",
+        "carryPercent": "{percent}% of the balance",
+        "carryCap": "Up to {days} days",
+        "expiryMonths": "After {months} months",
+        "expiryDate": "On a fixed date",
+        "negativeNoLimit": "Allowed, no limit",
+        "section": {
+          "cycleEarning": "Leave cycle and earning",
+          "prorationRounding": "Proration and rounding",
+          "carryBalance": "Carry forward and balance",
+          "application": "Application rules",
+          "tables": "Entitlement tables"
+        },
+        "row": {
+          "cycle": "Leave cycle",
+          "earning": "Earning method",
+          "postingDay": "Posting day",
+          "rounding": "Rounding",
+          "entitlementRounding": "Entitlement rounding",
+          "carry": "Carry forward",
+          "expiry": "Carry forward expiry",
+          "maxBalance": "Maximum balance",
+          "negative": "Negative balance",
+          "halfDay": "Half day",
+          "backdating": "Backdating limit",
+          "notice": "Advance notice",
+          "maxConsecutive": "Maximum consecutive days",
+          "reason": "Reason required",
+          "attachment": "Attachment required",
+          "tablesInForce": "Tables in force today"
+        },
+        "edit": "Edit",
+        "checksTitle": "Checks",
+        "allClear": "No problems found.",
+        "mustFix": "Must fix",
+        "check": "Check",
+        "fix": "Fix",
+        "checkText": {
+          "eventDaysMissing": "The Event / Lifetime Quota cycle has no days per event.",
+          "roundingInvalid": "The custom rounding table has an error.",
+          "entitlementRoundingInvalid": "The custom entitlement rounding table has an error.",
+          "cycleNotChosen": "No leave cycle is chosen, so the company's cycle is used.",
+          "earningNotChosen": "The earning method was never chosen, so this leave type grants and earns nothing.",
+          "noTableInForce": "No entitlement table is in force today.",
+          "employeesUncovered": "{count} employees are reached by no table and there is no default table.",
+          "employeesInTwoTables": "{count} employees are in more than one table.",
+          "negativeWithoutLimit": "A negative balance is allowed with no limit."
+        },
+        "statusLine": "Status: {status}",
+        "statusActive": "Active",
+        "statusInactive": "Inactive",
+        "activate": "Make active",
+        "activateHelp": "Employees can then apply for it, and Generate Entitlement and accrual process it.",
+        "activateBlocked": "Fix the checks marked Must fix before this leave type can be made active.",
+        "activeHelp": "This leave type is active. Archive it on the Leave Type tab to stop using it."
       }
     },
     "leaveConfigBalanceHealth": {
@@ -16853,6 +16959,28 @@
         "status_cancelled": "Cancelled",
         "noBroughtForward": "No days brought forward into this leave year"
       }
+    },
+    "leaveAssignment": {
+      "leaveTypeLabel": "Leave type",
+      "show": "Show",
+      "intro": "Who gets which entitlement table for this leave type, and the default table for everyone else. Tables themselves are edited on the Entitlement Table tab.",
+      "saveDefault": "Save default table",
+      "noTables": "{type} has no entitlement table in force.",
+      "addTable": "Add a table",
+      "overviewTitle": "This employee across all leave types",
+      "overviewIntro": "Every active leave type for this employee as at {date}.",
+      "colLeaveType": "Leave type",
+      "colConditions": "Leave type's conditions",
+      "colTable": "Entitlement table",
+      "colWhy": "Why",
+      "conditionsMet": "Met",
+      "conditionsNotMet": "Not met",
+      "noTableReaches": "No table reaches this employee",
+      "noTablesForType": "No tables for this leave type",
+      "viaRule": "By {rule}",
+      "viaDefault": "Default table",
+      "viaSole": "Only table",
+      "explain": "Explain"
     }
   },
   "topbar": {

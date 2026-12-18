@@ -385,7 +385,7 @@
     "organization": "组织",
     "systemLabels": "系统标签",
     "leaveConfig": "休假配置",
-    "leaveEntitlements": "假期额度",
+    "leaveEntitlements": "假期配置",
     "leaveSharedGroups": "共享休假组",
     "leaveBalanceHealth": "假期余额健康检查",
     "leaveAdjustments": "假期调整",
@@ -15805,7 +15805,8 @@
       "uncoveredHide": "隐藏名单",
       "explainWhyNotNamed": "不在此表的员工名单中。",
       "healthEmployeesInSeveralTables": "{count} 名员工属于此类型的多个额度表。请打开此类型的额度选项卡，为每名员工选择一个表。",
-      "coversNamed": "仅限指定员工"
+      "coversNamed": "仅限指定员工",
+      "assignmentMovedPointer": "在“员工分配”中查询单个员工，以及不适用任何额度表的员工"
     },
     "entitlementSelection": {
       "selectButton": "选择符合资格的员工",
@@ -15950,7 +15951,7 @@
     "leaveConfigMap": {
       "label": "本页的标签页",
       "item": {
-        "leaveTypes": "休假类型",
+        "leaveTypes": "假期类型",
         "companyRules": "[[legalEntity.one]]规则",
         "specialSetting": "半天扣除",
         "entitlementTables": "额度表",
@@ -15969,7 +15970,9 @@
         "leaveCreditRules": "规则",
         "leaveHistoryImport": "休假历史数据导入",
         "leaveBfImport": "休假结转数据导入",
-        "leaveDataImport": "休假数据导入"
+        "leaveDataImport": "休假数据导入",
+        "leavePolicy": "假期政策",
+        "employeeAssignment": "员工分配"
       }
     },
     "leaveConfigRecords": {
@@ -15979,7 +15982,7 @@
       "tabsLabel": "本页的记录"
     },
     "leaveConfigTypes": {
-      "rowDescription": "每种假期类型、它赋予员工的额度，以及谁获得哪一张表。",
+      "rowDescription": "每种假期类型、其政策、其额度表，以及每张表适用于哪些员工。",
       "tabsLabel": "休假类型配置标签页",
       "tab": {
         "identity": "休假类型",
@@ -16014,6 +16017,109 @@
         "invalid": "未保存任何内容。请重新加载页面后重试。",
         "notFound": "此休假类型已不存在。未保存任何内容。",
         "unexpected": "由于意外问题，无法保存。未保存任何内容。请重试。"
+      },
+      "policyTab": {
+        "entitlement": "周期、累计与余额",
+        "application": "申请规则",
+        "review": "审核与启用"
+      },
+      "policyTabHint": {
+        "entitlement": "假期周期与累计、按比例计算与舍入、结转与余额。额度表在“额度表”标签中设置，谁适用哪张表在“员工分配”中设置。"
+      },
+      "status": {
+        "label": "状态",
+        "active": "启用",
+        "inactive": "停用"
+      },
+      "duplicate": {
+        "button": "复制为新假期类型",
+        "title": "将 {name} 复制为新假期类型",
+        "intro": "为新假期类型设置自己的代码和名称。它创建后为停用状态，在您于“假期政策 › 审核与启用”中启用之前，不会提供给员工，也不会被处理。",
+        "code": "代码",
+        "name": "名称",
+        "defaultName": "{name}（副本）",
+        "copies": "会复制：该假期类型的所有设置及其当前的额度表。不会复制：余额、申请、历史记录、谁适用哪张表以及审批人。",
+        "cancel": "取消",
+        "confirm": "创建副本",
+        "done": "副本已创建，包含 {tables} 张额度表。在“审核与启用”中启用之前，它保持停用。"
+      },
+      "archiveCheck": {
+        "title": "归档 {name}？",
+        "intro": "归档前，请检查此假期类型仍关联的内容。",
+        "nothingAttached": "目前此假期类型没有任何关联内容。",
+        "employeesCovered": "仍有 {count} 名员工适用其某张额度表。",
+        "futureTableVersions": "有 {count} 个额度表版本在今天之后生效。",
+        "pendingApplications": "有 {count} 份该假期的申请正在等待审批。",
+        "employeesWithBalance": "仍有 {count} 名员工在此假期中有余额。",
+        "keepsRecords": "归档会保留所有记录。该假期类型将不再提供给员工，也不再由“生成额度”或累计处理。",
+        "confirm": "归档",
+        "cancel": "取消"
+      },
+      "review": {
+        "title": "审核与启用",
+        "intro": "在一个页面上查看此假期类型的完整政策，以及使用前需要处理的检查项。",
+        "yes": "是",
+        "no": "否",
+        "none": "无",
+        "days": "{days} 天",
+        "companyCycle": "公司的假期周期",
+        "roundingCustom": "自定义表",
+        "roundingStandard": "标准",
+        "roundingNone": "不舍入",
+        "carryPercent": "余额的 {percent}%",
+        "carryCap": "最多 {days} 天",
+        "expiryMonths": "{months} 个月后",
+        "expiryDate": "固定日期",
+        "negativeNoLimit": "允许，无上限",
+        "section": {
+          "cycleEarning": "假期周期与累计",
+          "prorationRounding": "按比例计算与舍入",
+          "carryBalance": "结转与余额",
+          "application": "申请规则",
+          "tables": "额度表"
+        },
+        "row": {
+          "cycle": "假期周期",
+          "earning": "累计方式",
+          "postingDay": "入账日",
+          "rounding": "舍入",
+          "entitlementRounding": "额度舍入",
+          "carry": "结转",
+          "expiry": "结转到期",
+          "maxBalance": "最高余额",
+          "negative": "负余额",
+          "halfDay": "半天",
+          "backdating": "补请期限",
+          "notice": "提前通知",
+          "maxConsecutive": "最多连续天数",
+          "reason": "需填写原因",
+          "attachment": "需上传附件",
+          "tablesInForce": "今天生效的额度表"
+        },
+        "edit": "编辑",
+        "checksTitle": "检查",
+        "allClear": "未发现问题。",
+        "mustFix": "必须修正",
+        "check": "检查",
+        "fix": "修正",
+        "checkText": {
+          "eventDaysMissing": "“事件 / 终身额度”周期未设置每次事件的天数。",
+          "roundingInvalid": "自定义舍入表有错误。",
+          "entitlementRoundingInvalid": "自定义额度舍入表有错误。",
+          "cycleNotChosen": "未选择假期周期，因此使用公司的周期。",
+          "earningNotChosen": "从未选择累计方式，因此此假期类型不会发放或累计任何天数。",
+          "noTableInForce": "今天没有生效的额度表。",
+          "employeesUncovered": "有 {count} 名员工不适用任何额度表，且没有默认表。",
+          "employeesInTwoTables": "有 {count} 名员工同时在多张额度表中。",
+          "negativeWithoutLimit": "允许负余额且没有上限。"
+        },
+        "statusLine": "状态：{status}",
+        "statusActive": "启用",
+        "statusInactive": "停用",
+        "activate": "启用",
+        "activateHelp": "启用后员工即可申请，“生成额度”和累计也会处理它。",
+        "activateBlocked": "请先修正标记为“必须修正”的检查项，才能启用此假期类型。",
+        "activeHelp": "此假期类型已启用。如需停止使用，请在“假期类型”标签中将其归档。"
       }
     },
     "leaveConfigBalanceHealth": {
@@ -16853,6 +16959,28 @@
         "status_cancelled": "已取消",
         "noBroughtForward": "本假期年度没有结转天数"
       }
+    },
+    "leaveAssignment": {
+      "leaveTypeLabel": "假期类型",
+      "show": "显示",
+      "intro": "此假期类型下谁适用哪张额度表，以及适用于其他所有人的默认表。额度表本身在“额度表”标签中编辑。",
+      "saveDefault": "保存默认表",
+      "noTables": "{type} 没有生效的额度表。",
+      "addTable": "添加额度表",
+      "overviewTitle": "此员工在所有假期类型中的情况",
+      "overviewIntro": "截至 {date}，此员工的每种启用中的假期类型。",
+      "colLeaveType": "假期类型",
+      "colConditions": "假期类型条件",
+      "colTable": "额度表",
+      "colWhy": "原因",
+      "conditionsMet": "符合",
+      "conditionsNotMet": "不符合",
+      "noTableReaches": "没有额度表适用于此员工",
+      "noTablesForType": "此假期类型没有额度表",
+      "viaRule": "依据 {rule}",
+      "viaDefault": "默认表",
+      "viaSole": "唯一的表",
+      "explain": "说明"
     }
   },
   "topbar": {

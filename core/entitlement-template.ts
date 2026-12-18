@@ -314,6 +314,60 @@ export async function createEntitlementTemplate(
 }
 
 /**
+ * 9fc1a7ab (Stage 1) — "Duplicate as new leave type": copy a leave type's entitlement tables onto another (new) leave
+ * type, inside the caller's transaction (`duplicateLeaveType`, core/admin.ts, which holds the configuration lock).
+ *
+ * Each table's RUNNING version (valid_to IS NULL) — its name, tiers and start date — becomes the first version of a
+ * NEW lineage under the new type, exactly as `createEntitlementTemplate` writes one, with the same audit event. Closed
+ * versions are history and are not copied; neither are the eligibility rules that assign employees to the tables
+ * (Employee Assignment sets those for the new type). Returns old lineage → new lineage, so the caller can point the
+ * new type's default table at its copy.
+ */
+export async function copyEntitlementTablesTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: { fromLeaveTypeId: string; toLeaveTypeId: string },
+): Promise<{ lineageMap: Map<string, string> }> {
+  const running = await tx
+    .select()
+    .from(entitlementTemplate)
+    .where(and(eq(entitlementTemplate.leaveTypeId, p.fromLeaveTypeId), isNull(entitlementTemplate.validTo)))
+    .orderBy(asc(entitlementTemplate.validFrom), asc(entitlementTemplate.id));
+  const lineageMap = new Map<string, string>();
+  for (const src of running) {
+    const [row] = await tx
+      .insert(entitlementTemplate)
+      .values({
+        tenantId: ctx.tenantId,
+        lineageId: sql`gen_random_uuid()`,
+        leaveTypeId: p.toLeaveTypeId,
+        name: src.name,
+        serviceBands: src.serviceBands,
+        validFrom: src.validFrom,
+        validTo: null,
+      })
+      .returning();
+    await tx.update(entitlementTemplate).set({ lineageId: row.id }).where(eq(entitlementTemplate.id, row.id));
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId,
+      aggregateType: 'entitlement_template',
+      aggregateId: row.id,
+      eventType: 'entitlement-template.created',
+      payload: {
+        lineageId: row.id,
+        leaveTypeId: p.toLeaveTypeId,
+        name: src.name,
+        validFrom: src.validFrom,
+        copiedFromLineageId: src.lineageId,
+      },
+      actor: actorOf(ctx),
+    });
+    lineageMap.set(src.lineageId, row.id);
+  }
+  return { lineageMap };
+}
+
+/**
  * ── r219 · WHICH WRITE AN EDIT IS — DEFINED IN lib/entitlement-edit-mode.ts, RE-EXPORTED HERE ──────────
  *
  * The decision `updateEntitlementTemplate` and `updateEligibilityRule` below both take (in-place ·
