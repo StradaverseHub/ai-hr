@@ -113,6 +113,11 @@ import {
   // rather than restating them.
   carryEnabled,
   earnedAccrualStart,
+  // a4c7243d stage 3 — Earned to Date explains itself: the kernel's own working and its figure on the read date.
+  earnedByRuleAt,
+  earnedDailyWorking,
+  earnedPeriodWorking,
+  a2cFirstYearGrantApplies,
   hireYearGrantShape,
   leaveCycleEnd,
   applyLeaveTypeRules,
@@ -5715,6 +5720,47 @@ export async function leaveEntitlementBreakdownTx(
       const joinedThisLeaveYear = emp.hiredOn >= cycleStart && emp.hiredOn <= cycleEnd;
       // a76bbe93 — the rule `creditRounding` above picked: the one that rounded the credited figure.
       const roundingMethod = creditRounding.method ?? 'none';
+      /**
+       * a4c7243d stage 3 — EARNED BY THE RULE vs CREDITED SO FAR. The credited figure is the ledger's
+       * (`cycleAccrual`); this is what the accrual engine's own kernel says has been earned by `asOf`, with the
+       * kernel's working, so a screen can show both and say when the next credit falls. Nothing is computed
+       * here: `earnedByRuleAt` is `earnedToDateFor` through the type's Earned to Date rounding, in the engine's
+       * order, and the working is the helper the kernel itself multiplies. Omitted (null) where the engine
+       * does not earn by these rules: an up-front method, nothing resolved, and the a2c up-front first year.
+       */
+      const earnedByRuleNode = (): LeaveSummaryDerivation['earned']['byRule'] => {
+        if (!policy || !isEarnedMethod(policy.method) || !(eligibleDays > 0)) return null;
+        if (a2cFirstYearGrantApplies(override, type.code, emp.hiredOn, asOf, policy.method)) return null;
+        const input = {
+          method: policy.method,
+          accrualDay: policy.accrualDay ?? null,
+          annualDays: eligibleDays,
+          cycleStart,
+          hiredOn: emp.hiredOn,
+          leaveCycle: effectiveCycle,
+          asOf,
+          typeCode: type.code,
+          yearCycleOverride: override ?? null,
+          serviceEnd: emp.terminatedOn ?? null,
+        };
+        const { raw, figure, nextChangeOn } = earnedByRuleAt(input, creditRounding);
+        const kernelWorking = { cycleStart, hiredOn: emp.hiredOn, leaveCycle: effectiveCycle, asOf };
+        const daily = policy.method === 'earned_daily' ? earnedDailyWorking(kernelWorking) : null;
+        const periods =
+          policy.method === 'earned_monthly' || policy.method === 'earned_quarterly'
+            ? earnedPeriodWorking({ ...kernelWorking, method: policy.method, accrualDay: policy.accrualDay ?? null })
+            : null;
+        return {
+          asOf,
+          annualDays: eligibleDays,
+          raw,
+          figure,
+          nextChangeOn,
+          maxBalanceDays: policy.maxBalanceDays ?? null,
+          daily: daily ? { from: daily.from, yearDays: daily.yearDays, serviceDays: daily.serviceDays } : null,
+          periods: periods ? { from: periods.from, total: periods.totalPeriods, earned: periods.periods, creditDay: periods.creditDay } : null,
+        };
+      };
       derivation = {
         entitlement: {
           tableName: entitlementWinner?.templateName ?? null,
@@ -5782,6 +5828,7 @@ export async function leaveEntitlementBreakdownTx(
                   }
               : null,
           credits,
+          byRule: earnedByRuleNode(),
         },
         // ed6f7a7b — `carryOn` is the SAME decision the two resolveCarryBreakdown calls above were gated on,
         // reused rather than re-asked. maxDays/percent stay the STORED configuration on purpose: this node is

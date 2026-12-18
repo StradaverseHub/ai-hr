@@ -57,26 +57,29 @@ const criteriaSections: CriteriaSection[] = [
   },
 ];
 
-const emptyResult = (selected: number): LeaveGenerationResult => ({
+const emptyResult = (ids: string[]): LeaveGenerationResult => ({
   year: 2026,
-  employeesSelected: selected,
-  employeesReached: selected,
-  employeesPassed: selected,
+  employeesSelected: ids.length,
+  employeesReached: ids.length,
+  employeesPassed: ids.length,
   employeesFailed: 0,
-  granted: selected,
+  granted: ids.length,
   skipped: 0,
   forfeits: 0,
   lines: [],
   decidedBy: [],
   // r301 (e5018593) — no earned line in this fixture, so no earned Annual Leave half.
   accrual: null,
+  // 9e2b2778 (revision 2) — the service names every chosen employee; here, everyone asked about is granted.
+  employees: ids.map((id) => ({ employmentId: id, name: id, employeeCode: null, status: 'granted' as const, days: 1, notIncluded: null })),
+  employeesNotIncluded: 0,
 });
 
 /** Every payload the component has asked the server about, in order. */
 let payloads: Parameters<Parameters<typeof GenerateForm>[0]['previewAction']>[0][] = [];
 const preview = vi.fn(async (p: (typeof payloads)[number]) => {
   payloads.push(p);
-  return emptyResult(p.employmentIds.length);
+  return emptyResult(p.employmentIds);
 });
 
 function mount() {
@@ -107,14 +110,14 @@ async function openPickIndividually(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('radio', { name: L.adjustmentsByIndividual }));
 }
 
-/** The popover panel, reached through its own search box (the only control unique to it). */
+/** The picker (9e2b2778 revision 2: the left pane's tick-box list), reached through its own search box. */
 const searchBox = () => screen.getByPlaceholderText(L.generateEmployeeSearchPlaceholder) as HTMLInputElement;
 const panel = () => searchBox().parentElement!;
 
 /**
- * The option rows the popover is currently OFFERING. Every option stays mounted; the component narrows by
- * putting `hidden` on the rows it filters out (see the scope note in this file's header), so "offered"
- * means "mounted without that class".
+ * The option rows the picker is currently OFFERING. Since 9e2b2778 revision 2 the checklist renders only
+ * the matching rows; the `hidden` filter is kept so this helper also reads a picker that hides rather than
+ * unmounts.
  */
 const optionsOffered = (): string[] =>
   [...panel().querySelectorAll('label')]
@@ -132,7 +135,7 @@ const optionsOffered = (): string[] =>
 const pasteBox = (): HTMLTextAreaElement =>
   document.querySelector('textarea[name="employmentIdsRaw"]') as HTMLTextAreaElement;
 
-/** What the form would POST for the picker: the MultiSelectPopover hidden-input contract. */
+/** What the form would POST for the picker: one hidden `employmentIds` input per picked id (the popover's contract, kept). */
 const postedIds = (container: HTMLElement): string[] =>
   [...container.querySelectorAll('input[type="hidden"][name="employmentIds"]')].map(
     (el) => (el as HTMLInputElement).value,
@@ -145,7 +148,6 @@ describe('r287 §A · the three terminal states — the whole of the complaint',
     const user = userEvent.setup();
     mount();
     await openPickIndividually(user);
-    await user.click(screen.getByRole('button', { name: L.generateEmployeePicker }));
 
     // Unfiltered, the picker offers everyone the page read — this is the "scalable selection experience"
     // half of the request and it is also the control case for the two states below.
@@ -167,7 +169,6 @@ describe('r287 §A · the three terminal states — the whole of the complaint',
     const user = userEvent.setup();
     mount();
     await openPickIndividually(user);
-    await user.click(screen.getByRole('button', { name: L.generateEmployeePicker }));
     await user.type(searchBox(), 'Zoltan');
 
     expect(optionsOffered()).toEqual([]);
@@ -190,7 +191,6 @@ describe('r287 §A · the three terminal states — the whole of the complaint',
     expect(next().disabled, 'Pick individually with nobody chosen must not walk on').toBe(true);
     expect(screen.getAllByText(L.generateEmployeeNonePicked).length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole('button', { name: L.generateEmployeePicker }));
     await user.click(screen.getByRole('checkbox', { name: 'Nadia Rahim' }));
     expect(next().disabled).toBe(false);
 
@@ -217,7 +217,6 @@ describe('r287 §B · pick, keep typing, remove — without leaving the screen',
     const user = userEvent.setup();
     mount();
     await openPickIndividually(user);
-    await user.click(screen.getByRole('button', { name: L.generateEmployeePicker }));
 
     await user.type(searchBox(), 'Tan');
     expect(optionsOffered()).toEqual(['Daniel Tan · EMP-0005', 'Irwin Tan · EMP-0008']);
@@ -236,7 +235,6 @@ describe('r287 §B · pick, keep typing, remove — without leaving the screen',
     const user = userEvent.setup();
     const { container } = mount();
     await openPickIndividually(user);
-    await user.click(screen.getByRole('button', { name: L.generateEmployeePicker }));
     await user.click(screen.getByRole('checkbox', { name: 'Irwin Tan · EMP-0008' }));
     await user.click(screen.getByRole('checkbox', { name: 'Nadia Rahim' }));
 
@@ -248,10 +246,8 @@ describe('r287 §B · pick, keep typing, remove — without leaving the screen',
 
     await user.click(remove('Irwin Tan · EMP-0008'));
     expect(postedIds(container)).toEqual([NADIA]);
-    // The × sits OUTSIDE the popover's root, so clicking it also dismisses an open panel (the shared
-    // click-outside contract). Re-open to read the tick: removing a chip and unticking the row are ONE
-    // operation over ONE set, so the two views cannot disagree about who the run will cover.
-    await user.click(screen.getByRole('button', { name: L.generateEmployeePicker }));
+    // 9e2b2778 revision 2: the × is on the right pane's row. Removing it there and unticking the row on the
+    // left are ONE operation over ONE set, so the two panes cannot disagree about who the run will cover.
     expect((screen.getByRole('checkbox', { name: 'Irwin Tan · EMP-0008' }) as HTMLInputElement).checked).toBe(false);
     expect((screen.getByRole('checkbox', { name: 'Nadia Rahim' }) as HTMLInputElement).checked).toBe(true);
   });
@@ -260,7 +256,6 @@ describe('r287 §B · pick, keep typing, remove — without leaving the screen',
     const user = userEvent.setup();
     const { container } = mount();
     await openPickIndividually(user);
-    await user.click(screen.getByRole('button', { name: L.generateEmployeePicker }));
     await user.click(screen.getByRole('checkbox', { name: 'Irwin Tan · EMP-0008' }));
 
     // The picker itself: a second click on a picked row un-picks, it never appends a duplicate.
@@ -290,7 +285,6 @@ describe('r287 §C · two ways in, ONE list out', () => {
     const user = userEvent.setup();
     const picked = mount();
     await openPickIndividually(user);
-    await user.click(screen.getByRole('button', { name: L.generateEmployeePicker }));
     await user.click(screen.getByRole('checkbox', { name: 'Irwin Tan · EMP-0008' }));
     await user.click(screen.getByRole('checkbox', { name: 'Nadia Rahim' }));
     await waitFor(() => expect(lastPayload()?.employmentIds).toHaveLength(2));

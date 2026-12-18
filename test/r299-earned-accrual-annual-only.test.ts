@@ -803,11 +803,27 @@ describe('§6 FIX PASS — a stranded type READS as stranded, and Annual Leave r
     expect(readSrc).toContain('earnedMethodNotAnnualLeave: earned && !isEarnedAccrualType(type),');
     const engine = read('core/leave.ts');
     expect(engine).toContain("rows.push(logRow(e.employmentId, t.id, 'earned_method', !isEarnedAccrualType(t)));");
-    const form = read('components/leave/generate-form.tsx');
-    expect(form).toContain('{l.earnedMethodNotAnnualLeave');
-    expect(form).toContain("? t('generateOutcomeEarnedMethodNotAnnualLeave')");
+    // 9e2b2778 r2: the Generate screen's issues table became the per-employee results list. The r299 wording
+    // now comes from ONE display rule (generationLineReason) that reads the server's flag; the form feeds it
+    // the preview, the run history feeds it the server's flag from leaveGenerationRunResults, and the list
+    // renders whatever key the rule returns.
+    const rule = read('lib/leave-generation-results.ts');
+    expect(rule).toMatch(
+      /case 'earned_method':\s*return l\.earnedMethodNotAnnualLeave\s*\?\s*\{ key: 'generateOutcomeEarnedMethodNotAnnualLeave'/,
+    );
+    expect(rule).toContain('earnedMethodNotAnnualLeave: l.earnedMethodNotAnnualLeave,');
+    expect(rule).not.toContain('earnedMethodNotAnnualLeave: false');
+    const history = read('core/leave-generation.ts');
+    expect(history).toContain(
+      "i.outcome === 'earned_method' && !isEarnedAccrualType({ role: i.leaveTypeRole, code: i.leaveTypeCode }),",
+    );
+    expect(read('components/leave/generate-form.tsx')).toContain('previewResultRows(preview)');
+    expect(read('components/leave/generate-results-list.tsx')).toContain('t(reason.key');
     for (const rel of [
       'components/leave/generate-form.tsx',
+      'components/leave/generate-results-list.tsx',
+      'components/leave/generate-employee-panes.tsx',
+      'lib/leave-generation-results.ts',
       'components/leave/LeaveDetailsPanel.tsx',
       'components/leave/leave-balance-table.tsx',
       'lib/entitlement-status.ts',

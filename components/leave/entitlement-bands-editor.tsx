@@ -6,6 +6,16 @@ import { useTranslations } from 'next-intl';
 import { btnGhost, inputCls } from '@/components/ui';
 // 4a1abc4a — the shared day formatter. Only the three DAY columns use it; From/To Year(s) are years.
 import { normalizeDayText } from '@/lib/day-format';
+// a4c7243d stage 1 — the Service Duration wording, the writer's own range rule and the "Not used yet" notice, shared
+// with the table cards so the editor and the cards say the same thing about the same tier.
+import {
+  maxBalanceBelowEntitlement,
+  serviceBandRangeProblem,
+  serviceDurationHelpMessage,
+  type LeaveTypeOwnTierRules,
+  type ServiceBandRangeProblem,
+} from '@/app/admin/leave/entitlements/templates/entitlement-tier-display';
+import { TierSettingsNotUsedNotice } from '@/app/admin/leave/entitlements/templates/tier-settings-notice';
 
 /**
  * 6e9a126e RELEASE TWO — THE ENTITLEMENT TABLE EDITOR (the reporter's Step 1, verbatim).
@@ -13,6 +23,10 @@ import { normalizeDayText } from '@/lib/day-format';
  * The request tabulated five columns and this component is those five columns and nothing else:
  *
  *   | From Year(s) | To Year(s) | Entitled Days | Max Brought Forward | Max Entitled + Brought Forward |
+ *
+ * a4c7243d stage 1 renamed the last two "Carry Forward Days" and "Maximum Balance" (a separate limit, NOT entitlement
+ * plus carry forward), and put From and To in one Service Duration cell with a "No upper limit" tick and a line saying
+ * which employees the range covers. The stored shape is unchanged.
  *
  * They map onto the SHARED `ServiceBand` shape — `fromYears`, `toYears`, `days`, `carryForwardDays`,
  * `maxBalanceDays` — which `scheme_leave_entitlement` and `leave_policy.accrual` already use and which
@@ -39,7 +53,13 @@ export type EditableBand = {
   days: string;
   carryForwardDays: string;
   maxBalanceDays: string;
+  /** a4c7243d — the "No upper limit" tick. Absent ⇒ derived from a blank To (every row `toEditable` builds), so a
+   *  saved open-ended tier opens ticked. Ticked ⇒ the tier posts `toYears: null`, whatever the To box held. */
+  noUpperLimit?: boolean;
 };
+
+/** Is this row the open-ended tier? The tick when it has been touched, otherwise a blank To. */
+export const isNoUpperLimit = (r: EditableBand): boolean => r.noUpperLimit ?? r.toYears.trim() === '';
 
 const BLANK: EditableBand = { fromYears: '', toYears: '', days: '', carryForwardDays: '', maxBalanceDays: '' };
 
@@ -64,7 +84,7 @@ export function toStoredBands(rows: EditableBand[]) {
     const num = (v: string) => (v.trim() === '' ? null : Number(v));
     const out: Record<string, number | null> = {
       fromYears: Number(r.fromYears || 0),
-      toYears: num(r.toYears),
+      toYears: isNoUpperLimit(r) ? null : num(r.toYears),
       days: num(r.days),
     };
     const carry = num(r.carryForwardDays);
@@ -78,16 +98,35 @@ export function toStoredBands(rows: EditableBand[]) {
 export function EntitlementBandsEditor({
   initial,
   maxBands,
+  ownTierRules = null,
 }: {
   initial: EditableBand[];
   /** `MAX_SERVICE_BANDS`, passed in from the server so the ceiling has ONE definition (core/leave-compute). */
   maxBands: number;
+  /** a4c7243d stage 1 — the leave type's own carry forward / maximum balance when it has rules of its own (the tier
+   *  values are then not read), else null. Plain data from the server; drives the "Not used yet" notice only. */
+  ownTierRules?: LeaveTypeOwnTierRules | null;
 }) {
   const t = useTranslations('admin.entitlementTemplates');
   const [rows, setRows] = useState<EditableBand[]>(initial.length ? initial : DEFAULT_BANDS);
 
-  const set = (i: number, key: keyof EditableBand, v: string) =>
+  const set = (i: number, key: Exclude<keyof EditableBand, 'noUpperLimit'>, v: string) =>
     setRows((prev) => prev.map((r, ix) => (ix === i ? { ...r, [key]: v } : r)));
+  // Ticking clears the To box: an open-ended tier has no "to", and a stale number left behind would read as one.
+  const setNoUpperLimit = (i: number, on: boolean) =>
+    setRows((prev) => prev.map((r, ix) => (ix === i ? { ...r, noUpperLimit: on, toYears: on ? '' : r.toYears } : r)));
+
+  const stored = toStoredBands(rows);
+  // a4c7243d — the writer's own range rule, asked while typing, so the message on screen is the refusal the save
+  // would give. Only once every From / To is a number: half-typed rows are not yet a table to judge.
+  const ranges = stored.map((b) => ({ fromYears: Number(b.fromYears), toYears: b.toYears }));
+  const rangesTyped = rows.every((r, i) => r.fromYears.trim() !== '' && (isNoUpperLimit(r) || (r.toYears.trim() !== '' && Number.isFinite(ranges[i].toYears))));
+  const problem: ServiceBandRangeProblem | null = rangesTyped ? serviceBandRangeProblem(ranges) : null;
+  const problemText = (p: ServiceBandRangeProblem) =>
+    p.code === 'overlap' || p.code === 'gap'
+      ? `${t(p.code === 'overlap' ? 'rangeOverlap' : 'rangeGap')} ${t('rangeNextStart', { years: p.startAt })}`
+      : t(p.code === 'openNotLast' ? 'rangeOpenNotLast' : p.code === 'firstNotZero' ? 'rangeFirstNotZero' : 'rangeLastNotOpen');
+  const numOrNull = (v: string) => (v.trim() === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
   /**
    * 4a1abc4a — tidy a DAY cell to 2dp when the operator clicks away, so "12.5" and the "12.50" that gets
@@ -112,8 +151,7 @@ export function EntitlementBandsEditor({
         <table className="w-full text-left text-sm">
           <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
-              <th className="px-2 py-2 font-medium">{t('bandFrom')}</th>
-              <th className="px-2 py-2 font-medium">{t('bandTo')}</th>
+              <th className="px-2 py-2 font-medium">{t('tierColService')}</th>
               <th className="px-2 py-2 font-medium">{t('bandDays')}</th>
               <th className="px-2 py-2 font-medium">{t('bandCarry')}</th>
               <th className="px-2 py-2 font-medium">{t('bandMaxBalance')}</th>
@@ -123,26 +161,61 @@ export function EntitlementBandsEditor({
           <tbody className="divide-y divide-border">
             {rows.map((r, i) => (
               <tr key={i}>
-                <td className="px-2 py-1">
-                  <input
-                    className={inputCls}
-                    type="number"
-                    min={0}
-                    value={r.fromYears}
-                    onChange={(e) => set(i, 'fromYears', e.target.value)}
-                    aria-label={t('bandFrom')}
-                  />
-                </td>
-                <td className="px-2 py-1">
-                  <input
-                    className={inputCls}
-                    type="number"
-                    min={0}
-                    value={r.toYears}
-                    placeholder={t('bandNoLimit')}
-                    onChange={(e) => set(i, 'toYears', e.target.value)}
-                    aria-label={t('bandTo')}
-                  />
+                <td className="px-2 py-1 align-top">
+                  {/* a4c7243d — From and To stay two boxes (the stored fromYears / toYears), in one Service Duration
+                      cell, with the tick for the open-ended tier and the line saying who the range covers. */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="flex items-center gap-1 text-xs">
+                      {t('tierFrom')}
+                      <input
+                        className={`${inputCls} w-16`}
+                        type="number"
+                        min={0}
+                        value={r.fromYears}
+                        onChange={(e) => set(i, 'fromYears', e.target.value)}
+                        aria-label={t('bandFrom')}
+                      />
+                    </label>
+                    <label className="flex items-center gap-1 text-xs">
+                      {t('tierTo')}
+                      <input
+                        className={`${inputCls} w-16`}
+                        type="number"
+                        min={0}
+                        value={isNoUpperLimit(r) ? '' : r.toYears}
+                        disabled={isNoUpperLimit(r)}
+                        required={!isNoUpperLimit(r)}
+                        placeholder={isNoUpperLimit(r) ? t('bandNoLimit') : undefined}
+                        onChange={(e) => set(i, 'toYears', e.target.value)}
+                        aria-label={t('bandTo')}
+                      />
+                      {t('tierYears')}
+                    </label>
+                    {/* The tick is offered on the final tier, and on any tier that is still open-ended so it can
+                        be unticked — "Only the final entitlement tier can have no upper limit" must be fixable. */}
+                    {i === rows.length - 1 || isNoUpperLimit(r) ? (
+                      <label className="flex items-center gap-1 text-xs">
+                        <input
+                          type="checkbox"
+                          checked={isNoUpperLimit(r)}
+                          onChange={(e) => setNoUpperLimit(i, e.target.checked)}
+                          aria-label={t('tierNoUpperLimit')}
+                        />
+                        {t('tierNoUpperLimit')}
+                      </label>
+                    ) : null}
+                  </div>
+                  {(() => {
+                    const from = numOrNull(r.fromYears);
+                    const to = isNoUpperLimit(r) ? null : numOrNull(r.toYears);
+                    if (from == null || (!isNoUpperLimit(r) && (to == null || to <= from))) return null;
+                    const help = serviceDurationHelpMessage({ fromYears: from, toYears: to });
+                    return (
+                      <p className="mt-1 text-xs text-muted-foreground" data-testid={`tier-help-${i}`}>
+                        {t(help.key, help.values)}
+                      </p>
+                    );
+                  })()}
                 </td>
                 <td className="px-2 py-1">
                   <input
@@ -179,6 +252,11 @@ export function EntitlementBandsEditor({
                     onBlur={tidyDays(i, 'maxBalanceDays')}
                     aria-label={t('bandMaxBalance')}
                   />
+                  {maxBalanceBelowEntitlement({ days: numOrNull(r.days), maxBalanceDays: numOrNull(r.maxBalanceDays) }) ? (
+                    <p className="mt-1 text-xs text-amber-800 dark:text-amber-300" data-testid={`tier-max-below-${i}`}>
+                      {t('maxBelowDays')}
+                    </p>
+                  ) : null}
                 </td>
                 <td className="px-2 py-1 text-right">
                   <button
@@ -206,8 +284,9 @@ export function EntitlementBandsEditor({
           onClick={() =>
             setRows((prev) => [
               ...prev,
-              // A new row starts where the previous one ended, which is the only contiguous choice.
-              { ...BLANK, fromYears: prev[prev.length - 1]?.toYears || '' },
+              // A new row starts where the previous one ended, which is the only contiguous choice. It is the new
+              // final tier, so it opens ticked; a previous tier left open is then named by the range message.
+              { ...BLANK, fromYears: prev[prev.length - 1]?.toYears || '', noUpperLimit: true },
             ])
           }
         >
@@ -218,7 +297,18 @@ export function EntitlementBandsEditor({
             would throw FORMATTING_ERROR at render behind a 200. */}
         <span className="text-xs text-muted-foreground">{t('bandCeiling', { max: maxBands })}</span>
       </div>
-      <input type="hidden" name="serviceBands" value={JSON.stringify(toStoredBands(rows))} />
+      {problem ? (
+        <p className="text-sm text-destructive" role="alert" data-testid="tier-range-problem">
+          {problemText(problem)}
+        </p>
+      ) : null}
+      <p className="text-xs text-muted-foreground">{t('maxBalanceNote')}</p>
+      <TierSettingsNotUsedNotice
+        own={ownTierRules}
+        bands={stored.map((b) => ({ carryForwardDays: b.carryForwardDays ?? null, maxBalanceDays: b.maxBalanceDays ?? null }))}
+        testId="tier-not-used-editor"
+      />
+      <input type="hidden" name="serviceBands" value={JSON.stringify(stored)} />
     </div>
   );
 }

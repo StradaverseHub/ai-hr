@@ -18,10 +18,11 @@ import { leaveInquirySnapshot } from '../core/leave-inquiry';
 import { leaveManagementDetailRecordsTx, leaveManagementHeaderTx } from '../core/leave-management';
 import { leaveEntitlementDetailsTx, leaveEntitlementOverviewTx } from '../app/admin/leave-config/leave-management/overview-data';
 import { parseInquiryQuery, InquiryQueryError } from '../lib/leave-inquiry-query';
+import { entitlementTransactionHistory, historyTotal } from '../lib/leave-entitlement-overview';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 const TODAY = '2026-06-15';
-let b: Base, emp: string, other: string, annual: string, femaleOnly: string, approvedId: string;
+let b: Base, emp: string, other: string, annual: string, femaleOnly: string, approvedId: string, importedId: string, grantId: string, undoneId: string;
 
 const ledger = (values: Partial<typeof schema.leaveLedger.$inferInsert> & { leaveTypeId: string; entryType: 'accrual' | 'debit' | 'adjustment'; days: string; effectiveOn: string }) =>
   owner.db.insert(schema.leaveLedger).values({ tenantId: b.tenantId, employmentId: emp, ...values });
@@ -80,7 +81,15 @@ beforeEach(async () => {
     tenantId: b.tenantId, employmentId: emp, leaveTypeId: annual, startDate: '2026-02-10', endDate: '2026-02-11', days: '2', status: 'approved',
   }).returning({ id: schema.leaveRequest.id });
   approvedId = approved.id;
+  grantId = grant.id;
+  undoneId = undone.id;
   await ledger({ leaveTypeId: annual, entryType: 'debit', days: '-2', effectiveOn: '2026-02-10', sourceRequestId: approved.id });
+  // 6da9ffc4: an imported application keeps its own reference.
+  const [imported] = await owner.db.insert(schema.leaveRequest).values({
+    tenantId: b.tenantId, employmentId: emp, leaveTypeId: annual, startDate: '2026-05-04', endDate: '2026-05-04', days: '1', status: 'approved', externalReference: 'FIC-IMP-0042',
+  }).returning({ id: schema.leaveRequest.id });
+  importedId = imported.id;
+  await ledger({ leaveTypeId: annual, entryType: 'debit', days: '-1', effectiveOn: '2026-05-04', sourceRequestId: imported.id });
   // Another employee's application and adjustment: never in this employee's records.
   await owner.db.insert(schema.leaveLedger).values({ tenantId: b.tenantId, employmentId: other, leaveTypeId: annual, entryType: 'adjustment', days: '9', effectiveOn: '2026-02-01', reason: 'Fictional festive grant', adjustmentBatchId: grant.id });
   // The female-only type holds days, but this (male) employee is not eligible for it, so it has no overview row.
@@ -113,7 +122,15 @@ describe('e69ea031 Leave Entitlement Details', () => {
     expect(byReason.get('Fictional correction')!.reversedAt).toMatch(/^2026-03-02/);
     expect(byReason.get('sys:profile_recalc:fictional')).toMatchObject({ fromAdjustment: false, madeBy: null, madeAt: null });
     // Leave Taken: the one approved application this leave year debited.
-    expect(records.applications).toEqual([{ requestId: approvedId, startDate: '2026-02-10', endDate: '2026-02-11', days: 2, debited: 2, status: 'approved' }]);
+    expect(records.applications).toEqual([
+      { requestId: approvedId, startDate: '2026-02-10', endDate: '2026-02-11', days: 2, debited: 2, status: 'approved', externalReference: null },
+      { requestId: importedId, startDate: '2026-05-04', endDate: '2026-05-04', days: 1, debited: 1, status: 'approved', externalReference: 'FIC-IMP-0042' },
+    ]);
+    // 6da9ffc4: each adjustment carries its Leave Adjustments action's id (Transaction History's reference); an
+    // automatic row has none.
+    expect(byReason.get('Fictional festive grant')!.batchId).toBe(grantId);
+    expect(byReason.get('Reversal of: Fictional correction')!.batchId).toBe(undoneId);
+    expect(byReason.get('sys:profile_recalc:fictional')!.batchId).toBeNull();
     expect(records.adjustmentsMore).toBe(false);
     expect(records.applicationsMore).toBe(false);
     // The breakdown, not the records, classifies: forfeits by kind with dates; the HR adjustments as manual items.
@@ -123,7 +140,18 @@ describe('e69ea031 Leave Entitlement Details', () => {
     // The automatic recalculation is an Earned to Date credit or an automatic correction, never a manual item.
     const recalc = [...dv.earned.credits.map((c) => c.kind), ...dv.adjustments.system.map((s) => s.kind)];
     expect(recalc).toContain('profile_recalc');
-    expect(d.row.taken).toBe(2);
+    expect(d.row.taken).toBe(3);
+    // 6da9ffc4: Transaction History is these same records, merged; kind by kind its ledger rows add up to the
+    // Balance Movement lines the drawer prints (the row's own figures). Brought Forward and its expiry are derived
+    // carry figures, reconciled against consistent fixtures in leave-entitlement-overview-6da9ffc4.dom.test.tsx.
+    const history = entitlementTransactionHistory(d.row.breakdown!, records, { borrower: false });
+    expect(history.recordsFailed).toBe(false);
+    expect(history.entries.map((e) => e.date)).toEqual([...history.entries.map((e) => e.date)].sort());
+    expect(historyTotal(history, ['credit'])).toBe(d.row.breakdown!.currentYearEntitlement);
+    expect(historyTotal(history, ['adjustment', 'system_adjustment'])).toBe(d.row.adjustment);
+    expect(historyTotal(history, ['taken', 'other_deduction'])).toBe(-d.row.taken!);
+    expect(history.entries.filter((e) => e.kind === 'taken').map((e) => e.reference)).toEqual([approvedId.replace(/-/g, '').slice(0, 8).toUpperCase(), 'FIC-IMP-0042']);
+    expect(history.entries.find((e) => e.description === null && e.kind === 'adjustment')).toBeUndefined();
   });
 
   it('closes for a type that has no row that year, and keeps it across a year change when it applies', async () => {

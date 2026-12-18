@@ -203,6 +203,7 @@ describe('r287 §C · both callers go through the one rule', () => {
    */
   const action = read('app/admin/actions.ts');
   const form = read('components/leave/generate-form.tsx');
+  const panes = read('components/leave/generate-employee-panes.tsx');
 
   it('the write path merges both fields through mergeEmploymentSelection', () => {
     expect(action).toContain("import { mergeEmploymentSelection } from '@/lib/employment-selection'");
@@ -228,17 +229,21 @@ describe('r287 §C · both callers go through the one rule', () => {
   });
 
   it('the picker posts under the field the action reads', () => {
-    // The MultiSelectPopover form contract is `name` → one hidden input per selected id. A rename here
-    // is silent: the control still looks right and the run simply covers nobody.
-    expect(form).toContain('name="employmentIds"');
+    // The picker's form contract is `name` → one hidden input per selected id (the MultiSelectPopover
+    // contract, kept by 9e2b2778 revision 2's tick-box list in components/leave/generate-employee-panes.tsx).
+    // A rename here is silent: the control still looks right and the run simply covers nobody.
+    expect(panes).toContain('<input key={id} type="hidden" name="employmentIds" value={id} />');
     expect(form).toContain('name="employmentIdsRaw"');
+    expect(form).toContain('<EmployeeChecklist employees={employees} picked={picked} onChange={applyPicked} />');
   });
 
-  it('no second multi-select was written — the house picker is reused', () => {
-    expect(form).toContain("import { MultiSelectPopover } from '@/components/ui/multi-select-popover'");
-    expect(form).not.toMatch(/function\s+\w*MultiSelect\w*\s*\(/);
-    // …and the search rule is the house one too, not a second substring filter written in this file.
-    expect(form).toContain("import { matchesEmployeeSearch } from '@/lib/employee-search'");
+  it('no second multi-select was written, and the search rule is the house one', () => {
+    // 9e2b2778 revision 2 (owner-approved plan): Pick individually is a searchable tick-box list with the chosen
+    // employees on the right, replacing the popover and its chip row on THIS screen only.
+    for (const src of [form, panes]) expect(src).not.toMatch(/function\s+\w*MultiSelect\w*\s*\(/);
+    // The search rule is the house one, not a second substring filter written in the panes.
+    expect(panes).toContain("import { matchesEmployeeSearch } from '@/lib/employee-search'");
+    expect(panes).not.toMatch(/\.toLowerCase\(\)\.includes\(/);
   });
 
   /**

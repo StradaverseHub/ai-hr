@@ -1,26 +1,42 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
+import { AlertTriangle } from 'lucide-react';
 import { Card } from '@/components/ui';
 import { formatDays } from '@/lib/day-format';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
-import { isPoolBorrower, otherContributors, poolBadges } from '@/lib/shared-leave-balance';
+import { detailsButtonId, groupOverviewRows, overviewFilterFacts, zeroBalanceReason } from '@/lib/leave-entitlement-overview';
+import { isPoolBorrower, poolBadges } from '@/lib/shared-leave-balance';
 import type { LeaveEntitlementOverview, LeaveEntitlementOverviewRow } from './overview-data';
 import { LeaveYearSelect, WorkspaceViewLink } from './workspace-client';
+import { OverviewFilters } from './entitlement-drawer';
 
 /**
  * faec69d3 — THE LEAVE ENTITLEMENT TAB: the Leave Year selector, then one row per leave type that applies to the
  * employee, with Employee Balances' figures under the names this plan gives them.
  *
+ * 6da9ffc4 — A COMPACT OVERVIEW. Seven figure columns in the reporter's order (Annual Entitlement, Earned to Date,
+ * Brought Forward, Adjustment, Leave Taken, Pending, Available Balance) and Details. Expired Brought Forward and
+ * Overutilized left the table for the drawer; whenever either is not zero it is still on the overview, as a label
+ * under the leave type's name (Overutilized in red WITH the word, never colour alone). A search box and four quick
+ * filters (./entitlement-drawer.tsx) hide rows on screen; they never change a figure. The headings stay in view
+ * (sticky) and the table fits a laptop: horizontal scrolling is kept only below `lg`.
+ *
  * ⚠️ A MISSING FIGURE IS "—", NEVER 0.00. `formatDays(null)` is the em dash; here it also carries a hint ("not
  * available for this leave type"), so nobody reads a missing figure as a zero balance.
  *
- * A POOLED BORROWER'S DAYS APPEAR ONCE. Employee Balances' row already reports a borrower's days under Share and
- * shows 0.00 under Taken and Pending (2a57a007); this table has no Share column, so the borrower's row says under
- * its name how many days it used from the pool's balance, and the pool's row says how many were used as each
- * borrower. The days are counted once, in the pool's Available Balance, exactly as on Employee Balances.
+ * SHARED BALANCES ARE ONE BALANCE (6da9ffc4). Leave types that share a pool are grouped under one heading naming the
+ * pool and every type that uses it. The pool's own row shows the shared Available Balance; a borrower's Available
+ * cell says whose balance it uses instead of repeating the figure. A pooled borrower's days appear once: Employee
+ * Balances' row already reports them under Share with 0.00 under Taken and Pending (2a57a007), so the borrower's row
+ * says under its name how many days it used from the pool, and the pool's row how many were used as each borrower.
  *
- * View details (e69ea031) opens the Details section below this table, on the same tab (`?type=`): the row is
- * highlighted while its details are open. It replaced faec69d3's interim side panel.
+ * WHY A FIGURE READS ZERO (6da9ffc4). A short reason under the name, from the reasons the system already works out
+ * (`zeroBalanceReason`, lib/leave-entitlement-overview.ts): amber with a warning sign only where HR must change a
+ * setting, grey for a normal state, nothing for a generated row.
+ *
+ * Details opens the right-side drawer for the row (`?type=`, ./entitlement-drawer.tsx); the row is highlighted while
+ * its drawer is open and focus returns to its Details button when the drawer closes.
  */
 export async function EntitlementOverview({
   overview,
@@ -32,7 +48,7 @@ export async function EntitlementOverview({
   /** The workspace address and the parameters a year change keeps (employee, tab, panel search, open leave type). */
   action: string;
   hidden: Record<string, string>;
-  /** e69ea031 — the leave type whose Details section is open below the table (highlighted here). */
+  /** e69ea031 — the leave type whose Details drawer is open (highlighted here). */
   selectedType?: string | null;
 }) {
   const t = await getTranslations('admin.leaveManagement');
@@ -43,6 +59,7 @@ export async function EntitlementOverview({
   const { rows, years, selectedYear, currentYear } = overview;
   const missing = t('missingFigure');
   const emp = encodeURIComponent(overview.employmentId);
+  const tableId = 'leave-entitlement-overview-table';
 
   const figure = (v: number | null) =>
     v == null ? <span title={missing} aria-label={missing} data-figure="missing">—</span> : formatDays(v);
@@ -50,9 +67,6 @@ export async function EntitlementOverview({
   const captions = (r: LeaveEntitlementOverviewRow) => {
     const notes: string[] = [];
     if (r.cycleStart && r.cycleEnd && !r.cycleStart.endsWith('-01-01')) notes.push(t('cycleCaption', { from: r.cycleStart, to: r.cycleEnd }));
-    if (r.sharedBalance && otherContributors(r.sharedBalance, r.leaveType).length > 0) {
-      notes.push(tInq('sharedBalanceWith', { pool: r.sharedBalance.sourceLeaveTypeName, types: otherContributors(r.sharedBalance, r.leaveType).join(', ') }));
-    }
     if (r.sharedBalance && isPoolBorrower(r)) {
       if (r.share) notes.push(t('borrowerShare', { pool: r.sharedBalance.sourceLeaveTypeName, v: formatDays(r.share) }));
       if (r.pendingShare) notes.push(t('borrowerPendingShare', { pool: r.sharedBalance.sourceLeaveTypeName, v: formatDays(r.pendingShare) }));
@@ -62,19 +76,133 @@ export async function EntitlementOverview({
     return notes;
   };
 
-  const th = 'whitespace-nowrap px-3 py-2 font-medium';
+  /** The reason a figure reads what it reads, in its own voice (amber + warning sign, or grey). */
+  const reason = (r: LeaveEntitlementOverviewRow) => {
+    const z = zeroBalanceReason(r);
+    if (!z) return null;
+    const text = z.kind === 'pooled' ? tMe(`leaveBalanceTable.${z.labelKey}`, { pool: z.pool })
+      : z.kind === 'fully_used' ? t('zeroFullyUsed')
+      : tMe(`leaveBalanceTable.${z.labelKey}`);
+    const tip = z.kind === 'status' && z.tipKey ? tMe(`leaveBalanceTable.${z.tipKey}`) : undefined;
+    return (
+      <div
+        className={`mt-0.5 flex items-start gap-1 text-xs ${z.tone === 'warn' ? 'text-amber-800 dark:text-amber-400' : 'text-muted-foreground'}`}
+        data-testid="leave-entitlement-reason"
+        data-tone={z.tone}
+        data-reason={z.kind === 'status' ? z.labelKey : z.kind}
+        title={tip}
+      >
+        {z.tone === 'warn' && <><AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden /><span className="sr-only">{t('needsAttention')}: </span></>}
+        <span>{text}</span>
+      </div>
+    );
+  };
+
+  /** Expired Brought Forward and Overutilized, under the name, only when not zero. */
+  const labels = (r: LeaveEntitlementOverviewRow) => {
+    const out: ReactNode[] = [];
+    if ((r.forfeitedBf ?? 0) !== 0) {
+      out.push(<span key="bf" data-label="forfeitedBf" className="rounded border border-border px-1 text-muted-foreground">{t('labelExpiredBf', { v: formatDays(r.forfeitedBf!) })}</span>);
+    }
+    if ((r.overutilized ?? 0) > 0) {
+      out.push(<span key="over" data-label="overutilized" className="rounded border border-destructive/40 px-1 font-medium text-destructive">{t('labelOverutilized', { v: formatDays(r.overutilized!) })}</span>);
+    }
+    return out.length > 0 ? <div className="mt-1 flex flex-wrap gap-1 text-[11px]" data-testid="leave-entitlement-labels">{out}</div> : null;
+  };
+
+  const th = 'px-2 py-2 font-medium align-bottom';
   const thNum = `${th} text-right`;
-  const tdNum = 'whitespace-nowrap px-3 py-2 text-right tabular-nums';
-  const sticky = 'sticky left-0 z-10 bg-card';
+  const tdNum = 'whitespace-nowrap px-2 py-2 text-right align-top tabular-nums';
+  // The headings stay in view while the page scrolls (sticky top); the name column stays in view while a narrow
+  // screen scrolls sideways (sticky left, below `lg` only, where the table may scroll).
+  const stickyHead = 'sticky top-0 z-10 bg-muted';
+  const stickyName = 'sticky left-0 z-[5] bg-card lg:static';
   const availableCls = 'bg-muted/60 font-semibold';
   const viewKeyFor = Object.fromEntries(years.map((y) => [String(y), `entitlement|${y}`]));
-  /** e69ea031 — a row's View details address: this employee, tab, year and panel search, plus the leave type. */
+  /** e69ea031 — a row's Details address: this employee, tab, year and panel search, plus the leave type. */
   const detailsHref = (typeId: string) => {
     const qs = new URLSearchParams(hidden);
     qs.delete('type');
     if (selectedYear !== currentYear) qs.set('leaveYear', String(selectedYear));
     qs.set('type', typeId);
-    return `${action}?${qs.toString()}#leave-entitlement-details`;
+    return `${action}?${qs.toString()}`;
+  };
+  const groups = groupOverviewRows(rows);
+  const COLS = 9;
+
+  const rowFor = (r: LeaveEntitlementOverviewRow, poolId: string | null) => {
+    const notes = captions(r);
+    const selected = r.leaveTypeId === selectedType;
+    const borrower = isPoolBorrower(r);
+    const facts = overviewFilterFacts(r);
+    return (
+      <tr
+        key={r.leaveTypeId}
+        id={`leave-entitlement-row-${r.leaveTypeId}`}
+        data-testid="leave-entitlement-overview-row"
+        data-leave-type-id={r.leaveTypeId}
+        data-selected={selected ? 'true' : undefined}
+        data-filter-row=""
+        data-search={facts.search}
+        data-balance={facts.balance}
+        data-shared={facts.shared ? 'true' : undefined}
+        data-group={poolId ?? undefined}
+        data-borrower={borrower ? 'true' : undefined}
+        className={selected ? 'bg-primary/10' : undefined}
+      >
+        <th scope="row" className={`px-2 py-2 text-left align-top font-normal ${stickyName} ${selected ? 'bg-primary/10' : ''} ${borrower ? 'pl-6' : ''}`}>
+          <div className="font-medium text-foreground">{r.leaveType}</div>
+          {r.code && <div className="text-xs text-muted-foreground">{r.code}</div>}
+          {notes.length > 0 && (
+            <div className="mt-0.5 space-y-0.5 text-xs text-muted-foreground" data-testid="leave-entitlement-overview-caption">
+              {notes.map((n) => <div key={n}>{n}</div>)}
+            </div>
+          )}
+          {reason(r)}
+          {labels(r)}
+        </th>
+        <td className={tdNum} data-col="fullEntitlement">{figure(r.fullEntitlement)}</td>
+        <td className={tdNum} data-col="ytdEntitled">{figure(r.ytdEntitled)}</td>
+        <td className={tdNum} data-col="broughtForward">{figure(r.broughtForward)}</td>
+        <td className={tdNum} data-col="adjustment">{figure(r.adjustment)}</td>
+        <td className={tdNum} data-col="taken">{figure(r.taken)}</td>
+        <td className={tdNum} data-col="pending">{figure(r.pending)}</td>
+        {borrower ? (
+          <td className={`px-2 py-2 text-right align-top text-xs ${availableCls} font-normal text-muted-foreground`} data-col="available" data-pooled="true">
+            {t('usesPoolBalance', { pool: r.sharedBalance!.sourceLeaveTypeName })}
+          </td>
+        ) : (
+          <td
+            className={`${tdNum} ${availableCls} ${r.available < 0 ? 'text-destructive' : 'text-foreground'}`}
+            data-col="available"
+            data-negative={r.available < 0 ? 'true' : undefined}
+          >
+            {figure(r.available)}
+          </td>
+        )}
+        <td className="px-2 py-2 align-top">
+          {r.breakdown && r.cycleStart ? (
+            <WorkspaceViewLink
+              href={detailsHref(r.leaveTypeId)}
+              viewKey={`${selectedYear}|${r.leaveTypeId}`}
+              scope="details"
+              scroll={false}
+              id={detailsButtonId(r.leaveTypeId)}
+              data-testid="view-details"
+              data-leave-type-id={r.leaveTypeId}
+              aria-haspopup="dialog"
+              aria-label={t('viewDetailsFor', { type: r.leaveType })}
+              aria-current={selected ? 'true' : undefined}
+              className="whitespace-nowrap rounded-md border border-input bg-background px-2 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary dark:hover:bg-muted/40"
+            >
+              {t('viewDetails')}
+            </WorkspaceViewLink>
+          ) : (
+            <span title={missing} className="text-muted-foreground">—</span>
+          )}
+        </td>
+      </tr>
+    );
   };
 
   return (
@@ -102,86 +230,50 @@ export async function EntitlementOverview({
           {t('overviewEmpty', { year: selectedYear })}
         </p>
       ) : (
-        <div className="overflow-x-auto" role="region" aria-label={t('overviewTitle')} tabIndex={0}>
-          <table className="w-full text-sm" data-testid="leave-entitlement-overview-table">
-            <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
-              <tr>
-                <th className={`${th} sticky left-0 z-10 bg-muted`}>{t('colLeaveType')}</th>
-                <th className={thNum}>{t('colTotalEntitlement')}</th>
-                <th className={thNum}>{tf(LEAVE_FIGURE_LABEL_KEY.ytdEntitled)}</th>
-                <th className={thNum}>{tInq('colBroughtForward')}</th>
-                <th className={thNum}>{t('colExpiredBf')}</th>
-                <th className={thNum}>{tMe('leaveBalanceTable.colAdjustment')}</th>
-                <th className={thNum}>{t('colLeaveTaken')}</th>
-                <th className={thNum}>{t('colPendingDuration')}</th>
-                <th className={`${thNum} ${availableCls}`}>{tf(LEAVE_FIGURE_LABEL_KEY.available)}</th>
-                <th className={thNum}>{tMe('leaveBalanceTable.colOverutilized')}</th>
-                <th className={th}>{t('colDetails')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {rows.map((r) => {
-                const notes = captions(r);
-                return (
-                  <tr
-                    key={r.leaveTypeId}
-                    id={`leave-entitlement-row-${r.leaveTypeId}`}
-                    data-testid="leave-entitlement-overview-row"
-                    data-leave-type-id={r.leaveTypeId}
-                    data-selected={r.leaveTypeId === selectedType ? 'true' : undefined}
-                    className={r.leaveTypeId === selectedType ? 'bg-primary/10' : undefined}
-                  >
-                    <td className={`px-3 py-2 align-top ${sticky} ${r.leaveTypeId === selectedType ? 'bg-primary/10' : ''}`}>
-                      <div className="font-medium text-foreground">{r.leaveType}</div>
-                      {r.code && <div className="text-xs text-muted-foreground">{r.code}</div>}
-                      {notes.length > 0 && (
-                        <div className="mt-0.5 space-y-0.5 text-xs text-muted-foreground" data-testid="leave-entitlement-overview-caption">
-                          {notes.map((n) => <div key={n}>{n}</div>)}
-                        </div>
-                      )}
-                    </td>
-                    <td className={tdNum} data-col="fullEntitlement">{figure(r.fullEntitlement)}</td>
-                    <td className={tdNum} data-col="ytdEntitled">{figure(r.ytdEntitled)}</td>
-                    <td className={tdNum} data-col="broughtForward">{figure(r.broughtForward)}</td>
-                    <td className={tdNum} data-col="forfeitedBf">{figure(r.forfeitedBf)}</td>
-                    <td className={tdNum} data-col="adjustment">{figure(r.adjustment)}</td>
-                    <td className={tdNum} data-col="taken">{figure(r.taken)}</td>
-                    <td className={tdNum} data-col="pending">{figure(r.pending)}</td>
-                    <td
-                      className={`${tdNum} ${availableCls} ${r.available < 0 ? 'text-destructive' : 'text-foreground'}`}
-                      data-col="available"
-                      data-negative={r.available < 0 ? 'true' : undefined}
-                    >
-                      {figure(r.available)}
-                    </td>
-                    <td className={tdNum} data-col="overutilized">{figure(r.overutilized)}</td>
-                    <td className="px-3 py-2">
-                      {r.breakdown && r.cycleStart ? (
-                        <WorkspaceViewLink
-                          href={detailsHref(r.leaveTypeId)}
-                          viewKey={`${selectedYear}|${r.leaveTypeId}`}
-                          scope="details"
-                          data-testid="view-details"
-                          aria-current={r.leaveTypeId === selectedType ? 'true' : undefined}
-                          className="whitespace-nowrap rounded-md border border-input bg-background px-2 py-1 text-xs font-medium text-foreground hover:bg-muted dark:hover:bg-muted/40"
-                        >
-                          {t('viewDetails')}
-                        </WorkspaceViewLink>
-                      ) : (
-                        <span title={missing} className="text-muted-foreground">—</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <OverviewFilters
+            tableId={tableId}
+            rows={groups.flatMap((g) => g.rows.map((r) => ({ id: r.leaveTypeId, group: g.pool?.sourceLeaveTypeId ?? null, facts: overviewFilterFacts(r) })))}
+          />
+          {/* Sideways scrolling only below `lg`; from `lg` up the table fits and its headings stick to the page. */}
+          <div className="overflow-x-auto lg:overflow-visible" role="region" aria-label={t('overviewTitle')} tabIndex={0}>
+            <table id={tableId} className="w-full text-sm" data-testid="leave-entitlement-overview-table">
+              <thead className="text-left text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th scope="col" className={`${th} ${stickyHead} left-0 z-20 min-w-[11rem]`}>{t('colLeaveType')}</th>
+                  <th scope="col" className={`${thNum} ${stickyHead}`}>{t('colAnnualEntitlement')}</th>
+                  <th scope="col" className={`${thNum} ${stickyHead}`}>{tf(LEAVE_FIGURE_LABEL_KEY.ytdEntitled)}</th>
+                  <th scope="col" className={`${thNum} ${stickyHead}`}>{tInq('colBroughtForward')}</th>
+                  <th scope="col" className={`${thNum} ${stickyHead}`}>{tMe('leaveBalanceTable.colAdjustment')}</th>
+                  <th scope="col" className={`${thNum} ${stickyHead}`}>{t('colLeaveTaken')}</th>
+                  <th scope="col" className={`${thNum} ${stickyHead}`}>{t('colPendingDuration')}</th>
+                  <th scope="col" className={`${thNum} ${stickyHead} ${availableCls}`}>{tf(LEAVE_FIGURE_LABEL_KEY.available)}</th>
+                  <th scope="col" className={`${th} ${stickyHead}`}>{t('colDetails')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {groups.flatMap((g) => {
+                  if (!g.pool) return g.rows.map((r) => rowFor(r, null));
+                  const poolId = g.pool.sourceLeaveTypeId;
+                  return [
+                    <tr key={`pool-${poolId}`} data-group-heading={poolId} data-testid="leave-entitlement-pool-heading" className="bg-muted/30">
+                      <th scope="colgroup" colSpan={COLS} className="px-2 py-1.5 text-left text-xs font-medium text-foreground">
+                        {t('poolGroupHeading', { pool: g.pool.sourceLeaveTypeName, types: g.pool.contributingLeaveTypes.join(', ') })}
+                      </th>
+                    </tr>,
+                    ...g.rows.map((r) => rowFor(r, poolId)),
+                  ];
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {overview.ineligibleWithDays > 0 && (
         <p className="text-xs text-muted-foreground" data-testid="leave-entitlement-overview-ineligible">
           {t('ineligibleNotice', { count: overview.ineligibleWithDays })}{' '}
+          {overview.ineligibleNames.length > 0 && <span data-testid="leave-entitlement-overview-ineligible-names">{t('ineligibleNames', { names: overview.ineligibleNames.join(', ') })}{' '}</span>}
           <Link href={`/leave/employee-balances?emp=${emp}`} className="text-primary underline underline-offset-4">{t('ineligibleLink')}</Link>
         </p>
       )}

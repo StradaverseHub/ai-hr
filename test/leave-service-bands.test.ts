@@ -220,7 +220,7 @@ describe('Leave Entitlement Rules Engine — band validation (write-time)', () =
         { fromYears: 0, toYears: 3, days: 10 },
         { fromYears: 2, toYears: null, days: 20 },
       ]),
-    ).rejects.toThrow(/contiguous/i);
+    ).rejects.toThrow('This service-year range overlaps with another entitlement tier. The next entitlement tier should start at 3 years.');
   });
 
   it('rejects a gap between bands', async () => {
@@ -229,15 +229,15 @@ describe('Leave Entitlement Rules Engine — band validation (write-time)', () =
         { fromYears: 0, toYears: 2, days: 10 },
         { fromYears: 3, toYears: null, days: 20 },
       ]),
-    ).rejects.toThrow(/contiguous/i);
+    ).rejects.toThrow('There is a gap between these service-year ranges. Some employees may not have an applicable entitlement tier. The next entitlement tier should start at 2 years.');
   });
 
   it('rejects a first band not starting at 0', async () => {
-    await expect(create([{ fromYears: 1, toYears: null, days: 20 }])).rejects.toThrow(/first band/i);
+    await expect(create([{ fromYears: 1, toYears: null, days: 20 }])).rejects.toThrow(/The first entitlement tier should start at 0 years/);
   });
 
   it('rejects a last band that is not open-ended', async () => {
-    await expect(create([{ fromYears: 0, toYears: 5, days: 20 }])).rejects.toThrow(/open-ended/i);
+    await expect(create([{ fromYears: 0, toYears: 5, days: 20 }])).rejects.toThrow(/The final entitlement tier should have no upper limit/);
   });
 
   it('rejects toYears <= fromYears within a band', async () => {
@@ -355,7 +355,7 @@ describe('Leave Entitlement Rules Engine — editing a band table (preserve / re
         serviceBands: [{ fromYears: 0, toYears: 5, days: 20 }], // not open-ended
         validFrom: '2028-01-01',
       }),
-    ).rejects.toThrow(/open-ended/i);
+    ).rejects.toThrow(/The final entitlement tier should have no upper limit/);
   });
 });
 

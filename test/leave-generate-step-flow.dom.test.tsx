@@ -100,18 +100,35 @@ const line = (i: number, outcome: (typeof OUTCOMES)[number]): LeaveGenerationRes
   earnedAccrual: null,
 });
 
+/**
+ * 9e2b2778 (revision 2) — the per-employee result the SERVICE would build for these seven lines (one employee
+ * each): e0 granted, e2 already granted, the other five not granted. The counts are the service's for the same
+ * lines, so the tiles add up: 7 selected = 2 passed + 5 not granted + 0 not included.
+ */
+const employeesFor = (lines: LeaveGenerationResult['lines']): LeaveGenerationResult['employees'] =>
+  lines.map((l) => ({
+    employmentId: l.employmentId,
+    name: l.employeeName,
+    employeeCode: null,
+    status: l.outcome === 'granted' ? 'granted' : l.outcome === 'already_open' ? 'already_granted' : 'not_granted',
+    days: l.days,
+    notIncluded: null,
+  }));
+
 const result: LeaveGenerationResult = {
   year: 2026,
   employeesSelected: 7,
   employeesReached: 7,
-  employeesPassed: 4,
-  employeesFailed: 3,
+  employeesPassed: 2,
+  employeesFailed: 5,
   granted: 4,
   skipped: 1,
   forfeits: 0,
   lines: OUTCOMES.map((o, i) => line(i, o)),
   decidedBy: [{ employmentId: 'e0', ruleName: 'Executives, Peninsular', templateName: 'Executive', alsoMatched: 2 }],
   accrual: null,
+  employees: employeesFor(OUTCOMES.map((o, i) => line(i, o))),
+  employeesNotIncluded: 0,
 };
 
 const preview = vi.fn(async () => result);
@@ -207,20 +224,27 @@ describe('9e2b2778 · the four-step flow renders', () => {
     // leaver switch. Every step stays mounted, so one scan per selection mode covers all four steps.
     const UNBUILT = /until|month|recalculat|previous year|prorat|resign|leaver|who leave|joiner/i;
     const CONTROL_ROLES = ['button', 'checkbox', 'switch', 'combobox', 'textbox', 'radio', 'spinbutton', 'listbox', 'slider'] as const;
-    const scan = (posted: string[]) => {
+    const scan = (posted: string[], employeeTickBoxes: number) => {
       for (const role of CONTROL_ROLES) {
         expect(screen.queryAllByRole(role, { name: UNBUILT }).map((el) => el.textContent), role).toEqual([]);
       }
-      expect(container.querySelectorAll('[role="switch"], [role="checkbox"], input[type="checkbox"]')).toHaveLength(0);
-      // Every control the form holds, by the name it posts under: a new option would be a new name.
-      const names = [...container.querySelectorAll('form input, form select, form textarea')].map((el) => el.getAttribute('name'));
+      // 9e2b2778 revision 2: the only tick boxes are Pick individually's employee rows — one per employee,
+      // each named for an employee and posting nothing itself (the hidden `employmentIds` inputs do).
+      const boxes = [...container.querySelectorAll('[role="switch"], [role="checkbox"], input[type="checkbox"]')];
+      expect(boxes).toHaveLength(employeeTickBoxes);
+      for (const box of boxes) expect(box.getAttribute('name')).toBeNull();
+      // Every control the form holds, by the name it posts under: a new option would be a new name. Unnamed
+      // controls (the two search boxes and the tick boxes) post nothing.
+      const names = [...container.querySelectorAll('form input, form select, form textarea')]
+        .map((el) => el.getAttribute('name'))
+        .filter((n): n is string => n !== null);
       expect([...new Set(names)].sort()).toEqual([...posted].sort());
     };
 
     await waitFor(() => expect(screen.getByRole('button', { name: L.generateButton })).toBeTruthy());
-    scan(['year', 'targetMode', 'targetModeRadio', 'hiredFrom', 'minYearsOfService']);
+    scan(['year', 'targetMode', 'targetModeRadio', 'hiredFrom', 'minYearsOfService'], 0);
     await user.click(screen.getByRole('radio', { name: L.adjustmentsByIndividual }));
-    scan(['year', 'targetMode', 'targetModeRadio', 'employmentIdsRaw']);
+    scan(['year', 'targetMode', 'targetModeRadio', 'employmentIdsRaw'], employees.length);
   });
 });
 
@@ -246,10 +270,7 @@ describe('9e2b2778 · Next and Back walk the four steps and keep every choice', 
     await user.click(next()!);
     expect(current()).toBe('2Employee Selection');
     await user.click(screen.getByRole('radio', { name: L.adjustmentsByIndividual }));
-    const employeePicker = screen.getByRole('button', { name: L.generateEmployeePicker });
-    await user.click(employeePicker);
     await user.click(screen.getByRole('checkbox', { name: 'Nadia Rahim · EMP-0011' }));
-    await user.click(employeePicker);
 
     await user.click(next()!);
     expect(current()).toBe('3Validation & Preview');
@@ -310,7 +331,7 @@ describe('9e2b2778 · step ③ lists every choice the run makes, above the rehea
       'Hired on or after: 01-Mar-2020',
     ]);
     // The rehearsal's own results still follow the summary.
-    expect(screen.getByRole('table', { name: L.generateIssuesAria })).toBeTruthy();
+    expect(screen.getByRole('list', { name: L.generateResultsTitle })).toBeTruthy();
   });
 
   it('nothing narrowed says so: every leave type, no criteria, every employee', async () => {
@@ -330,10 +351,7 @@ describe('9e2b2778 · step ③ lists every choice the run makes, above the rehea
     const user = userEvent.setup();
     const { container } = mount();
     await user.click(screen.getByRole('radio', { name: L.adjustmentsByIndividual }));
-    const employeePicker = screen.getByRole('button', { name: L.generateEmployeePicker });
-    await user.click(employeePicker);
     await user.click(screen.getByRole('checkbox', { name: 'Nadia Rahim · EMP-0011' }));
-    await user.click(employeePicker);
     await user.type(container.querySelector('textarea[name="employmentIdsRaw"]')!, 'EMP-0008, ghost-ref');
     await user.click(screen.getByRole('button', { name: 'Validation & Preview' }));
 
@@ -372,8 +390,7 @@ describe('9e2b2778 · step ③ lists every choice the run makes, above the rehea
       </NextIntlClientProvider>,
     );
     await user.click(screen.getByRole('radio', { name: L.adjustmentsByIndividual }));
-    await user.click(screen.getByRole('button', { name: L.generateEmployeePicker }));
-    await user.click(screen.getByRole('button', { name: L.adjustmentsSelectAll }));
+    await user.click(screen.getByRole('button', { name: L.generateSelectAllShown }));
     await user.click(screen.getByRole('button', { name: 'Validation & Preview' }));
 
     const group = screen.getByRole('group', { name: 'Your choices' });
@@ -389,23 +406,29 @@ describe('93249794 · the validation table resolves every COMPUTED message key',
     await waitFor(() => expect(preview).toHaveBeenCalled());
     await user.click(screen.getByRole('button', { name: 'Validation & Preview' }));
 
-    // r301 (e5018593) — step ④ now also renders "Entitlement to grant" (and, with an earned line, "Earned
-    // Annual Leave to add") as tables, so the issues table is found by its own accessible name.
-    const table = await screen.findByRole('table', { name: messages.admin.leave.generateIssuesAria });
-    const body = within(table).getAllByRole('row').slice(1); // drop the header
-    // `granted` is not a failure and is filtered out of the table, as is `already_open`; the other five are.
-    expect(body).toHaveLength(OUTCOMES.length - 2);
+    // 9e2b2778 (revision 2) — the per-(employee, type) issues table became RESULTS BY EMPLOYEE: one row per
+    // employee, each non-passing line explained under them. Found by its own accessible name.
+    const list = await screen.findByRole('list', { name: messages.admin.leave.generateResultsTitle });
+    const rows = [...list.querySelectorAll(':scope > li')];
+    expect(rows).toHaveLength(OUTCOMES.length);
+    // Not granted first, then the rest: the five not granted, then Employee 0 (granted) and 2 (already).
+    expect(rows.map((r) => r.getAttribute('data-status'))).toEqual([
+      'not_granted', 'not_granted', 'not_granted', 'not_granted', 'not_granted', 'granted', 'already_granted',
+    ]);
 
-    const text = table.textContent ?? '';
+    const text = list.textContent ?? '';
     // THE ACTUAL DEFECT THIS CATCHES: next-intl renders a missing key as the key PATH.
     expect(text).not.toContain('generateOutcome_');
+    expect(text).not.toContain('generateReason_');
     expect(text).not.toContain('admin.leave');
     for (const outcome of OUTCOMES) {
       if (outcome === 'granted' || outcome === 'already_open') continue;
       const label = (messages.admin.leave as unknown as Record<string, string>)[`generateOutcome_${outcome}`];
       expect(typeof label, `generateOutcome_${outcome} must exist`).toBe('string');
-      expect(text, `the table must show the ${outcome} label`).toContain(label);
+      expect(text, `the list must show the ${outcome} label`).toContain(label);
     }
+    // The two that passed carry no reason line.
+    for (const r of rows.slice(5)) expect(r.querySelectorAll('ul > li')).toHaveLength(0);
   });
 
   it('the summary tiles and the ICU count lines format rather than throw', async () => {
@@ -420,14 +443,15 @@ describe('93249794 · the validation table resolves every COMPUTED message key',
     // passing for the wrong element.
     const tiles = container.querySelector('form > section:nth-of-type(3) [data-testid="generate-validation-tiles"]')!;
     expect(tiles).toBeTruthy();
-    const tileText = tiles.textContent ?? '';
-    expect(tileText).toContain('Employees selected');
-    expect(tileText).toContain('Passed');
-    expect(tileText).toContain('Failed');
-    // The numbers come from the preview, not from anything this component recomputes.
-    expect(tileText).toContain('7');
-    expect(tileText).toContain('4');
-    expect(tileText).toContain('3');
+    // 9e2b2778 (revision 2) — four tiles that add up: Selected = Passed + Not granted + Not included. Read
+    // tile by tile, so each label is paired with its own figure (the service's, not a recount).
+    const pairs = [...tiles.querySelectorAll(':scope > div')].map((d) => [d.querySelector('dt')?.textContent, d.querySelector('dd')?.textContent]);
+    expect(pairs).toEqual([
+      ['Employees selected', '7'],
+      ['Passed', '2'],
+      ['Not granted', '5'],
+      ['Not included', '0'],
+    ]);
 
     // 6e9a126e's "which rule won" line — an ICU message with three placeholders. A t() with no arguments
     // would throw FORMATTING_ERROR at render; the r140 hole. Asserted on the SUBSTITUTED text.
@@ -455,23 +479,25 @@ describe('r299 (3de1453a) · an earned_method line says whether anything will ev
    */
   it('a STRANDED earned method reads as stranded; Annual Leave on the same method keeps its label exactly', async () => {
     const L = messages.admin.leave;
-    const mixed: LeaveGenerationResult = {
-      ...result,
-      lines: [
-        line(0, 'earned_method'), // Annual Leave, unflagged
-        { ...line(1, 'earned_method'), leaveTypeId: 'lt-sick', leaveTypeName: 'Sick Leave', earnedMethodNotAnnualLeave: true },
-      ],
-    };
+    const mixedLines = [
+      line(0, 'earned_method'), // Annual Leave, unflagged
+      { ...line(1, 'earned_method'), leaveTypeId: 'lt-sick', leaveTypeName: 'Sick Leave', earnedMethodNotAnnualLeave: true },
+    ];
+    const mixed: LeaveGenerationResult = { ...result, lines: mixedLines, employees: employeesFor(mixedLines) };
     preview.mockImplementation(async () => mixed);
     try {
       const user = userEvent.setup();
       mount();
       await waitFor(() => expect(preview).toHaveBeenCalled());
       await user.click(screen.getByRole('button', { name: 'Validation & Preview' }));
-      const table = await screen.findByRole('table', { name: L.generateIssuesAria });
+      // 9e2b2778 (revision 2) — results by employee: the reason is the text after "<leave type>: " on the
+      // employee's reason line.
+      const table = await screen.findByRole('list', { name: L.generateResultsTitle });
       const reason = (employee: string) => {
-        const row = within(table).getAllByRole('row').find((r) => r.textContent?.includes(employee));
-        return row?.querySelectorAll('td')[2]?.textContent;
+        const row = [...table.querySelectorAll(':scope > li')].find((r) => r.textContent?.includes(employee));
+        const li = row?.querySelector('ul > li');
+        const typeName = li?.querySelector('span')?.textContent ?? '';
+        return li?.textContent?.slice(typeName.length + 2).replace(/ Fix this$/, '');
       };
       // ANNUAL LEAVE — byte-identical to the label it has always had.
       expect(reason('Employee 0')).toBe(L.generateOutcome_earned_method);
