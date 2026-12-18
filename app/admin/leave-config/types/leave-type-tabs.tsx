@@ -7,6 +7,7 @@ import { ORG_ASSIGNMENT_CRITERIA, type OrgAssignmentCriterionKey } from '@/core/
 import { STATUTORY_APPLY_SEEDED_CODES } from '@/lib/leave-statutory';
 import { ELIGIBILITY_GENDERS, MARITAL_STATUSES } from '@/lib/person-vocabulary';
 import { cn } from '@/lib/utils';
+import { isStatutoryDayCountLeaveType } from '@/lib/leave-statutory';
 import { LEAVE_COLOR_TOKENS, LEAVE_ICON_KEYS, type LeaveColorToken, type LeaveIconKey } from '@/lib/leave-visual';
 import { Button, Field, inputCls } from '@/components/ui';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -986,7 +987,7 @@ export function LeaveTypeTabs({
                   <p className="text-xs text-muted-foreground">{tTabs('step1Rules.durationRestOffNote')}</p>
                 </div>
                 <p className="text-xs text-muted-foreground">{tTabs('step1Rules.durationHelp')}</p>
-                {(role === 'annual' || role === 'sick') && (
+                {isStatutoryDayCountLeaveType({ role, code }) && (
                   <p data-testid="duration-statutory-note" className="text-xs text-muted-foreground">{t('dayTypeInclusion.statutoryNote')}</p>
                 )}
               </section>
