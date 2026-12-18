@@ -1,7 +1,7 @@
 # Support Tickets: who answers (board 132ddc4b), 18 December 2026
 
 Reserve `10150_support_ticket_answer_access`, journal index `13550`, timestamp `1795495010150`, SQL SHA-256
-`0aa7ef6e6f7e3b3265dafacd42555f93ffc0f1d92e10c836ab1c61480ab50af6`. Granted by the release coordinator on 18 December 2026. Built on branch `claude/ticket-desk-773bab8f` (PR 567,
+`c3a063b6a7ec87b98ee7469f4c17514a9224fe4dfd9c9de4b0714c7f44c54743`. Granted by the release coordinator on 18 December 2026. Built on branch `claude/ticket-desk-773bab8f` (PR 567,
 `10130_support_tickets`, index `13530`, not yet on main), so it applies after 10130; main's journal ends at
 `10120_payroll_tax_basis_job_log` (index `13520`). Applies as the restricted owner.
 
@@ -11,7 +11,8 @@ configuration revision moves and no event is written (as 5773). `app.access_inst
 from 3211 (predecessor checked by md5) with the capability added to the HR administrators' list. Four new functions:
 `app.support_desk_company_ids()` (the caller's desk companies, granted to `ai_hr_app`), `app.support_ticket_answerers(uuid,uuid)`
 (owner only), `app.support_ticket_answerer_ids(uuid)` and `app.support_ticket_desk_recipients(uuid)` (granted to
-`ai_hr_app`). The desk branches of eight 10130 policies (ticket read and desk update; message, attachment and history
+`ai_hr_app`; the recipients answer only the ticket's writer, the event's actor, someone who answers for its company or the
+complete-tenant projector, `app.is_group_admin()`). The desk branches of eight 10130 policies (ticket read and desk update; message, attachment and history
 read and insert) read `(SELECT app.support_desk_company_ids())` in place of `app.admin_company_ids()`; the writer's
 branches and the ticket guard are unchanged. Timed by `test/support-tickets-10150-policy-timing.test.ts`.
 

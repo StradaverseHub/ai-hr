@@ -33,6 +33,9 @@
 --     decided by app.access_allowed_for_tenant itself (not configured: stage 1's admin roles). Bounded (500). Two
 --     readers: app.support_ticket_answerer_ids(ticket), the Assign to list, for a caller who answers that ticket; and
 --     app.support_ticket_desk_recipients(event), the desk notices' recipients, keyed by the ticket's desk notice event.
+--     It answers only a party to that ticket: its writer, the event's own actor, someone who answers for the ticket's
+--     company, or the complete-tenant projector (a group administrator's catch-up or the maintenance sweep, both
+--     app.is_group_admin()). Any other user of the tenant gets no rows.
 --
 -- Not changed: the ticket guard (it names no administration scope), the tables, their grants, any other permission,
 -- role, membership or override. No configuration revision is moved: the new grants add a permission nobody could hold
@@ -210,7 +213,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
  JOIN public.support_ticket t ON t.id=ev.aggregate_id AND t.tenant_id=ev.tenant_id AND t.status<>'draft'
  CROSS JOIN LATERAL app.support_ticket_answerers(t.tenant_id,t.company_id) a(id)
  WHERE ev.id=p_event AND ev.tenant_id=app.current_tenant_id() AND ev.aggregate_type='support-ticket'
-  AND ev.event_type IN ('support-ticket.submitted','support-ticket.writer-replied','support-ticket.reopened');
+  AND ev.event_type IN ('support-ticket.submitted','support-ticket.writer-replied','support-ticket.reopened')
+  AND (t.reporter_user_id=app.current_user_id()
+   OR (ev.actor_type='user' AND ev.actor_id=app.current_user_id())
+   OR (app.principal_snapshot_current() AND t.company_id=ANY(app.support_desk_company_ids()))
+   OR app.is_group_admin());
 $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.support_ticket_desk_recipients(uuid) FROM PUBLIC;

@@ -197,7 +197,7 @@ describe('Answer support tickets: who answers (10150)', () => {
     expect(new Set(notices.map((n) => n.link_path))).toEqual(new Set([`/support/desk/${two.id}`]));
   });
 
-  it('nothing crosses tenants, and nobody but the ticket\'s desk lists its answerers', async () => {
+  it('nothing crosses tenants, and nobody but the ticket\'s parties lists its answerers or desk notice recipients', async () => {
     const two = await submitSupportTicket(w.writerTwo, ticketInput(w.a2));
     expect(await desk(w.otherTenant)).not.toContain(w.a1);
     expect(await desk(w.otherTenant)).not.toContain(w.a2);
@@ -209,7 +209,16 @@ describe('Answer support tickets: who answers (10150)', () => {
     const [event] = await owner.db.execute<{ id: string }>(sql`select id from domain_event where aggregate_id = ${two.id}::uuid and event_type = 'support-ticket.submitted'`);
     const recipients = (ctx: SessionContext) => withTenant(ctx, (tx) => tx.execute<{ id: string }>(sql`select a as id from app.support_ticket_desk_recipients(${event.id}::uuid) a`)).then((rows) => [...rows].map((r) => r.id));
     expect(await recipients(w.otherTenant)).toEqual([]);
-    expect(sorted(await recipients(w.writerTwo))).toEqual(sorted([w.helper.userId!, w.deskTwo.userId!, ...await groupAdmins()]));
+    const expected = sorted([w.helper.userId!, w.deskTwo.userId!, ...await groupAdmins()]);
+    expect(sorted(await recipients(w.writerTwo))).toEqual(expected);
+    // Only a party to the ticket reads its desk notice recipients: its writer, someone who answers for its company, or
+    // the complete-tenant projector (the group administrator's catch-up; the sweep). Unrelated users of the same tenant
+    // (another company's writer, another company's desk) get no rows.
+    expect(await recipients(w.writer)).toEqual([]);
+    expect(await recipients(w.deskOne)).toEqual([]);
+    expect(sorted(await recipients(w.deskTwo))).toEqual(expected);
+    expect(sorted(await recipients(w.helper))).toEqual(expected);
+    expect(sorted(await recipients(root()))).toEqual(expected);
     // The shared per-company list is the owner's only.
     const direct = await withTenant(w.deskTwo, (tx) => tx.execute(sql`select app.support_ticket_answerers(${b.tenantId}::uuid, ${w.a2}::uuid)`)).then(() => 'ran', (error: unknown) => (((error as { cause?: unknown }).cause ?? error) as { code?: string }).code);
     expect(direct).toBe('42501');
