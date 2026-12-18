@@ -50,7 +50,7 @@ import {observeStatements} from './helpers/statement-observer';
 import {todayInKualaLumpur} from '../lib/hr-date';
 
 /** Recorded budget (transactions, statements) for the start action. Budgets only go down (ADR 0181). */
-const BUDGET={transactions:3,statements:16};
+const BUDGET={transactions:2,statements:13};
 
 let b:Base;
 beforeAll(migrateTestDb);afterAll(closeAll);

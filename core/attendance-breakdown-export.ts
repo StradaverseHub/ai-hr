@@ -75,20 +75,23 @@ export function rangeDays(from: string, to: string): number {
 
 /**
  * Every company of the job must still be one the requester administers: the Attendance Breakdown screen's own door
- * (an HR or super administrator, over the role-covered companies of lib/scope.ts adminCompanyContextForPage). The
- * companies come from the one set-based company read (core/read.ts allowedCompanies) inside this transaction, whose
- * session claims the database checks against the live principal (app.principal_snapshot_current) in the same
- * statement. Never a per-company call.
+ * (an HR or super administrator, over the role-covered companies of lib/scope.ts adminCompanyContextForPage). On a
+ * request path the companies ARE that door's scope (the action and the download route take them from scopedAdmin), so
+ * only the role and the live principal are checked here; the worker, which has no request, passes `covered`, read
+ * once per step by adminCompanies below. Never a per-company call.
  */
-async function assertCompanyAccess(tx: Tx, ctx: SessionContext, companyIds: readonly string[]) {
+async function assertCompanyAccess(tx: Tx, ctx: SessionContext, companyIds: readonly string[], covered?: ReadonlySet<string>) {
   if (!companyIds.length) throw new BulkJobAuthorityLost();
   const admin = (ctx.grants ?? (ctx.roles ?? []).map((role) => ({role, companyId: null as string | null})))
     .some((grant) => grant.role === 'hr_admin' || grant.role === 'super_admin');
   if (!admin) throw new BulkJobAuthorityLost();
   const [current] = await tx.execute<{ok: boolean}>(sql`select app.principal_snapshot_current() as ok`);
   if (current?.ok !== true) throw new BulkJobAuthorityLost();
-  const covered = new Set((await allowedCompanies(ctx, tx)).filter(isRoleCovered).map((company) => company.id));
-  if (companyIds.some((id) => !covered.has(id))) throw new BulkJobAuthorityLost();
+  if (covered && companyIds.some((id) => !covered.has(id))) throw new BulkJobAuthorityLost();
+}
+/** The requester's role-covered companies (core/read.ts allowedCompanies: one set-based read in its own transaction). */
+async function adminCompanies(ctx: SessionContext): Promise<ReadonlySet<string>> {
+  return new Set((await allowedCompanies(ctx)).filter(isRoleCovered).map((company) => company.id));
 }
 
 /**
@@ -209,7 +212,8 @@ export const attendanceBreakdownExportJobHandler: BulkJobHandler = {
   mode: 'per-step',
   async prepare(ctx, job) {
     jobInput(job);
-    await withTenant(ctx, (tx) => assertCompanyAccess(tx, ctx, job.company_ids));
+    const covered = await adminCompanies(ctx);
+    await withTenant(ctx, (tx) => assertCompanyAccess(tx, ctx, job.company_ids, covered));
     return {steps: [], phase: 'exporting'};
   },
   async applyStepTx() {
@@ -220,8 +224,9 @@ export const attendanceBreakdownExportJobHandler: BulkJobHandler = {
     const directory = await mkdtemp(join(tmpdir(), 'aihr-attendance-breakdown-'));
     const path = join(directory, 'attendance-breakdown.xlsx');
     try {
+      const covered = await adminCompanies(ctx);
       const {population, amountCompanyIds} = await withTenant(ctx, async (tx) => {
-        await assertCompanyAccess(tx, ctx, job.company_ids);
+        await assertCompanyAccess(tx, ctx, job.company_ids, covered);
         const found = await attendanceBreakdownPopulationTx(tx, job.company_ids, input.from, input.to);
         const companies = [...new Set(found.map((e) => e.companyId))];
         const rights = companies.length ? await tx.execute<{id: string; visible: boolean}>(sql`
@@ -249,7 +254,7 @@ export const attendanceBreakdownExportJobHandler: BulkJobHandler = {
       };
       await withTenant(ctx, async (tx) => {
         await unit.fenceTx(tx);
-        await assertCompanyAccess(tx, ctx, job.company_ids);
+        await assertCompanyAccess(tx, ctx, job.company_ids, covered);
         let part = 0;
         for await (const chunk of createReadStream(path, {highWaterMark: partBytes})) {
           await tx.execute(sql`select app.attendance_breakdown_export_store(${job.id}::uuid, ${part++}, ${chunk as Buffer}::bytea)`);
