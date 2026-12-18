@@ -69,7 +69,7 @@ export type ShellNavigationFacts = {
   /** Recruitment slice 7: the viewer may refer candidates (an active employment in a company with Recruitment). */
   referralPortal?: boolean;
   /** 6e7d2d2f: Payroll › Transaction Submission is offered to payroll administrators and to a login with an active
-   * submitter grant or a reviewer row (app/layout.tsx, core/payroll-txn-submission.ts hasSubmissionAccess). */
+   * submitter grant or a reviewer row (app/layout.tsx, core/shell-navigation-access.ts). */
   payrollSubmissionAccess?: boolean;
   probationAccess?: {page:boolean;configure:boolean;intake?:boolean;access?:boolean};
   contractStaffAccess?: {page:boolean;configure:boolean;intake?:boolean;automation?:boolean;postings?:boolean};

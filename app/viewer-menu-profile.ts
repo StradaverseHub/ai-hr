@@ -1,7 +1,7 @@
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '@/db/client';
-import { isAdmin } from '@/lib/authz';
+import { canManagePayroll, isAdmin } from '@/lib/authz';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { isModuleEnabledOrFalse } from '@/core/entitlements';
 import { readShellNavigationAccess } from '@/core/shell-navigation-access';
@@ -72,10 +72,12 @@ async function keyed<T>(
 export function viewerMenuProfile(session: SessionContext, version: Promise<string | null>): Promise<ViewerMenuProfile> {
   const lifecycleEnabled = isModuleEnabledOrFalse(session, 'lifecycle');
   const rewardsEnabled = isModuleEnabledOrFalse(session, 'rewards');
+  // 6e7d2d2f: a payroll administrator always sees Transaction Submission; anyone else is asked in the same statement.
+  const payrollSubmissionHint = isModuleEnabledOrFalse(session, 'payroll') && !canManagePayroll(session);
   return keyed('menu', session, '', version, async () => {
     let degraded = false;
     const [shellAccess, rewardDestinations, lifecycleNavigation, offboardingPostingsAccess] = await Promise.all([
-      readShellNavigationAccess(session, !isAdmin(session), isAdmin(session)),
+      readShellNavigationAccess(session, !isAdmin(session), isAdmin(session), payrollSubmissionHint),
       rewardsEnabled
         ? import('@/packs/rewards/service').then(({ rewardMenuDestinations }) => rewardMenuDestinations(session)).catch(() => { degraded = true; return []; })
         : Promise.resolve([]),

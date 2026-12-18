@@ -85,7 +85,6 @@ import { BackToInbox } from '@/components/ai-centre/back-to-inbox';
 import { IntentBar } from '@/components/intent-bar';
 import { ShellRoutePath, ShellLiveClock, ShellStatusLine } from '@/components/shell-top-line';
 import { handlesPrivateCases } from '@/core/private-cases';
-import { hasSubmissionAccess as hasPayrollSubmissionAccess } from '@/packs/payroll/service';
 
 // r396: Classic's faces are no longer the default, so they are not preloaded on every page (they still load,
 // on demand, for a Classic user). Monolith's two faces preload.
@@ -236,7 +235,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       .catch((error):LifecycleModuleInbox=>{console.error('Lifecycle module inbox unavailable',error);return EMPTY_LIFECYCLE_MODULE_INBOX;});
     const [principals,{allowed,scopeIds},viewer,shellAccess,letterDestinations,rewardDestinations,
       onboardingNav,onboardingQueue,scopedLifecycleNavigation,offboardingPostingsAccess,
-      {launcher,allowed:assistantAccess},privateCaseHandler,recruitmentTeam,referralPortal,identityEmailAvailable,performanceAdminPath,payrollSubmissionAccess]=await Promise.all([
+      {launcher,allowed:assistantAccess},privateCaseHandler,recruitmentTeam,referralPortal,identityEmailAvailable,performanceAdminPath]=await Promise.all([
       listPrincipals(),
       context,
       // fbf6abd0 — WHO IS SIGNED IN. The name + Employee ID shown in the top right, read from the viewer's
@@ -263,15 +262,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       referralEligible(session).catch(() => false),
       canConfigureIdentityEmail(session),
       performanceAdminHref,
-      // 6e7d2d2f — Payroll › Transaction Submission: payroll administrators, and a login with an active submitter grant or a
-      // reviewer row (one statement over the viewer's own rows). Failure hides the row; the pages refuse on their own.
-      !isModuleEnabledOrFalse(session,'payroll')?Promise.resolve(false)
-        :canManagePayroll(session)?Promise.resolve(true)
-        :hasPayrollSubmissionAccess(session).catch(() => false),
     ]);
     return {principals,allowed,scopeIds,viewer,shellAccess,letterDestinations,rewardDestinations,onboardingNav,onboardingQueue,
       scopedLifecycleNavigation,offboardingPostingsAccess,launcher,assistantAccess,privateCaseHandler,recruitmentTeam,referralPortal,
-      identityEmailAvailable,performanceAdminPath,lifecycleInbox,noticePopup,approvalSummary,payrollSubmissionAccess};
+      identityEmailAvailable,performanceAdminPath,lifecycleInbox,noticePopup,approvalSummary};
   };
   // Pooled: the frame's owners are independent reads (each its own transaction with the join off), grouped only to bound
   // their transactions, so they may spread over the request's carrier pool (AIHR_DEFAULT_REQUEST_READ_CARRIERS); the
@@ -279,7 +273,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const frame=requestReadJoinEnabled()?await withSharedReadSnapshot(session,readFrame,undefined,requestReadScope(),{pooled:true}):await readFrame();
   const {principals,allowed,scopeIds,viewer,letterDestinations,rewardDestinations,onboardingNav,onboardingQueue,scopedLifecycleNavigation,
     offboardingPostingsAccess,launcher,assistantAccess,privateCaseHandler,recruitmentTeam,referralPortal,identityEmailAvailable,
-    performanceAdminPath,lifecycleInbox,noticePopup,payrollSubmissionAccess}=frame;
+    performanceAdminPath,lifecycleInbox,noticePopup}=frame;
+  // 6e7d2d2f — Payroll › Transaction Submission: payroll administrators, and a login with an active submitter grant or a
+  // reviewer row (the cached menu profile's one navigation statement, core/shell-navigation-access.ts). Pages recheck.
+  const payrollSubmissionAccess=isModuleEnabledOrFalse(session,'payroll')&&(canManagePayroll(session)||frame.shellAccess.payrollSubmissionAvailable===true);
   const {accessConfigurationAvailable,workforceAvailable,onboarded,peopleGeneralConfigurable}=frame.shellAccess;
   // Dev identity switcher: developers, plus the gated consultant demo (ALLOW_DEMO_SESSION; see lib/demo-mode).
   const showDevSwitcher = demoSwitcherEnabled();

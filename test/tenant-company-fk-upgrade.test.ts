@@ -4392,6 +4392,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    { rel: 'leave_approval_cc_delivery', conname: 'leave_approval_cc_delivery_company_tenant_fk', convalidated: true, action: 'a' },
    // 9150 (board a8305c22, renumbered from 9090): error records' validated NO ACTION company/tenant key (ADR-0174).
    { rel: 'app.error_record', conname: 'error_record_company_tenant_fk', convalidated: true, action: 'a' },
+   // 10180 (board 6e7d2d2f): Payroll Transaction Submission's grant, reviewer and submission tables carry the same
+   // validated NO ACTION company/tenant key (lines, versions, attachments and actions reach it through the submission).
+   { rel: 'payroll_txn_submitter_grant', conname: 'payroll_txn_submitter_grant_company_tenant_fk', convalidated: true, action: 'a' },
+   { rel: 'payroll_txn_submission_reviewer', conname: 'payroll_txn_submission_reviewer_company_tenant_fk', convalidated: true, action: 'a' },
+   { rel: 'payroll_txn_submission', conname: 'payroll_txn_submission_company_tenant_fk', convalidated: true, action: 'a' },
   ];
   const boardReleaseNames = new Set(boardReleaseKeys.map(row => row.conname));
   // 6501 adds only these validated NO ACTION company/tenant keys; every other key stays exact.
