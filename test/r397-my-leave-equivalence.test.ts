@@ -182,7 +182,8 @@ beforeAll(async () => {
   await owner.db.update(schema.leaveType).set({ role: 'replacement', visibleToEmployee: true }).where(eq(schema.leaveType.id, repl.id));
   types.sg1 = await leaveType({ code: 'CPL', name: 'Compassionate Leave' });
   types.sg2 = await leaveType({ code: 'MRG', name: 'Marriage Leave' });
-  types.hidden = await leaveType({ code: 'HIDE', name: 'Hidden Leave', visibleToEmployee: false });
+  // bcf3c0ce (owner-approved plan) retired Employee Visibility: a type stored visible_to_employee = false is shown
+  // like any other, so the fixture no longer carries a 'hidden' type (it would be an eleventh card, not a hidden one).
   types.archived = await leaveType({ code: 'OLD', name: 'Retired Leave', archivedAt: new Date(`${YEAR - 1}-06-01T00:00:00Z`) } as never);
   types.a2a = await leaveType({ code: 'STUDY', name: 'Study Leave', yearCycleOverride: 'a2a' });
   types.unpaid = await leaveType({ code: 'UNPAID', name: 'Unpaid Leave', paid: false });
@@ -223,7 +224,6 @@ beforeAll(async () => {
   await ledger(r, types.repl, 'in_lieu_accrual', 2, addDays(TODAY, -10));
   await ledger(r, types.sg1, 'accrual', 3, `${YEAR}-01-01`);
   await ledger(r, types.sg2, 'accrual', 3, `${YEAR}-01-01`);
-  await ledger(r, types.hidden, 'accrual', 5, `${YEAR}-01-01`);
   await ledger(r, types.archived, 'accrual', 2, `${YEAR - 1}-01-01`);
   await ledger(r, types.a2a, 'accrual', 4, `${YEAR - 1}-01-15`);
   await ledger(r, types.sole, 'accrual', 60, `${YEAR}-01-01`);
