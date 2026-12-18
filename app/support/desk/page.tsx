@@ -4,25 +4,28 @@ import { Card, Field, PageHeader, btnGhost, inputCls, pageWideCls } from '@/comp
 import { Pager } from '@/components/pager';
 import { SupportTicketTable } from '@/components/support-tickets/ticket-views';
 import { requireModule } from '@/lib/authz';
-import { scopedAdmin } from '@/lib/scope';
+import { scopedSession } from '@/lib/scope';
 import { keysetPageState, parseKeysetPageQuery } from '@/lib/pagination';
 import {
   SUBMITTED_STATUSES, SUPPORT_TICKET_CATEGORIES, SUPPORT_TICKET_MODULES, SUPPORT_TICKET_PRIORITIES, SUPPORT_TICKET_SORTS,
 } from '@/lib/support-tickets/model';
 import { listDeskSupportTickets, supportTicketCompanyChoices, type SupportTicketListFilters } from '@/packs/support-tickets/service';
+import { supportDeskScope } from './scope';
 
 type Search = Record<string, string | undefined>;
 const FILTERS = ['companyId', 'ticketNo', 'category', 'moduleCode', 'priority', 'status', 'assignee', 'sort'] as const;
 
 /**
- * Board 773bab8f — the Support Desk: the submitted tickets of the companies this HR administrator administers, within
- * the current company context (owner decision 17 Dec 2026: each customer's own HR administrators answer, no operator
- * desk). Keyset paging, a capped count and two capped counters (New, Waiting for us), all with one company-array
- * parameter. Reads: the company names, then one page, its count and the two counters in one read-only transaction.
+ * Board 773bab8f — the Support Desk: the submitted tickets of the companies this person answers support tickets for
+ * (board 132ddc4b: the "Answer support tickets" permission, by default each customer's HR administrators and System
+ * administrators; no operator desk), within the current company context. Keyset paging, a capped count and two capped
+ * counters (New, Waiting for us), all with one company-array parameter. Reads: the desk's companies (one statement),
+ * then the company names and one page, its count and the two counters in one read-only transaction.
  */
 export default async function SupportDeskPage({ searchParams }: { searchParams: Promise<Search> }) {
   await requireModule('support_tickets');
-  const { s, scopeIds } = await scopedAdmin();
+  const { s } = await scopedSession();
+  const { scopeIds } = await supportDeskScope(s);
   const t = await getTranslations('supportTickets');
   const sp = await searchParams;
   const active: Record<string, string> = {};

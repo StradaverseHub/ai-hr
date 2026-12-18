@@ -296,6 +296,9 @@ export type MovementHistoryRow = {
   correctionKind?: string;
   /** Board 154511c4 — recorded as history (it rewrote the period before its date, not the period after). */
   history?: boolean;
+  /** Board 0eb763ed — on an applied event that did not itself change the Direct Superior: the superior in force on its
+   *  date and the date that superior's own record starts (kept with its own date, never merged into this event). */
+  superiorOnDate?: { superior: SuperiorFact; since: string | null };
   /** A CLOSED payroll run relied on this movement's window. 646355e5 — corrections are allowed after HR
    *  acknowledges that closed payroll stays as issued; the screen asks for that confirmation. */
   payrollLocked: boolean;
@@ -1347,6 +1350,8 @@ function reportingReferencesByEvent(events: RawEvent[]): Map<string, SuperiorRef
 }
 
 /** Board 8f959c7a — the dated superior timeline (single owner) in one bounded per-employee read. */
+/** Board 0eb763ed — bound on the administrative lines one history read resolves for "superior on this date". */
+const MOVEMENT_HISTORY_SUPERIOR_LINES = 2000;
 async function directSuperiorLinesTx(tx: Tx, tenantId: string, employmentId: string): Promise<DirectSuperiorLine[]> {
   return tx.select({ validFrom: reportingLine.validFrom, validTo: reportingLine.validTo }).from(reportingLine)
     .where(and(eq(reportingLine.tenantId, tenantId), eq(reportingLine.subordinateEmploymentId, employmentId),
@@ -1960,7 +1965,14 @@ async function projectMovementHistoryTx(tx:Tx,ctx:SessionContext,employmentId:st
       const reference = [...group].reverse().map(event => reportingReferences.get(event.id)).find(Boolean);
       if (reference) superiorByRow.set(row.id, reference);
     }
-    const superiorLabels = await superiorChangeLabelsTx(tx, ctx.tenantId, [...superiorByRow.values()]);
+    // Board 0eb763ed — every other event shows the Direct Superior in force on its date (kept with its own date, never
+    // merged into the event): one read of this employee's administrative lines, names resolved with the change labels.
+    const managerLines = await tx.select({ managerEmploymentId: reportingLine.managerEmploymentId, validFrom: reportingLine.validFrom, validTo: reportingLine.validTo })
+      .from(reportingLine).where(and(eq(reportingLine.tenantId, ctx.tenantId), eq(reportingLine.subordinateEmploymentId, employmentId),
+        eq(reportingLine.lineType, 'administrative'), isNull(reportingLine.supersededAt), sql`(${reportingLine.validTo} is null or ${reportingLine.validTo} > ${reportingLine.validFrom})`))
+      .orderBy(asc(reportingLine.validFrom)).limit(MOVEMENT_HISTORY_SUPERIOR_LINES);
+    const superiorOn = (date: string) => managerLines.find(line => line.validFrom <= date && (!line.validTo || line.validTo > date));
+    const superiorLabels = await superiorChangeLabelsTx(tx, ctx.tenantId, [...superiorByRow.values(), ...managerLines.map(line => ({ before: line.managerEmploymentId, after: null }))]);
     const superiorLines = superiorByRow.size ? await directSuperiorLinesTx(tx, ctx.tenantId, employmentId) : [];
     // Board ba3d0460 — a period that began with a Rehired event: its Hired row is not the person's First Hired.
     const rehiredPeriod = startedByRehire(rows);
@@ -2007,6 +2019,10 @@ async function projectMovementHistoryTx(tx:Tx,ctx:SessionContext,employmentId:st
         correctionKind:recordedMovementKind(r,g),
         ...(superiorReference ? { superiorChange: superiorLabels(superiorReference),
           ...(status === 'applied' && !r.reversed ? { superiorPeriod: directSuperiorPeriodOf(superiorLines, r.effectiveDate) } : {}) } : {}),
+        ...(!superiorReference && status === 'applied' && !r.reversed ? (() => {
+          const line = superiorOn(r.kind === 'hired' ? corrected.groupJoinDate ?? r.effectiveDate : r.effectiveDate);
+          return { superiorOnDate: line ? { superior: superiorLabels({ before: line.managerEmploymentId, after: null }).before, since: line.validFrom } : { superior: { kind: 'none' as const }, since: null } };
+        })() : {}),
         ...(r.history?{history:true}:{}),
         canEdit: c.canEdit && !terminal,
         canReverse: c.canReverse && (!terminal||cancellableConflict),
@@ -4894,6 +4910,32 @@ async function assertMovementDateOrderTx(tx:Tx,ctx:SessionContext,p:CreateMoveme
  }
 }
 
+/** Board 0eb763ed — a "Changed Direct Superior" event that changed only the administrative reporting line (an
+ * Employment-tab Direct Superior change, or one imported on its own row): its own dated record, independent of the
+ * placement, grade and pay movements around it. */
+function isStandaloneDirectSuperiorChange(behaviour: string | null, changes: RawEvent[]): boolean {
+  return behaviour === 'reportingLineChange' && changes.length > 0 && changes.every(event => isReportingMovementLeg(event) &&
+    (event.payload as ReportingPayload | null)?.lineType === 'administrative');
+}
+/** Board 0eb763ed — the built-in event names refusals use when the catalogue gives no label (never the internal code). */
+const BUILT_IN_MOVEMENT_NAMES: Record<string, string> = {
+  transfer: 'Transfer', entityTransfer: 'Entity Transfer', promotion: 'Promotion', demotion: 'Demotion', increment: 'Increment',
+  salaryAdjustment: 'Salary Adjustment', confirmation: 'Confirmation', probationExtension: 'Probation Extension',
+  secondment: 'Secondment', historicalHire: 'Historical Hire', actingPosition: 'Acting Position', resignation: 'Resignation',
+  termination: 'Termination', blacklist: 'Blacklist', orgAssignmentChange: 'Organisation Assignment Change',
+  reportingLineChange: 'Direct Superior change', employmentTypeChange: 'Employment Type Change', joinDateChange: 'Join Date Change',
+  groupJoinDateCorrection: 'Group Join Date Correction', rehire: 'Rehired', contractRenewal: 'Contract Renewal', hired: 'First Hired',
+};
+export function movementKindName(label: string | null | undefined, kind: string): string {
+  return label?.trim() || BUILT_IN_MOVEMENT_NAMES[kind] || kind;
+}
+const HR_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** YYYY-MM-DD as DD-MMM-YYYY, the date form HR reads on the Movement screens. */
+export function movementDay(value: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? `${m[3]}-${HR_MONTHS[Number(m[2]) - 1]}-${m[1]}` : value;
+}
+
 /** 646355e5 — one later movement to put back after an older one is corrected. */
 type ReplayStep = { salaryReferenceId?:string;fields?:string[];movementId: string; label: string; effectiveDate: string; sequence: number; behaviour: string; input: CreateMovementInput; terminationType?: TerminationType };
 
@@ -4929,11 +4971,15 @@ async function laterReplayPlanTx(
     if(behaviour==='blacklist')continue;
     // Contract posting owns terms and employment type. Leave independent reporting decisions
     // in place under that protected source so its approver never needs Workforce write access.
-    if (retainIndependentReporting && behaviour === 'reportingLineChange' &&
-      changes.every(event => isReportingMovementLeg(event) &&
-        (event.payload as ReportingPayload | null)?.lineType === 'administrative')) continue;
-    const label = resolvedTypes.get(r.kind)?.label || r.kind;
+    if (retainIndependentReporting && isStandaloneDirectSuperiorChange(behaviour, changes)) continue;
     const when = r.effectiveDate;
+    // Board 0eb763ed — a Direct Superior change dated BEFORE the corrected date is its own dated record: the
+    // Employment tab writes it bounded by the next reporting line (writeDirectSuperiorTx) and never re-applies the
+    // movements after it, so "entered later" no longer means "dated later". Undoing or re-dating a later-dated event
+    // does not depend on it: a target with no Direct Superior leg leaves reporting lines alone, and a target with one
+    // restores the superior in force before it by date (the reporting-line.set inverse). Keep it as it is.
+    if (when < correctedDate && isStandaloneDirectSuperiorChange(behaviour, changes)) continue;
+    const label = movementKindName(resolvedTypes.get(r.kind)?.label, r.kind);
     const replayable =
       behaviour !== null &&
       (isComparisonKind(behaviour) || ['resignation','termination','probationExtension','joinDateChange','groupJoinDateCorrection'].includes(behaviour)) &&
@@ -4945,7 +4991,7 @@ async function laterReplayPlanTx(
     }
     if (correctedDate > when) {
       throw new MovementNotCorrectableError(
-        `The corrected effective date ${correctedDate} falls after the later ${label} event on ${when}. Keep the date before it, or roll the later event back first.`,
+        `The corrected Effective Date ${movementDay(correctedDate)} falls after the later ${label} event on ${movementDay(when)}. Keep the date on or before ${movementDay(when)}, or roll the ${label} event back first.`,
       );
     }
     const exit = g.find(event => event.eventType === 'employment.terminated')?.payload as {terminationType?:unknown} | undefined;
@@ -5500,7 +5546,27 @@ async function reverseLegTx(
         )
         .orderBy(desc(reportingLine.validFrom))
         .limit(1);
-      if (prev) await tx.update(reportingLine).set({ validTo: row.validTo }).where(eq(reportingLine.id, prev.id));
+      let restored = prev;
+      // Board 0eb763ed — a Direct Superior change dated before this event but entered after it split the recorded
+      // predecessor (writeDirectSuperiorTx bounds the new line at this event's date). The superior in force just
+      // before this event is then the line that ends on its date, inside the recorded predecessor's former period.
+      if (!restored && typeof p.previousReportingLineId === 'string') {
+        const [recorded] = await tx.select({ validFrom: reportingLine.validFrom, validTo: reportingLine.validTo }).from(reportingLine)
+          .where(and(eq(reportingLine.id, liveIncarnationOf(p.previousReportingLineId, hireCorrections)),
+            eq(reportingLine.subordinateEmploymentId, employmentId), isNull(reportingLine.supersededAt))).limit(1);
+        if (recorded) {
+          const [byDate] = await tx.select({ id: reportingLine.id, validFrom: reportingLine.validFrom }).from(reportingLine)
+            .where(and(eq(reportingLine.subordinateEmploymentId, employmentId), eq(reportingLine.lineType, row.lineType),
+              isNull(reportingLine.supersededAt), eq(reportingLine.validTo, row.validFrom),
+              sql`${reportingLine.validFrom} < ${reportingLine.validTo}`))
+            .orderBy(desc(reportingLine.validFrom)).limit(1);
+          if (!byDate || !recorded.validTo || recorded.validTo > byDate.validFrom) {
+            throw new MovementNotCorrectableError(`The Direct Superior in force before ${movementDay(row.validFrom)} cannot be restored exactly: the earlier Direct Superior record from ${movementDay(recorded.validFrom)} now ends on ${recorded.validTo ? movementDay(recorded.validTo) : 'no date'}. Review the Direct Superior history on the Employment tab, or roll back the later-entered Direct Superior change first.`);
+          }
+          restored = byDate;
+        }
+      }
+      if (restored) await tx.update(reportingLine).set({ validTo: row.validTo }).where(eq(reportingLine.id, restored.id));
       await appendEvent(tx, {
         tenantId: ctx.tenantId,
         aggregateType: 'reporting-line',
@@ -5510,7 +5576,7 @@ async function reverseLegTx(
         subjectEmploymentId: employmentId,
         payload: {
           subordinateEmploymentId: employmentId,
-          restoredReportingLineId: prev?.id ?? null,
+          restoredReportingLineId: restored?.id ?? null,
           reversalOf: e.id,
         },
       });
@@ -5600,7 +5666,8 @@ function movementReplacementsOf(events: RawEvent[]) {
  *  - `blocker`: the first row the import may not roll back. A Rehired event (only its own Roll Back undoes it), a
  *    Contract Personnel posting, or any other row Roll Back refuses: the employee is excluded and left unchanged.
  * Corrections other owners recorded (hire corrections of the original hire, Direct Superior periods, older processes)
- * are not withdrawn; when one protects a row, that row's Roll Back refuses with its own sentence. */
+ * are not withdrawn; when one protects a row, that row's Roll Back refuses with its own sentence.
+ * Board 0eb763ed — standalone Direct Superior changes are not rolled back: they keep their own Effective Dates. */
 export type MovementReplacementPlan = {
   movements: { id: string; kind: string; effectiveDate: string; sequence: number; pending: boolean }[];
   corrections: { id: string; effectiveOn: string; sequence: number }[];
@@ -5615,6 +5682,12 @@ export async function movementReplacementPlanTx(tx: Tx, ctx: SessionContext, emp
     const status = statusOf(row);
     if (status === 'superseded') continue;
     const group = groupEventsOf(events, row), behaviour = resolvedTypes.get(recordedMovementKind(row, group))?.behaviourKind ?? null;
+    // Board 0eb763ed (owner decision in the approved plan) — a Direct Superior change made on its own (the Employment
+    // tab, or an earlier import's Changed Direct Superior row) is kept with its own Effective Date: the Direct Superior
+    // timeline is maintained independently. A file's Direct Superior value replaces the superior from that row's date;
+    // a blank cell leaves it unchanged. An applied one is kept; a pending one has written nothing and stays pending.
+    if (status === 'applied' && isStandaloneDirectSuperiorChange(behaviour, group.filter(eventChangesMovementState))) continue;
+    if (status === 'pending' && behaviour === 'reportingLineChange') continue;
     const reason = behaviour === 'rehire' || row.kind === 'rehire' ? 'rehired'
       : (behaviour && isContractPostingMovementKind(behaviour)) || group.some((event) => !!(event.payload as { movement?: MovementTag } | null)?.movement?.contractPostingId) ? 'contractPosting'
       : !correctabilityOf(row, group, true, behaviour).canReverse ? 'notReversible' : null;

@@ -19,7 +19,7 @@
  * payroll set (app.payroll_admin_company_ids(), once per statement) is captured once before any figure is read, and a
  * chunk shows a company's amounts only where its live check AND that captured set agree; the receipt names exactly the
  * companies whose amounts the file carries, and the download refuses once any of them leaves the requester's payroll set
- * (migration 10170). Only the requester can download, for one day.
+ * (migration 10200). Only the requester can download, for one day.
  */
 import 'server-only';
 

@@ -294,7 +294,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/notice-board','admin',null],['/admin/notice-board/new','admin',null],['/admin/organization','admin',null],['/admin/organization/new','admin',null],
  ['/admin/organization/organisation-tagging','admin',null],['/admin/pay-components','admin',null],['/admin/pay-components/new','admin',null],
  ['/admin/payroll-config','admin',null],['/admin/payroll-cycle','admin',null],['/admin/payroll-permissions','admin',null],
- ['/admin/payroll-policy','admin',null],['/admin/personnel','admin',null],['/admin/personnel/child-relief','admin',null],
+ ['/admin/payroll-policy','admin',null],['/admin/payroll-policy/new','admin',null],['/admin/personnel','admin',null],['/admin/personnel/child-relief','admin',null],
  ['/admin/personnel/duplicates','admin',null],['/admin/personnel/import','admin',null],['/admin/personnel/import/history','admin',null],
  ['/admin/personnel/new','admin',null],['/admin/personnel/profile-changes','admin',null],['/admin/personnel/settings','admin',null],
  ['/admin/privacy','admin',null],['/admin/privacy/case-handlers','admin',null],['/admin/rewards/access','admin','rewards'],
@@ -330,6 +330,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/delegations','everyone',null],['/feedback','everyone',null],['/knowledge-base','everyone',null],['/leave','admin','leave'],
  ['/leave/credit','everyone','leave'],['/leave/credit-details','everyone','leave'],['/leave/details','everyone','leave'],
  ['/leave/employee-balances','admin','leave'],['/leave/employee-records','admin','leave'],['/leave/history','everyone','leave'],
+ ['/leave/on-behalf/approve','everyone','leave'],['/leave/on-behalf/request','everyone','leave'],
  ['/leave/tracker','admin','leave'],['/letters/approval','admin','employees'],['/letters/fields','admin','employees'],
  ['/letters/generate','admin','employees'],['/letters/generate/new','admin','employees'],['/letters/register','admin','employees'],
  ['/letters/reports','admin','employees'],['/letters/settings','admin','employees'],['/letters/settings/automation','admin','employees'],
@@ -375,7 +376,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/policies','everyone',null],
  ['/reports','admin',null],['/reports/employee-master','admin',null],['/rewards','everyone','rewards'],['/rewards/approvals','everyone','rewards'],
  ['/roster','everyone','attendance'],['/roster/exceptions','everyone','attendance'],['/roster/import','admin','attendance'],
- ['/support/desk','admin','support_tickets'],['/support/tickets','everyone','support_tickets'],['/support/tickets/new','everyone','support_tickets'],
+ ['/support/desk','everyone','support_tickets'],['/support/tickets','everyone','support_tickets'],['/support/tickets/new','everyone','support_tickets'],
  ['/system-testing','everyone','system_testing'],['/tasks','everyone',null],
 ] satisfies PageRow[]).map(row=>Object.freeze(row)));
 /** Every product path this caller may link: the labelled destinations plus the linkable pages its role and

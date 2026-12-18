@@ -4,7 +4,8 @@
  * 16282297 phase B — STEP 1, BASIC LEAVE INFO, of the new leave type's set-up.
  *
  * The fields of the leave type's first tab in two columns: on the left Name, Code, Paid and Description; on the right
- * Icon, Colour, Leave Cycle (with the event quota numbers), "Employees can apply" and "Send to payroll". The category is
+ * Icon, Colour, Leave Cycle (with the event quota numbers) and "Send to payroll" (bcf3c0ce removed "Employees can
+ * apply": eligibility alone decides who may apply). The category is
  * not asked: it came from the "+ Add New Leave" button that created the type (030d6d8d). The rarely changed settings
  * of that tab ("More settings") stay on the tab.
  *
@@ -12,8 +13,8 @@
  *   1. required fields and the code's shape, here, so a blank Name never reaches the server;
  *   2. the code against every other leave type (`checkLeaveTypeCodeAction`, the unique index's own rule), so the
  *      refusal names the type that has it ("The code AL is already used by Annual Leave");
- *   3. the four cards through `saveLeaveTypeTabAction`, the same tab writer and the same card entries the first tab's
- *      Save posts (identity + visual, yearCycle, visibility, payrollImpact), in one transaction;
+ *   3. the three cards through `saveLeaveTypeTabAction`, the same tab writer and the same card entries the first tab's
+ *      Save posts (identity + visual, yearCycle, payrollImpact), in one transaction;
  *   4. only then the next step's address. Back on Step 2 reads the saved type, so nothing entered is lost, and leaving
  *      part-way keeps the type as saved so far.
  */
@@ -40,7 +41,6 @@ export type BasicStepType = {
   eventDaysPerEvent: string | null;
   eventMaxEvents: number | null;
   eventMaxTotalDays: string | null;
-  employeeCanApply: boolean;
   sendToPayroll: boolean;
 };
 
@@ -58,7 +58,6 @@ export function LeaveTypeSetupBasicStep({
   type,
   codeLocked,
   eventCycleRefused,
-  employeeCanApplyLocked,
   nextHref,
 }: {
   type: BasicStepType;
@@ -66,8 +65,6 @@ export function LeaveTypeSetupBasicStep({
   codeLocked: boolean;
   /** Event / Lifetime Quota is refused for the statutory roles; decided on the server. */
   eventCycleRefused: boolean;
-  /** A statutory-entitlement type can never have applications blocked (lib/leave-statutory.ts); posted as on. */
-  employeeCanApplyLocked: boolean;
   nextHref: string;
 }) {
   const t = useTranslations('admin.leave');
@@ -136,15 +133,6 @@ export function LeaveTypeSetupBasicStep({
             ['name', name],
             ['yearCycle', '1'],
             ...entries(['yearCycleValue', 'eventDaysPerEvent', 'eventMaxEvents', 'eventMaxTotalDays']),
-          ],
-        },
-        {
-          kind: 'type',
-          entries: [
-            ['id', type.id],
-            ['name', name],
-            ['visibility', '1'],
-            ...(employeeCanApplyLocked ? ([['employeeCanApply', 'on']] as [string, string][]) : entries(['employeeCanApply'])),
           ],
         },
         { kind: 'type', entries: [['id', type.id], ['name', name], ['payrollImpact', '1'], ...entries(['sendToPayroll'])] },
@@ -254,17 +242,6 @@ export function LeaveTypeSetupBasicStep({
             </div>
           ) : null}
           <p className="text-xs text-muted-foreground">{t('subStep.yearTypeHelp')}</p>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="employeeCanApply"
-              defaultChecked={employeeCanApplyLocked || type.employeeCanApply}
-              disabled={employeeCanApplyLocked}
-              className="size-4 rounded disabled:opacity-60"
-            />
-            {t('visibility.employeeCanApply')}
-          </label>
-          {employeeCanApplyLocked ? <p className="text-xs text-amber-600 dark:text-amber-500">{t('visibility.statutoryLocked')}</p> : null}
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="sendToPayroll" defaultChecked={type.sendToPayroll} className="size-4 rounded" />
             {t('sendToPayrollLabel')}

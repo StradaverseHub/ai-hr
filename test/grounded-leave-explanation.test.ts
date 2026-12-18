@@ -2,7 +2,8 @@
 import {describe,expect,it} from 'vitest';
 import {projectLeaveAnswerEvidence} from '../lib/ai/leave-answer-evidence';
 import {projectMineLeaveEntitlement} from '../core/assistant-leave-projection';
-import {resolveEssView,ESS_VIEW_COMPONENT_KEYS} from '../core/ess-view';
+import {ESS_VIEW_COMPONENT_KEYS} from '../core/ess-view';
+import {essViewHiding} from './helpers/ess-view-map';
 import type {LeaveEntitlementBreakdown} from '../core/read';
 import {ENTITLEMENT_STATUS_LABEL_KEY,ENTITLEMENT_STATUS_TIP_KEY} from '../lib/entitlement-status';
 const poison='PRIVATE_OR_MODEL_TEXT_NOT_AN_EXPLANATION';
@@ -41,7 +42,7 @@ describe('question-specific canonical leave explanation evidence',()=>{
  });
  it.each(ESS_VIEW_COMPONENT_KEYS)('preserves the actual Mine %s withholding without recovering ledger aliases',key=>{
   const raw={...row(),eligibleDays:9876,entitlement:{displayEntitlementDays:12},monthlyAccruedToDate:8765,carriedForward:7654,
-   carryForwardRemaining:6543,configAdjustments:5432,systemAdjustments:4321,transactions:[],essView:resolveEssView({[key]:false})} as unknown as LeaveEntitlementBreakdown;
+   carryForwardRemaining:6543,configAdjustments:5432,systemAdjustments:4321,transactions:[],essView:essViewHiding({[key]:false})} as unknown as LeaveEntitlementBreakdown;
   const projected=projectMineLeaveEntitlement(raw),e=projectLeaveAnswerEvidence(outcome([{...projected,employmentId:'employment-1',company:'Company A'}]))!.employments[0];
   const mapping={eligible:'displayEntitlementDays',ytdEntitled:'currentYearEntitlement',broughtForward:'broughtForward',adjustment:'adjustments',total:'totalEntitlement',
    taken:'takenThisCycle',pendingApproval:'pendingApproval',forfeited:'forfeitedThisCycle',available:'totalAvailable'} as const;

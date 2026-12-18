@@ -353,6 +353,11 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/admin/leave-config/leave-management'],
     hasScopeNote: false,
   },
+  // 60c7dca0 — Leave › HR › Request on Behalf / Approve on Behalf. Guarded like Attendance's two (96a54ed2): a session
+  // reaches the screen, which then shows only what the caller's permission key covers (leave.apply_on_behalf /
+  // leave.approve_on_behalf, company-scoped); every action re-checks it for the employee's or application's company.
+  {screenKey:'leaveRequestOnBehalf',href:'/leave/on-behalf/request',labelKey:'nav.leaveRequestOnBehalf',guard:'scopedSession',routes:['/leave/on-behalf/request'],hasScopeNote:true},
+  {screenKey:'leaveApproveOnBehalf',href:'/leave/on-behalf/approve',labelKey:'nav.leaveApproveOnBehalf',guard:'scopedSession',routes:['/leave/on-behalf/approve'],hasScopeNote:true},
   {
     screenKey: 'attendance',
     href: '/attendance',
@@ -1662,7 +1667,9 @@ export const SCREENS: readonly ScreenEntry[] = [
     href: '/admin/payroll-policy',
     labelKey: 'admin.users.screen.payrollPolicy',
     guard: 'scopedAdmin',
-    routes: ['/admin/payroll-policy'],
+    // 2b4ef17c — Create and Edit moved off the list onto their own pages. SAME screen key and guard: the same
+    // data behind the same scopedAdmin check, so the access answer does not change.
+    routes: ['/admin/payroll-policy', '/admin/payroll-policy/new', '/admin/payroll-policy/[id]/edit'],
   },
   {
     // Employee ID Auto Running Number Setup (feedback 3d0031e6) — the personnel-admin config for auto-numbered
@@ -1755,7 +1762,9 @@ export const SCREENS: readonly ScreenEntry[] = [
   // Board 773bab8f — Support Tickets (module switch only). Every role submits and follows its own tickets; the desk is the
   // customer's own HR administrators, for the companies they administer ("Answer support tickets"). No operator desk.
   { screenKey: 'supportTickets', href: '/support/tickets', labelKey: 'nav.myTickets', guard: 'scopedSession', routes: ['/support/tickets', '/support/tickets/new', '/support/tickets/[id]'], hasScopeNote: true },
-  { screenKey: 'supportDesk', href: '/support/desk', labelKey: 'admin.users.screen.supportDesk', guard: 'scopedAdmin', routes: ['/support/desk', '/support/desk/[id]'] },
+  // Board 132ddc4b: the desk follows "Answer support tickets" (support.ticket.answer, company scope), not a role name;
+  // the pages read app.support_desk_company_ids and every desk command checks it again.
+  { screenKey: 'supportDesk', href: '/support/desk', labelKey: 'admin.users.screen.supportDesk', guard: 'scopedSession', routes: ['/support/desk', '/support/desk/[id]'], conditionalAccess: true, hasScopeNote: true },
   // Reports hub + custom report builder (c440b365). scopedAdmin — every report surface is admin-gated.
   { screenKey: 'reports', href: '/reports', labelKey: 'nav.reports', guard: 'scopedAdmin', routes: ['/reports', '/reports/builder/[id]', '/reports/payroll-comparison/[id]'] },
 ] as const;

@@ -6,15 +6,13 @@
  *
  * What is NEW here and therefore tested:
  *   1. Partition + group assignment the card/group renderer relies on (pure lib/leave-groups):
- *      - PRIMARY_CODES ⇒ 'primary' (cards); default-hidden set ⇒ 'hidden' (dropped); else ⇒ 'secondary'.
+ *      - PRIMARY_CODES ⇒ 'primary' (cards); else ⇒ 'secondary'. bcf3c0ce: nothing defaults to hidden.
  *      - resolveSecondaryGroup buckets secondary types into Family & Personal / Education / Other.
- *   2. Hidden gate on the Request Leave dropdown (reporter §3): listEligibleLeaveTypesFor must DROP a type
- *      that resolves to 'hidden' — via EITHER the code-keyed default-hidden set OR visible_to_employee=false —
- *      while keeping ordinary types, and must ADMIT it again once HR gives it an explicit placement
- *      ("unless the new configuration allows employee access"). Ordinary/unconfigured types are unaffected.
+ *   2. bcf3c0ce (owner-approved plan) — the Request Leave dropdown is ELIGIBILITY ALONE: a type stored as
+ *      hidden, closed to applications, or coded like the old default-hidden set is offered to every eligible
+ *      employee; an ineligible type is still not offered.
  */
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
@@ -47,7 +45,7 @@ function uniqCode(prefix = 'DASH'): string {
 /** Insert an active, everyone-eligible, calendar-counted leave type (unique code ⇒ insert-only is safe). */
 async function leaveType(
   code: string,
-  opts: { essPlacement?: string | null; visibleToEmployee?: boolean | null } = {},
+  opts: { essPlacement?: string | null; visibleToEmployee?: boolean | null; employeeCanApply?: boolean | null; eligibility?: Record<string, unknown> | null } = {},
 ): Promise<string> {
   const [row] = await owner.db
     .insert(schema.leaveType)
@@ -60,6 +58,8 @@ async function leaveType(
       counting: 'calendar_days',
       essPlacement: opts.essPlacement ?? null,
       visibleToEmployee: opts.visibleToEmployee ?? null,
+      employeeCanApply: opts.employeeCanApply ?? null,
+      eligibility: opts.eligibility ?? null,
     })
     .returning({ id: schema.leaveType.id });
   return row.id;
@@ -81,14 +81,14 @@ describe('leave-groups — card / group partition (pure)', () => {
   it('PRIMARY_CODES resolve to primary cards; unknown codes fall to secondary', () => {
     for (const code of PRIMARY_CODES) {
       expect(defaultPlacementForCode(code)).toBe('primary');
-      expect(resolvePlacement(code, null, null)).toBe('primary');
+      expect(resolvePlacement(code)).toBe('primary');
     }
-    expect(resolvePlacement(uniqCode(), null, null)).toBe('secondary');
+    expect(resolvePlacement(uniqCode())).toBe('secondary');
   });
 
-  it('the sensitive/rarely-used set defaults to hidden (dropped from cards + groups)', () => {
+  it('bcf3c0ce — the old sensitive/rarely-used set is no longer hidden: it sits in a group', () => {
     for (const code of ['PROLONGED_ILLNESS_FULL', 'SUSPENSION_NOPAY', 'UNRECORDED', 'UNPAID_MEDICAL']) {
-      expect(resolvePlacement(code, null, null)).toBe('hidden');
+      expect(resolvePlacement(code)).toBe('secondary');
     }
   });
 
@@ -105,7 +105,7 @@ describe('leave-groups — card / group partition (pure)', () => {
   });
 });
 
-describe('Request Leave dropdown — hidden gate (listEligibleLeaveTypesFor)', () => {
+describe('Request Leave dropdown — eligibility alone (listEligibleLeaveTypesFor, bcf3c0ce)', () => {
   beforeAll(async () => {
     await migrateTestDb();
   });
@@ -117,35 +117,31 @@ describe('Request Leave dropdown — hidden gate (listEligibleLeaveTypesFor)', (
     b = await seedBase();
   });
 
-  it('drops a code-keyed default-hidden type but keeps an ordinary one', async () => {
+  it('offers a type coded like the old default-hidden set, next to an ordinary one', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
     const ordinary = await leaveType(uniqCode('ORD'));
-    const hiddenByCode = await leaveType(`PROLONGED_ILLNESS_${randomUUID().slice(0, 8).toUpperCase()}`);
+    const oldHiddenByCode = await leaveType(`PROLONGED_ILLNESS_${randomUUID().slice(0, 8).toUpperCase()}`);
 
     const ids = new Set((await listEligibleLeaveTypesFor(ctx, employmentId)).map((t) => t.id));
     expect(ids.has(ordinary)).toBe(true);
-    expect(ids.has(hiddenByCode)).toBe(false);
+    expect(ids.has(oldHiddenByCode)).toBe(true);
   });
 
-  it('drops a visible_to_employee=false type from the dropdown', async () => {
+  it('offers a type stored as hidden (visible_to_employee=false) or closed (employee_can_apply=false)', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
-    const hiddenByFlag = await leaveType(uniqCode('FLAGHIDE'), { visibleToEmployee: false });
+    const storedHidden = await leaveType(uniqCode('FLAGHIDE'), { visibleToEmployee: false });
+    const storedClosed = await leaveType(uniqCode('CLOSED'), { employeeCanApply: false });
 
     const ids = new Set((await listEligibleLeaveTypesFor(ctx, employmentId)).map((t) => t.id));
-    expect(ids.has(hiddenByFlag)).toBe(false);
+    expect(ids.has(storedHidden)).toBe(true);
+    expect(ids.has(storedClosed)).toBe(true);
   });
 
-  it('re-admits a default-hidden type once HR gives it an explicit placement (config allows access)', async () => {
+  it('still does NOT offer a type the employee is not eligible for, whatever was stored', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
-    const code = `SUSPENSION_${randomUUID().slice(0, 8).toUpperCase()}`;
-    const id = await leaveType(code); // default-hidden by prefix
-
-    let ids = new Set((await listEligibleLeaveTypesFor(ctx, employmentId)).map((t) => t.id));
-    expect(ids.has(id)).toBe(false); // hidden by default
-
-    // HR promotes it into a Secondary group ⇒ resolvePlacement returns 'secondary' ⇒ now applyable.
-    await owner.db.update(schema.leaveType).set({ essPlacement: 'secondary' }).where(eq(schema.leaveType.id, id));
-    ids = new Set((await listEligibleLeaveTypesFor(ctx, employmentId)).map((t) => t.id));
-    expect(ids.has(id)).toBe(true);
+    // Hired 2020-01-01: a 600-month minimum service is a rule they cannot meet today.
+    const ineligible = await leaveType(uniqCode('LONGSVC'), { eligibility: { minServiceMonths: 600 }, visibleToEmployee: true });
+    const ids = new Set((await listEligibleLeaveTypesFor(ctx, employmentId)).map((t) => t.id));
+    expect(ids.has(ineligible)).toBe(false);
   });
 });

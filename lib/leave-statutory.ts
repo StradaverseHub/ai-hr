@@ -68,3 +68,18 @@ export function isStatutoryApplyLeaveType(
   if (role !== '') return (STATUTORY_APPLY_ROLE_NAMES as readonly string[]).includes(role);
   return (STATUTORY_APPLY_SEEDED_CODES as readonly string[]).includes((lt.code ?? '').trim().toUpperCase());
 }
+
+/** 0a9934e0 stage 1 — the types for which Step 1's Leave Duration Calculation repeats the Employment Act note
+ *  (rest days and public holidays inside paid annual or sick leave are not counted): Annual and Sick, as the
+ *  approved plan names them. Same precedence as above: role first, the seeded code for an unclassified row. */
+export const STATUTORY_DAY_COUNT_ROLE_NAMES = ['annual', 'sick'] as const;
+const STATUTORY_DAY_COUNT_SEEDED_CODES = ['ANNUAL', 'SICK'] as const;
+
+export function isStatutoryDayCountLeaveType(
+  lt: { role?: string | null; code?: string | null } | null | undefined,
+): boolean {
+  if (lt == null) return false;
+  const role = (lt.role ?? '').trim().toLowerCase();
+  if (role !== '') return (STATUTORY_DAY_COUNT_ROLE_NAMES as readonly string[]).includes(role);
+  return (STATUTORY_DAY_COUNT_SEEDED_CODES as readonly string[]).includes((lt.code ?? '').trim().toUpperCase());
+}

@@ -5,7 +5,7 @@ import {captureAssistantAnswerPlan,parseAssistantAnswerPlan,adjudicateAssistantA
 import type {JobPresentation} from '../lib/ai/module-jobs';
 import {presentGroundedToolOutcome} from '../lib/ai/grounded-tool-presentation';
 import {projectMineLeaveBalance} from '../core/assistant-leave-projection';
-import {resolveEssView} from '../core/ess-view';
+import {essViewHiding} from './helpers/ess-view-map';
 import {moduleHumanActionHandoffs} from '../lib/ai/module-human-handoffs';
 const presentation=():JobPresentation=>({module:'leave',truncated:false,cards:[{title:{kind:'record',number:1},facts:[
  {field:'available',value:7.5,format:'number'},{field:'pending',value:2,format:'number'},
@@ -77,7 +77,7 @@ describe('strict terminal model reference plan',()=>{
  });
  it('selects only actually permitted fieldwise Mine facts and keeps hidden fields/decomposition unavailable',()=>{
   const raw={leaveTypeId:'fictional-type',leaveType:'Annual',accrued:9876,taken:2.5,pending:1,balance:8765,available:7,
-   essView:resolveEssView({available:false})},balance=projectMineLeaveBalance(raw);
+   essView:essViewHiding({available:false})},balance=projectMineLeaveBalance(raw);
   expect(balance).toMatchObject({notShown:['available','sharedPoolName','accrued','balance'],available:null,taken:2.5,pending:1});expect(balance).not.toHaveProperty('withheld');
   expect(balance).not.toHaveProperty('balance');expect(balance).not.toHaveProperty('accrued');
   const p=presentGroundedToolOutcome('my_leave_balances',{ok:true,employments:[{company:'Canonical employer',balances:[balance]}]})!;

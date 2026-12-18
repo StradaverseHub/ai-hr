@@ -527,6 +527,9 @@ export type OwnApprovalStep = {
   status: string;
   decidedByName: string | null;
   decidedAt: Date | null;
+  /** 60c7dca0 (migration 10140) — how this level was decided and for whom; present only when recorded. */
+  actingMode?: string;
+  onBehalfOfName?: string;
 };
 
 /** The application's per-date outcome (mixed outcomes only), dates ascending: the approval event's approved and
@@ -558,6 +561,11 @@ export type OwnApprovalTrail = {
   /** r302 fix pass (verifier defect 4) — the application's per-date outcome, from its root's approval event;
    *  null when the approval was not a mixed per-date outcome (or the lineage is unrecorded). */
   perDateOutcome: OwnPerDateOutcome | null;
+  /** 60c7dca0 (migration 10140) — who filed it for the employee, and how a decision without steps was taken and for
+   *  whom. Present only when recorded, so every trail without them is unchanged. */
+  submittedByName?: string;
+  actingMode?: string;
+  onBehalfOfName?: string;
 };
 
 const toDate = (v: unknown): Date | null => (v == null ? null : v instanceof Date ? v : new Date(String(v)));
@@ -736,9 +744,19 @@ export function ownLeaveApprovalTrails(
     const roots = await splitRootsTx(tx, ctx, ids);
     const splitRootIds = [...new Set(ids.flatMap((id) => { const r = roots.get(id); return r != null && r !== id ? [r] : []; }))];
     const asked = uuidList([...ids, ...splitRootIds]);
+    // 60c7dca0 — the submitter and acting names (app.own_leave_request_acting, 10140, the same ownership rule) joined
+    // onto the same rows in the same statement: no extra round trip.
+    const idArray = `{${asked.join(',')}}`;
     const res = (await tx.execute(
-      sql`SELECT * FROM app.own_leave_request_approvals(${`{${asked.join(',')}}`}::uuid[]) ORDER BY leave_request_id, step_index NULLS FIRST`,
+      sql`SELECT a.*, x.submitted_by_name, x.acting_mode, x.on_behalf_of_name
+        FROM app.own_leave_request_approvals(${idArray}::uuid[]) a
+        LEFT JOIN app.own_leave_request_acting(${idArray}::uuid[]) x
+          ON x.leave_request_id = a.leave_request_id AND x.step_index IS NOT DISTINCT FROM a.step_index
+        ORDER BY a.leave_request_id, a.step_index NULLS FIRST`,
     )) as unknown as {
+      submitted_by_name: string | null;
+      acting_mode: string | null;
+      on_behalf_of_name: string | null;
       leave_request_id: string;
       step_index: number | null;
       approver_kind: string | null;
@@ -758,6 +776,9 @@ export function ownLeaveApprovalTrails(
           decidedAt: toDate(r.decided_at),
           singleLevelApproverName: r.approver_name,
           steps: answered.get(r.leave_request_id)?.steps ?? [],
+          ...(r.submitted_by_name ? { submittedByName: r.submitted_by_name } : {}),
+          ...(r.acting_mode ? { actingMode: r.acting_mode } : {}),
+          ...(r.on_behalf_of_name ? { onBehalfOfName: r.on_behalf_of_name } : {}),
         });
       }
     }
@@ -771,6 +792,8 @@ export function ownLeaveApprovalTrails(
         status: r.status,
         decidedByName: r.decided_by_name,
         decidedAt: toDate(r.decided_at),
+        ...(r.acting_mode ? { actingMode: r.acting_mode } : {}),
+        ...(r.on_behalf_of_name ? { onBehalfOfName: r.on_behalf_of_name } : {}),
       });
     }
     if (answered.size === 0) return out;

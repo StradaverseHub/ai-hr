@@ -107,17 +107,12 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     minAdvanceDays: null,
     minAdvanceDayType: null,
     customMessages: null,
-    essViewConfig: null,
-    formulaExplanations: null,
     dayTypeInclusion: null,
     color: null,
     icon: null,
     leaveUnit: 'day',
     yearCycleOverride: null,
     probationEligibility: null,
-    visibleToEmployee: null,
-    employeeCanApply: null,
-    essPlacement: 'secondary',
     role: null,
     counting: 'working_days',
     perDateApproval: false,
@@ -182,7 +177,6 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
         sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         orgAssignmentOptions={{}}
         balanceSourceOptions={[]}
-        formulaTemplate={null}
         entitlementTablesSection={defaultTableSection}
         approvalReadoutSection={rulesSection as ReactNode}
         openTab={openTab}
@@ -252,9 +246,9 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     const saveTab = saveSpy();
     const { view } = mount('en', 'identity', saveTab);
     await user.click(within(cardWith(view.container, 'payrollImpact')).getByRole('checkbox', { name: en.admin.leave.sendToPayrollLabel }));
-    // Placement sits in the closed More settings section (5dce39eb): open it, as the administrator would.
+    // The AI mark sits in the closed More settings section (5dce39eb; since bcf3c0ce its only setting): open it.
     await user.click(view.container.querySelector('details[data-testid="more-settings"] > summary') as HTMLElement);
-    await user.selectOptions(cardWith(view.container, 'placement').querySelector('select[name="placementValue"]') as HTMLSelectElement, 'primary');
+    await user.click(cardWith(view.container, 'aiSensitivity').querySelector('input[name="aiSensitive"]') as HTMLInputElement);
     await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
@@ -263,7 +257,8 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     expect(leaveTypeId).toBe(LEAVE_TYPE);
     expect(cards.map((c) => c.kind)).toEqual(['type', 'type']);
     expect(fieldsOf(cards[0])).toMatchObject({ payrollImpact: '1', sendToPayroll: 'on', name: 'Compassionate Leave' });
-    expect(fieldsOf(cards[1])).toMatchObject({ placement: '1', placementValue: 'primary' });
+    expect(fieldsOf(cards[1])).toMatchObject({ aiSensitivity: '1' });
+    expect(fieldsOf(cards[1])).not.toHaveProperty('aiSensitive');
     // Stays on the same tab and says so.
     await waitFor(() => expect(within(visibleBar()).getByText(BAR.saved)).toBeTruthy());
     expect(panel(view.container, 'identity').hidden).toBe(false);
@@ -276,32 +271,46 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     expect(panel(view.container, 'eligibility').querySelectorAll('form[data-tab-card="type"]')).toHaveLength(1);
   });
 
-  it('tab 3 — a rules card, the default table and a leave type card go in one call, each with its kind', async () => {
+  it('tab 3 — the default table and a leave type card go in one call, each with its kind', async () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { view } = mount('en', 'entitlement', saveTab);
-    const carry = cardWith(view.container, 'carryBlockRendered');
-    await user.selectOptions(within(carry).getByRole('combobox', { name: en.admin.leave.subStep.carryPolicyLabel }), 'fixed_max');
+    // 0a9934e0 stage 1 — carry forward moved to Step 1 (its rules card is exercised by the Step 1 case below).
     await user.selectOptions(screen.getByRole('combobox', { name: 'Default table (fictional)' }), 'tpl-fictional-a');
     const negative = cardWith(view.container, 'negativeBalance');
     await user.click(negative.querySelector('input[name="allowNegativeBalanceValue"][value="yes"]') as HTMLInputElement);
     // Yes needs its floor (required) — the card's own check, as before.
     await user.type(negative.querySelector('input[name="maxNegativeBalance"]') as HTMLInputElement, '2');
-    await waitFor(() => expect(visibleBar().textContent).toContain('3 cards changed'));
+    await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const { cards } = saveTab.mock.calls[0][0];
-    expect(cards.map((c) => c.kind)).toEqual(['rules', 'defaultTable', 'type']);
+    expect(cards.map((c) => c.kind)).toEqual(['defaultTable', 'type']);
+    expect(fieldsOf(cards[0])).toMatchObject({ leaveTypeId: LEAVE_TYPE, defaultTemplateLineageId: 'tpl-fictional-a' });
+    expect(fieldsOf(cards[1])).toMatchObject({ negativeBalance: '1', allowNegativeBalanceValue: 'yes', maxNegativeBalance: '2' });
+  });
+
+  it('0a9934e0 step 1 — the moved carry forward rules card and a moved leave type card go in one call', async () => {
+    const user = userEvent.setup();
+    const saveTab = saveSpy();
+    const { view } = mount('en', 'identity', saveTab);
+    const carry = cardWith(view.container, 'carryBlockRendered');
+    await user.selectOptions(within(carry).getByRole('combobox', { name: en.admin.leave.subStep.carryPolicyLabel }), 'fixed_max');
+    await user.type(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, '5');
+    await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
+    await pressSave(user);
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
+    const { cards } = saveTab.mock.calls[0][0];
+    expect(cards.map((c) => c.kind)).toEqual(['rules', 'type']);
     expect(fieldsOf(cards[0])).toMatchObject({ leaveTypeId: LEAVE_TYPE, carryBlockRendered: '1', carryForwardEnabled: 'on' });
-    expect(fieldsOf(cards[1])).toMatchObject({ leaveTypeId: LEAVE_TYPE, defaultTemplateLineageId: 'tpl-fictional-a' });
-    expect(fieldsOf(cards[2])).toMatchObject({ negativeBalance: '1', allowNegativeBalanceValue: 'yes', maxNegativeBalance: '2' });
+    expect(fieldsOf(cards[1])).toMatchObject({ backdating: '1', backdatingLimitDays: '5' });
   });
 
   it('tab 4 — two changed cards in one call; the rest of the tab is not sent', async () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { view } = mount('en', 'application', saveTab);
-    await user.type(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, '5');
+    await user.click(cardWith(view.container, 'durations').querySelector('input[name="duration"][value="half_day_am"]') as HTMLInputElement);
     await user.click(cardWith(view.container, 'duplicatePolicy').querySelector('input[name="duplicatePolicyValue"][value="restrict_same"]') as HTMLInputElement);
     await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
     await pressSave(user);
@@ -309,7 +318,7 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     expect(screen.queryByRole('alertdialog')).toBeNull();
     const { cards } = saveTab.mock.calls[0][0];
     expect(cards).toHaveLength(2);
-    expect(fieldsOf(cards[0])).toMatchObject({ backdating: '1', backdatingLimitDays: '5' });
+    expect(fieldsOf(cards[0])).toMatchObject({ durations: '1', duration: 'half_day_am' });
     expect(fieldsOf(cards[1])).toMatchObject({ duplicatePolicy: '1', duplicatePolicyValue: 'restrict_same' });
     await waitFor(() => expect(within(visibleBar()).getByText(BAR.saved)).toBeTruthy());
   });
@@ -338,8 +347,8 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
   it('a field out of range: nothing is sent, and that card says so', async () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
-    const { view } = mount('en', 'application', saveTab);
-    await user.click(cardWith(view.container, 'duplicatePolicy').querySelector('input[name="duplicatePolicyValue"][value="restrict_any"]') as HTMLInputElement);
+    const { view } = mount('en', 'identity', saveTab);
+    await user.click(cardWith(view.container, 'payrollImpact').querySelector('input[name="sendToPayroll"]') as HTMLInputElement);
     const backdating = cardWith(view.container, 'backdating');
     const days = backdating.querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     await user.click(days);
@@ -351,20 +360,20 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
     expect(saveTab).not.toHaveBeenCalled();
     expect(within(visibleBar()).getByRole('alert').textContent).toBe(BAR.failed);
     expect(backdating.getAttribute('data-card-problem')).toBe('true');
-    expect(cardWith(view.container, 'duplicatePolicy').getAttribute('data-card-problem')).toBeNull();
+    expect(cardWith(view.container, 'payrollImpact').getAttribute('data-card-problem')).toBeNull();
   });
 
   it('the server refuses one card: its message shows on that card, and the changes stay to fix and save again', async () => {
     const user = userEvent.setup();
     const saveTab = vi.fn<SaveLeaveTypeTab>(async () => ({ ok: false, errors: [{ index: 1, error: 'Refused for the test (fictional).' }] }));
     const { view } = mount('en', 'application', saveTab);
-    await user.type(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, '5');
+    await user.click(cardWith(view.container, 'durations').querySelector('input[name="duration"][value="half_day_am"]') as HTMLInputElement);
     await user.click(cardWith(view.container, 'duplicatePolicy').querySelector('input[name="duplicatePolicyValue"][value="restrict_any"]') as HTMLInputElement);
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const refused = cardWith(view.container, 'duplicatePolicy');
     await waitFor(() => expect(within(refused).getByRole('alert').textContent).toBe('Refused for the test (fictional).'));
-    expect(within(cardWith(view.container, 'backdating')).queryByRole('alert')).toBeNull();
+    expect(within(cardWith(view.container, 'durations')).queryByRole('alert')).toBeNull();
     expect(within(visibleBar()).getByRole('alert').textContent).toBe(BAR.failed);
     expect(barSave().disabled, 'nothing was saved, so the changes are still there').toBe(false);
     expect(replace).not.toHaveBeenCalled();
@@ -374,34 +383,110 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
 describe('3ac01b97 · changes are kept until the administrator leaves the leave type', () => {
   it('a switch to another tab keeps them, and the bar there names the tab that holds them', async () => {
     const user = userEvent.setup();
-    const { view } = mount('en', 'application');
+    // 0a9934e0 stage 1 — the backdating card is on Step 1 now, so the edit starts there.
+    const { view } = mount('en', 'identity');
     const tabs = screen.getByRole('list', { name: en.admin.leaveConfigTypes.tabsLabel });
     await user.type(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, '5');
     await waitFor(() => expect(visibleBar().textContent).toContain('1 card changed'));
 
-    await user.click(within(tabs).getByRole('button', { name: new RegExp(en.admin.leaveConfigTypes.tab.identity) }));
-    expect(panel(view.container, 'application').hidden).toBe(true);
+    await user.click(within(tabs).getByRole('button', { name: new RegExp(en.admin.leaveConfigTypes.tab.application) }));
+    expect(panel(view.container, 'identity').hidden).toBe(true);
     const reminder = within(visibleBar()).getByTestId('tab-save-reminder');
     expect(reminder.textContent).toContain(BAR.otherTabs);
     expect(reminder.textContent).toContain(BAR.otherTabsHelp);
     expect(barSave().disabled, 'this tab has nothing to save').toBe(true);
 
-    await user.click(within(reminder).getByRole('button', { name: en.admin.leaveConfigTypes.tab.application }));
-    expect(panel(view.container, 'application').hidden).toBe(false);
+    await user.click(within(reminder).getByRole('button', { name: en.admin.leaveConfigTypes.tab.identity }));
+    expect(panel(view.container, 'identity').hidden).toBe(false);
     expect((cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement).value).toBe('5');
     expect(visibleBar().textContent).toContain('1 card changed');
   });
 
-  it('Discard changes draws the tab again from what is stored', async () => {
+  it('Discard changes draws the tab again from what is stored (5bd47b9c: after "Discard your changes to this step?")', async () => {
     const user = userEvent.setup();
-    const { view } = mount('en', 'application', saveSpy(), { data: typeData({ backdatingLimitDays: 3 }) });
+    const { view } = mount('en', 'identity', saveSpy(), { data: typeData({ backdatingLimitDays: 3 }) });
     const input = () => cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     await user.clear(input());
     await user.type(input(), '9');
     await waitFor(() => expect(barDiscard().disabled).toBe(false));
     await user.click(barDiscard());
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText(BAR.discardConfirmTitle)).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: en.admin.leave.discardChanges }));
     expect(input().value).toBe('3');
     expect(barSave().disabled).toBe(true);
     expect(visibleBar().textContent).not.toContain('changed');
+  });
+});
+
+describe('5bd47b9c stage 1 · the frame around the tabs', () => {
+  const T = en.admin.leaveConfigTypes;
+  const editBackdating = async (user: ReturnType<typeof userEvent.setup>, container: HTMLElement, value: string) => {
+    const input = cardWith(container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
+    await user.clear(input);
+    await user.type(input, value);
+    return input;
+  };
+
+  it('the identity line and the five steps sit in a fixed header; the tabs and their bar in the scroll area below', () => {
+    const { view } = mount('en', 'identity');
+    const header = within(view.container).getByTestId('leave-type-fixed-header');
+    const body = within(view.container).getByTestId('leave-type-scroll-body');
+    expect(within(header).getByRole('list', { name: T.tabsLabel })).toBeTruthy();
+    expect(header.className).toContain('lg:shrink-0');
+    expect(body.className).toContain('lg:overflow-y-auto');
+    expect(body.className).toContain('lg:flex-1');
+    // The bar stays at the bottom of the scroll area, so the last field always stops above it.
+    expect(body.contains(visibleBar())).toBe(true);
+    expect(visibleBar().className).toContain('sticky bottom-0');
+  });
+
+  it('a step with unsaved changes carries a marker, and loses it on Discard', async () => {
+    const user = userEvent.setup();
+    const { view } = mount('en', 'identity', saveSpy(), { data: typeData({ backdatingLimitDays: 3 }) });
+    expect(view.container.querySelector('[data-testid="step-marker-unsaved-identity"]')).toBeNull();
+    await editBackdating(user, view.container, '9');
+    await waitFor(() => expect(view.container.querySelector('[data-testid="step-marker-unsaved-identity"]')).not.toBeNull());
+    await user.click(barDiscard());
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: en.admin.leave.discardChanges }));
+    await waitFor(() => expect(view.container.querySelector('[data-testid="step-marker-unsaved-identity"]')).toBeNull());
+  });
+
+  it('"Keep editing" keeps the edits and the step marker', async () => {
+    const user = userEvent.setup();
+    const { view } = mount('en', 'identity', saveSpy(), { data: typeData({ backdatingLimitDays: 3 }) });
+    const input = await editBackdating(user, view.container, '9');
+    await waitFor(() => expect(barDiscard().disabled).toBe(false));
+    await user.click(barDiscard());
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText(BAR.discardConfirmDescription)).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: BAR.discardConfirmKeep }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(input.value).toBe('9');
+    expect(barSave().disabled).toBe(false);
+    expect(view.container.querySelector('[data-testid="step-marker-unsaved-identity"]')).not.toBeNull();
+  });
+
+  it('a failed save marks its step, and the marker clears when the save goes through', async () => {
+    const user = userEvent.setup();
+    let fail = true;
+    const saveTab = vi.fn<SaveLeaveTypeTab>(async (input) =>
+      fail ? { ok: false, errors: [{ index: 0, error: 'Refused for the test (fictional).' }] } : { ok: true, saved: input.cards.length },
+    );
+    const { view } = mount('en', 'identity', saveTab, { data: typeData({ backdatingLimitDays: 3 }) });
+    await editBackdating(user, view.container, '9');
+    await pressSave(user);
+    await waitFor(() => expect(view.container.querySelector('[data-testid="step-marker-failed-identity"]')).not.toBeNull());
+    expect(view.container.querySelector('[data-testid="step-marker-failed-identity"]')?.textContent).toBe(T.stepFailed);
+    fail = false;
+    await pressSave(user);
+    await waitFor(() => expect(view.container.querySelector('[data-testid="step-marker-failed-identity"]')).toBeNull());
+  });
+
+  it.each(LOCALES)('%s — the step markers and the Discard question are translated', (loc) => {
+    const m = M(loc).admin.leaveConfigTypes as unknown as { stepUnsaved: string; stepFailed: string; saveBar: Record<string, string> };
+    for (const v of [m.stepUnsaved, m.stepFailed, m.saveBar.discardConfirmTitle, m.saveBar.discardConfirmDescription, m.saveBar.discardConfirmKeep]) {
+      expect(v?.trim(), loc).toBeTruthy();
+    }
   });
 });

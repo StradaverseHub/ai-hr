@@ -7,8 +7,9 @@ import { registerPack, type ModulePack } from '../registry';
  * auto-close and staged-file cleanup are ./sweep (plain Node, run by scripts/review-sweep.ts).
  *
  * Menu: one "Support Tickets" node in the Home section, beside Feedback. Every signed-in user sees My Tickets and
- * Submit Ticket; the Support Desk row is for HR administrators (the customer's own desk, owner decision 17 December
- * 2026). The whole node follows the `support_tickets` module (lib/navigation/shell-inventory.ts MODULE_OF_HREF), so a
+ * Submit Ticket; the Support Desk row is for the people who answer tickets (the customer's own desk, owner decision
+ * 17 December 2026; board 132ddc4b: whoever holds "Answer support tickets" for a company, the rail's supportDeskAccess
+ * fact). The whole node follows the `support_tickets` module (lib/navigation/shell-inventory.ts MODULE_OF_HREF), so a
  * customer without the module sees no row, and every page and action refuses on its own as well.
  */
 export const supportTicketsPack: ModulePack = {
@@ -23,7 +24,7 @@ export const supportTicketsPack: ModulePack = {
     children: [
       { href: '/support/tickets', labelKey: 'myTickets', icon: ListChecks, exactHref: true },
       { href: '/support/tickets/new', labelKey: 'submitTicket', icon: SquarePen },
-      { href: '/support/desk', labelKey: 'supportDesk', icon: Inbox, adminOnly: true },
+      { href: '/support/desk', labelKey: 'supportDesk', icon: Inbox },
     ],
   }],
   satelliteTables: [

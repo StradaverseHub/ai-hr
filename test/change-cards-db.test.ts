@@ -502,14 +502,15 @@ describe('an apply card the Leave owner would only refuse, and a balance the typ
   expect(await requestOn(applicant,days[17])).toEqual([]);
   expect((await counts()).requests).toBe(before.requests);
 
-  // A leave type whose employee view hides the available balance (ess_view_config "available"): no figure on the card.
+  // bcf3c0ce: the per-line employee view setting is retired. A value still stored in ess_view_config ("available"
+  // hidden) is not read, so the card keeps its figure.
   const shown=askOf(await throughChat(ctx,'leave.apply',{leaveType:'Annual Leave',startDate:days[18]},'Apply annual leave for me on '+days[18]+'.'));
   expect(typeof shown.view.balanceAfter).toBe('number');
   const [{essViewConfig:was}]=await owner.db.select({essViewConfig:schema.leaveType.essViewConfig}).from(schema.leaveType).where(eq(schema.leaveType.id,base.annualLeaveTypeId));
   await owner.db.update(schema.leaveType).set({essViewConfig:{...was,available:false}}).where(eq(schema.leaveType.id,base.annualLeaveTypeId));
   try{
    const hidden=askOf(await throughChat(ctx,'leave.apply',{leaveType:'Annual Leave',startDate:days[18]},'Apply annual leave for me on '+days[18]+'.'));
-   expect(hidden.view).toMatchObject({leaveType:'Annual Leave',startDate:days[18],days:1,balanceAfter:null});
+   expect(hidden.view).toMatchObject({leaveType:'Annual Leave',startDate:days[18],days:1,balanceAfter:shown.view.balanceAfter});
   }finally{await owner.db.update(schema.leaveType).set({essViewConfig:was}).where(eq(schema.leaveType.id,base.annualLeaveTypeId));}
  },120_000);
 });

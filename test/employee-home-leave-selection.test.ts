@@ -36,10 +36,13 @@ describe('Home selected employment continues through the existing leave applicat
   expect(selected).toHaveLength(1);expect(selected[0]).toMatchObject({startDate:day,endDate:day,status:'pending'});
   expect(await owner.db.select().from(s.leaveRequest).where(eq(s.leaveRequest.employmentId,first.employmentId))).toEqual([]);
  });
- it('keeps the second own employment subject to the same hidden-figure settings',async()=>{
+ it('bcf3c0ce — both own employments show every figure, whatever view setting was stored before',async()=>{
   const {first,second,type}=await fixture();
   await owner.db.update(s.leaveType).set({essViewConfig:{available:false,pendingApproval:false,taken:false}}).where(eq(s.leaveType.id,type.id));
-  for(const employmentId of [first.employmentId,second.employmentId])expect(await leaveApplySummaryAction({employmentId,leaveTypeId:type.id})).toMatchObject({available:null,balance:null,pending:null,taken:null});
+  for(const employmentId of [first.employmentId,second.employmentId]){
+   const summary=await leaveApplySummaryAction({employmentId,leaveTypeId:type.id}) as Record<string,unknown>;
+   for(const key of ['available','balance','pending','taken'])expect(summary[key],key).not.toBeNull();
+  }
  });
  it('refuses duplicate subject fields before making a request',async()=>{
   const {first,form}=await fixture();form.append('employmentId',first.employmentId);

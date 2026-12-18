@@ -23,7 +23,7 @@ describe('workflow email configuration screens',()=>{
   render(await AdminPage({searchParams:Promise.resolve({})}));
   expect(screen.getByText(en.workflowEmail.upgradeRequired)).toBeTruthy();
   // Explicit product contract, independent of the category array that renders the screen.
-  const expectedCategories = ['attendance','claims','delegation','leave','letters','notice','offboarding','onboarding','payroll','performance','profile','readiness','review','rewards','toil','employee_master_reports'] as const;
+  const expectedCategories = ['attendance','claims','delegation','leave','letters','notice','offboarding','onboarding','payroll','performance','profile','readiness','review','rewards','support_tickets','toil','employee_master_reports'] as const;
   expect(screen.getAllByRole('checkbox')).toHaveLength(expectedCategories.length);
   for (const category of expectedCategories) {
    // A singular exact-name query also refuses duplicate controls or an absent category.

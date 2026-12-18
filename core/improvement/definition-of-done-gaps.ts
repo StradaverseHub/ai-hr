@@ -143,6 +143,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/lifecycle/onboarding/groups','page:/admin/loans/new','page:/admin/locations/clocking/new',
  'page:/admin/notice-board/new','page:/admin/organization/new','page:/admin/pay-components','page:/admin/pay-components/new',
  'page:/admin/payroll-config','page:/admin/payroll-cycle','page:/admin/payroll-permissions','page:/admin/payroll-policy',
+ // 2b4ef17c (owner-approved plan, 18 Dec 2026, "list beside /admin/pay-components/new, sibling style"): Create New Policy
+ // moved off the list onto its own page, with the same three gaps as its list and the Pay Items /new page.
+ 'page:/admin/payroll-policy/new',
  'page:/admin/personnel/child-relief','page:/admin/personnel/import/history','page:/admin/personnel/new','page:/admin/personnel/profile-changes',
  // Board 7288d2cc: the Security Center overview became a guarded forward stub, so page:/admin/security-center left the
  // linkable pages and its entry closed.
@@ -166,7 +169,12 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/control-tower/agents/allowances','page:/control-tower/agents/assistant','page:/control-tower/agents/features',
  'page:/control-tower/agents/provider',
  'page:/control-tower/agents/runs','page:/control-tower/agents/spending','page:/leave/credit-details',
- 'page:/leave/employee-records','page:/letters/approval','page:/letters/fields','page:/letters/generate','page:/letters/generate/new',
+ 'page:/leave/employee-records',
+ // Board 60c7dca0 (Leave › Request on Behalf / Approve on Behalf): listed beside the other Leave pages with the same three
+ // gaps, pending the owner's choice between this listing and closing them with AI reads as 96a54ed2 later did. Filing and
+ // deciding on behalf stay human-only; neither page has a semantic read yet.
+ 'page:/leave/on-behalf/approve','page:/leave/on-behalf/request',
+ 'page:/letters/approval','page:/letters/fields','page:/letters/generate','page:/letters/generate/new',
  'page:/letters/register','page:/letters/reports','page:/letters/settings','page:/letters/settings/automation','page:/letters/settings/policy',
  'page:/letters/templates','page:/letters/templates/new','page:/lifecycle/acknowledgement','page:/lifecycle/onboarding/checklists',
  'page:/lifecycle/requisitions/onboarding','page:/me/calendar','page:/me/ea','page:/me/home','page:/me/letters',

@@ -274,7 +274,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const {principals,allowed,scopeIds,viewer,letterDestinations,rewardDestinations,onboardingNav,onboardingQueue,scopedLifecycleNavigation,
     offboardingPostingsAccess,launcher,assistantAccess,privateCaseHandler,recruitmentTeam,referralPortal,identityEmailAvailable,
     performanceAdminPath,lifecycleInbox,noticePopup}=frame;
-  const {accessConfigurationAvailable,workforceAvailable,onboarded,peopleGeneralConfigurable}=frame.shellAccess;
+  const {accessConfigurationAvailable,workforceAvailable,onboarded,peopleGeneralConfigurable,supportDeskAvailable}=frame.shellAccess;
   // Dev identity switcher: developers, plus the gated consultant demo (ALLOW_DEMO_SESSION; see lib/demo-mode).
   const showDevSwitcher = demoSwitcherEnabled();
   const cookieStore = await cookies();
@@ -377,6 +377,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               assistantAccess={assistantAccess}
               feedbackAccess={feedbackAccess}
               privateCaseHandler={privateCaseHandler}
+              // Board 132ddc4b — "Answer support tickets" for any company (the shell's one navigation statement).
+              supportDeskAccess={supportDeskAvailable===true}
               referralPortal={referralPortal}
               // 82748f92 — the People › Settings General search alias only (command bar). Same function as the page guard.
               canConfigurePeopleGeneral={peopleGeneralConfigurable===true}

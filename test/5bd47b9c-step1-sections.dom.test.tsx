@@ -1,0 +1,315 @@
+/**
+ * 5bd47b9c stage 2 (owner-approved plan) — Step 1 of a leave type in its final sections — RENDERED.
+ *
+ *   A Basic Information, B Visual Appearance (the one identity form, as two fieldsets; same fields and markers),
+ *   C Leave Cycle — always open, at the top; then D-H the leave rules (0a9934e0) as folding sections with a
+ *   one-line summary while closed; I Payroll Impact folded; J More Settings closed. A fold opens by itself when a
+ *   field inside changes or a card inside reports a problem. No field, marker or payload changed.
+ * Harness copied from test/3ac01b97-leave-type-tab-save-bar.dom.test.tsx (shipping catalogues, onError collected).
+ * Fictional data only.
+ */
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
+
+const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ replace, push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn() }),
+}));
+// Tab 5's rules editor imports its server actions; inside the tab it never calls them (the bar saves).
+vi.mock('../app/admin/leave-config/types/approval-rules-actions', () => ({
+  saveLeaveTypeApprovalRulesAction: vi.fn(),
+  convertLeaveApprovalAssignmentsAction: vi.fn(),
+  previewLeaveTypeApprovalAction: vi.fn(),
+  searchLeaveRuleEmployeesAction: vi.fn(async () => ({ ok: true, value: { rows: [], more: false } })),
+}));
+
+import en from '../messages/en.json';
+import ms from '../messages/ms.json';
+import ta from '../messages/ta.json';
+import th from '../messages/th.json';
+import vi_ from '../messages/vi.json';
+import zh from '../messages/zh.json';
+
+import { LeaveTypeTabs, TAB_KEYS, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
+import { TabCardForm, type SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
+import {
+  LeaveTypeApprovalRules,
+  type ApprovalRulesEditorData,
+  type LeaveRuleRowData,
+} from '../app/admin/leave-config/types/approval-rules-editor';
+import type { ApprovalPreviewLabels } from '../app/admin/leave-config/approval-chains/labels';
+
+const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
+type Locale = keyof typeof CATALOGUES;
+const LOCALES = Object.keys(CATALOGUES) as Locale[];
+type TabKey = (typeof TAB_KEYS)[number];
+type Messages = {
+  admin: {
+    leave: Record<string, string>;
+    leaveConfigTypes: { tab: Record<string, string>; tabsLabel: string; tabHint: Record<string, string>; saveBar: Record<string, string> };
+  };
+  leaveApprovalRules: Record<string, string>;
+};
+const M = (loc: Locale) => CATALOGUES[loc] as unknown as Messages;
+const BAR = en.admin.leaveConfigTypes.saveBar;
+
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+  replace.mockClear();
+});
+
+const noop = () => {};
+const LEAVE_TYPE = '0aaaaaaa-0000-4000-8000-0000000003ac';
+const COMPANY = '0bbbbbbb-0000-4000-8000-0000000003ac';
+const TPL = '0ddddddd-0000-4000-8000-0000000003ac';
+const LINEAGE = '0eeeeeee-0000-4000-8000-0000000003ac';
+
+function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
+  return {
+    id: LEAVE_TYPE,
+    name: 'Compassionate Leave',
+    code: 'COMPASSION_FIC',
+    description: 'For a death in the family (fictional).',
+    paid: true,
+    aiSensitive: true,
+    archived: false,
+    inUse: true,
+    cascadeApprovalRules: [],
+    cascadeBalanceSourceOf: [],
+    eligibility: null,
+    durations: null,
+    requiresDocument: false,
+    mandatoryAfterDays: null,
+    allowedMimeTypes: null,
+    maxDocBytes: 10 * 1024 * 1024,
+    employeeRemarkRequired: false,
+    hrRemarkRequired: false,
+    backdatingLimitDays: null,
+    maxDaysPerLeaveYear: null,
+    maxDaysPeriod: null,
+    maxConsecutiveDays: null,
+    maxConsecutiveUnit: null,
+    minAdvanceDays: null,
+    minAdvanceDayType: null,
+    customMessages: null,
+    dayTypeInclusion: null,
+    color: null,
+    icon: null,
+    leaveUnit: 'day',
+    yearCycleOverride: null,
+    probationEligibility: null,
+    role: null,
+    counting: 'working_days',
+    perDateApproval: false,
+    duplicateApplicationPolicy: 'allow',
+    overrideRules: null,
+    allowNegativeBalance: false,
+    maxNegativeBalance: null,
+    balanceSourceTypeId: null,
+    allowUnpaidLeave: false,
+    employeeCancelApproved: false,
+    cancelNoticeDays: 0,
+    cancelAutoApprove: false,
+    cancelNotify: false,
+    sendToPayroll: false,
+    rules: {},
+    ...over,
+  };
+}
+
+/** Stand-in for the server-composed default table card (entitlement-tables-block.tsx): the same card, same fields. */
+const defaultTableSection = (
+  <TabCardForm kind="defaultTable" action={noop} className="flex flex-wrap items-end gap-3">
+    <input type="hidden" name="leaveTypeId" value={LEAVE_TYPE} />
+    <select name="defaultTemplateLineageId" aria-label="Default table (fictional)" defaultValue="">
+      <option value="">No default (fictional)</option>
+      <option value="tpl-fictional-a">Fictional Table A</option>
+    </select>
+  </TabCardForm>
+);
+const rulesData: ApprovalRulesEditorData = {
+  active: true,
+  adminCompanyIds: [COMPANY],
+  companies: [{ id: COMPANY, name: 'Fictional Harbour Sdn Bhd' }],
+  departments: [],
+  businessUnits: [], grades: [], gradeGroups: [], positions: [], divisions: [], profileFields: {},
+  templates: [{ id: TPL, name: 'Fictional HR only', summary: 'HR Admin', active: true, isTenantDefault: true }],
+  employees: [],
+  fallbackSummary: 'HR Admin',
+  previewLabels: {} as ApprovalPreviewLabels,
+};
+const RULES: LeaveRuleRowData[] = [
+  { lineageId: LINEAGE, version: 2, priority: 10, companyIds: [COMPANY], criteria: {}, minDays: 3, maxDays: null, templateId: TPL },
+];
+const rulesSection = <LeaveTypeApprovalRules leaveTypeId={LEAVE_TYPE} rules={RULES} data={rulesData} />;
+
+type SaveSpy = Mock<SaveLeaveTypeTab>;
+const saveSpy = (): SaveSpy => vi.fn<SaveLeaveTypeTab>(async (input) => ({ ok: true, saved: input.cards.length }));
+
+function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy(), extra: { data?: LeaveTypeTabsData } = {}) {
+  const errors: string[] = [];
+  const view = render(
+    <NextIntlClientProvider
+      locale={loc}
+      timeZone="Asia/Kuala_Lumpur"
+      messages={CATALOGUES[loc]}
+      onError={(e) => {
+        errors.push(String((e as Error).message ?? e));
+      }}
+    >
+      <LeaveTypeTabs
+        type={extra.data ?? typeData()}
+        sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
+        orgAssignmentOptions={{}}
+        balanceSourceOptions={[]}
+        entitlementTablesSection={defaultTableSection}
+        approvalReadoutSection={rulesSection as ReactNode}
+        openTab={openTab}
+        updateTypeAction={noop}
+        archiveTypeAction={noop}
+        deleteTypeAction={noop}
+        setTypeRulesAction={noop}
+        saveTabAction={saveTab}
+      />
+    </NextIntlClientProvider>,
+  );
+  return { view, errors };
+}
+
+const panel = (container: HTMLElement, tab: TabKey) =>
+  container.querySelector(`[data-tab-save-panel="${tab}"]`) as HTMLElement;
+/** The bar of the tab on screen (a tab the administrator left stays drawn, hidden, with its own bar). */
+const visibleBar = () => {
+  const bars = screen.getAllByTestId('tab-save-bar').filter((bar) => !bar.closest('[hidden]'));
+  expect(bars, 'one tab on screen').toHaveLength(1);
+  return bars[0];
+};
+const barSave = (loc: Locale = 'en') =>
+  within(visibleBar()).getByRole('button', { name: M(loc).admin.leave.save }) as HTMLButtonElement;
+const barDiscard = () => within(visibleBar()).getByRole('button', { name: en.admin.leave.discardChanges }) as HTMLButtonElement;
+const cardWith = (container: HTMLElement, marker: string) =>
+  container.querySelector(`input[type="hidden"][name="${marker}"][value="1"]`)!.closest('form') as HTMLFormElement;
+const fieldsOf = (card: Parameters<SaveLeaveTypeTab>[0]['cards'][number]) =>
+  'entries' in card ? Object.fromEntries(card.entries) : {};
+async function pressSave(user: ReturnType<typeof userEvent.setup>) {
+  await waitFor(() => expect(barSave().disabled, 'Save is enabled once something changed').toBe(false));
+  await user.click(barSave());
+}
+
+
+const L = en.admin.leaveConfigTypes.step1Layout;
+const ORDER = [
+  'step1-basic-info',
+  'step1-visual',
+  'step1-leave-cycle',
+  'step1-application-limits',
+  'step1-duration-calculation',
+  'step1-carry-forward',
+  'step1-application-timing',
+  'step1-application-fields',
+  'step1-payroll-impact',
+  'more-settings',
+] as const;
+const FOLDS = ORDER.slice(3, 9);
+const byId = (c: HTMLElement, id: string) => c.querySelector(`[data-testid="${id}"]`) as HTMLElement;
+
+describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
+  it.each(LOCALES)('%s — A to J in order, no missing message', (loc) => {
+    const { view, errors } = mount(loc, 'identity');
+    const found = ORDER.map((id) => byId(panel(view.container, 'identity'), id));
+    expect(found.every(Boolean), 'every section is on Step 1').toBe(true);
+    for (let i = 1; i < found.length; i++) {
+      expect(found[i - 1].compareDocumentPosition(found[i]) & Node.DOCUMENT_POSITION_FOLLOWING, ORDER[i]).toBeTruthy();
+    }
+    expect(errors).toEqual([]);
+  });
+
+  it('A, B and C are always open; D to I fold, closed, each with a one-line summary', () => {
+    const { view } = mount('en', 'identity', saveSpy(), {
+      data: typeData({ backdatingLimitDays: 3, requiresDocument: true, sendToPayroll: true, minDaysPerApplication: 1.5 }),
+    });
+    for (const id of ['step1-basic-info', 'step1-visual', 'step1-leave-cycle']) {
+      expect(byId(view.container, id).tagName, id).not.toBe('DETAILS');
+    }
+    for (const id of FOLDS) {
+      const fold = byId(view.container, id) as HTMLDetailsElement;
+      expect(fold.tagName, id).toBe('DETAILS');
+      expect(fold.open, `${id} starts closed`).toBe(false);
+      expect(byId(view.container, `${id}-summary`).textContent?.trim(), `${id} summary`).not.toBe('');
+    }
+    expect(byId(view.container, 'step1-application-limits-summary').textContent).toContain('1.5');
+    expect(byId(view.container, 'step1-application-timing-summary').textContent).toContain(
+      en.admin.leaveConfigTypes.step1Rules.valueDays.replace('{n}', '3'),
+    );
+    expect(byId(view.container, 'step1-application-fields-summary').textContent).toContain(en.admin.leaveConfigTypes.step1Rules.required);
+    expect(byId(view.container, 'step1-payroll-impact-summary').textContent).toBe(L.payrollSendOn);
+    expect((byId(view.container, 'more-settings') as HTMLDetailsElement).open).toBe(false);
+  });
+
+  it('a fold opens by itself when a field inside changes', () => {
+    const { view } = mount('en', 'identity');
+    const fold = byId(view.container, 'step1-application-timing') as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    fireEvent.change(fold.querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, { target: { value: '4' } });
+    expect(fold.open).toBe(true);
+  });
+
+  it('a fold opens by itself when a card inside reports a problem', async () => {
+    const user = userEvent.setup();
+    const saveTab = saveSpy();
+    const { view } = mount('en', 'identity', saveTab);
+    const fold = byId(view.container, 'step1-application-timing') as HTMLDetailsElement;
+    const days = fold.querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
+    fireEvent.change(days, { target: { value: '-1' } });
+    fold.open = false;
+    fireEvent(fold, new Event('toggle'));
+    await waitFor(() => expect(fold.open).toBe(false));
+    await pressSave(user);
+    await waitFor(() => expect(cardWith(view.container, 'backdating').getAttribute('data-card-problem')).toBe('true'));
+    await waitFor(() => expect(fold.open).toBe(true));
+    expect(saveTab).not.toHaveBeenCalled();
+  });
+
+  it('the identity form is still ONE card with both markers, and posts the same fields', async () => {
+    const user = userEvent.setup();
+    const saveTab = saveSpy();
+    const { view } = mount('en', 'identity', saveTab);
+    const card = cardWith(view.container, 'identity');
+    expect(card).toBe(cardWith(view.container, 'visual'));
+    expect(byId(view.container, 'step1-basic-info').closest('form')).toBe(card);
+    expect(byId(view.container, 'step1-visual').closest('form')).toBe(card);
+    await user.type(card.querySelector('textarea[name="description"]') as HTMLTextAreaElement, ' fictional');
+    await pressSave(user);
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
+    const fields = fieldsOf(saveTab.mock.calls[0][0].cards[0]);
+    expect(Object.keys(fields).sort()).toEqual(expect.arrayContaining(['id', 'identity', 'visual', 'name', 'description', 'icon', 'color']));
+  });
+
+  it('Name and Code are marked required, Paid is a switch over the same checkbox, and the preview follows the name', async () => {
+    const user = userEvent.setup();
+    const { view } = mount('en', 'identity');
+    const basic = byId(view.container, 'step1-basic-info');
+    expect(within(basic).getAllByLabelText(L.required).length).toBeGreaterThanOrEqual(2);
+    const paid = within(basic).getByRole('checkbox', { name: en.admin.leave.paidLabel }) as HTMLInputElement;
+    expect(paid.name).toBe('paid');
+    expect(byId(view.container, 'paid-switch')).not.toBeNull();
+    const nameInput = basic.querySelector('input[name="name"]') as HTMLInputElement;
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Fictional Renamed Leave');
+    expect(byId(view.container, 'leave-visual-preview').textContent).toContain('Fictional Renamed Leave');
+    expect(within(byId(view.container, 'step1-visual')).getByText(L.visualNote)).toBeTruthy();
+  });
+
+  it('names the chosen cycle in words, with its explanation', () => {
+    const { view } = mount('en', 'identity', saveSpy(), { data: typeData({ yearCycleOverride: 'a2a' }) });
+    const chosen = byId(view.container, 'leave-cycle-chosen');
+    expect(chosen.textContent).toContain(en.admin.leave.subStep.yearTypeA2a);
+    expect(chosen.textContent).toContain(en.admin.leave.subStep.yearTypeA2aHelp);
+    expect(chosen.textContent).not.toMatch(/\ba2a\b/);
+  });
+});

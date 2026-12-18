@@ -195,11 +195,11 @@ describe('read-time resolution never throws on the other set’s stored data', (
     expect(resolved.taken).toEqual({ description: 'Days used.' });
   });
 
-  it('visibility resolves per type with the same missing-⇒-visible default', () => {
+  it('visibility resolves per type, every column visible (bcf3c0ce: a stored false is ignored)', () => {
     const rl = resolveEssViewForCode('REPLACEMENT', { approvalDate: false });
     expect(Object.keys(rl).sort()).toEqual([...REPLACEMENT_COLUMN_KEYS].sort());
-    expect(rl.approvalDate).toBe(false);
-    expect(rl.requestDate).toBe(true); // missing ⇒ visible
+    expect(rl.approvalDate).toBe(true);
+    expect(rl.requestDate).toBe(true);
     const annual = resolveEssViewForCode('ANNUAL', null);
     expect(Object.keys(annual).sort()).toEqual([...ESS_VIEW_COMPONENT_KEYS].sort());
     for (const k of ESS_VIEW_COMPONENT_KEYS) expect(annual[k]).toBe(true);

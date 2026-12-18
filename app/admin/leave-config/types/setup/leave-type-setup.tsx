@@ -23,7 +23,7 @@ import { getTranslations } from 'next-intl/server';
 import type { SessionContext } from '@/db/client';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { formatDays } from '@/lib/day-format';
-import { STATUTORY_APPLY_SEEDED_CODES, isStatutoryApplyLeaveType } from '@/lib/leave-statutory';
+import { STATUTORY_APPLY_SEEDED_CODES } from '@/lib/leave-statutory';
 import { LEAVE_TYPE_SETUP_STEPS, leaveTypeSetupHref, leaveTypeSetupStep, type LeaveTypeSetupStep } from '@/lib/leave-type-setup';
 import { Card, ErrorBanner, Field, PageHeader, SectionHeader, btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
@@ -156,12 +156,10 @@ async function BasicStep({ type }: { type: LeaveTypeSetupBasics }) {
             eventDaysPerEvent: type.eventDaysPerEvent,
             eventMaxEvents: type.eventMaxEvents,
             eventMaxTotalDays: type.eventMaxTotalDays,
-            employeeCanApply: type.employeeCanApply,
             sendToPayroll: type.sendToPayroll,
           }}
           codeLocked={codeLocked}
           eventCycleRefused={eventCycleRefusedFor(type)}
-          employeeCanApplyLocked={isStatutoryApplyLeaveType({ role: type.role, code: type.code })}
           nextHref={leaveTypeSetupHref(type.id, 'tables')}
         />
       </div>

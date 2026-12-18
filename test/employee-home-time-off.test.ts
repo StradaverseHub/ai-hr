@@ -106,12 +106,13 @@ describe('Home Time Off consumes canonical own leave facts',()=>{
   for(const field of ['reason','medical','basicSalary','gross','personId'])expect(JSON.stringify(result)).not.toContain(field);
   expect(JSON.stringify(result)).not.toContain(other.employmentId);
  });
- it('keeps hidden figures null rather than exposing a balance or fabricating zero',async()=>{
+ it('bcf3c0ce — a view setting stored before the change no longer hides figures, and Today agrees with My Leave',async()=>{
   const own=await worker(),typeId=await type(own.employmentId,{essViewConfig:{available:false,pendingApproval:false}});
   const result=await readEmployeeHomeTimeOff(own.ctx,own.employmentId,'en');
-  expect(result.balances.find(row=>row.id===typeId)).toMatchObject({available:null,pending:null});
+  const row=result.balances.find(r=>r.id===typeId);
+  expect(row).toBeTruthy();expect(typeof row!.available).toBe('number');expect(typeof row!.pending).toBe('number');
   const canonical=await myLeaveDashboard(own.ctx,own.employmentId,{today:today(),locale:'en'});
-  expect(canonical.cards.find(row=>row.leaveTypeId===typeId)?.canApplyFor).toBeNull();
+  expect(canonical.cards.find(r=>r.leaveTypeId===typeId)).toBeTruthy();
   expect(result.nextApproved).toBeNull();
  });
  it('uses only approved per-date truth and advances after a real cancellation',async()=>{

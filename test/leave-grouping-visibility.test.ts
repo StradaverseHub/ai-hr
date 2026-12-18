@@ -1,19 +1,15 @@
 /**
- * Leave grouping visibility (feedback b653ac1b).
+ * Leave grouping visibility (feedback b653ac1b), REDUCED TO THE BUILT-IN DEFAULT by bcf3c0ce.
  *
- * HR-configurable placement of each leave type on the employee self-service Leave tab — Primary card /
- * Secondary group / Hidden. Covers the reporter's expected_function point by point:
- *   - migration 0191: ess_placement column exists + round-trips, DB CHECK rejects a non-primary/secondary
- *     value (hidden is never stored — it maps onto the shared visibility switch).
- *   - lib/leave-groups.resolvePlacement precedence: visible_to_employee=false ⇒ hidden; explicit column
- *     overrides; null ⇒ code-keyed default (primary / secondary / hidden set).
- *   - updateLeaveType maps the 3-way choice: 'hidden' ⇒ visible_to_employee=false + column cleared (ONE
- *     hidden mechanism, no second column); 'primary'/'secondary' ⇒ column set + flag true (un-hidden);
- *     null ⇒ both cleared. Emits a leave-type.updated event (substrate).
- *   - leaveBalances threads the resolved placement onto every row; a hidden-via-flag type is dropped from
- *     the ESS list (7b11f1c1 gate), a default-hidden-by-code type still surfaces but carries placement
- *     'hidden' for the renderer.
- *   - back-compat: an unconfigured (null) type keeps today's exact visibility and resolves to its default.
+ * The owner-approved plan removed Employee Tab Placement and Employee Visibility from the leave type screen:
+ *   - lib/leave-groups.resolvePlacement is the role map then the code map, nothing else: a stored
+ *     ess_placement or visible_to_employee=false no longer changes the answer, and no code defaults to hidden
+ *     (the old default-hidden codes sit in their Secondary group).
+ *   - updateLeaveType has no writer for either column: a stale caller that still passes the retired keys
+ *     changes nothing, and an ordinary save leaves the stored values exactly as they were (kept, so the change
+ *     can be reversed).
+ *   - leaveBalances threads the built-in placement onto every row and drops nothing for a stored "hidden".
+ *   - migration 0191's column and its CHECK are untouched (the data is kept).
  */
 import { and, eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -21,14 +17,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { updateLeaveType } from '../core/admin';
-import { leaveBalances, listLeaveTypes } from '../core/read';
-import {
-  defaultPlacementForCode,
-  defaultPlacementForRole,
-  resolvePlacement,
-  isDefaultHiddenCode,
-  PRIMARY_ROLES,
-} from '../lib/leave-groups';
+import { leaveBalances } from '../core/read';
+import * as leaveGroups from '../lib/leave-groups';
+import { defaultPlacementForCode, defaultPlacementForRole, resolvePlacement, PRIMARY_ROLES } from '../lib/leave-groups';
 import { LEAVE_TYPE_ROLES } from '../core/leave';
 import { adminCtx, closeAll, latestEventPayload, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
@@ -103,76 +94,52 @@ beforeEach(async () => {
 });
 
 // ── lib/leave-groups: pure resolution (no DB) ──────────────────────────────────────────────────────
-describe('resolvePlacement precedence + code-keyed defaults', () => {
-  it('code-keyed defaults: primary codes, hidden set, else secondary', () => {
-    expect(defaultPlacementForCode('ANNUAL')).toBe('primary');
-    expect(defaultPlacementForCode('SICK')).toBe('primary');
-    expect(defaultPlacementForCode('HOSPITALIZATION')).toBe('primary');
-    expect(defaultPlacementForCode('EMERGENCY')).toBe('primary');
-    expect(defaultPlacementForCode('REPLACEMENT')).toBe('primary');
+describe('resolvePlacement — the built-in default only (bcf3c0ce)', () => {
+  it('code-keyed defaults: primary codes, else secondary — no code defaults to hidden any more', () => {
+    for (const code of ['ANNUAL', 'SICK', 'HOSPITALIZATION', 'EMERGENCY', 'REPLACEMENT']) {
+      expect(defaultPlacementForCode(code)).toBe('primary');
+      expect(resolvePlacement(code)).toBe('primary');
+    }
     expect(defaultPlacementForCode('MARRIAGE')).toBe('secondary');
     expect(defaultPlacementForCode('SOME_CUSTOM')).toBe('secondary');
-    // default-hidden set (exact + prefix families)
-    expect(defaultPlacementForCode('UNRECORDED')).toBe('hidden');
-    expect(defaultPlacementForCode('UNPAID_MEDICAL')).toBe('hidden');
-    expect(defaultPlacementForCode('PROLONGED_ILLNESS_TIER1')).toBe('hidden');
-    expect(defaultPlacementForCode('SUSPENSION_PENDING')).toBe('hidden');
-    expect(isDefaultHiddenCode('SUSPENSION_X')).toBe(true);
-    expect(isDefaultHiddenCode('ANNUAL')).toBe(false);
+    expect(defaultPlacementForCode(null)).toBe('secondary');
+    // The four sensitive codes the old default hid now sit in their group like any other type.
+    for (const code of ['UNRECORDED', 'UNPAID_MEDICAL', 'PROLONGED_ILLNESS_TIER1', 'SUSPENSION_PENDING']) {
+      expect(defaultPlacementForCode(code), code).toBe('secondary');
+      expect(resolvePlacement(code), code).toBe('secondary');
+    }
+    expect('isDefaultHiddenCode' in leaveGroups, 'the default-hidden list is gone').toBe(false);
+    expect('DEFAULT_HIDDEN_CODES' in leaveGroups).toBe(false);
   });
 
-  it('visible_to_employee=false always wins ⇒ hidden (single hidden mechanism)', () => {
-    expect(resolvePlacement('ANNUAL', 'primary', false)).toBe('hidden');
-    expect(resolvePlacement('MARRIAGE', null, false)).toBe('hidden');
-  });
-
-  it('explicit column overrides the default; null falls back to default', () => {
-    expect(resolvePlacement('MARRIAGE', 'primary', null)).toBe('primary'); // group code lifted to a card
-    expect(resolvePlacement('ANNUAL', 'secondary', null)).toBe('secondary'); // card code tucked into a group
-    expect(resolvePlacement('ANNUAL', null, null)).toBe('primary'); // null ⇒ default
-    expect(resolvePlacement('UNRECORDED', null, null)).toBe('hidden'); // null ⇒ default-hidden
+  it('takes no stored placement or visibility flag: HR has no override to pass', () => {
+    // Two parameters, code and role. A caller cannot hand it ess_placement / visible_to_employee.
+    expect(resolvePlacement.length).toBe(2);
+    expect(resolvePlacement('MARRIAGE', null)).toBe('secondary');
   });
 });
 
 // ── 5ff7daff: the DEFAULT is role-aware, because PRIMARY_CODES holds the codes the SEED writes ──────
-//
-// This tenant's catalogue was not seeded: its replacement type is coded `RL` and its emergency type `EL`,
-// neither of which is in PRIMARY_CODES. A tenant that had classified those rows (leave_type.role) but never
-// opened the placement control therefore had them resolve 'secondary' — off the Primary cards and into an
-// "Other" group. Role now answers first; it is still only a DEFAULT.
 describe('resolvePlacement — role-keyed defaults (5ff7daff)', () => {
   it('a role-marked type defaults to Primary whatever the tenant coded it', () => {
     expect(defaultPlacementForRole('replacement')).toBe('primary');
     expect(defaultPlacementForRole('emergency')).toBe('primary');
-    expect(resolvePlacement('RL', null, null, 'replacement')).toBe('primary');
-    expect(resolvePlacement('EL', null, null, 'emergency')).toBe('primary');
-    // …and case/whitespace in the stored marker does not change the answer.
-    expect(resolvePlacement('RL', null, null, ' Replacement ')).toBe('primary');
+    expect(resolvePlacement('RL', 'replacement')).toBe('primary');
+    expect(resolvePlacement('EL', 'emergency')).toBe('primary');
+    expect(resolvePlacement('RL', ' Replacement ')).toBe('primary');
   });
 
-  it('an unclassified or non-primary role falls THROUGH to the code map (unchanged behaviour)', () => {
-    // null/blank role ⇒ exactly the pre-5ff7daff answer for every existing tenant.
+  it('an unclassified or non-primary role falls THROUGH to the code map', () => {
     expect(defaultPlacementForRole(null)).toBeNull();
     expect(defaultPlacementForRole('')).toBeNull();
-    expect(resolvePlacement('RL', null, null, null)).toBe('secondary'); // RL is not in PRIMARY_CODES
-    expect(resolvePlacement('RL', null, null)).toBe('secondary'); // 3-arg call site: identical
-    expect(resolvePlacement('ANNUAL', null, null, null)).toBe('primary'); // code map still decides
-    // a role deliberately NOT promoted: the code map answers, so nothing moves on tenants that never asked.
+    expect(resolvePlacement('RL', null)).toBe('secondary');
+    expect(resolvePlacement('RL')).toBe('secondary');
+    expect(resolvePlacement('ANNUAL', null)).toBe('primary');
     expect(defaultPlacementForRole('annual')).toBeNull();
-    expect(resolvePlacement('AL', null, null, 'annual')).toBe('secondary');
-  });
-
-  it('role is only a DEFAULT — HR’s explicit choice and the hidden switch still win', () => {
-    // HR tucked the replacement card into a group: their choice stands.
-    expect(resolvePlacement('RL', 'secondary', null, 'replacement')).toBe('secondary');
-    // HR hid the type via the single visibility switch: it stays hidden (this is how EL sits today).
-    expect(resolvePlacement('EL', null, false, 'emergency')).toBe('hidden');
-    expect(resolvePlacement('RL', 'primary', false, 'replacement')).toBe('hidden');
+    expect(resolvePlacement('AL', 'annual')).toBe('secondary');
   });
 
   it('PRIMARY_ROLES cannot drift from the closed role set (mirror pin)', () => {
-    // lib/leave-groups.ts spells the role strings as literals because it is imported by a client component
-    // and core/leave.ts drags in postgres. Same remedy as db/schema.ts's LeaveTypeRoleValue: pin the mirror.
     for (const r of PRIMARY_ROLES) expect(LEAVE_TYPE_ROLES as readonly string[]).toContain(r);
   });
 });
@@ -193,150 +160,78 @@ describe('migration 0191 — ess_placement column', () => {
   });
 });
 
-// ── updateLeaveType: the 3-way HR choice maps onto column + shared flag ──────────────────────────────
-describe('updateLeaveType — placement choice', () => {
+// ── updateLeaveType: no writer for the retired columns (bcf3c0ce) ───────────────────────────────────────
+describe('updateLeaveType — placement and visibility are no longer written', () => {
   async function readRow(id: string) {
     const [row] = await owner.db
-      .select({ p: schema.leaveType.essPlacement, v: schema.leaveType.visibleToEmployee })
+      .select({ p: schema.leaveType.essPlacement, v: schema.leaveType.visibleToEmployee, a: schema.leaveType.employeeCanApply })
       .from(schema.leaveType)
       .where(eq(schema.leaveType.id, id));
     return row;
   }
 
-  it("'hidden' sets visible_to_employee=false and leaves the column clear", async () => {
+  it('a stale caller passing the retired keys changes neither column, and the audit records none of them', async () => {
     const id = await leaveType(uniqCode(), { essPlacement: 'primary', visibleToEmployee: true });
-    await updateLeaveType(adminCtx(b), { id, name: 'X', essPlacement: 'hidden' });
-    const row = await readRow(id);
-    expect(row?.v).toBe(false);
-    expect(row?.p).toBeNull();
+    const stale = { id, name: 'X', essPlacement: 'hidden', visibleToEmployee: false, employeeCanApply: false };
+    await updateLeaveType(adminCtx(b), stale as unknown as Parameters<typeof updateLeaveType>[1]);
+    expect(await readRow(id)).toEqual({ p: 'primary', v: true, a: null });
+    const payload = (await latestEventPayload(b.tenantId, id, 'leave-type.updated')) as
+      | { before?: Record<string, unknown>; after?: Record<string, unknown> }
+      | null;
+    for (const key of ['essPlacement', 'visibleToEmployee', 'employeeCanApply']) {
+      expect(payload?.after ?? {}, key).not.toHaveProperty(key);
+    }
   });
 
-  const visibilityCollisions: {
-    placement: 'hidden' | 'primary' | null;
-    postedVisibility: boolean;
-    expected: { p: 'primary' | null; v: boolean | null };
-  }[] = [
-    { placement: 'hidden', postedVisibility: true, expected: { p: null, v: false } },
-    { placement: 'primary', postedVisibility: false, expected: { p: 'primary', v: true } },
-    { placement: null, postedVisibility: true, expected: { p: null, v: null } },
-  ];
-  it.each(visibilityCollisions)('placement $placement wins over an explicitly conflicting visibility flag', async ({ placement, postedVisibility, expected }) => {
-    const id = await leaveType(uniqCode(), { essPlacement: 'secondary', visibleToEmployee: true });
-    await updateLeaveType(adminCtx(b), { id, name: 'X', visibleToEmployee: postedVisibility, essPlacement: placement });
-    expect(await readRow(id)).toEqual(expected);
-    expect(await latestEventPayload(b.tenantId, id, 'leave-type.updated')).toMatchObject({
-      after: { essPlacement: expected.p, visibleToEmployee: expected.v },
-    });
-  });
-
-  it("'primary'/'secondary' store the column AND un-hide (flag true)", async () => {
-    const id = await leaveType(uniqCode(), { visibleToEmployee: false });
-    await updateLeaveType(adminCtx(b), { id, name: 'X', essPlacement: 'secondary' });
-    const row = await readRow(id);
-    expect(row?.p).toBe('secondary');
-    expect(row?.v).toBe(true);
-  });
-
-  it('null clears the override (column null + flag null ⇒ code default)', async () => {
-    const id = await leaveType(uniqCode(), { essPlacement: 'primary', visibleToEmployee: false });
-    await updateLeaveType(adminCtx(b), { id, name: 'X', essPlacement: null });
-    const row = await readRow(id);
-    expect(row?.p).toBeNull();
-    expect(row?.v).toBeNull();
-  });
-
-  it('emits a leave-type.updated domain event on a placement change (substrate)', async () => {
-    const id = await leaveType(uniqCode());
-    await updateLeaveType(adminCtx(b), { id, name: 'X', essPlacement: 'primary' });
-    const payload = await latestEventPayload(b.tenantId, id, 'leave-type.updated');
-    expect(payload).toBeTruthy();
-    expect((payload as { after?: { essPlacement?: string } }).after?.essPlacement).toBe('primary');
-  });
-
-  it('an unrelated save (no placement marker) never touches ess_placement or the flag (tri-state)', async () => {
-    const id = await leaveType(uniqCode(), { essPlacement: 'secondary' });
+  it('an ordinary save keeps the stored values exactly as they were (kept so the change can be reversed)', async () => {
+    const id = await leaveType(uniqCode(), { essPlacement: 'secondary', visibleToEmployee: false });
     await updateLeaveType(adminCtx(b), { id, name: 'Renamed' });
-    const row = await readRow(id);
-    expect(row?.p).toBe('secondary');
-    expect(row?.v).toBeNull();
+    expect(await readRow(id)).toEqual({ p: 'secondary', v: false, a: null });
   });
 });
 
-// ── leaveBalances: resolved placement threaded onto rows ──────────────────────────────────────────────
-describe('leaveBalances — resolved placement', () => {
-  it('partitions primary / secondary / default-hidden and drops a hidden-via-flag type', async () => {
+// ── leaveBalances: the built-in placement, and no hidden state ────────────────────────────────────────
+describe('leaveBalances — built-in placement (bcf3c0ce)', () => {
+  it('ignores a stored placement, lists a type stored as hidden, and tags the old default-hidden codes secondary', async () => {
     const { employmentId } = await hire();
-    const primaryId = await leaveType('ANNUAL'); // default primary
-    const secondaryId = await leaveType('MARRIAGE'); // default secondary
-    const overrideId = await leaveType(uniqCode(), { essPlacement: 'primary' }); // custom code, explicit primary
-    const defaultHiddenId = await leaveType('UNRECORDED'); // default hidden (flag null ⇒ still listed)
-    const flagHiddenId = await leaveType(uniqCode(), { visibleToEmployee: false }); // hidden via shared switch
+    const primaryId = await leaveType('ANNUAL');
+    const secondaryId = await leaveType('MARRIAGE');
+    const storedPrimaryId = await leaveType(uniqCode(), { essPlacement: 'primary' }); // HR's old override: ignored
+    const oldDefaultHiddenId = await leaveType('UNRECORDED');
+    const storedHiddenId = await leaveType(uniqCode(), { visibleToEmployee: false }); // HR's old Hidden: ignored
 
     const rows = await leaveBalances(adminCtx(b), employmentId);
     const byId = new Map(rows.map((r) => [r.leaveTypeId, r]));
 
     expect(byId.get(primaryId)?.placement).toBe('primary');
     expect(byId.get(secondaryId)?.placement).toBe('secondary');
-    expect(byId.get(overrideId)?.placement).toBe('primary');
-    // default-hidden-by-code: still surfaced by leaveBalances (flag is null) but tagged 'hidden' so the
-    // cards-and-groups renderer drops it.
-    expect(byId.get(defaultHiddenId)?.placement).toBe('hidden');
-    // hidden via the shared visibility switch: dropped entirely from the ESS list (7b11f1c1 gate).
-    expect(byId.has(flagHiddenId)).toBe(false);
+    expect(byId.get(storedPrimaryId)?.placement).toBe('secondary');
+    expect(byId.get(oldDefaultHiddenId)?.placement).toBe('secondary');
+    expect(byId.has(storedHiddenId), 'an eligible type stored as hidden now appears').toBe(true);
+    expect(byId.get(storedHiddenId)?.placement).toBe('secondary');
+    expect(rows.every((r) => r.placement !== 'hidden')).toBe(true);
   });
 
-  it('back-compat: an unconfigured type keeps its default placement and stays visible', async () => {
+  it('a role-marked replacement type coded RL is primary, even over a stored Secondary', async () => {
     const { employmentId } = await hire();
-    const id = await leaveType('SICK'); // null placement, null flag
+    const id = await leaveType('RL', { role: 'replacement', essPlacement: 'secondary' });
     const rows = await leaveBalances(adminCtx(b), employmentId);
     const row = rows.find((r) => r.leaveTypeId === id);
-    expect(row).toBeTruthy();
-    expect(row?.placement).toBe('primary'); // SICK is a primary code
-  });
-
-  // 5ff7daff — THE CONTRACT, not just the pure function. The reported symptom ("where is my replacement
-  // leave") is produced by leaveBalances, and app/leave/page.tsx picks the Replacement card with
-  // `b.placement === 'primary' && isReplacementLeaveType(b)`. A unit test of resolvePlacement alone would
-  // have stayed green while leaveBalances went on passing only the code — so the assertion is made HERE,
-  // on the row the screen actually reads.
-  it('a role-marked replacement type coded RL is returned as placement=primary', async () => {
-    const { employmentId } = await hire();
-    const id = await leaveType('RL', { role: 'replacement' }); // unseeded code, no explicit placement
-    const rows = await leaveBalances(adminCtx(b), employmentId);
-    const row = rows.find((r) => r.leaveTypeId === id);
-    expect(row).toBeTruthy();
     expect(row?.role).toBe('replacement');
     expect(row?.placement).toBe('primary');
   });
 
-  it('a role-marked emergency type coded EL is returned as placement=primary', async () => {
+  it('a role-marked emergency type coded EL stored as hidden is listed, as a primary card', async () => {
     const { employmentId } = await hire();
-    const id = await leaveType('EL', { role: 'emergency' });
+    const id = await leaveType('EL', { role: 'emergency', visibleToEmployee: false });
     const rows = await leaveBalances(adminCtx(b), employmentId);
     expect(rows.find((r) => r.leaveTypeId === id)?.placement).toBe('primary');
   });
 
-  it('an UNCLASSIFIED type coded RL still resolves to its code default (no behaviour change)', async () => {
+  it('an UNCLASSIFIED type coded RL resolves to its code default', async () => {
     const { employmentId } = await hire();
     const id = await leaveType('RL', { role: null });
     const rows = await leaveBalances(adminCtx(b), employmentId);
     expect(rows.find((r) => r.leaveTypeId === id)?.placement).toBe('secondary');
-  });
-
-  it("HR's explicit Secondary still beats the role default", async () => {
-    const { employmentId } = await hire();
-    const id = await leaveType('RL', { role: 'replacement', essPlacement: 'secondary' });
-    const rows = await leaveBalances(adminCtx(b), employmentId);
-    expect(rows.find((r) => r.leaveTypeId === id)?.placement).toBe('secondary');
-  });
-});
-
-// ── listLeaveTypes (admin) surfaces the stored column for the panel ──────────────────────────────────
-describe('listLeaveTypes — admin projection', () => {
-  it('projects ess_placement so the admin control round-trips', async () => {
-    const id = await leaveType(uniqCode(), { essPlacement: 'secondary' });
-    const types = await listLeaveTypes(adminCtx(b), { includeArchived: false });
-    const t = types.find((x) => x.id === id);
-    expect(t?.essPlacement).toBe('secondary');
   });
 });
