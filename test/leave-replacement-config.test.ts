@@ -96,7 +96,8 @@ describe('296fc027 · Replacement Leave configuration page', () => {
   it('retains Company rules in the approved Settings destination set and leaves one menu owner', () => {
     const node = leavePack.navNodes!.find(n => n.group === 'admin')!;
     expect(node.children.map(c => c.href)).toEqual([
-      '/admin/leave-config/adjustments', '/admin/leave-config/data-import',
+      // 67ecc50f — Leave Data Import left the HR group for the last Settings card.
+      '/admin/leave-config/adjustments',
       '/admin/leave-config/leave-credit', '/leave/employee-balances', '/admin/leave-config/settings',
     ]);
     // 50d9b809 — Shared Leave Groups is a Settings card directly after Entitlements.
@@ -107,6 +108,8 @@ describe('296fc027 · Replacement Leave configuration page', () => {
       '/admin/leave-config/special-setting',
       // 73772a36 — Leave Management, one more Settings entry after the existing eight.
       '/admin/leave-config/leave-management',
+      // 67ecc50f — Leave Data Import, the last Settings card.
+      '/admin/leave-config/data-import',
     ]);
     // The approved consolidation changes menu placement, keeping the existing guarded route.
     expect(REGISTERED_ROUTES.has('/admin/leave-config/company-rules')).toBe(true);

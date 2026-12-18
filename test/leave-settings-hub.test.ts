@@ -5,6 +5,7 @@ import { LEAVE_ADMIN_DESTINATIONS, LEAVE_SETTINGS_DESTINATIONS, LEAVE_SETTINGS_H
 import { SCREENS, canReach } from '../lib/permissions';
 import { isNavRowActive } from '../components/nav-flyout';
 import { LEAVE_CONFIG_MAP } from '../components/leave-config-map';
+import { navigationPlacement } from '../lib/navigation-workspaces';
 const root = path.resolve(__dirname, '..');
 const sidebar = leavePack.navNodes!.find(node => node.group === 'admin')!;
 // 50d9b809 — Shared Leave Groups joined the cards directly after Entitlements (it was a pop-up on that screen).
@@ -14,9 +15,11 @@ const expectedSettings = [
   '/admin/leave-config/company-rules', '/admin/leave-config/special-setting',
   // 73772a36 — Leave Management, one more entry AFTER the existing eight (which keep their order).
   '/admin/leave-config/leave-management',
+  // 67ecc50f — Leave Data Import left the HR group and is the LAST card, so every existing card keeps its place.
+  '/admin/leave-config/data-import',
 ];
 const expectedOperations = [
-  '/admin/leave-config/adjustments', '/admin/leave-config/data-import',
+  '/admin/leave-config/adjustments',
   '/admin/leave-config/leave-credit', '/leave/employee-balances',
 ];
 describe('Leave Settings retains every destination with exactly one menu owner', () => {
@@ -60,5 +63,36 @@ describe('Leave Settings retains every destination with exactly one menu owner',
     const map = fs.readFileSync(path.join(root, 'components/leave-config-map.tsx'), 'utf8');
     expect(map).toContain('href={LEAVE_SETTINGS_HREF}');
     expect(map).toContain("settings('back')");
+  });
+  it('67ecc50f — Leave Data Import is the last Settings card: same address, same access, back link, Settings lit on its sub-screens', () => {
+    const row = LEAVE_SETTINGS_DESTINATIONS.at(-1)!;
+    expect(row.href).toBe('/admin/leave-config/data-import');
+    expect(row.labelKey).toBe('leaveDataImport');
+    // The import screen and both sub-screens light Settings and nothing else; the HR group has no import row.
+    expect(row.ownedSubpaths).toEqual(['/admin/leave-config/history-import', '/admin/leave-config/bf-import']);
+    expect(sidebar.children.map(child => child.labelKey)).not.toContain('leaveDataImport');
+    const lit = (pathname: string) => sidebar.children.filter(child => isNavRowActive(pathname, '', child)).map(child => child.href);
+    for (const href of ['/admin/leave-config/data-import', '/admin/leave-config/history-import', '/admin/leave-config/bf-import',
+      '/admin/leave-config/data-import?type=bf']) {
+      const [pathname] = href.split('?');
+      expect(lit(pathname), href).toEqual([LEAVE_SETTINGS_HREF]);
+      // Placed under Leave › Configuration with the Settings row, not under the HR group.
+      expect(navigationPlacement(href), href).toEqual({ area: 'ops', module: 'leave', section: 'config' });
+    }
+    // Same access: the existing leaveConfig screen and requireAdmin guard; HR admins reach the card, others do not.
+    const screen = SCREENS.find(s => s.routes.includes(row.href))!;
+    expect(screen.screenKey).toBe('leaveConfig'); expect(screen.guard).toBe('requireAdmin');
+    expect(canReach('hr_admin', screen)).toBe(true);
+    for (const role of ['employee', 'manager', 'payroll_partner'] as const) expect(canReach(role, screen)).toBe(false);
+    // The import page renders the map for its group, which draws "Back to Leave Settings" for a Settings destination.
+    const page = fs.readFileSync(path.join(root, 'app/admin/leave-config/data-import/page.tsx'), 'utf8');
+    expect(page).toContain('<LeaveConfigMap current="leaveDataImport" />');
+    expect(LEAVE_SETTINGS_DESTINATIONS.some(destination => destination.labelKey === LEAVE_CONFIG_MAP.find(g => g.id === 'leaveDataImport')!.navKey)).toBe(true);
+    // The card title/description come from the screen's existing header keys, in every locale.
+    for (const locale of ['en','ms','ta','th','vi','zh']) {
+      const messages = JSON.parse(fs.readFileSync(path.join(root, `messages/${locale}.json`), 'utf8'));
+      expect(messages.nav.leaveDataImport, locale).toBeTruthy();
+      expect(messages.admin.leaveDataImport.pageDescription, locale).toBeTruthy();
+    }
   });
 });

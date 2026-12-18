@@ -167,7 +167,8 @@ describe('r279 §A — the row, the page, and the mount that moved', () => {
     // the entitlement rows rather than drifting anywhere further down.
     expect(LEAVE_SETTINGS_DESTINATIONS.map((c) => c.labelKey).slice(0, 3)).toEqual(['leaveEntitlements', 'leaveSharedGroups', 'leaveBalanceHealth']);
     expect(LEAVE_SETTINGS_DESTINATIONS[0].href).toBe(TYPES_HREF);
-    expect(NODE.children.map(c => c.labelKey)).toEqual(['leaveAdjustments','leaveDataImport','leaveCredit','employeeLeaveInquiry','leaveSettings']);
+    // 67ecc50f — Leave Data Import left the HR group for the last Leave > Settings card.
+    expect(NODE.children.map(c => c.labelKey)).toEqual(['leaveAdjustments','leaveCredit','employeeLeaveInquiry','leaveSettings']);
 
   });
 

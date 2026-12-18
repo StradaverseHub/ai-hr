@@ -616,15 +616,6 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.leaveDataImport",
-      "sourceOwner": "packs/leave/index.ts",
-      "sourceKey": "shell-slot:leaveDataImport",
-      "declaredHref": "/admin/leave-config/data-import",
-      "status": "uncovered",
-      "owner": "packs/leave/index.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
       "id": "shell.leaveCredit",
       "sourceOwner": "packs/leave/index.ts",
       "sourceKey": "shell-slot:leaveCredit",
