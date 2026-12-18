@@ -166,7 +166,7 @@ describe('fa3f4ccb · OUT OF SCOPE — the statutory protections that were NOT r
     expect(leaveSrc).toContain('assertEligible(');
   });
 
-  it('the updateLeaveType guard on lawful entitlements still stands — and now actually applies', () => {
+  it('bcf3c0ce — the can-apply guard left with the switch it guarded; the role-aware statutory test remains', () => {
     // REWRITTEN (r138, 65f466e2). This used to pin the literal source
     //   `(STATUTORY_APPLY_CODES as readonly string[]).includes(before.code)`.
     // The INTENT was "fa3f4ccb must not have REMOVED this protection", and that intent is intact — but
@@ -177,10 +177,11 @@ describe('fa3f4ccb · OUT OF SCOPE — the statutory protections that were NOT r
     //
     // So this is NOT a weakened guard: the protection is asserted to still exist, and additionally to be
     // reached through the role-aware test rather than the code-only one that could not fire.
-    expect(adminSrc).toMatch(/isStatutoryApplyType\(before\)/);
-    expect(adminSrc).toContain(
-      'is a statutory leave entitlement — employees must be able to apply for it.',
-    );
+    // bcf3c0ce (owner-approved) removed "Employees can apply": updateLeaveType no longer accepts or writes
+    // employee_can_apply, so there is nothing left for HR to switch off and the guard has no input to refuse.
+    // The right to apply now holds by construction (eligibility alone decides, see the case above).
+    expect(adminSrc).not.toMatch(/isStatutoryApplyType\(before\)/);
+    expect(adminSrc).not.toContain('employees must be able to apply for it.');
     // And the helper must keep consulting the seeded codes, so an UNCLASSIFIED tenant — one whose rows
     // migration 0387 could not match exactly — keeps precisely the protection it has today.
     expect(read('/core/leave.ts')).toMatch(

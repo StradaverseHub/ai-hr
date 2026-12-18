@@ -189,12 +189,13 @@ describe('1f6fd6d8 — every switch gates a row, every gated row has a switch', 
     for (const preserved of ['ytdEntitled', 'broughtForward', 'adjustment', 'taken', 'pendingApproval', 'forfeited', 'available']) {
       expect(ESS_VIEW_COMPONENT_KEYS as readonly string[]).toContain(preserved);
     }
-    expect(resolveEssView({ taken: false, ytdEntitled: false }).taken).toBe(false);
-    expect(resolveEssView({ taken: false, ytdEntitled: false }).ytdEntitled).toBe(false);
+    // bcf3c0ce: the stored selections are kept (reversible) but no longer read — every line resolves visible.
+    expect(resolveEssView({ taken: false, ytdEntitled: false }).taken).toBe(true);
+    expect(resolveEssView({ taken: false, ytdEntitled: false }).ytdEntitled).toBe(true);
     // …and a stored value under a RETIRED key is ignored rather than throwing or leaking through.
     const legacy = resolveEssView({ unplanned: false, entitlementCalcBreakdown: false, taken: false });
     expect((legacy as Record<string, unknown>).unplanned).toBeUndefined();
-    expect(legacy.taken).toBe(false);
+    expect(legacy.taken).toBe(true);
   });
 
   it('every ess-gated key the panel references is a REAL component key (no typo gates nothing)', () => {
