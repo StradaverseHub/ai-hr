@@ -435,6 +435,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Pure service-year date arithmetic for the Yearly Accrual earning method (board 2e1666ba Part 2) over dates its caller '
   +'already holds: it reads nothing by itself. Classified at the phase 0 main merge (16 December 2026).',
   names:['a2cFirstYearGrantApplies','completedServiceYearsBetween','joiningAnniversary']},
+ {reason:'Pure Earned to Date working (board a4c7243d stage 3): the operands and result of the accrual kernel earnedToDateFor, '
+  +'over values its caller already holds, for the Entitlement Calculation explanation. It reads nothing by itself, so a tool '
+  +'call has nothing to ask it. Classified by the a4c7243d stage 3 build (18 December 2026).',
+  names:['earnedByRuleAt','earnedDailyWorking','earnedPeriodWorking']},
  {reason:'Pure rule selection for leave entitlement rounding (board a76bbe93): it picks which of a resolved policy\'s two rounding '
   +'rules rounds a credited figure, over a policy its caller already holds. It reads nothing by itself, so a tool call has nothing '
   +'to ask it. Classified by the a76bbe93 build (16 December 2026).',names:['creditRoundingFor']},

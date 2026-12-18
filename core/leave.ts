@@ -10504,10 +10504,10 @@ export function earnedToDateFor(p: {
   }
 
   if (method === 'earned_daily') {
-    const accrualStart = earnedAccrualStart({ method, cycleStart, hiredOn, leaveCycle });
-    const leaveYearDays = leaveYearLength(cycleStart);
-    const elapsed = Math.max(0, daysInclusive(accrualStart, asOf));
-    return round2(Math.min((annualDays / leaveYearDays) * elapsed, annualDays));
+    // a4c7243d stage 3 — the working is read from `earnedDailyWorking`, which the explanation prints, so the
+    // sentence "20.00 ÷ 365 × 91 days" and this figure are the same three numbers.
+    const w = earnedDailyWorking({ cycleStart, hiredOn, leaveCycle, asOf });
+    return round2(Math.min((annualDays / w.yearDays) * w.serviceDays, annualDays));
   }
 
   // 2e1666ba Part 2 — earned_yearly: the year's entitlement for every full year of service completed inside
@@ -10519,17 +10519,87 @@ export function earnedToDateFor(p: {
     return round2(Math.min(annualDays * completed, annualDays));
   }
 
+  // a4c7243d stage 3 — the period count is read from `earnedPeriodWorking`, which the explanation prints.
+  const { totalPeriods, periods: elapsed } = earnedPeriodWorking({ method, accrualDay: p.accrualDay, cycleStart, hiredOn, leaveCycle, asOf });
+  return round2((annualDays / totalPeriods) * elapsed);
+}
+
+/**
+ * a4c7243d stage 3 — THE DAILY METHOD'S WORKING, the three numbers `earnedToDateFor`'s earned_daily branch
+ * multiplies: the leave year's actual length, and the days of service counted from `from` to `asOf`
+ * (inclusive). Lifted out of that branch, which now calls this, so the explanation on screen ("20.00 ÷ 365 ×
+ * 91 days = 4.99") can never print a different working from the figure the engine credits.
+ */
+export function earnedDailyWorking(p: {
+  cycleStart: string;
+  hiredOn: string;
+  leaveCycle: string | null | undefined;
+  asOf: string;
+}): { from: string; yearDays: number; serviceDays: number } {
+  const from = earnedAccrualStart({ method: 'earned_daily', cycleStart: p.cycleStart, hiredOn: p.hiredOn, leaveCycle: p.leaveCycle });
+  return { from, yearDays: leaveYearLength(p.cycleStart), serviceDays: Math.max(0, daysInclusive(from, p.asOf)) };
+}
+
+/**
+ * a4c7243d stage 3 — THE MONTHLY / QUARTERLY METHOD'S WORKING: how many periods the year divides into and how
+ * many have been earned by `asOf` (the current one only once its credit day has arrived). Lifted out of
+ * `earnedToDateFor`, which now calls this, for the same reason as `earnedDailyWorking`.
+ */
+export function earnedPeriodWorking(p: {
+  method: string | null | undefined;
+  accrualDay?: number | null;
+  cycleStart: string;
+  hiredOn: string;
+  leaveCycle: string | null | undefined;
+  asOf: string;
+}): { from: string; totalPeriods: number; periods: number; creditDay: number } {
+  const method = p.method ?? 'earned_monthly';
   const totalPeriods = method === 'earned_quarterly' ? 4 : 12;
-  const accrualStart = earnedAccrualStart({ method, cycleStart, hiredOn, leaveCycle });
-  let periods = accrualPeriods(accrualStart, asOf, method);
+  const from = earnedAccrualStart({ method, cycleStart: p.cycleStart, hiredOn: p.hiredOn, leaveCycle: p.leaveCycle });
+  let periods = accrualPeriods(from, p.asOf, method);
   // The accrual-day gate, monthly only. The CURRENT period counts only once its credit day has arrived;
   // before that, this month's slice has not been earned. Applied to the RAW period count and clamped
   // afterwards, so a configured day still withholds December's slice at the very end of a full cycle.
-  if (method === 'earned_monthly' && Number(asOf.slice(8, 10)) < effectiveAccrualDay(asOf, p.accrualDay)) {
+  const creditDay = effectiveAccrualDay(p.asOf, p.accrualDay);
+  if (method === 'earned_monthly' && Number(p.asOf.slice(8, 10)) < creditDay) {
     periods -= 1;
   }
-  const elapsed = Math.max(0, Math.min(totalPeriods, periods));
-  return round2((annualDays / totalPeriods) * elapsed);
+  return { from, totalPeriods, periods: Math.max(0, Math.min(totalPeriods, periods)), creditDay };
+}
+
+/** The inputs `earnedToDateFor` takes, named once for the explanation helpers below. */
+export type EarnedToDateInput = Parameters<typeof earnedToDateFor>[0];
+
+/**
+ * a4c7243d stage 3 — EARNED BY THE RULE ON `asOf`, AND THE NEXT DATE THAT FIGURE GROWS.
+ *
+ * `raw` is the kernel's figure before rounding (what the working prints); `figure` is exactly the accrual engine's own per-period number before its Maximum Balance room cap: the
+ * kernel (`earnedToDateFor`) through the leave type's Earned to Date rounding (`applyRounding`), in the order
+ * `accrueEarnedLeave` applies them. `nextChangeOn` is found by ASKING THE SAME KERNEL day by day up to the
+ * cycle's last day (at most 366 pure calls, no read), never by restating any method's calendar, so a credit day,
+ * a quarter, an anniversary or the year-end are all answered by the one rule. null ⇒ the figure does not grow
+ * again this leave year.
+ */
+export function earnedByRuleAt(
+  p: EarnedToDateInput,
+  rounding: { method: string | null | undefined; threshold?: string | number | null; bands?: unknown },
+): { raw: number; figure: number; nextChangeOn: string | null } {
+  // The input re-dated, then the kernel: `earnedToDateFor` keeps exactly its two engine call sites
+  // (test/leave-earning-method-simplified.test.ts counts them).
+  const at = (asOf: string) => {
+    const dated: EarnedToDateInput = { ...p, asOf };
+    return applyRounding(earnedToDateFor(dated), rounding.method, rounding.threshold, rounding.bands);
+  };
+  const raw = earnedToDateFor(p);
+  const figure = at(p.asOf);
+  const end = leaveCycleEnd(p.cycleStart);
+  const [y, m, d] = p.asOf.split('-').map(Number);
+  for (let i = 1; i <= 366; i += 1) {
+    const day = new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10);
+    if (day > end) break;
+    if (at(day) > figure) return { raw, figure, nextChangeOn: day };
+  }
+  return { raw, figure, nextChangeOn: null };
 }
 
 /** Leave Year Type override (feedback e1a51aea, extended by f3a64d90 → adcdf215): the LIVE per-type override

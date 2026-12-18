@@ -224,3 +224,57 @@ describe('e69ea031 Leave Entitlement Details', () => {
     expect(screen.getAllByTestId('leave-entitlement-overview-row')).toHaveLength(2);
   });
 });
+
+/**
+ * a4c7243d stage 3 — Earned to Date explains itself in the drawer's Entitlement Calculation section, from the
+ * breakdown read's `derivation.earned.byRule` node (the accrual kernel's own operands and result). Literal values.
+ */
+describe('a4c7243d stage 3 · Earned to Date explained by its earning method', () => {
+  const withRule = (method: string, byRule: Record<string, unknown> | null, ytd = 3.33) =>
+    open(row({ ytdEntitled: ytd, breakdown: { ...breakdown, derivation: { ...derivation, earned: { ...derivation.earned, method, byRule } } } as never }));
+  const node = { asOf: '2026-06-30', annualDays: 20, raw: 4.99, figure: 4.99, nextChangeOn: '2026-07-01', maxBalanceDays: null,
+    daily: { from: '2026-04-01', yearDays: 365, serviceDays: 91 }, periods: null };
+
+  it('daily: prints "20.00 ÷ 365 × 91 days = 4.99", then earned by rule beside credited and the next credit', async () => {
+    await show(withRule('earned_daily', node));
+    const block = within(section('calculation')).getByTestId('leave-details-earned-rule');
+    expect(block.getAttribute('data-working')).toBe('daily');
+    expect(screen.getByTestId('leave-details-earned-working').textContent).toBe('20.00 ÷ 365 × 91 days = 4.99');
+    expect(block.textContent).toContain('counted from 2026-04-01');
+    const line = screen.getByTestId('leave-details-earned-vs-credited');
+    expect(line.textContent).toBe('Earned by 2026-06-30: 4.99 · Credited so far: 3.33 · next credit on 2026-07-01');
+    expect(line.getAttribute('data-differs')).toBe('true');
+    expect(screen.queryByTestId('leave-details-earned-rounded')).toBeNull();
+  });
+
+  it('monthly gives its own rule, never the daily formula', async () => {
+    await show(withRule('earned_monthly', { ...node, raw: 8.33, figure: 8.33, nextChangeOn: '2026-06-15', daily: null,
+      periods: { from: '2026-01-01', total: 12, earned: 5, creditDay: 15 } }, 8.33));
+    expect(screen.getByTestId('leave-details-earned-working').textContent).toBe('20.00 ÷ 12 × 5 months = 8.33');
+    expect(screen.getByTestId('leave-details-earned-rule').textContent).toContain('day 15');
+    expect(screen.getByTestId('leave-details-earned-rule').textContent).not.toContain('÷ 365');
+    expect(screen.getByTestId('leave-details-earned-vs-credited').getAttribute('data-differs')).toBe('false');
+  });
+
+  it('year-end names the leave year’s last day; a full year says no further credit', async () => {
+    await show(withRule('earned_yearly_end', { ...node, raw: 0, figure: 0, nextChangeOn: '2026-12-31', daily: null }, 0));
+    expect(screen.getByTestId('leave-details-earned-working').textContent).toBe('The year’s 20.00 days are earned on the last day of the leave year (2026-12-31): 0.00');
+    cleanup();
+    await show(withRule('earned_daily', { ...node, raw: 20, figure: 20, nextChangeOn: null }, 20));
+    expect(screen.getByTestId('leave-details-earned-vs-credited').textContent).toContain('no further credit this leave year');
+  });
+
+  it('a rounded rule says so; a Maximum Balance that holds the credit below the rule says so', async () => {
+    await show(withRule('earned_daily', { ...node, figure: 5, maxBalanceDays: 4 }, 4));
+    expect(screen.getByTestId('leave-details-earned-rounded').textContent).toBe('Rounded by the leave type’s rule to 5.00.');
+    expect(screen.getByTestId('leave-details-earned-cap').textContent).toContain('4.00');
+  });
+
+  it('up front, and no node: no explanation block', async () => {
+    await show(withRule('up_front', null));
+    expect(screen.queryByTestId('leave-details-earned-rule')).toBeNull();
+    cleanup();
+    await show(withRule('earned_daily', null));
+    expect(screen.queryByTestId('leave-details-earned-rule')).toBeNull();
+  });
+});
