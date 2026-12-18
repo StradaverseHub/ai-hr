@@ -103,7 +103,7 @@ export async function EntitlementDetails({
   // ── B. a4c7243d stage 3: Earned to Date in its own method's words, and earned-by-rule beside credited ──
   // The kernel's own operands and result (derivation.earned.byRule); nothing is worked out here. A pooled
   // borrower earns nothing of its own, so it has nothing to explain.
-  const earnedExplain = borrower ? null : earnedToDateExplanation(dv?.earned.method ?? null, dv?.earned.byRule, row.ytdEntitled);
+  const earnedExplain = borrower || row.ytdEntitled == null ? null : earnedToDateExplanation(dv?.earned.method ?? null, dv?.earned.byRule, row.ytdEntitled);
   const earnedBlock = earnedExplain && (() => {
     const w = earnedExplain.working;
     const n = formatDays;
