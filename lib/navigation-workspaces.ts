@@ -42,7 +42,8 @@ const system = new Set(['/admin/holidays','/admin/system-settings/approval-deleg
 // 82748f92: '/admin/settings/people' is the People › Settings card page; the six sections keep their placement.
 const peopleConfig = new Set(['/admin/settings/people','/admin/settings/system-labels','/admin/organization','/admin/settings/employee-id','/admin/settings/hiring-defaults',
   '/admin/settings/movement','/admin/settings/profile-requests','/admin/settings/people-general']);
-const leaveHr = new Set(['/admin/leave-config/adjustments','/admin/leave-config/data-import',
+// 67ecc50f: '/admin/leave-config/data-import' left leaveHr; it is a Leave > Settings card, placed under Configuration.
+const leaveHr = new Set(['/admin/leave-config/adjustments',
   '/admin/leave-config/generate','/admin/leave-config/earned-accrual','/admin/leave-config/balance-health',
   '/admin/leave-config/leave-credit','/leave/employee-balances']);
 const PERFORMANCE_CYCLE_PATH = /^\/performance\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/|$)/i;

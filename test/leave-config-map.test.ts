@@ -173,12 +173,7 @@ describe('a6fe37fc — the leave configuration map', () => {
       'sharedGroups',
       'balanceHealth',
       'adjustments',
-      // 3f15ffdb (r362) — UPDATED, NOT LOOSENED: `leaveHistoryImport` sits immediately after
-      // `adjustments`, because its ROW does. It is a group of ONE rather than a third tab of the
-      // `adjustments` group, and that is the item rather than a detail: a tab there would inherit that
-      // row's heading and its "change an employee's balance" description, which is the one thing an
-      // importer that writes leave_request rows and no ledger row must never be read as doing.
-      'leaveDataImport',
+      // 3f15ffdb (r362) / r378 — `leaveDataImport` stood here, directly after `adjustments`; 67ecc50f moved it LAST.
       // db55d08a (r369) — UPDATED, NOT LOOSENED: `leaveBfImport` sits immediately after
       // `leaveHistoryImport`, because its ROW does. It is a group of ONE rather than a tab of either
       // importer beside it, and that is the item rather than a detail: a tab of the row above would inherit
@@ -198,8 +193,11 @@ describe('a6fe37fc — the leave configuration map', () => {
       // Config page), so the two orders still agree — the agreement below is over the rows whose
       // destinations live under the module, and this is the last of those.
       'specialSetting',
-      // 73772a36 — Leave Management LAST, because its row (a Leave > Settings card) is last.
+      // 73772a36 — Leave Management, because its row (a Leave > Settings card) follows Special Setting.
       'leaveManagement',
+      // 67ecc50f — UPDATED, NOT LOOSENED: `leaveDataImport` is LAST, because its row is now the last Leave >
+      // Settings card. Still a group of ONE (asserted below), so no tab row is drawn for it.
+      'leaveDataImport',
     ]);
     const byGroup = Object.fromEntries(LEAVE_CONFIG_MAP.map((g) => [g.id, g.items.map((i) => i.id)]));
     // The two rows with tabs, exactly as the approved pictures draw them; the other three own one screen.

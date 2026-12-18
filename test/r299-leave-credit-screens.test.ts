@@ -65,8 +65,10 @@ describe('Leave Config › Leave Credit — the row, the tabs, the registry', ()
     // rather than off on its own" — is untouched: it is still a member of that family, still in that order,
     // and still below Leave Adjustments. Adjacency was never its property; membership in order was.
     // r378 consolidates the import family into one row, retaining Leave Credit's order and gate.
-    expect(family).toEqual(['leaveAdjustments', 'leaveDataImport', 'leaveCredit']);
-    expect(labels).toEqual(['leaveAdjustments', 'leaveDataImport', 'leaveCredit', 'employeeLeaveInquiry', 'leaveSettings']);
+    // 67ecc50f — UPDATED, NOT LOOSENED: Leave Data Import left the family for the last Leave > Settings card;
+    // Leave Credit is still directly after Leave Adjustments, in the same family, in the same order.
+    expect(family).toEqual(['leaveAdjustments', 'leaveCredit']);
+    expect(labels).toEqual(['leaveAdjustments', 'leaveCredit', 'employeeLeaveInquiry', 'leaveSettings']);
     expect(LEAVE_SETTINGS_DESTINATIONS.find(row=>row.labelKey==='leaveGenerate')?.href).toBe('/admin/leave-config/generate');
     const row = node.children.find((c) => c.labelKey === 'leaveCredit')!;
     expect(row.href).toBe('/admin/leave-config/leave-credit');
