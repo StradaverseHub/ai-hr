@@ -8,11 +8,12 @@ import zh from '../messages/zh.json';
 import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi from '../messages/vi.json';
-import { createTranslator } from 'next-intl';
+import { createTranslator, type AbstractIntlMessages } from 'next-intl';
 afterEach(cleanup);
 describe('resolved Attendance route presentation', () => {
     it.each([['en', en], ['ms', ms], ['zh', zh], ['ta', ta], ['th', th], ['vi', vi]] as const)('renders resolved people and explicit HR alternatives in %s', (locale, messages) => {
-        const t = createTranslator({ locale, messages, namespace: 'attendanceWorkflow' });
+        // The six catalogues as one union exceed the compiler's instantiation depth (TS2589); the keys are checked at run time.
+        const t = createTranslator({ locale, messages: messages as AbstractIntlMessages, namespace: 'attendanceWorkflow' });
         render(<AttendanceResolvedRoutePreview stages={[
             { name: 'Level 1', approvers: [{ kind: 'direct_manager', employmentId: 'frozen-manager', name: 'Fictional supervisor' }, { kind: 'hr_admin', employmentId: null, name: 'HR administrators' }] },
             { name: 'Level 2', approvers: [{ kind: 'direct_manager', employmentId: 'frozen-superior', name: 'Fictional superior' }] },

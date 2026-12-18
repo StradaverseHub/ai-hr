@@ -53,7 +53,14 @@ const BUDGETS={page:{transactions:2,statements:34},
  entitlement:{transactions:2,statements:63},
  // e69ea031: an open Details section adds one savepoint and up to three bounded record reads to that same snapshot
  // (63 + savepoint + 3 reads + release = 68). First-measurement ceiling, confirmed on CI.
- details:{transactions:2,statements:68}};
+ details:{transactions:2,statements:68},
+ // a8ccc5ab: the report tabs read in the same snapshot. Leave History adds Employee Leave Record's keyset page and the
+ // application members and type list (measured on CI, run 50284644799: 43 for every persona); Leave Taken adds one
+ // approved-leave read, the leave owner's day weights (schedule and holidays once) and, for a whole calendar year,
+ // Leave Entitlement's figures for the reconciliation; Adjustment History adds one ledger read. First-measurement ceilings.
+ history:{transactions:2,statements:43},
+ taken:{transactions:2,statements:72},
+ adjustments:{transactions:2,statements:40}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
 let s1:string,s2:string,s3:string,outsider:string,p1:string,p2:string,g1:string,g2:string;
@@ -129,9 +136,9 @@ const noWider=(wide:{row:{statements:number}},narrow:{row:{statements:number}})=
 describe('73772a36: Leave Management at group scale',()=>{
  it('renders the panel, the header and the tabs within budget, for every persona',async()=>{
   state.session=personaCtx('group');await render({emp:s1});
-  const group=await measure('selected','group',{emp:s1,tab:'history'});
-  const multi=await measure('selected','multi',{emp:s1,tab:'history'});
-  const single=await measure('selected','single',{emp:s1,tab:'history'});
+  const group=await measure('selected','group',{emp:s1,tab:'history'},'history');
+  const multi=await measure('selected','multi',{emp:s1,tab:'history'},'history');
+  const single=await measure('selected','single',{emp:s1,tab:'history'},'history');
   noWider(group,single);noWider(multi,single);
   await databaseMs('selected group',group.statements);
   const none=await measure('nobody','group',{});
@@ -157,6 +164,16 @@ describe('73772a36: Leave Management at group scale',()=>{
   links.forEach((l,i)=>{const url=new URL(l.href,'http://x');expect(url.pathname).toBe('/admin/leave-config/leave-management');expect(url.searchParams.get('emp')).toBe(s1);expect(url.searchParams.get('tab')).toBe(keys[i]);});
   expect(pickerOf(group.result).preserve).toEqual({tab:'history'});
   expect(byTestId(group.result,'leave-management-tabpanel')[0]['data-tab']).toBe('history');
+ },600_000);
+
+ it('a8ccc5ab: Leave Taken and Adjustment History read in the same snapshot, within budget, for every persona',async()=>{
+  for(const tab of ['taken','adjustments'] as const){
+   const runs=[] as Awaited<ReturnType<typeof measure>>[];
+   for(const persona of ['group','multi','single'] as const)runs.push(await measure(tab,persona,{emp:s1,tab},tab));
+   noWider(runs[0],runs[2]);noWider(runs[1],runs[2]);
+   for(const run of runs)expect(byTestId(run.result,'leave-management-tabpanel')[0]['data-tab']).toBe(tab);
+   await databaseMs(`${tab} group`,runs[0].statements);
+  }
  },600_000);
 
  it('faec69d3: the Leave Entitlement tab reads the overview in the same snapshot, within budget, for every persona',async()=>{
