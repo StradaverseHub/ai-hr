@@ -80,6 +80,12 @@ const result: LeaveGenerationResult = {
   lines: [],
   decidedBy: [],
   accrual: null,
+  // 9e2b2778 (revision 2) — the two people the rehearsal reaches, both granted.
+  employees: [
+    { employmentId: 'emp-a', name: 'Employee A', employeeCode: null, status: 'granted', days: 12, notIncluded: null },
+    { employmentId: 'emp-b', name: 'Employee B', employeeCode: null, status: 'granted', days: 12, notIncluded: null },
+  ],
+  employeesNotIncluded: 0,
 };
 
 const preview = vi.fn(async () => result);
@@ -156,10 +162,7 @@ describe('9e2b2778 · the posted form is the same fields, values and order as be
     const { container } = mount();
 
     await user.click(screen.getByRole('radio', { name: L.adjustmentsByIndividual }));
-    const employeePicker = screen.getByRole('button', { name: L.generateEmployeePicker });
-    await user.click(employeePicker);
     await user.click(screen.getByRole('checkbox', { name: 'Nadia Rahim · EMP-0011' }));
-    await user.click(employeePicker);
     await user.type(container.querySelector('textarea[name="employmentIdsRaw"]')!, 'EMP-0008');
 
     // No leave type picked and the default year: the unscoped run the old bare Generate button made.

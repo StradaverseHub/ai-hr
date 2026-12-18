@@ -548,7 +548,8 @@ describe('93249794 · E. every computed message key resolves in all six locales'
       generateReviewTypeCount: ['count'],
       generateDecidedByLine: ['rule', 'template', 'also'],
       generateRunsHeading: ['year'],
-      generateRunsLine: ['selected', 'passed', 'failed', 'granted', 'forfeits'],
+      // 9e2b2778 (revision 2) — the run line in step ③'s words: not granted and not included replace "failed".
+      generateRunsLine: ['selected', 'passed', 'notGranted', 'notIncluded', 'granted', 'forfeits'],
       // 9e2b2778 — step ③'s summary: one criterion per line, and the "more" count after ten named people.
       generateReviewCriterion: ['label', 'values'],
       generateReviewMore: ['count'],

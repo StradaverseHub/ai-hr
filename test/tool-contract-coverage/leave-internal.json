@@ -69,6 +69,7 @@
  "leaveCreditGrantDayFactsTx",
  "leaveCreditRosterKindsTx",
  "leaveEntitlementBreakdownTx",
+ "leaveGenerationRunResults",
  "leaveInquiryBalancePairsTx",
  "leaveInquiryRecordsKeysetPageTx",
  "leaveInquiryRecordsPageTx",

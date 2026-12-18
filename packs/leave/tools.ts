@@ -485,6 +485,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   names:['currentLeaveApproversSql']},
  {reason:'Pure shaping of an acting record its caller already holds into event payload keys (board 60c7dca0); it reads nothing.',
   names:['leaveActingPayload']},
+ {reason:'The read behind Generate Entitlement\'s run history "View results" (board 9e2b2778 revision 2): one run\'s stored log, '
+  +'not-granted employees only, for the admin screen that lists the runs. Its siblings on that screen (listLeaveGenerationRuns, '
+  +'leaveGenerationRunCsv) are on the conversion backlog; a contract for the run log is the owner\'s decision, not the build\'s. '
+  +'Classified by the 9e2b2778 build (18 December 2026).',names:['leaveGenerationRunResults']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});
