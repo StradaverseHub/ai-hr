@@ -50,10 +50,11 @@ import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} fro
 import {observeStatements} from './helpers/statement-observer';
 
 type Key='newPage'|'editPage';
-/** Budgets (transactions, statements). Budgets only go down. */
+/** Budgets (transactions, statements). Budgets only go down. Measured on the CI runner (alpha-focused-checks run
+ * 50229938163): Create 3 transactions and 6 statements, Edit 4 and 8 (the policy read by id is one more). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- newPage:{transactions:4,statements:16},
- editPage:{transactions:5,statements:20},
+ newPage:{transactions:3,statements:6},
+ editPage:{transactions:4,statements:8},
 };
 
 let b:Base,admin:SessionContext,companyB:string;
