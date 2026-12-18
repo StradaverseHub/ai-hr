@@ -1,7 +1,7 @@
 # Attendance Breakdown export (board 383bf151), 18 December 2026
 
 Proposed reservation `10170_attendance_breakdown_export`, journal index `13570`, timestamp `1795495010170`, SQL SHA-256
-`25945cdf1d0f03e7e51b9b37daadcb6026627e7488a403e72bb172e5846fe093`. NOT YET ALLOCATED BY THE RELEASE COORDINATOR: the
+`7a784565f374a2a99f04a03169f7aba1c3a5dd7e4896d82376103af11bd26fad`. NOT YET ALLOCATED BY THE RELEASE COORDINATOR: the
 builder chose the next number above the reservations it could see (main ends at `10130_support_tickets` (index `13530`);
 `10050`-`10090` held by the coordinator, `10110` PR 567, `10160` PR 569). The coordinator must confirm or renumber it before
 integration. Every lower five-digit migration that ships must reach an installation before this one: a lower number
@@ -12,12 +12,13 @@ One `bulk_job_kind` row (`attendance_breakdown_export`, creator-exclusive, input
 private table `app.attendance_breakdown_export_part` (RLS enabled, PUBLIC and `ai_hr_app` revoked, parts of at most
 256 KiB that expire after a day) with an expiry index, and two SECURITY DEFINER functions with search path
 `pg_catalog, public, pg_temp`, PUBLIC revoked and `ai_hr_app` executing, modelled on 6980 and 8930:
-`app.attendance_breakdown_export_store(uuid,integer,bytea)` (only the finalizing job, only while its creator may read
-the workforce of every company of the job through `app.access_workforce_projection_company`, 8930's gate) and
-`app.attendance_breakdown_export_read(uuid,integer)` (only the creator, only a completed job, only while that gate still
-holds for every company and every company named in the receipt's `amountCompanyIds` is still in the creator's
-`app.payroll_admin_company_ids()`, read once per statement). Neither calls a per-row access primitive of the read-cost
-ratchet. No existing table, column,
+`app.attendance_breakdown_export_store(uuid,integer,bytea)` (only the finalizing job, only its creator through
+`app.bulk_job_access`, only while the session matches the live principal) and
+`app.attendance_breakdown_export_read(uuid,integer)` (only the creator, only a completed job, only while the session
+matches the live principal and every company named in the receipt's `amountCompanyIds` is still in the creator's
+`app.payroll_admin_company_ids()`, read once per statement). The company gate is the screen's administrator door,
+checked by the application in each step's transaction and by the download route. Neither definer calls a per-row
+access primitive of the read-cost ratchet. No existing table, column,
 constraint, policy or grant changes, and no application data is written. This entry carries no deployment authority.
 
 # Support Tickets: the ticket loop (board 773bab8f stage 1), 17 December 2026

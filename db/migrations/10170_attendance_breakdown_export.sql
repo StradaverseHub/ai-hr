@@ -1,10 +1,12 @@
 -- Board 383bf151: Attendance Breakdown "Export to Excel" for All employees as a background file. One job kind, one
 -- private parts table and two definers, modelled on 6980 (payroll transaction workbook) and 8930 (personnel details).
--- Access is the same company gate 8930 uses (app.access_workforce_projection_company), checked for EVERY company of the
--- job when a part is stored and when a part is read; the screen and the start action are behind the administrator gate.
--- A file that carries ringgit amounts names those companies on its receipt (result.amountCompanyIds) and is readable only
--- while each is still in the requester's payroll set (app.payroll_admin_company_ids(), read once per statement, 8210).
--- Only the job's creator can read it, for one day. No existing table, policy or grant changes.
+-- The company gate is the screen's own administrator door, checked by the application in the same transaction as each
+-- step (core/attendance-breakdown-export.ts) and again by the download route. The definers add what only they can see:
+-- the job is this kind, in the right state, the caller's own (app.bulk_job_access), and the caller's session still
+-- matches the live principal (app.principal_snapshot_current). A file that carries ringgit amounts names those companies
+-- on its receipt (result.amountCompanyIds) and is readable only while each is still in the requester's payroll set
+-- (app.payroll_admin_company_ids(), read once per statement, 8210). Only the creator reads it, for one day.
+-- No existing table, policy or grant changes.
 insert into public.bulk_job_kind(kind,scope_kind,exclusive,input_shape,input_max_bytes,finalize_owner)
 values ('attendance_breakdown_export',null,'creator','{"from":"string","to":"string","locale":"string"}',4096,false);
 --> statement-breakpoint
@@ -28,8 +30,7 @@ declare job public.bulk_job;
 begin
  job:=app.bulk_job_held(p_job);
  if job.kind<>'attendance_breakdown_export' or job.state<>'finalizing' or not app.bulk_job_access(p_job)
-    or cardinality(job.company_ids)=0
-    or exists(select from unnest(job.company_ids) as c(company_id) where not coalesce(app.access_workforce_projection_company(c.company_id),false)) then
+    or cardinality(job.company_ids)=0 or not app.principal_snapshot_current() then
   raise exception 'attendance_breakdown_export_write_refused' using errcode='42501';
  end if;
  if p_part=0 then
@@ -55,7 +56,7 @@ returns bytea language sql stable security definer set search_path=pg_catalog,pu
    and job.tenant_id=app.current_tenant_id() and job.created_by=app.current_user_id()
    and app.bulk_job_access(job.id)
    and cardinality(job.company_ids)>0
-   and not exists(select from unnest(job.company_ids) as c(company_id) where not coalesce(app.access_workforce_projection_company(c.company_id),false))
+   and app.principal_snapshot_current()
    and jsonb_typeof(job.result->'amountCompanyIds')='array'
    and not exists(
      select from jsonb_array_elements_text(job.result->'amountCompanyIds') as a(company_id)

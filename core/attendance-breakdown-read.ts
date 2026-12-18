@@ -259,7 +259,7 @@ export function assembleAttendanceBreakdown(days: ReadonlyMap<string, readonly A
         shortMinutes: row.underMinutes, incomplete: flagOf(row) === 'odd', absent: status === 'absent', status,
         overtime: overtimeOf(row, patternBy.get(employmentId + '|' + row.date), evidenceBy, linesBy, visible(companyId)),
         allowances: (allowancesBy.get(employmentId) ?? []).filter((a) => a.periodFrom <= row.date && row.date <= a.periodTo)
-          .map((a) => ({code: a.code, name: a.name, counted: eligibleDates(a.evidence).has(row.date), periodFrom: a.periodFrom, periodTo: a.periodTo})),
+          .map((a) => ({code: a.code, name: a.name, counted: a.qualified && eligibleDates(a.evidence).has(row.date), periodFrom: a.periodFrom, periodTo: a.periodTo})),
         absence: {absent: status === 'absent', policyDeducts: facts.deducting.has(employmentId)},
       });
     }
@@ -317,8 +317,8 @@ function overtimeOf(row: AttendanceRangeRow, fact: PatternFact | undefined, evid
       ? {state: 'known', text: exactOvertimeMinutesText({unit: 'minutes', numerator: fact.payableNumerator, denominator: fact.payableDenominator})}
       : {state: 'not_recorded'};
     const lines = moneyVisible ? (linesBy.get(fact.calculationId) ?? []).map((line): BreakdownOvertimeLine => {
-      const unit = line.quantityUnit === 'minutes' || line.quantityUnit === 'hours' || line.quantityUnit === 'days' ? line.quantityUnit : null;
-      const quantity = unit && line.quantityNumerator !== null && line.quantityDenominator !== null
+      const unit: 'minutes' | 'hours' | 'days' | null = line.quantityUnit === 'minutes' || line.quantityUnit === 'hours' || line.quantityUnit === 'days' ? line.quantityUnit : null;
+      const quantity: BreakdownOvertimeLine['quantity'] = unit && line.quantityNumerator !== null && line.quantityDenominator !== null
         ? {value: exactOvertimeMinutesText({unit: 'minutes', numerator: line.quantityNumerator, denominator: line.quantityDenominator}), unit} : null;
       return {payItemCode: line.code, payItemName: line.name, quantity,
         // A quantity-priced line records no money: the Pay Item's own rate prices it when it reaches Payroll.

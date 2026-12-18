@@ -12,9 +12,9 @@
  *     streams to a private temporary file and is stored in 256 KiB parts through app.attendance_breakdown_export_store.
  *
  * Who: the job reads under the requester's captured session, so row security is theirs. Every company of the job must
- * still be one the requester may read the workforce of (app.access_workforce_projection_company, the personnel export's gate)
- * when it is queued, when it starts, when the file is stored and on every download — the screen and the start action are
- * behind the administrator gate (scopedAdmin); ringgit amounts are written only for companies in the requester's payroll
+ * still be one the requester administers (the screen's own door: role-covered companies of an HR or super administrator,
+ * read once through core/read.ts allowedCompanies) when it is queued, when it starts and when the file is stored; the
+ * download route opens the same door (scopedAdmin) and refuses a file with a company outside it; ringgit amounts are written only for companies in the requester's payroll
  * set (app.payroll_admin_company_ids(), once per statement), and those companies are recorded on the receipt so the download refuses once that right
  * is gone (migration 10170). Only the requester can download, for one day.
  */
@@ -39,6 +39,8 @@ import {messagesForLocale} from '../i18n/catalogs';
 import {bulkJobTx, BulkJobError, enqueueBulkJobTx} from './bulk-job';
 import {BulkJobAuthorityLost, type BulkJobHandler} from './bulk-job-worker';
 import {withAttendanceTenant} from './module-gate';
+import {allowedCompanies} from './read';
+import {isRoleCovered} from './admin-company-scope';
 import {ATTENDANCE_RANGE_MAX_DAYS, attendanceForEmploymentsRange, type AttendanceStatus} from '../packs/attendance/service';
 import {assembleAttendanceBreakdown, readAttendanceBreakdownFactsTx, type BreakdownPeriod} from './attendance-breakdown-read';
 import {breakdownDailyCells, breakdownDailyHeaders, breakdownPeriodCells, breakdownPeriodHeaders, type BreakdownText} from './attendance-breakdown-sheet';
@@ -71,15 +73,22 @@ export function rangeDays(from: string, to: string): number {
   return days > ATTENDANCE_RANGE_MAX_DAYS ? 0 : days;
 }
 
-/** Every company of the job must still be one the requester may read the workforce of. One statement. */
-async function assertCompanyAccess(tx: Tx, companyIds: readonly string[]) {
+/**
+ * Every company of the job must still be one the requester administers: the Attendance Breakdown screen's own door
+ * (an HR or super administrator, over the role-covered companies of lib/scope.ts adminCompanyContextForPage). The
+ * companies come from the one set-based company read (core/read.ts allowedCompanies) inside this transaction, whose
+ * session claims the database checks against the live principal (app.principal_snapshot_current) in the same
+ * statement. Never a per-company call.
+ */
+async function assertCompanyAccess(tx: Tx, ctx: SessionContext, companyIds: readonly string[]) {
   if (!companyIds.length) throw new BulkJobAuthorityLost();
-  const [row] = await tx.execute<{allowed: boolean}>(sql`
-    select not exists (
-      select from jsonb_array_elements_text(${JSON.stringify(companyIds)}::jsonb) company(id)
-      where not coalesce(app.access_workforce_projection_company(company.id::uuid), false)
-    ) as allowed`);
-  if (!row?.allowed) throw new BulkJobAuthorityLost();
+  const admin = (ctx.grants ?? (ctx.roles ?? []).map((role) => ({role, companyId: null as string | null})))
+    .some((grant) => grant.role === 'hr_admin' || grant.role === 'super_admin');
+  if (!admin) throw new BulkJobAuthorityLost();
+  const [current] = await tx.execute<{ok: boolean}>(sql`select app.principal_snapshot_current() as ok`);
+  if (current?.ok !== true) throw new BulkJobAuthorityLost();
+  const covered = new Set((await allowedCompanies(ctx, tx)).filter(isRoleCovered).map((company) => company.id));
+  if (companyIds.some((id) => !covered.has(id))) throw new BulkJobAuthorityLost();
 }
 
 /**
@@ -102,7 +111,7 @@ export function enqueueAttendanceBreakdownExport(ctx: SessionContext, request: {
   if (!days) throw new AttendanceBreakdownExportRefused(ATTENDANCE_BREAKDOWN_EXPORT_FAILURE.range);
   const companyIds = [...new Set(request.companyIds)];
   return withTenant(ctx, async (tx) => {
-    await assertCompanyAccess(tx, companyIds);
+    await assertCompanyAccess(tx, ctx, companyIds);
     const population = await attendanceBreakdownPopulationTx(tx, companyIds, input.from, input.to);
     if (!population.length) throw new AttendanceBreakdownExportRefused(ATTENDANCE_BREAKDOWN_EXPORT_FAILURE.empty);
     if (population.length * days > ATTENDANCE_BREAKDOWN_MAX_ROWS) throw new AttendanceBreakdownExportRefused(ATTENDANCE_BREAKDOWN_EXPORT_FAILURE.tooLarge);
@@ -200,7 +209,7 @@ export const attendanceBreakdownExportJobHandler: BulkJobHandler = {
   mode: 'per-step',
   async prepare(ctx, job) {
     jobInput(job);
-    await withTenant(ctx, (tx) => assertCompanyAccess(tx, job.company_ids));
+    await withTenant(ctx, (tx) => assertCompanyAccess(tx, ctx, job.company_ids));
     return {steps: [], phase: 'exporting'};
   },
   async applyStepTx() {
@@ -212,7 +221,7 @@ export const attendanceBreakdownExportJobHandler: BulkJobHandler = {
     const path = join(directory, 'attendance-breakdown.xlsx');
     try {
       const {population, amountCompanyIds} = await withTenant(ctx, async (tx) => {
-        await assertCompanyAccess(tx, job.company_ids);
+        await assertCompanyAccess(tx, ctx, job.company_ids);
         const found = await attendanceBreakdownPopulationTx(tx, job.company_ids, input.from, input.to);
         const companies = [...new Set(found.map((e) => e.companyId))];
         const rights = companies.length ? await tx.execute<{id: string; visible: boolean}>(sql`
@@ -240,7 +249,7 @@ export const attendanceBreakdownExportJobHandler: BulkJobHandler = {
       };
       await withTenant(ctx, async (tx) => {
         await unit.fenceTx(tx);
-        await assertCompanyAccess(tx, job.company_ids);
+        await assertCompanyAccess(tx, ctx, job.company_ids);
         let part = 0;
         for await (const chunk of createReadStream(path, {highWaterMark: partBytes})) {
           await tx.execute(sql`select app.attendance_breakdown_export_store(${job.id}::uuid, ${part++}, ${chunk as Buffer}::bytea)`);
@@ -283,7 +292,7 @@ export function readAttendanceBreakdownExportJob(ctx: SessionContext, id: string
   return withTenant(ctx, async (tx) => {
     const job = await bulkJobTx(tx, id, {kind: ATTENDANCE_BREAKDOWN_EXPORT_KIND});
     if (job.created_by !== ctx.userId) throw new BulkJobError('Export unavailable.', 404);
-    await assertCompanyAccess(tx, job.company_ids);
+    await assertCompanyAccess(tx, ctx, job.company_ids);
     return job;
   });
 }

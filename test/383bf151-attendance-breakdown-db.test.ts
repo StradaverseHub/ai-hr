@@ -68,7 +68,7 @@ describe('383bf151 · pattern overtime reconciles with Payroll Transaction Entry
   if(ot.kind!=='pattern')return;
   expect(ot.payable).toEqual({state:'known',text:'600'});
   expect(ot.lines).not.toBe('hidden');
-  expect(ot.lines).toEqual([{payItemCode:f.item.code,payItemName:'Fictional overtime by quantity',quantity:{value:'10',unit:'hours'},amount:{state:'priced_at_payroll'}}]);
+  expect(ot.lines).toEqual([{payItemCode:f.item.code.toUpperCase(),payItemName:'Fictional overtime by quantity',quantity:{value:'10',unit:'hours'},amount:{state:'priced_at_payroll'}}]);
   expect(ot.posting).toEqual({state:'not_sent'});
   // Transfer and pay exactly as Payroll does; the review must now name the run, and the run must have used 10 hours.
   const transfer=await transferOvertimePatternToPayroll(f.ctx,{employmentId:f.e.employmentId,date:day(),expectedCalculationId:f.calculation.calculationId,expectedSourceRevision:f.calculation.revision,batchId:f.batch.batchId,reason:'Fictional verified transfer'});
@@ -83,7 +83,7 @@ describe('383bf151 · pattern overtime reconciles with Payroll Transaction Entry
   // Payroll Transaction Entry (the batch component input) carries the same Pay Item the review names.
   const inputs=await owner.db.select().from(s.payrollBatchComponent).where(and(eq(s.payrollBatchComponent.batchId,f.batch.batchId),eq(s.payrollBatchComponent.componentId,f.item.id)));
   expect(inputs.length).toBeGreaterThan(0);
-  expect(posted.lines!=='hidden'&&posted.lines[0].payItemCode).toBe(f.item.code);
+  expect(posted.lines!=='hidden'&&posted.lines[0].payItemCode).toBe(f.item.code.toUpperCase());
   // The review never recomputed: the attendance row and the calculation are untouched.
   expect(after.days[0].row.otMinutes).toBe(before.days[0].row.otMinutes);
  });
