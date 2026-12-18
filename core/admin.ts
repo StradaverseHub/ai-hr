@@ -3238,7 +3238,7 @@ const MAX_DOC_BYTES_CEILING = 10 * 1024 * 1024; // the feedback fixes the max at
 // `applyNotice` (feedback 9d8cf621) is an APPLY-TIME custom message — not a block message. It rides the
 // same customMessages JSONB + merge convention so no migration/column is needed: an empty value removes the
 // key (message disabled), a non-empty value stores the HR-authored notice shown to employees on the apply form.
-const CUSTOM_MESSAGE_RULE_KEYS = ['backdatingLimitDays', 'minAdvanceDays', 'applyNotice'] as const;
+const CUSTOM_MESSAGE_RULE_KEYS = ['backdatingLimitDays', 'minAdvanceDays', 'applyNotice', 'minDaysPerApplication'] as const;
 const CUSTOM_MESSAGE_MAX_LEN = 500;
 
 /**
@@ -3450,6 +3450,14 @@ export async function updateLeaveType(
     // what is not answerable, and a unit with no figure is inert configuration that looks set.
     maxConsecutiveDays?: number | null;
     maxConsecutiveUnit?: 'calendar_days' | 'working_days' | null;
+    // 0a9934e0 stage 1 (migration 10170) — Minimum days per application. OWN tri-state: undefined ⇒ column
+    // untouched; null ⇒ no minimum; a figure ⇒ at least 0.5 and a multiple of 0.5 (the DB CHECK restates it).
+    // A maximum consecutive figure below the minimum is refused, whichever of the two this save changes.
+    minDaysPerApplication?: number | null;
+    // 0a9934e0 stage 1 — Leave Duration Calculation: HR may now choose how this type counts days. OWN
+    // tri-state (undefined ⇒ untouched). Refused once any application of the type exists, because cancelling part
+    // of an approved leave refunds with the CURRENT counting rule (core/leave.ts countedDayWeight).
+    counting?: 'calendar_days' | 'working_days';
     // Partial Leave Approval (ADR-0068): expose per_date_approval as an editable toggle. OWN tri-state
     // (undefined = leave column untouched), mirroring sendToPayroll/backdating — its own sub-form so an
     // unrelated rename/doc/payroll save never silently resets it. The gate (single-step company + full-day
@@ -3653,6 +3661,9 @@ export async function updateLeaveType(
   // year" and "how much in one go" — and sharing a marker would make a save of one silently clear the
   // other. Touched when EITHER key is present; the sub-form always posts both together.
   const touchMaxConsecutive = p.maxConsecutiveDays !== undefined || p.maxConsecutiveUnit !== undefined;
+  // 0a9934e0 stage 1 — the minimum and the counting choice each have their own tri-state.
+  const touchMinDays = p.minDaysPerApplication !== undefined;
+  const touchCounting = p.counting !== undefined;
   // Partial Leave Approval (ADR-0068): its OWN tri-state, mirroring touchPayroll/touchBackdating — a save
   // from any other sub-form omits perDateApproval, so per_date_approval stays untouched (no silent reset).
   const touchPartial = p.perDateApproval !== undefined;
@@ -3880,6 +3891,18 @@ export async function updateLeaveType(
       nextMaxConsecutiveUnit = rawUnit;
     }
   }
+  // 0a9934e0 stage 1 — Minimum days per application: blank is no minimum; a figure is counted in half days.
+  let nextMinDays: number | null | undefined;
+  if (touchMinDays) {
+    const raw = p.minDaysPerApplication ?? null;
+    if (raw != null && (!Number.isFinite(raw) || raw < 0.5 || raw > 9999 || Math.round(raw * 2) !== raw * 2)) {
+      throw new Error('“Minimum days per application” must be at least 0.5 and in steps of 0.5 days.');
+    }
+    nextMinDays = raw;
+  }
+  if (touchCounting && p.counting !== 'calendar_days' && p.counting !== 'working_days') {
+    throw new Error('Leave duration calculation must be every calendar day or working days only.');
+  }
   // Custom validation messages: reject unknown rule keys and over-long messages up front. The set of
   // known keys is deliberately small (one rule today); expand it as new validation rules ship.
   if (touchCustomMessages && p.customMessages != null) {
@@ -3956,6 +3979,11 @@ export async function updateLeaveType(
     maxConsecutiveDays?: string | null;
     maxConsecutiveUnit?: 'calendar_days' | 'working_days' | null;
   } = { ...backdatingSet, ...minAdvanceSet, ...applicationLimitSet, ...maxConsecutiveSet };
+  // 0a9934e0 stage 1 — numeric(6,2) is a string column to drizzle, like the maximum above.
+  const minDaysSet: { minDaysPerApplication?: string | null } = touchMinDays
+    ? { minDaysPerApplication: nextMinDays == null ? null : nextMinDays.toFixed(2) }
+    : {};
+  const countingSet: { counting?: 'calendar_days' | 'working_days' } = touchCounting ? { counting: p.counting } : {};
   // Partial Leave Approval (ADR-0068): its own set fragment.
   const partialSet = touchPartial ? { perDateApproval: p.perDateApproval } : {};
   // Leave Type master page (feedback 097de541): its own set fragment (the trimmed value, or null to clear).
@@ -4017,6 +4045,9 @@ export async function updateLeaveType(
         // Maximum Consecutive Leave (c6ffa725 rev 2): the pair, selected for the before/after audit diff.
         maxConsecutiveDays: leaveType.maxConsecutiveDays,
         maxConsecutiveUnit: leaveType.maxConsecutiveUnit,
+        // 0a9934e0 stage 1: the minimum (checked against the maximum) and the counting rule, for the diff.
+        minDaysPerApplication: leaveType.minDaysPerApplication,
+        counting: leaveType.counting,
         perDateApproval: leaveType.perDateApproval,
         // Must be selected so before?.customMessages reflects what was actually stored — without it the
         // audit diff and the read-then-patch merge would always see undefined (silently clobbering).
@@ -4237,6 +4268,25 @@ export async function updateLeaveType(
       (p.yearCycleOverride ?? null) === A2C_OVERRIDE && (before?.yearCycleOverride ?? null) !== A2C_OVERRIDE
         ? (await enqueueLeaveA2cJobTx(tx, ctx, { leaveTypeId: p.id, asOf: p.asOf ?? todayInKualaLumpur(), trigger: 'year_cycle_override', yearCycleOverride: A2C_OVERRIDE })).id
         : null;
+    // 0a9934e0 stage 1 — the maximum may not be below the minimum, whichever this save changed. Both are read
+    // as they will be after the save: the posted value when touched, the stored one otherwise.
+    if (touchMinDays || touchMaxConsecutive) {
+      const minAfter = touchMinDays ? (nextMinDays ?? null)
+        : before?.minDaysPerApplication == null ? null : Number(before.minDaysPerApplication);
+      const maxAfter = touchMaxConsecutive ? (nextMaxConsecutiveDays ?? null)
+        : before?.maxConsecutiveDays == null ? null : Number(before.maxConsecutiveDays);
+      if (minAfter != null && maxAfter != null && maxAfter < minAfter) {
+        throw new Error('“Maximum consecutive leave” cannot be less than “Minimum days per application”.');
+      }
+    }
+    // 0a9934e0 stage 1 — the counting rule locks once the type has any application (one indexed EXISTS).
+    if (touchCounting && before && p.counting !== before.counting) {
+      const [used] = await tx.select({ id: leaveRequest.id }).from(leaveRequest)
+        .where(eq(leaveRequest.leaveTypeId, p.id)).limit(1);
+      if (used) {
+        throw new Error('Leave duration calculation cannot change once this leave type has applications. Create a new leave type for a different rule.');
+      }
+    }
     const leaveTypeUpdate = tx.update(leaveType);
     type LeaveTypeUpdateValues = Parameters<typeof leaveTypeUpdate.set>[0];
     const leaveTypeUpdateValues: LeaveTypeUpdateValues = { name };
@@ -4252,6 +4302,8 @@ export async function updateLeaveType(
     mergeLeaveTypeUpdateValues((touchDurations ? { durations: nextDurations } : {}));
     mergeLeaveTypeUpdateValues(docSet);
     mergeLeaveTypeUpdateValues(requestRuleSet);
+    mergeLeaveTypeUpdateValues(minDaysSet);
+    if (touchCounting && before && p.counting !== before.counting) mergeLeaveTypeUpdateValues(countingSet);
     mergeLeaveTypeUpdateValues(partialSet);
     mergeLeaveTypeUpdateValues(descriptionSet);
     mergeLeaveTypeUpdateValues(visualSet);
@@ -4364,6 +4416,8 @@ export async function updateLeaveType(
                 maxConsecutiveUnit: before?.maxConsecutiveUnit ?? null,
               }
             : {}),
+          ...(touchMinDays ? { minDaysPerApplication: before?.minDaysPerApplication ?? null } : {}),
+          ...(touchCounting ? { counting: before?.counting ?? null } : {}),
           ...(touchPartial ? { perDateApproval: before?.perDateApproval ?? null } : {}),
           ...(touchCustomMessages ? { customMessages: before?.customMessages ?? null } : {}),
           ...(touchDayTypeInclusion ? { dayTypeInclusion: before?.dayTypeInclusion ?? null } : {}),
@@ -4443,6 +4497,8 @@ export async function updateLeaveType(
           ...(touchMaxConsecutive
             ? { maxConsecutiveDays: nextMaxConsecutiveDays ?? null, maxConsecutiveUnit: nextMaxConsecutiveUnit ?? null }
             : {}),
+          ...(touchMinDays ? { minDaysPerApplication: nextMinDays ?? null } : {}),
+          ...(touchCounting ? { counting: p.counting ?? null } : {}),
           ...(touchPartial ? { perDateApproval: p.perDateApproval ?? before?.perDateApproval ?? null } : {}),
           ...(touchCustomMessages ? { customMessages: nextCustomMessages ?? null } : {}),
           ...(touchDayTypeInclusion ? { dayTypeInclusion: nextDayTypeInclusion ?? null } : {}),

@@ -486,6 +486,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13500,version:'7',when:1795495010100,tag:'10100_individual_import_stop_timing',breakpoints:true},
  // 17 Dec 2026 (board 8a648e1b, 10120) — Preview Recalculation Log read, employee search history part and a partial bulk_job index. No company or tenant key.
  {idx:13520,version:'7',when:1795495010120,tag:'10120_payroll_tax_basis_job_log',breakpoints:true},
+ // 18 Dec 2026 (board 0a9934e0 stage 1, 10170) — leave_type.min_days_per_application (nullable, CHECK). No company or tenant key.
+ {idx:13570,version:'7',when:1795495010170,tag:'10170_leave_type_min_days_per_application',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

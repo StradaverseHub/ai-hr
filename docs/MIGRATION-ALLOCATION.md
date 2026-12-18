@@ -1,3 +1,20 @@
+# Leave type Step 1 application rules: Minimum days per application (board 0a9934e0 stage 1), 18 December 2026
+
+Reserve `10170_leave_type_min_days_per_application`, journal index `13570`, timestamp `1795495010170`, SQL SHA-256
+`a1eed652cdf21034edba52eb301c233a08bfccc59ede4d96c201b3c4f2aa95a9`. Number granted by the release coordinator on 18
+December 2026. Built on main `d5a2b04351`, whose journal ends at `10120_payroll_tax_basis_job_log` (index `13520`).
+Every lower five-digit migration that ships must reach an installation before this one: a lower number arriving after a
+higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation. Applies as the restricted owner.
+
+One nullable column, `leave_type.min_days_per_application numeric(6,2)`, with
+`leave_type_min_days_per_application_check` (NULL, or at least 0.5 and a multiple of 0.5). No default, rewrite or
+backfill: NULL (no minimum) on every existing leave type. No table, function, policy, grant or company key changes.
+Writers of `leave_type` reviewed (core/admin.ts, core/toil.ts, localization/my/provision.ts,
+core/entitlement-template.ts, scripts/archive-duplicate-replacement-leave-type.ts): only `updateLeaveType` names the
+column, and it validates the same rule first; every insert leaves it NULL. The rule-version trigger compares the whole
+row, so a change to the minimum moves the type's `rule_version`.
+
 # Recalculate Income Tax: Preview Recalculation Log and employee search (board 8a648e1b, PR 568), 17 December 2026
 
 Reserve `10120_payroll_tax_basis_job_log`, journal index `13520`, timestamp `1795495010120`, SQL SHA-256

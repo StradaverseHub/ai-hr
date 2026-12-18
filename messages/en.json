@@ -4365,7 +4365,8 @@
       "cancellationAdminOnly": "Only an HR administrator can cancel leave on an employee's behalf.",
       "cancellationAdminOwnLeave": "You can't cancel your own leave here. Ask for a cancellation from My Leave instead.",
       "cancellationAlreadyFinal": "This leave is already rejected or cancelled, so there is nothing to cancel.",
-      "cancellationAlreadyApproved": "This leave is already approved. Use Cancel dates to ask for it to be cancelled."
+      "cancellationAlreadyApproved": "This leave is already approved. Use Cancel dates to ask for it to be cancelled.",
+      "leaveTypeApplicationTooShort": "{typeName} needs at least {minDays} day(s) per application; this one counts {days}. Please apply for more days."
     },
     "documentLabel": "Supporting document",
     "documentHint": "Required for some leave types (e.g. a medical certificate). Allowed types and size limits depend on the selected leave type.",
@@ -16031,7 +16032,41 @@
       },
       "employeeAccessNote": "Employees see and can apply for this leave type when they are eligible for it. Set this on Who is eligible.",
       "stepUnsaved": "Unsaved changes on this step",
-      "stepFailed": "The last save on this step failed"
+      "stepFailed": "The last save on this step failed",
+      "step1Rules": {
+        "limitsTitle": "Application Limits",
+        "limitsHint": "How short and how long one application of this leave type may be.",
+        "minDaysLabel": "Minimum days per application",
+        "minDaysPlaceholder": "No minimum",
+        "minDaysHelp": "In steps of 0.5 days. Leave blank for no minimum. Checked when an employee submits or edits an application, on the days the application counts. Applications already pending are not re-checked.",
+        "minDaysMessageHelp": "Shown to the employee instead of the standard message when an application is below the minimum.",
+        "minDaysEmergency": "Emergency Leave has no minimum: it is applied for after the event.",
+        "halfDayWarning": "Half-day applications are allowed for this leave type, but the minimum is {min} days, so every half-day application will be refused.",
+        "durationTitle": "Leave Duration Calculation",
+        "durationCalendar": "Every calendar day counts",
+        "durationWorking": "Only working days count",
+        "durationAlsoCount": "Also count these days:",
+        "durationHelp": "Example: an application from Friday to Monday, with Saturday a rest day and Sunday an off day. Every calendar day counts: 4 days. Only working days count: 2 days; tick Rest Day and it is 3 days; tick Off Day as well and it is 4 days. A public holiday inside the application counts only when Public Holiday is ticked.",
+        "durationLocked": "This choice can no longer change because this leave type already has applications: cancelling part of an approved leave refunds days using the current rule. Create a new leave type if a different rule is needed.",
+        "durationTicksNotApplied": "Some day types are ticked, but this leave type counts every calendar day, so the ticks are not applied.",
+        "durationRestOffNote": "Rest days and off days are told apart only on rotating schedules. On a fixed weekly schedule the two ticks act as one.",
+        "carryTitle": "Carry Forward",
+        "carryNone": "No carry forward",
+        "carryFixed": "Up to {n} days",
+        "carryPercent": "{n}% of the remaining balance",
+        "timingTitle": "Application Timing",
+        "timingEmergency": "Emergency Leave has no backdating limit or advance notice: it is applied for after the event.",
+        "fieldsTitle": "Application Fields",
+        "attachmentLabel": "Attachment",
+        "reasonLabel": "Reason",
+        "required": "Required",
+        "optional": "Optional",
+        "fieldsHelp": "The attachment details (after how many days, file types and size) are in step 4, How it is applied for, and apply when the attachment is Required.",
+        "movedEdit": "Edit in Step 1",
+        "movedNote": "Set in Step 1, The leave type.",
+        "valueNotSet": "Not set",
+        "valueDays": "{n} day(s)"
+      }
     },
     "leaveConfigBalanceHealth": {
       "pageDescription": "Which leave types can produce a balance today, and what is missing before the rest can."

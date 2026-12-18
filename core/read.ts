@@ -2127,6 +2127,28 @@ export function listLeaveTypeCategories(ctx: SessionContext): Promise<{ id: stri
 }
 
 /**
+ * 0a9934e0 stage 1 — each leave type's Minimum days per application and whether any application of it exists, for the
+ * Leave types panel's Step 1 only. One statement for the tenant (row security scopes it); the EXISTS stops at the
+ * first request. NOT a column of listLeaveTypes, for the same reason as the category above: that projection feeds
+ * employee screens, the mobile app and the AI context, and these two only drive this admin panel (the minimum is
+ * enforced in core/leave.ts from its own read; the application flag locks the Leave Duration Calculation choice,
+ * which updateLeaveType refuses on its own as well).
+ */
+export function listLeaveTypeApplicationRules(
+  ctx: SessionContext,
+): Promise<{ id: string; minDaysPerApplication: string | null; hasApplications: boolean }[]> {
+  return withTenant(ctx, async (tx) =>
+    tx
+      .select({
+        id: leaveType.id,
+        minDaysPerApplication: leaveType.minDaysPerApplication,
+        hasApplications: sql<boolean>`exists (select 1 from ${leaveRequest} lr where lr.leave_type_id = ${leaveType.id})`,
+      })
+      .from(leaveType),
+  );
+}
+
+/**
  * THE ONE EXPRESSION OF THE REQUEST-LEAVE DROPDOWN GATE (ad965821).
  *
  * bcf3c0ce (owner-approved plan) — ELIGIBILITY ALONE decides whether a leave type may be OFFERED to an

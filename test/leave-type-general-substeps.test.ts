@@ -275,8 +275,11 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
   // Everything 9816a5ad pinned about them — one destination, per-half markers, no policy write — is
   // asserted unchanged below, against the tab that now holds them.
   it('both forms post setTypeRulesAction, and no longer post updatePolicyAction', () => {
+    // 0a9934e0 stage 1 — Carry Forward moved to Step 1 (tab 1), still posting setTypeRulesAction; Earning stays on tab 3.
     const seg = tabSegment('entitlement');
-    expect((seg.match(/action=\{setTypeRulesAction\}/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect((seg.match(/action=\{setTypeRulesAction\}/g) ?? []).length).toBeGreaterThanOrEqual(1);
+    expect(tabSegment('identity')).toContain('<CarryPolicyForm t={t} rules={rules} action={setTypeRulesAction} leaveTypeId={id} />');
+    expect(tabSegment('identity')).not.toContain('action={updatePolicyAction}');
     // The regression that matters: if either sub-step goes back to writing a policy row, it becomes a
     // control that saves and does nothing, which is worse than an absent one.
     expect(seg).not.toContain('action={updatePolicyAction}');

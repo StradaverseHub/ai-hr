@@ -3,7 +3,7 @@ import { buildOrgEligibilityOptions } from '@/lib/leave-org-eligibility-options'
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
-import { listLeaveTypes, listCompanies, listLeaveTypeCategories } from '@/core/read';
+import { listLeaveTypes, listCompanies, listLeaveTypeCategories, listLeaveTypeApplicationRules } from '@/core/read';
 import { readTypeSensitivity } from '@/core/ai-sensitivity';
 // r288 (686dc512) → r299 (3de1453a) — WHAT THE EARNED SWEEP IS ACTUALLY DECIDED ON, read from the engine that
 // decides it: the earned-method family, and the ONE predicate for "Earned Accrual applies to this type"
@@ -130,7 +130,7 @@ export default async function LeaveConfigTypesPage({
   // only consumer here; Generate Entitlement reads it for the dialog now (generate/page.tsx).
   // 50d9b809 — `sharedGroups` LEFT this destructure WITH the editor it fed (Leave Settings › Shared Leave
   // Groups reads its own catalogue now). Name and element left together, so no later slot shifts.
-  const [types, companies, profileOptionsAll, typeCategories] = await Promise.all([
+  const [types, companies, profileOptionsAll, typeCategories, applicationRules] = await Promise.all([
     listLeaveTypes(s, { includeArchived: true }),
     listCompanies(s),
     // The picker values for the eight org fields come from the SAME master list the profile Organisation
@@ -139,7 +139,10 @@ export default async function LeaveConfigTypesPage({
     listAllProfileOptions(s),
     // 030d6d8d — each type's category, for the rail's groups only (one statement; listLeaveTypes stays without it).
     listLeaveTypeCategories(s),
+    // 0a9934e0 stage 1 — each type's minimum days per application and whether it has applications (one statement).
+    listLeaveTypeApplicationRules(s),
   ]);
+  const applicationRulesById = new Map(applicationRules.map((r) => [r.id, r]));
   // AI-native S6b: every type's "Keep this type's name from the AI" mark, in one read for the whole list.
   const aiMarks = await readTypeSensitivity(s, types.map((lt) => ({ kind: 'leave_type' as const, id: lt.id })));
 
@@ -499,6 +502,12 @@ export default async function LeaveConfigTypesPage({
                 probationEligibility: lt.probationEligibility ?? null,
                 role: lt.role ?? null,
                 counting: lt.counting ?? 'working_days',
+                // 0a9934e0 stage 1 — the minimum, and the lock on the counting choice once applications exist.
+                minDaysPerApplication: (() => {
+                  const raw = applicationRulesById.get(lt.id)?.minDaysPerApplication;
+                  return raw == null ? null : Number(raw);
+                })(),
+                hasApplications: applicationRulesById.get(lt.id)?.hasApplications === true,
                 perDateApproval: lt.perDateApproval ?? false,
                 duplicateApplicationPolicy: lt.duplicateApplicationPolicy ?? null,
                 // A plain array of plain objects — serialisable, so it may cross the boundary.

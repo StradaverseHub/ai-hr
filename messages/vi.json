@@ -4365,7 +4365,8 @@
       "cancellationAdminOnly": "Chỉ quản trị viên HR mới có thể hủy nghỉ phép thay cho nhân viên.",
       "cancellationAdminOwnLeave": "Bạn không thể hủy nghỉ phép của chính mình tại đây. Hãy yêu cầu hủy từ trang Nghỉ phép của tôi.",
       "cancellationAlreadyFinal": "Kỳ nghỉ này đã bị từ chối hoặc đã hủy, nên không có gì để hủy.",
-      "cancellationAlreadyApproved": "Kỳ nghỉ này đã được duyệt. Hãy dùng Hủy ngày để yêu cầu hủy."
+      "cancellationAlreadyApproved": "Kỳ nghỉ này đã được duyệt. Hãy dùng Hủy ngày để yêu cầu hủy.",
+      "leaveTypeApplicationTooShort": "{typeName} cần ít nhất {minDays} ngày cho mỗi đơn; đơn này tính {days} ngày. Vui lòng đăng ký thêm ngày."
     },
     "documentLabel": "Tài liệu hỗ trợ",
     "documentHint": "Bắt buộc đối với một số loại nghỉ phép (ví dụ: giấy chứng nhận y tế). Loại tệp và giới hạn kích thước được phép tùy thuộc vào loại nghỉ phép đã chọn.",
@@ -16031,7 +16032,41 @@
       },
       "employeeAccessNote": "Nhân viên thấy và có thể nộp đơn loại nghỉ phép này khi họ đủ điều kiện. Thiết lập tại Ai đủ điều kiện.",
       "stepUnsaved": "Bước này có thay đổi chưa lưu",
-      "stepFailed": "Lần lưu gần nhất ở bước này không thành công"
+      "stepFailed": "Lần lưu gần nhất ở bước này không thành công",
+      "step1Rules": {
+        "limitsTitle": "Giới hạn đơn nghỉ",
+        "limitsHint": "Một đơn của loại nghỉ này có thể ngắn nhất và dài nhất bao nhiêu.",
+        "minDaysLabel": "Số ngày tối thiểu mỗi đơn",
+        "minDaysPlaceholder": "Không có tối thiểu",
+        "minDaysHelp": "Theo bước 0,5 ngày. Để trống nếu không có tối thiểu. Được kiểm tra khi nhân viên gửi hoặc sửa đơn, dựa trên số ngày đơn được tính. Các đơn đang chờ duyệt không được kiểm tra lại.",
+        "minDaysMessageHelp": "Hiển thị cho nhân viên thay cho thông báo tiêu chuẩn khi đơn dưới mức tối thiểu.",
+        "minDaysEmergency": "Nghỉ khẩn cấp không có tối thiểu: đơn được nộp sau sự việc.",
+        "halfDayWarning": "Loại nghỉ này cho phép đơn nửa ngày, nhưng mức tối thiểu là {min} ngày, nên mọi đơn nửa ngày sẽ bị từ chối.",
+        "durationTitle": "Cách tính thời lượng nghỉ",
+        "durationCalendar": "Tính mọi ngày theo lịch",
+        "durationWorking": "Chỉ tính ngày làm việc",
+        "durationAlsoCount": "Tính thêm các ngày sau:",
+        "durationHelp": "Ví dụ: đơn từ thứ Sáu đến thứ Hai, thứ Bảy là ngày nghỉ ngơi và Chủ nhật là ngày nghỉ. Tính mọi ngày theo lịch: 4 ngày. Chỉ tính ngày làm việc: 2 ngày; chọn Ngày nghỉ ngơi thì là 3 ngày; chọn thêm Ngày nghỉ thì là 4 ngày. Ngày lễ trong đơn chỉ được tính khi chọn Ngày lễ.",
+        "durationLocked": "Không thể thay đổi lựa chọn này nữa vì loại nghỉ này đã có đơn: khi hủy một phần đơn đã duyệt, số ngày được hoàn theo quy tắc hiện tại. Hãy tạo loại nghỉ mới nếu cần quy tắc khác.",
+        "durationTicksNotApplied": "Một số loại ngày đã được chọn, nhưng loại nghỉ này tính mọi ngày theo lịch nên các lựa chọn đó không được áp dụng.",
+        "durationRestOffNote": "Ngày nghỉ ngơi và ngày nghỉ chỉ được phân biệt trên lịch luân phiên. Trên lịch tuần cố định, hai lựa chọn hoạt động như một.",
+        "carryTitle": "Chuyển phép sang năm sau",
+        "carryNone": "Không chuyển phép",
+        "carryFixed": "Tối đa {n} ngày",
+        "carryPercent": "{n}% số dư còn lại",
+        "timingTitle": "Thời điểm nộp đơn",
+        "timingEmergency": "Nghỉ khẩn cấp không có giới hạn nộp lùi ngày hay báo trước: đơn được nộp sau sự việc.",
+        "fieldsTitle": "Trường thông tin của đơn",
+        "attachmentLabel": "Tệp đính kèm",
+        "reasonLabel": "Lý do",
+        "required": "Bắt buộc",
+        "optional": "Không bắt buộc",
+        "fieldsHelp": "Chi tiết tệp đính kèm (sau bao nhiêu ngày, loại tệp và dung lượng) nằm ở bước 4, Cách nộp đơn, và áp dụng khi tệp đính kèm là Bắt buộc.",
+        "movedEdit": "Sửa ở Bước 1",
+        "movedNote": "Thiết lập ở Bước 1, Loại nghỉ.",
+        "valueNotSet": "Chưa thiết lập",
+        "valueDays": "{n} ngày"
+      }
     },
     "leaveConfigBalanceHealth": {
       "pageDescription": "Những loại nghỉ phép nào có thể tạo ra số dư hôm nay, và những loại còn lại còn thiếu gì."

@@ -559,6 +559,53 @@ export class LeaveTypeApplicationTooLongError extends Error {
   }
 }
 
+// Minimum days per application (0a9934e0 stage 1, migration 10170): the application counts fewer days than this leave
+// TYPE's minimum. The counterpart of LeaveTypeApplicationTooLongError, measured on the days the application CHARGES
+// (after the type's counting rule). Carries STRUCTURED fields so the action layer re-localizes it, and HR's own wording
+// (customMessages.minDaysPerApplication) verbatim when one is set. Emergency Leave is exempt, like backdating.
+export class LeaveMinDaysPerApplicationError extends Error {
+  readonly leaveTypeName: string;
+  readonly minDays: number;
+  readonly requestedDays: number;
+  readonly customMessage?: string;
+  constructor(p: { leaveTypeName: string; minDays: number; requestedDays: number; customMessage?: string }) {
+    super(
+      p.customMessage ??
+        `Leave type "${p.leaveTypeName}" needs at least ${p.minDays} day(s) per application; this one counts ${p.requestedDays}`,
+    );
+    this.name = 'LeaveMinDaysPerApplicationError';
+    this.leaveTypeName = p.leaveTypeName;
+    this.minDays = p.minDays;
+    this.requestedDays = p.requestedDays;
+    this.customMessage = p.customMessage;
+  }
+}
+
+/** 0a9934e0 stage 1 — the pure minimum check shared by submission and edit. NULL ⇒ no minimum; Emergency Leave is
+ *  exempt. Throws LeaveMinDaysPerApplicationError when the counted days fall short. */
+export function assertMinDaysPerApplication(
+  lt: {
+    name: string;
+    role?: string | null;
+    code?: string | null;
+    minDaysPerApplication?: string | number | null;
+    customMessages?: Record<string, string> | null;
+  },
+  days: number,
+): void {
+  if (lt.minDaysPerApplication == null || leaveTypeIs(lt, 'emergency')) return;
+  const min = Number(lt.minDaysPerApplication);
+  if (!Number.isFinite(min) || min <= 0) return;
+  if (days < min) {
+    throw new LeaveMinDaysPerApplicationError({
+      leaveTypeName: lt.name,
+      minDays: min,
+      requestedDays: days,
+      customMessage: lt.customMessages?.minDaysPerApplication || undefined,
+    });
+  }
+}
+
 // Application Limits (feedback c6ffa725, migration 0335): this leave TYPE sets a maximum number of days an
 // employee may apply for within one leave year, and this application would push them past it.
 //
@@ -3423,6 +3470,8 @@ const leaveTypeRequestColumns = {
   allowNegativeBalance: leaveType.allowNegativeBalance,
   maxConsecutiveDays: leaveType.maxConsecutiveDays,
   maxConsecutiveUnit: leaveType.maxConsecutiveUnit,
+  // 0a9934e0 stage 1 — Minimum days per application (NULL ⇒ no minimum), checked once `days` is known.
+  minDaysPerApplication: leaveType.minDaysPerApplication,
   maxDaysPerLeaveYear: leaveType.maxDaysPerLeaveYear,
   maxDaysPeriod: leaveType.maxDaysPeriod,
   yearCycleOverride: leaveType.yearCycleOverride,
@@ -4086,6 +4135,8 @@ export async function requestLeave(
     }
 
     if (days <= 0) throw new LeaveNoDaysInRangeError();
+    // 0a9934e0 stage 1 — Minimum days per application, on the days this application charges (Emergency exempt).
+    if (lt) assertMinDaysPerApplication(lt, days);
 
     // Configurable Negative Leave Balance Validation (0ef0defd): submit-time balance guard. When the leave type
     // has allow_negative_balance=false (the default), reject an application whose days exceed the employee's
@@ -8494,6 +8545,8 @@ async function editLeaveRequestInTransaction(
         // 7daac043: the unit the notice requirement is read in. An edit re-runs the SAME gate as submission,
         // so it must read the same column or an edit could rescue an application the submission refused.
         minAdvanceDayType: leaveType.minAdvanceDayType,
+        // 0a9934e0 stage 1 — the minimum an edit is held to, the same as submission.
+        minDaysPerApplication: leaveType.minDaysPerApplication,
         customMessages: leaveType.customMessages,
         // Duplicate Leave Application Restriction (d5e51c34): same-date double-booking policy — enforced below
         // after the AM/PM slot-clash guard, EXCLUDING this very request. null ⇒ 'allow'.
@@ -8683,6 +8736,8 @@ async function editLeaveRequestInTransaction(
     }
 
     if (days <= 0) throw new LeaveNoDaysInRangeError();
+    // 0a9934e0 stage 1 — the same minimum on an edit, measured on the edited days (Emergency exempt).
+    assertMinDaysPerApplication(lt, days);
 
     // Configurable Negative Leave Balance Validation (0ef0defd): submit/edit-time balance guard, mirroring the
     // requestLeave check. availableLeaveBalance EXCLUDES this very request (req.id) from its own pending

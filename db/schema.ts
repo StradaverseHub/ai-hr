@@ -2008,6 +2008,11 @@ export const leaveType = pgTable('leave_type', {
   // which. See test/shared-leave-group-single-mechanism.test.ts, widened in the open to say exactly that.
   maxConsecutiveDays: numeric('max_consecutive_days', { precision: 6, scale: 2 }),
   maxConsecutiveUnit: text('max_consecutive_unit'), // 'calendar_days' | 'working_days' (null when Unlimited)
+  //   minDaysPerApplication — 0a9934e0 stage 1 (migration 10170): the fewest days one application may count, in
+  //     0.5-day steps. NULL ⇒ no minimum (every row that predates it). Compared with the days the application
+  //     CHARGES, after the type's counting rule. CHECK leave_type_min_days_per_application_check: NULL, or >= 0.5
+  //     and a multiple of 0.5. updateLeaveType refuses a maximum below it.
+  minDaysPerApplication: numeric('min_days_per_application', { precision: 6, scale: 2 }),
   //   maxBalanceDays — the Maximum Balance clamp (9d8cf621). NOTE its source: this exists TODAY only as a
   //     PER-SERVICE-BAND value inside `accrual.serviceBands[].maxBalanceDays`, never at policy level. The
   //     bands are the DAYS half of the split and move to scheme_leave_entitlement.service_bands, so the cap

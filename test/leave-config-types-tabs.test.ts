@@ -161,6 +161,13 @@ const MARKERS = [
   // off the identity form into its own form under More settings — which is exactly that case.
   'aiSensitivity',
   'payrollImpact',
+  // 0a9934e0 stage 1 — Step 1's application-rule sections. Three NEW markers, none merged into a neighbour:
+  // `minDays` (the new Minimum days per application), `counting` (Leave Duration Calculation, now HR-writable)
+  // and `applicationFields` (Attachment / Reason Required or Optional, which left the document card on tab 4).
+  // The moved forms (carry, maximum consecutive, backdating, advance notice, day types) keep their own markers.
+  'minDays',
+  'counting',
+  'applicationFields',
   // TAB 2 — who is eligible
   'eligibility',
   // TAB 3 — what they are entitled to
@@ -201,7 +208,7 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     expect(newScreen).toContain(`<input type="hidden" name="${marker}" value="1" />`);
   });
 
-  it('renders the 25 listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula)', () => {
+  it('renders the 28 listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields)', () => {
     const count = [...newScreen.matchAll(/name="[a-zA-Z]+" value="1"/g)].length;
     expect(count, 'a marker was added, dropped or merged').toBe(MARKERS.length);
   });
@@ -331,14 +338,20 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   balanceSource: [posted('balanceSourceMode'), posted('balanceSourceTypeId')],
   allowUpl: [posted('allowUnpaidLeaveValue')],
   durations: [posted('duration')],
+  // 0a9934e0 stage 1 — the attachment and reason Required / Optional switches LEFT this card for Step 1's
+  // Application Fields (below); the card keeps the attachment details and the HR remark.
   document: [
-    posted('requiresDocument'),
     posted('mandatoryAfterDays'),
     posted('allowedMimeType'),
     posted('maxFileSizeMb'),
-    posted('employeeRemarkRequired'),
     posted('hrRemarkRequired'),
   ],
+  applicationFields: [
+    postedAs('requiresDocumentValue', /field: 'requiresDocumentValue'/),
+    postedAs('employeeRemarkRequiredValue', /field: 'employeeRemarkRequiredValue'/),
+  ],
+  minDays: [posted('minDaysPerApplication'), posted('customMessageMinDays')],
+  counting: [posted('countingValue')],
   applicationLimits: [posted('maxDaysPerLeaveYear'), posted('maxDaysPeriod')],
   maxConsecutive: [posted('maxConsecutiveDays'), posted('maxConsecutiveUnit')],
   // Each rule's custom message rides ITS OWN rule's marker — one sub-form, one atomic save.
@@ -561,7 +574,8 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     ['F13 eligibility gate', 'name="minServiceMonths"'],
     ['F13 probation', 'name="probation"'],
     ['F14 durations', 'name="duration"'],
-    ['F15 document', 'name="requiresDocument"'],
+    // 0a9934e0 stage 1 — the Required / Optional switch moved to Step 1's Application Fields.
+    ['F15 document', "field: 'requiresDocumentValue'"],
     ['F15 file types', 'name="allowedMimeType"'],
     ['F16 backdating', 'name="backdatingLimitDays"'],
     ['F17 advance notice', 'name="minAdvanceDays"'],

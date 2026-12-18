@@ -1988,16 +1988,24 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
     employeeRemarkRequired?: boolean;
     hrRemarkRequired?: boolean;
   } = {};
+  // 0a9934e0 stage 1 — the two Required / Optional switches (attachment, reason) MOVED to Step 1's Application
+  // Fields, under their own `applicationFields=1` marker. The `document=1` card on tab 4 keeps the attachment
+  // details and the HR remark, and no longer posts the two switches, so it must not read them as off.
   if (touchDocument) {
     const afterRaw = String(fd.get('mandatoryAfterDays') ?? '').trim();
     const mbRaw = String(fd.get('maxFileSizeMb') ?? '').trim();
     docFields = {
-      requiresDocument: fd.get('requiresDocument') === 'on',
       mandatoryAfterDays: afterRaw === '' ? null : Number(afterRaw),
       allowedMimeTypes: fd.getAll('allowedMimeType').map(String),
       maxDocBytes: mbRaw === '' ? 10 * 1024 * 1024 : Math.round(Number(mbRaw) * 1024 * 1024),
-      employeeRemarkRequired: fd.get('employeeRemarkRequired') === 'on',
       hrRemarkRequired: fd.get('hrRemarkRequired') === 'on',
+    };
+  }
+  if (fd.get('applicationFields') === '1') {
+    docFields = {
+      ...docFields,
+      requiresDocument: fd.get('requiresDocumentValue') === 'required',
+      employeeRemarkRequired: fd.get('employeeRemarkRequiredValue') === 'required',
     };
   }
   // Unpaid payroll-impact: the sub-form posts `payrollImpact=1` (marker) so a rename / eligibility / durations
@@ -2238,11 +2246,15 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   // a non-empty string stores the notice shown to employees on the leave apply form. Rides the SAME shared
   // customMessages JSONB + merge convention as the two block messages, so saving one never clobbers the others.
   const touchApplyNotice = fd.get('applyNotice') === '1';
+  // 0a9934e0 stage 1 — Minimum days per application posts `minDays=1` (marker) with the figure (blank ⇒ no
+  // minimum) and its own custom message; any other card leaves both untouched.
+  const touchMinDays = fd.get('minDays') === '1';
   const applyNoticeEnabled = fd.get('enableApplyNotice') === 'on';
   const customMessageFields =
-    touchBackdating || touchMinAdvance || touchApplyNotice
+    touchBackdating || touchMinAdvance || touchApplyNotice || touchMinDays
       ? {
           customMessages: {
+            ...(touchMinDays ? { minDaysPerApplication: String(fd.get('customMessageMinDays') ?? '').trim() } : {}),
             ...(touchBackdating ? { backdatingLimitDays: String(fd.get('customMessageBackdating') ?? '').trim() } : {}),
             ...(touchMinAdvance ? { minAdvanceDays: String(fd.get('customMessageMinAdvance') ?? '').trim() } : {}),
             ...(touchApplyNotice
@@ -2300,6 +2312,17 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       ...balanceSourceFields,
       ...allowUplFields,
       ...dayTypeInclusionFields,
+      // 0a9934e0 stage 1 — the minimum (blank ⇒ null) and the Leave Duration Calculation choice, each on its marker.
+      ...(touchMinDays
+        ? {
+            minDaysPerApplication: String(fd.get('minDaysPerApplication') ?? '').trim() === ''
+              ? null
+              : Number(String(fd.get('minDaysPerApplication')).trim()),
+          }
+        : {}),
+      ...(fd.get('counting') === '1'
+        ? { counting: (fd.get('countingValue') === 'working_days' ? 'working_days' : 'calendar_days') as 'calendar_days' | 'working_days' }
+        : {}),
       ...overrideRulesFields,
       ...visualFields,
       ...leaveUnitFields,
