@@ -464,6 +464,17 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'leaveManagementYearInputsTx (board faec69d3) reads the Leave Year selector\'s inputs the same way, and '
   +'leaveManagementDetailRecordsTx (board e69ea031) the records behind one overview row.',
   names:['leaveManagementDetailRecordsTx','leaveManagementHeaderTx','leaveManagementYearInputsTx','verifiedInquirySelectionTx']},
+ {reason:'Reads and writes behind Leave Settings > Leave Reasons (board f03e1456): the tenant\'s list of reasons is configuration '
+  +'a person keeps through the screen (its server actions are backlog:confirm in lib/ai/agent-capability-inventory.ts), and '
+  +'the application forms read the active ones to offer them. No Leave tool reads or writes the list: the apply tool keeps a '
+  +'typed reason (docs/adr/2026-12-18-leave-reasons.md decision 5). A contract is the owner\'s decision, not the build\'s. '
+  +'Classified by the f03e1456 build (18 December 2026).',
+  names:['createLeaveReason','listActiveLeaveReasons','listLeaveReasons','renameLeaveReason','setLeaveReasonActive']},
+ {reason:'A composition variant (board f03e1456): it decides the reason an application records inside the transaction '
+  +'requestLeave or editLeaveRequest already holds, so no tool call can run it on its own.',
+  names:['resolveLeaveReasonForApplicationTx']},
+ {reason:'Pure normalisation of a typed reason name (board f03e1456) over a value its caller already holds: it reads '
+  +'nothing by itself, so a tool call has nothing to ask it.',names:['cleanLeaveReasonName']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

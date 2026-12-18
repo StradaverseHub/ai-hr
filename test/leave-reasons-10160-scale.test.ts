@@ -206,8 +206,9 @@ describe('10160 leave_reason at group scale (71 companies, 3,000 employments)',(
    state.session=personaCtx(persona);
    const observed=await measure('page','page',persona,()=>serverTreeSnapshot(createElement(LeaveConfigReasonsPage,{searchParams:Promise.resolve({})})));
    const text=JSON.stringify(observed.result);
-   // serverTreeSnapshot sorts each object's keys, so a row reads {"active":…,"id":…,"name":…}.
-   const shown=[...text.matchAll(/"active":(?:true|false),"id":"([0-9a-f-]{36})","name":"[^"]*"/g)].map(m=>m[1]).sort();
+   // serverTreeSnapshot sorts each object's keys and renders a boolean as null, so a row reads
+   // {"active":null,"id":…,"name":…} (test/helpers/server-tree-snapshot.ts).
+   const shown=[...text.matchAll(/"active":null,"id":"([0-9a-f-]{36})","name":"[^"]*"/g)].map(m=>m[1]).sort();
    expect(shown,`${persona}: every reason of the tenant, active and inactive`).toEqual(all);
    expect(text).toContain('Fictional reason 000');
    first??=observed.statements.length;
