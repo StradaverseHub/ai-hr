@@ -102,7 +102,7 @@ describe('Movement import across companies (7117b03e)',()=>{
   // The save gives the same answer and writes nothing.
   // (With no employee passing the check the save either refuses the request or imports nothing; either way nothing is written.)
   const saved=await confirm(ctx,backdated,p).catch((error:unknown)=>error);
-  if(!(saved instanceof Error))expect(saved.imported).toBe(0);
+  if(!(saved instanceof Error))expect((saved as {imported:number}).imported).toBe(0);
   expect(await events()).toBe(eventsBefore);
   expect((await movementHistory(ctx,emp)).length).toBe(historyBefore);
   expect(await movementCurrentState(ctx,emp)).toEqual(stateBefore);

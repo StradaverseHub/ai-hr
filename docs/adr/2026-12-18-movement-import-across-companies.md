@@ -28,11 +28,13 @@ only the company (and what follows it) changes from its date (b7b22514, the date
    Entity Transfer row needs both.
 2a. **History before a later Entity Transfer is refused for now** (coordinator decision, option b, 18 Dec 2026). A row
    that changes the company or position record (company, department, position, business unit, cost centre, location or
-   employment type) on a date before the employee's current company and position record is refused at the check with
+   employment type) on a date in an earlier company period than the employee's current company and position record
+   (that is, before a later Entity Transfer, recorded as a movement or an untagged change) is refused at the check with
    the save's own reason, `movement_before_current_record` naming that record's date as DD-MMM-YYYY, so the check and
    the save always give the same answer and nothing is written. Hired, history-classified and Update/Delete rows keep
-   their own owners; rows that change no company or position value (a back-dated salary change, for example) are
-   unaffected. Importing such history by replaying the later movements through the import (as createMovementEvent does
+   their own owners, as do a later information correction or mapping (the writers name or place those) and a back-dated
+   insert before a later movement in the same company (inserted in date order, with Remarks). Rows that change no
+   company or position value (a back-dated salary change, for example) are unaffected. Importing such history by replaying the later movements through the import (as createMovementEvent does
    for a single back-dated movement) is a possible later item; it would replay statutory and payroll history and needs
    its own decision.
 3. **Preview.** Each checked row shows "Company on this date" (with 0eb763ed's Direct Superior on this date). Employment

@@ -699,7 +699,7 @@ async function applyRowTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,i
  // Board 7117b03e (coordinator decision, option b) — a row that changes the company or position record on a date before
  // the employee's current record is refused at the check with the save's own reason, so the check and the save always
  // agree. Importing history before a later Entity Transfer through replay is a possible later item (ADR 2026-12-18).
- if(!record.hired&&!record.history&&!isCorrection(record)&&!('recordOnly' in input&&input.recordOnly===true))await refuseBeforeCurrentAssignmentTx(tx,ctx,id,input);
+ if(!record.hired&&!record.history&&!isCorrection(record))await refuseBeforeCurrentAssignmentTx(tx,ctx,id,input);
  // Board 0fa3eb53 — the check's Payroll effect, from the writer's own deltas against the state the movement meets on
  // its date, read just before it is written (inside this employee's savepoint, in a nested savepoint so a refused read
  // can never disturb the write: it shows no effect and the writer reports the row). The commit carries the checked view.
@@ -728,20 +728,29 @@ async function applyRowTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,i
 const ASSIGNMENT_FIELDS=['companyId','departmentId','positionId','businessUnitId','costCenterId','locationId','employmentType'] as const;
 /** Board 7117b03e — the assignment writers refuse a change dated before the current (open) assignment record
  * (AssignmentBeforeCurrentStartError, org.ts). Ask the same question before the write: a row whose company or position
- * values differ from the record in force on its date, dated before the open record, gets that refusal. Two bounded reads. */
+ * values differ from the record in force on its date, dated in an earlier company period than the open record that a
+ * later movement (or untagged change) started (history before a later Entity Transfer), gets that refusal. Every import row asks to be record-only when it changes nothing (ba3d0460), so
+ * the flag is not a reason to skip: the comparison with the dated record is. Bounded reads only. */
 async function refuseBeforeCurrentAssignmentTx(tx:Tx,ctx:SessionContext,employmentId:string,input:CreateMovementInput){
  const date=input.effectiveDate;if(String(input.kind)==='hired'||!isCalendarDate(date)||date>todayInKualaLumpur())return;
  const given=input as Partial<Record<(typeof ASSIGNMENT_FIELDS)[number],unknown>>;
  const fields=ASSIGNMENT_FIELDS.filter(field=>typeof given[field]==='string'&&given[field]!=='');
  if(!fields.length)return;
- const [open]=await tx.select({validFrom:assignment.validFrom}).from(assignment)
+ const [open]=await tx.select({validFrom:assignment.validFrom,companyId:assignment.companyId}).from(assignment)
   .where(and(eq(assignment.employmentId,employmentId),isNull(assignment.validTo),isNull(assignment.supersededAt))).limit(1);
  if(!open||date>=open.validFrom)return;
  const [dated]=await tx.select({companyId:assignment.companyId,departmentId:assignment.departmentId,positionId:assignment.positionId,businessUnitId:assignment.businessUnitId,costCenterId:assignment.costCenterId,locationId:assignment.locationId,employmentType:assignment.employmentType}).from(assignment)
   .where(and(eq(assignment.employmentId,employmentId),isNull(assignment.supersededAt),lte(assignment.validFrom,date),or(isNull(assignment.validTo),gt(assignment.validTo,date)))).limit(1);
+ // Only history before a later company change (an Entity Transfer) is refused: a back-dated insert before a later
+ // movement in the same company keeps its own owner (inserted in date order, with Remarks).
+ if(!dated||!dated.companyId||!open.companyId||dated.companyId===open.companyId)return;
  // A dimension the dated record leaves empty (older records carry no type or cost centre) is not counted as a change.
- if(dated&&fields.every(field=>{const value=(dated as Record<string,unknown>)[field];return value===given[field]||(value==null&&field!=='companyId'&&field!=='departmentId'&&field!=='positionId');}))return;
- throw new AssignmentBeforeCurrentStartError(open.validFrom,date,await blockingAssignmentSourceTx(tx,ctx.tenantId,employmentId,date));
+ if(fields.every(field=>{const value=(dated as Record<string,unknown>)[field];return value===given[field]||(value==null&&field!=='companyId'&&field!=='departmentId'&&field!=='positionId');}))return;
+ // A later information correction or mapping is the writers' own case (they place the movement before it, or name
+ // the correction): only a later movement or untagged change is refused here, as the save refuses it.
+ const source=await blockingAssignmentSourceTx(tx,ctx.tenantId,employmentId,date);
+ if(source&&(source.kind==='correction'||source.kind==='mapping'))return;
+ throw new AssignmentBeforeCurrentStartError(open.validFrom,date,source);
 }
 /** Board 0eb763ed — the administrative line in force on `date` for the employee, with the superior's Employee ID and name
  * when the importer may view them (otherwise no name: nothing outside the importer's access is shown). One bounded read. */
