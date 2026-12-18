@@ -7216,6 +7216,38 @@ export async function countedDatesForSpans(
   return out;
 }
 
+/**
+ * a8ccc5ab — the counted WEIGHT of each date of each span (Leave Management › Leave Taken). The sibling of
+ * countedDatesForSpans above, read-only: the employment's schedule is resolved ONCE and its holidays ONCE over the
+ * union of the working-counted spans, then every date is weighed by the SAME rule the leave was applied for under
+ * (countedDayWeight: 1 per calendar date for a calendar-counted type; 0 / 0.5 / 1 by roster, holidays and the type's
+ * day-type inclusion otherwise). Only dates that weigh more than 0 are returned, in date order. Nothing here decides a
+ * deduction; the caller compares the sum with the application's recorded days before it relies on the split.
+ */
+export async function countedDateWeightsForSpans(
+  tx: Tx,
+  employmentId: string,
+  spans: readonly { key: string; start: string; end: string; counting?: string | null; dayTypeInclusion?: unknown }[],
+): Promise<Map<string, { date: string; weight: number }[]>> {
+  const out = new Map<string, { date: string; weight: number }[]>();
+  const working = spans.filter((span) => span.counting !== 'calendar_days');
+  let schedule: LeaveResolvedSchedule | undefined;
+  let holidays = new Set<string>();
+  if (working.length > 0) {
+    const from = working.reduce((date, span) => (span.start < date ? span.start : date), working[0].start);
+    const to = working.reduce((date, span) => (span.end > date ? span.end : date), working[0].end);
+    holidays = await resolveHolidaySet(tx, employmentId, from, to);
+    schedule = await resolveSchedule(tx, employmentId);
+  }
+  for (const span of spans) {
+    const inclusion = normalizeDayTypeInclusion(span.dayTypeInclusion);
+    out.set(span.key, eachDate(span.start, span.end)
+      .map((date) => ({ date, weight: span.counting === 'calendar_days' ? 1 : countedDayWeight(date, span.counting, schedule!, holidays, inclusion) }))
+      .filter((day) => day.weight > 0));
+  }
+  return out;
+}
+
 async function isCancellationSplitGroup(tx: Tx, parentGroupId: string, employmentId: string): Promise<boolean> {
   const [row] = await tx.select({id:leaveRequest.id}).from(leaveRequest)
     .where(and(eq(leaveRequest.parentGroupId,parentGroupId),eq(leaveRequest.employmentId,employmentId),cancellationSplitGroupSql)).limit(1);

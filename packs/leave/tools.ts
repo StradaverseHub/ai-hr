@@ -464,6 +464,15 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'leaveManagementYearInputsTx (board faec69d3) reads the Leave Year selector\'s inputs the same way, and '
   +'leaveManagementDetailRecordsTx (board e69ea031) the records behind one overview row.',
   names:['leaveManagementDetailRecordsTx','leaveManagementHeaderTx','leaveManagementYearInputsTx','verifiedInquirySelectionTx']},
+ {reason:'Leave Management\'s Leave Taken, Leave History and Adjustment History tabs (board a8ccc5ab): the reads run inside the '
+  +'Leave Inquiry snapshot the page already holds, for the one employee that snapshot admitted, so no tool call can run them on '
+  +'their own; the pure helpers (the counting and reconciliation rules, the derived history status, the reference format) work over '
+  +'values their caller already holds. countedDateWeightsForSpans is the leave owner\'s day-weight rule exposed read-only for '
+  +'that read (schedule and holidays resolved once). A contract for any of them is the owner\'s decision, not the build\'s. '
+  +'Classified by the a8ccc5ab build (18 December 2026).',
+  names:['countedDateWeightsForSpans','deriveLeaveHistoryStatus','leaveApplicationReference','leaveManagementAdjustmentBalanceTx',
+   'leaveManagementAdjustmentsTx','leaveManagementHistoryDetailsTx','leaveManagementHistoryTx','leaveManagementTakenTx','reconcileLeaveTaken',
+   'summariseLeaveTaken']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});
