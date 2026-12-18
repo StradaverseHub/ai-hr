@@ -22,6 +22,8 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import type { SessionContext } from '@/db/client';
 import { todayInKualaLumpur } from '@/lib/hr-date';
+import { listLeaveTypes } from '@/core/read';
+import { leaveTypeOwnTierRules, serviceDurationMessage } from '@/app/admin/leave/entitlements/templates/entitlement-tier-display';
 import { formatDays } from '@/lib/day-format';
 import { STATUTORY_APPLY_SEEDED_CODES, isStatutoryApplyLeaveType } from '@/lib/leave-statutory';
 import { LEAVE_TYPE_SETUP_STEPS, leaveTypeSetupHref, leaveTypeSetupStep, type LeaveTypeSetupStep } from '@/lib/leave-type-setup';
@@ -52,7 +54,7 @@ import {
   updateEntitlementTemplateAction,
 } from '@/app/admin/leave/entitlements/templates/actions';
 import { EntitlementTableCards, selectionFilterFields } from '@/app/admin/leave/entitlements/templates/entitlement-table-cards';
-import { loadSelectionCriteriaSections, toEditable } from '@/app/admin/leave/entitlements/templates/entitlement-tables-block';
+import { loadSelectionCriteriaSections, selectionDataFrom, toEditable } from '@/app/admin/leave/entitlements/templates/entitlement-tables-block';
 import { EntitlementConflictList } from '@/app/admin/leave/entitlements/templates/entitlement-conflict-list';
 import { EntitlementTableSelection, LeaveTypeUncoveredList } from '@/app/admin/leave/entitlements/templates/entitlement-selection-panel';
 import { LeaveTypeSetupBasicStep } from './basic-step';
@@ -184,11 +186,14 @@ async function TablesStep({ s, type, editLineageId }: { s: SessionContext; type:
   const t = await getTranslations('admin.leaveTypeSetup');
   const tTpl = await getTranslations('admin.entitlementTemplates');
   const today = todayInKualaLumpur();
-  const [templates, overlap, criteriaSections] = await Promise.all([
+  const [templates, overlap, criteriaSections, leaveTypes] = await Promise.all([
     listEntitlementTemplates(s, { leaveTypeId: type.id }),
     checkEntitlementTableOverlap(s, { leaveTypeIds: [type.id], asOf: today }),
     loadSelectionCriteriaSections(s),
+    // a4c7243d stage 1 — the type's rule columns (projected by `listLeaveTypes`), for the "Not used yet" notice only.
+    listLeaveTypes(s),
   ]);
+  const ownTierRules = leaveTypeOwnTierRules(leaveTypes.find((x) => x.id === type.id));
   const heads = openHeads(templates, today);
   const inForce = heads.filter((x) => x.validFrom <= today);
   const later = heads.filter((x) => x.validFrom > today);
@@ -202,15 +207,8 @@ async function TablesStep({ s, type, editLineageId }: { s: SessionContext; type:
         leaveTypeId={type.id}
         tables={inForce}
         defaultLineageId={type.defaultTableLineageId}
-        selection={{
-          conflicts: overlap.conflicts,
-          conflictCount: overlap.conflictCount,
-          conflictCountByType: Object.fromEntries(overlap.conflictCountByType),
-          conflictTables: [...overlap.conflictTables],
-          membersByTable: Object.fromEntries(overlap.membersByTable),
-          uncoveredByType: Object.fromEntries(overlap.uncoveredByType),
-          selectionByTable: Object.fromEntries(overlap.selectionByTable),
-        }}
+        selection={selectionDataFrom(overlap)}
+        ownTierRules={ownTierRules}
         criteriaSections={criteriaSections}
         returnField={setupField}
         manageHref={(lineageId) => leaveTypeSetupHref(type.id, 'tables', { edit: lineageId }, 'setup-table-form')}
@@ -262,6 +260,7 @@ async function TablesStep({ s, type, editLineageId }: { s: SessionContext; type:
                 key={editing?.lineageId ?? 'new'}
                 initial={editing ? toEditable(editing.serviceBands) : []}
                 maxBands={MAX_SERVICE_BANDS}
+                ownTierRules={ownTierRules}
               />
               <EntitlementSaveModeNote />
               <div className="flex flex-wrap items-center gap-2">
@@ -309,6 +308,7 @@ async function TablesStep({ s, type, editLineageId }: { s: SessionContext; type:
 async function ReviewStep({ s, type }: { s: SessionContext; type: LeaveTypeSetupBasics }) {
   const t = await getTranslations('admin.leaveTypeSetup');
   const tSel = await getTranslations('admin.entitlementSelection');
+  const tTpl = await getTranslations('admin.entitlementTemplates');
   const [review, criteriaSections] = await Promise.all([
     reviewLeaveTypeSetup(s, { leaveTypeId: type.id }),
     loadSelectionCriteriaSections(s),
@@ -351,13 +351,14 @@ async function ReviewStep({ s, type }: { s: SessionContext; type: LeaveTypeSetup
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {table.serviceBands
-                    .map((b) =>
-                      t('tierSummary', {
-                        from: b.fromYears,
-                        to: b.toYears == null ? tSel('openEnded') : String(b.toYears),
+                    .map((b) => {
+                      // a4c7243d stage 1 — the same plain-words Service Duration as the cards and the editor.
+                      const d = serviceDurationMessage(b);
+                      return t('tierSummary', {
+                        duration: tTpl(d.key, d.values),
                         days: b.days == null ? '—' : formatDays(b.days),
-                      }),
-                    )
+                      });
+                    })
                     .join(' · ')}
                 </p>
                 <p className="text-sm" data-testid={`setup-review-count-${table.lineageId}`}>

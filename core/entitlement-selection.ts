@@ -237,6 +237,15 @@ export type TableOverlapReport = {
   membersByTable: Map<string, number>;
   /** Per leave type asked: active employees no (non-default) table's selection holds. */
   uncoveredByType: Map<string, number>;
+  /**
+   * a4c7243d stage 1 — the same two populations split by COMPLETED YEARS OF SERVICE on `asOf` (key: years as a string,
+   * value: employees), so the cards can show how many employees fall in each tier. Counted from `employment.hired_on`
+   * by the anniversary exactly as `serviceYearsAt` counts (`age()`'s year part, never rounded up), inside the SAME
+   * statement as the counts above — no per-tier or per-employee query. Bucketing years into a table's tiers is the
+   * caller's (`tierCountsFromYears`), because the tiers are configuration it already holds.
+   */
+  membersByTableYears: Map<string, Record<string, number>>;
+  uncoveredYearsByType: Map<string, Record<string, number>>;
   /** Per table lineage: its selection, for the cards and the panel. */
   selectionByTable: Map<string, TableSelectionSummary>;
 };
@@ -274,6 +283,8 @@ export async function checkEntitlementTableOverlapTx(
     conflictTables: new Set(),
     membersByTable: new Map(),
     uncoveredByType: new Map(),
+    membersByTableYears: new Map(),
+    uncoveredYearsByType: new Map(),
     selectionByTable: new Map(),
   };
   if (typeIds.length === 0) return report;
@@ -345,6 +356,8 @@ export async function checkEntitlementTableOverlapTx(
       tables: string[] | null;
       members: Record<string, number> | null;
       uncovered: Record<string, number> | null;
+      members_years: Record<string, Record<string, number>> | null;
+      uncovered_years: Record<string, Record<string, number>> | null;
     }>(sql`with emp as materialized (
         select employment.* from employment where ${IN_WORKFORCE_SCOPE} and ${activeOn(p.asOf)}),
       sel(employment_id, lineage_id, leave_type_id) as (${union}),
@@ -364,7 +377,25 @@ export async function checkEntitlementTableOverlapTx(
            select lt.id::text as lt,
                   (select count(*)::int from emp as employment
                     where not exists (select 1 from sel s where s.employment_id = employment.id and s.leave_type_id = lt.id)) as n
-             from unnest(${uuidArrayParam(typeIds)}) as lt(id)) u) as uncovered`),
+             from unnest(${uuidArrayParam(typeIds)}) as lt(id)) u) as uncovered,
+        (select jsonb_object_agg(y.lineage_id, y.by_years) from (
+           select z.lineage_id, jsonb_object_agg(z.yrs, z.n) as by_years from (
+             select s.lineage_id::text as lineage_id,
+                    greatest(0, extract(year from age(${p.asOf}::date, e.hired_on))::int) as yrs,
+                    count(distinct s.employment_id)::int as n
+               from sel s join emp e on e.id = s.employment_id
+              group by 1, 2) z
+           group by z.lineage_id) y) as members_years,
+        (select jsonb_object_agg(y.lt, y.by_years) from (
+           select z.lt, jsonb_object_agg(z.yrs, z.n) as by_years from (
+             select lt.id::text as lt,
+                    greatest(0, extract(year from age(${p.asOf}::date, employment.hired_on))::int) as yrs,
+                    count(*)::int as n
+               from unnest(${uuidArrayParam(typeIds)}) as lt(id)
+               join emp as employment
+                 on not exists (select 1 from sel s where s.employment_id = employment.id and s.leave_type_id = lt.id)
+              group by 1, 2) z
+           group by z.lt) y) as uncovered_years`),
   );
 
   report.conflictCount = Number(row?.conflict_count ?? 0);
@@ -372,6 +403,8 @@ export async function checkEntitlementTableOverlapTx(
   for (const l of row?.tables ?? []) report.conflictTables.add(l);
   for (const [l, n] of Object.entries(row?.members ?? {})) report.membersByTable.set(l, Number(n));
   for (const [lt, n] of Object.entries(row?.uncovered ?? {})) report.uncoveredByType.set(lt, Number(n));
+  for (const [l, byYears] of Object.entries(row?.members_years ?? {})) report.membersByTableYears.set(l, byYears ?? {});
+  for (const [lt, byYears] of Object.entries(row?.uncovered_years ?? {})) report.uncoveredYearsByType.set(lt, byYears ?? {});
   report.conflicts = (row?.conflicts ?? []).map((c) => ({
     employmentId: c.id,
     name: c.name,
