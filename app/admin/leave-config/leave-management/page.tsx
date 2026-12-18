@@ -21,6 +21,11 @@ import { WorkspaceSwitchGuard, WorkspaceTabs, type WorkspaceTab } from './worksp
 import { leaveEntitlementDetailsTx, leaveEntitlementOverviewTx, type LeaveEntitlementDetails, type LeaveEntitlementOverview } from './overview-data';
 import { EntitlementOverview } from './entitlement-overview';
 import { EntitlementDetails } from './entitlement-details';
+import { EntitlementDrawer, type DrawerFigure } from './entitlement-drawer';
+import { formatDays } from '@/lib/day-format';
+import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
+import { isPoolBorrower } from '@/lib/shared-leave-balance';
+import { groupOverviewRows } from '@/lib/leave-entitlement-overview';
 
 /** One collapse state for this screen alone (r369): folding the list here says nothing about Employee Balances. */
 const PANEL_COOKIE = 'leave-management-panel';
@@ -62,6 +67,8 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
   const tStatus = await getTranslations('people.employeeStatus');
   const tPeople = await getTranslations('people.list');
   const tInq = await getTranslations('leave.inquiry');
+  const tMe = await getTranslations('me');
+  const tf = await getTranslations(LEAVE_FIGURE_NS);
   const locale = await getLocale();
   const sp = await searchParams;
   const today = todayInKualaLumpur();
@@ -75,6 +82,7 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
   const rawType = typeof sp.type === 'string' && sp.type ? sp.type : undefined;
   // faec69d3 — `?leaveYear=`: the Leave Entitlement tab's year (narrowed to the offered years by My Leave's rule).
   const rawYear = typeof sp.leaveYear === 'string' ? sp.leaveYear : undefined;
+  const dashFigure = '—';
   try {
     // Only `emp` reaches the inquiry query: the workspace has no date, type or paging filters of its own.
     const query = parseInquiryQuery({ emp: sp.emp }, 'balances');
@@ -132,6 +140,27 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
     return `${ROUTE}?${qs.toString()}`;
   };
   const tabs: WorkspaceTab[] = TABS.map((key) => ({ key, label: t(TAB_LABEL[key]), href: hrefFor(key), viewKey: key }));
+  /** 6da9ffc4 — a leave type's Details drawer address: this year's workspace with that `?type=`. */
+  const typeAddress = (typeId: string) => {
+    const qs = new URLSearchParams(yearHidden);
+    qs.delete('type');
+    if (overview && overview.selectedYear !== overview.currentYear) qs.set('leaveYear', String(overview.selectedYear));
+    qs.set('type', typeId);
+    return `${ROUTE}?${qs.toString()}`;
+  };
+  const openRow = details?.open ? details.row : null;
+  /** The row's seven figures, exactly as the overview prints them, repeated in the drawer's header. */
+  const drawerFigures: DrawerFigure[] = openRow ? [
+    { key: 'fullEntitlement', label: t('colAnnualEntitlement'), value: openRow.fullEntitlement == null ? dashFigure : formatDays(openRow.fullEntitlement) },
+    { key: 'ytdEntitled', label: tf(LEAVE_FIGURE_LABEL_KEY.ytdEntitled), value: openRow.ytdEntitled == null ? dashFigure : formatDays(openRow.ytdEntitled) },
+    { key: 'broughtForward', label: tInq('colBroughtForward'), value: openRow.broughtForward == null ? dashFigure : formatDays(openRow.broughtForward) },
+    { key: 'adjustment', label: tMe('leaveBalanceTable.colAdjustment'), value: openRow.adjustment == null ? dashFigure : formatDays(openRow.adjustment) },
+    { key: 'taken', label: t('colLeaveTaken'), value: openRow.taken == null ? dashFigure : formatDays(openRow.taken) },
+    { key: 'pending', label: t('colPendingDuration'), value: formatDays(openRow.pending) },
+    isPoolBorrower(openRow)
+      ? { key: 'available', label: tf(LEAVE_FIGURE_LABEL_KEY.available), value: t('usesPoolBalance', { pool: openRow.sharedBalance!.sourceLeaveTypeName }) }
+      : { key: 'available', label: tf(LEAVE_FIGURE_LABEL_KEY.available), value: formatDays(openRow.available), negative: openRow.available < 0 },
+  ] : [];
 
   const panelCookies = await cookies();
   const panelDefaultOpen = !profile || (panelCookies.get(`${PANEL_COOKIE}-selected`)?.value === profile.employmentId && panelCookies.get(PANEL_COOKIE)?.value === '1');
@@ -207,24 +236,34 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
                           {t('details.closedNote', { year: overview.selectedYear })}
                         </p>
                       )}
-                      <EntitlementOverview overview={overview} action={ROUTE} hidden={yearHidden} selectedType={details?.open ? details.row.leaveTypeId : null} />
-                      {details?.open && (
-                        <WorkspaceSwitchGuard
-                          employeeId={profile.employmentId}
-                          viewKey={`${overview.selectedYear}|${details.row.leaveTypeId}`}
-                          watchViews
-                          viewScope="details"
-                          loadingLabel={t('details.loading')}
-                        >
-                          <EntitlementDetails
-                            details={details}
-                            employmentId={profile.employmentId}
-                            year={overview.selectedYear}
-                            backHref={`${yearAddress(false)}#leave-entitlement-row-${details.row.leaveTypeId}`}
-                            retryHref={`${yearAddress(true)}#leave-entitlement-details`}
-                          />
-                        </WorkspaceSwitchGuard>
-                      )}
+                      <EntitlementOverview overview={overview} action={ROUTE} hidden={yearHidden} selectedType={openRow?.leaveTypeId ?? null} />
+                      {/* 6da9ffc4 — the Details drawer, beside the overview (full screen below `lg`). */}
+                      <EntitlementDrawer
+                        open={openRow != null}
+                        typeId={openRow?.leaveTypeId ?? null}
+                        viewYear={overview.selectedYear}
+                        title={openRow ? t('details.title', { type: openRow.leaveType, year: overview.selectedYear }) : ''}
+                        context={t('details.drawerContext', { name: profile.name, code: profile.employeeCode ?? dash, year: overview.selectedYear })}
+                        figures={drawerFigures}
+                        options={groupOverviewRows(overview.rows).flatMap((g) => g.rows).filter((r) => r.breakdown != null && r.cycleStart != null).map((r) => ({ id: r.leaveTypeId, label: r.code ? `${r.leaveType} (${r.code})` : r.leaveType, href: typeAddress(r.leaveTypeId) }))}
+                        closeHref={yearAddress(false)}
+                      >
+                        {details?.open && (
+                          <WorkspaceSwitchGuard
+                            employeeId={profile.employmentId}
+                            viewKey={`${overview.selectedYear}|${details.row.leaveTypeId}`}
+                            watchViews
+                            viewScope="details"
+                            loadingLabel={t('details.loading')}
+                          >
+                            <EntitlementDetails
+                              details={details}
+                              employmentId={profile.employmentId}
+                              retryHref={yearAddress(true)}
+                            />
+                          </WorkspaceSwitchGuard>
+                        )}
+                      </EntitlementDrawer>
                     </div>
                   )
                 ) : (

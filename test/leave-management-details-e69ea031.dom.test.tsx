@@ -6,7 +6,7 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { createTranslator } from 'next-intl';
+import { NextIntlClientProvider, createTranslator } from 'next-intl';
 import messages from '../messages/en.json';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -59,19 +59,18 @@ const row = (over: Partial<LeaveEntitlementOverviewRow> = {}): LeaveEntitlementO
 } as LeaveEntitlementOverviewRow);
 const records = (over: Partial<LeaveManagementDetailRecords> = {}): LeaveManagementDetailRecords => ({
   adjustments: [
-    { effectiveOn: '2026-02-01', days: 2, reason: 'Fictional festive grant', enteredAt: '2026-02-01 08:00:00+00', madeBy: 'Fictional Siti Admin', madeAt: '2026-02-01 08:00:00+00', reversedBy: null, reversedAt: null, fromAdjustment: true },
-    { effectiveOn: '2026-03-01', days: 1, reason: 'Fictional correction', enteredAt: '2026-03-01 08:00:00+00', madeBy: 'Fictional Siti Admin', madeAt: '2026-03-01 08:00:00+00', reversedBy: 'Fictional Ravi Admin', reversedAt: '2026-03-02 03:00:00+00', fromAdjustment: true },
+    { effectiveOn: '2026-02-01', days: 2, reason: 'Fictional festive grant', enteredAt: '2026-02-01 08:00:00+00', madeBy: 'Fictional Siti Admin', madeAt: '2026-02-01 08:00:00+00', reversedBy: null, reversedAt: null, fromAdjustment: true, batchId: '0badcafe-1111-4111-8111-111111111111' },
+    { effectiveOn: '2026-03-01', days: 1, reason: 'Fictional correction', enteredAt: '2026-03-01 08:00:00+00', madeBy: 'Fictional Siti Admin', madeAt: '2026-03-01 08:00:00+00', reversedBy: 'Fictional Ravi Admin', reversedAt: '2026-03-02 03:00:00+00', fromAdjustment: true, batchId: null },
   ],
   adjustmentsMore: false,
-  applications: [{ requestId: REQ, startDate: '2026-02-10', endDate: '2026-02-11', days: 2, debited: 2, status: 'approved' }],
+  applications: [{ requestId: REQ, startDate: '2026-02-10', endDate: '2026-02-11', days: 2, debited: 2, status: 'approved', externalReference: null }],
   applicationsMore: false,
   tableEffectiveOn: '2025-07-01',
   ...over,
 });
 const open = (r = row(), rec: LeaveManagementDetailRecords | null = records()): Extract<LeaveEntitlementDetails, { open: true }> => ({ open: true, row: r, records: rec });
-const BACK = `/admin/leave-config/leave-management?emp=${EMP}&tab=entitlement#leave-entitlement-row-${AL}`;
-const RETRY = `/admin/leave-config/leave-management?emp=${EMP}&tab=entitlement&type=${AL}#leave-entitlement-details`;
-const show = async (det = open()) => render(await EntitlementDetails({ details: det, employmentId: EMP, year: 2026, backHref: BACK, retryHref: RETRY }));
+const RETRY = `/admin/leave-config/leave-management?emp=${EMP}&tab=entitlement&type=${AL}`;
+const show = async (det = open()) => render(await EntitlementDetails({ details: det, employmentId: EMP, retryHref: RETRY }));
 const section = (key: string) => screen.getByTestId(`leave-details-section-${key}`);
 const fieldText = (key: string) => document.querySelector(`[data-field="${key}"] dd`)!.textContent;
 const figure = (key: string) => document.querySelector(`[data-figure="${key}"]`)!.textContent;
@@ -79,18 +78,17 @@ const figure = (key: string) => document.querySelector(`[data-figure="${key}"]`)
 afterEach(cleanup);
 
 describe('e69ea031 Leave Entitlement Details', () => {
-  it('titles the section with the leave type and year, and Back returns to the row', async () => {
+  it('opens four sections, each opening and closing, in the reporter\'s order (6da9ffc4: the drawer\'s body)', async () => {
     await show();
-    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Fictional Annual · Leave Year 2026');
-    expect(screen.getByTestId('leave-details-back').getAttribute('href')).toBe(BACK);
-    expect(['config', 'summary', 'movement', 'balance'].map((k) => section(k).tagName)).toEqual(['DETAILS', 'DETAILS', 'DETAILS', 'DETAILS']);
-    expect(['config', 'summary', 'movement', 'balance'].map((k) => section(k).querySelector('summary')!.textContent))
-      .toEqual(['Entitlement Configuration', 'Entitlement Summary', 'Balance Movement', 'Current Balance']);
+    expect(['config', 'calculation', 'movement', 'history'].map((k) => section(k).tagName)).toEqual(['DETAILS', 'DETAILS', 'DETAILS', 'DETAILS']);
+    expect(['config', 'calculation', 'movement', 'history'].map((k) => section(k).querySelector('summary')!.textContent))
+      .toEqual(['Entitlement Configuration', 'Entitlement Calculation', 'Balance Movement', 'Transaction History']);
+    expect(['config', 'calculation', 'movement', 'history'].every((k) => (section(k) as HTMLDetailsElement).open)).toBe(true);
   });
 
   it('shows the entitlement configuration, with the table version\'s effective date', async () => {
     await show();
-    expect(fieldText('leaveType')).toBe('Fictional Annual');
+    expect(fieldText('eligibility')).toBe('Eligible through the benefit scheme Fictional Executive Scheme');
     expect(fieldText('table')).toBe('Fictional Executive TableThrough the benefit scheme Fictional Executive Scheme');
     expect(fieldText('band')).toBe('3 to 5 years of service');
     expect(fieldText('annual')).toBe('18.00');
@@ -112,6 +110,8 @@ describe('e69ea031 Leave Entitlement Details', () => {
     await show();
     expect(fieldText('fullEntitlement')).toBe('18.00');
     expect(fieldText('ytdEntitled')).toBe('7.50');
+    expect(fieldText('calcMethod')).toBe('Earned monthly');
+    expect(within(section('calculation')).getByTestId('explain').textContent).toBe('How this balance adds up');
     expect(screen.getByTestId('leave-details-proration').textContent).toBe('Not prorated: the full year applies.');
     const credits = within(screen.getByTestId('leave-details-credits')).getAllByRole('row').slice(1).map((r) => r.textContent);
     expect(credits).toEqual(['2026-01-31Entitlement grant1.50', '2026-04-01Recalculation (employee profile change)0.50']);
@@ -119,7 +119,7 @@ describe('e69ea031 Leave Entitlement Details', () => {
 
   it('lists each movement\'s records: brought forward, forfeits by kind, adjustments with who and when, taken and pending', async () => {
     await show();
-    expect(['broughtForward', 'forfeitedBf', 'adjustment', 'taken', 'pending'].map(figure)).toEqual(['3.00', '3.00', '2.50', '2.00', '1.00']);
+    expect(['ytdEntitled', 'broughtForward', 'forfeitedBf', 'adjustment', 'taken', 'pending'].map(figure)).toEqual(['7.50', '3.00', '3.00', '2.50', '2.00', '1.00']);
     expect(screen.getByTestId('leave-details-bf').textContent).toContain('Carried from the leave year ending 2025-12-31');
     expect(screen.getByTestId('leave-details-bf').textContent).toContain('2026-03-31');
     const forfeits = within(screen.getByTestId('leave-details-forfeits')).getAllByRole('row').slice(1).map((r) => r.textContent);
@@ -139,14 +139,34 @@ describe('e69ea031 Leave Entitlement Details', () => {
     expect(within(screen.getByTestId('leave-details-pending')).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['2026-07-011.00Pending']);
   });
 
-  it('shows the current balance: Available in bold (red when negative), Overutilized red above zero, and the explanation', async () => {
+  it('totals Balance Movement at the Available Balance (bold, red when negative), then Overutilized, red with the word', async () => {
     await show();
     const available = document.querySelector('[data-field="available"] dd')!;
     expect(available.textContent).toBe('-0.25');
     expect(available.className).toContain('font-semibold');
     expect(available.className).toContain('text-destructive');
-    expect(document.querySelector('[data-field="overutilized"] dd')!.getAttribute('data-over')).toBe('true');
-    expect(screen.getByTestId('explain').textContent).toBe('How this balance adds up');
+    const over = document.querySelector('[data-field="overutilized"] dd')!;
+    expect(over.getAttribute('data-over')).toBe('true');
+    expect(over.textContent).toBe('0.75(overutilized)');
+    expect(section('movement').contains(available)).toBe(true);
+  });
+
+  it('6da9ffc4: lists every transaction in one date-ordered Transaction History, with the references the system holds', async () => {
+    await show();
+    const rows = within(screen.getByTestId('leave-details-history')).getAllByRole('row').slice(1);
+    expect(rows.map((r) => [r.getAttribute('data-kind'), r.children[0].textContent, r.querySelector('[data-col="reference"]')!.textContent, r.querySelector('[data-col="days"]')!.textContent])).toEqual([
+      ['carry_forward', '2026-01-01', '—', '+4.00'],
+      ['forfeit', '2026-01-01', '—', '-1.00'],
+      ['credit', '2026-01-31', '—', '+1.50'],
+      ['adjustment', '2026-02-01', '0BADCAFE', '+2.00'],
+      ['taken', '2026-02-10', 'DDDDDDDD', '-2.00'],
+      ['adjustment', '2026-03-01', '—', '+1.00'],
+      ['forfeit', '2026-03-31', '—', '-2.00'],
+      ['credit', '2026-04-01', '—', '+0.50'],
+      ['system_adjustment', '2026-05-01', '—', '-0.50'],
+    ]);
+    expect(rows[4].children[1].textContent).toBe('Leave takenApproved');
+    expect(within(rows[4]).getByRole('link').getAttribute('href')).toBe(`/leave/employee-records?emp=${EMP}&type=${AL}`);
   });
 
   it('says so when a list is empty', async () => {
@@ -159,6 +179,7 @@ describe('e69ea031 Leave Entitlement Details', () => {
     expect(screen.getByTestId('leave-details-no-taken').textContent).toBe(d.noTaken);
     expect(screen.getByTestId('leave-details-no-pending').textContent).toBe(d.noPending);
     expect(screen.getByTestId('leave-details-no-bf').textContent).toBe(d.noBroughtForward);
+    expect(screen.getByTestId('leave-details-no-history').textContent).toBe(d.noHistory);
   });
 
   it('keeps every figure when the records read failed, and offers Retry where records are missing', async () => {
@@ -174,19 +195,22 @@ describe('e69ea031 Leave Entitlement Details', () => {
     await show(open(row({ sharedBalance: pool as never, taken: 0, pending: 0 })));
     expect(screen.getByTestId('leave-details-borrower-taken').textContent).toBe("These days are counted in Fictional Medical Pool's balance.");
     expect(screen.queryByTestId('leave-details-taken')).toBeNull();
+    expect(document.querySelector('[data-field="available"] dd')!.textContent).toBe('Uses Fictional Medical Pool balance · -0.25');
   });
 
   it('highlights the open row, and switching leave type hides the previous details but not the overview', async () => {
     const overview: LeaveEntitlementOverview = { employmentId: EMP, currentYear: 2026, selectedYear: 2026, years: [2026], asOf: '2026-06-15',
-      rows: [row(), row({ leaveTypeId: ML, leaveType: 'Fictional Medical', code: 'FML' })], ineligibleWithDays: 0 };
+      rows: [row(), row({ leaveTypeId: ML, leaveType: 'Fictional Medical', code: 'FML' })], ineligibleWithDays: 0, ineligibleNames: [] };
     const hidden = { emp: EMP, tab: 'entitlement', type: AL };
     render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">
       <WorkspaceSwitchGuard employeeId={EMP} viewKey="entitlement|2026" watchViews loadingLabel="Loading tab">
         {await EntitlementOverview({ overview, action: '/admin/leave-config/leave-management', hidden, selectedType: AL })}
         <WorkspaceSwitchGuard employeeId={EMP} viewKey={`2026|${AL}`} watchViews viewScope="details" loadingLabel="Loading details">
-          {await EntitlementDetails({ details: open(), employmentId: EMP, year: 2026, backHref: BACK, retryHref: RETRY })}
+          {await EntitlementDetails({ details: open(), employmentId: EMP, retryHref: RETRY })}
         </WorkspaceSwitchGuard>
-      </WorkspaceSwitchGuard>,
+      </WorkspaceSwitchGuard>
+      </NextIntlClientProvider>,
     );
     const [annual, medical] = screen.getAllByTestId('leave-entitlement-overview-row');
     expect(annual.getAttribute('data-selected')).toBe('true');

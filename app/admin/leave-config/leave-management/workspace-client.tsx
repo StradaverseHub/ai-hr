@@ -92,6 +92,7 @@ export function WorkspaceViewLink({
   viewKey,
   scope,
   className,
+  scroll,
   children,
   ...rest
 }: {
@@ -99,13 +100,18 @@ export function WorkspaceViewLink({
   viewKey: string;
   scope: string;
   className?: string;
+  /** 6da9ffc4 — false keeps the page where it is (the Details drawer opens over the overview). */
+  scroll?: boolean;
   children: ReactNode;
+  id?: string;
   'aria-label'?: string;
   'aria-current'?: 'true';
+  'aria-haspopup'?: 'dialog';
   'data-testid'?: string;
+  'data-leave-type-id'?: string;
 }) {
   return (
-    <Link href={href} className={className} onClick={() => announceWorkspaceView(viewKey, scope)} {...rest}>
+    <Link href={href} className={className} {...(scroll === false ? { scroll: false } : {})} onClick={() => announceWorkspaceView(viewKey, scope)} {...rest}>
       {children}
     </Link>
   );

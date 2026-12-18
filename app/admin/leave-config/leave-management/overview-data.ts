@@ -24,8 +24,10 @@ export type LeaveEntitlementOverview = {
   /** Today for the current year; otherwise the 31 December of the selected year (each type's own cycle end on its row). */
   asOf: string;
   rows: LeaveEntitlementOverviewRow[];
-  /** Leave types this employee is not eligible for that still have days recorded: named in a line, not listed. */
+  /** Leave types this employee is not eligible for that still have days recorded: counted in a line, not listed. */
   ineligibleWithDays: number;
+  /** 6da9ffc4 — the same leave types' names (that line names them), from the same balance read. */
+  ineligibleNames: string[];
 };
 
 /** The leave-type list the year rule reads, from either read: a balance row or a full overview row. */
@@ -106,11 +108,13 @@ export async function leaveEntitlementOverviewTx(
   // The ineligible types: same employee, same date, every flag HR's screen uses — minus the ones listed above.
   const listed = new Set(typeRows.map((r) => r.leaveTypeId));
   const everyType = await leaveBalancesTx(tx, ctx, employmentId, locale, { includeHidden: true, includeArchived: true, includeIneligible: true, asOf });
-  const ineligibleWithDays = everyType.filter(
+  const ineligible = everyType.filter(
     (b) => !listed.has(b.leaveTypeId) && [b.balance, b.taken, b.pending, b.accrued].some((v) => Number(v) !== 0),
-  ).length;
+  );
+  const ineligibleWithDays = ineligible.length;
+  const ineligibleNames = ineligible.map((b) => b.leaveType);
 
-  return { employmentId, currentYear, selectedYear, years, asOf, rows, ineligibleWithDays };
+  return { employmentId, currentYear, selectedYear, years, asOf, rows, ineligibleWithDays, ineligibleNames };
 }
 
 export type LeaveEntitlementDetails =
