@@ -98,7 +98,9 @@ describe('296fc027 · Replacement Leave configuration page', () => {
     expect(node.children.map(c => c.href)).toEqual([
       // 67ecc50f — Leave Data Import left the HR group for the last Settings card.
       '/admin/leave-config/adjustments',
-      '/admin/leave-config/leave-credit', '/leave/employee-balances', '/admin/leave-config/settings',
+      '/admin/leave-config/leave-credit', '/leave/employee-balances',
+      // 73772a36 (revision 3) — Leave Management is a Leave > HR row directly after Employee Leave Inquiry.
+      '/admin/leave-config/leave-management', '/admin/leave-config/settings',
     ]);
     // 50d9b809 — Shared Leave Groups is a Settings card directly after Entitlements.
     expect(LEAVE_SETTINGS_DESTINATIONS.map(c => c.href)).toEqual([
@@ -106,8 +108,7 @@ describe('296fc027 · Replacement Leave configuration page', () => {
       '/admin/leave-config/generate', '/admin/leave-config/earned-accrual',
       '/admin/leave-config/approval-chains', '/admin/leave-config/company-rules',
       '/admin/leave-config/special-setting',
-      // 73772a36 — Leave Management, one more Settings entry after the existing eight.
-      '/admin/leave-config/leave-management',
+      // 73772a36 (revision 3) — Leave Management left the Settings cards for Leave > HR.
       // 67ecc50f — Leave Data Import, the last Settings card.
       '/admin/leave-config/data-import',
     ]);

@@ -162,7 +162,8 @@ describe('5ca446db — six rows in the Leave Config fly-out, the new one last', 
     expect(NODE.group).toBe('admin');
     expect(NODE.children.map((c) => c.labelKey)).toEqual([
       // 67ecc50f — Leave Data Import left the HR group for the last Leave > Settings card.
-      'leaveAdjustments', 'leaveCredit', 'employeeLeaveInquiry', 'leaveSettings',
+      // 73772a36 (revision 3) — Leave Management is a Leave > HR row directly after Employee Leave Inquiry.
+      'leaveAdjustments', 'leaveCredit', 'employeeLeaveInquiry', 'leaveManagement', 'leaveSettings',
     ]);
 
   });

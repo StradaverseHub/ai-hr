@@ -186,7 +186,7 @@ export type LeaveConfigScreenId =
    * the customer has already learned that this component exists to avoid.
    */
   | 'specialSetting'
-  // 73772a36 — Leave Management (Leave > Settings), the employee workspace. One screen, one row, LAST.
+  // 73772a36 — Leave Management (Leave > HR since revision 3), the employee workspace. One screen, one row.
   | 'leaveManagement';
 
 /**
@@ -258,7 +258,7 @@ export type LeaveConfigGroupId =
   // like `generate`, `earnedAccrual` and `companyRules`: the tab strip draws nothing for it today and
   // appears on its own the day a second special setting joins the group.
   | 'specialSetting'
-  // 73772a36 — a one-screen row after Special Setting, where its Settings card sits.
+  // 73772a36 — a one-screen row after Special Setting, where its row sits (a Leave > HR rail row since revision 3).
   | 'leaveManagement';
 
 /** The `nav.*` key of the submenu row each group IS — the heading of every page in the group. */
@@ -371,7 +371,8 @@ export const LEAVE_CONFIG_MAP: Group[] = [
   // in THIS list while its row follows the inquiry row in the fly-out — the two orders still agree,
   // because the agreement is asserted over the rows whose destinations live under the module.
   { id: 'specialSetting', navKey: 'leaveSpecialSetting', items: [{ id: 'specialSetting', href: '/admin/leave-config/special-setting' }] },
-  // 73772a36 — the Leave Management workspace, after Special Setting as its Settings card is.
+  // 73772a36 — the Leave Management workspace, after Special Setting as its row is. Revision 3 made it a Leave > HR
+  // row (not a Settings destination), so the map draws no Back to Leave Settings link for it.
   { id: 'leaveManagement', navKey: 'leaveManagement', items: [{ id: 'leaveManagement', href: '/admin/leave-config/leave-management' }] },
   // 3f15ffdb (r362) / r378 — LEAVE DATA IMPORT, one screen holding both imports (history and B/F), a group of
   // ONE so no tab row is drawn; the page's heading is its row's `nav` label through `leaveConfigPageHeader`.

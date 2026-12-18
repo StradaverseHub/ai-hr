@@ -68,7 +68,8 @@ describe('Leave Config › Leave Credit — the row, the tabs, the registry', ()
     // 67ecc50f — UPDATED, NOT LOOSENED: Leave Data Import left the family for the last Leave > Settings card;
     // Leave Credit is still directly after Leave Adjustments, in the same family, in the same order.
     expect(family).toEqual(['leaveAdjustments', 'leaveCredit']);
-    expect(labels).toEqual(['leaveAdjustments', 'leaveCredit', 'employeeLeaveInquiry', 'leaveSettings']);
+    // 73772a36 (revision 3) — Leave Management is a Leave > HR row directly after Employee Leave Inquiry.
+    expect(labels).toEqual(['leaveAdjustments', 'leaveCredit', 'employeeLeaveInquiry', 'leaveManagement', 'leaveSettings']);
     expect(LEAVE_SETTINGS_DESTINATIONS.find(row=>row.labelKey==='leaveGenerate')?.href).toBe('/admin/leave-config/generate');
     const row = node.children.find((c) => c.labelKey === 'leaveCredit')!;
     expect(row.href).toBe('/admin/leave-config/leave-credit');

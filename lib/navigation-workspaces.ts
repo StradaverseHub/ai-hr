@@ -45,7 +45,9 @@ const peopleConfig = new Set(['/admin/settings/people','/admin/settings/system-l
 // 67ecc50f: '/admin/leave-config/data-import' left leaveHr; it is a Leave > Settings card, placed under Configuration.
 const leaveHr = new Set(['/admin/leave-config/adjustments',
   '/admin/leave-config/generate','/admin/leave-config/earned-accrual','/admin/leave-config/balance-health',
-  '/admin/leave-config/leave-credit','/leave/employee-balances']);
+  '/admin/leave-config/leave-credit','/leave/employee-balances',
+  // 73772a36 (revision 3): Leave Management is a Leave > HR entry beside Employee Leave Inquiry, not Configuration.
+  '/admin/leave-config/leave-management']);
 const PERFORMANCE_CYCLE_PATH = /^\/performance\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/|$)/i;
 const attendanceMine = new Set(['/attendance/clock','/attendance/my-records','/attendance/my-roster',
   '/attendance/requests','/attendance/plan-ot','/attendance/request-status']);

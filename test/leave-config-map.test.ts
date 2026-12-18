@@ -22,7 +22,7 @@ import { SCREENS } from '../lib/permissions';
 import { leavePack, LEAVE_ADMIN_DESTINATIONS } from '../packs/leave';
 
 const declaredRoutes = new Set(
-  // 73772a36 — `leaveManagement` (Leave > Settings > Leave Management) is the third screen key a map entry may sit
+  // 73772a36 — `leaveManagement` (Leave > HR > Leave Management) is the third screen key a map entry may sit
   // on: its own Function Access row, guarded like Employee Leave Inquiry because it reads the same employees.
   SCREENS.filter((s) => s.screenKey === 'leaveConfig' || s.screenKey === 'leaveApproval' || s.screenKey === 'leaveManagement').flatMap(
     (s) => [...s.routes, s.href],
@@ -193,7 +193,7 @@ describe('a6fe37fc — the leave configuration map', () => {
       // Config page), so the two orders still agree — the agreement below is over the rows whose
       // destinations live under the module, and this is the last of those.
       'specialSetting',
-      // 73772a36 — Leave Management, because its row (a Leave > Settings card) follows Special Setting.
+      // 73772a36 — Leave Management, because its row (a Leave > HR row since revision 3) follows Special Setting.
       'leaveManagement',
       // 67ecc50f — UPDATED, NOT LOOSENED: `leaveDataImport` is LAST, because its row is now the last Leave >
       // Settings card. Still a group of ONE (asserted below), so no tab row is drawn for it.

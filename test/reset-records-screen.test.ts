@@ -304,7 +304,7 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
       // reason every other addition is: a row added under app/admin/leave-config by anything OTHER than
       // the commit that names it here still fails.
       '/admin/leave-config/special-setting',
-      // 73772a36 — Leave Management, the Leave > Settings employee workspace, named here as each addition is.
+      // 73772a36 — Leave Management, the employee workspace (a Leave > HR row since revision 3), named here as each addition is.
       '/admin/leave-config/leave-management',
       // 67ecc50f — Leave Data Import, moved here as the last Leave > Settings card; reset-record ownership unchanged.
       '/admin/leave-config/data-import',
