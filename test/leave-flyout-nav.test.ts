@@ -128,8 +128,8 @@ const ADDED_SINCE: readonly { href: string; labelKey: string }[] = [
   // (`NavChildDescriptor` has no `children`), so the sketch's third level is the PAGE this row opens
   // rather than a nested row; the plan says that to the reporter and offers reject-and-say-so.
   { href: '/admin/leave-config/special-setting', labelKey: 'leaveSpecialSetting' },
-  // 73772a36 — Leave Management, appended LAST. It is a Leave > Settings card (LEAVE_SETTINGS_KEYS), so the rail
-  // shows it under the Settings row, and the eight existing Settings entries keep their order ahead of it.
+  // 73772a36 — Leave Management, appended after Special Setting. Revision 3 took it out of LEAVE_SETTINGS_KEYS: it is
+  // a Leave > HR rail row, directly after Employee Leave Inquiry (the Settings-key rows around it leave the rail).
   { href: '/admin/leave-config/leave-management', labelKey: 'leaveManagement' },
   // 67ecc50f — Leave Data Import, MOVED here from ADDED_AFTER_ADJUSTMENTS: it is now the LAST Leave > Settings card
   // (LEAVE_SETTINGS_KEYS), so it left the HR group and every existing Settings card keeps its place ahead of it.
@@ -637,7 +637,9 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     const dailyHr = new Set(['/admin/leave-config/balance-health','/admin/leave-config/adjustments',
       // 67ecc50f: data-import left daily HR work; it is a Leave > Settings card under Configuration.
       '/admin/leave-config/leave-credit','/admin/leave-config/generate',
-      '/admin/leave-config/earned-accrual','/leave/employee-balances']);
+      '/admin/leave-config/earned-accrual','/leave/employee-balances',
+      // 73772a36 (revision 3): Leave Management is daily HR work beside Employee Leave Inquiry, not Configuration.
+      '/admin/leave-config/leave-management']);
     expect(DESTINATIONS.children.length, 'the pack descriptor is not an empty placement sweep').toBe(EXPECTED_CHILDREN.length);
     for (const child of DESTINATIONS.children) {
       expect(navigationPlacement(child.href), child.href).toEqual({area:'ops',module:'leave',section:dailyHr.has(child.href)?'hr':'config'});

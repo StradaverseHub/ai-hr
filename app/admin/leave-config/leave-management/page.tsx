@@ -41,7 +41,7 @@ const TAB_LABEL: Record<Tab, string> = {
 type SearchParams = Record<string, string | string[] | undefined>;
 
 /**
- * 73772a36 — LEAVE > SETTINGS > LEAVE MANAGEMENT. The employee workspace: the shared employee panel on the left,
+ * 73772a36 — LEAVE > HR > LEAVE MANAGEMENT (revision 3 moved it out of the Settings cards). The employee workspace: the shared employee panel on the left,
  * the selected employee's header, and four tabs (Leave Entitlement, Leave Taken, Leave History, Adjustment
  * History). Only those: no Settings cards and no other setting appear here (plan rev 2).
  *
@@ -286,7 +286,8 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
   );
 }
 
-/** The page frame: the row's heading and the Back to Leave Settings link, then the workspace. */
+/** The page frame: the row's heading, then the workspace. LeaveConfigMap draws no Back to Leave Settings link here:
+ * Leave Management is a Leave > HR row, not a Settings destination (73772a36 revision 3). */
 function WorkspaceFrame({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
     <div className={pageWideCls}>

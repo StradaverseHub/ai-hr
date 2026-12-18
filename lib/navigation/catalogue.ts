@@ -86,6 +86,7 @@ export const REVIEWED_SHELL_BINDINGS:Readonly<Record<string,Binding>> = {
   "audience/admin/leaveConfig/leaveAdjustments": {"id": "shell.leaveAdjustments", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveAdjustments", "status": "declared"},
   "audience/admin/leaveConfig/leaveCredit": {"id": "shell.leaveCredit", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveCredit", "status": "declared"},
   "audience/admin/leaveConfig/employeeLeaveInquiry": {"id": "shell.employeeLeaveInquiry", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:employeeLeaveInquiry", "status": "declared"},
+  "audience/admin/leaveConfig/leaveManagement": {"id": "shell.leaveManagement", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveManagement", "status": "declared"},
   "audience/admin/leaveConfig/leaveRequestOnBehalf": {"id": "shell.leaveRequestOnBehalf", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveRequestOnBehalf", "status": "declared"},
   "audience/admin/leaveConfig/leaveApproveOnBehalf": {"id": "shell.leaveApproveOnBehalf", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveApproveOnBehalf", "status": "declared"},
   "audience/admin/leaveConfig/leaveSettings": {"id": "shell.leaveSettings", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveSettings", "status": "declared"},
