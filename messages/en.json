@@ -18198,6 +18198,7 @@
       "requiredHint": "Complete the required fields on this step to continue.",
       "reviewHint": "Review the configuration below, then Save. Use Previous to return to any step and amend.",
       "reviewDraftNote": "Saved as a draft, this policy is not applied to payroll. Activate it from the policy list when ready.",
+      "unsavedChanges": "You have unsaved changes to this policy. Leave this page and discard them?",
       "steps": {
         "info": "Policy information",
         "cutOff": "Cut-off window",

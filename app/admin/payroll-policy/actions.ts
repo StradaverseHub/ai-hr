@@ -200,25 +200,46 @@ async function errorMessage(e: unknown): Promise<string> {
   return publicErrorMessage(e);
 }
 
+/** Run a write and revalidate the page; answer the localized refusal, or null when it succeeded. */
+async function attempt(write: () => Promise<void>, page = PAGE): Promise<string | null> {
+  try {
+    await write();
+    revalidatePath(page);
+    return null;
+  } catch (e) {
+    return errorMessage(e);
+  }
+}
+
 /**
  * Run a write, then redirect — the success/error redirect always happens OUTSIDE the try/catch so Next's
  * NEXT_REDIRECT control-flow error is never swallowed by the catch. Returns the localized toast key resolved
  * to a real string (global ToastFromQuery fires `?toast=`).
  */
 async function run(write: () => Promise<void>, toastKey: string, page = PAGE) {
-  let errMsg: string | null = null;
-  try {
-    await write();
-    revalidatePath(page);
-  } catch (e) {
-    errMsg = await errorMessage(e);
-  }
+  const errMsg = await attempt(write, page);
   if (errMsg) redirect(`${page}?error=${encodeURIComponent(errMsg)}`);
   const t = await getTranslations('payrollPolicy.toasts');
   redirect(`${page}?toast=${encodeURIComponent(t(toastKey))}`);
 }
 
-export async function createPolicyAction(formData: FormData) {
+/**
+ * 2b4ef17c — what a refused Create/Edit save answers the policy page with. Create and Edit now have their own pages
+ * (new/page.tsx, [id]/edit/page.tsx), and a refusal must leave HR on that page with the message shown and every
+ * typed value in place. So these two actions RETURN the refusal (the wizard keeps its form; nothing is reset or
+ * re-rendered from the server) and only a successful save navigates: back to the Payroll Policies list with the
+ * confirmation toast, the list revalidated so the new or changed policy is there straight away.
+ */
+export type PolicySaveResult = { ok: false; error: string } | null;
+
+async function save(write: () => Promise<void>, toastKey: string): Promise<PolicySaveResult> {
+  const errMsg = await attempt(write);
+  if (errMsg) return { ok: false, error: errMsg };
+  const t = await getTranslations('payrollPolicy.toasts');
+  redirect(`${PAGE}?toast=${encodeURIComponent(t(toastKey))}`);
+}
+
+export async function createPolicyAction(_prev: PolicySaveResult, formData: FormData): Promise<PolicySaveResult> {
   const s = await getSession();
   // 2.1.2/2.1.3/2.1.4 — Monthly, Daily, Hourly and Custom-period are selectable. Read the submitted type and,
   // for daily/hourly, build the pay-rule from the rate field; for custom_period, build the cut-off-window config.
@@ -228,7 +249,7 @@ export async function createPolicyAction(formData: FormData) {
   // and honours the explicit Status field (active/inactive/draft), defaulting to 'active' (today's behaviour).
   const isDraft = String(formData.get('intent') ?? '') === 'draft';
   const status = isDraft ? 'draft' : resolveStatus(formData);
-  await run(
+  return save(
     () =>
       createPolicy(s, {
         companyId: String(formData.get('companyId') ?? ''),
@@ -247,7 +268,7 @@ export async function createPolicyAction(formData: FormData) {
 // Note: on edit, the full General-Settings config is ALWAYS rebuilt and passed (see updatePolicyAction below) —
 // omitting it would drop the fields not touched this submit.
 
-export async function updatePolicyAction(formData: FormData) {
+export async function updatePolicyAction(_prev: PolicySaveResult, formData: FormData): Promise<PolicySaveResult> {
   const s = await getSession();
   // 2.1.2/2.1.3/2.1.4 — the type is read-only on edit (the hidden field carries the existing type); for a daily
   // or hourly policy pass the edited rate (and, for hourly, the shift toggle) through; for a custom_period policy
@@ -257,7 +278,7 @@ export async function updatePolicyAction(formData: FormData) {
   // field is present (legacy path) the status is left untouched (undefined ⇒ keep stored value).
   const intent = String(formData.get('intent') ?? '');
   const status = intent === 'draft' ? 'draft' : str(formData, 'status') ? resolveStatus(formData) : undefined;
-  await run(
+  return save(
     () =>
       updatePolicy(s, {
         id: String(formData.get('id') ?? ''),

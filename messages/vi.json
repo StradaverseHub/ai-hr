@@ -18198,6 +18198,7 @@
       "requiredHint": "Hoàn thành các trường bắt buộc ở bước này để tiếp tục.",
       "reviewHint": "Xem lại cấu hình bên dưới, sau đó Lưu. Dùng Quay lại để trở về bất kỳ bước nào và sửa.",
       "reviewDraftNote": "Chính sách được lưu dưới dạng bản nháp sẽ không áp dụng cho lương. Kích hoạt từ danh sách chính sách khi sẵn sàng.",
+      "unsavedChanges": "Bạn có thay đổi chưa lưu cho chính sách này. Rời trang này và bỏ các thay đổi?",
       "steps": {
         "info": "Thông tin chính sách",
         "cutOff": "Kỳ chốt",

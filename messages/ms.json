@@ -18198,6 +18198,7 @@
       "requiredHint": "Lengkapkan medan yang diperlukan pada langkah ini untuk meneruskan.",
       "reviewHint": "Semak konfigurasi di bawah, kemudian Simpan. Gunakan Sebelumnya untuk kembali ke mana-mana langkah dan meminda.",
       "reviewDraftNote": "Disimpan sebagai draf, dasar ini tidak digunakan pada gaji. Aktifkannya daripada senarai dasar apabila sedia.",
+      "unsavedChanges": "Anda mempunyai perubahan yang belum disimpan pada dasar ini. Tinggalkan halaman ini dan buang perubahan tersebut?",
       "steps": {
         "info": "Maklumat dasar",
         "cutOff": "Tetingkap tarikh tutup",
