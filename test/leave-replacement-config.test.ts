@@ -99,7 +99,9 @@ describe('296fc027 · Replacement Leave configuration page', () => {
       // 67ecc50f — Leave Data Import left the HR group for the last Settings card.
       '/admin/leave-config/adjustments',
       '/admin/leave-config/leave-credit', '/leave/employee-balances',
-      // 60c7dca0 — Leave › HR: Request on Behalf and Approve on Behalf, before Settings.
+      // 73772a36 (revision 3) — Leave Management is a Leave > HR row directly after Employee Leave Inquiry.
+      '/admin/leave-config/leave-management',
+      // 60c7dca0 — Leave › HR: Request on Behalf and Approve on Behalf, after Leave Management and before Settings.
       '/leave/on-behalf/request', '/leave/on-behalf/approve',
       '/admin/leave-config/settings',
     ]);
@@ -111,8 +113,7 @@ describe('296fc027 · Replacement Leave configuration page', () => {
       '/admin/leave-config/special-setting',
       // f03e1456 — Leave Reasons, after Special Setting.
       '/admin/leave-config/reasons',
-      // 73772a36 — Leave Management, one more Settings entry after the existing eight.
-      '/admin/leave-config/leave-management',
+      // 73772a36 (revision 3) — Leave Management left the Settings cards for Leave > HR.
       // 67ecc50f — Leave Data Import, the last Settings card.
       '/admin/leave-config/data-import',
     ]);

@@ -203,7 +203,7 @@ export type LeaveConfigScreenId =
   // f03e1456 — Leave Reasons (Leave > Settings): the flat list of reasons an application picks from. One screen, one
   // row, after Special Setting.
   | 'leaveReasons'
-  // 73772a36 — Leave Management (Leave > Settings), the employee workspace. One screen, one row, LAST.
+  // 73772a36 — Leave Management (Leave > HR since revision 3), the employee workspace. One screen, one row.
   | 'leaveManagement';
 
 /**
@@ -277,7 +277,7 @@ export type LeaveConfigGroupId =
   | 'specialSetting'
   // f03e1456 — a one-screen row after Special Setting, where its Settings card sits.
   | 'leaveReasons'
-  // 73772a36 — a one-screen row after Special Setting, where its Settings card sits.
+  // 73772a36 — a one-screen row after Special Setting, where its row sits (a Leave > HR rail row since revision 3).
   | 'leaveManagement';
 
 /** The `nav.*` key of the submenu row each group IS — the heading of every page in the group. */
@@ -396,7 +396,8 @@ export const LEAVE_CONFIG_MAP: Group[] = [
   { id: 'specialSetting', navKey: 'leaveSpecialSetting', items: [{ id: 'specialSetting', href: '/admin/leave-config/special-setting' }] },
   // f03e1456 — Leave Reasons, after Special Setting as its Settings card is.
   { id: 'leaveReasons', navKey: 'leaveReasons', items: [{ id: 'leaveReasons', href: '/admin/leave-config/reasons' }] },
-  // 73772a36 — the Leave Management workspace, after Special Setting as its Settings card is.
+  // 73772a36 — the Leave Management workspace, after Special Setting as its row is. Revision 3 made it a Leave > HR
+  // row (not a Settings destination), so the map draws no Back to Leave Settings link for it.
   { id: 'leaveManagement', navKey: 'leaveManagement', items: [{ id: 'leaveManagement', href: '/admin/leave-config/leave-management' }] },
   // 3f15ffdb (r362) / r378 — LEAVE DATA IMPORT, one screen holding both imports (history and B/F), a group of
   // ONE so no tab row is drawn; the page's heading is its row's `nav` label through `leaveConfigPageHeader`.

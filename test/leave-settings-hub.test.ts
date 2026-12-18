@@ -15,8 +15,7 @@ const expectedSettings = [
   '/admin/leave-config/company-rules', '/admin/leave-config/special-setting',
   // f03e1456 — Leave Reasons, after Special Setting.
   '/admin/leave-config/reasons',
-  // 73772a36 — Leave Management, one more entry AFTER the existing eight (which keep their order).
-  '/admin/leave-config/leave-management',
+  // 73772a36 (revision 3) — Leave Management left the Settings cards; it is a Leave > HR row (expectedOperations).
   // 67ecc50f — Leave Data Import left the HR group and is the LAST card, so every existing card keeps its place.
   '/admin/leave-config/data-import',
 ];
@@ -24,9 +23,11 @@ const onBehalfRows = ['/leave/on-behalf/request', '/leave/on-behalf/approve'];
 const expectedOperations = [
   '/admin/leave-config/adjustments',
   '/admin/leave-config/leave-credit', '/leave/employee-balances',
+  // 73772a36 (revision 3) — Leave Management, directly after Employee Leave Inquiry.
+  '/admin/leave-config/leave-management',
 ];
 describe('Leave Settings retains every destination with exactly one menu owner', () => {
-  it('moves exactly the eight approved destinations into Settings (plus 73772a36 Leave Management last), retaining operations in order', () => {
+  it('moves exactly the eight approved destinations into Settings (plus 67ecc50f Leave Data Import last), retaining operations in order', () => {
     expect(LEAVE_SETTINGS_DESTINATIONS.map(row => row.href)).toEqual(expectedSettings);
     // 60c7dca0 — the two Leave › HR on-behalf rows sit between the operations and Settings. They are not Leave Config
     // destinations (HR operations under /leave), so they stay out of LEAVE_ADMIN_DESTINATIONS below.
@@ -98,6 +99,38 @@ describe('Leave Settings retains every destination with exactly one menu owner',
       const messages = JSON.parse(fs.readFileSync(path.join(root, `messages/${locale}.json`), 'utf8'));
       expect(messages.nav.leaveDataImport, locale).toBeTruthy();
       expect(messages.admin.leaveDataImport.pageDescription, locale).toBeTruthy();
+    }
+  });
+  it('73772a36 revision 3 — Leave Management is a Leave > HR entry after Employee Leave Inquiry: same address, same access, no back link', () => {
+    const href = '/admin/leave-config/leave-management';
+    // Not a Settings card any more, and the Settings row does not own (or light on) its address.
+    expect(LEAVE_SETTINGS_DESTINATIONS.map(row => row.labelKey)).not.toContain('leaveManagement');
+    const settingsRow = sidebar.children.find(row => row.href === LEAVE_SETTINGS_HREF)!;
+    expect(settingsRow.ownedSubpaths).not.toContain(href);
+    // Its own rail row, DIRECTLY after Employee Leave Inquiry and before the Settings row.
+    const keys = sidebar.children.map(row => row.labelKey);
+    expect(keys.indexOf('leaveManagement')).toBe(keys.indexOf('employeeLeaveInquiry') + 1);
+    expect(keys.at(-1)).toBe('leaveSettings');
+    // On the screen (and with its query string), the HR row lights and nothing else; it is placed under Leave › HR.
+    const lit = (pathname: string) => sidebar.children.filter(row => isNavRowActive(pathname, '', row)).map(row => row.labelKey);
+    expect(lit(href)).toEqual(['leaveManagement']);
+    for (const address of [href, `${href}?emp=00000000-0000-0000-0000-000000000001&tab=taken`]) {
+      expect(navigationPlacement(address), address).toEqual({ area: 'ops', module: 'leave', section: 'hr' });
+    }
+    // Same access: its own Function Access row, scopedAdmin; HR admins reach it, others are refused.
+    const screen = SCREENS.find(s => s.routes.includes(href))!;
+    expect(screen.screenKey).toBe('leaveManagement'); expect(screen.guard).toBe('scopedAdmin'); expect(screen.href).toBe(href);
+    expect(canReach('hr_admin', screen)).toBe(true);
+    for (const role of ['employee', 'manager'] as const) expect(canReach(role, screen)).toBe(false);
+    // Same page at the same address; its map group is not a Settings destination, so no Back to Leave Settings link.
+    const page = fs.readFileSync(path.join(root, 'app/admin/leave-config/leave-management/page.tsx'), 'utf8');
+    expect(page).toContain('<LeaveConfigMap current="leaveManagement" />');
+    const group = LEAVE_CONFIG_MAP.find(g => g.id === 'leaveManagement')!;
+    expect(group.items).toEqual([{ id: 'leaveManagement', href }]);
+    expect(LEAVE_SETTINGS_DESTINATIONS.some(destination => destination.labelKey === group.navKey)).toBe(false);
+    for (const locale of ['en','ms','ta','th','vi','zh']) {
+      const messages = JSON.parse(fs.readFileSync(path.join(root, `messages/${locale}.json`), 'utf8'));
+      expect(messages.nav.leaveManagement, locale).toBeTruthy();
     }
   });
 });

@@ -27,6 +27,7 @@ import {
   type EntitlementTemplateRow,
   type EntitlementUsageBlock,
   type OverlapConflict,
+  type TableOverlapReport,
   type TableSelectionSummary,
 } from '@/packs/leave/service';
 // The grade-group ⇄ job-grade arithmetic, shared with the client rule form so "whole group" cannot come to
@@ -79,6 +80,8 @@ import { inheritedConditions, type LeaveTypeEligibility } from './leave-type-con
 import { EveryoneRuleForm } from './everyone-rule-form';
 import { TabCardForm } from '@/app/admin/leave-config/types/tab-save';
 import { EntitlementTableCards } from './entitlement-table-cards';
+// a4c7243d stage 1 — the tier wording, warnings and "not used yet" notice, shared with the cards and the editor.
+import { leaveTypeOwnTierRules, serviceDurationMessage, type LeaveTypeOwnTierRules } from './entitlement-tier-display';
 // 4a1abc4a — the Entitlement Table is where day figures are TYPED, so it is the one screen where the
 // summary line and the editor cell beside it must agree digit for digit.
 import { DAY_DASH, formatDayInput, formatDays } from '@/lib/day-format';
@@ -145,6 +148,9 @@ export type EntitlementTablesData = {
     /** `leave_type.probation_eligibility` is its OWN column, not part of the JSONB — merged into the
      *  object above exactly the way both enforcement chokepoints merge it (core/leave.ts 2568 / 5522). */
     probationEligibility: 'confirmed_only' | 'probation_only' | null;
+    /** a4c7243d stage 1 — the type's own carry forward / maximum balance when it has rules of its own (the tier
+     *  values are then not read), else null. Derived from the rule columns `listLeaveTypes` already projects. */
+    ownTierRules: LeaveTypeOwnTierRules | null;
   })[];
   /** EVERY version, not just the running ones — a superseded table is the record a closed year was
    *  reported against, and the three past-date readers still resolve it. The list marks which is running. */
@@ -199,7 +205,26 @@ export type EntitlementSelectionData = {
   membersByTable: Record<string, number>;
   uncoveredByType: Record<string, number>;
   selectionByTable: Record<string, TableSelectionSummary>;
+  /** a4c7243d stage 1 — the two populations above by completed service years, for the per-tier counts. */
+  membersByTableYears: Record<string, Record<string, number>>;
+  uncoveredYearsByType: Record<string, Record<string, number>>;
 };
+
+/** The overlap report as the plain records the cards read. ONE conversion for both mounts (this block and the new
+ *  leave type's set-up), so a field added to the report cannot reach one screen and not the other. */
+export function selectionDataFrom(overlap: TableOverlapReport): EntitlementSelectionData {
+  return {
+    conflicts: overlap.conflicts,
+    conflictCount: overlap.conflictCount,
+    conflictCountByType: Object.fromEntries(overlap.conflictCountByType),
+    conflictTables: [...overlap.conflictTables],
+    membersByTable: Object.fromEntries(overlap.membersByTable),
+    uncoveredByType: Object.fromEntries(overlap.uncoveredByType),
+    selectionByTable: Object.fromEntries(overlap.selectionByTable),
+    membersByTableYears: Object.fromEntries(overlap.membersByTableYears),
+    uncoveredYearsByType: Object.fromEntries(overlap.uncoveredYearsByType),
+  };
+}
 
 /**
  * The twelve reads behind both mounts, plus the criteria vocabulary the rule form renders.
@@ -291,6 +316,7 @@ export async function loadEntitlementTablesData(s: SessionContext): Promise<Enti
       employeesInSeveralTables: x.archivedAt ? undefined : (overlap.conflictCountByType.get(x.id) ?? 0),
       eligibility: (x.eligibility ?? null) as LeaveTypeEligibility | null,
       probationEligibility: (x.probationEligibility ?? null) as 'confirmed_only' | 'probation_only' | null,
+      ownTierRules: leaveTypeOwnTierRules(x),
     })),
     templates,
     rules,
@@ -302,15 +328,7 @@ export async function loadEntitlementTablesData(s: SessionContext): Promise<Enti
     archivedMemberGrades,
     activeGrades: activeGrades.map((g) => ({ id: g.id, name: g.name })),
     today,
-    selection: {
-      conflicts: overlap.conflicts,
-      conflictCount: overlap.conflictCount,
-      conflictCountByType: Object.fromEntries(overlap.conflictCountByType),
-      conflictTables: [...overlap.conflictTables],
-      membersByTable: Object.fromEntries(overlap.membersByTable),
-      uncoveredByType: Object.fromEntries(overlap.uncoveredByType),
-      selectionByTable: Object.fromEntries(overlap.selectionByTable),
-    },
+    selection: selectionDataFrom(overlap),
   };
 }
 
@@ -1210,9 +1228,11 @@ export async function EntitlementTablesBlock({
                       {r.fromYears == null ? (
                         <span className="text-muted-foreground">{t('templateNoBands')}</span>
                       ) : (
-                        <>
-                          {r.fromYears}–{r.toYears == null ? t('bandNoLimit') : r.toYears}
-                        </>
+                        // a4c7243d stage 1 — the one plain-words Service Duration ("2 to less than 5 years").
+                        (() => {
+                          const d = serviceDurationMessage({ fromYears: r.fromYears, toYears: r.toYears });
+                          return t(d.key, d.values);
+                        })()
                       )}
                     </td>
                     {/* Through the shared day formatter, so this figure and the editor that produced it
@@ -1421,6 +1441,13 @@ export async function EntitlementTablesBlock({
                 key={editingTemplate?.lineageId ?? 'new'}
                 initial={editingTemplate ? toEditable(editingTemplate.serviceBands) : []}
                 maxBands={MAX_SERVICE_BANDS}
+                // a4c7243d stage 1 — the "Not used yet" notice needs the type the table belongs to: the edited
+                // table's own, or the scoped type a new one is created for. The unfiltered create form does not
+                // know it until the picker is chosen, so it shows no notice (the cards say it after the save).
+                ownTierRules={
+                  leaveTypes.find((x) => x.id === (editingTemplate ? editingTemplate.leaveTypeId : scoped ? viewTypeId : undefined))
+                    ?.ownTierRules ?? null
+                }
               />
               {/* r224 — STATED WHERE IT IS ACTED ON, AND CHOSEN BY THE DATE IN THE BOX RATHER THAN BY WHICH
                   version this is. The note used to branch on whether the version had STARTED, so a version in
@@ -1513,6 +1540,7 @@ export async function EntitlementTablesBlock({
             criteriaSections={criteriaSections}
             returnField={returnFields}
             manageHref={manageTableHref}
+            ownTierRules={scopedType.ownTierRules}
           />
         ) : (
         <Card>

@@ -28,6 +28,13 @@ import { setLeaveTypeDefaultTemplateAction } from './actions';
 import type { EntitlementSelectionData } from './entitlement-tables-block';
 import { EntitlementTableSelection, type SelectionFilterField } from './entitlement-selection-panel';
 import { EntitlementConflictList } from './entitlement-conflict-list';
+import {
+  maxBalanceBelowEntitlement,
+  serviceDurationMessage,
+  tierCountsFromYears,
+  type LeaveTypeOwnTierRules,
+} from './entitlement-tier-display';
+import { TierSettingsNotUsedNotice } from './tier-settings-notice';
 
 /** The panel's filters, in the order the reporter listed them, taken from the criteria builder's own fields. */
 const PANEL_FILTERS = [
@@ -60,6 +67,7 @@ export async function EntitlementTableCards({
   returnField,
   manageHref,
   formFooter,
+  ownTierRules = null,
 }: {
   leaveTypeId: string;
   /** This leave type's tables in force today (one row per lineage). */
@@ -73,8 +81,12 @@ export async function EntitlementTableCards({
   /** Phase B: the new leave type's set-up has no tab save bar, so it passes its own Save for the default choice here,
    *  inside the form. The Entitlement tab passes nothing: its one Save sends this card with the rest of the tab. */
   formFooter?: ReactNode;
+  /** a4c7243d stage 1 — this leave type's own carry forward / maximum balance when it has rules of its own (the
+   *  tier values are then not read), else null. Drives the "Not used yet" notice only. */
+  ownTierRules?: LeaveTypeOwnTierRules | null;
 }) {
   const t = await getTranslations('admin.entitlementSelection');
+  const tTier = await getTranslations('admin.entitlementTemplates');
   const filterFields = selectionFilterFields(criteriaSections);
   const conflictTables = new Set(selection.conflictTables);
   const conflicts = selection.conflicts.filter((c) => c.leaveTypeId === leaveTypeId);
@@ -99,6 +111,11 @@ export async function EntitlementTableCards({
               const members = selection.membersByTable[table.lineageId] ?? 0;
               const summary = chosen?.mode === 'criteria' ? summariseOrgCriteria(chosen.criteria as Record<string, unknown>, criteriaSections) : [];
               const red = conflictTables.has(table.lineageId);
+              // The default table holds everyone no other table holds, so its tiers split that population.
+              const tierCounts = tierCountsFromYears(
+                table.serviceBands,
+                isDefault ? selection.uncoveredYearsByType[leaveTypeId] : selection.membersByTableYears[table.lineageId],
+              );
               return (
                 <section
                   key={table.lineageId}
@@ -111,28 +128,50 @@ export async function EntitlementTableCards({
                       {t('manageTable')}
                     </Link>
                   </div>
-                  <table className="w-full text-xs">
+                  {/* a4c7243d stage 1 — one plain-words Service Duration column, the reporter's column names, and how many
+                      of the table's employees fall in each tier today (the same population as the count below, split by
+                      completed years of service in the same statement). No figure here is recalculated. */}
+                  <table className="w-full text-xs" data-testid={`entitlement-tiers-${table.lineageId}`}>
                     <thead>
                       <tr className="text-left text-muted-foreground">
-                        <th className="pr-2">{t('colFrom')}</th>
-                        <th className="pr-2">{t('colTo')}</th>
-                        <th className="pr-2">{t('colDays')}</th>
-                        <th className="pr-2">{t('colCarry')}</th>
-                        <th>{t('colMax')}</th>
+                        <th className="pr-2">{tTier('tierColService')}</th>
+                        <th className="pr-2">{tTier('bandDays')}</th>
+                        <th className="pr-2">{tTier('bandCarry')}</th>
+                        <th className="pr-2">{tTier('bandMaxBalance')}</th>
+                        <th>{tTier('tierColEmployees')}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {table.serviceBands.map((b, i) => (
-                        <tr key={i}>
-                          <td className="pr-2">{b.fromYears}</td>
-                          <td className="pr-2">{b.toYears == null ? t('openEnded') : b.toYears}</td>
-                          <td className="pr-2">{formatDays(b.days)}</td>
-                          <td className="pr-2">{formatDays(b.carryForwardDays ?? null)}</td>
-                          <td>{formatDays(b.maxBalanceDays ?? null)}</td>
-                        </tr>
-                      ))}
+                      {table.serviceBands.map((b, i) => {
+                        const duration = serviceDurationMessage(b);
+                        return (
+                          <tr key={i}>
+                            <td className="pr-2">{tTier(duration.key, duration.values)}</td>
+                            <td className="pr-2">{formatDays(b.days)}</td>
+                            <td className="pr-2">{formatDays(b.carryForwardDays ?? null)}</td>
+                            <td className="pr-2">
+                              {formatDays(b.maxBalanceDays ?? null)}
+                              {maxBalanceBelowEntitlement(b) ? (
+                                <span className="ml-1 text-amber-800 dark:text-amber-300" aria-hidden>
+                                  !
+                                </span>
+                              ) : null}
+                            </td>
+                            <td data-testid={`tier-count-${table.lineageId}-${i}`}>{tierCounts[i] ?? 0}</td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
+                  <p className="text-xs text-muted-foreground">{tTier('maxBalanceNote')}</p>
+                  {table.serviceBands.map((b, i) =>
+                    maxBalanceBelowEntitlement(b) ? (
+                      <p key={i} className="text-xs text-amber-800 dark:text-amber-300" data-testid={`tier-max-below-${table.lineageId}-${i}`}>
+                        {tTier('maxBelowDaysTier', { tier: tTier(serviceDurationMessage(b).key, serviceDurationMessage(b).values) })}
+                      </p>
+                    ) : null,
+                  )}
+                  <TierSettingsNotUsedNotice own={ownTierRules} bands={table.serviceBands} testId={`tier-not-used-${table.lineageId}`} />
                   <p className="text-sm" data-testid={`eligible-count-${table.lineageId}`}>
                     {isDefault ? t('defaultCardCount', { count: uncovered }) : t('eligibleCount', { count: members })}
                   </p>

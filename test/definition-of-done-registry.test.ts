@@ -82,7 +82,8 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Board 9fc1a7ab Stage 1 (Leave Configuration, owner decision 18 Dec 2026, "Yes, list them"): +2 entries,
 // page:/admin/leave-config/policy and page:/admin/leave-config/assignment (semantic, guide, corpus), beside the other Leave
 // Settings pages.
-// Staging batch12 carries exactly those three owner-approved entries over main a11cfba011 (re-approved for batch12 by the
+// Staging batch12 carries exactly those three owner-approved entries over main bae172b12f (batch11 left the list and the
+// ceiling unchanged; re-approved for batch12 by the
 // owner, "Approve all three"): 372/361/236/4/355 + Leave Reasons (1/1/0/0/1) + the two tabs (2/2/2/0/2) = 375/364/238/4/358.
 const CEILING={entries:375,semantic:364,guide:238,readiness:4,corpus:358} as const;
 

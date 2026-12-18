@@ -678,6 +678,60 @@ export function isWellFormedBands(bands: unknown): bands is ServiceBand[] {
 }
 
 /**
+ * a4c7243d stage 1 — WHAT IS WRONG WITH THE SHAPE OF A SERVICE-YEAR TABLE, as one answer for the writer and the editor.
+ *
+ * The rules are exactly the ones `validateServiceBands` always enforced (and `isWellFormedBands` resolves by): the
+ * first tier starts at 0, each next tier starts where the previous one ends, only the final tier is open-ended, and it
+ * must be. What changed is that the answer now says WHICH of those is broken, so the message can use the reporter's
+ * own words: an overlap and a gap used to share one "must be contiguous" sentence. Per-row number checks (whole years,
+ * "to" above "from", days) stay in `validateServiceBands`; this looks at the ranges only and never throws.
+ *
+ * `index` is the zero-based tier the problem is reported on; `startAt` is where that tier should start.
+ */
+export type ServiceBandRangeProblem =
+  | { code: 'openNotLast'; index: number }
+  | { code: 'firstNotZero'; index: 0 }
+  | { code: 'overlap'; index: number; startAt: number }
+  | { code: 'gap'; index: number; startAt: number }
+  | { code: 'lastNotOpen'; index: number };
+
+export function serviceBandRangeProblem(
+  bands: readonly { fromYears: number; toYears: number | null }[],
+): ServiceBandRangeProblem | null {
+  if (bands.length === 0) return null;
+  // Checked first: an open-ended tier followed by another is otherwise reported as an overlap with a "start at" that
+  // does not exist, which is the one message here HR could not act on.
+  for (let i = 0; i < bands.length - 1; i++) {
+    if (bands[i].toYears === null) return { code: 'openNotLast', index: i };
+  }
+  if (bands[0].fromYears !== 0) return { code: 'firstNotZero', index: 0 };
+  for (let i = 1; i < bands.length; i++) {
+    const prevTo = bands[i - 1].toYears as number;
+    if (bands[i].fromYears < prevTo) return { code: 'overlap', index: i, startAt: prevTo };
+    if (bands[i].fromYears > prevTo) return { code: 'gap', index: i, startAt: prevTo };
+  }
+  if (bands[bands.length - 1].toYears !== null) return { code: 'lastNotOpen', index: bands.length - 1 };
+  return null;
+}
+
+/** The refusal's English sentence (the server's language for service errors). The editor shows the same problem
+ *  through its i18n keys. The quoted sentences are the reporter's own. */
+export function serviceBandRangeMessage(p: ServiceBandRangeProblem): string {
+  switch (p.code) {
+    case 'openNotLast':
+      return 'Only the final entitlement tier can have no upper limit.';
+    case 'firstNotZero':
+      return 'The first entitlement tier should start at 0 years.';
+    case 'overlap':
+      return `This service-year range overlaps with another entitlement tier. The next entitlement tier should start at ${p.startAt} years.`;
+    case 'gap':
+      return `There is a gap between these service-year ranges. Some employees may not have an applicable entitlement tier. The next entitlement tier should start at ${p.startAt} years.`;
+    case 'lastNotOpen':
+      return 'The final entitlement tier should have no upper limit, so every length of service is covered.';
+  }
+}
+
+/**
  * Leave Entitlement Rules Engine — write-time validation of the service-band array (the runtime resolver
  * `bandFor` is separately DEFENSIVE for rows that bypass this, e.g. seeds/hand-written data). Throws a
  * plain-English Error naming the specific defect: integers for
@@ -704,7 +758,10 @@ export function validateServiceBands(bands: ServiceBand[]): void {
       throw new Error('Service bands: "from" years must be a whole number ≥ 0.');
     }
     if (b.toYears !== null && (!Number.isInteger(b.toYears) || b.toYears <= b.fromYears)) {
-      throw new Error('Service bands: "to" years must be a whole number greater than "from", or left open-ended.');
+      // a4c7243d stage 1 — reworded only; the rule is unchanged.
+      throw new Error(
+        'Service bands: the "To" years of a service-year range must be a whole number greater than its "From" years. Tick "No upper limit" for the final entitlement tier instead.',
+      );
     }
     // 4a1abc4a — A BLANK Entitled Days IS ITS OWN REFUSAL, ahead of the numeric check below, because the
     // two mean different things and only one of them was ever typed. The editor posts a blank cell as null
@@ -735,17 +792,12 @@ export function validateServiceBands(bands: ServiceBand[]): void {
       throw new Error('Service bands: carry-forward expiry must be a real calendar date (valid month and day).');
     }
   }
-  if (bands[0].fromYears !== 0) {
-    throw new Error('Service bands: the first band must start at 0 years (no gap before it).');
-  }
-  if (bands[bands.length - 1].toYears !== null) {
-    throw new Error('Service bands: the last band must be open-ended (no "to" years) so every service length is covered.');
-  }
-  for (let i = 1; i < bands.length; i++) {
-    if (bands[i].fromYears !== bands[i - 1].toYears) {
-      throw new Error('Service bands: bands must be contiguous — each band\'s "from" must equal the previous band\'s "to" (no gaps or overlaps).');
-    }
-  }
+  // a4c7243d stage 1 — THE REPORTER'S WORDING, SAME RULES. The shape checks below used to be three throws in
+  // this function; they are now `serviceBandRangeProblem`, which the editor also asks while HR types, so the
+  // message on screen and the refusal on save are one decision. Gaps stay REFUSED (not merely warned about):
+  // a table with a gap gives the people in it no entitlement at all.
+  const problem = serviceBandRangeProblem(bands);
+  if (problem) throw new Error(`Service bands: ${serviceBandRangeMessage(problem)}`);
   if (!isWellFormedBands(bands)) {
     // Defence-in-depth: should be unreachable given the checks above, but never persist something the
     // resolver itself would reject as malformed.

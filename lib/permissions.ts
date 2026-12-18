@@ -342,7 +342,7 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/leave/employee-records'],
     hasScopeNote: false,
   },
-  // 73772a36 — Leave > Settings > Leave Management, the employee workspace. The same people as Employee Leave
+  // 73772a36 — Leave > HR > Leave Management (revision 3; was a Leave > Settings card), the employee workspace. The same people as Employee Leave
   // Inquiry (HR administrators, for the companies they administer): the page reads through the same inquiry
   // snapshot, so the guard is the same `scopedAdmin`. Its own row so Function Access names it.
   {

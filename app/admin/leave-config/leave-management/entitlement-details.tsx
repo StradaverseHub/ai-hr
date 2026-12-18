@@ -1,14 +1,16 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
-import { Card } from '@/components/ui';
+import { ChevronRight } from 'lucide-react';
 import { EntitlementBreakdown } from '@/components/leave/EntitlementBreakdown';
 import { formatDays } from '@/lib/day-format';
+import { entitlementStatusNeedsNotice, ENTITLEMENT_STATUS_LABEL_KEY } from '@/lib/entitlement-status';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
+import { entitlementTransactionHistory } from '@/lib/leave-entitlement-overview';
+import { earnedToDateExplanation } from '@/lib/earned-to-date-explain';
 import { isPoolBorrower } from '@/lib/shared-leave-balance';
 import type { LeaveManagementAdjustmentRecord } from '@/packs/leave/service';
 import type { LeaveEntitlementDetails } from './overview-data';
-import { WorkspaceViewLink } from './workspace-client';
 
 type Open = Extract<LeaveEntitlementDetails, { open: true }>;
 
@@ -16,10 +18,21 @@ type Open = Extract<LeaveEntitlementDetails, { open: true }>;
 const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
 /**
- * e69ea031 — LEAVE ENTITLEMENT DETAILS AND BALANCE BREAKDOWN, below the overview on the same tab, for the row whose
- * View details was chosen (`?type=`). Four collapsible sections (native <details>, so they work without script):
- * Entitlement Configuration, Entitlement Summary, Balance Movement (each figure with its records) and Current
- * Balance.
+ * e69ea031 — LEAVE ENTITLEMENT DETAILS AND BALANCE BREAKDOWN for the row whose Details was chosen (`?type=`).
+ *
+ * 6da9ffc4 — THE DRAWER'S BODY. It now opens in the right-side drawer (./entitlement-drawer.tsx), whose header keeps
+ * the leave type, leave year, employee and the row's figures; this is the four sections under it, each opening and
+ * closing (native <details>/<summary>, with a visible chevron), in the reporter's order:
+ *   A. Entitlement Configuration — table and how it was chosen, eligibility, service band, annual entitlement,
+ *      effective date, period, earning method, carry-forward rule;
+ *   B. Entitlement Calculation (was "Entitlement Summary") — expected entitlement, earned to date, proration,
+ *      calculation method and the existing step-by-step explanation;
+ *   C. Balance Movement — Earned to Date + Brought Forward − Expired + Adjustment − Taken − shared use − Pending =
+ *      Available Balance (was "Current Balance", now its total), then Overutilized; each line opens its records;
+ *   D. Transaction History (new) — every credit, carry forward, expiry, adjustment and leave taken, oldest first
+ *      (`entitlementTransactionHistory`, lib/leave-entitlement-overview.ts).
+ * The lines of C are the row's own figures, printed as they are: the total is the row's Available Balance, never a
+ * sum computed here.
  *
  * ⚠️ EVERY FIGURE IS THE OVERVIEW ROW'S OWN (Employee Balances' row, its breakdown and the breakdown's derivation),
  * so this section and the row above it cannot disagree. The supporting read (`details.records`) adds only who and
@@ -32,15 +45,10 @@ const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_
 export async function EntitlementDetails({
   details,
   employmentId,
-  year,
-  backHref,
   retryHref,
 }: {
   details: Open;
   employmentId: string;
-  year: number;
-  /** The workspace address without `?type=`, anchored at the row (Back to Overview). */
-  backHref: string;
   /** This same address (Retry). */
   retryHref: string;
 }) {
@@ -92,6 +100,42 @@ export async function EntitlementDetails({
   });
   const system = dv?.adjustments.system ?? [];
 
+  // ── B. a4c7243d stage 3: Earned to Date in its own method's words, and earned-by-rule beside credited ──
+  // The kernel's own operands and result (derivation.earned.byRule); nothing is worked out here. A pooled
+  // borrower earns nothing of its own, so it has nothing to explain.
+  const earnedExplain = borrower || row.ytdEntitled == null ? null : earnedToDateExplanation(dv?.earned.method ?? null, dv?.earned.byRule, row.ytdEntitled);
+  const earnedBlock = earnedExplain && (() => {
+    const w = earnedExplain.working;
+    const n = formatDays;
+    const sentence =
+      w.kind === 'daily' ? t('earnedWorkingDaily', { annual: n(w.annual), yearDays: w.yearDays, serviceDays: w.serviceDays, result: n(w.result) })
+      : w.kind === 'monthly' ? t('earnedWorkingMonthly', { annual: n(w.annual), months: w.months, result: n(w.result) })
+      : w.kind === 'quarterly' ? t('earnedWorkingQuarterly', { annual: n(w.annual), quarters: w.quarters, result: n(w.result) })
+      : w.kind === 'yearly' ? t('earnedWorkingYearly', { annual: n(w.annual), result: n(w.result) })
+      : t('earnedWorkingYearlyEnd', { annual: n(w.annual), end: cycleEnd ?? '—', result: n(w.result) });
+    const note =
+      w.kind === 'daily' ? t('earnedWorkingDailyFrom', { from: w.from })
+      : w.kind === 'monthly' ? t('earnedWorkingMonthlyDay', { day: w.creditDay, from: w.from })
+      : w.kind === 'quarterly' ? t('earnedWorkingQuarterlyFrom', { from: w.from })
+      : null;
+    return (
+      <div className="space-y-1 rounded-md bg-muted/50 px-3 py-2 text-xs" data-testid="leave-details-earned-rule" data-working={w.kind}>
+        <p className="font-medium text-foreground">{t('earnedRuleTitle')}</p>
+        <p className="tabular-nums text-foreground" data-testid="leave-details-earned-working">{sentence}</p>
+        {note && <p className="text-muted-foreground">{note}</p>}
+        {earnedExplain.roundedTo != null && <p className="text-muted-foreground" data-testid="leave-details-earned-rounded">{t('earnedWorkingRounded', { figure: n(earnedExplain.roundedTo) })}</p>}
+        <p className="tabular-nums text-foreground" data-testid="leave-details-earned-vs-credited" data-differs={earnedExplain.differs ? 'true' : 'false'}>
+          {t('earnedVsCredited', { date: earnedExplain.asOf, earned: n(earnedExplain.earnedByRule), credited: n(earnedExplain.credited) })}
+          {' · '}
+          {earnedExplain.nextCreditOn ? t('earnedNextCredit', { date: earnedExplain.nextCreditOn }) : t('earnedNoNextCredit')}
+        </p>
+        {earnedExplain.differs && earnedExplain.maxBalanceDays != null && earnedExplain.credited < earnedExplain.earnedByRule && (
+          <p className="text-muted-foreground" data-testid="leave-details-earned-cap">{t('earnedCapNote', { cap: n(earnedExplain.maxBalanceDays) })}</p>
+        )}
+      </div>
+    );
+  })();
+
   const table_ = (head: string[], body: ReactNode, testId: string) => (
     <div className="overflow-x-auto">
       <table className="w-full text-xs" data-testid={testId}>
@@ -104,21 +148,29 @@ export async function EntitlementDetails({
   const td = 'px-2 py-1 align-top';
   const tdNum = `${td} text-right tabular-nums`;
 
-  const movement = (key: string, label: string, figure: ReactNode, body: ReactNode) => (
-    <div className="space-y-1 border-b border-border py-2 last:border-b-0" data-testid={`leave-details-movement-${key}`}>
+  /** One Balance Movement line: its sign, label and figure, and its records behind "Show records". */
+  const movement = (key: string, sign: '+' | '−' | '', label: string, figure: ReactNode, body: ReactNode | null) => (
+    <div className="space-y-1 border-b border-border py-2" data-testid={`leave-details-movement-${key}`}>
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm text-foreground">{label}</span>
+        <span className="text-sm text-foreground"><span aria-hidden className="inline-block w-4 text-muted-foreground">{sign}</span>{sign && <span className="sr-only">{sign === '+' ? t('signPlus') : t('signMinus')} </span>}{label}</span>
         <span className="text-sm font-medium tabular-nums" data-figure={key}>{figure}</span>
       </div>
-      <details className="text-xs">
-        <summary className="cursor-pointer text-primary">{t('showRecords')}</summary>
-        <div className="mt-1 space-y-1">{body}</div>
-      </details>
+      {body && (
+        <details className="group/records pl-4 text-xs">
+          <summary className="flex cursor-pointer list-none items-center gap-1 text-primary [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="size-3 transition-transform group-open/records:rotate-90 motion-reduce:transition-none" aria-hidden />{t('showRecords')}
+          </summary>
+          <div className="mt-1 space-y-1">{body}</div>
+        </details>
+      )}
     </div>
   );
   const section = (key: string, title: string, children: ReactNode) => (
-    <details open className="rounded-md border border-border" data-testid={`leave-details-section-${key}`}>
-      <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-foreground">{title}</summary>
+    <details open className="group rounded-md border border-border" data-testid={`leave-details-section-${key}`}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden />
+        <h4>{title}</h4>
+      </summary>
       <div className="space-y-2 px-3 pb-3">{children}</div>
     </details>
   );
@@ -160,19 +212,56 @@ export async function EntitlementDetails({
       </tr>
     )), 'leave-details-pending');
 
-  return (
-    <Card className="space-y-3 p-4" id="leave-entitlement-details" data-testid="leave-entitlement-details" data-leave-type-id={row.leaveTypeId}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-semibold text-foreground">{t('title', { type: row.leaveType, year })}</h3>
-        <WorkspaceViewLink href={backHref} viewKey={`${year}|`} scope="details" className="text-sm text-primary underline underline-offset-4" data-testid="leave-details-back">
-          {t('back')}
-        </WorkspaceViewLink>
-      </div>
+  const credits = (dv?.earned.credits.length ?? 0) === 0 ? empty(t('noCredits'), 'leave-details-no-credits')
+    : table_([t('colDate'), t('colKind'), t('colDays')], dv!.earned.credits.map((c, i) => (
+      <tr key={`${c.effectiveOn}-${i}`} data-kind={c.kind}><td className={td}>{c.effectiveOn}</td><td className={td}>{t(`credit_${c.kind}`)}</td><td className={tdNum}>{formatDays(c.days)}</td></tr>
+    )), 'leave-details-credits');
 
+  // ── D. Transaction History: the records above, merged into one date-ordered list ─────────────────────────
+  const history = entitlementTransactionHistory(bd, records, { borrower });
+  const signed = (v: number) => (v > 0 ? `+${formatDays(v)}` : formatDays(v));
+  const historyDetail = (kind: string, detail: string | null) =>
+    kind === 'credit' && detail ? t(`credit_${detail}`)
+      : kind === 'forfeit' && detail ? t(`forfeit_${detail}`)
+      : kind === 'system_adjustment' && detail ? t(`system_${detail}`)
+      : kind === 'other_deduction' && detail ? t(`deduction_${detail}`)
+      : kind === 'taken' && detail && STATUS_KEY[detail] ? t(STATUS_KEY[detail])
+      : null;
+  const historyList = (
+    <>
+      {borrower && empty(t('historyBorrowerNote', { pool }), 'leave-details-history-borrower')}
+      {history.recordsFailed && recordsError}
+      {history.entries.length === 0 ? (history.recordsFailed ? null : empty(t('noHistory'), 'leave-details-no-history'))
+        : table_([t('colDate'), t('colType'), t('colReference'), t('colDescription'), t('colDays'), t('colSource')], history.entries.map((e, i) => {
+          const detail = historyDetail(e.kind, e.detail);
+          return (
+            <tr key={`${e.date}-${e.kind}-${i}`} data-kind={e.kind} data-source={e.source}>
+              <td className={`${td} whitespace-nowrap`}>{e.date}</td>
+              <td className={td}>{t(`hist_${e.kind}`)}{detail && <span className="block text-muted-foreground">{detail}</span>}</td>
+              <td className={`${td} tabular-nums`} data-col="reference">{e.reference ?? <span aria-label={t('noReference')}>—</span>}</td>
+              <td className={td}>{e.requestId ? <Link href={recordsHref} className="text-primary hover:underline">{e.description}</Link> : (e.description ?? '—')}</td>
+              <td className={`${tdNum} ${e.days < 0 ? 'text-foreground' : 'text-emerald-800 dark:text-emerald-400'}`} data-col="days">{signed(e.days)}</td>
+              <td className={td}>{t(`src_${e.source}`)}</td>
+            </tr>
+          );
+        }), 'leave-details-history')}
+      {more(history.more)}
+    </>
+  );
+
+  const status = row.entitlementStatus;
+  const eligibility = row.entitlementFromPool != null
+    ? tMe('leaveBalanceTable.statusPooledEntitlement', { pool: row.entitlementFromPool })
+    : status === 'no_eligibility_match' || status === 'no_entitlement_table' ? tMe(`leaveBalanceTable.${ENTITLEMENT_STATUS_LABEL_KEY[status]}`)
+    : via === 'scheme' && dv?.entitlement.schemeName ? t('eligibleScheme', { scheme: dv.entitlement.schemeName })
+    : t('eligible');
+
+  return (
+    <div className="space-y-3" id="leave-entitlement-details" data-testid="leave-entitlement-details" data-leave-type-id={row.leaveTypeId}>
       {section('config', t('sectionConfig'), (
         <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-          {field(t('leaveType'), row.leaveType, 'leaveType')}
           {field(t('table'), table ? <>{table}{viaText && <span className="block text-xs text-muted-foreground">{viaText}</span>}</> : t('noTable'), 'table')}
+          {field(t('eligibility'), eligibility, 'eligibility')}
           {field(t('band'), band ? (band.toYears == null ? t('bandOpen', { from: band.fromYears }) : t('bandRange', { from: band.fromYears, to: band.toYears })) : notRecorded, 'band')}
           {field(t('annual'), days(bd.entitlement?.annualEntitlementDays), 'annual')}
           {field(t('effective'), effective, 'effective')}
@@ -183,12 +272,15 @@ export async function EntitlementDetails({
         </dl>
       ))}
 
-      {section('summary', t('sectionSummary'), (
+      {section('calculation', t('sectionCalculation'), (
         <>
           <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-            {field(tLm('colTotalEntitlement'), days(row.fullEntitlement), 'fullEntitlement')}
+            {field(t('expected'), days(row.fullEntitlement), 'fullEntitlement')}
             {field(tf(LEAVE_FIGURE_LABEL_KEY.ytdEntitled), days(row.ytdEntitled), 'ytdEntitled')}
+            {field(t('calcMethod'), dv?.earned.method ? t(`method_${dv.earned.method}`) : notRecorded, 'calcMethod')}
+            {entitlementStatusNeedsNotice(status) && field(t('calcStatus'), tMe(`leaveBalanceTable.${ENTITLEMENT_STATUS_LABEL_KEY[status]}`), 'calcStatus')}
           </dl>
+          {earnedBlock}
           {bd.entitlement && (
             <p className="text-xs text-muted-foreground" data-testid="leave-details-proration">
               {bd.entitlement.prorated
@@ -197,17 +289,24 @@ export async function EntitlementDetails({
               {bd.entitlement.roundingApplied ? ` ${t('rounded', { days: formatDays(bd.entitlement.displayEntitlementDays) })}` : ''}
             </p>
           )}
-          <p className="pt-1 text-xs font-medium text-foreground">{t('credits')}</p>
-          {(dv?.earned.credits.length ?? 0) === 0 ? empty(t('noCredits'), 'leave-details-no-credits')
-            : table_([t('colDate'), t('colKind'), t('colDays')], dv!.earned.credits.map((c, i) => (
-              <tr key={`${c.effectiveOn}-${i}`} data-kind={c.kind}><td className={td}>{c.effectiveOn}</td><td className={td}>{t(`credit_${c.kind}`)}</td><td className={tdNum}>{formatDays(c.days)}</td></tr>
-            )), 'leave-details-credits')}
+          <EntitlementBreakdown
+            data={bd}
+            summary={{ available: row.available }}
+            visual={row.visual}
+            asOf={row.asOf}
+            action="/leave/employee-balances"
+            hiddenParams={{ emp: employmentId }}
+            triggerLabel={t('explain')}
+            hrExplanation={row.hrExplanation}
+            triggerClassName="whitespace-nowrap rounded-md border border-input bg-background px-2 py-1 text-xs font-medium text-foreground hover:bg-muted dark:hover:bg-muted/40"
+          />
         </>
       ))}
 
       {section('movement', t('sectionMovement'), (
         <div>
-          {movement('broughtForward', tInq('colBroughtForward'), days(row.broughtForward), (
+          {movement('ytdEntitled', '', tf(LEAVE_FIGURE_LABEL_KEY.ytdEntitled), days(row.ytdEntitled), borrower ? empty(t('borrowerNote', { pool }), 'leave-details-borrower-earned') : credits)}
+          {movement('broughtForward', '+', tInq('colBroughtForward'), days(row.broughtForward), (
             bd.carriedForward > 0 || bd.broughtForward > 0 ? (
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4" data-testid="leave-details-bf">
                 <div><dt className="text-muted-foreground">{t('bfFrom', { date: row.cycleStart ? dayBefore(row.cycleStart) : '—' })}</dt></div>
@@ -217,13 +316,13 @@ export async function EntitlementDetails({
               </dl>
             ) : empty(t('noBroughtForward'), 'leave-details-no-bf')
           ))}
-          {movement('forfeitedBf', tLm('colExpiredBf'), days(row.forfeitedBf), (
+          {movement('forfeitedBf', '−', tLm('colExpiredBf'), days(row.forfeitedBf), (
             (dv?.forfeited.length ?? 0) === 0 ? empty(t('noForfeits'), 'leave-details-no-forfeits')
               : table_([t('colDate'), t('colDays'), t('colReason')], dv!.forfeited.map((f, i) => (
                 <tr key={`${f.effectiveOn}-${i}`} data-kind={f.kind}><td className={td}>{f.effectiveOn}</td><td className={tdNum}>{formatDays(f.days)}</td><td className={td}>{t(`forfeit_${f.kind}`)}</td></tr>
               )), 'leave-details-forfeits')
           ))}
-          {movement('adjustment', tMe('leaveBalanceTable.colAdjustment'), days(row.adjustment), (
+          {movement('adjustment', '+', tMe('leaveBalanceTable.colAdjustment'), days(row.adjustment), (
             manual.length === 0 && system.length === 0 ? empty(t('noAdjustments'), 'leave-details-no-adjustments') : (
               <>
                 {table_([t('colDate'), t('colDays'), t('colReason'), t('colMadeBy'), t('colMadeAt')], [
@@ -252,34 +351,35 @@ export async function EntitlementDetails({
               </>
             )
           ))}
-          {movement('taken', tLm('colLeaveTaken'), days(row.taken), taken)}
-          {movement('pending', tLm('colPendingDuration'), days(row.pending), pendingList)}
+          {movement('taken', '−', tLm('colLeaveTaken'), days(row.taken), taken)}
+          {!borrower && (row.share ?? 0) > 0 && movement('share', '−', t('lineSharedUse'), days(row.share), (
+            table_([t('colLeaveType'), t('colDays')], (row.sharedBalance?.contributions ?? []).filter((c) => c.share > 0).map((c) => (
+              <tr key={c.leaveTypeId}><td className={td}>{c.leaveType}</td><td className={tdNum}>{formatDays(c.share)}</td></tr>
+            )), 'leave-details-shared-use')
+          ))}
+          {movement('pending', '−', tLm('colPendingDuration'), days(row.pending), pendingList)}
+          <dl>
+            <div className="flex items-baseline justify-between gap-3 pt-2" data-field="available" data-testid="leave-details-movement-total">
+              <dt className="text-sm font-semibold text-foreground"><span aria-hidden className="inline-block w-4 text-muted-foreground">=</span>{tf(LEAVE_FIGURE_LABEL_KEY.available)}</dt>
+              {borrower ? (
+                <dd className="text-sm text-muted-foreground" data-pooled="true">{tLm('usesPoolBalance', { pool })} · <span className="tabular-nums">{formatDays(row.available)}</span></dd>
+              ) : (
+                <dd className={`text-base font-semibold tabular-nums ${row.available < 0 ? 'text-destructive' : 'text-foreground'}`}>{formatDays(row.available)}</dd>
+              )}
+            </div>
+            <div className="flex items-baseline justify-between gap-3 pt-1" data-field="overutilized">
+              <dt className="text-xs text-muted-foreground">{tMe('leaveBalanceTable.colOverutilized')}</dt>
+              <dd className={`text-sm tabular-nums ${(row.overutilized ?? 0) > 0 ? 'font-semibold text-destructive' : 'text-foreground'}`} data-over={(row.overutilized ?? 0) > 0 ? 'true' : undefined}>
+                {days(row.overutilized)}{(row.overutilized ?? 0) > 0 && <span className="ml-1 text-xs font-normal">({t('overutilizedWord')})</span>}
+              </dd>
+            </div>
+          </dl>
           {!borrower && <p className="pt-1 text-xs"><Link href={recordsHref} className="text-primary underline underline-offset-4" data-testid="leave-details-records-link">{t('openRecords')}</Link></p>}
         </div>
       ))}
 
-      {section('balance', t('sectionBalance'), (
-        <>
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-            <div data-field="available"><dt className="text-xs text-muted-foreground">{tf(LEAVE_FIGURE_LABEL_KEY.available)}</dt>
-              <dd className={`text-base font-semibold tabular-nums ${row.available < 0 ? 'text-destructive' : 'text-foreground'}`}>{formatDays(row.available)}</dd></div>
-            <div data-field="overutilized"><dt className="text-xs text-muted-foreground">{tMe('leaveBalanceTable.colOverutilized')}</dt>
-              <dd className={`text-sm tabular-nums ${(row.overutilized ?? 0) > 0 ? 'font-semibold text-destructive' : 'text-foreground'}`} data-over={(row.overutilized ?? 0) > 0 ? 'true' : undefined}>{days(row.overutilized)}</dd></div>
-          </dl>
-          <EntitlementBreakdown
-            data={bd}
-            summary={{ available: row.available }}
-            visual={row.visual}
-            asOf={row.asOf}
-            action="/leave/employee-balances"
-            hiddenParams={{ emp: employmentId }}
-            triggerLabel={t('explain')}
-            hrExplanation={row.hrExplanation}
-            triggerClassName="whitespace-nowrap rounded-md border border-input bg-background px-2 py-1 text-xs font-medium text-foreground hover:bg-muted dark:hover:bg-muted/40"
-          />
-        </>
-      ))}
-    </Card>
+      {section('history', t('sectionHistory'), historyList)}
+    </div>
   );
 }
 

@@ -149,7 +149,7 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // r378 consolidates the two import rows into one.
     // 50d9b809 — ELEVEN: Shared Leave Groups took a row and a group in the same commit, directly after
     // Entitlements (its editor was a pop-up on that screen), so the two `toEqual`s above moved together.
-    // 73772a36 — TWELVE: Leave Management took a row (a Leave > Settings card) and a group in the same commit.
+    // 73772a36 — TWELVE: Leave Management took a row (a Leave > HR row since revision 3) and a group in the same commit.
     // f03e1456 — THIRTEEN: Leave Reasons took a row (a Leave > Settings card) and a group in the same commit.
     expect(ROWS).toHaveLength(13);
   });
@@ -234,7 +234,7 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
       '/admin/leave-config/special-setting',
       // f03e1456 — Leave Reasons, after Special Setting as its Settings card is.
       '/admin/leave-config/reasons',
-      // 73772a36 — Leave Management, after Special Setting as its Settings card is.
+      // 73772a36 — Leave Management, after Leave Reasons as its row is (a Leave > HR row since revision 3).
       '/admin/leave-config/leave-management',
       // 67ecc50f — r378's canonical importer, LAST as its Settings card is; guarded aliases are verified below.
       '/admin/leave-config/data-import',

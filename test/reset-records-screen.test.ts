@@ -314,7 +314,7 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
       '/admin/leave-config/special-setting',
       // f03e1456 — Leave Reasons, the Leave > Settings reason list, named here as each addition is.
       '/admin/leave-config/reasons',
-      // 73772a36 — Leave Management, the Leave > Settings employee workspace, named here as each addition is.
+      // 73772a36 — Leave Management, the employee workspace (a Leave > HR row since revision 3), named here as each addition is.
       '/admin/leave-config/leave-management',
       // 67ecc50f — Leave Data Import, moved here as the last Leave > Settings card; reset-record ownership unchanged.
       '/admin/leave-config/data-import',
