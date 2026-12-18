@@ -12,11 +12,14 @@ import {isCalendarDate} from './calendar-date';
 export const OVERTIME_ELIGIBILITY_GROUPS={
  organisation:['businessUnitId','departmentId','orgDivision','orgBranch','orgRegion','orgLine','orgSection','orgTeam','orgBase'],
  job:['gradeId','positionId','employmentType','employmentCategory'],
+ /** Board 24f1f0c9: the Schedule Group of the attendance day (the canonical reader's dated schedule, facts.scheduleGroupId),
+  * so a pattern can apply to the same people a Schedule Group's Overtime Setting picks today. */
+ attendance:['scheduleGroupId'],
 } as const;
 export type OvertimeEligibilityField=typeof OVERTIME_ELIGIBILITY_GROUPS[keyof typeof OVERTIME_ELIGIBILITY_GROUPS][number];
-export const OVERTIME_ELIGIBILITY_FIELDS:readonly OvertimeEligibilityField[]=[...OVERTIME_ELIGIBILITY_GROUPS.organisation,...OVERTIME_ELIGIBILITY_GROUPS.job];
+export const OVERTIME_ELIGIBILITY_FIELDS:readonly OvertimeEligibilityField[]=[...OVERTIME_ELIGIBILITY_GROUPS.organisation,...OVERTIME_ELIGIBILITY_GROUPS.job,...OVERTIME_ELIGIBILITY_GROUPS.attendance];
 /** Criteria whose values are record ids; the rest are Personnel choice values (employment type, profile options). */
-export const OVERTIME_ELIGIBILITY_ID_FIELDS:readonly OvertimeEligibilityField[]=['businessUnitId','departmentId','gradeId','positionId'];
+export const OVERTIME_ELIGIBILITY_ID_FIELDS:readonly OvertimeEligibilityField[]=['businessUnitId','departmentId','gradeId','positionId','scheduleGroupId'];
 /** Criteria read from the dated assignment row; the others come from the employment record (captured per day). */
 export const OVERTIME_ELIGIBILITY_ASSIGNMENT_FIELDS:readonly OvertimeEligibilityField[]=['businessUnitId','departmentId','positionId','employmentType'];
 export const OVERTIME_ELIGIBILITY_DEFAULT_PRIORITY=100;

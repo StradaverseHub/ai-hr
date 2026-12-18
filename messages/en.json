@@ -32237,6 +32237,7 @@
       "general": "General Settings",
       "rates": "Overtime Rates",
       "eligibility": "Eligibility",
+      "calculation": "Calculation Rules",
       "preview": "Preview",
       "patternName": "Overtime Pattern Name *",
       "patternLabel": "Overtime Pattern Code *",
@@ -32927,7 +32928,8 @@
       "noMatches": "No matches",
       "groups": {
         "organisation": "Organisation",
-        "job": "Job and employment"
+        "job": "Job and employment",
+        "attendance": "Attendance"
       },
       "namedEmployees": "Also include these employees (optional)",
       "searchEmployees": "Search employees…",
@@ -33048,6 +33050,17 @@
       "blockedGroups": "{count, plural, one {The Schedule Group} other {The Schedule Groups}} {groups} also {count, plural, one {uses} other {use}} it in {count, plural, one {its} other {their}} Overtime Setting.",
       "blockedHelp": "End or move the Eligibility first, and choose another pattern in that Schedule Group. Nothing has been changed.",
       "close": "Close"
+    },
+    "calculationRules": {
+      "title": "Calculation Rules",
+      "intro": "Each pattern keeps its own Calculation Rules, dated with the pattern's Applies from. They take effect only when a Schedule Group's overtime is switched over to Overtime Patterns, a separate checked step. Until then, Schedule > Overtime keeps deciding and nothing changes.",
+      "order": "These rules select and round the day's eligible overtime minutes first. The range rounding in 1. General Settings then applies inside the chosen range, so set rounding in one place unless you mean both.",
+      "notSet": "No Calculation Rules are set for this pattern yet.",
+      "add": "Add Calculation Rules",
+      "midnightSource": "When overtime crosses midnight into a day handled by another pattern, the rules of the pattern for the day the overtime starts apply.",
+      "unsupportedRounding": "The saved rounding ({rounding}) is not offered here. It is kept unless you choose another option.",
+      "savedRounding": "Saved rounding: {mode} {step}",
+      "rangeOrder": "Range rounding applies inside the chosen range, after 3. Calculation Rules have rounded the day's eligible minutes."
     }
   },
   "systemTestingWorkspace": {

@@ -32237,6 +32237,7 @@
       "general": "Tetapan Umum",
       "rates": "Kadar Kerja Lebih Masa",
       "eligibility": "Kelayakan",
+      "calculation": "Peraturan Pengiraan",
       "preview": "Pratonton",
       "patternName": "Nama Corak Kerja Lebih Masa *",
       "patternLabel": "Kod Corak Kerja Lebih Masa *",
@@ -32927,7 +32928,8 @@
       "noMatches": "Tiada padanan",
       "groups": {
         "organisation": "Organisasi",
-        "job": "Jawatan dan pekerjaan"
+        "job": "Jawatan dan pekerjaan",
+        "attendance": "Kehadiran"
       },
       "namedEmployees": "Sertakan juga pekerja ini (pilihan)",
       "searchEmployees": "Cari pekerja…",
@@ -33048,6 +33050,17 @@
       "blockedGroups": "{count, plural, one {Kumpulan Jadual} other {Kumpulan Jadual}} {groups} turut menggunakannya dalam Tetapan Kerja Lebih Masa {count, plural, one {kumpulan itu} other {kumpulan itu}}.",
       "blockedHelp": "Tamatkan atau alihkan Kelayakan dahulu, dan pilih corak lain dalam Kumpulan Jadual itu. Tiada apa-apa yang diubah.",
       "close": "Tutup"
+    },
+    "calculationRules": {
+      "title": "Peraturan Pengiraan",
+      "intro": "Setiap corak menyimpan Peraturan Pengiraannya sendiri, bertarikh mengikut tarikh Berkuat Kuasa Dari corak itu. Peraturan ini hanya berkuat kuasa apabila kerja lebih masa sesuatu Kumpulan Jadual dialihkan ke Corak Kerja Lebih Masa, iaitu langkah berasingan yang disemak. Sehingga itu, Jadual > Kerja Lebih Masa terus menentukan dan tiada apa-apa yang berubah.",
+      "order": "Peraturan ini memilih dan membundarkan minit kerja lebih masa yang layak pada hari itu terlebih dahulu. Pembundaran julat dalam 1. Tetapan Umum kemudian digunakan dalam julat yang dipilih, jadi tetapkan pembundaran di satu tempat sahaja melainkan anda memang mahukan kedua-duanya.",
+      "notSet": "Belum ada Peraturan Pengiraan untuk corak ini.",
+      "add": "Tambah Peraturan Pengiraan",
+      "midnightSource": "Apabila kerja lebih masa melepasi tengah malam ke hari yang dikendalikan oleh corak lain, peraturan corak bagi hari kerja lebih masa itu bermula akan digunakan.",
+      "unsupportedRounding": "Pembundaran yang disimpan ({rounding}) tidak ditawarkan di sini. Ia dikekalkan melainkan anda memilih pilihan lain.",
+      "savedRounding": "Pembundaran disimpan: {mode} {step}",
+      "rangeOrder": "Pembundaran julat digunakan dalam julat yang dipilih, selepas 3. Peraturan Pengiraan membundarkan minit layak pada hari itu."
     }
   },
   "systemTestingWorkspace": {

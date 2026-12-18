@@ -1,0 +1,70 @@
+/** Board 24f1f0c9 (Stage 1) — Overtime Patterns Step 3 "Calculation Rules".
+ *
+ * The overtime calculation rules a Schedule Group's Overtime Setting holds today (Before/After Shift Overtime, Split
+ * Overtime at Midnight, Offset Overtime by Lateness, Show Lateness Exception After Offset, Overtime Rounding Method and
+ * Overtime Rounding to Minute), kept per pattern version as the optional definition key `calculationRules`. A definition
+ * saved before it has no key and stays byte-for-byte unchanged (same digest), like `dayMinutes` (board 948d1662).
+ *
+ * Meanings are exactly those of lib/attendance-group-policy.ts. The rules are read by the attendance duration owner
+ * (packs/attendance/policy-duration.ts) ONLY for a version-2 group policy revision ("rules from pattern"); version-1
+ * revisions keep using the group's own rules. Stage 1 writes no version-2 revision: nothing changes for any company
+ * until its switch-over (Stage 2).
+ *
+ * Order (unchanged): these rules select and round the day's eligible minutes first; the range rounding in Step 1
+ * (Overtime Settings) then applies inside the chosen range. Pure and client-safe; never money. */
+import {OvertimePatternError} from './overtime-pattern-model';
+
+export const OVERTIME_CALCULATION_ROUNDING_MODES=['none','down','up','nearest'] as const;
+/** The same steps a stored group policy accepts (ATTENDANCE_POLICY_ROUNDING_STEPS), so a Stage 2 switch-over can copy any
+ * stored rule faithfully. Kept here, not imported, to avoid an import cycle with the schema owner; a test pins equality. */
+export const OVERTIME_CALCULATION_ROUNDING_STEPS=[5,10,15,30,45,60] as const;
+/** What Step 3 offers: the same options as Schedule > Overtime (lib/schedule-overtime-setting.ts). */
+export const OVERTIME_CALCULATION_OFFERED_MODES=['none','down','up'] as const;
+export const OVERTIME_CALCULATION_OFFERED_STEPS=[15,30,45] as const;
+export type OvertimeCalculationRoundingMode=typeof OVERTIME_CALCULATION_ROUNDING_MODES[number];
+export type OvertimeCalculationRoundingStep=typeof OVERTIME_CALCULATION_ROUNDING_STEPS[number];
+export type OvertimePatternCalculationRules={
+ beforeShift:boolean;afterShift:boolean;splitAtMidnight:boolean;offsetLateness:boolean;
+ /** Only meaningful (and only true) with offsetLateness. */
+ showLatenessExceptionAfterOffset:boolean;
+ /** None keeps the eligible whole minutes and has no step; every other mode has a step. A draft may hold a mode
+  * whose step is not chosen yet (null); activation refuses it. */
+ rounding:{mode:OvertimeCalculationRoundingMode;step:OvertimeCalculationRoundingStep|null};
+};
+const KEYS=['beforeShift','afterShift','splitAtMidnight','offsetLateness','showLatenessExceptionAfterOffset','rounding'] as const;
+function refuse(path:string,detail:string):never{throw new OvertimePatternError({code:'invalid',path,severity:'error',detail});}
+function plain(raw:unknown,path:string):Record<string,unknown>{
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)||![Object.prototype,null].includes(Object.getPrototypeOf(raw)))refuse(path,'Expected a plain configuration object.');
+ if(Object.values(Object.getOwnPropertyDescriptors(raw)).some(d=>'get' in d||'set' in d))refuse(path,'Executable properties are not supported.');
+ return raw as Record<string,unknown>;
+}
+function flag(value:unknown,path:string):boolean{if(typeof value!=='boolean')refuse(path,'Choose an explicit on or off value.');return value;}
+
+/** Strict structural validation. Every key is required (no defaults are invented); `draft` only lets a rounding mode
+ * wait for its step. Show Lateness Exception After Offset needs Offset Overtime by Lateness. */
+export function parseOvertimePatternCalculationRules(raw:unknown,path='calculationRules',draft=false):OvertimePatternCalculationRules{
+ const r=plain(raw,path);
+ for(const key of Object.keys(r))if(!(KEYS as readonly string[]).includes(key))refuse(`${path}.${key}`,'Unsupported property.');
+ for(const key of KEYS)if(!Object.hasOwn(r,key))refuse(`${path}.${key}`,'Complete every calculation rule.');
+ const rounding=plain(r.rounding,path+'.rounding');
+ for(const key of Object.keys(rounding))if(key!=='mode'&&key!=='step')refuse(`${path}.rounding.${key}`,'Unsupported property.');
+ const mode=rounding.mode;
+ if(typeof mode!=='string'||!(OVERTIME_CALCULATION_ROUNDING_MODES as readonly string[]).includes(mode))refuse(path+'.rounding.mode','Choose a supported Overtime Rounding Method.');
+ const step=rounding.step===undefined?null:rounding.step;
+ if(mode==='none'?step!==null:!(step===null&&draft)&&!(OVERTIME_CALCULATION_ROUNDING_STEPS as readonly unknown[]).includes(step))
+  refuse(path+'.rounding.step','No rounding has no step; otherwise choose the Overtime Rounding to Minute.');
+ const offsetLateness=flag(r.offsetLateness,path+'.offsetLateness'),show=flag(r.showLatenessExceptionAfterOffset,path+'.showLatenessExceptionAfterOffset');
+ if(show&&!offsetLateness)refuse(path+'.showLatenessExceptionAfterOffset','Show Lateness Exception After Offset needs Offset Overtime by Lateness.');
+ return {beforeShift:flag(r.beforeShift,path+'.beforeShift'),afterShift:flag(r.afterShift,path+'.afterShift'),splitAtMidnight:flag(r.splitAtMidnight,path+'.splitAtMidnight'),
+  offsetLateness,showLatenessExceptionAfterOffset:show,rounding:{mode:mode as OvertimeCalculationRoundingMode,step:step as OvertimeCalculationRoundingStep|null}};
+}
+/** Step 3's starting values when a pattern has none yet: the same starting values as a new Schedule > Overtime setting
+ * (defaultScheduleOvertimeSetting). Only used once HR chooses to add rules; nothing is stored on its own. */
+export function defaultOvertimePatternCalculationRules():OvertimePatternCalculationRules{
+ return {beforeShift:false,afterShift:true,splitAtMidnight:false,offsetLateness:false,showLatenessExceptionAfterOffset:false,rounding:{mode:'down',step:15}};
+}
+/** True when Step 3 can show and edit the saved rounding with its own options (others are kept, shown as saved). */
+export function overtimeCalculationRoundingOffered(rules:Pick<OvertimePatternCalculationRules,'rounding'>):boolean{
+ const {mode,step}=rules.rounding;
+ return mode==='none'||(OVERTIME_CALCULATION_OFFERED_MODES as readonly string[]).includes(mode)&&(step===null||(OVERTIME_CALCULATION_OFFERED_STEPS as readonly number[]).includes(step));
+}

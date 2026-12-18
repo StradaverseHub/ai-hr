@@ -2,6 +2,7 @@
  * Formula versions remain with Overtime Patterns. This contract neither authorizes nor approves work.
  * No old group receives these semantics merely because the new module exists. */
 import {overtimeDate,overtimeInteger,overtimeKeys,overtimeObject,overtimeRefuse,overtimeUuid} from './overtime-pattern-schema';
+import {parseOvertimePatternCalculationRules,type OvertimePatternCalculationRules} from './overtime-pattern-calculation-rules';
 export const ATTENDANCE_POLICY_DAY_CLASSES=['normal','off','rest','publicHoliday','replacementHoliday'] as const;
 export type AttendancePolicyDayClass=typeof ATTENDANCE_POLICY_DAY_CLASSES[number];
 /** 2f803985 adds the 45-minute step the Overtime Setting offers (15, 30, 45); 5, 10 and 60 stay valid for stored policies. */
@@ -69,6 +70,82 @@ export function validateAttendanceGroupPolicy(raw:unknown,maxPeriodMinutes:numbe
    approval:choice(ot.approval,['manual','auto'] as const,'policy.overtime.approval'),autoMethod:choice(ot.autoMethod,['actual','preApproved','intersect'] as const,'policy.overtime.autoMethod'),
    rounding:{mode,step:rounding.step as AttendanceGroupPolicy['overtime']['rounding']['step']},days,
    ...(backdateLimitDays===undefined?{}:{backdateLimitDays})}};
+}
+/** Board 24f1f0c9 (Stage 1) — version 2: "calculation rules from the Overtime Pattern".
+ * The group keeps approval (Manual/Auto and the Auto method), the unclocked-request permission, Overtime Backdate
+ * Control and the per-day-type minimum and maximum minutes (HR question 5: they stay with the Schedule Group). Before/After
+ * Shift, Split at Midnight, the lateness offset (and its exception) and Overtime Rounding come from the pattern resolved
+ * for the day through its Eligibility and Day Types Included; there is no per-day-type pattern choice.
+ *
+ * Nothing creates a version-2 revision in Stage 1: validateAttendanceGroupPolicy (every writer and stored reader)
+ * still accepts version 1 only. The switch-over (Stage 2) is the only future writer. */
+export const ATTENDANCE_GROUP_POLICY_RULE_KEYS=['beforeShift','afterShift','splitAtMidnight','offsetLateness','showLatenessExceptionAfterOffset','rounding'] as const;
+export type AttendanceGroupPolicyV2={
+ version:2;
+ clock:AttendanceGroupPolicy['clock'];
+ overtime:Pick<AttendanceGroupPolicy['overtime'],'enabled'|'allowBackdatedWithoutClock'|'approval'|'autoMethod'|'backdateLimitDays'>&{
+  days:Record<AttendancePolicyDayClass,{minimumMinutes:number;maximumMinutes:number|null}>};
+};
+export type StoredAttendanceGroupPolicy=AttendanceGroupPolicy|AttendanceGroupPolicyV2;
+export function validateAttendanceGroupPolicyV2(raw:unknown,maxPeriodMinutes:number):AttendanceGroupPolicyV2{
+ const max=overtimeInteger(maxPeriodMinutes,1,3*1440,'periodMinutes');
+ const root=overtimeObject(raw,'policy');overtimeKeys(root,['version','clock','overtime'],'policy');
+ if(root.version!==2)overtimeRefuse('invalid','policy.version','Unsupported attendance policy version.');
+ const ot=overtimeObject(root.overtime,'policy.overtime');
+ overtimeKeys(ot,['enabled','allowBackdatedWithoutClock','approval','autoMethod','days','backdateLimitDays'],'policy.overtime');
+ const rawDays=overtimeObject(ot.days,'policy.overtime.days');overtimeKeys(rawDays,[...ATTENDANCE_POLICY_DAY_CLASSES],'policy.overtime.days');
+ const days={} as AttendanceGroupPolicyV2['overtime']['days'];
+ for(const key of ATTENDANCE_POLICY_DAY_CLASSES){
+  const path='policy.overtime.days.'+key,day=overtimeObject(rawDays[key],path);overtimeKeys(day,['minimumMinutes','maximumMinutes'],path);
+  const minimum=overtimeInteger(day.minimumMinutes,0,max,path+'.minimumMinutes'),maximum=day.maximumMinutes===null?null:overtimeInteger(day.maximumMinutes,0,max,path+'.maximumMinutes');
+  if(maximum!==null&&minimum>maximum)overtimeRefuse('invalid',path,'Minimum overtime cannot exceed maximum overtime.');
+  days[key]={minimumMinutes:minimum,maximumMinutes:maximum};
+ }
+ // The clock section and the shared flags keep the version-1 meaning and validation exactly.
+ const neutral={beforeShift:false,afterShift:false,splitAtMidnight:false,offsetLateness:false,rounding:{mode:'none',step:null},
+  days:Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,{...days[key],patternVersionId:null}]))};
+ const v1=validateAttendanceGroupPolicy({version:1,clock:root.clock,overtime:{...ot,...neutral,enabled:false}},max);
+ const backdateLimitDays=v1.overtime.backdateLimitDays;
+ return {version:2,clock:v1.clock,overtime:{enabled:flag(ot.enabled,'policy.overtime.enabled'),allowBackdatedWithoutClock:v1.overtime.allowBackdatedWithoutClock,
+  approval:v1.overtime.approval,autoMethod:v1.overtime.autoMethod,days,...(backdateLimitDays===undefined?{}:{backdateLimitDays})}};
+}
+/** Any stored revision. Readers that do not yet resolve pattern rules keep calling validateAttendanceGroupPolicy. */
+export function validateStoredAttendanceGroupPolicy(raw:unknown,maxPeriodMinutes:number):StoredAttendanceGroupPolicy{
+ const version=raw&&typeof raw==='object'?(raw as {version?:unknown}).version:undefined;
+ return version===2?validateAttendanceGroupPolicyV2(raw,maxPeriodMinutes):validateAttendanceGroupPolicy(raw,maxPeriodMinutes);
+}
+/** The calculation rules a version-1 revision holds, in the pattern's Step 3 shape (Stage 2 copies them; tests compare). */
+export function attendanceGroupPolicyCalculationRules(policy:AttendanceGroupPolicy):OvertimePatternCalculationRules{
+ const ot=policy.overtime;
+ return {beforeShift:ot.beforeShift,afterShift:ot.afterShift,splitAtMidnight:ot.splitAtMidnight,offsetLateness:ot.offsetLateness,
+  showLatenessExceptionAfterOffset:ot.offsetLateness&&ot.showLatenessExceptionAfterOffset===true,rounding:{mode:ot.rounding.mode,step:ot.rounding.step}};
+}
+export type AttendancePolicyRulesSource=
+ |{state:'known';source:'groupPolicy'|'pattern';policy:AttendanceGroupPolicy}
+ |{state:'unavailable';reason:'patternRulesUnavailable'};
+/** The one place the rules source is decided. Version 1: the revision exactly as validated today; anything supplied for
+ * a pattern is ignored, so version-1 arithmetic stays byte-identical. Version 2: the group's own fields with the rules of
+ * the pattern resolved for the day the work starts (HR question 1: that pattern's Split at Midnight governs the whole
+ * block). The result is the shape the arithmetic owners already read; `patternVersionIds` names the resolved pattern
+ * per day class where known. A version-2 revision with overtime on and no resolved rules is unavailable, never guessed. */
+export function attendancePolicyRules(policy:StoredAttendanceGroupPolicy,maxPeriodMinutes:number,
+ pattern?:{rules:unknown;patternVersionIds?:Partial<Record<AttendancePolicyDayClass,string>>}|null):AttendancePolicyRulesSource{
+ const version=policy&&typeof policy==='object'?(policy as {version?:unknown}).version:undefined;
+ if(version!==2)return {state:'known',source:'groupPolicy',policy:validateAttendanceGroupPolicy(policy,maxPeriodMinutes)};
+ const v2=validateAttendanceGroupPolicyV2(policy,maxPeriodMinutes);
+ if(v2.overtime.enabled&&(pattern?.rules===undefined||pattern.rules===null))return {state:'unavailable',reason:'patternRulesUnavailable'};
+ const rules=pattern?.rules===undefined||pattern.rules===null?null:parseOvertimePatternCalculationRules(pattern.rules);
+ const ids=pattern?.patternVersionIds??{};
+ for(const id of Object.values(ids))overtimeUuid(id,'pattern.patternVersionIds');
+ const ot=v2.overtime;
+ return {state:'known',source:'pattern',policy:{version:1,clock:{...v2.clock},overtime:{enabled:ot.enabled,
+  beforeShift:rules?.beforeShift??false,afterShift:rules?.afterShift??false,allowBackdatedWithoutClock:ot.allowBackdatedWithoutClock,
+  splitAtMidnight:rules?.splitAtMidnight??false,offsetLateness:rules?.offsetLateness??false,
+  ...(rules?{showLatenessExceptionAfterOffset:rules.offsetLateness&&rules.showLatenessExceptionAfterOffset}:{}),
+  approval:ot.approval,autoMethod:ot.autoMethod,
+  rounding:rules?{mode:rules.rounding.mode,step:rules.rounding.step}:{mode:'none',step:null},
+  days:Object.fromEntries(ATTENDANCE_POLICY_DAY_CLASSES.map(key=>[key,{...ot.days[key],patternVersionId:ids[key]??null}])) as AttendanceGroupPolicy['overtime']['days'],
+  ...(ot.backdateLimitDays===undefined?{}:{backdateLimitDays:ot.backdateLimitDays})}}};
 }
 /** Activation is explicit and future-dated. Caller resolves today using the canonical HR timezone. */
 export function attendanceGroupPolicyActivationDate(value:unknown,today:string){

@@ -237,7 +237,7 @@ async function writePlannedEligibilityTx(tx:Tx,versionId:string,planned:Overtime
  await tx.execute(sql`update overtime_pattern_version set planned_eligibility=${planned?JSON.stringify(planned):null}::jsonb where id=${versionId}::uuid`);
 }
 function parsedPlanned(raw:unknown):OvertimePlannedEligibility{try{return parsePlannedEligibility(raw);}catch(error){if(error instanceof OvertimePatternError)fail('invalid','Correct the Eligibility step.',{reason:'eligibilityInvalid',issues:[error.issue]});throw error;}}
-/** Set-based reference checks for planned eligibility: one statement per kind of reference (at most seven), never one
+/** Set-based reference checks for planned eligibility: one statement per kind of reference (at most eight), never one
  * per value. With companies chosen, organisation codes must be usable in at least one of them and named employees
  * must belong to them and be administrable. */
 async function plannedReferencesTx(tx:Tx,ctx:SessionContext,planned:OvertimePlannedEligibility,companyIds:readonly string[]){
@@ -248,6 +248,8 @@ async function plannedReferencesTx(tx:Tx,ctx:SessionContext,planned:OvertimePlan
   if(rows.length!==values.length)fail('unavailable','A selected organisation code is unavailable in the pattern companies.',{reason:'eligibilityReference'});}
  if(c.gradeId?.length){const rows=await tx.select({id:s.jobGrade.id}).from(s.jobGrade).where(and(eq(s.jobGrade.tenantId,ctx.tenantId),sql`${s.jobGrade.id}=any(${uuidArrayParam(c.gradeId)})`));if(rows.length!==c.gradeId.length)fail('unavailable','A selected job grade is unavailable.',{reason:'eligibilityReference'});}
  if(c.employmentType?.some(value=>!(PERSONNEL_EMPLOYMENT_TYPES as readonly string[]).includes(value)))fail('invalid','Choose a listed employment type.',{reason:'eligibilityReference'});
+ // 24f1f0c9: Schedule Groups are tenant-wide (one statement); only active groups are offered and accepted.
+ if(c.scheduleGroupId?.length){const rows=await tx.select({id:s.attendanceRule.id}).from(s.attendanceRule).where(and(eq(s.attendanceRule.tenantId,ctx.tenantId),eq(s.attendanceRule.status,'active'),sql`${s.attendanceRule.id}=any(${uuidArrayParam(c.scheduleGroupId)})`));if(rows.length!==c.scheduleGroupId.length)fail('unavailable','A selected Schedule Group is unavailable.',{reason:'eligibilityReference'});}
  const profile=(Object.entries(PROFILE_FIELDS) as [keyof typeof PROFILE_FIELDS,string][]).filter(([field])=>c[field]?.length);
  if(profile.length){const wanted=profile.flatMap(([field,category])=>c[field]!.map(value=>category+'\u0000'+value));
   const rows=await tx.select({category:s.profileOption.category,value:s.profileOption.value}).from(s.profileOption).where(and(eq(s.profileOption.tenantId,ctx.tenantId),eq(s.profileOption.isActive,true),sql`(${s.profileOption.category}||chr(0)||${s.profileOption.value})=any(array(select jsonb_array_elements_text(${JSON.stringify(wanted)}::jsonb)))`));
@@ -801,7 +803,9 @@ export async function lockOvertimePayrollBatchContextTx(tx:Tx,ctx:SessionContext
 
 /** Columns of the population row (overtimePopulationSql) each criterion reads. */
 const POPULATION_COLUMN:Record<OvertimeEligibilityField,string>={businessUnitId:'business_unit_id',departmentId:'department_id',positionId:'position_id',employmentType:'employment_type',
- gradeId:'grade_id',orgDivision:'org_division',orgBranch:'org_branch',orgRegion:'org_region',orgLine:'org_line',orgSection:'org_section',orgTeam:'org_team',orgBase:'org_base',employmentCategory:'employment_category'};
+ gradeId:'grade_id',orgDivision:'org_division',orgBranch:'org_branch',orgRegion:'org_region',orgLine:'org_line',orgSection:'org_section',orgTeam:'org_team',orgBase:'org_base',employmentCategory:'employment_category',
+ // 24f1f0c9: the employee's Schedule Group (the canonical reader uses the attendance day's dated schedule group).
+ scheduleGroupId:'attendance_rule_id'};
 export type OvertimePopulationRow={employment_id:string;employee_code:string|null;full_name:string;company_id:string;department_id:string|null;business_unit_id:string|null;position_id:string|null;employment_type:string|null;
  grade_id:string|null;org_division:string|null;org_branch:string|null;org_region:string|null;org_line:string|null;org_section:string|null;org_team:string|null;org_base:string|null;employment_category:string|null;attendance_rule_id:string|null};
 /** Employees of the companies on `on`, with their dated assignment row. A NULL assignment company falls back to the
@@ -831,7 +835,7 @@ export function overtimePreviewFacts(row:OvertimePopulationRow,on:string):Overti
  const provenance={owner:'personnel' as const,reference:'employment:'+row.employment_id,asOf:on,basis:'recorded' as const};
  const known=(value:string|null)=>({state:'known' as const,value,provenance});
  return {companyId:known(row.company_id),employmentId:known(row.employment_id),departmentId:known(row.department_id),businessUnitId:known(row.business_unit_id),positionId:known(row.position_id),employmentType:known(row.employment_type),
-  gradeId:known(row.grade_id),orgDivision:known(row.org_division),orgBranch:known(row.org_branch),orgRegion:known(row.org_region),orgLine:known(row.org_line),orgSection:known(row.org_section),orgTeam:known(row.org_team),orgBase:known(row.org_base),employmentCategory:known(row.employment_category)};
+  gradeId:known(row.grade_id),orgDivision:known(row.org_division),orgBranch:known(row.org_branch),orgRegion:known(row.org_region),orgLine:known(row.org_line),orgSection:known(row.org_section),orgTeam:known(row.org_team),orgBase:known(row.org_base),employmentCategory:known(row.employment_category),scheduleGroupId:known(row.attendance_rule_id)};
 }
 /** The resolver candidates a planned eligibility becomes on activation (synthetic ids; preview only). */
 export function overtimePlannedCandidates(planned:OvertimePlannedEligibility,companyIds:readonly string[],on:string):OvertimeCandidate[]{
