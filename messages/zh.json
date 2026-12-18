@@ -16047,7 +16047,9 @@
         "copies": "会复制：该假期类型的所有设置及其当前的额度表。不会复制：余额、申请、历史记录、谁适用哪张表以及审批人。",
         "cancel": "取消",
         "confirm": "创建副本",
-        "done": "副本已创建，包含 {tables} 张额度表。在“审核与启用”中启用之前，它保持停用。"
+        "done": "副本已创建，包含 {tables} 张额度表。在“审核与启用”中启用之前，它保持停用。",
+        "sharedBalance": "副本与 {source} 从同一个共享余额中扣除：在任一假期类型下请的天数都从 {source} 的余额中扣除。",
+        "earnedNotCopied": "此假期类型按全年累积（按工作累积），只有您的年假可以这样设置。副本的获得方式留待在请假政策中选择。"
       },
       "archiveCheck": {
         "title": "归档 {name}？",
@@ -16117,7 +16119,8 @@
           "noTableInForce": "今天没有生效的额度表。",
           "employeesUncovered": "有 {count} 名员工不适用任何额度表，且没有默认表。",
           "employeesInTwoTables": "有 {count} 名员工同时在多张额度表中。",
-          "negativeWithoutLimit": "允许负余额且没有上限。"
+          "negativeWithoutLimit": "允许负余额且没有上限。",
+          "earnedMethodNotAnnual": "按工作累积仅适用于您的年假。请在请假政策中选择基于额度的获得方式。"
         },
         "statusLine": "状态：{status}",
         "statusActive": "启用",
@@ -16986,7 +16989,8 @@
       "viaRule": "依据 {rule}",
       "viaDefault": "默认表",
       "viaSole": "唯一的表",
-      "explain": "说明"
+      "explain": "说明",
+      "invalidAsOf": "“{value}”不是日期。改为显示今天。"
     }
   },
   "topbar": {

@@ -91,6 +91,7 @@ import type { EligibilityNotice, EligibilityRuleNotice, EligibilityVerdict } fro
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { inTenantTransaction } from './tenant-transaction';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
+import { randomUUID } from 'node:crypto';
 import { appendEvent, actorOf } from '../db/events';
 import {
   assignment,
@@ -317,54 +318,82 @@ export async function createEntitlementTemplate(
  * 9fc1a7ab (Stage 1) — "Duplicate as new leave type": copy a leave type's entitlement tables onto another (new) leave
  * type, inside the caller's transaction (`duplicateLeaveType`, core/admin.ts, which holds the configuration lock).
  *
- * Each table's RUNNING version (valid_to IS NULL) — its name, tiers and start date — becomes the first version of a
- * NEW lineage under the new type, exactly as `createEntitlementTemplate` writes one, with the same audit event. Closed
- * versions are history and are not copied; neither are the eligibility rules that assign employees to the tables
- * (Employee Assignment sets those for the new type). Returns old lineage → new lineage, so the caller can point the
+ * WHICH VERSIONS: every version still in force on `asOf` (the HR day, from the caller) or scheduled to start after
+ * it — `valid_to IS NULL OR valid_to > asOf` (valid_to is exclusive). So a table with v1 in force today and a
+ * scheduled v2 is copied as both, with their own dates, and the copy has a table in force today exactly as the
+ * source does. Versions that ended on or before `asOf` are history and are not copied; neither are the eligibility
+ * rules that assign employees to the tables (Employee Assignment sets those for the new type).
+ *
+ * Each source lineage becomes ONE new lineage under the new type; as `createEntitlementTemplate` writes it, the
+ * lineage id is the id of its earliest copied version. Every copied band table passes `validateServiceBands`, the
+ * writer's own check, before anything is written. SET-BASED: one read, one multi-row insert and one audit event
+ * listing every copy, whatever the number of tables. Returns old lineage → new lineage, so the caller can point the
  * new type's default table at its copy.
  */
 export async function copyEntitlementTablesTx(
   tx: Tx,
   ctx: SessionContext,
-  p: { fromLeaveTypeId: string; toLeaveTypeId: string },
-): Promise<{ lineageMap: Map<string, string> }> {
-  const running = await tx
-    .select()
+  p: { fromLeaveTypeId: string; toLeaveTypeId: string; asOf: string },
+): Promise<{ lineageMap: Map<string, string>; versionsCopied: number }> {
+  const versions = await tx
+    .select({
+      id: entitlementTemplate.id,
+      lineageId: entitlementTemplate.lineageId,
+      name: entitlementTemplate.name,
+      serviceBands: entitlementTemplate.serviceBands,
+      validFrom: entitlementTemplate.validFrom,
+      validTo: entitlementTemplate.validTo,
+    })
     .from(entitlementTemplate)
-    .where(and(eq(entitlementTemplate.leaveTypeId, p.fromLeaveTypeId), isNull(entitlementTemplate.validTo)))
-    .orderBy(asc(entitlementTemplate.validFrom), asc(entitlementTemplate.id));
+    .where(
+      and(
+        eq(entitlementTemplate.leaveTypeId, p.fromLeaveTypeId),
+        or(isNull(entitlementTemplate.validTo), gt(entitlementTemplate.validTo, p.asOf)),
+      ),
+    )
+    .orderBy(asc(entitlementTemplate.lineageId), asc(entitlementTemplate.validFrom), asc(entitlementTemplate.id));
   const lineageMap = new Map<string, string>();
-  for (const src of running) {
-    const [row] = await tx
-      .insert(entitlementTemplate)
-      .values({
-        tenantId: ctx.tenantId,
-        lineageId: sql`gen_random_uuid()`,
-        leaveTypeId: p.toLeaveTypeId,
-        name: src.name,
-        serviceBands: src.serviceBands,
-        validFrom: src.validFrom,
-        validTo: null,
-      })
-      .returning();
-    await tx.update(entitlementTemplate).set({ lineageId: row.id }).where(eq(entitlementTemplate.id, row.id));
-    await appendEvent(tx, {
+  const rows: (typeof entitlementTemplate.$inferInsert)[] = [];
+  for (const v of versions) {
+    validateServiceBands(v.serviceBands as ServiceBand[]);
+    // The first (earliest) copied version of a lineage carries the new lineage's id, as createEntitlementTemplate's.
+    const first = !lineageMap.has(v.lineageId);
+    const id = randomUUID();
+    if (first) lineageMap.set(v.lineageId, id);
+    rows.push({
+      id,
       tenantId: ctx.tenantId,
-      aggregateType: 'entitlement_template',
-      aggregateId: row.id,
-      eventType: 'entitlement-template.created',
-      payload: {
-        lineageId: row.id,
-        leaveTypeId: p.toLeaveTypeId,
-        name: src.name,
-        validFrom: src.validFrom,
-        copiedFromLineageId: src.lineageId,
-      },
-      actor: actorOf(ctx),
+      lineageId: lineageMap.get(v.lineageId)!,
+      leaveTypeId: p.toLeaveTypeId,
+      name: v.name,
+      serviceBands: v.serviceBands,
+      validFrom: v.validFrom,
+      validTo: v.validTo,
     });
-    lineageMap.set(src.lineageId, row.id);
   }
-  return { lineageMap };
+  if (rows.length === 0) return { lineageMap, versionsCopied: 0 };
+  await tx.insert(entitlementTemplate).values(rows);
+  await appendEvent(tx, {
+    tenantId: ctx.tenantId,
+    aggregateType: 'leave-type',
+    aggregateId: p.toLeaveTypeId,
+    eventType: 'entitlement-template.copied',
+    payload: {
+      fromLeaveTypeId: p.fromLeaveTypeId,
+      toLeaveTypeId: p.toLeaveTypeId,
+      asOf: p.asOf,
+      copies: rows.map((r) => ({
+        id: r.id,
+        lineageId: r.lineageId,
+        name: r.name,
+        validFrom: r.validFrom,
+        validTo: r.validTo ?? null,
+        copiedFromLineageId: [...lineageMap].find(([, to]) => to === r.lineageId)![0],
+      })),
+    },
+    actor: actorOf(ctx),
+  });
+  return { lineageMap, versionsCopied: rows.length };
 }
 
 /**

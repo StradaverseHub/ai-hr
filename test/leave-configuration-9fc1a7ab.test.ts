@@ -16,6 +16,7 @@
  *    rule and no application; an inactive type is not in the apply menu;
  *  - the old addresses redirect to the new tabs.
  * BUDGETS are first-measurement ceilings, to be pinned to the CI measurements. All names are invented. */
+import {randomUUID} from 'node:crypto';
 import {createElement} from 'react';
 import {and,eq,inArray,isNull} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
@@ -48,7 +49,7 @@ import LeaveTypesPage from '../app/admin/leave-config/types/page';
 import LeaveConfigAssignmentPage from '../app/admin/leave-config/assignment/page';
 import LeaveConfigEntitlementTablesPage from '../app/admin/leave-config/entitlement-tables/page';
 import {duplicateLeaveTypeAction} from '../app/admin/actions';
-import {archiveLeaveType,createLeaveType,leaveTypeArchiveCheck} from '../core/admin';
+import {archiveLeaveType,createLeaveType,duplicateLeaveType,leaveTypeArchiveCheck} from '../core/admin';
 import {employeeAssignmentOverviewFor,listEligibleLeaveTypesFor} from '../core/read';
 import {createEligibilityRule,createEntitlementTemplate,explainEntitlementEligibilityFor} from '../core/entitlement-template';
 import {todayInKualaLumpur} from '../lib/hr-date';
@@ -257,5 +258,100 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   const tables=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(LeaveConfigEntitlementTablesPage,{searchParams:Promise.resolve(sp)}));
   expect(await redirectOf(()=>tables({explainQ:'Fictional',explainEmployment:inSingle})))
    .toBe(`/admin/leave-config/assignment?explainQ=Fictional&explainEmployment=${inSingle}`);
+ },300_000);
+});
+
+describe('9fc1a7ab review fixes: the copy never holds what the writers refuse',()=>{
+ const bands=[{fromYears:0,toYears:null,days:5}];
+ it('an Annual Leave on Earned Accrual is copied with its earning method left to choose, and an earned method on a copy blocks activation',async()=>{
+  const ctx=personaCtx('group');
+  const [before]=await owner.db.select({accrualMethod:schema.leaveType.accrualMethod,role:schema.leaveType.role,code:schema.leaveType.code})
+   .from(schema.leaveType).where(eq(schema.leaveType.id,b.annualLeaveTypeId));
+  await owner.db.update(schema.leaveType).set({accrualMethod:'earned_monthly',accrualUnconfigured:null}).where(eq(schema.leaveType.id,b.annualLeaveTypeId));
+  try{
+   // The confirmation says so before it is pressed.
+   state.session=ctx;
+   const card=await serverTreeSnapshot(createElement(LeaveTypesPage,{searchParams:Promise.resolve({duplicate:b.annualLeaveTypeId})}));
+   expect(byTestId(card,'duplicate-earned-not-copied')).toHaveLength(1);
+   const copy=await duplicateLeaveType(ctx,{sourceId:b.annualLeaveTypeId,code:'FICT_AL_COPY_9FC',name:'Fictional Annual Copy 9fc'});
+   expect(copy.earnedMethodNotCopied).toBe(true);
+   const [row]=await owner.db.select({accrualMethod:schema.leaveType.accrualMethod,accrualUnconfigured:schema.leaveType.accrualUnconfigured,role:schema.leaveType.role,archivedAt:schema.leaveType.archivedAt})
+    .from(schema.leaveType).where(eq(schema.leaveType.id,copy.id));
+   expect(row.role).toBeNull();
+   expect(row.accrualMethod,'no earned method on a type that is not the Annual Leave').toBeNull();
+   expect(row.accrualUnconfigured,'"not configured": grants and earns nothing until chosen').not.toBeNull();
+   expect(row.archivedAt).not.toBeNull();
+   // Should an earned method reach a non-Annual inactive type any other way, Review & Activate refuses it.
+   await owner.db.update(schema.leaveType).set({accrualMethod:'earned_monthly',accrualUnconfigured:null}).where(eq(schema.leaveType.id,copy.id));
+   await expect(archiveLeaveType(ctx,{id:copy.id,archived:false})).rejects.toThrow(/Earned Accrual applies only to your Annual Leave/);
+   await owner.db.update(schema.leaveType).set({accrualMethod:'grant_on_hire_prorated'}).where(eq(schema.leaveType.id,copy.id));
+   await archiveLeaveType(ctx,{id:copy.id,archived:false});
+   const [after]=await owner.db.select({archivedAt:schema.leaveType.archivedAt}).from(schema.leaveType).where(eq(schema.leaveType.id,copy.id));
+   expect(after.archivedAt).toBeNull();
+   await owner.db.update(schema.leaveType).set({archivedAt:new Date()}).where(eq(schema.leaveType.id,copy.id));
+  }finally{
+   await owner.db.update(schema.leaveType).set({accrualMethod:before.accrualMethod}).where(eq(schema.leaveType.id,b.annualLeaveTypeId));
+  }
+ },300_000);
+
+ it('copies the table version in force today and the scheduled one, with their dates; not the ended one',async()=>{
+  const ctx=personaCtx('group');
+  const src=await createLeaveType(ctx,{code:'FICT_VERS_9FC',name:'Fictional Versions Leave 9fc',category:'operational',active:true}) as {id:string};
+  const [v1,v2,old]=[randomUUID(),randomUUID(),randomUUID()];
+  await owner.db.insert(schema.entitlementTemplate).values([
+   {id:v1,tenantId:b.tenantId,lineageId:v1,leaveTypeId:src.id,name:'Fictional Versioned Table',serviceBands:bands,validFrom:'2020-01-01',validTo:'2099-01-01'},
+   {id:v2,tenantId:b.tenantId,lineageId:v1,leaveTypeId:src.id,name:'Fictional Versioned Table',serviceBands:[{fromYears:0,toYears:null,days:9}],validFrom:'2099-01-01',validTo:null},
+   {id:old,tenantId:b.tenantId,lineageId:old,leaveTypeId:src.id,name:'Fictional Ended Table',serviceBands:bands,validFrom:'2019-01-01',validTo:'2020-01-01'},
+  ]);
+  const copy=await duplicateLeaveType(ctx,{sourceId:src.id,code:'FICT_VERS_COPY_9FC',name:'Fictional Versions Copy 9fc'});
+  expect(copy.tablesCopied).toBe(1);
+  const rows=await owner.db.select({id:schema.entitlementTemplate.id,lineageId:schema.entitlementTemplate.lineageId,name:schema.entitlementTemplate.name,
+   serviceBands:schema.entitlementTemplate.serviceBands,validFrom:schema.entitlementTemplate.validFrom,validTo:schema.entitlementTemplate.validTo})
+   .from(schema.entitlementTemplate).where(eq(schema.entitlementTemplate.leaveTypeId,copy.id)).orderBy(schema.entitlementTemplate.validFrom);
+  expect(rows.map(r=>[r.name,r.validFrom,r.validTo])).toEqual([
+   ['Fictional Versioned Table','2020-01-01','2099-01-01'],
+   ['Fictional Versioned Table','2099-01-01',null],
+  ]);
+  expect(rows[1].serviceBands).toEqual([{fromYears:0,toYears:null,days:9}]);
+  expect(new Set(rows.map(r=>r.lineageId)).size,'one new lineage').toBe(1);
+  expect(rows[0].lineageId,'the lineage id is its first version\'s, as createEntitlementTemplate writes it').toBe(rows[0].id);
+  expect([v1,v2,old]).not.toContain(rows[0].lineageId);
+  const inForce=rows.filter(r=>r.validFrom<=today&&(r.validTo==null||r.validTo>today));
+  expect(inForce,'the copy has a table in force today, as the source does').toHaveLength(1);
+  // One audit event lists the copies.
+  const events=await owner.db.select({payload:schema.domainEvent.payload}).from(schema.domainEvent)
+   .where(and(eq(schema.domainEvent.aggregateId,copy.id),eq(schema.domainEvent.eventType,'entitlement-template.copied')));
+  expect(events).toHaveLength(1);
+  expect((events[0].payload as {copies:unknown[]}).copies).toHaveLength(2);
+ },300_000);
+
+ it('a copy that would deduct from an archived leave type is refused; an active shared balance is named in the confirmation',async()=>{
+  const ctx=personaCtx('group');
+  const lender=await createLeaveType(ctx,{code:'FICT_LEND_9FC',name:'Fictional Lender Leave 9fc',category:'operational',active:true}) as {id:string};
+  const borrower=await createLeaveType(ctx,{code:'FICT_BORR_9FC',name:'Fictional Borrower Leave 9fc',category:'operational',active:true}) as {id:string};
+  await owner.db.update(schema.leaveType).set({balanceSourceTypeId:lender.id}).where(eq(schema.leaveType.id,borrower.id));
+  state.session=ctx;
+  const card=await serverTreeSnapshot(createElement(LeaveTypesPage,{searchParams:Promise.resolve({duplicate:borrower.id})}));
+  const note=byTestId(card,'duplicate-shared-balance');
+  expect(note).toHaveLength(1);
+  expect(JSON.stringify(note[0])).toContain('Fictional Lender Leave 9fc');
+  await owner.db.update(schema.leaveType).set({archivedAt:new Date()}).where(eq(schema.leaveType.id,lender.id));
+  await expect(duplicateLeaveType(ctx,{sourceId:borrower.id,code:'FICT_BORR_COPY_9FC',name:'Fictional Borrower Copy 9fc'}))
+   .rejects.toThrow(/Fictional Lender Leave 9fc is archived/);
+  const fd=new FormData();fd.set('sourceId',borrower.id);fd.set('code','FICT_BORR_COPY_9FC');fd.set('name','Fictional Borrower Copy 9fc');
+  expect(await redirectOf(()=>duplicateLeaveTypeAction(fd))).toContain('error=');
+  expect(await owner.db.select({id:schema.leaveType.id}).from(schema.leaveType)
+   .where(and(eq(schema.leaveType.tenantId,b.tenantId),eq(schema.leaveType.code,'FICT_BORR_COPY_9FC')))).toHaveLength(0);
+ },300_000);
+
+ it('Employee Assignment reports a date that is not a calendar day instead of failing',async()=>{
+  state.session=personaCtx('group');
+  const tree=await renderAssignment({leaveType:typeId,explainEmployment:inSingle,explainLeaveType:typeId,explainAsOf:'2026-13-45'});
+  const text=JSON.stringify(tree);
+  expect(text).toContain('invalidAsOf');
+  expect(text).toContain('2026-13-45');
+  expect(byTestId(tree,'assignment-employee-overview'),'answered as at today instead').toHaveLength(1);
+  // A real day is not reported.
+  expect(JSON.stringify(await renderAssignment({leaveType:typeId,explainEmployment:inSingle,explainAsOf:'2026-02-28'}))).not.toContain('invalidAsOf');
  },300_000);
 });

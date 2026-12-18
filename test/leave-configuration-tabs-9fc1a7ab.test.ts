@@ -15,6 +15,7 @@ import {
   selectedLeaveTypeFrom,
 } from '../lib/leave-configuration-tabs';
 import {
+  duplicateDropsEarnedMethod,
   leavePolicyBlockingFindings,
   leavePolicyFindings,
   leavePolicyMayActivate,
@@ -95,6 +96,9 @@ describe('9fc1a7ab · the leave type is kept when moving between tabs', () => {
 });
 
 const facts = (over: Partial<LeavePolicyRuleFacts> = {}): LeavePolicyRuleFacts => ({
+  role: null,
+  code: 'FICT_LEAVE',
+  accrualMethod: 'grant_on_hire_prorated',
   yearCycleOverride: 'c2c',
   eventDaysPerEvent: null,
   accrualUnconfigured: null,
@@ -125,6 +129,23 @@ describe('9fc1a7ab · Review & Activate checks', () => {
     ).toEqual(['entitlementRoundingInvalid']);
   });
 
+  it('blocks an Earned Accrual method on a type that is not the Annual Leave — the refusal setLeaveTypeRules makes', () => {
+    expect(leavePolicyBlockingFindings(facts({ accrualMethod: 'earned_monthly' })).map((x) => x.code)).toEqual(['earnedMethodNotAnnual']);
+    expect(leavePolicyBlockingFindings(facts({ accrualMethod: 'earned_yearly_end', code: 'ANNUAL_COPY' })).map((x) => x.code)).toEqual([
+      'earnedMethodNotAnnual',
+    ]);
+    // The Annual Leave itself (by role, or the seeded code with no role) may earn through the year.
+    expect(leavePolicyBlockingFindings(facts({ accrualMethod: 'earned_monthly', role: 'annual' }))).toEqual([]);
+    expect(leavePolicyBlockingFindings(facts({ accrualMethod: 'earned_daily', code: 'ANNUAL' }))).toEqual([]);
+    expect(leavePolicyBlockingFindings(facts({ accrualMethod: 'earned_monthly', role: 'sick', code: 'ANNUAL' })).map((x) => x.code)).toEqual([
+      'earnedMethodNotAnnual',
+    ]);
+    // A copy never carries one over, and the confirmation says so before it is pressed.
+    expect(duplicateDropsEarnedMethod('earned_monthly')).toBe(true);
+    expect(duplicateDropsEarnedMethod('grant_on_hire_prorated')).toBe(false);
+    expect(duplicateDropsEarnedMethod(null)).toBe(false);
+  });
+
   it('warns, without blocking, on what works today: the company cycle, no earning method, no table, gaps and overlaps', () => {
     // A seeded leave type has no cycle of its own and unpaid leave has no table: both are real, working set-ups.
     const f = leavePolicyFindings(
@@ -145,7 +166,7 @@ describe('9fc1a7ab · Review & Activate checks', () => {
   });
 
   it('every finding has its words in all six catalogues', () => {
-    const codes = ['eventDaysMissing', 'roundingInvalid', 'entitlementRoundingInvalid', 'cycleNotChosen', 'earningNotChosen',
+    const codes = ['eventDaysMissing', 'roundingInvalid', 'entitlementRoundingInvalid', 'earnedMethodNotAnnual', 'cycleNotChosen', 'earningNotChosen',
       'noTableInForce', 'employeesUncovered', 'employeesInTwoTables', 'negativeWithoutLimit'];
     for (const loc of ['en', 'ms', 'ta', 'th', 'vi', 'zh']) {
       const m = JSON.parse(read(`messages/${loc}.json`));
@@ -153,6 +174,9 @@ describe('9fc1a7ab · Review & Activate checks', () => {
       for (const k of ['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment'])
         expect(typeof m.admin.leaveConfigMap.item[k], `${loc} ${k}`).toBe('string');
       expect(typeof m.admin.leaveAssignment.overviewTitle, loc).toBe('string');
+      expect(typeof m.admin.leaveAssignment.invalidAsOf, loc).toBe('string');
+      expect(typeof m.admin.leaveConfigTypes.duplicate.sharedBalance, loc).toBe('string');
+      expect(typeof m.admin.leaveConfigTypes.duplicate.earnedNotCopied, loc).toBe('string');
     }
   });
 

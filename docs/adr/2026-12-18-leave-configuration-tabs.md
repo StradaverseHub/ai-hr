@@ -33,16 +33,24 @@ a leave type is used, a safer archive and a way to start a new type from an exis
    Event / Lifetime Quota cycle with no days per event, or a custom rounding table the editor's own validator rejects;
    warnings = no cycle of its own, no earning method, no table in force, employees no table reaches, employees in two
    tables, a negative balance without a limit. The guard runs in `archiveLeaveType` when an inactive type is restored,
-   so a new type created inactive stays inactive until it passes. Warnings never refuse, because seeded types have no
+   so a new type created inactive stays inactive until it passes. An Earned Accrual method on a type that is not the
+   Annual Leave is also blocking (the refusal `setLeaveTypeRules` makes). Warnings never refuse, because seeded types have no
    cycle of their own and unpaid leave has no table, and both work today.
 4. **Status is Active / Inactive.** `leave_type` has one status column (`archived_at`). A distinct Archived state
    (and Draft) needs a schema change and is left for a later decision; Inactive here is today's archived.
 5. **Archive pre-check, read on demand.** Archive on a leave type in use opens a card counting employees a table
    reaches, future-dated table versions, pending applications and employees with a balance (the last two capped at
    1,000), for that one type, then posts the existing archive action. Archiving keeps every record.
-6. **Duplicate copies settings and running tables only.** `duplicateLeaveType` copies every leave type column except
-   identity, role, status, creation time, a pending cycle job and the default table (re-pointed at its copy), and each
-   table's running version as a new lineage. It never copies balances, ledger rows, applications, assignment rules or
-   approval rules. The copy starts inactive; one transaction, audited as `leave-type.created` with `duplicatedFrom`.
+6. **Duplicate copies settings and tables in force, never what the writers refuse.** `duplicateLeaveType` copies every
+   leave type column except identity, role, status, creation time, a pending cycle job and the default table
+   (re-pointed at its copy). Tables: every version in force on the HR day or scheduled after it, with their dates, as
+   one new lineage per table, in one set-based insert after `validateServiceBands`, with one audit event
+   (`entitlement-template.copied`) listing the copies. The copy is never the Annual Leave (no role, new code), so an
+   Earned Accrual method is not carried over: its earning method is left "not configured", and Review & Activate
+   blocks an earned method on any non-Annual type (`earnedMethodNotAnnual`, the refusal `setLeaveTypeRules` makes).
+   A balance deduction source is re-checked as `setLeaveTypeRules` checks it (it must exist, not be archived, not be
+   an Event / Lifetime Quota type, not itself borrow); the confirmation says the copy deducts from the same shared
+   balance. It never copies balances, ledger rows, applications, assignment rules or approval rules. The copy starts
+   inactive; one transaction, audited as `leave-type.created` with `duplicatedFrom`.
 7. **Old addresses redirect.** `types?editTemplate=` → the Entitlement Table tab on that table; `types?editRule=` →
    Leave Policy with the same parameter; the explain parameters on the Entitlement Table tab → Employee Assignment.

@@ -16047,7 +16047,9 @@
         "copies": "Được sao chép: mọi thiết lập của loại nghỉ phép và các bảng định mức hiện tại. Không sao chép: số dư, đơn nghỉ, lịch sử, ai nhận bảng nào và ai phê duyệt.",
         "cancel": "Hủy",
         "confirm": "Tạo bản sao",
-        "done": "Đã tạo bản sao với {tables} bảng định mức. Bản sao không hoạt động cho đến khi bạn kích hoạt tại Xem lại & Kích hoạt."
+        "done": "Đã tạo bản sao với {tables} bảng định mức. Bản sao không hoạt động cho đến khi bạn kích hoạt tại Xem lại & Kích hoạt.",
+        "sharedBalance": "Bản sao trừ vào cùng số dư dùng chung với {source}: số ngày nghỉ theo loại nghỉ nào cũng được trừ vào số dư của {source}.",
+        "earnedNotCopied": "Loại nghỉ này được tích lũy trong năm (Tích lũy theo thời gian làm việc), điều mà chỉ Nghỉ phép năm của bạn được phép. Phương thức hưởng của bản sao sẽ được chọn trong Chính sách nghỉ phép."
       },
       "archiveCheck": {
         "title": "Lưu trữ {name}?",
@@ -16117,7 +16119,8 @@
           "noTableInForce": "Hôm nay không có bảng định mức nào có hiệu lực.",
           "employeesUncovered": "{count} nhân viên không thuộc bảng nào và không có bảng mặc định.",
           "employeesInTwoTables": "{count} nhân viên thuộc nhiều hơn một bảng.",
-          "negativeWithoutLimit": "Cho phép số dư âm mà không có giới hạn."
+          "negativeWithoutLimit": "Cho phép số dư âm mà không có giới hạn.",
+          "earnedMethodNotAnnual": "Tích lũy theo thời gian làm việc chỉ áp dụng cho Nghỉ phép năm của bạn. Hãy chọn phương thức hưởng theo định mức trong Chính sách nghỉ phép."
         },
         "statusLine": "Trạng thái: {status}",
         "statusActive": "Đang hoạt động",
@@ -16986,7 +16989,8 @@
       "viaRule": "Theo {rule}",
       "viaDefault": "Bảng mặc định",
       "viaSole": "Bảng duy nhất",
-      "explain": "Giải thích"
+      "explain": "Giải thích",
+      "invalidAsOf": "“{value}” không phải là ngày. Đang hiển thị hôm nay thay thế."
     }
   },
   "topbar": {

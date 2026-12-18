@@ -5049,6 +5049,7 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
           code: leaveType.code,
           role: leaveType.role,
           archivedAt: leaveType.archivedAt,
+          accrualMethod: leaveType.accrualMethod,
           yearCycleOverride: leaveType.yearCycleOverride,
           eventDaysPerEvent: leaveType.eventDaysPerEvent,
           accrualUnconfigured: leaveType.accrualUnconfigured,
@@ -5104,11 +5105,22 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
  * The new type starts INACTIVE (not offered to employees, not processed) until an administrator activates it after
  * Review & Activate — the same state "+ Add New Leave" can create. One transaction: the type, its tables and both
  * audit events land together or not at all.
+ *
+ * THE COPY NEVER HOLDS A CONFIGURATION THE EXISTING WRITERS REFUSE:
+ *  · Earned Accrual applies only to the Annual Leave (`setLeaveTypeRules`). The copy has no role and a new code, so it
+ *    is never the Annual Leave: an earned method on the source is not copied — the copy's earning method is left
+ *    "not configured" (accrual_method NULL with the bc36c768 marker, which grants and earns nothing), and Review &
+ *    Activate shows it to be chosen. The blocking check `earnedMethodNotAnnual` refuses activation should one get
+ *    there any other way.
+ *  · A balance deduction source is re-checked as `setLeaveTypeRules` checks it: it must still exist, not be archived,
+ *    not be an Event / Lifetime Quota type and not itself deduct from another. The copy then deducts from the SAME
+ *    shared balance as the source; the Duplicate confirmation says so.
+ *  · Each copied entitlement table passes `validateServiceBands` (`copyEntitlementTablesTx`).
  */
 export async function duplicateLeaveType(
   ctx: SessionContext,
   p: { sourceId: string; code: string; name: string },
-): Promise<{ id: string; tablesCopied: number }> {
+): Promise<{ id: string; tablesCopied: number; earnedMethodNotCopied: boolean }> {
   const code = cleanName(p.code, 'Leave-type code').toUpperCase().replace(/ /g, '_');
   if (!/^[A-Z][A-Z0-9_]{1,31}$/.test(code)) {
     throw new Error('Leave-type code must be letters, digits or underscores (e.g. ANNUAL)');
@@ -5152,15 +5164,39 @@ export async function duplicateLeaveType(
       .limit(1);
     if (sameCode) throw new DuplicateError(`A leave type with code “${code}” already exists.`);
     const { sourceId, sourceDefault, ...settings } = source;
+    if (settings.balanceSourceTypeId != null) {
+      const [src] = await tx
+        .select({ name: leaveType.name, source: leaveType.balanceSourceTypeId, archivedAt: leaveType.archivedAt, yearCycleOverride: leaveType.yearCycleOverride })
+        .from(leaveType)
+        .where(eq(leaveType.id, settings.balanceSourceTypeId))
+        .limit(1);
+      if (!src) throw new Error('The leave type this one deducts its balance from no longer exists. Change the balance deduction source first.');
+      if (src.yearCycleOverride === EVENT_CYCLE_OVERRIDE) {
+        throw new Error(`${src.name} is given per event (Event / Lifetime Quota) and has no balance to deduct from. Change the balance deduction source first.`);
+      }
+      if (src.archivedAt) {
+        throw new Error(`${src.name} is archived and cannot be used as a balance deduction source. Change the balance deduction source first.`);
+      }
+      if (src.source != null) {
+        throw new Error(`${src.name} already deducts from another leave type. Change the balance deduction source first.`);
+      }
+    }
+    // The copy is never the Annual Leave (no role, a new code), so an Earned Accrual method is not carried over.
+    const earnedDropped = isEarnedMethod(settings.accrualMethod) && !isEarnedAccrualType({ role: null, code });
+    const earningReset = earnedDropped ? { accrualMethod: null, accrualUnconfigured: sql`now()` } : {};
     const [row] = await tx
       .insert(leaveType)
-      .values({ ...settings, tenantId: ctx.tenantId, code, name, role: null, archivedAt: sql`now()` })
+      .values({ ...settings, ...earningReset, tenantId: ctx.tenantId, code, name, role: null, archivedAt: sql`now()` })
       .returning({ id: leaveType.id })
       .catch((e) => {
         if (isUniqueViolation(e)) throw new DuplicateError(`A leave type with code “${code}” already exists.`);
         throw e;
       });
-    const copied = await copyEntitlementTablesTx(tx, ctx, { fromLeaveTypeId: sourceId, toLeaveTypeId: row.id });
+    const copied = await copyEntitlementTablesTx(tx, ctx, {
+      fromLeaveTypeId: sourceId,
+      toLeaveTypeId: row.id,
+      asOf: todayInKualaLumpur(),
+    });
     const newDefault = sourceDefault ? (copied.lineageMap.get(sourceDefault) ?? null) : null;
     if (newDefault) {
       await tx.update(leaveType).set({ defaultEntitlementTemplateLineageId: newDefault }).where(eq(leaveType.id, row.id));
@@ -5171,9 +5207,17 @@ export async function duplicateLeaveType(
       aggregateId: row.id,
       eventType: 'leave-type.created',
       actor: actorOf(ctx),
-      payload: { code, name, active: false, duplicatedFrom: sourceId, tablesCopied: copied.lineageMap.size },
+      payload: {
+        code,
+        name,
+        active: false,
+        duplicatedFrom: sourceId,
+        tablesCopied: copied.lineageMap.size,
+        tableVersionsCopied: copied.versionsCopied,
+        earnedMethodNotCopied: earnedDropped ? settings.accrualMethod : null,
+      },
     });
-    return { id: row.id, tablesCopied: copied.lineageMap.size };
+    return { id: row.id, tablesCopied: copied.lineageMap.size, earnedMethodNotCopied: earnedDropped };
   });
 }
 

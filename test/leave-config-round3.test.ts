@@ -482,8 +482,10 @@ describe('a6fe37fc R3 · nothing the six unchanged screens do was dropped in the
       expect(src.employeeAssignment).toContain(`${p}?: string`);
       expect(src.entitlementTables).toContain(`'${p}'`);
     }
-    // The whole `sp` is handed on, so a parameter added to the panel later needs no change here.
-    expect(src.employeeAssignment).toContain('params={sp}');
+    // The whole `sp` is handed on (with only a date that is not a calendar day dropped, 9fc1a7ab review), so a
+    // parameter added to the panel later needs no change here.
+    expect(src.employeeAssignment).toContain('params={explainParams}');
+    expect(src.employeeAssignment).toContain('const explainParams = asOfInvalid ? { ...sp, explainAsOf: undefined } : sp;');
   });
 
   it('F45 / F46 the two records keep their capture picker and their CSV', () => {

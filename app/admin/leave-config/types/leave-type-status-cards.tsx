@@ -67,11 +67,17 @@ export async function LeaveTypeArchiveCheckCard({
 
 export async function LeaveTypeDuplicateCard({
   source,
+  sharedBalanceFrom,
+  earnedMethodNotCopied,
   error,
   cancelHref,
   duplicateAction,
 }: {
   source: { id: string; name: string; code: string };
+  /** The leave type the source deducts its balance from (and so will the copy), or null. */
+  sharedBalanceFrom?: string | null;
+  /** The source earns through the year (Earned Accrual, Annual Leave only), which the copy cannot. */
+  earnedMethodNotCopied?: boolean;
   error?: string;
   cancelHref: string;
   duplicateAction: (fd: FormData) => Promise<void>;
@@ -95,6 +101,16 @@ export async function LeaveTypeDuplicateCard({
           <input name="name" required defaultValue={t('defaultName', { name: source.name })} className={inputCls} />
         </Field>
         <p className="col-span-full text-xs text-muted-foreground">{t('copies')}</p>
+        {sharedBalanceFrom ? (
+          <p className="col-span-full text-xs text-amber-800 dark:text-amber-300" data-testid="duplicate-shared-balance">
+            {t('sharedBalance', { source: sharedBalanceFrom })}
+          </p>
+        ) : null}
+        {earnedMethodNotCopied ? (
+          <p className="col-span-full text-xs text-amber-800 dark:text-amber-300" data-testid="duplicate-earned-not-copied">
+            {t('earnedNotCopied')}
+          </p>
+        ) : null}
         <div className="col-span-full flex justify-end gap-2">
           <Link href={cancelHref} className={btnGhost}>
             {t('cancel')}

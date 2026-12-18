@@ -16047,7 +16047,9 @@
         "copies": "Disalin: setiap tetapan jenis cuti dan jadual kelayakannya seperti hari ini. Tidak disalin: baki, permohonan, sejarah, siapa mendapat jadual mana dan siapa meluluskannya.",
         "cancel": "Batal",
         "confirm": "Cipta salinan",
-        "done": "Salinan dicipta dengan {tables} jadual kelayakan. Ia tidak aktif sehingga anda mengaktifkannya di Semak & Aktifkan."
+        "done": "Salinan dicipta dengan {tables} jadual kelayakan. Ia tidak aktif sehingga anda mengaktifkannya di Semak & Aktifkan.",
+        "sharedBalance": "Salinan ini menolak daripada baki kongsi yang sama dengan {source}: hari yang diambil di bawah mana-mana jenis cuti ditolak daripada baki {source}.",
+        "earnedNotCopied": "Jenis cuti ini diperoleh sepanjang tahun (Akruan Diperoleh), yang hanya boleh dilakukan oleh Cuti Tahunan anda. Kaedah perolehan salinan dibiarkan untuk dipilih di Polisi Cuti."
       },
       "archiveCheck": {
         "title": "Arkibkan {name}?",
@@ -16117,7 +16119,8 @@
           "noTableInForce": "Tiada jadual kelayakan berkuat kuasa hari ini.",
           "employeesUncovered": "{count} pekerja tidak dicapai oleh mana-mana jadual dan tiada jadual lalai.",
           "employeesInTwoTables": "{count} pekerja berada dalam lebih daripada satu jadual.",
-          "negativeWithoutLimit": "Baki negatif dibenarkan tanpa had."
+          "negativeWithoutLimit": "Baki negatif dibenarkan tanpa had.",
+          "earnedMethodNotAnnual": "Akruan Diperoleh hanya terpakai untuk Cuti Tahunan anda. Pilih kaedah perolehan berasaskan kelayakan di Polisi Cuti."
         },
         "statusLine": "Status: {status}",
         "statusActive": "Aktif",
@@ -16986,7 +16989,8 @@
       "viaRule": "Oleh {rule}",
       "viaDefault": "Jadual lalai",
       "viaSole": "Satu-satunya jadual",
-      "explain": "Terangkan"
+      "explain": "Terangkan",
+      "invalidAsOf": "“{value}” bukan tarikh. Menunjukkan hari ini sebagai ganti."
     }
   },
   "topbar": {

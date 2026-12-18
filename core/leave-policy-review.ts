@@ -8,8 +8,9 @@
  *  · BLOCKING — the stored rule is one the engine cannot act on as written. Activation (`archiveLeaveType` with
  *    archived=false) is refused while any is present, so a new leave type, which starts inactive, stays inactive
  *    until they are fixed. Only states the editors themselves already refuse to save are blocking, so no figure or
- *    rule is invented here: an Event / Lifetime Quota cycle with no days per event, and a custom rounding table with
- *    an error (the editor's own `roundingBandErrors`).
+ *    rule is invented here: an Event / Lifetime Quota cycle with no days per event, a custom rounding table with
+ *    an error (the editor's own `roundingBandErrors`), and an Earned Accrual method on a leave type that is not the
+ *    Annual Leave (the refusal `setLeaveTypeRules` makes, judged by the same `isEarnedMethod` / `isEarnedAccrualType`).
  *  · WARNING — the policy works but probably not as intended: no leave cycle of its own (the company's is used), the
  *    earning method was never chosen (the type grants and earns nothing), no entitlement table in force, employees no
  *    table reaches, employees in two tables, a negative balance with no limit. They are shown with a link to fix
@@ -19,6 +20,7 @@
  * Each finding names the step that fixes it, so the screen can link straight to it.
  */
 import { roundingBandErrors } from './leave-compute';
+import { isEarnedAccrualType, isEarnedMethod } from './leave';
 
 export type LeavePolicyStep = 'cycle' | 'earning' | 'carry' | 'balance' | 'application' | 'tables' | 'assignment';
 
@@ -28,6 +30,7 @@ export type LeavePolicyFinding = {
     | 'eventDaysMissing'
     | 'roundingInvalid'
     | 'entitlementRoundingInvalid'
+    | 'earnedMethodNotAnnual'
     | 'cycleNotChosen'
     | 'earningNotChosen'
     | 'noTableInForce'
@@ -42,6 +45,10 @@ export type LeavePolicyFinding = {
 
 /** The leave type columns the checks read. All of them are on `leave_type`; nothing is read from a second store. */
 export type LeavePolicyRuleFacts = {
+  /** The statutory role and the code: together they say whether the type is the Annual Leave (`isEarnedAccrualType`). */
+  role: string | null;
+  code: string;
+  accrualMethod: string | null;
   yearCycleOverride: string | null;
   eventDaysPerEvent: number | null;
   accrualUnconfigured: unknown;
@@ -76,6 +83,11 @@ export function leavePolicyBlockingFindings(r: LeavePolicyRuleFacts): LeavePolic
   ) {
     out.push({ code: 'entitlementRoundingInvalid', severity: 'blocking', step: 'earning' });
   }
+  // Earned Accrual (Monthly, Daily, Yearly at the end of the year …) applies only to the Annual Leave:
+  // `setLeaveTypeRules` refuses to set it on any other type, so activation refuses to start one that carries it.
+  if (isEarnedMethod(r.accrualMethod) && !isEarnedAccrualType({ role: r.role, code: r.code })) {
+    out.push({ code: 'earnedMethodNotAnnual', severity: 'blocking', step: 'earning' });
+  }
   return out;
 }
 
@@ -100,6 +112,12 @@ export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicy
   return out;
 }
 
+/** 9fc1a7ab — a duplicate is never the Annual Leave (no role, a new code), so `duplicateLeaveType` does not carry an
+ *  Earned Accrual method over; the Duplicate confirmation says so before it is pressed. */
+export function duplicateDropsEarnedMethod(accrualMethod: string | null | undefined): boolean {
+  return isEarnedMethod(accrualMethod);
+}
+
 /** Activation is allowed when nothing blocks it. */
 export function leavePolicyMayActivate(findings: readonly LeavePolicyFinding[]): boolean {
   return !findings.some((f) => f.severity === 'blocking');
@@ -110,6 +128,7 @@ const BLOCKING_TEXT_EN: Partial<Record<LeavePolicyFinding['code'], string>> = {
   eventDaysMissing: 'the Event / Lifetime Quota cycle has no days per event',
   roundingInvalid: 'the custom rounding table has an error',
   entitlementRoundingInvalid: 'the custom entitlement rounding table has an error',
+  earnedMethodNotAnnual: 'Earned Accrual applies only to your Annual Leave; choose an entitlement-based earning method',
 };
 
 /** Thrown by `archiveLeaveType` when a leave type is restored (activated) with a blocking finding. */

@@ -16047,7 +16047,9 @@
         "copies": "Copied: every setting of the leave type and its entitlement tables as they stand today. Not copied: balances, applications, history, who gets which table and who approves it.",
         "cancel": "Cancel",
         "confirm": "Create copy",
-        "done": "Copy created with {tables} entitlement tables. It is inactive until you make it active on Review & Activate."
+        "done": "Copy created with {tables} entitlement tables. It is inactive until you make it active on Review & Activate.",
+        "sharedBalance": "The copy deducts from the same shared balance as {source}: days taken under either leave type come out of {source}'s balance.",
+        "earnedNotCopied": "This leave type earns through the year (Earned Accrual), which only your Annual Leave can do. The copy's earning method is left to choose on Leave Policy."
       },
       "archiveCheck": {
         "title": "Archive {name}?",
@@ -16117,7 +16119,8 @@
           "noTableInForce": "No entitlement table is in force today.",
           "employeesUncovered": "{count} employees are reached by no table and there is no default table.",
           "employeesInTwoTables": "{count} employees are in more than one table.",
-          "negativeWithoutLimit": "A negative balance is allowed with no limit."
+          "negativeWithoutLimit": "A negative balance is allowed with no limit.",
+          "earnedMethodNotAnnual": "Earned Accrual applies only to your Annual Leave. Choose an entitlement-based earning method on Leave Policy."
         },
         "statusLine": "Status: {status}",
         "statusActive": "Active",
@@ -16986,7 +16989,8 @@
       "viaRule": "By {rule}",
       "viaDefault": "Default table",
       "viaSole": "Only table",
-      "explain": "Explain"
+      "explain": "Explain",
+      "invalidAsOf": "“{value}” is not a date. Showing today instead."
     }
   },
   "topbar": {

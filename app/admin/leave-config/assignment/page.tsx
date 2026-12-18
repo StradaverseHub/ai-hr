@@ -10,6 +10,7 @@ import { loadEntitlementTablesData } from '../../leave/entitlements/templates/en
 import { EntitlementTableCards } from '../../leave/entitlements/templates/entitlement-table-cards';
 import { EligibilityExplainPanel } from '../../leave/entitlements/templates/eligibility-explain';
 import { UncoveredEmployeesCard } from '../../leave/entitlements/templates/uncovered-employees';
+import { isCalendarDate } from '@/lib/calendar-date';
 
 /**
  * 9fc1a7ab (Stage 1) — EMPLOYEE ASSIGNMENT (`/admin/leave-config/assignment`), the fourth tab of Leave Configuration:
@@ -60,7 +61,11 @@ export default async function LeaveConfigAssignmentPage({
       )
     : [];
 
-  const asOf = /^\d{4}-\d{2}-\d{2}$/.test(sp.explainAsOf ?? '') ? sp.explainAsOf! : data.today;
+  // A typed or pasted date must be a real calendar day (2026-13-45 is not): otherwise it is reported and today is used,
+  // rather than reaching the database as a date it cannot read.
+  const asOfInvalid = sp.explainAsOf != null && sp.explainAsOf !== '' && !isCalendarDate(sp.explainAsOf);
+  const asOf = sp.explainAsOf && !asOfInvalid ? sp.explainAsOf : data.today;
+  const explainParams = asOfInvalid ? { ...sp, explainAsOf: undefined } : sp;
   const employmentId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sp.explainEmployment ?? '')
     ? sp.explainEmployment!
     : null;
@@ -74,7 +79,7 @@ export default async function LeaveConfigAssignmentPage({
     <div className="space-y-6">
       <PageHeader title={header.title} description={header.description} />
       <LeaveConfigMap current="employeeAssignment" />
-      <ErrorBanner message={sp.error} />
+      <ErrorBanner message={sp.error ?? (asOfInvalid ? t('invalidAsOf', { value: sp.explainAsOf! }) : undefined)} />
       <LeaveFollowUpJobs session={s} />
 
       <Card>
@@ -170,7 +175,7 @@ export default async function LeaveConfigAssignmentPage({
       ) : null}
 
       <div id="eligibility-explain">
-        <EligibilityExplainPanel s={s} data={data} params={sp} />
+        <EligibilityExplainPanel s={s} data={data} params={explainParams} />
       </div>
 
       <UncoveredEmployeesCard s={s} asOf={data.today} />

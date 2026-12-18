@@ -36,7 +36,7 @@ import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/
 import { LEAVE_POLICY_VIEW, type LeavePolicyViewMark } from './leave-configuration-view';
 import { LEAVE_ASSIGNMENT_HREF, LEAVE_POLICY_HREF } from '@/lib/leave-configuration-tabs';
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
-import { leavePolicyFindings, type LeavePolicyStep } from '@/core/leave-policy-review';
+import { duplicateDropsEarnedMethod, leavePolicyFindings, type LeavePolicyStep } from '@/core/leave-policy-review';
 import { leaveTypeArchiveCheck } from '@/core/admin';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { LeavePolicyReview } from '../policy/policy-review';
@@ -418,6 +418,9 @@ export default async function LeaveConfigTypesPage({
     const hasDefault = lt.defaultEntitlementTemplateLineageId != null;
     const findings = leavePolicyFindings(
       {
+        role: lt.role ?? null,
+        code: lt.code,
+        accrualMethod: lt.accrualMethod ?? null,
         yearCycleOverride: lt.yearCycleOverride ?? null,
         eventDaysPerEvent: lt.eventDaysPerEvent == null ? null : Number(lt.eventDaysPerEvent),
         accrualUnconfigured: lt.accrualUnconfigured ?? null,
@@ -518,6 +521,12 @@ export default async function LeaveConfigTypesPage({
       {duplicateSource && (
         <LeaveTypeDuplicateCard
           source={{ id: duplicateSource.id, name: duplicateSource.name, code: duplicateSource.code }}
+          sharedBalanceFrom={
+            duplicateSource.balanceSourceTypeId
+              ? (types.find((x) => x.id === duplicateSource.balanceSourceTypeId)?.name ?? null)
+              : null
+          }
+          earnedMethodNotCopied={duplicateDropsEarnedMethod(duplicateSource.accrualMethod)}
           error={error}
           cancelHref={typeHref(duplicateSource.id)}
           duplicateAction={duplicateLeaveTypeAction}
