@@ -16066,6 +16066,20 @@
         "movedNote": "Thiết lập ở Bước 1, Loại nghỉ.",
         "valueNotSet": "Chưa thiết lập",
         "valueDays": "{n} ngày"
+      },
+      "step1Layout": {
+        "basicTitle": "Thông tin cơ bản",
+        "visualTitle": "Giao diện hiển thị",
+        "cycleTitle": "Chu kỳ nghỉ phép",
+        "required": "Bắt buộc",
+        "previewLabel": "Nhân viên sẽ thấy như sau:",
+        "visualNote": "Các thiết lập này chỉ thay đổi giao diện; không ảnh hưởng đến quyền lợi hay cách tính.",
+        "limitsSummary": "Tối thiểu {min} · Tối đa {max}",
+        "timingSummary": "Nộp lùi ngày: {back} · Báo trước: {advance}",
+        "timingSummaryEmergency": "Không giới hạn nộp lùi ngày hay báo trước (Nghỉ khẩn cấp)",
+        "fieldsSummary": "Tệp đính kèm: {attachment} · Lý do: {reason}",
+        "payrollSendOn": "Được gửi sang phân hệ lương",
+        "payrollSendOff": "Không gửi sang phân hệ lương"
       }
     },
     "leaveConfigBalanceHealth": {

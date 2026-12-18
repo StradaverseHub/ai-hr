@@ -16066,6 +16066,20 @@
         "movedNote": "ตั้งค่าในขั้นตอนที่ 1 ประเภทการลา",
         "valueNotSet": "ยังไม่ได้ตั้งค่า",
         "valueDays": "{n} วัน"
+      },
+      "step1Layout": {
+        "basicTitle": "ข้อมูลพื้นฐาน",
+        "visualTitle": "รูปลักษณ์",
+        "cycleTitle": "รอบการลา",
+        "required": "จำเป็น",
+        "previewLabel": "พนักงานจะเห็นเป็น:",
+        "visualNote": "การตั้งค่าเหล่านี้เปลี่ยนเฉพาะรูปลักษณ์ ไม่มีผลต่อสิทธิ์หรือการคำนวณ",
+        "limitsSummary": "ขั้นต่ำ {min} · สูงสุด {max}",
+        "timingSummary": "ยื่นย้อนหลัง: {back} · แจ้งล่วงหน้า: {advance}",
+        "timingSummaryEmergency": "ไม่มีขีดจำกัดการยื่นย้อนหลังหรือการแจ้งล่วงหน้า (การลาฉุกเฉิน)",
+        "fieldsSummary": "ไฟล์แนบ: {attachment} · เหตุผล: {reason}",
+        "payrollSendOn": "ส่งไปยังโมดูลเงินเดือน",
+        "payrollSendOff": "ไม่ส่งไปยังโมดูลเงินเดือน"
       }
     },
     "leaveConfigBalanceHealth": {

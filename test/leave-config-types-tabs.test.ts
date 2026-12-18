@@ -708,7 +708,8 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     expect(identityForm).not.toContain('name="aiSensitive"');
     expect(identityForm).not.toContain('name="reason"');
     expect(identityForm).toContain('name="id" value={id}');
-    expect(identityForm).toContain('name="name" defaultValue={name}');
+    // 5bd47b9c stage 2 — the Name input gained the live-preview onChange, so its attributes sit on separate lines.
+    expect(identityForm).toMatch(/name="name"\s+defaultValue=\{name\}/);
     // The pickers live inside the form (they post `icon` / `color`).
     expect(identityForm).toContain('<LeaveIconPicker');
     expect(identityForm).toContain('<LeaveColourPicker');

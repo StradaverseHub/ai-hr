@@ -16066,6 +16066,20 @@
         "movedNote": "在第 1 步“假期类型”中设置。",
         "valueNotSet": "未设置",
         "valueDays": "{n} 天"
+      },
+      "step1Layout": {
+        "basicTitle": "基本信息",
+        "visualTitle": "外观",
+        "cycleTitle": "假期周期",
+        "required": "必填",
+        "previewLabel": "员工看到的样式：",
+        "visualNote": "这些设置只改变外观，不影响假期权益或计算。",
+        "limitsSummary": "最少 {min} · 最多 {max}",
+        "timingSummary": "补申请：{back} · 提前通知：{advance}",
+        "timingSummaryEmergency": "无补申请期限或提前通知要求（紧急假）",
+        "fieldsSummary": "附件：{attachment} · 原因：{reason}",
+        "payrollSendOn": "发送至薪资模块",
+        "payrollSendOff": "不发送至薪资模块"
       }
     },
     "leaveConfigBalanceHealth": {

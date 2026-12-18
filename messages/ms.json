@@ -16066,6 +16066,20 @@
         "movedNote": "Ditetapkan dalam Langkah 1, Jenis cuti.",
         "valueNotSet": "Tidak ditetapkan",
         "valueDays": "{n} hari"
+      },
+      "step1Layout": {
+        "basicTitle": "Maklumat Asas",
+        "visualTitle": "Paparan Visual",
+        "cycleTitle": "Kitaran Cuti",
+        "required": "Wajib",
+        "previewLabel": "Cara pekerja akan melihatnya:",
+        "visualNote": "Tetapan ini hanya mengubah paparan; ia tidak menjejaskan kelayakan atau pengiraan.",
+        "limitsSummary": "Minimum {min} · Maksimum {max}",
+        "timingSummary": "Permohonan lampau: {back} · Notis awal: {advance}",
+        "timingSummaryEmergency": "Tiada had permohonan lampau atau notis awal (Cuti Kecemasan)",
+        "fieldsSummary": "Lampiran: {attachment} · Sebab: {reason}",
+        "payrollSendOn": "Dihantar ke modul gaji",
+        "payrollSendOff": "Tidak dihantar ke modul gaji"
       }
     },
     "leaveConfigBalanceHealth": {

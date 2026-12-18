@@ -217,7 +217,7 @@ const SECTIONS = [
 ] as const;
 
 describe('0a9934e0 stage 1 · Step 1 holds the application rules, in the plan\'s order', () => {
-  it.each(LOCALES)('%s — the five sections follow Payroll Impact, in order, with no missing message', (loc) => {
+  it.each(LOCALES)('%s — the five sections are on Step 1, in order (Payroll Impact after them since 5bd47b9c stage 2), with no missing message', (loc) => {
     const { view, errors } = mount(loc, 'identity');
     const step1 = identityPanel(view.container);
     const found = SECTIONS.map((id) => step1.querySelector(`[data-testid="${id}"]`));
@@ -225,8 +225,9 @@ describe('0a9934e0 stage 1 · Step 1 holds the application rules, in the plan\'s
     for (let i = 1; i < found.length; i++) {
       expect(found[i - 1]!.compareDocumentPosition(found[i]!) & Node.DOCUMENT_POSITION_FOLLOWING, SECTIONS[i]).toBeTruthy();
     }
+    // 5bd47b9c stage 2 (owner-approved plan) moved Payroll Impact to section I, AFTER the five leave rules (D-H).
     const payroll = cardWith(view.container, 'payrollImpact');
-    expect(payroll.compareDocumentPosition(found[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(found[found.length - 1]!.compareDocumentPosition(payroll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(errors).toEqual([]);
   });
 

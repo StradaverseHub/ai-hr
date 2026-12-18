@@ -16066,6 +16066,20 @@
         "movedNote": "படி 1, விடுப்பு வகை என்பதில் அமைக்கப்படுகிறது.",
         "valueNotSet": "அமைக்கப்படவில்லை",
         "valueDays": "{n} நாள்(கள்)"
+      },
+      "step1Layout": {
+        "basicTitle": "அடிப்படைத் தகவல்",
+        "visualTitle": "காட்சித் தோற்றம்",
+        "cycleTitle": "விடுப்புச் சுழற்சி",
+        "required": "கட்டாயம்",
+        "previewLabel": "பணியாளர்கள் இதைக் காணும் விதம்:",
+        "visualNote": "இந்த அமைப்புகள் தோற்றத்தை மட்டுமே மாற்றும்; உரிமை அல்லது கணக்கீட்டைப் பாதிக்காது.",
+        "limitsSummary": "குறைந்தபட்சம் {min} · அதிகபட்சம் {max}",
+        "timingSummary": "பின்தேதி: {back} · முன்னறிவிப்பு: {advance}",
+        "timingSummaryEmergency": "பின்தேதி வரம்போ முன்னறிவிப்போ இல்லை (அவசர விடுப்பு)",
+        "fieldsSummary": "இணைப்பு: {attachment} · காரணம்: {reason}",
+        "payrollSendOn": "சம்பள தொகுதிக்கு அனுப்பப்படும்",
+        "payrollSendOff": "சம்பள தொகுதிக்கு அனுப்பப்படாது"
       }
     },
     "leaveConfigBalanceHealth": {

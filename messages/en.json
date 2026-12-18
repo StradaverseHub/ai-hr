@@ -16066,6 +16066,20 @@
         "movedNote": "Set in Step 1, The leave type.",
         "valueNotSet": "Not set",
         "valueDays": "{n} day(s)"
+      },
+      "step1Layout": {
+        "basicTitle": "Basic Information",
+        "visualTitle": "Visual Appearance",
+        "cycleTitle": "Leave Cycle",
+        "required": "Required",
+        "previewLabel": "How employees will see it:",
+        "visualNote": "These settings change appearance only; they do not affect entitlement or calculation.",
+        "limitsSummary": "Minimum {min} · Maximum {max}",
+        "timingSummary": "Backdated: {back} · Advance notice: {advance}",
+        "timingSummaryEmergency": "No backdating limit or advance notice (Emergency Leave)",
+        "fieldsSummary": "Attachment: {attachment} · Reason: {reason}",
+        "payrollSendOn": "Sent to the payroll module",
+        "payrollSendOff": "Not sent to the payroll module"
       }
     },
     "leaveConfigBalanceHealth": {
