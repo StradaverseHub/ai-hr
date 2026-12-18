@@ -30,6 +30,7 @@ import {
 } from './leave-type-sub-forms';
 // 3ac01b97 — one Save per tab: the bar, the card wrapper and the tab's registry of changed cards.
 import { TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
+import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
 
 /**
  * a6fe37fc ROUND 2 — THE NEW LEAVE TYPE SCREEN, five tabs, built ALONGSIDE the old one.
@@ -355,6 +356,10 @@ export function LeaveTypeTabs({
    */
   const [leftTabs, setLeftTabs] = useState<ReadonlySet<TabKey>>(() => new Set());
   const [unsaved, setUnsaved] = useState<Record<string, number>>({});
+  // 5bd47b9c — the tabs whose last Save failed, for their step's marker.
+  const [failedTabs, setFailedTabs] = useState<ReadonlySet<string>>(() => new Set());
+  // 5bd47b9c — the rail's unsaved dot and "Leave without saving?" read this type's total.
+  useReportLeaveTypeUnsaved(id, Object.values(unsaved).reduce((sum, n) => sum + n, 0));
   /** Bumped by a tab's "Discard changes": the tab's content is drawn again from what is stored. */
   const [discards, setDiscards] = useState<Record<string, number>>({});
   // 2e1666ba — the Leave Cycle choice. Rev 4: the dropdown (DescribedSelect) is controlled by it, and it decides whether
@@ -442,6 +447,15 @@ export function LeaveTypeTabs({
   const reportUnsaved = useCallback((tab: string, changed: number) => {
     setUnsaved((prev) => ((prev[tab] ?? 0) === changed ? prev : { ...prev, [tab]: changed }));
   }, []);
+  const reportFailed = useCallback((tab: string, failed: boolean) => {
+    setFailedTabs((prev) => {
+      if (prev.has(tab) === failed) return prev;
+      const next = new Set(prev);
+      if (failed) next.add(tab);
+      else next.delete(tab);
+      return next;
+    });
+  }, []);
   const discardTab = (tab: string) => {
     setDiscards((prev) => ({ ...prev, [tab]: (prev[tab] ?? 0) + 1 }));
     // The three switches whose state lives up here rather than in a card go back to what is stored too.
@@ -458,6 +472,7 @@ export function LeaveTypeTabs({
     tabs: TAB_KEYS.map((key) => ({ key, label: tTabs(`tab.${key}`) })),
     unsaved,
     report: reportUnsaved,
+    reportFailed,
     discard: discardTab,
     goTo: (tab) => selectTab(tab as TabKey),
   };
@@ -512,7 +527,10 @@ export function LeaveTypeTabs({
   const dayTypeLabel = (k: string) => t(`dayTypeInclusion.${k}`);
 
   return (
-    <div id={`type-${id}`} className={cn('space-y-3', archived && 'opacity-60')}>
+    <div id={`type-${id}`} className={cn('space-y-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3 lg:space-y-0', archived && 'opacity-60')}>
+      {/* 5bd47b9c stage 1 — on large screens the identity line and the five steps stay fixed above the form, which
+          scrolls on its own between them and the save bar (sticky at the bottom of that scroll area). */}
+      <div data-testid="leave-type-fixed-header" className="space-y-3 lg:shrink-0">
       {/* Workspace header: the selected type's identity. */}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="truncate text-sm font-medium text-foreground">{name}</span>
@@ -548,16 +566,27 @@ export function LeaveTypeTabs({
                   {i + 1}
                 </span>
                 {tTabs(`tab.${key}`)}
+                {/* 5bd47b9c — a failed Save outranks unsaved changes; both are named for screen readers. */}
+                {failedTabs.has(key) ? (
+                  <span data-testid={`step-marker-failed-${key}`} className="size-2 shrink-0 rounded-full bg-destructive" title={tTabs('stepFailed')}>
+                    <span className="sr-only">{tTabs('stepFailed')}</span>
+                  </span>
+                ) : (unsaved[key] ?? 0) > 0 ? (
+                  <span data-testid={`step-marker-unsaved-${key}`} className="size-2 shrink-0 rounded-full bg-amber-500" title={tTabs('stepUnsaved')}>
+                    <span className="sr-only">{tTabs('stepUnsaved')}</span>
+                  </span>
+                ) : null}
               </button>
             </li>
           );
         })}
       </ol>
+      </div>
 
       {/* 3ac01b97 — each tab is a TabSavePanel (its changed cards, and the bar's Save) inside one scope (which tabs hold
           unsaved changes). The panels below keep the tabs' original indentation so their content reads unchanged. */}
       <TabSaveScope value={saveScope}>
-      <div className="space-y-3">
+      <div data-testid="leave-type-scroll-body" className="space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
         {/* ── TAB 1 · The leave type ─────────────────────────────────────────────────────────────── */}
         {drawn('identity') && (
           <TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity" hidden={activeTab !== 'identity'}>

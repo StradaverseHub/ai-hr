@@ -30,6 +30,8 @@ import {
 import { leaveConfigHealthAll, tablesReachNobody } from '@/lib/leave-config-health';
 import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/components/leave-config-map';
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
+import { CompactBanner } from '@/components/leave/compact-banner';
+import { LeaveTypesBreadcrumb } from '@/components/leave/leave-types-breadcrumb';
 import { LeaveTypeApprovalReadout, loadLeaveTypeApprovalReadout } from '../approval-readout';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from './leave-type-tabs';
 import { LeaveTypeSetup } from './setup/leave-type-setup';
@@ -322,8 +324,12 @@ export default async function LeaveConfigTypesPage({
       a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
   );
 
+  // 5bd47b9c stage 1 — on large screens the page is a column the height of the window's content area: one compact
+  // top line (breadcrumb + the three tabs), the notices as one-line banners, then the workspace filling the rest, so
+  // the page itself does not scroll. Narrower screens keep the stacked layout.
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-3 lg:space-y-0 lg:overflow-hidden lg:py-3">
+      <div className="lg:hidden">
       <PageHeader
         // 10b59703 — the heading is the SUBMENU ROW that opened this page ("Entitlements"), and the
         // description is the row's, read through the one helper every Leave Config page uses
@@ -353,13 +359,17 @@ export default async function LeaveConfigTypesPage({
         // PageHeader renders nothing when `actions` is absent (components/ui.tsx), so there is no empty
         // wrapper left behind. The address itself is untouched: no route moved, no bookmark broke.
       />
+      </div>
       {/* 10b59703 — the page's own tab row (Leave types · Entitlement tables · Configuration record),
           rendered by the same component that used to draw the nine-screen pill row on every page. The
           left submenu is the only way BETWEEN rows now; this row only moves within Entitlements.
           `current="leaveTypes"` because this IS that tab. */}
-      <LeaveConfigMap current="leaveTypes" />
+      <div className="lg:flex lg:shrink-0 lg:items-center lg:gap-4">
+        <LeaveTypesBreadcrumb />
+        <LeaveConfigMap current="leaveTypes" />
+      </div>
       <ErrorBanner message={error} />
-      <LeaveFollowUpJobs session={s} />
+      <LeaveFollowUpJobs session={s} compact />
 
       {/* r279 (3fbf7a02) — THE PAGE-LEVEL LEAVE BALANCE HEALTH CARD STOOD HERE, above the workspace,
           under a comment reading "it answers 'which of these can produce a balance at all', and every
@@ -393,6 +403,7 @@ export default async function LeaveConfigTypesPage({
       {/* r126 9861b8a4 — THE LIST THE PLAN PROMISED, CARRIED ACROSS (r258 fix pass). Rendered only when the
           set is non-empty: a permanent empty banner is furniture, and furniture stops being read. */}
       {negativeBalanceNeedsLimit.length > 0 && (
+        <CompactBanner tone="warning" summary={`${t('negativeBalanceNeedsLimitTitle')} (${negativeBalanceNeedsLimit.length})`}>
         <Card>
           <SectionHeader
             title={t('negativeBalanceNeedsLimitTitle')}
@@ -412,14 +423,17 @@ export default async function LeaveConfigTypesPage({
             </ul>
           </div>
         </Card>
+        </CompactBanner>
       )}
 
       {/* `data-tour="leave-config"` is the onboarding tour's anchor for the leave-config step
           (lib/module-tours.json → leave · config). Its `route` still names the OLD address, so the step
           still runs there; carrying the anchor means Round 5 repoints one route string and the tour keeps
           working, instead of a tour step that silently finds nothing. */}
-      <Card data-tour="leave-config">
-        <SectionHeader title={t('typesSectionTitle')} count={types.length} />
+      <Card data-tour="leave-config" className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+        <div className="lg:hidden">
+          <SectionHeader title={t('typesSectionTitle')} count={types.length} />
+        </div>
         <LeaveTypeWorkspace
           items={workspaceItems.map((lt) => ({
             id: lt.id,

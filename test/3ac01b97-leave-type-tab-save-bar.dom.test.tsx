@@ -387,7 +387,7 @@ describe('3ac01b97 · changes are kept until the administrator leaves the leave 
     expect(visibleBar().textContent).toContain('1 card changed');
   });
 
-  it('Discard changes draws the tab again from what is stored', async () => {
+  it('Discard changes draws the tab again from what is stored (5bd47b9c: after "Discard your changes to this step?")', async () => {
     const user = userEvent.setup();
     const { view } = mount('en', 'application', saveSpy(), { data: typeData({ backdatingLimitDays: 3 }) });
     const input = () => cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
@@ -395,8 +395,83 @@ describe('3ac01b97 · changes are kept until the administrator leaves the leave 
     await user.type(input(), '9');
     await waitFor(() => expect(barDiscard().disabled).toBe(false));
     await user.click(barDiscard());
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText(BAR.discardConfirmTitle)).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: en.admin.leave.discardChanges }));
     expect(input().value).toBe('3');
     expect(barSave().disabled).toBe(true);
     expect(visibleBar().textContent).not.toContain('changed');
+  });
+});
+
+describe('5bd47b9c stage 1 · the frame around the tabs', () => {
+  const T = en.admin.leaveConfigTypes;
+  const editBackdating = async (user: ReturnType<typeof userEvent.setup>, container: HTMLElement, value: string) => {
+    const input = cardWith(container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
+    await user.clear(input);
+    await user.type(input, value);
+    return input;
+  };
+
+  it('the identity line and the five steps sit in a fixed header; the tabs and their bar in the scroll area below', () => {
+    const { view } = mount('en', 'identity');
+    const header = within(view.container).getByTestId('leave-type-fixed-header');
+    const body = within(view.container).getByTestId('leave-type-scroll-body');
+    expect(within(header).getByRole('list', { name: T.tabsLabel })).toBeTruthy();
+    expect(header.className).toContain('lg:shrink-0');
+    expect(body.className).toContain('lg:overflow-y-auto');
+    expect(body.className).toContain('lg:flex-1');
+    // The bar stays at the bottom of the scroll area, so the last field always stops above it.
+    expect(body.contains(visibleBar())).toBe(true);
+    expect(visibleBar().className).toContain('sticky bottom-0');
+  });
+
+  it('a step with unsaved changes carries a marker, and loses it on Discard', async () => {
+    const user = userEvent.setup();
+    const { view } = mount('en', 'application', saveSpy(), { data: typeData({ backdatingLimitDays: 3 }) });
+    expect(view.container.querySelector('[data-testid="step-marker-unsaved-application"]')).toBeNull();
+    await editBackdating(user, view.container, '9');
+    await waitFor(() => expect(view.container.querySelector('[data-testid="step-marker-unsaved-application"]')).not.toBeNull());
+    await user.click(barDiscard());
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: en.admin.leave.discardChanges }));
+    await waitFor(() => expect(view.container.querySelector('[data-testid="step-marker-unsaved-application"]')).toBeNull());
+  });
+
+  it('"Keep editing" keeps the edits and the step marker', async () => {
+    const user = userEvent.setup();
+    const { view } = mount('en', 'application', saveSpy(), { data: typeData({ backdatingLimitDays: 3 }) });
+    const input = await editBackdating(user, view.container, '9');
+    await waitFor(() => expect(barDiscard().disabled).toBe(false));
+    await user.click(barDiscard());
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText(BAR.discardConfirmDescription)).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: BAR.discardConfirmKeep }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(input.value).toBe('9');
+    expect(barSave().disabled).toBe(false);
+    expect(view.container.querySelector('[data-testid="step-marker-unsaved-application"]')).not.toBeNull();
+  });
+
+  it('a failed save marks its step, and the marker clears when the save goes through', async () => {
+    const user = userEvent.setup();
+    let fail = true;
+    const saveTab = vi.fn<SaveLeaveTypeTab>(async (input) =>
+      fail ? { ok: false, errors: [{ index: 0, error: 'Refused for the test (fictional).' }] } : { ok: true, saved: input.cards.length },
+    );
+    const { view } = mount('en', 'application', saveTab, { data: typeData({ backdatingLimitDays: 3 }) });
+    await editBackdating(user, view.container, '9');
+    await pressSave(user);
+    await waitFor(() => expect(view.container.querySelector('[data-testid="step-marker-failed-application"]')).not.toBeNull());
+    expect(view.container.querySelector('[data-testid="step-marker-failed-application"]')?.textContent).toBe(T.stepFailed);
+    fail = false;
+    await pressSave(user);
+    await waitFor(() => expect(view.container.querySelector('[data-testid="step-marker-failed-application"]')).toBeNull());
+  });
+
+  it.each(LOCALES)('%s — the step markers and the Discard question are translated', (loc) => {
+    const m = M(loc).admin.leaveConfigTypes as unknown as { stepUnsaved: string; stepFailed: string; saveBar: Record<string, string> };
+    for (const v of [m.stepUnsaved, m.stepFailed, m.saveBar.discardConfirmTitle, m.saveBar.discardConfirmDescription, m.saveBar.discardConfirmKeep]) {
+      expect(v?.trim(), loc).toBeTruthy();
+    }
   });
 });

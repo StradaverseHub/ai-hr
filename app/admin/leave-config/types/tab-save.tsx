@@ -22,6 +22,9 @@
  * refresh the snapshot instead. The approval rules editor, which is not a form, takes part through
  * `useTabSaveCard`.
  *
+ * 5bd47b9c stage 1 — "Discard changes" asks "Discard your changes to this step?" before throwing the edits away, and
+ * each tab reports a failed Save to the scope so its step can carry a marker.
+ *
  * Non-save actions are untouched and stay immediate: Archive / Delete, the benefit scheme rows (create, stop,
  * delete), and the approval rule editor's Add / Remove of a row, which edit the list the bar then saves.
  */
@@ -95,6 +98,8 @@ export type TabSaveScopeValue = {
   /** How many changed cards each tab holds now. */
   unsaved: Record<string, number>;
   report: (tab: string, changed: number) => void;
+  /** 5bd47b9c — whether the tab's last Save failed, for the step's marker. Optional: hosts without markers omit it. */
+  reportFailed?: (tab: string, failed: boolean) => void;
   discard: (tab: string) => void;
   goTo: (tab: string) => void;
 };
@@ -197,6 +202,11 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
   useEffect(() => {
     report?.(tab, dirty.size);
   }, [report, tab, dirty.size]);
+  const reportFailed = scope?.reportFailed;
+  useEffect(() => {
+    reportFailed?.(tab, phase === 'failed');
+  }, [reportFailed, tab, phase]);
+  useEffect(() => () => reportFailed?.(tab, false), [reportFailed, tab]);
 
   const save = async () => {
     if (!scope || busy.current) return;
@@ -299,6 +309,8 @@ export function TabSaveBar() {
   const scope = useContext(ScopeContext);
   const tBar = useTranslations('admin.leaveConfigTypes.saveBar');
   const tLeave = useTranslations('admin.leave');
+  // 5bd47b9c — Discard changes asks first; it is only enabled while something on the tab has changed.
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   if (!state) return null;
   const { tab, changed, phase, general, requestSave, discard } = state;
   const saving = phase === 'saving';
@@ -337,13 +349,26 @@ export function TabSaveBar() {
         ) : null}
       </div>
       <div className="flex items-center gap-2">
-        <Button type="button" size="sm" variant="outline" disabled={changed === 0 || saving} onClick={discard}>
+        <Button type="button" size="sm" variant="outline" disabled={changed === 0 || saving} onClick={() => setConfirmDiscard(true)}>
           {tLeave('discardChanges')}
         </Button>
         <Button type="button" size="sm" disabled={changed === 0 || saving} aria-busy={saving} onClick={requestSave}>
           {saving ? tBar('saving') : tLeave('save')}
         </Button>
       </div>
+      {confirmDiscard ? (
+        <ConfirmDialog
+          title={tBar('discardConfirmTitle')}
+          description={tBar('discardConfirmDescription')}
+          confirmLabel={tLeave('discardChanges')}
+          cancelLabel={tBar('discardConfirmKeep')}
+          onConfirm={() => {
+            setConfirmDiscard(false);
+            if (changed > 0) discard();
+          }}
+          onCancel={() => setConfirmDiscard(false)}
+        />
+      ) : null}
     </div>
   );
 }

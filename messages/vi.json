@@ -13663,7 +13663,18 @@
         "partial": "{count} nhân viên không thể xử lý và được giữ nguyên: {reason} Hãy chạy lại để hoàn tất.",
         "alreadyRunning": "Một quản trị viên khác đang chạy tác vụ này. Hãy thử lại khi tác vụ đó hoàn tất.",
         "failedNothingChanged": "Quá trình đã dừng: {reason} Không có gì bị thay đổi."
-      }
+      },
+      "workspaceSearchLabel": "Tìm loại nghỉ phép",
+      "workspaceSearchPlaceholder": "Tìm theo tên hoặc mã",
+      "workspaceSearchNoMatch": "Không có loại nghỉ phép nào khớp với tìm kiếm.",
+      "workspaceUnsavedDot": "Thay đổi chưa lưu",
+      "workspaceLeaveUnsavedTitle": "Rời đi mà không lưu?",
+      "workspaceLeaveUnsavedDescription": "Loại nghỉ phép này có thay đổi chưa được lưu. Nếu rời đi bây giờ, các thay đổi sẽ bị mất.",
+      "workspaceLeaveUnsavedLeave": "Rời đi không lưu",
+      "workspaceLeaveUnsavedStay": "Ở lại",
+      "bannerShowDetails": "Xem chi tiết",
+      "bannerHideDetails": "Ẩn chi tiết",
+      "followUpJobsBanner": "{count, plural, other {Đang chạy # lần tính lại tiếp theo}}"
     },
     "holidays": {
       "pageTitle": "Ngày lễ",
@@ -16013,9 +16024,14 @@
         "otherTabsHelp": "Thay đổi được giữ cho đến khi bạn rời loại nghỉ phép này.",
         "invalid": "Chưa có gì được lưu. Hãy tải lại trang và thử lại.",
         "notFound": "Loại nghỉ phép này không còn tồn tại. Chưa có gì được lưu.",
-        "unexpected": "Không thể lưu do sự cố ngoài dự kiến. Chưa có gì được lưu. Vui lòng thử lại."
+        "unexpected": "Không thể lưu do sự cố ngoài dự kiến. Chưa có gì được lưu. Vui lòng thử lại.",
+        "discardConfirmTitle": "Hủy các thay đổi ở bước này?",
+        "discardConfirmDescription": "Các thay đổi bạn đã thực hiện ở bước này sẽ bị mất và cài đặt đã lưu sẽ được hiển thị lại.",
+        "discardConfirmKeep": "Tiếp tục chỉnh sửa"
       },
-      "employeeAccessNote": "Nhân viên thấy và có thể nộp đơn loại nghỉ phép này khi họ đủ điều kiện. Thiết lập tại Ai đủ điều kiện."
+      "employeeAccessNote": "Nhân viên thấy và có thể nộp đơn loại nghỉ phép này khi họ đủ điều kiện. Thiết lập tại Ai đủ điều kiện.",
+      "stepUnsaved": "Bước này có thay đổi chưa lưu",
+      "stepFailed": "Lần lưu gần nhất ở bước này không thành công"
     },
     "leaveConfigBalanceHealth": {
       "pageDescription": "Những loại nghỉ phép nào có thể tạo ra số dư hôm nay, và những loại còn lại còn thiếu gì."

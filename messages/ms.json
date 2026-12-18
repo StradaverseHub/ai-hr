@@ -13663,7 +13663,18 @@
         "partial": "{count} pekerja tidak dapat diproses dan tidak diubah: {reason} Jalankan sekali lagi untuk melengkapkannya.",
         "alreadyRunning": "Pentadbir lain sedang menjalankan proses ini. Cuba lagi apabila ia selesai.",
         "failedNothingChanged": "Proses dihentikan: {reason} Tiada apa-apa yang diubah."
-      }
+      },
+      "workspaceSearchLabel": "Cari jenis cuti",
+      "workspaceSearchPlaceholder": "Cari mengikut nama atau kod",
+      "workspaceSearchNoMatch": "Tiada jenis cuti yang sepadan dengan carian anda.",
+      "workspaceUnsavedDot": "Perubahan belum disimpan",
+      "workspaceLeaveUnsavedTitle": "Tinggalkan tanpa menyimpan?",
+      "workspaceLeaveUnsavedDescription": "Jenis cuti ini mempunyai perubahan yang belum disimpan. Jika anda keluar sekarang, perubahan itu akan hilang.",
+      "workspaceLeaveUnsavedLeave": "Tinggalkan tanpa menyimpan",
+      "workspaceLeaveUnsavedStay": "Kekal",
+      "bannerShowDetails": "Tunjuk butiran",
+      "bannerHideDetails": "Sembunyi butiran",
+      "followUpJobsBanner": "{count, plural, one {Satu pengiraan semula susulan sedang berjalan} other {# pengiraan semula susulan sedang berjalan}}"
     },
     "holidays": {
       "pageTitle": "Cuti umum",
@@ -16013,9 +16024,14 @@
         "otherTabsHelp": "Perubahan dikekalkan sehingga anda meninggalkan jenis cuti ini.",
         "invalid": "Tiada apa-apa disimpan. Muat semula halaman dan cuba lagi.",
         "notFound": "Jenis cuti ini tidak lagi wujud. Tiada apa-apa disimpan.",
-        "unexpected": "Kami tidak dapat menyimpan kerana masalah yang tidak dijangka. Tiada apa-apa disimpan. Sila cuba lagi."
+        "unexpected": "Kami tidak dapat menyimpan kerana masalah yang tidak dijangka. Tiada apa-apa disimpan. Sila cuba lagi.",
+        "discardConfirmTitle": "Buang perubahan anda pada langkah ini?",
+        "discardConfirmDescription": "Perubahan yang anda buat pada langkah ini akan hilang dan tetapan yang disimpan akan dipaparkan semula.",
+        "discardConfirmKeep": "Teruskan menyunting"
       },
-      "employeeAccessNote": "Pekerja melihat dan boleh memohon jenis cuti ini apabila mereka layak untuknya. Tetapkannya di Siapa yang layak."
+      "employeeAccessNote": "Pekerja melihat dan boleh memohon jenis cuti ini apabila mereka layak untuknya. Tetapkannya di Siapa yang layak.",
+      "stepUnsaved": "Perubahan belum disimpan pada langkah ini",
+      "stepFailed": "Simpanan terakhir pada langkah ini gagal"
     },
     "leaveConfigBalanceHealth": {
       "pageDescription": "Jenis cuti yang boleh menghasilkan baki hari ini, dan apa yang masih kurang sebelum yang lain boleh."

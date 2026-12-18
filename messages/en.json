@@ -13663,7 +13663,18 @@
         "partial": "{count} employee(s) could not be processed and were left unchanged: {reason} Run it again to complete them.",
         "alreadyRunning": "Another administrator is already running this. Try again when it has finished.",
         "failedNothingChanged": "The run stopped: {reason} Nothing was changed."
-      }
+      },
+      "workspaceSearchLabel": "Search leave types",
+      "workspaceSearchPlaceholder": "Search by name or code",
+      "workspaceSearchNoMatch": "No leave type matches your search.",
+      "workspaceUnsavedDot": "Unsaved changes",
+      "workspaceLeaveUnsavedTitle": "Leave without saving?",
+      "workspaceLeaveUnsavedDescription": "This leave type has changes that are not saved. If you leave now, they will be lost.",
+      "workspaceLeaveUnsavedLeave": "Leave without saving",
+      "workspaceLeaveUnsavedStay": "Stay",
+      "bannerShowDetails": "Show details",
+      "bannerHideDetails": "Hide details",
+      "followUpJobsBanner": "{count, plural, one {A follow-up recalculation is running} other {# follow-up recalculations are running}}"
     },
     "holidays": {
       "pageTitle": "Public holidays",
@@ -16013,9 +16024,14 @@
         "otherTabsHelp": "Changes are kept until you leave this leave type.",
         "invalid": "Nothing was saved. Reload the page and try again.",
         "notFound": "This leave type no longer exists. Nothing was saved.",
-        "unexpected": "We could not save because of an unexpected problem. Nothing was saved. Please try again."
+        "unexpected": "We could not save because of an unexpected problem. Nothing was saved. Please try again.",
+        "discardConfirmTitle": "Discard your changes to this step?",
+        "discardConfirmDescription": "The changes you made on this step will be lost and the saved settings shown again.",
+        "discardConfirmKeep": "Keep editing"
       },
-      "employeeAccessNote": "Employees see and can apply for this leave type when they are eligible for it. Set this on Who is eligible."
+      "employeeAccessNote": "Employees see and can apply for this leave type when they are eligible for it. Set this on Who is eligible.",
+      "stepUnsaved": "Unsaved changes on this step",
+      "stepFailed": "The last save on this step failed"
     },
     "leaveConfigBalanceHealth": {
       "pageDescription": "Which leave types can produce a balance today, and what is missing before the rest can."

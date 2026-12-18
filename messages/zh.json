@@ -13663,7 +13663,18 @@
         "partial": "{count} 名员工无法处理，保持不变：{reason} 请再次运行以完成。",
         "alreadyRunning": "另一位管理员正在运行此操作。请在其完成后重试。",
         "failedNothingChanged": "运行已停止：{reason} 未做任何更改。"
-      }
+      },
+      "workspaceSearchLabel": "搜索休假类型",
+      "workspaceSearchPlaceholder": "按名称或代码搜索",
+      "workspaceSearchNoMatch": "没有与搜索匹配的休假类型。",
+      "workspaceUnsavedDot": "有未保存的更改",
+      "workspaceLeaveUnsavedTitle": "不保存就离开？",
+      "workspaceLeaveUnsavedDescription": "此休假类型有尚未保存的更改。现在离开，这些更改将丢失。",
+      "workspaceLeaveUnsavedLeave": "不保存并离开",
+      "workspaceLeaveUnsavedStay": "留下",
+      "bannerShowDetails": "显示详情",
+      "bannerHideDetails": "隐藏详情",
+      "followUpJobsBanner": "{count, plural, other {# 项后续重新计算正在进行}}"
     },
     "holidays": {
       "pageTitle": "公共假期",
@@ -16013,9 +16024,14 @@
         "otherTabsHelp": "在您离开此休假类型之前，这些更改会一直保留。",
         "invalid": "未保存任何内容。请重新加载页面后重试。",
         "notFound": "此休假类型已不存在。未保存任何内容。",
-        "unexpected": "由于意外问题，无法保存。未保存任何内容。请重试。"
+        "unexpected": "由于意外问题，无法保存。未保存任何内容。请重试。",
+        "discardConfirmTitle": "放弃此步骤的更改？",
+        "discardConfirmDescription": "您在此步骤所做的更改将丢失，并重新显示已保存的设置。",
+        "discardConfirmKeep": "继续编辑"
       },
-      "employeeAccessNote": "员工符合资格时即可查看并申请此假期类型。请在“谁符合资格”中设置。"
+      "employeeAccessNote": "员工符合资格时即可查看并申请此假期类型。请在“谁符合资格”中设置。",
+      "stepUnsaved": "此步骤有未保存的更改",
+      "stepFailed": "此步骤上次保存失败"
     },
     "leaveConfigBalanceHealth": {
       "pageDescription": "哪些假期类型今天可以产生余额，以及其余类型还缺少什么。"
