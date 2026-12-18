@@ -7,15 +7,16 @@
  */
 import { Fragment } from 'react';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { resolveBreadcrumbTrail } from '@/lib/navigation/breadcrumbs';
 import { useNavIndex } from '@/components/nav-index-context';
 import { useUiTheme } from '@/components/ui-theme-context';
 
-export function LeaveTypesBreadcrumb() {
-  const pathname = usePathname();
-  const search = useSearchParams().toString();
+/**
+ * The page passes its own address. It is mounted on one server page only, which knows its route and search
+ * parameters, so this needs no URL hooks (and renders wherever that page renders, without a navigation context).
+ */
+export function LeaveTypesBreadcrumb({ pathname, search = '' }: { pathname: string; search?: string }) {
   const { active, entries } = useNavIndex();
   const t = useTranslations();
   const tTop = useTranslations('topbar');

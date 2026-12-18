@@ -368,7 +368,12 @@ export default async function LeaveConfigTypesPage({
           left submenu is the only way BETWEEN rows now; this row only moves within Entitlements.
           `current="leaveTypes"` because this IS that tab. */}
       <div className="lg:flex lg:shrink-0 lg:items-center lg:gap-4">
-        <LeaveTypesBreadcrumb />
+        <LeaveTypesBreadcrumb
+          pathname="/admin/leave-config/types"
+          search={new URLSearchParams(
+            Object.entries(setupParams).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+          ).toString()}
+        />
         <LeaveConfigMap current="leaveTypes" />
       </div>
       <ErrorBanner message={error} />
