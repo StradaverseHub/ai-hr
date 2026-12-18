@@ -118,6 +118,9 @@ const dateText = (value: unknown) => value instanceof Date ? value.toISOString()
  */
 export async function readAttendanceBreakdownFactsTx(
   tx: Tx, days: ReadonlyMap<string, readonly AttendanceRangeRow[]>, from: string, to: string,
+  /** The background export's captured payroll set: an amount is shown only where the live check AND this set agree, so
+   *  a right gained mid-export never puts a company's money in a file whose receipt does not name it. */
+  amountCap?: ReadonlySet<string>,
 ): Promise<BreakdownFacts> {
   const employmentIds = [...days.keys()];
   const empty: BreakdownFacts = {companyOf: new Map(), amountVisible: new Map(), patterns: [], evidence: [], lines: [], allowances: [], formulas: [], deducting: new Set(), payslips: []};
@@ -129,7 +132,7 @@ export async function readAttendanceBreakdownFactsTx(
   const companyIds = [...new Set(companyOf.values())];
   const rights = companyIds.length ? await tx.execute<{id: string; visible: boolean}>(sql`
     select c.id::text as id, c.id = any((select app.payroll_admin_company_ids())::uuid[]) as visible from ${uuidList(ids(companyIds))} as c(id)`) : [];
-  const amountVisible = new Map(rights.map((row) => [row.id, row.visible === true]));
+  const amountVisible = new Map(rights.map((row) => [row.id, row.visible === true && (!amountCap || amountCap.has(row.id))]));
   const moneyEmployments = employmentIds.filter((id) => amountVisible.get(companyOf.get(id) ?? '') === true);
   // 3. Pattern overtime: the stored source's current calculation, its pattern version and its settlement's payroll run.
   const patterns = (await tx.execute<{
@@ -312,6 +315,12 @@ function overtimeOf(row: AttendanceRangeRow, fact: PatternFact | undefined, evid
   if (row.formulaOvertime || fact) {
     if (!fact?.calculationId || !fact.outcome) return {kind: 'not_recorded'};
     const ev = evidenceBy.get(fact.calculationId);
+    // WHY PAYABLE IS VISIBLE AND ELIGIBLE / APPROVED ARE NOT. The final payable minutes are columns of
+    // attendance_overtime_calculation itself, which every administrator of the company may read. Eligible and approved
+    // minutes live only in attendance_overtime_calculation_evidence, whose existing row security admits payroll
+    // administrators of the company (and the employee themself), exactly like the Pay Item lines; for anyone else the
+    // read returns no row, so they are shown as "Amount hidden" rather than as a misleading "Not recorded". This screen
+    // changes no row security; test/383bf151-attendance-breakdown-review.test.ts pins the rule.
     const minutes = (value: unknown): BreakdownMinutes => !moneyVisible ? {state: 'hidden'} : minutesOf(value);
     const payable: BreakdownMinutes = fact.payableNumerator !== null && fact.payableDenominator !== null && fact.durationOutcome !== 'refused'
       ? {state: 'known', text: exactOvertimeMinutesText({unit: 'minutes', numerator: fact.payableNumerator, denominator: fact.payableDenominator})}
@@ -388,4 +397,22 @@ export async function readAttendanceBreakdown(
   // Day facts are keyed by date, so the whole range is read once: the period strip covers the range, not the page.
   const facts = await withAttendanceTenant(ctx, (tx) => readAttendanceBreakdownFactsTx(tx, days, from, to), {readOnlySnapshot: true});
   return assembleAttendanceBreakdown(days, facts, from, to);
+}
+
+/**
+ * The companies whose ringgit amounts actually appear in `projection` (an overtime line or a period result in the
+ * `shown` state). The background export records exactly these on its receipt, so the download refuses once payroll
+ * rights to any of them end, and names no company whose money the file does not carry.
+ */
+export function shownAmountCompanies(projection: BreakdownProjection, companyOf: ReadonlyMap<string, string>): Set<string> {
+  const out = new Set<string>();
+  for (const day of projection.days) {
+    const ot = day.overtime;
+    if (ot.kind === 'pattern' && ot.lines !== 'hidden' && ot.lines.some((line) => line.amount.state === 'shown') && day.companyId) out.add(day.companyId);
+  }
+  for (const period of projection.periods) {
+    const company = companyOf.get(period.employmentId);
+    if (period.amount.state === 'shown' && company) out.add(company);
+  }
+  return out;
 }

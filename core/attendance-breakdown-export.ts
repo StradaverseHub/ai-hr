@@ -9,14 +9,17 @@
  *     the population is everyone whose company is in the caller's selected scope and who was employed on at least one day
  *     of the range (Q4), listed once; each chunk of employees is read in its own short read-only transaction through the
  *     same Attendance range owner and the same projection the screen uses (core/attendance-breakdown-read.ts); the file
- *     streams to a private temporary file and is stored in 256 KiB parts through app.attendance_breakdown_export_store.
+ *     streams to a private temporary file and is stored in 256 KiB parts through app.attendance_breakdown_export_store,
+ *     at most PARTS_PER_TRANSACTION parts per short fenced transaction; it is readable only once the job completes.
  *
  * Who: the job reads under the requester's captured session, so row security is theirs. Every company of the job must
  * still be one the requester administers (the screen's own door: role-covered companies of an HR or super administrator,
  * read once through core/read.ts allowedCompanies) when it is queued, when it starts and when the file is stored; the
- * download route opens the same door (scopedAdmin) and refuses a file with a company outside it; ringgit amounts are written only for companies in the requester's payroll
- * set (app.payroll_admin_company_ids(), once per statement), and those companies are recorded on the receipt so the download refuses once that right
- * is gone (migration 10170). Only the requester can download, for one day.
+ * download route opens the same door (scopedAdmin) and refuses a file with a company outside it. Ringgit amounts: the
+ * payroll set (app.payroll_admin_company_ids(), once per statement) is captured once before any figure is read, and a
+ * chunk shows a company's amounts only where its live check AND that captured set agree; the receipt names exactly the
+ * companies whose amounts the file carries, and the download refuses once any of them leaves the requester's payroll set
+ * (migration 10170). Only the requester can download, for one day.
  */
 import 'server-only';
 
@@ -42,12 +45,14 @@ import {withAttendanceTenant} from './module-gate';
 import {allowedCompanies} from './read';
 import {isRoleCovered} from './admin-company-scope';
 import {ATTENDANCE_RANGE_MAX_DAYS, attendanceForEmploymentsRange, type AttendanceStatus} from '../packs/attendance/service';
-import {assembleAttendanceBreakdown, readAttendanceBreakdownFactsTx, type BreakdownPeriod} from './attendance-breakdown-read';
+import {assembleAttendanceBreakdown, readAttendanceBreakdownFactsTx, shownAmountCompanies, type BreakdownPeriod} from './attendance-breakdown-read';
 import {breakdownDailyCells, breakdownDailyHeaders, breakdownPeriodCells, breakdownPeriodHeaders, type BreakdownText} from './attendance-breakdown-sheet';
 
 export const ATTENDANCE_BREAKDOWN_EXPORT_KIND = 'attendance_breakdown_export';
 export const ATTENDANCE_BREAKDOWN_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const partBytes = 256 * 1024;
+/** Parts stored per short transaction (2 MiB). */
+export const PARTS_PER_TRANSACTION = 8;
 /** Excel's rows per sheet below the heading row; the Daily sheet must fit on one sheet. */
 export const ATTENDANCE_BREAKDOWN_MAX_ROWS = 1_048_575;
 /** Employee-days read per chunk (one short read-only transaction each), never more than 200 employees. */
@@ -147,23 +152,26 @@ export function statusWords(tr: (key: string) => string) {
   return (s: AttendanceStatus) => words[s];
 }
 
-export type AttendanceBreakdownWorkbook = {stream: Readable; done: Promise<{rows: number; employees: number}>};
+export type AttendanceBreakdownWorkbook = {stream: Readable; done: Promise<{rows: number; employees: number; amountCompanyIds: string[]}>};
 
 /**
  * One workbook for `employmentIds` over [from, to]. The Daily sheet streams chunk by chunk; the Period results sheet is
  * written after it from the periods those same chunks returned, so each employee's figures are read exactly once.
+ * `amountCap` (the background export's captured payroll set) caps every chunk's live payroll check; `done` reports the
+ * companies whose amounts actually appear in the file.
  */
 export function attendanceBreakdownWorkbook(
   ctx: SessionContext, employmentIds: readonly string[], from: string, to: string,
-  words: {t: BreakdownText; status: (s: AttendanceStatus) => string},
+  words: {t: BreakdownText; status: (s: AttendanceStatus) => string}, amountCap?: ReadonlySet<string>,
 ): AttendanceBreakdownWorkbook {
   const days = rangeDays(from, to);
   if (!days) throw new AttendanceBreakdownExportRefused(ATTENDANCE_BREAKDOWN_EXPORT_FAILURE.range);
   if (employmentIds.length * days > ATTENDANCE_BREAKDOWN_MAX_ROWS) throw new AttendanceBreakdownExportRefused(ATTENDANCE_BREAKDOWN_EXPORT_FAILURE.tooLarge);
   const chunk = Math.max(1, Math.min(MAX_CHUNK_EMPLOYEES, Math.floor(CHUNK_DAYS / days)));
   const periods: BreakdownPeriod[] = [];
-  let rows = 0, finish: (v: {rows: number; employees: number}) => void = () => {}, fail: (e: unknown) => void = () => {};
-  const done = new Promise<{rows: number; employees: number}>((resolve, reject) => { finish = resolve; fail = reject; });
+  const shown = new Set<string>();
+  let rows = 0, finish: (v: {rows: number; employees: number; amountCompanyIds: string[]}) => void = () => {}, fail: (e: unknown) => void = () => {};
+  const done = new Promise<{rows: number; employees: number; amountCompanyIds: string[]}>((resolve, reject) => { finish = resolve; fail = reject; });
   // A failed read also fails the stream, which is what the caller awaits; this only keeps the rejection handled.
   done.catch(() => {});
   async function* daily(): AsyncGenerator<TransactionCell[]> {
@@ -171,10 +179,11 @@ export function attendanceBreakdownWorkbook(
       for (let offset = 0; offset < employmentIds.length; offset += chunk) {
         const slice = employmentIds.slice(offset, offset + chunk);
         const byEmployment = await attendanceForEmploymentsRange(ctx, [...slice], from, to);
-        const facts = await withAttendanceTenant(ctx, (tx) => readAttendanceBreakdownFactsTx(tx, byEmployment, from, to), {readOnlySnapshot: true});
+        const facts = await withAttendanceTenant(ctx, (tx) => readAttendanceBreakdownFactsTx(tx, byEmployment, from, to, amountCap), {readOnlySnapshot: true});
         // Keep the population's order, not the map's.
         const ordered = new Map(slice.filter((id) => byEmployment.has(id)).map((id) => [id, byEmployment.get(id)!]));
         const projection = assembleAttendanceBreakdown(ordered, facts, from, to);
+        for (const company of shownAmountCompanies(projection, facts.companyOf)) shown.add(company);
         periods.push(...projection.periods);
         for (const day of projection.days) {
           rows++;
@@ -188,7 +197,7 @@ export function attendanceBreakdownWorkbook(
   }
   async function* periodRows(): AsyncGenerator<TransactionCell[]> {
     for (const p of periods) yield breakdownPeriodCells(p, words.t);
-    finish({rows, employees: employmentIds.length});
+    finish({rows, employees: employmentIds.length, amountCompanyIds: [...shown].sort()});
   }
   const stream = workbookXlsxStream([
     {name: words.t('sheetDaily'), headers: breakdownDailyHeaders(words.t), rows: daily()},
@@ -225,7 +234,8 @@ export const attendanceBreakdownExportJobHandler: BulkJobHandler = {
     const path = join(directory, 'attendance-breakdown.xlsx');
     try {
       const covered = await adminCompanies(ctx);
-      const {population, amountCompanyIds} = await withTenant(ctx, async (tx) => {
+      // The payroll set captured once, before any figure is read: it caps every chunk (attendanceBreakdownWorkbook).
+      const {population, amountCompanyIds: captured} = await withTenant(ctx, async (tx) => {
         await assertCompanyAccess(tx, ctx, job.company_ids, covered);
         const found = await attendanceBreakdownPopulationTx(tx, job.company_ids, input.from, input.to);
         const companies = [...new Set(found.map((e) => e.companyId))];
@@ -236,7 +246,7 @@ export const attendanceBreakdownExportJobHandler: BulkJobHandler = {
       }, {readOnlySnapshot: true});
       if (!population.length) throw new AttendanceBreakdownExportRefused(ATTENDANCE_BREAKDOWN_EXPORT_FAILURE.empty);
       const words = await attendanceBreakdownWords(input.locale);
-      const workbook = attendanceBreakdownWorkbook(ctx, population.map((e) => e.id), input.from, input.to, words);
+      const workbook = attendanceBreakdownWorkbook(ctx, population.map((e) => e.id), input.from, input.to, words, new Set(captured));
       const hash = createHash('sha256');
       let bytes = 0;
       const digest = new Transform({
@@ -250,17 +260,26 @@ export const attendanceBreakdownExportJobHandler: BulkJobHandler = {
       const counted = await workbook.done;
       const receipt: AttendanceBreakdownReceipt = {
         rows: counted.rows, employees: counted.employees, bytes, fileSha256: hash.digest('hex'), parts: Math.ceil(bytes / partBytes),
-        filename: `attendance-breakdown-${input.from}-${input.to}`, amountCompanyIds,
+        // Exactly the companies whose amounts the file carries (always within the captured set).
+        filename: `attendance-breakdown-${input.from}-${input.to}`, amountCompanyIds: counted.amountCompanyIds.filter((id) => captured.includes(id)),
       };
-      await withTenant(ctx, async (tx) => {
+      // Stored in short transactions of at most PARTS_PER_TRANSACTION parts (2 MiB), each fenced on the job's lease and
+      // re-checking the company gate (ADR 2026-11-10 bounded transactions). Part 0 clears any earlier attempt's parts.
+      // The file stays unreadable until the kernel completes the job: the read definer serves only a completed job.
+      const store = async (batch: Buffer[], first: number) => withTenant(ctx, async (tx) => {
         await unit.fenceTx(tx);
         await assertCompanyAccess(tx, ctx, job.company_ids, covered);
-        let part = 0;
-        for await (const chunk of createReadStream(path, {highWaterMark: partBytes})) {
-          await tx.execute(sql`select app.attendance_breakdown_export_store(${job.id}::uuid, ${part++}, ${chunk as Buffer}::bytea)`);
+        for (const [i, bytes] of batch.entries()) {
+          await tx.execute(sql`select app.attendance_breakdown_export_store(${job.id}::uuid, ${first + i}, ${bytes}::bytea)`);
         }
-        if (part !== receipt.parts) throw new Error('The attendance breakdown file is incomplete.');
       });
+      let part = 0, batch: Buffer[] = [];
+      for await (const chunk of createReadStream(path, {highWaterMark: partBytes})) {
+        batch.push(chunk as Buffer);
+        if (batch.length === PARTS_PER_TRANSACTION) { await store(batch, part); part += batch.length; batch = []; }
+      }
+      if (batch.length) { await store(batch, part); part += batch.length; }
+      if (part !== receipt.parts) throw new Error('The attendance breakdown file is incomplete.');
       return {result: receipt, counters: {rows: receipt.rows}};
     } finally {
       await rm(directory, {recursive: true, force: true});

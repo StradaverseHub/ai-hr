@@ -40,7 +40,11 @@ import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {runBulkJobTick} from '../core/bulk-job-worker';
-import {attendanceBreakdownExportJobHandler} from '../core/attendance-breakdown-export';
+import {attendanceBreakdownExportJobHandler,attendanceBreakdownExportReceipt,attendanceBreakdownWorkbook,attendanceBreakdownWords} from '../core/attendance-breakdown-export';
+import {setCompensation} from '../core/comp';
+import {setStatutoryProfileMY} from '../localization/my/statutory';
+import {createBatch,generatePayslips} from '../packs/payroll/service';
+import {buffer} from 'node:stream/consumers';
 import {startAttendanceBreakdownExportAction} from '../app/attendance/breakdown/export-actions';
 import {GET as downloadExport} from '../app/attendance/breakdown/exports/[id]/route';
 import {hireEmployee} from '../core/org';
@@ -141,6 +145,52 @@ describe('383bf151 · All employees export',()=>{
   expect(refused,'the store definer must refuse a completed job').not.toBeNull();
   const [stored]=await owner.client<{bytes:number}[]>`select octet_length(content)::int as bytes from app.attendance_breakdown_export_part where job_id=${id}::uuid and part=0`;
   expect(stored.bytes).toBe(Math.min(file.bytes!.length,262144));
+ });
+
+ it('amounts: capped by the captured payroll set, the receipt names exactly the companies whose money is in the file, and the download refuses once a receipt company is no longer in the payroll set',async()=>{
+  await setModule(b.tenantId,'payroll','active');
+  const a=adminCtx(b);
+  const {employmentId,personId}=await hireEmployee(a,{person:{fullName:'Fictional Absent Worker',primaryEmail:`${randomUUID()}@breakdown.test`},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:`${year}-01-01`});
+  await setCompensation(a,{employmentId,basicSalary:3000,monthlyAllowance:0,effectiveFrom:`${year}-01-01`});
+  await setStatutoryProfileMY(a,{personId,icNumber:'900101011234'});
+  const batch=await createBatch(a,{companyId:b.companyId,payPeriod:from.slice(0,7)});
+  await generatePayslips(a,{batchId:batch.batchId});
+  const [slip]=await owner.db.select().from(schema.payslip).where(sql`${schema.payslip.batchId}=${batch.batchId}::uuid and ${schema.payslip.employmentId}=${employmentId}::uuid`);
+  expect(slip,'the fixture must produce a payslip').toBeTruthy();
+  // Independent fixture figure: two absent days stamped at 184.62 on the processed payslip.
+  await owner.db.update(schema.payslip).set({statutory:{...(slip.statutory as object),absent:{days:2,amount:184.62}}} as never).where(sql`${schema.payslip.id}=${slip.id}::uuid`);
+  await owner.db.update(schema.payrollBatch).set({status:'processed'} as never).where(sql`${schema.payrollBatch.id}=${batch.batchId}::uuid`);
+
+  const ctx=await groupAdmin();as(ctx);
+  // The live set differs from the captured one: a chunk read with an EMPTY captured set shows no money at all and
+  // reports no amount company, even though the live check would allow this company.
+  const words=await attendanceBreakdownWords('en');
+  const capped=attendanceBreakdownWorkbook(ctx,[employmentId],from,to,words,new Set());
+  const cappedBook=XLSX.read(await buffer(capped.stream),{type:'buffer'});
+  expect((await capped.done).amountCompanyIds).toEqual([]);
+  const cappedPeriods=XLSX.utils.sheet_to_json<unknown[]>(cappedBook.Sheets['Period results'],{header:1,raw:true});
+  expect(cappedPeriods.flat()).not.toContain(184.62);
+  expect(JSON.stringify(cappedPeriods)).not.toContain('184.62');
+
+  const form=new FormData();form.set('from',from);form.set('to',to);
+  expect(await startAttendanceBreakdownExportAction(form)).toBe(`/attendance/breakdown?from=${from}&to=${to}&export=queued`);
+  const id=(await jobId())!;
+  const done=await run(id);
+  expect(done.state,done.error??'').toBe('completed');
+  const receipt=attendanceBreakdownExportReceipt(done.result);
+  expect(receipt.amountCompanyIds).toEqual([b.companyId]);
+  const file=await download(id);
+  expect(file.status).toBe(200);
+  const periods=XLSX.utils.sheet_to_json<unknown[]>(XLSX.read(file.bytes!,{type:'buffer'}).Sheets['Period results'],{header:1,raw:true});
+  expect(periods.flat()).toContain(184.62);
+
+  // The same creator whose session no longer covers this company's payroll (a narrower, still-valid claim: hr_admin of
+  // another company only) is refused the file by the read definer, while the full session still reads it.
+  const [{id:otherCompany}]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Elsewhere Sdn Bhd'} as never).returning({id:schema.company.id});
+  const narrowed={...ctx,grants:[{role:'hr_admin',companyId:otherCompany}]} as SessionContext;
+  const read=async(session:SessionContext)=>((await withTenant(session,tx=>tx.execute<{content:Buffer|null}>(sql`select app.attendance_breakdown_export_read(${id}::uuid,0) as content`))) as unknown as {content:Buffer|null}[])[0].content;
+  expect(await read(ctx)).not.toBeNull();
+  expect(await read(narrowed)).toBeNull();
  });
 
  it('an invalid range is refused before anything is queued',async()=>{

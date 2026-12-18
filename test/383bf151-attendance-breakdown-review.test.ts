@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {buffer} from 'node:stream/consumers';
 import JSZip from 'jszip';
 import type {AttendanceRangeRow} from '../core/attendance';
-import {assembleAttendanceBreakdown, monthsBetween, type BreakdownFacts} from '../core/attendance-breakdown-read';
+import {assembleAttendanceBreakdown, monthsBetween, shownAmountCompanies, type BreakdownFacts} from '../core/attendance-breakdown-read';
 import {BREAKDOWN_TEXT_KEYS, breakdownDailyCells, breakdownDailyHeaders, breakdownPeriodCells, breakdownPeriodHeaders, moneyText, postingText} from '../core/attendance-breakdown-sheet';
 import {workbookXlsxStream, type TransactionCell} from '../lib/transaction-xlsx-stream';
 
@@ -89,6 +89,9 @@ describe('383bf151 · assembly from stored facts only', () => {
       posting: {state: 'sent', payMonth: '2026-03', final: false}});
     const hidden = assembleAttendanceBreakdown(new Map([[E1, [r]]]), facts({amountVisible: new Map([[C1, false]]), patterns: [pattern]}), '2026-03-02', '2026-03-02').days[0].overtime;
     expect(hidden).toMatchObject({kind: 'pattern', lines: 'hidden', eligible: {state: 'hidden'}, approved: {state: 'hidden'}});
+    // The rule, explicit: final payable minutes are on the calculation row every administrator reads, so they stay
+    // visible; eligible / approved minutes come only from the payroll-protected evidence row, so they are hidden.
+    expect(hidden).toMatchObject({payable: {state: 'known', text: '600'}});
     const headers = breakdownDailyHeaders(t);
     const cells = breakdownDailyCells(assembleAttendanceBreakdown(new Map([[E1, [r]]]), facts({amountVisible: new Map([[C1, false]]), patterns: [pattern]}), '2026-03-02', '2026-03-02').days[0], t, 's');
     expect(cells[headers.indexOf('col.otAmount')]).toBe('amountHidden');
@@ -118,6 +121,17 @@ describe('383bf151 · assembly from stored facts only', () => {
     expect(absence.every((p) => p.amount.state === 'at_payroll')).toBe(true);
     expect(moneyText(absence[0].amount, t)).toBe('workedOutAtPayroll');
     expect(out.days[0].absence).toEqual({absent: true, policyDeducts: true});
+  });
+
+  it('names on the receipt exactly the companies whose amounts the projection shows', () => {
+    const allowance = {employmentId: E1, companyId: C1, code: 'FICT', name: 'Fictional allowance', periodFrom: '2026-03-02', periodTo: '2026-03-02',
+      qualified: true, amount: '12.50', evidence: null, payItemCode: 'ATT', payItemName: 'Attendance', batchPeriod: null, batchStatus: null};
+    const shown = assembleAttendanceBreakdown(new Map([[E1, [row({})]]]), facts({allowances: [allowance]}), '2026-03-02', '2026-03-02');
+    expect([...shownAmountCompanies(shown, new Map([[E1, C1]]))]).toEqual([C1]);
+    const capped = assembleAttendanceBreakdown(new Map([[E1, [row({})]]]), facts({amountVisible: new Map([[C1, false]]), allowances: [allowance]}), '2026-03-02', '2026-03-02');
+    expect([...shownAmountCompanies(capped, new Map([[E1, C1]]))]).toEqual([]);
+    const none = assembleAttendanceBreakdown(new Map([[E1, [row({})]]]), facts({}), '2026-03-02', '2026-03-02');
+    expect([...shownAmountCompanies(none, new Map([[E1, C1]]))]).toEqual([]);
   });
 
   it('monthsBetween spans a year boundary in order', () => {
