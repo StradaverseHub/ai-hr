@@ -82,10 +82,11 @@ describe('actual Mine flags bind current provider input and historical source di
   const current=await tool.run(ctx,input);expect(current.ok).toBe(true);expect(assistantSourceDigest(current)).toBe(evidence[0].digest);
   expect(await withAssistantRead(ctx,null,read=>assistantHistoryReplay(ctx,read)(binding,receipt))).toBe(true);
   const text=JSON.stringify(current);expect(text).not.toContain('"available":null');expect(text).not.toContain('"totalAvailable":null');
-  // The binding still bites: a real change to the source (one more day accrued) refuses the old transcript.
+  // The binding still bites: a capability prepared now, then a real change to the source (one more day
+  // accrued), refuses the old transcript at the provider boundary.
+  const prepared=await prepareProtected();
   await owner.db.insert(schema.leaveLedger).values({tenantId:base.tenantId,employmentId,
    leaveTypeId:base.annualLeaveTypeId,entryType:'adjustment',days:'1',effectiveOn:todayInKualaLumpur()});
-  const prepared=await prepareProtected();
   try{if(prepared.operation!=='conversation')throw Error('Expected protected conversation');await expect(converse(prepared.configuration,prepared.args)).rejects.toThrow('source access');}finally{prepared.dispose();}
   expect(transport).toHaveBeenCalledTimes(1);
   expect(await owner.db.select().from(schema.aiModelRun).where(eq(schema.aiModelRun.tenantId,base.tenantId))).toEqual(admittedBefore);
