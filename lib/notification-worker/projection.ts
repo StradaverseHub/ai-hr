@@ -71,6 +71,8 @@ const nativeReaders:NotificationRecipientReaders<Reader>={
  payrollClosed:(r,e)=>ids(r,e,'payroll-audience'),
  approvalChase:()=>unsupported,
  bulkJobInitiator:unsupported,
+ // 6e7d2d2f: the 10180 SQL definer has no native fact owner yet.
+ payrollSubmissionNotice:unsupported,
 };
 /** Closed source-owned support, not permission or an installation receipt.
  * Unknown/missing metadata never falls back to subject audience. */
@@ -123,6 +125,7 @@ export const nativeNotificationReaderSupport:Readonly<Record<keyof NotificationR
  payrollClosed:true,
  approvalChase:false,
  bulkJobInitiator:false,
+ payrollSubmissionNotice:false,
 });
 export function nativeNotificationRecipeImplemented(spec:Pick<NotificationSpec<Reader>,'recipientAudience'|'recipientPort'>,version:2|3){
  if(spec.recipientAudience==='subject'||spec.recipientAudience==='none')return true;

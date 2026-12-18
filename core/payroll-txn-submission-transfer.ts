@@ -160,7 +160,9 @@ export const payrollTxnSubmissionTransferJobHandler: BulkJobHandler<Step> = {
       // No row transferred: the submission stays Confirmed with each row's reason stamped; only the event records the attempt.
       const eventType = counts.transferred > 0 ? `payroll.txn-submission.${next.replace(/_/g, '-')}` : 'payroll.txn-submission.transfer-refused';
       await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'payroll-txn-submission', aggregateId: x.id, eventType,
-        actor: actorOf(ctx), payload: { companyId: x.company_id, payPeriod: x.pay_period, reference: x.reference, round: x.round, counts, jobId: job.id } });
+        actor: actorOf(ctx), payload: { companyId: x.company_id, payPeriod: x.pay_period, reference: x.reference, round: x.round, counts, jobId: job.id,
+          // Plan point 7: the submitter is told only when this transfer changed the status (a retry that moves nothing new is silent).
+          notify: counts.transferred > 0 && next !== x.status } });
       return { result: { submissionId, status: next, ...counts }, counters: counts };
     });
   },

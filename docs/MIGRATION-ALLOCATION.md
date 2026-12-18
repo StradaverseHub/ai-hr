@@ -1,7 +1,7 @@
 # Payroll Transaction Submission for non-HR users, stage 1 (board 6e7d2d2f), 18 December 2026
 
 Reserve `10180_payroll_txn_submission`, journal index `13580`, timestamp `1795495010180`, SQL SHA-256
-`71f3d99391b4b7d8098e1f2bac7fc60f14f69fc5a3b18b447969680f67be118a`. Number granted by the release coordinator on 18
+`b5f5bd59c2d6c8227dadd7baf36bf79cbf1e0b1cd70de5d17afbdabe71c68067`. Number granted by the release coordinator on 18
 December 2026 for this item only. Built on main `d5a2b04351`, whose journal ends at `10120_payroll_tax_basis_job_log`
 (index `13520`). Competing reservations: `10140` (board 60c7dca0) and other numbers below 10180 held on separate
 branches; every lower five-digit migration that ships must reach an installation before this one, since a lower number
@@ -24,7 +24,9 @@ the two company sets above (the caller's active grants / reviewer rows); `app.pa
 text,text,text[],uuid[],integer)`, the submitter lookup, which returns only employment id, Employee ID, name and whether
 the employment covers the month, for a company the caller holds an active grant for, at most 2,000 rows (30 for a
 search); and `app.payroll_txn_submission_next_seq(integer)`, the reference counter under a per-tenant, per-year
-advisory lock. Invoker-rights guard triggers enforce the status machine (version must advance by one), lock the rows
+advisory lock; and `app.payroll_txn_submission_notice_recipients(uuid)`, the in-app notice audience of one submission
+event (the company's reviewer rows on Submitted/Resubmitted, else the submitter, each at its current employment; a
+transfer only when its payload says the status changed). Invoker-rights guard triggers enforce the status machine (version must advance by one), lock the rows
 once submitted (a reviewer may only stamp an untransferred row's transfer result), and keep attachments append-only
 after the first submission. Writers reviewed: only core/payroll-txn-submission.ts and
 core/payroll-txn-submission-transfer.ts write these tables; Individual Transaction rows are written through its own

@@ -12457,6 +12457,28 @@
         "remove": "Remove",
         "payItemCount": "{count, plural, one {# Pay Item} other {# Pay Items}}",
         "truncated": "Only the first 500 submitters are shown."
+      },
+      "notification": {
+        "submitted": {
+          "title": "Có hồ sơ nộp giao dịch mới cần xem xét"
+        },
+        "resubmitted": {
+          "title": "Hồ sơ nộp giao dịch đã được nộp lại để xem xét"
+        },
+        "returned": {
+          "title": "Hồ sơ nộp giao dịch của bạn đã bị trả lại"
+        },
+        "rejected": {
+          "title": "Hồ sơ nộp giao dịch của bạn đã bị từ chối"
+        },
+        "transferred": {
+          "title": "Hồ sơ nộp giao dịch của bạn đã được chuyển"
+        },
+        "partlyTransferred": {
+          "title": "Hồ sơ nộp giao dịch của bạn đã được chuyển một phần"
+        },
+        "body": "{reference}, tháng lương {period}. Mở để xem chi tiết.",
+        "bodyNoPeriod": "{reference}. Mở để xem chi tiết."
       }
     }
   },

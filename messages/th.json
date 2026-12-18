@@ -12457,6 +12457,28 @@
         "remove": "Remove",
         "payItemCount": "{count, plural, one {# Pay Item} other {# Pay Items}}",
         "truncated": "Only the first 500 submitters are shown."
+      },
+      "notification": {
+        "submitted": {
+          "title": "มีรายการส่งธุรกรรมใหม่รอตรวจสอบ"
+        },
+        "resubmitted": {
+          "title": "รายการส่งธุรกรรมถูกส่งใหม่เพื่อตรวจสอบ"
+        },
+        "returned": {
+          "title": "รายการส่งธุรกรรมของคุณถูกส่งกลับ"
+        },
+        "rejected": {
+          "title": "รายการส่งธุรกรรมของคุณถูกปฏิเสธ"
+        },
+        "transferred": {
+          "title": "รายการส่งธุรกรรมของคุณถูกโอนแล้ว"
+        },
+        "partlyTransferred": {
+          "title": "รายการส่งธุรกรรมของคุณถูกโอนบางส่วน"
+        },
+        "body": "{reference} เดือนเงินเดือน {period} เปิดเพื่อดูรายละเอียด",
+        "bodyNoPeriod": "{reference} เปิดเพื่อดูรายละเอียด"
       }
     }
   },

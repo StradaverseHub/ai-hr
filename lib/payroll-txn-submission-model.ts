@@ -229,3 +229,34 @@ export function safeFileName(raw: string): string {
   const clean = base.replace(/[\u0000-\u001f\u007f]/g, '').trim();
   return (clean || 'attachment').slice(0, 200);
 }
+
+/** Plan point 7 notices (core/notification-registry.ts). Each event's notice is stored as a message KEY title and a
+ * plain "reference · pay month" body; the bell translates the title in the reader's language. No amount, row count,
+ * employee or reason ever enters a notice. */
+export const SUBMISSION_NOTICE_EVENTS = {
+  'payroll.txn-submission.submitted': 'submitted',
+  'payroll.txn-submission.resubmitted': 'resubmitted',
+  'payroll.txn-submission.returned': 'returned',
+  'payroll.txn-submission.rejected': 'rejected',
+  'payroll.txn-submission.transferred': 'transferred',
+  'payroll.txn-submission.partly-transferred': 'partlyTransferred',
+} as const;
+export type SubmissionNoticeEvent = keyof typeof SUBMISSION_NOTICE_EVENTS;
+export type SubmissionNoticeKey = (typeof SUBMISSION_NOTICE_EVENTS)[SubmissionNoticeEvent];
+export const SUBMISSION_NOTICE_PREFIX = 'payroll.transactionSubmission.notification.';
+const REFERENCE_RE = /^TS-\d{4}-\d{5}$/;
+/** Title key and body for one event; null for an event that sends no notice. */
+export function submissionNoticeText(eventType: string, payload: Record<string, unknown> | null): { title: string; body: string } | null {
+  const key = (SUBMISSION_NOTICE_EVENTS as Record<string, SubmissionNoticeKey | undefined>)[eventType];
+  if (!key) return null;
+  const reference = typeof payload?.reference === 'string' && REFERENCE_RE.test(payload.reference) ? payload.reference : '';
+  const period = typeof payload?.payPeriod === 'string' && PAY_PERIOD_RE.test(payload.payPeriod) ? payload.payPeriod : '';
+  return { title: `${SUBMISSION_NOTICE_PREFIX}${key}.title`, body: [reference, period].filter(Boolean).join(' · ') };
+}
+/** The bell's inverse: only an exact known title key with a well-formed body is translated. */
+export function parseSubmissionNotice(kind: string, title: string, body: string): { key: SubmissionNoticeKey; reference: string; period: string } | null {
+  const key = (SUBMISSION_NOTICE_EVENTS as Record<string, SubmissionNoticeKey | undefined>)[kind];
+  if (!key || title !== `${SUBMISSION_NOTICE_PREFIX}${key}.title`) return null;
+  const m = /^(TS-\d{4}-\d{5})(?: · (\d{4}-(?:0[1-9]|1[0-2])))?$/.exec(body);
+  return m ? { key, reference: m[1], period: m[2] ?? '' } : null;
+}

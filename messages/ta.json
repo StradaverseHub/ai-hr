@@ -12457,6 +12457,28 @@
         "remove": "Remove",
         "payItemCount": "{count, plural, one {# Pay Item} other {# Pay Items}}",
         "truncated": "Only the first 500 submitters are shown."
+      },
+      "notification": {
+        "submitted": {
+          "title": "மதிப்பாய்வுக்கு புதிய பரிவர்த்தனை சமர்ப்பிப்பு"
+        },
+        "resubmitted": {
+          "title": "பரிவர்த்தனை சமர்ப்பிப்பு மதிப்பாய்வுக்கு மீண்டும் சமர்ப்பிக்கப்பட்டது"
+        },
+        "returned": {
+          "title": "உங்கள் பரிவர்த்தனை சமர்ப்பிப்பு திருப்பி அனுப்பப்பட்டது"
+        },
+        "rejected": {
+          "title": "உங்கள் பரிவர்த்தனை சமர்ப்பிப்பு நிராகரிக்கப்பட்டது"
+        },
+        "transferred": {
+          "title": "உங்கள் பரிவர்த்தனை சமர்ப்பிப்பு மாற்றப்பட்டது"
+        },
+        "partlyTransferred": {
+          "title": "உங்கள் பரிவர்த்தனை சமர்ப்பிப்பு பகுதியாக மாற்றப்பட்டது"
+        },
+        "body": "{reference}, சம்பள மாதம் {period}. விவரங்களைப் பார்க்க திறக்கவும்.",
+        "bodyNoPeriod": "{reference}. விவரங்களைப் பார்க்க திறக்கவும்."
       }
     }
   },

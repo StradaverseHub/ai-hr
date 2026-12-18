@@ -2242,6 +2242,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_txn_review_company_ids()',app:true},
    {fn:'app.payroll_txn_submitter_employees(uuid,text,text,text[],uuid[],integer)',app:true},
    {fn:'app.payroll_txn_submission_next_seq(integer)',app:true},
+   // 10180: the notice recipients of one submission event (reviewers of its company, or its submitter).
+   {fn:'app.payroll_txn_submission_notice_recipients(uuid)',app:true},
    {fn:'app.payroll_txn_submission_guard()',app:false},
    {fn:'app.payroll_txn_submission_line_guard()',app:false},
    {fn:'app.payroll_txn_submission_attachment_guard()',app:false},
@@ -2337,6 +2339,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_txn_submit_company_ids()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_review_company_ids()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_submitter_employees(uuid,text,text,text[],uuid[],integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_submission_notice_recipients(uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_submission_next_seq(integer)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_tax_basis_source_digest(uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.v9_document_shared_routing_row(jsonb,jsonb)","owner":"OWNER","definer":false,"volatility":"i","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},

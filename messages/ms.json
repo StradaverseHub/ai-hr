@@ -12457,6 +12457,28 @@
         "remove": "Remove",
         "payItemCount": "{count, plural, one {# Pay Item} other {# Pay Items}}",
         "truncated": "Only the first 500 submitters are shown."
+      },
+      "notification": {
+        "submitted": {
+          "title": "Penyerahan transaksi baharu untuk disemak"
+        },
+        "resubmitted": {
+          "title": "Penyerahan transaksi diserahkan semula untuk disemak"
+        },
+        "returned": {
+          "title": "Penyerahan transaksi anda telah dikembalikan"
+        },
+        "rejected": {
+          "title": "Penyerahan transaksi anda telah ditolak"
+        },
+        "transferred": {
+          "title": "Penyerahan transaksi anda telah dipindahkan"
+        },
+        "partlyTransferred": {
+          "title": "Penyerahan transaksi anda telah dipindahkan sebahagiannya"
+        },
+        "body": "{reference}, bulan gaji {period}. Buka untuk melihat butiran.",
+        "bodyNoPeriod": "{reference}. Buka untuk melihat butiran."
       }
     }
   },

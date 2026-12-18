@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { rewardDue, rewardDueDay, REWARD_DUE_TONE_CLASS } from '@/packs/rewards/index';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import {parseBulkJobNoticeKey} from '@/lib/bulk-job';
+import {parseSubmissionNotice} from '@/lib/payroll-txn-submission-model';
 import { useIsMonolith } from '@/components/ui-theme-context';
 import {useShellApprovalFacts} from '@/components/shell-approval-facts';
 import { Bell, Search } from 'lucide-react';
@@ -136,6 +137,12 @@ export function NotificationCenter({
     return title&&body&&title.part==='title'&&body.part==='body'&&title.group===body.group&&title.outcome===body.outcome
       ?{title:tBulk(`${title.group}.${title.outcome}.title`),body:tBulk(`${body.group}.${body.outcome}.body`)}:null;
   },[tBulk]);
+  // 6e7d2d2f plan point 7: Transaction Submission notices store a title KEY and a "reference · pay month" body.
+  const tSubmission=useTranslations('payroll.transactionSubmission.notification');
+  const submissionText=useCallback((item:NotificationRow)=>{
+    const parsed=typeof item.kind==='string'?parseSubmissionNotice(item.kind,item.title,item.body):null;
+    return parsed?{title:tSubmission(`${parsed.key}.title`),body:parsed.period?tSubmission('body',{reference:parsed.reference,period:parsed.period}):tSubmission('bodyNoPeriod',{reference:parsed.reference})}:null;
+  },[tSubmission]);
   const tReviewPlans=useTranslations('rewardsReviewPlans');
   const tRewardsConfig=useTranslations('rewardsConfig.actions');
   // Review Plans recipes store fixed message keys. Translate only the exact kind/key contract; company/year
@@ -149,10 +156,10 @@ export function NotificationCenter({
     if(cancelled)return{title:tRewardsConfig('cancelNotificationTitle',{company:cancelled[1],year:cancelled[2],by:tRewardsConfig(`cancelledByRole.${cancelled[3] as 'gr'|'ctro'|'hr_admin'}`)}),body:tRewardsConfig('cancelNotificationBody')};
     return null;
   },[tReviewPlans,tRewardsConfig]);
-  const notificationText=useCallback((item:NotificationRow)=>reminderText(item)??bulkJobText(item)??reviewPlanText(item)??(item.kind==='employee-home.greeting'
+  const notificationText=useCallback((item:NotificationRow)=>reminderText(item)??bulkJobText(item)??submissionText(item)??reviewPlanText(item)??(item.kind==='employee-home.greeting'
     &&item.title==='employeeHome.greetingNotification.title'&&item.body==='employeeHome.greetingNotification.body'
     ?{title:tGreeting('title'),body:tGreeting('body')}:typeof item.kind==='string'&&item.body==='letters.notifications.body'&&item.title==='letters.notifications.'+item.kind.slice(7)&&['letter.approval','letter.approvalReminder','letter.escalation','letter.issued','letter.acknowledgementReminder','letter.returned','letter.rejected','letter.approved','letter.acknowledged','letter.signed','letter.created'].includes(item.kind)
-    ?{title:tLetter(item.kind.slice(7)),body:tLetter('body')}:{title:item.title,body:item.body}),[tGreeting,tLetter,reminderText,bulkJobText,reviewPlanText]);
+    ?{title:tLetter(item.kind.slice(7)),body:tLetter('body')}:{title:item.title,body:item.body}),[tGreeting,tLetter,reminderText,bulkJobText,submissionText,reviewPlanText]);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<TabKey>('notifications');

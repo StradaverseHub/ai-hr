@@ -1,7 +1,7 @@
 -- 10180 — Payroll > Transaction Submission, stage 1 (board 6e7d2d2f): controlled submission and review of payroll
 -- transactions by non-HR users, transferred by HR reviewers into Individual Transaction.
 --
--- ADDITIVE ONLY. Eight new tables, five new functions, two triggers and one bulk-job kind. No existing table, column,
+-- ADDITIVE ONLY. Eight new tables, six new functions, two triggers and one bulk-job kind. No existing table, column,
 -- constraint, policy, function or grant changes; nothing existing is read differently. Payroll calculation is untouched:
 -- a transfer writes each confirmed row through the existing Individual Transaction writer (core/payroll-individual-txn.ts
 -- createIndividualTxnsBulkTx) as source 'submission' with the line id as source_ref, so the existing unique index
@@ -519,3 +519,36 @@ CREATE POLICY payroll_txn_submission_action_insert ON public.payroll_txn_submiss
 -- on concurrent jobs beyond one active transfer per submission (refused by the service before admission).
 INSERT INTO public.bulk_job_kind(kind,scope_kind,exclusive,input_shape,input_max_bytes,finalize_owner)
 VALUES ('payroll_txn_submission_transfer',NULL,'none','{"submissionId":"string"}'::jsonb,1024,false);
+--> statement-breakpoint
+
+-- Notices (plan point 7). The in-app notification projection (core/notifications.ts, port payrollSubmissionNotice) asks
+-- this definer who an event's notice goes to, as app.bulk_job_notice_recipients does for the bulk-job notice. One
+-- statement per event, no per-recipient loop: Submitted and Resubmitted go to the company's reviewers (never the
+-- submitter themself); Returned and Rejected go to the submitter; Transferred and Partly transferred go to the submitter
+-- only when the transfer changed the status (payload notify = true), so a transfer retry that moves nothing new is silent.
+-- Each recipient is the login's current employment; a blocked login gets nothing. Reads only the event's own submission.
+CREATE FUNCTION app.payroll_txn_submission_notice_recipients(p_event uuid) RETURNS SETOF uuid
+ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+ SELECT DISTINCT target.id FROM public.domain_event ev
+ JOIN public.payroll_txn_submission x ON x.id = ev.aggregate_id AND x.tenant_id = ev.tenant_id
+ CROSS JOIN LATERAL (
+  SELECT r.app_user_id AS user_id FROM public.payroll_txn_submission_reviewer r
+   WHERE ev.event_type IN ('payroll.txn-submission.submitted', 'payroll.txn-submission.resubmitted')
+    AND r.tenant_id = x.tenant_id AND r.company_id = x.company_id AND r.app_user_id <> x.submitted_by
+  UNION ALL
+  SELECT x.submitted_by WHERE ev.event_type IN ('payroll.txn-submission.returned', 'payroll.txn-submission.rejected')
+  UNION ALL
+  SELECT x.submitted_by WHERE ev.event_type IN ('payroll.txn-submission.transferred', 'payroll.txn-submission.partly-transferred')
+   AND (ev.payload ->> 'notify') = 'true'
+ ) who
+ JOIN public.app_user u ON u.id = who.user_id AND u.tenant_id = x.tenant_id AND u.person_id IS NOT NULL
+ CROSS JOIN LATERAL (SELECT e.id FROM public.employment e WHERE e.person_id = u.person_id AND e.tenant_id = u.tenant_id
+   AND e.voided_at IS NULL AND e.import_pending_attempt_id IS NULL
+  ORDER BY (e.terminated_on IS NULL) DESC, e.hired_on DESC, e.id LIMIT 1) target
+ WHERE ev.id = p_event AND ev.tenant_id = app.current_tenant_id() AND ev.aggregate_type = 'payroll-txn-submission'
+  AND NOT app.login_blocked(u.id);
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.payroll_txn_submission_notice_recipients(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.payroll_txn_submission_notice_recipients(uuid) TO ai_hr_app;

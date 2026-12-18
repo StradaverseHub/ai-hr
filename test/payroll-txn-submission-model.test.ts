@@ -72,3 +72,17 @@ describe('6e7d2d2f: template and attachments', () => {
     expect(safeFileName('C:\\Users\\x\\claim\u0000.pdf')).toBe('claim.pdf');
   });
 });
+
+describe('6e7d2d2f notices (plan point 7)', () => {
+  it('stores a title key and a reference · pay month body, and the bell parses only that exact shape', async () => {
+    const { submissionNoticeText, parseSubmissionNotice, SUBMISSION_NOTICE_EVENTS } = await import('../lib/payroll-txn-submission-model');
+    expect(Object.keys(SUBMISSION_NOTICE_EVENTS)).toHaveLength(6);
+    const text = submissionNoticeText('payroll.txn-submission.partly-transferred', { reference: 'TS-2026-00007', payPeriod: '2026-11', counts: { rows: 2 }, amount: '99.00' });
+    expect(text).toEqual({ title: 'payroll.transactionSubmission.notification.partlyTransferred.title', body: 'TS-2026-00007 · 2026-11' });
+    expect(submissionNoticeText('payroll.txn-submission.withdrawn', { reference: 'TS-2026-00007' })).toBeNull();
+    expect(submissionNoticeText('payroll.txn-submission.submitted', { reference: '<b>x</b>', payPeriod: 'bad' })).toEqual({ title: 'payroll.transactionSubmission.notification.submitted.title', body: '' });
+    expect(parseSubmissionNotice('payroll.txn-submission.partly-transferred', text!.title, text!.body)).toEqual({ key: 'partlyTransferred', reference: 'TS-2026-00007', period: '2026-11' });
+    expect(parseSubmissionNotice('payroll.txn-submission.submitted', text!.title, text!.body)).toBeNull();
+    expect(parseSubmissionNotice('payroll.txn-submission.partly-transferred', text!.title, 'TS-2026-00007 · 2026-11 · 99.00')).toBeNull();
+  });
+});

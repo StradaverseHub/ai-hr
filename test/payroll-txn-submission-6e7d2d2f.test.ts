@@ -16,7 +16,10 @@
  *    twice); a refused row leaves the submission Partly transferred with its reason, and transferring again finishes;
  *  - import: valid rows are added, the others come back with their spreadsheet row and reasons;
  *  - attachments: the declared type must match the file's first bytes;
- *  - events and history carry counts, never an amount. */
+ *  - events and history carry counts, never an amount;
+ *  - notices (plan point 7): the company's reviewers hear of a submission and a resubmission, the submitter of the
+ *    outcome, each exactly once; reviewers of another company and other logins hear nothing; a transfer retry that
+ *    moves nothing new is silent; no notice carries an amount. */
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -26,6 +29,7 @@ import { BULK_JOB_HANDLERS } from '../core/bulk-job-handlers';
 import { bulkJobLaneOf } from '../core/bulk-job-lanes';
 import { runBulkJobTick } from '../core/bulk-job-worker';
 import { BULK_JOB_NOTICES } from '../lib/bulk-job';
+import { dispatchNotifications } from '../core/notifications';
 import {
   SubmissionError, addSubmissionAttachment, addSubmissionLine, addSubmissionReviewer, createSubmission, decideSubmission, getSubmission,
   grantablePayItems, hasSubmissionAccess, importSubmissionLines, payrollTxnSubmissionTransferJobHandler, removeSubmissionLines, saveSubmitterGrant,
@@ -301,5 +305,84 @@ describe('6e7d2d2f: tenant isolation', () => {
     const otherAdmin = { ...(await entitledCtx(otherBase)), grants: [{ role: 'hr_admin', companyId: null }] } as SessionContext;
     expect(await getSubmission(otherAdmin, id)).toBeNull();
     expect(await codeOf(decideSubmission(otherAdmin, { id, expectedVersion: await versionOf(id), decision: 'start' }))).not.toBe('ok');
+  });
+});
+
+describe('6e7d2d2f: notices (plan point 7)', () => {
+  type Notice = { kind: string; title: string; body: string; link_path: string; recipient_employment_id: string };
+  const notices = () => owner.client<Notice[]>`select kind, title, body, link_path, recipient_employment_id from notification
+    where tenant_id = ${base.tenantId}::uuid and kind like 'payroll.txn-submission.%' order by created_at, kind, recipient_employment_id`;
+  const dispatch = async () => { const ctx = await entitledCtx(base); await dispatchNotifications(ctx, {}); await dispatchNotifications(ctx, {}); };
+  const sent = async (kind: string) => (await notices()).filter((n) => n.kind === kind).map((n) => n.recipient_employment_id).sort();
+
+  it('tells the company reviewers of a submission and the submitter of each outcome, exactly once each', async () => {
+    await setModule(base.tenantId, 'notifications', 'active');
+    // A reviewer of another company in the same tenant, and another submitter of this company.
+    const [other] = await owner.db.insert(schema.company).values({ tenantId: base.tenantId, legalName: 'Fictional Other Sdn Bhd' }).returning({ id: schema.company.id });
+    const otherReviewer = await login('Fictional Other Company Reviewer', 'employee', base, other.id);
+    await owner.db.insert(schema.payrollTxnSubmissionReviewer).values({ tenantId: base.tenantId, appUserId: otherReviewer.userId, companyId: other.id });
+    const otherSubmitter = await login('Fictional Other Clerk');
+    await saveSubmitterGrant(admin, { companyId: base.companyId, appUserId: otherSubmitter.userId, active: true, componentIds: [allowanceId] });
+    const reviewers = [reviewer.employmentId, plainReviewer.employmentId].sort();
+    const stays = await employee('Fictional Worker Fadzil');
+    const leaves = await employee('Fictional Worker Gopal');
+
+    const { id, reference } = await createSubmission(submitter, { companyId: base.companyId, payPeriod: PERIOD, today: TODAY });
+    await addSubmissionLine(submitter, { id, expectedVersion: await versionOf(id), line: line(stays.id, allowanceId, '41.00') });
+    await addSubmissionLine(submitter, { id, expectedVersion: await versionOf(id), line: line(leaves.id, allowanceId, '62.00', { txnDate: `${PERIOD}-25` }) });
+    await dispatch();
+    expect(await notices()).toEqual([]);
+    await submitSubmission(submitter, { id, expectedVersion: await versionOf(id) });
+    await dispatch();
+    expect(await sent('payroll.txn-submission.submitted')).toEqual(reviewers);
+    const [first] = await notices();
+    expect(first).toMatchObject({ title: 'payroll.transactionSubmission.notification.submitted.title', body: `${reference} · ${PERIOD}`,
+      link_path: `/payroll/transaction-submission/${id}` });
+
+    await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'start' });
+    await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'return', reason: 'Fictional reason' });
+    await submitSubmission(submitter, { id, expectedVersion: await versionOf(id) });
+    await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'start' });
+    await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'confirm' });
+    await dispatch();
+    expect(await sent('payroll.txn-submission.returned')).toEqual([submitter.employmentId]);
+    expect(await sent('payroll.txn-submission.resubmitted')).toEqual(reviewers);
+
+    // Partly transferred, then a retry that moves nothing new (silent), then the finishing transfer.
+    await owner.db.update(schema.employment).set({ terminatedOn: `${PERIOD}-15` }).where(eq(schema.employment.id, leaves.id));
+    const job1 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
+    await runJob(job1.jobId);
+    expect(await statusOf(id)).toBe('partly_transferred');
+    const job2 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
+    await runJob(job2.jobId);
+    expect(await statusOf(id)).toBe('partly_transferred');
+    await dispatch();
+    expect(await sent('payroll.txn-submission.partly-transferred')).toEqual([submitter.employmentId]);
+    await owner.db.update(schema.employment).set({ terminatedOn: null }).where(eq(schema.employment.id, leaves.id));
+    const job3 = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) });
+    await runJob(job3.jobId);
+    expect(await statusOf(id)).toBe('transferred');
+    await dispatch();
+    expect(await sent('payroll.txn-submission.transferred')).toEqual([submitter.employmentId]);
+
+    // A rejected submission: the submitter hears once.
+    const second = await createSubmission(submitter, { companyId: base.companyId, payPeriod: PERIOD, today: TODAY });
+    await addSubmissionLine(submitter, { id: second.id, expectedVersion: await versionOf(second.id), line: line(stays.id, allowanceId, '5.00', { txnDate: `${PERIOD}-05` }) });
+    await submitSubmission(submitter, { id: second.id, expectedVersion: await versionOf(second.id) });
+    await decideSubmission(reviewer, { id: second.id, expectedVersion: await versionOf(second.id), decision: 'start' });
+    await decideSubmission(reviewer, { id: second.id, expectedVersion: await versionOf(second.id), decision: 'reject', reason: 'Fictional duplicate' });
+    await dispatch();
+    expect(await sent('payroll.txn-submission.rejected')).toEqual([submitter.employmentId]);
+
+    const all = await notices();
+    // Each submit reaches both reviewers (the first submission and the rejected one), the resubmit too; the four
+    // outcomes (returned, partly transferred, transferred, rejected) reach the submitter once each.
+    expect(await sent('payroll.txn-submission.submitted')).toEqual([...reviewers, ...reviewers].sort());
+    expect(all).toHaveLength(4 + 2 + 4);
+    const recipients = new Set(all.map((n) => n.recipient_employment_id));
+    expect(recipients.has(otherReviewer.employmentId)).toBe(false);
+    expect(recipients.has(otherSubmitter.employmentId)).toBe(false);
+    expect(recipients.has(outsider.employmentId)).toBe(false);
+    expect(JSON.stringify(all)).not.toMatch(/41\.00|62\.00|5\.00|amount|Fictional reason|Fictional duplicate|Fadzil|Gopal/i);
   });
 });

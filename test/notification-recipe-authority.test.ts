@@ -13,12 +13,12 @@ const readers:NotificationRecipientReaders<Probe>={
  assessmentReviewTask:(state,_event,phase)=>{state.calls.push({port:'assessmentReviewTask',selector:phase});return Promise.resolve([resolved]);},
  assessmentKpiApproval:port('assessmentKpiApproval'),legacyReviewStarted:port('legacyReviewStarted'),legacyReviewEvaluated:port('legacyReviewEvaluated'),legacyReviewDecidedLetter:port('legacyReviewDecidedLetter'),legacyReviewReminder:port('legacyReviewReminder'),
  delegationStarted:port('delegationStarted'),delegationEnded:port('delegationEnded'),leaveEscalation:port('leaveEscalation'),attendanceEscalation:port('attendanceEscalation'),automaticReviewChase:port('automaticReviewChase'),
- missingClockFollowup:port('missingClockFollowup'),passportFollowup:port('passportFollowup'),lifecycleFollowup:port('lifecycleFollowup'),employeeLoopDigest:port('employeeLoopDigest'),noticePublished:port('noticePublished'),payrollClosed:port('payrollClosed'),bulkJobInitiator:port('bulkJobInitiator'),
+ missingClockFollowup:port('missingClockFollowup'),passportFollowup:port('passportFollowup'),lifecycleFollowup:port('lifecycleFollowup'),employeeLoopDigest:port('employeeLoopDigest'),noticePublished:port('noticePublished'),payrollClosed:port('payrollClosed'),bulkJobInitiator:port('bulkJobInitiator'),payrollSubmissionNotice:port('payrollSubmissionNotice'),
  approvalChase:source=>state=>{state.calls.push({port:'approvalChase',selector:source});return Promise.resolve([resolved]);},
 };
 const registry=createNotificationRegistry(readers),recipes=Object.entries(registry).flatMap(([eventType,value])=>(Array.isArray(value)?value:[value]).map(spec=>({eventType,spec})));
 const eligible=(spec:NotificationSpec<Probe>):NotificationPayload=>spec.recipientGuard?{[spec.recipientGuard.field]:spec.recipientGuard.not?false:true}:{};
-const unsupported=new Set(['attendanceEscalation','bulkJobInitiator','rewardPlanCompanyAdded','rewardPlanRebound','rewardReviewCancelled','rewardConfigChanged','rewardLimitsReapplied','rewardBranchInputsChanged','rewardOffcycleOpened','rewardDataUpdated','rewardDataFinal','rewardDataSyncFailed','rewardPreparationReleased','rewardPreparationChanged','rewardPreparationInvalidated','probation','leaveSubmitted','leaveCancellationSubmitted','overtimeSubmitted','readinessNudge','peerFeedback','assessmentReviewTask','assessmentKpiApproval','legacyReviewStarted','legacyReviewEvaluated','legacyReviewDecidedLetter','legacyReviewReminder','leaveEscalation','automaticReviewChase','missingClockFollowup','passportFollowup','lifecycleFollowup','employeeLoopDigest','approvalChase','rewardEligibilityChanged']);
+const unsupported=new Set(['attendanceEscalation','bulkJobInitiator','payrollSubmissionNotice','rewardPlanCompanyAdded','rewardPlanRebound','rewardReviewCancelled','rewardConfigChanged','rewardLimitsReapplied','rewardBranchInputsChanged','rewardOffcycleOpened','rewardDataUpdated','rewardDataFinal','rewardDataSyncFailed','rewardPreparationReleased','rewardPreparationChanged','rewardPreparationInvalidated','probation','leaveSubmitted','leaveCancellationSubmitted','overtimeSubmitted','readinessNudge','peerFeedback','assessmentReviewTask','assessmentKpiApproval','legacyReviewStarted','legacyReviewEvaluated','legacyReviewDecidedLetter','legacyReviewReminder','leaveEscalation','automaticReviewChase','missingClockFollowup','passportFollowup','lifecycleFollowup','employeeLoopDigest','approvalChase','rewardEligibilityChanged']);
 
 // Reviewed domain identities, independent of the registry's runtime count/factory expansion.
 const expectedRecipeKeys=[
@@ -69,6 +69,13 @@ const expectedRecipeKeys=[
  'onehr.scorecard-approved|performance.update',
  'onehr.scorecard-returned|performance.update',
  'payroll-batch.closed|payslip.ready',
+ // 6e7d2d2f plan point 7: Transaction Submission notices (reviewers on submit/resubmit, the submitter on the outcome).
+ 'payroll.txn-submission.partly-transferred|payroll.txn-submission.partly-transferred',
+ 'payroll.txn-submission.rejected|payroll.txn-submission.rejected',
+ 'payroll.txn-submission.resubmitted|payroll.txn-submission.resubmitted',
+ 'payroll.txn-submission.returned|payroll.txn-submission.returned',
+ 'payroll.txn-submission.submitted|payroll.txn-submission.submitted',
+ 'payroll.txn-submission.transferred|payroll.txn-submission.transferred',
  'peer-feedback-request.created|performance.feedback-request',
  'performance-review.closed|performance.closed',
  'probation.notification-due|probation.notification',

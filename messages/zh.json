@@ -12457,6 +12457,28 @@
         "remove": "Remove",
         "payItemCount": "{count, plural, one {# Pay Item} other {# Pay Items}}",
         "truncated": "Only the first 500 submitters are shown."
+      },
+      "notification": {
+        "submitted": {
+          "title": "有新的交易提交待审核"
+        },
+        "resubmitted": {
+          "title": "交易提交已重新提交待审核"
+        },
+        "returned": {
+          "title": "您的交易提交已被退回"
+        },
+        "rejected": {
+          "title": "您的交易提交已被拒绝"
+        },
+        "transferred": {
+          "title": "您的交易提交已转入"
+        },
+        "partlyTransferred": {
+          "title": "您的交易提交已部分转入"
+        },
+        "body": "{reference}，薪资月份 {period}。打开查看详情。",
+        "bodyNoPeriod": "{reference}。打开查看详情。"
       }
     }
   },
