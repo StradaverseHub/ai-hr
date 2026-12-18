@@ -671,7 +671,9 @@
     "payrollExclusion": "การยกเว้นจากเงินเดือน",
     "searchErrorId": "ค้นหารหัสข้อผิดพลาด",
     "organisationNames": "ชื่อองค์กร",
-    "leaveManagement": "การจัดการการลา"
+    "leaveManagement": "การจัดการการลา",
+    "leaveRequestOnBehalf": "ยื่นคำขอแทน",
+    "leaveApproveOnBehalf": "อนุมัติแทน"
   },
   "dashboard": {
     "viewAll": "ดูทั้งหมด"
@@ -4821,7 +4823,11 @@
       "cancelledByAt": "ยกเลิกโดย {name} · {date}",
       "cancelledAt": "ยกเลิกแล้ว {date}",
       "cancelledAutomaticallyAt": "การยกเลิกได้รับอนุมัติโดยอัตโนมัติ · {date}",
-      "cancellationRequestedAt": "ขอยกเลิกเมื่อ {date}"
+      "cancellationRequestedAt": "ขอยกเลิกเมื่อ {date}",
+      "progressSubmittedOnBehalf": "ยื่นแทนโดย {name}",
+      "actingOnBehalf": "{name} แทน {approver} (อนุมัติแทน)",
+      "actingAdministrator": "{name} (HR แทน {approver})",
+      "actingDelegate": "{name} (ผู้ทำหน้าที่แทน {approver})"
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -14045,7 +14051,9 @@
         "batchInvitation": "เฉพาะผู้ดูแลระบบระดับกลุ่มเท่านั้น",
         "duplicateLogins": "เฉพาะผู้ดูแลระบบระดับกลุ่มเท่านั้น การรวมจะรวมเฉพาะบัญชีเข้าสู่ระบบ โปรไฟล์บุคลากรและข้อมูล HR จะไม่เปลี่ยนแปลง",
         "loginActivation": "เฉพาะผู้ดูแลระบบระดับกลุ่ม สำหรับบุคคลที่ยังไม่มีบัญชีเข้าสู่ระบบ",
-        "organisationNames": "ผู้ดูแลระบบดูชื่อเหล่านี้ได้ เฉพาะผู้ดูแลระบบทั้งกลุ่มเท่านั้นที่เปลี่ยนได้ เพราะชื่อจะแสดงบนหน้าจอของทุก[[legalEntity.oneLower]]"
+        "organisationNames": "ผู้ดูแลระบบดูชื่อเหล่านี้ได้ เฉพาะผู้ดูแลระบบทั้งกลุ่มเท่านั้นที่เปลี่ยนได้ เพราะชื่อจะแสดงบนหน้าจอของทุก[[legalEntity.oneLower]]",
+        "leaveRequestOnBehalf": "แสดงเฉพาะพนักงานที่ยังทำงานอยู่ของ[[legalEntity.otherLower]]ที่คุณมีสิทธิ์ leave.apply_on_behalf (ค่าเริ่มต้นคือ HR Admin และ Super Admin) คำขอเป็นไปตามกฎการลา ยอดคงเหลือ และสายการอนุมัติของพนักงานเอง",
+        "leaveApproveOnBehalf": "แสดงเฉพาะผู้อนุมัติใน[[legalEntity.otherLower]]ที่คุณมีสิทธิ์ leave.approve_on_behalf (ค่าเริ่มต้นคือ HR Admin และ Super Admin) ทุกการตัดสินใจต้องมีหมายเหตุ และบันทึกว่าทำแทนผู้อนุมัติ"
       },
       "scopedTo": "จำกัดขอบเขตที่ {company} และ[[legalEntity.otherLower]]ย่อย",
       "screen": {
@@ -17936,6 +17944,11 @@
       "extended": "ขยายเวลา",
       "terminated": "สิ้นสุดการจ้าง",
       "escalated": "ยกระดับแล้ว"
+    },
+    "acting": {
+      "delegate": "ผู้ทำหน้าที่แทน {name}",
+      "administrator": "HR แทน {name}",
+      "on_behalf": "{name} (อนุมัติแทน)"
     }
   },
   "payrollConfig": {
@@ -54267,6 +54280,58 @@
       "forbidden": "เฉพาะผู้ดูแลระบบทั้งกลุ่มเท่านั้นที่เปลี่ยนชื่อเหล่านี้ได้",
       "readOnly": "ยังเปลี่ยนชื่อเหล่านี้ไม่ได้",
       "unavailable": "บันทึกชื่อไม่สำเร็จ โปรดลองอีกครั้ง"
+    }
+  },
+  "leaveOnBehalf": {
+    "requestTitle": "ยื่นคำขอแทน",
+    "requestHelp": "เลือกพนักงาน แล้วยื่นขอลาแทนพนักงาน คำขอเป็นไปตามกฎการลา ยอดคงเหลือ และสายการอนุมัติของพนักงานเอง และจะไม่ถูกอนุมัติอัตโนมัติ",
+    "approveTitle": "อนุมัติแทน",
+    "approveHelp": "เลือกผู้อนุมัติที่ไม่สามารถดำเนินการได้ แล้วอนุมัติหรือปฏิเสธคำขอลาที่รอผู้อนุมัตินั้นในระดับปัจจุบัน",
+    "noPermission": "บทบาทของคุณไม่มีสิทธิ์นี้ โปรดติดต่อผู้ดูแลระบบหากต้องการ",
+    "requestSameRules": "ใช้การตรวจสอบ ยอดคงเหลือ และสายการอนุมัติเดียวกับที่พนักงานยื่นเอง คำขอจะบันทึกคุณเป็นผู้ยื่น",
+    "noLeaveTypes": "พนักงานคนนี้ไม่มีประเภทการลาที่สามารถยื่นได้",
+    "searchEmployee": "ค้นหาพนักงานตามรหัสพนักงานหรือชื่อ",
+    "searchApprover": "ค้นหาผู้อนุมัติตามรหัสพนักงานหรือชื่อ",
+    "searchPlaceholder": "เช่น EMP-0123 หรือชื่อ",
+    "search": "ค้นหา",
+    "resultsEmployees": "พนักงานที่คุณยื่นแทนได้",
+    "resultsApprovers": "ผู้อนุมัติที่คุณทำแทนได้",
+    "choose": "เลือก",
+    "noResults": "ไม่มีผู้ที่คุณทำแทนได้ตรงกับการค้นหานี้",
+    "pages": "หน้า",
+    "first": "หน้าแรก",
+    "next": "ถัดไป",
+    "banner": "กำลังยื่นแทน {name}",
+    "approverBanner": "กำลังทำแทนผู้อนุมัติ {name}",
+    "changeEmployee": "เปลี่ยนพนักงาน",
+    "changeApprover": "เปลี่ยนผู้อนุมัติ",
+    "pendingTitle": "คำขอที่รอ {name}",
+    "pendingEmpty": "ไม่มีรายการที่รอผู้อนุมัตินี้ซึ่งคุณตัดสินใจได้",
+    "approveAudit": "ตัดสินใจเฉพาะระดับปัจจุบันเท่านั้น ประวัติจะบันทึกคุณเป็นผู้ดำเนินการแทนผู้อนุมัตินี้ พร้อมหมายเหตุของคุณ",
+    "reason": "เหตุผล",
+    "submittedOnBehalfBy": "ยื่นแทนโดย {name}",
+    "noteLabel": "หมายเหตุ (จำเป็น)",
+    "notePlaceholder": "เหตุผลที่คุณตัดสินใจแทนผู้อนุมัติ",
+    "rejectReasonLabel": "เหตุผลที่ปฏิเสธ (จำเป็นเมื่อปฏิเสธ)",
+    "rejectReasonPlaceholder": "แสดงให้พนักงานเห็น",
+    "approveOnBehalf": "อนุมัติแทน",
+    "rejectOnBehalf": "ปฏิเสธแทน",
+    "submittedToast": "ยื่นคำขอลาแทน {name} แล้ว",
+    "stepRecorded": "อนุมัติระดับนี้แทนแล้ว คำขอจะไปยังผู้อนุมัติถัดไป",
+    "approvedToast": "อนุมัติการลาแทนผู้อนุมัติแล้ว",
+    "rejectedToast": "ปฏิเสธการลาแทนผู้อนุมัติแล้ว",
+    "errors": {
+      "notAllowed": "คุณไม่มีสิทธิ์ทำแทนพนักงานคนนี้",
+      "notFound": "ไม่พบคำขอนี้",
+      "invalid": "โปรดตรวจสอบรายละเอียดแล้วลองอีกครั้ง",
+      "self": "คุณไม่สามารถตัดสินใจคำขอลาของตนเองได้",
+      "isApprover": "คุณเป็นผู้อนุมัติคำขอนี้ โปรดตัดสินใจจากหน้าการอนุมัติ",
+      "notApprover": "ผู้ที่เลือกไม่ใช่ผู้อนุมัติระดับปัจจุบันของคำขอนี้",
+      "notPending": "คำขอนี้ไม่ได้รอการตัดสินใจแล้ว",
+      "submitter": "คุณยื่นคำขอนี้แทนพนักงาน จึงไม่สามารถตัดสินใจแทนผู้อนุมัติได้อีก",
+      "noteRequired": "โปรดเพิ่มหมายเหตุว่าทำไมคุณจึงตัดสินใจแทนผู้อนุมัติ",
+      "stale": "คำขอนี้เปลี่ยนไปตั้งแต่คุณเปิด โปรดโหลดหน้าใหม่ก่อนตัดสินใจ",
+      "rejectReason": "โปรดระบุเหตุผลที่ปฏิเสธ"
     }
   }
 }

@@ -139,8 +139,11 @@ describe('Approval activity history (44a89810)', () => {
     expect(step!.deciderName).toBe('Stand');
     expect(step!.onBehalfOfName).toBe('LMgr');
     expect(step!.subjectName).toBe('LSub');
-    // (d) derived purely from reporting_line — the payload carries NO on-behalf/decidedVia marker.
-    expect(Object.keys((step!.payload ?? {}) as Record<string, unknown>).sort()).toEqual(['kind', 'nextKind', 'step']);
+    // (d) 60c7dca0 (10140): the decision now records how it was taken — a stand-in (delegate) for the step's approver —
+    // and the history reads that stored approver. Rows written before it carry no marker and keep the reporting-line
+    // derivation (the per-date case (b) and the timezone case (i) below still exercise it).
+    expect(Object.keys((step!.payload ?? {}) as Record<string, unknown>).sort()).toEqual(['actingMode', 'kind', 'nextKind', 'onBehalfOfEmploymentId', 'step']);
+    expect(step!.payload).toMatchObject({ actingMode: 'delegate', onBehalfOfEmploymentId: mgr.employmentId });
     // The HR finalization is a separate row with no on-behalf.
     expect(final).toBeTruthy();
     expect(final!.onBehalfOfName).toBeNull();

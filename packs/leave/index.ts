@@ -122,6 +122,8 @@ import {
   Settings2,
   Repeat2,
   SlidersHorizontal,
+  UserCheck,
+  UserPen,
   UserSearch,
 } from 'lucide-react';
 import { registerPack, type ModulePack, type NavLinkDescriptor, type NavNodeGroupDescriptor } from '../registry';
@@ -499,10 +501,20 @@ const LEAVE_SETTINGS_KEYS = new Set([
 ]);
 export const LEAVE_SETTINGS_DESTINATIONS = LEAVE_ADMIN_DESTINATIONS.children.filter(row => LEAVE_SETTINGS_KEYS.has(row.labelKey));
 export const LEAVE_SETTINGS_HREF = '/admin/leave-config/settings';
+/** 60c7dca0 — the two Leave › HR on-behalf rows (see LEAVE_ADMIN_NAV). */
+export const LEAVE_ON_BEHALF_ROWS = [
+  { href: '/leave/on-behalf/request', labelKey: 'leaveRequestOnBehalf', icon: UserPen, adminOnly: true },
+  { href: '/leave/on-behalf/approve', labelKey: 'leaveApproveOnBehalf', icon: UserCheck, adminOnly: true },
+] as const;
 const LEAVE_ADMIN_NAV: NavNodeGroupDescriptor = {
   ...LEAVE_ADMIN_DESTINATIONS,
   children: [
     ...LEAVE_ADMIN_DESTINATIONS.children.filter(row => !LEAVE_SETTINGS_KEYS.has(row.labelKey)),
+    // 60c7dca0 — Leave › HR: Request on Behalf and Approve on Behalf, after Employee Leave Inquiry and before Settings.
+    // Rail rows only (not Leave Config destinations: they are HR operations under /leave, with no Leave Config map
+    // group). adminOnly is the menu courtesy; each screen and action re-checks its own permission key
+    // (leave.apply_on_behalf / leave.approve_on_behalf) for the employee's or application's company.
+    ...LEAVE_ON_BEHALF_ROWS,
     { href: LEAVE_SETTINGS_HREF, labelKey: 'leaveSettings', icon: Settings2, adminOnly: true,
       ownedSubpaths: LEAVE_SETTINGS_DESTINATIONS.flatMap(row => [row.href, ...(row.ownedSubpaths ?? [])]) },
   ],

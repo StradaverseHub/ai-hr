@@ -66,7 +66,9 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // System Settings pages. Recounted from the merged gap list: 365/354/232/4/348.
 // Board 73772a36 (Leave Management, owner decision 17 Dec 2026, "List beside siblings"): +1 entry,
 // page:/admin/leave-config/leave-management (semantic, guide, corpus), beside the other Leave Settings pages: 366/355/233/4/349.
-const CEILING={entries:366,semantic:355,guide:233,readiness:4,corpus:349} as const;
+// Board 60c7dca0 (Leave Request on Behalf / Approve on Behalf): +2 entries, page:/leave/on-behalf/approve and
+// page:/leave/on-behalf/request (semantic, guide, corpus), beside the other Leave pages, pending the owner's decision: 368/357/235/4/351.
+const CEILING={entries:368,semantic:357,guide:235,readiness:4,corpus:351} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

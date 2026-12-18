@@ -15,6 +15,33 @@ core/entitlement-template.ts, scripts/archive-duplicate-replacement-leave-type.t
 column, and it validates the same rule first; every insert leaves it NULL. The rule-version trigger compares the whole
 row, so a change to the minimum moves the type's `rule_version`.
 
+# Leave Request on Behalf and Approve on Behalf (board 60c7dca0), 18 December 2026
+
+Reserve `10140_leave_on_behalf`, journal index `13540`, timestamp `1795495010140`, SQL SHA-256
+`1d9be41c7f6613529a94ae250f169c8dd37582c42697b6cc6e47946789aaf9ad`. Number granted by the release coordinator on 18
+December 2026. Built on main `d5a2b04351`, whose journal ends at `10120_payroll_tax_basis_job_log` (index `13520`).
+Competing reservation: `10110` (PR 567, index `13510`) is lower and not yet on main; it and every other lower five-digit
+migration that ships must reach an installation before this one: a lower number arriving after a higher one is applied
+would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation. Applies as the restricted owner.
+
+Eight nullable columns, two CHECK constraints, one redefined and one new function; no table, policy or grant changes,
+and no application data is written.
+- `leave_request`: `submitted_by_user_id`, `submitted_by_employment_id` (who filed it when not the employee),
+  `decided_acting_mode`, `decided_on_behalf_of_employment_id`, `decided_by_user_id` (how its final decision was taken).
+  `leave_approval_step`: `acting_mode`, `on_behalf_of_employment_id`, `decided_by_user_id`. Foreign keys to `app_user`
+  and `employment`; NULL on every existing row. Each table's CHECK admits NULL or `assigned`, `delegate`,
+  `administrator`, `on_behalf`. Writers reviewed before the CHECKs: the submission insert, the approval-step insert, the
+  decision updates (chain step, single-level, final approval and rejection, per-date), the chain rebuild on edit,
+  cancellation and withdrawal, the partial-cancellation split insert and Leave History Data Import; only the decision
+  writers write the new columns, with the four values. ADD COLUMN without a default rewrites nothing; `lock_timeout` 5 s.
+- `app.approval_history_page` (7290) keeps its signature, rows, filters and order; its two on-behalf columns report the
+  stored approver when the decision recorded a non-assigned acting mode, and keep the delegate-edge derivation for old
+  rows. `app.own_leave_request_acting(uuid[])` returns, for leave requests the caller owns (the 0472 ownership rule),
+  the submitter's name and each decision's acting mode and approver name. Both SECURITY DEFINER, STABLE, LANGUAGE sql,
+  search path `pg_catalog, public, pg_temp`, PUBLIC revoked, `ai_hr_app` executes; neither calls an access primitive.
+This entry carries no deployment authority.
+
 # Recalculate Income Tax: Preview Recalculation Log and employee search (board 8a648e1b, PR 568), 17 December 2026
 
 Reserve `10120_payroll_tax_basis_job_log`, journal index `13520`, timestamp `1795495010120`, SQL SHA-256

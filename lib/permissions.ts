@@ -353,6 +353,11 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/admin/leave-config/leave-management'],
     hasScopeNote: false,
   },
+  // 60c7dca0 — Leave › HR › Request on Behalf / Approve on Behalf. Guarded like Attendance's two (96a54ed2): a session
+  // reaches the screen, which then shows only what the caller's permission key covers (leave.apply_on_behalf /
+  // leave.approve_on_behalf, company-scoped); every action re-checks it for the employee's or application's company.
+  {screenKey:'leaveRequestOnBehalf',href:'/leave/on-behalf/request',labelKey:'nav.leaveRequestOnBehalf',guard:'scopedSession',routes:['/leave/on-behalf/request'],hasScopeNote:true},
+  {screenKey:'leaveApproveOnBehalf',href:'/leave/on-behalf/approve',labelKey:'nav.leaveApproveOnBehalf',guard:'scopedSession',routes:['/leave/on-behalf/approve'],hasScopeNote:true},
   {
     screenKey: 'attendance',
     href: '/attendance',

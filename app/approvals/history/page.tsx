@@ -218,7 +218,13 @@ export default async function ApprovalHistoryPage({
                     )}
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">
-                    {!h.isAuto && h.onBehalfOfName ? h.onBehalfOfName : '—'}
+                    {/* 60c7dca0 — a decision that recorded how it was taken says so: "(Approve on Behalf)", "HR, for …",
+                        "Stand-in for …". Older rows keep the delegate-derived name, unlabelled. */}
+                    {!h.isAuto && h.onBehalfOfName
+                      ? h.actingMode && h.actingMode !== 'assigned'
+                        ? t(`acting.${h.actingMode}`, { name: h.onBehalfOfName })
+                        : h.onBehalfOfName
+                      : '—'}
                   </td>
                 </tr>
               ))}

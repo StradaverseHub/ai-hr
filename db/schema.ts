@@ -2725,6 +2725,15 @@ export const leaveRequest = pgTable(
     /** d2736b4c (migration 8970) — the CC recipients resolved from the approval template at submission,
      *  frozen like the approval steps: [{source, employmentId, personId}]. Read by the CC email queue. */
     approvalCc: jsonb('approval_cc').notNull().default(sql`'[]'::jsonb`),
+    /** 60c7dca0 (migration 10140) — who filed the application when it is not the employee (NULL: the employee filed
+     *  it, and every row before 10140). Written once by core/leave.ts insertLeaveRequest. */
+    submittedByUserId: uuid('submitted_by_user_id').references(() => appUser.id),
+    submittedByEmploymentId: uuid('submitted_by_employment_id').references(() => employment.id),
+    /** 60c7dca0 — how the final decision of a request WITHOUT step rows was taken (assigned | delegate | administrator
+     *  | on_behalf), the assigned approver it was taken for, and the acting user. NULL before 10140. */
+    decidedActingMode: text('decided_acting_mode'),
+    decidedOnBehalfOfEmploymentId: uuid('decided_on_behalf_of_employment_id').references(() => employment.id),
+    decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
   (t) => [index('leave_request_employment_idx').on(t.employmentId)],
 );
@@ -2927,6 +2936,11 @@ export const leaveApprovalStep = pgTable(
     decidedByEmploymentId: uuid('decided_by_employment_id').references(() => employment.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
+    /** 60c7dca0 (migration 10140) — how this step was decided (assigned | delegate | administrator | on_behalf), the
+     *  assigned approver it was decided for (when the step routes to a person) and the acting user. NULL before 10140. */
+    actingMode: text('acting_mode'),
+    onBehalfOfEmploymentId: uuid('on_behalf_of_employment_id').references(() => employment.id),
+    decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
   (t) => [index('leave_approval_step_request_idx').on(t.leaveRequestId, t.stepIndex)],
 );

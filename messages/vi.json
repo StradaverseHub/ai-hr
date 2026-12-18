@@ -671,7 +671,9 @@
     "payrollExclusion": "Loại trừ khỏi bảng lương",
     "searchErrorId": "Tra cứu mã lỗi",
     "organisationNames": "Tên tổ chức",
-    "leaveManagement": "Quản lý nghỉ phép"
+    "leaveManagement": "Quản lý nghỉ phép",
+    "leaveRequestOnBehalf": "Đăng ký thay",
+    "leaveApproveOnBehalf": "Duyệt thay"
   },
   "dashboard": {
     "viewAll": "Xem tất cả"
@@ -4821,7 +4823,11 @@
       "cancelledByAt": "Được hủy bởi {name} · {date}",
       "cancelledAt": "Đã hủy {date}",
       "cancelledAutomaticallyAt": "Việc hủy được duyệt tự động · {date}",
-      "cancellationRequestedAt": "Yêu cầu hủy lúc {date}"
+      "cancellationRequestedAt": "Yêu cầu hủy lúc {date}",
+      "progressSubmittedOnBehalf": "Được {name} gửi thay",
+      "actingOnBehalf": "{name}, thay mặt {approver} (Duyệt thay)",
+      "actingAdministrator": "{name} (HR, thay {approver})",
+      "actingDelegate": "{name} (người thay thế cho {approver})"
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -14045,7 +14051,9 @@
         "batchInvitation": "Chỉ quản trị viên cấp tập đoàn.",
         "duplicateLogins": "Chỉ quản trị viên cấp tập đoàn. Gộp chỉ gộp tài khoản đăng nhập; Hồ sơ nhân sự và dữ liệu nhân sự không thay đổi.",
         "loginActivation": "Chỉ quản trị viên cấp tập đoàn, cho người chưa có tài khoản đăng nhập.",
-        "organisationNames": "Quản trị viên có thể xem các tên này. Chỉ quản trị viên toàn tập đoàn mới có thể thay đổi, vì tên hiển thị trên màn hình của mọi [[legalEntity.oneLower]]."
+        "organisationNames": "Quản trị viên có thể xem các tên này. Chỉ quản trị viên toàn tập đoàn mới có thể thay đổi, vì tên hiển thị trên màn hình của mọi [[legalEntity.oneLower]].",
+        "leaveRequestOnBehalf": "Chỉ liệt kê nhân viên đang làm việc của [[legalEntity.otherLower]] mà bạn có quyền leave.apply_on_behalf (mặc định HR Admin và Super Admin). Đơn tuân theo quy định nghỉ phép, số dư và chuỗi phê duyệt của chính nhân viên.",
+        "leaveApproveOnBehalf": "Chỉ liệt kê người duyệt trong [[legalEntity.otherLower]] mà bạn có quyền leave.approve_on_behalf (mặc định HR Admin và Super Admin). Mỗi quyết định cần ghi chú và được ghi nhận là thực hiện thay người duyệt."
       },
       "scopedTo": "Phạm vi đến {company} và các [[legalEntity.otherLower]] con của nó",
       "screen": {
@@ -17936,6 +17944,11 @@
       "extended": "Đã gia hạn",
       "terminated": "Đã chấm dứt",
       "escalated": "Đã chuyển cấp"
+    },
+    "acting": {
+      "delegate": "Người thay thế cho {name}",
+      "administrator": "HR, thay {name}",
+      "on_behalf": "{name} (Duyệt thay)"
     }
   },
   "payrollConfig": {
@@ -54267,6 +54280,58 @@
       "forbidden": "Chỉ quản trị viên hệ thống toàn tập đoàn mới có thể thay đổi các tên này.",
       "readOnly": "Chưa thể thay đổi các tên này.",
       "unavailable": "Không thể lưu tên. Hãy thử lại."
+    }
+  },
+  "leaveOnBehalf": {
+    "requestTitle": "Đăng ký thay",
+    "requestHelp": "Chọn nhân viên, sau đó đăng ký nghỉ phép cho họ. Đơn tuân theo quy định nghỉ phép, số dư và chuỗi phê duyệt của chính họ, và không bao giờ được tự động duyệt.",
+    "approveTitle": "Duyệt thay",
+    "approveHelp": "Chọn người duyệt đang vắng mặt, sau đó duyệt hoặc từ chối các đơn nghỉ phép đang chờ họ ở cấp hiện tại.",
+    "noPermission": "Vai trò của bạn không có quyền này. Hãy hỏi quản trị viên nếu bạn cần.",
+    "requestSameRules": "Áp dụng cùng các kiểm tra, số dư và chuỗi phê duyệt như khi nhân viên tự đăng ký. Đơn ghi nhận bạn là người gửi.",
+    "noLeaveTypes": "Nhân viên này không có loại nghỉ phép nào có thể đăng ký.",
+    "searchEmployee": "Tìm nhân viên theo Mã nhân viên hoặc tên",
+    "searchApprover": "Tìm người duyệt theo Mã nhân viên hoặc tên",
+    "searchPlaceholder": "vd. EMP-0123 hoặc một tên",
+    "search": "Tìm",
+    "resultsEmployees": "Nhân viên bạn có thể đăng ký thay",
+    "resultsApprovers": "Người duyệt bạn có thể làm thay",
+    "choose": "Chọn",
+    "noResults": "Không có ai bạn có thể làm thay khớp với tìm kiếm này.",
+    "pages": "Trang",
+    "first": "Trang đầu",
+    "next": "Tiếp",
+    "banner": "Đang đăng ký thay cho {name}",
+    "approverBanner": "Đang làm thay người duyệt {name}",
+    "changeEmployee": "Đổi nhân viên",
+    "changeApprover": "Đổi người duyệt",
+    "pendingTitle": "Các đơn đang chờ {name}",
+    "pendingEmpty": "Không có gì đang chờ người duyệt này mà bạn có thể quyết định.",
+    "approveAudit": "Chỉ cấp hiện tại được quyết định. Lịch sử ghi nhận bạn là người thực hiện, thay mặt người duyệt này, kèm ghi chú của bạn.",
+    "reason": "Lý do",
+    "submittedOnBehalfBy": "Được {name} gửi thay",
+    "noteLabel": "Ghi chú (bắt buộc)",
+    "notePlaceholder": "Lý do bạn quyết định thay người duyệt",
+    "rejectReasonLabel": "Lý do từ chối (bắt buộc khi từ chối)",
+    "rejectReasonPlaceholder": "Hiển thị cho nhân viên",
+    "approveOnBehalf": "Duyệt thay",
+    "rejectOnBehalf": "Từ chối thay",
+    "submittedToast": "Đã gửi đơn nghỉ phép thay cho {name}.",
+    "stepRecorded": "Đã duyệt thay cấp này. Đơn chuyển sang người duyệt tiếp theo.",
+    "approvedToast": "Đã duyệt nghỉ phép thay người duyệt.",
+    "rejectedToast": "Đã từ chối nghỉ phép thay người duyệt.",
+    "errors": {
+      "notAllowed": "Bạn không có quyền làm thay cho nhân viên này.",
+      "notFound": "Không tìm thấy đơn này.",
+      "invalid": "Hãy kiểm tra thông tin và thử lại.",
+      "self": "Bạn không thể quyết định đơn nghỉ phép của chính mình.",
+      "isApprover": "Bạn là người duyệt đơn này. Hãy quyết định trong mục Phê duyệt.",
+      "notApprover": "Người được chọn không phải là người duyệt cấp hiện tại của đơn này.",
+      "notPending": "Đơn này không còn chờ quyết định.",
+      "submitter": "Bạn đã gửi đơn này thay nhân viên, nên không thể đồng thời quyết định thay người duyệt.",
+      "noteRequired": "Thêm ghi chú về lý do bạn quyết định thay người duyệt.",
+      "stale": "Đơn này đã thay đổi kể từ khi bạn mở. Hãy tải lại trang trước khi quyết định.",
+      "rejectReason": "Hãy nêu lý do từ chối."
     }
   }
 }

@@ -2491,6 +2491,9 @@ const leaveRequestSelection = {
   // request is decided (pending rows). Kept in the SHARED projection so the flat + paginated reads agree.
   decidedByEmploymentId: leaveRequest.decidedByEmploymentId,
   decidedByName: sql<string | null>`(select p.full_name from employment de join person p on p.id = de.person_id where de.id = leave_request.decided_by_employment_id)`,
+  // 60c7dca0 (migration 10140): who filed it on the employee's behalf (Request on Behalf); NULL when the employee did.
+  // Shown to approvers beside the request ("Submitted on behalf by …"). Same correlated shape as decidedByName.
+  submittedByName: sql<string | null>`(select p.full_name from employment se join person p on p.id = se.person_id where se.id = leave_request.submitted_by_employment_id)`,
   // Employee Leave Record (feedback 953be4b0): WHEN the request reached its final decision — the
   // "Final Approval Date" column. Stamped alongside decided_by, so a row that has a decider has a date;
   // NULL while pending. In the SHARED projection so the flat and paginated reads agree.

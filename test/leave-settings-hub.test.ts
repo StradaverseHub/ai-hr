@@ -18,6 +18,7 @@ const expectedSettings = [
   // 67ecc50f — Leave Data Import left the HR group and is the LAST card, so every existing card keeps its place.
   '/admin/leave-config/data-import',
 ];
+const onBehalfRows = ['/leave/on-behalf/request', '/leave/on-behalf/approve'];
 const expectedOperations = [
   '/admin/leave-config/adjustments',
   '/admin/leave-config/leave-credit', '/leave/employee-balances',
@@ -25,7 +26,9 @@ const expectedOperations = [
 describe('Leave Settings retains every destination with exactly one menu owner', () => {
   it('moves exactly the eight approved destinations into Settings (plus 73772a36 Leave Management last), retaining operations in order', () => {
     expect(LEAVE_SETTINGS_DESTINATIONS.map(row => row.href)).toEqual(expectedSettings);
-    expect(sidebar.children.map(row => row.href)).toEqual([...expectedOperations, LEAVE_SETTINGS_HREF]);
+    // 60c7dca0 — the two Leave › HR on-behalf rows sit between the operations and Settings. They are not Leave Config
+    // destinations (HR operations under /leave), so they stay out of LEAVE_ADMIN_DESTINATIONS below.
+    expect(sidebar.children.map(row => row.href)).toEqual([...expectedOperations, ...onBehalfRows, LEAVE_SETTINGS_HREF]);
     expect([...LEAVE_SETTINGS_DESTINATIONS.map(row => row.href), ...expectedOperations].sort())
       .toEqual(LEAVE_ADMIN_DESTINATIONS.children.map(row => row.href).sort());
     for (const row of LEAVE_SETTINGS_DESTINATIONS) {

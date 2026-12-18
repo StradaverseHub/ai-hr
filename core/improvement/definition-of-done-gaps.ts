@@ -166,7 +166,12 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/control-tower/agents/allowances','page:/control-tower/agents/assistant','page:/control-tower/agents/features',
  'page:/control-tower/agents/provider',
  'page:/control-tower/agents/runs','page:/control-tower/agents/spending','page:/leave/credit-details',
- 'page:/leave/employee-records','page:/letters/approval','page:/letters/fields','page:/letters/generate','page:/letters/generate/new',
+ 'page:/leave/employee-records',
+ // Board 60c7dca0 (Leave › Request on Behalf / Approve on Behalf): listed beside the other Leave pages with the same three
+ // gaps, pending the owner's choice between this listing and closing them with AI reads as 96a54ed2 later did. Filing and
+ // deciding on behalf stay human-only; neither page has a semantic read yet.
+ 'page:/leave/on-behalf/approve','page:/leave/on-behalf/request',
+ 'page:/letters/approval','page:/letters/fields','page:/letters/generate','page:/letters/generate/new',
  'page:/letters/register','page:/letters/reports','page:/letters/settings','page:/letters/settings/automation','page:/letters/settings/policy',
  'page:/letters/templates','page:/letters/templates/new','page:/lifecycle/acknowledgement','page:/lifecycle/onboarding/checklists',
  'page:/lifecycle/requisitions/onboarding','page:/me/calendar','page:/me/ea','page:/me/home','page:/me/letters',

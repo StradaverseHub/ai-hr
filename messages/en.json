@@ -671,7 +671,9 @@
     "payrollExclusion": "Payroll Exclusion",
     "searchErrorId": "Search Error ID",
     "organisationNames": "Organisation names",
-    "leaveManagement": "Leave Management"
+    "leaveManagement": "Leave Management",
+    "leaveRequestOnBehalf": "Request on Behalf",
+    "leaveApproveOnBehalf": "Approve on Behalf"
   },
   "dashboard": {
     "viewAll": "View all"
@@ -4821,7 +4823,11 @@
       "cancelledByAt": "Cancelled by {name} · {date}",
       "cancelledAt": "Cancelled {date}",
       "cancelledAutomaticallyAt": "Cancellation approved automatically · {date}",
-      "cancellationRequestedAt": "Cancellation requested {date}"
+      "cancellationRequestedAt": "Cancellation requested {date}",
+      "progressSubmittedOnBehalf": "Submitted on behalf by {name}",
+      "actingOnBehalf": "{name}, on behalf of {approver} (Approve on Behalf)",
+      "actingAdministrator": "{name} (HR, for {approver})",
+      "actingDelegate": "{name} (stand-in for {approver})"
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -14045,7 +14051,9 @@
         "batchInvitation": "Group-wide administrators only.",
         "duplicateLogins": "Group-wide administrators only. A merge combines login accounts only; Personnel Profiles and HR records never change.",
         "loginActivation": "Group-wide administrators only, for a person who has no login yet.",
-        "organisationNames": "Administrators can view the names. Only a full-group administrator can change them, because a name shows on every [[legalEntity.oneLower]]’s screens."
+        "organisationNames": "Administrators can view the names. Only a full-group administrator can change them, because a name shows on every [[legalEntity.oneLower]]’s screens.",
+        "leaveRequestOnBehalf": "Lists only active employees of [[legalEntity.otherLower]] where you hold leave.apply_on_behalf (HR Admin and Super Admin by default). The application follows the employee's own leave rules, balance and approval chain.",
+        "leaveApproveOnBehalf": "Lists only approvers in [[legalEntity.otherLower]] where you hold leave.approve_on_behalf (HR Admin and Super Admin by default). Each decision needs a note and is recorded as taken on behalf of the approver."
       },
       "scopedTo": "Scoped to {company} and its sub-[[legalEntity.otherLower]]",
       "screen": {
@@ -17936,6 +17944,11 @@
       "extended": "Extended",
       "terminated": "Terminated",
       "escalated": "Escalated"
+    },
+    "acting": {
+      "delegate": "Stand-in for {name}",
+      "administrator": "HR, for {name}",
+      "on_behalf": "{name} (Approve on Behalf)"
     }
   },
   "payrollConfig": {
@@ -54267,6 +54280,58 @@
       "forbidden": "Only a full-group system administrator can change these names.",
       "readOnly": "These names cannot be changed yet.",
       "unavailable": "The names could not be saved. Try again."
+    }
+  },
+  "leaveOnBehalf": {
+    "requestTitle": "Request on Behalf",
+    "requestHelp": "Choose the employee, then apply for leave for them. The application follows their own leave rules, balance and approval chain, and is never approved automatically.",
+    "approveTitle": "Approve on Behalf",
+    "approveHelp": "Choose the approver who is unavailable, then approve or reject the leave applications waiting for them at their current level.",
+    "noPermission": "Your role does not have this permission. Ask an administrator if you need it.",
+    "requestSameRules": "The same checks, balance and approval chain apply as when the employee applies. The application records you as the person who submitted it.",
+    "noLeaveTypes": "This employee has no leave type they can apply for.",
+    "searchEmployee": "Search employees by Employee ID or name",
+    "searchApprover": "Search approvers by Employee ID or name",
+    "searchPlaceholder": "e.g. EMP-0123 or a name",
+    "search": "Search",
+    "resultsEmployees": "Employees you may apply for",
+    "resultsApprovers": "Approvers you may act for",
+    "choose": "Select",
+    "noResults": "No one you may act for matches this search.",
+    "pages": "Pages",
+    "first": "First page",
+    "next": "Next",
+    "banner": "Applying on behalf of {name}",
+    "approverBanner": "Acting for approver {name}",
+    "changeEmployee": "Change employee",
+    "changeApprover": "Change approver",
+    "pendingTitle": "Applications waiting for {name}",
+    "pendingEmpty": "Nothing is waiting for this approver that you may decide.",
+    "approveAudit": "Only the current level is decided. History records you as the person who acted, on behalf of this approver, with your note.",
+    "reason": "Reason",
+    "submittedOnBehalfBy": "Submitted on behalf by {name}",
+    "noteLabel": "Note (required)",
+    "notePlaceholder": "Why you are deciding for the approver",
+    "rejectReasonLabel": "Reason for rejecting (required to reject)",
+    "rejectReasonPlaceholder": "Shown to the employee",
+    "approveOnBehalf": "Approve on Behalf",
+    "rejectOnBehalf": "Reject on Behalf",
+    "submittedToast": "Leave application submitted on behalf of {name}.",
+    "stepRecorded": "Level approved on behalf. The application moves to the next approver.",
+    "approvedToast": "Leave approved on behalf of the approver.",
+    "rejectedToast": "Leave rejected on behalf of the approver.",
+    "errors": {
+      "notAllowed": "You do not have permission to act on behalf for this employee.",
+      "notFound": "This application was not found.",
+      "invalid": "Check the details and try again.",
+      "self": "You cannot decide your own leave application.",
+      "isApprover": "You are this application's approver. Decide it from Approvals instead.",
+      "notApprover": "The chosen person is not an approver of this application's current level.",
+      "notPending": "This application is no longer waiting for a decision.",
+      "submitter": "You submitted this application on the employee's behalf, so you cannot also decide it on behalf of the approver.",
+      "noteRequired": "Add a note saying why you are deciding for the approver.",
+      "stale": "This application has moved on since you opened it. Reload the page before deciding.",
+      "rejectReason": "Give a reason for rejecting."
     }
   }
 }

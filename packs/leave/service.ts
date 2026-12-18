@@ -155,3 +155,6 @@ export { benefitSchemeViewTx, ownBenefitSchemeViewTx } from '../../core/entitlem
 export * from '../../core/leave-inquiry';
 // 73772a36 — Leave Management workspace reads, under the inquiry snapshot above. In BOTH drift lists.
 export * from '../../core/leave-management';
+// 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, picker, queue and acting-label leaf. In BOTH drift
+// lists; the decision itself (decideLeaveOnBehalf) is core/leave's, exported above.
+export * from '../../core/leave-on-behalf';
