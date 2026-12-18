@@ -66,6 +66,10 @@ vi.mock('../lib/scope', async (importOriginal) => ({
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
+  // 5bd47b9c — the Leave types tab mounts LeaveTypesBreadcrumb (a client component reading the URL), so the
+  // render needs the URL hooks the shell provides. Same shape as the sibling mocks in test/*.dom.test.tsx.
+  usePathname: () => '/admin/leave-config/types',
+  useSearchParams: () => new URLSearchParams(),
   redirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
   },

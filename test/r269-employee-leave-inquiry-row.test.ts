@@ -90,6 +90,8 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
   // The real inquiry tab links project current picker context from the URL.
   useSearchParams: () => new URLSearchParams(),
+  // 5bd47b9c — the Leave types/Entitlements screen mounts LeaveTypesBreadcrumb, which reads the pathname.
+  usePathname: () => '/admin/leave-config/types',
 }));
 vi.mock('next-intl/server', async () => {
   const { createTranslator: make } = await import('next-intl');
