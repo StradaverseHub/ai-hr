@@ -65,7 +65,9 @@ test('the probe really reports only identity fields and the deploy.sh process, a
   writeFileSync(join(dir,'last-ok'),`ref=${baseline}\npid=1\nphase=done\nresult=\nexit_code=0\nbuild_id=${buildId}\n`);
   writeFileSync(join(dir,'pending'),`ref=${candidate}\nat=3\n`);
   const command=announcedStateProbeCommand().replace("S='/var/tmp/aihr-deploy'","S='"+dir+"'");
-  assert.deepEqual(parseAnnouncedRecords(execFileSync('bash',['-c',command],{encoding:'utf8'})),records());
+  // last-ok is a copy of the finished current record with result normalized empty; its extra fields are reported too.
+  assert.deepEqual(parseAnnouncedRecords(execFileSync('bash',['-c',command],{encoding:'utf8'})),{...records(),'last-ok.result':'','last-ok.exit_code':'0'});
+  assert.equal(validateAnnouncedState(incident(),parseAnnouncedRecords(execFileSync('bash',['-c',command],{encoding:'utf8'})),{candidate}).baseline,baseline);
   rmSync(join(dir,'pending'));assert.throws(()=>execFileSync('bash',['-c',command],{stdio:'ignore'}),'a missing record fails the probe');
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
