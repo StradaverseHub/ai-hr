@@ -22,6 +22,7 @@ import type {
   LeaveGenerationLine,
   LeaveGenerationResult,
   LeaveGenerationRunResults,
+  LeaveYearGrantFigures,
 } from '../core/leave-generation';
 
 /**
@@ -137,6 +138,20 @@ export type GenerationResultRow = {
   notIncluded: LeaveGenerationEmployee['notIncluded'];
   /** One per leave type that did not pass, in leave-type order. */
   reasons: { leaveTypeId: string; leaveTypeName: string; reason: GenerationReason }[];
+  /**
+   * a4c7243d stage 3 — one per leave type the engine worked figures out for (the preview only; the run history
+   * has none), passed or not, in leave-type order, each with the engine's own figures and, where it did not
+   * pass, the same reason as `reasons`. Absent or empty ⇒ the list shows the reasons alone.
+   */
+  lines?: GenerationFigureLine[];
+};
+
+/** a4c7243d stage 3 — one leave type's figures as the results list prints them. */
+export type GenerationFigureLine = {
+  leaveTypeId: string;
+  leaveTypeName: string;
+  reason: GenerationReason | null;
+  figures: LeaveYearGrantFigures;
 };
 
 const byTypeName = (a: { leaveTypeName: string }, b: { leaveTypeName: string }) => a.leaveTypeName.localeCompare(b.leaveTypeName);
@@ -147,8 +162,14 @@ const byTypeName = (a: { leaveTypeName: string }, b: { leaveTypeName: string }) 
  */
 export function previewResultRows(res: Pick<LeaveGenerationResult, 'employees' | 'lines'>): GenerationResultRow[] {
   const reasonsBy = new Map<string, GenerationResultRow['reasons']>();
+  const figuresBy = new Map<string, GenerationFigureLine[]>();
   for (const l of res.lines) {
     const reason = generationLineReason(l);
+    if (l.figures) {
+      const list = figuresBy.get(l.employmentId) ?? [];
+      list.push({ leaveTypeId: l.leaveTypeId, leaveTypeName: l.leaveTypeName, reason, figures: l.figures });
+      figuresBy.set(l.employmentId, list);
+    }
     if (!reason) continue;
     const list = reasonsBy.get(l.employmentId) ?? [];
     list.push({ leaveTypeId: l.leaveTypeId, leaveTypeName: l.leaveTypeName, reason });
@@ -162,7 +183,20 @@ export function previewResultRows(res: Pick<LeaveGenerationResult, 'employees' |
     days: e.status === 'granted' ? e.days : null,
     notIncluded: e.notIncluded,
     reasons: (reasonsBy.get(e.employmentId) ?? []).sort(byTypeName),
+    lines: (figuresBy.get(e.employmentId) ?? []).sort(byTypeName),
   }));
+}
+
+/**
+ * a4c7243d stage 3 — a tier as HR reads it: "2 to less than 5 years", "10 years onwards". The bounds are the
+ * band's own (from included, to excluded — `bandFor`'s half-open match); this only picks the sentence.
+ */
+export function tierLabelParts(tier: { fromYears: number; toYears: number | null }):
+  | { key: 'generateFigureTierRange'; values: { from: number; to: number } }
+  | { key: 'generateFigureTierOpen'; values: { from: number } } {
+  return tier.toYears == null
+    ? { key: 'generateFigureTierOpen', values: { from: tier.fromYears } }
+    : { key: 'generateFigureTierRange', values: { from: tier.fromYears, to: tier.toYears } };
 }
 
 /** The run history's "View results": the stored log's not-granted employees, reasons as logged at the time. */
