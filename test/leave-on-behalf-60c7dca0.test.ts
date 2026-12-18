@@ -63,13 +63,14 @@ import { serverTreeSnapshot } from './helpers/server-tree-snapshot';
 
 /** First-measurement ceilings. Pages: the session/company context, the key check and one bounded read. */
 const BUDGETS = {
-  // Measured on CI (run 50232296087): 3/11, 4/14, 3/11 and 5/33.
+  // Measured on CI (runs 50232296087, 50235636337): 3/11, 4/14, 3/11 and 5/33.
   requestPicker: { transactions: 3, statements: 11 },
   requestForm: { transactions: 4, statements: 14 },
   approvePicker: { transactions: 3, statements: 11 },
-  approveQueue: { transactions: 4, statements: 40 },
+  approveQueue: { transactions: 3, statements: 14 },
   requestAction: { transactions: 5, statements: 33 },
-  decideAction: { transactions: 2, statements: 80 },
+  // Measured on CI (run 50235636337): the queue 3/14 for one and for five rows; the decision 1/16.
+  decideAction: { transactions: 1, statements: 16 },
 };
 
 type Hired = { personId: string; employmentId: string };

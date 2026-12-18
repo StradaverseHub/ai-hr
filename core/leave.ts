@@ -6734,6 +6734,10 @@ export async function decideLeaveOnBehalf(
   if (p.decision === 'rejected' && !rejectReason) throw new MissingRejectReasonError();
   if (p.decision !== 'approved' && p.decision !== 'rejected') throw new LeaveOnBehalfError('invalid');
   return withTenant(ctx, async (tx) => {
+    // No key anywhere: refused as such, before anything about the application is read. Key held but not for this
+    // employee's company: below, the same answer as no application.
+    const companies = await leaveOnBehalfCompaniesTx(tx, ctx, 'approve');
+    if (!companies.length) throw new LeaveOnBehalfError('notAllowed');
     try {
       await lockLeaveRequestDependenciesTx(tx, ctx, p.leaveRequestId);
     } catch (e) {
@@ -6744,9 +6748,6 @@ export async function decideLeaveOnBehalf(
     if (!req) throw new LeaveOnBehalfError('notFound');
     const [subject] = await tx.select({ personId: employment.personId, companyId: employment.companyId })
       .from(employment).where(eq(employment.id, req.employmentId)).limit(1);
-    const companies = await leaveOnBehalfCompaniesTx(tx, ctx, 'approve');
-    // No key anywhere: refused as such. Key held but not for this employee's company: the same answer as no request.
-    if (!companies.length) throw new LeaveOnBehalfError('notAllowed');
     if (!subject || !companies.some((c) => c.id === subject.companyId)) throw new LeaveOnBehalfError('notFound');
     if (req.status !== 'pending') throw new LeaveOnBehalfError('notPending');
     if (ctx.personId != null && subject.personId === ctx.personId) throw new LeaveOnBehalfError('self');
