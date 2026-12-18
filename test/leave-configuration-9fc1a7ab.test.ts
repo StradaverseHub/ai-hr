@@ -58,10 +58,10 @@ import {explainStatements,observeStatements,type Captured} from './helpers/state
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 /** Ceilings from the first CI measurement (group persona: policy 22 transactions / 47 statements, assignment 18 / 45,
- * duplicate 1 / 14), with a small margin. The page counts are the Leave Type page's own reads (the policy tab draws it)
+ * assignment look-up 19 / 52, duplicate 1 / 14; the same for all three personas), with a small statement margin. The page counts are the Leave Type page's own reads (the policy tab draws it)
  * plus the shared Leave Configuration header and map; none grows with the persona's companies (asserted below). */
-const BUDGETS={policy:{transactions:26,statements:60},assignment:{transactions:22,statements:56},
- assignmentLookup:{transactions:26,statements:70},duplicate:{transactions:1,statements:16}};
+const BUDGETS={policy:{transactions:22,statements:50},assignment:{transactions:18,statements:48},
+ assignmentLookup:{transactions:20,statements:56},duplicate:{transactions:1,statements:16}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
 let typeId:string,inSingle:string,outsider:string,t1Lineage:string;

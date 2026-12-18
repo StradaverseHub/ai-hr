@@ -46,6 +46,8 @@ vi.mock('../lib/authz', async (importOriginal) => ({
 let LAST_REDIRECT = '';
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('next/navigation', () => ({
+  // 9fc1a7ab — the Leave Configuration tabs are client links that read the selected leave type on click.
+  useRouter: () => ({ push: () => {}, replace: () => {}, prefetch: () => {}, refresh: () => {} }),
   redirect: (url: string) => {
     LAST_REDIRECT = url;
     throw new Error('NEXT_REDIRECT');
