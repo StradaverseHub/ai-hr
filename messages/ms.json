@@ -2839,7 +2839,7 @@
           "employee_sequence_invalid": "Peristiwa lain bagi pekerja ini mempunyai ralat. Betulkan keseluruhan urutan sebelum menyimpan.",
           "test_superior_not_available": "Rekod pekerjaan ini ditandakan sebagai rekod ujian dan tidak boleh dipilih sebagai Ketua Langsung baharu.",
           "superior_not_employed_on_date": "Ketua Langsung tidak bekerja pada Tarikh Berkuat Kuasa. Masukkan ketua yang terpakai pada tarikh itu.",
-          "superior_other_company_on_date": "Ketua Langsung berada dalam syarikat lain pada Tarikh Berkuat Kuasa. Masukkan ketua daripada syarikat pekerja pada tarikh itu.",
+          "superior_other_company_on_date": "Ketua Langsung berada dalam [[legalEntity.oneLower]] lain pada Tarikh Berkuat Kuasa. Masukkan ketua daripada [[legalEntity.oneLower]] pekerja pada tarikh itu.",
           "superior_reporting_loop": "Ketua Langsung ini akan mewujudkan gelung pelaporan pada Tarikh Berkuat Kuasa (pekerja itu sendiri, atau seseorang yang melapor kepadanya). Pilih ketua lain.",
           "position_or_grade_required": "Masukkan Jawatan atau Gred Jawatan baharu.",
           "probation_required": "Pekerja ini tidak berada dalam tempoh percubaan pada masa ini. Semak tarikh pekerjaan yang direkodkan.",
