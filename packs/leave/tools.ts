@@ -457,6 +457,9 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Pure set-up arithmetic (board 16282297 phase B): which of the Review\'s rules one table breaks (no name, a tier '
   +'without days, nobody selected), over values its caller already holds. It reads nothing by itself. Classified by the '
   +'16282297 build (17 December 2026).',names:['setupTableProblems']},
+ {reason:'Pure service-year range checking (board a4c7243d stage 1): which shape rule an entitlement table\'s tiers break '
+  +'(overlap, gap, open-ended tier not last) and its sentence, over values its caller already holds. It reads nothing by '
+  +'itself. Classified by the a4c7243d build (18 December 2026).',names:['serviceBandRangeMessage','serviceBandRangeProblem']},
  {reason:'The HR date owner (lib/hr-date.ts), re-exported by the facade. Not a Leave function.',names:['todayInKualaLumpur']},
  {reason:'Shared date arithmetic (lib/completed-years.ts), re-exported by the facade. Not a Leave function.',names:['completedYearsAt','serviceYearsAt']},
  {reason:'Composition variants of the Leave Management workspace (board 73772a36): they read inside the Leave Inquiry snapshot '

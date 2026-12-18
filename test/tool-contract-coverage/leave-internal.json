@@ -118,6 +118,8 @@
  "runToilExpiryBatchTx",
  "saveEntitlementTableSelection",
  "searchEntitlementSelection",
+ "serviceBandRangeMessage",
+ "serviceBandRangeProblem",
  "serviceYearsAt",
  "setLeaveTeamMinimumTx",
  "setupTableProblems",
