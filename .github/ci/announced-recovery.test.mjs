@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {readFileSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {readFileSync,mkdtempSync,writeFileSync,rmSync,mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {installationFixture} from './staging-install-test-fixture.mjs';
@@ -11,7 +11,7 @@ import {transferAndLaunchCiBuild,validatePrelaunchState} from './staging-ci-prom
 import {strictPendingCommand} from './staging-transport.mjs';
 import {WORKFLOW_ID,WORKFLOW_PATH} from './release-policy.mjs';
 import {ANNOUNCED_RECOVERY_POLICY,ANNOUNCED_HOSTED_TESTS,announcedStateProbeCommand,parseAnnouncedRecords,validateAnnouncedState,announcedPendingCommand,
- requireReviewedAnnouncedController,validateAnnouncedControllerDelta,validateAnnouncedWorkflowDelta,bindAnnouncedController,sameBinding} from './announced-recovery.mjs';
+ requireReviewedAnnouncedController,validateAnnouncedControllerDelta,parseNameStatus,validateAnnouncedWorkflowDelta,bindAnnouncedController,sameBinding} from './announced-recovery.mjs';
 const candidate='d50f6a9f51279bb523629459f5ae67acb30b409c',baseline='cf442368dd70a4b186dca825baf522c78b5b700f',buildId='ytOO14uPUYdZGmy0gPEKA';
 // The 18 Dec 2026 incident, as `deploy-state.sh status` printed it.
 const incident=()=>({state:'incomplete',phase:'done',ref:candidate,pid:'1234',exit_code:'0',build_id:buildId,built_ref:baseline,built_build_id:buildId,stale_build:'1'});
@@ -92,6 +92,26 @@ test('controller delta is bounded to the route files; application, plan, grant a
   assert.throws(()=>validateAnnouncedControllerDelta([...base,extra]),/outside the announced-recovery delta/);
  assert.throws(()=>validateAnnouncedControllerDelta(['.github/ci/release-ci.mjs']),/Incomplete/);
 });
+test('controller delta is read without rename detection: renames, copies and deletions are caught',()=>{
+ assert.deepEqual(parseNameStatus('M\t.github/ci/operator-release.mjs\nA\t.github/ci/announced-recovery.mjs\n'),['.github/ci/operator-release.mjs','.github/ci/announced-recovery.mjs']);
+ for(const line of ['D\t.github/ci/release-ci.mjs','R100\t.github/ci/plan.mjs\t.github/ci/release-ci.mjs','C090\t.github/ci/plan.mjs\t.github/ci/release-ci.mjs','T\t.github/ci/release-ci.mjs'])
+  assert.throws(()=>parseNameStatus(line),/Only added or modified/);
+ assert.throws(()=>parseNameStatus(''),/nonempty/);
+ // A rename of an unlisted file onto an allowlisted path, seen with --no-renames, exposes the unlisted source path.
+ const base=['A\t.github/ci/announced-recovery.mjs','A\t.github/ci/announced-recovery.test.mjs','M\t.github/ci/operator-release.mjs'];
+ assert.throws(()=>parseNameStatus([...base,'D\t.github/ci/plan.mjs','A\t.github/ci/gh-api-retry.mjs'].join('\n')),/Only added or modified/);
+ assert.throws(()=>validateAnnouncedControllerDelta(parseNameStatus([...base,'M\t.github/ci/plan.mjs'].join('\n'))),/outside/);
+ // Real git: rename detection would hide plan.mjs; --no-renames shows it.
+ const dir=mkdtempSync(join(tmpdir(),'aihr-rename-'));
+ try{
+  const g=(...a)=>execFileSync('git',['-C',dir,'-c','user.email=t@example.invalid','-c','user.name=t',...a],{encoding:'utf8'}).trim();
+  g('init','-q');mkdirSync(join(dir,'.github/ci'),{recursive:true});
+  writeFileSync(join(dir,'.github/ci/plan.mjs'),'export const plan=1;\n'.repeat(20));g('add','.');g('commit','-qm','a');const a=g('rev-parse','HEAD');
+  g('mv','.github/ci/plan.mjs','.github/ci/gh-api-retry.mjs');g('commit','-qm','b');const b=g('rev-parse','HEAD');
+  assert.equal(g('-c','diff.renames=true','diff','--name-only','-M',a,b),'.github/ci/gh-api-retry.mjs');
+  assert.throws(()=>parseNameStatus(g('diff','--name-status','--no-renames',a,b,'--')),/allowed: D\t\.github\/ci\/plan\.mjs/);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
 test('workflow may only gain the hosted tests in one integrity step',()=>{
  const before='a: 1\n        run: node --experimental-strip-types --test .github/ci/x.test.mjs\nb: 2';
  const after=before.replace('x.test.mjs','x.test.mjs '+ANNOUNCED_HOSTED_TESTS.join(' '));
@@ -109,7 +129,7 @@ test('equal controllers need no binding; a different controller needs ancestry, 
  const reviewed='f'.repeat(40),workflowBefore='run: node --experimental-strip-types --test .github/ci/x.test.mjs',workflowAfter=workflowBefore+' '+ANNOUNCED_HOSTED_TESTS.join(' ');
  const git=({ancestor=true,files=['.github/ci/announced-recovery.mjs','.github/ci/announced-recovery.test.mjs','.github/ci/operator-release.mjs','.github/workflows/alpha-staging.yml'],after=workflowAfter}={})=>(...args)=>{
   if(args[0]==='merge-base'){if(!ancestor)throw Error('not ancestor');return '';}
-  if(args[0]==='diff')return files.join('\n');
+  if(args[0]==='diff'){assert.deepEqual(args.slice(1,3),['--name-status','--no-renames']);return files.map(f=>f.includes('\t')?f:'M\t'+f).join('\n');}
   if(args[0]==='show')return args[1].startsWith(baseline)?workflowBefore:after;
   throw Error('unexpected git '+args.join(' '));
  };

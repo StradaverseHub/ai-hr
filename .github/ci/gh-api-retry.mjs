@@ -21,7 +21,7 @@ export function parseGhInclude(text){
  for(const line of lines){const i=line.indexOf(':');if(i>0)headers[line.slice(0,i).trim().toLowerCase()]=line.slice(i+1).trim();}
  return {status:Number(statusLine.split(' ')[1]),headers,body:text.slice(cut.at+cut.len)};
 }
-const NETWORK=/(?:ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|connection reset|TLS handshake timeout|i\/o timeout|unexpected EOF|timeout awaiting response headers|context deadline exceeded)/i;
+const NETWORK=/(?:ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|connection reset|error connecting to|no such host|TLS handshake timeout|i\/o timeout|unexpected EOF|timeout awaiting response headers|context deadline exceeded)/i;
 /** Classify one failed `gh api -i` invocation; return {transient,waitMs?,reason}. */
 export function classifyGhFailure(error,{now=Date.now()}={}){
  const stdout=typeof error?.stdout==='string'?error.stdout:Buffer.isBuffer(error?.stdout)?error.stdout.toString('utf8'):'';
@@ -47,8 +47,16 @@ export function classifyGhFailure(error,{now=Date.now()}={}){
  if([500,502,503,504].includes(status))return {transient:true,waitMs:retryAfter,reason:'server error (HTTP '+status+')'};
  return {transient:false,reason:'HTTP '+status};
 }
+/** Absolute wall-clock deadline (ms) for retry waiting, shared by every call in this process. The operator sets it
+ * from the installation grant's expiresAt so pre-launch revalidations can never wait the grant out. */
+let retryDeadline=null;
+export function setGhRetryDeadline(epochMs){
+ if(epochMs!==null&&!Number.isFinite(epochMs))throw Error('Finite GitHub retry deadline required');
+ retryDeadline=epochMs;
+}
+export function ghRetryDeadline(){return retryDeadline;}
 /** One GitHub REST GET with bounded transient retry. Returns the parsed JSON body exactly as `gh api` would. */
-export function ghApiJson(path,{exec=execFileSync,sleep=sleepSync,now=Date.now,budgetMs=GH_RETRY_BUDGET_MS,log=message=>console.warn(message),maxBuffer=128*1024*1024,timeout=60000}={}){
+export function ghApiJson(path,{exec=execFileSync,sleep=sleepSync,now=Date.now,budgetMs=GH_RETRY_BUDGET_MS,log=message=>console.warn(message),maxBuffer=128*1024*1024,timeout=60000,deadline=retryDeadline}={}){
  let waited=0;
  for(let attempt=1;;attempt++){
   let out;
@@ -58,8 +66,8 @@ export function ghApiJson(path,{exec=execFileSync,sleep=sleepSync,now=Date.now,b
    if(!verdict.transient)throw error;
    const backoff=Math.min(120000,BASE_BACKOFF_MS*2**(attempt-1));
    const waitMs=Math.min(MAX_SINGLE_WAIT_MS,Math.max(backoff,verdict.waitMs??0));
-   if(waited+waitMs>budgetMs){
-    const final=new Error('GitHub API '+verdict.reason+' persisted for '+attempt+' attempt(s) and '+Math.round(waited/1000)+' s within the bounded retry budget: '+String(error?.message??error).split('\n')[0]);
+   if(waited+waitMs>budgetMs||(deadline!==null&&now()+waitMs>deadline)){
+    const final=new Error((deadline!==null&&now()+waitMs>deadline?'Retry wait would pass the installation grant deadline; ':'')+'GitHub API '+verdict.reason+' persisted for '+attempt+' attempt(s) and '+Math.round(waited/1000)+' s within the bounded retry budget: '+String(error?.message??error).split('\n')[0]);
     final.cause=error;throw final;
    }
    log('GitHub API '+verdict.reason+' on '+path.split('?')[0]+'; retry '+attempt+' after '+Math.round(waitMs/1000)+' s');

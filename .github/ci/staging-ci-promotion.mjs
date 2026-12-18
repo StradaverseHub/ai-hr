@@ -26,7 +26,17 @@ export function validatePrelaunchState(state,{baseline,baselineBuildId,candidate
  else assert(state.state==='ok'&&state.ref===baseline&&state.stale_build==='0','Initially ready exact baseline required');
  return state;
 }
-export async function transferAndLaunchCiBuild({grant,evidence,official,ssh,transferSource,transferPacket,frozen,revalidate,save,pendingCommand}){
+/** deploy.sh checks grant expiry only after `begin` has cleared pending, which would turn a recoverable announced
+ * state into failed. The operator refuses before launch unless the grant has this much life left. */
+export const LAUNCH_GRANT_MARGIN_MS=5*60*1000;
+export function requireLaunchGrantMargin(grant,now=Date.now()){
+ const remaining=Date.parse(grant?.expiresAt)-now;
+ assert(Number.isFinite(remaining)&&remaining>LAUNCH_GRANT_MARGIN_MS,'Installation grant has '+(Number.isFinite(remaining)?Math.round(remaining/1000)+' s':'no valid expiry')+' left; refusing to launch with less than 5 minutes (deploy state stays announced and recoverable)');
+ return remaining;
+}
+/** Retry waiting in pre-launch revalidations must end before the launch margin. */
+export const grantRetryDeadline=grant=>Date.parse(grant.expiresAt)-LAUNCH_GRANT_MARGIN_MS;
+export async function transferAndLaunchCiBuild({grant,evidence,official,ssh,transferSource,transferPacket,frozen,revalidate,save,pendingCommand,now=Date.now}){
  validateInstallGrant(grant);
  assert(grant.source===evidence.sha&&grant.controller===evidence.controller&&grant.runId===evidence.runId&&evidence.build.canonicalCandidateInputsVerified===true,'Authenticated frozen evidence differs');
  frozen();await revalidate();frozen();
@@ -38,6 +48,7 @@ export async function transferAndLaunchCiBuild({grant,evidence,official,ssh,tran
  frozen();await revalidate({announced:true});frozen();
  const command=official.buildLaunchCommand(grant.source,'/opt/ai-hr','/var/tmp/aihr-deploy',grant.build.buildRecordId,grant.installId);
  assert(command.split('--ci-build='+grant.installId).length===2&&command.split('--testing-build-record='+grant.build.buildRecordId).length===2,'Candidate launcher must select the CI installation and ORIGINAL baked record');
+ requireLaunchGrantMargin(grant,now());
  const output=ssh(command);
  save('launch.json',{output,installId:grant.installId,testingBuildRecordId:grant.build.buildRecordId,nextBuildId:grant.build.nextBuildId});
  return {grant,acknowledgement,output};

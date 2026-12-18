@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ghApiJson,classifyGhFailure,parseGhInclude,GH_RETRY_BUDGET_MS} from './gh-api-retry.mjs';
+import {ghApiJson,classifyGhFailure,parseGhInclude,GH_RETRY_BUDGET_MS,setGhRetryDeadline,ghRetryDeadline} from './gh-api-retry.mjs';
 const ok=body=>'HTTP/2.0 200 OK\nContent-Type: application/json\nX-Ratelimit-Remaining: 4999\n\n'+JSON.stringify(body);
 const failure=(status,headers={},body={message:'x'},stderr='')=>{const e=new Error('Command failed: gh api');e.status=1;e.stdout=`HTTP/2.0 ${status} X\n`+Object.entries(headers).map(([k,v])=>k+': '+v).join('\n')+'\n\n'+JSON.stringify(body);e.stderr=stderr;return e;};
 const secondary=()=>failure(403,{},{message:'You have exceeded a secondary rate limit. Please wait a few minutes before you try again.'},'gh: You have exceeded a secondary rate limit (HTTP 403)');
@@ -54,4 +54,29 @@ test('verification and revalidation use the retrying client for every REST call'
  const source=readFileSync(new URL('./release-ci.mjs',import.meta.url),'utf8');
  assert(source.includes("const api=path=>ghApiJson(`repos/${REPOSITORY}/${path}`);"));
  assert(!/execFileSync\('gh'/.test(source),'no unretried gh call remains in release-ci.mjs');
+});
+test('gh connection errors without an HTTP answer are transient',()=>{
+ for(const stderr of ['error connecting to api.github.com','dial tcp: lookup api.github.com: no such host','read tcp 10.0.0.1:1->1.2.3.4:443: read: connection reset by peer']){
+  const e=Object.assign(new Error('Command failed: gh api'),{status:1,stdout:'',stderr});
+  assert.equal(classifyGhFailure(e).transient,true,stderr);
+  const h=harness([e,ok({x:1})]);assert.deepEqual(ghApiJson('p',h.options),{x:1});assert.deepEqual(h.sleeps,[5000]);
+ }
+});
+test('retry waiting never passes the installation-grant deadline, explicit or process-wide',()=>{
+ const start=1_800_000_000_000;
+ const a=harness([secondary(),ok({})],{start});
+ assert.throws(()=>ghApiJson('p',{...a.options,deadline:start+30000}),/installation grant deadline/);assert.deepEqual(a.sleeps,[]);
+ const b=harness([secondary(),secondary(),ok({})],{start});
+ assert.throws(()=>ghApiJson('p',{...b.options,deadline:start+90000}),/installation grant deadline/);assert.deepEqual(b.sleeps,[60000]);
+ const c=harness([secondary(),ok({done:1})],{start});assert.deepEqual(ghApiJson('p',{...c.options,deadline:start+61000}),{done:1});
+ assert.equal(ghRetryDeadline(),null);
+ try{setGhRetryDeadline(start+1000);const d=harness([secondary(),ok({})],{start});assert.throws(()=>ghApiJson('p',d.options),/installation grant deadline/);}
+ finally{setGhRetryDeadline(null);}
+ assert.throws(()=>setGhRetryDeadline(NaN));
+ const e=harness([ok({fine:true})],{start});setGhRetryDeadline(start-1);try{assert.deepEqual(ghApiJson('p',e.options),{fine:true});}finally{setGhRetryDeadline(null);}
+});
+test('both operator routes bound retry waiting by the grant across all pre-launch revalidations',()=>{
+ const source=readFileSync(new URL('./operator-release.mjs',import.meta.url),'utf8');
+ assert.equal(source.split(' setGhRetryDeadline(grantRetryDeadline(grant));\n try{await transferAndLaunchCiBuild({').length,3);
+ assert.equal(source.split(' finally{setGhRetryDeadline(null);}').length,3);
 });

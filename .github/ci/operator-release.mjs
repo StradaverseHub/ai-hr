@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {verifyCi,revalidateCi,cleanHead,controllerRoot,verifyCiAtBoundController,revalidateCiAtBoundController} from './release-ci.mjs';
 import {STAGING,bindStaging,stagingTransport,strictPendingCommand} from './staging-transport.mjs';
-import {stagingInstallerCommand,transferAndLaunchCiBuild,installationGrantFromVerifiedFiles,validateInstalledArrival,validatePrelaunchState,validateFinalCleanup} from './staging-ci-promotion.mjs';
+import {stagingInstallerCommand,transferAndLaunchCiBuild,grantRetryDeadline,installationGrantFromVerifiedFiles,validateInstalledArrival,validatePrelaunchState,validateFinalCleanup} from './staging-ci-promotion.mjs';
 import {expectedMigrationLedger,expectedBaselineMigrationLedger,validateMigrationLedgerRows,stagingLedgerProbeCommand,LEDGER_QUERY,verifyBaselineMigrationPreflight} from './staging-migration-ledger.mjs';
 import {stagingEnvironmentProbeCommand} from './staging-environment.mjs';
 import {openNormalCleanupChannel,driveNormalCleanup} from './normal-cleanup-operator.mjs';
@@ -21,7 +21,7 @@ import {probeStagingProfile} from './staging-preflight.mjs';
 import {readLease,guardCommand,guardedRsync,leasePhase,leaseAssert,redactLeaseError} from '../../scripts/staging/lease.mjs';
 import {resumeArrival,findResumeEvidenceDirectory,readResumeEvidence,splitDeployFollow,validateHeldLease,IMPORT_WORKER_CHECK_COMMAND,SERVICE_HEALTH_COMMAND,DEPLOY_FINISH_COMMAND} from './resume-arrival.mjs';
 import {ANNOUNCED_RECOVERY_POLICY,announcedStateProbeCommand,parseAnnouncedRecords,validateAnnouncedState,announcedPendingCommand,requireReviewedAnnouncedController,bindAnnouncedController,sameBinding} from './announced-recovery.mjs';
-import {ghApiJson} from './gh-api-retry.mjs';
+import {ghApiJson,setGhRetryDeadline} from './gh-api-retry.mjs';
 import {REPOSITORY} from './release-policy.mjs';
 export {STAGING,bindStaging};
 // A full-tree --checksum dry run over SSH reads every candidate file on both sides; 120 s timed out on 12 Nov 2026
@@ -76,10 +76,12 @@ async function leasedOperatorRelease({candidatePath,runId,execute=false,recovery
  if(Object.keys(snapshot).sort().join(',')!=='baselineBuildId,environmentSha256'||snapshot.baselineBuildId!==initial.built_build_id)throw Error('Actual baseline build differs from ready deployment state');
  const grant=installationGrantFromVerifiedFiles({evidence,run:JSON.parse(readFileSync(join(evidence.evidenceDirectory,'run.json'))),
   jobs:JSON.parse(readFileSync(join(evidence.evidenceDirectory,'jobs.json'))),...snapshot});
- await transferAndLaunchCiBuild({grant,evidence,official,ssh,save,frozen,revalidate,pendingCommand:strictPendingCommand(evidence.sha),
+ setGhRetryDeadline(grantRetryDeadline(grant));
+ try{await transferAndLaunchCiBuild({grant,evidence,official,ssh,save,frozen,revalidate,pendingCommand:strictPendingCommand(evidence.sha),
   // Canonical transfer may need to apply thousands of source mtimes; retain a finite bundle-sized transport budget.
   transferSource:()=>execFileSync('rsync',guardedRsync(lease,transport.rsyncArgs(official,candidatePath)),{stdio:'inherit',timeout:600000}),
-  transferPacket:(packet,destination)=>execFileSync('rsync',guardedRsync(lease,transport.packetRsyncArgs(packet,destination)),{stdio:'inherit',timeout:120000})});
+  transferPacket:(packet,destination)=>execFileSync('rsync',guardedRsync(lease,transport.packetRsyncArgs(packet,destination)),{stdio:'inherit',timeout:120000})});}
+ finally{setGhRetryDeadline(null);}
  const status=followStagingDeployment(official,ssh);save('remote-build-result.json',status);
  requireSuccessfulBuild(official,status,evidence.sha);
  if(status.built_build_id!==grant.build.nextBuildId)throw Error('Actual installed build differs from original CI build');
@@ -180,9 +182,11 @@ async function leasedAnnouncedRecovery({candidatePath,runId,execute=false}){
  if(Object.keys(snapshot).sort().join(',')!=='baselineBuildId,environmentSha256'||snapshot.baselineBuildId!==baselineBuildId)throw Error('Actual baseline build differs from the last complete ok deployment');
  const grant=installationGrantFromVerifiedFiles({evidence,run:JSON.parse(readFileSync(join(evidence.evidenceDirectory,'run.json'))),
   jobs:JSON.parse(readFileSync(join(evidence.evidenceDirectory,'jobs.json'))),...snapshot});
- await transferAndLaunchCiBuild({grant,evidence,official,ssh,save,frozen,revalidate,pendingCommand:announcedPendingCommand(evidence.sha),
+ setGhRetryDeadline(grantRetryDeadline(grant));
+ try{await transferAndLaunchCiBuild({grant,evidence,official,ssh,save,frozen,revalidate,pendingCommand:announcedPendingCommand(evidence.sha),
   transferSource:()=>execFileSync('rsync',guardedRsync(lease,transport.rsyncArgs(official,candidatePath)),{stdio:'inherit',timeout:600000}),
-  transferPacket:(packet,destination)=>execFileSync('rsync',guardedRsync(lease,transport.packetRsyncArgs(packet,destination)),{stdio:'inherit',timeout:120000})});
+  transferPacket:(packet,destination)=>execFileSync('rsync',guardedRsync(lease,transport.packetRsyncArgs(packet,destination)),{stdio:'inherit',timeout:120000})});}
+ finally{setGhRetryDeadline(null);}
  const remote=followStagingDeployment(official,ssh);save('remote-build-result.json',remote);
  requireSuccessfulBuild(official,remote,evidence.sha);
  if(remote.built_build_id!==grant.build.nextBuildId)throw Error('Actual installed build differs from original CI build');

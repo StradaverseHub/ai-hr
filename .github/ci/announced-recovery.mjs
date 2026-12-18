@@ -87,9 +87,16 @@ export function requireReviewedAnnouncedController({execute,controller,reviewedC
 export const ANNOUNCED_CONTROLLER_DELTA=Object.freeze([
  '.github/ci/announced-recovery.mjs','.github/ci/announced-recovery.test.mjs',
  '.github/ci/gh-api-retry.mjs','.github/ci/gh-api-retry.test.mjs',
- '.github/ci/release-ci.mjs','.github/ci/operator-release.mjs',
+ '.github/ci/release-ci.mjs','.github/ci/operator-release.mjs','.github/ci/staging-ci-promotion.mjs','.github/ci/staging-ci-promotion.test.mjs',
  '.github/workflows/alpha-staging.yml','deploy/DEPLOY.md','test/release-announced-recovery.test.ts']);
 export const ANNOUNCED_HOSTED_TESTS=Object.freeze(['.github/ci/announced-recovery.test.mjs','.github/ci/gh-api-retry.test.mjs']);
+/** `git diff --name-status --no-renames` (as repair-recovery.mjs): a rename/copy shows its source path, which must
+ * itself be allowlisted; deletions refuse. Only added or modified allowlisted files may differ. */
+export function parseNameStatus(text){
+ const lines=String(text).split('\n').filter(Boolean);
+ assert(lines.length>0&&lines.length<=64,'Bounded nonempty controller delta required');
+ return lines.map(line=>{const [status,path,...extra]=line.split('\t');assert(['A','M'].includes(status)&&typeof path==='string'&&path.length>0&&extra.length===0,'Only added or modified controller files allowed: '+line);return path;});
+}
 export function validateAnnouncedControllerDelta(files){
  assert(Array.isArray(files)&&files.length>0&&files.every(f=>ANNOUNCED_CONTROLLER_DELTA.includes(f)),'Operator controller changed files outside the announced-recovery delta');
  for(const f of ['.github/ci/announced-recovery.mjs','.github/ci/announced-recovery.test.mjs','.github/ci/operator-release.mjs'])assert(files.includes(f),'Incomplete announced-recovery controller');
@@ -117,7 +124,7 @@ export function bindAnnouncedController({run,runId,verificationController,contro
  const base={kind:'REVIEWED_ANNOUNCED_RECOVERY_CONTROLLER',policy:ANNOUNCED_RECOVERY_POLICY,runId,controller,verificationController};
  if(controller===verificationController)return {...base,delta:[],verificationDiagnostic:null};
  try{git('merge-base','--is-ancestor',controller,verificationController);}catch{throw Error('Operator controller must descend from the gate controller');}
- const delta=validateAnnouncedControllerDelta(git('diff','--name-only',controller,verificationController,'--').split('\n').filter(Boolean));
+ const delta=validateAnnouncedControllerDelta(parseNameStatus(git('diff','--name-status','--no-renames',controller,verificationController,'--')));
  const workflow='.github/workflows/alpha-staging.yml';
  if(delta.includes(workflow))validateAnnouncedWorkflowDelta(git('show',controller+':'+workflow),git('show',verificationController+':'+workflow));
  const hosted=git('show',verificationController+':'+workflow);
