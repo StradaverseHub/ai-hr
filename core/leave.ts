@@ -9328,6 +9328,17 @@ export type LeaveYearGrantRow = {
    * one logged after it read the same. The flag rides the preview line only.
    */
   earnedMethodNotAnnualLeave: boolean;
+  /**
+   * 9e2b2778 — WHICH `no_entitlement` IT WAS, read off the same branch that decided it. Present only on a
+   * `no_entitlement` line:
+   *   'no_band'           the composition itself resolved 0 days: no entitlement band (or floor) covers this
+   *                       employee's years of service on this leave type.
+   *   'prorated_to_zero'  the full-year figure was above 0, but this employee's first-year share of it
+   *                       (`hireYearGrantDays`: joined during the year, or capped at their last day) came to 0.
+   * ⚠️ Same contract as `earnedMethodNotAnnualLeave`: NOT a new outcome and NOT stored. The run item and the
+   * downloadable log keep `no_entitlement` verbatim; this only lets the screen say what is missing.
+   */
+  noEntitlementDetail?: 'no_band' | 'prorated_to_zero';
 };
 
 export type OpenLeaveYearResult = {
@@ -9790,7 +9801,11 @@ export async function openLeaveYear(
           continue;
         }
         if (days <= 0) {
-          rows.push(logRow(e.employmentId, t.id, 'no_entitlement'));
+          // 9e2b2778 — the same skip; the detail only says which of the two figures above was the zero.
+          rows.push({
+            ...logRow(e.employmentId, t.id, 'no_entitlement'),
+            noEntitlementDetail: fullYearDays <= 0 ? 'no_band' : 'prorated_to_zero',
+          });
           continue;
         }
         const before = balanceBy.get(key) ?? 0;

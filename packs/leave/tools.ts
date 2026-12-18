@@ -464,6 +464,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'leaveManagementYearInputsTx (board faec69d3) reads the Leave Year selector\'s inputs the same way, and '
   +'leaveManagementDetailRecordsTx (board e69ea031) the records behind one overview row.',
   names:['leaveManagementDetailRecordsTx','leaveManagementHeaderTx','leaveManagementYearInputsTx','verifiedInquirySelectionTx']},
+ {reason:'The read behind Generate Entitlement\'s run history "View results" (board 9e2b2778 revision 2): one run\'s stored log, '
+  +'not-granted employees only, for the admin screen that lists the runs. Its siblings on that screen (listLeaveGenerationRuns, '
+  +'leaveGenerationRunCsv) are on the conversion backlog; a contract for the run log is the owner\'s decision, not the build\'s. '
+  +'Classified by the 9e2b2778 build (18 December 2026).',names:['leaveGenerationRunResults']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

@@ -1,0 +1,190 @@
+/**
+ * 9e2b2778 (revision 2) — GENERATE ENTITLEMENT, RESULTS BY EMPLOYEE: the rules every screen reads them by.
+ *
+ * ── WHY THIS FILE EXISTS ──────────────────────────────────────────────────────────────────────────────
+ * Step ③ (before the run) and the run history's "View results" (after it) both say, per employee, whether
+ * they are granted and, when not, WHY, per leave type. The reasons are the generation service's own verdicts
+ * (`LeaveYearGrantOutcome`, core/leave.ts, plus the display-only details the engine attaches to a line). This
+ * module decides nothing about entitlement: it holds
+ *   · `generationLinePasses` — THE one predicate for "this line counts as passed". core/leave-generation.ts
+ *     counts `employeesPassed` with it, and the screen uses it to pick which lines to explain, so the per-
+ *     employee list and the tiles cannot disagree;
+ *   · `generationLineReason` — the engine verdict → i18n key + where to fix it. Display only;
+ *   · `notIncludedReason` — why a selected employment was never handed to the engine, from the SAME two
+ *     dated selections `planLeaveGeneration` makes (1 January and the year's late edge) and the engine's own
+ *     year window.
+ *
+ * DEPENDENCY-FREE (types only), so the client form, the server page and a plain unit test all import it.
+ * Importing core/leave-generation.ts from a client island would drag the database into the bundle.
+ */
+import type {
+  LeaveGenerationEmployee,
+  LeaveGenerationLine,
+  LeaveGenerationResult,
+  LeaveGenerationRunResults,
+} from '../core/leave-generation';
+
+/**
+ * Does this line count as PASSED for its employee? granted, already granted this year, or an earned Annual
+ * Leave line the same run's earned accrual reached. An employee passes when ANY of their lines does.
+ * (The `already_open` and accrual rules are explained where they were decided: core/leave-generation.ts.)
+ */
+export function generationLinePasses(l: Pick<LeaveGenerationLine, 'outcome' | 'earnedAccrual'>): boolean {
+  return l.outcome === 'granted' || l.outcome === 'already_open' || l.earnedAccrual != null;
+}
+
+/** Where a reason can be fixed. Fixed admin addresses; the screen renders them as links. */
+export const GENERATION_FIX_LINKS = {
+  entitlementTables: '/admin/leave-config/entitlement-tables',
+  leaveTypes: '/admin/leave-config/types',
+  earnedAccrual: '/admin/leave-config/earned-accrual',
+} as const;
+export type GenerationFixLink = keyof typeof GENERATION_FIX_LINKS;
+
+/** One reason, as the screen prints it: an `admin.leave` key and, where there is one, the page to fix it on. */
+export type GenerationReason = { key: string; fix: GenerationFixLink | null };
+
+/**
+ * The engine's verdict on ONE (employee, leave type) line, in words. Display only: every branch below reads a
+ * value the engine set; none re-asks the question. Lines that pass return null (nothing to explain).
+ */
+export function generationLineReason(
+  l: Pick<LeaveGenerationLine, 'outcome' | 'earnedAccrual' | 'earnedMethodNotAnnualLeave'> & {
+    noEntitlementDetail?: LeaveGenerationLine['noEntitlementDetail'];
+  },
+): GenerationReason | null {
+  if (generationLinePasses(l)) return null;
+  switch (l.outcome) {
+    case 'no_entitlement':
+      if (l.noEntitlementDetail === 'no_band') return { key: 'generateReason_no_band', fix: 'entitlementTables' };
+      if (l.noEntitlementDetail === 'prorated_to_zero') return { key: 'generateReason_prorated_to_zero', fix: null };
+      // A line logged before the detail existed (the run history) keeps the engine's general sentence.
+      return { key: 'generateOutcome_no_entitlement', fix: 'entitlementTables' };
+    case 'not_eligible':
+      return { key: 'generateOutcome_not_eligible', fix: 'leaveTypes' };
+    case 'unconfigured_method':
+      return { key: 'generateOutcome_unconfigured_method', fix: 'leaveTypes' };
+    case 'earned_method':
+      return l.earnedMethodNotAnnualLeave
+        ? { key: 'generateOutcomeEarnedMethodNotAnnualLeave', fix: 'leaveTypes' }
+        : { key: 'generateOutcome_earned_method', fix: 'earnedAccrual' };
+    case 'frozen':
+      return { key: 'generateOutcome_frozen', fix: null };
+    case 'pack_blocked':
+      return { key: 'generateOutcome_pack_blocked', fix: null };
+    default:
+      return { key: `generateOutcome_${l.outcome}`, fix: null };
+  }
+}
+
+export type NotIncludedReason = NonNullable<LeaveGenerationEmployee['notIncluded']>['reason'];
+
+/**
+ * WHY A CHOSEN EMPLOYMENT NEVER REACHED THE ENGINE.
+ *
+ * `planLeaveGeneration` selects as at 1 January and as at the year's late edge (`asOfLate`: today for the
+ * current year, 31 December otherwise), each requiring "hired by then and not gone before then" — and only
+ * what it selects is handed to the engine. So, for an employee who was CHOSEN (picked or pasted) but not
+ * selected, the selection's own two conditions say why, checked in this order:
+ *   · joins after 31 December                                      → 'joined_after_year'
+ *   · left before 1 January                                        → 'left_before_year'
+ *   · joins after the late edge (later this year than today)       → 'not_started_yet'
+ *   · joined after 1 January and left before the late edge         → 'joined_and_left_in_year'
+ *     (the gap `planLeaveGeneration` documents: their entitlement was granted at hire)
+ * For an employee who WAS selected but has no line, the engine visited no leave type for this run
+ * ('no_leave_type': none of the chosen types is one this sweep grants). Anything else is 'not_reached'
+ * rather than a guess.
+ */
+export function notIncludedReason(
+  e: { hiredOn: string; terminatedOn: string | null },
+  p: { year: number; asOfLate: string; selected: boolean; engineVisitedAnyType: boolean },
+): NotIncludedReason {
+  if (p.selected) return p.engineVisitedAnyType ? 'not_reached' : 'no_leave_type';
+  const yearStart = `${p.year}-01-01`;
+  const yearEnd = `${p.year}-12-31`;
+  if (e.hiredOn > yearEnd) return 'joined_after_year';
+  if (e.terminatedOn != null && e.terminatedOn < yearStart) return 'left_before_year';
+  if (e.hiredOn > p.asOfLate) return 'not_started_yet';
+  if (e.terminatedOn != null && e.terminatedOn < p.asOfLate) return 'joined_and_left_in_year';
+  return 'not_reached';
+}
+
+/** The per-employee list's filter chips, in the order they are shown. */
+export const GENERATION_RESULT_FILTERS = ['all', 'granted', 'not_granted', 'not_included'] as const;
+export type GenerationResultFilter = (typeof GENERATION_RESULT_FILTERS)[number];
+
+/** Which statuses a filter chip shows. 'granted' covers "will be granted" and "already granted" alike. */
+export function generationStatusInFilter(status: LeaveGenerationEmployee['status'], f: GenerationResultFilter): boolean {
+  if (f === 'all') return true;
+  if (f === 'granted') return status === 'granted' || status === 'already_granted';
+  return status === f;
+}
+
+/** Not granted and not included first (they are what needs reading), then the rest; by name within each. */
+export function sortGenerationEmployees<T extends { status: LeaveGenerationEmployee['status']; name: string }>(rows: readonly T[]): T[] {
+  const rank = (s: LeaveGenerationEmployee['status']) => (s === 'not_granted' ? 0 : s === 'not_included' ? 1 : 2);
+  return [...rows].sort((a, b) => rank(a.status) - rank(b.status) || a.name.localeCompare(b.name));
+}
+
+/** One employee as the results list prints it (components/leave/generate-results-list.tsx). */
+export type GenerationResultRow = {
+  employmentId: string;
+  name: string;
+  employeeCode: string | null;
+  status: LeaveGenerationEmployee['status'];
+  /** Days the run grants this employee (status 'granted'); null where there is no figure (the run history). */
+  days: number | null;
+  notIncluded: LeaveGenerationEmployee['notIncluded'];
+  /** One per leave type that did not pass, in leave-type order. */
+  reasons: { leaveTypeId: string; leaveTypeName: string; reason: GenerationReason }[];
+};
+
+const byTypeName = (a: { leaveTypeName: string }, b: { leaveTypeName: string }) => a.leaveTypeName.localeCompare(b.leaveTypeName);
+
+/**
+ * Step ③: the service's per-employee result, with each employee's non-passing lines explained. One pass over the
+ * lines (grouped by employee), so a preview of thousands stays linear.
+ */
+export function previewResultRows(res: Pick<LeaveGenerationResult, 'employees' | 'lines'>): GenerationResultRow[] {
+  const reasonsBy = new Map<string, GenerationResultRow['reasons']>();
+  for (const l of res.lines) {
+    const reason = generationLineReason(l);
+    if (!reason) continue;
+    const list = reasonsBy.get(l.employmentId) ?? [];
+    list.push({ leaveTypeId: l.leaveTypeId, leaveTypeName: l.leaveTypeName, reason });
+    reasonsBy.set(l.employmentId, list);
+  }
+  return res.employees.map((e) => ({
+    employmentId: e.employmentId,
+    name: e.name,
+    employeeCode: e.employeeCode,
+    status: e.status,
+    days: e.status === 'granted' ? e.days : null,
+    notIncluded: e.notIncluded,
+    reasons: (reasonsBy.get(e.employmentId) ?? []).sort(byTypeName),
+  }));
+}
+
+/** The run history's "View results": the stored log's not-granted employees, reasons as logged at the time. */
+export function runResultRows(res: Pick<LeaveGenerationRunResults, 'employees'>): GenerationResultRow[] {
+  return res.employees.map((e) => ({
+    employmentId: e.employmentId,
+    name: e.name,
+    employeeCode: e.employeeCode,
+    status: 'not_granted',
+    days: null,
+    notIncluded: null,
+    reasons: e.lines
+      .map((l) => ({
+        leaveTypeId: l.leaveTypeId,
+        leaveTypeName: l.leaveTypeName,
+        // Stored items carry the outcome only: no accrual reach, no display details. A stored line that is not
+        // granted/already_open has no reason to be null, but the fallback keeps the type visible if it were.
+        reason: generationLineReason({ outcome: l.outcome, earnedAccrual: null, earnedMethodNotAnnualLeave: false }) ?? {
+          key: `generateOutcome_${l.outcome}`,
+          fix: null,
+        },
+      }))
+      .sort(byTypeName),
+  }));
+}
