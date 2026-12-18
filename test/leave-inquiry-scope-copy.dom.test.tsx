@@ -99,7 +99,8 @@ for(const [locale,messages] of [['en',en],['ms',ms],['zh',zh],['ta',ta],['th',th
         expect(all).not.toBeNull();
         if(selection==='all'){
           expect(all).toHaveAttribute('aria-current','true');
-          const t=createTranslator({locale,messages,namespace:'leave.inquiry'});
+          // The six catalogues as one union exceed TypeScript's instantiation depth (TS2589); the rendered text is what is checked.
+          const t=createTranslator({locale,messages,namespace:'leave.inquiry'} as unknown as Parameters<typeof createTranslator>[0]) as unknown as (key:string,values?:Record<string,unknown>)=>string;
           expect(screen.getByText(t('allEmployeesHeader',{count:people.length,companies:`${messages.people.list.company}: 1`}))).toBeVisible();
         }else{
           expect(all).not.toHaveAttribute('aria-current');

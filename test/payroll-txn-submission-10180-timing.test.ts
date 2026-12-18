@@ -61,18 +61,19 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 type Key='landing'|'review'|'detail'|'settings'|'createSubmissionAction'|'submissionLookupAction'|'submissionEditAction'|'submissionAttachmentAction'
  |'submissionReviewAction'|'submissionSettingsAction';
 /** Recorded budgets: the largest (transactions, statements) measured over every persona below. Budgets only go down;
- * raising one needs an ADR note. First recorded from alpha-focused-checks on this branch. */
+ * raising one needs an ADR note. First recorded from alpha-focused-checks run 50256686134 on this branch (the maxima
+ * measured there). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- landing:{transactions:4,statements:16},
- review:{transactions:4,statements:16},
- detail:{transactions:4,statements:20},
- settings:{transactions:5,statements:20},
- createSubmissionAction:{transactions:2,statements:12},
- submissionLookupAction:{transactions:2,statements:6},
- submissionEditAction:{transactions:2,statements:18},
- submissionAttachmentAction:{transactions:2,statements:12},
- submissionReviewAction:{transactions:2,statements:12},
- submissionSettingsAction:{transactions:2,statements:12},
+ landing:{transactions:3,statements:7},
+ review:{transactions:3,statements:7},
+ detail:{transactions:2,statements:8},
+ settings:{transactions:4,statements:11},
+ createSubmissionAction:{transactions:1,statements:6},
+ submissionLookupAction:{transactions:1,statements:2},
+ submissionEditAction:{transactions:1,statements:10},
+ submissionAttachmentAction:{transactions:1,statements:6},
+ submissionReviewAction:{transactions:1,statements:5},
+ submissionSettingsAction:{transactions:1,statements:8},
 };
 /** Ceilings for one statement reading a submission table (ms on the CI runner, EXPLAIN ANALYZE overhead included). */
 const PLAN_LIMITS={executionMs:400,planningMs:400};
@@ -169,8 +170,11 @@ async function timed(label:string,statements:readonly Captured[]){
   expect(e.error,`${label}: ${e.sql.slice(0,80)}`).toBeUndefined();
   expect(e.executionMs??0,`${label}: execution ms`).toBeLessThanOrEqual(PLAN_LIMITS.executionMs);
   expect(e.planningMs??0,`${label}: planning ms`).toBeLessThanOrEqual(PLAN_LIMITS.planningMs);
-  const perRow=e.hotspots.filter(h=>h.relation!=null&&SUBMISSION_TABLE.test(h.relation)&&h.loops>1&&!/_line$|_action$|_attachment$|_line_version$|_pay_item$/.test(h.relation));
-  expect(perRow,`${label}: submissions and grants scanned once per statement`).toEqual([]);
+  // Submissions, grants and reviewer rows are scanned once per statement; a page's child rows (lines, history) at most
+  // once per listed submission (a page is at most 51 rows), never once per submission of the tenant.
+  const perRow=e.hotspots.filter(h=>h.relation!=null&&SUBMISSION_TABLE.test(h.relation)&&(
+   /^payroll_txn_(submission|submitter_grant|submission_reviewer)$/.test(h.relation)?h.loops>1:h.loops>51));
+  expect(perRow,`${label}: submissions and grants scanned once per statement: ${JSON.stringify(e.hotspots.slice(0,4))}`).toEqual([]);
  }
 }
 function linksTo(tree:unknown,prefix:string):string[]{

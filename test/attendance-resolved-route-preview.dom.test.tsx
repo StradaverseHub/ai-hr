@@ -15,7 +15,7 @@ const CATALOGUES = [['en', en], ['ms', ms], ['zh', zh], ['ta', ta], ['th', th], 
 afterEach(cleanup);
 describe('resolved Attendance route presentation', () => {
     it.each(CATALOGUES)('renders resolved people and explicit HR alternatives in %s', (locale, messages) => {
-        const t = createTranslator({ locale, messages, namespace: 'attendanceWorkflow' });
+        const t = createTranslator({ locale, messages, namespace: 'attendanceWorkflow' } as Parameters<typeof createTranslator>[0]) as unknown as (key: string, values?: Record<string, unknown>) => string;
         render(<AttendanceResolvedRoutePreview stages={[
             { name: 'Level 1', approvers: [{ kind: 'direct_manager', employmentId: 'frozen-manager', name: 'Fictional supervisor' }, { kind: 'hr_admin', employmentId: null, name: 'HR administrators' }] },
             { name: 'Level 2', approvers: [{ kind: 'direct_manager', employmentId: 'frozen-superior', name: 'Fictional superior' }] },

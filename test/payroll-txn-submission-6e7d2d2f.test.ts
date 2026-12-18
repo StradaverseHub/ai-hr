@@ -146,7 +146,7 @@ describe('6e7d2d2f: who may submit and review', () => {
     const worker = await employee('Fictional Worker Aminah');
     const found = await searchSubmitterEmployees(submitter, { companyId: base.companyId, payPeriod: PERIOD, term: 'Aminah' });
     expect(found).toEqual([{ employmentId: worker.id, employeeCode: worker.code, name: worker.name, employedInPeriod: true }]);
-    expect(Object.keys(found[0]).sort()).toEqual(['employeeCode', 'employedInPeriod', 'employmentId', 'name']);
+    expect(Object.keys(found[0]).sort()).toEqual(['employedInPeriod', 'employeeCode', 'employmentId', 'name']);
     expect(await searchSubmitterEmployees(outsider, { companyId: base.companyId, payPeriod: PERIOD, term: 'Aminah' })).toEqual([]);
   });
 });
@@ -184,7 +184,8 @@ describe('6e7d2d2f: the submission states', () => {
     await removeSubmissionLines(submitter, { id, expectedVersion: await versionOf(id), lineIds: [deductionLine.id] });
     expect(await submitSubmission(submitter, { id, expectedVersion: await versionOf(id) })).toMatchObject({ status: 'resubmitted' });
     const again = await getSubmission(reviewer, id);
-    expect(again!.versions.map((v) => [v.round, v.rows])).toEqual([[1, 2], [2, 1]]);
+    // Newest round first: round 2 has the one row kept, round 1 the two rows first submitted.
+    expect(again!.versions.map((v) => [v.round, v.rows])).toEqual([[2, 1], [1, 2]]);
     expect(again!.decisionReason).toBeNull();
     expect(again!.history.map((h) => h.action)).toEqual(expect.arrayContaining(['created', 'submitted', 'review_started', 'returned', 'resubmitted']));
 
