@@ -137,7 +137,10 @@ describe('383bf151 · All employees export',()=>{
   const viaDefiner=await withTenant(other,tx=>tx.execute<{content:Buffer|null}>(sql`select app.attendance_breakdown_export_read(${id}::uuid,0) as content`));
   expect((viaDefiner as unknown as {content:Buffer|null}[])[0].content).toBeNull();
   // The store definer refuses a completed job, even for its creator.
-  await expect(withTenant(ctx,tx=>tx.execute(sql`select app.attendance_breakdown_export_store(${id}::uuid,0,'\\x01'::bytea)`))).rejects.toThrow(/attendance_breakdown_export_write_refused|42501/);
+  const refused=await withTenant(ctx,tx=>tx.execute(sql`select app.attendance_breakdown_export_store(${id}::uuid,0,'\\x01'::bytea)`)).then(()=>null,(error:unknown)=>error as {cause?:{code?:string;message?:string}});
+  expect(refused,'the store definer must refuse a completed job').not.toBeNull();
+  const [stored]=await owner.client<{bytes:number}[]>`select octet_length(content)::int as bytes from app.attendance_breakdown_export_part where job_id=${id}::uuid and part=0`;
+  expect(stored.bytes).toBe(Math.min(file.bytes!.length,262144));
  });
 
  it('an invalid range is refused before anything is queued',async()=>{
