@@ -13989,6 +13989,8 @@
       "generateNotIncluded_joined_and_left_in_year": "Menyertai dan berhenti dalam {year} ({from} hingga {to}); kelayakan mereka diberikan semasa mereka menyertai.",
       "generateNotIncluded_no_leave_type": "Tiada jenis cuti yang dipilih diberikan oleh larian ini: tiada satu pun mempunyai jadual kelayakan yang berkuat kuasa pada {year}.",
       "generateNotIncluded_not_reached": "Larian ini tidak sampai kepada pekerja ini.",
+      "generateNotIncluded_information_correction_review": "Perlu semakan: rekod pekerja ini telah dibetulkan dengan tarikh berkuat kuasa selepas 1 Januari {year}, jadi kelayakan {year} mereka mesti disemak secara berasingan. Keluarkan mereka daripada larian ini.",
+      "generateNeedsReviewNotice": "{count, plural, other {# pekerja perlu}} disemak sebelum kelayakan {year} boleh dijana: {names}{more, plural, =0 {} other { dan # lagi}}. Rekod mereka telah dibetulkan dengan tarikh berkuat kuasa selepas 1 Januari {year}. Pilih “Pilih satu persatu” dan keluarkan mereka, atau minta cuti terdahulu mereka disemak dahulu.",
       "generateProcessNotGranted": "{count, plural, other {# pekerja tidak akan diberikan}}. Pengesahan & Pratonton menyatakan sebabnya.",
       "generateRunsViewResults": "Lihat keputusan",
       "generateRunsHideResults": "Sembunyikan keputusan",

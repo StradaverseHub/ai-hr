@@ -13989,6 +13989,8 @@
       "generateNotIncluded_joined_and_left_in_year": "Joined and left within {year} ({from} to {to}); their entitlement was granted when they joined.",
       "generateNotIncluded_no_leave_type": "None of the chosen leave types is one this run grants: none has an entitlement table in force in {year}.",
       "generateNotIncluded_not_reached": "The run did not reach this employee.",
+      "generateNotIncluded_information_correction_review": "Needs review: this employee's records were corrected with an effective date after 1 January {year}, so their {year} entitlement must be reviewed separately. Leave them out of this run.",
+      "generateNeedsReviewNotice": "{count, plural, one {# employee needs} other {# employees need}} review before {year} entitlement can be generated: {names}{more, plural, =0 {} other { and # more}}. Their records were corrected with an effective date after 1 January {year}. Choose “Pick individually” and leave them out, or have their earlier leave reviewed first.",
       "generateProcessNotGranted": "{count, plural, one {# employee will not be granted} other {# employees will not be granted}}. Validation & Preview says why.",
       "generateRunsViewResults": "View results",
       "generateRunsHideResults": "Hide results",

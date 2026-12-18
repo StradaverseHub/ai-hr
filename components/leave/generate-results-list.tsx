@@ -113,6 +113,8 @@ export function GenerateResultsList({
         return t('generateNotIncluded_no_leave_type', { year });
       case 'not_reached':
         return t('generateNotIncluded_not_reached');
+      case 'information_correction_review':
+        return t('generateNotIncluded_information_correction_review', { year });
     }
   };
 

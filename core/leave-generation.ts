@@ -99,6 +99,7 @@ import {
 import {
   accrueEarnedLeave,
   asOfForLeaveYear,
+  informationLeaveReviewEmploymentIdsTx,
   isEarnedAccrualType,
   pairsWithLedgerRowsAfter,
   isEarnedMethod,
@@ -179,7 +180,10 @@ export type LeaveGenerationEmployee = {
   status: 'granted' | 'already_granted' | 'not_granted' | 'not_included';
   days: number;
   notIncluded: {
-    reason: 'joined_after_year' | 'left_before_year' | 'not_started_yet' | 'joined_and_left_in_year' | 'no_leave_type' | 'not_reached';
+    reason: 'joined_after_year' | 'left_before_year' | 'not_started_yet' | 'joined_and_left_in_year' | 'no_leave_type' | 'not_reached'
+      // The PREVIEW only: an information-only correction dated after 1 January needs a historical review first
+      // (`assertInformationLeavePeriodTx`). A real run over a selection that includes them is refused whole.
+      | 'information_correction_review';
     hiredOn: string;
     terminatedOn: string | null;
   } | null;
@@ -305,6 +309,13 @@ export type LeaveGenerationPlan = {
   earnedAnnualTypeIds: string[];
   /** `employmentId|leaveTypeId` keys whose following year has already started (see below). */
   nextYearStarted: string[];
+  /**
+   * PREVIEW ONLY — selected employments with an information-only correction dated after 1 January, which the
+   * engine's own guard (`assertInformationLeavePeriodTx`) refuses to process for this year. The preview leaves
+   * them out of the dry run and names them ('information_correction_review') instead of failing the whole
+   * selection. A real run never sets this: the engine still refuses a selection that includes them.
+   */
+  needsReview?: string[];
 };
 
 export async function planLeaveGeneration(
@@ -502,11 +513,27 @@ async function generate(
 ): Promise<LeaveGenerationResult> {
   const planned = await planLeaveGeneration(ctx, p);
   if (planned.empty) return planned.empty;
-  const plan = planned.plan;
+  let plan = planned.plan;
   const { year, leaveTypeIds, targets } = plan;
 
+  // ⚠️ THE PREVIEW ONLY. An employee with an information-only correction dated after 1 January makes the
+  // engine's guard refuse the WHOLE selection, and the preview used to fail with it — step ② then said "we
+  // could not work out who this covers" for every employee. The preview now asks the guard's own predicate
+  // which of the selected employees it would refuse (one statement), leaves those out of the dry run and names
+  // them. The guard is untouched and the real run is unchanged: it still refuses a selection that includes them.
+  const needsReview = dryRun
+    ? await withTenant(ctx, (tx) => informationLeaveReviewEmploymentIdsTx(tx, plan.asOf, targets))
+    : [];
+  const review = new Set(needsReview);
+  const engineTargets = review.size ? targets.filter((id) => !review.has(id)) : targets;
+  if (review.size) plan = { ...plan, needsReview };
+
   // ── ④/⑤ THE ENGINE. One call. `dryRun` is the ONLY difference between preview and commit. ───────────
-  const res = await openLeaveYear(ctx, { year, leaveTypeIds, employmentIds: targets, dryRun });
+  // ⚠️ An EMPTY `employmentIds` means EVERYONE to the engine (see `planLeaveGeneration`), so when every selected
+  // employee needs review the engine is not called at all.
+  const res = engineTargets.length
+    ? await openLeaveYear(ctx, { year, leaveTypeIds, employmentIds: engineTargets, dryRun })
+    : { rows: [] as LeaveYearGrantRow[], granted: 0, skipped: 0, forfeits: 0 };
   const engineRows = res.rows;
   const counts = { granted: res.granted, skipped: res.skipped, forfeits: res.forfeits };
 
@@ -802,7 +829,7 @@ function notIncludedEmployee(
  * set `completeLeaveGeneration` counted, and the days are the lines' own plus the earned accrual's own.
  */
 function generationEmployees(p: {
-  plan: Pick<LeaveGenerationPlan, 'year' | 'asOfLate' | 'targets' | 'givenIds'>;
+  plan: Pick<LeaveGenerationPlan, 'year' | 'asOfLate' | 'targets' | 'givenIds' | 'needsReview'>;
   lines: readonly LeaveGenerationLine[];
   chosen: readonly ChosenEmployment[];
   reached: ReadonlySet<string>;
@@ -819,6 +846,7 @@ function generationEmployees(p: {
     granting.set(l.employmentId, round2((granting.get(l.employmentId) ?? 0) + add));
   }
   const targetSet = new Set(plan.targets);
+  const needsReview = new Set(plan.needsReview ?? []);
   const engineVisitedAnyType = lines.length > 0;
   const out: LeaveGenerationEmployee[] = [];
   const ordered = [...plan.targets, ...plan.givenIds.filter((id) => !targetSet.has(id))];
@@ -826,6 +854,17 @@ function generationEmployees(p: {
     const e = chosenById.get(id);
     if (!e) continue; // not an employment this session can read: the screen names unread references itself
     if (!reached.has(id)) {
+      if (needsReview.has(id)) {
+        out.push({
+          employmentId: id,
+          name: e.name,
+          employeeCode: e.employeeCode,
+          status: 'not_included',
+          days: 0,
+          notIncluded: { reason: 'information_correction_review', hiredOn: e.hiredOn, terminatedOn: e.terminatedOn },
+        });
+        continue;
+      }
       out.push(notIncludedEmployee(e, { year: plan.year, asOfLate: plan.asOfLate, selected: targetSet.has(id), engineVisitedAnyType }));
       continue;
     }
