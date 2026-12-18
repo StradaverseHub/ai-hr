@@ -56,6 +56,9 @@ let namedRuleId:string,namedMembers:string[]=[];
 
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();
+ { const t=await owner.client.unsafe(`select schemaname||'.'||relname as rel,n_live_tup::int as live,pg_total_relation_size(relid)::bigint as bytes from pg_stat_user_tables where n_live_tup>0 order by n_live_tup desc limit 40`);
+   const big=await owner.client.unsafe(`select schemaname||'.'||relname as rel,pg_total_relation_size(relid)::bigint as bytes from pg_stat_user_tables order by pg_total_relation_size(relid) desc limit 25`);
+   console.log('PROBE4_10040 '+JSON.stringify({pool:process.env.VITEST_POOL_ID??null,afterReset:t,largest:big})); }
  fixture=await buildScaleFixture(b,{employments:5000,events:200});
  const [lt]=await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:`T10040${randomUUID().slice(0,4).toUpperCase()}`,name:'Fictional Timing Leave',paid:true,counting:'calendar_days'})
   .returning({id:schema.leaveType.id});
@@ -118,6 +121,11 @@ async function explainRolledBack(identity:Captured,statement:Captured,before?:Ca
   const clean=await tx.unsafe(`explain (analyze, buffers, format json) ${statement.sql}`,statement.params as never[]);
   const cp=(clean[0] as Record<string,unknown>)['QUERY PLAN'] as [{Plan:PlanNode}];
   const cb=(cp[0].Plan['Shared Hit Blocks']??0)+(cp[0].Plan['Shared Read Blocks']??0);
+  const scope=await tx.unsafe(`explain (analyze, buffers, format json) select app.admin_company_ids()`);
+  const sp=(scope[0] as Record<string,unknown>)['QUERY PLAN'] as [{Plan:PlanNode}];
+  const scopeBuffers=(sp[0].Plan['Shared Hit Blocks']??0)+(sp[0].Plan['Shared Read Blocks']??0);
+  const grants=await tx.unsafe(`select length(coalesce(current_setting('app.grants',true),'')) as len,app.current_tenant_id() as tenant`);
+  console.log('PROBE3_10040 '+JSON.stringify({scopeBuffers,grants}));
   console.log('PROBE_10040 '+JSON.stringify({pool:process.env.VITEST_POOL_ID??null,pid,session,cleanBuffers:cb,firstBuffers:(plan[0].Plan['Shared Hit Blocks']??0)+(plan[0].Plan['Shared Read Blocks']??0)}));
   throw ROLLBACK;
  }).catch(error=>{if(error!==ROLLBACK)throw error;});
