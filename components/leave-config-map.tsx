@@ -186,6 +186,9 @@ export type LeaveConfigScreenId =
    * the customer has already learned that this component exists to avoid.
    */
   | 'specialSetting'
+  // f03e1456 — Leave Reasons (Leave > Settings): the flat list of reasons an application picks from. One screen, one
+  // row, after Special Setting.
+  | 'leaveReasons'
   // 73772a36 — Leave Management (Leave > Settings), the employee workspace. One screen, one row, LAST.
   | 'leaveManagement';
 
@@ -258,6 +261,8 @@ export type LeaveConfigGroupId =
   // like `generate`, `earnedAccrual` and `companyRules`: the tab strip draws nothing for it today and
   // appears on its own the day a second special setting joins the group.
   | 'specialSetting'
+  // f03e1456 — a one-screen row after Special Setting, where its Settings card sits.
+  | 'leaveReasons'
   // 73772a36 — a one-screen row after Special Setting, where its Settings card sits.
   | 'leaveManagement';
 
@@ -276,6 +281,7 @@ export type LeaveConfigRowNavKey =
   | 'leaveApprovalWorkflow'
   | 'leaveCompanyRules'
   | 'leaveSpecialSetting'
+  | 'leaveReasons'
   | 'leaveManagement';
 
 type Group = {
@@ -381,6 +387,8 @@ export const LEAVE_CONFIG_MAP: Group[] = [
   // in THIS list while its row follows the inquiry row in the fly-out — the two orders still agree,
   // because the agreement is asserted over the rows whose destinations live under the module.
   { id: 'specialSetting', navKey: 'leaveSpecialSetting', items: [{ id: 'specialSetting', href: '/admin/leave-config/special-setting' }] },
+  // f03e1456 — Leave Reasons, after Special Setting as its Settings card is.
+  { id: 'leaveReasons', navKey: 'leaveReasons', items: [{ id: 'leaveReasons', href: '/admin/leave-config/reasons' }] },
   // 73772a36 — the Leave Management workspace, after Special Setting as its Settings card is.
   { id: 'leaveManagement', navKey: 'leaveManagement', items: [{ id: 'leaveManagement', href: '/admin/leave-config/leave-management' }] },
 ];
@@ -503,6 +511,7 @@ const ROW_DESCRIPTION_KEY: Record<LeaveConfigGroupId, [namespace: string, key: s
   approval: ['admin.leaveConfigApprovalChains', 'pageDescription'],
   companyRules: ['admin.leaveConfigCompanyRules', 'pageDescription'],
   specialSetting: ['admin.leaveConfigSpecialSetting', 'pageDescription'],
+  leaveReasons: ['admin.leaveReasons', 'pageDescription'],
   leaveManagement: ['admin.leaveManagement', 'pageDescription'],
 };
 

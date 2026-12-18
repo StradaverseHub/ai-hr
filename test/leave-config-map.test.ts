@@ -198,6 +198,8 @@ describe('a6fe37fc — the leave configuration map', () => {
       // Config page), so the two orders still agree — the agreement below is over the rows whose
       // destinations live under the module, and this is the last of those.
       'specialSetting',
+      // f03e1456 — Leave Reasons, after Special Setting as its row (a Leave > Settings card) is.
+      'leaveReasons',
       // 73772a36 — Leave Management LAST, because its row (a Leave > Settings card) is last.
       'leaveManagement',
     ]);
@@ -238,5 +240,7 @@ describe('a6fe37fc — the leave configuration map', () => {
     expect(byGroup.specialSetting).toEqual<LeaveConfigScreenId[]>(['specialSetting']);
     // 73772a36 — one screen (the workspace draws its own four tabs inside the page, not a map tab row).
     expect(byGroup.leaveManagement).toEqual<LeaveConfigScreenId[]>(['leaveManagement']);
+    // f03e1456 — one screen, so no tab row is drawn.
+    expect(byGroup.leaveReasons).toEqual<LeaveConfigScreenId[]>(['leaveReasons']);
   });
 });

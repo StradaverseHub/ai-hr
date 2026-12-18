@@ -1,3 +1,21 @@
+# Leave Settings > Leave Reasons (board f03e1456), 18 December 2026
+
+Reserve `10160_leave_reason`, journal index `13560`, timestamp `1795495010160`, SQL SHA-256
+`013616b1fa538c5ae1a2c6a86c50ac0658e40542579a58e2a9887cf620ba864f`. Built on main `d5a2b04351`, whose journal ends at
+`10120_payroll_tax_basis_job_log` (index `13520`). First built as `10130`; renumbered before it was pushed or applied
+anywhere, because a scan of every remote branch on 18 December 2026 found `10130` (support tickets, renumbered from
+`10110`), `10140` (leave on behalf) and `10150` (support ticket answer access) already held by other builds, none on
+main. They are lower and must reach an installation before this one: a lower number arriving after a higher one is
+applied would be silently skipped. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+One new table and one nullable column. `leave_reason` gets SELECT, INSERT and UPDATE for the application role (no
+DELETE or TRUNCATE), row security on and not forced, and three policies (tenant read; administrator insert and
+update). `leave_request` gains `leave_reason_id uuid` with the composite foreign key `leave_request_leave_reason_fk`
+to `leave_reason (id, tenant_id)`: adding a nullable column without a default and a foreign key that every existing
+row (all NULL) satisfies, under `lock_timeout` 5s. No index on the new column, no backfill, and no application data
+is written. ADR: `docs/adr/2026-12-18-leave-reasons.md`.
+
 # Recalculate Income Tax: Preview Recalculation Log and employee search (board 8a648e1b, PR 568), 17 December 2026
 
 Reserve `10120_payroll_tax_basis_job_log`, journal index `13520`, timestamp `1795495010120`, SQL SHA-256

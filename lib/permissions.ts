@@ -898,6 +898,10 @@ export const SCREENS: readonly ScreenEntry[] = [
       // permission is created. REGISTERING IT IS NOT PAPERWORK: test/function-access.test.ts fails BOTH
       // ways — a guarded page.tsx absent from REGISTERED_ROUTES, and a registered route with no page.
       '/admin/leave-config/shared-groups',
+      // f03e1456 — LEAVE REASONS' own address, a Leave Settings card: the flat list of reasons an application picks
+      // from. A ROUTE on this screen key behind the same `requireAdmin` guard as every Leave Settings page, so the
+      // people who can open Leave Settings can open it and no new permission is created (test/function-access).
+      '/admin/leave-config/reasons',
       // f1b994e3 — `/admin/leave/audit` STOOD HERE and is DELIBERATELY GONE. The Leave Config Audit tab
       // is retired into the one central Audit Trail (/admin/audit, screenKey `auditTrail` below, also
       // requireAdmin — so nobody who could open the leave page loses access). The route survives as an

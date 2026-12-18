@@ -486,6 +486,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13500,version:'7',when:1795495010100,tag:'10100_individual_import_stop_timing',breakpoints:true},
  // 17 Dec 2026 (board 8a648e1b, 10120) — Preview Recalculation Log read, employee search history part and a partial bulk_job index. No company or tenant key.
  {idx:13520,version:'7',when:1795495010120,tag:'10120_payroll_tax_basis_job_log',breakpoints:true},
+ // 18 Dec 2026 (board f03e1456, 10160) — the new leave_reason table and leave_request.leave_reason_id, keyed (id, tenant_id). No company key.
+ {idx:13560,version:'7',when:1795495010160,tag:'10160_leave_reason',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3530,6 +3532,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10040 (16282297): a named selection's employees, per rule version; row security on, not forced (as its rule's
    // table), and the application reads and writes it under the four policies registered below.
    'entitlement_eligibility_member':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   // 10160 (f03e1456): the leave reason list; row security on, not forced (as leave_type). The application reads,
+   // inserts and updates it under the three policies registered below, and has no DELETE: a reason is never deleted.
+   'leave_reason':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -3865,6 +3870,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
    {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_update',cmd:'UPDATE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
    {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_delete',cmd:'DELETE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:null},
+   // 10160 (f03e1456): the tenant reads its leave reasons (the application form offers them); an administrator adds,
+   // renames and (de)activates them. No delete policy. Each function runs once per statement.
+   {table:'leave_reason',name:'leave_reason_read',cmd:'SELECT',role:'public',using:'tenant_id = (SELECT app.current_tenant_id())',check:null},
+   {table:'leave_reason',name:'leave_reason_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
+   {table:'leave_reason',name:'leave_reason_update',cmd:'UPDATE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

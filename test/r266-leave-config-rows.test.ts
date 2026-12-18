@@ -150,7 +150,8 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // 50d9b809 — ELEVEN: Shared Leave Groups took a row and a group in the same commit, directly after
     // Entitlements (its editor was a pop-up on that screen), so the two `toEqual`s above moved together.
     // 73772a36 — TWELVE: Leave Management took a row (a Leave > Settings card) and a group in the same commit.
-    expect(ROWS).toHaveLength(12);
+    // f03e1456 — THIRTEEN: Leave Reasons took a row (a Leave > Settings card) and a group in the same commit.
+    expect(ROWS).toHaveLength(13);
   });
 
   it('5ca446db — the Leave Inquiry door is the only child with no map group, and it is where r269 put it', () => {
@@ -172,10 +173,12 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // bottom. "Last" was never this row's property — "immediately after Company rules" was — so the
     // spelling follows the property rather than the index, and both neighbours are pinned.
     // 73772a36 — UPDATED, NOT LOOSENED: Leave Management is appended below Special Setting.
-    expect(CHILDREN.map((c) => c.labelKey).slice(-4)).toEqual([
+    // f03e1456 — UPDATED, NOT LOOSENED: Leave Reasons sits between Special Setting and Leave Management.
+    expect(CHILDREN.map((c) => c.labelKey).slice(-5)).toEqual([
       'leaveCompanyRules',
       'employeeLeaveInquiry',
       'leaveSpecialSetting',
+      'leaveReasons',
       'leaveManagement',
     ]);
     // Its route is registered, unmoved, and on its OWN column — not on leaveConfig.
@@ -225,6 +228,8 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
       // r281 — its ROW is last (after the inquiry row, where the reporter drew it), so its screen is last
       // among the rows whose destinations live under the module.
       '/admin/leave-config/special-setting',
+      // f03e1456 — Leave Reasons, after Special Setting as its Settings card is.
+      '/admin/leave-config/reasons',
       // 73772a36 — Leave Management, after Special Setting as its Settings card is.
       '/admin/leave-config/leave-management',
     ]);
@@ -340,7 +345,8 @@ describe('§C · every page\'s heading is its submenu row, and its description i
       // r378 one canonical import id replaces two row ids.
       // 50d9b809 — FOURTEEN, with `sharedGroups`: the one screen of its own row.
       // 73772a36 — FIFTEEN, with `leaveManagement`: the one screen of its own row.
-      expect(ids).toHaveLength(15);
+      // f03e1456 — SIXTEEN, with `leaveReasons`: the one screen of its own row.
+      expect(ids).toHaveLength(16);
     for (const id of ids) {
       const group = leaveConfigGroupOf(id);
       const header = await leaveConfigPageHeader(id);
@@ -414,6 +420,8 @@ describe('§C · every page\'s heading is its submenu row, and its description i
         specialSetting: 'admin.leaveConfigSpecialSetting.pageDescription',
         // 73772a36 — its own namespace: the workspace describes itself (find an employee, review their leave).
         leaveManagement: 'admin.leaveManagement.pageDescription',
+        // f03e1456 — its own namespace: the list describes itself (the reasons employees choose from).
+        leaveReasons: 'admin.leaveReasons.pageDescription',
     };
     for (const [group, key] of Object.entries(descriptionKeys)) {
       const [ns, leaf] = [key.slice(0, key.lastIndexOf('.')), key.slice(key.lastIndexOf('.') + 1)];

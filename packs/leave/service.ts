@@ -155,3 +155,5 @@ export { benefitSchemeViewTx, ownBenefitSchemeViewTx } from '../../core/entitlem
 export * from '../../core/leave-inquiry';
 // 73772a36 — Leave Management workspace reads, under the inquiry snapshot above. In BOTH drift lists.
 export * from '../../core/leave-management';
+// f03e1456 — Leave Settings > Leave Reasons: the flat reason list and the application's reason decision. In BOTH drift lists.
+export * from '../../core/leave-reason';

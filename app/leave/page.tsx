@@ -77,6 +77,7 @@ import { CancelDatesDialog } from '@/components/leave/cancel-dates-dialog';
 import { EditLeaveDialog } from '@/components/leave/edit-leave-dialog';
 import { CancelLeaveDialog } from '@/components/leave/cancel-leave-dialog';
 import { RequestLeaveDialog } from '@/components/leave/request-leave-dialog';
+import { listActiveLeaveReasons } from '@/packs/leave/service';
 import { leaveApplyPrefill } from '@/lib/leave-apply-prefill';
 import { leaveCreditPrefill } from '@/lib/leave-credit-prefill';
 // 296fc027 — the employee replacement-leave request: the button beside "+ Request Leave" and the action it posts
@@ -428,6 +429,9 @@ export default async function LeavePage({
   // Feedback 8ec63139: the ESS half of this page is self-service only; `ess` is the single gate and it suppresses
   // the READS as well as the markup. (An administrator never gets here — the short page returns above.)
   const ess = !admin;
+  // f03e1456 — the apply form's reason choices (Leave Settings > Leave Reasons): one read, only when the form is
+  // offered. Empty until HR adds the first reason, and then the form keeps its typed box.
+  const leaveReasons = requestLeaveTypeOptions.length > 0 ? await listActiveLeaveReasons(session) : [];
   // 296fc027 · may this employee ask for replacement leave? THREE questions in one read: the chargeable
   // add-on, the per-company employee-request switch, and this employee's own eligibility as of today. Only
   // asked on the ESS path — an admin viewing this route sees the employee-inquiry surface, not their own.
@@ -722,6 +726,7 @@ export default async function LeavePage({
                   submitAction={requestLeaveAction}
                   previewAction={previewLeaveDeductionAction}
                   summaryAction={leaveApplySummaryAction}
+                  reasons={leaveReasons}
                 />
               )}
               {/* 296fc027 · "+ Replacement Leave Request", BESIDE "+ Request Leave" and deliberately not

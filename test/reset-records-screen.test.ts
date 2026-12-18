@@ -305,6 +305,8 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
       // reason every other addition is: a row added under app/admin/leave-config by anything OTHER than
       // the commit that names it here still fails.
       '/admin/leave-config/special-setting',
+      // f03e1456 — Leave Reasons, the Leave > Settings reason list, named here as each addition is.
+      '/admin/leave-config/reasons',
       // 73772a36 — Leave Management, the Leave > Settings employee workspace, named here as each addition is.
       '/admin/leave-config/leave-management',
     ]);

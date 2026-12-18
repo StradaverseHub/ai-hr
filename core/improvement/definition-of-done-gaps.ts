@@ -49,6 +49,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // 6c833a14 (owner exception, 4 Dec 2026, "List like siblings"): the Payroll Exclusion page ships with its
  // guide link (admin-payroll-statutory); its semantic read would be a new AI guidance purpose, so it waits beside CP38.
  'page:/payroll/exclusion',
+ // f03e1456 (owner decision, 18 Dec 2026, "List beside siblings"; listed like 73772a36's Leave Management): the Leave
+ // Reasons page ships with its guide link (admin-leave-attendance); its semantic read would be a new AI guidance purpose.
+ 'page:/admin/leave-config/reasons',
  // 6bffcfc9 (owner exception, 1 Dec 2026, "List like siblings"): the Borang A and BBCD Detail Listings ship with their guide
  // links; their semantic reads would be a new AI guidance purpose, so they wait beside the Borang A and BBCD previews.
  'page:/payroll/borang-a/listing','page:/payroll/borang-bbcd/listing',

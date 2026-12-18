@@ -209,5 +209,9 @@
  "app/admin/rewards/exemptions/actions.ts#saveSharingAction": "test/reward-budget-sharing-db.test.ts",
  "app/rewards/[unitId]/team/transfer-actions.ts#decideTransferAction": "test/reward-budget-sharing-db.test.ts",
  "app/rewards/[unitId]/team/transfer-actions.ts#raiseTransferAction": "test/reward-budget-sharing-db.test.ts",
- "app/rewards/[unitId]/team/transfer-actions.ts#reverseTransferAction": "test/reward-budget-sharing-db.test.ts"
+ "app/rewards/[unitId]/team/transfer-actions.ts#reverseTransferAction": "test/reward-budget-sharing-db.test.ts",
+ "app/admin/leave-config/reasons/page.tsx": "test/leave-reasons-10160-scale.test.ts",
+ "app/admin/leave-config/reasons/actions.ts#createLeaveReasonAction": "test/leave-reasons-10160-scale.test.ts",
+ "app/admin/leave-config/reasons/actions.ts#renameLeaveReasonAction": "test/leave-reasons-10160-scale.test.ts",
+ "app/admin/leave-config/reasons/actions.ts#setLeaveReasonActiveAction": "test/leave-reasons-10160-scale.test.ts"
 }

@@ -12,6 +12,8 @@ const expectedSettings = [
   '/admin/leave-config/types', '/admin/leave-config/shared-groups', '/admin/leave-config/balance-health', '/admin/leave-config/generate',
   '/admin/leave-config/earned-accrual', '/admin/leave-config/approval-chains',
   '/admin/leave-config/company-rules', '/admin/leave-config/special-setting',
+  // f03e1456 — Leave Reasons, after Special Setting.
+  '/admin/leave-config/reasons',
   // 73772a36 — Leave Management, one more entry AFTER the existing eight (which keep their order).
   '/admin/leave-config/leave-management',
 ];

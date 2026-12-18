@@ -99,6 +99,7 @@ const AGGREGATE: Record<string, { label: string; href?: (id: string) => string; 
   'leave-approval-template': { label: 'Approval template' },
   'scheme-leave-combined-limit': { label: 'Combined limit' },
   'leave-shared-group': { label: 'Shared leave group' },
+  'leave-reason': { label: 'Leave reason' },
   'holiday-group-holiday': { label: 'Holiday calendar entry' },
   attendance: { label: 'Attendance' },
   'attendance-correction': { label: 'Attendance correction' },
@@ -185,6 +186,7 @@ const AGGREGATE_MODULE: Record<string, string> = {
   'leave-approval-template': 'leave',
   'scheme-leave-combined-limit': 'leave',
   'leave-shared-group': 'leave',
+  'leave-reason': 'leave',
   'holiday-group-holiday': 'leave',
   // f1b994e3 — the SEVENTH entry, beyond the six the plan enumerates. The plan's promised Leave count
   // (1,231) is arithmetic that only closes if leave-cancellation-request counts as leave, and

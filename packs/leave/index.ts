@@ -118,6 +118,7 @@ import {
   HeartPulse,
   History,
   Layers,
+  ListChecks,
   Play,
   Settings2,
   Repeat2,
@@ -463,6 +464,10 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     //
     // NO `ownedSubpaths`: one screen, no tabs, no sub-screen.
     { href: '/admin/leave-config/special-setting', labelKey: 'leaveSpecialSetting', icon: Settings2 },
+    // f03e1456 — LEAVE REASONS, a Settings card (its key is in LEAVE_SETTINGS_KEYS below): the tenant's flat list of
+    // reasons an application picks from. Configuration, so it stays under Settings and not Leave > HR. Same
+    // `leaveConfig` permission column and `requireAdmin` guard as every Leave Settings page. NO `ownedSubpaths`.
+    { href: '/admin/leave-config/reasons', labelKey: 'leaveReasons', icon: ListChecks },
     // 73772a36 — LEAVE MANAGEMENT, one more entry under Leave > Settings (a Settings card, not a rail row: the key
     // is in LEAVE_SETTINGS_KEYS below, so the rail shows it under the Settings row's ownedSubpaths). The
     // workspace: the shared employee panel, the selected employee's header and four tabs. Same people as
@@ -486,7 +491,7 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
 // 50d9b809 — `leaveSharedGroups` joins the Settings cards (its page used to be a pop-up on Entitlements).
 const LEAVE_SETTINGS_KEYS = new Set([
   'leaveEntitlements', 'leaveSharedGroups', 'leaveBalanceHealth', 'leaveGenerate', 'leaveEarnedAccrual',
-  'leaveApprovalWorkflow', 'leaveCompanyRules', 'leaveSpecialSetting', 'leaveManagement',
+  'leaveApprovalWorkflow', 'leaveCompanyRules', 'leaveSpecialSetting', 'leaveReasons', 'leaveManagement',
 ]);
 export const LEAVE_SETTINGS_DESTINATIONS = LEAVE_ADMIN_DESTINATIONS.children.filter(row => LEAVE_SETTINGS_KEYS.has(row.labelKey));
 export const LEAVE_SETTINGS_HREF = '/admin/leave-config/settings';
@@ -541,6 +546,7 @@ export const leavePack: ModulePack = {
     { table: 'entitlement_template', note: 'named, effective-dated service-band day table for one leave type' },
     { table: 'entitlement_eligibility_rule', note: 'who gets which entitlement template (core/org-criteria criteria, effective-dated)' },
     { table: 'entitlement_eligibility_member', note: 'the named employees of one eligibility rule version (16282297, migration 10040)' },
+    { table: 'leave_reason', note: 'the tenant\'s flat list of leave reasons an application picks from (f03e1456, migration 10160)' },
     { table: 'entitlement_reset_archive', note: 'read-only text record of the scheme + policy configuration the reset clears' },
     // r88 1ef1cf95 — a shared group is tenant-level, not per benefit scheme (migration 0339), which is why
     // it outlived the scheme tables that used to own it rather than being dropped with them.
