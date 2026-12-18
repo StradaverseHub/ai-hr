@@ -40,6 +40,8 @@ const fake=vi.hoisted(()=>{
  const state={
   moduleOn:true,session:WRITER,tickets:new Map<string,SupportTicketDetail>(),staged:new Map<string,Staged>(),
   serial:0,numbers:0,clock:0,reads:[] as string[],posts:[] as {action:string;data:FormData}[],lastRead:null as SupportTicketDetail|null,
+  // Board 132ddc4b: the companies the desk login holds "Answer support tickets" for (app.support_desk_company_ids).
+  deskCompanies:[] as string[],
  };
  const model=()=>import('../lib/support-tickets/model');
  const id=(tag:string)=>`00000000-0000-4000-${tag}-${String(++state.serial).padStart(12,'0')}`;
@@ -105,7 +107,7 @@ const fake=vi.hoisted(()=>{
   return t;
  }
  function reset(){
-  Object.assign(state,{moduleOn:true,session:WRITER,serial:0,numbers:0,clock:0,lastRead:null});
+  Object.assign(state,{moduleOn:true,session:WRITER,serial:0,numbers:0,clock:0,lastRead:null,deskCompanies:[COMPANY]});
   state.tickets.clear();state.staged.clear();state.reads.length=0;state.posts.length=0;
  }
 
@@ -113,7 +115,10 @@ const fake=vi.hoisted(()=>{
   category:t.category,moduleCode:t.moduleCode,priority:t.priority,status:t.status,assigneeName:t.assigneeName,submittedAt:t.submittedAt,
   updatedAt:t.updatedAt,createdAt:t.createdAt});
  const pageOf=<R,>(rows:R[])=>({rows,total:{count:rows.length,capped:false},hasPrev:false,hasNext:false,anchorFound:true,sort:'updated' as const});
+ // The database's answer for the signed-in login: only the desk login holds the permission, for deskCompanies.
+ const answers=(s:{userId:string})=>s.userId===DESK.userId?state.deskCompanies:[];
  const service={
+  supportDeskCompanyIds:async(s:{userId:string})=>{state.reads.push('deskScope');return [...answers(s)];},
   supportTicketCompanyChoices:async()=>{state.reads.push('companies');return [{id:COMPANY,name:'Fictional Trading Sdn Bhd'}];},
   listMySupportTickets:async(s:{userId:string})=>{
    state.reads.push('mine');
@@ -134,10 +139,10 @@ const fake=vi.hoisted(()=>{
    state.lastRead=t&&t.reporterUserId===s.userId?copy(t):null;
    return state.lastRead;
   },
-  readSupportTicketForDesk:async(_s:unknown,companies:readonly string[],ticketId:string)=>{
+  readSupportTicketForDesk:async(s:{userId:string},companies:readonly string[]|null,ticketId:string)=>{
    state.reads.push('deskTicket');
    const t=state.tickets.get(ticketId);
-   return t&&t.status!=='draft'&&companies.includes(t.companyId)
+   return t&&t.status!=='draft'&&answers(s).includes(t.companyId)&&(companies===null||companies.includes(t.companyId))
     ?{ticket:copy(t),assignees:[{userId:DESK.userId,name:nameOf('desk')}],feedbackOpen:false}:null;
   },
  };
@@ -239,6 +244,7 @@ vi.mock('../core/entitlements',()=>({
 vi.mock('../lib/scope',()=>({
  scopedSession:async()=>({s:fake.state.session,scopeIds:[fake.COMPANY],allowedCompanyIds:[fake.COMPANY]}),
  scopedAdmin:async()=>({s:fake.state.session,scopeIds:[fake.COMPANY],allowedCompanyIds:[fake.COMPANY]}),
+ getScopeIds:async(allowed:string[])=>allowed,
 }));
 vi.mock('../components/pager',()=>({Pager:()=>null}));
 vi.mock('../packs/support-tickets/service',()=>fake.service);
@@ -493,6 +499,29 @@ describe('Support Tickets journeys (773bab8f)',()=>{
   expect(fake.state.tickets.size).toBe(0);
   await open('/support/tickets','writer');
   expect(document.body).toHaveTextContent(S.list.empty);
+ });
+
+ // Board 132ddc4b — the desk follows "Answer support tickets", not the role name: taken away, the HR administrator is sent
+ // home from the queue and finds no ticket; the menu row follows the shell's supportDeskAccess fact.
+ it('the Support Desk follows the answer permission: revoked, the queue sends home and the ticket is not found',async()=>{
+  const ticket=fake.seed();
+  await open('/support/desk','desk');
+  expect(el(`[data-support-ticket-table="desk"] a[href="/support/desk/${ticket.id}"]`)).toHaveTextContent('TKT-2026-000001');
+  fake.state.deskCompanies=[];fake.state.reads.length=0;
+  expect((await refused('/support/desk','desk')).url).toBe('/');
+  expect(fake.state.reads).toEqual(['deskScope']);
+  expect((await refused(`/support/desk/${ticket.id}`,'desk')).notFound).toBe(true);
+  // The writer never answers, even when the database would list a company for someone else.
+  fake.state.deskCompanies=[fake.COMPANY];
+  expect((await refused(`/support/desk/${ticket.id}`,'writer')).notFound).toBe(true);
+  const menu=(facts:{isAdmin:boolean;supportDeskAccess?:boolean})=>{
+   cleanup();
+   render(<NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur"><Sidebar {...facts} enabledModules={['employees','support_tickets']} defaultCollapsed={false}/></NextIntlClientProvider>);
+   fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-controls="nav-flyout-supportTickets"]')!);
+   return [...screen.getByRole('navigation',{name:messages.nav.supportTickets}).querySelectorAll('a[href]')].map((a)=>a.getAttribute('href'));
+  };
+  expect(menu({isAdmin:true,supportDeskAccess:false})).toEqual(['/support/tickets','/support/tickets/new']);
+  expect(menu({isAdmin:false,supportDeskAccess:true})).toEqual(['/support/tickets','/support/tickets/new','/support/desk']);
  });
 
  it('module off: nobody has the Support Tickets menu, and every page refuses before it reads anything',async()=>{

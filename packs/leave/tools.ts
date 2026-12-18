@@ -438,6 +438,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Pure rule selection for leave entitlement rounding (board a76bbe93): it picks which of a resolved policy\'s two rounding '
   +'rules rounds a credited figure, over a policy its caller already holds. It reads nothing by itself, so a tool call has nothing '
   +'to ask it. Classified by the a76bbe93 build (16 December 2026).',names:['creditRoundingFor']},
+ {reason:'Pure rule check for Minimum days per application (board 0a9934e0 stage 1): it compares the counted days of one '
+  +'application with the minimum on a leave type row its caller already holds, and refuses a shorter one. Submission and '
+  +'edit call it inside their own checks; it reads nothing by itself, so a tool call has nothing to ask it. Classified by '
+  +'the 0a9934e0 build (18 December 2026).',names:['assertMinDaysPerApplication']},
  {reason:'Reads behind the entitlement table administration screens (board 16282297: the table cards, the Select Eligible '
   +'Employees panel, View list, the leave type code check and the new leave type set-up\'s Review). Which employees an entitlement table holds is configuration a '
   +'person keeps, no Leave tool reads it, and the agent capability inventory keeps the screen\'s actions on the backlog; a '
@@ -464,6 +468,16 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'leaveManagementYearInputsTx (board faec69d3) reads the Leave Year selector\'s inputs the same way, and '
   +'leaveManagementDetailRecordsTx (board e69ea031) the records behind one overview row.',
   names:['leaveManagementDetailRecordsTx','leaveManagementHeaderTx','leaveManagementYearInputsTx','verifiedInquirySelectionTx']},
+ {reason:'Composition variants of Request on Behalf / Approve on Behalf (board 60c7dca0): the permitted companies, the chosen '
+  +'employee or approver, the current step\'s approvers and an ordinary decision\'s acting record, read inside the transaction '
+  +'its caller already holds, so no tool call can run them on their own.',names:['currentLeaveApproversTx','currentLeaveStepKindsTx','leaveOnBehalfApproverTx','leaveOnBehalfCompaniesTx','leaveOnBehalfPersonTx','ordinaryLeaveActingTx']},
+ {reason:'The screens and the decision of Request on Behalf / Approve on Behalf (board 60c7dca0). Acting for someone else stays '
+  +'human-only: both server actions are on the backlog in lib/ai/agent-capability-inventory.ts (approve and confirm), and a '
+  +'contract is the owner\'s decision, not the build\'s.',names:['decideLeaveOnBehalf','leaveOnBehalfPerson','leaveOnBehalfPurposesHeld','leaveOnBehalfQueue','searchLeaveOnBehalfPeople']},
+ {reason:'Builds a SQL fragment for an owner\'s statement (board 60c7dca0, the current step\'s approvers); it reads nothing by itself.',
+  names:['currentLeaveApproversSql']},
+ {reason:'Pure shaping of an acting record its caller already holds into event payload keys (board 60c7dca0); it reads nothing.',
+  names:['leaveActingPayload']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

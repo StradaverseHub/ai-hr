@@ -277,6 +277,14 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13520,version:'7',when:1795495010120,tag:'10120_payroll_tax_basis_job_log',breakpoints:true},
  // 17 Dec 2026 (board 773bab8f, 10130) — Support Tickets stage 1: six new tables, grants, read rules and four owner functions.
  {idx:13530,version:'7',when:1795495010130,tag:'10130_support_tickets',breakpoints:true},
+ // 18 Dec 2026 (board 60c7dca0, 10140) — leave on-behalf submitter and acting-mode columns (nullable), app.approval_history_page redefined, one read definer.
+ {idx:13540,version:'7',when:1795495010140,tag:'10140_leave_on_behalf',breakpoints:true},
+ // 18 Dec 2026 (board 132ddc4b, 10150) — "Answer support tickets": one capability, grants to System and HR administrator groups, two desk definers and the desk read rules.
+ {idx:13550,version:'7',when:1795495010150,tag:'10150_support_ticket_answer_access',breakpoints:true},
+ // 18 Dec 2026 (board f092b402, 10160) — Support ticket emails (opt-in): one email category and three restated functions; no rows.
+ {idx:13560,version:'7',when:1795495010160,tag:'10160_support_ticket_email',breakpoints:true},
+ // 18 Dec 2026 (board 0a9934e0 stage 1, 10170) — leave_type.min_days_per_application (nullable, CHECK; no backfill).
+ {idx:13570,version:'7',when:1795495010170,tag:'10170_leave_type_min_days_per_application',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -733,6 +741,8 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     'public.reward_branch_rating':()=>['id','created_at','updated_at','note'],
     'public.reward_yer_branch':()=>['branch_rating_id','updated_at'],
     'public.reward_branch_legacy':()=>['recorded_at'],
+    // 10150 (132ddc4b) grants "Answer support tickets" to each administrator group with a fresh grant id at the time it ran.
+    'public.access_group_grant':row=>row.capability_id==='support.ticket.answer'?['id','created_at']:[],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];

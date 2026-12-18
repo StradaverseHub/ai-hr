@@ -672,6 +672,8 @@
     "searchErrorId": "搜索错误编号",
     "organisationNames": "组织名称",
     "leaveManagement": "假期管理",
+    "leaveRequestOnBehalf": "代为申请",
+    "leaveApproveOnBehalf": "代为审批",
     "supportTickets": "支持工单",
     "myTickets": "我的工单",
     "submitTicket": "提交工单",
@@ -1107,6 +1109,8 @@
       "directSuperiorPeriodFrom": "自",
       "directSuperiorPeriodTo": "至",
       "directSuperiorPeriodCurrent": "当前",
+      "directSuperiorOnDate": "该日期的直属上级：{name}（自 {date} 起）",
+      "directSuperiorOnDateNone": "该日期的直属上级：无",
       "directSuperiorPeriodsTitle": "直属上级期间",
       "directSuperiorPeriodEdit": "编辑",
       "directSuperiorPeriodRemove": "删除",
@@ -2838,6 +2842,9 @@
           "whole_employee_selection_required": "请纳入或排除该员工的完整事件顺序，不能跳过其中个别事件。",
           "employee_sequence_invalid": "该员工的其他事件存在错误。请修正完整事件顺序后再保存。",
           "test_superior_not_available": "此雇佣记录已标记为测试记录，不能被选为新的直属上级。",
+          "superior_not_employed_on_date": "直属上级在生效日期并未在职。请填写该日期适用的上级。",
+          "superior_other_company_on_date": "直属上级在生效日期属于另一家[[legalEntity.oneLower]]。请填写该日期与员工同一[[legalEntity.oneLower]]的上级。",
+          "superior_reporting_loop": "该直属上级会在生效日期形成汇报循环（员工本人，或向其汇报的人）。请选择其他上级。",
           "position_or_grade_required": "请输入新的职位或职级。",
           "probation_required": "该员工目前不在试用期。请检查已记录的雇佣日期。",
           "probation_end_must_be_later": "请输入晚于该员工当前最终试用期结束日的日期。",
@@ -3058,6 +3065,9 @@
           "templateCorrectHint": "完整布局，含[[legalEntity.one]]编号、变更前、操作、异动事件编号和原因，用于更新或撤销已记录的调动。",
           "referenceCompaniesPicked": "Reference 工作表中的[[legalEntity.otherLower]]",
           "referenceCompaniesHint": "Reference 工作表只列出这些[[legalEntity.otherLower]]允许的值。文件仍可填写您可导入的任何[[legalEntity.oneLower]]的员工。",
+          "referenceDetailCompanies": "显示这些[[legalEntity.otherLower]]的详细值（部门、职位…）",
+          "referenceDetailHint": "[[legalEntity.one]]下拉列表和[[legalEntity.one]] ID 表列出您可导入的所有[[legalEntity.oneLower]]。详细值仅列出已勾选的[[legalEntity.otherLower]]。任何[[legalEntity.oneLower]]的行仍会被接受。",
+          "referenceDetailNote": "已列出 %total% 个[[legalEntity.otherLower]]中 %count% 个的详细值。上表中任何[[legalEntity.oneLower]]的行都会被接受。",
           "selectAllCompanies": "全选",
           "clearCompanies": "清除",
           "hiredListLabel": "入职（仅在移除所有现有异动事件时）",
@@ -3071,6 +3081,11 @@
         "payrollEffectSalary": "基本薪资自 {date} 起变为 {amount}",
         "payrollEffectPaymentMethod": "付款方式自 {date} 起变为 {method}",
         "payrollEffectNone": "无",
+        "companyOnDate": "该日期的[[legalEntity.one]]：{name}",
+        "superiorOnDateNone": "该日期的直属上级：无",
+        "superiorOnDateFromRow": "该日期的直属上级：{name}（来自此行）",
+        "superiorOnDateKept": "该日期的直属上级：{name}（保留，自 {date} 起）",
+        "superiorOnDateHidden": "不显示（超出您的访问范围）",
         "payrollEffectHistory": "仅为历史记录 - 不用于薪酬计算",
         "viewPayroll": "打开薪酬",
         "replace": {
@@ -4369,7 +4384,8 @@
       "cancellationAdminOnly": "只有人力资源管理员才能代员工取消休假。",
       "cancellationAdminOwnLeave": "您无法在此取消自己的休假。请在\"我的休假\"中申请取消。",
       "cancellationAlreadyFinal": "此休假已被拒绝或已取消，无需取消。",
-      "cancellationAlreadyApproved": "此休假已获批准。请使用“取消日期”申请取消。"
+      "cancellationAlreadyApproved": "此休假已获批准。请使用“取消日期”申请取消。",
+      "leaveTypeApplicationTooShort": "{typeName} 每次申请至少需要 {minDays} 天；本申请计为 {days} 天。请申请更多天数。"
     },
     "documentLabel": "证明文件",
     "documentHint": "某些请假类型需要（例如医疗证明）。允许的文件类型和大小限制取决于所选的请假类型。",
@@ -4811,7 +4827,11 @@
       "cancelledByAt": "由 {name} 取消 · {date}",
       "cancelledAt": "已取消 {date}",
       "cancelledAutomaticallyAt": "取消已自动批准 · {date}",
-      "cancellationRequestedAt": "申请取消于 {date}"
+      "cancellationRequestedAt": "申请取消于 {date}",
+      "progressSubmittedOnBehalf": "由 {name} 代为提交",
+      "actingOnBehalf": "{name}，代表 {approver}（代为审批）",
+      "actingAdministrator": "{name}（HR，代 {approver}）",
+      "actingDelegate": "{name}（代理 {approver}）"
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -13667,7 +13687,18 @@
         "partial": "{count} 名员工无法处理，保持不变：{reason} 请再次运行以完成。",
         "alreadyRunning": "另一位管理员正在运行此操作。请在其完成后重试。",
         "failedNothingChanged": "运行已停止：{reason} 未做任何更改。"
-      }
+      },
+      "workspaceSearchLabel": "搜索休假类型",
+      "workspaceSearchPlaceholder": "按名称或代码搜索",
+      "workspaceSearchNoMatch": "没有与搜索匹配的休假类型。",
+      "workspaceUnsavedDot": "有未保存的更改",
+      "workspaceLeaveUnsavedTitle": "不保存就离开？",
+      "workspaceLeaveUnsavedDescription": "此休假类型有尚未保存的更改。现在离开，这些更改将丢失。",
+      "workspaceLeaveUnsavedLeave": "不保存并离开",
+      "workspaceLeaveUnsavedStay": "留下",
+      "bannerShowDetails": "显示详情",
+      "bannerHideDetails": "隐藏详情",
+      "followUpJobsBanner": "{count, plural, other {# 项后续重新计算正在进行}}"
     },
     "holidays": {
       "pageTitle": "公共假期",
@@ -14025,7 +14056,10 @@
         "duplicateLogins": "仅限集团级管理员。合并只合并登录账户，人员档案和人事记录不会改变。",
         "loginActivation": "仅限集团级管理员，适用于尚无登录账户的人员。",
         "organisationNames": "管理员可以查看这些名称。只有全集团管理员可以更改，因为名称会显示在每家[[legalEntity.oneLower]]的页面上。",
-        "supportTickets": "每个已登录账户都可以提交工单，并且只能看到自己的工单和草稿。回复工单属于支持服务台一栏：HR 管理员，仅限其管理的[[legalEntity.otherLower]]。"
+        "leaveRequestOnBehalf": "仅列出您持有 leave.apply_on_behalf 权限的[[legalEntity.otherLower]]中的在职员工（默认 HR 管理员和超级管理员）。申请遵循该员工自己的假期规则、余额和审批链。",
+        "leaveApproveOnBehalf": "仅列出您持有 leave.approve_on_behalf 权限的[[legalEntity.otherLower]]中的审批人（默认 HR 管理员和超级管理员）。每项决定都需要备注，并记录为代表审批人作出。",
+        "supportTickets": "每个已登录账户都可以提交工单，并且只能看到自己的工单和草稿。支持服务台供角色拥有“回复支持工单”权限（角色和用户组）的人员使用，仅限该权限覆盖的[[legalEntity.otherLower]]；默认是 HR 管理员和系统管理员。",
+        "supportDesk": "需要“回复支持工单”权限（角色和用户组），默认授予 HR 管理员和系统管理员。只显示该权限覆盖的[[legalEntity.otherLower]]的工单。"
       },
       "scopedTo": "范围限定为 {company} 及其子[[legalEntity.otherLower]]",
       "screen": {
@@ -15897,7 +15931,7 @@
       "codeRequired": "请输入代码。",
       "codeShape": "请使用 2 至 32 个大写字母、数字或下划线，并以字母开头（例如 AL 或 STUDY_LEAVE）。",
       "codeTaken": "代码 {code} 已被 {name} 使用。请选择其他代码。",
-      "basicMoreSettingsNote": "较少更改的设置（对 AI 隐藏名称、员工标签位置和员工假期视图）保留在假期类型的第一个标签页中。",
+      "basicMoreSettingsNote": "较少更改的设置“对 AI 隐藏名称”保留在假期类型的第一个标签页中。",
       "saving": "保存中…",
       "next": "下一步",
       "back": "上一步",
@@ -16006,7 +16040,7 @@
       },
       "moreSettings": {
         "title": "更多设置",
-        "hint": "此假期类型在员工休假页签中的位置、员工在假期摘要中看到的内容，以及是否向 AI 透露此类型的名称。"
+        "hint": "是否将此类型的名称告知 AI。"
       },
       "entitlementStep": {
         "schemeExplainer": "资格（“谁有资格”标签）决定员工能否休这种假。当存在多张额度表时，福利方案决定员工获得“哪一张”额度表；没有方案涵盖的员工，则获得此处指定的默认额度表。"
@@ -16022,7 +16056,61 @@
         "otherTabsHelp": "在您离开此休假类型之前，这些更改会一直保留。",
         "invalid": "未保存任何内容。请重新加载页面后重试。",
         "notFound": "此休假类型已不存在。未保存任何内容。",
-        "unexpected": "由于意外问题，无法保存。未保存任何内容。请重试。"
+        "unexpected": "由于意外问题，无法保存。未保存任何内容。请重试。",
+        "discardConfirmTitle": "放弃此步骤的更改？",
+        "discardConfirmDescription": "您在此步骤所做的更改将丢失，并重新显示已保存的设置。",
+        "discardConfirmKeep": "继续编辑"
+      },
+      "employeeAccessNote": "员工符合资格时即可查看并申请此假期类型。请在“谁符合资格”中设置。",
+      "stepUnsaved": "此步骤有未保存的更改",
+      "stepFailed": "此步骤上次保存失败",
+      "step1Rules": {
+        "limitsTitle": "申请限制",
+        "limitsHint": "此假期类型单次申请的最短和最长天数。",
+        "minDaysLabel": "每次申请最少天数",
+        "minDaysPlaceholder": "无最少天数",
+        "minDaysHelp": "以 0.5 天为单位。留空表示无最少天数。员工提交或修改申请时，按申请计算的天数进行检查。已在审批中的申请不会重新检查。",
+        "minDaysMessageHelp": "申请低于最少天数时，向员工显示此内容以代替标准提示。",
+        "minDaysEmergency": "紧急假没有最少天数：它在事件发生后申请。",
+        "halfDayWarning": "此假期类型允许半天申请，但最少天数为 {min} 天，因此所有半天申请都会被拒绝。",
+        "durationTitle": "假期天数计算",
+        "durationCalendar": "每个日历日都计算",
+        "durationWorking": "仅计算工作日",
+        "durationAlsoCount": "同时计算以下日子：",
+        "durationHelp": "示例：周五至周一的申请，周六为休息日，周日为非工作日。每个日历日都计算：4 天。仅计算工作日：2 天；勾选休息日为 3 天；再勾选非工作日为 4 天。申请期间的公共假期仅在勾选公共假期时计算。",
+        "durationLocked": "此假期类型已有申请，因此不能再更改此选项：部分取消已批准的假期时会按当前规则退还天数。如需不同规则，请新建假期类型。",
+        "durationTicksNotApplied": "已勾选部分日子类型，但此假期类型按每个日历日计算，因此这些勾选不会生效。",
+        "durationRestOffNote": "仅在轮班排班中才区分休息日和非工作日。在固定每周排班中，这两个勾选的作用相同。",
+        "carryTitle": "结转",
+        "carryNone": "不结转",
+        "carryFixed": "最多 {n} 天",
+        "carryPercent": "剩余余额的 {n}%",
+        "timingTitle": "申请时间",
+        "timingEmergency": "紧急假没有补申请期限或提前通知要求：它在事件发生后申请。",
+        "fieldsTitle": "申请字段",
+        "attachmentLabel": "附件",
+        "reasonLabel": "原因",
+        "required": "必填",
+        "optional": "选填",
+        "fieldsHelp": "附件详情（多少天后需要、文件类型和大小）在第 4 步“如何申请”中设置，并在附件为必填时适用。",
+        "movedEdit": "在第 1 步中编辑",
+        "movedNote": "在第 1 步“假期类型”中设置。",
+        "valueNotSet": "未设置",
+        "valueDays": "{n} 天"
+      },
+      "step1Layout": {
+        "basicTitle": "基本信息",
+        "visualTitle": "外观",
+        "cycleTitle": "假期周期",
+        "required": "必填",
+        "previewLabel": "员工看到的样式：",
+        "visualNote": "这些设置只改变外观，不影响假期权益或计算。",
+        "limitsSummary": "最少 {min} · 最多 {max}",
+        "timingSummary": "补申请：{back} · 提前通知：{advance}",
+        "timingSummaryEmergency": "无补申请期限或提前通知要求（紧急假）",
+        "fieldsSummary": "附件：{attachment} · 原因：{reason}",
+        "payrollSendOn": "发送至薪资模块",
+        "payrollSendOff": "不发送至薪资模块"
       },
       "policyTab": {
         "entitlement": "周期、累计与余额",
@@ -17995,6 +18083,11 @@
       "extended": "已延长",
       "terminated": "已终止",
       "escalated": "已升级"
+    },
+    "acting": {
+      "delegate": "代理 {name}",
+      "administrator": "HR，代 {name}",
+      "on_behalf": "{name}（代为审批）"
     }
   },
   "payrollConfig": {
@@ -18336,6 +18429,7 @@
       "requiredHint": "请填写此步骤的必填字段以继续。",
       "reviewHint": "请检查以下配置，然后保存。使用“上一步”返回任意步骤进行修改。",
       "reviewDraftNote": "保存为草稿的政策不会应用于薪资计算。准备就绪后可从政策列表中激活。",
+      "unsavedChanges": "此政策有未保存的更改。要离开此页面并放弃这些更改吗？",
       "steps": {
         "info": "政策信息",
         "cutOff": "截止周期",
@@ -28528,7 +28622,8 @@
       "rewards": "奖励",
       "toil": "补休",
       "employee_master_reports": "员工主档报表附件",
-      "onboarding": "入职"
+      "onboarding": "入职",
+      "support_tickets": "支持工单"
     },
     "groupAdminHelp": "只有集团管理员可更改整个组织的类别设置。",
     "assessmentReminder": {
@@ -34667,14 +34762,16 @@
       "modules": {
         "securityCenter": "安全中心",
         "people": "人员",
-        "lifecycle": "员工生命周期"
+        "lifecycle": "员工生命周期",
+        "supportTickets": "支持工单"
       },
       "rows": {
         "securityPermissions": "安全与权限",
         "employeeRecords": "人事管理（员工记录）",
         "movementHistory": "异动历史",
         "profileReview": "员工变更申请审核",
-        "probation": "试用期"
+        "probation": "试用期",
+        "supportTickets": "支持服务台（回复工单）"
       },
       "help": {
         "intro": "只有系统已强制执行的操作才能勾选。[[legalEntity.oneLower]]范围适用于[[legalEntity.oneLower]]级权限。",
@@ -34682,7 +34779,8 @@
         "employeeRecords": "查看和维护所选[[legalEntity.otherLower]]的员工记录。",
         "movementHistory": "删除已记录的异动事件。需要员工记录的编辑权限。",
         "profileReview": "决定符合条件的资料变更申请。",
-        "probation": "为所有有权[[legalEntity.otherLower]]配置试用期。适用于整个客户。"
+        "probation": "为所有有权[[legalEntity.otherLower]]配置试用期。适用于整个客户。",
+        "supportTickets": "在支持服务台阅读、回复、分派并关闭所选[[legalEntity.otherLower]]的支持工单。HR 管理员和系统管理员默认拥有此权限。"
       }
     },
     "members": {
@@ -34775,7 +34873,8 @@
       "workforceMaintain": "维护员工资料",
       "movementDelete": "删除员工异动事件",
       "probationModule": "管理所有[[legalEntity.otherLower]]的试用期",
-      "profileReview": "审核符合条件的资料更改"
+      "profileReview": "审核符合条件的资料更改",
+      "supportTicketAnswer": "回复所选[[legalEntity.otherLower]]的支持工单"
     },
     "workforceReadOnly": "您可以查看此员工记录。您当前的人事权限不允许修改。",
     "workforceCommandHint": "您可以修改员工编号。此页的其他资料仅供查看。",
@@ -37951,7 +38050,8 @@
       "workflow_readiness": "资料完整性",
       "workflow_review": "雇佣评审",
       "workflow_rewards": "奖励",
-      "workflow_toil": "补休"
+      "workflow_toil": "补休",
+      "workflow_support_tickets": "支持工单"
     },
     "list": "所有自动邮件",
     "when": "发送时机",
@@ -54326,6 +54426,58 @@
       "forbidden": "只有全集团系统管理员可以更改这些名称。",
       "readOnly": "这些名称尚不能更改。",
       "unavailable": "无法保存名称，请重试。"
+    }
+  },
+  "leaveOnBehalf": {
+    "requestTitle": "代为申请",
+    "requestHelp": "选择员工，然后为其申请假期。申请遵循其自己的假期规则、余额和审批链，绝不会自动批准。",
+    "approveTitle": "代为审批",
+    "approveHelp": "选择无法处理的审批人，然后批准或拒绝在其当前级别等待的假期申请。",
+    "noPermission": "您的角色没有此权限。如有需要，请联系管理员。",
+    "requestSameRules": "适用与员工本人申请时相同的检查、余额和审批链。申请会记录您为提交人。",
+    "noLeaveTypes": "该员工没有可以申请的假期类型。",
+    "searchEmployee": "按员工编号或姓名搜索员工",
+    "searchApprover": "按员工编号或姓名搜索审批人",
+    "searchPlaceholder": "例如 EMP-0123 或姓名",
+    "search": "搜索",
+    "resultsEmployees": "您可以代为申请的员工",
+    "resultsApprovers": "您可以代为处理的审批人",
+    "choose": "选择",
+    "noResults": "没有符合此搜索且您可以代为处理的人员。",
+    "pages": "页面",
+    "first": "第一页",
+    "next": "下一页",
+    "banner": "正在代表 {name} 申请",
+    "approverBanner": "正在代审批人 {name} 处理",
+    "changeEmployee": "更换员工",
+    "changeApprover": "更换审批人",
+    "pendingTitle": "等待 {name} 处理的申请",
+    "pendingEmpty": "没有等待此审批人且您可以决定的事项。",
+    "approveAudit": "仅决定当前级别。历史记录会将您记录为代表此审批人操作的人，并附上您的备注。",
+    "reason": "原因",
+    "submittedOnBehalfBy": "由 {name} 代为提交",
+    "noteLabel": "备注（必填）",
+    "notePlaceholder": "您为何代审批人作出决定",
+    "rejectReasonLabel": "拒绝原因（拒绝时必填）",
+    "rejectReasonPlaceholder": "将显示给员工",
+    "approveOnBehalf": "代为批准",
+    "rejectOnBehalf": "代为拒绝",
+    "submittedToast": "已代表 {name} 提交假期申请。",
+    "stepRecorded": "已代为批准此级别。申请将转到下一位审批人。",
+    "approvedToast": "已代表审批人批准假期。",
+    "rejectedToast": "已代表审批人拒绝假期。",
+    "errors": {
+      "notAllowed": "您没有为此员工代为操作的权限。",
+      "notFound": "未找到此申请。",
+      "invalid": "请检查信息后重试。",
+      "self": "您不能决定自己的假期申请。",
+      "isApprover": "您是此申请的审批人，请在“审批”中处理。",
+      "notApprover": "所选人员不是此申请当前级别的审批人。",
+      "notPending": "此申请已不再等待决定。",
+      "submitter": "此申请由您代员工提交，因此您不能再代审批人作出决定。",
+      "noteRequired": "请添加备注，说明您为何代审批人作出决定。",
+      "stale": "自您打开后此申请已有变动。请先刷新页面再作决定。",
+      "rejectReason": "请填写拒绝原因。"
     }
   },
   "supportTickets": {

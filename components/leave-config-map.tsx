@@ -344,18 +344,8 @@ export const LEAVE_CONFIG_MAP: Group[] = [
       { id: 'importLeaveData', href: '/admin/leave-config/import' },
     ],
   },
-  // 3f15ffdb (r362) — LEAVE HISTORY DATA IMPORT, ONE SCREEN, ITS OWN ROW, DIRECTLY AFTER LEAVE
-  // ADJUSTMENTS. The tab row renders nothing for a group of one (see `LeaveConfigMap` below), so this
-  // entry buys the same two things Balance Health's does: the page's heading is its ROW's `nav` label
-  // through `leaveConfigPageHeader`, and the row↔group agreement stays 1:1 in both directions. The
-  // alternative — a third tab of the group above — was the wrong shape and is the whole point of the
-  // item: that row is called Leave Adjustments and describes itself as adjusting balances, and this
-  // tool adjusts none. Immediately after it because a migration loads the balances, then the records.
-  {
-    id: 'leaveDataImport',
-    navKey: 'leaveDataImport',
-    items: [{ id: 'leaveDataImport', href: '/admin/leave-config/data-import' }],
-  },
+  // 67ecc50f — the Leave Data Import group MOVED to the end of this list, because its row (now a Leave > Settings
+  // card) is last.
   // db55d08a (r369) — LEAVE B/F DATA IMPORT, ONE SCREEN, ITS OWN ROW, DIRECTLY AFTER LEAVE HISTORY DATA
   // IMPORT. The tab row renders nothing for a group of one (see `LeaveConfigMap` below), so this entry buys
   // the same two things its neighbour's does: the page's heading is its ROW's `nav` label through
@@ -400,6 +390,15 @@ export const LEAVE_CONFIG_MAP: Group[] = [
   { id: 'specialSetting', navKey: 'leaveSpecialSetting', items: [{ id: 'specialSetting', href: '/admin/leave-config/special-setting' }] },
   // 73772a36 — the Leave Management workspace, after Special Setting as its Settings card is.
   { id: 'leaveManagement', navKey: 'leaveManagement', items: [{ id: 'leaveManagement', href: '/admin/leave-config/leave-management' }] },
+  // 3f15ffdb (r362) / r378 — LEAVE DATA IMPORT, one screen holding both imports (history and B/F), a group of
+  // ONE so no tab row is drawn; the page's heading is its row's `nav` label through `leaveConfigPageHeader`.
+  // 67ecc50f — LAST, because its row is now the last Leave > Settings card (it was directly after Leave
+  // Adjustments in the HR group). Being a Settings destination also gives the page the Back to Leave Settings link.
+  {
+    id: 'leaveDataImport',
+    navKey: 'leaveDataImport',
+    items: [{ id: 'leaveDataImport', href: '/admin/leave-config/data-import' }],
+  },
 ];
 
 /**

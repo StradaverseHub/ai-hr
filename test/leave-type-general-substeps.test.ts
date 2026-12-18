@@ -209,14 +209,9 @@ describe('e1a51aea · Details keeps the existing General content — as tab 1', 
  * type, they carry an applies-company-wide badge, and putting them inside a per-type walk would say
  * something untrue about their scope.
  */
-/*
- * 9fc1a7ab (Stage 1) — FOURTH RELOCATION, SAME INVARIANT. The approved plan puts "Leave cycle and earning" at the head
- * of the Leave Policy tab, so the sub-form moved from tab 1 to the "What they are entitled to" step (the policy tab's
- * first step), ahead of the earning method it scopes. It still has exactly ONE home.
- */
-describe('4d6eae7b · Leave Year Type (per-type cycle override) — on the Leave Policy step, ahead of earning', () => {
+describe('4d6eae7b · Leave Year Type (per-type cycle override) — on tab 1, with Details', () => {
   it('posts the yearCycle tri-state marker + the yearCycleValue select through updateTypeAction', () => {
-    const seg = tabSegment('entitlement');
+    const seg = tabSegment('identity');
     expect(seg).toContain('<input type="hidden" name="yearCycle" value="1" />');
     expect(seg).toContain('name="yearCycleValue"');
     // 2e1666ba rev 4 — the four cycles, listed by the shared DescribedSelect, and no "Company default" fallback any
@@ -233,7 +228,7 @@ describe('4d6eae7b · Leave Year Type (per-type cycle override) — on the Leave
   // f3a64d90 switched Anniversary-to-Calendar ON (its engine semantics shipped with that item), so the
   // option is now SELECTABLE and its pending-engine note is gone — the inverse of the e1a51aea assertion.
   it('renders Anniversary-to-Calendar SELECTABLE with no pending-engine note (f3a64d90)', () => {
-    const seg = tabSegment('entitlement');
+    const seg = tabSegment('identity');
     // 2e1666ba rev 4 — the option is a DescribedSelect entry with no `disabled` key at all.
     expect(seg).toContain("{ value: 'a2c', label: t('subStep.yearTypeA2c'), description: t('subStep.yearTypeA2cHelp') },");
     expect(seg).not.toContain("t('subStep.pendingEngineNote')");
@@ -244,12 +239,12 @@ describe('4d6eae7b · Leave Year Type (per-type cycle override) — on the Leave
   });
 
   // ONE HOME — the invariant 1e4eb8af introduced, kept verbatim and simply pointed the other way.
-  it('lives ONLY on the entitlement step — no other tab hosts a second copy', () => {
+  it('lives ONLY on tab 1 — no other tab hosts a second copy', () => {
     // THE INVARIANT IS THE POINT AND IT IS UNCHANGED: this sub-form has exactly ONE home. Two copies
     // would be two tri-state markers writing one column from different places, which is how a saved
     // override silently gets reset. 1e4eb8af moved it, 4d6eae7b moved it back, a6fe37fc moved it onto a
     // tab — three relocations, one invariant, and this is the assertion that survived all three.
-    for (const other of TABS.filter((k) => k !== 'entitlement')) {
+    for (const other of TABS.filter((k) => k !== 'identity')) {
       expect(tabSegment(other).includes('name="yearCycleValue"'), `${other} has a second copy`).toBe(false);
     }
     // The whole screen contains exactly ONE of each control, wherever it lives.
@@ -280,8 +275,11 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
   // Everything 9816a5ad pinned about them — one destination, per-half markers, no policy write — is
   // asserted unchanged below, against the tab that now holds them.
   it('both forms post setTypeRulesAction, and no longer post updatePolicyAction', () => {
+    // 0a9934e0 stage 1 — Carry Forward moved to Step 1 (tab 1), still posting setTypeRulesAction; Earning stays on tab 3.
     const seg = tabSegment('entitlement');
-    expect((seg.match(/action=\{setTypeRulesAction\}/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect((seg.match(/action=\{setTypeRulesAction\}/g) ?? []).length).toBeGreaterThanOrEqual(1);
+    expect(tabSegment('identity')).toContain('<CarryPolicyForm t={t} rules={rules} action={setTypeRulesAction} leaveTypeId={id} />');
+    expect(tabSegment('identity')).not.toContain('action={updatePolicyAction}');
     // The regression that matters: if either sub-step goes back to writing a policy row, it becomes a
     // control that saves and does nothing, which is worse than an absent one.
     expect(seg).not.toContain('action={updatePolicyAction}');

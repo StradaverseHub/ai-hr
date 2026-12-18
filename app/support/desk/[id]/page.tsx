@@ -7,7 +7,7 @@ import { Card, Field, PageHeader, btnGhost, btnPrimary, inputCls, pageWideCls } 
 import { SupportTicketFilePicker } from '@/components/support-tickets/file-picker';
 import { SupportTicketConversation, SupportTicketDetails, supportTicketFileLabels } from '@/components/support-tickets/ticket-views';
 import { requireModule } from '@/lib/authz';
-import { scopedAdmin } from '@/lib/scope';
+import { scopedSession } from '@/lib/scope';
 import {
   SUPPORT_TICKET_PRIORITIES, SUPPORT_TICKET_RESOLUTION_MAX, SUPPORT_TICKET_TEAM_MAX, SUPPORT_TICKET_TEXT_MAX, canMoveSupportTicket,
   deskStatusChoices,
@@ -22,14 +22,16 @@ import {
  * Board 773bab8f — one ticket on the Support Desk: the details and the whole conversation (internal notes included, each
  * marked), then the desk's tools: assign and set priority, team and status; reply, ask for information or write an
  * internal note; resolve; close or reopen; and copy an Enhancement Request to Feedback while this customer's Feedback
- * menu is on. Reads: the ticket in one read-only transaction and the assignable administrators of its company.
+ * menu is on. Reads: the ticket in one read-only transaction and the people who answer its company's tickets. Board
+ * 132ddc4b: the ticket is found only for someone holding "Answer support tickets" for its company (the database
+ * decides, app.support_desk_company_ids); anyone else gets "not found".
  */
 export default async function SupportDeskTicketPage({ params }: { params: Promise<{ id: string }> }) {
   await requireModule('support_tickets');
-  const { s, allowedCompanyIds } = await scopedAdmin();
+  const { s } = await scopedSession();
   const t = await getTranslations('supportTickets');
   const { id } = await params;
-  const found = (allowedCompanyIds ?? []).length ? await readSupportTicketForDesk(s, allowedCompanyIds ?? [], id) : null;
+  const found = await readSupportTicketForDesk(s, null, id);
   if (!found) notFound();
   const { ticket, assignees, feedbackOpen } = found;
   const statusChoices = deskStatusChoices(ticket.status);

@@ -54,3 +54,13 @@ a leave type is used, a safer archive and a way to start a new type from an exis
    inactive; one transaction, audited as `leave-type.created` with `duplicatedFrom`.
 7. **Old addresses redirect.** `types?editTemplate=` → the Entitlement Table tab on that table; `types?editRule=` →
    Leave Policy with the same parameter; the explain parameters on the Entitlement Table tab → Employee Assignment.
+
+## Amendment, 19 December 2026: merged with staging batch10c
+
+5bd47b9c and 0a9934e0 (shipped on main in batch10a/10c) put the Leave Cycle, carry forward and the application limits,
+duration calculation, timing and fields in Step 1 of the leave type, each with one form. Step 1 (`identity`) is drawn on
+the Leave Type tab, so those settings are edited there, not on Leave Policy as decision 1 first said; the Leave Policy
+steps show them read-only, and their "Edit in Step 1" opens Step 1 of the same leave type on the Leave Type tab
+(`leaveTypeStepHref`). Review & Activate's cycle and carry forward links go there too. Nothing else changed: each setting
+still has one form, one marker and one writer. `duplicateLeaveType` copies `min_days_per_application` (migration 10170)
+with every other leave type column.

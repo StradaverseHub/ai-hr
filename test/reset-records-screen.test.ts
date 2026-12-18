@@ -297,8 +297,7 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
       '/admin/leave-config/shared-groups',
       '/admin/leave-config/balance-health',
       '/admin/leave-config/adjustments',
-      // r378 consolidates importer rows; reset-record ownership remains unchanged.
-      '/admin/leave-config/data-import',
+      // r378 consolidated the importer rows; 67ecc50f moved that row to the end (a Leave > Settings card).
       '/admin/leave-config/leave-credit',
       '/admin/leave-config/generate',
       // r281 (09386e29) — UPDATED, NOT LOOSENED, and for the third time for the same reason. A later,
@@ -315,6 +314,8 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
       '/admin/leave-config/special-setting',
       // 73772a36 — Leave Management, the Leave > Settings employee workspace, named here as each addition is.
       '/admin/leave-config/leave-management',
+      // 67ecc50f — Leave Data Import, moved here as the last Leave > Settings card; reset-record ownership unchanged.
+      '/admin/leave-config/data-import',
     ]);
     // The one child that is deliberately NOT a Leave Config screen, named so the filter above cannot
     // silently start hiding a second one (its own shape is pinned in test/r269-*).

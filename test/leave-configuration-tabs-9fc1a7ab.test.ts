@@ -11,6 +11,7 @@ import {
   LEAVE_POLICY_HREF,
   LEAVE_WORKSPACE_STEPS,
   leaveConfigTabHref,
+  leaveTypeStepHref,
   leaveWorkspaceStepIn,
   selectedLeaveTypeFrom,
 } from '../lib/leave-configuration-tabs';
@@ -68,14 +69,28 @@ describe('9fc1a7ab · which workspace tab draws which step', () => {
     expect(leaveWorkspaceStepIn('type', null)).toBe('identity');
   });
 
-  it('the Leave Cycle is drawn on the policy step, ahead of the earning method', () => {
+  // Merged with 5bd47b9c / 0a9934e0 (batch10c): the Leave Cycle, carry forward and the application limits, timing,
+  // duration and fields live in Step 1 (`identity`), which only the Leave Type tab draws. The Leave Policy tab shows
+  // them read-only, and its "Edit in Step 1" and Review & Activate's fix links open Step 1 on the Leave Type tab.
+  it('the Leave Cycle has one home, Step 1, and the Leave Policy tab links there to edit what moved', () => {
     const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
     const tab3 = tabs.slice(tabs.indexOf("{drawn('entitlement') && ("), tabs.indexOf("{drawn('application') && ("));
     const tab1 = tabs.slice(tabs.indexOf("{drawn('identity') && ("), tabs.indexOf("{drawn('eligibility') && ("));
+    expect(tab1.length).toBeGreaterThan(1000);
     expect(tab3.length).toBeGreaterThan(1000);
-    expect(tab3).toContain('name="yearCycleValue"');
-    expect(tab1).not.toContain('name="yearCycleValue"');
-    expect(tab3.indexOf('name="yearCycleValue"')).toBeLessThan(tab3.indexOf('<EarningMethodForm'));
+    expect(tab1).toContain('name="yearCycleValue"');
+    expect(tab3).not.toContain('name="yearCycleValue"');
+    expect(tabs.match(/name="yearCycleValue"/g)).toHaveLength(1);
+    // Every moved setting's read-only line carries the Leave Type tab's address when Step 1 is not drawn here.
+    expect(tabs).toContain("const stepOneHref = view && !steps.includes('identity') ? leaveTypeStepHref(id, 'identity') : undefined;");
+    const moved = tabs.match(/<MovedToStepOne testId=/g) ?? [];
+    expect(moved.length).toBeGreaterThan(0);
+    expect(tabs.match(/editHref=\{stepOneHref\}/g) ?? []).toHaveLength(moved.length);
+    expect(leaveTypeStepHref(ID, 'identity')).toBe(`/admin/leave-config/types?openType=${ID}&openStep=identity#type-${ID}`);
+    // Review & Activate's cycle and carry links go to Step 1; the Leave Type tab opens the step the link names.
+    const page = read('app/admin/leave-config/types/page.tsx');
+    expect(page).toContain("step === 'cycle' || step === 'carry'\n      ? leaveTypeStepHref(id, 'identity')");
+    expect(page).toContain('(leaveWorkspaceStepsFor(view) as readonly string[]).includes(sp.openStep)');
   });
 });
 

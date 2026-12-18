@@ -70,9 +70,9 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     requiresDocument: false, mandatoryAfterDays: null, allowedMimeTypes: null, maxDocBytes: 10 * 1024 * 1024,
     employeeRemarkRequired: false, hrRemarkRequired: false, backdatingLimitDays: null, maxDaysPerLeaveYear: null,
     maxDaysPeriod: null, maxConsecutiveDays: null, maxConsecutiveUnit: null, minAdvanceDays: null,
-    minAdvanceDayType: null, customMessages: null, essViewConfig: null, formulaExplanations: null,
+    minAdvanceDayType: null, customMessages: null,
     dayTypeInclusion: null, color: 'blue', icon: 'graduationcap', leaveUnit: 'day', yearCycleOverride: null,
-    probationEligibility: null, visibleToEmployee: null, employeeCanApply: null, essPlacement: null, role: null,
+    probationEligibility: null, role: null,
     counting: 'working_days', perDateApproval: false, duplicateApplicationPolicy: 'allow', overrideRules: null,
     allowNegativeBalance: false, maxNegativeBalance: null, balanceSourceTypeId: null, allowUnpaidLeave: false,
     employeeCancelApproved: false, cancelNoticeDays: 0, cancelAutoApprove: false, cancelNotify: false,
@@ -92,7 +92,6 @@ function mount(loc: Locale, data: LeaveTypeTabsData) {
         orgAssignmentOptions={options}
         orgInactiveLabels={inactiveLabels}
         balanceSourceOptions={[]}
-        formulaTemplate={null}
         openTab="eligibility"
         updateTypeAction={noop}
         archiveTypeAction={noop}

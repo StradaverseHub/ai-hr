@@ -1,21 +1,15 @@
 /**
- * Leave Type Employee Visibility (feedback 7b11f1c1).
+ * Leave Type Employee Visibility (feedback 7b11f1c1) — RETIRED by bcf3c0ce (owner-approved plan).
  *
- * Two additive, NULLABLE boolean columns on leave_type (migration 0190): visible_to_employee +
- * employee_can_apply. Both null on every existing row ⇒ today's exact behaviour (visible + can-apply), no
- * backfill. This is the SINGLE SOURCE OF TRUTH for employee-facing leave-type visibility / can-apply.
- *
- * Coverage:
- *   - migration columns exist + round-trip a boolean.
- *   - resolver default: null ⇒ visible + can-apply (backward compatible) on the two /me gates.
- *   - visibility gate: leaveBalances drops a hidden type from the ESS balance list (no-activity tail) while
- *     keeping a visible one; admin/HR listLeaveTypes is NEVER gated (still sees the hidden type).
- *   - can-apply gate: listEligibleLeaveTypesFor (the apply dropdown) drops an employee_can_apply=false type,
- *     independent of visibility (a visible-but-not-can-apply type still appears in leaveBalances).
- *   - server-side authority: requestLeave rejects an employee_can_apply=false type for an ordinary employee
- *     (LeaveApplyNotAllowedError) and an admin bypasses via the isAdmin override path.
- *   - statutory safety: updateLeaveType refuses employee_can_apply=false on a statutory code (ANNUAL etc.).
- *   - updateLeaveType tri-state + before/after audit on leave-type.updated.
+ * The two NULLABLE columns of migration 0190 (visible_to_employee, employee_can_apply) are KEPT in the database,
+ * so the change can be reversed, but nothing reads or writes them any more. Eligibility alone decides who sees
+ * and applies for a leave type. This file pins the new contract on real fixtures:
+ *   - the columns still exist and keep their stored values through any save (no writer);
+ *   - POSITIVE: a type stored as hidden or closed, that the employee IS eligible for, appears in their
+ *     balances and in Request Leave, and requestLeave accepts it from an ordinary employee;
+ *   - NEGATIVE: a type the employee is NOT eligible for is still absent from both and still refused by
+ *     requestLeave — for the employee and for HR alike — whatever was stored;
+ *   - HR's own read (listLeaveTypes, includeHidden) is unchanged: it shows every type.
  */
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
@@ -23,14 +17,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { updateLeaveType } from '../core/admin';
-import { LeaveApplyNotAllowedError, requestLeave } from '../core/leave';
+import { LeaveIneligibleError, requestLeave } from '../core/leave';
 import { listLeaveTypes, listEligibleLeaveTypesFor, leaveBalances } from '../core/read';
 import type { SessionContext } from '../db/client';
 import {
   adminCtx,
   closeAll,
   createAppUser,
-  latestEventPayload,
   migrateTestDb,
   owner,
   resetDb,
@@ -47,7 +40,7 @@ function uniqCode(prefix = 'VIS'): string {
 /** Insert an active, unrestricted (everyone-eligible), calendar-counted leave type. */
 async function leaveType(
   code: string,
-  opts: { visibleToEmployee?: boolean | null; employeeCanApply?: boolean | null } = {},
+  opts: { visibleToEmployee?: boolean | null; employeeCanApply?: boolean | null; eligibility?: Record<string, unknown> | null } = {},
 ): Promise<string> {
   const [row] = await owner.db
     .insert(schema.leaveType)
@@ -60,6 +53,7 @@ async function leaveType(
       counting: 'calendar_days',
       visibleToEmployee: opts.visibleToEmployee ?? null,
       employeeCanApply: opts.employeeCanApply ?? null,
+      eligibility: opts.eligibility ?? null,
     })
     .returning({ id: schema.leaveType.id });
   return row.id;
@@ -89,151 +83,89 @@ beforeEach(async () => {
   b = await seedBase();
 });
 
-describe('migration 0190 — visibility columns', () => {
-  it('exist and round-trip a boolean on a fresh test DB', async () => {
+async function storedFlags(id: string) {
+  const [row] = await owner.db
+    .select({ v: schema.leaveType.visibleToEmployee, a: schema.leaveType.employeeCanApply })
+    .from(schema.leaveType)
+    .where(eq(schema.leaveType.id, id));
+  return row;
+}
+
+/** Hired 2020-01-01: a 600-month minimum service is a rule they cannot meet. */
+const NOT_ELIGIBLE = { minServiceMonths: 600 };
+
+describe('migration 0190 columns are kept, with no writer (bcf3c0ce)', () => {
+  it('still exist and round-trip a boolean', async () => {
     const id = await leaveType(uniqCode(), { visibleToEmployee: false, employeeCanApply: false });
-    const [row] = await owner.db
-      .select({ v: schema.leaveType.visibleToEmployee, a: schema.leaveType.employeeCanApply })
-      .from(schema.leaveType)
-      .where(eq(schema.leaveType.id, id));
-    expect(row?.v).toBe(false);
-    expect(row?.a).toBe(false);
+    expect(await storedFlags(id)).toEqual({ v: false, a: false });
   });
 
-  it('default to null (⇒ visible + can-apply) when not set', async () => {
+  it('an ordinary save leaves both stored values exactly as they were', async () => {
+    const id = await leaveType(uniqCode(), { visibleToEmployee: false, employeeCanApply: false });
+    await updateLeaveType(adminCtx(b), { id, name: 'Renamed (fictional)' });
+    expect(await storedFlags(id)).toEqual({ v: false, a: false });
+  });
+
+  it('a stale caller passing the retired keys changes nothing', async () => {
     const id = await leaveType(uniqCode());
-    const [row] = await owner.db
-      .select({ v: schema.leaveType.visibleToEmployee, a: schema.leaveType.employeeCanApply })
-      .from(schema.leaveType)
-      .where(eq(schema.leaveType.id, id));
-    expect(row?.v).toBeNull();
-    expect(row?.a).toBeNull();
+    const stale = { id, name: 'X', visibleToEmployee: false, employeeCanApply: false };
+    await updateLeaveType(adminCtx(b), stale as unknown as Parameters<typeof updateLeaveType>[1]);
+    expect(await storedFlags(id)).toEqual({ v: null, a: null });
   });
 });
 
-describe('visibility gate — leaveBalances (/me)', () => {
-  it('a hidden type is dropped from the ESS balance list; a visible one stays; null ⇒ visible', async () => {
+describe('POSITIVE — an eligible type that was hidden or closed now appears and is accepted', () => {
+  it('appears in the employee\'s own balances', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
-    const shown = await leaveType(uniqCode('SHOWN'));
-    const hidden = await leaveType(uniqCode('HIDDEN'), { visibleToEmployee: false });
-    const defaulted = await leaveType(uniqCode('DEFAULT')); // null ⇒ visible
-
-    const bal = await leaveBalances(ctx, employmentId);
-    const ids = new Set(bal.map((r) => r.leaveTypeId));
-    expect(ids.has(shown)).toBe(true);
-    expect(ids.has(defaulted)).toBe(true);
-    expect(ids.has(hidden)).toBe(false);
+    const hidden = await leaveType(uniqCode('HID'), { visibleToEmployee: false });
+    const closed = await leaveType(uniqCode('CLS'), { employeeCanApply: false });
+    const ids = new Set((await leaveBalances(ctx, employmentId)).map((r) => r.leaveTypeId));
+    expect(ids.has(hidden)).toBe(true);
+    expect(ids.has(closed)).toBe(true);
   });
 
-  it('admin/HR listLeaveTypes is NEVER gated — the hidden type is still returned', async () => {
-    const hidden = await leaveType(uniqCode('HIDDEN'), { visibleToEmployee: false });
-    const types = await listLeaveTypes(adminCtx(b), { includeArchived: true });
+  it('appears in Request Leave', async () => {
+    const { ctx, employmentId } = await hireEmployeeCtx();
+    const hidden = await leaveType(uniqCode('HID'), { visibleToEmployee: false });
+    const closed = await leaveType(uniqCode('CLS'), { employeeCanApply: false });
+    const ids = new Set((await listEligibleLeaveTypesFor(ctx, employmentId)).map((r) => r.id));
+    expect(ids.has(hidden)).toBe(true);
+    expect(ids.has(closed)).toBe(true);
+  });
+
+  it('requestLeave accepts a closed type from an ordinary employee (no LeaveApplyNotAllowedError)', async () => {
+    const { ctx, employmentId } = await hireEmployeeCtx();
+    const closed = await leaveType(uniqCode('CLS'), { employeeCanApply: false, visibleToEmployee: false });
+    await expect(
+      requestLeave(ctx, { employmentId, leaveTypeId: closed, startDate: '2026-07-01', endDate: '2026-07-01' }),
+    ).resolves.toMatchObject({ days: 1 });
+  });
+});
+
+describe('NEGATIVE — eligibility still decides, whatever was stored', () => {
+  it('an ineligible type stored as visible and open is absent from balances and Request Leave', async () => {
+    const { ctx, employmentId } = await hireEmployeeCtx();
+    const eligible = await leaveType(uniqCode('OK'));
+    const ineligible = await leaveType(uniqCode('NO'), { eligibility: NOT_ELIGIBLE, visibleToEmployee: true, employeeCanApply: true });
+    const menu = new Set((await listEligibleLeaveTypesFor(ctx, employmentId)).map((r) => r.id));
+    expect(menu.has(eligible)).toBe(true);
+    expect(menu.has(ineligible)).toBe(false);
+  });
+
+  it('requestLeave refuses an ineligible type for the employee AND for HR', async () => {
+    const { ctx, employmentId } = await hireEmployeeCtx();
+    const ineligible = await leaveType(uniqCode('NO'), { eligibility: NOT_ELIGIBLE, employeeCanApply: true });
+    await expect(
+      requestLeave(ctx, { employmentId, leaveTypeId: ineligible, startDate: '2026-07-01', endDate: '2026-07-01' }),
+    ).rejects.toBeInstanceOf(LeaveIneligibleError);
+    await expect(
+      requestLeave(adminCtx(b), { employmentId, leaveTypeId: ineligible, startDate: '2026-07-01', endDate: '2026-07-01' }),
+    ).rejects.toBeInstanceOf(LeaveIneligibleError);
+  });
+
+  it('HR\'s own list is unchanged: it shows every type, stored hidden or not', async () => {
+    const hidden = await leaveType(uniqCode('HID'), { visibleToEmployee: false });
+    const types = await listLeaveTypes(adminCtx(b), { includeArchived: false });
     expect(types.some((t) => t.id === hidden)).toBe(true);
-    expect(types.find((t) => t.id === hidden)?.visibleToEmployee).toBe(false);
-  });
-});
-
-describe('can-apply gate — listEligibleLeaveTypesFor (apply dropdown)', () => {
-  it('drops an employee_can_apply=false type but keeps a visible-but-not-can-apply type in leaveBalances', async () => {
-    const { ctx, employmentId } = await hireEmployeeCtx();
-    const canApply = await leaveType(uniqCode('APPLY'));
-    const noApply = await leaveType(uniqCode('NOAPPLY'), { employeeCanApply: false }); // visible, cannot apply
-
-    const menu = await listEligibleLeaveTypesFor(ctx, employmentId);
-    const menuIds = new Set(menu.map((r) => r.id));
-    expect(menuIds.has(canApply)).toBe(true);
-    expect(menuIds.has(noApply)).toBe(false);
-
-    // Independent switch: it is still visible in the balance list.
-    const bal = await leaveBalances(ctx, employmentId);
-    expect(bal.some((r) => r.leaveTypeId === noApply)).toBe(true);
-  });
-});
-
-describe('server-side authority — requestLeave', () => {
-  it('rejects an employee_can_apply=false type for an ordinary employee', async () => {
-    const { ctx, employmentId } = await hireEmployeeCtx();
-    const noApply = await leaveType(uniqCode('NOAPPLY'), { employeeCanApply: false });
-    await expect(
-      requestLeave(ctx, { employmentId, leaveTypeId: noApply, startDate: '2026-07-01', endDate: '2026-07-01' }),
-    ).rejects.toBeInstanceOf(LeaveApplyNotAllowedError);
-  });
-
-  it('an HR admin bypasses the can-apply block (isAdmin override path)', async () => {
-    const { employmentId } = await hireEmployeeCtx();
-    const noApply = await leaveType(uniqCode('NOAPPLY'), { employeeCanApply: false });
-    await expect(
-      requestLeave(adminCtx(b), { employmentId, leaveTypeId: noApply, startDate: '2026-07-01', endDate: '2026-07-01' }),
-    ).resolves.toMatchObject({ days: 1 });
-  });
-
-  it('a can-apply=true (or null) type is not blocked for an ordinary employee', async () => {
-    const { ctx, employmentId } = await hireEmployeeCtx();
-    const ok = await leaveType(uniqCode('OK')); // null ⇒ can apply
-    await expect(
-      requestLeave(ctx, { employmentId, leaveTypeId: ok, startDate: '2026-07-02', endDate: '2026-07-02' }),
-    ).resolves.toMatchObject({ days: 1 });
-  });
-});
-
-describe('statutory safety — updateLeaveType', () => {
-  it('refuses employee_can_apply=false on a statutory code (ANNUAL)', async () => {
-    // seedBase already seeds ANNUAL (unique per tenant) — reuse it rather than inserting a duplicate.
-    const [annual] = await owner.db
-      .select({ id: schema.leaveType.id })
-      .from(schema.leaveType)
-      .where(eq(schema.leaveType.code, 'ANNUAL'));
-    await expect(
-      updateLeaveType(adminCtx(b), { id: annual.id, name: 'Annual', employeeCanApply: false }),
-    ).rejects.toThrow(/statutory/i);
-  });
-
-  it('allows employee_can_apply=false on a non-statutory code', async () => {
-    const custom = await leaveType(uniqCode('CUSTOM'));
-    await expect(
-      updateLeaveType(adminCtx(b), { id: custom, name: 'Custom', employeeCanApply: false }),
-    ).resolves.toBeUndefined();
-    const t = (await listLeaveTypes(adminCtx(b), { includeArchived: true })).find((x) => x.id === custom);
-    expect(t?.employeeCanApply).toBe(false);
-  });
-
-  it('allows visible_to_employee=false on a statutory code (hiding is not blocked)', async () => {
-    const sick = await leaveType('SICK');
-    await expect(
-      updateLeaveType(adminCtx(b), { id: sick, name: 'Sick', visibleToEmployee: false }),
-    ).resolves.toBeUndefined();
-  });
-});
-
-describe('updateLeaveType — tri-state + audit', () => {
-  it('a visibility-only save persists both flags and reads back via the admin projection', async () => {
-    const id = await leaveType(uniqCode(), { visibleToEmployee: true, employeeCanApply: true });
-    await updateLeaveType(adminCtx(b), { id, name: uniqCode(), visibleToEmployee: false, employeeCanApply: false });
-    const t = (await listLeaveTypes(adminCtx(b), { includeArchived: true })).find((x) => x.id === id);
-    expect(t?.visibleToEmployee).toBe(false);
-    expect(t?.employeeCanApply).toBe(false);
-  });
-
-  it('an unrelated save (rename only) leaves the two columns untouched', async () => {
-    const id = await leaveType(uniqCode(), { visibleToEmployee: false, employeeCanApply: false });
-    await updateLeaveType(adminCtx(b), { id, name: 'Renamed' });
-    const [row] = await owner.db
-      .select({ v: schema.leaveType.visibleToEmployee, a: schema.leaveType.employeeCanApply })
-      .from(schema.leaveType)
-      .where(eq(schema.leaveType.id, id));
-    expect(row?.v).toBe(false);
-    expect(row?.a).toBe(false);
-  });
-
-  it('records before/after on the leave-type.updated event', async () => {
-    const id = await leaveType(uniqCode(), { visibleToEmployee: true, employeeCanApply: true });
-    await updateLeaveType(adminCtx(b), { id, name: uniqCode(), visibleToEmployee: false, employeeCanApply: false });
-    const payload = await latestEventPayload(b.tenantId, id, 'leave-type.updated');
-    const before = payload?.before as Record<string, unknown>;
-    const after = payload?.after as Record<string, unknown>;
-    expect(before.visibleToEmployee).toBe(true);
-    expect(before.employeeCanApply).toBe(true);
-    expect(after.visibleToEmployee).toBe(false);
-    expect(after.employeeCanApply).toBe(false);
   });
 });

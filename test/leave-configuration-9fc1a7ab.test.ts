@@ -214,6 +214,10 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
  it('duplicate copies settings and running tables, starts inactive, and copies no balance, rule or application',async()=>{
   const fd=new FormData();
   fd.set('sourceId',typeId);fd.set('code','FICT_COPY_9FC');fd.set('name','Fictional Policy Leave 9fc (copy)');
+  // 0a9934e0 (migration 10170) — the Step 1 minimum and its message are leave type settings too: set on the source so
+  // their copy is not vacuous, and cleared again after.
+  const [prior]=await owner.db.select({customMessages:schema.leaveType.customMessages}).from(schema.leaveType).where(eq(schema.leaveType.id,typeId));
+  await owner.db.update(schema.leaveType).set({minDaysPerApplication:'1.50',customMessages:{...((prior.customMessages as Record<string,string>|null)??{}),minDaysPerApplication:'Fictional minimum message'}}).where(eq(schema.leaveType.id,typeId));
   let target='';
   const run=await measure('duplicate','group',async()=>{target=await redirectOf(()=>duplicateLeaveTypeAction(fd));},'duplicate');
   expect(run.row.transactions).toBeGreaterThan(0);
@@ -223,8 +227,11 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   expect(copy.archivedAt,'starts inactive').not.toBeNull();
   expect(target).toContain(`#type-${copy.id}`);
   expect(copy.role).toBeNull();
-  for(const k of ['paid','counting','accrualMethod','durations','requiresDocument','eligibility','yearCycleOverride','category'] as const)
+  for(const k of ['paid','counting','accrualMethod','durations','requiresDocument','eligibility','yearCycleOverride','category','minDaysPerApplication','customMessages'] as const)
    expect(copy[k],k).toEqual(source[k]);
+  expect(copy.minDaysPerApplication).toBe('1.50');
+  expect((copy.customMessages as Record<string,string>|null)?.minDaysPerApplication).toBe('Fictional minimum message');
+  await owner.db.update(schema.leaveType).set({minDaysPerApplication:null,customMessages:prior.customMessages}).where(eq(schema.leaveType.id,typeId));
   const tables=await owner.db.select({name:schema.entitlementTemplate.name,lineageId:schema.entitlementTemplate.lineageId,serviceBands:schema.entitlementTemplate.serviceBands})
    .from(schema.entitlementTemplate).where(eq(schema.entitlementTemplate.leaveTypeId,copy.id));
   expect(tables.map(t=>t.name).sort()).toEqual(['Fictional Table A','Fictional Table B']);

@@ -34,7 +34,9 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
  const [job,setJob]=useState<MovementImportJobProgress|null>(null),[check,setCheck]=useState<MovementCheckJobProgress|null>(null);
  // Board 0fa3eb53 — which layout to download ("New events" is the default) and the companies its Reference lists.
  const [template,setTemplate]=useState<'new'|'correct'>('new');
- const [referenceCompanies,setReferenceCompanies]=useState<string[]>(()=>companies.some(co=>co.id===defaultCompanyId)?[defaultCompanyId!]:companies.slice(0,1).map(co=>co.id));
+ // Board 7117b03e — the pick only chooses whose detailed values the Reference lists: every company is always in the
+ // Company drop-down and the Company ID table. All are ticked when there are 10 or fewer; otherwise the current company.
+ const [referenceCompanies,setReferenceCompanies]=useState<string[]>(()=>companies.length<=10?companies.map(co=>co.id):companies.some(co=>co.id===defaultCompanyId)?[defaultCompanyId!]:companies.slice(0,1).map(co=>co.id));
  // Board 0fa3eb53 step 1 — "Remove all existing Movement events before import" (unticked = today's behaviour). The tick
  // only asks the check to do it; what the screen shows and the save does come from the check's own result
  // (preview.replaceHistory), never from this box. `checkedReplace` is the tick as the last check was asked.
@@ -57,6 +59,10 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
   if(effect.paymentMethod!==undefined)parts.push(t('payrollEffectPaymentMethod',{method:paymentMethodLabel(effect.paymentMethod),date}));
   return parts.length?parts.join('; '):t('payrollEffectNone');
  };
+ // Board 0eb763ed — the Direct Superior in force on the row's date: the file's value, or the one kept with its own date.
+ const superiorText=(superior:NonNullable<MovementImportRow['superior']>)=>!superior.since?t('superiorOnDateNone')
+  :superior.fromRow?t('superiorOnDateFromRow',{name:superior.name??t('superiorOnDateHidden')})
+  :t('superiorOnDateKept',{name:superior.name??t('superiorOnDateHidden'),date:movementIssueDate(superior.since)});
  const reachesPayroll=(row:MovementImportRow)=>!!row.payrollEffect&&!('historyOnly' in row.payrollEffect)&&(row.payrollEffect.basicSalary!==undefined||row.payrollEffect.paymentMethod!==undefined);
  const reset=()=>{revision.current++;setPreview(null);setResult(null);setAttempt(null);setSelected([]);setAcknowledge(false);setError(null);setConfirming(false);setTyped('');setClosedAck(false);};
  useEffect(()=>()=>{revision.current++;},[]);
@@ -153,8 +159,8 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
     <label className="flex items-start gap-2"><input className="mt-1" type="radio" name="movement-template" disabled={busy} checked={template==='new'} onChange={()=>setTemplate('new')}/><span>{word('templateEvents','Movement events (one row per event)')}<span className="block text-xs text-muted-foreground">{word('templateEventsHint','One row for each event: Employee ID, Effective Date, Event Type and a column for each field. A blank cell means no change. Hired rows update the first hire.')}</span></span></label>
     <label className="flex items-start gap-2"><input className="mt-1" type="radio" name="movement-template" disabled={busy} checked={template==='correct'} onChange={()=>setTemplate('correct')}/><span>{word('templateCorrect','Correct existing events')}<span className="block text-xs text-muted-foreground">{word('templateCorrectHint','The full layout with Company ID, Before, Action, Movement Event ID and Reason, to update or roll back recorded movements.')}</span></span></label>
    </fieldset>
-   {companies.length>1&&<details className="text-sm"><summary className="cursor-pointer">{word('referenceCompaniesPicked','Companies on the Reference sheet')} ({referenceCompanies.length})</summary>
-    <p className="mt-1 text-xs text-muted-foreground">{word('referenceCompaniesHint','The Reference sheet lists the allowed values of these companies only. Files can still name employees of any company you may import for.')}</p>
+   {companies.length>1&&<details open className="text-sm" data-testid="movement-reference-companies"><summary className="cursor-pointer">{word('referenceDetailCompanies','Show detailed values (departments, positions…) for these companies')} ({referenceCompanies.length}/{companies.length})</summary>
+    <p className="mt-1 text-xs text-muted-foreground">{word('referenceDetailHint','The Company drop-down and the Company ID table list every company you may import for. Detailed values are listed for the ticked companies only. Rows for any company are still accepted.')}</p>
     <div className="mt-2 flex gap-3 text-xs"><button type="button" className="text-primary underline" disabled={busy} onClick={()=>setReferenceCompanies(companies.map(co=>co.id))}>{word('selectAllCompanies','Select all')}</button><button type="button" className="text-primary underline" disabled={busy} onClick={()=>setReferenceCompanies([])}>{word('clearCompanies','Clear')}</button></div>
     <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">{companies.map(co=><li key={co.id}><label className="flex items-center gap-2"><input type="checkbox" disabled={busy} checked={referenceCompanies.includes(co.id)} onChange={e=>setReferenceCompanies(current=>e.target.checked?[...current,co.id]:current.filter(id=>id!==co.id))}/>{co.name}</label></li>)}</ul>
    </details>}
@@ -181,6 +187,8 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
      {row.errors.length>0&&<p className="text-xs text-destructive">{issueText(row.errors)}</p>}
      {!!row.closedPayrollPeriods?.length&&<p className="text-xs text-amber-700 dark:text-amber-400">{t('sheet.closedPayrollRow',{periods:row.closedPayrollPeriods.join(', ')})}</p>}
      {!!row.warnings?.length&&<p className="text-xs text-amber-700 dark:text-amber-400">{issueText(row.warnings)}</p>}
+     {row.companyOnDate&&<p className="text-xs" data-testid="movement-company-on-date">{t('companyOnDate',{name:row.companyOnDate})}</p>}
+     {row.superior&&<p className="text-xs" data-testid="movement-superior-on-date">{superiorText(row.superior)}</p>}
      {row.payrollEffect&&<p className="text-xs" data-testid="movement-payroll-effect"><span className="font-medium">{t('payrollEffect')}:</span> {payrollEffectText(row.payrollEffect)}</p>}
      {row.proposed&&<><div className="grid grid-cols-3 text-xs font-medium"><span>{t('field')}</span><span>{t('current')}</span><span>{t('proposed')}</span></div>{compare(row)}</>}</li>)}</ul>
     {result&&employee.employmentId&&<div className="flex flex-wrap gap-3"><Link className="text-sm underline" href={movementPageHref(employee.employmentId,'history')}>{t('viewHistory')}</Link>

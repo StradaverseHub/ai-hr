@@ -359,9 +359,10 @@ describe('workforce metrics over the native owners, as the caller',()=>{
   expect(await read({metric:'headcount',period:'last_month'})).toMatchObject({ok:false,refusal:'invalid_input'});
   expect(await read({metric:'headcount',asOf:'2025-01-01'})).toMatchObject({ok:false,refusal:'invalid_input'});
   expect(await read({metric:'headcount',asOf:todayInKualaLumpur()})).toMatchObject({ok:true,overall:{headcount:5}});
-  // Where My Team does not show annual leave Available, the team's leave days are not shown either.
+  // bcf3c0ce: My Team always shows annual leave Available now, so a view setting stored before the change does
+  // not withhold the team's leave days.
   await owner.db.update(schema.leaveType).set({essViewConfig:{available:false}}).where(eq(schema.leaveType.id,m.b.annualLeaveTypeId));
-  expect(await read({metric:'leave_liability'})).toMatchObject({ok:false,refusal:'not_permitted'});
+  expect(ok(await read({metric:'leave_liability'})).overall).toEqual({status:'published',people:5,totalDays:'15.00',averageDays:'3.00'});
   expect(ok(await workforceMetrics(await session(c.admin),{metric:'leave_liability'})).overall).toMatchObject({status:'published'});
   // Without attendance there is no overtime for the team.
   await setModule(m.b.tenantId,'attendance','disabled');

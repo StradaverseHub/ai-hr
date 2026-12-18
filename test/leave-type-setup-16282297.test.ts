@@ -205,7 +205,7 @@ describe('A · Step 1, Basic Leave Info', () => {
     expect(await checkLeaveTypeCodeAction({ code: `FREE_${tag().toUpperCase()}` })).toMatchObject({ ok: true, taken: null });
   });
 
-  it('Next saves the four cards through the tab writer, and Back shows what was saved', async () => {
+  it('Next saves the three cards through the tab writer, and Back shows what was saved', async () => {
     const { id, code } = await addNewLeave('Fictional Volunteer Leave');
     const name = 'Fictional Community Leave';
     // Exactly the cards basic-step.tsx posts on Next.
@@ -227,19 +227,19 @@ describe('A · Step 1, Basic Leave Info', () => {
           ],
         },
         { kind: 'type', entries: [['id', id], ['name', name], ['yearCycle', '1'], ['yearCycleValue', 'c2c']] },
-        { kind: 'type', entries: [['id', id], ['name', name], ['visibility', '1']] },
         { kind: 'type', entries: [['id', id], ['name', name], ['payrollImpact', '1'], ['sendToPayroll', 'on']] },
       ],
     });
     expect(res).toMatchObject({ ok: true });
     const saved = await getLeaveTypeSetupBasics(ctx(), { leaveTypeId: id });
+    // bcf3c0ce — "Employees can apply" left the set-up: the basics no longer carry it.
+    expect(saved).not.toHaveProperty('employeeCanApply');
     expect(saved).toMatchObject({
       name,
       code,
       paid: false,
       description: 'Two days a year for fictional community work.',
       yearCycleOverride: 'c2c',
-      employeeCanApply: false,
       sendToPayroll: true,
     });
     // Back to Step 1 draws the saved values (the step's own read, passed to the form).

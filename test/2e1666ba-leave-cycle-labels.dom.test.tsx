@@ -69,17 +69,12 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     minAdvanceDays: null,
     minAdvanceDayType: null,
     customMessages: null,
-    essViewConfig: null,
-    formulaExplanations: null,
     dayTypeInclusion: null,
     color: null,
     icon: null,
     leaveUnit: 'day',
     yearCycleOverride: null,
     probationEligibility: null,
-    visibleToEmployee: null,
-    employeeCanApply: null,
-    essPlacement: null,
     role: 'annual',
     counting: 'working_days',
     perDateApproval: false,
@@ -108,10 +103,7 @@ function mountTabs(loc: Locale, data: LeaveTypeTabsData) {
         sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         orgAssignmentOptions={{}}
         balanceSourceOptions={[]}
-        formulaTemplate={null}
-        /* 9fc1a7ab — the Leave Cycle moved from tab 1 to the policy step "What they are entitled to" (Leave Policy tab). */
-        view="policy"
-        openTab="entitlement"
+        openTab="identity"
         updateTypeAction={noop}
         archiveTypeAction={noop}
         deleteTypeAction={noop}

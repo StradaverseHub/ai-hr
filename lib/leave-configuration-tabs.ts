@@ -43,6 +43,17 @@ export function leaveWorkspaceStepIn(view: LeaveWorkspaceView, step: string | nu
 /** The address of Employee Assignment for one leave type. */
 export const LEAVE_ASSIGNMENT_HREF = '/admin/leave-config/assignment';
 export const LEAVE_POLICY_HREF = '/admin/leave-config/policy';
+/** The Leave Type tab's address (the leave types page). */
+export const LEAVE_TYPE_HREF = '/admin/leave-config/types';
+
+/**
+ * The address that opens one step of one leave type on the Leave Type tab. 0a9934e0 / 5bd47b9c put the leave cycle,
+ * carry forward and the application limits, timing, duration and fields in Step 1 (`identity`), which only the Leave
+ * Type tab draws, so the Leave Policy tab links there to edit them.
+ */
+export function leaveTypeStepHref(leaveTypeId: string, step: 'identity' | 'eligibility' | 'approvers'): string {
+  return `${LEAVE_TYPE_HREF}?openType=${encodeURIComponent(leaveTypeId)}&openStep=${step}#type-${encodeURIComponent(leaveTypeId)}`;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -2009,6 +2009,11 @@ export const leaveType = pgTable('leave_type', {
   // which. See test/shared-leave-group-single-mechanism.test.ts, widened in the open to say exactly that.
   maxConsecutiveDays: numeric('max_consecutive_days', { precision: 6, scale: 2 }),
   maxConsecutiveUnit: text('max_consecutive_unit'), // 'calendar_days' | 'working_days' (null when Unlimited)
+  //   minDaysPerApplication — 0a9934e0 stage 1 (migration 10170): the fewest days one application may count, in
+  //     0.5-day steps. NULL ⇒ no minimum (every row that predates it). Compared with the days the application
+  //     CHARGES, after the type's counting rule. CHECK leave_type_min_days_per_application_check: NULL, or >= 0.5
+  //     and a multiple of 0.5. updateLeaveType refuses a maximum below it.
+  minDaysPerApplication: numeric('min_days_per_application', { precision: 6, scale: 2 }),
   //   maxBalanceDays — the Maximum Balance clamp (9d8cf621). NOTE its source: this exists TODAY only as a
   //     PER-SERVICE-BAND value inside `accrual.serviceBands[].maxBalanceDays`, never at policy level. The
   //     bands are the DAYS half of the split and move to scheme_leave_entitlement.service_bands, so the cap
@@ -2721,6 +2726,15 @@ export const leaveRequest = pgTable(
     /** d2736b4c (migration 8970) — the CC recipients resolved from the approval template at submission,
      *  frozen like the approval steps: [{source, employmentId, personId}]. Read by the CC email queue. */
     approvalCc: jsonb('approval_cc').notNull().default(sql`'[]'::jsonb`),
+    /** 60c7dca0 (migration 10140) — who filed the application when it is not the employee (NULL: the employee filed
+     *  it, and every row before 10140). Written once by core/leave.ts insertLeaveRequest. */
+    submittedByUserId: uuid('submitted_by_user_id').references(() => appUser.id),
+    submittedByEmploymentId: uuid('submitted_by_employment_id').references(() => employment.id),
+    /** 60c7dca0 — how the final decision of a request WITHOUT step rows was taken (assigned | delegate | administrator
+     *  | on_behalf), the assigned approver it was taken for, and the acting user. NULL before 10140. */
+    decidedActingMode: text('decided_acting_mode'),
+    decidedOnBehalfOfEmploymentId: uuid('decided_on_behalf_of_employment_id').references(() => employment.id),
+    decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
   (t) => [index('leave_request_employment_idx').on(t.employmentId)],
 );
@@ -2923,6 +2937,11 @@ export const leaveApprovalStep = pgTable(
     decidedByEmploymentId: uuid('decided_by_employment_id').references(() => employment.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
+    /** 60c7dca0 (migration 10140) — how this step was decided (assigned | delegate | administrator | on_behalf), the
+     *  assigned approver it was decided for (when the step routes to a person) and the acting user. NULL before 10140. */
+    actingMode: text('acting_mode'),
+    onBehalfOfEmploymentId: uuid('on_behalf_of_employment_id').references(() => employment.id),
+    decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
   (t) => [index('leave_approval_step_request_idx').on(t.leaveRequestId, t.stepIndex)],
 );

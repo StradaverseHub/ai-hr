@@ -3,7 +3,8 @@
  * packs/support-tickets/service; see docs/adr/2026-12-17-support-tickets.md.
  *
  * Who is who (owner decision, 17 December 2026): a WRITER is any signed-in user raising a ticket; the DESK is each
- * customer's own HR administrators (hr_admin / super_admin over the ticket's company). There is no operator desk.
+ * customer's own people holding "Answer support tickets" (support.ticket.answer, board 132ddc4b, migration 10150) for
+ * the ticket's company, by default its HR administrators and System administrators. There is no operator desk.
  *
  * Every command:
  *  - refuses unless the tenant has the Support Tickets module (assertModuleEnabled, fails closed);
@@ -15,16 +16,17 @@
  * The database guard (app.support_ticket_guard) allocates the Ticket ID, keeps the original content and enforces the
  * status machine for every writer; the checks here give the person a clear reason first.
  *
- * Desk commands take the desk's company scope from the page (lib/scope.ts scopedAdmin, the role-covered companies);
- * the read rules re-check it with app.admin_company_ids() in the database. Lists are keyset pages with capped counts
- * and one company-array parameter (ADR 0181).
+ * The desk's companies are the database's answer, app.support_desk_company_ids() (10150): the page reads them once
+ * (supportDeskCompanyIds) and may narrow them to its company context; a command given no list (null) works over all of
+ * them, and every desk command re-checks the ticket's company against that function in its own transaction. The read
+ * rules decide again on every statement. Lists are keyset pages with capped counts and one company-array parameter
+ * (ADR 0181).
  */
 import { createHash } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { uuidArrayParam } from '../db/sql-arrays';
-import { isAdmin } from '../lib/authz-model';
 import { chooseEmployeeCodePeriod, employmentPeriodEndSql, employmentPeriodOrderSql, periodFactsOf } from './employee-code-subject';
 import { assertModuleEnabled, settingEnabled } from './entitlements';
 import { submitFeedback } from './feedback';
@@ -64,11 +66,29 @@ function gate(ctx: SessionContext): string {
   return ctx.userId;
 }
 
-function deskGate(ctx: SessionContext, deskCompanyIds: readonly string[]): string {
+/** The desk's company scope a caller passes: a list (the page's company context, already within the person's desk
+ *  companies) or null, every company the person answers for. Never a grant by itself: the database decides. */
+export type SupportDeskScope = readonly string[] | null;
+
+/** Session and input checks only. Whether this person answers tickets is the database's answer (10150); a role name in
+ *  the session confers nothing. */
+function deskGate(ctx: SessionContext, deskCompanyIds: SupportDeskScope): string {
   const me = gate(ctx);
-  if (!isAdmin(ctx) || deskCompanyIds.length === 0) throw new SupportTicketError('permission');
+  if (deskCompanyIds === null) return me;
+  if (deskCompanyIds.length === 0) throw new SupportTicketError('permission');
   for (const id of deskCompanyIds) if (!isUuid(id)) throw new SupportTicketError('invalid');
   return me;
+}
+
+/** The companies this person answers support tickets for (board 132ddc4b): app.support_desk_company_ids(), under the
+ *  same current-principal check as the read rules. One statement; [] for anyone without the permission. */
+export async function supportDeskCompanyIds(ctx: SessionContext): Promise<string[]> {
+  gate(ctx);
+  return withTenant(ctx, async (tx) => {
+    const [row] = await tx.execute<{ ids: string[] | null }>(sql`select case when app.principal_snapshot_current()
+      then app.support_desk_company_ids()::text[] else '{}'::text[] end as ids`);
+    return (row?.ids ?? []).map((id) => String(id).toLowerCase());
+  }, { readOnlySnapshot: true });
 }
 
 /** Postgres refusals from the read rules or the guard become the person's reason, never a raw database message. */
@@ -163,16 +183,21 @@ function reporterEmploymentSql(ctx: SessionContext, companyId: string): SQL {
 type TicketHead = {
   id: string; ticket_no: string | null; status: SupportTicketStatus; company_id: string; reporter_user_id: string;
   reporter_employment_id: string | null; category: SupportTicketCategory; feedback_request_id: string | null;
+  /** Read only for a desk command: whether this person answers tickets of the ticket's company (10150). */
+  desk?: boolean;
 };
 
 /** The ticket's identity and status, read after taking the ticket's transaction lock, so two saves on one ticket queue
  *  instead of racing. (Not SELECT ... FOR UPDATE: that also asks the UPDATE read rules, which a writer's New ticket does
  *  not pass.) */
-async function ticketHeadTx(tx: Tx, ticketId: string): Promise<TicketHead | null> {
+async function ticketHeadTx(tx: Tx, ticketId: string, withDesk = false): Promise<TicketHead | null> {
   if (!isUuid(ticketId)) return null;
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'support-ticket:' + ticketId.toLowerCase()}, 0))`);
+  const desk = withDesk
+    ? sql`, (app.principal_snapshot_current() and t.company_id = any(app.support_desk_company_ids())) as desk`
+    : sql``;
   const [row] = await tx.execute<TicketHead>(sql`select t.id, t.ticket_no, t.status, t.company_id, t.reporter_user_id,
-    t.reporter_employment_id, t.category, t.feedback_request_id from support_ticket t where t.id = ${ticketId}::uuid`);
+    t.reporter_employment_id, t.category, t.feedback_request_id${desk} from support_ticket t where t.id = ${ticketId}::uuid`);
   return row ?? null;
 }
 
@@ -357,20 +382,23 @@ export async function confirmSupportTicketResolution(ctx: SessionContext, input:
 
 // ── Desk ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-async function deskHeadTx(tx: Tx, ticketId: string, deskCompanyIds: readonly string[]): Promise<TicketHead> {
-  const head = await ticketHeadTx(tx, ticketId);
-  if (!head || head.status === 'draft' || !deskCompanyIds.includes(head.company_id)) throw new SupportTicketError('notFound');
+/** The ticket for a desk command: submitted, of a company this person answers for (the database's answer, in this
+ *  transaction) and, when the page passed its company context, inside it. Anything else is "not found". */
+async function deskHeadTx(tx: Tx, ticketId: string, deskCompanyIds: SupportDeskScope): Promise<TicketHead> {
+  const head = await ticketHeadTx(tx, ticketId, true);
+  if (!head || head.status === 'draft' || head.desk !== true || (deskCompanyIds !== null && !deskCompanyIds.includes(head.company_id))) {
+    throw new SupportTicketError('notFound');
+  }
   return head;
 }
 
-/** The administrators who may be assigned a ticket of this company (hr_admin / super_admin over it). Bounded. */
-export async function supportTicketAssigneeChoicesTx(tx: Tx, companyId: string): Promise<{ userId: string; name: string }[]> {
-  return [...await tx.execute<{ userId: string; name: string }>(sql`select u.id as "userId", coalesce(max(p.full_name), '') as name
-    from role_assignment r join app_user u on u.id = r.app_user_id and u.tenant_id = r.tenant_id
+/** The people a ticket may be assigned to: those who answer tickets of its company (app.support_ticket_answerer_ids,
+ *  10150: the "Answer support tickets" permission for that company). Bounded. */
+export async function supportTicketAssigneeChoicesTx(tx: Tx, ticketId: string): Promise<{ userId: string; name: string }[]> {
+  return [...await tx.execute<{ userId: string; name: string }>(sql`select u.id as "userId", coalesce(p.full_name, '') as name
+    from app.support_ticket_answerer_ids(${ticketId}::uuid) a(user_id) join app_user u on u.id = a.user_id
     left join person p on p.id = u.person_id
-    where r.role in ('hr_admin', 'super_admin') and u.archived_at is null
-      and (r.company_id is null or r.company_id = ${companyId}::uuid or app.is_company_descendant(${companyId}::uuid, r.company_id))
-    group by u.id order by 2, 1 limit 200`)];
+    order by 2, 1 limit 200`)];
 }
 
 export type DeskUpdateInput = {
@@ -383,7 +411,7 @@ export type DeskUpdateInput = {
 };
 
 /** Assign, set priority, team and status in one save. Each change writes its own history row. */
-export async function updateSupportTicketAsDesk(ctx: SessionContext, deskCompanyIds: readonly string[], input: DeskUpdateInput): Promise<void> {
+export async function updateSupportTicketAsDesk(ctx: SessionContext, deskCompanyIds: SupportDeskScope, input: DeskUpdateInput): Promise<void> {
   deskGate(ctx, deskCompanyIds);
   const priority = input.priority ? (isSupportTicketPriority(input.priority) ? input.priority : null) : undefined;
   if (priority === null) throw new SupportTicketError('invalid');
@@ -399,7 +427,7 @@ export async function updateSupportTicketAsDesk(ctx: SessionContext, deskCompany
       const [current] = await tx.execute<{ priority: SupportTicketPriority; assignee_user_id: string | null; assigned_team: string | null }>(
         sql`select priority, assignee_user_id, assigned_team from support_ticket where id = ${head.id}::uuid`);
       if (assignee && assignee !== 'none') {
-        const choices = await supportTicketAssigneeChoicesTx(tx, head.company_id);
+        const choices = await supportTicketAssigneeChoicesTx(tx, head.id);
         if (!choices.some((c) => c.userId === assignee)) throw new SupportTicketError('assignee');
       }
       const nextAssignee = assignee === undefined ? current.assignee_user_id : assignee === 'none' ? null : assignee;
@@ -429,7 +457,7 @@ export async function updateSupportTicketAsDesk(ctx: SessionContext, deskCompany
 }
 
 /** The desk answers the writer (optionally asking for more information) or writes an internal note. */
-export async function postSupportTicketDeskMessage(ctx: SessionContext, deskCompanyIds: readonly string[],
+export async function postSupportTicketDeskMessage(ctx: SessionContext, deskCompanyIds: SupportDeskScope,
   input: { ticketId: string; kind: SupportTicketMessageKind; body: string; requestInfo?: boolean; uploadIds?: readonly string[] }): Promise<void> {
   const me = deskGate(ctx, deskCompanyIds);
   if (input.kind !== 'reply' && input.kind !== 'internal_note') throw new SupportTicketError('invalid');
@@ -462,7 +490,7 @@ export async function postSupportTicketDeskMessage(ctx: SessionContext, deskComp
 }
 
 /** Resolve: a resolution summary is required; root cause and corrective action are optional. The writer then confirms. */
-export async function resolveSupportTicket(ctx: SessionContext, deskCompanyIds: readonly string[],
+export async function resolveSupportTicket(ctx: SessionContext, deskCompanyIds: SupportDeskScope,
   input: { ticketId: string; resolutionSummary: string; rootCause?: string | null; correctiveAction?: string | null }): Promise<void> {
   const me = deskGate(ctx, deskCompanyIds);
   const summary = trimText(input.resolutionSummary, SUPPORT_TICKET_RESOLUTION_MAX);
@@ -487,7 +515,7 @@ export async function resolveSupportTicket(ctx: SessionContext, deskCompanyIds: 
 }
 
 /** Close a Resolved ticket without waiting for the writer, or reopen a Resolved or Closed ticket (same Ticket ID). */
-export async function closeOrReopenSupportTicket(ctx: SessionContext, deskCompanyIds: readonly string[],
+export async function closeOrReopenSupportTicket(ctx: SessionContext, deskCompanyIds: SupportDeskScope,
   input: { ticketId: string; to: 'closed' | 'reopened' }): Promise<void> {
   const me = deskGate(ctx, deskCompanyIds);
   if (input.to !== 'closed' && input.to !== 'reopened') throw new SupportTicketError('invalid');
@@ -515,7 +543,7 @@ export function supportTicketFeedbackOpen(ctx: SessionContext): boolean {
 }
 
 /** Copy an Enhancement Request to the Feedback board (only while the Feedback menu is on). Once per ticket. */
-export async function copySupportTicketToFeedback(ctx: SessionContext, deskCompanyIds: readonly string[], ticketId: string): Promise<{ feedbackId: string }> {
+export async function copySupportTicketToFeedback(ctx: SessionContext, deskCompanyIds: SupportDeskScope, ticketId: string): Promise<{ feedbackId: string }> {
   deskGate(ctx, deskCompanyIds);
   if (!supportTicketFeedbackOpen(ctx)) throw new SupportTicketError('feedbackClosed');
   return withTenant(ctx, async (tx) => {
@@ -697,7 +725,8 @@ export async function listMySupportTickets(ctx: SessionContext, input: { filters
 /** A capped counter shown on the desk: exact below the cap, "1,000+" at it. */
 export type DeskCounters = { newCount: ListTotal; waitingCount: ListTotal };
 
-/** The desk's queue: submitted tickets of the companies in scope (one array parameter), with New / Waiting for us. */
+/** The desk's queue: submitted tickets of the companies in scope (one array parameter: the page's company context within
+ *  supportDeskCompanyIds), with New / Waiting for us. The read rules keep every other company's tickets out. */
 export async function listDeskSupportTickets(ctx: SessionContext, deskCompanyIds: readonly string[],
   input: { filters: SupportTicketListFilters; page: ListPage }): Promise<SupportTicketListPage & DeskCounters> {
   const me = deskGate(ctx, deskCompanyIds);
@@ -705,7 +734,10 @@ export async function listDeskSupportTickets(ctx: SessionContext, deskCompanyIds
   const companies = input.filters.companyId && deskCompanyIds.includes(input.filters.companyId) ? [input.filters.companyId] : [...deskCompanyIds];
   const cap = listCountCap(input.page.size);
   return withTenant(ctx, async (tx) => {
-    const scope = sql`t.tenant_id = ${ctx.tenantId}::uuid and t.company_id = any(${uuidArrayParam(companies)}) and t.status <> 'draft'`;
+    // The page's companies, and only those this person answers for (10150): a ticket the person merely wrote is not
+    // queued here even though its writer's read rule shows it to them.
+    const scope = sql`t.tenant_id = ${ctx.tenantId}::uuid and t.company_id = any(${uuidArrayParam(companies)}) and t.status <> 'draft'
+      and t.company_id = any((select app.support_desk_company_ids())::uuid[])`;
     const where = sql.join([scope, ...filterSql(input.filters, me, true)], sql` and `);
     const extra = sql`,
       (select count(*)::int from (select 1 from support_ticket t where ${scope} and t.status = 'new' limit ${cap + 1}) n) as "newCount",
@@ -731,14 +763,14 @@ export type SupportTicketDetail = {
 };
 
 /** One ticket as this person may see it: `writer` (own tickets, drafts included) or `desk` (companies in scope). */
-export async function readSupportTicket(ctx: SessionContext, ticketId: string, as: { view: 'writer' } | { view: 'desk'; deskCompanyIds: readonly string[] }): Promise<SupportTicketDetail | null> {
+export async function readSupportTicket(ctx: SessionContext, ticketId: string, as: { view: 'writer' } | { view: 'desk'; deskCompanyIds: SupportDeskScope }): Promise<SupportTicketDetail | null> {
   const me = as.view === 'desk' ? deskGate(ctx, as.deskCompanyIds) : gate(ctx);
   if (!isUuid(ticketId)) return null;
   // The writer's page never shows desk-only rows, even to a writer who also administers the company.
   const writerOnly = (condition: SQL) => (as.view === 'writer' ? sql`and ${condition}` : sql``);
   return withTenant(ctx, async (tx) => {
     const scope = as.view === 'desk'
-      ? sql`t.status <> 'draft' and t.company_id = any(${uuidArrayParam(as.deskCompanyIds)})`
+      ? sql`t.status <> 'draft' and t.company_id = any((select app.support_desk_company_ids())::uuid[])${as.deskCompanyIds === null ? sql`` : sql` and t.company_id = any(${uuidArrayParam(as.deskCompanyIds)})`}`
       : sql`t.reporter_user_id = ${me}::uuid`;
     const [t] = await tx.execute<Record<string, unknown>>(sql`select t.id, t.ticket_no, t.status, t.company_id, c.legal_name as company_name,
         t.category, t.priority, t.module_code, t.page, t.subject, t.description, t.reporter_user_id,
@@ -795,10 +827,10 @@ export async function supportTicketCompanyChoices(ctx: SessionContext, companyId
     from company c where c.id = any(${uuidArrayParam(ids)}) order by c.legal_name, c.id limit 500`)], { readOnlySnapshot: true });
 }
 
-/** The desk detail page: the ticket plus the administrators it may be assigned to, in one transaction's worth of reads. */
-export async function readSupportTicketForDesk(ctx: SessionContext, deskCompanyIds: readonly string[], ticketId: string) {
+/** The desk detail page: the ticket plus the people it may be assigned to, in one transaction's worth of reads. */
+export async function readSupportTicketForDesk(ctx: SessionContext, deskCompanyIds: SupportDeskScope, ticketId: string) {
   const ticket = await readSupportTicket(ctx, ticketId, { view: 'desk', deskCompanyIds });
   if (!ticket) return null;
-  const assignees = await withTenant(ctx, (tx) => supportTicketAssigneeChoicesTx(tx, ticket.companyId), { readOnlySnapshot: true });
+  const assignees = await withTenant(ctx, (tx) => supportTicketAssigneeChoicesTx(tx, ticket.id), { readOnlySnapshot: true });
   return { ticket, assignees, feedbackOpen: supportTicketFeedbackOpen(ctx) };
 }
