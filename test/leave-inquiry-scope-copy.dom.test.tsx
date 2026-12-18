@@ -80,7 +80,11 @@ it('does not read history for an employee query outside the authorized selected 
   expect(historyReads).not.toHaveBeenCalled();
 });
 
-for(const [locale,messages] of [['en',en],['ms',ms],['zh',zh],['ta',ta],['th',th],['vi',viMessages]] as const){
+// Every locale's catalogue has English's shape (test/i18n-catalogs checks it). Typing each as English keeps the translator
+// typed and avoids a union of six catalogue types, which grows past the compiler's instantiation depth (TS2589).
+type Catalogue=typeof en;
+const CATALOGUES=[['en',en],['ms',ms as Catalogue],['zh',zh as Catalogue],['ta',ta as Catalogue],['th',th as Catalogue],['vi',viMessages as Catalogue]] as const;
+for(const [locale,messages] of CATALOGUES){
   for(const [tab,Page] of [['balances',BalancesPage],['records',RecordsPage]] as const){
     for(const selection of ['all','single'] as const){
       it(`${locale}: ${tab} ${selection} renders scope-accurate guidance with the real employee picker`,async()=>{

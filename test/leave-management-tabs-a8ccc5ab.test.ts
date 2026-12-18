@@ -241,6 +241,25 @@ describe('a8ccc5ab Leave History', () => {
     expect(lineIds(applied2026)).not.toContain(ids.boundary);
   });
 
+  it('shows as Applied on the same date the Application-date filter reads, even when submitted_on differs', async () => {
+    // Entered 31 Dec 2025 23:30 UTC = 1 Jan 2026 07:30 in Malaysia; the employee's submitted_on says 28 Dec 2025.
+    const id = await request('submittedEarlier', { leaveTypeId: annual, startDate: '2026-01-12', endDate: '2026-01-12', days: '1', status: 'pending', appliedAt: '2025-12-31T23:30:00Z', submittedOn: '2025-12-28' });
+    const y2026 = await tab('history', { basis: 'applied' });
+    const y2025 = await tab('history', { basis: 'applied', period: 'lastYear' });
+    if (y2026.kind !== 'history' || y2025.kind !== 'history') throw new Error('not history');
+    const line = y2026.page.lines.find((l) => l.requestId === id);
+    expect(line?.appliedOn).toBe('2026-01-01');
+    expect(y2025.page.lines.some((l) => l.requestId === id)).toBe(false);
+    // Every line shown under a basis-applied period has its Applied on date inside that period.
+    for (const l of y2026.page.lines) expect(l.appliedOn >= '2026-01-01' && l.appliedOn <= '2026-12-31', l.requestId).toBe(true);
+    for (const l of y2025.page.lines) expect(l.appliedOn >= '2025-01-01' && l.appliedOn <= '2025-12-31', l.requestId).toBe(true);
+    // Leave Taken's details use the same Application date.
+    await owner.db.update(schema.leaveRequest).set({ status: 'approved' }).where(eq(schema.leaveRequest.id, id));
+    const taken = await tab('taken');
+    if (taken.kind !== 'taken') throw new Error(taken.kind);
+    expect(taken.summary.records.find((r) => r.source.requestId === id)?.source.appliedOn).toBe('2026-01-01');
+  });
+
   it('says what happened: Withdrawn, Cancelled, Partially cancelled (one line), Pending, Rejected', async () => {
     const data = await tab('history', { basis: 'leave' });
     if (data.kind !== 'history') throw new Error(data.kind);

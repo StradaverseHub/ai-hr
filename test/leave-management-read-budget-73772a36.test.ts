@@ -55,12 +55,13 @@ const BUDGETS={page:{transactions:2,statements:34},
  // (63 + savepoint + 3 reads + release = 68). First-measurement ceiling, confirmed on CI.
  details:{transactions:2,statements:68},
  // a8ccc5ab: the report tabs read in the same snapshot. Leave History adds Employee Leave Record's keyset page and the
- // application members and type list (measured on CI, run 50284644799: 43 for every persona); Leave Taken adds one
+ // application members and type list (measured on CI, runs 50284644799 and 50288221615: 43 for every persona); Leave Taken adds one
  // approved-leave read, the leave owner's day weights (schedule and holidays once) and, for a whole calendar year,
- // Leave Entitlement's figures for the reconciliation; Adjustment History adds one ledger read. First-measurement ceilings.
+ // Leave Entitlement's figures for the reconciliation; Adjustment History adds one ledger read. Measured on CI
+ // (run 50288221615): taken 67 and adjustments 38 for every persona.
  history:{transactions:2,statements:43},
- taken:{transactions:2,statements:72},
- adjustments:{transactions:2,statements:40}};
+ taken:{transactions:2,statements:67},
+ adjustments:{transactions:2,statements:38}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
 let s1:string,s2:string,s3:string,outsider:string,p1:string,p2:string,g1:string,g2:string;

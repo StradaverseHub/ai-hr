@@ -532,7 +532,8 @@ export async function leaveManagementTakenTx(
       r.start_date::text as "startDate", r.end_date::text as "endDate", r.days::text as days, r.unpaid_days::text as "unpaidDays",
       r.duration_type as "durationType", r.hours::text as hours, r.from_time::text as "fromTime", r.to_time::text as "toTime",
       r.imported_history as "importedHistory", r.parent_group_id as "parentGroupId", r.external_reference as "externalReference",
-      coalesce(r.submitted_on, (r.created_at at time zone 'Asia/Kuala_Lumpur')::date)::text as "appliedOn",
+      -- The Application date: the Malaysian date of created_at, as Employee Leave Record shows it and its filter reads it.
+      (r.created_at at time zone 'Asia/Kuala_Lumpur')::date::text as "appliedOn",
       r.decided_at::text as "decidedAt", dp.full_name as approver,
       (select json_agg(json_build_object('id', l.id, 'leaveTypeId', l.leave_type_id, 'leaveType', blt.name, 'days', l.days::text,
           'effectiveOn', l.effective_on::text) order by l.created_at, l.id)
@@ -680,7 +681,8 @@ export async function leaveManagementHistoryTx(
         and eo.subject_employment_id = r.employment_id and eo.aggregate_type = 'leave-request' and eo.aggregate_id = r.parent_group_id
         and eo.event_type = 'leave-request.emergency.submitted')) as emergency,
       r.created_at::text as "createdAt", r.external_reference as "externalReference",
-      coalesce(r.submitted_on, (r.created_at at time zone 'Asia/Kuala_Lumpur')::date)::text as "appliedOn"
+      -- The Application date the filter reads (the Malaysian date of created_at, as Employee Leave Record), never submitted_on.
+      (r.created_at at time zone 'Asia/Kuala_Lumpur')::date::text as "appliedOn"
     from ${leaveRequest} r
     inner join ${leaveType} lt on lt.id = r.leave_type_id
     inner join ${employment} e on e.id = r.employment_id
