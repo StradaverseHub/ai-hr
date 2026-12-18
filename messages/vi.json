@@ -671,7 +671,11 @@
     "payrollExclusion": "Loại trừ khỏi bảng lương",
     "searchErrorId": "Tra cứu mã lỗi",
     "organisationNames": "Tên tổ chức",
-    "leaveManagement": "Quản lý nghỉ phép"
+    "leaveManagement": "Quản lý nghỉ phép",
+    "supportTickets": "Phiếu hỗ trợ",
+    "myTickets": "Phiếu hỗ trợ của tôi",
+    "submitTicket": "Gửi phiếu hỗ trợ",
+    "supportDesk": "Bộ phận hỗ trợ"
   },
   "dashboard": {
     "viewAll": "Xem tất cả"
@@ -14174,7 +14178,8 @@
         "batchInvitation": "Chỉ quản trị viên cấp tập đoàn.",
         "duplicateLogins": "Chỉ quản trị viên cấp tập đoàn. Gộp chỉ gộp tài khoản đăng nhập; Hồ sơ nhân sự và dữ liệu nhân sự không thay đổi.",
         "loginActivation": "Chỉ quản trị viên cấp tập đoàn, cho người chưa có tài khoản đăng nhập.",
-        "organisationNames": "Quản trị viên có thể xem các tên này. Chỉ quản trị viên toàn tập đoàn mới có thể thay đổi, vì tên hiển thị trên màn hình của mọi [[legalEntity.oneLower]]."
+        "organisationNames": "Quản trị viên có thể xem các tên này. Chỉ quản trị viên toàn tập đoàn mới có thể thay đổi, vì tên hiển thị trên màn hình của mọi [[legalEntity.oneLower]].",
+        "supportTickets": "Mọi tài khoản đã đăng nhập đều có thể gửi phiếu và chỉ thấy phiếu cùng bản nháp của chính mình. Việc trả lời phiếu là cột Bộ phận hỗ trợ: quản trị viên HR, cho các [[legalEntity.otherLower]] họ quản lý."
       },
       "scopedTo": "Phạm vi đến {company} và các [[legalEntity.otherLower]] con của nó",
       "screen": {
@@ -14190,7 +14195,8 @@
         "importHistory": "Lịch sử nhập",
         "rewardsDataCentre": "Trung tâm dữ liệu Reward Desk",
         "rewardsMatrices": "Ma trận Reward Desk",
-        "leaveManagement": "Quản lý nghỉ phép"
+        "leaveManagement": "Quản lý nghỉ phép",
+        "supportDesk": "Trả lời phiếu hỗ trợ"
       },
       "screenColumn": "Màn hình",
       "sectionFunctionAccess": "Quyền truy cập chức năng",
@@ -54342,6 +54348,276 @@
       "forbidden": "Chỉ quản trị viên hệ thống toàn tập đoàn mới có thể thay đổi các tên này.",
       "readOnly": "Chưa thể thay đổi các tên này.",
       "unavailable": "Không thể lưu tên. Hãy thử lại."
+    }
+  },
+  "supportTickets": {
+    "list": {
+      "title": "Phiếu hỗ trợ của tôi",
+      "description": "Các yêu cầu trợ giúp bạn gửi đến nhóm HR và tình trạng của từng yêu cầu.",
+      "submit": "Gửi phiếu",
+      "empty": "Bạn chưa có phiếu nào."
+    },
+    "filters": {
+      "label": "Lọc phiếu",
+      "all": "Tất cả",
+      "apply": "Áp dụng",
+      "clear": "Xóa bộ lọc",
+      "submittedOn": "Ngày gửi",
+      "sort": "Sắp xếp theo"
+    },
+    "sort": {
+      "updated": "Cập nhật gần nhất",
+      "submitted": "Ngày gửi",
+      "priority": "Mức ưu tiên"
+    },
+    "fields": {
+      "ticketNo": "Mã phiếu",
+      "subject": "Tiêu đề",
+      "description": "Mô tả",
+      "company": "[[legalEntity.one]]",
+      "category": "Loại",
+      "module": "Phân hệ",
+      "priority": "Mức ưu tiên",
+      "status": "Trạng thái",
+      "assignee": "Người phụ trách",
+      "team": "Nhóm",
+      "submittedAt": "Đã gửi",
+      "updatedAt": "Cập nhật gần nhất",
+      "page": "Trang",
+      "affectedEmployee": "Nhân viên liên quan",
+      "reporter": "Người gửi",
+      "closedAt": "Đã đóng",
+      "resolutionSummary": "Tóm tắt cách giải quyết",
+      "rootCause": "Nguyên nhân gốc",
+      "correctiveAction": "Hành động khắc phục",
+      "resolvedAt": "Đã giải quyết"
+    },
+    "category": {
+      "system_error": "Lỗi hệ thống",
+      "function_not_working": "Chức năng không hoạt động",
+      "access_permission": "Truy cập và quyền",
+      "payroll": "Tiền lương",
+      "attendance": "Chấm công",
+      "leave": "Nghỉ phép",
+      "employee_personnel": "Nhân viên và nhân sự",
+      "data_information": "Dữ liệu và thông tin",
+      "how_to": "Câu hỏi cách sử dụng",
+      "enhancement": "Đề xuất cải tiến",
+      "other": "Khác"
+    },
+    "priority": {
+      "low": "Thấp",
+      "normal": "Bình thường",
+      "high": "Cao",
+      "critical": "Khẩn cấp"
+    },
+    "module": {
+      "employees": "Nhân viên",
+      "organisation": "Tổ chức",
+      "leave": "Nghỉ phép",
+      "attendance": "Chấm công",
+      "claims": "Thanh toán chi phí",
+      "payroll": "Tiền lương",
+      "performance": "Hiệu suất",
+      "rewards": "Đãi ngộ",
+      "recruitment": "Tuyển dụng",
+      "lifecycle": "Tiếp nhận và nghỉ việc",
+      "approvals": "Phê duyệt",
+      "self_service": "Tự phục vụ",
+      "reports": "Báo cáo",
+      "settings": "Cài đặt",
+      "security": "Bảo mật và truy cập",
+      "ai_centre": "AI Centre",
+      "other": "Khác"
+    },
+    "status": {
+      "draft": "Bản nháp",
+      "new": "Mới",
+      "open": "Đang mở",
+      "assigned": "Đã phân công",
+      "in_progress": "Đang xử lý",
+      "pending_user": "Chờ người dùng phản hồi",
+      "pending_development": "Chờ phát triển",
+      "resolved": "Đã giải quyết",
+      "closed": "Đã đóng",
+      "reopened": "Đã mở lại"
+    },
+    "closeReason": {
+      "confirmed": "người gửi đã xác nhận",
+      "desk": "nhóm HR đã đóng",
+      "auto": "tự động đóng sau 7 ngày"
+    },
+    "event": {
+      "submitted": "Đã gửi",
+      "assigned": "Đã đổi người phụ trách",
+      "priority_changed": "Đã đổi mức ưu tiên",
+      "status_changed": "Đã đổi trạng thái",
+      "replied": "Đã thêm phản hồi",
+      "note_added": "Đã thêm ghi chú nội bộ",
+      "resolved": "Đã giải quyết",
+      "confirmed": "Đã xác nhận giải quyết",
+      "reopened": "Đã mở lại",
+      "closed": "Đã đóng",
+      "auto_closed": "Tự động đóng",
+      "copied_to_feedback": "Đã sao chép sang Góp ý"
+    },
+    "detail": {
+      "reopened": "Đã mở lại {count, plural, other {# lần}}",
+      "conversation": "Trao đổi",
+      "noMessages": "Chưa có phản hồi.",
+      "internalNote": "Ghi chú nội bộ",
+      "writer": "Người gửi",
+      "desk": "Nhóm HR",
+      "history": "Lịch sử",
+      "system": "Hệ thống",
+      "statusMove": "{from} → {to}",
+      "deskOnly": "Chỉ bộ phận hỗ trợ",
+      "closedNote": "Phiếu này đã đóng. Để nêu lại vấn đề, hãy gửi phiếu mới hoặc đề nghị nhóm HR mở lại phiếu này."
+    },
+    "files": {
+      "title": "Tệp đính kèm",
+      "add": "Đính kèm tệp",
+      "remove": "Gỡ bỏ",
+      "uploading": "Đang tải lên…",
+      "hint": "JPG, PNG, PDF, XLSX, DOCX hoặc CSV, mỗi tệp tối đa 10 MB, năm tệp mỗi tin nhắn.",
+      "limit": "Bạn có thể đính kèm tối đa năm tệp cho một tin nhắn.",
+      "attached": "Tệp đã đính kèm"
+    },
+    "errors": {
+      "module": "Tổ chức của bạn chưa bật Phiếu hỗ trợ.",
+      "signedIn": "Hãy đăng nhập để dùng Phiếu hỗ trợ.",
+      "notFound": "Không tìm thấy phiếu này, hoặc bạn không thể mở phiếu.",
+      "invalid": "Hãy kiểm tra các lựa chọn trên biểu mẫu và thử lại.",
+      "subject": "Nhập tiêu đề tối đa 200 ký tự.",
+      "description": "Mô tả vấn đề trong tối đa 10.000 ký tự.",
+      "company": "Chọn [[legalEntity.oneLower]] bạn làm việc hoặc quản lý.",
+      "employee": "Không tìm thấy đúng một nhân viên có Mã nhân viên đó trong [[legalEntity.oneLower]] này.",
+      "status": "Phiếu này đã thay đổi kể từ khi bạn mở. Hãy tải lại trang và thử lại.",
+      "permission": "Bạn không thể thực hiện thay đổi này đối với phiếu.",
+      "files": "Một tệp không còn khả dụng. Hãy đính kèm lại.",
+      "fileType": "Loại tệp này không được chấp nhận. Hãy dùng JPG, PNG, PDF, XLSX, DOCX hoặc CSV.",
+      "fileTooLarge": "Tệp này lớn hơn 10 MB.",
+      "fileEmpty": "Tệp này trống.",
+      "fileName": "Hãy đổi tên tệp và thử lại.",
+      "tooManyFiles": "Đính kèm tối đa năm tệp cho một tin nhắn.",
+      "tooManyStaged": "Có quá nhiều tệp đang chờ gửi. Hãy gửi hoặc gỡ bớt trước.",
+      "body": "Viết tin nhắn tối đa 10.000 ký tự.",
+      "resolution": "Nhập tóm tắt cách giải quyết. Mỗi ô chứa tối đa 4.000 ký tự.",
+      "assignee": "Chọn một quản trị viên HR của [[legalEntity.oneLower]] này.",
+      "feedbackClosed": "Menu Góp ý đang tắt nên không thể sao chép.",
+      "notEnhancement": "Chỉ Đề xuất cải tiến mới có thể sao chép sang Góp ý.",
+      "alreadyCopied": "Phiếu này đã được sao chép sang Góp ý.",
+      "uploadFailed": "Không tải tệp lên được. Hãy thử lại."
+    },
+    "form": {
+      "title": "Gửi phiếu hỗ trợ",
+      "draftTitle": "Tiếp tục bản nháp",
+      "description": "Cho nhóm HR biết bạn cần giúp gì. Chỉ bạn và các quản trị viên HR của [[legalEntity.oneLower]] mới xem được phiếu này.",
+      "required": "bắt buộc",
+      "choose": "Chọn…",
+      "pageHint": "Ví dụ: Nghỉ phép › Đăng ký",
+      "employeeHint": "Mã nhân viên, nếu liên quan đến hồ sơ của một người",
+      "descriptionHint": "Bạn đã làm gì, bạn mong đợi điều gì và thực tế đã xảy ra điều gì?",
+      "afterSubmit": "Sau khi gửi, tiêu đề và mô tả không thể thay đổi. Hãy bổ sung thông tin khác bằng phản hồi.",
+      "submit": "Gửi",
+      "saveDraft": "Lưu nháp",
+      "deleteDraft": "Xóa bản nháp"
+    },
+    "toast": {
+      "draftSaved": "Đã lưu bản nháp.",
+      "submitted": "Đã gửi phiếu {ticketNo}.",
+      "draftDeleted": "Đã xóa bản nháp.",
+      "replied": "Đã gửi phản hồi.",
+      "confirmed": "Cảm ơn bạn. Phiếu đã đóng.",
+      "reopened": "Phiếu đã được mở lại.",
+      "updated": "Đã cập nhật phiếu.",
+      "noted": "Đã thêm ghi chú nội bộ.",
+      "resolved": "Đã giải quyết phiếu. Người gửi được đề nghị xác nhận.",
+      "closed": "Đã đóng phiếu.",
+      "copied": "Đã sao chép sang Góp ý."
+    },
+    "confirm": {
+      "title": "Vấn đề của bạn đã được giải quyết chưa?",
+      "description": "Chọn Có để đóng phiếu, hoặc Không để mở lại với cùng Mã phiếu. Nếu bạn không trả lời, phiếu sẽ tự động đóng {days} ngày sau khi được giải quyết.",
+      "comment": "Nhận xét",
+      "commentHint": "Không bắt buộc: cho nhóm HR biết điều gì vẫn chưa hoạt động.",
+      "yes": "Có, đóng phiếu",
+      "no": "Không, mở lại"
+    },
+    "reply": {
+      "label": "Trả lời nhóm HR",
+      "answerRequest": "Nhóm HR cần thêm thông tin. Hãy trả lời tại đây.",
+      "send": "Gửi phản hồi"
+    },
+    "desk": {
+      "title": "Bộ phận hỗ trợ",
+      "description": "Phiếu từ nhân sự của các [[legalEntity.otherLower]] bạn quản lý. Phân công, trả lời, giải quyết và đóng phiếu tại đây.",
+      "empty": "Không có phiếu phù hợp.",
+      "noCompanies": "Bạn không quản lý [[legalEntity.oneLower]] nào trong phạm vi [[legalEntity.oneLower]] hiện tại.",
+      "newCount": "Mới",
+      "waitingCount": "Đang chờ chúng ta",
+      "countCapped": "{count}+",
+      "unassigned": "Chưa phân công",
+      "assignee": {
+        "me": "Giao cho tôi",
+        "none": "Chưa phân công"
+      }
+    },
+    "deskForm": {
+      "messageKind": "Loại tin nhắn",
+      "reply": "Trả lời người gửi",
+      "internalNote": "Ghi chú nội bộ (chỉ nhóm HR)",
+      "message": "Tin nhắn",
+      "requestInfo": "Đề nghị người gửi cung cấp thêm thông tin (Chờ người dùng phản hồi)",
+      "noteHint": "Ghi chú nội bộ và tệp của nó không bao giờ hiển thị cho người gửi.",
+      "send": "Gửi",
+      "manage": "Quản lý phiếu",
+      "keepStatus": "Giữ nguyên: {status}",
+      "save": "Lưu",
+      "resolveTitle": "Giải quyết",
+      "resolveHint": "Người gửi sẽ được đề nghị xác nhận. Nếu không có phản hồi, phiếu sẽ đóng 7 ngày sau khi được giải quyết.",
+      "resolve": "Giải quyết phiếu",
+      "close": "Đóng phiếu",
+      "reopen": "Mở lại phiếu",
+      "feedbackTitle": "Đề xuất cải tiến",
+      "feedbackCopied": "Đã sao chép sang bảng Góp ý.",
+      "feedbackOpen": "Mở Góp ý",
+      "feedbackCopy": "Sao chép sang Góp ý",
+      "feedbackClosed": "Menu Góp ý đang tắt đối với tổ chức của bạn."
+    },
+    "notifications": {
+      "deskNew": {
+        "title": "Phiếu hỗ trợ mới",
+        "body": "{ticketNo} đang chờ tại Bộ phận hỗ trợ."
+      },
+      "deskReply": {
+        "title": "Phản hồi trên phiếu hỗ trợ",
+        "body": "Người gửi đã trả lời trên {ticketNo}."
+      },
+      "deskReopened": {
+        "title": "Phiếu hỗ trợ được mở lại",
+        "body": "Người gửi đã mở lại {ticketNo}."
+      },
+      "replied": {
+        "title": "Phản hồi trên phiếu hỗ trợ của bạn",
+        "body": "Nhóm HR đã trả lời trên {ticketNo}."
+      },
+      "infoRequested": {
+        "title": "Cần thêm thông tin",
+        "body": "Nhóm HR cần thêm thông tin về {ticketNo}."
+      },
+      "resolved": {
+        "title": "Phiếu hỗ trợ đã được giải quyết",
+        "body": "{ticketNo} đã được giải quyết. Vui lòng xác nhận."
+      },
+      "closed": {
+        "title": "Phiếu hỗ trợ đã đóng",
+        "body": "{ticketNo} đã đóng."
+      },
+      "reopened": {
+        "title": "Phiếu hỗ trợ được mở lại",
+        "body": "Nhóm HR đã mở lại {ticketNo}."
+      }
     }
   }
 }

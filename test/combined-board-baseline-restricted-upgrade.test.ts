@@ -275,6 +275,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13500,version:'7',when:1795495010100,tag:'10100_individual_import_stop_timing',breakpoints:true},
  // 17 Dec 2026 (board 8a648e1b, 10120) — Preview Recalculation Log read, employee search history part (two read-only definers) and a partial bulk_job index.
  {idx:13520,version:'7',when:1795495010120,tag:'10120_payroll_tax_basis_job_log',breakpoints:true},
+ // 17 Dec 2026 (board 773bab8f, 10130) — Support Tickets stage 1: six new tables, grants, read rules and four owner functions.
+ {idx:13530,version:'7',when:1795495010130,tag:'10130_support_tickets',breakpoints:true},
  // 18 Dec 2026 (board 383bf151, 10170) — Attendance Breakdown export: a bulk job kind, a private parts table and two definers.
  {idx:13570,version:'7',when:1795495010170,tag:'10170_attendance_breakdown_export',breakpoints:true},
 ];
@@ -397,6 +399,11 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
    'packs/catalog.ts':[
     "  // Board 0364a272: what each organisation level and its head are called on screen (lib/organisation-names.ts); words only.\n  { key: 'organisation.names', moduleCode: 'org', scope: 'tenant', valueType: 'json', defaultValue: { version: 1, revision: '00000000-0000-0000-0000-000000000000', names: {} }, defaultOnInstall: null, customerVisible: true, description: 'Display names of the organisation levels and their role titles, per language. Labels only; codes, access and routes are unchanged.', sortOrder: 330 },\n",
     "  'organisation.names': null, // Board 0364a272: never a deployment flag; an absent row reads the default names.\n",
+    // Board 773bab8f (owner decision, 17 December 2026: approved, not billable, module switch only): the Support Tickets module is
+    // an approved additive leaf. Only its MODULE_CATALOG row with its comment line and its reserved, unset LEGACY_MODULE_ENV_GATES
+    // row are approved; the frozen runtime seeds without the module, and a missing tenant_module row is disabled.
+    "  // Board 773bab8f: each customer's own HR administrators answer their users' support tickets; switched on per customer, not billed.\n  { code: 'support_tickets', name: 'Support Tickets', category: 'platform', description: 'Users raise support tickets with attachments; the customer\\'s own HR administrators answer, assign, resolve and close them under one Ticket ID.', dependsOn: ['employees'], billable: false, isCore: false, parentModule: null, packBacked: true, sortOrder: 270 },\n",
+    "  support_tickets: 'SUPPORT_TICKETS_ENABLED', // Board 773bab8f: reserved and never set; a missing tenant_module row is disabled.\n",
    ],
   };
   // Board 0cb383b6 (owner decision, 17 December 2026, "Approve exceptions"): ONE approved line REPLACEMENT in the catalogue

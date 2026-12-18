@@ -9,6 +9,7 @@ import vi from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import {formatImportActor,formatImportBatch,importActorEmployeeCode,importActorFromFacts,importBatchCode,type ImportActorEmployment} from '../lib/import-reference';
 import {currentEmployeeCode} from '../lib/current-employee-code';
+import {asCatalogue} from './helpers/message-catalogues';
 
 const ACME='11111111-1111-4111-8111-111111111111',BETA='22222222-2222-4222-8222-222222222222';
 const job=(code:string,companyId:string,hiredOn:string,end:Partial<ImportActorEmployment>={}):ImportActorEmployment=>({employeeCode:code,companyId,hiredOn,terminatedOn:null,lastWorkingDate:null,...end});
@@ -76,7 +77,7 @@ describe('Imported by',()=>{
  });
  it('formats in all six languages with the values filled in',()=>{
   for(const messages of [en,ms,ta,th,vi,zh]){
-   const tr=createTranslator({locale:'en',messages,namespace:'importLog'});
+   const tr=createTranslator({locale:'en',messages:asCatalogue(messages),namespace:'importLog'});
    expect(formatImportActor(tr,{kind:'person',name:'Aisyah Rahman',employeeCode:'EMP-0412'})).toMatch(/Aisyah Rahman.*EMP-0412/);
    expect(formatImportActor(tr,{kind:'unlinked',loginSuffix:'9C41E2'})).toContain('9C41E2');
    expect(formatImportBatch(tr,'7f3a2c19-4b8e-4d21-9a6f-0c5e8b13d7a2')).toContain('7F3A2C19');

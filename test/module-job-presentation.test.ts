@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {MODULE_CATALOG} from '../packs/catalog';
 import {MODULE_JOBS,JOB_FACT_FIELDS} from '../lib/ai/module-jobs';
 import {presentCanonicalModuleData} from '../lib/ai/module-job-presentation';
-import type {AgentModuleCode} from '../lib/ai/module-agents';
+import {isAgentExcludedModule,type AgentModuleCode} from '../lib/ai/module-agents';
 const bound=(rows:unknown[])=>({rows,truncated:false});
 const cases:readonly [AgentModuleCode,unknown,string|number][]=[
  ['employees',bound([{employeeCode:'ME-01',company:'Canonical employer',hiredOn:'2020-01-01',terminatedOn:null,status:'active',salary:'PRIVATE_POISON'}]),'ME-01'],
@@ -30,7 +30,7 @@ const cases:readonly [AgentModuleCode,unknown,string|number][]=[
 ];
 describe('independent deterministic fact-presentation contracts for every canonical module',()=>{
  it('covers exactly the current catalogue and refuses unsupported future modules',()=>{
-  expect(cases.map(([module])=>module).sort()).toEqual(MODULE_CATALOG.map(row=>row.code).sort());
+  expect(cases.map(([module])=>module).sort()).toEqual(MODULE_CATALOG.map(row=>row.code).filter(code=>!isAgentExcludedModule(code)).sort());
   expect(new Set(MODULE_JOBS.map(([module])=>module)).size).toBe(21);
   expect(()=>presentCanonicalModuleData('future_module' as AgentModuleCode,bound([]))).toThrow();
  });

@@ -65,6 +65,9 @@ export const MODULE_CODES_WITH_NAV = [
   // system_explorer). It was mapped there but missing here, so every resolved snapshot hid the row even
   // with the module active (r231, 8f79dbe83). The per-user assistant grant is a separate gate on the page.
   'assistant',
+  // Board 773bab8f — Support Tickets (pack-backed, default off): My Tickets, Submit a Ticket and the Support Desk,
+  // mapped from the pack's node in lib/navigation/shell-inventory.ts MODULE_OF_HREF.
+  'support_tickets',
 ] as const;
 
 /** Module codes whose nav rows are always shown, whatever the snapshot says. */
