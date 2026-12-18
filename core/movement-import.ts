@@ -1,4 +1,5 @@
 import {isCalendarDate} from '../lib/calendar-date';
+import {companyOnDate} from './employment-company';
 import { MOVEMENT_EMPLOYMENT_PERIOD_FIELDS, type MovementEmploymentPeriodField } from '../lib/movement-employment-periods';
 import {organisationManagedTx,organisationBusinessUnit} from './organisation-write-policy';
 import {deriveCompanyOrganisationTx} from './company-organisation';
@@ -671,7 +672,10 @@ async function applyRowTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,i
  const cached=reads?.state?.employmentId===id?reads.state.value as SubjectState:null;
  const proposedDay=movementImportDate(record.cells.effectiveDate??'');
  const before:SubjectState=cached?{...cached}:await subjectStateTx(tx,id,rehearsal&&typeof proposedDay==='string'&&isCalendarDate(proposedDay)&&proposedDay>todayInKualaLumpur()?proposedDay:undefined);
- const prepared=resolvedInput?null:await inputTx(tx,ctx,record,id,before.companyId,false,reads,reads?before:undefined);
+ // Board 7117b03e — a row is checked against the company the employee is in on the row's date (an Entity Transfer row:
+ // its destination, below), not today's: a row dated before a later Entity Transfer names that period's values.
+ const rowCompany=typeof proposedDay==='string'&&isCalendarDate(proposedDay)?await companyOnDate(tx,id,proposedDay)??before.companyId:before.companyId;
+ const prepared=resolvedInput?null:await inputTx(tx,ctx,record,id,rowCompany,false,reads,reads?before:undefined);
  const resolved=resolvedInput??prepared!.input;
  const behaviour=prepared?.behaviour??(await resolveMovementEventTypeTx(tx,ctx.tenantId,resolved.typeCode??resolved.kind))?.behaviourKind;
  const adapted=policy?{input:resolved,warnings:policy.view.warnings??[],references:policy.references,baselineDate:policy.view.baselineDate}:await movementImportRulesTx(tx,ctx,record,resolved,before,behaviour??'');
@@ -685,9 +689,11 @@ async function applyRowTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,i
   if(from&&from!==input.effectiveDate)closedPayrollPeriods=await payslipPeriodsBetweenTx(tx,id,from,input.effectiveDate,'closed');
   if(record.acknowledgeClosedPayroll===true)input={...input,acknowledgeClosedPayroll:true};
  }
- const catalogBefore=prepared?.source??await catalogTx(tx,ctx,before.companyId,reads);
+ const catalogBefore=prepared&&rowCompany===before.companyId?prepared.source:await catalogTx(tx,ctx,before.companyId,reads);
  if(record.before&&Object.keys(record.before).length)checkBefore(record,before,readable(before,catalogBefore),catalogBefore);
  const catalogAfter=prepared?.catalog??(input.companyId&&input.companyId!==before.companyId?await catalogTx(tx,ctx,input.companyId,reads):catalogBefore);
+ // Board 7117b03e — the check shows the company on each row's date (the destination on an Entity Transfer row).
+ const dateCompany=input.companyId??rowCompany;
  input=recordOnlyImportInput(input,behaviour);
  // Board 0fa3eb53 — the check's Payroll effect, from the writer's own deltas against the state the movement meets on
  // its date, read just before it is written (inside this employee's savepoint, in a nested savepoint so a refused read
@@ -710,7 +716,8 @@ async function applyRowTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,i
  // Board 0eb763ed — the Direct Superior in force on the row's date once the row is applied: the file's value from this
  // row, or the superior kept with its own date (a blank cell, or a same-date Employment-tab change kept as its own record).
  const superior=!scheduled||rehearsal?await importSuperiorOnDateTx(tx,ctx,id,input.effectiveDate,changedFields.includes('managerEmploymentId')||(input.managerEmploymentId!==undefined&&behaviour==='reportingLineChange')):undefined;
- const view:MovementImportRow={...rowView(record),...(superior?{superior}:{}),...(closedPayrollPeriods.length?{closedPayrollPeriods}:{}),...(payrollEffect?{payrollEffect:recordOnly?{from:payrollEffect.from}:payrollEffect}:{}),...(record.sourceRows?{sourceRows:record.sourceRows}:{}),...(record.companyCode!==undefined?{companyCode:record.companyCode}:{}),eventType:input.kind,effectiveDate:input.effectiveDate,status:'valid',errors:[],warnings:[...(recordOnly?[MOVEMENT_RECORD_ONLY_WARNING]:[]),...adapted.warnings,...organisation.warnings],baselineDate:adapted.baselineDate,before:readable(before,catalogBefore),proposed:{...readable(after,catalogAfter),...extra},scheduled,payrollFlaggedPeriods:'payrollFlaggedPeriods' in result&&Array.isArray(result.payrollFlaggedPeriods)?result.payrollFlaggedPeriods:[]};
+ const companyLabel=catalogAfter.companies.find(option=>option.value===dateCompany)??catalogBefore.companies.find(option=>option.value===dateCompany);
+ const view:MovementImportRow={...rowView(record),...(superior?{superior}:{}),...(companyLabel?{companyOnDate:companyLabel.label}:{}),...(closedPayrollPeriods.length?{closedPayrollPeriods}:{}),...(payrollEffect?{payrollEffect:recordOnly?{from:payrollEffect.from}:payrollEffect}:{}),...(record.sourceRows?{sourceRows:record.sourceRows}:{}),...(record.companyCode!==undefined?{companyCode:record.companyCode}:{}),eventType:input.kind,effectiveDate:input.effectiveDate,status:'valid',errors:[],warnings:[...(recordOnly?[MOVEMENT_RECORD_ONLY_WARNING]:[]),...adapted.warnings,...organisation.warnings],baselineDate:adapted.baselineDate,before:readable(before,catalogBefore),proposed:{...readable(after,catalogAfter),...extra},scheduled,payrollFlaggedPeriods:'payrollFlaggedPeriods' in result&&Array.isArray(result.payrollFlaggedPeriods)?result.payrollFlaggedPeriods:[]};
  return {view,input,changedFields,references:adapted.references,rawAfter:afterValues,organisationWarnings:organisation.warnings};
 }
 /** Board 0eb763ed — the administrative line in force on `date` for the employee, with the superior's Employee ID and name
@@ -1391,11 +1398,14 @@ export async function movementImportTemplateData(ctx:SessionContext,p:{companyId
   if(wanted&&wanted.some(id=>!permitted.some(c=>c.id===id)))throw new Error('company_not_available');
   const chosen=wanted?permitted.filter(c=>wanted.includes(c.id)):permitted;
   const shared=await sharedCatalogRowsTx(tx,captured,{managers:false});
-  if(!chosen.length)return{types:shared.types,companies:[],tooMany:[] as MovementFormField[]};
+  // Board 7117b03e — the Company drop-down and the "Company ID to enter" table always list every company the actor may
+  // import for (already read above, one statement); the pick only narrows the per-company detailed values.
+  const allCompanies=permitted.map(c=>({code:allocationCompanyCode(c),name:c.name}));
+  if(!chosen.length)return{types:shared.types,companies:[],allCompanies,tooMany:[] as MovementFormField[]};
   const {local,tooMany}=await templateCompanyRowsTx(tx,captured,chosen.map(c=>c.id));
   const today=todayInKualaLumpur();
   const companies=chosen.map(c=>({companyId:c.id,code:allocationCompanyCode(c),name:c.name,catalog:assembleCatalog(shared,local.get(c.id)!,today,tooMany)}));
-  return{types:shared.types,companies,tooMany:[...new Set(tooMany)]};
+  return{types:shared.types,companies,allCompanies,tooMany:[...new Set(tooMany)]};
  });
 }
 /** The tenant's active movement types (the catalogue a template is signed to). */
