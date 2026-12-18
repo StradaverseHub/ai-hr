@@ -1,4 +1,5 @@
 import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
+import { requireAdmin } from '@/lib/authz';
 import LeaveTypesPage from '../types/page';
 import { LEAVE_POLICY_VIEW } from '../types/leave-configuration-view';
 
@@ -11,7 +12,7 @@ import { LEAVE_POLICY_VIEW } from '../types/leave-configuration-view';
  * tabs, so there is one mapping of the leave type's columns and no second rule store: a value saved here is the
  * value the engine reads, through `saveLeaveTypeTabAction` and `setLeaveTypeRules` exactly as before.
  *
- * Guard: the leave type page's own `requireAdmin()` runs before anything is read; the address is in
+ * Guard: `requireAdmin()` runs here first (and again in the leave type page) before anything is read; the address is in
  * lib/permissions.ts's leaveConfig routes, so the menu and the route guard ask the same permission as the Leave Type
  * tab.
  */
@@ -20,6 +21,7 @@ export default async function LeavePolicyPage({
 }: {
   searchParams: Promise<{ error?: string; openStep?: string; openType?: string; editRule?: string }>;
 }) {
+  await requireAdmin();
   const sp = await searchParams;
   const header = await leaveConfigPageHeader('leavePolicy');
   // Only the parameters this tab reads are passed on: the Leave Type tab's (`setup`, `archiveCheck`, `duplicate`,

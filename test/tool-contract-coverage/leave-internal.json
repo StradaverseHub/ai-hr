@@ -27,6 +27,7 @@
  "completedYearsAt",
  "consumeReplacementLeaveTx",
  "consumptionRootRequestIdTx",
+ "copyEntitlementTablesTx",
  "creditRoundingFor",
  "decideReplacementLeaveRequestTx",
  "decideReviewedLeaveTx",

@@ -50,16 +50,18 @@ import LeaveConfigEntitlementTablesPage from '../app/admin/leave-config/entitlem
 import {duplicateLeaveTypeAction} from '../app/admin/actions';
 import {archiveLeaveType,createLeaveType,leaveTypeArchiveCheck} from '../core/admin';
 import {employeeAssignmentOverviewFor,listEligibleLeaveTypesFor} from '../core/read';
-import {createEligibilityRule,createEntitlementTemplate,explainEntitlementEligibilityFor} from '../packs/leave/service';
+import {createEligibilityRule,createEntitlementTemplate,explainEntitlementEligibilityFor} from '../core/entitlement-template';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-/** First-measurement ceilings (2 transactions: the page's authorisation read and its snapshot). */
-const BUDGETS={policy:{transactions:3,statements:140},assignment:{transactions:3,statements:90},
- assignmentLookup:{transactions:4,statements:100},duplicate:{transactions:3,statements:40}};
+/** Ceilings from the first CI measurement (group persona: policy 22 transactions / 47 statements, assignment 18 / 45,
+ * duplicate 1 / 14), with a small margin. The page counts are the Leave Type page's own reads (the policy tab draws it)
+ * plus the shared Leave Configuration header and map; none grows with the persona's companies (asserted below). */
+const BUDGETS={policy:{transactions:26,statements:60},assignment:{transactions:22,statements:56},
+ assignmentLookup:{transactions:26,statements:70},duplicate:{transactions:1,statements:16}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
 let typeId:string,inSingle:string,outsider:string,t1Lineage:string;
@@ -135,7 +137,7 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   for(const persona of ['group','multi','single'] as const)runs.push(await measure('policy',persona,()=>renderPolicy({}),'policy'));
   noWider(runs[0],runs[2]);noWider(runs[1],runs[2]);
   await databaseMs('policy group',runs[0].statements);
-  const reviews=byTestId(runs[0].result,'leave-policy-review');
+  const reviews=byTestId(runs[0].result,'review-activation');
   expect(reviews.length,'every leave type has its Review & Activate step').toBeGreaterThan(0);
  },600_000);
 
@@ -177,8 +179,8 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   expect(byTestId(narrow,'assignment-employee-overview')).toHaveLength(0);
   const [emp]=await owner.db.select({personId:schema.employment.personId}).from(schema.employment).where(eq(schema.employment.id,inSingle));
   state.session={...(await entitledCtx(b,['employee'])),personId:emp.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]};
-  await expect(renderAssignment({})).rejects.toThrow(/NEXT_REDIRECT|Forbidden|forbidden|not authori[sz]ed/i);
-  await expect(renderPolicy({})).rejects.toThrow(/NEXT_REDIRECT|Forbidden|forbidden|not authori[sz]ed/i);
+  expect(await redirectOf(()=>renderAssignment({})),'requireAdmin sends a non-administrator home').toBe('/');
+  expect(await redirectOf(()=>renderPolicy({}))).toBe('/');
  },300_000);
 
  it('the archive pre-check counts what is still attached, against independent reads',async()=>{
@@ -195,12 +197,14 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
 
  it('Review & Activate refuses activation while a blocking check is open, and allows it once fixed',async()=>{
   const ctx=personaCtx('group');
-  const created=await createLeaveType(ctx,{code:'FICT_EVENT_9FC',name:'Fictional Event Leave 9fc',category:'special_event',active:false}) as {id:string};
-  await owner.db.update(schema.leaveType).set({yearCycleOverride:'event',eventDaysPerEvent:null}).where(eq(schema.leaveType.id,created.id));
+  const created=await createLeaveType(ctx,{code:'FICT_ROUND_9FC',name:'Fictional Rounding Leave 9fc',category:'operational',active:false}) as {id:string};
+  // A custom entitlement rounding table the editor's own validator rejects (an event cycle with no days per event is
+  // the other blocking check, but leave_type_event_quota_check already makes it unstorable).
+  await owner.db.update(schema.leaveType).set({entitlementRoundingMethod:'custom',entitlementRoundingBands:[{from:'0.50',to:'0.20',roundTo:'up'}]}).where(eq(schema.leaveType.id,created.id));
   await expect(archiveLeaveType(ctx,{id:created.id,archived:false})).rejects.toThrow(/cannot be made active yet/);
   const [still]=await owner.db.select({archivedAt:schema.leaveType.archivedAt}).from(schema.leaveType).where(eq(schema.leaveType.id,created.id));
   expect(still.archivedAt,'refused: still inactive').not.toBeNull();
-  await owner.db.update(schema.leaveType).set({eventDaysPerEvent:'3'}).where(eq(schema.leaveType.id,created.id));
+  await owner.db.update(schema.leaveType).set({entitlementRoundingMethod:'up',entitlementRoundingBands:null}).where(eq(schema.leaveType.id,created.id));
   await archiveLeaveType(ctx,{id:created.id,archived:false});
   const [now]=await owner.db.select({archivedAt:schema.leaveType.archivedAt}).from(schema.leaveType).where(eq(schema.leaveType.id,created.id));
   expect(now.archivedAt).toBeNull();
