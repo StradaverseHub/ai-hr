@@ -63,11 +63,12 @@ import { serverTreeSnapshot } from './helpers/server-tree-snapshot';
 
 /** First-measurement ceilings. Pages: the session/company context, the key check and one bounded read. */
 const BUDGETS = {
-  requestPicker: { transactions: 4, statements: 40 },
-  requestForm: { transactions: 5, statements: 60 },
-  approvePicker: { transactions: 4, statements: 40 },
+  // Measured on CI (run 50232296087): 3/11, 4/14, 3/11 and 5/33.
+  requestPicker: { transactions: 3, statements: 11 },
+  requestForm: { transactions: 4, statements: 14 },
+  approvePicker: { transactions: 3, statements: 11 },
   approveQueue: { transactions: 4, statements: 40 },
-  requestAction: { transactions: 4, statements: 120 },
+  requestAction: { transactions: 5, statements: 33 },
   decideAction: { transactions: 2, statements: 80 },
 };
 
@@ -105,7 +106,8 @@ const reportsTo = (sub: Hired, mgr: Hired) => setReportingLine(adminCtx(b), {
 });
 const fileFor = (ctx: SessionContext, who: Hired, leaveTypeId = b.annualLeaveTypeId) => {
   const date = nextDate();
-  return requestLeave(ctx, { employmentId: who.employmentId, leaveTypeId, startDate: date, endDate: date });
+  // 2027 dates, judged on a fixed tenant day inside that year: an employee may not apply into a leave year not yet open.
+  return requestLeave(ctx, { employmentId: who.employmentId, leaveTypeId, startDate: date, endDate: date, today: '2027-02-15' });
 };
 const steps = (leaveRequestId: string) => owner.db.select().from(schema.leaveApprovalStep)
   .where(eq(schema.leaveApprovalStep.leaveRequestId, leaveRequestId)).orderBy(asc(schema.leaveApprovalStep.stepIndex));
