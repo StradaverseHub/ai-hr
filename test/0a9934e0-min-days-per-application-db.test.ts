@@ -26,9 +26,19 @@ import {
 } from '../core/leave';
 import { updateLeaveType } from '../core/admin';
 import { listLeaveTypeApplicationRules } from '../core/read';
-import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import type { SessionContext } from '../db/client';
 
 let b: Base;
+
+/** The CHECK's name from a database error or its causes (drizzle wraps the driver error in "Failed query: …"). */
+function constraintOf(e: unknown): string | null {
+  let cur = e as { constraint_name?: unknown; cause?: unknown } | null | undefined;
+  for (let i = 0; cur && typeof cur === 'object' && i < 4; i++, cur = cur.cause as typeof cur) {
+    if (typeof cur.constraint_name === 'string') return cur.constraint_name;
+  }
+  return null;
+}
 
 const uniq = (prefix: string) => `${prefix}_${randomUUID().slice(0, 8).toUpperCase()}`;
 
@@ -73,7 +83,7 @@ async function fixture(counting: 'calendar_days' | 'working_days' = 'calendar_da
     employmentType: 'full_time',
     hiredOn: '2020-01-01',
   });
-  return { ctx, type, employmentId: emp.employmentId };
+  return { ctx, type, employmentId: emp.employmentId, personId: emp.personId };
 }
 
 // 2026-06-01 is a Monday.
@@ -102,10 +112,12 @@ describe('§1 the column', () => {
   it('the CHECK refuses a figure off the half-day grid and below 0.5, even from the owner role', async () => {
     const { type } = await fixture();
     for (const bad of ['0.25', '0.00', '1.30', '-1.00']) {
-      await expect(
-        owner.db.update(schema.leaveType).set({ minDaysPerApplication: bad }).where(eq(schema.leaveType.id, type.id)),
-        bad,
-      ).rejects.toThrow(/leave_type_min_days_per_application_check/);
+      const err = await owner.db
+        .update(schema.leaveType)
+        .set({ minDaysPerApplication: bad })
+        .where(eq(schema.leaveType.id, type.id))
+        .then(() => null, (e: unknown) => e);
+      expect(constraintOf(err), bad).toBe('leave_type_min_days_per_application_check');
     }
     await owner.db.update(schema.leaveType).set({ minDaysPerApplication: '1.50' }).where(eq(schema.leaveType.id, type.id));
     expect((await stored(type.id)).min).toBe('1.50');
@@ -125,7 +137,7 @@ describe('§2 the writer', () => {
     const events = await owner.db
       .select({ payload: schema.domainEvent.payload })
       .from(schema.domainEvent)
-      .where(and(eq(schema.domainEvent.aggregateId, type.id), eq(schema.domainEvent.aggregateType, 'leave_type')));
+      .where(and(eq(schema.domainEvent.aggregateId, type.id), eq(schema.domainEvent.aggregateType, 'leave-type')));
     expect(events.some((e) => JSON.stringify(e.payload).includes('minDaysPerApplication'))).toBe(true);
   });
 
@@ -198,8 +210,11 @@ describe('§3 submission and edit', () => {
   });
 
   it('an edit is held to the same minimum', async () => {
-    const { ctx, type, employmentId } = await fixture();
-    const filed = await requestLeave(ctx, {
+    const { ctx, type, employmentId, personId } = await fixture();
+    // Only the employee who applied may edit (core/leave.ts editLeaveRequest), so the application is the employee's own.
+    const userId = await createAppUser(b.tenantId, personId, 'employee');
+    const self: SessionContext = { tenantId: b.tenantId, userId, personId, roles: ['employee'] };
+    const filed = await requestLeave(self, {
       employmentId,
       leaveTypeId: type.id,
       startDate: '2026-06-02',
@@ -208,7 +223,7 @@ describe('§3 submission and edit', () => {
     });
     await updateLeaveType(ctx, { id: type.id, name: type.name, minDaysPerApplication: 2 });
     await expect(
-      editLeaveRequest(ctx, {
+      editLeaveRequest(self, {
         leaveRequestId: filed.leaveRequestId,
         leaveTypeId: type.id,
         startDate: '2026-06-02',
@@ -217,7 +232,7 @@ describe('§3 submission and edit', () => {
       }),
     ).rejects.toBeInstanceOf(LeaveMinDaysPerApplicationError);
     await expect(
-      editLeaveRequest(ctx, {
+      editLeaveRequest(self, {
         leaveRequestId: filed.leaveRequestId,
         leaveTypeId: type.id,
         startDate: '2026-06-02',

@@ -2142,7 +2142,9 @@ export function listLeaveTypeApplicationRules(
       .select({
         id: leaveType.id,
         minDaysPerApplication: leaveType.minDaysPerApplication,
-        hasApplications: sql<boolean>`exists (select 1 from ${leaveRequest} lr where lr.leave_type_id = ${leaveType.id})`,
+        // Written out in full: inside a one-table select drizzle renders ${'$'}{leaveType.id} unqualified ("id"), which the
+        // subquery would resolve to lr.id and so never match.
+        hasApplications: sql<boolean>`exists (select 1 from leave_request lr where lr.leave_type_id = leave_type.id)`,
       })
       .from(leaveType),
   );
