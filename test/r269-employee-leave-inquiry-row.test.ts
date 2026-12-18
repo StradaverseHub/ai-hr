@@ -371,8 +371,9 @@ describe('5ca446db — the Entitlements page renders, for real, with no way out 
     );
     // The page is really the Entitlements screen, not an error boundary that happens to lack the link.
     expect(html).toContain(`<h1 class="text-xl font-semibold tracking-tight">${CATALOGUES.en.nav.leaveEntitlements}</h1>`);
-    expect(html).toContain('Leave types');
-    expect(html).toContain('Entitlement tables');
+    // 9fc1a7ab — the row is Leave Configuration now, with four tabs named as the reporter asked (the old claims read
+    // 'Leave types' and 'Entitlement tables').
+    for (const tab of ['Leave Type', 'Leave Policy', 'Entitlement Table', 'Employee Assignment']) expect(html).toContain(tab);
     // THE ASSERTION THIS FILE EXISTS FOR, on rendered markup rather than on source: the corner link is
     // gone from the screen the reporter photographed.
     expect(html, 'the Employee Balances link is still rendered').not.toContain(`href="${BALANCES_HREF}"`);

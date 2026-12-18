@@ -60,8 +60,10 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 /** Ceilings from the first CI measurement (group persona: policy 22 transactions / 47 statements, assignment 18 / 45,
  * assignment look-up 19 / 52, duplicate 1 / 14; the same for all three personas), with a small statement margin. The page counts are the Leave Type page's own reads (the policy tab draws it)
- * plus the shared Leave Configuration header and map; none grows with the persona's companies (asserted below). */
-const BUDGETS={policy:{transactions:22,statements:50},assignment:{transactions:18,statements:48},
+ * plus the shared Leave Configuration header and map; none grows with the persona's companies (asserted below).
+ * Merged with batch10c: the Leave Type page reads each type's minimum days and whether it has applications in one
+ * more statement (0a9934e0 `listLeaveTypeApplicationRules`), measured at policy 23 / 49 in CI run 50336591164. */
+const BUDGETS={policy:{transactions:23,statements:52},assignment:{transactions:18,statements:48},
  assignmentLookup:{transactions:20,statements:56},duplicate:{transactions:1,statements:16}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
