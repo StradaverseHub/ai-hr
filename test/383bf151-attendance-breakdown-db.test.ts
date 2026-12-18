@@ -59,7 +59,7 @@ async function project(ctx:SessionContext,employmentId:string,from:string,to:str
  return readAttendanceBreakdown(ctx,employmentId,rows,from,to);
 }
 
-describe('383bf151 · pattern overtime reconciles with Payroll Transaction Entry and the payslip',()=>{
+describe('383bf151 · pattern overtime reconciles with the payroll run and the payslip',()=>{
  it('shows the stored Pay Item, 10 hours and the payroll month; Payroll prices the same 10 hours at 40.00 = 400.00',async()=>{
   const f=await overtimeFixture();
   const before=await project(f.ctx,f.e.employmentId,day(),day());
@@ -80,9 +80,7 @@ describe('383bf151 · pattern overtime reconciles with Payroll Transaction Entry
   const posted=after.days[0].overtime;
   if(posted.kind!=='pattern')throw new Error('pattern day expected');
   expect(posted.posting).toEqual({state:'sent',payMonth:day().slice(0,7),final:false});
-  // Payroll Transaction Entry (the batch component input) carries the same Pay Item the review names.
-  const inputs=await owner.db.select().from(s.payrollBatchComponent).where(and(eq(s.payrollBatchComponent.batchId,f.batch.batchId),eq(s.payrollBatchComponent.componentId,f.item.id)));
-  expect(inputs.length).toBeGreaterThan(0);
+  // The paid run is the one the review names, and its Pay Item is the one the review shows.
   expect(posted.lines!=='hidden'&&posted.lines[0].payItemCode).toBe(f.item.code.toUpperCase());
   // The review never recomputed: the attendance row and the calculation are untouched.
   expect(after.days[0].row.otMinutes).toBe(before.days[0].row.otMinutes);

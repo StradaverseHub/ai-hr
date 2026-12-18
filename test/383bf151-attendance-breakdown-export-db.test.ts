@@ -58,6 +58,8 @@ beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenant
 
 const year=Number(todayInKualaLumpur().slice(0,4))-1;
 const from=`${year}-03-02`,to=`${year}-03-06`;
+/** A group HR administrator's session as the app builds it: the role claim and its group-wide grant. */
+async function groupAdmin():Promise<SessionContext>{return {...await entitledCtx(b),grants:[{role:'hr_admin',companyId:null}]} as SessionContext;}
 function as(ctx:SessionContext){state.session=ctx;state.cookies={company_scope:b.companyId};}
 async function hire(name:string,hiredOn:string){
  return (await hireEmployee(adminCtx(b),{person:{fullName:name,primaryEmail:`${randomUUID()}@breakdown.test`},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn})).employmentId;
@@ -99,7 +101,7 @@ describe('383bf151 · All employees export',()=>{
   await owner.client`update employment set terminated_on=${`${year}-03-03`}::date where id=${leaver}::uuid`;
   await checkIn(a,{employmentId:stayer,date:from,time:'09:00:00'});await checkOut(a,{employmentId:stayer,date:from,time:'18:00:00'});
 
-  const ctx=await entitledCtx(b);as(ctx);
+  const ctx=await groupAdmin();as(ctx);
   const form=new FormData();form.set('from',from);form.set('to',to);
   const observed=await observeStatements(()=>startAttendanceBreakdownExportAction(form));
   console.log('ATTENDANCE_BREAKDOWN_EXPORT_BUDGET '+JSON.stringify({transactions:observed.transactions,statements:observed.statements.length}));
@@ -139,7 +141,7 @@ describe('383bf151 · All employees export',()=>{
  });
 
  it('an invalid range is refused before anything is queued',async()=>{
-  as(await entitledCtx(b));
+  as(await groupAdmin());
   const form=new FormData();form.set('from',to);form.set('to',from);
   expect(await startAttendanceBreakdownExportAction(form)).toBe(`/attendance/breakdown?from=${to}&to=${from}&export=unavailable`);
   expect(await jobId()).toBeUndefined();
