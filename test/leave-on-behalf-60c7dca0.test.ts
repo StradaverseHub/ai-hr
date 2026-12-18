@@ -66,8 +66,8 @@ const BUDGETS = {
   // Measured on CI (runs 50232296087, 50235636337): 3/11, 4/14, 3/11 and 5/33.
   requestPicker: { transactions: 3, statements: 11 },
   // f03e1456 — UPDATED: the same Request Leave form now offers the tenant's active leave reasons, one more read
-  // (listActiveLeaveReasons, its own transaction) when the form is shown. Provisional ceiling until measured on CI.
-  requestForm: { transactions: 5, statements: 22 },
+  // (listActiveLeaveReasons, its own transaction) when the form is shown. Measured on CI (run 50336469032): 5/16.
+  requestForm: { transactions: 5, statements: 16 },
   approvePicker: { transactions: 3, statements: 11 },
   approveQueue: { transactions: 3, statements: 14 },
   requestAction: { transactions: 5, statements: 33 },
