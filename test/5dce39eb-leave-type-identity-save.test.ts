@@ -162,7 +162,7 @@ describe('5dce39eb · the identity save after Reason and Leave Unit were removed
   });
 });
 
-describe('5dce39eb · the three forms under More settings still write what they wrote before', () => {
+describe('5dce39eb · More settings: the AI form still writes; bcf3c0ce retired the other two', () => {
   it('the AI form posts a real "no" with its own marker and changes nothing else', async () => {
     const c = code();
     const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: c, name: 'Wellness Leave (fictional)', paid: true, leaveUnit: 'hour' });
@@ -184,29 +184,26 @@ describe('5dce39eb · the three forms under More settings still write what they 
     expect((await row(id)).aiSensitive).toBe(true);
   });
 
-  it('the placement form still hides a type from the employee (ess_placement + the shared visibility flag)', async () => {
+  // bcf3c0ce (owner-approved plan) removed Employee Tab Placement and Employee Leave View Configuration from the screen,
+  // and the action no longer reads their `placement=1` / `essView=1` / `formula=1` markers. A stale post that still
+  // carries them changes nothing: the stored columns are kept as they were (unused, so the removal can be reversed).
+  it('bcf3c0ce — a stale placement post no longer hides the type or writes the placement', async () => {
     const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: code(), name: 'Sabbatical (fictional)', paid: false });
-    await run(() =>
-      updateLeaveTypeAction(
-        fd([['id', id], ['name', 'Sabbatical (fictional)'], ['placement', '1'], ['placementValue', 'primary']]),
-      ),
-    );
-    const shown = await row(id);
-    expect(shown.essPlacement).toBe('primary');
-    expect(shown.visibleToEmployee).toBe(true);
+    const before = await row(id);
     await run(() =>
       updateLeaveTypeAction(
         fd([['id', id], ['name', 'Sabbatical (fictional)'], ['placement', '1'], ['placementValue', 'hidden']]),
       ),
     );
     const r = await row(id);
-    // Hidden is stored as no placement override plus the visibility flag switched off (core/admin.ts updateLeaveType).
-    expect(r.essPlacement).toBeNull();
-    expect(r.visibleToEmployee).toBe(false);
+    expect(r.essPlacement).toBe(before.essPlacement);
+    expect(r.visibleToEmployee).toBe(before.visibleToEmployee);
+    expect(r.name).toBe('Sabbatical (fictional)');
   });
 
-  it('the view configuration form still writes the summary lines and their explanations together', async () => {
+  it('bcf3c0ce — a stale view configuration post no longer writes the summary lines or their explanations', async () => {
     const { id } = await createLeaveType(adminCtx(b), { category: 'special_event', code: code(), name: 'Exam Leave (fictional)', paid: true });
+    const before = await row(id);
     await run(() =>
       updateLeaveTypeAction(
         fd([
@@ -215,22 +212,14 @@ describe('5dce39eb · the three forms under More settings still write what they 
           ['essView', '1'],
           ['formula', '1'],
           ['essView_taken', 'on'],
-          ['essView_available', 'on'],
           ['formula_taken_description', 'Days already approved (fictional).'],
           ['formula_taken_formula', 'Sum of approved days (fictional).'],
         ]),
       ),
     );
     const r = await row(id);
-    const view = r.essViewConfig as Record<string, boolean>;
-    expect(view.taken).toBe(true);
-    expect(view.available).toBe(true);
-    expect(view.eligible).toBe(false);
-    const explained = r.formulaExplanations as Record<string, { description?: string; formula?: string }>;
-    expect(explained.taken).toMatchObject({
-      description: 'Days already approved (fictional).',
-      formula: 'Sum of approved days (fictional).',
-    });
+    expect(r.essViewConfig).toEqual(before.essViewConfig);
+    expect(r.formulaExplanations).toEqual(before.formulaExplanations);
   });
 });
 
