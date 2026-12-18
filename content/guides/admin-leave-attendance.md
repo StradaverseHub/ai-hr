@@ -9,6 +9,7 @@ This guide covers leave setup and its attendance/payroll dependencies. Work with
 5. Use [Generate entitlements](/admin/leave-config/generate) and [Earned accrual](/admin/leave-config/earned-accrual) for the relevant cycle. Review previews and results before repeating an operation.
 6. Use the separate history and brought-forward import screens under Leave Data Import. Imported usage and opening entitlement represent different facts.
 7. Review [Employee balances](/leave/employee-balances) and [Balance health](/admin/leave-config/balance-health). Investigate unexpected figures through their ledger entries.
+8. Use [Leave Management](/admin/leave-config/leave-management), also under Leave Settings, to find one employee you administer. Search by Employee ID or name, narrow by company, department, position, job grade or status, then choose the person. Their header and four tabs follow: Leave Entitlement, Leave Taken, Leave History and Adjustment History.
 
 ## Requests, corrections and leave credit
 

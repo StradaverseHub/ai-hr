@@ -79,6 +79,11 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // new approval workflow template page ships with its guide link (admin-leave-attendance), beside its parent above and the
  // sibling /new pages; its semantic read would be a new AI guidance purpose, outside this change.
  'page:/admin/leave-config/approval-chains/new',
+ // 73772a36 (owner standing staging approval 2 Dec 2026, routine sibling-style exemption, applied 18 Dec 2026): the Leave
+ // Management employee workspace ships with its guide link (admin-leave-attendance), beside its siblings Employee Leave
+ // Inquiry's /leave/employee-balances and /leave/employee-records, listed here for the same two requirements. Its semantic
+ // read would answer about one named employee in chat, a new AI guidance purpose with personal data, outside this change.
+ 'page:/admin/leave-config/leave-management',
  // 50d9b809 (Shared Leave Groups card): the admin leave guide now links Leave Settings, so its guide gap closed and the
  // hub moved here from 'semantic,guide,corpus'. The new Shared Leave Groups page ships with no gap: its guide link, its
  // semantic entry (core/semantic-model/entities-leave-settings.ts) and its corpus turn (test/explainer-corpus.ts).
