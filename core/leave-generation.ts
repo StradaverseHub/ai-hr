@@ -104,6 +104,7 @@ import {
   isEarnedMethod,
   openLeaveYear,
   type EarnedAccrualResult,
+  type LeaveYearGrantFigures,
   type LeaveYearGrantOutcome,
   type LeaveYearGrantRow,
 } from './leave';
@@ -151,6 +152,11 @@ export type LeaveGenerationLine = {
   earnedAccrual: 'topped_up' | 'up_to_date' | null;
   /** 9e2b2778 — the engine's `LeaveYearGrantRow.noEntitlementDetail`, passed through. Display only, NOT stored. */
   noEntitlementDetail?: 'no_band' | 'prorated_to_zero';
+  /**
+   * a4c7243d stage 3 — the engine's `LeaveYearGrantRow.figures` (preview only), with `earnedToDate` filled
+   * from the earned accrual's own pair where that accrual reached the line. Display only, NOT stored.
+   */
+  figures?: LeaveYearGrantFigures;
 };
 
 /**
@@ -552,7 +558,14 @@ export async function completeLeaveGeneration(
   // employee's reason needs. Bounded by the selection; no per-employee query.
   const chosen = await withTenant(ctx, (tx) => readChosenEmployments(tx, [...new Set([...targets, ...givenIds])]));
   const chosenById = new Map(chosen.map((e) => [e.employmentId, e]));
-  const lines = await withTenant(ctx, (tx) => nameLines(tx, engineRows, earnedAccrualOf, chosenById));
+  // a4c7243d stage 3 — the earned accrual's own earned-to-date figure (preview only) onto the line it reached.
+  const earnedToDateBy = new Map(
+    accrued.filter((a) => a.earnedToDate != null).map((a) => [`${a.employmentId}|${a.leaveTypeId}`, a.earnedToDate!]),
+  );
+  const lines = (await withTenant(ctx, (tx) => nameLines(tx, engineRows, earnedAccrualOf, chosenById))).map((l) => {
+    const earnedToDate = earnedToDateBy.get(`${l.employmentId}|${l.leaveTypeId}`);
+    return l.figures && earnedToDate !== undefined ? { ...l, figures: { ...l.figures, earnedToDate } } : l;
+  });
   const reached = new Set(engineRows.map((r) => r.employmentId));
   // ⚠️ `already_open` COUNTS AS PASSED, and getting this wrong makes the summary actively misleading.
   // The reporter's figures are "235 Successful / 3 Failed", per EMPLOYEE. On a re-run — which is the

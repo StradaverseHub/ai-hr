@@ -9339,7 +9339,54 @@ export type LeaveYearGrantRow = {
    * downloadable log keep `no_entitlement` verbatim; this only lets the screen say what is missing.
    */
   noEntitlementDetail?: 'no_band' | 'prorated_to_zero';
+  /**
+   * a4c7243d stage 3 — THE WORKING BEHIND THIS LINE, as this pass resolved it. Present only on a DRY RUN
+   * (Generate Entitlement's preview) and only on lines that reached the composition (granted, unconfigured,
+   * no_entitlement, earned_method). Display only, NOT stored: the run item, the downloadable log, the event and
+   * the background job's staged rows never carry it (a real run never builds it).
+   */
+  figures?: LeaveYearGrantFigures;
 };
+
+/**
+ * a4c7243d stage 3 — one line's figures, each the value the engine itself used a few lines above where it is
+ * built (`leaveYearGrantFigures`). Nothing here is re-derived for the screen. null ⇒ the engine did not reach
+ * that step for this line (for example an earned line, whose balance is worked out by the earned accrual).
+ */
+export type LeaveYearGrantFigures = {
+  /** The winning entitlement table's name, or null when no table answered for this employee. */
+  entitlementTable: string | null;
+  /** Completed years of service at the date this pair's leave year starts (the tier is chosen with it). */
+  serviceYears: number;
+  /** The tier (service band) that matched, or null (no band covers these years). */
+  tier: { fromYears: number; toYears: number | null } | null;
+  /** The full-year entitlement the tier gives (before any first-year proration). */
+  annualEntitlement: number;
+  /** Days in service inside this leave year, from the pair's grant start to the year end or last day. */
+  eligibleServiceDays: number;
+  /** Earned to date (the earned accrual's own figure); set by core/leave-generation.ts, never here. */
+  earnedToDate?: number | null;
+  /** The carry forward allowance in days (0 = carry off), and its percentage where the type carries one. */
+  carryForwardDays: number | null;
+  carryForwardPercent: number | null;
+  /** What actually carries in, after the allowance and the maximum balance. */
+  actualCarryForward: number | null;
+  maximumBalance: number | null;
+  /** The balance held before this opening. */
+  existingBalance: number | null;
+  /** This year's entitlement after first-year proration and rounding, before the maximum balance. */
+  calculatedEntitlement: number | null;
+  /** The balance after this opening: existing − forfeit + the grant posted. */
+  finalBalance: number | null;
+  warnings: LeaveYearGrantWarning[];
+};
+
+export type LeaveYearGrantWarning =
+  | 'below_statutory_floor'
+  | 'carry_forfeited'
+  | 'max_balance_capped_carry'
+  | 'max_balance_capped_grant'
+  | 'prorated_first_year';
 
 export type OpenLeaveYearResult = {
   granted: number;
@@ -9774,9 +9821,10 @@ export async function openLeaveYear(
         // ONE shared composition (composeEntitlement) so this can never drift from the recalc kernel.
         // fa3f4ccb: the statutory floor is passed for the below-minimum SIGNAL only — it no longer clamps.
         const templates = await templatesAt(effectiveOn, [...(empIdsByDate.get(effectiveOn) ?? [])]);
+        const templateBand = templates.bandFor(e.employmentId, t.id, years);
         const { days: fullYearDays, belowStatutoryFloor, policy: pol } = composeEntitlement({
           floorDays: pack.leave.entitlement(t.code, years),
-          templateBand: templates.bandFor(e.employmentId, t.id, years),
+          templateBand,
           rules: t,
         });
         // r193 FAULT 2 — an employment hired DURING this leave year gets the SAME first-year shape the
@@ -9793,11 +9841,30 @@ export async function openLeaveYear(
                 serviceEnd: e.terminatedOn,
               })
             : fullYearDays;
+        // a4c7243d stage 3 — the preview's per-line figures, built from the values above (dry run only: a real
+        // run never builds them, so nothing stored or staged changes). `balance` is added once it is known.
+        const figuresBase = dryRun
+          ? {
+              entitlementTable: templates.winnerFor(e.employmentId, t.id)?.templateName ?? null,
+              serviceYears: years,
+              band: templateBand,
+              annualEntitlement: fullYearDays,
+              grantStart: effectiveOn,
+              yearEnd,
+              terminatedOn: e.terminatedOn ?? null,
+              pol,
+              belowStatutoryFloor,
+              prorated: days !== fullYearDays,
+            }
+          : null;
         // 2D (ADR-0040): earned types accrue through the year via accrueEarnedLeave, not this lump grant.
         if (isEarnedMethod(pol?.method)) {
           // r299 (3de1453a): the SAME skip for every type; the flag only tells the screen whether a run of
           // Earned Accrual will add the days (Annual Leave) or nothing will (any other type — stranded).
-          rows.push(logRow(e.employmentId, t.id, 'earned_method', !isEarnedAccrualType(t)));
+          rows.push({
+            ...logRow(e.employmentId, t.id, 'earned_method', !isEarnedAccrualType(t)),
+            ...(figuresBase ? { figures: leaveYearGrantFigures({ ...figuresBase, prorated: false }) } : {}),
+          });
           continue;
         }
         if (days <= 0) {
@@ -9805,6 +9872,7 @@ export async function openLeaveYear(
           rows.push({
             ...logRow(e.employmentId, t.id, 'no_entitlement'),
             noEntitlementDetail: fullYearDays <= 0 ? 'no_band' : 'prorated_to_zero',
+            ...(figuresBase ? { figures: leaveYearGrantFigures(figuresBase) } : {}),
           });
           continue;
         }
@@ -9908,6 +9976,14 @@ export async function openLeaveYear(
           forfeit,
           belowStatutoryFloor,
           earnedMethodNotAnnualLeave: false,
+          ...(figuresBase
+            ? {
+                figures: leaveYearGrantFigures({
+                  ...figuresBase,
+                  balance: { before, rawCarry, carry, forfeit, calculated: grantRounded, grant: grantDays },
+                }),
+              }
+            : {}),
         });
       }
     }
@@ -9944,6 +10020,51 @@ function logRow(
   earnedMethodNotAnnualLeave = false,
 ): LeaveYearGrantRow {
   return { employmentId, leaveTypeId, outcome, days: 0, carry: 0, forfeit: 0, belowStatutoryFloor: false, earnedMethodNotAnnualLeave };
+}
+
+/**
+ * a4c7243d stage 3 — packs the values `openLeaveYear` has just used for one pair into its display figures.
+ * Arithmetic only where the engine's own result is a sum it never named (the final balance it leaves, the
+ * service days inside the window it granted for); every input is the engine's. Display only.
+ */
+function leaveYearGrantFigures(p: {
+  entitlementTable: string | null;
+  serviceYears: number;
+  band: ServiceBand | null;
+  annualEntitlement: number;
+  grantStart: string;
+  yearEnd: string;
+  terminatedOn: string | null;
+  pol: ResolvedPolicy | null;
+  belowStatutoryFloor: boolean;
+  prorated: boolean;
+  balance?: { before: number; rawCarry: number; carry: number; forfeit: number; calculated: number; grant: number };
+}): LeaveYearGrantFigures {
+  const windowEnd = p.terminatedOn != null && p.terminatedOn < p.yearEnd ? p.terminatedOn : p.yearEnd;
+  const carryOn = carryEnabled(p.pol);
+  const b = p.balance;
+  const warnings: LeaveYearGrantWarning[] = [];
+  if (p.belowStatutoryFloor) warnings.push('below_statutory_floor');
+  if (p.prorated) warnings.push('prorated_first_year');
+  if (b && b.forfeit > 0) warnings.push('carry_forfeited');
+  if (b && b.carry < b.rawCarry) warnings.push('max_balance_capped_carry');
+  if (b && b.grant < b.calculated) warnings.push('max_balance_capped_grant');
+  return {
+    entitlementTable: p.entitlementTable,
+    serviceYears: p.serviceYears,
+    tier: p.band ? { fromYears: p.band.fromYears, toYears: p.band.toYears ?? null } : null,
+    annualEntitlement: p.annualEntitlement,
+    eligibleServiceDays: Math.max(0, daysInclusive(p.grantStart, windowEnd)),
+    earnedToDate: null,
+    carryForwardDays: p.pol ? (carryOn ? (p.pol.carryMax ?? 0) : 0) : null,
+    carryForwardPercent: carryOn ? (p.pol?.carryPercent ?? null) : null,
+    actualCarryForward: b ? b.carry : null,
+    maximumBalance: p.pol?.maxBalanceDays ?? null,
+    existingBalance: b ? b.before : null,
+    calculatedEntitlement: b ? b.calculated : null,
+    finalBalance: b ? Math.round((b.before - b.forfeit + b.grant) * 100) / 100 : null,
+    warnings,
+  };
 }
 
 // ── Earned accrual (ADR-0040 / 2D-1) ──────────────────────────────────────────────────────────────
@@ -10794,7 +10915,14 @@ export type EarnedAccrualResult = {
 };
 
 /** r301 (e5018593) — one pair `accrueEarnedLeave` counted. See `EarnedAccrualResult.pairs`. */
-export type EarnedAccrualPair = { employmentId: string; leaveTypeId: string; days: number };
+export type EarnedAccrualPair = {
+  employmentId: string;
+  leaveTypeId: string;
+  days: number;
+  /** a4c7243d stage 3 — the earned-to-date figure this sweep compared the ledger with (after rounding and the
+   *  maximum balance room). DRY RUN ONLY, display only: a real run never sets it, so nothing staged changes. */
+  earnedToDate?: number;
+};
 
 /**
  * feedback cf9dcb98 — "*Annual Leave" and "Annual Leave" are the same name to the person reading the
@@ -11467,6 +11595,7 @@ export async function accrueEarnedLeave(
         // 0.00 means either "nothing has been earned yet at this date" or "everything earned is already on
         // the ledger", and the two want opposite actions from HR. Σ earnedToDate is what tells them apart.
         earnedToDateTotal = Math.round((earnedToDateTotal + earnedToDate) * 100) / 100;
+        if (dryRun) pair.earnedToDate = earnedToDate;
         const rows = accrualRowsBy.get(`${e.employmentId}|${typeId}`) ?? [];
         // c8052ae3 — the SAME closed interval the profile recalc uses. This sum had a start and no end,
         // so a grant already written for the NEXT leave year counted as this cycle's accrual and the
