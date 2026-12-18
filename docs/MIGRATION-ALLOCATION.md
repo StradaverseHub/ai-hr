@@ -1,3 +1,23 @@
+# Attendance Breakdown export (board 383bf151), 18 December 2026
+
+Proposed reservation `10170_attendance_breakdown_export`, journal index `13570`, timestamp `1795495010170`, SQL SHA-256
+`25945cdf1d0f03e7e51b9b37daadcb6026627e7488a403e72bb172e5846fe093`. NOT YET ALLOCATED BY THE RELEASE COORDINATOR: the
+builder chose the next number above the reservations it could see (main `d5a2b04351` ends at `10120` (index `13520`);
+`10050`-`10090` held by the coordinator, `10110` PR 567, `10160` PR 569). The coordinator must confirm or renumber it before
+integration. Every lower five-digit migration that ships must reach an installation before this one: a lower number
+arriving after a higher one is applied would be silently skipped. Admission must recheck both installations'
+watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+One `bulk_job_kind` row (`attendance_breakdown_export`, creator-exclusive, input `{from, to, locale}`, 4 KB), one new
+private table `app.attendance_breakdown_export_part` (RLS enabled, PUBLIC and `ai_hr_app` revoked, parts of at most
+256 KiB that expire after a day) with an expiry index, and two SECURITY DEFINER functions with search path
+`pg_catalog, public, pg_temp`, PUBLIC revoked and `ai_hr_app` executing, modelled on 6980 and 8930:
+`app.attendance_breakdown_export_store(uuid,integer,bytea)` (only the finalizing job, only while its creator administers
+every company of the job through `app.is_admin_for`) and `app.attendance_breakdown_export_read(uuid,integer)` (only the
+creator, only a completed job, only while every company is still administered and, for each company named in the
+receipt's `amountCompanyIds`, the creator still holds `app.can_admin_payroll_for`). No existing table, column,
+constraint, policy or grant changes, and no application data is written. This entry carries no deployment authority.
+
 # Recalculate Income Tax: Preview Recalculation Log and employee search (board 8a648e1b, PR 568), 17 December 2026
 
 Reserve `10120_payroll_tax_basis_job_log`, journal index `13520`, timestamp `1795495010120`, SQL SHA-256

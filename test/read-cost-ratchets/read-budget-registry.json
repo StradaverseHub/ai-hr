@@ -209,5 +209,6 @@
  "app/admin/rewards/exemptions/actions.ts#saveSharingAction": "test/reward-budget-sharing-db.test.ts",
  "app/rewards/[unitId]/team/transfer-actions.ts#decideTransferAction": "test/reward-budget-sharing-db.test.ts",
  "app/rewards/[unitId]/team/transfer-actions.ts#raiseTransferAction": "test/reward-budget-sharing-db.test.ts",
- "app/rewards/[unitId]/team/transfer-actions.ts#reverseTransferAction": "test/reward-budget-sharing-db.test.ts"
+ "app/rewards/[unitId]/team/transfer-actions.ts#reverseTransferAction": "test/reward-budget-sharing-db.test.ts",
+ "app/attendance/breakdown/export-actions.ts#startAttendanceBreakdownExportAction": "test/383bf151-attendance-breakdown-export-db.test.ts"
 }

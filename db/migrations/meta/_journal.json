@@ -8884,6 +8884,13 @@
       "when": 1795495010120,
       "tag": "10120_payroll_tax_basis_job_log",
       "breakpoints": true
+    },
+    {
+      "idx": 13570,
+      "version": "7",
+      "when": 1795495010170,
+      "tag": "10170_attendance_breakdown_export",
+      "breakpoints": true
     }
   ]
 }
