@@ -1667,7 +1667,9 @@ export const SCREENS: readonly ScreenEntry[] = [
     href: '/admin/payroll-policy',
     labelKey: 'admin.users.screen.payrollPolicy',
     guard: 'scopedAdmin',
-    routes: ['/admin/payroll-policy'],
+    // 2b4ef17c — Create and Edit moved off the list onto their own pages. SAME screen key and guard: the same
+    // data behind the same scopedAdmin check, so the access answer does not change.
+    routes: ['/admin/payroll-policy', '/admin/payroll-policy/new', '/admin/payroll-policy/[id]/edit'],
   },
   {
     // Employee ID Auto Running Number Setup (feedback 3d0031e6) — the personnel-admin config for auto-numbered

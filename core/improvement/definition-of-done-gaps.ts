@@ -143,6 +143,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/lifecycle/onboarding/groups','page:/admin/loans/new','page:/admin/locations/clocking/new',
  'page:/admin/notice-board/new','page:/admin/organization/new','page:/admin/pay-components','page:/admin/pay-components/new',
  'page:/admin/payroll-config','page:/admin/payroll-cycle','page:/admin/payroll-permissions','page:/admin/payroll-policy',
+ // 2b4ef17c (owner-approved plan, 18 Dec 2026, "list beside /admin/pay-components/new, sibling style"): Create New Policy
+ // moved off the list onto its own page, with the same three gaps as its list and the Pay Items /new page.
+ 'page:/admin/payroll-policy/new',
  'page:/admin/personnel/child-relief','page:/admin/personnel/import/history','page:/admin/personnel/new','page:/admin/personnel/profile-changes',
  // Board 7288d2cc: the Security Center overview became a guarded forward stub, so page:/admin/security-center left the
  // linkable pages and its entry closed.
