@@ -7,6 +7,7 @@ import { formatDays } from '@/lib/day-format';
 import { entitlementStatusNeedsNotice, ENTITLEMENT_STATUS_LABEL_KEY } from '@/lib/entitlement-status';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
 import { entitlementTransactionHistory } from '@/lib/leave-entitlement-overview';
+import { earnedToDateExplanation } from '@/lib/earned-to-date-explain';
 import { isPoolBorrower } from '@/lib/shared-leave-balance';
 import type { LeaveManagementAdjustmentRecord } from '@/packs/leave/service';
 import type { LeaveEntitlementDetails } from './overview-data';
@@ -98,6 +99,42 @@ export async function EntitlementDetails({
     return { ...item, record: found };
   });
   const system = dv?.adjustments.system ?? [];
+
+  // ── B. a4c7243d stage 3: Earned to Date in its own method's words, and earned-by-rule beside credited ──
+  // The kernel's own operands and result (derivation.earned.byRule); nothing is worked out here. A pooled
+  // borrower earns nothing of its own, so it has nothing to explain.
+  const earnedExplain = borrower ? null : earnedToDateExplanation(dv?.earned.method ?? null, dv?.earned.byRule, row.ytdEntitled);
+  const earnedBlock = earnedExplain && (() => {
+    const w = earnedExplain.working;
+    const n = formatDays;
+    const sentence =
+      w.kind === 'daily' ? t('earnedWorkingDaily', { annual: n(w.annual), yearDays: w.yearDays, serviceDays: w.serviceDays, result: n(w.result) })
+      : w.kind === 'monthly' ? t('earnedWorkingMonthly', { annual: n(w.annual), months: w.months, result: n(w.result) })
+      : w.kind === 'quarterly' ? t('earnedWorkingQuarterly', { annual: n(w.annual), quarters: w.quarters, result: n(w.result) })
+      : w.kind === 'yearly' ? t('earnedWorkingYearly', { annual: n(w.annual), result: n(w.result) })
+      : t('earnedWorkingYearlyEnd', { annual: n(w.annual), end: cycleEnd ?? '—', result: n(w.result) });
+    const note =
+      w.kind === 'daily' ? t('earnedWorkingDailyFrom', { from: w.from })
+      : w.kind === 'monthly' ? t('earnedWorkingMonthlyDay', { day: w.creditDay, from: w.from })
+      : w.kind === 'quarterly' ? t('earnedWorkingQuarterlyFrom', { from: w.from })
+      : null;
+    return (
+      <div className="space-y-1 rounded-md bg-muted/50 px-3 py-2 text-xs" data-testid="leave-details-earned-rule" data-working={w.kind}>
+        <p className="font-medium text-foreground">{t('earnedRuleTitle')}</p>
+        <p className="tabular-nums text-foreground" data-testid="leave-details-earned-working">{sentence}</p>
+        {note && <p className="text-muted-foreground">{note}</p>}
+        {earnedExplain.roundedTo != null && <p className="text-muted-foreground" data-testid="leave-details-earned-rounded">{t('earnedWorkingRounded', { figure: n(earnedExplain.roundedTo) })}</p>}
+        <p className="tabular-nums text-foreground" data-testid="leave-details-earned-vs-credited" data-differs={earnedExplain.differs ? 'true' : 'false'}>
+          {t('earnedVsCredited', { date: earnedExplain.asOf, earned: n(earnedExplain.earnedByRule), credited: n(earnedExplain.credited) })}
+          {' · '}
+          {earnedExplain.nextCreditOn ? t('earnedNextCredit', { date: earnedExplain.nextCreditOn }) : t('earnedNoNextCredit')}
+        </p>
+        {earnedExplain.differs && earnedExplain.maxBalanceDays != null && earnedExplain.credited < earnedExplain.earnedByRule && (
+          <p className="text-muted-foreground" data-testid="leave-details-earned-cap">{t('earnedCapNote', { cap: n(earnedExplain.maxBalanceDays) })}</p>
+        )}
+      </div>
+    );
+  })();
 
   const table_ = (head: string[], body: ReactNode, testId: string) => (
     <div className="overflow-x-auto">
@@ -243,6 +280,7 @@ export async function EntitlementDetails({
             {field(t('calcMethod'), dv?.earned.method ? t(`method_${dv.earned.method}`) : notRecorded, 'calcMethod')}
             {entitlementStatusNeedsNotice(status) && field(t('calcStatus'), tMe(`leaveBalanceTable.${ENTITLEMENT_STATUS_LABEL_KEY[status]}`), 'calcStatus')}
           </dl>
+          {earnedBlock}
           {bd.entitlement && (
             <p className="text-xs text-muted-foreground" data-testid="leave-details-proration">
               {bd.entitlement.prorated
