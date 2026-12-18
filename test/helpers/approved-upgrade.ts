@@ -755,6 +755,10 @@ export const APPROVED_UPGRADE_TAIL=[
  // System administrator and HR administrator group (no revision, no event, as 5773), access_install_defaults restated
  // with it in the HR list, two desk-scope definers and the Support Tickets desk read rules rewritten onto them.
  {idx:13550,when:1795495010150,tag:'10150_support_ticket_answer_access'},
+ // 18 Dec 2026 (board f092b402, 10160) — Support ticket emails, opt-in: the support_tickets email category (policy check and
+ // app.notification_email_enqueue restated with it; no policy row), the Ticket-ID-only message in app.private_workflow_mail,
+ // and the Assistant preference completion check (app.assistant_module_action_review_complete) restated with the category.
+ {idx:13560,when:1795495010160,tag:'10160_support_ticket_email'},
  // 18 Dec 2026 (board 0a9934e0 stage 1, 10170) — leave_type.min_days_per_application: one nullable column with a CHECK
  // (NULL, or a positive multiple of 0.5); NULL (no minimum) on every existing leave type.
  {idx:13570,when:1795495010170,tag:'10170_leave_type_min_days_per_application'},
@@ -876,6 +880,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10130_support_tickets':'7877bccae99b52db2bddbb1b49def721c3a05944baad06a274326a9b88ad8bc6',
  '10140_leave_on_behalf':'1d9be41c7f6613529a94ae250f169c8dd37582c42697b6cc6e47946789aaf9ad',
  '10150_support_ticket_answer_access':'c3a063b6a7ec87b98ee7469f4c17514a9224fe4dfd9c9de4b0714c7f44c54743',
+ '10160_support_ticket_email':'f7f53051cf8ae7a506a2a8cfea6267147f2c24641fdf33f34bc6450229ffaafe',
  '10170_leave_type_min_days_per_application':'a1eed652cdf21034edba52eb301c233a08bfccc59ede4d96c201b3c4f2aa95a9',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',

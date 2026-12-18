@@ -28490,7 +28490,8 @@
       "rewards": "வெகுமதிகள்",
       "toil": "ஈடுசெய் விடுப்பு",
       "employee_master_reports": "பணியாளர் முதன்மை அறிக்கை இணைப்புகள்",
-      "onboarding": "பணியமர்வு"
+      "onboarding": "பணியமர்வு",
+      "support_tickets": "ஆதரவு டிக்கெட்டுகள்"
     },
     "groupAdminHelp": "நிறுவனம் முழுவதற்குமான வகைகளை மாற்ற குழு நிர்வாகி தேவை.",
     "assessmentReminder": {
@@ -37917,7 +37918,8 @@
       "workflow_readiness": "பதிவு முழுமை",
       "workflow_review": "பணி மதிப்பாய்வுகள்",
       "workflow_rewards": "வெகுமதிகள்",
-      "workflow_toil": "ஈடுசெய் விடுப்பு"
+      "workflow_toil": "ஈடுசெய் விடுப்பு",
+      "workflow_support_tickets": "ஆதரவு டிக்கெட்டுகள்"
     },
     "list": "அனைத்து தானியங்கி மின்னஞ்சல்கள்",
     "when": "அனுப்பப்படும் நேரம்",

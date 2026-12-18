@@ -28490,7 +28490,8 @@
       "rewards": "Rewards",
       "toil": "Time off in lieu",
       "employee_master_reports": "Employee Master report attachments",
-      "onboarding": "Onboarding"
+      "onboarding": "Onboarding",
+      "support_tickets": "Support tickets"
     },
     "groupAdminHelp": "A group administrator is required to change categories for the whole organisation.",
     "assessmentReminder": {
@@ -37917,7 +37918,8 @@
       "workflow_readiness": "Workflow alert · Readiness",
       "workflow_review": "Workflow alert · Review",
       "workflow_rewards": "Workflow alert · Rewards",
-      "workflow_toil": "Workflow alert · Toil"
+      "workflow_toil": "Workflow alert · Toil",
+      "workflow_support_tickets": "Workflow alert · Support tickets"
     },
     "list": "All automated emails",
     "when": "When sent",

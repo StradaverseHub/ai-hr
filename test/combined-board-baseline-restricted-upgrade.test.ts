@@ -281,6 +281,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13540,version:'7',when:1795495010140,tag:'10140_leave_on_behalf',breakpoints:true},
  // 18 Dec 2026 (board 132ddc4b, 10150) — "Answer support tickets": one capability, grants to System and HR administrator groups, two desk definers and the desk read rules.
  {idx:13550,version:'7',when:1795495010150,tag:'10150_support_ticket_answer_access',breakpoints:true},
+ // 18 Dec 2026 (board f092b402, 10160) — Support ticket emails (opt-in): one email category and three restated functions; no rows.
+ {idx:13560,version:'7',when:1795495010160,tag:'10160_support_ticket_email',breakpoints:true},
  // 18 Dec 2026 (board 0a9934e0 stage 1, 10170) — leave_type.min_days_per_application (nullable, CHECK; no backfill).
  {idx:13570,version:'7',when:1795495010170,tag:'10170_leave_type_min_days_per_application',breakpoints:true},
 ];

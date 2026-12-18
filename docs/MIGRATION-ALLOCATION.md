@@ -15,6 +15,30 @@ core/entitlement-template.ts, scripts/archive-duplicate-replacement-leave-type.t
 column, and it validates the same rule first; every insert leaves it NULL. The rule-version trigger compares the whole
 row, so a change to the minimum moves the type's `rule_version`.
 
+# Support Tickets: ticket notices by email (board f092b402), 18 December 2026
+
+Reserve `10160_support_ticket_email`, journal index `13560`, timestamp `1795495010160`, SQL SHA-256
+`f7f53051cf8ae7a506a2a8cfea6267147f2c24641fdf33f34bc6450229ffaafe`. Granted by the release coordinator on 18 December 2026 (held free for this item). Built on branch
+`claude/ticket-emails-f092b402`, stacked on `claude/ticket-answer-roles-132ddc4b` (10150) and PR 567 (10130), none yet on
+main, so it applies after 10150. Applies as the restricted owner.
+
+Owner 18 Dec 2026: opt-in like other email types. One new workflow email category, `support_tickets`:
+`notification_email_policy_category_check` is restated with it (last restated in 0603) and
+`app.notification_email_enqueue` is restated byte-for-byte from 0564 with the category added to its list.
+`app.private_workflow_mail` is restated from 4200 with one branch: for the writer's five Support Tickets notices the
+email text is the Ticket ID only, in the delivery's locale, and only when the recipient is the ticket's writer.
+`app.assistant_module_action_review_complete` (0622, the Assistant's own email-preference completion check, which
+requires one preference row per category) is restated with the category added to its fixed list.
+Predecessors are checked (the three function bodies by md5, the constraint by its exact category set). No policy or
+preference row is inserted: every customer's switch stays off and each person opts in through the existing
+verified-identity consent.
+
+Writers reviewed: `notification_email_policy` is written only by `saveNotificationEmailPolicy`, which writes one row per
+category of `notificationPreferenceCategories` (now including `support_tickets`, so the migration must precede that
+code, as for every release); existing rows all hold old categories, so the new constraint validates. Locks: ACCESS
+EXCLUSIVE on `notification_email_policy` (small, per tenant) for the constraint swap under `lock_timeout` 5 s; catalogue
+locks for the three functions. Tenant 1111: no row changes. This entry carries no deployment authority.
+
 # Support Tickets: who answers (board 132ddc4b), 18 December 2026
 
 Reserve `10150_support_ticket_answer_access`, journal index `13550`, timestamp `1795495010150`, SQL SHA-256
