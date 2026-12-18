@@ -88,9 +88,9 @@ describe('9fc1a7ab · which workspace tab draws which step', () => {
     expect(moved.length).toBeGreaterThan(0);
     expect(tabs.match(/editHref=\{stepOneHref\}/g) ?? []).toHaveLength(moved.length);
     expect(leaveTypeStepHref(ID, 'identity')).toBe(`/admin/leave-config/types?openType=${ID}&openStep=identity#type-${ID}`);
-    // Review & Activate's cycle and carry links go to Step 1; the Leave Type tab opens the step the link names.
+    // Review & Activate's cycle, carry and application-limit links go to Step 1; the Leave Type tab opens the step the link names.
     const page = read('app/admin/leave-config/types/page.tsx');
-    expect(page).toContain("step === 'cycle' || step === 'carry'\n      ? leaveTypeStepHref(id, 'identity')");
+    expect(page).toContain("step === 'cycle' || step === 'carry' || step === 'applicationLimits'\n      ? leaveTypeStepHref(id, 'identity')");
     expect(page).toContain('(leaveWorkspaceStepsFor(view) as readonly string[]).includes(sp.openStep)');
     // So the Leave Policy tab's first step is named for what it holds, and its hint points to Step 1 for the rest.
     const en = JSON.parse(read('messages/en.json')).admin.leaveConfigTypes;
