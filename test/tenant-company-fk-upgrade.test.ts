@@ -486,6 +486,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13500,version:'7',when:1795495010100,tag:'10100_individual_import_stop_timing',breakpoints:true},
  // 17 Dec 2026 (board 8a648e1b, 10120) — Preview Recalculation Log read, employee search history part and a partial bulk_job index. No company or tenant key.
  {idx:13520,version:'7',when:1795495010120,tag:'10120_payroll_tax_basis_job_log',breakpoints:true},
+ // 18 Dec 2026 (board 6e7d2d2f stage 1, 10180) — Payroll Transaction Submission for non-HR users; eight new tables keyed by tenant (and company where scoped) with row security and grants.
+ {idx:13580,version:'7',when:1795495010180,tag:'10180_payroll_txn_submission',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2234,6 +2236,15 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // ai_hr_app executes).
    {fn:'app.payroll_tax_basis_job_log(timestamp with time zone,uuid,integer)',app:true},
    {fn:'app.payroll_tax_basis_subject_search(uuid[],text,text,uuid,uuid,integer)',app:true},
+   // 10180 (board 6e7d2d2f): the caller's submit and review company sets, the submitter employee lookup and the reference
+   // counter (PUBLIC revoked, ai_hr_app executes), and the three edit guards (owner only; triggers need no grant).
+   {fn:'app.payroll_txn_submit_company_ids()',app:true},
+   {fn:'app.payroll_txn_review_company_ids()',app:true},
+   {fn:'app.payroll_txn_submitter_employees(uuid,text,text,text[],uuid[],integer)',app:true},
+   {fn:'app.payroll_txn_submission_next_seq(integer)',app:true},
+   {fn:'app.payroll_txn_submission_guard()',app:false},
+   {fn:'app.payroll_txn_submission_line_guard()',app:false},
+   {fn:'app.payroll_txn_submission_attachment_guard()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2323,6 +2334,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_individual_import_request_cancel(uuid)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.payroll_tax_basis_job_log(timestamp with time zone,uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_tax_basis_subject_search(uuid[],text,text,uuid,uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_submit_company_ids()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_review_company_ids()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_submitter_employees(uuid,text,text,text[],uuid[],integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_submission_next_seq(integer)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_tax_basis_source_digest(uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.v9_document_shared_routing_row(jsonb,jsonb)","owner":"OWNER","definer":false,"volatility":"i","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.v9_offboarding_document_routings(uuid,integer,text[])","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
@@ -3530,6 +3545,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10040 (16282297): a named selection's employees, per rule version; row security on, not forced (as its rule's
    // table), and the application reads and writes it under the four policies registered below.
    'entitlement_eligibility_member':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   // 10180 (6e7d2d2f): the eight Payroll Transaction Submission tables; row security on, not forced, and the application
+   // writes only what each flow needs (versions and actions are append-only, submissions are never deleted).
+   'payroll_txn_submitter_grant':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   'payroll_txn_submitter_pay_item':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
+   'payroll_txn_submission_reviewer':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
+   'payroll_txn_submission':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   'payroll_txn_submission_line':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   'payroll_txn_submission_line_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'payroll_txn_submission_attachment':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
+   'payroll_txn_submission_action':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -3865,6 +3890,33 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
    {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_update',cmd:'UPDATE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
    {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_delete',cmd:'DELETE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:null},
+   // 10180 (6e7d2d2f): Payroll Transaction Submission. Tenant-pinned; submitters see and write their own rows in the
+   // companies they may submit for, reviewers and payroll administrators read their companies' rows. Each function
+   // runs once per statement (initPlan).
+   {table:"payroll_txn_submitter_grant",name:"payroll_txn_submitter_grant_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (app_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submitter_grant",name:"payroll_txn_submitter_grant_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])"},
+   {table:"payroll_txn_submitter_grant",name:"payroll_txn_submitter_grant_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])"},
+   {table:"payroll_txn_submitter_grant",name:"payroll_txn_submitter_grant_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {table:"payroll_txn_submitter_pay_item",name:"payroll_txn_submitter_pay_item_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (app_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submitter_pay_item",name:"payroll_txn_submitter_pay_item_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])"},
+   {table:"payroll_txn_submitter_pay_item",name:"payroll_txn_submitter_pay_item_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {table:"payroll_txn_submission_reviewer",name:"payroll_txn_submission_reviewer_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (app_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submission_reviewer",name:"payroll_txn_submission_reviewer_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])"},
+   {table:"payroll_txn_submission_reviewer",name:"payroll_txn_submission_reviewer_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {table:"payroll_txn_submission",name:"payroll_txn_submission_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (submitted_by = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submission",name:"payroll_txn_submission_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND submitted_by = (SELECT app.current_user_id()) AND company_id = ANY ((SELECT app.payroll_txn_submit_company_ids())::uuid[])"},
+   {table:"payroll_txn_submission",name:"payroll_txn_submission_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (submitted_by = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))",check:"tenant_id = (SELECT app.current_tenant_id()) AND (submitted_by = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))"},
+   {table:"payroll_txn_submission_line",name:"payroll_txn_submission_line_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submission_line",name:"payroll_txn_submission_line_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND submitter_user_id = (SELECT app.current_user_id()) AND company_id = ANY ((SELECT app.payroll_txn_submit_company_ids())::uuid[])"},
+   {table:"payroll_txn_submission_line",name:"payroll_txn_submission_line_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))",check:"tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))"},
+   {table:"payroll_txn_submission_line",name:"payroll_txn_submission_line_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND submitter_user_id = (SELECT app.current_user_id())",check:null},
+   {table:"payroll_txn_submission_line_version",name:"payroll_txn_submission_line_version_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submission_line_version",name:"payroll_txn_submission_line_version_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND submitter_user_id = (SELECT app.current_user_id()) AND created_by = (SELECT app.current_user_id())"},
+   {table:"payroll_txn_submission_attachment",name:"payroll_txn_submission_attachment_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submission_attachment",name:"payroll_txn_submission_attachment_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND submitter_user_id = (SELECT app.current_user_id()) AND uploaded_by = (SELECT app.current_user_id())"},
+   {table:"payroll_txn_submission_attachment",name:"payroll_txn_submission_attachment_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND submitter_user_id = (SELECT app.current_user_id())",check:null},
+   {table:"payroll_txn_submission_action",name:"payroll_txn_submission_action_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submission_action",name:"payroll_txn_submission_action_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND actor_user_id = (SELECT app.current_user_id()) AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))"},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

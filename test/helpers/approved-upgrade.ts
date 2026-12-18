@@ -744,6 +744,10 @@ export const APPROVED_UPGRADE_TAIL=[
  // the companies the caller may view (app.payroll_tax_basis_permission), the employee search's history part (replaces the
  // 7011 preload) and a partial bulk_job index through online_migration.index_or_defer (2103). No column.
  {idx:13520,when:1795495010120,tag:'10120_payroll_tax_basis_job_log'},
+ // 18 Dec 2026 (board 6e7d2d2f stage 1, 10180) — Payroll Transaction Submission for non-HR users: eight new tables
+ // (row security and grants), the submitter and reviewer company-set definers, the submitter employee lookup, the
+ // reference counter, three edit guards and the payroll-txn-submission-transfer bulk_job_kind row. Additive only.
+ {idx:13580,when:1795495010180,tag:'10180_payroll_txn_submission'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -859,6 +863,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10040_entitlement_selection_members':'ef3a70803279a552a415c1c0b92c65412ada829ee47d5d83f925a8e641aabf4f',
  '10100_individual_import_stop_timing':'1440a23988345e1e7ddf7eccc9c0e831f217a71b6b592d143883ce7649d8043e',
  '10120_payroll_tax_basis_job_log':'4e1e8a65715aea4ea10637946d20f38a94e670fffcb0b906366e07cf084a30be',
+ '10180_payroll_txn_submission':'71f3d99391b4b7d8098e1f2bac7fc60f14f69fc5a3b18b447969680f67be118a',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

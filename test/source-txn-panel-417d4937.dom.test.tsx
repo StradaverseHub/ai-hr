@@ -113,7 +113,7 @@ describe('417d4937 — every computed caption key exists, in every locale', () =
       for (const k of ['earning', 'deduction', 'overtime', 'unpaid', 'leave']) {
         expect(ind.kindLabel[k], `${loc} kindLabel.${k}`).toBeTruthy();
       }
-      for (const k of ['manual', 'attendance', 'leave', 'import', 'system']) {
+      for (const k of ['manual', 'attendance', 'leave', 'import', 'system', 'submission']) {
         expect(ind.sourceValue[k], `${loc} sourceValue.${k}`).toBeTruthy();
       }
     }
