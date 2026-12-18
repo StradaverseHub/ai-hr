@@ -109,6 +109,16 @@ async function explainRolledBack(identity:Captured,statement:Captured,before?:Ca
   const rows=await tx.unsafe(`explain (analyze, buffers, format json) ${statement.sql}`,statement.params as never[]);
   const plan=(rows[0] as Record<string,unknown>)['QUERY PLAN'] as [{Plan:PlanNode;'Execution Time':number;'Planning Time':number}];
   out={plan:plan[0].Plan,executionMs:plan[0]['Execution Time'],planningMs:plan[0]['Planning Time'],profile};
+  // PROBE: session-sourced settings left on this pooled connection, then the same statement on a cleaned session.
+  const session=await tx.unsafe(`select name,setting from pg_settings where source='session' order by name`);
+  const pid=await tx.unsafe(`select pg_backend_pid() as pid,(now()-backend_start)::text as age from pg_stat_activity where pid=pg_backend_pid()`);
+  await tx.unsafe('reset all');await tx.unsafe('discard plans');
+  await tx.unsafe(identity.sql,identity.params as never[]);
+  if(before)await tx.unsafe(before.sql,before.params as never[]);
+  const clean=await tx.unsafe(`explain (analyze, buffers, format json) ${statement.sql}`,statement.params as never[]);
+  const cp=(clean[0] as Record<string,unknown>)['QUERY PLAN'] as [{Plan:PlanNode}];
+  const cb=(cp[0].Plan['Shared Hit Blocks']??0)+(cp[0].Plan['Shared Read Blocks']??0);
+  console.log('PROBE_10040 '+JSON.stringify({pool:process.env.VITEST_POOL_ID??null,pid,session,cleanBuffers:cb,firstBuffers:(plan[0].Plan['Shared Hit Blocks']??0)+(plan[0].Plan['Shared Read Blocks']??0)}));
   throw ROLLBACK;
  }).catch(error=>{if(error!==ROLLBACK)throw error;});
  return out!;
