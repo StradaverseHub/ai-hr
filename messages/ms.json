@@ -16670,6 +16670,7 @@
           "halfDay": "Separuh hari",
           "backdating": "Had tarikh ke belakang",
           "notice": "Notis awal",
+          "minDays": "Hari minimum bagi setiap permohonan",
           "maxConsecutive": "Hari berturut-turut maksimum",
           "reason": "Sebab diperlukan",
           "attachment": "Lampiran diperlukan",
@@ -16691,7 +16692,10 @@
           "employeesUncovered": "{count} pekerja tidak dicapai oleh mana-mana jadual dan tiada jadual lalai.",
           "employeesInTwoTables": "{count} pekerja berada dalam lebih daripada satu jadual.",
           "negativeWithoutLimit": "Baki negatif dibenarkan tanpa had.",
-          "earnedMethodNotAnnual": "Akruan Diperoleh hanya terpakai untuk Cuti Tahunan anda. Pilih kaedah perolehan berasaskan kelayakan di Polisi Cuti."
+          "earnedMethodNotAnnual": "Akruan Diperoleh hanya terpakai untuk Cuti Tahunan anda. Pilih kaedah perolehan berasaskan kelayakan di Polisi Cuti.",
+          "minDaysAboveMaxConsecutive": "“Cuti Berturut-turut Maksimum” tidak boleh kurang daripada “Hari minimum bagi setiap permohonan”.",
+          "minDaysAboveYearLimit": "Permohonan maksimum setiap tahun cuti kurang daripada hari minimum bagi setiap permohonan, jadi setiap permohonan akan ditolak.",
+          "minDaysRefusesHalfDay": "Permohonan separuh hari dibenarkan, tetapi hari minimum bagi setiap permohonan melebihi separuh hari, jadi setiap permohonan separuh hari akan ditolak."
         },
         "statusLine": "Status: {status}",
         "statusActive": "Aktif",

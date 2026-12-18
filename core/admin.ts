@@ -4948,6 +4948,11 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
           entitlementRoundingBands: leaveType.entitlementRoundingBands,
           allowNegativeBalance: leaveType.allowNegativeBalance,
           maxNegativeBalance: leaveType.maxNegativeBalance,
+          // 0a9934e0 — the Minimum days per application and the maximums it is checked against (same row).
+          minDaysPerApplication: leaveType.minDaysPerApplication,
+          maxConsecutiveDays: leaveType.maxConsecutiveDays,
+          maxDaysPerLeaveYear: leaveType.maxDaysPerLeaveYear,
+          durations: leaveType.durations,
         })
         .from(leaveType)
         .where(eq(leaveType.id, p.id))
@@ -4960,6 +4965,10 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
           ...row,
           eventDaysPerEvent: row.eventDaysPerEvent == null ? null : Number(row.eventDaysPerEvent),
           maxNegativeBalance: row.maxNegativeBalance == null ? null : Number(row.maxNegativeBalance),
+          minDaysPerApplication: row.minDaysPerApplication == null ? null : Number(row.minDaysPerApplication),
+          maxConsecutiveDays: row.maxConsecutiveDays == null ? null : Number(row.maxConsecutiveDays),
+          maxDaysPerLeaveYear: row.maxDaysPerLeaveYear == null ? null : Number(row.maxDaysPerLeaveYear),
+          durations: row.durations ?? null,
         });
         if (blocking.length > 0) throw new LeavePolicyActivationError(blocking);
       }

@@ -64,3 +64,13 @@ steps show them read-only, and their "Edit in Step 1" opens Step 1 of the same l
 (`leaveTypeStepHref`). Review & Activate's cycle and carry forward links go there too. Nothing else changed: each setting
 still has one form, one marker and one writer. `duplicateLeaveType` copies `min_days_per_application` (migration 10170)
 with every other leave type column.
+
+## Amendment, 19 December 2026: Review & Activate reads the Minimum days per application
+
+Review & Activate's Application rules summary shows the Minimum days per application (0a9934e0, migration 10170) beside
+the maximum consecutive days, and checks it against the rules that already use it. Blocking: a Maximum consecutive leave
+below the minimum, the pair `updateLeaveType` refuses to save (same wording; the activation guard reads both columns
+from the row it already reads). Warnings, which never refuse: a maximum application per leave year below the minimum
+(`enforceLeaveYearApplicationLimit` then refuses every application the minimum lets through), and half days allowed with
+a minimum above half a day (Step 1's own warning). Emergency Leave is exempt from the minimum, so the warnings skip it.
+Each links to Step 1 of the Leave Type tab, where the minimum and the maximums are edited. No figure or rule is added.

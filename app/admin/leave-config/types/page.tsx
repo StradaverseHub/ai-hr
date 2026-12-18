@@ -404,9 +404,10 @@ export default async function LeaveConfigTypesPage({
   const duplicateSource = duplicateId ? types.find((x) => x.id === duplicateId) ?? null : null;
   const typeHref = (id: string, extra?: string) =>
     `${leaveConfigScreenHref('leaveTypes')}${extra ? `?${extra}` : ''}#type-${id}`;
-  // 0a9934e0 / 5bd47b9c put the leave cycle and carry forward in Step 1, which only the Leave Type tab draws.
+  // 0a9934e0 / 5bd47b9c put the leave cycle, carry forward and the application limits in Step 1, which only the
+  // Leave Type tab draws.
   const policyStepHref = (id: string) => (step: LeavePolicyStep) =>
-    step === 'cycle' || step === 'carry'
+    step === 'cycle' || step === 'carry' || step === 'applicationLimits'
       ? leaveTypeStepHref(id, 'identity')
       : step === 'tables'
         ? `${ENTITLEMENT_TEMPLATES}#type-${id}`
@@ -425,6 +426,10 @@ export default async function LeaveConfigTypesPage({
     ).length;
   const reviewSectionFor = (lt: (typeof types)[number]) => {
     const hasDefault = lt.defaultEntitlementTemplateLineageId != null;
+    // 0a9934e0 stage 1 — the minimum comes from the application-rules read above (not a listLeaveTypes column).
+    const rawMinDays = applicationRulesById.get(lt.id)?.minDaysPerApplication;
+    const minDaysPerApplication = rawMinDays == null ? null : Number(rawMinDays);
+    const maxConsecutiveDays = lt.maxConsecutiveDays == null ? null : Number(lt.maxConsecutiveDays);
     const findings = leavePolicyFindings(
       {
         role: lt.role ?? null,
@@ -439,6 +444,10 @@ export default async function LeaveConfigTypesPage({
         entitlementRoundingBands: lt.entitlementRoundingBands ?? null,
         allowNegativeBalance: lt.allowNegativeBalance ?? null,
         maxNegativeBalance: lt.maxNegativeBalance == null ? null : Number(lt.maxNegativeBalance),
+        minDaysPerApplication,
+        maxConsecutiveDays,
+        maxDaysPerLeaveYear: lt.maxDaysPerLeaveYear == null ? null : Number(lt.maxDaysPerLeaveYear),
+        durations: (lt.durations as string[] | null) ?? null,
       },
       {
         tablesInForce: tablesInForceFor(lt.id),
@@ -471,7 +480,8 @@ export default async function LeaveConfigTypesPage({
           durations: (lt.durations as string[] | null) ?? null,
           backdatingLimitDays: lt.backdatingLimitDays ?? null,
           minAdvanceDays: lt.minAdvanceDays ?? null,
-          maxConsecutiveDays: lt.maxConsecutiveDays == null ? null : Number(lt.maxConsecutiveDays),
+          minDaysPerApplication,
+          maxConsecutiveDays,
           requiresDocument: lt.requiresDocument,
           employeeRemarkRequired: lt.employeeRemarkRequired,
           tablesInForce: tablesInForceFor(lt.id),

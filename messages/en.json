@@ -16670,6 +16670,7 @@
           "halfDay": "Half day",
           "backdating": "Backdating limit",
           "notice": "Advance notice",
+          "minDays": "Minimum days per application",
           "maxConsecutive": "Maximum consecutive days",
           "reason": "Reason required",
           "attachment": "Attachment required",
@@ -16691,7 +16692,10 @@
           "employeesUncovered": "{count} employees are reached by no table and there is no default table.",
           "employeesInTwoTables": "{count} employees are in more than one table.",
           "negativeWithoutLimit": "A negative balance is allowed with no limit.",
-          "earnedMethodNotAnnual": "Earned Accrual applies only to your Annual Leave. Choose an entitlement-based earning method on Leave Policy."
+          "earnedMethodNotAnnual": "Earned Accrual applies only to your Annual Leave. Choose an entitlement-based earning method on Leave Policy.",
+          "minDaysAboveMaxConsecutive": "“Maximum Consecutive Leave” cannot be less than “Minimum days per application”.",
+          "minDaysAboveYearLimit": "The maximum application per leave year is less than the minimum days per application, so every application will be refused.",
+          "minDaysRefusesHalfDay": "Half-day applications are allowed, but the minimum days per application is more than half a day, so every half-day application will be refused."
         },
         "statusLine": "Status: {status}",
         "statusActive": "Active",

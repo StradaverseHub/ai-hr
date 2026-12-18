@@ -35,6 +35,8 @@ export type LeavePolicyReviewData = {
   durations: string[] | null;
   backdatingLimitDays: number | null;
   minAdvanceDays: number | null;
+  /** 0a9934e0 stage 1 — Minimum days per application; null is no minimum. */
+  minDaysPerApplication: number | null;
   maxConsecutiveDays: number | null;
   requiresDocument: boolean;
   employeeRemarkRequired: boolean;
@@ -133,6 +135,7 @@ export async function LeavePolicyReview({
         [t('row.halfDay'), halfDay ? yes : no],
         [t('row.backdating'), data.backdatingLimitDays == null ? none : days(data.backdatingLimitDays)],
         [t('row.notice'), data.minAdvanceDays == null ? none : days(data.minAdvanceDays)],
+        [t('row.minDays'), days(data.minDaysPerApplication)],
         [t('row.maxConsecutive'), days(data.maxConsecutiveDays)],
         [t('row.reason'), data.employeeRemarkRequired ? yes : no],
         [t('row.attachment'), data.requiresDocument ? yes : no],

@@ -9,20 +9,23 @@
  *    archived=false) is refused while any is present, so a new leave type, which starts inactive, stays inactive
  *    until they are fixed. Only states the editors themselves already refuse to save are blocking, so no figure or
  *    rule is invented here: an Event / Lifetime Quota cycle with no days per event, a custom rounding table with
- *    an error (the editor's own `roundingBandErrors`), and an Earned Accrual method on a leave type that is not the
- *    Annual Leave (the refusal `setLeaveTypeRules` makes, judged by the same `isEarnedMethod` / `isEarnedAccrualType`).
+ *    an error (the editor's own `roundingBandErrors`), an Earned Accrual method on a leave type that is not the
+ *    Annual Leave (the refusal `setLeaveTypeRules` makes, judged by the same `isEarnedMethod` / `isEarnedAccrualType`),
+ *    and a Maximum consecutive leave below the Minimum days per application (the refusal `updateLeaveType` makes).
  *  · WARNING — the policy works but probably not as intended: no leave cycle of its own (the company's is used), the
  *    earning method was never chosen (the type grants and earns nothing), no entitlement table in force, employees no
- *    table reaches, employees in two tables, a negative balance with no limit. They are shown with a link to fix
+ *    table reaches, employees in two tables, a negative balance with no limit, and two consequences of the Minimum
+ *    days per application under rules the engine already applies (see below). They are shown with a link to fix
  *    them and do not stop activation, because a leave type with no table (unpaid leave) or with the company's cycle
  *    is a real and working configuration today.
  *
  * Each finding names the step that fixes it, so the screen can link straight to it.
  */
 import { roundingBandErrors } from './leave-compute';
-import { isEarnedAccrualType, isEarnedMethod } from './leave';
+import { isEarnedAccrualType, isEarnedMethod, leaveTypeIs } from './leave';
 
-export type LeavePolicyStep = 'cycle' | 'earning' | 'carry' | 'balance' | 'application' | 'tables' | 'assignment';
+/** `applicationLimits` is Step 1's Application Limits (0a9934e0), where the minimum and the maximums are edited. */
+export type LeavePolicyStep = 'cycle' | 'earning' | 'carry' | 'balance' | 'application' | 'applicationLimits' | 'tables' | 'assignment';
 
 export type LeavePolicyFinding = {
   /** Stable code; the screen's message key is `review.check.<code>`. */
@@ -31,12 +34,15 @@ export type LeavePolicyFinding = {
     | 'roundingInvalid'
     | 'entitlementRoundingInvalid'
     | 'earnedMethodNotAnnual'
+    | 'minDaysAboveMaxConsecutive'
     | 'cycleNotChosen'
     | 'earningNotChosen'
     | 'noTableInForce'
     | 'employeesUncovered'
     | 'employeesInTwoTables'
-    | 'negativeWithoutLimit';
+    | 'negativeWithoutLimit'
+    | 'minDaysAboveYearLimit'
+    | 'minDaysRefusesHalfDay';
   severity: 'blocking' | 'warning';
   step: LeavePolicyStep;
   /** A count the message quotes, where it has one. */
@@ -58,6 +64,14 @@ export type LeavePolicyRuleFacts = {
   entitlementRoundingBands: unknown;
   allowNegativeBalance: boolean | null;
   maxNegativeBalance: number | null;
+  /** 0a9934e0 stage 1 (migration 10170) — Minimum days per application; null is no minimum. */
+  minDaysPerApplication: number | null;
+  /** Maximum consecutive leave (c6ffa725); null is unlimited. */
+  maxConsecutiveDays: number | null;
+  /** Application Limits' maximum days per leave year (c6ffa725); null is unlimited. */
+  maxDaysPerLeaveYear: number | null;
+  /** The durations an application may take (full day, half day AM/PM, hourly). */
+  durations: readonly string[] | null;
 };
 
 /** What the Entitlement Table and Employee Assignment tabs already know about the type, as at today. */
@@ -88,7 +102,20 @@ export function leavePolicyBlockingFindings(r: LeavePolicyRuleFacts): LeavePolic
   if (isEarnedMethod(r.accrualMethod) && !isEarnedAccrualType({ role: r.role, code: r.code })) {
     out.push({ code: 'earnedMethodNotAnnual', severity: 'blocking', step: 'earning' });
   }
+  // 0a9934e0 stage 1 — `updateLeaveType` refuses to save a Maximum consecutive leave below the Minimum days per
+  // application, comparing the two figures as stored (no Emergency exemption there, so none here either).
+  if (r.minDaysPerApplication != null && r.maxConsecutiveDays != null && r.maxConsecutiveDays < r.minDaysPerApplication) {
+    out.push({ code: 'minDaysAboveMaxConsecutive', severity: 'blocking', step: 'applicationLimits' });
+  }
   return out;
+}
+
+/** The minimum the engine applies, as `assertMinDaysPerApplication` reads it: none when unset, not positive, or on
+ *  the Emergency Leave (exempt, like backdating). */
+function appliedMinDays(r: LeavePolicyRuleFacts): number | null {
+  if (r.minDaysPerApplication == null || leaveTypeIs({ role: r.role, code: r.code }, 'emergency')) return null;
+  const min = Number(r.minDaysPerApplication);
+  return Number.isFinite(min) && min > 0 ? min : null;
 }
 
 /** Every finding for the Review & Activate step: the blocking ones first, then the warnings. */
@@ -108,6 +135,19 @@ export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicy
   }
   if (r.allowNegativeBalance === true && r.maxNegativeBalance == null) {
     out.push({ code: 'negativeWithoutLimit', severity: 'warning', step: 'balance' });
+  }
+  const min = appliedMinDays(r);
+  // Every application counts at least the minimum (`assertMinDaysPerApplication`), and the leave-year limit refuses
+  // any one application that counts more than it (`enforceLeaveYearApplicationLimit`, on the same counted days), so
+  // a limit below the minimum refuses every application. Not refused at save, so a warning.
+  const yearLimit = r.maxDaysPerLeaveYear == null ? null : Number(r.maxDaysPerLeaveYear);
+  if (min != null && yearLimit != null && yearLimit > 0 && yearLimit < min) {
+    out.push({ code: 'minDaysAboveYearLimit', severity: 'warning', step: 'applicationLimits' });
+  }
+  // A half-day application counts half a day, so a minimum above 0.5 refuses every one: Step 1's own warning
+  // (`step1Rules.halfDayWarning`), restated here.
+  if (min != null && min > 0.5 && (r.durations ?? []).some((d) => d === 'half_day_am' || d === 'half_day_pm')) {
+    out.push({ code: 'minDaysRefusesHalfDay', severity: 'warning', step: 'applicationLimits' });
   }
   return out;
 }
@@ -129,6 +169,7 @@ const BLOCKING_TEXT_EN: Partial<Record<LeavePolicyFinding['code'], string>> = {
   roundingInvalid: 'the custom rounding table has an error',
   entitlementRoundingInvalid: 'the custom entitlement rounding table has an error',
   earnedMethodNotAnnual: 'Earned Accrual applies only to your Annual Leave; choose an entitlement-based earning method',
+  minDaysAboveMaxConsecutive: '“Maximum consecutive leave” cannot be less than “Minimum days per application”',
 };
 
 /** Thrown by `archiveLeaveType` when a leave type is restored (activated) with a blocking finding. */

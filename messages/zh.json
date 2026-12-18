@@ -16670,6 +16670,7 @@
           "halfDay": "半天",
           "backdating": "补请期限",
           "notice": "提前通知",
+          "minDays": "每次申请最少天数",
           "maxConsecutive": "最多连续天数",
           "reason": "需填写原因",
           "attachment": "需上传附件",
@@ -16691,7 +16692,10 @@
           "employeesUncovered": "有 {count} 名员工不适用任何额度表，且没有默认表。",
           "employeesInTwoTables": "有 {count} 名员工同时在多张额度表中。",
           "negativeWithoutLimit": "允许负余额且没有上限。",
-          "earnedMethodNotAnnual": "按工作累积仅适用于您的年假。请在请假政策中选择基于额度的获得方式。"
+          "earnedMethodNotAnnual": "按工作累积仅适用于您的年假。请在请假政策中选择基于额度的获得方式。",
+          "minDaysAboveMaxConsecutive": "“最长连续请假”不能少于“每次申请最少天数”。",
+          "minDaysAboveYearLimit": "每个假期年度的最高申请天数少于每次申请最少天数，因此所有申请都会被拒绝。",
+          "minDaysRefusesHalfDay": "允许半天申请，但每次申请最少天数超过半天，因此所有半天申请都会被拒绝。"
         },
         "statusLine": "状态：{status}",
         "statusActive": "启用",

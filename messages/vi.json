@@ -16670,6 +16670,7 @@
           "halfDay": "Nửa ngày",
           "backdating": "Giới hạn đăng ký lùi ngày",
           "notice": "Báo trước",
+          "minDays": "Số ngày tối thiểu mỗi đơn",
           "maxConsecutive": "Số ngày liên tiếp tối đa",
           "reason": "Bắt buộc lý do",
           "attachment": "Bắt buộc tệp đính kèm",
@@ -16691,7 +16692,10 @@
           "employeesUncovered": "{count} nhân viên không thuộc bảng nào và không có bảng mặc định.",
           "employeesInTwoTables": "{count} nhân viên thuộc nhiều hơn một bảng.",
           "negativeWithoutLimit": "Cho phép số dư âm mà không có giới hạn.",
-          "earnedMethodNotAnnual": "Tích lũy theo thời gian làm việc chỉ áp dụng cho Nghỉ phép năm của bạn. Hãy chọn phương thức hưởng theo định mức trong Chính sách nghỉ phép."
+          "earnedMethodNotAnnual": "Tích lũy theo thời gian làm việc chỉ áp dụng cho Nghỉ phép năm của bạn. Hãy chọn phương thức hưởng theo định mức trong Chính sách nghỉ phép.",
+          "minDaysAboveMaxConsecutive": "“Số ngày nghỉ liên tục tối đa” không được nhỏ hơn “Số ngày tối thiểu mỗi đơn”.",
+          "minDaysAboveYearLimit": "Số ngày xin nghỉ tối đa mỗi năm nghỉ phép nhỏ hơn số ngày tối thiểu mỗi đơn, nên mọi đơn sẽ bị từ chối.",
+          "minDaysRefusesHalfDay": "Loại nghỉ này cho phép đơn nửa ngày, nhưng số ngày tối thiểu mỗi đơn lớn hơn nửa ngày, nên mọi đơn nửa ngày sẽ bị từ chối."
         },
         "statusLine": "Trạng thái: {status}",
         "statusActive": "Đang hoạt động",

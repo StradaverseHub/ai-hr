@@ -20,6 +20,7 @@ import {
   leavePolicyBlockingFindings,
   leavePolicyFindings,
   leavePolicyMayActivate,
+  LeavePolicyActivationError,
   type LeavePolicyRuleFacts,
 } from '../core/leave-policy-review';
 
@@ -127,6 +128,10 @@ const facts = (over: Partial<LeavePolicyRuleFacts> = {}): LeavePolicyRuleFacts =
   entitlementRoundingBands: null,
   allowNegativeBalance: false,
   maxNegativeBalance: null,
+  minDaysPerApplication: null,
+  maxConsecutiveDays: null,
+  maxDaysPerLeaveYear: null,
+  durations: ['full_day'],
   ...over,
 });
 const tables = { tablesInForce: 1, uncoveredEmployees: 0, employeesInTwoTables: 0 };
@@ -186,10 +191,12 @@ describe('9fc1a7ab · Review & Activate checks', () => {
 
   it('every finding has its words in all six catalogues', () => {
     const codes = ['eventDaysMissing', 'roundingInvalid', 'entitlementRoundingInvalid', 'earnedMethodNotAnnual', 'cycleNotChosen', 'earningNotChosen',
-      'noTableInForce', 'employeesUncovered', 'employeesInTwoTables', 'negativeWithoutLimit'];
+      'noTableInForce', 'employeesUncovered', 'employeesInTwoTables', 'negativeWithoutLimit',
+      'minDaysAboveMaxConsecutive', 'minDaysAboveYearLimit', 'minDaysRefusesHalfDay'];
     for (const loc of ['en', 'ms', 'ta', 'th', 'vi', 'zh']) {
       const m = JSON.parse(read(`messages/${loc}.json`));
       for (const c of codes) expect(typeof m.admin.leaveConfigTypes.review.checkText[c], `${loc} ${c}`).toBe('string');
+      expect(typeof m.admin.leaveConfigTypes.review.row.minDays, `${loc} row.minDays`).toBe('string');
       for (const k of ['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment'])
         expect(typeof m.admin.leaveConfigMap.item[k], `${loc} ${k}`).toBe('string');
       expect(typeof m.admin.leaveAssignment.overviewTitle, loc).toBe('string');
@@ -197,6 +204,15 @@ describe('9fc1a7ab · Review & Activate checks', () => {
       expect(typeof m.admin.leaveConfigTypes.duplicate.sharedBalance, loc).toBe('string');
       expect(typeof m.admin.leaveConfigTypes.duplicate.earnedNotCopied, loc).toBe('string');
     }
+  });
+
+  it('the activation guard reads the minimum and the maximums from the same leave type row', () => {
+    const admin = read('core/admin.ts');
+    const fn = admin.slice(admin.indexOf('export function archiveLeaveType('), admin.indexOf('\nexport ', admin.indexOf('export function archiveLeaveType(') + 10));
+    expect(fn.length).toBeGreaterThan(500);
+    for (const col of ['minDaysPerApplication: leaveType.minDaysPerApplication', 'maxConsecutiveDays: leaveType.maxConsecutiveDays',
+      'maxDaysPerLeaveYear: leaveType.maxDaysPerLeaveYear', 'durations: leaveType.durations'])
+      expect(fn, col).toContain(col);
   });
 
   it('the activation guard sits in the archive/restore service, on the restore path only', () => {
@@ -237,5 +253,70 @@ describe('9fc1a7ab · saves return to the tab they were made on', () => {
     const readSrc = read('core/read.ts');
     const menu = readSrc.slice(readSrc.indexOf('export function listEligibleLeaveTypesFor('), readSrc.indexOf('/** listEligibleLeaveTypesFor'));
     expect(menu).toContain('.where(isNull(leaveType.archivedAt))');
+  });
+});
+
+describe('9fc1a7ab follow-up · Review & Activate and the Minimum days per application (0a9934e0)', () => {
+  const codes = (f: ReturnType<typeof leavePolicyFindings>) => f.map((x) => [x.code, x.severity, x.step]);
+
+  it('no minimum (null) adds no finding, whatever the maximums and durations', () => {
+    expect(
+      leavePolicyFindings(facts({ maxConsecutiveDays: 0.5, maxDaysPerLeaveYear: 0.5, durations: ['full_day', 'half_day_am', 'half_day_pm'] }), tables),
+    ).toEqual([]);
+  });
+
+  it('blocks a Maximum consecutive leave below the minimum, the refusal updateLeaveType makes on save', () => {
+    const f = leavePolicyFindings(facts({ minDaysPerApplication: 3, maxConsecutiveDays: 2 }), tables);
+    expect(codes(f)).toEqual([['minDaysAboveMaxConsecutive', 'blocking', 'applicationLimits']]);
+    expect(leavePolicyMayActivate(f)).toBe(false);
+    expect(leavePolicyBlockingFindings(facts({ minDaysPerApplication: 3, maxConsecutiveDays: 2 })).map((x) => x.code)).toEqual([
+      'minDaysAboveMaxConsecutive',
+    ]);
+    // Equal is allowed by the save, so it is allowed here; an unlimited maximum never conflicts.
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 3, maxConsecutiveDays: 3 }), tables)).toEqual([]);
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 3, maxConsecutiveDays: null }), tables)).toEqual([]);
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: null, maxConsecutiveDays: 2 }), tables)).toEqual([]);
+    // The save compares the two figures with no Emergency exemption, so the check has none either.
+    expect(leavePolicyBlockingFindings(facts({ code: 'EMERGENCY', minDaysPerApplication: 3, maxConsecutiveDays: 2 })).map((x) => x.code)).toEqual([
+      'minDaysAboveMaxConsecutive',
+    ]);
+    // The activation error names it in the service's own save wording.
+    expect(new LeavePolicyActivationError(leavePolicyBlockingFindings(facts({ minDaysPerApplication: 3, maxConsecutiveDays: 2 }))).message).toContain(
+      '“Maximum consecutive leave” cannot be less than “Minimum days per application”',
+    );
+  });
+
+  it('warns when the leave-year application limit is below the minimum: every application is refused by one or the other', () => {
+    const f = leavePolicyFindings(facts({ minDaysPerApplication: 3, maxDaysPerLeaveYear: 2 }), tables);
+    expect(codes(f)).toEqual([['minDaysAboveYearLimit', 'warning', 'applicationLimits']]);
+    expect(leavePolicyMayActivate(f)).toBe(true);
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 3, maxDaysPerLeaveYear: 3 }), tables)).toEqual([]);
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 3, maxDaysPerLeaveYear: null }), tables)).toEqual([]);
+    // Emergency Leave is exempt from the minimum (assertMinDaysPerApplication), so nothing follows from it there.
+    expect(leavePolicyFindings(facts({ code: 'EMERGENCY', minDaysPerApplication: 3, maxDaysPerLeaveYear: 2 }), tables)).toEqual([]);
+    expect(leavePolicyFindings(facts({ role: 'emergency', code: 'FICT_EL', minDaysPerApplication: 3, maxDaysPerLeaveYear: 2 }), tables)).toEqual([]);
+  });
+
+  it('warns when half days are allowed and the minimum is above half a day (Step 1\'s own warning)', () => {
+    for (const d of ['half_day_am', 'half_day_pm']) {
+      const f = leavePolicyFindings(facts({ minDaysPerApplication: 1, durations: ['full_day', d] }), tables);
+      expect(codes(f), d).toEqual([['minDaysRefusesHalfDay', 'warning', 'applicationLimits']]);
+    }
+    // A minimum of exactly half a day admits a half-day application; full days only, or no durations, has none to refuse.
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 0.5, durations: ['full_day', 'half_day_am'] }), tables)).toEqual([]);
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 2, durations: ['full_day'] }), tables)).toEqual([]);
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 2, durations: null }), tables)).toEqual([]);
+    expect(leavePolicyFindings(facts({ code: 'EMERGENCY', minDaysPerApplication: 2, durations: ['half_day_am'] }), tables)).toEqual([]);
+  });
+
+  it('lists the blocking finding first, then the warnings, each linking to Step 1 of the Leave Type tab', () => {
+    const f = leavePolicyFindings(
+      facts({ minDaysPerApplication: 3, maxConsecutiveDays: 2, maxDaysPerLeaveYear: 1, durations: ['half_day_pm'], allowNegativeBalance: true }),
+      tables,
+    );
+    expect(f.map((x) => x.code)).toEqual(['minDaysAboveMaxConsecutive', 'negativeWithoutLimit', 'minDaysAboveYearLimit', 'minDaysRefusesHalfDay']);
+    const page = read('app/admin/leave-config/types/page.tsx');
+    expect(page).toContain("step === 'cycle' || step === 'carry' || step === 'applicationLimits'\n      ? leaveTypeStepHref(id, 'identity')");
+    expect(leaveTypeStepHref(ID, 'identity')).toBe(`/admin/leave-config/types?openType=${ID}&openStep=identity#type-${ID}`);
   });
 });

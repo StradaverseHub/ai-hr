@@ -213,6 +213,21 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   expect(now.archivedAt).toBeNull();
  },300_000);
 
+ it('Review & Activate refuses activation while Maximum consecutive leave is below the Minimum days per application (0a9934e0)',async()=>{
+  const ctx=personaCtx('group');
+  const created=await createLeaveType(ctx,{code:'FICT_MIN_9FC',name:'Fictional Minimum Leave 9fc',category:'operational',active:false}) as {id:string};
+  // updateLeaveType refuses to save this pair; written directly, as a row could have reached it before the rule.
+  await owner.db.update(schema.leaveType).set({minDaysPerApplication:'3.00',maxConsecutiveDays:'2.00',maxConsecutiveUnit:'calendar_days'}).where(eq(schema.leaveType.id,created.id));
+  await expect(archiveLeaveType(ctx,{id:created.id,archived:false})).rejects.toThrow(/cannot be less than “Minimum days per application”/);
+  const [still]=await owner.db.select({archivedAt:schema.leaveType.archivedAt}).from(schema.leaveType).where(eq(schema.leaveType.id,created.id));
+  expect(still.archivedAt,'refused: still inactive').not.toBeNull();
+  // Equal figures are what the save allows, so activation goes through.
+  await owner.db.update(schema.leaveType).set({maxConsecutiveDays:'3.00'}).where(eq(schema.leaveType.id,created.id));
+  await archiveLeaveType(ctx,{id:created.id,archived:false});
+  const [now]=await owner.db.select({archivedAt:schema.leaveType.archivedAt}).from(schema.leaveType).where(eq(schema.leaveType.id,created.id));
+  expect(now.archivedAt).toBeNull();
+ },300_000);
+
  it('duplicate copies settings and running tables, starts inactive, and copies no balance, rule or application',async()=>{
   const fd=new FormData();
   fd.set('sourceId',typeId);fd.set('code','FICT_COPY_9FC');fd.set('name','Fictional Policy Leave 9fc (copy)');
