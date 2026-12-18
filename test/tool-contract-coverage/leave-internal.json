@@ -30,6 +30,7 @@
  "completedYearsAt",
  "consumeReplacementLeaveTx",
  "consumptionRootRequestIdTx",
+ "copyEntitlementTablesTx",
  "countedDateWeightsForSpans",
  "createLeaveReason",
  "creditRoundingFor",

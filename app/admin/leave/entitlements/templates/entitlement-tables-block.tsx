@@ -537,6 +537,7 @@ export async function EntitlementTablesBlock({
   // by this flag rather than deleted, until the set-up flow (phase B) lands; a mount that passes `true` gets them back.
   showBenefitSchemes = false,
   tablesReadOnly = false,
+  embeddedReturnView,
 }: {
   data: EntitlementTablesData;
   /** Absent ⇒ the standalone screen: every leave type, with the Leave type column and the type picker.
@@ -665,6 +666,8 @@ export async function EntitlementTablesBlock({
    * editor gone has to say so.
    */
   tablesReadOnly?: boolean;
+  /** 9fc1a7ab — the Leave Configuration tab the embedded step is drawn on (`policy`), so its saves return there. */
+  embeddedReturnView?: 'policy';
 }) {
   const t = await getTranslations('admin.entitlementTemplates');
   // r212 — the marital-status values already shipped in six locales under the leave-type screen's own
@@ -949,6 +952,14 @@ export async function EntitlementTablesBlock({
    *  3a4efe9f — `embedded` for the same reason as `href` above: a save typed on the Entitlement tables tab
    *  belongs back on the Entitlement tables tab, filter and all, whether or not a filter was in force. */
   const returnField = embedded ? <input type="hidden" name="embeddedLeaveTypeId" value={leaveTypeId} /> : null;
+  // 9fc1a7ab — the step this is embedded in belongs to the Leave Policy tab now: its saves return there. Rides beside
+  // `returnField` wherever that is posted (the same forms), as a second hidden field.
+  const returnFields = returnField && embeddedReturnView ? (
+    <>
+      {returnField}
+      <input type="hidden" name="embeddedReturnView" value={embeddedReturnView} />
+    </>
+  ) : returnField;
   /**
    * 3a4efe9f — the CREATE / EDIT FORM's return field. `returnField` wins wherever it exists, so the embedded
    * mount is byte-for-byte unchanged; `returnToType` only fills the gap on the standalone tab, and only for
@@ -956,7 +967,7 @@ export async function EntitlementTablesBlock({
    * row controls deliberately do NOT get this.
    */
   const formReturnField =
-    returnField ??
+    returnFields ??
     (returnToType ? <input type="hidden" name="embeddedLeaveTypeId" value={returnToType} /> : null);
 
   /**
@@ -1253,7 +1264,7 @@ export async function EntitlementTablesBlock({
                           ) : null}
                           {x.validTo == null ? (
                             <form action={retireEntitlementTemplateAction} className="flex items-center gap-1.5">
-                              {returnField}
+                              {returnFields}
                               <input type="hidden" name="lineageId" value={x.lineageId} />
                               <input type="hidden" name="name" value={x.name} />
                               <input
@@ -1285,7 +1296,7 @@ export async function EntitlementTablesBlock({
                               </span>
                             ) : (
                               <form action={deleteEntitlementTemplateAction}>
-                                {returnField}
+                                {returnFields}
                                 <input type="hidden" name="lineageId" value={x.lineageId} />
                                 <input type="hidden" name="name" value={x.name} />
                                 <ConfirmSubmit
@@ -1500,7 +1511,7 @@ export async function EntitlementTablesBlock({
             defaultLineageId={scopedType.defaultEntitlementTemplateLineageId ?? null}
             selection={data.selection}
             criteriaSections={criteriaSections}
-            returnField={returnField}
+            returnField={returnFields}
             manageHref={manageTableHref}
           />
         ) : (
@@ -1512,7 +1523,7 @@ export async function EntitlementTablesBlock({
                 cards (`saveLeaveTypeTabAction`, the same service). It posts what it always posted; its own Save is
                 gone. */}
             <TabCardForm kind="defaultTable" action={setLeaveTypeDefaultTemplateAction} className="flex flex-wrap items-end gap-3">
-              {returnField}
+              {returnFields}
               <input type="hidden" name="leaveTypeId" value={leaveTypeId} />
               <Field label={t('defaultTableTitle')}>
                 <select
@@ -1677,7 +1688,7 @@ export async function EntitlementTablesBlock({
                         ) : null}
                         {x.validTo == null ? (
                           <form action={retireEligibilityRuleAction} className="flex items-center gap-1.5">
-                            {returnField}
+                            {returnFields}
                             <input type="hidden" name="lineageId" value={x.lineageId} />
                             <input type="hidden" name="name" value={x.name} />
                             <input
@@ -1704,7 +1715,7 @@ export async function EntitlementTablesBlock({
                             itself raises in words. See `deleteBlockText`. */}
                         {ruleHeadIds.has(x.id) ? (
                           <form action={deleteEligibilityRuleAction}>
-                            {returnField}
+                            {returnFields}
                             <input type="hidden" name="lineageId" value={x.lineageId} />
                             <input type="hidden" name="name" value={x.name} />
                             <ConfirmSubmit

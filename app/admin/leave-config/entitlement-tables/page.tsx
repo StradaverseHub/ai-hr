@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 
 import { requireAdmin } from '@/lib/authz';
 // 3a4efe9f — the same resolver the block scopes itself with, so this page's caption and the table under it
@@ -13,10 +14,9 @@ import {
   EntitlementTablesBlock,
   loadEntitlementTablesData,
 } from '../../leave/entitlements/templates/entitlement-tables-block';
-import { EligibilityExplainPanel } from '../../leave/entitlements/templates/eligibility-explain';
-// 9e2a89e9 — "every employee no entitlement table reaches", mounted HERE and nowhere else: the reader
-// sweeps every active employment, and the leave type panels compose the tables block 24 at a time.
-import { UncoveredEmployeesCard } from '../../leave/entitlements/templates/uncovered-employees';
+// 9fc1a7ab (Stage 1) — the employee explain panel (F49) and "every employee no entitlement table reaches" (9e2a89e9)
+// MOVED to the Employee Assignment tab (`/admin/leave-config/assignment`), still mounted once and nowhere else.
+import { LEAVE_ASSIGNMENT_HREF } from '@/lib/leave-configuration-tabs';
 
 /**
  * a6fe37fc — ENTITLEMENT TABLES (`/admin/leave-config/entitlement-tables`).
@@ -96,6 +96,20 @@ export default async function LeaveConfigEntitlementTablesPage({
 }) {
   const s = await requireAdmin();
   const t = await getTranslations('admin.entitlementTemplates');
+  const sp0 = await searchParams;
+  /*
+   * 9fc1a7ab — OLD ADDRESSES KEPT AS REDIRECTS. An explain link (`?explainQ=` / `?explainEmployment=` /
+   * `?explainLeaveType=` / `?explainAsOf=`) is an Employee Assignment question now: it lands there with the same
+   * four parameters, so a sent link still opens the same answer.
+   */
+  if (sp0.explainQ != null || sp0.explainEmployment != null || sp0.explainLeaveType != null || sp0.explainAsOf != null) {
+    const q = new URLSearchParams();
+    for (const k of ['explainQ', 'explainEmployment', 'explainLeaveType', 'explainAsOf'] as const) {
+      const v = sp0[k];
+      if (typeof v === 'string') q.set(k, v);
+    }
+    redirect(`${LEAVE_ASSIGNMENT_HREF}?${q.toString()}`);
+  }
   // r270 (995387c6) — 6aee1d91's scheme explainer, and the `admin.leaveConfigTypes` translator that read
   // it, are GONE FROM THIS SCREEN. It described the difference between the leave type's eligibility and
   // the benefit schemes below it; there are no schemes below it any more, so it explained a section that
@@ -198,17 +212,13 @@ export default async function LeaveConfigEntitlementTablesPage({
           `typeFilter` adds is the operator's own choice, read from the URL and cleared from the URL. */}
       <EntitlementTablesBlock data={data} typeFilter={sp.leaveType} highlightTable={sp.table} returnToType={sp.returnTo} editTemplate={sp.editTemplate} editRule={sp.editRule} showConfigHealth={false} showBenefitSchemes={false} />
 
-      {/* F49 (r212 8ebf77ae) — the question the tables above cannot answer for one person: which rules
-          exist, which are in force, and what about THIS employee does not match. Below the rules it
-          explains, because it is read after them. */}
-      <EligibilityExplainPanel s={s} data={data} params={sp} />
-
-      {/* 9e2a89e9 — and the same question asked the other way round: not "why this one person", but
-          "who is left out", which is the one an administrator needs before year end. `data.today` is the
-          page's own clock, so this list and every block above it are judged as at the same date.
-          (r270 — the sentence used to name the health card that stood above it; that card is drawn on the
-          Leave types tab now, so the old wording named a component this page no longer renders.) */}
-      <UncoveredEmployeesCard s={s} asOf={data.today} />
+      {/* 9fc1a7ab — F49 (the named-employee explain panel) and 9e2a89e9 (employees no table reaches) are on the
+          Employee Assignment tab now: who gets which table is that tab's question. */}
+      <p className="text-xs text-muted-foreground">
+        <Link href={LEAVE_ASSIGNMENT_HREF} className="font-medium text-primary hover:underline">
+          {t('assignmentMovedPointer')} →
+        </Link>
+      </p>
     </div>
   );
 }
