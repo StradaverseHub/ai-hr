@@ -16092,7 +16092,9 @@
         "reasonLabel": "Reason",
         "required": "Required",
         "optional": "Optional",
-        "fieldsHelp": "The attachment details (after how many days, file types and size) are in step 4, How it is applied for, and apply when the attachment is Required.",
+        "fieldsHelp": "The attachment details (after how many days, file types and size) are in {place}, and apply when the attachment is Required.",
+        "fieldsPlaceStep": "step {n}, {name}",
+        "fieldsPlaceOtherTab": "step {n}, {name}, of the {tab} tab",
         "movedEdit": "Edit in Step 1",
         "movedNote": "Set in Step 1, The leave type.",
         "valueNotSet": "Not set",
@@ -16113,12 +16115,12 @@
         "payrollSendOff": "Not sent to the payroll module"
       },
       "policyTab": {
-        "entitlement": "Cycle, earning and balance",
+        "entitlement": "Earning and balance",
         "application": "Application rules",
         "review": "Review & Activate"
       },
       "policyTabHint": {
-        "entitlement": "Leave cycle and earning, proration and rounding, carry forward and balance. The tables are set on the Entitlement Table tab, and who gets which table on Employee Assignment."
+        "entitlement": "Earning, proration and rounding, and balance. The leave cycle and carry forward are set in Step 1 of the Leave Type tab: use Edit in Step 1. The tables are set on the Entitlement Table tab, and who gets which table on Employee Assignment."
       },
       "status": {
         "label": "Status",

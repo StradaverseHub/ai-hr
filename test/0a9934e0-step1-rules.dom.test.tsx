@@ -299,6 +299,27 @@ describe('0a9934e0 stage 1 · Step 1 holds the application rules, in the plan\'s
     expect(within(carry).getByRole('link', { name: R.movedEdit }).getAttribute('href')).toBe(href);
   });
 
+  // 9fc1a7ab — the attachment hint in Application Fields names where the attachment details are from the tab the reader
+  // is on: step 4 of the five steps, or step 2 of the Leave Policy tab when Step 1 is drawn on the Leave Type tab.
+  it.each(LOCALES)('%s — the attachment hint names the step that holds the attachment details', (loc) => {
+    const C = CATALOGUES[loc].admin as unknown as typeof en.admin;
+    const R2 = C.leaveConfigTypes.step1Rules;
+    const hint = (container: HTMLElement) =>
+      (identityPanel(container).querySelector('[data-testid="step1-application-fields"]') as HTMLElement).textContent ?? '';
+    const five = mount(loc, 'identity');
+    const step4 = R2.fieldsPlaceStep.replace('{n}', '4').replace('{name}', C.leaveConfigTypes.tab.application);
+    expect(hint(five.view.container)).toContain(R2.fieldsHelp.replace('{place}', step4));
+    expect(five.errors).toEqual([]);
+    cleanup();
+    const typeTab = mount(loc, 'identity', saveSpy(), { view: 'type' });
+    const step2 = R2.fieldsPlaceOtherTab
+      .replace('{n}', '2')
+      .replace('{name}', C.leaveConfigTypes.policyTab.application)
+      .replace('{tab}', C.leaveConfigMap.item.leavePolicy);
+    expect(hint(typeTab.view.container)).toContain(R2.fieldsHelp.replace('{place}', step2));
+    expect(typeTab.errors).toEqual([]);
+  });
+
   it('the read-only lines say what is stored', () => {
     const { view } = mount('en', 'application', saveSpy(), {
       data: typeData({ backdatingLimitDays: 3, requiresDocument: true, employeeRemarkRequired: false, maxConsecutiveDays: 5, maxConsecutiveUnit: 'working_days' }),

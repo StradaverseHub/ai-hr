@@ -16092,7 +16092,9 @@
         "reasonLabel": "原因",
         "required": "必填",
         "optional": "选填",
-        "fieldsHelp": "附件详情（多少天后需要、文件类型和大小）在第 4 步“如何申请”中设置，并在附件为必填时适用。",
+        "fieldsHelp": "附件详情（多少天后需要、文件类型和大小）在{place}中设置，并在附件为必填时适用。",
+        "fieldsPlaceStep": "第 {n} 步“{name}”",
+        "fieldsPlaceOtherTab": "“{tab}”标签的第 {n} 步“{name}”",
         "movedEdit": "在第 1 步中编辑",
         "movedNote": "在第 1 步“假期类型”中设置。",
         "valueNotSet": "未设置",
@@ -16113,12 +16115,12 @@
         "payrollSendOff": "不发送至薪资模块"
       },
       "policyTab": {
-        "entitlement": "周期、累计与余额",
+        "entitlement": "累计与余额",
         "application": "申请规则",
         "review": "审核与启用"
       },
       "policyTabHint": {
-        "entitlement": "假期周期与累计、按比例计算与舍入、结转与余额。额度表在“额度表”标签中设置，谁适用哪张表在“员工分配”中设置。"
+        "entitlement": "累计、按比例计算与舍入，以及余额。假期周期和结转在“假期类型”标签的第 1 步中设置：请使用“在第 1 步中编辑”。额度表在“额度表”标签中设置，谁适用哪张表在“员工分配”中设置。"
       },
       "status": {
         "label": "状态",

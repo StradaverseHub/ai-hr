@@ -16092,7 +16092,9 @@
         "reasonLabel": "Lý do",
         "required": "Bắt buộc",
         "optional": "Không bắt buộc",
-        "fieldsHelp": "Chi tiết tệp đính kèm (sau bao nhiêu ngày, loại tệp và dung lượng) nằm ở bước 4, Cách nộp đơn, và áp dụng khi tệp đính kèm là Bắt buộc.",
+        "fieldsHelp": "Chi tiết tệp đính kèm (sau bao nhiêu ngày, loại tệp và dung lượng) nằm ở {place}, và áp dụng khi tệp đính kèm là Bắt buộc.",
+        "fieldsPlaceStep": "bước {n}, {name}",
+        "fieldsPlaceOtherTab": "bước {n}, {name}, của tab {tab}",
         "movedEdit": "Sửa ở Bước 1",
         "movedNote": "Thiết lập ở Bước 1, Loại nghỉ.",
         "valueNotSet": "Chưa thiết lập",
@@ -16113,12 +16115,12 @@
         "payrollSendOff": "Không gửi sang phân hệ lương"
       },
       "policyTab": {
-        "entitlement": "Chu kỳ, tích lũy và số dư",
+        "entitlement": "Tích lũy và số dư",
         "application": "Quy tắc đăng ký",
         "review": "Xem lại & Kích hoạt"
       },
       "policyTabHint": {
-        "entitlement": "Chu kỳ nghỉ phép và tích lũy, tính theo tỷ lệ và làm tròn, chuyển tiếp và số dư. Các bảng được thiết lập ở tab Bảng định mức, còn ai nhận bảng nào ở Phân bổ nhân viên."
+        "entitlement": "Tích lũy, tính theo tỷ lệ và làm tròn, và số dư. Chu kỳ nghỉ phép và chuyển tiếp được thiết lập ở Bước 1 của tab Loại nghỉ phép: dùng Sửa ở Bước 1. Các bảng được thiết lập ở tab Bảng định mức, còn ai nhận bảng nào ở Phân bổ nhân viên."
       },
       "status": {
         "label": "Trạng thái",

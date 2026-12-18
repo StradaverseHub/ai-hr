@@ -16092,7 +16092,9 @@
         "reasonLabel": "Sebab",
         "required": "Wajib",
         "optional": "Pilihan",
-        "fieldsHelp": "Butiran lampiran (selepas berapa hari, jenis fail dan saiz) berada di langkah 4, Cara memohon, dan terpakai apabila lampiran Wajib.",
+        "fieldsHelp": "Butiran lampiran (selepas berapa hari, jenis fail dan saiz) berada di {place}, dan terpakai apabila lampiran Wajib.",
+        "fieldsPlaceStep": "langkah {n}, {name}",
+        "fieldsPlaceOtherTab": "langkah {n}, {name}, dalam tab {tab}",
         "movedEdit": "Edit dalam Langkah 1",
         "movedNote": "Ditetapkan dalam Langkah 1, Jenis cuti.",
         "valueNotSet": "Tidak ditetapkan",
@@ -16113,12 +16115,12 @@
         "payrollSendOff": "Tidak dihantar ke modul gaji"
       },
       "policyTab": {
-        "entitlement": "Kitaran, perolehan dan baki",
+        "entitlement": "Perolehan dan baki",
         "application": "Peraturan permohonan",
         "review": "Semak & Aktifkan"
       },
       "policyTabHint": {
-        "entitlement": "Kitaran cuti dan perolehan, pro-rata dan pembundaran, bawa ke hadapan dan baki. Jadual ditetapkan di tab Jadual Kelayakan, dan siapa mendapat jadual mana di Penugasan Pekerja."
+        "entitlement": "Perolehan, pro-rata dan pembundaran, serta baki. Kitaran cuti dan bawa ke hadapan ditetapkan dalam Langkah 1 tab Jenis Cuti: gunakan Edit dalam Langkah 1. Jadual ditetapkan di tab Jadual Kelayakan, dan siapa mendapat jadual mana di Penugasan Pekerja."
       },
       "status": {
         "label": "Status",

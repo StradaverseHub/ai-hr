@@ -420,6 +420,7 @@ export function LeaveTypeTabs({
 }) {
   const t = useTranslations('admin.leave');
   const tTabs = useTranslations('admin.leaveConfigTypes');
+  const tMapItem = useTranslations('admin.leaveConfigMap.item');
   // The eight criterion labels REUSE the existing profile_option category labels (already shipped in all
   // six locales) — zero new keys.
   const tOrg = useTranslations('admin.profileOptions.category');
@@ -685,6 +686,17 @@ export function LeaveTypeTabs({
    *  they hold there; everywhere else the existing five names stand. */
   const stepLabel = (key: LeaveWorkspaceStep) =>
     view === 'policy' ? tTabs(`policyTab.${key}`) : tTabs(`tab.${key}`);
+  /** 9fc1a7ab — where the attachment details are edited, named from the step the reader is on: the application step of
+   *  this workspace when it draws one (step 4 of the five), otherwise its step on the Leave Policy tab. */
+  const attachmentDetailsPlace = (() => {
+    const own = steps.indexOf('application');
+    if (own >= 0) return tTabs('step1Rules.fieldsPlaceStep', { n: own + 1, name: stepLabel('application') });
+    return tTabs('step1Rules.fieldsPlaceOtherTab', {
+      n: LEAVE_WORKSPACE_STEPS.policy.indexOf('application') + 1,
+      name: tTabs('policyTab.application'),
+      tab: tMapItem('leavePolicy'),
+    });
+  })();
   // Rebuilt each render, like the tabs' other props; the panels keep nothing that depends on its identity.
   const saveScope: TabSaveScopeValue = {
     leaveTypeId: id,
@@ -1278,7 +1290,7 @@ export function LeaveTypeTabs({
                     </fieldset>
                   ))}
                 </TabCardForm>
-                <p className="text-xs text-muted-foreground">{tTabs('step1Rules.fieldsHelp')}</p>
+                <p className="text-xs text-muted-foreground">{tTabs('step1Rules.fieldsHelp', { place: attachmentDetailsPlace })}</p>
               </Step1Fold>
 
               {/* F39 — "Send to payroll module". IT ARRIVED HERE FROM THE PAYROLL IMPACT SCREEN because

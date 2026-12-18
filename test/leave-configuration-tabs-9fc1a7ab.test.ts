@@ -91,6 +91,10 @@ describe('9fc1a7ab · which workspace tab draws which step', () => {
     const page = read('app/admin/leave-config/types/page.tsx');
     expect(page).toContain("step === 'cycle' || step === 'carry'\n      ? leaveTypeStepHref(id, 'identity')");
     expect(page).toContain('(leaveWorkspaceStepsFor(view) as readonly string[]).includes(sp.openStep)');
+    // So the Leave Policy tab's first step is named for what it holds, and its hint points to Step 1 for the rest.
+    const en = JSON.parse(read('messages/en.json')).admin.leaveConfigTypes;
+    expect(en.policyTab.entitlement).toBe('Earning and balance');
+    expect(en.policyTabHint.entitlement).toContain(en.step1Rules.movedEdit);
   });
 });
 
