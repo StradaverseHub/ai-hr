@@ -11,12 +11,15 @@
  * detailed Employment Status from — the same derivation the People list uses, never a second one.
  * Substrate: read-only, no DomainEvent. // substrate: read-only, no event
  */
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../db/client';
 import { anyUuid } from '../db/sql-arrays';
 import { appUser, assignment, company, department, employment, entitlementTemplate, jobGrade, leaveAdjustmentBatch, leaveApprovalStep, leaveBfImportRun, leaveCancellationRequest, leaveLedger, leaveRequest, leaveType, person, position } from '../db/schema';
 import { deriveEmploymentStatus, type EmploymentStatus } from './employment-status';
-import { countedDateWeightsForSpans, resolveLeaveYearCycle } from './leave';
+import {
+  A2C_RECALC_REASON_PREFIX, AGED_FORFEIT_REASON, CARRY_FORFEIT_REASON_CAP, CARRY_FORFEIT_REASON_EXPIRY, EVENT_QUOTA_REASON,
+  INELIGIBLE_GRANT_REVERSAL_REASON, POLICY_RECALC_REASON_PREFIX, PROFILE_RECALC_REASON_PREFIX, countedDateWeightsForSpans, resolveLeaveYearCycle,
+} from './leave';
 import { leaveInquiryRecordsKeysetPageTx, verifiedInquirySelectionTx, type LeaveInquiryContext } from './leave-inquiry';
 import { classifyLedgerAdjustment, leaveBalancesTx } from './read';
 import type { KeysetPageQuery } from '../lib/pagination';
@@ -306,9 +309,9 @@ export type LeaveTakenSource = {
   approver: string | null;
   /** Net days this system deducted for it (the negated sum of its sourced debit lines, never below 0 or above days). */
   deducted: number;
-  /** The balance its debit landed on (a shared balance's pool for a borrower), or null when nothing was deducted. */
-  balanceTypeId: string | null;
-  balanceType: string | null;
+  /** Every balance its debits landed on with a net deduction (a shared balance's pool for a borrower; more than one when
+   *  it drew on several), in the order first charged. Empty when nothing was deducted. */
+  balances: { leaveTypeId: string; leaveType: string; deducted: number }[];
   ledger: LeaveTakenLedgerLine[];
   /** Its counted dates and their weights, in date order. One entry on the start date when `notSplit`. */
   dates: { date: string; weight: number }[];
@@ -330,7 +333,8 @@ export type LeaveTakenRecord = {
   future: number;
   /** The application has dates outside the period too (only the part inside is counted here). */
   crossesPeriod: boolean;
-  /** Part of it was unpaid and it crosses the period: the unpaid days are placed on its LAST dates (HR question 2). */
+  /** Part of it was unpaid and it crosses the period: the unpaid days are placed on its LAST dates (HR question 2).
+   *  Only for unpaid days; imported history never deducted here carries its own "imported" label instead. */
   unpaidOnLastDates: boolean;
 };
 export type LeaveTakenTypeRow = {
@@ -340,10 +344,14 @@ export type LeaveTakenTypeRow = {
   deductedFrom: string[];
   records: LeaveTakenRecord[];
 };
+export type LeaveTakenTotals = { taken: number; deducted: number; future: number };
 export type LeaveTakenSummary = {
   records: LeaveTakenRecord[];
   byType: LeaveTakenTypeRow[];
-  totals: { taken: number; deducted: number; future: number };
+  /** Totals per unit, never added across units: a Days type's days and an Hours type's quantity stay apart. */
+  totals: { day: LeaveTakenTotals; hour: LeaveTakenTotals };
+  /** The units the kept records use, Days first: the headline shows a figure for each. */
+  units: ('day' | 'hour')[];
   /** The balances its records' deductions came from: the "Deducted from" filter's choices. */
   balances: { leaveTypeId: string; leaveType: string }[];
   /** Leave types with records in the period: the Leave Type filter's choices. */
@@ -387,7 +395,7 @@ export function summariseLeaveTaken(
     }
     if (takenDays.length === 0 && futureDays.length === 0) continue;
     typeNames.set(s.leaveTypeId, s.leaveType);
-    if (s.balanceTypeId && s.balanceType) balanceNames.set(s.balanceTypeId, s.balanceType);
+    for (const b of s.balances) balanceNames.set(b.leaveTypeId, b.leaveType);
     const sum = (days: LeaveTakenDay[], k: 'taken' | 'deducted') => round2(days.reduce((n, d) => n + d[k], 0));
     records.push({
       source: s,
@@ -397,12 +405,12 @@ export function summariseLeaveTaken(
       futureDays,
       future: sum(futureDays, 'taken'),
       crossesPeriod: outside,
-      unpaidOnLastDates: outside && s.deducted < s.days,
+      unpaidOnLastDates: outside && s.unpaidDays > 0 && s.deducted < s.days,
     });
   }
   const kept = records.filter((r) =>
     (!p.typeIds?.length || p.typeIds.includes(r.source.leaveTypeId))
-    && (!p.balanceTypeIds?.length || (r.source.balanceTypeId != null && p.balanceTypeIds.includes(r.source.balanceTypeId)))
+    && (!p.balanceTypeIds?.length || r.source.balances.some((b) => p.balanceTypeIds!.includes(b.leaveTypeId)))
     && (!needle || r.source.requestId.toLowerCase().startsWith(needle) || r.source.reference.replace(/^#/, '').toLowerCase().includes(needle)));
   kept.sort((a, b) => (a.takenDays[0]?.date ?? a.futureDays[0].date).localeCompare(b.takenDays[0]?.date ?? b.futureDays[0].date) || a.source.requestId.localeCompare(b.source.requestId));
   const byTypeMap = new Map<string, LeaveTakenTypeRow>();
@@ -416,16 +424,21 @@ export function summariseLeaveTaken(
     row.taken = round2(row.taken + r.taken);
     row.deducted = round2(row.deducted + r.deducted);
     row.future = round2(row.future + r.future);
-    if (s.balanceTypeId && s.balanceTypeId !== s.leaveTypeId && s.balanceType && !row.deductedFrom.includes(s.balanceType)) row.deductedFrom.push(s.balanceType);
+    for (const b of s.balances) if (b.leaveTypeId !== s.leaveTypeId && !row.deductedFrom.includes(b.leaveType)) row.deductedFrom.push(b.leaveType);
     row.records.push(r);
   }
   const byType = [...byTypeMap.values()].sort((a, b) => (a.leaveCode || a.leaveType).localeCompare(b.leaveCode || b.leaveType));
-  const total = (k: 'taken' | 'deducted' | 'future') => round2(kept.reduce((n, r) => n + r[k], 0));
+  const totalsOf = (unit: 'day' | 'hour'): LeaveTakenTotals => {
+    const mine = kept.filter((r) => r.source.unit === unit);
+    const total = (k: 'taken' | 'deducted' | 'future') => round2(mine.reduce((n, r) => n + r[k], 0));
+    return { taken: total('taken'), deducted: total('deducted'), future: total('future') };
+  };
   const named = (m: Map<string, string>) => [...m].map(([leaveTypeId, leaveType]) => ({ leaveTypeId, leaveType })).sort((a, b) => a.leaveType.localeCompare(b.leaveType));
   return {
     records: kept,
     byType,
-    totals: { taken: total('taken'), deducted: total('deducted'), future: total('future') },
+    totals: { day: totalsOf('day'), hour: totalsOf('hour') },
+    units: (['day', 'hour'] as const).filter((u) => kept.some((r) => r.source.unit === u)),
     balances: named(balanceNames),
     types: named(typeNames),
   };
@@ -443,9 +456,11 @@ export type LeaveTakenReconciliation = {
   startedEarlier: number;
   /** Dates after this year of applications that started in it (Leave Entitlement counts them in this year). */
   continuesLater: number;
-  /** Taken in this year from imported history this system never deducted (Leave Entitlement counts deductions). */
-  importedNotDeducted: number;
-  /** Anything the three parts do not explain (for example imported history that was never deducted). Usually 0. */
+  /** Days of the applications Leave Entitlement counts in this year that were not deducted from this balance: unpaid
+   *  days, imported history this system never (or only partly) charged. This tab counts them as taken; Leave
+   *  Entitlement counts deductions. */
+  notDeducted: number;
+  /** Anything the named parts do not explain (for example another type's leave charged to this balance). Usually 0. */
   other: number;
 };
 
@@ -455,7 +470,8 @@ export type LeaveTakenReconciliation = {
  * counts approved days before they are taken; this tab counts each date where it falls, and only once it has passed.
  * For each leave type whose leave year is that calendar year (a shared balance is left to Leave Entitlement), the
  * parts are measured from the same applications and anything left over is named as "other", never hidden:
- *   entitlement = taken − startedEarlier − importedNotDeducted + notYetTaken + continuesLater + other.
+ *   entitlement = taken − startedEarlier + notYetTaken + continuesLater − notDeducted + other,
+ * where notDeducted is, for each application Leave Entitlement counts, its days less what it deducted from this balance.
  * `sources` must be every approved application overlapping the year (unfiltered); only differing types are returned.
  */
 export function reconcileLeaveTaken(
@@ -468,7 +484,7 @@ export function reconcileLeaveTaken(
   const out: LeaveTakenReconciliation[] = [];
   for (const e of entitlement) {
     if (e.cycleStart !== first) continue;
-    let taken = 0, notYetTaken = 0, startedEarlier = 0, continuesLater = 0, importedNotDeducted = 0;
+    let taken = 0, notYetTaken = 0, startedEarlier = 0, continuesLater = 0, notDeducted = 0;
     for (const s of sources) {
       if (s.leaveTypeId !== e.leaveTypeId) continue;
       const counted = s.startDate >= e.cycleStart && s.startDate <= e.asOf;
@@ -477,17 +493,20 @@ export function reconcileLeaveTaken(
         if (inYear && d.date <= today) {
           taken += d.weight;
           if (s.startDate < first) startedEarlier += d.weight;
-          else if (s.importedHistory && s.deducted === 0) importedNotDeducted += d.weight;
         } else if (counted && inYear) notYetTaken += d.weight;
         else if (counted && d.date > last) continuesLater += d.weight;
+      }
+      if (counted) {
+        const own = s.balances.find((b) => b.leaveTypeId === e.leaveTypeId)?.deducted ?? 0;
+        notDeducted += Math.max(0, s.days - own);
       }
     }
     taken = round2(taken);
     if (round2(e.taken) === taken) continue;
-    const other = round2(e.taken - (taken - startedEarlier - importedNotDeducted + notYetTaken + continuesLater));
+    const other = round2(e.taken - (taken - startedEarlier + notYetTaken + continuesLater - notDeducted));
     out.push({ leaveTypeId: e.leaveTypeId, leaveType: e.leaveType, entitlement: round2(e.taken), taken,
       notYetTaken: round2(notYetTaken), startedEarlier: round2(startedEarlier), continuesLater: round2(continuesLater),
-      importedNotDeducted: round2(importedNotDeducted), other });
+      notDeducted: round2(notDeducted), other });
   }
   return out;
 }
@@ -570,15 +589,22 @@ export async function leaveManagementTakenTx(
       else { dates = [{ date: r.startDate, weight: days }]; notSplit = true; }
     }
     const ledger = (r.ledger ?? []).map((l) => ({ ...l, days: Number(l.days) }));
-    const debit = ledger.find((l) => l.days < 0);
     const deducted = round2(Math.min(days, Math.max(0, -ledger.reduce((n, l) => n + l.days, 0))));
+    // Net deduction per balance, in the order each was first charged; only balances it still holds days off.
+    const perBalance = new Map<string, { leaveTypeId: string; leaveType: string; deducted: number }>();
+    for (const l of ledger) {
+      const b = perBalance.get(l.leaveTypeId) ?? { leaveTypeId: l.leaveTypeId, leaveType: l.leaveType, deducted: 0 };
+      b.deducted = round2(b.deducted - l.days);
+      perBalance.set(l.leaveTypeId, b);
+    }
+    const balances = [...perBalance.values()].filter((b) => b.deducted > 0);
     return {
       requestId: r.requestId, reference: leaveApplicationReference(r.requestId, r.externalReference), leaveTypeId: r.leaveTypeId,
       leaveType: r.leaveType, leaveCode: r.leaveCode, unit: r.unit === 'hour' ? 'hour' : 'day',
       startDate: r.startDate, endDate: r.endDate, days, unpaidDays: Number(r.unpaidDays ?? 0), durationType: r.durationType,
       hours: r.hours == null ? null : Number(r.hours), fromTime: r.fromTime, toTime: r.toTime, importedHistory: r.importedHistory,
       parentGroupId: r.parentGroupId, appliedOn: r.appliedOn, decidedAt: r.decidedAt, approver: r.approver,
-      deducted, balanceTypeId: deducted > 0 && debit ? debit.leaveTypeId : null, balanceType: deducted > 0 && debit ? debit.leaveType : null,
+      deducted, balances: deducted > 0 ? balances : [],
       ledger, dates, perDate: r.hasPerDate, notSplit,
     };
   });
@@ -642,7 +668,7 @@ export type LeaveHistoryPage = {
 type MemberRow = {
   requestId: string; leaveTypeId: string; leaveType: string; leaveCode: string; startDate: string; endDate: string; days: string;
   status: string; unpaidDays: string | null; charged: boolean; decidedAt: string | null; hasDocument: boolean; parentGroupId: string | null;
-  emergency: boolean; createdAt: string; externalReference: string | null; appliedOn: string;
+  emergency: boolean; createdAt: string; externalReference: string | null; appliedOn: string; personName: string; employeeCode: string | null;
 };
 
 /**
@@ -682,10 +708,12 @@ export async function leaveManagementHistoryTx(
         and eo.event_type = 'leave-request.emergency.submitted')) as emergency,
       r.created_at::text as "createdAt", r.external_reference as "externalReference",
       -- The Application date the filter reads (the Malaysian date of created_at, as Employee Leave Record), never submitted_on.
-      (r.created_at at time zone 'Asia/Kuala_Lumpur')::date::text as "appliedOn"
+      (r.created_at at time zone 'Asia/Kuala_Lumpur')::date::text as "appliedOn",
+      pp.full_name as "personName", e.employee_code as "employeeCode"
     from ${leaveRequest} r
     inner join ${leaveType} lt on lt.id = r.leave_type_id
     inner join ${employment} e on e.id = r.employment_id
+    inner join ${person} pp on pp.id = e.person_id
     where r.employment_id = ${selection.employmentId}::uuid and ${anyUuid(sql`e.company_id`, selection.companyIds)}
       and (${anyUuid(sql`r.id`, ids)} or ${groups.length ? anyUuid(sql`r.parent_group_id`, groups) : sql`false`})
     order by r.start_date, r.id
@@ -700,8 +728,17 @@ export async function leaveManagementHistoryTx(
   const byId = new Map(members.map((m) => [m.requestId, m]));
   const byGroup = new Map<string, MemberRow[]>();
   for (const m of members) if (m.parentGroupId) byGroup.set(m.parentGroupId, [...(byGroup.get(m.parentGroupId) ?? []), m]);
+  // The records reader's search, applied to a part (core/read.ts: name, employee code or leave code contains it; a
+  // reference-shaped term also matches the id's start), so the previous-page check asks the same question.
+  const q = p.records.q?.trim().toLowerCase();
+  const ref = q?.replace(/^#/, '');
+  const isRef = !!ref && /^[0-9a-f-]{6,}$/i.test(ref);
+  const matchesQ = (m: MemberRow) => !q
+    || [m.personName, m.employeeCode ?? '', m.leaveCode].some((v) => v.toLowerCase().includes(q))
+    || (isRef && m.requestId.toLowerCase().startsWith(ref!));
   const matches = (m: MemberRow) =>
-    (!p.records.statuses.length || p.records.statuses.includes(m.status))
+    matchesQ(m)
+    && (!p.records.statuses.length || p.records.statuses.includes(m.status))
     && (!p.records.typeIds.length || p.records.typeIds.includes(m.leaveTypeId))
     && (p.records.dateMode === 'applied' || ((!p.records.to || m.startDate <= p.records.to) && (!p.records.from || m.endDate >= p.records.from)));
   const toMember = (m: MemberRow): LeaveHistoryMember => ({
@@ -844,6 +881,18 @@ export type LeaveAdjustmentHistoryRow = {
 };
 
 /**
+ * The automatic system entries `classifyLedgerAdjustment` calls 'forfeit' or 'system', as a SQL test on a reason column,
+ * so Adjustment History leaves them out BEFORE its limit. Built from the ledger owner's own reason constants; the JS
+ * classifier still runs over the rows read, and a test holds the two to the same answer.
+ */
+export function automaticAdjustmentSql(reason: SQL): SQL {
+  const exact = [CARRY_FORFEIT_REASON_CAP, CARRY_FORFEIT_REASON_EXPIRY, AGED_FORFEIT_REASON, INELIGIBLE_GRANT_REVERSAL_REASON];
+  const prefixes = [POLICY_RECALC_REASON_PREFIX, PROFILE_RECALC_REASON_PREFIX, A2C_RECALC_REASON_PREFIX, EVENT_QUOTA_REASON].map((x) => `${x}:`);
+  return sql`(coalesce(${reason}, '') = any(${`{${exact.join(',')}}`}::text[])
+    or ${sql.join(prefixes.map((x) => sql`starts_with(coalesce(${reason}, ''), ${x})`), sql` or `)})`;
+}
+
+/**
  * a8ccc5ab — ADJUSTMENT HISTORY: the manual changes to this employee's balances whose EFFECTIVE date falls in
  * [from, to] — entries made through Leave Adjustments (and the festive grant), Leave B/F Data Import, and any other
  * entry the ledger's own classifier calls a configured (manual) adjustment. The automatic system entries (carry-forward
@@ -884,6 +933,7 @@ export async function leaveManagementAdjustmentsTx(
     left join ${person} bfr on bfr.id = bru.person_id
     where l.employment_id = ${selection.employmentId}::uuid and ${anyUuid(sql`e.company_id`, selection.companyIds)}
       and l.entry_type = 'adjustment' and l.effective_on >= ${p.from}::date and l.effective_on <= ${p.to}::date
+      and not ${automaticAdjustmentSql(sql`l.reason`)}
     order by l.effective_on desc, l.created_at desc, l.id desc
     limit ${LEAVE_ADJUSTMENT_HISTORY_LIMIT + 1}
   `);

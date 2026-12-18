@@ -16897,7 +16897,7 @@
         "reconcileNotYetTaken": "{days} are approved but not yet taken.",
         "reconcileStartedEarlier": "{days} were taken in this year from applications that started in {year}, which count in {year}.",
         "reconcileContinuesLater": "{days} fall in {year} from applications that started this year, which count in this year.",
-        "reconcileImported": "{days} were taken from imported history that was never deducted from a balance here.",
+        "reconcileNotDeducted": "{days} were counted as taken here but not deducted from this balance (unpaid days, or imported history this system did not charge).",
         "reconcileOther": "{days} come from other records, for example imported history or days not taken off a balance.",
         "futureTitle": "Approved, not yet taken"
       },

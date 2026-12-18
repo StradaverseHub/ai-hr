@@ -332,6 +332,11 @@ export async function TakenTab({ data, base }: { data: TakenTabData; base: Base 
   const unit = (u: 'day' | 'hour') => t(u === 'hour' ? 'unitHour' : 'unitDay');
   const card = 'rounded-md border border-border bg-card p-3';
   const empty = summary.records.length === 0;
+  // Totals per unit, never added across units: "3.00 days · 4.00 hours" when Hours types are present, else the day figure.
+  const figure = (k: 'taken' | 'deducted' | 'future') => (summary.units.includes('hour')
+    ? summary.units.map((u) => `${formatDays(summary.totals[u][k])} ${unit(u)}`).join(' · ')
+    : formatDays(summary.totals.day[k]));
+  const anyFuture = summary.totals.day.future > 0 || summary.totals.hour.future > 0;
   return (
     <div className="space-y-3" data-testid="leave-taken-tab">
       <PeriodBar base={base} keep={keep} period={period} refused={null} />
@@ -361,9 +366,9 @@ export async function TakenTab({ data, base }: { data: TakenTabData; base: Base 
       </Card>
       {data.more && <p role="status" className="text-sm text-muted-foreground" data-testid="leave-taken-more">{t('more', { limit: data.limit })}</p>}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-testid="leave-taken-summary">
-        <div className={card}><div className={labelCls}>{t('summaryTaken')}</div><div className="text-lg font-semibold tabular-nums" data-figure="taken">{formatDays(summary.totals.taken)}</div></div>
-        <div className={card}><div className={labelCls}>{t('summaryDeducted')}</div><div className="text-lg font-semibold tabular-nums" data-figure="deducted">{formatDays(summary.totals.deducted)}</div></div>
-        <div className={card}><div className={labelCls}>{t('summaryFuture')}</div><div className="text-lg font-semibold tabular-nums text-muted-foreground" data-figure="future">{formatDays(summary.totals.future)}</div><div className="text-xs text-muted-foreground">{t('futureNote')}</div></div>
+        <div className={card}><div className={labelCls}>{t('summaryTaken')}</div><div className="text-lg font-semibold tabular-nums" data-figure="taken">{figure('taken')}</div></div>
+        <div className={card}><div className={labelCls}>{t('summaryDeducted')}</div><div className="text-lg font-semibold tabular-nums" data-figure="deducted">{figure('deducted')}</div></div>
+        <div className={card}><div className={labelCls}>{t('summaryFuture')}</div><div className="text-lg font-semibold tabular-nums text-muted-foreground" data-figure="future">{figure('future')}</div><div className="text-xs text-muted-foreground">{t('futureNote')}</div></div>
       </div>
       {empty ? (
         <Card className="p-6"><p className="text-center text-sm text-muted-foreground" data-testid="leave-taken-empty">{t('empty')}</p></Card>
@@ -424,7 +429,7 @@ export async function TakenTab({ data, base }: { data: TakenTabData; base: Base 
               r.notYetTaken ? t('reconcileNotYetTaken', { days: formatDays(r.notYetTaken) }) : null,
               r.startedEarlier ? t('reconcileStartedEarlier', { days: formatDays(r.startedEarlier), year: data.reconciliation!.year - 1 }) : null,
               r.continuesLater ? t('reconcileContinuesLater', { days: formatDays(r.continuesLater), year: data.reconciliation!.year + 1 }) : null,
-              r.importedNotDeducted ? t('reconcileImported', { days: formatDays(r.importedNotDeducted) }) : null,
+              r.notDeducted ? t('reconcileNotDeducted', { days: formatDays(r.notDeducted) }) : null,
               r.other ? t('reconcileOther', { days: formatDays(r.other) }) : null,
             ].filter(Boolean);
             return (
@@ -435,7 +440,7 @@ export async function TakenTab({ data, base }: { data: TakenTabData; base: Base 
           })}
         </Card>
       )}
-      {summary.totals.future > 0 && (
+      {anyFuture && (
         <Card className="space-y-2 p-4" data-testid="leave-taken-future">
           <h3 className="text-sm font-semibold">{t('futureTitle')}</h3>
           <ul className="space-y-0.5 text-sm">
@@ -466,7 +471,7 @@ async function TakenRecordRow({ r }: { r: LeaveTakenRecord }) {
       <td className={`${td} tabular-nums`}>{dateRuns(r.takenDays.map((d) => d.date))}</td>
       <td className={tdNum}>{formatDays(r.taken)}</td>
       <td className={tdNum}>{formatDays(r.deducted)}</td>
-      <td className={td}>{s.balanceType ?? t('notDeducted')}</td>
+      <td className={td}>{s.balances.length ? s.balances.map((b) => b.leaveType).join(', ') : t('notDeducted')}</td>
       <td className={`${td} whitespace-nowrap font-mono text-xs`}>{s.reference}</td>
       <td className={td}>
         <details>

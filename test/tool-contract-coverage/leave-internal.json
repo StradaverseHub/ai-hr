@@ -16,6 +16,7 @@
  "assertInformationLeavePeriodTx",
  "assertNoDependentAttendanceCreditTx",
  "assertReplacementLeaveRestorableTx",
+ "automaticAdjustmentSql",
  "bankToilCreditTx",
  "benefitSchemeViewTx",
  "cancelOwnLeaveTx",

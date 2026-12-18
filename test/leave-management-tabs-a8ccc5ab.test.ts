@@ -14,14 +14,15 @@
  *  - Authorization: another employee under the admitted scope, a company outside the selection and a non-admin are refused.
  * All names are invented; the HR date is fixed so the expected values are literal. */
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import type { SessionContext, Tx } from '../db/client';
 import { hireEmployee } from '../core/org';
 import { A2C_RECALC_REASON_PREFIX, CARRY_FORFEIT_REASON_CAP } from '../core/leave';
 import { leaveInquiryRecordsKeysetPageTx, leaveInquirySnapshot, type LeaveInquiryContext } from '../core/leave-inquiry';
-import { leaveManagementAdjustmentsTx, leaveManagementHistoryTx, leaveManagementTakenTx, summariseLeaveTaken } from '../core/leave-management';
+import { automaticAdjustmentSql, leaveManagementAdjustmentsTx, leaveManagementHistoryTx, leaveManagementTakenTx, summariseLeaveTaken } from '../core/leave-management';
+import { classifyLedgerAdjustment } from '../core/read';
 import { readReportTabTx } from '../app/admin/leave-config/leave-management/tab-data';
 import { parseInquiryQuery, InquiryQueryError } from '../lib/leave-inquiry-query';
 import { parseKeysetPageQuery } from '../lib/pagination';
@@ -166,9 +167,24 @@ describe('a8ccc5ab Leave Taken', () => {
     // Approved after today: apart, never in taken.
     expect(byId.get(ids.future)).toMatchObject({ taken: 0, future: 2 });
     // Totals: 1 + 4 + 2 + 5 + 2 + 1 + 1 = 16 taken; 15 deducted (the imported day is not); 2 not yet taken.
-    expect(data.summary.totals).toEqual({ taken: 16, deducted: 15, future: 2 });
+    expect(data.summary.totals.day).toEqual({ taken: 16, deducted: 15, future: 2 });
     // By leave type (ordered by code: ANNUAL, FWD): Annual 4 + 2 + 1 + 1 = 8 (7 deducted); working-day 1 + 2 + 5 = 8.
     expect(data.summary.byType.map((r) => [r.leaveTypeId, r.taken, r.deducted])).toEqual([[annual, 8, 7], [working, 8, 8]]);
+  });
+
+  it('keeps an Hours type\'s quantity apart from days in every total', async () => {
+    const [h] = await owner.db.insert(schema.leaveType).values({ tenantId: b.tenantId, code: 'FHR', name: 'Fictional Hourly Leave', paid: true, leaveUnit: 'hour' })
+      .returning({ id: schema.leaveType.id });
+    await ledger({ leaveTypeId: h.id, entryType: 'accrual', days: '5', effectiveOn: '2026-01-01' });
+    const id = await request('hourly', { leaveTypeId: h.id, startDate: '2026-03-16', endDate: '2026-03-16', days: '0.5', durationType: 'hourly', hours: '4', status: 'approved', appliedAt: '2026-03-10T02:00:00Z' });
+    await ledger({ leaveTypeId: h.id, entryType: 'debit', days: '-0.5', effectiveOn: '2026-03-16', sourceRequestId: id });
+    const data = await tab('taken');
+    if (data.kind !== 'taken') throw new Error(data.kind);
+    expect(data.summary.units).toEqual(['day', 'hour']);
+    // The day totals are exactly those of the first test; the Hours type's quantity is only in its own total.
+    expect(data.summary.totals.day).toEqual({ taken: 16, deducted: 15, future: 2 });
+    expect(data.summary.totals.hour).toEqual({ taken: 0.5, deducted: 0.5, future: 0 });
+    expect(data.summary.byType.find((r) => r.leaveTypeId === h.id)).toMatchObject({ unit: 'hour', taken: 0.5, deducted: 0.5 });
   });
 
   it('splits 30 Dec – 2 Jan across the years: 2.00 in 2025 and 1.00 in 2026', async () => {
@@ -177,17 +193,17 @@ describe('a8ccc5ab Leave Taken', () => {
     if (y2025.kind !== 'taken' || y2026.kind !== 'taken') throw new Error('not taken');
     expect(y2025.summary.records.map((r) => [r.source.requestId, r.taken, r.takenDays.map((d) => d.date)]))
       .toEqual([[ids.boundary, 2, ['2025-12-30', '2025-12-31']]]);
-    expect(y2026.summary.totals.taken).toBe(1);
-    expect(y2025.summary.totals.taken + y2026.summary.totals.taken).toBe(3);
+    expect(y2026.summary.totals.day.taken).toBe(1);
+    expect(y2025.summary.totals.day.taken + y2026.summary.totals.day.taken).toBe(3);
   });
 
   it('filters by leave type and reference, and every total follows', async () => {
     const byType = await tab('taken', { type: annual });
     const byRef = await tab('taken', { q: `#${ids.calendar.slice(0, 8)}` });
     if (byType.kind !== 'taken' || byRef.kind !== 'taken') throw new Error('not taken');
-    expect(byType.summary.totals).toEqual({ taken: 8, deducted: 7, future: 2 });
+    expect(byType.summary.totals.day).toEqual({ taken: 8, deducted: 7, future: 2 });
     expect(byRef.summary.records.map((r) => r.source.requestId)).toEqual([ids.calendar]);
-    expect(byRef.summary.totals).toEqual({ taken: 4, deducted: 4, future: 0 });
+    expect(byRef.summary.totals.day).toEqual({ taken: 4, deducted: 4, future: 0 });
   });
 
   it('shows the empty state for a period with no leave, and refuses an invalid range without reading', async () => {
@@ -206,7 +222,7 @@ describe('a8ccc5ab Leave Taken', () => {
     // the debits of applications started by today: 4 + 2 + 1 = 7 (the imported day was never deducted; the future
     // application starts tomorrow, so neither screen counts it as taken yet).
     const annualLine = data.reconciliation!.rows.find((r) => r.leaveTypeId === annual);
-    expect(annualLine).toEqual({ leaveTypeId: annual, leaveType: 'Annual Leave', entitlement: 7, taken: 8, notYetTaken: 0, startedEarlier: 0, continuesLater: 0, importedNotDeducted: 1, other: 0 });
+    expect(annualLine).toEqual({ leaveTypeId: annual, leaveType: 'Annual Leave', entitlement: 7, taken: 8, notYetTaken: 0, startedEarlier: 0, continuesLater: 0, notDeducted: 1, other: 0 });
   });
 
   it('reads a fixed number of statements whatever the number of applications', async () => {
@@ -326,6 +342,18 @@ describe('a8ccc5ab Adjustment History', () => {
     if (feb.kind !== 'adjustments' || jan.kind !== 'adjustments') throw new Error('not adjustments');
     expect(feb.rows.map((r) => r.ledgerId)).toEqual([ids.grantRow]);
     expect(jan.rows).toEqual([]);
+  });
+
+  it('leaves out in SQL exactly the entries the ledger owner\'s classifier calls automatic', async () => {
+    const reasons = [null, 'Fictional festive grant', 'Reversal of: Fictional correction', CARRY_FORFEIT_REASON_CAP, 'sys:carry_forward_expiry',
+      'sys:leave_type_expiry', 'sys:ineligible_grant_reversal', 'sys:policy_recalc:2026', 'sys:profile_recalc:2026', `${A2C_RECALC_REASON_PREFIX}:2026-04-01`,
+      'sys:event_quota:2026-05-01', 'sys:policy_recalc', 'sys:something_else', 'Fictional sys:policy_recalc: typed by HR'];
+    const out = await owner.db.execute<{ reason: string | null; automatic: boolean }>(sql`
+      select v.reason, ${automaticAdjustmentSql(sql`v.reason`)} as automatic
+      from unnest(${`{${reasons.map((r) => (r == null ? 'NULL' : `"${r}"`)).join(',')}}`}::text[]) as v(reason)`);
+    expect(out.length).toBe(reasons.length);
+    for (const r of out) expect(r.automatic, String(r.reason)).toBe(classifyLedgerAdjustment(r.reason) !== 'config');
+    expect(out.filter((r) => r.automatic).length).toBe(8);
   });
 
   it('works out the balance before and after one opened adjustment', async () => {

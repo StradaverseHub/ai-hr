@@ -16897,7 +16897,7 @@
         "reconcileNotYetTaken": "{days} đã duyệt nhưng chưa nghỉ.",
         "reconcileStartedEarlier": "{days} được nghỉ trong năm nay từ các đơn bắt đầu vào năm {year}, được tính vào năm {year}.",
         "reconcileContinuesLater": "{days} rơi vào năm {year} từ các đơn bắt đầu trong năm nay, được tính vào năm nay.",
-        "reconcileImported": "{days} đến từ lịch sử được nhập và chưa từng bị trừ vào số dư tại đây.",
+        "reconcileNotDeducted": "{days} được tính là đã nghỉ ở đây nhưng không bị trừ vào số dư này (ngày nghỉ không lương, hoặc lịch sử được nhập mà hệ thống này không trừ).",
         "reconcileOther": "{days} đến từ các bản ghi khác, ví dụ lịch sử được nhập hoặc ngày không bị trừ vào số dư.",
         "futureTitle": "Đã duyệt, chưa nghỉ"
       },

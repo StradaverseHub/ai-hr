@@ -16897,7 +16897,7 @@
         "reconcileNotYetTaken": "{days} telah diluluskan tetapi belum diambil.",
         "reconcileStartedEarlier": "{days} diambil pada tahun ini daripada permohonan yang bermula pada {year}, yang dikira pada {year}.",
         "reconcileContinuesLater": "{days} jatuh pada {year} daripada permohonan yang bermula tahun ini, yang dikira pada tahun ini.",
-        "reconcileImported": "{days} diambil daripada sejarah yang diimport yang tidak pernah ditolak daripada baki di sini.",
+        "reconcileNotDeducted": "{days} dikira sebagai diambil di sini tetapi tidak ditolak daripada baki ini (hari tanpa gaji, atau sejarah diimport yang tidak dicaj oleh sistem ini).",
         "reconcileOther": "{days} datang daripada rekod lain, contohnya sejarah yang diimport atau hari yang tidak ditolak daripada baki.",
         "futureTitle": "Diluluskan, belum diambil"
       },

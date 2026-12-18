@@ -16897,7 +16897,7 @@
         "reconcileNotYetTaken": "{days} 已批准但尚未休。",
         "reconcileStartedEarlier": "{days} 是今年休的、但申请始于 {year} 年，计入 {year} 年。",
         "reconcileContinuesLater": "{days} 落在 {year} 年，来自今年开始的申请，计入今年。",
-        "reconcileImported": "{days} 来自导入的历史记录，从未在此从余额中扣除。",
+        "reconcileNotDeducted": "{days} 在此计为已休，但未从此余额中扣除（无薪日，或本系统未扣除的导入历史记录）。",
         "reconcileOther": "{days} 来自其他记录，例如导入的历史记录或未从余额中扣除的天数。",
         "futureTitle": "已批准，尚未休"
       },
