@@ -6,7 +6,7 @@
  * access are refused exactly like unknown codes. Real database and RLS, fictional companies and people.
  */
 import {randomUUID} from 'node:crypto';
-import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import * as XLSX from 'xlsx';
 import {eq} from 'drizzle-orm';
 import * as schema from '../db/schema';
@@ -19,6 +19,7 @@ import {createMovementEvent,movementCurrentState,movementHistory} from '../core/
 import {commitMovementImport,movementImportTemplateData,previewMovementImport} from '../core/movement-import';
 import {buildMovementWorkbook} from '../lib/movement-workbook.server';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {companyOnDate} from '../core/employment-company';
 import type {MovementImportPreview,MovementImportRecord} from '../lib/movement-import-contract';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 
@@ -38,7 +39,10 @@ describe('Movement import across companies (7117b03e)',()=>{
  const company=async(name:string)=>(await createCompany(ctx,{legalName:name,country:'MY'})).id as string;
  /** A department only the one company may use. */
  const department=async(companyId:string,name:string)=>{const d=await createDepartment(ctx,{companyId,name});await setLabelCriteriaBatch(ctx,[{kind:'department',labelId:d.id,isGlobal:false,companyIds:[companyId]}]);return d.id as string;};
+ /** The company of the dated assignment on `date` (core/employment-company, the owner of the dated company). */
+ const datedCompany=(date:string)=>owner.db.transaction(tx=>companyOnDate(tx as never,emp,date));
  beforeEach(async()=>{
+  vi.stubEnv('MOVEMENT_IMPORT_WORKBOOK_KEY',Buffer.alloc(32,9).toString('base64url'));vi.stubEnv('MOVEMENT_IMPORT_WORKBOOK_KEY_ID','public-fixture-only');
   await resetDb();b=await seedBase();ctx=adminCtx(b);
   await owner.db.update(schema.company).set({companyLabel:'FIC-A',country:'MY'}).where(eq(schema.company.id,b.companyId));
   companyB=await company('Fictional Beta Sdn Bhd');companyC=await company('Fictional Gamma Sdn Bhd');
@@ -59,10 +63,12 @@ describe('Movement import across companies (7117b03e)',()=>{
   const rows=rowsOf(p,'MC-0001');
   expect(rows.map(r=>[r.effectiveDate,r.status,r.errors])).toEqual([[day(-200),'valid',[]],[day(-100),'valid',[]],[day(-50),'valid',[]]]);
   expect(rows.map(r=>r.companyOnDate)).toEqual(['Fictional Beta Sdn Bhd','Fictional Beta Sdn Bhd','Fictional Gamma Sdn Bhd']);
-  expect((await confirm(ctx,records,p)).imported).toBe(3);
+  const saved=await confirm(ctx,records,p);
+  expect(saved.imported,JSON.stringify({failed:saved.failed,excluded:saved.excluded,rows:saved.employees.map(e=>[e.key,e.fingerprint,e.rows.map(r=>[r.status,r.errors])]),checked:p.employees.map(e=>[e.key,e.fingerprint])})).toBe(3);
   // The latest applicable event decides today's company; earlier periods keep their own.
   expect((await movementCurrentState(ctx,emp)).companyId).toBe(companyC);
-  expect(await movementCurrentState(ctx,emp,{asOf:day(-100)})).toMatchObject({companyId:companyB,departmentId:deptBOnly});
+  expect(await datedCompany(day(-100))).toBe(companyB);
+  expect(await movementCurrentState(ctx,emp,{asOf:day(-100)})).toMatchObject({departmentId:deptBOnly});
   // One employment record across the companies, still under the same Employee ID.
   expect(await owner.db.select({id:schema.employment.id}).from(schema.employment).where(eq(schema.employment.employeeCode,'MC-0001'))).toEqual([{id:emp}]);
   const history=(await movementHistory(ctx,emp)).filter(row=>!row.reversed).sort((x,y)=>x.effectiveDate.localeCompare(y.effectiveDate));
@@ -82,8 +88,10 @@ describe('Movement import across companies (7117b03e)',()=>{
   const valid=[fresh(2,'MC-0001',{kind:'transfer',effectiveDate:day(-100),departmentId:deptBOnly,remarks:'Fictional Beta transfer'})];
   const p=await check(ctx,valid);
   expect(rowsOf(p,'MC-0001')[0]).toMatchObject({status:'valid',errors:[],companyOnDate:'Fictional Beta Sdn Bhd'});
-  expect((await confirm(ctx,valid,p)).imported).toBe(1);
-  expect(await movementCurrentState(ctx,emp,{asOf:day(-100)})).toMatchObject({companyId:companyB,departmentId:deptBOnly});
+  const saved=await confirm(ctx,valid,p);
+  expect(saved.imported,JSON.stringify({failed:saved.failed,excluded:saved.excluded,rows:saved.employees.map(e=>[e.key,e.fingerprint,e.rows.map(r=>[r.status,r.errors])]),checked:p.employees.map(e=>[e.key,e.fingerprint])})).toBe(1);
+  expect(await datedCompany(day(-100))).toBe(companyB);
+  expect(await movementCurrentState(ctx,emp,{asOf:day(-100)})).toMatchObject({departmentId:deptBOnly});
   // The later Entity Transfer is still in force: today's company and department are Gamma's.
   expect(await movementCurrentState(ctx,emp)).toMatchObject({companyId:companyC,departmentId:deptC});
   // A Gamma-only value on a row dated in the Beta period: refused on that row.
