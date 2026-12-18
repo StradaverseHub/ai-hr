@@ -109,11 +109,12 @@ describe('Movement import: Direct Superior effective dates (0eb763ed)',()=>{
  });
 
  it('refuses, in plain words naming both dates, when the superior before the movement cannot be restored exactly',async()=>{
-  await createMovementEvent(a,{employmentId:emp,kind:'transfer',effectiveDate:day(-40),departmentId:b.deptB,managerEmploymentId:m3,remarks:'Fictional transfer with superior'});
-  // The hire's line no longer reaches the Transfer and nothing else ends on its date: a gap was cut out of the history.
+  // An Employment-tab Direct Superior change records the line it replaced (SUP001's, from the hire).
+  await employmentTabSuperior(emp,m3,day(-40));
+  // That recorded line no longer reaches the change and nothing else ends on its date: a gap was cut out of the history.
   await owner.db.update(s.reportingLine).set({validTo:day(-200)}).where(and(eq(s.reportingLine.subordinateEmploymentId,emp),eq(s.reportingLine.managerEmploymentId,m1)));
-  const transfer=(await live(emp)).find(row=>row.kind==='transfer')!;
-  await expect(reverseMovementEvent(a,{employmentId:emp,movementId:transfer.id,reason:'Fictional rollback'}))
+  const change=(await live(emp)).find(row=>row.kind==='reportingLineChange')!;
+  await expect(reverseMovementEvent(a,{employmentId:emp,movementId:change.id,reason:'Fictional rollback'}))
    .rejects.toThrow(`The Direct Superior in force before ${dmy(day(-40))} cannot be restored exactly: the earlier Direct Superior record from ${dmy(day(-400))} now ends on ${dmy(day(-200))}.`);
   expect(await lines(emp)).toEqual([[m1,day(-400),day(-200)],[m3,day(-40),null]]);
  });
