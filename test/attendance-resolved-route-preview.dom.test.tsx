@@ -9,14 +9,9 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi from '../messages/vi.json';
 import { createTranslator } from 'next-intl';
-/** Every locale's catalogue has English's shape (test/i18n-catalogs checks it). Typing each as English keeps the
- *  translator's keys and arguments typed, and avoids handing the compiler a union of six catalogue types, which is
- *  what grows past its instantiation depth (TS2589) as strings are added. */
-type Catalogue = typeof en;
-const CATALOGUES = [['en', en], ['ms', ms as Catalogue], ['zh', zh as Catalogue], ['ta', ta as Catalogue], ['th', th as Catalogue], ['vi', vi as Catalogue]] as const;
 afterEach(cleanup);
 describe('resolved Attendance route presentation', () => {
-    it.each(CATALOGUES)('renders resolved people and explicit HR alternatives in %s', (locale, messages) => {
+    it.each([['en', en], ['ms', ms], ['zh', zh], ['ta', ta], ['th', th], ['vi', vi]] as const)('renders resolved people and explicit HR alternatives in %s', (locale, messages) => {
         const t = createTranslator({ locale, messages, namespace: 'attendanceWorkflow' });
         render(<AttendanceResolvedRoutePreview stages={[
             { name: 'Level 1', approvers: [{ kind: 'direct_manager', employmentId: 'frozen-manager', name: 'Fictional supervisor' }, { kind: 'hr_admin', employmentId: null, name: 'HR administrators' }] },

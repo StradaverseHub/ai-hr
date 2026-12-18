@@ -11,10 +11,7 @@ import {NextIntlClientProvider,createTranslator} from 'next-intl';
 import en from '../messages/en.json';import ms from '../messages/ms.json';import zh from '../messages/zh.json';import ta from '../messages/ta.json';import th from '../messages/th.json';import viCopy from '../messages/vi.json';
 import type {RewardYerView} from '../packs/rewards/branch-ratings';
 
-// Every locale's catalogue has English's shape (test/i18n-catalogs checks it). Typing each as English keeps the translator
-// typed and avoids a union of six catalogue types, which grows past the compiler's instantiation depth (TS2589).
-type Catalogue=typeof en;
-const copies:Record<'en'|'ms'|'zh'|'ta'|'th'|'vi',Catalogue>={en,ms:ms as Catalogue,zh:zh as Catalogue,ta:ta as Catalogue,th:th as Catalogue,vi:viCopy as Catalogue};
+const copies={en,ms,zh,ta,th,vi:viCopy};
 const state=vi.hoisted(()=>({locale:'en' as string,previewed:[] as unknown[],saved:[] as unknown[]}));
 vi.mock('next-intl/server',async()=>{const {createTranslator:make}=await import('next-intl');
  const load=async(locale:string)=>(await import(`../messages/${locale}.json`)).default;
