@@ -64,7 +64,10 @@ export type MovementTemplateCompany={code:string;name:string;catalog:MovementImp
 /** Board 0fa3eb53 — `version` 5 is the "New events" template (the screen's default), 4 "Correct existing events"
  * (today's layout). `companies` are the companies HR picked for the Reference sheet. `tooMany` names lists the
  * template could not read in full (more values than the bounded read): they are a note, never a refusal. */
-export type MovementTemplateInput={tenantId:string;types:MovementWorkbookType[];companies:MovementTemplateCompany[];resolve:PersonnelLabelResolver;version?:4|5|6;tooMany?:MovementFormField[]};
+/** Board 7117b03e — `allCompanies`: every company the actor may import for (the Company drop-down and the Company ID
+ * table); `companies` are the ones whose detailed values the Reference lists. Absent: the same as `companies`. */
+export type MovementTemplateCompanyCode={code:string;name:string};
+export type MovementTemplateInput={tenantId:string;types:MovementWorkbookType[];companies:MovementTemplateCompany[];allCompanies?:MovementTemplateCompanyCode[];resolve:PersonnelLabelResolver;version?:4|5|6;tooMany?:MovementFormField[]};
 const optionCode=(option:MovementImportOption)=>option.codes?.[0]??(UUID.test(option.value)?'':option.value);
 /** Board 0fa3eb53 — Direct Superior is no longer listed person by person (production had 3,498 entries): HR enters the
  * superior's Employee ID, which the check resolves and validates (core/movement-import.ts, movementImportRulesTx). */
@@ -94,7 +97,8 @@ function companyReferenceValues(company:MovementTemplateCompany,field:MovementFo
  * Employee ID); a block of more than MOVEMENT_REFERENCE_LIST_LIMIT values, or a list the template could not read in
  * full (`tooMany`), is one note saying where the codes are maintained.
  */
-export function movementReferenceSheet(p:{types:MovementWorkbookType[];companies:MovementTemplateCompany[];resolve:PersonnelLabelResolver;captions?:string[];version?:4|5|6;tooMany?:MovementFormField[]}){
+export function movementReferenceSheet(p:{types:MovementWorkbookType[];companies:MovementTemplateCompany[];allCompanies?:MovementTemplateCompanyCode[];resolve:PersonnelLabelResolver;captions?:string[];version?:4|5|6;tooMany?:MovementFormField[]}){
+ const everyCompany:MovementTemplateCompanyCode[]=p.allCompanies??p.companies;
  const words=(key:string,fallback:string)=>p.resolve('people.import.movement.sheet.'+key,fallback);
  // Board 3d0e6c77 — the version 6 Reference names the template's own columns, not System Fields.
  const wide=p.version===6,wideWords=(key:string,fallback:string)=>p.resolve('people.import.movement.wide.'+key,fallback);
@@ -115,7 +119,8 @@ export function movementReferenceSheet(p:{types:MovementWorkbookType[];companies
  if(p.version===5&&!wide){const fields=movementHiredSystemFields(p.resolve);for(const f of fields)if(!fieldLabels.has(f.key))fieldLabels.set(f.key,f.label);reference.push([movementHiredListLabel(p.resolve),MOVEMENT_HIRED_TYPE,fields.map(f=>f.label).join(' · ')].map(business));}
  if(!wide)for(const type of p.types){const fields=movementSystemFields(type,p.resolve);for(const f of fields)if(!fieldLabels.has(f.key))fieldLabels.set(f.key,f.label);reference.push([movementTypeDisplay(p.types,type,p.resolve),type.code,fields.map(f=>f.label).join(' · ')||words('noFields','No field change (leave System Fields blank)')].map(business));}
  reference.push([],[words('referenceCompanies','Company ID to enter for each company')],[companyCaption,words('colCompany','Company')]);
- for(const company of p.companies)reference.push([company.code,company.name].map(business));
+ for(const company of everyCompany)reference.push([company.code,company.name].map(business));
+ if(everyCompany.length>p.companies.length)reference.push([words('referenceDetailNote','Detailed values are listed for %count% of %total% companies. Rows for any company in the table above are accepted.').split('%count%').join(String(p.companies.length)).split('%total%').join(String(everyCompany.length))].map(business));
  reference.push([],[words('referenceValues','Allowed values for each company')],[companyCaption,fieldCaption,wide?wideWords('colValue','Value to enter'):p.version===5?words('colNewValue','Value to enter in New value'):words('colValue','Value to enter in After'),words('colLabel','Meaning')]);
  const fields=REFERENCE_FIELDS.filter(field=>fieldLabels.has(field));
  const tooMany=new Set(p.tooMany??[]);
@@ -149,7 +154,7 @@ export function movementReferenceSheet(p:{types:MovementWorkbookType[];companies
   for(const pair of own)reference.push([company.code,fieldLabels.get(field)!,...pair].map(business));
  }
  if(fieldLabels.has('managerEmploymentId'))reference.push(['',fieldLabels.get('managerEmploymentId')!,'',words('superiorNote','Enter the superior’s Employee ID, as shown in People Management. Check file confirms the superior exists and may be chosen.')].map(business));
- if(fieldLabels.has('companyId'))for(const company of p.companies)reference.push(['',fieldLabels.get('companyId')!,company.code,company.name].map(business));
+ if(fieldLabels.has('companyId'))for(const company of everyCompany)reference.push(['',fieldLabels.get('companyId')!,company.code,company.name].map(business));
  for(const [field,label]of fieldLabels){
   if(REFERENCE_FIELDS.includes(field as MovementFormField)||field==='companyId'||field==='managerEmploymentId'||field==='incrementAmount')continue;
   // Board 0fa3eb53 step 1 — Join Date is a hire fact (a date), not a movement field: it is in the drop-down, with no value list.
@@ -222,7 +227,8 @@ export async function buildMovementWorkbook(p:MovementTemplateInput){
  for(let r=1;r<=rows;r++)for(let c=0;c<captions.length;c++){const address=col(c)+(r+1),cell=sheet[address]??={t:'s',v:''};cell.z='@';}
  sheet['!cols']=wide?MOVEMENT_WIDE_KEYS.map(column=>({wch:column==='employeeName'||column==='remarks'?30:column==='rateAmount'||column==='groupJoinDate'?26:18})):columnsOf.map(column=>({wch:column==='employeeName'||column==='systemField'?26:column==='before'||column==='after'||column==='reason'?30:column==='movementId'?38:18}));
  XLSX.utils.book_append_sheet(wb,sheet,MOVEMENT_SHEET);
- const {reference,fieldLabels}=movementReferenceSheet({types:p.types,companies:p.companies,resolve:p.resolve,version,tooMany:p.tooMany});
+ const {reference,fieldLabels}=movementReferenceSheet({types:p.types,companies:p.companies,allCompanies:p.allCompanies,resolve:p.resolve,version,tooMany:p.tooMany});
+ const companyCodes=(p.allCompanies??p.companies).map(c=>c.code);
  if(reference.length>MOVEMENT_WORKBOOK_SHEET_ROWS.Reference)throw new Error('movement_template_too_large');
  const referenceSheet=XLSX.utils.aoa_to_sheet(reference);referenceSheet['!cols']=[{wch:24},{wch:28},{wch:28},{wch:40}];
  for(const [address,cell]of Object.entries(referenceSheet))if(!address.startsWith('!'))(cell as import('xlsx').CellObject).z='@';
@@ -234,8 +240,8 @@ export async function buildMovementWorkbook(p:MovementTemplateInput){
  const wideListed:MovementWideColumn[]=['companyId','eventType',...MOVEMENT_WIDE_CHOICE_COLUMNS];
  const typeValues=[...(wide?[movementWideHiredLabel(p.resolve)]:version===5?[movementHiredListLabel(p.resolve)]:[]),...p.types.map(type=>movementTypeDisplay(p.types,type,p.resolve))];
  const lists:string[][]=[wide?wideListed.map(column=>business(captions[MOVEMENT_WIDE_KEYS.indexOf(column)])):listed.map(column=>business(movementColumnCaption(column,p.resolve)))];
- const columns=(wide?[p.companies.map(c=>c.code),typeValues,...MOVEMENT_WIDE_CHOICE_COLUMNS.map(column=>movementWorkbookScalarChoices(movementWideField(column,undefined) as MovementFormField,p.types).map(choice=>movementWorkbookChoiceLabel(choice,p.resolve)))]:
-  [p.companies.map(c=>c.code),typeValues,[...fieldLabels.values()],MOVEMENT_ACTIONS.map(action=>movementActionLabel(action,p.resolve))]).map(values=>[...new Set(values.filter(v=>v.trim()))]);
+ const columns=(wide?[companyCodes,typeValues,...MOVEMENT_WIDE_CHOICE_COLUMNS.map(column=>movementWorkbookScalarChoices(movementWideField(column,undefined) as MovementFormField,p.types).map(choice=>movementWorkbookChoiceLabel(choice,p.resolve)))]:
+  [companyCodes,typeValues,[...fieldLabels.values()],MOVEMENT_ACTIONS.map(action=>movementActionLabel(action,p.resolve))]).map(values=>[...new Set(values.filter(v=>v.trim()))]);
  if(Math.max(...columns.map(values=>values.length))+1>MOVEMENT_WORKBOOK_SHEET_ROWS.Lists)throw new Error('movement_template_too_large');
  columns.forEach((values,c)=>values.forEach((value,r)=>{lists[r+1]??=[];lists[r+1][c]=business(value);}));
  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(lists),'Lists');

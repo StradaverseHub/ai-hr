@@ -1,5 +1,5 @@
 /** Board f03e1456 — Leave Settings > Leave Reasons at group scale: ADR 0181 access-rule timing evidence for migration
- * 10160 (db/migrations/10160_leave_reason.sql) and the measured read budgets of the page and its three server actions
+ * 10190 (db/migrations/10190_leave_reason.sql) and the measured read budgets of the page and its three server actions
  * (FUTURE-BUILD-CONTRACT "Database read cost"; docs/SCALE-AND-RELEASE-RULES.md), on the fictional 71-company group
  * fixture (test/helpers/ai-centre-scale-fixture.ts) with 3,000 employments.
  *
@@ -119,7 +119,7 @@ function expectBounded(label:string,kind:keyof typeof PLAN_LIMITS,explained:Expl
  const tableNodes=all.filter(n=>n['Relation Name']===TABLE||(n['Index Name']??'').startsWith(TABLE));
  const initPlans=all.filter(n=>/^InitPlan/.test(n['Subplan Name']??''));
  const buffers=(explained.plan['Shared Hit Blocks']??0)+(explained.plan['Shared Read Blocks']??0);
- console.log('POLICY_TIMING_10160 '+JSON.stringify({label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers,
+ console.log('POLICY_TIMING_10190 '+JSON.stringify({label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers,
   nodes:all.map(n=>({node:n['Node Type'],relation:n['Relation Name']??n['Index Name']??null,subplan:n['Subplan Name']??null,rows:n['Actual Rows']??0,loops:n['Actual Loops']??0,filter:n.Filter?n.Filter.slice(0,240):null}))}));
  expect(tableNodes.length,`${label}: the plan reads ${TABLE}`).toBeGreaterThan(0);
  for(const n of tableNodes)expect(`${n.Filter??''} ${n['Index Cond']??''}`,`${label}: no per-row authority call on ${TABLE}`).not.toMatch(/\bapp\.\w+\(/);
@@ -150,7 +150,7 @@ async function measure(label:string,budget:keyof typeof BUDGETS,persona:string,w
  return observed;
 }
 
-describe('10160 leave_reason at group scale (71 companies, 3,000 employments)',()=>{
+describe('10190 leave_reason at group scale (71 companies, 3,000 employments)',()=>{
  it('the migration: row security on and not forced, no delete, three rules, the composite key and a NULL column',async()=>{
   const [shape]=Array.from(await owner.db.execute<{rls:boolean;forced:boolean;sel:boolean;ins:boolean;upd:boolean;del:boolean;trunc:boolean;policies:number;fk:number;filled:number;requests:number}>(sql`select
    c.relrowsecurity as rls,c.relforcerowsecurity as forced,

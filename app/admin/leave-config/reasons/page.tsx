@@ -7,7 +7,7 @@ import { createLeaveReasonAction, renameLeaveReasonAction, setLeaveReasonActiveA
 
 /**
  * f03e1456 — LEAVE REASONS (`/admin/leave-config/reasons`), a Leave Settings card of its own: the tenant's one flat
- * list of reasons employees pick from when applying for leave (core/leave-reason.ts, migration 10160).
+ * list of reasons employees pick from when applying for leave (core/leave-reason.ts, migration 10190).
  *
  * WHO CAN OPEN IT. A route on the existing `leaveConfig` screen key behind `requireAdmin`, like every other Leave
  * Settings page, so the people who can open Leave Settings today can open it and no new permission exists. The

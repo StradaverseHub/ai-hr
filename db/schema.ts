@@ -1,5 +1,6 @@
 import type {PayrollComparisonDefinition} from '../lib/payroll-period-comparison';
 import type { TestingCatalogueAppliedResult } from '../lib/system-testing/updates';
+import type { SupportTicketCategory, SupportTicketPriority, SupportTicketStatus, SupportTicketMessageKind, SupportTicketEventKind } from '../lib/support-tickets/model';
 import type { InstructionDefinition, PublishedInstruction, ExecutionStatus } from '../lib/system-testing/model';
 import {PERSONNEL_EMPLOYMENT_TYPES,PERSONNEL_PAY_MODES,PERSONNEL_PAYMENT_TERMS,PERSONNEL_EPF_CITIZENSHIPS} from '../lib/personnel-choice-vocabulary';
 import type { PendingPayInputKind } from '../lib/pay-component-contract';
@@ -2008,6 +2009,11 @@ export const leaveType = pgTable('leave_type', {
   // which. See test/shared-leave-group-single-mechanism.test.ts, widened in the open to say exactly that.
   maxConsecutiveDays: numeric('max_consecutive_days', { precision: 6, scale: 2 }),
   maxConsecutiveUnit: text('max_consecutive_unit'), // 'calendar_days' | 'working_days' (null when Unlimited)
+  //   minDaysPerApplication — 0a9934e0 stage 1 (migration 10170): the fewest days one application may count, in
+  //     0.5-day steps. NULL ⇒ no minimum (every row that predates it). Compared with the days the application
+  //     CHARGES, after the type's counting rule. CHECK leave_type_min_days_per_application_check: NULL, or >= 0.5
+  //     and a multiple of 0.5. updateLeaveType refuses a maximum below it.
+  minDaysPerApplication: numeric('min_days_per_application', { precision: 6, scale: 2 }),
   //   maxBalanceDays — the Maximum Balance clamp (9d8cf621). NOTE its source: this exists TODAY only as a
   //     PER-SERVICE-BAND value inside `accrual.serviceBands[].maxBalanceDays`, never at policy level. The
   //     bands are the DAYS half of the split and move to scheme_leave_entitlement.service_bands, so the cap
@@ -2622,7 +2628,7 @@ export const leaveAdjustmentBatch = pgTable(
   (t) => [index('leave_adjustment_batch_tenant_idx').on(t.tenantId, t.createdAt)],
 );
 
-// f03e1456 (migration 10160) — the tenant's ONE flat list of leave reasons (Leave Settings > Leave Reasons). An
+// f03e1456 (migration 10190) — the tenant's ONE flat list of leave reasons (Leave Settings > Leave Reasons). An
 // employee picks an active one on the leave application form; leave_request.reason keeps the wording as submitted, so
 // renaming or deactivating a reason never changes a recorded application. Never deleted (no DELETE grant). Names unique
 // per tenant ignoring case. Row security: the tenant reads, an administrator writes. Service: core/leave-reason.ts.
@@ -2743,9 +2749,18 @@ export const leaveRequest = pgTable(
     /** d2736b4c (migration 8970) — the CC recipients resolved from the approval template at submission,
      *  frozen like the approval steps: [{source, employmentId, personId}]. Read by the CC email queue. */
     approvalCc: jsonb('approval_cc').notNull().default(sql`'[]'::jsonb`),
-    /** f03e1456 (migration 10160) — the listed reason (leave_reason) the application chose. `reason` above keeps its
-     *  wording as submitted. NULL for a typed reason, no reason, and every application before 10160. */
+    /** f03e1456 (migration 10190) — the listed reason (leave_reason) the application chose. `reason` above keeps its
+     *  wording as submitted. NULL for a typed reason, no reason, and every application before 10190. */
     leaveReasonId: uuid('leave_reason_id'),
+    /** 60c7dca0 (migration 10140) — who filed the application when it is not the employee (NULL: the employee filed
+     *  it, and every row before 10140). Written once by core/leave.ts insertLeaveRequest. */
+    submittedByUserId: uuid('submitted_by_user_id').references(() => appUser.id),
+    submittedByEmploymentId: uuid('submitted_by_employment_id').references(() => employment.id),
+    /** 60c7dca0 — how the final decision of a request WITHOUT step rows was taken (assigned | delegate | administrator
+     *  | on_behalf), the assigned approver it was taken for, and the acting user. NULL before 10140. */
+    decidedActingMode: text('decided_acting_mode'),
+    decidedOnBehalfOfEmploymentId: uuid('decided_on_behalf_of_employment_id').references(() => employment.id),
+    decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
   (t) => [
     index('leave_request_employment_idx').on(t.employmentId),
@@ -2955,6 +2970,11 @@ export const leaveApprovalStep = pgTable(
     decidedByEmploymentId: uuid('decided_by_employment_id').references(() => employment.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
+    /** 60c7dca0 (migration 10140) — how this step was decided (assigned | delegate | administrator | on_behalf), the
+     *  assigned approver it was decided for (when the step routes to a person) and the acting user. NULL before 10140. */
+    actingMode: text('acting_mode'),
+    onBehalfOfEmploymentId: uuid('on_behalf_of_employment_id').references(() => employment.id),
+    decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
   (t) => [index('leave_approval_step_request_idx').on(t.leaveRequestId, t.stepIndex)],
 );
@@ -12357,3 +12377,50 @@ export const lifecyclePersonnelCompletionCustody=pgTable('lifecycle_personnel_co
  documentId:text('document_id').notNull(),caseRevision:integer('case_revision').notNull(),actorUserId:uuid('actor_user_id').references(()=>appUser.id),
  transactionId:completionXid8('transaction_id').notNull(),operation:text('operation').notNull(),beforeHash:text('before_hash').notNull(),afterHash:text('after_hash').notNull(),createdAt:timestamp('created_at',{withTimezone:true}).notNull().defaultNow(),
 },table=>[index('personnel_completion_custody_lookup').on(table.tenantId,table.caseId,table.documentId,table.caseRevision,table.transactionId),check('lifecycle_personnel_completion_custody_operation_check',sql`${table.operation} in ('save','submit','refresh','override','adopt')`)]);
+
+/** Board 773bab8f (migration 10130) — Support Tickets, stage 1. Read rules, grants and the guard trigger are in the
+ * migration; this declaration only types the columns. The counter table (support_ticket_counter) is owner only and has
+ * no application declaration. */
+export const supportTicket = pgTable('support_ticket', {
+ id:id(),tenantId:tenantId(),ticketNo:text('ticket_no'),companyId:uuid('company_id').notNull().references(()=>company.id),
+ reporterUserId:uuid('reporter_user_id').notNull().references(()=>appUser.id),reporterEmploymentId:uuid('reporter_employment_id').references(()=>employment.id),
+ affectedEmploymentId:uuid('affected_employment_id').references(()=>employment.id),
+ category:text('category').notNull().$type<SupportTicketCategory>(),priority:text('priority').notNull().default('normal').$type<SupportTicketPriority>(),
+ priorityRank:smallint('priority_rank').generatedAlwaysAs(sql`CASE priority WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'normal' THEN 2 ELSE 1 END`),
+ moduleCode:text('module_code').notNull(),page:text('page'),subject:text('subject').notNull(),description:text('description').notNull(),
+ status:text('status').notNull().default('draft').$type<SupportTicketStatus>(),
+ assigneeUserId:uuid('assignee_user_id').references(()=>appUser.id),assignedTeam:text('assigned_team'),
+ rootCause:text('root_cause'),correctiveAction:text('corrective_action'),resolutionSummary:text('resolution_summary'),
+ resolvedAt:timestamp('resolved_at',{withTimezone:true}),resolvedBy:uuid('resolved_by').references(()=>appUser.id),
+ closedAt:timestamp('closed_at',{withTimezone:true}),closedBy:uuid('closed_by').references(()=>appUser.id),closeReason:text('close_reason').$type<'confirmed'|'desk'|'auto'>(),
+ reopenCount:integer('reopen_count').notNull().default(0),feedbackRequestId:uuid('feedback_request_id').references(()=>feedbackRequest.id),
+ submittedAt:timestamp('submitted_at',{withTimezone:true}),createdAt:createdAt(),updatedAt:timestamp('updated_at',{withTimezone:true}).defaultNow().notNull(),
+},t=>[
+ unique('support_ticket_no_uq').on(t.tenantId,t.ticketNo),
+ index('support_ticket_writer_list').on(t.tenantId,t.reporterUserId,t.updatedAt,t.id),
+]);
+export const supportTicketMessage = pgTable('support_ticket_message', {
+ id:id(),tenantId:tenantId(),ticketId:uuid('ticket_id').notNull().references(()=>supportTicket.id),companyId:uuid('company_id').notNull(),
+ reporterUserId:uuid('reporter_user_id').notNull(),kind:text('kind').notNull().$type<SupportTicketMessageKind>(),
+ authorUserId:uuid('author_user_id').notNull().references(()=>appUser.id),body:text('body').notNull(),createdAt:createdAt(),
+},t=>[index('support_ticket_message_thread').on(t.ticketId,t.createdAt,t.id)]);
+export const supportTicketAttachment = pgTable('support_ticket_attachment', {
+ id:id(),tenantId:tenantId(),ticketId:uuid('ticket_id').notNull().references(()=>supportTicket.id),companyId:uuid('company_id').notNull(),
+ reporterUserId:uuid('reporter_user_id').notNull(),messageId:uuid('message_id').references(()=>supportTicketMessage.id),
+ messageKind:text('message_kind').notNull().$type<'submission'|SupportTicketMessageKind>(),fileName:text('file_name').notNull(),
+ contentType:text('content_type').notNull(),sizeBytes:integer('size_bytes').notNull(),content:bytea('content').notNull(),sha256:text('sha256').notNull(),
+ uploadedBy:uuid('uploaded_by').notNull().references(()=>appUser.id),createdAt:createdAt(),
+});
+export const supportTicketEvent = pgTable('support_ticket_event', {
+ id:id(),tenantId:tenantId(),ticketId:uuid('ticket_id').notNull().references(()=>supportTicket.id),companyId:uuid('company_id').notNull(),
+ reporterUserId:uuid('reporter_user_id').notNull(),kind:text('kind').notNull().$type<SupportTicketEventKind>(),
+ visibility:text('visibility').notNull().$type<'all'|'desk'>(),actorUserId:uuid('actor_user_id').references(()=>appUser.id),
+ fromStatus:text('from_status').$type<SupportTicketStatus>(),toStatus:text('to_status').$type<SupportTicketStatus>(),
+ detail:jsonb('detail').$type<Record<string,string|number|boolean|null>>().notNull().default({}),createdAt:timestamp('created_at',{withTimezone:true}).notNull().default(sql`clock_timestamp()`),
+},t=>[index('support_ticket_event_history').on(t.ticketId,t.createdAt,t.id)]);
+export const supportTicketUpload = pgTable('support_ticket_upload', {
+ id:id(),tenantId:tenantId(),uploaderUserId:uuid('uploader_user_id').notNull().references(()=>appUser.id),
+ ticketId:uuid('ticket_id').references(()=>supportTicket.id,{onDelete:'cascade'}),fileName:text('file_name').notNull(),
+ contentType:text('content_type').notNull(),sizeBytes:integer('size_bytes').notNull(),content:bytea('content').notNull(),sha256:text('sha256').notNull(),
+ createdAt:createdAt(),
+});

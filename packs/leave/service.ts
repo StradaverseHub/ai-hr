@@ -157,3 +157,6 @@ export * from '../../core/leave-inquiry';
 export * from '../../core/leave-management';
 // f03e1456 — Leave Settings > Leave Reasons: the flat reason list and the application's reason decision. In BOTH drift lists.
 export * from '../../core/leave-reason';
+// 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, picker, queue and acting-label leaf. In BOTH drift
+// lists; the decision itself (decideLeaveOnBehalf) is core/leave's, exported above.
+export * from '../../core/leave-on-behalf';

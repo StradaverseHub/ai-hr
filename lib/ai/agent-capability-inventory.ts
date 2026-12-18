@@ -385,12 +385,18 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/control-tower/orchestrator-actions.ts":{"refreshOrchestrationAction":"handoff:ai_governance"},
  "app/delegations/actions.ts":{"createSelfDelegationAction":"backlog:confirm","hrCreateDelegationAction":"backlog:confirm","hrEditDelegationAction":"backlog:confirm","hrRevokeDelegationAction":"backlog:confirm","loadDelegationContextAction":"backlog:automatic","loadEligibleDelegatesAction":"backlog:automatic","revokeSelfDelegationAction":"backlog:confirm"},
  "app/feedback/actions.ts":{"answerBlockingQuestionAction":"backlog:confirm","approveFeedbackPlanAction":"backlog:approve","bulkReviewAction":"backlog:confirm","cancelFeedbackAction":"backlog:confirm","contestFeedbackPlanAction":"backlog:confirm","generateFeedbackPlanNowAction":"backlog:confirm","refuteDeploymentAction":"backlog:confirm","restoreFeedbackAction":"backlog:confirm","submitFeedbackAction":"backlog:confirm"},
+ // Board 773bab8f Support Tickets (stage 1): a person writes, answers and confirms their own ticket, and the company's HR
+ // administrators answer it on the Support Desk. None is registered with the agent; Confirm is the most it may get.
+ "app/support/tickets/actions.ts":{"confirmSupportTicketAction":"backlog:confirm","deleteSupportTicketDraftAction":"backlog:confirm","replySupportTicketAction":"backlog:confirm","saveSupportTicketAction":"backlog:confirm"},
+ "app/support/desk/actions.ts":{"deskCloseOrReopenSupportTicketAction":"backlog:confirm","deskCopySupportTicketToFeedbackAction":"backlog:confirm","deskMessageSupportTicketAction":"backlog:confirm","deskResolveSupportTicketAction":"backlog:confirm","deskUpdateSupportTicketAction":"backlog:confirm"},
+ "app/support/uploads/route.ts#route":{"DELETE":"backlog:confirm","POST":"backlog:confirm"},
  "app/i18n-actions.ts":{"setLocale":"internal:session_and_presentation"},
  "app/identity-actions.ts":{"actAs":"handoff:access_and_authentication","signOutDemo":"handoff:access_and_authentication"},
  "app/invite/[token]/activate/actions.ts":{"switchInvitationAccount":"handoff:access_and_authentication"},
  "app/knowledge-base/actions.ts":{"archiveDocumentAction":"backlog:confirm","createArticleAction":"registered:knowledge_base.article.create","restoreDocumentAction":"backlog:confirm","updateDocumentAction":"backlog:confirm","uploadFileAction":"backlog:confirm"},
  "app/leave/actions.ts":{"adminCancelLeaveAction":"backlog:confirm","cancelOwnLeaveAction":"registered:leave.cancel","decideReplacementLeaveRequestAction":"registered:approvals.toil.decide","editLeaveAction":"registered:leave.edit","leaveApplySummaryAction":"backlog:confirm","leaveCreditDayKindAction":"backlog:confirm","leaveCreditExtendedDayAction":"backlog:confirm","previewLeaveDeductionAction":"backlog:automatic","requestLeaveAction":"registered:leave.apply","requestLeaveCancellationAction":"backlog:confirm","submitReplacementLeaveRequestAction":"registered:toil.replacement.request"},
  "app/leave/credit/actions.ts":{"cancelLeaveCreditRequestAction":"backlog:confirm","leaveCreditClaimReviewAction":"backlog:confirm","leaveCreditDayFactsAction":"backlog:confirm","submitLeaveCreditRequestAction":"backlog:confirm"},
+ "app/leave/on-behalf/actions.ts":{"decideLeaveOnBehalfAction":"backlog:approve","requestLeaveOnBehalfAction":"backlog:confirm"},
  "app/letters/approval/actions.ts":{"bulkApprove":"backlog:approve","decideApproval":"backlog:approve","delegateApproval":"backlog:confirm"},
  "app/letters/fields/actions.ts":{"saveField":"backlog:confirm"},
  "app/letters/generate/actions.ts":{"createGeneration":"backlog:confirm","declineLetterRequestAction":"backlog:approve","updateGeneration":"backlog:confirm"},

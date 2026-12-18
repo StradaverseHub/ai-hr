@@ -3451,6 +3451,11 @@ export default async function EmployeePage({
                     {' · '}<dt className="inline">{t('directSuperiorPeriodTo')} </dt><dd className="inline tabular-nums">{m.superiorPeriod.to ? formatDmy(m.superiorPeriod.to) : t('directSuperiorPeriodCurrent')}</dd>
                   </div>}
                 </dl>}
+                {!m.superiorChange && m.superiorOnDate && <p className="mt-1 text-xs font-normal text-muted-foreground" data-superior-on-date="">
+                  {m.superiorOnDate.since
+                    ? t('directSuperiorOnDate', { name: superiorFactLabel(m.superiorOnDate.superior), date: formatDmy(m.superiorOnDate.since) })
+                    : t('directSuperiorOnDateNone')}
+                </p>}
                 {m.history && (
                   <span className="ml-2 rounded border border-sky-500/50 px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-sky-700 dark:text-sky-400">
                     {t('movement.historyBadge')}

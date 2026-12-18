@@ -1,5 +1,5 @@
 /**
- * f03e1456 — Leave Settings > Leave Reasons (core/leave-reason.ts, migration 10160) and the reason an application
+ * f03e1456 — Leave Settings > Leave Reasons (core/leave-reason.ts, migration 10190) and the reason an application
  * records (core/leave.ts requestLeave / editLeaveRequest through resolveLeaveReasonForApplicationTx).
  *
  *  §1 HR keeps one flat list: a new reason is active at once; names are trimmed and unique ignoring case; blank and

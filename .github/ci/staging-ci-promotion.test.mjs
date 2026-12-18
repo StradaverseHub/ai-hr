@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {BUILD_CAPACITY_PROFILE} from './build-production.mjs';
 import {installationFixture} from './staging-install-test-fixture.mjs';
 import {installHash,installJson} from './ci-install-grant.mjs';
-import {stagingInstallerCommand,validateInstallAcknowledgement,transferAndLaunchCiBuild,validateInstalledArrival,validatePrelaunchState} from './staging-ci-promotion.mjs';
+import {stagingInstallerCommand,validateInstallAcknowledgement,transferAndLaunchCiBuild,validateInstalledArrival,validatePrelaunchState,requireLaunchGrantMargin,grantRetryDeadline,LAUNCH_GRANT_MARGIN_MS} from './staging-ci-promotion.mjs';
 const ack=g=>({installId:g.installId,packetDirectory:'/home/fixture/.aihr-ci-builds/'+g.installId+'/packet',authorizationSha256:installHash(Buffer.from(installJson(g)+'\n')),releaseAuthorized:false});
 function seams(){
  const f=installationFixture(),grant=f.grant,evidence={...f.evidence,evidenceDirectory:'/private/original-ci-evidence'},events=[],saved={};
@@ -70,4 +70,15 @@ test('operator commands cannot request stage/activate or interpolate unknown ide
  assert.match(stagingInstallerCommand('cleanup',grant.source,grant.installId,grant.build.buildRecordId),/staging-build-install.mjs cleanup /);
  for(const mode of ['stage','activate','other'])assert.throws(()=>stagingInstallerCommand(mode,grant.source,grant.installId,grant.build.buildRecordId));
  assert.throws(()=>stagingInstallerCommand('status',';exit',grant.installId,grant.build.buildRecordId));
+});
+test('a grant with five minutes or less left refuses before the detached launch; pending stays recoverable',async()=>{
+ const s=seams(),expires=Date.parse(s.grant.expiresAt);
+ for(const left of [LAUNCH_GRANT_MARGIN_MS,LAUNCH_GRANT_MARGIN_MS-1,0,-60000]){
+  const t=seams();await assert.rejects(transferAndLaunchCiBuild({...t.options,now:()=>Date.parse(t.grant.expiresAt)-left}),/refusing to launch with less than 5 minutes/);
+  assert(t.events.includes('revalidate-pending')&&!t.events.includes('launch'));assert(!('launch.json' in t.saved));
+ }
+ const ok=seams();await transferAndLaunchCiBuild({...ok.options,now:()=>Date.parse(ok.grant.expiresAt)-LAUNCH_GRANT_MARGIN_MS-1000});assert(ok.events.includes('launch'));
+ assert.equal(requireLaunchGrantMargin(s.grant,expires-LAUNCH_GRANT_MARGIN_MS-1),LAUNCH_GRANT_MARGIN_MS+1);
+ assert.throws(()=>requireLaunchGrantMargin({expiresAt:'never'}),/no valid expiry/);
+ assert.equal(grantRetryDeadline(s.grant),expires-LAUNCH_GRANT_MARGIN_MS);
 });

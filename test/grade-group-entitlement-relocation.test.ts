@@ -213,12 +213,15 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
     // active choice whatever its company scope, and still name a saved choice since switched off). Same slot, same
     // element (`listAllProfileOptions(`). 030d6d8d — `typeCategories` JOINS this destructure, last, for the rail's
     // category groups. The arity + position assertions are unchanged — they are the guard.
+    // 0a9934e0 stage 1 — `applicationRules` JOINS, last: each type's minimum days per application and whether it has
+    // applications (Step 1's Leave Duration Calculation lock). Same guard.
     const { names, calls } = destructuredAwaitAll(entitlementsCode, 'const [types,');
-    expect(names).toEqual(['types', 'companies', 'profileOptionsAll', 'typeCategories']);
+    expect(names).toEqual(['types', 'companies', 'profileOptionsAll', 'typeCategories', 'applicationRules']);
     expect(calls).toHaveLength(names.length);
     expect(calls[0]).toMatch(/^listLeaveTypes\(/);
     expect(calls[names.indexOf('profileOptionsAll')]).toMatch(/^listAllProfileOptions\(/);
     expect(calls[names.indexOf('typeCategories')]).toMatch(/^listLeaveTypeCategories\(/);
+    expect(calls[names.indexOf('applicationRules')]).toMatch(/^listLeaveTypeApplicationRules\(/);
     expect(entitlementsCode).not.toContain('listLeaveSharedGroups(');
     // …and the read did NOT stay behind on the screen the editor left: an unmounted card's data prep is a
     // query per render for a surface nobody sees (the e4238594 precedent this file cites twice).

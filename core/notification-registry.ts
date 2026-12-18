@@ -65,6 +65,7 @@ export type NotificationRecipientReaders<Reader>={
  noticePublished:NotificationRecipientReader<Reader>;
  payrollClosed:NotificationRecipientReader<Reader>;
  bulkJobInitiator:NotificationRecipientReader<Reader>;
+ supportDesk:NotificationRecipientReader<Reader>;
  approvalChase:(source:ApprovalChaseSource)=>NotificationRecipientReader<Reader>;
 };
 /**
@@ -99,6 +100,25 @@ export function assertNotificationRecipeAudience<Reader>(value:unknown,readers:N
  }else if(value.recipientAudience==='reader'){
   if(typeof port!=='string'||!Object.hasOwn(readers,port)||typeof recipient!=='function')throw Error('Canonical reader notification port required');
  }else throw Error('Unknown canonical notification audience');
+}
+const ticketNo=(p:NotificationPayload)=>typeof p?.ticketNo==='string'&&/^TKT-\d{4}-\d{6,}$/.test(p.ticketNo)?p.ticketNo:'';
+// f092b402 (10160): the writer's five notices are the support_tickets email category (opt-in like every other email
+// type; the email carries only the Ticket ID, app.private_workflow_mail). Desk notices stay in the bell (category null).
+function supportTicketRecipes<Reader>(readers:NotificationRecipientReaders<Reader>,email:{category:NotificationEmailCategory}):Record<string,NotificationSpec<Reader>>{
+ const desk=(kind:string,key:string):NotificationSpec<Reader>=>({recipientAudience:'reader',kind,category:null,recipientPort:'supportDesk',recipients:readers.supportDesk,
+  render:(p,event)=>({severity:'action',title:`supportTickets.notifications.${key}.title`,body:ticketNo(p),linkPath:`/support/desk/${event.aggregateId}`})});
+ const writer=(kind:string,key:string,severity:'info'|'action'):NotificationSpec<Reader>=>({recipientAudience:'subject',kind,category:email.category,
+  render:(p,event)=>({severity,title:`supportTickets.notifications.${key}.title`,body:ticketNo(p),linkPath:`/support/tickets/${event.aggregateId}`})});
+ return {
+  'support-ticket.submitted':desk('support.desk-new','deskNew'),
+  'support-ticket.writer-replied':desk('support.desk-reply','deskReply'),
+  'support-ticket.reopened':desk('support.desk-reopened','deskReopened'),
+  'support-ticket.replied':writer('support.ticket-replied','replied','info'),
+  'support-ticket.info-requested':writer('support.ticket-info-requested','infoRequested','action'),
+  'support-ticket.resolved':writer('support.ticket-resolved','resolved','action'),
+  'support-ticket.closed':writer('support.ticket-closed','closed','info'),
+  'support-ticket.desk-reopened':writer('support.ticket-reopened','reopened','info'),
+ };
 }
 export function createNotificationRegistry<Reader>(readers:NotificationRecipientReaders<Reader>):Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]> {
 function approvalChaseSpec(source: ApprovalChaseSource, kind: string, category: NotificationEmailCategory, title: string, what: string): NotificationSpec<Reader> {
@@ -310,6 +330,19 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
     kind: 'leave.rejected',
     category: 'leave',
     render: () => ({ severity: 'warning', title: 'Leave not approved', body: 'Your leave request was rejected.', linkPath: '/me' }),
+  },
+  // 60c7dca0 — Approve on Behalf: information only, to the approver it was decided FOR (the event's subject is that
+  // approver's employment, set by decideLeaveOnBehalf). Nothing for them to do; the employee's own approved / rejected
+  // notices above are unchanged. English-only body (registry convention).
+  'leave-request.on-behalf-decided': {recipientAudience:'subject',
+    kind: 'leave.on-behalf-decided',
+    category: 'leave',
+    render: (p) => ({
+      severity: 'info',
+      title: p?.decision === 'rejected' ? 'Leave rejected on your behalf' : 'Leave approved on your behalf',
+      body: `HR ${p?.decision === 'rejected' ? 'rejected' : 'approved'} a leave application (${p?.startDate ?? ''} → ${p?.endDate ?? ''}) that was waiting for you, on your behalf.${typeof p?.actingNote === 'string' && p.actingNote ? ` Note: ${p.actingNote}` : ''}`.slice(0, 500),
+      linkPath: '/approvals/history',
+    }),
   },
   // HR cancelled a leave on the employee's behalf (feedback 22e68ff0). Default recipient = the event's
   // subjectEmploymentId (the affected employee) — no fan-out resolver. The payload carries the display facts
@@ -860,6 +893,12 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
         body: `payrollReadiness.reminder.body.${own && approvals ? 'both' : approvals ? 'approvals' : 'own'}`, linkPath: '/' };
     },
   },
+  // Board 773bab8f — Support Tickets. In-app only (no email category in stage 1). Stored as message KEYS with the Ticket
+  // ID as the body; the bell renders them in the reader's language (supportTickets.notifications.* in all six catalogues).
+  // Never the subject, description, a reply or a note. The desk (the HR administrators of the ticket's company, reader
+  // port supportDesk) hears of new tickets, the writer's replies and the writer's "No, reopen"; the writer hears of the
+  // desk's replies, requests for information, resolution, closing (by the desk or after 7 days) and a desk reopen.
+  ...supportTicketRecipes(readers,{category:'support_tickets'}),
   // Shared bulk-job kernel (core/bulk-job-worker.ts): the person who started a background import is told when it
   // finished, failed or was stopped. Only the job's recorded notice event, appended by its creator, resolves a recipient
   // (app.bulk_job_notice_recipients, migration 5011). In-app only (no email category). Stored as message KEYS like the

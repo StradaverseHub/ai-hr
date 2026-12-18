@@ -134,6 +134,9 @@ const ADDED_SINCE: readonly { href: string; labelKey: string }[] = [
   // 73772a36 — Leave Management, appended LAST. It is a Leave > Settings card (LEAVE_SETTINGS_KEYS), so the rail
   // shows it under the Settings row, and the eight existing Settings entries keep their order ahead of it.
   { href: '/admin/leave-config/leave-management', labelKey: 'leaveManagement' },
+  // 67ecc50f — Leave Data Import, MOVED here from ADDED_AFTER_ADJUSTMENTS: it is now the LAST Leave > Settings card
+  // (LEAVE_SETTINGS_KEYS), so it left the HR group and every existing Settings card keeps its place ahead of it.
+  { href: '/admin/leave-config/data-import', labelKey: 'leaveDataImport' },
 ] as const;
 
 /**
@@ -180,8 +183,7 @@ const ADDED_AFTER_GENERATE: readonly { href: string; labelKey: string }[] = [
  * gated on a module (`toil`): components/sidebar.tsx maps it by hand, pinned in test/r299-leave-credit-screens.
  */
 const ADDED_AFTER_ADJUSTMENTS: readonly { href: string; labelKey: string }[] = [
-  // r378: one canonical importer row, with both guarded legacy bookmarks owned below.
-  { href: '/admin/leave-config/data-import', labelKey: 'leaveDataImport' },
+  // r378's canonical importer row stood here; 67ecc50f moved it to the end of ADDED_SINCE (a Settings card).
   { href: '/admin/leave-config/leave-credit', labelKey: 'leaveCredit' },
 ] as const;
 
@@ -556,19 +558,21 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // them still fails, and a row appended below Special Setting must name itself here — the same
     // discipline the ADDED_SINCE list above applies.
     // 73772a36 — UPDATED, NOT LOOSENED: Leave Management is appended below Special Setting and names itself here.
+    // 67ecc50f — UPDATED, NOT LOOSENED: Leave Data Import is appended below Leave Management and names itself here.
     // f03e1456 — UPDATED, NOT LOOSENED: Leave Reasons is inserted between Special Setting and Leave Management.
-    expect(DESTINATIONS.children.map((c) => c.labelKey).slice(-5)).toEqual([
+    expect(DESTINATIONS.children.map((c) => c.labelKey).slice(-6)).toEqual([
       'leaveCompanyRules',
       'employeeLeaveInquiry',
       'leaveSpecialSetting',
       'leaveReasons',
       'leaveManagement',
+      'leaveDataImport',
     ]);
-    expect(DESTINATIONS.children.at(-1)!.href).toBe('/admin/leave-config/leave-management');
+    expect(DESTINATIONS.children.at(-1)!.href).toBe('/admin/leave-config/data-import');
     // Company rules is still the last of the rows the a6fe37fc cutover left, which is what that round
     // promised: the only config row below it is the one r281 named above.
     const CONFIG_ROWS = DESTINATIONS.children.filter((c) => c.href.startsWith('/admin/leave-config/'));
-    expect(CONFIG_ROWS.at(-4)!.href).toBe('/admin/leave-config/company-rules');
+    expect(CONFIG_ROWS.at(-5)!.href).toBe('/admin/leave-config/company-rules');
     expect(read('packs/leave/index.ts')).not.toContain("labelKey: 'leaveAudit'");
   });
 
@@ -638,7 +642,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // Ops/Strata supersedes the old between-Attendance-and-Claims position. Every existing leaf
     // keeps its exact href/guard; only its module section changes. Exact membership is pinned above.
     const dailyHr = new Set(['/admin/leave-config/balance-health','/admin/leave-config/adjustments',
-      '/admin/leave-config/data-import','/admin/leave-config/leave-credit','/admin/leave-config/generate',
+      // 67ecc50f: data-import left daily HR work; it is a Leave > Settings card under Configuration.
+      '/admin/leave-config/leave-credit','/admin/leave-config/generate',
       '/admin/leave-config/earned-accrual','/leave/employee-balances']);
     expect(DESTINATIONS.children.length, 'the pack descriptor is not an empty placement sweep').toBe(EXPECTED_CHILDREN.length);
     for (const child of DESTINATIONS.children) {

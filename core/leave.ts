@@ -41,6 +41,8 @@ import {
 } from './leave-approval-policy';
 import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
 import { resolveLeaveReasonForApplicationTx } from './leave-reason';
+// 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, approver resolution and acting-label leaf.
+import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, LEAVE_ON_BEHALF_NOTE_MAX, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
 // r293 phase 3 — "no longer an active employment" is the SAME predicate every screen's status badge
 // derives from; a fixed-approver warning that used its own rule would disagree with the profile it points at.
 import { isEmploymentEnded } from './employment-status';
@@ -557,6 +559,53 @@ export class LeaveTypeApplicationTooLongError extends Error {
     this.maxConsecutiveDays = p.maxConsecutiveDays;
     this.unit = p.unit;
     this.requestedSpanDays = p.requestedSpanDays;
+  }
+}
+
+// Minimum days per application (0a9934e0 stage 1, migration 10170): the application counts fewer days than this leave
+// TYPE's minimum. The counterpart of LeaveTypeApplicationTooLongError, measured on the days the application CHARGES
+// (after the type's counting rule). Carries STRUCTURED fields so the action layer re-localizes it, and HR's own wording
+// (customMessages.minDaysPerApplication) verbatim when one is set. Emergency Leave is exempt, like backdating.
+export class LeaveMinDaysPerApplicationError extends Error {
+  readonly leaveTypeName: string;
+  readonly minDays: number;
+  readonly requestedDays: number;
+  readonly customMessage?: string;
+  constructor(p: { leaveTypeName: string; minDays: number; requestedDays: number; customMessage?: string }) {
+    super(
+      p.customMessage ??
+        `Leave type "${p.leaveTypeName}" needs at least ${p.minDays} day(s) per application; this one counts ${p.requestedDays}`,
+    );
+    this.name = 'LeaveMinDaysPerApplicationError';
+    this.leaveTypeName = p.leaveTypeName;
+    this.minDays = p.minDays;
+    this.requestedDays = p.requestedDays;
+    this.customMessage = p.customMessage;
+  }
+}
+
+/** 0a9934e0 stage 1 — the pure minimum check shared by submission and edit. NULL ⇒ no minimum; Emergency Leave is
+ *  exempt. Throws LeaveMinDaysPerApplicationError when the counted days fall short. */
+export function assertMinDaysPerApplication(
+  lt: {
+    name: string;
+    role?: string | null;
+    code?: string | null;
+    minDaysPerApplication?: string | number | null;
+    customMessages?: Record<string, string> | null;
+  },
+  days: number,
+): void {
+  if (lt.minDaysPerApplication == null || leaveTypeIs(lt, 'emergency')) return;
+  const min = Number(lt.minDaysPerApplication);
+  if (!Number.isFinite(min) || min <= 0) return;
+  if (days < min) {
+    throw new LeaveMinDaysPerApplicationError({
+      leaveTypeName: lt.name,
+      minDays: min,
+      requestedDays: days,
+      customMessage: lt.customMessages?.minDaysPerApplication || undefined,
+    });
   }
 }
 
@@ -1162,6 +1211,9 @@ export class LeaveIneligibleError extends Error {
 // holds even if the UI is bypassed. HR admins (isAdmin) bypass it via the existing override path (like
 // backdating / min-advance), so HR can still book this leave on an employee's behalf. Carries the (localized)
 // leave-type name so the action layer can re-localize via getTranslations('leave.errors') before redirecting.
+// bcf3c0ce: requestLeave no longer throws it (the switch left the screen; eligibility alone decides). The class
+// stays because the assistant tool contract (packs/leave/tools.ts `apply_not_allowed`) and the action-layer
+// localizer still name it; removing that refusal code is a separate contract change.
 export class LeaveApplyNotAllowedError extends Error {
   readonly typeName?: string;
   constructor(typeName?: string) {
@@ -3144,6 +3196,24 @@ async function resolveHolidaySet(
  * and the Emergency-Leave children funnel through here so the event/approval-step wiring is never
  * duplicated. The caller has already computed `days` in the type's own counting mode and run every gate.
  */
+/** 60c7dca0 — the submitter columns of a new application, decided in the INSERT itself: NULL when the caller is the
+ *  employee (compared by person), otherwise the caller's user and the caller's own employment (the one in the
+ *  employee's company first, then a current one). No extra round trip. */
+function submittedBySql(ctx: SessionContext, employmentId: string) {
+  if (!ctx.userId) return {};
+  const other = ctx.personId
+    ? sql`exists(select 1 from employment se where se.id=${employmentId}::uuid and se.person_id<>${ctx.personId}::uuid)`
+    : sql`true`;
+  return {
+    submittedByUserId: sql`case when ${other} then ${ctx.userId}::uuid end`,
+    submittedByEmploymentId: ctx.personId
+      ? sql`case when ${other} then (select me.id from employment me where me.person_id=${ctx.personId}::uuid and me.tenant_id=${ctx.tenantId}::uuid
+          order by (me.company_id=(select se.company_id from employment se where se.id=${employmentId}::uuid)) desc,
+            (me.terminated_on is null) desc,me.hired_on desc,me.id limit 1) end`
+      : sql`null::uuid`,
+  };
+}
+
 async function insertLeaveRequest(
   tx: Tx,
   ctx: SessionContext,
@@ -3239,8 +3309,11 @@ async function insertLeaveRequest(
       confinementDate: v.confinementDate ?? null,
       allowanceEligible: v.allowanceEligible ?? null,
       eventDate: v.eventDate ?? null,
+      // 60c7dca0 — who filed it, when that is not the employee: the caller's user, and the caller's own employment
+      // (in the employee's company first), both decided inside this one INSERT. Self-service leaves both NULL.
+      ...submittedBySql(ctx, v.employmentId),
     })
-    .returning({ id: leaveRequest.id });
+    .returning({ id: leaveRequest.id, submittedByUserId: leaveRequest.submittedByUserId, submittedByEmploymentId: leaveRequest.submittedByEmploymentId });
   // Resolve the step snapshot before appending the event takes the tenant audit-chain lock.
   const { steps: approvalSteps, cc: approvalCc } = await prepareApprovalSteps(
     tx, ctx.tenantId, row.id, v.employmentId, v.leaveTypeId, v.days, v.resolvedApprovalChain,
@@ -3274,6 +3347,9 @@ async function insertLeaveRequest(
       // f03e1456 — which listed reason was chosen (its id, never the text). Only present when one was, so every
       // other payload is byte-identical to before.
       ...(v.leaveReasonId ? { leaveReasonId: v.leaveReasonId } : {}),
+      // 60c7dca0 — an application filed for the employee by someone else (Request on Behalf, or any other holder of
+      // leave.apply_on_behalf). Absent on the employee's own application, so that payload is unchanged.
+      ...(row.submittedByUserId ? { submittedOnBehalf: true, submittedByEmploymentId: row.submittedByEmploymentId } : {}),
       // Allow Unpaid Leave (a7fab30b): stamp the paid/unpaid split so an auditor can see what the balance
       // covered AT SUBMISSION — the balance moves afterwards, so the figure cannot be recomputed later. Only
       // present when some days are unpaid ⇒ the ordinary payload is byte-identical to before.
@@ -3419,9 +3495,6 @@ const leaveTypeRequestColumns = {
   // Custom validation messages (custom-messages migration): the admin-authored override map, keyed by
   // rule config field. Passed through the typed error so the localizer shows it verbatim.
   customMessages: leaveType.customMessages,
-  // Leave Type Employee Visibility (7b11f1c1): the can-apply switch. false ⇒ an ordinary employee may
-  // not apply for this type (rejected below); NULL ⇒ can apply (today's behaviour). isAdmin bypasses.
-  employeeCanApply: leaveType.employeeCanApply,
   // Duplicate Leave Application Restriction (d5e51c34): the same-date double-booking policy, enforced
   // below AFTER the AM/PM slot-clash guard. null ⇒ 'allow' (no extra check).
   duplicateApplicationPolicy: leaveType.duplicateApplicationPolicy,
@@ -3430,6 +3503,8 @@ const leaveTypeRequestColumns = {
   allowNegativeBalance: leaveType.allowNegativeBalance,
   maxConsecutiveDays: leaveType.maxConsecutiveDays,
   maxConsecutiveUnit: leaveType.maxConsecutiveUnit,
+  // 0a9934e0 stage 1 — Minimum days per application (NULL ⇒ no minimum), checked once `days` is known.
+  minDaysPerApplication: leaveType.minDaysPerApplication,
   maxDaysPerLeaveYear: leaveType.maxDaysPerLeaveYear,
   maxDaysPeriod: leaveType.maxDaysPeriod,
   yearCycleOverride: leaveType.yearCycleOverride,
@@ -3730,7 +3805,7 @@ export async function requestLeave(
       throw retryWithExclusiveAccess;
     }
     if (reviewedOwnLeave && (!lt || !leaveTypeIs(lt, 'annual') || !lt.paid || lt.archivedAt !== null
-      || lt.requiresDocument || lt.balanceSourceTypeId !== null || lt.employeeCanApply === false)) {
+      || lt.requiresDocument || lt.balanceSourceTypeId !== null)) {
       throw new LeaveReviewedEffectError('unsupported');
     }
     let overrideAudit: LeaveOverrideAudit | null = null;
@@ -3796,16 +3871,9 @@ export async function requestLeave(
     // other leave type pays for it (the check returns at once unless leaveTypeIs(lt, 'marriage')).
     await assertNoPendingMarriageLeave(tx, { lt, employmentId: p.employmentId });
 
-    // Leave Type Employee Visibility (7b11f1c1) — can-apply gate. When HR has set employee_can_apply=false,
-    // an ordinary employee may not submit a request for this type ("can look but can't apply"). This is the
-    // SERVER-SIDE authority behind the apply-dropdown filter (listEligibleLeaveTypesFor), so the rule holds
-    // even if the UI is bypassed. HR admins (isAdmin) bypass it — like backdating / min-advance below — so HR
-    // can still book this leave on the employee's behalf. NULL ⇒ can apply (backward compatible). The
-    // statutory guard in updateLeaveType prevents this ever being set on a lawful-entitlement code, so this
-    // gate can never block a statutory leave. Fails fast before any write, like the eligibility gate above.
-    if (!isAdmin(ctx) && lt?.employeeCanApply === false) {
-      throw new LeaveApplyNotAllowedError(lt?.name);
-    }
+    // bcf3c0ce (owner-approved plan) — NO SEPARATE CAN-APPLY GATE. The 7b11f1c1 "Employees can apply" switch left
+    // the leave type screen: eligibility (the gate above, which binds HR as well) alone decides who may apply.
+    // leave_type.employee_can_apply is kept in the database but no longer read.
 
     // Configurable backdated-leave restriction (0133). Non-HR users are blocked when the request's start date
     // (the earliest, most-backdated day of the request) is older than the type's window; HR admins (isAdmin)
@@ -4116,6 +4184,8 @@ export async function requestLeave(
     }
 
     if (days <= 0) throw new LeaveNoDaysInRangeError();
+    // 0a9934e0 stage 1 — Minimum days per application, on the days this application charges (Emergency exempt).
+    if (lt) assertMinDaysPerApplication(lt, days);
 
     // Configurable Negative Leave Balance Validation (0ef0defd): submit-time balance guard. When the leave type
     // has allow_negative_balance=false (the default), reject an application whose days exceed the employee's
@@ -6090,6 +6160,8 @@ async function finalizeLeaveApproval(
   perDateOutcome?: PerDateOutcome,
   payrollChangedDates?: readonly string[],
   returnEventId = false,
+  /** 60c7dca0 — how the final decision was taken; absent on the per-date path (unlabelled). */
+  acting?: LeaveActing,
 ) {
   // Unpaid-leave payroll-impact: fetch the type's code + payroll-signal gate once — plus (cdf9ca48) the
   // balance source, which the gate and the debit below both need. Both approval paths (multi-step final
@@ -6255,7 +6327,7 @@ async function finalizeLeaveApproval(
   });
   await tx
     .update(leaveRequest)
-    .set({ status: 'approved', decidedByEmploymentId: deciderEmploymentId ?? null, decidedAt: sql`now()` })
+    .set({ status: 'approved', decidedByEmploymentId: deciderEmploymentId ?? null, decidedAt: sql`now()`, ...actingColumnsOfRequest(acting) })
     .where(eq(leaveRequest.id, req.id));
   await markPayrollAfterLeaveApprovalTx(tx, req.id, 'approval', { changedDates:payrollChangedDates });
   // Marriage Leave (72fca31d rule 3) — the approval that grants the leave also records the fact it is
@@ -6302,6 +6374,9 @@ async function finalizeLeaveApproval(
     payload: {
       decision: 'approved',
       deciderEmploymentId: deciderEmploymentId ?? null,
+      // 60c7dca0 — how it was decided (assigned / delegate / administrator / on_behalf) and for whom. Absent when the
+      // caller passes no acting record (the per-date path), so that payload is unchanged.
+      ...leaveActingPayload(acting),
       // Partial Leave Approval notification fix (ADR-0068 follow-up): only the mixed per-date outcome
       // (≥1 approved + ≥1 rejected) sets this. It is the single minimal signal the notification renderer
       // reads to emit the "partially approved" body. Omitted (not `mixed: false`) for every other caller so
@@ -6340,10 +6415,12 @@ async function finalizeLeaveRejection(
   deciderEmploymentId?: string,
   extra?: Record<string, unknown>,
   returnEventId = false,
+  /** 60c7dca0 — see finalizeLeaveApproval. */
+  acting?: LeaveActing,
 ) {
   await tx
     .update(leaveRequest)
-    .set({ status: 'rejected', decidedByEmploymentId: deciderEmploymentId ?? null, decidedAt: sql`now()` })
+    .set({ status: 'rejected', decidedByEmploymentId: deciderEmploymentId ?? null, decidedAt: sql`now()`, ...actingColumnsOfRequest(acting) })
     .where(eq(leaveRequest.id, req.id));
   return appendEvent(tx, {
     tenantId: ctx.tenantId,
@@ -6352,7 +6429,7 @@ async function finalizeLeaveRejection(
     eventType: 'leave-request.rejected',
     actor: actorOf(ctx),
     subjectEmploymentId: req.employmentId,
-    payload: { decision: 'rejected', deciderEmploymentId: deciderEmploymentId ?? null, ...(extra ?? {}) },
+    payload: { decision: 'rejected', deciderEmploymentId: deciderEmploymentId ?? null, ...(extra ?? {}), ...leaveActingPayload(acting) },
   }, { returnId: returnEventId });
 }
 
@@ -6394,6 +6471,10 @@ async function decideCurrentChainStep<S extends ChainStepRow>(
     taskType: LeaveDecisionTaskType;
     decision: 'approved' | 'rejected';
     writeStepDecision: (stepId: string) => Promise<void>;
+    /** 60c7dca0 — Approve on Behalf only: the caller's authority was already proved for THIS step (the
+     *  leave.approve_on_behalf key for the company and the named approver of the current step), so the per-kind gate
+     *  below, which asks whether the CALLER is an approver, is not asked again. Every other caller leaves it unset. */
+    authorizedOnBehalf?: boolean;
   },
 ): Promise<ChainStepOutcome<S> | null> {
   const current = p.steps.find((s) => s.status === 'pending');
@@ -6402,16 +6483,18 @@ async function decideCurrentChainStep<S extends ChainStepRow>(
   // manager_manager (a second hop up the reporting line) and specific_employee (the one FIXED kind);
   // each kind's resolver lives in assertCanDecideLeaveStep, and the step's OWN `approverEmploymentId`
   // — the snapshot, not the template — is what a fixed step routes on.
-  await assertCanDecideLeaveStep(
-    tx,
-    ctx,
-    p.subjectEmploymentId,
-    current.approverKind,
-    p.label,
-    current.approverEmploymentId,
-    current.approverAlternates,
-    p.taskType,
-  );
+  if (!p.authorizedOnBehalf) {
+    await assertCanDecideLeaveStep(
+      tx,
+      ctx,
+      p.subjectEmploymentId,
+      current.approverKind,
+      p.label,
+      current.approverEmploymentId,
+      current.approverAlternates,
+      p.taskType,
+    );
+  }
   await p.writeStepDecision(current.id);
   if (p.decision === 'rejected') return { outcome: 'rejected', current };
   const next = p.steps.find((s) => s.stepIndex > current.stepIndex && s.status === 'pending');
@@ -6618,7 +6701,13 @@ export async function decideLeave(
  * the caller in this SAME transaction; this is not an exported callback or generic effect executor. */
 async function decideLeaveEffectTx(tx: Tx, ctx: SessionContext,
  p: { decision: 'approved' | 'rejected'; deciderEmploymentId?: string }, rejectReason: string | null,
- req: typeof leaveRequest.$inferSelect, steps: (typeof leaveApprovalStep.$inferSelect)[], returnEventId = false) {
+ req: typeof leaveRequest.$inferSelect, steps: (typeof leaveApprovalStep.$inferSelect)[], returnEventId = false,
+ /** 60c7dca0 — Approve on Behalf: the acting record of a decision whose authority decideLeaveOnBehalf already proved.
+  *  Absent for every ordinary decision, whose authority is asked here as before and then labelled. */
+ onBehalf?: LeaveActing) {
+    // 60c7dca0 — how this decision is being taken, recorded on the step (or the request) and on the events. Read
+    // while the step is still pending (inside the writer, after its authority passed), so it labels THIS step.
+    let acting: LeaveActing | undefined = onBehalf;
     // Multi-step chain: decide the current step. r301 — the rule for WHICH step, WHO may clear it and WHAT
     // happens next lives in decideCurrentChainStep, shared with decideLeaveCancellation's copied chain, so
     // a cancellation walks its levels by this exact rule rather than a second copy of it.
@@ -6628,10 +6717,13 @@ async function decideLeaveEffectTx(tx: Tx, ctx: SessionContext,
       label: 'leave request',
       taskType: 'leave.application',
       decision: p.decision,
+      authorizedOnBehalf: onBehalf !== undefined,
       writeStepDecision: async (stepId) => {
+        acting ??= await ordinaryLeaveActingTx(tx, ctx, req.id);
         await tx
           .update(leaveApprovalStep)
-          .set({ status: p.decision, decidedByEmploymentId: p.deciderEmploymentId ?? null, decidedAt: sql`now()` })
+          .set({ status: p.decision, decidedByEmploymentId: p.deciderEmploymentId ?? null, decidedAt: sql`now()`,
+            actingMode: acting.mode, onBehalfOfEmploymentId: acting.onBehalfOfEmploymentId, decidedByUserId: acting.userId })
           .where(eq(leaveApprovalStep.id, stepId));
       },
     });
@@ -6639,7 +6731,7 @@ async function decideLeaveEffectTx(tx: Tx, ctx: SessionContext,
       const { current } = stepOutcome;
       if (stepOutcome.outcome === 'rejected') {
         // Partial Leave Approval (0131): stamp the mandatory reject reason onto the rejected event payload.
-        const eventId = await finalizeLeaveRejection(tx, ctx, req, p.deciderEmploymentId, { step: current.stepIndex, kind: current.approverKind, rejectReason }, returnEventId);
+        const eventId = await finalizeLeaveRejection(tx, ctx, req, p.deciderEmploymentId, { step: current.stepIndex, kind: current.approverKind, rejectReason }, returnEventId, acting);
         return { status: 'rejected' as const, ...(returnEventId ? { eventId, stepId: current.id, stepIndex: current.stepIndex } : {}) };
       }
       if (stepOutcome.outcome === 'advanced') {
@@ -6651,20 +6743,125 @@ async function decideLeaveEffectTx(tx: Tx, ctx: SessionContext,
           eventType: 'leave-request.step.approved',
           actor: actorOf(ctx),
           subjectEmploymentId: req.employmentId,
-          payload: { step: current.stepIndex, kind: current.approverKind, nextKind: next.approverKind },
+          payload: { step: current.stepIndex, kind: current.approverKind, nextKind: next.approverKind, ...leaveActingPayload(acting) },
         }, { returnId: returnEventId });
         return { status: 'pending' as const, advancedTo: next.approverKind, ...(returnEventId ? { eventId, stepId: current.id, stepIndex: current.stepIndex } : {}) };
       }
-      const eventId = await finalizeLeaveApproval(tx, ctx, req, p.deciderEmploymentId, undefined, false, undefined, undefined, returnEventId);
+      const eventId = await finalizeLeaveApproval(tx, ctx, req, p.deciderEmploymentId, undefined, false, undefined, undefined, returnEventId, acting);
       return { status: 'approved' as const, ...(returnEventId ? { eventId, stepId: current.id, stepIndex: current.stepIndex } : {}) };
     }
 
     // Single-step (no chain) — original behavior.
-    await assertCanDecide(tx, ctx, req.employmentId, 'leave request', scopeOf('leave.application'));
+    if (!onBehalf) {
+      await assertCanDecide(tx, ctx, req.employmentId, 'leave request', scopeOf('leave.application'));
+      acting = await ordinaryLeaveActingTx(tx, ctx, req.id);
+    }
     const eventId = p.decision === 'approved'
-      ? await finalizeLeaveApproval(tx, ctx, req, p.deciderEmploymentId, undefined, false, undefined, undefined, returnEventId)
-      : await finalizeLeaveRejection(tx, ctx, req, p.deciderEmploymentId, { rejectReason }, returnEventId);
+      ? await finalizeLeaveApproval(tx, ctx, req, p.deciderEmploymentId, undefined, false, undefined, undefined, returnEventId, acting)
+      : await finalizeLeaveRejection(tx, ctx, req, p.deciderEmploymentId, { rejectReason }, returnEventId, acting);
     return { status: p.decision, ...(returnEventId ? { eventId, stepId: null, stepIndex: null } : {}) };
+}
+
+/** 60c7dca0 — the request's own acting columns: written with the final decision (the step rows hold each level's). */
+function actingColumnsOfRequest(acting: LeaveActing | undefined) {
+  return acting ? { decidedActingMode: acting.mode, decidedOnBehalfOfEmploymentId: acting.onBehalfOfEmploymentId, decidedByUserId: acting.userId } : {};
+}
+
+/**
+ * Board 60c7dca0 — APPROVE ON BEHALF. An HR holder of `leave.approve_on_behalf` decides the CURRENT step of a pending
+ * application for its unavailable named approver, through the one decision path above (decideLeaveEffectTx →
+ * decideCurrentChainStep → finalize). Human decisions still govern: this records a person's decision, named as such.
+ *
+ * Refused, writing nothing (typed, so each screen can say why):
+ *   - noteRequired: no acting note; MissingRejectReasonError: a rejection without a reason (both before any read);
+ *   - notFound: the application is invisible, does not exist, or is in a company where the caller lacks the key
+ *     (one answer, so a company the caller may not act for is not revealed);
+ *   - notPending: it is no longer pending; LeaveStaleStepError: its current step is not the one the caller saw;
+ *   - self: the caller is the employee (Super Admin included);
+ *   - submitter: the caller filed it on the employee's behalf (one person may not both file and approve it);
+ *   - notApprover: the named employment is not an approver of the current step;
+ *   - isApprover: the caller is that approver (decide it from Approvals as yourself).
+ * The step (or the request, without steps) records acting_mode 'on_behalf', the approver it was decided for and the
+ * acting user; the decision events carry the same and the note; the approver gets an information-only notice.
+ */
+export async function decideLeaveOnBehalf(
+  ctx: SessionContext,
+  p: {
+    leaveRequestId: string;
+    onBehalfOfEmploymentId: string;
+    decision: 'approved' | 'rejected';
+    rejectReason?: string;
+    note: string;
+    /** The pending step the caller saw (null: no step rows). Required: an on-behalf decision is always for a step. */
+    expectedStepIndex: number | null;
+  },
+) {
+  p = structuredClone(p);
+  ctx = captureLeaveDecisionContext(ctx);
+  if (!ctx.userId) throw new LeaveOnBehalfError('notAllowed');
+  const note = typeof p.note === 'string' ? p.note.trim() : '';
+  if (!note) throw new LeaveOnBehalfError('noteRequired');
+  if (note.length > LEAVE_ON_BEHALF_NOTE_MAX) throw new LeaveOnBehalfError('invalid');
+  const rejectReason = p.rejectReason?.trim() || null;
+  if (p.decision === 'rejected' && !rejectReason) throw new MissingRejectReasonError();
+  if (p.decision !== 'approved' && p.decision !== 'rejected') throw new LeaveOnBehalfError('invalid');
+  return withTenant(ctx, async (tx) => {
+    // No key anywhere: refused as such, before anything about the application is read. Key held but not for this
+    // employee's company: below, the same answer as no application.
+    const companies = await leaveOnBehalfCompaniesTx(tx, ctx, 'approve');
+    if (!companies.length) throw new LeaveOnBehalfError('notAllowed');
+    try {
+      await lockLeaveRequestDependenciesTx(tx, ctx, p.leaveRequestId);
+    } catch (e) {
+      if (e instanceof Error && e.message === 'leave request not found (or not visible)') throw new LeaveOnBehalfError('notFound');
+      throw e;
+    }
+    const [req] = await tx.select().from(leaveRequest).where(eq(leaveRequest.id, p.leaveRequestId)).limit(1).for('update');
+    if (!req) throw new LeaveOnBehalfError('notFound');
+    const [subject] = await tx.select({ personId: employment.personId, companyId: employment.companyId })
+      .from(employment).where(eq(employment.id, req.employmentId)).limit(1);
+    if (!subject || !companies.some((c) => c.id === subject.companyId)) throw new LeaveOnBehalfError('notFound');
+    if (req.status !== 'pending') throw new LeaveOnBehalfError('notPending');
+    if (ctx.personId != null && subject.personId === ctx.personId) throw new LeaveOnBehalfError('self');
+    if (req.submittedByUserId != null && req.submittedByUserId === ctx.userId) throw new LeaveOnBehalfError('submitter');
+    const steps = await tx.select().from(leaveApprovalStep)
+      .where(eq(leaveApprovalStep.leaveRequestId, req.id)).orderBy(asc(leaveApprovalStep.stepIndex));
+    assertExpectedLeaveStep(req.status, steps, p.expectedStepIndex);
+    const approvers = await currentLeaveApproversTx(tx, req.id);
+    const named = approvers.find((a) => a.approverEmploymentId === p.onBehalfOfEmploymentId);
+    if (!named) throw new LeaveOnBehalfError('notApprover');
+    if (ctx.personId != null && named.personId === ctx.personId) throw new LeaveOnBehalfError('isApprover');
+    // "Approved by" names the acting person: their own employment, the one in the employee's company first.
+    const [me] = ctx.personId
+      ? await tx.select({ id: employment.id }).from(employment).where(eq(employment.personId, ctx.personId))
+        .orderBy(sql`(${employment.companyId}=${subject.companyId}::uuid) desc`, sql`(${employment.terminatedOn} is null) desc`, desc(employment.hiredOn), asc(employment.id)).limit(1)
+      : [];
+    const acting: LeaveActing = { mode: 'on_behalf', onBehalfOfEmploymentId: named.approverEmploymentId, userId: ctx.userId ?? null, note };
+    const result = await decideLeaveEffectTx(tx, ctx, { decision: p.decision, ...(me ? { deciderEmploymentId: me.id } : {}) }, rejectReason, req, steps, false, acting);
+    // Information only: the approver it was decided for learns that it was, by whom and why. The employee's own
+    // notices (approved / rejected) are the ordinary ones, unchanged.
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId,
+      aggregateType: 'leave-request',
+      aggregateId: req.id,
+      eventType: 'leave-request.on-behalf-decided',
+      actor: actorOf(ctx),
+      subjectEmploymentId: named.approverEmploymentId,
+      payload: {
+        decision: p.decision,
+        employmentId: req.employmentId,
+        step: named.stepIndex,
+        actingMode: 'on_behalf',
+        onBehalfOfEmploymentId: named.approverEmploymentId,
+        deciderEmploymentId: me?.id ?? null,
+        actingNote: note,
+        leaveTypeId: req.leaveTypeId,
+        startDate: req.startDate,
+        endDate: req.endDate,
+      },
+    });
+    return result;
+  });
 }
 
 /** UNMOUNTED reviewed assigned-work source. IDs nominate only; canonical authority is checked
@@ -8536,6 +8733,8 @@ async function editLeaveRequestInTransaction(
         // 7daac043: the unit the notice requirement is read in. An edit re-runs the SAME gate as submission,
         // so it must read the same column or an edit could rescue an application the submission refused.
         minAdvanceDayType: leaveType.minAdvanceDayType,
+        // 0a9934e0 stage 1 — the minimum an edit is held to, the same as submission.
+        minDaysPerApplication: leaveType.minDaysPerApplication,
         customMessages: leaveType.customMessages,
         // Duplicate Leave Application Restriction (d5e51c34): same-date double-booking policy — enforced below
         // after the AM/PM slot-clash guard, EXCLUDING this very request. null ⇒ 'allow'.
@@ -8725,6 +8924,8 @@ async function editLeaveRequestInTransaction(
     }
 
     if (days <= 0) throw new LeaveNoDaysInRangeError();
+    // 0a9934e0 stage 1 — the same minimum on an edit, measured on the edited days (Emergency exempt).
+    assertMinDaysPerApplication(lt, days);
 
     // Configurable Negative Leave Balance Validation (0ef0defd): submit/edit-time balance guard, mirroring the
     // requestLeave check. availableLeaveBalance EXCLUDES this very request (req.id) from its own pending

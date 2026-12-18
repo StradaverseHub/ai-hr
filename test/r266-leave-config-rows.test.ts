@@ -173,13 +173,15 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // bottom. "Last" was never this row's property — "immediately after Company rules" was — so the
     // spelling follows the property rather than the index, and both neighbours are pinned.
     // 73772a36 — UPDATED, NOT LOOSENED: Leave Management is appended below Special Setting.
+    // 67ecc50f — UPDATED, NOT LOOSENED: Leave Data Import (now the last Settings card) is appended below it.
     // f03e1456 — UPDATED, NOT LOOSENED: Leave Reasons sits between Special Setting and Leave Management.
-    expect(CHILDREN.map((c) => c.labelKey).slice(-5)).toEqual([
+    expect(CHILDREN.map((c) => c.labelKey).slice(-6)).toEqual([
       'leaveCompanyRules',
       'employeeLeaveInquiry',
       'leaveSpecialSetting',
       'leaveReasons',
       'leaveManagement',
+      'leaveDataImport',
     ]);
     // Its route is registered, unmoved, and on its OWN column — not on leaveConfig.
     expect(REGISTERED_ROUTES.has('/leave/employee-balances')).toBe(true);
@@ -216,8 +218,7 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
       '/admin/leave-config/balance-health',
       '/admin/leave-config/adjustments',
       '/admin/leave-config/import',
-      // r378 canonical importer; guarded aliases are verified separately below.
-      '/admin/leave-config/data-import',
+      // r378's canonical importer stood here; 67ecc50f moved its row to the end (a Leave > Settings card).
       '/admin/leave-config/leave-credit',
       '/admin/leave-config/leave-credit/rules',
       '/admin/leave-config/generate',
@@ -232,6 +233,8 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
       '/admin/leave-config/reasons',
       // 73772a36 — Leave Management, after Special Setting as its Settings card is.
       '/admin/leave-config/leave-management',
+      // 67ecc50f — r378's canonical importer, LAST as its Settings card is; guarded aliases are verified below.
+      '/admin/leave-config/data-import',
     ]);
   });
 

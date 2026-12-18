@@ -1,33 +1,25 @@
-// Leave grouping visibility (feedback b653ac1b).
+// Leave grouping visibility (feedback b653ac1b; reduced to the built-in default by bcf3c0ce).
 //
-// Single source of truth for HOW leave types are arranged on the employee self-service Leave tab. Each type
-// resolves to one of three placements:
+// Single source of truth for HOW leave types are arranged on the employee self-service Leave tab. Each leave
+// TYPE resolves to one of two placements:
 //   'primary'   — a card that stands out at the top of the Leave tab
 //   'secondary' — tucked into a labelled group lower down (Family & Personal / Education / Other)
-//   'hidden'    — not shown to the employee at all
 //
-// The resolution is a thin HR-editable layer over a code-keyed DEFAULT map:
-//   - HR's explicit choice (leave_type.ess_placement 'primary'|'secondary', OR visible_to_employee=false for
-//     Hidden) always wins.
-//   - When HR has made no choice (ess_placement NULL and visible_to_employee not false) the code-keyed
-//     default applies, so the screen looks right on day one and HR only adjusts the exceptions.
-//
-// HIDDEN REUSES THE SINGLE VISIBILITY SWITCH. There is exactly ONE hidden mechanism in the system: the
-// leave_type.visible_to_employee flag added by 7b11f1c1. "Hidden placement" == that flag being false. We do
-// NOT store 'hidden' in ess_placement and there is no second hidden column — resolvePlacement reads the flag
-// first. This keeps HR from ever facing two competing controls for the same concept.
-//
-// 464b58e6 finished that job on the SCREEN. One mechanism was still being offered through two controls: the
-// Employee Visibility sub-form carried a "Visible to employee" checkbox writing this very flag, directly
-// above the placement select whose "Hidden" option writes it too. The checkbox is gone and the placement
-// control is the single writer; app/admin/actions.ts no longer forwards visibleToEmployee from that form.
-// Nothing here changed, and nothing here should: hidden is still this flag, resolved in this function.
+// bcf3c0ce (owner-approved plan) — THE PLACEMENT IS THE BUILT-IN DEFAULT FOR EVERY COMPANY, WITH NO HR CHOICE.
+// The Employee Tab Placement and Employee Visibility settings left the leave type screen. Who sees a leave type
+// is decided by ELIGIBILITY ALONE (core/read.ts), so nothing here hides a type any more:
+//   - leave_type.ess_placement and leave_type.visible_to_employee are KEPT in the database (so the change can
+//     be reversed) but are NO LONGER READ by this resolver;
+//   - the old default-hidden codes (Unrecorded, Unpaid Medical, Prolonged Illness, Suspension) now fall into
+//     their Secondary group like any other non-primary type.
+// 'hidden' stays in ESS_PLACEMENTS because a SHARED LEAVE GROUP still stores it (its placement is unchanged and
+// is still set on the Shared Leave Groups screen).
 //
 // GUARDRAIL: nothing here is ever consulted for entitlement / eligibility / accrual / workflow / payroll. It
-// only decides how leave types are arranged and shown on screen (the reporter's stated scope). The planned
-// cards-and-groups /me renderer (6d78f373) consumes the resolved placement; b653ac1b owns the config layer.
+// only decides how leave types are arranged on screen.
 
-/** The three visible placements a leave type can resolve to on the employee Leave tab. */
+/** The placements the employee Leave tab knows. A leave TYPE resolves to 'primary' or 'secondary' only
+ *  (bcf3c0ce); 'hidden' remains for shared leave groups, whose own placement column still stores it. */
 export const ESS_PLACEMENTS = ['primary', 'secondary', 'hidden'] as const;
 export type EssPlacement = (typeof ESS_PLACEMENTS)[number];
 
@@ -54,9 +46,8 @@ export const PRIMARY_CODES = ['ANNUAL', 'SICK', 'HOSPITALIZATION', 'EMERGENCY', 
  * rest of replacement leave was moved onto it in r194 (`leaveTypeIs`, `isReplacementLeaveType`); the
  * placement rule was the last code-only reader left.
  *
- * ROLE WINS OVER THE CODE MAP, and nothing else: it is a DEFAULT, so HR's explicit `ess_placement` still
- * overrides it and `visible_to_employee=false` still hides. An UNCLASSIFIED row (role null/empty) falls
- * back to the code map, so a tenant nobody has classified behaves exactly as before.
+ * ROLE WINS OVER THE CODE MAP. An UNCLASSIFIED row (role null/empty) falls back to the code map, so a
+ * tenant nobody has classified behaves exactly as before.
  *
  * Only the two roles whose types are the reporter's subject are listed. The other roles (annual / sick /
  * hospitalization / maternity / paternity) are deliberately NOT here — promoting them by role would move
@@ -69,13 +60,6 @@ export const PRIMARY_CODES = ['ANNUAL', 'SICK', 'HOSPITALIZATION', 'EMERGENCY', 
  */
 export const PRIMARY_ROLES = ['replacement', 'emergency'] as const;
 export type PrimaryRole = (typeof PRIMARY_ROLES)[number];
-
-/** Codes (exact) that default to Hidden — sensitive or rarely-used types the employee should not normally
- *  see on their dashboard. Prefix families (PROLONGED_ILLNESS_*, SUSPENSION_*) are matched separately. */
-export const DEFAULT_HIDDEN_CODES = ['UNRECORDED', 'UNPAID_MEDICAL'] as const;
-
-/** Code prefixes whose whole family defaults to Hidden. */
-export const DEFAULT_HIDDEN_PREFIXES = ['PROLONGED_ILLNESS_', 'SUSPENSION_'] as const;
 
 /** Secondary-group membership by code (used only when a type resolves to 'secondary'). Anything not listed
  *  falls into 'other'. This is a code-keyed default the renderer reads; it does not gate anything. */
@@ -96,20 +80,11 @@ const SECONDARY_GROUP_BY_CODE: Record<string, SecondaryGroup> = {
   TRAINING: 'education',
 };
 
-/** True when this code defaults to Hidden (sensitive / rarely-used), by exact code or by prefix family. */
-export function isDefaultHiddenCode(code: string | null | undefined): boolean {
-  if (!code) return false;
-  const c = code.toUpperCase();
-  if ((DEFAULT_HIDDEN_CODES as readonly string[]).includes(c)) return true;
-  return DEFAULT_HIDDEN_PREFIXES.some((p) => c.startsWith(p));
-}
-
-/** The code-keyed DEFAULT placement for a type HR has not configured. PRIMARY_CODES ⇒ 'primary';
- *  default-hidden set ⇒ 'hidden'; everything else ⇒ 'secondary'. A null/blank code ⇒ 'secondary' (a custom
- *  type with no recognised code sits in a group rather than standing out or disappearing). */
-export function defaultPlacementForCode(code: string | null | undefined): EssPlacement {
+/** The code-keyed DEFAULT placement. PRIMARY_CODES ⇒ 'primary'; everything else ⇒ 'secondary'. A null/blank
+ *  code ⇒ 'secondary' (a custom type with no recognised code sits in a group rather than standing out).
+ *  bcf3c0ce: no code defaults to hidden any more. */
+export function defaultPlacementForCode(code: string | null | undefined): StorablePlacement {
   const c = (code ?? '').toUpperCase();
-  if (isDefaultHiddenCode(c)) return 'hidden';
   if ((PRIMARY_CODES as readonly string[]).includes(c)) return 'primary';
   return 'secondary';
 }
@@ -122,50 +97,22 @@ export function defaultPlacementForCode(code: string | null | undefined): EssPla
  * given an answer here. Case/whitespace-tolerant because `role` is written by seeds, migrations and the
  * admin screen alike.
  */
-export function defaultPlacementForRole(role: string | null | undefined): EssPlacement | null {
+export function defaultPlacementForRole(role: string | null | undefined): StorablePlacement | null {
   const r = (role ?? '').trim().toLowerCase();
   if (r === '') return null;
   return (PRIMARY_ROLES as readonly string[]).includes(r) ? 'primary' : null;
 }
 
-/** The DEFAULT placement for a type HR has not configured — role first, the code map as the fallback.
- *  This is the single place the two default maps are combined; `resolvePlacement` is its only caller. */
-export function defaultPlacementFor(
-  code: string | null | undefined,
-  role?: string | null,
-): EssPlacement {
-  return defaultPlacementForRole(role) ?? defaultPlacementForCode(code);
-}
-
 /**
- * Resolve the effective placement of a leave type on the employee Leave tab.
+ * Resolve the placement of a leave type on the employee Leave tab: the role map first (5ff7daff), then the
+ * code map. bcf3c0ce removed HR's per-type override and the hidden state, so this is the whole rule — the
+ * stored ess_placement / visible_to_employee columns are deliberately not parameters.
  *
- * Precedence (single source of truth for hidden is the visible_to_employee flag):
- *   1. visibleToEmployee === false ⇒ 'hidden' (HR hid it via the shared switch; 7b11f1c1 also drops the row
- *      from leaveBalances, but we still resolve 'hidden' for any consumer that receives the flag directly).
- *   2. an explicit stored ess_placement ('primary' | 'secondary') ⇒ that value (HR's grouping choice wins).
- *   3. otherwise ⇒ the DEFAULT: the role map first (5ff7daff), then the code map.
- *
- * `role` is LAST and OPTIONAL so every existing three-argument call site keeps compiling and keeps its
- * exact answer — a caller that does not know the role gets the code-keyed default it always got.
- *
- * @param code               the leave type's immutable code (e.g. 'ANNUAL')
- * @param essPlacement       leave_type.ess_placement ('primary' | 'secondary' | null); 'hidden' is never
- *                           stored but is tolerated defensively (treated as hidden).
- * @param visibleToEmployee  leave_type.visible_to_employee (null ⇒ visible; false ⇒ hidden)
- * @param role               leave_type.role (null/unknown ⇒ the code map decides, as before)
+ * @param code  the leave type's immutable code (e.g. 'ANNUAL')
+ * @param role  leave_type.role (null/unknown ⇒ the code map decides)
  */
-export function resolvePlacement(
-  code: string | null | undefined,
-  essPlacement: string | null | undefined,
-  visibleToEmployee: boolean | null | undefined,
-  role?: string | null,
-): EssPlacement {
-  if (visibleToEmployee === false) return 'hidden';
-  if (essPlacement === 'primary' || essPlacement === 'secondary') return essPlacement;
-  // Defensive: a legacy/foreign 'hidden' string is honoured as hidden even though we never store it.
-  if (essPlacement === 'hidden') return 'hidden';
-  return defaultPlacementFor(code, role);
+export function resolvePlacement(code: string | null | undefined, role?: string | null): StorablePlacement {
+  return defaultPlacementForRole(role) ?? defaultPlacementForCode(code);
 }
 
 /** The labelled Secondary group a type belongs to (only meaningful when its placement is 'secondary'). */

@@ -11,7 +11,7 @@ type Action = (fd: FormData) => void | Promise<void>;
 
 export type LeaveReasonsManagerRow = { id: string; name: string; active: boolean };
 
-/** 10160's leave_reason_name_check, repeated for the input's maxLength (the service checks it again). */
+/** 10190's leave_reason_name_check, repeated for the input's maxLength (the service checks it again). */
 const NAME_MAX = 100;
 
 /**

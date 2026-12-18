@@ -1,5 +1,5 @@
 /**
- * LEAVE REASONS (board f03e1456, migration 10160) — the tenant's ONE flat list of reasons an employee picks from on the
+ * LEAVE REASONS (board f03e1456, migration 10190) — the tenant's ONE flat list of reasons an employee picks from on the
  * leave application form, managed on Leave Settings > Leave Reasons.
  *
  * FLAT, ON PURPOSE. No category, group, section or per-leave-type list: the reporter asked for one list that is simple
@@ -14,7 +14,7 @@
  *
  * WHO. Everyone in the tenant reads the list (the form offers its active reasons). Only an administrator writes it:
  * the page and its actions are behind requireAdmin on the leaveConfig screen key, each write below checks isAdmin
- * again, and the table's row security refuses a non-administrator's insert or update (10160).
+ * again, and the table's row security refuses a non-administrator's insert or update (10190).
  *
  * THE APPLICATION SIDE. resolveLeaveReasonForApplicationTx is the one place a submitted reason is decided. A listed
  * reason must exist in the caller's tenant and be active at submit; its name is read on the server, never taken from
@@ -30,7 +30,7 @@ import { appendEvent, actorOf } from '../db/events';
 import { leaveReason } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 
-/** The longest reason name, in characters (10160's leave_reason_name_check). */
+/** The longest reason name, in characters (10190's leave_reason_name_check). */
 export const LEAVE_REASON_NAME_MAX = 100;
 
 export type LeaveReasonRow = { id: string; name: string; active: boolean };

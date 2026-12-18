@@ -275,8 +275,18 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13500,version:'7',when:1795495010100,tag:'10100_individual_import_stop_timing',breakpoints:true},
  // 17 Dec 2026 (board 8a648e1b, 10120) — Preview Recalculation Log read, employee search history part (two read-only definers) and a partial bulk_job index.
  {idx:13520,version:'7',when:1795495010120,tag:'10120_payroll_tax_basis_job_log',breakpoints:true},
- // 18 Dec 2026 (board f03e1456, 10160) — the new leave_reason table and leave_request.leave_reason_id (tenant-keyed composite; no company key).
- {idx:13560,version:'7',when:1795495010160,tag:'10160_leave_reason',breakpoints:true},
+ // 17 Dec 2026 (board 773bab8f, 10130) — Support Tickets stage 1: six new tables, grants, read rules and four owner functions.
+ {idx:13530,version:'7',when:1795495010130,tag:'10130_support_tickets',breakpoints:true},
+ // 18 Dec 2026 (board 60c7dca0, 10140) — leave on-behalf submitter and acting-mode columns (nullable), app.approval_history_page redefined, one read definer.
+ {idx:13540,version:'7',when:1795495010140,tag:'10140_leave_on_behalf',breakpoints:true},
+ // 18 Dec 2026 (board 132ddc4b, 10150) — "Answer support tickets": one capability, grants to System and HR administrator groups, two desk definers and the desk read rules.
+ {idx:13550,version:'7',when:1795495010150,tag:'10150_support_ticket_answer_access',breakpoints:true},
+ // 18 Dec 2026 (board f092b402, 10160) — Support ticket emails (opt-in): one email category and three restated functions; no rows.
+ {idx:13560,version:'7',when:1795495010160,tag:'10160_support_ticket_email',breakpoints:true},
+ // 18 Dec 2026 (board 0a9934e0 stage 1, 10170) — leave_type.min_days_per_application (nullable, CHECK; no backfill).
+ {idx:13570,version:'7',when:1795495010170,tag:'10170_leave_type_min_days_per_application',breakpoints:true},
+ // 18 Dec 2026 (board f03e1456, 10190) — the new leave_reason table and leave_request.leave_reason_id (tenant-keyed composite; no company key).
+ {idx:13590,version:'7',when:1795495010190,tag:'10190_leave_reason',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -397,6 +407,11 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
    'packs/catalog.ts':[
     "  // Board 0364a272: what each organisation level and its head are called on screen (lib/organisation-names.ts); words only.\n  { key: 'organisation.names', moduleCode: 'org', scope: 'tenant', valueType: 'json', defaultValue: { version: 1, revision: '00000000-0000-0000-0000-000000000000', names: {} }, defaultOnInstall: null, customerVisible: true, description: 'Display names of the organisation levels and their role titles, per language. Labels only; codes, access and routes are unchanged.', sortOrder: 330 },\n",
     "  'organisation.names': null, // Board 0364a272: never a deployment flag; an absent row reads the default names.\n",
+    // Board 773bab8f (owner decision, 17 December 2026: approved, not billable, module switch only): the Support Tickets module is
+    // an approved additive leaf. Only its MODULE_CATALOG row with its comment line and its reserved, unset LEGACY_MODULE_ENV_GATES
+    // row are approved; the frozen runtime seeds without the module, and a missing tenant_module row is disabled.
+    "  // Board 773bab8f: each customer's own HR administrators answer their users' support tickets; switched on per customer, not billed.\n  { code: 'support_tickets', name: 'Support Tickets', category: 'platform', description: 'Users raise support tickets with attachments; the customer\\'s own HR administrators answer, assign, resolve and close them under one Ticket ID.', dependsOn: ['employees'], billable: false, isCore: false, parentModule: null, packBacked: true, sortOrder: 270 },\n",
+    "  support_tickets: 'SUPPORT_TICKETS_ENABLED', // Board 773bab8f: reserved and never set; a missing tenant_module row is disabled.\n",
    ],
   };
   // Board 0cb383b6 (owner decision, 17 December 2026, "Approve exceptions"): ONE approved line REPLACEMENT in the catalogue
@@ -728,6 +743,8 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     'public.reward_branch_rating':()=>['id','created_at','updated_at','note'],
     'public.reward_yer_branch':()=>['branch_rating_id','updated_at'],
     'public.reward_branch_legacy':()=>['recorded_at'],
+    // 10150 (132ddc4b) grants "Answer support tickets" to each administrator group with a fresh grant id at the time it ran.
+    'public.access_group_grant':row=>row.capability_id==='support.ticket.answer'?['id','created_at']:[],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];

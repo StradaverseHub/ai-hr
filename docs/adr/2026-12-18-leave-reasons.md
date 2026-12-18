@@ -1,7 +1,7 @@
 # Leave reasons: one HR-kept list, recorded as wording plus id (board f03e1456)
 
 Date: 18 December 2026. Status: built on branch `claude/leave-reasons-f03e1456` for review. Migration:
-`10160_leave_reason` (journal index 13560). Not installed. The approved plan on board item f03e1456 (revision 1) is the
+`10190_leave_reason` (journal index 13590). Not installed. The approved plan on board item f03e1456 (revision 1) is the
 requirement. This record grants no deployment authority.
 
 ## Context
@@ -23,7 +23,7 @@ mobile app's picker is a separate mobile release.
 
 2. **Who writes it.** Row security: every user of the tenant reads (the application form offers the list); only an
    administrator (`app.is_admin()`) inserts or updates. Each function is wrapped in a sub-select so it runs once per
-   statement (timed in `test/leave-reasons-10160-scale.test.ts`). The screen and its three actions use
+   statement (timed in `test/leave-reasons-10190-scale.test.ts`). The screen and its three actions use
    `requireAdmin`, as the other Leave Settings screens do (`lib/permissions.ts` lists the route under `leaveConfig`).
    Every create, rename and (de)activation writes a `leave-reason.*` domain event; an unchanged rename or a repeat
    (de)activation writes nothing.

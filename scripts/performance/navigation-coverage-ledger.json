@@ -202,6 +202,33 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
+      "id": "shell.myTickets",
+      "sourceOwner": "packs/support-tickets/index.ts",
+      "sourceKey": "shell-slot:myTickets",
+      "declaredHref": "/support/tickets",
+      "status": "uncovered",
+      "owner": "packs/support-tickets/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.submitTicket",
+      "sourceOwner": "packs/support-tickets/index.ts",
+      "sourceKey": "shell-slot:submitTicket",
+      "declaredHref": "/support/tickets/new",
+      "status": "uncovered",
+      "owner": "packs/support-tickets/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.supportDesk",
+      "sourceOwner": "packs/support-tickets/index.ts",
+      "sourceKey": "shell-slot:supportDesk",
+      "declaredHref": "/support/desk",
+      "status": "uncovered",
+      "owner": "packs/support-tickets/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
       "id": "shell.retiredAudience.lifecycle",
       "sourceOwner": "packs/lifecycle/index.ts",
       "sourceKey": "retired-slot:audience/sectionHome/lifecycle",
@@ -616,15 +643,6 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.leaveDataImport",
-      "sourceOwner": "packs/leave/index.ts",
-      "sourceKey": "shell-slot:leaveDataImport",
-      "declaredHref": "/admin/leave-config/data-import",
-      "status": "uncovered",
-      "owner": "packs/leave/index.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
       "id": "shell.leaveCredit",
       "sourceOwner": "packs/leave/index.ts",
       "sourceKey": "shell-slot:leaveCredit",
@@ -638,6 +656,24 @@
       "sourceOwner": "packs/leave/index.ts",
       "sourceKey": "shell-slot:employeeLeaveInquiry",
       "declaredHref": "/leave/employee-balances",
+      "status": "uncovered",
+      "owner": "packs/leave/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.leaveRequestOnBehalf",
+      "sourceOwner": "packs/leave/index.ts",
+      "sourceKey": "shell-slot:leaveRequestOnBehalf",
+      "declaredHref": "/leave/on-behalf/request",
+      "status": "uncovered",
+      "owner": "packs/leave/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.leaveApproveOnBehalf",
+      "sourceOwner": "packs/leave/index.ts",
+      "sourceKey": "shell-slot:leaveApproveOnBehalf",
+      "declaredHref": "/leave/on-behalf/approve",
       "status": "uncovered",
       "owner": "packs/leave/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."

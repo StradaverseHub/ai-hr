@@ -77,17 +77,12 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     minAdvanceDays: null,
     minAdvanceDayType: null,
     customMessages: null,
-    essViewConfig: null,
-    formulaExplanations: null,
     dayTypeInclusion: null,
     color: 'blue',
     icon: 'graduationcap',
     leaveUnit: 'day',
     yearCycleOverride: null,
     probationEligibility: null,
-    visibleToEmployee: null,
-    employeeCanApply: null,
-    essPlacement: null,
     role: null,
     counting: 'working_days',
     perDateApproval: false,
@@ -123,7 +118,6 @@ function mount(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab =
         sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         orgAssignmentOptions={{}}
         balanceSourceOptions={[]}
-        formulaTemplate={null}
         openTab="identity"
         updateTypeAction={noop}
         archiveTypeAction={noop}
@@ -218,6 +212,8 @@ describe('73cbffa1 · one Save / Discard, dirty-gated (in the tab\'s save bar si
     await waitFor(() => expect(saveBtn('en').disabled).toBe(false));
 
     await user.click(discardBtn('en'));
+    // 5bd47b9c — Discard asks "Discard your changes to this step?" first.
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: m.discardChanges }));
     // Discard draws the tab again from what is stored.
     form = identityForm(view.container);
     expect((within(form).getByRole('checkbox', { name: m.paidLabel }) as HTMLInputElement).checked).toBe(true);

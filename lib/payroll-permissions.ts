@@ -81,6 +81,12 @@ export const PAYROLL_PERMISSION_KEYS = [
   // the (still correct, currently uncalled) read that answers it. That is a deliberate ticket with its own
   // UI, not a line to add here.
   'leave.apply_on_behalf',
+  // 60c7dca0 — Leave › HR › Approve on Behalf: decide the CURRENT step of a pending leave application for its
+  // assigned approver (who stays on the record), through the one leave decision path. Enforced in core/leave.ts
+  // decideLeave together with the subject's company, the named approver being an approver of that step, no
+  // self-decision, never for yourself, and never on an application you submitted on behalf. Separate from
+  // leave.apply_on_behalf so each can be granted on its own.
+  'leave.approve_on_behalf',
   // r292 / readiness 3.2 — RECORD THAT A STATUTORY RETURN HAS BEEN FILED WITH THE AGENCY, and reverse a
   // mark made in error. ONE key covers both directions on purpose: an operator who can enter a state but
   // not leave it is a trap, and the two powers are not separable in kind (both write the system's claim
@@ -149,6 +155,8 @@ export const PAYROLL_PERMISSION_DEFAULTS: Record<PayrollPermissionKey, readonly 
   // after reading the two shipped limits recorded against the key above, which bite ONLY once a non-admin
   // role holds it.
   'leave.apply_on_behalf': ['hr_admin', 'super_admin'],
+  // 60c7dca0 — the plan's proposed default: HR Admin and Super Admin only (managers are not included).
+  'leave.approve_on_behalf': ['hr_admin', 'super_admin'],
   // r292 — the same narrow default every other key here starts from: nothing widens on the day it ships.
   // A customer whose returns are lodged by an outsourced bureau grants the key to `payroll_partner` for
   // that company (after reading the shipped limit recorded against the key above).

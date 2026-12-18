@@ -1,20 +1,149 @@
-# Leave Settings > Leave Reasons (board f03e1456), 18 December 2026
+# Leave Settings > Leave Reasons (board f03e1456, renumbered from 10160), 19 December 2026
 
-Reserve `10160_leave_reason`, journal index `13560`, timestamp `1795495010160`, SQL SHA-256
-`013616b1fa538c5ae1a2c6a86c50ac0658e40542579a58e2a9887cf620ba864f`. Built on main `d5a2b04351`, whose journal ends at
-`10120_payroll_tax_basis_job_log` (index `13520`). First built as `10130`; renumbered before it was pushed or applied
-anywhere, because a scan of every remote branch on 18 December 2026 found `10130` (support tickets, renumbered from
-`10110`), `10140` (leave on behalf) and `10150` (support ticket answer access) already held by other builds, none on
-main. They are lower and must reach an installation before this one: a lower number arriving after a higher one is
-applied would be silently skipped. Admission must recheck both installations' watermarks,
-ordered applied hashes and every competing reservation. Applies as the restricted owner.
+Reserve `10190_leave_reason`, journal index `13590`, timestamp `1795495010190`, SQL SHA-256
+`013616b1fa538c5ae1a2c6a86c50ac0658e40542579a58e2a9887cf620ba864f` (bytes unchanged from the 10160 reservation; the
+header comment still says "Number 10160 (journal index 13560, when 1795495010160)"). Number allocated by the release
+coordinator on 19 December 2026 for the combined staging release. Renumbered from `10160_leave_reason` (index `13560`,
+timestamp `1795495010160`, never applied anywhere, now released), itself first built as `10130`, because main
+`a11cfba011` carries `10160_support_ticket_email` (index `13560`) and `10170_leave_type_min_days_per_application`
+(index `13570`), both applied on staging, and `10180` is reserved for another item. Merged onto main `a11cfba011`,
+whose journal ends at `10170_leave_type_min_days_per_application`; this entry follows it, and index `13580` is left
+free for `10180`. Every lower five-digit migration that ships, `10180` included, must reach an installation before this
+one: a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
 
 One new table and one nullable column. `leave_reason` gets SELECT, INSERT and UPDATE for the application role (no
 DELETE or TRUNCATE), row security on and not forced, and three policies (tenant read; administrator insert and
 update). `leave_request` gains `leave_reason_id uuid` with the composite foreign key `leave_request_leave_reason_fk`
 to `leave_reason (id, tenant_id)`: adding a nullable column without a default and a foreign key that every existing
 row (all NULL) satisfies, under `lock_timeout` 5s. No index on the new column, no backfill, and no application data
-is written. ADR: `docs/adr/2026-12-18-leave-reasons.md`.
+is written. `10140_leave_on_behalf` also adds nullable columns to `leave_request`; neither migration reads or
+constrains the other's columns. Timed by `test/leave-reasons-10190-scale.test.ts`. ADR:
+`docs/adr/2026-12-18-leave-reasons.md`. This entry carries no deployment authority.
+
+# Leave type Step 1 application rules: Minimum days per application (board 0a9934e0 stage 1), 18 December 2026
+
+Reserve `10170_leave_type_min_days_per_application`, journal index `13570`, timestamp `1795495010170`, SQL SHA-256
+`a1eed652cdf21034edba52eb301c233a08bfccc59ede4d96c201b3c4f2aa95a9`. Number granted by the release coordinator on 18
+December 2026. Built on main `d5a2b04351`, whose journal ends at `10120_payroll_tax_basis_job_log` (index `13520`).
+Every lower five-digit migration that ships must reach an installation before this one: a lower number arriving after a
+higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation. Applies as the restricted owner.
+
+One nullable column, `leave_type.min_days_per_application numeric(6,2)`, with
+`leave_type_min_days_per_application_check` (NULL, or at least 0.5 and a multiple of 0.5). No default, rewrite or
+backfill: NULL (no minimum) on every existing leave type. No table, function, policy, grant or company key changes.
+Writers of `leave_type` reviewed (core/admin.ts, core/toil.ts, localization/my/provision.ts,
+core/entitlement-template.ts, scripts/archive-duplicate-replacement-leave-type.ts): only `updateLeaveType` names the
+column, and it validates the same rule first; every insert leaves it NULL. The rule-version trigger compares the whole
+row, so a change to the minimum moves the type's `rule_version`.
+
+# Support Tickets: ticket notices by email (board f092b402), 18 December 2026
+
+Reserve `10160_support_ticket_email`, journal index `13560`, timestamp `1795495010160`, SQL SHA-256
+`f7f53051cf8ae7a506a2a8cfea6267147f2c24641fdf33f34bc6450229ffaafe`. Granted by the release coordinator on 18 December 2026 (held free for this item). Built on branch
+`claude/ticket-emails-f092b402`, stacked on `claude/ticket-answer-roles-132ddc4b` (10150) and PR 567 (10130), none yet on
+main, so it applies after 10150. Applies as the restricted owner.
+
+Owner 18 Dec 2026: opt-in like other email types. One new workflow email category, `support_tickets`:
+`notification_email_policy_category_check` is restated with it (last restated in 0603) and
+`app.notification_email_enqueue` is restated byte-for-byte from 0564 with the category added to its list.
+`app.private_workflow_mail` is restated from 4200 with one branch: for the writer's five Support Tickets notices the
+email text is the Ticket ID only, in the delivery's locale, and only when the recipient is the ticket's writer.
+`app.assistant_module_action_review_complete` (0622, the Assistant's own email-preference completion check, which
+requires one preference row per category) is restated with the category added to its fixed list.
+Predecessors are checked (the three function bodies by md5, the constraint by its exact category set). No policy or
+preference row is inserted: every customer's switch stays off and each person opts in through the existing
+verified-identity consent.
+
+Writers reviewed: `notification_email_policy` is written only by `saveNotificationEmailPolicy`, which writes one row per
+category of `notificationPreferenceCategories` (now including `support_tickets`, so the migration must precede that
+code, as for every release); existing rows all hold old categories, so the new constraint validates. Locks: ACCESS
+EXCLUSIVE on `notification_email_policy` (small, per tenant) for the constraint swap under `lock_timeout` 5 s; catalogue
+locks for the three functions. Tenant 1111: no row changes. This entry carries no deployment authority.
+
+# Support Tickets: who answers (board 132ddc4b), 18 December 2026
+
+Reserve `10150_support_ticket_answer_access`, journal index `13550`, timestamp `1795495010150`, SQL SHA-256
+`c3a063b6a7ec87b98ee7469f4c17514a9224fe4dfd9c9de4b0714c7f44c54743`. Granted by the release coordinator on 18 December 2026. Built on branch `claude/ticket-desk-773bab8f` (PR 567,
+`10130_support_tickets`, index `13530`, not yet on main), so it applies after 10130; main's journal ends at
+`10120_payroll_tax_basis_job_log` (index `13520`). Applies as the restricted owner.
+
+One company-scoped capability `support.ticket.answer` ("Answer support tickets", three bindings), granted (company
+NULL) to every active `system_administrator` and `hr_admin` access group, so the same people answer on day one; no
+configuration revision moves and no event is written (as 5773). `app.access_install_defaults` is restated byte-for-byte
+from 3211 (predecessor checked by md5) with the capability added to the HR administrators' list. Four new functions:
+`app.support_desk_company_ids()` (the caller's desk companies, granted to `ai_hr_app`), `app.support_ticket_answerers(uuid,uuid)`
+(owner only), `app.support_ticket_answerer_ids(uuid)` and `app.support_ticket_desk_recipients(uuid)` (granted to
+`ai_hr_app`; the recipients answer only the ticket's writer, the event's actor, someone who answers for its company or the
+complete-tenant projector, `app.is_group_admin()`). The desk branches of eight 10130 policies (ticket read and desk update; message, attachment and history
+read and insert) read `(SELECT app.support_desk_company_ids())` in place of `app.admin_company_ids()`; the writer's
+branches and the ticket guard are unchanged. Timed by `test/support-tickets-10150-policy-timing.test.ts`.
+
+Writers reviewed: `access_group_grant` is written by the Access configuration commit (`app.access_configuration_commit`)
+and `app.access_install_defaults`; neither validates against a fixed capability list, and the new rows reference an
+existing capability and existing groups. No table, column or constraint changes. Locks: ROW EXCLUSIVE on
+`access_capability` and `access_group_grant` for the inserts; ALTER POLICY takes ACCESS EXCLUSIVE on the four Support
+Tickets tables (new in 10130) for a moment, under `lock_timeout` 5 s. Tenant 1111 (76 companies): its two
+administrator groups gain one grant each; no other row changes. This entry carries no deployment authority.
+
+# Leave Request on Behalf and Approve on Behalf (board 60c7dca0), 18 December 2026
+
+Reserve `10140_leave_on_behalf`, journal index `13540`, timestamp `1795495010140`, SQL SHA-256
+`1d9be41c7f6613529a94ae250f169c8dd37582c42697b6cc6e47946789aaf9ad`. Number granted by the release coordinator on 18
+December 2026. Built on main `d5a2b04351`, whose journal ends at `10120_payroll_tax_basis_job_log` (index `13520`).
+Competing reservation: `10110` (PR 567, index `13510`) is lower and not yet on main; it and every other lower five-digit
+migration that ships must reach an installation before this one: a lower number arriving after a higher one is applied
+would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation. Applies as the restricted owner.
+
+Eight nullable columns, two CHECK constraints, one redefined and one new function; no table, policy or grant changes,
+and no application data is written.
+- `leave_request`: `submitted_by_user_id`, `submitted_by_employment_id` (who filed it when not the employee),
+  `decided_acting_mode`, `decided_on_behalf_of_employment_id`, `decided_by_user_id` (how its final decision was taken).
+  `leave_approval_step`: `acting_mode`, `on_behalf_of_employment_id`, `decided_by_user_id`. Foreign keys to `app_user`
+  and `employment`; NULL on every existing row. Each table's CHECK admits NULL or `assigned`, `delegate`,
+  `administrator`, `on_behalf`. Writers reviewed before the CHECKs: the submission insert, the approval-step insert, the
+  decision updates (chain step, single-level, final approval and rejection, per-date), the chain rebuild on edit,
+  cancellation and withdrawal, the partial-cancellation split insert and Leave History Data Import; only the decision
+  writers write the new columns, with the four values. ADD COLUMN without a default rewrites nothing; `lock_timeout` 5 s.
+- `app.approval_history_page` (7290) keeps its signature, rows, filters and order; its two on-behalf columns report the
+  stored approver when the decision recorded a non-assigned acting mode, and keep the delegate-edge derivation for old
+  rows. `app.own_leave_request_acting(uuid[])` returns, for leave requests the caller owns (the 0472 ownership rule),
+  the submitter's name and each decision's acting mode and approver name. Both SECURITY DEFINER, STABLE, LANGUAGE sql,
+  search path `pg_catalog, public, pg_temp`, PUBLIC revoked, `ai_hr_app` executes; neither calls an access primitive.
+This entry carries no deployment authority.
+
+# Support Tickets: the ticket loop (board 773bab8f stage 1), 17 December 2026
+
+Reserve `10130_support_tickets`, journal index `13530`, timestamp `1795495010130`, SQL SHA-256
+`7877bccae99b52db2bddbb1b49def721c3a05944baad06a274326a9b88ad8bc6`. First allocated as `10110` (index `13510`) by the
+release coordinator on 17 December 2026; renumbered to `10130` by the coordinator on 18 December 2026 because
+`10120_payroll_tax_basis_job_log` (PR 568) was applied on staging first, and a lower number arriving after a higher one
+is applied would be silently skipped. Only the file name and the SQL's two header comment lines changed; the statements
+are byte-for-byte those of `10110` (SHA-256 `f6bfe30f8fa990eab069bc7f7b154f5ee4249c0d78ef1e6b14e68572c5179903`), which
+was never applied anywhere. Built on main `d5a2b04351` (staging batch8b), whose journal ends at
+`10120_payroll_tax_basis_job_log` (index `13520`). Applies as the restricted owner.
+
+Six new tables, all with RLS enabled (not forced, like the sibling tenant tables) and composite tenant keys:
+`support_ticket` (one per ticket or draft; Ticket ID `TKT-YYYY-NNNNNN` given on submit), `support_ticket_counter`
+(owner only, no application grant), and the append-only `support_ticket_message`, `support_ticket_attachment` and
+`support_ticket_event` (application: SELECT and INSERT only), plus `support_ticket_upload` (a person's staged files).
+Four functions: `app.support_ticket_guard()` (BEFORE INSERT OR UPDATE on `support_ticket`: numbering under the
+counter row's lock, identity and content immutable after submit, the status machine),
+`app.support_ticket_message_touch()`, `app.support_ticket_attachment_limit()` (five files a message, under an
+advisory transaction lock) and `app.support_ticket_company_in_use(uuid)` (the company-reference check of
+`core/company-refs.ts`). Every new policy reads the administration scope once per statement
+(`company_id = ANY ((SELECT app.admin_company_ids())::uuid[])`); no policy calls a function with a column of the row.
+Timed by `test/support-tickets-10130-policy-timing.test.ts`.
+
+Writers reviewed: the new tables have no writer outside `core/support-tickets.ts` and the nightly sweep
+(`packs/support-tickets/sweep.ts`, owner connection). No existing table, column, constraint, grant, policy or function
+changes. Locks: `CREATE TABLE` and `CREATE INDEX` on new, empty tables only; the foreign keys take a SHARE ROW EXCLUSIVE
+lock on `tenant`, `company`, `app_user`, `employment` and `feedback_request` for the length of the migration
+transaction (no table scan: the new tables are empty). The module (`support_tickets`, default off, not billable) is a
+catalogue row in `packs/catalog.ts`, approved by the owner on 17 December 2026. This entry carries no deployment
+authority.
 
 # Recalculate Income Tax: Preview Recalculation Log and employee search (board 8a648e1b, PR 568), 17 December 2026
 
