@@ -128,7 +128,7 @@ function expectBounded(label:string,kind:keyof typeof PLAN_LIMITS,explained:Expl
  const initPlans=all.filter(n=>/^InitPlan/.test(n['Subplan Name']??''));
  const buffers=(explained.plan['Shared Hit Blocks']??0)+(explained.plan['Shared Read Blocks']??0);
  console.log('POLICY_TIMING_10040 '+JSON.stringify({label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers,
-  nodes:all.map(n=>({node:n['Node Type'],relation:n['Relation Name']??n['Index Name']??null,subplan:n['Subplan Name']??null,rows:n['Actual Rows']??0,loops:n['Actual Loops']??0,filter:n.Filter?n.Filter.slice(0,240):null}))}));
+  nodes:all.map(n=>({node:n['Node Type'],relation:n['Relation Name']??n['Index Name']??null,subplan:n['Subplan Name']??null,rows:n['Actual Rows']??0,loops:n['Actual Loops']??0,filter:n.Filter?n.Filter.slice(0,240):null,hit:n['Shared Hit Blocks']??null,read:n['Shared Read Blocks']??null,pool:process.env.VITEST_POOL_ID??null}))}));
  expect(memberNodes.length,`${label}: the plan reads ${MEMBER}`).toBeGreaterThan(0);
  for(const n of memberNodes)expect(`${n.Filter??''} ${n['Index Cond']??''}`,`${label}: no per-row authority call on ${MEMBER}`).not.toMatch(/\bapp\.\w+\(/);
  expect(initPlans.length,`${label}: the rule's answers are InitPlans`).toBeGreaterThanOrEqual(minInitPlans);
