@@ -32375,6 +32375,7 @@
       "general": "常规设置",
       "rates": "加班费率",
       "eligibility": "适用条件",
+      "calculation": "计算规则",
       "preview": "预览",
       "patternName": "加班方案名称 *",
       "patternLabel": "加班方案代码 *",
@@ -33186,6 +33187,18 @@
       "blockedGroups": "{count, plural, one {排班组} other {排班组}} {groups} 也在其加班设置中使用了它。",
       "blockedHelp": "请先结束或调整适用条件，并在该排班组中选择其他方案。未做任何更改。",
       "close": "关闭"
+    },
+    "calculationRules": {
+      "title": "计算规则",
+      "intro": "每个模式都有自己的计算规则，并按该模式的生效日期记录。只有在排班组的加班切换到加班模式（另行核对的单独步骤）后，这些规则才会生效。在此之前，仍由 排班 > 加班 决定，一切不变。",
+      "order": "这些规则先选取并舍入当天符合条件的加班分钟。随后，1. 常规设置中的区间舍入在所选区间内适用。除非确实需要两者，请只在一处设置舍入。",
+      "notSet": "此模式尚未设置计算规则。",
+      "add": "添加计算规则",
+      "remove": "移除计算规则",
+      "midnightSource": "当加班跨过午夜进入由另一模式处理的日期时，适用加班开始当天所用模式的规则。",
+      "unsupportedRounding": "已保存的舍入（{rounding}）在此不提供。除非您选择其他选项，否则将保留。",
+      "savedRounding": "已保存的舍入：{mode} {step}",
+      "rangeOrder": "在 3. 计算规则对当天符合条件的分钟完成舍入后，区间舍入在所选区间内适用。"
     }
   },
   "systemTestingWorkspace": {

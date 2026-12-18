@@ -1,4 +1,5 @@
 import type {OvertimeBinding,OvertimeAssignmentBinding} from './overtime-pattern-binding';
+import type {OvertimePatternCalculationRules} from './overtime-pattern-calculation-rules';
 /** Client-safe OT contract. Storage, authorization, calendars and statutory policy have separate owners. */
 export const OVERTIME_LIMITS = { depth: 12, nodes: 512, definitions: 32, rates: 64, tiers: 64, deductions: 32, candidates: 500, sessions: 64, segments: 256, operations: 20000, jsonBytes: 262144, integerBits: 256, evidenceBytes: 2097152 } as const;
 export type OvertimeUnit = 'scalar' | 'minutes' | 'money' | 'moneyPerHour';
@@ -186,6 +187,9 @@ export type OvertimePattern = {
     /** Board 948d1662: the minutes in one working day, entered by HR, used only to convert a quantity tier's minutes
      * to days. Absent on every definition saved before it (those stay byte-for-byte unchanged). */
     dayMinutes?: OvertimeDecimal | null;
+    /** Board 24f1f0c9: Step 3 Calculation Rules (lib/overtime-pattern-calculation-rules.ts). Absent on every definition
+     * saved before it (those stay byte-for-byte unchanged); read only for a version-2 group policy revision. */
+    calculationRules?: OvertimePatternCalculationRules;
 };
 /** Board 948d1662: a range-table pattern whose tiers post quantities to Pay Items instead of money. */
 export function overtimeQuantityPattern(pattern: Pick<OvertimePattern, 'rates'>): boolean {

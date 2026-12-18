@@ -32375,6 +32375,7 @@
       "general": "Cài đặt chung",
       "rates": "Mức làm thêm giờ",
       "eligibility": "Điều kiện áp dụng",
+      "calculation": "Quy tắc tính",
       "preview": "Xem trước",
       "patternName": "Tên mẫu làm thêm giờ *",
       "patternLabel": "Mã mẫu làm thêm giờ *",
@@ -33186,6 +33187,18 @@
       "blockedGroups": "{count, plural, one {Nhóm lịch làm việc} other {Các Nhóm lịch làm việc}} {groups} cũng dùng mẫu này trong Cài đặt làm thêm giờ của {count, plural, one {nhóm} other {các nhóm}}.",
       "blockedHelp": "Hãy kết thúc hoặc chuyển Điều kiện áp dụng trước, và chọn mẫu khác trong Nhóm lịch làm việc đó. Chưa có gì bị thay đổi.",
       "close": "Đóng"
+    },
+    "calculationRules": {
+      "title": "Quy tắc tính",
+      "intro": "Mỗi mẫu có Quy tắc tính riêng, có hiệu lực theo ngày \"Áp dụng từ\" của mẫu. Các quy tắc này chỉ có hiệu lực khi phần làm thêm giờ của một Nhóm lịch được chuyển sang Mẫu làm thêm giờ, là một bước riêng có kiểm tra. Cho đến lúc đó, Lịch > Làm thêm giờ vẫn quyết định và không có gì thay đổi.",
+      "order": "Các quy tắc này chọn và làm tròn số phút làm thêm đủ điều kiện trong ngày trước. Sau đó, làm tròn theo khoảng ở 1. Cài đặt chung áp dụng bên trong khoảng được chọn, vì vậy chỉ nên đặt làm tròn ở một nơi trừ khi bạn thực sự muốn cả hai.",
+      "notSet": "Mẫu này chưa có Quy tắc tính.",
+      "add": "Thêm Quy tắc tính",
+      "remove": "Xóa quy tắc tính",
+      "midnightSource": "Khi làm thêm giờ vượt qua nửa đêm sang ngày do mẫu khác xử lý, quy tắc của mẫu áp dụng cho ngày bắt đầu làm thêm sẽ được dùng.",
+      "unsupportedRounding": "Cách làm tròn đã lưu ({rounding}) không có ở đây. Cách này được giữ nguyên trừ khi bạn chọn tùy chọn khác.",
+      "savedRounding": "Làm tròn đã lưu: {mode} {step}",
+      "rangeOrder": "Làm tròn theo khoảng áp dụng bên trong khoảng được chọn, sau khi 3. Quy tắc tính đã làm tròn số phút đủ điều kiện trong ngày."
     }
   },
   "systemTestingWorkspace": {
