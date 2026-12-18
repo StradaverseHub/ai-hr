@@ -218,3 +218,25 @@ export function applyLeaveFormulaTemplate(
   }
   return out;
 }
+
+// ── bcf3c0ce: ONE standard explanation per Leave Summary line ───────────────────────────────────────────
+//
+// The owner-approved plan replaced HR's per-type Description / Formula Explanation with one standard explanation
+// per line, the same for every leave type and company. The translated wording employees read is
+// `leave.breakdown.summaryTip.<line>` in every locale (the panels already draw it when no HR text exists, and
+// core/read.ts now returns no HR text). This English copy is what the AI's employee projection carries, because
+// that projection has no locale; test/bcf3c0ce-leave-employee-access.test.ts pins it to messages/en.json so the
+// two can never drift. Replacement Leave's six table columns carry no standard explanation (their headings name
+// themselves).
+export const STANDARD_LEAVE_EXPLANATIONS: Readonly<Record<EssViewComponentKey, string>> = {
+  eligible: "What you receive for the whole leave year, before anything is earned, carried, adjusted or used.",
+  ytdEntitled: "What you have been granted so far, up to the As at date. Leave earned month by month builds up over the year; leave granted in full up front shows the whole amount from day one.",
+  broughtForward: "Unused days carried into this leave year from last year.",
+  adjustment: "Extra or deducted days entered by HR, and automatic corrections such as reversing a grant made in error. An automatic recalculation of the entitlement itself is counted in Earned to Date, not here.",
+  total: "Granted so far, plus brought forward, plus adjustments — before anything you have used or applied for.",
+  taken: "Leave you have already used (approved and taken).",
+  pendingApproval: "Leave you've applied for that is still awaiting approval.",
+  forfeited: "Days carried in from last year that you lost, because they passed their expiry date or exceeded the carry limit.",
+  available: "What you can actually apply for today. This is the same figure shown everywhere else, including when you apply for leave.",
+};
+

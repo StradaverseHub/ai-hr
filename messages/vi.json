@@ -15890,7 +15890,7 @@
       "codeRequired": "Nhập mã.",
       "codeShape": "Dùng 2 đến 32 chữ in hoa, chữ số hoặc dấu gạch dưới, bắt đầu bằng một chữ cái (ví dụ AL hoặc STUDY_LEAVE).",
       "codeTaken": "Mã {code} đã được {name} sử dụng. Hãy chọn mã khác.",
-      "basicMoreSettingsNote": "Các cài đặt ít khi thay đổi (Ẩn tên khỏi AI, Vị trí tab của nhân viên và chế độ xem nghỉ phép của nhân viên) vẫn nằm ở tab đầu tiên của loại nghỉ phép.",
+      "basicMoreSettingsNote": "Cài đặt ít khi thay đổi Ẩn tên khỏi AI vẫn nằm ở tab đầu tiên của loại nghỉ phép.",
       "saving": "Đang lưu…",
       "next": "Tiếp",
       "back": "Quay lại",
@@ -15997,7 +15997,7 @@
       },
       "moreSettings": {
         "title": "Cài đặt khác",
-        "hint": "Vị trí loại nghỉ phép này trên tab Nghỉ phép của nhân viên, những gì nhân viên thấy trong bản tóm tắt nghỉ phép, và AI có được biết tên loại này hay không."
+        "hint": "AI có được biết tên của loại này hay không."
       },
       "entitlementStep": {
         "schemeExplainer": "Điều kiện (thẻ Ai đủ điều kiện) quyết định nhân viên có được nghỉ loại phép này hay không. Chế độ phúc lợi quyết định nhân viên nhận BẢNG định mức nào khi có nhiều hơn một bảng; người không được chế độ nào áp dụng sẽ nhận bảng định mức mặc định chỉ định ở đây."
@@ -16014,7 +16014,8 @@
         "invalid": "Chưa có gì được lưu. Hãy tải lại trang và thử lại.",
         "notFound": "Loại nghỉ phép này không còn tồn tại. Chưa có gì được lưu.",
         "unexpected": "Không thể lưu do sự cố ngoài dự kiến. Chưa có gì được lưu. Vui lòng thử lại."
-      }
+      },
+      "employeeAccessNote": "Nhân viên thấy và có thể nộp đơn loại nghỉ phép này khi họ đủ điều kiện. Thiết lập tại Ai đủ điều kiện."
     },
     "leaveConfigBalanceHealth": {
       "pageDescription": "Những loại nghỉ phép nào có thể tạo ra số dư hôm nay, và những loại còn lại còn thiếu gì."

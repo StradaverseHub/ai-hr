@@ -277,11 +277,12 @@ describe('native leave submission and receipts',()=>{
     try{const result=await call(leave.POST,'leave-requests',application());expect(result.status).toBe(500);expect(result.body).toEqual({error:'internal'});expect(await owner.db.select().from(schema.leaveRequest)).toHaveLength(0);}
     finally{await owner.db.execute(sql`DROP TRIGGER native_receipt_fault ON domain_event`);await owner.db.execute(sql`DROP FUNCTION native_receipt_fault()`);}
   });
-  it('strict submissions never trust hasDocument or another employment; hidden types cannot be previewed',async()=>{
+  it('strict submissions never trust hasDocument or another employment; ineligible types cannot be previewed',async()=>{
     const a=await hire('Native Owner'),peer=await hire('Native Peer');caller=a.ctx;
     expect((await call(leave.POST,'leave-requests',{...application(),hasDocument:true})).status).toBe(400);
     expect((await call(leave.POST,`leave-requests?employmentId=${peer.employmentId}`,application())).status).toBe(400);
-    const [hidden]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'PRIVATE_NATIVE',name:'Hidden secret type',paid:true,counting:'calendar_days',visibleToEmployee:false}).returning({id:schema.leaveType.id});
+    // bcf3c0ce: eligibility alone decides what an employee may see and apply for (the stored hidden switch is not read).
+    const [hidden]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'PRIVATE_NATIVE',name:'Ineligible secret type',paid:true,counting:'calendar_days',eligibility:{minServiceMonths:600}}).returning({id:schema.leaveType.id});
     expect(JSON.stringify((await call(options.GET,'leave-options')).body)).not.toContain(hidden.id);
     expect((await call(leave.POST,'leave-requests',{...application(),leaveTypeId:hidden.id})).status).toBe(400);
     const response=await preview.POST(new Request('https://hr.example.com/api/mobile/v1/leave-preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...application(),leaveTypeId:hidden.id})}));expect(response.status).toBe(400);

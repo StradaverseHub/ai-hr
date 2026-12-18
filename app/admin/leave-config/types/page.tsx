@@ -13,7 +13,6 @@ import { readTypeSensitivity } from '@/core/ai-sensitivity';
 // database in.
 import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';
 import { eventCycleRefusedFor } from '@/core/leave';
-import { leaveFormulaTemplateFrom, type LeaveFormulaEntry } from '@/core/leave-formula';
 import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
 import { Card, ErrorBanner, Field, PageHeader, SectionHeader, btnPrimary, inputCls } from '@/components/ui';
@@ -167,11 +166,6 @@ export default async function LeaveConfigTypesPage({
   const { options: orgAssignmentOptions, inactiveLabels: orgInactiveLabels } = buildOrgEligibilityOptions(
     profileOptionsAll,
     companies,
-  );
-  // The wording template a not-yet-configured leave type is PRE-FILLED from — the first type that
-  // already carries an Employee Leave View Configuration. Read-side only: it fills FORM DEFAULTS.
-  const formulaTemplate = leaveFormulaTemplateFrom(
-    types.map((lt) => lt.formulaExplanations as Record<string, LeaveFormulaEntry> | null),
   );
   const companyOptions = companies.map((c) => ({ id: c.id, name: c.name }));
 
@@ -477,9 +471,6 @@ export default async function LeaveConfigTypesPage({
                     ? lt.minAdvanceDayType
                     : null,
                 customMessages: (lt.customMessages as Record<string, string> | null) ?? null,
-                essViewConfig: (lt.essViewConfig as Record<string, boolean> | null) ?? null,
-                formulaExplanations:
-                  (lt.formulaExplanations as Record<string, LeaveFormulaEntry> | null) ?? null,
                 dayTypeInclusion: (lt.dayTypeInclusion as Record<string, boolean> | null) ?? null,
                 color: lt.color ?? null,
                 icon: lt.icon ?? null,
@@ -492,9 +483,6 @@ export default async function LeaveConfigTypesPage({
                 // The statutory refusal is the engine's own predicate (role first, then the seeded code).
                 eventCycleRefused: eventCycleRefusedFor(lt),
                 probationEligibility: lt.probationEligibility ?? null,
-                visibleToEmployee: lt.visibleToEmployee ?? null,
-                employeeCanApply: lt.employeeCanApply ?? null,
-                essPlacement: lt.essPlacement ?? null,
                 role: lt.role ?? null,
                 counting: lt.counting ?? 'working_days',
                 perDateApproval: lt.perDateApproval ?? false,
@@ -562,7 +550,6 @@ export default async function LeaveConfigTypesPage({
                   balanceSourceOptions={types
                     .filter((x) => x.id !== lt.id && !x.archivedAt && x.balanceSourceTypeId == null)
                     .map((x) => ({ id: x.id, name: x.name }))}
-                  formulaTemplate={formulaTemplate}
                   entitlementTablesSection={entitlementTablesSectionFor(lt.id)}
                   /* r270 (995387c6) — the schemes editor is only here now, so a link carrying either edit
                      parameter means "open tab 3", whatever tab this reader last left open. */

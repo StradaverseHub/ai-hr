@@ -256,13 +256,16 @@ describe('own-leave read-only candidate', () => {
     expect(await sourceCounts()).toEqual(before);
   });
 
-  it('omits both availability estimates when the ESS owner hides them', async () => {
+  it('bcf3c0ce — shows both availability estimates even when a stale stored view setting hid them', async () => {
+    // The per-line employee view setting is retired: every line is shown, so a value stored before the change
+    // is not read.
     await owner.db.update(leaveType).set({ essViewConfig: { available: false } })
       .where(eq(leaveType.id, base.annualLeaveTypeId));
     const outcome = await read();
     expect(outcome.kind).toBe('candidate');
     if (outcome.kind === 'candidate') {
-      expect(outcome.candidate).toMatchObject({ availableBalance: null, estimatedAvailableAfter: null });
+      expect(outcome.candidate.availableBalance).toBe(10);
+      expect(outcome.candidate.estimatedAvailableAfter).not.toBeNull();
       expect(outcome.privateAvailableBalance).toBe(10);
       expect(outcome.candidate).not.toHaveProperty('privateAvailableBalance');
     }

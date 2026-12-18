@@ -250,7 +250,9 @@ describe('every leave calculator answers identically from the bundled own leave 
    const all=await leaveBalancesTx(tx,rich.ctx,rich.employmentId,'en',{includeHidden:true,includeIneligible:true,includeArchived:true});
    const shown=await leaveBalancesTx(tx,rich.ctx,rich.employmentId,'en',{});
    for(const id of [types.hidden,types.archived,types.female])expect(all.some(row=>row.leaveTypeId===id)).toBe(true);
-   for(const id of [types.hidden,types.archived,types.female])expect(shown.some(row=>row.leaveTypeId===id)).toBe(false);
+   for(const id of [types.archived,types.female])expect(shown.some(row=>row.leaveTypeId===id)).toBe(false);
+   // bcf3c0ce: a type stored as hidden is no longer hidden — eligibility alone decides what the employee sees.
+   expect(shown.some(row=>row.leaveTypeId===types.hidden)).toBe(true);
    expect(shown.find(row=>row.leaveTypeId===types.borrower)?.sharedBalance).not.toBeNull();
    expect(inputs.requests.some(row=>row.unpaidDays==='0.50')).toBe(true);
    expect(inputs.requests.some(row=>row.durationType==='half_day_am'&&row.status==='pending')).toBe(true);

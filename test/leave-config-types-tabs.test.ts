@@ -152,15 +152,14 @@ const MARKERS = [
   // Hour because nothing on the screen touches the column any more.
   'identity',
   'yearCycle',
-  'visibility',
-  'placement',
+  // bcf3c0ce — `visibility`, `placement`, `essView` and `formula` are DELIBERATELY GONE with Employee Visibility,
+  // Employee Tab Placement and Employee Leave View Configuration. The action ignores them (pinned below), so a
+  // stale form posting one changes nothing.
   'visual',
   // AI-native S6b — "Keep this type's name from the AI". Its OWN marker: a form that ever renders the identity
   // fields without the box must leave the mark alone, not clear it. 5dce39eb moved the box (and this marker)
   // off the identity form into its own form under More settings — which is exactly that case.
   'aiSensitivity',
-  'essView',
-  'formula',
   'payrollImpact',
   // TAB 2 — who is eligible
   'eligibility',
@@ -202,7 +201,7 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     expect(newScreen).toContain(`<input type="hidden" name="${marker}" value="1" />`);
   });
 
-  it('renders the 29 listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered and 5dce39eb removed leaveUnit)', () => {
+  it('renders the 25 listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula)', () => {
     const count = [...newScreen.matchAll(/name="[a-zA-Z]+" value="1"/g)].length;
     expect(count, 'a marker was added, dropped or merged').toBe(MARKERS.length);
   });
@@ -299,12 +298,8 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   // still reads it (an absent reason ⇒ the event carries none), but no form here posts it any more.
   identity: [posted('description'), posted('paid'), posted('code')],
   yearCycle: [posted('yearCycleValue')],
-  visibility: [posted('employeeCanApply')],
-  placement: [posted('placementValue')],
   visual: [posted('color'), posted('icon')],
   aiSensitivity: [posted('aiSensitive')],
-  essView: [postedPerKey('essView_')],
-  formula: [postedPerKey('formula_', '_description'), postedPerKey('formula_', '_formula')],
   payrollImpact: [posted('sendToPayroll')],
   eligibility: [
     posted('gender'),
@@ -581,13 +576,9 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     ['F23 duplicate policy', 'name="duplicatePolicyValue"'],
     ['F24 day types', 'name={`dayType_${k}`}'],
     ['F25 override rules', 'name={`override_${row.trigger}`}'],
-    ['F27 employee may apply', 'name="employeeCanApply"'],
-    ['F28 placement', 'name="placementValue"'],
     ['F29 backdating message', 'name="customMessageBackdating"'],
     ['F29 notice message', 'name="customMessageMinAdvance"'],
     ['F29 apply-time message', 'name="customMessageApplyNotice"'],
-    ['F30 employee view config', 'name={`essView_${key}`}'],
-    ['F31 formula explanations', 'name={`formula_${fieldKey}_description`}'],
     ['F32 visual', 'name="icon"'],
   ])('%s survived the move (%s)', (_fn, field) => {
     expect(newScreen).toContain(field);
@@ -777,23 +768,16 @@ describe('5dce39eb · tab 1 — no Reason, no Leave Unit, and a closed More sett
     expect(more).toContain("tTabs('moreSettings.title')");
     // Nothing configurable follows it on the tab: it is the last section.
     expect(tab1.slice(moreEnd)).not.toContain('<form');
-    expect(tab1.slice(moreEnd)).not.toContain('<ViewConfigSection');
   });
 
-  it('holds the AI box, Employee Tab Placement and Employee Leave View Configuration — each its own form and marker', () => {
+  it('holds only the AI box (bcf3c0ce removed Employee Tab Placement and Employee Leave View Configuration)', () => {
     expect(more).toContain('<input type="hidden" name="aiSensitivity" value="1" />');
     expect(more).toContain('name="aiSensitive" defaultChecked={aiSensitive}');
-    expect(more).toContain('<input type="hidden" name="placement" value="1" />');
-    expect(more).toContain('<ViewConfigSection');
-    // Order as the plan lists them.
-    expect(more.indexOf('name="aiSensitivity"')).toBeLessThan(more.indexOf('name="placement"'));
-    expect(more.indexOf('name="placement"')).toBeLessThan(more.indexOf('<ViewConfigSection'));
-    // Each is a separate form posting the same action with the id and the stored name.
     const bodies = more
       .split('<form')
       .slice(1)
       .map((chunk) => chunk.slice(0, chunk.indexOf('</form>')));
-    expect(bodies).toHaveLength(2); // the AI form and the placement form; ViewConfigSection renders its own
+    expect(bodies).toHaveLength(1); // the AI form, and nothing else
     for (const body of bodies) {
       expect(body).toContain('action={updateTypeAction}');
       expect(body).toContain('name="id" value={id}');
@@ -803,13 +787,23 @@ describe('5dce39eb · tab 1 — no Reason, no Leave Unit, and a closed More sett
     }
   });
 
-  it('the three moved settings appear nowhere else on tab 1, and the others stay outside the section', () => {
+  it('the removed settings appear nowhere on the screen, and the others stay outside the section', () => {
     expect(outside).not.toContain('name="aiSensitivity"');
-    expect(outside).not.toContain('name="placement"');
-    expect(outside).not.toContain('<ViewConfigSection');
-    for (const marker of ['yearCycle', 'visibility', 'payrollImpact']) {
+    for (const gone of ['name="placement"', 'name="placementValue"', 'name="visibility"', 'name="employeeCanApply"', 'ViewConfigSection', 'essView_', 'formula_']) {
+      expect(newScreen, gone).not.toContain(gone);
+    }
+    for (const marker of ['yearCycle', 'payrollImpact']) {
       expect(outside, marker).toContain(`<input type="hidden" name="${marker}" value="1" />`);
       expect(more, marker).not.toContain(`name="${marker}"`);
+    }
+    // The one line of help that replaces them (not a setting), before Payroll Impact.
+    expect(outside).toContain("tTabs('employeeAccessNote')");
+    expect(outside.indexOf("tTabs('employeeAccessNote')")).toBeLessThan(outside.indexOf('name="payrollImpact"'));
+  });
+
+  it('bcf3c0ce — the action ignores the four retired markers and no longer forwards their settings', () => {
+    for (const gone of ["fd.get('essView')", "fd.get('formula')", "fd.get('visibility')", "fd.get('placement')", 'essViewConfig:', 'formulaExplanations:', 'employeeCanApply:', 'essPlacement: (']) {
+      expect(actionsSrc, gone).not.toContain(gone);
     }
   });
 

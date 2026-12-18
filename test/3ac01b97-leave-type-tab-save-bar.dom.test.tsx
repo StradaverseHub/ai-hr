@@ -107,17 +107,12 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     minAdvanceDays: null,
     minAdvanceDayType: null,
     customMessages: null,
-    essViewConfig: null,
-    formulaExplanations: null,
     dayTypeInclusion: null,
     color: null,
     icon: null,
     leaveUnit: 'day',
     yearCycleOverride: null,
     probationEligibility: null,
-    visibleToEmployee: null,
-    employeeCanApply: null,
-    essPlacement: 'secondary',
     role: null,
     counting: 'working_days',
     perDateApproval: false,
@@ -182,7 +177,6 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
         sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         orgAssignmentOptions={{}}
         balanceSourceOptions={[]}
-        formulaTemplate={null}
         entitlementTablesSection={defaultTableSection}
         approvalReadoutSection={rulesSection as ReactNode}
         openTab={openTab}
@@ -252,9 +246,9 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     const saveTab = saveSpy();
     const { view } = mount('en', 'identity', saveTab);
     await user.click(within(cardWith(view.container, 'payrollImpact')).getByRole('checkbox', { name: en.admin.leave.sendToPayrollLabel }));
-    // Placement sits in the closed More settings section (5dce39eb): open it, as the administrator would.
+    // The AI mark sits in the closed More settings section (5dce39eb; since bcf3c0ce its only setting): open it.
     await user.click(view.container.querySelector('details[data-testid="more-settings"] > summary') as HTMLElement);
-    await user.selectOptions(cardWith(view.container, 'placement').querySelector('select[name="placementValue"]') as HTMLSelectElement, 'primary');
+    await user.click(cardWith(view.container, 'aiSensitivity').querySelector('input[name="aiSensitive"]') as HTMLInputElement);
     await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
@@ -263,7 +257,8 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     expect(leaveTypeId).toBe(LEAVE_TYPE);
     expect(cards.map((c) => c.kind)).toEqual(['type', 'type']);
     expect(fieldsOf(cards[0])).toMatchObject({ payrollImpact: '1', sendToPayroll: 'on', name: 'Compassionate Leave' });
-    expect(fieldsOf(cards[1])).toMatchObject({ placement: '1', placementValue: 'primary' });
+    expect(fieldsOf(cards[1])).toMatchObject({ aiSensitivity: '1' });
+    expect(fieldsOf(cards[1])).not.toHaveProperty('aiSensitive');
     // Stays on the same tab and says so.
     await waitFor(() => expect(within(visibleBar()).getByText(BAR.saved)).toBeTruthy());
     expect(panel(view.container, 'identity').hidden).toBe(false);

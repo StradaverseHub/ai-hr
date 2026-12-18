@@ -15890,7 +15890,7 @@
       "codeRequired": "Masukkan kod.",
       "codeShape": "Gunakan 2 hingga 32 huruf besar, digit atau garis bawah, bermula dengan huruf (contohnya AL atau STUDY_LEAVE).",
       "codeTaken": "Kod {code} sudah digunakan oleh {name}. Pilih kod lain.",
-      "basicMoreSettingsNote": "Tetapan yang jarang diubah (Rahsiakan nama daripada AI, Kedudukan Tab Pekerja dan paparan cuti pekerja) kekal pada tab pertama jenis cuti.",
+      "basicMoreSettingsNote": "Tetapan yang jarang diubah, Rahsiakan nama daripada AI, kekal pada tab pertama jenis cuti.",
       "saving": "Menyimpan…",
       "next": "Seterusnya",
       "back": "Kembali",
@@ -15997,7 +15997,7 @@
       },
       "moreSettings": {
         "title": "Tetapan lain",
-        "hint": "Kedudukan jenis cuti ini pada tab Cuti pekerja, perkara yang dilihat pekerja dalam ringkasan cuti mereka, dan sama ada nama jenis ini diberitahu kepada AI."
+        "hint": "Sama ada AI diberitahu nama jenis ini."
       },
       "entitlementStep": {
         "schemeExplainer": "Kelayakan (tab Siapa yang layak) menentukan sama ada pekerja boleh mengambil jenis cuti ini. Skim faedah menentukan jadual kelayakan YANG MANA diterima oleh pekerja apabila terdapat lebih daripada satu; sesiapa yang tiada skim merangkuminya menerima jadual kelayakan lalai yang dinamakan di sini."
@@ -16014,7 +16014,8 @@
         "invalid": "Tiada apa-apa disimpan. Muat semula halaman dan cuba lagi.",
         "notFound": "Jenis cuti ini tidak lagi wujud. Tiada apa-apa disimpan.",
         "unexpected": "Kami tidak dapat menyimpan kerana masalah yang tidak dijangka. Tiada apa-apa disimpan. Sila cuba lagi."
-      }
+      },
+      "employeeAccessNote": "Pekerja melihat dan boleh memohon jenis cuti ini apabila mereka layak untuknya. Tetapkannya di Siapa yang layak."
     },
     "leaveConfigBalanceHealth": {
       "pageDescription": "Jenis cuti yang boleh menghasilkan baki hari ini, dan apa yang masih kurang sebelum yang lain boleh."

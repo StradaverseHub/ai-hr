@@ -15890,7 +15890,7 @@
       "codeRequired": "请输入代码。",
       "codeShape": "请使用 2 至 32 个大写字母、数字或下划线，并以字母开头（例如 AL 或 STUDY_LEAVE）。",
       "codeTaken": "代码 {code} 已被 {name} 使用。请选择其他代码。",
-      "basicMoreSettingsNote": "较少更改的设置（对 AI 隐藏名称、员工标签位置和员工假期视图）保留在假期类型的第一个标签页中。",
+      "basicMoreSettingsNote": "较少更改的设置“对 AI 隐藏名称”保留在假期类型的第一个标签页中。",
       "saving": "保存中…",
       "next": "下一步",
       "back": "上一步",
@@ -15997,7 +15997,7 @@
       },
       "moreSettings": {
         "title": "更多设置",
-        "hint": "此假期类型在员工休假页签中的位置、员工在假期摘要中看到的内容，以及是否向 AI 透露此类型的名称。"
+        "hint": "是否将此类型的名称告知 AI。"
       },
       "entitlementStep": {
         "schemeExplainer": "资格（“谁有资格”标签）决定员工能否休这种假。当存在多张额度表时，福利方案决定员工获得“哪一张”额度表；没有方案涵盖的员工，则获得此处指定的默认额度表。"
@@ -16014,7 +16014,8 @@
         "invalid": "未保存任何内容。请重新加载页面后重试。",
         "notFound": "此休假类型已不存在。未保存任何内容。",
         "unexpected": "由于意外问题，无法保存。未保存任何内容。请重试。"
-      }
+      },
+      "employeeAccessNote": "员工符合资格时即可查看并申请此假期类型。请在“谁符合资格”中设置。"
     },
     "leaveConfigBalanceHealth": {
       "pageDescription": "哪些假期类型今天可以产生余额，以及其余类型还缺少什么。"

@@ -1161,6 +1161,9 @@ export class LeaveIneligibleError extends Error {
 // holds even if the UI is bypassed. HR admins (isAdmin) bypass it via the existing override path (like
 // backdating / min-advance), so HR can still book this leave on an employee's behalf. Carries the (localized)
 // leave-type name so the action layer can re-localize via getTranslations('leave.errors') before redirecting.
+// bcf3c0ce: requestLeave no longer throws it (the switch left the screen; eligibility alone decides). The class
+// stays because the assistant tool contract (packs/leave/tools.ts `apply_not_allowed`) and the action-layer
+// localizer still name it; removing that refusal code is a separate contract change.
 export class LeaveApplyNotAllowedError extends Error {
   readonly typeName?: string;
   constructor(typeName?: string) {
@@ -3412,9 +3415,6 @@ const leaveTypeRequestColumns = {
   // Custom validation messages (custom-messages migration): the admin-authored override map, keyed by
   // rule config field. Passed through the typed error so the localizer shows it verbatim.
   customMessages: leaveType.customMessages,
-  // Leave Type Employee Visibility (7b11f1c1): the can-apply switch. false ⇒ an ordinary employee may
-  // not apply for this type (rejected below); NULL ⇒ can apply (today's behaviour). isAdmin bypasses.
-  employeeCanApply: leaveType.employeeCanApply,
   // Duplicate Leave Application Restriction (d5e51c34): the same-date double-booking policy, enforced
   // below AFTER the AM/PM slot-clash guard. null ⇒ 'allow' (no extra check).
   duplicateApplicationPolicy: leaveType.duplicateApplicationPolicy,
@@ -3707,7 +3707,7 @@ export async function requestLeave(
       throw retryWithExclusiveAccess;
     }
     if (reviewedOwnLeave && (!lt || !leaveTypeIs(lt, 'annual') || !lt.paid || lt.archivedAt !== null
-      || lt.requiresDocument || lt.balanceSourceTypeId !== null || lt.employeeCanApply === false)) {
+      || lt.requiresDocument || lt.balanceSourceTypeId !== null)) {
       throw new LeaveReviewedEffectError('unsupported');
     }
     let overrideAudit: LeaveOverrideAudit | null = null;
@@ -3773,16 +3773,9 @@ export async function requestLeave(
     // other leave type pays for it (the check returns at once unless leaveTypeIs(lt, 'marriage')).
     await assertNoPendingMarriageLeave(tx, { lt, employmentId: p.employmentId });
 
-    // Leave Type Employee Visibility (7b11f1c1) — can-apply gate. When HR has set employee_can_apply=false,
-    // an ordinary employee may not submit a request for this type ("can look but can't apply"). This is the
-    // SERVER-SIDE authority behind the apply-dropdown filter (listEligibleLeaveTypesFor), so the rule holds
-    // even if the UI is bypassed. HR admins (isAdmin) bypass it — like backdating / min-advance below — so HR
-    // can still book this leave on the employee's behalf. NULL ⇒ can apply (backward compatible). The
-    // statutory guard in updateLeaveType prevents this ever being set on a lawful-entitlement code, so this
-    // gate can never block a statutory leave. Fails fast before any write, like the eligibility gate above.
-    if (!isAdmin(ctx) && lt?.employeeCanApply === false) {
-      throw new LeaveApplyNotAllowedError(lt?.name);
-    }
+    // bcf3c0ce (owner-approved plan) — NO SEPARATE CAN-APPLY GATE. The 7b11f1c1 "Employees can apply" switch left
+    // the leave type screen: eligibility (the gate above, which binds HR as well) alone decides who may apply.
+    // leave_type.employee_can_apply is kept in the database but no longer read.
 
     // Configurable backdated-leave restriction (0133). Non-HR users are blocked when the request's start date
     // (the earliest, most-backdated day of the request) is older than the type's window; HR admins (isAdmin)

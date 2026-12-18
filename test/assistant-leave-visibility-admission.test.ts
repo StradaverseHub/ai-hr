@@ -5,7 +5,6 @@ import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vit
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {hireEmployee} from '../core/org';
-import {updateLeaveType} from '../core/admin';
 import {grantAssistant} from '../core/assistant-grant';
 import {withAssistantRead,withAssistantAdmissionReadsTx} from '../core/assistant-read-session';
 import {ASSISTANT_TOOLS,specsFor} from '../core/assistant-tools';
@@ -37,11 +36,11 @@ async function fixture(){const admin=adminCtx(base);await seedEntitlement(admin,
  const userId=await createAppUser(base.tenantId,mine.personId,'employee');await grantAssistant(admin,{appUserId:userId});
  const ctx:SessionContext={...await entitledCtx(base,['employee']),userId,personId:mine.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]};
  await owner.db.insert(schema.leaveLedger).values({tenantId:base.tenantId,employmentId:mine.employmentId,leaveTypeId:base.annualLeaveTypeId,
-  entryType:'accrual',days:'113.75',effectiveOn:todayInKualaLumpur()});return {admin,ctx,userId};}
+  entryType:'accrual',days:'113.75',effectiveOn:todayInKualaLumpur()});return {ctx,userId,employmentId:mine.employmentId};}
 const response:ConverseResult={text:'Fictional response',stop:'end',toolCalls:[],usageReported:true,usage:{inputTokens:0,outputTokens:0,cachedInputTokens:0}};
 describe('actual Mine flags bind current provider input and historical source disclosure',()=>{
- it.each(['my_leave_balances','leave_entitlement_explain','my_module_work'] as const)('%s refuses an old visible transcript after the canonical flag is hidden',async name=>{
-  const {admin,ctx,userId}=await fixture(),tool=ASSISTANT_TOOLS.find(row=>row.spec.name===name)!;
+ it.each(['my_leave_balances','leave_entitlement_explain','my_module_work'] as const)('%s keeps an old transcript through a stale stored view setting, and refuses it once the source changes',async name=>{
+  const {ctx,userId,employmentId}=await fixture(),tool=ASSISTANT_TOOLS.find(row=>row.spec.name===name)!;
   const input=name==='leave_entitlement_explain'?{leave_type_id:base.annualLeaveTypeId,as_of:todayInKualaLumpur()}:name==='my_module_work'?{module:'leave'}:{};
   const original=await tool.run(ctx,input);expect(original.ok).toBe(true);
   const configuration=await withTenant(ctx,async tx=>{const cfg=await resolveActiveAiConfig(tx,ctx);if(!cfg)throw Error('Missing fictional configured gateway');return bindAiSpendTaskTx(tx,ctx,cfg,{kind:'assistant_question'});});
@@ -77,22 +76,19 @@ describe('actual Mine flags bind current provider input and historical source di
   await owner.db.insert(schema.assistantExchange).values({id:binding.exchangeId,tenantId:base.tenantId,appUserId:userId,question:binding.question,answer:binding.answer,disclosureReceipt:receipt,stop:'end'});
   expect((await loadAiWorkspace(ctx,{selectedExchangeId:binding.exchangeId,includeGovernance:false})).history[0].grounded?.mode).toBe('grounded');
   expect(await withAssistantRead(ctx,null,read=>assistantHistoryReplay(ctx,read)(binding,receipt))).toBe(true);
-  // A fresh one-use privacy capability exists BEFORE the canonical visibility change.
+  // bcf3c0ce — the per-line employee view setting is retired: a value still STORED in ess_view_config (written
+  // before the change) is not read, so it neither alters the source nor revokes an old grounded transcript.
+  await owner.db.update(schema.leaveType).set({essViewConfig:{available:false,taken:false}}).where(eq(schema.leaveType.id,base.annualLeaveTypeId));
+  const current=await tool.run(ctx,input);expect(current.ok).toBe(true);expect(assistantSourceDigest(current)).toBe(evidence[0].digest);
+  expect(await withAssistantRead(ctx,null,read=>assistantHistoryReplay(ctx,read)(binding,receipt))).toBe(true);
+  const text=JSON.stringify(current);expect(text).not.toContain('"available":null');expect(text).not.toContain('"totalAvailable":null');
+  // The binding still bites: a real change to the source (one more day accrued) refuses the old transcript.
+  await owner.db.insert(schema.leaveLedger).values({tenantId:base.tenantId,employmentId,
+   leaveTypeId:base.annualLeaveTypeId,entryType:'adjustment',days:'1',effectiveOn:todayInKualaLumpur()});
   const prepared=await prepareProtected();
-  try{await updateLeaveType(admin,{id:base.annualLeaveTypeId,name:'Annual Leave',essViewConfig:{available:false}});if(prepared.operation!=='conversation')throw Error('Expected protected conversation');await expect(converse(prepared.configuration,prepared.args)).rejects.toThrow('source access');}finally{prepared.dispose();}
+  try{if(prepared.operation!=='conversation')throw Error('Expected protected conversation');await expect(converse(prepared.configuration,prepared.args)).rejects.toThrow('source access');}finally{prepared.dispose();}
   expect(transport).toHaveBeenCalledTimes(1);
   expect(await owner.db.select().from(schema.aiModelRun).where(eq(schema.aiModelRun.tenantId,base.tenantId))).toEqual(admittedBefore);
   expect(await withAssistantRead(ctx,null,read=>assistantHistoryReplay(ctx,read)(binding,receipt))).toBe(false);
-  const workspace=await loadAiWorkspace(ctx,{selectedExchangeId:binding.exchangeId,includeGovernance:false});
-  expect(workspace.history[0]).toMatchObject({answer:null,grounded:{mode:'unavailable',views:[]}});
-  expect(JSON.stringify(workspace)).not.toContain(binding.answer);
-  const current=await tool.run(ctx,input);expect(current.ok).toBe(true);expect(assistantSourceDigest(current)).not.toBe(evidence[0].digest);
-  // Spec v23: the entitlement breakdown names what it does not show (notShown), as a balance row does: the hidden line, then
-  // the decomposition that could rebuild it, by name; never the values.
-  const text=JSON.stringify(current);expect(text).toContain(name==='leave_entitlement_explain'
-   ?'"notShown":["totalAvailable","eligibleDays","monthlyAccruedToDate","carriedForward","carryForwardRemaining","configAdjustments","systemAdjustments","balance","transactions"]'
-   :'"notShown":["available","sharedPoolName","accrued","balance"]');
-  if(name==='leave_entitlement_explain'){expect(text).toContain('"totalAvailable":null');expect(text).not.toContain('"withheld"');}else expect(text).toContain('"available":null');
-  expect(text).not.toContain('"transactions":');expect(text).not.toContain('"balance":113.75');
  });
 });

@@ -4,10 +4,8 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Archive, ArchiveRestore, ChevronDown, Lock, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { ORG_ASSIGNMENT_CRITERIA, type OrgAssignmentCriterionKey } from '@/core/leave-org-criteria';
-import { resolvePlacement, ESS_PLACEMENTS } from '@/lib/leave-groups';
-import { isStatutoryApplyLeaveType, STATUTORY_APPLY_SEEDED_CODES } from '@/lib/leave-statutory';
+import { STATUTORY_APPLY_SEEDED_CODES } from '@/lib/leave-statutory';
 import { ELIGIBILITY_GENDERS, MARITAL_STATUSES } from '@/lib/person-vocabulary';
-import type { LeaveFormulaEntry } from '@/core/leave-formula';
 import { cn } from '@/lib/utils';
 import { LEAVE_COLOR_TOKENS, LEAVE_ICON_KEYS, type LeaveColorToken, type LeaveIconKey } from '@/lib/leave-visual';
 import { Button, Field, inputCls } from '@/components/ui';
@@ -24,7 +22,6 @@ import {
   LeaveIconPicker,
   MaxConsecutiveForm,
   NegativeBalanceForm,
-  ViewConfigSection,
   asEligList,
   type Action,
   type EarnedSweepFacts,
@@ -42,7 +39,7 @@ import { TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveType
  * changes here is the ARRANGEMENT: the four steps and six sub-steps of the old panel become the five
  * tabs of IA §2, in the order the decisions are actually made —
  *
- *   1 identity     what the leave type is        (F6 F8 F27 F28 F30 F32 + F39 arriving from Payroll impact)
+ *   1 identity     what the leave type is        (F6 F8 F32 + F39 arriving from Payroll impact; bcf3c0ce removed F27 F28 F30)
  *   2 eligibility  who may take it at all        (F13)
  *   3 entitlement  how many days, and who gets which table (F9 F10 F11 F12 F20 F21 F22)
  *   4 application  what an application must satisfy (F14–F19 F23 F24 F25 F29)
@@ -60,7 +57,9 @@ import { TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveType
  * ⚠️ EVERY SUB-FORM KEEPS ITS TRI-STATE MARKER AND ITS HIDDEN `name` (IA §1.2's list, walked form by
  * form). A form that posts `updateTypeAction` without its marker does not fail to save — it saves, and
  * WIPES the columns a neighbouring form owns. No form was merged with another and none was split: 24
- * sub-forms in, 24 sub-forms out, 27 markers in, 27 markers out.
+ * sub-forms in, 24 sub-forms out, 27 markers in, 27 markers out. (Later items removed forms deliberately —
+ * bcf3c0ce took out Employee Visibility, Employee Tab Placement and Employee Leave View Configuration with
+ * their four markers; test/leave-config-types-tabs.test.ts keeps the current list.)
  *
  * ⚠️ NO SERVER ACTION CHANGED SIGNATURE AND NO NEW ACTION WAS WRITTEN. One consequence is visible and
  * is deliberate rather than overlooked: `updateLeaveTypeAction` redirects to `/admin/leave/entitlements`
@@ -171,8 +170,6 @@ export type LeaveTypeTabsData = {
   minAdvanceDays: number | null;
   minAdvanceDayType: 'calendar_days' | 'working_days' | null;
   customMessages: Record<string, string> | null;
-  essViewConfig: Record<string, boolean> | null;
-  formulaExplanations: Record<string, LeaveFormulaEntry> | null;
   dayTypeInclusion: Record<string, boolean> | null;
   color: string | null;
   icon: string | null;
@@ -188,9 +185,6 @@ export type LeaveTypeTabsData = {
    *  never re-spelt here. Optional for older callers and fixtures: absent reads as not refused. */
   eventCycleRefused?: boolean;
   probationEligibility: string | null;
-  visibleToEmployee: boolean | null;
-  employeeCanApply: boolean | null;
-  essPlacement: string | null;
   role: string | null;
   counting: string;
   perDateApproval: boolean;
@@ -216,7 +210,6 @@ export function LeaveTypeTabs({
   orgAssignmentOptions,
   orgInactiveLabels,
   balanceSourceOptions,
-  formulaTemplate,
   entitlementTablesSection,
   accrualPointer,
   approvalReadoutSection,
@@ -260,7 +253,6 @@ export function LeaveTypeTabs({
   orgInactiveLabels?: Record<string, Record<string, string>>;
   /** The types THIS one may draw its balance from — prepared once at page level, not per panel. */
   balanceSourceOptions: { id: string; name: string }[];
-  formulaTemplate: Record<string, LeaveFormulaEntry> | null;
   /** THIS TYPE'S Entitlement Tables + eligibility rules — the SAME shared block the all-types screen
    *  mounts, filtered to one type (IA §2.3: one component, two mount points, never two implementations). */
   entitlementTablesSection?: ReactNode;
@@ -321,8 +313,6 @@ export function LeaveTypeTabs({
     minAdvanceDays,
     minAdvanceDayType,
     customMessages,
-    essViewConfig,
-    formulaExplanations,
     dayTypeInclusion,
     color,
     icon,
@@ -332,9 +322,6 @@ export function LeaveTypeTabs({
     eventMaxTotalDays = null,
     eventCycleRefused = false,
     probationEligibility,
-    visibleToEmployee,
-    employeeCanApply,
-    essPlacement,
     role,
     counting,
     perDateApproval,
@@ -352,9 +339,6 @@ export function LeaveTypeTabs({
     rules,
   } = type;
 
-  // A statutory-entitlement type can never have applications blocked (EA 1955 s.60E/s.60F/s.37/s.60FA).
-  // The question is asked ONCE, in lib/leave-statutory.ts, ROLE FIRST with the seeded codes as fallback.
-  const isStatutoryApply = isStatutoryApplyLeaveType({ role, code });
   // The Code field is editable ONLY for custom (non-statutory) types: the five seeded statutory codes —
   // plus EMERGENCY — are the semantic keys the leave/payroll engine matches on, so renaming one would
   // silently switch those rules off. Mirrors the service guard as a local literal.
@@ -732,35 +716,12 @@ export function LeaveTypeTabs({
                 <p className="text-xs text-muted-foreground">{t('subStep.yearTypeHelp')}</p>
               </div>
 
-              {/* F27 — may an employee apply for this type. `visibility=1`. It no longer carries
-                  visible_to_employee: the placement form below is that column's single writer. */}
-              <div className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">{t('visibility.sectionTitle')}</span>
-                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
-                  <input type="hidden" name="id" value={id} />
-                  {/* preserve the name — this form does not edit it */}
-                  <input type="hidden" name="name" value={name} />
-                  {/* marker: tells the action to touch employee_can_apply (tri-state guard) */}
-                  <input type="hidden" name="visibility" value="1" />
-                  {/* A DISABLED CHECKBOX POSTS NOTHING, and the action reads that absence as FALSE — so a
-                      statutory type needs this hidden twin or its save is refused by the service guard. */}
-                  {isStatutoryApply ? <input type="hidden" name="employeeCanApply" value="on" /> : null}
-                  <label className="flex items-center gap-2 text-xs text-foreground">
-                    <input
-                      type="checkbox"
-                      name="employeeCanApply"
-                      defaultChecked={isStatutoryApply ? true : employeeCanApply !== false}
-                      disabled={isStatutoryApply}
-                      className="size-3.5 rounded border-border disabled:opacity-60"
-                    />
-                    {t('visibility.employeeCanApply')}
-                  </label>
-                  {isStatutoryApply ? (
-                    <p className="text-xs text-amber-600 dark:text-amber-500">{t('visibility.statutoryLocked')}</p>
-                  ) : null}
-                </TabCardForm>
-                <p className="text-xs text-muted-foreground">{t('visibility.help')}</p>
-              </div>
+              {/* bcf3c0ce (owner-approved plan) — Employee Visibility, Employee Tab Placement and Employee Leave
+                  View Configuration are gone. Eligibility alone decides who sees and applies for the type, so
+                  this one line of help (not a setting) points HR to where that is set. */}
+              <p data-testid="employee-access-note" className="text-xs text-muted-foreground">
+                {tTabs('employeeAccessNote')}
+              </p>
 
               {/* F39 — "Send to payroll module". IT ARRIVED HERE FROM THE PAYROLL IMPACT SCREEN because
                   it is a property of the leave type and every other per-type setting is on the type.
@@ -793,12 +754,10 @@ export function LeaveTypeTabs({
                 <p className="text-xs text-muted-foreground">{t('affectsPayrollDeductionHelp')}</p>
               </div>
 
-              {/* 5dce39eb (owner-approved plan) — MORE SETTINGS. Three settings an administrator rarely changes sit
-                  together in one section at the bottom of the tab, CLOSED by default: "Keep this type's name
-                  from the AI", Employee Tab Placement and Employee Leave View Configuration. Only their place
-                  on the page changed: each keeps its own form and its own marker, and posts exactly what it posted
-                  before (3ac01b97: the tab's one Save sends it). A closed <details> hides its children without unmounting
-                  them, so nothing inside loses what was typed when the section is folded away. */}
+              {/* 5dce39eb (owner-approved plan) — MORE SETTINGS, closed by default, at the bottom of the tab. Since
+                  bcf3c0ce it holds one setting, "Keep this type's name from the AI" (Employee Tab Placement and
+                  Employee Leave View Configuration left with the item). A closed <details> hides its children
+                  without unmounting them, so nothing inside loses what was typed when the section is folded away. */}
               <details data-testid="more-settings" className="group rounded-lg border border-border">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-medium text-foreground [&::-webkit-details-marker]:hidden">
                   <span>{tTabs('moreSettings.title')}</span>
@@ -831,48 +790,6 @@ export function LeaveTypeTabs({
                     <p className="text-xs text-muted-foreground">{t('aiSensitiveHelp')}</p>
                   </TabCardForm>
 
-                  {/* F28 — where the type sits on the employee's leave tab. `placement=1`. HIDDEN IS THE
-                      SINGLE VISIBILITY SWITCH: choosing Hidden sets visible_to_employee=false, and this
-                      sub-form is that column's ONLY writer on the screen. */}
-                  <div className="space-y-1.5">
-                    <span className="text-xs font-medium text-muted-foreground">{t('placement.sectionTitle')}</span>
-                    <TabCardForm
-                      kind="type"
-                      action={updateTypeAction}
-                      className="flex flex-wrap items-end gap-2 rounded-lg bg-background p-3"
-                    >
-                      <input type="hidden" name="id" value={id} />
-                      {/* preserve the name — this form does not edit it */}
-                      <input type="hidden" name="name" value={name} />
-                      {/* marker: tells the action to touch ess_placement + the shared visibility flag */}
-                      <input type="hidden" name="placement" value="1" />
-                      <Field label={t('placement.label')}>
-                        <select
-                          name="placementValue"
-                          defaultValue={resolvePlacement(code, essPlacement, visibleToEmployee, role)}
-                          className={`${inputCls} w-40`}
-                        >
-                          {ESS_PLACEMENTS.map((pl) => (
-                            <option key={pl} value={pl}>
-                              {t(`placement.option.${pl}`)}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                    </TabCardForm>
-                    <p className="text-xs text-muted-foreground">{t('placement.help')}</p>
-                  </div>
-
-                  {/* F30 (+F31) — the employee's Leave Summary: which lines they see and how each is
-                      explained. TWO markers, one submit (`essView=1` + `formula=1`). */}
-                  <ViewConfigSection
-                    id={id}
-                    name={name}
-                    essViewConfig={essViewConfig}
-                    formulaExplanations={formulaExplanations}
-                    formulaTemplate={formulaTemplate}
-                    updateTypeAction={updateTypeAction}
-                  />
                 </div>
               </details>
             </CardContent>

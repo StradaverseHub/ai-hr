@@ -155,13 +155,15 @@ describe('fa3f4ccb · OUT OF SCOPE — the statutory protections that were NOT r
   const leaveSrc = read('/core/leave.ts');
   const adminSrc = read('/core/admin.ts');
 
-  it('the EA-1955 right to APPLY for annual and sick leave is untouched', () => {
-    // A different protection from the entitlement floor: it stops HR configuring a lawful leave type so
-    // that employees cannot submit a request at all. The reporter did not ask about it.
+  it('the EA-1955 right to APPLY for annual and sick leave holds by construction', () => {
+    // A different protection from the entitlement floor. bcf3c0ce (owner-approved) removed the "employees can
+    // apply" switch altogether, so HR can no longer close a lawful type to employees at all: eligibility alone
+    // decides, and the can-apply refusal is gone with the switch. The statutory code list itself stays.
     expect(leaveSrc).toContain(
       "export const STATUTORY_APPLY_CODES = ['ANNUAL', 'SICK', 'HOSPITALIZATION', 'MATERNITY', 'PATERNITY'] as const;",
     );
-    expect(leaveSrc).toContain('throw new LeaveApplyNotAllowedError(lt?.name);');
+    expect(leaveSrc).not.toContain('throw new LeaveApplyNotAllowedError(lt?.name);');
+    expect(leaveSrc).toContain('assertEligible(');
   });
 
   it('the updateLeaveType guard on lawful entitlements still stands — and now actually applies', () => {

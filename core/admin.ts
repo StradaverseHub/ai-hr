@@ -18,8 +18,6 @@ import { assertAiMarkChangedByPerson } from './ai-sensitivity';
 // ADR-0077 slice 5 — the per-company install hook (see createCompany).
 import { companyInstallersFor } from './module-activation';
 import { CrossCompanyError } from './org';
-import { isEssViewComponentKey, type EssViewConfig } from './ess-view';
-import { normalizeLeaveFormulaConfig, type LeaveFormulaConfig } from './leave-formula';
 import { isLeaveColorToken, isLeaveIconKey } from '@/lib/leave-visual-keys';
 import { isLeaveCategory, type LeaveCategory } from '../lib/leave-category';
 import { isCurrencyCode } from '../lib/currencies';
@@ -57,7 +55,6 @@ import {
   // test, because a tenant's statutory types are rarely coded the way the pack seeds them.
   EMERGENCY_LEAVE_CODE,
   STATUTORY_APPLY_ROLES,
-  isStatutoryApplyType,
   // r301 (83511d3b) — role-first identity, for the Replacement Leave auto-approve refusal.
   leaveTypeIs,
   type AccrualConfig,
@@ -3299,8 +3296,7 @@ async function otherActiveAnnualLeaveNames(tx: Tx, tenantId: string, excludeId: 
  *           would tell the administrator their save worked. A no-op on any other row.
  *
  * ⚠️ WHAT SWITCHING ON ALSO DOES, disclosed in the approved plan: `isLockedType` (updateLeaveType) then
- * locks the code, and `isStatutoryApplyType` forbids blocking employee applications — both already key on
- * `role = 'annual'`. That is why the switch is a decision the administrator makes and no migration guesses.
+ * locks the code (it keys on `role = 'annual'`; bcf3c0ce retired the can-apply switch it used to lock too). That is why the switch is a decision the administrator makes and no migration guesses.
  *
  * `accrualMethodAfter` is the method the row will hold once THIS save commits (the posted one on the rules
  * path, the stored one on the identity path). Refusals throw `LeaveTypeRuleError`, which both actions
@@ -3327,21 +3323,6 @@ async function resolveAnnualLeaveSwitch(
     if (others.length > 0) {
       throw new LeaveTypeRuleError(
         `${others.join(', ')} is already your Annual Leave. Only one active leave type can be your Annual Leave — switch off “This is our Annual Leave” on ${others.join(', ')} first.`,
-      );
-    }
-    // r299 fix pass — the plan tells the reporter that marking a type as Annual Leave means "employees can
-    // never be blocked from applying for it". That is enforced when the switch is ALREADY on (the statutory
-    // can-apply lock asks the role); a type whose applications were blocked BEFORE switching on would keep
-    // refusing employees while its tab showed the box ticked and locked. Refuse rather than silently flip a
-    // second setting: HR allows applications first, then switches this on.
-    const [applyRow] = await tx
-      .select({ employeeCanApply: leaveType.employeeCanApply })
-      .from(leaveType)
-      .where(eq(leaveType.id, row.id))
-      .limit(1);
-    if (applyRow?.employeeCanApply === false) {
-      throw new LeaveTypeRuleError(
-        `Employees are currently blocked from applying for ${row.name}. Annual Leave is a statutory entitlement that employees must always be able to apply for — allow applications for ${row.name} first, then switch on “This is our Annual Leave”.`,
       );
     }
     return { roleSet: { role: 'annual' as const }, roleBefore, roleAfter: 'annual' };
@@ -3481,34 +3462,19 @@ export async function updateLeaveType(
     // another rule's message. Any future writer of this column MUST follow the same merge-in-transaction
     // convention. Each message is capped at 500 chars and only known rule keys are accepted.
     customMessages?: Record<string, string> | null;
-    // Employee Leave View Configuration (feedback 65dec703 / dup 1fedb473): which ESS breakdown components an
-    // employee may see for this leave type. OWN tri-state (undefined = ess_view_config column untouched),
-    // mirroring perDateApproval — its own sub-form posts `essView=1` so an unrelated save never resets it.
-    // A full { key: boolean } map is REPLACED wholesale (not merged): the admin checklist always posts the
-    // complete set of known keys, so there is no partial-key clobber risk (unlike customMessages). null ⇒
-    // clear (revert to all-visible default). Every key MUST be in the closed allow-list (core/ess-view.ts);
-    // an unknown key is rejected. Value false ⇒ hidden in ESS; missing/true ⇒ visible.
-    essViewConfig?: EssViewConfig | null;
-    // Leave Entitlement Formula Management (feedback 79011509, consolidated by 2bc2f2a3): HR-authored
-    // per-component explanation store. OWN tri-state (undefined = formula_explanations column untouched),
-    // mirroring essViewConfig — the merged view-configuration sub-form posts `formula=1` (alongside
-    // `essView=1`) so an unrelated save never resets it. The full { key: entry } map is REPLACED wholesale
-    // (the editor always posts the complete key set). Each entry's free-text fields are trimmed; blank fields
-    // (and all-blank entries) are dropped; an empty result ⇒ null (clear). Every key MUST be in the closed
-    // allow-list (core/leave-formula.ts LEAVE_EXPLANATION_KEYS — the 7 legacy calc-breakdown keys ∪ every
-    // ess-view key); an unknown key is rejected. Explanation layer only — never read for entitlement /
-    // accrual / eligibility / workflow / payroll.
-    formulaExplanations?: LeaveFormulaConfig | null;
+    // bcf3c0ce (owner-approved plan) — `essViewConfig` and `formulaExplanations` are NO LONGER ACCEPTED. The
+    // Employee Leave View Configuration left the screen; every line is shown with one standard explanation. The
+    // columns are kept (reversible) but this service has no writer for them, so no stale save can change them.
     // Day Type Inclusion (feedback ef6d7146): the five-toggle re-inclusion vector { offDay, restDay,
     // publicHoliday, companyHoliday, shutdownDay }. OWN tri-state (undefined = day_type_inclusion column
-    // untouched), mirroring essViewConfig — its own "Day Type Inclusion" sub-form posts `dayTypeInclusion=1`
+    // untouched) — its own "Day Type Inclusion" sub-form posts `dayTypeInclusion=1`
     // so an unrelated save never resets it. null ⇒ clear (revert to the counting-mode default). An all-false
     // vector is normalised to null (≡ working_days behaviour, so the counting kernel stays on its legacy
     // byte-identical path). See core/leave.ts dayWeight / normalizeDayTypeInclusion.
     dayTypeInclusion?: DayTypeInclusion | null;
     // Leave Type Visual Configuration Enhancement (feedback 639fdf77): OPTIONAL, DISPLAY-ONLY colour theme +
     // icon shown on the employee self-service Leave tab. OWN tri-state (undefined = column untouched),
-    // mirroring perDateApproval/essViewConfig — the visual sub-form posts `visual=1` so an unrelated save
+    // mirroring perDateApproval — the visual sub-form posts `visual=1` so an unrelated save
     // never resets them. color must be in the 7-token allow-list (lib/leave-visual.ts) or null/'' to clear;
     // icon must be a known icon-registry key or null/'' to clear. NEVER read for entitlement / eligibility /
     // workflow / calculation — purely cosmetic. Empty string ⇒ null (never store '').
@@ -3542,34 +3508,10 @@ export async function updateLeaveType(
     /** Bulk-job conversion: the web save passes true so the a2c correction runs as the background A2C job
      *  (admitted in this transaction, staged and released at once). Other callers keep the inline correction. */
     a2cInBackground?: boolean;
-    // Leave Type Employee Visibility (feedback 7b11f1c1; contract narrowed by 464b58e6). Both remain
-    // tri-state (undefined = column untouched, null = clear), but they are no longer BOTH posted from one
-    // sub-form and the old wording here described a form that no longer exists:
-    //   · `employeeCanApply` is what the Employee Visibility sub-form posts, and now the ONLY thing it
-    //     posts — its `visibility=1` marker still stops an unrelated save resetting it.
-    //   · `visibleToEmployee` is written from the Employee Tab Placement select alone. It stayed the one
-    //     hidden mechanism (resolvePlacement reads it); 464b58e6 removed the second control that also
-    //     wrote it, which is the duplication that item exists to remove. A caller may still set it
-    //     directly — this is the service contract, not the form's.
-    // STATUTORY SAFETY: employeeCanApply=false is REJECTED for a statutory-entitlement type, because an
-    // employee must always be able to exercise a lawful entitlement. THAT TEST IS ROLE-FIRST, NOT
-    // CODE-FIRST — it has been since 65f466e2, and saying "when the type's code is ANNUAL / SICK / …" was
-    // the stale sentence behind this whole item: production's types are coded MTL, PTL and EL while
-    // carrying role maternity / paternity / emergency, so a code-only reading called them ordinary, left
-    // the box editable, and refused only after Save. lib/leave-statutory.ts now mirrors this precedence
-    // client-side so the screen locks the box for the same set the service refuses.
-    // Gating applies ONLY to /me reads + requestLeave; admin/HR reads are never gated.
-    visibleToEmployee?: boolean | null;
-    employeeCanApply?: boolean | null;
-    // Leave grouping visibility (feedback b653ac1b): the HR-chosen placement of this leave type on the
-    // employee self-service Leave tab — 'primary' | 'secondary' | 'hidden'. OWN tri-state (undefined =
-    // untouched), mirroring visibleToEmployee — the placement sub-form posts `placement=1` so an unrelated
-    // save never resets it. HIDDEN REUSES THE SINGLE VISIBILITY SWITCH (7b11f1c1): 'hidden' is translated to
-    // visible_to_employee=false (never stored in ess_placement, which a DB CHECK constrains to
-    // primary|secondary); 'primary'/'secondary' store the value AND set visible_to_employee=true (un-hide);
-    // null clears the override (revert to the code-keyed default + un-hide). Presentation/config only — never
-    // touches entitlement / accrual / eligibility / workflow / payroll.
-    essPlacement?: 'primary' | 'secondary' | 'hidden' | null;
+    // bcf3c0ce (owner-approved plan) — `visibleToEmployee`, `employeeCanApply` and `essPlacement` are NO LONGER
+    // ACCEPTED. Employee Visibility and Employee Tab Placement left the screen: eligibility alone decides who
+    // sees and applies for a type, and the placement is the built-in default (lib/leave-groups.ts). Their
+    // columns are kept (reversible) but have no writer here.
     // Edit Paid/Unpaid on rename (feedback 75953777): the paid/unpaid flag is the payroll-deduction source of
     // truth (schema paid boolean notNull default true). OWN tri-state (undefined = paid column untouched),
     // mirroring perDateApproval — the identity/rename sub-form posts an `identity=1` marker and always forwards
@@ -3762,7 +3704,7 @@ export async function updateLeaveType(
   // fixed allow-list of rule keys — currently only the one rule that exists (backdating). A future rule
   // adds its config-field name here and to the LeaveType schema comment.
   const touchCustomMessages = p.customMessages !== undefined;
-  // Day Type Inclusion (feedback ef6d7146): OWN tri-state, mirroring touchEssViewConfig — the "Day Type
+  // Day Type Inclusion (feedback ef6d7146): OWN tri-state — the "Day Type
   // Inclusion" sub-form posts `dayTypeInclusion=1`, any other save omits it so day_type_inclusion stays
   // untouched. The normaliser coerces to strict booleans and collapses an all-false vector to null (inert).
   const touchDayTypeInclusion = p.dayTypeInclusion !== undefined;
@@ -3819,69 +3761,7 @@ export async function updateLeaveType(
     throw new Error('Probation eligibility must be confirmed_only or probation_only.');
   }
   const probationSet = touchProbation ? { probationEligibility: p.probationEligibility ?? null } : {};
-  // Leave Type Employee Visibility (7b11f1c1): two INDEPENDENT OWN tri-states, mirroring touchLeaveUnit — the
-  // visibility sub-form posts `visibility=1`, any other save omits both so the columns stay untouched. The
-  // statutory-code guard on employeeCanApply=false runs inside the transaction below (it needs the type code).
-  const touchVisibleToEmployee = p.visibleToEmployee !== undefined;
-  const touchEmployeeCanApply = p.employeeCanApply !== undefined;
-  const visibleToEmployeeSet = touchVisibleToEmployee ? { visibleToEmployee: p.visibleToEmployee ?? null } : {};
-  const employeeCanApplySet = touchEmployeeCanApply ? { employeeCanApply: p.employeeCanApply ?? null } : {};
-  // Leave grouping visibility (b653ac1b): OWN tri-state, mirroring touchVisibleToEmployee — the placement
-  // sub-form posts `placement=1`, any other save omits it so both the ess_placement column and the shared
-  // visibility flag stay untouched. Map the 3-way choice onto the stored column + the single visibility
-  // switch (7b11f1c1): 'hidden' ⇒ clear ess_placement + set visible_to_employee=false (the ONE hidden
-  // mechanism — never a second column); 'primary'/'secondary' ⇒ store it + set visible_to_employee=true
-  // (a placed type is by definition visible); null ⇒ clear both (revert to code-keyed default + un-hide).
-  const touchPlacement = p.essPlacement !== undefined;
-  if (touchPlacement && p.essPlacement != null && !['primary', 'secondary', 'hidden'].includes(p.essPlacement)) {
-    throw new Error('Leave placement must be primary, secondary, or hidden.');
-  }
-  let placementColSet: { essPlacement?: string | null } = {};
-  let placementVisibilitySet: { visibleToEmployee?: boolean | null } = {};
-  if (touchPlacement) {
-    if (p.essPlacement === 'hidden') {
-      placementColSet = { essPlacement: null };
-      placementVisibilitySet = { visibleToEmployee: false };
-    } else if (p.essPlacement === 'primary' || p.essPlacement === 'secondary') {
-      placementColSet = { essPlacement: p.essPlacement };
-      placementVisibilitySet = { visibleToEmployee: true };
-    } else {
-      // null ⇒ clear the override entirely: revert to the code-keyed default AND un-hide.
-      placementColSet = { essPlacement: null };
-      placementVisibilitySet = { visibleToEmployee: null };
-    }
-  }
-  // Employee Leave View Configuration (65dec703): OWN tri-state, mirroring touchPartial — the ESS-view
-  // sub-form posts `essView=1`, any other save omits essViewConfig so ess_view_config stays untouched.
-  const touchEssViewConfig = p.essViewConfig !== undefined;
-  // Validate against the closed component-key allow-list up front (reject unknown keys) and normalize to a
-  // clean { key: boolean } map. null ⇒ clear (all-visible default). This map REPLACES the column wholesale.
-  let nextEssViewConfig: EssViewConfig | null | undefined;
-  if (touchEssViewConfig) {
-    if (p.essViewConfig === null) {
-      nextEssViewConfig = null;
-    } else {
-      const cleaned: EssViewConfig = {};
-      for (const key of Object.keys(p.essViewConfig!)) {
-        if (!isEssViewComponentKey(key)) {
-          throw new Error(`Unknown leave-view component key: ${key}.`);
-        }
-        cleaned[key] = !!p.essViewConfig![key];
-      }
-      // An empty map is indistinguishable from "all visible" — store null so the default path stays clean.
-      nextEssViewConfig = Object.keys(cleaned).length === 0 ? null : cleaned;
-    }
-  }
-  // Leave Entitlement Formula Management (79011509): OWN tri-state, mirroring touchEssViewConfig — the formula
-  // editor sub-form posts `formula=1`, any other save omits formulaExplanations so the column stays untouched.
-  // Validate + normalise (reject unknown keys, trim, drop blank fields/entries, cap length); an all-blank map ⇒
-  // null (clear). This map REPLACES the column wholesale.
-  const touchFormulaExplanations = p.formulaExplanations !== undefined;
-  let nextFormulaExplanations: LeaveFormulaConfig | null | undefined;
-  if (touchFormulaExplanations) {
-    nextFormulaExplanations = p.formulaExplanations === null ? null : normalizeLeaveFormulaConfig(p.formulaExplanations!);
-  }
-  // Leave Type Visual Configuration Enhancement (639fdf77): OWN tri-state, mirroring touchEssViewConfig — the
+  // Leave Type Visual Configuration Enhancement (639fdf77): OWN tri-state — the
   // visual sub-form posts `visual=1`, any other save omits color/icon so those columns stay untouched. Both
   // keys are touched together (one sub-form). An empty string clears (⇒ null). color is validated against the
   // 7-token allow-list; icon against the icon-registry keys — an out-of-list value is rejected.
@@ -4107,10 +3987,6 @@ export async function updateLeaveType(
         // on every row, silently reinstating the code-only comparison this item exists to replace — and
         // nothing would fail: the guards would simply go quiet again, exactly as they have been.
         role: leaveType.role,
-        visibleToEmployee: leaveType.visibleToEmployee,
-        employeeCanApply: leaveType.employeeCanApply,
-        // Leave grouping visibility (b653ac1b): feeds the before/after placement audit diff.
-        essPlacement: leaveType.essPlacement,
         // Leave Type master page (feedback 097de541): selected for the rename-uniqueness check (below) and the
         // description audit diff (MUST be here or before?.description is always undefined).
         description: leaveType.description,
@@ -4145,10 +4021,6 @@ export async function updateLeaveType(
         // Must be selected so before?.customMessages reflects what was actually stored — without it the
         // audit diff and the read-then-patch merge would always see undefined (silently clobbering).
         customMessages: leaveType.customMessages,
-        // ESS view config (65dec703): selected for the before/after audit diff.
-        essViewConfig: leaveType.essViewConfig,
-        // Leave Entitlement Formula Management (79011509): selected for the before/after audit diff.
-        formulaExplanations: leaveType.formulaExplanations,
         // Day Type Inclusion (ef6d7146): selected for the before/after audit diff.
         dayTypeInclusion: leaveType.dayTypeInclusion,
         // Visual config (639fdf77): selected for the before/after audit diff.
@@ -4335,24 +4207,6 @@ export async function updateLeaveType(
       codeSet = { code: normalizedNewCode };
       codeChanged = true;
     }
-    // Leave Type Employee Visibility (7b11f1c1) — STATUTORY SAFETY. Refuse to close off employee applications
-    // on a leave type that carries a Malaysian statutory entitlement (ANNUAL / SICK / HOSPITALIZATION per EA
-    // 1955 s.60E/s.60F, MATERNITY per s.37, PATERNITY per s.60FA): an employee must always be able to exercise
-    // a lawful entitlement, so a well-meant configuration can never silently deny it. visible_to_employee=false
-    // is NOT blocked on these (HR can still grant the leave directly), only the can-apply block. The type code
-    // is immutable, so `before.code` is authoritative.
-    if (
-      touchEmployeeCanApply &&
-      p.employeeCanApply === false &&
-      before &&
-      // 65f466e2 — role first, seeded codes as the fallback. Production's MTL/PTL were never in the code
-      // list, so the statutory right to APPLY was unprotected on exactly the types the law names.
-      isStatutoryApplyType(before)
-    ) {
-      throw new Error(
-        `${before.code} is a statutory leave entitlement — employees must be able to apply for it. You cannot block applications for this leave type.`,
-      );
-    }
     // Custom validation messages: read-then-patch-then-write on the SHARED JSONB column. Start from what is
     // already stored, apply the caller's touched keys: a value that is empty or all-whitespace after trim is
     // treated as "not configured" and the key is REMOVED (never stored as an empty string, so it round-trips
@@ -4409,19 +4263,10 @@ export async function updateLeaveType(
     mergeLeaveTypeUpdateValues((touchBalanceSource ? { balanceSourceTypeId: p.balanceSourceTypeId ?? null } : {}));
     mergeLeaveTypeUpdateValues(allowUplSet);
     mergeLeaveTypeUpdateValues((touchCustomMessages ? { customMessages: nextCustomMessages } : {}));
-    mergeLeaveTypeUpdateValues((touchEssViewConfig ? { essViewConfig: nextEssViewConfig } : {}));
-    mergeLeaveTypeUpdateValues((touchFormulaExplanations ? { formulaExplanations: nextFormulaExplanations } : {}));
     mergeLeaveTypeUpdateValues(dayTypeInclusionSet);
     mergeLeaveTypeUpdateValues(overrideRulesSet);
     mergeLeaveTypeUpdateValues(leaveUnitSet);
     mergeLeaveTypeUpdateValues((deferredA2cJobId ? { pendingYearCycleJobId: deferredA2cJobId } : touchYearCycle ? { ...yearCycleSet, pendingYearCycleJobId: null } : {}));
-    mergeLeaveTypeUpdateValues(visibleToEmployeeSet);
-    mergeLeaveTypeUpdateValues(employeeCanApplySet);
-    // Leave grouping visibility (b653ac1b): the stored placement column + the shared visibility flag it
-    // drives (Hidden ⇒ flag false). Spread AFTER visibleToEmployeeSet so, in the (mutually-exclusive by
-    // marker) case both were somehow forwarded, the placement decision is authoritative.
-    mergeLeaveTypeUpdateValues(placementColSet);
-    mergeLeaveTypeUpdateValues(placementVisibilitySet);
     // r299 (3de1453a): the Annual Leave switch's patch — empty unless the role actually moves.
     mergeLeaveTypeUpdateValues(roleSet);
     // r301 (83511d3b): the Cancel Approved Leave card — empty unless that card saved.
@@ -4521,8 +4366,6 @@ export async function updateLeaveType(
             : {}),
           ...(touchPartial ? { perDateApproval: before?.perDateApproval ?? null } : {}),
           ...(touchCustomMessages ? { customMessages: before?.customMessages ?? null } : {}),
-          ...(touchEssViewConfig ? { essViewConfig: before?.essViewConfig ?? null } : {}),
-          ...(touchFormulaExplanations ? { formulaExplanations: before?.formulaExplanations ?? null } : {}),
           ...(touchDayTypeInclusion ? { dayTypeInclusion: before?.dayTypeInclusion ?? null } : {}),
           ...(touchVisual ? { color: before?.color ?? null, icon: before?.icon ?? null } : {}),
           ...(touchLeaveUnit ? { leaveUnit: before?.leaveUnit ?? null } : {}),
@@ -4531,10 +4374,6 @@ export async function updateLeaveType(
           // 2e1666ba Part 3 — the Event / Lifetime Quota numbers travel with the cycle.
           ...(touchYearCycle && !deferredA2cJobId ? { eventDaysPerEvent: before?.eventDaysPerEvent ?? null, eventMaxEvents: before?.eventMaxEvents ?? null, eventMaxTotalDays: before?.eventMaxTotalDays ?? null } : {}),
           ...(touchProbation ? { probationEligibility: before?.probationEligibility ?? null } : {}),
-          ...(touchVisibleToEmployee ? { visibleToEmployee: before?.visibleToEmployee ?? null } : {}),
-          ...(touchEmployeeCanApply ? { employeeCanApply: before?.employeeCanApply ?? null } : {}),
-          // Leave grouping visibility (b653ac1b): record both the stored column and the shared flag it drives.
-          ...(touchPlacement ? { essPlacement: before?.essPlacement ?? null, visibleToEmployee: before?.visibleToEmployee ?? null } : {}),
           ...(touchDescription ? { description: before?.description ?? null } : {}),
           // r299 (3de1453a): the role the Annual Leave switch saw, recorded whenever the switch was posted.
           ...(touchAnnualLeave ? { role: annualSwitch.roleBefore } : {}),
@@ -4606,18 +4445,12 @@ export async function updateLeaveType(
             : {}),
           ...(touchPartial ? { perDateApproval: p.perDateApproval ?? before?.perDateApproval ?? null } : {}),
           ...(touchCustomMessages ? { customMessages: nextCustomMessages ?? null } : {}),
-          ...(touchEssViewConfig ? { essViewConfig: nextEssViewConfig ?? null } : {}),
-          ...(touchFormulaExplanations ? { formulaExplanations: nextFormulaExplanations ?? null } : {}),
           ...(touchDayTypeInclusion ? { dayTypeInclusion: nextDayTypeInclusion ?? null } : {}),
           ...(touchVisual ? { color: nextColor ?? null, icon: nextIcon ?? null } : {}),
           ...(touchLeaveUnit ? { leaveUnit: p.leaveUnit ?? before?.leaveUnit ?? null } : {}),
           ...(touchYearCycle && !deferredA2cJobId ? { yearCycleOverride: p.yearCycleOverride ?? null } : {}),
           ...(touchYearCycle && !deferredA2cJobId ? eventQuotaSet : {}),
           ...(touchProbation ? { probationEligibility: p.probationEligibility ?? null } : {}),
-          ...(touchVisibleToEmployee ? { visibleToEmployee: p.visibleToEmployee ?? null } : {}),
-          ...(touchEmployeeCanApply ? { employeeCanApply: p.employeeCanApply ?? null } : {}),
-          // Leave grouping visibility (b653ac1b): the resolved next values (Hidden ⇒ column null + flag false).
-          ...(touchPlacement ? { essPlacement: placementColSet.essPlacement ?? null, visibleToEmployee: placementVisibilitySet.visibleToEmployee ?? null } : {}),
           ...(touchDescription ? { description: nextDescription ?? null } : {}),
           ...(touchAnnualLeave ? { role: annualSwitch.roleAfter } : {}),
           ...(touchCancelApproved

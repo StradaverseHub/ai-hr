@@ -15890,7 +15890,7 @@
       "codeRequired": "Enter a code.",
       "codeShape": "Use 2 to 32 capital letters, digits or underscores, starting with a letter (for example AL or STUDY_LEAVE).",
       "codeTaken": "The code {code} is already used by {name}. Choose another code.",
-      "basicMoreSettingsNote": "Rarely changed settings (Keep the name from the AI, Employee Tab Placement and the employee leave view) stay on the leave type's first tab.",
+      "basicMoreSettingsNote": "The rarely changed setting Keep the name from the AI stays on the leave type's first tab.",
       "saving": "Saving…",
       "next": "Next",
       "back": "Back",
@@ -15997,7 +15997,7 @@
       },
       "moreSettings": {
         "title": "More settings",
-        "hint": "Where this leave type appears on the employee’s Leave tab, what employees see in their leave summary, and whether the AI is told this type’s name."
+        "hint": "Whether the AI is told this type’s name."
       },
       "entitlementStep": {
         "schemeExplainer": "Eligibility (the Who is eligible tab) decides whether an employee can take this leave type. A benefit scheme decides WHICH entitlement table an employee receives where there is more than one; anyone no scheme covers receives the default entitlement table named here."
@@ -16014,7 +16014,8 @@
         "invalid": "Nothing was saved. Reload the page and try again.",
         "notFound": "This leave type no longer exists. Nothing was saved.",
         "unexpected": "We could not save because of an unexpected problem. Nothing was saved. Please try again."
-      }
+      },
+      "employeeAccessNote": "Employees see and can apply for this leave type when they are eligible for it. Set this on Who is eligible."
     },
     "leaveConfigBalanceHealth": {
       "pageDescription": "Which leave types can produce a balance today, and what is missing before the rest can."

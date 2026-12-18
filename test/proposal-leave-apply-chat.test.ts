@@ -193,7 +193,8 @@ describe('a range or a half day: the prefilled Request Leave form is the confirm
  it('validates the prefill as the caller: a type no longer on their menu, or another person\'s employment, is refused',async()=>{
   const proposal=await chat({leaveType:'Compassionate',startDate:date,endDate:nextDate},'compassionate leave '+date+' to '+nextDate);
   expect(proposal.body.what.selectors.leaveTypeId).toBe(compassionateId);
-  await owner.db.update(schema.leaveType).set({employeeCanApply:false}).where(eq(schema.leaveType.id,compassionateId));
+  // bcf3c0ce: eligibility alone takes a type off the menu (the stored can-apply switch is no longer read).
+  await owner.db.update(schema.leaveType).set({eligibility:{minServiceMonths:600}}).where(eq(schema.leaveType.id,compassionateId));
   expect(await leaveApplyEditHref(await caller(),proposal,'en')).toEqual({ok:false,reason:'unavailable'});
   // Correctly signed, for this login, but about the colleague's employment: never prefilled.
   const ctx:SessionContext=await caller();
@@ -208,7 +209,7 @@ describe('a range or a half day: the prefilled Request Leave form is the confirm
 describe('a leave type named in the person\'s own language',()=>{
  it('maps 病假 and its synonyms to the caller\'s Medical Leave, asks when two types fit, and never picks one they cannot apply for',async()=>{
   const [medical]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'MEDICAL',name:'Medical Leave',role:'sick',paid:true,allowNegativeBalance:true}).returning({id:schema.leaveType.id});
-  const [maternity]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'MATERNITY',name:'Maternity Leave',role:'maternity',paid:true,allowNegativeBalance:true,employeeCanApply:false}).returning({id:schema.leaveType.id});
+  const [maternity]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'MATERNITY',name:'Maternity Leave',role:'maternity',paid:true,allowNegativeBalance:true,eligibility:{minServiceMonths:600}}).returning({id:schema.leaveType.id});
   const ctx=await caller(),before=await counts();
   // The evaluation's defect: a Chinese request for sick leave asked for the type again.
   for(const [words,given] of [['我想请病假','病假'],['Saya nak cuti sakit','cuti sakit'],['Tôi muốn nghỉ ốm','nghỉ ốm'],['மருத்துவ விடுப்பு வேண்டும்','மருத்துவ விடுப்பு'],['ขอลาป่วย','ลาป่วย'],['I need sick leave','sick leave']] as const){

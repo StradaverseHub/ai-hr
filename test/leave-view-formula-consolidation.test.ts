@@ -14,6 +14,10 @@
  *   • wording is written once: a leave type with no configuration of its own is PRE-FILLED from the first
  *     leave type that has one, per item, without overwriting anything and without writing until Save.
  *
+ * bcf3c0ce (owner-approved) REMOVED the admin editor: every summary line is shown, each with one standard
+ * explanation (leave.breakdown.summaryTip.*). The pure helpers stay and are still pinned; the admin block below
+ * now pins the removal.
+ *
  * DB-free guard suite (repo convention for UI-only files): unit tests over the core key set, the
  * normalise/resolve round-trip and the template helpers, plus source/i18n drift guards.
  */
@@ -149,76 +153,35 @@ describe('ed17a4f9 §4 · smart content reuse: write the wording once', () => {
     expect(actions.includes('leaveFormulaTemplateFrom')).toBe(false);
     expect(actions.includes('applyLeaveFormulaTemplate')).toBe(false);
     // It is resolved ONCE per page off the already-loaded leave types — no extra query, no N+1.
+    // bcf3c0ce: the editor the template pre-filled is gone with Employee Leave Summary Configuration, so the page
+    // no longer resolves one either. The pure helpers remain (unit-tested above) but nothing on the screen uses them.
     const page = read('/app/admin/leave-config/types/page.tsx');
-    expect(page.includes('leaveFormulaTemplateFrom')).toBe(true);
-    expect(page.includes('formulaTemplate={formulaTemplate}')).toBe(true);
+    expect(page.includes('leaveFormulaTemplateFrom')).toBe(false);
+    expect(page.includes('formulaTemplate')).toBe(false);
   });
 });
 
-describe('admin: ONE merged sub-form, now over the nine summary items', () => {
+describe('bcf3c0ce · admin: Employee Leave Summary Configuration is removed', () => {
   const panelSrc = ['/app/admin/leave-config/types/page.tsx', '/app/admin/leave-config/types/leave-type-tabs.tsx', '/app/admin/leave-config/types/leave-type-sub-forms.tsx']
     .map((f) => read(f))
     .join('\n');
+  const actionsSrc = read('/app/admin/actions.ts');
 
   it('the standalone Leave Entitlement Formula Management section stays removed', () => {
     expect(panelSrc.includes("t('formula.sectionTitle')")).toBe(false);
     expect(panelSrc.includes("t('formula.help')")).toBe(false);
   });
 
-  it('one form posts BOTH tri-state markers — essView selections + explanations save together', () => {
-    expect(panelSrc.match(/name="essView"/g)).toHaveLength(1);
-    expect(panelSrc.match(/name="formula"/g)).toHaveLength(1);
-    // 3ac01b97 — a card of tab 1's one Save: <TabCardForm>, rendering the same <form>.
-    const formStart = panelSrc.lastIndexOf('<TabCardForm', panelSrc.indexOf('name="essView"'));
-    expect(formStart).toBeGreaterThan(-1);
-    const form = panelSrc.slice(formStart, panelSrc.indexOf('</TabCardForm>', formStart));
-    expect(form.includes('name="essView"')).toBe(true);
-    expect(form.includes('name="formula"')).toBe(true);
-    expect(form.includes('essView_${key}')).toBe(true);
+  it('no form on the screen posts the essView or formula markers, or any of their fields', () => {
+    for (const gone of ['name="essView"', 'name="formula"', 'essView_${key}', 'formula_${fieldKey}_description', 'formula_${fieldKey}_formula', '<ViewConfigSection', 'formulaTemplate']) {
+      expect(panelSrc.includes(gone), gone).toBe(false);
+    }
   });
 
-  it('5dce39eb — the section is mounted inside tab 1\'s collapsed More settings, its form and markers unchanged', () => {
-    const tabs = read('/app/admin/leave-config/types/leave-type-tabs.tsx');
-    const more = tabs.indexOf('<details data-testid="more-settings"');
-    const mount = tabs.indexOf('<ViewConfigSection');
-    expect(more).toBeGreaterThan(-1);
-    expect(mount).toBeGreaterThan(more);
-    expect(mount).toBeLessThan(tabs.indexOf('</details>', more));
-    // Mounted exactly once on the screen.
-    expect(tabs.match(/<ViewConfigSection/g)).toHaveLength(1);
-  });
-
-  it('ticking an item reveals its editor (hidden, not unmounted, when unticked)', () => {
-    expect(panelSrc).toMatch(/checked=\{on\}/);
-    expect(panelSrc).toMatch(/onChange=\{\(\) => toggle\(key\)\}/);
-    // Concealed with `hidden` so the inputs STILL POST — an untick+save never wipes a stored explanation.
-    expect(panelSrc).toMatch(/hidden=\{!on\}/);
-    // The FormData contract names are unchanged for the two surviving fields.
-    expect(panelSrc.includes('formula_${fieldKey}_description')).toBe(true);
-    expect(panelSrc.includes('formula_${fieldKey}_formula')).toBe(true);
-    // ed17a4f9: the Result input is gone from the form, so nothing posts it.
-    expect(panelSrc.includes('formula_${fieldKey}_result')).toBe(false);
-  });
-
-  it('the special-cased calc-breakdown block (seven legacy sub-editors) is gone with its section', () => {
-    expect(panelSrc.includes("key === 'entitlementCalcBreakdown'")).toBe(false);
-    expect(panelSrc.includes('LEAVE_FORMULA_COMPONENT_KEYS')).toBe(false);
-    expect(panelSrc.includes('formula.component.')).toBe(false);
-  });
-
-  it('template-sourced wording is LABELLED as a suggestion, so HR knows it is not stored yet', () => {
-    expect(panelSrc.includes('formulaTemplate')).toBe(true);
-    expect(panelSrc.includes('applyLeaveFormulaTemplate')).toBe(true);
-    expect(panelSrc.includes("t('formula.templateHint')")).toBe(true);
-    // "From the template" means: this type has none of its own for this item.
-    expect(panelSrc.includes('!formulaExplanations?.[key] && defaults[key] != null')).toBe(true);
-  });
-
-  it('the action builds the explanation map over the (now narrowed) key list, and drops the result field', () => {
-    const actionsSrc = read('/app/admin/actions.ts');
-    expect(actionsSrc.includes('LEAVE_EXPLANATION_KEYS.map')).toBe(true);
-    expect(actionsSrc.includes('LEAVE_FORMULA_COMPONENT_KEYS')).toBe(false);
-    expect(actionsSrc.includes('formula_${key}_result')).toBe(false);
+  it('the action builds neither map any more, so nothing it saves can write ess_view_config or formula_explanations', () => {
+    expect(actionsSrc.includes('LEAVE_EXPLANATION_KEYS.map')).toBe(false);
+    expect(actionsSrc.includes('ESS_VIEW_COMPONENT_KEYS')).toBe(false);
+    expect(actionsSrc.includes('formula_${key}_')).toBe(false);
   });
 });
 

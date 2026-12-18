@@ -334,15 +334,14 @@ describe('leaveTypeApplySummary: Pending / Taken / Balance', () => {
   });
 });
 
-describe('leaveApplySummaryAction: ESS gating vs the on-behalf escape hatch', () => {
-  it('a self-service employee gets their OWN figures, gated by ess_view_config', async () => {
+describe('leaveApplySummaryAction: own figures vs the on-behalf path', () => {
+  it('bcf3c0ce — a self-service employee gets every one of their OWN figures, whatever view setting was stored', async () => {
     const e = await hire('Self');
     await grantLedger(e.employmentId, annualId, '10.00');
-    // HR hid "Pending approval" from the employee view; Available and Taken stay visible, so Balance — which
-    // 082fa566 made the row Available is derived from — stays visible with them.
+    // A value stored before the per-line employee view setting was retired: no longer read.
     await owner.db
       .update(schema.leaveType)
-      .set({ essViewConfig: { pendingApproval: false } })
+      .set({ essViewConfig: { pendingApproval: false, available: false } })
       .where(eq(schema.leaveType.id, annualId));
     const uid = await createAppUser(b.tenantId, e.personId, 'employee');
     actionCtx = { tenantId: b.tenantId, userId: uid, personId: e.personId, roles: ['employee'] };
@@ -350,29 +349,10 @@ describe('leaveApplySummaryAction: ESS gating vs the on-behalf escape hatch', ()
     // No employmentId posted — the self-service form does not render the Employee selector.
     const s = await leaveApplySummaryAction({ employmentId: '', leaveTypeId: annualId });
     expect(s).not.toBeNull();
-    expect(s!.pending).toBeNull(); // gated out ⇒ renders as a dash
+    expect(s!.pending).toBe(0);
     expect(s!.taken).toBe(0);
     expect(s!.balance).toBe(10);
     expect(s!.available).toBe(10);
-  });
-
-  it('hiding Available hides the gross Balance with it (082fa566: no leak through the derivation)', async () => {
-    const e = await hire('GatedAvail');
-    await grantLedger(e.employmentId, annualId, '10.00');
-    // Balance carries no ess-view key of its own, but it is now the figure Available is visibly derived FROM.
-    // Handing it back while Available is hidden would show HR's hidden number in the next column along — the
-    // same leak deriveBalanceRow closes on the balance table with the same two-key test.
-    await owner.db
-      .update(schema.leaveType)
-      .set({ essViewConfig: { available: false } })
-      .where(eq(schema.leaveType.id, annualId));
-    const uid = await createAppUser(b.tenantId, e.personId, 'employee');
-    actionCtx = { tenantId: b.tenantId, userId: uid, personId: e.personId, roles: ['employee'] };
-
-    const s = await leaveApplySummaryAction({ employmentId: '', leaveTypeId: annualId });
-    expect(s!.available).toBeNull();
-    expect(s!.balance).toBeNull();
-    expect(s!.taken).toBe(0); // its own key is untouched
   });
 
   it('an admin applying ON BEHALF gets that employee\'s figures UNGATED', async () => {
