@@ -69,7 +69,10 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Board 773bab8f (Support Tickets, owner decision "List like siblings"): +3 entries, page:/support/tickets,
 // page:/support/tickets/new and page:/support/desk (semantic, corpus; their guide gap is closed by support-tickets), beside
 // the other self-service pages. No AI reads, tools or corpus turns name support tickets in stage 1: 369/358/233/4/352.
-const CEILING={entries:369,semantic:358,guide:233,readiness:4,corpus:352} as const;
+// Board 9fc1a7ab Stage 1 (Leave Configuration, owner decision 18 Dec 2026, "Yes, list them"): +2 entries,
+// page:/admin/leave-config/policy and page:/admin/leave-config/assignment (semantic, guide, corpus), beside the other Leave
+// Settings pages: 371/360/235/4/354.
+const CEILING={entries:371,semantic:360,guide:235,readiness:4,corpus:354} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){
