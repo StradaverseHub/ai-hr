@@ -94,6 +94,11 @@
   "routed": true,
   "reason": "Routed: rosterEmployeesByNumber builds an EmployeeCodeIndex over active employees and resolves the newest period."
  },
+ "core/support-tickets.ts": {
+  "sites": 1,
+  "routed": true,
+  "reason": "Routed: affectedEmploymentTx reads every period of the ticket's Affected Employee ID in the ticket's company (one statement, the writer's read rules) and chooseEmployeeCodePeriod picks the newest (a ticket carries no date); ambiguous or unseen is refused."
+ },
  "core/tp3-import-job.ts": {
   "sites": 2,
   "routed": false,

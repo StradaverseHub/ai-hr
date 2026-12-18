@@ -1,3 +1,34 @@
+# Support Tickets: the ticket loop (board 773bab8f stage 1), 17 December 2026
+
+Reserve `10130_support_tickets`, journal index `13530`, timestamp `1795495010130`, SQL SHA-256
+`7877bccae99b52db2bddbb1b49def721c3a05944baad06a274326a9b88ad8bc6`. First allocated as `10110` (index `13510`) by the
+release coordinator on 17 December 2026; renumbered to `10130` by the coordinator on 18 December 2026 because
+`10120_payroll_tax_basis_job_log` (PR 568) was applied on staging first, and a lower number arriving after a higher one
+is applied would be silently skipped. Only the file name and the SQL's two header comment lines changed; the statements
+are byte-for-byte those of `10110` (SHA-256 `f6bfe30f8fa990eab069bc7f7b154f5ee4249c0d78ef1e6b14e68572c5179903`), which
+was never applied anywhere. Built on main `d5a2b04351` (staging batch8b), whose journal ends at
+`10120_payroll_tax_basis_job_log` (index `13520`). Applies as the restricted owner.
+
+Six new tables, all with RLS enabled (not forced, like the sibling tenant tables) and composite tenant keys:
+`support_ticket` (one per ticket or draft; Ticket ID `TKT-YYYY-NNNNNN` given on submit), `support_ticket_counter`
+(owner only, no application grant), and the append-only `support_ticket_message`, `support_ticket_attachment` and
+`support_ticket_event` (application: SELECT and INSERT only), plus `support_ticket_upload` (a person's staged files).
+Four functions: `app.support_ticket_guard()` (BEFORE INSERT OR UPDATE on `support_ticket`: numbering under the
+counter row's lock, identity and content immutable after submit, the status machine),
+`app.support_ticket_message_touch()`, `app.support_ticket_attachment_limit()` (five files a message, under an
+advisory transaction lock) and `app.support_ticket_company_in_use(uuid)` (the company-reference check of
+`core/company-refs.ts`). Every new policy reads the administration scope once per statement
+(`company_id = ANY ((SELECT app.admin_company_ids())::uuid[])`); no policy calls a function with a column of the row.
+Timed by `test/support-tickets-10130-policy-timing.test.ts`.
+
+Writers reviewed: the new tables have no writer outside `core/support-tickets.ts` and the nightly sweep
+(`packs/support-tickets/sweep.ts`, owner connection). No existing table, column, constraint, grant, policy or function
+changes. Locks: `CREATE TABLE` and `CREATE INDEX` on new, empty tables only; the foreign keys take a SHARE ROW EXCLUSIVE
+lock on `tenant`, `company`, `app_user`, `employment` and `feedback_request` for the length of the migration
+transaction (no table scan: the new tables are empty). The module (`support_tickets`, default off, not billable) is a
+catalogue row in `packs/catalog.ts`, approved by the owner on 17 December 2026. This entry carries no deployment
+authority.
+
 # Recalculate Income Tax: Preview Recalculation Log and employee search (board 8a648e1b, PR 568), 17 December 2026
 
 Reserve `10120_payroll_tax_basis_job_log`, journal index `13520`, timestamp `1795495010120`, SQL SHA-256

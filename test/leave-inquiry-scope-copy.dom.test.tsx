@@ -8,6 +8,7 @@ import zh from '../messages/zh.json';
 import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import viMessages from '../messages/vi.json';
+import {asCatalogue} from './helpers/message-catalogues';
 
 const catalog=vi.hoisted(()=>({locale:'en',messages:{} as typeof en}));
 const historyReads=vi.hoisted(()=>vi.fn(async()=>[]));
@@ -99,7 +100,7 @@ for(const [locale,messages] of [['en',en],['ms',ms],['zh',zh],['ta',ta],['th',th
         expect(all).not.toBeNull();
         if(selection==='all'){
           expect(all).toHaveAttribute('aria-current','true');
-          const t=createTranslator({locale,messages,namespace:'leave.inquiry'});
+          const t=createTranslator({locale,messages:asCatalogue(messages),namespace:'leave.inquiry'});
           expect(screen.getByText(t('allEmployeesHeader',{count:people.length,companies:`${messages.people.list.company}: 1`}))).toBeVisible();
         }else{
           expect(all).not.toHaveAttribute('aria-current');

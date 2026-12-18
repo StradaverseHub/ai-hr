@@ -36,5 +36,6 @@
  "9540_ai_agent_skill_runs.sql": "test/agent-run-9540-policy-timing.test.ts",
  "9660_access_admin_scope_fast_path.sql": "test/access-admin-scope-fast-path.test.ts",
  "10010_access_admin_scope_mode_bodies.sql": "test/access-admin-scope-restricted-cost.test.ts",
- "10040_entitlement_selection_members.sql": "test/entitlement-selection-10040-policy-timing.test.ts"
+ "10040_entitlement_selection_members.sql": "test/entitlement-selection-10040-policy-timing.test.ts",
+ "10130_support_tickets.sql": "test/support-tickets-10130-policy-timing.test.ts"
 }

@@ -671,7 +671,11 @@
     "payrollExclusion": "薪资排除",
     "searchErrorId": "搜索错误编号",
     "organisationNames": "组织名称",
-    "leaveManagement": "假期管理"
+    "leaveManagement": "假期管理",
+    "supportTickets": "支持工单",
+    "myTickets": "我的工单",
+    "submitTicket": "提交工单",
+    "supportDesk": "支持服务台"
   },
   "dashboard": {
     "viewAll": "查看全部"
@@ -14020,7 +14024,8 @@
         "batchInvitation": "仅限集团级管理员。",
         "duplicateLogins": "仅限集团级管理员。合并只合并登录账户，人员档案和人事记录不会改变。",
         "loginActivation": "仅限集团级管理员，适用于尚无登录账户的人员。",
-        "organisationNames": "管理员可以查看这些名称。只有全集团管理员可以更改，因为名称会显示在每家[[legalEntity.oneLower]]的页面上。"
+        "organisationNames": "管理员可以查看这些名称。只有全集团管理员可以更改，因为名称会显示在每家[[legalEntity.oneLower]]的页面上。",
+        "supportTickets": "每个已登录账户都可以提交工单，并且只能看到自己的工单和草稿。回复工单属于支持服务台一栏：HR 管理员，仅限其管理的[[legalEntity.otherLower]]。"
       },
       "scopedTo": "范围限定为 {company} 及其子[[legalEntity.otherLower]]",
       "screen": {
@@ -14036,7 +14041,8 @@
         "importHistory": "导入历史",
         "rewardsDataCentre": "Reward Desk 数据中心",
         "rewardsMatrices": "Reward Desk 矩阵",
-        "leaveManagement": "假期管理"
+        "leaveManagement": "假期管理",
+        "supportDesk": "回复支持工单"
       },
       "screenColumn": "屏幕",
       "sectionFunctionAccess": "功能访问",
@@ -54316,6 +54322,276 @@
       "forbidden": "只有全集团系统管理员可以更改这些名称。",
       "readOnly": "这些名称尚不能更改。",
       "unavailable": "无法保存名称，请重试。"
+    }
+  },
+  "supportTickets": {
+    "list": {
+      "title": "我的工单",
+      "description": "您向 HR 团队提出的求助请求及其进度。",
+      "submit": "提交工单",
+      "empty": "您还没有工单。"
+    },
+    "filters": {
+      "label": "筛选工单",
+      "all": "全部",
+      "apply": "应用",
+      "clear": "清除筛选",
+      "submittedOn": "提交日期",
+      "sort": "排序方式"
+    },
+    "sort": {
+      "updated": "最近更新",
+      "submitted": "提交日期",
+      "priority": "优先级"
+    },
+    "fields": {
+      "ticketNo": "工单编号",
+      "subject": "主题",
+      "description": "描述",
+      "company": "[[legalEntity.one]]",
+      "category": "类别",
+      "module": "模块",
+      "priority": "优先级",
+      "status": "状态",
+      "assignee": "负责人",
+      "team": "团队",
+      "submittedAt": "提交时间",
+      "updatedAt": "最近更新",
+      "page": "页面",
+      "affectedEmployee": "相关员工",
+      "reporter": "提交人",
+      "closedAt": "关闭时间",
+      "resolutionSummary": "解决摘要",
+      "rootCause": "根本原因",
+      "correctiveAction": "纠正措施",
+      "resolvedAt": "解决时间"
+    },
+    "category": {
+      "system_error": "系统错误",
+      "function_not_working": "功能无法使用",
+      "access_permission": "访问与权限",
+      "payroll": "薪资",
+      "attendance": "考勤",
+      "leave": "休假",
+      "employee_personnel": "员工与人事",
+      "data_information": "数据与信息",
+      "how_to": "操作问题",
+      "enhancement": "改进建议",
+      "other": "其他"
+    },
+    "priority": {
+      "low": "低",
+      "normal": "普通",
+      "high": "高",
+      "critical": "紧急"
+    },
+    "module": {
+      "employees": "员工",
+      "organisation": "组织",
+      "leave": "休假",
+      "attendance": "考勤",
+      "claims": "报销",
+      "payroll": "薪资",
+      "performance": "绩效",
+      "rewards": "薪酬奖励",
+      "recruitment": "招聘",
+      "lifecycle": "入职与离职",
+      "approvals": "审批",
+      "self_service": "自助服务",
+      "reports": "报表",
+      "settings": "设置",
+      "security": "安全与访问",
+      "ai_centre": "AI Centre",
+      "other": "其他"
+    },
+    "status": {
+      "draft": "草稿",
+      "new": "新建",
+      "open": "已打开",
+      "assigned": "已分配",
+      "in_progress": "进行中",
+      "pending_user": "等待用户回复",
+      "pending_development": "等待开发",
+      "resolved": "已解决",
+      "closed": "已关闭",
+      "reopened": "已重新打开"
+    },
+    "closeReason": {
+      "confirmed": "由提交人确认",
+      "desk": "由 HR 团队关闭",
+      "auto": "7 天后自动关闭"
+    },
+    "event": {
+      "submitted": "已提交",
+      "assigned": "负责人已变更",
+      "priority_changed": "优先级已变更",
+      "status_changed": "状态已变更",
+      "replied": "已添加回复",
+      "note_added": "已添加内部备注",
+      "resolved": "已解决",
+      "confirmed": "已确认解决",
+      "reopened": "已重新打开",
+      "closed": "已关闭",
+      "auto_closed": "已自动关闭",
+      "copied_to_feedback": "已复制到意见反馈"
+    },
+    "detail": {
+      "reopened": "已重新打开 {count, plural, other {# 次}}",
+      "conversation": "对话",
+      "noMessages": "暂无回复。",
+      "internalNote": "内部备注",
+      "writer": "提交人",
+      "desk": "HR 团队",
+      "history": "历史记录",
+      "system": "系统",
+      "statusMove": "{from} → {to}",
+      "deskOnly": "仅服务台可见",
+      "closedNote": "此工单已关闭。如需再次反映此问题，请提交新工单，或请 HR 团队重新打开此工单。"
+    },
+    "files": {
+      "title": "附件",
+      "add": "添加附件",
+      "remove": "移除",
+      "uploading": "正在上传…",
+      "hint": "JPG、PNG、PDF、XLSX、DOCX 或 CSV，每个不超过 10 MB，每条消息最多五个。",
+      "limit": "每条消息最多可附加五个文件。",
+      "attached": "已附加的文件"
+    },
+    "errors": {
+      "module": "您的组织尚未开启支持工单。",
+      "signedIn": "请登录后使用支持工单。",
+      "notFound": "找不到此工单，或您无权打开。",
+      "invalid": "请检查表单中的选项后重试。",
+      "subject": "请输入不超过 200 个字符的主题。",
+      "description": "请用不超过 10,000 个字符描述问题。",
+      "company": "请选择您所属或您管理的[[legalEntity.oneLower]]。",
+      "employee": "在此[[legalEntity.oneLower]]中找不到唯一一位使用该员工编号的员工。",
+      "status": "自您打开后此工单已有变化。请刷新页面后重试。",
+      "permission": "您无法对此工单进行此项更改。",
+      "files": "某个文件已不可用。请重新附加。",
+      "fileType": "不接受此文件类型。请使用 JPG、PNG、PDF、XLSX、DOCX 或 CSV。",
+      "fileTooLarge": "此文件超过 10 MB。",
+      "fileEmpty": "此文件为空。",
+      "fileName": "请重命名文件后重试。",
+      "tooManyFiles": "每条消息最多附加五个文件。",
+      "tooManyStaged": "等待发送的文件过多。请先发送或移除部分文件。",
+      "body": "请输入不超过 10,000 个字符的消息。",
+      "resolution": "请输入解决摘要。每个字段最多 4,000 个字符。",
+      "assignee": "请选择此[[legalEntity.oneLower]]的一位 HR 管理员。",
+      "feedbackClosed": "意见反馈菜单已关闭，因此无法复制。",
+      "notEnhancement": "只有改进建议可以复制到意见反馈。",
+      "alreadyCopied": "此工单已复制到意见反馈。",
+      "uploadFailed": "文件上传失败。请重试。"
+    },
+    "form": {
+      "title": "提交工单",
+      "draftTitle": "继续编辑草稿",
+      "description": "告诉 HR 团队您需要什么帮助。只有您和该[[legalEntity.oneLower]]的 HR 管理员可以查看此工单。",
+      "required": "必填",
+      "choose": "请选择…",
+      "pageHint": "例如：休假 › 申请",
+      "employeeHint": "员工编号（如涉及某位员工的记录）",
+      "descriptionHint": "您做了什么、预期结果是什么、实际发生了什么？",
+      "afterSubmit": "提交后，主题和描述将无法更改。其他内容请以回复形式补充。",
+      "submit": "提交",
+      "saveDraft": "保存草稿",
+      "deleteDraft": "删除草稿"
+    },
+    "toast": {
+      "draftSaved": "草稿已保存。",
+      "submitted": "工单 {ticketNo} 已提交。",
+      "draftDeleted": "草稿已删除。",
+      "replied": "回复已发送。",
+      "confirmed": "谢谢。工单已关闭。",
+      "reopened": "工单已重新打开。",
+      "updated": "工单已更新。",
+      "noted": "已添加内部备注。",
+      "resolved": "工单已解决，已请提交人确认。",
+      "closed": "工单已关闭。",
+      "copied": "已复制到意见反馈。"
+    },
+    "confirm": {
+      "title": "您的问题解决了吗？",
+      "description": "选择“是”关闭工单，或选择“否”以同一工单编号重新打开。如果您未作答，工单将在解决后 {days} 天自动关闭。",
+      "comment": "备注",
+      "commentHint": "可选：告诉 HR 团队哪些地方仍有问题。",
+      "yes": "是，关闭工单",
+      "no": "否，重新打开"
+    },
+    "reply": {
+      "label": "回复 HR 团队",
+      "answerRequest": "HR 团队需要更多信息。请在此回复。",
+      "send": "发送回复"
+    },
+    "desk": {
+      "title": "支持服务台",
+      "description": "来自您所管理[[legalEntity.otherLower]]人员的工单。在此分配、回复、解决和关闭工单。",
+      "empty": "没有符合条件的工单。",
+      "noCompanies": "在当前[[legalEntity.oneLower]]范围内，您未管理任何[[legalEntity.oneLower]]。",
+      "newCount": "新建",
+      "waitingCount": "等待我们处理",
+      "countCapped": "{count}+",
+      "unassigned": "未分配",
+      "assignee": {
+        "me": "分配给我",
+        "none": "未分配"
+      }
+    },
+    "deskForm": {
+      "messageKind": "消息类型",
+      "reply": "回复提交人",
+      "internalNote": "内部备注（仅 HR 团队可见）",
+      "message": "消息",
+      "requestInfo": "请提交人提供更多信息（等待用户回复）",
+      "noteHint": "内部备注及其文件永远不会向提交人显示。",
+      "send": "发送",
+      "manage": "管理工单",
+      "keepStatus": "保持：{status}",
+      "save": "保存",
+      "resolveTitle": "解决",
+      "resolveHint": "将请提交人确认。如无回复，工单将在解决 7 天后关闭。",
+      "resolve": "解决工单",
+      "close": "关闭工单",
+      "reopen": "重新打开工单",
+      "feedbackTitle": "改进建议",
+      "feedbackCopied": "已复制到意见反馈板。",
+      "feedbackOpen": "打开意见反馈",
+      "feedbackCopy": "复制到意见反馈",
+      "feedbackClosed": "您的组织已关闭意见反馈菜单。"
+    },
+    "notifications": {
+      "deskNew": {
+        "title": "新的支持工单",
+        "body": "{ticketNo} 正在支持服务台等待处理。"
+      },
+      "deskReply": {
+        "title": "支持工单有新回复",
+        "body": "提交人回复了 {ticketNo}。"
+      },
+      "deskReopened": {
+        "title": "支持工单已重新打开",
+        "body": "提交人重新打开了 {ticketNo}。"
+      },
+      "replied": {
+        "title": "您的支持工单有新回复",
+        "body": "HR 团队回复了 {ticketNo}。"
+      },
+      "infoRequested": {
+        "title": "需要更多信息",
+        "body": "HR 团队需要关于 {ticketNo} 的更多信息。"
+      },
+      "resolved": {
+        "title": "支持工单已解决",
+        "body": "{ticketNo} 已解决，请确认。"
+      },
+      "closed": {
+        "title": "支持工单已关闭",
+        "body": "{ticketNo} 已关闭。"
+      },
+      "reopened": {
+        "title": "支持工单已重新打开",
+        "body": "HR 团队重新打开了 {ticketNo}。"
+      }
     }
   }
 }

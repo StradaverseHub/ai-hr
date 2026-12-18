@@ -212,5 +212,19 @@
  "app/admin/rewards/exemptions/actions.ts#saveSharingAction": "test/reward-budget-sharing-db.test.ts",
  "app/rewards/[unitId]/team/transfer-actions.ts#decideTransferAction": "test/reward-budget-sharing-db.test.ts",
  "app/rewards/[unitId]/team/transfer-actions.ts#raiseTransferAction": "test/reward-budget-sharing-db.test.ts",
- "app/rewards/[unitId]/team/transfer-actions.ts#reverseTransferAction": "test/reward-budget-sharing-db.test.ts"
+ "app/rewards/[unitId]/team/transfer-actions.ts#reverseTransferAction": "test/reward-budget-sharing-db.test.ts",
+ "app/support/desk/[id]/page.tsx": "test/support-tickets-read-budget-773bab8f.test.ts",
+ "app/support/desk/actions.ts#deskCloseOrReopenSupportTicketAction": "test/support-tickets-read-budget-773bab8f.test.ts",
+ "app/support/desk/actions.ts#deskCopySupportTicketToFeedbackAction": "test/support-tickets-read-budget-773bab8f.test.ts",
+ "app/support/desk/actions.ts#deskMessageSupportTicketAction": "test/support-tickets-read-budget-773bab8f.test.ts",
+ "app/support/desk/actions.ts#deskResolveSupportTicketAction": "test/support-tickets-read-budget-773bab8f.test.ts",
+ "app/support/desk/actions.ts#deskUpdateSupportTicketAction": "test/support-tickets-read-budget-773bab8f.test.ts",
+ "app/support/desk/page.tsx": "test/support-tickets-read-budget-773bab8f.test.ts",
+ "app/support/tickets/[id]/page.tsx": "test/support-tickets-read-budget-773bab8f.test.ts",
+ "app/support/tickets/actions.ts#confirmSupportTicketAction": "test/support-tickets-read-budget-773bab8f.test.ts",
+ "app/support/tickets/actions.ts#deleteSupportTicketDraftAction": "test/support-tickets-read-budget-773bab8f.test.ts",
+ "app/support/tickets/actions.ts#replySupportTicketAction": "test/support-tickets-read-budget-773bab8f.test.ts",
+ "app/support/tickets/actions.ts#saveSupportTicketAction": "test/support-tickets-read-budget-773bab8f.test.ts",
+ "app/support/tickets/new/page.tsx": "test/support-tickets-read-budget-773bab8f.test.ts",
+ "app/support/tickets/page.tsx": "test/support-tickets-read-budget-773bab8f.test.ts"
 }
