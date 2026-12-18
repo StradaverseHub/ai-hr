@@ -894,7 +894,12 @@ export type LeaveGenerationRunResults = {
     employmentId: string;
     name: string;
     employeeCode: string | null;
-    lines: { leaveTypeId: string; leaveTypeName: string; outcome: LeaveYearGrantOutcome }[];
+    /**
+     * `earnedMethodNotAnnualLeave` is the SERVER's r299 decision (isEarnedAccrualType on the type's role/code),
+     * made here because the stored item keeps only the outcome. It reads the type as it is now, which is what
+     * the r299 notice is about (nothing will add this type's days); the screen never restates the predicate.
+     */
+    lines: { leaveTypeId: string; leaveTypeName: string; outcome: LeaveYearGrantOutcome; earnedMethodNotAnnualLeave: boolean }[];
   }[];
   /** More not-granted lines exist than were read. */
   truncated: boolean;
@@ -936,6 +941,8 @@ export async function leaveGenerationRunResults(
         employeeCode: employment.employeeCode,
         leaveTypeId: leaveGenerationRunItem.leaveTypeId,
         leaveTypeName: leaveType.name,
+        leaveTypeRole: leaveType.role,
+        leaveTypeCode: leaveType.code,
         outcome: leaveGenerationRunItem.outcome,
       })
       .from(leaveGenerationRunItem)
@@ -959,7 +966,13 @@ export async function leaveGenerationRunResults(
         row = { employmentId: i.employmentId, name: i.name, employeeCode: i.employeeCode, lines: [] };
         byEmployee.set(i.employmentId, row);
       }
-      row.lines.push({ leaveTypeId: i.leaveTypeId, leaveTypeName: i.leaveTypeName, outcome: i.outcome as LeaveYearGrantOutcome });
+      row.lines.push({
+        leaveTypeId: i.leaveTypeId,
+        leaveTypeName: i.leaveTypeName,
+        outcome: i.outcome as LeaveYearGrantOutcome,
+        earnedMethodNotAnnualLeave:
+          i.outcome === 'earned_method' && !isEarnedAccrualType({ role: i.leaveTypeRole, code: i.leaveTypeCode }),
+      });
     }
     return {
       runId: run.id,

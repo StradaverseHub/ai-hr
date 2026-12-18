@@ -178,9 +178,14 @@ export function runResultRows(res: Pick<LeaveGenerationRunResults, 'employees'>)
       .map((l) => ({
         leaveTypeId: l.leaveTypeId,
         leaveTypeName: l.leaveTypeName,
-        // Stored items carry the outcome only: no accrual reach, no display details. A stored line that is not
+        // Stored items carry the outcome only: no accrual reach, no display details. The r299 flag is the
+        // server's (leaveGenerationRunResults decides it), passed through. A stored line that is not
         // granted/already_open has no reason to be null, but the fallback keeps the type visible if it were.
-        reason: generationLineReason({ outcome: l.outcome, earnedAccrual: null, earnedMethodNotAnnualLeave: false }) ?? {
+        reason: generationLineReason({
+          outcome: l.outcome,
+          earnedAccrual: null,
+          earnedMethodNotAnnualLeave: l.earnedMethodNotAnnualLeave,
+        }) ?? {
           key: `generateOutcome_${l.outcome}`,
           fix: null,
         },

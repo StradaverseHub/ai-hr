@@ -255,6 +255,8 @@ describe('9e2b2778 r2 · View results on a past run', () => {
       [farah, [['Maternity Leave', 'not_eligible'], ['Study Leave', 'no_entitlement']]],
     ]);
     expect([r1!.employeesSelected, r1!.employeesPassed, r1!.employeesFailed, r1!.employeesNotIncluded]).toEqual([1, 0, 1, 0]);
+    // r299's server flag is decided only for earned_method lines; these are not, so it is false on each.
+    expect(r1!.employees.flatMap((e) => e.lines.map((l) => l.earnedMethodNotAnnualLeave))).toEqual([false, false]);
 
     // Run 2: Mei passed (Annual granted), so she is not listed even though Study was not granted.
     const r2 = await leaveGenerationRunResults(adminCtx(b), { runId: two.runId! });

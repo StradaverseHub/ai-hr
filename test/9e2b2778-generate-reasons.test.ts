@@ -201,8 +201,11 @@ describe('9e2b2778 r2 · the per-employee rows', () => {
           name: 'Bala',
           employeeCode: null,
           lines: [
-            { leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', outcome: 'no_entitlement' },
-            { leaveTypeId: 'lt-m', leaveTypeName: 'Maternity Leave', outcome: 'not_eligible' },
+            { leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', outcome: 'no_entitlement', earnedMethodNotAnnualLeave: false },
+            { leaveTypeId: 'lt-m', leaveTypeName: 'Maternity Leave', outcome: 'not_eligible', earnedMethodNotAnnualLeave: false },
+            // r299: the server's flag on a stored earned_method line must not read "accrues through the year".
+            { leaveTypeId: 'lt-c', leaveTypeName: 'Compassionate Leave', outcome: 'earned_method', earnedMethodNotAnnualLeave: true },
+            { leaveTypeId: 'lt-a', leaveTypeName: 'Annual Leave', outcome: 'earned_method', earnedMethodNotAnnualLeave: false },
           ],
         },
       ],
@@ -216,6 +219,12 @@ describe('9e2b2778 r2 · the per-employee rows', () => {
         days: null,
         notIncluded: null,
         reasons: [
+          { leaveTypeId: 'lt-a', leaveTypeName: 'Annual Leave', reason: { key: 'generateOutcome_earned_method', fix: 'earnedAccrual' } },
+          {
+            leaveTypeId: 'lt-c',
+            leaveTypeName: 'Compassionate Leave',
+            reason: { key: 'generateOutcomeEarnedMethodNotAnnualLeave', fix: 'leaveTypes' },
+          },
           { leaveTypeId: 'lt-m', leaveTypeName: 'Maternity Leave', reason: { key: 'generateOutcome_not_eligible', fix: 'leaveTypes' } },
           { leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', reason: { key: 'generateOutcome_no_entitlement', fix: 'entitlementTables' } },
         ],
