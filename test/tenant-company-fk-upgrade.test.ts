@@ -498,6 +498,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13570,version:'7',when:1795495010170,tag:'10170_leave_type_min_days_per_application',breakpoints:true},
  // 18 Dec 2026 (board f03e1456, 10190) — the new leave_reason table and leave_request.leave_reason_id, keyed (id, tenant_id). No company key.
  {idx:13590,version:'7',when:1795495010190,tag:'10190_leave_reason',breakpoints:true},
+ // 18 Dec 2026 (board 383bf151, 10200) — Attendance Breakdown export: a bulk job kind, a private parts table and two definers. No company or tenant key.
+ {idx:13600,version:'7',when:1795495010200,tag:'10200_attendance_breakdown_export',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2260,6 +2262,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_tax_basis_subject_search(uuid[],text,text,uuid,uuid,integer)',app:true},
    // 10140 (board 60c7dca0): the employee's own on-behalf names read (PUBLIC revoked, ai_hr_app executes).
    {fn:'app.own_leave_request_acting(uuid[])',app:true},
+   // 10200 (board 383bf151): the Attendance Breakdown export's parts, stored by the finalizing job and read by its creator only.
+   {fn:'app.attendance_breakdown_export_read(uuid,integer)',app:true},
+   {fn:'app.attendance_breakdown_export_store(uuid,integer,bytea)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3524,6 +3529,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_cycle_timeline_item':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8930 (5b6320fd, renumbered from 8730): the Personnel export's file parts; no application grant, reached only through the 8930 definers.
    'app.personnel_details_export_part':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 10200 (383bf151, renumbered from 10170): the Attendance Breakdown export's file parts; no application grant, reached only through the 10200 definers.
+   'app.attendance_breakdown_export_part':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8970 (d2736b4c, renumbered from 8810): the leave approval CC queue; the application reads it (administrators' companies), the definers write it.
    'leave_approval_cc_delivery':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
    // 8990 (d2736b4c part 2): leave type approval rules and the tenant's cutover; the application reads and inserts

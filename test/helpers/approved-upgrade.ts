@@ -766,6 +766,9 @@ export const APPROVED_UPGRADE_TAIL=[
  // write, no delete) and leave_request.leave_reason_id, nullable with a composite (id, tenant) key; NULL on every
  // existing application (COMBINED_RELEASE_NULL_COLUMNS). No backfill.
  {idx:13590,when:1795495010190,tag:'10190_leave_reason'},
+ // 18 Dec 2026 (board 383bf151, 10200) — Attendance Breakdown "All employees" export: one bulk job kind, one private parts
+ // table (RLS on, no application grant) and its store/read definers. No column on any existing table.
+ {idx:13600,when:1795495010200,tag:'10200_attendance_breakdown_export'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -887,6 +890,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10160_support_ticket_email':'f7f53051cf8ae7a506a2a8cfea6267147f2c24641fdf33f34bc6450229ffaafe',
  '10170_leave_type_min_days_per_application':'a1eed652cdf21034edba52eb301c233a08bfccc59ede4d96c201b3c4f2aa95a9',
  '10190_leave_reason':'013616b1fa538c5ae1a2c6a86c50ac0658e40542579a58e2a9887cf620ba864f',
+ '10200_attendance_breakdown_export':'7a784565f374a2a99f04a03169f7aba1c3a5dd7e4896d82376103af11bd26fad',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

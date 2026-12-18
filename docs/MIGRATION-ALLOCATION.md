@@ -21,6 +21,32 @@ is written. `10140_leave_on_behalf` also adds nullable columns to `leave_request
 constrains the other's columns. Timed by `test/leave-reasons-10190-scale.test.ts`. ADR:
 `docs/adr/2026-12-18-leave-reasons.md`. This entry carries no deployment authority.
 
+# Attendance Breakdown export (board 383bf151, PR 573), 18 December 2026
+
+Reserve `10200_attendance_breakdown_export`, journal index `13600`, timestamp `1795495010200`, SQL SHA-256
+`7a784565f374a2a99f04a03169f7aba1c3a5dd7e4896d82376103af11bd26fad`. Number allocated by the release coordinator for the combined staging release; first
+proposed by the builder as `10170_attendance_breakdown_export` (index `13570`, timestamp
+`1795495010170`), renumbered because main's `10170_leave_type_min_days_per_application` was applied on staging first.
+Only the file name changed; the SQL bytes are those of the proposal, which was never applied anywhere. Built on main
+`a11cfba011`, whose journal ends at `10170_leave_type_min_days_per_application` (index `13570`). Competing reservations:
+`10180` (reserved) and `10190` (PR 569) are lower and not yet on main; they and every other lower five-digit migration
+that ships must reach an installation before this one: a lower number arriving after a higher one is applied would be
+silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner.
+
+One `bulk_job_kind` row (`attendance_breakdown_export`, creator-exclusive, input `{from, to, locale}`, 4 KB), one new
+private table `app.attendance_breakdown_export_part` (RLS enabled, PUBLIC and `ai_hr_app` revoked, parts of at most
+256 KiB that expire after a day) with an expiry index, and two SECURITY DEFINER functions with search path
+`pg_catalog, public, pg_temp`, PUBLIC revoked and `ai_hr_app` executing, modelled on 6980 and 8930:
+`app.attendance_breakdown_export_store(uuid,integer,bytea)` (only the finalizing job, only its creator through
+`app.bulk_job_access`, only while the session matches the live principal) and
+`app.attendance_breakdown_export_read(uuid,integer)` (only the creator, only a completed job, only while the session
+matches the live principal and every company named in the receipt's `amountCompanyIds` is still in the creator's
+`app.payroll_admin_company_ids()`, read once per statement). The company gate is the screen's administrator door,
+checked by the application in each step's transaction and by the download route. Neither definer calls a per-row
+access primitive of the read-cost ratchet. No existing table, column,
+constraint, policy or grant changes, and no application data is written. This entry carries no deployment authority.
+
 # Leave type Step 1 application rules: Minimum days per application (board 0a9934e0 stage 1), 18 December 2026
 
 Reserve `10170_leave_type_min_days_per_application`, journal index `13570`, timestamp `1795495010170`, SQL SHA-256
