@@ -60,7 +60,7 @@ type LineRow = { id: string; submission_id: string; company_id: string; employme
 async function applyLineTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, lineId: string): Promise<BulkJobStepOutcome> {
   const [line] = await tx.execute<LineRow>(sql`select l.id, l.submission_id, l.company_id, l.employment_id, l.component_id, l.txn_date::text as txn_date, l.unit,
       l.quantity::text as quantity, l.amount::text as amount, l.remarks, l.txn_id, x.status, x.pay_period, x.reference, p.kind::text as kind,
-      x.company_id = any ((select app.payroll_txn_review_company_ids())) as is_reviewer
+      x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) as is_reviewer
     from payroll_txn_submission_line l join payroll_txn_submission x on x.id = l.submission_id join pay_component p on p.id = l.component_id
     where l.id = ${lineId}::uuid and l.tenant_id = ${ctx.tenantId}::uuid for update of l`);
   if (!line) return { result: { o: 'skipped', r: 'gone' }, counters: { skipped: 1 } };
@@ -124,7 +124,7 @@ export const payrollTxnSubmissionTransferJobHandler: BulkJobHandler<Step> = {
     const lines = await withTenant(ctx, (tx) => tx.execute<{ id: string; line_no: number }>(sql`select l.id, l.line_no from payroll_txn_submission_line l
       join payroll_txn_submission x on x.id = l.submission_id
       where l.submission_id = ${submissionId}::uuid and l.tenant_id = ${ctx.tenantId}::uuid and l.txn_id is null
-        and x.status in ('confirmed', 'partly_transferred') and x.company_id = any ((select app.payroll_txn_review_company_ids()))
+        and x.status in ('confirmed', 'partly_transferred') and x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[])
       order by l.line_no limit ${SUBMISSION_MAX_LINES}`));
     if (!lines.length) return { refused: 'This submission has no rows left to transfer.' };
     return { steps: lines.map((l) => ({ kind: 'line', rowNum: Number(l.line_no), payload: { lineId: l.id } })), plan: { submissionId }, counters: { total: lines.length } };

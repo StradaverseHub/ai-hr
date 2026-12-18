@@ -1,7 +1,7 @@
 # Payroll Transaction Submission for non-HR users, stage 1 (board 6e7d2d2f), 18 December 2026
 
 Reserve `10180_payroll_txn_submission`, journal index `13580`, timestamp `1795495010180`, SQL SHA-256
-`da72308bedf2faa96dcbe64f6640aff23adcbd44258865737aadba5964ef1284`. Number granted by the release coordinator on 18
+`71f3d99391b4b7d8098e1f2bac7fc60f14f69fc5a3b18b447969680f67be118a`. Number granted by the release coordinator on 18
 December 2026 for this item only. Built on main `d5a2b04351`, whose journal ends at `10120_payroll_tax_basis_job_log`
 (index `13520`). Competing reservations: `10140` (board 60c7dca0) and other numbers below 10180 held on separate
 branches; every lower five-digit migration that ships must reach an installation before this one, since a lower number
@@ -16,7 +16,7 @@ with which Pay Items), `payroll_txn_submission_reviewer`, `payroll_txn_submissio
 `payroll_txn_submission_line_version` (each submitted round's rows, kept), `payroll_txn_submission_attachment` and
 `payroll_txn_submission_action` (history; counts and reasons, never an amount). Children carry a composite key to
 their submission (id, tenant, company, submitter); company keys are composite with the tenant. Policies name only the
-caller's own rows or `= any ((select app.<fn>()))` of `app.payroll_txn_submit_company_ids()`,
+caller's own rows or `= any ((select app.<fn>())::uuid[])` of `app.payroll_txn_submit_company_ids()`,
 `app.payroll_txn_review_company_ids()` (both new) and `app.payroll_admin_company_ids()` (8210), each an InitPlan.
 
 New SECURITY DEFINER functions (pinned search path, PUBLIC revoked, `ai_hr_app` executes, no access primitive called):

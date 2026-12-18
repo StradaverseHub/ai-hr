@@ -13,7 +13,7 @@
 -- payroll screen through either row.
 --
 -- Row security. Every new table is RLS-enabled with policies that call functions only in their once-per-statement form
--- `= any ((select app.f()))`; no policy passes a column of the row to a function (ADR 0181 decision 1). The two set
+-- `= any ((select app.f())::uuid[])`; no policy passes a column of the row to a function (ADR 0181 decision 1). The two set
 -- answers, app.payroll_txn_submit_company_ids() and app.payroll_txn_review_company_ids(), read only the caller's own
 -- grant and reviewer rows. Submission rows are readable by their submitter, the company's reviewers and its
 -- administrators; lines, versions, attachments and the action log carry the submission's company and submitter
@@ -403,77 +403,77 @@ ALTER TABLE public.payroll_txn_submitter_grant ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submitter_grant_read ON public.payroll_txn_submitter_grant FOR SELECT
  USING (tenant_id = (SELECT app.current_tenant_id()) AND (app_user_id = (SELECT app.current_user_id())
-   OR company_id = ANY ((SELECT app.payroll_admin_company_ids())) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids()))));
+   OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submitter_grant_insert ON public.payroll_txn_submitter_grant FOR INSERT
- WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())));
+ WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submitter_grant_update ON public.payroll_txn_submitter_grant FOR UPDATE
- USING (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())))
- WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())));
+ USING (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]))
+ WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submitter_grant_delete ON public.payroll_txn_submitter_grant FOR DELETE
- USING (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())));
+ USING (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]));
 --> statement-breakpoint
 
 ALTER TABLE public.payroll_txn_submitter_pay_item ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submitter_pay_item_read ON public.payroll_txn_submitter_pay_item FOR SELECT
  USING (tenant_id = (SELECT app.current_tenant_id()) AND (app_user_id = (SELECT app.current_user_id())
-   OR company_id = ANY ((SELECT app.payroll_admin_company_ids())) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids()))));
+   OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submitter_pay_item_insert ON public.payroll_txn_submitter_pay_item FOR INSERT
- WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())));
+ WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submitter_pay_item_delete ON public.payroll_txn_submitter_pay_item FOR DELETE
- USING (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())));
+ USING (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]));
 --> statement-breakpoint
 
 ALTER TABLE public.payroll_txn_submission_reviewer ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_reviewer_read ON public.payroll_txn_submission_reviewer FOR SELECT
  USING (tenant_id = (SELECT app.current_tenant_id()) AND (app_user_id = (SELECT app.current_user_id())
-   OR company_id = ANY ((SELECT app.payroll_admin_company_ids()))));
+   OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_reviewer_insert ON public.payroll_txn_submission_reviewer FOR INSERT
- WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())));
+ WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_reviewer_delete ON public.payroll_txn_submission_reviewer FOR DELETE
- USING (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())));
+ USING (tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]));
 --> statement-breakpoint
 
 ALTER TABLE public.payroll_txn_submission ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_read ON public.payroll_txn_submission FOR SELECT
  USING (tenant_id = (SELECT app.current_tenant_id()) AND (submitted_by = (SELECT app.current_user_id())
-   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())) OR company_id = ANY ((SELECT app.payroll_admin_company_ids()))));
+   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_insert ON public.payroll_txn_submission FOR INSERT
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND submitted_by = (SELECT app.current_user_id())
-   AND company_id = ANY ((SELECT app.payroll_txn_submit_company_ids())));
+   AND company_id = ANY ((SELECT app.payroll_txn_submit_company_ids())::uuid[]));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_update ON public.payroll_txn_submission FOR UPDATE
  USING (tenant_id = (SELECT app.current_tenant_id()) AND (submitted_by = (SELECT app.current_user_id())
-   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids()))))
+   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])))
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND (submitted_by = (SELECT app.current_user_id())
-   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids()))));
+   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])));
 --> statement-breakpoint
 
 ALTER TABLE public.payroll_txn_submission_line ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_line_read ON public.payroll_txn_submission_line FOR SELECT
  USING (tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id())
-   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())) OR company_id = ANY ((SELECT app.payroll_admin_company_ids()))));
+   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_line_insert ON public.payroll_txn_submission_line FOR INSERT
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND submitter_user_id = (SELECT app.current_user_id())
-   AND company_id = ANY ((SELECT app.payroll_txn_submit_company_ids())));
+   AND company_id = ANY ((SELECT app.payroll_txn_submit_company_ids())::uuid[]));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_line_update ON public.payroll_txn_submission_line FOR UPDATE
  USING (tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id())
-   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids()))))
+   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])))
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id())
-   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids()))));
+   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_line_delete ON public.payroll_txn_submission_line FOR DELETE
  USING (tenant_id = (SELECT app.current_tenant_id()) AND submitter_user_id = (SELECT app.current_user_id()));
@@ -483,7 +483,7 @@ ALTER TABLE public.payroll_txn_submission_line_version ENABLE ROW LEVEL SECURITY
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_line_version_read ON public.payroll_txn_submission_line_version FOR SELECT
  USING (tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id())
-   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())) OR company_id = ANY ((SELECT app.payroll_admin_company_ids()))));
+   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_line_version_insert ON public.payroll_txn_submission_line_version FOR INSERT
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND submitter_user_id = (SELECT app.current_user_id())
@@ -494,7 +494,7 @@ ALTER TABLE public.payroll_txn_submission_attachment ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_attachment_read ON public.payroll_txn_submission_attachment FOR SELECT
  USING (tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id())
-   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids()))));
+   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_attachment_insert ON public.payroll_txn_submission_attachment FOR INSERT
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND submitter_user_id = (SELECT app.current_user_id())
@@ -508,11 +508,11 @@ ALTER TABLE public.payroll_txn_submission_action ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_action_read ON public.payroll_txn_submission_action FOR SELECT
  USING (tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id())
-   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())) OR company_id = ANY ((SELECT app.payroll_admin_company_ids()))));
+   OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])));
 --> statement-breakpoint
 CREATE POLICY payroll_txn_submission_action_insert ON public.payroll_txn_submission_action FOR INSERT
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND actor_user_id = (SELECT app.current_user_id())
-   AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids()))));
+   AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[])));
 --> statement-breakpoint
 
 -- The transfer job (core/payroll-txn-submission-transfer.ts): one step per confirmed row, per-step outcomes, no limit

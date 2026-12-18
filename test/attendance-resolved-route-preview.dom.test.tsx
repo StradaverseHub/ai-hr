@@ -8,10 +8,13 @@ import zh from '../messages/zh.json';
 import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi from '../messages/vi.json';
-import { createTranslator } from 'next-intl';
+import { createTranslator, type AbstractIntlMessages } from 'next-intl';
+// The six full catalogues as one union exceed TypeScript's instantiation depth (TS2589) as the catalogues grow; the
+// rendered text, not the key types, is what this test checks (precedent: test/attendance-request-chat-units.test.ts).
+const CATALOGUES = [['en', en], ['ms', ms], ['zh', zh], ['ta', ta], ['th', th], ['vi', vi]] as unknown as [string, AbstractIntlMessages][];
 afterEach(cleanup);
 describe('resolved Attendance route presentation', () => {
-    it.each([['en', en], ['ms', ms], ['zh', zh], ['ta', ta], ['th', th], ['vi', vi]] as const)('renders resolved people and explicit HR alternatives in %s', (locale, messages) => {
+    it.each(CATALOGUES)('renders resolved people and explicit HR alternatives in %s', (locale, messages) => {
         const t = createTranslator({ locale, messages, namespace: 'attendanceWorkflow' });
         render(<AttendanceResolvedRoutePreview stages={[
             { name: 'Level 1', approvers: [{ kind: 'direct_manager', employmentId: 'frozen-manager', name: 'Fictional supervisor' }, { kind: 'hr_admin', employmentId: null, name: 'HR administrators' }] },

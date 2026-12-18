@@ -114,14 +114,14 @@ beforeAll(async()=>{
   // 600 submissions over every company and status, three rows and two history lines each.
   await tx`insert into payroll_txn_submission (tenant_id, company_id, pay_period, ref_year, ref_seq, reference, status, version, round, submitted_by,
     submitter_name, submitted_at, created_at)
-   select ${b.tenantId}::uuid, (${fixture.companyIds}::uuid[])[1 + (i % ${fixture.companyIds.length})], ${PERIOD}, 2026, i, 'TS-2026-' || lpad(i::text, 5, '0'),
+   select ${b.tenantId}::uuid, (${fixture.companyIds}::uuid[])[1 + (i % ${fixture.companyIds.length}::int)], ${PERIOD}, 2026, i, 'TS-2026-' || lpad(i::text, 5, '0'),
     (array['draft','submitted','in_review','returned','resubmitted','confirmed','partly_transferred','transferred','rejected','withdrawn'])[1 + (i % 10)],
     1, case when i % 10 = 0 then 0 else 1 end, ${u.id}::uuid, 'Fictional Site Clerk SUB1', now() - make_interval(hours => i), now() - make_interval(hours => i)
    from generate_series(1, 600) i`;
   await tx`insert into payroll_txn_submission_line (tenant_id, submission_id, company_id, submitter_user_id, line_no, employment_id, employee_code,
     employee_name, component_id, txn_date, amount)
-   select x.tenant_id, x.id, x.company_id, x.submitted_by, n, (${employments}::uuid[])[1 + ((x.ref_seq * 3 + n) % ${employments.length})], 'FX-' || n,
-    'Fictional Person', ${componentId}::uuid, (${PERIOD} || '-10')::date, 10 + n
+   select x.tenant_id, x.id, x.company_id, x.submitted_by, n, (${employments}::uuid[])[1 + ((x.ref_seq * 3 + n) % ${employments.length}::int)], 'FX-' || n,
+    'Fictional Person', ${componentId}::uuid, ${PERIOD+'-10'}::date, 10 + n
    from payroll_txn_submission x cross join generate_series(1, 3) n where x.tenant_id = ${b.tenantId}::uuid`;
   await tx`insert into payroll_txn_submission_action (tenant_id, submission_id, company_id, submitter_user_id, action, actor_user_id, actor_name, round)
    select x.tenant_id, x.id, x.company_id, x.submitted_by, a, x.submitted_by, 'Fictional Site Clerk SUB1', 0
@@ -130,13 +130,13 @@ beforeAll(async()=>{
  // One 500-row submission in the single company, submitted; one 3-row submission beside it for the no-per-row check.
  const make=async(rows:number,seq:number)=>{
   const [x]=await owner.client<{id:string}[]>`insert into payroll_txn_submission (tenant_id, company_id, pay_period, ref_year, ref_seq, reference, status, round,
-    submitted_by, submitter_name, submitted_at) values (${b.tenantId}::uuid, ${companyId}::uuid, ${PERIOD}, 2026, ${seq}, ${'TS-2026-'+String(seq).padStart(5,'0')},
+    submitted_by, submitter_name, submitted_at) values (${b.tenantId}::uuid, ${companyId}::uuid, ${PERIOD}, 2026, ${seq}::int, ${'TS-2026-'+String(seq).padStart(5,'0')},
     'submitted', 1, ${u.id}::uuid, 'Fictional Site Clerk SUB1', now()) returning id`;
   await owner.client.begin(async tx=>{await tx`set local session_replication_role = replica`;
    await tx`insert into payroll_txn_submission_line (tenant_id, submission_id, company_id, submitter_user_id, line_no, employment_id, employee_code, employee_name,
      component_id, txn_date, amount)
-    select ${b.tenantId}::uuid, ${x.id}::uuid, ${companyId}::uuid, ${u.id}::uuid, n, (${employments}::uuid[])[1 + (n % ${employments.length})], 'FX-' || n,
-     'Fictional Person', ${componentId}::uuid, (${PERIOD} || '-10')::date, 10 + n from generate_series(1, ${rows}) n`;});
+    select ${b.tenantId}::uuid, ${x.id}::uuid, ${companyId}::uuid, ${u.id}::uuid, n, (${employments}::uuid[])[1 + (n % ${employments.length}::int)], 'FX-' || n,
+     'Fictional Person', ${componentId}::uuid, ${PERIOD+'-10'}::date, 10 + n from generate_series(1, ${rows}::int) n`;});
   return x.id;
  };
  bigId=await make(500,9001);smallId=await make(3,9002);

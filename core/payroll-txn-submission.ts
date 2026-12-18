@@ -136,7 +136,7 @@ export async function submissionSettings(s: SessionContext, companyId: string): 
 }
 
 async function assertAdministersTx(tx: Tx, companyId: string): Promise<void> {
-  const [r] = await tx.execute<{ ok: boolean }>(sql`select ${companyId}::uuid = any ((select app.payroll_admin_company_ids())) as ok`);
+  const [r] = await tx.execute<{ ok: boolean }>(sql`select ${companyId}::uuid = any ((select app.payroll_admin_company_ids())::uuid[]) as ok`);
   if (r?.ok !== true) throw new SubmissionError('forbidden');
 }
 
@@ -214,7 +214,7 @@ export async function removeSubmissionReviewer(s: SessionContext, p: { reviewerI
   const id = p.reviewerId;
   await withTenant(s, async (tx) => {
     const [row] = await tx.execute<{ company_id: string; app_user_id: string }>(sql`delete from payroll_txn_submission_reviewer where id = ${id}::uuid
-      and company_id = any ((select app.payroll_admin_company_ids())) returning company_id, app_user_id`);
+      and company_id = any ((select app.payroll_admin_company_ids())::uuid[]) returning company_id, app_user_id`);
     if (!row) throw new SubmissionError('notFound');
     await appendEvent(tx, { tenantId: s.tenantId, aggregateType: 'payroll-txn-submission-reviewer', aggregateId: id,
       eventType: 'payroll.txn-submission.reviewer-removed', actor: actorOf(s), payload: { companyId: row.company_id, appUserId: row.app_user_id } });
@@ -229,7 +229,7 @@ export async function submissionAccess(s: SessionContext): Promise<SubmissionAcc
   return withTenant(s, async (tx) => {
     const [r] = await tx.execute<{ submit: { id: string; name: string }[] | null; review: string[] }>(sql`
       select (select jsonb_agg(jsonb_build_object('id', c.id, 'name', c.legal_name) order by c.legal_name, c.id)
-          from company c where c.id = any ((select app.payroll_txn_submit_company_ids()))) as submit,
+          from company c where c.id = any ((select app.payroll_txn_submit_company_ids())::uuid[])) as submit,
         (select app.payroll_txn_review_company_ids()) as review`);
     return { submitCompanies: r?.submit ?? [], reviewCompanyIds: (r?.review ?? []).map(String) };
   }, { readOnlySnapshot: true });
@@ -282,7 +282,7 @@ export async function listSubmissions(s: SessionContext, p: SubmissionListFilter
   const q = (p.q ?? '').trim().slice(0, 60);
   const statuses = (p.statuses ?? []).filter(isSubmissionStatus);
   const population = sql`from payroll_txn_submission x where x.tenant_id = ${s.tenantId}::uuid
-    ${p.scope === 'mine' ? sql`and x.submitted_by = ${me}::uuid` : sql`and x.company_id = any ((select app.payroll_txn_review_company_ids())) and x.status <> 'draft' and x.status <> 'withdrawn'`}
+    ${p.scope === 'mine' ? sql`and x.submitted_by = ${me}::uuid` : sql`and x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) and x.status <> 'draft' and x.status <> 'withdrawn'`}
     ${p.companyIds ? sql`and x.company_id = any (${uuidArray(p.companyIds)})` : sql``}
     ${p.payPeriod && PAY_PERIOD_RE.test(p.payPeriod) ? sql`and x.pay_period = ${p.payPeriod}` : sql``}
     ${statuses.length ? sql`and x.status = any (${`{${statuses.join(',')}}`}::text[])` : sql``}
@@ -348,8 +348,8 @@ export async function getSubmission(s: SessionContext, id: string): Promise<Subm
   const me = userOf(s);
   return withTenant(s, async (tx) => {
     const [h] = await tx.execute<Record<string, unknown>>(sql`select x.*, c.legal_name as company,
-        x.company_id = any ((select app.payroll_txn_review_company_ids())) as is_reviewer,
-        x.company_id = any ((select app.payroll_admin_company_ids())) as is_payroll_admin
+        x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) as is_reviewer,
+        x.company_id = any ((select app.payroll_admin_company_ids())::uuid[]) as is_payroll_admin
       from payroll_txn_submission x join company c on c.id = x.company_id
       where x.id = ${id}::uuid and x.tenant_id = ${s.tenantId}::uuid`);
     if (!h) return null;
@@ -416,9 +416,9 @@ async function lockTx(tx: Tx, s: SessionContext, id: unknown, expectedVersion: u
   const me = userOf(s);
   const [row] = await tx.execute<Locked & { is_reviewer: boolean; granted: boolean; payroll_admin: boolean }>(sql`select x.id, x.tenant_id, x.company_id, x.pay_period, x.reference,
       x.status, x.version, x.round, x.submitted_by, x.transfer_job_id,
-      x.company_id = any ((select app.payroll_txn_review_company_ids())) as is_reviewer,
-      x.company_id = any ((select app.payroll_txn_submit_company_ids())) as granted,
-      x.company_id = any ((select app.payroll_admin_company_ids())) as payroll_admin
+      x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) as is_reviewer,
+      x.company_id = any ((select app.payroll_txn_submit_company_ids())::uuid[]) as granted,
+      x.company_id = any ((select app.payroll_admin_company_ids())::uuid[]) as payroll_admin
     from payroll_txn_submission x where x.id = ${id}::uuid and x.tenant_id = ${s.tenantId}::uuid for update`);
   if (!row) throw new SubmissionError('notFound');
   if (role === 'submitter' && (row.submitted_by !== me || !row.granted)) throw new SubmissionError('forbidden');
@@ -466,7 +466,7 @@ export async function createSubmission(s: SessionContext, p: { companyId: unknow
   const description = cleanText(p.description, SUBMISSION_DESCRIPTION_MAX);
   const companyId = p.companyId, payPeriod = p.payPeriod, year = Number(p.today.slice(0, 4));
   return withTenant(s, async (tx) => {
-    const [g] = await tx.execute<{ ok: boolean }>(sql`select ${companyId}::uuid = any ((select app.payroll_txn_submit_company_ids())) as ok`);
+    const [g] = await tx.execute<{ ok: boolean }>(sql`select ${companyId}::uuid = any ((select app.payroll_txn_submit_company_ids())::uuid[]) as ok`);
     if (g?.ok !== true) throw new SubmissionError('forbidden');
     const [n] = await tx.execute<{ seq: number | null }>(sql`select app.payroll_txn_submission_next_seq(${year}) as seq`);
     if (!n?.seq) throw new SubmissionError('forbidden');

@@ -56,6 +56,9 @@ const BOUNDARIES = [
   'core/payroll-exclusion',
   // Board 34beedcd — Payroll Exclusion's set-based Add (many employees at once), beside its owner.
   'core/payroll-exclusion-bulk',
+  // Board 6e7d2d2f — Payroll Transaction Submission and its transfer job: payroll implementation, consumed through the facade.
+  'core/payroll-txn-submission',
+  'core/payroll-txn-submission-transfer',
   'core/payroll-leave',
   'core/payroll-attendance-allowance',
   // The approved formula-OT pricing/transfer implementation is exported by the Payroll facade.
@@ -116,6 +119,8 @@ const ALWAYS_ALLOWED = [
   'core/payroll-closed-runs.ts', // r424 — see the BOUNDARIES note above
   'core/payroll-exclusion.ts', // Board 6c833a14 — see the BOUNDARIES note above
   'core/payroll-exclusion-bulk.ts', // Board 34beedcd — see the BOUNDARIES note above
+  'core/payroll-txn-submission.ts', // Board 6e7d2d2f — see the BOUNDARIES note above
+  'core/payroll-txn-submission-transfer.ts', // Board 6e7d2d2f — see the BOUNDARIES note above
   'core/payroll-leave.ts',
   'core/payroll-cycle.ts',
   'core/payroll-config.ts',
@@ -184,8 +189,9 @@ describe('ADR-0080 D9: payroll pack import ratchet (rung 7 — the money path)',
       scan: ['app', 'components', 'core', 'db', 'i18n', 'lib', 'localization', 'middleware.ts', 'packs', 'scripts'],
       boundary,
       // The shared registry wires this exact worker entry point. It has no access to the tax calculation owner.
+      // Board 6e7d2d2f: the same registry wires the Transaction Submission transfer job's handler.
       allowedImporters: rel => isPackImporter(rel) ||
-        (['core/payroll-tax-basis-group','core/payroll-draft-tax-readiness'].includes(boundary) && rel === 'core/bulk-job-handlers.ts'),
+        (['core/payroll-tax-basis-group','core/payroll-draft-tax-readiness','core/payroll-txn-submission-transfer'].includes(boundary) && rel === 'core/bulk-job-handlers.ts'),
       allowlist,
     }),
   );
