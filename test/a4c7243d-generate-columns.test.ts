@@ -13,8 +13,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import type { LeaveYearGrantFigures } from '../core/leave';
-import type { LeaveGenerationLine, LeaveGenerationResult } from '../core/leave-generation';
+import type { LeaveGenerationLine, LeaveGenerationResult, LeaveYearGrantFigures } from '../core/leave-generation';
 import { previewResultRows, runResultRows, tierLabelParts } from '../lib/leave-generation-results';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');

@@ -22,8 +22,8 @@ import type {
   LeaveGenerationLine,
   LeaveGenerationResult,
   LeaveGenerationRunResults,
+  LeaveYearGrantFigures,
 } from '../core/leave-generation';
-import type { LeaveYearGrantFigures } from '../core/leave';
 
 /**
  * Does this line count as PASSED for its employee? granted, already granted this year, or an earned Annual

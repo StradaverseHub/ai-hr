@@ -11,7 +11,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import messages from '../messages/en.json';
 import { GenerateResultsList } from '../components/leave/generate-results-list';
 import type { GenerationResultRow } from '../lib/leave-generation-results';
-import type { LeaveYearGrantFigures } from '../core/leave';
+import type { LeaveYearGrantFigures } from '../core/leave-generation';
 
 const L = messages.admin.leave as unknown as Record<string, string>;
 

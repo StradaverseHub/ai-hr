@@ -108,6 +108,8 @@ import {
   type LeaveYearGrantOutcome,
   type LeaveYearGrantRow,
 } from './leave';
+// a4c7243d stage 3 — the figure types, for the results list (screens read them from here, not the leave pack).
+export type { LeaveYearGrantFigures, LeaveYearGrantWarning } from './leave';
 import { resolveOrgCriteriaTargets, type OrgCriteria } from './org-criteria';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { csvSafeCell } from '../lib/csv';

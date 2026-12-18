@@ -17,8 +17,7 @@ import {
   type GenerationResultFilter,
   type GenerationResultRow,
 } from '@/lib/leave-generation-results';
-import type { LeaveGenerationEmployee } from '@/core/leave-generation';
-import type { LeaveYearGrantWarning } from '@/core/leave';
+import type { LeaveGenerationEmployee, LeaveYearGrantWarning } from '@/core/leave-generation';
 
 /**
  * 9e2b2778 (revision 2) — GENERATE ENTITLEMENT, RESULTS BY EMPLOYEE.

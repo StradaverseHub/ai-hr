@@ -9861,10 +9861,8 @@ export async function openLeaveYear(
         if (isEarnedMethod(pol?.method)) {
           // r299 (3de1453a): the SAME skip for every type; the flag only tells the screen whether a run of
           // Earned Accrual will add the days (Annual Leave) or nothing will (any other type — stranded).
-          rows.push({
-            ...logRow(e.employmentId, t.id, 'earned_method', !isEarnedAccrualType(t)),
-            ...(figuresBase ? { figures: leaveYearGrantFigures({ ...figuresBase, prorated: false }) } : {}),
-          });
+          rows.push(logRow(e.employmentId, t.id, 'earned_method', !isEarnedAccrualType(t)));
+          if (figuresBase) rows[rows.length - 1].figures = leaveYearGrantFigures({ ...figuresBase, prorated: false });
           continue;
         }
         if (days <= 0) {
