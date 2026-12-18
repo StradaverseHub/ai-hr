@@ -45,7 +45,8 @@ function editor(over:Partial<RoleEditorProps>={}){
   group:{id:id(12),name:'Fictional Payroll Clerks',retired:false,systemAdministrator:false,grants:[{capabilityId:'workforce.view',companyId:companyB}]},
   groups:[{id:id(12),name:'Fictional Payroll Clerks'}],
   catalog:[{id:'access.system_admin',scope:'tenant',supported:true},{id:'access.configure',scope:'tenant',supported:true},{id:'workforce.view',scope:'company',supported:true},
-   {id:'workforce.maintain',scope:'company',supported:true},{id:'workforce.movement.delete',scope:'company',supported:true},{id:'profile.review',scope:'company',supported:false},{id:'probation.module',scope:'tenant',supported:true}],
+   {id:'workforce.maintain',scope:'company',supported:true},{id:'workforce.movement.delete',scope:'company',supported:true},{id:'profile.review',scope:'company',supported:false},{id:'probation.module',scope:'tenant',supported:true},
+   {id:'support.ticket.answer',scope:'company',supported:true}],
   members:[{userId:worker,companyId:companyA,derived:false},{userId:other,companyId:null,derived:true}],
   users:[{id:worker,label:'Fictional Worker',active:true},{id:other,label:'Fictional Manager',active:true},{id:id(20),label:'Fictional Newcomer',active:true},{id:id(21),label:'Fictional Leaver',active:false}],
   companies:[{id:companyA,label:'Fictional Company A'},{id:companyB,label:'Fictional Company B'}],capabilityLabels:{'workforce.view':'View employee records'},...over};
@@ -130,6 +131,22 @@ describe('role permission matrix',()=>{
   expect([...grants].sort((x,y)=>(x.capabilityId+x.companyId).localeCompare(y.capabilityId+y.companyId))).toEqual([
    {capabilityId:'workforce.maintain',companyId:companyA},{capabilityId:'workforce.view',companyId:companyA},{capabilityId:'workforce.view',companyId:companyB}]);
   expect(f.saveAction).not.toHaveBeenCalled();
+ });
+ // Board 132ddc4b — "Answer support tickets" is one tickable cell spanning View, Add and Edit (Delete stays unavailable),
+ // granted to the chosen company only; the role's other grants are kept.
+ it('ticks Answer support tickets for one company and previews it beside the existing grants',async()=>{
+  const f=editor();
+  const label=`${r.matrix.rows.supportTickets}: ${r.matrix.actions.view}, ${r.matrix.actions.add}, ${r.matrix.actions.edit}`;
+  expect(screen.getByText(r.matrix.modules.supportTickets)).toBeTruthy();
+  expect(box(label).disabled).toBe(false);expect(box(label).checked).toBe(false);
+  expect(screen.getAllByText(`${r.matrix.rows.supportTickets}: ${r.matrix.actions.delete}: ${r.matrix.notAvailable}`)).toHaveLength(1);
+  fireEvent.change(screen.getByRole('combobox',{name:a.companyScope}),{target:{value:companyA}});
+  fireEvent.click(box(label));
+  fireEvent.click(screen.getByRole('button',{name:a.previewPermissions}));
+  await waitFor(()=>expect(f.previewAction).toHaveBeenCalledTimes(1));
+  const grants=(f.previewAction.mock.calls[0][0].command as {grants:{capabilityId:string;companyId:string|null}[]}).grants;
+  expect([...grants].sort((x,y)=>(x.capabilityId+x.companyId).localeCompare(y.capabilityId+y.companyId))).toEqual([
+   {capabilityId:'support.ticket.answer',companyId:companyA},{capabilityId:'workforce.view',companyId:companyB}]);
  });
  it('is read-only in View mode and for the protected role',()=>{
   editor({mode:'view'});

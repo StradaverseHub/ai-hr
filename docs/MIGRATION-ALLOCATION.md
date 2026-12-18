@@ -15,6 +15,31 @@ core/entitlement-template.ts, scripts/archive-duplicate-replacement-leave-type.t
 column, and it validates the same rule first; every insert leaves it NULL. The rule-version trigger compares the whole
 row, so a change to the minimum moves the type's `rule_version`.
 
+# Support Tickets: who answers (board 132ddc4b), 18 December 2026
+
+Reserve `10150_support_ticket_answer_access`, journal index `13550`, timestamp `1795495010150`, SQL SHA-256
+`c3a063b6a7ec87b98ee7469f4c17514a9224fe4dfd9c9de4b0714c7f44c54743`. Granted by the release coordinator on 18 December 2026. Built on branch `claude/ticket-desk-773bab8f` (PR 567,
+`10130_support_tickets`, index `13530`, not yet on main), so it applies after 10130; main's journal ends at
+`10120_payroll_tax_basis_job_log` (index `13520`). Applies as the restricted owner.
+
+One company-scoped capability `support.ticket.answer` ("Answer support tickets", three bindings), granted (company
+NULL) to every active `system_administrator` and `hr_admin` access group, so the same people answer on day one; no
+configuration revision moves and no event is written (as 5773). `app.access_install_defaults` is restated byte-for-byte
+from 3211 (predecessor checked by md5) with the capability added to the HR administrators' list. Four new functions:
+`app.support_desk_company_ids()` (the caller's desk companies, granted to `ai_hr_app`), `app.support_ticket_answerers(uuid,uuid)`
+(owner only), `app.support_ticket_answerer_ids(uuid)` and `app.support_ticket_desk_recipients(uuid)` (granted to
+`ai_hr_app`; the recipients answer only the ticket's writer, the event's actor, someone who answers for its company or the
+complete-tenant projector, `app.is_group_admin()`). The desk branches of eight 10130 policies (ticket read and desk update; message, attachment and history
+read and insert) read `(SELECT app.support_desk_company_ids())` in place of `app.admin_company_ids()`; the writer's
+branches and the ticket guard are unchanged. Timed by `test/support-tickets-10150-policy-timing.test.ts`.
+
+Writers reviewed: `access_group_grant` is written by the Access configuration commit (`app.access_configuration_commit`)
+and `app.access_install_defaults`; neither validates against a fixed capability list, and the new rows reference an
+existing capability and existing groups. No table, column or constraint changes. Locks: ROW EXCLUSIVE on
+`access_capability` and `access_group_grant` for the inserts; ALTER POLICY takes ACCESS EXCLUSIVE on the four Support
+Tickets tables (new in 10130) for a moment, under `lock_timeout` 5 s. Tenant 1111 (76 companies): its two
+administrator groups gain one grant each; no other row changes. This entry carries no deployment authority.
+
 # Leave Request on Behalf and Approve on Behalf (board 60c7dca0), 18 December 2026
 
 Reserve `10140_leave_on_behalf`, journal index `13540`, timestamp `1795495010140`, SQL SHA-256
@@ -41,6 +66,7 @@ and no application data is written.
   the submitter's name and each decision's acting mode and approver name. Both SECURITY DEFINER, STABLE, LANGUAGE sql,
   search path `pg_catalog, public, pg_temp`, PUBLIC revoked, `ai_hr_app` executes; neither calls an access primitive.
 This entry carries no deployment authority.
+
 # Support Tickets: the ticket loop (board 773bab8f stage 1), 17 December 2026
 
 Reserve `10130_support_tickets`, journal index `13530`, timestamp `1795495010130`, SQL SHA-256

@@ -751,6 +751,10 @@ export const APPROVED_UPGRADE_TAIL=[
  // columns on leave_request and leave_approval_step (COMBINED_RELEASE_NULL_COLUMNS), app.approval_history_page redefined
  // with the same signature, and the owner-only-rows definer app.own_leave_request_acting.
  {idx:13540,when:1795495010140,tag:'10140_leave_on_behalf'},
+ // 18 Dec 2026 (board 132ddc4b, 10150) — "Answer support tickets": one company-scoped capability, granted to every active
+ // System administrator and HR administrator group (no revision, no event, as 5773), access_install_defaults restated
+ // with it in the HR list, two desk-scope definers and the Support Tickets desk read rules rewritten onto them.
+ {idx:13550,when:1795495010150,tag:'10150_support_ticket_answer_access'},
  // 18 Dec 2026 (board 0a9934e0 stage 1, 10170) — leave_type.min_days_per_application: one nullable column with a CHECK
  // (NULL, or a positive multiple of 0.5); NULL (no minimum) on every existing leave type.
  {idx:13570,when:1795495010170,tag:'10170_leave_type_min_days_per_application'},
@@ -871,6 +875,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10120_payroll_tax_basis_job_log':'4e1e8a65715aea4ea10637946d20f38a94e670fffcb0b906366e07cf084a30be',
  '10130_support_tickets':'7877bccae99b52db2bddbb1b49def721c3a05944baad06a274326a9b88ad8bc6',
  '10140_leave_on_behalf':'1d9be41c7f6613529a94ae250f169c8dd37582c42697b6cc6e47946789aaf9ad',
+ '10150_support_ticket_answer_access':'c3a063b6a7ec87b98ee7469f4c17514a9224fe4dfd9c9de4b0714c7f44c54743',
  '10170_leave_type_min_days_per_application':'a1eed652cdf21034edba52eb301c233a08bfccc59ede4d96c201b3c4f2aa95a9',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
@@ -1573,9 +1578,15 @@ export async function migrateApprovedUpgrade(db:Database, migrationsFolder = 'db
   const requestedJournal=JSON.parse(readFileSync(join(migrationsFolder,'meta/_journal.json'),'utf8')) as {entries:{tag:string}[]};
   const includesMovement=requestedJournal.entries.some(row=>row.tag==='5773_movement_payroll_protection_and_delete');
   const movementHolders=includesMovement?groups.filter(row=>row.legacy_key==='system_administrator'&&row.retired_at===null):[];
-  expect(ordered(movementGrants.map(({tenant_id,group_id,capability_id,company_id,retired_at})=>({tenant_id,group_id,capability_id,company_id,retired_at})))).toEqual(ordered(movementHolders.map(group=>({tenant_id:group.tenant_id,group_id:group.id,capability_id:'workforce.movement.delete',company_id:null,retired_at:null}))));
+  // Board 132ddc4b (10150): "Answer support tickets" for every active System administrator and HR administrator group.
+  const includesSupportAnswer=requestedJournal.entries.some(row=>row.tag==='10150_support_ticket_answer_access');
+  const supportHolders=includesSupportAnswer?groups.filter(row=>(row.legacy_key==='system_administrator'||row.legacy_key==='hr_admin')&&row.retired_at===null):[];
+  expect(ordered(movementGrants.map(({tenant_id,group_id,capability_id,company_id,retired_at})=>({tenant_id,group_id,capability_id,company_id,retired_at})))).toEqual(ordered([
+   ...movementHolders.map(group=>({tenant_id:group.tenant_id,group_id:group.id,capability_id:'workforce.movement.delete',company_id:null,retired_at:null})),
+   ...supportHolders.map(group=>({tenant_id:group.tenant_id,group_id:group.id,capability_id:'support.ticket.answer',company_id:null,retired_at:null}))]));
   for(const grant of movementGrants){expect(String(grant.id)).toMatch(/^[0-9a-f-]{36}$/);expect(Date.parse(String(grant.created_at))).toBeGreaterThanOrEqual(Date.parse(String(movementClock.at)));}
   expect((await table(db,'public.access_capability')).filter(row=>row.id==='workforce.movement.delete')).toEqual(includesMovement?[{id:'workforce.movement.delete',scope:'company',supported:true,bindings:[{owner:'core/movement.ts:reverseMovementEvent',operation:'delete'},{owner:'core/movement.ts:reverseMovementForImportTx',operation:'import-delete-revert'},{owner:'app/admin/personnel/[employmentId]/movement-history-actions.tsx',operation:'delete-affordance'}]}]:[]);
+  expect((await table(db,'public.access_capability')).filter(row=>row.id==='support.ticket.answer')).toEqual(includesSupportAnswer?[{id:'support.ticket.answer',scope:'company',supported:true,bindings:[{owner:'app.support_desk_company_ids',operation:'read-answer'},{owner:'app.support_ticket_answerers',operation:'assign-notify'},{owner:'app/support/desk/page.tsx',operation:'page'}]}]:[]);
   expect(await table(db,'public.access_user_override')).toEqual(overrideAfter);
   expect(await table(db,'public.access_configuration')).toEqual(configsAfter);expect(await table(db,'app.access_profile_write_generation')).toEqual(generationsAfter);
   return {events,eventsRaw:eventsRaw.filter(row=>events.some(event=>event.id===row.id)),grants:[...grants,...movementGrants],overrides,configurations,generations:generationPairs,leaveCycles};

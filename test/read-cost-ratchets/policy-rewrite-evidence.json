@@ -37,5 +37,6 @@
  "9660_access_admin_scope_fast_path.sql": "test/access-admin-scope-fast-path.test.ts",
  "10010_access_admin_scope_mode_bodies.sql": "test/access-admin-scope-restricted-cost.test.ts",
  "10040_entitlement_selection_members.sql": "test/entitlement-selection-10040-policy-timing.test.ts",
- "10130_support_tickets.sql": "test/support-tickets-10130-policy-timing.test.ts"
+ "10130_support_tickets.sql": "test/support-tickets-10130-policy-timing.test.ts",
+ "10150_support_ticket_answer_access.sql": "test/support-tickets-10150-policy-timing.test.ts"
 }

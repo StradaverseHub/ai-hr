@@ -376,7 +376,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/policies','everyone',null],
  ['/reports','admin',null],['/reports/employee-master','admin',null],['/rewards','everyone','rewards'],['/rewards/approvals','everyone','rewards'],
  ['/roster','everyone','attendance'],['/roster/exceptions','everyone','attendance'],['/roster/import','admin','attendance'],
- ['/support/desk','admin','support_tickets'],['/support/tickets','everyone','support_tickets'],['/support/tickets/new','everyone','support_tickets'],
+ ['/support/desk','everyone','support_tickets'],['/support/tickets','everyone','support_tickets'],['/support/tickets/new','everyone','support_tickets'],
  ['/system-testing','everyone','system_testing'],['/tasks','everyone',null],
 ] satisfies PageRow[]).map(row=>Object.freeze(row)));
 /** Every product path this caller may link: the labelled destinations plus the linkable pages its role and

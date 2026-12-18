@@ -14058,7 +14058,8 @@
         "organisationNames": "管理员可以查看这些名称。只有全集团管理员可以更改，因为名称会显示在每家[[legalEntity.oneLower]]的页面上。",
         "leaveRequestOnBehalf": "仅列出您持有 leave.apply_on_behalf 权限的[[legalEntity.otherLower]]中的在职员工（默认 HR 管理员和超级管理员）。申请遵循该员工自己的假期规则、余额和审批链。",
         "leaveApproveOnBehalf": "仅列出您持有 leave.approve_on_behalf 权限的[[legalEntity.otherLower]]中的审批人（默认 HR 管理员和超级管理员）。每项决定都需要备注，并记录为代表审批人作出。",
-        "supportTickets": "每个已登录账户都可以提交工单，并且只能看到自己的工单和草稿。回复工单属于支持服务台一栏：HR 管理员，仅限其管理的[[legalEntity.otherLower]]。"
+        "supportTickets": "每个已登录账户都可以提交工单，并且只能看到自己的工单和草稿。支持服务台供角色拥有“回复支持工单”权限（角色和用户组）的人员使用，仅限该权限覆盖的[[legalEntity.otherLower]]；默认是 HR 管理员和系统管理员。",
+        "supportDesk": "需要“回复支持工单”权限（角色和用户组），默认授予 HR 管理员和系统管理员。只显示该权限覆盖的[[legalEntity.otherLower]]的工单。"
       },
       "scopedTo": "范围限定为 {company} 及其子[[legalEntity.otherLower]]",
       "screen": {
@@ -34628,14 +34629,16 @@
       "modules": {
         "securityCenter": "安全中心",
         "people": "人员",
-        "lifecycle": "员工生命周期"
+        "lifecycle": "员工生命周期",
+        "supportTickets": "支持工单"
       },
       "rows": {
         "securityPermissions": "安全与权限",
         "employeeRecords": "人事管理（员工记录）",
         "movementHistory": "异动历史",
         "profileReview": "员工变更申请审核",
-        "probation": "试用期"
+        "probation": "试用期",
+        "supportTickets": "支持服务台（回复工单）"
       },
       "help": {
         "intro": "只有系统已强制执行的操作才能勾选。[[legalEntity.oneLower]]范围适用于[[legalEntity.oneLower]]级权限。",
@@ -34643,7 +34646,8 @@
         "employeeRecords": "查看和维护所选[[legalEntity.otherLower]]的员工记录。",
         "movementHistory": "删除已记录的异动事件。需要员工记录的编辑权限。",
         "profileReview": "决定符合条件的资料变更申请。",
-        "probation": "为所有有权[[legalEntity.otherLower]]配置试用期。适用于整个客户。"
+        "probation": "为所有有权[[legalEntity.otherLower]]配置试用期。适用于整个客户。",
+        "supportTickets": "在支持服务台阅读、回复、分派并关闭所选[[legalEntity.otherLower]]的支持工单。HR 管理员和系统管理员默认拥有此权限。"
       }
     },
     "members": {
@@ -34736,7 +34740,8 @@
       "workforceMaintain": "维护员工资料",
       "movementDelete": "删除员工异动事件",
       "probationModule": "管理所有[[legalEntity.otherLower]]的试用期",
-      "profileReview": "审核符合条件的资料更改"
+      "profileReview": "审核符合条件的资料更改",
+      "supportTicketAnswer": "回复所选[[legalEntity.otherLower]]的支持工单"
     },
     "workforceReadOnly": "您可以查看此员工记录。您当前的人事权限不允许修改。",
     "workforceCommandHint": "您可以修改员工编号。此页的其他资料仅供查看。",

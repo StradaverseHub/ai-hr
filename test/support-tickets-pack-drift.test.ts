@@ -33,7 +33,7 @@ describe('773bab8f: Support Tickets pack import boundary', () => {
     expect(stale).toEqual([]);
   });
 
-  it('declares its facade, its tables and one menu node whose desk row is for administrators only', () => {
+  it('declares its facade, its tables and one menu node whose desk row follows the answer permission (132ddc4b), not a role flag', () => {
     const pack = modulePackById('support_tickets');
     expect(pack?.serviceFacade).toBe('packs/support-tickets/service');
     expect(pack?.satelliteTables?.map((t) => t.table)).toEqual([
@@ -41,7 +41,7 @@ describe('773bab8f: Support Tickets pack import boundary', () => {
     ]);
     const node = pack?.navNodes?.find((n) => n.group === 'main');
     expect(node?.children.map((c) => [c.href, c.adminOnly === true])).toEqual([
-      ['/support/tickets', false], ['/support/tickets/new', false], ['/support/desk', true],
+      ['/support/tickets', false], ['/support/tickets/new', false], ['/support/desk', false],
     ]);
   });
 

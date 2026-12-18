@@ -14058,7 +14058,8 @@
         "organisationNames": "Administrators can view the names. Only a full-group administrator can change them, because a name shows on every [[legalEntity.oneLower]]’s screens.",
         "leaveRequestOnBehalf": "Lists only active employees of [[legalEntity.otherLower]] where you hold leave.apply_on_behalf (HR Admin and Super Admin by default). The application follows the employee's own leave rules, balance and approval chain.",
         "leaveApproveOnBehalf": "Lists only approvers in [[legalEntity.otherLower]] where you hold leave.approve_on_behalf (HR Admin and Super Admin by default). Each decision needs a note and is recorded as taken on behalf of the approver.",
-        "supportTickets": "Every signed-in account can submit tickets and sees only its own tickets and drafts. Answering tickets is the Support Desk column: HR administrators, for the [[legalEntity.otherLower]] they administer."
+        "supportTickets": "Every signed-in account can submit tickets and sees only its own tickets and drafts. The Support Desk is for people whose role has Answer support tickets (Roles and User Groups), for the [[legalEntity.otherLower]] it covers; by default HR administrators and System administrators.",
+        "supportDesk": "Needs Answer support tickets (Roles and User Groups), given by default to HR administrators and System administrators. Shows only the tickets of the [[legalEntity.otherLower]] that permission covers."
       },
       "scopedTo": "Scoped to {company} and its sub-[[legalEntity.otherLower]]",
       "screen": {
@@ -34628,14 +34629,16 @@
       "modules": {
         "securityCenter": "Security Center",
         "people": "People",
-        "lifecycle": "Employee Lifecycle"
+        "lifecycle": "Employee Lifecycle",
+        "supportTickets": "Support Tickets"
       },
       "rows": {
         "securityPermissions": "Security & Permissions",
         "employeeRecords": "Personnel Management (employee records)",
         "movementHistory": "Movement history",
         "profileReview": "Employee Change Request review",
-        "probation": "Probation"
+        "probation": "Probation",
+        "supportTickets": "Support Desk (answer tickets)"
       },
       "help": {
         "intro": "Only actions the system enforces can be ticked. The [[legalEntity.oneLower]] scope applies to [[legalEntity.oneLower]]-level permissions.",
@@ -34643,7 +34646,8 @@
         "employeeRecords": "View and maintain employee records in the chosen [[legalEntity.otherLower]].",
         "movementHistory": "Delete recorded movement events. Needs Edit on employee records.",
         "profileReview": "Decide eligible profile change requests.",
-        "probation": "Configure Probation for all entitled [[legalEntity.otherLower]]. Customer-wide."
+        "probation": "Configure Probation for all entitled [[legalEntity.otherLower]]. Customer-wide.",
+        "supportTickets": "Read, reply to, assign and close the support tickets of the chosen [[legalEntity.otherLower]] on the Support Desk. HR administrators and System administrators have it by default."
       }
     },
     "members": {
@@ -34736,7 +34740,8 @@
       "workforceMaintain": "Maintain employee records",
       "movementDelete": "Delete employment movement events",
       "probationModule": "Manage Probation for all [[legalEntity.otherLower]]",
-      "profileReview": "Review eligible profile changes"
+      "profileReview": "Review eligible profile changes",
+      "supportTicketAnswer": "Answer support tickets for chosen [[legalEntity.otherLower]]"
     },
     "workforceReadOnly": "You can view this employee record. Your current Workforce permission does not allow changes.",
     "workforceCommandHint": "You can change the Employee ID. Other details on this page are view only.",
