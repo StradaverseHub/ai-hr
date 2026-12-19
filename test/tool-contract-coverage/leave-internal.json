@@ -57,6 +57,7 @@
  "getApprovalTemplate",
  "getLeaveTypeSetupBasics",
  "grantLeaveCreditRowsTx",
+ "informationLeaveReviewEmploymentIdsTx",
  "isReplacementRequestEligibleTx",
  "joiningAnniversary",
  "leaveActingPayload",
