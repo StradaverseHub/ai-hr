@@ -5730,7 +5730,7 @@
       "absencePolicyNoDeduct": "Absent. This employee's payroll policy does not deduct absent days.",
       "formulaSee": "Worked out once per period; see Period results.",
       "formulaNone": "No other attendance deduction covers this day.",
-      "moneyHiddenNote": "Ringgit amounts are shown only to people with payroll rights for this employee's company.",
+      "moneyHiddenNote": "Ringgit amounts are shown only to people with payroll rights for this employee's [[legalEntity.oneLower]].",
       "periodTitle": "Period results",
       "periodHint": "Attendance allowance, absence deduction and other attendance deductions are worked out once per period, not per day.",
       "periodEmpty": "No period results in this date range.",
@@ -5739,7 +5739,7 @@
         "button": "Export",
         "selected": "Selected employee",
         "all": "All employees",
-        "allHint": "Everyone in your selected companies employed during these dates. Prepared in the background."
+        "allHint": "Everyone in your selected [[legalEntity.otherLower]] employed during these dates. Prepared in the background."
       },
       "files": {
         "title": "Prepared files",
@@ -5756,7 +5756,7 @@
         "queued": "The file is being prepared. It will appear under Prepared files.",
         "running": "A file is already being prepared. Wait for it to finish.",
         "installing": "Export is still being installed. Try again in a few minutes.",
-        "empty": "No employees were employed in your companies during these dates.",
+        "empty": "No employees were employed in your [[legalEntity.otherLower]] during these dates.",
         "tooLarge": "The file would have more rows than Excel allows. Choose fewer days.",
         "unavailable": "The file could not be started. Check the dates and try again."
       }
@@ -16641,7 +16641,7 @@
         "no": "No",
         "none": "None",
         "days": "{days} days",
-        "companyCycle": "The company's leave cycle",
+        "companyCycle": "The [[legalEntity.oneLower]]'s leave cycle",
         "roundingCustom": "Custom table",
         "roundingStandard": "Standard",
         "roundingNone": "No rounding",
@@ -16685,7 +16685,7 @@
           "eventDaysMissing": "The Event / Lifetime Quota cycle has no days per event.",
           "roundingInvalid": "The custom rounding table has an error.",
           "entitlementRoundingInvalid": "The custom entitlement rounding table has an error.",
-          "cycleNotChosen": "No leave cycle is chosen, so the company's cycle is used.",
+          "cycleNotChosen": "No leave cycle is chosen, so the [[legalEntity.oneLower]]'s cycle is used.",
           "earningNotChosen": "The earning method was never chosen, so this leave type grants and earns nothing.",
           "noTableInForce": "No entitlement table is in force today.",
           "employeesUncovered": "{count} employees are reached by no table and there is no default table.",

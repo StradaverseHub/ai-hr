@@ -5730,7 +5730,7 @@
       "absencePolicyNoDeduct": "Vắng mặt. Chính sách lương của nhân viên này không khấu trừ ngày vắng mặt.",
       "formulaSee": "Được tính một lần mỗi kỳ; xem Kết quả theo kỳ.",
       "formulaNone": "Không có khấu trừ chấm công khác nào áp dụng cho ngày này.",
-      "moneyHiddenNote": "Số tiền ringgit chỉ hiển thị cho người có quyền lương đối với công ty của nhân viên này.",
+      "moneyHiddenNote": "Số tiền ringgit chỉ hiển thị cho người có quyền lương đối với [[legalEntity.oneLower]] của nhân viên này.",
       "periodTitle": "Kết quả theo kỳ",
       "periodHint": "Phụ cấp chuyên cần, khấu trừ vắng mặt và các khấu trừ chấm công khác được tính một lần mỗi kỳ, không theo ngày.",
       "periodEmpty": "Không có kết quả theo kỳ trong khoảng ngày này.",
@@ -5739,7 +5739,7 @@
         "button": "Xuất",
         "selected": "Nhân viên đã chọn",
         "all": "Tất cả nhân viên",
-        "allHint": "Mọi người trong các công ty bạn đã chọn có làm việc trong các ngày này. Được chuẩn bị ở chế độ nền."
+        "allHint": "Mọi người trong các [[legalEntity.otherLower]] bạn đã chọn có làm việc trong các ngày này. Được chuẩn bị ở chế độ nền."
       },
       "files": {
         "title": "Tệp đã chuẩn bị",
@@ -5756,7 +5756,7 @@
         "queued": "Tệp đang được chuẩn bị và sẽ xuất hiện trong Tệp đã chuẩn bị.",
         "running": "Đang có một tệp được chuẩn bị. Vui lòng chờ hoàn tất.",
         "installing": "Tính năng xuất vẫn đang được cài đặt. Hãy thử lại sau vài phút.",
-        "empty": "Không có nhân viên nào làm việc tại các công ty của bạn trong các ngày này.",
+        "empty": "Không có nhân viên nào làm việc tại các [[legalEntity.otherLower]] của bạn trong các ngày này.",
         "tooLarge": "Tệp sẽ có nhiều dòng hơn mức Excel cho phép. Hãy chọn ít ngày hơn.",
         "unavailable": "Không thể bắt đầu tạo tệp. Hãy kiểm tra ngày và thử lại."
       }
@@ -16641,7 +16641,7 @@
         "no": "Không",
         "none": "Không có",
         "days": "{days} ngày",
-        "companyCycle": "Chu kỳ nghỉ phép của công ty",
+        "companyCycle": "Chu kỳ nghỉ phép của [[legalEntity.oneLower]]",
         "roundingCustom": "Bảng tùy chỉnh",
         "roundingStandard": "Tiêu chuẩn",
         "roundingNone": "Không làm tròn",
@@ -16685,7 +16685,7 @@
           "eventDaysMissing": "Chu kỳ Sự kiện / Hạn mức trọn đời chưa có số ngày cho mỗi sự kiện.",
           "roundingInvalid": "Bảng làm tròn tùy chỉnh có lỗi.",
           "entitlementRoundingInvalid": "Bảng làm tròn định mức tùy chỉnh có lỗi.",
-          "cycleNotChosen": "Chưa chọn chu kỳ nghỉ phép nên chu kỳ của công ty được dùng.",
+          "cycleNotChosen": "Chưa chọn chu kỳ nghỉ phép nên chu kỳ của [[legalEntity.oneLower]] được dùng.",
           "earningNotChosen": "Chưa từng chọn phương thức tích lũy nên loại nghỉ phép này không cấp và không tích lũy gì.",
           "noTableInForce": "Hôm nay không có bảng định mức nào có hiệu lực.",
           "employeesUncovered": "{count} nhân viên không thuộc bảng nào và không có bảng mặc định.",

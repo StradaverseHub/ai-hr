@@ -5730,7 +5730,7 @@
       "absencePolicyNoDeduct": "Tidak hadir. Polisi gaji pekerja ini tidak memotong hari tidak hadir.",
       "formulaSee": "Dikira sekali bagi setiap tempoh; lihat Keputusan tempoh.",
       "formulaNone": "Tiada potongan kehadiran lain meliputi hari ini.",
-      "moneyHiddenNote": "Amaun ringgit hanya ditunjukkan kepada mereka yang mempunyai hak gaji bagi syarikat pekerja ini.",
+      "moneyHiddenNote": "Amaun ringgit hanya ditunjukkan kepada mereka yang mempunyai hak gaji bagi [[legalEntity.oneLower]] pekerja ini.",
       "periodTitle": "Keputusan tempoh",
       "periodHint": "Elaun kehadiran, potongan ketidakhadiran dan potongan kehadiran lain dikira sekali bagi setiap tempoh, bukan setiap hari.",
       "periodEmpty": "Tiada keputusan tempoh dalam julat tarikh ini.",
@@ -5739,7 +5739,7 @@
         "button": "Eksport",
         "selected": "Pekerja yang dipilih",
         "all": "Semua pekerja",
-        "allHint": "Semua orang dalam syarikat pilihan anda yang bekerja dalam tarikh ini. Disediakan di latar belakang."
+        "allHint": "Semua orang dalam [[legalEntity.otherLower]] pilihan anda yang bekerja dalam tarikh ini. Disediakan di latar belakang."
       },
       "files": {
         "title": "Fail yang disediakan",
@@ -5756,7 +5756,7 @@
         "queued": "Fail sedang disediakan. Ia akan muncul di bawah Fail yang disediakan.",
         "running": "Satu fail sedang disediakan. Tunggu sehingga selesai.",
         "installing": "Eksport masih dipasang. Cuba lagi dalam beberapa minit.",
-        "empty": "Tiada pekerja bekerja dalam syarikat anda dalam tarikh ini.",
+        "empty": "Tiada pekerja bekerja dalam [[legalEntity.otherLower]] anda dalam tarikh ini.",
         "tooLarge": "Fail akan mempunyai lebih banyak baris daripada yang dibenarkan oleh Excel. Pilih kurang hari.",
         "unavailable": "Fail tidak dapat dimulakan. Semak tarikh dan cuba lagi."
       }
@@ -16641,7 +16641,7 @@
         "no": "Tidak",
         "none": "Tiada",
         "days": "{days} hari",
-        "companyCycle": "Kitaran cuti syarikat",
+        "companyCycle": "Kitaran cuti [[legalEntity.oneLower]]",
         "roundingCustom": "Jadual tersuai",
         "roundingStandard": "Standard",
         "roundingNone": "Tiada pembundaran",
@@ -16685,7 +16685,7 @@
           "eventDaysMissing": "Kitaran Peristiwa / Kuota Seumur Hidup tidak mempunyai hari bagi setiap peristiwa.",
           "roundingInvalid": "Jadual pembundaran tersuai mempunyai ralat.",
           "entitlementRoundingInvalid": "Jadual pembundaran kelayakan tersuai mempunyai ralat.",
-          "cycleNotChosen": "Tiada kitaran cuti dipilih, jadi kitaran syarikat digunakan.",
+          "cycleNotChosen": "Tiada kitaran cuti dipilih, jadi kitaran [[legalEntity.oneLower]] digunakan.",
           "earningNotChosen": "Kaedah perolehan tidak pernah dipilih, jadi jenis cuti ini tidak memberi atau memperoleh apa-apa.",
           "noTableInForce": "Tiada jadual kelayakan berkuat kuasa hari ini.",
           "employeesUncovered": "{count} pekerja tidak dicapai oleh mana-mana jadual dan tiada jadual lalai.",

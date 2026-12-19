@@ -5730,7 +5730,7 @@
       "absencePolicyNoDeduct": "缺勤。该员工的薪资政策不扣除缺勤天数。",
       "formulaSee": "每个期间计算一次；见期间结果。",
       "formulaNone": "没有其他考勤扣款涵盖当日。",
-      "moneyHiddenNote": "令吉金额仅向拥有该员工所属公司薪资权限的人员显示。",
+      "moneyHiddenNote": "令吉金额仅向拥有该员工所属[[legalEntity.one]]薪资权限的人员显示。",
       "periodTitle": "期间结果",
       "periodHint": "出勤津贴、缺勤扣款和其他考勤扣款按期间计算一次，而不是按日计算。",
       "periodEmpty": "此日期范围内没有期间结果。",
@@ -5739,7 +5739,7 @@
         "button": "导出",
         "selected": "所选员工",
         "all": "所有员工",
-        "allHint": "在这些日期内受雇于您所选公司的所有人员。在后台准备。"
+        "allHint": "在这些日期内受雇于您所选[[legalEntity.other]]的所有人员。在后台准备。"
       },
       "files": {
         "title": "已准备的文件",
@@ -5756,7 +5756,7 @@
         "queued": "文件正在准备中，完成后将显示在已准备的文件下。",
         "running": "已有文件正在准备中，请等待其完成。",
         "installing": "导出功能仍在安装中，请几分钟后再试。",
-        "empty": "在这些日期内，您的公司没有受雇员工。",
+        "empty": "在这些日期内，您的[[legalEntity.other]]没有受雇员工。",
         "tooLarge": "文件行数将超过 Excel 的上限，请选择较少的天数。",
         "unavailable": "无法开始准备文件，请检查日期后重试。"
       }
@@ -16641,7 +16641,7 @@
         "no": "否",
         "none": "无",
         "days": "{days} 天",
-        "companyCycle": "公司的假期周期",
+        "companyCycle": "[[legalEntity.one]]的假期周期",
         "roundingCustom": "自定义表",
         "roundingStandard": "标准",
         "roundingNone": "不舍入",
@@ -16685,7 +16685,7 @@
           "eventDaysMissing": "“事件 / 终身额度”周期未设置每次事件的天数。",
           "roundingInvalid": "自定义舍入表有错误。",
           "entitlementRoundingInvalid": "自定义额度舍入表有错误。",
-          "cycleNotChosen": "未选择假期周期，因此使用公司的周期。",
+          "cycleNotChosen": "未选择假期周期，因此使用[[legalEntity.one]]的周期。",
           "earningNotChosen": "从未选择累计方式，因此此假期类型不会发放或累计任何天数。",
           "noTableInForce": "今天没有生效的额度表。",
           "employeesUncovered": "有 {count} 名员工不适用任何额度表，且没有默认表。",
