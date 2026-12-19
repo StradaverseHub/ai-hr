@@ -976,7 +976,7 @@ export type SubmissionImportChunk = { lines: (Omit<LineDraft, 'employeeCode'> & 
 /** Refused rows kept on the job for the screen and the errors file; the count of all of them is kept beside. */
 export const SUBMISSION_IMPORT_ERRORS_KEPT = 2000;
 
-/** The worker's read of the file (core/payroll-txn-submission-import-job.ts prepare): the submission must still be the
+/** The worker's read of the file (core/payroll-txn-submission-transfer.ts payrollTxnSubmissionImportJobHandler prepare): the submission must still be the
  *  creator's editable draft or returned submission with this job as its import. Every row is checked as the in-request
  *  import checks it, in one read-only snapshot; the accepted rows become chunks of SUBMISSION_IMPORT_JOB_CHUNK rows. */
 export async function prepareSubmissionImport(s: SessionContext, job: { id: string; submissionId: string; content: Buffer | null; chunk: number }):

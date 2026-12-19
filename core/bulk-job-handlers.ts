@@ -35,8 +35,8 @@ import {transactionExportJobHandler} from './payroll-transaction-export';
 import {personnelDetailsExportJobHandler} from './personnel-details-export';
 import {accountInvitationBatchJobHandler} from './account-invitation-batch-job';
 // 6e7d2d2f — a confirmed Payroll Transaction Submission written into Individual Transaction (migration 10180).
-import {payrollTxnSubmissionTransferJobHandler} from './payroll-txn-submission-transfer';
-import {payrollTxnSubmissionImportJobHandler} from './payroll-txn-submission-import-job';
+// 6e7d2d2f (10210) — and its background import of a large file, kept in the same module.
+import {payrollTxnSubmissionImportJobHandler,payrollTxnSubmissionTransferJobHandler} from './payroll-txn-submission-transfer';
 import {companyBusinessUnitRetagJobHandler} from './company-business-unit-retag-job';
 // 87757bca — Group structure publication brings employees in line in the background (migration 8630).
 import {companyOrganisationPublicationJobHandler} from './company-organisation-publication-job';

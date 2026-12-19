@@ -123,6 +123,5 @@ export {readDraftTaxReadiness,requestDraftTaxReadiness} from '../../core/payroll
 // 6e7d2d2f (migration 10180) — Payroll › Transaction Submission, stage 1: submitter grants, submissions, review and the
 // transfer into Individual Transaction (bulk-job kind payroll_txn_submission_transfer).
 export * from '../../core/payroll-txn-submission';
-export {payrollTxnSubmissionTransferJobHandler,transferErrorCode} from '../../core/payroll-txn-submission-transfer';
-// 6e7d2d2f (10210) — a file of more than 2,000 rows is added by the background import job.
-export {payrollTxnSubmissionImportJobHandler} from '../../core/payroll-txn-submission-import-job';
+// 6e7d2d2f (10210): a file of more than 2,000 rows is added by the background import job, kept beside the transfer.
+export {payrollTxnSubmissionImportJobHandler,payrollTxnSubmissionTransferJobHandler,transferErrorCode} from '../../core/payroll-txn-submission-transfer';

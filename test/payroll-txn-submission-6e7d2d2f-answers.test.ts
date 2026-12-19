@@ -1,5 +1,5 @@
 /** Board 6e7d2d2f — the owner's answers of 19 December 2026 (migration 10210, core/payroll-txn-submission.ts,
- * core/payroll-txn-submission-import-job.ts, core/payroll-txn-submission-retention.ts), against the real database.
+ * core/payroll-txn-submission-transfer.ts (its import job), core/payroll-txn-submission-retention.ts), against the real database.
  * Fictional people and amounts only. With independent expected values it proves:
  *  A. cut-off (Q3): only a payroll administrator saves the company's optional cut-off day; a submission sent after it
  *     for that payroll month is accepted and marked Late (on the submission and in the review queue), one sent on the

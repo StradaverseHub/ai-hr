@@ -70,7 +70,7 @@ export function isLateSubmission(today: string, cutoffOn: string | null): boolea
 
 /** Limits. The transfer runs on the background job kernel, one step per row. A file of up to SUBMISSION_IMPORT_MAX_ROWS
  *  rows is added in the request; a larger one (owner, 19 Dec 2026: no maximum given) is added by the background import
- *  job (core/payroll-txn-submission-import-job.ts) up to SUBMISSION_IMPORT_JOB_MAX_ROWS, the ceiling named by the
+ *  job (core/payroll-txn-submission-transfer.ts payrollTxnSubmissionImportJobHandler) up to SUBMISSION_IMPORT_JOB_MAX_ROWS, the ceiling named by the
  *  coordinator in the absence of an established bulk-import ceiling for this kind of file. A submission holds at most
  *  that many rows; its screen reads them a page (SUBMISSION_LINES_PAGE) at a time. */
 export const SUBMISSION_MAX_LINES = 20_000;

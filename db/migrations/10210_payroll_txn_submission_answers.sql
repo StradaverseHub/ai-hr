@@ -22,8 +22,8 @@
 --
 -- Additive: one new table (row security, grants), new nullable or defaulted columns, one index, one new definer, three
 -- replaced guard functions (same names, same triggers) and one bulk_job_kind row. No existing row is written.
--- Writers reviewed: core/payroll-txn-submission.ts, core/payroll-txn-submission-transfer.ts,
--- core/payroll-txn-submission-import-job.ts and core/payroll-txn-submission-retention.ts. Applies as the restricted owner.
+-- Writers reviewed: core/payroll-txn-submission.ts, core/payroll-txn-submission-transfer.ts (transfer and import
+-- jobs) and core/payroll-txn-submission-retention.ts. Applies as the restricted owner.
 
 CREATE TABLE public.payroll_txn_submission_setting (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -209,7 +209,7 @@ BEGIN
 END $$;
 --> statement-breakpoint
 
--- E. A file import of more than 2,000 rows (core/payroll-txn-submission-import-job.ts): the file is the job's source;
+-- E. A file import of more than 2,000 rows (the import job in core/payroll-txn-submission-transfer.ts): the file is the job's source;
 -- one running import per person (creator-exclusive); the input names only the submission.
 INSERT INTO public.bulk_job_kind(kind,scope_kind,exclusive,input_shape,input_max_bytes,finalize_owner)
 VALUES ('payroll_txn_submission_import',NULL,'creator','{"submissionId":"string"}'::jsonb,1024,false);

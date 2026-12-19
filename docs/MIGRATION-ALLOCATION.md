@@ -1,7 +1,7 @@
 # Payroll Transaction Submission: the owner's answers (board 6e7d2d2f), 19 December 2026
 
 Reserve `10210_payroll_txn_submission_answers`, journal index `13610`, timestamp `1795495010210`, SQL SHA-256
-`63b8d90a835a7cae587f77bcaa8d90ced49ef65bfff597f5b9f30781397ec220`. Number granted by the release coordinator on 19 December 2026 for this item only
+`cd241118cd7ad91289cf6d909cbbe6c6ebdfc791a6c7f7a3dd855cb6d21b1db0`. Number granted by the release coordinator on 19 December 2026 for this item only
 (10190 and 10200 belong to batch13; this one ships in batch14). Built on main `20a9b41cc5`, after 10180 (applied on
 staging, never amended). Every lower five-digit migration that ships must reach an installation before this one, since
 a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck both

@@ -59,8 +59,6 @@ const BOUNDARIES = [
   // Board 6e7d2d2f — Payroll Transaction Submission and its transfer job: payroll implementation, consumed through the facade.
   'core/payroll-txn-submission',
   'core/payroll-txn-submission-transfer',
-  // Board 6e7d2d2f (10210) — its background import of a large file, the same kind of payroll implementation as the transfer.
-  'core/payroll-txn-submission-import-job',
   'core/payroll-leave',
   'core/payroll-attendance-allowance',
   // The approved formula-OT pricing/transfer implementation is exported by the Payroll facade.
@@ -123,7 +121,6 @@ const ALWAYS_ALLOWED = [
   'core/payroll-exclusion-bulk.ts', // Board 34beedcd — see the BOUNDARIES note above
   'core/payroll-txn-submission.ts', // Board 6e7d2d2f — see the BOUNDARIES note above
   'core/payroll-txn-submission-transfer.ts', // Board 6e7d2d2f — see the BOUNDARIES note above
-  'core/payroll-txn-submission-import-job.ts', // Board 6e7d2d2f (10210) — see the BOUNDARIES note above
   'core/payroll-leave.ts',
   'core/payroll-cycle.ts',
   'core/payroll-config.ts',
@@ -192,10 +189,9 @@ describe('ADR-0080 D9: payroll pack import ratchet (rung 7 — the money path)',
       scan: ['app', 'components', 'core', 'db', 'i18n', 'lib', 'localization', 'middleware.ts', 'packs', 'scripts'],
       boundary,
       // The shared registry wires this exact worker entry point. It has no access to the tax calculation owner.
-      // Board 6e7d2d2f: the same registry wires the Transaction Submission transfer and import jobs' handlers.
+      // Board 6e7d2d2f: the same registry wires the Transaction Submission transfer job's handler.
       allowedImporters: rel => isPackImporter(rel) ||
-        (['core/payroll-tax-basis-group','core/payroll-draft-tax-readiness','core/payroll-txn-submission-transfer','core/payroll-txn-submission-import-job'].includes(boundary)
-          && rel === 'core/bulk-job-handlers.ts'),
+        (['core/payroll-tax-basis-group','core/payroll-draft-tax-readiness','core/payroll-txn-submission-transfer'].includes(boundary) && rel === 'core/bulk-job-handlers.ts'),
       allowlist,
     }),
   );
