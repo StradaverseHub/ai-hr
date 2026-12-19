@@ -82,10 +82,13 @@ Three more warnings, which never refuse and never block activation, because each
 - Hourly applications allowed with a minimum above one day. An hourly application counts its hours over the standard
   8-hour day (`hourlyLeaveDays`) on one date, so it would have to be longer than a working day. Up to one day, the
   minimum is only a lower bound on the hours (half a day is 4 hours) and is not flagged. Links to Step 1.
-- An Event / Lifetime Quota type whose days per event are fewer than the minimum, with no negative balance allowed: the
-  balance guard then refuses every application unless an adjustment adds days. Links to the cycle in Step 1.
-- Every band of every entitlement table in force giving fewer days a year than the minimum, with no negative balance
-  allowed: an employee can apply only with days carried forward, adjusted or overridden, which the warning names. The
+- An Event / Lifetime Quota type whose days per event are fewer than the minimum, with neither Allow Unpaid Leave nor an
+  enabled "Override Leave Application" rule that splits a short balance: the quota is a ceiling a negative balance never
+  passes (`assertEventQuotaCovers`), so every application is refused. Links to the cycle in Step 1.
+- Every band of every entitlement table in force giving fewer days a year than the minimum, on a type measured against
+  its own balance (no `balanceSourceTypeId`), with nothing that lets a short balance through, in the submit guard's
+  order: an enabled splitting Override rule, else Allow Unpaid Leave, else (when no block rule is enabled) a negative
+  balance. An employee can then apply only with days carried forward, adjusted or overridden, which the warning names. The
   highest yearly days come from the tables the page already reads (`serviceBands[].days`), so no read is added; per-
   employee carry forward, adjustments and overrides are deliberately not predicted. Links to the Entitlement Table tab.
 

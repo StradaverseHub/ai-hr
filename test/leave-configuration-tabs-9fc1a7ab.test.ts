@@ -320,14 +320,22 @@ describe('9fc1a7ab follow-up · Review & Activate and the Minimum days per appli
     expect(leavePolicyFindings(facts({ code: 'EMERGENCY', minDaysPerApplication: 2, durations: ['hourly'] }), tables)).toEqual([]);
   });
 
-  it('warns when an Event / Lifetime Quota type gives fewer days per event than the minimum and no negative balance is allowed', () => {
+  it('warns when an Event / Lifetime Quota type gives fewer days per event than the minimum and nothing splits a short quota', () => {
     const event = { ...tables, tablesInForce: 0 };
-    const f = leavePolicyFindings(facts({ yearCycleOverride: 'event', eventDaysPerEvent: 2, minDaysPerApplication: 3 }), event);
+    const ev = (over: Partial<LeavePolicyRuleFacts>) => leavePolicyFindings(facts({ yearCycleOverride: 'event', eventDaysPerEvent: 2, minDaysPerApplication: 3, ...over }), event);
+    const f = ev({});
     expect(codes(f)).toEqual([['minDaysAboveEventDays', 'warning', 'cycle']]);
     expect(leavePolicyMayActivate(f)).toBe(true);
-    // Equal days, a negative balance allowed, no minimum, or the Emergency Leave: no finding.
+    // The quota is a ceiling a negative balance never passes (assertEventQuotaCovers), and a block rule refuses.
+    expect(codes(ev({ allowNegativeBalance: true, maxNegativeBalance: 5 }))).toEqual([['minDaysAboveEventDays', 'warning', 'cycle']]);
+    expect(codes(ev({ allowUnpaidLeave: true, overrideRules: [{ trigger: 'insufficient_balance', action: 'block', enabled: true }] }))).toEqual([['minDaysAboveEventDays', 'warning', 'cycle']]);
+    // Allow Unpaid Leave, or an enabled Override rule that splits, lets the application through: no finding.
+    expect(ev({ allowUnpaidLeave: true })).toEqual([]);
+    expect(ev({ overrideRules: [{ trigger: 'insufficient_balance', action: 'split_unpaid', enabled: true }] })).toEqual([]);
+    // A disabled rule is not a rule.
+    expect(codes(ev({ overrideRules: [{ trigger: 'insufficient_balance', action: 'split_unpaid', enabled: false }] }))).toEqual([['minDaysAboveEventDays', 'warning', 'cycle']]);
+    // Equal days, no minimum, or the Emergency Leave: no finding.
     expect(leavePolicyFindings(facts({ yearCycleOverride: 'event', eventDaysPerEvent: 3, minDaysPerApplication: 3 }), event)).toEqual([]);
-    expect(leavePolicyFindings(facts({ yearCycleOverride: 'event', eventDaysPerEvent: 2, minDaysPerApplication: 3, allowNegativeBalance: true, maxNegativeBalance: 5 }), event)).toEqual([]);
     expect(leavePolicyFindings(facts({ yearCycleOverride: 'event', eventDaysPerEvent: 2 }), event)).toEqual([]);
     expect(leavePolicyFindings(facts({ code: 'EMERGENCY', yearCycleOverride: 'event', eventDaysPerEvent: 2, minDaysPerApplication: 3 }), event)).toEqual([]);
   });
@@ -339,6 +347,14 @@ describe('9fc1a7ab follow-up · Review & Activate and the Minimum days per appli
     // One band reaching the minimum, a negative balance allowed, no table in force, or the figure unknown: no finding.
     expect(leavePolicyFindings(facts({ minDaysPerApplication: 5 }), { ...tables, highestTableDays: 5 })).toEqual([]);
     expect(leavePolicyFindings(facts({ minDaysPerApplication: 5, allowNegativeBalance: true, maxNegativeBalance: 3 }), { ...tables, highestTableDays: 4 })).toEqual([]);
+    // Allow Unpaid Leave, a splitting Override rule, or a borrowed balance (another type's tables): no finding.
+    const short = { ...tables, highestTableDays: 4 };
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 5, allowUnpaidLeave: true }), short)).toEqual([]);
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 5, overrideRules: [{ trigger: 'insufficient_balance', action: 'split_unpaid', enabled: true }] }), short)).toEqual([]);
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 5, balanceSourceTypeId: '00000000-0000-4000-8000-000000000001' }), short)).toEqual([]);
+    // An enabled block rule is tried before the negative balance, so it still refuses.
+    expect(codes(leavePolicyFindings(facts({ minDaysPerApplication: 5, allowNegativeBalance: true, maxNegativeBalance: 3, overrideRules: [{ trigger: 'insufficient_balance', action: 'block', enabled: true }] }), short)))
+      .toEqual([['minDaysAboveTables', 'warning', 'tables']]);
     expect(codes(leavePolicyFindings(facts({ minDaysPerApplication: 5 }), { ...tables, tablesInForce: 0, highestTableDays: null }))).toEqual([['noTableInForce', 'warning', 'tables']]);
     expect(leavePolicyFindings(facts({ minDaysPerApplication: 5 }), tables)).toEqual([]);
     expect(leavePolicyFindings(facts({ code: 'EMERGENCY', minDaysPerApplication: 5 }), { ...tables, highestTableDays: 4 })).toEqual([]);
@@ -347,6 +363,9 @@ describe('9fc1a7ab follow-up · Review & Activate and the Minimum days per appli
   it('the page takes the highest yearly days from the tables it already read, and the Leave Policy step shows the minimum', () => {
     const page = read('app/admin/leave-config/types/page.tsx');
     expect(page).toContain('highestTableDays: highestTableDaysFor(lt.id),');
+    expect(page).toContain('allowUnpaidLeave: lt.allowUnpaidLeave ?? null,');
+    expect(page).toContain('balanceSourceTypeId: lt.balanceSourceTypeId ?? null,');
+    expect(page).toContain('overrideRules: lt.overrideRules ?? null,');
     expect(page).toContain('x.serviceBands.map((b) => Number(b.days))');
     const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
     const moved = tabs.indexOf('testId="moved-min-days"');

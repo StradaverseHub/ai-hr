@@ -454,6 +454,9 @@ export default async function LeaveConfigTypesPage({
         maxConsecutiveDays,
         maxDaysPerLeaveYear: lt.maxDaysPerLeaveYear == null ? null : Number(lt.maxDaysPerLeaveYear),
         durations: (lt.durations as string[] | null) ?? null,
+        allowUnpaidLeave: lt.allowUnpaidLeave ?? null,
+        balanceSourceTypeId: lt.balanceSourceTypeId ?? null,
+        overrideRules: lt.overrideRules ?? null,
       },
       {
         tablesInForce: tablesInForceFor(lt.id),

@@ -23,6 +23,7 @@
  */
 import { roundingBandErrors } from './leave-compute';
 import { isEarnedAccrualType, isEarnedMethod, leaveTypeIs } from './leave';
+import { normalizeLeaveOverrideRules, resolveLeaveOverrideRule } from './leave-override';
 
 /** `applicationLimits` is Step 1's Application Limits (0a9934e0), where the minimum and the maximums are edited. */
 export type LeavePolicyStep = 'cycle' | 'earning' | 'carry' | 'balance' | 'application' | 'applicationLimits' | 'tables' | 'assignment';
@@ -75,6 +76,13 @@ export type LeavePolicyRuleFacts = {
   maxDaysPerLeaveYear: number | null;
   /** The durations an application may take (full day, half day AM/PM, hourly). */
   durations: readonly string[] | null;
+  /** PR 575 — the ways an application gets past a balance (or quota) shorter than it, in the order the submit guard
+   *  tries them: an enabled insufficient-balance Override rule (`split_unpaid` lets it through, `block` refuses),
+   *  Allow Unpaid Leave, then (not for an event quota) a negative balance. A type that borrows another type's balance
+   *  (`balanceSourceTypeId`) is measured against that type's balance, not its own tables. Absent reads as not set. */
+  allowUnpaidLeave?: boolean | null;
+  balanceSourceTypeId?: string | null;
+  overrideRules?: unknown;
 };
 
 /** What the Entitlement Table and Employee Assignment tabs already know about the type, as at today. */
@@ -161,16 +169,20 @@ export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicy
   if (min != null && min > 1 && (r.durations ?? []).includes('hourly')) {
     out.push({ code: 'minDaysRefusesHourly', severity: 'warning', step: 'applicationLimits' });
   }
-  // PR 575 — the balance guard refuses an application above the available days unless a negative balance is allowed.
-  // An Event / Lifetime Quota type grants its days per event, so with fewer than the minimum and no negative balance
-  // every application is refused. Adjustments can still add days, so a warning.
+  // PR 575 — the submit guard (core/leave.ts) lets an application past a short balance or quota only by an enabled
+  // insufficient-balance Override rule that splits it, or Allow Unpaid Leave; an Event / Lifetime Quota is a ceiling
+  // that a negative balance never passes (`assertEventQuotaCovers`). So an event type whose days per event are fewer
+  // than the minimum, with neither, refuses every application. Not refused at save, so a warning.
+  const balanceRule = resolveLeaveOverrideRule(normalizeLeaveOverrideRules(r.overrideRules), 'insufficient_balance');
+  const shortBalanceSplits = (balanceRule != null && balanceRule.action !== 'block') || (balanceRule == null && r.allowUnpaidLeave === true);
   const eventDays = r.eventDaysPerEvent == null ? null : Number(r.eventDaysPerEvent);
-  if (min != null && r.yearCycleOverride === 'event' && eventDays != null && eventDays > 0 && eventDays < min && r.allowNegativeBalance !== true) {
+  if (min != null && r.yearCycleOverride === 'event' && eventDays != null && eventDays > 0 && eventDays < min && !shortBalanceSplits) {
     out.push({ code: 'minDaysAboveEventDays', severity: 'warning', step: 'cycle' });
   }
-  // PR 575 — the same balance guard, for a table-based type: when every band of every table in force gives fewer days a
-  // year than the minimum, an employee can apply only with days carried forward, adjusted or overridden. Each of
-  // those can legitimately supply the days, so a warning that names them, never a refusal.
+  // PR 575 — the same guard, for a table-based type measured against its own balance: when every band of every table
+  // in force gives fewer days a year than the minimum, and nothing above lets a short balance through (an enabled
+  // `block` rule takes precedence over a negative balance), an employee can apply only with days carried forward,
+  // adjusted or overridden. Each can legitimately supply the days, so a warning that names them, never a refusal.
   const highest = tables.highestTableDays == null ? null : Number(tables.highestTableDays);
   if (
     min != null &&
@@ -178,7 +190,9 @@ export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicy
     tables.tablesInForce > 0 &&
     highest != null &&
     highest < min &&
-    r.allowNegativeBalance !== true
+    !shortBalanceSplits &&
+    (balanceRule != null || r.allowNegativeBalance !== true) &&
+    r.balanceSourceTypeId == null
   ) {
     out.push({ code: 'minDaysAboveTables', severity: 'warning', step: 'tables' });
   }

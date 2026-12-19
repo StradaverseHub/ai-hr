@@ -16697,7 +16697,7 @@
           "minDaysAboveYearLimit": "每个假期年度的最高申请天数少于每次申请最少天数，因此所有申请都会被拒绝。",
           "minDaysRefusesHalfDay": "允许半天申请，但每次申请最少天数超过半天，因此所有半天申请都会被拒绝。",
           "minDaysRefusesHourly": "允许按小时申请，但每次申请最少天数超过一天，因此按小时申请必须长于一个工作日（8 小时）。",
-          "minDaysAboveEventDays": "每个事件给予的天数少于每次申请最少天数，且不允许负余额，因此除非通过调整增加天数，否则所有申请都会被拒绝。",
+          "minDaysAboveEventDays": "每个事件给予的天数少于每次申请最少天数，且额度是负余额无法越过的上限，因此除非设置了“允许无薪假（UPL）”或拆分申请的“Override Leave Application”规则，否则所有申请都会被拒绝。",
           "minDaysAboveTables": "所有生效中的额度表每年给予的天数都少于每次申请最少天数，且不允许负余额，因此员工只能凭结转、调整或单独设定的天数申请。"
         },
         "statusLine": "状态：{status}",

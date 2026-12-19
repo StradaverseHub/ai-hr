@@ -16697,7 +16697,7 @@
           "minDaysAboveYearLimit": "The maximum application per leave year is less than the minimum days per application, so every application will be refused.",
           "minDaysRefusesHalfDay": "Half-day applications are allowed, but the minimum days per application is more than half a day, so every half-day application will be refused.",
           "minDaysRefusesHourly": "Hourly applications are allowed, but the minimum days per application is more than one day, so an hourly application must be longer than a working day (8 hours).",
-          "minDaysAboveEventDays": "Each event gives fewer days than the minimum days per application, and a negative balance is not allowed, so every application will be refused unless days are added by an adjustment.",
+          "minDaysAboveEventDays": "Each event gives fewer days than the minimum days per application, and the quota is a ceiling a negative balance does not pass, so every application will be refused unless “Allow Unpaid Leave (UPL)” or an “Override Leave Application” rule that splits the application is set.",
           "minDaysAboveTables": "Every entitlement table in force gives fewer days a year than the minimum days per application, and a negative balance is not allowed, so an employee can apply only with days carried forward, adjusted or overridden."
         },
         "statusLine": "Status: {status}",
