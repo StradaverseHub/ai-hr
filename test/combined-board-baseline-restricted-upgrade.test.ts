@@ -291,6 +291,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13590,version:'7',when:1795495010190,tag:'10190_leave_reason',breakpoints:true},
  // 18 Dec 2026 (board 383bf151, 10200) — Attendance Breakdown export: a bulk job kind, a private parts table and two definers.
  {idx:13600,version:'7',when:1795495010200,tag:'10200_attendance_breakdown_export',breakpoints:true},
+ // 19 Dec 2026 (board 6e7d2d2f owner answers, 10210) — Transaction Submission cut-off setting table (row security and grants), new columns, duplicates definer, restated guards, one bulk_job_kind row.
+ {idx:13610,version:'7',when:1795495010210,tag:'10210_payroll_txn_submission_answers',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

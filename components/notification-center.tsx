@@ -148,7 +148,7 @@ export function NotificationCenter({
   const tSubmission=useTranslations('payroll.transactionSubmission.notification');
   const submissionText=useCallback((item:NotificationRow)=>{
     const parsed=typeof item.kind==='string'?parseSubmissionNotice(item.kind,item.title,item.body):null;
-    return parsed?{title:tSubmission(`${parsed.key}.title`),body:parsed.period?tSubmission('body',{reference:parsed.reference,period:parsed.period}):tSubmission('bodyNoPeriod',{reference:parsed.reference})}:null;
+    return parsed?{title:tSubmission(`${parsed.key}.title`),body:parsed.company?tSubmission('bodyWithCompany',{reference:parsed.reference,period:parsed.period,company:parsed.company}):parsed.period?tSubmission('body',{reference:parsed.reference,period:parsed.period}):tSubmission('bodyNoPeriod',{reference:parsed.reference})}:null;
   },[tSubmission]);
   const tReviewPlans=useTranslations('rewardsReviewPlans');
   const tRewardsConfig=useTranslations('rewardsConfig.actions');

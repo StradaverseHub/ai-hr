@@ -27,8 +27,11 @@ import type { BulkJobRow } from './bulk-job';
 import { deriveIndividualTxnAmountTx } from './pay-components';
 import { createIndividualTxnsBulkTx } from './payroll-individual-txn';
 import { pgSqlState } from '../lib/db-error';
-import { SUBMISSION_MAX_LINES, isTransferable, type SubmissionStatus } from '../lib/payroll-txn-submission-model';
-import { PAYROLL_TXN_SUBMISSION_TRANSFER_JOB } from './payroll-txn-submission';
+import { SUBMISSION_IMPORT_JOB_CHUNK, SUBMISSION_MAX_LINES, isTransferable, type SubmissionStatus } from '../lib/payroll-txn-submission-model';
+import {
+  PAYROLL_TXN_SUBMISSION_IMPORT_JOB, PAYROLL_TXN_SUBMISSION_TRANSFER_JOB, applySubmissionImportChunkTx, finalizeSubmissionImport, prepareSubmissionImport,
+  type SubmissionImportChunk,
+} from './payroll-txn-submission';
 
 type Step = { lineId: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -137,8 +140,9 @@ export const payrollTxnSubmissionTransferJobHandler: BulkJobHandler<Step> = {
     const submissionId = submissionIdOf(job);
     return withTenant(ctx, async (tx) => {
       const [x] = await tx.execute<{ id: string; tenant_id: string; company_id: string; submitted_by: string; pay_period: string; reference: string; status: SubmissionStatus;
-        version: number; round: number; total: number; done: number; failed: number }>(sql`
+        version: number; round: number; total: number; done: number; failed: number; company: string | null }>(sql`
         select x.id, x.tenant_id, x.company_id, x.submitted_by, x.pay_period, x.reference, x.status, x.version, x.round,
+          (select c.legal_name from company c where c.id = x.company_id) as company,
           (select count(*)::int from payroll_txn_submission_line l where l.submission_id = x.id) as total,
           (select count(*)::int from payroll_txn_submission_line l where l.submission_id = x.id and l.txn_id is not null) as done,
           (select count(*)::int from payroll_txn_submission_line l where l.submission_id = x.id and l.txn_id is null and l.transfer_error is not null) as failed
@@ -160,10 +164,58 @@ export const payrollTxnSubmissionTransferJobHandler: BulkJobHandler<Step> = {
       // No row transferred: the submission stays Confirmed with each row's reason stamped; only the event records the attempt.
       const eventType = counts.transferred > 0 ? `payroll.txn-submission.${next.replace(/_/g, '-')}` : 'payroll.txn-submission.transfer-refused';
       await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'payroll-txn-submission', aggregateId: x.id, eventType,
-        actor: actorOf(ctx), payload: { companyId: x.company_id, payPeriod: x.pay_period, reference: x.reference, round: x.round, counts, jobId: job.id,
+        actor: actorOf(ctx), payload: { companyId: x.company_id, ...(x.company ? { company: x.company } : {}), payPeriod: x.pay_period, reference: x.reference, round: x.round, counts, jobId: job.id,
           // Plan point 7: the submitter is told only when this transfer changed the status (a retry that moves nothing new is silent).
           notify: counts.transferred > 0 && next !== x.status } });
       return { result: { submissionId, status: next, ...counts }, counters: counts };
     });
+  },
+};
+
+/**
+ * Board 6e7d2d2f (owner's answers, 19 Dec 2026), kept in this module with the transfer (the same payroll implementation
+ * behind the payroll facade, wired by core/bulk-job-handlers.ts the same way) — a Transaction Submission file of more than 2,000 rows, added to the
+ * submitter's draft in the background as the bulk-job kind 'payroll_txn_submission_import' (migration 10210, default
+ * lane, one running import per person). Admission is core/payroll-txn-submission.ts importSubmissionLines, which keeps
+ * the in-request path for files of up to 2,000 rows and names the job on the submission (import_job_id) so the draft
+ * cannot be submitted, withdrawn or trimmed while it loads.
+ *
+ * prepare reads the file once (up to SUBMISSION_IMPORT_JOB_MAX_ROWS rows) and checks every row as the in-request import
+ * does, set-based in one read-only snapshot; the refused rows (with row number, Employee ID, Pay Item and reasons) are
+ * kept on the job's plan for the page and the errors file. Each STEP adds one chunk of up to
+ * SUBMISSION_IMPORT_JOB_CHUNK accepted rows in its own short transaction under the submitter's session, checking them
+ * again under the submission's lock, so other work never waits on the whole file. finalize marks possible duplicates
+ * once and records the import in the submission's history.
+ */
+function importSubmissionIdOf(job: { input: unknown }): string {
+  const id = (job.input as { submissionId?: unknown } | null)?.submissionId;
+  if (typeof id !== 'string' || !UUID.test(id)) throw new Error('This import is not valid. Import the file again.');
+  return id;
+}
+
+export const payrollTxnSubmissionImportJobHandler: BulkJobHandler<SubmissionImportChunk> = {
+  kind: PAYROLL_TXN_SUBMISSION_IMPORT_JOB,
+  mode: 'per-step',
+  transientStepLimit: 20,
+  // One chunk per transaction: a chunk is up to 500 rows, so the submission's lock is held briefly.
+  maxStepsPerChunk: 1,
+  phaseOf: () => 'rows',
+  // The first spreadsheet row of the chunk, never an employee or an amount.
+  stepRef: (step) => String(step.payload?.lines?.[0]?.importRow ?? ''),
+  async prepare(ctx, job) {
+    const prepared = await prepareSubmissionImport(ctx, { id: job.id, submissionId: importSubmissionIdOf(job), content: job.source_content, chunk: SUBMISSION_IMPORT_JOB_CHUNK });
+    if ('refused' in prepared) return { refused: prepared.refused };
+    return {
+      steps: prepared.chunks.map((chunk) => ({ kind: 'chunk', rowNum: chunk.lines[0]?.importRow ?? null, payload: chunk })),
+      plan: prepared.plan, counters: prepared.counters,
+    };
+  },
+  async applyStepTx(tx, ctx, job, step) {
+    const r = await applySubmissionImportChunkTx(tx, ctx, { id: job.id, submissionId: importSubmissionIdOf(job) }, step.payload);
+    return { counters: { added: r.added, refusedLater: r.refused } };
+  },
+  async finalize(ctx, job) {
+    const result = await finalizeSubmissionImport(ctx, { id: job.id, submissionId: importSubmissionIdOf(job) });
+    return { result, counters: { duplicates: result.duplicates } };
   },
 };

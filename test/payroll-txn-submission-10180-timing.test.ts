@@ -18,6 +18,11 @@
  *    asked once per statement as an InitPlan) and changes no existing table, policy or function, so the new text is
  *    timed alone with EXPLAIN ANALYZE (explainStatements) on the pages' real statements and held to absolute bounds; no
  *    node over a submission table loops more than once.
+ *  - 10210 (owner answers, 19 Dec 2026, db/migrations/10210_payroll_txn_submission_answers.sql): the new
+ *    payroll_txn_submission_setting rules (the same three company sets, InitPlans) are timed on the settings page's real
+ *    statements, the cut-off save is measured as submissionSettingsAction, the detail page reads one page of rows with
+ *    the count, duplicates and import job folded into its header statement, and the possible-duplicate definer
+ *    (app.payroll_txn_submission_duplicates) is timed over the 500-row submission against the 600 others of its month.
  * Every measurement is printed as one `TXN_SUBMISSION_BUDGET {json}` line and every plan as `POLICY_TIMING_10180 {json}`.
  * All names are invented. */
 import {randomUUID} from 'node:crypto';
@@ -53,6 +58,7 @@ import TransactionSubmissionDetailPage from '../app/payroll/transaction-submissi
 import TransactionSubmissionSettingsPage from '../app/payroll/transaction-submission/settings/page';
 import {createSubmissionAction,submissionAttachmentAction,submissionEditAction,submissionLookupAction,submissionReviewAction,submissionSettingsAction}
  from '../app/payroll/transaction-submission/actions';
+import {withTenant} from '../db/client';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
@@ -203,10 +209,10 @@ describe('6e7d2d2f: the Transaction Submission pages at group scale',()=>{
    and x.status in ('submitted','resubmitted','in_review','confirmed','partly_transferred') order by x.created_at desc, x.id desc limit 25`)).map(r=>r.id);
   expect(expected.length).toBe(25);
   expect(linksTo(reviewAll.result,'/payroll/transaction-submission/')).toEqual(expected);
-  const big=await measure('detail','500 rows','group',()=>serverTreeSnapshot(createElement(TransactionSubmissionDetailPage,{params:Promise.resolve({submissionId:bigId})})));
-  const small=await measure('detail','3 rows','group',()=>serverTreeSnapshot(createElement(TransactionSubmissionDetailPage,{params:Promise.resolve({submissionId:smallId})})));
+  const big=await measure('detail','500 rows','group',()=>serverTreeSnapshot(createElement(TransactionSubmissionDetailPage,{params:Promise.resolve({submissionId:bigId}),searchParams:Promise.resolve({})})));
+  const small=await measure('detail','3 rows','group',()=>serverTreeSnapshot(createElement(TransactionSubmissionDetailPage,{params:Promise.resolve({submissionId:smallId}),searchParams:Promise.resolve({})})));
   expect(big.row.statements,'500 rows cost no more statements than 3').toBeLessThanOrEqual(small.row.statements);
-  await measure('detail','submitter','submitter',()=>serverTreeSnapshot(createElement(TransactionSubmissionDetailPage,{params:Promise.resolve({submissionId:bigId})})));
+  await measure('detail','submitter','submitter',()=>serverTreeSnapshot(createElement(TransactionSubmissionDetailPage,{params:Promise.resolve({submissionId:bigId}),searchParams:Promise.resolve({})})));
   const settings=await measure('settings','group','group',()=>serverTreeSnapshot(createElement(TransactionSubmissionSettingsPage,{searchParams:Promise.resolve({company:fixture.singleCompanyId})})));
   await measure('settings','single','single',()=>serverTreeSnapshot(createElement(TransactionSubmissionSettingsPage,{searchParams:Promise.resolve({})})));
 
@@ -253,5 +259,27 @@ describe('6e7d2d2f: the Transaction Submission actions at group scale',()=>{
    expect(r.result,persona).toEqual({ok:true});
   }
   await measure('submissionLookupAction','payItems','group',()=>submissionLookupAction({kind:'payItems',companyId:fixture.singleCompanyId}));
+  // 10210: the company's cut-off day (owner, 19 Dec 2026).
+  const cutoff=await measure('submissionSettingsAction','cutoff','group',()=>submissionSettingsAction({op:'cutoff',companyId:fixture.singleCompanyId,cutoffDay:25}));
+  expect(cutoff.result).toEqual({ok:true});
+  const [saved]=await owner.client<{cutoff_day:number}[]>`select cutoff_day from payroll_txn_submission_setting where company_id = ${fixture.singleCompanyId}::uuid`;
+  expect(saved.cutoff_day).toBe(25);
+ },300_000);
+});
+
+describe('6e7d2d2f (10210): possible duplicates at group scale',()=>{
+ it('reads the possible duplicates of a 500-row submission in one bounded statement',async()=>{
+  // The 500-row submission's rows match rows of the 600 others of the month by employee, Pay Item and amount; the
+  // definer answers for the caller's own submission in one statement, whatever the number of rows.
+  const observed=await observeStatements(()=>withTenant(submitter,tx=>tx.execute<{n:number}>(sql`select count(*)::int as n
+   from app.payroll_txn_submission_duplicates(${bigId}::uuid)`),{readOnlySnapshot:true}));
+  const [r]=observed.result as unknown as {n:number}[];
+  const [expected]=await owner.client<{n:number}[]>`select count(distinct l.id)::int as n from payroll_txn_submission_line l
+   join payroll_txn_submission_line o on o.employment_id = l.employment_id and o.component_id = l.component_id and o.amount = l.amount and o.submission_id <> l.submission_id
+   join payroll_txn_submission x on x.id = o.submission_id
+   where l.submission_id = ${bigId}::uuid and x.pay_period = ${PERIOD} and x.company_id = ${fixture.singleCompanyId}::uuid
+     and x.status in ('submitted','in_review','resubmitted','confirmed','partly_transferred','transferred')`;
+  expect(r.n).toBe(expected.n);
+  await timed('duplicates',observed.statements);
  },300_000);
 });

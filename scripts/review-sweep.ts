@@ -51,6 +51,7 @@ import { sweepAttendanceWorkflowEscalations } from '../core/attendance-workflow-
 import { sweepDueMovements } from '../core/movement-apply';
 import { sweepRewardAccessLeavers, sweepRewardAccessRequestLapses } from '../packs/rewards/access-leaver-sweep';
 import { sweepSupportTickets } from '../packs/support-tickets/sweep';
+import { sweepPayrollTxnSubmissionRetention } from '../core/payroll-txn-submission-retention';
 import { runAutomaticChasers, runHrOrchestrator } from '../core/hr-orchestrator';
 import { engineWorkingDayCalendar } from '../core/automatic-chasers';
 import { maintainModuleAgentReleasesAsScheduledAgent } from '../core/module-agent-maintenance';
@@ -146,6 +147,7 @@ async function main() {
   let loopRunsFailed = 0;
   let totalSupportTicketsAutoClosed = 0;
   let totalSupportTicketUploadsCleared = 0;
+  let totalTxnSubmissionsPurged = 0;
   for (const t of tenants) {
     try {
       // Engine jobs retain the legacy no-login context: actorOf stamps system.
@@ -196,6 +198,12 @@ async function main() {
       if (supportTickets && (supportTickets.autoClosed || supportTickets.uploadsCleared)) console.log(`  · Support Tickets: ${supportTickets.autoClosed} ticket(s) closed after 7 days Resolved, ${supportTickets.uploadsCleared} unsent file(s) cleared`);
       totalSupportTicketsAutoClosed += supportTickets?.autoClosed ?? 0;
       totalSupportTicketUploadsCleared += supportTickets?.uploadsCleared ?? 0;
+      // Board 6e7d2d2f (owner, 19 Dec 2026): Transaction Submissions older than seven years lose their rows, versions and
+      // attachments (the header and its audit history stay). Owner connection, bounded batches; whether or not Payroll is
+      // on today, since the rule is about data already kept.
+      const txnSubmissions = await sweepPayrollTxnSubmissionRetention(ctx, owner.withTenant, { today });
+      if (txnSubmissions.purged) console.log(`  · Transaction Submission: ${txnSubmissions.purged} submission(s) older than 7 years removed (${txnSubmissions.lines} row(s), ${txnSubmissions.attachments} file(s))`);
+      totalTxnSubmissionsPurged += txnSubmissions.purged;
       // ADR-0084 §2.5 — chase incomplete records. Runs BEFORE dispatch so the nudge events it appends
       // become notifications in this same pass rather than waiting a day for the next admin page load.
       // Returns `disabled` for a tenant that has not switched it on, which is the default and is not a
@@ -437,6 +445,7 @@ async function main() {
         digestsCappedTenants: morning.totals?.cappedTenants ?? 0,
         supportTicketsAutoClosed: totalSupportTicketsAutoClosed,
         supportTicketUploadsCleared: totalSupportTicketUploadsCleared,
+        txnSubmissionsPurged: totalTxnSubmissionsPurged,
       },
     });
   } catch (e) {

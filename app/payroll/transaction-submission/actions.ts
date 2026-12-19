@@ -14,6 +14,7 @@ import {
   removeSubmissionAttachment,
   removeSubmissionLines,
   removeSubmissionReviewer,
+  saveSubmissionCutoff,
   saveSubmissionDescription,
   saveSubmitterGrant,
   searchCompanyLogins,
@@ -38,7 +39,7 @@ import { todayInKualaLumpur } from '@/lib/hr-date';
  * islands redraw the page below the frame themselves. A refusal answers with a stable code the screen translates.
  */
 export type SubmissionActionResult =
-  | { ok: true; version?: number; navigate?: string; added?: number; errors?: ImportRowError[]; jobId?: string }
+  | { ok: true; version?: number; navigate?: string; added?: number; errors?: ImportRowError[]; jobId?: string; duplicates?: number; late?: boolean }
   | { ok: false; code: string; problems?: LineProblem[]; columns?: string[] };
 
 const BASE = '/payroll/transaction-submission';
@@ -101,7 +102,7 @@ export async function submissionEditAction(input:
       case 'removeLines': return { ok: true, ...(await removeSubmissionLines(s, input)) };
       case 'import': return { ok: true, ...(await importSubmissionLines(s, input)) };
       case 'description': await saveSubmissionDescription(s, input); return { ok: true };
-      case 'submit': return { ok: true, version: (await submitSubmission(s, input)).version };
+      case 'submit': { const r = await submitSubmission(s, { ...input, today: todayInKualaLumpur() }); return { ok: true, version: r.version, late: r.late }; }
       case 'withdraw': await withdrawSubmission(s, input); return { ok: true, navigate: `${BASE}?toast=withdrawn` };
       case 'removeAttachment': await removeSubmissionAttachment(s, input); return { ok: true };
       default: return { ok: false, code: 'invalid' };
@@ -140,17 +141,19 @@ export async function submissionReviewAction(input: { op: 'start' | 'return' | '
   }
 }
 
-/** Settings (payroll administrators of the company): a submitter's grant and Pay Items, reviewers. */
+/** Settings (payroll administrators of the company): a submitter's grant and Pay Items, reviewers, the monthly cut-off day. */
 export async function submissionSettingsAction(input:
   | { op: 'grant'; companyId: string; appUserId: string; active: boolean; componentIds: string[] }
   | { op: 'addReviewer'; companyId: string; appUserId: string }
-  | { op: 'removeReviewer'; reviewerId: string }): Promise<SubmissionActionResult> {
+  | { op: 'removeReviewer'; reviewerId: string }
+  | { op: 'cutoff'; companyId: string; cutoffDay: number | null }): Promise<SubmissionActionResult> {
   const s = await payrollSession();
   if (!s) return { ok: false, code: 'module' };
   try {
     if (input.op === 'grant') { await saveSubmitterGrant(s, input); return { ok: true }; }
     if (input.op === 'addReviewer') { await addSubmissionReviewer(s, input); return { ok: true }; }
     if (input.op === 'removeReviewer') { await removeSubmissionReviewer(s, input); return { ok: true }; }
+    if (input.op === 'cutoff') { await saveSubmissionCutoff(s, input); return { ok: true }; }
     return { ok: false, code: 'invalid' };
   } catch (e) {
     return refused(e);

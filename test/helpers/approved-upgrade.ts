@@ -774,6 +774,11 @@ export const APPROVED_UPGRADE_TAIL=[
  // 18 Dec 2026 (board 383bf151, 10200) — Attendance Breakdown "All employees" export: one bulk job kind, one private parts
  // table (RLS on, no application grant) and its store/read definers. No column on any existing table.
  {idx:13600,when:1795495010200,tag:'10200_attendance_breakdown_export'},
+ // 19 Dec 2026 (board 6e7d2d2f owner answers, 10210) — the company's Transaction Submission cut-off day (one new
+ // table, row security and grants), late/cut-off/import-job/purged columns on the submission, possible-duplicate columns
+ // and an employment index on its rows, the duplicates definer, the three edit guards restated (owner retention purge,
+ // late marks) and the payroll_txn_submission_import bulk_job_kind row. Additive only.
+ {idx:13610,when:1795495010210,tag:'10210_payroll_txn_submission_answers'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -897,6 +902,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10180_payroll_txn_submission':'7b68e63d5406906868e3af50b5223ce4af7aa9042cf48dfb5bfecef27b9a051f',
  '10190_leave_reason':'013616b1fa538c5ae1a2c6a86c50ac0658e40542579a58e2a9887cf620ba864f',
  '10200_attendance_breakdown_export':'7a784565f374a2a99f04a03169f7aba1c3a5dd7e4896d82376103af11bd26fad',
+ '10210_payroll_txn_submission_answers':'cd241118cd7ad91289cf6d909cbbe6c6ebdfc791a6c7f7a3dd855cb6d21b1db0',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

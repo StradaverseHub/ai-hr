@@ -171,7 +171,7 @@ describe('6e7d2d2f: the submission states', () => {
     expect(await getSubmission(outsider, id)).toBeNull();
     expect(await codeOf(decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'start' }))).toBe('notEditable');
 
-    expect(await submitSubmission(submitter, { id, expectedVersion: await versionOf(id) })).toMatchObject({ status: 'submitted' });
+    expect(await submitSubmission(submitter, { id, expectedVersion: await versionOf(id), today: TODAY })).toMatchObject({ status: 'submitted' });
     expect(await codeOf(addSubmissionLine(submitter, { id, expectedVersion: await versionOf(id), line: line(worker.id, allowanceId, '9.00', { txnDate: `${PERIOD}-15` }) }))).toBe('notEditable');
     // Locked in the database too: the submitter's own direct update of a submitted row is refused by the guard.
     const lineId = (await owner.db.select({ id: schema.payrollTxnSubmissionLine.id }).from(schema.payrollTxnSubmissionLine)
@@ -186,7 +186,7 @@ describe('6e7d2d2f: the submission states', () => {
     const detail = await getSubmission(submitter, id);
     const deductionLine = detail!.lines.find((l) => l.componentId === deductionId)!;
     await removeSubmissionLines(submitter, { id, expectedVersion: await versionOf(id), lineIds: [deductionLine.id] });
-    expect(await submitSubmission(submitter, { id, expectedVersion: await versionOf(id) })).toMatchObject({ status: 'resubmitted' });
+    expect(await submitSubmission(submitter, { id, expectedVersion: await versionOf(id), today: TODAY })).toMatchObject({ status: 'resubmitted' });
     const again = await getSubmission(reviewer, id);
     // Newest round first: round 2 has the one row kept, round 1 the two rows first submitted.
     expect(again!.versions.map((v) => [v.round, v.rows])).toEqual([[2, 1], [1, 2]]);
@@ -222,7 +222,7 @@ describe('6e7d2d2f: the submission states', () => {
     await saveSubmitterGrant(admin, { companyId: base.companyId, appUserId: reviewer.userId, active: true, componentIds: [allowanceId] });
     const own = await createSubmission(reviewer, { companyId: base.companyId, payPeriod: PERIOD, today: TODAY });
     await addSubmissionLine(reviewer, { id: own.id, expectedVersion: await versionOf(own.id), line: line(worker.id, allowanceId, '10.00') });
-    await submitSubmission(reviewer, { id: own.id, expectedVersion: await versionOf(own.id) });
+    await submitSubmission(reviewer, { id: own.id, expectedVersion: await versionOf(own.id), today: TODAY });
     await decideSubmission(reviewer, { id: own.id, expectedVersion: await versionOf(own.id), decision: 'start' });
     expect(await codeOf(decideSubmission(reviewer, { id: own.id, expectedVersion: await versionOf(own.id), decision: 'confirm' }))).toBe('selfConfirm');
     expect(await codeOf(decideSubmission(reviewer, { id: own.id, expectedVersion: await versionOf(own.id), decision: 'reject' }))).toBe('reasonRequired');
@@ -230,9 +230,9 @@ describe('6e7d2d2f: the submission states', () => {
     expect(await statusOf(own.id)).toBe('rejected');
 
     const draft = await createSubmission(submitter, { companyId: base.companyId, payPeriod: PERIOD, today: TODAY });
-    expect(await codeOf(submitSubmission(submitter, { id: draft.id, expectedVersion: await versionOf(draft.id) }))).toBe('noLines');
+    expect(await codeOf(submitSubmission(submitter, { id: draft.id, expectedVersion: await versionOf(draft.id), today: TODAY }))).toBe('noLines');
     await addSubmissionLine(submitter, { id: draft.id, expectedVersion: await versionOf(draft.id), line: line(worker.id, allowanceId, '15.00') });
-    await submitSubmission(submitter, { id: draft.id, expectedVersion: await versionOf(draft.id) });
+    await submitSubmission(submitter, { id: draft.id, expectedVersion: await versionOf(draft.id), today: TODAY });
     await withdrawSubmission(submitter, { id: draft.id, expectedVersion: await versionOf(draft.id) });
     expect(await statusOf(draft.id)).toBe('withdrawn');
     expect(await codeOf(decideSubmission(reviewer, { id: draft.id, expectedVersion: await versionOf(draft.id), decision: 'start' }))).toBe('notEditable');
@@ -244,7 +244,7 @@ describe('6e7d2d2f: the submission states', () => {
     const { id } = await createSubmission(submitter, { companyId: base.companyId, payPeriod: PERIOD, today: TODAY });
     await addSubmissionLine(submitter, { id, expectedVersion: await versionOf(id), line: line(stays.id, allowanceId, '40.00') });
     await addSubmissionLine(submitter, { id, expectedVersion: await versionOf(id), line: line(leaves.id, allowanceId, '60.00', { txnDate: `${PERIOD}-25` }) });
-    await submitSubmission(submitter, { id, expectedVersion: await versionOf(id) });
+    await submitSubmission(submitter, { id, expectedVersion: await versionOf(id), today: TODAY });
     await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'start' });
     await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'confirm' });
     // After confirmation the second employee leaves before the row's date: Individual Transaction refuses that row.
@@ -332,16 +332,19 @@ describe('6e7d2d2f: notices (plan point 7)', () => {
     await addSubmissionLine(submitter, { id, expectedVersion: await versionOf(id), line: line(leaves.id, allowanceId, '62.00', { txnDate: `${PERIOD}-25` }) });
     await dispatch();
     expect(await notices()).toEqual([]);
-    await submitSubmission(submitter, { id, expectedVersion: await versionOf(id) });
+    await submitSubmission(submitter, { id, expectedVersion: await versionOf(id), today: TODAY });
     await dispatch();
     expect(await sent('payroll.txn-submission.submitted')).toEqual(reviewers);
     const [first] = await notices();
-    expect(first).toMatchObject({ title: 'payroll.transactionSubmission.notification.submitted.title', body: `${reference} · ${PERIOD}`,
+    // 19 Dec 2026 (owner, F): the notice names the company too.
+    const [company] = await owner.client<{ legal_name: string }[]>`select legal_name from company where id = ${base.companyId}::uuid`;
+    expect(company.legal_name.length).toBeGreaterThan(0);
+    expect(first).toMatchObject({ title: 'payroll.transactionSubmission.notification.submitted.title', body: `${reference} · ${PERIOD} · ${company.legal_name}`,
       link_path: `/payroll/transaction-submission/${id}` });
 
     await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'start' });
     await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'return', reason: 'Fictional reason' });
-    await submitSubmission(submitter, { id, expectedVersion: await versionOf(id) });
+    await submitSubmission(submitter, { id, expectedVersion: await versionOf(id), today: TODAY });
     await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'start' });
     await decideSubmission(reviewer, { id, expectedVersion: await versionOf(id), decision: 'confirm' });
     await dispatch();
@@ -368,7 +371,7 @@ describe('6e7d2d2f: notices (plan point 7)', () => {
     // A rejected submission: the submitter hears once.
     const second = await createSubmission(submitter, { companyId: base.companyId, payPeriod: PERIOD, today: TODAY });
     await addSubmissionLine(submitter, { id: second.id, expectedVersion: await versionOf(second.id), line: line(stays.id, allowanceId, '5.00', { txnDate: `${PERIOD}-05` }) });
-    await submitSubmission(submitter, { id: second.id, expectedVersion: await versionOf(second.id) });
+    await submitSubmission(submitter, { id: second.id, expectedVersion: await versionOf(second.id), today: TODAY });
     await decideSubmission(reviewer, { id: second.id, expectedVersion: await versionOf(second.id), decision: 'start' });
     await decideSubmission(reviewer, { id: second.id, expectedVersion: await versionOf(second.id), decision: 'reject', reason: 'Fictional duplicate' });
     await dispatch();

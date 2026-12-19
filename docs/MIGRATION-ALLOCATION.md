@@ -1,3 +1,30 @@
+# Payroll Transaction Submission: the owner's answers (board 6e7d2d2f), 19 December 2026
+
+Reserve `10210_payroll_txn_submission_answers`, journal index `13610`, timestamp `1795495010210`, SQL SHA-256
+`cd241118cd7ad91289cf6d909cbbe6c6ebdfc791a6c7f7a3dd855cb6d21b1db0`. Number granted by the release coordinator on 19 December 2026 for this item only
+(10190 and 10200 belong to batch13; this one ships in batch14). Built on main `20a9b41cc5`; merged with main `5fde2f535a` (batch13), whose
+journal ends at `10200_attendance_breakdown_export` (index `13600`), so it applies after 10180 (applied on staging, never
+amended), 10190 and 10200. Every lower five-digit migration that ships must reach an installation before this one, since
+a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Additive, with three guard functions restated in place. One new table, `payroll_txn_submission_setting` (a company's
+optional monthly cut-off day, 1 to 31; row security enabled; `ai_hr_app` SELECT, INSERT, UPDATE; read by the company's
+submitters, reviewers and payroll administrators, written by its payroll administrators as themselves; composite
+company/tenant key). New nullable or defaulted columns, no backfill: on `payroll_txn_submission` `late` (default
+false), `cutoff_on`, `import_job_id` and `purged_at`, with a partial retention index; on
+`payroll_txn_submission_line` `duplicate_of_submission_id`, `duplicate_of_reference` and `duplicate_of_txn_id`, with
+an (employment, Pay Item) index. One new SECURITY DEFINER function, `app.payroll_txn_submission_duplicates(uuid)`
+(pinned search path, PUBLIC revoked, `ai_hr_app` executes, no access primitive called): for the caller's own
+submission in a company they may submit for, each row's first match by employee, Pay Item and amount (or quantity)
+among other sent submissions of the same company and month and the month's Individual Transaction rows, one statement.
+The three 10180 guards are restated: `late`/`cutoff_on` change only when the submitter sends; the owner connection with
+no login may stamp `purged_at` (blanking the free text) and delete a submission's rows and attachments (the nightly
+seven-year retention step in scripts/review-sweep.ts); a purged header never changes again. One new `bulk_job_kind` row,
+`payroll_txn_submission_import` (exclusive per creator, input `{"submissionId":"string"}` at most 1,024 bytes); it needs
+the signed import-worker upgrade at release. The setting table holds configuration, not a review decision, so like the
+10180 grant and reviewer tables it carries no agent-acting trigger. This entry carries no deployment authority.
+
 # Leave Settings > Leave Reasons (board f03e1456, renumbered from 10160), 19 December 2026
 
 Reserve `10190_leave_reason`, journal index `13590`, timestamp `1795495010190`, SQL SHA-256

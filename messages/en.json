@@ -12577,7 +12577,8 @@
         "amountNotAllowed": "This Pay Item works out the amount itself: leave Amount empty.",
         "remarks": "The remark is too long (500 characters at most).",
         "duplicate": "The same row is already in this submission.",
-        "month": "The month is not this submission's payroll month."
+        "month": "The month is not this submission's payroll month.",
+        "self": "You cannot submit a row for yourself."
       },
       "transferError": {
         "forbidden": "Not allowed",
@@ -12605,7 +12606,7 @@
         "notEditable": "This submission cannot be changed now.",
         "invalid": "Something entered is not valid.",
         "lines": "The row was not saved:",
-        "tooManyLines": "A submission holds 2,000 rows at most.",
+        "tooManyLines": "A submission holds 20,000 rows at most.",
         "noLines": "There are no rows to submit or transfer.",
         "selfConfirm": "You cannot confirm your own submission.",
         "reasonRequired": "Enter a reason.",
@@ -12614,12 +12615,13 @@
         "attachmentCount": "A submission holds 10 files at most.",
         "import": "The file could not be imported.",
         "payItemNotOffered": "One of the Pay Items cannot be offered to submitters.",
-        "jobUnavailable": "The transfer could not start. Try again in a few minutes.",
+        "jobUnavailable": "The background job could not start. Try again in a few minutes.",
         "module": "Payroll is not on for this organisation.",
         "unexpected": "Something went wrong. Try again.",
         "empty": "The file has no rows.",
         "missingColumns": "The file is missing columns",
-        "tooManyRows": "The file has more than 2,000 rows."
+        "tooManyRows": "The file has more than 20,000 rows.",
+        "importRunning": "A file is still being added to this submission. Wait for it to finish."
       },
       "settings": {
         "title": "Transaction Submission settings",
@@ -12639,7 +12641,11 @@
         "deactivate": "Deactivate",
         "remove": "Remove",
         "payItemCount": "{count, plural, one {# Pay Item} other {# Pay Items}}",
-        "truncated": "Only the first 500 submitters are shown."
+        "truncated": "Only the first 500 submitters are shown.",
+        "cutoffTitle": "Monthly cut-off day",
+        "cutoffHelp": "Submissions sent after this day of their payroll month are accepted and marked Late. Leave it empty for no cut-off.",
+        "cutoffDay": "Day of the month (1–31)",
+        "saveCutoff": "Save cut-off day"
       },
       "notification": {
         "submitted": {
@@ -12661,8 +12667,25 @@
           "title": "Your transaction submission was partly transferred"
         },
         "body": "{reference}, pay month {period}. Open it to see the details.",
-        "bodyNoPeriod": "{reference}. Open it to see the details."
-      }
+        "bodyNoPeriod": "{reference}. Open it to see the details.",
+        "bodyWithCompany": "{reference}, pay month {period}, [[legalEntity.one]] {company}. Open it to see the details."
+      },
+      "late": "Late",
+      "lateHint": "Sent after the cut-off day ({date}).",
+      "possibleDuplicate": "Possible duplicate",
+      "duplicateOfSubmission": "Same employee, Pay Item, month and amount as {reference}",
+      "duplicateOfTxn": "Same employee, Pay Item, month and amount as an Individual Transaction row",
+      "duplicatesFound": "{count, plural, one {# row is a possible duplicate} other {# rows are possible duplicates}} of another submission or an Individual Transaction row. The reviewer decides.",
+      "duplicatesColumn": "Check",
+      "importQueued": "The file has more than 2,000 rows, so it is being added in the background. This page shows its progress.",
+      "importProgress": "Adding the file in the background: {done} of {total} parts done.",
+      "importPreparing": "Reading the file in the background…",
+      "importFinished": "File added: {added} rows added, {refused} not added.",
+      "importStopped": "The file was not added. Import it again.",
+      "importErrorsKept": "The first {kept} of {total} rows not added are listed.",
+      "rowsPage": "Rows {from}–{to} of {total}",
+      "previousRows": "Previous rows",
+      "nextRows": "Next rows"
     }
   },
   "admin": {
@@ -45908,6 +45931,20 @@
         "cancelled": {
           "title": "Transaction Submission transfer cancelled",
           "body": "Rows already transferred stay in Individual Transaction. Open the submission to transfer the rest."
+        }
+      },
+      "payrollTxnSubmissionImport": {
+        "completed": {
+          "title": "Transaction Submission file added",
+          "body": "Open the submission to see the rows added and any rows not added."
+        },
+        "failed": {
+          "title": "Transaction Submission file not added",
+          "body": "Open the submission to see why, then import the file again."
+        },
+        "cancelled": {
+          "title": "Transaction Submission file import stopped",
+          "body": "Rows already added stay in the draft. Open the submission to check them."
         }
       }
     },

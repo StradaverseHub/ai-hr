@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
-import { ATTACHMENT_ACCEPT, SUBMISSION_IMPORT_MAX_CSV_BYTES, type PayItemEntry } from '@/lib/payroll-txn-submission-model';
+import { ATTACHMENT_ACCEPT, SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES, type PayItemEntry } from '@/lib/payroll-txn-submission-model';
 import { inputCls } from '@/components/ui';
 import { Button } from '@/components/ui/button';
 import { submissionAttachmentAction, submissionEditAction, submissionLookupAction, submissionReviewAction, submissionSettingsAction,
@@ -29,9 +29,11 @@ function useRefusal() {
 }
 
 /** The submitter's editor of a draft or returned submission: add a row, import the template, attach files, Submit. */
-export function SubmissionEditor({ id, version, companyId, payPeriod, payItems, lineIds, canRemoveAttachments, attachments }: {
+export function SubmissionEditor({ id, version, companyId, payPeriod, payItems, lineIds, canRemoveAttachments, attachments, importing = false, importErrors: jobErrors = [] }: {
   id: string; version: number; companyId: string; payPeriod: string; payItems: PayItem[]; lineIds: string[];
   canRemoveAttachments: boolean; attachments: { id: string; fileName: string }[];
+  /** A background import of a large file is running (the page follows it); its refused rows once it finished. */
+  importing?: boolean; importErrors?: { rowNumber: number; employeeCode: string; payItem: string; problems: string[] }[];
 }) {
   const t = useTranslations('payroll.transactionSubmission');
   const router = useRouter();
@@ -46,7 +48,8 @@ export function SubmissionEditor({ id, version, companyId, payPeriod, payItems, 
   const [quantity, setQuantity] = useState('');
   const [amount, setAmount] = useState('');
   const [remarks, setRemarks] = useState('');
-  const [importErrors, setImportErrors] = useState<{ rowNumber: number; employeeCode: string; payItem: string; problems: string[] }[]>([]);
+  const [ownErrors, setImportErrors] = useState<{ rowNumber: number; employeeCode: string; payItem: string; problems: string[] }[] | null>(null);
+  const importErrors = ownErrors ?? jobErrors;
   const item = payItems.find((p) => p.id === componentId);
   const done = (r: SubmissionActionResult, ok?: string) => {
     const refused = refusal(r);
@@ -67,15 +70,17 @@ export function SubmissionEditor({ id, version, companyId, payPeriod, payItems, 
       employmentId: employee.employmentId, componentId, txnDate,
       unit: item.entry.mode === 'quantity' ? item.entry.unit : quantity ? 'qty' : null,
       quantity: item.entry.mode === 'none' ? null : quantity || null, amount: item.entry.mode === 'amount' ? amount || null : null, remarks: remarks || null } });
-    if (done(r, t('lineAdded'))) { setQuantity(''); setAmount(''); setRemarks(''); }
+    const dup = r.ok && r.duplicates ? ` ${t('duplicatesFound', { count: r.duplicates })}` : '';
+    if (done(r, `${t('lineAdded')}${dup}`)) { setQuantity(''); setAmount(''); setRemarks(''); }
   });
   const importFile = (file: File) => start(async () => {
     const { workbookToCsvText } = await import('@/lib/spreadsheet');
     const csvText = await workbookToCsvText(await file.arrayBuffer());
-    if (csvText.length > SUBMISSION_IMPORT_MAX_CSV_BYTES) { setMessage(t('error.import')); return; }
+    if (csvText.length > SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES) { setMessage(t('error.tooManyRows')); return; }
     const r = await submissionEditAction({ op: 'import', id, expectedVersion: version, csvText });
     setImportErrors(r.ok ? r.errors ?? [] : []);
-    done(r, r.ok ? t('imported', { added: r.added ?? 0, refused: r.errors?.length ?? 0 }) : undefined);
+    // A file of more than 2,000 rows is added in the background: the page shows its progress until it finishes.
+    done(r, r.ok ? (r.jobId ? t('importQueued') : `${t('imported', { added: r.added ?? 0, refused: r.errors?.length ?? 0 })}${r.duplicates ? ` ${t('duplicatesFound', { count: r.duplicates })}` : ''}`) : undefined);
   });
   const downloadErrors = () => {
     const quote = (v: string) => `"${v.replace(/"/g, '""')}"`;
@@ -143,7 +148,7 @@ export function SubmissionEditor({ id, version, companyId, payPeriod, payItems, 
         <div className="flex items-end"><Button type="button" onClick={addLine}>{t('add')}</Button></div>
       </fieldset>
 
-      <fieldset className="space-y-2 rounded-md border border-border p-3" disabled={pending}>
+      <fieldset className="space-y-2 rounded-md border border-border p-3" disabled={pending || importing}>
         <legend className="px-1 text-sm font-medium">{t('importTitle')}</legend>
         <p className="text-sm text-muted-foreground">{t('importHelp')}</p>
         <div className="flex flex-wrap items-center gap-3">
@@ -177,11 +182,11 @@ export function SubmissionEditor({ id, version, companyId, payPeriod, payItems, 
       </fieldset>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={pending} onClick={() => start(async () => { done(await submissionEditAction({ op: 'submit', id, expectedVersion: version }), t('submitted')); })}>
+        <Button type="button" disabled={pending || importing} onClick={() => start(async () => { done(await submissionEditAction({ op: 'submit', id, expectedVersion: version }), t('submitted')); })}>
           {t('submit')}
         </Button>
         {lineIds.length > 0 && (
-          <Button type="button" variant="outline" disabled={pending}
+          <Button type="button" variant="outline" disabled={pending || importing}
             onClick={() => start(async () => {
               const checked = [...document.querySelectorAll<HTMLInputElement>('input[data-line-select]:checked')].map((i) => i.value);
               if (!checked.length) { setMessage(t('selectRows')); return; }
@@ -346,5 +351,34 @@ export function SettingsEditor({ companyId, payItems, grants, reviewers }: {
         </ul>
       </div>
     </div>
+  );
+}
+
+/** Settings: the company's optional monthly cut-off day (owner, 19 Dec 2026). Later submissions are accepted, marked Late. */
+export function CutoffEditor({ companyId, cutoffDay }: { companyId: string; cutoffDay: number | null }) {
+  const t = useTranslations('payroll.transactionSubmission');
+  const router = useRouter();
+  const refusal = useRefusal();
+  const [pending, start] = useTransition();
+  const [day, setDay] = useState(cutoffDay == null ? '' : String(cutoffDay));
+  const [message, setMessage] = useState<string | null>(null);
+  return (
+    <fieldset className="space-y-2 rounded-md border border-border p-3" disabled={pending} data-cutoff-editor>
+      <legend className="px-1 text-sm font-medium">{t('settings.cutoffTitle')}</legend>
+      <p className="text-sm text-muted-foreground">{t('settings.cutoffHelp')}</p>
+      {message && <p role="status" className="text-sm">{message}</p>}
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="space-y-1 text-sm">
+          <span>{t('settings.cutoffDay')}</span>
+          <input type="number" min={1} max={31} step={1} inputMode="numeric" className={inputCls} value={day} onChange={(e) => setDay(e.target.value)} />
+        </label>
+        <Button type="button" onClick={() => start(async () => {
+          const r = await submissionSettingsAction({ op: 'cutoff', companyId, cutoffDay: day.trim() === '' ? null : Number(day) });
+          const refused = refusal(r);
+          setMessage(refused ?? t('saved'));
+          if (!refused) redrawPageKeepingFrame(router);
+        })}>{t('settings.saveCutoff')}</Button>
+      </div>
+    </fieldset>
   );
 }

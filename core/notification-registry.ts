@@ -921,7 +921,8 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
   // or Partly transferred. Recipients come from app.payroll_txn_submission_notice_recipients (migration 10180): reviewer
   // rows of the submission's company, or the submitter's own login, each at its current employment. A transfer notifies
   // only when it changed the status (payload notify), so a retry that moves nothing new is silent. Stored as a message
-  // KEY title and a "reference · pay month" body; no amount, count, employee or reason. In-app only (no email category).
+  // KEY title and a "reference · pay month · company" body (owner, 19 Dec 2026: the company named); no amount, count,
+  // employee or reason. In-app only (no email category).
   ...Object.fromEntries((Object.keys(SUBMISSION_NOTICE_EVENTS) as (keyof typeof SUBMISSION_NOTICE_EVENTS)[]).map(eventType=>[eventType,{
     recipientAudience:'reader' as const,
     kind: eventType,
