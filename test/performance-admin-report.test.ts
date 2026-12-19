@@ -15,7 +15,7 @@ describe('source admin report outcomes',()=>{
  });
  it('distinguishes missing PBT from zero and preserves the effective group figure provenance',()=>{
   const report=buildAdminReport({kind:'pbt'},'Cycle',{profit:[{group:'A',company:'Missing',achievementPct:null,inherited:false},{group:'A',company:'Zero',achievementPct:0,inherited:false},{group:'A',company:'Inherited',achievementPct:131,inherited:true}]});
-  expect(report.rows).toEqual([['A','Missing','','Normal (not entered)','Not entered'],['A','Zero',0,'Below 70%','Company'],['A','Inherited',131,'Above 130%','Business Group']]);
+  expect(report.rows).toEqual([['A','Missing','','Normal (not entered)','Not entered'],['A','Zero',0,'Below 70%','Company'],['A','Inherited',131,'Above 130%','Group']]);
  });
  it('retains excluded participants and applies group completion after counting them',()=>{
   const data={participants:[{...person,takingPart:true,reason:'confirmed'},{...person,name:'Other',takingPart:false,reason:'removed'}]};

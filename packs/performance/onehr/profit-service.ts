@@ -27,7 +27,7 @@ export async function saveAssessmentProfitAchievement(ctx:SessionContext,cycleId
 }
 /** Compatibility for the original cohort form. A supplied figure must agree with the company fact. */
 export async function seedCalibrationProfitTx(tx:Tx,ctx:SessionContext,cycleId:string,companyId:string|null,pct:number|null){
- if(pct==null)return;await lockProfitReferenceTx(tx,cycleId);if(!companyId)throw Error(`Record profit achievement for a ${ORGANISATION_NAME_DEFAULTS.en['legalEntity.oneLower']} or ${ORGANISATION_NAME_DEFAULTS.en['businessGroup.oneLower']} before assigning a mixed-company cohort.`);
+ if(pct==null)return;await lockProfitReferenceTx(tx,cycleId);if(!companyId)throw Error(`Record profit achievement for a ${ORGANISATION_NAME_DEFAULTS.en['legalEntity.oneLower']} or ${ORGANISATION_NAME_DEFAULTS.en['groupRoot.oneLower']} before assigning a mixed-company cohort.`);
  const [row]=await tx.select().from(assessmentProfitAchievement).where(and(eq(assessmentProfitAchievement.cycleId,cycleId),eq(assessmentProfitAchievement.companyId,companyId))).for('update');
  if(row){if(row.achievementPct!=null&&Number(row.achievementPct)===pct)return;throw Error('This company already has an achievement figure. Update it in cycle configuration.');}
  await tx.insert(assessmentProfitAchievement).values({tenantId:ctx.tenantId,cycleId,companyId,achievementPct:String(pct),updatedBy:ctx.userId});

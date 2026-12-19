@@ -29614,7 +29614,7 @@
     "bBands": "Achievement mechanism B · minimum percentage per band",
     "bBandsHelp": "Configure every band for [[legalEntity.otherLower]] using mechanism B. Leaving a [[legalEntity.oneLower]] empty disables B scoring for that [[legalEntity.oneLower]].",
     "windows": "Submission and review windows",
-    "windowHelp": "All times are in Malaysia time (UTC+08:00). An empty boundary is unrestricted; a closing boundary is exclusive. Windows govern the corresponding assessment steps. Group and final calibration have no [[businessGroup.short]] cutoff.",
+    "windowHelp": "All times are in Malaysia time (UTC+08:00). An empty boundary is unrestricted; a closing boundary is exclusive. Windows govern the corresponding assessment steps. Group and final calibration have no [[groupRoot.oneLower]] cutoff.",
     "reopenCalibration": "Reopen calibration",
     "reopenCalibrationHelp": "Reopen later tiers first. Reopening requires an audit reason and clears nominations for human confirmation again. Finalized assessments cannot reopen.",
     "activeWindowHelp": "Change deadlines for this active cycle. Scoring rules, submitted inputs and finalized results stay protected. Changes require a reason and are audited.",
@@ -29644,7 +29644,7 @@
     "feedbackSubmitted": "Your feedback has been submitted.",
     "overallRemark": "Overall feedback remark",
     "submitFeedback": "Submit feedback",
-    "calibrationHelp": "Only locked tiers affect final results. Changes from the preceding assessment require reasons. A reviewer cannot calibrate their own assessment. Talent decisions require explicit [[businessGroup.short]], Group or final confirmation.",
+    "calibrationHelp": "Only locked tiers affect final results. Changes from the preceding assessment require reasons. A reviewer cannot calibrate their own assessment. Talent decisions require explicit [[groupRoot.oneLower]], Group or final confirmation.",
     "referenceCurve": "Performance reference distribution",
     "effectiveAssessment": "Effective locked assessment",
     "performanceReason": "Reason for performance band change",
@@ -29690,7 +29690,7 @@
       "stay": "Remain in current role",
       "role_in_unit": "Another role in my unit",
       "company_in_group": "Another [[legalEntity.oneLower]] in the group",
-      "other_group": "Another [[businessGroup.oneLower]]",
+      "other_group": "Another [[groupRoot.oneLower]]",
       "relocate": "Relocation"
     },
     "progress": {
@@ -29730,13 +29730,13 @@
     "tiers": {
       "hod": "Head of department",
       "bu": "[[role.legalEntityCeo]]",
-      "bg": "[[role.businessGroupCeo]]",
+      "bg": "[[groupRoot.one]] CEO",
       "group": "Group review",
       "final": "Final override"
     },
     "groupModes": {
-      "after": "After [[businessGroup.short]] calibration",
-      "replace": "Replace [[businessGroup.short]] calibration",
+      "after": "After [[groupRoot.short]] calibration",
+      "replace": "Replace [[groupRoot.short]] calibration",
       "blend": "Advisory blend · final reviewer decides"
     },
     "windowNames": {
@@ -29753,7 +29753,7 @@
       "pot_hod": "HOD potential calibration",
       "pm_buceo": "[[legalEntity.short]] performance calibration",
       "pot_buceo": "[[legalEntity.short]] potential calibration",
-      "tb_bgceo": "[[businessGroup.short]] talent calibration"
+      "tb_bgceo": "[[groupRoot.short]] talent calibration"
     },
     "moderator": "KPI moderator",
     "assessmentAxis": "Assessment to update or lock",
@@ -29820,7 +29820,7 @@
         "team": "Team",
         "dept": "Dept",
         "bu": "[[legalEntity.short]]",
-        "bg": "[[businessGroup.short]]",
+        "bg": "[[groupRoot.short]]",
         "group": "Group"
       },
       "states": {
@@ -30004,7 +30004,7 @@
     "records": {
       "title": "Rating records",
       "back": "Back to cycle",
-      "businessGroup": "[[businessGroup.one]]",
+      "businessGroup": "[[groupRoot.one]]",
       "company": "[[legalEntity.one]]",
       "department": "Department",
       "all": "All",
@@ -30239,7 +30239,7 @@
       "module": "Review part",
       "search": "Search employee",
       "state": "Status",
-      "businessGroup": "[[businessGroup.one]]",
+      "businessGroup": "[[groupRoot.one]]",
       "company": "[[legalEntity.one]]",
       "department": "Department",
       "assigned": "Completed / assigned",
@@ -30387,9 +30387,9 @@
     "groupCalibration": {
       "title": "Group calibration",
       "all": "All",
-      "noGroup": "No [[businessGroup.oneLower]]",
+      "noGroup": "No [[groupRoot.oneLower]]",
       "noDepartment": "No department",
-      "help": "Your call and each [[role.businessGroupCeo]]’s: {mode}. Set a band, then select people and lock their calls. Locked calls go to HR for the final band.",
+      "help": "Your call and each [[groupRoot.one]] CEO’s: {mode}. Set a band, then select people and lock their calls. Locked calls go to HR for the final band.",
       "yourCall": "Your call",
       "selectPerson": "Select {name} to lock",
       "callFor": "Your call for {name}",
@@ -30398,8 +30398,8 @@
       "lockDepartment": "Lock open people in department ({count})",
       "saveError": "Could not save this call. Try again.",
       "movedFrom": "Moved from {band}",
-      "differsBg": "Differs from [[role.businessGroupCeo]]",
-      "businessGroup": "[[businessGroup.one]]",
+      "differsBg": "Differs from [[groupRoot.one]] CEO",
+      "businessGroup": "[[groupRoot.one]]",
       "department": "Department",
       "changeTitle": "Change the call for {name}",
       "saveCall": "Save call"
@@ -30424,19 +30424,19 @@
     },
     "finalBands": {
       "title": "Final bands",
-      "help": "Compare the [[businessGroup.short]] and Group calls, then confirm the final performance band. A different band needs a reason. Every decision is recorded in the rating history.",
-      "weights": "[[businessGroup.short]] {bg}% · Group {group}%",
+      "help": "Compare the [[groupRoot.oneLower]] and Group calls, then confirm the final performance band. A different band needs a reason. Every decision is recorded in the rating history.",
+      "weights": "[[groupRoot.short]] {bg}% · Group {group}%",
       "counts": "{total} scorecards · {decided} decided · {locked} Group calls locked",
       "acceptClear": "Accept clear suggestions ({count})",
       "acceptConfirm": "Accept the {count} clear suggestions? Each band will be recorded as your final decision.",
       "download": "Download CSV",
       "groupView": "Open Group calibration",
       "configure": "How the two calls combine",
-      "bgWeight": "[[businessGroup.short]] share of a blend (%)",
-      "weightHelp": "For “Both count”, enter the [[businessGroup.short]] share from 1 to 99. Group receives the rest. An exact halfway result requires your choice.",
+      "bgWeight": "[[groupRoot.short]] share of a blend (%)",
+      "weightHelp": "For “Both count”, enter the [[groupRoot.oneLower]] share from 1 to 99. Group receives the rest. An exact halfway result requires your choice.",
       "empty": "There are no participating scorecards in this Group scope.",
       "person": "Person",
-      "bg": "[[businessGroup.short]] call",
+      "bg": "[[groupRoot.short]] call",
       "group": "Group call",
       "suggested": "Suggested",
       "final": "Final",
@@ -30460,8 +30460,8 @@
         "group": "Waiting for the Group call to be locked."
       },
       "why": {
-        "bg_only": "Only the [[businessGroup.short]] call is available.",
-        "group_only": "The Group call, with no [[businessGroup.short]] call.",
+        "bg_only": "Only the [[groupRoot.oneLower]] call is available.",
+        "group_only": "The Group call, with no [[groupRoot.oneLower]] call.",
         "group": "The Group call.",
         "agree": "Both calls agree.",
         "halfway": "Exactly halfway. Choose a band and give a reason.",
@@ -30528,7 +30528,7 @@
         "positive": "Positively skewed"
       },
       "figure": "PBT/PAT achievement {value}",
-      "groupFigure": "[[businessGroup.short]] PBT/PAT achievement {value}",
+      "groupFigure": "[[groupRoot.short]] PBT/PAT achievement {value}",
       "unentered": "PBT/PAT not entered · normal curve",
       "help": "Bars show the actual spread. Marks show the expected share. This view is read-only.",
       "band": "Band",
@@ -30540,7 +30540,7 @@
       "gapHelp": "Gap is expected people minus actual people.",
       "empty": "No people with a placement on this axis.",
       "configuration": "PBT/PAT achievement and reference curves",
-      "configurationHelp": "Record each [[legalEntity.oneLower]]’s achievement percentage once for this cycle. A blank [[legalEntity.oneLower]] figure uses its [[businessGroup.oneLower]]’s figure; if neither is entered, the normal curve is shown. This percentage selects the calibration reference curve. Monetary PAT and bonus pools are configured in Rewards.",
+      "configurationHelp": "Record each [[legalEntity.oneLower]]’s achievement percentage once for this cycle. A blank [[legalEntity.oneLower]] figure uses its [[groupRoot.oneLower]]’s figure; if neither is entered, the normal curve is shown. This percentage selects the calibration reference curve. Monetary PAT and bonus pools are configured in Rewards.",
       "inputFor": "PBT/PAT achievement (%) for {name}"
     },
     "talentTrail": {
@@ -30716,7 +30716,7 @@
       "demonstrated": "Demonstrated",
       "read": "Read {section}",
       "remark": "Your overall remark · optional",
-      "remarkHelp": "Saved as you type. Visible to reviewers of this [[businessGroup.short]] Talent Box. Maximum 220 words.",
+      "remarkHelp": "Saved as you type. Visible to reviewers of this [[groupRoot.oneLower]] Talent Box. Maximum 220 words.",
       "saving": "Saving…",
       "saved": "Remark saved.",
       "failed": "The remark could not be saved. Try again before leaving.",
@@ -30758,7 +30758,7 @@
       "reportHelp": "Last 7 days of usage and unanswered questions from the last 90 days, within your scope. No employee identities are shown.",
       "company": "[[legalEntity.one]]",
       "all": "All in scope",
-      "businessGroup": "[[businessGroup.one]]",
+      "businessGroup": "[[groupRoot.one]]",
       "department": "Department",
       "load": "Show report",
       "answered": "Answered",
@@ -30770,7 +30770,7 @@
     },
     "overview": {
       "title": "Cycle overview",
-      "group": "[[businessGroup.one]] / [[legalEntity.oneLower]]",
+      "group": "[[groupRoot.one]] / [[legalEntity.oneLower]]",
       "people": "People",
       "all": "All groups",
       "needs": "Needs you",
@@ -30815,7 +30815,7 @@
       "module": "Module",
       "groupBy": "Group by",
       "status": "Status",
-      "businessGroup": "[[businessGroup.one]] (optional)",
+      "businessGroup": "[[groupRoot.one]] (optional)",
       "recent": "Your reports from the last 30 days",
       "conversation": "Admin assistant conversation",
       "editable": "Editable on the page",
@@ -30841,7 +30841,7 @@
         "f360": "360 feedback",
         "competency": "Competency",
         "calibration": "Calibration",
-        "business_group": "[[businessGroup.one]]",
+        "business_group": "[[groupRoot.one]]",
         "company": "[[legalEntity.one]]",
         "department": "Department",
         "person": "Person",
@@ -30859,7 +30859,7 @@
       "closesOn": "Closes {date}",
       "tiers": {
         "group": "Group",
-        "bg": "[[businessGroup.one]] ([[businessGroup.short]])",
+        "bg": "[[groupRoot.one]]",
         "bu": "[[legalEntity.one]]",
         "hod": "Department (HOD)",
         "final": "Final"
@@ -30939,7 +30939,7 @@
       "pickUnitToLock": "Choose a [[legalEntity.oneLower]] above to lock it.",
       "categoryHelp": "Everyone here whose performance and potential place them in {category}.",
       "categoryEmpty": "No one here is in {category} right now.",
-      "breadcrumb": "Talent Box ▸ {tier, select, bu {[[legalEntity.one]]} bg {[[businessGroup.one]]} other {Calibration group}}",
+      "breadcrumb": "Talent Box ▸ {tier, select, bu {[[legalEntity.one]]} bg {[[groupRoot.one]]} other {Calibration group}}",
       "rowHigh": "3 – High",
       "rowMid": "2 – Medium",
       "rowLow": "1 – Low",
@@ -30988,14 +30988,14 @@
     "leaders": {
       "back": "Back to performance",
       "title": "Leaders",
-      "description": "Who heads each department, [[legalEntity.oneLower]], [[businessGroup.oneLower]] and calibration group. Calibration scopes are built from these seats.",
-      "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[role.businessGroupCeo]]s and group chiefs.",
+      "description": "Who heads each department, [[legalEntity.oneLower]], [[groupRoot.oneLower]] and calibration group. Calibration scopes are built from these seats.",
+      "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[groupRoot.one]] CEOs and group chiefs.",
       "readOnly": "You can view the leaders here. Changes are made by an HR administrator with authority over the seat.",
       "tabs": {
         "label": "Leader type",
         "hod": "HODs",
         "bu": "[[role.legalEntityCeo]]s",
-        "bg": "[[role.businessGroupCeo]]s"
+        "bg": "[[groupRoot.one]] CEOs"
       },
       "companyFilter": "[[legalEntity.one]]",
       "allCompanies": "All [[legalEntity.otherLower]]",
@@ -31036,7 +31036,7 @@
         "old_hod_review_submitted": "The current HOD has already submitted their department calibration for these people.",
         "new_hod_review_submitted": "The new HOD has already submitted their department calibration.",
         "bu_review_locked": "These people are locked in a [[legalEntity.oneLower]] calibration.",
-        "bg_review_locked": "These people are locked in a [[businessGroup.oneLower]] calibration."
+        "bg_review_locked": "These people are locked in a [[groupRoot.oneLower]] calibration."
       },
       "overrideReason": "Reason for going ahead anyway",
       "overrideHelp": "Only a group-wide HR administrator can go ahead past a block. The reason is recorded with the change.",
@@ -31052,11 +31052,11 @@
       "readIt": "I have read this",
       "apply": "Apply",
       "applied": "{count, plural, one {# person updated.} other {# people updated.}}",
-      "noUnits": "No [[legalEntity.otherLower]] to show for this [[businessGroup.oneLower]].",
+      "noUnits": "No [[legalEntity.otherLower]] to show for this [[groupRoot.oneLower]].",
       "buCeo": "[[role.legalEntityCeo]]",
-      "bgCeo": "[[role.businessGroupCeo]]",
-      "colGroupNode": "[[businessGroup.one]]",
-      "noGroupNodes": "No [[businessGroup.otherLower]] found. A [[businessGroup.oneLower]] is a [[legalEntity.oneLower]] with [[legalEntity.otherLower]] under it.",
+      "bgCeo": "[[groupRoot.one]] CEO",
+      "colGroupNode": "[[groupRoot.one]]",
+      "noGroupNodes": "No [[groupRoot.otherLower]] found. A [[groupRoot.oneLower]] is a [[legalEntity.oneLower]] with [[legalEntity.otherLower]] under it.",
       "vacant": "Vacant",
       "now": "Now",
       "changeTo": "Change to",
@@ -31088,7 +31088,7 @@
       "generate": {
         "button": "Generate calibration scopes from leaders",
         "working": "Generating…",
-        "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[role.businessGroupCeo]] and group chief. Running it again only adds people who are new to a scope.",
+        "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
       }
@@ -31106,10 +31106,10 @@
       "stillOpen": "{count} still in calibration",
       "stillOpenMid": "{count} waiting for the HOD's review",
       "step1Help": "The line manager, HOD and [[role.legalEntityCeo]] see the final bands, every move between steps and the reason for it. Nothing reaches the person yet.",
-      "step2Help": "The person sees the final bands and talent status, never the moves between steps. Available only after step 1. [[role.businessGroupCeo]]s and group chiefs see results once they decide them.",
+      "step2Help": "The person sees the final bands and talent status, never the moves between steps. Available only after step 1. [[groupRoot.one]] CEOs and group chiefs see results once they decide them.",
       "step2HelpMid": "The person sees the final result, never the moves between steps. Available only after step 1. Mid-Year ends at the HOD's review.",
       "filters": "Filters",
-      "businessGroup": "[[businessGroup.one]]",
+      "businessGroup": "[[groupRoot.one]]",
       "company": "[[legalEntity.one]]",
       "department": "Department",
       "all": "All",
@@ -31144,7 +31144,7 @@
         "manager": "Line manager",
         "hod": "HOD",
         "bu": "[[role.legalEntityCeo]]",
-        "bg": "[[role.businessGroupCeo]]",
+        "bg": "[[groupRoot.one]] CEO",
         "group": "Group",
         "interim": "In calibration"
       },
@@ -31196,7 +31196,7 @@
         "notFinal": "Not final yet: still in calibration, so a band may still change",
         "notFinalMid": "Not final yet: waiting for the HOD's review, so a band may still change",
         "alreadyWithLeaders": "{count, plural, one {# person already has these results with their leaders and is left out.} other {# people already have these results with their leaders and are left out.}}",
-        "bgSees": "[[role.businessGroupCeo]]s already see these results because they decided them.",
+        "bgSees": "[[groupRoot.one]] CEOs already see these results because they decided them.",
         "step2Kicker": "Step 2 · To employees",
         "step2Title": "{count, plural, one {Release results to # person?} other {Release results to # people?}}",
         "step2Body": "They will see their final {what} for {cycle}. They never see the moves between steps.",
@@ -31213,7 +31213,7 @@
         "revokeKickerBoth": "Revoke · from leaders and employees",
         "revokeTitle": "{count, plural, one {Revoke {what} for # person?} other {Revoke {what} for # people?}}",
         "revokeEmployeesBody": "It disappears from their view at once. Their leaders keep their view.",
-        "revokeBothBody": "It disappears at once for them and for their line manager, HOD and [[role.legalEntityCeo]]. [[role.businessGroupCeo]]s still see it.",
+        "revokeBothBody": "It disappears at once for them and for their line manager, HOD and [[role.legalEntityCeo]]. [[groupRoot.one]] CEOs still see it.",
         "revokeConfirm": "Revoke",
         "noticesLeaders": "Each leader gets one notice saying how many of their people are ready. No band appears in it.",
         "noticesPeople": "Each person gets one notice naming what is ready. No band appears in it.",
@@ -31267,7 +31267,7 @@
         "dept": "Department",
         "bu": "[[legalEntity.one]]",
         "group": "Calibration group",
-        "bg": "[[businessGroup.one]]"
+        "bg": "[[groupRoot.one]]"
       },
       "tab": "{label} · {count}",
       "subAtOnce": "You decided these results, so you see them now. Open a person to see how both bands moved.",
@@ -31312,7 +31312,7 @@
         "lm": "Line manager",
         "hod": "HOD",
         "bu": "[[role.legalEntityCeo]]",
-        "bg": "[[role.businessGroupCeo]]",
+        "bg": "[[groupRoot.one]] CEO",
         "group": "Group chief",
         "final": "HR"
       },
@@ -31391,7 +31391,7 @@
       "leadersLink": "Leaders",
       "seatTypes": {
         "bu_ceo": "[[role.legalEntityCeo]]",
-        "bg_ceo": "[[role.businessGroupCeo]]",
+        "bg_ceo": "[[groupRoot.one]] CEO",
         "group_chief": "Group chief",
         "hod": "Head of department",
         "hodSession": "Department calibration"

@@ -29614,7 +29614,7 @@
     "bBands": "Achievement mechanism B · minimum percentage per band",
     "bBandsHelp": "Configure every band for companies using mechanism B. Leaving a company empty disables B scoring for that company.",
     "windows": "Submission and review windows",
-    "windowHelp": "All times are in Malaysia time (UTC+08:00). An empty boundary is unrestricted; a closing boundary is exclusive. Windows govern the corresponding assessment steps. Group and final calibration have no [[businessGroup.short]] cutoff.",
+    "windowHelp": "All times are in Malaysia time (UTC+08:00). An empty boundary is unrestricted; a closing boundary is exclusive. Windows govern the corresponding assessment steps. Group and final calibration have no [[groupRoot.oneLower]] cutoff.",
     "reopenCalibration": "Reopen calibration",
     "reopenCalibrationHelp": "Reopen later tiers first. Reopening requires an audit reason and clears nominations for human confirmation again. Finalized assessments cannot reopen.",
     "activeWindowHelp": "Change deadlines for this active cycle. Scoring rules, submitted inputs and finalized results stay protected. Changes require a reason and are audited.",
@@ -29644,7 +29644,7 @@
     "feedbackSubmitted": "Your feedback has been submitted.",
     "overallRemark": "Overall feedback remark",
     "submitFeedback": "Submit feedback",
-    "calibrationHelp": "Only locked tiers affect final results. Changes from the preceding assessment require reasons. A reviewer cannot calibrate their own assessment. Talent decisions require explicit [[businessGroup.short]], Group or final confirmation.",
+    "calibrationHelp": "Only locked tiers affect final results. Changes from the preceding assessment require reasons. A reviewer cannot calibrate their own assessment. Talent decisions require explicit [[groupRoot.oneLower]], Group or final confirmation.",
     "referenceCurve": "Performance reference distribution",
     "effectiveAssessment": "Effective locked assessment",
     "performanceReason": "Reason for performance band change",
@@ -29690,7 +29690,7 @@
       "stay": "Remain in current role",
       "role_in_unit": "Another role in my unit",
       "company_in_group": "Another company in the group",
-      "other_group": "Another [[businessGroup.oneLower]]",
+      "other_group": "Another [[groupRoot.oneLower]]",
       "relocate": "Relocation"
     },
     "progress": {
@@ -29730,13 +29730,13 @@
     "tiers": {
       "hod": "Head of department",
       "bu": "[[role.legalEntityCeo]]",
-      "bg": "[[role.businessGroupCeo]]",
+      "bg": "[[groupRoot.one]] CEO",
       "group": "Group review",
       "final": "Final override"
     },
     "groupModes": {
-      "after": "After [[businessGroup.short]] calibration",
-      "replace": "Replace [[businessGroup.short]] calibration",
+      "after": "After [[groupRoot.short]] calibration",
+      "replace": "Replace [[groupRoot.short]] calibration",
       "blend": "Advisory blend · final reviewer decides"
     },
     "windowNames": {
@@ -29753,7 +29753,7 @@
       "pot_hod": "HOD potential calibration",
       "pm_buceo": "[[legalEntity.short]] performance calibration",
       "pot_buceo": "[[legalEntity.short]] potential calibration",
-      "tb_bgceo": "[[businessGroup.short]] talent calibration"
+      "tb_bgceo": "[[groupRoot.short]] talent calibration"
     },
     "moderator": "KPI moderator",
     "assessmentAxis": "Assessment to update or lock",
@@ -29820,7 +29820,7 @@
         "team": "Team",
         "dept": "Dept",
         "bu": "[[legalEntity.short]]",
-        "bg": "[[businessGroup.short]]",
+        "bg": "[[groupRoot.short]]",
         "group": "Group"
       },
       "states": {
@@ -30004,7 +30004,7 @@
     "records": {
       "title": "评级记录",
       "back": "返回周期",
-      "businessGroup": "[[businessGroup.one]]",
+      "businessGroup": "[[groupRoot.one]]",
       "company": "[[legalEntity.one]]",
       "department": "部门",
       "all": "全部",
@@ -30239,7 +30239,7 @@
       "module": "评审部分",
       "search": "搜索员工",
       "state": "状态",
-      "businessGroup": "[[businessGroup.one]]",
+      "businessGroup": "[[groupRoot.one]]",
       "company": "[[legalEntity.one]]",
       "department": "部门",
       "assigned": "已完成 / 已分配",
@@ -30387,9 +30387,9 @@
     "groupCalibration": {
       "title": "集团校准",
       "all": "全部",
-      "noGroup": "无[[businessGroup.oneLower]]",
+      "noGroup": "无[[groupRoot.oneLower]]",
       "noDepartment": "无部门",
-      "help": "您的决定与各[[role.businessGroupCeo]] 的决定：{mode}。设置等级，然后选择人员并锁定决定。已锁定决定由 HR 确定最终等级。",
+      "help": "您的决定与各[[groupRoot.one]] CEO 的决定：{mode}。设置等级，然后选择人员并锁定决定。已锁定决定由 HR 确定最终等级。",
       "yourCall": "您的决定",
       "selectPerson": "选择并锁定 {name}",
       "callFor": "您对 {name} 的决定",
@@ -30398,8 +30398,8 @@
       "lockDepartment": "锁定部门内待处理人员（{count}）",
       "saveError": "无法保存决定，请重试。",
       "movedFrom": "由 {band} 调整",
-      "differsBg": "与[[role.businessGroupCeo]] 不同",
-      "businessGroup": "[[businessGroup.one]]",
+      "differsBg": "与[[groupRoot.one]] CEO 不同",
+      "businessGroup": "[[groupRoot.one]]",
       "department": "部门",
       "changeTitle": "Change the call for {name}",
       "saveCall": "Save call"
@@ -30424,19 +30424,19 @@
     },
     "finalBands": {
       "title": "Final bands",
-      "help": "Compare the [[businessGroup.short]] and Group calls, then confirm the final performance band. A different band needs a reason. Every decision is recorded in the rating history.",
-      "weights": "[[businessGroup.short]] {bg}% · Group {group}%",
+      "help": "Compare the [[groupRoot.oneLower]] and Group calls, then confirm the final performance band. A different band needs a reason. Every decision is recorded in the rating history.",
+      "weights": "[[groupRoot.short]] {bg}% · Group {group}%",
       "counts": "{total} scorecards · {decided} decided · {locked} Group calls locked",
       "acceptClear": "Accept clear suggestions ({count})",
       "acceptConfirm": "Accept the {count} clear suggestions? Each band will be recorded as your final decision.",
       "download": "Download CSV",
       "groupView": "Open Group calibration",
       "configure": "How the two calls combine",
-      "bgWeight": "[[businessGroup.short]] share of a blend (%)",
-      "weightHelp": "For “Both count”, enter the [[businessGroup.short]] share from 1 to 99. Group receives the rest. An exact halfway result requires your choice.",
+      "bgWeight": "[[groupRoot.short]] share of a blend (%)",
+      "weightHelp": "For “Both count”, enter the [[groupRoot.oneLower]] share from 1 to 99. Group receives the rest. An exact halfway result requires your choice.",
       "empty": "There are no participating scorecards in this Group scope.",
       "person": "Person",
-      "bg": "[[businessGroup.short]] call",
+      "bg": "[[groupRoot.short]] call",
       "group": "Group call",
       "suggested": "Suggested",
       "final": "Final",
@@ -30460,8 +30460,8 @@
         "group": "Waiting for the Group call to be locked."
       },
       "why": {
-        "bg_only": "Only the [[businessGroup.short]] call is available.",
-        "group_only": "The Group call, with no [[businessGroup.short]] call.",
+        "bg_only": "Only the [[groupRoot.oneLower]] call is available.",
+        "group_only": "The Group call, with no [[groupRoot.oneLower]] call.",
         "group": "The Group call.",
         "agree": "Both calls agree.",
         "halfway": "Exactly halfway. Choose a band and give a reason.",
@@ -30528,7 +30528,7 @@
         "positive": "正向曲线"
       },
       "figure": "PBT/PAT 达成率 {value}",
-      "groupFigure": "[[businessGroup.one]] PBT/PAT 达成率 {value}",
+      "groupFigure": "[[groupRoot.one]] PBT/PAT 达成率 {value}",
       "unentered": "尚未填写 PBT/PAT · 正常曲线",
       "help": "条形表示实际分布，标记表示预期比例。此视图仅供查看。",
       "band": "等级",
@@ -30540,7 +30540,7 @@
       "gapHelp": "差额为预期人数减去实际人数。",
       "empty": "此维度尚无人获得分级。",
       "configuration": "PBT/PAT 达成率与参考曲线",
-      "configurationHelp": "每家[[legalEntity.oneLower]]在本周期仅填写一项达成率。[[legalEntity.oneLower]]数值留空时使用所属[[businessGroup.oneLower]]的数值；两者均未填写时显示正常曲线。此百分比用于选择校准参考曲线。以金额计算的 PAT 和奖金池在奖励模块中配置。",
+      "configurationHelp": "每家[[legalEntity.oneLower]]在本周期仅填写一项达成率。[[legalEntity.oneLower]]数值留空时使用所属[[groupRoot.oneLower]]的数值；两者均未填写时显示正常曲线。此百分比用于选择校准参考曲线。以金额计算的 PAT 和奖金池在奖励模块中配置。",
       "inputFor": "{name} 的 PBT/PAT 达成率 (%)"
     },
     "talentTrail": {
@@ -30716,7 +30716,7 @@
       "demonstrated": "已展现",
       "read": "查看{section}",
       "remark": "您的总体评语 · 选填",
-      "remarkHelp": "输入时自动保存。仅此 [[businessGroup.short]] 人才九宫格的评审者可见。最多 220 词。",
+      "remarkHelp": "输入时自动保存。仅此 [[groupRoot.short]] 人才九宫格的评审者可见。最多 220 词。",
       "saving": "保存中…",
       "saved": "评语已保存。",
       "failed": "评语未能保存。请在离开前重试。",
@@ -30758,7 +30758,7 @@
       "reportHelp": "您权限范围内最近7天的使用情况及最近90天的未解答问题，不显示员工身份。",
       "company": "[[legalEntity.one]]",
       "all": "权限范围内全部",
-      "businessGroup": "[[businessGroup.one]]",
+      "businessGroup": "[[groupRoot.one]]",
       "department": "部门",
       "load": "显示报告",
       "answered": "已解答",
@@ -30770,7 +30770,7 @@
     },
     "overview": {
       "title": "周期概览",
-      "group": "[[businessGroup.one]] / [[legalEntity.oneLower]]",
+      "group": "[[groupRoot.one]] / [[legalEntity.oneLower]]",
       "people": "人数",
       "all": "所有组",
       "needs": "需要您处理",
@@ -30815,7 +30815,7 @@
       "module": "模块",
       "groupBy": "分组方式",
       "status": "状态",
-      "businessGroup": "[[businessGroup.one]]（可选）",
+      "businessGroup": "[[groupRoot.one]]（可选）",
       "recent": "您最近30天的报表",
       "conversation": "管理助手对话",
       "editable": "可在页面上编辑",
@@ -30841,7 +30841,7 @@
         "f360": "360反馈",
         "competency": "能力",
         "calibration": "校准",
-        "business_group": "[[businessGroup.one]]",
+        "business_group": "[[groupRoot.one]]",
         "company": "[[legalEntity.one]]",
         "department": "部门",
         "person": "个人",
@@ -30859,7 +30859,7 @@
       "closesOn": "Closes {date}",
       "tiers": {
         "group": "Group",
-        "bg": "[[businessGroup.one]] ([[businessGroup.short]])",
+        "bg": "[[groupRoot.one]]",
         "bu": "[[legalEntity.one]]",
         "hod": "Department (HOD)",
         "final": "Final"
@@ -30939,7 +30939,7 @@
       "pickUnitToLock": "Choose a [[legalEntity.oneLower]] above to lock it.",
       "categoryHelp": "Everyone here whose performance and potential place them in {category}.",
       "categoryEmpty": "No one here is in {category} right now.",
-      "breadcrumb": "Talent Box ▸ {tier, select, bu {[[legalEntity.one]]} bg {[[businessGroup.one]]} other {Calibration group}}",
+      "breadcrumb": "Talent Box ▸ {tier, select, bu {[[legalEntity.one]]} bg {[[groupRoot.one]]} other {Calibration group}}",
       "rowHigh": "3 – High",
       "rowMid": "2 – Medium",
       "rowLow": "1 – Low",
@@ -30988,14 +30988,14 @@
     "leaders": {
       "back": "Back to performance",
       "title": "Leaders",
-      "description": "Who heads each department, [[legalEntity.oneLower]], [[businessGroup.oneLower]] and calibration group. Calibration scopes are built from these seats.",
-      "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[role.businessGroupCeo]]s and group chiefs.",
+      "description": "Who heads each department, [[legalEntity.oneLower]], [[groupRoot.oneLower]] and calibration group. Calibration scopes are built from these seats.",
+      "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[groupRoot.one]] CEOs and group chiefs.",
       "readOnly": "You can view the leaders here. Changes are made by an HR administrator with authority over the seat.",
       "tabs": {
         "label": "Leader type",
         "hod": "HODs",
         "bu": "[[role.legalEntityCeo]]s",
-        "bg": "[[role.businessGroupCeo]]s"
+        "bg": "[[groupRoot.one]] CEOs"
       },
       "companyFilter": "Company",
       "allCompanies": "All companies",
@@ -31036,7 +31036,7 @@
         "old_hod_review_submitted": "The current HOD has already submitted their department calibration for these people.",
         "new_hod_review_submitted": "The new HOD has already submitted their department calibration.",
         "bu_review_locked": "These people are locked in a [[legalEntity.oneLower]] calibration.",
-        "bg_review_locked": "These people are locked in a [[businessGroup.oneLower]] calibration."
+        "bg_review_locked": "These people are locked in a [[groupRoot.oneLower]] calibration."
       },
       "overrideReason": "Reason for going ahead anyway",
       "overrideHelp": "Only a group-wide HR administrator can go ahead past a block. The reason is recorded with the change.",
@@ -31052,11 +31052,11 @@
       "readIt": "I have read this",
       "apply": "Apply",
       "applied": "{count, plural, one {# person updated.} other {# people updated.}}",
-      "noUnits": "No [[legalEntity.otherLower]] to show for this [[businessGroup.oneLower]].",
+      "noUnits": "No [[legalEntity.otherLower]] to show for this [[groupRoot.oneLower]].",
       "buCeo": "[[role.legalEntityCeo]]",
-      "bgCeo": "[[role.businessGroupCeo]]",
-      "colGroupNode": "[[businessGroup.one]]",
-      "noGroupNodes": "No [[businessGroup.otherLower]] found. A [[businessGroup.oneLower]] is a [[legalEntity.oneLower]] with [[legalEntity.otherLower]] under it.",
+      "bgCeo": "[[groupRoot.one]] CEO",
+      "colGroupNode": "[[groupRoot.one]]",
+      "noGroupNodes": "No [[groupRoot.otherLower]] found. A [[groupRoot.oneLower]] is a [[legalEntity.oneLower]] with [[legalEntity.otherLower]] under it.",
       "vacant": "Vacant",
       "now": "Now",
       "changeTo": "Change to",
@@ -31088,7 +31088,7 @@
       "generate": {
         "button": "Generate calibration scopes from leaders",
         "working": "Generating…",
-        "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[role.businessGroupCeo]] and group chief. Running it again only adds people who are new to a scope.",
+        "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
       }
@@ -31106,10 +31106,10 @@
       "stillOpen": "{count} 人仍在校准中",
       "stillOpenMid": "{count} 人等待 HOD 审核",
       "step1Help": "直属经理、HOD 和[[role.legalEntityCeo]] 可看到最终等级、各步骤之间的每次调整及其原因。员工本人暂时看不到任何内容。",
-      "step2Help": "员工可看到最终等级和人才状态，但永远看不到各步骤之间的调整。仅在第 1 步之后进行。[[role.businessGroupCeo]] 和集团负责人在作出决定后即可看到结果。",
+      "step2Help": "员工可看到最终等级和人才状态，但永远看不到各步骤之间的调整。仅在第 1 步之后进行。[[groupRoot.one]] CEO 和集团负责人在作出决定后即可看到结果。",
       "step2HelpMid": "员工可看到最终结果，但永远看不到各步骤之间的调整。仅在第 1 步之后进行。年中评估止于 HOD 审核。",
       "filters": "筛选",
-      "businessGroup": "[[businessGroup.one]]",
+      "businessGroup": "[[groupRoot.one]]",
       "company": "[[legalEntity.one]]",
       "department": "部门",
       "all": "全部",
@@ -31144,7 +31144,7 @@
         "manager": "直属经理",
         "hod": "HOD",
         "bu": "[[role.legalEntityCeo]]",
-        "bg": "[[role.businessGroupCeo]]",
+        "bg": "[[groupRoot.one]] CEO",
         "group": "集团",
         "interim": "校准中"
       },
@@ -31196,7 +31196,7 @@
         "notFinal": "尚未最终确定：仍在校准中，等级仍可能变化",
         "notFinalMid": "尚未最终确定：等待 HOD 审核，等级仍可能变化",
         "alreadyWithLeaders": "{count, plural, other {# 人的这些结果已在其领导处，因此不包括在内。}}",
-        "bgSees": "[[role.businessGroupCeo]] 已经可以看到这些结果，因为结果由他们决定。",
+        "bgSees": "[[groupRoot.one]] CEO 已经可以看到这些结果，因为结果由他们决定。",
         "step2Kicker": "第 2 步 · 发给员工",
         "step2Title": "{count, plural, other {将结果发给 # 人？}}",
         "step2Body": "他们将看到 {cycle} 的最终{what}。他们永远看不到各步骤之间的调整。",
@@ -31213,7 +31213,7 @@
         "revokeKickerBoth": "撤回 · 从领导和员工处",
         "revokeTitle": "{count, plural, other {为 # 人撤回{what}？}}",
         "revokeEmployeesBody": "结果将立即从他们的视图中消失。其领导仍可查看。",
-        "revokeBothBody": "结果将立即对他们本人及其直属经理、HOD 和[[role.legalEntityCeo]] 隐藏。[[role.businessGroupCeo]] 仍可查看。",
+        "revokeBothBody": "结果将立即对他们本人及其直属经理、HOD 和[[role.legalEntityCeo]] 隐藏。[[groupRoot.one]] CEO 仍可查看。",
         "revokeConfirm": "撤回",
         "noticesLeaders": "每位领导会收到一条通知，说明其下属中有多少人的结果可查看。通知中不包含任何等级。",
         "noticesPeople": "每位员工会收到一条通知，说明哪些内容可查看。通知中不包含任何等级。",
@@ -31267,7 +31267,7 @@
         "dept": "部门",
         "bu": "[[legalEntity.one]]",
         "group": "校准组",
-        "bg": "[[businessGroup.one]]"
+        "bg": "[[groupRoot.one]]"
       },
       "tab": "{label} · {count}",
       "subAtOnce": "这些结果由您决定，因此您现在即可查看。打开某人可查看其两项等级的变化。",
@@ -31312,7 +31312,7 @@
         "lm": "直属经理",
         "hod": "HOD",
         "bu": "[[role.legalEntityCeo]]",
-        "bg": "[[role.businessGroupCeo]]",
+        "bg": "[[groupRoot.one]] CEO",
         "group": "集团负责人",
         "final": "HR"
       },
@@ -31391,7 +31391,7 @@
       "leadersLink": "Leaders",
       "seatTypes": {
         "bu_ceo": "[[role.legalEntityCeo]]",
-        "bg_ceo": "[[role.businessGroupCeo]]",
+        "bg_ceo": "[[groupRoot.one]] CEO",
         "group_chief": "Group chief",
         "hod": "Head of department",
         "hodSession": "Department calibration"

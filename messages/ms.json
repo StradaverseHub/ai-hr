@@ -29614,7 +29614,7 @@
     "bBands": "Achievement mechanism B · minimum percentage per band",
     "bBandsHelp": "Configure every band for companies using mechanism B. Leaving a company empty disables B scoring for that company.",
     "windows": "Submission and review windows",
-    "windowHelp": "All times are in Malaysia time (UTC+08:00). An empty boundary is unrestricted; a closing boundary is exclusive. Windows govern the corresponding assessment steps. Group and final calibration have no [[businessGroup.short]] cutoff.",
+    "windowHelp": "All times are in Malaysia time (UTC+08:00). An empty boundary is unrestricted; a closing boundary is exclusive. Windows govern the corresponding assessment steps. Group and final calibration have no [[groupRoot.oneLower]] cutoff.",
     "reopenCalibration": "Reopen calibration",
     "reopenCalibrationHelp": "Reopen later tiers first. Reopening requires an audit reason and clears nominations for human confirmation again. Finalized assessments cannot reopen.",
     "activeWindowHelp": "Change deadlines for this active cycle. Scoring rules, submitted inputs and finalized results stay protected. Changes require a reason and are audited.",
@@ -29644,7 +29644,7 @@
     "feedbackSubmitted": "Your feedback has been submitted.",
     "overallRemark": "Overall feedback remark",
     "submitFeedback": "Submit feedback",
-    "calibrationHelp": "Only locked tiers affect final results. Changes from the preceding assessment require reasons. A reviewer cannot calibrate their own assessment. Talent decisions require explicit [[businessGroup.short]], Group or final confirmation.",
+    "calibrationHelp": "Only locked tiers affect final results. Changes from the preceding assessment require reasons. A reviewer cannot calibrate their own assessment. Talent decisions require explicit [[groupRoot.oneLower]], Group or final confirmation.",
     "referenceCurve": "Performance reference distribution",
     "effectiveAssessment": "Effective locked assessment",
     "performanceReason": "Reason for performance band change",
@@ -29690,7 +29690,7 @@
       "stay": "Remain in current role",
       "role_in_unit": "Another role in my unit",
       "company_in_group": "Another company in the group",
-      "other_group": "Another [[businessGroup.oneLower]]",
+      "other_group": "Another [[groupRoot.oneLower]]",
       "relocate": "Relocation"
     },
     "progress": {
@@ -29730,13 +29730,13 @@
     "tiers": {
       "hod": "Head of department",
       "bu": "[[role.legalEntityCeo]]",
-      "bg": "[[role.businessGroupCeo]]",
+      "bg": "[[groupRoot.one]] CEO",
       "group": "Group review",
       "final": "Final override"
     },
     "groupModes": {
-      "after": "After [[businessGroup.short]] calibration",
-      "replace": "Replace [[businessGroup.short]] calibration",
+      "after": "After [[groupRoot.short]] calibration",
+      "replace": "Replace [[groupRoot.short]] calibration",
       "blend": "Advisory blend · final reviewer decides"
     },
     "windowNames": {
@@ -29753,7 +29753,7 @@
       "pot_hod": "HOD potential calibration",
       "pm_buceo": "[[legalEntity.short]] performance calibration",
       "pot_buceo": "[[legalEntity.short]] potential calibration",
-      "tb_bgceo": "[[businessGroup.short]] talent calibration"
+      "tb_bgceo": "[[groupRoot.short]] talent calibration"
     },
     "moderator": "KPI moderator",
     "assessmentAxis": "Assessment to update or lock",
@@ -29820,7 +29820,7 @@
         "team": "Team",
         "dept": "Dept",
         "bu": "[[legalEntity.short]]",
-        "bg": "[[businessGroup.short]]",
+        "bg": "[[groupRoot.short]]",
         "group": "Group"
       },
       "states": {
@@ -30004,7 +30004,7 @@
     "records": {
       "title": "Rekod penarafan",
       "back": "Kembali ke kitaran",
-      "businessGroup": "[[businessGroup.one]]",
+      "businessGroup": "[[groupRoot.one]]",
       "company": "[[legalEntity.one]]",
       "department": "Jabatan",
       "all": "Semua",
@@ -30239,7 +30239,7 @@
       "module": "Bahagian semakan",
       "search": "Cari pekerja",
       "state": "Status",
-      "businessGroup": "[[businessGroup.one]]",
+      "businessGroup": "[[groupRoot.one]]",
       "company": "[[legalEntity.one]]",
       "department": "Jabatan",
       "assigned": "Selesai / ditugaskan",
@@ -30387,9 +30387,9 @@
     "groupCalibration": {
       "title": "Kalibrasi kumpulan",
       "all": "Semua",
-      "noGroup": "Tiada [[businessGroup.oneLower]]",
+      "noGroup": "Tiada [[groupRoot.oneLower]]",
       "noDepartment": "Tiada jabatan",
-      "help": "Keputusan anda dan setiap [[role.businessGroupCeo]]: {mode}. Tetapkan band, kemudian pilih individu dan kunci keputusan. Keputusan terkunci diserahkan kepada HR untuk band akhir.",
+      "help": "Keputusan anda dan setiap CEO [[groupRoot.oneLower]]: {mode}. Tetapkan band, kemudian pilih individu dan kunci keputusan. Keputusan terkunci diserahkan kepada HR untuk band akhir.",
       "yourCall": "Keputusan anda",
       "selectPerson": "Pilih {name} untuk dikunci",
       "callFor": "Keputusan anda untuk {name}",
@@ -30398,8 +30398,8 @@
       "lockDepartment": "Kunci individu terbuka dalam jabatan ({count})",
       "saveError": "Keputusan tidak dapat disimpan. Cuba lagi.",
       "movedFrom": "Dipindahkan daripada {band}",
-      "differsBg": "Berbeza daripada [[role.businessGroupCeo]]",
-      "businessGroup": "[[businessGroup.one]]",
+      "differsBg": "Berbeza daripada CEO [[groupRoot.oneLower]]",
+      "businessGroup": "[[groupRoot.one]]",
       "department": "Jabatan",
       "changeTitle": "Change the call for {name}",
       "saveCall": "Save call"
@@ -30424,19 +30424,19 @@
     },
     "finalBands": {
       "title": "Final bands",
-      "help": "Compare the [[businessGroup.short]] and Group calls, then confirm the final performance band. A different band needs a reason. Every decision is recorded in the rating history.",
-      "weights": "[[businessGroup.short]] {bg}% · Group {group}%",
+      "help": "Compare the [[groupRoot.oneLower]] and Group calls, then confirm the final performance band. A different band needs a reason. Every decision is recorded in the rating history.",
+      "weights": "[[groupRoot.short]] {bg}% · Group {group}%",
       "counts": "{total} scorecards · {decided} decided · {locked} Group calls locked",
       "acceptClear": "Accept clear suggestions ({count})",
       "acceptConfirm": "Accept the {count} clear suggestions? Each band will be recorded as your final decision.",
       "download": "Download CSV",
       "groupView": "Open Group calibration",
       "configure": "How the two calls combine",
-      "bgWeight": "[[businessGroup.short]] share of a blend (%)",
-      "weightHelp": "For “Both count”, enter the [[businessGroup.short]] share from 1 to 99. Group receives the rest. An exact halfway result requires your choice.",
+      "bgWeight": "[[groupRoot.short]] share of a blend (%)",
+      "weightHelp": "For “Both count”, enter the [[groupRoot.oneLower]] share from 1 to 99. Group receives the rest. An exact halfway result requires your choice.",
       "empty": "There are no participating scorecards in this Group scope.",
       "person": "Person",
-      "bg": "[[businessGroup.short]] call",
+      "bg": "[[groupRoot.short]] call",
       "group": "Group call",
       "suggested": "Suggested",
       "final": "Final",
@@ -30460,8 +30460,8 @@
         "group": "Waiting for the Group call to be locked."
       },
       "why": {
-        "bg_only": "Only the [[businessGroup.short]] call is available.",
-        "group_only": "The Group call, with no [[businessGroup.short]] call.",
+        "bg_only": "Only the [[groupRoot.oneLower]] call is available.",
+        "group_only": "The Group call, with no [[groupRoot.oneLower]] call.",
         "group": "The Group call.",
         "agree": "Both calls agree.",
         "halfway": "Exactly halfway. Choose a band and give a reason.",
@@ -30528,7 +30528,7 @@
         "positive": "Keluk positif"
       },
       "figure": "Pencapaian PBT/PAT {value}",
-      "groupFigure": "Pencapaian PBT/PAT [[businessGroup.short]] {value}",
+      "groupFigure": "Pencapaian PBT/PAT [[groupRoot.short]] {value}",
       "unentered": "PBT/PAT belum diisi · keluk normal",
       "help": "Bar menunjukkan taburan sebenar. Penanda menunjukkan bahagian jangkaan. Paparan ini untuk bacaan sahaja.",
       "band": "Jalur",
@@ -30540,7 +30540,7 @@
       "gapHelp": "Jurang ialah bilangan jangkaan tolak bilangan sebenar.",
       "empty": "Tiada penempatan pada paksi ini.",
       "configuration": "Pencapaian PBT/PAT dan keluk rujukan",
-      "configurationHelp": "Catat peratus pencapaian setiap [[legalEntity.oneLower]] sekali bagi kitaran ini. Jika kosong, angka [[businessGroup.oneLower]]nya digunakan; jika kedua-duanya kosong, keluk normal dipaparkan. Peratus ini memilih keluk rujukan penentukuran. PAT dalam nilai wang dan kumpulan bonus ditetapkan dalam Ganjaran.",
+      "configurationHelp": "Catat peratus pencapaian setiap [[legalEntity.oneLower]] sekali bagi kitaran ini. Jika kosong, angka [[groupRoot.oneLower]]nya digunakan; jika kedua-duanya kosong, keluk normal dipaparkan. Peratus ini memilih keluk rujukan penentukuran. PAT dalam nilai wang dan kumpulan bonus ditetapkan dalam Ganjaran.",
       "inputFor": "Pencapaian PBT/PAT (%) untuk {name}"
     },
     "talentTrail": {
@@ -30716,7 +30716,7 @@
       "demonstrated": "Ditunjukkan",
       "read": "Baca {section}",
       "remark": "Ulasan keseluruhan anda · pilihan",
-      "remarkHelp": "Disimpan semasa menaip. Terlihat kepada penyemak Talent Box [[businessGroup.short]] ini. Maksimum 220 perkataan.",
+      "remarkHelp": "Disimpan semasa menaip. Terlihat kepada penyemak Talent Box [[groupRoot.short]] ini. Maksimum 220 perkataan.",
       "saving": "Menyimpan…",
       "saved": "Ulasan disimpan.",
       "failed": "Ulasan tidak dapat disimpan. Cuba lagi sebelum keluar.",
@@ -30758,7 +30758,7 @@
       "reportHelp": "Penggunaan 7 hari lalu dan soalan tidak terjawab 90 hari lalu dalam skop anda. Identiti pekerja tidak dipaparkan.",
       "company": "[[legalEntity.one]]",
       "all": "Semua dalam skop",
-      "businessGroup": "[[businessGroup.one]]",
+      "businessGroup": "[[groupRoot.one]]",
       "department": "Jabatan",
       "load": "Papar laporan",
       "answered": "Dijawab",
@@ -30770,7 +30770,7 @@
     },
     "overview": {
       "title": "Gambaran keseluruhan kitaran",
-      "group": "[[businessGroup.one]] / [[legalEntity.oneLower]]",
+      "group": "[[groupRoot.one]] / [[legalEntity.oneLower]]",
       "people": "Orang",
       "all": "Semua kumpulan",
       "needs": "Perlu tindakan anda",
@@ -30815,7 +30815,7 @@
       "module": "Modul",
       "groupBy": "Kumpulkan mengikut",
       "status": "Status",
-      "businessGroup": "[[businessGroup.one]] (pilihan)",
+      "businessGroup": "[[groupRoot.one]] (pilihan)",
       "recent": "Laporan anda dalam 30 hari lalu",
       "conversation": "Perbualan pembantu pentadbir",
       "editable": "Boleh disunting pada halaman",
@@ -30841,7 +30841,7 @@
         "f360": "Maklum balas 360",
         "competency": "Kompetensi",
         "calibration": "Kalibrasi",
-        "business_group": "[[businessGroup.one]]",
+        "business_group": "[[groupRoot.one]]",
         "company": "[[legalEntity.one]]",
         "department": "Jabatan",
         "person": "Individu",
@@ -30859,7 +30859,7 @@
       "closesOn": "Closes {date}",
       "tiers": {
         "group": "Group",
-        "bg": "[[businessGroup.one]] ([[businessGroup.short]])",
+        "bg": "[[groupRoot.one]]",
         "bu": "[[legalEntity.one]]",
         "hod": "Department (HOD)",
         "final": "Final"
@@ -30939,7 +30939,7 @@
       "pickUnitToLock": "Choose a [[legalEntity.oneLower]] above to lock it.",
       "categoryHelp": "Everyone here whose performance and potential place them in {category}.",
       "categoryEmpty": "No one here is in {category} right now.",
-      "breadcrumb": "Talent Box ▸ {tier, select, bu {[[legalEntity.one]]} bg {[[businessGroup.one]]} other {Calibration group}}",
+      "breadcrumb": "Talent Box ▸ {tier, select, bu {[[legalEntity.one]]} bg {[[groupRoot.one]]} other {Calibration group}}",
       "rowHigh": "3 – High",
       "rowMid": "2 – Medium",
       "rowLow": "1 – Low",
@@ -30988,14 +30988,14 @@
     "leaders": {
       "back": "Back to performance",
       "title": "Leaders",
-      "description": "Who heads each department, [[legalEntity.oneLower]], [[businessGroup.oneLower]] and calibration group. Calibration scopes are built from these seats.",
-      "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[role.businessGroupCeo]]s and group chiefs.",
+      "description": "Who heads each department, [[legalEntity.oneLower]], [[groupRoot.oneLower]] and calibration group. Calibration scopes are built from these seats.",
+      "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[groupRoot.one]] CEOs and group chiefs.",
       "readOnly": "You can view the leaders here. Changes are made by an HR administrator with authority over the seat.",
       "tabs": {
         "label": "Leader type",
         "hod": "HODs",
         "bu": "[[role.legalEntityCeo]]s",
-        "bg": "[[role.businessGroupCeo]]s"
+        "bg": "[[groupRoot.one]] CEOs"
       },
       "companyFilter": "Company",
       "allCompanies": "All companies",
@@ -31036,7 +31036,7 @@
         "old_hod_review_submitted": "The current HOD has already submitted their department calibration for these people.",
         "new_hod_review_submitted": "The new HOD has already submitted their department calibration.",
         "bu_review_locked": "These people are locked in a [[legalEntity.oneLower]] calibration.",
-        "bg_review_locked": "These people are locked in a [[businessGroup.oneLower]] calibration."
+        "bg_review_locked": "These people are locked in a [[groupRoot.oneLower]] calibration."
       },
       "overrideReason": "Reason for going ahead anyway",
       "overrideHelp": "Only a group-wide HR administrator can go ahead past a block. The reason is recorded with the change.",
@@ -31052,11 +31052,11 @@
       "readIt": "I have read this",
       "apply": "Apply",
       "applied": "{count, plural, one {# person updated.} other {# people updated.}}",
-      "noUnits": "No [[legalEntity.otherLower]] to show for this [[businessGroup.oneLower]].",
+      "noUnits": "No [[legalEntity.otherLower]] to show for this [[groupRoot.oneLower]].",
       "buCeo": "[[role.legalEntityCeo]]",
-      "bgCeo": "[[role.businessGroupCeo]]",
-      "colGroupNode": "[[businessGroup.one]]",
-      "noGroupNodes": "No [[businessGroup.otherLower]] found. A [[businessGroup.oneLower]] is a [[legalEntity.oneLower]] with [[legalEntity.otherLower]] under it.",
+      "bgCeo": "[[groupRoot.one]] CEO",
+      "colGroupNode": "[[groupRoot.one]]",
+      "noGroupNodes": "No [[groupRoot.otherLower]] found. A [[groupRoot.oneLower]] is a [[legalEntity.oneLower]] with [[legalEntity.otherLower]] under it.",
       "vacant": "Vacant",
       "now": "Now",
       "changeTo": "Change to",
@@ -31088,7 +31088,7 @@
       "generate": {
         "button": "Generate calibration scopes from leaders",
         "working": "Generating…",
-        "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[role.businessGroupCeo]] and group chief. Running it again only adds people who are new to a scope.",
+        "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
       }
@@ -31106,10 +31106,10 @@
       "stillOpen": "{count} masih dalam kalibrasi",
       "stillOpenMid": "{count} menunggu semakan HOD",
       "step1Help": "Pengurus barisan, HOD dan CEO [[legalEntity.oneLower]] melihat jalur akhir, setiap perubahan antara langkah dan sebabnya. Belum ada apa-apa yang sampai kepada orang itu.",
-      "step2Help": "Orang itu melihat jalur akhir dan status bakat, tidak pernah perubahan antara langkah. Hanya selepas langkah 1. CEO [[businessGroup.oneLower]] dan ketua kumpulan melihat keputusan sebaik sahaja mereka memutuskannya.",
+      "step2Help": "Orang itu melihat jalur akhir dan status bakat, tidak pernah perubahan antara langkah. Hanya selepas langkah 1. CEO [[groupRoot.oneLower]] dan ketua kumpulan melihat keputusan sebaik sahaja mereka memutuskannya.",
       "step2HelpMid": "Orang itu melihat keputusan akhir, tidak pernah perubahan antara langkah. Hanya selepas langkah 1. Pertengahan Tahun berakhir pada semakan HOD.",
       "filters": "Penapis",
-      "businessGroup": "[[businessGroup.one]]",
+      "businessGroup": "[[groupRoot.one]]",
       "company": "[[legalEntity.one]]",
       "department": "Jabatan",
       "all": "Semua",
@@ -31144,7 +31144,7 @@
         "manager": "Pengurus barisan",
         "hod": "HOD",
         "bu": "CEO [[legalEntity.short]]",
-        "bg": "CEO [[businessGroup.short]]",
+        "bg": "CEO [[groupRoot.short]]",
         "group": "Kumpulan",
         "interim": "Dalam kalibrasi"
       },
@@ -31196,7 +31196,7 @@
         "notFinal": "Belum muktamad: masih dalam kalibrasi, jadi jalur mungkin masih berubah",
         "notFinalMid": "Belum muktamad: menunggu semakan HOD, jadi jalur mungkin masih berubah",
         "alreadyWithLeaders": "{count, plural, other {# orang sudah mempunyai keputusan ini bersama pemimpin mereka dan dikecualikan.}}",
-        "bgSees": "CEO [[businessGroup.oneLower]] sudah melihat keputusan ini kerana mereka yang memutuskannya.",
+        "bgSees": "CEO [[groupRoot.oneLower]] sudah melihat keputusan ini kerana mereka yang memutuskannya.",
         "step2Kicker": "Langkah 2 · Kepada pekerja",
         "step2Title": "{count, plural, other {Keluarkan keputusan kepada # orang?}}",
         "step2Body": "Mereka akan melihat {what} akhir mereka untuk {cycle}. Mereka tidak pernah melihat perubahan antara langkah.",
@@ -31213,7 +31213,7 @@
         "revokeKickerBoth": "Tarik balik · daripada pemimpin dan pekerja",
         "revokeTitle": "{count, plural, other {Tarik balik {what} untuk # orang?}}",
         "revokeEmployeesBody": "Ia hilang daripada paparan mereka serta-merta. Pemimpin mereka kekal melihatnya.",
-        "revokeBothBody": "Ia hilang serta-merta bagi mereka dan bagi pengurus barisan, HOD dan CEO [[legalEntity.oneLower]] mereka. CEO [[businessGroup.oneLower]] masih melihatnya.",
+        "revokeBothBody": "Ia hilang serta-merta bagi mereka dan bagi pengurus barisan, HOD dan CEO [[legalEntity.oneLower]] mereka. CEO [[groupRoot.oneLower]] masih melihatnya.",
         "revokeConfirm": "Tarik balik",
         "noticesLeaders": "Setiap pemimpin menerima satu notis tentang bilangan orang mereka yang sedia. Tiada jalur di dalamnya.",
         "noticesPeople": "Setiap orang menerima satu notis yang menamakan apa yang sedia. Tiada jalur di dalamnya.",
@@ -31267,7 +31267,7 @@
         "dept": "Jabatan",
         "bu": "[[legalEntity.one]]",
         "group": "Kumpulan kalibrasi",
-        "bg": "[[businessGroup.one]]"
+        "bg": "[[groupRoot.one]]"
       },
       "tab": "{label} · {count}",
       "subAtOnce": "Anda yang memutuskan keputusan ini, jadi anda melihatnya sekarang. Buka seseorang untuk melihat bagaimana kedua-dua jalur berubah.",
@@ -31312,7 +31312,7 @@
         "lm": "Pengurus barisan",
         "hod": "HOD",
         "bu": "CEO [[legalEntity.short]]",
-        "bg": "CEO [[businessGroup.short]]",
+        "bg": "CEO [[groupRoot.short]]",
         "group": "Ketua kumpulan",
         "final": "HR"
       },
@@ -31391,7 +31391,7 @@
       "leadersLink": "Leaders",
       "seatTypes": {
         "bu_ceo": "[[role.legalEntityCeo]]",
-        "bg_ceo": "[[role.businessGroupCeo]]",
+        "bg_ceo": "[[groupRoot.one]] CEO",
         "group_chief": "Group chief",
         "hod": "Head of department",
         "hodSession": "Department calibration"

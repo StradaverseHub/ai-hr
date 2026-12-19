@@ -151,7 +151,7 @@ describe('the standalone Talent Box page',()=>{
   ports.calibration.mockResolvedValue(view('bg',{units:[unit('x','Unit X'),unit('y','Unit Y')],rows:[person('a','Ana Lim','x'),person('b','Ben Ong','y','BE','Low')]}));
   await open();
   const region=board();
-  expect(within(region).getByText('Talent Box ▸ Business Group')).toBeTruthy();
+  expect(within(region).getByText('Talent Box ▸ Group')).toBeTruthy();
   expect(within(region).getByRole('group',{name:en.onehr.talentBoard.businessUnit})).toBeTruthy();
   expect(screen.getByRole('button',{name:'All 2'}).getAttribute('aria-pressed')).toBe('true');
   const bar=()=>region.querySelector('footer')!;

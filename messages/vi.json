@@ -29614,7 +29614,7 @@
     "bBands": "Achievement mechanism B · minimum percentage per band",
     "bBandsHelp": "Configure every band for companies using mechanism B. Leaving a company empty disables B scoring for that company.",
     "windows": "Submission and review windows",
-    "windowHelp": "All times are in Malaysia time (UTC+08:00). An empty boundary is unrestricted; a closing boundary is exclusive. Windows govern the corresponding assessment steps. Group and final calibration have no [[businessGroup.short]] cutoff.",
+    "windowHelp": "All times are in Malaysia time (UTC+08:00). An empty boundary is unrestricted; a closing boundary is exclusive. Windows govern the corresponding assessment steps. Group and final calibration have no [[groupRoot.oneLower]] cutoff.",
     "reopenCalibration": "Reopen calibration",
     "reopenCalibrationHelp": "Reopen later tiers first. Reopening requires an audit reason and clears nominations for human confirmation again. Finalized assessments cannot reopen.",
     "activeWindowHelp": "Change deadlines for this active cycle. Scoring rules, submitted inputs and finalized results stay protected. Changes require a reason and are audited.",
@@ -29644,7 +29644,7 @@
     "feedbackSubmitted": "Your feedback has been submitted.",
     "overallRemark": "Overall feedback remark",
     "submitFeedback": "Submit feedback",
-    "calibrationHelp": "Only locked tiers affect final results. Changes from the preceding assessment require reasons. A reviewer cannot calibrate their own assessment. Talent decisions require explicit [[businessGroup.short]], Group or final confirmation.",
+    "calibrationHelp": "Only locked tiers affect final results. Changes from the preceding assessment require reasons. A reviewer cannot calibrate their own assessment. Talent decisions require explicit [[groupRoot.oneLower]], Group or final confirmation.",
     "referenceCurve": "Performance reference distribution",
     "effectiveAssessment": "Effective locked assessment",
     "performanceReason": "Reason for performance band change",
@@ -29690,7 +29690,7 @@
       "stay": "Remain in current role",
       "role_in_unit": "Another role in my unit",
       "company_in_group": "Another company in the group",
-      "other_group": "Another [[businessGroup.oneLower]]",
+      "other_group": "Another [[groupRoot.oneLower]]",
       "relocate": "Relocation"
     },
     "progress": {
@@ -29730,13 +29730,13 @@
     "tiers": {
       "hod": "Head of department",
       "bu": "[[role.legalEntityCeo]]",
-      "bg": "[[role.businessGroupCeo]]",
+      "bg": "[[groupRoot.one]] CEO",
       "group": "Group review",
       "final": "Final override"
     },
     "groupModes": {
-      "after": "After [[businessGroup.short]] calibration",
-      "replace": "Replace [[businessGroup.short]] calibration",
+      "after": "After [[groupRoot.short]] calibration",
+      "replace": "Replace [[groupRoot.short]] calibration",
       "blend": "Advisory blend · final reviewer decides"
     },
     "windowNames": {
@@ -29753,7 +29753,7 @@
       "pot_hod": "HOD potential calibration",
       "pm_buceo": "[[legalEntity.short]] performance calibration",
       "pot_buceo": "[[legalEntity.short]] potential calibration",
-      "tb_bgceo": "[[businessGroup.short]] talent calibration"
+      "tb_bgceo": "[[groupRoot.short]] talent calibration"
     },
     "moderator": "KPI moderator",
     "assessmentAxis": "Assessment to update or lock",
@@ -29820,7 +29820,7 @@
         "team": "Team",
         "dept": "Dept",
         "bu": "[[legalEntity.short]]",
-        "bg": "[[businessGroup.short]]",
+        "bg": "[[groupRoot.short]]",
         "group": "Group"
       },
       "states": {
@@ -30004,7 +30004,7 @@
     "records": {
       "title": "Hồ sơ xếp hạng",
       "back": "Trở về chu kỳ",
-      "businessGroup": "Tập đoàn",
+      "businessGroup": "[[groupRoot.one]]",
       "company": "[[legalEntity.one]]",
       "department": "Phòng ban",
       "all": "Tất cả",
@@ -30239,7 +30239,7 @@
       "module": "Phần đánh giá",
       "search": "Tìm nhân viên",
       "state": "Trạng thái",
-      "businessGroup": "[[businessGroup.one]]",
+      "businessGroup": "[[groupRoot.one]]",
       "company": "[[legalEntity.one]]",
       "department": "Phòng ban",
       "assigned": "Hoàn thành / được giao",
@@ -30387,9 +30387,9 @@
     "groupCalibration": {
       "title": "Hiệu chỉnh cấp tập đoàn",
       "all": "Tất cả",
-      "noGroup": "Không có [[businessGroup.oneLower]]",
+      "noGroup": "Không có [[groupRoot.oneLower]]",
       "noDepartment": "Không có phòng ban",
-      "help": "Quyết định của bạn và từng [[role.businessGroupCeo]]: {mode}. Chọn mức, chọn nhân sự và khóa quyết định. HR xác định mức cuối cùng cho quyết định đã khóa.",
+      "help": "Quyết định của bạn và từng CEO [[groupRoot.oneLower]]: {mode}. Chọn mức, chọn nhân sự và khóa quyết định. HR xác định mức cuối cùng cho quyết định đã khóa.",
       "yourCall": "Quyết định của bạn",
       "selectPerson": "Chọn {name} để khóa",
       "callFor": "Quyết định của bạn cho {name}",
@@ -30398,7 +30398,7 @@
       "lockDepartment": "Khóa nhân sự còn mở trong phòng ban ({count})",
       "saveError": "Không thể lưu quyết định. Vui lòng thử lại.",
       "movedFrom": "Chuyển từ {band}",
-      "differsBg": "Khác với [[role.businessGroupCeo]]",
+      "differsBg": "Khác với CEO [[groupRoot.oneLower]]",
       "businessGroup": "Khối kinh doanh",
       "department": "Phòng ban",
       "changeTitle": "Change the call for {name}",
@@ -30424,19 +30424,19 @@
     },
     "finalBands": {
       "title": "Final bands",
-      "help": "Compare the [[businessGroup.short]] and Group calls, then confirm the final performance band. A different band needs a reason. Every decision is recorded in the rating history.",
-      "weights": "[[businessGroup.short]] {bg}% · Group {group}%",
+      "help": "Compare the [[groupRoot.oneLower]] and Group calls, then confirm the final performance band. A different band needs a reason. Every decision is recorded in the rating history.",
+      "weights": "[[groupRoot.short]] {bg}% · Group {group}%",
       "counts": "{total} scorecards · {decided} decided · {locked} Group calls locked",
       "acceptClear": "Accept clear suggestions ({count})",
       "acceptConfirm": "Accept the {count} clear suggestions? Each band will be recorded as your final decision.",
       "download": "Download CSV",
       "groupView": "Open Group calibration",
       "configure": "How the two calls combine",
-      "bgWeight": "[[businessGroup.short]] share of a blend (%)",
-      "weightHelp": "For “Both count”, enter the [[businessGroup.short]] share from 1 to 99. Group receives the rest. An exact halfway result requires your choice.",
+      "bgWeight": "[[groupRoot.short]] share of a blend (%)",
+      "weightHelp": "For “Both count”, enter the [[groupRoot.oneLower]] share from 1 to 99. Group receives the rest. An exact halfway result requires your choice.",
       "empty": "There are no participating scorecards in this Group scope.",
       "person": "Person",
-      "bg": "[[businessGroup.short]] call",
+      "bg": "[[groupRoot.short]] call",
       "group": "Group call",
       "suggested": "Suggested",
       "final": "Final",
@@ -30460,8 +30460,8 @@
         "group": "Waiting for the Group call to be locked."
       },
       "why": {
-        "bg_only": "Only the [[businessGroup.short]] call is available.",
-        "group_only": "The Group call, with no [[businessGroup.short]] call.",
+        "bg_only": "Only the [[groupRoot.oneLower]] call is available.",
+        "group_only": "The Group call, with no [[groupRoot.oneLower]] call.",
         "group": "The Group call.",
         "agree": "Both calls agree.",
         "halfway": "Exactly halfway. Choose a band and give a reason.",
@@ -30528,7 +30528,7 @@
         "positive": "Đường cong dương"
       },
       "figure": "Mức đạt PBT/PAT {value}",
-      "groupFigure": "Mức đạt PBT/PAT của [[businessGroup.short]] {value}",
+      "groupFigure": "Mức đạt PBT/PAT của [[groupRoot.short]] {value}",
       "unentered": "Chưa nhập PBT/PAT · đường cong chuẩn",
       "help": "Thanh thể hiện phân bố thực tế. Vạch đánh dấu thể hiện tỷ lệ kỳ vọng. Chế độ này chỉ để xem.",
       "band": "Mức",
@@ -30540,7 +30540,7 @@
       "gapHelp": "Chênh lệch là số người kỳ vọng trừ số người thực tế.",
       "empty": "Chưa có người được xếp trên trục này.",
       "configuration": "Mức đạt PBT/PAT và đường cong tham chiếu",
-      "configurationHelp": "Nhập một tỷ lệ đạt cho mỗi [[legalEntity.oneLower]] trong chu kỳ này. Nếu bỏ trống, dùng tỷ lệ của [[businessGroup.oneLower]]; nếu cả hai chưa nhập, hiển thị đường cong chuẩn. Tỷ lệ này chọn đường cong tham chiếu hiệu chỉnh. PAT bằng tiền và quỹ thưởng được cấu hình trong phần Thưởng.",
+      "configurationHelp": "Nhập một tỷ lệ đạt cho mỗi [[legalEntity.oneLower]] trong chu kỳ này. Nếu bỏ trống, dùng tỷ lệ của [[groupRoot.oneLower]]; nếu cả hai chưa nhập, hiển thị đường cong chuẩn. Tỷ lệ này chọn đường cong tham chiếu hiệu chỉnh. PAT bằng tiền và quỹ thưởng được cấu hình trong phần Thưởng.",
       "inputFor": "Mức đạt PBT/PAT (%) của {name}"
     },
     "talentTrail": {
@@ -30716,7 +30716,7 @@
       "demonstrated": "Đã thể hiện",
       "read": "Đọc {section}",
       "remark": "Nhận xét tổng thể của bạn · tùy chọn",
-      "remarkHelp": "Tự lưu khi nhập. Người đánh giá Talent Box [[businessGroup.short]] này có thể xem. Tối đa 220 từ.",
+      "remarkHelp": "Tự lưu khi nhập. Người đánh giá Talent Box [[groupRoot.short]] này có thể xem. Tối đa 220 từ.",
       "saving": "Đang lưu…",
       "saved": "Đã lưu nhận xét.",
       "failed": "Không thể lưu nhận xét. Hãy thử lại trước khi rời trang.",
@@ -30758,7 +30758,7 @@
       "reportHelp": "Mức sử dụng 7 ngày qua và câu hỏi chưa được trả lời trong 90 ngày qua, trong phạm vi của bạn. Không hiển thị danh tính nhân viên.",
       "company": "[[legalEntity.one]]",
       "all": "Tất cả trong phạm vi",
-      "businessGroup": "Tập đoàn",
+      "businessGroup": "[[groupRoot.one]]",
       "department": "Phòng ban",
       "load": "Xem báo cáo",
       "answered": "Đã trả lời",
@@ -30770,7 +30770,7 @@
     },
     "overview": {
       "title": "Tổng quan chu kỳ",
-      "group": "[[businessGroup.one]] / [[legalEntity.oneLower]]",
+      "group": "[[groupRoot.one]] / [[legalEntity.oneLower]]",
       "people": "Nhân sự",
       "all": "Tất cả nhóm",
       "needs": "Cần bạn xử lý",
@@ -30815,7 +30815,7 @@
       "module": "Phân hệ",
       "groupBy": "Nhóm theo",
       "status": "Trạng thái",
-      "businessGroup": "[[businessGroup.one]] (không bắt buộc)",
+      "businessGroup": "[[groupRoot.one]] (không bắt buộc)",
       "recent": "Báo cáo của bạn trong 30 ngày qua",
       "conversation": "Hội thoại trợ lý quản trị",
       "editable": "Có thể chỉnh sửa trên trang",
@@ -30841,7 +30841,7 @@
         "f360": "Phản hồi 360",
         "competency": "Năng lực",
         "calibration": "Hiệu chỉnh",
-        "business_group": "[[businessGroup.one]]",
+        "business_group": "[[groupRoot.one]]",
         "company": "[[legalEntity.one]]",
         "department": "Phòng ban",
         "person": "Cá nhân",
@@ -30859,7 +30859,7 @@
       "closesOn": "Closes {date}",
       "tiers": {
         "group": "Group",
-        "bg": "[[businessGroup.one]] ([[businessGroup.short]])",
+        "bg": "[[groupRoot.one]]",
         "bu": "[[legalEntity.one]]",
         "hod": "Department (HOD)",
         "final": "Final"
@@ -30939,7 +30939,7 @@
       "pickUnitToLock": "Choose a [[legalEntity.oneLower]] above to lock it.",
       "categoryHelp": "Everyone here whose performance and potential place them in {category}.",
       "categoryEmpty": "No one here is in {category} right now.",
-      "breadcrumb": "Talent Box ▸ {tier, select, bu {[[legalEntity.one]]} bg {[[businessGroup.one]]} other {Calibration group}}",
+      "breadcrumb": "Talent Box ▸ {tier, select, bu {[[legalEntity.one]]} bg {[[groupRoot.one]]} other {Calibration group}}",
       "rowHigh": "3 – High",
       "rowMid": "2 – Medium",
       "rowLow": "1 – Low",
@@ -30988,14 +30988,14 @@
     "leaders": {
       "back": "Back to performance",
       "title": "Leaders",
-      "description": "Who heads each department, [[legalEntity.oneLower]], [[businessGroup.oneLower]] and calibration group. Calibration scopes are built from these seats.",
-      "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[role.businessGroupCeo]]s and group chiefs.",
+      "description": "Who heads each department, [[legalEntity.oneLower]], [[groupRoot.oneLower]] and calibration group. Calibration scopes are built from these seats.",
+      "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[groupRoot.one]] CEOs and group chiefs.",
       "readOnly": "You can view the leaders here. Changes are made by an HR administrator with authority over the seat.",
       "tabs": {
         "label": "Leader type",
         "hod": "HODs",
         "bu": "[[role.legalEntityCeo]]s",
-        "bg": "[[role.businessGroupCeo]]s"
+        "bg": "[[groupRoot.one]] CEOs"
       },
       "companyFilter": "Company",
       "allCompanies": "All companies",
@@ -31036,7 +31036,7 @@
         "old_hod_review_submitted": "The current HOD has already submitted their department calibration for these people.",
         "new_hod_review_submitted": "The new HOD has already submitted their department calibration.",
         "bu_review_locked": "These people are locked in a [[legalEntity.oneLower]] calibration.",
-        "bg_review_locked": "These people are locked in a [[businessGroup.oneLower]] calibration."
+        "bg_review_locked": "These people are locked in a [[groupRoot.oneLower]] calibration."
       },
       "overrideReason": "Reason for going ahead anyway",
       "overrideHelp": "Only a group-wide HR administrator can go ahead past a block. The reason is recorded with the change.",
@@ -31052,11 +31052,11 @@
       "readIt": "I have read this",
       "apply": "Apply",
       "applied": "{count, plural, one {# person updated.} other {# people updated.}}",
-      "noUnits": "No [[legalEntity.otherLower]] to show for this [[businessGroup.oneLower]].",
+      "noUnits": "No [[legalEntity.otherLower]] to show for this [[groupRoot.oneLower]].",
       "buCeo": "[[role.legalEntityCeo]]",
-      "bgCeo": "[[role.businessGroupCeo]]",
-      "colGroupNode": "[[businessGroup.one]]",
-      "noGroupNodes": "No [[businessGroup.otherLower]] found. A [[businessGroup.oneLower]] is a [[legalEntity.oneLower]] with [[legalEntity.otherLower]] under it.",
+      "bgCeo": "[[groupRoot.one]] CEO",
+      "colGroupNode": "[[groupRoot.one]]",
+      "noGroupNodes": "No [[groupRoot.otherLower]] found. A [[groupRoot.oneLower]] is a [[legalEntity.oneLower]] with [[legalEntity.otherLower]] under it.",
       "vacant": "Vacant",
       "now": "Now",
       "changeTo": "Change to",
@@ -31088,7 +31088,7 @@
       "generate": {
         "button": "Generate calibration scopes from leaders",
         "working": "Generating…",
-        "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[role.businessGroupCeo]] and group chief. Running it again only adds people who are new to a scope.",
+        "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
       }
@@ -31106,10 +31106,10 @@
       "stillOpen": "{count} vẫn đang hiệu chỉnh",
       "stillOpenMid": "{count} đang chờ HOD xem xét",
       "step1Help": "Quản lý trực tiếp, HOD và CEO [[legalEntity.oneLower]] thấy mức cuối cùng, mọi thay đổi giữa các bước và lý do. Người đó chưa nhận được gì.",
-      "step2Help": "Người đó thấy mức cuối cùng và trạng thái nhân tài, không bao giờ thấy các thay đổi giữa các bước. Chỉ sau bước 1. [[role.businessGroupCeo]] và trưởng nhóm thấy kết quả ngay khi họ quyết định.",
+      "step2Help": "Người đó thấy mức cuối cùng và trạng thái nhân tài, không bao giờ thấy các thay đổi giữa các bước. Chỉ sau bước 1. CEO [[groupRoot.oneLower]] và trưởng nhóm thấy kết quả ngay khi họ quyết định.",
       "step2HelpMid": "Người đó thấy kết quả cuối cùng, không bao giờ thấy các thay đổi giữa các bước. Chỉ sau bước 1. Giữa năm kết thúc ở bước HOD xem xét.",
       "filters": "Bộ lọc",
-      "businessGroup": "Tập đoàn kinh doanh",
+      "businessGroup": "[[groupRoot.one]]",
       "company": "[[legalEntity.one]]",
       "department": "Phòng ban",
       "all": "Tất cả",
@@ -31144,7 +31144,7 @@
         "manager": "Quản lý trực tiếp",
         "hod": "HOD",
         "bu": "CEO [[legalEntity.short]]",
-        "bg": "CEO [[businessGroup.short]]",
+        "bg": "CEO [[groupRoot.short]]",
         "group": "Nhóm",
         "interim": "Đang hiệu chỉnh"
       },
@@ -31196,7 +31196,7 @@
         "notFinal": "Chưa chốt: vẫn đang hiệu chỉnh, nên mức có thể còn thay đổi",
         "notFinalMid": "Chưa chốt: đang chờ HOD xem xét, nên mức có thể còn thay đổi",
         "alreadyWithLeaders": "{count, plural, other {# người đã có các kết quả này ở lãnh đạo và được bỏ qua.}}",
-        "bgSees": "[[role.businessGroupCeo]] đã thấy các kết quả này vì chính họ quyết định.",
+        "bgSees": "CEO [[groupRoot.one]] đã thấy các kết quả này vì chính họ quyết định.",
         "step2Kicker": "Bước 2 · Cho nhân viên",
         "step2Title": "{count, plural, other {Công bố kết quả cho # người?}}",
         "step2Body": "Họ sẽ thấy {what} cuối cùng của mình cho {cycle}. Họ không bao giờ thấy các thay đổi giữa các bước.",
@@ -31213,7 +31213,7 @@
         "revokeKickerBoth": "Thu hồi · từ lãnh đạo và nhân viên",
         "revokeTitle": "{count, plural, other {Thu hồi {what} của # người?}}",
         "revokeEmployeesBody": "Kết quả biến mất khỏi màn hình của họ ngay lập tức. Lãnh đạo của họ vẫn giữ quyền xem.",
-        "revokeBothBody": "Kết quả biến mất ngay lập tức với họ và với quản lý trực tiếp, HOD và [[role.legalEntityCeo]] của họ. [[role.businessGroupCeo]] vẫn thấy.",
+        "revokeBothBody": "Kết quả biến mất ngay lập tức với họ và với quản lý trực tiếp, HOD và [[role.legalEntityCeo]] của họ. CEO [[groupRoot.oneLower]] vẫn thấy.",
         "revokeConfirm": "Thu hồi",
         "noticesLeaders": "Mỗi lãnh đạo nhận một thông báo cho biết bao nhiêu người của họ đã sẵn sàng. Thông báo không có mức nào.",
         "noticesPeople": "Mỗi người nhận một thông báo nêu những gì đã sẵn sàng. Thông báo không có mức nào.",
@@ -31267,7 +31267,7 @@
         "dept": "Phòng ban",
         "bu": "[[legalEntity.one]]",
         "group": "Nhóm hiệu chỉnh",
-        "bg": "Tập đoàn kinh doanh"
+        "bg": "[[groupRoot.one]]"
       },
       "tab": "{label} · {count}",
       "subAtOnce": "Bạn đã quyết định các kết quả này nên bạn thấy chúng ngay. Mở một người để xem cả hai mức đã thay đổi thế nào.",
@@ -31312,7 +31312,7 @@
         "lm": "Quản lý trực tiếp",
         "hod": "HOD",
         "bu": "CEO [[legalEntity.short]]",
-        "bg": "CEO [[businessGroup.short]]",
+        "bg": "CEO [[groupRoot.short]]",
         "group": "Trưởng nhóm",
         "final": "HR"
       },
@@ -31391,7 +31391,7 @@
       "leadersLink": "Leaders",
       "seatTypes": {
         "bu_ceo": "[[role.legalEntityCeo]]",
-        "bg_ceo": "[[role.businessGroupCeo]]",
+        "bg_ceo": "[[groupRoot.one]] CEO",
         "group_chief": "Group chief",
         "hod": "Head of department",
         "hodSession": "Department calibration"
