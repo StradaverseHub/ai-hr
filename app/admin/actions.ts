@@ -1378,7 +1378,13 @@ export async function saveHolidayAction(
 }
 
 export async function deleteHolidayAction(formData: FormData) {
-  const s = await getSession();
+  // Holiday security hotfix — requireAdmin() rather than the bare session, on every holiday and holiday-group
+  // action. Row security on holiday / holiday_group / holiday_group_holiday checks is_admin() only on rows WRITTEN,
+  // never on rows DELETED, so an ordinary member who POSTed one of these actions directly could remove holidays,
+  // groups or a group's ticks. The core writers now refuse a non-administrator too (assertHolidayAdmin in
+  // core/admin.ts); this is the outer gate, outside the try so a refusal is a redirect, not a message.
+  // test/holiday-admin-only-hotfix.test.ts pins both.
+  const s = await requireAdmin();
   const path = holidaysPath(formData);
   try {
     await deleteHoliday(s, { id: String(formData.get('id')) });
@@ -1393,7 +1399,7 @@ export async function deleteHolidayAction(formData: FormData) {
 // AND gain the master fields (code/description/active) plus the reporter's tick-list (holidayIds → the
 // holiday_group_holiday junction). The resolver UNIONs the ticked holidays with the automatic result.
 export async function createHolidayGroupAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try {
     await createHolidayGroup(s, {
       name: String(formData.get('name') ?? ''),
@@ -1414,7 +1420,7 @@ export async function createHolidayGroupAction(formData: FormData) {
 }
 
 export async function updateHolidayGroupAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   const id = String(formData.get('id'));
   try {
     await updateHolidayGroup(s, {
@@ -1436,7 +1442,7 @@ export async function updateHolidayGroupAction(formData: FormData) {
 }
 
 export async function deleteHolidayGroupAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try {
     await deleteHolidayGroup(s, { id: String(formData.get('id')) });
   } catch (e) {

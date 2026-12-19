@@ -9,6 +9,7 @@ import { tenantMutation } from '../db/tenant-mutation';
  */
 import { and, desc, eq, getTableColumns, getTableName, inArray, isNotNull, isNull, or, sql, type AnyColumn } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { isAdmin } from '../lib/authz-model';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { inTenantTransaction } from './tenant-transaction';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
@@ -1766,6 +1767,15 @@ export function listHolidayYears(ctx: SessionContext) {
   });
 }
 
+/** Holiday security hotfix — the holiday and holiday-group writers check the administrator themselves. Row security on
+ *  holiday (0006), holiday_group (0100) and holiday_group_holiday (0194) checks is_admin() only on rows written
+ *  (WITH CHECK), not on rows deleted (USING is tenant only), so a delete must not rely on it. Same message and helper
+ *  as 2f9fa1de, so the two branches agree. */
+const HOLIDAY_ADMIN_MESSAGE = 'Only an HR administrator can change holidays.';
+function assertHolidayAdmin(ctx: SessionContext) {
+  if (!isAdmin(ctx)) throw new Error(HOLIDAY_ADMIN_MESSAGE);
+}
+
 /** The Holidays dialog's create, in its own transaction (createHolidayTx below holds the whole write). */
 export async function createHoliday(ctx: SessionContext, p: CreateHolidayInput) {
   return withTenant(ctx, (tx) => createHolidayTx(tx, ctx, p));
@@ -1800,6 +1810,7 @@ export async function createHolidayTx(
 ) {
   p = { ...p };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  assertHolidayAdmin(ctx);
   const country = isoCode(p.country, 'MY', 'Country');
   const name = cleanName(p.name, 'Holiday name');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.holidayDate)) throw new Error('Holiday date must be YYYY-MM-DD');
@@ -1937,6 +1948,7 @@ export async function updateHoliday(
 ) {
   p = { ...p };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  assertHolidayAdmin(ctx);
   // Validate up front (before any DB work), reusing create's guards so update is no laxer than create.
   if (p.holidayDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(p.holidayDate)) {
     throw new Error('Holiday date must be YYYY-MM-DD');
@@ -2055,6 +2067,9 @@ export async function updateHoliday(
 export async function deleteHoliday(ctx: SessionContext, p: { id: string }) {
   p = { ...p };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  // Holiday security hotfix — RLS does not stop a tenant member's DELETE on holiday (0006: tenant-only USING), so this
+  // check is what keeps a non-administrator from removing holidays.
+  assertHolidayAdmin(ctx);
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
@@ -2221,6 +2236,9 @@ async function setGroupHolidaysTx(
 ): Promise<void> {
   p = { ...p, holidayIds: p.holidayIds.slice() };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  // Holiday security hotfix — removing a tick is a DELETE on holiday_group_holiday, which RLS (0194) lets any tenant
+  // member through. Checked here too so every caller (create, update, the public wrapper) is covered.
+  assertHolidayAdmin(ctx);
   await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
   await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
   const desired = [...new Set(p.holidayIds.map((s) => s.trim()).filter(Boolean))];
@@ -2302,6 +2320,7 @@ export async function addGroupHolidaysTx(
 export async function setGroupHolidays(ctx: SessionContext, p: { groupId: string; holidayIds: string[] }) {
   p = { ...p, holidayIds: p.holidayIds.slice() };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  assertHolidayAdmin(ctx);
   return withTenant(ctx, (tx) => setGroupHolidaysTx(tx, ctx, p));
 }
 
@@ -2322,6 +2341,7 @@ export async function createHolidayGroup(
 ) {
   p = { ...p, states: p.states.slice(), holidayIds: p.holidayIds?.slice() };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  assertHolidayAdmin(ctx);
   const name = cleanName(p.name, 'Group name');
   const archetype = cleanArchetype(p.archetype);
   const parentGroupId = p.parentGroupId?.trim() || null;
@@ -2376,6 +2396,7 @@ export async function updateHolidayGroup(
 ) {
   p = { ...p, states: p.states?.slice(), holidayIds: p.holidayIds?.slice() };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  assertHolidayAdmin(ctx);
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
@@ -2461,6 +2482,8 @@ export async function updateHolidayGroup(
 export async function deleteHolidayGroup(ctx: SessionContext, p: { id: string }) {
   p = { ...p };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  // Holiday security hotfix — RLS does not stop a tenant member's DELETE on holiday_group (0100: tenant-only USING).
+  assertHolidayAdmin(ctx);
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
