@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
-import {afterAll,beforeAll,describe,expect,it} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import postgres from 'postgres';
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
 import {closeAll,migrateTestDb,resetDb,seedBase,setModule,entitledCtx,createAppUser,owner,type Base} from './harness';
@@ -12,7 +13,26 @@ let b:Base,admin:SessionContext;
 // 4 s of each 5 s case alone, 8-16 s on a loaded runner), and the bodies that timed out in release gates 50442977196,
 // 50486302364 and 50509193319 were always the second or third case: the ones that ran after this file's own reset.
 beforeAll(migrateTestDb);afterAll(closeAll);
-async function seedFile(){await resetDb();b=await seedBase();await setModule(b.tenantId,'lifecycle','active');admin=await entitledCtx(b);const [person]=await owner.db.execute<{id:string}>(sql`insert into person(tenant_id,full_name,primary_email) values(${b.tenantId}::uuid,'Fictional Contract administrator',${randomUUID()+'@contracts.test'}) returning id`);await owner.db.execute(sql`update app_user set person_id=${person.id}::uuid where tenant_id=${b.tenantId}::uuid and id=${b.adminUserId}::uuid`);admin={...admin,personId:person.id};await v9Setup(admin);await seedScale();}
+// Stall watchdog (diagnostic only: it changes no budget and fails nothing). A case body takes 0.2-0.4 s; the gate hangs
+// above were never reproduced in focused runs. If one recurs, every 10 s of a stalled phase prints what this worker's
+// database is doing: non-idle sessions, ungranted locks and their blockers. It reads on its own one-connection client,
+// so it is never queued behind the stalled pools; statement_timeout bounds its own reads.
+const watchdog=postgres(process.env.TEST_MIGRATION_DATABASE_URL!,{max:1,idle_timeout:2,connect_timeout:5,connection:{statement_timeout:5000,application_name:'contract-preview-watchdog'}});
+let watched:{label:string;started:number;timer:ReturnType<typeof setInterval>}|null=null;
+async function stallReport(label:string,started:number){
+ try{
+  const sessions=await watchdog`select pid,application_name,backend_type,state,wait_event_type,wait_event,pg_blocking_pids(pid) as blocked_by,
+   round(extract(epoch from now()-xact_start)::numeric,1) as xact_s,round(extract(epoch from now()-query_start)::numeric,1) as query_s,left(query,200) as query
+   from pg_stat_activity where datname=current_database() and pid<>pg_backend_pid() and state is distinct from 'idle' order by xact_start nulls last`;
+  const waiting=await watchdog`select l.pid,l.locktype,l.mode,l.relation::regclass::text as relation,l.transactionid::text as xid,l.objid
+   from pg_locks l join pg_stat_activity a on a.pid=l.pid where a.datname=current_database() and not l.granted`;
+  console.warn('[contract-preview stall]',JSON.stringify({label,elapsedMs:Math.round(performance.now()-started),sessions,waiting}));
+ }catch(error){console.warn('[contract-preview stall] report failed',label,String(error));}
+}
+function watch(label:string){unwatch();const started=performance.now();watched={label,started,timer:setInterval(()=>void stallReport(label,started),10_000)};}
+function unwatch(){if(watched)clearInterval(watched.timer);watched=null;}
+beforeEach(ctx=>watch(ctx.task.name));afterEach(unwatch);afterAll(()=>{unwatch();return watchdog.end({timeout:2});});
+async function seedFile(){watch('fixture');await resetDb();b=await seedBase();await setModule(b.tenantId,'lifecycle','active');admin=await entitledCtx(b);const [person]=await owner.db.execute<{id:string}>(sql`insert into person(tenant_id,full_name,primary_email) values(${b.tenantId}::uuid,'Fictional Contract administrator',${randomUUID()+'@contracts.test'}) returning id`);await owner.db.execute(sql`update app_user set person_id=${person.id}::uuid where tenant_id=${b.tenantId}::uuid and id=${b.adminUserId}::uuid`);admin={...admin,personId:person.id};await v9Setup(admin);await seedScale();unwatch();}
 async function ordinary(){
  const [p]=await owner.db.execute<{id:string}>(sql`insert into person(tenant_id,full_name,primary_email) values(${b.tenantId}::uuid,'Fictional Contract operator',${randomUUID()+'@contracts.test'}) returning id`);
  const userId=await createAppUser(b.tenantId,p.id,'employee');
