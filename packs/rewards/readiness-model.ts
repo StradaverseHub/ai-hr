@@ -52,7 +52,7 @@ export const REWARD_READINESS_ITEMS: readonly RewardReadinessItem[] = Object.fre
   item('C01', 'cal', 'Confirm the year-end approval route dates', 'route', 'Every step has a due date in order, ending on the payroll date.', 'analyst', 'head', 'T-8 wks'),
   item('C02', 'cal', 'Set the review snapshot date and the PIP / IR / ER decision date', 'dates', 'Snapshot agreed; PIP cases decided and IR / ER cases recorded before the Company CEO due date.', 'analyst', 'head', 'T-8 wks'),
   item('C03', 'cal', 'Confirm access types for every role and process', 'matrix', 'Each role has the agreed access type for year-end, mid-year and ad hoc.', 'lead', 'ctro', 'T-7 wks'),
-  item('C04', 'cal', 'Review users, roles and scopes', 'access', 'Every user active with the right companies or business units; leavers deactivated.', 'analyst', 'lead', 'T-6 wks'),
+  item('C04', 'cal', 'Review users, roles and scopes', 'access', 'Every user active with the right companies or business groups; leavers deactivated.', 'analyst', 'lead', 'T-6 wks'),
   item('C05', 'cal', 'Confirm role permissions', 'access', 'Full / At their step / View only / No access agreed for each row.', 'lead', 'head', 'T-6 wks'),
   item('O01', 'org', 'Reconcile business units and companies', 'route', 'Company list and BU mapping match Employee Core.', 'analyst', 'pbp', 'T-6 wks'),
   item('O02', 'org', 'Name the Company CEO, BU CEO and PBP for each company', 'route', 'All three picked from active employees and matching the sign-in users.', 'analyst', 'lead', 'T-6 wks'),
