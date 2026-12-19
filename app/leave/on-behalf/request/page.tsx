@@ -4,7 +4,7 @@ import { scopedSession } from '@/lib/scope';
 import { Card, PageHeader, pageWideCls } from '@/components/ui';
 import { RequestLeaveDialog } from '@/components/leave/request-leave-dialog';
 import { listEligibleLeaveTypesFor } from '@/core/read';
-import { leaveOnBehalfPerson, leaveOnBehalfPurposesHeld } from '@/packs/leave/service';
+import { leaveOnBehalfPerson, leaveOnBehalfPurposesHeld, listActiveLeaveReasons } from '@/packs/leave/service';
 import { previewLeaveDeductionAction, leaveApplySummaryAction } from '@/app/leave/actions';
 import { requestLeaveOnBehalfAction } from '../actions';
 import { LeaveOnBehalfBanner, LeaveOnBehalfPicker, parseAfter, parseQuery } from '../picker';
@@ -33,6 +33,9 @@ export default async function LeaveRequestOnBehalfPage({ searchParams }: { searc
       applyNotice: (lt.customMessages as Record<string, string> | null)?.applyNotice ?? null,
       borrowsBalance: lt.balanceSourceTypeId != null,
     }));
+    // f03e1456 — the same form offers the same reason choices as the employee's own (Leave Settings > Leave Reasons):
+    // one read, only when the form is shown. Empty until HR adds the first reason, and then the form keeps its typed box.
+    const reasons = options.length ? await listActiveLeaveReasons(s) : [];
     return <div className={pageWideCls + ' space-y-5'}>{header}
       <LeaveOnBehalfBanner name={subject.name} employeeCode={subject.employeeCode} company={subject.company} changeHref="/leave/on-behalf/request" />
       <Card className="space-y-3 p-5">
@@ -45,6 +48,7 @@ export default async function LeaveRequestOnBehalfPage({ searchParams }: { searc
             submitAction={requestLeaveOnBehalfAction}
             previewAction={previewLeaveDeductionAction}
             summaryAction={leaveApplySummaryAction}
+            reasons={reasons}
           />
         ) : <p className="text-sm">{t('noLeaveTypes')}</p>}
       </Card>

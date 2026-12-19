@@ -396,7 +396,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'applyLeaveAdjustmentBatchTx','applyLeaveImportGroupTx','applyLeaveImportRowTx','approvedLeaveMeasurementsTx',
   'approvedLeavePresenceByEmploymentTx','assertInformationLeavePeriodTx','informationLeaveReviewEmploymentIdsTx','assertNoDependentAttendanceCreditTx',
   'assertReplacementLeaveRestorableTx','bankToilCreditTx','benefitSchemeViewTx','cancelOwnLeaveTx',
-  'closeReplacementLeaveYearBatchTx','consumeReplacementLeaveTx','consumptionRootRequestIdTx',
+  'closeReplacementLeaveYearBatchTx','consumeReplacementLeaveTx','consumptionRootRequestIdTx','copyEntitlementTablesTx',
   'decideReplacementLeaveRequestTx','decideReviewedLeaveTx','editLeaveRequestTx','elapsedWorkingDaysTx',
   'employmentHoldsCreditsTx','encashmentSnapshotForEmploymentTx','encashmentSnapshotsForEmploymentsTx',
   'ensureReplacementLeaveTypeForSweepTx','extendedHoursDayForEmploymentTx','extendedHoursPolicyForCompanyTx',
@@ -476,6 +476,17 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'leaveManagementYearInputsTx (board faec69d3) reads the Leave Year selector\'s inputs the same way, and '
   +'leaveManagementDetailRecordsTx (board e69ea031) the records behind one overview row.',
   names:['leaveManagementDetailRecordsTx','leaveManagementHeaderTx','leaveManagementYearInputsTx','verifiedInquirySelectionTx']},
+ {reason:'Reads and writes behind Leave Settings > Leave Reasons (board f03e1456): the tenant\'s list of reasons is configuration '
+  +'a person keeps through the screen (its server actions are backlog:confirm in lib/ai/agent-capability-inventory.ts), and '
+  +'the application forms read the active ones to offer them. No Leave tool reads or writes the list: the apply tool keeps a '
+  +'typed reason (docs/adr/2026-12-18-leave-reasons.md decision 5). A contract is the owner\'s decision, not the build\'s. '
+  +'Classified by the f03e1456 build (18 December 2026).',
+  names:['createLeaveReason','listActiveLeaveReasons','listLeaveReasons','renameLeaveReason','setLeaveReasonActive']},
+ {reason:'A composition variant (board f03e1456): it decides the reason an application records inside the transaction '
+  +'requestLeave or editLeaveRequest already holds, so no tool call can run it on its own.',
+  names:['resolveLeaveReasonForApplicationTx']},
+ {reason:'Pure normalisation of a typed reason name (board f03e1456) over a value its caller already holds: it reads '
+  +'nothing by itself, so a tool call has nothing to ask it.',names:['cleanLeaveReasonName']},
  {reason:'Composition variants of Request on Behalf / Approve on Behalf (board 60c7dca0): the permitted companies, the chosen '
   +'employee or approver, the current step\'s approvers and an ordinary decision\'s acting record, read inside the transaction '
   +'its caller already holds, so no tool call can run them on their own.',names:['currentLeaveApproversTx','currentLeaveStepKindsTx','leaveOnBehalfApproverTx','leaveOnBehalfCompaniesTx','leaveOnBehalfPersonTx','ordinaryLeaveActingTx']},
@@ -486,6 +497,15 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   names:['currentLeaveApproversSql']},
  {reason:'Pure shaping of an acting record its caller already holds into event payload keys (board 60c7dca0); it reads nothing.',
   names:['leaveActingPayload']},
+ {reason:'Leave Management\'s Leave Taken, Leave History and Adjustment History tabs (board a8ccc5ab): the reads run inside the '
+  +'Leave Inquiry snapshot the page already holds, for the one employee that snapshot admitted, so no tool call can run them on '
+  +'their own; the pure helpers (the counting and reconciliation rules, the derived history status, the reference format) work over '
+  +'values their caller already holds. countedDateWeightsForSpans is the leave owner\'s day-weight rule exposed read-only for '
+  +'that read (schedule and holidays resolved once). A contract for any of them is the owner\'s decision, not the build\'s. '
+  +'Classified by the a8ccc5ab build (18 December 2026).',
+  names:['automaticAdjustmentSql','countedDateWeightsForSpans','deriveLeaveHistoryStatus','leaveApplicationReference','leaveManagementAdjustmentBalanceTx',
+   'leaveManagementAdjustmentsTx','leaveManagementHistoryDetailsTx','leaveManagementHistoryTx','leaveManagementTakenTx','reconcileLeaveTaken',
+   'summariseLeaveTaken']},
  {reason:'The read behind Generate Entitlement\'s run history "View results" (board 9e2b2778 revision 2): one run\'s stored log, '
   +'not-granted employees only, for the admin screen that lists the runs. Its siblings on that screen (listLeaveGenerationRuns, '
   +'leaveGenerationRunCsv) are on the conversion backlog; a contract for the run log is the owner\'s decision, not the build\'s. '

@@ -498,6 +498,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13570,version:'7',when:1795495010170,tag:'10170_leave_type_min_days_per_application',breakpoints:true},
  // 18 Dec 2026 (board 6e7d2d2f stage 1, 10180) — Payroll Transaction Submission for non-HR users; eight new tables keyed by tenant (and company where scoped) with row security and grants.
  {idx:13580,version:'7',when:1795495010180,tag:'10180_payroll_txn_submission',breakpoints:true},
+ // 18 Dec 2026 (board f03e1456, 10190) — the new leave_reason table and leave_request.leave_reason_id, keyed (id, tenant_id). No company key.
+ {idx:13590,version:'7',when:1795495010190,tag:'10190_leave_reason',breakpoints:true},
+ // 18 Dec 2026 (board 383bf151, 10200) — Attendance Breakdown export: a bulk job kind, a private parts table and two definers. No company or tenant key.
+ {idx:13600,version:'7',when:1795495010200,tag:'10200_attendance_breakdown_export',breakpoints:true},
  // 19 Dec 2026 (board 6e7d2d2f owner answers, 10210) — one new table keyed by tenant and company (the cut-off setting) with row security and grants; new columns on the submission tables.
  {idx:13610,version:'7',when:1795495010210,tag:'10210_payroll_txn_submission_answers',breakpoints:true},
 ];
@@ -2262,6 +2266,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_tax_basis_subject_search(uuid[],text,text,uuid,uuid,integer)',app:true},
    // 10140 (board 60c7dca0): the employee's own on-behalf names read (PUBLIC revoked, ai_hr_app executes).
    {fn:'app.own_leave_request_acting(uuid[])',app:true},
+   // 10200 (board 383bf151): the Attendance Breakdown export's parts, stored by the finalizing job and read by its creator only.
+   {fn:'app.attendance_breakdown_export_read(uuid,integer)',app:true},
+   {fn:'app.attendance_breakdown_export_store(uuid,integer,bytea)',app:true},
    // 10180 (board 6e7d2d2f): the caller's submit and review company sets, the submitter employee lookup and the reference
    // counter (PUBLIC revoked, ai_hr_app executes), and the three edit guards (owner only; triggers need no grant).
    {fn:'app.payroll_txn_submit_company_ids()',app:true},
@@ -3546,6 +3553,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_cycle_timeline_item':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8930 (5b6320fd, renumbered from 8730): the Personnel export's file parts; no application grant, reached only through the 8930 definers.
    'app.personnel_details_export_part':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 10200 (383bf151, renumbered from 10170): the Attendance Breakdown export's file parts; no application grant, reached only through the 10200 definers.
+   'app.attendance_breakdown_export_part':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8970 (d2736b4c, renumbered from 8810): the leave approval CC queue; the application reads it (administrators' companies), the definers write it.
    'leave_approval_cc_delivery':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
    // 8990 (d2736b4c part 2): leave type approval rules and the tenant's cutover; the application reads and inserts
@@ -3588,6 +3597,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'support_ticket_attachment':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'support_ticket_event':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'support_ticket_upload':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   // 10190 (f03e1456): the leave reason list; row security on, not forced (as leave_type). The application reads,
+   // inserts and updates it under the three policies registered below, and has no DELETE: a reason is never deleted.
+   'leave_reason':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
    // 10180 (6e7d2d2f): the eight Payroll Transaction Submission tables; row security on, not forced, and the application
    // writes only what each flow needs (versions and actions are append-only, submissions are never deleted).
    'payroll_txn_submitter_grant':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
@@ -3952,6 +3964,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'support_ticket_event',name:'support_ticket_event_read',cmd:'SELECT',role:'public',using:"tenant_id = app.current_tenant_id() AND ((visibility = 'all' AND reporter_user_id = (SELECT app.current_user_id())) OR ((SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])))",check:null},
    {table:'support_ticket_event',name:'support_ticket_event_insert',cmd:'INSERT',role:'public',using:null,check:"tenant_id = app.current_tenant_id() AND actor_user_id = (SELECT app.current_user_id()) AND ( (reporter_user_id = (SELECT app.current_user_id()) AND visibility = 'all' AND kind IN ('submitted','replied','status_changed','confirmed','reopened','closed')) OR ((SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])))"},
    {table:'support_ticket_upload',name:'support_ticket_upload_own',cmd:'ALL',role:'public',using:"tenant_id = app.current_tenant_id() AND uploader_user_id = (SELECT app.current_user_id())",check:"tenant_id = app.current_tenant_id() AND uploader_user_id = (SELECT app.current_user_id())"},
+   // 10190 (f03e1456): the tenant reads its leave reasons (the application form offers them); an administrator adds,
+   // renames and (de)activates them. No delete policy. Each function runs once per statement.
+   {table:'leave_reason',name:'leave_reason_read',cmd:'SELECT',role:'public',using:'tenant_id = (SELECT app.current_tenant_id())',check:null},
+   {table:'leave_reason',name:'leave_reason_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
+   {table:'leave_reason',name:'leave_reason_update',cmd:'UPDATE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
    // 10180 (6e7d2d2f): Payroll Transaction Submission. Tenant-pinned; submitters see and write their own rows in the
    // companies they may submit for, reviewers and payroll administrators read their companies' rows. Each function
    // runs once per statement (initPlan).

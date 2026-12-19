@@ -92,6 +92,9 @@ import { addResignationAttachment, submitResignation, withdrawResignation } from
 import { LeaveBalanceFrozenError } from '@/core/leave-encashment';
 // 6aee1d91 — the read AFTER an insufficient-balance refusal, through the pack facade (ADR-0080 D9).
 import { entitlementCoverageFor } from '@/packs/leave/service';
+// f03e1456 — the leave reason refusals of the edit form.
+import { LeaveReasonNotListedError, LeaveReasonUnavailableError } from '@/packs/leave/service';
+import { leaveReasonFromForm } from '@/lib/leave-reason-form';
 import type { SessionContext } from '@/db/client';
 import { timeInKualaLumpur, todayInKualaLumpur } from '@/lib/hr-date';
 import {
@@ -257,7 +260,8 @@ export async function myEditLeave(formData: FormData) {
   const durationType = String(formData.get('durationType') || 'full_day') as LeaveDurationType;
   const fromTime = String(formData.get('fromTime') ?? '').trim();
   const toTime = String(formData.get('toTime') ?? '').trim();
-  const reason = String(formData.get('reason') ?? '').trim() || undefined;
+  // f03e1456 — a listed reason, the recorded reason kept as it is, or the typed box as before (trimmed by the service).
+  const reason = leaveReasonFromForm(formData);
   const employeeRemark = String(formData.get('employeeRemark') ?? '').trim() || undefined;
   try {
     await editLeaveRequest(s, {
@@ -265,7 +269,7 @@ export async function myEditLeave(formData: FormData) {
       leaveTypeId,
       startDate,
       endDate,
-      reason,
+      ...reason,
       employeeRemark,
       durationType,
       fromTime: durationType === 'hourly' && fromTime !== '' ? fromTime : undefined,
@@ -346,6 +350,10 @@ export async function localizeLeaveError(
       : t('documentRequired', { typeName: name });
   }
   if (e instanceof LeaveRemarkRequiredError) return t('employeeRemarkRequired', { typeName: name });
+  // f03e1456 — the chosen reason was deactivated since the form opened (or is not this tenant's), or typed text came
+  // from a form while the tenant has a reason list.
+  if (e instanceof LeaveReasonUnavailableError) return t('reasonUnavailable');
+  if (e instanceof LeaveReasonNotListedError) return t('reasonNotListed');
   // Edit/cancel-by-status (item c9a19e34): the leave is not in an editable state (only PENDING plain rows
   // are editable) or the row is grouped/per-date. Localized so all 6 locales see a clear message.
   if (e instanceof LeaveEditNotAllowedError) return t('editNotAllowed');

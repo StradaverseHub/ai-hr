@@ -1,13 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Archive, ArchiveRestore, ChevronDown, Lock, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ChevronDown, Copy, Lock, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { ORG_ASSIGNMENT_CRITERIA, type OrgAssignmentCriterionKey } from '@/core/leave-org-criteria';
 import { STATUTORY_APPLY_SEEDED_CODES } from '@/lib/leave-statutory';
 import { ELIGIBILITY_GENDERS, MARITAL_STATUSES } from '@/lib/person-vocabulary';
 import { cn } from '@/lib/utils';
 import { isStatutoryDayCountLeaveType } from '@/lib/leave-statutory';
+import type { LeaveWorkspaceStep, LeaveWorkspaceView } from '@/lib/leave-configuration-tabs';
+import { LEAVE_WORKSPACE_STEPS, leaveTypeStepHref } from '@/lib/leave-configuration-tabs';
 import { LEAVE_COLOR_TOKENS, LEAVE_ICON_KEYS, leaveVisual, type LeaveColorToken, type LeaveIconKey } from '@/lib/leave-visual';
 import { Button, Field, inputCls } from '@/components/ui';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -80,7 +83,10 @@ import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
 export const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const;
 /** 2e1666ba rev 4 — the Leave Cycle values the dropdown offers (the service's closed set; no "Company default"). */
 const LEAVE_CYCLE_CHOICES = ['c2c', 'a2a', 'a2c', 'event'] as const;
-export type TabKey = (typeof TAB_KEYS)[number];
+/** 9fc1a7ab — plus `review`, the Leave Policy tab's last step (Review & Activate), which has no card of its own to
+ *  save and so is not one of the storage-keyed TAB_KEYS. Same union as lib/leave-configuration-tabs.ts's
+ *  LeaveWorkspaceStep. */
+export type TabKey = (typeof TAB_KEYS)[number] | 'review';
 
 /**
  * The RETIRED step / sub-step keys a stored `leaveTypeCards:<id>` payload may still hold, and the tab
@@ -283,6 +289,7 @@ function MovedToStepOne({
   note,
   editLabel,
   onEdit,
+  editHref,
 }: {
   testId: string;
   label: string;
@@ -290,6 +297,8 @@ function MovedToStepOne({
   note: string;
   editLabel: string;
   onEdit: () => void;
+  /** 9fc1a7ab — on the Leave Policy tab, Step 1 is on the Leave Type tab (another page): the button is a link there. */
+  editHref?: string;
 }) {
   return (
     <div data-testid={testId} className="mb-3 break-inside-avoid flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-background p-3 text-xs">
@@ -298,9 +307,17 @@ function MovedToStepOne({
         <p className="text-foreground">{value}</p>
         <p className="text-muted-foreground">{note}</p>
       </div>
-      <Button type="button" size="sm" variant="outline" onClick={onEdit}>
-        {editLabel}
-      </Button>
+      {editHref ? (
+        <Button asChild size="sm" variant="outline">
+          <Link href={editHref} data-testid={`${testId}-edit`}>
+            {editLabel}
+          </Link>
+        </Button>
+      ) : (
+        <Button type="button" size="sm" variant="outline" onClick={onEdit}>
+          {editLabel}
+        </Button>
+      )}
     </div>
   );
 }
@@ -315,6 +332,10 @@ export function LeaveTypeTabs({
   accrualPointer,
   approvalReadoutSection,
   openTab,
+  view,
+  reviewSection,
+  archiveCheckHref,
+  duplicateHref,
   updateTypeAction,
   archiveTypeAction,
   deleteTypeAction,
@@ -345,7 +366,23 @@ export function LeaveTypeTabs({
    * It is deliberately NOT persisted: arriving by such a link is a one-off errand, and writing it to
    * storage would move the tab an administrator chose for every later visit.
    */
-  openTab?: TabKey;
+  openTab?: LeaveWorkspaceStep;
+  /**
+   * 9fc1a7ab (Stage 1) — WHICH LEAVE CONFIGURATION TAB this workspace is drawn on. `type` (the Leave Type tab) shows
+   * the leave type, Who is eligible and Who approves it; `policy` (the Leave Policy tab) shows the rules — cycle and
+   * earning, rounding, carry forward and balance, application rules — and Review & Activate. Every card keeps its
+   * own form, marker and writer; only the tab it is drawn on changed. Absent ⇒ all five steps, as before (the
+   * component's own tests mount it that way).
+   */
+  view?: LeaveWorkspaceView;
+  /** 9fc1a7ab — the Leave Policy tab's Review & Activate step, composed on the server (the whole policy on one page,
+   *  its checks and the links that fix them). Read-only: activation is the leave type's own status control. */
+  reviewSection?: ReactNode;
+  /** 9fc1a7ab — where Archive goes first: the page's archive check for this type (employees still covered,
+   *  future-dated table versions, pending applications, balances), which then posts the existing archive action. */
+  archiveCheckHref?: string;
+  /** 9fc1a7ab — where "Duplicate as new leave type" opens (the page's duplicate form for this type). */
+  duplicateHref?: string;
   /** The ACTIVE picker values for each of the eight org fields, keyed by profile_option category. A choice limited
    *  to particular companies carries their names as `description` (b3170ce6). */
   orgAssignmentOptions: Record<string, { value: string; label: string; description?: string }[]>;
@@ -383,6 +420,7 @@ export function LeaveTypeTabs({
 }) {
   const t = useTranslations('admin.leave');
   const tTabs = useTranslations('admin.leaveConfigTypes');
+  const tMapItem = useTranslations('admin.leaveConfigMap.item');
   // The eight criterion labels REUSE the existing profile_option category labels (already shipped in all
   // six locales) — zero new keys.
   const tOrg = useTranslations('admin.profileOptions.category');
@@ -495,7 +533,16 @@ export function LeaveTypeTabs({
   const codeLocked =
     (STATUTORY_APPLY_SEEDED_CODES as readonly string[]).includes(code) || code === 'EMERGENCY';
 
-  const [activeTab, setActiveTab] = useState<TabKey>(openTab ?? 'identity');
+  /** 9fc1a7ab — the steps this workspace tab draws, in walk order, and the one storage field it remembers its step
+   *  in (the Leave Type and Leave Policy tabs share `leaveTypeCards:<id>`; each keeps its own field so neither moves
+   *  the other's place). */
+  const steps: readonly LeaveWorkspaceStep[] = view ? LEAVE_WORKSPACE_STEPS[view] : TAB_KEYS;
+  const storageField = view === 'policy' ? 'policyTab' : 'activeTab';
+  const firstStep = steps[0] as LeaveWorkspaceStep;
+  /** 9fc1a7ab × 0a9934e0 — Step 1 (with the leave cycle and the rules moved there) is drawn on the Leave Type tab only.
+   *  On the Leave Policy tab a moved setting's "Edit in Step 1" opens it there, for this leave type. */
+  const stepOneHref = view && !steps.includes('identity') ? leaveTypeStepHref(id, 'identity') : undefined;
+  const [activeTab, setActiveTab] = useState<TabKey>(openTab && steps.includes(openTab) ? openTab : firstStep);
   /*
    * 3ac01b97 — CHANGES ARE KEPT UNTIL YOU LEAVE THE LEAVE TYPE. A tab used to be drawn only while it was the active
    * one, so switching away threw its unsaved edits away. A tab the administrator has left stays mounted, hidden, so
@@ -503,7 +550,7 @@ export function LeaveTypeTabs({
    * Leaving the leave type (picking another one in the list) unmounts this whole component, which is where they go.
    * A tab never opened is still not drawn at all.
    */
-  const [leftTabs, setLeftTabs] = useState<ReadonlySet<TabKey>>(() => new Set());
+  const [leftTabs, setLeftTabs] = useState<ReadonlySet<LeaveWorkspaceStep>>(() => new Set());
   const [unsaved, setUnsaved] = useState<Record<string, number>>({});
   // 5bd47b9c — the tabs whose last Save failed, for their step's marker.
   const [failedTabs, setFailedTabs] = useState<ReadonlySet<string>>(() => new Set());
@@ -547,37 +594,48 @@ export function LeaveTypeTabs({
     // r270 — an explicit tab in the URL beats stored state. Without this early return the effect runs
     // after mount and puts the reader back on their remembered tab, which is exactly the silent
     // no-op the "Open scheme" link was repointed to avoid.
-    if (openTab) return;
+    if (openTab && steps.includes(openTab)) return;
+    // 9fc1a7ab — a remembered step that this workspace tab does not draw is not a place to land: stay on its first.
+    const show = (key: TabKey) => {
+      if (steps.includes(key)) setActiveTab(key);
+    };
     try {
       const raw = window.localStorage.getItem(`leaveTypeCards:${id}`);
       if (!raw) return;
       const parsed = JSON.parse(raw) as Record<string, unknown> | null;
       if (!parsed || typeof parsed !== 'object') return;
+      const stored = parsed[storageField];
+      if (typeof stored === 'string' && (steps as readonly string[]).includes(stored)) {
+        setActiveTab(stored as LeaveWorkspaceStep);
+        return;
+      }
+      if (view === 'policy') return;
       if (typeof parsed.activeTab === 'string' && (TAB_KEYS as readonly string[]).includes(parsed.activeTab)) {
-        setActiveTab(parsed.activeTab as TabKey);
+        show(parsed.activeTab as TabKey);
         return;
       }
       const step = typeof parsed.activeStep === 'string' ? parsed.activeStep : null;
       const generalSub = typeof parsed.generalSubStep === 'string' ? parsed.generalSubStep : null;
       const essSub = typeof parsed.essSubStep === 'string' ? parsed.essSubStep : null;
       if (step === 'general' && generalSub && RETIRED_GENERAL_SUB_STEP_TO_TAB[generalSub]) {
-        setActiveTab(RETIRED_GENERAL_SUB_STEP_TO_TAB[generalSub]);
+        show(RETIRED_GENERAL_SUB_STEP_TO_TAB[generalSub]);
         return;
       }
       if (step === 'ess' && essSub && RETIRED_ESS_SUB_STEP_TO_TAB[essSub]) {
-        setActiveTab(RETIRED_ESS_SUB_STEP_TO_TAB[essSub]);
+        show(RETIRED_ESS_SUB_STEP_TO_TAB[essSub]);
         return;
       }
       if (step && RETIRED_STEP_TO_TAB[step]) {
-        setActiveTab(RETIRED_STEP_TO_TAB[step]);
+        show(RETIRED_STEP_TO_TAB[step]);
         return;
       }
       // The pre-step accordion shape { key: boolean } — first open card wins, in step order.
       const firstOpen = Object.keys(RETIRED_STEP_TO_TAB).find((k) => parsed[k] === true);
-      if (firstOpen) setActiveTab(RETIRED_STEP_TO_TAB[firstOpen]);
+      if (firstOpen) show(RETIRED_STEP_TO_TAB[firstOpen]);
     } catch {
       /* storage unavailable / malformed ⇒ default tab 1 */
     }
+    // `steps`, `storageField` and `view` are fixed for the life of this mount (one workspace tab per page).
   }, [id, openTab]);
 
   /**
@@ -585,14 +643,19 @@ export function LeaveTypeTabs({
    * `generalSubStep` / `essSubStep` are still live keys for as long as that screen exists, and
    * overwriting the object here would silently reset it to step 1 for anyone who goes back.
    */
-  const selectTab = (key: TabKey) => {
+  const selectTab = (key: LeaveWorkspaceStep) => {
     if (key !== activeTab) setLeftTabs((prev) => (prev.has(activeTab) ? prev : new Set(prev).add(activeTab)));
     setActiveTab(key);
     try {
       const raw = window.localStorage.getItem(`leaveTypeCards:${id}`);
       const parsed = raw ? (JSON.parse(raw) as Record<string, unknown> | null) : null;
       const base = parsed && typeof parsed === 'object' ? parsed : {};
-      window.localStorage.setItem(`leaveTypeCards:${id}`, JSON.stringify({ ...base, activeTab: key }));
+      // 9fc1a7ab — each view remembers its own step: the Leave Policy tab under `policyTab`, so choosing a policy
+      // step never moves the Leave Type tab (and the reverse).
+      window.localStorage.setItem(
+        `leaveTypeCards:${id}`,
+        JSON.stringify(view === 'policy' ? { ...base, policyTab: key } : { ...base, activeTab: key }),
+      );
     } catch {
       /* storage write blocked ⇒ the runtime switch still works, it is simply not remembered */
     }
@@ -619,18 +682,36 @@ export function LeaveTypeTabs({
       setCancelApprovedOn(employeeCancelApproved);
     }
   };
+  /** 9fc1a7ab — a step's name. On the Leave Policy tab the rules step and the application step are named for what
+   *  they hold there; everywhere else the existing five names stand. */
+  const stepLabel = (key: LeaveWorkspaceStep) =>
+    view === 'policy' ? tTabs(`policyTab.${key}`) : tTabs(`tab.${key}`);
+  /** 9fc1a7ab — where the attachment details are edited, named from the step the reader is on: the application step of
+   *  this workspace when it draws one (step 4 of the five), otherwise its step on the Leave Policy tab. */
+  const attachmentDetailsPlace = (() => {
+    const own = steps.indexOf('application');
+    if (own >= 0) return tTabs('step1Rules.fieldsPlaceStep', { n: own + 1, name: stepLabel('application') });
+    return tTabs('step1Rules.fieldsPlaceOtherTab', {
+      n: LEAVE_WORKSPACE_STEPS.policy.indexOf('application') + 1,
+      name: tTabs('policyTab.application'),
+      tab: tMapItem('leavePolicy'),
+    });
+  })();
   // Rebuilt each render, like the tabs' other props; the panels keep nothing that depends on its identity.
   const saveScope: TabSaveScopeValue = {
     leaveTypeId: id,
     saveTab: saveTabAction,
-    tabs: TAB_KEYS.map((key) => ({ key, label: tTabs(`tab.${key}`) })),
+    tabs: steps.filter((key) => key !== 'review').map((key) => ({ key, label: stepLabel(key) })),
     unsaved,
     report: reportUnsaved,
     reportFailed,
     discard: discardTab,
-    goTo: (tab) => selectTab(tab as TabKey),
+    goTo: (tab) => selectTab(tab as LeaveWorkspaceStep),
   };
-  /** Drawn: the active tab, and every tab the administrator has left (its edits are kept). */
+  /** Drawn: the active tab, and every tab the administrator has left (its edits are kept). Never a step this
+   *  workspace tab does not show (9fc1a7ab). */
+  // `activeTab` is always one of this view's steps and `leftTabs` only ever holds an earlier `activeTab`, so a step
+  // of the other view is never drawn here.
   const drawn = (key: TabKey) => key === activeTab || leftTabs.has(key);
 
   const tabBtn = (active: boolean) =>
@@ -694,11 +775,19 @@ export function LeaveTypeTabs({
             {t('archivedBadge')}
           </span>
         )}
+        {/* 9fc1a7ab — the leave type's status in words. Active: offered to employees and processed. Inactive: not
+            offered and not processed (today's archived state; a new type starts here until it passes Review &
+            Activate). */}
+        {view ? (
+          <span data-testid="leave-type-status" className="text-xs text-muted-foreground">
+            {tTabs('status.label')}: {archived ? tTabs('status.inactive') : tTabs('status.active')}
+          </span>
+        ) : null}
       </div>
 
       {/* The five tabs, numbered in the order the decisions are made. */}
       <ol aria-label={tTabs('tabsLabel')} className="flex flex-wrap items-center gap-1.5">
-        {TAB_KEYS.map((key, i) => {
+        {steps.map((key, i) => {
           const tabActive = activeTab === key;
           return (
             <li key={key} className="flex items-center gap-1.5">
@@ -719,7 +808,7 @@ export function LeaveTypeTabs({
                 >
                   {i + 1}
                 </span>
-                {tTabs(`tab.${key}`)}
+                {stepLabel(key)}
                 {/* 5bd47b9c — a failed Save outranks unsaved changes; both are named for screen readers. */}
                 {failedTabs.has(key) ? (
                   <span data-testid={`step-marker-failed-${key}`} className="size-2 shrink-0 rounded-full bg-destructive" title={tTabs('stepFailed')}>
@@ -760,6 +849,15 @@ export function LeaveTypeTabs({
                       {t('unarchive')}
                     </Button>
                   </form>
+                ) : inUse && archiveCheckHref ? (
+                  // 9fc1a7ab — Archive first shows what archiving would leave behind (employees still covered,
+                  // future-dated table versions, pending applications, balances), then posts the same archive action.
+                  <Button asChild size="sm" variant="ghost">
+                    <Link href={archiveCheckHref} data-testid="leave-type-archive-check">
+                      <Archive aria-hidden className="size-3.5" />
+                      {t('archive')}
+                    </Link>
+                  </Button>
                 ) : inUse ? (
                   <form action={archiveTypeAction}>
                     <input type="hidden" name="id" value={id} />
@@ -797,6 +895,14 @@ export function LeaveTypeTabs({
                     </ConfirmSubmit>
                   </form>
                 )}
+                {duplicateHref ? (
+                  <Button asChild size="sm" variant="ghost">
+                    <Link href={duplicateHref} data-testid="leave-type-duplicate">
+                      <Copy aria-hidden className="size-3.5" />
+                      {tTabs('duplicate.button')}
+                    </Link>
+                  </Button>
+                ) : null}
               </div>
             </CardHeader>
             <CardContent id={`tab-identity-${id}`} className="space-y-3">
@@ -1184,7 +1290,7 @@ export function LeaveTypeTabs({
                     </fieldset>
                   ))}
                 </TabCardForm>
-                <p className="text-xs text-muted-foreground">{tTabs('step1Rules.fieldsHelp')}</p>
+                <p className="text-xs text-muted-foreground">{tTabs('step1Rules.fieldsHelp', { place: attachmentDetailsPlace })}</p>
               </Step1Fold>
 
               {/* F39 — "Send to payroll module". IT ARRIVED HERE FROM THE PAYROLL IMPACT SCREEN because
@@ -1374,21 +1480,21 @@ export function LeaveTypeTabs({
           <TabSavePanel key={`entitlement-${discards.entitlement ?? 0}`} tab="entitlement" hidden={activeTab !== 'entitlement'}>
           <Card>
             <CardHeader>
-              <CardTitle>{tTabs('tab.entitlement')}</CardTitle>
+              <CardTitle>{stepLabel('entitlement')}</CardTitle>
             </CardHeader>
             <CardContent id={`tab-entitlement-${id}`} className="space-y-3">
-              <p className="text-xs text-muted-foreground">{tTabs('tabHint.entitlement')}</p>
+              <p className="text-xs text-muted-foreground">{view === 'policy' ? tTabs('policyTabHint.entitlement') : tTabs('tabHint.entitlement')}</p>
               {/* 6aee1d91 — THE SEPARATION THE REPORTER ASKED FOR, at the top of the tab and in the approved
                   words: tab 2 decides whether an employee may take this leave type at all; the benefit
                   schemes below decide which entitlement table they get. Both mounts of the tables block
                   render this same key (the unscoped Entitlement tables screen reads it too). */}
-              <p
+              {view === 'policy' ? null : <p
                 role="note"
                 data-testid="scheme-explainer"
                 className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-foreground"
               >
                 {tTabs('entitlementStep.schemeExplainer')}
-              </p>
+              </p>}
               {/* F9 — how days are earned, and how the figure is tidied. MOVED HERE from General setting:
                   this is the first half of "how many days" and the tables below are the second. */}
               <div className="space-y-1.5">
@@ -1403,7 +1509,7 @@ export function LeaveTypeTabs({
                 <p className="text-xs text-muted-foreground">{t('subStep.earningHelp')}</p>
               </div>
               {/* F10 — 0a9934e0 stage 1: carry forward MOVED to Step 1's Carry Forward section. */}
-              <MovedToStepOne testId="moved-carry-forward" label={t('subStep.carry')} value={carrySummary} onEdit={() => selectTab('identity')} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
+              <MovedToStepOne testId="moved-carry-forward" label={t('subStep.carry')} value={carrySummary} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
               {/* F11 — the tables themselves and the rules that say who receives them, filtered to this
                   type. The SAME shared block the all-types screen mounts (IA §2.3), which also renders
                   this type's health finding. Each server-composed slot is the SOLE child of its wrapper:
@@ -1474,7 +1580,7 @@ export function LeaveTypeTabs({
           <TabSavePanel key={`application-${discards.application ?? 0}`} tab="application" hidden={activeTab !== 'application'}>
           <Card>
             <CardHeader>
-              <CardTitle>{tTabs('tab.application')}</CardTitle>
+              <CardTitle>{stepLabel('application')}</CardTitle>
             </CardHeader>
             <CardContent id={`tab-application-${id}`} className="space-y-3">
               <p className="text-xs text-muted-foreground">{tTabs('tabHint.application')}</p>
@@ -1521,7 +1627,7 @@ export function LeaveTypeTabs({
                     <input type="hidden" name="document" value="1" />
                     {/* 0a9934e0 stage 1 — Required / Optional for the attachment and the reason MOVED to Step 1's
                         Application Fields. These details apply when the attachment is Required there. */}
-                    <MovedToStepOne testId="moved-attachment" label={tTabs('step1Rules.attachmentLabel')} value={requiresDocument ? tTabs('step1Rules.required') : tTabs('step1Rules.optional')} onEdit={() => selectTab('identity')} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
+                    <MovedToStepOne testId="moved-attachment" label={tTabs('step1Rules.attachmentLabel')} value={requiresDocument ? tTabs('step1Rules.required') : tTabs('step1Rules.optional')} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
                     <Field label={t('mandatoryAfterDaysLabel')}>
                       <input
                         name="mandatoryAfterDays"
@@ -1560,7 +1666,7 @@ export function LeaveTypeTabs({
                         className={`${inputCls} w-full`}
                       />
                     </Field>
-                    <MovedToStepOne testId="moved-reason" label={tTabs('step1Rules.reasonLabel')} value={employeeRemarkRequired ? tTabs('step1Rules.required') : tTabs('step1Rules.optional')} onEdit={() => selectTab('identity')} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
+                    <MovedToStepOne testId="moved-reason" label={tTabs('step1Rules.reasonLabel')} value={employeeRemarkRequired ? tTabs('step1Rules.required') : tTabs('step1Rules.optional')} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
                     <label className="flex items-center gap-2 text-xs text-foreground">
                       <input
                         type="checkbox"
@@ -1591,16 +1697,16 @@ export function LeaveTypeTabs({
                 </div>
 
                 {/* F19 — 0a9934e0 stage 1: Maximum Consecutive Leave MOVED to Step 1's Application Limits. */}
-                <MovedToStepOne testId="moved-max-consecutive" label={t('conditionStep.maxConsecutiveTitle')} value={maxConsecutiveSummary} onEdit={() => selectTab('identity')} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
+                <MovedToStepOne testId="moved-max-consecutive" label={t('conditionStep.maxConsecutiveTitle')} value={maxConsecutiveSummary} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
 
                 {/* F16 — 0a9934e0 stage 1: backdating MOVED to Step 1's Application Timing. */}
                 {code !== 'EMERGENCY' && (
-                  <MovedToStepOne testId="moved-backdating" label={t('backdatingSectionTitle')} value={backdatingLimitDays == null ? tTabs('step1Rules.valueNotSet') : tTabs('step1Rules.valueDays', { n: backdatingLimitDays })} onEdit={() => selectTab('identity')} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
+                  <MovedToStepOne testId="moved-backdating" label={t('backdatingSectionTitle')} value={backdatingLimitDays == null ? tTabs('step1Rules.valueNotSet') : tTabs('step1Rules.valueDays', { n: backdatingLimitDays })} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
                 )}
 
                 {/* F17 — 0a9934e0 stage 1: advance notice MOVED to Step 1's Application Timing. */}
                 {code !== 'EMERGENCY' && (
-                  <MovedToStepOne testId="moved-min-advance" label={t('advanceNoticeSectionTitle')} value={minAdvanceDays == null ? tTabs('step1Rules.valueNotSet') : tTabs('step1Rules.valueDays', { n: minAdvanceDays })} onEdit={() => selectTab('identity')} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
+                  <MovedToStepOne testId="moved-min-advance" label={t('advanceNoticeSectionTitle')} value={minAdvanceDays == null ? tTabs('step1Rules.valueNotSet') : tTabs('step1Rules.valueDays', { n: minAdvanceDays })} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
                 )}
 
                 {/* F25 — what happens when one of the rules above is not met. `overrideRules=1`, and the
@@ -1702,7 +1808,7 @@ export function LeaveTypeTabs({
                 </div>
 
                 {/* F24 — 0a9934e0 stage 1: Day Type Inclusion MOVED to Step 1's Leave Duration Calculation. */}
-                <MovedToStepOne testId="moved-day-type-inclusion" label={tTabs('step1Rules.durationTitle')} value={durationSummary} onEdit={() => selectTab('identity')} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
+                <MovedToStepOne testId="moved-day-type-inclusion" label={tTabs('step1Rules.durationTitle')} value={durationSummary} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
 
                 {/* F29 — the message an employee sees on the apply form. `applyNotice=1`. It is about
                     applying, so it lands here rather than in the old Custom Settings step. */}
@@ -1873,6 +1979,15 @@ export function LeaveTypeTabs({
             <TabSaveBar />
           </Card>
           </TabSavePanel>
+        )}
+
+        {/* ── 9fc1a7ab · Review & Activate (Leave Policy tab) ────────────────────────────────────────────
+            The whole policy on one page with its checks and a link to fix each. Server-composed and read-only: it
+            saves nothing, so it is not a TabSavePanel and has no save bar. */}
+        {drawn('review') && (
+          <div hidden={activeTab !== 'review'} id={`tab-review-${id}`} data-testid="leave-policy-review">
+            {reviewSection}
+          </div>
         )}
       </div>
       </TabSaveScope>

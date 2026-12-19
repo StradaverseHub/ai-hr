@@ -2,8 +2,9 @@
 
 Reserve `10210_payroll_txn_submission_answers`, journal index `13610`, timestamp `1795495010210`, SQL SHA-256
 `cd241118cd7ad91289cf6d909cbbe6c6ebdfc791a6c7f7a3dd855cb6d21b1db0`. Number granted by the release coordinator on 19 December 2026 for this item only
-(10190 and 10200 belong to batch13; this one ships in batch14). Built on main `20a9b41cc5`, after 10180 (applied on
-staging, never amended). Every lower five-digit migration that ships must reach an installation before this one, since
+(10190 and 10200 belong to batch13; this one ships in batch14). Built on main `20a9b41cc5`; merged with main `5fde2f535a` (batch13), whose
+journal ends at `10200_attendance_breakdown_export` (index `13600`), so it applies after 10180 (applied on staging, never
+amended), 10190 and 10200. Every lower five-digit migration that ships must reach an installation before this one, since
 a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck both
 installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
 
@@ -23,6 +24,55 @@ seven-year retention step in scripts/review-sweep.ts); a purged header never cha
 `payroll_txn_submission_import` (exclusive per creator, input `{"submissionId":"string"}` at most 1,024 bytes); it needs
 the signed import-worker upgrade at release. The setting table holds configuration, not a review decision, so like the
 10180 grant and reviewer tables it carries no agent-acting trigger. This entry carries no deployment authority.
+
+# Leave Settings > Leave Reasons (board f03e1456, renumbered from 10160), 19 December 2026
+
+Reserve `10190_leave_reason`, journal index `13590`, timestamp `1795495010190`, SQL SHA-256
+`013616b1fa538c5ae1a2c6a86c50ac0658e40542579a58e2a9887cf620ba864f` (bytes unchanged from the 10160 reservation; the
+header comment still says "Number 10160 (journal index 13560, when 1795495010160)"). Number allocated by the release
+coordinator on 19 December 2026 for the combined staging release. Renumbered from `10160_leave_reason` (index `13560`,
+timestamp `1795495010160`, never applied anywhere, now released), itself first built as `10130`, because main
+`a11cfba011` carries `10160_support_ticket_email` (index `13560`) and `10170_leave_type_min_days_per_application`
+(index `13570`), both applied on staging, and `10180` is reserved for another item. Merged onto main `a11cfba011`,
+whose journal ends at `10170_leave_type_min_days_per_application`; this entry follows it, and index `13580` is left
+free for `10180`. Every lower five-digit migration that ships, `10180` included, must reach an installation before this
+one: a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+One new table and one nullable column. `leave_reason` gets SELECT, INSERT and UPDATE for the application role (no
+DELETE or TRUNCATE), row security on and not forced, and three policies (tenant read; administrator insert and
+update). `leave_request` gains `leave_reason_id uuid` with the composite foreign key `leave_request_leave_reason_fk`
+to `leave_reason (id, tenant_id)`: adding a nullable column without a default and a foreign key that every existing
+row (all NULL) satisfies, under `lock_timeout` 5s. No index on the new column, no backfill, and no application data
+is written. `10140_leave_on_behalf` also adds nullable columns to `leave_request`; neither migration reads or
+constrains the other's columns. Timed by `test/leave-reasons-10190-scale.test.ts`. ADR:
+`docs/adr/2026-12-18-leave-reasons.md`. This entry carries no deployment authority.
+
+# Attendance Breakdown export (board 383bf151, PR 573), 18 December 2026
+
+Reserve `10200_attendance_breakdown_export`, journal index `13600`, timestamp `1795495010200`, SQL SHA-256
+`7a784565f374a2a99f04a03169f7aba1c3a5dd7e4896d82376103af11bd26fad`. Number allocated by the release coordinator for the combined staging release; first
+proposed by the builder as `10170_attendance_breakdown_export` (index `13570`, timestamp
+`1795495010170`), renumbered because main's `10170_leave_type_min_days_per_application` was applied on staging first.
+Only the file name changed; the SQL bytes are those of the proposal, which was never applied anywhere. Built on main
+`a11cfba011`, whose journal ends at `10170_leave_type_min_days_per_application` (index `13570`). Competing reservations:
+`10180` (reserved) and `10190` (PR 569) are lower and not yet on main; they and every other lower five-digit migration
+that ships must reach an installation before this one: a lower number arriving after a higher one is applied would be
+silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner.
+
+One `bulk_job_kind` row (`attendance_breakdown_export`, creator-exclusive, input `{from, to, locale}`, 4 KB), one new
+private table `app.attendance_breakdown_export_part` (RLS enabled, PUBLIC and `ai_hr_app` revoked, parts of at most
+256 KiB that expire after a day) with an expiry index, and two SECURITY DEFINER functions with search path
+`pg_catalog, public, pg_temp`, PUBLIC revoked and `ai_hr_app` executing, modelled on 6980 and 8930:
+`app.attendance_breakdown_export_store(uuid,integer,bytea)` (only the finalizing job, only its creator through
+`app.bulk_job_access`, only while the session matches the live principal) and
+`app.attendance_breakdown_export_read(uuid,integer)` (only the creator, only a completed job, only while the session
+matches the live principal and every company named in the receipt's `amountCompanyIds` is still in the creator's
+`app.payroll_admin_company_ids()`, read once per statement). The company gate is the screen's administrator door,
+checked by the application in each step's transaction and by the download route. Neither definer calls a per-row
+access primitive of the read-cost ratchet. No existing table, column,
+constraint, policy or grant changes, and no application data is written. This entry carries no deployment authority.
 
 # Payroll Transaction Submission for non-HR users, stage 1 (board 6e7d2d2f), 18 December 2026
 

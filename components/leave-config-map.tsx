@@ -48,6 +48,7 @@
  * `test/server-client-boundary.test.ts` pins the class.
  */
 import Link from '@/components/intent-link';
+import { LeaveConfigTabLink } from '@/components/leave-config-tab-link';
 import { LEAVE_SETTINGS_DESTINATIONS, LEAVE_SETTINGS_HREF } from '@/packs/leave';
 import { getTranslations } from 'next-intl/server';
 
@@ -84,7 +85,20 @@ export type LeaveConfigScreenId =
    */
   | 'companyRules'
   | 'leaveTypes'
+  /**
+   * 9fc1a7ab (Stage 1) — LEAVE CONFIGURATION'S FOUR SUB-TABS. The Entitlements row is renamed Leave Configuration
+   * and its two tabs become four, in the reporter's order: Leave Type · Leave Policy · Entitlement Table ·
+   * Employee Assignment. The two new tabs are PRESENTATIONS over today's owners, not new stores:
+   *   · `leavePolicy` (`/admin/leave-config/policy`) — the same leave type workspace as `leaveTypes`, showing the
+   *     leave type's RULE cards (cycle and earning, rounding, carry forward and balance, application rules) and a
+   *     Review & Activate step. Same writers (`saveLeaveTypeTabAction` cards, `setLeaveTypeRules`).
+   *   · `employeeAssignment` (`/admin/leave-config/assignment`) — which employees get which entitlement table
+   *     (the table cards' selection editor, moved off the leave type), one employee looked up across every leave
+   *     type, and the employees no table reaches.
+   */
+  | 'leavePolicy'
   | 'entitlementTables'
+  | 'employeeAssignment'
   /**
    * 50d9b809 — `sharedGroups` (`/admin/leave-config/shared-groups`), the Shared Leave Groups page: the
    * group catalogue that was a pop-up on the Entitlements screen, given a Leave Settings card and a page of
@@ -186,6 +200,9 @@ export type LeaveConfigScreenId =
    * the customer has already learned that this component exists to avoid.
    */
   | 'specialSetting'
+  // f03e1456 — Leave Reasons (Leave > Settings): the flat list of reasons an application picks from. One screen, one
+  // row, after Special Setting.
+  | 'leaveReasons'
   // 73772a36 — Leave Management (Leave > HR since revision 3), the employee workspace. One screen, one row.
   | 'leaveManagement';
 
@@ -258,6 +275,8 @@ export type LeaveConfigGroupId =
   // like `generate`, `earnedAccrual` and `companyRules`: the tab strip draws nothing for it today and
   // appears on its own the day a second special setting joins the group.
   | 'specialSetting'
+  // f03e1456 — a one-screen row after Special Setting, where its Settings card sits.
+  | 'leaveReasons'
   // 73772a36 — a one-screen row after Special Setting, where its row sits (a Leave > HR rail row since revision 3).
   | 'leaveManagement';
 
@@ -276,6 +295,7 @@ export type LeaveConfigRowNavKey =
   | 'leaveApprovalWorkflow'
   | 'leaveCompanyRules'
   | 'leaveSpecialSetting'
+  | 'leaveReasons'
   | 'leaveManagement';
 
 type Group = {
@@ -290,7 +310,10 @@ export const LEAVE_CONFIG_MAP: Group[] = [
     navKey: 'leaveEntitlements',
     items: [
       { id: 'leaveTypes', href: '/admin/leave-config/types' },
+      // 9fc1a7ab — Leave Policy and Employee Assignment, in the reporter's order around the two existing tabs.
+      { id: 'leavePolicy', href: '/admin/leave-config/policy' },
       { id: 'entitlementTables', href: '/admin/leave-config/entitlement-tables' },
+      { id: 'employeeAssignment', href: '/admin/leave-config/assignment' },
       // 7f69bd71 — `{ id: 'entitlementArchive', href: '/admin/leave-config/records/entitlement' }` STOOD
       // HERE (10b59703's third tab) and is DELIBERATELY GONE: the reporter's complaint was that a
       // read-only record has no business sitting beside the two tabs somebody uses every day. The record
@@ -371,6 +394,8 @@ export const LEAVE_CONFIG_MAP: Group[] = [
   // in THIS list while its row follows the inquiry row in the fly-out — the two orders still agree,
   // because the agreement is asserted over the rows whose destinations live under the module.
   { id: 'specialSetting', navKey: 'leaveSpecialSetting', items: [{ id: 'specialSetting', href: '/admin/leave-config/special-setting' }] },
+  // f03e1456 — Leave Reasons, after Special Setting as its Settings card is.
+  { id: 'leaveReasons', navKey: 'leaveReasons', items: [{ id: 'leaveReasons', href: '/admin/leave-config/reasons' }] },
   // 73772a36 — the Leave Management workspace, after Special Setting as its row is. Revision 3 made it a Leave > HR
   // row (not a Settings destination), so the map draws no Back to Leave Settings link for it.
   { id: 'leaveManagement', navKey: 'leaveManagement', items: [{ id: 'leaveManagement', href: '/admin/leave-config/leave-management' }] },
@@ -503,6 +528,7 @@ const ROW_DESCRIPTION_KEY: Record<LeaveConfigGroupId, [namespace: string, key: s
   approval: ['admin.leaveConfigApprovalChains', 'pageDescription'],
   companyRules: ['admin.leaveConfigCompanyRules', 'pageDescription'],
   specialSetting: ['admin.leaveConfigSpecialSetting', 'pageDescription'],
+  leaveReasons: ['admin.leaveReasons', 'pageDescription'],
   leaveManagement: ['admin.leaveManagement', 'pageDescription'],
 };
 
@@ -552,6 +578,12 @@ export async function LeaveConfigMap({ current }: { current: MappedLeaveConfigSc
               <span aria-current="page" className={tab(true)}>
                 {t(`item.${it.id}`)}
               </span>
+            ) : group.id === 'entitlements' ? (
+              // 9fc1a7ab — Leave Configuration's tabs keep the selected leave type (a small client link reads the
+              // rail's `#type-<id>` at the click); every other row's tabs stay plain links.
+              <LeaveConfigTabLink href={it.href} className={tab(false)}>
+                {t(`item.${it.id}`)}
+              </LeaveConfigTabLink>
             ) : (
               <Link href={it.href} className={tab(false)}>
                 {t(`item.${it.id}`)}

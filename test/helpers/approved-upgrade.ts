@@ -767,6 +767,13 @@ export const APPROVED_UPGRADE_TAIL=[
  // reference counter, the notice recipients, three edit guards, the 9520 agent-acting refusal on the submission and
  // its action log, and the payroll-txn-submission-transfer bulk_job_kind row. Additive only.
  {idx:13580,when:1795495010180,tag:'10180_payroll_txn_submission'},
+ // 18 Dec 2026 (board f03e1456, 10190) — Leave Settings > Leave Reasons: the new leave_reason table (tenant read, admin
+ // write, no delete) and leave_request.leave_reason_id, nullable with a composite (id, tenant) key; NULL on every
+ // existing application (COMBINED_RELEASE_NULL_COLUMNS). No backfill.
+ {idx:13590,when:1795495010190,tag:'10190_leave_reason'},
+ // 18 Dec 2026 (board 383bf151, 10200) — Attendance Breakdown "All employees" export: one bulk job kind, one private parts
+ // table (RLS on, no application grant) and its store/read definers. No column on any existing table.
+ {idx:13600,when:1795495010200,tag:'10200_attendance_breakdown_export'},
  // 19 Dec 2026 (board 6e7d2d2f owner answers, 10210) — the company's Transaction Submission cut-off day (one new
  // table, row security and grants), late/cut-off/import-job/purged columns on the submission, possible-duplicate columns
  // and an employment index on its rows, the duplicates definer, the three edit guards restated (owner retention purge,
@@ -893,6 +900,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10160_support_ticket_email':'f7f53051cf8ae7a506a2a8cfea6267147f2c24641fdf33f34bc6450229ffaafe',
  '10170_leave_type_min_days_per_application':'a1eed652cdf21034edba52eb301c233a08bfccc59ede4d96c201b3c4f2aa95a9',
  '10180_payroll_txn_submission':'7b68e63d5406906868e3af50b5223ce4af7aa9042cf48dfb5bfecef27b9a051f',
+ '10190_leave_reason':'013616b1fa538c5ae1a2c6a86c50ac0658e40542579a58e2a9887cf620ba864f',
+ '10200_attendance_breakdown_export':'7a784565f374a2a99f04a03169f7aba1c3a5dd7e4896d82376103af11bd26fad',
  '10210_payroll_txn_submission_answers':'cd241118cd7ad91289cf6d909cbbe6c6ebdfc791a6c7f7a3dd855cb6d21b1db0',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
@@ -1449,6 +1458,8 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  // 60c7dca0 (10140): no request or step that predates it records who submitted it on behalf or how it was decided.
  {tag:'10140_leave_on_behalf',table:'leave_request',columns:['submitted_by_user_id','submitted_by_employment_id','decided_acting_mode','decided_on_behalf_of_employment_id','decided_by_user_id']},
  {tag:'10140_leave_on_behalf',table:'leave_approval_step',columns:['acting_mode','on_behalf_of_employment_id','decided_by_user_id']},
+ // f03e1456 (10190): no application that predates it chose a listed reason; its typed reason stays text.
+ {tag:'10190_leave_reason',table:'leave_request',columns:['leave_reason_id']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.

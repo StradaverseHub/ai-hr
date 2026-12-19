@@ -7,7 +7,7 @@ import { tenantMutation } from '../db/tenant-mutation';
  * Each mutation runs via withTenant and appends a domain event (substrate discipline,
  * ADR-0006). RLS (migration 0002) requires an admin role for these writes.
  */
-import { and, desc, eq, getTableName, inArray, isNotNull, isNull, or, sql, type AnyColumn } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, getTableName, inArray, isNotNull, isNull, or, sql, type AnyColumn } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { inTenantTransaction } from './tenant-transaction';
@@ -128,6 +128,7 @@ import {
   employmentHolidayCalendar,
   holidayGroupHoliday,
   leaveLedger,
+  entitlementTemplate,
   jobGrade,
   leaveRequest,
   leaveType,
@@ -145,6 +146,10 @@ import {
 // cross-module consumer, and the ratchet allowlist only ever shrinks.
 import { DEFAULT_PAYROLL_CYCLES, seedPayrollCycleCatalog } from '../packs/payroll/service';
 import { applyLeavePayrollEffectsTx, lockPayrollForLeavePaidSettingTx } from '../packs/payroll/service';
+// 9fc1a7ab — Review & Activate's blocking checks (the activation guard below) and the duplicate's table copy.
+import { LeavePolicyActivationError, leavePolicyBlockingFindings } from './leave-policy-review';
+import { copyEntitlementTablesTx } from './entitlement-template';
+import { checkEntitlementTableOverlapTx } from './entitlement-selection';
 
 /** The three holiday-calendar KINDS (ADR-0067). 'standard' = official gazette only (no resolver branch);
  *  'extended' = gazette ∪ company ad-hoc; 'custom' = company ad-hoc only (national NOT auto-added). */
@@ -4928,10 +4933,36 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
     // can only reduce the count.
     if (!p.archived) {
       const [row] = await tx
-        .select({ name: leaveType.name, code: leaveType.code, role: leaveType.role, archivedAt: leaveType.archivedAt })
+        .select({
+          name: leaveType.name,
+          code: leaveType.code,
+          role: leaveType.role,
+          archivedAt: leaveType.archivedAt,
+          accrualMethod: leaveType.accrualMethod,
+          yearCycleOverride: leaveType.yearCycleOverride,
+          eventDaysPerEvent: leaveType.eventDaysPerEvent,
+          accrualUnconfigured: leaveType.accrualUnconfigured,
+          roundingMethod: leaveType.roundingMethod,
+          roundingBands: leaveType.roundingBands,
+          entitlementRoundingMethod: leaveType.entitlementRoundingMethod,
+          entitlementRoundingBands: leaveType.entitlementRoundingBands,
+          allowNegativeBalance: leaveType.allowNegativeBalance,
+          maxNegativeBalance: leaveType.maxNegativeBalance,
+        })
         .from(leaveType)
         .where(eq(leaveType.id, p.id))
         .limit(1);
+      // 9fc1a7ab — REVIEW & ACTIVATE: making an inactive leave type active is refused while its policy has a
+      // blocking finding (lib/leave-policy-review.ts — only rules the engine cannot act on as written). A new leave
+      // type starts inactive, so it stays inactive until they are fixed. Warnings never refuse.
+      if (row && row.archivedAt != null) {
+        const blocking = leavePolicyBlockingFindings({
+          ...row,
+          eventDaysPerEvent: row.eventDaysPerEvent == null ? null : Number(row.eventDaysPerEvent),
+          maxNegativeBalance: row.maxNegativeBalance == null ? null : Number(row.maxNegativeBalance),
+        });
+        if (blocking.length > 0) throw new LeavePolicyActivationError(blocking);
+      }
       if (row && row.archivedAt != null && isEarnedAccrualType(row)) {
         const others = await otherActiveAnnualLeaveNames(tx, ctx.tenantId, p.id);
         if (others.length > 0) {
@@ -4948,6 +4979,211 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
     await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'leave-type', aggregateId: p.id, eventType: p.archived ? 'leave-type.archived' : 'leave-type.unarchived', actor: actorOf(ctx), payload: {} });
   });
 }
+/**
+ * 9fc1a7ab (Stage 1) — "DUPLICATE AS NEW LEAVE TYPE": a new leave type that starts from an existing one's settings and
+ * entitlement tables.
+ *
+ * WHAT IS COPIED: every setting on the leave type row (its rules, eligibility, application controls, display and
+ * payroll settings), and its entitlement tables as they stand now (each table's running version, with its tiers and
+ * start date, as a new table of the new type; the default table points at its copy). WHAT IS NEVER COPIED: balances,
+ * ledger rows, applications, generation runs or any other history; the row's identity (code, name, translated names);
+ * its statutory role (only one Annual Leave may exist, and the role is what the engine's statutory rules key on); the
+ * approval rules and the "who gets which table" assignments, which the new type sets on Who approves it and Employee
+ * Assignment.
+ *
+ * The new type starts INACTIVE (not offered to employees, not processed) until an administrator activates it after
+ * Review & Activate — the same state "+ Add New Leave" can create. One transaction: the type, its tables and both
+ * audit events land together or not at all.
+ *
+ * THE COPY NEVER HOLDS A CONFIGURATION THE EXISTING WRITERS REFUSE:
+ *  · Earned Accrual applies only to the Annual Leave (`setLeaveTypeRules`). The copy has no role and a new code, so it
+ *    is never the Annual Leave: an earned method on the source is not copied — the copy's earning method is left
+ *    "not configured" (accrual_method NULL with the bc36c768 marker, which grants and earns nothing), and Review &
+ *    Activate shows it to be chosen. The blocking check `earnedMethodNotAnnual` refuses activation should one get
+ *    there any other way.
+ *  · A balance deduction source is re-checked as `setLeaveTypeRules` checks it: it must still exist, not be archived,
+ *    not be an Event / Lifetime Quota type and not itself deduct from another. The copy then deducts from the SAME
+ *    shared balance as the source; the Duplicate confirmation says so.
+ *  · Each copied entitlement table passes `validateServiceBands` (`copyEntitlementTablesTx`).
+ */
+export async function duplicateLeaveType(
+  ctx: SessionContext,
+  p: { sourceId: string; code: string; name: string },
+): Promise<{ id: string; tablesCopied: number; earnedMethodNotCopied: boolean }> {
+  const code = cleanName(p.code, 'Leave-type code').toUpperCase().replace(/ /g, '_');
+  if (!/^[A-Z][A-Z0-9_]{1,31}$/.test(code)) {
+    throw new Error('Leave-type code must be letters, digits or underscores (e.g. ANNUAL)');
+  }
+  const name = cleanName(p.name, 'Leave-type name');
+  return withTenant(ctx, async (tx) => {
+    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    // The columns copied are every column of the row EXCEPT the ones named here: identity (id, tenant, code, name,
+    // translated names), the statutory role, the status, the creation time, a pending cycle job of the source, and
+    // the default table (re-pointed at its copy below). A column added to leave_type later is copied by default,
+    // which is what "duplicate the settings" means for a new setting.
+    const {
+      id: _id,
+      tenantId: _tenantId,
+      code: _code,
+      name: _name,
+      i18n: _i18n,
+      role: _role,
+      archivedAt: _archivedAt,
+      createdAt: _createdAt,
+      pendingYearCycleJobId: _pendingJob,
+      defaultEntitlementTemplateLineageId: _defaultLineage,
+      ...settingColumns
+    } = getTableColumns(leaveType);
+    const [source] = await tx
+      .select({ sourceId: leaveType.id, sourceDefault: leaveType.defaultEntitlementTemplateLineageId, ...settingColumns })
+      .from(leaveType)
+      .where(eq(leaveType.id, p.sourceId))
+      .limit(1);
+    if (!source) throw new Error('That leave type no longer exists.');
+    const [dupe] = await tx
+      .select({ id: leaveType.id })
+      .from(leaveType)
+      .where(and(isNull(leaveType.archivedAt), sql`lower(${leaveType.name}) = lower(${name})`))
+      .limit(1);
+    if (dupe) throw new DuplicateError(`A leave type named “${name}” already exists.`);
+    const [sameCode] = await tx
+      .select({ id: leaveType.id })
+      .from(leaveType)
+      .where(sql`upper(${leaveType.code}) = ${code}`)
+      .limit(1);
+    if (sameCode) throw new DuplicateError(`A leave type with code “${code}” already exists.`);
+    const { sourceId, sourceDefault, ...settings } = source;
+    if (settings.balanceSourceTypeId != null) {
+      const [src] = await tx
+        .select({ name: leaveType.name, source: leaveType.balanceSourceTypeId, archivedAt: leaveType.archivedAt, yearCycleOverride: leaveType.yearCycleOverride })
+        .from(leaveType)
+        .where(eq(leaveType.id, settings.balanceSourceTypeId))
+        .limit(1);
+      if (!src) throw new Error('The leave type this one deducts its balance from no longer exists. Change the balance deduction source first.');
+      if (src.yearCycleOverride === EVENT_CYCLE_OVERRIDE) {
+        throw new Error(`${src.name} is given per event (Event / Lifetime Quota) and has no balance to deduct from. Change the balance deduction source first.`);
+      }
+      if (src.archivedAt) {
+        throw new Error(`${src.name} is archived and cannot be used as a balance deduction source. Change the balance deduction source first.`);
+      }
+      if (src.source != null) {
+        throw new Error(`${src.name} already deducts from another leave type. Change the balance deduction source first.`);
+      }
+    }
+    // The copy is never the Annual Leave (no role, a new code), so an Earned Accrual method is not carried over.
+    const earnedDropped = isEarnedMethod(settings.accrualMethod) && !isEarnedAccrualType({ role: null, code });
+    const earningReset = earnedDropped ? { accrualMethod: null, accrualUnconfigured: sql`now()` } : {};
+    const [row] = await tx
+      .insert(leaveType)
+      .values({ ...settings, ...earningReset, tenantId: ctx.tenantId, code, name, role: null, archivedAt: sql`now()` })
+      .returning({ id: leaveType.id })
+      .catch((e) => {
+        if (isUniqueViolation(e)) throw new DuplicateError(`A leave type with code “${code}” already exists.`);
+        throw e;
+      });
+    const copied = await copyEntitlementTablesTx(tx, ctx, {
+      fromLeaveTypeId: sourceId,
+      toLeaveTypeId: row.id,
+      asOf: todayInKualaLumpur(),
+    });
+    const newDefault = sourceDefault ? (copied.lineageMap.get(sourceDefault) ?? null) : null;
+    if (newDefault) {
+      await tx.update(leaveType).set({ defaultEntitlementTemplateLineageId: newDefault }).where(eq(leaveType.id, row.id));
+    }
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId,
+      aggregateType: 'leave-type',
+      aggregateId: row.id,
+      eventType: 'leave-type.created',
+      actor: actorOf(ctx),
+      payload: {
+        code,
+        name,
+        active: false,
+        duplicatedFrom: sourceId,
+        tablesCopied: copied.lineageMap.size,
+        tableVersionsCopied: copied.versionsCopied,
+        earnedMethodNotCopied: earnedDropped ? settings.accrualMethod : null,
+      },
+    });
+    return { id: row.id, tablesCopied: copied.lineageMap.size, earnedMethodNotCopied: earnedDropped };
+  });
+}
+
+/** 9fc1a7ab — what archiving a leave type would leave behind, read for ONE type when Archive is pressed. */
+export type LeaveTypeArchiveCheck = {
+  leaveTypeId: string;
+  name: string;
+  archived: boolean;
+  /** Employees an entitlement table of this type reaches today (the overlap report's own count). */
+  employeesCovered: number;
+  /** Table versions of this type that start after today. */
+  futureTableVersions: number;
+  /** Applications for this type still waiting for a decision. Capped: more than 1,000 reads as 1,000+. */
+  pendingApplications: number;
+  /** Employees whose ledger for this type does not net to zero. Capped like the pending count. */
+  employeesWithBalance: number;
+};
+
+const ARCHIVE_CHECK_CAP = 1000;
+
+/**
+ * 9fc1a7ab — the archive pre-check. Archiving keeps every record (it only stops the type being offered and processed),
+ * so nothing here refuses: it tells the administrator what is still attached before they confirm. Bounded and asked
+ * for one type at a time, only when Archive is pressed: the coverage count is the overlap report the Employee
+ * Assignment tab already reads (one set-based statement), and the three counts are capped at 1,000.
+ */
+export async function leaveTypeArchiveCheck(
+  ctx: SessionContext,
+  p: { leaveTypeId: string; asOf: string },
+): Promise<LeaveTypeArchiveCheck | null> {
+  return withTenant(ctx, async (tx) => {
+    const [type] = await tx
+      .select({
+        id: leaveType.id,
+        name: leaveType.name,
+        archivedAt: leaveType.archivedAt,
+        defaultLineage: leaveType.defaultEntitlementTemplateLineageId,
+      })
+      .from(leaveType)
+      .where(eq(leaveType.id, p.leaveTypeId))
+      .limit(1);
+    if (!type) return null;
+    const overlap = await checkEntitlementTableOverlapTx(tx, { leaveTypeIds: [type.id], asOf: p.asOf });
+    // The employees each table selects, plus — when the type has a default table — everyone no table selects,
+    // whom the default reaches (the overlap report's own `uncoveredByType`, as the table cards count it).
+    const covered =
+      [...overlap.membersByTable.values()].reduce((a, b) => a + b, 0) +
+      (type.defaultLineage ? (overlap.uncoveredByType.get(type.id) ?? 0) : 0);
+    const [future] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(entitlementTemplate)
+      .where(and(eq(entitlementTemplate.leaveTypeId, type.id), sql`${entitlementTemplate.validFrom} > ${p.asOf}::date`));
+    const [pending] = await tx.execute<{ n: number }>(sql`
+      select count(*)::int as n from (
+        select 1 from ${leaveRequest}
+        where ${leaveRequest.leaveTypeId} = ${type.id} and ${leaveRequest.status} = 'pending'
+        limit ${ARCHIVE_CHECK_CAP + 1}) x`);
+    const [balances] = await tx.execute<{ n: number }>(sql`
+      select count(*)::int as n from (
+        select ${leaveLedger.employmentId} from ${leaveLedger}
+        where ${leaveLedger.leaveTypeId} = ${type.id}
+        group by ${leaveLedger.employmentId}
+        having sum(${leaveLedger.days}) <> 0
+        limit ${ARCHIVE_CHECK_CAP + 1}) x`);
+    const cap = (n: unknown) => Math.min(Number(n ?? 0), ARCHIVE_CHECK_CAP + 1);
+    return {
+      leaveTypeId: type.id,
+      name: type.name,
+      archived: type.archivedAt != null,
+      employeesCovered: covered,
+      futureTableVersions: Number(future?.n ?? 0),
+      pendingApplications: cap(pending?.n),
+      employeesWithBalance: cap(balances?.n),
+    };
+  });
+}
+
 /** Thrown when a leave type cannot be deleted because real leave history hangs off it. Names the tables
  *  that hold it, so the admin is told WHICH kind of history rather than "in use". */
 export class LeaveTypeHasHistoryError extends Error {

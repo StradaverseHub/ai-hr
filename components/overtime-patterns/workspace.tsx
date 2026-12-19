@@ -26,12 +26,14 @@ import {OvertimeIssues} from './calculation-result';
 import {OvertimeSettingsPostingPreview,OvertimeSettingsTable} from './overtime-settings';
 import {OvertimeEligibilityStep,useEligibilitySummary,type OvertimeEmployeeOption} from './eligibility-step';
 import {OvertimeEligibilityPreviewPanel} from './eligibility-preview';
+import {OvertimeCalculationRulesStep,useCalculationRulesSummary} from './calculation-rules-step';
 import {todayInKualaLumpur} from '@/lib/hr-date';
 
 /** Board 4197534a: General Settings, Eligibility and Preview can be opened in any order; nothing typed is lost when
  * switching. Save Draft needs only the Code and Name; everything else is checked when the pattern is switched on
- * ("Activate from [date]" on Preview) and again when overtime is worked out. */
-export const OVERTIME_WORKSPACE_SECTIONS=['basic','eligibility','preview'] as const;
+ * ("Activate from [date]" on Preview) and again when overtime is worked out. Board 24f1f0c9 adds Step 3 Calculation
+ * Rules; Preview becomes Step 4. */
+export const OVERTIME_WORKSPACE_SECTIONS=['basic','eligibility','calculation','preview'] as const;
 const STEPS=OVERTIME_WORKSPACE_SECTIONS.length;
 type Section=typeof OVERTIME_WORKSPACE_SECTIONS[number];
 const button='min-h-10 rounded-lg border border-border px-3 py-2 text-sm hover:bg-accent disabled:opacity-50';
@@ -72,7 +74,11 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
   const router=useRouter();
   const choiceText=useOvertimeChoiceText();
   const summary=useEligibilitySummary();
+  const rulesSummary=useCalculationRulesSummary();
   const [pattern,setPattern]=useState<OvertimePattern>(()=>initialDefinition);
+  // 24f1f0c9: Remove in Step 3 posts calculationRules:null so the server drops saved rules; an untouched draft never posts
+  // the key and the saved rules stay (lib/overtime-pattern-editor-scope.ts).
+  const [rulesRemoved,setRulesRemoved]=useState(false);
   // 948d1662: a saved Pay Item is kept on a projected older draft only when it pays by hours (the table's Minutes/Hours units).
   const [settings,setSettings]=useState<OvertimeSettings|null>(()=>definitionToOvertimeSettings(initialDefinition,id=>setup.payItems.some(item=>item.id===id&&item.pricedBy==='hours')));
   const [code,setCode]=useState(detail?.pattern.code??'');
@@ -97,6 +103,7 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
   const archived=Boolean(detail?.pattern.archivedAt);
   const editable=!readOnly&&(!detail||detail.writable)&&(!version||!version.activatedAt)&&!archived;
   const draft:OvertimeEditorDraft={code,name,description,definition:pattern,companyIds,...(settings?{settings}:{}),plannedEligibility:planned};
+  if(rulesRemoved&&!pattern.calculationRules)draft.definition={...pattern,calculationRules:null};
   const fingerprint=JSON.stringify(draft);
   const baseline=useRef(fingerprint);
   const dirty=fingerprint!==baseline.current;
@@ -168,6 +175,7 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
     {label:t('previewStep.companies'),value:companyIds.length>3?t('previewStep.companyCount',{count:companyIds.length}):companyIds.map(companyName).join(', ')||'—'},
     {label:t('previewStep.eligibility'),value:[criteriaText||t('previewStep.everyone'),planned.employmentIds.length?t('previewStep.named',{count:planned.employmentIds.length}):null].filter(Boolean).join(' · ')},
     {label:t('previewStep.appliesFrom'),value:planned.from??'—'},
+    {label:t('calculationRules.title'),value:rulesSummary(pattern.calculationRules)},
   ];
   const canActivate=editable&&Boolean(version)&&!dirty&&Boolean(preview?.ready)&&!previewLoading;
   const versionAssignments=detail?.assignments.filter(assignment=>assignment.versionId===version?.id&&!assignment.supersededAt)??[];
@@ -192,11 +200,14 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
           <div className="grid gap-4 sm:grid-cols-2"><div><Field label={t('guided.patternLabel')}><input required className={inputCls} maxLength={64} value={code} readOnly={Boolean(detail)} onChange={event=>setCode(event.target.value)}/></Field><p className="mt-1 text-xs text-muted-foreground">{t('editor.codeHelp')}</p></div><Field label={t('guided.patternName')}><input required className={inputCls} maxLength={160} value={name} onChange={event=>setName(event.target.value)}/></Field></div>
           <Field label={t('description')}><textarea className={inputCls} rows={3} maxLength={2000} value={description} onChange={event=>setDescription(event.target.value)}/></Field>
           <fieldset className="space-y-2"><legend className="text-sm font-medium">{t('guided.dayTypes')}</legend><div className="flex flex-wrap gap-4">{(setup.choices.dayType??[]).map(option=><label key={option.id} className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={overtimeDayTypes(pattern.eligibility)?.includes(option.id)??false} onChange={event=>{const selected=overtimeDayTypes(pattern.eligibility)??[];setPattern(withOvertimeDayTypes(pattern,event.target.checked?[...selected,option.id]:selected.filter(id=>id!==option.id)));}}/>{choiceText('dayType',option)}</label>)}</div>{overtimeDayTypes(pattern.eligibility)===null?<p className="text-xs text-muted-foreground">{t('guided.dayTypesAdvanced')}</p>:<p className="text-xs text-muted-foreground">{t('guided.dayTypesNotPaid')}</p>}</fieldset>
-          {settings?<OvertimeSettingsTable value={settings} onChange={setSettings} payItems={setup.payItems} companyIds={companyIds} disabled={!editable}/>:<div className="space-y-2 rounded-xl border border-border p-4"><h3 className="font-semibold">{t('settingsTable.title')}</h3><p className="text-sm text-muted-foreground">{t('settingsTable.custom')}</p><OvertimeSetupSummary name={name} code={code} description={description} pattern={pattern} choices={choices} assignments={[]} earningItems={setup.earningItems} onEdit={()=>{}}/></div>}
+          {settings?<><OvertimeSettingsTable value={settings} onChange={setSettings} payItems={setup.payItems} companyIds={companyIds} disabled={!editable}/><p className="text-xs text-muted-foreground">{t('calculationRules.rangeOrder')}</p></>:<div className="space-y-2 rounded-xl border border-border p-4"><h3 className="font-semibold">{t('settingsTable.title')}</h3><p className="text-sm text-muted-foreground">{t('settingsTable.custom')}</p><OvertimeSetupSummary name={name} code={code} description={description} pattern={pattern} choices={choices} assignments={[]} earningItems={setup.earningItems} onEdit={()=>{}}/></div>}
           {hasAdvancedEligibility(pattern)?<details className="rounded-xl border border-border p-4"><summary className="cursor-pointer text-sm font-medium">{t('editor.advancedConditions')}</summary><p className="mt-2 text-xs text-muted-foreground">{t('editor.advancedConditionsHelp')}</p><fieldset disabled className="mt-3"><OvertimeEligibilitySection pattern={pattern} onChange={()=>{}} choices={choices}/></fieldset></details>:null}
         </div>
         <div role="tabpanel" id="ot-panel-eligibility" aria-labelledby="ot-tab-eligibility" hidden={section!=='eligibility'} className="space-y-4 rounded-xl border border-border bg-card p-5">
           <OvertimeEligibilityStep setup={setup} companyIds={companyIds} onCompanies={setCompanyIds} planned={planned} onPlanned={setPlanned} employeeOptions={employeeOptions} onEmployeeOptions={setEmployeeOptions} code={code} disabled={!editable}/>
+        </div>
+        <div role="tabpanel" id="ot-panel-calculation" aria-labelledby="ot-tab-calculation" hidden={section!=='calculation'} className="space-y-4 rounded-xl border border-border bg-card p-5">
+          <OvertimeCalculationRulesStep value={pattern.calculationRules} onChange={calculationRules=>{setRulesRemoved(!calculationRules);setPattern(({calculationRules:_previous,...current})=>calculationRules?{...current,calculationRules}:current);}} disabled={!editable}/>
         </div>
       </fieldset>
       {editable?<div className="mt-4 flex items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{t(dirty?'unsaved':'savedState')}</span><ActionButton guardNavigation aria-busy={pending} type="submit" className={button} disabled={pending}>{t(pending?'working':'saveDraft')}</ActionButton></div>:<p className="mt-4 text-sm text-muted-foreground">{t(readOnly?'editor.viewOnly':'immutableHelp')}</p>}

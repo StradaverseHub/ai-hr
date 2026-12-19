@@ -60,9 +60,9 @@ describe('Overtime Patterns uses the existing Attendance access and storage owne
   expect(controls).not.toContain('<textarea');expect(controls).not.toMatch(/\beval\s*\(|new Function/);
   expect(workspace).toContain('savedRevision={savedRevision}');
  });
- it('keeps incomplete drafts non-executable while the three steps stay freely navigable (4197534a)',()=>{
+ it('keeps incomplete drafts non-executable while the steps stay freely navigable (4197534a; 24f1f0c9 adds Calculation Rules)',()=>{
   expect(workspace).toContain('validateOvertimePatternDraft(props.version.definition)');
-  expect(workspace).toContain("OVERTIME_WORKSPACE_SECTIONS=['basic','eligibility','preview']");
+  expect(workspace).toContain("OVERTIME_WORKSPACE_SECTIONS=['basic','eligibility','calculation','preview']");
   // Free navigation: no step gate before moving between tabs.
   expect(workspace).toContain('function moveTab(next:Section) {setSection(next);}');expect(workspace).not.toContain('checkStep(');
   expect(workspace).toContain('validateOvertimePatternDraft(pattern)');

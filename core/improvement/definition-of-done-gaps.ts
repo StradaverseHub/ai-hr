@@ -49,6 +49,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // 6c833a14 (owner exception, 4 Dec 2026, "List like siblings"): the Payroll Exclusion page ships with its
  // guide link (admin-payroll-statutory); its semantic read would be a new AI guidance purpose, so it waits beside CP38.
  'page:/payroll/exclusion',
+ // f03e1456 (owner decision, 18 Dec 2026, "List beside siblings"; listed like 73772a36's Leave Management): the Leave
+ // Reasons page ships with its guide link (admin-leave-attendance); its semantic read would be a new AI guidance purpose.
+ 'page:/admin/leave-config/reasons',
  // 6bffcfc9 (owner exception, 1 Dec 2026, "List like siblings"): the Borang A and BBCD Detail Listings ship with their guide
  // links; their semantic reads would be a new AI guidance purpose, so they wait beside the Borang A and BBCD previews.
  'page:/payroll/borang-a/listing','page:/payroll/borang-bbcd/listing',
@@ -130,11 +133,17 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/attendance/settings/registered-devices','page:/admin/attendance/settings/work-schedule-overtime','page:/admin/card-assignment',
  'page:/admin/holidays/groups','page:/admin/holidays/groups/new','page:/admin/holidays/replacements','page:/admin/job-descriptions',
  'page:/admin/job-descriptions/configuration','page:/admin/job-descriptions/new','page:/admin/leave','page:/admin/leave-approval',
+ // 9fc1a7ab Stage 1 (owner decision, 18 Dec 2026, "Yes, list them"): the new Employee Assignment and Leave Policy tabs of
+ // Leave Configuration ship beside these Leave Settings pages with the same three gaps; their semantic reads would be a new
+ // AI guidance purpose, outside this change.
+ 'page:/admin/leave-config/assignment',
  'page:/admin/leave-config/bf-import','page:/admin/leave-config/data-import','page:/admin/leave-config/entitlement-tables',
  'page:/admin/leave-config/history-import','page:/admin/leave-config/import','page:/admin/leave-config/leave-credit/rules',
  // 73772a36 (owner decision, 17 Dec 2026, "List beside siblings"): the new Leave Management page ships beside these Leave
  // Settings pages with the same three gaps; its semantic read would be a new AI guidance purpose, outside this change.
  'page:/admin/leave-config/leave-management',
+ // 9fc1a7ab: see Employee Assignment above.
+ 'page:/admin/leave-config/policy',
  'page:/admin/leave-config/records','page:/admin/leave-config/records/balances','page:/admin/leave-config/records/entitlement',
  'page:/admin/leave-config/special-setting','page:/admin/leave/adjustments','page:/admin/leave/application-rules',
  'page:/admin/leave/approval','page:/admin/leave/audit','page:/admin/leave/entitlements','page:/admin/leave/entitlements/archive',

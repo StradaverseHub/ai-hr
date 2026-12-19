@@ -150,7 +150,8 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // 50d9b809 — ELEVEN: Shared Leave Groups took a row and a group in the same commit, directly after
     // Entitlements (its editor was a pop-up on that screen), so the two `toEqual`s above moved together.
     // 73772a36 — TWELVE: Leave Management took a row (a Leave > HR row since revision 3) and a group in the same commit.
-    expect(ROWS).toHaveLength(12);
+    // f03e1456 — THIRTEEN: Leave Reasons took a row (a Leave > Settings card) and a group in the same commit.
+    expect(ROWS).toHaveLength(13);
   });
 
   it('5ca446db — the Leave Inquiry door is the only child with no map group, and it is where r269 put it', () => {
@@ -173,10 +174,12 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // spelling follows the property rather than the index, and both neighbours are pinned.
     // 73772a36 — UPDATED, NOT LOOSENED: Leave Management is appended below Special Setting.
     // 67ecc50f — UPDATED, NOT LOOSENED: Leave Data Import (now the last Settings card) is appended below it.
-    expect(CHILDREN.map((c) => c.labelKey).slice(-5)).toEqual([
+    // f03e1456 — UPDATED, NOT LOOSENED: Leave Reasons sits between Special Setting and Leave Management.
+    expect(CHILDREN.map((c) => c.labelKey).slice(-6)).toEqual([
       'leaveCompanyRules',
       'employeeLeaveInquiry',
       'leaveSpecialSetting',
+      'leaveReasons',
       'leaveManagement',
       'leaveDataImport',
     ]);
@@ -208,7 +211,10 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     expect(read('app/admin/leave-config/adjustments/page.tsx')).toContain('<Link href={LEAVE_CONFIG_RECORDS_HREF}');
     expect(onMap).toEqual([
       '/admin/leave-config/types',
+      // 9fc1a7ab — Leave Configuration's four tabs.
+      '/admin/leave-config/policy',
       '/admin/leave-config/entitlement-tables',
+      '/admin/leave-config/assignment',
       // 50d9b809 — its row is directly after Entitlements, so its screen follows Entitlements' two tabs.
       '/admin/leave-config/shared-groups',
       // r279 — its row follows, so its screen follows on the flattened map.
@@ -226,7 +232,9 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
       // r281 — its ROW is last (after the inquiry row, where the reporter drew it), so its screen is last
       // among the rows whose destinations live under the module.
       '/admin/leave-config/special-setting',
-      // 73772a36 — Leave Management, after Special Setting as its row is (a Leave > HR row since revision 3).
+      // f03e1456 — Leave Reasons, after Special Setting as its Settings card is.
+      '/admin/leave-config/reasons',
+      // 73772a36 — Leave Management, after Leave Reasons as its row is (a Leave > HR row since revision 3).
       '/admin/leave-config/leave-management',
       // 67ecc50f — r378's canonical importer, LAST as its Settings card is; guarded aliases are verified below.
       '/admin/leave-config/data-import',
@@ -317,8 +325,10 @@ describe('§B · no Leave Config page renders the nine-screen pill row', () => {
     // 3f15ffdb (r362) — STILL THREE, and that is the assertion doing its job rather than a gap in it:
     // Leave History Data Import took a group of ONE, so it draws no strip and this list did not grow.
     // Had it been built as a third tab of `adjustments` that entry would read `['adjustments', 3]` here.
+    // 9fc1a7ab — Leave Configuration (the `entitlements` row) has four tabs: Leave Type, Leave Policy, Entitlement Table
+    // and Employee Assignment.
     expect(withTabs).toEqual([
-      ['entitlements', 2],
+      ['entitlements', 4],
       ['adjustments', 2],
       ['leaveCredit', 2],
     ]);
@@ -343,7 +353,9 @@ describe('§C · every page\'s heading is its submenu row, and its description i
       // r378 one canonical import id replaces two row ids.
       // 50d9b809 — FOURTEEN, with `sharedGroups`: the one screen of its own row.
       // 73772a36 — FIFTEEN, with `leaveManagement`: the one screen of its own row.
-      expect(ids).toHaveLength(15);
+      // f03e1456 — SIXTEEN, with `leaveReasons`: the one screen of its own row.
+      // 9fc1a7ab — EIGHTEEN (batch12), with Leave Configuration's `leavePolicy` and `employeeAssignment` tabs.
+      expect(ids).toHaveLength(18);
     for (const id of ids) {
       const group = leaveConfigGroupOf(id);
       const header = await leaveConfigPageHeader(id);
@@ -354,9 +366,12 @@ describe('§C · every page\'s heading is its submenu row, and its description i
       expect(header.description.length, id).toBeGreaterThan(0);
     }
     // The two tabs of a row share one heading and one description.
-    const ent = await Promise.all((['leaveTypes', 'entitlementTables'] as const).map(leaveConfigPageHeader));
+    const ent = await Promise.all(
+      (['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment'] as const).map(leaveConfigPageHeader),
+    );
     expect(new Set(ent.map((h) => `${h.title}|${h.description}`)).size).toBe(1);
-    expect(ent[0].title).toBe('Entitlements');
+    // 9fc1a7ab — the row is renamed Leave Configuration.
+    expect(ent[0].title).toBe('Leave Configuration');
     const adj = await Promise.all((['adjustments', 'importLeaveData'] as const).map(leaveConfigPageHeader));
     expect(new Set(adj.map((h) => `${h.title}|${h.description}`)).size).toBe(1);
     expect(adj[0].title).toBe('Leave Adjustments');
@@ -417,6 +432,8 @@ describe('§C · every page\'s heading is its submenu row, and its description i
         specialSetting: 'admin.leaveConfigSpecialSetting.pageDescription',
         // 73772a36 — its own namespace: the workspace describes itself (find an employee, review their leave).
         leaveManagement: 'admin.leaveManagement.pageDescription',
+        // f03e1456 — its own namespace: the list describes itself (the reasons employees choose from).
+        leaveReasons: 'admin.leaveReasons.pageDescription',
     };
     for (const [group, key] of Object.entries(descriptionKeys)) {
       const [ns, leaf] = [key.slice(0, key.lastIndexOf('.')), key.slice(key.lastIndexOf('.') + 1)];
@@ -431,7 +448,7 @@ describe('§C · every page\'s heading is its submenu row, and its description i
       expect(getPath(en, key)).not.toBe('Leave types and their entitlement policies');
     }
     // The heading strings the reporter listed, in English.
-    expect(en.nav.leaveEntitlements).toBe('Entitlements');
+    expect(en.nav.leaveEntitlements).toBe('Leave Configuration'); // 9fc1a7ab — renamed from Entitlements
     expect(en.nav.leaveSharedGroups).toBe('Shared Leave Groups');
     expect(en.nav.leaveBalanceHealth).toBe('Leave Balance Health');
     expect(en.nav.leaveAdjustments).toBe('Leave Adjustments');
@@ -667,8 +684,12 @@ describe('§E · the strings, six locales', () => {
     expect(en.admin.leaveConfigMap.item.entitlementArchive).toBe('Configuration record');
     expect(en.admin.leaveConfigMap.item.ledgerArchive).toBe('Balance record');
     expect(en.admin.leaveConfigMap.item.adjustments).toBe('Adjust balances');
-    expect(en.admin.leaveConfigMap.item.leaveTypes).toBe('Leave types');
-    expect(en.admin.leaveConfigMap.item.entitlementTables).toBe('Entitlement tables');
+    // 9fc1a7ab — UPDATED, NOT LOOSENED: the reporter's own tab names for Leave Configuration. The old claims read
+    // 'Leave types' and 'Entitlement tables'.
+    expect(en.admin.leaveConfigMap.item.leaveTypes).toBe('Leave Type');
+    expect(en.admin.leaveConfigMap.item.leavePolicy).toBe('Leave Policy');
+    expect(en.admin.leaveConfigMap.item.entitlementTables).toBe('Entitlement Table');
+    expect(en.admin.leaveConfigMap.item.employeeAssignment).toBe('Employee Assignment');
     // 3f15ffdb (r362) — UPDATED, NOT LOOSENED, and the old claim is quoted so the change is legible:
     // this read `expect(en.admin.leaveConfigMap.item.importLeaveData).toBe('Import leave data')`.
     // That name became ambiguous the moment a second importer joined the menu, because "leave data" is

@@ -5,8 +5,9 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Plus } from 'lucide-react';
-import { Button, Field, btnPrimary, inputCls } from '../ui';
+import { Button, btnPrimary } from '../ui';
 import { LeaveDurationFields, type LeaveTypeOption } from '../leave-duration-fields';
+import { LeaveReasonField, type LeaveReasonChoice } from './leave-reason-field';
 
 type Action = (fd: FormData, inlineErrors?: boolean) => void | Promise<void | {error?:string;redirectTo?:string}>;
 
@@ -28,6 +29,7 @@ export function RequestLeaveDialog({
   submitAction,
   previewAction,
   summaryAction,
+  reasons,
 }: {
   types: LeaveTypeOption[];
   startDefault?: string;
@@ -50,6 +52,8 @@ export function RequestLeaveDialog({
   /** Employee apply-popup enhancement: Taken / Pending / Balance / Available for the selected type. Required — this is
    *  the only consumer of LeaveDurationFields' summary block. */
   summaryAction: SummaryAction;
+  /** f03e1456 — the tenant's active leave reasons (Leave Settings > Leave Reasons). Empty or absent: the typed box. */
+  reasons?: readonly LeaveReasonChoice[];
 }) {
   const t = useTranslations('leave');
   const [open, setOpen] = useState(false);
@@ -136,9 +140,7 @@ export function RequestLeaveDialog({
               summaryAction={summaryAction}
               onZeroDaysChange={setZeroDays}
             />
-            <Field label={t('fieldReason')}>
-              <input name="reason" className={inputCls} placeholder={t('reasonPlaceholder')} />
-            </Field>
+            <LeaveReasonField reasons={reasons} />
             {error&&<p ref={errorRef} role="alert" tabIndex={-1} className="rounded-md border border-destructive p-3 text-sm text-destructive sm:col-span-2">{error}</p>}
             {zeroDays&&<p role="status" className="text-sm text-muted-foreground sm:col-span-2">{t('zeroDaysHint')}</p>}
             <div className="flex items-end justify-end gap-3 sm:col-span-2">

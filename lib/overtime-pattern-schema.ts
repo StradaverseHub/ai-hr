@@ -1,4 +1,5 @@
 import { OVERTIME_LIMITS as L, OVERTIME_NUMERIC_FIELDS, OVERTIME_SELECTION_FIELDS, OVERTIME_ASSIGNMENT_SELECTION_FIELDS, OvertimePatternError, type OvertimeAnalysis, type OvertimeAssignmentTarget, type OvertimeCondition, type OvertimeCurrency, type OvertimeExpression, type OvertimeField, type OvertimeIssue, type OvertimePattern, type OvertimePayment, type OvertimeRoundingMode, type OvertimeSelectionField, type OvertimeUnit, OVERTIME_QUANTITY_UNITS, type OvertimeQuantityUnit } from './overtime-pattern-model';
+import { parseOvertimePatternCalculationRules } from './overtime-pattern-calculation-rules';
 export function overtimeRefuse(code: OvertimeIssue['code'], path: string, detail: string): never { throw new OvertimePatternError({ code, path, severity: 'error', detail }); }
 export function overtimeObject(raw: unknown, path: string): Record<string, unknown> {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw) || ![Object.prototype, null].includes(Object.getPrototypeOf(raw)))
@@ -228,7 +229,7 @@ function state(currency: OvertimeCurrency, definitionUnits: Map<string, Overtime
 /** Strict whole-tree validation; inactive branches and unused definitions are still checked. */
 function parseOvertimePattern(raw: unknown, draft: boolean): OvertimePattern {
     const r = overtimeObject(raw, 'pattern');
-    overtimeKeys(r, ['v', 'currency', 'definitions', 'eligibilityBasis', 'durationAllocation', 'eligibility', 'eligibleMinutes', 'durationCap', 'durationRounding', 'deductions', 'rates', 'paymentCap', 'moneyRounding', 'dayMinutes'], 'pattern');
+    overtimeKeys(r, ['v', 'currency', 'definitions', 'eligibilityBasis', 'durationAllocation', 'eligibility', 'eligibleMinutes', 'durationCap', 'durationRounding', 'deductions', 'rates', 'paymentCap', 'moneyRounding', 'dayMinutes', 'calculationRules'], 'pattern');
     if (r.v !== 1)
         overtimeRefuse('invalid', 'pattern.v', 'Unsupported overtime schema version.');
     const currencyRaw = overtimeObject(r.currency, 'currency');
@@ -366,7 +367,8 @@ function parseOvertimePattern(raw: unknown, draft: boolean): OvertimePattern {
     let dayMinutes: string | null | undefined;
     if (r.dayMinutes !== undefined)
         dayMinutes = r.dayMinutes === null ? null : draft ? controlString(r.dayMinutes, 'dayMinutes', 16) : overtimeDecimal(r.dayMinutes, 'dayMinutes', true);
-    const pattern: OvertimePattern = { v: 1, currency, definitions, eligibilityBasis: r.eligibilityBasis, durationAllocation: r.durationAllocation, eligibility: s.condition(r.eligibility, 'eligibility'), eligibleMinutes: minutes(r.eligibleMinutes, 'eligibleMinutes'), durationCap: minutes(r.durationCap, 'durationCap'), durationRounding, deductions, rates, paymentCap: money(r.paymentCap, 'paymentCap'), moneyRounding: { stage: round.stage as 'line' | 'dayMapping', mode: round.mode as OvertimeRoundingMode }, ...(dayMinutes !== undefined ? { dayMinutes } : {}) };
+    const calculationRules = r.calculationRules === undefined ? undefined : parseOvertimePatternCalculationRules(r.calculationRules, 'calculationRules', draft);
+    const pattern: OvertimePattern = { v: 1, currency, definitions, eligibilityBasis: r.eligibilityBasis, durationAllocation: r.durationAllocation, eligibility: s.condition(r.eligibility, 'eligibility'), eligibleMinutes: minutes(r.eligibleMinutes, 'eligibleMinutes'), durationCap: minutes(r.durationCap, 'durationCap'), durationRounding, deductions, rates, paymentCap: money(r.paymentCap, 'paymentCap'), moneyRounding: { stage: round.stage as 'line' | 'dayMapping', mode: round.mode as OvertimeRoundingMode }, ...(dayMinutes !== undefined ? { dayMinutes } : {}), ...(calculationRules !== undefined ? { calculationRules } : {}) };
     if (!draft)
         validateQuantityShape(pattern);
     const error = draft ? undefined : analyzeValidatedPattern(pattern).issues.find(i => i.severity === 'error');
