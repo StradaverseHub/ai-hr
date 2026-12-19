@@ -10,6 +10,7 @@ import { tenantMutation } from '../db/tenant-mutation';
 import { and, desc, eq, getTableColumns, getTableName, inArray, isNotNull, isNull, or, sql, type AnyColumn } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
+import { isAdmin } from '../lib/authz-model';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { inTenantTransaction } from './tenant-transaction';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
@@ -1786,6 +1787,7 @@ export async function createHoliday(
 ) {
   p = { ...p, states: p.states ? [...p.states] : undefined };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  assertHolidayAdmin(ctx);
   const scopes = holidayScopeStates(p.states, p.state);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.holidayDate)) throw new Error('Holiday date must be YYYY-MM-DD');
   const country = isoCode(p.country, 'MY', 'Country');
@@ -1840,8 +1842,17 @@ export type CreateHolidayInput = {
 export const OFFERED_HOLIDAY_TYPES = ['public', 'company'] as const;
 const OPTIONAL_RETIRED_MESSAGE =
   `Optional holidays are no longer offered. Choose Public Holiday or ${ORGANISATION_NAME_DEFAULTS.en['legalEntity.one']} Holiday.`;
+// Owner decision (2f9fa1de, 20 Dec 2026): a Company Holiday belongs to a Holiday Group, never to a company. A
+// company-scoped row replaces that company's whole calendar for the year (core/holidays.ts Step 1), so a new
+// company-scoped Company Holiday would wipe its staff's public holidays. Existing company rows keep working as they are.
 const COMPANY_HOLIDAY_SCOPE_MESSAGE =
-  `A ${ORGANISATION_NAME_DEFAULTS.en['legalEntity.one']} Holiday must belong to a ${ORGANISATION_NAME_DEFAULTS.en['legalEntity.oneLower']} or a Holiday Group, so it never applies to everyone.`;
+  `A ${ORGANISATION_NAME_DEFAULTS.en['legalEntity.one']} Holiday must belong to a Holiday Group, so it never applies to everyone.`;
+/** 2f9fa1de — the holiday writers check the administrator themselves. Row security on holiday (0006) checks is_admin()
+ *  only on rows written (WITH CHECK), not on rows deleted (USING is tenant only), so a delete must not rely on it. */
+const HOLIDAY_ADMIN_MESSAGE = 'Only an HR administrator can change holidays.';
+function assertHolidayAdmin(ctx: SessionContext) {
+  if (!isAdmin(ctx)) throw new Error(HOLIDAY_ADMIN_MESSAGE);
+}
 const NATIONAL_OR_STATES_MESSAGE = 'A holiday is either National or for one or more states, not both.';
 const HOLIDAY_SET_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -1907,7 +1918,7 @@ export async function createHolidayTx(
   // 2f9fa1de — 'optional' is no longer offered for a new holiday (existing rows keep it), and a Company Holiday
   // belongs to a company or a Holiday Group, so a company's own day never applies to everyone by accident.
   if (holidayType === 'optional' && !p.allowRetiredType) throw new Error(OPTIONAL_RETIRED_MESSAGE);
-  if (holidayType === 'company' && !companyId && !holidayGroupId) throw new Error(COMPANY_HOLIDAY_SCOPE_MESSAGE);
+  if (holidayType === 'company' && !holidayGroupId) throw new Error(COMPANY_HOLIDAY_SCOPE_MESSAGE);
   // Scope is single-axis: national, state, business-group, OR holiday-group — never two at once (mirrors
   // the DB CHECK holiday_scope_excl; thrown here so the user gets a clear message before the constraint).
   if ([state, companyId, holidayGroupId].filter(Boolean).length > 1)
@@ -2047,6 +2058,7 @@ export async function updateHoliday(
 ) {
   p = { ...p, states: p.states ? [...p.states] : undefined };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  assertHolidayAdmin(ctx);
   // Validate up front (before any DB work), reusing create's guards so update is no laxer than create.
   if (p.holidayDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(p.holidayDate)) {
     throw new Error('Holiday date must be YYYY-MM-DD');
@@ -2103,7 +2115,10 @@ export async function updateHoliday(
     }
     // 2f9fa1de — no holiday becomes 'optional' any more; one that already is may stay so.
     if (nextType === 'optional' && befores.some((r) => r.holidayType !== 'optional')) throw new Error(OPTIONAL_RETIRED_MESSAGE);
-    if (nextType === 'company' && !before.companyId && !before.holidayGroupId) throw new Error(COMPANY_HOLIDAY_SCOPE_MESSAGE);
+    // Switching to Company Holiday needs a Holiday Group row; a row that already is one keeps its type on any edit.
+    if (nextType === 'company' && !before.holidayGroupId && befores.some((r) => r.holidayType !== 'company')) {
+      throw new Error(COMPANY_HOLIDAY_SCOPE_MESSAGE);
+    }
     const afterName = nextName ?? before.name;
     const afterDate = p.holidayDate ?? before.holidayDate;
     if (!before.companyId && !before.holidayGroupId && (scopeChanged || afterName !== before.name || afterDate !== before.holidayDate)) {
@@ -2244,6 +2259,9 @@ export async function updateHoliday(
 export async function deleteHoliday(ctx: SessionContext, p: { id: string }) {
   p = { ...p };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  // 2f9fa1de — row security does not stop a tenant member's DELETE on holiday (0006: tenant-only USING), so this check
+  // is what keeps a non-administrator from removing holidays.
+  assertHolidayAdmin(ctx);
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);

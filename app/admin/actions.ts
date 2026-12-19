@@ -1397,7 +1397,9 @@ export async function saveHolidayAction(
 }
 
 export async function deleteHolidayAction(formData: FormData) {
-  const s = await getSession();
+  // 2f9fa1de — requireAdmin, not getSession: a remove is an administrator's action (holiday row security does not refuse
+  // a tenant member's delete; deleteHoliday checks too).
+  const s = await requireAdmin();
   const path = holidaysPath(formData);
   try {
     await deleteHoliday(s, { id: String(formData.get('id')) });

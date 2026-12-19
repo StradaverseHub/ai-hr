@@ -33,7 +33,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
-import { saveHolidayAction } from '../app/admin/actions';
+import { deleteHolidayAction, saveHolidayAction } from '../app/admin/actions';
 import {
   createHoliday,
   createHolidayGroup,
@@ -138,7 +138,8 @@ describe('2f9fa1de: one holiday for several states', () => {
 
   it('deleting any row of a set removes the whole set, and nothing else', async () => {
     const set = await createHoliday(ctx, { country: 'MY', holidayDate: '2027-02-11', name: 'Fictional Harvest Day', states: ['Sabah', 'Sarawak'] });
-    const other = await createHoliday(ctx, { country: 'MY', holidayDate: '2027-02-11', name: 'Fictional Other Day', states: ['Sabah'] });
+    // Another holiday on another date (one row per date and state: the same date and state would be a duplicate).
+    const other = await createHoliday(ctx, { country: 'MY', holidayDate: '2027-02-18', name: 'Fictional Other Day', states: ['Sabah'] });
     await deleteHoliday(ctx, { id: set.ids[1] });
     expect((await rowsOf()).map((r) => r.id)).toEqual([other.id]);
     expect(await eventCount('holiday.deleted')).toBe(2);
@@ -240,10 +241,14 @@ describe('2f9fa1de: Holiday Type choices', () => {
     expect([after.name, after.holidayType]).toEqual(['Fictional Old Optional (renamed)', 'optional']);
   });
 
-  it('a Company Holiday must belong to a company or a Holiday Group', async () => {
+  it('a Company Holiday must belong to a Holiday Group (owner decision: never to a company)', async () => {
     await expect(
       createHoliday(ctx, { country: 'MY', holidayDate: '2027-08-01', name: 'Fictional Everyone Day', holidayType: 'company' }),
-    ).rejects.toThrow(/must belong to/);
+    ).rejects.toThrow(/must belong to a Holiday Group/);
+    // A company-scoped row replaces that company's whole calendar for the year, so a new company Company Holiday is refused.
+    await expect(
+      createHoliday(ctx, { country: 'MY', holidayDate: '2027-08-04', name: 'Fictional Company Day', holidayType: 'company', companyId: b.companyId }),
+    ).rejects.toThrow(/must belong to a Holiday Group/);
     const { id } = await createHoliday(ctx, { country: 'MY', holidayDate: '2027-08-02', name: 'Fictional Public' });
     await expect(updateHoliday(ctx, { id, holidayType: 'company' })).rejects.toThrow(/must belong to/);
     // Through the action the refusal is the dialog's message, and nothing is written.
@@ -270,13 +275,30 @@ describe('2f9fa1de: who may change a set', () => {
     const employee: SessionContext = { tenantId: b.tenantId, userId: b.adminUserId, roles: ['employee'] };
     await expect(
       createHoliday(employee, { country: 'MY', holidayDate: '2027-09-01', name: 'Fictional Sneaky', states: ['Sabah', 'Kedah'] }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/Only an HR administrator/);
     const set = await createHoliday(ctx, { country: 'MY', holidayDate: '2027-09-02', name: 'Fictional Set', states: ['Sabah', 'Kedah'] });
-    await expect(updateHoliday(employee, { id: set.id, name: 'Fictional Changed' })).rejects.toThrow();
-    // Row security hides the rows from a delete (no error needed): what matters is that nothing goes.
-    await deleteHoliday(employee, { id: set.id }).catch(() => undefined);
-    const rows = await rowsOf();
-    expect(rows.map((r) => r.name)).toEqual(['Fictional Set', 'Fictional Set']);
+    // Non-vacuous: the set exists before each attempt.
+    expect((await rowsOf()).map((r) => [r.name, r.state])).toEqual([
+      ['Fictional Set', 'Kedah'],
+      ['Fictional Set', 'Sabah'],
+    ]);
+    await expect(updateHoliday(employee, { id: set.id, name: 'Fictional Changed' })).rejects.toThrow(/Only an HR administrator/);
+    // Row security on holiday checks is_admin() only on written rows (0006), not on deleted ones: the writer's own check
+    // is what refuses this. Before 2f9fa1de stage 1 fix-up a non-administrator's delete removed the rows.
+    await expect(deleteHoliday(employee, { id: set.id })).rejects.toThrow(/Only an HR administrator/);
+    expect((await rowsOf()).map((r) => [r.name, r.state])).toEqual([
+      ['Fictional Set', 'Kedah'],
+      ['Fictional Set', 'Sabah'],
+    ]);
+    expect(await eventCount('holiday.deleted')).toBe(0);
+  });
+
+  it('the Remove action refuses a non-administrator before any delete', async () => {
+    const set = await createHoliday(ctx, { country: 'MY', holidayDate: '2027-09-03', name: 'Fictional Set', states: ['Sabah', 'Kedah'] });
+    const { requireAdmin } = await import('../lib/authz');
+    vi.mocked(requireAdmin).mockRejectedValueOnce(new Error('NEXT_REDIRECT:/'));
+    await expect(deleteHolidayAction(form({ id: set.id }))).rejects.toThrow(/NEXT_REDIRECT/);
+    expect(await rowsOf()).toHaveLength(2);
   });
 
   it('another tenant cannot see, edit or remove the set', async () => {

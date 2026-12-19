@@ -71,7 +71,8 @@ describe('holiday master fields (migration 0190)', () => {
     // A bare create (no master fields) must default to type 'public' + active true — byte-compatible with
     // every existing gazette row.
     await createHoliday(adminCtx(b), { country: 'MY', holidayDate: '2026-01-01', name: 'New Year' });
-    // A fully-specified create.
+    // A fully-specified create. 2f9fa1de: a Company Holiday belongs to a Holiday Group (owner decision, 20 Dec 2026).
+    const office = await createHolidayGroup(adminCtx(b), { name: 'Fictional CNY Office', states: ['Selangor'] });
     const cny = await createHoliday(adminCtx(b), {
       country: 'MY',
       holidayDate: '2026-02-17',
@@ -80,8 +81,7 @@ describe('holiday master fields (migration 0190)', () => {
       holidayType: 'company',
       description: 'Two-day company holiday',
       active: false,
-      // 2f9fa1de: a Company Holiday belongs to a company or a Holiday Group (never everyone).
-      companyId: b.companyId,
+      holidayGroupId: office.id,
     });
 
     const listed = await listHolidays(adminCtx(b), { country: 'MY' });
@@ -101,7 +101,7 @@ describe('holiday master fields (migration 0190)', () => {
     await updateHoliday(adminCtx(b), { id: cny.id, holidayType: 'public', active: true, holidayCode: null });
     const after = (await listHolidays(adminCtx(b), { country: 'MY' })).find((h) => h.id === cny.id)!;
     expect(after.holidayType).toBe('public');
-    expect(after.companyId).toBe(b.companyId);
+    expect(after.holidayGroupId).toBe(office.id);
     expect(after.active).toBe(true);
     expect(after.holidayCode).toBeNull();
   });

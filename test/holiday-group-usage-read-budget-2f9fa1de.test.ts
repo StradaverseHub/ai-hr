@@ -95,7 +95,7 @@ beforeAll(async()=>{
 },600_000);
 afterAll(async()=>{console.log('HOLIDAY_GROUP_USAGE_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
 
-async function measure(persona:Persona,label=persona){
+async function measure(persona:Persona,label:string=persona){
  const ctx={...fixture.personas[persona]} as SessionContext;
  const observed=await observeStatements(()=>holidayGroupUsage(ctx,ON));
  let dbMs=0;
