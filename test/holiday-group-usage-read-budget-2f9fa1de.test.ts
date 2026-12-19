@@ -13,8 +13,8 @@
  *                  an employment that ended before the date does not count.
  * Database time is printed as `HOLIDAY_GROUP_USAGE_BUDGET {json}` lines.
  *
- * BUDGET is set for the first CI measurement and is to be lowered to the measured value once a focused run has printed
- * it. Budgets only go down; raising one needs an ADR note. All names are invented. */
+ * BUDGET is the CI-measured value (20 Dec 2026, 71-company fixture: 1 transaction, 2 statements for every persona,
+ * including 40 and 240 groups). Budgets only go down; raising one needs an ADR note. All names are invented. */
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {randomUUID} from 'node:crypto';
 import type {SessionContext} from '../db/client';
@@ -25,7 +25,7 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {explainStatements,observeStatements} from './helpers/statement-observer';
 
 /** First CI measurement pending: one withTenant setup plus the one counting statement, with room. Budgets only go down. */
-const BUDGET={transactions:1,statements:4};
+const BUDGET={transactions:1,statements:2};
 const ON='2027-03-01';
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
