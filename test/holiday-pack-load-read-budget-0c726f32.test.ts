@@ -55,7 +55,7 @@ async function measure<T>(key:Key,persona:Persona,work:()=>Promise<T>){
  let dbMs=0;
  for(const e of await explainStatements(observed.statements))if(e.executionMs!==null)dbMs+=e.executionMs+(e.planningMs??0);
  const row={key,persona,transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms),dbMs:Math.round(dbMs*100)/100};
- console.log('HOLIDAY_PACK_BUDGET '+JSON.stringify(row));
+ console.log('HOLIDAY_PACK_BUDGET '+JSON.stringify(row));for(const s of observed.statements)console.log('HPSQL '+persona+' '+s.sql.replace(/\s+/g,' ').slice(0,220));
  measured[`${key}|${persona}`]=row;
  expect(row.transactions,`${key} ${persona} transactions`).toBeGreaterThan(0);
  expect(row.transactions,`${key} ${persona} transactions`).toBeLessThanOrEqual(BUDGETS[key].transactions);
