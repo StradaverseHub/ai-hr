@@ -16,7 +16,8 @@
  *             the same checks and audit trail as a hand-added one;
  *  - already: a row on that key with the same name (case and spacing ignored): skipped, never duplicated;
  *  - clash:   a row on that key with a different name: listed for HR, never overwritten.
- * Running the load twice adds nothing the second time. A state row only ever creates a holiday for the state the
+ * 2f9fa1de: the state rows this load creates for a holiday published for several states share one holiday_set_id
+ * (packHolidaySetId), so the Holidays list shows the holiday once. Running the load twice adds nothing the second time. A state row only ever creates a holiday for the state the
  * published table names (the pack's own state list, checked again by createHolidayTx).
  *
  * HOW. prepare cuts the rows into steps of HOLIDAY_PACK_STEP_SIZE (about ten), each its own short chunk transaction
@@ -34,6 +35,7 @@
  * so this is computed once, in finalize (background), bounded to AFFECTED_LIMIT applications, and stored on the job;
  * the Holidays page reads it from the creator's latest load job. Holidays edited by hand are not in it.
  */
+import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
@@ -237,9 +239,55 @@ function inputOf(job: { input: unknown }): Input {
 const chunks = <T>(items: readonly T[], size: number) =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
 
+/**
+ * 2f9fa1de — the set id the rows of one published holiday share when it is published for more than one state (the
+ * Holidays list shows it as one line, and an edit or delete there changes all of its states). Derived from the tenant,
+ * country, date and name (a name-based UUID in the version 5 layout, SHA-1 under this load's own prefix), so every
+ * step of a load, and a load run again, gives the same holiday the same id without carrying anything between steps.
+ * Only rows this load creates are written with it: a row someone entered by hand keeps its own set (or none), so a
+ * loaded state row is never tied to it. National rows and a holiday published for one state are a set of their own
+ * row (NULL).
+ */
+export function packHolidaySetId(tenantId: string, country: string, holidayDate: string, name: string): string {
+  const h = createHash('sha1').update(`aihr:holiday-pack-set:${tenantId.toLowerCase()}:${country}:${holidayDate}:${name}`).digest();
+  h[6] = (h[6] & 0x0f) | 0x50;
+  h[8] = (h[8] & 0x3f) | 0x80;
+  const hex = h.subarray(0, 16).toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+/** The published (date, name) pairs of `country`/`year` that the table lists for more than one state. Pure. */
+export function multiStatePackHolidays(country: string, year: number): Set<string> {
+  const counts = new Map<string, number>();
+  for (const r of packHolidayRows(country, year) ?? []) {
+    if (r.state === null) continue;
+    const key = `${r.holidayDate}|${r.name}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return new Set([...counts].filter(([, n]) => n > 1).map(([key]) => key));
+}
+
 async function addStepTx(tx: Tx, ctx: SessionContext, input: Input, rows: readonly PackRow[]): Promise<BulkJobStepOutcome> {
   const { add, already, clashes } = await classifyPackRowsTx(tx, ctx, input.country, rows);
-  for (const r of add) await createHolidayTx(tx, ctx, { ...r, holidayType: 'public', active: true });
+  const multiState = multiStatePackHolidays(input.country, input.year);
+  const setIdOf = (r: PackRow) =>
+    r.state !== null && multiState.has(`${r.holidayDate}|${r.name}`) ? packHolidaySetId(ctx.tenantId, input.country, r.holidayDate, r.name) : null;
+  const wanted = [...new Set(add.map(setIdOf).filter((v): v is string => v !== null))];
+  // A set an administrator has since renamed or moved keeps its id; a state loaded again for the published holiday
+  // must not join it under the old name and date (the list would show one line with two names). One statement.
+  const moved = new Set<string>();
+  if (wanted.length) {
+    const rows = await tx.execute<{ holiday_set_id: string; holiday_date: string; name: string }>(sql`select distinct holiday_set_id, holiday_date::text as holiday_date, name
+      from holiday where tenant_id=${ctx.tenantId}::uuid and holiday_set_id = any(${`{${wanted.join(',')}}`}::uuid[])`);
+    for (const r of add) {
+      const id = setIdOf(r);
+      if (id && rows.some((x) => x.holiday_set_id === id && (x.holiday_date !== r.holidayDate || x.name !== r.name))) moved.add(id);
+    }
+  }
+  for (const r of add) {
+    const id = setIdOf(r);
+    await createHolidayTx(tx, ctx, { ...r, holidayType: 'public', active: true, holidaySetId: id && !moved.has(id) ? id : null });
+  }
   return { result: { clashes }, counters: { added: add.length, skipped: already.length, clashes: clashes.length }, endChunk: true };
 }
 

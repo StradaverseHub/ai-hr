@@ -14226,8 +14226,7 @@
       "companyPlaceholder": "选择[[legalEntity.oneLower]]…",
       "save": "保存",
       "tentativeLabel": "暂定",
-      "tentativeBadge": "暂定",
-      "tentativeCreateLabel": "暂定（日期尚未宪报公布）",
+      "tentativeBadge": "未宪报公布",
       "archetypeLabel": "类型",
       "archetype": {
         "standard": "标准",
@@ -14253,8 +14252,8 @@
       "holidayTypeLabel": "假期类型",
       "holidayType": {
         "public": "公共假期",
-        "company": "替代假期",
-        "optional": "可选假期"
+        "company": "[[legalEntity.one]]假期",
+        "optional": "可选假期（不再提供）"
       },
       "descriptionLabel": "描述",
       "descriptionPlaceholder": "可选",
@@ -14266,7 +14265,7 @@
       "editTitle": "编辑假期",
       "editHint": "在此更改任何详情并保存。国家保持原记录。休假和考勤会自动跟随已保存的假期。",
       "nationalStateLabel": "全国 / 州属",
-      "nationalStateHint": "全国适用于所有人。选择州属后，此假期仅适用于在该州工作的员工。",
+      "nationalStateHint": "全国适用于所有人。选择一个或多个州属后，此假期仅适用于在这些州工作的员工；适用于多个州属的假期只保存并列出一次。",
       "scopeFixedHint": "此假期属于[[groupRoot.oneLower]]或假期组。其全国 / 州属无法在此更改。",
       "edit": "编辑",
       "cancel": "取消",
@@ -14320,7 +14319,18 @@
         "holidayColumn": "新增假期",
         "statusApproved": "已批准",
         "statusPending": "待审批"
-      }
+      },
+      "statesSearch": "搜索州属",
+      "statesSelectAll": "全选",
+      "statesClear": "清除（全国）",
+      "statesSelected": "{count} 个州属",
+      "statesNoMatch": "没有与“{query}”匹配的州属。",
+      "gazettedLabel": "已宪报公布的公共假期",
+      "gazettedHint": "日期尚未宪报公布时请取消勾选。该日仍计为假期。",
+      "appliesToLabel": "适用于",
+      "appliesToPlaceholder": "选择假期组…",
+      "appliesToHint": "[[legalEntity.one]]假期会添加到所选假期组的日历上，仅适用于该组员工，绝不适用于所有人。",
+      "companyTypeNeedsScope": "[[legalEntity.one]]假期必须属于某个假期组。若要将此假期改为[[legalEntity.one]]假期，请先移除，再为假期组重新添加。"
     },
     "users": {
       "accessible": "可访问",
@@ -15897,7 +15907,16 @@
       "noHolidays": "主列表中暂无假期。请先在“假期”标签页添加假期。",
       "save": "保存假期组",
       "cancel": "取消",
-      "back": "返回假期组"
+      "back": "返回假期组",
+      "searchLabel": "搜索",
+      "searchPlaceholder": "按代码或名称搜索",
+      "searchApply": "搜索",
+      "searchClear": "清除",
+      "noMatch": "没有与“{query}”匹配的假期组。",
+      "holidaysCol": "假期",
+      "employeesCol": "员工",
+      "holidaysColHint": "此组自身包含的假期：勾选的假期及其自有的额外假日。",
+      "employeesColHint": "今天的假期日历为此组的员工。"
     },
     "holidayCoverage": {
       "summaryEmpty": "没有公共假期",

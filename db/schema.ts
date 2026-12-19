@@ -4123,6 +4123,10 @@ export const holiday = pgTable(
     holidayType: text('holiday_type').notNull().default('public'), // public | company | optional (CHECK 0190)
     description: text('description'), // optional free text
     active: boolean('active').notNull().default(true), // inactive rows still exist, flagged in the UI
+    // 2f9fa1de (migration 10230): one holiday for several states is one row per state, tied by a shared set id.
+    // NULL = a set of its own row (national, single-state, company and Holiday Group rows). Edit and delete change
+    // the whole set (core/admin.ts); the resolver never reads it.
+    holidaySetId: uuid('holiday_set_id'),
     createdAt: createdAt(),
   },
   // One holiday per (tenant, country, date, state-or-national, company-or-nil). coalesce keeps the NULL
@@ -4140,6 +4144,7 @@ export const holiday = pgTable(
     // Mutual exclusivity DB-guaranteed (seed/CSV/import paths bypass the service): a row is at most one of
     // state-scoped, company-scoped, or group-scoped — so the resolver never sees a malformed multi-scope row.
     check('holiday_scope_excl', sql`num_nonnulls(${t.state}, ${t.companyId}, ${t.holidayGroupId}) <= 1`),
+    index('holiday_set_idx').on(t.tenantId, t.holidaySetId),
   ],
 );
 

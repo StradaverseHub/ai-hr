@@ -14226,8 +14226,7 @@
       "companyPlaceholder": "Chọn một [[legalEntity.oneLower]]…",
       "save": "Lưu",
       "tentativeLabel": "Tạm thời",
-      "tentativeBadge": "Tạm thời",
-      "tentativeCreateLabel": "Tạm thời (ngày chưa được công bố)",
+      "tentativeBadge": "Chưa công bố",
       "archetypeLabel": "Loại",
       "archetype": {
         "standard": "Tiêu chuẩn",
@@ -14253,8 +14252,8 @@
       "holidayTypeLabel": "Loại ngày lễ",
       "holidayType": {
         "public": "Ngày lễ công",
-        "company": "Ngày lễ thay thế",
-        "optional": "Tùy chọn"
+        "company": "Ngày nghỉ của [[legalEntity.oneLower]]",
+        "optional": "Tùy chọn (không còn cung cấp)"
       },
       "descriptionLabel": "Mô tả",
       "descriptionPlaceholder": "Tùy chọn",
@@ -14266,7 +14265,7 @@
       "editTitle": "Sửa ngày lễ",
       "editHint": "Thay đổi bất kỳ chi tiết nào ở đây rồi Lưu. Quốc gia giữ nguyên như đã ghi. Nghỉ phép và chấm công tự động theo ngày lễ đã lưu.",
       "nationalStateLabel": "Toàn quốc / Bang",
-      "nationalStateHint": "Toàn quốc áp dụng cho mọi người. Chọn một bang để ngày lễ này chỉ áp dụng cho nhân viên làm việc tại bang đó.",
+      "nationalStateHint": "Toàn quốc áp dụng cho mọi người. Chọn một hoặc nhiều bang để ngày lễ này chỉ áp dụng cho nhân viên làm việc tại các bang đó; ngày lễ cho nhiều bang được lưu và hiển thị một lần.",
       "scopeFixedHint": "Ngày lễ này thuộc về một [[groupRoot.oneLower]] hoặc nhóm ngày lễ. Không thể thay đổi Toàn quốc / Bang tại đây.",
       "edit": "Sửa",
       "cancel": "Hủy",
@@ -14320,7 +14319,18 @@
         "holidayColumn": "Ngày lễ đã thêm",
         "statusApproved": "Đã duyệt",
         "statusPending": "Đang chờ"
-      }
+      },
+      "statesSearch": "Tìm bang",
+      "statesSelectAll": "Chọn tất cả",
+      "statesClear": "Xóa (Toàn quốc)",
+      "statesSelected": "{count} bang",
+      "statesNoMatch": "Không có bang nào khớp với “{query}”.",
+      "gazettedLabel": "Ngày lễ công đã được công bố chính thức",
+      "gazettedHint": "Bỏ chọn khi ngày chưa được công bố chính thức. Ngày đó vẫn được tính là ngày lễ.",
+      "appliesToLabel": "Áp dụng cho",
+      "appliesToPlaceholder": "Chọn nhóm ngày lễ…",
+      "appliesToHint": "Ngày nghỉ của [[legalEntity.oneLower]] được thêm vào lịch của nhóm ngày lễ đã chọn, chỉ cho nhân viên thuộc nhóm đó. Ngày này không bao giờ áp dụng cho mọi người.",
+      "companyTypeNeedsScope": "Ngày nghỉ của [[legalEntity.oneLower]] phải thuộc về một nhóm ngày lễ. Để chuyển ngày lễ này, hãy xóa và thêm lại cho một nhóm ngày lễ."
     },
     "users": {
       "accessible": "Có thể truy cập",
@@ -15897,7 +15907,16 @@
       "noHolidays": "Chưa có ngày lễ trong danh sách chính. Hãy thêm ngày lễ ở tab Ngày lễ trước.",
       "save": "Lưu nhóm ngày lễ",
       "cancel": "Hủy",
-      "back": "Quay lại nhóm ngày lễ"
+      "back": "Quay lại nhóm ngày lễ",
+      "searchLabel": "Tìm kiếm",
+      "searchPlaceholder": "Tìm theo mã hoặc tên",
+      "searchApply": "Tìm",
+      "searchClear": "Xóa",
+      "noMatch": "Không có nhóm ngày lễ nào khớp với “{query}”.",
+      "holidaysCol": "Ngày lễ",
+      "employeesCol": "Nhân viên",
+      "holidaysColHint": "Ngày lễ do chính nhóm này nắm giữ: các ngày được chọn và ngày bổ sung riêng của nhóm.",
+      "employeesColHint": "Nhân viên có lịch ngày lễ hôm nay là nhóm này."
     },
     "holidayCoverage": {
       "summaryEmpty": "Không có ngày lễ công",

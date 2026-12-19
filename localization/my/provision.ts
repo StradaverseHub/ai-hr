@@ -62,7 +62,13 @@ export async function seedReferenceDataMY(tx: Tx, tenantId: string): Promise<Rec
     const calendar = MY_HOLIDAY_CALENDARS[year];
     return calendar ? [...calendar.national, ...calendar.state].map((h) => ({ tenantId, ...packHolidayValues(h) })) : [];
   });
-  if (rows.length) await tx.insert(holiday).values(rows);
+  // 2f9fa1de (migration 10230): the state rows of a holiday the table publishes for several states share one set id,
+  // so the Holidays list shows it once; national rows and a one-state holiday stay a set of their own row (NULL).
+  const perHoliday = new Map<string, number>();
+  for (const r of rows) if (r.state !== null) perHoliday.set(`${r.holidayDate}|${r.name}`, (perHoliday.get(`${r.holidayDate}|${r.name}`) ?? 0) + 1);
+  const setIds = new Map([...perHoliday].filter(([, n]) => n > 1).map(([key]) => [key, globalThis.crypto.randomUUID()] as const));
+  const withSets = rows.map((r) => ({ ...r, holidaySetId: r.state !== null ? (setIds.get(`${r.holidayDate}|${r.name}`) ?? null) : null }));
+  if (withSets.length) await tx.insert(holiday).values(withSets);
 
   return leaveTypeIds;
 }

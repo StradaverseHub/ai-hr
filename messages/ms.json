@@ -14226,8 +14226,7 @@
       "companyPlaceholder": "Pilih [[legalEntity.oneLower]]…",
       "save": "Simpan",
       "tentativeLabel": "Tentatif",
-      "tentativeBadge": "Tentatif",
-      "tentativeCreateLabel": "Tentatif (tarikh belum diwartakan)",
+      "tentativeBadge": "Belum diwartakan",
       "archetypeLabel": "Jenis",
       "archetype": {
         "standard": "Standard",
@@ -14252,9 +14251,9 @@
       "holidayCodePlaceholder": "Pilihan",
       "holidayTypeLabel": "Jenis cuti",
       "holidayType": {
-        "public": "Cuti umum",
-        "company": "Cuti ganti",
-        "optional": "Pilihan"
+        "public": "Cuti Umum",
+        "company": "Cuti [[legalEntity.one]]",
+        "optional": "Pilihan (tidak lagi ditawarkan)"
       },
       "descriptionLabel": "Keterangan",
       "descriptionPlaceholder": "Pilihan",
@@ -14266,7 +14265,7 @@
       "editTitle": "Sunting cuti",
       "editHint": "Ubah mana-mana butiran di sini dan Simpan. Negara kekal seperti yang direkodkan. Cuti dan kehadiran mengikut cuti yang disimpan secara automatik.",
       "nationalStateLabel": "Kebangsaan / Negeri",
-      "nationalStateHint": "Kebangsaan terpakai kepada semua orang. Pilih negeri untuk mengenakan cuti ini hanya kepada kakitangan yang bekerja di negeri itu.",
+      "nationalStateHint": "Kebangsaan terpakai kepada semua orang. Pilih satu atau lebih negeri untuk mengenakan cuti ini hanya kepada kakitangan yang bekerja di negeri tersebut; cuti untuk beberapa negeri disimpan dan disenaraikan sekali.",
       "scopeFixedHint": "Cuti ini milik [[groupRoot.oneLower]] atau kumpulan cuti. Kebangsaan / Negeri tidak boleh ditukar di sini.",
       "edit": "Sunting",
       "cancel": "Batal",
@@ -14320,7 +14319,18 @@
         "holidayColumn": "Cuti yang ditambah",
         "statusApproved": "Diluluskan",
         "statusPending": "Belum diputuskan"
-      }
+      },
+      "statesSearch": "Cari negeri",
+      "statesSelectAll": "Pilih semua",
+      "statesClear": "Kosongkan (Kebangsaan)",
+      "statesSelected": "{count} negeri",
+      "statesNoMatch": "Tiada negeri sepadan dengan “{query}”.",
+      "gazettedLabel": "Cuti Umum Diwartakan",
+      "gazettedHint": "Nyahtanda selagi tarikh belum diwartakan. Hari itu tetap dikira sebagai cuti.",
+      "appliesToLabel": "Terpakai kepada",
+      "appliesToPlaceholder": "Pilih Kumpulan Cuti…",
+      "appliesToHint": "Cuti [[legalEntity.one]] ditambah di atas kalendar Kumpulan Cuti yang dipilih, untuk kakitangan dalam kumpulan itu sahaja. Ia tidak pernah terpakai kepada semua orang.",
+      "companyTypeNeedsScope": "Cuti [[legalEntity.one]] mesti dimiliki oleh Kumpulan Cuti. Untuk menjadikan cuti ini sedemikian, alih keluar dan tambahkannya semula untuk Kumpulan Cuti."
     },
     "users": {
       "accessible": "Boleh akses",
@@ -15897,7 +15907,16 @@
       "noHolidays": "Belum ada cuti dalam senarai induk. Tambah cuti pada tab Cuti dahulu.",
       "save": "Simpan kumpulan cuti",
       "cancel": "Batal",
-      "back": "Kembali ke kumpulan cuti"
+      "back": "Kembali ke kumpulan cuti",
+      "searchLabel": "Cari",
+      "searchPlaceholder": "Cari mengikut kod atau nama",
+      "searchApply": "Cari",
+      "searchClear": "Kosongkan",
+      "noMatch": "Tiada Kumpulan Cuti sepadan dengan “{query}”.",
+      "holidaysCol": "Cuti",
+      "employeesCol": "Pekerja",
+      "holidaysColHint": "Cuti yang dipegang oleh kumpulan ini sendiri: yang ditanda dan hari tambahannya sendiri.",
+      "employeesColHint": "Pekerja yang kalendar cutinya hari ini ialah kumpulan ini."
     },
     "holidayCoverage": {
       "summaryEmpty": "Tiada cuti umum",

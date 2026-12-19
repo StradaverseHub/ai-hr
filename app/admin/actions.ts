@@ -9,6 +9,7 @@ import { getTranslations,getLocale } from 'next-intl/server';
 import { getSession } from '@/lib/session';
 // 9da61c86 — the Holiday master pages, so its row actions have to answer WHICH page a row is on.
 import { pageOfIndex, parsePageSize } from '@/lib/pagination';
+import { groupHolidaySets } from '@/lib/holiday-sets';
 import { mergeEmploymentSelection } from '@/lib/employment-selection';
 import { grantAssistant, revokeAssistant } from '@/core/assistant-grant';
 import {
@@ -1305,8 +1306,9 @@ async function holidayFollowPath(
     country: country || undefined,
     year: year ? Number(year) : undefined,
   });
+  // 2f9fa1de — the screen pages over SETS (one line per multi-state holiday), so the row is found in the same grouping.
   const page = pageOfIndex(
-    rows.findIndex((r) => r.id === id),
+    groupHolidaySets(rows).findIndex((r) => r.ids.includes(id)),
     size,
   );
   return holidaysPath(formData, { country, year, page });
@@ -1350,20 +1352,37 @@ export async function saveHolidayAction(
   const country = String(formData.get('country') ?? 'MY');
   const holidayDate = String(formData.get('holidayDate') ?? '');
   const state = formData.has('state') ? String(formData.get('state') ?? '').trim() || null : undefined;
+  // 2f9fa1de — National / State is a multi-select. `statesPosted` says the picker was on the form, so no `states`
+  // at all means National; without it the older single `state` field (or nothing: leave the scope alone) applies.
+  const states = formData.has('statesPosted') ? formData.getAll('states').map((v) => String(v).trim()).filter(Boolean) : undefined;
+  // 2f9fa1de — "Gazetted Public Holiday" is the stored `tentative` flag inverted (gazetted = !tentative). The box
+  // shows for Public Holidays only; when it was not on the form, an edit leaves the flag alone and an add is gazetted.
+  const tentative = formData.has('gazettedPosted')
+    ? formData.get('gazetted') !== 'on'
+    : formData.has('tentative')
+      ? formData.get('tentative') === 'on'
+      : id
+        ? undefined
+        : false;
+  // 2f9fa1de — a Company Holiday belongs to a Holiday Group, chosen as `group:<id>` on Add (an existing row's scope
+  // is fixed). The service refuses a Company Holiday with no company or group. The dialog offers no company: a
+  // company-scoped row replaces that company's whole calendar for the year (core/holidays.ts Step 1).
+  const owner = String(formData.get('scopeOwner') ?? '').trim();
+  const holidayGroupId = owner.startsWith('group:') ? owner.slice('group:'.length) : null;
   const fields = {
     holidayDate,
     name: String(formData.get('name') ?? ''),
     holidayType: String(formData.get('holidayType') ?? 'public'),
     active: formData.get('active') === 'on',
     // ADR-0063: a provisional date for a not-yet-gazetted holiday (still counts as a holiday).
-    tentative: formData.get('tentative') === 'on',
+    tentative,
   };
   let rowId = id;
   try {
     if (id) {
-      await updateHoliday(s, { id, ...fields, state });
+      await updateHoliday(s, { id, ...fields, state, states });
     } else {
-      const created = await createHoliday(s, { country, ...fields, state: state ?? null });
+      const created = await createHoliday(s, { country, ...fields, tentative: tentative ?? false, state: state ?? null, states, holidayGroupId });
       rowId = created.id;
     }
   } catch (e) {

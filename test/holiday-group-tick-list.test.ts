@@ -80,6 +80,8 @@ describe('holiday master fields (migration 0190)', () => {
       holidayType: 'company',
       description: 'Two-day company holiday',
       active: false,
+      // 2f9fa1de: a Company Holiday belongs to a company or a Holiday Group (never everyone).
+      companyId: b.companyId,
     });
 
     const listed = await listHolidays(adminCtx(b), { country: 'MY' });
@@ -94,10 +96,12 @@ describe('holiday master fields (migration 0190)', () => {
     expect(cnyRow.description).toBe('Two-day company holiday');
     expect(cnyRow.active).toBe(false);
 
-    // Update flips the master fields; scope stays untouched.
-    await updateHoliday(adminCtx(b), { id: cny.id, holidayType: 'optional', active: true, holidayCode: null });
+    // Update flips the master fields; scope stays untouched. 2f9fa1de: 'optional' is no longer offered, so the
+    // type moves to 'public' (an existing optional row may keep its type, a holiday never becomes one).
+    await updateHoliday(adminCtx(b), { id: cny.id, holidayType: 'public', active: true, holidayCode: null });
     const after = (await listHolidays(adminCtx(b), { country: 'MY' })).find((h) => h.id === cny.id)!;
-    expect(after.holidayType).toBe('optional');
+    expect(after.holidayType).toBe('public');
+    expect(after.companyId).toBe(b.companyId);
     expect(after.active).toBe(true);
     expect(after.holidayCode).toBeNull();
   });

@@ -1,3 +1,21 @@
+# System Configuration > Holiday: one holiday for several states (board 2f9fa1de, stage 1), 20 December 2026
+
+Reserve `10230_holiday_set`, journal index `13630`, timestamp `1795495010230`, SQL SHA-256
+`2b13c1b77ce2bbccb399daa78a894b7155290bc987eef038f357954deb76c36d`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on `05446529b7` (PR 578, board 0c726f32), which sits on main `805657369a`; applies after
+10220 (`10220_holiday_pack_load`, never amended). Every lower five-digit migration that ships must reach an installation
+before this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must
+recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner (the owner of `holiday`, which may add a column and hold its own trigger).
+
+Additive: one nullable column `holiday.holiday_set_id` (uuid) and one index `holiday_set_idx` on
+(`tenant_id`, `holiday_set_id`). No grant, policy, constraint, function or trigger definition changes. One set-based
+backfill: state rows sharing tenant, country, date, name, holiday type, company and Holiday Group, with more than one
+state, get one new set id per group; every other row stays NULL (a set of its own row). The 0547 re-queue trigger
+`replacement_holiday_dirty` is disabled for the backfill only and enabled again in the same migration, because the
+backfill changes no date or scope and would otherwise re-queue every employment once per updated row. This entry
+carries no deployment authority.
+
 # System Configuration > Holiday: load the Malaysia public holiday calendar (board 0c726f32), 19 December 2026
 
 Reserve `10220_holiday_pack_load`, journal index `13620`, timestamp `1795495010220`, SQL SHA-256

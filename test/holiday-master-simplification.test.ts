@@ -9,8 +9,13 @@
  *   2. Page source: the holiday form + list no longer render Holiday Code / Description inputs, and the new
  *      compact table header columns (National/State · Status · Action) are present.
  *   3. Action source: createHolidayAction / updateHolidayAction no longer read holidayCode / description.
- *   4. i18n: 'company' is relabelled "Replacement holiday" (value unchanged — the dropdown still emits
- *      exactly public/company/optional), and the new column keys exist + are non-empty in all 6 locales.
+ *   4. i18n: 'company' is relabelled (value unchanged — the stored values stay exactly public/company/optional),
+ *      and the new column keys exist + are non-empty in all 6 locales.
+ *
+ * 2f9fa1de (stage 1) moved three of these pins: 'company' now reads "Company Holiday" (it read "Replacement holiday"),
+ * 'optional' reads "Optional (no longer offered)" and is no longer offered for a new or edited holiday, and a Company
+ * Holiday must belong to a company or a Holiday Group — so the edit below switches a public holiday to another public
+ * value rather than to an unscoped Company Holiday, which the service now refuses.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -54,7 +59,7 @@ describe('holiday master simplification (3e831868)', () => {
       id: created.id,
       holidayDate: '2027-01-02',
       name: 'New Year (observed)',
-      holidayType: 'company', // stored value stays 'company' (relabel is i18n-only)
+      holidayType: 'public',
       active: false,
       tentative: true,
     });
@@ -62,7 +67,7 @@ describe('holiday master simplification (3e831868)', () => {
     const [row] = await listHolidays(ctx, { country: 'MY', year: 2027 });
     expect(row.name).toBe('New Year (observed)');
     expect(row.holidayDate).toBe('2027-01-02');
-    expect(row.holidayType).toBe('company');
+    expect(row.holidayType).toBe('public');
     expect(row.active).toBe(false);
     expect(row.tentative).toBe(true);
     // The dropped fields keep their stored values — NOT wiped to null.
@@ -97,10 +102,11 @@ describe('holiday master simplification (3e831868)', () => {
     expect(src).toContain("t('nationalStateColumn')");
     expect(src).toContain("t('statusLabel')");
     expect(src).toContain("t('actionLabel')");
-    // National/State cell derives from h.state.
-    expect(src).toMatch(/h\.state \? h\.state : t\('national'\)/);
-    // Exactly the three holiday types drive the dropdown.
+    // National/State cell: the set's states, or National (2f9fa1de: one line per multi-state holiday).
+    expect(src).toMatch(/h\.states\.length \? h\.states\.join\(', '\) : t\('national'\)/);
+    // The three stored types are labelled; the dropdown offers Public and Company (2f9fa1de).
     expect(src).toContain("const HOLIDAY_TYPES = ['public', 'company', 'optional']");
+    expect(src).toContain('OFFERED_HOLIDAY_TYPES.map(');
   });
 
   it('action source: the save no longer reads holidayCode / description', () => {
@@ -117,7 +123,7 @@ describe('holiday master simplification (3e831868)', () => {
     expect(block).not.toMatch(/formData\.get\('description'\)/);
   });
 
-  it('i18n: company relabelled to Replacement holiday; dropdown values unchanged; new keys in 6 locales', () => {
+  it('i18n: company relabelled to Company Holiday; stored values unchanged; new keys in 6 locales', () => {
     for (const loc of LOCALES) {
       const d = JSON.parse(read(`messages/${loc}.json`));
       const h = d.admin.holidays;
@@ -130,8 +136,10 @@ describe('holiday master simplification (3e831868)', () => {
       }
     }
     const en = JSON.parse(read('messages/en.json')).admin.holidays;
-    expect(en.holidayType.company).toBe('Replacement holiday');
-    expect(en.holidayType.public).toBe('Public holiday');
-    expect(en.holidayType.optional).toBe('Optional');
+    // 2f9fa1de: the level word is a token ([[legalEntity.one]] Holiday), read here as the default English.
+    expect(en.holidayType.company).toMatch(/^(?:\[\[legalEntity\.one\]\]|Company) Holiday$/);
+    expect(en.holidayType.company).not.toMatch(/Replacement/);
+    expect(en.holidayType.public).toBe('Public Holiday');
+    expect(en.holidayType.optional).toBe('Optional (no longer offered)');
   });
 });

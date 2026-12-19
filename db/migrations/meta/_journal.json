@@ -8954,6 +8954,13 @@
       "when": 1795495010220,
       "tag": "10220_holiday_pack_load",
       "breakpoints": true
+    },
+    {
+      "idx": 13630,
+      "version": "7",
+      "when": 1795495010230,
+      "tag": "10230_holiday_set",
+      "breakpoints": true
     }
   ]
 }

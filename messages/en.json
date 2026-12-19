@@ -14226,8 +14226,7 @@
       "companyPlaceholder": "Select a [[legalEntity.oneLower]]…",
       "save": "Save",
       "tentativeLabel": "Tentative",
-      "tentativeBadge": "Tentative",
-      "tentativeCreateLabel": "Tentative (date not yet gazetted)",
+      "tentativeBadge": "Not gazetted",
       "archetypeLabel": "Kind",
       "archetype": {
         "standard": "Standard",
@@ -14252,9 +14251,9 @@
       "holidayCodePlaceholder": "Optional",
       "holidayTypeLabel": "Holiday type",
       "holidayType": {
-        "public": "Public holiday",
-        "company": "Replacement holiday",
-        "optional": "Optional"
+        "public": "Public Holiday",
+        "company": "[[legalEntity.one]] Holiday",
+        "optional": "Optional (no longer offered)"
       },
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "Optional",
@@ -14266,7 +14265,7 @@
       "editTitle": "Edit holiday",
       "editHint": "Change any detail here and Save. Country stays as recorded. Leave and attendance follow the saved holiday automatically.",
       "nationalStateLabel": "National / State",
-      "nationalStateHint": "National applies to everyone. Choose a state to apply this holiday only to staff working in that state.",
+      "nationalStateHint": "National applies to everyone. Choose one or more states to apply this holiday only to staff working in those states; a holiday for several states is saved and listed once.",
       "scopeFixedHint": "This holiday belongs to a [[groupRoot.oneLower]] or holiday group. Its National / State cannot be changed here.",
       "edit": "Edit",
       "cancel": "Cancel",
@@ -14320,7 +14319,18 @@
         "holidayColumn": "Holiday added",
         "statusApproved": "Approved",
         "statusPending": "Pending"
-      }
+      },
+      "statesSearch": "Search states",
+      "statesSelectAll": "Select all",
+      "statesClear": "Clear (National)",
+      "statesSelected": "{count} states",
+      "statesNoMatch": "No state matches “{query}”.",
+      "gazettedLabel": "Gazetted Public Holiday",
+      "gazettedHint": "Untick while the date is not yet gazetted. The day still counts as a holiday.",
+      "appliesToLabel": "Applies to",
+      "appliesToPlaceholder": "Select a Holiday Group…",
+      "appliesToHint": "A [[legalEntity.one]] Holiday is added on top of the chosen Holiday Group’s calendar, for the staff on that group only. It never applies to everyone.",
+      "companyTypeNeedsScope": "A [[legalEntity.one]] Holiday must belong to a Holiday Group. To make this holiday one, remove it and add it again for a Holiday Group."
     },
     "users": {
       "accessible": "Can access",
@@ -15897,7 +15907,16 @@
       "noHolidays": "No holidays in the master list yet. Add holidays on the Holiday tab first.",
       "save": "Save holiday group",
       "cancel": "Cancel",
-      "back": "Back to holiday groups"
+      "back": "Back to holiday groups",
+      "searchLabel": "Search",
+      "searchPlaceholder": "Search by code or name",
+      "searchApply": "Search",
+      "searchClear": "Clear",
+      "noMatch": "No Holiday Group matches “{query}”.",
+      "holidaysCol": "Holidays",
+      "employeesCol": "Employees",
+      "holidaysColHint": "Holidays this group holds itself: ticked and its own extra days.",
+      "employeesColHint": "Employees whose holiday calendar today is this group."
     },
     "holidayCoverage": {
       "summaryEmpty": "No public holidays",

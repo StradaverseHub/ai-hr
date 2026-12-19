@@ -9,6 +9,7 @@ import { tenantMutation } from '../db/tenant-mutation';
  */
 import { and, desc, eq, getTableColumns, getTableName, inArray, isNotNull, isNull, or, sql, type AnyColumn } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { randomUUID } from 'node:crypto';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { inTenantTransaction } from './tenant-transaction';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
@@ -1745,12 +1746,17 @@ export function listHolidays(
         holidayType: holiday.holidayType,
         description: holiday.description,
         active: holiday.active,
+        // 2f9fa1de (10230): the rows of one multi-state holiday share it; the screen shows one line per set
+        // (lib/holiday-sets.ts groupHolidaySets). NULL = a set of its own row.
+        holidaySetId: holiday.holidaySetId,
       })
       .from(holiday)
       .leftJoin(company, eq(company.id, holiday.companyId))
       .leftJoin(holidayGroup, eq(holidayGroup.id, holiday.holidayGroupId))
       .where(filters.length ? and(...filters) : undefined)
-      .orderBy(holiday.holidayDate);
+      // 2f9fa1de: a set's rows share their date; name, then state (National first) and id keep each set's rows
+      // together and the order stable from one render to the next.
+      .orderBy(holiday.holidayDate, holiday.name, sql`${holiday.state} nulls first`, holiday.id);
   });
 }
 
@@ -1766,9 +1772,39 @@ export function listHolidayYears(ctx: SessionContext) {
   });
 }
 
-/** The Holidays dialog's create, in its own transaction (createHolidayTx below holds the whole write). */
-export async function createHoliday(ctx: SessionContext, p: CreateHolidayInput) {
-  return withTenant(ctx, (tx) => createHolidayTx(tx, ctx, p));
+/** The Holidays dialog's create, in its own transaction (createHolidayTx below holds each row's write).
+ *
+ *  2f9fa1de — ONE HOLIDAY FOR SEVERAL STATES. `states` is the dialog's National / State multi-select: [] or [null] is
+ *  National, otherwise one row per state is written (holiday_uq and holiday_scope_excl are unchanged, so every reader
+ *  still reads one row per state) and the rows share a new holiday_set_id (migration 10230). A single state or National
+ *  stays a set of one (holiday_set_id NULL). `state` is the older single-value input and is used when `states` is not
+ *  given. National together with a state is refused, and so is a national holiday whose name is already a state
+ *  holiday on that date (or the other way round): a holiday is national or for some states, never both. */
+export async function createHoliday(
+  ctx: SessionContext,
+  p: CreateHolidayInput & { states?: readonly (string | null)[] },
+) {
+  p = { ...p, states: p.states ? [...p.states] : undefined };
+  ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  const scopes = holidayScopeStates(p.states, p.state);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.holidayDate)) throw new Error('Holiday date must be YYYY-MM-DD');
+  const country = isoCode(p.country, 'MY', 'Country');
+  const name = cleanName(p.name, 'Holiday name');
+  return withTenant(ctx, async (tx) => {
+    const holidaySetId = scopes.length > 1 ? randomUUID() : null;
+    if (!p.companyId?.trim() && !p.holidayGroupId?.trim()) {
+      // The overlap read runs under the same write locks createHolidayTx takes (advisory, re-entrant in one
+      // transaction), so a concurrent save cannot slip a national row in between the check and the insert.
+      await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
+      await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+      await assertNoNationalStateOverlapTx(tx, ctx, { country, holidayDate: p.holidayDate, name, states: scopes, exclude: [] });
+    }
+    // One row per state through the one writer (validation, locks, insert, holiday.created): at most one per state of
+    // the country's pack, so the loop is bounded by the pack, never by data.
+    const ids: string[] = [];
+    for (const state of scopes) ids.push((await createHolidayTx(tx, ctx, { ...p, state, holidaySetId })).id);
+    return { id: ids[0], ids, holidaySetId };
+  });
 }
 
 /** 0c726f32 — the ONE holiday writer, in the caller's transaction: validation, the Access and leave-dependency write
@@ -1785,13 +1821,67 @@ export type CreateHolidayInput = {
     // that holiday group (or a child group inheriting from it) — the per-office extra.
     holidayGroupId?: string | null;
     // Follow-on #15b (ADR-0063): provisional date for a not-yet-gazetted holiday. Still counts as a holiday.
+    // 2f9fa1de: the dialog shows it inverted, as "Gazetted Public Holiday" (gazetted = !tentative).
     tentative?: boolean;
     // 66b8f5a8 — Holiday master fields (migration 0190). All optional; defaults reproduce today's behaviour.
     holidayCode?: string | null;
     holidayType?: string;
     description?: string | null;
     active?: boolean;
+    /** 2f9fa1de (migration 10230) — the set this row belongs to; null or absent = a set of its own row. */
+    holidaySetId?: string | null;
+    /** 2f9fa1de — internal: a new state row joining a set that is already 'optional' keeps the set's type. Nothing
+     *  else may write a new 'optional' holiday. */
+    allowRetiredType?: boolean;
 };
+
+/** 2f9fa1de — what the Holidays dialog offers for a new or edited holiday. 'optional' stays in HOLIDAY_TYPES (the DB
+ *  CHECK is unchanged and existing optional rows keep working and counting as holidays); it is no longer offered. */
+export const OFFERED_HOLIDAY_TYPES = ['public', 'company'] as const;
+const OPTIONAL_RETIRED_MESSAGE =
+  `Optional holidays are no longer offered. Choose Public Holiday or ${ORGANISATION_NAME_DEFAULTS.en['legalEntity.one']} Holiday.`;
+const COMPANY_HOLIDAY_SCOPE_MESSAGE =
+  `A ${ORGANISATION_NAME_DEFAULTS.en['legalEntity.one']} Holiday must belong to a ${ORGANISATION_NAME_DEFAULTS.en['legalEntity.oneLower']} or a Holiday Group, so it never applies to everyone.`;
+const NATIONAL_OR_STATES_MESSAGE = 'A holiday is either National or for one or more states, not both.';
+const HOLIDAY_SET_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** 2f9fa1de — the dialog's National / State choice as the rows to write: [null] is National, otherwise the distinct
+ *  states in the order given. `states` wins; `state` is the older single-value input. National with a state is
+ *  refused as a duplicate. */
+function holidayScopeStates(
+  states: readonly (string | null | undefined)[] | undefined,
+  state: string | null | undefined,
+): (string | null)[] {
+  const cleaned = (states ?? [state ?? null]).map((s) => (typeof s === 'string' ? s.trim() : '') || null);
+  const named = [...new Set(cleaned.filter((s): s is string => s !== null))];
+  if (named.length && cleaned.includes(null)) throw new DuplicateError(NATIONAL_OR_STATES_MESSAGE);
+  return named.length ? named : [null];
+}
+
+/** 2f9fa1de — National together with a state for the same holiday on the same date is a duplicate: a national row
+ *  under this name refuses state rows, and a state row under this name refuses a national one. Company and Holiday
+ *  Group rows are another scope and are not compared. One statement; `exclude` is the set being edited. */
+async function assertNoNationalStateOverlapTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: { country: string; holidayDate: string; name: string; states: readonly (string | null)[]; exclude: readonly string[] },
+) {
+  const national = p.states.length === 1 && p.states[0] === null;
+  const [hit] = await tx.execute<{ state: string | null }>(sql`
+    select state from holiday
+    where tenant_id=${ctx.tenantId}::uuid and country=${p.country} and holiday_date=${p.holidayDate}::date
+      and company_id is null and holiday_group_id is null
+      and lower(btrim(name)) = lower(btrim(${p.name}))
+      and ${national ? sql`state is not null` : sql`state is null`}
+      and not (id = any(${`{${p.exclude.join(',')}}`}::uuid[]))
+    limit 1`);
+  if (!hit) return;
+  throw new DuplicateError(
+    national
+      ? `“${p.name}” on ${p.holidayDate} is already a ${p.country} state holiday (${hit.state}). ${NATIONAL_OR_STATES_MESSAGE}`
+      : `“${p.name}” on ${p.holidayDate} is already a ${p.country} national holiday. ${NATIONAL_OR_STATES_MESSAGE}`,
+  );
+}
 
 export async function createHolidayTx(
   tx: Tx,
@@ -1812,6 +1902,12 @@ export async function createHolidayTx(
   const holidayType = cleanHolidayType(p.holidayType);
   const description = p.description?.trim() || null;
   const active = p.active ?? true;
+  const holidaySetId = p.holidaySetId?.trim() || null;
+  if (holidaySetId && !HOLIDAY_SET_ID.test(holidaySetId)) throw new Error('Unknown holiday set.');
+  // 2f9fa1de — 'optional' is no longer offered for a new holiday (existing rows keep it), and a Company Holiday
+  // belongs to a company or a Holiday Group, so a company's own day never applies to everyone by accident.
+  if (holidayType === 'optional' && !p.allowRetiredType) throw new Error(OPTIONAL_RETIRED_MESSAGE);
+  if (holidayType === 'company' && !companyId && !holidayGroupId) throw new Error(COMPANY_HOLIDAY_SCOPE_MESSAGE);
   // Scope is single-axis: national, state, business-group, OR holiday-group — never two at once (mirrors
   // the DB CHECK holiday_scope_excl; thrown here so the user gets a clear message before the constraint).
   if ([state, companyId, holidayGroupId].filter(Boolean).length > 1)
@@ -1861,6 +1957,7 @@ export async function createHolidayTx(
         holidayType,
         description,
         active,
+        holidaySetId,
       })
       .returning({ id: holiday.id })
       .catch((e) => {
@@ -1883,6 +1980,7 @@ export async function createHolidayTx(
       eventType: 'holiday.created',
       actor: actorOf(ctx),
       // Scope-in-audit (ADR-0055 acceptance goal): carry the FULL scope, not just country/date/name.
+      // 2f9fa1de: one event per row, as before; holidaySetId names the set a multi-state holiday's rows share.
       payload: {
         country,
         holidayDate: p.holidayDate,
@@ -1895,6 +1993,7 @@ export async function createHolidayTx(
         holidayType,
         description,
         active,
+        holidaySetId,
       },
     });
     return row;
@@ -1916,6 +2015,15 @@ export async function createHolidayTx(
  * (holidayGroupId) is refused a state — giving it one would be a second axis — so those rows keep the
  * "delete + recreate" rule, which nothing on the screen offers anyway (the dialog shows a fixed label).
  * `country` stays immutable: the dialog shows it read-only on edit.
+ *
+ * 2f9fa1de — THE WHOLE SET, IN ONE TRANSACTION. `id` names any row of a holiday; every row of its set
+ * (holiday_set_id, NULL = the row alone) takes the edit. `states` is the set's new National / State
+ * ([] or [null] = National); `state` is the older single value. Rows whose state stays are updated, a row
+ * whose state leaves the set moves to a state that joins it (so a National ↔ state move keeps the row's
+ * identity, as before), what is left over is deleted or created through createHolidayTx. One event per
+ * row (holiday.updated / holiday.deleted / holiday.created), each carrying holidaySetId. Switching a
+ * holiday to 'optional' is refused (no longer offered); an existing optional holiday keeps working. A
+ * holiday set to Company Holiday must already belong to a company or a Holiday Group.
  */
 export async function updateHoliday(
   ctx: SessionContext,
@@ -1933,9 +2041,11 @@ export async function updateHoliday(
     /** def44f29 — undefined = leave unchanged; null or '' = national; a string = that state (validated
      *  against the row's country pack). Refused on a business-group / holiday-group row. */
     state?: string | null;
+    /** 2f9fa1de — the set's National / State; wins over `state`. undefined = leave unchanged. */
+    states?: readonly (string | null)[];
   },
 ) {
-  p = { ...p };
+  p = { ...p, states: p.states ? [...p.states] : undefined };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
   // Validate up front (before any DB work), reusing create's guards so update is no laxer than create.
   if (p.holidayDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(p.holidayDate)) {
@@ -1943,12 +2053,16 @@ export async function updateHoliday(
   }
   const nextName = p.name !== undefined ? cleanName(p.name, 'Holiday name') : undefined;
   const nextType = p.holidayType !== undefined ? cleanHolidayType(p.holidayType) : undefined;
-  const nextState = p.state !== undefined ? p.state?.trim() || null : undefined;
+  const nextStates =
+    p.states !== undefined ? holidayScopeStates(p.states, null) : p.state !== undefined ? holidayScopeStates(undefined, p.state) : undefined;
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
-    const [before] = await tx
+    // The row and the rest of its set, in one read (a NULL set id matches nothing but the row itself).
+    const befores = await tx
       .select({
+        id: holiday.id,
+        holidaySetId: holiday.holidaySetId,
         country: holiday.country,
         state: holiday.state,
         companyId: holiday.companyId,
@@ -1962,8 +2076,12 @@ export async function updateHoliday(
         active: holiday.active,
       })
       .from(holiday)
-      .where(eq(holiday.id, p.id))
-      .limit(1);
+      .where(
+        sql`${holiday.id} = ${p.id}::uuid or (${holiday.tenantId} = ${ctx.tenantId}::uuid and ${holiday.holidaySetId} = (select h.holiday_set_id from holiday h where h.id = ${p.id}::uuid))`,
+      )
+      .orderBy(sql`${holiday.state} nulls first`, holiday.id)
+      .for('update');
+    const before = befores.find((r) => r.id === p.id);
     if (!before) throw new Error('Holiday not found');
 
     // def44f29 — a National / State move. Checked against the BEFORE row because the refusal is about what
@@ -1971,97 +2089,171 @@ export async function updateHoliday(
     // holiday_scope_excl — and the DB CHECK would refuse it too, one unreadable message later). The label
     // is judged against the row's own country pack, the same vocabulary the holiday-group form validates
     // against, so a MY row cannot be given a state Malaysia does not have.
-    if (nextState !== undefined && nextState !== before.state) {
+    const currentStates = befores.map((r) => r.state);
+    const desired = nextStates ?? currentStates;
+    const scopeChanged =
+      nextStates !== undefined &&
+      (nextStates.length !== currentStates.length || nextStates.some((s) => !currentStates.includes(s)));
+    if (scopeChanged) {
       if (before.companyId || before.holidayGroupId)
         throw new Error(
           `This holiday belongs to a ${ORGANISATION_NAME_DEFAULTS.en['groupRoot.oneLower']} or holiday group, so its National / State cannot be changed.`,
         );
-      if (nextState && !statesForCountries([before.country]).has(nextState))
-        throw new Error(`Unknown state “${nextState}”.`);
+      for (const s of nextStates) if (s && !statesForCountries([before.country]).has(s)) throw new Error(`Unknown state “${s}”.`);
+    }
+    // 2f9fa1de — no holiday becomes 'optional' any more; one that already is may stay so.
+    if (nextType === 'optional' && befores.some((r) => r.holidayType !== 'optional')) throw new Error(OPTIONAL_RETIRED_MESSAGE);
+    if (nextType === 'company' && !before.companyId && !before.holidayGroupId) throw new Error(COMPANY_HOLIDAY_SCOPE_MESSAGE);
+    const afterName = nextName ?? before.name;
+    const afterDate = p.holidayDate ?? before.holidayDate;
+    if (!before.companyId && !before.holidayGroupId && (scopeChanged || afterName !== before.name || afterDate !== before.holidayDate)) {
+      await assertNoNationalStateOverlapTx(tx, ctx, {
+        country: before.country, holidayDate: afterDate, name: afterName, states: desired, exclude: befores.map((r) => r.id),
+      });
     }
 
-    const after = {
-      holidayDate: p.holidayDate ?? before.holidayDate,
-      name: nextName ?? before.name,
-      tentative: p.tentative ?? before.tentative,
-      holidayCode: p.holidayCode !== undefined ? p.holidayCode?.trim() || null : before.holidayCode,
-      holidayType: nextType ?? before.holidayType,
-      description: p.description !== undefined ? p.description?.trim() || null : before.description,
-      active: p.active ?? before.active,
-      state: nextState !== undefined ? nextState : before.state,
-    };
-    await tx
-      .update(holiday)
-      .set({
-        holidayDate: after.holidayDate,
-        name: after.name,
-        tentative: after.tentative,
-        holidayCode: after.holidayCode,
-        holidayType: after.holidayType,
-        description: after.description,
-        active: after.active,
-        state: after.state,
-      })
-      .where(eq(holiday.id, p.id))
-      .catch((e) => {
-        if (isUniqueViolation(e)) {
-          // The AFTER scope names the collision (mirrors create): moving a Sabah row to national collides
-          // with the national row on that date, and the message must say "national", not "Sabah".
-          const scope = before.companyId
-            ? 'group '
-            : before.holidayGroupId
-              ? 'calendar '
-              : after.state
-                ? `${after.state} `
-                : '';
-          throw new DuplicateError(`A ${before.country} ${scope}holiday on ${after.holidayDate} already exists.`);
-        }
-        throw e;
+    // Which rows stay, which move to a state that joins the set (the edited row first, so its id survives), which
+    // are deleted, and which states are created.
+    const wanted = new Set(desired);
+    const kept = befores.filter((r) => wanted.has(r.state));
+    const leaving = befores.filter((r) => !wanted.has(r.state)).sort((a, b) => Number(b.id === p.id) - Number(a.id === p.id));
+    const keptStates = new Set(kept.map((r) => r.state));
+    const arriving = desired.filter((s) => !keptStates.has(s));
+    const moved = leaving.slice(0, arriving.length).map((row, i) => ({ row, state: arriving[i] }));
+    const removed = leaving.slice(arriving.length);
+    const added = arriving.slice(leaving.length);
+    const holidaySetId = desired.length > 1 ? (before.holidaySetId ?? randomUUID()) : before.holidaySetId;
+
+    if (removed.length) {
+      const gone = await tx
+        .delete(holiday)
+        .where(inArray(holiday.id, removed.map((r) => r.id)))
+        .returning({ id: holiday.id });
+      for (const r of removed.filter((x) => gone.some((g) => g.id === x.id))) {
+        await appendEvent(tx, {
+          tenantId: ctx.tenantId,
+          aggregateType: 'holiday',
+          aggregateId: r.id,
+          eventType: 'holiday.deleted',
+          actor: actorOf(ctx),
+          payload: {
+            country: r.country, holidayDate: r.holidayDate, name: r.name, state: r.state, companyId: r.companyId,
+            holidayGroupId: r.holidayGroupId, holidaySetId: r.holidaySetId,
+          },
+        });
+      }
+    }
+
+    const ids: string[] = [];
+    for (const { row, state } of [...kept.map((row) => ({ row, state: row.state })), ...moved]) {
+      const after = {
+        holidayDate: afterDate,
+        name: afterName,
+        tentative: p.tentative ?? row.tentative,
+        holidayCode: p.holidayCode !== undefined ? p.holidayCode?.trim() || null : row.holidayCode,
+        holidayType: nextType ?? row.holidayType,
+        description: p.description !== undefined ? p.description?.trim() || null : row.description,
+        active: p.active ?? row.active,
+        state,
+        holidaySetId,
+      };
+      await tx
+        .update(holiday)
+        .set({
+          holidayDate: after.holidayDate,
+          name: after.name,
+          tentative: after.tentative,
+          holidayCode: after.holidayCode,
+          holidayType: after.holidayType,
+          description: after.description,
+          active: after.active,
+          state: after.state,
+          holidaySetId: after.holidaySetId,
+        })
+        .where(eq(holiday.id, row.id))
+        .catch((e) => {
+          if (isUniqueViolation(e)) {
+            // The AFTER scope names the collision (mirrors create): moving a Sabah row to national collides
+            // with the national row on that date, and the message must say "national", not "Sabah".
+            const scope = row.companyId
+              ? 'group '
+              : row.holidayGroupId
+                ? 'calendar '
+                : after.state
+                  ? `${after.state} `
+                  : '';
+            throw new DuplicateError(`A ${row.country} ${scope}holiday on ${after.holidayDate} already exists.`);
+          }
+          throw e;
+        });
+      await appendEvent(tx, {
+        tenantId: ctx.tenantId,
+        aggregateType: 'holiday',
+        aggregateId: row.id,
+        eventType: 'holiday.updated',
+        actor: actorOf(ctx),
+        // Scope-in-audit (ADR-0055): carry the scope on both sides. def44f29 — `after.state` is the NEW
+        // state now (it used to copy before.state), so a national ↔ state move is readable from the ledger.
+        payload: {
+          before: {
+            holidayDate: row.holidayDate,
+            name: row.name,
+            tentative: row.tentative,
+            holidayCode: row.holidayCode,
+            holidayType: row.holidayType,
+            description: row.description,
+            active: row.active,
+            country: row.country,
+            state: row.state,
+            companyId: row.companyId,
+            holidayGroupId: row.holidayGroupId,
+            holidaySetId: row.holidaySetId,
+          },
+          after: {
+            ...after,
+            country: row.country,
+            companyId: row.companyId,
+            holidayGroupId: row.holidayGroupId,
+          },
+        },
       });
-    await appendEvent(tx, {
-      tenantId: ctx.tenantId,
-      aggregateType: 'holiday',
-      aggregateId: p.id,
-      eventType: 'holiday.updated',
-      actor: actorOf(ctx),
-      // Scope-in-audit (ADR-0055): carry the scope on both sides. def44f29 — `after.state` is the NEW
-      // state now (it used to copy before.state), so a national ↔ state move is readable from the ledger.
-      payload: {
-        before: {
-          holidayDate: before.holidayDate,
-          name: before.name,
-          tentative: before.tentative,
-          holidayCode: before.holidayCode,
-          holidayType: before.holidayType,
-          description: before.description,
-          active: before.active,
-          country: before.country,
-          state: before.state,
-          companyId: before.companyId,
-          holidayGroupId: before.holidayGroupId,
-        },
-        after: {
-          ...after,
-          country: before.country,
-          companyId: before.companyId,
-          holidayGroupId: before.holidayGroupId,
-        },
-      },
-    });
-    return { id: p.id };
+      ids.push(row.id);
+    }
+    for (const state of added) {
+      const created = await createHolidayTx(tx, ctx, {
+        country: before.country,
+        holidayDate: afterDate,
+        name: afterName,
+        state,
+        tentative: p.tentative ?? before.tentative,
+        holidayCode: p.holidayCode !== undefined ? p.holidayCode : before.holidayCode,
+        holidayType: nextType ?? before.holidayType,
+        description: p.description !== undefined ? p.description : before.description,
+        active: p.active ?? before.active,
+        holidaySetId,
+        allowRetiredType: true,
+      });
+      ids.push(created.id);
+    }
+    return { id: ids.includes(p.id) ? p.id : ids[0], ids, holidaySetId };
   });
 }
 
+/** Remove a holiday. 2f9fa1de — the whole set the row belongs to (holiday_set_id), in one statement, with one
+ *  holiday.deleted event per row as before. A row without a set id is removed alone. */
 export async function deleteHoliday(ctx: SessionContext, p: { id: string }) {
   p = { ...p };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
-    const [deleted] = await tx
+    const deleted = await tx
       .delete(holiday)
-      .where(eq(holiday.id, p.id))
+      .where(
+        sql`${holiday.id} = ${p.id}::uuid or (${holiday.tenantId} = ${ctx.tenantId}::uuid and ${holiday.holidaySetId} = (select h.holiday_set_id from holiday h where h.id = ${p.id}::uuid))`,
+      )
       .returning({
+        id: holiday.id,
         country: holiday.country,
         holidayDate: holiday.holidayDate,
         name: holiday.name,
@@ -2069,16 +2261,18 @@ export async function deleteHoliday(ctx: SessionContext, p: { id: string }) {
         state: holiday.state,
         companyId: holiday.companyId,
         holidayGroupId: holiday.holidayGroupId,
+        holidaySetId: holiday.holidaySetId,
       });
-    if (!deleted) return;
-    await appendEvent(tx, {
-      tenantId: ctx.tenantId,
-      aggregateType: 'holiday',
-      aggregateId: p.id,
-      eventType: 'holiday.deleted',
-      actor: actorOf(ctx),
-      payload: { ...deleted },
-    });
+    for (const { id, ...row } of deleted) {
+      await appendEvent(tx, {
+        tenantId: ctx.tenantId,
+        aggregateType: 'holiday',
+        aggregateId: id,
+        eventType: 'holiday.deleted',
+        actor: actorOf(ctx),
+        payload: { ...row },
+      });
+    }
   });
 }
 

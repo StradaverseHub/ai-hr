@@ -25,6 +25,11 @@
  *  7. THE SAVE STILL LANDS ON THE ROW'S PAGE (9da61c86): the four filter fields ride inside the dialog
  *     and holidaysPath reads exactly those four.
  *  8. The nine new labels exist, non-empty, in all six locales.
+ *
+ * 2f9fa1de (stage 1) moved the National / State contract (5) onto a multi-select: the island posts `statesPosted`
+ * and one `states` per state, the action reads the marker's presence (legacy `state` still read when it is absent),
+ * and the service writes one row per state as one set. The Tentative box became "Gazetted Public Holiday" (its
+ * inverse), the country select shows names, and the dialog's labels grew accordingly (8).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -61,6 +66,7 @@ describe('def44f29 — Add / Edit holiday is a dialog over the list', () => {
     expect(dialog).toContain("from '@radix-ui/react-dialog'");
     expect(dialog).toContain('<Dialog.Content');
     expect(rawPage, 'the page stays a server component').not.toMatch(/^\s*['"]use client['"]\s*;/m);
+    expect(page, '2f9fa1de: the rows render one line per set').toContain('groupHolidaySets(holidays)');
     expect(page).toContain('<HolidayDialog');
     expect(page, 'the page opens the dialog from the list header AND from every row').toMatch(
       /triggerClassName=\{btnPrimary\}[\s\S]*triggerClassName=\{rowActionCls\}/,
@@ -77,6 +83,7 @@ describe('def44f29 — Add / Edit holiday is a dialog over the list', () => {
     expect(page, 'no add/edit form of its own').not.toContain('name="holidayDate"');
     expect(page).not.toContain('name="holidayType"');
     expect(page).not.toContain('name="state"');
+    expect(page).not.toContain('name="states"');
     expect(page).not.toContain('name="name"');
     expect(page).not.toContain('createHolidayAction');
     expect(page).not.toContain('updateHolidayAction');
@@ -88,8 +95,8 @@ describe('def44f29 — Add / Edit holiday is a dialog over the list', () => {
     expect(page).toContain('action={deleteHolidayAction}');
     const del = between(actions, 'export async function deleteHolidayAction', '\n}', 'deleteHolidayAction');
     expect(del).toContain('ok(path)');
-    // The rows are text now — the National / State cell derives from h.state (the 3e831868 pin, kept).
-    expect(page).toMatch(/h\.state \? h\.state : t\('national'\)/);
+    // The rows are text now — the National / State cell lists the set's states, or National (2f9fa1de).
+    expect(page).toMatch(/h\.states\.length \? h\.states\.join\(', '\) : t\('national'\)/);
   });
 
   it('3. a refused save RETURNS; the fields are controlled; the post-action reset is cancelled', () => {
@@ -114,16 +121,18 @@ describe('def44f29 — Add / Edit holiday is a dialog over the list', () => {
     for (const [value, setter] of [
       ['name', 'setName'],
       ['holidayDate', 'setHolidayDate'],
-      ['holidayState', 'setHolidayState'],
       ['holidayType', 'setHolidayType'],
       ['country', 'setCountry'],
+      ['scopeOwner', 'setScopeOwner'],
     ] as const) {
       expect(dialog, `${value} is a controlled field`).toMatch(
         new RegExp(`value=\\{${value}\\}[\\s\\S]*?onChange=\\{\\(e\\) => \\{?\\s*(?:const next = e\\.target\\.value;\\s*)?${setter}\\(`),
       );
     }
     expect(dialog).toMatch(/checked=\{active\}[\s\S]*?onChange=\{\(e\) => setActive\(e\.target\.checked\)\}/);
-    expect(dialog).toMatch(/checked=\{tentative\}[\s\S]*?onChange=\{\(e\) => setTentative\(e\.target\.checked\)\}/);
+    expect(dialog).toMatch(/checked=\{gazetted\}[\s\S]*?onChange=\{\(e\) => setGazetted\(e\.target\.checked\)\}/);
+    // The states picker is controlled too: its selection is React state, posted as hidden inputs it renders.
+    expect(dialog).toMatch(/selected=\{new Set\(holidayStates\)\}[\s\S]*?onChange=\{\(next\) => setHolidayStates\(/);
     expect(dialog, 'an uncontrolled field is reset by React when the action settles').not.toContain('defaultValue');
     expect(dialog).not.toContain('defaultChecked');
     // The post-action reset is never REQUESTED: the form has no `action` prop and dispatches the
@@ -155,6 +164,15 @@ describe('def44f29 — Add / Edit holiday is a dialog over the list', () => {
       'nationalStateLabel',
       'nationalStateHint',
       'national',
+      'statesSearch',
+      'statesSelectAll',
+      'statesClear',
+      'gazettedLabel',
+      'gazettedHint',
+      'appliesToLabel',
+      'appliesToPlaceholder',
+      'appliesToHint',
+      'companyTypeNeedsScope',
       'scopeFixedHint',
       'edit',
       'cancel',
@@ -172,24 +190,30 @@ describe('def44f29 — Add / Edit holiday is a dialog over the list', () => {
   });
 
   it('5. the National / State contract holds across island, action and service', () => {
-    // The island: exactly one state picker, rendered only when the row's scope is not fixed.
-    expect(dialog.match(/name="state"/g) ?? [], 'exactly one state picker').toHaveLength(1);
-    expect(dialog).toMatch(/fixedScope \? \([\s\S]*?readOnly disabled[\s\S]*?\) : \([\s\S]*?name="state"/);
-    expect(dialog).toContain('<option value="">{labels.national}</option>');
-    // The action: presence decides. Absent = leave alone; '' = national; a label = that state.
+    // The island: exactly one states picker, rendered only when the row's scope is not fixed and the holiday is not
+    // a Company Holiday; it posts a marker so "no states" (National) is told apart from "not on the form".
+    expect(dialog.match(/name="states"/g) ?? [], 'exactly one states picker').toHaveLength(1);
+    expect(dialog.match(/name="statesPosted"/g) ?? []).toHaveLength(1);
+    expect(dialog, 'the single-state select is gone').not.toContain('name="state"');
+    expect(dialog).toMatch(/fixedScope \? \([\s\S]*?readOnly disabled[\s\S]*?\) : asksOwner \? \([\s\S]*?name="scopeOwner"[\s\S]*?name="statesPosted"[\s\S]*?name="states"/);
+    expect(dialog).toContain('allLabel={labels.national}');
+    // The action: presence decides. Marker = the multi-select (no states = National); else the older single field.
+    expect(actions).toContain("formData.has('statesPosted')");
+    expect(actions).toContain("formData.getAll('states')");
     expect(actions).toContain("formData.has('state')");
     expect(actions).toMatch(/state: state \?\? null/);
-    // The service: state is a tri-state update input, refused on a scoped row, validated against the pack.
+    // The service: state and states are tri-state update inputs, refused on a scoped row, validated against the pack.
     const update = between(service, 'export async function updateHoliday(', 'export async function deleteHoliday(', 'updateHoliday');
     expect(update).toMatch(/state\?: string \| null;/);
+    expect(update).toMatch(/states\?: readonly \(string \| null\)\[\];/);
     expect(update).toContain('if (before.companyId || before.holidayGroupId)');
     expect(update).toContain("${ORGANISATION_NAME_DEFAULTS.en['groupRoot.oneLower']} or holiday group");
     expect(update).toContain('statesForCountries([before.country])');
     // …and create validates against the same vocabulary, so no path writes a state the pack lacks.
     const create = between(service, 'export async function createHoliday(', 'export async function updateHoliday(', 'createHoliday');
     expect(create).toContain('statesForCountries([country])');
-    // …and the audit payload carries the NEW state (it used to copy before.state on both sides).
-    expect(update).toMatch(/after = \{[\s\S]*?state: nextState !== undefined \? nextState : before\.state,/);
+    // …and the audit payload carries each row's NEW state (it used to copy before.state on both sides).
+    expect(update).toMatch(/const after = \{[\s\S]*?\n\s+state,\n/);
     expect(update).not.toMatch(/after: \{[\s\S]*?state: before\.state/);
     // The page passes a fixed label, and no picker, for a business-group / holiday-group row.
     expect(page).toContain('fixedScope={fixedScopeOf(h)}');
@@ -231,7 +255,9 @@ describe('def44f29 — Add / Edit holiday is a dialog over the list', () => {
   it('8. the dialog labels exist, non-empty, in all six locales', () => {
     for (const loc of LOCALES) {
       const h = JSON.parse(read(`messages/${loc}.json`)).admin.holidays;
-      for (const k of ['editTitle', 'editHint', 'nationalStateLabel', 'nationalStateHint', 'scopeFixedHint', 'edit', 'cancel', 'saving', 'close']) {
+      for (const k of ['editTitle', 'editHint', 'nationalStateLabel', 'nationalStateHint', 'scopeFixedHint', 'edit', 'cancel', 'saving', 'close',
+        'statesSearch', 'statesSelectAll', 'statesClear', 'statesSelected', 'statesNoMatch', 'gazettedLabel', 'gazettedHint',
+        'appliesToLabel', 'appliesToPlaceholder', 'appliesToHint', 'companyTypeNeedsScope']) {
         expect(typeof h[k], `${loc}: admin.holidays.${k}`).toBe('string');
         expect(h[k].length, `${loc}: admin.holidays.${k} is non-empty`).toBeGreaterThan(0);
       }
