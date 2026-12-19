@@ -11,10 +11,10 @@ import {rewardPageRowSql} from './page-rows';
 import {rewardOffcycleSectionFrom,type RewardOffcycleSection,type RewardOffcycleSectionRaw} from './offcycle-section';
 import {rewardTimelineFrom,rewardTimelineSql,type RewardTimelineRead} from './timeline';
 import {REWARD_DATES_ROUTE_ROWS,REWARD_ROUTE_STEPS,REWARD_SETTING_DATE_KEYS,rewardCycleSettingsSchema,rewardEffectiveSettings,rewardSettingsIssues,
+ type RewardCycleSettings,type RewardDerivedSettings,type RewardOrgChange,type RewardOrgChanges,type RewardOrgReadinessFacts,type RewardSettingsIssue} from './organisation-model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../lib/organisation-names';
 /** Board 3c752416: the head of the business_unit level, as the default organisation names call it (BG CEO). */
 const BG_CEO=ORGANISATION_NAME_DEFAULTS.en['role.businessGroupCeo'];
- type RewardCycleSettings,type RewardDerivedSettings,type RewardOrgChange,type RewardOrgChanges,type RewardOrgReadinessFacts,type RewardSettingsIssue} from './organisation-model';
 export * from './organisation-model';
 
 /** Boards ae15b9d4 (Organisation & route) and 08405a0f (Eligibility & dates)
