@@ -25,7 +25,7 @@ it('renders both calls, an explicit tie and an unlocked draft without offering a
 });
 it('separates bulk acceptance, final-band clear and Group reopen controls and retains a failed decision message',async()=>{
  const v=fixture();v.session.mode='after';v.rows[0].suggestion={band:'ME',tie:null,why:'group'};v.rows[0].agreed=true;v.rows[1].group='AE';v.rows[1].groupLockedAt=new Date();v.rows[1].draft=null;v.rows[1].final={sessionId:'final',revision:2,performance:'OU',reason:'Verified exceptional delivery.',by:'HR reviewer',at:new Date().toISOString()};
- await show(v,'These calls changed. Reload before deciding.');expect(screen.getByRole('alert').textContent).toContain('These calls changed.');expect(screen.getByRole('button',{name:'Accept clear suggestions (1)'})).toBeTruthy();expect(screen.getByRole('button',{name:'Reopen Group call'})).toBeTruthy();expect(screen.getByRole('button',{name:'Clear final band'})).toBeTruthy();expect(screen.getByText('Verified exceptional delivery.')).toBeTruthy();
+ await show(v,'These calls changed. Reload before deciding.');expect(screen.getByRole('alert').textContent).toContain('These calls changed.');expect(screen.getByRole('button',{name:'Accept clear suggestions (1)'})).toBeTruthy();expect(screen.getByRole('button',{name:'Reopen calibration group call'})).toBeTruthy();expect(screen.getByRole('button',{name:'Clear final band'})).toBeTruthy();expect(screen.getByText('Verified exceptional delivery.')).toBeTruthy();
  const clear=screen.getByRole('button',{name:'Clear final band'}).closest('form')!;expect(new FormData(clear).get('reviewId')).toBe('two');expect(new FormData(clear).get('action')).toBe('clear');
 });
 it('makes a closed cycle and a frozen person read-only and gives the empty scope a useful state',async()=>{

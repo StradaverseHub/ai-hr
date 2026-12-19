@@ -29614,7 +29614,7 @@
     "bBands": "Achievement mechanism B · minimum percentage per band",
     "bBandsHelp": "Configure every band for companies using mechanism B. Leaving a company empty disables B scoring for that company.",
     "windows": "Submission and review windows",
-    "windowHelp": "All times are in Malaysia time (UTC+08:00). An empty boundary is unrestricted; a closing boundary is exclusive. Windows govern the corresponding assessment steps. Group and final calibration have no [[groupRoot.oneLower]] cutoff.",
+    "windowHelp": "All times are in Malaysia time (UTC+08:00). An empty boundary is unrestricted; a closing boundary is exclusive. Windows govern the corresponding assessment steps. Calibration group and final calibration have no [[groupRoot.one]] CEO cutoff.",
     "reopenCalibration": "Reopen calibration",
     "reopenCalibrationHelp": "Reopen later tiers first. Reopening requires an audit reason and clears nominations for human confirmation again. Finalized assessments cannot reopen.",
     "activeWindowHelp": "Change deadlines for this active cycle. Scoring rules, submitted inputs and finalized results stay protected. Changes require a reason and are audited.",
@@ -29637,14 +29637,14 @@
     "company": "Company scope",
     "group": "Group-wide",
     "pbt": "PBT achievement (%)",
-    "groupMode": "Group calibration method",
+    "groupMode": "Calibration group method",
     "reviewers": "Assigned reviewers",
     "cohort": "Employees in this cohort",
     "nativeWorkflow": "Performance and talent review",
     "feedbackSubmitted": "Your feedback has been submitted.",
     "overallRemark": "Overall feedback remark",
     "submitFeedback": "Submit feedback",
-    "calibrationHelp": "Only locked tiers affect final results. Changes from the preceding assessment require reasons. A reviewer cannot calibrate their own assessment. Talent decisions require explicit [[groupRoot.oneLower]], Group or final confirmation.",
+    "calibrationHelp": "Only locked tiers affect final results. Changes from the preceding assessment require reasons. A reviewer cannot calibrate their own assessment. Talent decisions require explicit [[groupRoot.short]], calibration group or final confirmation.",
     "referenceCurve": "Performance reference distribution",
     "effectiveAssessment": "Effective locked assessment",
     "performanceReason": "Reason for performance band change",
@@ -29731,12 +29731,12 @@
       "hod": "Head of department",
       "bu": "[[role.legalEntityCeo]]",
       "bg": "[[groupRoot.one]] CEO",
-      "group": "Group review",
+      "group": "Calibration group review",
       "final": "Final override"
     },
     "groupModes": {
-      "after": "After [[groupRoot.short]] calibration",
-      "replace": "Replace [[groupRoot.short]] calibration",
+      "after": "After the [[groupRoot.one]] CEO calibration",
+      "replace": "Replace the [[groupRoot.one]] CEO calibration",
       "blend": "Advisory blend · final reviewer decides"
     },
     "windowNames": {
@@ -29821,7 +29821,7 @@
         "dept": "Dept",
         "bu": "[[legalEntity.short]]",
         "bg": "[[groupRoot.short]]",
-        "group": "Group"
+        "group": "Calibration group"
       },
       "states": {
         "open": "Your turn",
@@ -29842,7 +29842,7 @@
         "department_potential_review": "Semakan potensi",
         "potential_calibration": "Kalibrasi potensi",
         "talent_box": "Kotak Bakat",
-        "group_calibration": "Kalibrasi Kumpulan"
+        "group_calibration": "Kumpulan kalibrasi"
       },
       "parts": "Assessment part",
       "toDo": "To do",
@@ -30385,7 +30385,7 @@
       "emptyBox": "Tiada individu dalam kotak ini."
     },
     "groupCalibration": {
-      "title": "Kalibrasi kumpulan",
+      "title": "Kumpulan kalibrasi",
       "all": "Semua",
       "noGroup": "Tiada [[groupRoot.oneLower]]",
       "noDepartment": "Tiada jabatan",
@@ -30393,7 +30393,7 @@
       "yourCall": "Keputusan anda",
       "selectPerson": "Pilih {name} untuk dikunci",
       "callFor": "Keputusan anda untuk {name}",
-      "lockConfirm": "Kunci keputusan prestasi untuk {count} individu dipilih? Penyemak kumpulan tidak boleh mengubah keputusan terkunci.",
+      "lockConfirm": "Kunci keputusan prestasi untuk {count} individu dipilih? Penyemak kumpulan kalibrasi tidak boleh mengubah keputusan terkunci.",
       "lockSelected": "Kunci dipilih ({count})",
       "lockDepartment": "Kunci individu terbuka dalam jabatan ({count})",
       "saveError": "Keputusan tidak dapat disimpan. Cuba lagi.",
@@ -30424,20 +30424,20 @@
     },
     "finalBands": {
       "title": "Final bands",
-      "help": "Compare the [[groupRoot.oneLower]] and Group calls, then confirm the final performance band. A different band needs a reason. Every decision is recorded in the rating history.",
-      "weights": "[[groupRoot.short]] {bg}% · Group {group}%",
-      "counts": "{total} scorecards · {decided} decided · {locked} Group calls locked",
+      "help": "Compare the [[groupRoot.short]] and calibration group calls, then confirm the final performance band. A different band needs a reason. Every decision is recorded in the rating history.",
+      "weights": "[[groupRoot.short]] {bg}% · Calibration group {group}%",
+      "counts": "{total} scorecards · {decided} decided · {locked} calibration group calls locked",
       "acceptClear": "Accept clear suggestions ({count})",
       "acceptConfirm": "Accept the {count} clear suggestions? Each band will be recorded as your final decision.",
       "download": "Download CSV",
-      "groupView": "Open Group calibration",
+      "groupView": "Open the calibration group",
       "configure": "How the two calls combine",
       "bgWeight": "[[groupRoot.short]] share of a blend (%)",
-      "weightHelp": "For “Both count”, enter the [[groupRoot.oneLower]] share from 1 to 99. Group receives the rest. An exact halfway result requires your choice.",
-      "empty": "There are no participating scorecards in this Group scope.",
+      "weightHelp": "For “Both count”, enter the [[groupRoot.short]] share from 1 to 99. The calibration group receives the rest. An exact halfway result requires your choice.",
+      "empty": "There are no participating scorecards in this calibration group scope.",
       "person": "Person",
       "bg": "[[groupRoot.short]] call",
-      "group": "Group call",
+      "group": "Calibration group call",
       "suggested": "Suggested",
       "final": "Final",
       "decide": "Decide",
@@ -30452,17 +30452,17 @@
       "change": "Change",
       "clear": "Clear final band",
       "clearConfirm": "Clear {name}’s final band and use the confirmed calibration cascade again?",
-      "reopen": "Reopen Group call",
-      "reopenConfirm": "Reopen {name}’s Group call so the Group reviewer can assess it again?",
+      "reopen": "Reopen calibration group call",
+      "reopenConfirm": "Reopen {name}’s calibration group call so the calibration group reviewer can assess it again?",
       "readOnly": "Read-only",
       "waiting": {
         "manager": "The line manager rating is not confirmed.",
-        "group": "Waiting for the Group call to be locked."
+        "group": "Waiting for the calibration group call to be locked."
       },
       "why": {
-        "bg_only": "Only the [[groupRoot.oneLower]] call is available.",
-        "group_only": "The Group call, with no [[groupRoot.oneLower]] call.",
-        "group": "The Group call.",
+        "bg_only": "Only the [[groupRoot.short]] call is available.",
+        "group_only": "The calibration group call, with no [[groupRoot.short]] call.",
+        "group": "The calibration group call.",
         "agree": "Both calls agree.",
         "halfway": "Exactly halfway. Choose a band and give a reason.",
         "blend": "The weighted blend of the two calls."
@@ -30772,7 +30772,7 @@
       "title": "Gambaran keseluruhan kitaran",
       "group": "[[groupRoot.one]] / [[legalEntity.oneLower]]",
       "people": "Orang",
-      "all": "Semua kumpulan",
+      "all": "Semua [[groupRoot.otherLower]]",
       "needs": "Perlu tindakan anda",
       "steps": "{done} daripada {total} langkah selesai",
       "standsOut": "Perkara yang menonjol",
@@ -30858,7 +30858,7 @@
       "opensOn": "Opens {date}",
       "closesOn": "Closes {date}",
       "tiers": {
-        "group": "Group",
+        "group": "Calibration group",
         "bg": "[[groupRoot.one]]",
         "bu": "[[legalEntity.one]]",
         "hod": "Department (HOD)",
@@ -30989,7 +30989,7 @@
       "back": "Back to performance",
       "title": "Leaders",
       "description": "Who heads each department, [[legalEntity.oneLower]], [[groupRoot.oneLower]] and calibration group. Calibration scopes are built from these seats.",
-      "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[groupRoot.one]] CEOs and group chiefs.",
+      "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[groupRoot.one]] CEOs and calibration group chiefs.",
       "readOnly": "You can view the leaders here. Changes are made by an HR administrator with authority over the seat.",
       "tabs": {
         "label": "Leader type",
@@ -31065,13 +31065,13 @@
       "seatSaved": "Saved. The new holder takes over today.",
       "seatUnchanged": "No change: this person already holds the seat.",
       "seatEnded": "The seat has ended and is now vacant.",
-      "groupsTitle": "Group chiefs",
+      "groupsTitle": "Calibration group chiefs",
       "colGroup": "Calibration group",
       "colMembers": "Members",
       "colChief": "Chief",
       "noGroups": "No calibration groups yet.",
-      "groupName": "Group name",
-      "createGroup": "Create group",
+      "groupName": "Calibration group name",
+      "createGroup": "Create calibration group",
       "editMembers": "Edit members",
       "rename": "Rename",
       "noMembers": "No members yet.",
@@ -31088,7 +31088,7 @@
       "generate": {
         "button": "Generate calibration scopes from leaders",
         "working": "Generating…",
-        "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and group chief. Running it again only adds people who are new to a scope.",
+        "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and calibration group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
       }
@@ -31106,7 +31106,7 @@
       "stillOpen": "{count} masih dalam kalibrasi",
       "stillOpenMid": "{count} menunggu semakan HOD",
       "step1Help": "Pengurus barisan, HOD dan CEO [[legalEntity.oneLower]] melihat jalur akhir, setiap perubahan antara langkah dan sebabnya. Belum ada apa-apa yang sampai kepada orang itu.",
-      "step2Help": "Orang itu melihat jalur akhir dan status bakat, tidak pernah perubahan antara langkah. Hanya selepas langkah 1. CEO [[groupRoot.oneLower]] dan ketua kumpulan melihat keputusan sebaik sahaja mereka memutuskannya.",
+      "step2Help": "Orang itu melihat jalur akhir dan status bakat, tidak pernah perubahan antara langkah. Hanya selepas langkah 1. CEO [[groupRoot.oneLower]] dan ketua kumpulan kalibrasi melihat keputusan sebaik sahaja mereka memutuskannya.",
       "step2HelpMid": "Orang itu melihat keputusan akhir, tidak pernah perubahan antara langkah. Hanya selepas langkah 1. Pertengahan Tahun berakhir pada semakan HOD.",
       "filters": "Penapis",
       "businessGroup": "[[groupRoot.one]]",
@@ -31145,7 +31145,7 @@
         "hod": "HOD",
         "bu": "CEO [[legalEntity.short]]",
         "bg": "CEO [[groupRoot.short]]",
-        "group": "Kumpulan",
+        "group": "Kumpulan kalibrasi",
         "interim": "Dalam kalibrasi"
       },
       "l1": {
@@ -31313,7 +31313,7 @@
         "hod": "HOD",
         "bu": "CEO [[legalEntity.short]]",
         "bg": "CEO [[groupRoot.short]]",
-        "group": "Ketua kumpulan",
+        "group": "Ketua kumpulan kalibrasi",
         "final": "HR"
       },
       "stepYou": "{label} · anda",
@@ -31392,7 +31392,7 @@
       "seatTypes": {
         "bu_ceo": "[[role.legalEntityCeo]]",
         "bg_ceo": "[[groupRoot.one]] CEO",
-        "group_chief": "Group chief",
+        "group_chief": "Calibration group chief",
         "hod": "Head of department",
         "hodSession": "Department calibration"
       },
@@ -38267,7 +38267,7 @@
         "notReady": "Not ready to lock"
       },
       "bg": {
-        "title": "Where the group is",
+        "title": "Where the [[groupRoot.oneLower]] is",
         "columns": {
           "businessUnit": "[[legalEntity.one]]",
           "buCalibration": "[[legalEntity.short]] calibration",
@@ -38280,7 +38280,7 @@
         "calibrating": "Calibrating"
       },
       "group": {
-        "title": "Where your group is"
+        "title": "Where your calibration group is"
       },
       "notIn": {
         "title": "Not in this cycle's review",

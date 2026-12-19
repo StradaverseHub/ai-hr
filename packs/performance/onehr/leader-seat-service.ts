@@ -142,7 +142,7 @@ async function appointLeaderSeatTx(tx: Tx, ctx: SessionContext, p: AppointInput,
   const today = todayInKualaLumpur(), validFrom = p.validFrom ?? today;
   if (source === 'admin' && validFrom < today) throw Error('A seat cannot start before today.');
   if (!(await flag(tx, sql`app.onehr_leader_seat_writer(${p.seatType}::text,${p.companyId}::uuid)`))) {
-    throw Error(p.seatType === 'group_chief' ? 'A group-wide HR administrator appoints group chiefs.' : 'Only a group-wide HR administrator or the HR administrator of the business group can appoint this seat.');
+    throw Error(p.seatType === 'group_chief' ? 'A group-wide HR administrator appoints calibration group chiefs.' : 'Only a group-wide HR administrator or the HR administrator of the business group can appoint this seat.');
   }
   const anchor = p.companyId ?? p.calibrationGroupId!;
   await lockKey(tx, `onehr-leader-seat:${ctx.tenantId}:${p.seatType}:${anchor}`);

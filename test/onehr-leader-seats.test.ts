@@ -268,7 +268,7 @@ describe('the registry is written once, ended, never deleted', () => {
     expect((await perf.appointLeaderSeat(U.bgAdmin, { seatType: 'bg_ceo', companyId: holding, holderEmploymentId: P.bgCeo.employmentId })).unchanged).toBe(false);
     await expect(perf.appointLeaderSeat(U.bgAdmin, { seatType: 'bg_ceo', companyId: otherNode, holderEmploymentId: P.xReviewer.employmentId })).rejects.toThrow(/Only a group-wide HR administrator or the HR administrator of the business group/);
     const group = await perf.createCalibrationGroup(a, { name: 'Leadership group' });
-    await expect(perf.appointLeaderSeat(U.bgAdmin, { seatType: 'group_chief', calibrationGroupId: group, holderEmploymentId: P.chief.employmentId })).rejects.toThrow('A group-wide HR administrator appoints group chiefs.');
+    await expect(perf.appointLeaderSeat(U.bgAdmin, { seatType: 'group_chief', calibrationGroupId: group, holderEmploymentId: P.chief.employmentId })).rejects.toThrow('A group-wide HR administrator appoints calibration group chiefs.');
     await expect(perf.createCalibrationGroup(U.bgAdmin, { name: 'Their group' })).rejects.toThrow(/group-wide HR administrator/);
     expect((await perf.listLeaderSeats(a)).map((s) => [s.seatType, s.holderEmploymentId]).sort()).toEqual([['bg_ceo', P.bgCeo.employmentId], ['bu_ceo', P.buCeo.employmentId]]);
   });
