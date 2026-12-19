@@ -228,7 +228,7 @@ describe('def44f29 — National / State is editable on update', () => {
     // THE NON-VACUITY ASSERTION for this build: remove the refusal in updateHoliday and this is the line
     // that fails (the DB CHECK would refuse the write too, but with a constraint name, not a sentence).
     await expect(updateHoliday(adminCtx(b), { id, state: 'Sabah' })).rejects.toThrow(
-      /business group or holiday group/,
+      /This holiday belongs to a group or holiday group/,
     );
     const row = await scopeOf(id);
     expect(row.c).toBe(b.companyId);
@@ -244,7 +244,7 @@ describe('def44f29 — National / State is editable on update', () => {
       holidayGroupId: group.id,
     });
     await expect(updateHoliday(adminCtx(b), { id, state: 'Sabah' })).rejects.toThrow(
-      /business group or holiday group/,
+      /This holiday belongs to a group or holiday group/,
     );
     const row = await scopeOf(id);
     expect(row.g).toBe(group.id);

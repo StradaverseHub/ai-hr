@@ -101,7 +101,7 @@ it('renders the board on the session page with both modules on and no board for 
  expect(within(board).getByRole('button',{name:en.onehr.lockCalibration})).toBeTruthy();// the lock sits in the board's footer
  expect(screen.getAllByRole('button',{name:en.onehr.lockCalibration})).toHaveLength(1);
  expect(en.onehr.lockCalibration).toBe('Lock calibration');// the source's words, not "Lock calibration cohort"
- expect(within(board).getByText('Talent Box ▸ Business unit')).toBeTruthy();
+ expect(within(board).getByText('Talent Box ▸ Company')).toBeTruthy();
  cleanup();await page(false);
  expect(screen.queryByRole('region',{name:en.onehr.talentBoard.title})).toBeNull();expect(screen.queryByText(en.onehr.talentGrid)).toBeNull();
  cleanup();await page(true,'hod');// a department review reads the board but cannot move on it
@@ -112,7 +112,7 @@ it('renders the board on the session page with both modules on and no board for 
 it('paints each cell in its category colour, two name chips a row on wide screens, and marks moved and adjusted people',()=>{
  const people=[{...row(0,'Sales'),id:'up',name:'Up Person',from:{performance:'ME' as const,potential:'Mid' as const},performance:'AE' as const,potential:'High' as const},{...row(1,'Sales'),id:'same',name:'Same Box',moved:true,from:{performance:'ME' as const,potential:'Mid' as const}},row(2,'Sales')];
  render(<NextIntlClientProvider locale="en" messages={en}><TalentBoard rows={people} sessionId="session" revision={3} grid={9} scope={{name:'Unit X',cycle:'Annual'}} tier="bg" locked={false} units={[{id:'x',name:'Unit X'}]} showUnits={false} reference={normal} cap={null} movable/></NextIntlClientProvider>);
- expect(screen.getByText('Talent Box ▸ Business group')).toBeTruthy();
+ expect(screen.getByText('Talent Box ▸ Business Group')).toBeTruthy();
  const solid=screen.getByRole('group',{name:'Solid Core, Mid potential, Mid performance: 2'}),star=screen.getByRole('group',{name:'Super Star, High potential, High performance: 1'});
  expect(solid.getAttribute('data-talent-category')).toBe('solid-core');expect(solid.querySelector('[data-board-cell-head]')!.className).toContain('bg-[var(--talent-solid-core)]');
  expect(star.getAttribute('data-talent-category')).toBe('super-star');expect(star.querySelector('[data-board-cell-head]')!.className).toContain('bg-[var(--talent-super-star)]');

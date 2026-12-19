@@ -1,12 +1,5 @@
 [
  "messages/en.json:lifecycle.assets.codeHint",
- "messages/en.json:onehr.calibrationList.tiers.bu",
- "messages/en.json:onehr.led.filterCompany",
- "messages/en.json:onehr.led.tabs.bu",
- "messages/en.json:onehr.resultRelease.company",
- "messages/en.json:onehr.talentBoard.businessUnit",
- "messages/en.json:onehr.tiers.bu",
  "messages/en.json:payrollConfig.cutOffsHint",
- "messages/en.json:performanceArea.home.bg.columns.businessUnit",
  "messages/en.json:probation.scope.legacyMapping"
 ]

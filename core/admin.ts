@@ -21,6 +21,7 @@ import { CrossCompanyError } from './org';
 import { isLeaveColorToken, isLeaveIconKey } from '@/lib/leave-visual-keys';
 import { isLeaveCategory, type LeaveCategory } from '../lib/leave-category';
 import { isCurrencyCode } from '../lib/currencies';
+import { ORGANISATION_NAME_DEFAULTS } from '../lib/organisation-names';
 import { pgErrorChain, pgSqlState, isDatabaseError } from '../lib/db-error';
 // f1bbc572 — the tokens a label refusal may travel as, so the client can say it in the reader's language
 // instead of forwarding the driver's SQL. Pure module (the lib/leave-visual precedent above).
@@ -1961,7 +1962,7 @@ export async function updateHoliday(
     if (nextState !== undefined && nextState !== before.state) {
       if (before.companyId || before.holidayGroupId)
         throw new Error(
-          'This holiday belongs to a business group or holiday group, so its National / State cannot be changed.',
+          `This holiday belongs to a ${ORGANISATION_NAME_DEFAULTS.en['groupRoot.oneLower']} or holiday group, so its National / State cannot be changed.`,
         );
       if (nextState && !statesForCountries([before.country]).has(nextState))
         throw new Error(`Unknown state “${nextState}”.`);

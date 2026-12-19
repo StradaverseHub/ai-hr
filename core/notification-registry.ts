@@ -6,6 +6,7 @@ import type {NotificationEmailCategory} from '../lib/notification-email-model';
 import {READINESS_CORRECTIONS} from '../lib/readiness-correction-actions';
 import {bulkJobNoticeKeys} from '../lib/bulk-job';
 import {SUBMISSION_NOTICE_EVENTS,submissionNoticeText} from '../lib/payroll-txn-submission-model';
+import {ORGANISATION_NAME_DEFAULTS} from '../lib/organisation-names';
 export type Rendered={severity:NotificationSeverity;title:string;body:string;linkPath:string};
 export type EventRef={id?:string;aggregateId:string;subjectEmploymentId:string|null};
 export type NotificationPayload=Record<string,unknown>|null;
@@ -631,7 +632,7 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
       const count=typeof p?.count==='number'&&p.count>0?p.count:1,moved=typeof p?.moved==='number'&&p.moved>0?p.moved:0;
       const people=count===1?'1 person you lead':`${count} people you lead`;
       return {severity:'info',title:'Results released to you',
-        body:`HR has released the results of ${people} to you.${p?.both===true?' They can see their own results as well.':' They cannot see their own results yet, so you can talk them through first.'}${moved?` The business group CEO moved ${moved===1?'1 of them':`${moved} of them`}.`:''} Open What you led to see them.`,
+        body:`HR has released the results of ${people} to you.${p?.both===true?' They can see their own results as well.':' They cannot see their own results yet, so you can talk them through first.'}${moved?` The ${ORGANISATION_NAME_DEFAULTS.en['role.businessGroupCeo']} moved ${moved===1?'1 of them':`${moved} of them`}.`:''} Open What you led to see them.`,
         linkPath:'/performance/led'};
     },
   },

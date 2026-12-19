@@ -84,11 +84,16 @@ describe('default organisation names', () => {
   });
   it('show the default name of each level where a key names one level or role', async () => {
     // Keys whose whole text is one level or role name, read through the filled catalog. Board 3c752416: Performance's
-    // "BU CEO" heads a company (calibration tier bu), so it shows the legal entity's head.
+    // "BU CEO" heads a company (calibration tier bu), so it shows the legal entity's head. Its tier bg is a business group
+    // node (a company with companies under it, packs/performance/onehr/leader-seat-service.ts), headed by the BG CEO.
+    // A contract's "ceo" recipient is the head of the employee's business_unit row (app.contract_approver_users).
     const expected: [string, (typeof ORGANISATION_TERMS)[number]][] = [
       ['roster.colCompany', 'legalEntity.one'], ['people.list.colBusinessUnit', 'businessGroup.one'],
       ['leaveApproval.businessUnitHead', 'role.businessGroupHead'], ['rewards.roles.bu', 'role.legalEntityCeo'],
       ['rewards.board.seat.bg', 'role.businessGroupCeo'], ['onehr.leaders.buCeo', 'role.legalEntityCeo'],
+      ['onehr.tiers.bu', 'role.legalEntityCeo'], ['onehr.tiers.bg', 'role.businessGroupCeo'], ['onehr.leaders.bgCeo', 'role.businessGroupCeo'],
+      ['onehr.leaders.colGroupNode', 'businessGroup.one'], ['onehr.led.tabs.bu', 'legalEntity.one'],
+      ['contractWorkflow.recipient.ceo', 'role.businessGroupCeo'],
     ];
     for (const locale of locales) {
       const messages = leaves(await messagesForLocale(locale));

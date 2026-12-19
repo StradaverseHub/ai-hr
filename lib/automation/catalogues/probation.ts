@@ -9,6 +9,10 @@
  * prototype stay as triggers of their own.
  */
 import type {AutomationModuleCatalogue} from '../catalogue';
+import {ORGANISATION_NAME_DEFAULTS} from '../../organisation-names';
+
+/** The top parent group's name, as the catalogue shows it until the tenant's own names fill it. */
+const GROUP=ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'];
 
 export const PROBATION_PART_LABELS = ['Part 1 · Week 1 Success Plan', 'Part 2 · Mid-Probation Review', 'Part 3 · Final Confirmation Review'] as const;
 const PARTS = PROBATION_PART_LABELS;
@@ -51,7 +55,7 @@ export const PROBATION_AUTOMATION_CATALOGUE: AutomationModuleCatalogue = {
     { id: 'part', label: 'Part', ops: ['is', 'isNot'], values: PARTS, triggers: PART_TRIGGERS },
     { id: 'outcome', label: 'Outcome', ops: ['is', 'isNot'], values: ['Confirm', 'Extend', 'Non-confirmation', 'Other'], triggers: OUTCOME_TRIGGERS },
     { id: 'reviewPlan', label: 'Review plan', ops: ['is', 'isNot'], values: ['3 months', '6 months'] },
-    { id: 'businessGroup', label: 'Business group', ops: ['is', 'isNot'] },
+    { id: 'businessGroup', label: GROUP, ops: ['is', 'isNot'] },
     { id: 'company', label: 'Company', ops: ['is', 'isNot'] },
     { id: 'department', label: 'Department', ops: ['is', 'isNot'] },
     { id: 'jobGrade', label: 'Job grade', ops: ['is', 'isNot'] },
@@ -92,7 +96,7 @@ export const PROBATION_AUTOMATION_CATALOGUE: AutomationModuleCatalogue = {
     { key: 'employee.firstName', label: 'First name', group: 'Employee' },
     { key: 'employee.jobTitle', label: 'Job title', group: 'Employee' },
     { key: 'employee.grade', label: 'Job grade', group: 'Employee' },
-    { key: 'org.businessGroup', label: 'Business group', group: 'Organisation' },
+    { key: 'org.businessGroup', label: GROUP, group: 'Organisation' },
     { key: 'org.company', label: 'Company', group: 'Organisation' },
     { key: 'org.department', label: 'Department', group: 'Organisation' },
     { key: 'people.lineManager', label: 'Line Manager', group: 'People' },

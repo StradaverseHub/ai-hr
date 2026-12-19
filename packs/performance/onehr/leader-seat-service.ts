@@ -28,6 +28,7 @@ import { onehrAssignment, onehrEmployment } from './employment-projection';
 import { calibrationAssignableCycleTx } from './service';
 import { calibrationWindowState } from './calibration-list-model';
 import { policySchema } from './model';
+import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 import {
   HOD_BLOCKER_ORDER, HOD_WARNING_ORDER, LEADER_SEAT_TYPES, canonicalIssues, hodPlanFingerprint, isoDate, mapLeaderImport, partitionHodPlan,
   type HodBlocker, type HodPlanRow, type HodWarning, type LeaderImportInput, type LeaderImportPlan, type LeaderSeatType,
@@ -53,7 +54,7 @@ async function leaderEvent(tx: Tx, ctx: SessionContext, aggregateId: string, eve
 /** Postgres errors from the 0663 constraints and triggers, as the sentence a person can act on. */
 const CONSTRAINT_MESSAGES: Record<string, string> = {
   performance_leader_seat_one_holder: 'This seat already has a holder on that date.',
-  performance_leader_seat_one_group_per_holder: 'This person already leads another business group on that date.',
+  performance_leader_seat_one_group_per_holder: `This person already leads another ${ORGANISATION_NAME_DEFAULTS.en['businessGroup.oneLower']} on that date.`,
   performance_hod_assignment_one_hod: 'This person already has a head of department on that date.',
   performance_calibration_group_member_one_group: 'This person is already in a calibration group on that date.',
   performance_calibration_group_name_uq: 'A calibration group with this name already exists.',

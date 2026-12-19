@@ -61,7 +61,7 @@ describe('Rewards Analytics rendered views', () => {
     // v42 frame head: company chips and the Showing line; no business-group or cycle controls.
     expect(screen.getByRole('navigation', { name: a.companies })).toBeTruthy();
     expect(screen.getByTestId('reward-desk-showing').textContent).toContain('Showing:');
-    expect(screen.queryByRole('navigation', { name: 'Business group' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: en.rewardsAnalytics.businessGroup })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Review cycle' })).toBeNull();
     expect(screen.getByRole('tab', { name: a.unit }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('link', { name: 'Download PDF' }).getAttribute('href')).toContain('digest=' + report.digest);

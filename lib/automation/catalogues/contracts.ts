@@ -1,5 +1,9 @@
 /** Contract staff's catalogue. Execution and authority stay with the Contract owner. */
 import type {AutomationModuleCatalogue} from '../catalogue';
+import {ORGANISATION_NAME_DEFAULTS} from '../../organisation-names';
+
+/** The top parent group's name, as the catalogue shows it until the tenant's own names fill it. */
+const GROUP=ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'];
 
 export const CONTRACT_LETTER_TRIGGERS = ['letterActionNeeded', 'letterSentBack', 'letterReleased'] as const;
 export const CONTRACT_DECISION_TRIGGERS = ['decisionSubmitted', 'approvalsComplete', 'approvalRejected', 'employeeDeclined', ...CONTRACT_LETTER_TRIGGERS, 'manual'] as const;
@@ -23,7 +27,7 @@ export const CONTRACT_AUTOMATION_CATALOGUE: AutomationModuleCatalogue = {
     {id: 'decision', label: 'Decision', ops: ['is', 'isNot'], values: ['Renew', 'End', 'Convert to permanent'], triggers: CONTRACT_DECISION_TRIGGERS},
     {id: 'endReason', label: 'Reason for ending', ops: ['is', 'isNot'], triggers: CONTRACT_DECISION_TRIGGERS},
     {id: 'declineReason', label: 'Decline reason', ops: ['is', 'isNot'], triggers: ['employeeDeclined', ...CONTRACT_LETTER_TRIGGERS, 'manual']},
-    {id: 'businessGroup', label: 'Business group', ops: ['is', 'isNot']},
+    {id: 'businessGroup', label: GROUP, ops: ['is', 'isNot']},
     {id: 'payChanges', label: 'Pay changes', ops: ['is', 'isNot'], values: ['Yes', 'No'], triggers: CONTRACT_DECISION_TRIGGERS},
     {id: 'termMonths', label: 'Term (months)', ops: ['is', 'isNot', 'lte', 'gte'], triggers: CONTRACT_DECISION_TRIGGERS},
     {id: 'daysToEnd', label: 'Days until the end date', ops: ['is', 'isNot', 'lte', 'gte']},
@@ -49,7 +53,7 @@ export const CONTRACT_AUTOMATION_CATALOGUE: AutomationModuleCatalogue = {
     {key: 'employee.id', label: 'Employee number', group: 'Employee'},
     {key: 'employee.jobTitle', label: 'Position', group: 'Employee'},
     {key: 'org.company', label: 'Company', group: 'Organisation'},
-    {key: 'org.businessGroup', label: 'Business group', group: 'Organisation'},
+    {key: 'org.businessGroup', label: GROUP, group: 'Organisation'},
     {key: 'org.department', label: 'Department', group: 'Organisation'},
     {key: 'people.lineManager', label: 'Direct Superior', group: 'People'},
     {key: 'contract.start', label: 'Current contract start', group: 'Contract'},

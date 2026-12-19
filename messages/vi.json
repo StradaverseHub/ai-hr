@@ -28191,7 +28191,7 @@
     "configuration": "Cấu hình",
     "data": "Trung tâm dữ liệu",
     "rules": "Quy tắc",
-    "privacyNote": "Your own reward and restricted employee records are not listed. Unverified classifications are visible only to Group Rewards. Standard and JG H unit totals include restricted BG direct reports; EC direct reports use a separate plan.",
+    "privacyNote": "Your own reward and restricted employee records are not listed. Unverified classifications are visible only to Group Rewards. Standard and JG H unit totals include restricted [[businessGroup.short]] direct reports; EC direct reports use a separate plan.",
     "salaryBudgets": "Salary increase budgets",
     "type": "Type",
     "standard": "Standard plan",
@@ -28264,7 +28264,7 @@
     "refreshHelp": "Refresh the original snapshot date from Personnel. This clears input verification and requires another review. If an employee left the roster, the refresh is refused rather than silently deleting an award.",
     "refresh": "Refresh source records",
     "confidentialityFloor": {
-      "bg": "Tự động đánh dấu bảo mật BG: báo cáo trực tiếp cho người giữ vị trí CEO BG trong Nhân sự. Có thể nâng mức, không thể hạ.",
+      "bg": "Tự động đánh dấu bảo mật [[businessGroup.short]]: báo cáo trực tiếp cho người giữ vị trí CEO [[businessGroup.short]] trong Nhân sự. Có thể nâng mức, không thể hạ.",
       "ec": "Tự động đánh dấu bảo mật EC: báo cáo trực tiếp cho người giữ vị trí Chủ tịch điều hành trong Nhân sự. Không thể hạ mức."
     },
     "sourceRefresh": {
@@ -28301,7 +28301,7 @@
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented [[businessGroup.short]] exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
     "ruleLump": "Lump sums apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
-    "rulePrivacy": "A user cannot view their own reward. [[role.legalEntityCeo]]s cannot view [[role.businessGroupCeo]] direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
+    "rulePrivacy": "A user cannot view their own reward. [[role.legalEntityCeo]]s cannot view [[role.businessGroupCeo]] direct reports. The prototype’s inclusion of [[businessGroup.short]] direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
     "configurationHelp": "Group Rewards owns the policy for this review. Defaults reflect the supplied Reward Desk handover. Confirm them before submission. Changes require the review to be in draft.",
@@ -29614,7 +29614,7 @@
     "bBands": "Achievement mechanism B · minimum percentage per band",
     "bBandsHelp": "Configure every band for companies using mechanism B. Leaving a company empty disables B scoring for that company.",
     "windows": "Submission and review windows",
-    "windowHelp": "All times are in Malaysia time (UTC+08:00). An empty boundary is unrestricted; a closing boundary is exclusive. Windows govern the corresponding assessment steps. Group and final calibration have no BG cutoff.",
+    "windowHelp": "All times are in Malaysia time (UTC+08:00). An empty boundary is unrestricted; a closing boundary is exclusive. Windows govern the corresponding assessment steps. Group and final calibration have no [[businessGroup.short]] cutoff.",
     "reopenCalibration": "Reopen calibration",
     "reopenCalibrationHelp": "Reopen later tiers first. Reopening requires an audit reason and clears nominations for human confirmation again. Finalized assessments cannot reopen.",
     "activeWindowHelp": "Change deadlines for this active cycle. Scoring rules, submitted inputs and finalized results stay protected. Changes require a reason and are audited.",
@@ -29644,7 +29644,7 @@
     "feedbackSubmitted": "Your feedback has been submitted.",
     "overallRemark": "Overall feedback remark",
     "submitFeedback": "Submit feedback",
-    "calibrationHelp": "Only locked tiers affect final results. Changes from the preceding assessment require reasons. A reviewer cannot calibrate their own assessment. Talent decisions require explicit BG, Group or final confirmation.",
+    "calibrationHelp": "Only locked tiers affect final results. Changes from the preceding assessment require reasons. A reviewer cannot calibrate their own assessment. Talent decisions require explicit [[businessGroup.short]], Group or final confirmation.",
     "referenceCurve": "Performance reference distribution",
     "effectiveAssessment": "Effective locked assessment",
     "performanceReason": "Reason for performance band change",
@@ -29690,7 +29690,7 @@
       "stay": "Remain in current role",
       "role_in_unit": "Another role in my unit",
       "company_in_group": "Another company in the group",
-      "other_group": "Another business group",
+      "other_group": "Another [[businessGroup.oneLower]]",
       "relocate": "Relocation"
     },
     "progress": {
@@ -29729,14 +29729,14 @@
     },
     "tiers": {
       "hod": "Head of department",
-      "bu": "Business unit CEO",
-      "bg": "Business group CEO",
+      "bu": "[[role.legalEntityCeo]]",
+      "bg": "[[role.businessGroupCeo]]",
       "group": "Group review",
       "final": "Final override"
     },
     "groupModes": {
-      "after": "After BG calibration",
-      "replace": "Replace BG calibration",
+      "after": "After [[businessGroup.short]] calibration",
+      "replace": "Replace [[businessGroup.short]] calibration",
       "blend": "Advisory blend · final reviewer decides"
     },
     "windowNames": {
@@ -29753,7 +29753,7 @@
       "pot_hod": "HOD potential calibration",
       "pm_buceo": "[[legalEntity.short]] performance calibration",
       "pot_buceo": "[[legalEntity.short]] potential calibration",
-      "tb_bgceo": "BG talent calibration"
+      "tb_bgceo": "[[businessGroup.short]] talent calibration"
     },
     "moderator": "KPI moderator",
     "assessmentAxis": "Assessment to update or lock",
@@ -29820,7 +29820,7 @@
         "team": "Team",
         "dept": "Dept",
         "bu": "[[legalEntity.short]]",
-        "bg": "BG",
+        "bg": "[[businessGroup.short]]",
         "group": "Group"
       },
       "states": {
@@ -29927,7 +29927,7 @@
     },
     "agreementPct": "{value}% agreement",
     "writtenFeedback": "Written feedback",
-    "lockBusinessUnits": "Lock business units",
+    "lockBusinessUnits": "Lock [[legalEntity.otherLower]]",
     "lockBusinessUnit": "Lock this unit",
     "careerMap": {
       "title": "Career routes",
@@ -30239,7 +30239,7 @@
       "module": "Phần đánh giá",
       "search": "Tìm nhân viên",
       "state": "Trạng thái",
-      "businessGroup": "Nhóm kinh doanh",
+      "businessGroup": "[[businessGroup.one]]",
       "company": "[[legalEntity.one]]",
       "department": "Phòng ban",
       "assigned": "Hoàn thành / được giao",
@@ -30375,8 +30375,8 @@
       "grid": "Lưới",
       "list": "Danh sách",
       "backToBox": "Quay lại ma trận",
-      "earlierUnits": "Đơn vị trước",
-      "moreUnits": "Thêm đơn vị",
+      "earlierUnits": "[[legalEntity.one]] trước",
+      "moreUnits": "Thêm [[legalEntity.oneLower]]",
       "categories": "Nhóm nhân tài",
       "moved": "Đã chuyển",
       "boxPeople": "Nhân sự trong ô đã chọn",
@@ -30387,9 +30387,9 @@
     "groupCalibration": {
       "title": "Hiệu chỉnh cấp tập đoàn",
       "all": "Tất cả",
-      "noGroup": "Không có khối kinh doanh",
+      "noGroup": "Không có [[businessGroup.oneLower]]",
       "noDepartment": "Không có phòng ban",
-      "help": "Quyết định của bạn và từng CEO khối kinh doanh: {mode}. Chọn mức, chọn nhân sự và khóa quyết định. HR xác định mức cuối cùng cho quyết định đã khóa.",
+      "help": "Quyết định của bạn và từng [[role.businessGroupCeo]]: {mode}. Chọn mức, chọn nhân sự và khóa quyết định. HR xác định mức cuối cùng cho quyết định đã khóa.",
       "yourCall": "Quyết định của bạn",
       "selectPerson": "Chọn {name} để khóa",
       "callFor": "Quyết định của bạn cho {name}",
@@ -30398,7 +30398,7 @@
       "lockDepartment": "Khóa nhân sự còn mở trong phòng ban ({count})",
       "saveError": "Không thể lưu quyết định. Vui lòng thử lại.",
       "movedFrom": "Chuyển từ {band}",
-      "differsBg": "Khác với CEO khối kinh doanh",
+      "differsBg": "Khác với [[role.businessGroupCeo]]",
       "businessGroup": "Khối kinh doanh",
       "department": "Phòng ban",
       "changeTitle": "Change the call for {name}",
@@ -30424,19 +30424,19 @@
     },
     "finalBands": {
       "title": "Final bands",
-      "help": "Compare the BG and Group calls, then confirm the final performance band. A different band needs a reason. Every decision is recorded in the rating history.",
-      "weights": "BG {bg}% · Group {group}%",
+      "help": "Compare the [[businessGroup.short]] and Group calls, then confirm the final performance band. A different band needs a reason. Every decision is recorded in the rating history.",
+      "weights": "[[businessGroup.short]] {bg}% · Group {group}%",
       "counts": "{total} scorecards · {decided} decided · {locked} Group calls locked",
       "acceptClear": "Accept clear suggestions ({count})",
       "acceptConfirm": "Accept the {count} clear suggestions? Each band will be recorded as your final decision.",
       "download": "Download CSV",
       "groupView": "Open Group calibration",
       "configure": "How the two calls combine",
-      "bgWeight": "BG share of a blend (%)",
-      "weightHelp": "For “Both count”, enter the BG share from 1 to 99. Group receives the rest. An exact halfway result requires your choice.",
+      "bgWeight": "[[businessGroup.short]] share of a blend (%)",
+      "weightHelp": "For “Both count”, enter the [[businessGroup.short]] share from 1 to 99. Group receives the rest. An exact halfway result requires your choice.",
       "empty": "There are no participating scorecards in this Group scope.",
       "person": "Person",
-      "bg": "BG call",
+      "bg": "[[businessGroup.short]] call",
       "group": "Group call",
       "suggested": "Suggested",
       "final": "Final",
@@ -30460,8 +30460,8 @@
         "group": "Waiting for the Group call to be locked."
       },
       "why": {
-        "bg_only": "Only the BG call is available.",
-        "group_only": "The Group call, with no BG call.",
+        "bg_only": "Only the [[businessGroup.short]] call is available.",
+        "group_only": "The Group call, with no [[businessGroup.short]] call.",
         "group": "The Group call.",
         "agree": "Both calls agree.",
         "halfway": "Exactly halfway. Choose a band and give a reason.",
@@ -30528,7 +30528,7 @@
         "positive": "Đường cong dương"
       },
       "figure": "Mức đạt PBT/PAT {value}",
-      "groupFigure": "Mức đạt PBT/PAT của BG {value}",
+      "groupFigure": "Mức đạt PBT/PAT của [[businessGroup.short]] {value}",
       "unentered": "Chưa nhập PBT/PAT · đường cong chuẩn",
       "help": "Thanh thể hiện phân bố thực tế. Vạch đánh dấu thể hiện tỷ lệ kỳ vọng. Chế độ này chỉ để xem.",
       "band": "Mức",
@@ -30540,7 +30540,7 @@
       "gapHelp": "Chênh lệch là số người kỳ vọng trừ số người thực tế.",
       "empty": "Chưa có người được xếp trên trục này.",
       "configuration": "Mức đạt PBT/PAT và đường cong tham chiếu",
-      "configurationHelp": "Nhập một tỷ lệ đạt cho mỗi [[legalEntity.oneLower]] trong chu kỳ này. Nếu bỏ trống, dùng tỷ lệ của nhóm kinh doanh; nếu cả hai chưa nhập, hiển thị đường cong chuẩn. Tỷ lệ này chọn đường cong tham chiếu hiệu chỉnh. PAT bằng tiền và quỹ thưởng được cấu hình trong phần Thưởng.",
+      "configurationHelp": "Nhập một tỷ lệ đạt cho mỗi [[legalEntity.oneLower]] trong chu kỳ này. Nếu bỏ trống, dùng tỷ lệ của [[businessGroup.oneLower]]; nếu cả hai chưa nhập, hiển thị đường cong chuẩn. Tỷ lệ này chọn đường cong tham chiếu hiệu chỉnh. PAT bằng tiền và quỹ thưởng được cấu hình trong phần Thưởng.",
       "inputFor": "Mức đạt PBT/PAT (%) của {name}"
     },
     "talentTrail": {
@@ -30716,7 +30716,7 @@
       "demonstrated": "Đã thể hiện",
       "read": "Đọc {section}",
       "remark": "Nhận xét tổng thể của bạn · tùy chọn",
-      "remarkHelp": "Tự lưu khi nhập. Người đánh giá Talent Box BG này có thể xem. Tối đa 220 từ.",
+      "remarkHelp": "Tự lưu khi nhập. Người đánh giá Talent Box [[businessGroup.short]] này có thể xem. Tối đa 220 từ.",
       "saving": "Đang lưu…",
       "saved": "Đã lưu nhận xét.",
       "failed": "Không thể lưu nhận xét. Hãy thử lại trước khi rời trang.",
@@ -30770,7 +30770,7 @@
     },
     "overview": {
       "title": "Tổng quan chu kỳ",
-      "group": "Nhóm kinh doanh / [[legalEntity.oneLower]]",
+      "group": "[[businessGroup.one]] / [[legalEntity.oneLower]]",
       "people": "Nhân sự",
       "all": "Tất cả nhóm",
       "needs": "Cần bạn xử lý",
@@ -30815,7 +30815,7 @@
       "module": "Phân hệ",
       "groupBy": "Nhóm theo",
       "status": "Trạng thái",
-      "businessGroup": "Nhóm kinh doanh (không bắt buộc)",
+      "businessGroup": "[[businessGroup.one]] (không bắt buộc)",
       "recent": "Báo cáo của bạn trong 30 ngày qua",
       "conversation": "Hội thoại trợ lý quản trị",
       "editable": "Có thể chỉnh sửa trên trang",
@@ -30841,7 +30841,7 @@
         "f360": "Phản hồi 360",
         "competency": "Năng lực",
         "calibration": "Hiệu chỉnh",
-        "business_group": "Nhóm kinh doanh",
+        "business_group": "[[businessGroup.one]]",
         "company": "[[legalEntity.one]]",
         "department": "Phòng ban",
         "person": "Cá nhân",
@@ -30859,8 +30859,8 @@
       "closesOn": "Closes {date}",
       "tiers": {
         "group": "Group",
-        "bg": "Business group (BG)",
-        "bu": "Business unit (BU)",
+        "bg": "[[businessGroup.one]] ([[businessGroup.short]])",
+        "bu": "[[legalEntity.one]]",
         "hod": "Department (HOD)",
         "final": "Final"
       },
@@ -30887,19 +30887,19 @@
     "talentBoard": {
       "title": "Talent Box",
       "people": "{count, plural, one {# person} other {# people}}",
-      "units": "{count, plural, one {# business unit} other {# business units}}",
+      "units": "{count, plural, one {# [[legalEntity.oneLower]]} other {# [[legalEntity.otherLower]]}}",
       "placed": "{placed} of {total} placed",
       "lockedState": "Locked",
       "openState": "Open for review",
       "sources": "Potential from {cycle} · performance from {cycle}",
-      "businessUnit": "Business unit",
+      "businessUnit": "[[legalEntity.one]]",
       "all": "All",
       "department": "Department",
       "allDepartments": "All departments",
       "grade": "Job grade",
       "allGrades": "All grades",
       "clearFilters": "Clear filters",
-      "wholeScope": "Showing the whole scope. Narrow it by business unit, department or grade to measure the distribution against that group instead.",
+      "wholeScope": "Showing the whole scope. Narrow it by [[legalEntity.oneLower]], department or grade to measure the distribution against that group instead.",
       "filtered": "{count, plural, one {Measured against the # person in this selection.} other {Measured against the # people in this selection.}}",
       "views": "Talent Box views",
       "grid9": "9-box",
@@ -30921,8 +30921,8 @@
         "toMove": "To meet reference"
       },
       "capChip": "Moves {used} of {cap}",
-      "capChipUnits": "Moves {used} of {cap} across {count} business units",
-      "capNote": "Category-change limit: {pct}% of each business unit's people, counted per unit. Only a change of talent category counts, and moving someone back returns the allowance.",
+      "capChipUnits": "Moves {used} of {cap} across {count} [[legalEntity.otherLower]]",
+      "capNote": "Category-change limit: {pct}% of each [[legalEntity.oneLower]]'s people, counted per unit. Only a change of talent category counts, and moving someone back returns the allowance.",
       "cellLabel": "{category}, {potential} potential, {performance}: {count}",
       "vsRef": "vs {pct}%",
       "movedUp": "Moved up from {category}",
@@ -30936,10 +30936,10 @@
       "columnPerformance": "{level} performance",
       "footerOpen": "{placed} placed{filtered, select, yes { in this selection} other {}} · locking covers both performance and potential for {scope}",
       "footerLocked": "Calibration locked for {scope}: performance and potential are final.",
-      "pickUnitToLock": "Choose a business unit above to lock it.",
+      "pickUnitToLock": "Choose a [[legalEntity.oneLower]] above to lock it.",
       "categoryHelp": "Everyone here whose performance and potential place them in {category}.",
       "categoryEmpty": "No one here is in {category} right now.",
-      "breadcrumb": "Talent Box ▸ {tier, select, bu {Business unit} bg {Business group} other {Calibration group}}",
+      "breadcrumb": "Talent Box ▸ {tier, select, bu {[[legalEntity.one]]} bg {[[businessGroup.one]]} other {Calibration group}}",
       "rowHigh": "3 – High",
       "rowMid": "2 – Medium",
       "rowLow": "1 – Low",
@@ -30988,14 +30988,14 @@
     "leaders": {
       "back": "Back to performance",
       "title": "Leaders",
-      "description": "Who heads each department, business unit, business group and calibration group. Calibration scopes are built from these seats.",
-      "listHint": "Heads of department, unit and group CEOs, group chiefs.",
+      "description": "Who heads each department, [[legalEntity.oneLower]], [[businessGroup.oneLower]] and calibration group. Calibration scopes are built from these seats.",
+      "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[role.businessGroupCeo]]s and group chiefs.",
       "readOnly": "You can view the leaders here. Changes are made by an HR administrator with authority over the seat.",
       "tabs": {
         "label": "Leader type",
         "hod": "HODs",
         "bu": "[[role.legalEntityCeo]]s",
-        "bg": "BG CEOs"
+        "bg": "[[role.businessGroupCeo]]s"
       },
       "companyFilter": "Company",
       "allCompanies": "All companies",
@@ -31035,8 +31035,8 @@
       "blockers": {
         "old_hod_review_submitted": "The current HOD has already submitted their department calibration for these people.",
         "new_hod_review_submitted": "The new HOD has already submitted their department calibration.",
-        "bu_review_locked": "These people are locked in a business unit calibration.",
-        "bg_review_locked": "These people are locked in a business group calibration."
+        "bu_review_locked": "These people are locked in a [[legalEntity.oneLower]] calibration.",
+        "bg_review_locked": "These people are locked in a [[businessGroup.oneLower]] calibration."
       },
       "overrideReason": "Reason for going ahead anyway",
       "overrideHelp": "Only a group-wide HR administrator can go ahead past a block. The reason is recorded with the change.",
@@ -31052,11 +31052,11 @@
       "readIt": "I have read this",
       "apply": "Apply",
       "applied": "{count, plural, one {# person updated.} other {# people updated.}}",
-      "noUnits": "No business units to show for this company.",
+      "noUnits": "No [[legalEntity.otherLower]] to show for this [[businessGroup.oneLower]].",
       "buCeo": "[[role.legalEntityCeo]]",
-      "bgCeo": "BG CEO",
-      "colGroupNode": "Business group",
-      "noGroupNodes": "No business groups found. A business group is a company with units under it.",
+      "bgCeo": "[[role.businessGroupCeo]]",
+      "colGroupNode": "[[businessGroup.one]]",
+      "noGroupNodes": "No [[businessGroup.otherLower]] found. A [[businessGroup.oneLower]] is a [[legalEntity.oneLower]] with [[legalEntity.otherLower]] under it.",
       "vacant": "Vacant",
       "now": "Now",
       "changeTo": "Change to",
@@ -31088,7 +31088,7 @@
       "generate": {
         "button": "Generate calibration scopes from leaders",
         "working": "Generating…",
-        "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], BG CEO and group chief. Running it again only adds people who are new to a scope.",
+        "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[role.businessGroupCeo]] and group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
       }
@@ -31106,11 +31106,11 @@
       "stillOpen": "{count} vẫn đang hiệu chỉnh",
       "stillOpenMid": "{count} đang chờ HOD xem xét",
       "step1Help": "Quản lý trực tiếp, HOD và CEO [[legalEntity.oneLower]] thấy mức cuối cùng, mọi thay đổi giữa các bước và lý do. Người đó chưa nhận được gì.",
-      "step2Help": "Người đó thấy mức cuối cùng và trạng thái nhân tài, không bao giờ thấy các thay đổi giữa các bước. Chỉ sau bước 1. CEO tập đoàn kinh doanh và trưởng nhóm thấy kết quả ngay khi họ quyết định.",
+      "step2Help": "Người đó thấy mức cuối cùng và trạng thái nhân tài, không bao giờ thấy các thay đổi giữa các bước. Chỉ sau bước 1. [[role.businessGroupCeo]] và trưởng nhóm thấy kết quả ngay khi họ quyết định.",
       "step2HelpMid": "Người đó thấy kết quả cuối cùng, không bao giờ thấy các thay đổi giữa các bước. Chỉ sau bước 1. Giữa năm kết thúc ở bước HOD xem xét.",
       "filters": "Bộ lọc",
       "businessGroup": "Tập đoàn kinh doanh",
-      "company": "Đơn vị kinh doanh",
+      "company": "[[legalEntity.one]]",
       "department": "Phòng ban",
       "all": "Tất cả",
       "apply": "Áp dụng bộ lọc",
@@ -31144,7 +31144,7 @@
         "manager": "Quản lý trực tiếp",
         "hod": "HOD",
         "bu": "CEO [[legalEntity.short]]",
-        "bg": "CEO BG",
+        "bg": "CEO [[businessGroup.short]]",
         "group": "Nhóm",
         "interim": "Đang hiệu chỉnh"
       },
@@ -31196,7 +31196,7 @@
         "notFinal": "Chưa chốt: vẫn đang hiệu chỉnh, nên mức có thể còn thay đổi",
         "notFinalMid": "Chưa chốt: đang chờ HOD xem xét, nên mức có thể còn thay đổi",
         "alreadyWithLeaders": "{count, plural, other {# người đã có các kết quả này ở lãnh đạo và được bỏ qua.}}",
-        "bgSees": "CEO tập đoàn kinh doanh đã thấy các kết quả này vì chính họ quyết định.",
+        "bgSees": "[[role.businessGroupCeo]] đã thấy các kết quả này vì chính họ quyết định.",
         "step2Kicker": "Bước 2 · Cho nhân viên",
         "step2Title": "{count, plural, other {Công bố kết quả cho # người?}}",
         "step2Body": "Họ sẽ thấy {what} cuối cùng của mình cho {cycle}. Họ không bao giờ thấy các thay đổi giữa các bước.",
@@ -31213,7 +31213,7 @@
         "revokeKickerBoth": "Thu hồi · từ lãnh đạo và nhân viên",
         "revokeTitle": "{count, plural, other {Thu hồi {what} của # người?}}",
         "revokeEmployeesBody": "Kết quả biến mất khỏi màn hình của họ ngay lập tức. Lãnh đạo của họ vẫn giữ quyền xem.",
-        "revokeBothBody": "Kết quả biến mất ngay lập tức với họ và với quản lý trực tiếp, HOD và CEO [[legalEntity.oneLower]] của họ. CEO tập đoàn kinh doanh vẫn thấy.",
+        "revokeBothBody": "Kết quả biến mất ngay lập tức với họ và với quản lý trực tiếp, HOD và [[role.legalEntityCeo]] của họ. [[role.businessGroupCeo]] vẫn thấy.",
         "revokeConfirm": "Thu hồi",
         "noticesLeaders": "Mỗi lãnh đạo nhận một thông báo cho biết bao nhiêu người của họ đã sẵn sàng. Thông báo không có mức nào.",
         "noticesPeople": "Mỗi người nhận một thông báo nêu những gì đã sẵn sàng. Thông báo không có mức nào.",
@@ -31265,7 +31265,7 @@
       "tabs": {
         "direct": "Cấp dưới trực tiếp",
         "dept": "Phòng ban",
-        "bu": "Đơn vị kinh doanh",
+        "bu": "[[legalEntity.one]]",
         "group": "Nhóm hiệu chỉnh",
         "bg": "Tập đoàn kinh doanh"
       },
@@ -31312,7 +31312,7 @@
         "lm": "Quản lý trực tiếp",
         "hod": "HOD",
         "bu": "CEO [[legalEntity.short]]",
-        "bg": "CEO BG",
+        "bg": "CEO [[businessGroup.short]]",
         "group": "Trưởng nhóm",
         "final": "HR"
       },
@@ -31340,7 +31340,7 @@
       "showing": "Đang hiển thị {shown}/{total}",
       "less": "Thu gọn",
       "talentFilter": "Trạng thái nhân tài",
-      "filterCompany": "Đơn vị kinh doanh",
+      "filterCompany": "[[legalEntity.one]]",
       "filterDepartment": "Phòng ban",
       "all": "Tất cả"
     },
@@ -31391,7 +31391,7 @@
       "leadersLink": "Leaders",
       "seatTypes": {
         "bu_ceo": "[[role.legalEntityCeo]]",
-        "bg_ceo": "BG CEO",
+        "bg_ceo": "[[role.businessGroupCeo]]",
         "group_chief": "Group chief",
         "hod": "Head of department",
         "hodSession": "Department calibration"
@@ -36332,7 +36332,7 @@
       "title": "Quy tắc bảo mật",
       "own": "Không ai thấy dòng thưởng của chính mình, kể cả người phê duyệt.",
       "ec": "Người được đánh dấu bảo mật EC chỉ hiển thị với Group Rewards, CTRO và Chủ tịch điều hành.",
-      "bg": "Người được đánh dấu bảo mật BG bị ẩn khỏi CEO [[businessGroup.short]] và PBP.",
+      "bg": "Người được đánh dấu bảo mật [[businessGroup.short]] bị ẩn khỏi CEO [[businessGroup.short]] và PBP.",
       "pbp": "PBP có thể xem nhưng không thể thay đổi hay phê duyệt.",
       "totals": "Tổng số và ngân sách của đơn vị luôn bao gồm những người bị ẩn.",
       "derived": "Bất kỳ ai báo cáo trực tiếp cho người giữ vị trí CEO BG hoặc Chủ tịch điều hành đều được tự động đánh dấu từ Nhân sự. Group Rewards có thể nâng mức đánh dấu, không bao giờ hạ."
@@ -36340,7 +36340,7 @@
     "unnamed": "Tài khoản chưa đặt tên",
     "permissions": {
       "bu": "Chuẩn bị đề xuất và gửi kỳ xét duyệt nháp.",
-      "bg": "Xét duyệt giai đoạn [[businessGroup.one]] và hồ sơ BG được phép.",
+      "bg": "Xét duyệt giai đoạn [[businessGroup.oneLower]] và hồ sơ [[businessGroup.short]] được phép.",
       "gr": "Duy trì chính sách nháp và dữ kiện đã xác minh; xét duyệt giai đoạn Thưởng Tập đoàn. Quản trị thành viên vẫn cần quản trị viên [[legalEntity.oneLower]].",
       "ctro": "Xét duyệt giai đoạn phê duyệt CTRO.",
       "ec": "Xét duyệt giai đoạn EC với giới hạn hiện hành về hồ sơ mật và hồ sơ của chính mình.",
@@ -38250,7 +38250,7 @@
         "waiting": "Waiting · {who}"
       },
       "bu": {
-        "title": "Where your [[legalEntity.short]] is",
+        "title": "Where your [[legalEntity.oneLower]] is",
         "columns": {
           "department": "Department",
           "performance": "Performance",
@@ -38269,7 +38269,7 @@
       "bg": {
         "title": "Where the group is",
         "columns": {
-          "businessUnit": "Business unit",
+          "businessUnit": "[[legalEntity.one]]",
           "buCalibration": "[[legalEntity.short]] calibration",
           "batch": "Batch",
           "ratings": "ratings",
@@ -38326,8 +38326,8 @@
       },
       "box": {
         "title": "The Talent Box · {unit}",
-        "unitsOne": "Your business unit",
-        "unitsMany": "Your business units",
+        "unitsOne": "Your [[legalEntity.oneLower]]",
+        "unitsMany": "Your [[legalEntity.otherLower]]",
         "axes": "Final performance → · potential ↑"
       },
       "results": {
@@ -41894,7 +41894,7 @@
       "employee": "Nhân viên",
       "manager": "Quản lý trực tiếp",
       "pbp": "PBP được phân công",
-      "ceo": "CEO đơn vị / nhóm kinh doanh",
+      "ceo": "[[role.businessGroupCeo]]",
       "hod": "Trưởng bộ phận",
       "rewards": "Rewards cấp tập đoàn",
       "gbs": "GBS People Ops",
@@ -43152,8 +43152,8 @@
     "pdf": "Tải xuống PDF",
     "excel": "Tải xuống Excel",
     "figuresRefreshing": "Đang cập nhật số liệu. Bạn có thể xuất tệp khi số liệu tổng hợp khớp với kết quả xét duyệt của các đơn vị.",
-    "protectedIncluded": "Tổng số liệu chính bao gồm những người đủ điều kiện báo cáo trực tiếp cho lãnh đạo nhóm kinh doanh (BG) có thông tin lương được bảo vệ. Biểu đồ, bảng phân tích và danh sách nhân viên chỉ dùng các hồ sơ bạn được phép xem.",
-    "protectedWithheld": "Số liệu của các nhóm nhỏ nhân sự báo cáo trực tiếp cho lãnh đạo nhóm kinh doanh (BG) được ẩn để bảo mật lương cá nhân.",
+    "protectedIncluded": "Tổng số liệu chính bao gồm những người đủ điều kiện báo cáo trực tiếp cho lãnh đạo nhóm kinh doanh ([[businessGroup.short]]) có thông tin lương được bảo vệ. Biểu đồ, bảng phân tích và danh sách nhân viên chỉ dùng các hồ sơ bạn được phép xem.",
+    "protectedWithheld": "Số liệu của các nhóm nhỏ nhân sự báo cáo trực tiếp cho lãnh đạo nhóm kinh doanh ([[businessGroup.short]]) được ẩn để bảo mật lương cá nhân.",
     "empty": "Không có số liệu đãi ngộ cho lựa chọn này.",
     "drillTitle": "Nhân viên được tính vào số liệu này",
     "closeDrill": "Đóng chi tiết",
@@ -53415,8 +53415,8 @@
     "pdf": "Tải xuống PDF",
     "excel": "Tải xuống Excel",
     "figuresRefreshing": "Đang cập nhật số liệu. Bạn có thể xuất tệp khi số liệu tổng hợp khớp với kết quả xét duyệt của các đơn vị.",
-    "protectedIncluded": "Tổng số liệu chính bao gồm những người đủ điều kiện báo cáo trực tiếp cho lãnh đạo nhóm kinh doanh (BG) có thông tin lương được bảo vệ. Biểu đồ, bảng phân tích và danh sách nhân viên chỉ dùng các hồ sơ bạn được phép xem.",
-    "protectedWithheld": "Số liệu của các nhóm nhỏ nhân sự báo cáo trực tiếp cho lãnh đạo nhóm kinh doanh (BG) được ẩn để bảo mật lương cá nhân.",
+    "protectedIncluded": "Tổng số liệu chính bao gồm những người đủ điều kiện báo cáo trực tiếp cho lãnh đạo nhóm kinh doanh ([[businessGroup.short]]) có thông tin lương được bảo vệ. Biểu đồ, bảng phân tích và danh sách nhân viên chỉ dùng các hồ sơ bạn được phép xem.",
+    "protectedWithheld": "Số liệu của các nhóm nhỏ nhân sự báo cáo trực tiếp cho lãnh đạo nhóm kinh doanh ([[businessGroup.short]]) được ẩn để bảo mật lương cá nhân.",
     "empty": "Không có số liệu đãi ngộ cho lựa chọn này.",
     "drillTitle": "Nhân viên được tính vào số liệu này",
     "closeDrill": "Đóng chi tiết",
