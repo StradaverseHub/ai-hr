@@ -633,7 +633,7 @@ describe('r191 · 009c8a37 + e1e33ca0 — the panel does one job, the toolbar do
     expect(search.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(row.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    for (const caption of ['Company', 'Business unit', 'Department', 'Status']) {
+    for (const caption of ['Company', 'Business Group', 'Department', 'Status']) {
       expect(within(fold).getByLabelText(caption), `${caption} belongs inside More filters`).toBeInTheDocument();
     }
     // …and the search box does NOT, because it is what the reorder exists to put first.

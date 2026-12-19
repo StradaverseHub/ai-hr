@@ -33,10 +33,10 @@ describe('Review Plans companies left out',()=>{
   await show(data());
   const status=screen.getByRole('status');expect(status).toHaveTextContent('No companies are ready for 2026 yet.');
   expect(status).toHaveTextContent('4 companies are left out. The reasons and where to fix them are listed below. Once a company is set up, it joins this grid on its own.');
-  expect(grid).not.toHaveBeenCalled();expect(screen.queryByRole('combobox',{name:'Business Unit'})).toBeNull();expect(screen.queryByText('No companies match these filters.')).toBeNull();
+  expect(grid).not.toHaveBeenCalled();expect(screen.queryByRole('combobox',{name:'Business Group'})).toBeNull();expect(screen.queryByText('No companies match these filters.')).toBeNull();
   expect(details().open).toBe(true);expect(within(details()).getByText('4 companies left out')).toBeTruthy();
   const rows=within(details()).getAllByRole('listitem');expect(rows).toHaveLength(4);
-  const expected=[['Alpha Glass Fictional Sdn Bhd','No Business Unit in the Group structure','Set up in People Management'],['Gamma Blocks Fictional Sdn Bhd','Parent company is not available in the Group structure','Check it in People Management'],['Delta Trading Fictional Sdn Bhd','Group structure not published yet','Publish it in People Management']] as const;
+  const expected=[['Alpha Glass Fictional Sdn Bhd','No Business Group in the Group structure','Set up in People Management'],['Gamma Blocks Fictional Sdn Bhd','Parent company is not available in the Group structure','Check it in People Management'],['Delta Trading Fictional Sdn Bhd','Group structure not published yet','Publish it in People Management']] as const;
   expected.forEach(([company,reason,fix],index)=>{const row=rows[index];expect(row).toHaveTextContent(company);expect(row).toHaveTextContent(reason);expect(within(row).getByRole('link',{name:fix})).toHaveAttribute('href','/admin/organization/organisation-tagging');});
   expect(rows[3]).toHaveTextContent('Archived company');expect(within(rows[3]).queryByRole('link')).toBeNull();
  });

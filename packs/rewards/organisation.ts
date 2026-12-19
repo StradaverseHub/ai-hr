@@ -11,6 +11,9 @@ import {rewardPageRowSql} from './page-rows';
 import {rewardOffcycleSectionFrom,type RewardOffcycleSection,type RewardOffcycleSectionRaw} from './offcycle-section';
 import {rewardTimelineFrom,rewardTimelineSql,type RewardTimelineRead} from './timeline';
 import {REWARD_DATES_ROUTE_ROWS,REWARD_ROUTE_STEPS,REWARD_SETTING_DATE_KEYS,rewardCycleSettingsSchema,rewardEffectiveSettings,rewardSettingsIssues,
+import {ORGANISATION_NAME_DEFAULTS} from '../../lib/organisation-names';
+/** Board 3c752416: the head of the business_unit level, as the default organisation names call it (BG CEO). */
+const BG_CEO=ORGANISATION_NAME_DEFAULTS.en['role.businessGroupCeo'];
  type RewardCycleSettings,type RewardDerivedSettings,type RewardOrgChange,type RewardOrgChanges,type RewardOrgReadinessFacts,type RewardSettingsIssue} from './organisation-model';
 export * from './organisation-model';
 
@@ -135,7 +138,7 @@ function mapError(error:unknown):never{
  throw error;
 }
 const AUTO_REASON={grid:'Organisation & route: companies table changes saved.',seat:'Organisation & route: named person changed.',dates:'Eligibility & dates: cycle dates changed.',route:'Organisation & route: approval route due date changed.',grade:'Organisation & route: off-cycle Executive Chairman threshold changed.',pat:'Organisation & route: PAT target or achieved changed.',reviewed:'Organisation & route: organisation changes marked reviewed.'} as const;
-const SEAT_LABEL={bu:'Company CEO',bg:'BU CEO',pbp:'PBP'} as const;
+const SEAT_LABEL={bu:'Company CEO',bg:BG_CEO,pbp:'PBP'} as const;
 
 // 6b85f06a: Access › Users changes the same seat record and passes the person's own reason for Activity.
 const seatSchema=z.object({cycleId:uuid,seat:z.enum(['bu','bg','pbp']),scopeId:uuid,employmentId:uuid.nullable(),reason:z.string().trim().min(10).max(2000).optional()}).strict();
@@ -167,9 +170,9 @@ export async function searchRewardOrgEmployees(ctx:SessionContext,query:string){
 const DATE_LABELS:Record<string,string>={joinedBefore:'Joiner cut-off',confirmedBy:'Confirmation cut-off',confirmationPayChangeFrom:'Confirmation with pay change',
  blockedFrom:'Salary increase exclusion window from',blockedTo:'Salary increase exclusion window to',offcycleBlockedFrom:'Off-cycle blocked window from',offcycleBlockedTo:'Off-cycle blocked window to',
  performanceYearFrom:'Performance year from',performanceYearTo:'Performance year to',snapshotDate:'Review snapshot date',caseDecisionBy:'PIP and IR / ER cases decided by',
- 'due.bu':'Company CEO submits','due.returned':'Company CEO resubmits after a return','due.bg':'BU CEO approves','due.gr':'Group Rewards sends on','due.ctro':'CTRO sends on',
+ 'due.bu':'Company CEO submits','due.returned':'Company CEO resubmits after a return','due.bg':`${BG_CEO} approves`,'due.gr':'Group Rewards sends on','due.ctro':'CTRO sends on',
  'due.ec':'Executive Chairman approves','due.payroll':'Payroll date',
- 'start.bu':'Company CEO starts','start.bg':'BU CEO starts','start.gr':'Group Rewards starts','start.ctro':'CTRO starts','start.ec':'Executive Chairman starts','start.payroll':'Payroll starts',offcycleEcGrade:'Off-cycle: Executive Chairman approves from',windowOpens:'Window opens'};
+ 'start.bu':'Company CEO starts','start.bg':`${BG_CEO} starts`,'start.gr':'Group Rewards starts','start.ctro':'CTRO starts','start.ec':'Executive Chairman starts','start.payroll':'Payroll starts',offcycleEcGrade:'Off-cycle: Executive Chairman approves from',windowOpens:'Window opens'};
 const flat=(s:RewardCycleSettings|null):Record<string,string|null>|null=>s?{...Object.fromEntries(REWARD_SETTING_DATE_KEYS.map(k=>[k,s[k]])),
  ...Object.fromEntries(REWARD_DATES_ROUTE_ROWS.map(k=>[`due.${k}`,s.due[k]??null])),offcycleEcGrade:`JG ${s.offcycleEcGrade}`,windowOpens:s.windowOpens??null,
  // 0015f666: each step's planned start (the timeline bar's left end).

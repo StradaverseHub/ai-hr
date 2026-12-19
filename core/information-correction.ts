@@ -32,7 +32,7 @@ import {INFORMATION_CORRECTION_WITHDRAWN_EVENT,HISTORY_START_ROW,withdrawnCorrec
 import {contractPeriodIssues} from '../lib/contract-period';
 import {isCalendarDate} from '../lib/calendar-date';
 import {PERSONNEL_EMPLOYMENT_TYPES} from '../lib/personnel-choice-vocabulary';
-import {INFORMATION_FIELDS,INFORMATION_SCREEN_FIELDS,INFORMATION_ALL_FIELDS,INFORMATION_ASSIGNMENT_FIELDS,INFORMATION_LABEL_FIELDS,INFORMATION_PERIOD_FIELDS,INFORMATION_PERIOD_PAIRS,INFORMATION_FIELD_CAPTIONS,type InformationField,type InformationOptions,type InformationChanges,type InformationWarning,type InformationValues,type InformationPreview,type InformationConflict,type InformationTimelineRecord,type InformationReplacedCorrection} from '../lib/information-correction';
+import {INFORMATION_FIELDS,INFORMATION_SCREEN_FIELDS,INFORMATION_ALL_FIELDS,INFORMATION_ASSIGNMENT_FIELDS,INFORMATION_LABEL_FIELDS,INFORMATION_PERIOD_FIELDS,INFORMATION_PERIOD_PAIRS,INFORMATION_FIELD_CAPTIONS,informationHeaderCaption,type InformationField,type InformationOptions,type InformationChanges,type InformationWarning,type InformationValues,type InformationPreview,type InformationConflict,type InformationTimelineRecord,type InformationReplacedCorrection} from '../lib/information-correction';
 const correctionActor=alias(person,'correction_actor'),correctionAccount=alias(appUser,'correction_account');
 export const INFORMATION_CORRECTED_EVENT='employment.information.corrected';
 export class InformationCorrectionError extends Error {constructor(message:string){super(message);this.name='InformationCorrectionError';}}
@@ -132,7 +132,8 @@ async function labelsTx(tx:Tx,v:InformationValues):Promise<InformationValues>{
 }
 const LABEL_CATEGORY={orgDivision:'division',orgBranch:'branch',orgRegion:'region',orgLine:'line',orgSection:'section',orgTeam:'team',orgBase:'base',employmentCategory:'category'} as const;
 const ORGANISATION_KIND={departmentId:'department',positionId:'position',businessUnitId:'business_unit'} as const;
-const caption=(field:InformationField)=>INFORMATION_FIELD_CAPTIONS[field];
+// Board 3c752416: errors name the column as the template captions it (Business Unit is shown as Business Group).
+const caption=(field:InformationField)=>informationHeaderCaption(INFORMATION_FIELD_CAPTIONS[field]);
 /** Owner refusals become row errors that name the template column. */
 function ownerFailure(error:unknown,field:InformationField):never{
  if(error instanceof InformationCorrectionError)throw error;
@@ -239,7 +240,7 @@ async function validateExtendedTx(tx:Tx,ctx:SessionContext,s:Awaited<ReturnType<
  }
  if(changed('businessUnitId')){
   const tags=await deriveCompanyOrganisationTx(tx,ctx,{companyId:companyAt,asOf:effectiveOn});
-  if(tags.status!=='legacy')fail('Business Unit: the Group structure sets the Business Unit for this company. Leave this cell blank.');
+  if(tags.status!=='legacy')fail(`${caption('businessUnitId')}: the Group structure sets the ${caption('businessUnitId')} for this company. Leave this cell blank.`);
  }
  for(const field of INFORMATION_LABEL_FIELDS){
   if(!changed(field))continue;

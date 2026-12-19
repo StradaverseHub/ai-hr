@@ -145,7 +145,7 @@ it('What you led: before step 1 a row shows the bands up to the leader’s step 
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
   const chain = document.getElementById('led-chain-p1')!;
   expect(within(chain).getAllByText(L.hidden).length).toBeGreaterThanOrEqual(2);
-  expect(within(chain).getAllByText('BU CEO · you').length).toBeGreaterThanOrEqual(1);
+  expect(within(chain).getAllByText('Company CEO · you').length).toBeGreaterThanOrEqual(1);
   expect(within(chain).getByText('“Wider impact”')).toBeTruthy();
   expect(within(chain).getByText(L.afterYours)).toBeTruthy();
   expect(chain.textContent).not.toContain('Group decision');

@@ -146,11 +146,12 @@ describe('Reward Desk v42 menu by role', () => {
     expect(en.nav.sectionManagingRewards).toBe('Managing rewards');
   });
 
-  it('names the first two reviewers Company CEO and BU CEO, keeping the stored codes', () => {
+  // Board 3c752416: the second reviewer heads the business_unit level, now the Business Group (BG CEO).
+  it('names the first two reviewers Company CEO and BG CEO, keeping the stored codes', () => {
     expect(en.rewards.roles.bu).toBe('Company CEO');
-    expect(en.rewards.roles.bg.startsWith('BU CEO')).toBe(true);
-    expect(en.rewards.board.seat).toMatchObject({ bu: 'Company CEO', bg: 'BU CEO' });
-    expect(en.rewards.submit).toBe('Submit to BU CEO');
+    expect(en.rewards.roles.bg.startsWith('BG CEO')).toBe(true);
+    expect(en.rewards.board.seat).toMatchObject({ bu: 'Company CEO', bg: 'BG CEO' });
+    expect(en.rewards.submit).toBe('Submit to BG CEO');
   });
 });
 

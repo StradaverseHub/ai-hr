@@ -103,6 +103,7 @@ it('ccd3a65c refuses a Business Unit correction where the Group structure sets i
  const headers=[...INFORMATION_HEADERS_V2],row=headers.map(h=>({'Company Code':'DEMO','Employee ID':'BU-001','Business Unit':'LEGACY','Correction Reason':'Keyed in wrong at hire'} as Record<string,string>)[h]??'');
  const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([headers,row]),'Corrections');
  const preview=await previewInformationUpload(ctx,{name:'bu.xlsx',content:XLSX.write(book,{type:'buffer',bookType:'xlsx'}) as Buffer,operationKey:randomUUID()});
- expect(preview.plan.rows[0].errors).toEqual(['Business Unit: the Group structure sets the Business Unit for this company. Leave this cell blank.']);
+ // Board 3c752416: the file heads the column Business Unit (an earlier template) and is still read; the error names the level Business Group.
+ expect(preview.plan.rows[0].errors).toEqual(['Business Group: the Group structure sets the Business Group for this company. Leave this cell blank.']);
  expect((await versions(id)).at(-1)?.businessUnitId).toBe(newBu);
 });

@@ -18,8 +18,8 @@ describe('Review Plans page facets',()=>{
   // The current filtered page represents only one unit. The reader's authorized facet population includes both.
   read.mockResolvedValue({years:[2026],yearSettings:settings,suggestedYearSettings:settings,canCreateYear:false,canEdit:false,canCreateReviews:false,rows:[{businessUnitId:'unit-a',businessUnit:'Consumer'}],businessUnits:[{id:'unit-a',name:'Consumer'},{id:'unit-b',name:'Services'}],excludedCompanies:[],page,hasMore:page===1});
   render(await ReviewPlansPage({searchParams:Promise.resolve({year:'2026',businessUnitId:'unit-a',page:String(page)})}));
-  const units=screen.getByRole('combobox',{name:'Business Unit'});
-  expect(Array.from((units as HTMLSelectElement).options).map(option=>option.text)).toEqual(['All Business Units','Consumer','Services']);
+  const units=screen.getByRole('combobox',{name:'Business Group'});
+  expect(Array.from((units as HTMLSelectElement).options).map(option=>option.text)).toEqual(['All Business Groups','Consumer','Services']);
   expect(units).toHaveValue('unit-a');
   expect(read).toHaveBeenCalledWith(expect.anything(),{year:2026,filters:{businessUnitId:'unit-a'},page});
  });

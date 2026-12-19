@@ -10,6 +10,9 @@ import {REWARD_TIMELINE_ROLES,rewardStepStarts,rewardTimelineCopySettings,reward
  type RewardTimelineItem,type RewardTimelineReminder} from './timeline-model';
 import type {RewardRouteStepKey} from './organisation-model';
 import type {RewardOrgCompany,RewardOrganisation} from './organisation';
+import {ORGANISATION_NAME_DEFAULTS} from '../../lib/organisation-names';
+/** Board 3c752416: the head of the business_unit level, as the default organisation names call it (BG CEO). */
+const BG_CEO=ORGANISATION_NAME_DEFAULTS.en['role.businessGroupCeo'];
 export * from './timeline-model';
 
 /** Board 0015f666 — the cycle timeline's commands and reads (docs/adr/2026-12-08-reward-cycle-timeline.md).
@@ -82,7 +85,7 @@ export function rewardTimelineScope(data:RewardOrganisation,datesParam:string):R
 export const rewardTimelineRemindersSql=()=>sql`app.reward_timeline_reminders(${todayInKualaLumpur()}::date)`;
 export const rewardTimelineReminders=(raw:unknown):RewardTimelineReminder[]=>rewardTimelineRemindersFrom(raw);
 
-const ROLE_LABEL:Record<string,string>={bu:'Company CEO',bg:'BU CEO',gr:'Group Rewards',ctro:'CTRO',ec:'Executive Chairman',pbp:'PBP',payroll:'Payroll'};
+const ROLE_LABEL:Record<string,string>={bu:'Company CEO',bg:BG_CEO,gr:'Group Rewards',ctro:'CTRO',ec:'Executive Chairman',pbp:'PBP',payroll:'Payroll'};
 const KIND_LABEL:Record<string,string>={step:'Approval step',activity:'Activity',milestone:'Milestone'};
 type ItemJson={id:string;kind:string;stepKey:string|null;name:string|null;ownerRole:string|null;start:string|null;end:string|null;applies:unknown;note:string|null;position:number;doneAt:string|null;revision:number};
 const appliesText=(a:unknown)=>{const o=(a??{}) as {units?:string[];companies?:string[]};return o.units?.length?`${o.units.length} Business Unit(s)`:o.companies?.length?`${o.companies.length} company(ies)`:'All companies';};
@@ -164,7 +167,7 @@ export async function reorderRewardTimeline(ctx:SessionContext,raw:unknown){
  });
 }
 
-const DUE_LABEL:Record<string,string>={'due.bu':'Company CEO submits','due.returned':'Company CEO resubmits after a return','due.bg':'BU CEO approves','due.gr':'Group Rewards sends on',
+const DUE_LABEL:Record<string,string>={'due.bu':'Company CEO submits','due.returned':'Company CEO resubmits after a return','due.bg':`${BG_CEO} approves`,'due.gr':'Group Rewards sends on',
  'due.ctro':'CTRO sends on','due.ec':'Executive Chairman approves','due.payroll':'Payroll date'};
 const routeFlat=(s:RewardCycleSettings|null)=>s?{...Object.fromEntries(Object.entries(s.due).map(([k,v])=>[`due.${k}`,v??null])),
  ...Object.fromEntries(REWARD_ROUTE_STEPS.map(k=>[`start.${k}`,s.start?.[k]??null]))}:null;

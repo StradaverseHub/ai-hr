@@ -71,6 +71,7 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 import { addEmploymentPeriod, EMPLOYMENT_PERIOD_UNITS } from '../lib/employment-period';
 import { PAYMENT_METHODS, bankTransferLacksBank, type PaymentMethod } from '../lib/payment-methods';
 import { contractPeriodIssues } from '../lib/contract-period';
+import { ORGANISATION_NAME_DEFAULTS } from '../lib/organisation-names';
 import {
   domainEvent,
   person,
@@ -125,7 +126,8 @@ export class AssignmentBeforeCurrentStartError extends Error {
   }
 }
 const ASSIGNMENT_RECORD_FIELD_NAMES: Record<AssignmentRecordField, string> = {
-  companyId: 'Company', employmentType: 'Employment Type', businessUnitId: 'Business Unit', departmentId: 'Department', positionId: 'Position',
+  // Board 3c752416: the business_unit level reads as the default organisation name (Business Group).
+  companyId: 'Company', employmentType: 'Employment Type', businessUnitId: ORGANISATION_NAME_DEFAULTS.en['businessGroup.one'], departmentId: 'Department', positionId: 'Position',
 };
 /** The English sentence naming the later record (logs, imports and any screen that does not translate it). */
 function assignmentRecordSentence(source: AssignmentRecordSource): string {

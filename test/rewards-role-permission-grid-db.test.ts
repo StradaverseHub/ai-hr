@@ -71,7 +71,7 @@ describe('Role permissions grid (database)',()=>{
   expect(v).toMatchObject({revision:1,action:'saved',saved_by:hr.userId,matrix:{'bu:review.view':'none','ec:senior.manage':'none','proxy_bg:offcycle.decide':'none'}});
   const log=await owner.db.execute<{action:string;actor_id:string;version_ref:string;high_impact:boolean;summary:{lines:{label:string;before:string;after:string}[]}}>(sql`select action,actor_id,version_ref,high_impact,summary from reward_config_change where tenant_id=${b.tenantId}::uuid and area='role_permission'`);
   expect(log.map(r=>[r.action,r.actor_id,r.version_ref,r.high_impact])).toEqual([['batch-saved',hr.userId,'1',true]]);
-  expect(log[0].summary.lines.map(l=>`${l.label}: ${l.before} → ${l.after}`)).toEqual(['Company CEO · Reviewing Team Rewards: View only → —','Executive Chairman · Senior plan amounts: View only → —','Proxy BU CEO · Approve off-cycle request: At their step → —']);
+  expect(log[0].summary.lines.map(l=>`${l.label}: ${l.before} → ${l.after}`)).toEqual(['Company CEO · Reviewing Team Rewards: View only → —','Executive Chairman · Senior plan amounts: View only → —','BG CEO proxy · Approve off-cycle request: At their step → —']);
   // Setting a cell back to its default removes the row.
   await save(hr,[{role:'bu',capability:'review.view',after:'view'}]);
   expect((await stored()).map(r=>`${r.role}:${r.capability}`)).toEqual(['ec:senior.manage','proxy_bg:offcycle.decide']);

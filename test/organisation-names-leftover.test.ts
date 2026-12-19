@@ -20,8 +20,9 @@ const leaves = (node: unknown, prefix = '', out: [string, string][] = []): [stri
   else if (node && typeof node === 'object') for (const [k, v] of Object.entries(node)) leaves(v, prefix ? `${prefix}.${k}` : k, out);
   return out;
 };
-/** Lower it as strings move onto tokens; never raise it. 2,547 at part 1; 60 after part 2’s catalog conversion (argument names are no longer counted). */
-const LIST_CEILING = 60;
+/** Lower it as strings move onto tokens; never raise it. 2,547 at part 1; 60 after part 2’s catalog conversion (argument names are no longer counted);
+ *  10 after board 3c752416 moved the Business Group labels onto tokens (what is left names a company, or is statutory or quoted wording). */
+const LIST_CEILING = 10;
 /** The words a reader sees: tokens and ICU argument names (`{company}`, `{companies, plural, …}`) are not text. */
 const shown = (text: string) => text.replace(/\[\[[^\]]*\]\]/g, '').replace(/\{\s*[A-Za-z_][\w]*/g, '{');
 const allowed = new Set(read('test/organisation-names/leftover-allowlist.json') as string[]);

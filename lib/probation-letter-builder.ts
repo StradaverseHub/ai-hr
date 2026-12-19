@@ -2,11 +2,12 @@ import type {Block, Field} from './lifecycle-v9-model';
 import type {ProbationTemplate} from './probation-workflow';
 import {PROBATION_LETTER_KEYS} from './probation-letter-template';
 import {probationOrganisationMapping} from './probation-organisation';
+import {ORGANISATION_NAME_DEFAULTS} from './organisation-names';
 
 export type ProbationLetterMergeGroup={label:string;fields:{key:string;label:string;type?:'date'}[]};
 /** These keys already use the document builder's single-brace format. No token rewrite is necessary. */
 export const probationLetterMergeGroups:ProbationLetterMergeGroup[]=[
- {label:'Employee and organisation',fields:[['employeeName','Full name'],['employeeCode','Employee ID'],['companyName','Company'],['employeeJobTitle','Position'],['employeeGrade','Grade at case start'],['businessGroup','Business group'],['businessUnit','Business Unit'],['division','Division'],['department','Department']].map(([key,label])=>({key,label}))},
+ {label:'Employee and organisation',fields:[['employeeName','Full name'],['employeeCode','Employee ID'],['companyName','Company'],['employeeJobTitle','Position'],['employeeGrade','Grade at case start'],['businessGroup',ORGANISATION_NAME_DEFAULTS.en['groupRoot.one']],['businessUnit',ORGANISATION_NAME_DEFAULTS.en['businessGroup.one']],['division','Division'],['department','Department']].map(([key,label])=>({key,label}))},
  {label:'Probation',fields:[['outcome','Outcome'],['startOn','Probation start'],['endOn','Probation end'],['originalEndOn','Original end date'],['extensionMonths','Extension months'],['extensionCount','Extension number'],['maxExtensions','Maximum extensions'],['extensionNewEndOn','New end date after extension'],['confirmationEffectiveOn','Confirmation effective date'],['reviewPlanMonths','Review plan months']].map(([key,label])=>({key,label,...(['startOn','endOn','originalEndOn','extensionNewEndOn','confirmationEffectiveOn'].includes(key)?{type:'date' as const}:{})}))},
  {label:'People and signatures',fields:[['lineManagerName','Line manager'],['hodName','Head of Department'],['pbpName','People Business Partner'],['signatoryName','Signatory name'],['signatoryTitle','Signatory title'],['acknowledgedBy','Acknowledged by'],['acknowledgedOn','Acknowledged on']].map(([key,label])=>({key,label}))},
  {label:'Company letterhead',fields:[['company.name','Company name'],['company.regNo','Registration number'],['company.address','Company address'],['company.color','Company colour']].map(([key,label])=>({key,label}))},

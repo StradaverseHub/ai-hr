@@ -56,9 +56,9 @@ const flatten = (n: LocaleNames): OrganisationTerms => Object.fromEntries([
 ]) as OrganisationTerms;
 
 /**
- * The names the product showed before board 0364a272, exactly as the catalogs spelled them. While screens move onto
- * tokens module by module, these are the installation defaults, so a converted screen reads exactly as it did and no
- * screen shows a mix of old and new names. Role titles were never translated, so every language keeps the English.
+ * The names the product showed before board 0364a272, exactly as the catalogs spelled them. They were the
+ * installation defaults while screens moved onto tokens; since board 3c752416 only a legal entity and its head
+ * (`LEGAL_ENTITY_TERMS`) still show these. Role titles were never translated, so every language keeps the English.
  */
 export const PREVIOUS_ORGANISATION_NAMES: Record<Locale, OrganisationTerms> = {
   en: flatten({
@@ -104,8 +104,8 @@ export const PREVIOUS_ORGANISATION_NAMES: Record<Locale, OrganisationTerms> = {
  * Unit (BU), and the top level above them, which Rewards called "Business group", is the Group, so no two levels
  * share a name. Role titles follow: BU CEO heads a legal entity, BG CEO a group of companies.
  *
- * Not the default yet: `ORGANISATION_NAME_DEFAULTS` switches to these in the final part of the build, after every
- * module reads its names from here, so all modules change on one release. Non-English forms follow the words the
+ * Not the whole default yet: board 3c752416 shows these for every level except a legal entity and its head
+ * (`BUSINESS_GROUP_ORGANISATION_NAMES`); `ORGANISATION_NAME_DEFAULTS` switches to these in full with board 0364a272. Non-English forms follow the words the
  * catalogs already use for these levels and await translation review (docs/KNOWLEDGE-BASE-MAINTENANCE.md).
  */
 export const DECIDED_ORGANISATION_NAMES: Record<Locale, OrganisationTerms> = {
@@ -147,11 +147,40 @@ export const DECIDED_ORGANISATION_NAMES: Record<Locale, OrganisationTerms> = {
   }),
 };
 
+/** Board 3c752416: what the `business_unit` level was called before it became the Business Group, in every language
+ *  ("Business Unit", "Unit Perniagaan", "业务单位"…). Importers accept these as column, sheet and field names, so a
+ *  file made from an earlier template keeps importing. */
+export const EARLIER_BUSINESS_GROUP_NAMES: readonly string[] = [...new Set(locales.flatMap(locale =>
+  [PREVIOUS_ORGANISATION_NAMES[locale]['businessGroup.one'], PREVIOUS_ORGANISATION_NAMES[locale]['businessGroup.other']]))];
+
+/** The terms that name a legal entity (a company row) and its head. */
+export const LEGAL_ENTITY_TERMS: readonly OrganisationTerm[] = [
+  ...ORGANISATION_LEVEL_FORMS.map(form => `legalEntity.${form}` as const), 'role.legalEntityCeo',
+];
+const LEGAL_ENTITY_TERM_SET: ReadonlySet<OrganisationTerm> = new Set(LEGAL_ENTITY_TERMS);
+/** `names` for every term except the legal-entity ones, which come from `legalEntityNames`. Per language. */
+function keepLegalEntityNames(names: Record<Locale, OrganisationTerms>, legalEntityNames: Record<Locale, OrganisationTerms>): Record<Locale, OrganisationTerms> {
+  return Object.fromEntries(locales.map(locale => [locale, Object.fromEntries(ORGANISATION_TERMS.map(term =>
+    [term, (LEGAL_ENTITY_TERM_SET.has(term) ? legalEntityNames : names)[locale][term]]))])) as Record<Locale, OrganisationTerms>;
+}
+
 /**
- * What an installation shows when a tenant changed nothing. Today's names until every module reads from here; the
- * final part of board 0364a272 points this at `DECIDED_ORGANISATION_NAMES`, a one-line change.
+ * Board 3c752416 (owner, 19 Dec 2026): the first step of the decided names. A group of companies (a `business_unit`
+ * system label) is now a Business Group (BG) with its BG CEO, BG CEO proxy and Business Group Head, and the top level
+ * Rewards shows above it is the Group, so no two levels read "Business Group". Every term takes
+ * `DECIDED_ORGANISATION_NAMES`, except a legal entity and its head, which keep `PREVIOUS_ORGANISATION_NAMES`
+ * ("Company", "Company CEO"): renaming a company to a Business Unit is board 0364a272, not approved yet, which will
+ * point `ORGANISATION_NAME_DEFAULTS` at `DECIDED_ORGANISATION_NAMES` itself.
+ *
+ * scripts/organisation-names/filled-catalog.mjs reads this definition from the source; keep its shape.
  */
-export const ORGANISATION_NAME_DEFAULTS: Record<Locale, OrganisationTerms> = PREVIOUS_ORGANISATION_NAMES;
+export const BUSINESS_GROUP_ORGANISATION_NAMES: Record<Locale, OrganisationTerms> = keepLegalEntityNames(DECIDED_ORGANISATION_NAMES, PREVIOUS_ORGANISATION_NAMES);
+
+/**
+ * What an installation shows when a tenant changed nothing: the business-group step of board 3c752416. The final
+ * part of board 0364a272 points this at `DECIDED_ORGANISATION_NAMES`, a one-line change.
+ */
+export const ORGANISATION_NAME_DEFAULTS: Record<Locale, OrganisationTerms> = BUSINESS_GROUP_ORGANISATION_NAMES;
 
 /**
  * While false, the Organisation names page is read-only. Screens move onto tokens in parts; an administrator who

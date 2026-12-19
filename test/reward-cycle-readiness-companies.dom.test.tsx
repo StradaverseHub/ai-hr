@@ -107,7 +107,7 @@ describe('3d3b46d4 Cycle readiness › Companies',()=>{
   expect(within(row).getByRole('link',{name:new RegExp(t.noReviewLink)}).getAttribute('href')).toBe('/admin/rewards/review-plans');
   expect(within(row).queryByRole('link',{name:'Fictional Company 06'})).toBeNull();
   expect(within(row).getAllByRole('listitem').map(li=>li.textContent?.replace(/^[✓✗]\s*/,'').replace(/^Not passing:\s*/,'').replace(/^Passing:\s*/,'').trim()))
-   .toEqual(['PAT','Salary structure','Bonus matrix','Company CEO','BU CEO','PBP']);
+   .toEqual(['PAT','Salary structure','Bonus matrix','Company CEO','BG CEO','PBP']);
   expect(within(row).getByRole('link',{name:new RegExp(t.checks.pat)}).getAttribute('href')).toBe('/admin/rewards/pat-inputs');
   expect(within(row).queryByRole('checkbox')).toBeNull();
   expect(screen.getByRole('radio',{name:`${t.status.noReview} 1`})).toBeTruthy();

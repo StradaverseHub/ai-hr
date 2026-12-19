@@ -16,7 +16,7 @@ describe('Probation no-case notice and reasons',()=>{
   fireEvent.click(notice);
   const row=screen.getByText('Fictional Employee A').closest('tr')!;
   expect(row).toHaveTextContent('FX001');expect(row).toHaveTextContent('Fictional Company A');
-  for(const text of ['Company not activated.','No published evaluation form for this grade.','No published signing route.','No Business Unit on the Personnel record.'])expect(within(row).getByText(text)).toBeVisible();
+  for(const text of ['Company not activated.','No published evaluation form for this grade.','No published signing route.','No Business Group on the Personnel record.'])expect(within(row).getByText(text)).toBeVisible();
   for(const [label,path] of [['Intake and activation','intake'],['Form editor','forms'],['Approval routes','routes']])expect(within(row).getByRole('link',{name:label})).toHaveAttribute('href','/lifecycle/probation/'+path+'?company='+data.rows[0].companyId);
   expect(screen.getByRole('link',{name:'Next'})).toHaveAttribute('href',expect.stringContaining('intakeOffset=25'));
   expect(screen.getByText(/Last successful check/)).toHaveTextContent('10:00');

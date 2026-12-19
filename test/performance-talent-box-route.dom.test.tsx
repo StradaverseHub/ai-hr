@@ -94,7 +94,7 @@ describe('the standalone Talent Box page',()=>{
   const region=board();
   expect(within(region).getByText('Talent Box ▸ Business unit')).toBeTruthy();
   expect(within(region).getByRole('heading',{name:'BU review'})).toBeTruthy();
-  for(const pill of ['1 person','1 business unit','1 of 1 placed','Open for review'])expect(within(region).getByText(pill)).toBeTruthy();
+  for(const pill of ['1 person','1 company','1 of 1 placed','Open for review'])expect(within(region).getByText(pill)).toBeTruthy();
   expect(region.querySelector('[data-board-state]')?.getAttribute('data-board-state')).toBe('open');
   expect(within(region).getByLabelText('Department')).toBeTruthy();expect(within(region).getByLabelText('Job grade')).toBeTruthy();
   expect(within(region).getAllByRole('tab').map(tab=>tab.textContent)).toEqual(['9-box','Table','PIP/Improvement 0','Solid Core 0','Star 1','Super Star 0']);

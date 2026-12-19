@@ -15,7 +15,7 @@ vi.mock('../lib/organisation-names', async importOriginal => {
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { OrganisationNamesError, organisationNamesView, saveOrganisationNames } from '../core/organisation-names';
-import { EMPTY_ORGANISATION_NAMES, PREVIOUS_ORGANISATION_NAMES, resolveOrganisationTerms } from '../lib/organisation-names';
+import { EMPTY_ORGANISATION_NAMES, ORGANISATION_NAME_DEFAULTS, resolveOrganisationTerms } from '../lib/organisation-names';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 let base: Base;
@@ -41,13 +41,13 @@ const organisationFacts = async () => ({
 
 
 describe('Organisation names: reading', () => {
-  it('falls back to the names shown before the change when the tenant stored none', async () => {
+  it('falls back to the default names (board 3c752416: Business Group, Company) when the tenant stored none', async () => {
     const view = organisationNamesView(await groupCtx());
     expect(view.revision).toBe(EMPTY_ORGANISATION_NAMES.revision);
     const english = view.languages.find(language => language.locale === 'en')!;
     expect(english.terms.find(entry => entry.term === 'legalEntity.one')).toEqual({ term: 'legalEntity.one', defaultName: 'Company', name: null });
-    expect(english.terms.find(entry => entry.term === 'role.businessGroupCeo')).toMatchObject({ defaultName: 'BU CEO', name: null });
-    expect(resolveOrganisationTerms(undefined, 'ms')).toEqual(PREVIOUS_ORGANISATION_NAMES.ms);
+    expect(english.terms.find(entry => entry.term === 'role.businessGroupCeo')).toMatchObject({ defaultName: 'BG CEO', name: null });
+    expect(resolveOrganisationTerms(undefined, 'ms')).toEqual(ORGANISATION_NAME_DEFAULTS.ms);
   });
   it('lets a company-scoped administrator view but not edit, and refuses everyone else', async () => {
     const employee = await employeeCtx();

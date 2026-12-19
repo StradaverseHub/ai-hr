@@ -224,8 +224,9 @@ function expectSameRows(label:string,actual:readonly unknown[][],expected:readon
  const differing=actual.flatMap((row,index)=>JSON.stringify(row)===JSON.stringify(expected[index])?[]:[{index,actual:row,expected:expected[index]}]).slice(0,3);
  expect(differing,label+' cells').toEqual([]);
 }
-/** The headings of the System Labels columns an English All Employee Details file can hold (listing, then detail). */
-const SYSTEM_LABEL_HEADINGS=new Set(['Department','Position','Job Grade','Business Unit','Cost Centre','Salutation','Nationality',
+/** The headings of the System Labels columns an English All Employee Details file can hold (listing, then detail).
+ * Board 3c752416: the business_unit level is headed Business Group (the default organisation names). */
+const SYSTEM_LABEL_HEADINGS=new Set(['Department','Position','Job Grade','Business Group','Cost Centre','Salutation','Nationality',
  'Religion','Race','State','Country','Division','Branch','Region','Line','Section','Team','Base','Category']);
 /** Each System Labels column is followed by its Label column, and only those are. */
 function expectLabelColumnsBeside(file:Sheet,label:string){
@@ -234,7 +235,7 @@ function expectLabelColumnsBeside(file:Sheet,label:string){
  file.headers.forEach((heading,index)=>{
   if(SYSTEM_LABEL_HEADINGS.has(heading))expect(file.headers[index+1],`${label}: after ${heading}`).toBe(`${heading} Label`);
  });
- expect(labelled,label).toEqual(expect.arrayContaining(['Department','Position','Job Grade','Business Unit','Cost Centre','Nationality','Branch','Section']));
+ expect(labelled,label).toEqual(expect.arrayContaining(['Department','Position','Job Grade','Business Group','Cost Centre','Nationality','Branch','Section']));
  return labelled;
 }
 const isLabelStatement=(statement:Captured)=>/from profile_option o\b/.test(statement.sql)||/'department' as owner/.test(statement.sql);
@@ -302,7 +303,7 @@ async function expectLabels(file:Sheet,label:string){
   }).slice(0,3);
   expect(wrong,`${label}: ${heading} Label`).toEqual([]);
  }
- for(const [heading,kind] of [['Department','department'],['Position','position'],['Job Grade','jobGrade'],['Business Unit','businessUnit'],
+ for(const [heading,kind] of [['Department','department'],['Position','position'],['Job Grade','jobGrade'],['Business Group','businessUnit'],
   ['Cost Centre','costCenter']] as const){
   const shown=column(file,heading),labels=column(file,`${heading} Label`);
   const wrong=shown.flatMap((text,index)=>{const want=org(kind,text);return want!==undefined&&labels[index]===want?[]:[{text,label:labels[index],want}];}).slice(0,3);
@@ -324,7 +325,7 @@ describe('07593f98 Personnel export Label columns',()=>{
   expectSameRows('without System Labels',withoutLabels(before),composed.rows);
   // Every System Labels column has its Label column right after it, and nothing else does.
   const labelled=expectLabelColumnsBeside(before,'without System Labels');
-  expect(labelled.slice(0,5)).toEqual(['Department','Position','Job Grade','Business Unit','Cost Centre']);
+  expect(labelled.slice(0,5)).toEqual(['Department','Position','Job Grade','Business Group','Cost Centre']);
   expect(before.rows.length-1).toBe(EMPLOYMENTS+EXTRA_COMPANIES*PER_EXTRA_COMPANY+LEAVERS);
   await expectLabels(before,'without System Labels');
 
@@ -354,7 +355,7 @@ describe('07593f98 Personnel export Label columns',()=>{
   expect([branch[at(pick('JB-OLD'))],branchLabel[at(pick('JB-OLD'))]]).toEqual(['JB-OLD','JB-OLD']);
   expect([branch[at(pick('INACT'))],branchLabel[at(pick('INACT'))]]).toEqual(['INACT','INACT']);
   expect([branch[at(pick(null))],branchLabel[at(pick(null))]]).toEqual([null,null]);
-  expect(new Set(column(after,'Business Unit Label'))).toContain('Unit label BUB1');
+  expect(new Set(column(after,'Business Group Label'))).toContain('Unit label BUB1');
   expect(new Set(column(after,'Position Label'))).toContain('Fictional role 3 (described)');
   expect(new Set(column(after,'Position'))).not.toContain('Fictional role 3 (described)');
   // A department with a description and no label: the profile shows the description, so the Label column does too.
@@ -379,12 +380,12 @@ describe('07593f98 Personnel export Label columns',()=>{
  it('Current Page Information adds Label columns only beside the chosen System Labels columns',async()=>{
   as(f.admin);
   const chosen=sheet(await synchronous({cols:'code,name,department,company,businessUnit,jobGrade,costCenter',page:'0',size:'50'},'page'));
-  expect(chosen.headers).toEqual(['Emp ID','Full Name','Department','Department Label','Company','Business Unit','Business Unit Label',
+  expect(chosen.headers).toEqual(['Emp ID','Full Name','Department','Department Label','Company','Business Group','Business Group Label',
    'Job Grade','Job Grade Label','Cost Centre','Cost Centre Label']);
   // The first page (page 0) lists the drafts first, then 50 employees; every row has its labels (a draft's are blank).
   const org=await expectedOrganisationLabels();
   const department=column(chosen,'Department'),departmentLabel=column(chosen,'Department Label');
-  const unit=column(chosen,'Business Unit'),unitLabel=column(chosen,'Business Unit Label');
+  const unit=column(chosen,'Business Group'),unitLabel=column(chosen,'Business Group Label');
   expect(department.length).toBeGreaterThan(40);
   const grade=column(chosen,'Job Grade'),gradeLabel=column(chosen,'Job Grade Label');
   const centre=column(chosen,'Cost Centre'),centreLabel=column(chosen,'Cost Centre Label');
