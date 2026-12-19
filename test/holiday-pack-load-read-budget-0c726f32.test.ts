@@ -33,10 +33,10 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {explainStatements,observeStatements} from './helpers/statement-observer';
 
 type Key='previewHolidayPackAction'|'startHolidayPackLoadAction';
-/** First-measurement budgets (see the header): to be lowered to the CI values. */
+/** Measured on CI (19 Dec 2026, 71-company fixture): preview 2 transactions / 6 statements and start 2 / 7 for every persona. Budgets only go down. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- previewHolidayPackAction:{transactions:3,statements:30},
- startHolidayPackLoadAction:{transactions:3,statements:30},
+ previewHolidayPackAction:{transactions:2,statements:6},
+ startHolidayPackLoadAction:{transactions:2,statements:7},
 };
 type Persona='group'|'multi'|'single';
 const PUBLISHED=MY_HOLIDAYS_2027.length+MY_STATE_HOLIDAYS_2027.length;
@@ -66,6 +66,9 @@ async function measure<T>(key:Key,persona:Persona,work:()=>Promise<T>){
 describe('0c726f32: Load Malaysia public holidays at group scale',()=>{
  it('previews within budget for every persona, with the same statement count',async()=>{
   const runs=[] as Awaited<ReturnType<typeof measure>>[];
+  // Warm the connection first: the driver's one-time array-type lookup (pg_type) must not be counted against
+  // whichever persona happens to run first.
+  state.session={...fixture.personas.single} as SessionContext;await previewHolidayPackAction(2027);
   for(const persona of ['group','multi','single'] as const){
    const run=await measure('previewHolidayPackAction',persona,()=>previewHolidayPackAction(2027));
    const r=run.result as Awaited<ReturnType<typeof previewHolidayPackAction>>;
