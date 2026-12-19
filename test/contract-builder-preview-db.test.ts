@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
 import {closeAll,migrateTestDb,resetDb,seedBase,setModule,entitledCtx,createAppUser,owner,type Base} from './harness';
@@ -7,8 +7,12 @@ import {v9Setup} from '../packs/lifecycle/service';
 import {saveContractSharedRole,saveContractSharedMember,contractSharedPage,contractTemplatePreviewCases,contractTemplatePreviewValues,contractRoutingPreviewCases,contractRoutingCheck} from '../packs/contracts/service';
 import type {Routing} from '../lib/automation/routing';
 let b:Base,admin:SessionContext;
+// One fixture per file. Every case only reads it and writes its own users, roles and members, so no case depends on
+// another's writes. Rebuilding the 1,000-case fixture before each case reset and reseeded it three times per file (about
+// 4 s of each 5 s case alone, 8-16 s on a loaded runner), and the bodies that timed out in release gates 50442977196,
+// 50486302364 and 50509193319 were always the second or third case: the ones that ran after this file's own reset.
 beforeAll(migrateTestDb);afterAll(closeAll);
-beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'lifecycle','active');admin=await entitledCtx(b);const [person]=await owner.db.execute<{id:string}>(sql`insert into person(tenant_id,full_name,primary_email) values(${b.tenantId}::uuid,'Fictional Contract administrator',${randomUUID()+'@contracts.test'}) returning id`);await owner.db.execute(sql`update app_user set person_id=${person.id}::uuid where tenant_id=${b.tenantId}::uuid and id=${b.adminUserId}::uuid`);admin={...admin,personId:person.id};await v9Setup(admin);});
+async function seedFile(){await resetDb();b=await seedBase();await setModule(b.tenantId,'lifecycle','active');admin=await entitledCtx(b);const [person]=await owner.db.execute<{id:string}>(sql`insert into person(tenant_id,full_name,primary_email) values(${b.tenantId}::uuid,'Fictional Contract administrator',${randomUUID()+'@contracts.test'}) returning id`);await owner.db.execute(sql`update app_user set person_id=${person.id}::uuid where tenant_id=${b.tenantId}::uuid and id=${b.adminUserId}::uuid`);admin={...admin,personId:person.id};await v9Setup(admin);await seedScale();}
 async function ordinary(){
  const [p]=await owner.db.execute<{id:string}>(sql`insert into person(tenant_id,full_name,primary_email) values(${b.tenantId}::uuid,'Fictional Contract operator',${randomUUID()+'@contracts.test'}) returning id`);
  const userId=await createAppUser(b.tenantId,p.id,'employee');
@@ -36,7 +40,7 @@ async function seedScale(){
     jsonb_build_object('revision',1,'state','upcoming','term',jsonb_build_object('startOn','2026-01-01','endOn','2027-12-31'),'decision',NULL,'decisionDraft',NULL) from fixture`);
 }
 describe('Native Contract builder preview authority and source values',()=>{
- beforeEach(seedScale,90_000);
+ beforeAll(seedFile,90_000);
  it('matches the real case-view page across70 companies/1000 employments and excludes current pay from template values',async()=>{
   admin={...await entitledCtx(b),personId:admin.personId};
   const native=await contractSharedPage(admin,{limit:20}),choices=await contractTemplatePreviewCases(admin);
