@@ -1766,9 +1766,16 @@ export function listHolidayYears(ctx: SessionContext) {
   });
 }
 
-export async function createHoliday(
-  ctx: SessionContext,
-  p: {
+/** The Holidays dialog's create, in its own transaction (createHolidayTx below holds the whole write). */
+export async function createHoliday(ctx: SessionContext, p: CreateHolidayInput) {
+  return withTenant(ctx, (tx) => createHolidayTx(tx, ctx, p));
+}
+
+/** 0c726f32 — the ONE holiday writer, in the caller's transaction: validation, the Access and leave-dependency write
+ *  locks, the insert and its holiday.created event. createHoliday (the Holidays dialog) and the Malaysia public holiday
+ *  load (core/holiday-pack-load.ts, one background step of about ten holidays) both write through it, so a loaded
+ *  holiday has the same checks and the same audit trail as a hand-added one. */
+export type CreateHolidayInput = {
     country: string;
     holidayDate: string;
     name: string;
@@ -1784,7 +1791,12 @@ export async function createHoliday(
     holidayType?: string;
     description?: string | null;
     active?: boolean;
-  },
+};
+
+export async function createHolidayTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: CreateHolidayInput,
 ) {
   p = { ...p };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
@@ -1808,7 +1820,7 @@ export async function createHoliday(
   // row for a state no employee can resolve to reaches nobody, and the edit dialog would show it as
   // national and silently clear it on the next Save; better refused at the door, in the same words.
   if (state && !statesForCountries([country]).has(state)) throw new Error(`Unknown state “${state}”.`);
-  return withTenant(ctx, async (tx) => {
+  {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
     let companyName: string | null = null;
@@ -1886,7 +1898,7 @@ export async function createHoliday(
       },
     });
     return row;
-  });
+  }
 }
 
 /**
@@ -2256,6 +2268,34 @@ async function setGroupHolidaysTx(
     actor: actorOf(ctx),
     payload: { before: existing, after: desired, added: toAdd, removed: toRemove },
   });
+}
+
+/** 0c726f32 — tick holidays INTO a group without unticking any: the group's current ticks plus `holidayIds`, written
+ *  through setGroupHolidaysTx (same locks, same checks, same holiday-group.holidays.set event, whose `removed` is then
+ *  always empty). Used by the Malaysia public holiday load's group step; a group of another tenant or a deleted group is
+ *  refused. Returns the ids that were newly ticked. */
+export async function addGroupHolidaysTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: { groupId: string; holidayIds: readonly string[] },
+): Promise<string[]> {
+  const [g] = await tx
+    .select({ id: holidayGroup.id })
+    .from(holidayGroup)
+    .where(and(eq(holidayGroup.id, p.groupId), eq(holidayGroup.tenantId, ctx.tenantId)))
+    .limit(1);
+  if (!g) throw new Error('Holiday group not found');
+  const existing = (
+    await tx
+      .select({ holidayId: holidayGroupHoliday.holidayId })
+      .from(holidayGroupHoliday)
+      .where(eq(holidayGroupHoliday.holidayGroupId, p.groupId))
+  ).map((r) => r.holidayId);
+  const have = new Set(existing);
+  const added = [...new Set(p.holidayIds)].filter((id) => !have.has(id));
+  if (!added.length) return [];
+  await setGroupHolidaysTx(tx, ctx, { groupId: p.groupId, holidayIds: [...existing, ...added] });
+  return added;
 }
 
 /** 66b8f5a8 — public wrapper: set a group's ticked holidays in its own transaction. */

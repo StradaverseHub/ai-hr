@@ -12,6 +12,10 @@ import { Pager } from '@/components/pager';
 import { deleteHolidayAction } from '../actions';
 import { HolidayDialog, type HolidayDialogFilter, type HolidayDialogLabels } from './holiday-dialog';
 import { holidayStatesByCountry } from './holiday-state-options';
+import { HolidayPackLoad } from './holiday-pack-load';
+import { BulkJobWatch } from '@/components/bulk-job-watch';
+import { bulkJobActive } from '@/lib/bulk-job';
+import { isHolidayPackLoadResult, latestHolidayPackLoadJob, packHolidayYears } from '@/core/holiday-pack-load';
 
 import { todayInKualaLumpur } from '@/lib/hr-date';
 
@@ -60,7 +64,9 @@ export default async function HolidaysPage({
   const country = countryParam && countries.includes(countryParam) ? countryParam : undefined;
   const year = yearParam && /^\d{4}$/.test(yearParam) ? Number(yearParam) : undefined;
 
-  const holidays = await listHolidays(s, { country, year });
+  // 0c726f32 — the person's latest Malaysia public holiday load (progress, result, affected applications), read beside
+  // the list. Offered only when the tenant has a Malaysian company; the service checks the person's role covers one.
+  const [holidays, packJob] = await Promise.all([listHolidays(s, { country, year }), latestHolidayPackLoadJob(s)]);
 
   // STATIC holiday-type key map (never t(`holidayType.${x}`) — the i18n coverage test requires literal keys).
   // 3e831868: 'company' now renders "Replacement holiday" (i18n-only relabel; stored value stays 'company').
@@ -76,6 +82,9 @@ export default async function HolidaysPage({
   const { rows: pageRows, state: pgState } = paginateRows(holidays, pq);
 
   const today = todayInKualaLumpur();
+  const packYears = countries.includes('MY') ? packHolidayYears('MY').filter((y) => y >= Number(today.slice(0, 4))) : [];
+  const packResult = packJob && isHolidayPackLoadResult(packJob.result) ? packJob.result : null;
+  const packRunning = !!packJob && bulkJobActive(packJob.state);
   const countryOptions = countries.length ? countries : ['MY'];
   const defaultCountry = country ?? countryOptions[0];
   // def44f29 — the National / State vocabulary, per country, from the registered packs (rung 5b, D6): the
@@ -176,6 +185,87 @@ export default async function HolidaysPage({
           </div>
         </form>
       </Card>
+
+      {/* 0c726f32 — Load Malaysia public holidays: preview, group ticks, background load, its result. */}
+      {(packYears.length > 0 || packJob) && (
+        <Card>
+          <SectionHeader title={t('packLoad.title')} />
+          {packYears.length > 0 && <HolidayPackLoad years={packYears} defaultYear={packYears[0]} />}
+          {packJob && (
+            <div className="space-y-3 border-t border-border p-4" data-testid="holiday-pack-job" data-state={packJob.state}>
+              <BulkJobWatch running={packRunning} />
+              <p className="text-sm font-medium">
+                {packRunning
+                  ? t('packLoad.jobRunning', { done: packJob.steps_done, total: packJob.steps_total })
+                  : packJob.state === 'completed'
+                    ? t('packLoad.jobCompleted')
+                    : packJob.state === 'cancelled'
+                      ? t('packLoad.jobCancelled')
+                      : t('packLoad.jobFailed')}
+              </p>
+              {packJob.error && <ErrorBanner message={packJob.error} />}
+              {packResult && (
+                <>
+                  <p className="text-sm">
+                    {t('packLoad.jobSummary', {
+                      year: packResult.year,
+                      added: packResult.added,
+                      skipped: packResult.skipped,
+                      clashes: packResult.clashes.length,
+                      ticked: packResult.ticked,
+                    })}
+                  </p>
+                  {packResult.failed > 0 && <p className="text-sm text-red-600">{t('packLoad.jobFailedSteps', { count: packResult.failed })}</p>}
+                  {packResult.clashes.length > 0 && (
+                    <details open className="rounded-md border border-border">
+                      <summary className="cursor-pointer px-3 py-2 text-sm font-medium">{t('packLoad.clashesTitle', { count: packResult.clashes.length })}</summary>
+                      <ul className="divide-y divide-border text-sm">
+                        {packResult.clashes.map((c) => (
+                          <li key={`${c.holidayDate}|${c.state ?? ''}`} className="px-3 py-1.5">
+                            {t('packLoad.clashLine', { date: c.holidayDate, scope: c.state ?? t('national'), published: c.name, existing: c.existingName })}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                  {/* Read-only: leave applications made before the load whose dates hold a holiday it added. */}
+                  <div className="space-y-2" data-testid="holiday-pack-affected">
+                    <p className="text-sm font-medium">{t('packLoad.affectedTitle')}</p>
+                    <p className="text-xs text-muted-foreground">{t('packLoad.affectedHint')}</p>
+                    {packResult.affected.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">{t('packLoad.affectedNone')}</p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                            <tr>
+                              <th className="px-3 py-2 font-medium">{t('packLoad.employeeColumn')}</th>
+                              <th className="px-3 py-2 font-medium">{t('packLoad.leaveColumn')}</th>
+                              <th className="px-3 py-2 font-medium">{t('packLoad.datesColumn')}</th>
+                              <th className="px-3 py-2 font-medium">{t('packLoad.holidayColumn')}</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-border">
+                            {packResult.affected.map((a) => (
+                              <tr key={a.leaveRequestId}>
+                                <td className="px-3 py-1.5">{a.employeeName}{a.employeeCode && <span className="ml-2 text-muted-foreground">{a.employeeCode}</span>}</td>
+                                <td className="px-3 py-1.5">{a.leaveType} · {a.status === 'approved' ? t('packLoad.statusApproved') : t('packLoad.statusPending')}</td>
+                                <td className="whitespace-nowrap px-3 py-1.5 font-mono tabular-nums">{a.startDate} – {a.endDate}</td>
+                                <td className="px-3 py-1.5"><span className="font-mono tabular-nums">{a.holidayDate}</span> {a.holidayName}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                    {packResult.affectedTruncated && <p className="text-xs text-muted-foreground">{t('packLoad.affectedTruncated', { count: packResult.affected.length })}</p>}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </Card>
+      )}
 
       {/* Master list — compact single-row table (3e831868). Add opens the dialog over the list (def44f29). */}
       <Card className="overflow-hidden">

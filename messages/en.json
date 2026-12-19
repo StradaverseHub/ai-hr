@@ -14271,7 +14271,56 @@
       "edit": "Edit",
       "cancel": "Cancel",
       "saving": "Saving…",
-      "close": "Close"
+      "close": "Close",
+      "packLoad": {
+        "title": "Load Malaysia public holidays",
+        "hint": "Add the published federal and state public holidays for a year to this list. Preview first: holidays already in the list are skipped, and a different holiday already on the same date is listed for you to check, never replaced.",
+        "yearLabel": "Year",
+        "preview": "Preview {year}",
+        "previewing": "Checking…",
+        "summary": "{add} to add · {already} already in the list · {clashes} clashes",
+        "addTitle": "To add ({count})",
+        "alreadyTitle": "Already in the list, skipped ({count})",
+        "clashesTitle": "Clashes, not changed ({count})",
+        "clashesHint": "A clash is a date that already has a holiday with another name for the same national or state scope. It is left as it is: edit it in the list if the published name is the right one.",
+        "dateColumn": "Date",
+        "nameColumn": "Holiday",
+        "scopeColumn": "National / State",
+        "existingColumn": "Already in the list as",
+        "tentative": "Subject to change",
+        "national": "National",
+        "groupsLegend": "Also tick into these Holiday Groups",
+        "groupsHint": "National holidays are ticked into every chosen group; a state holiday only into groups that list its state. Nothing already ticked is removed.",
+        "load": "Load {count} holidays",
+        "loading": "Starting…",
+        "cancel": "Cancel",
+        "nothingToLoad": "Nothing to add and no group chosen.",
+        "refused": {
+          "notAdmin": "Only HR administrators can load public holidays.",
+          "noCompany": "You need an HR administrator role for a Malaysian [[legalEntity.oneLower]] to load these holidays.",
+          "noCalendar": "There is no published holiday calendar for that year.",
+          "tooManyGroups": "Choose at most 50 Holiday Groups.",
+          "unknownGroup": "One of the chosen Holiday Groups no longer exists. Preview again.",
+          "running": "A holiday load is already running. Wait for it to finish."
+        },
+        "jobRunning": "Loading holidays in the background: step {done} of {total}.",
+        "jobCompleted": "The last holiday load finished.",
+        "jobCancelled": "The last holiday load was stopped.",
+        "jobFailed": "The last holiday load did not finish.",
+        "jobSummary": "{year}: {added} added, {skipped} already in the list, {clashes} clashes, {ticked} group ticks added.",
+        "jobFailedSteps": "{count} steps could not be saved. Preview again and load once more: holidays already added are skipped.",
+        "clashLine": "{date} · {scope}: published as “{published}”, already in the list as “{existing}”",
+        "affectedTitle": "Applications affected by holiday changes",
+        "affectedHint": "Pending and approved leave applications made before the load whose dates include a holiday it added, for each employee's own holiday calendar. Read-only: review their day counts in Leave.",
+        "affectedNone": "No leave application is affected.",
+        "affectedTruncated": "Showing the first {count} applications.",
+        "employeeColumn": "Employee",
+        "leaveColumn": "Leave",
+        "datesColumn": "Dates",
+        "holidayColumn": "Holiday added",
+        "statusApproved": "Approved",
+        "statusPending": "Pending"
+      }
     },
     "users": {
       "accessible": "Can access",
@@ -45945,6 +45994,20 @@
         "cancelled": {
           "title": "Transaction Submission file import stopped",
           "body": "Rows already added stay in the draft. Open the submission to check them."
+        }
+      },
+      "holidayPackLoad": {
+        "completed": {
+          "title": "Public holidays loaded",
+          "body": "Open Public holidays to see what was added, skipped and clashed, and the leave applications affected."
+        },
+        "failed": {
+          "title": "Public holidays not loaded",
+          "body": "Open Public holidays to see why, then preview and load again."
+        },
+        "cancelled": {
+          "title": "Public holiday load stopped",
+          "body": "Holidays already added stay. Open Public holidays to check them."
         }
       }
     },

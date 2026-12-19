@@ -547,6 +547,11 @@ export interface CountryPack {
   /** Seed holiday calendar (pack-provided defaults; tenants own their calendars after provisioning). */
   holidays: MyHoliday[];
 
+  /** 0c726f32 — the published public holiday calendars this pack can load into a tenant, by year (national rows have
+   *  no state; state rows name one of `states`). core/holiday-pack-load.ts reads it through the registry. Optional: a
+   *  pack with no published calendar offers no load. */
+  holidayCalendars?: Readonly<Record<number, { national: readonly MyHoliday[]; state: readonly MyHoliday[] }>>;
+
   /** Payroll calculators + the ruleset loaders the kernel threads through a run. */
   payroll: {
     /**

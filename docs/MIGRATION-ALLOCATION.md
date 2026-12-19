@@ -1,3 +1,21 @@
+# System Configuration > Holiday: load the Malaysia public holiday calendar (board 0c726f32), 19 December 2026
+
+Reserve `10220_holiday_pack_load`, journal index `13620`, timestamp `1795495010220`, SQL SHA-256
+`4d2651517c388810ef7cc6bf3637004fabbb2f9033447948166ff8d945014f26`. Number confirmed by the release coordinator on 19
+December 2026 for this item only. Built on main `805657369a`, after 10210 (`10210_payroll_txn_submission_answers`, never
+amended). Every lower five-digit migration that ships must reach an installation before this one, since a lower number
+arriving after a higher one is applied would be silently skipped. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Additive: one `bulk_job_kind` row and nothing else (owner decision, 19 December 2026: "one small migration, job type
+only"; the replacement-holiday re-queue trigger of 0547 is unchanged). Kind `holiday_pack_load`, no Import History
+scope (`scope_kind` NULL), exclusive per tenant (one load at a time), input
+`{"country":"string","year":"number","alsoTickGroupIds":"array?"}` at most 4,096 bytes, `finalize_owner` false. No
+table, column, index, policy, function or grant changes and no existing row is written. The handler
+(core/holiday-pack-load.ts) runs in the default worker lane; it needs the signed import-worker upgrade at release so a
+live worker advertises the kind (until then admission answers "still being installed" and queues nothing). This entry
+carries no deployment authority.
+
 # Payroll Transaction Submission: the owner's answers (board 6e7d2d2f), 19 December 2026
 
 Reserve `10210_payroll_txn_submission_answers`, journal index `13610`, timestamp `1795495010210`, SQL SHA-256

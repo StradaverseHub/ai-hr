@@ -14271,7 +14271,56 @@
       "edit": "编辑",
       "cancel": "取消",
       "saving": "正在保存…",
-      "close": "关闭"
+      "close": "关闭",
+      "packLoad": {
+        "title": "载入马来西亚公共假期",
+        "hint": "将某一年已公布的联邦和州公共假期加入此列表。请先预览：列表中已有的假期会被跳过；同一日期已有的不同假期会列出供您核对，绝不会被替换。",
+        "yearLabel": "年份",
+        "preview": "预览 {year}",
+        "previewing": "正在检查…",
+        "summary": "{add} 个待添加 · {already} 个已在列表中 · {clashes} 个冲突",
+        "addTitle": "待添加（{count}）",
+        "alreadyTitle": "已在列表中，跳过（{count}）",
+        "clashesTitle": "冲突，未更改（{count}）",
+        "clashesHint": "冲突是指同一全国或州范围内，该日期已有另一个名称的假期。它会保持原样：如果公布的名称才正确，请在列表中编辑。",
+        "dateColumn": "日期",
+        "nameColumn": "假期",
+        "scopeColumn": "全国 / 州",
+        "existingColumn": "列表中现有名称",
+        "tentative": "可能变更",
+        "national": "全国",
+        "groupsLegend": "同时勾选到以下假期组",
+        "groupsHint": "全国假期会勾选到每个所选组；州假期只会勾选到列有该州的组。已勾选的内容不会被移除。",
+        "load": "载入 {count} 个假期",
+        "loading": "正在开始…",
+        "cancel": "取消",
+        "nothingToLoad": "没有可添加的假期，也未选择任何组。",
+        "refused": {
+          "notAdmin": "只有人力资源管理员可以载入公共假期。",
+          "noCompany": "您需要拥有马来西亚[[legalEntity.oneLower]]的人力资源管理员角色才能载入这些假期。",
+          "noCalendar": "该年份没有已公布的假期日历。",
+          "tooManyGroups": "最多选择 50 个假期组。",
+          "unknownGroup": "所选的某个假期组已不存在。请重新预览。",
+          "running": "已有一个假期载入正在运行。请等待其完成。"
+        },
+        "jobRunning": "正在后台载入假期：第 {done} 步，共 {total} 步。",
+        "jobCompleted": "上一次假期载入已完成。",
+        "jobCancelled": "上一次假期载入已停止。",
+        "jobFailed": "上一次假期载入未完成。",
+        "jobSummary": "{year}：已添加 {added} 个，{skipped} 个已在列表中，{clashes} 个冲突，新增 {ticked} 个组勾选。",
+        "jobFailedSteps": "有 {count} 个步骤无法保存。请重新预览并再次载入：已添加的假期会被跳过。",
+        "clashLine": "{date} · {scope}：公布名称为“{published}”，列表中现有名称为“{existing}”",
+        "affectedTitle": "受假期变更影响的申请",
+        "affectedHint": "载入前提交、尚待审批或已批准的请假申请中，按每位员工自己的假期日历，其日期包含本次新增假期的申请。只读：请在请假模块中核对天数。",
+        "affectedNone": "没有受影响的请假申请。",
+        "affectedTruncated": "仅显示前 {count} 个申请。",
+        "employeeColumn": "员工",
+        "leaveColumn": "请假",
+        "datesColumn": "日期",
+        "holidayColumn": "新增假期",
+        "statusApproved": "已批准",
+        "statusPending": "待审批"
+      }
     },
     "users": {
       "accessible": "可访问",
@@ -45945,6 +45994,20 @@
         "cancelled": {
           "title": "Transaction Submission file import stopped",
           "body": "Rows already added stay in the draft. Open the submission to check them."
+        }
+      },
+      "holidayPackLoad": {
+        "completed": {
+          "title": "公共假期已载入",
+          "body": "打开“公共假期”查看已添加、已跳过和冲突的假期，以及受影响的请假申请。"
+        },
+        "failed": {
+          "title": "公共假期未载入",
+          "body": "打开“公共假期”查看原因，然后重新预览并载入。"
+        },
+        "cancelled": {
+          "title": "公共假期载入已停止",
+          "body": "已添加的假期会保留。打开“公共假期”进行核对。"
         }
       }
     },

@@ -247,5 +247,7 @@
  "app/admin/leave-config/reasons/actions.ts#createLeaveReasonAction": "test/leave-reasons-10190-scale.test.ts",
  "app/admin/leave-config/reasons/actions.ts#renameLeaveReasonAction": "test/leave-reasons-10190-scale.test.ts",
  "app/admin/leave-config/reasons/actions.ts#setLeaveReasonActiveAction": "test/leave-reasons-10190-scale.test.ts",
- "app/attendance/breakdown/export-actions.ts#startAttendanceBreakdownExportAction": "test/383bf151-attendance-breakdown-export-db.test.ts"
+ "app/attendance/breakdown/export-actions.ts#startAttendanceBreakdownExportAction": "test/383bf151-attendance-breakdown-export-db.test.ts",
+ "app/admin/holidays/pack-load-actions.ts#previewHolidayPackAction": "test/holiday-pack-load-read-budget-0c726f32.test.ts",
+ "app/admin/holidays/pack-load-actions.ts#startHolidayPackLoadAction": "test/holiday-pack-load-read-budget-0c726f32.test.ts"
 }

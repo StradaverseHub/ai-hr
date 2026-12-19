@@ -14271,7 +14271,56 @@
       "edit": "Sunting",
       "cancel": "Batal",
       "saving": "Menyimpan…",
-      "close": "Tutup"
+      "close": "Tutup",
+      "packLoad": {
+        "title": "Muat cuti umum Malaysia",
+        "hint": "Tambah cuti umum persekutuan dan negeri yang diwartakan bagi sesuatu tahun ke senarai ini. Pratonton dahulu: cuti yang sudah ada dalam senarai dilangkau, dan cuti lain yang sudah ada pada tarikh yang sama disenaraikan untuk anda semak, tidak sekali-kali diganti.",
+        "yearLabel": "Tahun",
+        "preview": "Pratonton {year}",
+        "previewing": "Menyemak…",
+        "summary": "{add} untuk ditambah · {already} sudah ada dalam senarai · {clashes} percanggahan",
+        "addTitle": "Untuk ditambah ({count})",
+        "alreadyTitle": "Sudah ada dalam senarai, dilangkau ({count})",
+        "clashesTitle": "Percanggahan, tidak diubah ({count})",
+        "clashesHint": "Percanggahan ialah tarikh yang sudah mempunyai cuti dengan nama lain bagi skop kebangsaan atau negeri yang sama. Ia dibiarkan seperti sedia ada: suntingnya dalam senarai jika nama yang diwartakan adalah betul.",
+        "dateColumn": "Tarikh",
+        "nameColumn": "Cuti",
+        "scopeColumn": "Kebangsaan / Negeri",
+        "existingColumn": "Sudah ada dalam senarai sebagai",
+        "tentative": "Tertakluk kepada perubahan",
+        "national": "Kebangsaan",
+        "groupsLegend": "Tandakan juga ke dalam Kumpulan Cuti ini",
+        "groupsHint": "Cuti kebangsaan ditandakan ke dalam setiap kumpulan yang dipilih; cuti negeri hanya ke dalam kumpulan yang menyenaraikan negerinya. Tiada tanda sedia ada yang dibuang.",
+        "load": "Muat {count} cuti",
+        "loading": "Memulakan…",
+        "cancel": "Batal",
+        "nothingToLoad": "Tiada apa untuk ditambah dan tiada kumpulan dipilih.",
+        "refused": {
+          "notAdmin": "Hanya pentadbir HR boleh memuatkan cuti umum.",
+          "noCompany": "Anda memerlukan peranan pentadbir HR bagi [[legalEntity.oneLower]] Malaysia untuk memuatkan cuti ini.",
+          "noCalendar": "Tiada kalendar cuti yang diwartakan bagi tahun itu.",
+          "tooManyGroups": "Pilih paling banyak 50 Kumpulan Cuti.",
+          "unknownGroup": "Salah satu Kumpulan Cuti yang dipilih sudah tiada. Pratonton semula.",
+          "running": "Satu muatan cuti sedang berjalan. Tunggu sehingga ia selesai."
+        },
+        "jobRunning": "Memuatkan cuti di latar belakang: langkah {done} daripada {total}.",
+        "jobCompleted": "Muatan cuti terakhir telah selesai.",
+        "jobCancelled": "Muatan cuti terakhir telah dihentikan.",
+        "jobFailed": "Muatan cuti terakhir tidak selesai.",
+        "jobSummary": "{year}: {added} ditambah, {skipped} sudah ada dalam senarai, {clashes} percanggahan, {ticked} tanda kumpulan ditambah.",
+        "jobFailedSteps": "{count} langkah tidak dapat disimpan. Pratonton semula dan muat sekali lagi: cuti yang sudah ditambah akan dilangkau.",
+        "clashLine": "{date} · {scope}: diwartakan sebagai “{published}”, sudah ada dalam senarai sebagai “{existing}”",
+        "affectedTitle": "Permohonan yang terjejas oleh perubahan cuti",
+        "affectedHint": "Permohonan cuti yang belum diputuskan dan yang diluluskan, dibuat sebelum muatan, yang tarikhnya merangkumi cuti yang ditambah, mengikut kalendar cuti setiap pekerja. Baca sahaja: semak kiraan hari dalam Cuti.",
+        "affectedNone": "Tiada permohonan cuti yang terjejas.",
+        "affectedTruncated": "Memaparkan {count} permohonan pertama.",
+        "employeeColumn": "Pekerja",
+        "leaveColumn": "Cuti",
+        "datesColumn": "Tarikh",
+        "holidayColumn": "Cuti yang ditambah",
+        "statusApproved": "Diluluskan",
+        "statusPending": "Belum diputuskan"
+      }
     },
     "users": {
       "accessible": "Boleh akses",
@@ -45945,6 +45994,20 @@
         "cancelled": {
           "title": "Transaction Submission file import stopped",
           "body": "Rows already added stay in the draft. Open the submission to check them."
+        }
+      },
+      "holidayPackLoad": {
+        "completed": {
+          "title": "Cuti umum dimuatkan",
+          "body": "Buka Cuti umum untuk melihat apa yang ditambah, dilangkau dan bercanggah, serta permohonan cuti yang terjejas."
+        },
+        "failed": {
+          "title": "Cuti umum tidak dimuatkan",
+          "body": "Buka Cuti umum untuk melihat sebabnya, kemudian pratonton dan muat semula."
+        },
+        "cancelled": {
+          "title": "Muatan cuti umum dihentikan",
+          "body": "Cuti yang sudah ditambah kekal. Buka Cuti umum untuk menyemaknya."
         }
       }
     },

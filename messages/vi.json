@@ -14271,7 +14271,56 @@
       "edit": "Sửa",
       "cancel": "Hủy",
       "saving": "Đang lưu…",
-      "close": "Đóng"
+      "close": "Đóng",
+      "packLoad": {
+        "title": "Tải ngày lễ Malaysia",
+        "hint": "Thêm các ngày lễ liên bang và cấp bang đã công bố của một năm vào danh sách này. Hãy xem trước: ngày lễ đã có trong danh sách sẽ được bỏ qua, và một ngày lễ khác đã có vào cùng ngày sẽ được liệt kê để bạn kiểm tra, không bao giờ bị thay thế.",
+        "yearLabel": "Năm",
+        "preview": "Xem trước {year}",
+        "previewing": "Đang kiểm tra…",
+        "summary": "{add} cần thêm · {already} đã có trong danh sách · {clashes} xung đột",
+        "addTitle": "Cần thêm ({count})",
+        "alreadyTitle": "Đã có trong danh sách, bỏ qua ({count})",
+        "clashesTitle": "Xung đột, không thay đổi ({count})",
+        "clashesHint": "Xung đột là một ngày đã có ngày lễ mang tên khác trong cùng phạm vi toàn quốc hoặc cấp bang. Ngày đó được giữ nguyên: hãy sửa trong danh sách nếu tên đã công bố mới đúng.",
+        "dateColumn": "Ngày",
+        "nameColumn": "Ngày lễ",
+        "scopeColumn": "Toàn quốc / Bang",
+        "existingColumn": "Đã có trong danh sách với tên",
+        "tentative": "Có thể thay đổi",
+        "national": "Toàn quốc",
+        "groupsLegend": "Đồng thời đánh dấu vào các Nhóm ngày lễ này",
+        "groupsHint": "Ngày lễ toàn quốc được đánh dấu vào mọi nhóm đã chọn; ngày lễ cấp bang chỉ vào các nhóm có bang đó. Không bỏ dấu nào đã có.",
+        "load": "Tải {count} ngày lễ",
+        "loading": "Đang bắt đầu…",
+        "cancel": "Hủy",
+        "nothingToLoad": "Không có gì để thêm và chưa chọn nhóm nào.",
+        "refused": {
+          "notAdmin": "Chỉ quản trị viên nhân sự mới có thể tải ngày lễ.",
+          "noCompany": "Bạn cần vai trò quản trị viên nhân sự của một [[legalEntity.oneLower]] tại Malaysia để tải các ngày lễ này.",
+          "noCalendar": "Không có lịch ngày lễ đã công bố cho năm đó.",
+          "tooManyGroups": "Chọn tối đa 50 Nhóm ngày lễ.",
+          "unknownGroup": "Một trong các Nhóm ngày lễ đã chọn không còn tồn tại. Hãy xem trước lại.",
+          "running": "Đang có một lần tải ngày lễ chạy. Hãy chờ đến khi hoàn tất."
+        },
+        "jobRunning": "Đang tải ngày lễ ở chế độ nền: bước {done} trên {total}.",
+        "jobCompleted": "Lần tải ngày lễ gần nhất đã hoàn tất.",
+        "jobCancelled": "Lần tải ngày lễ gần nhất đã bị dừng.",
+        "jobFailed": "Lần tải ngày lễ gần nhất chưa hoàn tất.",
+        "jobSummary": "{year}: đã thêm {added}, {skipped} đã có trong danh sách, {clashes} xung đột, thêm {ticked} dấu nhóm.",
+        "jobFailedSteps": "Không lưu được {count} bước. Hãy xem trước lại và tải thêm lần nữa: các ngày lễ đã thêm sẽ được bỏ qua.",
+        "clashLine": "{date} · {scope}: công bố là “{published}”, đã có trong danh sách là “{existing}”",
+        "affectedTitle": "Đơn bị ảnh hưởng bởi thay đổi ngày lễ",
+        "affectedHint": "Các đơn nghỉ đang chờ và đã duyệt, tạo trước lần tải, có ngày trùng với một ngày lễ vừa thêm theo lịch ngày lễ riêng của từng nhân viên. Chỉ đọc: hãy kiểm tra số ngày trong mục Nghỉ phép.",
+        "affectedNone": "Không có đơn nghỉ nào bị ảnh hưởng.",
+        "affectedTruncated": "Đang hiển thị {count} đơn đầu tiên.",
+        "employeeColumn": "Nhân viên",
+        "leaveColumn": "Nghỉ phép",
+        "datesColumn": "Ngày",
+        "holidayColumn": "Ngày lễ đã thêm",
+        "statusApproved": "Đã duyệt",
+        "statusPending": "Đang chờ"
+      }
     },
     "users": {
       "accessible": "Có thể truy cập",
@@ -45945,6 +45994,20 @@
         "cancelled": {
           "title": "Transaction Submission file import stopped",
           "body": "Rows already added stay in the draft. Open the submission to check them."
+        }
+      },
+      "holidayPackLoad": {
+        "completed": {
+          "title": "Đã tải ngày lễ",
+          "body": "Mở Ngày lễ để xem những gì đã thêm, bỏ qua và xung đột, cùng các đơn nghỉ bị ảnh hưởng."
+        },
+        "failed": {
+          "title": "Chưa tải được ngày lễ",
+          "body": "Mở Ngày lễ để xem lý do, sau đó xem trước và tải lại."
+        },
+        "cancelled": {
+          "title": "Đã dừng tải ngày lễ",
+          "body": "Các ngày lễ đã thêm được giữ lại. Mở Ngày lễ để kiểm tra."
         }
       }
     },

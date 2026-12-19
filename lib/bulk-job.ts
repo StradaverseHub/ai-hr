@@ -79,6 +79,8 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  payroll_txn_submission_transfer:{messages:'payrollTxnSubmissionTransfer',linkPath:'/payroll/transaction-submission/review'},
  // 6e7d2d2f (10210) — a large Transaction Submission file finished loading into its draft.
  payroll_txn_submission_import:{messages:'payrollTxnSubmissionImport',linkPath:'/payroll/transaction-submission'},
+ // 0c726f32 (10220) — a Malaysia public holiday load finished: the Holidays page shows what it added, skipped and clashed.
+ holiday_pack_load:{messages:'holidayPackLoad',linkPath:'/admin/holidays'},
 };
 export function bulkJobNoticeKeys(kind:string,outcome:string){
  const notice=BULK_JOB_NOTICES[kind];

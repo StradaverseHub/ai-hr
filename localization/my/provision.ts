@@ -15,7 +15,9 @@ import { holiday, leaveType } from '../../db/schema';
 import { seededLeaveTypeAiSensitive } from '../../core/ai-sensitive-names';
 import { leaveCategoryFor } from '../../lib/leave-category';
 import { MY_LEAVE_TYPES } from './leave';
-import { MY_HOLIDAYS_2026, MY_STATE_HOLIDAYS_2026 } from './holidays';
+import { MY_HOLIDAY_CALENDARS } from './holidays';
+import { packHolidayValues } from '../../core/holiday-pack-rows';
+import { todayInKualaLumpur } from '../../lib/hr-date';
 
 /**
  * Seed the MY leave-type catalog + public-holiday calendar for one tenant. Tenant-scoped tables
@@ -52,15 +54,21 @@ export async function seedReferenceDataMY(tx: Tx, tenantId: string): Promise<Rec
     leaveTypeIds[lt.code] = row.id;
   }
 
-  // National (state null = applies everywhere) then the state-specific subset (ADR-0038 2C).
-  for (const h of MY_HOLIDAYS_2026) {
-    await tx.insert(holiday).values({ tenantId, country: 'MY', state: null, holidayDate: h.date, name: h.name });
-  }
-  for (const h of MY_STATE_HOLIDAYS_2026) {
-    await tx
-      .insert(holiday)
-      .values({ tenantId, country: 'MY', state: h.state ?? null, holidayDate: h.date, name: h.name });
-  }
+  // National (state null = applies everywhere) then the state-specific subset (ADR-0038 2C), for the current year and
+  // the next (0c726f32): a customer provisioned in December starts with next year's published calendar too. A year with
+  // no published table (MY_HOLIDAY_CALENDARS) adds nothing. One insert: a new tenant has no employees yet, so the
+  // replacement-holiday re-queue each row fires (migration 0547) has nothing to queue.
+  const rows = seedHolidayYears(todayInKualaLumpur()).flatMap((year) => {
+    const calendar = MY_HOLIDAY_CALENDARS[year];
+    return calendar ? [...calendar.national, ...calendar.state].map((h) => ({ tenantId, ...packHolidayValues(h) })) : [];
+  });
+  if (rows.length) await tx.insert(holiday).values(rows);
 
   return leaveTypeIds;
+}
+
+/** 0c726f32 — the years provisioning seeds: the current HR year (lib/hr-date, Kuala Lumpur) and the next. */
+export function seedHolidayYears(today: string): number[] {
+  const year = Number(today.slice(0, 4));
+  return [year, year + 1];
 }

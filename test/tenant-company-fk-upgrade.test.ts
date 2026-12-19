@@ -504,6 +504,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13600,version:'7',when:1795495010200,tag:'10200_attendance_breakdown_export',breakpoints:true},
  // 19 Dec 2026 (board 6e7d2d2f owner answers, 10210) — one new table keyed by tenant and company (the cut-off setting) with row security and grants; new columns on the submission tables.
  {idx:13610,version:'7',when:1795495010210,tag:'10210_payroll_txn_submission_answers',breakpoints:true},
+ // 19 Dec 2026 (board 0c726f32, 10220) — the Malaysia public holiday load: one bulk_job_kind row. No company or tenant key.
+ {idx:13620,version:'7',when:1795495010220,tag:'10220_holiday_pack_load',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
