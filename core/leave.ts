@@ -6581,11 +6581,17 @@ function withLeaveTx<T>(ctx: SessionContext, existingTx: Tx | undefined, run: (t
   return existingTx ? run(existingTx) : withTenant(ctx, run, readOnlySnapshot ? { readOnlySnapshot: true } : undefined);
 }
 
-/** Information-only corrections apply to future processing. Earlier leave runs require an
- * independent historical review rather than interpreting today's corrected service/grade/company.
- * This guard runs after the ordinary dependency locks and before any ledger writes. */
-export async function assertInformationLeavePeriodTx(tx:Tx,asOf:string,scope:{employmentIds?:readonly string[];companyIds?:readonly string[];gradeIds?:readonly string[]}={}){
- const [protectedPeriod]=await tx.select({id:employment.id}).from(employment).where(and(
+/** The refusal `assertInformationLeavePeriodTx` throws. The sentence is unchanged; the type lets a screen or a tool
+ * recognise it as a domain refusal rather than an unexpected failure. */
+export const INFORMATION_LEAVE_REVIEW_MESSAGE='Historical leave processing before an information-only correction requires review. Use a current processing date or exclude the corrected employee.';
+export class LeaveInformationCorrectionReviewError extends Error {
+ constructor(){super(INFORMATION_LEAVE_REVIEW_MESSAGE);this.name='LeaveInformationCorrectionReviewError';}
+}
+type InformationLeaveScope={employmentIds?:readonly string[];companyIds?:readonly string[];gradeIds?:readonly string[]};
+/** The one predicate for "this employment has an information-only correction (or a closed-payroll Movement
+ * reversal) dated after `asOf` that leave processing reads". Shared by the guard and the preview's reader. */
+function informationLeavePeriodWhere(asOf:string,scope:InformationLeaveScope){
+ return and(
   scope.employmentIds!==undefined?(scope.employmentIds.length?inArray(employment.id,[...scope.employmentIds]):sql`false`):undefined,
   scope.companyIds?.length?inArray(employment.companyId,[...scope.companyIds]):undefined,
   scope.gradeIds?.length?inArray(employment.gradeId,[...scope.gradeIds]):undefined,
@@ -6594,8 +6600,24 @@ export async function assertInformationLeavePeriodTx(tx:Tx,asOf:string,scope:{em
   // probation-length or Direct Superior correction does not change any leave answer; an event without a
   // field list (none is written) is treated as relevant.
   sql`exists(select 1 from domain_event ev where ev.tenant_id=app.current_tenant_id() and ev.subject_employment_id=${employment.id} and ((ev.event_type='employment.information.corrected' and ev.payload->>'effectiveOn'>${asOf} and (coalesce(jsonb_typeof(ev.payload->'fields'),'none')<>'array' or exists(select 1 from jsonb_array_elements_text(ev.payload->'fields') field where field in (${sql.join(INFORMATION_LEAVE_FIELDS.map(field=>sql`${field}`),sql`,`)})))) or (ev.event_type='employment.movement.reversed' and ev.payload->>'closedPayrollCorrectedOn'>${asOf})))`,
- )).limit(1);
- if(protectedPeriod)throw new Error('Historical leave processing before an information-only correction requires review. Use a current processing date or exclude the corrected employee.');
+ );
+}
+
+/** Information-only corrections apply to future processing. Earlier leave runs require an
+ * independent historical review rather than interpreting today's corrected service/grade/company.
+ * This guard runs after the ordinary dependency locks and before any ledger writes. */
+export async function assertInformationLeavePeriodTx(tx:Tx,asOf:string,scope:InformationLeaveScope={}){
+ const [protectedPeriod]=await tx.select({id:employment.id}).from(employment).where(informationLeavePeriodWhere(asOf,scope)).limit(1);
+ if(protectedPeriod)throw new LeaveInformationCorrectionReviewError();
+}
+
+/** Read-only: WHICH of the given employments the guard above would refuse at `asOf`, in one statement. For a
+ * preview that names them and leaves them out instead of failing the whole selection. It never relaxes the
+ * guard: the run still calls `assertInformationLeavePeriodTx` over its own scope. */
+export async function informationLeaveReviewEmploymentIdsTx(tx:Tx,asOf:string,employmentIds:readonly string[]):Promise<string[]>{
+ if(!employmentIds.length)return [];
+ const rows=await tx.select({id:employment.id}).from(employment).where(informationLeavePeriodWhere(asOf,{employmentIds})).orderBy(employment.id);
+ return rows.map(row=>row.id);
 }
 
 /** A cohort writer owns its complete ordered subject set before any calculation. These are
@@ -9607,7 +9629,65 @@ export type LeaveYearGrantRow = {
    * one logged after it read the same. The flag rides the preview line only.
    */
   earnedMethodNotAnnualLeave: boolean;
+  /**
+   * 9e2b2778 — WHICH `no_entitlement` IT WAS, read off the same branch that decided it. Present only on a
+   * `no_entitlement` line:
+   *   'no_band'           the composition itself resolved 0 days: no entitlement band (or floor) covers this
+   *                       employee's years of service on this leave type.
+   *   'prorated_to_zero'  the full-year figure was above 0, but this employee's first-year share of it
+   *                       (`hireYearGrantDays`: joined during the year, or capped at their last day) came to 0.
+   * ⚠️ Same contract as `earnedMethodNotAnnualLeave`: NOT a new outcome and NOT stored. The run item and the
+   * downloadable log keep `no_entitlement` verbatim; this only lets the screen say what is missing.
+   */
+  noEntitlementDetail?: 'no_band' | 'prorated_to_zero';
+  /**
+   * a4c7243d stage 3 — THE WORKING BEHIND THIS LINE, as this pass resolved it. Present only on a DRY RUN
+   * (Generate Entitlement's preview) and only on lines that reached the composition (granted, unconfigured,
+   * no_entitlement, earned_method). Display only, NOT stored: the run item, the downloadable log, the event and
+   * the background job's staged rows never carry it (a real run never builds it).
+   */
+  figures?: LeaveYearGrantFigures;
 };
+
+/**
+ * a4c7243d stage 3 — one line's figures, each the value the engine itself used a few lines above where it is
+ * built (`leaveYearGrantFigures`). Nothing here is re-derived for the screen. null ⇒ the engine did not reach
+ * that step for this line (for example an earned line, whose balance is worked out by the earned accrual).
+ */
+export type LeaveYearGrantFigures = {
+  /** The winning entitlement table's name, or null when no table answered for this employee. */
+  entitlementTable: string | null;
+  /** Completed years of service at the date this pair's leave year starts (the tier is chosen with it). */
+  serviceYears: number;
+  /** The tier (service band) that matched, or null (no band covers these years). */
+  tier: { fromYears: number; toYears: number | null } | null;
+  /** The full-year entitlement the tier gives (before any first-year proration). */
+  annualEntitlement: number;
+  /** Days in service inside this leave year, from the pair's grant start to the year end or last day. */
+  eligibleServiceDays: number;
+  /** Earned to date (the earned accrual's own figure); set by core/leave-generation.ts, never here. */
+  earnedToDate?: number | null;
+  /** The carry forward allowance in days (0 = carry off), and its percentage where the type carries one. */
+  carryForwardDays: number | null;
+  carryForwardPercent: number | null;
+  /** What actually carries in, after the allowance and the maximum balance. */
+  actualCarryForward: number | null;
+  maximumBalance: number | null;
+  /** The balance held before this opening. */
+  existingBalance: number | null;
+  /** This year's entitlement after first-year proration and rounding, before the maximum balance. */
+  calculatedEntitlement: number | null;
+  /** The balance after this opening: existing − forfeit + the grant posted. */
+  finalBalance: number | null;
+  warnings: LeaveYearGrantWarning[];
+};
+
+export type LeaveYearGrantWarning =
+  | 'below_statutory_floor'
+  | 'carry_forfeited'
+  | 'max_balance_capped_carry'
+  | 'max_balance_capped_grant'
+  | 'prorated_first_year';
 
 export type OpenLeaveYearResult = {
   granted: number;
@@ -10042,9 +10122,10 @@ export async function openLeaveYear(
         // ONE shared composition (composeEntitlement) so this can never drift from the recalc kernel.
         // fa3f4ccb: the statutory floor is passed for the below-minimum SIGNAL only — it no longer clamps.
         const templates = await templatesAt(effectiveOn, [...(empIdsByDate.get(effectiveOn) ?? [])]);
+        const templateBand = templates.bandFor(e.employmentId, t.id, years);
         const { days: fullYearDays, belowStatutoryFloor, policy: pol } = composeEntitlement({
           floorDays: pack.leave.entitlement(t.code, years),
-          templateBand: templates.bandFor(e.employmentId, t.id, years),
+          templateBand,
           rules: t,
         });
         // r193 FAULT 2 — an employment hired DURING this leave year gets the SAME first-year shape the
@@ -10061,15 +10142,37 @@ export async function openLeaveYear(
                 serviceEnd: e.terminatedOn,
               })
             : fullYearDays;
+        // a4c7243d stage 3 — the preview's per-line figures, built from the values above (dry run only: a real
+        // run never builds them, so nothing stored or staged changes). `balance` is added once it is known.
+        const figuresBase = dryRun
+          ? {
+              entitlementTable: templates.winnerFor(e.employmentId, t.id)?.templateName ?? null,
+              serviceYears: years,
+              band: templateBand,
+              annualEntitlement: fullYearDays,
+              grantStart: effectiveOn,
+              yearEnd,
+              terminatedOn: e.terminatedOn ?? null,
+              pol,
+              belowStatutoryFloor,
+              prorated: days !== fullYearDays,
+            }
+          : null;
         // 2D (ADR-0040): earned types accrue through the year via accrueEarnedLeave, not this lump grant.
         if (isEarnedMethod(pol?.method)) {
           // r299 (3de1453a): the SAME skip for every type; the flag only tells the screen whether a run of
           // Earned Accrual will add the days (Annual Leave) or nothing will (any other type — stranded).
           rows.push(logRow(e.employmentId, t.id, 'earned_method', !isEarnedAccrualType(t)));
+          if (figuresBase) rows[rows.length - 1].figures = leaveYearGrantFigures({ ...figuresBase, prorated: false });
           continue;
         }
         if (days <= 0) {
-          rows.push(logRow(e.employmentId, t.id, 'no_entitlement'));
+          // 9e2b2778 — the same skip; the detail only says which of the two figures above was the zero.
+          rows.push({
+            ...logRow(e.employmentId, t.id, 'no_entitlement'),
+            noEntitlementDetail: fullYearDays <= 0 ? 'no_band' : 'prorated_to_zero',
+            ...(figuresBase ? { figures: leaveYearGrantFigures(figuresBase) } : {}),
+          });
           continue;
         }
         const before = balanceBy.get(key) ?? 0;
@@ -10172,6 +10275,14 @@ export async function openLeaveYear(
           forfeit,
           belowStatutoryFloor,
           earnedMethodNotAnnualLeave: false,
+          ...(figuresBase
+            ? {
+                figures: leaveYearGrantFigures({
+                  ...figuresBase,
+                  balance: { before, rawCarry, carry, forfeit, calculated: grantRounded, grant: grantDays },
+                }),
+              }
+            : {}),
         });
       }
     }
@@ -10208,6 +10319,51 @@ function logRow(
   earnedMethodNotAnnualLeave = false,
 ): LeaveYearGrantRow {
   return { employmentId, leaveTypeId, outcome, days: 0, carry: 0, forfeit: 0, belowStatutoryFloor: false, earnedMethodNotAnnualLeave };
+}
+
+/**
+ * a4c7243d stage 3 — packs the values `openLeaveYear` has just used for one pair into its display figures.
+ * Arithmetic only where the engine's own result is a sum it never named (the final balance it leaves, the
+ * service days inside the window it granted for); every input is the engine's. Display only.
+ */
+function leaveYearGrantFigures(p: {
+  entitlementTable: string | null;
+  serviceYears: number;
+  band: ServiceBand | null;
+  annualEntitlement: number;
+  grantStart: string;
+  yearEnd: string;
+  terminatedOn: string | null;
+  pol: ResolvedPolicy | null;
+  belowStatutoryFloor: boolean;
+  prorated: boolean;
+  balance?: { before: number; rawCarry: number; carry: number; forfeit: number; calculated: number; grant: number };
+}): LeaveYearGrantFigures {
+  const windowEnd = p.terminatedOn != null && p.terminatedOn < p.yearEnd ? p.terminatedOn : p.yearEnd;
+  const carryOn = carryEnabled(p.pol);
+  const b = p.balance;
+  const warnings: LeaveYearGrantWarning[] = [];
+  if (p.belowStatutoryFloor) warnings.push('below_statutory_floor');
+  if (p.prorated) warnings.push('prorated_first_year');
+  if (b && b.forfeit > 0) warnings.push('carry_forfeited');
+  if (b && b.carry < b.rawCarry) warnings.push('max_balance_capped_carry');
+  if (b && b.grant < b.calculated) warnings.push('max_balance_capped_grant');
+  return {
+    entitlementTable: p.entitlementTable,
+    serviceYears: p.serviceYears,
+    tier: p.band ? { fromYears: p.band.fromYears, toYears: p.band.toYears ?? null } : null,
+    annualEntitlement: p.annualEntitlement,
+    eligibleServiceDays: Math.max(0, daysInclusive(p.grantStart, windowEnd)),
+    earnedToDate: null,
+    carryForwardDays: p.pol ? (carryOn ? (p.pol.carryMax ?? 0) : 0) : null,
+    carryForwardPercent: carryOn ? (p.pol?.carryPercent ?? null) : null,
+    actualCarryForward: b ? b.carry : null,
+    maximumBalance: p.pol?.maxBalanceDays ?? null,
+    existingBalance: b ? b.before : null,
+    calculatedEntitlement: b ? b.calculated : null,
+    finalBalance: b ? Math.round((b.before - b.forfeit + b.grant) * 100) / 100 : null,
+    warnings,
+  };
 }
 
 // ── Earned accrual (ADR-0040 / 2D-1) ──────────────────────────────────────────────────────────────
@@ -10582,10 +10738,10 @@ export function earnedToDateFor(p: {
   }
 
   if (method === 'earned_daily') {
-    const accrualStart = earnedAccrualStart({ method, cycleStart, hiredOn, leaveCycle });
-    const leaveYearDays = leaveYearLength(cycleStart);
-    const elapsed = Math.max(0, daysInclusive(accrualStart, asOf));
-    return round2(Math.min((annualDays / leaveYearDays) * elapsed, annualDays));
+    // a4c7243d stage 3 — the working is read from `earnedDailyWorking`, which the explanation prints, so the
+    // sentence "20.00 ÷ 365 × 91 days" and this figure are the same three numbers.
+    const w = earnedDailyWorking({ cycleStart, hiredOn, leaveCycle, asOf });
+    return round2(Math.min((annualDays / w.yearDays) * w.serviceDays, annualDays));
   }
 
   // 2e1666ba Part 2 — earned_yearly: the year's entitlement for every full year of service completed inside
@@ -10597,17 +10753,87 @@ export function earnedToDateFor(p: {
     return round2(Math.min(annualDays * completed, annualDays));
   }
 
+  // a4c7243d stage 3 — the period count is read from `earnedPeriodWorking`, which the explanation prints.
+  const { totalPeriods, periods: elapsed } = earnedPeriodWorking({ method, accrualDay: p.accrualDay, cycleStart, hiredOn, leaveCycle, asOf });
+  return round2((annualDays / totalPeriods) * elapsed);
+}
+
+/**
+ * a4c7243d stage 3 — THE DAILY METHOD'S WORKING, the three numbers `earnedToDateFor`'s earned_daily branch
+ * multiplies: the leave year's actual length, and the days of service counted from `from` to `asOf`
+ * (inclusive). Lifted out of that branch, which now calls this, so the explanation on screen ("20.00 ÷ 365 ×
+ * 91 days = 4.99") can never print a different working from the figure the engine credits.
+ */
+export function earnedDailyWorking(p: {
+  cycleStart: string;
+  hiredOn: string;
+  leaveCycle: string | null | undefined;
+  asOf: string;
+}): { from: string; yearDays: number; serviceDays: number } {
+  const from = earnedAccrualStart({ method: 'earned_daily', cycleStart: p.cycleStart, hiredOn: p.hiredOn, leaveCycle: p.leaveCycle });
+  return { from, yearDays: leaveYearLength(p.cycleStart), serviceDays: Math.max(0, daysInclusive(from, p.asOf)) };
+}
+
+/**
+ * a4c7243d stage 3 — THE MONTHLY / QUARTERLY METHOD'S WORKING: how many periods the year divides into and how
+ * many have been earned by `asOf` (the current one only once its credit day has arrived). Lifted out of
+ * `earnedToDateFor`, which now calls this, for the same reason as `earnedDailyWorking`.
+ */
+export function earnedPeriodWorking(p: {
+  method: string | null | undefined;
+  accrualDay?: number | null;
+  cycleStart: string;
+  hiredOn: string;
+  leaveCycle: string | null | undefined;
+  asOf: string;
+}): { from: string; totalPeriods: number; periods: number; creditDay: number } {
+  const method = p.method ?? 'earned_monthly';
   const totalPeriods = method === 'earned_quarterly' ? 4 : 12;
-  const accrualStart = earnedAccrualStart({ method, cycleStart, hiredOn, leaveCycle });
-  let periods = accrualPeriods(accrualStart, asOf, method);
+  const from = earnedAccrualStart({ method, cycleStart: p.cycleStart, hiredOn: p.hiredOn, leaveCycle: p.leaveCycle });
+  let periods = accrualPeriods(from, p.asOf, method);
   // The accrual-day gate, monthly only. The CURRENT period counts only once its credit day has arrived;
   // before that, this month's slice has not been earned. Applied to the RAW period count and clamped
   // afterwards, so a configured day still withholds December's slice at the very end of a full cycle.
-  if (method === 'earned_monthly' && Number(asOf.slice(8, 10)) < effectiveAccrualDay(asOf, p.accrualDay)) {
+  const creditDay = effectiveAccrualDay(p.asOf, p.accrualDay);
+  if (method === 'earned_monthly' && Number(p.asOf.slice(8, 10)) < creditDay) {
     periods -= 1;
   }
-  const elapsed = Math.max(0, Math.min(totalPeriods, periods));
-  return round2((annualDays / totalPeriods) * elapsed);
+  return { from, totalPeriods, periods: Math.max(0, Math.min(totalPeriods, periods)), creditDay };
+}
+
+/** The inputs `earnedToDateFor` takes, named once for the explanation helpers below. */
+export type EarnedToDateInput = Parameters<typeof earnedToDateFor>[0];
+
+/**
+ * a4c7243d stage 3 — EARNED BY THE RULE ON `asOf`, AND THE NEXT DATE THAT FIGURE GROWS.
+ *
+ * `raw` is the kernel's figure before rounding (what the working prints); `figure` is exactly the accrual engine's own per-period number before its Maximum Balance room cap: the
+ * kernel (`earnedToDateFor`) through the leave type's Earned to Date rounding (`applyRounding`), in the order
+ * `accrueEarnedLeave` applies them. `nextChangeOn` is found by ASKING THE SAME KERNEL day by day up to the
+ * cycle's last day (at most 366 pure calls, no read), never by restating any method's calendar, so a credit day,
+ * a quarter, an anniversary or the year-end are all answered by the one rule. null ⇒ the figure does not grow
+ * again this leave year.
+ */
+export function earnedByRuleAt(
+  p: EarnedToDateInput,
+  rounding: { method: string | null | undefined; threshold?: string | number | null; bands?: unknown },
+): { raw: number; figure: number; nextChangeOn: string | null } {
+  // The input re-dated, then the kernel: `earnedToDateFor` keeps exactly its two engine call sites
+  // (test/leave-earning-method-simplified.test.ts counts them).
+  const at = (asOf: string) => {
+    const dated: EarnedToDateInput = { ...p, asOf };
+    return applyRounding(earnedToDateFor(dated), rounding.method, rounding.threshold, rounding.bands);
+  };
+  const raw = earnedToDateFor(p);
+  const figure = at(p.asOf);
+  const end = leaveCycleEnd(p.cycleStart);
+  const [y, m, d] = p.asOf.split('-').map(Number);
+  for (let i = 1; i <= 366; i += 1) {
+    const day = new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10);
+    if (day > end) break;
+    if (at(day) > figure) return { raw, figure, nextChangeOn: day };
+  }
+  return { raw, figure, nextChangeOn: null };
 }
 
 /** Leave Year Type override (feedback e1a51aea, extended by f3a64d90 → adcdf215): the LIVE per-type override
@@ -11058,7 +11284,14 @@ export type EarnedAccrualResult = {
 };
 
 /** r301 (e5018593) — one pair `accrueEarnedLeave` counted. See `EarnedAccrualResult.pairs`. */
-export type EarnedAccrualPair = { employmentId: string; leaveTypeId: string; days: number };
+export type EarnedAccrualPair = {
+  employmentId: string;
+  leaveTypeId: string;
+  days: number;
+  /** a4c7243d stage 3 — the earned-to-date figure this sweep compared the ledger with (after rounding and the
+   *  maximum balance room). DRY RUN ONLY, display only: a real run never sets it, so nothing staged changes. */
+  earnedToDate?: number;
+};
 
 /**
  * feedback cf9dcb98 — "*Annual Leave" and "Annual Leave" are the same name to the person reading the
@@ -11731,6 +11964,7 @@ export async function accrueEarnedLeave(
         // 0.00 means either "nothing has been earned yet at this date" or "everything earned is already on
         // the ledger", and the two want opposite actions from HR. Σ earnedToDate is what tells them apart.
         earnedToDateTotal = Math.round((earnedToDateTotal + earnedToDate) * 100) / 100;
+        if (dryRun) pair.earnedToDate = earnedToDate;
         const rows = accrualRowsBy.get(`${e.employmentId}|${typeId}`) ?? [];
         // c8052ae3 — the SAME closed interval the profile recalc uses. This sum had a start and no end,
         // so a grant already written for the NEXT leave year counted as this cycle's accrual and the

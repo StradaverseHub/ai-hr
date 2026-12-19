@@ -2,10 +2,13 @@
  * missing figure, a negative Available Balance in red with its minus sign, the pooled borrower's days shown once,
  * View details per row, the empty and ineligible states, and the Leave Year selector (keeps the employee and tab,
  * hides the previous year's figures until the new year arrives). Figures here are display fixtures; the DB test
- * (leave-management-overview-faec69d3.test.ts) proves they are Employee Balances' figures. All names invented. */
+ * (leave-management-overview-faec69d3.test.ts) proves they are Employee Balances' figures. All names invented.
+ * 6da9ffc4 updated the column set (seven figures; Expired B/F and Overutilized became labels under the name, see
+ * leave-entitlement-drawer-6da9ffc4.dom.test.tsx) and grouped shared balances under one heading. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { createTranslator } from 'next-intl';
+import type { ReactNode } from 'react';
+import { act, cleanup, fireEvent, render as rtlRender, screen, within } from '@testing-library/react';
+import { NextIntlClientProvider, createTranslator } from 'next-intl';
 import messages from '../messages/en.json';
 import { WORKSPACE_VIEW_PENDING_EVENT } from '../lib/employee-panel-events';
 
@@ -43,9 +46,11 @@ const row = (over: Partial<LeaveEntitlementOverviewRow>): LeaveEntitlementOvervi
   ...over,
 } as LeaveEntitlementOverviewRow);
 const overview = (over: Partial<LeaveEntitlementOverview> = {}): LeaveEntitlementOverview => ({
-  employmentId: EMP, currentYear: 2026, selectedYear: 2026, years: [2026, 2025], asOf: '2026-06-15', rows: [row({})], ineligibleWithDays: 0, ...over,
+  employmentId: EMP, currentYear: 2026, selectedYear: 2026, years: [2026, 2025], asOf: '2026-06-15', rows: [row({})], ineligibleWithDays: 0, ineligibleNames: [], ...over,
 });
 const hidden = { emp: EMP, tab: 'entitlement', pickerQ: 'fictional' };
+const intl = ({ children }: { children: ReactNode }) => <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">{children}</NextIntlClientProvider>;
+const render = (ui: ReactNode) => rtlRender(<>{ui}</>, { wrapper: intl });
 const show = async (o: LeaveEntitlementOverview) => render(await EntitlementOverview({ overview: o, action: '/admin/leave-config/leave-management', hidden }));
 const cell = (tr: HTMLElement, col: string) => tr.querySelector(`[data-col="${col}"]`) as HTMLElement;
 
@@ -57,22 +62,23 @@ describe('faec69d3 Leave Entitlement Overview', () => {
     await show(overview());
     const heads = within(screen.getByTestId('leave-entitlement-overview-table')).getAllByRole('columnheader').map((th) => th.textContent);
     expect(heads).toEqual([
-      lm.colLeaveType, lm.colTotalEntitlement, messages.leaveFigure.earnedToDate, messages.leave.inquiry.colBroughtForward, lm.colExpiredBf,
-      messages.me.leaveBalanceTable.colAdjustment, lm.colLeaveTaken, lm.colPendingDuration, messages.leaveFigure.availableBalance,
-      messages.me.leaveBalanceTable.colOverutilized, lm.colDetails,
+      lm.colLeaveType, lm.colAnnualEntitlement, messages.leaveFigure.earnedToDate, messages.leave.inquiry.colBroughtForward,
+      messages.me.leaveBalanceTable.colAdjustment, lm.colLeaveTaken, lm.colPendingDuration, messages.leaveFigure.availableBalance, lm.colDetails,
     ]);
-    expect(heads).toEqual(['Leave Type', 'Total Entitlement', 'Earned to Date', 'Brought Forward', 'Expired Brought Forward', 'Adjustment',
-      'Leave Taken', 'Pending Duration', 'Available Balance', 'Overutilized', 'Details']);
+    expect(heads).toEqual(['Leave Type', 'Annual Entitlement', 'Earned to Date', 'Brought Forward', 'Adjustment',
+      'Leave Taken', 'Pending Duration', 'Available Balance', 'Details']);
     const [tr] = screen.getAllByTestId('leave-entitlement-overview-row');
-    expect(['fullEntitlement', 'ytdEntitled', 'broughtForward', 'forfeitedBf', 'adjustment', 'taken', 'pending', 'available', 'overutilized'].map((c) => cell(tr, c).textContent))
-      .toEqual(['14.00', '7.00', '2.00', '0.50', '0.00', '3.00', '1.00', '5.00', '0.00']);
+    expect(['fullEntitlement', 'ytdEntitled', 'broughtForward', 'adjustment', 'taken', 'pending', 'available'].map((c) => cell(tr, c).textContent))
+      .toEqual(['14.00', '7.00', '2.00', '0.00', '3.00', '1.00', '5.00']);
+    // 6da9ffc4: Expired Brought Forward is not zero here, so it shows as a label under the name.
+    expect(within(tr).getByTestId('leave-entitlement-labels').textContent).toBe('Expired B/F 0.50');
     expect(screen.getByText('Figures as of 2026-06-15')).toBeTruthy();
     // e69ea031: View details opens the Details section on this tab, keeping employee, tab and panel search.
     const view = within(tr).getByTestId('view-details');
     expect(view.textContent).toBe('View details');
     const href = new URL(view.getAttribute('href')!, 'http://x');
     expect(Object.fromEntries(href.searchParams)).toEqual({ emp: EMP, tab: 'entitlement', pickerQ: 'fictional', type: AL });
-    expect(href.hash).toBe('#leave-entitlement-details');
+    expect(href.hash).toBe('');
   });
 
   it('prints a missing figure as an em dash with a hint, never as 0.00, and a real zero as 0.00', async () => {
@@ -93,7 +99,7 @@ describe('faec69d3 Leave Entitlement Overview', () => {
     expect(cell(neg, 'available').className).toContain('text-destructive');
     expect(cell(neg, 'available').className).toContain('font-semibold');
     expect(cell(pos, 'available').className).not.toContain('text-destructive');
-    expect(neg.querySelector('td')!.className).toContain('sticky');
+    expect(neg.querySelector('th')!.className).toContain('sticky');
   });
 
   it('counts a pooled borrower\'s days once: the borrower names the pool, its Taken stays 0.00', async () => {
@@ -104,16 +110,21 @@ describe('faec69d3 Leave Entitlement Overview', () => {
     const [annual, emergency] = screen.getAllByTestId('leave-entitlement-overview-row');
     expect(cell(emergency, 'taken').textContent).toBe('0.00');
     expect(within(emergency).getByTestId('leave-entitlement-overview-caption').textContent).toContain("Used from Fictional Annual's balance: 1.00");
-    expect(within(emergency).getByTestId('leave-entitlement-overview-caption').textContent).toContain('Shares one balance with Fictional Annual');
     expect(within(annual).getByTestId('leave-entitlement-overview-caption').textContent).toContain('Used as Fictional Emergency: 1.00');
+    // 6da9ffc4: one heading names the pool and every type that uses it; the borrower's Available says whose it uses.
+    expect(screen.getByTestId('leave-entitlement-pool-heading').textContent)
+      .toBe('Shared balance: Fictional Annual, used by Fictional Annual, Fictional Emergency. One balance, counted once.');
+    expect(cell(emergency, 'available').textContent).toBe('Uses Fictional Annual balance');
+    expect(cell(annual, 'available').textContent).toBe('4.00');
   });
 
   it('says no leave types apply for the year instead of a table of zeros, and names the ineligible types with days', async () => {
-    await show(overview({ rows: [], ineligibleWithDays: 2 }));
+    await show(overview({ rows: [], ineligibleWithDays: 2, ineligibleNames: ['Fictional Study', 'Fictional Exam'] }));
     expect(screen.queryByTestId('leave-entitlement-overview-table')).toBeNull();
     expect(screen.getByTestId('leave-entitlement-overview-empty').textContent).toBe('No leave types apply to this employee for 2026');
     const notice = screen.getByTestId('leave-entitlement-overview-ineligible');
     expect(notice.textContent).toContain('2 leave types this employee is not eligible for still have days recorded.');
+    expect(within(notice).getByTestId('leave-entitlement-overview-ineligible-names').textContent).toBe('Not eligible: Fictional Study, Fictional Exam. ');
     expect(within(notice).getByRole('link').getAttribute('href')).toBe(`/leave/employee-balances?emp=${EMP}`);
     cleanup();
     await show(overview());
@@ -157,11 +168,12 @@ describe('faec69d3 Leave Entitlement Overview', () => {
     const y2026 = overview({ rows: [row({ available: 5 })] });
     const y2025 = overview({ selectedYear: 2025, asOf: '2025-12-31', rows: [row({ available: 9, asOf: '2025-12-31' })] });
     const { rerender } = render(await tree(y2026));
+    const rerenderIntl = async (o: LeaveEntitlementOverview) => rerender(<>{await tree(o)}</>);
     expect(cell(screen.getAllByTestId('leave-entitlement-overview-row')[0], 'available').textContent).toBe('5.00');
     act(() => { fireEvent.change(screen.getByLabelText('Leave year'), { target: { value: '2025' } }); });
     expect(screen.getByTestId('leave-management-switching')).toBeTruthy();
     expect(screen.queryByTestId('leave-entitlement-overview-row')).toBeNull();
-    rerender(await tree(y2025));
+    await rerenderIntl(y2025);
     expect(screen.queryByTestId('leave-management-switching')).toBeNull();
     expect(cell(screen.getAllByTestId('leave-entitlement-overview-row')[0], 'available').textContent).toBe('9.00');
   });

@@ -5,6 +5,7 @@ import type {NotificationSeverity} from '../db/schema';
 import type {NotificationEmailCategory} from '../lib/notification-email-model';
 import {READINESS_CORRECTIONS} from '../lib/readiness-correction-actions';
 import {bulkJobNoticeKeys} from '../lib/bulk-job';
+import {SUBMISSION_NOTICE_EVENTS,submissionNoticeText} from '../lib/payroll-txn-submission-model';
 export type Rendered={severity:NotificationSeverity;title:string;body:string;linkPath:string};
 export type EventRef={id?:string;aggregateId:string;subjectEmploymentId:string|null};
 export type NotificationPayload=Record<string,unknown>|null;
@@ -66,6 +67,7 @@ export type NotificationRecipientReaders<Reader>={
  payrollClosed:NotificationRecipientReader<Reader>;
  bulkJobInitiator:NotificationRecipientReader<Reader>;
  supportDesk:NotificationRecipientReader<Reader>;
+ payrollSubmissionNotice:NotificationRecipientReader<Reader>;
  approvalChase:(source:ApprovalChaseSource)=>NotificationRecipientReader<Reader>;
 };
 /**
@@ -914,6 +916,24 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
         : { severity: 'info', title: 'Background job finished', body: 'Open the page where you started it to see the outcome.', linkPath: '/' };
     },
   },
+  // 6e7d2d2f plan point 7 (core/payroll-txn-submission.ts, core/payroll-txn-submission-transfer.ts): a company's
+  // reviewers hear of a Submitted or Resubmitted submission; the submitter hears it was Returned, Rejected, Transferred
+  // or Partly transferred. Recipients come from app.payroll_txn_submission_notice_recipients (migration 10180): reviewer
+  // rows of the submission's company, or the submitter's own login, each at its current employment. A transfer notifies
+  // only when it changed the status (payload notify), so a retry that moves nothing new is silent. Stored as a message
+  // KEY title and a "reference · pay month" body; no amount, count, employee or reason. In-app only (no email category).
+  ...Object.fromEntries((Object.keys(SUBMISSION_NOTICE_EVENTS) as (keyof typeof SUBMISSION_NOTICE_EVENTS)[]).map(eventType=>[eventType,{
+    recipientAudience:'reader' as const,
+    kind: eventType,
+    category: null,
+    recipientPort:'payrollSubmissionNotice' as const,recipients:readers.payrollSubmissionNotice,
+    ...(eventType.endsWith('transferred')?{recipientGuard:{field:'notify' as const,equals:true as const}}:{}),
+    render: (p:NotificationPayload,ev:EventRef):Rendered => {
+      const text=submissionNoticeText(eventType,p);
+      return { severity: eventType.endsWith('submitted')?'action':'info', title: text?.title ?? 'Transaction submission updated',
+        body: text?.body ?? '', linkPath: `/payroll/transaction-submission/${ev.aggregateId}` };
+    },
+  }])),
 };
  for(const entry of Object.values(registry))for(const spec of Array.isArray(entry)?entry:[entry])assertNotificationRecipeAudience(spec,readers);
  // One installed guard description powers both the pure caller and native

@@ -47,8 +47,8 @@ it('binds both complete qualified source contracts while refusing operational ov
  // sync-failed), the branch-inputs-changed approver notice (36a2e10b + a40dcebd) and the IR / ER eligibility-changed
  // approver notice (5932fc04), and the cancelled-review approver notice (6ea6a6fc), the eight Support Tickets notices
  // (773bab8f: three to the desk, five to the writer), and the Leave Approve on Behalf information notice to the approver
- // it was decided for (60c7dca0).
- expect(projection.recipeCount).toBe(92);expect(assessment.recipeCount).toBe(92);expect(projection.sha256).not.toBe(assessment.sha256);
+ // it was decided for (60c7dca0), and the six Payroll Transaction Submission notices (6e7d2d2f).
+ expect(projection.recipeCount).toBe(98);expect(assessment.recipeCount).toBe(98);expect(projection.sha256).not.toBe(assessment.sha256);
  expect(projection.byteLength).toBe(projection.bytes.length);expect(assessment.byteLength).toBe(assessment.bytes.length);expect(assessment.byteLength).toBeLessThan(notificationRecipeSealFormat.maximumBytes);
  expect(()=>notificationRecipeSealBytes([],2)).toThrow();
  expect(()=>notificationRecipeSealBytes([{...row,eventType:'x'.repeat(notificationRecipeSealFormat.maximumBytes)}],2)).toThrow('byte bound');

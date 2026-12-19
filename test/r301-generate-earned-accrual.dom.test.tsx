@@ -64,6 +64,14 @@ const base: LeaveGenerationResult = {
   ],
   decidedBy: [],
   accrual: accrualRan,
+  // 9e2b2778 (revision 2) — the service's per-employee result for the same lines: Aina granted (Medical Leave plus
+  // earned days topped up), Chen granted Medical Leave, Dev not granted (his earned line was not reached).
+  employees: [
+    { employmentId: 'e1', name: 'Aina', employeeCode: null, status: 'granted', days: 22.5, notIncluded: null },
+    { employmentId: 'e2', name: 'Chen', employeeCode: null, status: 'granted', days: 14, notIncluded: null },
+    { employmentId: 'e3', name: 'Dev', employeeCode: null, status: 'not_granted', days: 0, notIncluded: null },
+  ],
+  employeesNotIncluded: 0,
 };
 
 let current: LeaveGenerationResult = base;
@@ -121,16 +129,26 @@ describe('r301 · Validation & Preview shows both parts of the run', () => {
     expect(texts.filter((s) => /generate[A-Z][A-Za-z_]+/.test(s))).toEqual([]);
   });
 
-  it('a REACHED earned line leaves the issues table; an unreached one stays, with its own label', async () => {
+  it('a REACHED earned line is not explained; an unreached one is, with its own label', async () => {
     await openValidation();
-    const issues = await screen.findByRole('table', { name: L.generateIssuesAria });
-    const rows = cells(issues);
-    expect(rows).toEqual([['Dev', '*Annual Leave', L.generateOutcome_earned_method]]);
-    // The Failed tile is the SERVER's count, not a recount of the table. Validation & Preview is the THIRD
+    // 9e2b2778 (revision 2) — results by employee. Aina (topped up) and Chen (up to date) pass with no reason
+    // line; Dev's unreached earned line is explained under him, with the engine outcome's own label.
+    const list = await screen.findByRole('list', { name: L.generateResultsTitle });
+    const rows = [...list.querySelectorAll(':scope > li')].map((li) => ({
+      name: li.querySelector('span')?.textContent,
+      status: li.getAttribute('data-status'),
+      reasons: [...li.querySelectorAll('ul > li')].map((r) => r.textContent),
+    }));
+    expect(rows).toEqual([
+      { name: 'Dev', status: 'not_granted', reasons: [`*Annual Leave: ${L.generateOutcome_earned_method} ${L.generateResultFix}`] },
+      { name: 'Aina', status: 'granted', reasons: [] },
+      { name: 'Chen', status: 'granted', reasons: [] },
+    ]);
+    // The Not granted tile is the SERVER's count, not a recount of the list. Validation & Preview is the THIRD
     // section since 9e2b2778, and its tiles are found by their own hook because the choices summary above
     // them is also a <dl>.
     const tiles = document.querySelector('form > section:nth-of-type(3) [data-testid="generate-validation-tiles"]')!;
-    expect(tiles.textContent).toContain('Failed1');
+    expect(tiles.textContent).toContain('Not granted1');
   });
 
   it('a FUTURE year says the days come as the year goes by, and draws no earned table', async () => {

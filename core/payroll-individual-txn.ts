@@ -83,7 +83,7 @@ export { TXN_UNITS, isTxnUnit, type TxnUnit } from '../lib/payroll-transaction-u
  * it would be furniture with no behaviour behind it. The vocabulary and the uniqueness guard exist so
  * that work is a writer, not a schema change.
  */
-export const TXN_SOURCES = ['manual', 'attendance', 'leave', 'import', 'system'] as const;
+export const TXN_SOURCES = ['manual', 'attendance', 'leave', 'import', 'system', 'submission'] as const;
 export type TxnSource = (typeof TXN_SOURCES)[number];
 export const isTxnSource = (v: unknown): v is TxnSource => TXN_SOURCES.includes(v as TxnSource);
 /** A stored `source` as the application reads it. NULL means 'manual' — never "unknown". */

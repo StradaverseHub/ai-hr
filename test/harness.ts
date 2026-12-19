@@ -150,6 +150,9 @@ const ALL_TABLES = [
   'entitlement_eligibility_member',
   // f03e1456 (10190) — the leave reason list: a leaked name would trip the (tenant, lower(name)) unique index later.
   'leave_reason',
+  // 6e7d2d2f (10180) — Payroll Transaction Submission: grants, reviewers, submissions and their children, listed explicitly.
+  'payroll_txn_submission_action', 'payroll_txn_submission_attachment', 'payroll_txn_submission_line_version', 'payroll_txn_submission_line',
+  'payroll_txn_submission', 'payroll_txn_submitter_pay_item', 'payroll_txn_submitter_grant', 'payroll_txn_submission_reviewer',
   'tp1_relief', 'employee_tp3_draft',
   'employee_dependent',
   // 23ad620e — emergency-contact register: a leaked live 'primary' row would trip the partial unique

@@ -285,6 +285,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13560,version:'7',when:1795495010160,tag:'10160_support_ticket_email',breakpoints:true},
  // 18 Dec 2026 (board 0a9934e0 stage 1, 10170) — leave_type.min_days_per_application (nullable, CHECK; no backfill).
  {idx:13570,version:'7',when:1795495010170,tag:'10170_leave_type_min_days_per_application',breakpoints:true},
+ // 18 Dec 2026 (board 6e7d2d2f stage 1, 10180) — Payroll Transaction Submission for non-HR users (eight new tables with row security and grants, definers, guards, one bulk_job_kind row).
+ {idx:13580,version:'7',when:1795495010180,tag:'10180_payroll_txn_submission',breakpoints:true},
  // 18 Dec 2026 (board f03e1456, 10190) — the new leave_reason table and leave_request.leave_reason_id (tenant-keyed composite; no company key).
  {idx:13590,version:'7',when:1795495010190,tag:'10190_leave_reason',breakpoints:true},
  // 18 Dec 2026 (board 383bf151, 10200) — Attendance Breakdown export: a bulk job kind, a private parts table and two definers.

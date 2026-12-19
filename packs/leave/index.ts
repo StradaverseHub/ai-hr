@@ -472,11 +472,12 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // reasons an application picks from. Configuration, so it stays under Settings and not Leave > HR. Same
     // `leaveConfig` permission column and `requireAdmin` guard as every Leave Settings page. NO `ownedSubpaths`.
     { href: '/admin/leave-config/reasons', labelKey: 'leaveReasons', icon: ListChecks },
-    // 73772a36 — LEAVE MANAGEMENT, one more entry under Leave > Settings (a Settings card, not a rail row: the key
-    // is in LEAVE_SETTINGS_KEYS below, so the rail shows it under the Settings row's ownedSubpaths). The
-    // workspace: the shared employee panel, the selected employee's header and four tabs. Same people as
-    // Employee Leave Inquiry (lib/permissions.ts `leaveManagement`, guard scopedAdmin). LAST, after Special
-    // Setting, so the eight existing Settings entries keep their order.
+    // 73772a36 — LEAVE MANAGEMENT, its own entry under Leave > HR (revision 3; revision 2 made it a Settings card).
+    // A rail row: the key is NOT in LEAVE_SETTINGS_KEYS, so the rail keeps the row and lights it on its own href,
+    // and lib/navigation-workspaces.ts places the href in the HR section. Special Setting and Leave Data Import
+    // around it are Settings keys and leave the rail, so the row lands DIRECTLY AFTER Employee Leave Inquiry.
+    // The workspace: the shared employee panel, the selected employee's header and four tabs. Same people as
+    // Employee Leave Inquiry (lib/permissions.ts `leaveManagement`, guard scopedAdmin); same address.
     { href: '/admin/leave-config/leave-management', labelKey: 'leaveManagement', icon: UserSearch },
     // 67ecc50f — LEAVE DATA IMPORT, a Leave > Settings card, LAST so every existing card keeps its place. It was a
     // row of the HR group directly after Leave Adjustments (r362/db55d08a/r378 notes above). Its key is in
@@ -501,7 +502,8 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
 // 50d9b809 — `leaveSharedGroups` joins the Settings cards (its page used to be a pop-up on Entitlements).
 const LEAVE_SETTINGS_KEYS = new Set([
   'leaveEntitlements', 'leaveSharedGroups', 'leaveBalanceHealth', 'leaveGenerate', 'leaveEarnedAccrual',
-  'leaveApprovalWorkflow', 'leaveCompanyRules', 'leaveSpecialSetting', 'leaveReasons', 'leaveManagement',
+  'leaveApprovalWorkflow', 'leaveCompanyRules', 'leaveSpecialSetting', 'leaveReasons',
+  // 73772a36 (revision 3) — 'leaveManagement' left the Settings cards: it is a Leave > HR rail row.
   // 67ecc50f — Leave Data Import moves from the HR group to the last Settings card.
   'leaveDataImport',
 ]);

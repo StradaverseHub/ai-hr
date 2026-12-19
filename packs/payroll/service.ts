@@ -119,3 +119,8 @@ export type {PayrollHistoryUploadMaintenance,PayrollHistoryMaintenanceRecord,Pay
 export {readEffectiveTaxBasesTx,type TaxBasisCorrectionRef} from '../../core/payroll-tax-basis-read';
 
 export {readDraftTaxReadiness,requestDraftTaxReadiness} from '../../core/payroll-draft-tax-readiness';
+
+// 6e7d2d2f (migration 10180) — Payroll › Transaction Submission, stage 1: submitter grants, submissions, review and the
+// transfer into Individual Transaction (bulk-job kind payroll_txn_submission_transfer).
+export * from '../../core/payroll-txn-submission';
+export {payrollTxnSubmissionTransferJobHandler,transferErrorCode} from '../../core/payroll-txn-submission-transfer';

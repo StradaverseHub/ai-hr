@@ -153,6 +153,8 @@ export type LeaveManagementAdjustmentRecord = {
   reversedAt: string | null;
   /** True when a Leave Adjustments action wrote the row (so who and when are recorded). */
   fromAdjustment: boolean;
+  /** 6da9ffc4 — the Leave Adjustments action's id (its reference in Transaction History), or null. */
+  batchId: string | null;
 };
 export type LeaveManagementApplicationRecord = {
   requestId: string;
@@ -162,6 +164,8 @@ export type LeaveManagementApplicationRecord = {
   days: number;
   debited: number;
   status: string;
+  /** 6da9ffc4 — the imported leave's own reference, when the application came from an import; else null. */
+  externalReference: string | null;
 };
 export type LeaveManagementDetailRecords = {
   adjustments: LeaveManagementAdjustmentRecord[];
@@ -189,6 +193,9 @@ export type LeaveManagementDetailRecords = {
  *   and its reversal. Actor names are the person on the app user, else null ("Not recorded").
  * - Applications: the leave applications OF THIS ROW'S OWN TYPE whose debits landed in the window (a borrower's
  *   applications debit the pool's ledger), with the days debited in this leave year.
+ * - 6da9ffc4: the same two statements also return each adjustment's Leave Adjustments action id and each
+ *   application's imported reference (`external_reference`), one more column each, for the drawer's Transaction
+ *   History. Still bounded, still the same three statements.
  * - Effective date: entitlement tables are versioned (`valid_from`); the breakdown names the winning table but not
  *   its version, so the version in force at `asOf` is found by leave type and name. Two tables of that name in force
  *   at once ⇒ null: the screen says "Not recorded" rather than pick one.
@@ -218,11 +225,11 @@ async function detailRecords(
   const owned = sql`exists (select 1 from ${employment} e where e.id = ${selection.employmentId}::uuid and ${anyUuid(sql`e.company_id`, selection.companyIds)})`;
   const adjustments = await tx.execute<{
     effectiveOn: string; days: string; reason: string | null; enteredAt: string; madeBy: string | null; madeAt: string | null;
-    reversedBy: string | null; reversedAt: string | null; fromAdjustment: boolean;
+    reversedBy: string | null; reversedAt: string | null; fromAdjustment: boolean; batchId: string | null;
   }>(sql`
     select l.effective_on::text as "effectiveOn", l.days::text as days, l.reason, l.created_at::text as "enteredAt",
       maker.full_name as "madeBy", ab.created_at::text as "madeAt", reverser.full_name as "reversedBy", ab.reversed_at::text as "reversedAt",
-      (ab.id is not null) as "fromAdjustment"
+      (ab.id is not null) as "fromAdjustment", ab.id as "batchId"
     from ${leaveLedger} l
     left join ${leaveAdjustmentBatch} ab on ab.id = l.adjustment_batch_id
     left join ${appUser} mu on mu.id = ab.actor_user_id
@@ -234,15 +241,17 @@ async function detailRecords(
     order by l.effective_on, l.created_at, l.id
     limit ${limit}
   `);
-  const applications = await tx.execute<{ requestId: string; startDate: string; endDate: string; days: string; debited: string; status: string }>(sql`
+  const applications = await tx.execute<{
+    requestId: string; startDate: string; endDate: string; days: string; debited: string; status: string; externalReference: string | null;
+  }>(sql`
     select r.id as "requestId", r.start_date::text as "startDate", r.end_date::text as "endDate", r.days::text as days,
-      (-sum(l.days))::text as debited, r.status::text as status
+      (-sum(l.days))::text as debited, r.status::text as status, r.external_reference as "externalReference"
     from ${leaveLedger} l
     inner join ${leaveRequest} r on r.id = l.source_request_id
     where l.employment_id = ${selection.employmentId}::uuid and l.leave_type_id = ${p.storyTypeId}::uuid and l.entry_type = 'debit'
       and l.effective_on >= ${p.cycleStart}::date and l.effective_on <= ${p.asOf}::date
       and r.leave_type_id = ${p.leaveTypeId}::uuid and ${owned}
-    group by r.id, r.start_date, r.end_date, r.days, r.status
+    group by r.id, r.start_date, r.end_date, r.days, r.status, r.external_reference
     order by r.start_date, r.id
     limit ${limit}
   `);

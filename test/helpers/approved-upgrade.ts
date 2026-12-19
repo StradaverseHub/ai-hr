@@ -762,6 +762,11 @@ export const APPROVED_UPGRADE_TAIL=[
  // 18 Dec 2026 (board 0a9934e0 stage 1, 10170) — leave_type.min_days_per_application: one nullable column with a CHECK
  // (NULL, or a positive multiple of 0.5); NULL (no minimum) on every existing leave type.
  {idx:13570,when:1795495010170,tag:'10170_leave_type_min_days_per_application'},
+ // 18 Dec 2026 (board 6e7d2d2f stage 1, 10180) — Payroll Transaction Submission for non-HR users: eight new tables
+ // (row security and grants), the submitter and reviewer company-set definers, the submitter employee lookup, the
+ // reference counter, the notice recipients, three edit guards, the 9520 agent-acting refusal on the submission and
+ // its action log, and the payroll-txn-submission-transfer bulk_job_kind row. Additive only.
+ {idx:13580,when:1795495010180,tag:'10180_payroll_txn_submission'},
  // 18 Dec 2026 (board f03e1456, 10190) — Leave Settings > Leave Reasons: the new leave_reason table (tenant read, admin
  // write, no delete) and leave_request.leave_reason_id, nullable with a composite (id, tenant) key; NULL on every
  // existing application (COMBINED_RELEASE_NULL_COLUMNS). No backfill.
@@ -889,6 +894,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10150_support_ticket_answer_access':'c3a063b6a7ec87b98ee7469f4c17514a9224fe4dfd9c9de4b0714c7f44c54743',
  '10160_support_ticket_email':'f7f53051cf8ae7a506a2a8cfea6267147f2c24641fdf33f34bc6450229ffaafe',
  '10170_leave_type_min_days_per_application':'a1eed652cdf21034edba52eb301c233a08bfccc59ede4d96c201b3c4f2aa95a9',
+ '10180_payroll_txn_submission':'7b68e63d5406906868e3af50b5223ce4af7aa9042cf48dfb5bfecef27b9a051f',
  '10190_leave_reason':'013616b1fa538c5ae1a2c6a86c50ac0658e40542579a58e2a9887cf620ba864f',
  '10200_attendance_breakdown_export':'7a784565f374a2a99f04a03169f7aba1c3a5dd7e4896d82376103af11bd26fad',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',

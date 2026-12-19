@@ -661,6 +661,15 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
+      "id": "shell.leaveManagement",
+      "sourceOwner": "packs/leave/index.ts",
+      "sourceKey": "shell-slot:leaveManagement",
+      "declaredHref": "/admin/leave-config/leave-management",
+      "status": "uncovered",
+      "owner": "packs/leave/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
       "id": "shell.leaveRequestOnBehalf",
       "sourceOwner": "packs/leave/index.ts",
       "sourceKey": "shell-slot:leaveRequestOnBehalf",
@@ -1079,6 +1088,15 @@
       "sourceOwner": "lib/navigation/shell-inventory.ts",
       "sourceKey": "shell-slot:myReferrals",
       "declaredHref": "/me/referrals",
+      "status": "uncovered",
+      "owner": "lib/navigation/shell-inventory.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.payrollTransactionSubmission",
+      "sourceOwner": "lib/navigation/shell-inventory.ts",
+      "sourceKey": "shell-slot:payrollTransactionSubmission",
+      "declaredHref": "/payroll/transaction-submission",
       "status": "uncovered",
       "owner": "lib/navigation/shell-inventory.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."

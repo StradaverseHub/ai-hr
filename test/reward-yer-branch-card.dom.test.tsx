@@ -50,7 +50,8 @@ describe('a40dcebd Data Centre YER Branch',()=>{
  it.each(Object.keys(copies) as (keyof typeof copies)[])('renders every label in %s',async locale=>{
   await card(locale,{tab:'up',panel:'yer-upload'});
   expect(document.querySelectorAll('[data-yer-row]')).toHaveLength(4);
-  const t=createTranslator({locale,messages:copies[locale],namespace:'rewardBranchRatings'});
+  // The catalogues as one union exceed TypeScript's instantiation depth (TS2589); the rendered text is what is checked.
+  const t=createTranslator({locale,messages:copies[locale],namespace:'rewardBranchRatings'} as unknown as Parameters<typeof createTranslator>[0]) as unknown as (key:string,values?:Record<string,unknown>)=>string;
   expect(screen.getByRole('heading',{name:t('yer.title')})).toBeTruthy();
   expect(document.querySelector('[data-yer-upload]')).toBeTruthy();cleanup();
   await card(locale,{tab:'up',panel:'yer-copy',yedit:'e4'});

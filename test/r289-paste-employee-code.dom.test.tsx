@@ -52,24 +52,27 @@ const criteriaSections: CriteriaSection[] = [
 ];
 
 // ── Generate Entitlement ─────────────────────────────────────────────────────────────────────────────
-const genResult = (selected: number): LeaveGenerationResult => ({
+const genResult = (ids: string[]): LeaveGenerationResult => ({
   year: 2026,
-  employeesSelected: selected,
-  employeesReached: selected,
-  employeesPassed: selected,
+  employeesSelected: ids.length,
+  employeesReached: ids.length,
+  employeesPassed: ids.length,
   employeesFailed: 0,
-  granted: selected,
+  granted: ids.length,
   skipped: 0,
   forfeits: 0,
   lines: [],
   decidedBy: [],
   // r301 (e5018593) — no earned line in this fixture, so no earned Annual Leave half.
   accrual: null,
+  // 9e2b2778 (revision 2) — the service names every chosen employee; here, everyone asked about is granted.
+  employees: ids.map((id) => ({ employmentId: id, name: id, employeeCode: null, status: 'granted' as const, days: 1, notIncluded: null })),
+  employeesNotIncluded: 0,
 });
 let genPayloads: Parameters<Parameters<typeof GenerateForm>[0]['previewAction']>[0][] = [];
 const genPreview = vi.fn(async (p: (typeof genPayloads)[number]) => {
   genPayloads.push(p);
-  return genResult(p.employmentIds.length);
+  return genResult(p.employmentIds);
 });
 const mountGenerate = () =>
   render(

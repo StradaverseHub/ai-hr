@@ -507,6 +507,12 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
       const rows=await tx.execute<{id:string}>(sql`select r as id from app.bulk_job_notice_recipients(${ev.id}::uuid) r`);
       return [...new Set(rows.map(row=>row.id))];
     },
+  // 6e7d2d2f: one statement per event through the 10180 definer (reviewers of the company, or the submitter).
+  payrollSubmissionNotice:async(tx,ev)=>{
+      if(!ev.id)return [];
+      const rows=await tx.execute<{id:string}>(sql`select r as id from app.payroll_txn_submission_notice_recipients(${ev.id}::uuid) r`);
+      return [...new Set(rows.map(row=>row.id))];
+    },
   // Board 773bab8f / 132ddc4b — the Support Desk of the ticket's company: everyone who holds "Answer support tickets" for
   // it (app.support_ticket_desk_recipients, migration 10150: by default its HR administrators and System administrators;
   // each customer may give or take it per role), as one current employment each; never the writer themselves. Keyed by

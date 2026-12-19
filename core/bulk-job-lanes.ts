@@ -49,7 +49,9 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
   // 87757bca — Group structure publication (8630): user-started, employee steps of about 100 ms.
   'company_organisation_publication',
   // AI-native S7 — an agent skill run (9540): one bounded unit per finalize call, a few steps per run.
-  'ai_agent_run']),
+  'ai_agent_run',
+  // 6e7d2d2f — a confirmed Payroll Transaction Submission into Individual Transaction (10180): one row per step.
+  'payroll_txn_submission_transfer']),
 });
 
 export const WORKER_LANE_ENV='AIHR_WORKER_LANE';

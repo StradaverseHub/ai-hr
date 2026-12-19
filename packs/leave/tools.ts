@@ -46,7 +46,7 @@ import {
  CombinedLeaveApplicationTooLongError,CombinedLeaveLimitExceededError,DuplicateLeaveApplicationError,InsufficientLeaveBalanceError,
  InsufficientLeaveBalanceOnSubmitError,LEAVE_TEAM_MINIMUM_MAX,LeaveAdvanceNoticeRequiredError,LeaveApplyNotAllowedError,LeaveBackdatingNotAllowedError,
  LeaveBalanceFrozenError,LeaveCancellationDateInvalidError,LeaveCancellationNotAllowedError,LeaveCancellationTooCloseError,LeaveCancellationTooLateError,
- LeaveDocumentRequiredError,LeaveDurationNotAllowedError,LeaveEditNotAllowedError,LeaveIneligibleError,LeaveNoDaysInRangeError,LeaveOnBehalfNotAllowedError,
+ LeaveDocumentRequiredError,LeaveDurationNotAllowedError,LeaveEditNotAllowedError,LeaveIneligibleError,LeaveMinDaysPerApplicationError,LeaveNoDaysInRangeError,LeaveOnBehalfNotAllowedError,
  LeaveOverrideConsentRequiredError,LeaveRemarkRequiredError,LeaveStaleStepError,LeaveTeamMinimumError,LeaveTypeApplicationTooLongError,
  LeaveYearApplicationLimitExceededError,LeaveYearNotOpenError,MissingRejectReasonError,NegativeLeaveBalanceLimitExceededError,
  ReplacementCreditCancellationBlockedError,UnpaidConsentRequiredError,
@@ -289,6 +289,7 @@ const apply=defineTool({
   refusal('unpaid_consent_required',UnpaidConsentRequiredError),refusal('override_consent_required',LeaveOverrideConsentRequiredError),
   refusal('leave_year_not_open',LeaveYearNotOpenError),refusal('balance_frozen',LeaveBalanceFrozenError),
   refusal('application_too_long',LeaveTypeApplicationTooLongError,CombinedLeaveApplicationTooLongError),
+  refusal('application_too_short',LeaveMinDaysPerApplicationError),
   refusal('application_limit_exceeded',LeaveYearApplicationLimitExceededError,CombinedLeaveLimitExceededError)],
 });
 
@@ -322,7 +323,7 @@ const editOwnRequest=defineTool({
   refusal('negative_balance_limit',NegativeLeaveBalanceLimitExceededError),refusal('duplicate_application',DuplicateLeaveApplicationError),
   refusal('advance_notice_required',LeaveAdvanceNoticeRequiredError),refusal('backdating_not_allowed',LeaveBackdatingNotAllowedError),
   refusal('no_days_in_range',LeaveNoDaysInRangeError),refusal('leave_year_not_open',LeaveYearNotOpenError),refusal('balance_frozen',LeaveBalanceFrozenError),
-  requestNotFound],
+  refusal('application_too_short',LeaveMinDaysPerApplicationError),requestNotFound],
 });
 
 const decideRequest=defineTool({
@@ -393,7 +394,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'a2cReprojectionCandidatesTx','accrueExtendedWorkdayToilTx','accrueSelfDeclaredToilTx','accrueToilTx',
   'allowanceLeaveTypesTx','appendLeaveImportCompletedTx','appendReplacementYearClosedMarkersTx',
   'applyLeaveAdjustmentBatchTx','applyLeaveImportGroupTx','applyLeaveImportRowTx','approvedLeaveMeasurementsTx',
-  'approvedLeavePresenceByEmploymentTx','assertInformationLeavePeriodTx','assertNoDependentAttendanceCreditTx',
+  'approvedLeavePresenceByEmploymentTx','assertInformationLeavePeriodTx','informationLeaveReviewEmploymentIdsTx','assertNoDependentAttendanceCreditTx',
   'assertReplacementLeaveRestorableTx','bankToilCreditTx','benefitSchemeViewTx','cancelOwnLeaveTx',
   'closeReplacementLeaveYearBatchTx','consumeReplacementLeaveTx','consumptionRootRequestIdTx','copyEntitlementTablesTx',
   'decideReplacementLeaveRequestTx','decideReviewedLeaveTx','editLeaveRequestTx','elapsedWorkingDaysTx',
@@ -435,6 +436,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Pure service-year date arithmetic for the Yearly Accrual earning method (board 2e1666ba Part 2) over dates its caller '
   +'already holds: it reads nothing by itself. Classified at the phase 0 main merge (16 December 2026).',
   names:['a2cFirstYearGrantApplies','completedServiceYearsBetween','joiningAnniversary']},
+ {reason:'Pure Earned to Date working (board a4c7243d stage 3): the operands and result of the accrual kernel earnedToDateFor, '
+  +'over values its caller already holds, for the Entitlement Calculation explanation. It reads nothing by itself, so a tool '
+  +'call has nothing to ask it. Classified by the a4c7243d stage 3 build (18 December 2026).',
+  names:['earnedByRuleAt','earnedDailyWorking','earnedPeriodWorking']},
  {reason:'Pure rule selection for leave entitlement rounding (board a76bbe93): it picks which of a resolved policy\'s two rounding '
   +'rules rounds a credited figure, over a policy its caller already holds. It reads nothing by itself, so a tool call has nothing '
   +'to ask it. Classified by the a76bbe93 build (16 December 2026).',names:['creditRoundingFor']},
@@ -461,6 +466,9 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Pure set-up arithmetic (board 16282297 phase B): which of the Review\'s rules one table breaks (no name, a tier '
   +'without days, nobody selected), over values its caller already holds. It reads nothing by itself. Classified by the '
   +'16282297 build (17 December 2026).',names:['setupTableProblems']},
+ {reason:'Pure service-year range checking (board a4c7243d stage 1): which shape rule an entitlement table\'s tiers break '
+  +'(overlap, gap, open-ended tier not last) and its sentence, over values its caller already holds. It reads nothing by '
+  +'itself. Classified by the a4c7243d build (18 December 2026).',names:['serviceBandRangeMessage','serviceBandRangeProblem']},
  {reason:'The HR date owner (lib/hr-date.ts), re-exported by the facade. Not a Leave function.',names:['todayInKualaLumpur']},
  {reason:'Shared date arithmetic (lib/completed-years.ts), re-exported by the facade. Not a Leave function.',names:['completedYearsAt','serviceYearsAt']},
  {reason:'Composition variants of the Leave Management workspace (board 73772a36): they read inside the Leave Inquiry snapshot '
@@ -498,6 +506,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   names:['automaticAdjustmentSql','countedDateWeightsForSpans','deriveLeaveHistoryStatus','leaveApplicationReference','leaveManagementAdjustmentBalanceTx',
    'leaveManagementAdjustmentsTx','leaveManagementHistoryDetailsTx','leaveManagementHistoryTx','leaveManagementTakenTx','reconcileLeaveTaken',
    'summariseLeaveTaken']},
+ {reason:'The read behind Generate Entitlement\'s run history "View results" (board 9e2b2778 revision 2): one run\'s stored log, '
+  +'not-granted employees only, for the admin screen that lists the runs. Its siblings on that screen (listLeaveGenerationRuns, '
+  +'leaveGenerationRunCsv) are on the conversion backlog; a contract for the run log is the owner\'s decision, not the build\'s. '
+  +'Classified by the 9e2b2778 build (18 December 2026).',names:['leaveGenerationRunResults']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

@@ -7,18 +7,21 @@ import {PERFORMANCE_AREA_TABS} from '../packs/performance/onehr/tab-model';
 describe('composed application navigation declarations, not permission or execution proof',()=>{
  it('preserves every existing shell identity and composes published owner references',()=>{
   const app=declaredApplicationNavigationCatalogue(),shell=declaredNavigationCatalogue();
-  // The combined inventory contains 230 durable identities (board 0364a272 adds Organisation names; board a9cfdca9 adds Role / User Groups as a shell row and a submenu;
+  // The combined inventory contains 231 durable identities (board 0364a272 adds Organisation names; board a9cfdca9 adds Role / User Groups as a shell row and a submenu;
   // board 6c833a14 adds Payroll Exclusion; board 8fa0a31d retired the duplicate Security Center overview row; board f25224d0's
   // Reward Desk v42 menu has 15 Rewards lines, as there were before), including Contract and Offboarding postings, Recruitment and employee referrals.
   // Board a8305c22 adds Search Error ID as a shell row and a submenu (+2); board 0364a272 adds Organisation names (+1).
   // Board 773bab8f adds Support Tickets' three rows: My Tickets, Submit a Ticket and the Support Desk (+3).
   // Board 67ecc50f retires the Leave Data Import rail row (-1); board 60c7dca0 adds Leave › HR Request on Behalf and Approve on Behalf (+2).
-  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(235);
+  // Board 73772a36 (revision 3) adds Leave Management as a Leave > HR rail row (+1): it left the Settings cards.
+  // Board 6e7d2d2f adds Payroll › Transaction Submission as a shell row (+1): 237.
+  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(237);
   expect(app.declarations.slice(0,shell.declarations.length)).toEqual(shell.declarations);
   // Board 8fa0a31d: the overview row's binding is retired; the moved Security Center rows keep their identities, in the
   // revision-2 menu order.
   expect(app.declarations.some(row=>row.id==='shell.securityCenter')).toBe(false);
   expect(app.declarations.some(row=>row.id==='shell.leaveDataImport')).toBe(false);
+  expect(app.declarations.find(row=>row.id==='shell.leaveManagement')).toMatchObject({sourceOwner:'packs/leave/index.ts',sourceKey:'shell-slot:leaveManagement',declaredHref:'/admin/leave-config/leave-management'});
   expect(app.declarations.filter(row=>row.sourceOwner==='lib/security-center-navigation.ts'&&row.id.startsWith('shell.')).map(row=>row.id)).toEqual([
    'shell.securityPermissions','shell.rolesUserGroups','shell.passwordPolicy','shell.users','shell.functionAccess','shell.createLogin','shell.inviteUser','shell.searchErrorId',
   ]);
@@ -30,8 +33,8 @@ describe('composed application navigation declarations, not permission or execut
   for(const registry of MODULE_SUBMENU_REGISTRIES)sources.push(...registry.items);
   expect(sources).toHaveLength(61);
   for(const descriptor of sources)expect(app.declarations.filter(row=>row.descriptor===descriptor)).toHaveLength(1);
-  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(235);
-  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(235);
+  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(237);
+  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(237);
   // Board f25224d0 (Reward Desk v42): the menu's own lines; earlier rows became owned subpaths and Quick actions entries.
   expect(app.declarations.find(row=>row.id==='shell.rewardDeskHome')).toMatchObject({
    sourceOwner:'packs/rewards/index.ts',sourceKey:'shell-slot:rewardDeskHome',declaredHref:'/rewards',

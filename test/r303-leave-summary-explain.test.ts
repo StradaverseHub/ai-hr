@@ -341,6 +341,31 @@ describe('r303 — Earned to Date: method, leave year, rounding, the join-year r
     expect(keysOf(lines, 'ytdEntitled')).toContain('joinEarnedFrom');
   });
 
+  // a4c7243d stage 3 — earned BY THE RULE beside credited, from the accrual kernel's own operands (byRule).
+  it('a4c7243d: daily joiner on 1 April — 20 ÷ 365 × 91 days = 4.99 by the rule, beside the 3.34 credited to 31 May', async () => {
+    await seedEntitlement(adminCtx(b), { leaveTypeId: b.annualLeaveTypeId, annualDays: 20, validFrom: '2025-01-01' });
+    await setMethod(b.annualLeaveTypeId, 'earned_daily');
+    const emp = await hire('2026-04-01');
+    await accrueEarnedLeave(adminCtx(b), { asOf: '2026-05-31', leaveTypeIds: [b.annualLeaveTypeId] });
+    const bd = await hrRead(emp.employmentId, b.annualLeaveTypeId, '2026-06-30');
+    expect(bd.currentYearEntitlement).toBe(3.34); // 20 ÷ 365 × 61 days (1 Apr – 31 May), credited by the run
+    const r = bd.derivation!.earned.byRule!;
+    expect(r).toMatchObject({ asOf: '2026-06-30', annualDays: 20, raw: 4.99, figure: 4.99, nextChangeOn: '2026-07-01', periods: null });
+    expect(r.daily).toEqual({ from: '2026-04-01', yearDays: 365, serviceDays: 91 });
+  });
+
+  it('a4c7243d: monthly — six months by the rule on 30 June, next credit 1 July; up front has no node', async () => {
+    await seedEntitlement(adminCtx(b), { leaveTypeId: b.annualLeaveTypeId, annualDays: 12, validFrom: '2025-01-01' });
+    await setMethod(b.annualLeaveTypeId, 'earned_monthly');
+    const emp = await hire('2025-01-01');
+    const bd = await hrRead(emp.employmentId, b.annualLeaveTypeId, '2026-06-30');
+    const r = bd.derivation!.earned.byRule!;
+    expect(r).toMatchObject({ raw: 6, figure: 6, nextChangeOn: '2026-07-01', daily: null });
+    expect(r.periods).toEqual({ from: '2026-01-01', total: 12, earned: 6, creditDay: 1 });
+    // Nothing was credited (no run), so the screen shows 6.00 by the rule beside 0.00 credited.
+    expect(bd.currentYearEntitlement).toBeLessThan(r.figure);
+  });
+
   it('earned monthly, joined mid-year: earning counts from the first of the join month', async () => {
     await seedEntitlement(adminCtx(b), { leaveTypeId: b.annualLeaveTypeId, annualDays: 12, validFrom: '2025-01-01' });
     await setMethod(b.annualLeaveTypeId, 'earned_monthly');
