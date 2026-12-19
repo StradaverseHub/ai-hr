@@ -38,6 +38,7 @@ import {
   type ReplacementRequestLineInput,
 } from '@/packs/leave/service';
 import { localizeLeaveError } from '@/app/me/actions';
+import { leaveReasonFromForm } from '@/lib/leave-reason-form';
 // 5ff7daff — the ONE return-URL builder every /approvals decide action redirects through, so a replacement
 // leave decision keeps the approver's chosen category + sort exactly like the other nine queues do.
 import { approvalsReturnUrl } from '@/lib/approvals-categories';
@@ -238,7 +239,9 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
       leaveTypeId,
       startDate: String(formData.get('startDate')),
       endDate: String(formData.get('endDate')),
-      reason: (formData.get('reason') as string) || undefined,
+      // f03e1456 — the reason field: a listed reason (its id) or, while the tenant has none, the typed box as before.
+      // (`keepReason` belongs to the edit form; requestLeave has no such input.)
+      ...leaveReasonFromForm(formData),
       hasDocument: attach,
       employeeRemark: isEL ? undefined : employeeRemark,
       durationType,
@@ -394,7 +397,8 @@ export async function editLeaveAction(formData: FormData) {
       leaveTypeId,
       startDate: String(formData.get('startDate')),
       endDate: String(formData.get('endDate')),
-      reason: (formData.get('reason') as string) || undefined,
+      // f03e1456 — a listed reason, the recorded reason kept as it is, or the typed box as before.
+      ...leaveReasonFromForm(formData),
       employeeRemark: (formData.get('employeeRemark') as string) || undefined,
       durationType,
       fromTime: durationType === 'hourly' && fromTime !== '' ? fromTime : undefined,

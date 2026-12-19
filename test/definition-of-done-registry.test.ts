@@ -76,7 +76,15 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Staging batch10c combines both owner decisions (773bab8f "List like siblings"; 60c7dca0 + 2b4ef17c "Approve all three"):
 // the merged gap list adds exactly those six pages over main d5a2b04351 and nothing else. 366 base, +3 Support Tickets
 // (semantic, corpus), +3 batch10a (semantic, guide, corpus): 372/361/236/4/355.
-const CEILING={entries:372,semantic:361,guide:236,readiness:4,corpus:355} as const;
+// f03e1456 (owner decision, 18 Dec 2026): Leave Reasons listed beside its siblings, missing its semantic read and corpus turn.
+// +1 entry, page:/admin/leave-config/reasons (semantic, corpus; its guide gap is closed by admin-leave-attendance), beside
+// the other Leave Settings pages.
+// Board 9fc1a7ab Stage 1 (Leave Configuration, owner decision 18 Dec 2026, "Yes, list them"): +2 entries,
+// page:/admin/leave-config/policy and page:/admin/leave-config/assignment (semantic, guide, corpus), beside the other Leave
+// Settings pages.
+// Staging batch12 carries exactly those three owner-approved entries over main a11cfba011 (re-approved for batch12 by the
+// owner, "Approve all three"): 372/361/236/4/355 + Leave Reasons (1/1/0/0/1) + the two tabs (2/2/2/0/2) = 375/364/238/4/358.
+const CEILING={entries:375,semantic:364,guide:238,readiness:4,corpus:358} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

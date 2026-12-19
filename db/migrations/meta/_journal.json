@@ -8926,6 +8926,20 @@
       "when": 1795495010180,
       "tag": "10180_payroll_txn_submission",
       "breakpoints": true
+    },
+    {
+      "idx": 13590,
+      "version": "7",
+      "when": 1795495010190,
+      "tag": "10190_leave_reason",
+      "breakpoints": true
+    },
+    {
+      "idx": 13600,
+      "version": "7",
+      "when": 1795495010200,
+      "tag": "10200_attendance_breakdown_export",
+      "breakpoints": true
     }
   ]
 }

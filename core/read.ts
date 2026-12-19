@@ -2408,6 +2408,80 @@ export function eligibleLeaveTypeIdsFor(
 }
 
 /**
+ * 9fc1a7ab (Stage 1) — EMPLOYEE ASSIGNMENT, "LOOK UP ONE EMPLOYEE": every active leave type for one employee, as at a
+ * date — whether the leave type's own conditions admit them (the apply menu's gate, `mayAppearInApplyMenu`'s
+ * eligibility half) and which entitlement table reaches them and why (the resolver's `winnerFor`, the answer
+ * `resolveEntitlementForEmployment` gives one type at a time).
+ *
+ * SET-BASED, NOT A LOOP OF THE SINGLE-TYPE READS: one catalogue read, one employee read and ONE batched resolver over
+ * every leave type, so the cost does not grow with the number of leave types. Nothing here matches anybody a second
+ * way: the eligibility test is `isLeaveEligible` with the probation rule merged exactly as the apply menu merges it,
+ * and the table answer is the engine's own resolver. The per-rule "why not" for one leave type stays with
+ * `explainEntitlementEligibilityFor`, which the screen opens from each row.
+ *
+ * Read under the caller's session: employment's row security decides whether this employee can be read at all, and an
+ * employee the administrator cannot see answers `null`.
+ */
+export type EmployeeAssignmentRow = {
+  leaveTypeId: string;
+  leaveTypeName: string;
+  /** The leave type's own conditions (gender, marital status, organisation, probation …) admit this employee. */
+  eligible: boolean;
+  /** The table that reaches them, or null (no table, or no rule selects them and there is no default). */
+  tableName: string | null;
+  tableLineageId: string | null;
+  /** How the table was reached: a rule (named), the type's only table, or its default table. */
+  via: 'rule' | 'sole' | 'default' | null;
+  ruleName: string | null;
+  /** The leave type has at least one table in force, so "no table" is a gap rather than the design. */
+  hasTables: boolean;
+};
+
+export function employeeAssignmentOverviewFor(
+  ctx: SessionContext,
+  p: { employmentId: string; asOf: string },
+): Promise<EmployeeAssignmentRow[] | null> {
+  return withTenant(ctx, async (tx) => {
+    const [types, [emp]] = await Promise.all([
+      tx
+        .select({ id: leaveType.id, name: leaveType.name, eligibility: leaveType.eligibility, probationEligibility: leaveType.probationEligibility })
+        .from(leaveType)
+        .where(isNull(leaveType.archivedAt))
+        .orderBy(asc(leaveType.name)),
+      tx
+        .select({ employmentId: employment.id, ...applyMenuEmpColumns })
+        .from(employment)
+        .innerJoin(person, eq(person.id, employment.personId))
+        .where(eq(employment.id, p.employmentId))
+        .limit(1),
+    ]);
+    if (!emp) return null;
+    const resolver = await buildTemplateEntitlementResolver(tx, {
+      employmentIds: [emp.employmentId],
+      leaveTypeIds: types.map((t) => t.id),
+      asOf: p.asOf,
+    });
+    return types.map((t) => {
+      const baseElig = (t.eligibility ?? null) as LeaveEligibility | null;
+      const probation = (t.probationEligibility ?? null) as ProbationEligibility | null;
+      const elig: LeaveEligibility | null =
+        baseElig || probation ? { ...(baseElig ?? {}), ...(probation ? { probation } : {}) } : null;
+      const win = resolver.winnerFor(emp.employmentId, t.id);
+      return {
+        leaveTypeId: t.id,
+        leaveTypeName: t.name,
+        eligible: isLeaveEligible(elig, emp, p.asOf),
+        tableName: win?.templateName ?? null,
+        tableLineageId: win?.templateLineageId ?? null,
+        via: win ? (win.viaDefaultTemplate ? 'default' : win.viaSoleTemplate ? 'sole' : 'rule') : null,
+        ruleName: win?.ruleName ?? null,
+        hasTables: resolver.hasTemplatesFor(t.id),
+      };
+    });
+  });
+}
+
+/**
  * Shared leave-request history projection — used by BOTH the flat `listLeaveRequests` (approvals inbox,
  * the /leave non-admin self-view) AND the paginated/filtered `listLeaveRequestsPage` (the /leave admin
  * search & filter surface, feedback 0773bda9). One selection object means the two reads can never drift.

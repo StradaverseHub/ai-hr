@@ -40,6 +40,7 @@ import {
   type ApprovalLevel,
 } from './leave-approval-policy';
 import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
+import { resolveLeaveReasonForApplicationTx } from './leave-reason';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, approver resolution and acting-label leaf.
 import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, LEAVE_ON_BEHALF_NOTE_MAX, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
 // r293 phase 3 — "no longer an active employment" is the SAME predicate every screen's status badge
@@ -3229,6 +3230,8 @@ async function insertLeaveRequest(
     fromTime?: string | null;
     toTime?: string | null;
     reason: string | null;
+    /** f03e1456 — the listed reason (leave_reason) `reason` was taken from; null for typed text or no reason. */
+    leaveReasonId?: string | null;
     employeeRemark: string | null;
     parentGroupId: string | null;
     mandatoryAfterDays: number | null;
@@ -3296,6 +3299,7 @@ async function insertLeaveRequest(
       toTime: v.toTime ?? null,
       status: 'pending',
       reason: v.reason,
+      leaveReasonId: v.leaveReasonId ?? null,
       employeeRemark: v.employeeRemark,
       parentGroupId: v.parentGroupId,
       unpaidConsentAt: v.unpaidConsentAt ?? null,
@@ -3340,6 +3344,9 @@ async function insertLeaveRequest(
       ...(v.toTime ? { toTime: v.toTime } : {}),
       mandatoryAfterDays: v.mandatoryAfterDays,
       hasRemark: !!v.employeeRemark,
+      // f03e1456 — which listed reason was chosen (its id, never the text). Only present when one was, so every
+      // other payload is byte-identical to before.
+      ...(v.leaveReasonId ? { leaveReasonId: v.leaveReasonId } : {}),
       // 60c7dca0 — an application filed for the employee by someone else (Request on Behalf, or any other holder of
       // leave.apply_on_behalf). Absent on the employee's own application, so that payload is unchanged.
       ...(row.submittedByUserId ? { submittedOnBehalf: true, submittedByEmploymentId: row.submittedByEmploymentId } : {}),
@@ -3632,6 +3639,12 @@ export async function requestLeave(
     startDate: string;
     endDate: string;
     reason?: string;
+    /** f03e1456 — a reason picked from Leave Settings > Leave Reasons. When given it wins over `reason`: it must be an
+     *  active reason of the tenant at submit, and its current name is recorded (resolveLeaveReasonForApplicationTx). */
+    leaveReasonId?: string;
+    /** f03e1456 — the caller's form offers the list, so typed `reason` text is refused while the tenant has an active
+     *  reason. The web forms set it; the mobile app, importers and the assistant do not. */
+    listedReasonOnly?: boolean;
     document?: { fileName: string; mimeType: string; content: Buffer }; // atomic native attachment
     hasDocument?: boolean; // 2A-2: asserts a supporting document accompanies this request
     employeeRemark?: string; // doc-config: required when the type sets employeeRemarkRequired
@@ -3761,6 +3774,16 @@ export async function requestLeave(
     if (!subject || !currentSubject || JSON.stringify(subject) !== JSON.stringify(currentSubject)) {
       if (reviewedOwnLeave) throw new LeaveReviewedEffectError('changed');
       throw new LeaveDependencyUnavailable();
+    }
+
+    // f03e1456 — the reason this application records, decided once, above both Emergency-Leave paths so every row
+    // the submission writes carries it. A listed reason is read here (active, this tenant) and recorded by its
+    // current name; typed text is recorded as given. Idempotent, so a retry with exclusive access re-resolves alike.
+    {
+      const decided = await resolveLeaveReasonForApplicationTx(tx, {
+        leaveReasonId: p.leaveReasonId, reason: p.reason, listedOnly: p.listedReasonOnly,
+      });
+      p = { ...p, reason: decided.reason ?? undefined, leaveReasonId: decided.leaveReasonId ?? undefined };
     }
 
     // Day count depends on the leave type: working-days (excl weekends + holidays) vs calendar.
@@ -4444,6 +4467,7 @@ export async function requestLeave(
       fromTime,
       toTime,
       reason: p.reason ?? null,
+      leaveReasonId: p.leaveReasonId ?? null,
       employeeRemark,
       parentGroupId: null,
       mandatoryAfterDays: lt?.mandatoryAfterDays ?? null,
@@ -4971,6 +4995,8 @@ async function requestEmergencyLeave(
     startDate: string;
     endDate: string;
     reason?: string;
+    /** f03e1456 — already resolved by requestLeave; stamped on every child. */
+    leaveReasonId?: string;
     durationType?: LeaveDurationType;
     reasonCategory?: EmergencyReasonCategory;
     unpaidConsent?: boolean;
@@ -5090,6 +5116,7 @@ async function requestEmergencyLeave(
     const { id } = await insertLeaveRequest(tx, ctx, {
       employmentId: p.employmentId, leaveTypeId: seg.typeId, startDate: segStart, endDate: boundaryWorkingDay,
       days: seg.segDays, durationType: 'full_day', hours: null, reason: p.reason ?? null,
+      leaveReasonId: p.leaveReasonId ?? null,
       employeeRemark: null, parentGroupId, mandatoryAfterDays: null,
       overrideAudit: overrideAudit ?? null,
     });
@@ -5104,6 +5131,7 @@ async function requestEmergencyLeave(
     const { id } = await insertLeaveRequest(tx, ctx, {
       employmentId: p.employmentId, leaveTypeId: unpaidId, startDate: uplStart, endDate: p.endDate,
       days: uplDays, durationType: 'full_day', hours: null, reason: p.reason ?? null,
+      leaveReasonId: p.leaveReasonId ?? null,
       employeeRemark: null, parentGroupId, mandatoryAfterDays: null,
       unpaidConsentAt: consentAt, unpaidConsentBy: ctx.userId ?? null,
       overrideAudit: overrideAudit ?? null,
@@ -7435,6 +7463,38 @@ export async function countedDatesForSpans(
   return out;
 }
 
+/**
+ * a8ccc5ab — the counted WEIGHT of each date of each span (Leave Management › Leave Taken). The sibling of
+ * countedDatesForSpans above, read-only: the employment's schedule is resolved ONCE and its holidays ONCE over the
+ * union of the working-counted spans, then every date is weighed by the SAME rule the leave was applied for under
+ * (countedDayWeight: 1 per calendar date for a calendar-counted type; 0 / 0.5 / 1 by roster, holidays and the type's
+ * day-type inclusion otherwise). Only dates that weigh more than 0 are returned, in date order. Nothing here decides a
+ * deduction; the caller compares the sum with the application's recorded days before it relies on the split.
+ */
+export async function countedDateWeightsForSpans(
+  tx: Tx,
+  employmentId: string,
+  spans: readonly { key: string; start: string; end: string; counting?: string | null; dayTypeInclusion?: unknown }[],
+): Promise<Map<string, { date: string; weight: number }[]>> {
+  const out = new Map<string, { date: string; weight: number }[]>();
+  const working = spans.filter((span) => span.counting !== 'calendar_days');
+  let schedule: LeaveResolvedSchedule | undefined;
+  let holidays = new Set<string>();
+  if (working.length > 0) {
+    const from = working.reduce((date, span) => (span.start < date ? span.start : date), working[0].start);
+    const to = working.reduce((date, span) => (span.end > date ? span.end : date), working[0].end);
+    holidays = await resolveHolidaySet(tx, employmentId, from, to);
+    schedule = await resolveSchedule(tx, employmentId);
+  }
+  for (const span of spans) {
+    const inclusion = normalizeDayTypeInclusion(span.dayTypeInclusion);
+    out.set(span.key, eachDate(span.start, span.end)
+      .map((date) => ({ date, weight: span.counting === 'calendar_days' ? 1 : countedDayWeight(date, span.counting, schedule!, holidays, inclusion) }))
+      .filter((day) => day.weight > 0));
+  }
+  return out;
+}
+
 async function isCancellationSplitGroup(tx: Tx, parentGroupId: string, employmentId: string): Promise<boolean> {
   const [row] = await tx.select({id:leaveRequest.id}).from(leaveRequest)
     .where(and(eq(leaveRequest.parentGroupId,parentGroupId),eq(leaveRequest.employmentId,employmentId),cancellationSplitGroupSql)).limit(1);
@@ -8646,6 +8706,13 @@ type LeaveEditInput = {
   startDate: string;
   endDate: string;
   reason?: string;
+  /** f03e1456 — a reason picked from the list (wins over `reason`; must be active at the edit). */
+  leaveReasonId?: string;
+  /** f03e1456 — keep the reason the application already records (typed by hand, or a reason since renamed or
+   *  deactivated), text and id unchanged. Wins over both fields above. */
+  keepReason?: boolean;
+  /** f03e1456 — the form offers the list: typed text is refused while the tenant has an active reason. */
+  listedReasonOnly?: boolean;
   employeeRemark?: string;
   durationType?: LeaveDurationType;
   fromTime?: string;
@@ -8957,6 +9024,14 @@ async function editLeaveRequestInTransaction(
     const employeeRemark = p.employeeRemark?.trim() || null;
     if (lt.employeeRemarkRequired && !employeeRemark) throw new LeaveRemarkRequiredError(lt.name);
 
+    // f03e1456 — the reason the edited application records: kept as it is (text and id), a listed reason read now
+    // (active, this tenant; its current name), or typed text as before.
+    const editedReason = p.keepReason
+      ? { reason: req.reason, leaveReasonId: req.leaveReasonId }
+      : await resolveLeaveReasonForApplicationTx(tx, {
+        leaveReasonId: p.leaveReasonId, reason: p.reason?.trim() || null, listedOnly: p.listedReasonOnly,
+      });
+
     // Resolve the new chain under the existing subject/configuration locks before writing any rows.
     const { steps: approvalSteps, cc: approvalCc } = await prepareApprovalSteps(tx, ctx.tenantId, req.id, req.employmentId, p.leaveTypeId, days);
 
@@ -8968,6 +9043,7 @@ async function editLeaveRequestInTransaction(
       days: Number(req.days),
       durationType: req.durationType,
       reason: req.reason,
+      leaveReasonId: req.leaveReasonId,
       employeeRemark: req.employeeRemark,
     };
     await tx
@@ -8981,7 +9057,8 @@ async function editLeaveRequestInTransaction(
         hours: hours != null ? hours.toFixed(2) : null,
         fromTime,
         toTime,
-        reason: p.reason?.trim() || null,
+        reason: editedReason.reason,
+        leaveReasonId: editedReason.leaveReasonId,
         employeeRemark,
         // Allow Unpaid Leave (a7fab30b): the re-measured split. Written unconditionally (0 ⇒ NULL) so an edit
         // that moves the request onto a type without the setting, or back inside the balance, CLEARS a stale
@@ -9005,7 +9082,8 @@ async function editLeaveRequestInTransaction(
       endDate: p.endDate,
       days,
       durationType,
-      reason: p.reason?.trim() || null,
+      reason: editedReason.reason,
+      leaveReasonId: editedReason.leaveReasonId,
       employeeRemark,
     };
     const diff: Record<string, { before: unknown; after: unknown }> = {};

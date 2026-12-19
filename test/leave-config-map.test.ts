@@ -193,7 +193,9 @@ describe('a6fe37fc — the leave configuration map', () => {
       // Config page), so the two orders still agree — the agreement below is over the rows whose
       // destinations live under the module, and this is the last of those.
       'specialSetting',
-      // 73772a36 — Leave Management, because its row (a Leave > HR row since revision 3) follows Special Setting.
+      // f03e1456 — Leave Reasons, after Special Setting as its row (a Leave > Settings card) is.
+      'leaveReasons',
+      // 73772a36 — Leave Management, because its row (a Leave > HR row since revision 3) follows Leave Reasons.
       'leaveManagement',
       // 67ecc50f — UPDATED, NOT LOOSENED: `leaveDataImport` is LAST, because its row is now the last Leave >
       // Settings card. Still a group of ONE (asserted below), so no tab row is drawn for it.
@@ -203,7 +205,9 @@ describe('a6fe37fc — the leave configuration map', () => {
     // The two rows with tabs, exactly as the approved pictures draw them; the other three own one screen.
     // 7f69bd71 — TWO tabs each: `entitlementArchive` and `ledgerArchive` left the rows for the Reset
     // records sub-screen (its own test: test/reset-records-screen.test.ts). Put either back and this fails.
-    expect(byGroup.entitlements).toEqual<LeaveConfigScreenId[]>(['leaveTypes', 'entitlementTables']);
+    // 9fc1a7ab — Leave Configuration: four tabs, in the approved order (Leave Type · Leave Policy · Entitlement Table ·
+    // Employee Assignment).
+    expect(byGroup.entitlements).toEqual<LeaveConfigScreenId[]>(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment']);
     // r279 — one screen, so no tab row is drawn for it (`LeaveConfigMap` returns null below two items).
     expect(byGroup.balanceHealth).toEqual<LeaveConfigScreenId[]>(['balanceHealth']);
     // 50d9b809 — one screen, so no tab row is drawn for it; the page carries only the Back to Leave Settings link.
@@ -236,5 +240,7 @@ describe('a6fe37fc — the leave configuration map', () => {
     expect(byGroup.specialSetting).toEqual<LeaveConfigScreenId[]>(['specialSetting']);
     // 73772a36 — one screen (the workspace draws its own four tabs inside the page, not a map tab row).
     expect(byGroup.leaveManagement).toEqual<LeaveConfigScreenId[]>(['leaveManagement']);
+    // f03e1456 — one screen, so no tab row is drawn.
+    expect(byGroup.leaveReasons).toEqual<LeaveConfigScreenId[]>(['leaveReasons']);
   });
 });

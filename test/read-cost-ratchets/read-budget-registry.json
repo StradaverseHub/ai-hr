@@ -1,4 +1,5 @@
 {
+ "app/admin/actions.ts#duplicateLeaveTypeAction": "test/leave-configuration-9fc1a7ab.test.ts",
  "app/admin/actions.ts#saveLeaveTypeTabAction": "test/3ac01b97-leave-type-tab-save.test.ts",
  "app/admin/actions.ts#setCompanyParentAction": "test/group-structure-read-budget-bdaae643.test.ts",
  "app/admin/attendance/approval-workflow/[lineageId]/edit/page.tsx": "test/attendance-workflow-read-budget-03cb9b74.test.ts",
@@ -9,6 +10,8 @@
  "app/admin/attendance/approval-workflow/page.tsx": "test/attendance-workflow-read-budget-03cb9b74.test.ts",
  "app/admin/leave-approval/actions.ts#previewApprovalTemplateAction": "test/leave-approval-template-read-budget-d2736b4c.test.ts",
  "app/admin/leave-config/leave-management/page.tsx": "test/leave-management-read-budget-73772a36.test.ts",
+ "app/admin/leave-config/assignment/page.tsx": "test/leave-configuration-9fc1a7ab.test.ts",
+ "app/admin/leave-config/policy/page.tsx": "test/leave-configuration-9fc1a7ab.test.ts",
  "app/admin/leave-config/approval-chains/[id]/edit/page.tsx": "test/leave-approval-template-read-budget-d2736b4c.test.ts",
  "app/admin/leave-config/approval-chains/[id]/page.tsx": "test/leave-approval-template-read-budget-d2736b4c.test.ts",
  "app/admin/leave-config/approval-chains/new/page.tsx": "test/leave-approval-template-read-budget-d2736b4c.test.ts",
@@ -239,5 +242,10 @@
  "app/support/tickets/actions.ts#replySupportTicketAction": "test/support-tickets-read-budget-773bab8f.test.ts",
  "app/support/tickets/actions.ts#saveSupportTicketAction": "test/support-tickets-read-budget-773bab8f.test.ts",
  "app/support/tickets/new/page.tsx": "test/support-tickets-read-budget-773bab8f.test.ts",
- "app/support/tickets/page.tsx": "test/support-tickets-read-budget-773bab8f.test.ts"
+ "app/support/tickets/page.tsx": "test/support-tickets-read-budget-773bab8f.test.ts",
+ "app/admin/leave-config/reasons/page.tsx": "test/leave-reasons-10190-scale.test.ts",
+ "app/admin/leave-config/reasons/actions.ts#createLeaveReasonAction": "test/leave-reasons-10190-scale.test.ts",
+ "app/admin/leave-config/reasons/actions.ts#renameLeaveReasonAction": "test/leave-reasons-10190-scale.test.ts",
+ "app/admin/leave-config/reasons/actions.ts#setLeaveReasonActiveAction": "test/leave-reasons-10190-scale.test.ts",
+ "app/attendance/breakdown/export-actions.ts#startAttendanceBreakdownExportAction": "test/383bf151-attendance-breakdown-export-db.test.ts"
 }

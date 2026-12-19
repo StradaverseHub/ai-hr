@@ -148,6 +148,8 @@ const ALL_TABLES = [
   'entitlement_template', 'entitlement_eligibility_rule', 'entitlement_reset_archive',
   // 16282297 (10040) — a named selection's members. Cascades from its rule, listed explicitly per the convention above.
   'entitlement_eligibility_member',
+  // f03e1456 (10190) — the leave reason list: a leaked name would trip the (tenant, lower(name)) unique index later.
+  'leave_reason',
   // 6e7d2d2f (10180) — Payroll Transaction Submission: grants, reviewers, submissions and their children, listed explicitly.
   'payroll_txn_submission_action', 'payroll_txn_submission_attachment', 'payroll_txn_submission_line_version', 'payroll_txn_submission_line',
   'payroll_txn_submission', 'payroll_txn_submitter_pay_item', 'payroll_txn_submitter_grant', 'payroll_txn_submission_reviewer',

@@ -128,7 +128,10 @@ const ADDED_SINCE: readonly { href: string; labelKey: string }[] = [
   // (`NavChildDescriptor` has no `children`), so the sketch's third level is the PAGE this row opens
   // rather than a nested row; the plan says that to the reporter and offers reject-and-say-so.
   { href: '/admin/leave-config/special-setting', labelKey: 'leaveSpecialSetting' },
-  // 73772a36 — Leave Management, appended after Special Setting. Revision 3 took it out of LEAVE_SETTINGS_KEYS: it is
+  // f03e1456 — Leave Reasons, a Leave > Settings card (LEAVE_SETTINGS_KEYS) after Special Setting, so the rail shows it
+  // under the Settings row.
+  { href: '/admin/leave-config/reasons', labelKey: 'leaveReasons' },
+  // 73772a36 — Leave Management, appended after Leave Reasons. Revision 3 took it out of LEAVE_SETTINGS_KEYS: it is
   // a Leave > HR rail row, directly after Employee Leave Inquiry (the Settings-key rows around it leave the rail).
   { href: '/admin/leave-config/leave-management', labelKey: 'leaveManagement' },
   // 67ecc50f — Leave Data Import, MOVED here from ADDED_AFTER_ADJUSTMENTS: it is now the LAST Leave > Settings card
@@ -288,6 +291,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
         // destination: the half-day card it holds was already behind that column on Company rules, so a
         // screen key of its own would invent a permission for a card that changed address.
         '/admin/leave-config/special-setting': 'leaveConfig',
+        // f03e1456 — Leave Reasons is on `leaveConfig` like every Leave Settings page (configuration, requireAdmin).
+        '/admin/leave-config/reasons': 'leaveConfig',
         // 73772a36 — Leave Management is its own Function Access row, guarded like Employee Leave Inquiry
         // (`scopedAdmin`): it reads the same employees through the same inquiry snapshot.
         '/admin/leave-config/leave-management': 'leaveManagement',
@@ -355,7 +360,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     const group = LEAVE_CONFIG_MAP.find((g) => g.navKey === 'leaveBalanceHealth')!;
     expect(group, 'every Leave Config row is a group; this one must be too').toBeTruthy();
     expect(group.items.map((i) => i.href)).toEqual([BALANCE_HEALTH_ROW.href]);
-    expect(LEAVE_CONFIG_MAP.find((g) => g.navKey === 'leaveEntitlements')!.items).toHaveLength(2);
+    // 9fc1a7ab — Leave Configuration has four tabs now; still none of them is Balance Health.
+    expect(LEAVE_CONFIG_MAP.find((g) => g.navKey === 'leaveEntitlements')!.items).toHaveLength(4);
     expect(DESTINATIONS.children.find((c) => c.labelKey === 'leaveEntitlements')!.ownedSubpaths).not.toContain(
       BALANCE_HEALTH_ROW.href,
     );
@@ -554,10 +560,12 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // discipline the ADDED_SINCE list above applies.
     // 73772a36 — UPDATED, NOT LOOSENED: Leave Management is appended below Special Setting and names itself here.
     // 67ecc50f — UPDATED, NOT LOOSENED: Leave Data Import is appended below Leave Management and names itself here.
-    expect(DESTINATIONS.children.map((c) => c.labelKey).slice(-5)).toEqual([
+    // f03e1456 — UPDATED, NOT LOOSENED: Leave Reasons is inserted between Special Setting and Leave Management.
+    expect(DESTINATIONS.children.map((c) => c.labelKey).slice(-6)).toEqual([
       'leaveCompanyRules',
       'employeeLeaveInquiry',
       'leaveSpecialSetting',
+      'leaveReasons',
       'leaveManagement',
       'leaveDataImport',
     ]);
@@ -565,7 +573,7 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // Company rules is still the last of the rows the a6fe37fc cutover left, which is what that round
     // promised: the only config row below it is the one r281 named above.
     const CONFIG_ROWS = DESTINATIONS.children.filter((c) => c.href.startsWith('/admin/leave-config/'));
-    expect(CONFIG_ROWS.at(-4)!.href).toBe('/admin/leave-config/company-rules');
+    expect(CONFIG_ROWS.at(-5)!.href).toBe('/admin/leave-config/company-rules');
     expect(read('packs/leave/index.ts')).not.toContain("labelKey: 'leaveAudit'");
   });
 

@@ -26,7 +26,7 @@ describe('every bulk-job kind is in exactly one lane',()=>{
   expect(BULK_JOB_LANES.payroll).toEqual(['payroll_process','payroll_history']);
   expect(BULK_JOB_LANES.tax).toEqual(['payroll_reprocess','payroll_draft_tax_readiness','payroll_tax_basis_group']);
   // 5b6320fd — Personnel All Employee Details is a long read that writes one file, like the payroll workbook.
-  expect(BULK_JOB_LANES.export).toEqual(['payroll_transaction_export','personnel_details_export']);
+  expect(BULK_JOB_LANES.export).toEqual(['payroll_transaction_export','personnel_details_export','attendance_breakdown_export']);
   for(const kind of ['employee_import','register_import','leave_ledger','movement_import','clocking_import','fixed_transaction_import'])expect(bulkJobLaneOf(kind)).toBe('import');
   // The Contract schedule admission runs inside the bulk tick only where contract_schedule is registered.
   expect(bulkJobLaneOf('contract_schedule')).toBe('default');

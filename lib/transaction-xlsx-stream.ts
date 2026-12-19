@@ -113,3 +113,59 @@ export function transactionXlsxStream(
   output.on('close', () => { void iterator.return?.(); });
   return output;
 }
+
+/** One named sheet of {@link workbookXlsxStream}: its headings and rows, read lazily when the sheet is written. */
+export type WorkbookSheet = { name: string; headers: string[]; rows: AsyncIterable<readonly TransactionCell[]> };
+
+async function* lazySheet(headers: string[], rows: AsyncIterable<readonly TransactionCell[]>) {
+  yield Buffer.from(XML + `<worksheet xmlns="${NS}">`
+    + '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+    + '<sheetData>' + rowXml(1, headers));
+  let index = 2;
+  for await (const cells of rows) {
+    if (index > SHEET_CAPACITY + 1) throw new Error('The sheet has more rows than Excel allows.');
+    yield Buffer.from(rowXml(index++, cells));
+  }
+  yield Buffer.from('</sheetData></worksheet>');
+}
+
+/**
+ * Board 383bf151 — a workbook of SEVERAL differently-headed sheets (the Attendance Breakdown's "Daily" and "Period
+ * results"), with the same cells, escaping and styles as {@link transactionXlsxStream}: text is always an inline string,
+ * so a value starting with = + - @ stays text and is never a formula. Each sheet's rows are read only when Excel's
+ * archive reaches that sheet, in order, so a later sheet may be filled while an earlier one is written. A sheet is
+ * limited to Excel's row count; the caller bounds its rows before it starts.
+ */
+export function workbookXlsxStream(sheets: readonly WorkbookSheet[], options: { dateFormat?: string } = {}): Readable {
+  if (!sheets.length) throw new Error('A workbook needs at least one sheet.');
+  const titles = sheets.map((s) => text(s.name.replace(/[:\\/?*[\]]/g, ' ').slice(0, 31)).replace(/"/g, '&quot;'));
+  if (new Set(titles).size !== titles.length) throw new Error('Sheet names must differ.');
+  const zip = new JSZip();
+  const indices = sheets.map((_, index) => index + 1);
+  zip.file('[Content_Types].xml', XML + `<Types xmlns="${TYPES}">`
+    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    + '<Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    + indices.map((i) => `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')
+    + '</Types>');
+  zip.file('_rels/.rels', XML + `<Relationships xmlns="${RELS}"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+  zip.file('xl/workbook.xml', XML + `<workbook xmlns="${NS}" xmlns:r="${REL}"><sheets>`
+    + indices.map((i) => `<sheet name="${titles[i - 1]}" sheetId="${i}" r:id="rId${i}"/>`).join('') + '</sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', XML + `<Relationships xmlns="${RELS}">`
+    + indices.map((i) => `<Relationship Id="rId${i}" Type="${REL}/worksheet" Target="worksheets/sheet${i}.xml"/>`).join('')
+    + `<Relationship Id="rIdStyles" Type="${REL}/styles" Target="styles.xml"/></Relationships>`);
+  zip.file('xl/styles.xml', styleFile(options.dateFormat ?? 'yyyy-mm-dd'));
+  const iterators: AsyncIterator<unknown>[] = [];
+  for (const i of indices) {
+    const sheetSpec = sheets[i - 1];
+    const generator = lazySheet(sheetSpec.headers, sheetSpec.rows);
+    iterators.push(generator);
+    zip.file(`xl/worksheets/sheet${i}.xml`, Readable.from(generator, { objectMode: false, highWaterMark: 64 * 1024 }));
+  }
+  const output = new Readable({ highWaterMark: 64 * 1024 }).wrap(
+    zip.generateNodeStream({ type: 'nodebuffer', streamFiles: true, compression: 'DEFLATE' }),
+  );
+  output.on('close', () => { for (const iterator of iterators) void iterator.return?.(undefined); });
+  return output;
+}

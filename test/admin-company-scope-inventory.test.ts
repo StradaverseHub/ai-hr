@@ -46,6 +46,7 @@ const ALLOWED_COMPANIES_CALLERS:Record<string,Entry>={
  'app/roster/template/route.ts':{audience:'admin',why:'Roster template download (scopedAdmin)'},
  'core/ai-domain-analysis.ts':{audience:'admin',why:'Admin domain analysis (isAdmin with grants)'},
  'core/ai-workforce-analysis.ts':{audience:'admin',why:'Admin workforce analysis (isAdmin with grants)'},
+ 'core/attendance-breakdown-export.ts':{audience:'admin',why:'Attendance Breakdown "All employees" export (board 383bf151): the requester’s role-covered companies, checked when queued, started and stored'},
  'lib/scope.ts':{audience:'admin',why:'companyContextForPage (mixed frame context) and adminCompanyContextForPage/scopedAdmin (role-covered)'},
  'app/assistant/conversation-scope.ts':{audience:'self',why:'AI Centre conversation key for every signed-in user'},
  'app/lifecycle/v9/read-workspace.ts':{audience:'self',why:'Lifecycle workspace for HR, managers and employees; rows bounded by row security'},
@@ -96,7 +97,7 @@ describe('board 3a58ec92: admin company scope inventory',()=>{
   const self=found.filter(file=>ALLOWED_COMPANIES_CALLERS[file].audience==='self');
   const unfiltered=admin.filter(file=>!/(?<![\w$])isRoleCovered(?![\w$])/.test(code.get(file)!));
   expect(unfiltered,'An admin caller must keep only role-covered companies (core/admin-company-scope.ts isRoleCovered)').toEqual([]);
-  expect(admin.length).toBe(21);
+  expect(admin.length).toBe(22);
   expect(self.length).toBe(10);
   console.log('ADMIN_COMPANY_SCOPE '+JSON.stringify({allowedCompaniesCallers:found.length,admin:admin.length,self:self.length}));
  });

@@ -5,6 +5,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useTranslations } from 'next-intl';
 import { Pencil } from 'lucide-react';
 import { Button, Field, inputCls } from '../ui';
+import { LeaveReasonField, type LeaveReasonChoice } from './leave-reason-field';
 
 type Action = (fd: FormData) => void | Promise<void>;
 
@@ -28,6 +29,7 @@ export function EditLeaveDialog({
   current,
   submitAction,
   returnContext,
+  reasons,
 }: {
   leaveRequestId: string;
   types: EditLeaveTypeOption[];
@@ -43,6 +45,8 @@ export function EditLeaveDialog({
   };
   submitAction: Action;
   returnContext?: string;
+  /** f03e1456 — the tenant's active leave reasons. Empty or absent: the typed box, as before. */
+  reasons?: readonly LeaveReasonChoice[];
 }) {
   const t = useTranslations('leave');
   const [open, setOpen] = useState(false);
@@ -165,9 +169,7 @@ export function EditLeaveDialog({
               )}
             </div>
 
-            <Field label={t('fieldReason')}>
-              <input name="reason" defaultValue={current.reason ?? ''} className={inputCls} placeholder={t('reasonPlaceholder')} />
-            </Field>
+            <LeaveReasonField reasons={reasons} current={{ reason: current.reason }} />
             <Field label={t('employeeRemarkLabel')}>
               <textarea name="employeeRemark" rows={2} defaultValue={current.employeeRemark ?? ''} className={inputCls} />
             </Field>

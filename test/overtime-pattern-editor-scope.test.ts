@@ -42,8 +42,8 @@ function tamperedBrowserDefinition(eligibility:OvertimeCondition):Record<string,
 function ready(result:OvertimeEvaluation) {expect(result.status).toBe('ready');if(result.status==='refused')throw new Error(JSON.stringify(result.issues));return result;}
 
 describe('server-owned hidden Overtime Pattern values (b31981c0)',()=>{
- it('exposes eligibility as the only browser-editable definition field',()=>{
-  expect(OVERTIME_EDITOR_DEFINITION_FIELDS).toEqual(['eligibility']);
+ it('exposes eligibility and (board 24f1f0c9) the Step 3 Calculation Rules as the only browser-editable definition fields',()=>{
+  expect(OVERTIME_EDITOR_DEFINITION_FIELDS).toEqual(['eligibility','calculationRules']);
  });
  it('keeps money, payable duration and Payroll lines identical after an editor save of an existing pattern',()=>{
   const saved=existing(),before=structuredClone(saved);

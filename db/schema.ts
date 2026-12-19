@@ -2628,6 +2628,29 @@ export const leaveAdjustmentBatch = pgTable(
   (t) => [index('leave_adjustment_batch_tenant_idx').on(t.tenantId, t.createdAt)],
 );
 
+// f03e1456 (migration 10190) — the tenant's ONE flat list of leave reasons (Leave Settings > Leave Reasons). An
+// employee picks an active one on the leave application form; leave_request.reason keeps the wording as submitted, so
+// renaming or deactivating a reason never changes a recorded application. Never deleted (no DELETE grant). Names unique
+// per tenant ignoring case. Row security: the tenant reads, an administrator writes. Service: core/leave-reason.ts.
+export const leaveReason = pgTable(
+  'leave_reason',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text('name').notNull(),
+    active: boolean('active').notNull().default(true),
+    createdAt: createdAt(),
+    createdBy: uuid('created_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: uuid('updated_by'),
+  },
+  (t) => [
+    unique('leave_reason_id_tenant_uq').on(t.id, t.tenantId),
+    uniqueIndex('leave_reason_name_uq').on(t.tenantId, sql`lower(${t.name})`),
+    check('leave_reason_name_check', sql`char_length(${t.name}) BETWEEN 1 AND 100 AND ${t.name} = btrim(${t.name})`),
+  ],
+);
+
 export const leaveRequest = pgTable(
   'leave_request',
   {
@@ -2726,6 +2749,9 @@ export const leaveRequest = pgTable(
     /** d2736b4c (migration 8970) — the CC recipients resolved from the approval template at submission,
      *  frozen like the approval steps: [{source, employmentId, personId}]. Read by the CC email queue. */
     approvalCc: jsonb('approval_cc').notNull().default(sql`'[]'::jsonb`),
+    /** f03e1456 (migration 10190) — the listed reason (leave_reason) the application chose. `reason` above keeps its
+     *  wording as submitted. NULL for a typed reason, no reason, and every application before 10190. */
+    leaveReasonId: uuid('leave_reason_id'),
     /** 60c7dca0 (migration 10140) — who filed the application when it is not the employee (NULL: the employee filed
      *  it, and every row before 10140). Written once by core/leave.ts insertLeaveRequest. */
     submittedByUserId: uuid('submitted_by_user_id').references(() => appUser.id),
@@ -2736,7 +2762,14 @@ export const leaveRequest = pgTable(
     decidedOnBehalfOfEmploymentId: uuid('decided_on_behalf_of_employment_id').references(() => employment.id),
     decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
-  (t) => [index('leave_request_employment_idx').on(t.employmentId)],
+  (t) => [
+    index('leave_request_employment_idx').on(t.employmentId),
+    foreignKey({
+      name: 'leave_request_leave_reason_fk',
+      columns: [t.leaveReasonId, t.tenantId],
+      foreignColumns: [leaveReason.id, leaveReason.tenantId],
+    }),
+  ],
 );
 
 // 3f15ffdb (migration 0490) — one row per Leave History Data Import RUN: the audit trail the ticket's

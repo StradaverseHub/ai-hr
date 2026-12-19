@@ -1,7 +1,7 @@
 /** One arithmetic coordinator for dated group policies. Every interval and approval reference must
  * first be established by canonical Attendance owners. This proposal cannot authorize a final effect,
  * price a formula, record attendance, or reserve cash/TOIL. Legacy calculations do not enter here. */
-import {validateAttendanceGroupPolicy,type AttendanceGroupPolicy,type AttendancePolicyDayClass} from '../../lib/attendance-group-policy';
+import {attendancePolicyRules,validateStoredAttendanceGroupPolicy,type AttendanceGroupPolicy,type AttendanceGroupPolicyV2,type AttendancePolicyDayClass,type StoredAttendanceGroupPolicy} from '../../lib/attendance-group-policy';
 import {attendancePolicyIntervalMinutes as minutes,unionAttendancePolicyIntervals as union,
  intersectAttendancePolicyIntervals as intersect,subtractAttendancePolicyIntervals as subtract,
  offsetAttendancePolicyIntervals as offset,type AttendancePolicyInterval} from '../../lib/attendance-policy-intervals';
@@ -11,8 +11,13 @@ import {overtimeDate,overtimeUuid} from '../../lib/overtime-pattern-schema';
 import {finalizePolicyOvertimeDuration,type PolicyOvertimeDurationStep} from '../../core/attendance-calc';
 
 export type PolicyDurationMethod='actual'|'preApproved'|'intersect';
+/** Board 24f1f0c9 — the Overtime Pattern resolved for the source day (the day the work starts, HR question 1) through
+ * its Eligibility and Day Types Included, with its Step 3 Calculation Rules. Read ONLY for a version-2 revision. */
+export type PolicyPatternRules={rules:unknown;patternVersionIds?:Partial<Record<AttendancePolicyDayClass,string>>};
 export type PolicyDurationProposalInput={
  sourceDate:string;companyId:string;periodMinutes:number;policy:AttendanceGroupPolicy;
+ /** Ignored for a version-1 revision (its own rules apply, byte-identically). Required for an enabled version 2. */
+ patternRules?:PolicyPatternRules|null;
  /** Null is missing/incomplete evidence; an empty set is a known empty result. */
  workedIntervals:readonly AttendancePolicyInterval[]|null;
  eligibleActualIntervals:readonly AttendancePolicyInterval[]|null;
@@ -26,6 +31,8 @@ export type PolicyDurationProposalInput={
  method:PolicyDurationMethod;approval:'approved'|'policyAuto'|'pending'|'rejected'|'unknown';
  allocationByClass:Partial<Record<AttendancePolicyDayClass,'earliest'|'latest'>>;
 };
+/** Board 24f1f0c9: a version-2 revision ("rules from pattern"). No Stage 1 owner loads or writes one; Stage 2 will. */
+export type PolicyDurationProposalInputV2=Omit<PolicyDurationProposalInput,'policy'>&{policy:AttendanceGroupPolicyV2};
 export type PolicyDurationSelectionStep=
  |{kind:'disabled';before:number;after:0}
  |{kind:'breaks';basis:'actual'|'approvedPlan';before:number;after:number}
@@ -37,7 +44,7 @@ export type PolicyDurationSelectionStep=
 export type PolicyRoundingCountAttribution={kind:'roundingCount';minutes:number;direction:'earliest'|'latest';
  partSequence:number;calendarDate:string;dayClass:AttendancePolicyDayClass;anchor:AttendancePolicyInterval};
 export type PolicyDurationProposal=
- |{status:'unavailable';reason:'workedEvidenceUnavailable'|'eligibleEvidenceUnavailable'|'approvalUnavailable'|'plannedEvidenceUnavailable'|'lateEvidenceUnavailable'|'calendarUnavailable'|'holidayDesignationUnavailable'|'durationLimitExceeded'|'formulaAllocationUnavailable';date?:string;authority:'proposalOnly'}
+ |{status:'unavailable';reason:'workedEvidenceUnavailable'|'eligibleEvidenceUnavailable'|'approvalUnavailable'|'plannedEvidenceUnavailable'|'lateEvidenceUnavailable'|'calendarUnavailable'|'holidayDesignationUnavailable'|'durationLimitExceeded'|'formulaAllocationUnavailable'|'patternRulesUnavailable';date?:string;authority:'proposalOnly'}
  |{status:'calculated';authority:'proposalOnly';intervalBasis:'actual'|'approvedPlan';lateOffsetMinutes:number;selectionSteps:PolicyDurationSelectionStep[];
    parts:(AttendancePolicyPart&{allocatedPayableMinutes:number;allocations:AttendancePolicyInterval[]})[];
    classes:{dayClass:AttendancePolicyDayClass;
@@ -62,11 +69,14 @@ export function selectAttendancePolicyCandidate(input:{eligibleIntervals:readonl
  return {state:'known' as const,candidate,afterOffset,lateMinutes};
 }
 
-export function deriveAttendancePolicyDurationProposal(input:PolicyDurationProposalInput):PolicyDurationProposal{
+export function deriveAttendancePolicyDurationProposal(input:PolicyDurationProposalInput|PolicyDurationProposalInputV2):PolicyDurationProposal{
  overtimeDate(input.sourceDate,'sourceDate');overtimeUuid(input.companyId,'companyId');
- const bound=input.periodMinutes,policy=validateAttendanceGroupPolicy(input.policy,bound);
+ const bound=input.periodMinutes,rules=attendancePolicyRules(input.policy,bound,input.patternRules);
  if(!['actual','preApproved','intersect'].includes(input.method))throw Error('Choose an explicit evidenced approval method.');
  const refuse=(reason:Extract<PolicyDurationProposal,{status:'unavailable'}>['reason']):PolicyDurationProposal=>({status:'unavailable',reason,authority:'proposalOnly'});
+ // 24f1f0c9: version 1 is the revision exactly as validated before; version 2 takes its rules from the resolved pattern.
+ if(rules.state!=='known')return refuse(rules.reason);
+ const policy=rules.policy;
  if(input.workedIntervals===null)return refuse('workedEvidenceUnavailable');
  const work=union(input.workedIntervals,bound),breaks=union(input.unpaidIntervals,bound);
  if(input.eligibleActualIntervals===null)return refuse('eligibleEvidenceUnavailable');
@@ -178,7 +188,7 @@ export type PolicyClockDurationProposal={authority:'proposalOnly';clockEvidence:
  * a caller cannot substitute a worked envelope while selecting Auto or suppress close-event flags.
  * A missing-clock exception must use its separate attestation owner, not this capture adapter. */
 export function deriveAttendancePolicyClockDurationProposal(input:PolicyClockDurationProposalInput):PolicyClockDurationProposal{
- const policy=validateAttendanceGroupPolicy(input.policy,input.periodMinutes);
+ const policy=validateStoredAttendanceGroupPolicy(input.policy,input.periodMinutes);
  const clockEvidence=input.clocks===null?null:attendancePolicyClockSecondEvidence(input.clocks,policy.clock,input.periodMinutes);
  const workedIntervals=clockEvidence?.complete?clockEvidence.minuteIntervals.map(interval=>({from:interval.inAbs,to:interval.outAbs})):null;
  const eligibleActualIntervals=workedIntervals===null||input.actualEligibilityWindows===null?null:
@@ -189,8 +199,12 @@ export function deriveAttendancePolicyClockDurationProposal(input:PolicyClockDur
 /** 2f803985 — Show Lateness Exception After Offset. The lateness the overtime offset could not absorb
  * (20 late against 10 eligible leaves 10). Recorded lateness and clocks are unchanged; this is only the
  * remaining figure the exception reports. Null when the setting is off or the proposal is not calculated. */
-export function attendancePolicyLatenessAfterOffset(policy:AttendanceGroupPolicy,duration:PolicyDurationProposal|undefined):
- {lateMinutes:number;offsetMinutes:number;remainingMinutes:number}|null{
+export function attendancePolicyLatenessAfterOffset(stored:StoredAttendanceGroupPolicy,duration:PolicyDurationProposal|undefined,
+ patternRules?:PolicyPatternRules|null):{lateMinutes:number;offsetMinutes:number;remainingMinutes:number}|null{
+ // 24f1f0c9: a version-1 revision is read exactly as before; version 2 reads the resolved pattern's rules.
+ let policy:AttendanceGroupPolicy;
+ if(stored.version===2){const rules=attendancePolicyRules(stored,3*1440,patternRules);if(rules.state!=='known')return null;policy=rules.policy;}
+ else policy=stored;
  if(!policy.overtime.enabled||!policy.overtime.offsetLateness||policy.overtime.showLatenessExceptionAfterOffset!==true
   ||duration?.status!=='calculated')return null;
  const step=duration.selectionSteps.find(row=>row.kind==='lateOffset');

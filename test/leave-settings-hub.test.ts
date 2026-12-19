@@ -13,6 +13,8 @@ const expectedSettings = [
   '/admin/leave-config/types', '/admin/leave-config/shared-groups', '/admin/leave-config/balance-health', '/admin/leave-config/generate',
   '/admin/leave-config/earned-accrual', '/admin/leave-config/approval-chains',
   '/admin/leave-config/company-rules', '/admin/leave-config/special-setting',
+  // f03e1456 — Leave Reasons, after Special Setting.
+  '/admin/leave-config/reasons',
   // 73772a36 (revision 3) — Leave Management left the Settings cards; it is a Leave > HR row (expectedOperations).
   // 67ecc50f — Leave Data Import left the HR group and is the LAST card, so every existing card keeps its place.
   '/admin/leave-config/data-import',

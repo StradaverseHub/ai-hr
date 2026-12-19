@@ -107,6 +107,9 @@ const BOUNDARIES = [
   // 73772a36 — the Leave Management workspace's reads (header, entitlement overview, details). BOTH lists, same
   // reasoning as its sibling above; outside callers reach it through packs/leave/service.
   'core/leave-management',
+  // 9fc1a7ab — Review & Activate's checks (the Leave Policy tab and the activation guard in archiveLeaveType). BOTH
+  // lists, same reasoning as its siblings; it reads the rounding validator of core/leave-compute.
+  'core/leave-policy-review',
   'core/leave-split-review',
   'core/benefit-scheme',
   // 6e9a126e — the entitlement redesign's new layer + its archive reader. In BOTH lists, same reasoning as
@@ -136,6 +139,10 @@ const BOUNDARIES = [
   // for the reason every note above gives. No allowlist entry: its outside callers (app/leave/on-behalf/) are
   // always-allowed and reach it through packs/leave/service.
   'core/leave-on-behalf',
+  // f03e1456 — Leave Settings > Leave Reasons (the list and the application's reason decision, which core/leave.ts
+  // calls). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
+  // packs/leave/service.
+  'core/leave-reason',
 ];
 
 /** The pack surface (see packs/leave/index.ts header): wiring/facade, implementation, routes. */
@@ -161,6 +168,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-credit-request.ts', // r343 cbfa8b0b — see the BOUNDARIES note above
   'core/leave-inquiry.ts',
   'core/leave-management.ts', // 73772a36 — see the BOUNDARIES note above
+  'core/leave-policy-review.ts', // 9fc1a7ab — see the BOUNDARIES note above
   'core/leave-split-review.ts',
   'core/leave-credit-history.ts', // r389 bc3e203d — see the BOUNDARIES note above
   'core/benefit-scheme.ts',
@@ -171,6 +179,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-type-tab-save.ts', // 3ac01b97 — see the BOUNDARIES note above
   'core/entitlement-selection.ts', // 16282297 — see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
+  'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
   'core/leave-generation.ts', // 93249794 — a leave SERVICE (it drives openLeaveYear), so it is pack
   // implementation, not a consumer. Declared here rather than allowlisted, following entitlement-template's
   // precedent: the allowlist is audited debt that may only shrink.

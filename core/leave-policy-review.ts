@@ -1,0 +1,144 @@
+/**
+ * 9fc1a7ab (Stage 1) — REVIEW & ACTIVATE: the checks a leave type's policy is read against before it is offered to
+ * employees and processed. Pure, so the Leave Policy tab, the activation guard in `archiveLeaveType` and the tests
+ * read one definition.
+ *
+ * TWO KINDS OF FINDING, and the split is deliberately conservative:
+ *
+ *  · BLOCKING — the stored rule is one the engine cannot act on as written. Activation (`archiveLeaveType` with
+ *    archived=false) is refused while any is present, so a new leave type, which starts inactive, stays inactive
+ *    until they are fixed. Only states the editors themselves already refuse to save are blocking, so no figure or
+ *    rule is invented here: an Event / Lifetime Quota cycle with no days per event, a custom rounding table with
+ *    an error (the editor's own `roundingBandErrors`), and an Earned Accrual method on a leave type that is not the
+ *    Annual Leave (the refusal `setLeaveTypeRules` makes, judged by the same `isEarnedMethod` / `isEarnedAccrualType`).
+ *  · WARNING — the policy works but probably not as intended: no leave cycle of its own (the company's is used), the
+ *    earning method was never chosen (the type grants and earns nothing), no entitlement table in force, employees no
+ *    table reaches, employees in two tables, a negative balance with no limit. They are shown with a link to fix
+ *    them and do not stop activation, because a leave type with no table (unpaid leave) or with the company's cycle
+ *    is a real and working configuration today.
+ *
+ * Each finding names the step that fixes it, so the screen can link straight to it.
+ */
+import { roundingBandErrors } from './leave-compute';
+import { isEarnedAccrualType, isEarnedMethod } from './leave';
+
+export type LeavePolicyStep = 'cycle' | 'earning' | 'carry' | 'balance' | 'application' | 'tables' | 'assignment';
+
+export type LeavePolicyFinding = {
+  /** Stable code; the screen's message key is `review.check.<code>`. */
+  code:
+    | 'eventDaysMissing'
+    | 'roundingInvalid'
+    | 'entitlementRoundingInvalid'
+    | 'earnedMethodNotAnnual'
+    | 'cycleNotChosen'
+    | 'earningNotChosen'
+    | 'noTableInForce'
+    | 'employeesUncovered'
+    | 'employeesInTwoTables'
+    | 'negativeWithoutLimit';
+  severity: 'blocking' | 'warning';
+  step: LeavePolicyStep;
+  /** A count the message quotes, where it has one. */
+  count?: number;
+};
+
+/** The leave type columns the checks read. All of them are on `leave_type`; nothing is read from a second store. */
+export type LeavePolicyRuleFacts = {
+  /** The statutory role and the code: together they say whether the type is the Annual Leave (`isEarnedAccrualType`). */
+  role: string | null;
+  code: string;
+  accrualMethod: string | null;
+  yearCycleOverride: string | null;
+  eventDaysPerEvent: number | null;
+  accrualUnconfigured: unknown;
+  roundingMethod: string | null;
+  roundingBands: unknown;
+  entitlementRoundingMethod: string | null;
+  entitlementRoundingBands: unknown;
+  allowNegativeBalance: boolean | null;
+  maxNegativeBalance: number | null;
+};
+
+/** What the Entitlement Table and Employee Assignment tabs already know about the type, as at today. */
+export type LeavePolicyTableFacts = {
+  tablesInForce: number;
+  uncoveredEmployees: number;
+  employeesInTwoTables: number;
+};
+
+/** The findings that refuse activation. Read only from the leave type's own columns. */
+export function leavePolicyBlockingFindings(r: LeavePolicyRuleFacts): LeavePolicyFinding[] {
+  const out: LeavePolicyFinding[] = [];
+  if (r.yearCycleOverride === 'event' && !(Number(r.eventDaysPerEvent) > 0)) {
+    out.push({ code: 'eventDaysMissing', severity: 'blocking', step: 'cycle' });
+  }
+  if (r.roundingMethod === 'custom' && r.roundingBands != null && roundingBandErrors(r.roundingBands).length > 0) {
+    out.push({ code: 'roundingInvalid', severity: 'blocking', step: 'earning' });
+  }
+  if (
+    r.entitlementRoundingMethod === 'custom' &&
+    r.entitlementRoundingBands != null &&
+    roundingBandErrors(r.entitlementRoundingBands).length > 0
+  ) {
+    out.push({ code: 'entitlementRoundingInvalid', severity: 'blocking', step: 'earning' });
+  }
+  // Earned Accrual (Monthly, Daily, Yearly at the end of the year …) applies only to the Annual Leave:
+  // `setLeaveTypeRules` refuses to set it on any other type, so activation refuses to start one that carries it.
+  if (isEarnedMethod(r.accrualMethod) && !isEarnedAccrualType({ role: r.role, code: r.code })) {
+    out.push({ code: 'earnedMethodNotAnnual', severity: 'blocking', step: 'earning' });
+  }
+  return out;
+}
+
+/** Every finding for the Review & Activate step: the blocking ones first, then the warnings. */
+export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicyTableFacts): LeavePolicyFinding[] {
+  const out = leavePolicyBlockingFindings(r);
+  if (r.yearCycleOverride == null) out.push({ code: 'cycleNotChosen', severity: 'warning', step: 'cycle' });
+  if (r.accrualUnconfigured != null) out.push({ code: 'earningNotChosen', severity: 'warning', step: 'earning' });
+  // An Event / Lifetime Quota type grants per event, not from a table.
+  if (r.yearCycleOverride !== 'event' && tables.tablesInForce === 0) {
+    out.push({ code: 'noTableInForce', severity: 'warning', step: 'tables' });
+  }
+  if (tables.uncoveredEmployees > 0) {
+    out.push({ code: 'employeesUncovered', severity: 'warning', step: 'assignment', count: tables.uncoveredEmployees });
+  }
+  if (tables.employeesInTwoTables > 0) {
+    out.push({ code: 'employeesInTwoTables', severity: 'warning', step: 'assignment', count: tables.employeesInTwoTables });
+  }
+  if (r.allowNegativeBalance === true && r.maxNegativeBalance == null) {
+    out.push({ code: 'negativeWithoutLimit', severity: 'warning', step: 'balance' });
+  }
+  return out;
+}
+
+/** 9fc1a7ab — a duplicate is never the Annual Leave (no role, a new code), so `duplicateLeaveType` does not carry an
+ *  Earned Accrual method over; the Duplicate confirmation says so before it is pressed. */
+export function duplicateDropsEarnedMethod(accrualMethod: string | null | undefined): boolean {
+  return isEarnedMethod(accrualMethod);
+}
+
+/** Activation is allowed when nothing blocks it. */
+export function leavePolicyMayActivate(findings: readonly LeavePolicyFinding[]): boolean {
+  return !findings.some((f) => f.severity === 'blocking');
+}
+
+/** The service's English wording of each blocking finding (the screen words every finding from its catalogues). */
+const BLOCKING_TEXT_EN: Partial<Record<LeavePolicyFinding['code'], string>> = {
+  eventDaysMissing: 'the Event / Lifetime Quota cycle has no days per event',
+  roundingInvalid: 'the custom rounding table has an error',
+  entitlementRoundingInvalid: 'the custom entitlement rounding table has an error',
+  earnedMethodNotAnnual: 'Earned Accrual applies only to your Annual Leave; choose an entitlement-based earning method',
+};
+
+/** Thrown by `archiveLeaveType` when a leave type is restored (activated) with a blocking finding. */
+export class LeavePolicyActivationError extends Error {
+  constructor(public readonly findings: LeavePolicyFinding[]) {
+    super(
+      `This leave type cannot be made active yet: ${findings
+        .map((f) => BLOCKING_TEXT_EN[f.code] ?? f.code)
+        .join('; ')}. Fix it on the Leave Policy tab (Review & Activate), then make it active.`,
+    );
+    this.name = 'LeavePolicyActivationError';
+  }
+}

@@ -155,7 +155,12 @@ const rulesSection = <LeaveTypeApprovalRules leaveTypeId={LEAVE_TYPE} rules={RUL
 type SaveSpy = Mock<SaveLeaveTypeTab>;
 const saveSpy = (): SaveSpy => vi.fn<SaveLeaveTypeTab>(async (input) => ({ ok: true, saved: input.cards.length }));
 
-function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy(), extra: { data?: LeaveTypeTabsData } = {}) {
+function mount(
+  loc: Locale,
+  openTab: TabKey,
+  saveTab: SaveLeaveTypeTab = saveSpy(),
+  extra: { data?: LeaveTypeTabsData; view?: 'type' | 'policy' } = {},
+) {
   const errors: string[] = [];
   const view = render(
     <NextIntlClientProvider
@@ -174,6 +179,7 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
         entitlementTablesSection={defaultTableSection}
         approvalReadoutSection={rulesSection as ReactNode}
         openTab={openTab}
+        view={extra.view}
         updateTypeAction={noop}
         archiveTypeAction={noop}
         deleteTypeAction={noop}
@@ -270,6 +276,48 @@ describe('0a9934e0 stage 1 · Step 1 holds the application rules, in the plan\'s
     await user.click(within(row).getByRole('button', { name: R.movedEdit }));
     expect(identityPanel(view.container).hidden).toBe(false);
     expect(panel(view.container, 'application').hidden).toBe(true);
+  });
+
+  // 9fc1a7ab (Leave Configuration tabs) — Step 1 is drawn on the Leave Type tab only, so on the Leave Policy tab each
+  // read-only line's "Edit in Step 1" is a link to Step 1 of this leave type there, not a step this page cannot draw.
+  it('on the Leave Policy tab, "Edit in Step 1" links to Step 1 on the Leave Type tab', () => {
+    const { view, errors } = mount('en', 'application', saveSpy(), { view: 'policy' });
+    expect(identityPanel(view.container), 'Step 1 is not drawn on the Leave Policy tab').toBeNull();
+    const href = `/admin/leave-config/types?openType=${LEAVE_TYPE}&openStep=identity#type-${LEAVE_TYPE}`;
+    for (const id of ['moved-max-consecutive', 'moved-backdating', 'moved-min-advance', 'moved-day-type-inclusion', 'moved-attachment', 'moved-reason']) {
+      const row = panel(view.container, 'application').querySelector(`[data-testid="${id}"]`) as HTMLElement;
+      expect(row, id).not.toBeNull();
+      const link = within(row).getByRole('link', { name: R.movedEdit });
+      expect(link.getAttribute('href'), id).toBe(href);
+      expect(within(row).queryByRole('button', { name: R.movedEdit })).toBeNull();
+    }
+    expect(errors).toEqual([]);
+    // The rules step (drawn when opened) carries the same link for carry forward.
+    cleanup();
+    const policy = mount('en', 'entitlement', saveSpy(), { view: 'policy' });
+    const carry = panel(policy.view.container, 'entitlement').querySelector('[data-testid="moved-carry-forward"]') as HTMLElement;
+    expect(within(carry).getByRole('link', { name: R.movedEdit }).getAttribute('href')).toBe(href);
+  });
+
+  // 9fc1a7ab — the attachment hint in Application Fields names where the attachment details are from the tab the reader
+  // is on: step 4 of the five steps, or step 2 of the Leave Policy tab when Step 1 is drawn on the Leave Type tab.
+  it.each(LOCALES)('%s — the attachment hint names the step that holds the attachment details', (loc) => {
+    const C = CATALOGUES[loc].admin as unknown as typeof en.admin;
+    const R2 = C.leaveConfigTypes.step1Rules;
+    const hint = (container: HTMLElement) =>
+      (identityPanel(container).querySelector('[data-testid="step1-application-fields"]') as HTMLElement).textContent ?? '';
+    const five = mount(loc, 'identity');
+    const step4 = R2.fieldsPlaceStep.replace('{n}', '4').replace('{name}', C.leaveConfigTypes.tab.application);
+    expect(hint(five.view.container)).toContain(R2.fieldsHelp.replace('{place}', step4));
+    expect(five.errors).toEqual([]);
+    cleanup();
+    const typeTab = mount(loc, 'identity', saveSpy(), { view: 'type' });
+    const step2 = R2.fieldsPlaceOtherTab
+      .replace('{n}', '2')
+      .replace('{name}', C.leaveConfigTypes.policyTab.application)
+      .replace('{tab}', C.leaveConfigMap.item.leavePolicy);
+    expect(hint(typeTab.view.container)).toContain(R2.fieldsHelp.replace('{place}', step2));
+    expect(typeTab.errors).toEqual([]);
   });
 
   it('the read-only lines say what is stored', () => {
