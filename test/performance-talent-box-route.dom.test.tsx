@@ -92,9 +92,9 @@ describe('the standalone Talent Box page',()=>{
   // BU keeps the registry's per-axis lists; the board link stays on this session.
   expect(tabs.map(tab=>tab.getAttribute('href'))).toEqual(['/performance/calibration?axis=performance','/performance/calibration?axis=potential','/performance/calibration/talent-box?session=session']);
   const region=board();
-  expect(within(region).getByText('Talent Box ▸ Business unit')).toBeTruthy();
+  expect(within(region).getByText('Talent Box ▸ Company')).toBeTruthy();
   expect(within(region).getByRole('heading',{name:'BU review'})).toBeTruthy();
-  for(const pill of ['1 person','1 business unit','1 of 1 placed','Open for review'])expect(within(region).getByText(pill)).toBeTruthy();
+  for(const pill of ['1 person','1 company','1 of 1 placed','Open for review'])expect(within(region).getByText(pill)).toBeTruthy();
   expect(region.querySelector('[data-board-state]')?.getAttribute('data-board-state')).toBe('open');
   expect(within(region).getByLabelText('Department')).toBeTruthy();expect(within(region).getByLabelText('Job grade')).toBeTruthy();
   expect(within(region).getAllByRole('tab').map(tab=>tab.textContent)).toEqual(['9-box','Table','PIP/Improvement 0','Solid Core 0','Star 1','Super Star 0']);
@@ -151,7 +151,7 @@ describe('the standalone Talent Box page',()=>{
   ports.calibration.mockResolvedValue(view('bg',{units:[unit('x','Unit X'),unit('y','Unit Y')],rows:[person('a','Ana Lim','x'),person('b','Ben Ong','y','BE','Low')]}));
   await open();
   const region=board();
-  expect(within(region).getByText('Talent Box ▸ Business group')).toBeTruthy();
+  expect(within(region).getByText('Talent Box ▸ Group')).toBeTruthy();
   expect(within(region).getByRole('group',{name:en.onehr.talentBoard.businessUnit})).toBeTruthy();
   expect(screen.getByRole('button',{name:'All 2'}).getAttribute('aria-pressed')).toBe('true');
   const bar=()=>region.querySelector('footer')!;

@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { todayInKualaLumpur } from '@/lib/hr-date';
+import { ORGANISATION_NAME_DEFAULTS } from '@/lib/organisation-names';
 import {
   analyticsBreakdownGroups, analyticsMonthBand, analyticsMonthBands, analyticsPerformance, analyticsPositions,
   analyticsRatio, analyticsTalent, averageIncreaseAndCr, bonusMetrics, payPositionMetrics, rangePosition, salaryMetrics,
@@ -56,7 +57,8 @@ export async function GET(request: Request) {
         const unit = selected.get(row.unitId)!;
         const scope = {
           'Report date': date, View: title, 'Salary basis': basis, Cycle: unit.cycle, Company: unit.company,
-          'Business unit': unit.unit, 'Employee code': row.employeeCode, Name: row.name, 'Job grade': row.grade,
+          // Board 3c752416: the business_unit level's column reads Business Group.
+          [ORGANISATION_NAME_DEFAULTS.en['businessGroup.one']]: unit.unit, 'Employee code': row.employeeCode, Name: row.name, 'Job grade': row.grade,
           Department: row.department?.name ?? '', Talent: row.talent ?? '', Performance: row.performance ?? '',
         };
         if (view === 'salary') {

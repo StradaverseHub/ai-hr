@@ -103,7 +103,7 @@ describe('Team Review company form (v42)',()=>{
  });
  it('tells the Company CEO how many BU CEO direct reports are not listed, and keeps PIP / ER lines off their Flags panel',async()=>{
   ports.read.mockResolvedValue(view({bgHiddenCount:1,flags:[{code:'ELIG-02',severity:'block',message:'Record the BU CEO and PBP case decision.',entryId:'private'}]}));await show();
-  expect(screen.getByText('1 BU CEO direct report is not listed here. The BU CEO sets their recommendation; the company budget totals include it.')).toBeTruthy();
+  expect(screen.getByText('1 BG CEO direct report is not listed here. The BG CEO sets their recommendation; the company budget totals include it.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:'Flags · 1'}));
   const flags=within(screen.getByRole('dialog'));
   expect(flags.getByText(t.flags.caseWaiting)).toBeTruthy();

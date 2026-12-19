@@ -9,8 +9,9 @@ import {informationCorrectionOptions,previewInformationCorrection,correctInforma
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
 import {createImportAttemptTx,lockImportAttemptTx,importAttemptEventsTx,importAttemptItemsTx,recordImportItemTx,recordImportEventTx,sealImportPlan,ImportHistoryError,type ImportAttemptDetail} from './import-history';
 import {parseInformationWorkbookVersioned} from '../lib/information-correction-workbook';
-import {INFORMATION_FIELD_CAPTIONS,INFORMATION_LABEL_FIELDS,type InformationChanges,type InformationField,type InformationHeader,type InformationImportPlan,type InformationImportResult,type InformationLogRow} from '../lib/information-correction';
+import {INFORMATION_FIELD_CAPTIONS,INFORMATION_LABEL_FIELDS,informationHeaderCaption,type InformationChanges,type InformationField,type InformationHeader,type InformationImportPlan,type InformationImportResult,type InformationLogRow} from '../lib/information-correction';
 import {publicErrorMessage} from '../lib/public-error';
+import {ORGANISATION_NAME_DEFAULTS} from '../lib/organisation-names';
 import {pgSqlState} from '../lib/db-error';
 const rowError=(error:unknown)=>error instanceof InformationCorrectionError?error.message:publicErrorMessage(error);
 /** Employments by company and Employee ID, for every key in one statement; `view` adds the Workforce view check. */
@@ -139,7 +140,8 @@ export async function confirmInformationUpload(ctx:SessionContext,input:{attempt
 
 /** The values an item records: the changed fields only, so a 26-field preimage does not crowd the log. */
 function changedLabels(values:Record<string,string|null>,changed:readonly string[]){return Object.fromEntries(changed.map(field=>[field,values[field]??null]));}
-const ORGANISATION_COLUMNS=[['Business Unit','business_unit','businessUnitId','Business Units'],['Department','department','departmentId','Departments'],['Position','position','positionId','Positions']] as const;
+// Board 3c752416: the reference sheet the template names for the `business_unit` level (lib/information-correction-workbook.ts).
+const ORGANISATION_COLUMNS=[['Business Unit','business_unit','businessUnitId',ORGANISATION_NAME_DEFAULTS.en['businessGroup.other']],['Department','department','departmentId','Departments'],['Position','position','positionId','Positions']] as const;
 const LABEL_COLUMNS=INFORMATION_LABEL_FIELDS.map(field=>[INFORMATION_FIELD_CAPTIONS[field],field] as const);
 const PLAIN_COLUMNS=(['probationValue','probationUnit','extendedProbationValue','extendedProbationUnit','confirmationDate','noticeBeforeConfirmationValue','noticeBeforeConfirmationUnit','noticeAfterConfirmationValue','noticeAfterConfirmationUnit'] as const).map(field=>[INFORMATION_FIELD_CAPTIONS[field],field] as const);
 /** ccd3a65c — version 2 cells resolved against the resulting company's options. Labels, periods and dates are
@@ -148,7 +150,7 @@ function extendedChanges(options:Awaited<ReturnType<typeof informationCorrection
  for(const [header,kind,field,sheet] of ORGANISATION_COLUMNS){
   const value=values[header];if(!value)continue;
   const found=options.organisation.filter(row=>row.companyId===companyId&&row.kind===kind&&row.code.toUpperCase()===value.toUpperCase());
-  if(found.length!==1)throw new InformationCorrectionError(`${header}: "${value}" is not an option for this company. Check the ${sheet} reference sheet.`);
+  if(found.length!==1)throw new InformationCorrectionError(`${informationHeaderCaption(header)}: "${value}" is not an option for this company. Check the ${sheet} reference sheet.`);
   changes[field]=found[0].id;
  }
  for(const [header,field] of [...LABEL_COLUMNS,...PLAIN_COLUMNS]){const value=values[header];if(value)changes[field]=value;}

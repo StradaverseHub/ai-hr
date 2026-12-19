@@ -1,8 +1,12 @@
 import { pmBands,type PMBand } from './model';
+import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
+
+/** The parent-company tier's short name (the BG CEO seat's tier), filled from the organisation names. */
+const GROUP=ORGANISATION_NAME_DEFAULTS.en['groupRoot.short'];
 
 export type GroupMode='after'|'replace'|'blend';
 export type BandSuggestion={band:PMBand|null;tie:[PMBand,PMBand]|null;why:'bg_only'|'group_only'|'group'|'agree'|'halfway'|'blend'};
-export const finalBandExplanation:Record<BandSuggestion['why'],string>={bg_only:'only the BG call is available',group_only:'the Group call, with no BG call',group:'the Group call',agree:'both calls agree',halfway:'halfway between the two calls',blend:'the weighted blend of the two calls'};
+export const finalBandExplanation:Record<BandSuggestion['why'],string>={bg_only:`only the ${GROUP} call is available`,group_only:`the calibration group call, with no ${GROUP} call`,group:'the calibration group call',agree:'both calls agree',halfway:'halfway between the two calls',blend:'the weighted blend of the two calls'};
 /** Source calib_suggest: blend ordinal ranks, never scores or money; an exact half is a human choice. */
 export function suggestFinalBand(bg:PMBand|null,group:PMBand|null,mode:GroupMode,bgWeight=50):BandSuggestion {
  if(!group)return {band:bg,tie:null,why:'bg_only'};

@@ -47,7 +47,7 @@ describe('Organisation names page', () => {
     expect(within(legalEntity).getByLabelText(t.forms.other)).toHaveAttribute('placeholder', 'Companies');
     const roles = within(english).getByRole('group', { name: t.roles.title });
     expect(within(roles).getByLabelText(t.roles.legalEntityCeo)).toHaveValue('Entity CEO');
-    expect(within(roles).getByLabelText(t.roles.businessGroupCeo)).toHaveAttribute('placeholder', 'BU CEO');
+    expect(within(roles).getByLabelText(t.roles.businessGroupCeo)).toHaveAttribute('placeholder', 'BG CEO');
   });
 
   it('renders in Malay with the Malay default names', async () => {
@@ -57,7 +57,7 @@ describe('Organisation names page', () => {
     const legalEntity = within(malay).getByRole('group', { name: t.levels.legalEntity.title });
     expect(within(legalEntity).getByLabelText(t.forms.one)).toHaveAttribute('placeholder', 'Syarikat');
     const businessGroup = within(malay).getByRole('group', { name: t.levels.businessGroup.title });
-    expect(within(businessGroup).getByLabelText(t.forms.one)).toHaveAttribute('placeholder', 'Unit Perniagaan');
+    expect(within(businessGroup).getByLabelText(t.forms.one)).toHaveAttribute('placeholder', 'Kumpulan Perniagaan');
     expect(within(businessGroup).getByLabelText(t.forms.one)).toHaveAttribute('lang', 'ms');
   });
 

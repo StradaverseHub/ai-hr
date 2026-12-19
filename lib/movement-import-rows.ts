@@ -15,6 +15,7 @@ import { HIRE_INFORMATION_FORM_IDS } from './hire-information-form-contract';
 import {movementRecordLimits} from './movement-type-csv';
 import {personnelImportOptionLookup} from './personnel-import-lookup';
 import type {PersonnelLabelResolver} from './personnel-import-contract';
+import {EARLIER_BUSINESS_GROUP_NAMES,ORGANISATION_NAME_DEFAULTS} from './organisation-names';
 export const MOVEMENT_SHEET='Movements';
 /** 646355e5 slice C — template version 4 appends Action, Movement Event ID and Reason to the eight version 3
  * columns. Appending keeps every version 3 column at its position; a version 3 file (or 8-column CSV) is read
@@ -63,6 +64,9 @@ export function movementTypeDisplay(types:MovementWorkbookType[],type:MovementWo
 }
 const UUID=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const key=(value:string)=>value.trim().toLowerCase();
+/** Board 3c752416: the level's earlier names (any language) and its names now (any language), as header keys. */
+const EARLIER_BUSINESS_GROUP_KEYS=new Set(EARLIER_BUSINESS_GROUP_NAMES.map(key));
+const BUSINESS_GROUP_KEYS=new Set([...EARLIER_BUSINESS_GROUP_KEYS,...Object.values(ORGANISATION_NAME_DEFAULTS).flatMap(names=>[key(names['businessGroup.one']),key(names['businessGroup.other'])])]);
 /** The header's template version: the eight version 3 captions, all eleven (version 4), or the seven version 5
  * captions; null otherwise. */
 export function movementHeaderVersion(header:string[],resolvers:PersonnelLabelResolver[]):MovementTemplateVersion|null{
@@ -192,8 +196,10 @@ export function movementRowsToRecords(rows:MovementSheetRow[],types:MovementWork
   // movement's own type cannot change (not_applicable), exactly as it does for a Create.
   const fields=resolvers.flatMap(resolve=>action==='history'?movementHistorySystemFields(resolve,type?.behaviour):
    fieldType?movementSystemFields(fieldType,resolve):types.flatMap(t=>movementSystemFields(t,resolve)));
-  const field=fields.find(f=>key(f.key)===key(fieldRaw)||key(f.label)===key(fieldRaw));
-  if(!field&&['business unit','businessunitid','business_unit'].includes(key(fieldRaw))){if(record.ignoredOrganisation?.businessUnit!==undefined)record.errors.push('duplicate_system_field:businessUnitId');else record.ignoredOrganisation={...record.ignoredOrganisation,businessUnit:afterRaw};continue;}
+  // Board 3c752416: a System Field named as an earlier template named the level (Business Unit, in any language) is
+  // still the Business Group field.
+  const field=fields.find(f=>key(f.key)===key(fieldRaw)||key(f.label)===key(fieldRaw)||f.key==='businessUnitId'&&EARLIER_BUSINESS_GROUP_KEYS.has(key(fieldRaw)));
+  if(!field&&(['business unit','businessunitid','business_unit'].includes(key(fieldRaw))||BUSINESS_GROUP_KEYS.has(key(fieldRaw)))){if(record.ignoredOrganisation?.businessUnit!==undefined)record.errors.push('duplicate_system_field:businessUnitId');else record.ignoredOrganisation={...record.ignoredOrganisation,businessUnit:afterRaw};continue;}
   if(!field){record.errors.push('unknown_system_field:'+fieldRaw.slice(0,100));continue;}
   if(record.before![field.key]!==undefined||field.key==='incrementAmount'&&record.incrementAmount!==undefined||field.key!=='incrementAmount'&&record.cells[field.key as keyof MovementImportRecord['cells']]!==undefined){record.errors.push('duplicate_system_field:'+field.key);continue;}
   if(action==='update'&&field.key==='incrementAmount'){record.errors.push('increment_amount_not_for_update');continue;}

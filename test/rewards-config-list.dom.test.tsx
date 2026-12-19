@@ -134,7 +134,7 @@ describe('Shared configuration visibility (56595838)', () => {
   });
   it('says plainly when no shared configuration exists, links to create one and shows the standard settings', () => {
     render(wrap(<RewardReviewCreateForm {...props} />));
-    expect(screen.getByText(/None for this company, business unit and year/)).toBeTruthy();
+    expect(screen.getByText(/None for this company, business group and year/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Create a shared configuration' }).getAttribute('href')).toBe('/admin/rewards/shared');
     fireEvent.click(screen.getByRole('button', { name: 'View settings' }));
     expect(within(screen.getByRole('dialog')).getByText(`Standard settings for ${year}`)).toBeTruthy();

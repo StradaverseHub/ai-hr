@@ -46,6 +46,7 @@ import { assessmentImportRecords, importKpiDefinition, importValue, kpiLibraryTe
 import framework from './framework.json';
 import { settingModerator, assertCurveLock, assessmentDraftSchema, type AssessmentDraft, type DraftKind } from './journey-model';
 import { assertWindow, checkInAnswers, ratedPerformance, kpiApprovers, pendingKpiApprover, pendingSettingApprover, bandFor, evidenceResponseSchema, careerSchema, competencySchema, defaultPolicy, frameworkFor, goalSchema, kpiSchema,kpiSettingInputSchema, pmBands, policySchema, potentialReferenceCurve, potential, potentialBands, resolveBand, scoreAnswers, scorecard, talentCategory, tiers, validateScorecard, type Competency, type FrozenResult, type KPI, type PMBand, type Policy, type PotentialBand, type Statement, statementSchema, type Tier, type WindowCell } from './model';
+import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 
 const uuid = z.uuid();
 const note = z.string().trim().max(4000);
@@ -659,7 +660,7 @@ export async function saveOnehrCalibrationTx(tx:Tx,ctx:SessionContext,sessionId:
   assertPrecedingTier(current.rows,session.tier as Tier,session.mode,pm,pot);
   const below=current.rows.filter(d=>tiers.indexOf(d.tier)<tiers.indexOf(session.tier as Tier)&&!(d.tier==='group'&&d.mode==='blend'));
   const baselinePm=session.tier==='group'?p.axis==='performance'?current.input.performance:boxBands(current,session.tier,p.axis).performance:resolveBand(current.input.performance,below.map(d=>({...d,band:d.performance,locked:d.performanceLocked}))).band;
-  if(session.tier==='group'&&p.axis==='performance'&&!baselinePm)throw Error('The line manager rating must be confirmed before Group calibration.');
+  if(session.tier==='group'&&p.axis==='performance'&&!baselinePm)throw Error('The line manager rating must be confirmed before the calibration group decides.');
   const baselinePot=session.tier==='hod'&&current.input.competencyAssigned&&current.input.competencyStatus!=='reviewed'?null:resolveBand(current.input.potential.band,below.map(d=>({...d,band:d.potential,locked:d.potentialLocked}))).band;
   if(session.tier==='hod'&&(pm&&p.performance!=null&&p.performance!==baselinePm&&!p.performanceNote.trim()||pot&&p.potential!=null&&p.potential!==baselinePot&&!p.potentialNote.trim()))throw Error('Explain each changed band.');
   // APR-022 (reverses APR-011): a BU, BG or Group band change needs no reason on any surface; a given one is stored and audited.
@@ -711,7 +712,7 @@ export async function lockOnehrCalibrationTx(tx:Tx,ctx:SessionContext,sessionId:
    const r=await resolved(tx,e.reviewId,cycle.policy);
    if(companyId&&r.input.companyId===companyId)selected.push(e);if(r.input.finalized&&selected.some(x=>x.id===e.id)&&(pm&&!e.performanceLockedAt||pot&&!e.potentialLockedAt))throw Error('An assessment in this cohort is already finalized.');
    const chosen=selected.some(x=>x.id===e.id);
-   if(chosen&&session.tier==='group'&&axis==='performance'&&!r.input.performance)throw Error('The line manager rating must be confirmed before Group calibration.');
+   if(chosen&&session.tier==='group'&&axis==='performance'&&!r.input.performance)throw Error('The line manager rating must be confirmed before the calibration group decides.');
    if(chosen)assertPrecedingTier(r.rows,session.tier as Tier,session.mode,pm,pot);
    if(chosen&&session.tier==='hod'&&(pm&&!e.performanceLockedAt||pot&&!e.potentialLockedAt))throw Error('Save each department decision before locking this review.');
    const baseline=boxBands(r,session.tier,axis);
@@ -743,7 +744,7 @@ export async function lockOnehrCalibrationTx(tx:Tx,ctx:SessionContext,sessionId:
 export async function lockAssessmentGroupPeople(ctx:SessionContext,sessionId:string,expected:number,reviewIds:string[]){
  z.array(uuid).min(1).max(10000).parse(reviewIds);if(new Set(reviewIds).size!==reviewIds.length)throw Error('Select each person once.');
  return withPerformanceTenant(ctx,async tx=>{
-  const {session}=await loadCalibration(tx,sessionId,expected);if(session.tier!=='group')throw Error('This action belongs to Group calibration.');
+  const {session}=await loadCalibration(tx,sessionId,expected);if(session.tier!=='group')throw Error('This action belongs to the calibration group.');
   for(const [i,reviewId] of reviewIds.entries())await lockOnehrCalibrationTx(tx,ctx,sessionId,expected+i,'','performance',reviewId);
  });
 }
@@ -811,7 +812,7 @@ export async function configureAssessmentGroupMode(ctx:SessionContext,sessionId:
  z.enum(['after','replace','blend']).parse(mode);z.number().int().min(1).max(99).parse(bgWeight);
  return withPerformanceTenant(ctx,async tx=>{
   const {session,cycle}=await loadCalibration(tx,sessionId,expected);await requireAdmin(tx,session.cycleId);
-  if(session.tier!=='group'||!['open','calibration'].includes(cycle.native.status))throw Error('The Group mode can change only in an open cycle.');
+  if(session.tier!=='group'||!['open','calibration'].includes(cycle.native.status))throw Error('The calibration group method can change only in an open cycle.');
   const next={mode,bgWeight:mode==='blend'?bgWeight:50};
   await tx.update(onehrCalibration).set({...next,revision:session.revision+1}).where(eq(onehrCalibration.id,sessionId));
   await audit(tx,ctx,sessionId,'group-mode-configured',{previous:{mode:session.mode,bgWeight:session.bgWeight},next});
@@ -835,9 +836,9 @@ export async function decideAssessmentFinalBands(ctx:SessionContext,sessionId:st
   let createdReusable:string|undefined;
   for(const r of selected){
    if(p.action==='reopen'){
-    if(!r.groupLockedAt||r.final?.performance)throw Error('Clear the final band before reopening the Group call.');
+    if(!r.groupLockedAt||r.final?.performance)throw Error('Clear the final band before reopening the calibration group call.');
     const {session:current}=await loadCalibration(tx,sessionId);
-    await unlockOnehrCalibrationTx(tx,ctx,sessionId,current.revision,p.reason||'Reopened for the Group reviewer.','performance',r.reviewId);continue;
+    await unlockOnehrCalibrationTx(tx,ctx,sessionId,current.revision,p.reason||'Reopened for the calibration group reviewer.','performance',r.reviewId);continue;
    }
    if(p.action==='clear'){
     if(!r.final?.performance)throw Error('There is no final band to clear.');
@@ -864,7 +865,7 @@ export async function decideAssessmentFinalBands(ctx:SessionContext,sessionId:st
 export async function exportAssessmentFinalBands(ctx:SessionContext,sessionId:string){
  const view=await getAssessmentFinalBands(ctx,sessionId);
  const myt=(value:Date|string|null|undefined)=>value?new Date(new Date(value).getTime()+8*3600000).toISOString().slice(0,19).replace('T',' '):'';
- return toCsv([['Employee ID','Name','Business group','Company','Department','BG call','Group call','Group locked at (MYT)','Suggested','Final','Reason','Decided by','Decided at (MYT)'],...view.rows.map(r=>[r.employeeCode,r.name,r.businessGroup,r.company,r.department,r.bg??'',r.group??'',myt(r.groupLockedAt),r.suggestion?.band??r.suggestion?.tie?.join(' or ')??'',r.final?.performance??'',r.final?.reason??'',r.final?.by??'',myt(r.final?.at)])]);
+ return toCsv([['Employee ID','Name',ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'],ORGANISATION_NAME_DEFAULTS.en['legalEntity.one'],'Department',`${ORGANISATION_NAME_DEFAULTS.en['groupRoot.short']} call`,'Calibration group call','Calibration group locked at (MYT)','Suggested','Final','Reason','Decided by','Decided at (MYT)'],...view.rows.map(r=>[r.employeeCode,r.name,r.businessGroup,r.company,r.department,r.bg??'',r.group??'',myt(r.groupLockedAt),r.suggestion?.band??r.suggestion?.tie?.join(' or ')??'',r.final?.performance??'',r.final?.reason??'',r.final?.by??'',myt(r.final?.at)])]);
 }
 
 async function calibrationRow(tx:Tx,ctx:SessionContext,entry:typeof onehrCalibrationEntry.$inferSelect,policy:Policy,session:typeof onehrCalibration.$inferSelect,status:string,viewAxis:Axis='both',resolvedInput?:Awaited<ReturnType<typeof resolved>>,includeTalent=true){
@@ -1745,7 +1746,7 @@ export async function saveAssessmentTalentDecision(ctx:SessionContext,sessionId:
  return withPerformanceTenant(ctx,async tx=>{
   const {session,cycle}=await loadCalibration(tx,sessionId,expected);
   if(kind==='specialReward'||kind==='nomination'){if(kind==='nomination'&&session.tier!=='bg')throw Error('Only the BG reviewer can nominate from the Talent Box.');if(!['bu','bg','group','final'].includes(session.tier)||session.lockedAt)throw Error('Special reward pins belong to an open Talent Box.');}
-  else if(!['bg','group','final'].includes(session.tier)||!session.lockedAt)throw Error('Lock BG or Group calibration before confirming talent decisions.');
+  else if(!['bg','group','final'].includes(session.tier)||!session.lockedAt)throw Error(`Lock the ${ORGANISATION_NAME_DEFAULTS.en['groupRoot.one']} CEO or calibration group calibration before confirming talent decisions.`);
   if(!['open','calibration'].includes(cycle.native.status))throw Error('The cycle is closed.');
   if(kind==='pip'&&session.pipLockedAt||kind==='promotion'&&session.promotionLockedAt)throw Error('Reopen this decision list before changing it.');
   const [entry]=await tx.select().from(onehrCalibrationEntry).where(and(eq(onehrCalibrationEntry.sessionId,sessionId),eq(onehrCalibrationEntry.reviewId,reviewId)));

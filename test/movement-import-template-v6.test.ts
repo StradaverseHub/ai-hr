@@ -16,7 +16,8 @@ const tenant='11111111-1111-4111-8111-111111111111',department='33333333-3333-43
 const types=[{code:'transfer',label:'Transfer',behaviour:'transfer'},{code:'salaryadjustment',label:'Salary Adjustment',behaviour:'salaryAdjustment'},{code:'resignation',label:'Resignation',behaviour:'resignation'},{code:'secondment',label:'Secondment',behaviour:'secondment'}];
 const resolve=(_key:string,fallback:string)=>fallback;
 /** The sample's column order, written out (not read from the module under test). */
-const HEADER=['Employee ID','Employee Name (Optional)','Effective Date','Event Type','Company','Business Unit','Department','Position','Job Grade','Employment Type',
+/** Board 3c752416: the business_unit level is captioned Business Group; Business Unit (the sample's caption) still reads. */
+const HEADER=['Employee ID','Employee Name (Optional)','Effective Date','Event Type','Company','Business Group','Department','Position','Job Grade','Employment Type',
  'Division','Branch','Region','Line','Section','Team','Base','Category','Group Join Date (First Hired)','Join Date','Probation Period — Value','Probation Period — Unit',
  'Extended Probation Period — Value','Extended Probation Period — Unit','Confirmation Date','Notice Before Confirmation — Value','Notice Before Confirmation — Unit',
  'Notice After Confirmation — Value','Notice After Confirmation — Unit','Tender Resignation Date','Resignation Date','Last Working Date','Direct Superior','Basic salary','Pay Mode',
@@ -93,6 +94,8 @@ describe('Movement events template (version 6, one row per event)',()=>{
   // Fewer than the sample's 39 columns is not this layout; the sample's 39 plus some of the four added ones is.
   expect(movementWideHeader(HEADER.slice(0,38),[resolve])).toBe(false);
   expect(movementWideHeader(HEADER.slice(0,42),[resolve])).toBe(true);
+  // 3c752416: the level's earlier caption, in English or another shipped language, still names the column.
+  for(const earlier of ['Business Unit','Unit Perniagaan'])expect(movementWideHeader(HEADER.map(caption=>caption==='Business Group'?earlier:caption),[resolve]),earlier).toBe(true);
   const csv=await source('m.csv',Buffer.from(toCsv([sample,row({'Employee ID':'E1001','Effective Date':'2026-12-01','Event Type':'Transfer','Employment Type':'contract','Contract End Date':'2027-11-30'})])));
   expect(csv.fileErrors).toEqual([]);
   expect(csv.records[0]).toMatchObject({employeeCode:'E1001',wide:true,companyFromEmployee:true,errors:[],cells:{kind:'transfer',effectiveDate:'2026-12-01',employmentType:'contract',contractEndDate:'2027-11-30'}});
@@ -111,9 +114,10 @@ describe('Movement events template (version 6, one row per event)',()=>{
   expect(SAMPLE).toHaveLength(39);
   const wb=XLSX.read(await make(),{type:'buffer'});
   const printed=Array.from({length:39},(_,c)=>String(wb.Sheets.Movements[XLSX.utils.encode_cell({r:0,c})]?.v));
-  // Every printed caption is the sample's, in its order, except the spelling the plan settled on.
-  expect(printed).toEqual(SAMPLE.map(caption=>caption==='Employement Type'?'Employment Type':caption));
-  expect(printed.filter((caption,c)=>caption!==SAMPLE[c])).toEqual(['Employment Type']);
+  // Every printed caption is the sample's, in its order, except the spelling the plan settled on and (board 3c752416)
+  // the business_unit level, now the Business Group; the sample's "Business Unit" is still read below.
+  expect(printed).toEqual(SAMPLE.map(caption=>caption==='Employement Type'?'Employment Type':caption==='Business Unit'?'Business Group':caption));
+  expect(printed.filter((caption,c)=>caption!==SAMPLE[c])).toEqual(['Business Group','Employment Type']);
   // The four added columns follow the sample's.
   expect(Array.from({length:4},(_,c)=>wb.Sheets.Movements[XLSX.utils.encode_cell({r:0,c:39+c})]?.v)).toEqual(['Work Location','Termination Reason','Contract End Date','Remarks']);
   // The sample's own header row (39 columns) is read on upload; the missing added columns are blank.

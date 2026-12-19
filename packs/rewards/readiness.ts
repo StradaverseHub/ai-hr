@@ -9,6 +9,9 @@ import {appendEvents,actorOf} from '../../db/events';
 import {recordRewardConfigChangeTx,rewardConfigSummary} from './config-change';
 import {REWARD_READINESS_CODES,isRewardReadinessCode,isRewardCompanyCheck,rewardCompanyRows,rewardReadinessChecks,rewardReadinessRatingsYear,rewardReadinessSummary,rewardReadinessTask,
  type RewardCompanyCheck,type RewardCompanyRow,type RewardReadinessCheck,type RewardReadinessFacts,type RewardReadinessLiveCode} from './readiness-model';
+import {ORGANISATION_NAME_DEFAULTS} from '../../lib/organisation-names';
+/** Board 3c752416: the head of the business_unit level, as the default organisation names call it (BG CEO). */
+const BG_CEO=ORGANISATION_NAME_DEFAULTS.en['role.businessGroupCeo'];
 export * from './readiness-model';
 
 /** Board 343ae9cf — Cycle readiness (docs/adr/2026-11-30-reward-desk-cycle-readiness.md).
@@ -189,7 +192,7 @@ export async function rewardCycleCompanies(ctx:SessionContext,cycleId?:string|nu
 
 export type RewardCompanyOpenOutcome={unitId:string;companyId:string;company:string;outcome:'opened'|'reason-required'|'already-open'|'uploaded';failing:RewardCompanyCheck[];missingRoles:string[];dataBlockers:number};
 const openCompaniesSchema=z.object({cycleId:uuid,unitIds:z.array(uuid).min(1).max(500),reason:z.string().trim().max(2000).optional()}).strict();
-const CHECK_LABEL:Record<RewardCompanyCheck,string>={pat:'PAT',salaryStructure:'Salary structure',bonusMatrix:'Bonus matrix',companyCeo:'Company CEO',buCeo:'BU CEO',pbp:'PBP',
+const CHECK_LABEL:Record<RewardCompanyCheck,string>={pat:'PAT',salaryStructure:'Salary structure',bonusMatrix:'Bonus matrix',companyCeo:'Company CEO',buCeo:BG_CEO,pbp:'PBP',
  approvalRoles:'Approval roles',dataCertified:'Data certified',dataBlockers:'No data blockers'};
 function openRefused(error:unknown):never{
  const code=(error as {code?:unknown})?.code??(error as {cause?:{code?:unknown}})?.cause?.code;

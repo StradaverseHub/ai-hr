@@ -14,7 +14,10 @@ import { messagesForLocale } from '../i18n/catalogs';
 // The plain Node reader the browser checks and performance probes use.
 import { organisationNameDefaults, readFilledCatalog } from '../scripts/organisation-names/filled-catalog.mjs';
 import {
+  BUSINESS_GROUP_ORGANISATION_NAMES,
   DECIDED_ORGANISATION_NAMES,
+  EARLIER_BUSINESS_GROUP_NAMES,
+  LEGAL_ENTITY_TERMS,
   fillOrganisationCatalog,
   fillOrganisationTerms,
   isOrganisationTerm,
@@ -47,23 +50,56 @@ describe('default organisation names', () => {
       for (const term of ORGANISATION_TERMS) expect(isValidOrganisationName(table[locale][term]), `${locale} ${term}`).toBe(true);
     }
   });
-  it('fall back to the names shown before the change until every module reads from the setting', () => {
-    expect(ORGANISATION_NAME_DEFAULTS).toBe(PREVIOUS_ORGANISATION_NAMES);
-    expect(resolveOrganisationTerms(undefined, 'en')).toEqual(PREVIOUS_ORGANISATION_NAMES.en);
-    expect(resolveOrganisationTerms({ version: 1, revision: 'not-a-uuid', names: { en: { 'legalEntity.one': 'X' } } }, 'en')).toEqual(PREVIOUS_ORGANISATION_NAMES.en);
+  it('fall back to the business-group step (board 3c752416) until board 0364a272 renames a company', () => {
+    expect(ORGANISATION_NAME_DEFAULTS).toBe(BUSINESS_GROUP_ORGANISATION_NAMES);
+    expect(resolveOrganisationTerms(undefined, 'en')).toEqual(BUSINESS_GROUP_ORGANISATION_NAMES.en);
+    expect(resolveOrganisationTerms({ version: 1, revision: 'not-a-uuid', names: { en: { 'legalEntity.one': 'X' } } }, 'en')).toEqual(BUSINESS_GROUP_ORGANISATION_NAMES.en);
   });
-  it('match the words the catalogs used for each level before the change', async () => {
-    // Keys whose whole text was one level or role name; read through the filled catalog, so they keep proving the
-    // defaults after these keys move onto tokens.
+  it('board 3c752416: a group of companies is the Business Group and the top level the Group; a company keeps its name', () => {
+    // Written out, not read from the module under test.
+    expect(ORGANISATION_NAME_DEFAULTS.en).toEqual({
+      'groupRoot.one': 'Group', 'groupRoot.other': 'Groups', 'groupRoot.oneLower': 'group', 'groupRoot.otherLower': 'groups', 'groupRoot.short': 'Group',
+      'businessGroup.one': 'Business Group', 'businessGroup.other': 'Business Groups', 'businessGroup.oneLower': 'business group',
+      'businessGroup.otherLower': 'business groups', 'businessGroup.short': 'BG',
+      'legalEntity.one': 'Company', 'legalEntity.other': 'Companies', 'legalEntity.oneLower': 'company', 'legalEntity.otherLower': 'companies',
+      'legalEntity.short': PREVIOUS_ORGANISATION_NAMES.en['legalEntity.short'],
+      'role.legalEntityCeo': 'Company CEO', 'role.businessGroupCeo': 'BG CEO', 'role.businessGroupCeoProxy': 'BG CEO proxy',
+      'role.businessGroupHead': 'Business Group Head',
+    });
+    expect(ORGANISATION_NAME_DEFAULTS.ms['businessGroup.one']).toBe('Kumpulan Perniagaan');
+    expect(ORGANISATION_NAME_DEFAULTS.ms['groupRoot.one']).toBe('Kumpulan');
+    expect(LEGAL_ENTITY_TERMS).toHaveLength(6);
+    for (const locale of locales) for (const term of ORGANISATION_TERMS) {
+      const from = (LEGAL_ENTITY_TERMS as readonly string[]).includes(term) ? PREVIOUS_ORGANISATION_NAMES : DECIDED_ORGANISATION_NAMES;
+      expect(ORGANISATION_NAME_DEFAULTS[locale][term], `${locale} ${term}`).toBe(from[locale][term]);
+    }
+    // No two levels share a name in any language.
+    for (const locale of locales) {
+      const names = ORGANISATION_LEVELS.map(level => ORGANISATION_NAME_DEFAULTS[locale][`${level}.one`]);
+      expect(new Set(names).size, `${locale}: ${names.join(' / ')}`).toBe(ORGANISATION_LEVELS.length);
+    }
+    // Importers still accept the earlier names of the level, in every language.
+    expect(EARLIER_BUSINESS_GROUP_NAMES).toEqual(expect.arrayContaining(['Business Unit', 'Business Units', 'Unit Perniagaan', '业务单位']));
+    expect(EARLIER_BUSINESS_GROUP_NAMES).not.toContain('Business Group');
+  });
+  it('show the default name of each level where a key names one level or role', async () => {
+    // Keys whose whole text is one level or role name, read through the filled catalog. Board 3c752416: Performance's
+    // "BU CEO" heads a company (calibration tier bu), so it shows the legal entity's head. Owner decision for 3c752416:
+    // its tier bg, a parent company with companies under it (packs/performance/onehr/leader-seat-service.ts), is the
+    // top Group; Business Group names only the business_unit System Labels level. A contract's "ceo" recipient is the
+    // head of the employee's business_unit row (app.contract_approver_users).
     const expected: [string, (typeof ORGANISATION_TERMS)[number]][] = [
       ['roster.colCompany', 'legalEntity.one'], ['people.list.colBusinessUnit', 'businessGroup.one'],
       ['leaveApproval.businessUnitHead', 'role.businessGroupHead'], ['rewards.roles.bu', 'role.legalEntityCeo'],
-      ['onehr.leaders.buCeo', 'role.businessGroupCeo'],
+      ['rewards.board.seat.bg', 'role.businessGroupCeo'], ['onehr.leaders.buCeo', 'role.legalEntityCeo'],
+      ['onehr.tiers.bu', 'role.legalEntityCeo'], ['onehr.leaders.colGroupNode', 'groupRoot.one'], ['onehr.led.tabs.bg', 'groupRoot.one'],
+      ['onehr.led.tabs.bu', 'legalEntity.one'],
+      ['contractWorkflow.recipient.ceo', 'role.businessGroupCeo'],
     ];
     for (const locale of locales) {
       const messages = leaves(await messagesForLocale(locale));
       const text = new Map(messages);
-      for (const [key, term] of expected) expect(text.get(key), `${locale} ${key}`).toBe(PREVIOUS_ORGANISATION_NAMES[locale][term]);
+      for (const [key, term] of expected) expect(text.get(key), `${locale} ${key}`).toBe(ORGANISATION_NAME_DEFAULTS[locale][term]);
     }
   });
   it('the decided names never give two levels the same name', () => {

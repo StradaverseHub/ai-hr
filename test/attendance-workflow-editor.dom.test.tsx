@@ -29,7 +29,7 @@ describe('company workflow editor outcomes', () => {
     expect(screen.getByLabelText('Application type')).toHaveTextContent('Self Overtime');
     expect(screen.queryByRole('combobox', { name: 'Application type' })).toBeNull();
     fireEvent.click(screen.getByText(/^More conditions/, { selector: 'summary' }));
-    for (const [label, names] of [['Department', ['Finance', 'People']], ['Business Unit', ['Operations', 'Services']], ['Job Grade', ['Grade 1', 'Grade 2']], ['Division', ['North', 'South']]] as const) {
+    for (const [label, names] of [['Department', ['Finance', 'People']], ['Business Group', ['Operations', 'Services']], ['Job Grade', ['Grade 1', 'Grade 2']], ['Division', ['North', 'South']]] as const) {
       fireEvent.click(screen.getByRole('button', { name: label }));
       for (const name of names) { fireEvent.change(screen.getByPlaceholderText(en.admin.leave.adjustmentsSearchPlaceholder), { target: { value: name } }); fireEvent.click(screen.getByRole('checkbox', { name })); }
       fireEvent.keyDown(screen.getByPlaceholderText(en.admin.leave.adjustmentsSearchPlaceholder), { key: 'Escape' });

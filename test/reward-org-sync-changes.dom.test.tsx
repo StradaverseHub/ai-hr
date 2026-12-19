@@ -68,7 +68,7 @@ describe('3ce28eef Organisation changes',()=>{
   flags('en',true,[items[0],blocked,renamed],{next:{businessUnit:'Fictional BU Gamma',effectiveOn:'2026-12-31'},hasReview:false});
   const t=en.rewardOrganisation.sync.flags;
   expect(screen.getByText(t.new)).toBeTruthy();
-  expect(screen.getByText('Moved from Fictional BU Alpha on 28 Nov 2026 – check BU CEO and route')).toBeTruthy();
+  expect(screen.getByText('Moved from Fictional BU Alpha on 28 Nov 2026 – check BG CEO and route')).toBeTruthy();
   expect(screen.getByText('Review not moved: Fictional BU Beta is not assigned to this company in System Labels')).toBeTruthy();
   expect(screen.getByText('Renamed from Fictional Company Two')).toBeTruthy();
   expect(screen.getByText('Moves to Fictional BU Gamma on 31 Dec 2026')).toBeTruthy();

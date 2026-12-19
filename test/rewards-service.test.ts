@@ -219,11 +219,11 @@ describe('Rewards persistence, authorization and atomic enactment', () => {
     await owner.db.update(schema.appUser).set({ archivedAt: new Date() }).where(eq(schema.appUser.id, ctx.userId!));
     await expect(getRewardUnit(ctx, unitId)).rejects.toThrow();
     expect(await withTenant(ctx, tx => tx.select().from(schema.rewardEntry))).toEqual([]);
-    await expect(decideRewardUnit(actors.bu!, unitId, (await view()).unit.revision, 'submit', 'Reviewed recommendations')).rejects.toThrow(/Assign every approval role.*Missing: BU CEO \/ authorised proxy\.$/);
+    await expect(decideRewardUnit(actors.bu!, unitId, (await view()).unit.revision, 'submit', 'Reviewed recommendations')).rejects.toThrow(/Assign every approval role.*Missing: BG CEO \/ authorised proxy\.$/);
     // cd72f915: every missing seat is named, in route order, payroll handoff included.
     await owner.db.update(schema.appUser).set({ archivedAt: new Date() }).where(eq(schema.appUser.id, actors.ctro!.userId!));
     await owner.db.delete(schema.rewardMember).where(and(eq(schema.rewardMember.unitId, unitId), eq(schema.rewardMember.role, 'payroll')));
-    await expect(decideRewardUnit(actors.bu!, unitId, (await view()).unit.revision, 'submit', 'Reviewed recommendations')).rejects.toThrow('Missing: BU CEO / authorised proxy, CTRO, Payroll handoff.');
+    await expect(decideRewardUnit(actors.bu!, unitId, (await view()).unit.revision, 'submit', 'Reviewed recommendations')).rejects.toThrow('Missing: BG CEO / authorised proxy, CTRO, Payroll handoff.');
   });
   it('delivers current-stage notifications from the userless overnight dispatcher without pay details', async () => {
     await setModule(b.tenantId, 'notifications', 'active');

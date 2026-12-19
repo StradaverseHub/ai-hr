@@ -14,8 +14,8 @@ const report:OrganisationReport={run:{id:'fictional-run',kind:'retag',effectiveO
 const action=async()=>{};
 it('uses explicit identities, permits standalone roots and retains separate full-record re-tag operation',()=>{
  const view=render(<NextIntlClientProvider locale="en" messages={en}><OrganisationTaggingEditor options={options} today="2026-11-04" prepareAction={action}/></NextIntlClientProvider>);
- expect(screen.getByRole('combobox',{name:'Business Unit Fictional standalone employer'})).toHaveValue('unit');expect(screen.getByRole('combobox',{name:'Parent company Fictional standalone employer'})).toHaveValue('');
- expect(view.container.querySelector('input[name="companyId"]')).not.toBeChecked();fireEvent.change(screen.getByRole('combobox',{name:'Operation'}),{target:{value:'retag'}});expect(screen.queryByRole('combobox',{name:'Business Unit Fictional standalone employer'})).toBeNull();expect(screen.getByLabelText('Effective date')).toHaveAttribute('readonly');
+ expect(screen.getByRole('combobox',{name:'Business Group Fictional standalone employer'})).toHaveValue('unit');expect(screen.getByRole('combobox',{name:'Parent company Fictional standalone employer'})).toHaveValue('');
+ expect(view.container.querySelector('input[name="companyId"]')).not.toBeChecked();fireEvent.change(screen.getByRole('combobox',{name:'Operation'}),{target:{value:'retag'}});expect(screen.queryByRole('combobox',{name:'Business Group Fictional standalone employer'})).toBeNull();expect(screen.getByLabelText('Effective date')).toHaveAttribute('readonly');
 });
 it('a checker sees exact digest, independent actor, all outcomes and decision controls, with no mapping editor or execution button',()=>{
  const view=render(<NextIntlClientProvider locale="en" messages={en}><OrganisationTaggingReview report={report} decideAction={vi.fn()} publishAction={vi.fn()} retryAction={vi.fn()}/></NextIntlClientProvider>);

@@ -139,7 +139,7 @@ describe('Units not taking part', () => {
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([t.person, t.reviewerNow, t.becomes]);
     expect(within(table).getAllByRole('row')[1].textContent).toBe('Ira TanOmar DiazPia Wong');
     expect(within(region).getByText(fill(t.kpiMoves, { count: 2 }))).toBeTruthy();
-    const seats = within(region).getByText((_, el) => el?.tagName === 'LI' && !!el.textContent?.startsWith(fill(t.seats, { seats: 'BU CEO 1 · Head of department 1' })));
+    const seats = within(region).getByText((_, el) => el?.tagName === 'LI' && !!el.textContent?.startsWith(fill(t.seats, { seats: 'Company CEO 1 · Head of department 1' })));
     expect(within(seats).getByRole('link', { name: t.leadersLink }).getAttribute('href')).toBe('/performance/leaders');
     expect(within(region).getByText(`Quin Yeo · ${t.nobodyReasons.kpi}`)).toBeTruthy();
     expect(within(region).getByText(fill(t.frozen, { people: 1, rows: 2 }))).toBeTruthy();

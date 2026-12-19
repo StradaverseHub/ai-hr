@@ -27,7 +27,7 @@ it('34b9579a: collapsing branches removes their children and export state follow
 it('34b9579a: company and business-unit changes narrow their dependent choices',()=>{
  render(wrap(<OrgChartFilters restore={false} filter={{asOf:'2026-06-01'}} options={[{companyId:'first',company:'First company',businessUnitId:'one',businessUnit:'One unit',departmentId:'finance',department:'Finance'},{companyId:'second',company:'Second company',businessUnitId:'two',businessUnit:'Two unit',departmentId:'hr',department:'Human resources'}]}/>));
  fireEvent.change(screen.getByLabelText('Company'),{target:{value:'first'}});
- expect(within(screen.getByLabelText('Business unit')).queryByRole('option',{name:'Two unit'})).toBeNull();
+ expect(within(screen.getByLabelText('Business Group')).queryByRole('option',{name:'Two unit'})).toBeNull();
  expect(within(screen.getByLabelText('Department')).queryByRole('option',{name:'Human resources'})).toBeNull();
 });
 it('34b9579a: large organisations render branches progressively rather than mounting every deep card',()=>{

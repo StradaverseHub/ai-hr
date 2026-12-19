@@ -82,6 +82,7 @@ import { labelUsableByCompany } from './system-labels';
 import { lockEmploymentStatutoryOwnerTx, wouldCreateAdminCycle, setEmploymentInfo,setEmploymentPaymentMethod } from './org';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { INFORMATION_CORRECTION_WITHDRAWN_EVENT } from '../lib/information-correction-withdrawal';
+import { ORGANISATION_NAME_DEFAULTS } from '../lib/organisation-names';
 
 /** The event this module appends. Loaded by core/movement.ts's projection (it projects no row of its own). */
 export const HIRE_CORRECTED_EVENT = 'employment.hire.corrected';
@@ -815,7 +816,7 @@ async function currentEndDateTx(tx: Tx, employmentId: string) {
 const FIELD_NAME: Record<HireCorrectionField, string> = {
   departmentId: 'Department',
   positionId: 'Position',
-  businessUnitId: 'Business Unit',
+  businessUnitId: ORGANISATION_NAME_DEFAULTS.en['businessGroup.one'], // board 3c752416: Business Group
   costCenterId: 'Cost Centre',
   locationId: 'Location',
   managerEmploymentId: 'Reporting manager',

@@ -97,7 +97,7 @@ it('renders the Reward Desk v42 Team Review, Approvals and Activity for each of 
   for(const name of step.absent)expect(await page.getByRole('button',{name,exact:true}).count(),`${step.persona} no ${name}`).toBe(0);
   // Leakage: the Company CEO never sees another company's name on the form.
   if(step.persona==='ceoA')for(const k of ['B','C','D'] as const)expect(main).not.toContain(f.units[k].company);
-  if(step.persona==='ceoA')expect(main).toContain('BU CEO direct report is not listed here');
+  if(step.persona==='ceoA')expect(main).toContain('BG CEO direct report is not listed here');
   if(step.persona==='ctro')expect(main).toContain(t.override.note);
   await page.screenshot({path:join(evidence,`rd42-team-form-${step.persona}.png`),fullPage:true});
   if(step.card){

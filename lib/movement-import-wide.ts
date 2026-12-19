@@ -21,6 +21,7 @@ import type {MovementFormField} from './movement-form-contract';
 import {movementRecordLimits} from './movement-type-csv';
 import {personnelImportOptionLookup} from './personnel-import-lookup';
 import type {PersonnelLabelResolver} from './personnel-import-contract';
+import {EARLIER_BUSINESS_GROUP_NAMES,ORGANISATION_NAME_DEFAULTS} from './organisation-names';
 
 export const MOVEMENT_WIDE_VERSION=6;
 /** The columns in template order: [key, English caption]. The key is the New Event form field where there is one. */
@@ -30,7 +31,7 @@ export const MOVEMENT_WIDE_COLUMNS=[
  ['effectiveDate','Effective Date'],
  ['eventType','Event Type'],
  ['companyId','Company'],
- ['businessUnitId','Business Unit'],
+ ['businessUnitId',ORGANISATION_NAME_DEFAULTS.en['businessGroup.one']],
  ['departmentId','Department'],
  ['positionId','Position'],
  ['gradeId','Job Grade'],
@@ -74,7 +75,8 @@ export const MOVEMENT_WIDE_COLUMNS=[
 export type MovementWideColumn=(typeof MOVEMENT_WIDE_COLUMNS)[number][0];
 export const MOVEMENT_WIDE_KEYS:readonly MovementWideColumn[]=MOVEMENT_WIDE_COLUMNS.map(([key])=>key);
 /** Other spellings accepted on upload, in addition to the caption in every shipped language. */
-const ALIASES:Partial<Record<MovementWideColumn,string[]>>={employmentType:['Employement Type'],companyId:['Company'],businessUnitId:['Business Unit'],employeeName:['Employee Name'],rateAmount:['Rate','Rate (per day)','Rate (per hours)','Rate (per hour)'],
+// Board 3c752416: Business Unit was the caption (in every language) before the level became the Business Group.
+const ALIASES:Partial<Record<MovementWideColumn,string[]>>={employmentType:['Employement Type'],companyId:['Company'],businessUnitId:['Business Unit',...EARLIER_BUSINESS_GROUP_NAMES],employeeName:['Employee Name'],rateAmount:['Rate','Rate (per day)','Rate (per hours)','Rate (per hour)'],
  // Board 3d0e6c77 review — the captions printed before the sample's own were adopted, still accepted.
  basicSalary:['Basic Salary'],probationValue:['Probation Period'],probationUnit:['Probation Period Unit'],extendedProbationValue:['Extended Probation Period'],
  extendedProbationUnit:['Extended Probation Period Unit'],noticeBeforeConfirmationValue:['Notice Before Confirmation'],noticeBeforeConfirmationUnit:['Notice Before Confirmation Unit'],

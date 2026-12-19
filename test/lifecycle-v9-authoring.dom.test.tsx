@@ -77,7 +77,8 @@ it('renders the Personnel field picker in the email template drawer', async () =
   fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Welcome, {employee.name}' } });
   fireEvent.click(screen.getByRole('button', { name: 'Insert field into subject' }));
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search subject fields' }), { target: { value: 'organisation' } });
-  expect(screen.getByRole('button', { name: /Business unit/ })).toBeVisible();
+  // Board 3c752416: the business_unit merge field reads Business Group.
+  expect(screen.getByRole('button', { name: /Business Group/ })).toBeVisible();
   expect(screen.getByRole('button', { name: /Direct superior/ })).toBeVisible();
   expect(screen.queryByRole('button', { name: /Nationality/ })).toBeNull();
   await captureAiReviewScreenshots(aiReviewDomHtml(view.container), 'en', 'lifecycle-email-template',

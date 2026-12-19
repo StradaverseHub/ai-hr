@@ -5,9 +5,12 @@ import type { Tx } from '../../db/client';
 import { appUser, person, rewardMember, rewardUnit } from '../../db/schema';
 import { rewardRoles, type RewardEntry, type RewardRole } from './model';
 import { offcycleRoute, type OffcycleDetails, type RewardKind } from './offcycle';
+import {ORGANISATION_NAME_DEFAULTS} from '../../lib/organisation-names';
+/** Board 3c752416: the head of the business_unit level, as the default organisation names call it (BG CEO). */
+const BG_CEO=ORGANISATION_NAME_DEFAULTS.en['role.businessGroupCeo'];
 export const annualRewardRoute: readonly RewardRole[] = ['bu', 'bg', 'gr', 'ctro', 'ec'];
 /** Server-message labels; the screens use the localized rewards.roles.* keys. */
-export const rewardRoleLabels: Record<RewardRole, string> = { bu: 'Company CEO', bg: 'BU CEO / authorised proxy', gr: 'Group Rewards', ctro: 'CTRO', ec: 'Executive Chairman', pbp: 'PBP', payroll: 'Payroll handoff' };
+export const rewardRoleLabels: Record<RewardRole, string> = { bu: 'Company CEO', bg: `${BG_CEO} / authorised proxy`, gr: 'Group Rewards', ctro: 'CTRO', ec: 'Executive Chairman', pbp: 'PBP', payroll: 'Payroll handoff' };
 export type RewardCoverageUnit = { kind: RewardKind; offcycle?: OffcycleDetails | null };
 /** Approval route plus the payroll handoff. Off-cycle EC depends on the entries (grade 22+, EC confidentiality);
  *  a caller that cannot read the roster passes none and gets the route its stored request details imply. */

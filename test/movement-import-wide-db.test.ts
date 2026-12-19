@@ -26,7 +26,8 @@ const day=(offset:number)=>new Date(Date.parse(todayInKualaLumpur()+'T00:00:00Z'
 /** The first day of the month `months` from this month: a Pay Mode change takes effect on a pay-period boundary (ADR-0078 D4). */
 const first=(months:number)=>{const t=todayInKualaLumpur();return new Date(Date.UTC(Number(t.slice(0,4)),Number(t.slice(5,7))-1+months,1)).toISOString().slice(0,10);};
 const resolve=personnelImportLabelResolvers[0];
-/** The version 6 captions in the sample's order, written out (not read from the module under test). */
+/** The version 6 captions in the sample's order, written out (not read from the module under test). Board 3c752416:
+ * the template now prints Business Group; this file keeps the earlier Business Unit caption, which uploads still read. */
 const HEADER=['Employee ID','Employee Name (Optional)','Effective Date','Event Type','Company','Business Unit','Department','Position','Job Grade','Employment Type',
  'Division','Branch','Region','Line','Section','Team','Base','Category','Group Join Date (First Hired)','Join Date','Probation Period — Value','Probation Period — Unit',
  'Extended Probation Period — Value','Extended Probation Period — Unit','Confirmation Date','Notice Before Confirmation — Value','Notice Before Confirmation — Unit',

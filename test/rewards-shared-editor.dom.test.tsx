@@ -105,7 +105,7 @@ describe('shared configuration pair picker',()=>{
  it('explains a company with no units and only offers its setup link when permitted',()=>{
   const props={actorUserId:id(9),groupId:null,revision:0,name:'Fictional',year,targets:[],companies:[companies[0]],units:[],policyFields:null,saveAction:vi.fn()};
   const view=render(wrap(<SharedRewardEditor {...props}/>));
-  expect(screen.getByText(/No current business unit assignment/)).toBeTruthy();expect(screen.queryByRole('link')).toBeNull();
+  expect(screen.getByText(/No current business group assignment/)).toBeTruthy();expect(screen.queryByRole('link')).toBeNull();
   view.rerender(wrap(<SharedRewardEditor {...props} canManageUnits/>));
   expect(screen.getByRole('link',{name:en.rewards.sharedPolicy.manageUnits}).getAttribute('href')).toBe('/admin/personnel');
  });

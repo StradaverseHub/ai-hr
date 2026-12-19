@@ -183,7 +183,7 @@ describe('def44f29 — Add / Edit holiday is a dialog over the list', () => {
     const update = between(service, 'export async function updateHoliday(', 'export async function deleteHoliday(', 'updateHoliday');
     expect(update).toMatch(/state\?: string \| null;/);
     expect(update).toContain('if (before.companyId || before.holidayGroupId)');
-    expect(update).toContain('business group or holiday group');
+    expect(update).toContain("${ORGANISATION_NAME_DEFAULTS.en['groupRoot.oneLower']} or holiday group");
     expect(update).toContain('statesForCountries([before.country])');
     // …and create validates against the same vocabulary, so no path writes a state the pack lacks.
     const create = between(service, 'export async function createHoliday(', 'export async function updateHoliday(', 'createHoliday');

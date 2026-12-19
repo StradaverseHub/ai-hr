@@ -87,7 +87,7 @@ describe('shared workflow editor',()=>{
   show(workflow({trigger:{event:'caseOpened',days:0,workdays:false,repeat:false},conditions:[]}));
   fireEvent.click(screen.getByRole('button',{name:'Add condition'}));
   const caseOpened=options(screen.getByRole('combobox',{name:'Condition field'}));
-  expect(caseOpened).toEqual(['Review plan','Business group','Company','Department','Job grade','Extensions used']);
+  expect(caseOpened).toEqual(['Review plan','Group','Company','Department','Job grade','Extensions used']);
   fireEvent.change(screen.getByRole('combobox',{name:'What starts it'}),{target:{value:'lowResult'}});
   const lowResult=options(screen.getByRole('combobox',{name:'Condition field'}));
   expect(lowResult).toEqual(expect.arrayContaining(['Part','Result band','Suggestion overridden']));

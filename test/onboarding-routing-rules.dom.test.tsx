@@ -31,7 +31,8 @@ it('shows Routing rules below the groups for a module user, with usage and trans
   const main = within(section).getByRole('region', { name: 'Fictional main routing' });
   expect(main).toHaveTextContent('Used in: Standard approval · Business partner');
   expect(within(section).getByRole('region', { name: 'Fictional spare routing' })).toHaveTextContent('Not used by any approval step.');
-  expect(within(main).getAllByRole('combobox', { name: 'Business group' })).toHaveLength(2);
+  // Board 3c752416: the parent-company match field is the Group (default organisation names).
+  expect(within(main).getAllByRole('combobox', { name: 'Group' })).toHaveLength(2);
   expect(within(main).getAllByRole('combobox', { name: 'Job title' })).toHaveLength(2);
   expect((within(main).getAllByRole('combobox', { name: 'Company' })[1] as HTMLSelectElement).value).toBe('co-1');
   // The groups list comes first, and a group card names the routing rules that point to it.
@@ -107,7 +108,7 @@ it('deleting a group a routing row points to asks for a replacement group first'
 it('renders the routing labels in a non-English locale', () => {
   view({ context: context(), initialTab: 'groups' }, 'ms');
   const section = screen.getByRole('region', { name: 'Peraturan penghalaan' });
-  expect(within(section).getAllByRole('combobox', { name: 'Kumpulan perniagaan' })).toHaveLength(3);
+  expect(within(section).getAllByRole('combobox', { name: 'Kumpulan' })).toHaveLength(3);
   expect(within(section).getAllByRole('combobox', { name: 'Jawatan' })).toHaveLength(3);
   expect(within(section).getAllByRole('combobox', { name: 'Syarikat' })).toHaveLength(3);
   expect(within(section).queryByRole('combobox', { name: 'title' })).toBeNull();

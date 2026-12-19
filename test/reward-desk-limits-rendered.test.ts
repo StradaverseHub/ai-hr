@@ -95,7 +95,7 @@ it('renders the Reward Desk v42 limits, Rules, Approval Matrix and Access screen
    await page.screenshot({path:join(evidence,'rd42-limits-access-roles-gr.png'),fullPage:true});
    await page.goto(origin+'/admin/rewards/access?tab=users',{waitUntil:'domcontentloaded',timeout:180000});
    await page.getByRole('columnheader',{name:en.rewardDeskAccess.users.columns.extra}).first().waitFor();await settle(page);
-   expect(await page.getByRole('status').filter({hasText:/Company CEO|BU CEO/}).count()).toBeGreaterThan(0);
+   expect(await page.getByRole('status').filter({hasText:/Company CEO|BG CEO/}).count()).toBeGreaterThan(0);
    await page.screenshot({path:join(evidence,'rd42-limits-access-users-gr.png'),fullPage:true});
   }
   results.push({persona,want});

@@ -1,12 +1,14 @@
 import {z} from 'zod';
 import {sourceRound} from './source-numeric';
 import type {ProgressCell} from './progress-model';
+import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 export const adminReportParams=z.object({kind:z.enum(['progress','pbt','scoring','participants']),module:z.enum(['pm','f360','competency','calibration']).optional(),groupBy:z.enum(['business_group','company','department','person']).default('business_group'),status:z.enum(['all','outstanding','done']).default('all'),businessGroup:z.string().trim().max(300).optional()}).strict().refine(p=>p.kind!=='progress'||!!p.module,'Choose a progress module.');
 export type AdminReportParams=z.infer<typeof adminReportParams>;
 export type ReportPerson={name:string;code:string|null;group:string;company:string;department:string};
 export type AdminReportData={progress?:Array<ReportPerson&{cell:ProgressCell}>;assessors?:Array<ReportPerson&{assigned:number;done:number}>;participants?:Array<ReportPerson&{takingPart:boolean;reason:string}>;profit?:Array<{group:string;company:string;achievementPct:number|null;inherited:boolean}>;scoring?:Array<{group:string;mechanism:string;people:number}>};
 export type AdminReport={title:string;columns:string[];rows:(string|number)[][];total:number;params:AdminReportParams};
-const groups={business_group:'Business group',company:'Company',department:'Department',person:'Person'},modules={pm:'Performance',f360:'360 feedback',competency:'Competency',calibration:'Calibration'};
+const GROUP=ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'];
+const groups={business_group:GROUP,company:'Company',department:'Department',person:'Person'},modules={pm:'Performance',f360:'360 feedback',competency:'Competency',calibration:'Calibration'};
 const statusFits=(status:AdminReportParams['status'],done:boolean)=>status==='all'||(status==='done'?done:!done);
 const percent=(done:number,total:number)=>total?`${sourceRound(100*done/total)}%`:'—';
 const identity=(p:ReportPerson)=>[p.name,p.code??'',p.group,p.company,p.department];
@@ -17,25 +19,25 @@ export function buildAdminReport(raw:unknown,cycleName:string,data:AdminReportDa
  const scoped=<T extends {group:string}>(items:T[])=>items.filter(i=>!p.businessGroup||i.group===p.businessGroup);
  if(p.kind==='progress'&&p.module!=='f360'){
   const people=scoped(data.progress??[]);title=`${modules[p.module!]} progress`;
-  if(p.groupBy==='person'){columns=['Name','Employee ID','Business group','Company','Department','Status','Detail'];rows=people.filter(r=>statusFits(p.status,r.cell.state==='done')).map(r=>[...identity(r),r.cell.state==='done'?'Complete':r.cell.state==='active'?'In progress':'Not started',r.cell.label.replaceAll('_',' ')]);}
+  if(p.groupBy==='person'){columns=['Name','Employee ID',GROUP,'Company','Department','Status','Detail'];rows=people.filter(r=>statusFits(p.status,r.cell.state==='done')).map(r=>[...identity(r),r.cell.state==='done'?'Complete':r.cell.state==='active'?'In progress':'Not started',r.cell.label.replaceAll('_',' ')]);}
   else {const grouped=new Map<string,{done:number;active:number;pending:number}>();for(const row of people){const key=keyOf(row,p.groupBy),counts=grouped.get(key)??{done:0,active:0,pending:0};counts[row.cell.state]++;grouped.set(key,counts);}
    columns=[groups[p.groupBy],'Complete','In progress','Not started','Total','% complete'];rows=[...grouped].sort(([,a],[,b])=>b.active+b.pending-a.active-a.pending).filter(([,r])=>statusFits(p.status,r.active+r.pending===0)).map(([key,r])=>[key||'(none)',r.done,r.active,r.pending,r.done+r.active+r.pending,percent(r.done,r.done+r.active+r.pending)]);
   }
  }else if(p.kind==='progress'){
   const people=scoped(data.assessors??[]);title=`360 feedback: rating tasks by assessor’s ${groups[p.groupBy].toLowerCase()}`;
-  if(p.groupBy==='person'){columns=['Assessor','Employee ID','Business group','Company','Department','Submitted','Tasks'];rows=people.filter(r=>statusFits(p.status,r.done>=r.assigned)).map(r=>[...identity(r),r.done,r.assigned]);}
+  if(p.groupBy==='person'){columns=['Assessor','Employee ID',GROUP,'Company','Department','Submitted','Tasks'];rows=people.filter(r=>statusFits(p.status,r.done>=r.assigned)).map(r=>[...identity(r),r.done,r.assigned]);}
   else {const grouped=new Map<string,{done:number;total:number}>();for(const row of people){const key=keyOf(row,p.groupBy),counts=grouped.get(key)??{done:0,total:0};counts.done+=row.done;counts.total+=row.assigned;grouped.set(key,counts);}
    columns=[groups[p.groupBy],'Submitted','Tasks','% submitted'];rows=[...grouped].sort(([,a],[,b])=>(a.total?a.done/a.total:1)-(b.total?b.done/b.total:1)).filter(([,r])=>statusFits(p.status,r.done>=r.total)).map(([key,r])=>[key||'(none)',r.done,r.total,percent(r.done,r.total)]);
   }
  }else if(p.kind==='participants'){
   const people=scoped(data.participants??[]);title='Who takes part';
-  if(p.groupBy==='person'){columns=['Name','Employee ID','Business group','Company','Department','Takes part','Why'];rows=people.filter(r=>statusFits(p.status,r.takingPart)).map(r=>[...identity(r),r.takingPart?'Yes':'No',r.reason.replaceAll('_',' ')]);}
+  if(p.groupBy==='person'){columns=['Name','Employee ID',GROUP,'Company','Department','Takes part','Why'];rows=people.filter(r=>statusFits(p.status,r.takingPart)).map(r=>[...identity(r),r.takingPart?'Yes':'No',r.reason.replaceAll('_',' ')]);}
   else {const grouped=new Map<string,{yes:number;no:number}>();for(const row of people){const key=keyOf(row,p.groupBy),counts=grouped.get(key)??{yes:0,no:0};counts[row.takingPart?'yes':'no']++;grouped.set(key,counts);}
    columns=[groups[p.groupBy],'Take part','Do not take part','People'];rows=[...grouped].sort(([,a],[,b])=>b.no-a.no).filter(([,r])=>statusFits(p.status,r.no===0)).map(([key,r])=>[key||'(none)',r.yes,r.no,r.yes+r.no]);
   }
  }else if(p.kind==='pbt'){
-  title='PBT achievement by company';columns=['Business group','Company','PBT achievement %','Curve','Figure source'];rows=scoped(data.profit??[]).filter(r=>statusFits(p.status,r.achievementPct!==null)).map(r=>[r.group,r.company,r.achievementPct??'',r.achievementPct===null?'Normal (not entered)':r.achievementPct<70?'Below 70%':r.achievementPct>130?'Above 130%':'70–130%',r.achievementPct===null?'Not entered':r.inherited?'Business group':'Company']);
- }else{title='Scoring mechanism by business group';columns=['Business group','Mechanism','People'];rows=scoped(data.scoring??[]).filter(r=>statusFits(p.status,r.mechanism!=='Not set')).map(r=>[r.group,r.mechanism,r.people]);}
+  title='PBT achievement by company';columns=[GROUP,'Company','PBT achievement %','Curve','Figure source'];rows=scoped(data.profit??[]).filter(r=>statusFits(p.status,r.achievementPct!==null)).map(r=>[r.group,r.company,r.achievementPct??'',r.achievementPct===null?'Normal (not entered)':r.achievementPct<70?'Below 70%':r.achievementPct>130?'Above 130%':'70–130%',r.achievementPct===null?'Not entered':r.inherited?GROUP:'Company']);
+ }else{title=`Scoring mechanism by ${ORGANISATION_NAME_DEFAULTS.en['groupRoot.oneLower']}`;columns=[GROUP,'Mechanism','People'];rows=scoped(data.scoring??[]).filter(r=>statusFits(p.status,r.mechanism!=='Not set')).map(r=>[r.group,r.mechanism,r.people]);}
  if(p.kind==='participants'||p.kind==='progress'&&p.module!=='f360')title+=p.groupBy==='person'?', person by person':` by ${groups[p.groupBy].toLowerCase()}`;
  return {title:[title,cycleName,p.businessGroup,p.status!=='all'?`${p.status} only`:null].filter(Boolean).join(' · '),columns,rows:rows.slice(0,5000),total:rows.length,params:p};
 }
