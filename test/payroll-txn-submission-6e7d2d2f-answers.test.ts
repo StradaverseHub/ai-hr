@@ -311,7 +311,8 @@ describe('6e7d2d2f answers F: notices name the company', () => {
     await dispatchNotifications(ctx, {});
     const [company] = await owner.client<{ legal_name: string }[]>`select legal_name from company where id = ${base.companyId}::uuid`;
     const notices = await owner.client<{ kind: string; body: string }[]>`select kind, body from notification
-      where tenant_id = ${base.tenantId}::uuid and kind like 'payroll.txn-submission.%' order by created_at, id`;
+      where tenant_id = ${base.tenantId}::uuid and kind like 'payroll.txn-submission.%' order by kind, id`;
+    // Both notices may be written in one dispatch pass (same created_at), so they are compared in kind order.
     expect(notices.map((n) => [n.kind, n.body])).toEqual([
       ['payroll.txn-submission.submitted', `${reference} · ${PERIOD} · ${company.legal_name}`],
       ['payroll.txn-submission.transferred', `${reference} · ${PERIOD} · ${company.legal_name}`],
