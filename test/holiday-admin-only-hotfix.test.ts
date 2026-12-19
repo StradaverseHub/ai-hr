@@ -208,7 +208,8 @@ describe('source: every holiday path checks the administrator', () => {
     expect(core).toContain(`const HOLIDAY_ADMIN_MESSAGE = '${REFUSAL}';`);
     expect(core).toMatch(/function assertHolidayAdmin\(ctx: SessionContext\) \{\n\s+if \(!isAdmin\(ctx\)\) throw/);
     for (const declaration of [
-      'export async function createHoliday(',
+      'export async function createHolidayTx(',
+      'export async function addGroupHolidaysTx(',
       'export async function updateHoliday(',
       'export async function deleteHoliday(',
       'async function setGroupHolidaysTx(',
@@ -229,7 +230,8 @@ describe('source: every holiday path checks the administrator', () => {
     const writes = [...core.matchAll(/\.(?:insert|update|delete)\((holiday|holidayGroup|holidayGroupHoliday)\)/g)];
     expect(writes.length).toBeGreaterThan(0);
     const guarded = [
-      'createHoliday(',
+      'createHolidayTx(',
+      'addGroupHolidaysTx(',
       'updateHoliday(',
       'deleteHoliday(',
       'setGroupHolidaysTx(',

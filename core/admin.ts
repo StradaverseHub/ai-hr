@@ -2297,6 +2297,7 @@ export async function addGroupHolidaysTx(
   ctx: SessionContext,
   p: { groupId: string; holidayIds: readonly string[] },
 ): Promise<string[]> {
+  assertHolidayAdmin(ctx);
   const [g] = await tx
     .select({ id: holidayGroup.id })
     .from(holidayGroup)
