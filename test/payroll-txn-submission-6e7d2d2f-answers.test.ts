@@ -122,7 +122,7 @@ describe('6e7d2d2f answers A: the company cut-off day', () => {
     const detail = await getSubmission(reviewer, late.id);
     expect([detail!.late, detail!.cutoffOn]).toEqual([true, '2026-11-15']);
     expect((await getSubmission(reviewer, onTime.id))!.late).toBe(false);
-    const queue = await listSubmissions(reviewer, { scope: 'review', page: { limit: 25 } });
+    const queue = await listSubmissions(reviewer, { scope: 'review', page: { limit: 25, last: false, exactCount: false, size: 25 as const } });
     expect(Object.fromEntries(queue.rows.map((r) => [r.reference, [r.late, r.cutoffOn]]))).toEqual({
       [onTime.reference]: [false, '2026-11-15'], [late.reference]: [true, '2026-11-15'] });
     // A reviewer cannot clear the mark directly.
@@ -172,7 +172,7 @@ describe('6e7d2d2f answers B: possible duplicates across submissions', () => {
     expect(detail!.duplicates).toBe(3);
     // Sent with its marks: the reviewer sees them in the queue; the submission is accepted.
     expect(await sent(second.id)).toMatchObject({ status: 'submitted' });
-    const queue = await listSubmissions(reviewer, { scope: 'review', page: { limit: 25 } });
+    const queue = await listSubmissions(reviewer, { scope: 'review', page: { limit: 25, last: false, exactCount: false, size: 25 as const } });
     expect(Object.fromEntries(queue.rows.map((r) => [r.reference, r.duplicates]))).toEqual({ [first.reference]: 0, [second.reference]: 3 });
     // The function answers only for the caller's own submission.
     expect(await withTenant(reviewer, async (tx) => (await tx.execute<{ n: number }>(sql`select count(*)::int as n

@@ -114,6 +114,7 @@ export const IMPORT_SUPPORT_FILES:Readonly<Record<string,string>>=Object.freeze(
  'core/import-set-group.ts':'ADR 0181 J2 shared group formation, fallback, adaptive size and timing for set-based import jobs; it decides no import outcome and is not an import a person can run.',
  'core/payroll-import-tax-source.ts':'Payroll-owned tax input projection for accepted historical imports; reads canonical rules and retained evidence, admits no import or payroll operation.',
  'core/attendance-clocking-import-job.ts':'Background job that runs the clocking import\'s own decisions and writes employee by employee.',
+ 'core/payroll-txn-submission-import-job.ts':'Background job that adds a large Transaction Submission file (more than 2,000 rows) to the submitter\'s own draft by the submission\'s own row checks; the submitter\'s template upload on the submission page, not an import a person runs from an import page.',
  'core/assistant-import.ts':'AI Centre file preparation; it hands a draft to the employee import and imports nothing itself.',
  'core/bank-import-worker.ts':'Queue worker that runs the bank and statutory import job.',
  'core/bank-statutory-import.ts':'Row rules of the bank and statutory import.',
