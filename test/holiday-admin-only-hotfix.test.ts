@@ -167,8 +167,10 @@ function body(src: string, declaration: string): string {
   const start = src.indexOf(declaration);
   expect(start, `${declaration} exists`).toBeGreaterThan(-1);
   const rest = src.slice(start + declaration.length);
-  const next = rest.search(/\n(?:export )?(?:async )?function |\nexport (?:const|type|class) /);
-  const text = declaration + (next === -1 ? rest : rest.slice(0, next));
+  // A top-level function ends at its first closing brace in column 0.
+  const end = rest.indexOf('\n}');
+  expect(end, `${declaration} closes`).toBeGreaterThan(-1);
+  const text = declaration + rest.slice(0, end + 2);
   expect(text.length).toBeGreaterThan(declaration.length);
   return text;
 }
