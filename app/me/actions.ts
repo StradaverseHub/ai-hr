@@ -91,7 +91,9 @@ import { tp1RefusalMessage } from '@/lib/tp1-refusal';
 import { addResignationAttachment, submitResignation, withdrawResignation } from '@/core/offboarding';
 import { LeaveBalanceFrozenError } from '@/core/leave-encashment';
 // 6aee1d91 — the read AFTER an insufficient-balance refusal, through the pack facade (ADR-0080 D9).
-import { entitlementCoverageFor, LeaveReasonNotListedError, LeaveReasonUnavailableError } from '@/packs/leave/service';
+import { entitlementCoverageFor } from '@/packs/leave/service';
+// f03e1456 — the leave reason refusals of the edit form.
+import { LeaveReasonNotListedError, LeaveReasonUnavailableError } from '@/packs/leave/service';
 import { leaveReasonFromForm } from '@/lib/leave-reason-form';
 import type { SessionContext } from '@/db/client';
 import { timeInKualaLumpur, todayInKualaLumpur } from '@/lib/hr-date';
