@@ -16695,7 +16695,10 @@
           "earnedMethodNotAnnual": "Akruan Diperoleh hanya terpakai untuk Cuti Tahunan anda. Pilih kaedah perolehan berasaskan kelayakan di Polisi Cuti.",
           "minDaysAboveMaxConsecutive": "“Cuti Berturut-turut Maksimum” tidak boleh kurang daripada “Hari minimum bagi setiap permohonan”.",
           "minDaysAboveYearLimit": "Permohonan maksimum setiap tahun cuti kurang daripada hari minimum bagi setiap permohonan, jadi setiap permohonan akan ditolak.",
-          "minDaysRefusesHalfDay": "Permohonan separuh hari dibenarkan, tetapi hari minimum bagi setiap permohonan melebihi separuh hari, jadi setiap permohonan separuh hari akan ditolak."
+          "minDaysRefusesHalfDay": "Permohonan separuh hari dibenarkan, tetapi hari minimum bagi setiap permohonan melebihi separuh hari, jadi setiap permohonan separuh hari akan ditolak.",
+          "minDaysRefusesHourly": "Permohonan mengikut jam dibenarkan, tetapi hari minimum bagi setiap permohonan melebihi satu hari, jadi permohonan mengikut jam mesti lebih panjang daripada satu hari bekerja (8 jam).",
+          "minDaysAboveEventDays": "Setiap peristiwa memberi kurang hari daripada hari minimum bagi setiap permohonan, dan baki negatif tidak dibenarkan, jadi setiap permohonan akan ditolak melainkan hari ditambah melalui pelarasan.",
+          "minDaysAboveTables": "Setiap jadual kelayakan yang berkuat kuasa memberi kurang hari setahun daripada hari minimum bagi setiap permohonan, dan baki negatif tidak dibenarkan, jadi pekerja hanya boleh memohon dengan hari yang dibawa ke hadapan, dilaraskan atau ditetapkan secara khusus."
         },
         "statusLine": "Status: {status}",
         "statusActive": "Aktif",

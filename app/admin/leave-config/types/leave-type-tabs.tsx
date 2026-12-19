@@ -1696,6 +1696,13 @@ export function LeaveTypeTabs({
                   <p className="text-xs text-muted-foreground">{t('conditionStep.applicationLimitHelp')}</p>
                 </div>
 
+                {/* PR 575 — the Minimum days per application is edited in Step 1's Application Limits too; Review & Activate's
+                    Application rules "Edit" opens this step, so the minimum is shown here with its way to Step 1. Emergency
+                    Leave has no minimum. */}
+                {code !== 'EMERGENCY' && (
+                  <MovedToStepOne testId="moved-min-days" label={tTabs('step1Rules.minDaysLabel')} value={minDaysPerApplication == null ? tTabs('step1Rules.minDaysPlaceholder') : tTabs('step1Rules.valueDays', { n: minDaysPerApplication })} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
+                )}
+
                 {/* F19 — 0a9934e0 stage 1: Maximum Consecutive Leave MOVED to Step 1's Application Limits. */}
                 <MovedToStepOne testId="moved-max-consecutive" label={t('conditionStep.maxConsecutiveTitle')} value={maxConsecutiveSummary} onEdit={() => selectTab('identity')} editHref={stepOneHref} editLabel={tTabs('step1Rules.movedEdit')} note={tTabs('step1Rules.movedNote')} />
 

@@ -420,10 +420,16 @@ export default async function LeaveConfigTypesPage({
       : view === 'policy' && id === editTargetLeaveTypeId
         ? ('entitlement' as const)
         : undefined;
-  const tablesInForceFor = (id: string) =>
+  const tablesInForceList = (id: string) =>
     entitlementTablesData.templates.filter(
       (x) => x.leaveTypeId === id && x.validFrom <= entitlementTablesData.today && (x.validTo == null || x.validTo > entitlementTablesData.today),
-    ).length;
+    );
+  const tablesInForceFor = (id: string) => tablesInForceList(id).length;
+  /** PR 575 — the most days a year any band of a table in force gives, from the tables already read (no read). */
+  const highestTableDaysFor = (id: string): number | null => {
+    const days = tablesInForceList(id).flatMap((x) => x.serviceBands.map((b) => Number(b.days))).filter((d) => Number.isFinite(d));
+    return days.length ? Math.max(...days) : null;
+  };
   const reviewSectionFor = (lt: (typeof types)[number]) => {
     const hasDefault = lt.defaultEntitlementTemplateLineageId != null;
     // 0a9934e0 stage 1 — the minimum comes from the application-rules read above (not a listLeaveTypes column).
@@ -455,6 +461,7 @@ export default async function LeaveConfigTypesPage({
         // left uncovered: the default reaches everyone no table selects.
         uncoveredEmployees: hasDefault ? 0 : Number(entitlementTablesData.selection.uncoveredByType[lt.id] ?? 0),
         employeesInTwoTables: Number(entitlementTablesData.selection.conflictCountByType[lt.id] ?? 0),
+        highestTableDays: highestTableDaysFor(lt.id),
       },
     );
     return (

@@ -42,7 +42,10 @@ export type LeavePolicyFinding = {
     | 'employeesInTwoTables'
     | 'negativeWithoutLimit'
     | 'minDaysAboveYearLimit'
-    | 'minDaysRefusesHalfDay';
+    | 'minDaysRefusesHalfDay'
+    | 'minDaysRefusesHourly'
+    | 'minDaysAboveEventDays'
+    | 'minDaysAboveTables';
   severity: 'blocking' | 'warning';
   step: LeavePolicyStep;
   /** A count the message quotes, where it has one. */
@@ -79,6 +82,9 @@ export type LeavePolicyTableFacts = {
   tablesInForce: number;
   uncoveredEmployees: number;
   employeesInTwoTables: number;
+  /** PR 575 — the most days a year any band of a table in force gives (`serviceBands[].days`, already in memory);
+   *  null or absent when no table is in force or the figure is not known, and then nothing is judged from it. */
+  highestTableDays?: number | null;
 };
 
 /** The findings that refuse activation. Read only from the leave type's own columns. */
@@ -148,6 +154,33 @@ export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicy
   // (`step1Rules.halfDayWarning`), restated here.
   if (min != null && min > 0.5 && (r.durations ?? []).some((d) => d === 'half_day_am' || d === 'half_day_pm')) {
     out.push({ code: 'minDaysRefusesHalfDay', severity: 'warning', step: 'applicationLimits' });
+  }
+  // PR 575 — an hourly application counts its hours over the standard 8-hour day (`hourlyLeaveDays`), on one date. A
+  // minimum above one day asks for an hourly application longer than a working day: possible (up to 24 hours), so a
+  // warning only. A minimum of one day or less is a lower bound on the hours, a setting HR may want.
+  if (min != null && min > 1 && (r.durations ?? []).includes('hourly')) {
+    out.push({ code: 'minDaysRefusesHourly', severity: 'warning', step: 'applicationLimits' });
+  }
+  // PR 575 — the balance guard refuses an application above the available days unless a negative balance is allowed.
+  // An Event / Lifetime Quota type grants its days per event, so with fewer than the minimum and no negative balance
+  // every application is refused. Adjustments can still add days, so a warning.
+  const eventDays = r.eventDaysPerEvent == null ? null : Number(r.eventDaysPerEvent);
+  if (min != null && r.yearCycleOverride === 'event' && eventDays != null && eventDays > 0 && eventDays < min && r.allowNegativeBalance !== true) {
+    out.push({ code: 'minDaysAboveEventDays', severity: 'warning', step: 'cycle' });
+  }
+  // PR 575 — the same balance guard, for a table-based type: when every band of every table in force gives fewer days a
+  // year than the minimum, an employee can apply only with days carried forward, adjusted or overridden. Each of
+  // those can legitimately supply the days, so a warning that names them, never a refusal.
+  const highest = tables.highestTableDays == null ? null : Number(tables.highestTableDays);
+  if (
+    min != null &&
+    r.yearCycleOverride !== 'event' &&
+    tables.tablesInForce > 0 &&
+    highest != null &&
+    highest < min &&
+    r.allowNegativeBalance !== true
+  ) {
+    out.push({ code: 'minDaysAboveTables', severity: 'warning', step: 'tables' });
   }
   return out;
 }

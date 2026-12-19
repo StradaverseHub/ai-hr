@@ -192,7 +192,8 @@ describe('9fc1a7ab · Review & Activate checks', () => {
   it('every finding has its words in all six catalogues', () => {
     const codes = ['eventDaysMissing', 'roundingInvalid', 'entitlementRoundingInvalid', 'earnedMethodNotAnnual', 'cycleNotChosen', 'earningNotChosen',
       'noTableInForce', 'employeesUncovered', 'employeesInTwoTables', 'negativeWithoutLimit',
-      'minDaysAboveMaxConsecutive', 'minDaysAboveYearLimit', 'minDaysRefusesHalfDay'];
+      'minDaysAboveMaxConsecutive', 'minDaysAboveYearLimit', 'minDaysRefusesHalfDay',
+      'minDaysRefusesHourly', 'minDaysAboveEventDays', 'minDaysAboveTables'];
     for (const loc of ['en', 'ms', 'ta', 'th', 'vi', 'zh']) {
       const m = JSON.parse(read(`messages/${loc}.json`));
       for (const c of codes) expect(typeof m.admin.leaveConfigTypes.review.checkText[c], `${loc} ${c}`).toBe('string');
@@ -307,6 +308,51 @@ describe('9fc1a7ab follow-up · Review & Activate and the Minimum days per appli
     expect(leavePolicyFindings(facts({ minDaysPerApplication: 2, durations: ['full_day'] }), tables)).toEqual([]);
     expect(leavePolicyFindings(facts({ minDaysPerApplication: 2, durations: null }), tables)).toEqual([]);
     expect(leavePolicyFindings(facts({ code: 'EMERGENCY', minDaysPerApplication: 2, durations: ['half_day_am'] }), tables)).toEqual([]);
+  });
+
+  it('warns when hourly applications are allowed and the minimum is above one day (8 hours)', () => {
+    const f = leavePolicyFindings(facts({ minDaysPerApplication: 1.5, durations: ['full_day', 'hourly'] }), tables);
+    expect(codes(f)).toEqual([['minDaysRefusesHourly', 'warning', 'applicationLimits']]);
+    // Up to one day, the minimum is only a lower bound on the hours (0.5 day = 4 hours): no finding.
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 1, durations: ['full_day', 'hourly'] }), tables)).toEqual([]);
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 0.5, durations: ['hourly'] }), tables)).toEqual([]);
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 2, durations: ['full_day'] }), tables)).toEqual([]);
+    expect(leavePolicyFindings(facts({ code: 'EMERGENCY', minDaysPerApplication: 2, durations: ['hourly'] }), tables)).toEqual([]);
+  });
+
+  it('warns when an Event / Lifetime Quota type gives fewer days per event than the minimum and no negative balance is allowed', () => {
+    const event = { ...tables, tablesInForce: 0 };
+    const f = leavePolicyFindings(facts({ yearCycleOverride: 'event', eventDaysPerEvent: 2, minDaysPerApplication: 3 }), event);
+    expect(codes(f)).toEqual([['minDaysAboveEventDays', 'warning', 'cycle']]);
+    expect(leavePolicyMayActivate(f)).toBe(true);
+    // Equal days, a negative balance allowed, no minimum, or the Emergency Leave: no finding.
+    expect(leavePolicyFindings(facts({ yearCycleOverride: 'event', eventDaysPerEvent: 3, minDaysPerApplication: 3 }), event)).toEqual([]);
+    expect(leavePolicyFindings(facts({ yearCycleOverride: 'event', eventDaysPerEvent: 2, minDaysPerApplication: 3, allowNegativeBalance: true, maxNegativeBalance: 5 }), event)).toEqual([]);
+    expect(leavePolicyFindings(facts({ yearCycleOverride: 'event', eventDaysPerEvent: 2 }), event)).toEqual([]);
+    expect(leavePolicyFindings(facts({ code: 'EMERGENCY', yearCycleOverride: 'event', eventDaysPerEvent: 2, minDaysPerApplication: 3 }), event)).toEqual([]);
+  });
+
+  it('warns when every table in force gives fewer days a year than the minimum and no negative balance is allowed', () => {
+    const f = leavePolicyFindings(facts({ minDaysPerApplication: 5 }), { ...tables, tablesInForce: 2, highestTableDays: 4 });
+    expect(codes(f)).toEqual([['minDaysAboveTables', 'warning', 'tables']]);
+    expect(leavePolicyMayActivate(f)).toBe(true);
+    // One band reaching the minimum, a negative balance allowed, no table in force, or the figure unknown: no finding.
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 5 }), { ...tables, highestTableDays: 5 })).toEqual([]);
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 5, allowNegativeBalance: true, maxNegativeBalance: 3 }), { ...tables, highestTableDays: 4 })).toEqual([]);
+    expect(codes(leavePolicyFindings(facts({ minDaysPerApplication: 5 }), { ...tables, tablesInForce: 0, highestTableDays: null }))).toEqual([['noTableInForce', 'warning', 'tables']]);
+    expect(leavePolicyFindings(facts({ minDaysPerApplication: 5 }), tables)).toEqual([]);
+    expect(leavePolicyFindings(facts({ code: 'EMERGENCY', minDaysPerApplication: 5 }), { ...tables, highestTableDays: 4 })).toEqual([]);
+  });
+
+  it('the page takes the highest yearly days from the tables it already read, and the Leave Policy step shows the minimum', () => {
+    const page = read('app/admin/leave-config/types/page.tsx');
+    expect(page).toContain('highestTableDays: highestTableDaysFor(lt.id),');
+    expect(page).toContain('x.serviceBands.map((b) => Number(b.days))');
+    const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
+    const moved = tabs.indexOf('testId="moved-min-days"');
+    expect(moved).toBeGreaterThan(0);
+    expect(tabs.indexOf('testId="moved-max-consecutive"')).toBeGreaterThan(moved);
+    expect(tabs.slice(moved, moved + 600)).toContain('editHref={stepOneHref}');
   });
 
   it('lists the blocking finding first, then the warnings, each linking to Step 1 of the Leave Type tab', () => {

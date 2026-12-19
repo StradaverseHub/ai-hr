@@ -16695,7 +16695,10 @@
           "earnedMethodNotAnnual": "Tích lũy theo thời gian làm việc chỉ áp dụng cho Nghỉ phép năm của bạn. Hãy chọn phương thức hưởng theo định mức trong Chính sách nghỉ phép.",
           "minDaysAboveMaxConsecutive": "“Số ngày nghỉ liên tục tối đa” không được nhỏ hơn “Số ngày tối thiểu mỗi đơn”.",
           "minDaysAboveYearLimit": "Số ngày xin nghỉ tối đa mỗi năm nghỉ phép nhỏ hơn số ngày tối thiểu mỗi đơn, nên mọi đơn sẽ bị từ chối.",
-          "minDaysRefusesHalfDay": "Loại nghỉ này cho phép đơn nửa ngày, nhưng số ngày tối thiểu mỗi đơn lớn hơn nửa ngày, nên mọi đơn nửa ngày sẽ bị từ chối."
+          "minDaysRefusesHalfDay": "Loại nghỉ này cho phép đơn nửa ngày, nhưng số ngày tối thiểu mỗi đơn lớn hơn nửa ngày, nên mọi đơn nửa ngày sẽ bị từ chối.",
+          "minDaysRefusesHourly": "Loại nghỉ này cho phép đơn theo giờ, nhưng số ngày tối thiểu mỗi đơn lớn hơn một ngày, nên một đơn theo giờ phải dài hơn một ngày làm việc (8 giờ).",
+          "minDaysAboveEventDays": "Mỗi sự kiện cấp ít ngày hơn số ngày tối thiểu mỗi đơn và không cho phép số dư âm, nên mọi đơn sẽ bị từ chối trừ khi ngày được cộng thêm bằng điều chỉnh.",
+          "minDaysAboveTables": "Mọi bảng định mức đang có hiệu lực đều cấp ít ngày mỗi năm hơn số ngày tối thiểu mỗi đơn và không cho phép số dư âm, nên nhân viên chỉ có thể nộp đơn với số ngày được chuyển sang, điều chỉnh hoặc ghi đè."
         },
         "statusLine": "Trạng thái: {status}",
         "statusActive": "Đang hoạt động",
