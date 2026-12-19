@@ -139,6 +139,21 @@ class Host:
         self.helper.write_text('#!/usr/bin/python3 -IB\n')
         self.argv0 = str(self.helper)
 
+    def receipted_release(self, source, pid=123):
+        release = self.tmp / 'opt/releases' / source
+        release.mkdir(exist_ok=True)
+        (release / 'worker-install-v2.json').write_text(json.dumps(
+            {'source': source, 'unitSha256': hashlib.sha256(self.base.service_unit(source).encode()).hexdigest(),
+             'selectedEnvironmentSha256': hashlib.sha256(self.env.read_bytes()).hexdigest(), 'serviceStable': True,
+             'workerPid': pid}))
+        return release
+
+    def activated(self):
+        """Fixture of the reviewed activate's effect only: new unit, live service on the new release, receipt."""
+        self.unit.write_text(self.base.service_unit(NEW))
+        self.service_release = NEW
+        self.receipted_release(NEW)
+
     def write_pins(self):
         (self.tmp / 'etc/worker-upgrade/installation.json').write_text(json.dumps(self.pins))
 
@@ -205,6 +220,8 @@ class Host:
             self.calls.append(list(argv))
             if argv[0] == 'drain':  # The reviewed drain creates the attempt directory (fixture of its effect only).
                 (base.ROOT / 'upgrades' / NEW).mkdir()
+            if argv[0] == 'activate':
+                self.activated()
         def healthy(base, source, build):
             records = [(t / 'state' / name).read_bytes() for name in ('current', 'last-ok')]
             return records
@@ -239,6 +256,7 @@ class SignedUpgradeTests(unittest.TestCase):
 
     # Positive controls: the reviewed flow, with every value derived by the helper.
     def test_signed_package_for_the_running_source_drains_then_activates_with_derived_arguments(self):
+        prior_unit = hashlib.sha256(self.host.unit.read_bytes()).hexdigest()
         summary, out = self.host.run()
         self.assertEqual([call[0] for call in self.host.calls], ['drain', 'activate'])
         drain = dict(zip(self.host.calls[0][1::2], self.host.calls[0][2::2]))
@@ -248,7 +266,7 @@ class SignedUpgradeTests(unittest.TestCase):
         self.assertEqual(drain['--build-id'], BUILD)
         self.assertEqual(drain['--archive'], str(self.host.tmp / 'inbox/worker-package.zip'))
         self.assertEqual(drain['--archive-sha256'], hashlib.sha256(self.host.archive).hexdigest())
-        self.assertEqual(drain['--unit-sha256'], hashlib.sha256(self.host.unit.read_bytes()).hexdigest())
+        self.assertEqual(drain['--unit-sha256'], prior_unit)
         self.assertEqual(drain['--worker-env-sha256'], hashlib.sha256(self.host.env.read_bytes()).hexdigest())
         self.assertEqual(self.host.calls[1][1:], self.host.calls[0][1:])
         record = json.loads((self.host.tmp / 'opt/upgrades' / NEW / 'signed-upgrade.json').read_bytes())
@@ -507,6 +525,8 @@ class SignedUpgradeTests(unittest.TestCase):
             base.deployment_state(arguments['--source'], arguments['--build-id'])
             if argv[0] == 'drain':
                 (base.ROOT / 'upgrades' / NEW).mkdir()
+            if argv[0] == 'activate':
+                self.host.activated()
         with patch.object(update, 'healthy_web_state', side_effect=health), patch.object(update, 'upgrade', side_effect=upgrade):
             yield seen
 
@@ -778,6 +798,138 @@ class SignedUpgradeTests(unittest.TestCase):
         self.refused_resume('actual worker service configuration differs')
 
     # Production and other hosts.
+    # Release retention (owner, 19 December 2026): after a verified activation keep the new release and the replaced one.
+    def releases(self):
+        return sorted(path.name for path in (self.host.tmp / 'opt/releases').iterdir())
+
+    def test_upgrade_keeps_the_new_and_replaced_releases_and_removes_older_accepted_ones(self):
+        older = ['c' * 40, 'd' * 40]
+        for source in older:
+            (self.host.receipted_release(source) / 'payload.txt').write_text('fictional')
+        summary, out = self.host.run()
+        self.assertEqual(self.releases(), sorted([NEW, OLD]))
+        prune = json.loads(out)['releasePrune']
+        self.assertEqual(prune, summary['releasePrune'])
+        self.assertEqual((prune['removed'], prune['kept'], prune['retained'], prune['error']), (older, sorted([NEW, OLD]), [], None))
+        self.assertGreater(prune['freeBytesAfter'], 0)
+        self.assertTrue(json.loads(out)['activated'])
+        self.assertEqual(list((self.host.tmp / 'opt/signed-upgrade-work').iterdir()), [], 'nothing left in the work area')
+
+    def test_upgrade_with_nothing_old_removes_nothing(self):
+        summary, _ = self.host.run()
+        self.assertEqual((summary['releasePrune']['removed'], summary['releasePrune']['error']), ([], None))
+        self.assertEqual(self.releases(), sorted([NEW, OLD]))
+
+    def test_prune_leaves_links_odd_names_files_and_unaccepted_releases_alone(self):
+        outside = self.host.tmp / 'outside'
+        outside.mkdir()
+        (outside / 'worker-install-v2.json').write_text('{}')
+        (outside / 'keep.txt').write_text('fictional')
+        linked, plain_file, unaccepted = 'e' * 40, 'f' * 40, 'c' * 40
+        releases = self.host.tmp / 'opt/releases'
+        (releases / linked).symlink_to(outside, target_is_directory=True)
+        (releases / plain_file).write_text('fictional')
+        (releases / unaccepted).mkdir()
+        (releases / 'notes').mkdir()
+        (releases / ('9' * 39)).mkdir()
+        (releases / ('9' * 39) / 'worker-install-v2.json').write_text('{}')
+        summary, _ = self.host.run()
+        prune = summary['releasePrune']
+        self.assertEqual((prune['removed'], prune['error']), ([], None))
+        self.assertEqual(self.releases(), sorted([NEW, OLD, linked, plain_file, unaccepted, 'notes', '9' * 39]))
+        self.assertEqual({row['name']: row['reason'] for row in prune['retained']},
+                         {'9' * 39: 'not a release name', 'notes': 'not a release name', unaccepted: 'no accepted receipt (administrator recovery)',
+                          linked: 'not a real directory', plain_file: 'not a real directory'})
+        self.assertEqual((outside / 'keep.txt').read_text(), 'fictional', 'a link target is never followed')
+
+    def assert_prune_refused(self, summary, out, pattern, survivor):
+        prune = summary['releasePrune']
+        self.assertRegex(prune['error'], pattern)
+        self.assertEqual(prune['removed'], [])
+        self.assertIn(survivor, self.releases())
+        self.assertTrue(json.loads(out)['activated'], 'the successful upgrade is still reported')
+        self.assertTrue((self.host.tmp / 'opt/upgrades' / NEW / 'signed-upgrade.json').exists())
+
+    def test_prune_refuses_when_the_unit_does_not_name_the_new_release(self):
+        older = self.host.receipted_release('c' * 40).name
+        self.host.activated = lambda: self.host.receipted_release(NEW)  # unit and live service stay on OLD
+        summary, out = self.host.run()
+        self.assert_prune_refused(summary, out, 'unit does not name the new release', older)
+
+    def test_prune_refuses_when_the_live_service_is_not_the_new_release(self):
+        older = self.host.receipted_release('c' * 40).name
+        def activated():
+            self.host.unit.write_text(self.host.base.service_unit(NEW))
+            self.host.receipted_release(NEW)  # systemd still runs OLD
+        self.host.activated = activated
+        summary, out = self.host.run()
+        self.assert_prune_refused(summary, out, 'service configuration differs: WorkingDirectory', older)
+
+    def test_prune_refuses_when_the_receipt_does_not_name_the_running_worker(self):
+        older = self.host.receipted_release('c' * 40).name
+        def activated():
+            self.host.unit.write_text(self.host.base.service_unit(NEW))
+            self.host.service_release = NEW
+            self.host.receipted_release(NEW, pid=999)  # not the MainPID systemd reports now
+        self.host.activated = activated
+        summary, out = self.host.run()
+        self.assert_prune_refused(summary, out, 'receipt does not match the running worker', older)
+
+    def test_prune_refuses_when_the_current_link_is_not_the_new_release(self):
+        older = self.host.receipted_release('c' * 40).name
+        (self.host.tmp / 'opt/current').symlink_to('releases/' + OLD)
+        summary, out = self.host.run()
+        self.assert_prune_refused(summary, out, 'current link is not the new release', older)
+
+    def test_prune_runs_when_the_current_link_is_the_new_release(self):
+        self.host.receipted_release('c' * 40)
+        (self.host.tmp / 'opt/current').symlink_to(self.host.tmp / 'opt/releases' / NEW)
+        summary, _ = self.host.run()
+        self.assertEqual((summary['releasePrune']['removed'], summary['releasePrune']['error']), (['c' * 40], None))
+
+    def test_a_prune_failure_is_reported_and_its_leftover_is_removed_by_the_next_prune(self):
+        older = 'c' * 40
+        self.host.receipted_release(older)
+        real_rmtree = shutil.rmtree
+        def failing(path, *args, **kwargs):
+            if Path(path).name.startswith(signed.PRUNE_PREFIX):
+                raise OSError('fictional delete failure')
+            return real_rmtree(path, *args, **kwargs)
+        with patch.object(signed.shutil, 'rmtree', side_effect=failing):
+            summary, out = self.host.run()
+        prune = summary['releasePrune']
+        self.assertIn('fictional delete failure', prune['error'])
+        self.assertTrue(json.loads(out)['activated'])
+        leftover = self.host.tmp / 'opt/signed-upgrade-work' / (signed.PRUNE_PREFIX + older)
+        self.assertTrue(leftover.is_dir(), 'moved out of releases/, never half-deleted under its own name')
+        self.assertNotIn(older, self.releases())
+        with self.host.patched():
+            again = signed.prune_releases(self.host.base, update, NEW, OLD)
+        self.assertEqual((again['removed'], again['error']), ([], None))
+        self.assertFalse(leftover.exists())
+
+    def test_check_mode_never_prunes(self):
+        older = self.host.receipted_release('c' * 40).name
+        summary, out = self.host.run('check')
+        self.assertNotIn('releasePrune', json.loads(out))
+        self.assertIn(older, self.releases())
+
+    def test_a_refused_upgrade_never_prunes(self):
+        older = self.host.receipted_release('c' * 40).name
+        self.host.held['phase'] = 'accepting'
+        self.host.write_held()
+        self.refused('does not admit a worker change')
+        self.assertIn(older, self.releases())
+
+    def test_resume_after_activation_prunes_and_keeps_the_worker_it_replaced(self):
+        third, third_build = 'c' * 40, 'fictionalBuild2'
+        self.host.receipted_release(third)
+        self.host.receipted_release('d' * 40)
+        self.resume(last_ok=(third, third_build))  # the worker (OLD) is behind last-ok
+        summary, out, _ = self.run_resume()
+        self.assertEqual((summary['releasePrune']['removed'], summary['releasePrune']['error']), (sorted([third, 'd' * 40]), None))
+        self.assertEqual(self.releases(), sorted([NEW, OLD]))
+
     def test_refuses_on_a_production_host(self):
         cases = {
             'machine': lambda h: (h.tmp / 'etc/machine-id').write_text('f' * 32 + '\n'),
