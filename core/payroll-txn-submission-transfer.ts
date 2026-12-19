@@ -137,8 +137,9 @@ export const payrollTxnSubmissionTransferJobHandler: BulkJobHandler<Step> = {
     const submissionId = submissionIdOf(job);
     return withTenant(ctx, async (tx) => {
       const [x] = await tx.execute<{ id: string; tenant_id: string; company_id: string; submitted_by: string; pay_period: string; reference: string; status: SubmissionStatus;
-        version: number; round: number; total: number; done: number; failed: number }>(sql`
+        version: number; round: number; total: number; done: number; failed: number; company: string | null }>(sql`
         select x.id, x.tenant_id, x.company_id, x.submitted_by, x.pay_period, x.reference, x.status, x.version, x.round,
+          (select c.legal_name from company c where c.id = x.company_id) as company,
           (select count(*)::int from payroll_txn_submission_line l where l.submission_id = x.id) as total,
           (select count(*)::int from payroll_txn_submission_line l where l.submission_id = x.id and l.txn_id is not null) as done,
           (select count(*)::int from payroll_txn_submission_line l where l.submission_id = x.id and l.txn_id is null and l.transfer_error is not null) as failed
@@ -160,7 +161,7 @@ export const payrollTxnSubmissionTransferJobHandler: BulkJobHandler<Step> = {
       // No row transferred: the submission stays Confirmed with each row's reason stamped; only the event records the attempt.
       const eventType = counts.transferred > 0 ? `payroll.txn-submission.${next.replace(/_/g, '-')}` : 'payroll.txn-submission.transfer-refused';
       await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'payroll-txn-submission', aggregateId: x.id, eventType,
-        actor: actorOf(ctx), payload: { companyId: x.company_id, payPeriod: x.pay_period, reference: x.reference, round: x.round, counts, jobId: job.id,
+        actor: actorOf(ctx), payload: { companyId: x.company_id, ...(x.company ? { company: x.company } : {}), payPeriod: x.pay_period, reference: x.reference, round: x.round, counts, jobId: job.id,
           // Plan point 7: the submitter is told only when this transfer changed the status (a retry that moves nothing new is silent).
           notify: counts.transferred > 0 && next !== x.status } });
       return { result: { submissionId, status: next, ...counts }, counters: counts };

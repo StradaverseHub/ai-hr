@@ -4,12 +4,12 @@ import { canManagePayroll, requireModule } from '@/lib/authz';
 import { payrollAdminCompanies } from '@/core/read';
 import { grantablePayItems, submissionSettings } from '@/packs/payroll/service';
 import { Button, Card, Field, PageHeader, inputCls, pageWideCls } from '@/components/ui';
-import { SettingsEditor } from '../submission-client';
+import { CutoffEditor, SettingsEditor } from '../submission-client';
 
 /**
  * Board 6e7d2d2f — Payroll › Transaction Submission › Settings, for payroll administrators: per company, who may submit
  * (a login of a person employed by the company) with exactly which Pay Items, and who reviews. A grant gives no other
- * payroll screen or data. Contribution and Pay Formula Builder items are not offered (they need Individual Transaction).
+ * payroll screen or data. The company's optional monthly cut-off day marks later submissions Late (owner, 19 Dec 2026). Contribution and Pay Formula Builder items are not offered (they need Individual Transaction).
  *
  * READS: the companies the caller administers payroll for (one statement), then for the chosen company its grants with
  * their Pay Items and its reviewers (two bounded statements) and its grantable Pay Items (one statement).
@@ -34,7 +34,7 @@ export default async function TransactionSubmissionSettingsPage({ searchParams }
   const companyId = companies.find((c) => c.id === sp.company)?.id ?? companies[0]?.id ?? null;
   const [settings, items] = companyId
     ? await Promise.all([submissionSettings(s, companyId), grantablePayItems(s, companyId)])
-    : [{ grants: [], reviewers: [], truncated: false }, []];
+    : [{ grants: [], reviewers: [], truncated: false, cutoffDay: null }, []];
 
   return (
     <div className={pageWideCls}>
@@ -48,7 +48,8 @@ export default async function TransactionSubmissionSettingsPage({ searchParams }
         <Button type="submit" variant="outline">{t('filter')}</Button>
       </form>
       {companyId ? (
-        <Card className="p-4">
+        <Card className="space-y-4 p-4">
+          <CutoffEditor key={companyId} companyId={companyId} cutoffDay={settings.cutoffDay} />
           <SettingsEditor companyId={companyId} payItems={items.map(({ id, code, name }) => ({ id, code, name }))}
             grants={settings.grants.map((g) => ({ appUserId: g.appUserId, name: g.name, employeeCode: g.employeeCode, active: g.active, payItemIds: g.payItems.map((p) => p.id) }))}
             reviewers={settings.reviewers.map((r) => ({ id: r.id, name: r.name, employeeCode: r.employeeCode }))} />

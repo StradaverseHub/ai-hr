@@ -287,6 +287,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13570,version:'7',when:1795495010170,tag:'10170_leave_type_min_days_per_application',breakpoints:true},
  // 18 Dec 2026 (board 6e7d2d2f stage 1, 10180) — Payroll Transaction Submission for non-HR users (eight new tables with row security and grants, definers, guards, one bulk_job_kind row).
  {idx:13580,version:'7',when:1795495010180,tag:'10180_payroll_txn_submission',breakpoints:true},
+ // 19 Dec 2026 (board 6e7d2d2f owner answers, 10210) — Transaction Submission cut-off setting table (row security and grants), new columns, duplicates definer, restated guards, one bulk_job_kind row.
+ {idx:13610,version:'7',when:1795495010210,tag:'10210_payroll_txn_submission_answers',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

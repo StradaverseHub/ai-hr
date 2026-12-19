@@ -81,8 +81,50 @@ describe('6e7d2d2f notices (plan point 7)', () => {
     expect(text).toEqual({ title: 'payroll.transactionSubmission.notification.partlyTransferred.title', body: 'TS-2026-00007 · 2026-11' });
     expect(submissionNoticeText('payroll.txn-submission.withdrawn', { reference: 'TS-2026-00007' })).toBeNull();
     expect(submissionNoticeText('payroll.txn-submission.submitted', { reference: '<b>x</b>', payPeriod: 'bad' })).toEqual({ title: 'payroll.transactionSubmission.notification.submitted.title', body: '' });
-    expect(parseSubmissionNotice('payroll.txn-submission.partly-transferred', text!.title, text!.body)).toEqual({ key: 'partlyTransferred', reference: 'TS-2026-00007', period: '2026-11' });
+    expect(parseSubmissionNotice('payroll.txn-submission.partly-transferred', text!.title, text!.body)).toEqual({ key: 'partlyTransferred', reference: 'TS-2026-00007', period: '2026-11', company: '' });
     expect(parseSubmissionNotice('payroll.txn-submission.submitted', text!.title, text!.body)).toBeNull();
-    expect(parseSubmissionNotice('payroll.txn-submission.partly-transferred', text!.title, 'TS-2026-00007 · 2026-11 · 99.00')).toBeNull();
+    expect(parseSubmissionNotice('payroll.txn-submission.partly-transferred', text!.title, 'TS-2026-00007 · 2026-11 · Fictional\nSdn Bhd')).toBeNull();
+    expect(parseSubmissionNotice('payroll.txn-submission.partly-transferred', text!.title, `TS-2026-00007 · 2026-11 · ${'x'.repeat(201)}`)).toBeNull();
+    expect(parseSubmissionNotice('payroll.txn-submission.partly-transferred', text!.title, 'TS-2026-00007 · · Fictional Sdn Bhd')).toBeNull();
+  });
+
+  it('names the company after the pay month (owner, 19 Dec 2026), cleaned to one line of at most 200 characters', async () => {
+    const { submissionNoticeText, parseSubmissionNotice, noticeCompanyName } = await import('../lib/payroll-txn-submission-model');
+    const text = submissionNoticeText('payroll.txn-submission.submitted', { reference: 'TS-2026-00008', payPeriod: '2026-12', company: '  Fictional\nTimber   Sdn Bhd ' });
+    expect(text).toEqual({ title: 'payroll.transactionSubmission.notification.submitted.title', body: 'TS-2026-00008 · 2026-12 · Fictional Timber Sdn Bhd' });
+    expect(parseSubmissionNotice('payroll.txn-submission.submitted', text!.title, text!.body))
+      .toEqual({ key: 'submitted', reference: 'TS-2026-00008', period: '2026-12', company: 'Fictional Timber Sdn Bhd' });
+    expect(noticeCompanyName('y'.repeat(250))).toHaveLength(200);
+    expect(noticeCompanyName(42)).toBe('');
+    // Without a well-formed month the company is left out (the body keeps its shape).
+    expect(submissionNoticeText('payroll.txn-submission.submitted', { reference: 'TS-2026-00008', company: 'Fictional Timber Sdn Bhd' })!.body).toBe('TS-2026-00008');
+  });
+});
+
+describe('6e7d2d2f owner answers (19 Dec 2026): cut-off day and import limits', () => {
+  it('places the cut-off on the day in the payroll month, clamped to its last day, and marks only a later send late', async () => {
+    const { submissionCutoffDate, isLateSubmission } = await import('../lib/payroll-txn-submission-model');
+    expect(submissionCutoffDate('2026-11', 25)).toBe('2026-11-25');
+    expect(submissionCutoffDate('2026-02', 31)).toBe('2026-02-28');
+    expect(submissionCutoffDate('2028-02', 30)).toBe('2028-02-29');
+    expect(submissionCutoffDate('2026-11', null)).toBeNull();
+    expect(submissionCutoffDate('2026-11', 0)).toBeNull();
+    expect(submissionCutoffDate('2026-11', 32)).toBeNull();
+    expect(submissionCutoffDate('2026-13', 5)).toBeNull();
+    expect(isLateSubmission('2026-11-25', '2026-11-25')).toBe(false);
+    expect(isLateSubmission('2026-11-26', '2026-11-25')).toBe(true);
+    expect(isLateSubmission('2026-12-01', null)).toBe(false);
+    expect(isLateSubmission('not-a-day', '2026-11-25')).toBe(false);
+  });
+
+  it('reads up to the background ceiling only when asked, and keeps the in-request cap by default', async () => {
+    const { importedRows, SUBMISSION_IMPORT_MAX_ROWS, SUBMISSION_IMPORT_JOB_MAX_ROWS, SUBMISSION_MAX_LINES } = await import('../lib/payroll-txn-submission-model');
+    expect([SUBMISSION_IMPORT_MAX_ROWS, SUBMISSION_IMPORT_JOB_MAX_ROWS, SUBMISSION_MAX_LINES]).toEqual([2000, 20_000, 20_000]);
+    const head = { cells: ['Employee ID', 'Pay Item', 'Effective Date', 'Amount'], line: 1 };
+    const rows = (n: number) => [head, ...Array.from({ length: n }, (_, i) => ({ cells: ['FX-1', 'TS_ALLOW', '2026-11-05', '1.00'], line: i + 2 }))];
+    expect(importedRows(rows(2001))).toEqual({ problem: 'tooManyRows' });
+    const big = importedRows(rows(2001), SUBMISSION_IMPORT_JOB_MAX_ROWS);
+    expect('rows' in big && big.rows.length).toBe(2001);
+    expect(importedRows(rows(20_001), SUBMISSION_IMPORT_JOB_MAX_ROWS)).toEqual({ problem: 'tooManyRows' });
   });
 });

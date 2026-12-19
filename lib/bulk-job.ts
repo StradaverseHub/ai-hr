@@ -77,6 +77,8 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  company_organisation_publication:{messages:'companyOrganisationPublication',linkPath:'/admin/organization/organisation-tagging'},
  // 6e7d2d2f (10180) — a Payroll Transaction Submission's transfer into Individual Transaction finished.
  payroll_txn_submission_transfer:{messages:'payrollTxnSubmissionTransfer',linkPath:'/payroll/transaction-submission/review'},
+ // 6e7d2d2f (10210) — a large Transaction Submission file finished loading into its draft.
+ payroll_txn_submission_import:{messages:'payrollTxnSubmissionImport',linkPath:'/payroll/transaction-submission'},
 };
 export function bulkJobNoticeKeys(kind:string,outcome:string){
  const notice=BULK_JOB_NOTICES[kind];

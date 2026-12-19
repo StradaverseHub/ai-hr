@@ -8083,6 +8083,12 @@ export const payrollTxnSubmission = pgTable(
     transferJobId: uuid('transfer_job_id'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+    // 10210 (owner, 19 Dec 2026): sent after the company's cut-off day for the month (accepted, marked late); the
+    // running or last background import of a large file; the nightly seven-year retention removal.
+    late: boolean('late').notNull().default(false),
+    cutoffOn: date('cutoff_on'),
+    importJobId: uuid('import_job_id'),
+    purgedAt: timestamp('purged_at', { withTimezone: true }),
   },
   (t) => [
     foreignKey({ name: 'payroll_txn_submission_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
@@ -8090,6 +8096,25 @@ export const payrollTxnSubmission = pgTable(
     unique('payroll_txn_submission_identity_uq').on(t.id, t.tenantId, t.companyId, t.submittedBy),
     index('payroll_txn_submission_submitter_idx').on(t.tenantId, t.submittedBy, t.createdAt.desc(), t.id.desc()),
     index('payroll_txn_submission_company_idx').on(t.tenantId, t.companyId, t.status, t.createdAt.desc(), t.id.desc()),
+    index('payroll_txn_submission_retention_idx').on(t.tenantId, t.updatedAt, t.id).where(sql`purged_at is null`),
+  ],
+);
+
+/** 10210 (owner, 19 Dec 2026, Q3): a company's optional monthly cut-off day, kept by its payroll administrators. */
+export const payrollTxnSubmissionSetting = pgTable(
+  'payroll_txn_submission_setting',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    companyId: uuid('company_id').notNull().references(() => company.id),
+    cutoffDay: smallint('cutoff_day'),
+    createdAt: createdAt(),
+    updatedBy: uuid('updated_by').notNull().references(() => appUser.id),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({ name: 'payroll_txn_submission_setting_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
+    unique('payroll_txn_submission_setting_uq').on(t.tenantId, t.companyId),
   ],
 );
 
@@ -8124,11 +8149,16 @@ export const payrollTxnSubmissionLine = pgTable(
     transferError: text('transfer_error'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+    // 10210 (owner, 19 Dec 2026, Q5): the first other submission or Individual Transaction row this row may duplicate.
+    duplicateOfSubmissionId: uuid('duplicate_of_submission_id'),
+    duplicateOfReference: text('duplicate_of_reference'),
+    duplicateOfTxnId: uuid('duplicate_of_txn_id'),
   },
   (t) => [
     submissionChild(t, 'payroll_txn_submission_line_submission_fk'),
     unique('payroll_txn_submission_line_no_uq').on(t.submissionId, t.lineNo),
     index('payroll_txn_submission_line_submission_idx').on(t.submissionId, t.lineNo),
+    index('payroll_txn_submission_line_employment_idx').on(t.employmentId, t.componentId),
   ],
 );
 

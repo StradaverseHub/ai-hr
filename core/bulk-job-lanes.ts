@@ -51,7 +51,9 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
   // AI-native S7 — an agent skill run (9540): one bounded unit per finalize call, a few steps per run.
   'ai_agent_run',
   // 6e7d2d2f — a confirmed Payroll Transaction Submission into Individual Transaction (10180): one row per step.
-  'payroll_txn_submission_transfer']),
+  'payroll_txn_submission_transfer',
+  // 6e7d2d2f — a Transaction Submission file of more than 2,000 rows into its draft (10210): one chunk of rows per step.
+  'payroll_txn_submission_import']),
 });
 
 export const WORKER_LANE_ENV='AIHR_WORKER_LANE';

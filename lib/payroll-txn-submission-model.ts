@@ -56,11 +56,33 @@ export function payPeriodEnd(payPeriod: string): string {
   return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
 }
 
-/** Limits. A submission is a monthly input sheet, not a bulk load: the transfer runs on the background job kernel,
- *  one step per row, so these bound one job and one screen. */
-export const SUBMISSION_MAX_LINES = 2000;
+/** Owner, 19 Dec 2026 (Q3): a company's optional monthly cut-off day. The cut-off date of a payroll month is that day of
+ *  the month (the month's last day when the month is shorter). Null without a cut-off day. */
+export function submissionCutoffDate(payPeriod: string, cutoffDay: number | null): string | null {
+  if (cutoffDay == null || !Number.isInteger(cutoffDay) || cutoffDay < 1 || cutoffDay > 31 || !PAY_PERIOD_RE.test(payPeriod)) return null;
+  const last = Number(payPeriodEnd(payPeriod).slice(8, 10));
+  return `${payPeriod}-${String(Math.min(cutoffDay, last)).padStart(2, '0')}`;
+}
+/** Sent after the cut-off date (today is the HR date, lib/hr-date.ts todayInKualaLumpur): accepted, marked late. */
+export function isLateSubmission(today: string, cutoffOn: string | null): boolean {
+  return cutoffOn != null && isIsoDate(today) && today > cutoffOn;
+}
+
+/** Limits. The transfer runs on the background job kernel, one step per row. A file of up to SUBMISSION_IMPORT_MAX_ROWS
+ *  rows is added in the request; a larger one (owner, 19 Dec 2026: no maximum given) is added by the background import
+ *  job (core/payroll-txn-submission-import-job.ts) up to SUBMISSION_IMPORT_JOB_MAX_ROWS, the ceiling named by the
+ *  coordinator in the absence of an established bulk-import ceiling for this kind of file. A submission holds at most
+ *  that many rows; its screen reads them a page (SUBMISSION_LINES_PAGE) at a time. */
+export const SUBMISSION_MAX_LINES = 20_000;
 export const SUBMISSION_IMPORT_MAX_ROWS = 2000;
 export const SUBMISSION_IMPORT_MAX_CSV_BYTES = 900_000;
+export const SUBMISSION_IMPORT_JOB_MAX_ROWS = 20_000;
+export const SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES = 9_000_000;
+/** Rows added per step of the background import (one transaction each). */
+export const SUBMISSION_IMPORT_JOB_CHUNK = 500;
+export const SUBMISSION_LINES_PAGE = 500;
+/** Owner, 19 Dec 2026 (Q7): submissions, rows, versions and attachments are kept seven years (nightly removal). */
+export const SUBMISSION_RETENTION_YEARS = 7;
 export const SUBMISSION_DESCRIPTION_MAX = 500;
 export const SUBMISSION_REMARKS_MAX = 500;
 export const SUBMISSION_REASON_MAX = 1000;
@@ -86,7 +108,7 @@ export type SubmissionLineInput = {
 
 export type LineProblem =
   | 'employee' | 'employeeNotEmployed' | 'payItem' | 'date' | 'unit' | 'quantity' | 'amount' | 'amountNotAllowed'
-  | 'remarks' | 'duplicate';
+  | 'remarks' | 'duplicate' | 'self';
 
 const twoDp = (n: number) => Number(n.toFixed(2)) === n;
 export function parseDecimal(raw: unknown): number | null | 'invalid' {
@@ -149,14 +171,15 @@ export type ImportHeaderProblem = 'empty' | 'missingColumns' | 'tooManyRows';
 export const IMPORT_REQUIRED_COLUMNS = ['employee id', 'pay item', 'effective date'] as const;
 
 /** Rows of a template converted to CSV text (lib/spreadsheet workbookToCsvText), with their spreadsheet row numbers. */
-export function importedRows(cells: readonly { cells: string[]; line: number }[]): { rows: ImportedRow[] } | { problem: ImportHeaderProblem; columns?: string[] } {
+export function importedRows(cells: readonly { cells: string[]; line: number }[], maxRows: number = SUBMISSION_IMPORT_MAX_ROWS):
+  { rows: ImportedRow[] } | { problem: ImportHeaderProblem; columns?: string[] } {
   if (!cells.length) return { problem: 'empty' };
   const heads = cells[0].cells.map(header);
   const missing = IMPORT_REQUIRED_COLUMNS.filter((c) => !heads.includes(c));
   if (missing.length) return { problem: 'missingColumns', columns: [...missing] };
   const data = cells.slice(1).filter((r) => r.cells.some((c) => c.trim() !== ''));
   if (!data.length) return { problem: 'empty' };
-  if (data.length > SUBMISSION_IMPORT_MAX_ROWS) return { problem: 'tooManyRows' };
+  if (data.length > maxRows) return { problem: 'tooManyRows' };
   return {
     rows: data.map((r) => {
       const row: ImportedRow = { rowNumber: r.line, employeeCode: '', employeeName: '', month: '', payCycle: '', payItem: '', txnDate: '', inputType: '', quantity: '', amount: '', remarks: '' };
@@ -251,12 +274,18 @@ export function submissionNoticeText(eventType: string, payload: Record<string, 
   if (!key) return null;
   const reference = typeof payload?.reference === 'string' && REFERENCE_RE.test(payload.reference) ? payload.reference : '';
   const period = typeof payload?.payPeriod === 'string' && PAY_PERIOD_RE.test(payload.payPeriod) ? payload.payPeriod : '';
-  return { title: `${SUBMISSION_NOTICE_PREFIX}${key}.title`, body: [reference, period].filter(Boolean).join(' · ') };
+  // Owner, 19 Dec 2026: the notice names the company (its name as stored on the event; the label is translated).
+  const company = period ? noticeCompanyName(payload?.company) : '';
+  return { title: `${SUBMISSION_NOTICE_PREFIX}${key}.title`, body: [reference, period, company].filter(Boolean).join(' · ') };
+}
+/** A company name fit for a one-line notice body: no control characters, at most 200 characters. */
+export function noticeCompanyName(raw: unknown): string {
+  return typeof raw === 'string' ? raw.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '';
 }
 /** The bell's inverse: only an exact known title key with a well-formed body is translated. */
-export function parseSubmissionNotice(kind: string, title: string, body: string): { key: SubmissionNoticeKey; reference: string; period: string } | null {
+export function parseSubmissionNotice(kind: string, title: string, body: string): { key: SubmissionNoticeKey; reference: string; period: string; company: string } | null {
   const key = (SUBMISSION_NOTICE_EVENTS as Record<string, SubmissionNoticeKey | undefined>)[kind];
   if (!key || title !== `${SUBMISSION_NOTICE_PREFIX}${key}.title`) return null;
-  const m = /^(TS-\d{4}-\d{5})(?: · (\d{4}-(?:0[1-9]|1[0-2])))?$/.exec(body);
-  return m ? { key, reference: m[1], period: m[2] ?? '' } : null;
+  const m = /^(TS-\d{4}-\d{5})(?: · (\d{4}-(?:0[1-9]|1[0-2]))(?: · ([^\n]{1,200}))?)?$/.exec(body);
+  return m ? { key, reference: m[1], period: m[2] ?? '', company: m[3] ?? '' } : null;
 }
