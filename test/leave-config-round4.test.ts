@@ -692,7 +692,7 @@ describe('a6fe37fc R4 · every new label ships in all six locales with real tran
     // …and it names the three columns whose absence it is actually reporting, in English at least.
     const en = (await import('../messages/en.json')).default as Record<string, unknown>;
     const ns = (en.admin as Record<string, Record<string, string>>).leaveConfigApprovalChains;
-    for (const word of ['business unit', 'department', 'position']) {
+    for (const word of ['business group', 'department', 'position']) {
       expect(ns.scopesEmpty.toLowerCase(), `en.scopesEmpty does not mention ${word}`).toContain(word);
     }
   });
