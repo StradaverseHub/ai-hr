@@ -206,7 +206,13 @@ describe('a file saved in groups equals the same file saved row by row',()=>{
    expect(grouped.result.failed.map(f=>f.outcome).filter(o=>o!=='stopped'&&o!=='cancelled')).toEqual([]);
    expect(grouped.result.failed.filter(f=>f.outcome==='stopped').map(f=>f.employeeCode)).toEqual(['ISW0005','ISW0021','ISW0022']);
    const companyLabel=(t:Tenant)=>(value:unknown)=>JSON.parse(t.companies.reduce((s,c,i)=>s.replaceAll(c.id,`company:${i}`),JSON.stringify(value)));
-   expect(companyLabel(b)(grouped.result.failed)).toEqual(companyLabel(a)(rowByRow.result.failed));
+   // An Error ID is made from the failure and the minute it happened in, and the DB- reference from that ID
+   // (core/error-record.ts), so two imports either side of a minute get different codes. Every refused row must carry both
+   // codes; the rest of its words, and the reference's kind, are compared exactly.
+   const codes=/\bDB-R-[0-9A-F]{6}\b(.*)\bERR-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}\b/;
+   for(const t of [rowByRow,grouped])for(const f of t.result.failed.filter(x=>x.outcome==='stopped'))expect(f.message).toMatch(codes);
+   const withoutCodes=(failed:typeof grouped.result.failed)=>failed.map(f=>({...f,message:f.message.replace(codes,'DB-R-<ref>$1<error id>')}));
+   expect(companyLabel(b)(withoutCodes(grouped.result.failed))).toEqual(companyLabel(a)(withoutCodes(rowByRow.result.failed)));
    for(const t of [a,b]){const [left]=await owner.client<{n:number}[]>`select count(*)::int as n from employment where tenant_id=${t.base.tenantId}::uuid and employee_code like 'ISW%'`;expect(left.n).toBe(0);}
   }finally{
    await owner.client.unsafe('drop trigger import_set_test_refuse on compensation');
