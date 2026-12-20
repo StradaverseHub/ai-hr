@@ -75,7 +75,9 @@ describe('the Claims reads',()=>{
   await claimOf(colleague,77.45);
   const {product,sent}=await read(claimant,'claims.own_statuses');
   expect(product).toMatchObject({hasEmployment:true,truncated:false});
-  expect(product.claims.map(row=>[row.id,row.status,row.claimType])).toEqual([[mine.id,'pending','Fictional travel']]);
+  // The record id is dropped, on screen as to the model: the colleague's claim would be a second row.
+  expect(product.claims.map(row=>[row.status,row.claimType])).toEqual([['pending','Fictional travel']]);
+  expect(product.claims[0]).not.toHaveProperty('id');
   for(const hidden of ['61.35','77.45',mine.id,claimant.employmentId])expect(sent).not.toContain(hidden);
  });
 
@@ -97,7 +99,7 @@ describe('the Claims reads',()=>{
   const theirs=await claimOf(claimant,61.35);
   await claimOf(hr,88.15);
   const {product,sent}=await read(hr,'claims.requests_to_decide');
-  expect(product.claims.map(row=>[row.id,row.claimantName,row.status])).toEqual([[theirs.id,'Fictional Claims Owner','pending']]);
+  expect(product.claims.map(row=>[row.claimantName,row.status])).toEqual([['Fictional Claims Owner','pending']]);
   expect(product).toMatchObject({hasNext:false});
   for(const hidden of ['Fictional Claims Owner','61.35','88.15','Fictional taxi fare',theirs.id])expect(sent).not.toContain(hidden);
  });

@@ -132,7 +132,7 @@ const DECIDE='claims.decide_request',APPROVALS_PAGE='use_approvals_page';
 type DecideInput={claimRequestId:string;decision?:'approved'|'rejected';rejectReason?:string};
 const inputIssue=(path:string,message:string)=>new ToolChangeInputError(DECIDE,Object.freeze([Object.freeze({path,code:'required',message})]));
 const decideHuman=(subject:{subjectId:string;employmentId:string},decision:'approved'|'rejected',note?:string)=>({action:ASSIGNED_CLAIM_DECISION_ACTION,
- contractVersion:1 as const,employmentId:subject.employmentId,subjectId:subject.subjectId,decision,...(note===undefined?{}:{note})});
+ contractVersion:1 as const,employmentId:subject.employmentId,subjectId:subject.subjectId,decision,note});
 /** Decide a pending claim that waits for the caller. Their own claim is refused, whatever their role. */
 export const DECIDE_CLAIM_STEPS:ToolChangeSteps<DecideInput>=Object.freeze({
  async lock(tx:Tx,ctx:SessionContext,input:DecideInput){

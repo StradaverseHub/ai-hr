@@ -163,7 +163,7 @@ export const CANCEL_OWN_REQUEST_STEPS:ToolChangeSteps<RequestInput>=Object.freez
 const DECIDE='attendance.decide_request',APPROVALS_PAGE='use_approvals_page';
 type DecideInput=RequestInput&{decision?:'approved'|'rejected';rejectReason?:string};
 const decideHuman=(subject:{subjectId:string;employmentId:string},decision:'approved'|'rejected',note?:string)=>({action:ASSIGNED_ATTENDANCE_DECISION_ACTION,
- contractVersion:1 as const,employmentId:subject.employmentId,subjectId:subject.subjectId,decision,...(note===undefined?{}:{note})});
+ contractVersion:1 as const,employmentId:subject.employmentId,subjectId:subject.subjectId,decision,note});
 const isDecisionRefusal=(error:unknown)=>error instanceof AssignedDecisionUnavailable||error instanceof AttendanceWorkflowError
  ||isApprovalDecisionRefusal(error,'attendance application');
 /** Decide a request that waits for the caller. Their own, and one they filed for someone else, are refused. */

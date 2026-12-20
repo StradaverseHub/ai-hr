@@ -101,7 +101,7 @@ describe('the Payroll reads',()=>{
   await seedPayrollCycleCatalog(group(),b.companyId);
   const {batchId}=await createBatch(hr.ctx,{companyId:b.companyId,payPeriod:MONTH});
   const month=await read(hr,'payroll.runs',{companyIds:[b.companyId],payPeriod:MONTH});
-  expect(month.product).toMatchObject([{id:batchId,status:'draft',runType:'regular',imported:false,needsRecalculation:false}]);
+  expect(month.product).toMatchObject([{status:'draft',runType:'regular',imported:false,needsRecalculation:false}]);
   expect(month.sent).not.toContain(batchId);
   const ready=await read(hr,'payroll.readiness',{companyId:b.companyId,payPeriod:MONTH});
   expect(ready.product).toMatchObject({ready:false});

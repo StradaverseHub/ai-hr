@@ -140,7 +140,7 @@ describe('the Attendance reads',()=>{
  it('gives a person their own requests only, without the reason they typed',async()=>{
   const mine=await correction(worker);
   const {product,sent}=await read(worker,'attendance.own_requests',{employmentId:worker.employmentId});
-  expect(product).toMatchObject([{id:mine.correctionId,status:'pending',requestKind:'incomplete_entry'}]);
+  expect(product).toMatchObject([{status:'pending',requestKind:'incomplete_entry'}]);
   for(const hidden of [mine.correctionId,'Fictional forgotten clock'])expect(sent).not.toContain(hidden);
   for(const who of [colleague,boss,hr])
    expect(await invokeRead(contract('attendance.own_requests'),who.ctx,{employmentId:worker.employmentId})).toMatchObject({ok:false,refusal:{code:'subject_not_authorised'}});
