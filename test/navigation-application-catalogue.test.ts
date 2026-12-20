@@ -32,7 +32,7 @@ describe('composed application navigation declarations, not permission or execut
   expect(app.declarations.find(row=>row.id==='shell.myReferrals')).toMatchObject({sourceOwner:'lib/navigation/shell-inventory.ts',sourceKey:'shell-slot:myReferrals',declaredHref:'/me/referrals'});
   const sources:object[]=[...CENTRE_TABS,...Object.values(CENTRE_SECTIONS).flat(),...PAYROLL_CYCLE_PAGES,...SECURITY_PAGES,...PERFORMANCE_AREA_TABS];
   for(const registry of MODULE_SUBMENU_REGISTRIES)sources.push(...registry.items);
-  expect(sources).toHaveLength(61);
+  expect(sources).toHaveLength(62);
   for(const descriptor of sources)expect(app.declarations.filter(row=>row.descriptor===descriptor)).toHaveLength(1);
   expect(new Set(app.declarations.map(row=>row.id)).size).toBe(238);
   expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(238);
