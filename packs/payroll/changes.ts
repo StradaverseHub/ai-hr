@@ -30,7 +30,7 @@ async function startFactsTx(tx:Tx,ctx:SessionContext,input:StartRunInput):Promis
    (select period.status::text from public.pay_period period where period.tenant_id=company.tenant_id and period.company_id=company.id and period.period=${input.payPeriod} limit 1) as "periodStatus",
    coalesce((select jsonb_agg(jsonb_build_object('id',cycle.id::text,'name',cycle.name) order by cycle.sort_order,cycle.name,cycle.id) from public.payroll_cycle cycle
      where cycle.tenant_id=company.tenant_id and cycle.company_id=company.id and cycle.run_type='regular' and cycle.archived_at is null),'[]'::jsonb) as cycles
-  from public.company company where company.id=${input.companyId}::uuid and company.tenant_id=${ctx.tenantId}::uuid and app.can_admin_payroll_for(company.id)`));
+  from public.company company where company.id=${input.companyId}::uuid and company.tenant_id=${ctx.tenantId}::uuid and company.id=any((select app.payroll_admin_company_ids())::uuid[])`));
  return row??null;
 }
 const refused=(code:string,companyId:string|null=null):ToolChangePreview=>({allowed:false,code,companyId,subject:null});

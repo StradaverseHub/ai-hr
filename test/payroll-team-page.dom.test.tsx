@@ -103,7 +103,7 @@ describe('opening the month\'s draft run (P1-5)',()=>{
   expect(await screen.findByText('Open a draft run for Fictional A Sdn Bhd?')).toBeInTheDocument();
   expect(posts.prepare).toHaveBeenCalledWith({companyId:COMPANY.companyId,payPeriod:'2026-11'});
   expect(posts.confirm).not.toHaveBeenCalled();
-  expect(screen.getByText('28 Nov 2026')).toBeInTheDocument();
+  expect(screen.getByText('Nov 28, 2026')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:'Open the draft run'}));
   expect(await screen.findByRole('status')).toHaveTextContent('The draft run for Fictional A Sdn Bhd is open.');
   expect(posts.confirm).toHaveBeenCalledWith({token:'sealed'});

@@ -26,7 +26,7 @@ import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,set
 
 const MONTH='2026-05';
 /** Ceilings this card was built to, identity statements included; each only goes down. */
-const MAX={prepare:80,confirm:120,discard:40};
+const MAX={prepare:27,confirm:57,discard:40};
 let b:Base,hr:string,other:string,worker:string;
 const group=()=>({...adminCtx(b),grants:[{role:'hr_admin' as const,companyId:null}]});
 async function login(name:string,role:'hr_admin'|'employee'){

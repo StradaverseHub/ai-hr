@@ -1,6 +1,5 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import { getBrowserCommandSession } from '@/lib/session';
 import { isAdmin } from '@/lib/authz-model';
 import { confirmStartRun, discardStartRun, prepareStartRun, type StartRunPrepared, type StartRunResult } from '@/core/change-cards/start-run';
@@ -25,10 +24,8 @@ export async function prepareStartRunAction(input: { companyId: unknown; payPeri
 
 export async function confirmStartRunAction(input: { token: unknown }): Promise<StartRunResult> {
   const s = await administrator();
-  if (!s) return REFUSED;
-  const result = await confirmStartRun(s, input?.token);
-  if (result.kind === 'done') revalidatePath('/control-tower/teams');
-  return result;
+  // The card says what happened. The page is not redrawn: its stages are the loops' own record, which the next check updates.
+  return s ? confirmStartRun(s, input?.token) : REFUSED;
 }
 
 export async function discardStartRunAction(input: { token: unknown }): Promise<StartRunResult> {
