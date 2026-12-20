@@ -43,7 +43,7 @@ async function build(structure:boolean):Promise<Tenant>{
  const [second]=await owner.db.insert(schema.company).values({tenantId:base.tenantId,legalName:'Import Set Second Company'}).returning({id:schema.company.id});
  await owner.db.insert(schema.department).values({tenantId:base.tenantId,companyId:second.id,name:'Finance Second'});
  const [event]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'SICK',name:'Sick Event Leave',paid:true,yearCycleOverride:'event',eventDaysPerEvent:'3.00'}).returning({id:schema.leaveType.id});
- await owner.db.insert(schema.attendanceRule).values({tenantId:base.tenantId,name:'Import Set Rotation'});
+ await withTenant(adminCtx(base),tx=>tx.insert(schema.attendanceRule).values({tenantId:base.tenantId,name:'Import Set Rotation'}));
  await setModule(base.tenantId,'payroll','active');
  const ctx=await entitledCtx(base);
  await seedEntitlement(ctx,{leaveTypeId:base.annualLeaveTypeId,annualDays:14});

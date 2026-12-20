@@ -2289,6 +2289,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10210 (board 6e7d2d2f owner answers): the possible duplicates of the caller's own submission (PUBLIC revoked,
    // ai_hr_app executes); the three guards above are restated in place.
    {fn:'app.payroll_txn_submission_duplicates(uuid)',app:true},
+   // 10240 (access sweep Part 1.2 follow-up): a multi-row assignment INSERT's Group structure tags, and the protected
+   // Contract posting check both its triggers read. Trigger side only; owner execution.
+   {fn:'app.company_org_assignment_framed(uuid,uuid)',app:false},
+   {fn:'app.company_org_assignment_record_rows()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
