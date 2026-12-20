@@ -222,17 +222,21 @@ describe('stored payroll history barrier (7490)',()=>{
   // set and the barrier disagree about it, so the document appears only where the stored set is what is asked.
   await withDocuments(h,async()=>{
    const drop=(tx:postgres.TransactionSql)=>tx`delete from payroll_history_ineffective_payslip where payslip_id=${native.id}::uuid`;
+   const note=(tx:postgres.TransactionSql)=>tx`select app.payroll_history_ineffective_note(${h.b.tenantId+'|p|'+native.id})`;
    await setStepMode(STEP,'precomputed');
+   const intact=await documentsAfter(h,async()=>{}),drifted=[...intact,native.id].sort();
+   expect(intact.length).toBeGreaterThan(0);expect(intact).not.toContain(native.id);
    try{
-    expect(await documentsAfter(h,async()=>{}),'intact set').not.toContain(native.id);
-    expect(await documentsAfter(h,drop),'the stored set is asked').toContain(native.id);
-    expect(await documentsAfter(h,async tx=>{await drop(tx);await tx`select app.payroll_history_ineffective_note(${h.b.tenantId+'|p|'+native.id})`;}),'maintenance pending').not.toContain(native.id);
+    expect(await documentsAfter(h,drop),'the stored set is asked').toEqual(drifted);
+    expect(await documentsAfter(h,async tx=>{await drop(tx);await note(tx);}),'maintenance pending').toEqual(intact);
+    // A note rolled back with its savepoint is no longer pending.
+    expect(await documentsAfter(h,async tx=>{await drop(tx);await tx.savepoint(async sp=>{await note(sp);throw new Error('undo the note');}).catch(()=>{});}),'note rolled back').toEqual(drifted);
     expect(await documentsAfter(h,async tx=>{await drop(tx);await tx`insert into payroll_read_access_tenant(tenant_id,step,trusted) values(${h.b.tenantId}::uuid,${STEP},false)
-     on conflict(tenant_id,step) do update set trusted=false`;}),'untrusted tenant').not.toContain(native.id);
+     on conflict(tenant_id,step) do update set trusted=false`;}),'untrusted tenant').toEqual(intact);
     await setStepMode(STEP,'shadow');
-    expect(await documentsAfter(h,drop),'shadow').not.toContain(native.id);
+    expect(await documentsAfter(h,drop),'shadow').toEqual(intact);
    }finally{await setStepMode(STEP,'legacy');}
-   expect(await documentsAfter(h,drop),'legacy').not.toContain(native.id);
+   expect(await documentsAfter(h,drop),'legacy').toEqual(intact);
   });
   // A staged job held in flight: its rows are touched, every reader still matches the legacy barrier.
   process.env.PAYROLL_HISTORY_CHUNK_BUDGET_MS='1';

@@ -1,12 +1,13 @@
 -- Retained payroll documents ask the payroll history question once per statement (access-primitive sweep, Part 1.3;
 -- docs/adr/2026-12-14-access-primitive-sweep.md, amendment of 20 December 2026).
--- app.information_payslip_documents called app.payroll_history_effective for every retained payslip in scope. Staging,
--- 2,011 documents for a group administrator: 736 ms, of which about 470 ms was that call. The payslip policy already
--- answers the same question from P4's stored set (7490). This function now uses the same expression as that policy:
+-- app.information_payslip_documents called app.payroll_history_effective for every payslip of the companies in scope,
+-- before the join to the retained documents. Staging, a group administrator: 6,868 calls for 2,011 documents, about
+-- 470 of the statement's 736 ms. The payslip policy already answers the same question from P4's stored set (7490). This function now uses the same expression as that policy:
 -- app.payroll_history_effective_arm(id, state), with the state read once per statement. Same statement: 273 ms.
 -- The switch is P4's own, with no new step. Where p4_history_filter does not serve the tenant (legacy, shadow or an
 -- untrusted tenant), or this transaction has maintenance notes pending, the state is NULL and every row asks
--- app.payroll_history_effective as before. A payslip touched by a staged import asks it too.
+-- app.payroll_history_effective as before. A payslip touched by a staged import asks it too. Where the step serves the
+-- tenant, these documents now depend on the stored set being right, as that policy already does.
 -- Body only: the 7200 statement with that one call replaced. Same signature, return type, owner, SECURITY DEFINER,
 -- search_path, rows and order; CREATE OR REPLACE keeps the 0698 EXECUTE grant to ai_hr_app. No table, data or grant.
 DO $source_guard$
