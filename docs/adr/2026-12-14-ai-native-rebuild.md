@@ -133,6 +133,20 @@ key and keeps what still belongs to the company: its switch, its dial, its month
 We set the approved provider list. The owner enters the account key on the server; it never appears in source, chat
 or a company's settings.
 
+### Default monthly spend limit
+
+Owner decision, 20 December 2026 (input C of the phase 0 review): each new customer starts with a limit of US$25 a
+month for AI use. The limit can be changed for each customer, and a large customer gets its own figure.
+
+- **Basis.** GPT-6 Luna cost US$0.00068 a question over 134 scored answers (run `41740712701`, 3 November 2026). The
+  estimate doubles that for longer chats and later prompt changes, and assumes US$0.004 for an eight-step agent run.
+  On assumed heavy use (2,000 questions and 500 agent runs a month per 100 employees) that is about US$4.80 per 100
+  employees, so US$25 covers about 500 employees.
+- **Limits of the basis.** Usage volumes and the agent-run cost are assumptions; nothing has run at real traffic.
+  Review the figure after the pilot's first month, and again before choosing a dearer model.
+- **Not built.** A limit can be set for a customer today, but a new customer does not receive one automatically, and
+  without one chat has no monthly dollar limit. Applying the default is separate work that needs the owner's go-ahead.
+
 ## Earlier decisions this touches
 
 The principle of [ADR-0084](0084-propose-adjudicate-learn.md) stays: models propose and deterministic authorised
