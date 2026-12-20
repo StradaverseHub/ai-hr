@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {addedEntries, migrationCollisions, migrationNumber, nextFreeSlot} from './check-migration-collisions.mjs';
+import {numberingProblems} from './check-migration-order.mjs';
 
 const e = (number, name, offset = 0) => ({idx: number + 3400 + offset, when: 1795495000000 + number + offset, tag: `${number}_${name}`});
 const main = [e(7200, 'information_documents'), e(7210, 'access_effective_company')];
@@ -57,9 +58,27 @@ test('a slot only another branch\'s entries share with main is not counted again
   assert.deepEqual(addedEntries(main, [...main, e(7220, 'movement')]).map(entry => entry.tag), ['7220_movement']);
 });
 
-test('suggests the next free slot above every journal seen', () => {
-  const next = nextFreeSlot([main, [...main, e(7280, 'leave_delegated_decision_set')]]);
-  assert.equal(next.number, 7290);
-  assert.equal(next.when, e(7280, 'x').when + 10);
-  assert.equal(next.after, '7280_leave_delegated_decision_set');
+test('suggests the next free five-digit slot above every journal seen, on the numbering formula', () => {
+  const next = nextFreeSlot([[...main, e(10230, 'holiday_set')], [...main, e(10250, 'on_a_branch')]]);
+  assert.deepEqual(next, {number: 10260, idx: 13660, when: 1795495010260, after: '10250_on_a_branch'});
+});
+
+test('never suggests the retired 9700 to 9999 range', () => {
+  assert.equal(nextFreeSlot([[...main, e(9690, 'last_four_digit')]]).number, 10000);
+});
+
+test('the suggested slot passes both this check and the journal order check', () => {
+  const landed = [e(9690, 'last_four_digit'), e(10230, 'holiday_set')].map(entry => ({...entry, version: '7', breakpoints: true}));
+  const next = nextFreeSlot([landed]);
+  const mine = [...landed, {idx: next.idx, when: next.when, tag: `${next.number}_next_change`, version: '7', breakpoints: true}];
+  assert.deepEqual(migrationCollisions({base: landed, mine}).errors, []);
+  assert.deepEqual(numberingProblems(landed, mine), []);
+});
+
+test('two open PRs on the same five-digit number: the later one fails', () => {
+  const landed = [...main, e(10230, 'holiday_set')];
+  const first = {ref: '#1', openedAt: '2026-12-19T00:00:00Z', entries: [...landed, e(10240, 'first')]};
+  const later = migrationCollisions({base: landed, mine: [...landed, e(10240, 'second')], mineOpenedAt: '2026-12-20T00:00:00Z', others: [first]});
+  assert.equal(later.errors.length, 1);
+  assert.match(later.errors[0], /reuses the number, idx, when of 10240_first/);
 });

@@ -20,6 +20,7 @@
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {NUMBERED_IDX_OFFSET, NUMBERED_WHEN_BASE} from './check-migration-order.mjs';
 
 export const JOURNAL = 'db/migrations/meta/_journal.json';
 
@@ -76,17 +77,18 @@ export function migrationCollisions({base, mine, mineOpenedAt = null, others = [
   return {added, errors, warnings};
 }
 
-/** A suggested next free slot above everything seen. Record it in docs/MIGRATION-ALLOCATION.md before use. */
+/** A suggested next free slot above everything seen. Record it in docs/MIGRATION-ALLOCATION.md before use.
+ * idx and `when` follow the five-digit numbering (docs/adr/2026-12-16-migration-numbering-five-digit.md), which
+ * check-migration-order.mjs enforces. Numbers 9700 to 9999 are retired, so nothing below 10000 is suggested. */
 export function nextFreeSlot(journals) {
   // Loops, not spreads: a local scan can hold hundreds of journals of over a thousand entries each.
-  let top = {when: -1, idx: -1, tag: ''}, highestNumber = 0, highestIdx = -1;
+  let highest = 0, after = '';
   for (const journal of journals) for (const entry of journal) {
-    if (entry.when > top.when) top = entry;
-    highestNumber = Math.max(highestNumber, migrationNumber(entry.tag) ?? 0);
-    highestIdx = Math.max(highestIdx, entry.idx);
+    const number = migrationNumber(entry.tag) ?? 0;
+    if (number > highest) { highest = number; after = entry.tag; }
   }
-  const number = (Math.floor(highestNumber / 10) + 1) * 10;
-  return {number, idx: Math.floor(highestIdx / 10) * 10 + 10, when: top.when + (number - highestNumber), after: top.tag};
+  const number = Math.max(10000, (Math.floor(highest / 10) + 1) * 10);
+  return {number, idx: number + NUMBERED_IDX_OFFSET, when: NUMBERED_WHEN_BASE + number, after};
 }
 
 const entriesOf = text => {
