@@ -508,6 +508,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13620,version:'7',when:1795495010220,tag:'10220_holiday_pack_load',breakpoints:true},
  // 20 Dec 2026 (board 2f9fa1de stage 1, 10230) — holiday.holiday_set_id (nullable) and its (tenant, set) index; state rows of one holiday share a set id. No company or tenant key.
  {idx:13630,version:'7',when:1795495010230,tag:'10230_holiday_set',breakpoints:true},
+ // 20 Dec 2026 (access-primitive sweep Part 1.3, 10240) — app.information_payslip_documents reads the payroll history state once per statement. Function body only.
+ {idx:13640,version:'7',when:1795495010240,tag:'10240_information_documents_history_set',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

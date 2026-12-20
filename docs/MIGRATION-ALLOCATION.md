@@ -1,3 +1,14 @@
+# Access sweep Part 1.3: retained documents ask the payroll history set once, 20 December 2026
+
+Reserve `10240_information_documents_history_set`, journal index `13640`, timestamp `1795495010240`, SQL SHA-256
+`c546f0f713eae953c604ff1407e185d3eadf3abe3a37f5108b9e3d9837de80a4`. Five-digit numbering. Built on main `8b0d69853c`, whose journal
+ends at `10230_holiday_set` (index `13630`). A scan of main and 337 recent remote branches found no other claim.
+
+Replaces the body of `app.information_payslip_documents(uuid[],integer,integer,text,uuid,boolean)` only: the 7200
+statement with its per-document `app.payroll_history_effective` call replaced by the expression the payslip policy
+already uses (7490). Guarded by the exact 7200 body. No table, data, policy or grant changes, and no new read switch.
+Source reservation only; it carries no deployment authority.
+
 # System Configuration > Holiday: one holiday for several states (board 2f9fa1de, stage 1), 20 December 2026
 
 Reserve `10230_holiday_set`, journal index `13630`, timestamp `1795495010230`, SQL SHA-256
