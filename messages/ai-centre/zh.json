@@ -2532,7 +2532,53 @@
           "expired": "此次检查已过期。请重新检查。",
           "aiStopped": "AI Centre已停止或已达到上限。请在薪资流程页面打开批次。",
           "busy": "正在打开中。请重新加载页面查看结果。",
-          "unavailable": "无法完成此操作。请重试，或在薪资流程页面打开批次。"
+          "unavailable": "无法完成此操作。请重试，或在薪资流程页面打开批次。",
+          "teamOff": "薪资团队已关闭。请将其开启，或在薪资流程页面打开批次。",
+          "suggestOnly": "薪资团队设为“建议”。请在薪资流程页面打开批次。"
+        }
+      },
+      "settings": {
+        "dial": {
+          "title": "自主程度",
+          "off": {
+            "name": "关闭",
+            "help": "团队不提供任何操作。其检查仍会运行：请在循环页面关闭。"
+          },
+          "suggest": {
+            "name": "建议",
+            "help": "团队会说明哪些公司已就绪。您自行在薪资流程页面打开草稿批次。"
+          },
+          "ask_first": {
+            "name": "先询问",
+            "help": "团队在此准备草稿批次，经人员确认后才会打开。"
+          }
+        },
+        "members": {
+          "title": "成员",
+          "help": "为该团队审批或处理异常的人员。成为成员不会获得新的权限。",
+          "none": "尚无成员。",
+          "noLogin": "登录已停用",
+          "remove": "移除",
+          "removeNamed": "移除{name}，{duty}",
+          "search": "姓名或员工编号",
+          "find": "查找",
+          "notFound": "没有符合条件且拥有登录账号的人员。",
+          "person": "人员",
+          "duty": "职责",
+          "add": "添加"
+        },
+        "duty": {
+          "approves": "审批",
+          "exceptions": "处理异常"
+        },
+        "hiddenPerson": "您无权查看的人员",
+        "saved": "已保存。",
+        "suggested": "{count, plural, other {# 家公司}}可以打开草稿批次：{companies}。",
+        "refused": {
+          "access": "只有集团管理员可以更改此项。",
+          "invalid": "请选择拥有有效登录账号的人员。",
+          "full": "该团队已有 20 名成员。",
+          "unavailable": "无法保存。请重试。"
         }
       }
     }

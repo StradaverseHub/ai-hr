@@ -18,6 +18,7 @@ import * as schema from '../db/schema';
 import {getBrowserCommandSession} from '../lib/session';
 import {grantAssistant} from '../core/assistant-grant';
 import {hireEmployee} from '../core/org';
+import {setTeamDial} from '../core/teams/settings';
 import {confirmStartRun} from '../core/change-cards/start-run';
 import {createBatch,seedPayrollCycleCatalog} from '../packs/payroll/service';
 import {confirmStartRunAction,discardStartRunAction,prepareStartRunAction} from '../app/control-tower/teams/actions';
@@ -26,7 +27,7 @@ import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,set
 
 const MONTH='2026-05';
 /** Ceilings this card was built to, identity statements included; each only goes down. */
-const MAX={prepare:27,confirm:57,discard:40};
+const MAX={prepare:29,confirm:59,discard:40};
 let b:Base,hr:string,other:string,worker:string;
 const group=()=>({...adminCtx(b),grants:[{role:'hr_admin' as const,companyId:null}]});
 async function login(name:string,role:'hr_admin'|'employee'){
@@ -97,6 +98,18 @@ describe('with a payroll cycle',()=>{
   expect(await confirm(hr,second)).toEqual({kind:'refused',reason:'changed'});
   expect(await runs()).toHaveLength(1);
   expect(await prepare(hr)).toEqual({kind:'refused',reason:'alreadyHasRun'});
+ });
+
+ it('opens nothing while the team is Off or on Suggest, a card prepared before included',async()=>{
+  const token=await tokenOf(hr);
+  for(const [dial,reason] of [['suggest','suggestOnly'],['off','teamOff']] as const){
+   browser.selected=hr;await setTeamDial(await getBrowserCommandSession(),{team:'payroll',dial});
+   expect(await prepare(hr)).toEqual({kind:'refused',reason});
+   expect(await confirm(hr,token)).toEqual({kind:'refused',reason});
+  }
+  expect(await runs()).toEqual([]);
+  browser.selected=hr;await setTeamDial(await getBrowserCommandSession(),{team:'payroll',dial:'ask_first'});
+  expect(await confirm(hr,token)).toEqual({kind:'done'});
  });
 
  it('refuses a closed month, a company it cannot see, a month that is not one, and a person who is not an administrator',async()=>{

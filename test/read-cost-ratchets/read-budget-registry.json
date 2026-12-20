@@ -253,5 +253,9 @@
  "app/control-tower/teams/page.tsx": "test/payroll-team-page-read-budget.test.ts",
  "app/control-tower/teams/actions.ts#prepareStartRunAction": "test/start-run-card-db.test.ts",
  "app/control-tower/teams/actions.ts#confirmStartRunAction": "test/start-run-card-db.test.ts",
- "app/control-tower/teams/actions.ts#discardStartRunAction": "test/start-run-card-db.test.ts"
+ "app/control-tower/teams/actions.ts#discardStartRunAction": "test/start-run-card-db.test.ts",
+ "app/control-tower/teams/actions.ts#setTeamDialAction": "test/team-settings-db.test.ts",
+ "app/control-tower/teams/actions.ts#addTeamMemberAction": "test/team-settings-db.test.ts",
+ "app/control-tower/teams/actions.ts#removeTeamMemberAction": "test/team-settings-db.test.ts",
+ "app/control-tower/teams/actions.ts#searchTeamLoginsAction": "test/team-settings-db.test.ts"
 }

@@ -2532,7 +2532,53 @@
           "expired": "This check has expired. Check it again.",
           "aiStopped": "AI Centre is stopped or has reached its limit. Open the run on the Payroll Process page.",
           "busy": "This is already being opened. Reload the page to see the result.",
-          "unavailable": "This could not be done. Try again, or open the run on the Payroll Process page."
+          "unavailable": "This could not be done. Try again, or open the run on the Payroll Process page.",
+          "teamOff": "The Payroll team is off. Turn it on, or open the run on the Payroll Process page.",
+          "suggestOnly": "The Payroll team is set to Suggest. Open the run on the Payroll Process page."
+        }
+      },
+      "settings": {
+        "dial": {
+          "title": "Autonomy",
+          "off": {
+            "name": "Off",
+            "help": "The team offers nothing. Its checks keep running: turn those off on the Loops page."
+          },
+          "suggest": {
+            "name": "Suggest",
+            "help": "The team says which companies are ready. You open the draft run yourself on the Payroll Process page."
+          },
+          "ask_first": {
+            "name": "Ask first",
+            "help": "The team prepares the draft run here, and opens it only after a person confirms."
+          }
+        },
+        "members": {
+          "title": "Members",
+          "help": "The people who approve or handle exceptions for this team. Being a member gives no new access.",
+          "none": "No members yet.",
+          "noLogin": "Login turned off",
+          "remove": "Remove",
+          "removeNamed": "Remove {name}, {duty}",
+          "search": "Name or Employee ID",
+          "find": "Find",
+          "notFound": "No one with a login matches.",
+          "person": "Person",
+          "duty": "What they do",
+          "add": "Add"
+        },
+        "duty": {
+          "approves": "Approves",
+          "exceptions": "Handles exceptions"
+        },
+        "hiddenPerson": "A person you do not have access to",
+        "saved": "Saved.",
+        "suggested": "{count, plural, one {# company is} other {# companies are}} ready for a draft run: {companies}.",
+        "refused": {
+          "access": "Only a group administrator can change this.",
+          "invalid": "Choose a person with an active login.",
+          "full": "This team already has 20 members.",
+          "unavailable": "This could not be saved. Try again."
         }
       }
     }

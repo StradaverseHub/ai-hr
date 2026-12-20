@@ -2532,7 +2532,53 @@
           "expired": "Lần kiểm tra này đã hết hạn. Hãy kiểm tra lại.",
           "aiStopped": "AI Centre đã dừng hoặc đã đạt giới hạn. Hãy mở kỳ lương trên trang Quy trình tính lương.",
           "busy": "Kỳ lương đang được mở. Tải lại trang để xem kết quả.",
-          "unavailable": "Không thể thực hiện. Hãy thử lại, hoặc mở kỳ lương trên trang Quy trình tính lương."
+          "unavailable": "Không thể thực hiện. Hãy thử lại, hoặc mở kỳ lương trên trang Quy trình tính lương.",
+          "teamOff": "Nhóm tính lương đang tắt. Hãy bật nhóm, hoặc mở kỳ lương trên trang Quy trình tính lương.",
+          "suggestOnly": "Nhóm tính lương đang đặt ở mức Gợi ý. Hãy mở kỳ lương trên trang Quy trình tính lương."
+        }
+      },
+      "settings": {
+        "dial": {
+          "title": "Mức tự chủ",
+          "off": {
+            "name": "Tắt",
+            "help": "Nhóm không đề nghị gì. Các kiểm tra vẫn chạy: hãy tắt chúng trên trang Vòng lặp."
+          },
+          "suggest": {
+            "name": "Gợi ý",
+            "help": "Nhóm cho biết công ty nào đã sẵn sàng. Bạn tự mở kỳ lương nháp trên trang Quy trình tính lương."
+          },
+          "ask_first": {
+            "name": "Hỏi trước",
+            "help": "Nhóm chuẩn bị kỳ lương nháp tại đây và chỉ mở sau khi có người xác nhận."
+          }
+        },
+        "members": {
+          "title": "Thành viên",
+          "help": "Những người phê duyệt hoặc xử lý ngoại lệ cho nhóm này. Là thành viên không cấp thêm quyền truy cập.",
+          "none": "Chưa có thành viên.",
+          "noLogin": "Đăng nhập đã tắt",
+          "remove": "Xóa",
+          "removeNamed": "Xóa {name}, {duty}",
+          "search": "Tên hoặc mã nhân viên",
+          "find": "Tìm",
+          "notFound": "Không có ai có tài khoản đăng nhập khớp.",
+          "person": "Người",
+          "duty": "Nhiệm vụ",
+          "add": "Thêm"
+        },
+        "duty": {
+          "approves": "Phê duyệt",
+          "exceptions": "Xử lý ngoại lệ"
+        },
+        "hiddenPerson": "Người bạn không có quyền xem",
+        "saved": "Đã lưu.",
+        "suggested": "{count, plural, other {# công ty}} sẵn sàng cho kỳ lương nháp: {companies}.",
+        "refused": {
+          "access": "Chỉ quản trị viên tập đoàn mới thay đổi được mục này.",
+          "invalid": "Hãy chọn người có tài khoản đăng nhập đang hoạt động.",
+          "full": "Nhóm này đã có 20 thành viên.",
+          "unavailable": "Không thể lưu. Hãy thử lại."
         }
       }
     }

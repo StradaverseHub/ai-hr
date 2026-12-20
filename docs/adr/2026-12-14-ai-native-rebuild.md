@@ -2523,3 +2523,18 @@ confirms it. The owner's preview runs again at confirm, so a month opened elsewh
 part in it and no migration is needed.
 
 The card's sealed token shares its code with the chat's card (`core/change-cards/box.ts`), each under its own domain.
+
+### P1-6 The team's autonomy choice and its people
+
+Owner, 20 December 2026 ("Build those now", then "Payroll team first"): members and three autonomy choices. Migration 10270
+stores them by team key, so a later team needs no new table.
+
+- **Off** offers nothing. **Suggest** names the companies that are ready and links Payroll Process. **Ask first** (the
+  default) offers the draft-run card. The card's prepare and confirm both ask the choice, so turning the team down also
+  stops a card prepared before. The loops' own checks keep their own switches.
+- **"Do and tell me" is left out** until agents may make changes on their own, and **the team's spend limit** until a team
+  uses a paid model: today both would do nothing.
+- **Members** have a duty (approves, handles exceptions). Membership grants nothing and sends nothing yet. Names are read
+  under the viewer's row security and are not stored.
+
+A group administrator changes these; the service checks it again in the database, and an agent's step is refused.

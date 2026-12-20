@@ -2532,7 +2532,53 @@
           "expired": "Semakan ini telah tamat tempoh. Semak semula.",
           "aiStopped": "AI Centre dihentikan atau telah mencapai hadnya. Buka larian di halaman Proses Gaji.",
           "busy": "Larian ini sedang dibuka. Muat semula halaman untuk melihat hasilnya.",
-          "unavailable": "Ini tidak dapat dilakukan. Cuba lagi, atau buka larian di halaman Proses Gaji."
+          "unavailable": "Ini tidak dapat dilakukan. Cuba lagi, atau buka larian di halaman Proses Gaji.",
+          "teamOff": "Pasukan gaji dimatikan. Hidupkannya, atau buka larian di halaman Proses Gaji.",
+          "suggestOnly": "Pasukan gaji ditetapkan kepada Cadangkan. Buka larian di halaman Proses Gaji."
+        }
+      },
+      "settings": {
+        "dial": {
+          "title": "Autonomi",
+          "off": {
+            "name": "Mati",
+            "help": "Pasukan tidak menawarkan apa-apa. Semakannya terus berjalan: matikannya di halaman Gelung."
+          },
+          "suggest": {
+            "name": "Cadangkan",
+            "help": "Pasukan memberitahu syarikat yang sudah sedia. Anda membuka draf larian sendiri di halaman Proses Gaji."
+          },
+          "ask_first": {
+            "name": "Tanya dahulu",
+            "help": "Pasukan menyediakan draf larian di sini, dan membukanya hanya selepas seseorang mengesahkan."
+          }
+        },
+        "members": {
+          "title": "Ahli",
+          "help": "Orang yang meluluskan atau mengendalikan pengecualian untuk pasukan ini. Menjadi ahli tidak memberi akses baharu.",
+          "none": "Belum ada ahli.",
+          "noLogin": "Log masuk dimatikan",
+          "remove": "Buang",
+          "removeNamed": "Buang {name}, {duty}",
+          "search": "Nama atau ID Pekerja",
+          "find": "Cari",
+          "notFound": "Tiada orang dengan log masuk yang sepadan.",
+          "person": "Orang",
+          "duty": "Tugas mereka",
+          "add": "Tambah"
+        },
+        "duty": {
+          "approves": "Meluluskan",
+          "exceptions": "Mengendalikan pengecualian"
+        },
+        "hiddenPerson": "Orang yang anda tiada akses",
+        "saved": "Disimpan.",
+        "suggested": "{count, plural, other {# syarikat sedia}} untuk draf larian: {companies}.",
+        "refused": {
+          "access": "Hanya pentadbir kumpulan boleh mengubah ini.",
+          "invalid": "Pilih orang dengan log masuk aktif.",
+          "full": "Pasukan ini sudah mempunyai 20 ahli.",
+          "unavailable": "Ini tidak dapat disimpan. Cuba lagi."
         }
       }
     }

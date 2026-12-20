@@ -8975,6 +8975,13 @@
       "when": 1795495010260,
       "tag": "10260_leave_cc_names_helper",
       "breakpoints": true
+    },
+    {
+      "idx": 13670,
+      "version": "7",
+      "when": 1795495010270,
+      "tag": "10270_ai_team_settings",
+      "breakpoints": true
     }
   ]
 }
