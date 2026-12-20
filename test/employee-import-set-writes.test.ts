@@ -98,9 +98,10 @@ const revision=async(t:Tenant)=>Number((await owner.client<{r:string}[]>`select 
 async function run(t:Tenant,records:ImportRecord[],groups:boolean,dependentRecords:Record<string,string>[]=[]){
  if(groups)delete process.env[SWITCH];else process.env[SWITCH]='1';
  const before=await revision(t);
+ const [{since}]=await owner.client<{since:string}[]>`select coalesce(max(sequence),0)::text as since from domain_event where tenant_id=${t.base.tenantId}::uuid`;
  const result=await commitEmployeeImport(t.ctx,{companyId:t.base.companyId,records,...(dependentRecords.length?{dependentRecords}:{})});
  restore();
- return{result,moved:await revision(t)-before};
+ return{result,moved:await revision(t)-before,since};
 }
 
 describe('one import transaction leaves a fixed number of organisation epoch versions',()=>{
@@ -133,8 +134,9 @@ describe('one import transaction leaves a fixed number of organisation epoch ver
  },180_000);
 });
 
-/** Ids, hashes and timestamps become stable labels; rows are ordered by Employee ID, then content. */
-async function snapshot(t:Tenant){
+/** The saved rows and the import's own events (after `since`). Ids, hashes and timestamps become stable labels; rows
+ * are ordered by their content, events by their sequence. */
+async function snapshot(t:Tenant,since:string){
  const tenant=t.base.tenantId,labels=new Map<string,string>([[tenant,'tenant'],[t.ctx.userId!,'user'],...t.companies.map((c,i)=>[c.id,`company:${i}`] as [string,string])]);
  const named=await owner.client<{id:string;label:string}[]>`select id,'department:'||name as label from department where tenant_id=${tenant}::uuid union all select id,'leave:'||code from leave_type where tenant_id=${tenant}::uuid
   union all select id,'policy:'||company_id::text from payroll_policy where tenant_id=${tenant}::uuid union all select id,'rule:'||name from attendance_rule where tenant_id=${tenant}::uuid union all select id,'unit:'||name from business_unit where tenant_id=${tenant}::uuid`;
@@ -154,8 +156,10 @@ async function snapshot(t:Tenant){
   const rows=await owner.client.unsafe<Record<string,unknown>[]>(`select * from public.${table} where ${key}=any($1::uuid[])`,[values as unknown as string]);
   tables[table]=rows.map(r=>n(omit(r,table==='employment'||table==='person'?[]:['id']))).map(r=>JSON.stringify(r)).sort().map(r=>JSON.parse(r));
  }
- const events=(await owner.client<Record<string,unknown>[]>`select aggregate_type,aggregate_id,event_type,actor_type,actor_id,subject_employment_id,payload from domain_event where tenant_id=${tenant}::uuid order by sequence`);
- return{tables,events:events.map(r=>n(r)) as {event_type:string;aggregate_id:string;subject_employment_id:string|null}[]};
+ const events=(await owner.client<Record<string,unknown>[]>`select aggregate_type,aggregate_id,event_type,actor_type,actor_id,subject_employment_id,payload from domain_event where tenant_id=${tenant}::uuid and sequence>${since}::bigint order by sequence`);
+ // A list of companies is stored in the order of their random ids, so it is compared as a set.
+ const sorted=(row:unknown)=>JSON.parse(JSON.stringify(row,(k,v)=>k==='companyIds'&&Array.isArray(v)?[...v].sort():v)) as unknown;
+ return{tables,events:events.map(r=>sorted(n(r))) as {event_type:string;aggregate_id:string;subject_employment_id:string|null}[]};
 }
 const tagged=(e:{event_type:string})=>e.event_type==='employment.organisation-tagged';
 
@@ -168,7 +172,8 @@ describe('a file saved in groups equals the same file saved row by row',()=>{
   const problems=[rowByRow.result,grouped.result].map(r=>({fileErrors:r.fileErrors,skipped:r.skipped,rejected:(r as {rejected?:unknown[]}).rejected?.slice(0,5),failed:r.failed.slice(0,5)}));
   expect(grouped.result.imported,JSON.stringify(problems)).toBe(40);
   expect(grouped.result).toMatchObject({imported:rowByRow.result.imported,dependentsImported:rowByRow.result.dependentsImported,failed:rowByRow.result.failed});
-  const left=await snapshot(a),right=await snapshot(b);
+  const left=await snapshot(a,rowByRow.since),right=await snapshot(b,grouped.since);
+  expect(right.events.filter(e=>e.event_type==='employment.hired')).toHaveLength(40);
   expect((right.tables.employee_dependent as unknown[]).length).toBe(family(40).length);
   expect((right.tables.reporting_line as unknown[]).length).toBe(1);
   const people=right.tables.employment as {payroll_policy_id:string|null;attendance_rule_id:string|null;card_id:string|null}[];
