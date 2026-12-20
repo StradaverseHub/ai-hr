@@ -31,8 +31,11 @@ import {TOOL_ID_LIST_MAX,ToolCheckpointRequiredError,ToolNotInvocableError,invok
 import {modulePackById} from '../packs/registry';
 import '../packs/register-all';
 import '../packs/register-tools';
+import * as claimsFacade from '../packs/claims/service';
 import * as leaveFacade from '../packs/leave/service';
 import {TEAM_AWAY_MAX_DAYS} from '../packs/leave/tools';
+import claimsInternal from './tool-contract-coverage/claims-internal.json';
+import claimsPending from './tool-contract-coverage/claims-pending.json';
 import leaveInternal from './tool-contract-coverage/leave-internal.json';
 import leavePending from './tool-contract-coverage/leave-pending.json';
 import {runImportRatchet} from './helpers/import-ratchet';
@@ -48,6 +51,9 @@ type Converted=Readonly<{facade:object;
  toolsImports:readonly string[]}>;
 /** One row per converted pack. A pack that registers tools and is missing here fails the first check. */
 const CONVERTED:Readonly<Record<string,Converted>>={
+ claims:{facade:claimsFacade,pending:claimsPending,pendingFile:'test/tool-contract-coverage/claims-pending.json',
+  internal:claimsInternal,internalFile:'test/tool-contract-coverage/claims-internal.json',
+  toolsImports:['zod','./service','./changes','../../core/tool-contract','../../core/semantic-model/types','../../core/employee-home']},
  leave:{facade:leaveFacade,pending:leavePending,pendingFile:'test/tool-contract-coverage/leave-pending.json',
   internal:leaveInternal,internalFile:'test/tool-contract-coverage/leave-internal.json',
   toolsImports:['zod','./service','./changes','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date','../../db/client',
@@ -272,9 +278,34 @@ describe('the Leave pilot',()=>{
  });
 });
 
+describe('Claims (phase 1)',()=>{
+ it('declares its reads and changes, with every fact of a change in one place',()=>{
+  expect(Object.fromEntries(listTools('claims').map(contract=>[contract.name,contract.effect]))).toEqual({'claims.cancel_own_request':'change',
+   'claims.decide_request':'change','claims.own_limits':'read','claims.own_statuses':'read','claims.requests_to_decide':'read','claims.submit_own_draft':'change'});
+  // Money, regulated, who is affected, controls, a decision, the revision, the human inputs and whether its steps are bound.
+  expect(Object.fromEntries(listTools('claims').filter(contract=>contract.facts).map(contract=>[contract.name,[contract.facts?.movesMoney,contract.facts?.regulated,
+   contract.facts?.affects,contract.facts?.changesControls,contract.facts?.decision,contract.change?.revision,contract.change?.humanInputs,contract.change?.steps]])))
+   .toEqual({'claims.cancel_own_request':[false,false,'self',false,false,1,[],'bound'],
+    'claims.decide_request':[true,false,'others',false,true,1,['decision','rejectReason'],'bound'],
+    'claims.submit_own_draft':[false,false,'self',false,false,1,[],'bound']});
+  // A submitted claim is taken back by the person it belongs to; a decision is never taken back.
+  expect(tool('claims.submit_own_draft').facts?.undo).toMatchObject({possible:true,onlyBy:'affected_person',with:['claims.cancel_own_request']});
+  expect(tool('claims.decide_request').facts?.undo).toMatchObject({possible:false});
+ });
+
+ it('takes no amount as input, and shows none except as a range',()=>{
+  for(const contract of listTools('claims'))
+   for(const key of inputKeys(contract)??[])expect(['claimRequestId','decision','employmentId','page','rejectReason'],contract.name).toContain(key);
+  type Field=ToolContract['output']['fields'][number];
+  const numbers=(fields:readonly Field[],at:string):string[]=>fields.flatMap(field=>[...(field.type==='number'&&field.disclosure!=='bands'?[at+field.name]:[]),
+   ...(field.of?numbers(field.of,at+field.name+'.'):[])]);
+  for(const contract of listTools('claims'))expect(numbers(contract.output.fields,contract.name+':'),contract.name).toEqual([]);
+ });
+});
+
 describe('the slice is additive',()=>{
  const scan=['app','components','core','db','i18n','lib','localization','middleware.ts','packs','scripts'];
- const tools=['core/tool-contract','packs/register-tools',...packs.map(pack=>'packs/'+pack+'/tools'),'packs/leave/changes'];
+ const tools=['core/tool-contract','packs/register-tools',...packs.map(pack=>'packs/'+pack+'/tools'),...packs.map(pack=>'packs/'+pack+'/changes')];
  // Slice S2: the catalogue is the kernel's first reader, on purpose. Slice S3a: the checkpoint runs a change's steps
  // through the kernel (core/checkpoint/contract-path.ts), and a pack's change steps (packs/leave/changes.ts) use its
  // types and refusals. Slice S3b: the chat's change cards (core/change-cards) prepare and confirm a converted Leave
@@ -286,7 +317,7 @@ describe('the slice is additive',()=>{
   const todayCard=(file:string)=>file==='core/agent-run/today.ts';
   const cards=(file:string)=>file.startsWith('core/change-cards/');
   const own=(file:string)=>file.startsWith('core/tool-contract/')||catalogue(file)||checkpoint(file)||cards(file)||todayCard(file)||file==='packs/register-tools.ts'
-  ||packs.some(pack=>file==='packs/'+pack+'/tools.ts')||file==='packs/leave/changes.ts';
+  ||packs.some(pack=>file==='packs/'+pack+'/tools.ts'||file==='packs/'+pack+'/changes.ts');
  it('nothing at run time imports the kernel, a tools file or the tools wiring, except the catalogue, the checkpoint and the chat\'s change cards',()=>{
   for(const boundary of tools){
    const result=runImportRatchet({root,scan,boundary,allowedImporters:own,allowlist:[]});

@@ -2444,3 +2444,37 @@ The owner approved four follow-ups on 20 December 2026. Three are built with thi
   the employee cannot see. `leave.balance` already reads through that view; `leave.preview_application` does not. If the
   setting ever returns, the preview must withhold `balanceAvailable`, `balanceAfter`, `availableBalance`,
   `availableAfter` and `unpaidDays` with it.
+
+## Build order, phases 1 to 4 (20 December 2026)
+
+On 20 December 2026 the owner asked for all phases to be built directly and released to staging. So a phase no longer
+waits for the measured result of the one before it **to be built and released to staging**. The measures in the Phases
+table still decide what reaches a customer.
+
+Slices are built in this order, each with its own pull request and its own staging release:
+
+1. Phase 1: Claims tools (P1-1), Attendance tools, Payroll tools; then the Payroll team's skills, its three loops, the
+   Teams screens and the efficiency page.
+2. Phase 2: People and documents tools; the Employee service and Compliance teams; Ask on every page and on mobile; then
+   the old chat stack is removed.
+3. Phase 3: On/Off Boarding and Recruitment tools; the Joiners and leavers team; improvement loops 2 and 3; then the old
+   review pages and registries are removed.
+4. Phase 4: customers' own skills and teams; Performance and Rewards tools.
+
+Not covered by that request, and unchanged:
+
+- no production release, and no switch-on for any customer;
+- no real customer data, no provider key and no model planner;
+- the gates that let an agent carry out a change by itself stay off: every change waits for a person;
+- the efficiency page's wording waits for the lawyer.
+
+### P1-1 Claims
+
+Six contracts: the caller's own claims and limits, the claims that wait for the caller, and three changes (cancel an own
+claim, send an own draft, decide a claim). Each change is the claims service's own function, reached through the
+ADR-0151 reviewed sources. No contract takes an amount as input, and a read gives amounts as a range. A decision and the
+reason for a rejection are the person's, typed on the card. No migration.
+
+Left on the pending list on purpose: marking reimbursements paid, claim types, limits and mileage rates (pay rules stay
+with a person), and the reimbursements list, which carries bank account numbers. The chat does not prepare these changes
+as cards yet, and no agent is declared for them: the Payroll team's slice does both.

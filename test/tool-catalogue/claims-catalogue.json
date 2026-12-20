@@ -1,0 +1,517 @@
+[
+ {
+  "name": "claims.cancel_own_request",
+  "pack": "claims",
+  "effect": "change",
+  "purpose": "Cancel the caller's own claim while it still waits for approval.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "claimRequestId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "claimRequestId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "currentStatus",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": false,
+    "why": "A cancelled claim stays cancelled. The person can make a new claim, which is checked and approved again."
+   },
+   "movesMoney": false,
+   "affects": "self",
+   "regulated": false,
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": false,
+   "revision": 1,
+   "humanInputs": []
+  }
+ },
+ {
+  "name": "claims.decide_request",
+  "pack": "claims",
+  "effect": "change",
+  "purpose": "Approve or reject another person's claim that waits for the caller's decision.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "claimRequestId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "claimRequestId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "currentStatus",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": false,
+    "why": "A decision cannot be taken back. An approved claim is paid through payroll or as a reimbursement; a rejected one needs a new claim."
+   },
+   "movesMoney": true,
+   "affects": "others",
+   "regulated": false,
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": true,
+   "revision": 1,
+   "humanInputs": [
+    "decision",
+    "rejectReason"
+   ]
+  }
+ },
+ {
+  "name": "claims.own_limits",
+  "pack": "claims",
+  "effect": "read",
+  "purpose": "What the caller may claim under their own employment: each claim type with its receipt rule, limits, and what is used and left.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "employmentId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "employmentId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "id",
+     "disclosure": "never"
+    },
+    {
+     "path": "code",
+     "disclosure": "never"
+    },
+    {
+     "path": "name",
+     "disclosure": "full",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "requiresReceipt",
+     "disclosure": "full"
+    },
+    {
+     "path": "isMileage",
+     "disclosure": "full"
+    },
+    {
+     "path": "maxReceiptAgeDays",
+     "disclosure": "full"
+    },
+    {
+     "path": "rateConfig",
+     "disclosure": "never"
+    },
+    {
+     "path": "items",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "items.id",
+     "disclosure": "never"
+    },
+    {
+     "path": "items.code",
+     "disclosure": "never"
+    },
+    {
+     "path": "items.name",
+     "disclosure": "full",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "formFields",
+     "disclosure": "never"
+    },
+    {
+     "path": "balance",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "balance.claimTypeId",
+     "disclosure": "never"
+    },
+    {
+     "path": "balance.typeCode",
+     "disclosure": "never"
+    },
+    {
+     "path": "balance.typeName",
+     "disclosure": "full",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "balance.items",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "balance.items.claimItemId",
+     "disclosure": "never"
+    },
+    {
+     "path": "balance.items.itemName",
+     "disclosure": "full",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "balance.items.annualLimit",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.items.usedThisYear",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.items.remainingThisYear",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.items.monthlyLimit",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.items.usedThisMonth",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.items.remainingThisMonth",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.items.perClaimCap",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.annualLimit",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.usedThisYear",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.reservedThisYear",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.remainingThisYear",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.monthlyLimit",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.usedThisMonth",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.remainingThisMonth",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.perClaimCap",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.lifetimeLimit",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.usedLifetime",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.claimsUsedThisYear",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "balance.maxClaimsPerYear",
+     "disclosure": "full"
+    },
+    {
+     "path": "balance.blockLimit",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.usedThisBlock",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.remainingThisBlock",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balance.blockEndsOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "balance.policyValidFrom",
+     "disclosure": "full"
+    },
+    {
+     "path": "balance.policyGradeScoped",
+     "disclosure": "minimum"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "claims.own_statuses",
+  "pack": "claims",
+  "effect": "read",
+  "purpose": "The caller's own 25 newest claims, each with its type, date and where it stands. No amounts.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "hasEmployment",
+     "disclosure": "full"
+    },
+    {
+     "path": "claims",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "claims.id",
+     "disclosure": "never"
+    },
+    {
+     "path": "claims.employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "claims.claimType",
+     "disclosure": "full",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "claims.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "claims.incurredOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "claims.createdAt",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "claims.decidedAt",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "claims.paidAt",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "truncated",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "claims.requests_to_decide",
+  "pack": "claims",
+  "effect": "read",
+  "purpose": "One page of the claims that wait for approval in the caller's Approvals inbox, newest first, without the caller's own.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "page": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "claims",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "claims.id",
+     "disclosure": "never"
+    },
+    {
+     "path": "claims.claimTypeId",
+     "disclosure": "never"
+    },
+    {
+     "path": "claims.claimItemId",
+     "disclosure": "never"
+    },
+    {
+     "path": "claims.typeCode",
+     "disclosure": "never"
+    },
+    {
+     "path": "claims.typeName",
+     "disclosure": "full",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "claims.itemName",
+     "disclosure": "full",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "claims.amount",
+     "disclosure": "bands"
+    },
+    {
+     "path": "claims.quantityKm",
+     "disclosure": "bands"
+    },
+    {
+     "path": "claims.incurredOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "claims.description",
+     "disclosure": "never"
+    },
+    {
+     "path": "claims.taxable",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "claims.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "claims.createdAt",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "claims.decidedAt",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "claims.paidAt",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "claims.claimantName",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "claims.employeeCode",
+     "disclosure": "never"
+    },
+    {
+     "path": "claims.personId",
+     "disclosure": "never"
+    },
+    {
+     "path": "claims.attachments",
+     "disclosure": "never"
+    },
+    {
+     "path": "waiting",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "hasNext",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "claims.submit_own_draft",
+  "pack": "claims",
+  "effect": "change",
+  "purpose": "Send one of the caller's own saved draft claims for approval, as it stands. The claims service prices it and checks every limit.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "claimRequestId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "claimRequestId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "currentStatus",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": true,
+    "onlyBy": "affected_person",
+    "how": "Cancel the claim while it still waits for approval.",
+    "with": [
+     "claims.cancel_own_request"
+    ]
+   },
+   "movesMoney": false,
+   "affects": "self",
+   "regulated": false,
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": false,
+   "revision": 1,
+   "humanInputs": []
+  }
+ }
+]

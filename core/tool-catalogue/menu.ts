@@ -40,6 +40,14 @@ export const MENU_AREA_RULES:Readonly<Record<MenuArea,(ctx:SessionContext)=>bool
 
 /** Each registered contract's menu area, by name. */
 export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
+ // Claims: My Claims.
+ 'claims.cancel_own_request':'own_record',
+ 'claims.own_limits':'own_record',
+ 'claims.own_statuses':'own_record',
+ 'claims.submit_own_draft':'own_record',
+ // Claims: Approvals.
+ 'claims.decide_request':'approvals',
+ 'claims.requests_to_decide':'approvals',
  // Leave: My Leave.
  'leave.apply':'own_record',
  'leave.balance':'own_record',
@@ -61,6 +69,14 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
 
 /** The menu row each registered contract is reached from: its href, exactly as the shell inventory spells it. */
 export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
+ // Claims: the person's own claims, drafts and limits.
+ 'claims.cancel_own_request':'/claims',
+ 'claims.own_limits':'/claims',
+ 'claims.own_statuses':'/claims',
+ 'claims.submit_own_draft':'/claims',
+ // Approvals.
+ 'claims.decide_request':'/approvals',
+ 'claims.requests_to_decide':'/approvals',
  // My Leave › Leave Request: the balance cards, the apply form and its preview.
  'leave.apply':'/leave',
  'leave.balance':'/leave',

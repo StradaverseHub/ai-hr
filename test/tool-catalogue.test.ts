@@ -5,7 +5,7 @@
  *     Same input, same bytes, sorted by name; an input schema is a closed JSON Schema object.
  *  2. The fixed tools' definitions are what a provider's tool-calling interface takes, with short descriptions.
  *  3. The caller filter, without its one query: a pack must be active and in the menu, and the caller's menu must
- *     offer the tool's area. The billable Claims module shows the entitlement rules (it registers no tools yet); the
+ *     offer the tool's area. The billable Claims module shows the entitlement rules, for its own tools too; the
  *     Leave pack shows the menu areas, and Leave Credit History its paid `toil` add-on. Every registered contract sits
  *     on a real menu row whose role rule matches its area, and every module the shell inventory puts on that row is
  *     declared. Every doubt hides.
@@ -43,6 +43,11 @@ const LEAVE_ADMIN=['leave.set_team_minimum','leave.team_minimums'];
 const sorted=(...lists:string[][])=>lists.flat().sort();
 const ALL_LEAVE=sorted(LEAVE_OWN,LEAVE_CREDIT,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN);
 const WITHOUT_TOIL=sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN);
+// Claims (phase 1): My Claims and Approvals, offered only where the billable module is active.
+const CLAIMS_OWN=['claims.cancel_own_request','claims.own_limits','claims.own_statuses','claims.submit_own_draft'];
+const CLAIMS_APPROVALS=['claims.decide_request','claims.requests_to_decide'];
+const ALL_CLAIMS=sorted(CLAIMS_OWN,CLAIMS_APPROVALS);
+const CLAIMS={enabledModules:['claims']};
 // Time Off In Lieu needs Leave and Attendance (packs/catalog.ts).
 const TOIL={enabledModules:['attendance','toil']};
 
@@ -72,12 +77,18 @@ describe('the catalogue',()=>{
   expect(JSON.parse(pinned)).toHaveLength(13);
  });
 
+ it('matches the pinned Claims catalogue, byte for byte',()=>{
+  const pinned=readFileSync(new URL('./tool-catalogue/claims-catalogue.json',import.meta.url),'utf8');
+  expect(JSON.stringify(toolCatalogue('claims'),null,1)+'\n').toBe(pinned);
+  expect(JSON.parse(pinned)).toHaveLength(6);
+ });
+
  it('is deterministic, sorted by name, frozen and built once per contract',()=>{
   const first=JSON.stringify(toolCatalogue()),again=JSON.stringify(toolCatalogue());
   expect(again).toBe(first);
   const all=toolCatalogue();
-  expect(toolPacks()).toEqual(['leave']);
-  expect(all.map(entry=>entry.name)).toEqual(ALL_LEAVE);
+  expect(toolPacks()).toEqual(['claims','leave']);
+  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_CLAIMS,ALL_LEAVE));
   expect(all.map(entry=>entry.name)).toEqual(listTools().map(contract=>contract.name));
   for(const entry of all){
    expect(Object.isFrozen(entry)).toBe(true);
@@ -242,6 +253,16 @@ describe('the caller filter, before its query',()=>{
   expect(open(caller(['employee'],{snapshot:{enabledModules:['claims']}}))).toBe(false);
   // A code no module has is never open.
   expect(packInMenu(caller(['hr_admin']),'no-such-pack',COMPANY)).toBe(false);
+ });
+
+ it('offers the Claims tools only where Claims is active, each to the role its menu row is for',()=>{
+  expect(names(caller(['employee'],{snapshot:CLAIMS}))).toEqual(sorted(CLAIMS_OWN,LEAVE_OWN));
+  expect(names(caller(['manager'],{snapshot:CLAIMS}))).toEqual(sorted(ALL_CLAIMS,LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS));
+  expect(names(caller(['hr_admin'],{snapshot:CLAIMS}))).toEqual(sorted(ALL_CLAIMS,WITHOUT_TOIL));
+  expect(names(caller(['hr_admin'],{personId:undefined,snapshot:CLAIMS}))).toEqual(sorted(CLAIMS_APPROVALS,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN));
+  expect(names(caller(['hr_admin']))).toEqual(WITHOUT_TOIL);
+  process.env.MODULE_KILL='claims';
+  expect(names(caller(['hr_admin'],{snapshot:CLAIMS}))).toEqual(WITHOUT_TOIL);
  });
 
  it('hides what it cannot decide: no snapshot, an exempt context, or another tenant\'s snapshot',()=>{
