@@ -361,7 +361,7 @@ describe('the slice is additive',()=>{
   const todayCard=(file:string)=>file==='core/agent-run/today.ts';
   const cards=(file:string)=>file.startsWith('core/change-cards/');
   const own=(file:string)=>file.startsWith('core/tool-contract/')||catalogue(file)||checkpoint(file)||cards(file)||todayCard(file)||file==='packs/register-tools.ts'
-  ||packs.some(pack=>file==='packs/'+pack+'/tools.ts'||file==='packs/'+pack+'/changes.ts');
+  ||packs.some(pack=>file==='packs/'+pack+'/tools.ts'||file==='packs/'+pack+'/tool-internal.ts'||file==='packs/'+pack+'/changes.ts');
  it('nothing at run time imports the kernel, a tools file or the tools wiring, except the catalogue, the checkpoint and the chat\'s change cards',()=>{
   for(const boundary of tools){
    const result=runImportRatchet({root,scan,boundary,allowedImporters:own,allowlist:[]});

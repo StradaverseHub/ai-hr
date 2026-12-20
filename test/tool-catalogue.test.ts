@@ -17,7 +17,7 @@
 import {readFileSync} from 'node:fs';
 import {afterEach,describe,expect,it} from 'vitest';
 import {z} from 'zod';
-import {GROUPS,MODULE_OF_HREF,isCollapsible} from '../lib/navigation/shell-inventory';
+import {ADDITIONAL_ROWS,GROUPS,MODULE_OF_HREF,isCollapsible} from '../lib/navigation/shell-inventory';
 import {FIND_LIMIT,FIXED_TOOLS,FIXED_TOOL_NAMES,TOOL_MENU_AREAS,TOOL_MENU_ENTRIES,TOOL_MODULES,ToolCatalogueError,ToolSessionError,callFixedTool,callerToolCandidates,catalogueEntry,
  describeTool,findTool,inputJsonSchema,openToolSession,packInMenu,previewTool,readTool,runTool,searchCatalogue,toolCatalogue,type MenuArea,type ToolSession} from '../core/tool-catalogue';
 import {defineTool,listTools,toolByName,toolPacks,type ToolContract,type ToolDefinition,type ToolOwner} from '../core/tool-contract';
@@ -66,6 +66,8 @@ type MenuRow={adminOnly:boolean;managerUp:boolean};
 const MENU_ROWS=new Map<string,MenuRow[]>();
 for(const group of GROUPS)for(const row of group.items)for(const item of isCollapsible(row)?row.children:[row])
  MENU_ROWS.set(item.href,[...MENU_ROWS.get(item.href)??[],{adminOnly:item.adminOnly===true||group.adminOnly===true,managerUp:item.managerUp===true||group.managerUp===true}]);
+// The rows the menu places on their own (ADDITIONAL_ROWS), such as My Payslips.
+for(const item of ADDITIONAL_ROWS)MENU_ROWS.set(item.href,[...MENU_ROWS.get(item.href)??[],{adminOnly:item.adminOnly===true,managerUp:item.managerUp===true}]);
 // The menu's own rule for each area: an own page has no role rule, My Team and Approvals are managerUp, administration
 // is adminOnly.
 const AREA_ROWS:Readonly<Record<MenuArea,MenuRow>>={own_record:{adminOnly:false,managerUp:false},team:{adminOnly:false,managerUp:true},
