@@ -301,6 +301,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13640,version:'7',when:1795495010240,tag:'10240_information_documents_history_set',breakpoints:true},
  // 20 Dec 2026 (access sweep Part 1.2 follow-up, 10250) — a multi-row assignment INSERT records its Group structure tags in one statement: trigger functions and triggers only. No table, column or company/tenant key.
  {idx:13650,version:'7',when:1795495010250,tag:'10250_import_tag_set',breakpoints:true},
+ // 20 Dec 2026 (AI-native phase 0 follow-ups, 10260) — app.leave_approval_cc_enqueue names the AI helper that acted. Function body only.
+ {idx:13660,version:'7',when:1795495010260,tag:'10260_leave_cc_names_helper',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

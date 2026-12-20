@@ -38,7 +38,9 @@ describe('assigned Employee-role decision feedback',()=>{
  it('keeps confirmation on Home after the final real decision removes inbox admission',async()=>{
   const f=await fixture();
   await expect(approveLeaveAction(f.form)).rejects.toMatchObject({url:'/?toast=Leave+approved&approvalSeal=1'});
-  expect((await owner.db.select().from(s.leaveRequest).where(eq(s.leaveRequest.id,f.request.leaveRequestId)))[0].status).toBe('approved');
+  const [decided]=await owner.db.select().from(s.leaveRequest).where(eq(s.leaveRequest.id,f.request.leaveRequestId));
+  // A single approval names its approver: the approval history reads the name through this employment.
+  expect(decided).toMatchObject({status:'approved',decidedByEmploymentId:f.manager.employmentId});
  });
  it('preserves the filtered inbox and confirmation while another actual assignment remains',async()=>{
   const f=await fixture();let date=add(f.date,1);while([0,6].includes(new Date(date+'T12:00:00Z').getUTCDay()))date=add(date,1);

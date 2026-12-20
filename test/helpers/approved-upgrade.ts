@@ -792,6 +792,8 @@ export const APPROVED_UPGRADE_TAIL=[
  // tags with one INSERT in a statement trigger; single-row writes, updates and Contract posting keep the row route. Two new
  // private functions, one restated trigger function, three triggers on assignment. No table, column, grant or row change.
  {idx:13650,when:1795495010250,tag:'10250_import_tag_set'},
+ // 20 Dec 2026 (AI-native phase 0 follow-ups, 10260) — app.leave_approval_cc_enqueue names the AI helper that acted. Function body only.
+ {idx:13660,when:1795495010260,tag:'10260_leave_cc_names_helper'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -920,6 +922,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10230_holiday_set':'2b13c1b77ce2bbccb399daa78a894b7155290bc987eef038f357954deb76c36d',
  '10240_information_documents_history_set':'c546f0f713eae953c604ff1407e185d3eadf3abe3a37f5108b9e3d9837de80a4',
  '10250_import_tag_set':'29c993e7084e1a435fac48496adfe8c9d667c568ede947c5773f2b99cfed17bf',
+ '10260_leave_cc_names_helper':'a92ca6464df11e17426e4ea3b4e565a86308fe81c76e11bee80733464d1108ce',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
