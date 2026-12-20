@@ -17,7 +17,8 @@
  * including 40 and 240 groups). Budgets only go down; raising one needs an ADR note. All names are invented. */
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {randomUUID} from 'node:crypto';
-import type {SessionContext} from '../db/client';
+import {sql} from 'drizzle-orm';
+import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {holidayGroupUsage} from '../core/holiday-group-usage';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
@@ -31,6 +32,8 @@ type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
 let groupIds:string[]=[];
 const expected=new Map<string,{holidays:number;employees:number}>();
+/** Each counted employment's group on ON, kept beside `expected` so a narrower reader's counts can be derived. */
+const assigned=new Map<string,string>();
 const measured:Record<string,unknown>={};
 
 beforeAll(async()=>{
@@ -74,11 +77,11 @@ beforeAll(async()=>{
  const periods:{tenantId:string;employmentId:string;validFrom:string;validTo:string|null;kind:'none'|'group';holidayGroupId:string|null;recordedBy:string;supersededAt?:Date}[]=[];
  active.forEach((employmentId,i)=>{
   if(i<200){
-   if(i%2===0){periods.push({tenantId:b.tenantId,employmentId,validFrom:'2027-01-01',validTo:null,kind:'group',holidayGroupId:groupIds[(i+1)%40],recordedBy:b.adminUserId});bump(groupIds[(i+1)%40],'employees');}
+   if(i%2===0){periods.push({tenantId:b.tenantId,employmentId,validFrom:'2027-01-01',validTo:null,kind:'group',holidayGroupId:groupIds[(i+1)%40],recordedBy:b.adminUserId});bump(groupIds[(i+1)%40],'employees');assigned.set(employmentId,groupIds[(i+1)%40]);}
    else periods.push({tenantId:b.tenantId,employmentId,validFrom:'2026-01-01',validTo:null,kind:'none',holidayGroupId:null,recordedBy:b.adminUserId});
   }else{
    if(i<250)periods.push({tenantId:b.tenantId,employmentId,validFrom:'2027-04-01',validTo:null,kind:'group',holidayGroupId:groupIds[(i+7)%40],recordedBy:b.adminUserId});
-   bump(groupIds[i%40],'employees');
+   bump(groupIds[i%40],'employees');assigned.set(employmentId,groupIds[i%40]);
   }
  });
  await owner.db.insert(schema.employmentHolidayCalendar).values(periods);
@@ -124,6 +127,16 @@ describe('2f9fa1de: Holiday Group list counts at group scale',()=>{
   // A one-company administrator sees only that company's employments (row security), never more than the group.
   const sum=(m:Map<string,{employees:number}>)=>[...m.values()].reduce((a,e)=>a+e.employees,0);
   expect(sum(single.result)).toBeLessThanOrEqual(sum(group.result));
+  // Exact, not just bounded: the narrowed count equals what row security alone shows this administrator, derived
+  // independently from the fixture's own assignment of each employment to a group.
+  const visible=await withTenant({...fixture.personas.single} as SessionContext,async tx=>
+   (await tx.execute<{id:string}>(sql`select id from employment`)).map(r=>r.id));
+  const fromRls=new Map(groupIds.map(id=>[id,0]));
+  for(const id of visible){const g=assigned.get(id);if(g)fromRls.set(g,fromRls.get(g)!+1);}
+  const rlsTotal=[...fromRls.values()].reduce((a,n)=>a+n,0);
+  expect(rlsTotal,'the one-company administrator sees some counted staff').toBeGreaterThan(0);
+  expect(rlsTotal,'and fewer than the group administrator').toBeLessThan(sum(group.result));
+  for(const id of groupIds)expect(single.result.get(id)!.employees,`single, group ${groupIds.indexOf(id)}`).toBe(fromRls.get(id));
   // The holiday counts are tenant configuration and the same for every administrator.
   for(const id of groupIds)expect(single.result.get(id)!.holidays).toBe(expected.get(id)!.holidays);
  },600_000);

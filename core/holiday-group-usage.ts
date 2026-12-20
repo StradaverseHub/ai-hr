@@ -12,8 +12,12 @@
  *               period that covers the date (valid_from <= date < valid_to, earliest first, as
  *               holidayCalendarPeriodsByEmploymentTx orders them) decides, counting it when its kind is 'group';
  *               an employment with no period covering the date keeps its undated legacy employment.holiday_group_id.
- *               Employments that ended before the date are not using it. Row security decides which employments
- *               the reader sees, exactly as on every other screen of the administrator.
+ *               Employments that ended before the date are not using it. Counted over the companies the reader
+ *               administers (app.admin_company_ids(), read once per statement as an InitPlan), with row security
+ *               still applied on top. Narrowing first matters for cost: without it, the employment row rule ran once
+ *               per employment of the whole tenant (2,977 rows for 61 visible on staging, 20 Dec 2026, about 190 ms)
+ *               before discarding most of them; with it, the company index fetches only the administered companies'
+ *               rows. A group-wide administrator's set is every company, so their count is unchanged.
  */
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
@@ -40,6 +44,7 @@ export async function holidayGroupUsage(
           limit 1
         ) c on true
         where e.tenant_id = ${ctx.tenantId}::uuid
+          and e.company_id = any((select app.admin_company_ids())::uuid[])
           and (e.terminated_on is null or e.terminated_on >= ${onDate}::date)
       ),
       employees as (
