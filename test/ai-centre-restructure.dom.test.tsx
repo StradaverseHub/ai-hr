@@ -109,10 +109,10 @@ describe('each role\'s tab bar',()=>{
 });
 
 describe('the group tabs\' second rows',()=>{
- it.each([['hrAdmin'],['groupAdmin']] as const)('%s: Operations is Loops · Payroll cycle · Exceptions · Record readiness',(role:Role)=>{
+ it.each([['hrAdmin'],['groupAdmin']] as const)('%s: Operations is Loops · Teams · Payroll cycle · Exceptions · Record readiness',(role:Role)=>{
   wrap(<AiCentreGroupTabs group="operations" active="loops" payroll groupAdmin={isGroupAdmin(SESSIONS[role] as never)}/>);
   expect(links(screen.getByRole('navigation',{name:'Operations sections'}))).toEqual([['Loops','/control-tower/loops'],
-   ['Payroll cycle','/control-tower/loops/payroll-cycle'],['Exceptions','/control-tower/exceptions'],['Record readiness','/control-tower/readiness']]);
+   ['Teams','/control-tower/teams'],['Payroll cycle','/control-tower/loops/payroll-cycle'],['Exceptions','/control-tower/exceptions'],['Record readiness','/control-tower/readiness']]);
  });
  it('without payroll the payroll pages leave the row',()=>{
   wrap(<AiCentreGroupTabs group="operations" active="readiness" payroll={false}/>);

@@ -1831,6 +1831,15 @@
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
     },
     {
+      "id": "submenu.aiCentre.teams",
+      "sourceOwner": "lib/ai-centre/centre-nav.ts",
+      "sourceKey": "ai/operations/teams",
+      "declaredHref": "/control-tower/teams",
+      "status": "uncovered",
+      "owner": "lib/ai-centre/centre-nav.ts",
+      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
+    },
+    {
       "id": "submenu.aiCentre.payrollCycle",
       "sourceOwner": "lib/ai-centre/centre-nav.ts",
       "sourceKey": "ai/operations/payrollCycle",

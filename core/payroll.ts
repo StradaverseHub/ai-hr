@@ -2378,9 +2378,11 @@ export async function createBatch(
      *  than an inference from its type. */
     payrollCycleId?: string | null;
   },
+  /** The caller's own transaction (the AI checkpoint's), as the same signed-in person. Omitted: its own. */
+  existingTx?: Tx,
 ) {
   p=structuredClone(p);ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(g=>({...g}))};
-  return withTenant(ctx, async (tx) => {
+  const create = async (tx: Tx) => {
     await lockNativePayrollPeriodsTx(tx,ctx,[{companyId:p.companyId,payPeriod:p.payPeriod}]);
     // Wave 2C (ADR-0024): this is the REGULAR run for a (company, month), and there is still exactly one
     // of those. What changed for item 23e7dac3 (ADR-0085 step 5) is WHICH runs count as "already there":
@@ -2491,7 +2493,8 @@ export async function createBatch(
     // arithmetic may be wrong. Warn LOUDLY (domain event + returned warning) but never block the batch.
     const holidayWarnings = await warnBatchHolidayCompleteness(tx, ctx, p.companyId, p.payPeriod, row.id);
     return { batchId: row.id, ...(holidayWarnings.length ? { holidayWarnings } : {}) };
-  });
+  };
+  return existingTx ? create(existingTx) : withTenant(ctx, create);
 }
 
 /** Phase-B #15: for a payroll batch, resolve the company's country + default work state and the period's

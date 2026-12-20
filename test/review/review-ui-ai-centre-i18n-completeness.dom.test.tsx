@@ -40,7 +40,9 @@ const HANDBOOK = ['aiCentre.policies.versionShort', 'aiCentre.policies.values.mo
 const QUALITY = ['aiCentre.quality.proposals.where', 'aiCentre.quality.areas.ai'];
 // AI v2 Phase 2 hardening: a grouped swing's member line is only its arguments and punctuation ("{name}: {change} ({causes})").
 const HARDENING = ['aiCentre.payrollCycle.groups.member'];
-const PHASE2 = [...ARGUMENTS_ONLY, ...BODIES, ...HANDBOOK, ...QUALITY, ...HARDENING];
+// AI-native P1-4 (Teams): a stage's count is only its arguments and a separator ("{state} · {count}").
+const TEAMS = ['aiCentre.teams.stateCount'];
+const PHASE2 = [...TEAMS, ...ARGUMENTS_ONLY, ...BODIES, ...HANDBOOK, ...QUALITY, ...HARDENING];
 // AI-native batch (Exceptions grouped): SKBBK (Lindung 24 Jam) is the scheme's own name in every language.
 const SKBBK = 'aiCentre.exceptions.grouped.component.skbbk';
 // AI-native S3b: the chat's leave change card title is only its arguments ("{leaveType}, {dates}"), the same in every
@@ -49,6 +51,8 @@ const CARD_TITLE = 'aiCentre.conversation.change.titles.apply';
 const SAME_AS_ENGLISH_ALLOWED: Readonly<Record<string, readonly string[]>> = { ms: ['aiCentre.how.layers.model', LOOP_STEP, CARD_TITLE, 'aiCentre.loops.cases.columns.status', ...PHASE2,
   'aiCentre.autonomy.actions.columns.status', 'aiCentre.payrollCycle.salaryPage.columns.status', 'aiCentre.payrollCycle.runType.bonus', 'aiCentre.payrollCycle.byCompany.columns.audit',
   'aiCentre.quality.gaps.status',
+  // AI-native P1-4 (Teams): Malay writes Audit as English does.
+  'aiCentre.teams.loop.audit',
   // AI-native batch (Exceptions grouped): Malay writes Bonus and Zakat as English does.
   'aiCentre.exceptions.grouped.component.bonus', 'aiCentre.exceptions.grouped.component.zakat', SKBBK],
   zh: [LOOP_STEP, ...PHASE2],
@@ -164,7 +168,9 @@ describe('AI centre catalogue completeness', () => {
       // (aiCentre.exceptions.grouped.detail.socsoEntryDateEstimated.category1 and category2).
       age: 52,
       // AI-native S3b: the dates a leave change card names (aiCentre.conversation.change.titles.*).
-      dates: 'Thu, Nov 5 to Fri, Nov 6' };
+      dates: 'Thu, Nov 5 to Fri, Nov 6',
+      // AI-native P1-4: the agent that runs a loop (aiCentre.teams.runBy).
+      agent: 'Preparer' };
     for (const key of Object.keys(flat(messages))) t(key as never, values as never);
     expect(errors).toEqual([]);
   });

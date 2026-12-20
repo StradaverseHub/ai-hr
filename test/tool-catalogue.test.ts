@@ -5,7 +5,7 @@
  *     Same input, same bytes, sorted by name; an input schema is a closed JSON Schema object.
  *  2. The fixed tools' definitions are what a provider's tool-calling interface takes, with short descriptions.
  *  3. The caller filter, without its one query: a pack must be active and in the menu, and the caller's menu must
- *     offer the tool's area. The billable Claims module shows the entitlement rules (it registers no tools yet); the
+ *     offer the tool's area. The billable Claims module shows the entitlement rules, for its own tools too; the
  *     Leave pack shows the menu areas, and Leave Credit History its paid `toil` add-on. Every registered contract sits
  *     on a real menu row whose role rule matches its area, and every module the shell inventory puts on that row is
  *     declared. Every doubt hides.
@@ -17,7 +17,7 @@
 import {readFileSync} from 'node:fs';
 import {afterEach,describe,expect,it} from 'vitest';
 import {z} from 'zod';
-import {GROUPS,MODULE_OF_HREF,isCollapsible} from '../lib/navigation/shell-inventory';
+import {ADDITIONAL_ROWS,GROUPS,MODULE_OF_HREF,isCollapsible} from '../lib/navigation/shell-inventory';
 import {FIND_LIMIT,FIXED_TOOLS,FIXED_TOOL_NAMES,TOOL_MENU_AREAS,TOOL_MENU_ENTRIES,TOOL_MODULES,ToolCatalogueError,ToolSessionError,callFixedTool,callerToolCandidates,catalogueEntry,
  describeTool,findTool,inputJsonSchema,openToolSession,packInMenu,previewTool,readTool,runTool,searchCatalogue,toolCatalogue,type MenuArea,type ToolSession} from '../core/tool-catalogue';
 import {defineTool,listTools,toolByName,toolPacks,type ToolContract,type ToolDefinition,type ToolOwner} from '../core/tool-contract';
@@ -43,6 +43,20 @@ const LEAVE_ADMIN=['leave.set_team_minimum','leave.team_minimums'];
 const sorted=(...lists:string[][])=>lists.flat().sort();
 const ALL_LEAVE=sorted(LEAVE_OWN,LEAVE_CREDIT,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN);
 const WITHOUT_TOIL=sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN);
+// Claims (phase 1): My Claims and Approvals, offered only where the billable module is active.
+const CLAIMS_OWN=['claims.cancel_own_request','claims.own_limits','claims.own_statuses','claims.submit_own_draft'];
+const CLAIMS_APPROVALS=['claims.decide_request','claims.requests_to_decide'];
+const ALL_CLAIMS=sorted(CLAIMS_OWN,CLAIMS_APPROVALS);
+const CLAIMS={enabledModules:['claims']};
+// Attendance (phase 1): offered only where the billable module is active.
+const ATTENDANCE_OWN=['attendance.cancel_own_request','attendance.own_requests','attendance.request_correction'];
+const ATTENDANCE_TEAM=['attendance.decide_request','attendance.team_today'];
+const ATTENDANCE_ADMIN=['attendance.applications','attendance.month_summary'];
+const ALL_ATTENDANCE=sorted(ATTENDANCE_OWN,ATTENDANCE_TEAM,ATTENDANCE_ADMIN);
+// Payroll (phase 1): offered only where the billable module is active.
+const PAYROLL_OWN=['payroll.own_next_payday'];
+const PAYROLL_ADMIN=['payroll.draft_checks','payroll.readiness','payroll.run_gaps','payroll.runs','payroll.skipped_employees','payroll.start_run','payroll.tax_holds','payroll.unpaid_transactions'];
+const ALL_PAYROLL=sorted(PAYROLL_OWN,PAYROLL_ADMIN);
 // Time Off In Lieu needs Leave and Attendance (packs/catalog.ts).
 const TOIL={enabledModules:['attendance','toil']};
 
@@ -52,6 +66,8 @@ type MenuRow={adminOnly:boolean;managerUp:boolean};
 const MENU_ROWS=new Map<string,MenuRow[]>();
 for(const group of GROUPS)for(const row of group.items)for(const item of isCollapsible(row)?row.children:[row])
  MENU_ROWS.set(item.href,[...MENU_ROWS.get(item.href)??[],{adminOnly:item.adminOnly===true||group.adminOnly===true,managerUp:item.managerUp===true||group.managerUp===true}]);
+// The rows the menu places on their own (ADDITIONAL_ROWS), such as My Payslips.
+for(const item of ADDITIONAL_ROWS)MENU_ROWS.set(item.href,[...MENU_ROWS.get(item.href)??[],{adminOnly:item.adminOnly===true,managerUp:item.managerUp===true}]);
 // The menu's own rule for each area: an own page has no role rule, My Team and Approvals are managerUp, administration
 // is adminOnly.
 const AREA_ROWS:Readonly<Record<MenuArea,MenuRow>>={own_record:{adminOnly:false,managerUp:false},team:{adminOnly:false,managerUp:true},
@@ -72,12 +88,20 @@ describe('the catalogue',()=>{
   expect(JSON.parse(pinned)).toHaveLength(13);
  });
 
+ it('matches the pinned Attendance, Claims and Payroll catalogues, byte for byte',()=>{
+  for(const [pack,count] of [['attendance',7],['claims',6],['payroll',9]] as const){
+   const pinned=readFileSync(new URL('./tool-catalogue/'+pack+'-catalogue.json',import.meta.url),'utf8');
+   expect(JSON.stringify(toolCatalogue(pack),null,1)+'\n',pack).toBe(pinned);
+   expect(JSON.parse(pinned),pack).toHaveLength(count);
+  }
+ });
+
  it('is deterministic, sorted by name, frozen and built once per contract',()=>{
   const first=JSON.stringify(toolCatalogue()),again=JSON.stringify(toolCatalogue());
   expect(again).toBe(first);
   const all=toolCatalogue();
-  expect(toolPacks()).toEqual(['leave']);
-  expect(all.map(entry=>entry.name)).toEqual(ALL_LEAVE);
+  expect(toolPacks()).toEqual(['attendance','claims','leave','payroll']);
+  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_ATTENDANCE,ALL_CLAIMS,ALL_LEAVE,ALL_PAYROLL));
   expect(all.map(entry=>entry.name)).toEqual(listTools().map(contract=>contract.name));
   for(const entry of all){
    expect(Object.isFrozen(entry)).toBe(true);
@@ -193,11 +217,16 @@ describe('the caller filter, before its query',()=>{
   expect(names(caller(['employee']))).toEqual(LEAVE_OWN);
   expect(names(caller(['manager']))).toEqual(sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS));
   for(const role of ['hr_admin','super_admin'])expect(names(caller([role])),role).toEqual(WITHOUT_TOIL);
-  expect(names(caller(['employee'],{snapshot:TOIL}))).toEqual(sorted(LEAVE_OWN,LEAVE_CREDIT));
-  expect(names(caller(['hr_admin'],{snapshot:TOIL}))).toEqual(ALL_LEAVE);
+  // The add-on needs Attendance, so these callers have its tools too.
+  expect(names(caller(['employee'],{snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_OWN,LEAVE_OWN,LEAVE_CREDIT));
+  expect(names(caller(['manager'],{snapshot:{enabledModules:['attendance']}}))).toEqual(sorted(ATTENDANCE_OWN,ATTENDANCE_TEAM,LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS));
+  expect(names(caller(['hr_admin'],{snapshot:TOIL}))).toEqual(sorted(ALL_ATTENDANCE,ALL_LEAVE));
+  // Payroll: everyone their own pay date; the runs are administration, never a manager's.
+  for(const role of ['employee','manager'])expect(names(caller([role],{snapshot:{enabledModules:['payroll']}})).filter(name=>name.startsWith('payroll.')),role).toEqual(PAYROLL_OWN);
+  expect(names(caller(['hr_admin'],{snapshot:{enabledModules:['payroll']}})).filter(name=>name.startsWith('payroll.'))).toEqual(ALL_PAYROLL);
   // A login with no person record has no pages of its own: an administrator still has the rest.
   expect(names(caller(['employee'],{personId:undefined,snapshot:TOIL}))).toEqual([]);
-  expect(names(caller(['hr_admin'],{personId:undefined,snapshot:TOIL}))).toEqual(sorted(LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN));
+  expect(names(caller(['hr_admin'],{personId:undefined,snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_TEAM,ATTENDANCE_ADMIN,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN));
   // Roles the menu does not know offer nothing beyond the person's own pages.
   expect(names(caller(['auditor']))).toEqual(LEAVE_OWN);
  });
@@ -215,7 +244,7 @@ describe('the caller filter, before its query',()=>{
   process.env.MODULE_KILL='toil';
   expect(credit(TOIL)).toBe(false);
   // The rest of Leave does not depend on the add-on.
-  expect(names(caller(['employee'],{snapshot:TOIL}))).toEqual(LEAVE_OWN);
+  expect(names(caller(['employee'],{snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_OWN,LEAVE_OWN));
  });
 
  it('hides an employee\'s Leave tools when the Leave module is switched off',()=>{
@@ -242,6 +271,16 @@ describe('the caller filter, before its query',()=>{
   expect(open(caller(['employee'],{snapshot:{enabledModules:['claims']}}))).toBe(false);
   // A code no module has is never open.
   expect(packInMenu(caller(['hr_admin']),'no-such-pack',COMPANY)).toBe(false);
+ });
+
+ it('offers the Claims tools only where Claims is active, each to the role its menu row is for',()=>{
+  expect(names(caller(['employee'],{snapshot:CLAIMS}))).toEqual(sorted(CLAIMS_OWN,LEAVE_OWN));
+  expect(names(caller(['manager'],{snapshot:CLAIMS}))).toEqual(sorted(ALL_CLAIMS,LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS));
+  expect(names(caller(['hr_admin'],{snapshot:CLAIMS}))).toEqual(sorted(ALL_CLAIMS,WITHOUT_TOIL));
+  expect(names(caller(['hr_admin'],{personId:undefined,snapshot:CLAIMS}))).toEqual(sorted(CLAIMS_APPROVALS,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN));
+  expect(names(caller(['hr_admin']))).toEqual(WITHOUT_TOIL);
+  process.env.MODULE_KILL='claims';
+  expect(names(caller(['hr_admin'],{snapshot:CLAIMS}))).toEqual(WITHOUT_TOIL);
  });
 
  it('hides what it cannot decide: no snapshot, an exempt context, or another tenant\'s snapshot',()=>{

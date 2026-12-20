@@ -31,10 +31,19 @@ import {TOOL_ID_LIST_MAX,ToolCheckpointRequiredError,ToolNotInvocableError,invok
 import {modulePackById} from '../packs/registry';
 import '../packs/register-all';
 import '../packs/register-tools';
+import * as attendanceFacade from '../packs/attendance/service';
+import * as claimsFacade from '../packs/claims/service';
 import * as leaveFacade from '../packs/leave/service';
+import * as payrollFacade from '../packs/payroll/service';
 import {TEAM_AWAY_MAX_DAYS} from '../packs/leave/tools';
+import attendanceInternal from './tool-contract-coverage/attendance-internal.json';
+import attendancePending from './tool-contract-coverage/attendance-pending.json';
+import claimsInternal from './tool-contract-coverage/claims-internal.json';
+import claimsPending from './tool-contract-coverage/claims-pending.json';
 import leaveInternal from './tool-contract-coverage/leave-internal.json';
 import leavePending from './tool-contract-coverage/leave-pending.json';
+import payrollInternal from './tool-contract-coverage/payroll-internal.json';
+import payrollPending from './tool-contract-coverage/payroll-pending.json';
 import {runImportRatchet} from './helpers/import-ratchet';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
@@ -48,6 +57,15 @@ type Converted=Readonly<{facade:object;
  toolsImports:readonly string[]}>;
 /** One row per converted pack. A pack that registers tools and is missing here fails the first check. */
 const CONVERTED:Readonly<Record<string,Converted>>={
+ attendance:{facade:attendanceFacade,pending:attendancePending,pendingFile:'test/tool-contract-coverage/attendance-pending.json',
+  internal:attendanceInternal,internalFile:'test/tool-contract-coverage/attendance-internal.json',
+  toolsImports:['zod','./service','./changes','./tool-internal','../../core/tool-contract','../../core/semantic-model/types','../../core/employee-home','../../lib/hr-date']},
+ payroll:{facade:payrollFacade,pending:payrollPending,pendingFile:'test/tool-contract-coverage/payroll-pending.json',
+  internal:payrollInternal,internalFile:'test/tool-contract-coverage/payroll-internal.json',
+  toolsImports:['zod','./service','./changes','./tool-internal','../../core/tool-contract','../../core/semantic-model/types','../../core/employee-home','../../core/read','../../db/client']},
+ claims:{facade:claimsFacade,pending:claimsPending,pendingFile:'test/tool-contract-coverage/claims-pending.json',
+  internal:claimsInternal,internalFile:'test/tool-contract-coverage/claims-internal.json',
+  toolsImports:['zod','./service','./changes','../../core/tool-contract','../../core/semantic-model/types','../../core/employee-home']},
  leave:{facade:leaveFacade,pending:leavePending,pendingFile:'test/tool-contract-coverage/leave-pending.json',
   internal:leaveInternal,internalFile:'test/tool-contract-coverage/leave-internal.json',
   toolsImports:['zod','./service','./changes','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date','../../db/client',
@@ -272,9 +290,66 @@ describe('the Leave pilot',()=>{
  });
 });
 
+describe('Claims (phase 1)',()=>{
+ it('declares its reads and changes, with every fact of a change in one place',()=>{
+  expect(Object.fromEntries(listTools('claims').map(contract=>[contract.name,contract.effect]))).toEqual({'claims.cancel_own_request':'change',
+   'claims.decide_request':'change','claims.own_limits':'read','claims.own_statuses':'read','claims.requests_to_decide':'read','claims.submit_own_draft':'change'});
+  // Money, regulated, who is affected, controls, a decision, the revision, the human inputs and whether its steps are bound.
+  expect(Object.fromEntries(listTools('claims').filter(contract=>contract.facts).map(contract=>[contract.name,[contract.facts?.movesMoney,contract.facts?.regulated,
+   contract.facts?.affects,contract.facts?.changesControls,contract.facts?.decision,contract.change?.revision,contract.change?.humanInputs,contract.change?.steps]])))
+   .toEqual({'claims.cancel_own_request':[false,false,'self',false,false,1,[],'bound'],
+    'claims.decide_request':[true,false,'others',false,true,1,['decision','rejectReason'],'bound'],
+    'claims.submit_own_draft':[false,false,'self',false,false,1,[],'bound']});
+  // A submitted claim is taken back by the person it belongs to; a decision is never taken back.
+  expect(tool('claims.submit_own_draft').facts?.undo).toMatchObject({possible:true,onlyBy:'affected_person',with:['claims.cancel_own_request']});
+  expect(tool('claims.decide_request').facts?.undo).toMatchObject({possible:false});
+ });
+
+ it('takes no amount as input, and shows none except as a range',()=>{
+  for(const contract of listTools('claims'))
+   for(const key of inputKeys(contract)??[])expect(['claimRequestId','decision','employmentId','page','rejectReason'],contract.name).toContain(key);
+  type Field=ToolContract['output']['fields'][number];
+  const numbers=(fields:readonly Field[],at:string):string[]=>fields.flatMap(field=>[...(field.type==='number'&&field.disclosure!=='bands'?[at+field.name]:[]),
+   ...(field.of?numbers(field.of,at+field.name+'.'):[])]);
+  for(const contract of listTools('claims'))expect(numbers(contract.output.fields,contract.name+':'),contract.name).toEqual([]);
+ });
+});
+
+describe('Attendance (phase 1)',()=>{
+ it('declares its reads and changes, with every fact of a change in one place',()=>{
+  expect(Object.fromEntries(listTools('attendance').filter(contract=>contract.effect!=='change').map(contract=>[contract.name,contract.effect]))).toEqual({
+   'attendance.applications':'read','attendance.month_summary':'read','attendance.own_requests':'read','attendance.team_today':'read'});
+  expect(Object.fromEntries(listTools('attendance').filter(contract=>contract.facts).map(contract=>[contract.name,[contract.facts?.movesMoney,contract.facts?.regulated,
+   contract.facts?.affects,contract.facts?.changesControls,contract.facts?.decision,contract.change?.revision,contract.change?.humanInputs,contract.change?.steps]])))
+   .toEqual({'attendance.cancel_own_request':[false,false,'self',false,false,1,[],'bound'],
+    'attendance.decide_request':[true,true,'others',false,true,1,['decision','rejectReason'],'bound'],
+    'attendance.request_correction':[false,true,'self',false,false,1,['reason','remark'],'bound']});
+ });
+ it('never offers clocking: every clock function is marked as not a tool',()=>{
+  for(const name of ['checkIn','checkOut','captureEmployeeClock','captureNativeClock','captureNativeClockInTx','registerDevice'])expect(attendanceInternal,name).toContain(name);
+ });
+});
+
+describe('Payroll (phase 1)',()=>{
+ it('declares eight reads and one change, which opens a draft and moves no money',()=>{
+  expect(listTools('payroll').filter(contract=>contract.effect==='read')).toHaveLength(8);
+  expect(Object.fromEntries(listTools('payroll').filter(contract=>contract.facts).map(contract=>[contract.name,[contract.facts?.movesMoney,contract.facts?.regulated,
+   contract.facts?.affects,contract.facts?.changesControls,contract.facts?.decision,contract.change?.revision,contract.change?.humanInputs,contract.change?.steps]])))
+   .toEqual({'payroll.start_run':[false,true,'many',false,false,1,[],'bound']});
+ });
+ it('has no tool that calculates, closes, reopens or deletes a run, and gives a model no amount',()=>{
+  const owners=listTools('payroll').map(contract=>contract.owner.split('#')[1]);
+  for(const name of ['generatePayslips','closeBatch','unlockClosedBatch','resetProcessedBatch','deleteDraftBatch','reprocessSelectedEmployees','saveStatutoryAdjustment']){
+   expect(payrollFacade,name).toHaveProperty(name);expect(owners,name).not.toContain(name);
+  }
+  const amounts=listTools('payroll').flatMap(contract=>contract.output.fields).filter(field=>/amount|total|net|gross/i.test(field.name));
+  expect(amounts.map(field=>[field.name,field.disclosure])).toEqual([['totalAmount','never']]);
+ });
+});
+
 describe('the slice is additive',()=>{
  const scan=['app','components','core','db','i18n','lib','localization','middleware.ts','packs','scripts'];
- const tools=['core/tool-contract','packs/register-tools',...packs.map(pack=>'packs/'+pack+'/tools'),'packs/leave/changes'];
+ const tools=['core/tool-contract','packs/register-tools',...packs.map(pack=>'packs/'+pack+'/tools'),...packs.map(pack=>'packs/'+pack+'/changes')];
  // Slice S2: the catalogue is the kernel's first reader, on purpose. Slice S3a: the checkpoint runs a change's steps
  // through the kernel (core/checkpoint/contract-path.ts), and a pack's change steps (packs/leave/changes.ts) use its
  // types and refusals. Slice S3b: the chat's change cards (core/change-cards) prepare and confirm a converted Leave
@@ -286,7 +361,7 @@ describe('the slice is additive',()=>{
   const todayCard=(file:string)=>file==='core/agent-run/today.ts';
   const cards=(file:string)=>file.startsWith('core/change-cards/');
   const own=(file:string)=>file.startsWith('core/tool-contract/')||catalogue(file)||checkpoint(file)||cards(file)||todayCard(file)||file==='packs/register-tools.ts'
-  ||packs.some(pack=>file==='packs/'+pack+'/tools.ts')||file==='packs/leave/changes.ts';
+  ||packs.some(pack=>file==='packs/'+pack+'/tools.ts'||file==='packs/'+pack+'/tool-internal.ts'||file==='packs/'+pack+'/changes.ts');
  it('nothing at run time imports the kernel, a tools file or the tools wiring, except the catalogue, the checkpoint and the chat\'s change cards',()=>{
   for(const boundary of tools){
    const result=runImportRatchet({root,scan,boundary,allowedImporters:own,allowlist:[]});
@@ -302,6 +377,9 @@ describe('the slice is additive',()=>{
   expect(confirm.importers,'core/change-cards/confirm gained an importer').toEqual(['app/assistant/change-card-actions.ts']);
   const token=runImportRatchet({root,scan,boundary:'core/change-cards/token',allowedImporters:cards,allowlist:[]});
   expect(token.importers,'core/change-cards/token gained an importer').toEqual(['components/ai-centre/conversation-reply.tsx']);
+  // Phase 1, P1-5: the Payroll team's card to open a draft run. Its server actions are its one run-time reader.
+  const startRun=runImportRatchet({root,scan,boundary:'core/change-cards/start-run',allowedImporters:cards,allowlist:[]});
+  expect(startRun.importers.filter(file=>file!=='app/control-tower/teams/start-run-card.tsx'),'core/change-cards/start-run gained an importer').toEqual(['app/control-tower/teams/actions.ts']);
   // The confirm actions are the card's own: the client component posts to them, and nothing else does.
   const actions=runImportRatchet({root,scan,boundary:'app/assistant/change-card-actions',allowedImporters:()=>false,allowlist:[]});
   expect(actions.importers).toEqual(['components/ai-centre/change-card-actions.tsx']);
@@ -316,9 +394,10 @@ describe('the slice is additive',()=>{
   // Slice S3b: and the chat's change cards, which prepare and confirm (core/change-cards).
   // Slice S4: the agent runner prepares, commits and closes a mandate run's changes (core/agent-run/runner.ts) and digests
   // a run's input with the checkpoint's canonical JSON (core/agent-run/admit.ts).
+  // Phase 1, P1-5: and the Payroll team's card to open a draft run (core/change-cards/start-run.ts).
   // Slice S7: and Today's card of a mandate run (core/agent-run/today.ts), which opens, confirms and declines it.
   expect(path.importers,'core/checkpoint gained a run-time importer').toEqual(['core/agent-run/admit.ts','core/agent-run/runner.ts',
-   'core/agent-run/today.ts','core/change-cards/confirm.ts','core/change-cards/prepare.ts','core/tool-catalogue/fixed-tools.ts','scripts/ai-retention-runner.ts']);
+   'core/agent-run/today.ts','core/change-cards/confirm.ts','core/change-cards/prepare.ts','core/change-cards/start-run.ts','core/tool-catalogue/fixed-tools.ts','scripts/ai-retention-runner.ts']);
   expect(readFileSync(root+'scripts/ai-retention-runner.ts','utf8').match(/core\/checkpoint\/[a-z-]+/g)).toEqual(['core/checkpoint/expiry']);
  });
  it('the catalogue\'s only run-time caller is the agent runner of slice S4',()=>{
