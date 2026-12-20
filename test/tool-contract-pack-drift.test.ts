@@ -34,6 +34,7 @@ import '../packs/register-tools';
 import * as attendanceFacade from '../packs/attendance/service';
 import * as claimsFacade from '../packs/claims/service';
 import * as leaveFacade from '../packs/leave/service';
+import * as payrollFacade from '../packs/payroll/service';
 import {TEAM_AWAY_MAX_DAYS} from '../packs/leave/tools';
 import attendanceInternal from './tool-contract-coverage/attendance-internal.json';
 import attendancePending from './tool-contract-coverage/attendance-pending.json';
@@ -41,6 +42,8 @@ import claimsInternal from './tool-contract-coverage/claims-internal.json';
 import claimsPending from './tool-contract-coverage/claims-pending.json';
 import leaveInternal from './tool-contract-coverage/leave-internal.json';
 import leavePending from './tool-contract-coverage/leave-pending.json';
+import payrollInternal from './tool-contract-coverage/payroll-internal.json';
+import payrollPending from './tool-contract-coverage/payroll-pending.json';
 import {runImportRatchet} from './helpers/import-ratchet';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
@@ -57,6 +60,9 @@ const CONVERTED:Readonly<Record<string,Converted>>={
  attendance:{facade:attendanceFacade,pending:attendancePending,pendingFile:'test/tool-contract-coverage/attendance-pending.json',
   internal:attendanceInternal,internalFile:'test/tool-contract-coverage/attendance-internal.json',
   toolsImports:['zod','./service','./changes','./tool-internal','../../core/tool-contract','../../core/semantic-model/types','../../core/employee-home','../../lib/hr-date']},
+ payroll:{facade:payrollFacade,pending:payrollPending,pendingFile:'test/tool-contract-coverage/payroll-pending.json',
+  internal:payrollInternal,internalFile:'test/tool-contract-coverage/payroll-internal.json',
+  toolsImports:['zod','./service','./changes','./tool-internal','../../core/tool-contract','../../core/semantic-model/types','../../core/employee-home','../../core/read','../../db/client']},
  claims:{facade:claimsFacade,pending:claimsPending,pendingFile:'test/tool-contract-coverage/claims-pending.json',
   internal:claimsInternal,internalFile:'test/tool-contract-coverage/claims-internal.json',
   toolsImports:['zod','./service','./changes','../../core/tool-contract','../../core/semantic-model/types','../../core/employee-home']},
@@ -321,6 +327,23 @@ describe('Attendance (phase 1)',()=>{
  });
  it('never offers clocking: every clock function is marked as not a tool',()=>{
   for(const name of ['checkIn','checkOut','captureEmployeeClock','captureNativeClock','captureNativeClockInTx','registerDevice'])expect(attendanceInternal,name).toContain(name);
+ });
+});
+
+describe('Payroll (phase 1)',()=>{
+ it('declares eight reads and one change, which opens a draft and moves no money',()=>{
+  expect(listTools('payroll').filter(contract=>contract.effect==='read')).toHaveLength(8);
+  expect(Object.fromEntries(listTools('payroll').filter(contract=>contract.facts).map(contract=>[contract.name,[contract.facts?.movesMoney,contract.facts?.regulated,
+   contract.facts?.affects,contract.facts?.changesControls,contract.facts?.decision,contract.change?.revision,contract.change?.humanInputs,contract.change?.steps]])))
+   .toEqual({'payroll.start_run':[false,true,'many',false,false,1,[],'bound']});
+ });
+ it('has no tool that calculates, closes, reopens or deletes a run, and gives a model no amount',()=>{
+  const owners=listTools('payroll').map(contract=>contract.owner.split('#')[1]);
+  for(const name of ['generatePayslips','closeBatch','unlockClosedBatch','resetProcessedBatch','deleteDraftBatch','reprocessSelectedEmployees','saveStatutoryAdjustment']){
+   expect(payrollFacade,name).toHaveProperty(name);expect(owners,name).not.toContain(name);
+  }
+  const amounts=listTools('payroll').flatMap(contract=>contract.output.fields).filter(field=>/amount|total|net|gross/i.test(field.name));
+  expect(amounts.map(field=>[field.name,field.disclosure])).toEqual([['totalAmount','never']]);
  });
 });
 

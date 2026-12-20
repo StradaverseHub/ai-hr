@@ -53,6 +53,10 @@ const ATTENDANCE_OWN=['attendance.cancel_own_request','attendance.own_requests',
 const ATTENDANCE_TEAM=['attendance.decide_request','attendance.team_today'];
 const ATTENDANCE_ADMIN=['attendance.applications','attendance.month_summary'];
 const ALL_ATTENDANCE=sorted(ATTENDANCE_OWN,ATTENDANCE_TEAM,ATTENDANCE_ADMIN);
+// Payroll (phase 1): offered only where the billable module is active.
+const PAYROLL_OWN=['payroll.own_next_payday'];
+const PAYROLL_ADMIN=['payroll.draft_checks','payroll.readiness','payroll.run_gaps','payroll.runs','payroll.skipped_employees','payroll.start_run','payroll.tax_holds','payroll.unpaid_transactions'];
+const ALL_PAYROLL=sorted(PAYROLL_OWN,PAYROLL_ADMIN);
 // Time Off In Lieu needs Leave and Attendance (packs/catalog.ts).
 const TOIL={enabledModules:['attendance','toil']};
 
@@ -82,8 +86,8 @@ describe('the catalogue',()=>{
   expect(JSON.parse(pinned)).toHaveLength(13);
  });
 
- it('matches the pinned Attendance and Claims catalogues, byte for byte',()=>{
-  for(const [pack,count] of [['attendance',7],['claims',6]] as const){
+ it('matches the pinned Attendance, Claims and Payroll catalogues, byte for byte',()=>{
+  for(const [pack,count] of [['attendance',7],['claims',6],['payroll',9]] as const){
    const pinned=readFileSync(new URL('./tool-catalogue/'+pack+'-catalogue.json',import.meta.url),'utf8');
    expect(JSON.stringify(toolCatalogue(pack),null,1)+'\n',pack).toBe(pinned);
    expect(JSON.parse(pinned),pack).toHaveLength(count);
@@ -94,8 +98,8 @@ describe('the catalogue',()=>{
   const first=JSON.stringify(toolCatalogue()),again=JSON.stringify(toolCatalogue());
   expect(again).toBe(first);
   const all=toolCatalogue();
-  expect(toolPacks()).toEqual(['attendance','claims','leave']);
-  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_ATTENDANCE,ALL_CLAIMS,ALL_LEAVE));
+  expect(toolPacks()).toEqual(['attendance','claims','leave','payroll']);
+  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_ATTENDANCE,ALL_CLAIMS,ALL_LEAVE,ALL_PAYROLL));
   expect(all.map(entry=>entry.name)).toEqual(listTools().map(contract=>contract.name));
   for(const entry of all){
    expect(Object.isFrozen(entry)).toBe(true);
@@ -215,6 +219,9 @@ describe('the caller filter, before its query',()=>{
   expect(names(caller(['employee'],{snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_OWN,LEAVE_OWN,LEAVE_CREDIT));
   expect(names(caller(['manager'],{snapshot:{enabledModules:['attendance']}}))).toEqual(sorted(ATTENDANCE_OWN,ATTENDANCE_TEAM,LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS));
   expect(names(caller(['hr_admin'],{snapshot:TOIL}))).toEqual(sorted(ALL_ATTENDANCE,ALL_LEAVE));
+  // Payroll: everyone their own pay date; the runs are administration, never a manager's.
+  for(const role of ['employee','manager'])expect(names(caller([role],{snapshot:{enabledModules:['payroll']}})).filter(name=>name.startsWith('payroll.')),role).toEqual(PAYROLL_OWN);
+  expect(names(caller(['hr_admin'],{snapshot:{enabledModules:['payroll']}})).filter(name=>name.startsWith('payroll.'))).toEqual(ALL_PAYROLL);
   // A login with no person record has no pages of its own: an administrator still has the rest.
   expect(names(caller(['employee'],{personId:undefined,snapshot:TOIL}))).toEqual([]);
   expect(names(caller(['hr_admin'],{personId:undefined,snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_TEAM,ATTENDANCE_ADMIN,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN));

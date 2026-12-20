@@ -2491,3 +2491,15 @@ rules, overtime patterns, allowances and the clocking import stay on the pending
 
 `prepareAttendanceCorrectionRequestTx` gained one option, so that a preview joins the Access lock the checkpoint already
 holds instead of asking for it exclusively. Its existing callers are unchanged.
+
+### P1-3 Payroll
+
+Nine contracts: the caller's own next pay date, and for payroll administrators the month's runs, set-up readiness, who still
+has a gap on a draft, who waits or was left out, tax holds, pay transactions no payslip has picked up, and one change that
+opens a month's first regular run as a draft. No migration.
+
+The payroll engine stays the only thing that calculates money. No contract calculates, approves, closes, reopens or deletes a
+run, and no amount is given to a model. A read for a company the caller does not run payroll for is refused, because row
+security would otherwise answer "nothing there".
+
+`createBatch` gained an optional transaction, so the checkpoint can run it; its existing callers are unchanged.
