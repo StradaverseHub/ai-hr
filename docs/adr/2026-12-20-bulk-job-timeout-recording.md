@@ -33,6 +33,11 @@ same unit that is about to finish, and a shared read that falls back to its own 
 asks while its shared connection is still being given back. Both succeed. For that reason such requests are not refused
 at once.
 
+The records hold counts and retry numbers only, next to the job's kind, state and times: no personal or payroll data. They
+are written by updates the worker already makes on its own owner connection (the retry, and the release after each unit),
+so recording takes no background connection, adds no statement and cannot refuse a job on its own. They live on the
+`bulk_job` row for as long as it does; the product has no process that deletes those rows.
+
 ## Not covered
 
 - A `discard` or `settle` that retries has its own counting and is not recorded here.
@@ -53,5 +58,17 @@ where metrics ?| array['connectionTimeoutLongest', 'secondConnectionRequests']
 group by kind, state order by longest_streak desc nulls last;
 ```
 
-Completed jobs at 10 or below support a limit of 20. Above 10, the limit must be raised and the owner asked again. A kind
-with a per-step limit must always have its job limit above that.
+The exact check for "healthy jobs stayed at 10 or fewer" returns no rows when it holds:
+
+```sql
+select kind, count(*) jobs, max((metrics->>'connectionTimeoutLongest')::int) longest_streak
+from bulk_job
+where state = 'completed' and (metrics->>'connectionTimeoutLongest')::int > 10
+group by kind order by longest_streak desc;
+```
+
+Filter both queries on `created_at` to the month-end being judged, and to jobs created after the worker upgrade. First
+confirm that payroll and import jobs ran in that period: no rows because nothing ran is not evidence.
+
+No rows supports a limit of 20. Any row means the limit must be raised and the owner asked again. A kind with a per-step
+limit must always have its job limit above that.
