@@ -47,9 +47,10 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-/** Recorded budget: the largest (transactions, statements) over every persona and scope below. It only goes down;
+/** Recorded budget: the largest (transactions, statements) over every persona and scope below
+ * (measured on CI, run 50626697447, the same for all four). It only goes down;
  * raising it needs an ADR note. */
-const BUDGET={transactions:6,statements:14};
+const BUDGET={transactions:4,statements:11};
 const OT='/payroll/configuration/ot';
 let b:Base,fixture:ScaleFixture;
 beforeAll(async()=>{

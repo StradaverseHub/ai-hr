@@ -93,7 +93,6 @@ describe('r431: the Settings page cards', () => {
       'Attendance Allowance',
       'Locations',
       'Company Policy Settings',
-      'Work Schedule & Overtime Rates',
       'Registered Clocking Devices',
       'Approval Workflow',
       'Overtime Patterns',

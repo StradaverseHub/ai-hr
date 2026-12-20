@@ -71,7 +71,9 @@ it('stores the same rows, pays the same amounts, and leaves every stored result 
  const {batchId}=await createBatch(ctx,{companyId:b.companyId,payPeriod:'2026-07'});
  await prefillOvertimeFromAttendance(ctx,{batchId});
  await prefillShiftDifferentialFromRoster(ctx,{batchId});
- await generatePayslips(ctx,{batchId});
+ // With typed pay items on, a payslip's overtime is read from pay items; off, from the overtime input filled above.
+ await setModule(b.tenantId,'typed_pay_components',null);
+ await generatePayslips(await entitledCtx(b),{batchId});
  const stored=async()=>({
   attendance:await owner.db.select().from(schema.attendance).where(eq(schema.attendance.employmentId,e.employmentId)).orderBy(asc(schema.attendance.attendanceDate)),
   input:await owner.db.select().from(schema.payrollInput).where(eq(schema.payrollInput.batchId,batchId)),
