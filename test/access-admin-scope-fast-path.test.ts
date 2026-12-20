@@ -1271,7 +1271,8 @@ describe('administration-scope fast path (9660)',()=>{
    await owner.client`delete from company where tenant_id=${tenant}::uuid and parent_company_id is not null and id<>${kept.id}::uuid`;
    let last='';
    await holder.begin('isolation level repeatable read',async tx=>{
-    await tx`select count(*) from company`;
+    // The snapshot only, as an ANALYZE of another table holds: a lock on company would stop VACUUM returning any page.
+    await tx`select count(*) from tenant`;
     await owner.client`delete from company where id=${kept.id}::uuid`;
     last=(await owner.client<{xid:string}[]>`delete from company where id=${top.id}::uuid returning pg_current_xact_id()::text as xid`)[0].xid;
     await vacuum();
