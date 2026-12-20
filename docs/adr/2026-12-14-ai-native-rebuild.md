@@ -92,7 +92,7 @@ record of an HR fact.
 | 7 | Names: Ask, Work, Teams, Skills, Automations, Settings, all inside AI Centre. Each team is named by its job. Loops stay as the process view inside a team. Workers and Control Tower go. | Approved |
 | 8 | Leave converts first, then payroll. | Approved |
 | 9 | The pilot and its baseline month. One company, payroll only at first. Baseline month: January 2027. The company's name is kept out of this public record. | **Decided by the owner, 20 December 2026** (see "The pilot") |
-| 10 | Legal advice on data protection and the provider data agreement. The current provider stays for the pilot; a provider change is a separate change. The provider account is ours (see "The provider account"). | **Open: brief drafted, the owner sends it** |
+| 10 | Legal advice on data protection and the provider data agreement. The current provider stays for the pilot; a provider change is a separate change. The provider account is ours (see "The provider account"). | Settled on the owner's word, 20 December 2026: the lawyer has signed off. The advice itself is not recorded here; any condition in it applies before a pilot |
 | 11 | Customers create their own teams, opening in phase 4. A team can never reach more than the person who made it. | Approved |
 | 12 | Speed targets are release gates: first words in 1 second, a simple answer in 3, a prepared change in 8, long work in the background. | Approved |
 | 13 | Few agents per team: one, unless the team needs an independent checker where money moves or a safety split between reading outside text and changing records. Six agents in four teams to start. | Approved |
@@ -2424,3 +2424,23 @@ What was built for S7, and where it differs from the S7 addendum above (sections
     wake. Now the finish answers busy and its retry reads the card as the decision left it.
   - *No open card after a stop.* `app.ai_agent_run_cancel` declines every prepared card of the run in both of its
     branches, so a run completed by its committed card leaves no other card open (9520's rule).
+
+## Phase 0 follow-ups (20 December 2026)
+
+The owner approved four follow-ups on 20 December 2026. Three are built with this note; one needed no code.
+
+- **The approver is named after a single approval.** The Approvals page's own Approve and Reject (`approveLeaveAction`)
+  did not pass the deciding employment, so `decided_by_employment_id` stayed empty and the history showed no name. It now
+  passes `myEmployment`, as the per-date, bulk, mobile and chat paths do. Decisions already recorded stay as they are.
+- **An edit holds to the submission's leave-year rule.** `editLeaveRequest` refuses an employee a start date in a leave
+  year after today's (`LeaveYearNotOpenError`), and an HR administrator keeps the bypass. The own-leave edit card answers
+  "use the Leave page" for such a date instead of failing at confirm. An employee's pending request already in the next
+  leave year (an administrator booked it) can therefore not be edited by the employee until that year; they can withdraw it.
+- **A withdrawal by a helper names the helper.** The copy (CC) email queued by 8970's trigger said "System", because the
+  agent principal has no person. Migration 10260 names "Leave helper" from the event's mandate stamp, which only the
+  database writes (9520). The approver's and HR's in-app notice says "An employee's Leave helper withdrew ...".
+- **Hidden leave balances: nothing to build.** Board item bcf3c0ce removed the per-type setting that hid balance lines
+  from employees, and `resolveEssView` now shows every line. No company can hide a balance, so none reaches the AI that
+  the employee cannot see. `leave.balance` already reads through that view; `leave.preview_application` does not. If the
+  setting ever returns, the preview must withhold `balanceAvailable`, `balanceAfter`, `availableBalance`,
+  `availableAfter` and `unpaidDays` with it.

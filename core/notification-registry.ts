@@ -12,6 +12,12 @@ export type EventRef={id?:string;aggregateId:string;subjectEmploymentId:string|n
 export type NotificationPayload=Record<string,unknown>|null;
 export type NoticeAudienceReader=(noticeId:string)=>Promise<string[]>;
 export type NotificationRecipientReader<Reader>=(reader:Reader,event:EventRef,payload:NotificationPayload,noticeReader?:NoticeAudienceReader)=>Promise<string[]>;
+/** The event was written by the Leave helper under its mandate. Only app.ai_agent_event_attribution (9520) writes this
+ * stamp; it refuses one from anyone else. */
+function withdrawnByHelper(payload:NotificationPayload):boolean{
+ const stamp=payload?.agentAttribution as {kind?:unknown;agentKey?:unknown}|null|undefined;
+ return typeof stamp==='object'&&stamp!==null&&stamp.kind==='mandate'&&stamp.agentKey==='leave';
+}
 export const EMPLOYEE_LOOP_DIGEST_EVENT='teras-loop.employee-digest-queued';
 export type NotificationPayloadGuard={field:'overtime'|'supersededByAdminCancellation'|'notify';equals:true;not?:true};
 type NotificationAudience<Reader>=
@@ -370,7 +376,8 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
     render: (p) => ({
       severity: 'info',
       title: 'Leave application withdrawn',
-      body: `An employee withdrew their ${p?.leaveTypeName ?? 'leave'} application (${p?.startDate ?? ''} → ${p?.endDate ?? ''}).`,
+      // An AI helper acting for the employee is named (the stamp is the database's own, 9520).
+      body: `${withdrawnByHelper(p) ? "An employee's Leave helper" : 'An employee'} withdrew their ${p?.leaveTypeName ?? 'leave'} application (${p?.startDate ?? ''} → ${p?.endDate ?? ''}).`,
       linkPath: '/approvals',
     }),
     recipientPort:'leaveSubmitted',recipients:readers.leaveSubmitted,
