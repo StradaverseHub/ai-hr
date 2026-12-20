@@ -33,10 +33,11 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {explainStatements,observeStatements} from './helpers/statement-observer';
 
 type Key='previewHolidayPackAction'|'startHolidayPackLoadAction';
-/** Measured on CI (19 Dec 2026, 71-company fixture): preview 2 transactions / 6 statements and start 2 / 7 for every persona. Budgets only go down. */
+/** Measured on CI (71-company fixture, every persona): preview 1 transaction / 5 statements and start 1 / 6 since the company
+ * read shares the caller's transaction (20 Dec 2026; 2 / 6 and 2 / 7 before). Budgets only go down. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- previewHolidayPackAction:{transactions:2,statements:6},
- startHolidayPackLoadAction:{transactions:2,statements:7},
+ previewHolidayPackAction:{transactions:1,statements:5},
+ startHolidayPackLoadAction:{transactions:1,statements:6},
 };
 type Persona='group'|'multi'|'single';
 const PUBLISHED=MY_HOLIDAYS_2027.length+MY_STATE_HOLIDAYS_2027.length;
