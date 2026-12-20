@@ -5,7 +5,8 @@
  *  2. Members are added, listed by name and removed; adding twice changes nothing; a member gains no grant.
  *  3. A one-company administrator and an employee are refused, by the action, the service and row security itself.
  *  4. "Do and tell me", an unknown team or duty, another tenant's login and a login that is off are refused.
- *  5. The picker finds people with a current login by name or Employee ID. Read budget: a ceiling for each action. */
+ *  5. Another tenant reads and writes nothing here; both tables force row security and give the public role nothing.
+ *  6. The picker finds people with a current login by name or Employee ID. Read budget: a ceiling for each action. */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
@@ -93,6 +94,27 @@ describe('the members',()=>{
   expect(await addTeamMemberAction({team:'payroll',appUserId:worker,duty:'approves'})).toEqual({kind:'refused',reason:'invalid'});
   await as(one);expect(await addTeamMemberAction({team:'payroll',appUserId:hr,duty:'approves'})).toEqual({kind:'refused',reason:'access'});
   await expect(addTeamMember(await as(worker),{team:'payroll',appUserId:hr,duty:'approves'})).rejects.toMatchObject({code:'not_administrator'});
+ });
+ it('keeps another tenant out: its administrator reads nothing here, changes nothing here, and its login cannot be a member',async()=>{
+  const [tenant]=await owner.db.insert(schema.tenant).values({workosOrgId:'org_'+randomUUID(),name:'Fictional Other Group'}).returning({id:schema.tenant.id});
+  const outsider=await createAppUser(tenant.id,null,'hr_admin');
+  const other={tenantId:tenant.id,userId:outsider,roles:['hr_admin' as const],grants:[{role:'hr_admin' as const,companyId:null}]};
+  await as(hr);
+  expect(await setTeamDialAction({team:'payroll',dial:'off'})).toEqual({kind:'saved'});
+  expect(await addTeamMemberAction({team:'payroll',appUserId:worker,duty:'approves'})).toEqual({kind:'saved'});
+  expect(await addTeamMemberAction({team:'payroll',appUserId:outsider,duty:'approves'})).toEqual({kind:'refused',reason:'invalid'});
+  expect(await readTeam(other,'payroll')).toEqual({dial:'ask_first',members:[]});
+  const seen=await withTenant(other,tx=>tx.execute<{n:number}>(sql`select (select count(*) from public.ai_team_setting)::int+(select count(*) from public.ai_team_member)::int as n`));
+  expect(seen[0]?.n).toBe(0);
+  // A row for this tenant, written from the other one, past the service.
+  await expect(withTenant(other,tx=>tx.execute(sql`insert into public.ai_team_member(tenant_id,team_key,app_user_id,duty,added_by_user_id)
+   values(${b.tenantId}::uuid,'payroll',${hr}::uuid,'approves',${outsider}::uuid)`))).rejects.toThrow();
+  expect((await readTeam(await as(hr),'payroll'))).toMatchObject({dial:'off',members:[{appUserId:worker}]});
+ });
+ it('gives the public role nothing on either table, with row security forced',async()=>{
+  const rows=await owner.client<{rel:string;forced:boolean;open:boolean}[]>`select c.relname::text as rel,c.relrowsecurity and c.relforcerowsecurity as forced,
+    exists(select 1 from aclexplode(c.relacl) a where a.grantee=0) as open from pg_class c where c.oid in ('public.ai_team_setting'::regclass,'public.ai_team_member'::regclass) order by 1`;
+  expect([...rows]).toEqual([{rel:'ai_team_member',forced:true,open:false},{rel:'ai_team_setting',forced:true,open:false}]);
  });
  it('finds people with a current login by name, whatever its case, and nobody for a company administrator',async()=>{
   await as(hr);

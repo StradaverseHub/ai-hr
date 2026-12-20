@@ -920,7 +920,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10230_holiday_set':'2b13c1b77ce2bbccb399daa78a894b7155290bc987eef038f357954deb76c36d',
  '10240_information_documents_history_set':'c546f0f713eae953c604ff1407e185d3eadf3abe3a37f5108b9e3d9837de80a4',
  '10260_leave_cc_names_helper':'a92ca6464df11e17426e4ea3b4e565a86308fe81c76e11bee80733464d1108ce',
- '10270_ai_team_settings':'49113f7eaa0211138038186c930faf98c31079e06cc1eeda92f519614c71cd46',
+ '10270_ai_team_settings':'ad4f8e79912b6bac351966dffeb99e2f4bfef53fcc800b656f46180a4af77851',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

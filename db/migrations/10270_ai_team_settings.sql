@@ -16,7 +16,7 @@
 --
 -- An agent's step acts as its grantor, so row security alone would let one through: the 9520 person-only guard refuses it.
 --
--- Additive: two new tables with row security, policies, grants and that guard's trigger. No existing object or row changes. Applies as the
+-- Additive: two new tables with forced row security, policies, grants and that guard's trigger. No existing object or row changes. Applies as the
 -- restricted owner. Carries no deployment authority.
 CREATE TABLE public.ai_team_setting (
   tenant_id uuid NOT NULL REFERENCES public.tenant(id) ON DELETE CASCADE,
@@ -40,6 +40,8 @@ CREATE TABLE public.ai_team_member (
   CONSTRAINT ai_team_member_added_by_fk FOREIGN KEY (added_by_user_id, tenant_id) REFERENCES public.app_user (id, tenant_id)
 );
 --> statement-breakpoint
+REVOKE ALL ON public.ai_team_setting, public.ai_team_member FROM PUBLIC, ai_hr_app;
+--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON public.ai_team_setting TO ai_hr_app;
 --> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON public.ai_team_member TO ai_hr_app;
@@ -47,6 +49,10 @@ GRANT SELECT, INSERT, DELETE ON public.ai_team_member TO ai_hr_app;
 ALTER TABLE public.ai_team_setting ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE public.ai_team_member ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.ai_team_setting FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.ai_team_member FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY ai_team_setting_read ON public.ai_team_setting FOR SELECT
  USING (tenant_id = (SELECT app.current_tenant_id()));
