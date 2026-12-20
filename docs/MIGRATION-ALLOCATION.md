@@ -1,8 +1,8 @@
 # AI-native phase 0 follow-ups: the leave copy email names the AI helper, 20 December 2026
 
-Reserve `10250_leave_cc_names_helper`, journal index `13650`, timestamp `1795495010250`, SQL SHA-256
+Reserve `10260_leave_cc_names_helper`, journal index `13660`, timestamp `1795495010260`, SQL SHA-256
 `a92ca6464df11e17426e4ea3b4e565a86308fe81c76e11bee80733464d1108ce`. Five-digit numbering. Built on main `997a6c8b4d`, whose journal
-ends at `10240_information_documents_history_set` (index `13640`). A scan of main and 346 recent remote branches found no other claim.
+ends at `10240_information_documents_history_set` (index `13640`). A scan of main and 368 recent remote branches found no other claim.
 
 Replaces the body of `app.leave_approval_cc_enqueue()` only: an event the Leave helper wrote under its mandate names
 "Leave helper" where it said "System". Guarded by the exact 8970 body. No table, data, policy, trigger or grant changes.

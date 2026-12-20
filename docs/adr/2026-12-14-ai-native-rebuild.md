@@ -2437,7 +2437,7 @@ The owner approved four follow-ups on 20 December 2026. Three are built with thi
   "use the Leave page" for such a date instead of failing at confirm. An employee's pending request already in the next
   leave year (an administrator booked it) can therefore not be edited by the employee until that year; they can withdraw it.
 - **A withdrawal by a helper names the helper.** The copy (CC) email queued by 8970's trigger said "System", because the
-  agent principal has no person. Migration 10250 names "Leave helper" from the event's mandate stamp, which only the
+  agent principal has no person. Migration 10260 names "Leave helper" from the event's mandate stamp, which only the
   database writes (9520). The approver's and HR's in-app notice says "An employee's Leave helper withdrew ...".
 - **Hidden leave balances: nothing to build.** Board item bcf3c0ce removed the per-type setting that hid balance lines
   from employees, and `resolveEssView` now shows every line. No company can hide a balance, so none reaches the AI that
