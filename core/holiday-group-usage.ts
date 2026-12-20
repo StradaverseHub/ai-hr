@@ -20,6 +20,12 @@
  *               before discarding most of them; with it, the company index fetches only the administered companies'
  *               rows. A group-wide administrator's set is every company, so their count is unchanged; employments the reader
  *               sees only through a reporting line in another company are not counted on this administrator screen.
+ *               Voided employments (ADR-0157: a reverted import or a rolled-back rehire) are skipped here as well, although
+ *               the row rule already drops them: a plain IS NULL test is leakproof, so the planner applies it before the
+ *               row rule and the rule runs only on live rows. Staging, 20 Dec 2026, warm: 1,000 of the administrator's
+ *               company's 1,061 employments were voided, and the row rule on them was about 11 ms of 54 ms. The rest is
+ *               the two per-statement access sets (employment_read_companies about 21 ms, the row rule's visible set
+ *               about 19 ms), which every employment read pays and which belong to the access-primitive work.
  */
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
@@ -47,6 +53,7 @@ export async function holidayGroupUsage(
         ) c on true
         where e.tenant_id = ${ctx.tenantId}::uuid
           and e.company_id = any((select app.employment_read_companies())::uuid[])
+          and e.voided_at is null
           and (e.terminated_on is null or e.terminated_on >= ${onDate}::date)
       ),
       employees as (

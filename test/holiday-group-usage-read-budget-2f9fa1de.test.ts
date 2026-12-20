@@ -10,7 +10,7 @@
  *      holidays  = ticked days + the group's own extra days, a multi-state holiday counted once;
  *      employees = the current calendar period's group, else the undated legacy employment.holiday_group_id; a
  *                  period of another kind overrides the legacy group; a superseded or future period does not count;
- *                  an employment that ended before the date does not count.
+ *                  an employment that ended before the date does not count, nor does a voided one.
  * Database time is printed as `HOLIDAY_GROUP_USAGE_BUDGET {json}` lines.
  *
  * BUDGET is the CI-measured value (20 Dec 2026, 71-company fixture: 1 transaction, 2 statements for every persona,
@@ -101,6 +101,16 @@ beforeAll(async()=>{
  await owner.client`update employment set work_state=null, holiday_group_id=${groupIds[5]}::uuid where id=${ended}::uuid`;
  const [{t}]=await owner.client<{t:string|null}[]>`select terminated_on::text as t from employment where id=${ended}::uuid`;
  expect(t!<ON).toBe(true);
+ // Voided employments (ADR-0157: a reverted import) that still hold a legacy group and have not ended: row security
+ // drops them, and the count skips them before row security runs (staging, 20 Dec 2026: 1,000 of one company's 1,061
+ // rows were voided). The one-company administrator's company leads, so its rule sees voided rows too.
+ const activeSet=new Set(active);
+ const spare=(await owner.client<{id:string}[]>`select id from employment where id = any(${fixture.activeEmploymentIds.filter(id=>!activeSet.has(id))}::uuid[])
+   order by (company_id=${fixture.singleCompanyId}::uuid) desc, id limit 40`).map(r=>r.id);
+ expect(spare.length,'spare active employments to void').toBeGreaterThan(10);
+ await owner.client`update employment set work_state=null, holiday_group_id=${groupIds[7]}::uuid, voided_at=now(), voided_by=${b.adminUserId}::uuid,
+   void_reason='Fictional import error', voided_import_attempt_id=gen_random_uuid(), voided_employee_code=employee_code, employee_code=null
+   where id = any(${spare}::uuid[])`;
 },600_000);
 afterAll(async()=>{console.log('HOLIDAY_GROUP_USAGE_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
 
