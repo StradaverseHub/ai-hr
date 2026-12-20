@@ -643,6 +643,22 @@ Rollback on staging is `select app.payroll_read_access_set_mode('admin_scope_mem
 a staging lease. `precomputed` on production stays blocked by the precondition above: employee import writes must be
 set-based first.
 
+### Amendment, 20 December 2026: Part 1.3 is narrowed to the retained document reader
+
+The owner approved building this smaller version. Measured read-only on staging, on the largest tenant.
+
+- **A fast path inside `payroll_history_effective` would save almost nothing.** The function costs about 59 µs a call.
+  Asking the read switch costs about 49 µs, and a per-call fast path would ask it on every row. The same holds for any
+  per-row function: read the switch once per statement.
+- **`payroll_history_self_issued` is left alone.** It runs only for payslips the first function hides.
+- **The change (10240).** `app.information_payslip_documents` uses the expression the payslip policy already uses
+  (`payroll_history_effective_arm` with P4's state read once per statement). For a group administrator's 2,011 documents
+  the statement took 273 ms against 736 ms. For a company administrator's 22 it took 36 ms against 43 ms. The documents
+  were identical.
+- **No new step.** `p4_history_filter` switches it, with that step's fallbacks: a tenant the step does not serve, a
+  transaction with maintenance notes pending, and a payslip touched by a staged import all ask the original function.
+- **The other callers of `payroll_history_effective` are unchanged.** Each needs its own measurement first.
+
 ### Recorded case for Part 1.4, 15 December 2026: Person writes and `can_see_employment`
 
 The `label_selection_guard` trigger (3400) on `person`, `person_emergency_contact`, `employee_dependent` and

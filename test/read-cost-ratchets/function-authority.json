@@ -213,7 +213,6 @@
  "app.information_payslip_document(uuid) | payroll_history_effective",
  "app.information_payslip_document(uuid) | payroll_history_self_issued",
  "app.information_payslip_documents(uuid[],integer,integer,text,uuid,boolean) | can_admin_payroll_for",
- "app.information_payslip_documents(uuid[],integer,integer,text,uuid,boolean) | payroll_history_effective",
  "app.information_payslip_documents(uuid[],integer,integer,text,uuid,boolean) | payroll_history_self_issued",
  "app.information_report_records(text,uuid,text) | can_admin_payroll_for",
  "app.job_architecture_can(uuid,text) | access_workforce_company",
