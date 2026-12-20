@@ -266,7 +266,8 @@ payroll truth stays in its source tables.
   (`applyEmployeeImportRowTx`), which records exactly its own outcome, error-log row and refusal. The staged-attempt
   markers, writer locks, release, settle and discard are unchanged; chunk transactions also set the point-read marker
   (0691). Other rows (family, registers, superiors, every optional block, non-administrator initiators) take the
-  per-row path as before. `COPY` is not used: the steps are staged through the sealed kernel definer
+  per-row path as before (since 20 December 2026 family rows and the optional blocks are written in groups too:
+  [access-primitive sweep](2026-12-14-access-primitive-sweep.md)). `COPY` is not used: the steps are staged through the sealed kernel definer
   (`app.bulk_job_steps_put`, 400 per statement), which measured 44 ms for the whole 60-row file, so loading is not
   where the time goes; a `COPY` route would need a new definer reading a session table for no measurable gain.
   - **Group size.** A chunk holds the tenant's exclusive Access lock, so groups aim for a short chunk:
