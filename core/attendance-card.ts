@@ -27,6 +27,7 @@
  */
 import { and, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { queueRowUpdate } from '../db/row-write-batch';
 import { actorOf, appendEvent } from '../db/events';
 import { employeeStatutoryMy, employment, person } from '../db/schema';
 
@@ -172,7 +173,7 @@ export async function setEmploymentCardId(
     if (p.expected && (before.cardId !== p.expected.cardId || before.companyId !== p.expected.companyId || before.employeeCode !== p.expected.employeeCode)) throw new CardIdStateError('stale');
     if (next !== null && next !== '') await assertCardIdFree(tx, p.employmentId, next);
 
-    await tx
+    if (!queueRowUpdate(tx, employment, p.employmentId, { cardId: next === '' ? null : next })) await tx
       .update(employment)
       .set({ cardId: next === '' ? null : next })
       .where(eq(employment.id, p.employmentId));

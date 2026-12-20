@@ -601,6 +601,46 @@ Per descendant pair, served and warm, compared with the previous walk: 13.0 µs 
       - After VACUUM: 3/2.
     - The degradation is therefore confined to the writing transaction's lifetime. For that whole time, every
       served check in the tenant pays it.
+- **Amendment, 20 December 2026: the employee import saves its rows in groups (owner approval, 20 December 2026).**
+  - **Corrections to the list above.** "Up to about 256" for the worker counts epoch versions (64 rows at 4 each), not
+    hires. The Personnel import page and its paste route use the background job; the only product caller of
+    `commitEmployeeImport` is the chat import. The rates of 4 per hire are for the plain columns: a row with every
+    optional column left 12, and a published Group structure adds 1.
+  - **Change.**
+    - `core/employee-import-set.ts` takes every new person with an Employee ID in a company whose pack has the group
+      writers, with optional columns and family rows. The rows may be of several companies, each checked once.
+    - Optional columns run their own owner per person, with its locks, checks, history and event.
+      `db/row-write-batch.ts` holds back only the final single-row UPDATE and saves the group's with one statement
+      per column block.
+    - `commitEmployeeImport` saves up to 1,000 consecutive rows per group (`EMPLOYEE_IMPORT_FILE_GROUP_MAX`; `1`
+      restores row by row). A refused group is undone and halved down to 4 rows, which take the per-row path, so
+      refusals keep their own words. The background job keeps its groups of at most 64 and gains the wider shape.
+    - Migration 10250 records the Group structure tags of a multi-row assignment INSERT in one statement. Single-row
+      writes, updates and Contract posting keep the row route. With a published structure, a group's tag events come
+      together, in row order, before its hire events (accepted by the owner).
+    - The group path now skips Event-cycle leave types at hire, as `hireEmployee` does. Before, it could grant one.
+  - **Proof.** `test/employee-import-set-writes.test.ts` counts the epoch's moves in one import transaction. They are the
+    same for 12 people and for 48, and the test asserts that the one-by-one form moves it at least 4 times per person:
+
+    | File (12 people) | Row by row | In groups (12 or 48 people) |
+    |---|---|---|
+    | Plain columns, one company or several | 48 | 4 |
+    | Every optional column | 144 | 12 |
+    | Published Group structure | 60 | 5 |
+
+    It also compares saved rows, events and refusals between the two forms. The sizing test, on a GitHub runner with
+    1,000 hires: 4 versions (4,000 before); served reads stay at 2/1 buffers while the import is open (up to 28/27
+    before).
+  - **What still writes row by row.**
+    - A row with no Employee ID, and a company whose pack has no group writers (every country but Malaysia): as
+      before, from 4 versions per person.
+    - A row with its own cost allocations: its owner appends its event in the database, so in a group that event
+      would come before the row's hire event.
+    - A group that is refused. In the synchronous import, only the last few rows around each refusal, and such a file
+      is rolled back whole. In the background job, the whole group of up to 64, in that chunk's transaction.
+    - `processCompanyOrganisationRun`: unchanged and without a product caller, which a test now enforces.
+  - The other writers listed above (section import, Schedule Group and movement jobs, label saves) are unchanged.
+  - Whether this lifts the precondition for production `precomputed` is the integrator's and the owner's decision.
 - **Security review of the new trigger functions.**
   - All three are SECURITY DEFINER, owned like the tables, with `search_path=pg_catalog,public,pg_temp`. They are
     revoked from PUBLIC and the application, and pinned by the epoch test.

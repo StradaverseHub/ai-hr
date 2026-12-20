@@ -14,6 +14,7 @@
  */
 import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { queueRowUpdate } from '../db/row-write-batch';
 import { actorOf, appendEvent } from '../db/events';
 import { companyPayrollConfig, employment, payComponent, payrollPolicy, type PayRule, type PayrollPolicyConfig } from '../db/schema';
 import { assertPayComponentReady } from '../lib/pay-component-contract';
@@ -385,7 +386,7 @@ export async function assignPolicy(
       if (pol.companyId !== emp.companyId) throw new PolicyCompanyMismatchError();
       await assertPolicyPayItemReadyTx(tx, pol.config);
     }
-    await tx
+    if (!queueRowUpdate(tx, employment, p.employmentId, { payrollPolicyId: p.policyId })) await tx
       .update(employment)
       .set({ payrollPolicyId: p.policyId })
       .where(eq(employment.id, p.employmentId));

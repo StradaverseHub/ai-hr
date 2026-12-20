@@ -36,6 +36,7 @@ import { isCalendarDate } from '../lib/calendar-date';
 import { randomUUID,createHash } from 'node:crypto';
 import { and, desc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { queueRowUpdate } from '../db/row-write-batch';
 import { lockLeaveDependenciesTx, lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import { appendEvent, actorOf, subjectEmploymentForPerson, type MovementTag } from '../db/events';
 // r285 (a3a3acd6) — `closedPeriodsTx` + `overlapsClosedPeriod` are the repo's SINGLE definition of payroll
@@ -2082,7 +2083,7 @@ async function writePersonProfile(
         }
       }
     }
-    await tx.update(person).set({ ...after, ...profileSet }).where(eq(person.id, p.personId));
+    if (!queueRowUpdate(tx, person, p.personId, { ...after, ...profileSet })) await tx.update(person).set({ ...after, ...profileSet }).where(eq(person.id, p.personId));
     // Board f9b437f4 revision 3 — SOCSO and EIS on Auto decide Malaysian or Non-Malaysian from the Nationality, so a
     // changed Nationality marks every processed run of the person that is not closed Reprocess Required (category
     // statutory), as a changed Permanent Resident tick does on the statutory row. Every Nationality writer comes through
@@ -3880,7 +3881,7 @@ async function setEmploymentInfoBody(
       }
     }
 
-    await tx.update(employment).set(set).where(eq(employment.id, p.employmentId));
+    if (!queueRowUpdate(tx, employment, p.employmentId, set)) await tx.update(employment).set(set).where(eq(employment.id, p.employmentId));
     // 3244584c — hired_on is the first day the payroll engine pays (join_date is display-only there). A
     // move that crossed a payslip was refused above, so this normally marks nothing; it is the backstop
     // that keeps a processed run from silently paying from the old date.
@@ -4084,7 +4085,7 @@ async function setEmploymentPaymentMethodBody(
     await tx.execute(sql`update employment_payment_method_history set superseded_at=now() where tenant_id=${ctx.tenantId}::uuid and employment_id=${p.employmentId}::uuid and effective_on=${effectiveDate}::date and superseded_at is null`);
     const [revision]=await tx.execute<{id:string}>(sql`insert into employment_payment_method_history(tenant_id,employment_id,effective_on,payment_method,recorded_by,source) values(${ctx.tenantId}::uuid,${p.employmentId}::uuid,${effectiveDate}::date,${next},${ctx.userId??null}::uuid,${p.movement?'movement':'maintenance'}) returning id`);
     const projected=await employmentPaymentMethodOnTx(tx,p.employmentId,today);
-    await tx.update(employment).set({ paymentMethod: projected }).where(eq(employment.id,p.employmentId));
+    if(!queueRowUpdate(tx,employment,p.employmentId,{paymentMethod:projected}))await tx.update(employment).set({ paymentMethod: projected }).where(eq(employment.id,p.employmentId));
     const eventId=await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'employment',
