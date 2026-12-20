@@ -1,3 +1,18 @@
+# Employee import: Group structure tags of a group of hires in one statement (access sweep Part 1.2 follow-up), 20 December 2026
+
+Reserve `10240_import_tag_set`, journal index `13640`, timestamp `1795495010240`, SQL SHA-256
+`5001a835ab543171131a27d28c6be1b31386df98e12b09dbdf7e6f21c7ce4080`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on main `8b0d69853c`; applies after 10230 (`10230_holiday_set`, never amended). Every lower
+five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher
+one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes
+and every competing reservation. Applies as the restricted owner (the owner of `assignment` and of the functions).
+
+Trigger functions and triggers only: `app.company_org_assignment_record()` (6431) restated with one early return, two new
+private functions (`app.company_org_assignment_framed`, `app.company_org_assignment_record_rows`), and the assignment
+trigger split into its INSERT and UPDATE parts beside a new statement trigger. The migration stops if the installed
+6431 bodies or the trigger differ. No table, column, index, policy, application grant or existing row changes. This entry
+carries no deployment authority.
+
 # System Configuration > Holiday: one holiday for several states (board 2f9fa1de, stage 1), 20 December 2026
 
 Reserve `10230_holiday_set`, journal index `13630`, timestamp `1795495010230`, SQL SHA-256

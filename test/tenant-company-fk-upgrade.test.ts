@@ -508,6 +508,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13620,version:'7',when:1795495010220,tag:'10220_holiday_pack_load',breakpoints:true},
  // 20 Dec 2026 (board 2f9fa1de stage 1, 10230) — holiday.holiday_set_id (nullable) and its (tenant, set) index; state rows of one holiday share a set id. No company or tenant key.
  {idx:13630,version:'7',when:1795495010230,tag:'10230_holiday_set',breakpoints:true},
+ // 20 Dec 2026 (access sweep Part 1.2 follow-up, 10240) — a multi-row assignment INSERT records its Group structure tags in one statement: trigger functions and triggers only. No table, column or company/tenant key.
+ {idx:13640,version:'7',when:1795495010240,tag:'10240_import_tag_set',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

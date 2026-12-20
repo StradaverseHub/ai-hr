@@ -786,6 +786,10 @@ export const APPROVED_UPGRADE_TAIL=[
  // nullable holiday.holiday_set_id and its (tenant, set) index; state rows sharing tenant, country, date, name, type and
  // scope are backfilled into one set (re-queue trigger held for the backfill). Additive; no grant, policy or function.
  {idx:13630,when:1795495010230,tag:'10230_holiday_set'},
+ // 20 Dec 2026 (access sweep Part 1.2 follow-up, 10240) — a multi-row INSERT into assignment records its Group structure
+ // tags with one INSERT in a statement trigger; single-row writes, updates and Contract posting keep the row route. Two new
+ // private functions, one restated trigger function, three triggers on assignment. No table, column, grant or row change.
+ {idx:13640,when:1795495010240,tag:'10240_import_tag_set'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -912,6 +916,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10210_payroll_txn_submission_answers':'cd241118cd7ad91289cf6d909cbbe6c6ebdfc791a6c7f7a3dd855cb6d21b1db0',
  '10220_holiday_pack_load':'4d2651517c388810ef7cc6bf3637004fabbb2f9033447948166ff8d945014f26',
  '10230_holiday_set':'2b13c1b77ce2bbccb399daa78a894b7155290bc987eef038f357954deb76c36d',
+ '10240_import_tag_set':'5001a835ab543171131a27d28c6be1b31386df98e12b09dbdf7e6f21c7ce4080',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

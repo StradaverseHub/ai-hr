@@ -67,6 +67,7 @@ import {
 } from '../db/schema';
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import {updatePerson} from './org';
+import {applyEmployeeHireGroupTx,isEmployeeImportSetShape,type EmployeeHireStep} from './employee-import-set';
 import {hireEmployee,setEmploymentInfo,setReportingLine} from './workforce-commands';
 // r369 — `unpayableSalaryLeg` is the SAME predicate `setCompensation` refuses on, imported rather than
 // re-stated, so the dry run and the write can never disagree about which rows need a reason.
@@ -132,6 +133,14 @@ export function isTransientImportError(error: unknown) {
   const code = pgSqlState(error);
   return code === '40P01' || code === '40001' || code === '55P03' || code === '53300' || code === '57P03' || code === '57014' || Boolean(code?.startsWith('08'));
 }
+/** The most rows of one file saved together by the synchronous import (chat import). EMPLOYEE_IMPORT_FILE_GROUP_MAX=1
+ * turns groups off: every row is then written by itself, as before. */
+export function employeeImportFileGroupMax():number{
+  const configured=Number(process.env.EMPLOYEE_IMPORT_FILE_GROUP_MAX);
+  return Number.isSafeInteger(configured)&&configured>0?Math.min(configured,1000):1000;
+}
+/** A refused group stops halving at this many rows: they are then written one by one. */
+const EMPLOYEE_IMPORT_FILE_ROW_FALLBACK=4;
 /** Every validated row ran; at least one was refused while saving, so the whole file is rolled back. */
 class ImportSaveRefused extends Error { constructor() { super('One or more rows could not be saved.'); } }
 /**
@@ -1460,7 +1469,8 @@ export async function applyEmployeeImportRowTx(tx:Tx,ctx:SessionContext,input:{r
 }
 
 /** Commit the valid rows. Re-validates server-side (never trusts a client-supplied preview),
- *  imports row-by-row reusing the hire / statutory / compensation services, and records a
+ *  imports the rows in groups through the set path or row by row through the hire / statutory / compensation
+ *  services (the same rules either way), and records a
  *  batch event so the import itself shows up in the audit trail. */
 export function measuredImportReplay(companyId:string,evaluationReceipt:EmployeeImportEvaluationReceipt):ImportResult&{evaluationReceipt:EmployeeImportEvaluationReceipt}{
  const c=evaluationReceipt.canonicalCounts;if(!c)throw Error('The import receipt could not be confirmed.');
@@ -1560,27 +1570,57 @@ export async function commitEmployeeImport(
     allocationPreview=await previewCostAllocationImportTx(tx,ctx,p.allocationRecords,allocationEmployees);
     if(allocationPreview.token!==p.allocationToken||allocationPreview.groups.some(g=>g.errors.length))throw new Error('Cost Center Allocations changed. Preview the complete workbook again.');
   }
-  for (const [index, row] of resolved.entries()) {
-    if (!row.result.ok) continue;
+  const recordSaved=(index:number,row:ResolvedRow,saved:{employmentId:string;personId:string;familyCount:number})=>{
+    employmentByRow.set(index,saved.employmentId);
+    outcomeEmployment(saved.employmentId);outcomePerson(saved.personId);
+    if(row.hire.employeeCode)registerSubjects.set(row.hire.employeeCode,{employmentId:saved.employmentId,personId:saved.personId});
+    dependentsImported+=saved.familyCount;
+    if(saved.familyCount)familySyncPersonIds.add(saved.personId);
+    imported++;
+  };
+  const saveRow=async(index:number)=>{
+    const row=resolved[index];
     // Per-ROW pack (d8471481): a file may span companies, and a company's statutory writer is its
     // own country's. Reading it off the row rather than the batch is what keeps that honest.
     const pack = row.pack;
     // Item 1859cce0 — each row in a savepoint: a refusal is recorded and the remaining rows still run, so every
     // problem is reported together. A busy database stops the file at once. Anything refused rolls the file back.
     try {
-      const saved = await inReleasedRowSavepointTx(tx,savepoint=>applyEmployeeImportRowTx(savepoint,ctx,{row,pack,index,allocationPreview,family:familyByRow.get(index)??[],attemptId}));
-      employmentByRow.set(index,saved.employmentId);
-      outcomeEmployment(saved.employmentId);outcomePerson(saved.personId);
-      if(row.hire.employeeCode)registerSubjects.set(row.hire.employeeCode,{employmentId:saved.employmentId,personId:saved.personId});
-      dependentsImported+=saved.familyCount;
-      if(saved.familyCount)familySyncPersonIds.add(saved.personId);
-      imported++;
+      recordSaved(index,row,await inReleasedRowSavepointTx(tx,savepoint=>applyEmployeeImportRowTx(savepoint,ctx,{row,pack,index,allocationPreview,family:familyByRow.get(index)??[],attemptId})));
     } catch (e) {
       if (isTransientImportError(e)) throw e;
       const message = publicErrorMessage(e);
       failed.push({ rowNum: row.result.rowNum, excelRow: lineRowOf(row.result), email: row.result.email, message, fullName: row.result.fullName, employeeCode: row.hire.employeeCode ?? '', companyId: row.hire.companyId, column: ownerRefusalColumn(message), outcome: 'stopped' });
     }
+  };
+  // Access sweep Part 1.2 follow-up (20 December 2026): consecutive rows are saved together (core/employee-import-set.ts),
+  // so the file's one transaction leaves a fixed number of organisation epoch versions per group, not several per
+  // person. The group never decides a refusal: one that cannot be saved as a whole is undone and halved, in file
+  // order, until its rows take the per-row path above, which words exactly its own refusal.
+  const saveGroup=async(group:readonly EmployeeHireStep[]):Promise<void>=>{
+    if(group.length<=EMPLOYEE_IMPORT_FILE_ROW_FALLBACK){for(const step of group)await saveRow(step.index);return;}
+    let saved:Awaited<ReturnType<typeof applyEmployeeHireGroupTx>>;
+    try{saved=await inReleasedRowSavepointTx(tx,savepoint=>applyEmployeeHireGroupTx(savepoint,ctx,group,{attemptId}));}
+    catch(e){
+      // A statement over the whole group can reach the statement time limit where one row would not: halve that too.
+      if(isTransientImportError(e)&&pgSqlState(e)!=='57014')throw e;
+      const half=Math.ceil(group.length/2);
+      await saveGroup(group.slice(0,half));await saveGroup(group.slice(half));
+      return;
+    }
+    group.forEach((step,i)=>recordSaved(step.index,resolved[step.index],{employmentId:saved[i].employmentId,personId:saved[i].personId,familyCount:saved[i].family}));
+  };
+  const groupMax=employeeImportFileGroupMax();
+  let group:EmployeeHireStep[]=[];
+  const flush=async()=>{const rows=group;group=[];if(rows.length)await saveGroup(rows);};
+  for (const [index, row] of resolved.entries()) {
+    if (!row.result.ok) continue;
+    const step:EmployeeImportPlanStep={kind:'employee',rowNum:row.result.rowNum,index,email:row.result.email,row,family:familyByRow.get(index)??[]};
+    if(groupMax<2||!isEmployeeImportSetShape(step,allocationPreview)){await flush();await saveRow(index);continue;}
+    group.push(step);
+    if(group.length>=groupMax)await flush();
   }
+  await flush();
 
   // ── Item 2983802f — DIRECT SUPERIOR, after every row has been created.
   //
