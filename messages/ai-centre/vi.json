@@ -38,7 +38,8 @@
       "setup": "Thiết lập",
       "spend": "Chi tiêu và nhà cung cấp",
       "payrollCycle": "Chu kỳ lương",
-      "buildList": "Danh sách xây dựng"
+      "buildList": "Danh sách xây dựng",
+      "teams": "Nhóm"
     },
     "loops": {
       "title": "Vòng lặp",
@@ -2449,6 +2450,63 @@
       "strictNoCompanies": "Không có [[legalEntity.otherLower]] đang hoạt động nào để thiết lập.",
       "strictTurnOn": "Bật",
       "strictTurnOff": "Tắt"
+    },
+    "teams": {
+      "title": "Nhóm",
+      "description": "Ai thực hiện công việc: các tác nhân AI của mỗi nhóm, các bước chúng làm theo và các bước chỉ con người được làm.",
+      "agents": "Tác nhân",
+      "noCompanies": "Không có công ty nào để hiển thị. Bạn cần là quản trị viên của một công ty.",
+      "runBy": "Do {agent} thực hiện",
+      "open": "Mở chi tiết",
+      "openLoop": "Mở chi tiết: {loop}",
+      "stateCount": "{state} · {count}",
+      "payroll": {
+        "name": "Nhóm tính lương",
+        "job": "Chuẩn bị bảng lương {month}. Công cụ tính lương tính mọi khoản tiền, còn con người phê duyệt và đóng kỳ."
+      },
+      "agent": {
+        "preparer": {
+          "name": "Người chuẩn bị",
+          "role": "Thu thập dữ liệu đầu vào, tìm phần còn thiếu và chuẩn bị kỳ lương."
+        },
+        "auditor": {
+          "name": "Người kiểm toán",
+          "role": "Kiểm tra độc lập kỳ lương đã đóng. Chỉ đọc."
+        }
+      },
+      "loop": {
+        "preSalary": "Trước kỳ lương",
+        "salary": "Chạy lương",
+        "audit": "Kiểm toán"
+      },
+      "by": {
+        "agent": "Tác nhân AI",
+        "engine": "Công cụ tính lương",
+        "person": "Con người"
+      },
+      "stage": {
+        "collect": "Thu thập đầu vào",
+        "routine": "Sửa thiếu sót thường gặp",
+        "chase": "Nhắc phần còn thiếu",
+        "readiness": "Kiểm tra mức sẵn sàng",
+        "handOver": "Bàn giao",
+        "calculate": "Tính lương",
+        "explain": "Giải thích thay đổi",
+        "hold": "Giữ lại phần chưa giải thích",
+        "approval": "Phê duyệt",
+        "files": "Chuẩn bị tệp",
+        "close": "Đóng kỳ",
+        "compare": "So sánh với các tháng trước",
+        "match": "Đối chiếu tệp với thanh toán",
+        "report": "Báo cáo"
+      },
+      "state": {
+        "done": "Hoàn tất",
+        "working": "Đang thực hiện",
+        "needs_person": "Cần con người",
+        "not_yet": "Chưa bắt đầu",
+        "off": "Tắt"
+      }
     }
   },
   "today": {

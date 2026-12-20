@@ -38,7 +38,8 @@
       "setup": "Persediaan",
       "spend": "Perbelanjaan dan penyedia",
       "payrollCycle": "Kitaran gaji",
-      "buildList": "Senarai bina"
+      "buildList": "Senarai bina",
+      "teams": "Pasukan"
     },
     "loops": {
       "title": "Gelung",
@@ -2449,6 +2450,63 @@
       "strictNoCompanies": "Tiada [[legalEntity.otherLower]] aktif untuk ditetapkan.",
       "strictTurnOn": "Hidupkan",
       "strictTurnOff": "Matikan"
+    },
+    "teams": {
+      "title": "Pasukan",
+      "description": "Siapa yang melakukan kerja: ejen AI setiap pasukan, langkah yang diikuti, dan langkah yang hanya boleh dibuat oleh manusia.",
+      "agents": "Ejen",
+      "noCompanies": "Tiada syarikat untuk dipaparkan. Anda perlu menjadi pentadbir sebuah syarikat.",
+      "runBy": "Dijalankan oleh {agent}",
+      "open": "Buka butiran",
+      "openLoop": "Buka butiran: {loop}",
+      "stateCount": "{state} · {count}",
+      "payroll": {
+        "name": "Pasukan gaji",
+        "job": "Menyediakan gaji untuk {month}. Enjin gaji mengira setiap amaun, dan manusia meluluskan serta menutupnya."
+      },
+      "agent": {
+        "preparer": {
+          "name": "Penyedia",
+          "role": "Mengumpul input, mencari jurang dan menyediakan larian gaji."
+        },
+        "auditor": {
+          "name": "Juruaudit",
+          "role": "Menyemak gaji yang ditutup secara bebas. Baca sahaja."
+        }
+      },
+      "loop": {
+        "preSalary": "Pra-gaji",
+        "salary": "Gaji",
+        "audit": "Audit"
+      },
+      "by": {
+        "agent": "Ejen AI",
+        "engine": "Enjin gaji",
+        "person": "Manusia"
+      },
+      "stage": {
+        "collect": "Kumpul input",
+        "routine": "Betulkan jurang rutin",
+        "chase": "Susul perkara yang belum ada",
+        "readiness": "Semak kesediaan",
+        "handOver": "Serahkan",
+        "calculate": "Kira",
+        "explain": "Terangkan perubahan",
+        "hold": "Tahan yang belum dijelaskan",
+        "approval": "Luluskan",
+        "files": "Sediakan fail",
+        "close": "Tutup",
+        "compare": "Bandingkan dengan bulan lalu",
+        "match": "Padankan fail dengan bayaran",
+        "report": "Laporkan"
+      },
+      "state": {
+        "done": "Selesai",
+        "working": "Sedang berjalan",
+        "needs_person": "Perlukan manusia",
+        "not_yet": "Belum bermula",
+        "off": "Dimatikan"
+      }
     }
   },
   "today": {

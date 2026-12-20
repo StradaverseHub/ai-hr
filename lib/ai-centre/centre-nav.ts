@@ -53,7 +53,7 @@ export function centreTabsFor(viewer: { isAdmin: boolean }): readonly CentreTab[
 /** The second tab row of a group tab. `payroll`: the page is a payroll queue, offered only while the tenant holds
  * payroll (the former sidebar rows were module-gated the same way, components/sidebar.tsx MODULE_OF_HREF).
  * `groupAdmin`: the page refuses anyone but a group administrator, so only they are offered it. */
-export type OperationsSection = 'loops' | 'payrollCycle' | 'exceptions' | 'readiness';
+export type OperationsSection = 'loops' | 'teams' | 'payrollCycle' | 'exceptions' | 'readiness';
 export type AdministrationSection = 'workers' | 'setup' | 'spend' | 'buildList';
 export type CentreSection = OperationsSection | AdministrationSection;
 export type CentreSectionTab = Readonly<{ key: CentreSection; href: string; payroll: boolean; groupAdmin: boolean }>;
@@ -64,6 +64,8 @@ export const CENTRE_SECTIONS: Readonly<Record<CentreGroup, readonly CentreSectio
     // AI v2 W8: the loops at the Prepare level; the landing page of Operations, with all seven loops (the six in its
     // table and the three payroll loops listed above it, the Audit loop among them).
     { key: 'loops', href: '/control-tower/loops', payroll: false, groupAdmin: false },
+    // AI-native rebuild P1-4: the teams that run the loops. Only the Payroll team exists, so it is offered with payroll.
+    { key: 'teams', href: '/control-tower/teams', payroll: true, groupAdmin: false },
     // The three payroll loops' pages: Pre-salary (the cycle), Salary payroll and its Settings, and Audit.
     { key: 'payrollCycle', href: '/control-tower/loops/payroll-cycle', payroll: true, groupAdmin: false },
     // The one queue of payroll exceptions (decision 28: resolved here only), with the "cause already fixed" group.

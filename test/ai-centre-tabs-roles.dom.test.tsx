@@ -102,7 +102,7 @@ describe('an Operations page renders inside AI Centre',()=>{
   const top=screen.getByRole('navigation',{name:'AI Centre sections'}),second=screen.getByRole('navigation',{name:'Operations sections'});
   expect(within(top).getByRole('link',{current:'page'})).toHaveAttribute('href','/control-tower/loops');
   expect(within(top).getByRole('link',{current:'page'}).textContent).toBe('Operations');
-  expect(linksOf(second)).toEqual([['Loops','/control-tower/loops'],['Payroll cycle','/control-tower/loops/payroll-cycle'],['Exceptions','/control-tower/exceptions'],['Record readiness','/control-tower/readiness']]);
+  expect(linksOf(second)).toEqual([['Loops','/control-tower/loops'],['Teams','/control-tower/teams'],['Payroll cycle','/control-tower/loops/payroll-cycle'],['Exceptions','/control-tower/exceptions'],['Record readiness','/control-tower/readiness']]);
   expect(within(second).getByRole('link',{current:'page'})).toHaveAttribute('href','/control-tower/readiness');
   // Order: the AI Centre row, its second row, then the page's own heading and content.
   const heading=screen.getByRole('heading',{level:1,name:en.controlTower.readinessScreen.title});

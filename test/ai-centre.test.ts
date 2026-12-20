@@ -73,7 +73,7 @@ describe('AI centre tabs keep every permission identical', () => {
     const permissions = read('lib/permissions.ts');
     const all = Object.values(CENTRE_SECTIONS).flat();
     // AI v2 W8: Loops (app/control-tower/loops, requireAdmin, lib/permissions.ts) sits after the overview; checked below.
-    expect(CENTRE_SECTIONS.operations.map(section => section.key)).toEqual(['loops', 'payrollCycle', 'exceptions', 'readiness']);
+    expect(CENTRE_SECTIONS.operations.map(section => section.key)).toEqual(['loops', 'teams', 'payrollCycle', 'exceptions', 'readiness']);
     expect(CENTRE_SECTIONS.administration.map(section => section.key)).toEqual(['workers', 'setup', 'spend', 'buildList']);
     for (const section of all) {
       expect(section.href.startsWith('/control-tower'), section.href).toBe(true);
@@ -97,7 +97,7 @@ describe('AI centre tabs keep every permission identical', () => {
   it('the payroll queues are offered only with payroll, as their former sidebar rows were', () => {
     // Loops and Record readiness are not payroll queues: offered with or without payroll.
     expect(centreSectionsFor('operations', { payroll: false }).map(section => section.key)).toEqual(['loops', 'readiness']);
-    expect(centreSectionsFor('operations', { payroll: true }).map(section => section.key)).toEqual(['loops', 'payrollCycle', 'exceptions', 'readiness']);
+    expect(centreSectionsFor('operations', { payroll: true }).map(section => section.key)).toEqual(['loops', 'teams', 'payrollCycle', 'exceptions', 'readiness']);
     // The Build list is offered to a group administrator only, as its page admits only them.
     expect(centreSectionsFor('administration', { payroll: false }).map(section => section.key)).toEqual(['workers', 'setup', 'spend']);
     expect(centreSectionsFor('administration', { payroll: false, groupAdmin: true }).map(section => section.key)).toEqual(['workers', 'setup', 'spend', 'buildList']);

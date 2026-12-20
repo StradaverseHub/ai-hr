@@ -2503,3 +2503,14 @@ run, and no amount is given to a model. A read for a company the caller does not
 security would otherwise answer "nothing there".
 
 `createBatch` gained an optional transaction, so the checkpoint can run it; its existing callers are unchanged.
+
+### P1-4 The Payroll team, first part
+
+`core/teams/definitions.ts` says what the Payroll team is: two agents (Preparer, Auditor), three loops, fourteen stages and
+the contracts each stage uses. It grants nothing. Approving, preparing files and closing are a person's, with no tool.
+
+AI Centre › Operations › Teams shows it for one month. Where a stage stands comes from the records the existing loops already
+keep, so there is no migration and no new job. A stage with no record is "Not started", never "Done".
+
+Not in this part: members, the team's dial and spend limit (they need stored settings), agents running the stages
+themselves, and the efficiency page.

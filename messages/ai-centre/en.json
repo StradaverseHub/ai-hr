@@ -38,7 +38,8 @@
       "setup": "Setup",
       "spend": "Spend and providers",
       "payrollCycle": "Payroll cycle",
-      "buildList": "Build list"
+      "buildList": "Build list",
+      "teams": "Teams"
     },
     "loops": {
       "title": "Loops",
@@ -2449,6 +2450,63 @@
       "strictNoCompanies": "There are no active [[legalEntity.otherLower]] to set this for.",
       "strictTurnOn": "Turn on",
       "strictTurnOff": "Turn off"
+    },
+    "teams": {
+      "title": "Teams",
+      "description": "Who does the work: each team's AI agents, the steps they follow, and the steps only a person may do.",
+      "agents": "Agents",
+      "noCompanies": "No company to show. You need to be an administrator of a company.",
+      "runBy": "Run by {agent}",
+      "open": "Open details",
+      "openLoop": "Open details: {loop}",
+      "stateCount": "{state} · {count}",
+      "payroll": {
+        "name": "Payroll team",
+        "job": "Prepares the payroll for {month}. The payroll engine calculates every amount, and a person approves and closes."
+      },
+      "agent": {
+        "preparer": {
+          "name": "Preparer",
+          "role": "Collects inputs, finds gaps and prepares the run."
+        },
+        "auditor": {
+          "name": "Auditor",
+          "role": "Checks the closed payroll independently. Read-only."
+        }
+      },
+      "loop": {
+        "preSalary": "Pre-salary",
+        "salary": "Salary",
+        "audit": "Audit"
+      },
+      "by": {
+        "agent": "AI agent",
+        "engine": "Payroll engine",
+        "person": "A person"
+      },
+      "stage": {
+        "collect": "Collect inputs",
+        "routine": "Fix routine gaps",
+        "chase": "Chase what is missing",
+        "readiness": "Check readiness",
+        "handOver": "Hand over",
+        "calculate": "Calculate",
+        "explain": "Explain changes",
+        "hold": "Hold the unexplained",
+        "approval": "Approve",
+        "files": "Prepare files",
+        "close": "Close",
+        "compare": "Compare with past months",
+        "match": "Match files to payments",
+        "report": "Report"
+      },
+      "state": {
+        "done": "Done",
+        "working": "In progress",
+        "needs_person": "Needs a person",
+        "not_yet": "Not started",
+        "off": "Off"
+      }
     }
   },
   "today": {

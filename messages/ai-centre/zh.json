@@ -38,7 +38,8 @@
       "setup": "设置",
       "spend": "支出与服务提供方",
       "payrollCycle": "薪资周期",
-      "buildList": "构建清单"
+      "buildList": "构建清单",
+      "teams": "团队"
     },
     "loops": {
       "title": "循环",
@@ -2449,6 +2450,63 @@
       "strictNoCompanies": "没有可设置的在用[[legalEntity.otherLower]]。",
       "strictTurnOn": "开启",
       "strictTurnOff": "关闭"
+    },
+    "teams": {
+      "title": "团队",
+      "description": "谁来完成工作：每个团队的 AI 代理、它们遵循的步骤，以及只能由人完成的步骤。",
+      "agents": "代理",
+      "noCompanies": "没有可显示的公司。您需要是某家公司的管理员。",
+      "runBy": "由{agent}执行",
+      "open": "查看详情",
+      "openLoop": "查看详情：{loop}",
+      "stateCount": "{state} · {count}",
+      "payroll": {
+        "name": "薪资团队",
+        "job": "准备{month}的薪资。每笔金额都由薪资引擎计算，并由人批准和结算。"
+      },
+      "agent": {
+        "preparer": {
+          "name": "准备员",
+          "role": "收集输入、查找缺漏并准备薪资批次。"
+        },
+        "auditor": {
+          "name": "审计员",
+          "role": "独立检查已结算的薪资。只读。"
+        }
+      },
+      "loop": {
+        "preSalary": "发薪前",
+        "salary": "薪资",
+        "audit": "审计"
+      },
+      "by": {
+        "agent": "AI 代理",
+        "engine": "薪资引擎",
+        "person": "由人完成"
+      },
+      "stage": {
+        "collect": "收集输入",
+        "routine": "修正常见缺漏",
+        "chase": "跟进缺少的内容",
+        "readiness": "检查就绪情况",
+        "handOver": "交接",
+        "calculate": "计算",
+        "explain": "解释变动",
+        "hold": "暂留未解释项",
+        "approval": "批准",
+        "files": "准备文件",
+        "close": "结算",
+        "compare": "与过往月份比较",
+        "match": "核对文件与付款",
+        "report": "报告"
+      },
+      "state": {
+        "done": "已完成",
+        "working": "进行中",
+        "needs_person": "需要人处理",
+        "not_yet": "未开始",
+        "off": "已关闭"
+      }
     }
   },
   "today": {
