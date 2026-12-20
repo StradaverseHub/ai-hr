@@ -24,7 +24,8 @@ const DIRS=['app','components','core','lib','packs','localization','deploy','scr
 type Audience='admin'|'self';
 type Entry={audience:Audience;why:string};
 
-/** Every caller of allowedCompanies outside its definition (core/read.ts). */
+/** Every caller of allowedCompanies, or of its in-transaction form allowedCompaniesTx, outside its definition (core/read.ts). */
+const ALLOWED_COMPANIES='allowedCompanies(?:Tx)?';
 const ALLOWED_COMPANIES_CALLERS:Record<string,Entry>={
  'app/admin/attendance-policy/offline-clocking-data.ts':{audience:'admin',why:'Attendance Policy offline clocking settings card'},
  'app/admin/attendance/settings/company-policy/page.tsx':{audience:'admin',why:'Attendance settings: company policy'},
@@ -88,7 +89,7 @@ const callersOf=(name:string)=>files.filter(file=>new RegExp(`(?<![\\w$])${name}
 describe('board 3a58ec92: admin company scope inventory',()=>{
  it('classifies every allowedCompanies caller, and every admin caller keeps only role-covered companies',()=>{
   expect(files.length).toBeGreaterThan(1000);
-  const found=callersOf('allowedCompanies').filter(file=>file!=='core/read.ts');
+  const found=callersOf(ALLOWED_COMPANIES).filter(file=>file!=='core/read.ts');
   expect(found.length).toBeGreaterThan(20);
   const unclassified=found.filter(file=>!(file in ALLOWED_COMPANIES_CALLERS));
   expect(unclassified,'Classify each new allowedCompanies caller in ALLOWED_COMPANIES_CALLERS (admin or self, with the reason)').toEqual([]);
@@ -107,7 +108,7 @@ describe('board 3a58ec92: admin company scope inventory',()=>{
   for(const file of PAYROLL_ADMIN_SET_USERS){
    const text=code.get(file);
    expect(text,file).toBeTruthy();
-   expect(callersOf('allowedCompanies').includes(file),`${file} must not call allowedCompanies`).toBe(false);
+   expect(callersOf(ALLOWED_COMPANIES).includes(file),`${file} must not call allowedCompanies`).toBe(false);
    expect(/(?<![\w$])(?:payrollAdminCompanies|payrollScreenCompanies|assertPayrollCompanies)\s*\(/.test(text!),`${file} must read the payroll-admin set`).toBe(true);
   }
   // The register refuses a run visible only through one's own payslip (core/payroll.ts payrollRunRegisterPage answers
