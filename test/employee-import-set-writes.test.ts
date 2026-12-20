@@ -17,7 +17,7 @@
 import {readdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {and,eq,isNull,sql} from 'drizzle-orm';
+import {and,eq,inArray,isNull,sql} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import type {SessionContext} from '../db/client';
 import {withTenant} from '../db/client';
@@ -26,6 +26,7 @@ import {createBusinessUnit} from '../core/admin';
 import {commitEmployeeImport,type ImportRecord} from '../core/import';
 import {correctHireDetails} from '../core/hire-correction';
 import {correctInformation,previewInformationCorrection} from '../core/information-correction';
+import {createMovementEvent} from '../core/movement';
 import {hireEmployee} from '../core/org';
 import {companyOrganisationRunReport,decideCompanyOrganisationRun,prepareCompanyOrganisationRun,processCompanyOrganisationRun} from '../core/company-organisation';
 import {createPolicy} from '../core/payroll-policy';
@@ -307,7 +308,7 @@ describe('a multi-row assignment INSERT with a published Group structure (migrat
  const HIRED='2026-03-02',LATER='2026-05-01';
  async function tenant(){
   const t=await build(true),admin=adminCtx(t.base);
-  await owner.withTenant(admin,tx=>tx.update(schema.department).set({isGlobal:true}).where(eq(schema.department.id,t.base.deptA)));
+  await owner.withTenant(admin,tx=>tx.update(schema.department).set({isGlobal:true}).where(inArray(schema.department.id,[t.base.deptA,t.base.deptB])));
   return{t,admin,first:t.companies[0].id,second:t.companies[1].id};
  }
  const hire=async(ctx:SessionContext,b:Base,code:string)=>(await hireEmployee(ctx,{person:{fullName:`Fictional ${code}`,primaryEmail:`${code.toLowerCase()}@fixture.test`},employeeCode:code,companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:HIRED})).employmentId;
@@ -316,9 +317,7 @@ describe('a multi-row assignment INSERT with a published Group structure (migrat
 
  it('a hire correction over several records tags each of them, in date order',async()=>{
   const {t,admin,first,second}=await tenant(),id=await hire(admin,t.base,'ROWS-CORRECT');
-  const later={employmentId:id,changes:{employmentType:'part_time' as const},reason:'Fictional dated correction',effectiveOn:LATER};
-  const review=await previewInformationCorrection(admin,later);
-  await correctInformation(admin,{...later,fingerprint:review.fingerprint,method:'manual'});
+  await createMovementEvent(admin,{employmentId:id,kind:'transfer',effectiveDate:LATER,departmentId:t.base.deptB,remarks:'Fictional later transfer'});
   const before=await tagEvents(id);
   expect(before.every(p=>p.companyId===first)).toBe(true);
   await correctHireDetails(admin,{employmentId:id,changes:{},hireInformation:{companyId:second},reason:'Fictional correction of the original company'});
@@ -355,13 +354,16 @@ describe('a multi-row assignment INSERT with a published Group structure (migrat
   const {t,admin,second}=await tenant();
   const good=await hire(admin,t.base,'ROWS-GOOD'),bad=await hire(admin,t.base,'ROWS-BAD');
   const state=async()=>owner.client`select a.id,a.employment_id,a.company_id,a.superseded_at,(select count(*)::int from employment_organisation_classification c where c.employment_id=a.employment_id) as tags from assignment a where a.employment_id=any(${[good,bad]}::uuid[]) order by a.id`;
+  // A correction dated later records that this person belonged to the first company until then, so the organisation owner
+  // refuses a record that names the second company on the hire date.
+  const later={employmentId:bad,changes:{employmentType:'part_time' as const},reason:'Fictional dated correction',effectiveOn:LATER};
+  const review=await previewInformationCorrection(admin,later);
+  await correctInformation(admin,{...later,fingerprint:review.fingerprint,method:'manual'});
   const before=Array.from(await state());
   const record=(id:string)=>({tenantId:t.base.tenantId,employmentId:id,departmentId:t.base.deptA,companyId:second,employmentType:'full_time' as const,validFrom:HIRED,validTo:null});
-  // The live record of the same day stays the one that names this person's company, so the new one names another company.
-  const conflicting={...record(bad),id:'ffffffff-ffff-4fff-bfff-ffffffffffff'};
   const refusal={cause:{code:'42501',message:'Organisation write scope is unavailable'}};
-  await expect(withTenant(admin,tx=>tx.insert(schema.assignment).values(conflicting))).rejects.toMatchObject(refusal);
-  await expect(withTenant(admin,async tx=>{await supersede(tx,good);await tx.insert(schema.assignment).values([record(good),conflicting]);})).rejects.toMatchObject(refusal);
+  await expect(withTenant(admin,async tx=>{await supersede(tx,bad);await tx.insert(schema.assignment).values(record(bad));})).rejects.toMatchObject(refusal);
+  await expect(withTenant(admin,async tx=>{await supersede(tx,good);await supersede(tx,bad);await tx.insert(schema.assignment).values([record(good),record(bad)]);})).rejects.toMatchObject(refusal);
   expect(Array.from(await state())).toEqual(before);
   // The good record alone is accepted, so the refusal above came from the other one.
   await withTenant(admin,async tx=>{await supersede(tx,good);await tx.insert(schema.assignment).values(record(good));});

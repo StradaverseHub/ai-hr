@@ -131,7 +131,7 @@ it.each(['before','after','at-boundary'] as const)('reapplies a real retained co
    CREATE FUNCTION app.${fn}() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,pg_temp AS $probe$
    DECLARE permit app.contract_posting_assignment_org_permit;
    BEGIN
-    IF NEW.employment_id::text<>TG_ARGV[1] OR current_setting('app.bulk_job',true) IS DISTINCT FROM TG_ARGV[0] THEN RETURN NEW;END IF;
+    IF NEW.employment_id::text<>TG_ARGV[1] OR current_setting('app.bulk_job',true) IS DISTINCT FROM TG_ARGV[0] OR current_setting('test.rows_probe',true)='on' THEN RETURN NEW;END IF;
     SELECT p.* INTO permit FROM app.contract_posting_assignment_org_permit p WHERE p.job_id=TG_ARGV[0]::uuid AND p.tenant_id=NEW.tenant_id AND p.employment_id=NEW.employment_id;
     IF permit.id IS NULL THEN RETURN NEW;END IF;
     IF permit.retained_assignment_id::text<>TG_ARGV[2] OR permit.inserted_id IS DISTINCT FROM NEW.id
