@@ -166,6 +166,7 @@ it.each(['before','after','at-boundary'] as const)('reapplies a real retained co
       ELSIF form='with an ended row' THEN INSERT INTO public.assignment SELECT NEW.* UNION ALL SELECT (jsonb_populate_record(NEW,jsonb_build_object('id',gen_random_uuid(),'superseded_at',now()))).*;
       ELSE
        SELECT a.* INTO STRICT other FROM public.assignment a WHERE a.id=TG_ARGV[2]::uuid;
+       UPDATE public.assignment a SET superseded_at=now() WHERE a.id=other.id;
        INSERT INTO public.assignment SELECT NEW.* UNION ALL SELECT (jsonb_populate_record(other,jsonb_build_object('id',gen_random_uuid(),'valid_from',NEW.valid_from))).*;
       END IF;
       SELECT p.* INTO seen FROM app.contract_posting_assignment_org_permit p WHERE p.id=permit.id;
