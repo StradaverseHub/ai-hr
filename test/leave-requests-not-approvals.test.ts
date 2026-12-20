@@ -96,7 +96,7 @@ describe('§1 r80 removal: the leave decide path exists ONLY under Approval Item
     // between them carry every approve/reject on the platform.
     expect(approvalsActions).toContain("import { decideLeave, decideLeaveDate, decideLeaveDates, decideLeaveCancellation } from '@/core/leave';");
     expect(approvalsActions).toContain('export async function approveLeaveAction(formData: FormData) {');
-    expect(approvalsActions).toContain("await decideLeave(s, { leaveRequestId: String(formData.get('id')), decision, rejectReason });");
+    expect(approvalsActions).toMatch(/await decideLeave\(s, \{\s*leaveRequestId: String\(formData\.get\('id'\)\),\s*decision,\s*deciderEmploymentId: me\?\.employmentId,\s*rejectReason,\s*\}\)/);
     expect(approvalsActions).toContain('await decideLeave(s, { leaveRequestId: item.id, decision, rejectReason, deciderEmploymentId });');
     // The controls that post it are still mounted on the page.
     expect(approvalsPage).toContain('<LeaveDecideControls');
