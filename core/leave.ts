@@ -8870,6 +8870,11 @@ async function editLeaveRequestInTransaction(
     });
 
     const today = p.today ?? todayInKualaLumpur();
+    // The submission's leave-year gate (9aa894a4, 4b0e76ae; its full reason is beside the same check in requestLeave):
+    // an employee cannot move a request into a leave year after today's, which would reduce the days they carry
+    // forward. An HR admin editing their own request keeps the submission's bypass.
+    const editLeaveYear = Number(p.startDate.slice(0, 4));
+    if (editLeaveYear > Number(today.slice(0, 4)) && !isAdmin(ctx)) throw new LeaveYearNotOpenError(editLeaveYear);
     if (!isAdmin(ctx) && exceedsBackdatingLimit(p.startDate, today, lt.backdatingLimitDays ?? null)) {
       throw new LeaveBackdatingNotAllowedError(
         lt.backdatingLimitDays!,

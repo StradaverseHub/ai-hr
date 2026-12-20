@@ -11,6 +11,7 @@ import {assertAiActionUnpausedTx} from '../ai-governance';
 import {assertModuleEnabled} from '../entitlements';
 import {myOwnEmploymentSubjectsTx} from '../read';
 import {todayInKualaLumpur} from '../../lib/hr-date';
+import {isAdmin} from '../../lib/authz-model';
 import type {GenericOwnSubject} from './generic-own-review-store';
 import {OwnPendingLeave,OwnLeaveChangeChoices,OwnLeaveCancellationSourceReceipt,OwnLeaveEditReview,OwnLeaveEditSourceReceipt,type OwnLeaveCancellationHumanContent,type OwnLeaveEditHumanContent} from '../../lib/assistant-actions/own-leave-change-contract';
 export class OwnLeaveChangeUnavailable extends Error{constructor(){super('That leave change needs another look. Please reopen it or use the Leave page.');this.name='OwnLeaveChangeUnavailable';}}
@@ -71,6 +72,9 @@ export async function reconcileOwnLeaveCancellationSourceTx(tx:Tx,fresh:SessionC
 const afterText=(human:OwnLeaveEditHumanContent,row:Row)=>({reason:human.reason!==undefined?human.reason.trim()||null:row.reason,employeeRemark:human.employeeRemark!==undefined?human.employeeRemark.trim()||null:row.employeeRemark});
 async function editReview(tx:Tx,fresh:SessionContext,human:OwnLeaveEditHumanContent,row:Row){
  if(row.employmentId!==human.employmentId||row.durationType!=='full_day')return fail();
+ // editLeaveRequest refuses an ordinary employee a later leave year than today's (LeaveYearNotOpenError), so a card
+ // would only be refused at confirm: the person goes to the Leave page instead, as leave.apply's preview answers.
+ if(Number(human.startDate.slice(0,4))>Number(todayInKualaLumpur().slice(0,4))&&!isAdmin(fresh))return fail();
  const before=pendingOf(row),text=afterText(human,row);
  const preview=await previewLeaveDeduction(fresh,{employmentId:row.employmentId,leaveTypeId:row.leaveTypeId,startDate:human.startDate,endDate:human.endDate,durationType:'full_day',today:todayInKualaLumpur()},tx);
  // Splits, unpaid portions and overrides are the Leave form's to explain; this card cannot show them faithfully.

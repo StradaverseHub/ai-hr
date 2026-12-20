@@ -68,7 +68,7 @@ import {
  AGENTS,AgentGrantError,AgentRunAdmissionError,RAW_ID_PATTERN,admitAgentRun,agentRunHandler,cancelAgentRun,createAgent,grantAgentMandate,narrowedContext,
  retireAgent,runAgentResumeTick,subjectDeclaration,type AgentPlanner,type AgentResumeDue,type PlannerDecision,type PlannerInput,type StoredGoal,
 } from '../core/agent-run';
-import {EDIT_OWN_REQUEST_STEPS} from '../packs/leave/changes';
+import {CANCEL_OWN_REQUEST_STEPS,EDIT_OWN_REQUEST_STEPS} from '../packs/leave/changes';
 import {runAiRetentionTick} from '../scripts/ai-retention-runner';
 import {AiDisclosureSettingRefused,setAiStrictDisclosure} from '../core/ai-sensitivity';
 import {HARNESS_SPEC} from '../core/harness/spec';
@@ -1182,6 +1182,35 @@ describe('an agent\'s edit under acting (database review D4)',()=>{
   }));
   return done.result;
  }
+ it('a withdrawal by the Leave helper is copied as the helper\'s, not as System\'s; the person\'s own names the person',async()=>{
+  const grantor=await login(b,'Fictional Helper Grantor','employee',b.companyId,b.deptA,null);
+  const copied=await login(b,'Fictional Copied Colleague','employee',b.companyId,b.deptA,null);
+  await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId:grantor.employmentId,leaveTypeId:b.annualLeaveTypeId,
+   entryType:'accrual',days:'20',effectiveOn:todayInKualaLumpur()});
+  const mandateId=await mandateFor(grantor);
+  const pending=async()=>{
+   const day=nextDay();
+   const {leaveRequestId}=await requestLeave(grantor.ctx,{employmentId:grantor.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:day,endDate:day,durationType:'full_day'});
+   await owner.client`update public.leave_request set approval_cc=jsonb_build_array(jsonb_build_object('employmentId',${copied.employmentId}::text))
+    where id=${leaveRequestId}::uuid`;
+   return {leaveRequestId};
+  };
+  const actors=(id:string)=>owner.client<{actor:string;action:string}[]>`select message->>'actor' as actor,message->>'action' as action
+   from public.leave_approval_cc_delivery where leave_request_id=${id}::uuid`;
+  const withdraw=async(ctx:Login['ctx'],input:{leaveRequestId:string},begin?:(tx:Tx)=>Promise<unknown>)=>withTenant(ctx,async tx=>{
+   await CANCEL_OWN_REQUEST_STEPS.lock(tx,ctx,input);
+   await begin?.(tx);
+   const preview=await CANCEL_OWN_REQUEST_STEPS.preview(tx,ctx,input);
+   if(!preview.allowed)throw Error('refused: '+preview.code);
+   await CANCEL_OWN_REQUEST_STEPS.commit(tx,ctx,input,{reviewedDigest:preview.reviewedDigest,review:preview.review});
+  });
+  const byHelper=await pending(),byPerson=await pending();
+  await inActingStep(grantor.ctx,{mandateId,companyId:b.companyId,contract:'leave.cancel_own_request'},step=>
+   withdraw(step.ctx,byHelper,async tx=>{await step.act.fenceTx(tx);await step.act.stepTx(tx,step.ctx);}));
+  await withdraw(grantor.ctx,byPerson);
+  expect([...await actors(byHelper.leaveRequestId)]).toEqual([{actor:'Leave helper',action:'withdrawn'}]);
+  expect([...await actors(byPerson.leaveRequestId)]).toEqual([{actor:'Fictional Helper Grantor',action:'withdrawn'}]);
+ });
  it('rebuilds an undecided chain of a multi-step company, and refuses once a step is decided, leaving the request as it was',async()=>{
   // A grantor whose line manager is not an administrator: the company's chain is the manager, then HR.
   const boss=await login(b,'Fictional Agent Line Manager','manager',b.companyId,b.deptA,null);
@@ -1194,7 +1223,8 @@ describe('an agent\'s edit under acting (database review D4)',()=>{
   const mandateId=await mandateFor(editor);
   const first=nextDay(),moved=nextDay();
   // requestLeave refuses an employee a date in a leave year after today's (LeaveYearNotOpenError); the fixture's
-  // request is filed as of 1 January of its own year when it falls in a later one. The edit has no such rule.
+  // request is filed as of 1 January of its own year when it falls in a later one. The edit holds to the same rule, and
+  // every nextDay() is in today's leave year.
   const filedOn=first.slice(0,4)>todayInKualaLumpur().slice(0,4)?first.slice(0,4)+'-01-01':undefined;
   const {leaveRequestId}=await requestLeave(editor.ctx,{employmentId:editor.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:first,endDate:first,
    durationType:'full_day',...(filedOn?{today:filedOn}:{})});

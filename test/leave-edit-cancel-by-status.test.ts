@@ -24,6 +24,7 @@ import {
   requestLeaveCancellation,
   LeaveCancellationNotAllowedError,
   LeaveEditNotAllowedError,
+  LeaveYearNotOpenError,
 } from '../core/leave';
 import { dispatchNotifications } from '../core/notifications';
 import { leaveRequestsFor } from '../core/read';
@@ -222,6 +223,20 @@ describe('editLeaveRequest — pending edit', () => {
     expect(payload?.before?.endDate).toBe('2026-08-12');
     expect(payload?.after?.endDate).toBe('2026-08-11');
     expect(payload?.diff?.endDate?.after).toBe('2026-08-11');
+  });
+
+  it('holds an edit to the submission\'s leave-year rule: an employee cannot move leave into a later year, an HR admin can', async () => {
+    const id = await pendingThreeDay();
+    const moveTo = (ctx: SessionContext, startDate: string, endDate: string) =>
+      editLeaveRequest(ctx, { leaveRequestId: id, leaveTypeId: b.annualLeaveTypeId, startDate, endDate, today: '2026-08-03' });
+    const before = await rowOf(id);
+    await expect(moveTo(subjectCtx, '2027-01-04', '2027-01-05')).rejects.toBeInstanceOf(LeaveYearNotOpenError);
+    expect(await rowOf(id)).toEqual(before);
+    // Within this leave year, the same edit goes through: the rule reads the start date, as submission does.
+    await expect(moveTo(subjectCtx, '2026-12-28', '2026-12-29')).resolves.toMatchObject({ leaveRequestId: id });
+    // The subject as an HR admin: the submission's own bypass.
+    const asAdmin: SessionContext = { ...subjectCtx, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: null }] };
+    await expect(moveTo(asAdmin, '2027-01-04', '2027-01-05')).resolves.toMatchObject({ leaveRequestId: id });
   });
 
   it('refuses to edit an APPROVED leave (only pending is editable)', async () => {

@@ -229,7 +229,7 @@ describe('the decision the approver makes beside it',()=>{
   fx.decideLeave.mockImplementation(async()=>{order.push('decide');});
   fx.follow.mockImplementation(async()=>{order.push('follow');return {id:'followup-1'};});
   await expect(approveLeaveAction(form({id:LR_PASS,decision:'approved',recommendationRecordId:RECORD_PASS,category:'leave',sort:''}))).rejects.toThrow('NEXT_REDIRECT');
-  expect(fx.decideLeave).toHaveBeenCalledWith(MANAGER,{leaveRequestId:LR_PASS,decision:'approved',rejectReason:undefined});
+  expect(fx.decideLeave).toHaveBeenCalledWith(MANAGER,{leaveRequestId:LR_PASS,decision:'approved',deciderEmploymentId:'emp-manager',rejectReason:undefined});
   expect(fx.follow).toHaveBeenCalledWith(MANAGER,{recordId:RECORD_PASS,decision:'approved'});
   expect(order).toEqual(['decide','follow']);
   expect(fx.redirects[fx.redirects.length-1]).toBe('/approvals?category=leave&toast=Leave+approved');

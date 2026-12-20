@@ -117,7 +117,15 @@ export async function approveLeaveAction(formData: FormData) {
   const rejectReason = String(formData.get('rejectReason') || '') || undefined;
   let outcome: Awaited<ReturnType<typeof decideLeave>> | undefined;
   try {
-    outcome = await decideLeave(s, { leaveRequestId: String(formData.get('id')), decision, rejectReason });
+    // The deciding employment is stamped on the step and the request, as every other decision path does, so the
+    // approval history can name who decided.
+    const me = await myEmployment(s);
+    outcome = await decideLeave(s, {
+      leaveRequestId: String(formData.get('id')),
+      decision,
+      deciderEmploymentId: me?.employmentId,
+      rejectReason,
+    });
   } catch (e) {
     // Partial Leave Approval (0131): re-localize the new MissingRejectReasonError (and the existing typed
     // leave errors) into the viewer's language, like the /me + leave-tab flows do.

@@ -510,6 +510,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13630,version:'7',when:1795495010230,tag:'10230_holiday_set',breakpoints:true},
  // 20 Dec 2026 (access-primitive sweep Part 1.3, 10240) — app.information_payslip_documents reads the payroll history state once per statement. Function body only.
  {idx:13640,version:'7',when:1795495010240,tag:'10240_information_documents_history_set',breakpoints:true},
+ // 20 Dec 2026 (AI-native phase 0 follow-ups, 10250) — app.leave_approval_cc_enqueue names the AI helper that acted. Function body only.
+ {idx:13650,version:'7',when:1795495010250,tag:'10250_leave_cc_names_helper',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
