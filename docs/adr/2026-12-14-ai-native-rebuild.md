@@ -5,7 +5,8 @@ Date: 14 December 2026
 Status: **Direction approved; phase 0 authorised.** The owner asked on 14 December 2026 for a new plan for the AI
 layer, reviewed it the same day as a visual plan with 14 decisions, and answered "Okay lets proceed". This record
 takes that answer as approval of decisions 1–8 and 11–14 as worded below, and as the go-ahead to build phase 0.
-Decisions 9 and 10 need the owner's own input and stay open. Earlier the same day the owner ruled on three points
+Decision 9 was settled on 20 December 2026 (see "The pilot"); decision 10 needs the owner's own input and stays
+open. Earlier the same day the owner ruled on three points
 one by one: each job area is a team ("Use "Payroll team""), loops sit inside a team, and people are compared with
 agents "As a group". Nothing here is built, merged, installed or accepted. No production change is authorised by
 this record. Each phase reaches production only on a separate owner request.
@@ -90,7 +91,7 @@ record of an HR fact.
 | 6 | Self-improvement up to staging. Skills tune themselves within tests. Code fixes reach staging on their own, never for payroll calculation, database changes or access control. Production stays the owner's. | Approved |
 | 7 | Names: Ask, Work, Teams, Skills, Automations, Settings, all inside AI Centre. Each team is named by its job. Loops stay as the process view inside a team. Workers and Control Tower go. | Approved |
 | 8 | Leave converts first, then payroll. | Approved |
-| 9 | The pilot customer and its baseline month. | **Open: the owner names them** |
+| 9 | The pilot and its baseline month. One company, payroll only at first. Baseline month: January 2027. The company's name is kept out of this public record. | **Decided by the owner, 20 December 2026** (see "The pilot") |
 | 10 | Legal advice on data protection and the provider data agreement. The current provider stays for the pilot; a provider change is a separate change. The provider account is ours (see "The provider account"). | **Open: brief drafted, the owner sends it** |
 | 11 | Customers create their own teams, opening in phase 4. A team can never reach more than the person who made it. | Approved |
 | 12 | Speed targets are release gates: first words in 1 second, a simple answer in 3, a prepared change in 8, long work in the background. | Approved |
@@ -98,6 +99,18 @@ record of an HR fact.
 | 14 | People are members of teams as approvers and exception handlers, which gives no new access. A restricted efficiency page compares people, as a group, with the agents on the same work. It never marks a named person as redundant. The owner's lawyer confirms the wording. | Approved |
 
 The targets in decision 12 and the measures in the roadmap are proposals until the first measurements exist.
+
+### The pilot
+
+Owner decision, 20 December 2026 (decision 9): the pilot is one named company, and its baseline month is January
+2027. The name is held in the owner's private notes because this repository is public.
+
+- The pilot covers payroll only at first. The attendance and claims parts of phase 1 join once the pilot company
+  records attendance and claims in the product; until then there is nothing for those agents to prepare or measure.
+- The baseline is the payroll team's own hours preparing the January 2027 payroll, noted by a person as they work.
+  The time between opening and closing a run is calendar time and is not the measure.
+- This settles who and when. It turns on no AI and authorises no production change. Phase 1 still waits for phase 0
+  to be signed off, including the legal advice (decision 10).
 
 ### Data sent to a model
 

@@ -1,8 +1,8 @@
 # Employee import: Group structure tags of a group of hires in one statement (access sweep Part 1.2 follow-up), 20 December 2026
 
-Reserve `10240_import_tag_set`, journal index `13640`, timestamp `1795495010240`, SQL SHA-256
-`5001a835ab543171131a27d28c6be1b31386df98e12b09dbdf7e6f21c7ce4080`. PROVISIONAL: the number is to be confirmed by the
-release coordinator. Built on main `8b0d69853c`; applies after 10230 (`10230_holiday_set`, never amended). Every lower
+Reserve `10250_import_tag_set`, journal index `13650`, timestamp `1795495010250`, SQL SHA-256
+`29c993e7084e1a435fac48496adfe8c9d667c568ede947c5773f2b99cfed17bf`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on main `8b0d69853c`; applies after 10240 (`10240_information_documents_history_set`, never amended). Every lower
 five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher
 one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes
 and every competing reservation. Applies as the restricted owner (the owner of `assignment` and of the functions).
@@ -12,6 +12,17 @@ private functions (`app.company_org_assignment_framed`, `app.company_org_assignm
 trigger split into its INSERT and UPDATE parts beside a new statement trigger. The migration stops if the installed
 6431 bodies or the trigger differ. No table, column, index, policy, application grant or existing row changes. This entry
 carries no deployment authority.
+
+# Access sweep Part 1.3: retained documents ask the payroll history set once, 20 December 2026
+
+Reserve `10240_information_documents_history_set`, journal index `13640`, timestamp `1795495010240`, SQL SHA-256
+`c546f0f713eae953c604ff1407e185d3eadf3abe3a37f5108b9e3d9837de80a4`. Five-digit numbering. Built on main `8b0d69853c`, whose journal
+ends at `10230_holiday_set` (index `13630`). A scan of main and 337 recent remote branches found no other claim.
+
+Replaces the body of `app.information_payslip_documents(uuid[],integer,integer,text,uuid,boolean)` only: the 7200
+statement with its per-document `app.payroll_history_effective` call replaced by the expression the payslip policy
+already uses (7490). Guarded by the exact 7200 body. No table, data, policy or grant changes, and no new read switch.
+Source reservation only; it carries no deployment authority.
 
 # System Configuration > Holiday: one holiday for several states (board 2f9fa1de, stage 1), 20 December 2026
 

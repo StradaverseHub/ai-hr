@@ -9,7 +9,8 @@ Owner decisions 2–4 below remain open. Installation measurements behind it are
 reproduced here.
 
 Progress, 20 December 2026: Parts 1.1 (9170), 1.2 (9660 and 10010) and 3.1 are built and on staging, where both read
-steps are `precomputed`. Neither step is on production. Parts 1.3, 1.4, 2, 3.2 and 3.3 are not built.
+steps are `precomputed`. Neither step is on production. Part 1.3 is built, narrowed to one reader (10240), and is on no
+installation yet. Parts 1.4, 2, 3.2 and 3.3 are not built.
 
 This ADR extends [ADR 0181](0181-database-read-cost-architecture.md) and its payroll-read addenda, and follows
 `docs/SCALE-AND-RELEASE-RULES.md` and `docs/architecture/FUTURE-BUILD-CONTRACT.md`. Screen findings it closes are
@@ -614,7 +615,7 @@ Per descendant pair, served and warm, compared with the previous walk: 13.0 µs 
     - `commitEmployeeImport` saves up to 1,000 consecutive rows per group (`EMPLOYEE_IMPORT_FILE_GROUP_MAX`; `1`
       restores row by row). A refused group is undone and halved down to 4 rows, which take the per-row path, so
       refusals keep their own words. The background job keeps its groups of at most 64 and gains the wider shape.
-    - Migration 10240 records the Group structure tags of a multi-row assignment INSERT in one statement. Single-row
+    - Migration 10250 records the Group structure tags of a multi-row assignment INSERT in one statement. Single-row
       writes, updates and Contract posting keep the row route. With a published structure, a group's tag events come
       together, in row order, before its hire events (accepted by the owner).
     - The group path now skips Event-cycle leave types at hire, as `hireEmployee` does. Before, it could grant one.
@@ -682,6 +683,30 @@ as a ratio to the previous bodies.
 Rollback on staging is `select app.payroll_read_access_set_mode('admin_scope_memo', 'shadow')` at READ COMMITTED, under
 a staging lease. `precomputed` on production stays blocked by the precondition above: employee import writes must be
 set-based first.
+
+### Amendment, 20 December 2026: Part 1.3 is narrowed to the retained document reader
+
+The owner approved building this smaller version. Measured read-only on staging, on the largest tenant.
+
+- **A fast path inside `payroll_history_effective` would save almost nothing.** The function costs about 59 µs a call.
+  Asking the read switch costs about 49 µs, and a per-call fast path would ask it on every row. The same holds for any
+  per-row function: read the switch once per statement.
+- **`payroll_history_self_issued` is left alone.** It runs only for payslips the first function hides.
+- **The change (10240).** `app.information_payslip_documents` uses the expression the payslip policy already uses
+  (`payroll_history_effective_arm` with P4's state read once per call of the reader, which takes up to 100 companies).
+  For a group administrator the old statement asked the history rule for 6,868 payslips to return 2,011 documents: 736 ms,
+  against 273 ms now. For a company administrator's 22 documents it took 36 ms against 43 ms, and for one employee's 12
+  documents 2.4 ms against 5.8 ms. The documents were identical. No import was in flight when this was measured.
+- **No new step.** `p4_history_filter` switches it, with that step's fallbacks: a tenant the step does not serve, a
+  transaction with maintenance notes pending, and a payslip touched by a staged import all ask the original function.
+- **Accepted risk: drift now reaches these documents.** Where the step serves a tenant, the list trusts P4's stored set,
+  as the payslip policy already does. If that set were wrong, the list could show a replaced payslip, or differ from the
+  single-document reader (which still asks the original function), until the nightly comparison marks the tenant
+  untrusted. On staging the set matched the original function for all 6,943 payslips on 20 December 2026.
+- **Open in P4 (7490), found in review.** `payroll_history_ineffective_note` inserts its commit row before it sets the
+  pending note, so under `SET CONSTRAINTS ALL IMMEDIATE` the recompute would be skipped. No history writer runs that way
+  today. Setting the note first would close it, in a separate change.
+- **The other callers of `payroll_history_effective` are unchanged.** Each needs its own measurement first.
 
 ### Recorded case for Part 1.4, 15 December 2026: Person writes and `can_see_employment`
 

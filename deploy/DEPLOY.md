@@ -602,7 +602,7 @@ checks until the chain is pruned or vacuumed:
 - the synchronous whole-file employee import and chat import: 4 versions per hire;
 - the employee import worker chunk: up to about 256;
 - `processCompanyOrganisationRun`, if it is ever used.
-From migration 10240 both employee imports save their rows in groups (a handful of versions per group; ADR amendment of
+From migration 10250 both employee imports save their rows in groups (a handful of versions per group; ADR amendment of
 20 December 2026, which also lists the rows still written one by one). The switch still needs its own decision after that
 release is installed.
 Production may not be switched to `precomputed` until those writers stop producing hundreds of versions per

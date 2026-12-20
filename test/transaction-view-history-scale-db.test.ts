@@ -13,7 +13,8 @@
  *    "All companies" and under one company;
  *  - the row policies run on the period's payslips (the list) and on a handful of payslips (the latest period), not on
  *    every payslip in scope, counted with pg_stat_xact_user_functions;
- *  - the 7200 document function returns exactly what the 5129 body returned, in the same order.
+ *  - the installed document function (7200, then 10240) returns exactly what the 5129 body returned, in the same order,
+ *    with the stored payroll history set off and on; switched on, it never asks the history rule per document.
  * Fictional fixtures only. Counts are derived from the fixture constants, never from the readers.
  */
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -29,6 +30,7 @@ import {
  type ProcessedPayslipFilters,
 } from '../core/payroll-view';
 import {informationDocumentRow,informationPayslipDocuments} from '../core/information-correction-history';
+import {asApp,calls,must,setStepMode} from './helpers/payroll-read-access';
 
 const COMPANIES=70,N=1000,PERIODS=['2026-08','2026-09','2026-10','2026-11'] as const,LATE='2026-12',CAP=201;
 const bonusCompany=(k:number)=>k%7===0,bonusEmployee=(n:number)=>n%3===0,retainedVisible=(n:number)=>n%9===0;
@@ -85,7 +87,7 @@ beforeAll(async()=>{
   await tx`insert into role_assignment(tenant_id,app_user_id,company_id,role) values(${T},${f.users.narrow},${f.companies[0]},'hr_admin'),(${T},${f.users.partner},${f.companies[1]},'payroll_partner'),(${T},${f.users.self},null,'employee')`;
  });
 },180_000);
-afterAll(closeAll);
+afterAll(async()=>{try{await setStepMode('p4_history_filter','legacy');}finally{await closeAll();}});
 
 // ── Fixture shape, from the constants ─────────────────────────────────────────────────────────────────────────────
 const employees=Array.from({length:N},(_,i)=>i+1);
@@ -228,7 +230,8 @@ describe('Transaction View History reads at 70 companies and 1,000 employments',
   expect(counted.list).toBeLessThan(allSlips/2);
  },180_000);
 
- it('the 7200 document function returns what the 5129 body returned, in the same order', async()=>{
+ it.each(['legacy','precomputed'] as const)('the document function returns what the 5129 body returned, in the same order (payroll history set %s)', async mode=>{
+  await setStepMode('p4_history_filter',mode);
   const reference=readFileSync('db/migrations/5129_payroll_history_effective_reads.sql','utf8')
    .match(/CREATE OR REPLACE FUNCTION app\.information_payslip_documents\([\s\S]*?\n\$\$;/)![0]
    .replace('CREATE OR REPLACE FUNCTION app.information_payslip_documents(','CREATE FUNCTION pg_temp.reference_documents_5129(');
@@ -251,6 +254,20 @@ describe('Transaction View History reads at 70 companies and 1,000 employments',
    expect(now,role).toEqual(before);
    if(role==='all'||role==='narrow')expect(now[0].n,role).toBeGreaterThan(0);
   }
+ },180_000);
+
+ it('asks the payroll history rule once per document with the stored set off, and never with it on (10240)', async()=>{
+  const [{retained}]=await owner.client<{retained:number}[]>`select count(*)::int as retained from information_payslip_snapshot where tenant_id=${b.tenantId}`;
+  const read=async()=>must(await asApp(roles.all(),'1',async tx=>{
+   const before=await calls(tx,['payroll_history_effective']);
+   const documents=await informationPayslipDocuments(tx,{companyIds:f.companies});
+   return{documents:documents.length,asked:(await calls(tx,['payroll_history_effective']))-before};
+  }));
+  await setStepMode('p4_history_filter','legacy');
+  const off=await read();
+  expect(off.documents).toBe(retained);expect(off.asked).toBeGreaterThanOrEqual(retained);
+  await setStepMode('p4_history_filter','precomputed');
+  expect(await read()).toEqual({documents:retained,asked:0});
  },180_000);
 });
 

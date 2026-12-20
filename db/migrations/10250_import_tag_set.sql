@@ -41,7 +41,7 @@ DECLARE v_company uuid;frame app.contract_posting_job_tx;permit app.contract_pos
 BEGIN
  IF TG_RELID<>'public.assignment'::regclass OR TG_NAME NOT IN('organisation_assignment_record','organisation_assignment_record_update') OR TG_WHEN<>'AFTER' OR TG_LEVEL<>'ROW' OR TG_OP NOT IN('INSERT','UPDATE')
  THEN RAISE EXCEPTION 'Use only the real native Assignment callback' USING ERRCODE='42501';END IF;
- -- 10240: the rows of a multi-row INSERT are recorded together by app.company_org_assignment_record_rows, except a row of
+ -- 10250: the rows of a multi-row INSERT are recorded together by app.company_org_assignment_record_rows, except a row of
  -- a protected Contract posting frame, which keeps its own proof below. Only the INSERT trigger has this transition table.
  IF TG_OP='INSERT' THEN
   IF (SELECT count(*) FROM (SELECT 1 FROM new_rows LIMIT 2) several)>1 AND NOT app.company_org_assignment_framed(NEW.tenant_id,NEW.employment_id) THEN RETURN NEW;END IF;

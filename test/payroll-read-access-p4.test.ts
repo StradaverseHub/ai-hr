@@ -9,12 +9,16 @@
  * reader (the administrator, the employee's own payslip readers, the History list) sees the same rows switched and
  * legacy, including while the stage is in flight.
  *
+ * Retained documents (10240): app.information_payslip_documents asks the same set once per statement. Every scenario
+ * above also reads them, with a document retained for each payslip of the tenant, against the same barrier.
+ *
  * Scale (test/helpers/payroll-read-access.ts, 70 companies, 1,000 employments): the same rows and plan shape in each
  * mode, no per-row barrier chain when switched, a clean every-user comparison, and switched reads no slower.
  */
 import {performance} from 'node:perf_hooks';
 import {randomUUID} from 'node:crypto';
 import {and,eq,sql} from 'drizzle-orm';
+import type postgres from 'postgres';
 import {afterAll,describe,expect,it} from 'vitest';
 import {ceilingBreach,measureWithTimingRetake} from './helpers/timing-retake';
 import {withTenant,type SessionContext} from '../db/client';
@@ -26,6 +30,7 @@ import {hireEmployee} from '../core/org';
 import {createBatch,generatePayslips,closeBatch} from '../core/payroll';
 import {myOwnPayslips,myReleasedPayslipRuns} from '../core/read';
 import {listProcessedPayslipsAcross} from '../core/payroll-view';
+import {informationPayslipDocuments} from '../core/information-correction-history';
 import {setCompensation} from '../core/comp';
 import {setStatutoryProfileMY} from '../localization/my/statutory';
 import {seedPayrollCycleCatalog} from '../core/payroll-cycle';
@@ -79,6 +84,7 @@ async function readers(h:History){
   history:await listProcessedPayslipsAcross(h.ctx,{companyIds:[h.b.companyId]}),
   own:await myOwnPayslips(h.self,[h.employments['0007']]),
   runs:await myReleasedPayslipRuns(h.self),
+  documents:await withTenant(h.ctx,tx=>informationPayslipDocuments(tx,{companyIds:[h.b.companyId]})),
  };
 }
 async function stored(h:History){
@@ -100,12 +106,49 @@ async function expectConsistent(h:History,label:string){
  expect(v.r,`${label}: verify`).toMatchObject({missing:0,extra:0});
  return s;
 }
+const documentIds=(documents:{payslip:unknown}[])=>documents.map(d=>(d.payslip as {id:string}).id).sort();
+/** A retained document for every payslip of the tenant while `body` runs, hidden payslips included, then none: the
+ * history writers of the next scenario start from the tables they would really meet. */
+async function withDocuments<T>(h:History,body:()=>Promise<T>):Promise<T>{
+ await owner.client.begin(async tx=>{
+  await tx`set local session_replication_role = replica`;
+  await tx`insert into information_payslip_snapshot(payslip_id,tenant_id,employment_id,company_id,hired_on,document_metadata,recorded_by)
+   select p.id,p.tenant_id,p.employment_id,b.company_id,'2025-01-01',jsonb_build_object('employeeName','Fictional retained'),${h.b.adminUserId}::uuid
+   from payslip p join payroll_batch b on b.id=p.batch_id where p.tenant_id=${h.b.tenantId}::uuid`;
+ });
+ try{return await body();}
+ finally{await owner.client.begin(async tx=>{
+  await tx`set local session_replication_role = replica`;
+  await tx`delete from information_payslip_snapshot where tenant_id=${h.b.tenantId}::uuid`;
+ });}
+}
 async function bothModes(h:History,label:string){
- await setStepMode(STEP,'legacy');const legacy=await readers(h);
- await setStepMode(STEP,'precomputed');const switched=await readers(h);
- await setStepMode(STEP,'legacy');
- expect(switched,`${label}: readers`).toEqual(legacy);
- return legacy;
+ return withDocuments(h,async()=>{
+  await setStepMode(STEP,'legacy');const legacy=await readers(h);
+  await setStepMode(STEP,'precomputed');const switched=await readers(h);
+  await setStepMode(STEP,'legacy');
+  expect(switched,`${label}: readers`).toEqual(legacy);
+  // The documents are every payslip of the tenant the barrier does not hide, computed without either reader.
+  const hidden=new Set((await stored(h)).legacy);
+  const all=(await owner.client<{id:string}[]>`select id::text as id from payslip where tenant_id=${h.b.tenantId}::uuid`).map(r=>r.id);
+  expect(documentIds(switched.documents),`${label}: documents`).toEqual(all.filter(id=>!hidden.has(id)).sort());
+  expect(switched.documents.length,`${label}: documents`).toBeGreaterThan(0);
+  return legacy;
+ });
+}
+/** The retained documents an administrator is given in one owner transaction that `prepare` changed first; rolled back. */
+async function documentsAfter(h:History,prepare:(tx:postgres.TransactionSql)=>Promise<unknown>):Promise<string[]>{
+ class Read{constructor(readonly ids:string[]){}}
+ try{
+  await owner.client.begin(async tx=>{
+   await tx`select set_config('app.tenant_id',${h.b.tenantId},true),set_config('app.user_id',${h.ctx.userId??''},true),set_config('app.roles',${(h.ctx.roles??[]).join(',')},true),
+    set_config('app.grants',${JSON.stringify(h.ctx.grants??(h.ctx.roles??[]).map(role=>({role,companyId:null})))},true),set_config('app.agent_principal_id','',true)`;
+   await prepare(tx);
+   const rows=await tx<{id:string}[]>`select d.doc->'payslip'->>'id' as id from app.information_payslip_documents(array[${h.b.companyId}::uuid],null,null,null) as d(doc)`;
+   throw new Read(rows.map(r=>r.id).sort());
+  });
+ }catch(error){if(error instanceof Read)return error.ids;throw error;}
+ throw new Error('the owner transaction did not run');
 }
 
 describe('stored payroll history barrier (7490)',()=>{
@@ -126,6 +169,13 @@ describe('stored payroll history barrier (7490)',()=>{
    'payroll_history_ineffective_commit.payroll_history_ineffective_commit',
    'payslip.payroll_history_ineffective_inserted','payslip.payroll_history_ineffective_moved',
   ]);
+ });
+
+ it('10240 keeps the retained document reader an owner-run function only the application may call',async()=>{
+  const [fn]=await owner.client<{definer:boolean;volatile:string;config:string[];app:boolean;open:boolean}[]>`select prosecdef as definer,provolatile as volatile,proconfig as config,
+   has_function_privilege('ai_hr_app',oid,'EXECUTE') as app,exists(select 1 from aclexplode(proacl) a where a.grantee=0) as open
+   from pg_proc where oid='app.information_payslip_documents(uuid[],integer,integer,text,uuid,boolean)'::regprocedure`;
+  expect(fn).toEqual({definer:true,volatile:'s',config:['search_path=pg_catalog, public, pg_temp'],app:true,open:false});
  });
 
  it('a transaction with maintenance notes pending reads the legacy barrier until its commit recomputes',async()=>{
@@ -159,6 +209,7 @@ describe('stored payroll history barrier (7490)',()=>{
   expect(adopted.rows.map(r=>r.id)).toContain(native.id);
   const afterAdoption=await bothModes(h,'adopted');
   expect(afterAdoption.admin).not.toContain(native.id);
+  expect(documentIds(afterAdoption.documents)).not.toContain(native.id);
   // Correction: 0008's March record replaced, so its first imported snapshot is superseded.
   const correction=await previewPayrollHistoryUpload(h.ctx,{name:'correction.csv',content:csv(lines('0008',earlier,'5300.00')),operationKey:randomUUID()});
   expect(correction.plan.counts).toMatchObject({replaced:1});
@@ -167,6 +218,26 @@ describe('stored payroll history barrier (7490)',()=>{
   const corrected=await expectConsistent(h,'corrected');
   expect(corrected.rows.filter(r=>r.reason==='superseded_snapshot').length).toBeGreaterThanOrEqual(1);
   await bothModes(h,'corrected');
+  // 10240: which answer the retained documents use. Dropping one payslip's stored row (rolled back) makes the stored
+  // set and the barrier disagree about it, so the document appears only where the stored set is what is asked.
+  await withDocuments(h,async()=>{
+   const drop=(tx:postgres.TransactionSql)=>tx`delete from payroll_history_ineffective_payslip where payslip_id=${native.id}::uuid`;
+   const note=(tx:postgres.TransactionSql)=>tx`select app.payroll_history_ineffective_note(${h.b.tenantId+'|p|'+native.id})`;
+   await setStepMode(STEP,'precomputed');
+   const intact=await documentsAfter(h,async()=>{}),drifted=[...intact,native.id].sort();
+   expect(intact.length).toBeGreaterThan(0);expect(intact).not.toContain(native.id);
+   try{
+    expect(await documentsAfter(h,drop),'the stored set is asked').toEqual(drifted);
+    expect(await documentsAfter(h,async tx=>{await drop(tx);await note(tx);}),'maintenance pending').toEqual(intact);
+    // A note rolled back with its savepoint is no longer pending.
+    expect(await documentsAfter(h,async tx=>{await drop(tx);await tx.savepoint(async sp=>{await note(sp);throw new Error('undo the note');}).catch(()=>{});}),'note rolled back').toEqual(drifted);
+    expect(await documentsAfter(h,async tx=>{await drop(tx);await tx`insert into payroll_read_access_tenant(tenant_id,step,trusted) values(${h.b.tenantId}::uuid,${STEP},false)
+     on conflict(tenant_id,step) do update set trusted=false`;}),'untrusted tenant').toEqual(intact);
+    await setStepMode(STEP,'shadow');
+    expect(await documentsAfter(h,drop),'shadow').toEqual(intact);
+   }finally{await setStepMode(STEP,'legacy');}
+   expect(await documentsAfter(h,drop),'legacy').toEqual(intact);
+  });
   // A staged job held in flight: its rows are touched, every reader still matches the legacy barrier.
   process.env.PAYROLL_HISTORY_CHUNK_BUDGET_MS='1';
   let stagedAttempt='';

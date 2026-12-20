@@ -508,8 +508,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13620,version:'7',when:1795495010220,tag:'10220_holiday_pack_load',breakpoints:true},
  // 20 Dec 2026 (board 2f9fa1de stage 1, 10230) — holiday.holiday_set_id (nullable) and its (tenant, set) index; state rows of one holiday share a set id. No company or tenant key.
  {idx:13630,version:'7',when:1795495010230,tag:'10230_holiday_set',breakpoints:true},
- // 20 Dec 2026 (access sweep Part 1.2 follow-up, 10240) — a multi-row assignment INSERT records its Group structure tags in one statement: trigger functions and triggers only. No table, column or company/tenant key.
- {idx:13640,version:'7',when:1795495010240,tag:'10240_import_tag_set',breakpoints:true},
+ // 20 Dec 2026 (access-primitive sweep Part 1.3, 10240) — app.information_payslip_documents reads the payroll history state once per statement. Function body only.
+ {idx:13640,version:'7',when:1795495010240,tag:'10240_information_documents_history_set',breakpoints:true},
+ // 20 Dec 2026 (access sweep Part 1.2 follow-up, 10250) — a multi-row assignment INSERT records its Group structure tags in one statement: trigger functions and triggers only. No table, column or company/tenant key.
+ {idx:13650,version:'7',when:1795495010250,tag:'10250_import_tag_set',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2289,7 +2291,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10210 (board 6e7d2d2f owner answers): the possible duplicates of the caller's own submission (PUBLIC revoked,
    // ai_hr_app executes); the three guards above are restated in place.
    {fn:'app.payroll_txn_submission_duplicates(uuid)',app:true},
-   // 10240 (access sweep Part 1.2 follow-up): a multi-row assignment INSERT's Group structure tags, and the protected
+   // 10250 (access sweep Part 1.2 follow-up): a multi-row assignment INSERT's Group structure tags, and the protected
    // Contract posting check both its triggers read. Trigger side only; owner execution.
    {fn:'app.company_org_assignment_framed(uuid,uuid)',app:false},
    {fn:'app.company_org_assignment_record_rows()',app:false},

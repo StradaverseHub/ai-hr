@@ -297,8 +297,10 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13620,version:'7',when:1795495010220,tag:'10220_holiday_pack_load',breakpoints:true},
  // 20 Dec 2026 (board 2f9fa1de stage 1, 10230) — holiday.holiday_set_id (nullable) and its index; multi-state holidays backfilled into sets with the re-queue trigger held.
  {idx:13630,version:'7',when:1795495010230,tag:'10230_holiday_set',breakpoints:true},
- // 20 Dec 2026 (access sweep Part 1.2 follow-up, 10240) — a multi-row assignment INSERT records its Group structure tags in one statement: trigger functions and triggers only. No table, column or company/tenant key.
- {idx:13640,version:'7',when:1795495010240,tag:'10240_import_tag_set',breakpoints:true},
+ // 20 Dec 2026 (access-primitive sweep Part 1.3, 10240) — app.information_payslip_documents reads the payroll history state once per statement. Function body only.
+ {idx:13640,version:'7',when:1795495010240,tag:'10240_information_documents_history_set',breakpoints:true},
+ // 20 Dec 2026 (access sweep Part 1.2 follow-up, 10250) — a multi-row assignment INSERT records its Group structure tags in one statement: trigger functions and triggers only. No table, column or company/tenant key.
+ {idx:13650,version:'7',when:1795495010250,tag:'10250_import_tag_set',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
