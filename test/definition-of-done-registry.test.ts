@@ -84,6 +84,9 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Settings pages.
 // Staging batch12 carries exactly those three owner-approved entries over main a11cfba011 (re-approved for batch12 by the
 // owner, "Approve all three"): 372/361/236/4/355 + Leave Reasons (1/1/0/0/1) + the two tabs (2/2/2/0/2) = 375/364/238/4/358.
+// Board a7d320fa (owner decision, 20 Dec 2026, "yes approve"): page:/payroll/configuration/ot (semantic, guide, corpus) is listed
+// beside its six Statutory Configuration siblings; page:/admin/attendance/settings/work-schedule-overtime, removed in the same
+// change, leaves the list with the same three. The counts are unchanged.
 const CEILING={entries:375,semantic:364,guide:238,readiness:4,corpus:358} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
