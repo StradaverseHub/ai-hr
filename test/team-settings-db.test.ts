@@ -27,7 +27,7 @@ const group=()=>({...adminCtx(b),grants:[{role:'hr_admin' as const,companyId:nul
 async function login(name:string,role:'hr_admin'|'employee',companyId:string|null=null){
  const hired=await hireEmployee(group(),{person:{fullName:name,primaryEmail:randomUUID()+'@fixture.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:'2020-01-01'});
  const userId=await createAppUser(b.tenantId,hired.personId,role);
- if(companyId)await owner.db.update(schema.roleAssignment).set({companyId}).where(eq(schema.roleAssignment.userId,userId));
+ if(companyId)await owner.db.update(schema.roleAssignment).set({companyId}).where(eq(schema.roleAssignment.appUserId,userId));
  return userId;
 }
 const as=async(who:string)=>{browser.selected=who;return getBrowserCommandSession();};
