@@ -5,8 +5,11 @@ Date: 14 December 2026
 Status: **Direction approved; Phase 0 spike authorised.** The owner asked for this plan on 14 December 2026 ("Yes, plan
 the sweep") and approved it the same day ("Approve, start spike"). Parts 1–3 are approved as a direction. Building any
 switch step still waits for the spike's findings, and each step needs its own review and owner go per installation.
-Owner decisions 2–4 below remain open. Nothing here is built, merged, installed or accepted. Installation measurements
-behind it are kept in the private review and are not reproduced here.
+Owner decisions 2–4 below remain open. Installation measurements behind it are kept in the private review and are not
+reproduced here.
+
+Progress, 20 December 2026: Parts 1.1 (9170), 1.2 (9660 and 10010) and 3.1 are built and on staging, where both read
+steps are `precomputed`. Neither step is on production. Parts 1.3, 1.4, 2, 3.2 and 3.3 are not built.
 
 This ADR extends [ADR 0181](0181-database-read-cost-architecture.md) and its payroll-read addenda, and follows
 `docs/SCALE-AND-RELEASE-RULES.md` and `docs/architecture/FUTURE-BUILD-CONTRACT.md`. Screen findings it closes are
@@ -464,6 +467,7 @@ Per descendant pair, served and warm, compared with the previous walk: 13.0 µs 
     the 9660 test.
   - No served shape is chosen for that path at the read rule's expense.
 - **Staging.** Staging stays at `shadow` until these are measured again there, with the user's go for each step.
+  Measured and switched on 20 December 2026; see the amendment of that date.
 - **Deterministic where timing compared identical work** (ruling of 17 December 2026: diagnose, don't rerun; make
   the measurement deterministic where its shape is the problem; never widen a bound).
   - Diagnosis. One focused run measured the 9660 test's employee persona served at 2.24 ms against a bound of
@@ -606,6 +610,38 @@ Per descendant pair, served and warm, compared with the previous walk: 13.0 µs 
     statement wrote, as before.
   - Definer rights are kept because the writer may not have rights on the epoch table, which is owner only.
   - No exploitable issue was found.
+
+### Amendment, 20 December 2026: Part 1.2 is `precomputed` on staging
+
+The owner approved the staging re-measure and then the switch, each for staging only. Both ran as config-only windows
+under the shared staging lease, with 10010 installed and no code, migration or data change.
+
+Method: the employment read rule's two administration checks over the largest tenant's employment rows, as the storage
+owner under forced RLS. Variants alternated within each run and the first round was dropped. Figures are the minimum,
+as a ratio to the previous bodies.
+
+| Step | Company administrator | Group administrator | Bound |
+|---|---|---|---|
+| `shadow` | 0.991 | 0.993 | at most 1.03 |
+| `legacy` | 1.001 | 1.012 | at most 1.03 |
+| `precomputed`, first statement | 0.486 | 1.014 | company below 1, group at most 1.03 |
+| `precomputed`, second statement | 0.472 | 1.015 | company below 1, group at most 1.03 |
+
+- **The 9–12% step-off cost of 9660 is gone.** With the step off, the installed bodies are the previous ones.
+- **Decisions are unchanged.** The live functions matched the previous bodies in 40,576 evaluations (every active user
+  with a role, every company of the tenant, memo cold and warm). The recorded comparison found 0 differences in 48,029.
+- **Rows are unchanged.** In one snapshot, as the application role, every active user saw the same employment, person
+  and company ids through the served path and through the previous walk: 25 group administrators, 8 company
+  administrators, 51 employees and 3 others. Writes were not exercised on staging; the CI tests cover them.
+- **What a screen gains is smaller than the check.** A company administrator's count over the employment read rule took
+  the same time on a first statement and about 10% less on a repeated one. The group administrator's did not change.
+- **The `_fast` copies understate the served cost.** They measured 0.33–0.34 for the company administrator because they
+  skip the serve-decision read. Use the served functions for any later bound.
+- **Memo limit.** No measured administrator exceeded 7 pairs in a setting. The most was 4.
+
+Rollback on staging is `select app.payroll_read_access_set_mode('admin_scope_memo', 'shadow')` at READ COMMITTED, under
+a staging lease. `precomputed` on production stays blocked by the precondition above: employee import writes must be
+set-based first.
 
 ### Recorded case for Part 1.4, 15 December 2026: Person writes and `can_see_employment`
 
