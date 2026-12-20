@@ -614,7 +614,9 @@ Per descendant pair, served and warm, compared with the previous walk: 13.0 µs 
       per column block.
     - `commitEmployeeImport` saves up to 1,000 consecutive rows per group (`EMPLOYEE_IMPORT_FILE_GROUP_MAX`; `1`
       restores row by row). A refused group is undone and halved down to 4 rows, which take the per-row path, so
-      refusals keep their own words. The background job keeps its groups of at most 64 and gains the wider shape.
+      refusals keep their own words. A group that reaches the statement time limit ends grouping for that file: its
+      rows and the rest are saved row by row, and one more timeout stops the file. An operator's cancel, or a 57014
+      whose message is not exactly the server's English timeout sentence, stops it at once. The background job keeps its groups of at most 64 and gains the wider shape.
     - Migration 10250 records the Group structure tags of a multi-row assignment INSERT in one statement. Single-row
       writes, updates and Contract posting keep the row route. With a published structure, a group's tag events come
       together, in row order, before its hire events (accepted by the owner).
