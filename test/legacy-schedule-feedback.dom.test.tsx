@@ -48,9 +48,9 @@ beforeEach(() => {
 describe('legacy Schedule feedback forwarding', () => {
   it.each([
     ['#company-policy-settings', '/admin/attendance/settings/company-policy'],
-    ['#work-schedule-overtime', '/admin/attendance/settings/work-schedule-overtime'],
-    ['#overtime-rates', '/admin/attendance/settings/work-schedule-overtime'],
-    ['#backup-shift-coverage', '/admin/attendance/settings/work-schedule-overtime'],
+    ['#work-schedule-overtime', '/admin/attendance/settings'],
+    ['#overtime-rates', '/payroll/configuration/ot'],
+    ['#backup-shift-coverage', '/admin/attendance/settings/company-policy'],
     ['#registered-devices', '/admin/attendance/settings/registered-devices'],
   ])('keeps bounded feedback and supported %s at its canonical destination', (hash, target) => {
     const params = new URLSearchParams();
@@ -61,7 +61,8 @@ describe('legacy Schedule feedback forwarding', () => {
     const redirected = new URL(legacyScheduleAnchorRedirect(hash, params)!, 'https://local.example');
     expect(redirected.origin).toBe('https://local.example');
     expect(redirected.pathname).toBe(target);
-    expect(redirected.hash).toBe(hash);
+    // a7d320fa — the removed card has no element on Attendance Settings to land on.
+    expect(redirected.hash).toBe(hash === '#work-schedule-overtime' ? '' : hash);
     expect(legacyScheduleDestinationHash(target, hash)).toBe(hash);
     expect(legacyScheduleDestinationHash('/unrelated', hash)).toBe('');
     expect([...redirected.searchParams]).toEqual([['error', '拒绝 & + #?'], ['toast', 'Saved / 已保存']]);
@@ -73,7 +74,7 @@ describe('legacy Schedule feedback forwarding', () => {
       expect(legacyScheduleAnchorRedirect(hash, {error: 'Refused'})).toBeNull();
     }
     for (const value of ['', '   ', 'x'.repeat(1025), 'bad\nmessage', 'bad\u0000message']) {
-      expect(legacyWorkScheduleRedirect({error: value})).toBe('/admin/attendance/settings/work-schedule-overtime#work-schedule-overtime');
+      expect(legacyWorkScheduleRedirect({error: value})).toBe('/admin/attendance/settings');
     }
     expect(new URL(legacyWorkScheduleRedirect({error: ['first', 'second'], toast: 'x'.repeat(1024)}), 'https://local.example').searchParams.get('error')).toBe('first');
     expect(legacyWorkScheduleRedirect(Object.create({error:'inherited'}))).not.toContain('?');
@@ -118,9 +119,9 @@ describe('legacy Schedule feedback forwarding', () => {
   });
 
   it('server alias guards first, forwards allowlisted query feedback and keeps its established default anchor', async () => {
-    await expect(OldWorkSchedulePage({searchParams:Promise.resolve({error:['first & error','second'],toast:'Saved + done',target:'https://evil.example'})})).rejects.toThrow('REDIRECT:/admin/attendance/settings/work-schedule-overtime?error=first+%26+error&toast=Saved+%2B+done#work-schedule-overtime');
+    await expect(OldWorkSchedulePage({searchParams:Promise.resolve({error:['first & error','second'],toast:'Saved + done',target:'https://evil.example'})})).rejects.toThrow('REDIRECT:/admin/attendance/settings?error=first+%26+error&toast=Saved+%2B+done');
     expect(state.requireAdmin).toHaveBeenCalledOnce();
-    await expect(OldWorkSchedulePage()).rejects.toThrow('REDIRECT:/admin/attendance/settings/work-schedule-overtime#work-schedule-overtime');
+    await expect(OldWorkSchedulePage()).rejects.toThrow(/^REDIRECT:\/admin\/attendance\/settings$/);
     state.requireAdmin.mockRejectedValueOnce(new Error('Forbidden'));
     const then=vi.fn();
     await expect(OldWorkSchedulePage({searchParams:{then} as unknown as Promise<Record<string,string>>})).rejects.toThrow('Forbidden');

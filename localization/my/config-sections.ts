@@ -5,11 +5,10 @@
  * config route resolves the acting company's pack and 404s unless it declares a section with the
  * route's key (`app/payroll/configuration/guard.ts`).
  *
- * Order matches `components/statutory-tabs.tsx` (epf, socso, skbbk, eis, pcb, hrdf). SKBBK is a routed
+ * Order matches `components/statutory-tabs.tsx` (epf, socso, skbbk, eis, pcb, hrdf, ot). SKBBK is a routed
  * section but `overview: false` — it rides the SOCSO bands (674ff6a5) and is not independently
  * versioned, so it does NOT appear in the landing-page per-body version grid. Filtering to `overview`
- * yields epf, socso, eis, pcb, hrdf in that order — byte-identical to the old
- * `STATUTORY_BODIES.filter((b) => b !== 'ot')` grid.
+ * yields epf, socso, eis, pcb, hrdf, ot: every independently versioned body (overtime since board a7d320fa).
  */
 import type { ConfigSectionDescriptor } from '../country-pack';
 
@@ -22,4 +21,5 @@ export const MY_CONFIG_SECTIONS: ConfigSectionDescriptor[] = [
   { key: 'eis', labelKey: 'body_eis', href: `${BASE}/eis`, overview: true },
   { key: 'pcb', labelKey: 'body_pcb', href: `${BASE}/pcb`, overview: true },
   { key: 'hrdf', labelKey: 'body_hrdf', href: `${BASE}/hrdf`, overview: true },
+  { key: 'ot', labelKey: 'body_ot', href: `${BASE}/ot`, overview: true },
 ];

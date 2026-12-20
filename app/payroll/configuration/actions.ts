@@ -64,12 +64,8 @@ export async function setStatutoryComponentAction(formData: FormData) {
   const pack = packFor('MY');
   if (!pack) redirect(`${BASE}?error=${encodeURIComponent('No localization pack for MY.')}`);
 
-  // The overtime rate slice can now be edited from the Attendance Policy screen (feedback e776d17d:
-  // overtime is an attendance/working-hours rule, not a statutory contribution). The write still goes
-  // through this single action + setComponentOverrideMY path so kernel resolution, provenance and the
-  // statutory.component.updated event stay identical; only the redirect/revalidate target moves. An
-  // optional returnTo lets the attendance card bounce the admin back to /admin/attendance instead of the
-  // payroll BASE. Allow-list to same-origin app paths so it can't be turned into an open redirect.
+  // Each body's own tab posts here with its address as returnTo (overtime's is /payroll/configuration/ot since
+  // board a7d320fa). Allow-list to same-origin app paths so it can't be turned into an open redirect.
   const returnToRaw = String(formData.get('returnTo') ?? '').trim();
   const returnTo = /^\/[A-Za-z0-9/_-]*$/.test(returnToRaw) ? returnToRaw : BASE;
 

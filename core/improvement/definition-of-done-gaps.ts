@@ -130,7 +130,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/attendance-policy/schedule','page:/admin/attendance/approval-workflow','page:/admin/attendance/approval-workflow/new',
  'page:/admin/attendance/file-mappings/new','page:/admin/attendance/new','page:/admin/attendance/schedule',
  'page:/admin/attendance/schedule-assignment/bulk','page:/admin/attendance/schedule/new','page:/admin/attendance/settings/company-policy',
- 'page:/admin/attendance/settings/registered-devices','page:/admin/attendance/settings/work-schedule-overtime','page:/admin/card-assignment',
+ 'page:/admin/attendance/settings/registered-devices','page:/admin/card-assignment',
  'page:/admin/holidays/groups','page:/admin/holidays/groups/new','page:/admin/holidays/replacements','page:/admin/job-descriptions',
  'page:/admin/job-descriptions/configuration','page:/admin/job-descriptions/new','page:/admin/leave','page:/admin/leave-approval',
  // 9fc1a7ab Stage 1 (owner decision, 18 Dec 2026, "Yes, list them"): the new Employee Assignment and Leave Policy tabs of

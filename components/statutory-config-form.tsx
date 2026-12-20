@@ -180,7 +180,7 @@ export function assemble(s: FormState, base: StatutoryRuleset, epfFallback: EpfS
       bands: s.eisBands.map(toContribBand),
     },
     // OT is no longer edited from this advanced editor (feedback e776d17d) — it is managed on the
-    // Attendance Policy screen. Carry the whole existing ot slice through unchanged (wageCeiling +
+    // Overtime tab (/payroll/configuration/ot). Carry the whole existing ot slice through unchanged (wageCeiling +
     // both excess multipliers) so a raw-editor save never drops overtime data. `...base` above already
     // spreads base.ot, so this line is belt-and-braces to make the intent explicit and future-proof.
     ot: base.ot,
@@ -411,7 +411,7 @@ export function StatutoryConfigForm({
       )}
 
       {/* Ceilings — OT wage ceiling removed here (feedback e776d17d); overtime rates are edited on the
-          Attendance Policy screen. The stored ot slice still round-trips unchanged via assemble(). */}
+          Overtime tab. The stored ot slice still round-trips unchanged via assemble(). */}
       {show('ceilings') && (
       <Card className="p-4">
         <h2 className="mb-3 text-sm font-semibold">{t('secCeilings')}</h2>

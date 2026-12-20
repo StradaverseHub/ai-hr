@@ -42,6 +42,7 @@ it.each(locales)('preserves actual tab order, addresses, labels and active desti
    ['submenu.statutory.socso','/payroll/configuration/socso','body_socso'],['submenu.statutory.skbbk','/payroll/configuration/skbbk','body_skbbk'],
    ['submenu.statutory.eis','/payroll/configuration/eis','body_eis'],['submenu.statutory.pcb','/payroll/configuration/pcb','body_pcb'],
    ['submenu.statutory.hrdf','/payroll/configuration/hrdf','body_hrdf'],
+   ['submenu.statutory.ot','/payroll/configuration/ot','body_ot'],
   ]},
   {node:await SystemLabelsTabs({active:'profile-options'}),namespace:'admin.systemLabelsTabs',active:'/admin/settings/system-labels/profile-options',expected:[
    ['submenu.systemLabels.organisation','/admin/settings/system-labels','organisation'],['submenu.systemLabels.profileOptions','/admin/settings/system-labels/profile-options','profileOptions'],

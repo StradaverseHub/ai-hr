@@ -29,7 +29,6 @@ const ALLOWED_COMPANIES_CALLERS:Record<string,Entry>={
  'app/admin/attendance-policy/offline-clocking-data.ts':{audience:'admin',why:'Attendance Policy offline clocking settings card'},
  'app/admin/attendance/settings/company-policy/page.tsx':{audience:'admin',why:'Attendance settings: company policy'},
  'app/admin/attendance/settings/registered-devices/page.tsx':{audience:'admin',why:'Attendance settings: registered devices'},
- 'app/admin/attendance/settings/work-schedule-overtime/page.tsx':{audience:'admin',why:'Attendance settings: work schedule and overtime'},
  'app/admin/card-assignment/import/route.ts':{audience:'admin',why:'Card assignment import (isAdmin)'},
  'app/admin/card-assignment/template/route.ts':{audience:'admin',why:'Card assignment template (isAdmin)'},
  'app/admin/holidays/replacements/page.tsx':{audience:'admin',why:'Holiday replacements (scopedAdmin page)'},
@@ -98,7 +97,7 @@ describe('board 3a58ec92: admin company scope inventory',()=>{
   const self=found.filter(file=>ALLOWED_COMPANIES_CALLERS[file].audience==='self');
   const unfiltered=admin.filter(file=>!/(?<![\w$])isRoleCovered(?![\w$])/.test(code.get(file)!));
   expect(unfiltered,'An admin caller must keep only role-covered companies (core/admin-company-scope.ts isRoleCovered)').toEqual([]);
-  expect(admin.length).toBe(23);
+  expect(admin.length).toBe(22);
   expect(self.length).toBe(10);
   console.log('ADMIN_COMPANY_SCOPE '+JSON.stringify({allowedCompaniesCallers:found.length,admin:admin.length,self:self.length}));
  });
