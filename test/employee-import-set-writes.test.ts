@@ -42,7 +42,7 @@ async function build(structure:boolean):Promise<Tenant>{
  const base=await seedBase();
  const [second]=await owner.db.insert(schema.company).values({tenantId:base.tenantId,legalName:'Import Set Second Company'}).returning({id:schema.company.id});
  await owner.db.insert(schema.department).values({tenantId:base.tenantId,companyId:second.id,name:'Finance Second'});
- const [event]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'SICK',name:'Sick Event Leave',paid:true,yearCycleOverride:'event'}).returning({id:schema.leaveType.id});
+ const [event]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'SICK',name:'Sick Event Leave',paid:true,yearCycleOverride:'event',eventDaysPerEvent:'3.00'}).returning({id:schema.leaveType.id});
  await owner.db.insert(schema.attendanceRule).values({tenantId:base.tenantId,name:'Import Set Rotation'});
  await setModule(base.tenantId,'payroll','active');
  const ctx=await entitledCtx(base);
@@ -73,7 +73,7 @@ function plain(t:Tenant,i:number,companies:1|2):ImportRecord{
 }
 /** Every optional column this import knows an epoch-table writer for, and the statutory ones beside them. */
 const optional=(i:number):ImportRecord=>({first_name:'Import',personal_email:`isw-p-${i}@fixture.test`,gender:i%2?'female':'male',nationality:'Malaysia',
- correspondence_address_line_1:`${i} Fictional Road`,old_ic_number:`OLD${i}`,passport_number:`FICT${i}`,passport_expiry_date:'2031-01-01',
+ correspondence_address_line_1:`${i} Fictional Road`,old_ic_number:`OLD${i}`,passport_number:`FICT${i}`,passport_issue_date:'2021-01-01',passport_issuing_country_code:'MY',passport_expiry_date:'2031-01-01',
  bank_name:'Maybank',bank_account_no:`51400${String(i).padStart(6,'0')}`,enable_custom_holder_name:'yes',custom_holder_name:`Fictional Holder ${i}`,
  card_id:`9${String(i).padStart(5,'0')}`,attendance_photo_setting:i%2?'required':'optional',payment_method:'bank_transfer',employer_bears_socso:'yes',
  payroll_policy:'IMPSET',schedule_group:'Import Set Rotation',confirmation_date:'2026-09-01',resignation_notice_months:'2'});

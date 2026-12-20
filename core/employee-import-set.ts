@@ -203,7 +203,7 @@ export async function applyEmployeeHireGroupTx(tx:Tx,ctx:SessionContext,steps:re
  const statutoryRows=await tx.select({personId:employeeStatutoryMy.personId}).from(employeeStatutoryMy).where(and(inArray(employeeStatutoryMy.personId,personIds),eq(employeeStatutoryMy.tenantId,tenant))).for('update');
  if(statutoryRows.length)decline('statutory-exists');
  const locked=await tx.select({id:employment.id,personId:employment.personId,companyId:employment.companyId}).from(employment).where(and(inArray(employment.id,employmentIds),eq(employment.tenantId,tenant))).for('no key update');
- const companyOf=new Map(rows.map((r,i)=>[r.employmentId,hires[i].companyId]));
+ const companyOf=new Map<string,string>(rows.map((r,i)=>[r.employmentId,hires[i].companyId]));
  if(locked.length!==rows.length||locked.some(e=>e.companyId!==companyOf.get(e.id)))decline('tax-selection-context');
  await allTrue(tx,sql`select bool_and(app.is_admin_for(c)) as ok from unnest(${uuidList(companyIds)}) as u(c)`,'tax-selection-admin');
  const taxCompanies=await tx.select({id:company.id}).from(company).where(and(inArray(company.id,companyIds),eq(company.tenantId,tenant),eq(company.country,'MY')));

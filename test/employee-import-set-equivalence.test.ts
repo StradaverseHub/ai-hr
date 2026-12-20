@@ -62,7 +62,7 @@ function mainFile(){
   // Optional columns, mixed within one group: each has its own owner and, set-based, one saving statement per group.
   Object.assign(row,i%6===1?{personal_email:`eq-p-${i}@fixture.test`,gender:'female',card_id:`9${String(i).padStart(5,'0')}`}:{},
    i%6===2?{bank_name:'Maybank',bank_account_no:`51400${String(i).padStart(6,'0')}`,payment_method:'bank_transfer',employer_bears_socso:'yes'}:{},
-   i%7===3?{nationality:'Malaysia',passport_number:`FICT${i}`,passport_expiry_date:'2031-01-01',attendance_photo_setting:'required'}:{},
+   i%7===3?{nationality:'Malaysia',passport_number:`FICT${i}`,passport_issue_date:'2021-01-01',passport_issuing_country_code:'MY',passport_expiry_date:'2031-01-01',attendance_photo_setting:'required'}:{},
    i%8===5?{confirmation_date:'2026-09-01',old_ic_number:`OLD${i}`}:{},i%8===6?{resignation_notice_months:'2'}:{});
   if(i===30)row.email='not-an-email';
   if(i===31)row.employee_code='EQA0002';
@@ -213,7 +213,7 @@ it('imports set-based exactly as the per-row path, at the shape of a 70-company 
  // The file exercised what it claims: the job completed, invalid rows were rejected, the rest were hired with their
  // opening grants, dates of birth, superiors and dependents.
  const job=right.job as {state:string;counters:Record<string,number>;result:{imported:number;skipped:number;dependentsImported:number}};
- expect(job.state).toBe('completed');
+ expect(job.state,JSON.stringify([left.job,right.job]).slice(0,3000)).toBe('completed');
  expect(job.counters.total).toBe(ROWS);
  expect(job.counters.invalid).toBeGreaterThanOrEqual(4);
  expect(job.result).toMatchObject({imported:job.counters.valid,skipped:job.counters.invalid,dependentsImported:5});
