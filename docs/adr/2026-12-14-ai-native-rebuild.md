@@ -2536,5 +2536,7 @@ stores them by team key, so a later team needs no new table.
   uses a paid model: today both would do nothing.
 - **Members** have a duty (approves, handles exceptions). Membership grants nothing and sends nothing yet. Names are read
   under the viewer's row security and are not stored.
+- **Read cost.** The Teams page's ceiling goes from 40 statements in two transactions to 44 in three: the settings are one
+  transaction of their own. The new access rules are timed at 71 companies (`test/team-settings-10270-timing.test.ts`).
 
 A group administrator changes these; the service checks it again in the database, and an agent's step is refused.

@@ -90,10 +90,10 @@ describe('the members',()=>{
   await as(hr);
   expect(await addTeamMemberAction({team:'payroll',appUserId:worker,duty:'owner'})).toEqual({kind:'refused',reason:'invalid'});
   expect(await addTeamMemberAction({team:'payroll',appUserId:randomUUID(),duty:'approves'})).toEqual({kind:'refused',reason:'invalid'});
-  await owner.db.update(schema.appUser).set({archivedAt:new Date()}).where(eq(schema.appUser.id,worker));
-  expect(await addTeamMemberAction({team:'payroll',appUserId:worker,duty:'approves'})).toEqual({kind:'refused',reason:'invalid'});
-  await as(one);expect(await addTeamMemberAction({team:'payroll',appUserId:hr,duty:'approves'})).toEqual({kind:'refused',reason:'access'});
   await expect(addTeamMember(await as(worker),{team:'payroll',appUserId:hr,duty:'approves'})).rejects.toMatchObject({code:'not_administrator'});
+  await owner.db.update(schema.appUser).set({archivedAt:new Date()}).where(eq(schema.appUser.id,worker));
+  await as(hr);expect(await addTeamMemberAction({team:'payroll',appUserId:worker,duty:'approves'})).toEqual({kind:'refused',reason:'invalid'});
+  await as(one);expect(await addTeamMemberAction({team:'payroll',appUserId:hr,duty:'approves'})).toEqual({kind:'refused',reason:'access'});
  });
  it('keeps another tenant out: its administrator reads nothing here, changes nothing here, and its login cannot be a member',async()=>{
   const [tenant]=await owner.db.insert(schema.tenant).values({workosOrgId:'org_'+randomUUID(),name:'Fictional Other Group'}).returning({id:schema.tenant.id});
