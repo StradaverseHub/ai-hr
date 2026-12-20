@@ -68,7 +68,13 @@ beforeAll(async()=>{
  // a 'group' period for group (i+1)%40 (overrides the legacy group), odd ones a 'none' period (no group at all).
  // 200..249 get a FUTURE group period (starts after ON) that must not count: their legacy group stands.
  // 250..259 get a superseded group period that must not count. One more employment (an ended one) gets a legacy group.
- const active=fixture.activeEmploymentIds.slice(0,1200);
+ // The one-company administrator's company leads the list, so its staff fall under every rule below and the narrowed
+ // count is checked against real numbers, not zero against zero.
+ const singleIds=(await owner.client<{id:string}[]>`select id from employment where company_id=${fixture.singleCompanyId}::uuid
+   and id = any(${[...fixture.activeEmploymentIds]}::uuid[]) order by id limit 80`).map(r=>r.id);
+ expect(singleIds.length,'the one-company administrator has active staff').toBeGreaterThan(3);
+ const singleSet=new Set(singleIds);
+ const active=[...singleIds,...fixture.activeEmploymentIds.filter(id=>!singleSet.has(id))].slice(0,1200);
  expect(active).toHaveLength(1200);
  for(let g=0;g<40;g++){
   const ids=active.filter((_,i)=>i%40===g);
