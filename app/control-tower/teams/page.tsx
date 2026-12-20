@@ -8,13 +8,16 @@ import { PAYROLL_TEAM } from '@/core/teams/definitions';
 import { PAYROLL_LOOP_HREF, currentStage, payrollStages, type StageState } from '@/core/teams/payroll-stages';
 import { OperationsTabs } from '../operations-tabs';
 import { ATTENTION, DONE, pill } from '../loops/payroll-cycle/loop-states';
+import { StartRunCard } from './start-run-card';
 
 /** AI-native rebuild, phase 1 slice P1-4 — AI Centre › Operations › Teams.
  *
  * The Payroll team: its two agents, and its three loops as rows of stages for one month, with the stages only a person may
  * do marked. Where each stage stands is the loops' own record (core/teams/payroll-stages.ts over payrollCycleOverview),
- * read under the viewer's row-level security; nothing here reads or computes pay, and nothing here starts work. Guarded by
- * requireAdmin, as every Operations page is. AI Centre, never Noveri. */
+ * read under the viewer's row-level security; nothing here reads or computes pay. Guarded by
+ * requireAdmin, as every Operations page is. AI Centre, never Noveri.
+ *
+ * P1-5: while a company's month is ready to start, the Pre-salary loop also offers to open its draft run. */
 const TONE: Readonly<Record<StageState, string | undefined>> = { done: DONE, working: undefined, needs_person: ATTENTION, not_yet: 'text-muted-foreground', off: 'text-muted-foreground' };
 const LINK = 'inline-flex min-h-9 items-center text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11';
 
@@ -23,6 +26,7 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
   const query = await searchParams;
   const [t, f, view] = await Promise.all([getTranslations('aiCentre.teams'), getFormatter(), payrollCycleOverview(s, { period: query.period })]);
   const stages = payrollStages(view);
+  const ready = view.companies.filter(company => company.salary.state === 'ready_to_start').map(company => ({ id: company.companyId, name: company.companyName }));
   const month = f.dateTime(new Date(`${view.period}-01T00:00:00Z`), { month: 'long', year: 'numeric', timeZone: 'UTC' });
   return (
     <div className={pageWideCls}>
@@ -62,6 +66,7 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
                   );
                 })}
               </ol>
+              {loop.key === 'preSalary' && ready.length > 0 && <StartRunCard companies={ready} period={view.period} />}
               <Link href={`${PAYROLL_LOOP_HREF[loop.key]}?period=${view.period}`} aria-label={t('openLoop', { loop: t(`loop.${loop.key}`) })} className={cn(LINK, 'mt-2')}>{t('open')}</Link>
             </Card>
           );

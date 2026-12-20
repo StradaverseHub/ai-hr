@@ -2506,6 +2506,34 @@
         "needs_person": "Cần con người",
         "not_yet": "Chưa bắt đầu",
         "off": "Tắt"
+      },
+      "startRun": {
+        "intro": "Tháng này đã sẵn sàng bắt đầu. Hãy kiểm tra, rồi mở kỳ lương nháp.",
+        "company": "Công ty",
+        "prepare": "Kiểm tra",
+        "checking": "Đang kiểm tra…",
+        "cardTitle": "Mở kỳ lương nháp cho {company}?",
+        "month": "Tháng",
+        "cycle": "Chu kỳ lương",
+        "paymentDate": "Ngày thanh toán",
+        "cardNote": "Thao tác này mở bản nháp cho toàn công ty. Nó không tính toán và không trả lương cho ai. Bạn có thể xóa bản nháp trên trang Quy trình tính lương.",
+        "confirm": "Mở kỳ lương nháp",
+        "opening": "Đang mở…",
+        "discard": "Để sau",
+        "done": "Kỳ lương nháp của {company} đã được mở.",
+        "openPayroll": "Đến trang Quy trình tính lương",
+        "refused": {
+          "access": "Bạn không có quyền thực hiện việc này. Bạn cần phụ trách lương của công ty này và có quyền dùng AI Centre.",
+          "monthClosed": "Tháng này đã đóng.",
+          "alreadyHasRun": "Tháng này đã có kỳ lương.",
+          "noCycle": "Công ty này chưa có chu kỳ lương thường kỳ. Hãy thiết lập trước.",
+          "usePayrollProcess": "Công ty này có nhiều chu kỳ lương. Hãy mở kỳ lương trên trang Quy trình tính lương.",
+          "changed": "Có thay đổi kể từ lần kiểm tra này. Hãy kiểm tra lại.",
+          "expired": "Lần kiểm tra này đã hết hạn. Hãy kiểm tra lại.",
+          "aiStopped": "AI Centre đã dừng hoặc đã đạt giới hạn. Hãy mở kỳ lương trên trang Quy trình tính lương.",
+          "busy": "Kỳ lương đang được mở. Tải lại trang để xem kết quả.",
+          "unavailable": "Không thể thực hiện. Hãy thử lại, hoặc mở kỳ lương trên trang Quy trình tính lương."
+        }
       }
     }
   },

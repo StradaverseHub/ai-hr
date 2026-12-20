@@ -377,6 +377,9 @@ describe('the slice is additive',()=>{
   expect(confirm.importers,'core/change-cards/confirm gained an importer').toEqual(['app/assistant/change-card-actions.ts']);
   const token=runImportRatchet({root,scan,boundary:'core/change-cards/token',allowedImporters:cards,allowlist:[]});
   expect(token.importers,'core/change-cards/token gained an importer').toEqual(['components/ai-centre/conversation-reply.tsx']);
+  // Phase 1, P1-5: the Payroll team's card to open a draft run. Its server actions are its one run-time reader.
+  const startRun=runImportRatchet({root,scan,boundary:'core/change-cards/start-run',allowedImporters:cards,allowlist:[]});
+  expect(startRun.importers.filter(file=>file!=='app/control-tower/teams/start-run-card.tsx'),'core/change-cards/start-run gained an importer').toEqual(['app/control-tower/teams/actions.ts']);
   // The confirm actions are the card's own: the client component posts to them, and nothing else does.
   const actions=runImportRatchet({root,scan,boundary:'app/assistant/change-card-actions',allowedImporters:()=>false,allowlist:[]});
   expect(actions.importers).toEqual(['components/ai-centre/change-card-actions.tsx']);
@@ -391,9 +394,10 @@ describe('the slice is additive',()=>{
   // Slice S3b: and the chat's change cards, which prepare and confirm (core/change-cards).
   // Slice S4: the agent runner prepares, commits and closes a mandate run's changes (core/agent-run/runner.ts) and digests
   // a run's input with the checkpoint's canonical JSON (core/agent-run/admit.ts).
+  // Phase 1, P1-5: and the Payroll team's card to open a draft run (core/change-cards/start-run.ts).
   // Slice S7: and Today's card of a mandate run (core/agent-run/today.ts), which opens, confirms and declines it.
   expect(path.importers,'core/checkpoint gained a run-time importer').toEqual(['core/agent-run/admit.ts','core/agent-run/runner.ts',
-   'core/agent-run/today.ts','core/change-cards/confirm.ts','core/change-cards/prepare.ts','core/tool-catalogue/fixed-tools.ts','scripts/ai-retention-runner.ts']);
+   'core/agent-run/today.ts','core/change-cards/confirm.ts','core/change-cards/prepare.ts','core/change-cards/start-run.ts','core/tool-catalogue/fixed-tools.ts','scripts/ai-retention-runner.ts']);
   expect(readFileSync(root+'scripts/ai-retention-runner.ts','utf8').match(/core\/checkpoint\/[a-z-]+/g)).toEqual(['core/checkpoint/expiry']);
  });
  it('the catalogue\'s only run-time caller is the agent runner of slice S4',()=>{

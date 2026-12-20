@@ -5,7 +5,7 @@
  * does, and links each loop's own page for the month. Every locale renders with no missing message, says AI Centre and
  * never Noveri. */
 import {afterEach,describe,expect,it,vi} from 'vitest';
-import {cleanup,render,screen,within} from '@testing-library/react';
+import {cleanup,fireEvent,render,screen,within} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import {NextIntlClientProvider} from 'next-intl';
 import {withAiCentre} from './helpers/ai-centre-messages';
@@ -34,6 +34,8 @@ vi.mock('../lib/session',()=>({getSession:async()=>state.session}));
 vi.mock('../core/entitlements',()=>({isModuleEnabled:()=>true,isModuleEnabledOrFalse:()=>true}));
 vi.mock('../core/loops/payroll-cycle-views',()=>({payrollCycleOverview:async(_ctx:unknown,options:{period?:string})=>{
  state.reads.push(options.period);return {period:'2026-11',companies:state.companies,audit:null};}}));
+const posts=vi.hoisted(()=>({prepare:vi.fn(),confirm:vi.fn(),discard:vi.fn()}));
+vi.mock('../app/control-tower/teams/actions',()=>({prepareStartRunAction:posts.prepare,confirmStartRunAction:posts.confirm,discardStartRunAction:posts.discard}));
 import TeamsPage from '../app/control-tower/teams/page';
 
 const check=(key:string,open=0,waiting=0)=>({key,status:'open',open,waiting,warnings:0,info:0});
@@ -45,7 +47,7 @@ async function show(locale:Locale='en',role:'hr_admin'|'manager'|'employee'='hr_
  const node=await TeamsPage({searchParams:Promise.resolve({period:'2026-11'})}) as ReactNode;
  return render(<NextIntlClientProvider locale={locale} messages={messagesFor(locale) as any} timeZone="Asia/Kuala_Lumpur" onError={error=>{throw error;}}>{node}</NextIntlClientProvider>);
 }
-afterEach(()=>{cleanup();state.reads=[];state.companies=[COMPANY];});
+afterEach(()=>{cleanup();state.reads=[];state.companies=[COMPANY];for(const post of Object.values(posts))post.mockReset();});
 state.companies=[COMPANY];
 const loopOf=(key:string)=>document.querySelector(`[data-team-loop="${key}"]`) as HTMLElement;
 
@@ -85,5 +87,36 @@ describe('the Teams page',()=>{
   await show(locale);
   expect(document.querySelectorAll('[data-team-stage]')).toHaveLength(14);
   expect(document.body.textContent).not.toMatch(/Noveri|aiCentre\./);
+ });
+});
+
+describe('opening the month\'s draft run (P1-5)',()=>{
+ const READY={...COMPANY,salary:{state:'ready_to_start',runs:[]}};
+ const CARD={kind:'card',token:'sealed',view:{company:'Fictional A Sdn Bhd',payPeriod:'2026-11',cycle:'Fictional monthly',paymentDate:'2026-11-28'}};
+ it('is offered only while a company is ready to start',async()=>{
+  await show();expect(screen.queryByTestId('start-run')).toBeNull();cleanup();
+  state.companies=[READY];await show();expect(within(loopOf('preSalary')).getByTestId('start-run')).toBeInTheDocument();
+ });
+ it('checks first, shows what would open, and opens it only on the second press',async()=>{
+  state.companies=[READY];posts.prepare.mockResolvedValue(CARD);posts.confirm.mockResolvedValue({kind:'done'});await show();
+  fireEvent.click(screen.getByRole('button',{name:'Check'}));
+  expect(await screen.findByText('Open a draft run for Fictional A Sdn Bhd?')).toBeInTheDocument();
+  expect(posts.prepare).toHaveBeenCalledWith({companyId:COMPANY.companyId,payPeriod:'2026-11'});
+  expect(posts.confirm).not.toHaveBeenCalled();
+  expect(screen.getByText('28 Nov 2026')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Open the draft run'}));
+  expect(await screen.findByRole('status')).toHaveTextContent('The draft run for Fictional A Sdn Bhd is open.');
+  expect(posts.confirm).toHaveBeenCalledWith({token:'sealed'});
+ });
+ it('says why it was refused, and a card that changed must be checked again',async()=>{
+  state.companies=[READY];posts.prepare.mockResolvedValue(CARD);posts.confirm.mockResolvedValue({kind:'refused',reason:'changed'});await show();
+  fireEvent.click(screen.getByRole('button',{name:'Check'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Open the draft run'}));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Something changed since this was checked.');
+  expect(screen.getByRole('button',{name:'Check'})).toBeInTheDocument();
+ });
+ it('has words for every refusal in every language',()=>{
+  const reasons=['access','monthClosed','alreadyHasRun','noCycle','usePayrollProcess','changed','expired','aiStopped','busy','unavailable'];
+  for(const locale of ['en','ms','zh','vi','ta','th'] as const)expect(Object.keys(messagesFor(locale).aiCentre.teams.startRun.refused).sort(),locale).toEqual([...reasons].sort());
  });
 });

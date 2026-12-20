@@ -2506,6 +2506,34 @@
         "needs_person": "Needs a person",
         "not_yet": "Not started",
         "off": "Off"
+      },
+      "startRun": {
+        "intro": "The month is ready to start. Check it, then open the draft payroll run.",
+        "company": "Company",
+        "prepare": "Check",
+        "checking": "Checking…",
+        "cardTitle": "Open a draft run for {company}?",
+        "month": "Month",
+        "cycle": "Payroll cycle",
+        "paymentDate": "Payment date",
+        "cardNote": "This opens a draft for the whole company. It calculates nothing and pays nobody. You can delete the draft on the Payroll Process page.",
+        "confirm": "Open the draft run",
+        "opening": "Opening…",
+        "discard": "Not now",
+        "done": "The draft run for {company} is open.",
+        "openPayroll": "Go to Payroll Process",
+        "refused": {
+          "access": "You do not have access to do this. You need to run payroll for this company and have access to AI Centre.",
+          "monthClosed": "This month is closed.",
+          "alreadyHasRun": "This month already has a payroll run.",
+          "noCycle": "This company has no regular payroll cycle. Set one up first.",
+          "usePayrollProcess": "This company has more than one payroll cycle. Open the run on the Payroll Process page.",
+          "changed": "Something changed since this was checked. Check it again.",
+          "expired": "This check has expired. Check it again.",
+          "aiStopped": "AI Centre is stopped or has reached its limit. Open the run on the Payroll Process page.",
+          "busy": "This is already being opened. Reload the page to see the result.",
+          "unavailable": "This could not be done. Try again, or open the run on the Payroll Process page."
+        }
       }
     }
   },

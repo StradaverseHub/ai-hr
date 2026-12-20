@@ -2506,6 +2506,34 @@
         "needs_person": "Perlukan manusia",
         "not_yet": "Belum bermula",
         "off": "Dimatikan"
+      },
+      "startRun": {
+        "intro": "Bulan ini sedia untuk dimulakan. Semak dahulu, kemudian buka draf larian gaji.",
+        "company": "Syarikat",
+        "prepare": "Semak",
+        "checking": "Menyemak…",
+        "cardTitle": "Buka draf larian untuk {company}?",
+        "month": "Bulan",
+        "cycle": "Kitaran gaji",
+        "paymentDate": "Tarikh bayaran",
+        "cardNote": "Ini membuka draf untuk seluruh syarikat. Ia tidak mengira apa-apa dan tidak membayar sesiapa. Anda boleh memadam draf itu di halaman Proses Gaji.",
+        "confirm": "Buka draf larian",
+        "opening": "Membuka…",
+        "discard": "Bukan sekarang",
+        "done": "Draf larian untuk {company} telah dibuka.",
+        "openPayroll": "Pergi ke Proses Gaji",
+        "refused": {
+          "access": "Anda tiada akses untuk melakukan ini. Anda perlu mengendalikan gaji syarikat ini dan mempunyai akses kepada AI Centre.",
+          "monthClosed": "Bulan ini telah ditutup.",
+          "alreadyHasRun": "Bulan ini sudah mempunyai larian gaji.",
+          "noCycle": "Syarikat ini tiada kitaran gaji biasa. Sediakan satu dahulu.",
+          "usePayrollProcess": "Syarikat ini mempunyai lebih daripada satu kitaran gaji. Buka larian di halaman Proses Gaji.",
+          "changed": "Ada perubahan sejak semakan ini. Semak semula.",
+          "expired": "Semakan ini telah tamat tempoh. Semak semula.",
+          "aiStopped": "AI Centre dihentikan atau telah mencapai hadnya. Buka larian di halaman Proses Gaji.",
+          "busy": "Larian ini sedang dibuka. Muat semula halaman untuk melihat hasilnya.",
+          "unavailable": "Ini tidak dapat dilakukan. Cuba lagi, atau buka larian di halaman Proses Gaji."
+        }
       }
     }
   },

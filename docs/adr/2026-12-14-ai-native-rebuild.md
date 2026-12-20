@@ -2514,3 +2514,12 @@ keep, so there is no migration and no new job. A stage with no record is "Not st
 
 Not in this part: members, the team's dial and spend limit (they need stored settings), agents running the stages
 themselves, and the efficiency page.
+
+### P1-5 Opening the month's draft run from the team's page
+
+While a company's month is ready to start, the Pre-salary loop offers an administrator a card: "Check" prepares
+`payroll.start_run` through the checkpoint and shows the company, month, cycle and payment date; "Open the draft run"
+confirms it. The owner's preview runs again at confirm, so a month opened elsewhere in between is refused. No model has a
+part in it and no migration is needed.
+
+The card's sealed token shares its code with the chat's card (`core/change-cards/box.ts`), each under its own domain.
