@@ -85,6 +85,8 @@ function mixed(t:Tenant,count:number):ImportRecord[]{
   // Columns that need each other stay together.
   if(some.payment_method||some.enable_custom_holder_name||some.custom_holder_name||some.bank_name||some.bank_account_no)
    for(const k of ['bank_name','bank_account_no','enable_custom_holder_name','custom_holder_name'])some[k]=all[k];
+  const passport=['nationality','passport_number','passport_issue_date','passport_issuing_country_code','passport_expiry_date'];
+  if(passport.some(k=>some[k]))for(const k of passport)some[k]=all[k];
   return{...plain(t,i,2),...some,direct_superior:i===7?'ISW0011':''} as ImportRecord;
  });
  const headers=[...new Set(rows.flatMap(r=>Object.keys(r)))];
@@ -162,7 +164,9 @@ describe('a file saved in groups equals the same file saved row by row',()=>{
   const a=await build(structure),b=await build(structure);
   const rowByRow=await run(a,mixed(a,40),false,family(40)),grouped=await run(b,mixed(b,40),true,family(40));
   expect(grouped.result.failed).toEqual([]);
-  expect(grouped.result.imported).toBe(40);
+  // Every row of the fixture is valid, so nothing was skipped before saving.
+  const problems=[rowByRow.result,grouped.result].map(r=>({fileErrors:r.fileErrors,skipped:r.skipped,rejected:(r as {rejected?:unknown[]}).rejected?.slice(0,5),failed:r.failed.slice(0,5)}));
+  expect(grouped.result.imported,JSON.stringify(problems)).toBe(40);
   expect(grouped.result).toMatchObject({imported:rowByRow.result.imported,dependentsImported:rowByRow.result.dependentsImported,failed:rowByRow.result.failed});
   const left=await snapshot(a),right=await snapshot(b);
   expect((right.tables.employee_dependent as unknown[]).length).toBe(family(40).length);
@@ -193,6 +197,8 @@ describe('a file saved in groups equals the same file saved row by row',()=>{
    const a=await build(false),b=await build(false);
    const rowByRow=await run(a,mixed(a,30),false),grouped=await run(b,mixed(b,30),true);
    expect(grouped.result.imported).toBe(0);
+   // Every row passes the checks before saving, so each problem below is the database's own.
+   expect(grouped.result.failed.map(f=>f.outcome).filter(o=>o!=='stopped'&&o!=='cancelled')).toEqual([]);
    expect(grouped.result.failed.filter(f=>f.outcome==='stopped').map(f=>f.employeeCode)).toEqual(['ISW0005','ISW0021','ISW0022']);
    const companyLabel=(t:Tenant)=>(value:unknown)=>JSON.parse(t.companies.reduce((s,c,i)=>s.replaceAll(c.id,`company:${i}`),JSON.stringify(value)));
    expect(companyLabel(b)(grouped.result.failed)).toEqual(companyLabel(a)(rowByRow.result.failed));
