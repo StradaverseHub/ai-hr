@@ -28,6 +28,7 @@ export const STATUTORY_SUBMENU = [
  {id:'submenu.statutory.eis',key:'eis',href:'/payroll/configuration/eis',labelKey:'body_eis'},
  {id:'submenu.statutory.pcb',key:'pcb',href:'/payroll/configuration/pcb',labelKey:'body_pcb'},
  {id:'submenu.statutory.hrdf',key:'hrdf',href:'/payroll/configuration/hrdf',labelKey:'body_hrdf'},
+ {id:'submenu.statutory.ot',key:'ot',href:'/payroll/configuration/ot',labelKey:'body_ot'},
 ] as const;
 export const LEAVE_INQUIRY_SUBMENU = [
  {id:'submenu.leaveInquiry.balances',key:'balances',href:'/leave/employee-balances',labelKey:'employeeBalances'},

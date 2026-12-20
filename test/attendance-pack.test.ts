@@ -397,7 +397,7 @@ describe('ADR-0080 rung 2: nav parity with the pre-retrofit sidebar', () => {
     },
     {
       href: '/admin/attendance-policy/schedule',
-      why: 'Work Schedule — its per-company working-week editor is the Company Policy Settings card on the Schedule screen’s General tab, and since 6d091cc0 (r301) the tenant overtime rates, registered devices and backup-shift coverage are the Work Schedule & Overtime Rates card beside it. This route is a requireAdmin() redirect to that card (#work-schedule-overtime), kept registered because the screenKey is a permission identity.',
+      why: 'Work Schedule — its per-company working-week editor is the Company Policy Settings card on the Schedule screen’s General tab, and since a7d320fa the Work Schedule & Overtime Rates page that took the rest is removed (rates in Payroll, shift pay on each shift, coverage on Company Policy Settings). This route is a requireAdmin() redirect to Attendance Settings, kept registered because the screenKey is a permission identity.',
     },
     /**
      * r428 (83c0d3c8 contest) — Work Locations. The reporter asked to remove the row and keep "Locations"

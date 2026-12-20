@@ -1127,7 +1127,7 @@ export const SCREENS: readonly ScreenEntry[] = [
     // riding THIS column: same guard, same admin surface, and the reverse-completeness case only asks that
     // every guarded route on disk be covered — a second nav row does not make it a second screen.
     // 6d091cc0 (r301): all four routes below are requireAdmin() REDIRECT STUBS now — their content is the Schedule
-    // Group, Company Policy Settings and Work Schedule & Overtime Rates cards (and the editor panels) on
+    // Group and Company Policy Settings screens (the Work Schedule & Overtime Rates page went in a7d320fa), from
     // '/admin/attendance/schedule'. They stay registered here because this screenKey is a permission identity and
     // each stub still calls the guard before it redirects; removing them would silently revoke grants that name it.
     routes: [
@@ -1356,6 +1356,8 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/payroll/configuration/eis',
       '/payroll/configuration/pcb',
       '/payroll/configuration/hrdf',
+      // a7d320fa: the statutory overtime rates, back from Attendance › Settings. Same scopedAdmin guard as its siblings.
+      '/payroll/configuration/ot',
       // efe1d230: the payroll guide route (R24 5db3ae48's guided end-to-end view) is RETIRED — the route is
       // deleted and its eight-check readiness report moved to /payroll/setup?readiness=full, which is
       // already covered by the '/payroll/setup' entry below under this same scopedAdmin key. The entry

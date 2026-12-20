@@ -130,7 +130,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/attendance-policy/schedule','page:/admin/attendance/approval-workflow','page:/admin/attendance/approval-workflow/new',
  'page:/admin/attendance/file-mappings/new','page:/admin/attendance/new','page:/admin/attendance/schedule',
  'page:/admin/attendance/schedule-assignment/bulk','page:/admin/attendance/schedule/new','page:/admin/attendance/settings/company-policy',
- 'page:/admin/attendance/settings/registered-devices','page:/admin/attendance/settings/work-schedule-overtime','page:/admin/card-assignment',
+ 'page:/admin/attendance/settings/registered-devices','page:/admin/card-assignment',
  'page:/admin/holidays/groups','page:/admin/holidays/groups/new','page:/admin/holidays/replacements','page:/admin/job-descriptions',
  'page:/admin/job-descriptions/configuration','page:/admin/job-descriptions/new','page:/admin/leave','page:/admin/leave-approval',
  // 9fc1a7ab Stage 1 (owner decision, 18 Dec 2026, "Yes, list them"): the new Employee Assignment and Leave Policy tabs of
@@ -189,7 +189,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/lifecycle/requisitions/onboarding','page:/me/calendar','page:/me/ea','page:/me/home','page:/me/letters',
  'page:/me/lifecycle','page:/me/tp3','page:/payroll/borang-8a/preview','page:/payroll/borang-8b/preview','page:/payroll/borang-a/preview',
  'page:/payroll/borang-bbcd/preview','page:/payroll/configuration','page:/payroll/configuration/eis','page:/payroll/configuration/epf',
- 'page:/payroll/configuration/hrdf','page:/payroll/configuration/pcb','page:/payroll/configuration/skbbk','page:/payroll/configuration/socso',
+ 'page:/payroll/configuration/hrdf','page:/payroll/configuration/ot','page:/payroll/configuration/pcb','page:/payroll/configuration/skbbk','page:/payroll/configuration/socso',
  'page:/payroll/control-tower','page:/payroll/cp39/preview','page:/payroll/cp8d/preview','page:/payroll/formula-builder',
  'page:/payroll/formula-builder/new','page:/payroll/history-import/logs','page:/payroll/income-tax-recalculation','page:/payroll/individual-payslip',
  'page:/payroll/multi-cycle-worksheet','page:/payroll/payslip-information','page:/payroll/process','page:/payroll/process/result',

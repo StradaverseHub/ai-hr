@@ -11,6 +11,8 @@ const catalog=vi.hoisted(()=>({locale:'en',messages:{} as typeof en}));
 vi.mock('next-intl/server',()=>({getTranslations:async(namespace:string)=>createTranslator({locale:catalog.locale,messages:catalog.messages,namespace:namespace as never,onError:error=>{throw error;}})}));
 vi.mock('../components/attendance-settings-navigation',()=>({AttendanceSettingsNavigation:()=>null}));
 vi.mock('../app/admin/attendance/shift-actions',()=>({createShiftAction:vi.fn(),updateShiftAction:vi.fn()}));
+// The pay section (a7d320fa) is an async server component of its own; this file is about the shift form.
+vi.mock('../app/admin/attendance-policy/shift-pay-settings',()=>({ShiftPaySettings:()=>null}));
 import {ShiftForm,type ShiftRow} from '../app/admin/attendance/shift-form';
 
 const shift:ShiftRow={id:'full-flexi-guidance',name:'Fictional Full Flexi',code:'FF-GUIDANCE',type:'full_flexi',startTime:null,endTime:null,

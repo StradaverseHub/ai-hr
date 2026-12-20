@@ -32,7 +32,9 @@
 /** The Schedule screen — the LIST of Schedule Groups since 665de026. */
 export const SCHEDULE = '/admin/attendance/schedule';
 export const COMPANY_POLICY = '/admin/attendance/settings/company-policy';
-export const WORK_SCHEDULE_OVERTIME = '/admin/attendance/settings/work-schedule-overtime';
+/** a7d320fa — the Work Schedule & Overtime Rates page is removed; its parts live on these screens and on each shift's page. */
+export const ATTENDANCE_SETTINGS = '/admin/attendance/settings';
+export const STATUTORY_OVERTIME = '/payroll/configuration/ot';
 export const REGISTERED_DEVICES = '/admin/attendance/settings/registered-devices';
 
 /** Element ids of the cards the retired routes land on. Each is rendered exactly once. */

@@ -13,7 +13,6 @@ export const ATTENDANCE_SETTINGS_CARDS = [
   { key: 'allowance', href: '/admin/attendance-allowance' },
   { key: 'locations', href: '/admin/work-locations/clocking' },
   { key: 'companyPolicy', href: '/admin/attendance/settings/company-policy' },
-  { key: 'workScheduleOvertime', href: '/admin/attendance/settings/work-schedule-overtime' },
   { key: 'registeredDevices', href: '/admin/attendance/settings/registered-devices' },
   { key: 'approvalWorkflow', href: '/admin/attendance/approval-workflow' },
   { key: 'overtimePatterns', href: '/admin/attendance/settings/overtime-patterns' },

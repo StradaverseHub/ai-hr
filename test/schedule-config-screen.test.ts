@@ -127,9 +127,9 @@ describe('e4471e3c (r287) — the Schedule screen ABSORBED Schedule Group and Wo
   it('…and this screen RENDERS what both held; their old addresses are guarded redirects to the matching card', () => {
     const src = read(PAGE_REL);
     expect(src).toContain('<ScheduleGroupCard');
-    for(const marker of ["t('shiftsTitle')",'<CompanyPolicyCard','<WorkScheduleOvertimeCard',"t('gapsTitle')"])
+    for(const marker of ["t('shiftsTitle')",'<CompanyPolicyCard','<BackupShiftCoverageCard',"t('gapsTitle')"])
       expect(src,`${marker} has its own destination`).not.toContain(marker);
-    for(const [destination,component] of [['company-policy','CompanyPolicyCard'],['work-schedule-overtime','WorkScheduleOvertimeCard'],['registered-devices','RegisteredDevicesCard']] as const){
+    for(const [destination,component] of [['company-policy','CompanyPolicyCard'],['company-policy','BackupShiftCoverageCard'],['registered-devices','RegisteredDevicesCard']] as const){
       const page=read(`app/admin/attendance/settings/${destination}/page.tsx`);
       expect(page).toContain('scopedAdmin()');expect(page).toContain(`<${component}`);
       expect(REGISTERED_ROUTES.has(`/admin/attendance/settings/${destination}`)).toBe(true);

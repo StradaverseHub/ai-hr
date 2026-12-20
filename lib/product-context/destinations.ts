@@ -160,6 +160,8 @@ const under=(route:string,area:string)=>route===area||route.startsWith(area+'/')
 export const FORWARD_STUBS:ReadonlySet<string>=new Set(['/control-tower','/control-tower/actions','/control-tower/opportunities','/payroll/reports',
  '/control-tower/agents/inventory','/control-tower/agents/orchestrator','/admin/rewards',
  '/admin/attendance/settings/formula-builder','/admin/attendance/settings/formula-builder/new',
+ // Board a7d320fa: removed; its overtime rates are /payroll/configuration/ot, its shift pay is on each shift's page.
+ '/admin/attendance/settings/work-schedule-overtime',
  // Board 7288d2cc: the Security Center overview is removed; its address forwards to the first Security Center page.
  '/admin/security-center']);
 /** Native workflow grants and an active View As session cannot be inferred from a coarse role or module. */
@@ -274,7 +276,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/attendance/schedule-assignment/bulk','admin',null],['/admin/attendance/schedule/new','admin',null],
  ['/admin/attendance/settings','admin',null],['/admin/attendance/settings/company-policy','admin',null],
  ['/admin/attendance/settings/overtime-patterns','admin',null],['/admin/attendance/settings/registered-devices','admin',null],
- ['/admin/attendance/settings/work-schedule-overtime','admin',null],['/admin/audit','admin',null],['/admin/card-assignment','admin','attendance'],
+ ['/admin/audit','admin',null],['/admin/card-assignment','admin','attendance'],
  ['/admin/claims','admin',null],['/admin/claims/limits','admin',null],['/admin/claims/mileage','admin',null],
  ['/admin/claims/reimbursements','admin',null],['/admin/holidays','admin',null],['/admin/holidays/groups','admin',null],
  ['/admin/holidays/groups/new','admin',null],['/admin/holidays/replacements','admin',null],['/admin/job-descriptions','admin',null],
@@ -351,7 +353,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/payroll/borang-8b/preview','admin','payroll'],['/payroll/borang-a/listing','admin','payroll'],['/payroll/borang-a/preview','admin','payroll'],
  ['/payroll/borang-bbcd/listing','admin','payroll'],['/payroll/borang-bbcd/preview','admin','payroll'],
  ['/payroll/configuration','admin','payroll'],['/payroll/configuration/eis','admin','payroll'],['/payroll/configuration/epf','admin','payroll'],
- ['/payroll/configuration/hrdf','admin','payroll'],['/payroll/configuration/pcb','admin','payroll'],
+ ['/payroll/configuration/hrdf','admin','payroll'],['/payroll/configuration/ot','admin','payroll'],['/payroll/configuration/pcb','admin','payroll'],
  ['/payroll/configuration/skbbk','admin','payroll'],['/payroll/configuration/socso','admin','payroll'],['/payroll/control-tower','admin','payroll'],
  ['/payroll/cp39/preview','admin','payroll'],['/payroll/cp8d/preview','admin','payroll'],['/payroll/exclusion','admin','payroll'],['/payroll/formula-builder','admin','payroll'],
  ['/payroll/formula-builder/new','admin','payroll'],['/payroll/history-import','admin','payroll'],['/payroll/history-import/logs','admin','payroll'],['/payroll/history-import/records','admin','payroll'],

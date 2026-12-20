@@ -35,12 +35,9 @@ export function StatutoryComponentForm({
   labels: Record<string, string>;
   lockedBody?: ScalarBody;
   /** Optional same-origin app path the action redirects/revalidates back to after saving. Defaults to
-   *  /payroll/configuration in the action. The Attendance Policy screen passes /admin/attendance so the
-   *  relocated OT-rates form returns the admin to Attendance instead of Payroll (feedback e776d17d). */
+   *  /payroll/configuration in the action; each body's own tab passes its address. */
   returnTo?: string;
-  /** Which bodies the picker offers when not locked. The statutory page passes ['epf','hrdf'] so overtime
-   *  is no longer configurable under Payroll statutory settings (feedback e776d17d); the OT editor lives on
-   *  the Attendance Policy screen via lockedBody="ot". */
+  /** Which bodies the picker offers when not locked. */
   bodies?: ScalarBody[];
 }) {
   const [body, setBody] = useState<ScalarBody>(lockedBody ?? bodies[0] ?? 'epf');
