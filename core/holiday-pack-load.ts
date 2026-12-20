@@ -4,7 +4,7 @@
  * bulk_job_kind 'holiday_pack_load', default lane).
  *
  * WHO. An HR administrator (lib/authz-model isAdmin) whose ROLE covers at least one company of the pack's country
- * (core/read.ts allowedCompanies filtered by core/admin-company-scope.ts isRoleCovered; working at a company never
+ * (core/read.ts allowedCompaniesTx filtered by core/admin-company-scope.ts isRoleCovered; working at a company never
  * counts). Holidays are tenant-wide rows (no company column), so the company check decides only whether the person may
  * load this country's calendar at all: an administrator of a Singapore company alone is refused a Malaysia load. The
  * check runs at preview, at admission (same transaction) and again in every step, under the creator's current grants.
@@ -47,7 +47,7 @@ import { enqueueBulkJobTx, listBulkJobsTx, type BulkJobRow } from './bulk-job';
 import type { BulkJobHandler, BulkJobPrepared, BulkJobRefused, BulkJobStep, BulkJobStepOutcome } from './bulk-job-worker';
 import { holidayDatesByEmployment } from './holidays';
 import { packHolidayValues, type PackHolidayValues } from './holiday-pack-rows';
-import { allowedCompanies } from './read';
+import { allowedCompaniesTx } from './read';
 
 export const HOLIDAY_PACK_LOAD_JOB = 'holiday_pack_load';
 /** Holidays (or group ticks) per step; each step is its own chunk transaction (owner, 19 Dec 2026: about ten). */
@@ -120,13 +120,14 @@ const keyOf = (r: { holidayDate: string; state: string | null }) => `${r.holiday
 const sameName = (a: string, b: string) => a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase();
 
 /**
- * The authority check: an administrator whose role covers a company of `country`. allowedCompanies is one set-based read
- * in its own transaction; the country is read for those companies in the caller's transaction. Returns the role-covered
+ * The authority check: an administrator whose role covers a company of `country`. Both reads (the companies, then
+ * their country) run in the caller's transaction: the worker calls this inside a job transaction, and its background
+ * lane is one connection, so a transaction of its own here would wait for itself. Returns the role-covered
  * company ids of every country (the affected-applications read is bounded to them).
  */
 export async function holidayPackAuthorityTx(tx: Tx, ctx: SessionContext, country: string): Promise<string[]> {
   if (!isAdmin(ctx)) throw new HolidayPackLoadRefused('notAdmin');
-  const covered = (await allowedCompanies(ctx)).filter(isRoleCovered).map((c) => c.id);
+  const covered = (await allowedCompaniesTx(tx, ctx)).filter(isRoleCovered).map((c) => c.id);
   if (!covered.length) throw new HolidayPackLoadRefused('noCompany');
   const [row] = await tx.execute<{ ok: boolean }>(sql`select exists(select 1 from company
     where tenant_id=${ctx.tenantId}::uuid and country=${country}
