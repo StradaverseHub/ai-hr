@@ -171,6 +171,18 @@ it('says the Rewards data sync is still failing when the night before failed too
  expect(again.body).toContain('2026-12-05');
 });
 
+it('names the Leave helper that withdrew a request, and only for the database\'s own mandate stamp',()=>{
+ const selected=createNotificationRegistry(readers)['leave-request.self-cancelled'];
+ if(!selected||Array.isArray(selected))throw Error('One explicit self-cancelled recipe required');
+ const facts={leaveTypeName:'Fictional Leave',startDate:'2026-12-21',endDate:'2026-12-22'};
+ const person='An employee withdrew their Fictional Leave application (2026-12-21 → 2026-12-22).';
+ expect(selected.render(facts,event).body).toBe(person);
+ expect(selected.render({...facts,agentAttribution:{v:1,kind:'mandate',agentKey:'leave'}},event).body)
+  .toBe("An employee's Leave helper withdrew their Fictional Leave application (2026-12-21 → 2026-12-22).");
+ for(const agentAttribution of [null,'leave',{kind:'loop',agentKey:'leave'},{kind:'mandate',agentKey:'other'}])
+  expect(selected.render({...facts,agentAttribution},event).body).toBe(person);
+});
+
 const preparationRecipes=[
  {eventType:'reward-unit.preparation-released',port:'rewardPreparationReleased',kind:'rewards.preparation-released',copy:'release'},
  {eventType:'reward-unit.preparation-changed',port:'rewardPreparationChanged',kind:'rewards.preparation-changed',copy:'change'},
