@@ -21,4 +21,5 @@ it('renders all six real catalogues and keeps an unsubmitted form intact when ch
   expect(screen.getByRole('textbox',{name:'Unsubmitted draft'})).toHaveValue('Keep my draft');
   expect(screen.getByLabelText('Request clock')).toHaveTextContent('2026-11-04T00:00:00.000Z');
  }
-});
+// Seven cold loads of the full catalogs: about 3 s locally, just over the 5 s default on hosted runners (board 0364a272).
+},20_000);

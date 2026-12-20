@@ -7,27 +7,42 @@ import {PERFORMANCE_AREA_TABS} from '../packs/performance/onehr/tab-model';
 describe('composed application navigation declarations, not permission or execution proof',()=>{
  it('preserves every existing shell identity and composes published owner references',()=>{
   const app=declaredApplicationNavigationCatalogue(),shell=declaredNavigationCatalogue();
-  // The combined inventory contains 226 durable identities, including Contract and Offboarding postings, Recruitment and employee referrals.
-  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(226);
+  // The combined inventory contains 231 durable identities (board 0364a272 adds Organisation names; board a9cfdca9 adds Role / User Groups as a shell row and a submenu;
+  // board 6c833a14 adds Payroll Exclusion; board 8fa0a31d retired the duplicate Security Center overview row; board f25224d0's
+  // Reward Desk v42 menu has 15 Rewards lines, as there were before), including Contract and Offboarding postings, Recruitment and employee referrals.
+  // Board a8305c22 adds Search Error ID as a shell row and a submenu (+2); board 0364a272 adds Organisation names (+1).
+  // Board 773bab8f adds Support Tickets' three rows: My Tickets, Submit a Ticket and the Support Desk (+3).
+  // Board 67ecc50f retires the Leave Data Import rail row (-1); board 60c7dca0 adds Leave › HR Request on Behalf and Approve on Behalf (+2).
+  // Board 73772a36 (revision 3) adds Leave Management as a Leave > HR rail row (+1): it left the Settings cards.
+  // Board 6e7d2d2f adds Payroll › Transaction Submission as a shell row (+1): 237.
+  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(237);
   expect(app.declarations.slice(0,shell.declarations.length)).toEqual(shell.declarations);
+  // Board 8fa0a31d: the overview row's binding is retired; the moved Security Center rows keep their identities, in the
+  // revision-2 menu order.
+  expect(app.declarations.some(row=>row.id==='shell.securityCenter')).toBe(false);
+  expect(app.declarations.some(row=>row.id==='shell.leaveDataImport')).toBe(false);
+  expect(app.declarations.find(row=>row.id==='shell.leaveManagement')).toMatchObject({sourceOwner:'packs/leave/index.ts',sourceKey:'shell-slot:leaveManagement',declaredHref:'/admin/leave-config/leave-management'});
+  expect(app.declarations.filter(row=>row.sourceOwner==='lib/security-center-navigation.ts'&&row.id.startsWith('shell.')).map(row=>row.id)).toEqual([
+   'shell.securityPermissions','shell.rolesUserGroups','shell.passwordPolicy','shell.users','shell.functionAccess','shell.createLogin','shell.inviteUser','shell.searchErrorId',
+  ]);
   expect(app.declarations.find(row=>row.id==='shell.contractPersonnelPostings')).toMatchObject({sourceOwner:'lib/navigation/shell-inventory.ts',sourceKey:'shell-slot:contractPersonnelPostings',declaredHref:'/lifecycle/contracts/postings'});
   expect(app.declarations.find(row=>row.id==='shell.offboardingPostings')).toMatchObject({sourceOwner:'lib/navigation/shell-inventory.ts',sourceKey:'shell-slot:offboardingPostings',declaredHref:'/lifecycle/offboarding/postings'});
   expect(app.declarations.find(row=>row.id==='shell.recruitment')).toMatchObject({sourceOwner:'packs/recruitment/index.ts',sourceKey:'shell-slot:recruitment',declaredHref:'/recruitment'});
   expect(app.declarations.find(row=>row.id==='shell.myReferrals')).toMatchObject({sourceOwner:'lib/navigation/shell-inventory.ts',sourceKey:'shell-slot:myReferrals',declaredHref:'/me/referrals'});
   const sources:object[]=[...CENTRE_TABS,...Object.values(CENTRE_SECTIONS).flat(),...PAYROLL_CYCLE_PAGES,...SECURITY_PAGES,...PERFORMANCE_AREA_TABS];
   for(const registry of MODULE_SUBMENU_REGISTRIES)sources.push(...registry.items);
-  expect(sources).toHaveLength(59);
+  expect(sources).toHaveLength(61);
   for(const descriptor of sources)expect(app.declarations.filter(row=>row.descriptor===descriptor)).toHaveLength(1);
-  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(226);
-  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(226);
-  expect(app.declarations.find(row=>row.id==='shell.rewardsAllReviews')).toMatchObject({
-   sourceOwner:'packs/rewards/index.ts',sourceKey:'shell-slot:rewardsAllReviews',declaredHref:'/rewards/reviews',
+  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(237);
+  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(237);
+  // Board f25224d0 (Reward Desk v42): the menu's own lines; earlier rows became owned subpaths and Quick actions entries.
+  expect(app.declarations.find(row=>row.id==='shell.rewardDeskHome')).toMatchObject({
+   sourceOwner:'packs/rewards/index.ts',sourceKey:'shell-slot:rewardDeskHome',declaredHref:'/rewards',
   });
-  expect(app.declarations.find(row=>row.id==='shell.rewardsPromotions')).toMatchObject({
-   sourceOwner:'packs/rewards/index.ts',sourceKey:'shell-slot:rewardsPromotions',declaredHref:'/rewards/promotions',
-  });
-  expect(app.declarations.find(row=>row.id==='shell.rewardsSharedConfiguration')).toMatchObject({sourceKey:'shell-slot:rewardsSharedConfiguration',declaredHref:'/admin/rewards/review-plans'});
-  expect(app.declarations.find(row=>row.id==='shell.rewardsHistoryUpload')).toMatchObject({sourceKey:'shell-slot:rewardsHistoryUpload',declaredHref:'/rewards/history-upload'});
+  expect(app.declarations.find(row=>row.id==='shell.rewardDeskCycleReadiness')).toMatchObject({sourceKey:'shell-slot:rewardDeskCycleReadiness',declaredHref:'/admin/rewards/cycle-readiness'});
+  expect(app.declarations.find(row=>row.id==='shell.rewardDeskOrganisation')).toMatchObject({sourceKey:'shell-slot:rewardDeskOrganisation',declaredHref:'/admin/rewards/organisation'});
+  expect(app.declarations.find(row=>row.id==='shell.rewardDeskDataCentre')).toMatchObject({sourceKey:'shell-slot:rewardDeskDataCentre',declaredHref:'/admin/rewards/data-centre'});
+  expect(app.declarations.some(row=>row.id==='shell.rewardsAllReviews'||row.id==='shell.rewardsPromotions'||row.id==='shell.rewardsHistoryUpload')).toBe(false);
   expect(app.declarations.some(row=>row.id==='shell.rewardsReviewCycles'||row.id.startsWith('submenu.rewards.'))).toBe(false);
  });
  it('names the actual static-tab renderers while retaining their native policy owners',()=>{

@@ -1,7 +1,9 @@
 'use server';
 
 import { requireAdmin } from '@/lib/authz';
-import { ENTITLEMENT_TEMPLATES, fail, failEntitlements, okEntitlements, okToast } from '@/app/admin/_redirects';
+import { redirect } from 'next/navigation';
+import { publicErrorMessage } from '@/lib/public-error';
+import { ENTITLEMENT_TEMPLATES, fail, failEntitlements, failSetup, okEntitlements, okSetup, okToast } from '@/app/admin/_redirects';
 import { orgCriteriaFromFields, countOrgCriteriaTargets } from '@/core/org-criteria';
 import {
   createEligibilityRule,
@@ -76,8 +78,43 @@ function returnFor(fd: FormData): string {
   return String(fd.get('embeddedLeaveTypeId') ?? '').trim();
 }
 
-/** Success: back to the embedded step if that is where the form was, otherwise the standalone screen. */
+/** 16282297 phase B — the new leave type's set-up posts `setupLeaveTypeId` instead, so a table saved on its
+ *  Entitlement Tables step returns to that step. Only a well-formed id is honoured: it is interpolated into a fixed
+ *  internal path (lib/leave-type-setup.ts), never used as a URL. */
+function setupReturnFor(fd: FormData): string {
+  const id = String(fd.get('setupLeaveTypeId') ?? '').trim();
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id : '';
+}
+
+/**
+ * 9fc1a7ab (Stage 1) — the two Leave Configuration tabs a table form can be typed on besides the ones above:
+ *  · `assignmentLeaveTypeId` — Employee Assignment (who gets which table, the default table);
+ *  · `embeddedReturnView=policy` beside `embeddedLeaveTypeId` — the leave type's "What they are entitled to" step,
+ *    which is a step of the Leave Policy tab now.
+ * Same rule as the set-up's: only a well-formed id, interpolated into a fixed internal path.
+ */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function assignmentReturnFor(fd: FormData): string {
+  const id = String(fd.get('assignmentLeaveTypeId') ?? '').trim();
+  return UUID.test(id) ? id : '';
+}
+function policyReturnFor(fd: FormData): string {
+  const id = returnFor(fd);
+  return fd.get('embeddedReturnView') === 'policy' && UUID.test(id) ? id : '';
+}
+function backTo(path: string, id: string, query: string): never {
+  // No revalidatePath (the frame-redraw ratchet): both pages are dynamic, so the redirect draws them fresh.
+  redirect(`${path}${path.includes('?') ? '&' : '?'}${query}#type-${id}`);
+}
+
+/** Success: back to the set-up or the embedded step if that is where the form was, otherwise the standalone screen. */
 function saved(fd: FormData, msg: string): never {
+  const setup = setupReturnFor(fd);
+  if (setup) okSetup(msg, setup);
+  const assignment = assignmentReturnFor(fd);
+  if (assignment) backTo(`/admin/leave-config/assignment?leaveType=${assignment}`, assignment, `toast=${encodeURIComponent(msg)}`);
+  const policy = policyReturnFor(fd);
+  if (policy) backTo('/admin/leave-config/policy', policy, `toast=${encodeURIComponent(msg)}`);
   const embedded = returnFor(fd);
   if (embedded) okEntitlements(msg, embedded);
   okToast(ENTITLEMENT_TEMPLATES, msg);
@@ -85,6 +122,12 @@ function saved(fd: FormData, msg: string): never {
 
 /** Failure: the same rule. A message about a form the operator can no longer see is not a message. */
 function refused(fd: FormData, e: unknown): never {
+  const setup = setupReturnFor(fd);
+  if (setup) failSetup(e, setup);
+  const assignment = assignmentReturnFor(fd);
+  if (assignment) backTo(`/admin/leave-config/assignment?leaveType=${assignment}`, assignment, `error=${encodeURIComponent(publicErrorMessage(e))}`);
+  const policy = policyReturnFor(fd);
+  if (policy) backTo('/admin/leave-config/policy', policy, `error=${encodeURIComponent(publicErrorMessage(e))}`);
   const embedded = returnFor(fd);
   if (embedded) failEntitlements(e, embedded);
   fail(ENTITLEMENT_TEMPLATES, e);

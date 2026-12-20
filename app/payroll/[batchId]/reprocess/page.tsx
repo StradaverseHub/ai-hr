@@ -5,8 +5,8 @@ import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
-import { batchSummary, payrollEmployeeSelectionPage, payrollReprocessResultIdentities, decodeReprocessEmployeeOutcomes, getReprocessJob, listBatches, reprocessEligibility, reprocessStaleSelection } from '@/core/payroll';
-import { payslipLessEligibleWithSkipPage, listRecomputeDisclosure, listTaxHeldEmployees } from '@/core/payroll-view';
+import { batchSummary, payrollEmployeeSelectionPage, payrollReprocessResultIdentities, decodeReprocessEmployeeOutcomes, getReprocessJob, listBatches, reprocessEligibility, reprocessHeldSelection, reprocessSelectAll, reprocessStaleSelection, REPROCESS_SELECT_ALL_CEILING } from '@/core/payroll';
+import { reprocessRequiredWithSkipPage, listRecomputeDisclosure, listTaxHeldEmployees } from '@/core/payroll-view';
 import { STATUTORY_BASE_KEYS, type StatutoryBaseKey, type StatutoryLineKey } from '@/core/payslip-recompute';
 import { isModuleEnabledOrFalse } from '@/core/entitlements';
 import { Card, EmployeeCode, EmployeeName, ErrorBanner, PageHeader, SectionHeader, pageWideCls } from '@/components/ui';
@@ -19,13 +19,15 @@ import { formatMoney } from '@/lib/money';
 // months, company, cycle and status selection was thrown away. Whitelisted by shape, never echoed raw.
 import {parsePageQuery} from '@/lib/pagination';
 import { payrollListReturnTo } from '@/lib/return-to';
-import { ReprocessForm, type ReprocessAddCandidate, type ReprocessCandidate } from './reprocess-form';
+import { randomUUID } from 'node:crypto';
+import { ReprocessForm, type ReprocessCandidate, type ReprocessRequiredRow, type ReprocessSelectAll, type ReprocessStaleRow, type ReprocessTab } from './reprocess-form';
 // b372e923 — one Payroll Result href per result row, joined to this run's payslips by employment. The
 // join lives in its own module so the "opens somebody else's result" failure can be checked row by row
 // against a real reprocessed run; see the module header for why that is not a four-line inline map.
 // The href is spent on the EMPLOYEE NAME (rev.2, below) — the destination did not change, only what
 // the operator clicks to reach it.
 import { ReprocessOutcomePanel, reprocessStoppedMessageKey } from './outcomes';
+import { isNoPayrollResignedPending } from '@/lib/payroll-reprocess-outcome-label';
 import { ReprocessJobPanel } from './reprocess-progress';
 
 /**
@@ -91,7 +93,7 @@ export default async function ReprocessPage({
   searchParams,
 }: {
   params: Promise<{ batchId: string }>;
-  searchParams: Promise<{ error?: string; job?: string; from?: string;page?:string;size?:string;newPage?:string;newSize?:string;q?:string;tab?:string;held?:string }>;
+  searchParams: Promise<{ error?: string; job?: string; from?: string;page?:string;size?:string;q?:string;tab?:string;held?:string;selectAll?:string }>;
 }) {
   const s = await requireAdmin();
   const t = await getTranslations('payroll.batch');
@@ -202,12 +204,23 @@ export default async function ReprocessPage({
   // the screen's total reconciles with that count.
   const stale = await reprocessStaleSelection(s, batchId);
 
-  // 6aee208b — two tabs over the run's payslips: Reprocess Required (the stale ones) and Processed / No
-  // Change (everyone else). A URL parameter on this same page, so changing tab is a router replace that keeps
-  // the form (and its selection) mounted. No `tab` ⇒ the reader opens Reprocess Required when it has anyone.
-  const tab = sp.tab === 'required' || sp.tab === 'unchanged' ? sp.tab : 'default';
-  const selection=await payrollEmployeeSelectionPage(s,{batchId,kind:'reprocess',page:parsePageQuery(sp),search:sp.q,tab});
-  const candidates: ReprocessCandidate[] = selection.rows.map((sl) => ({
+  // a1a80747 — Reprocess Required is ONE list (`reprocessRequiredWithSkipPage`): the payslips the run marked out of date
+  // ("Changed") and everyone eligible for the month with no payslip on it yet ("New"), each employee once, searched,
+  // counted and paged in SQL. Processed / No Change is every other payslip, with its money (`payrollEmployeeSelectionPage`'s
+  // unchanged tab). A URL parameter on this same page, so changing tab is a router replace that keeps the form (and its
+  // selection) mounted.
+  // a1a80747 r3 — THREE TABS. That one list is split in the same statement: Reprocess Required keeps who the run still owes
+  // processing and is not skipped for income tax (the number the Payroll Process list prints as "employees affected");
+  // Skipped holds the rest — skipped for income tax (held by processing or by a Reprocess's own tax check), nothing
+  // payable, not owed on this run — each with its reason, never ticked for the operator. No `tab` ⇒ Skipped for
+  // "Process held employees", else Reprocess Required when anybody is on it, else Processed / No Change.
+  const tab = sp.tab === 'required' || sp.tab === 'skipped' || sp.tab === 'unchanged' ? sp.tab : 'default';
+  const listTab = tab === 'skipped' || (tab === 'default' && sp.held === '1') ? 'skipped' : 'required';
+  const required=await reprocessRequiredWithSkipPage(s,{batchId,page:parsePageQuery(sp),search:sp.q,tab:listTab});
+  const current: ReprocessTab = tab !== 'default' ? tab : listTab === 'skipped' ? 'skipped'
+    : required.requiredRunTotal > 0 ? 'required' : 'unchanged';
+  const selection=await payrollEmployeeSelectionPage(s,{batchId,kind:'reprocess',page:parsePageQuery(sp),search:sp.q,tab:'unchanged'});
+  const candidates: ReprocessCandidate[] = current !== 'unchanged' ? [] : selection.rows.map((sl) => ({
     employmentId: sl.employmentId,
     employeeCode: sl.employeeCode,
     name: sl.name,
@@ -218,33 +231,51 @@ export default async function ReprocessPage({
     reprocessedTimes: Math.max(0, (sl.version ?? 1) - 1),
     stale: sl.stale,
   }));
-  /** The same screen on the other tab: page back to 1, every other parameter (search, sizes, from) kept. */
-  const tabHref = (to: 'required' | 'unchanged') => {
+  // fbcf706d — a New row is somebody eligible for this month with NO payslip on this run; pressing the button pays
+  // them (the same period window and readiness checks the engine applies). Plain serialisable data.
+  const requiredRows: ReprocessRequiredRow[] = current !== 'unchanged' ? required.rows.map((r): ReprocessRequiredRow => r.kind === 'added'
+    ? { kind: 'added', employmentId: r.employmentId, employeeCode: r.employeeCode, name: r.name, hiredOn: r.hiredOn,
+        outsideScope: r.outsideScope, blockers: r.blockers, warnings: r.warnings, skip: r.skip,
+        owed: r.owed, notOwedReason: r.notOwedReason, taxSkipped: r.taxSkipped }
+    : { kind: 'recalculated', employmentId: r.employmentId, employeeCode: r.employeeCode, name: r.name, taxSkipped: r.taxSkipped,
+        // 6c833a14 — excluded from payroll for the whole month: the row routes to Remove from run, not a recalculation.
+        ...(r.payrollExcluded ? { payrollExcluded: true } : {}) }) : [];
+  /** This screen with these parameters changed (and the page back to 1); every other parameter (search, sizes, from) kept.
+   * A one-time Select all token is never carried on. */
+  const hrefWith = (set: Record<string, string>) => {
     const next = new URLSearchParams();
-    for (const [k, v] of Object.entries(sp)) if (typeof v === 'string' && v !== '' && !['page', 'tab', 'error'].includes(k)) next.set(k, v);
-    next.set('tab', to);
+    for (const [k, v] of Object.entries(sp)) if (typeof v === 'string' && v !== '' && !['page', 'tab', 'error', 'selectAll', 'held'].includes(k)) next.set(k, v);
+    for (const [k, v] of Object.entries(set)) next.set(k, v);
     return `/payroll/${batchId}/reprocess?${next.toString()}`;
   };
+  const tabHref = (to: ReprocessTab) => hrefWith({ tab: to });
 
-  // fbcf706d — everyone eligible for this month with NO payslip on this run. Until now nothing on any
-  // screen said these people existed, and the only way to pay them was Reset, which throws away the
-  // month's processing and its record and re-runs the whole company. The read resolves the SAME period
-  // window the engine computes and calls the same readiness checks, so what is listed here is what
-  // pressing the button will actually do. Plain serialisable data — no closures cross to the client.
-  // c3258a72 — `skip` is the run's own decision that there is nothing to pay them (no monthly basic and no
-  // positive money on any door), narrowed exactly as the run page narrows its notice; the form puts those
-  // rows in their own Skipped group instead of New / Pending.
-  const additions=await payslipLessEligibleWithSkipPage(s,{batchId,page:parsePageQuery({page:sp.newPage,size:sp.newSize}),search:sp.q});
-  const newCandidates: ReprocessAddCandidate[] = additions.rows.map((r) => ({
-    employmentId: r.employmentId,
-    employeeCode: r.employeeCode,
-    name: r.name,
-    hiredOn: r.hiredOn,
-    outsideScope: r.outsideScope,
-    blockers: r.blockers,
-    warnings: r.warnings,
-    skip: r.skip,
-  }));
+  // a1a80747 r3 — "Process held employees" on the Skipped tab: tick exactly the employees skipped for income tax whom the
+  // run still owes and who can be added, on every page. Without the multi-cycle module only the processing holds can be
+  // added (016276b7), so they are narrowed to those.
+  let focusRows: ReprocessStaleRow[] | undefined;
+  if (sp.held === '1') {
+    focusRows = await reprocessHeldSelection(s, { batchId, onlyIds: multiCycle ? undefined : taxHeldIds });
+  }
+  const focus = focusRows ? focusRows.map((r) => r.employmentId) : focusIds;
+
+  // a1a80747 r3 — SELECT ALL on the open tab. The link carries a one-time token naming its tab; when the address carries
+  // a token for the tab on screen, the whole tab is read once (`reprocessSelectAll`: identities only, search applied)
+  // and the form adds them to the selection.
+  // 7aaff171 — the Skipped tab has it too (r3 left it off; the reporter asked for it): the whole Skipped tab of THIS run,
+  // the same reader and the same 20,000 ceiling as Process held employees, not-ready New rows left out.
+  const totalOnTab = current === 'required' ? required.requiredTotal : current === 'skipped' ? required.skippedTotal : selection.tabCounts.unchanged;
+  const token = /^(required|skipped|unchanged)\.([0-9a-f-]{36})$/.exec(sp.selectAll ?? '');
+  const asked = token && token[1] === current
+    ? await reprocessSelectAll(s, { batchId, tab: current, search: sp.q })
+    : null;
+  const selectAll: ReprocessSelectAll = {
+    total: totalOnTab,
+    searching: (sp.q ?? '').trim() !== '',
+    href: hrefWith({ tab: current, ...(sp.page ? { page: sp.page } : {}), selectAll: `${current}.${randomUUID()}` }),
+    applied: asked && token ? { token: token[2], rows: asked.rows, tooMany: asked.tooMany, max: REPROCESS_SELECT_ALL_CEILING } : null,
+  };
+  const heldHref = hrefWith({ tab: 'skipped', held: '1' });
 
   // 97a9b0ab — every recomputation this run has had, each diffed against the calculation it replaced
   // with the cause named. It reads `payroll_employee_result_history`, NOT domain events, so the Audit
@@ -269,14 +300,22 @@ export default async function ReprocessPage({
   // Exact references in the recorded job result are the only job/history join. Earlier jobs
   // did not record them: keep their history available without guessing from timestamps.
   const outcomes = thisJob ? decodeReprocessEmployeeOutcomes(thisJob.result, thisJob.employmentIds) : null;
-  const held = (thisJob?.result as {heldEmploymentIds?:unknown}|null)?.heldEmploymentIds;
-  const finished = new Set(outcomes?.map(row=>row.employmentId));
-  const pendingIds = [...new Set([
-    ...(thisJob?.status==='failed' && outcomes !== null ? thisJob.employmentIds.filter(id=>!finished.has(id)) : []),
-    ...(Array.isArray(held) ? held.filter((id):id is string=>typeof id==='string' && UUID_RE.test(id)) : []),
-  ])];
   const jobRowIds = new Set(outcomes?.flatMap(outcome => outcome.historyId ? [outcome.historyId] : []) ?? []);
   const earlier = disclosure.filter(row => !jobRowIds.has(row.id));
+  // 8a3de8ae — THE SELECTION STARTS FRESH WHEN THE JOB ENDS. The form seeds its ticks once per mount, and the redirect
+  // that carries the job id mounts it while the job is still queued or running, so the people being reprocessed were
+  // still stale and were ticked again; the refresh when the job settled kept that mount and those ticks. The key now
+  // changes exactly once more, when the job ends (completed, or stopped = failed): a fresh mount seeded from what the
+  // run says NOW — successes are no longer stale, failures still are, tax-held people are on Skipped and never
+  // pre-ticked. Queued → running does not remount; tab, page and search changes keep the mount as before. No client
+  // effect: the existing refresh when the job settles is what delivers the new key.
+  const jobFinished = thisJob !== null && (thisJob.status === 'completed' || thisJob.status === 'failed');
+  const formKey = thisJob ? (jobFinished ? `${thisJob.id}:done` : thisJob.id) : 'selection';
+  // 8a3de8ae — the employees THIS job reprocessed successfully (its own recorded outcomes, already fenced to this run),
+  // so Processed / No Change can say Reprocessed for an employee the job just ADDED (their payslip is at version 1).
+  const reprocessedNow = outcomes?.filter((o) => o.status === 'reprocessed').map((o) => o.employmentId) ?? [];
+  // c44996cc — resigned before the month, old payslip still on the run: labelled on Reprocess Required.
+  const resignedPendingNow = outcomes?.filter(isNoPayrollResignedPending).map((o) => o.employmentId) ?? [];
 
   const money = (n: unknown) => formatMoney(n, currency);
   /** What moved, in the words of the diff: gross first when it moved, then each statutory line. */
@@ -317,7 +356,8 @@ export default async function ReprocessPage({
         <ReprocessOutcomePanel outcomes={outcomes} history={disclosure} slips={slips} run={batch}
           currency={currency} batchId={batchId} from={listFrom} jobId={thisJob.id}
           stoppedEmployee={readStoppedEmployee(thisJob.result,thisJob.employmentIds)}
-          selected={thisJob.employmentIds.length} stopped={thisJob.status === 'failed'} stoppedCode={thisJob.stopCode} />
+          selected={thisJob.employmentIds.length} stopped={thisJob.status === 'failed'} stoppedCode={thisJob.stopCode}
+          taxReviewHref={eligibility.taxReviewHref} />
       )}
       {thisJob?.status === 'completed' && outcomes === null && (
         <Card className="px-4 py-3 text-sm">
@@ -340,27 +380,32 @@ export default async function ReprocessPage({
                 ADDITION, whose first payslip collects the one-offs already waiting for that person
                 exactly as the original processing would have. Saying only the first half would now be
                 a false reassurance, so the second half is stated whenever the group is on screen. */}
-            {additions.runTotal > 0 && ` ${t('reprocessNewCollects')}`}
+            {required.addedRunTotal > 0 && ` ${t('reprocessNewCollects')}`}
           </p>
           {/* b372e923 — `from` rides the SUBMIT, not just the address bar. The action redirects, and a
               redirect builds a brand-new URL: without this the reprocess result lands on a URL carrying
               no filter query, and every Payroll Result link the result table then draws drops the
               operator on an unfiltered list. The Remove form carries it the same way. */}
           <ReprocessForm
-            key={thisJob?.id ?? 'selection'}
+            key={formKey}
             batchId={batchId}
+            reprocessedNow={reprocessedNow}
+            resignedPendingNow={resignedPendingNow}
             employees={candidates}
-            newCandidates={newCandidates}
-            focusIds={focusIds}
+            required={requiredRows}
+            focusIds={focus}
+            focusRows={focusRows}
+            selectAll={selectAll}
+            taxReviewHref={eligibility.taxReviewHref ?? null}
+            heldHref={heldHref}
             stale={stale}
-            pendingIds={pendingIds}
-            previousJobId={thisJob?.id}
             jobRunning={thisJob?.status==='queued' || thisJob?.status==='running'}
             currency={currency}
             from={listFrom ?? null}
-            paging={{existing:selection.state,additions:additions.state,runTotal:selection.runTotal+additions.runTotal,existingTotal:selection.runTotal,search:sp.q??'',
-              tabs:selection.tab==='all'?undefined:{current:selection.tab,counts:selection.tabCounts,
-                hrefs:{required:tabHref('required'),unchanged:tabHref('unchanged')}}}}
+            paging={{existing:current!=='unchanged'?required.state:selection.state,runTotal:selection.runTotal+required.addedRunTotal,
+              existingTotal:selection.runTotal,search:sp.q??'',
+              tabs:{current,counts:{required:required.requiredTotal,skipped:required.skippedTotal,unchanged:selection.tabCounts.unchanged},
+                hrefs:{required:tabHref('required'),skipped:tabHref('skipped'),unchanged:tabHref('unchanged')}}}}
           />
         </div>
       </Card>

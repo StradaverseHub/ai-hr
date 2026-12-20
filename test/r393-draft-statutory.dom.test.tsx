@@ -22,7 +22,9 @@ import { personnelMarkupContract, personnelCaption } from './helpers/personnel-m
  * jsdom applies no CSS and computes no layout: rendering and interaction logic only.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { act, render, screen, within, waitFor } from '@testing-library/react';
+import { choiceControl, choiceLabels, choiceValue, isSearchableChoice, pickOption } from './helpers/choice-select';
+import { EXPECTED_EPF_UI_CHOICES } from './helpers/epf-election-expectations';
 import userEvent from '@testing-library/user-event';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { useState, type ReactNode } from 'react';
@@ -76,7 +78,8 @@ const draftOf = (statutory: EmployeeDraftData['statutory'] = {}): EmployeeDraftD
   profile: { fullName: 'Nadia Yusof', primaryEmail: 'nadia@acme.test', employeeCode: 'ABC00100' },
   employment: { companyId: 'co-1', departmentId: 'dp-1', employmentType: 'full_time', hiredOn: today },
   statutory,
-  payroll: { basicSalary: '3000' },
+  // Board 2c1b2fba — Payment Method is required on a draft; Cash keeps the bank rules out of this file's way.
+  payroll: { basicSalary: '3000', paymentMethod: 'cash' },
 });
 
 let intlErrors: IntlError[] = [];
@@ -117,7 +120,20 @@ const bankStatutoryNeeds = (m: Msgs) =>
     li.querySelector('button')?.textContent === m.people.wizard.tabs.bankStatutory,
   ) ?? null;
 const activate = () => screen.getByRole('button', { name: en.people.wizard.activate }) as HTMLButtonElement;
-const optionTexts = (sel: HTMLSelectElement) => [...sel.options].map((o) => o.textContent);
+/**
+ * 9d152a92 — the EPF category (eight choices) and the Income Tax Resident list (five residencies, more on the Active
+ * card) cross the 5-choice rule, so both are the searchable ChoiceSelect: read by their rows' visible names and
+ * changed by picking a row, as a person does. The draft's controls are controlled and carry no `name`, so a draft
+ * value is read from what the closed trigger shows (or from what Save stores).
+ */
+const pick = async (control: HTMLElement | string, label: string) => {
+  pickOption(control, label); await act(async () => {});
+};
+/** The record's words for an EPF category value, from the independently declared UI contract. */
+const epfLabel = (d: Msgs['people']['detail'], value: string) =>
+  d[EXPECTED_EPF_UI_CHOICES.find((choice) => choice.value === value)!.message];
+/** The row a closed searchable field shows. */
+const shownRow = (control: HTMLElement) => choiceControl(control).textContent;
 
 beforeEach(() => {
   saveDraftAction.mockClear();
@@ -154,8 +170,9 @@ describe('§1 the three Active sections and Others Statutory, in all six locales
       expect(within(others!).getByLabelText(d.subjectToHrdf), `${loc} HRDF in Others Statutory`).toBeTruthy();
       expect(within(tax!).queryByLabelText(d.subjectToHrdf), `${loc} no HRDF under Income Tax`).toBeNull();
       // EPF: the FULL category list (seven), in the record's words.
-      const cat = within(epf!).getByLabelText(d.epfMode) as HTMLSelectElement;
-      expect(optionTexts(cat), `${loc} EPF categories`).toEqual([
+      const cat = within(epf!).getByLabelText(d.epfMode);
+      expect(isSearchableChoice(cat), `${loc} eight EPF categories: the searchable picker`).toBe(true);
+      expect(choiceLabels(cat), `${loc} EPF categories`).toEqual([
         d.epfModeAuto,
         d.epfModeManualPercentage,
         d.epfModeVoluntaryPercentage,
@@ -172,8 +189,9 @@ describe('§1 the three Active sections and Others Statutory, in all six locales
       for (const k of ['employerBearsSocso', 'employerBearsEis', 'employerBearsSkbbk'] as const)
         expect(within(socso!).getByLabelText(d[k]), `${loc} ${k}`).toBeTruthy();
       // Income Tax (PCB): the FULL residency list and Employer bears tax contribution.
-      const res = within(tax!).getByLabelText(d.incomeTaxResident) as HTMLSelectElement;
-      expect(optionTexts(res), `${loc} residency choices`).toEqual([
+      const res = within(tax!).getByLabelText(d.incomeTaxResident);
+      expect(isSearchableChoice(res), `${loc} five residencies: the searchable picker`).toBe(true);
+      expect(choiceLabels(res), `${loc} residency choices`).toEqual([
         m.people.wizard.notSet,
         d.taxResidencyResident,
         d.taxResidencyNonResident,
@@ -223,7 +241,7 @@ describe('§2 the EPF boxes appear per category, post nothing, and keep the stri
     wrap(draftOf());
     const epf = () => within(section('epf')!);
     for (const [cat, boxes] of Object.entries(EXPECT)) {
-      await userEvent.selectOptions(epf().getByLabelText(d.epfMode), cat);
+      await pick(epf().getByLabelText(d.epfMode), epfLabel(d, cat));
       // b6dbadc5 — Top-up's two rate boxes carry their own "Top-up … Rate %" captions.
       const caption = (k: keyof typeof BOXES) =>
         cat === 'voluntary_percentage' && k === 'epfEmployeeRate' ? d.epfTopupEmployeeRate
@@ -237,7 +255,7 @@ describe('§2 the EPF boxes appear per category, post nothing, and keep the stri
   it('typing writes the raw strings; a cleared box is saved as blank, not 0', async () => {
     wrap(draftOf());
     const epf = () => within(section('epf')!);
-    await userEvent.selectOptions(epf().getByLabelText(d.epfMode), 'manual_percentage');
+    await pick(epf().getByLabelText(d.epfMode), d.epfModeManualPercentage);
     await userEvent.type(epf().getByLabelText(personnelCaption(d.epfEmployeeRate)), '14.5');
     await userEvent.type(epf().getByLabelText(personnelCaption(d.epfEmployerRate)), '16');
     await save();
@@ -250,7 +268,7 @@ describe('§2 the EPF boxes appear per category, post nothing, and keep the stri
     expect(employerRate.readOnly).toBe(false);
     expect(employerRate).toBeEnabled();
     await userEvent.clear(employerRate);
-    await userEvent.selectOptions(epf().getByLabelText(d.epfMode), 'manual_both_amount');
+    await pick(epf().getByLabelText(d.epfMode), d.epfModeManualBothAmount);
     await userEvent.type(epf().getByLabelText(d.epfEmployeeAmount), '450.75');
     await userEvent.type(epf().getByLabelText(d.epfManualReason), 'Pre-1998 member');
     await save();
@@ -266,7 +284,7 @@ describe('§2 the EPF boxes appear per category, post nothing, and keep the stri
     wrap(draftOf());
     await userEvent.click(within(section('socsoEis')!).getByLabelText(d.subjectToSkbbk));
     await userEvent.click(within(section('incomeTax')!).getByLabelText(d.employerBearsTax));
-    await userEvent.selectOptions(within(section('incomeTax')!).getByLabelText(d.incomeTaxResident), 'knowledge_worker');
+    await pick(within(section('incomeTax')!).getByLabelText(d.incomeTaxResident), d.taxResidencyKnowledgeWorker);
     await save();
     const s = savedData().statutory!;
     expect(s.subjectToSkbbk, 'data.statutory.subjectToSkbbk').toBe('yes');
@@ -321,21 +339,23 @@ describe('§3 what Activate would refuse is named on the still-needed list and h
 describe('§4 a pre-r393 draft shows its Yes/No "Tax resident" as the mapped-forward choice', () => {
   const d = en.people.detail;
   it("isResident 'no' shows Non-Resident; 'yes' shows Resident; an explicit taxResidency wins", () => {
-    const res = () => within(section('incomeTax')!).getByLabelText(d.incomeTaxResident) as HTMLSelectElement;
+    // The draft's control is unnamed (it posts nothing itself), so the mapped-forward choice is the row it shows.
+    const res = () => within(section('incomeTax')!).getByLabelText(d.incomeTaxResident);
     const one = wrap(draftOf({ isResident: 'no' }));
-    expect(res().value).toBe('non_resident');
+    expect(isSearchableChoice(res())).toBe(true);
+    expect(shownRow(res())).toBe(d.taxResidencyNonResident);
     one.unmount();
     const two = wrap(draftOf({ isResident: 'yes' }));
-    expect(res().value).toBe('resident');
+    expect(shownRow(res())).toBe(d.taxResidencyResident);
     two.unmount();
     wrap(draftOf({ isResident: 'no', taxResidency: 'rep' }));
-    expect(res().value).toBe('rep');
+    expect(shownRow(res())).toBe(d.taxResidencyRep);
   });
   it('"Not subject to income tax" disables the select and shows that instead', () => {
     wrap(draftOf({ taxCategory: 'none', taxResidency: 'rep' }));
-    const res = within(section('incomeTax')!).getByLabelText(d.incomeTaxResident) as HTMLSelectElement;
-    expect(res.disabled).toBe(true);
-    expect(res.value).toBe('none');
+    const res = within(section('incomeTax')!).getByLabelText(d.incomeTaxResident);
+    expect(choiceControl(res).disabled).toBe(true);
+    expect(shownRow(res)).toBe(d.taxCategoryNone);
   });
 });
 
@@ -353,6 +373,27 @@ function BeforeField({ label, children }: { label: string; children: ReactNode }
     </label>
   );
 }
+/** The retained native rows, in order: [value, people.detail key]. Declared here, not read from production. */
+const BEFORE_EPF_ROWS = [
+  ['auto', 'epfModeAuto'],
+  ['manual_percentage', 'epfModeManualPercentage'],
+  ['voluntary_percentage', 'epfModeVoluntaryPercentage'],
+  ['semi_auto', 'epfModeSemiAuto'],
+  ['manual_employee_amount', 'epfModeManualEmployeeAmount'],
+  ['manual_employer_amount', 'epfModeManualEmployerAmount'],
+  ['manual_both_amount', 'epfModeManualBothAmount'],
+  ['none', 'epfModeExempt'],
+] as const;
+const BEFORE_RESIDENCY_ROWS = [
+  ['resident', 'taxResidencyResident'],
+  ['non_resident', 'taxResidencyNonResident'],
+  ['rep', 'taxResidencyRep'],
+  ['knowledge_worker', 'taxResidencyKnowledgeWorker'],
+  ['c_suite', 'taxResidencyCSuite'],
+  // ADR 0183 (board d8dc0a8c) — the two custom PCB choices, offered by the Active card only.
+  ['custom_fixed', 'taxResidencyCustomFixed'],
+  ['custom_rate', 'taxResidencyCustomRate'],
+] as const;
 type BeforeUiMode =
   | 'auto'
   | 'manual_percentage'
@@ -414,14 +455,7 @@ function BeforeEpfElection({ mode, employeeRate, employerRate, employeeAmount, e
     <>
       <BeforeField label={t('epfMode')}>
         <select name="epfMode" value={m} onChange={(e) => setM(e.target.value as BeforeUiMode)} className={beforeInputCls}>
-          <option value="auto">{t('epfModeAuto')}</option>
-          <option value="manual_percentage">{t('epfModeManualPercentage')}</option>
-          <option value="voluntary_percentage">{t('epfModeVoluntaryPercentage')}</option>
-          <option value="semi_auto">{t('epfModeSemiAuto')}</option>
-          <option value="manual_employee_amount">{t('epfModeManualEmployeeAmount')}</option>
-          <option value="manual_employer_amount">{t('epfModeManualEmployerAmount')}</option>
-          <option value="manual_both_amount">{t('epfModeManualBothAmount')}</option>
-          <option value="none">{t('epfModeExempt')}</option>
+          {BEFORE_EPF_ROWS.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
         </select>
       </BeforeField>
       {(showEmployeeRate || showEmployerRate) && (
@@ -471,11 +505,7 @@ function BeforeResidencySelect({ none, taxResidency }: { none: boolean; taxResid
     <select id="income-tax-resident" aria-label={t('incomeTaxResident')} name="taxResidency" value={none?'none':value} onChange={e=>setValue(e.target.value)} disabled={none} required={!none} className={beforeInputCls}>
       {none&&<option value="none">{t('taxCategoryNone')}</option>}
       <option value="" disabled>{t('taxSelectionChoose')}</option>
-      <option value="resident">{t('taxResidencyResident')}</option>
-      <option value="non_resident">{t('taxResidencyNonResident')}</option>
-      <option value="rep">{t('taxResidencyRep')}</option>
-      <option value="knowledge_worker">{t('taxResidencyKnowledgeWorker')}</option>
-      <option value="c_suite">{t('taxResidencyCSuite')}</option>
+      {BEFORE_RESIDENCY_ROWS.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
     </select>
   );
 }
@@ -483,6 +513,47 @@ function AfterResidencySelect({ none, taxResidency }: { none: boolean; taxReside
   const [value, setValue] = useState(taxResidency);
   return <TaxResidencySelect mode="form" none={none} value={value} onChange={setValue} />;
 }
+
+/**
+ * 9d152a92 — the retained contract is a native <select>; under the 5-choice rule the same field is now the searchable
+ * ChoiceSelect (eight categories; seven residencies). Everything around the control is still compared byte for byte.
+ * The control itself is compared field for field: the same posted name and value, the same shown row, the same
+ * disabled and required state, the same id and accessible name. Its classes are the shared control's own, and its
+ * rows are drawn only when the list opens, so the rows (names, order and the value behind each) are compared in the
+ * DOM, per locale, below.
+ */
+function choiceContract(markup: string): string {
+  const template = document.createElement('template');
+  template.innerHTML = markup;
+  const token = (field: Element, facts: Record<string, string | null | boolean>) => {
+    const out = document.createElement('choice-field');
+    for (const [name, value] of Object.entries(facts)) {
+      if (value === true) out.setAttribute(name, '');
+      else if (typeof value === 'string') out.setAttribute(name, value);
+    }
+    field.replaceWith(out);
+  };
+  for (const select of [...template.content.querySelectorAll('select')]) {
+    const chosen = select.querySelector('option[selected]') ?? select.querySelector('option');
+    token(select, {
+      name: select.getAttribute('name'), value: chosen?.getAttribute('value') ?? '', shown: chosen?.textContent ?? '',
+      disabled: select.hasAttribute('disabled'), required: select.hasAttribute('required'),
+      id: select.getAttribute('id'), 'aria-label': select.getAttribute('aria-label'),
+    });
+  }
+  for (const root of [...template.content.querySelectorAll('[data-enter-owner="combobox"]')]) {
+    const hidden = [...root.children].find((child) => child.matches('input[type="hidden"]'));
+    const trigger = root.querySelector('button[aria-haspopup="listbox"]')!;
+    token(root, {
+      name: hidden?.getAttribute('name') ?? null, value: hidden?.getAttribute('value') ?? '',
+      shown: trigger.querySelector('span')?.textContent ?? '',
+      disabled: trigger.hasAttribute('disabled'), required: root.querySelector('input[data-combobox-required][required]') !== null,
+      id: trigger.getAttribute('id'), 'aria-label': trigger.getAttribute('aria-label'),
+    });
+  }
+  return template.innerHTML;
+}
+const formContract = (markup: string) => personnelMarkupContract(choiceContract(markup));
 
 describe('§5 the Active EPF election and Income Tax Resident select retain the form contract (form mode)', () => {
   const html = (node: ReactNode, messages: Msgs, locale: string) =>
@@ -513,17 +584,44 @@ describe('§5 the Active EPF election and Income Tax Resident select retain the 
         const before = html(<BeforeEpfElection {...p} />, msgs as Msgs, loc);
         const after = html(<EpfElection {...p} />, msgs as Msgs, loc);
         expect(before.length, 'the before-markup rendered something').toBeGreaterThan(300);
-        expect(personnelMarkupContract(after), `${loc} ${JSON.stringify(p)}`).toBe(personnelMarkupContract(before));
+        expect(after, 'the category is the searchable field').toContain('data-enter-owner="combobox"');
+        expect(formContract(after), `${loc} ${JSON.stringify(p)}`).toBe(formContract(before));
       }
+      // The rows the opened list offers, in order, and the value each posts.
+      const d = (msgs as Msgs).people.detail;
+      const view = render(<NextIntlClientProvider locale={loc} messages={msgs as Msgs}><form><EpfElection mode="auto" employeeRate={null} employerRate={null} employeeAmount={null} employerAmount={null} manualReason={null} /></form></NextIntlClientProvider>);
+      const form = view.container.querySelector('form')!;
+      expect(isSearchableChoice('epfMode', form)).toBe(true);
+      expect(choiceLabels('epfMode', form), `${loc} EPF rows`).toEqual(BEFORE_EPF_ROWS.map(([, key]) => d[key]));
+      for (const [value, key] of BEFORE_EPF_ROWS) {
+        pickOption('epfMode', d[key], form);
+        expect(choiceValue('epfMode', form), `${loc} ${key}`).toBe(value);
+      }
+      view.unmount();
     });
     it(`${loc}: Income Tax Resident, every choice, with and without "Not subject to income tax"`, () => {
       for (const none of [false, true])
-        for (const taxResidency of ['', 'resident', 'non_resident', 'rep', 'knowledge_worker', 'c_suite']) {
+        for (const taxResidency of ['', 'resident', 'non_resident', 'rep', 'knowledge_worker', 'c_suite', 'custom_fixed', 'custom_rate']) {
           const before = html(<BeforeResidencySelect none={none} taxResidency={taxResidency} />, msgs as Msgs, loc);
           const after = html(<AfterResidencySelect none={none} taxResidency={taxResidency} />, msgs as Msgs, loc);
           expect(before.length).toBeGreaterThan(200);
-          expect(personnelMarkupContract(after), `${loc} none=${none} ${taxResidency}`).toBe(personnelMarkupContract(before));
+          expect(after, 'the residency is the searchable field').toContain('data-enter-owner="combobox"');
+          expect(formContract(after), `${loc} none=${none} ${taxResidency}`).toBe(formContract(before));
         }
+      // The rows the opened list offers (the disabled "Choose…" line first), in order, and the value each posts.
+      const d = (msgs as Msgs).people.detail;
+      const view = render(<NextIntlClientProvider locale={loc} messages={msgs as Msgs}><form><AfterResidencySelect none={false} taxResidency="" /></form></NextIntlClientProvider>);
+      const form = view.container.querySelector('form')!;
+      expect(isSearchableChoice('taxResidency', form)).toBe(true);
+      expect(choiceLabels('taxResidency', form), `${loc} residency rows`).toEqual([d.taxSelectionChoose, ...BEFORE_RESIDENCY_ROWS.map(([, key]) => d[key])]);
+      expect(choiceValue('taxResidency', form), 'no residency is preselected').toBe('');
+      expect(form.checkValidity(), 'a required choice is still owed').toBe(false);
+      for (const [value, key] of BEFORE_RESIDENCY_ROWS) {
+        pickOption('taxResidency', d[key], form);
+        expect(choiceValue('taxResidency', form), `${loc} ${key}`).toBe(value);
+      }
+      expect(form.checkValidity()).toBe(true);
+      view.unmount();
     });
   }
 
@@ -534,8 +632,11 @@ describe('§5 the Active EPF election and Income Tax Resident select retain the 
       </NextIntlClientProvider>,
     );
     const d = en.people.detail;
-    expect((screen.getByLabelText(d.epfMode) as HTMLSelectElement).getAttribute('name')).toBe('epfMode');
-    await userEvent.selectOptions(screen.getByLabelText(d.epfMode), 'manual_employer_amount');
+    // 9d152a92 — the category posts through the searchable field's hidden input under the same name.
+    expect(isSearchableChoice('epfMode')).toBe(true);
+    expect(choiceValue('epfMode')).toBe('auto');
+    await pick('epfMode', d.epfModeManualEmployerAmount);
+    expect(choiceValue('epfMode')).toBe('manual_employer_amount');
     expect(screen.getByLabelText(personnelCaption(d.epfEmployerAmount)).getAttribute('name')).toBe('epfEmployerAmount');
     expect(screen.getByLabelText(personnelCaption(d.epfManualReason)).getAttribute('name')).toBe('epfManualReason');
     expect(screen.queryByLabelText(d.epfEmployeeAmount)).toBeNull();

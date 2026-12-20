@@ -74,8 +74,18 @@ export type ResolvedPolicy = {
    *  never change what 'up' / 'down' / 'none' produce. */
   roundingThreshold?: number | null;
   /** 8fec719e — the CUSTOM ROUNDING TABLE, read ONLY by the 'custom' method. null/absent ⇒ nothing to
-   *  apply, so 'custom' with no table is byte-identical to No Rounding. See `applyRoundingBands`. */
+   *  apply, so 'custom' with no table is byte-identical to No Rounding. See `applyRoundingBands`.
+   *
+   *  a76bbe93 — the three `rounding*` fields above are the EARNED TO DATE rule: they round only what an
+   *  earned (accrual) method credits and shows. See `creditRoundingFor` (core/leave.ts). */
   roundingBands?: RoundingBand[] | null;
+  /** a76bbe93 — the leave type's ENTITLEMENT rounding rule (`leave_type.entitlement_rounding_*`), resolved by
+   *  the same filters as the three fields above. It rounds the Entitlement shown after proration and, for a
+   *  type whose leave is given up front (any method that is not earned), the days credited and the Earned to
+   *  Date figure shown for them. Never read for an earned method's accrual. See `creditRoundingFor`. */
+  entitlementRoundingMethod?: LeaveRoundingMethod;
+  entitlementRoundingThreshold?: number | null;
+  entitlementRoundingBands?: RoundingBand[] | null;
 };
 
 /**
@@ -668,6 +678,60 @@ export function isWellFormedBands(bands: unknown): bands is ServiceBand[] {
 }
 
 /**
+ * a4c7243d stage 1 — WHAT IS WRONG WITH THE SHAPE OF A SERVICE-YEAR TABLE, as one answer for the writer and the editor.
+ *
+ * The rules are exactly the ones `validateServiceBands` always enforced (and `isWellFormedBands` resolves by): the
+ * first tier starts at 0, each next tier starts where the previous one ends, only the final tier is open-ended, and it
+ * must be. What changed is that the answer now says WHICH of those is broken, so the message can use the reporter's
+ * own words: an overlap and a gap used to share one "must be contiguous" sentence. Per-row number checks (whole years,
+ * "to" above "from", days) stay in `validateServiceBands`; this looks at the ranges only and never throws.
+ *
+ * `index` is the zero-based tier the problem is reported on; `startAt` is where that tier should start.
+ */
+export type ServiceBandRangeProblem =
+  | { code: 'openNotLast'; index: number }
+  | { code: 'firstNotZero'; index: 0 }
+  | { code: 'overlap'; index: number; startAt: number }
+  | { code: 'gap'; index: number; startAt: number }
+  | { code: 'lastNotOpen'; index: number };
+
+export function serviceBandRangeProblem(
+  bands: readonly { fromYears: number; toYears: number | null }[],
+): ServiceBandRangeProblem | null {
+  if (bands.length === 0) return null;
+  // Checked first: an open-ended tier followed by another is otherwise reported as an overlap with a "start at" that
+  // does not exist, which is the one message here HR could not act on.
+  for (let i = 0; i < bands.length - 1; i++) {
+    if (bands[i].toYears === null) return { code: 'openNotLast', index: i };
+  }
+  if (bands[0].fromYears !== 0) return { code: 'firstNotZero', index: 0 };
+  for (let i = 1; i < bands.length; i++) {
+    const prevTo = bands[i - 1].toYears as number;
+    if (bands[i].fromYears < prevTo) return { code: 'overlap', index: i, startAt: prevTo };
+    if (bands[i].fromYears > prevTo) return { code: 'gap', index: i, startAt: prevTo };
+  }
+  if (bands[bands.length - 1].toYears !== null) return { code: 'lastNotOpen', index: bands.length - 1 };
+  return null;
+}
+
+/** The refusal's English sentence (the server's language for service errors). The editor shows the same problem
+ *  through its i18n keys. The quoted sentences are the reporter's own. */
+export function serviceBandRangeMessage(p: ServiceBandRangeProblem): string {
+  switch (p.code) {
+    case 'openNotLast':
+      return 'Only the final entitlement tier can have no upper limit.';
+    case 'firstNotZero':
+      return 'The first entitlement tier should start at 0 years.';
+    case 'overlap':
+      return `This service-year range overlaps with another entitlement tier. The next entitlement tier should start at ${p.startAt} years.`;
+    case 'gap':
+      return `There is a gap between these service-year ranges. Some employees may not have an applicable entitlement tier. The next entitlement tier should start at ${p.startAt} years.`;
+    case 'lastNotOpen':
+      return 'The final entitlement tier should have no upper limit, so every length of service is covered.';
+  }
+}
+
+/**
  * Leave Entitlement Rules Engine — write-time validation of the service-band array (the runtime resolver
  * `bandFor` is separately DEFENSIVE for rows that bypass this, e.g. seeds/hand-written data). Throws a
  * plain-English Error naming the specific defect: integers for
@@ -694,7 +758,10 @@ export function validateServiceBands(bands: ServiceBand[]): void {
       throw new Error('Service bands: "from" years must be a whole number ≥ 0.');
     }
     if (b.toYears !== null && (!Number.isInteger(b.toYears) || b.toYears <= b.fromYears)) {
-      throw new Error('Service bands: "to" years must be a whole number greater than "from", or left open-ended.');
+      // a4c7243d stage 1 — reworded only; the rule is unchanged.
+      throw new Error(
+        'Service bands: the "To" years of a service-year range must be a whole number greater than its "From" years. Tick "No upper limit" for the final entitlement tier instead.',
+      );
     }
     // 4a1abc4a — A BLANK Entitled Days IS ITS OWN REFUSAL, ahead of the numeric check below, because the
     // two mean different things and only one of them was ever typed. The editor posts a blank cell as null
@@ -725,17 +792,12 @@ export function validateServiceBands(bands: ServiceBand[]): void {
       throw new Error('Service bands: carry-forward expiry must be a real calendar date (valid month and day).');
     }
   }
-  if (bands[0].fromYears !== 0) {
-    throw new Error('Service bands: the first band must start at 0 years (no gap before it).');
-  }
-  if (bands[bands.length - 1].toYears !== null) {
-    throw new Error('Service bands: the last band must be open-ended (no "to" years) so every service length is covered.');
-  }
-  for (let i = 1; i < bands.length; i++) {
-    if (bands[i].fromYears !== bands[i - 1].toYears) {
-      throw new Error('Service bands: bands must be contiguous — each band\'s "from" must equal the previous band\'s "to" (no gaps or overlaps).');
-    }
-  }
+  // a4c7243d stage 1 — THE REPORTER'S WORDING, SAME RULES. The shape checks below used to be three throws in
+  // this function; they are now `serviceBandRangeProblem`, which the editor also asks while HR types, so the
+  // message on screen and the refusal on save are one decision. Gaps stay REFUSED (not merely warned about):
+  // a table with a gap gives the people in it no entitlement at all.
+  const problem = serviceBandRangeProblem(bands);
+  if (problem) throw new Error(`Service bands: ${serviceBandRangeMessage(problem)}`);
   if (!isWellFormedBands(bands)) {
     // Defence-in-depth: should be unreachable given the checks above, but never persist something the
     // resolver itself would reject as malformed.
@@ -789,6 +851,12 @@ export type LeaveTypeRules = {
   /** 8fec719e (migration 0358) — the thirteenth column: the custom rounding table. jsonb, so it arrives as
    *  a parsed value of unknown shape and is validated at the boundary rather than trusted. */
   roundingBands?: unknown;
+  /** a76bbe93 (migration 9640) — the Entitlement rounding trio (845903a3, migration 0475), now an engine rule
+   *  for up-front types: it rides `leaveTypeRuleColumns` so the granting engines and the projection kernel
+   *  read it identically. Deliberately NOT part of `hasAnyLeaveTypeRule` (see the note there). */
+  entitlementRoundingMethod?: string | null;
+  entitlementRoundingThreshold?: string | number | null;
+  entitlementRoundingBands?: unknown;
   maxBalanceDays?: string | number | null;
 };
 
@@ -824,6 +892,13 @@ function finiteOrNull(v: string | number | null | undefined): number | null {
  * carry-forward and rounding configuration nobody asked to touch. The marker says "do not grant this
  * type"; it says nothing whatever about which rule set a type resolves through, and it must not be
  * allowed to answer a question it was never asked. test/leave-earning-method-simplified.test.ts pins it.
+ *
+ * a76bbe93 — THE ENTITLEMENT ROUNDING TRIO IS EXCLUDED TOO, although it now rounds up-front credits. Before
+ * a76bbe93 it was display-only, so a type whose only stored rule is its Entitlement rounding resolved as
+ * unruled and kept its template band's carry and balance rules. Counting it here would flip that type to
+ * "ruled" on deploy day and overlay NULL carry / maximum-balance rules over them, which moves balances. A
+ * type saved through the earning form carries an earning method, which engages the overlay on its own; one
+ * still NOT CONFIGURED grants nothing whatever its rounding says.
  */
 export function hasAnyLeaveTypeRule(rules: LeaveTypeRules | null | undefined): boolean {
   if (rules == null) return false;
@@ -965,6 +1040,11 @@ export function applyLeaveTypeRules(
     // self-contradictory table resolves to null (no rounding) rather than reaching the engine, so a row
     // that bypassed the write-time validator can never round a balance by an unresolvable rule.
     roundingBands: isWellFormedRoundingBands(r.roundingBands) ? r.roundingBands : null,
+    // a76bbe93 — the Entitlement rounding rule, through the SAME three filters, so the up-front engines can
+    // only ever act on a rule the display already acted on.
+    entitlementRoundingMethod: isEngineRoundingMethod(r.entitlementRoundingMethod) ? r.entitlementRoundingMethod : undefined,
+    entitlementRoundingThreshold: finiteOrNull(r.entitlementRoundingThreshold),
+    entitlementRoundingBands: isWellFormedRoundingBands(r.entitlementRoundingBands) ? r.entitlementRoundingBands : null,
   };
 }
 
@@ -1142,4 +1222,109 @@ export function composeEntitlement(p: {
  */
 export function noEntitlementOpinion(p: { templateDays: number | null }): boolean {
   return p.templateDays == null;
+}
+
+// ── Event / Lifetime Quota leave cycle (board 2e1666ba Part 3, migration 9600) ─────────────────────────────────
+// ADR: docs/adr/2026-12-15-leave-event-lifetime-quota.md. Pure and client-safe, like everything in this module: the
+// settings form, the Apply form and the request service all read the same arithmetic.
+//
+// A type on this cycle has NO leave year. Nothing grants it by year (openLeaveYear, the hire grant and the
+// entitlement recalculation all skip it); its allowance is counted from the employee's own pending and approved
+// applications that name an event date:
+//   · per event   — the days applications for ONE event date may take, at most `daysPerEvent`;
+//   · max events  — how many DIFFERENT event dates may be used over the employment, when set;
+//   · max days    — how many days all events together may take over the employment, when set.
+// A pending application counts its charged days (days less any unpaid part); an approved one counts what its
+// approval actually debited, so a per-date partial approval or a part-cancellation counts only the days kept.
+// A rejected or cancelled application counts nothing, which is how a cancellation gives the quota back.
+
+/** The `leave_type.year_cycle_override` value for the Event / Lifetime Quota cycle. */
+export const EVENT_CYCLE_OVERRIDE = 'event' as const;
+
+/** `leave_ledger.reason` of the adjustment an event-cycle approval posts to credit exactly the days it debits
+ *  (and of the matching negative adjustment when days come back), so the type's ledger never shows a debt. */
+export const EVENT_QUOTA_REASON = 'sys:event_quota';
+
+/** The three numbers HR sets for an event-cycle type. */
+export type EventQuotaConfig = { daysPerEvent: number; maxEvents: number | null; maxTotalDays: number | null };
+
+/** One event date's use so far: the charged days of every pending or approved application naming it. */
+export type EventQuotaUse = { eventDate: string; days: number };
+
+/** Which rule stops an application, in the order an employee meets them. */
+export type EventQuotaLimit = 'per_event' | 'max_events' | 'max_total_days';
+
+export type EventQuotaStatus = EventQuotaConfig & {
+  /** The event asked about; null asks where a NEW event would stand. */
+  eventDate: string | null;
+  /** Charged days already taken or pending for THIS event date. */
+  usedThisEvent: number;
+  /** Different event dates already used (this one included when it is already used). */
+  eventsUsed: number;
+  /** True when no application names this event date yet: applying opens a new event. */
+  isNewEvent: boolean;
+  /** Charged days over every event. */
+  daysUsed: number;
+  /** The most this event can still take, never below 0. */
+  available: number;
+  /** The rule that sets `available`; null when the full per-event allowance is still open. */
+  limitedBy: EventQuotaLimit | null;
+};
+
+function round2q(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+/** The type's quota, or null when it is not on the event cycle (or the days per event are missing, which the
+ *  DB CHECK refuses for an 'event' row). */
+export function eventQuotaConfig(row: {
+  yearCycleOverride?: string | null;
+  eventDaysPerEvent?: string | number | null;
+  eventMaxEvents?: number | null;
+  eventMaxTotalDays?: string | number | null;
+} | null | undefined): EventQuotaConfig | null {
+  if (row?.yearCycleOverride !== EVENT_CYCLE_OVERRIDE) return null;
+  const daysPerEvent = Number(row.eventDaysPerEvent);
+  if (row.eventDaysPerEvent == null || !Number.isFinite(daysPerEvent) || daysPerEvent <= 0) return null;
+  const maxEvents = row.eventMaxEvents == null ? null : Number(row.eventMaxEvents);
+  const maxTotalDays = row.eventMaxTotalDays == null ? null : Number(row.eventMaxTotalDays);
+  return {
+    daysPerEvent: round2q(daysPerEvent),
+    maxEvents: maxEvents != null && Number.isFinite(maxEvents) && maxEvents >= 1 ? Math.floor(maxEvents) : null,
+    maxTotalDays: maxTotalDays != null && Number.isFinite(maxTotalDays) && maxTotalDays > 0 ? round2q(maxTotalDays) : null,
+  };
+}
+
+/** Where `eventDate` stands against the quota, given every OTHER pending or approved application's use. A null
+ *  `eventDate` asks where a new event would stand. */
+export function eventQuotaStatus(config: EventQuotaConfig, uses: readonly EventQuotaUse[], eventDate: string | null): EventQuotaStatus {
+  const byDate = new Map<string, number>();
+  for (const use of uses) byDate.set(use.eventDate, round2q((byDate.get(use.eventDate) ?? 0) + Math.max(0, Number(use.days) || 0)));
+  // An event whose applications now hold no charged day (every day given back, or every day unpaid) is not a used event.
+  for (const [date, days] of byDate) if (days <= 0) byDate.delete(date);
+  const usedThisEvent = eventDate == null ? 0 : byDate.get(eventDate) ?? 0;
+  const isNewEvent = eventDate == null || !byDate.has(eventDate);
+  const eventsUsed = byDate.size;
+  let daysUsed = 0;
+  for (const days of byDate.values()) daysUsed = round2q(daysUsed + days);
+  const perEventRoom = round2q(Math.max(0, config.daysPerEvent - usedThisEvent));
+  let available = perEventRoom;
+  let limitedBy: EventQuotaLimit | null = usedThisEvent > 0 ? 'per_event' : null;
+  if (isNewEvent && config.maxEvents != null && eventsUsed >= config.maxEvents) {
+    available = 0;
+    limitedBy = 'max_events';
+  } else if (config.maxTotalDays != null) {
+    const totalRoom = round2q(Math.max(0, config.maxTotalDays - daysUsed));
+    if (totalRoom < available) {
+      available = totalRoom;
+      limitedBy = 'max_total_days';
+    }
+  }
+  return { ...config, eventDate, usedThisEvent, eventsUsed, isNewEvent, daysUsed, available, limitedBy };
+}
+
+/** The rule that refuses `requestedDays` (charged days) for this event, or null when the quota covers them. */
+export function eventQuotaRefusal(status: EventQuotaStatus, requestedDays: number): EventQuotaLimit | null {
+  if (round2q(requestedDays) <= status.available) return null;
+  return status.limitedBy ?? 'per_event';
 }

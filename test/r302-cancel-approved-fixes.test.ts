@@ -34,7 +34,7 @@ import {
   requestLeaveCancellation,
 } from '../core/leave';
 import { employeeCancelOffers, listLeaveRequests } from '../core/read';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';
 import { adminCtx, closeAll, createAppUser, ledgerBalance, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 let b: Base;
@@ -45,14 +45,10 @@ let mgrCtx: SessionContext;
 let hr: { personId: string; employmentId: string };
 let hrCtx: SessionContext;
 
-const TODAY = todayInKualaLumpur();
-const addDays = (iso: string, n: number) =>
-  new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const MON = (() => {
-  let d = addDays(TODAY, 21);
-  while ((new Date(`${d}T00:00:00Z`).getUTCDay() || 7) !== 1) d = addDays(d, 1);
-  return d;
-})();
+// Three weeks out, a Monday..Friday. APPLY_ON is the day the employee applies and asks to cancel on — TODAY (the
+// real HR day), or 1 January when the week would fall in next year, so the flat future-leave-year gate never refuses
+// it (test/helpers/leave-booking-frame.ts).
+const { today: TODAY, applyOn: APPLY_ON, monday: MON } = leaveBookingFrame({ leadDays: 21, lastOffset: 4 });
 const TUE = addDays(MON, 1);
 const WED = addDays(MON, 2);
 const THU = addDays(MON, 3);
@@ -82,7 +78,7 @@ async function approvedWeekTwoLevels(leaveTypeId = b.annualLeaveTypeId) {
     leaveTypeId,
     startDate: MON,
     endDate: FRI,
-    today: TODAY,
+    today: APPLY_ON,
   });
   expect((await decideLeave(mgrCtx, { leaveRequestId: res.leaveRequestId, decision: 'approved' })).status).toBe('pending');
   expect((await decideLeave(hrCtx, { leaveRequestId: res.leaveRequestId, decision: 'approved' })).status).toBe('approved');
@@ -141,7 +137,7 @@ async function doublyApprovedDates() {
 async function perDateWeekWithTuesdayRejected() {
   await setLeaveApprovalPolicy(adminCtx(b), { companyId: b.companyId, levels: ['direct_manager'] });
   await owner.db.update(schema.leaveType).set({ counting: 'working_days', perDateApproval: true }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
-  const res = await requestLeave(subjectCtx, { employmentId: subject.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: FRI, today: TODAY });
+  const res = await requestLeave(subjectCtx, { employmentId: subject.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: FRI, today: APPLY_ON });
   for (const d of [MON, WED, THU, FRI]) await decideLeaveDate(mgrCtx, { leaveRequestId: res.leaveRequestId, leaveDate: d, decision: 'approved' });
   await decideLeaveDate(mgrCtx, { leaveRequestId: res.leaveRequestId, leaveDate: TUE, decision: 'rejected', rejectReason: 'cover' });
   return res.leaveRequestId;
@@ -156,8 +152,8 @@ describe('1 · RACE — the leave row is locked for the whole request', () => {
     await setRule({ employeeCancelApproved: true, cancelAutoApprove: true });
     const before = await balance();
     const results = await Promise.allSettled([
-      requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: TODAY }),
-      requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: TODAY }),
+      requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: APPLY_ON }),
+      requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: APPLY_ON }),
     ]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(await balance()).toBeCloseTo(before + 1, 2);
@@ -169,8 +165,8 @@ describe('1 · RACE — the leave row is locked for the whole request', () => {
     await setRule({ employeeCancelApproved: true, cancelAutoApprove: true });
     const before = await balance();
     const results = await Promise.allSettled([
-      requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [TUE], today: TODAY }),
-      requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [THU], today: TODAY }),
+      requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [TUE], today: APPLY_ON }),
+      requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [THU], today: APPLY_ON }),
     ]);
     const ok = results.filter((r) => r.status === 'fulfilled').length;
     expect(ok).toBeGreaterThanOrEqual(1);
@@ -187,7 +183,7 @@ describe('2 · PER-DATE — a rejected day never becomes approved leave', () => 
     expect(await onLeave()).toEqual([MON, WED, THU, FRI]);
     const t1 = await balance();
     await setRule({ employeeCancelApproved: true, cancelAutoApprove: true });
-    const out = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [THU], today: TODAY });
+    const out = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [THU], today: APPLY_ON });
     expect(out).toMatchObject({ status: 'approved', restoredDays: 1 });
     expect((await balance()) - t1).toBeCloseTo(1, 2);
     // Exactly the dates still on leave — neither the rejected Tuesday nor the cancelled Thursday.
@@ -207,7 +203,7 @@ describe('2 · PER-DATE — a rejected day never becomes approved leave', () => 
     const start = await balance();
     const id = await perDateWeekWithTuesdayRejected();
     await setRule({ employeeCancelApproved: true, cancelAutoApprove: true });
-    await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [MON, WED, THU, FRI], today: TODAY });
+    await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [MON, WED, THU, FRI], today: APPLY_ON });
     expect((await balance()) - start).toBeCloseTo(0, 2);
     const listed = await listLeaveRequests(subjectCtx, [b.companyId]);
     const covering = listed.filter((r) => r.status === 'approved' && r.startDate <= TUE && r.endDate >= TUE);
@@ -219,14 +215,14 @@ describe('2 · PER-DATE — a rejected day never becomes approved leave', () => 
     const id = await perDateWeekWithTuesdayRejected();
     await setRule({ employeeCancelApproved: true, cancelAutoApprove: true });
     // Cancel Thursday: Monday..Wednesday survives as one row whose span contains the rejected Tuesday.
-    await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [THU], today: TODAY });
+    await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [THU], today: APPLY_ON });
     const listed = await listLeaveRequests(subjectCtx, [b.companyId]);
     const monWed = listed.find((r) => r.status === 'approved' && r.startDate === MON);
     expect(monWed).toBeDefined();
     // As /leave passes it: the row's span working dates. The read must offer the approved ones and drop Tuesday.
-    const offers = await employeeCancelOffers(subjectCtx, [{ ...monWed!, workingDates: [MON, TUE, WED] }], TODAY);
+    const offers = await employeeCancelOffers(subjectCtx, [{ ...monWed!, workingDates: [MON, TUE, WED] }], APPLY_ON);
     expect(offers.get(monWed!.id)).toEqual([MON, WED]);
-    await expect(requestLeaveCancellation(subjectCtx, { leaveRequestId: monWed!.id, cancelDates: [TUE], today: TODAY })).rejects.toThrow();
+    await expect(requestLeaveCancellation(subjectCtx, { leaveRequestId: monWed!.id, cancelDates: [TUE], today: APPLY_ON })).rejects.toThrow();
     expect(await onLeave()).toEqual([MON, WED, FRI]);
   });
 });
@@ -240,7 +236,7 @@ describe('3 · CLOSED PAYROLL MONTH — checked again at the final cancellation 
     const id=await approvedWeekTwoLevels(leaveTypeId);
     const [original]=await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.id,id));
     expect(original.status).toBe('approved');expect(Number(original.days)).toBe(5);
-    const c=await requestLeaveCancellation(subjectCtx,{leaveRequestId:id,cancelDates:[WED],today:TODAY});
+    const c=await requestLeaveCancellation(subjectCtx,{leaveRequestId:id,cancelDates:[WED],today:APPLY_ON});
     expect((await decideLeaveCancellation(mgrCtx,{cancellationRequestId:c.cancellationRequestId,decision:'approved'})).status).toBe('pending');
     const period=WED.slice(0,7);
     const [pp]=await owner.db.insert(schema.payPeriod).values({tenantId:b.tenantId,companyId:b.companyId,period,status:'closed'}).returning({id:schema.payPeriod.id});
@@ -272,15 +268,15 @@ describe('3 · CLOSED PAYROLL MONTH — checked again at the final cancellation 
 describe('4 · ONE PENDING CANCELLATION PER LEAVE', () => {
   it('a second request on the same leave is refused while one waits, even for a different date', async () => {
     const id = await approvedWeekTwoLevels();
-    await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [TUE], today: TODAY });
-    const e = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [THU], today: TODAY }).catch((x) => x);
+    await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [TUE], today: APPLY_ON });
+    const e = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [THU], today: APPLY_ON }).catch((x) => x);
     expect(e).toBeInstanceOf(LeaveCancellationNotAllowedError);
     expect((e as LeaveCancellationNotAllowedError).refusal).toBe('already_pending');
   });
 
   it('a second pending one that already exists is refused at approval, not approved with 0 days back', async () => {
     const id = await approvedWeekTwoLevels();
-    const c1 = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [TUE], today: TODAY });
+    const c1 = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [TUE], today: APPLY_ON });
     // As it could exist before this rule: a second pending request on the same leave, for Thursday.
     const [c2] = await owner.db
       .insert(schema.leaveCancellationRequest)
@@ -303,7 +299,7 @@ describe('4 · ONE PENDING CANCELLATION PER LEAVE', () => {
 describe('5 · RLS — a cancellation\'s levels are visible only with the cancellation', () => {
   it('a delegate of the manager reads neither the cancellation nor its copied steps', async () => {
     const id = await approvedWeekTwoLevels();
-    const c = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: TODAY });
+    const c = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: APPLY_ON });
     const [deptS] = await owner.db.insert(schema.department).values({ tenantId: b.tenantId, companyId: b.companyId, name: 'Dept S' }).returning({ id: schema.department.id });
     const hireIn = (name: string) =>
       hireEmployee(adminCtx(b), { person: { fullName: name, primaryEmail: `r302cf_${randomUUID().slice(0, 8)}@t.local` }, companyId: b.companyId, departmentId: deptS.id, employmentType: 'full_time', hiredOn: '2024-01-01' });

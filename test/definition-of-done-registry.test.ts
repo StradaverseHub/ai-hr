@@ -28,7 +28,63 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // 96a54ed2 (owner decision, 12 November 2026, "Close it properly"): /attendance/on-behalf/request and /approve ship with their
 // semantic reads, guide links and corpus turns, so they add no gap and the ceilings are unchanged.
 // The former Rewards Shared page is now a guarded route forwarder, outside LINKABLE_PAGES.
-const CEILING={entries:349,semantic:338,guide:231,readiness:4,corpus:332} as const;
+// Board 038c304b (owner decision, 26 November 2026, "List it like its siblings"): one recorded exception, +1 entry
+// (page:/payroll/transactions/cp38, semantic+corpus; its guide gap is closed), beside Zakat, Fixed, TP1 and TP3. Its semantic
+// read would be a new AI guidance purpose, which the standing staging approval does not cover.
+// Board 0735d1b7 (owner decision, 28 November 2026, "List like siblings"): four recorded exceptions, +4 entries
+// (page:/admin/users/duplicates/email, /identity, /merge and page:/admin/users/invitations/batch, semantic+guide+corpus each),
+// beside /admin/users/access, create, function-access and invite under the same group-administrator guard. Their semantic
+// reads would be a new AI guidance purpose, which the standing staging approval does not cover.
+// Board 6bffcfc9 (owner decision, 1 December 2026, "List like siblings"): two recorded exceptions, +2 entries
+// (page:/payroll/borang-a/listing and /payroll/borang-bbcd/listing, semantic+corpus; their guide gaps are closed), beside the
+// Borang A and BBCD previews. Their semantic reads would be a new AI guidance purpose, which the standing staging approval does
+// not cover.
+// Board b8b9972e (owner decision, 1 December 2026, "List like siblings"): six recorded exceptions, +6 entries
+// (page:/payroll/sip-2/preview, /payroll/sip-2a/preview, /payroll/borang-8a/listing, /payroll/sip-contribution/listing,
+// /payroll/sip-2/listing and /payroll/sip-2a/listing, semantic+corpus; their guide gaps are closed), beside the PERKESO
+// previews. Their semantic reads would be a new AI guidance purpose, which the standing staging approval does not cover.
+// Board ab2ec873 + efe64e48 (Reward Desk menu and the v42 Approvals page, option C, 2 December 2026): the Rewards reviews
+// guidance names Approvals (/rewards/reviews only redirects) and the admin Rewards guide links Approvals › List, so
+// page:/rewards/approvals closed (semantic, guide, corpus) and rewards.cancel_review keeps its guide link: lowered to the
+// counts after it (ceilings 362/351/235/4/345 before, counts 361/350/232/4/344 after).
+// Board 6c833a14 (owner exception, 4 Dec 2026, "List like siblings"): page:/payroll/exclusion, +1 entry,
+// semantic+corpus (its guide gap is closed by admin-payroll-statutory), beside CP38 Deduction.
+// Board bdaae643 revision 2 (owner exception, 7 Dec 2026, "Restore as-is"): the Group structure page is restored, so
+// page:/admin/organization (semantic, corpus) is listed again and the ceilings return to the values before the 4 December
+// change (361/350/232/4/344 then). See docs/adr/2026-12-04-business-unit-owned-by-organization-page.md, "Reversed".
+// Board a9cfdca9 (Role / User Groups page, pending owner decision): page:/admin/security-center/roles, +1 entry
+// (semantic, corpus; its guide gap is closed by admin-users-roles-audit) beside the other Security Center pages.
+// Board 7288d2cc: the Security Center overview is a guarded forward stub, outside LINKABLE_PAGES, so its entry
+// (semantic, guide, corpus) closed: lowered to the counts after it (363/352/232/4/346 before, 362/351/231/4/345 after).
+// Owner standing staging approval 2 Dec 2026 (routine sibling-style exemption), applied 14 Dec 2026 for board d2736b4c: a new
+// AI guidance purpose is outside this change. page:/admin/leave-config/approval-chains/new, +1 entry (semantic, corpus; its
+// guide gap is closed by admin-leave-attendance) beside its parent and the sibling /new pages.
+// Combined 14 Dec staging release: 7288d2cc closes one entry, d2736b4c adds one, so the counts are 363/352/231/4/346.
+// Board a8305c22 (Search Error ID, owner decision 14 Dec 2026, "List like siblings"): +1 entry, page:/admin/security-center/errors
+// (semantic, corpus; its guide gap is closed by admin-users-roles-audit) beside Role / User Groups. Board 0364a272 (owner decision
+// 14 Dec 2026, "List like siblings"): +1 entry, page:/admin/settings/organisation-names (semantic, guide, corpus), beside the other
+// System Settings pages. Recounted from the merged gap list: 365/354/232/4/348.
+// Board 73772a36 (Leave Management, owner decision 17 Dec 2026, "List beside siblings"): +1 entry,
+// page:/admin/leave-config/leave-management (semantic, guide, corpus), beside the other Leave Settings pages: 366/355/233/4/349.
+// Board 773bab8f (Support Tickets, owner decision "List like siblings"): +3 entries, page:/support/tickets,
+// page:/support/tickets/new and page:/support/desk (semantic, corpus; their guide gap is closed by support-tickets), beside
+// the other self-service pages. No AI reads, tools or corpus turns name support tickets in stage 1: 369/358/233/4/352.
+// Board 60c7dca0 (Leave Request on Behalf / Approve on Behalf): +2 entries, page:/leave/on-behalf/approve and
+// page:/leave/on-behalf/request (semantic, guide, corpus), beside the other Leave pages.
+// Board 2b4ef17c (Payroll Policies Create page): +1 entry, page:/admin/payroll-policy/new (semantic, guide, corpus),
+// beside its list and Pay Items /new. All three approved by the owner on 18 December 2026 ("Approve all three").
+// Staging batch10c combines both owner decisions (773bab8f "List like siblings"; 60c7dca0 + 2b4ef17c "Approve all three"):
+// the merged gap list adds exactly those six pages over main d5a2b04351 and nothing else. 366 base, +3 Support Tickets
+// (semantic, corpus), +3 batch10a (semantic, guide, corpus): 372/361/236/4/355.
+// f03e1456 (owner decision, 18 Dec 2026): Leave Reasons listed beside its siblings, missing its semantic read and corpus turn.
+// +1 entry, page:/admin/leave-config/reasons (semantic, corpus; its guide gap is closed by admin-leave-attendance), beside
+// the other Leave Settings pages.
+// Board 9fc1a7ab Stage 1 (Leave Configuration, owner decision 18 Dec 2026, "Yes, list them"): +2 entries,
+// page:/admin/leave-config/policy and page:/admin/leave-config/assignment (semantic, guide, corpus), beside the other Leave
+// Settings pages.
+// Staging batch12 carries exactly those three owner-approved entries over main a11cfba011 (re-approved for batch12 by the
+// owner, "Approve all three"): 372/361/236/4/355 + Leave Reasons (1/1/0/0/1) + the two tabs (2/2/2/0/2) = 375/364/238/4/358.
+const CEILING={entries:375,semantic:364,guide:238,readiness:4,corpus:358} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

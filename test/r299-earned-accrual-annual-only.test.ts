@@ -365,7 +365,8 @@ describe('§3 the services', () => {
 
   it('an earned method is REFUSED on a type that is not Annual Leave, and nothing is written', async () => {
     const sick = await mkType('SICK', 'Medical Leave');
-    for (const method of ['earned_monthly', 'earned_daily']) {
+    // 2e1666ba Part 2 — Yearly Accrual is Annual Leave only too; rev 4 — and so is its last-day-of-the-year credit.
+    for (const method of ['earned_monthly', 'earned_daily', 'earned_yearly', 'earned_yearly_end']) {
       const e = await refusal(setLeaveTypeRules(ctx(), { id: sick, accrualMethod: method, accrualDay: 1 }));
       expect(e).toBeInstanceOf(LeaveTypeRuleError);
       expect((e as Error).message).toContain('Medical Leave is not your Annual Leave');
@@ -445,10 +446,10 @@ describe('§3 the services', () => {
   it('…and through CREATE of a type the code fallback would make Annual Leave', async () => {
     await setArchived(b.annualLeaveTypeId, true);
     await mkType('AL', '*Annual Leave', 'annual');
-    const e = await refusal(createLeaveType(ctx(), { code: 'ANNUAL', name: 'Annual Leave 2' }));
+    const e = await refusal(createLeaveType(ctx(), { category: 'statutory', code: 'ANNUAL', name: 'Annual Leave 2' }));
     expect(e).toBeInstanceOf(LeaveTypeRuleError);
     // CONTROL — an ordinary code creates as it always did.
-    await createLeaveType(ctx(), { code: 'STUDY', name: 'Study Leave' });
+    await createLeaveType(ctx(), { category: 'extended', code: 'STUDY', name: 'Study Leave' });
   });
 
   it('switching OFF while an earned method is stored is refused — unless the same save changes the method', async () => {
@@ -506,16 +507,12 @@ describe('§3 the services', () => {
     expect((await rowOf(b.annualLeaveTypeId)).role).toBe('annual');
   });
 
-  it('switching ON is refused while employees are blocked from applying — the statutory promise must be true on day one', async () => {
+  it('bcf3c0ce — a stored "employees cannot apply" no longer blocks switching ON: the switch is not read any more', async () => {
+    // The refusal protected a promise ("employees can always apply for Annual Leave") that eligibility now keeps
+    // on its own: the can-apply switch left the screen and requestLeave no longer reads the column.
     await setArchived(b.annualLeaveTypeId, true);
     const al = await mkType('AL', '*Annual Leave');
     await owner.db.update(schema.leaveType).set({ employeeCanApply: false }).where(eq(schema.leaveType.id, al));
-    const e = await refusal(updateLeaveType(ctx(), { id: al, name: '*Annual Leave', isAnnualLeave: true }));
-    expect(e).toBeInstanceOf(LeaveTypeRuleError);
-    expect((e as Error).message).toContain('blocked from applying');
-    expect((await rowOf(al)).role).toBeNull();
-    // CONTROL — allow applications and the same save goes through.
-    await owner.db.update(schema.leaveType).set({ employeeCanApply: true }).where(eq(schema.leaveType.id, al));
     await updateLeaveType(ctx(), { id: al, name: '*Annual Leave', isAnnualLeave: true });
     expect((await rowOf(al)).role).toBe('annual');
   });
@@ -806,11 +803,27 @@ describe('§6 FIX PASS — a stranded type READS as stranded, and Annual Leave r
     expect(readSrc).toContain('earnedMethodNotAnnualLeave: earned && !isEarnedAccrualType(type),');
     const engine = read('core/leave.ts');
     expect(engine).toContain("rows.push(logRow(e.employmentId, t.id, 'earned_method', !isEarnedAccrualType(t)));");
-    const form = read('components/leave/generate-form.tsx');
-    expect(form).toContain('{l.earnedMethodNotAnnualLeave');
-    expect(form).toContain("? t('generateOutcomeEarnedMethodNotAnnualLeave')");
+    // 9e2b2778 r2: the Generate screen's issues table became the per-employee results list. The r299 wording
+    // now comes from ONE display rule (generationLineReason) that reads the server's flag; the form feeds it
+    // the preview, the run history feeds it the server's flag from leaveGenerationRunResults, and the list
+    // renders whatever key the rule returns.
+    const rule = read('lib/leave-generation-results.ts');
+    expect(rule).toMatch(
+      /case 'earned_method':\s*return l\.earnedMethodNotAnnualLeave\s*\?\s*\{ key: 'generateOutcomeEarnedMethodNotAnnualLeave'/,
+    );
+    expect(rule).toContain('earnedMethodNotAnnualLeave: l.earnedMethodNotAnnualLeave,');
+    expect(rule).not.toContain('earnedMethodNotAnnualLeave: false');
+    const history = read('core/leave-generation.ts');
+    expect(history).toContain(
+      "i.outcome === 'earned_method' && !isEarnedAccrualType({ role: i.leaveTypeRole, code: i.leaveTypeCode }),",
+    );
+    expect(read('components/leave/generate-form.tsx')).toContain('previewResultRows(preview)');
+    expect(read('components/leave/generate-results-list.tsx')).toContain('t(reason.key');
     for (const rel of [
       'components/leave/generate-form.tsx',
+      'components/leave/generate-results-list.tsx',
+      'components/leave/generate-employee-panes.tsx',
+      'lib/leave-generation-results.ts',
       'components/leave/LeaveDetailsPanel.tsx',
       'components/leave/leave-balance-table.tsx',
       'lib/entitlement-status.ts',

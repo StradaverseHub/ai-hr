@@ -1,9 +1,9 @@
 /** Baseline witness for a closed synthetic Payroll run through the authenticated application. */
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {performance} from 'node:perf_hooks';
+import { readFilledCatalog } from '../organisation-names/filled-catalog.mjs';
 
-const copy=JSON.parse(readFileSync(new URL('../../messages/en.json',import.meta.url),'utf8')).payroll.batch;
+const copy=readFilledCatalog(new URL('../../messages/en.json',import.meta.url)).payroll.batch;
 const budgetMs=90000;
 const pageSize=25;
 const registerPath=batchId=>'/payroll/'+batchId;

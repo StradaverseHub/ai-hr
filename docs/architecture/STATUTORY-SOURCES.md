@@ -41,11 +41,13 @@ to these tables is traceable to the exact runs it affects.
     snapshot for reproducibility.
   - **Rounding (spec §E.1–4, verbatim):** intermediate values truncate to 2 dp; the MTD rounds
     **up** to the next 5 sen (287.02→287.05, 152.06→152.10); an MTD below **RM10** is not
-    deducted (applied separately to normal and additional).
+    deducted (applied separately to normal and additional). **From 4 Dec 2026 (board 84c6bd0d,
+    ADR-0014 amendment):** as on the LHDN calculation slip, [C] is carried unrounded through Step 1[E]
+    and the current-month zakat, and the 5-sen round-up is applied once, to the amount deducted.
 - **Additional remuneration (bonus) — ✅ spec §D.2 Steps 1–5 with accumulators.** Step 1 computes
   the normal-remuneration MTD and the year total `X + [C]×(n+1)`; Steps 2–3 recompute P and the
-  annual tax **including** (Yₜ−Kₜ) with K₂ re-projected; Step 4's difference is the bonus MTD;
-  Step 5 sums. The bonus carries its own 11% EPF relief, pooled under the cumulative RM4,000 cap.
+  annual tax **including** (Yₜ−Kₜ) with K₂ re-projected; Step 4 is `CS − [MTD(B) + Z]` (corrected
+  4 Dec 2026, board 84c6bd0d: it previously added Z back); Step 5 sums. The bonus carries its own 11% EPF relief, pooled under the cumulative RM4,000 cap.
   - **EPF:** bonus **is** subject. ⚠️ **CORRECTED IN r210 (item bdf7d248).** This entry previously
     recorded that KWSP fixes the employer rate by the *normal* wage — a ≤RM5,000 earner staying at 13%
     even once the bonus pushed the month over RM5,000. The customer rejected that reading twice, with
@@ -274,6 +276,24 @@ to these tables is traceable to the exact runs it affects.
   - [ ] Bonus/additional combination rule (band on the base wage + percentage on the excess) matches KWSP
         guidance; >RM20,000 percentage tail confirmed; round-up direction (up to RM1) confirmed.
   - Reviewer: __________________  Date: __________  KWSP doc version verified: __________
+- **Entered-percentage rounding — company setting (board e742b5d2, 30 November 2026; ADR-0158 addendum).**
+  Payroll Settings ▸ Statutory Configuration ▸ EPF ▸ *EPF Contribution Rounding Method*, one choice per company
+  (`company_statutory_my.epf_rate_rounding`, migration 7690; NULL = Round by Table). It applies ONLY to a share that
+  comes from an entered percentage: Manual (by percentage) both shares, Top-up (existing percentage election) any
+  share with a top-up rate, Semi-Auto (employee rate only) the employee share, and an unconverted legacy
+  `voluntary_excess` share with an elected rate. Auto (statutory), Exempt and Manual amount never read it, so the
+  Third Schedule figures above are unchanged (pinned by the sweep in `test/epf-rounding-method.test.ts`).
+  - *Round by Table* (default): the wage goes up to its Third Schedule step — RM20 up to RM5,000, RM100 up to
+    RM20,000, RM1 above — the rate is applied, and the contribution goes up to the next RM1. This mirrors how the
+    Part A/E rows themselves are derived (rate × band upper limit). E.g. RM4,985 at 11% → RM5,000 × 11% = RM550.
+  - *Round to Next Ringgit*: the rate on the actual wage, contribution up to the next RM1 — the KWSP i-Topup
+    member guide's illustration. E.g. RM4,985 at 11% → RM548.35 → RM549; RM124.00 stays RM124; RM124.01 → RM125.
+  - Floors: Top-up keeps max(statutory table amount, formula) under both methods; Semi-Auto under Round to Next
+    Ringgit keeps max(statutory employee amount of the same Part A/C/E/F selection, formula); Manual has no floor.
+  - _Open for sign-off:_ that Round by Table is the KWSP-accepted reading for an elected (i-Topup) rate, and the
+    employee column used as the Semi-Auto floor for pre-October-2025 non-citizen months (Parts B/D taken as the
+    Part A / Part C employee columns). The Top-up default changes Top-up figures (e.g. RM6,250 with +1% employee:
+    RM750 → RM756) from the first payroll processed after release; closed payroll is never recalculated.
 
 ## 3. SOCSO / PERKESO (Act 4) — ✅ Verified to RM6,000 + SKBBK / Lindung 24 Jam (2026.3, #155)
 
@@ -287,8 +307,18 @@ to these tables is traceable to the exact runs it affects.
   <https://www.perkeso.gov.my/images/lindung/lindung-24-jam/NewContributionRateIncludingSKBBK.pdf> ·
   Pekeliling Majikan Bil. 02/2026 · Lindung-24-Jam FAQ.
   **🔴 Sign-off before go-live:** (1) Phase-1 0.75% still current / no Phase-2 date inside the first run;
-  (2) category by **entry age** (Cat 1 entered <55; Cat 2 entered 55+ / reached 60) — we currently select
-  by *current* age ≥60 + non-citizen (approximation; confirm against Chin Hin's records); (3) payslip
+  (2) category by **entry age** (Cat 1 entered <55; Cat 2 entered 55+ / reached 60) — **as built (board
+  f9b437f4, 15 Dec 2026; [ADR](../adr/2026-12-15-socso-category-by-perkeso-entry-age.md))**: a non-citizen on
+  Auto is judged by the full years from date of birth to "Date first registered with PERKESO"
+  (`perkeso_first_registered_on`), or to the employment's own Group Join Date (`hired_on`) when that is blank — Cat 1 when that
+  entry age is <55 and current age <60, else Cat 2; no date of birth keeps Cat 2. Citizens and PRs are
+  unchanged (Cat 2 from 60). The basis is in the statutory trace, and payroll checks list estimated or unknown
+  entry ages; the leaf is `localization/my/socso-category.ts`, golden test
+  `test/socso-non-citizen-entry-age-f9b437f4.test.ts`. **Revision 3 (same day):** "non-citizen" for SOCSO and
+  EIS means a filled-in Nationality that is not Malaysian, without the "Malaysian Permanent Resident" tick
+  (`socso_eis_permanent_resident`, migration 9580); EPF citizenship is no longer read here, and a blank Nationality
+  is calculated as Malaysian (leaf `socsoEisResidencyMY`). Still to confirm against the customer's PERKESO records:
+  the recorded dates themselves; (3) payslip
   shows the SKBBK line (circular 5.8) — **display line still TODO**; (4) new combined SOCSO+EIS textfile
   (mandatory 1 Oct 2026) — Phase P (#73).
   - **(4) as built (r296).** The cutover is encoded ONCE, as `PERKESO_SKBBK_MANDATORY_FROM` in

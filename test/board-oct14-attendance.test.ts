@@ -1,13 +1,14 @@
 import {seedAttendanceSubmissionBase} from './helpers/attendance-submission-fixture';
 import {randomUUID} from 'node:crypto';
 import {and,eq} from 'drizzle-orm';
-import {beforeAll,beforeEach,afterAll,describe,it,expect} from 'vitest';
+import {beforeAll,beforeEach,afterAll,afterEach,describe,it,expect} from 'vitest';
 import * as s from '../db/schema';
 import {withTenant,type SessionContext} from '../db/client';
 import {sql} from 'drizzle-orm';
 import {createBatch,generatePayslips} from '../packs/payroll/service';
 import {setCompensation} from '../core/comp';
 import {adminCtx,createAppUser,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {createDatabaseHrDay} from './helpers/database-hr-day';
 import {hireEmployee} from '../core/org';
 import {checkIn,checkOut,requestOwnClockRemoval,requestAttendanceCorrection,decideAttendanceCorrection} from '../core/attendance';
 import {captureEmployeeClock,clockCaptureEvidence} from '../core/attendance-clock';
@@ -20,7 +21,12 @@ import {decideAttendanceHistorySelection} from '../packs/attendance/history-deci
 import {saveAttendanceWorkflow,setAttendanceWorkflowEnabled} from '../core/attendance-workflow';
 let b:Base;
 const day=()=>todayInKualaLumpur(new Date(Date.now()-86400000));
-beforeAll(migrateTestDb);afterAll(closeAll);beforeEach(async()=>{await resetDb();b=await seedAttendanceSubmissionBase();});
+// One database HR day per case (test/helpers/database-hr-day.ts): the submitted-date filter reads the Kuala Lumpur day of
+// attendance_correction.created_at, which PostgreSQL stamps with now().
+const hrDay=createDatabaseHrDay({pinNode:false});
+beforeAll(migrateTestDb);afterAll(closeAll);
+beforeEach(async context=>{await hrDay.pin(context);},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
+beforeEach(async()=>{await resetDb();b=await seedAttendanceSubmissionBase();});
 async function worker(name='Board attendance worker'){
   const e=await hireEmployee(adminCtx(b),{person:{fullName:name,primaryEmail:`${randomUUID()}@board.test`},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:'2020-01-01'});
   const userId=await createAppUser(b.tenantId,e.personId,'employee');
@@ -128,12 +134,12 @@ describe('Persisted clock location evidence',()=>{
 });
 describe('History filters and independent current-stage decisions',()=>{
   it('uses stored historical subtype and separate attendance and submission dates',async()=>{
-    const {e,self}=await worker(),date=day();
+    const {e,self}=await worker(),date=day(),today=hrDay.today();
     const r=await requestAttendanceCorrection(self,{employmentId:e.employmentId,date,checkIn:'08:00',checkOut:'17:00',reason:'Missing entry',requestKind:'incomplete_entry'});
-    const filter={employmentId:e.employmentId,requestKind:'incomplete_entry' as const,attendanceFrom:date,attendanceTo:date,submittedFrom:todayInKualaLumpur(),submittedTo:todayInKualaLumpur()};
+    const filter={employmentId:e.employmentId,requestKind:'incomplete_entry' as const,attendanceFrom:date,attendanceTo:date,submittedFrom:today,submittedTo:today};
     const result=await listAttendanceApplicationHistory(adminCtx(b),[b.companyId],filter);expect(result.total).toBe(1);expect(result.rows[0]).toMatchObject({id:r.correctionId,requestKind:'incomplete_entry'});
     expect((await listAttendanceApplicationHistory(adminCtx(b),[b.companyId],{...filter,requestKind:'absent'})).total).toBe(0);
-    expect((await listAttendanceApplicationHistory(adminCtx(b),[b.companyId],{...filter,attendanceFrom:todayInKualaLumpur(),attendanceTo:todayInKualaLumpur()})).total).toBe(0);
+    expect((await listAttendanceApplicationHistory(adminCtx(b),[b.companyId],{...filter,attendanceFrom:today,attendanceTo:today})).total).toBe(0);
     await owner.db.update(s.attendanceCorrection).set({requestKind:null}).where(eq(s.attendanceCorrection.id,r.correctionId));
     expect((await listAttendanceApplicationHistory(adminCtx(b),[b.companyId],{requestKind:'unknown'})).rows[0].requestKind).toBeNull();
   });

@@ -77,6 +77,21 @@ export type LeaveApplySummary = {
    * every other type, which has no per-credit expiry; the column renders only when it is a number.
    */
   expiringSoon?: number | null;
+  /** 2e1666ba Part 3 — Event / Lifetime Quota types only: where the event named on the form (a new event before a
+   *  date is entered) stands. Its `available` is the Available figure above. Absent/null for every other type. */
+  eventQuota?: EventQuotaSummary | null;
+};
+
+/** 2e1666ba Part 3 — the Event / Lifetime Quota as the Apply form shows it (core/leave-compute.ts EventQuotaStatus,
+ *  restated here because this client module imports no leave module). */
+export type EventQuotaSummary = {
+  daysPerEvent: number;
+  maxEvents: number | null;
+  maxTotalDays: number | null;
+  usedThisEvent: number;
+  eventsUsed: number;
+  daysUsed: number;
+  available: number;
 };
 
 /** The four duration types. full_day is always available; the other three are per-type opt-in. */
@@ -103,6 +118,9 @@ export type LeaveTypeOption = {
    *  the hardcoded ANNUAL+UNPAID decomposition — a configured source replaces that decomposition with the
    *  ordinary single-request path, so the special UI would collect answers nothing reads. Absent ⇒ false. */
   borrowsBalance?: boolean;
+  /** 2e1666ba Part 3 — set for an Event / Lifetime Quota type: the form then asks for the event's date and states
+   *  the quota. Absent/null for every other type. */
+  eventQuota?: { daysPerEvent: number; maxEvents: number | null; maxTotalDays: number | null } | null;
 };
 
 /**
@@ -179,13 +197,15 @@ export function LeaveDurationFields({
     startDate: string;
     endDate: string;
     durationType: Duration;
+    /** 2e1666ba Part 3 — sent only for an Event / Lifetime Quota type. */
+    eventDate?: string;
   }) => Promise<LeavePreview | null>;
   /** Employee apply-popup enhancement: the read-only entitlement summary for the selected leave type (of
    *  which the popup renders Pending approval / Available — see LeaveApplySummary), refreshed whenever the
    *  type (or the on-behalf employee) changes. REQUIRED — request-leave-dialog.tsx is
    *  the only consumer, so there is no "future caller" to keep optional. Best-effort: a null result renders
    *  nothing and never blocks the form. */
-  summaryAction: (p: { employmentId: string; leaveTypeId: string }) => Promise<LeaveApplySummary | null>;
+  summaryAction: (p: { employmentId: string; leaveTypeId: string; eventDate?: string }) => Promise<LeaveApplySummary | null>;
   onZeroDaysChange?: (zero:boolean) => void;
 }) {
   const t = useTranslations('leave');
@@ -217,6 +237,8 @@ export function LeaveDurationFields({
   const [preview, setPreview] = useState<LeavePreview | null>(null);
   const [isPreviewing, startPreviewTransition] = useTransition();
   const [summary, setSummary] = useState<LeaveApplySummary | null>(null);
+  // 2e1666ba Part 3 — the event an Event / Lifetime Quota application is for.
+  const [eventDate, setEventDate] = useState('');
   useEffect(()=>{
     onZeroDaysChange?.(preview?.days===0);
   },[preview,onZeroDaysChange]);
@@ -263,6 +285,10 @@ export function LeaveDurationFields({
   // whether the paid ALLOWANCE is withheld (qualifying-service / 5th-child) and, if so, grants the leave
   // UNPAID. Missing inputs default to paid + a "paid-allowance unconfirmed" warning, so they are optional.
   const isMaternity = selected?.code === 'MATERNITY';
+  // 2e1666ba Part 3 — Event / Lifetime Quota: the type is given per event, so the form asks which event. Only sent
+  // for such a type, so every other type's preview and summary calls are exactly as before.
+  const eventQuotaType = selected?.eventQuota ?? null;
+  const sentEventDate = eventQuotaType && eventDate ? eventDate : undefined;
 
   // Hourly-leave time window (0129): mirror the server's hoursBetween for the live total. Normalize via
   // slice(0, 5) (the seconds hazard) and only show a positive elapsed span. null hides the badge.
@@ -305,6 +331,7 @@ export function LeaveDurationFields({
           startDate: start,
           endDate,
           durationType: effectiveDuration,
+          ...(sentEventDate ? { eventDate: sentEventDate } : {}),
         });
         if (req !== previewReq.current) return; // a newer request has since been issued — drop this reply
         setPreview(r);
@@ -312,7 +339,7 @@ export function LeaveDurationFields({
     }, 300);
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previewAction, employeeOptions, employmentId, typeId, effectiveDuration, start, end]);
+  }, [previewAction, employeeOptions, employmentId, typeId, effectiveDuration, start, end, sentEventDate]);
 
   // Employee apply-popup enhancement: the entitlement summary for the selected leave type (rendered as
   // Pending approval / Available since r76; the action's payload is unchanged).
@@ -328,13 +355,13 @@ export function LeaveDurationFields({
     const handle = setTimeout(() => {
       const req = ++summaryReq.current;
       startSummaryTransition(async () => {
-        const r = await summaryAction({ employmentId, leaveTypeId: typeId });
+        const r = await summaryAction({ employmentId, leaveTypeId: typeId, ...(sentEventDate ? { eventDate: sentEventDate } : {}) });
         if (req !== summaryReq.current) return; // stale reply — a newer type/employee was picked meanwhile
         setSummary(r);
       });
     }, 300);
     return () => clearTimeout(handle);
-  }, [summaryAction, employeeOptions, employmentId, typeId]);
+  }, [summaryAction, employeeOptions, employmentId, typeId, sentEventDate]);
 
   // "{value} Days" — the same format the balance table uses; a gated (null) figure shows a dash.
   //
@@ -747,6 +774,36 @@ export function LeaveDurationFields({
             <input type="checkbox" name="unpaidConsent" className="mt-0.5 h-4 w-4 rounded border-border" />
             <span>{t('emergency.unpaidConsentLabel')}</span>
           </label>
+        </div>
+      )}
+
+      {eventQuotaType && (
+        <div data-testid="event-quota-apply" className="space-y-2 rounded-lg border border-border bg-muted/30 p-3 sm:col-span-2">
+          <p className="text-xs text-muted-foreground">
+            {t('eventQuota.notice', { perEvent: eventQuotaType.daysPerEvent })}
+            {eventQuotaType.maxEvents != null ? ` ${t('eventQuota.maxEvents', { maxEvents: eventQuotaType.maxEvents })}` : ''}
+            {eventQuotaType.maxTotalDays != null ? ` ${t('eventQuota.maxTotalDays', { maxDays: eventQuotaType.maxTotalDays })}` : ''}
+          </p>
+          <Field label={t('eventQuota.eventDateLabel')}>
+            <input
+              name="eventDate"
+              type="date"
+              required
+              value={eventDate}
+              onChange={(e) => setEventDate(e.target.value)}
+              className={inputCls}
+            />
+          </Field>
+          {summary?.eventQuota ? (
+            <p data-testid="event-quota-used" className="text-xs text-muted-foreground">
+              {t('eventQuota.used', {
+                usedThisEvent: summary.eventQuota.usedThisEvent,
+                eventsUsed: summary.eventQuota.eventsUsed,
+                daysUsed: summary.eventQuota.daysUsed,
+                available: summary.eventQuota.available,
+              })}
+            </p>
+          ) : null}
         </div>
       )}
 

@@ -24,18 +24,18 @@ import { leaveEntitlementBreakdown, leaveRequestDateBreakdown, leaveRequestDateB
 import { myLeaveDashboard, ownLeaveApprovalTrails } from '../core/my-leave';
 import { applicationDateOutcomeRows, approvalProgress, isPartiallyApproved, type HistoryLineDeps } from '../lib/my-leave-history';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 let b: Base;
 const TODAY = todayInKualaLumpur();
 const YEAR = Number(TODAY.slice(0, 4));
 const MONTH = Number(TODAY.slice(5, 7));
-const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const nextMonday = (from: string) => {
-  let d = from;
-  while ((new Date(`${d}T00:00:00Z`).getUTCDay() || 7) !== 1) d = addDays(d, 1);
-  return d;
-};
+// The leave the employee applies for is booked through the frame (test/helpers/leave-booking-frame.ts): a Monday
+// at least N days out, judged on APPLY_ON — TODAY, or 1 January when the booked dates would fall in next year — so
+// the flat future-leave-year gate (core/leave.ts) never refuses it, whatever day the suite runs.
+const PER_DATE = leaveBookingFrame({ today: TODAY, leadDays: 14, lastOffset: 4 }); // arm 1: Mon–Fri
+const PENDING_DAY = leaveBookingFrame({ today: TODAY, leadDays: 7, lastOffset: 0 }); // arm 2: one Monday
 const mm = (n: number) => String(n).padStart(2, '0');
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -101,12 +101,13 @@ const ownHistoryEntries = () => {
 };
 
 const LOG = (_k: string, _v: unknown) => {};
-async function world() {
+/** The employee and their manager, funded on 1 January of `year` (the leave year the arm applies in). */
+async function world(year: number) {
   const emp = await person('Nadia Employee', 'employee');
   const mgr = await person('Marcus Manager', 'manager');
   const { setReportingLine } = await import('../core/org');
   await setReportingLine(adminCtx(b), { subordinateEmploymentId: emp.employmentId, managerEmploymentId: mgr.employmentId, lineType: 'administrative', validFrom: '2019-01-01' });
-  await ledger(emp.employmentId, b.annualLeaveTypeId, 'accrual', 30, `${YEAR}-01-01`);
+  await ledger(emp.employmentId, b.annualLeaveTypeId, 'accrual', 30, `${year}-01-01`);
   return { emp, mgr };
 }
 
@@ -114,10 +115,10 @@ describe('1 · a given-back day reads Cancelled on every row of the application'
   it('per-date MON..FRI, WED rejected; MON given back, then TUE given back on the survivor', async () => {
     await setLeaveApprovalPolicy(adminCtx(b), { companyId: b.companyId, levels: ['direct_manager'] });
     await owner.db.update(schema.leaveType).set({ counting: 'working_days', perDateApproval: true, employeeCancelApproved: true } as never).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
-    const { emp, mgr } = await world();
-    const MON = nextMonday(addDays(TODAY, 14));
+    const { applyOn: APPLY_ON, monday: MON } = PER_DATE;
+    const { emp, mgr } = await world(Number(APPLY_ON.slice(0, 4)));
     const [TUE, WED, THU, FRI] = [1, 2, 3, 4].map((n) => addDays(MON, n));
-    const { leaveRequestId: A } = await requestLeave(emp.ctx, { employmentId: emp.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: FRI, today: TODAY });
+    const { leaveRequestId: A } = await requestLeave(emp.ctx, { employmentId: emp.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: FRI, today: APPLY_ON });
     await decideLeaveDates(mgr.ctx, {
       leaveRequestId: A,
       deciderEmploymentId: mgr.employmentId,
@@ -134,11 +135,11 @@ describe('1 · a given-back day reads Cancelled on every row of the application'
     const submitted = new Date(aRow.createdAt.getTime() - 3 * 86_400_000);
     await owner.db.update(schema.leaveRequest).set({ createdAt: submitted }).where(eq(schema.leaveRequest.id, A));
 
-    const c1 = await requestLeaveCancellation(emp.ctx, { leaveRequestId: A, cancelDates: [MON], reason: 'one', today: TODAY });
+    const c1 = await requestLeaveCancellation(emp.ctx, { leaveRequestId: A, cancelDates: [MON], reason: 'one', today: APPLY_ON });
     await decideLeaveCancellation(mgr.ctx, { cancellationRequestId: c1.cancellationRequestId, decision: 'approved', deciderEmploymentId: mgr.employmentId });
     let rows = (await listLeaveRequestsPage(emp.ctx, { employmentIds: [emp.employmentId], sort: 'start', dir: 'asc', limit: 10, offset: 0 })).rows;
     const B = rows.find((r) => r.status === 'approved' && r.id !== A)!.id;
-    const c2 = await requestLeaveCancellation(emp.ctx, { leaveRequestId: B, cancelDates: [TUE], reason: 'two', today: TODAY });
+    const c2 = await requestLeaveCancellation(emp.ctx, { leaveRequestId: B, cancelDates: [TUE], reason: 'two', today: APPLY_ON });
     await decideLeaveCancellation(mgr.ctx, { cancellationRequestId: c2.cancellationRequestId, decision: 'approved', deciderEmploymentId: mgr.employmentId });
     rows = (await listLeaveRequestsPage(emp.ctx, { employmentIds: [emp.employmentId], sort: 'start', dir: 'asc', limit: 10, offset: 0 })).rows;
     const trails = await ownLeaveApprovalTrails(emp.ctx, rows.map((r) => r.id));
@@ -206,15 +207,18 @@ describe('1 · a given-back day reads Cancelled on every row of the application'
 
 describe('2 · the Details column adds up when the card also counts rows after the leave year', () => {
   it('next year granted early + leave booked next year + a pending request this year', async () => {
-    const { emp, mgr } = await world();
+    // "This year" is the leave year the employee applies and reads the dashboard in (APPLY_ON's), so the pending
+    // day always has a day left in it — late December included — and "next year" is the one after.
+    const { applyOn: APPLY_ON, monday: MON } = PENDING_DAY;
+    const Y = Number(APPLY_ON.slice(0, 4));
+    expect(MON.slice(0, 4), 'the pending day is in this leave year').toBe(String(Y));
+    const { emp, mgr } = await world(Y);
     void mgr;
     const T = b.annualLeaveTypeId;
-    await ledger(emp.employmentId, T, 'accrual', 14, `${YEAR + 1}-01-01`);
-    await approvedReq(emp, T, `${YEAR + 1}-02-02`, `${YEAR + 1}-02-03`, 2);
-    const MON = nextMonday(addDays(TODAY, 7));
-    if (MON.slice(0, 4) !== String(YEAR)) return; // late December: no pending day left in this leave year
-    await requestLeave(emp.ctx, { employmentId: emp.employmentId, leaveTypeId: T, startDate: MON, endDate: MON, today: TODAY });
-    const card = (await myLeaveDashboard(emp.ctx, emp.employmentId, { today: TODAY })).cards.find((c) => c.leaveTypeId === T)!;
+    await ledger(emp.employmentId, T, 'accrual', 14, `${Y + 1}-01-01`);
+    await approvedReq(emp, T, `${Y + 1}-02-02`, `${Y + 1}-02-03`, 2);
+    await requestLeave(emp.ctx, { employmentId: emp.employmentId, leaveTypeId: T, startDate: MON, endDate: MON, today: APPLY_ON });
+    const card = (await myLeaveDashboard(emp.ctx, emp.employmentId, { today: APPLY_ON })).cards.find((c) => c.leaveTypeId === T)!;
     const bd = card.breakdown!;
     expect(card.balanceIncludesLater, 'the card counts rows after the year').not.toBeNull();
     expect(r2(bd.totalEntitlement - bd.takenThisCycle - bd.pendingApproval - bd.forfeitedThisCycle), 'the column closes on its Available').toBe(bd.totalAvailable);

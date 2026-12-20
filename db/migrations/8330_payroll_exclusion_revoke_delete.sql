@@ -1,0 +1,11 @@
+-- Board 6c833a14 follow-up: public.payroll_exclusion keeps exactly the privileges 8210's header designs for the
+-- application role, SELECT, INSERT and UPDATE. 8210 granted only those three, but an installation whose bootstrap sets
+-- ALTER DEFAULT PRIVILEGES FOR ROLE ai_hr_owner IN SCHEMA public (deploy/bootstrap-db.sql) had already given ai_hr_app
+-- DELETE when the owner created the table; staging's read-only acceptance found it. Row security is forced and there is
+-- no DELETE policy, so a delete matched nothing, but removal stays soft (removed_at, removed_by, remove_reason) by
+-- design. The test cleanroom does not reproduce those default privileges, so this REVOKE is explicit (the 0295 / 0313
+-- lesson) and test/tenant-company-fk-upgrade.test.ts proves it on a table that holds them.
+--
+-- Revoking a privilege that is not held is a no-op, so this is safe on every installation. Only the ACL changes: no
+-- row, column, policy, function or other grant changes, and no Access-exclusive lock.
+REVOKE DELETE, TRUNCATE, REFERENCES, TRIGGER ON public.payroll_exclusion FROM ai_hr_app;

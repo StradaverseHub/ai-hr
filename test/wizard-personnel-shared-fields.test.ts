@@ -103,7 +103,7 @@ function draft(over: Partial<EmployeeDraftData> = {}): EmployeeDraftData {
       employmentType: 'full_time',
       hiredOn: '2026-06-01',
     },
-    payroll: { basicSalary: '5200' },
+    payroll: { basicSalary: '5200', paymentMethod: 'cash' },
     ...over,
   };
 }
@@ -482,12 +482,13 @@ describe('§3e group 5 — Bank + Bank Account Number is one component, and the 
     const src = read(BANK_FIELDS);
     expect(src).toContain("from '@/localization/registry.client'");
     expect(src).toContain('const BANK_NAMES = clientCountryPacks().flatMap((p) => p.bankNames);');
-    expect(src).toContain('<select');
+    // 9d152a92 — the catalog pick is a ChoiceSelect (30 banks, so it opens with a search box).
+    expect(src).toContain('<ChoiceSelect');
     // A value already typed into a draft (or stored from before the catalog existed) is preserved as its own
-    // option rather than silently rewritten — a screen that merely renders a value must never drop it.
-    expect(src).toContain(
-      "const options = current && !BANK_NAMES.includes(current) ? [current, ...BANK_NAMES] : BANK_NAMES;",
-    );
+    // option rather than silently rewritten — a screen that merely renders a value must never drop it. It is
+    // the legacy row, right under the placeholder.
+    expect(src).toContain('const legacy = legacyChoice(current, BANK_CHOICES, (name) => name);');
+    expect(src).toContain('legacy={legacy}');
   });
 
   it('the shared component is client-safe for a SERVER caller and stays single-namespace', () => {
@@ -792,8 +793,9 @@ describe('§3h group 8 — Identity is one group, and the wizard finally asks fo
     }
     // Combobox only emits its hidden input when a name is given — that is what makes "no name" mean
     // "posts nothing" rather than "posts under an empty name".
+    // 9d152a92 — the same line now also carries the native-select-shaped `form` and `disabled`.
     expect(read('components/ui/combobox.tsx')).toContain(
-      '{name !== undefined && <input type="hidden" name={name} value={selected} />}',
+      '{name !== undefined && <input type="hidden" name={name} value={selected} form={form} disabled={disabled || undefined} />}',
     );
   });
 
@@ -954,8 +956,9 @@ describe('§5 a draft saved BEFORE this change still opens and still creates', (
     // Group 2 changed which of these three inputs is VISIBLE, not where they are stored: payroll.payMode /
     // paymentTerm / rateAmount are still plain strings in the same place. A draft written by the old
     // wizard must therefore create exactly what it always did.
+    // Board 2c1b2fba — Payment Method is now required at Activate, so the reopened draft carries the one HR picks.
     const { id } = await saveEmployeeDraft(a, {
-      data: draft({ payroll: { basicSalary: '4000', payMode: 'daily', paymentTerm: 'weekly', rateAmount: '180' } }),
+      data: draft({ payroll: { basicSalary: '4000', payMode: 'daily', paymentTerm: 'weekly', rateAmount: '180', paymentMethod: 'cash' } }),
       currentStep: 4,
     });
     const reopened = await getEmployeeDraft(a, id);

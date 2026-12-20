@@ -27,7 +27,8 @@ beforeEach(async()=>{
 async function create(method:'amount'|'formula'|undefined,amount:number,quantity:number|null,unit:string){
  return createIndividualTxnsBulk(ctx,{companyId:base.companyId,payPeriod:period,employmentIds:[employee],intendedCycleId:cycleId,rows:[{kind:'earning',componentId,txnDate:date,amount,quantity,unit,...(method?{calculationMethod:method}:{})}]});
 }
-it.each(['qty','hours','days','units'])('calculates %s with the saved formula and ignores the browser amount',async unit=>{
+// 0f4f9b77 — minutes too: 2 minutes is the formula's Input as keyed (2 × 25), never converted to hours.
+it.each(['qty','hours','days','units','minutes'])('calculates %s with the saved formula and ignores the browser amount',async unit=>{
  const preview=await previewIndividualTxnInput(ctx,{componentId,employmentId:employee,companyId:base.companyId,payPeriod:period,txnDate:date,amount:999,quantity:2,unit,method:'formula',cycleId});expect(preview.amount).toBe(50);
  const {ids}=await create('formula',999,2,unit);const row=await getIndividualTxn(ctx,{id:ids[0]});expect(row).toMatchObject({amount:'50.00',quantity:'2.00',unit,calculationMethod:'formula'});
 });

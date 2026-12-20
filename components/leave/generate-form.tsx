@@ -5,12 +5,14 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
 import { ChipMultiSelect } from '@/components/ui/chip-multi-select';
-import { MultiSelectPopover } from '@/components/ui/multi-select-popover';
 import { SubStepBar } from '@/components/leave-sub-step-bar';
 import { Button, Field, inputCls } from '@/components/ui';
+import { EmployeeChecklist, SelectedEmployeesPane, type SelectedEmployeeRow } from '@/components/leave/generate-employee-panes';
+import { GenerateResultsList } from '@/components/leave/generate-results-list';
 import { cn } from '@/lib/utils';
-import { matchesEmployeeSearch } from '@/lib/employee-search';
+import { formatDmy } from '@/lib/date-display';
 import { mergeEmploymentSelection, resolveEmploymentSelection } from '@/lib/employment-selection';
+import { previewResultRows } from '@/lib/leave-generation-results';
 import type { EmployeePickOption } from '@/lib/employment-selection';
 import type { CriteriaSection } from '@/core/org-criteria-form';
 import type { LeaveGenerationResult } from '@/core/leave-generation';
@@ -37,16 +39,24 @@ type PreviewAction = (p: {
 }) => Promise<LeaveGenerationResult>;
 
 /**
- * 93249794 — GENERATE ENTITLEMENT as the reporter's five-step internal flow.
+ * 93249794 — GENERATE ENTITLEMENT as the reporter's internal flow. FOUR steps since 9e2b2778:
  *
- * ① Leave Selection · ② Generation Settings · ③ Employee Selection · ④ Validation & Preview · ⑤ Process.
+ * ① Leave Selection · ② Employee Selection · ③ Validation & Preview · ④ Process.
+ *
+ * 9e2b2778 REMOVED THE GENERATION SETTINGS STEP. It never held a control — only three notes saying what this
+ * run does NOT decide — so it was a stop in the walk with nothing to choose. Its content is now a short
+ * read-only panel beside the year and leave types on step ①, and step ③'s summary repeats it, so every choice
+ * the run actually makes is on the first screen. The two options that were asked for and do not exist
+ * (generate until a chosen month, recalculate previous year) are still NOT controls, for the reason the
+ * panel's own comment gives. Nothing posted changed: test/9e2b2778-generate-payload.dom.test.tsx pins the
+ * submitted fields against a hand-written list that was run green on the five-step wizard first.
  *
  * This REPLACES the plain year-and-a-button page 4b0e76ae shipped, in place, exactly as that page's own
  * header said it would ("the wizard replaces it in place"). The Process button still posts to
  * `openLeaveYearAction` — the ONE route from a browser to the grant sweep, guarded as such by
  * test/leave-generate-page.test.ts — so a leave year remains openable at every point in this change.
  *
- * ── WHAT MAKES STEP ④ TRUSTWORTHY ─────────────────────────────────────────────────────────────────────
+ * ── WHAT MAKES STEP ③ TRUSTWORTHY ─────────────────────────────────────────────────────────────────────
  * It is not a checklist. `previewAction` runs the REAL engine with `dryRun: true`, so the verdict shown
  * for each employee is produced by the same pass that will produce the grant. The plan's build notes are
  * explicit that anything else drifts, and this component is deliberately incapable of drifting: it renders
@@ -72,8 +82,8 @@ type PreviewAction = (p: {
  * can read. `action` / `previewAction` are the exception the framework allows.
  */
 
-/** The five steps, in walk order. These strings are STORAGE KEYS — renaming one strands every browser. */
-const STEP_KEYS = ['types', 'settings', 'employees', 'validate', 'process'] as const;
+/** The four steps, in walk order. These strings are STORAGE KEYS — renaming one strands every browser. */
+const STEP_KEYS = ['types', 'employees', 'validate', 'process'] as const;
 type StepKey = (typeof STEP_KEYS)[number];
 
 /**
@@ -88,13 +98,29 @@ type StepKey = (typeof STEP_KEYS)[number];
  * here pointing at wherever its content went — never just deleted, because an unmapped stored key is
  * invisible: this is PER-BROWSER state no test and no render can see, and the only person who finds out is
  * the user who lands somewhere blank.
+ *
+ * 'settings' is the first retirement (9e2b2778). The Generation Settings step is gone and its notes live on
+ * step ①, so a browser that had it open lands on step ① — where that content went.
  */
-const STEP_REMAP: Record<string, StepKey> = { validate: 'types', process: 'types' };
+const STEP_REMAP: Record<string, StepKey> = { settings: 'types', validate: 'types', process: 'types' };
 
 const STORAGE_KEY = 'leaveGenerateFlow';
 
-/** The Step ⑤ confirmation, captured from the form at the same moment the preview is asked for. */
-type ReviewSummary = { year: string; leaveTypeIds: string[] };
+/**
+ * What the form held at the moment the preview was asked for, so step ③'s summary and step ④'s confirmation
+ * describe the SAME form the rehearsal ran over. `criteria` and `employmentIds` are the very values handed to
+ * `previewAction` (9e2b2778), not a second reading of the controls.
+ */
+type ReviewSummary = {
+  year: string;
+  leaveTypeIds: string[];
+  targetMode: 'criteria' | 'individual';
+  criteria: Record<string, string[] | string>;
+  employmentIds: string[];
+};
+
+/** Step ③ names up to this many chosen employees, then says how many more; the count above covers the rest. */
+const REVIEW_NAME_LIMIT = 10;
 
 export function GenerateForm({
   action,
@@ -142,7 +168,7 @@ export function GenerateForm({
   const formRef = useRef<HTMLFormElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // ── ③ PICK INDIVIDUALLY: two ways in, one list out ──────────────────────────────────────────────────
+  // ── ② PICK INDIVIDUALLY: two ways in, one list out ──────────────────────────────────────────────────
   // The popover's chosen ids, and the paste box's text. Both are held HERE rather than read off the form
   // for display, because the Next button and the chip strip must update on the keystroke, not 250ms later
   // when the debounced preview happens to run. What is POSTED is still the form's own fields, and
@@ -203,10 +229,6 @@ export function GenerateForm({
     }
     const leaveTypeIds = fd.getAll('leaveTypeIds').map(String).filter(Boolean);
     const year = String(fd.get('year') ?? '');
-    // Snapshotted HERE, in the same pass that asks for the preview, rather than read off the form again
-    // while Step ⑤ renders: reading a ref during render is a React rule violation that can silently miss
-    // an update, and the confirmation and the counts must describe the SAME form.
-    setSummary({ year, leaveTypeIds });
     const payload = {
       year: Number(year),
       leaveTypeIds,
@@ -230,6 +252,17 @@ export function GenerateForm({
             )
           : [],
     };
+    // Snapshotted HERE, in the same pass that asks for the preview, rather than read off the form again
+    // while steps ③ and ④ render: reading a ref during render is a React rule violation that can silently
+    // miss an update, and the summary, the confirmation and the counts must all describe the SAME form.
+    // 9e2b2778: the selection itself is taken from `payload`, so the summary names exactly who was asked about.
+    setSummary({
+      year,
+      leaveTypeIds,
+      targetMode: payload.targetMode,
+      criteria: payload.criteria,
+      employmentIds: payload.employmentIds,
+    });
     startPreview(async () => {
       try {
         setPreview(await previewAction(payload));
@@ -264,28 +297,9 @@ export function GenerateForm({
   const chipRemove = (label: string) => t('chipRemoveAria', { name: label });
 
   // ── r287 · THE EMPLOYEE PICKER'S DERIVED DATA ───────────────────────────────────────────────────────
-  // The row behind an option id, so the chips can show name and Employee ID as two things rather than one
-  // pre-joined string, and so the search rule can read the real fields.
+  // The row behind an id, so the panes can show name and Employee ID as two things rather than one
+  // pre-joined string. The search rule itself lives with the checklist (components/leave/generate-employee-panes.tsx).
   const employeeById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
-  // "Irwin Tan · EMP-0008" for the popover row, which is a single line of text by construction. Composed
-  // on THIS side of the boundary: the server page hands over data, never sentences.
-  const employeeOptions = useMemo(
-    () => employees.map((e) => ({ id: e.id, name: e.employeeCode ? `${e.name} · ${e.employeeCode}` : e.name })),
-    [employees],
-  );
-  // THE HOUSE RULE, not a second one (lib/employee-search.ts): partial name OR partial Employee ID, folded
-  // so "emp0008" finds "EMP-0008". A picker that prints an Employee ID and then cannot find it when typed
-  // is the same broken promise the paste box made.
-  const matchEmployee = useMemo(
-    () => (option: { id: string }, query: string) => {
-      const row = employeeById.get(option.id);
-      return row ? matchesEmployeeSearch(row, query) : false;
-    },
-    [employeeById],
-  );
-  // The chosen rows in the SERVER'S order (listEmployees sorts by full name), so the strip never reshuffles
-  // for a reason the operator cannot see. A `Set` is also why the same person cannot be added twice.
-  const pickedRows = useMemo(() => employees.filter((e) => picked.has(e.id)), [employees, picked]);
   // THE ONE LIST OUT. Identical rule to the one the posted form goes through — see lib/employment-selection.ts.
   //
   // r289 — AND WHAT IT COULD NOT READ. `unmatched` is what lets the box stop failing silently: paste twelve
@@ -298,13 +312,13 @@ export function GenerateForm({
   );
   const individualIds = selection.ids;
   /**
-   * THE ONE WRITER for the picked set (the ChipMultiSelect `apply` idiom). The popover and the chips' ×
-   * are two views of ONE selection, so removing a chip and unticking the row are the same operation and
-   * the two can never disagree about who the run will cover.
+   * THE ONE WRITER for the picked set (the ChipMultiSelect `apply` idiom). The left checklist, the right
+   * pane's remove buttons and Clear all are views of ONE selection, so removing a row on the right and
+   * unticking it on the left are the same operation and can never disagree about who the run will cover.
    *
-   * ⚠️ `schedulePreview` is not optional here. A checkbox inside the popover is not a `change` the
-   * enclosing `<form onChange>` hears — the same trap ChipMultiSelect's `onSelectionChange` docblock
-   * names — so without this the matched count would go on describing the previous selection.
+   * ⚠️ `schedulePreview` is not optional here. The checklist's tick boxes keep their change from the enclosing
+   * `<form onChange>` (they are not fields), so without this the matched count would go on describing the
+   * previous selection.
    */
   const applyPicked = (next: Set<string>) => {
     setPicked(next);
@@ -315,6 +329,30 @@ export function GenerateForm({
     next.delete(id);
     applyPicked(next);
   };
+  /** Clear all, on the right: nobody picked and the paste box emptied — the two ways in, both cleared. */
+  const clearAllChosen = () => {
+    setPastedRaw('');
+    applyPicked(new Set());
+  };
+  /**
+   * 9e2b2778 (revision 2) — THE RIGHT PANE'S ROWS. Pick individually: everyone the merged selection names that
+   * this page can name, picked first then pasted (the merge's own order); a pasted row is removed from the
+   * paste box, so it has no × of its own. By criteria: the employees the server's dry run says the criteria
+   * match, never a client-side guess at them.
+   */
+  const selectedRows = useMemo<SelectedEmployeeRow[]>(() => {
+    if (mode === 'criteria') {
+      return (preview?.employees ?? []).map((e) => ({ id: e.employmentId, name: e.name, employeeCode: e.employeeCode, removable: false }));
+    }
+    const out: SelectedEmployeeRow[] = [];
+    for (const id of individualIds) {
+      const e = employeeById.get(id);
+      if (e) out.push({ id, name: e.name, employeeCode: e.employeeCode, removable: picked.has(id) });
+    }
+    return out;
+  }, [mode, preview, individualIds, employeeById, picked]);
+  const selectedPaneState: 'ready' | 'pending' | 'failed' =
+    mode === 'individual' ? 'ready' : previewPending || (!preview && !previewFailed) ? 'pending' : previewFailed ? 'failed' : 'ready';
 
   /**
    * Is there anything to process? `employeesReached` is what the ENGINE actually visited — selected AND
@@ -322,21 +360,38 @@ export function GenerateForm({
    * selects a group that was all hired during the year, and offering Process for a run that will do
    * nothing is how an operator concludes the feature is broken.
    */
-  const canProcess = (preview?.employeesReached ?? 0) > 0;
+  const reviewEmployees = (preview?.employees ?? []).filter((e) => e.notIncluded?.reason === 'information_correction_review');
+  /**
+   * An employee with an information-only correction dated after 1 January makes the run refuse the WHOLE
+   * selection (the engine's review guard, `assertInformationLeavePeriodTx`). The preview names them instead of
+   * failing; Process stays off until they are left out, because pressing it would only be refused.
+   */
+  const reviewNotice =
+    preview && reviewEmployees.length > 0
+      ? t('generateNeedsReviewNotice', {
+          count: reviewEmployees.length,
+          year: preview.year,
+          names: reviewEmployees
+            .slice(0, 5)
+            .map((e) => (e.employeeCode ? `${e.name} (${e.employeeCode})` : e.name))
+            .join(', '),
+          more: Math.max(reviewEmployees.length - 5, 0),
+        })
+      : null;
+  const canProcess = (preview?.employeesReached ?? 0) > 0 && reviewEmployees.length === 0;
   /**
    * r287 — Next is OFF while Pick individually has nobody in it. The plan's words: "keep Next switched off
    * until at least one is chosen."
    *
-   * ONLY on step ③, and ONLY in individual mode. In CRITERIA mode an empty set is a legitimate choice
+   * ONLY on step ②, and ONLY in individual mode. In CRITERIA mode an empty set is a legitimate choice
    * meaning "everyone" (`generateEveryoneWarning` says so on screen), so blocking it there would break the
    * behaviour the bare Generate button this screen replaces has always had.
    */
   const nextBlocked = step === 'employees' && mode === 'individual' && individualIds.length === 0;
-  // r301 (e5018593) — an earned Annual Leave line the accrual REACHED is not an issue: its days are added (or
-  // already were). The server decided that (`earnedAccrual`); this reads the flag and restates nothing.
-  const failures = (preview?.lines ?? []).filter(
-    (l) => l.outcome !== 'granted' && l.outcome !== 'already_open' && l.earnedAccrual === null,
-  );
+  // 9e2b2778 (revision 2) — RESULTS BY EMPLOYEE, from the service's own per-employee result and its lines.
+  // Which lines are explained is `generationLinePasses`, the predicate the service counted Passed with — so
+  // an earned Annual Leave line the accrual REACHED (r301) is not an issue here either.
+  const resultRows = useMemo(() => (preview ? previewResultRows(preview) : []), [preview]);
   /**
    * r301 — "Entitlement to grant", one row per leave type: the `granted` lines the engine returned, counted
    * and summed. A tally of the server's own lines for display, not a composition — each line's `days` is
@@ -355,6 +410,63 @@ export function GenerateForm({
   }, [preview]);
   const accrual = preview?.accrual ?? null;
 
+  // ── 9e2b2778 · STEP ③'s SUMMARY, composed from the snapshot the rehearsal ran over ─────────────────────
+  // Names, never ids: the summary is for reading. Every lookup falls back to the raw value rather than
+  // dropping it, so a value this screen cannot name is still visibly part of the run.
+  const leaveTypeLabel = useMemo(() => new Map(leaveTypes.map((o) => [o.value, o.label])), [leaveTypes]);
+  const reviewTypes = summary?.leaveTypeIds.map((id) => leaveTypeLabel.get(id) ?? id) ?? [];
+  /** One line per criterion the form actually sent, in the order the picker lists them. */
+  const reviewCriteria = useMemo(() => {
+    const out: { name: string; label: string; values: string }[] = [];
+    if (!summary) return out;
+    for (const section of criteriaSections) {
+      for (const f of section.fields) {
+        const value = summary.criteria[f.name];
+        if (value == null) continue;
+        const shown = Array.isArray(value)
+          ? value.map((v) => f.options?.find((o) => o.value === v)?.label ?? v)
+          : [f.kind === 'date' ? formatDmy(value) : value];
+        if (shown.length > 0) out.push({ name: f.name, label: f.label, values: shown.join(', ') });
+      }
+    }
+    return out;
+  }, [summary, criteriaSections]);
+  /**
+   * Who Pick individually sent: the people this screen can name, and the pasted references it could not
+   * read (they are still sent and still resolve to nobody — the same rule step ② states under the paste box).
+   */
+  const reviewPeople = useMemo(() => {
+    const named: string[] = [];
+    const unread: string[] = [];
+    for (const id of summary?.employmentIds ?? []) {
+      const row = employeeById.get(id);
+      if (row) named.push(row.employeeCode ? `${row.name} · ${row.employeeCode}` : row.name);
+      else unread.push(id);
+    }
+    return { named, unread };
+  }, [summary, employeeById]);
+
+  /**
+   * 9e2b2778 — HOW THIS RUN TREATS JOINERS AND LEAVERS, said once and read-only. These replace the Generation
+   * Settings step, which held the same three statements and no control.
+   *
+   * THE LEAVER LINE IS DELIBERATELY CONDITIONAL. The only leaver cap in the engine is the Anniversary to
+   * Calendar first year of Annual Leave (`a2cFirstYearEntitledToDate`'s `serviceEnd`, core/leave.ts): a
+   * months-remaining Annual Leave grant, a full-year type and an earned method are not cut at the last day of
+   * service. "Limited to the time served in their first year" would therefore be untrue for most leave types,
+   * so the copy says "where the leave type's rules prorate on leaving" instead.
+   *
+   * NO SWITCH, NO DISABLED CHECKBOX. A disabled control implies "switch this on later and it works"; the two
+   * options that do not exist would change how entitlement is calculated (generate until a month) or rewrite a
+   * closed year (recalculate previous year), and both proration rules are automatic, not a choice this run
+   * makes. Literal keys, so the i18n guard's static check sees every one.
+   */
+  const treatment = [
+    { key: 'joiners', label: t('generateTreatmentJoiners'), note: t('generateTreatmentJoinersNote') },
+    { key: 'leavers', label: t('generateTreatmentLeavers'), note: t('generateTreatmentLeaversNote') },
+    { key: 'notYet', label: t('generateTreatmentNotYet'), note: t('generateTreatmentNotYetNote') },
+  ];
+
   return (
     <form ref={formRef} aria-busy={previewPending} data-action-region action={action} className="space-y-5" onChange={schedulePreview}>
       <SubStepBar
@@ -363,7 +475,6 @@ export function GenerateForm({
         onSelect={(k) => selectStep(k as StepKey)}
         steps={[
           { key: 'types', label: t('generateStepTypes') },
-          { key: 'settings', label: t('generateStepSettings') },
           { key: 'employees', label: t('generateStepWho') },
           { key: 'validate', label: t('generateStepValidate') },
           { key: 'process', label: t('generateStepProcess') },
@@ -371,60 +482,69 @@ export function GenerateForm({
       />
 
       {/* ── ① Leave Selection ─────────────────────────────────────────────────────────────────────── */}
+      {/* 9e2b2778 — two groups: what this run generates (the only choices step ① makes), and beside it how the
+          run treats joiners and leavers, read-only. The year and the leave types keep their exact controls
+          and field names; only the frame around them is new. */}
       <section className={cn('space-y-3', shown('types'))}>
-        <Field label={t('yearLabel')}>
-          <select name="year" defaultValue={String(defaultYear)} className={`${inputCls} w-28`}>
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <ChipMultiSelect
-          name="leaveTypeIds"
-          // NOT `generateStepTypes` — that is the STEP's name ("Leave Selection"), and using it here put
-          // two controls with the same accessible name on one screen. Found by rendering it. This is the
-          // FIELD's name, reused from the Adjustments flow where it already ships in all six locales.
-          label={t('adjustmentsStepTypes')}
-          options={leaveTypes}
-          addPlaceholder={t('eligibilityChipAddPlaceholder')}
-          removeLabelFor={chipRemove}
-          searchPlaceholder={t('adjustmentsSearchPlaceholder')}
-          selectAllLabel={t('adjustmentsSelectAll')}
-          clearAllLabel={t('adjustmentsDeselectAll')}
-          // A chip is a <button>, so toggling one fires NO form change event — without this the preview
-          // would keep describing the previous set of leave types.
-          onSelectionChange={schedulePreview}
-        />
-        {/* Picking none is a real and useful choice, not an unfinished form — it is what the button this
-            page replaces always did. Said out loud so nobody reads an empty picker as an error. */}
-        <p className="rounded-lg bg-muted px-3 py-2 text-[11px] text-muted-foreground">{t('generateAllTypesNote')}</p>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div
+            role="group"
+            aria-labelledby="generate-what-title"
+            className="min-w-0 space-y-3 rounded-lg border border-border px-3 py-3"
+          >
+            <span id="generate-what-title" className="block text-xs font-semibold text-foreground">
+              {t('generateWhatTitle')}
+            </span>
+            <Field label={t('yearLabel')}>
+              <select name="year" defaultValue={String(defaultYear)} className={`${inputCls} w-28`}>
+                {years.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <ChipMultiSelect
+              name="leaveTypeIds"
+              // NOT `generateStepTypes` — that is the STEP's name ("Leave Selection"), and using it here put
+              // two controls with the same accessible name on one screen. Found by rendering it. This is the
+              // FIELD's name, reused from the Adjustments flow where it already ships in all six locales.
+              label={t('adjustmentsStepTypes')}
+              options={leaveTypes}
+              addPlaceholder={t('eligibilityChipAddPlaceholder')}
+              removeLabelFor={chipRemove}
+              searchPlaceholder={t('adjustmentsSearchPlaceholder')}
+              selectAllLabel={t('adjustmentsSelectAll')}
+              clearAllLabel={t('adjustmentsDeselectAll')}
+              // A chip is a <button>, so toggling one fires NO form change event — without this the preview
+              // would keep describing the previous set of leave types.
+              onSelectionChange={schedulePreview}
+            />
+            {/* Picking none is a real and useful choice, not an unfinished form — it is what the button this
+                page replaces always did. Said out loud so nobody reads an empty picker as an error. */}
+            <p className="rounded-lg bg-muted px-3 py-2 text-[11px] text-muted-foreground">{t('generateAllTypesNote')}</p>
+          </div>
+          <div
+            role="group"
+            aria-labelledby="generate-treatment-title"
+            className="min-w-0 space-y-2 rounded-lg border border-border bg-card/40 px-3 py-3"
+          >
+            <span id="generate-treatment-title" className="block text-xs font-semibold text-foreground">
+              {t('generateTreatmentTitle')}
+            </span>
+            <dl className="space-y-2.5">
+              {treatment.map((row) => (
+                <div key={row.key}>
+                  <dt className="text-xs font-medium text-foreground">{row.label}</dt>
+                  <dd className="pt-0.5 text-[11px] text-muted-foreground">{row.note}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
       </section>
 
-      {/* ── ② Generation Settings ─────────────────────────────────────────────────────────────────── */}
-      <section className={cn('space-y-3', shown('settings'))}>
-        {/* THREE HONEST NOTES INSTEAD OF THREE CONTROLS THAT WOULD LIE.
-            • Prorate for new employees is not a decision this sweep makes: it only ever visits employments
-              hired BEFORE the year starts, and a joiner's prorated grant is posted at hire.
-            • Generate Leave Until <month> CHANGES WHAT THE CALCULATION DOES — it is a new proration rule
-              the hire grant, the accrual engine and the recalc kernel would all have to learn in the same
-              breath or the next profile save would claw the difference back.
-            • Recalculate Previous Year rewrites a closed year's ledger history. The approved plan puts it
-              in release two behind its own preview and its own confirmation.
-            A disabled checkbox implies "switch this on later and it works". A sentence does not. */}
-        <p className="text-xs text-muted-foreground">{t('generateSettingsIntro')}</p>
-        <ul className="space-y-2">
-          {(['Prorate', 'UntilMonth', 'Recalc'] as const).map((k) => (
-            <li key={k} className="rounded-lg border border-border bg-card/40 px-3 py-2">
-              <span className="block text-xs font-semibold text-foreground">{t(`generateSetting${k}`)}</span>
-              <span className="block pt-1 text-[11px] text-muted-foreground">{t(`generateSetting${k}Note`)}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* ── ③ Employee Selection ──────────────────────────────────────────────────────────────────── */}
+      {/* ── ② Employee Selection ──────────────────────────────────────────────────────────────────── */}
       <section className={cn('space-y-3', shown('employees'))}>
         <span className="block text-xs font-medium text-muted-foreground">{t('adjustmentsSelectionMethod')}</span>
         <input type="hidden" name="targetMode" value={mode} />
@@ -451,181 +571,234 @@ export function GenerateForm({
           </label>
         </div>
 
-        {mode === 'criteria' ? (
-          <div className="space-y-2" onChange={() => setAnyCriteria(true)}>
-            {/* Said once, at the top, because it governs EVERY control below it: the criteria are resolved
-                as at 1 January of the chosen year, not as at today. An operator who does not know that
-                cannot reproduce their own matched count. */}
-            <p className="rounded-lg bg-muted px-3 py-2 text-[11px] text-muted-foreground">
-              {t('generateAsAtNote')}
-            </p>
-            {criteriaSections.map((section, i) => (
-              <details
-                key={section.key}
-                open={i === 0}
-                className="rounded-lg border border-border bg-card/40 px-3 py-2"
-              >
-                <summary className="cursor-pointer select-none text-xs font-semibold text-foreground">
-                  {section.title}
-                </summary>
-                <div className="space-y-3 pt-3">
-                  {section.fields.map((f) =>
-                    f.kind === 'multi' ? (
-                      <ChipMultiSelect
-                        key={f.name}
-                        name={f.name}
-                        label={f.label}
-                        options={f.options ?? []}
-                        addPlaceholder={t('eligibilityChipAddPlaceholder')}
-                        removeLabelFor={chipRemove}
-                        searchPlaceholder={t('adjustmentsSearchPlaceholder')}
-                        selectAllLabel={t('adjustmentsSelectAll')}
-                        clearAllLabel={t('adjustmentsDeselectAll')}
-                        // A ChipMultiSelect row is a <button>, so picking a department fires no `change` on
-                        // the form and the form-level listener never hears it. Both hooks are needed.
-                        onSelectionChange={() => {
-                          setAnyCriteria(true);
-                          schedulePreview();
-                        }}
-                      />
-                    ) : (
-                      <Field key={f.name} label={f.label}>
-                        <input
-                          name={f.name}
-                          type={f.kind === 'date' ? 'date' : 'number'}
-                          min={f.kind === 'number' ? 0 : undefined}
-                          step={f.kind === 'number' ? 1 : undefined}
-                          className={cn(inputCls, 'w-full')}
-                        />
-                      </Field>
-                    ),
-                  )}
-                  {section.note && <p className="text-[11px] text-muted-foreground">{section.note}</p>}
-                </div>
-              </details>
-            ))}
-            {/* THE ACCIDENT THIS EXISTS TO PREVENT: an empty criteria set legitimately means "everyone",
-                and the resolver deliberately does not second-guess an explicit request. */}
-            {!anyCriteria && (
-              <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-                {t('generateEveryoneWarning')}
-              </p>
-            )}
-          </div>
-        ) : (
-          /**
-           * r287 (ff1c935f) — PICK INDIVIDUALLY IS A PICKER NOW. TWO WAYS IN, ONE LIST OUT.
-           *
-           * WHAT WAS HERE: this box alone. Its help text invites you to "paste employee references", but
-           * what `resolveOrgCriteriaTargets` does with the contents is `employment.id IN (…)` against a
-           * **uuid** column — so the box has never accepted a reference OR a name. Typing "Irwin" does not
-           * match nothing; Postgres rejects the statement (`invalid input syntax for type uuid`), the
-           * preview action rejects, and the screen sat on "Working it out…". The reporter was right to
-           * call it a bug, and right that it is not a search box.
-           *
-           * THE PICKER IS THE HOUSE ONE. `MultiSelectPopover` — the same control behind Run Earned Accrual
-           * and Location Assignment — not a second multi-select. Its form contract does the work: one
-           * hidden `employmentIds` input per chosen id, rendered OUTSIDE its open/closed guard, so what is
-           * posted survives the panel closing before submit.
-           *
-           * THE PASTE BOX STAYS. It is how a bulk run is set up today and deleting it would be an
-           * unrequested regression. The two fields are merged by ONE shared rule
-           * (`lib/employment-selection.ts`) that the live preview above and `openLeaveYearAction` both
-           * call, so the population this screen confirms cannot differ from the one the sweep grants to.
-           *
-           * NO SERVER-SIDE SEARCH, DELIBERATELY. 84 employments on production; the list is already read by
-           * the page, and filtering it in the browser is faster than a round trip. If that ever stops being
-           * true, the criteria path beside this one already resolves populations server-side through
-           * `core/org-criteria.ts` — extend that rather than minting an employee-search endpoint.
-           */
-          <div className="space-y-3">
-            <MultiSelectPopover
-              name="employmentIds"
-              label={t('generateEmployeePicker')}
-              allLabel={t('generateEmployeeNoneChosen')}
-              options={employeeOptions}
-              selected={picked}
-              onChange={applyPicked}
-              searchPlaceholder={t('generateEmployeeSearchPlaceholder')}
-              selectAllLabel={t('adjustmentsSelectAll')}
-              clearAllLabel={t('adjustmentsDeselectAll')}
-              selectedCount={(n) => t('multiSelectSelectedCount', { count: n })}
-              matchOption={matchEmployee}
-              // THE TERMINAL STATE THE COMPLAINT IS ABOUT: a search that finds nobody says so, and names
-              // what was searched. An empty panel asserts nothing.
-              emptyLabelFor={(query) => t('generateEmployeeNoMatch', { query })}
-            />
-            {pickedRows.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
-                {pickedRows.map((e) => {
-                  const chipLabel = e.employeeCode ? `${e.name} · ${e.employeeCode}` : e.name;
-                  return (
-                    <span
-                      key={e.id}
-                      className="inline-flex items-center gap-1 rounded-full bg-primary/10 py-0.5 pl-2.5 pr-1 text-xs font-medium text-primary"
-                    >
-                      {chipLabel}
-                      <button
-                        type="button"
-                        aria-label={chipRemove(chipLabel)}
-                        title={chipRemove(chipLabel)}
-                        onClick={() => unpick(e.id)}
-                        className="grid size-4 shrink-0 place-items-center rounded-full text-primary/70 transition-colors hover:bg-primary/20 hover:text-primary"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  );
-                })}
+        {/* 9e2b2778 (revision 2) — TWO PANES. Left: how to choose (By criteria or Pick individually). Right: who
+            is chosen, always on screen. On a narrow screen the right pane moves below the left. */}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div role="group" aria-labelledby="generate-choose-title" className="min-w-0 space-y-2">
+            <span id="generate-choose-title" className="block text-xs font-semibold text-foreground">
+              {t('generateChooseTitle')}
+            </span>
+            {mode === 'criteria' ? (
+              <div className="space-y-2" onChange={() => setAnyCriteria(true)}>
+                {/* Said once, at the top, because it governs EVERY control below it: the criteria are resolved
+                    as at 1 January of the chosen year, not as at today. An operator who does not know that
+                    cannot reproduce their own matched count. */}
+                <p className="rounded-lg bg-muted px-3 py-2 text-[11px] text-muted-foreground">
+                  {t('generateAsAtNote')}
+                </p>
+                {criteriaSections.map((section, i) => (
+                  <details
+                    key={section.key}
+                    open={i === 0}
+                    className="rounded-lg border border-border bg-card/40 px-3 py-2"
+                  >
+                    <summary className="cursor-pointer select-none text-xs font-semibold text-foreground">
+                      {section.title}
+                    </summary>
+                    <div className="space-y-3 pt-3">
+                      {section.fields.map((f) =>
+                        f.kind === 'multi' ? (
+                          <ChipMultiSelect
+                            key={f.name}
+                            name={f.name}
+                            label={f.label}
+                            options={f.options ?? []}
+                            addPlaceholder={t('eligibilityChipAddPlaceholder')}
+                            removeLabelFor={chipRemove}
+                            searchPlaceholder={t('adjustmentsSearchPlaceholder')}
+                            selectAllLabel={t('adjustmentsSelectAll')}
+                            clearAllLabel={t('adjustmentsDeselectAll')}
+                            // A ChipMultiSelect row is a <button>, so picking a department fires no `change` on
+                            // the form and the form-level listener never hears it. Both hooks are needed.
+                            onSelectionChange={() => {
+                              setAnyCriteria(true);
+                              schedulePreview();
+                            }}
+                          />
+                        ) : (
+                          <Field key={f.name} label={f.label}>
+                            <input
+                              name={f.name}
+                              type={f.kind === 'date' ? 'date' : 'number'}
+                              min={f.kind === 'number' ? 0 : undefined}
+                              step={f.kind === 'number' ? 1 : undefined}
+                              className={cn(inputCls, 'w-full')}
+                            />
+                          </Field>
+                        ),
+                      )}
+                      {section.note && <p className="text-[11px] text-muted-foreground">{section.note}</p>}
+                    </div>
+                  </details>
+                ))}
+                {/* THE ACCIDENT THIS EXISTS TO PREVENT: an empty criteria set legitimately means "everyone",
+                    and the resolver deliberately does not second-guess an explicit request. */}
+                {!anyCriteria && (
+                  <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+                    {t('generateEveryoneWarning')}
+                  </p>
+                )}
               </div>
             ) : (
-              <p className="rounded-lg bg-muted px-3 py-2 text-[11px] text-muted-foreground">
-                {t('generateEmployeeNonePicked')}
-              </p>
+              /**
+               * r287 (ff1c935f) → 9e2b2778 (revision 2) — PICK INDIVIDUALLY: TWO WAYS IN, ONE LIST OUT.
+               *
+               * The picker is a searchable tick-box list now (the popover and its chip row are gone: the chosen
+               * people are listed on the right instead). Its form contract is the popover's — one hidden
+               * `employmentIds` input per picked id — and the paste box beside it is unchanged. The two fields
+               * are merged by ONE shared rule (`lib/employment-selection.ts`) that the live preview above and
+               * `openLeaveYearAction` both call, so the population this screen confirms cannot differ from the
+               * one the sweep grants to.
+               *
+               * NO SERVER-SIDE SEARCH, DELIBERATELY: the list is already read by the page, and filtering it in the
+               * browser is faster than a round trip. If that ever stops being true, extend `core/org-criteria.ts`
+               * rather than minting an employee-search endpoint.
+               */
+              <div className="space-y-3">
+                <EmployeeChecklist employees={employees} picked={picked} onChange={applyPicked} />
+                <Field label={t('generatePasteAlternative')}>
+                  {/* Controlled, so the count and the Next button move on the keystroke rather than 250ms
+                      later when the debounced preview happens to run. The field name and what the server does
+                      with it are UNCHANGED — this round changed the control, not the contract. */}
+                  <textarea
+                    name="employmentIdsRaw"
+                    rows={4}
+                    value={pastedRaw}
+                    onChange={(e) => setPastedRaw(e.target.value)}
+                    className={cn(inputCls, 'w-full font-mono text-xs')}
+                  />
+                  <p className="pt-1 text-[11px] text-muted-foreground">{t('generatePasteAlternativeHelp')}</p>
+                  {/* r289 — WHAT WE COULD NOT READ, NAMED. Rendered only when there is something to say, so a
+                      clean paste stays quiet. It is a sentence, never a block: the run still covers everything
+                      it can resolve, and these tokens go downstream as typed to resolve to nobody. */}
+                  {selection.unmatched.length > 0 && (
+                    <p className="pt-1 text-[11px] font-medium text-destructive">
+                      {t('generatePasteUnmatched', { list: selection.unmatched.join(', ') })}
+                    </p>
+                  )}
+                </Field>
+              </div>
             )}
-            <Field label={t('generatePasteAlternative')}>
-              {/* Controlled, so the count and the Next button move on the keystroke rather than 250ms
-                  later when the debounced preview happens to run. The field name and what the server does
-                  with it are UNCHANGED — this round changed the control, not the contract. */}
-              <textarea
-                name="employmentIdsRaw"
-                rows={4}
-                value={pastedRaw}
-                onChange={(e) => setPastedRaw(e.target.value)}
-                className={cn(inputCls, 'w-full font-mono text-xs')}
-              />
-              <p className="pt-1 text-[11px] text-muted-foreground">{t('generatePasteAlternativeHelp')}</p>
-              {/* r289 — WHAT WE COULD NOT READ, NAMED. Rendered only when there is something to say, so a
-                  clean paste stays quiet. It is a sentence, never a block: the run still covers everything
-                  it can resolve, and these tokens go downstream as typed to resolve to nobody. */}
-              {selection.unmatched.length > 0 && (
-                <p className="pt-1 text-[11px] font-medium text-destructive">
-                  {t('generatePasteUnmatched', { list: selection.unmatched.join(', ') })}
-                </p>
-              )}
-            </Field>
           </div>
-        )}
+          <SelectedEmployeesPane
+            rows={selectedRows}
+            state={selectedPaneState}
+            unmatched={mode === 'individual' ? selection.unmatched : []}
+            readOnlyNote={mode === 'criteria' ? t('generateSelectedByCriteria') : undefined}
+            onRemove={mode === 'individual' ? unpick : undefined}
+            onClearAll={mode === 'individual' ? clearAllChosen : undefined}
+          />
+        </div>
         <p className="text-xs font-medium text-foreground">
+          {/* 9e2b2778 (revision 2) — every chosen employee the run lists, which is also step ③'s Selected tile:
+              a picked employee the year leaves out is still chosen, and is listed there as Not included. */}
           {preview
-            ? t('generateMatched', { count: preview.employeesSelected })
+            ? t('generateMatched', { count: preview.employees.length })
             : previewFailed
               ? t('generateMatchedUnknown')
               : t('adjustmentsMatchedPending')}
         </p>
       </section>
 
-      {/* ── ④ Validation & Preview ────────────────────────────────────────────────────────────────── */}
+      {/* ── ③ Validation & Preview ────────────────────────────────────────────────────────────────── */}
       <section className={cn('space-y-3', shown('validate'))}>
         <p className="text-[11px] text-muted-foreground">{t('generateValidationHelp')}</p>
+        {/* 9e2b2778 — EVERY CHOICE THE RUN MAKES, ONE LIST, ABOVE THE REHEARSAL. Read from the snapshot the
+            preview was asked with, so it can never describe a different form from the figures below it. It
+            renders while the rehearsal is still working or has failed: the choices are known either way. */}
+        {summary && (
+          <div role="group" aria-labelledby="generate-review-title" className="space-y-1.5">
+            <span id="generate-review-title" className="block text-xs font-semibold text-foreground">
+              {t('generateReviewTitle')}
+            </span>
+            <dl className="divide-y divide-border rounded-lg border border-border bg-card/40 px-3 text-xs">
+              <div className="flex justify-between gap-4 py-1.5">
+                <dt className="shrink-0 text-muted-foreground">{t('yearLabel')}</dt>
+                <dd className="min-w-0 text-right font-medium text-foreground">{summary.year}</dd>
+              </div>
+              <div className="flex justify-between gap-4 py-1.5">
+                <dt className="shrink-0 text-muted-foreground">{t('generateStepTypes')}</dt>
+                <dd className="min-w-0 text-right font-medium text-foreground">
+                  {reviewTypes.length === 0 ? t('generateReviewAllTypes') : reviewTypes.join(', ')}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4 py-1.5">
+                <dt className="shrink-0 text-muted-foreground">{t('generateTreatmentJoiners')}</dt>
+                <dd className="min-w-0 text-right font-medium text-foreground">{t('generateReviewJoiners')}</dd>
+              </div>
+              <div className="flex justify-between gap-4 py-1.5">
+                <dt className="shrink-0 text-muted-foreground">{t('generateTreatmentLeavers')}</dt>
+                <dd className="min-w-0 text-right font-medium text-foreground">{t('generateReviewLeavers')}</dd>
+              </div>
+              <div className="flex justify-between gap-4 py-1.5">
+                <dt className="shrink-0 text-muted-foreground">{t('adjustmentsSelectionMethod')}</dt>
+                <dd className="min-w-0 text-right font-medium text-foreground">
+                  {summary.targetMode === 'criteria' ? t('adjustmentsByCriteria') : t('adjustmentsByIndividual')}
+                </dd>
+              </div>
+              {summary.targetMode === 'criteria' ? (
+                <div className="flex justify-between gap-4 py-1.5">
+                  <dt className="shrink-0 text-muted-foreground">{t('generateReviewCriteria')}</dt>
+                  <dd className="min-w-0 text-right font-medium text-foreground">
+                    {reviewCriteria.length === 0 ? (
+                      t('generateReviewCriteriaNone')
+                    ) : (
+                      <ul className="space-y-0.5">
+                        {reviewCriteria.map((c) => (
+                          <li key={c.name}>{t('generateReviewCriterion', { label: c.label, values: c.values })}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </dd>
+                </div>
+              ) : (
+                <div className="flex justify-between gap-4 py-1.5">
+                  <dt className="shrink-0 text-muted-foreground">{t('generateReviewEmployeesChosen')}</dt>
+                  <dd className="min-w-0 text-right font-medium text-foreground">
+                    {reviewPeople.named.length === 0 && reviewPeople.unread.length === 0 ? (
+                      t('generateReviewEmployeesNone')
+                    ) : (
+                      <>
+                        {reviewPeople.named.length > 0 && (
+                          <span className="block">
+                            {reviewPeople.named.slice(0, REVIEW_NAME_LIMIT).join(', ')}
+                            {reviewPeople.named.length > REVIEW_NAME_LIMIT &&
+                              ` ${t('generateReviewMore', { count: reviewPeople.named.length - REVIEW_NAME_LIMIT })}`}
+                          </span>
+                        )}
+                        {reviewPeople.unread.length > 0 && (
+                          <span className="block pt-0.5 font-normal text-destructive">
+                            {t('generatePasteUnmatched', { list: reviewPeople.unread.join(', ') })}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </dd>
+                </div>
+              )}
+              {preview && (
+                <div className="flex justify-between gap-4 py-1.5">
+                  {/* REACHED, the figure step ④ confirms — the tiles below already show the selected count. */}
+                  <dt className="shrink-0 text-muted-foreground">{t('generateReviewEmployees')}</dt>
+                  <dd className="min-w-0 text-right font-medium text-foreground">{preview.employeesReached}</dd>
+                </div>
+              )}
+            </dl>
+          </div>
+        )}
         {preview ? (
           <>
-            <dl className="grid grid-cols-3 gap-3">
+            {/* The rehearsal's own counts. `data-testid` because step ③ now holds two <dl>s and the tests read
+                these figures, not the summary's. */}
+            {/* 9e2b2778 (revision 2) — FOUR TILES THAT ADD UP: Selected = Passed + Not granted + Not included. All
+                four are the service's own figures (`employees` is the list it counted them over). */}
+            <dl data-testid="generate-validation-tiles" className="grid grid-cols-2 gap-3 md:grid-cols-4">
               {(
                 [
-                  ['generateValidationSelected', preview.employeesSelected],
+                  ['generateValidationSelected', preview.employees.length],
                   ['generateValidationPassed', preview.employeesPassed],
-                  ['generateValidationFailed', preview.employeesFailed],
+                  ['generateValidationNotGranted', preview.employeesFailed],
+                  ['generateValidationNotIncluded', preview.employeesNotIncluded],
                 ] as const
               ).map(([key, value]) => (
                 <div key={key} className="rounded-lg border border-border bg-card/40 px-3 py-2">
@@ -737,41 +910,24 @@ export function GenerateForm({
                 </div>
               )}
             </div>
-            {failures.length === 0 ? (
-              <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-                {t('generateIssuesNone')}
-              </p>
-            ) : (
-              <div className="overflow-x-auto rounded-lg border border-border">
-                <table aria-label={t('generateIssuesAria')} className="w-full text-left text-xs">
-                  <thead className="bg-muted/60 text-muted-foreground">
-                    <tr>
-                      <th className="px-3 py-2 font-medium">{t('generateIssuesEmployee')}</th>
-                      <th className="px-3 py-2 font-medium">{t('generateIssuesType')}</th>
-                      <th className="px-3 py-2 font-medium">{t('generateIssuesReason')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {failures.map((l) => (
-                      <tr key={`${l.employmentId}|${l.leaveTypeId}`}>
-                        <td className="px-3 py-2 text-foreground">{l.employeeName}</td>
-                        <td className="px-3 py-2 text-muted-foreground">{l.leaveTypeName}</td>
-                        {/* The engine's own verdict, translated for display only. The stored value stays
-                            the engine's string so a support question is answerable by grepping.
-                            r299 (3de1453a): an `earned_method` line on a type that is NOT Annual Leave carries
-                            the server's `earnedMethodNotAnnualLeave` — nothing will add its days, so it must
-                            not read "accrues through the year". Annual Leave keeps the outcome's own label. */}
-                        <td className="px-3 py-2 text-muted-foreground">
-                          {l.earnedMethodNotAnnualLeave
-                            ? t('generateOutcomeEarnedMethodNotAnnualLeave')
-                            : t(`generateOutcome_${l.outcome}`)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            {/* 9e2b2778 (revision 2) — RESULTS BY EMPLOYEE, replacing the per-(employee, leave type) issues table:
+                one row per chosen employee, not granted and not included first, each with the reason per leave
+                type and where to fix it. An employee who passes on one type and not on another counts once, as
+                Passed, with the other type's reason under them. */}
+            <div className="space-y-1.5">
+              <span id="generate-results-title" className="block text-xs font-semibold text-foreground">
+                {t('generateResultsTitle')}
+              </span>
+              {preview.employeesFailed + preview.employeesNotIncluded === 0 && (
+                <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">{t('generateIssuesNone')}</p>
+              )}
+              {reviewNotice && (
+                <p data-testid="generate-needs-review" role="status" className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                  {reviewNotice}
+                </p>
+              )}
+              <GenerateResultsList rows={resultRows} year={preview.year} ariaLabel={t('generateResultsTitle')} />
+            </div>
             {/* 6e9a126e — WHICH RULE DECIDED THIS EMPLOYEE. Empty for every tenant today: the entitlement
                 template layer shipped in release one and no granting engine reads it until release two, so
                 the section simply does not render rather than showing an empty promise. */}
@@ -800,7 +956,7 @@ export function GenerateForm({
             )}
           </>
         ) : (
-          // r287 — the same three-state rule as step ③: a preview that FAILED says so rather than
+          // r287 — the same three-state rule as step ②: a preview that FAILED says so rather than
           // going on claiming to be working.
           <p className="text-xs text-muted-foreground">
             {previewFailed ? t('generateMatchedUnknown') : t('adjustmentsMatchedPending')}
@@ -808,7 +964,7 @@ export function GenerateForm({
         )}
       </section>
 
-      {/* ── ⑤ Process ─────────────────────────────────────────────────────────────────────────────── */}
+      {/* ── ④ Process ─────────────────────────────────────────────────────────────────────────────── */}
       <section className={cn('space-y-3', shown('process'))}>
         {canProcess && summary ? (
           <>
@@ -834,11 +990,21 @@ export function GenerateForm({
                 <dd className="font-medium text-foreground">{preview?.employeesReached ?? 0}</dd>
               </div>
             </dl>
+            {/* 9e2b2778 (revision 2) — said again beside the button: who this run will NOT grant. */}
+            {preview && preview.employeesFailed + preview.employeesNotIncluded > 0 && (
+              <p data-testid="generate-process-not-granted" className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                {t('generateProcessNotGranted', { count: preview.employeesFailed + preview.employeesNotIncluded })}
+              </p>
+            )}
             <p className="text-[11px] text-muted-foreground">{t('generateProcessNote')}</p>
             <Button type="submit" size="sm">
               {t('generateButton')}
             </Button>
           </>
+        ) : reviewNotice ? (
+          <p data-testid="generate-process-needs-review" role="status" className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+            {reviewNotice}
+          </p>
         ) : (
           <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
             {t('generateNothingToProcess')}
@@ -847,7 +1013,7 @@ export function GenerateForm({
       </section>
 
       {/* Back / Next — one row, so the walk has an obvious direction from every step. Process lives INSIDE
-          step ⑤ beside its confirmation, never out here: a submit button visible from step ① is a way to
+          step ④ beside its confirmation, never out here: a submit button visible from step ① is a way to
           generate a year's entitlement without ever reading the validation. */}
       <div className="flex items-center gap-2">
         {stepIndex > 0 && (

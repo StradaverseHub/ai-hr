@@ -124,8 +124,18 @@ export function payrollListAfterClose(raw: unknown): string {
   return payrollListShowingStatus(raw, 'closed');
 }
 
+/**
+ * 02e2e6f6 — the same rule for a successful UNLOCK from the list's Unlock screen. Unlock is offered on CLOSED rows,
+ * so "Status: Closed" is the filter the operator is most likely standing in, and the run is about to read Processed,
+ * or Reprocess Required when the closed-run change log marked anyone on it. A status filter that would hide the
+ * run as it now reads is cleared; every other filter is kept.
+ */
+export function payrollListAfterUnlock(raw: unknown, nowReads: 'processed' | 'reprocess_required'): string {
+  return payrollListShowingStatus(raw, nowReads);
+}
+
 /** The list as left, minus a status filter that would hide a run now in `status`. */
-function payrollListShowingStatus(raw: unknown, status: 'draft' | 'closed'): string {
+function payrollListShowingStatus(raw: unknown, status: 'draft' | 'closed' | 'processed' | 'reprocess_required'): string {
   const dest = payrollListReturnTo(raw);
   const [path, query = ''] = dest.split('?', 2);
   if (path !== '/payroll') return dest;

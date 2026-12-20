@@ -106,7 +106,9 @@ describe('Rewards access batches', () => {
         const copy = await previewRewardAccessCopy(admin, { fromCycleId: cycle, toCycleId: nextCycle, companyIds:companyScope() });
         expect(copy.proposals.filter(p => !p.suggested).map(p => p.change)).toEqual([{ unitId: nextOps, revision: await revision(nextOps), before: null, after: { userId: reviewer, role: 'bu' } }]);
         expect(copy.skipped).toEqual([{ unitId: nextOps, role: 'ctro', name: 'Departed CTRO', email: expect.any(String) }]);
-        expect(copy.alreadyPresent.map(c => c.unitId).sort()).toEqual([nextOps, nextFin].sort()); // the creator's Group Rewards seat
+        // 5785648f: Group Rewards is whole-group only, so the creator's old per-review Group Rewards seat is never copied.
+        expect(copy.alreadyPresent).toEqual([]);
+        expect(copy.proposals.some(p => p.change.after?.role === 'gr')).toBe(false);
         expect(copy.proposals.filter(p => p.suggested)).toEqual([{ suggested: true, change: { unitId: nextFin, revision: await revision(nextFin), before: null, after: { userId: headUser, role: 'bu' } } }]);
         expect(JSON.stringify(copy)).not.toContain(twinUser);
         expect((await rewardAccessAdministration(admin,companyScope())).suggestions).toContainEqual({ unitId: nextFin, userId: headUser });
@@ -120,6 +122,7 @@ describe('Rewards access batches', () => {
         await owner.db.update(s.rewardUnit).set({ status: 'bg' }).where(eq(s.rewardUnit.id, nextFin));
         const again = await previewRewardAccessCopy(admin, { fromCycleId: cycle, toCycleId: nextCycle, companyIds:companyScope() });
         expect([...again.proposals.map(x => x.change.unitId), ...again.alreadyPresent.map(x => x.unitId)].every(id => id === nextOps)).toBe(true);
+        expect(again.alreadyPresent.length+again.proposals.length).toBeGreaterThan(0);
         expect(finFirst).toBeTruthy();
     });
 });

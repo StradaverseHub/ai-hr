@@ -25,7 +25,11 @@ function Message({item,value,offboardingCaseId,pending,reloadAttempt,changed}:{i
  // A new case CAS alone is not a message change. Clean drafts adopt canonical text; dirty changed sources require an explicit choice.
  useEffect(()=>{setDraft(previous=>{const wasDirty=JSON.stringify([previous.subject,previous.body])!==previous.baseline;if(previous.baseline!==source&&wasDirty)return previous;if(previous.baseline===source&&previous.revision===value.revision)return previous;const [subject,body]=JSON.parse(source) as [string,string];return previous.baseline===source?{...previous,revision:value.revision}:{subject,body,baseline:source,revision:value.revision};});},[source,value.revision,draft.baseline,dirty]);
  const testSource=messageSource(item,value.caseId);
- useEffect(()=>{setTestRequest(null);setError('');},[testSource]);
+ // A changed message forgets its pending test request. Done during render, not in an effect: a passive effect runs
+ // after commit, so a click landing between the message's first paint and that flush had its new request ID wiped,
+ // and the retry after an uncertain send minted a second ID (test/resignation-case-communications.dom.test.tsx).
+ const [seenTestSource,setSeenTestSource]=useState(testSource);
+ if(seenTestSource!==testSource){setSeenTestSource(testSource);setTestRequest(null);setError('');}
  useEffect(()=>setError(''),[reloadAttempt]);
  const scope={caseId:value.caseId,revision:value.revision,runId:item.runId,stepId:item.stepId,...(offboardingCaseId?{offboardingCaseId}:{})};
  const useLatest=()=>{setDraft(canonicalDraft(item,value.revision));setError('');setNotice(null);setTestRequest(null);};

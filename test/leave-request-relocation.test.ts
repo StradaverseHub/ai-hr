@@ -93,7 +93,12 @@ describe('RequestLeaveDialog: client modal hosting the unchanged apply form', ()
     expect(src.includes('new FormData(event.currentTarget)')).toBe(true);
     // React supplies multipart encoding for function actions and warns if encType is set explicitly.
     expect(src).not.toMatch(/\bencType=/);
-    expect(src.includes('name="reason"')).toBe(true);
+    // f03e1456 (Leave Reasons, approved plan): the Reason field moved into LeaveReasonField, shared with the edit form.
+    // With no active reasons it is the same typed box; with reasons it is a drop-down of them.
+    expect(src.includes('<LeaveReasonField reasons={reasons} />')).toBe(true);
+    const reasonField = read('components/leave/leave-reason-field.tsx');
+    expect(reasonField.includes('name="reason"')).toBe(true);
+    expect(reasonField.includes('name="leaveReasonId"')).toBe(true);
     expect(src.includes('showDocumentFields')).toBe(true);
   });
 

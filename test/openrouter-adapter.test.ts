@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {fixtureOpenRouterAdapter as createOpenRouterAdapter} from './helpers/provider-egress-fixture';
 import { readOpenRouterOptions } from '../lib/ai/providers/openrouter-configuration';
 import { envFallbackConfig } from '../lib/ai/registry';
+import { clearOperatorAiAccount, stubOperatorAiAccount } from './helpers/operator-ai-account';
 import type { AiUsage, ResolvedAiConfig } from '../lib/ai/types';
 const cfg: ResolvedAiConfig = { provider: 'openrouter', model: 'fictional/model', apiKey: 'fixture-key',
   providerOptions: readOpenRouterOptions({version:1,routing:{allowedProviders:['approved-a']}}),
@@ -41,9 +42,21 @@ describe('OpenRouter adapter gateway contract',()=>{
   for(const model of ['openrouter/auto','openrouter/free','openrouter/bodybuilder','OpenRouter/auto','fictional/model:online','fictional/model:nitro','fictional/group/model','fictional/model\n'])await expect(adapter.generate({...cfg,model},{system:'s',prompt:'p'})).rejects.toThrow();
   expect(fetcher).not.toHaveBeenCalled();
  });
- it('does not enable an OpenRouter environment fallback',()=>{
-  for(const name of ['ANTHROPIC_API_KEY','OPENAI_API_KEY','GOOGLE_API_KEY','GEMINI_API_KEY'])vi.stubEnv(name,'');
+ // AI-native S8 (owner, 14 December 2026): OPENROUTER_API_KEY is now AI HR's operator account. A key alone is an
+ // incomplete account (no model, no approved provider list): AI is unavailable, never another provider's key.
+ it('treats an OpenRouter key alone as an incomplete operator account and never falls back to another key',()=>{
+  clearOperatorAiAccount();
   vi.stubEnv('OPENROUTER_API_KEY','fixture-never-admitted');expect(envFallbackConfig()).toBeNull();
+  vi.stubEnv('AI_OPENROUTER_MODEL','fictional/operator-model');expect(envFallbackConfig()).toBeNull();
+  vi.stubEnv('ANTHROPIC_API_KEY','fixture-anthropic-not-a-fallback');expect(envFallbackConfig()).toBeNull();
+ });
+ it('returns the complete operator OpenRouter account with its approved routes, ahead of a direct provider key',()=>{
+  stubOperatorAiAccount({provider:'openrouter',model:'fictional/operator-model',apiKey:'fixture-operator-key',allowedProviders:['approved-a','approved-b']});
+  vi.stubEnv('ANTHROPIC_API_KEY','fixture-anthropic-not-chosen');
+  expect(envFallbackConfig()).toEqual({provider:'openrouter',model:'fictional/operator-model',apiKey:'fixture-operator-key',
+   providerOptions:{version:1,routing:{allowedProviders:['approved-a','approved-b'],allowFallbacks:false,sort:'latency'}}});
+  vi.stubEnv('AI_OPENROUTER_ALLOW_FALLBACKS','true');vi.stubEnv('AI_OPENROUTER_SORT','price');
+  expect(envFallbackConfig()?.providerOptions).toEqual({version:1,routing:{allowedProviders:['approved-a','approved-b'],allowFallbacks:true,sort:'price'}});
  });
  it('checks only bounded official metadata GETs and does not return key labels or certify generation',async()=>{
   const fetcher=vi.fn().mockResolvedValueOnce(response({data:{label:'private-fixture-label',usage:0}}))

@@ -8,6 +8,8 @@ import {validatePdfSetupProof} from './pdf-tools.mjs';
 export function verifyUnitReport(plan, report) {
   const unit = plan.units.find(u => u.id === report?.id);
   if (!unit) throw Error('Unknown CI unit');
+  // A clock-sweep unit (test/fake-clock.ts) ran on a moved calendar; it is diagnostic and never gate coverage.
+  if (Object.hasOwn(report, 'testClock') || Object.hasOwn(report, 'releaseAuthorized')) throw Error('Clock-sweep or non-release unit evidence is never gate coverage');
   let tests = 0;
   if (report.schemaVersion !== 1 || report.sha !== plan.sha || report.fingerprint !== plan.fingerprint
     || JSON.stringify(report.files) !== JSON.stringify(unit.files) || report.exitCode !== 0 || !Array.isArray(report.batches)) throw Error('Stale, failed or altered CI unit');

@@ -53,7 +53,8 @@ import { alias } from 'drizzle-orm/pg-core';
 // list now, so its read and lib/pagination must agree about how many rows "All" can be: a read that
 // stopped at 200 under a pager whose PageState says a 250-row list is complete is a silent partial list.
 // core/read.ts takes the same import for the same reason.
-import { ALL_ROW_CEILING } from '../lib/pagination';
+import { ALL_ROW_CEILING, cappedTotal, keysetReadLimit, keysetSlice, listCountCap, type KeysetPageQuery, type KeysetRead } from '../lib/pagination';
+import { anyUuid } from '../db/sql-arrays';
 import { type SessionContext, type Tx } from '../db/client';
 // ADR-0077 D3 SERVICE GATE (r292). `withTenant` here is `withAttendanceTenant` — every exported entry
 // point refuses a tenant without the Attendance module. The pure day-math helpers this file exports to
@@ -110,7 +111,7 @@ export {OvertimeBackdateNotAllowedError} from '../lib/overtime-backdate';
 import {HR_LOCAL_TZ} from '../lib/hr-date';
 import {overtimeUuid,overtimeDate} from '../lib/overtime-pattern-schema';
 import { approvedLeaveDates, approvedLeavePresenceByEmploymentTx } from './leave';
-import type { CalendarWindowInputs } from './calendar-window-inputs';
+import { calendarWindowInputsFor, type CalendarWindowInputs } from './calendar-window-inputs';
 // cf21e554 stage 2 — the shift's own clock-time overtime windows. Pure, DB-free arithmetic in its own
 // module (see its header): this file reads the rows and hands them over, it does not restate the rule.
 import { otMinutesFromWindows, type ShiftOtWindowSpec } from './shift-ot-window';
@@ -2984,6 +2985,27 @@ export function attendanceForDate(
  */
 export const ATTENDANCE_DAILY_Q_MAX = 200;
 
+/** The Daily list's filters and its current-assignment join, shared by the OFFSET and keyset readers so the two
+ *  can never select different people. The open current assignment is at most one row per employment
+ *  (assignment_no_overlap excludes two open-ended rows), so counts need no DISTINCT. */
+function attendanceDailyFilter(companyIds: string[] | undefined, opts: { departmentId?: string; q?: string }) {
+  const q = (opts.q ?? '').trim().slice(0, ATTENDANCE_DAILY_Q_MAX);
+  const like = '%' + q.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
+  const where = and(
+    isNull(employment.terminatedOn),
+    // One `= any($n::uuid[])` parameter (db/sql-arrays.ts): 1 and 74 companies are one statement shape.
+    companyIds && companyIds.length ? anyUuid(employment.companyId, companyIds) : undefined,
+    opts.departmentId ? eq(assignment.departmentId, opts.departmentId) : undefined,
+    q ? sql`(${person.fullName} ilike ${like} or ${employment.employeeCode} ilike ${like})` : undefined,
+  );
+  const currentAssignment = and(
+    eq(assignment.employmentId, employment.id),
+    isNull(assignment.validTo),
+    isNull(assignment.supersededAt),
+  );
+  return { where, currentAssignment };
+}
+
 export function attendanceForDatePage(
   ctx: SessionContext,
   date: string,
@@ -2991,19 +3013,7 @@ export function attendanceForDatePage(
   opts: { departmentId?: string; q?: string; limit: number; offset: number },
 ) {
   return withTenant(ctx, async (tx) => {
-    const q = (opts.q ?? '').trim().slice(0, ATTENDANCE_DAILY_Q_MAX);
-    const like = '%' + q.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
-    const where = and(
-      isNull(employment.terminatedOn),
-      companyIds && companyIds.length ? inArray(employment.companyId, companyIds) : undefined,
-      opts.departmentId ? eq(assignment.departmentId, opts.departmentId) : undefined,
-      q ? sql`(${person.fullName} ilike ${like} or ${employment.employeeCode} ilike ${like})` : undefined,
-    );
-    const currentAssignment = and(
-      eq(assignment.employmentId, employment.id),
-      isNull(assignment.validTo),
-      isNull(assignment.supersededAt),
-    );
+    const { where, currentAssignment } = attendanceDailyFilter(companyIds, opts);
     const [counted] = await tx
       .select({ n: sql<number>`count(distinct ${employment.id})::int` })
       .from(employment)
@@ -3027,6 +3037,67 @@ export function attendanceForDatePage(
     const order = new Map(ids.map((id, i) => [id, i]));
     derived.sort((a, b) => order.get(a.employmentId)! - order.get(b.employmentId)!);
     return { rows: derived, total };
+  });
+}
+
+/**
+ * ADR 0181 decision 5 (Phase 4): the Daily list paged by key. The same people, filters, row security and order
+ * as attendanceForDatePage (employee code with blanks last, then name, then employment id), continuing after
+ * (or, backwards, before) an anchor employment whose sort key is read under the viewer's own row security, with a
+ * total exact below the count cap and "cap+" above it (`exactCount` lifts the cap). The page's days are derived by
+ * the same attendanceDayRowsTx for the page's ids only. An invisible or removed anchor serves the first page.
+ *
+ * The sort key is (code is null, coalesce(code, ''), name, id): ordering by it is exactly `code asc nulls last,
+ * name, id`, and unlike the nullable code it can be compared as a row.
+ */
+export function attendanceForDateKeysetPage(
+  ctx: SessionContext,
+  date: string,
+  companyIds: string[] | undefined,
+  opts: { departmentId?: string; q?: string } & Pick<KeysetPageQuery, 'limit' | 'after' | 'before' | 'last' | 'exactCount' | 'size'>,
+) {
+  if (!Number.isSafeInteger(opts.limit) || opts.limit < 1 || opts.limit > ALL_ROW_CEILING) throw new RangeError('Invalid daily attendance page');
+  return withTenant(ctx, async (tx) => {
+    const { where, currentAssignment } = attendanceDailyFilter(companyIds, opts);
+    const key = sql`(${employment.employeeCode} is null, coalesce(${employment.employeeCode}, ''), ${person.fullName}, ${employment.id})`;
+    const anchorKey = (id: string) => sql`(select anchor_employment.employee_code is null, coalesce(anchor_employment.employee_code, ''),
+      anchor_person.full_name, anchor_employment.id
+      from employment anchor_employment join person anchor_person on anchor_person.id = anchor_employment.person_id
+      where anchor_employment.id = ${id}::uuid)`;
+    const read = async (cursor: Pick<KeysetPageQuery, 'after' | 'before' | 'last'>) => {
+      const backwards = cursor.before !== undefined || cursor.last;
+      const seek = cursor.after ? sql`${key} > ${anchorKey(cursor.after)}` : cursor.before ? sql`${key} < ${anchorKey(cursor.before)}` : undefined;
+      const direction = backwards ? sql`desc` : sql`asc`;
+      return (await tx
+        .select({ id: employment.id })
+        .from(employment)
+        .innerJoin(person, eq(person.id, employment.personId))
+        .leftJoin(assignment, currentAssignment)
+        .where(and(where, seek))
+        .orderBy(sql`${employment.employeeCode} is null ${direction}`, sql`coalesce(${employment.employeeCode}, '') ${direction}`,
+          sql`${person.fullName} ${direction}`, sql`${employment.id} ${direction}`)
+        .limit(keysetReadLimit(opts))).map((r) => r.id);
+    };
+    const cursor = { after: opts.after, before: opts.before, last: opts.last };
+    let fetched = await read(cursor), anchorFound = true;
+    if (fetched.length === 0 && (opts.after || opts.before)) {
+      anchorFound = false;
+      fetched = await read({ last: false });
+    }
+    const page = keysetSlice(fetched, { ...(anchorFound ? cursor : { last: false }), limit: opts.limit }, anchorFound);
+    const cap = listCountCap(opts.size);
+    const bounded = tx.select({ one: sql`1` }).from(employment)
+      .innerJoin(person, eq(person.id, employment.personId))
+      .leftJoin(assignment, currentAssignment)
+      .where(where);
+    const counted = (opts.exactCount ? bounded : bounded.limit(cap + 1)).as('counted');
+    const [{ count }] = await tx.select({ count: sql<number>`count(*)::int` }).from(counted);
+    const state = { total: cappedTotal(Number(count), cap, opts.exactCount), hasPrev: page.hasPrev, hasNext: page.hasNext, anchorFound };
+    if (!page.rows.length) return { rows: [] as Awaited<ReturnType<typeof attendanceDayRowsTx>>, ...state };
+    const derived = await attendanceDayRowsTx(tx, ctx, date, companyIds, { employmentIds: page.rows });
+    const order = new Map(page.rows.map((id, i) => [id, i]));
+    derived.sort((a, b) => order.get(a.employmentId)! - order.get(b.employmentId)!);
+    return { rows: derived, ...state };
   });
 }
 
@@ -3123,7 +3194,7 @@ async function attendanceDayRowsTx(
       .where(
         and(
           isNull(employment.terminatedOn),
-          companyIds && companyIds.length ? inArray(employment.companyId, companyIds) : undefined,
+          companyIds && companyIds.length ? anyUuid(employment.companyId, companyIds) : undefined,
           opts?.departmentId ? eq(assignment.departmentId, opts.departmentId) : undefined,
           opts?.employmentIds ? inArray(employment.id, opts.employmentIds.length ? opts.employmentIds : ['']) : undefined,
         ),
@@ -3384,9 +3455,17 @@ export async function attendanceForEmploymentRange(
 }
 
 /** Records presentation: one authorized snapshot, canonical day derivation for only the
- * visible dates and matching punch details. Legacy full-range/export owners stay unchanged. */
+ * visible dates and matching punch details. Legacy full-range/export owners stay unchanged.
+ *
+ * `calendarWindow` (Employee Today's week, core/employee-today-reads.ts readOwnWeek): the page's approved leave and
+ * holiday calendar are answered from ONE calendar window statement over the visible dates (core/calendar-window-inputs.ts
+ * calendarWindowInputsFor, or the Home stream's declared window when it covers them) through calendarWindowDatedFacts,
+ * the seam the Before payroll bundle already uses, instead of the live owners' staged reads. The live holiday owner reads
+ * per calendar year, so a week across 31 December cost more statements than any other week (route read budget, owner
+ * decision 1 Dec 2026: "Fix the read"); the window statement reads both years at once. Same rows: each owner runs its
+ * own resolution over the window, and a request the window does not answer reads the live owners. */
 export async function attendanceEmploymentRangePage(
- ctx:SessionContext,employmentId:string,from:string,to:string,requested:PageQuery,
+ ctx:SessionContext,employmentId:string,from:string,to:string,requested:PageQuery,opts:{calendarWindow?:boolean}={},
 ):Promise<{dayPage:AttendanceRangeRow[];pgState:PageState;total:number;punchesByAttendance:Map<string,AttendancePunchRow[]>}>{
  const days=isCalendarDate(from)&&isCalendarDate(to)&&from<=to
   ?Math.round((Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000)+1:0;
@@ -3402,7 +3481,8 @@ export async function attendanceEmploymentRangePage(
   if(page.offset>=total)return {dayPage:[],pgState:pageState(page,total,0),total,punchesByAttendance:new Map()};
   const dayAt=(offset:number)=>new Date(Date.parse(from+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
   const first=dayAt(page.offset),last=dayAt(Math.min(total,page.offset+page.limit)-1);
-  const dayPage=(await attendanceForEmploymentsRangeTx(tx,ctx,[employmentId],first,last)).get(employmentId)??[];
+  const pre=opts.calendarWindow?await calendarWindowInputsFor(tx,employmentId,first,last,{presence:true}):null;
+  const dayPage=(await attendanceForEmploymentsRangeTx(tx,ctx,[employmentId],first,last,pre?{facts:calendarWindowDatedFacts(pre)}:{})).get(employmentId)??[];
   const punchesByAttendance=await attendancePunchesForRangeTx(tx,employmentId,first,last);
   return {dayPage,pgState:pageState(page,total,dayPage.length),total,punchesByAttendance};
  },{readOnlySnapshot:true});
@@ -3468,8 +3548,10 @@ type AttendanceRangeInputs={
 
 async function attendanceForEmploymentsRangeTx(
   tx: Tx, ctx: SessionContext, employmentIds: string[], from: string, to: string,
-  opts: {includePunchReviews?:boolean} = {},
+  opts: {includePunchReviews?:boolean;facts?:AttendanceRangeDatedFacts} = {},
 ): Promise<Map<string, AttendanceRangeRow[]>> {
+    // The two date-local facts another owner reads (AttendanceRangeDatedFacts): live unless a caller holds a window.
+    const facts=opts.facts??LIVE_ATTENDANCE_RANGE_DATED_FACTS;
     const result = new Map<string, AttendanceRangeRow[]>();
     if (from > to || employmentIds.length === 0) return result;
     const employees = await rangeEmployeesTx(tx,employmentIds);
@@ -3486,8 +3568,8 @@ async function attendanceForEmploymentsRangeTx(
         } : {}),
       }).from(attendance).where(rangeDayWhere(ids,from,to)) as unknown as Promise<RangeDay[]>,
       ()=>rangePoliciesTx(tx,companyIds),
-      ()=>approvedLeaveDates(tx,ids,from,to),
-      ()=>holidayDatesByEmployment(tx,{employmentIds:ids,startDate:from,endDate:to}),
+      ()=>facts.approvedLeaveDates(tx,ids,from,to),
+      ()=>facts.holidayDates(tx,{employmentIds:ids,startDate:from,endDate:to}),
       ()=>rangeRostersTx(tx,ids,from,to),
       ()=>liveArrangementsTx(tx,ids),()=>deductAbsentDaysByEmployment(tx,ids),
     ]);
@@ -3819,7 +3901,7 @@ export function attendanceMonthSummary(
 
 /** This is the original month-summary population: no Assignment join, hire-as-of
  * predicate or stable tie-breaker. Undefined/empty scope retains native RLS only. */
-function attendanceMonthEmployeesSourceTx(tx:Tx,companyIds?:string[]){
+function attendanceMonthEmployeesSourceTx(tx:Tx,companyIds?:string[],extra?:SQL){
   return tx
       .select({
         employmentId: employment.id,
@@ -3834,8 +3916,10 @@ function attendanceMonthEmployeesSourceTx(tx:Tx,companyIds?:string[]){
         and(
           isNull(employment.terminatedOn),
           companyIds && companyIds.length
-            ? inArray(employment.companyId, companyIds)
+            ? anyUuid(employment.companyId, companyIds)
             : undefined,
+          // A keyset read's seek (attendanceMonthSummaryKeysetPage); absent for every other caller.
+          extra,
         ),
       );
 }
@@ -4020,6 +4104,51 @@ export async function attendanceMonthSummaryPage(ctx:SessionContext,
    rows.push(...await hydrateAttendanceMonthEmployeesTx(tx,currentCtx,{},emps.slice(start,start+1000),{monthStart,monthEnd,today}));
   }
   return {rows,state:pageState(p.page,total,rows.length)};
+ });
+}
+
+/**
+ * ADR 0181 decision 5 (Phase 4): the Attendance month summary paged by key. The same people (active employments in
+ * scope, under row security), ordered by name then employment id (the OFFSET reader ordered by name only, so equal
+ * names had no fixed order), continuing after (or, backwards, before) an anchor employment whose key is read under
+ * the viewer's own row security, with a total exact below the count cap and "cap+" above it. The page's month is
+ * hydrated by the same hydrateAttendanceMonthEmployeesTx. An invisible or removed anchor serves the first page.
+ */
+export async function attendanceMonthSummaryKeysetPage(ctx:SessionContext,
+ supplied:{month:string;companyIds?:string[];today?:string;page:Pick<KeysetPageQuery,'limit'|'after'|'before'|'last'|'exactCount'|'size'>}):Promise<{rows:MonthSummaryRow[]}&KeysetRead>{
+ const p={month:supplied.month,companyIds:supplied.companyIds?.slice(),today:supplied.today,page:{...supplied.page}};
+ if(!Number.isSafeInteger(p.page.limit)||p.page.limit<1||p.page.limit>ALL_ROW_CEILING)throw new Error('Invalid attendance month page');
+ return withModulePresentationRead(ctx,'attendance',async(tx,currentCtx)=>{
+  const monthStart=`${p.month}-01`,[y,m]=p.month.split('-').map(Number);
+  const monthEnd=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10),today=p.today??todayInKualaLumpur();
+  await tx.execute(sql`set local jit=off`);
+  const anchorKey=(id:string)=>sql`(select anchor_person.full_name, anchor_employment.id
+   from employment anchor_employment join person anchor_person on anchor_person.id = anchor_employment.person_id
+   where anchor_employment.id = ${id}::uuid)`;
+  const read=async(cursor:Pick<KeysetPageQuery,'after'|'before'|'last'>)=>{
+   const backwards=cursor.before!==undefined||cursor.last;
+   const seek=cursor.after?sql`(${person.fullName}, ${employment.id}) > ${anchorKey(cursor.after)}`
+    :cursor.before?sql`(${person.fullName}, ${employment.id}) < ${anchorKey(cursor.before)}`:undefined;
+   return attendanceMonthEmployeesSourceTx(tx,p.companyIds,seek)
+    .orderBy(...(backwards?[desc(person.fullName),desc(employment.id)]:[asc(person.fullName),asc(employment.id)]))
+    .limit(keysetReadLimit(p.page));
+  };
+  const cursor={after:p.page.after,before:p.page.before,last:p.page.last};
+  let fetched=await read(cursor),anchorFound=true;
+  if(fetched.length===0&&(p.page.after||p.page.before)){anchorFound=false;fetched=await read({last:false});}
+  const page=keysetSlice(fetched,{...(anchorFound?cursor:{last:false}),limit:p.page.limit},anchorFound);
+  const cap=listCountCap(p.page.size);
+  const bounded=attendanceMonthEmployeesSourceTx(tx,p.companyIds);
+  const counted=(p.page.exactCount?bounded:bounded.limit(cap+1)).as('attendance_month_population');
+  const [{count}]=await tx.select({count:sql<number>`count(*)::int`}).from(counted);
+  const total=cappedTotal(Number(count),cap,p.page.exactCount);
+  // The existing route parser admits 00/13 months: keep the OFFSET reader's native date cast for a nonempty scope.
+  if(total.count>0&&!isCalendarDate(monthStart))await tx.execute(sql`select ${monthStart}::date as "monthStart",${monthEnd}::date as "monthEnd"`);
+  const rows:MonthSummaryRow[]=[];
+  for(let start=0;start<page.rows.length;start+=1000){
+   rows.push(...await hydrateAttendanceMonthEmployeesTx(tx,currentCtx,{},page.rows.slice(start,start+1000),{monthStart,monthEnd,today}));
+  }
+  return {rows,total,hasPrev:page.hasPrev,hasNext:page.hasNext,anchorFound};
  });
 }
 
@@ -6928,7 +7057,7 @@ async function hasPendingAttendanceCorrectionInDayHistoryTx(tx: Tx, employmentId
 export function myAttendanceCorrections(
   ctx: SessionContext,
   employmentId: string,
-  opts: { limit?: number; date?: string; status?: 'pending' | 'approved' | 'rejected' | 'cancelled' } = {},
+  opts: { limit?: number; date?: string; status?: 'pending' | 'approved' | 'rejected' | 'cancelled' } & OwnAttendanceRequestWindow = {},
 ): Promise<MyAttendanceRequestRow[]> {
   // D13 (mobile M12): the read moved into `ownAttendanceRequestRowsTx` below so the keyset page reads the SAME
   // rows in the SAME order; this caller asks for neither the keyset nor the cursor text and gets what it always got.
@@ -6962,12 +7091,14 @@ export function myAttendanceCorrectionsPage(
 export function myAttendanceCorrectionCounts(
   ctx: SessionContext,
   employmentId: string,
+  /** 99da8d42 — Approval Status counts its status buttons over the submitted dates on screen. Omitted ⇒ every request (mobile). */
+  window: Pick<OwnAttendanceRequestWindow, 'submittedFrom' | 'submittedTo'> = {},
 ): Promise<Record<'pending' | 'approved' | 'rejected' | 'cancelled', number>> {
   return withTenant(ctx, async (tx) => {
     const rows = await tx
       .select({ status: attendanceCorrection.status, n: sql<number>`count(*)::int` })
       .from(attendanceCorrection)
-      .where(eq(attendanceCorrection.employmentId, employmentId))
+      .where(and(eq(attendanceCorrection.employmentId, employmentId), ...submittedWindowConditions(window)))
       .groupBy(attendanceCorrection.status);
     const out = { pending: 0, approved: 0, rejected: 0, cancelled: 0 };
     for (const r of rows) if (r.status in out) out[r.status as keyof typeof out] = Number(r.n);
@@ -6975,7 +7106,23 @@ export function myAttendanceCorrectionCounts(
   });
 }
 
-type OwnAttendanceRequestFilter = { limit?: number; date?: string; status?: 'pending' | 'approved' | 'rejected' | 'cancelled'; before?: MyAttendanceRequestCursor | null; ids?: readonly string[] };
+/**
+ * 99da8d42 — Approval Status narrows by the day a request was SUBMITTED and lists the latest submitted first.
+ *
+ * The submitted day is the Malaysian calendar day of `created_at`, the same expression HR's Application History
+ * filters by (core/attendance-application-history.ts), so a request filed at 07:00 in Kuala Lumpur belongs to that
+ * day on both screens. Both bounds are inclusive; callers validate them first (app/attendance/request-status/rows.ts).
+ *
+ * `order: 'submitted'` (created_at desc, id desc) is for the web list and its export only. Every other caller keeps
+ * OWN_ATTENDANCE_REQUEST_ORDER, which is also the mobile keyset, so the mobile cursor never meets the second order.
+ */
+export type OwnAttendanceRequestWindow = { submittedFrom?: string; submittedTo?: string; order?: 'attendance' | 'submitted' };
+const submittedDaySql = sql`(${attendanceCorrection.createdAt} at time zone 'Asia/Kuala_Lumpur')::date`;
+const submittedWindowConditions = (w: Pick<OwnAttendanceRequestWindow, 'submittedFrom' | 'submittedTo'>) => [
+  w.submittedFrom ? sql`${submittedDaySql} >= ${w.submittedFrom}::date` : undefined,
+  w.submittedTo ? sql`${submittedDaySql} <= ${w.submittedTo}::date` : undefined,
+];
+type OwnAttendanceRequestFilter = { limit?: number; date?: string; status?: 'pending' | 'approved' | 'rejected' | 'cancelled'; before?: MyAttendanceRequestCursor | null; ids?: readonly string[] } & OwnAttendanceRequestWindow;
 const ownAttendanceRequestLimit = (limit: number | undefined) => Math.min(Math.max(1, Math.trunc(limit ?? 100)), MY_ATTENDANCE_REQUEST_ROW_CEILING + 1);
 function ownAttendanceRequestWhere(employmentId: string, opts: OwnAttendanceRequestFilter) {
   return and(
@@ -6983,6 +7130,7 @@ function ownAttendanceRequestWhere(employmentId: string, opts: OwnAttendanceRequ
     opts.status ? eq(attendanceCorrection.status, opts.status) : undefined,
     opts.date ? eq(attendanceCorrection.attendanceDate, opts.date) : undefined,
     opts.ids ? inArray(attendanceCorrection.id, [...opts.ids]) : undefined,
+    ...submittedWindowConditions(opts),
     // Strictly after the cursor in the one order below (every key descending).
     opts.before ? sql`(${attendanceCorrection.attendanceDate}, ${attendanceCorrection.createdAt}, ${attendanceCorrection.id}) < (${opts.before.date}::date, ${opts.before.at}::timestamptz, ${opts.before.id}::uuid)` : undefined,
   );
@@ -6990,6 +7138,8 @@ function ownAttendanceRequestWhere(employmentId: string, opts: OwnAttendanceRequ
 // Newest first BY THE ATTENDANCE DATE, then by when it was filed — the same ordering the Plan OT
 // list uses, so two lists on one screen are not sorted two different ways.
 const OWN_ATTENDANCE_REQUEST_ORDER = [desc(attendanceCorrection.attendanceDate), desc(attendanceCorrection.createdAt), desc(attendanceCorrection.id)];
+// 99da8d42 — Approval Status: the latest SUBMITTED first, ties broken by id so the order is stable.
+const OWN_ATTENDANCE_REQUEST_SUBMITTED_ORDER = [desc(attendanceCorrection.createdAt), desc(attendanceCorrection.id)];
 /** The fields of `myAttendanceCorrections` the Before payroll checklist reads (core/pre-salary/person-items.ts). */
 const OWN_ATTENDANCE_REQUEST_CHECKLIST_FIELDS = { id: attendanceCorrection.id, attendanceDate: attendanceCorrection.attendanceDate,
   requestKind: attendanceCorrection.requestKind, status: attendanceCorrection.status };
@@ -7008,10 +7158,12 @@ export function ownAttendanceRequestChecklistFromBundle(value: unknown): OwnAtte
 async function ownAttendanceRequestRowsTx(
   tx: Tx,
   employmentId: string,
-  opts: { limit?: number; date?: string; status?: 'pending' | 'approved' | 'rejected' | 'cancelled'; before?: MyAttendanceRequestCursor | null; ids?: readonly string[] },
+  opts: OwnAttendanceRequestFilter,
 ): Promise<(MyAttendanceRequestRow & { cursorAt: string })[]> {
   const limit = ownAttendanceRequestLimit(opts.limit);
   if (opts.ids && opts.ids.length === 0) return [];
+  // The keyset cursor is a position in OWN_ATTENDANCE_REQUEST_ORDER; it means nothing in the submitted order.
+  if (opts.order === 'submitted' && opts.before) throw new Error('A keyset cursor cannot page the submitted order.');
   {
     const rows = await tx
       .select({
@@ -7039,7 +7191,7 @@ async function ownAttendanceRequestRowsTx(
       })
       .from(attendanceCorrection)
       .where(ownAttendanceRequestWhere(employmentId, opts))
-      .orderBy(...OWN_ATTENDANCE_REQUEST_ORDER)
+      .orderBy(...(opts.order === 'submitted' ? OWN_ATTENDANCE_REQUEST_SUBMITTED_ORDER : OWN_ATTENDANCE_REQUEST_ORDER))
       .limit(limit);
     if (rows.length === 0) return [];
     // Which of them carry a file. One extra query for the page rather than one per row; the content
@@ -8057,24 +8209,34 @@ type AttendanceCorrectionInsertInput={
  * dated revision on today keeps no limit. */
 async function assertOvertimeBackdateAllowedTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string},
   context:Awaited<ReturnType<typeof attendancePolicyExecutionContextTx>>){
+  const limit=await overtimeBackdateLimitTx(tx,ctx,p,context);
+  if(limit&&p.date<limit.earliestDate)throw new OvertimeBackdateNotAllowedError(limit.limitDays,limit.earliestDate);
+}
+/** d1ac7134 — the backdate limit the submit check above enforces, read once for a list. The list's Apply button and
+ * "Too late to apply" mirror it from yesterday's group; the submit check stays the authority for each date. */
+export async function ownOvertimeBackdateLimitTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string}):Promise<{limitDays:number;earliestDate:string}|null>{
+  if(p.date>=todayInKualaLumpur())return null;
+  return overtimeBackdateLimitTx(tx,ctx,p,await attendancePolicyExecutionContextTx(tx,ctx,p));
+}
+async function overtimeBackdateLimitTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string},
+  context:Awaited<ReturnType<typeof attendancePolicyExecutionContextTx>>):Promise<{limitDays:number;earliestDate:string}|null>{
   const today=todayInKualaLumpur();
-  if(p.date>=today||context.state==='unavailable')return;
+  if(p.date>=today||context.state==='unavailable')return null;
   let scope:{companyId:string;ruleId:string}|null=context.state==='policy'?{companyId:context.companyId,ruleId:context.schedule.ruleId}:null;
   if(!scope){
     // Legacy on the requested date: no revision covers it. Its group may still have one in force today.
     const company=(await provenCompanyDatesTx(tx,[p])).get(`${p.employmentId}|${p.date}`);
-    if(!company?.companyId||company.reason)return;
+    if(!company?.companyId||company.reason)return null;
     // One indexed tenant/company read keeps the schedule resolution off every legacy-only employer.
-    if(!await hasAttendanceBackdateLimitRevisionTx(tx,ctx,{companyId:company.companyId,date:today}))return;
+    if(!await hasAttendanceBackdateLimitRevisionTx(tx,ctx,{companyId:company.companyId,date:today}))return null;
     const schedule=await scheduleFor(tx,p.employmentId,p.date);
-    if(!schedule.rule)return;
+    if(!schedule.rule)return null;
     scope={companyId:company.companyId,ruleId:schedule.rule.id};
   }
   const inForce=await attendanceGroupPolicyOnTx(tx,ctx,{...scope,date:today});
   const limitDays=inForce?.policy.overtime.backdateLimitDays;
-  if(limitDays===undefined)return;
-  const earliestDate=overtimeBackdateEarliestDate(today,limitDays);
-  if(p.date<earliestDate)throw new OvertimeBackdateNotAllowedError(limitDays,earliestDate);
+  if(limitDays===undefined)return null;
+  return {limitDays,earliestDate:overtimeBackdateEarliestDate(today,limitDays)};
 }
 async function prepareAttendanceCorrectionInsertSourceTx(tx:Tx,ctx:SessionContext,p:AttendanceCorrectionInsertInput){
   const {clockChanges,checkIn,checkOut,requestedOtMinutes}=p;

@@ -5,7 +5,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Search, ArrowRight, Sparkles, UserCog } from 'lucide-react';
+import { Search, ArrowRight, Sparkles, UserCog, PieChart, Table2, Gift } from 'lucide-react';
 import { DelegationManager } from '@/components/delegation-manager';
 import { loadDelegationContextAction, type DelegationContext } from '@/app/delegations/actions';
 import { OPEN_COMMAND_BAR_EVENT, askAiCentre, type OpenCommandBarDetail } from '@/lib/command-bar-events';
@@ -71,7 +71,7 @@ export function CommandBar() {
   // Atelier round 1 — "Go to": the destinations the rail is showing this viewer (components/nav-index-context.tsx).
   // Published by the rail from its own filtered graph, so this lists nothing the viewer's rail hides; each
   // destination still enforces its own route guard. Every theme gets it: it is the same command bar.
-  const { entries: navEntries } = useNavIndex();
+  const { entries: navEntries, commands: moduleCommands = [] } = useNavIndex();
   const scopedEntries = useScopedCommandEntries();
   const router = useRouter();
 
@@ -125,6 +125,12 @@ export function CommandBar() {
     .filter((e) => !q || [e.label, e.parent ?? '', e.section ?? ''].join(' ').toLowerCase().includes(q))
     .slice(0, q ? 20 : 10);
   const scopedResults = q ? scopedEntries.filter(entry => [entry.label,entry.context].join(' ').toLowerCase().includes(q)).slice(0,12) : [];
+  // Board f25224d0: module Quick actions (Reward Desk Budget under APPS, rule shortcuts under RULES), in v42's order.
+  const commandResults = moduleCommands
+    .filter(entry => q ? [entry.label, entry.subtitle, ...entry.keywords].join(' ').toLowerCase().includes(q) : !entry.queryOnly)
+    .slice(0, 14);
+  const commandSections = (['apps', 'rules'] as const).map(section => ({ section, rows: commandResults.filter(entry => entry.section === section) }))
+    .filter(group => group.rows.length > 0);
   const go = (href: string) => {
     onOpenChange(false);
     router.push(href);
@@ -194,6 +200,7 @@ export function CommandBar() {
                     // Rewards directory matches stay local. Elsewhere Enter retains the existing action order.
                     if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
                     if (scopedResults[0]) go(scopedResults[0].href);
+                    else if (q && commandResults[0]) go(commandResults[0].href);
                     else if (results[0]) setActive(results[0].id);
                     else if (askOffered) ask();
                     else if (navResults[0]) go(navResults[0].href);
@@ -224,7 +231,7 @@ export function CommandBar() {
                     {askStatus && <p role="status" className="px-3 text-xs">{askStatus}</p>}
                   </div>
                 )}
-                {results.length === 0 && navResults.length === 0 && scopedResults.length === 0 && !askOffered ? (
+                {results.length === 0 && navResults.length === 0 && scopedResults.length === 0 && commandResults.length === 0 && !askOffered ? (
                   <div className="px-3 py-6 text-center text-sm text-muted-foreground">{t('noResults')}</div>
                 ) : (
                   <ul className="space-y-1">
@@ -256,6 +263,23 @@ export function CommandBar() {
                     <span className="min-w-0 truncate font-medium">{entry.label}</span><span className="max-w-[45%] truncate text-xs text-muted-foreground">{entry.context}</span>
                   </Link></li>)}
                 </ul>}
+                {commandSections.map(group => <div key={group.section} data-command-section={group.section}>
+                  <div className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t(group.section === 'apps' ? 'sectionApps' : 'sectionRules')}</div>
+                  <ul className="space-y-0.5">
+                    {group.rows.map(entry => <li key={`${entry.section}:${entry.label}`}>
+                      <Link href={entry.href} onClick={() => onOpenChange(false)}
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-md text-white ${entry.section === 'rules' ? 'bg-slate-700 dark:bg-slate-500' : 'bg-emerald-800 dark:bg-emerald-600'}`}>
+                          {entry.section === 'rules' ? <Table2 className="size-4" /> : entry.href === '/rewards/budget' ? <PieChart className="size-4" /> : <Gift className="size-4" />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium">{entry.label}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{entry.subtitle}</span>
+                        </span>
+                      </Link>
+                    </li>)}
+                  </ul>
+                </div>)}
                 {navResults.length > 0 && (
                   <>
                     <div className="px-3 pb-1 pt-3 text-xs font-medium text-muted-foreground">{t('goTo')}</div>

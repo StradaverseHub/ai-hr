@@ -2,7 +2,7 @@
  * leases and coordinates, and runs a kind's owner-only routines: discard always, finalize only for a kind that
  * declares it (handler.finalizeOwner and bulk_job_kind.finalize_owner). Every HR write runs through the app role under
  * the creator's freshly resolved authority, in short transactions that fence on the lease. The explicitly approved
- * fixed Contract system kinds use private native provenance and owner-only bounded units below; they never capture a human. The application role
+ * fixed system kinds (Contract, and the Rewards nightly data sync) use private native provenance and owner-only bounded units below; they never capture a human. The application role
  * cannot write the job store: the worker's own writes go through definers that require this claim's lease
  * capability, and what later privileged steps trust (input, plan, every step) is sealed and verified. A kind plugs in
  * with a BulkJobHandler (see the ADR section "Shared job kernel"). */
@@ -17,6 +17,7 @@ import {withTenant,bootstrapTenantTx,tenantSessionIdentity,type SessionContext,t
 import {appendEvent,actorOf} from '../db/events';
 import {pgSqlState} from '../lib/db-error';
 import {publicErrorMessage} from '../lib/public-error';
+import {runWithErrorContext} from '../lib/error-record-context';
 import {BULK_JOB_FINISHED_EVENT,type BulkJobRowError,type BulkJobState} from '../lib/bulk-job';
 import {recordUnitTiming} from '../lib/bulk-job-timing';
 import {LeaveDependencyUnavailable} from './leave-dependency-lock';
@@ -29,7 +30,12 @@ export type BulkJobStepInput={kind:string;rowNum?:number|null;payload:unknown};
 export type BulkJobStep<P=unknown>={seq:number;kind:string;row_num:number|null;payload:P};
 export type BulkJobPrepared={steps:BulkJobStepInput[];plan?:unknown;counters?:Record<string,number>;companyIds?:readonly string[];phase?:string|null};
 export type BulkJobRefused={refused:string;errors?:BulkJobRowError[];plan?:unknown;counters?:Record<string,number>;companyIds?:readonly string[]};
-export type BulkJobStepOutcome={result?:unknown;counters?:Record<string,number>}|void;
+/** `endChunk`: commit the chunk after this step (the step must not share its transaction with the next one).
+ *  `metrics`: the step's own timing on the job's metrics; `add` names are running totals (they only grow, so the claim's
+ *  greatest() merge keeps them), `max` names keep their largest value. */
+/** `consumed` (atomic kinds only): this step also applied the next `consumed` steps of the chunk (its `following`); their
+ *  applied markers (result null) commit with it in the same transaction, so the chunk budget never splits them. */
+export type BulkJobStepOutcome={result?:unknown;counters?:Record<string,number>;endChunk?:boolean;consumed?:number;metrics?:{add?:Record<string,number>;max?:Record<string,number>}}|void;
 /** A worker write to its own job row (app.bulk_job_worker_update, 5013). Only the keys present change. `state` is
  * limited to the worker's forward transitions (queued→preparing; preparing→running|finalizing|completed|failed;
  * running→finalizing|completed; finalizing→running|completed); `expectState` makes the write a no-op (false) unless
@@ -69,7 +75,7 @@ export type BulkJobSettleUnit=Omit<BulkJobUnit,'ownerTx'>&{ownerTx<T>(fn:(owner:
 export type BulkJobFinalized={result:unknown;counters?:Record<string,number>};
 type BulkJobHandlerBase<P>={
  kind:string;
- /** Fixed Contract timer consumers only; no app-role transaction or captured human identity. */
+ /** Registered native system kinds only (SYSTEM_JOB_KINDS); no app-role transaction or captured human identity. */
  systemOwner?:{prepare(job:BulkJobRow,unit:BulkJobDiscardUnit):Promise<unknown>;finalize(job:BulkJobRow,unit:BulkJobDiscardUnit):Promise<'more'|BulkJobFinalized>};
  /** 'atomic': a refused step stops the job and the kind's discard undoes the staged work (all-or-nothing).
   *  'per-step': a refused step is recorded on the job and the others continue (each step commits on its own). */
@@ -80,6 +86,10 @@ type BulkJobHandlerBase<P>={
  commitPrepareTx?(tx:Tx,ctx:SessionContext,job:BulkJobRow,prepared:BulkJobPrepared|BulkJobRefused):Promise<{attemptId?:string|null;plan?:unknown}|void>;
  /** Start of every chunk transaction, before steps are read: the kind's normal writer locks and session settings. */
  beginChunkTx?(tx:Tx,ctx:SessionContext,job:BulkJobRow):Promise<void>;
+ /** End of every chunk transaction that applied at least one step, after its steps and before the job row is advanced:
+  *  one set-based follow-up for the whole chunk that must commit with its steps (124a979e: the Fixed Transaction
+  *  import marks the runs its rows made stale here, once per chunk instead of once per row). A throw rolls the chunk back. */
+ endChunkTx?(tx:Tx,ctx:SessionContext,job:BulkJobRow):Promise<void>;
  /** Wall-clock work per chunk transaction before it commits (default 250 ms) and a step cap (default 64). */
  chunkBudgetMs?:number;maxStepsPerChunk?:number;
  /** 'per-step' only: after this many consecutive transient retries the step that keeps refusing is recorded as
@@ -116,8 +126,9 @@ type BulkJobHandlerBase<P>={
  settle?(ctx:SessionContext|null,job:BulkJobRow,unit:BulkJobSettleUnit):Promise<void>;
 };
 export type BulkJobHandler<P=any>=BulkJobHandlerBase<P>&{
- /** A step's write and its applied marker commit together. */
- applyStepTx(tx:Tx,ctx:SessionContext,job:BulkJobRow,step:BulkJobStep<P>,cache:Map<string,unknown>):Promise<BulkJobStepOutcome>;
+ /** A step's write and its applied marker commit together. `following`: the chunk's next pending steps, already loaded
+  *  and verified against their seals (the steps an outcome's `consumed` may cover). */
+ applyStepTx(tx:Tx,ctx:SessionContext,job:BulkJobRow,step:BulkJobStep<P>,cache:Map<string,unknown>,following?:readonly BulkJobStep<P>[]):Promise<BulkJobStepOutcome>;
  prepareStep?:never;
 };
 export type BulkJobPreparedStepHandler<P=any>=BulkJobHandlerBase<P>&{
@@ -198,6 +209,8 @@ export async function runBulkJobTick(owner:postgres.Sql,options:BulkJobWorkerOpt
   if(!proof?.ok)throw new Error('The bulk job worker requires the physical queue owner connection.');
   await claimStep(beatBulkJobWorker(connection,[...kinds,...(options.lanes??[]).map(laneMarker)],options.workerId??processWorker),'the heartbeat');
   if(handlers.has('contract_schedule'))await claimStep(connection`select app.contract_shared_schedule_admit()`,'the contract schedule admission');
+  // 182c7136 (owner decision 4 Dec 2026): the Rewards nightly employee-data sync, one tenant/year per tick (migration 8270).
+  if(handlers.has('reward_data_sync'))await claimStep(connection`select app.reward_data_sync_admit()`,'the rewards data sync admission');
   const token=randomUUID();
   // Active work first, through the partial queue index (literal state list so the index predicate applies); then a
   // terminal job whose completion notice is still owed (its own partial index). History rows are never scanned.
@@ -316,7 +329,7 @@ async function processClaimed(connection:postgres.ReservedSql,handler:WorkerHand
  // owner callback. Even an injected handler cannot replace its preparation, failure or finalization.
  if(c.job.kind==='contract_posting_apply')handler=(await import('../packs/contracts/service')).contractPostingApplyJobHandler;
  const job=c.job;const unit=unitOf(connection,c);
- if(job.created_by===null)return processContractSystemClaimed(connection,handler,c,unit);
+ if(job.created_by===null)return processSystemClaimed(connection,handler,c,unit);
  if(handler.systemOwner)return failJob(connection,handler,c,null,'System jobs cannot use a captured human principal.',[],new BulkJobConfigurationError('Invalid system principal.'));
  if(TERMINAL.includes(job.state)){
   // A settle that failed on an earlier tick resumes here (afterTerminal already ran once; its clearPlan answer is
@@ -344,9 +357,11 @@ async function processClaimed(connection:postgres.ReservedSql,handler:WorkerHand
   // A seal mismatch raised by a definer is the same integrity failure as one found by verification.
   const error=pgSqlState(raised)===SEAL_MISMATCH?new BulkJobIntegrityError('step'):raised;
   const step=error instanceof BulkJobStepRefused?error.step:null;const cause=error instanceof BulkJobStepRefused?error.cause:error;
+  // Board a8305c22: an Error ID issued while describing the failure is recorded against the job's creator and kind.
+  const errorContext={kind:'api' as const,route:`/jobs/${job.kind}`,subject:ctx,source:'job' as const};
   const described:{error:string;errors?:BulkJobRowError[];planMerge?:Record<string,unknown>}=handler.describeFailure
-   ?await ownerTransaction(connection,c,'describe',owner=>handler.describeFailure!(job,cause,step,owner),true).catch(()=>({error:publicErrorMessage(cause)}))
-   :{error:publicErrorMessage(cause)};
+   ?await runWithErrorContext(errorContext,()=>ownerTransaction(connection,c,'describe',owner=>handler.describeFailure!(job,cause,step,owner),true)).catch(()=>({error:runWithErrorContext(errorContext,()=>publicErrorMessage(cause))}))
+   :{error:runWithErrorContext(errorContext,()=>publicErrorMessage(cause))};
   return failJob(connection,handler,c,ctx,described.error,described.errors??[],error,described.planMerge);
  }
 }
@@ -419,20 +434,34 @@ async function chunkUnit(connection:postgres.ReservedSql,handler:WorkerHandler,c
   const steps=await pendingSteps(tx);
   if(!steps.length){
    await workerSet(tx,job.id,{state:handler.finalize?'finalizing':'completed',expectState:['running'],finished:!handler.finalize});
-   return{count:0,done:true,ms:performance.now()-started};
+   return{count:0,done:true,ms:performance.now()-started,metricsAdd:{} as Record<string,number>,metricsMax:{} as Record<string,number>};
   }
   let count=0,counters:Record<string,number>={};const failures:BulkJobRowError[]=[];let kind=steps[0].kind;
-  for(const step of steps){
+  const metricsAdd:Record<string,number>={},metricsMax:Record<string,number>={};
+  const timing=(outcome:BulkJobStepOutcome)=>{
+   for(const [name,value] of Object.entries(outcome?.metrics?.add??{}))metricsAdd[name]=(metricsAdd[name]??0)+value;
+   for(const [name,value] of Object.entries(outcome?.metrics?.max??{}))metricsMax[name]=Math.max(metricsMax[name]??0,value);
+  };
+  for(let index=0;index<steps.length;index++){
+   const step=steps[index];
    if(count>0&&performance.now()-started>=budget)break;
    kind=step.kind;
    if(handler.prepareStep&&prepared?.step.seq!==step.seq)throw new BulkJobConfigurationError('The pending step changed during preparation.');
-   const apply=prepared?.apply??((writeTx:Tx)=>handler.applyStepTx!(writeTx,ctx,job,step,cache));
+   const following=steps.slice(index+1);
+   const apply=prepared?.apply??((writeTx:Tx)=>handler.applyStepTx!(writeTx,ctx,job,step,cache,following));
    if(handler.mode==='atomic'){
     let outcome:BulkJobStepOutcome;
     try{outcome=await apply(tx);}
     catch(error){if(isTransient(handler,error))throw error;throw new BulkJobStepRefused(step,error);}
     await stepSet(tx,job.id,step.seq,{state:'applied',result:outcome?.result??null});
-    counters=merge(counters,outcome?.counters);
+    counters=merge(counters,outcome?.counters);timing(outcome);
+    const consumed=outcome?.consumed??0;
+    if(consumed){
+     if(!Number.isSafeInteger(consumed)||consumed<0||consumed>following.length)throw new BulkJobConfigurationError('A step consumed steps the chunk did not load.');
+     await stepSet(tx,job.id,following.slice(0,consumed).map(s=>s.seq),{state:'applied',result:null});
+     count+=consumed;index+=consumed;
+    }
+    if(outcome?.endChunk){count++;break;}
    }else{
     let outcome:BulkJobStepOutcome=undefined,refused:unknown=null,failed=false;
     try{outcome=await tx.transaction(apply);}
@@ -445,18 +474,26 @@ async function chunkUnit(connection:postgres.ReservedSql,handler:WorkerHandler,c
      await stepSet(tx,job.id,step.seq,{state:'failed',error:message});
      failures.push({rowNum:step.row_num??0,ref:handler.stepRef?.(step)??'',message});counters=merge(counters,{failed:1});
     }else{
+     if(outcome?.consumed)throw new BulkJobConfigurationError('Only an atomic kind may consume the steps after it.');
      await stepSet(tx,job.id,step.seq,{state:'applied',result:outcome?.result??null});
-     counters=merge(counters,outcome?.counters);
+     counters=merge(counters,outcome?.counters);timing(outcome);
+     if(outcome?.endChunk){count++;break;}
     }
    }
    count++;
   }
+  if(count>0)await handler.endChunkTx?.(tx,ctx,job);
   const ms=performance.now()-started;
   await workerSet(tx,job.id,{stepsDoneAdd:count,phase:handler.phaseOf?.(kind)??job.phase,countersAdd:counters,errorsAppend:failures,resetTransientRetries:true});
-  return{count,done:false,ms};
+  return{count,done:false,ms,metricsAdd,metricsMax};
  });
  if(result.done)caches.delete(job.id);
- else{unit.metric('chunks',(Number(job.metrics?.chunks)||0)+1);unit.metric('maxChunkMs',result.ms);unit.metric('chunkHoldMs',performance.now()-lockedAt);}
+ else{
+  unit.metric('chunks',(Number(job.metrics?.chunks)||0)+1);unit.metric('maxChunkMs',result.ms);unit.metric('chunkHoldMs',performance.now()-lockedAt);
+  // Only after the chunk committed: a rolled-back chunk's work is not counted.
+  for(const [name,value] of Object.entries(result.metricsAdd??{}))unit.metric(name,(Number(job.metrics?.[name])||0)+value);
+  for(const [name,value] of Object.entries(result.metricsMax??{}))unit.metric(name,value);
+ }
  if(result.done&&!handler.finalize)await terminal(connection,handler,c,ctx);
 }
 
@@ -598,16 +635,24 @@ async function notifyFinished(connection:postgres.ReservedSql,c:Claimed,job:Bulk
  await connection`update bulk_job set notified_at=now() where id=${job.id}::uuid and notified_at is null`;
 }
 
-/** Explicitly approved fixed Contract boundary: private native provenance and the existing lease/seal capability.
+/** The registered native system kinds, each explicitly approved by the owner, with the private held proof its owner
+ * transactions must pass: the fixed Contract kinds (6380) and, owner decision 4 December 2026, the Rewards nightly
+ * employee-data sync (182c7136, migration 8270). Nothing else runs without a creator. */
+export const SYSTEM_JOB_KINDS:Readonly<Record<string,{phase:string;held:(owner:postgres.ReservedSql,jobId:string)=>Promise<boolean>}>>=Object.freeze({
+ contract_schedule:{phase:'contractSystem',held:async(owner,jobId)=>!!(await owner<{ok:boolean}[]>`select app.contract_shared_system_job_held(${jobId}::uuid) as ok`)[0]?.ok},
+ contract_scheduled_automation:{phase:'contractSystem',held:async(owner,jobId)=>!!(await owner<{ok:boolean}[]>`select app.contract_shared_system_job_held(${jobId}::uuid) as ok`)[0]?.ok},
+ reward_data_sync:{phase:'rewardSystem',held:async(owner,jobId)=>!!(await owner<{ok:boolean}[]>`select app.reward_data_sync_job_held(${jobId}::uuid) as ok`)[0]?.ok},
+});
+/** Explicitly approved fixed system boundary: private native provenance and the existing lease/seal capability.
  * Declaring a handler option or clearing a user never grants execution. Existing human fences remain above. */
-async function processContractSystemClaimed(connection:postgres.ReservedSql,handler:WorkerHandler,c:Claimed,unit:BulkJobUnit){
+async function processSystemClaimed(connection:postgres.ReservedSql,handler:WorkerHandler,c:Claimed,unit:BulkJobUnit){
  const job=c.job;
- if(!['contract_schedule','contract_scheduled_automation'].includes(job.kind)||!handler.systemOwner||!handler.finalizeOwner)
+ const kind=Object.hasOwn(SYSTEM_JOB_KINDS,job.kind)?SYSTEM_JOB_KINDS[job.kind]:null;
+ if(!kind||!handler.systemOwner||!handler.finalizeOwner)
   return failJob(connection,handler,c,null,'The system job has no registered native owner.',[],new BulkJobConfigurationError('Invalid system job kind.'));
- const systemUnit:BulkJobDiscardUnit={metric:unit.metric,set:unit.set,verifySeal:unit.verifySeal,step:async()=>{throw new BulkJobConfigurationError('System work has no application-role steps.');},ownerTx:fn=>ownerTransaction(connection,c,'contractSystem',async owner=>{
+ const systemUnit:BulkJobDiscardUnit={metric:unit.metric,set:unit.set,verifySeal:unit.verifySeal,step:async()=>{throw new BulkJobConfigurationError('System work has no application-role steps.');},ownerTx:fn=>ownerTransaction(connection,c,kind.phase,async owner=>{
   await owner`select set_config('app.tenant_id',${job.tenant_id},true),set_config('app.user_id','',true),set_config('app.roles','',true),set_config('app.grants','[]',true),set_config('jit','off',true)`;
-  const [proof]=await owner<{ok:boolean}[]>`select app.contract_shared_system_job_held(${job.id}::uuid) as ok`;
-  if(!proof?.ok)throw new BulkJobAuthorityLost();
+  if(!await kind.held(owner,job.id))throw new BulkJobAuthorityLost();
   return fn(owner);
  })};
  try{

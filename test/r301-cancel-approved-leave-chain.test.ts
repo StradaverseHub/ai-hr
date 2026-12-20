@@ -29,7 +29,7 @@ import { updateLeaveType } from '../core/admin';
 import { adminCancelLeave, decideLeave, decideLeaveCancellation, requestLeave, requestLeaveCancellation } from '../core/leave';
 import { dispatchNotifications } from '../core/notifications';
 import { listPendingLeaveCancellations, pendingCancellationProgress } from '../core/read';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';
 import {
   adminCtx,
   closeAll,
@@ -54,14 +54,13 @@ let mgrCtx: SessionContext;
 let hr: { personId: string; employmentId: string };
 let hrCtx: SessionContext;
 
-const TODAY = todayInKualaLumpur();
-const addDays = (iso: string, n: number) =>
-  new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const MON = (() => {
-  let d = addDays(TODAY, 21);
-  while ((new Date(`${d}T00:00:00Z`).getUTCDay() || 7) !== 1) d = addDays(d, 1);
-  return d;
-})();
+/**
+ * A Mon–Fri week at least 21 days out. TODAY is the real HR day (the manager's leaving date is set against it,
+ * and the deciders read the clock); APPLY_ON is the day the employee applies and asks to cancel on — TODAY, or
+ * 1 January when the week would fall in next year, so the flat future-leave-year gate never refuses it
+ * (test/helpers/leave-booking-frame.ts).
+ */
+const { today: TODAY, applyOn: APPLY_ON, monday: MON } = leaveBookingFrame({ leadDays: 21, lastOffset: 4 });
 const TUE = addDays(MON, 1);
 const WED = addDays(MON, 2);
 const THU = addDays(MON, 3);
@@ -111,7 +110,7 @@ async function approvedWeekTwoLevels() {
     leaveTypeId: b.annualLeaveTypeId,
     startDate: MON,
     endDate: FRI,
-    today: TODAY,
+    today: APPLY_ON,
   });
   expect((await decideLeave(mgrCtx, { leaveRequestId: res.leaveRequestId, decision: 'approved' })).status).toBe('pending');
   expect((await decideLeave(hrCtx, { leaveRequestId: res.leaveRequestId, decision: 'approved' })).status).toBe('approved');
@@ -178,7 +177,7 @@ describe('RE-APPROVAL WALKS THE ORIGINAL 2-LEVEL CHAIN, IN ORDER', () => {
     const { cancellationRequestId: crId, status } = await requestLeaveCancellation(subjectCtx, {
       leaveRequestId: id,
       cancelDates: [WED],
-      today: TODAY,
+      today: APPLY_ON,
     });
     expect(status).toBe('pending');
     expect(await stepsOf(crId)).toEqual([
@@ -230,7 +229,7 @@ describe('RE-APPROVAL WALKS THE ORIGINAL 2-LEVEL CHAIN, IN ORDER', () => {
     const { cancellationRequestId: crId } = await requestLeaveCancellation(subjectCtx, {
       leaveRequestId: id,
       cancelDates: [WED, THU],
-      today: TODAY,
+      today: APPLY_ON,
     });
     await decideLeaveCancellation(mgrCtx, { cancellationRequestId: crId, decision: 'approved' });
     const d2 = await decideLeaveCancellation(hrCtx, { cancellationRequestId: crId, decision: 'rejected' });
@@ -257,7 +256,7 @@ describe('RE-APPROVAL WALKS THE ORIGINAL 2-LEVEL CHAIN, IN ORDER', () => {
 describe('AN APPROVER WHO HAS SINCE LEFT — the fallback leave approvals use', () => {
   it('the manager has left: HR clears the manager’s level, and the chain carries on to its own level', async () => {
     const id = await approvedWeekTwoLevels();
-    const { cancellationRequestId: crId } = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [TUE], today: TODAY });
+    const { cancellationRequestId: crId } = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [TUE], today: APPLY_ON });
     // The manager leaves after the leave was approved and before the cancellation is decided.
     await owner.db
       .update(schema.employment)
@@ -305,14 +304,14 @@ describe('A SPLIT SURVIVOR COPIES THE ORIGINAL REQUEST’S STEPS', () => {
       leaveTypeId: b.annualLeaveTypeId,
       startDate: MON,
       endDate: FRI,
-      today: TODAY,
+      today: APPLY_ON,
     });
     await decideLeave(mgrCtx, { leaveRequestId: res.leaveRequestId, decision: 'approved' });
     await decideLeave(namedCtx, { leaveRequestId: res.leaveRequestId, decision: 'approved' });
 
     // First cancellation: give back Tuesday. Walk both levels. The week splits: Mon (the reused original row),
     // Tue (cancelled), Wed–Fri (a NEW row, cut from the original).
-    const c1 = await requestLeaveCancellation(subjectCtx, { leaveRequestId: res.leaveRequestId, cancelDates: [TUE], today: TODAY });
+    const c1 = await requestLeaveCancellation(subjectCtx, { leaveRequestId: res.leaveRequestId, cancelDates: [TUE], today: APPLY_ON });
     await decideLeaveCancellation(mgrCtx, { cancellationRequestId: c1.cancellationRequestId, decision: 'approved' });
     await decideLeaveCancellation(namedCtx, { cancellationRequestId: c1.cancellationRequestId, decision: 'approved' });
     const [orig] = await owner.db
@@ -331,7 +330,7 @@ describe('A SPLIT SURVIVOR COPIES THE ORIGINAL REQUEST’S STEPS', () => {
     expect(survivorOwnSteps).toEqual([]);
 
     // Second cancellation, on the survivor: the ORIGINAL chain is copied — same kinds, same named person.
-    const c2 = await requestLeaveCancellation(subjectCtx, { leaveRequestId: survivor.id, cancelDates: [THU], today: TODAY });
+    const c2 = await requestLeaveCancellation(subjectCtx, { leaveRequestId: survivor.id, cancelDates: [THU], today: APPLY_ON });
     expect(await stepsOf(c2.cancellationRequestId)).toEqual([
       { stepIndex: 0, kind: 'direct_manager', approver: null, status: 'pending' },
       { stepIndex: 1, kind: 'specific_employee', approver: named.employmentId, status: 'pending' },
@@ -360,7 +359,7 @@ describe('WHO IS TOLD (in-app notifications)', () => {
     await setRule({ employeeCancelApproved: true, cancelNotify: true });
     const id = await approvedWeekTwoLevels();
 
-    const c1 = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: TODAY });
+    const c1 = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: APPLY_ON });
     await dispatchNotifications(await entitledCtx(b));
     const requested = await notesOfKind('leave.cancellation-requested');
     const requestedTo = requested.map((n) => n.recipient).sort();
@@ -370,7 +369,7 @@ describe('WHO IS TOLD (in-app notifications)', () => {
 
     await decideLeaveCancellation(mgrCtx, { cancellationRequestId: c1.cancellationRequestId, decision: 'approved' });
     await decideLeaveCancellation(hrCtx, { cancellationRequestId: c1.cancellationRequestId, decision: 'approved' });
-    const c2 = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [MON], today: TODAY });
+    const c2 = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [MON], today: APPLY_ON });
     await decideLeaveCancellation(mgrCtx, { cancellationRequestId: c2.cancellationRequestId, decision: 'rejected' });
     await dispatchNotifications(await entitledCtx(b));
 
@@ -387,7 +386,7 @@ describe('WHO IS TOLD (in-app notifications)', () => {
     await setModule(b.tenantId, 'notifications', 'active');
     await setRule({ employeeCancelApproved: true, cancelNotify: false });
     const id = await approvedWeekTwoLevels();
-    const c = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: TODAY });
+    const c = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: APPLY_ON });
     await decideLeaveCancellation(mgrCtx, { cancellationRequestId: c.cancellationRequestId, decision: 'approved' });
     await decideLeaveCancellation(hrCtx, { cancellationRequestId: c.cancellationRequestId, decision: 'approved' });
     await dispatchNotifications(await entitledCtx(b));
@@ -399,7 +398,7 @@ describe('WHO IS TOLD (in-app notifications)', () => {
     await setModule(b.tenantId, 'notifications', 'active');
     await setRule({ employeeCancelApproved: true, cancelAutoApprove: true });
     const id = await approvedWeekTwoLevels();
-    await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [FRI], today: TODAY });
+    await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [FRI], today: APPLY_ON });
     await dispatchNotifications(await entitledCtx(b));
     const approved = await notesOfKind('leave.cancellation-approved');
     expect(approved.map((n) => n.recipient)).toEqual([subject.employmentId]);
@@ -409,7 +408,7 @@ describe('WHO IS TOLD (in-app notifications)', () => {
   it('HR cancelling the whole leave closes a pending give-back WITHOUT telling the employee "not approved"', async () => {
     await setModule(b.tenantId, 'notifications', 'active');
     const id = await approvedWeekTwoLevels();
-    await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: TODAY });
+    await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: APPLY_ON });
     await adminCancelLeave(hrCtx, { leaveRequestId: id, cancelledByEmploymentId: hr.employmentId });
     await dispatchNotifications(await entitledCtx(b));
     expect(await notesOfKind('leave.cancellation-rejected')).toEqual([]);

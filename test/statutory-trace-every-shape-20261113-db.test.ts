@@ -78,7 +78,7 @@ async function typedWorld() {
   for (const c of [FIXED, ABSENCE, OT15, BONUS]) await upsertPayComponent(a, c);
 }
 
-type Profile = Omit<StatutoryInput, 'personId' | 'icNumber'> & { icNumber?: string | null; dateOfBirth?: string };
+type Profile = Omit<StatutoryInput, 'personId' | 'icNumber'> & { icNumber?: string | null; dateOfBirth?: string; nationality?: string };
 let icSeq = 0;
 /** One fictional employee on the reported pay: Basic 1,550 + Fixed allowance 440 − Absence 300. */
 async function hire(name: string, profile: Profile = {}) {
@@ -86,14 +86,15 @@ async function hire(name: string, profile: Profile = {}) {
     person: { fullName: name, primaryEmail: `${name.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@trace-shapes.test` },
     companyId: base.companyId, departmentId: base.deptA, employmentType: 'full_time', hiredOn: '2026-01-01',
   });
-  const { dateOfBirth, icNumber, ...rest } = profile;
+  const { dateOfBirth, icNumber, nationality, ...rest } = profile;
   icSeq += 1;
   // Subject to SKBBK is ticked explicitly unless a shape says otherwise: the profile writer defaults it off.
   await setStatutoryProfileMY(a, {
     personId: e.personId, icNumber: icNumber === undefined ? `9101010154${String(icSeq).padStart(2, '0')}` : icNumber,
     subjectToSkbbk: true, ...rest,
   });
-  await owner.db.update(schema.person).set({ dateOfBirth: dateOfBirth ?? '1991-01-01' }).where(eq(schema.person.id, e.personId));
+  // Board f9b437f4 revision 3 — SOCSO and EIS follow the Nationality (blank is calculated as Malaysian).
+  await owner.db.update(schema.person).set({ dateOfBirth: dateOfBirth ?? '1991-01-01', nationality: nationality ?? null }).where(eq(schema.person.id, e.personId));
   await setCompensation(a, { employmentId: e.employmentId, basicSalary: 1550, monthlyAllowance: 0, effectiveFrom: '2026-01-01' });
   await setEmploymentPayComponent(a, { employmentId: e.employmentId, componentId: await idByCode('BASIC'), amount: 1550, effectiveFrom: '2026-01-01' });
   await setEmploymentPayComponent(a, { employmentId: e.employmentId, componentId: await idByCode('FIXALW'), amount: 440, effectiveFrom: '2026-01-01' });
@@ -212,7 +213,10 @@ describe('every common employee shape on one regular run, and again after the ba
   // Expected EPF method per shape, from the KWSP rule each one falls under (localization/my/payroll.ts).
   const SHAPES: { name: string; profile: Profile; method: string; part?: 'A' | 'E' | null; socsoCategory?: 1 | 2; off?: { socso?: string; skbbk?: string; eis?: string } }[] = [
     { name: 'Citizen auto', profile: {}, method: 'schedule_row', part: 'A', socsoCategory: 1 },
-    { name: 'Non citizen', profile: { icNumber: null, epfCitizenship: 'non_citizen' }, method: 'flat_rate', part: null, socsoCategory: 2, off: { eis: 'non_citizen' } },
+    // Board f9b437f4 — born 1991, Group Join Date 2026 and no PERKESO date recorded: entry age 35 (estimated) ⇒ First Category.
+    // Revision 3: foreign for SOCSO and EIS because the Nationality is not Malaysian (EPF citizenship decides EPF only).
+    { name: 'Non citizen', profile: { icNumber: null, epfCitizenship: 'non_citizen', nationality: 'Indonesian' }, method: 'flat_rate', part: null, socsoCategory: 1, off: { eis: 'non_citizen' } },
+    // A blank Nationality is calculated as Malaysian for SOCSO and EIS: Second Category and no EIS at 66, as before.
     { name: 'Permanent resident sixty six', profile: { icNumber: '600101015461', epfCitizenship: 'pr', dateOfBirth: '1960-01-01' }, method: 'flat_rate', part: null, socsoCategory: 2, off: { eis: 'age_60_plus' } },
     { name: 'Citizen sixty six', profile: { icNumber: '600101015462', dateOfBirth: '1960-01-01' }, method: 'schedule_row', part: 'E', socsoCategory: 2, off: { eis: 'age_60_plus' } },
     { name: 'Citizen seventy eight', profile: { icNumber: '480101015463', dateOfBirth: '1948-01-01' }, method: 'no_contribution', part: null, socsoCategory: 2, off: { eis: 'age_60_plus' } },
@@ -243,6 +247,9 @@ describe('every common employee shape on one regular run, and again after the ba
         expect(t.epf.method, who).toBe(shape.method);
         if (shape.part !== undefined) expect(t.epf.part, who).toBe(shape.part);
         if (shape.socsoCategory) expect(t.socso.category, who).toBe(shape.socsoCategory);
+        // Only a non-citizen on Auto records how the category was chosen.
+        expect(t.socso.categoryBasis, who).toEqual(shape.name === 'Non citizen'
+          ? { rule: 'non_citizen_entry_age', entrySource: 'estimated_from_hire', entryDate: '2026-01-01', entryAge: 35 } : undefined);
         expect(t.socso.notApplicable, who).toBe(shape.off?.socso);
         expect(t.skbbk.notApplicable, who).toBe(shape.off?.skbbk);
         expect(t.eis.notApplicable, who).toBe(shape.off?.eis);
@@ -278,6 +285,8 @@ describe('bonus, restating and later bonus runs on the legacy payroll inputs', (
       });
       icSeq += 1;
       await setStatutoryProfileMY(a, { personId: e.personId, icNumber: `9101010155${String(icSeq).padStart(2, '0')}`, subjectToSkbbk: true, ...profile });
+      // Board f9b437f4 revision 3 — the non-citizen is foreign for SOCSO and EIS through the Nationality.
+      if ('epfCitizenship' in profile) await owner.db.update(schema.person).set({ nationality: 'Indonesian' }).where(eq(schema.person.id, e.personId));
       await setCompensation(a, { employmentId: e.employmentId, basicSalary: 1690, monthlyAllowance: 0, effectiveFrom: '2026-01-01' });
       people.push(e.employmentId);
     }

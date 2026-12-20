@@ -35,7 +35,9 @@ export async function adoptCompanyPatAction(f:FormData){return change(f,(s,id,re
 export async function refreshCompanyPatBasisAction(f:FormData){return change(f,(s,id,rev)=>refreshRewardPatBasis(s,id,rev,String(f.get('reason')??'')));}
 export async function unitInputsAction(f:FormData){return change(f,async(s,id,rev)=>{const view=await getRewardUnitGovernance(s,id),bound=view.companyPatBound?view.inputs:null;return saveRewardUnitInputs(s,id,rev,{
  forecastCents:bound?bound.forecastCents:scaled(f.get('forecast'),2),actualCents:bound?bound.actualCents:scaled(f.get('actual'),2),targetCents:bound?bound.targetCents:scaled(f.get('target'),2),targetMonthsBp:bound?bound.targetMonthsBp:scaled(f.get('targetMonths'),4)??0,
- multiplierBp:scaled(f.get('multiplier'),4),branchRatings:Object.fromEntries([...f.entries()].filter(([key])=>key.startsWith('branch.')).map(([key,value])=>[key.slice(7),String(value)])),
+ multiplierBp:scaled(f.get('multiplier'),4),
+ // 36a2e10b + a40dcebd: branch ratings are kept in Matrices › Branch performance rating; the review's earlier ones stay as saved.
+ branchRatings:view.inputs?.branchRatings??{},
 },String(f.get('reason')??''));});}
 
 export async function exemptionAction(f:FormData){return change(f,(s,id,rev)=>proposeRewardExemption(s,id,rev,String(f.get('reason')??'')));}

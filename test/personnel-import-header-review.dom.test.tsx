@@ -4,9 +4,11 @@ import * as React from 'react';
 import {webcrypto} from 'node:crypto';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
+import {NextIntlClientProvider} from 'next-intl';
 import {PersonnelImportHeaderReview} from '../components/personnel-import-header-review';
 import {capturePersonnelImportSource} from '../lib/personnel-import-assistance-source';
 import en from '../messages/en.json';
+import {choiceControl,choiceLabels,isSearchableChoice,pickOption} from './helpers/choice-select';
 const state=vi.hoisted(()=>({prepare:vi.fn(),execute:vi.fn(),reopen:vi.fn()}));
 vi.mock('../app/admin/personnel/import/assistance-actions',()=>({preparePersonnelImportHeadersAction:state.prepare,assistPersonnelImportHeadersAction:state.execute,reopenPersonnelImportHeadersAction:state.reopen}));
 const messages=en.people.import.headerAssistance,companyId='11111111-1111-4111-8111-111111111111',attemptId='22222222-2222-4222-8222-222222222222';
@@ -56,5 +58,29 @@ describe('reviewed header-only AI assistance',()=>{
  });
  it('refuses overlong headings without shortening or dispatching them',()=>{
   mount(source('local-long','X'.repeat(97)));fireEvent.click(screen.getByRole('checkbox',{name:`1: ${'X'.repeat(97)}`}));expect(screen.getByRole('checkbox',{name:messages.aiConsent})).toBeDisabled();expect(screen.getByRole('button',{name:messages.aiSend})).toBeDisabled();expect(state.prepare).not.toHaveBeenCalled();
+ });
+});
+
+/** 9d152a92 — with 5 or more import fields each column's destination is a searchable picker (the fixtures above offer 2,
+ *  so they keep the plain select). What a person applies is unchanged: the destinations picked, in column order. */
+describe('9d152a92 · column destinations follow the 5-choice rule',()=>{
+ const six=[{key:'full_name',label:'Full name'},{key:'email',label:'Email'},{key:'employee_code',label:'Employee ID'},{key:'hired_on',label:'Hire date'},{key:'department',label:'Department'},{key:'position',label:'Position'}];
+ const field=(heading:string)=>screen.getByRole('button',{name:`${messages.destination}: ${heading}`});
+ it('applies the destinations picked from searchable lists and flags a duplicate, exactly as with the plain select',()=>{
+  const onApply=vi.fn();
+  render(<NextIntlClientProvider locale="en" messages={en}><PersonnelImportHeaderReview source={source()} companyId={companyId} options={{columns:six.map(choice=>choice.key)}} choices={six} messages={messages} onApply={onApply} onCancel={vi.fn()}/></NextIntlClientProvider>);
+  for(const heading of ['Who is this?','email'])expect(isSearchableChoice(field(heading))).toBe(true);
+  expect(choiceLabels(field('Who is this?'))).toEqual([messages.chooseField,...six.map(choice=>choice.label)]);
+  expect(choiceControl(field('email'))).toHaveTextContent('Email');
+  expect(choiceControl(field('Who is this?'))).toHaveTextContent(messages.chooseField);
+  pickOption(field('Who is this?'),'Email');
+  expect(field('Who is this?')).toHaveAttribute('aria-invalid','true');
+  expect(screen.getAllByText(messages.duplicate)).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button',{name:messages.applyMapping}));expect(onApply).not.toHaveBeenCalled();
+  pickOption(field('Who is this?'),'Full name');
+  expect(field('Who is this?')).toHaveAttribute('aria-invalid','false');
+  expect(screen.queryByText(messages.duplicate)).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:messages.applyMapping}));
+  expect(onApply).toHaveBeenCalledWith(['full_name','email'],'local-1',undefined);
  });
 });

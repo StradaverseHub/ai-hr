@@ -5,7 +5,14 @@ import {frozenPayslipInformation,informationPayslipDocument,informationPayslipDo
 import {payrollComparisonAvailability} from '../lib/payroll-comparison-result';
 import {recordedPayrollComparisonAmount, recordedPayrollComparisonCurrency, recordedPayrollProrationCoverage} from '../lib/payroll-comparison-source';
 import {payPeriodBounds, payslipCoverage} from './payslip-segment';
-import { businessUnit, payslipInformationSetting, payrollHistoryEffectiveBatch } from '../db/schema';
+import { businessUnit, payslipInformationSetting, payrollHistoryEffectiveBatch, payrollRunOutstanding } from '../db/schema';
+import { payrollHistoryImportEvent as monthHistoryImportEvent } from '../db/schema';
+import {payrollEmploymentPredicate,type PayrollEligibilityRun} from './payroll-employment-eligibility';
+import {personnelFormulaPermissionsTx} from './pay-formula-personnel-permissions';
+import {resolveImportActors,creatorOf} from './import-actor-label';
+import {PAYROLL_HISTORY_SCOPE_REVERTED} from './payroll-history-maintenance';
+import {payrollImportGroupKey,payrollMonthKey,PAYROLL_MONTH_SOURCES,PAYROLL_MONTH_STATUSES,type PayrollMonthSource,type PayrollMonthStatus} from '../lib/payroll-month';
+import type {ImportActor} from '../lib/import-reference';
 /**
  * Payroll Transaction View (feedback a4a05174) — the centralized, READ-ONLY transaction inquiry.
  *
@@ -32,7 +39,7 @@ import { businessUnit, payslipInformationSetting, payrollHistoryEffectiveBatch }
  * EMPTY companyIds set fails CLOSED (returns no rows) rather than falling back to "all".
  */
 import { randomUUID } from 'node:crypto';
-import {taxHeldRowsTx, type TaxHeldEmployeeRow} from './payroll-tax-holds';
+import {runTaxSkippedSql, taxHeldRowsTx, type TaxHeldEmployeeRow} from './payroll-tax-holds';
 import {readPayrollOvertimePatternCashTx, OvertimePayrollError, type OvertimePayrollErrorCode} from './payroll-overtime-pattern';
 import {OvertimeOwnerError} from '../packs/attendance/service';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, like, lt, lte, ne, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
@@ -44,7 +51,7 @@ import { pricesChildReliefFromGrid } from './dependents';
 import { withPayrollTenant as withTenant } from './module-gate';
 import { actorOf, appendEvent } from '../db/events';
 import { toCsv } from '../lib/csv';
-import {ALL_ROW_CEILING,type PageQuery} from '../lib/pagination';
+import {ALL_ROW_CEILING,listCountCap,cappedTotal,keysetSlice,type KeysetPageQuery,type KeysetRead,type PageQuery} from '../lib/pagination';
 // 9cbf5e0d — one Employee Status engine, shared with Personnel and the dashboard.
 import { employmentStatusSql } from './employment-status-sql';
 // d0d2c9d1 — the scope resolver generatePayslips itself uses, so the "who will this run leave out?"
@@ -60,7 +67,10 @@ import {
   intendedCycleFilter,
   listPayslipLessEligible,
   payslipLessEligiblePage,
-  payrollCloseCompanyIdsTx,
+  reprocessRequiredPage,
+  type ReprocessListTab,
+  type ReprocessRequiredEntry,
+  payrollRowActionCompaniesTx,
   resolveBatchScopeFilter,
   resolvePayrollPermission,
   type BatchScope,
@@ -2013,6 +2023,58 @@ export function currentPcbReliefs(
   });
 }
 
+/** The Table 1 row a payslip's P₂ fell in, confirmed against the payslip's own CS. */
+export type PcbAdditionalBand = { M: number; R: number; B: number };
+
+/**
+ * 84c6bd0d — THE TABLE 1 ROW FOR P₂, FOR DISPLAY ONLY, AND ONLY WHEN IT PROVES ITSELF.
+ *
+ * The engine records M, R and B for P (Step 1) but only the RESULT, CS, for P₂ (Step 3). To print
+ * `(P₂ − M) × R + B` with values, this looks P₂'s row up with the engine's own band function
+ * (`pack.payroll.pcbAnnualTaxBand`, which IS `annualTaxFor`) in the ruleset the run resolved — the kernel's
+ * `loadRuleset(asOf: period end)` — and returns it only when BOTH hold:
+ *   · that ruleset's version is the one stamped on the payslip (an unstamped payslip gets nothing), and
+ *   · the row's tax reproduces the recorded CS to the sen.
+ * Otherwise NULL, and the page shows CS as recorded with the symbolic formula. Nothing is written and no
+ * recorded figure is replaced: CS on the page is always the stored one.
+ *
+ * Scope-checked first (the employment must be in `companyIds`); fail closed on an empty scope.
+ */
+export function pcbAdditionalBand(
+  ctx: SessionContext,
+  p: {
+    companyIds: string[];
+    employmentId: string;
+    payPeriod: string;
+    /** The payslip's recorded figures, as `explainPcb` read them off the stamp. */
+    P2: number;
+    CS: number;
+    category: number;
+    rulesetVersion: string | null;
+  },
+): Promise<PcbAdditionalBand | null> {
+  const bounds = payPeriodBounds(p.payPeriod);
+  if (p.companyIds.length === 0 || !bounds || !p.rulesetVersion) return Promise.resolve(null);
+  if (![p.P2, p.CS, p.category].every(Number.isFinite)) return Promise.resolve(null);
+  return withTenant(ctx, async (tx) => {
+    const [row] = await tx
+      .select({ country: company.country })
+      .from(employment)
+      .innerJoin(company, eq(company.id, employment.companyId))
+      .where(and(eq(employment.id, p.employmentId), inArray(employment.companyId, p.companyIds)))
+      .limit(1);
+    if (!row) return null;
+    const pack = packFor(row.country);
+    if (!pack?.payroll.pcbAnnualTaxBand) return null;
+    const rules = await pack.payroll.loadRuleset(tx, { asOf: bounds.to });
+    if (rules.version !== p.rulesetVersion || !rules.pcb?.bands?.length) return null;
+    const band = pack.payroll.pcbAnnualTaxBand(p.P2, p.category, rules.pcb.bands);
+    // To the sen: the stored CS is round2(totalTaxYear); compare whole cents, never floats.
+    if (Math.round(band.tax * 100) !== Math.round(p.CS * 100)) return null;
+    return { M: band.M, R: band.R, B: band.B };
+  });
+}
+
 /**
  * Feedback 7f251381 — THE PREVIOUS-EMPLOYMENT FIGURES, READ FOR DISPLAY ONLY.
  *
@@ -3227,6 +3289,21 @@ export async function payslipLessEligibleWithSkipPage(ctx:SessionContext,p:{batc
  return {...result,rows:result.rows.map(r=>({...r,skip:pending&&could(r)?nothingPayableSkipKind(r.employmentId,pending):null}))};
 }
 
+/** a1a80747 — one Reprocess Required row with the run's nothing-payable decision, as New / Pending rows had it. */
+export type ReprocessRequiredWithSkipRow = ReprocessRequiredEntry & {skip: NothingPayableSkipKind | null};
+
+/** a1a80747 — the one Reprocess Required list (`reprocessRequiredPage`: stale payslips and payslip-less eligible people,
+ * de-duplicated, SQL-paged), with the same nothing-payable narrowing `payslipLessEligibleWithSkipPage` applies, read
+ * only for the page's `added` rows that could be skipped. A `recalculated` row is never skipped here: its payslip exists
+ * and the engine decides at reprocess, as before. */
+export async function reprocessRequiredWithSkipPage(ctx:SessionContext,p:{batchId:string;page:PageQuery;search?:string;tab?:ReprocessListTab}){
+ const result=await reprocessRequiredPage(ctx,p);
+ const could=(r:ReprocessRequiredEntry)=>r.kind==='added'&&r.blockers.length===0&&!r.outsideScope&&r.warnings.includes('nothingPayable');
+ const ids=result.rows.filter(could).map(r=>r.employmentId);
+ const pending=ids.length?await pendingBatchMoney(ctx,{batchId:p.batchId,employmentIds:ids}):null;
+ return {...result,rows:result.rows.map((r):ReprocessRequiredWithSkipRow=>({...r,skip:pending&&could(r)?nothingPayableSkipKind(r.employmentId,pending):null}))};
+}
+
 // ───────────────────── 9. When a run was processed (dashboard "Processed date") ─────────────────────
 
 /**
@@ -3289,19 +3366,121 @@ async function listBatchProcessedDatesTx(tx: Tx, batchIds: readonly string[]): P
   return new Map(rows.map((row) => [row.batchId, row.processedOn]));
 }
 
-/** Only visible-page metadata, using one Payroll history barrier and the original close authority. */
+/** Only visible-page metadata, using one Payroll history barrier and the original close authority.
+ *
+ * 02e2e6f6 — and the companies whose CLOSED native rows may offer Unlock (payroll.unlock) and whose By Import rows may
+ * offer Revert (payroll.history.revert). All three keys are resolved by ONE company-scope read and ONE permission read
+ * for the page (payrollRowActionCompaniesTx), never per row; a key the page does not ask about costs nothing. The
+ * services re-authorize every attempted action. */
 export function payrollDashboardBatchMetadata(
   ctx: SessionContext,
   batchIds: readonly string[],
   processedCompanyIds: readonly string[],
-): Promise<{ processedOn: Map<string, string>; closeCompanies: Set<string> }> {
-  if (batchIds.length === 0 && processedCompanyIds.length === 0) {
-    return Promise.resolve({ processedOn: new Map(), closeCompanies: new Set() });
+  rowActions: { unlockCompanyIds?: readonly string[]; revertCompanyIds?: readonly string[] } = {},
+): Promise<{ processedOn: Map<string, string>; closeCompanies: Set<string>; unlockCompanies: Set<string>; revertCompanies: Set<string> }> {
+  const unlockCompanyIds = rowActions.unlockCompanyIds ?? [];
+  const revertCompanyIds = rowActions.revertCompanyIds ?? [];
+  if (batchIds.length === 0 && processedCompanyIds.length === 0 && unlockCompanyIds.length === 0 && revertCompanyIds.length === 0) {
+    return Promise.resolve({ processedOn: new Map(), closeCompanies: new Set(), unlockCompanies: new Set(), revertCompanies: new Set() });
   }
   return withTenant(ctx, async tx => {
     const processedOn = await listBatchProcessedDatesTx(tx, batchIds);
-    const closeCompanies = await payrollCloseCompanyIdsTx(tx, ctx, processedCompanyIds);
-    return { processedOn, closeCompanies };
+    const permitted = await payrollRowActionCompaniesTx(tx, ctx, {
+      'payroll.close': processedCompanyIds,
+      'payroll.unlock': unlockCompanyIds,
+      'payroll.history.revert': revertCompanyIds,
+    });
+    return {
+      processedOn,
+      closeCompanies: permitted.get('payroll.close') ?? new Set(),
+      unlockCompanies: permitted.get('payroll.unlock') ?? new Set(),
+      revertCompanies: permitted.get('payroll.history.revert') ?? new Set(),
+    };
+  });
+}
+
+/**
+ * a1a80747 — one processed run's "Reprocess Required" answer as the Payroll Process list prints it.
+ *
+ *   count     employees still owed processing, each once: the run's recalculation mark narrowed to employees with a
+ *             payslip on it (read live), together with the stored close-pending employees (payroll_run_outstanding,
+ *             worked out in the background by core/payroll-run-outstanding.ts) who still have no payslip on it (also
+ *             live, so somebody added by a reprocess drops out at once). Until the run's first refresh (`known` false)
+ *             it is the mark alone, exactly as before this item: every distinct id the mark names.
+ *             a1a80747 r3 — LESS anyone skipped for income tax on the run (core/payroll-tax-holds.ts `runTaxSkippedSql`):
+ *             it is the run's Reprocess Required tab, and those people are counted in `held` instead.
+ *   held      of the employees above, those skipped for income tax (held by processing, or skipped by a Reprocess's own
+ *             tax check, with nothing since): the run's "held for income tax review" line, which opens its Skipped tab.
+ *   marked    whether the recalculation mark is set (Close refuses it whatever the count says).
+ *   due       the stored answer is missing or older than `freshMs`, and no refresh was asked for within `freshMs`: the
+ *             list asks for one (app/payroll/outstanding-refresh.tsx).
+ */
+export type PayrollRunOutstandingCount = { count: number; held: number; marked: boolean; known: boolean; due: boolean };
+
+/**
+ * a1a80747 — the Payroll Process list's outstanding counts for the given runs, ONE statement for all of them
+ * (SCALE-AND-RELEASE-RULES 2: no per-run work in the request). Only PROCESSED runs get an entry: a draft owes nothing
+ * and a closed run never shows Reprocess Required. Row security decides what the caller sees: the stored row is visible
+ * exactly where its run is. Read only, no event. Fails closed on an empty id set.
+ */
+export function payrollRunOutstandingCounts(
+  ctx: SessionContext,
+  batchIds: readonly string[],
+  freshMs = 60_000,
+): Promise<Map<string, PayrollRunOutstandingCount>> {
+  const ids = [...new Set(batchIds)].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
+  if (ids.length === 0) return Promise.resolve(new Map());
+  const fresh = Math.max(0, Math.floor(freshMs));
+  return withTenant(ctx, async (tx) => {
+    const rows = await tx.execute<{ id: string; count: number; held: number; marked: boolean; known: boolean; due: boolean }>(sql`
+     with runs as materialized (
+      -- Each run with its stored answer, read once per run (row security on payroll_run_outstanding runs once per run,
+      -- not once per owed employee).
+      select b.id,b.needs_recalc_at,b.recalc_employment_ids,o.employment_ids as stored,o.refreshed_at,o.requested_at
+      from ${payrollBatch} b left join ${payrollRunOutstanding} o on o.batch_id=b.id
+      where b.id in (select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)::uuid) and b.status='processed'),
+     mark_ids as (
+      select r.id as batch_id,elem #>> '{}' as eid from runs r
+      cross join lateral jsonb_array_elements(case when r.needs_recalc_at is not null and jsonb_typeof(r.recalc_employment_ids)='array'
+       then r.recalc_employment_ids else '[]'::jsonb end) elem
+      where jsonb_typeof(elem)='string' and length(elem #>> '{}')>0),
+     stored_ids as (
+      select r.id as batch_id,elem #>> '{}' as eid from runs r
+      cross join lateral jsonb_array_elements(case when jsonb_typeof(r.stored)='array' then r.stored else '[]'::jsonb end) elem
+      where jsonb_typeof(elem)='string'),
+     -- 27 Nov 2026: probing payslip once per mark element and again per stored element, with the id parsed inside the
+     -- join, let the stored-id anti-join read every payslip of the run per element (on a large-group fixture, 938 rows
+     -- x 400 loops, each under payslip row security). Each distinct (run, employee) is now probed once, by the run and
+     -- employment index, with the id parsed beforehand. owed is unchanged: marked employees who have a payslip on the
+     -- run, together with stored employees who have none.
+     candidates as materialized (
+      select c.batch_id,c.eid,
+       case when c.eid ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then c.eid::uuid end as emp,
+       bool_or(c.marked) as marked,bool_or(not c.marked) as stored
+      from (select m.batch_id,m.eid,true as marked from mark_ids m union all select s.batch_id,s.eid,false from stored_ids s) c
+      group by c.batch_id,c.eid),
+     probed as materialized (
+      select c.batch_id,c.eid,c.marked,c.stored,
+       exists (select 1 from ${payslip} p where p.batch_id=c.batch_id and p.employment_id=c.emp) as paid
+      from candidates c),
+     owed as (
+      select p.batch_id,p.eid from probed p where (p.marked and p.paid) or (p.stored and not p.paid)),
+     taxed as materialized (select t.batch_id,t.eid from ${runTaxSkippedSql(sql`select id from runs`)} t),
+     -- a1a80747 r3 — what the run owes, as the list counts it: the owed set once known, the mark's own set before.
+     base as (
+      select w.batch_id,w.eid from owed w join runs r on r.id=w.batch_id where r.stored is not null
+      union
+      select m.batch_id,m.eid from mark_ids m join runs r on r.id=m.batch_id where r.stored is null),
+     split as (select b.batch_id,b.eid,exists (select 1 from taxed t where t.batch_id=b.batch_id and t.eid=b.eid) as held from base b)
+     select r.id::text as id,
+      (r.stored is not null) as known,
+      (r.needs_recalc_at is not null) as marked,
+      (select count(*) from split x where x.batch_id=r.id and not x.held)::int as count,
+      (select count(*) from split x where x.batch_id=r.id and x.held)::int as held,
+      ((r.refreshed_at is null or r.refreshed_at < now() - ${fresh}::int * interval '1 millisecond')
+       and (r.requested_at is null or r.requested_at < now() - ${fresh}::int * interval '1 millisecond')) as due
+     from runs r`);
+    return new Map(rows.map((r) => [r.id, { count: Number(r.count), held: Number(r.held), marked: r.marked, known: r.known, due: r.due }]));
   });
 }
 
@@ -3323,6 +3502,8 @@ const RECOGNISED_SKIP_REASONS: ReadonlySet<PayrollSkipReason> = new Set([
   // and the same with a deduction waiting (which is skipped too, and says so).
   'NOTHING_PAYABLE_THIS_PERIOD',
   'DEDUCTION_ONLY_THIS_PERIOD',
+  // 2c3ed4c6 — an import already finalised the employee for this month and cycle ("By Import – skipped").
+  'IMPORTED_HISTORY',
 ]);
 
 /** One employee a run did not process, resolved for a screen. */
@@ -3603,4 +3784,177 @@ export async function payrollComparisonSourcesTx(tx: Tx, ctx: SessionContext, p:
       proratedCoverage: recordedPayrollProrationCoverage(slip.statutory,batch.companyId,period,allItems?'BASIC':p.payItemCode) };
   });
   return { runs, sources };
+}
+
+// ─────────────── 2c3ed4c6 — the payroll month view ───────────────
+
+/**
+ * 2c3ed4c6 — THE PAYROLL MONTH VIEW: every employee of one company, payroll month and payroll cycle ONCE, whatever the
+ * source, with where their month came from (System Processed by the AIHR run, or By Import), their state, and the run
+ * or import file it came from. The Payroll Process row's View (app/payroll/month/[batchId]).
+ *
+ * Which runs make the month is lib/payroll-month.ts (the AIHR run and the imports it treats as already paid; an import
+ * with no such run combines with the other imports of its company, period, cycle and imported cycle name), the same
+ * rule the list groups by, so the view and the row it was opened from always show the same employees.
+ *
+ * Reads, all in one read-only transaction (ADR 0181: bounded, set-based, no per-employee or per-run query):
+ *  1. the month's runs: the company and period of the run it was opened from, every AIHR and imported run of that
+ *     company and month, with their effective counts and whether each import is reverted (one bounded statement);
+ *  2. ONE keyset page of employees, filtered and searched in SQL: the effective imported results, the AIHR run's
+ *     payslips and, while that run is not closed, the employees its population still has with no result
+ *     ("Not yet processed", the run's own payrollEmploymentPredicate, which leaves imported employees out), each
+ *     employee once (an imported result wins), with the per-source counts and a capped total in the same statement;
+ *  3. who imported each file (resolveImportActors) and whether this user may revert history for the company.
+ * Company scope: the Payroll Process list's (scopedAdmin's company scope) plus row security underneath. Money is the
+ * stored decimal text of each payslip; nothing is added up here.
+ */
+const MONTH_VIEW_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The most runs one company month is read with (AIHR runs and imports together). */
+export const PAYROLL_MONTH_RUN_LIMIT=200;
+/** The longest search text the view accepts. */
+export const PAYROLL_MONTH_SEARCH_MAX=100;
+
+export type PayrollMonthRun={batchId:string;runSeq:number;status:string;runType:string;payrollCycleId:string|null};
+export type PayrollMonthImport={batchId:string;attemptId:string;sourceName:string;importedAt:Date;importer:ImportActor;employeeCount:number;
+ cycleId:string|null;reverted:boolean;revertedHere:boolean};
+export type PayrollMonthEmployee={employmentId:string;employeeCode:string|null;fullName:string;source:PayrollMonthSource;status:PayrollMonthStatus;
+ netPay:string|null;batchId:string|null;attemptId:string|null;cycleId:string|null};
+export type PayrollMonthView={companyId:string;companyName:string;currency:string|null;payPeriod:string;cycleName:string|null;
+ /** The month's AIHR run, if it has one. */
+ run:PayrollMonthRun|null;
+ /** The imports of the month (a reviewed removal's own run is not an import and is not listed). */
+ imports:PayrollMonthImport[];importsCapped:boolean;
+ /** The file and time of every imported run of the month (a reviewed removal's run included), by run id, for the
+  * employees' "From" column. */
+ files:Record<string,{sourceName:string;importedAt:Date}>;
+ employees:PayrollMonthEmployee[];read:KeysetRead;
+ /** Employees of the whole month (not only this page or filter), each once. */
+ counts:{system:number;imported:number;pending:number};
+ /** Whether this user may revert Payroll History for the company (payroll.history.revert). A Revert is scoped to one
+  * pay cycle: each import's own (`cycleId`); an import with no configured cycle cannot be reverted here. */
+ canRevert:boolean};
+export type PayrollMonthQuery={source?:string;status?:string;search?:string;page:KeysetPageQuery};
+
+type MonthRunRow={batchId:string;companyId:string;companyName:string;currency:string|null;payPeriod:string;runType:string;runSeq:number;status:string;
+ payrollCycleId:string|null;cycleName:string|null;cycleRunType:string|null;attemptId:string|null;importCycleName:string|null;employeeCount:number|null;
+ sourceName:string|null;importedAt:Date|string|null;removal:boolean;reverted:boolean;revertedHere:boolean};
+type MonthEmployeeRow={employmentId:string|null;employeeCode:string|null;fullName:string|null;source:string|null;status:string|null;netPay:string|null;
+ batchId:string|null;attemptId:string|null;cycleId:string|null;total:number;imported:number;systemCount:number;pending:number;anchorFound:boolean};
+
+const monthUuidArray=(ids:readonly string[])=>ids.length?sql`ARRAY[${sql.join(ids.map(id=>sql`${id}::uuid`),sql`, `)}]::uuid[]`:sql`ARRAY[]::uuid[]`;
+
+/** The runs that make the month the view was opened from: the AIHR run and the imports it covers, or (with no such run)
+ * the imports of the same company, period, cycle and imported cycle name. Exported for the unit test. */
+export function payrollMonthRuns<R extends {batchId:string;companyId:string;payPeriod:string;runType:string;cycleRunType:string|null;payrollCycleId:string|null;attemptId:string|null;importCycleName:string|null}>(runs:readonly R[],anchorId:string):{run:R|null;imports:R[]}|null{
+ const anchor=runs.find(r=>r.batchId===anchorId);if(!anchor)return null;
+ const keyOf=(r:R)=>payrollMonthKey({companyId:r.companyId,payPeriod:r.payPeriod,runType:r.attemptId?(r.cycleRunType??r.runType):r.runType,payrollCycleId:r.payrollCycleId});
+ const natives=runs.filter(r=>!r.attemptId),imported=runs.filter(r=>r.attemptId);
+ const key=keyOf(anchor),owner=key?natives.find(r=>keyOf(r)===key)??null:null;
+ if(!anchor.attemptId){
+  // An AIHR run takes the imports of its key only when it is the run the list merges them into (the first of its key).
+  return{run:anchor,imports:owner?.batchId===anchor.batchId?imported.filter(r=>keyOf(r)===key):[]};
+ }
+ if(owner)return{run:owner,imports:imported.filter(r=>keyOf(r)===key)};
+ const group=payrollImportGroupKey({...anchor,historyImportCycleName:anchor.importCycleName});
+ return{run:null,imports:imported.filter(r=>payrollImportGroupKey({...r,historyImportCycleName:r.importCycleName})===group)};
+}
+
+export async function payrollMonthView(ctx:SessionContext,scopeIds:readonly string[],batchId:string,query:PayrollMonthQuery):Promise<PayrollMonthView|null>{
+ if(!MONTH_VIEW_UUID.test(batchId))return null;
+ const source=(PAYROLL_MONTH_SOURCES as readonly string[]).includes(query.source??'')?query.source as PayrollMonthSource:null;
+ const status=(PAYROLL_MONTH_STATUSES as readonly string[]).includes(query.status??'')?query.status as PayrollMonthStatus:null;
+ const search=(query.search??'').trim().slice(0,PAYROLL_MONTH_SEARCH_MAX);
+ const enabled=settingEnabled(ctx,'payroll.individual_txn_pay_enabled');
+ return withTenant(ctx,async tx=>{
+  const rows=[...await tx.execute<MonthRunRow>(sql`
+   with x as(select company_id,pay_period from payroll_batch where id=${batchId}::uuid)
+   select b.id as "batchId",b.company_id as "companyId",c.legal_name as "companyName",c.currency as "currency",b.pay_period as "payPeriod",b.run_type::text as "runType",
+    b.run_seq as "runSeq",b.status::text as "status",b.payroll_cycle_id as "payrollCycleId",pc.name as "cycleName",pc.run_type::text as "cycleRunType",
+    b.history_import_attempt_id as "attemptId",b.history_import_cycle_name as "importCycleName",e.employee_count as "employeeCount",
+    a.source_name as "sourceName",a.created_at as "importedAt",coalesce(a.plan->'maintenance'->>'mode' in ('remove_batch','remove_items'),false) as "removal",
+    (b.history_import_attempt_id is not null and exists(select 1 from ${monthHistoryImportEvent} w where w.attempt_id=b.history_import_attempt_id and w.kind='reverted')) as "reverted",
+    (b.history_import_attempt_id is not null and b.payroll_cycle_id is not null and exists(select 1 from ${domainEvent} d where d.aggregate_type='payroll-history-import'
+      and d.aggregate_id=b.history_import_attempt_id and d.event_type=${PAYROLL_HISTORY_SCOPE_REVERTED}
+      and d.payload->'scope'=jsonb_build_object('companyId',b.company_id::text,'period',b.pay_period,'cycleId',b.payroll_cycle_id::text))) as "revertedHere"
+   from x join payroll_batch b on b.company_id=x.company_id and b.pay_period=x.pay_period
+   join company c on c.id=b.company_id
+   left join payroll_cycle pc on pc.id=b.payroll_cycle_id
+   left join payroll_history_effective_batch e on e.id=b.id
+   left join payroll_history_import_attempt a on a.id=b.history_import_attempt_id
+   order by (b.history_import_attempt_id is not null),b.run_seq,a.created_at desc nulls last,b.id
+   limit ${PAYROLL_MONTH_RUN_LIMIT+1}`)];
+  const listed=rows.slice(0,PAYROLL_MONTH_RUN_LIMIT);
+  const month=payrollMonthRuns(listed,batchId);if(!month)return null;
+  const anchor=listed.find(r=>r.batchId===batchId)!;
+  // The Payroll Process list's company scope, as the list applies it (row security still applies underneath).
+  if(!scopeIds.includes(anchor.companyId))return null;
+  const {run,imports}=month;
+  const importIds=imports.map(r=>r.batchId);
+  // "Not yet processed": the population of the month's regular AIHR run (or of the regular run it would have) that has
+  // no result in the month, while that run is not closed. The run's own predicate, so imported employees are not in it.
+  const regular=run?run.runType==='regular':(anchor.cycleRunType??'regular')==='regular';
+  const population:PayrollEligibilityRun|null=!regular||run?.status==='closed'?null
+   :run?{companyId:run.companyId,payPeriod:run.payPeriod,runType:run.runType,payrollCycleId:run.payrollCycleId,id:run.batchId}
+   :{companyId:anchor.companyId,payPeriod:anchor.payPeriod,runType:'regular',payrollCycleId:null};
+  const page=await monthEmployeesTx(tx,{runId:run?.batchId??null,importIds,population,enabled,source,status,search,page:query.page});
+  const actors=await resolveImportActors(tx,'payroll_history',imports.filter(r=>!r.removal).map(r=>r.attemptId!));
+  const permitted=await personnelFormulaPermissionsTx(tx,ctx,[anchor.companyId],['payroll.history.revert']);
+  const listedImports=imports.filter(r=>!r.removal);
+  const named=(run?run.cycleName:anchor.cycleName)??imports.find(r=>r.cycleName)?.cycleName??(run?null:anchor.importCycleName);
+  return{companyId:anchor.companyId,companyName:anchor.companyName,currency:anchor.currency,payPeriod:anchor.payPeriod,cycleName:named,
+   run:run?{batchId:run.batchId,runSeq:Number(run.runSeq),status:run.status,runType:run.runType,payrollCycleId:run.payrollCycleId}:null,
+   imports:listedImports.map(r=>({batchId:r.batchId,attemptId:r.attemptId!,sourceName:r.sourceName??'',importedAt:new Date(r.importedAt!),importer:creatorOf(actors,r.attemptId!),
+    employeeCount:Number(r.employeeCount??0),cycleId:r.payrollCycleId,reverted:r.reverted,revertedHere:r.revertedHere})),
+   importsCapped:rows.length>PAYROLL_MONTH_RUN_LIMIT,
+   files:Object.fromEntries(imports.map(r=>[r.batchId,{sourceName:r.sourceName??'',importedAt:new Date(r.importedAt!)}])),
+   employees:page.rows,read:page.read,counts:page.counts,
+   canRevert:permitted.get('payroll.history.revert')?.has(anchor.companyId)===true};
+ },{readOnlySnapshot:true});
+}
+
+/** The one keyset page of employees (see the module comment). Ordered by employee ID, then name, then the employment's
+ * id (the cursor). A cursor that is no longer in the filtered list serves the first page (anchorFound false). */
+async function monthEmployeesTx(tx:Tx,p:{runId:string|null;importIds:string[];population:PayrollEligibilityRun|null;enabled:boolean;source:PayrollMonthSource|null;
+ status:PayrollMonthStatus|null;search:string;page:KeysetPageQuery}){
+ const cursor=p.page.after??p.page.before??null,backwards=!!p.page.before||p.page.last;
+ const read=async(cursorId:string|null,desc:boolean)=>{
+  const allIds=[...p.importIds,...(p.runId?[p.runId]:[])];
+  const parts:SQL[]=[sql`select s.employment_id,'import'::text as source,'imported'::text as status,s.net_pay::text as net,s.batch_id,hb.history_import_attempt_id as attempt_id,
+    hb.payroll_cycle_id as cycle_id,0 as priority from payslip s join payroll_batch hb on hb.id=s.batch_id where s.batch_id=any(${monthUuidArray(p.importIds)})`];
+  if(p.runId)parts.push(sql`select s.employment_id,'system'::text,case when nb.status='closed' then 'closed'
+     when nb.status='processed' and nb.needs_recalc_at is not null and coalesce(nb.recalc_employment_ids,'[]'::jsonb) @> jsonb_build_array(s.employment_id::text) then 'reprocess_required'
+     else 'processed' end,s.net_pay::text,s.batch_id,null::uuid,nb.payroll_cycle_id,1 from payslip s join payroll_batch nb on nb.id=s.batch_id where s.batch_id=${p.runId}::uuid`);
+  if(p.population)parts.push(sql`select ${employment.id},'system'::text,'not_processed'::text,null::text,null::uuid,null::uuid,null::uuid,2 from ${employment}
+    where ${payrollEmploymentPredicate(p.population,p.enabled)} and not exists(select 1 from payslip s2 where s2.employment_id=${employment.id} and s2.batch_id=any(${monthUuidArray(allIds)}))`);
+  const filters:SQL[]=[sql`true`];
+  if(p.source)filters.push(sql`r.source=${p.source}`);
+  if(p.status)filters.push(sql`r.status=${p.status}`);
+  if(p.search){const like='%'+p.search.replace(/[\\%_]/g,'\\$&')+'%';filters.push(sql`(em.employee_code ilike ${like} escape ${'\\'} or pp.full_name ilike ${like} escape ${'\\'})`);}
+  const dir=desc?sql`desc`:sql`asc`,cmp=desc?sql`<`:sql`>`;
+  const cap=listCountCap(p.page.size),total=p.page.exactCount?sql`(select count(*)::int from f)`:sql`(select count(*)::int from (select 1 from f limit ${cap+1}) capped)`;
+  return [...await tx.execute<MonthEmployeeRow>(sql`
+   with r as(select distinct on (u.employment_id) u.* from (${sql.join(parts,sql` union all `)}) u order by u.employment_id,u.priority),
+   f as(select r.*,coalesce(em.employee_code,'') as k1,pp.full_name as k2,em.employee_code,pp.full_name from r join employment em on em.id=r.employment_id join person pp on pp.id=em.person_id
+    where ${sql.join(filters,sql` and `)}),
+   a as(select k1,k2,employment_id from f where employment_id=${cursorId}::uuid)
+   select pg.employment_id as "employmentId",pg.employee_code as "employeeCode",pg.full_name as "fullName",pg.source,pg.status,pg.net as "netPay",pg.batch_id as "batchId",
+    pg.attempt_id as "attemptId",pg.cycle_id as "cycleId",t.total,t.imported,t.system_count as "systemCount",t.pending,t.anchor_found as "anchorFound"
+   from (select ${total} as total,(select count(*)::int from r where r.source='import') as imported,
+     (select count(*)::int from r where r.source='system' and r.status<>'not_processed') as system_count,(select count(*)::int from r where r.status='not_processed') as pending,
+     exists(select 1 from a) as anchor_found) t
+   left join lateral (select * from f where not exists(select 1 from a) or (f.k1,f.k2,f.employment_id) ${cmp} (select a.k1,a.k2,a.employment_id from a)
+    order by f.k1 ${dir},f.k2 ${dir},f.employment_id ${dir} limit ${p.page.limit+1}) pg on true
+   order by pg.k1 ${dir},pg.k2 ${dir},pg.employment_id ${dir}`)];
+ };
+ let found=await read(cursor,backwards);
+ const anchorFound=cursor?found[0]?.anchorFound===true:true;
+ // Stepping back from a row that is no longer listed opens the first page, read forwards.
+ if(cursor&&!anchorFound&&backwards)found=await read(null,false);
+ const head=found[0];
+ const rows=found.filter(row=>row.employmentId!==null).map(row=>({employmentId:row.employmentId!,employeeCode:row.employeeCode,fullName:row.fullName??'',
+  source:row.source as PayrollMonthSource,status:row.status as PayrollMonthStatus,netPay:row.netPay,batchId:row.batchId,attemptId:row.attemptId,cycleId:row.cycleId}));
+ const slice=keysetSlice(rows,{limit:p.page.limit,after:anchorFound?p.page.after:undefined,before:anchorFound?p.page.before:undefined,last:p.page.last},anchorFound);
+ return{rows:slice.rows,
+  read:{total:cappedTotal(Number(head?.total??0),listCountCap(p.page.size),p.page.exactCount),hasPrev:slice.hasPrev,hasNext:slice.hasNext,anchorFound} satisfies KeysetRead,
+  counts:{system:Number(head?.systemCount??0),imported:Number(head?.imported??0),pending:Number(head?.pending??0)}};
 }

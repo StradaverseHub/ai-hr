@@ -370,7 +370,12 @@ describe('D3 · the Adjustments screen, rendered: the picker and the pointer fol
 describe('D4 · editLeaveRequest refuses Emergency only where requestLeave decomposes it', () => {
   let subjectCtx: SessionContext;
   let subject: { personId: string; employmentId: string };
-  const start = () => nextMonday(addDays(TODAY, 21));
+  // Every request and edit in D4 is made on a fixed in-year "today" (the services' own `today` input, which the action
+  // layer supplies): the first day of the current HR year. Bookings then sit three to four weeks into the same leave
+  // year whatever the real date, so the next-year refusal (core/leave.ts, future leave year) never applies to them.
+  // With the real date they crossed into the next year from 1 December.
+  const D4_TODAY = `${TODAY.slice(0, 4)}-01-01`;
+  const start = () => nextMonday(addDays(D4_TODAY, 21));
 
   async function emergencyType(balanceSourceTypeId: string | null) {
     const [row] = await owner.db
@@ -391,7 +396,7 @@ describe('D4 · editLeaveRequest refuses Emergency only where requestLeave decom
     return row.id;
   }
   async function pendingAnnual() {
-    const res = await requestLeave(subjectCtx, {
+    const res = await requestLeave(subjectCtx, { today: D4_TODAY,
       employmentId: subject.employmentId,
       leaveTypeId: b.annualLeaveTypeId,
       startDate: start(),
@@ -430,7 +435,7 @@ describe('D4 · editLeaveRequest refuses Emergency only where requestLeave decom
     const el = await emergencyType(null);
     const id = await pendingAnnual();
     await expect(
-      editLeaveRequest(subjectCtx, { leaveRequestId: id, leaveTypeId: el, startDate: start(), endDate: addDays(start(), 1) }),
+      editLeaveRequest(subjectCtx, { today: D4_TODAY, leaveRequestId: id, leaveTypeId: el, startDate: start(), endDate: addDays(start(), 1) }),
     ).rejects.toBeInstanceOf(LeaveEditNotAllowedError);
     const [row] = await owner.db.select({ leaveTypeId: schema.leaveRequest.leaveTypeId }).from(schema.leaveRequest).where(eq(schema.leaveRequest.id, id));
     expect(row.leaveTypeId).toBe(b.annualLeaveTypeId);
@@ -439,7 +444,7 @@ describe('D4 · editLeaveRequest refuses Emergency only where requestLeave decom
   it('WITH a balance source (one ordinary request, production’s EL): submitted as one row and editable like any type', async () => {
     const el = await emergencyType(b.annualLeaveTypeId);
     // requestLeave's own verdict first: with a source, EL is saved as ONE request, not decomposed.
-    const res = await requestLeave(subjectCtx, {
+    const res = await requestLeave(subjectCtx, { today: D4_TODAY,
       employmentId: subject.employmentId,
       leaveTypeId: el,
       startDate: start(),
@@ -451,7 +456,7 @@ describe('D4 · editLeaveRequest refuses Emergency only where requestLeave decom
       .where(eq(schema.leaveRequest.id, res.leaveRequestId));
     expect(saved).toEqual({ leaveTypeId: el, parentGroupId: null });
     // …and the edit re-validates it in place.
-    const out = await editLeaveRequest(subjectCtx, {
+    const out = await editLeaveRequest(subjectCtx, { today: D4_TODAY,
       leaveRequestId: res.leaveRequestId,
       leaveTypeId: el,
       startDate: start(),
@@ -460,7 +465,7 @@ describe('D4 · editLeaveRequest refuses Emergency only where requestLeave decom
     expect(out.days).toBe(2);
     // An ordinary Annual request may also be edited INTO it.
     const annualId = await (async () => {
-      const r = await requestLeave(subjectCtx, {
+      const r = await requestLeave(subjectCtx, { today: D4_TODAY,
         employmentId: subject.employmentId,
         leaveTypeId: b.annualLeaveTypeId,
         startDate: addDays(start(), 7),
@@ -469,7 +474,7 @@ describe('D4 · editLeaveRequest refuses Emergency only where requestLeave decom
       return r.leaveRequestId;
     })();
     await expect(
-      editLeaveRequest(subjectCtx, { leaveRequestId: annualId, leaveTypeId: el, startDate: addDays(start(), 7), endDate: addDays(start(), 7) }),
+      editLeaveRequest(subjectCtx, { today: D4_TODAY, leaveRequestId: annualId, leaveTypeId: el, startDate: addDays(start(), 7), endDate: addDays(start(), 7) }),
     ).resolves.toMatchObject({ days: 1 });
   });
 });

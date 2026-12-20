@@ -17,7 +17,7 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { companyPayrollConfig, employment, payComponent, payrollPolicy, type PayRule, type PayrollPolicyConfig } from '../db/schema';
 import { assertPayComponentReady } from '../lib/pay-component-contract';
-import { validatePayRule, type PayRuleKind } from './pay-rule';
+import { assertNotEmployeeDailyRateAssignment, isEmployeeDailyRateRule, validatePayRule, type PayRuleKind } from './pay-rule';
 import { cleanPayrollPolicyConfig } from './payroll-policy-config';
 import {lockAccessConfigurationTx,lockAccessConfigurationWriteTx} from './access-configuration-lock';
 import {lockPayrollInputsTx} from './payroll-inputs-lock';
@@ -35,9 +35,7 @@ async function ownPolicyWriteTx(tx:Tx,ctx:SessionContext,target:{companyId:strin
   if('employmentId' in target){
     await lockAccessConfigurationTx(tx,ctx.tenantId);
     await lockPayrollInputsTx(tx,{employmentIds:[target.employmentId]});
-    // A run a background processing job has already paid this employee on reads the old assignment: mark it.
-    const {markProcessingRunsForEmploymentsTx}=await import('./payroll');
-    await markProcessingRunsForEmploymentsTx(tx,ctx,{employmentIds:[target.employmentId]});
+    // 124a979e — the assignment writer marks the runs it makes stale after its write (assignPolicy), not here.
   }else await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
   const company='companyId' in target?sql`${target.companyId}::uuid`:'policyId' in target?
     sql`(select p.company_id from public.payroll_policy p where p.id=${target.policyId}::uuid and p.tenant_id=${ctx.tenantId}::uuid)`:
@@ -53,8 +51,10 @@ async function ownPolicyWriteTx(tx:Tx,ctx:SessionContext,target:{companyId:strin
 async function assertPolicyPayItemReadyTx(tx: Tx, config: PayrollPolicyConfig | null) {
   const handling = config?.overtime?.exceedHandling;
   if (handling?.action !== 'convert') return;
-  const [component] = await tx.select({ code: payComponent.code, pendingInputKind: payComponent.pendingInputKind }).from(payComponent).where(eq(payComponent.id, handling.componentId)).limit(1);
+  const [component] = await tx.select({ code: payComponent.code, pendingInputKind: payComponent.pendingInputKind, rule: payComponent.rule }).from(payComponent).where(eq(payComponent.id, handling.componentId)).limit(1);
   if (component) assertPayComponentReady(component);
+  // 7fbcc1e0 — the policy's converted-overtime pay item is paid with the run's items; never an employee-daily-rate item.
+  if (component) assertNotEmployeeDailyRateAssignment(component);
 }
 
 /** Clamp a priority to a non-negative integer (the Phase-2 bulk-assign tie-break). Default 0. */
@@ -143,6 +143,11 @@ function resolveRule(policyType: PolicyType, rule: PayRule | null | undefined): 
   // JSONB blob could carry it even though the TS union forbids it at compile time).
   if (rule.kind !== 'per_hour' && 'onlyPullHoursWithinShiftSchedule' in (rule as Record<string, unknown>)) {
     throw new Error('onlyPullHoursWithinShiftSchedule is only valid on an hourly (per_hour) rule');
+  }
+  // 7fbcc1e0 — "the employee's own daily rate" is a one-off Individual Transaction pricing source. A policy rate is a
+  // rate of its own, so a policy rule must carry one (rateSource absent or 'fixed').
+  if (isEmployeeDailyRateRule(rule)) {
+    throw new Error("A daily policy needs its own per-day rate; the employee's own daily rate is for Individual Transactions only");
   }
   // per_day/per_hour rules encode their own period scaling, so the component must NOT also prorate.
   const v = validatePayRule(rule, false);
@@ -384,6 +389,13 @@ export async function assignPolicy(
       .update(employment)
       .set({ payrollPolicyId: p.policyId })
       .where(eq(employment.id, p.employmentId));
+    // 124a979e — a different policy changes how a processed run computed this employee (it used to mark only a run a
+    // background job was still processing). The assignment carries no effective date the calculation reads, so every
+    // processed run of theirs that is not closed is marked; re-saving the same policy marks nothing.
+    if ((emp.before ?? null) !== (p.policyId ?? null)) {
+      const {markRunsAffectedByEmploymentChangeTx}=await import('./payroll');
+      await markRunsAffectedByEmploymentChangeTx(tx,ctx,{employmentIds:[p.employmentId],category:'payroll_policy',from:null});
+    }
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'employment',

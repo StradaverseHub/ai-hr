@@ -20,6 +20,7 @@ import {requestLeave} from '../core/leave';
 import {addEmergencyContact} from '../core/emergency-contacts';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,seedEntitlement,type Base} from './harness';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {addCalendarDays,isoWeekdayOf} from '../lib/hr-date-calendar';
 
 const barrier=()=>{let resolve!:()=>void;const promise=new Promise<void>(done=>{resolve=done;});return {promise,resolve};};
 const pause=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -502,13 +503,15 @@ describe('strict lock mode',()=>{
   await raw.begin(async tx=>{await asTenant(tx,b.tenantId,true);await tx.unsafe(`insert into employment(tenant_id,person_id,company_id,employee_code,hired_on) values('${b.tenantId}','${row.id}','${b.companyId}','STRICT-${randomUUID().slice(0,8)}','${todayInKualaLumpur()}')`);});
  });
  it('passes the converted hot writers: none of them touches an authority row without the exclusive lock',async()=>{
-  const ctx=adminCtx(b),year=todayInKualaLumpur().slice(0,4);
+  const today=todayInKualaLumpur(),ctx=adminCtx(b),year=today.slice(0,4);
+  // The clock-in day: last week's Monday, always a past working day. The hire is on or before it (1 January of this
+  // year, or that Monday in the first days of January), so the day is inside the employment whatever today is.
+  const clockInDay=addCalendarDays(today,-6-isoWeekdayOf(today)),hiredOn=clockInDay<`${year}-01-01`?clockInDay:`${year}-01-01`;
   await seedEntitlement(ctx,{leaveTypeId:b.annualLeaveTypeId,annualDays:12,validFrom:`${year}-01-01`,name:'Fictional strict entitlement'});
   await owner.db.update(leaveType).set({counting:'calendar_days'}).where(eq(leaveType.id,b.annualLeaveTypeId));
-  const hired=await hireEmployee(ctx,{person:{fullName:'Fictional strict worker',primaryEmail:`strict-worker-${randomUUID()}@example.invalid`},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:`${year}-01-01`,grantLeaveTypes:[{id:b.annualLeaveTypeId,code:'ANNUAL'}]});
+  const hired=await hireEmployee(ctx,{person:{fullName:'Fictional strict worker',primaryEmail:`strict-worker-${randomUUID()}@example.invalid`},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn,grantLeaveTypes:[{id:b.annualLeaveTypeId,code:'ANNUAL'}]});
   const strict=<T>(work:(tx:Tx)=>Promise<T>)=>withTenant(ctx,async tx=>{await tx.execute(dsql`select set_config('app.access_lock_strict','on',true)`);return work(tx);});
-  const today=todayInKualaLumpur();
-  await strict(tx=>checkInTx(ctx,{employmentId:hired.employmentId,date:'2026-07-06',time:'08:00:00'},tx));
+  await strict(tx=>checkInTx(ctx,{employmentId:hired.employmentId,date:clockInDay,time:'08:00:00'},tx));
   await strict(tx=>requestLeave(ctx,{employmentId:hired.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:today,endDate:today,durationType:'full_day',reason:'Fictional strict request',today},tx));
   await strict(tx=>addEmergencyContact(ctx,{personId:hired.personId,fullName:'Fictional strict contact',relationship:'Mother',mobilePhone:'019-9876543',priority:'primary'},tx));
  },90000);

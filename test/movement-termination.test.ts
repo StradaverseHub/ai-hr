@@ -47,6 +47,7 @@ import {
 } from '../core/termination-reason';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import * as schema from '../db/schema';
+import { eventHrDay } from './helpers/database-hr-day';
 
 let b: Base;
 beforeAll(async () => {
@@ -186,6 +187,10 @@ describe('recording a termination dated today or in the past', () => {
     const row = await employmentRow(employmentId);
     expect(row.terminatedOn).toBe(TODAY);
     expect(row.lastWorkingDate).toBe(plusDays(TODAY, -2));
+    // 7da649d3 rev 2 — every termination makes its effective date the Resignation Date (payroll's last day), and a
+    // dismissal records no tender date.
+    expect(row.resignationDate).toBe(TODAY);
+    expect(row.tenderResignationDate).toBeNull();
     expect(row.terminationReasonCode).toBe('misconduct');
     // DERIVED from the reason, never submitted alongside it.
     expect(row.terminationType).toBe('involuntary');
@@ -224,6 +229,7 @@ describe('recording a termination dated today or in the past', () => {
     );
     const row = await employmentRow(employmentId);
     expect(row.tenderResignationDate).toBe(plusDays(TODAY, -30));
+    expect(row.resignationDate).toBe(TODAY);
     expect(row.terminationType).toBe('voluntary');
   });
 
@@ -296,7 +302,9 @@ describe('a FUTURE-dated termination', () => {
     expect(mv.status).toBe('pending');
     expect(mv.effectiveDate).toBe(FUTURE);
     expect(mv.endDate).toBe(FUTURE);
-    expect(mv.entryDate).toBe(TODAY); // captured, never chosen (941c9dac / r85's KL-date fix)
+    // Captured, never chosen (941c9dac / r85's KL-date fix): the Kuala Lumpur day of the scheduled event's
+    // occurred_at (PostgreSQL's now()), converted by PostgreSQL — not the module's TODAY, a day behind past midnight.
+    expect(mv.entryDate).toBe(await eventHrDay(employmentId, 'employment.movement.scheduled'));
   });
 
   it('is applied by the sweep on its effective date, keeping ONE history row whose status moves to Applied', async () => {
@@ -493,6 +501,13 @@ describe('the downstream effects that were already wired', () => {
   it('login blocking still reads the lifecycle end dates the termination writes', () => {
     const src = readFileSync(`${process.cwd()}/core/employment-status.ts`, 'utf8');
     expect(src).toContain('earliest(emp.resignationDate, emp.lastWorkingDate, emp.terminatedOn)');
+  });
+
+  /** 7da649d3 rev 2 (owner decision 2026-11-25) — payroll's last day is the employment end date; the last working
+   *  day only when it is the only date recorded. Status and login (above) keep the last working day. */
+  it("payroll's last day is the employment end date, not the last working day", () => {
+    const src = readFileSync(`${process.cwd()}/core/payroll-employment-eligibility.ts`, 'utf8');
+    expect(src).toContain('coalesce(least(${employment.terminatedOn},${employment.resignationDate}),${employment.lastWorkingDate})');
   });
 
   /**

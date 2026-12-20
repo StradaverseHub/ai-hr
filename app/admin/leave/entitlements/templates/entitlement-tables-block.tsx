@@ -1,4 +1,3 @@
-import { ActionButton } from '@/components/ui/action-button';
 import { organisationChoiceLabels } from '@/lib/organisation-choice-label';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
@@ -6,6 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import { listLeaveTypes, listCompanies, listDepartments, listJobGrades } from '@/core/read';
 import { listBusinessUnits, listCostCenters, listPositions } from '@/core/admin';
 import { listAllProfileOptions } from '@/core/profile-options';
+import { listLocationChoices } from '@/core/location';
 import { buildOrgCriteriaSections } from '@/core/org-criteria-form';
 import type { CriteriaSection } from '@/core/org-criteria-form';
 import type { SessionContext } from '@/db/client';
@@ -15,6 +15,7 @@ import type { SessionContext } from '@/db/client';
 import { isModuleEnabledOrFalse } from '@/core/entitlements';
 import { healthLeaveType } from '@/core/leave-config-health-input';
 import {
+  checkEntitlementTableOverlap,
   eligibilityRuleCountsByTemplate,
   entitlementDeleteBlocks,
   isDeletableLineage,
@@ -25,6 +26,9 @@ import {
   type EligibilityRuleRow,
   type EntitlementTemplateRow,
   type EntitlementUsageBlock,
+  type OverlapConflict,
+  type TableOverlapReport,
+  type TableSelectionSummary,
 } from '@/packs/leave/service';
 // The grade-group ⇄ job-grade arithmetic, shared with the client rule form so "whole group" cannot come to
 // mean two different things on the two halves of this screen.
@@ -74,6 +78,10 @@ import { inheritedConditions, type LeaveTypeEligibility } from './leave-type-con
 // r212 — the one-click "everyone" rule. A CLIENT island because it must show the reach count before it
 // lets anybody save; see its header for why a bare form was the wrong shape for this one write.
 import { EveryoneRuleForm } from './everyone-rule-form';
+import { TabCardForm } from '@/app/admin/leave-config/types/tab-save';
+import { EntitlementTableCards } from './entitlement-table-cards';
+// a4c7243d stage 1 — the tier wording, warnings and "not used yet" notice, shared with the cards and the editor.
+import { leaveTypeOwnTierRules, serviceDurationMessage, type LeaveTypeOwnTierRules } from './entitlement-tier-display';
 // 4a1abc4a — the Entitlement Table is where day figures are TYPED, so it is the one screen where the
 // summary line and the editor cell beside it must agree digit for digit.
 import { DAY_DASH, formatDayInput, formatDays } from '@/lib/day-format';
@@ -140,6 +148,9 @@ export type EntitlementTablesData = {
     /** `leave_type.probation_eligibility` is its OWN column, not part of the JSONB — merged into the
      *  object above exactly the way both enforcement chokepoints merge it (core/leave.ts 2568 / 5522). */
     probationEligibility: 'confirmed_only' | 'probation_only' | null;
+    /** a4c7243d stage 1 — the type's own carry forward / maximum balance when it has rules of its own (the tier
+     *  values are then not read), else null. Derived from the rule columns `listLeaveTypes` already projects. */
+    ownTierRules: LeaveTypeOwnTierRules | null;
   })[];
   /** EVERY version, not just the running ones — a superseded table is the record a closed year was
    *  reported against, and the three past-date readers still resolve it. The list marks which is running. */
@@ -178,7 +189,42 @@ export type EntitlementTablesData = {
    *  table" is measured against. Read here rather than in the health module because the module is pure. */
   activeGrades: { id: string; name: string }[];
   today: string;
+  /**
+   * 16282297 — EVERY TABLE'S SELECTION AS AT TODAY, from `checkEntitlementTableOverlap` (one configuration read and
+   * one set-based statement for every listed leave type). Plain records so the cards and the client islands can read
+   * them. Keyed by table lineage, except `conflictCountByType` / `uncoveredByType` (by leave type).
+   */
+  selection: EntitlementSelectionData;
 };
+
+export type EntitlementSelectionData = {
+  conflicts: OverlapConflict[];
+  conflictCount: number;
+  conflictCountByType: Record<string, number>;
+  conflictTables: string[];
+  membersByTable: Record<string, number>;
+  uncoveredByType: Record<string, number>;
+  selectionByTable: Record<string, TableSelectionSummary>;
+  /** a4c7243d stage 1 — the two populations above by completed service years, for the per-tier counts. */
+  membersByTableYears: Record<string, Record<string, number>>;
+  uncoveredYearsByType: Record<string, Record<string, number>>;
+};
+
+/** The overlap report as the plain records the cards read. ONE conversion for both mounts (this block and the new
+ *  leave type's set-up), so a field added to the report cannot reach one screen and not the other. */
+export function selectionDataFrom(overlap: TableOverlapReport): EntitlementSelectionData {
+  return {
+    conflicts: overlap.conflicts,
+    conflictCount: overlap.conflictCount,
+    conflictCountByType: Object.fromEntries(overlap.conflictCountByType),
+    conflictTables: [...overlap.conflictTables],
+    membersByTable: Object.fromEntries(overlap.membersByTable),
+    uncoveredByType: Object.fromEntries(overlap.uncoveredByType),
+    selectionByTable: Object.fromEntries(overlap.selectionByTable),
+    membersByTableYears: Object.fromEntries(overlap.membersByTableYears),
+    uncoveredYearsByType: Object.fromEntries(overlap.uncoveredYearsByType),
+  };
+}
 
 /**
  * The twelve reads behind both mounts, plus the criteria vocabulary the rule form renders.
@@ -236,11 +282,18 @@ export async function loadEntitlementTablesData(s: SessionContext): Promise<Enti
     entitlementDeleteBlocks(s),
   ]);
 
+  // 16282297 — read APART from the destructure above (see its warning): the work locations for the Location axis, and
+  // every table's selection as at today (the cards, the conflict list and the health finding all read this one report).
+  const [locations, overlap] = await Promise.all([
+    listLocationChoices(s),
+    checkEntitlementTableOverlap(s, { leaveTypeIds: leaveTypes.filter((x) => !x.archivedAt).map((x) => x.id), asOf: today }),
+  ]);
+
   // The OFFER is unchanged: the Job Grade criteria field lists the ACTIVE catalogue and nothing else, so
   // no archived grade becomes newly pickable anywhere the shared builder renders.
   const activeGrades = grades.filter((g) => g.archivedAt == null);
   const criteriaSections = buildOrgCriteriaSections(
-    { companies, departments, grades: activeGrades, positions, costCenters, businessUnits, profileOptions },
+    { companies, departments, grades: activeGrades, positions, costCenters, businessUnits, locations, profileOptions },
     { crit: tCrit, org: tOrg, employmentType: tEmploymentType },
   );
 
@@ -259,8 +312,11 @@ export async function loadEntitlementTablesData(s: SessionContext): Promise<Enti
     // (core/leave-config-health-input.ts, which carries the 76ffdcf2 / r299 notes on why each is required).
     leaveTypes: leaveTypes.map((x) => ({
       ...healthLeaveType(x, leaveCreditLive),
+      // 16282297 — measured for the listed (not archived) types only; an archived type is not measured.
+      employeesInSeveralTables: x.archivedAt ? undefined : (overlap.conflictCountByType.get(x.id) ?? 0),
       eligibility: (x.eligibility ?? null) as LeaveTypeEligibility | null,
       probationEligibility: (x.probationEligibility ?? null) as 'confirmed_only' | 'probation_only' | null,
+      ownTierRules: leaveTypeOwnTierRules(x),
     })),
     templates,
     rules,
@@ -272,7 +328,34 @@ export async function loadEntitlementTablesData(s: SessionContext): Promise<Enti
     archivedMemberGrades,
     activeGrades: activeGrades.map((g) => ({ id: g.id, name: g.name })),
     today,
+    selection: selectionDataFrom(overlap),
   };
+}
+
+/**
+ * 16282297 phase B — THE CRITERIA VOCABULARY ALONE, for the new leave type's set-up, whose Entitlement Tables step needs
+ * the selection panel's filters but none of the rest of `loadEntitlementTablesData` (every type, rule, grade group and
+ * delete blocker of the tenant). The same readers and the same `buildOrgCriteriaSections` call as above, so the two
+ * mounts offer the same filters; the active job-grade catalogue only, as above.
+ */
+export async function loadSelectionCriteriaSections(s: SessionContext): Promise<CriteriaSection[]> {
+  const tOrg = await getTranslations('admin.profileOptions.category');
+  const tEmploymentType = await getTranslations('people.wizard.employmentType');
+  const tCrit = await getTranslations('admin.leave.adjustmentsCriteria');
+  const [companies, departments, grades, positions, costCenters, businessUnits, profileOptions, locations] = await Promise.all([
+    listCompanies(s),
+    listDepartments(s),
+    listJobGrades(s),
+    listPositions(s),
+    listCostCenters(s),
+    listBusinessUnits(s),
+    listAllProfileOptions(s),
+    listLocationChoices(s),
+  ]);
+  return buildOrgCriteriaSections(
+    { companies, departments, grades: grades.filter((g) => g.archivedAt == null), positions, costCenters, businessUnits, locations, profileOptions },
+    { crit: tCrit, org: tOrg, employmentType: tEmploymentType },
+  );
 }
 
 /** The stored JSONB back into the editor's string cells. An absent optional column stays BLANK, never 0
@@ -280,7 +363,7 @@ export async function loadEntitlementTablesData(s: SessionContext): Promise<Enti
  *  is built around exactly that distinction (4a1abc4a). The three DAY columns open at 2dp so the box
  *  already shows what the on-blur tidier would produce; the YEAR columns are untouched — they count
  *  years of service, and "0.00 years" would say something about that column that is not true. */
-const toEditable = (
+export const toEditable = (
   bands: { fromYears: number; toYears: number | null; days: number; carryForwardDays?: number | null; maxBalanceDays?: number | null }[],
 ): EditableBand[] =>
   bands.map((b) => ({
@@ -308,7 +391,13 @@ const toEditable = (
  *               column on the row would then read as days somebody gets.
  */
 export type EntitlementGridReach =
-  | { kind: 'scheme'; ruleId: string; criteria: Record<string, unknown> | null }
+  | {
+      kind: 'scheme';
+      ruleId: string;
+      criteria: Record<string, unknown> | null;
+      /** 16282297 — the table's selection lists employees by name; its criteria carry only their companies. */
+      named?: boolean;
+    }
   | { kind: 'default' }
   | { kind: 'everyone' }
   | { kind: 'unreached' }
@@ -386,7 +475,7 @@ export function entitlementGridRows(input: {
   /** Version ids in force on the page's own `today`. NOT `validTo == null`: a future-dated supersede
    *  leaves the FUTURE version open while the one deciding pay today is already closed (r270 D2). */
   inForceIds: ReadonlySet<string>;
-  rulesByTemplateLineage: ReadonlyMap<string, readonly { id: string; criteria: unknown }[]>;
+  rulesByTemplateLineage: ReadonlyMap<string, readonly { id: string; criteria: unknown; selectionMode?: 'criteria' | 'named' }[]>;
   defaultLineageByType: ReadonlyMap<string, string>;
   soleTableTypeIds: ReadonlySet<string>;
 }): EntitlementGridRow[] {
@@ -406,6 +495,8 @@ export function entitlementGridRows(input: {
         kind: 'scheme',
         ruleId: r.id,
         criteria: (r.criteria ?? null) as Record<string, unknown> | null,
+        // Present only when named, so every criteria scheme's reach reads exactly as before.
+        ...(r.selectionMode === 'named' ? { named: true } : {}),
       }));
       if (isDefaultTable) reaches.push({ kind: 'default' });
       // Only where nothing else reaches it: "everyone, because it is the only table" and "everyone the
@@ -459,8 +550,12 @@ export async function EntitlementTablesBlock({
   editTemplate,
   editRule,
   showConfigHealth = true,
-  showBenefitSchemes = true,
+  // 16282297 — DEFAULT NOW OFF: the leave type's Entitlement tab shows the table cards (each table carries its own
+  // employees) instead of the separate Benefit schemes list and the default-table select. Both stay in source, GATED
+  // by this flag rather than deleted, until the set-up flow (phase B) lands; a mount that passes `true` gets them back.
+  showBenefitSchemes = false,
   tablesReadOnly = false,
+  embeddedReturnView,
 }: {
   data: EntitlementTablesData;
   /** Absent ⇒ the standalone screen: every leave type, with the Leave type column and the type picker.
@@ -589,6 +684,8 @@ export async function EntitlementTablesBlock({
    * editor gone has to say so.
    */
   tablesReadOnly?: boolean;
+  /** 9fc1a7ab — the Leave Configuration tab the embedded step is drawn on (`policy`), so its saves return there. */
+  embeddedReturnView?: 'policy';
 }) {
   const t = await getTranslations('admin.entitlementTemplates');
   // r212 — the marital-status values already shipped in six locales under the leave-type screen's own
@@ -873,6 +970,14 @@ export async function EntitlementTablesBlock({
    *  3a4efe9f — `embedded` for the same reason as `href` above: a save typed on the Entitlement tables tab
    *  belongs back on the Entitlement tables tab, filter and all, whether or not a filter was in force. */
   const returnField = embedded ? <input type="hidden" name="embeddedLeaveTypeId" value={leaveTypeId} /> : null;
+  // 9fc1a7ab — the step this is embedded in belongs to the Leave Policy tab now: its saves return there. Rides beside
+  // `returnField` wherever that is posted (the same forms), as a second hidden field.
+  const returnFields = returnField && embeddedReturnView ? (
+    <>
+      {returnField}
+      <input type="hidden" name="embeddedReturnView" value={embeddedReturnView} />
+    </>
+  ) : returnField;
   /**
    * 3a4efe9f — the CREATE / EDIT FORM's return field. `returnField` wins wherever it exists, so the embedded
    * mount is byte-for-byte unchanged; `returnToType` only fills the gap on the standalone tab, and only for
@@ -880,7 +985,7 @@ export async function EntitlementTablesBlock({
    * row controls deliberately do NOT get this.
    */
   const formReturnField =
-    returnField ??
+    returnFields ??
     (returnToType ? <input type="hidden" name="embeddedLeaveTypeId" value={returnToType} /> : null);
 
   /**
@@ -972,9 +1077,12 @@ export async function EntitlementTablesBlock({
   /** The grid's Job grade cell. `scheme` goes through `coversCell` — ONE rendering of one criteria object,
    *  so the grid and the tables list below it cannot describe the same scheme two ways. The other three
    *  states are populations, not grades, and each says which population it is rather than leaving a blank. */
+  // 16282297 — a NAMED selection's criteria are only its employees' companies; printing them would claim the table
+  // covers everyone in those companies, so the cell says what it is instead.
+  const namedCell = <span className="block">{t('coversNamed')}</span>;
   const gridGradeCell = (reach: EntitlementGridReach) =>
     reach.kind === 'scheme' ? (
-      coversOfScheme(reach.criteria)
+      reach.named ? namedCell : coversOfScheme(reach.criteria)
     ) : reach.kind === 'default' ? (
       // r271 — `coversDefaultTable` ("Anyone no benefit scheme covers — this leave type's default table"),
       // NOT the sketch's "Everyone else". A default table whose leave type has no schemes at all produces
@@ -1120,9 +1228,11 @@ export async function EntitlementTablesBlock({
                       {r.fromYears == null ? (
                         <span className="text-muted-foreground">{t('templateNoBands')}</span>
                       ) : (
-                        <>
-                          {r.fromYears}–{r.toYears == null ? t('bandNoLimit') : r.toYears}
-                        </>
+                        // a4c7243d stage 1 — the one plain-words Service Duration ("2 to less than 5 years").
+                        (() => {
+                          const d = serviceDurationMessage({ fromYears: r.fromYears, toYears: r.toYears });
+                          return t(d.key, d.values);
+                        })()
                       )}
                     </td>
                     {/* Through the shared day formatter, so this figure and the editor that produced it
@@ -1174,7 +1284,7 @@ export async function EntitlementTablesBlock({
                           ) : null}
                           {x.validTo == null ? (
                             <form action={retireEntitlementTemplateAction} className="flex items-center gap-1.5">
-                              {returnField}
+                              {returnFields}
                               <input type="hidden" name="lineageId" value={x.lineageId} />
                               <input type="hidden" name="name" value={x.name} />
                               <input
@@ -1206,7 +1316,7 @@ export async function EntitlementTablesBlock({
                               </span>
                             ) : (
                               <form action={deleteEntitlementTemplateAction}>
-                                {returnField}
+                                {returnFields}
                                 <input type="hidden" name="lineageId" value={x.lineageId} />
                                 <input type="hidden" name="name" value={x.name} />
                                 <ConfirmSubmit
@@ -1331,6 +1441,13 @@ export async function EntitlementTablesBlock({
                 key={editingTemplate?.lineageId ?? 'new'}
                 initial={editingTemplate ? toEditable(editingTemplate.serviceBands) : []}
                 maxBands={MAX_SERVICE_BANDS}
+                // a4c7243d stage 1 — the "Not used yet" notice needs the type the table belongs to: the edited
+                // table's own, or the scoped type a new one is created for. The unfiltered create form does not
+                // know it until the picker is chosen, so it shows no notice (the cards say it after the save).
+                ownTierRules={
+                  leaveTypes.find((x) => x.id === (editingTemplate ? editingTemplate.leaveTypeId : scoped ? viewTypeId : undefined))
+                    ?.ownTierRules ?? null
+                }
               />
               {/* r224 — STATED WHERE IT IS ACTED ON, AND CHOSEN BY THE DATE IN THE BOX RATHER THAN BY WHICH
                   version this is. The note used to branch on whether the version had STARTED, so a version in
@@ -1411,12 +1528,30 @@ export async function EntitlementTablesBlock({
           type does now make the picker expressible here, and it still must not appear — that would put the
           same setting on two screens, which is the duplication this whole item exists to remove. */}
       {embedded && scopedType ? (
+        // 16282297 — THE TABLE CARDS take this slot: each table carries its own employees, the overlap list sits above
+        // them, and "Use for anyone not in another table" (today's default table) is a choice on the card, saved by
+        // the same card form kind as the select below. The select stays, GATED by `showBenefitSchemes`, not deleted.
+        !showBenefitSchemes ? (
+          <EntitlementTableCards
+            leaveTypeId={scopedType.id}
+            tables={inForceTemplates.filter((x) => x.leaveTypeId === scopedType.id)}
+            defaultLineageId={scopedType.defaultEntitlementTemplateLineageId ?? null}
+            selection={data.selection}
+            criteriaSections={criteriaSections}
+            returnField={returnFields}
+            manageHref={manageTableHref}
+            ownTierRules={scopedType.ownTierRules}
+          />
+        ) : (
         <Card>
           <SectionHeader title={t('defaultTableTitle')} />
           <div className="space-y-3 p-4">
             <p className="text-xs text-muted-foreground">{t('defaultTableIntro')}</p>
-            <form action={setLeaveTypeDefaultTemplateAction} className="flex flex-wrap items-end gap-3">
-              {returnField}
+            {/* 3ac01b97 — a card of the leave type's tab 3, saved by the tab's one Save with the tab's other changed
+                cards (`saveLeaveTypeTabAction`, the same service). It posts what it always posted; its own Save is
+                gone. */}
+            <TabCardForm kind="defaultTable" action={setLeaveTypeDefaultTemplateAction} className="flex flex-wrap items-end gap-3">
+              {returnFields}
               <input type="hidden" name="leaveTypeId" value={leaveTypeId} />
               <Field label={t('defaultTableTitle')}>
                 <select
@@ -1435,10 +1570,7 @@ export async function EntitlementTablesBlock({
                   ))}
                 </select>
               </Field>
-              <ActionButton type="submit" className="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
-                {t('defaultTableSave')}
-              </ActionButton>
-            </form>
+            </TabCardForm>
             {/* Only the IN-FORCE tables are offered: a default pointing at a stopped table applies to
                 nobody, which would be a setting that reads as configured and does nothing. */}
             {templateOptions.length === 0 ? (
@@ -1446,6 +1578,7 @@ export async function EntitlementTablesBlock({
             ) : null}
           </div>
         </Card>
+        )
       ) : null}
 
       {/* ── STEP 2: WHO GETS WHICH TABLE ──────────────────────────────────────────────────────────
@@ -1583,7 +1716,7 @@ export async function EntitlementTablesBlock({
                         ) : null}
                         {x.validTo == null ? (
                           <form action={retireEligibilityRuleAction} className="flex items-center gap-1.5">
-                            {returnField}
+                            {returnFields}
                             <input type="hidden" name="lineageId" value={x.lineageId} />
                             <input type="hidden" name="name" value={x.name} />
                             <input
@@ -1610,7 +1743,7 @@ export async function EntitlementTablesBlock({
                             itself raises in words. See `deleteBlockText`. */}
                         {ruleHeadIds.has(x.id) ? (
                           <form action={deleteEligibilityRuleAction}>
-                            {returnField}
+                            {returnFields}
                             <input type="hidden" name="lineageId" value={x.lineageId} />
                             <input type="hidden" name="name" value={x.name} />
                             <ConfirmSubmit

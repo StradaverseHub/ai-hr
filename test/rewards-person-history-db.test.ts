@@ -218,7 +218,15 @@ describe('Person reward history custody and upload',()=>{
   const changes=(await read()).flatMap(event=>event.changes);
   expect(changes).toContainEqual({field:'meritBp',before:null,after:500});expect(changes).toContainEqual({field:'note',before:null,after:'Fictional next-approver note'});
   await owner.db.execute(sql`update reward_entry set facts=jsonb_set(facts,'{seniorPlan}','true') where id=${entryId}::uuid`);
-  await owner.db.execute(sql`insert into reward_role_permission(tenant_id,role,capability,allowed,level,changed_by,reason) values(${b.tenantId}::uuid,'gr','senior.manage',false,'none',${admin.userId}::uuid,'Fictional restricted field visibility test')`);
+  // Board 44c00a5d (8070) locks Group Rewards' Senior row at Full, so the unavailable field is a saved cell written as
+  // the owner with triggers off (a fixture): the review's own field level still reads it.
+  await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);
+   await tx.execute(sql`insert into reward_role_permission(tenant_id,role,capability,allowed,level,changed_by,reason) values(${b.tenantId}::uuid,'gr','senior.manage',false,'none',${admin.userId}::uuid,'Fictional restricted field visibility test')`);});
+  // Board 6b85f06a (9010): the fixture also keeps the administrator as HR Admin (Rewards), whose Senior row is locked at
+  // Full (44c00a5d). End that grant so the reader holds Group Rewards only, the role whose field level is now none. It is
+  // the tenant's last HR Admin (Rewards), which the 8070 guard keeps, so the ended state is written with triggers off too.
+  await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);
+   await tx.execute(sql`update reward_group_role_grant set active=false where tenant_id=${b.tenantId}::uuid and user_id=${admin.userId}::uuid and role='hr_admin'`);});
   expect(await read()).toEqual([]);
  });
 });

@@ -17,7 +17,7 @@ import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 
 const { current } = vi.hoisted(() => ({ current: { locale: 'en' as 'en' | 'ms' } }));
-const CATALOGUES = { en, ms } as const;
+const CATALOGUES = typedCatalogues({ en, ms });
 vi.mock('next-intl/server', () => ({
   getTranslations: vi.fn(async (namespace: string) =>
     createTranslator({ locale: current.locale, messages: CATALOGUES[current.locale], namespace: namespace as never })),
@@ -29,6 +29,7 @@ import { statutory } from '../localization/my/payroll';
 import { buildStatutoryTraceLines } from '../core/statutory-trace';
 import { explainStatutory } from '../core/statutory-explain';
 import { STATUTORY_TRACE_AMOUNT_KEYS } from '../core/statutory-trace-explain';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 function employeeAExplanation() {
   const r = statutory(4700, undefined, 1786.83, 0, undefined, {

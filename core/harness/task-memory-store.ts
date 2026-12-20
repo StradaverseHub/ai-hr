@@ -28,7 +28,11 @@ export function foldTurnInto(latest:TaskMemory,mine:TaskMemory):TaskMemory{
  const reads=[...latest.completedReads,...mine.completedReads.filter(row=>!seen.has(row.tool+'\n'+row.turn)).map(row=>({tool:row.tool,turn:turns}))].slice(-maxCompletedReads);
  const ids=new Set(latest.openProposals.map(row=>row.body.id));
  const proposals=[...mine.openProposals.filter(row=>!ids.has(row.body.id)),...latest.openProposals].slice(0,maxOpenProposals);
- return{...latest,goal:latest.goal??mine.goal,pendingQuestion:mine.pendingQuestion,completedReads:reads,openProposals:proposals,turns,
+ // AI-native S3b: this turn's checkpoint cards (action and expiry only) join the latest ones, newest first.
+ const latestChanges=latest.openChanges??[],keys=new Set(latestChanges.map(row=>row.action+'\n'+row.expiresAt));
+ const changes=[...(mine.openChanges??[]).filter(row=>!keys.has(row.action+'\n'+row.expiresAt)),...latestChanges].slice(0,maxOpenProposals);
+ return{...latest,goal:latest.goal??mine.goal,pendingQuestion:mine.pendingQuestion,completedReads:reads,openProposals:proposals,
+  ...(changes.length?{openChanges:changes}:{}),turns,
   updatedAt:mine.updatedAt>latest.updatedAt?mine.updatedAt:latest.updatedAt};
 }
 

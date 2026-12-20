@@ -12,6 +12,7 @@ import { PrintButton } from '@/components/print-button';
 import { StatutoryReportPanel } from '@/components/statutory-report-panel';
 import { todayInKualaLumpur, yearOptions } from '@/lib/hr-date';
 import { recordReportAction } from './actions';
+import { TaxBasisRefusal, readOrTaxBasisRefusal } from '../tax-basis-refusal';
 
 /**
  * ONE statutory form: pick the period, check the figures, produce the output (6babf4f6).
@@ -152,6 +153,11 @@ export default async function StatutoryFormPage({
   // Unknown id, or a form this company's jurisdiction does not have. One answer for both, so the URL
   // cannot be used to enumerate what other packs register.
   if (!def) notFound();
+  // Board 66175cd2 — a form taken off the shelf (`EPF contributions (KWSP)`): an old link to its figures screen
+  // lands on its shelf. Its definition, its recorded generations and its deadline tracking all stay.
+  if (!def.onShelf) {
+    redirect(`/payroll/statutory-forms${def.submission ? `?body=${encodeURIComponent(def.submission.body)}` : ''}`);
+  }
 
   const today = todayInKualaLumpur();
   const annual = def.periodKind === 'year';
@@ -177,7 +183,10 @@ export default async function StatutoryFormPage({
 
   // Unconditional, and safe to be: past the `notFound` above, `companyId` named a company whose
   // jurisdiction registers this report — an empty or foreign id yields no `def` and never reaches here.
-  const result = await reportPreview(s, { companyId, reportId: formId, periodKey });
+  // 2026-12-01 ADR — a whole-read income-tax refusal shows its reason rather than the generic error page.
+  const read = await readOrTaxBasisRefusal(() => reportPreview(s, { companyId, reportId: formId, periodKey }));
+  if (!read.ok) return <TaxBasisRefusal message={read.message} backHref="/payroll/statutory-forms" />;
+  const result = read.value;
   const taxBasisNotice = {references: await taxBasisNoticeReferences(s, result?.meta.taxBasisCorrections), strings: await taxBasisNoticeStrings('applied')};
 
   const companyName = companies.find((c) => c.id === companyId)?.name ?? '—';

@@ -3,6 +3,8 @@ import {resignationInbox} from '@/packs/lifecycle/service';
 import {ResignationCaseCard} from '@/components/resignation/case-card';
 import {contractSharedWorkPage} from '@/packs/contracts/service';
 import {ContractWorkSection} from '@/app/lifecycle/contracts/work-section';
+import {ActionNavigateForm} from '@/components/action-navigate-form';
+import type {ActionNavigation} from '@/lib/action-navigation';
 import { Pager } from '@/components/pager';
 import { parsePageQuery, pageState } from '@/lib/pagination';
 import {AttendanceUnclockedEvidence} from '@/components/attendance-unclocked-evidence';
@@ -123,7 +125,7 @@ function DecideButtons({
   workflowParticipant,
   remarksLabel,
 }: {
-  action: (fd: FormData) => void | Promise<void>;
+  action: (fd: FormData) => Promise<ActionNavigation>;
   id: string;
   disabled?: boolean;
   labels: { yourRequest: string; approve: string; reject: string };
@@ -138,7 +140,7 @@ function DecideButtons({
   }
   return (
     <div data-approval-surface className="flex items-center justify-end gap-2">
-      <form action={action}>
+      <ActionNavigateForm action={action}>
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="workflowStage" value={workflowStage ?? ''} />
         <input type="hidden" name="workflowParticipant" value={workflowParticipant ?? ''} />
@@ -148,8 +150,8 @@ function DecideButtons({
         <Button type="submit" size="sm" data-action-approval>
           {labels.approve}
         </Button>
-      </form>
-      {rejectReasonLabel ? <details><summary className="cursor-pointer text-sm">{labels.reject}</summary>      <form action={action}>
+      </ActionNavigateForm>
+      {rejectReasonLabel ? <details><summary className="cursor-pointer text-sm">{labels.reject}</summary>      <ActionNavigateForm action={action}>
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="workflowStage" value={workflowStage ?? ''} />
         <input type="hidden" name="workflowParticipant" value={workflowParticipant ?? ''} />
@@ -159,7 +161,7 @@ function DecideButtons({
         <Button type="submit" size="sm" variant="outline">
           {labels.reject}
         </Button>
-      </form></details> :       <form action={action}>
+      </ActionNavigateForm></details> :       <ActionNavigateForm action={action}>
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="workflowStage" value={workflowStage ?? ''} />
         <input type="hidden" name="workflowParticipant" value={workflowParticipant ?? ''} />
@@ -168,7 +170,7 @@ function DecideButtons({
         <Button type="submit" size="sm" variant="outline">
           {labels.reject}
         </Button>
-      </form>}
+      </ActionNavigateForm>}
 
     </div>
   );
@@ -223,6 +225,7 @@ export default async function ApprovalsPage({
   const parsedCategory = parseApprovalCategory(focus?assignedApprovalCategory(focus.kind):categoryParam, { admin, resignationAccess:resignationWork.total>0 });
   const category = attendanceOnly && !['all','attendance','overtime'].includes(parsedCategory) ? 'all' : parsedCategory;
   const t = await getTranslations('approvals');
+  const tOnBehalf = await getTranslations('leaveOnBehalf');
   const tResignation=await getTranslations('resignationJourney');
   // L5: the Probation category names each step the same way /tasks does (lib/probation-task-labels.ts).
   const tProbation = await getTranslations('probation');
@@ -646,6 +649,12 @@ export default async function ApprovalsPage({
                         {r.employeeRemark || r.reason}
                       </div>
                     )}
+                    {/* 60c7dca0 — filed for the employee by someone else (Leave › Request on Behalf). */}
+                    {r.submittedByName && (
+                      <div className="mt-0.5 max-w-[16rem] whitespace-normal text-xs text-muted-foreground/80" data-submitted-on-behalf>
+                        {tOnBehalf('submittedOnBehalfBy', { name: r.submittedByName })}
+                      </div>
+                    )}
                   </td>
                   {/* 33bf1a2d: the SHARED days cell — day count + the ADR-0048 duration label (which the
                       approver did NOT get before: a half-day request read as a bare "0.5") + the 0129
@@ -972,7 +981,7 @@ export default async function ApprovalsPage({
                       // `requestId` (not the `id` DecideButtons posts), and `returnTo` is read BY VALUE so the
                       // decision lands back on this filtered inbox rather than on My Leave (AGENTS.md rule 17).
                       <div className="flex items-center justify-end gap-2">
-                        <form action={decideReplacementLeaveRequestAction}>
+                        <ActionNavigateForm action={decideReplacementLeaveRequestAction}>
                           <input type="hidden" name="requestId" value={r.id} />
                           <input type="hidden" name="decision" value="approved" />
                           <input type="hidden" name="returnTo" value="approvals" />
@@ -980,8 +989,8 @@ export default async function ApprovalsPage({
                           <Button type="submit" size="sm" disabled={r.dates.some(d=>leaveCreditClaimReviewBlocks(d.claimReview))}>
                             {decideLabels.approve}
                           </Button>
-                        </form>
-                        <form action={decideReplacementLeaveRequestAction}>
+                        </ActionNavigateForm>
+                        <ActionNavigateForm action={decideReplacementLeaveRequestAction}>
                           <input type="hidden" name="requestId" value={r.id} />
                           <input type="hidden" name="decision" value="rejected" />
                           <input type="hidden" name="returnTo" value="approvals" />
@@ -989,7 +998,7 @@ export default async function ApprovalsPage({
                           <Button type="submit" size="sm" variant="outline">
                             {decideLabels.reject}
                           </Button>
-                        </form>
+                        </ActionNavigateForm>
                       </div>
                     )}
                   </td>
@@ -1249,7 +1258,7 @@ export default async function ApprovalsPage({
                     {tReview(`reviewType.${r.reviewType}` as 'reviewType.probation')} · {tReview('dueDate')} {r.dueDate}
                   </span>
                 </div>
-                <form action={submitManagerEvaluationAction} className="flex flex-wrap items-end gap-2">
+                <ActionNavigateForm action={submitManagerEvaluationAction} className="flex flex-wrap items-end gap-2">
                   <input type="hidden" name="id" value={r.id} />
                   <NavFields nav={nav} />
                   <label className="text-xs text-muted-foreground">
@@ -1264,7 +1273,7 @@ export default async function ApprovalsPage({
                   <Button type="submit" size="sm">
                     {tReview('submitEvaluation')}
                   </Button>
-                </form>
+                </ActionNavigateForm>
               </li>
             ))}
           </ul>

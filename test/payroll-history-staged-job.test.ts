@@ -174,12 +174,14 @@ describe('payroll history confirm and revert as staged jobs',()=>{
  expect(paid.statutory).not.toHaveProperty('segment');
 });
 
-it('holds the versioned workbook when it would replace a closed native payroll result', async () => {
+// Board 6a93d02e (ADR-0186) replaced the closed-result refusal: the row is accepted, marked as a closed month, and
+// the job is refused (nothing written) until a reason and the closed-month acknowledgement are given.
+it('holds the versioned workbook over a closed native payroll result until the closed month is acknowledged', async () => {
  const t = await tenant();
  const before = await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId,t.ordinary));
  const review = await previewPayrollHistoryUpload(t.ctx,{name:'closed-payroll.csv',content:file(),maintenance:{version:1,mode:'replace'}});
- expect(review.plan.rows.find(row=>row.period===processed)).toMatchObject({operation:'invalid',reasons:[expect.stringMatching(/closed payroll/i)]});
- await expect(requestPayrollHistoryConfirm(t.ctx,{attemptId:review.attemptId,previewHash:review.plan.previewHash,confirmReplacement:true})).rejects.toThrow(/Correct the file/);
+ expect(review.plan.rows.find(row=>row.period===processed)).toMatchObject({operation:'replace',reasons:[],closedTarget:{batchId:t.ordinary}});
+ await expect(requestPayrollHistoryConfirm(t.ctx,{attemptId:review.attemptId,previewHash:review.plan.previewHash,confirmReplacement:true})).rejects.toThrow(/closed in Payroll/);
  expect(await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId,t.ordinary))).toEqual(before);
  expect(await owner.db.select().from(schema.payrollHistoryImportRecord)).toEqual([]);
 });
@@ -210,8 +212,8 @@ it('holds the versioned workbook when it would replace a closed native payroll r
 
   const syncReview=await previewPayrollHistoryRevert(sync.ctx,a.preview.attemptId),jobReview=await previewPayrollHistoryRevert(job.ctx,bv.preview.attemptId);
   expect(jobReview.count).toBe(syncReview.count);
-  await revertPayrollHistoryUpload(sync.ctx,a.preview.attemptId,syncReview.previewHash);
-  const revert=await requestPayrollHistoryRevert(job.ctx,bv.preview.attemptId,jobReview.previewHash);
+  await revertPayrollHistoryUpload(sync.ctx,a.preview.attemptId,syncReview.previewHash,{acknowledgeWarnings:true});
+  const revert=await requestPayrollHistoryRevert(job.ctx,bv.preview.attemptId,jobReview.previewHash,{acknowledgeWarnings:true});
   expect(await drain(revert.jobId)).toBe('completed');
   expect(await state(job,bv.preview.attemptId)).toEqual(await state(sync,a.preview.attemptId));
  },240000);
@@ -264,8 +266,8 @@ it('holds the versioned workbook when it would replace a closed native payroll r
   const sync=await tenant(),job=await tenant();
   for(const t of [sync,job]){const v=await validated(t);await confirmPayrollHistoryUpload(t.ctx,v.input);const run=await createBatch(t.ctx,{companyId:t.b.companyId,payPeriod:`${year}-04`});await generatePayslips(t.ctx,{batchId:run.batchId});Object.assign(t,{attemptId:v.preview.attemptId});}
   const syncId=(sync as Tenant&{attemptId:string}).attemptId,jobId=(job as Tenant&{attemptId:string}).attemptId,beforeSync=await state(sync,syncId),beforeJob=await state(job,jobId),hash='0'.repeat(64);
-  const refusal=await revertPayrollHistoryUpload(sync.ctx,syncId,hash).then(()=>null,(error:Error)=>error.message);expect(refusal).toMatch(/removal preview.*unavailable or changed/);
-  await expect(requestPayrollHistoryRevert(job.ctx,jobId,hash)).rejects.toThrow(refusal??'Expected the reviewed-removal refusal');
+  const refusal=await revertPayrollHistoryUpload(sync.ctx,syncId,hash,{acknowledgeWarnings:true}).then(()=>null,(error:Error)=>error.message);expect(refusal).toMatch(/removal preview.*unavailable or changed/);
+  await expect(requestPayrollHistoryRevert(job.ctx,jobId,hash,{acknowledgeWarnings:true})).rejects.toThrow(refusal??'Expected the reviewed-removal refusal');
   expect(await state(sync,syncId)).toEqual(beforeSync);expect(await state(job,jobId)).toEqual(beforeJob);expect(await owner.client`select 1 from bulk_job where tenant_id=${job.b.tenantId}::uuid`).toHaveLength(0);
  },240000);
 
@@ -377,7 +379,7 @@ it('holds the versioned workbook when it would replace a closed native payroll r
   const review=await previewPayrollHistoryRevert(t.ctx,v.preview.attemptId);
   process.env.PAYROLL_HISTORY_CHUNK_BUDGET_MS='1';
   try{
-   const revert=await requestPayrollHistoryRevert(t.ctx,v.preview.attemptId,review.previewHash);
+   const revert=await requestPayrollHistoryRevert(t.ctx,v.preview.attemptId,review.previewHash,{acknowledgeWarnings:true});
    for(let i=0;i<50;i++){await tick();const [r]=await owner.client<{n:number}[]>`select count(*)::int as n from app.payroll_history_staged_row where stage_id=${revert.jobId}::uuid`;if(r.n>=1)break;}
    // A later month is processed while the revert is staged: the restored basis would change what it was worked from.
    const run=await createBatch(t.ctx,{companyId:t.b.companyId,payPeriod:`${year}-04`});await generatePayslips(t.ctx,{batchId:run.batchId});

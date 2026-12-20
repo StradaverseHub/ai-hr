@@ -2,7 +2,10 @@
  * Medical Leave hiding its brought-forward and forfeited lines from employees (the smart-eval fixture's configuration) and
  * an Unpaid Leave type with no entitlement. A balance row names the fields it leaves out (notShown) instead of a row-wide
  * withheld flag, so the model reads the shown Medical Leave figure beside exactly what is hidden. Scripted model,
- * fictional data; no provider. */
+ * fictional data; no provider.
+ *
+ * bcf3c0ce: the per-line employee view setting is retired, so the hiding STORED on Medical Leave is no longer read: every
+ * row now names nothing as not shown, and the model still reads the real figures through placeholders. */
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import * as schema from '../db/schema';
@@ -23,8 +26,10 @@ beforeEach(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-not-shown-passphra
 type Row=Record<string,unknown>;
 async function employee(){
  const admin=adminCtx(base);
+ // AI-native S6b: the type's sensitive mark is cleared, so its name reaches the model and the row can be found by it; this
+ // test is about the hidden lines, and test/harness-turn-disclosure-db.test.ts about the mark.
  const [medical]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'MEDICAL',name:'Medical Leave',paid:true,
-  essViewConfig:{broughtForward:false,forfeited:false}}).returning({id:schema.leaveType.id});
+  essViewConfig:{broughtForward:false,forfeited:false},aiSensitive:false}).returning({id:schema.leaveType.id});
  await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'UNPAID',name:'Unpaid Leave',paid:false});
  await seedEntitlement(admin,{leaveTypeId:base.annualLeaveTypeId,annualDays:17.25,validFrom:'2020-01-01'});
  await seedEntitlement(admin,{leaveTypeId:medical.id,annualDays:11.5,validFrom:'2020-01-01'});
@@ -43,14 +48,14 @@ function lastToolResult(request:ModelRequest):unknown{
  return JSON.parse((tool.content as string).split('\n').slice(1,-1).join('\n'));
 }
 
-describe('my_leave_balances for Annual, a partly hidden Medical and an Unpaid leave type',()=>{
- it('the real read: Medical Leave keeps its available figure and names only accrued and balance as not shown',async()=>{
+describe('my_leave_balances for Annual, a Medical type with a stale stored hiding, and an Unpaid leave type',()=>{
+ it('the real read: Medical Leave shows every figure and names nothing as not shown (bcf3c0ce)',async()=>{
   const {ctx,mine,medicalId}=await employee(),tool=ASSISTANT_TOOLS.find(row=>row.spec.name==='my_leave_balances')!;
   const outcome=await tool.run(ctx,{}) as unknown as {ok:boolean;employments:{employmentId:string;balances:Row[]}[]};
   expect(outcome.ok).toBe(true);expect(outcome.employments.map(row=>row.employmentId)).toEqual([mine.employmentId]);
   const rows=outcome.employments[0].balances;
   expect(byType(rows,'Annual Leave')).toMatchObject({leaveTypeId:base.annualLeaveTypeId,taken:0,pending:0,available:17.25,accrued:17.25,balance:17.25,notShown:[]});
-  expect(byType(rows,'Medical Leave')).toEqual({leaveTypeId:medicalId,leaveType:'Medical Leave',taken:0,pending:0,available:11.5,sharedPoolName:null,notShown:['accrued','balance']});
+  expect(byType(rows,'Medical Leave')).toMatchObject({leaveTypeId:medicalId,leaveType:'Medical Leave',taken:0,pending:0,available:11.5,accrued:11.5,balance:11.5,notShown:[]});
   expect(byType(rows,'Unpaid Leave')).toMatchObject({available:0,notShown:[]});for(const row of rows)expect(row).not.toHaveProperty('withheld');
  });
  it('a harness turn sends the model no withheld flag, and the person reads 17.25 and 11.5',async()=>{
@@ -64,8 +69,7 @@ describe('my_leave_balances for Annual, a partly hidden Medical and an Unpaid le
   const sent=model.requests.flatMap(request=>request.messages.filter(message=>message.role==='tool').map(message=>String(message.content)));
   expect(sent).toHaveLength(1);expect(sent[0]).not.toMatch(/withheld/i);expect(sent[0]).not.toContain('11.5');expect(sent[0]).not.toContain('17.25');
   const medical=byType(seen.rows??[],'Medical Leave');
-  expect(medical.notShown).toEqual(['accrued','balance']);expect(String(medical.available)).toMatch(/^\{\{F\d+\}\} \(between 10 and 20\)$/);
-  expect(medical).not.toHaveProperty('accrued');expect(medical).not.toHaveProperty('balance');
+  expect(medical.notShown).toEqual([]);expect(String(medical.available)).toMatch(/^\{\{F\d+\}\} \(between 10 and 20\)$/);
   expect(byType(seen.rows??[],'Annual Leave').notShown).toEqual([]);
   expect(result.reply).toBe('Annual Leave: **17.25** days; Medical Leave: **11.5** days.');
   expect(result.trace.disclosure[0]).toMatchObject({tool:'my_leave_balances',entity:'leave_balance',undeclared:[],removed:[]});

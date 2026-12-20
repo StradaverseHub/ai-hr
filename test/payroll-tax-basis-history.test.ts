@@ -80,7 +80,7 @@ function expected(companies:ReadonlySet<string>){
   const completed=group.reduce((n,x)=>n+x.completed,0),failed=group.reduce((n,x)=>n+x.failed,0);
   return {id:key,kind:'batch',reference:'TAX-'+group[0].id.toUpperCase(),companyId:group[0].companyId,companyName:names.get(group[0].companyId),
    year:2026,upToMonth:8,status,createdAt:group[0].createdAt,actorName:'Fictional Group Administrator GRP1',completedAt:finished?Math.max(...group.map(x=>x.finalAt!)):null,
-   employeeCount:group.reduce((n,x)=>n+x.eligible,0),processedCount:completed+failed,completedCount:completed,failedCount:failed,
+   employeeCount:group.reduce((n,x)=>n+x.eligible,0),processedCount:completed+failed,completedCount:completed,failedCount:failed,outdatedCount:0,
    notIncludedCount:group.reduce((n,x)=>n+x.notIncluded,0),interrupted:!finished&&Date.now()-lastAt>5*MINUTE,
    batches:group.map(x=>({id:x.id,reference:'TAX-'+x.id.toUpperCase()}))};
  }).sort((x,y)=>y.createdAt-x.createdAt||(y.id<x.id?-1:y.id>x.id?1:0));

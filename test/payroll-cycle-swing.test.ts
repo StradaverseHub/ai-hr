@@ -149,12 +149,14 @@ describe('the Pre-salary checks\' record, periods and pay day',()=>{
 });
 
 describe('pay stays at Prepare, enforced in code',()=>{
- it('pins both payroll loops at Prepare and leaves the 11 anomaly detectors alone',()=>{
+ it('pins both payroll loops at Prepare and leaves the anomaly detectors alone',()=>{
   expect(LOOP_DEFINITIONS.loop_payroll_inputs.prepareOnly).toBe(true);
   expect(LOOP_DEFINITIONS.loop_salary_payroll.prepareOnly).toBe(true);
   expect(LOOP_DEFINITIONS.loop_payroll_inputs.due).toBeTypeOf('function');
   expect(LOOP_DEFINITIONS.loop_salary_payroll.due).toBeUndefined();
-  expect(DETECTORS).toHaveLength(11);
+  // 11, plus board f9b437f4's three SOCSO category checks and revision 3's "Nationality not recorded" (detectors the
+  // loops do not own).
+  expect(DETECTORS).toHaveLength(15);
  });
  it('the Salary payroll loop\'s code cannot run, approve or close payroll, or produce a bank file',()=>{
   const source=(file:string)=>readFileSync(new URL(`../${file}`,import.meta.url),'utf8');

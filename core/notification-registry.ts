@@ -5,6 +5,8 @@ import type {NotificationSeverity} from '../db/schema';
 import type {NotificationEmailCategory} from '../lib/notification-email-model';
 import {READINESS_CORRECTIONS} from '../lib/readiness-correction-actions';
 import {bulkJobNoticeKeys} from '../lib/bulk-job';
+import {SUBMISSION_NOTICE_EVENTS,submissionNoticeText} from '../lib/payroll-txn-submission-model';
+import {ORGANISATION_NAME_DEFAULTS} from '../lib/organisation-names';
 export type Rendered={severity:NotificationSeverity;title:string;body:string;linkPath:string};
 export type EventRef={id?:string;aggregateId:string;subjectEmploymentId:string|null};
 export type NotificationPayload=Record<string,unknown>|null;
@@ -34,7 +36,14 @@ export type NotificationRecipientReaders<Reader>={
  rewardConfigChanged:NotificationRecipientReader<Reader>;
  rewardPlanCompanyAdded:NotificationRecipientReader<Reader>;
  rewardPlanRebound:NotificationRecipientReader<Reader>;
+ rewardReviewCancelled:NotificationRecipientReader<Reader>;
  rewardLimitsReapplied:NotificationRecipientReader<Reader>;
+ rewardBranchInputsChanged:NotificationRecipientReader<Reader>;
+ rewardEligibilityChanged:NotificationRecipientReader<Reader>;
+ rewardOffcycleOpened:NotificationRecipientReader<Reader>;
+ rewardDataUpdated:NotificationRecipientReader<Reader>;
+ rewardDataFinal:NotificationRecipientReader<Reader>;
+ rewardDataSyncFailed:NotificationRecipientReader<Reader>;
  leaveSubmitted:NotificationRecipientReader<Reader>;
  leaveCancellationSubmitted:NotificationRecipientReader<Reader>;
  overtimeSubmitted:NotificationRecipientReader<Reader>;
@@ -58,6 +67,8 @@ export type NotificationRecipientReaders<Reader>={
  noticePublished:NotificationRecipientReader<Reader>;
  payrollClosed:NotificationRecipientReader<Reader>;
  bulkJobInitiator:NotificationRecipientReader<Reader>;
+ supportDesk:NotificationRecipientReader<Reader>;
+ payrollSubmissionNotice:NotificationRecipientReader<Reader>;
  approvalChase:(source:ApprovalChaseSource)=>NotificationRecipientReader<Reader>;
 };
 /**
@@ -92,6 +103,25 @@ export function assertNotificationRecipeAudience<Reader>(value:unknown,readers:N
  }else if(value.recipientAudience==='reader'){
   if(typeof port!=='string'||!Object.hasOwn(readers,port)||typeof recipient!=='function')throw Error('Canonical reader notification port required');
  }else throw Error('Unknown canonical notification audience');
+}
+const ticketNo=(p:NotificationPayload)=>typeof p?.ticketNo==='string'&&/^TKT-\d{4}-\d{6,}$/.test(p.ticketNo)?p.ticketNo:'';
+// f092b402 (10160): the writer's five notices are the support_tickets email category (opt-in like every other email
+// type; the email carries only the Ticket ID, app.private_workflow_mail). Desk notices stay in the bell (category null).
+function supportTicketRecipes<Reader>(readers:NotificationRecipientReaders<Reader>,email:{category:NotificationEmailCategory}):Record<string,NotificationSpec<Reader>>{
+ const desk=(kind:string,key:string):NotificationSpec<Reader>=>({recipientAudience:'reader',kind,category:null,recipientPort:'supportDesk',recipients:readers.supportDesk,
+  render:(p,event)=>({severity:'action',title:`supportTickets.notifications.${key}.title`,body:ticketNo(p),linkPath:`/support/desk/${event.aggregateId}`})});
+ const writer=(kind:string,key:string,severity:'info'|'action'):NotificationSpec<Reader>=>({recipientAudience:'subject',kind,category:email.category,
+  render:(p,event)=>({severity,title:`supportTickets.notifications.${key}.title`,body:ticketNo(p),linkPath:`/support/tickets/${event.aggregateId}`})});
+ return {
+  'support-ticket.submitted':desk('support.desk-new','deskNew'),
+  'support-ticket.writer-replied':desk('support.desk-reply','deskReply'),
+  'support-ticket.reopened':desk('support.desk-reopened','deskReopened'),
+  'support-ticket.replied':writer('support.ticket-replied','replied','info'),
+  'support-ticket.info-requested':writer('support.ticket-info-requested','infoRequested','action'),
+  'support-ticket.resolved':writer('support.ticket-resolved','resolved','action'),
+  'support-ticket.closed':writer('support.ticket-closed','closed','info'),
+  'support-ticket.desk-reopened':writer('support.ticket-reopened','reopened','info'),
+ };
 }
 export function createNotificationRegistry<Reader>(readers:NotificationRecipientReaders<Reader>):Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]> {
 function approvalChaseSpec(source: ApprovalChaseSource, kind: string, category: NotificationEmailCategory, title: string, what: string): NotificationSpec<Reader> {
@@ -174,9 +204,74 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
     render:(_payload,event)=>({severity:'action',title:'Rewards checks updated',body:'Group Rewards applied updated Limit Controls to this review. Its checks were run again; review them before you approve.',linkPath:`/rewards/${event.aggregateId}#checks`}),
     recipientPort:'rewardLimitsReapplied',recipients:readers.rewardLimitsReapplied,
   },
+  // Boards 36a2e10b + a40dcebd: a Branch performance rating or a Data Centre YER Branch change reached a review already
+  // open to its Company CEO. One notice per review to its current approver (the pool notice's audience, its own port);
+  // no rating, branch, person or amount.
+  'reward-unit.branch-inputs-changed': {recipientAudience:'reader',
+    kind:'rewards.branch-inputs-changed',category:'rewards',
+    render:(_payload,event)=>({severity:'action',title:'Branch bonus inputs updated',body:'Group Rewards changed a branch rating or a YER Branch that this review uses. Its bonus figures were worked out again; review them before you approve.',linkPath:`/rewards/${event.aggregateId}#checks`}),
+    recipientPort:'rewardBranchInputsChanged',recipients:readers.rewardBranchInputsChanged,
+  },
+  // Boards 5932fc04 + 8144aa3b: an IR / ER case was added, changed or closed after this review's form opened, so its
+  // eligibility, figures and pools were recalculated. The current approver (the pool notice's audience) gets the count
+  // only: never the person, the case reference or the note (written by app.reward_er_case_project, migration 8410).
+  'reward-unit.eligibility-changed': {recipientAudience:'reader',
+    kind:'rewards.eligibility-changed',category:'rewards',
+    render:(payload,event)=>{const n=Math.max(1,Math.trunc(Number((payload as {count?:unknown})?.count)||1));
+     return{severity:'action',title:'Eligibility changed',body:`Eligibility changed for ${n} ${n===1?'person':'people'} in this review. Its figures and pools were recalculated; review them before you approve.`,linkPath:`/rewards/${event.aggregateId}#checks`};},
+    recipientPort:'rewardEligibilityChanged',recipients:readers.rewardEligibilityChanged,
+  },
   // Board 60f1fdcd: one notice per Rewards configuration save to the other configuration holders. It names the item,
   // the editor, the count of changed values and the reason; never a value or anyone's pay.
+  // Board c0085e6b: Group Rewards opened the off-cycle year. One event per company; its Company CEOs (active seat holders on
+  // the company's posted year-end review, never the person who opened it) are told, with a link to the company's balance
+  // on Off-Cycle. No amount is stored in the event or the notice (ADR-0030); the balance is read live on the page.
+  'reward-offcycle.opened':{recipientAudience:'reader',kind:'rewards.offcycle-opened',category:'rewards',recipientPort:'rewardOffcycleOpened',recipients:readers.rewardOffcycleOpened,
+    render:(p)=>{
+      const company=typeof p?.company==='string'&&p.company?p.company:'Your company';
+      const year=typeof p?.budgetYear==='number'&&Number.isSafeInteger(p.budgetYear)?p.budgetYear:null;
+      const companyId=typeof p?.companyId==='string'&&/^[0-9a-f-]{36}$/i.test(p.companyId)?p.companyId:null;
+      return {severity:'action',title:year?`Off-cycle ${year} is open`:'Off-cycle is open',
+        body:`${company} starts the off-cycle year with its year-end remainder. Open Off-Cycle to see the starting balance and raise mid-year or ad hoc recommendations.`.slice(0,500),
+        linkPath:companyId?`/rewards/offcycle?co=${companyId}`:'/rewards/offcycle'};
+    }},
+  // Board 182c7136: the final data (or a late "Refresh 31 Dec data") changed a review with an approver or released to its
+  // route. Everyone on the route is told (the pool notice's audience); counts only, no names or pay.
+  'reward-unit.data-updated':{recipientAudience:'reader',kind:'rewards.data-updated',category:'rewards',recipientPort:'rewardDataUpdated',recipients:readers.rewardDataUpdated,
+    render:(p,event)=>{
+      const changed=typeof p?.changed==='number'&&Number.isSafeInteger(p.changed)&&p.changed>0?p.changed:null;
+      const people=changed===null?'People':`${changed} ${changed===1?'person':'people'}`;
+      return {severity:'action',title:'Updated to 31 Dec data',
+        body:`${people} changed on this review with the 31 December data. The earlier data is kept.${p?.acceptRequired===true?' The approver at the current step accepts the update before approving.':''}`.slice(0,500),
+        linkPath:`/rewards/${event.aggregateId}`};
+    }},
+  // Board 182c7136: one summary to whole-group Group Rewards when the 31 December data is taken (the system's run).
+  'reward-data.final-taken':{recipientAudience:'reader',kind:'rewards.data-final',category:'rewards',recipientPort:'rewardDataFinal',recipients:readers.rewardDataFinal,
+    render:(p)=>{
+      const year=typeof p?.year==='number'&&Number.isSafeInteger(p.year)?p.year:null;
+      const n=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?v:0;
+      return {severity:'info',title:year?`${year} data final as at 31 Dec ${year}`:'Rewards data final as at 31 Dec',
+        body:`Reviews updated: ${n(p?.changedReviews)} (${n(p?.changedRecords)} people). Approved for payroll, differences listed: ${n(p?.pendingReviews)}. Not updated: ${n(p?.failedReviews)}. See What changed in Data Centre.`.slice(0,500),
+        linkPath:'/admin/rewards/data-centre?tab=changes'};
+    }},
+  // Board 88e26a6f: a night's first failed sync attempt tells Group Rewards and HR Admin once (retries do not repeat it);
+  // when the previous night failed too, the same one notice says the sync is still failing.
+  'reward-data.sync-failed':{recipientAudience:'reader',kind:'rewards.data-sync-failed',category:'rewards',recipientPort:'rewardDataSyncFailed',recipients:readers.rewardDataSyncFailed,
+    render:(p)=>{
+      const day=typeof p?.klDay==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(p.klDay)?p.klDay:null;
+      if(p?.stillFailing===true)return {severity:'action',title:'Rewards data sync still failing',
+        body:`The nightly employee-data sync for Rewards failed again${day?` on ${day}`:''}, after failing the night before. Reviews keep their previous data. Contact support if this continues.`.slice(0,500),
+        linkPath:'/admin/rewards/data-centre'};
+      return {severity:'action',title:'Rewards data sync failed',
+        body:`The nightly employee-data sync for Rewards failed${day?` on ${day}`:''}. It retries every hour; until it succeeds, reviews keep their previous data. Contact support if it keeps failing.`.slice(0,500),
+        linkPath:'/admin/rewards/data-centre'};
+    }},
   'reward-unit.plan-rebound':{recipientAudience:'reader',kind:'rewards.plan-rebound',category:'rewards',recipientPort:'rewardPlanRebound',recipients:readers.rewardPlanRebound,render:(_payload,event)=>({severity:'action',title:'rewardsReviewPlans.rebindNotificationTitle',body:'rewardsReviewPlans.rebindNotificationBody',linkPath:`/rewards/${event.aggregateId}`})},
+  // 6ea6a6fc: the approvers waiting on a review when it was cancelled ("[Company] [year] review cancelled by Group Rewards").
+  // Title is a message key the notification centre fills from the body's company · year · role facts.
+  'reward-unit.cancelled':{recipientAudience:'reader',kind:'rewards.review-cancelled',category:'rewards',recipientPort:'rewardReviewCancelled',recipients:readers.rewardReviewCancelled,
+    render:(p,event)=>({severity:'info',title:'rewardsConfig.actions.cancelNotificationTitle',
+      body:`${typeof p?.company==='string'?p.company.slice(0,300):'Company'} · ${typeof p?.year==='number'?p.year:''} · ${p?.by==='ctro'||p?.by==='hr_admin'?p.by:'gr'}`,linkPath:`/rewards/${event.aggregateId}`})},
   'reward-plan.company-added':{recipientAudience:'reader',kind:'rewards.plan-company-added',category:'rewards',recipientPort:'rewardPlanCompanyAdded',recipients:readers.rewardPlanCompanyAdded,render:(p)=>({severity:'action',title:'rewardsReviewPlans.newCompanyTitle',body:`${typeof p?.company==='string'?p.company:'Company'} · ${typeof p?.year==='number'?p.year:''}`,linkPath:`/admin/rewards/review-plans?year=${typeof p?.year==='number'?p.year:''}`})},
   'rewards-config.changed': {recipientAudience:'reader',
     kind:'rewards.config-changed',category:'rewards',
@@ -185,6 +280,10 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
       const item=typeof payload?.itemLabel==='string'?payload.itemLabel:'Rewards configuration';
       const count=typeof payload?.changedCount==='number'&&Number.isSafeInteger(payload.changedCount)&&payload.changedCount>0?` (${payload.changedCount} ${payload.changedCount===1?'value':'values'})`:'';
       const reason=typeof payload?.reason==='string'&&payload.reason?`, reason: ${payload.reason}`:'';
+      // Board 9f987772: one notice per Review Plans run in which CTRO or HR Admin created reviews without a seat.
+      // Board 3ce28eef: one notice per batch of organisation changes found by the background sync (no person acted).
+      if(payload?.action==='org-changes')return {severity:'action',title:'rewardConfig.notificationTitle',body:`${typeof payload?.reason==='string'&&payload.reason?payload.reason:'Organisation structure changed'} · ${item}`.slice(0,500),linkPath:'/admin/rewards/organisation#org-changes'};
+      if(payload?.action==='reviews-created')return {severity:'action',title:'rewardConfig.notificationTitle',body:`Reviews created by ${actor} from ${item} - set-up waiting`.slice(0,500),linkPath:'/admin/rewards/review-setup'};
       return {severity:'info',title:'rewardConfig.notificationTitle',body:`${actor} changed ${item}${count}${reason}`.slice(0,500),linkPath:'/admin/rewards/change-log'};
     },
     recipientPort:'rewardConfigChanged',recipients:readers.rewardConfigChanged,
@@ -234,6 +333,19 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
     kind: 'leave.rejected',
     category: 'leave',
     render: () => ({ severity: 'warning', title: 'Leave not approved', body: 'Your leave request was rejected.', linkPath: '/me' }),
+  },
+  // 60c7dca0 — Approve on Behalf: information only, to the approver it was decided FOR (the event's subject is that
+  // approver's employment, set by decideLeaveOnBehalf). Nothing for them to do; the employee's own approved / rejected
+  // notices above are unchanged. English-only body (registry convention).
+  'leave-request.on-behalf-decided': {recipientAudience:'subject',
+    kind: 'leave.on-behalf-decided',
+    category: 'leave',
+    render: (p) => ({
+      severity: 'info',
+      title: p?.decision === 'rejected' ? 'Leave rejected on your behalf' : 'Leave approved on your behalf',
+      body: `HR ${p?.decision === 'rejected' ? 'rejected' : 'approved'} a leave application (${p?.startDate ?? ''} → ${p?.endDate ?? ''}) that was waiting for you, on your behalf.${typeof p?.actingNote === 'string' && p.actingNote ? ` Note: ${p.actingNote}` : ''}`.slice(0, 500),
+      linkPath: '/approvals/history',
+    }),
   },
   // HR cancelled a leave on the employee's behalf (feedback 22e68ff0). Default recipient = the event's
   // subjectEmploymentId (the affected employee) — no fan-out resolver. The payload carries the display facts
@@ -520,7 +632,7 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
       const count=typeof p?.count==='number'&&p.count>0?p.count:1,moved=typeof p?.moved==='number'&&p.moved>0?p.moved:0;
       const people=count===1?'1 person you lead':`${count} people you lead`;
       return {severity:'info',title:'Results released to you',
-        body:`HR has released the results of ${people} to you.${p?.both===true?' They can see their own results as well.':' They cannot see their own results yet, so you can talk them through first.'}${moved?` The business group CEO moved ${moved===1?'1 of them':`${moved} of them`}.`:''} Open What you led to see them.`,
+        body:`HR has released the results of ${people} to you.${p?.both===true?' They can see their own results as well.':' They cannot see their own results yet, so you can talk them through first.'}${moved?` The ${ORGANISATION_NAME_DEFAULTS.en['groupRoot.one']} CEO moved ${moved===1?'1 of them':`${moved} of them`}.`:''} Open What you led to see them.`,
         linkPath:'/performance/led'};
     },
   },
@@ -784,6 +896,12 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
         body: `payrollReadiness.reminder.body.${own && approvals ? 'both' : approvals ? 'approvals' : 'own'}`, linkPath: '/' };
     },
   },
+  // Board 773bab8f — Support Tickets. In-app only (no email category in stage 1). Stored as message KEYS with the Ticket
+  // ID as the body; the bell renders them in the reader's language (supportTickets.notifications.* in all six catalogues).
+  // Never the subject, description, a reply or a note. The desk (the HR administrators of the ticket's company, reader
+  // port supportDesk) hears of new tickets, the writer's replies and the writer's "No, reopen"; the writer hears of the
+  // desk's replies, requests for information, resolution, closing (by the desk or after 7 days) and a desk reopen.
+  ...supportTicketRecipes(readers,{category:'support_tickets'}),
   // Shared bulk-job kernel (core/bulk-job-worker.ts): the person who started a background import is told when it
   // finished, failed or was stopped. Only the job's recorded notice event, appended by its creator, resolves a recipient
   // (app.bulk_job_notice_recipients, migration 5011). In-app only (no email category). Stored as message KEYS like the
@@ -799,6 +917,25 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
         : { severity: 'info', title: 'Background job finished', body: 'Open the page where you started it to see the outcome.', linkPath: '/' };
     },
   },
+  // 6e7d2d2f plan point 7 (core/payroll-txn-submission.ts, core/payroll-txn-submission-transfer.ts): a company's
+  // reviewers hear of a Submitted or Resubmitted submission; the submitter hears it was Returned, Rejected, Transferred
+  // or Partly transferred. Recipients come from app.payroll_txn_submission_notice_recipients (migration 10180): reviewer
+  // rows of the submission's company, or the submitter's own login, each at its current employment. A transfer notifies
+  // only when it changed the status (payload notify), so a retry that moves nothing new is silent. Stored as a message
+  // KEY title and a "reference · pay month · company" body (owner, 19 Dec 2026: the company named); no amount, count,
+  // employee or reason. In-app only (no email category).
+  ...Object.fromEntries((Object.keys(SUBMISSION_NOTICE_EVENTS) as (keyof typeof SUBMISSION_NOTICE_EVENTS)[]).map(eventType=>[eventType,{
+    recipientAudience:'reader' as const,
+    kind: eventType,
+    category: null,
+    recipientPort:'payrollSubmissionNotice' as const,recipients:readers.payrollSubmissionNotice,
+    ...(eventType.endsWith('transferred')?{recipientGuard:{field:'notify' as const,equals:true as const}}:{}),
+    render: (p:NotificationPayload,ev:EventRef):Rendered => {
+      const text=submissionNoticeText(eventType,p);
+      return { severity: eventType.endsWith('submitted')?'action':'info', title: text?.title ?? 'Transaction submission updated',
+        body: text?.body ?? '', linkPath: `/payroll/transaction-submission/${ev.aggregateId}` };
+    },
+  }])),
 };
  for(const entry of Object.values(registry))for(const spec of Array.isArray(entry)?entry:[entry])assertNotificationRecipeAudience(spec,readers);
  // One installed guard description powers both the pure caller and native

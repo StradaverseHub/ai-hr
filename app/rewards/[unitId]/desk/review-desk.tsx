@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import type { RewardFlag } from '@/packs/rewards/model';
 import type { DeskRow, DeskSummary, DeskTotals } from './desk-model';
 import { saveRewardCell, type RewardCellField, type RewardCellResult } from '../../actions';
+import { saveTeamCell } from '../team/team-actions';
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'failed';
 type Pending = { entryId: string; field: RewardCellField; value: string };
@@ -10,6 +11,8 @@ type DeskState = {
   unitId: string; revision: number; summary: DeskSummary; totals: DeskTotals; flags: readonly RewardFlag[];
   rows: Readonly<Record<string, DeskRow>>; saveState: SaveState; stale: boolean; error: string;
   flagsOpen: boolean; setFlagsOpen: (open: boolean) => void;
+  /** 6cf6ad1c: at the CTRO step every figure change is an override and carries this reason (at least 10 characters). */
+  override: boolean; overrideReason: string; setOverrideReason: (reason: string) => void;
   save: (entryId: string, field: RewardCellField, value: string) => Promise<RewardCellResult>;
   retry: () => void;
 };
@@ -27,9 +30,9 @@ export function useOptionalReviewDesk() { return useContext(DeskContext); }
  * recalculated row, tiles, Total row and flags; nothing is recalculated here. A save refused because the
  * review changed elsewhere sets `stale`, which shows a Reload banner instead of an error page.
  */
-export function ReviewDeskProvider({ unitId, revision: initialRevision, summary: initialSummary, totals: initialTotals, flags: initialFlags, rows: initialRows, filters, children }: {
+export function ReviewDeskProvider({ unitId, revision: initialRevision, summary: initialSummary, totals: initialTotals, flags: initialFlags, rows: initialRows, filters, children, override = false }: {
   unitId: string; revision: number; summary: DeskSummary; totals: DeskTotals; flags: readonly RewardFlag[]; rows: readonly DeskRow[];
-  filters: Record<string, string>; children: ReactNode;
+  filters: Record<string, string>; children: ReactNode; override?: boolean;
 }) {
   const [revision, setRevision] = useState(initialRevision);
   const [summary, setSummary] = useState(initialSummary);
@@ -42,6 +45,9 @@ export function ReviewDeskProvider({ unitId, revision: initialRevision, summary:
   const [stale, setStale] = useState(false);
   const [error, setError] = useState('');
   const [flagsOpen, setFlagsOpen] = useState(false);
+  const [overrideReason, setOverrideReason] = useState('');
+  const reasonRef = useRef('');
+  reasonRef.current = overrideReason;
   const latest = useRef(initialRevision);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const failed = useRef<Pending | null>(null);
@@ -50,7 +56,7 @@ export function ReviewDeskProvider({ unitId, revision: initialRevision, summary:
     const run = queue.current.then(async (): Promise<RewardCellResult> => {
       setSaveState('saving'); setError('');
       let result: RewardCellResult;
-      try { result = await saveRewardCell(unitId, latest.current, entryId, field, value, filters); }
+      try { result = override ? await saveTeamCell(unitId, latest.current, entryId, field, value, filters, reasonRef.current) : await saveRewardCell(unitId, latest.current, entryId, field, value, filters); }
       catch { result = { ok: false, stale: false, error: '' }; }
       if (result.ok) {
         latest.current = result.revision; failed.current = null;
@@ -67,9 +73,9 @@ export function ReviewDeskProvider({ unitId, revision: initialRevision, summary:
     });
     queue.current = run.catch(() => undefined);
     return run;
-  }, [unitId, filters]);
+  }, [unitId, filters, override]);
   const retry = useCallback(() => { const last = failed.current; if (last) void save(last.entryId, last.field, last.value); }, [save]);
-  const value = useMemo(() => ({ unitId, revision, summary, totals, flags, rows: availableRows, saveState, stale, error, flagsOpen, setFlagsOpen, save, retry }),
-    [unitId, revision, summary, totals, flags, availableRows, saveState, stale, error, flagsOpen, save, retry]);
+  const value = useMemo(() => ({ unitId, revision, summary, totals, flags, rows: availableRows, saveState, stale, error, flagsOpen, setFlagsOpen, save, retry, override, overrideReason, setOverrideReason }),
+    [unitId, revision, summary, totals, flags, availableRows, saveState, stale, error, flagsOpen, save, retry, override, overrideReason]);
   return <DeskContext.Provider value={value}>{children}</DeskContext.Provider>;
 }

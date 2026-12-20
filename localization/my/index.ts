@@ -2,7 +2,8 @@ import {MY_DOCUMENT_MERGE_KEYS} from './document-merge';
 import {replayMyTaxBasis,boundMyTaxBasis} from './tax-basis-replay';
 import {ocbcBankPaymentFiles} from './ocbc-payment';
 import {childReliefTableHeadCount} from './statutory-tables';
-import {getTaxSelectionMY,getTaxSelectionsMY,saveTaxSelectionMY,initializeHiredTaxSelectionMYTx,initializeTransferredTaxSelectionMYTx,resolveTaxSelectionMY} from './tax-selection';
+import {getTaxSelectionMY,getTaxSelectionsMY,saveTaxSelectionMY,initializeHiredTaxSelectionMYTx,initializeTransferredTaxSelectionMYTx,resolveTaxSelectionMY,resolveTaxSelectionsMY,hiredTaxSelectionValuesMY,hiredTaxSelectionEventPayloadMY} from './tax-selection';
+import {prepareNewStatutoryProfileMY,statutoryProfileEventPayloadMY} from './statutory';
 import {listTaxSchemeDeclarationsMY,saveTaxSchemeDeclarationMY,revokeTaxSchemeDeclarationMY,resolveTaxSchemeMY} from './tax-scheme-declarations';
 import { MY_EA_REPORTING } from './ea-reporting';
 /**
@@ -14,8 +15,9 @@ import { convertLegacyEpfTopupsMY } from './epf-topup-conversion-db';
 import { legacyTopupConversionCsv } from './epf-topup-conversion';
 import { readReviewedTp3OpeningMYTx,prepareReviewedTp3OpeningMYTx,canMaintainPassportProfileMY,canMaintainBankProfileMY,readReviewedPassportMYTx,prepareReviewedPassportMYTx,prepareReviewedBankMYTx,readReviewedStatutoryEditableMYTx,reviewedStatutoryChoiceMetadataMYTx,readReviewedStatutoryLabelsMYTx,lockReviewedStatutoryProfileMYTx,withStatutoryProfileWriteMY,prepareReviewedStatutoryProfileMYTx,confirmReviewedStatutoryProfileMYTx,readReviewedStatutoryProfileReferenceMYTx,correctAccidentalHrdfOptOutsMY, defaultSocsoEisNumber, dobFromIC, getStatutoryProfileMY, getStatutoryProfilesMYTx, getStatutoryEditSnapshotMY, isValidIC, normalizeIC, setBankProfileMY, setRegistrationNumbersMY, setIcProfileMY, canApplyIcProfileChangeMY, setOthersStatutoryMY, setPassportProfileMY, validatePassportProfileMY, setStatutoryProfileMY, initializeHiredStatutoryMY, setTaxProfileMY, setTp3ProfileMY, taxNumberSharedWithMY } from './statutory';
 import { annualEntitlement, entitlement, MY_LEAVE_TYPES } from './leave';
-import { MY_HOLIDAYS_2026, MY_STATES } from './holidays';
+import { MY_HOLIDAY_CALENDARS, MY_HOLIDAYS_2026, MY_STATES } from './holidays';
 import {
+  annualTaxFor,
   childReliefAmountFor,
   eis,
   epf,
@@ -31,6 +33,7 @@ import {
 } from './payroll';
 // 04b88724 — the child-relief derivation's own leaf (db-free, so the client slice can serve it too).
 import { childReliefFor, childReliefPrices } from './child-relief';
+import { autoSocsoCategoryMY, eisAutoReasonMY, socsoEisResidencyMY } from './socso-category';
 import {
   DEFAULT_MY_STATUTORY,
   MY_EPF_THIRD_SCHEDULE_PART_A,
@@ -67,7 +70,7 @@ import {
   validateStatutoryRuleset,
 } from './statutory-config';
 import { companyRegistrationReadinessMY } from './company-registration-readiness';
-import { initializeCompanyStatutoryMY, getCompanyStatutoryMY, listCompanyStatutoryMY, setCompanyStatutoryMY } from './company-statutory';
+import { initializeCompanyStatutoryMY, getCompanyStatutoryMY, listCompanyEpfRoundingMY, listCompanyStatutoryMY, setCompanyStatutoryMY } from './company-statutory';
 import { eaCompaniesInYear, eaStatement, MY_PLANNED_FORMS, MY_REPORTS, MY_STATUTORY_LINKS } from './reports';
 import { cp39PaymentFile } from './cp39-file';
 import { pcb2iiStatement } from './pcb2ii';
@@ -89,6 +92,7 @@ export const myPack: CountryPack = {
   statutory: {
     set: setStatutoryProfileMY,
     initializeForHire: initializeHiredStatutoryMY,
+    hireGroup:{prepareNewProfile:prepareNewStatutoryProfileMY,profileEventPayload:statutoryProfileEventPayloadMY,taxSelectionValues:hiredTaxSelectionValuesMY,taxSelectionEventPayload:hiredTaxSelectionEventPayloadMY},
     withWrite:withStatutoryProfileWriteMY,
     reviewed:{readEditable:readReviewedStatutoryEditableMYTx,choices:reviewedStatutoryChoiceMetadataMYTx,labels:readReviewedStatutoryLabelsMYTx,lockSubject:lockReviewedStatutoryProfileMYTx,prepare:prepareReviewedStatutoryProfileMYTx,confirm:confirmReviewedStatutoryProfileMYTx,readReference:readReviewedStatutoryProfileReferenceMYTx},
     get: getStatutoryProfileMY,
@@ -157,6 +161,8 @@ export const myPack: CountryPack = {
     // Rung 5c — the group Organization admin panel reads every company's statutory row through the pack.
     list: listCompanyStatutoryMY,
     readiness: companyRegistrationReadinessMY,
+    // Board e742b5d2 — Payroll Settings ▸ Statutory Configuration ▸ EPF: the rounding-method card.
+    listEpfRounding: listCompanyEpfRoundingMY,
   },
   leave: {
     types: MY_LEAVE_TYPES,
@@ -164,11 +170,14 @@ export const myPack: CountryPack = {
     annualEntitlement,
   },
   holidays: MY_HOLIDAYS_2026,
+  // 0c726f32 — the published calendars (2026, 2027) the Holidays screen can load.
+  holidayCalendars: MY_HOLIDAY_CALENDARS,
   payroll: {
     replayTaxBasis: replayMyTaxBasis,
     boundTaxBasis: boundMyTaxBasis,
     statutory,
     resolveTaxScheme:resolveTaxSelectionMY,
+    resolveTaxSchemes:resolveTaxSelectionsMY,
     // r356 — ONE replay of the prior months' PCB accumulators, for the kernel AND for the multicycle
     // worksheet's model of an already-paid month. They were two copies and the copy drifted twice in two
     // rounds (zakatRebateTp1, then Sigma(Y-K) moving off gross_pay onto bases.pcb); the fold's own header
@@ -180,8 +189,18 @@ export const myPack: CountryPack = {
     openingAccumulatorsFromTp3,
     epf,
     socso,
+    // Board f9b437f4 — which SOCSO category "Auto" means for one employee-month (entry age for a non-citizen).
+    autoSocsoCategory: autoSocsoCategoryMY,
+    // Board f9b437f4 revision 3 — SOCSO and EIS residency from the Nationality (and the Permanent Resident tick), and the
+    // EIS Auto reason for it: the same leaf the multicycle worksheet and the SOCSO & EIS card read.
+    socsoEisResidency: socsoEisResidencyMY,
+    eisAutoReason: eisAutoReasonMY,
     eis,
     pcbMonth,
+    // 84c6bd0d — the Table 1 row (M, R, B) and annual tax for a chargeable income, by the engine's own
+    // `annualTaxFor`. The PCB detail page names P₂'s row with it; the engine itself still calls it inline.
+    pcbAnnualTaxBand: (P: number, category: number, bands: Parameters<typeof annualTaxFor>[2]) =>
+      annualTaxFor(P, category as Parameters<typeof annualTaxFor>[1], bands),
     overtimePay,
     hrdfLevy,
     // Feedback c2ea9567 — the rate hrdfLevy applies, stamped beside the HRDF wages on the payslip.

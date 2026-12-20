@@ -34,6 +34,18 @@ describe('canonical total-setting maintenance lineage',()=>{
   const native:HistoryContributionState={version:1,baselineSnapshotId:'native-copy',chains:{'destination:basic':[{attemptId:null,item:item('BASIC','900.00')}]}};
   const imported=appendHistoryContribution(native,'A',[item('BASIC','1000.00')],'replace');expect(retainedNativeHistoryBaseline(imported)).toEqual(native);expect(amounts(native)).toEqual({BASIC:'900.00'});
  });
+ it('reads an untaxed paid allowance (the engine\'s reimburse bucket) as allowance, as the payslip pays it',()=>{
+  // Production 1 Dec 2026: an allowance with every statutory tick off is paid in the `reimburse` bucket and counted in the
+  // payslip's allowance figure. Its only bucket used to be ignored, so the line had no destination and the whole file was
+  // refused as "The original cash item destination is ambiguous."
+  const codes=new Map<string,ImportCodeEntry>([['BASIC',{code:'BASIC',label:'Basic',destination:'basic',direction:'earning',source:'statutory',basicSalaryOwner:true}],['TRV',{code:'TRV',targetCode:'TRV',ownerId:'TRV',label:'Travel',destination:'allowance',direction:'earning',source:'component'}],['MEAL',{code:'MEAL',targetCode:'MEAL',ownerId:'MEAL',label:'Meal',destination:'allowance',direction:'earning',source:'component'}]]);
+  const values={basicSalary:'1000.00',allowance:'350.00',overtimePay:'0.00',bonus:'0.00',grossPay:'1350.00',otherDeductions:'0.00',totalDeductions:'0.00',netPay:'1350.00',employerCost:'1350.00',
+   statutory:{componentLines:[{code:'TRV',amount:150,buckets:[{bucket:'reimburse',amount:150}]},{code:'MEAL',amount:200,buckets:[{bucket:'wage',amount:120},{bucket:'reimburse',amount:80}]}]}};
+  const items=maintenanceNativeItems(values as never,codes);
+  expect(items.filter(item=>item.destination==='allowance').map(item=>[item.code,item.amount])).toEqual([['MEAL','200.00'],['TRV','150.00']]);
+  // A line whose money genuinely went to two different payslip figures is still held.
+  expect(()=>maintenanceNativeItems({...values,statutory:{componentLines:[{code:'TRV',amount:150,buckets:[{bucket:'reimburse',amount:100},{bucket:'ot',amount:50}]}]}} as never,codes)).toThrow(/cash item destination is ambiguous/);
+ });
  it('holds unknown or inexact original statutory amounts instead of coercing null to zero or rounding them',()=>{
   const values={basicSalary:'1000.00',allowance:'0.00',overtimePay:'0.00',bonus:'0.00',grossPay:'1000.00',otherDeductions:'0.00',totalDeductions:'0.00',netPay:'1000.00',employerCost:'1000.00',statutory:{pcb:null}},codes=new Map<string,ImportCodeEntry>([['BASIC',{code:'BASIC',label:'Basic',destination:'basic',direction:'earning',source:'statutory',basicSalaryOwner:true}],['PCB',{code:'PCB',label:'PCB',destination:'pcb',direction:'deduction',source:'statutory'}]]);
   expect(()=>maintenanceNativeItems(values,codes)).toThrow(/original PCB amount/);expect(()=>maintenanceNativeItems({...values,statutory:{pcb:0.001}},codes)).toThrow(/inexact/);expect(maintenanceNativeItems({...values,statutory:{pcb:0}},codes).find(item=>item.code==='PCB')?.amount).toBe('0.00');

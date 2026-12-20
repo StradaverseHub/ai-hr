@@ -68,7 +68,7 @@ const ALL_TABLES = [
   'performance_assessment_summary',
   'performance_assessment_catalogue','performance_assessment_reminder_run','performance_assessment_reminder_recipient','performance_assessment_reminder_epoch',
   'performance_onehr_cycle', 'performance_onehr_review', 'performance_onehr_panel', 'performance_onehr_calibration', 'performance_onehr_calibration_entry', 'performance_onehr_plan', 'performance_onehr_evidence', 'performance_onehr_result',
-  'attendance_workflow_cc_delivery', 'attendance_workflow_preview', 'attendance_workflow_template', 'attendance_workflow_setting', 'attendance_workflow_request', 'attendance_workflow_decision',
+  'leave_approval_cc_delivery', 'attendance_workflow_cc_delivery', 'attendance_workflow_preview', 'attendance_workflow_template', 'attendance_workflow_setting', 'attendance_workflow_request', 'attendance_workflow_decision',
   'reward_company_exclusion','reward_access_source_epoch','reward_access_bootstrap','reward_access_observation','reward_access_request','reward_cycle', 'reward_unit', 'reward_member', 'reward_entry', 'reward_decision', 'reward_calendar',
   // Approved Review Plans and history have explicit fixture-reset ownership (ADR-0071).
   'reward_plan_year_company','reward_plan_year','reward_person_history',
@@ -89,6 +89,8 @@ const ALL_TABLES = [
   'compensation', 'employee_statutory_my', 'people_general_policy', 'people_nric_admission', 'tenant_counter',
   // ADR0128: explicitly reset both legacy and versioned System Testing records.
   'test_execution_attachment', 'test_catalogue_update', 'test_run', 'test_execution', 'test_assignment', 'test_case_version', 'test_case',
+  // Board 773bab8f — Support Tickets (migration 10130).
+  'support_ticket_upload', 'support_ticket_attachment', 'support_ticket_event', 'support_ticket_message', 'support_ticket', 'support_ticket_counter',
   'feedback_attachment', 'feedback_plan_revision', 'feedback_block', 'feedback_request',
   // 6d671f44 — Create New Employee drafts (migration 0337). Listed explicitly rather than left to the
   // TRUNCATE ... CASCADE from `tenant`: the ADR-0071 note below is what happens when a table is only
@@ -144,6 +146,15 @@ const ALL_TABLES = [
   // leaked template would trip the (tenant, leave_type, lower(name)) partial-unique index in a later test
   // file, and a leaked archive row would be counted by the listing/CSV assertions.
   'entitlement_template', 'entitlement_eligibility_rule', 'entitlement_reset_archive',
+  // 16282297 (10040) — a named selection's members. Cascades from its rule, listed explicitly per the convention above.
+  'entitlement_eligibility_member',
+  // f03e1456 (10190) — the leave reason list: a leaked name would trip the (tenant, lower(name)) unique index later.
+  'leave_reason',
+  // 6e7d2d2f (10180) — Payroll Transaction Submission: grants, reviewers, submissions and their children, listed explicitly.
+  'payroll_txn_submission_action', 'payroll_txn_submission_attachment', 'payroll_txn_submission_line_version', 'payroll_txn_submission_line',
+  'payroll_txn_submission', 'payroll_txn_submitter_pay_item', 'payroll_txn_submitter_grant', 'payroll_txn_submission_reviewer',
+  // 6e7d2d2f (10210) — a company's monthly cut-off day for Transaction Submissions.
+  'payroll_txn_submission_setting',
   'tp1_relief', 'employee_tp3_draft',
   'employee_dependent',
   // 23ad620e — emergency-contact register: a leaked live 'primary' row would trip the partial unique
@@ -383,7 +394,10 @@ async function seedBaseImpl(): Promise<Base> {
     // leave type that EXISTED before 0471, and every such type reads true (today's behaviour). The column
     // DEFAULT is false (types created from now on start switched off), so leaving it out would switch
     // cancellation off for every test that gives back approved Annual Leave. Tests of the switch itself set it.
-    .values({ tenantId, code: 'ANNUAL', name: 'Annual Leave', paid: true, allowNegativeBalance: true, employeeCancelApproved: true })
+    // AI-native S6b: `aiSensitive: false`, as 9500 and the seed mark Annual Leave. The column DEFAULT is true (a new type
+    // keeps its name from the AI until an administrator clears the mark), so leaving it out would withhold "Annual Leave"
+    // from every AI turn test. Tests of the mark create their own types.
+    .values({ tenantId, code: 'ANNUAL', name: 'Annual Leave', paid: true, allowNegativeBalance: true, employeeCancelApproved: true, aiSensitive: false })
     .returning({ id: schema.leaveType.id });
   // No default leave_policy here: policies now genuinely override the statutory floor
   // (max(floor, policy) at grant), so the base tenant stays floor-only and tests that

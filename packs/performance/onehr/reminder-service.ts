@@ -98,8 +98,13 @@ export async function previewAssessmentReminder(ctx:SessionContext,cycleId:strin
  return withTenant(ctx,async tx=>{
   await access(tx,cycleId);const state=await fresh(tx,ctx.tenantId),current=await work(tx,cycleId,state);
   // VF-07: employment through the OneHR projection view (HR: its own rows, unchanged).
-  const [employee]=await tx.select({id:onehrEmployment.id,name:onehrLabel.labelOrPerson(person.fullName,onehrEmployment.id),visiblePersonId:person.id,firstName:person.firstName,fullName:person.fullName}).from(onehrEmployment).leftJoin(person,eq(person.id,onehrEmployment.personId)).where(and(eq(onehrEmployment.employeeCode,code),sql`app.onehr_admin(${onehrEmployment.companyId})`,sql`(${person.id} is not null or ${onehrLabel.visible(onehrEmployment.id)})`));
-  if(!current||!employee||!current.graph.actors.some(actor=>actor.employmentIds.includes(employee.id)))throw Error('No employee with that ID is available in this cycle and your scope.');
+  const candidates=await tx.select({id:onehrEmployment.id,name:onehrLabel.labelOrPerson(person.fullName,onehrEmployment.id),visiblePersonId:person.id,firstName:person.firstName,fullName:person.fullName}).from(onehrEmployment).leftJoin(person,eq(person.id,onehrEmployment.personId)).where(and(eq(onehrEmployment.employeeCode,code),sql`app.onehr_admin(${onehrEmployment.companyId})`,sql`(${person.id} is not null or ${onehrLabel.visible(onehrEmployment.id)})`));
+  // a1412a3d: one Employee ID may name several employment periods of one person (Rehired, Keep existing Employee
+  // ID). The preview is about the period that takes part in THIS cycle; more than one such period is refused.
+  const inCycle=current?candidates.filter(candidate=>current.graph.actors.some(actor=>actor.employmentIds.includes(candidate.id))):[];
+  if(inCycle.length>1)throw Error('This Employee ID names more than one employment period in this cycle. Review the cycle population before previewing.');
+  const employee=inCycle[0];
+  if(!current||!employee)throw Error('No employee with that ID is available in this cycle and your scope.');
   const actors=current.graph.actors.filter(actor=>actor.employmentIds.includes(employee.id));if(actors.length!==1)throw Error('This employee has more than one active account. Review the account mapping before previewing.');
   const actor=actors[0],recipient=current.recipients.find(recipient=>recipient.userId===actor.userId),tasks=recipient?.tasks??[];
   const mailRoutes=await routes(tx,cycleId,state);

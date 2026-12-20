@@ -16,7 +16,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 
 type Locale='en'|'ms'|'zh'|'vi'|'ta'|'th';
-const CATALOGUES={en,ms,zh,vi:vi_,ta,th};
+const CATALOGUES=typedCatalogues({en,ms,zh,vi:vi_,ta,th});
 const messagesFor=(locale:Locale)=>withAiCentre(locale,CATALOGUES[locale] as Record<string,unknown>) as typeof en & {aiCentre:Record<string,any>;today:Record<string,any>};
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'ta'|'th',session:null as unknown,reads:[] as string[],canChange:false,certificateMet:true,
  sponsorLost:false,undo:{posts:[] as unknown[],result:{kind:'undone',by:'employee'} as unknown},levelA:2,conditionA:'roster_end',promoteLevel:1,promoteUndo:3,
@@ -104,6 +104,7 @@ import LoopsPage from '../app/control-tower/loops/page';
 import {resolveServerTree} from './helpers/server-tree';
 import PromoteLoopPage from '../app/control-tower/loops/[loop]/promote/page';
 import {LoopCards} from '../components/today/loop-cards';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const TENANT='00000000-0000-4000-8000-0000000000a1';
 const SESSIONS={

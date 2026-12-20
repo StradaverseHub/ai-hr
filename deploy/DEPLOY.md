@@ -59,6 +59,17 @@ isolated so it can never disturb the incumbent:
 - **Memory cap** — keep the `MemoryHigh`/`MemoryMax` lines in `aihr.service` so that under memory
   pressure the kernel kills AI HR, never the neighbour. Cap the one-time build too:
   `NODE_OPTIONS=--max-old-space-size=2048 nice -n 10 pnpm build`.
+- **Web heap** — size the web process's V8 heap for every route, not for start-up. `next start` keeps each route's
+  modules and manifest once it has served that route, and never unloads them. Measured on the 16 Dec 2026 build
+  (1,011 routes, `preloadEntriesOnStart: false` in `next.config.ts`): about 180 MB live at start, 600–680 MB after
+  staging's own pages, and about 850 MB once every route has been served. A heap flag below that does not fail at
+  start: the process ends with "JavaScript heap out of memory" hours or days later, and systemd restarts it. Staging's
+  `--max-old-space-size=768` did this three times on 15–16 Dec. For `aihr.service`, set
+  `NODE_OPTIONS=--max-old-space-size=1280` (at least) in the unit's environment file rather than relying on Node's
+  default, which depends on the host's memory. Keep `MemoryMax` about 700 MB above the flag for the young generation,
+  code and native buffers: `MemoryHigh=1536M` and `MemoryMax=2G` in the template. A `MemoryHigh` below the working set
+  makes the kernel reclaim from the process continuously, which shows as swap. Measure again when the route count
+  grows. (`aihr-customer.service` unsets `NODE_OPTIONS` and gives the web process 10–12 GiB; see `CUSTOMER.md`.)
 
 ## 0. Prerequisites on the server
 
@@ -108,6 +119,23 @@ sudo -u postgres psql -X -v ON_ERROR_STOP=1 --dbname=ai_hr --file=deploy/runner-
 ```
 
 Without it the 03:00 review sweep exits 1 for every tenant with notifications, and the minute notification sweep fails whenever events are pending (staging, 25 October to 4 November 2026). `deploy.sh` refuses at `phase=notification-role` until it is present.
+
+### Rewards upload reader prerequisite (8690)
+
+A release that applies `8690_reward_upload_checker_rule` to an installation whose ledger predates it needs the
+installation DBA immediately around the migration, because the migration replaces a function owned by the confined role
+`ai_hr_reward_upload_reader`. Run the migration with `--migrate-only` between the two scripts, then resume the regular
+deployment:
+
+```sh
+sudo -u postgres psql -X -v ON_ERROR_STOP=1 --dbname=ai_hr --file=deploy/runner-control/reward-upload-reader-prerequisite.sql
+# the release's migration (--migrate-only)
+sudo -u postgres psql -X -v ON_ERROR_STOP=1 --dbname=ai_hr --file=deploy/runner-control/reward-upload-reader-cleanup.sql
+```
+
+Run the cleanup whether the migration passed or failed. Without the prerequisite, 8690 refuses with a message naming it
+and the migration transaction applies nothing. Both scripts are safe to repeat and change no table row. This privileged
+step needs the owner's approval on every installation.
 
 ### Rewards database prerequisite
 
@@ -192,6 +220,16 @@ sudo visudo -cf /etc/sudoers.d/aihr-restart   # must print "parsed OK"
 ```
 
 Edit `deploy/aihr-sudoers` first if your deploy user isn't `ubuntu` or `systemctl` isn't at `/usr/bin/systemctl`. Without this, just run `sudo systemctl restart aihr` yourself after each `deploy.sh`.
+
+### Staging only: passwordless import-worker upgrade
+
+On the **staging** server the owner may also install the hash-pinned `aihr-worker-upgrade` helper and its one
+sudoers line (`deploy/systemd/aihr-worker-upgrade-sudoers`), so a release session upgrades `aihr-bank-import`
+without a password. It installs only worker packages signed by the main/alpha `bank-import-worker-package`
+workflow for the exact web source staging runs, under a held staging lease, and refuses on any other host.
+Steps, checks and rollback: [systemd/BANK-IMPORT.md](systemd/BANK-IMPORT.md#passwordless-staging-worker-upgrade-aihr-worker-upgrade-adr-0185);
+decision: [ADR-0185](../docs/adr/0185-passwordless-staging-worker-upgrade.md). **Never install it on production.**
+Production worker updates keep the owner's manual sudo (`production-drain`/`production-activate`).
 
 ## AI custody and transcript retention
 
@@ -367,6 +405,13 @@ cannot provision a tenant itself, and that is the point, not a limitation to wor
 * * * * * cd /opt/ai-hr && /opt/node20/bin/node --env-file=.env.production --import tsx scripts/provision-runner.ts >> /home/ubuntu/aihr-cron-logs/provision.log 2>&1
 ```
 
+**Preferred on an installed host: the resident service.** `deploy/scheduled-jobs/` runs this runner and the workflow
+notification sweep in one long-running user service, `aihr-scheduled-jobs.service`. It runs as the same user with
+the same `.env.production`, keeps each job's once-only lock, cadence, log file, heartbeat and failure alerts, and
+avoids the cold `node --import tsx` start and new database connections each minute. An administrator installs it with
+`deploy/scheduled-jobs/install.sh` (it comments out this crontab line); see [its README](scheduled-jobs/README.md).
+The crontab line below remains the fallback, and it takes the same advisory lock, so the two never overlap.
+
 **Env contract: `MIGRATION_DATABASE_URL` only.** It runs as the table owner, which is exactly why it is a
 separate process — the credentials that can create a tenant are kept out of the application. It does not
 read `DATABASE_URL`; no app-role service is called. `NEXT_PUBLIC_APP_URL` is read if set, to build an
@@ -460,6 +505,10 @@ AIHR_ALERT_COMMAND=curl -sS -X POST -d @- https://your-webhook.example/aihr
 30 3 * * * cd /opt/ai-hr && deploy/cron-alert.sh entitlement-alarm /home/ubuntu/aihr-cron-logs/entitlement-alarm.log /opt/node20/bin/node --env-file=.env.production --import tsx scripts/entitlement-alarm.ts
 15 * * * * cd /opt/ai-hr && deploy/cron-alert.sh ai-alerts /home/ubuntu/aihr-cron-logs/ai-alerts.log /opt/node20/bin/node --env-file=.env.production --import tsx scripts/ai-alerts.ts
 10 0 * * * cd /opt/ai-hr && deploy/cron-alert.sh access-effective-company /home/ubuntu/aihr-cron-logs/access-effective-company.log /opt/node20/bin/node --env-file=.env.production --import tsx scripts/access-effective-company-check.ts
+20 0 * * * cd /opt/ai-hr && deploy/cron-alert.sh access-visible-employment /home/ubuntu/aihr-cron-logs/access-visible-employment.log /opt/node20/bin/node --env-file=.env.production --import tsx scripts/access-visible-employment-check.ts
+*/10 * * * * cd /opt/ai-hr && deploy/cron-alert.sh access-visible-employment-rebuild /home/ubuntu/aihr-cron-logs/access-visible-employment-rebuild.log /opt/node20/bin/node --env-file=.env.production --import tsx scripts/access-visible-employment-check.ts --rebuild-only
+5-55/10 * * * * cd /opt/ai-hr && AIHR_VISIBILITY_WALKTHROUGH=on flock -n /tmp/aihr-visibility-walkthrough.lock deploy/cron-alert.sh visibility-walkthrough /home/ubuntu/aihr-cron-logs/visibility-walkthrough.log /opt/node20/bin/node --env-file=.env.production --import tsx scripts/visibility-walkthrough.ts
+40 0 * * * cd /opt/ai-hr && deploy/cron-alert.sh payroll-read-access /home/ubuntu/aihr-cron-logs/payroll-read-access.log /opt/node20/bin/node --env-file=.env.production --import tsx scripts/payroll-read-access-check.ts
 ```
 
 The `ai-alerts` line (WP12, review R20) is **documented here, not installed**; the release owner adds it. It is a
@@ -479,6 +528,87 @@ operator fixes the cause and runs `select app.access_effective_company_retrust('
 means a tenant could not be checked. The installation's mode is `legacy` until changed with
 `select app.access_precompute_set_mode('shadow' | 'precomputed' | 'legacy')`; staging runs `shadow` under the staging
 lease, production stays `legacy` until the pilot is accepted and a separate production request changes it.
+
+The two `access-visible-employment` lines (ADR 0181 employment visibility, migration 7240) are **documented here, not
+installed**. The first runs twenty minutes after midnight Kuala Lumpur time (`20 16 * * *` on a UTC host): it rebuilds
+any tenant that is stale or past its date window, then recomputes each tenant's stored reporting reach, department
+closure and company closure from scratch and compares them with the trigger-maintained rows
+(`app.access_visible_employment_verify`). A difference marks that tenant untrusted, so its employment visibility falls
+back to the legacy walk, and the job exits `3` with the tenant id and counts only until an operator fixes the cause and
+runs `select app.access_visible_employment_retrust('<tenant id>')` as the owner. The second, every ten minutes with
+`--rebuild-only`, rebuilds tenants a large restructure marked stale (above `inline_rebuild_limit` employments in
+`access_employment_precompute_control`), so their reads return to the stored answer soon. The mode is `legacy` until
+changed with `select app.access_visible_employment_set_mode('shadow' | 'precomputed' | 'legacy')`; the same staging and
+production rules as the company pilot apply.
+
+The `visibility-walkthrough` line is **staging only, documented here, not installed**, and never goes on a production
+or customer crontab. It supplies the employment visibility shadow period's manager and department-head reads
+(addendum section 10 decision 5: 20,000 `reason=compared` reader calls in seven days, at least 2,000 with
+`relationship=1`), which administrator traffic does not produce. Every ten minutes, offset five minutes from the rebuild
+pass, it reads as the demo seed tenant's fictional line managers and department heads (current employments with a
+login that manage at least one current administrative line), through the row policies their screens use: My Team,
+Personnel, assignments, leave, approvals, people and the organisation chart, as counts only. Its guards
+(`core/visibility-walkthrough.ts`):
+
+- it does nothing unless `AIHR_VISIBILITY_WALKTHROUGH=on`, which only this crontab line sets (keep it out of
+  `.env.production`);
+- the tenant is fixed in code to the demo seed's (`db/seed-guard.ts`); if that tenant is absent, or `DEV_TENANT_ID`
+  names another one, it exits `2` without reading;
+- it reads only while the 7240 mode is `shadow` (in `legacy` or `precomputed` it exits `0` at once), so it may be
+  installed before the switch and left in place after it;
+- every transaction is `BEGIN READ ONLY` and checked before its statement; it writes nothing, not even a `job_run`
+  row, and its log carries counts only;
+- 40 statements per run by default (`AIHR_VISIBILITY_WALKTHROUGH_STATEMENTS`, at most 120), at least 100 ms apart
+  (`AIHR_VISIBILITY_WALKTHROUGH_PAUSE_MS`, default 250), over up to 6 actors (`AIHR_VISIBILITY_WALKTHROUGH_ACTORS`,
+  at most 12), a 5 s statement timeout and a 240 s run budget; `flock -n` stops a second copy. It opens one owner
+  connection (preflight only) and one application connection.
+
+Exit `2` means it refused (not the demo installation, no actor) or a read failed. Remove the line when the shadow
+period is accepted. Count the period from the PostgreSQL log, per day, with counts only:
+
+```bash
+cd /opt/ai-hr && sudo cat /var/log/postgresql/postgresql-*-main.log | /opt/node20/bin/node --import tsx scripts/access-visible-employment-shadow-report.ts -
+cd /opt/ai-hr && /opt/node20/bin/node --import tsx scripts/access-visible-employment-shadow-report.ts --through=2026-12-02 /path/to/postgresql-*.log*
+```
+
+It prints compared lines per day by `relationship=0/1`, the summed `missing` and `extra`, the fallback reasons
+(`untrusted`, `stale`, `outside_window`, `clock`), and the seven-day window against the minimum. It exits `3` if any
+compared call had a difference (each needs an explanation before the period counts), `2` if a file could not be
+read, and `0` otherwise, whether or not the minimum is met yet.
+
+The `payroll-read-access` line (ADR 0181 payroll read addendum, migration 7460 and its later steps) is **documented
+here, not installed**. It runs forty minutes after midnight Kuala Lumpur time (`40 16 * * *` on a UTC host). On the
+owner connection it runs `app.payroll_read_access_compare(step, tenant)` for every step whose mode is `shadow` or
+`precomputed` and every tenant: each user of the tenant, under their own role assignments, with and without the payroll
+reader settings, has each of the step's old and new policy pieces evaluated and compared. A difference marks that
+tenant's step untrusted, so its payroll reads use the legacy functions, and the job exits `3` with the step, tenant id
+and counts only until an operator fixes the cause and runs `select app.payroll_read_access_retrust('<step>', '<tenant
+id>')` as the owner (which compares again and trusts only a clean result). Each step is switched on its own with
+`select app.payroll_read_access_set_mode('<step>', 'shadow' | 'precomputed' | 'legacy')` (the swap takes the payroll
+tables' locks for a moment; it waits at most five seconds). `shadow` keeps the old policy text and turns on the nightly
+comparison. **The `admin_scope_memo` step (migration 9660) must be switched, including its rollback
+`select app.payroll_read_access_set_mode('admin_scope_memo', 'legacy')`, at READ COMMITTED**: plain `psql` in autocommit,
+or a transaction opened with a bare `BEGIN`, is fine. Inside a `REPEATABLE READ` or `SERIALIZABLE` transaction it is
+refused with SQLSTATE `25001` and "Change the admin_scope_memo mode under READ COMMITTED"; nothing has changed, so run the
+same statement again outside that transaction. The refusal exists because an older snapshot would miss a tenant's
+serving row committed after it began, and that tenant would keep being served. A `TRUNCATE` of
+`payroll_read_access_tenant` or `payroll_read_access_control` is refused the same way. From migration 10010 the same switch also installs the bodies of `app.is_admin_for`, `app.can_admin_payroll_for` and `app.has_role_for` in its transaction: the previous bodies for `legacy` and `shadow`, the served ones for `precomputed`; other sessions use the new bodies once the switch commits. It refuses with "is not the reviewed body" if a reviewed source was changed, and nothing changes. Other steps are not affected. Every step is `legacy` until a separate owner request switches it on staging, and production needs its own.
+
+**Hard precondition: `admin_scope_memo` stays off `precomputed` on production** (integrator decision, 17 December 2026;
+ADR 2026-12-14 access-primitive sweep, 17 December amendment). With the step at `precomputed`, every served
+administration check in a tenant walks that tenant's organisation source epoch version chain. Writers that issue one
+statement per row in one transaction still leave one version per statement, and that degrades the tenant's served
+checks until the chain is pruned or vacuumed:
+- the synchronous whole-file employee import and chat import: 4 versions per hire;
+- the employee import worker chunk: up to about 256;
+- `processCompanyOrganisationRun`, if it is ever used.
+Production may not be switched to `precomputed` until those writers stop producing hundreds of versions per
+transaction. Staging may run `precomputed` for measurement. If a tenant degrades, roll back with the `legacy` switch
+above, at READ COMMITTED.
+Recorded limit, not a blocker: the memo holds at most 7 pairs per setting (a company id's first two hex digits), so an
+administrator with four or more checked companies under one prefix walks the extra pairs on every statement, at the
+previous body's cost and never more. Staging's shared fictional tenant (about 76 companies) will show it occasionally;
+the staging re-measure reports each measured administrator's over-cap settings.
 
 The last line is **readiness 2.1 (r296) and it is a DETECTOR, not a sweep** — it changes nothing, and
 every transaction it opens is `SET TRANSACTION READ ONLY`, so the server refuses a write from it. It is
@@ -510,6 +640,10 @@ cd /opt/ai-hr && deploy/cron-alert.sh selftest /home/ubuntu/aihr-cron-logs/selft
 echo "exit=$?"                                        # 7 — the status survives
 journalctl -t aihr-cron -p err -n 5 --no-pager        # the alert line
 ```
+
+The resident `aihr-scheduled-jobs.service` (deploy/scheduled-jobs/README.md) applies this same contract to the
+provisioning runner and the notification sweep from inside its process: the same log files and heartbeat files,
+and on failure the same `logger -t aihr-cron -p user.err` line, stdout summary and `AIHR_ALERT_COMMAND`.
 
 **A job that stops running has no exit code**, so no wrapper can see it — and `scripts/review-sweep.ts`
 records that it was absent from this crontab for six weeks while every log looked fine. Each successful
@@ -713,6 +847,63 @@ readable:
       && AIHR_DEPLOY_LOG="$LOG" setsid nohup ./deploy/deploy.sh > "$LOG" 2>&1 < /dev/null & \
       echo "$LOG"
     # then: tail -f "$LOG"   and   deploy/deploy-state.sh status
+
+#### Recovering `incomplete`: announced and transferred, never launched (`aihr-announced-unlaunched-recovery/v1`)
+
+The CI operator's normal `deploy` writes `pending <candidate>`, rsyncs the source, then revalidates and
+launches. If it exits between the rsync and the launch (18 December 2026: a GitHub secondary rate limit
+during that revalidation), the box reports `state=incomplete`, `ref=<candidate>`, `stale_build=1`, and the
+service keeps serving the previous build. A normal `deploy` retry then refuses ("no complete, stable
+deployed baseline"), and it should. The GitHub calls in verification and revalidation now retry transient
+failures (rate limit, secondary limit, 5xx, network) for up to about 10 minutes, so this is rarer. It can
+still happen.
+
+Use `verify-announced-recovery`, then `deploy-announced-recovery`. Both take the normal `deploy` arguments:
+the same candidate worktree and the same gate run. The route proceeds only when ALL of these hold.
+Otherwise it refuses and says why:
+
+- `state=incomplete`, the status `ref` and the `pending` marker both name the exact verified candidate,
+  and no `deploy.sh` process is alive on the box.
+- The running build is the untouched last complete deploy. `build_id`, `built_build_id` and `built_ref`
+  equal the `current` record (`result=ok`, `exit_code=0`) and `last-ok`. That record is the baseline for
+  every later check: ledger preflight, environment snapshot `baselineBuildId`, and the grant.
+- The applied migration ledger is exactly the baseline's expected ledger. Nothing has migrated.
+- The same gate evidence verifies as for a normal deploy. The lease is valid and still in phase
+  `installing` for this candidate. On `deploy-…`, `AIHR_ANNOUNCED_REVIEWED_CONTROLLER` equals the clean
+  operator controller.
+
+It then follows the normal path. It asserts the existing `pending` marker (it never writes deploy-state
+records), re-runs the idempotent canonical source rsync, and initializes a fresh installation. It sends
+the same gate-verified CI build packet and launches it. The arrival verification is the same as for a
+normal deploy. It never builds on the host. A partly-copied source tree from the earlier attempt is not
+proven by the route's preflight. The profile check compares only `package.json`, against the candidate's.
+The re-run canonical rsync completes the copy before the launch. After the build, arrival runs the full
+`--checksum` comparison of the whole source tree, before and after owned cleanup. If either finds a
+difference, the route refuses and the previous build is retained.
+
+Before the launch, the operator refuses if the installation grant has 5 minutes or less left. `deploy.sh`
+checks expiry only after `begin` clears `pending`, which would turn a recoverable `incomplete` into
+`failed`. GitHub retry waits during the pre-launch revalidations also stop at that deadline. Both rules
+apply to the normal `deploy` as well. A refusal there leaves the state `incomplete`, and this route can
+be run again with a gate that is still under 24 hours old.
+
+If the operator controller is newer than the gate's controller, it must descend from that controller.
+`git diff --name-status --no-renames` must list only added or modified files from
+`ANNOUNCED_CONTROLLER_DELTA` (`.github/ci/announced-recovery.mjs`). Renames, copies and deletions refuse.
+In `alpha-staging.yml`, the only allowed change is these hosted tests added to the integrity step. It also
+needs a successful same-day `controller_only` diagnostic of that controller (`AIHR_RECOVERY_CONTROLLER_RUN_ID`).
+Plan, policy, grant and installer code stay byte-identical to what the gate ran.
+
+    cd /ABSOLUTE/CANDIDATE
+    AIHR_RECOVERY_CONTROLLER_RUN_ID=CONTROLLER_ONLY_RUN AIHR_SSH_CONFIG=/PRIVATE/ssh_config \
+      node --import tsx /ABSOLUTE/CONTROLLER/.github/ci/operator-release.mjs verify-announced-recovery /ABSOLUTE/CANDIDATE GATE_RUN_ID
+    # after review, with the staging lease:
+    AIHR_ANNOUNCED_REVIEWED_CONTROLLER=CONTROLLER_SHA AIHR_RECOVERY_CONTROLLER_RUN_ID=CONTROLLER_ONLY_RUN \
+      AIHR_SSH_CONFIG=/PRIVATE/ssh_config AIHR_STAGING_LEASE_FILE=/PRIVATE/lease.json \
+      node --import tsx /ABSOLUTE/CONTROLLER/.github/ci/operator-release.mjs deploy-announced-recovery /ABSOLUTE/CANDIDATE GATE_RUN_ID
+
+The gate run must still be under 24 hours old, as for any deploy. The earlier attempt's initialized
+`~/.aihr-ci-builds/<installId>` is left in place for explicit owner cleanup.
 
 ### ONE-SHOT: entitlement parity, at the ADR-0077 slice-3 deploy only
 

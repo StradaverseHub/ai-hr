@@ -50,8 +50,16 @@ describe('audited breadcrumb journeys',()=>{
  it('keeps explicit landing pages clickable and suppresses duplicate group labels',()=>{
   const active={...entry('/admin/holidays'),section:'System Configuration',parent:'System Configuration'};
   expect(resolveBreadcrumbTrail('/admin/holidays','',[],active,translate)?.parts.map(p=>p.label)).toEqual(['System Configuration','/admin/holidays']);
-  const security={...entry('/admin/users/access','Security Center'),parentHref:'/admin/security-center'};
-  expect(resolveBreadcrumbTrail('/admin/users/access','',[],security,translate)?.parts[1].href).toBe('/admin/security-center');
+  // Board 7288d2cc — a Security Center page is a child of the Security Center module row, which (like Payroll) has no
+  // landing page: the module crumb is plain text, never a link to the removed overview.
+  const security={...entry('/admin/users/access'),label:'Security & Permissions',section:null,parent:'Security Center',parentHref:null};
+  expect(resolveBreadcrumbTrail('/admin/users/access','',[],security,translate)?.parts).toEqual([
+   {label:'Security Center'},{label:'Security & Permissions'},
+  ]);
+  // A module crumb that would link to the current page itself stays text.
+  expect(resolveBreadcrumbTrail('/admin/users/access','',[],{...security,parentHref:'/admin/users/access'},translate)?.parts[0]).toEqual({label:'Security Center'});
+  const system={...entry('/admin/holidays'),section:null,parent:'System Configuration',parentHref:null};
+  expect(resolveBreadcrumbTrail('/admin/holidays','',[],system,translate)?.parts).toEqual([{label:'System Configuration'},{label:'/admin/holidays'}]);
  });
  it('has translated ancestor labels in every shipped catalogue',()=>{
   const keys=new Set([...BREADCRUMB_FAMILIES.flatMap(f=>f.steps.map(s=>s.labelKey)),...Object.values(BREADCRUMB_VIEWS).flatMap(v=>Object.values(v.labels)),'payrollConfig.colCompany']);

@@ -12,6 +12,8 @@ import {ocbcBankPaymentFiles} from '../localization/my/ocbc-payment';
 import {bankPaymentExport,companyBankProfile,companyStatutoryAuthority,payrollBatch,payslip} from '../db/schema';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import type {BankPaymentRequest} from '../localization/country-pack';
+/** 6b7f4edf — a bank download is text or Excel bytes; these files are text. */
+const textOf=(file:{content:string|Uint8Array})=>{if(typeof file.content!=='string')throw new Error('expected a text bank file');return file.content;};
 describe('Maybank configured category and immutable export owner',()=>{
  let b:Base;const day=todayInKualaLumpur(),period=day.slice(0,7),start=day.slice(0,4)+'-01-01';
  beforeAll(migrateTestDb);beforeEach(async()=>{await resetDb();b=await seedBase();});afterAll(closeAll);
@@ -31,7 +33,7 @@ describe('Maybank configured category and immutable export owner',()=>{
   const{ctx,request,batchId}=await fixture();const before=await owner.db.select().from(payslip).where(eq(payslip.batchId,batchId)),preview=await ocbcBankPaymentFiles.preview(ctx,request);
   expect(preview.recordCount).toBe(1);expect(await owner.db.select().from(bankPaymentExport)).toHaveLength(0);
   const p={...request,expectedDigest:preview.digest,requestKey:randomUUID()},file=await ocbcBankPaymentFiles.download(ctx,p);
-  expect(await ocbcBankPaymentFiles.download(ctx,p)).toEqual(file);expect(file.content.split('\r\n')[1].split('|')).toHaveLength(337);
+  expect(await ocbcBankPaymentFiles.download(ctx,p)).toEqual(file);expect(textOf(file).split('\r\n')[1].split('|')).toHaveLength(337);
   expect(await owner.db.select().from(bankPaymentExport)).toHaveLength(1);expect(await owner.db.select().from(payslip).where(eq(payslip.batchId,batchId))).toEqual(before);
   const[batch]=await owner.db.select().from(payrollBatch).where(eq(payrollBatch.id,batchId));expect(batch.status).toBe('processed');
  });
@@ -51,7 +53,7 @@ describe('Maybank configured category and immutable export owner',()=>{
   expect(await ocbcBankPaymentFiles.preview(ctx,selected)).toEqual(preview);
   await expect(ocbcBankPaymentFiles.preview(ctx,{...selected,bankProfileId:primary.id,formatId:'my.ocbc.socso'})).rejects.toMatchObject({status:409});
   const file=await ocbcBankPaymentFiles.download(ctx,{...selected,expectedDigest:preview.digest,requestKey:randomUUID()});
-  expect(file.content.trimEnd().split('\r\n').map(row=>row.split('|').length)).toEqual([42,136,28]);
+  expect(textOf(file).trimEnd().split('\r\n').map(row=>row.split('|').length)).toEqual([42,136,28]);
  });
  it('uses the approved initial blank-hash default for an existing unconfigured Maybank account',async()=>{
   const {ctx,request,batchId}=await fixture(),before=await owner.db.select().from(payslip).where(eq(payslip.batchId,batchId));
@@ -59,7 +61,7 @@ describe('Maybank configured category and immutable export owner',()=>{
   await owner.db.update(companyBankProfile).set({maybankPaymentSettings:null}).where(eq(companyBankProfile.id,request.bankProfileId));
   const preview=await ocbcBankPaymentFiles.preview(ctx,request);expect(preview.totalCents).toBe(configured.totalCents);
   const file=await ocbcBankPaymentFiles.download(ctx,{...request,expectedDigest:preview.digest,requestKey:randomUUID()});
-  const rows=file.content.trimEnd().split('\r\n').map(row=>row.split('|'));expect(rows.map(row=>row.length)).toEqual([29,337,29]);
+  const rows=textOf(file).trimEnd().split('\r\n').map(row=>row.split('|'));expect(rows.map(row=>row.length)).toEqual([29,337,29]);
   expect(rows[0].slice(3).every(field=>field==='')).toBe(true);expect(rows[2].slice(3).every(field=>field==='')).toBe(true);
   expect(await owner.db.select().from(payslip).where(eq(payslip.batchId,batchId))).toEqual(before);
  });
@@ -68,7 +70,7 @@ describe('Maybank configured category and immutable export owner',()=>{
   const{runSeq:_run,...month}=request;
   for(const[format,expected]of [['kwsp',24000],['socso',3430],['lhdn',1515],['zakat',1234]] as const){
    const p={...month,formatId:'my.maybank74.'+format},preview=await ocbcBankPaymentFiles.preview(ctx,p);expect(preview.totalCents).toBe(expected);
-   const file=await ocbcBankPaymentFiles.download(ctx,{...p,expectedDigest:preview.digest,requestKey:randomUUID()}),rows=file.content.trimEnd().split('\r\n').map(row=>row.split('|'));
+   const file=await ocbcBankPaymentFiles.download(ctx,{...p,expectedDigest:preview.digest,requestKey:randomUUID()}),rows=textOf(file).trimEnd().split('\r\n').map(row=>row.split('|'));
    expect(rows.map(row=>row.length)).toEqual([42,136,28]);if(format==='socso')expect(rows[1][39]).toBe('12.00');
   }
  });

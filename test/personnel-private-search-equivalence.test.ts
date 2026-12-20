@@ -30,6 +30,7 @@ import {readPersonnelOverview} from '../core/read';
 import {workforceViewScope} from '../core/workforce-access';
 import type {PersonnelColumnFilter} from '../lib/personnel-list-controls';
 import {closeAll,migrateTestDb,owner} from './harness';
+import {installPersonnelLeaverOwners} from './helpers/personnel-leaver-owners';
 import {legacyCreatePersonnelPrivateSearch} from './helpers/personnel-private-search-legacy';
 import {restoreWorkforceCapabilityCatalogue} from './performance/personnel-scale-fixture';
 import {installPreSearchMappingOwners,seedPersonnelSearchFixture,type PersonnelSearchFixture} from './performance/personnel-search-fixture';
@@ -249,7 +250,8 @@ beforeAll(async()=>{
  await reapply();reapply=undefined;
  progress('re-applied 5121');
 },1_200_000);
-afterAll(async()=>{try{await reapply?.();await restoreWorkforceCapabilityCatalogue();}finally{await closeAll();}},120_000);
+// The oracle replays 5121 only; re-install 7770's Personnel readers (board 02b53b36) for the next file in this worker.
+afterAll(async()=>{try{await reapply?.();await installPersonnelLeaverOwners();await restoreWorkforceCapabilityCatalogue();}finally{await closeAll();}},120_000);
 
 describe('migration 5121 keeps every Personnel search answer',()=>{
  it('reads the same organisation mapping, tags, typed facts, company choices and search rows',async()=>{

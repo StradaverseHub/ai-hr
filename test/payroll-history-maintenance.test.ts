@@ -14,12 +14,14 @@ import {readEffectiveTaxBasesTx} from '../core/payroll-tax-basis-read';
 import {previewTaxBasisRecalculation} from '../core/payroll-tax-basis';
 import {PAYROLL_HISTORY_HEADERS} from '../lib/payroll-history-import-schema';
 import {toCsv} from '../lib/csv';
-import {todayInKualaLumpur} from '../lib/hr-date';
+import {MY_STATUTORY_VERSION} from '../localization/my/statutory-tables';
 import type {PayrollHistoryMaintenanceRequest} from '../lib/payroll-history-maintenance';
 import type {HistoryContributionState} from '../lib/payroll-history-maintenance-lineage';
 import {closeAll,entitledCtx,owner,resetDb,seedBase,setModule,type Base} from './harness';
 let b:Base,ctx:SessionContext,employmentId:string,trvId:string,otherId:string;
-const year=Number(todayInKualaLumpur().slice(0,4)),period=year+'-01';
+// Historical tax replay needs verified rules for the assessment year itself, so the fixture uses the bundled
+// statutory year rather than today's: from 1 January after that year, today's year has no verified rules.
+const year=Number(MY_STATUTORY_VERSION.slice(0,4)),period=year+'-01';
 const csv=(lines:readonly [string,string][],month=period)=>Buffer.from(toCsv([Array.from(PAYROLL_HISTORY_HEADERS),...lines.map(([code,amount])=>['F001',month,'ME',code,'CO',amount])]));
 const upload=(lines:readonly [string,string][],mode?:'replace'|'update_listed')=>previewPayrollHistoryUpload(ctx,{name:'fictional.csv',content:csv(lines),...(mode?{maintenance:{version:1,mode,reason:'Reviewed fictional history maintenance'}}:{})});
 const commit=(review:Awaited<ReturnType<typeof upload>>)=>confirmPayrollHistoryUpload(ctx,{attemptId:review.attemptId,previewHash:review.plan.previewHash,confirmReplacement:true});
@@ -54,10 +56,10 @@ it('imports after employment ends without dated coverage, then corrects tax inpu
  const basis=await previewTaxBasisRecalculation(ctx,{companyId:b.companyId,year,upToMonth:2,employmentIds:[employmentId]});
  expect(basis.employees[0].months).toEqual(expect.arrayContaining([expect.objectContaining({taxable:1300})]));
  const removal=await previewPayrollHistoryRevert(ctx,corrected.attemptId);
- await revertPayrollHistoryUpload(ctx,corrected.attemptId,removal.previewHash);
+ await revertPayrollHistoryUpload(ctx,corrected.attemptId,removal.previewHash,{acknowledgeWarnings:true});
  expect((await detail()).values).toMatchObject({grossPay:'1200.00',statutory:{pcb:50,epfEmployer:130}});
  const remaining=await previewPayrollHistoryRevert(ctx,first.attemptId);
- await revertPayrollHistoryUpload(ctx,first.attemptId,remaining.previewHash);
+ await revertPayrollHistoryUpload(ctx,first.attemptId,remaining.previewHash,{acknowledgeWarnings:true});
  expect(await detail()).toMatchObject({withdrawn:true, auditTotal:4});
  const [employment]=await owner.db.select().from(schema.employment).where(eq(schema.employment.id,employmentId));
  expect(employment).toMatchObject({companyId:b.companyId,terminatedOn:year+'-01-15'});
@@ -110,7 +112,7 @@ it('keeps original GROSS/NETPAY validation and refuses mixed internal operation 
  await expect(previewPayrollHistoryMaintenanceSource(ctx,{name:'fictional.csv',content:csv([['BASIC','0.00']]),maintenance:{version:1,mode:'edit',reason:'A mismatched removal',request:{version:1,operation:'remove_batch',attemptId:randomUUID(),reason:'A mismatched removal'}}})).rejects.toThrow(/does not match/);expect((await detail()).currentRevisionId).toBe(old.currentRevisionId);
 });
 it('compatibility Revert returns a current removal plan and preserves a later correction',async()=>{
- const a=await accept([['BASIC','1000.00'],['PCB','50.00']]),b=await accept([['BASIC','1200.00'],['PCB','40.00']],'replace');const review=await previewPayrollHistoryRevert(ctx,a.attemptId);expect(review.plan.rows[0].values).toMatchObject({basicSalary:'1200.00'});expect(review.count).toBe(1);await revertPayrollHistoryUpload(ctx,a.attemptId,review.previewHash);expect((await detail()).values?.basicSalary).toBe('1200.00');const later=await previewPayrollHistoryRevert(ctx,b.attemptId);await revertPayrollHistoryUpload(ctx,b.attemptId,later.previewHash);expect((await detail()).withdrawn).toBe(true);
+ const a=await accept([['BASIC','1000.00'],['PCB','50.00']]),b=await accept([['BASIC','1200.00'],['PCB','40.00']],'replace');const review=await previewPayrollHistoryRevert(ctx,a.attemptId);expect(review.plan.rows[0].values).toMatchObject({basicSalary:'1200.00'});expect(review.count).toBe(1);await revertPayrollHistoryUpload(ctx,a.attemptId,review.previewHash,{acknowledgeWarnings:true});expect((await detail()).values?.basicSalary).toBe('1200.00');const later=await previewPayrollHistoryRevert(ctx,b.attemptId);await revertPayrollHistoryUpload(ctx,b.attemptId,later.previewHash,{acknowledgeWarnings:true});expect((await detail()).withdrawn).toBe(true);
 });
 it('rejects direct legacy pointer restoration and direct import writes when the actual granular permission is denied',async()=>{
  const first=await accept([['BASIC','1000.00'],['PCB','50.00']]),second=await accept([['BASIC','1200.00'],['PCB','40.00']]);const current=await detail(),old=await owner.db.select().from(schema.payrollHistoryImportRevision).where(eq(schema.payrollHistoryImportRevision.attemptId,first.attemptId));const own=await upload([['BASIC','900.00'],['PCB','0.00']]);

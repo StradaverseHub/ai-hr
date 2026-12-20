@@ -34,11 +34,21 @@ async function capture(name:string,element:Element){
 for(const width of [390,1280])describe(`approved payroll displays at ${width}px`,()=>{
  it('saves and reopens actual manual EPF controls three times without losing 14 or 14.01 percent',async()=>{
   await page.viewport(width,1000);const main=mount(<EpfFixture/>);let revision=0;
+  // 9d152a92: eight EPF categories, so under the 5-choice rule the category is a ChoiceSelect search box, not a
+  // native <select>. Drive it as a person does (open, search, pick the row) and read back both what it shows and
+  // what its hidden input posts, after the pick and after every reopen.
+  const manual=messages.people.detail.epfModeManualPercentage;
+  const category=()=>document.querySelector<HTMLButtonElement>('button[data-personnel-field="bank_statutory.epf_contribution.epfuimode"]')!;
+  const posted=()=>document.querySelector<HTMLInputElement>('input[type="hidden"][name="epfMode"]')!.value;
   for(const value of ['14','14.01']){
-   await page.getByRole('combobox').selectOptions('manual_percentage');
+   await page.getByRole('button',{name:/EPF Category/}).click();
+   await page.getByRole('combobox',{name:messages.common.choiceSelect.searchPlaceholder}).fill('percentage');
+   await page.getByRole('option',{name:manual,exact:true}).click();
+   expect(category().textContent).toBe(manual);expect(posted()).toBe('manual_percentage');
    await page.getByRole('spinbutton',{name:/Employee/}).fill(value);await page.getByRole('spinbutton',{name:/Employer/}).fill(value);
    for(let round=0;round<3;round++){
     await page.getByRole('button',{name:'Save and reopen fixture'}).click();revision++;
+    expect(category().textContent).toBe(manual);expect(posted()).toBe('manual_percentage');
     const employee=document.querySelector<HTMLInputElement>('input[name="epfEmployeeRate"]')!,employer=document.querySelector<HTMLInputElement>('input[name="epfEmployerRate"]')!;
     expect(employee.value).toBe(value);expect(employer.value).toBe(value);expect(employee.checkValidity()).toBe(true);expect(employer.checkValidity()).toBe(true);
     expect(screen.getByLabelText('Persisted fixture rates').textContent).toBe(`${revision} · ${(Number(value)/100).toFixed(4)} · ${(Number(value)/100).toFixed(4)}`);

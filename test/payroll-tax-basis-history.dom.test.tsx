@@ -15,6 +15,7 @@ import {TaxBasisWorkflow,type TaxBasisOptions} from '../app/payroll/income-tax-r
 import {TaxBasisHistory} from '../app/payroll/income-tax-recalculation/history-table';
 import TaxBasisPage from '../app/payroll/income-tax-recalculation/page';
 import type {TaxBasisHistoryRow} from '../lib/payroll-tax-basis';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const mocks=vi.hoisted(()=>({groupPreview:vi.fn(),groupConfirm:vi.fn(),groupProgress:vi.fn(),push:vi.fn(),refresh:vi.fn(),options:vi.fn(),get:vi.fn(),history:vi.fn(),queued:vi.fn()}));
 vi.mock('../app/payroll/income-tax-recalculation/actions',()=>({queueTaxBasisGroupPreviewAction:mocks.groupPreview,taxBasisGroupProgressAction:mocks.groupProgress,queueTaxBasisGroupConfirmationAction:mocks.groupConfirm,searchCurrentTaxBasisEmployeesAction:vi.fn(async()=>[])}));
@@ -23,7 +24,7 @@ vi.mock('../lib/authz',()=>({requirePayrollAccess:async()=>({tenantId:'tenant-a'
 vi.mock('next/navigation',()=>({useRouter:()=>({push:mocks.push,refresh:mocks.refresh}),notFound:()=>{throw Error('NEXT_NOT_FOUND');}}));
 vi.mock('next/link',()=>({default:({href,children,...props}:any)=><a href={href} {...props}>{children}</a>}));
 vi.mock('next-intl/server',()=>({getTranslations:async(namespace:string)=>createTranslator({locale:'en',messages:en,namespace:namespace as never}),getFormatter:async()=>createFormatter({locale:'en',timeZone:'Asia/Kuala_Lumpur'})}));
-const catalogs={en,ms,zh,ta,th,vi:viMessages};
+const catalogs=typedCatalogues({en,ms,zh,ta,th,vi:viMessages});
 const T=en.payrollTaxBasis;
 function wrap(child:ReactNode,locale:keyof typeof catalogs='en'){return <NextIntlClientProvider locale={locale} messages={catalogs[locale]} timeZone="Asia/Kuala_Lumpur">{child}</NextIntlClientProvider>;}
 const companies:TaxBasisOptions['companies']=[
@@ -35,7 +36,7 @@ const companies:TaxBasisOptions['companies']=[
 const options:TaxBasisOptions={companies,employees:[],years:[2026],canRecalculate:true};
 function row(overrides:Partial<TaxBasisHistoryRow>={}):TaxBasisHistoryRow{
  return {id:'run-1:company-a',kind:'batch',reference:'TAX-B1',companyId:'company-a',companyName:'Harbour Foods Sdn Bhd',year:2026,upToMonth:8,status:'completed',
-  createdAt:'2026-11-23 14:10:00+08',completedAt:'2026-11-23 14:14:00+08',actorName:'Payroll Admin A',employeeCount:96,processedCount:96,completedCount:96,failedCount:0,
+  createdAt:'2026-11-23 14:10:00+08',completedAt:'2026-11-23 14:14:00+08',actorName:'Payroll Admin A',employeeCount:96,processedCount:96,completedCount:96,failedCount:0,outdatedCount:0,
   notIncludedCount:2,interrupted:false,batches:[{id:'b1111111-1111-4111-8111-111111111111',reference:'TAX-B1'}],...overrides};
 }
 afterEach(()=>{cleanup();vi.useRealTimers();vi.resetAllMocks();});

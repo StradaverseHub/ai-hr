@@ -5,6 +5,7 @@ import {useTranslations} from 'next-intl';
 import {Button,Card,Field,inputCls} from '@/components/ui';
 import type {RewardAccessAdministration,RewardAccessRequest} from '@/packs/rewards/service';
 import {decideRewardAccessRequestAction} from './actions';
+import {rewardCycleLabel} from '@/packs/rewards/cycle-label';
 export function RewardAccessRequests({requests,value}:{requests:RewardAccessRequest[];value:RewardAccessAdministration}){
  const t=useTranslations('rewardsAccessControl');
  const pending=requests.filter(request=>request.status==='pending');
@@ -21,7 +22,7 @@ function Request({request,value}:{request:RewardAccessRequest;value:RewardAccess
  function decide(approve:boolean){start(async()=>{setError('');try{const result=await decideRewardAccessRequestAction(request.id,approve,reason);if(result.ok)router.refresh();else setError(result.error);}catch{setError('system');}});}
  return <details className="rounded-md border p-4"><summary className="cursor-pointer text-sm font-medium">{t('requested',{name:request.requestedName??request.requestedBy,count:request.changes.length})} · {request.requestedAt}</summary>
  {request.requestReason&&<p className="mt-3 text-sm">{t('requestReason')}: {request.requestReason}</p>}
- <ul className="my-4 space-y-3">{request.changes.map((change,index)=>{const review=value.reviews.find(row=>row.id===change.unitId);return <li key={index} className="rounded-md bg-muted/40 p-3 text-sm"><p className="font-medium">{review?`${review.company} / ${review.unit} · ${review.cycle}`:t('unavailable')}</p><p className="mt-1">{t('before')}: {assignment(change.before)}</p><p>{t('after')}: {assignment(change.after)}</p>{change.after?.restoreReason&&<p>{t('restoreReason')}: {change.after.restoreReason}</p>}</li>;})}</ul>
+ <ul className="my-4 space-y-3">{request.changes.map((change,index)=>{const review=value.reviews.find(row=>row.id===change.unitId);return <li key={index} className="rounded-md bg-muted/40 p-3 text-sm"><p className="font-medium">{review?`${review.company} / ${review.unit} · ${rewardCycleLabel(review.cycle,review.year)}`:t('unavailable')}</p><p className="mt-1">{t('before')}: {assignment(change.before)}</p><p>{t('after')}: {assignment(change.after)}</p>{change.after?.restoreReason&&<p>{t('restoreReason')}: {change.after.restoreReason}</p>}</li>;})}</ul>
  {request.canDecide?<div className="space-y-3"><Field label={t('decisionReason')}><textarea className={inputCls} maxLength={2000} value={reason} onChange={event=>setReason(event.target.value)}/></Field><div className="flex flex-wrap gap-2"><Button aria-busy={busy} type="button" disabled={busy} onClick={()=>decide(true)}>{t('approve')}</Button><Button aria-busy={busy} type="button" variant="outline" disabled={busy||reason.trim().length<10} onClick={()=>decide(false)}>{t('reject')}</Button></div></div>:<p className="text-sm text-muted-foreground">{t('needsChecker')}</p>}
  {error&&<p role="alert" className="mt-3 text-sm text-destructive">{t('decisionFailed')}</p>}
  </details>;

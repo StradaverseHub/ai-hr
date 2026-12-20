@@ -18,6 +18,7 @@ import {validateInstallGrant,installJson,installHash} from './ci-install-grant.m
 import {inspectCiBuildPacket} from './build-artifact.mjs';
 import {assertBuildRuntime,assertBuildDotenvCompileKeys,assertBuildCapacityProfile} from './build-production.mjs';
 import {guardServerCli,COORDINATOR} from '../../scripts/staging/lease.mjs';
+import {compiledTypeAuthority} from './type-authority.mjs';
 const ROOT=fileURLToPath(new URL('../../',import.meta.url));
 // Hashing or unpacking the ~850 MB build bundle on the 4 GB staging host exceeded 120 s under host load (wave 1b,
 // 29 Oct 2026). Each call stays well inside release.ts's 60-minute deploy deadline, even across the three verifications.
@@ -119,7 +120,9 @@ async function sourceContract(source,p){
 function compiledContract(next,testing,prepared){
  const config=JSON.parse(regular(join(next,'required-server-files.json'),4*1024**2));
  for(const [key,value]of Object.entries(testing.systemTestingCompileEnvironment(prepared)))assert(config.config?.env?.[key]===value,'Installed compiled System Testing identity differs');
- assert(config.config.typescript.ignoreBuildErrors!==true&&config.config.experimental.useTypeScriptCli===true&&config.config.typescript.tsconfigPath==='tsconfig.build.json','CI application compiler contract differs');
+ // ADR-0184: a delegated build (ignoreBuildErrors set only by the controller's exact candidate token) is admitted
+ // because the installation grant exists only for a gate, or recovery certificate, whose same-SHA typecheck passed.
+ return compiledTypeAuthority(config);
 }
 function verifyDirectory(source,p,{active=false,records=p.packet}={}){
  const output=execFileSync('python3',[join(ROOT,'.github/ci/build-bundle.py'),active?'verify-active-directory':'verify-directory',active?join(source,'.next'):p.next,join(records,'bytes/build-bundle-files.json'),source,p.grant.build.buildSourcePath],{stdio:active?'pipe':'inherit',encoding:active?'utf8':undefined,timeout:BUNDLE_PYTHON_TIMEOUT_MS,env:{...process.env,PYTHONDONTWRITEBYTECODE:'1'}});

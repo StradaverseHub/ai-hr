@@ -26,7 +26,7 @@ import th from '../messages/th.json';
 
 type Locale='en'|'ms'|'zh'|'vi'|'ta'|'th';
 const LOCALES=['en','ms','zh','vi','ta','th'] as const;
-const CATALOGUES={en,ms,zh,vi:vi_,ta,th};
+const CATALOGUES=typedCatalogues({en,ms,zh,vi:vi_,ta,th});
 const messagesFor=(locale:Locale)=>withAiCentre(locale,CATALOGUES[locale] as Record<string,unknown>) as Record<string,any>;
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'ta'|'th',view:null as unknown,reads:[] as unknown[]}));
 vi.mock('next/link',()=>({default:({children,prefetch:_prefetch,...props}:any)=><a {...props}>{children}</a>}));
@@ -53,6 +53,7 @@ vi.mock('../app/assistant/payroll-readiness-actions',()=>({answerTp3PreviousEmpl
 import {AiQualitySection} from '../components/ai-centre/ai-quality';
 import {AiCentreInsights} from '../components/ai-centre/insights';
 import {isAdmin} from '../lib/authz-model';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const C1='00000000-0000-4000-8000-0000000000c1',C2='00000000-0000-4000-8000-0000000000c2';
 const S1='00000000-0000-4000-8000-0000000000d1',S2='00000000-0000-4000-8000-0000000000d2',K1='00000000-0000-4000-8000-0000000000e1',K2='00000000-0000-4000-8000-0000000000e2';

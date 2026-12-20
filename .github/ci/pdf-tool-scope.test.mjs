@@ -14,3 +14,8 @@ test('changed exempted comments/code, missing inventory, duplicates and unsafe s
  const changed=fixture();changed[2].bytes=Buffer.concat([changed[2].bytes,Buffer.from('\n')]);assert.throws(()=>classifyPdfToolSources(changed));
  for(const sources of [[],fixture().slice(1),[...fixture(),fixture()[0]],[...fixture(),{path:'lib/../escape.ts',bytes:Buffer.from('fitz')}]])assert.throws(()=>classifyPdfToolSources(sources));
 });
+test('a comment-only source passes only at a reviewed digest (board b8b9972e transition: both 8A/8B digests)',()=>{
+ const base=fixture(),swap=(path,bytes)=>base.map(row=>row.path===path?{path,bytes}:row);
+ // Any other bytes for a pinned comment-only source still refuse, whichever reviewed digest the original had.
+ for(const path of ['lib/borang-8a-pdf.ts','lib/borang-8b-pdf.ts'])assert.throws(()=>classifyPdfToolSources(swap(path,Buffer.from('// pdftotext -bbox (unreviewed)\n'))),/needs source review/);
+});

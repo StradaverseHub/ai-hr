@@ -18,6 +18,7 @@ import { FamilyFormDialog } from '@/components/family-form-dialog';
 import { Button } from '@/components/ui';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { DateField } from '@/components/ui/date-field';
+import { ChoiceSelect } from '@/components/ui/choice-select';
 import { personnelInput, personnelFormLabel } from '@/lib/personnel-form-contract';
 import {
   deleteEmployeeDocumentAction,
@@ -196,22 +197,11 @@ export function DocumentsManager({
             placeholder={t('searchPlaceholder')}
             className={`${inputCls} max-w-xs`}
           />
-          <select value={cat} onChange={(e) => setCat(e.target.value)} className={`${inputCls} w-auto`}>
-            <option value="">{t('allCategories')}</option>
-            {categories.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-          <select value={type} onChange={(e) => setType(e.target.value)} className={`${inputCls} w-auto`}>
-            <option value="">{t('allTypes')}</option>
-            {types.map((ty) => (
-              <option key={ty} value={ty}>
-                {ty}
-              </option>
-            ))}
-          </select>
+          {/* 9d152a92 — the 5-choice rule: a search box once 5 or more categories (or types) are on file. */}
+          <ChoiceSelect value={cat} onChange={setCat} className={`${inputCls} w-auto`}
+            blank={t('allCategories')} options={categories.map((c) => ({ value: c, label: c }))} />
+          <ChoiceSelect value={type} onChange={setType} className={`${inputCls} w-auto`}
+            blank={t('allTypes')} options={types.map((ty) => ({ value: ty, label: ty }))} />
           <label className="flex items-center gap-1 text-xs text-muted-foreground">
             {t('uploadedFrom')}
             <DateField value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} w-auto`} label={t('uploadedFrom')} />

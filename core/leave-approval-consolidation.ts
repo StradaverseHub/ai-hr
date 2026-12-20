@@ -51,6 +51,7 @@
  * only in the script — a script runs by hand on the server, where no gate can see it.
  */
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import { refuseOldAssignmentWriteTx } from './leave-approval-cutover';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import {
@@ -834,6 +835,8 @@ export async function convertLegacyApprovalRules(
   const apply = opts.apply === true;
   try {
     return await withTenant(ctx, async (tx) => {
+      // d2736b4c part 2 — after the move to priority rules these rows are history; nothing rewrites them.
+      await refuseOldAssignmentWriteTx(tx);
       const legacy = await listLegacyApprovalRules(tx);
       const { subjects, employmentsCovered } = await listRoutingSubjects(tx);
       const types = await tx.select({ id: leaveType.id }).from(leaveType);

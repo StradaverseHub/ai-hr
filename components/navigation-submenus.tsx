@@ -5,6 +5,17 @@ import { ChevronDown } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 
+/**
+ * Board 4c00b112 — the caption shown above `items[index]` inside its submenu (Employee Lifecycle › Probation Confirmation ›
+ * Configuration; On/Off Boarding › Configuration › HR Automation): the row's own submenuHeadingKey, once per run of rows
+ * in the same submenu. A caption, not a level and not a control; it never hides or adds a row.
+ */
+export function submenuHeading(items: readonly { submenuKey?: string; submenuHeadingKey?: string }[], index: number): string | undefined {
+  const item = items[index];
+  if (!item?.submenuKey || !item.submenuHeadingKey) return undefined;
+  const previous = items.slice(0, index).reverse().find(other => other.submenuKey === item.submenuKey);
+  return previous?.submenuHeadingKey === item.submenuHeadingKey ? undefined : item.submenuHeadingKey;
+}
 /** One module's named submenus, shared by the inline rail and both flyout themes. */
 export function NavigationSubmenus<T extends { href: string; submenuKey?: string }>({ items, isActive, renderItem, triggerClassName }: {
   items: T[]; isActive: (href: string) => boolean; renderItem: (item: T, index: number) => ReactNode; triggerClassName?: string;

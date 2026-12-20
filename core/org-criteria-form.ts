@@ -59,6 +59,10 @@ export type OrgCriteriaCatalogues = {
   positions: { id: string; title: string; label?: string | null; code?: string }[];
   costCenters: { id: string; code: string; name: string; label?: string | null }[];
   businessUnits: { id: string; code: string; name: string; label?: string | null }[];
+  /** 16282297 — the work locations (Attendance › Locations, `location`), for the `workLocationIds` axis. Active rows.
+   *  The Location field is offered ONLY when this is given: the entitlement, adjustment and generation screens pass it;
+   *  Profile request routing does not (its decision fingerprint does not record the location, so it is not offered). */
+  locations?: { id: string; code: string; name: string }[];
   profileOptions: Partial<Record<ProfileOptionCategory, ProfileOptionRow[]>>;
 };
 
@@ -123,6 +127,12 @@ export function buildOrgCriteriaSections(c: OrgCriteriaCatalogues, t: OrgCriteri
         // Dropping them to match a mock exactly would be a silent removal of working behaviour, so they
         // stay, in the group they belong to.
         org('orgRegion'),
+        // 16282297 — LOCATION IS OFFERED AGAIN, under the NEW key `workLocationIds` (see ORG_DATED_ASSIGNMENT_CRITERIA in
+        // core/org-criteria.ts for why the retired `locationIds` key stays inert). Options are the tenant's own active
+        // work locations, never a fixed list; the label key `location` already exists in all six catalogues.
+        ...(c.locations
+          ? [{ name: 'workLocationIds', label: t.crit('location'), kind: 'multi' as const, options: c.locations.map((l) => ({ value: l.id, label: `${l.name} (${l.code})` })) }]
+          : []),
         org('orgLine'),
         org('orgBase'),
       ],

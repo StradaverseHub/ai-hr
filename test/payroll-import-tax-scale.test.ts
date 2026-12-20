@@ -6,7 +6,7 @@ import {sql,type SQL} from 'drizzle-orm';
 import {owner,resetDb,seedBase,setModule,entitledCtx,closeAll} from './harness';
 import {createBatch} from '../core/payroll';
 import {createTaxBasisPreviewReadTx} from '../core/payroll-tax-basis-read';
-import {previewTaxBasisRecalculation,taxBasisOptions} from '../core/payroll-tax-basis';
+import {previewTaxBasisRecalculation,taxBasisOptions,searchCurrentTaxBasisEmployees} from '../core/payroll-tax-basis';
 afterAll(closeAll);
 it('pages 930 original-company sources within 70 companies and 1000 employments with exact ordered counts and no scope expansion',async()=>{
  await resetDb();const b=await seedBase();await setModule(b.tenantId,'payroll','active');
@@ -35,7 +35,14 @@ it('pages 930 original-company sources within 70 companies and 1000 employments 
 
  expect(preview.employees.map(employee=>employee.employeeNo)).toEqual(expected);expect(preview.eligibleCount).toBe(930);expect(preview.blockedCount).toBe(0);expect(preview.recordCount).toBe(930);expect(preview.totals).toMatchObject({beforeTaxable:4650000,taxable:5115000,difference:465000});
  expect(preview.employees.every(employee=>employee.months.length===1&&employee.months[0].taxable===5500&&employee.months[0].items.find(item=>item.code==='TRV')?.taxable===500)).toBe(true);
- const options=await taxBasisOptions(ctx);expect(options.companies).toHaveLength(70);expect(options.employees.map(employee=>employee.employeeNo)).toEqual(expected);
+ const options=await taxBasisOptions(ctx);expect(options.companies).toHaveLength(70);
+ // 8a648e1b: nothing is preloaded; Selected Employees searches, 30 lines a page in (Employee ID, company, employment) order.
+ expect(options.employees).toEqual([]);
+ const firstSearch=await searchCurrentTaxBasisEmployees(ctx,null,'pcb-scale');
+ expect(firstSearch.map(employee=>[employee.employeeNo,employee.companyId])).toEqual(expected.slice(0,30).map(code=>[code,b.companyId]));
+ const lastLine=firstSearch[firstSearch.length-1];
+ const secondSearch=await searchCurrentTaxBasisEmployees(ctx,null,'pcb-scale',{employeeNo:lastLine.employeeNo,companyId:lastLine.companyId,id:lastLine.id});
+ expect(secondSearch.map(employee=>employee.employeeNo)).toEqual(expected.slice(30,60));
  // The 930 fixture subjects all have one effective payslip in this company. Compare the full
  // second page with independently seeded employment rows, using the public picker as the app role.
  const scopedPage=await database.withTenant(ctx,tx=>tx.execute(sql`

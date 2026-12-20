@@ -49,8 +49,12 @@ describe('§1 the engine facts the editor is decided on', () => {
     expect([...STANDING_LEAVE_CODES]).toEqual(['ANNUAL', 'SICK', 'HOSPITALIZATION']);
   });
 
-  it('the earned family is three methods, and the legacy one is still in it', () => {
-    expect([...EARNED_METHODS]).toEqual(['earned_monthly', 'earned_quarterly', 'earned_daily']);
+  // 2e1666ba Part 2: Yearly Accrual ('earned_yearly') is the fourth member. Rev 4: Yearly Accrual credited on the
+  // last day of the leave year ('earned_yearly_end') is the fifth.
+  it('the earned family is five methods, and the legacy ones are still in it', () => {
+    expect([...EARNED_METHODS]).toEqual(['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly', 'earned_yearly_end']);
+    expect(isEarnedMethod('earned_yearly')).toBe(true);
+    expect(isEarnedMethod('earned_yearly_end')).toBe(true);
     // The dropdown no longer offers quarterly; a row that still stores it renders on the read-only branch,
     // and on a type that is not Annual Leave it is just as stranded. The dom file pins that it says so.
     expect(isEarnedMethod('earned_quarterly')).toBe(true);
@@ -119,10 +123,12 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
       read(FORMS).indexOf('function EarningMethodForm'),
       read(FORMS).indexOf('function CarryPolicyForm'),
     );
-    expect(form).toContain('<option value="monthly" disabled={!annualOn}>');
-    expect(form).toContain('<option value="daily" disabled={!annualOn}>');
-    // The None choice is never disabled — it is what every other leave type is offered.
-    expect(form).toContain('<option value="none">');
+    expect(form).toContain("{ value: 'monthly', label: t('subStep.earningByMonth'), description: t('subStep.earningByMonthHelp'), disabled: !annualOn }");
+    expect(form).toContain("{ value: 'daily', label: t('subStep.earningDaily'), description: t('subStep.earningDailyHelp'), disabled: !annualOn }");
+    // 2e1666ba rev 4 — Yearly Accrual is what every other leave type is offered (credited on the 1st day of the
+    // year, as None / Upfront was), so it is never disabled; its LAST-day credit is, unless the switch is on.
+    expect(form).toContain("{ value: 'yearly', label: t('subStep.earningYearly'), description: t('subStep.earningYearlyHelp') }");
+    expect(form).toContain("{ value: 'end', label: t('subStep.yearEnd'), description: t('subStep.yearEndHelp'), disabled: !annualOn }");
     expect(form).toContain('<input type="hidden" name="annualLeaveRendered" value="1" />');
     expect(form).toContain("<input type=\"hidden\" name=\"isAnnualLeave\" value={annualOn ? '1' : '0'} />");
     // The marker is posted only while the switch is editable — a locked switch touches no role.
@@ -148,7 +154,7 @@ describe('§3 REFUSE A NEW EARNED METHOD, NEVER REWRITE A STORED ONE — the wri
 
   it('an earned method on a type that is not Annual Leave is REFUSED, and the row is untouched', async () => {
     // r288 pinned the opposite ("accepted and stored unchanged"). The reporter's rule reverses it.
-    const created = await createLeaveType(adminCtx(b), { code: 'AL', name: '*Annual Leave' });
+    const created = await createLeaveType(adminCtx(b), { category: 'statutory', code: 'AL', name: '*Annual Leave' });
     let refused: unknown = null;
     try {
       await setLeaveTypeRules(adminCtx(b), { id: created.id, accrualMethod: 'earned_monthly', accrualDay: 5 });
@@ -165,13 +171,13 @@ describe('§3 REFUSE A NEW EARNED METHOD, NEVER REWRITE A STORED ONE — the wri
     expect(await rulesOf(b.annualLeaveTypeId)).toMatchObject({ accrualMethod: 'earned_monthly', accrualDay: 5 });
     // …and on a custom code switched on in the same save, once the seeded one is archived.
     await owner.db.update(schema.leaveType).set({ archivedAt: new Date() }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
-    const al = await createLeaveType(adminCtx(b), { code: 'AL', name: '*Annual Leave' });
+    const al = await createLeaveType(adminCtx(b), { category: 'statutory', code: 'AL', name: '*Annual Leave' });
     await setLeaveTypeRules(adminCtx(b), { id: al.id, isAnnualLeave: true, accrualMethod: 'earned_monthly', accrualDay: 5 });
     expect(await rulesOf(al.id)).toMatchObject({ role: 'annual', accrualMethod: 'earned_monthly', accrualDay: 5 });
   });
 
   it('a method stored BEFORE the rule is kept byte-for-byte when the form re-posts it', async () => {
-    const created = await createLeaveType(adminCtx(b), { code: 'MC', name: 'MC' });
+    const created = await createLeaveType(adminCtx(b), { category: 'operational', code: 'MC', name: 'MC' });
     await owner.db.update(schema.leaveType).set({ accrualMethod: 'earned_quarterly' }).where(eq(schema.leaveType.id, created.id));
     await setLeaveTypeRules(adminCtx(b), { id: created.id, accrualMethod: 'earned_quarterly', roundingMethod: null });
     expect((await rulesOf(created.id)).accrualMethod).toBe('earned_quarterly');
@@ -190,8 +196,12 @@ describe('§4 the catalogue keys', () => {
     'annualLeaveSwitchByCodeHelp',
     'annualLeaveSwitchOtherRoleHelp',
     'annualLeaveSwitchHeldHelp',
+    // 2e1666ba rev 4 — earningEntitlementBasedNote is no longer shown (options are greyed out with no reason); the
+    // key stays in the catalogues. The two Yearly names are what the held and stranded notes now quote.
     'earningEntitlementBasedNote',
     'earningStrandedNote',
+    'earningYearlyStartName',
+    'earningYearlyEndName',
   ];
 
   it('exist, are non-empty, and carry the right placeholders in all six locales', () => {
@@ -203,7 +213,8 @@ describe('§4 the catalogue keys', () => {
       expect(sub.earningStrandedNote, `${loc}: lost {type}`).toContain('{type}');
       // The option is named through its own label, so the note and the dropdown cannot disagree.
       expect(sub.earningStrandedNote, `${loc}: lost {none}`).toContain('{none}');
-      for (const p of ['{none}', '{monthly}', '{daily}']) {
+      // 2e1666ba Part 2 — and {yearly}, Yearly Accrual being the third earned choice the switch holds.
+      for (const p of ['{none}', '{monthly}', '{daily}', '{yearly}']) {
         expect(sub.annualLeaveSwitchHeldHelp, `${loc}: lost ${p}`).toContain(p);
       }
     }

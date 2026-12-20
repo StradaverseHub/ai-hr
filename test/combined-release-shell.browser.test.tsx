@@ -43,11 +43,11 @@ const tick=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnima
 const box=(element:Element)=>element.getBoundingClientRect();
 function providers(theme:UiTheme,children:ReactNode){return <NextIntlClientProvider locale="en" messages={en}><UiThemeProvider theme={theme}><NavIndexProvider>{children}</NavIndexProvider></UiThemeProvider></NextIntlClientProvider>;}
 function NavProbe(){const index=useNavIndex();return <output data-testid="nav-inventory" hidden>{JSON.stringify(index.entries)}</output>;}
-function Screen({theme,title='Fictional personnel',admin=true}:{theme:UiTheme;title?:string;admin?:boolean}){
+function Screen({theme,title='Fictional personnel',admin=true,security=false}:{theme:UiTheme;title?:string;admin?:boolean;security?:boolean}){
  const query=parsePageQuery(Object.fromEntries(new URLSearchParams(ports.search)));
  const state=pageState(query,100,25);
  return providers(theme,<div data-app-shell className={geometry.shell}>
-  <Sidebar isAdmin={admin} canApprove={admin} enabledModules={null} defaultCollapsed={false}/>
+  <Sidebar isAdmin={admin} canApprove={admin} canAdministerSecurity={security} canConfigureAccess={security} canProvisionUsers={security} enabledModules={null} defaultCollapsed={false}/>
   <div data-app-content className={geometry.content}>
    <header data-app-header className={geometry.header}>
     <div className="flex min-w-0 items-center gap-2"><ShellRoutePath/><CompanySwitcher companies={companies} selected={['fictional-a']}/></div>
@@ -62,9 +62,9 @@ function Screen({theme,title='Fictional personnel',admin=true}:{theme:UiTheme;ti
   </div>
  </div>);
 }
-async function mount(theme:UiTheme,width:number,dark=false,admin=true,title='Fictional personnel'){
+async function mount(theme:UiTheme,width:number,dark=false,admin=true,title='Fictional personnel',security=false){
  await page.viewport(width,844);document.documentElement.setAttribute('data-ui-theme',theme);document.documentElement.classList.toggle('dark',dark);document.body.className=geometry.body;
- const view=render(<Screen theme={theme} admin={admin} title={title}/>);view.container.style.height='100%';await tick();return view;
+ const view=render(<Screen theme={theme} admin={admin} title={title} security={security}/>);view.container.style.height='100%';await tick();return view;
 }
 async function capture(name:string,element:Element){
  const wrapper=window.frameElement?.parentElement,style=wrapper?.getAttribute('style'),scale=wrapper?.getAttribute('data-scale');
@@ -120,6 +120,16 @@ describe('isolated combined release: actual shell CSS and controls',()=>{
   await waitFor(()=>expect(crumb.querySelector('[aria-current=page]')?.textContent).toBe('Fictional attendance B'));expect(crumb.textContent).not.toContain('Fictional attendance A');
   await capture('atelier-final-record-b',document.querySelector('[data-app-shell]')!);
  });
+ it('shows the Security Center module crumb as plain text, as Payroll does (board 7288d2cc)',async()=>{
+  // The breadcrumb is Atelier's (components/shell-top-line.tsx); the other themes show the route path.
+  ports.path='/admin/users/access';ports.search='';await mount('atelier',1280,false,true,'Fictional permissions',true);
+  const crumb=await screen.findByRole('navigation',{name:en.topbar.breadcrumb});
+  await waitFor(()=>expect(crumb.textContent).toContain(en.nav.securityCenter));
+  expect(crumb.querySelectorAll('a')).toHaveLength(0);
+  expect(within(crumb).queryByRole('link',{name:en.nav.securityCenter})).toBeNull();
+  // The removed overview is neither a crumb nor a rail row.
+  expect(document.querySelector('a[href="/admin/security-center"]')).toBeNull();
+ });
  it('updates a renamed heading on the same path and clears a removed or empty heading',async()=>{
   ports.path='/attendance/individual/2026-10-29';const view=await mount('atelier',1280,false,true,'Fictional attendance A');
   const crumb=await screen.findByRole('navigation',{name:en.topbar.breadcrumb});const current=()=>crumb.querySelector('[aria-current=page]')?.textContent;
@@ -149,8 +159,13 @@ describe('isolated combined release: actual shell CSS and controls',()=>{
   document.documentElement.setAttribute('data-ui-theme',theme);await page.viewport(1440,900);
   // Continuing to a workspace enables public Microsoft availability discovery. Keep the real
   // watcher, but permit only its credential-free request, never a credential submission.
-  const publicDiscovery=vi.fn<typeof fetch>(async()=>Response.json({microsoft:false}));vi.stubGlobal('fetch',publicDiscovery);
+  // Board 9a318f96: Continue also checks the Organization Code alone (a code-only POST, no credentials).
+  const publicDiscovery=vi.fn<typeof fetch>(async()=>Response.json({microsoft:false}));
+  const organizationCheck=vi.fn<typeof fetch>(async()=>Response.json({known:true}));
+  vi.stubGlobal('fetch',(input:RequestInfo|URL,init?:RequestInit)=>String(input)==='/login/api/organization'?organizationCheck(input,init):publicDiscovery(input,init));
   const expectOnlyPublicDiscovery=()=>{
+   expect(organizationCheck).toHaveBeenCalledOnce();
+   expect(JSON.parse(String(organizationCheck.mock.calls[0][1]?.body))).toEqual({organization:'fictional-workspace'});
    expect(publicDiscovery).toHaveBeenCalled();
    for(const call of publicDiscovery.mock.calls)expect(call).toEqual([
     '/login/entra/options?organization=fictional-workspace',
@@ -169,8 +184,9 @@ describe('isolated combined release: actual shell CSS and controls',()=>{
   fireEvent.click(within(story).getByRole('button',{name:editorial.stop}));
   expect(screen.queryByLabelText(en.internalAuth.password)).toBeNull();
   fireEvent.change(screen.getByLabelText(editorial.workspaceLabel),{target:{value:'fictional-workspace'}});
-  expect(publicDiscovery).not.toHaveBeenCalled();
+  expect(publicDiscovery).not.toHaveBeenCalled();expect(organizationCheck).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button',{name:editorial.continueLabel}));
+  await screen.findByLabelText(en.internalAuth.password);
   // Exercise the watcher's real focus refresh instead of racing its 250ms initial timer.
   fireEvent.focus(window);await waitFor(expectOnlyPublicDiscovery);
   await page.viewport(390,844);await tick();const button=screen.getByRole('button',{name:en.internalAuth.signIn});expect(box(button).left).toBeGreaterThanOrEqual(0);expect(box(button).right).toBeLessThanOrEqual(390);expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);

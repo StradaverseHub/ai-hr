@@ -1,7 +1,7 @@
 import {createApprovedRewardUnit} from './rewards-setup-fixture';
 import {initializeRewardGovernanceFixture} from './rewards-governance-fixture';
 import {setRewardMember} from './rewards-access-fixture';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
@@ -10,11 +10,15 @@ import { setCompensation } from '../core/comp';
 import { getRewardUnit, previewRewardSourceRefresh, saveRewardEntry, saveRewardSourceRefresh } from '../packs/rewards/service';
 import { emptyFacts } from '../packs/rewards/model';
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { addCalendarDays } from '../lib/hr-date-calendar';
+import { createPinnedHrDay } from './helpers/pinned-hr-day';
 
 /** 40bf44f7 — refresh is a preview → confirm over the HR date owner's "today"; leavers are kept and marked. */
-const today = todayInKualaLumpur(), year = Number(today.slice(0, 4));
-const earlier = new Date(Date.parse(`${today}T00:00:00Z`) - 30 * 86_400_000).toISOString().slice(0, 10);
+// One HR day per case, read once from the HR date owner (test/helpers/pinned-hr-day.ts): preview reads
+// todayInKualaLumpur() when called, so a day captured at module load is a day behind it after Kuala Lumpur midnight.
+const hrDay = createPinnedHrDay();
+let today: string, year: number, earlier: string;
+afterEach(() => hrDay.release());
 describe('Rewards source refresh preview and confirm', () => {
   let b: Base, admin: SessionContext, bu: SessionContext, unitId: string, buId: string, gradeId: string;
   const ids: Record<string, string> = {};
@@ -27,6 +31,7 @@ describe('Rewards source refresh preview and confirm', () => {
     ids[key] = h.employmentId;
   }
   beforeEach(async () => {
+    today = hrDay.pin(); year = Number(today.slice(0, 4)); earlier = addCalendarDays(today, -30);
     await resetDb(); b = await seedBase(); await setModule(b.tenantId, 'rewards', 'active'); admin = await entitledCtx(b);
     const [adminPerson] = await owner.db.insert(schema.person).values({ tenantId: b.tenantId, fullName: 'Refresh administrator', primaryEmail: 'administrator@refresh.test' }).returning();
     await owner.db.update(schema.appUser).set({ personId: adminPerson.id }).where(eq(schema.appUser.id, admin.userId!));

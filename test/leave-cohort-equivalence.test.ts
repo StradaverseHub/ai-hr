@@ -8,7 +8,7 @@
  */
 import {randomUUID} from 'node:crypto';
 import {eq,sql as sqlTag} from 'drizzle-orm';
-import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {hireEmployee} from '../core/org';
@@ -24,6 +24,7 @@ let b:Base;
 beforeAll(migrateTestDb);
 beforeEach(async()=>{await resetDb();b=await seedBase();});
 afterAll(closeAll);
+afterEach(()=>{vi.useRealTimers();});
 
 const EMPLOYEES=45;
 const HIRED=['2019-03-04','2021-07-15','2023-01-02','2025-05-20','2026-02-10','2026-07-01'];
@@ -128,6 +129,12 @@ describe('leave cohort writers in batches leave exactly what the single-transact
  },240_000);
 
  it('Generate Entitlement with earned Annual Leave (year-open, then the earned hand-over) and Run Earned Accrual',async()=>{
+  // The generation hands the current year's earned Annual Leave to the accrual up to TODAY (asOfForLeaveYear), and
+  // earned_monthly credits each month on its first day (accrualDay null ⇒ 1). This case needs a month still to earn
+  // between that hand-over and the 31 December accrual, so it runs on a fixed HR date inside the 2026 year the fixture
+  // describes (after its September leaver, before December), not on the real calendar: from 1 December the hand-over
+  // already credits December and the accrual has nothing left to grant. Only the clock read by todayInKualaLumpur moves.
+  vi.setSystemTime(new Date('2026-11-16T12:00:00+08:00'));
   await fixture(true);
   const syncResult=await runLeaveGeneration(adminCtx(b),{year:2026,targetMode:'criteria',criteria:{}});
   const syncAccrual=await accrueEarnedLeave(adminCtx(b),{asOf:'2026-12-31',leaveTypeIds:[b.annualLeaveTypeId]});

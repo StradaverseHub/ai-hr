@@ -2,10 +2,10 @@
 
 import { publicErrorMessage } from '@/lib/public-error';
 import {requestSelectiveReprocess} from '@/core/payroll-reprocess-job';
-import {reviewReprocessTaxReadiness} from '@/packs/payroll/service';
 import { revalidatePath } from 'next/cache';
 import { payrollNonCashErrorMessage } from '@/lib/payroll-noncash-error';
 import { payrollTaxSchemeErrorMessage } from '@/lib/payroll-tax-scheme-error';
+import { draftDeleteMessageKey } from '@/lib/payroll-draft-delete-error';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { getSession } from '@/lib/session';
@@ -17,13 +17,13 @@ import {
   BatchReprocessInProgressError,
   BatchNotCloseableError,
   BatchSwingTooLargeError,
-  BatchNotDraftError,
   BatchNotResettableError,
   BatchNotUnlockableError,
   BatchOverwrittenByImportError,
   PayrollPermissionDeniedError,
   PreProcessBlockedError,
   RemoveNoEmployeesError,
+  RemovePayslipTaxHistorySourceError,
   RemovePeriodClosedError,
   RemoveReasonRequiredError,
   RemoveWholeRunError,
@@ -70,6 +70,7 @@ import { transferAllowancesToBatch } from '@/packs/attendance/service';
 import {
   adjustmentReturnTo,
   payrollListAfterClose,
+  payrollListAfterUnlock,
   payrollListAfterReset,
   payrollListReturnTo,
   withPayrollFrom,
@@ -366,22 +367,25 @@ export async function deleteDraftBatchAction(formData: FormData) {
   const s = await getSession();
   const batchId = String(formData.get('batchId'));
   const t = await getTranslations('payroll.list');
+  // 82a98bda — back to the list as the operator left it (year, months, company, cycle, status). A bare /payroll
+  // reopened the latest month only, so after a refused delete the failed draft was out of sight ("Draft 0").
+  // Validated by shape in lib/return-to.ts; anything else falls back to /payroll exactly as before.
+  const back = payrollListReturnTo(formData.get('from'));
   try {
     await deleteDraftBatch(s, { batchId });
   } catch (e) {
     // (deleteDraftBatch never calls redirect(), so no Next redirect-signal can surface here.)
-    // BatchNotDraftError's raw message is generation-phrased — map it to the delete-specific copy. ANY
-    // other failure (e.g. a DB/foreign-key error like the reported "Failed query: delete from
-    // payroll_batch …" leak, feedback ec3873a6) must surface a friendly, localised message — NEVER the
-    // raw query text. Log the technical detail server-side for troubleshooting.
-    if (e instanceof BatchNotDraftError) {
-      redirect(`/payroll?error=${encodeURIComponent(t('deleteDraftNotDraft'))}`);
+    // Never the raw query text (feedback ec3873a6): each known refusal has its own localised message
+    // (lib/payroll-draft-delete-error.ts) and anything unclassified keeps the general one. Only the
+    // unclassified failures are logged with the technical detail; the named ones are expected outcomes.
+    const key = draftDeleteMessageKey(e);
+    if (key === 'deleteDraftFailed' || key === 'deleteDraftBlocked.linked') {
+      console.error('[deleteDraftBatchAction] delete failed', { batchId, error: e });
     }
-    console.error('[deleteDraftBatchAction] delete failed', { batchId, error: e });
-    redirect(`/payroll?error=${encodeURIComponent(t('deleteDraftFailed'))}`);
+    redirect(withQueryParam(back, 'error', t(key)));
   }
   revalidatePath('/payroll');
-  redirect(`/payroll?toast=${encodeURIComponent(t('toastDeleted'))}`);
+  redirect(withQueryParam(back, 'toast', t('toastDeleted')));
 }
 
 /**
@@ -506,16 +510,6 @@ export async function resetAction(formData: FormData) {
  * result screen. With none in the address bar the whole chain fell back to a bare, unfiltered list.
  * Whitelisted by shape here as well as on the page, because a FormData value is untrusted input.
  */
-export async function reviewReprocessTaxAction(batchId: string, employmentIds: string[]) {
-  const session = await getSession();
-  try {
-    return {ok:true as const, review:await reviewReprocessTaxReadiness(session,batchId,employmentIds)};
-  } catch (error) {
-    console.error('[payroll reprocess readiness]',error);
-    return {ok:false as const};
-  }
-}
-
 export async function reprocessSelectedAction(formData: FormData) {
   const s = await getSession();
   const batchId = String(formData.get('batchId'));
@@ -532,24 +526,19 @@ export async function reprocessSelectedAction(formData: FormData) {
   if (employmentIds.length === 0) {
     redirect(withQueryParam(back, 'error', t('reprocessNoneSelected')));
   }
-  const heldEmploymentIds = formData.getAll('heldEmploymentIds').map(String).filter(Boolean);
   let jobId = '';
-  let readinessChanged = false;
   try {
-    const reviewed = await reviewReprocessTaxReadiness(s,batchId,[...employmentIds,...heldEmploymentIds]);
-    const readyIds = new Set(reviewed.employees.filter(row=>row.status==='ready').map(row=>row.employmentId));
-    readinessChanged = employmentIds.some(id=>!readyIds.has(id));
     // The recompute runs in the background (core/payroll-reprocess-job.ts); this screen follows the job it returns.
-    if (!readinessChanged) {
-      const r = await requestSelectiveReprocess(s, {
-        batchId,
-        employmentIds,
-        reason: reason || undefined,
-        idempotencyKey: idempotencyKey || undefined,
-        heldEmploymentIds,
-      });
-      jobId = r.jobId;
-    }
+    // a1a80747 — every ticked employee is enqueued. Tax readiness is no longer checked here (it was checked twice, and
+    // a changed answer refused the whole submit): the job applies the same rules to each employee as it processes them,
+    // and records an employee it holds for income tax recalculation as a skipped outcome while the others carry on.
+    const r = await requestSelectiveReprocess(s, {
+      batchId,
+      employmentIds,
+      reason: reason || undefined,
+      idempotencyKey: idempotencyKey || undefined,
+    });
+    jobId = r.jobId;
   } catch (e) {
     if (e instanceof PayrollReprocessStoppedError) {
       revalidatePath('/payroll');
@@ -571,12 +560,6 @@ export async function reprocessSelectedAction(formData: FormData) {
               ? t('reprocessStopped_PERIOD_CLOSED')
               : (await payrollNonCashErrorMessage(e)) ?? await payrollTaxSchemeErrorMessage(e);
     redirect(withQueryParam(back, 'error', msg));
-  }
-  if (readinessChanged) {
-    const priorJob = formData.get('previousReprocessJob');
-    const returnTo = typeof priorJob==='string' && /^[a-f0-9-]{36}$/i.test(priorJob)
-      ? withQueryParam(back,'job',priorJob) : back;
-    redirect(withQueryParam(returnTo,'error',t('reprocessTaxReadinessChanged')));
   }
   revalidatePath('/payroll');
   revalidatePath(`/payroll/${batchId}`);
@@ -640,7 +623,9 @@ export async function removeEmployeePayrollAction(formData: FormData) {
                     ? t('removeNotOnRun')
                     : e instanceof BatchNotResettableError
                       ? t('removeNotProcessed')
-                      : publicErrorMessage(e);
+                      : e instanceof RemovePayslipTaxHistorySourceError
+                        ? t('removeTaxHistorySource')
+                        : publicErrorMessage(e);
     redirect(to({ error: msg }));
   }
   revalidatePath('/payroll');
@@ -663,11 +648,18 @@ export async function unlockAction(formData: FormData) {
   const reason = String(formData.get('reason') ?? '').trim();
   // r253 — the run screen it returns to keeps the filter selection the operator arrived with.
   const home = withPayrollFrom(`/payroll/${batchId}`, formData.get('from'));
+  // 02e2e6f6 — WHICH SURFACE PRESSED IT: the run screen's own Unlock (no flag — unchanged) or the Unlock screen the
+  // Payroll Process list's row menu opens. A FLAG, never a posted destination, exactly as closeAction's: the screen's
+  // success lands on the LIST (where the row now reads Processed or Reprocess Required) and its refusal comes back to
+  // the screen it was pressed on.
+  const onUnlockScreen = formData.get('surface') === 'unlock-screen';
   const t = await getTranslations('payroll.batch');
   let warned = false;
+  let marked = 0;
   try {
     const r = await unlockClosedBatch(s, { batchId, reason: reason || undefined });
     warned = r.warnings.paymentDisbursed || r.warnings.statutoryFiled;
+    marked = r.reprocessRequired;
   } catch (e) {
     const msg =
       e instanceof PayrollPermissionDeniedError
@@ -678,12 +670,25 @@ export async function unlockAction(formData: FormData) {
             ? t('unlockOverwrittenByImport')
           : e instanceof BatchNotUnlockableError
             ? t('unlockNotClosed')
+            : e instanceof SettingNotEnabledError
+              ? t('unlockDisabled')
             : publicErrorMessage(e);
+    if (onUnlockScreen) {
+      const q = new URLSearchParams({ error: msg });
+      const refusalFrom = payrollListReturnTo(formData.get('from'));
+      if (refusalFrom !== '/payroll') q.set('from', refusalFrom);
+      redirect(`/payroll/${batchId}/unlock?${q.toString()}`);
+    }
     redirect(withQueryParam(home, 'error', msg));
   }
   revalidatePath(`/payroll/${batchId}`);
   revalidatePath('/payroll');
-  const toast = warned ? t('unlockDoneWarned') : t('unlockDone');
+  // 02e2e6f6 — the employees the closed-run change log marked Reprocess Required are counted in the toast.
+  const toast = marked > 0
+    ? (warned ? t('unlockDoneMarkedWarned', { n: marked }) : t('unlockDoneMarked', { n: marked }))
+    : warned ? t('unlockDoneWarned') : t('unlockDone');
+  const listAfterUnlock = payrollListAfterUnlock(formData.get('from'), marked > 0 ? 'reprocess_required' : 'processed');
+  if (onUnlockScreen) redirect(withQueryParam(listAfterUnlock, 'toast', toast));
   redirect(withQueryParam(home, 'toast', toast));
 }
 

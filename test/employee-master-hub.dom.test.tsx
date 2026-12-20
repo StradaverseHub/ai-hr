@@ -9,7 +9,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import viMessages from '../messages/vi.json';
 const { list, scope, language } = vi.hoisted(() => ({ list: vi.fn(), scope: vi.fn(), language: { current: 'en' as 'en'|'ms'|'zh'|'ta'|'th'|'vi' } }));
-const catalogues = { en, ms, zh, ta, th, vi: viMessages };
+const catalogues = typedCatalogues({ en, ms, zh, ta, th, vi: viMessages });
 vi.mock('next-intl/server', () => ({ getTranslations: async (namespace: string) => createTranslator({ locale: language.current, messages: catalogues[language.current], namespace: namespace as never, onError: error => { throw error; } }) }));
 vi.mock('next/link', () => ({ default: ({ children, ...props }: React.ComponentProps<'a'>) => <a {...props}>{children}</a> }));
 vi.mock('../lib/scope', () => ({ scopedAdmin: scope }));
@@ -20,6 +20,7 @@ vi.mock('../app/reports/employee-master/MasterReportList', () => ({ MasterReport
 vi.mock('../app/reports/ReportRowActions', () => ({ ReportRowActions: () => null }));
 vi.mock('../components/ui', () => ({ Card: ({ children }: React.PropsWithChildren) => <section>{children}</section>, PageHeader: ({ title }: { title: string }) => <h1>{title}</h1>, ErrorBanner: () => null }));
 import Page from '../app/reports/page';
+import {typedCatalogues} from './helpers/message-catalogues';
 const principal = { actor: 'Fictional scoped HR' }, companies = ['00000000-0000-4000-8000-000000000001'];
 beforeEach(() => { vi.clearAllMocks(); scope.mockResolvedValue({ s: principal, scopeIds: companies }); });
 

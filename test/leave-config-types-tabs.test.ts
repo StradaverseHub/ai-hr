@@ -38,8 +38,20 @@ const TABS = 'app/admin/leave-config/types/leave-type-tabs.tsx';
 const FORMS = 'app/admin/leave-config/types/leave-type-sub-forms.tsx';
 const PAGE = 'app/admin/leave-config/types/page.tsx';
 
-const tabsSrc = read(TABS);
-const formsSrc = read(FORMS);
+/**
+ * 3ac01b97 (owner-approved plan, one Save per tab) — a card that takes part in its tab's one Save renders
+ * <TabCardForm kind=…> (app/admin/leave-config/types/tab-save.tsx), which renders the <form> it replaced: the same
+ * action, the same fields, the same marker. The form-body checks below read each one as the form it renders, so they
+ * go on pinning what every card posts; the raw source is kept for the 3ac01b97 cases at the end.
+ */
+const asForms = (src: string) =>
+  src
+    .replace(/<TabCardForm\s+kind="(?:type|rules|defaultTable)"(?:\s+confirmFields=\{[A-Z_]+\})?/g, '<form')
+    .replaceAll('</TabCardForm>', '</form>');
+const rawTabsSrc = read(TABS);
+const rawFormsSrc = read(FORMS);
+const tabsSrc = asForms(rawTabsSrc);
+const formsSrc = asForms(rawFormsSrc);
 const pageSrc = read(PAGE);
 const newScreen = `${tabsSrc}\n${formsSrc}`;
 /** The screens that keep their copy of a moved setting for exactly one round. */
@@ -91,12 +103,14 @@ describe('a6fe37fc R2 · storage-key tripwire — the guard c9e18c7e deleted, re
     ]);
   });
 
-  it('gates exactly one tab at a time, each on its own key', () => {
+  it('shows exactly one tab at a time, each on its own key (3ac01b97: a tab once left stays drawn, hidden)', () => {
     for (const key of tabKeysFromSource()) {
-      expect(tabsSrc.includes(`{activeTab === '${key}' && (`), `section for '${key}' gated by activeTab`).toBe(
-        true,
-      );
+      // Drawn when it is the active tab or one the administrator has left (its unsaved edits are kept), and hidden
+      // whenever another tab is the active one.
+      expect(tabsSrc.includes(`{drawn('${key}') && (`), `section for '${key}' drawn on its own key`).toBe(true);
+      expect(tabsSrc.includes(`hidden={activeTab !== '${key}'}`), `section for '${key}' hidden unless active`).toBe(true);
     }
+    expect(tabsSrc).toContain('const drawn = (key: TabKey) => key === activeTab || leftTabs.has(key);');
   });
 });
 
@@ -133,15 +147,27 @@ describe('a6fe37fc R2 · hydration — a stale browser is remapped, never snappe
  */
 const MARKERS = [
   // TAB 1 — the leave type
+  // 5dce39eb — `leaveUnit` is DELIBERATELY GONE with the Leave Unit field: a marker left on the identity form
+  // without its select would make every identity save write 'day' over an Hour type. Existing Hour types keep
+  // Hour because nothing on the screen touches the column any more.
   'identity',
-  'leaveUnit',
   'yearCycle',
-  'visibility',
-  'placement',
+  // bcf3c0ce — `visibility`, `placement`, `essView` and `formula` are DELIBERATELY GONE with Employee Visibility,
+  // Employee Tab Placement and Employee Leave View Configuration. The action ignores them (pinned below), so a
+  // stale form posting one changes nothing.
   'visual',
-  'essView',
-  'formula',
+  // AI-native S6b — "Keep this type's name from the AI". Its OWN marker: a form that ever renders the identity
+  // fields without the box must leave the mark alone, not clear it. 5dce39eb moved the box (and this marker)
+  // off the identity form into its own form under More settings — which is exactly that case.
+  'aiSensitivity',
   'payrollImpact',
+  // 0a9934e0 stage 1 — Step 1's application-rule sections. Three NEW markers, none merged into a neighbour:
+  // `minDays` (the new Minimum days per application), `counting` (Leave Duration Calculation, now HR-writable)
+  // and `applicationFields` (Attachment / Reason Required or Optional, which left the document card on tab 4).
+  // The moved forms (carry, maximum consecutive, backdating, advance notice, day types) keep their own markers.
+  'minDays',
+  'counting',
+  'applicationFields',
   // TAB 2 — who is eligible
   'eligibility',
   // TAB 3 — what they are entitled to
@@ -149,11 +175,12 @@ const MARKERS = [
   // the switch is its own tri-state (the role column), posted only while the switch is editable.
   'annualLeaveRendered',
   'earningRendered',
-  'roundingMethodRendered',
-  // 845903a3 (r313) — ENTITLEMENT rounding: a SECOND rounding rule with its OWN marker, deliberately not
-  // riding `roundingMethodRendered`. The two are rendered by the same form today, but a form that ever
-  // renders one without the other must PRESERVE the one it did not show, and a shared marker would
-  // silently clear it — the tri-state footgun this whole rule exists to prevent.
+  // a76bbe93 — `roundingMethodRendered` is GONE, deliberately: the Rounding method and its table left the
+  // earning form, which now shows the stored Earned to Date rule read-only. With no form posting the marker,
+  // the action leaves `rounding_*` exactly as stored on every save — the tri-state's PRESERVE branch, which
+  // is the point. Pinned as absent below.
+  // 845903a3 (r313) — ENTITLEMENT rounding, with its OWN marker: a form that ever renders the rule must be
+  // the only thing that can clear it. a76bbe93: the one rounding setting on the screen.
   'entitlementRoundingMethodRendered',
   'carryBlockRendered',
   'negativeBalance',
@@ -181,7 +208,7 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     expect(newScreen).toContain(`<input type="hidden" name="${marker}" value="1" />`);
   });
 
-  it('renders 30 markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered)', () => {
+  it('renders the 28 listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields)', () => {
     const count = [...newScreen.matchAll(/name="[a-zA-Z]+" value="1"/g)].length;
     expect(count, 'a marker was added, dropped or merged').toBe(MARKERS.length);
   });
@@ -274,16 +301,12 @@ const ORG_PICKERS: PostedField = {
 
 /** Marker → every field its branch reads. Derived from app/admin/actions.ts, branch by branch. */
 const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
-  // updateLeaveTypeAction — `identityFields` also carries the audit `reason`, which the action reads on
-  // EVERY save but only this form renders.
-  identity: [posted('description'), posted('paid'), posted('code'), posted('reason')],
-  leaveUnit: [posted('leaveUnitValue')],
+  // updateLeaveTypeAction — `identityFields`. 5dce39eb removed the optional audit `reason` input: the action
+  // still reads it (an absent reason ⇒ the event carries none), but no form here posts it any more.
+  identity: [posted('description'), posted('paid'), posted('code')],
   yearCycle: [posted('yearCycleValue')],
-  visibility: [posted('employeeCanApply')],
-  placement: [posted('placementValue')],
   visual: [posted('color'), posted('icon')],
-  essView: [postedPerKey('essView_')],
-  formula: [postedPerKey('formula_', '_description'), postedPerKey('formula_', '_formula')],
+  aiSensitivity: [posted('aiSensitive')],
   payrollImpact: [posted('sendToPayroll')],
   eligibility: [
     posted('gender'),
@@ -297,7 +320,6 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   // r299 — and the Annual Leave switch rides a third, on the same form: its value is a hidden '1'/'0'.
   annualLeaveRendered: [posted('isAnnualLeave')],
   earningRendered: [posted('method'), posted('accrualDay')],
-  roundingMethodRendered: [posted('roundingMethod'), postedAs('roundingBands', /fieldName = 'roundingBands'/)],
   // 845903a3 (r313) — the Entitlement rule's own branch. `entitlementRoundingBands` posts through the
   // SHARED RoundingBandsEditor under a parameterised name, so the literal is asserted here rather than
   // as a hardcoded attribute in the component.
@@ -316,14 +338,20 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   balanceSource: [posted('balanceSourceMode'), posted('balanceSourceTypeId')],
   allowUpl: [posted('allowUnpaidLeaveValue')],
   durations: [posted('duration')],
+  // 0a9934e0 stage 1 — the attachment and reason Required / Optional switches LEFT this card for Step 1's
+  // Application Fields (below); the card keeps the attachment details and the HR remark.
   document: [
-    posted('requiresDocument'),
     posted('mandatoryAfterDays'),
     posted('allowedMimeType'),
     posted('maxFileSizeMb'),
-    posted('employeeRemarkRequired'),
     posted('hrRemarkRequired'),
   ],
+  applicationFields: [
+    postedAs('requiresDocumentValue', /field: 'requiresDocumentValue'/),
+    postedAs('employeeRemarkRequiredValue', /field: 'employeeRemarkRequiredValue'/),
+  ],
+  minDays: [posted('minDaysPerApplication'), posted('customMessageMinDays')],
+  counting: [posted('countingValue')],
   applicationLimits: [posted('maxDaysPerLeaveYear'), posted('maxDaysPeriod')],
   maxConsecutive: [posted('maxConsecutiveDays'), posted('maxConsecutiveUnit')],
   // Each rule's custom message rides ITS OWN rule's marker — one sub-form, one atomic save.
@@ -425,16 +453,29 @@ describe('a6fe37fc R2 · rule 1 one level down — the marker’s form still pos
       ).toBe(false);
     }
   });
+
+  it('a76bbe93 — the Earned to Date rule (rounding_*) has no editor and no marker, so every save preserves it', () => {
+    // The action still reads the three fields behind `roundingMethodRendered`; a screen that posts neither
+    // the marker nor the fields leaves them exactly as stored. A control reappearing here would let the
+    // earning form write the Earned to Date rule again.
+    for (const literal of ['name="roundingMethodRendered"', 'name="roundingMethod"', "'roundingBands'", '"roundingBands"']) {
+      expect(newScreen.includes(literal), `${literal} is back on the leave type screen`).toBe(false);
+    }
+    expect(actionsSrc).toContain("if (fd.get('roundingMethodRendered') == null) return undefined;");
+  });
 });
 
 describe('a6fe37fc R2 · rule 2 — no new server action, no changed signature', () => {
-  it('posts only the four existing leave-type actions', () => {
+  it('posts only the existing leave-type actions (3ac01b97 added the tab save to app/admin/actions.ts, not here)', () => {
     for (const action of [
       'updateLeaveTypeAction',
       'archiveLeaveTypeAction',
       'deleteLeaveTypeAction',
       'setLeaveTypeRulesAction',
       'createLeaveTypeAction',
+      // 3ac01b97 (owner-approved plan) — the tab's one Save. It applies the cards through the four actions'
+      // own readers and services, whose signatures are unchanged; they stay for their other callers.
+      'saveLeaveTypeTabAction',
     ]) {
       expect(pageSrc).toContain(action);
     }
@@ -474,15 +515,15 @@ describe('a6fe37fc R2 · rule 3 — the left rail is re-created, not dropped', (
 describe('a6fe37fc R2 · the two settings that move onto the leave type', () => {
   it('Send to payroll module is on tab 1, with its marker and its field', () => {
     const tab1 = tabsSrc.slice(
-      tabsSrc.indexOf("{activeTab === 'identity' && ("),
-      tabsSrc.indexOf("{activeTab === 'eligibility' && ("),
+      tabsSrc.indexOf("{drawn('identity') && ("),
+      tabsSrc.indexOf("{drawn('eligibility') && ("),
     );
     expect(tab1).toContain('name="payrollImpact" value="1"');
     expect(tab1).toContain('name="sendToPayroll"');
   });
 
   it('Per-date approval is on tab 5, with its marker and its field', () => {
-    const tab5 = tabsSrc.slice(tabsSrc.indexOf("{activeTab === 'approvers' && ("));
+    const tab5 = tabsSrc.slice(tabsSrc.indexOf("{drawn('approvers') && ("));
     expect(tab5).toContain('name="partialApproval" value="1"');
     expect(tab5).toContain('name="perDateApproval"');
   });
@@ -518,17 +559,14 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
   // table-keyed guard: when a surface is found missing, the DOCUMENT is half the fix.
   it.each([
     ['F6 details', 'name="description"'],
-    ['F6 leave unit', 'name="leaveUnitValue"'],
     ['F8 leave year type', 'name="yearCycleValue"'],
     ['F9 earning method', 'name="method"'],
     ['F9 accrual day', 'name="accrualDay"'],
-    ['F9 rounding', 'name="roundingMethod"'],
-    // 845903a3 (r313) — the table's posted name is now a PARAMETER of the shared RoundingBandsEditor, so
-    // the literal moved from the JSX attribute to the component's default. Pinning the default is what
-    // actually guarantees the accrual table still posts under its original name: if somebody changes
-    // that default, every existing save silently starts writing a different column.
-    ['F9 rounding table', "fieldName = 'roundingBands'"],
-    // …and the second table, which must post under its OWN name or the two rules collapse into one.
+    // a76bbe93 — F9's Rounding method and its table left the screen (one rounding setting); what stays of
+    // it is the read-only Earned to Date line for an earned type that has a stored rule.
+    ['F9 Earned to Date rounding (read-only)', "t('subStep.earnedToDateRoundingLine'"],
+    // 845903a3 (r313) — the table's posted name is a PARAMETER of the shared RoundingBandsEditor, so the
+    // literal is the value passed at the mount: it must post under its OWN name.
     ['F9 entitlement rounding table', 'fieldName="entitlementRoundingBands"'],
     ['F9 entitlement rounding', 'name="entitlementRoundingMethod"'],
     ['F10 carry forward', 'name="carryForwardMax"'],
@@ -536,7 +574,8 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     ['F13 eligibility gate', 'name="minServiceMonths"'],
     ['F13 probation', 'name="probation"'],
     ['F14 durations', 'name="duration"'],
-    ['F15 document', 'name="requiresDocument"'],
+    // 0a9934e0 stage 1 — the Required / Optional switch moved to Step 1's Application Fields.
+    ['F15 document', "field: 'requiresDocumentValue'"],
     ['F15 file types', 'name="allowedMimeType"'],
     ['F16 backdating', 'name="backdatingLimitDays"'],
     ['F17 advance notice', 'name="minAdvanceDays"'],
@@ -551,13 +590,9 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     ['F23 duplicate policy', 'name="duplicatePolicyValue"'],
     ['F24 day types', 'name={`dayType_${k}`}'],
     ['F25 override rules', 'name={`override_${row.trigger}`}'],
-    ['F27 employee may apply', 'name="employeeCanApply"'],
-    ['F28 placement', 'name="placementValue"'],
     ['F29 backdating message', 'name="customMessageBackdating"'],
     ['F29 notice message', 'name="customMessageMinAdvance"'],
     ['F29 apply-time message', 'name="customMessageApplyNotice"'],
-    ['F30 employee view config', 'name={`essView_${key}`}'],
-    ['F31 formula explanations', 'name={`formula_${fieldKey}_description`}'],
     ['F32 visual', 'name="icon"'],
   ])('%s survived the move (%s)', (_fn, field) => {
     expect(newScreen).toContain(field);
@@ -649,7 +684,7 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     expect(pageSrc).toContain('negativeBalanceNeedsLimit.length > 0 &&');
   });
 
-  it('F6 the identity form is ALWAYS shown (73cbffa1), dirty-gated, with Discard inside and Archive/Delete outside', () => {
+  it('F6 the identity form is ALWAYS shown (73cbffa1), saved by the tab bar (3ac01b97), with Archive/Delete outside', () => {
     // r258 restored a Rename toggle and this case pinned it "so the toggle cannot be dropped a second time
     // without saying so". 73cbffa1 is that explicit decision (owner-approved plan): the fields are always
     // shown, and the toggle's safety moved to a Save / Discard pair that is disabled until something
@@ -662,20 +697,30 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     const formOpen = tabsSrc.indexOf('<form', start);
     const formClose = tabsSrc.indexOf('</form>', formOpen);
     const identityForm = tabsSrc.slice(formOpen, formClose);
-    // THREE markers on ONE submit: identity, leaveUnit and visual — plus the id and the name.
+    // TWO markers on ONE submit: identity and visual — plus the id and the name. 5dce39eb took leaveUnit off
+    // with the Leave Unit field, and moved the AI box with its aiSensitivity marker to its own form under More
+    // settings, so an identity save now leaves leave_unit and the AI mark exactly as they are.
     expect(identityForm).toContain('<input type="hidden" name="identity" value="1" />');
-    expect(identityForm).toContain('<input type="hidden" name="leaveUnit" value="1" />');
     expect(identityForm).toContain('<input type="hidden" name="visual" value="1" />');
+    expect(identityForm).not.toContain('name="leaveUnit"');
+    expect(identityForm).not.toContain('name="leaveUnitValue"');
+    expect(identityForm).not.toContain('name="aiSensitivity"');
+    expect(identityForm).not.toContain('name="aiSensitive"');
+    expect(identityForm).not.toContain('name="reason"');
     expect(identityForm).toContain('name="id" value={id}');
-    expect(identityForm).toContain('name="name" defaultValue={name}');
+    // 5bd47b9c stage 2 — the Name input gained the live-preview onChange, so its attributes sit on separate lines.
+    expect(identityForm).toMatch(/name="name"\s+defaultValue=\{name\}/);
     // The pickers live inside the form (they post `icon` / `color`).
     expect(identityForm).toContain('<LeaveIconPicker');
     expect(identityForm).toContain('<LeaveColourPicker');
-    // Dirty-gated Save + Discard, both inside the form, and the confirmation is still there.
-    expect(identityForm).toMatch(/<ConfirmSubmit[\s\S]*?disabled=\{!dirty\}[\s\S]*?title=\{t\('saveConfirmTitle'\)\}/);
-    expect(identityForm).toMatch(/disabled=\{!dirty\} onClick=\{discard\}/);
-    expect(identityForm).toContain("{t('discardChanges')}");
-    expect(identityForm).toContain("{t('unsavedChanges')}");
+    // 3ac01b97 — the dirty-gated Save + Discard moved to the tab's one save bar (tab-save.tsx), and a change to the
+    // Name, Code or Paid setting still asks "Save changes?" there: the identity card names those three fields.
+    expect(identityForm).not.toContain('<ConfirmSubmit');
+    expect(identityForm).not.toContain("{t('discardChanges')}");
+    expect(rawTabsSrc).toContain(
+      '<TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} action={updateTypeAction}',
+    );
+    expect(rawTabsSrc).toContain("const IDENTITY_CONFIRM_FIELDS = ['code', 'name', 'paid'];");
     // Archive / Unarchive / Delete are SIBLING forms in the card header, never nested in the identity form.
     expect(identityForm).not.toContain('archiveTypeAction');
     expect(identityForm).not.toContain('deleteTypeAction');
@@ -702,6 +747,86 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
       .find((x) => x.target === '[data-tour="leave-config"]');
     expect(step, 'the leave-config tour step no longer anchors on this attribute').toBeTruthy();
     expect(step!.route).toBe('/admin/leave-config/types');
+  });
+});
+
+/**
+ * 5dce39eb (owner-approved plan) — Step 1 loses "Reason for change" and "Leave Unit", and three rarely-changed
+ * settings move into one collapsed "More settings" section at the bottom of the tab. Only their PLACE changed:
+ * each keeps its own form, its own marker and its own Save. Rendered behaviour (closed by default, the saves
+ * still post) is pinned in test/5dce39eb-leave-type-more-settings.dom.test.tsx; what the action then writes
+ * (an Hour type stays Hour, a save with no reason still records its event) in
+ * test/5dce39eb-leave-type-identity-save.test.ts.
+ */
+describe('5dce39eb · tab 1 — no Reason, no Leave Unit, and a closed More settings section', () => {
+  const tab1 = tabsSrc.slice(
+    tabsSrc.indexOf("{drawn('identity') && ("),
+    tabsSrc.indexOf("{drawn('eligibility') && ("),
+  );
+  const moreStart = tab1.indexOf('<details data-testid="more-settings"');
+  const moreEnd = tab1.indexOf('</details>', moreStart);
+  const more = tab1.slice(moreStart, moreEnd);
+  const outside = tab1.slice(0, moreStart) + tab1.slice(moreEnd);
+
+  it('the screen renders no Reason input and no Leave Unit control anywhere', () => {
+    expect(newScreen).not.toContain('name="reason"');
+    expect(newScreen).not.toContain('name="leaveUnitValue"');
+    expect(newScreen).not.toContain("t('reasonLabel')");
+    expect(newScreen).not.toContain("t('leaveUnitLabel')");
+  });
+
+  it('More settings is a <details> at the BOTTOM of tab 1, closed by default (no open attribute)', () => {
+    expect(moreStart, 'the More settings section is on tab 1').toBeGreaterThan(-1);
+    expect(moreEnd).toBeGreaterThan(moreStart);
+    const openTag = tab1.slice(moreStart, tab1.indexOf('>', moreStart));
+    expect(openTag).not.toMatch(/\bopen\b/);
+    expect(more).toContain("tTabs('moreSettings.title')");
+    // Nothing configurable follows it on the tab: it is the last section.
+    expect(tab1.slice(moreEnd)).not.toContain('<form');
+  });
+
+  it('holds only the AI box (bcf3c0ce removed Employee Tab Placement and Employee Leave View Configuration)', () => {
+    expect(more).toContain('<input type="hidden" name="aiSensitivity" value="1" />');
+    expect(more).toContain('name="aiSensitive" defaultChecked={aiSensitive}');
+    const bodies = more
+      .split('<form')
+      .slice(1)
+      .map((chunk) => chunk.slice(0, chunk.indexOf('</form>')));
+    expect(bodies).toHaveLength(1); // the AI form, and nothing else
+    for (const body of bodies) {
+      expect(body).toContain('action={updateTypeAction}');
+      expect(body).toContain('name="id" value={id}');
+      expect(body).toContain('name="name" value={name}');
+      // 3ac01b97 — no Save of its own: the tab's one save bar saves it with the tab's other changed cards.
+      expect(body).not.toContain("{t('save')}");
+    }
+  });
+
+  it('the removed settings appear nowhere on the screen, and the others stay outside the section', () => {
+    expect(outside).not.toContain('name="aiSensitivity"');
+    for (const gone of ['name="placement"', 'name="placementValue"', 'name="visibility"', 'name="employeeCanApply"', 'ViewConfigSection', 'essView_', 'formula_']) {
+      expect(newScreen, gone).not.toContain(gone);
+    }
+    for (const marker of ['yearCycle', 'payrollImpact']) {
+      expect(outside, marker).toContain(`<input type="hidden" name="${marker}" value="1" />`);
+      expect(more, marker).not.toContain(`name="${marker}"`);
+    }
+    // The one line of help that replaces them (not a setting), before Payroll Impact.
+    expect(outside).toContain("tTabs('employeeAccessNote')");
+    expect(outside.indexOf("tTabs('employeeAccessNote')")).toBeLessThan(outside.indexOf('name="payrollImpact"'));
+  });
+
+  it('bcf3c0ce — the action ignores the four retired markers and no longer forwards their settings', () => {
+    for (const gone of ["fd.get('essView')", "fd.get('formula')", "fd.get('visibility')", "fd.get('placement')", 'essViewConfig:', 'formulaExplanations:', 'employeeCanApply:', 'essPlacement: (']) {
+      expect(actionsSrc, gone).not.toContain(gone);
+    }
+  });
+
+  it('the Add Leave Type dialog has no Leave Unit field, so the column default (day) applies', () => {
+    const marker = pageSrc.indexOf('action={createLeaveTypeAction}');
+    const form = pageSrc.slice(pageSrc.lastIndexOf('<form', marker), pageSrc.indexOf('</form>', marker));
+    expect(form).not.toContain('name="leaveUnit"');
+    expect(actionsSrc).toContain("leaveUnit: formData.get('leaveUnit') === 'hour' ? 'hour' : 'day'");
   });
 });
 
@@ -743,6 +868,9 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     'tabHint.entitlement',
     'tabHint.application',
     'tabHint.approvers',
+    // 5dce39eb — the collapsed section at the bottom of tab 1.
+    'moreSettings.title',
+    'moreSettings.hint',
   ];
   it.each(LOCALES)('%s carries every admin.leaveConfigTypes key with real text', async (loc) => {
     const messages = (await import(`../messages/${loc}.json`)).default as Record<string, unknown>;
@@ -764,5 +892,48 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     const keys = tabKeysFromSource();
     expect(Object.keys(en.admin.leaveConfigTypes.tab).sort()).toEqual([...keys].sort());
     expect(Object.keys(en.admin.leaveConfigTypes.tabHint).sort()).toEqual([...keys].sort());
+  });
+});
+
+/**
+ * 3ac01b97 (owner-approved plan) — ONE SAVE PER TAB. Rendered behaviour is pinned in
+ * test/3ac01b97-leave-type-tab-save-bar.dom.test.tsx and what the save writes in test/3ac01b97-leave-type-tab-save.test.ts;
+ * this pins the shape: every tab ends in the one bar, and no card form keeps a submit button of its own.
+ */
+describe('3ac01b97 · one Save per tab', () => {
+  it('each of the five tabs is a save panel that ends in the one save bar', () => {
+    for (const key of tabKeysFromSource()) {
+      expect(rawTabsSrc).toContain(`<TabSavePanel key={\`${key}-\${discards.${key} ?? 0}\`} tab="${key}"`);
+    }
+    expect(rawTabsSrc.match(/<TabSaveBar \/>/g)).toHaveLength(tabKeysFromSource().length);
+  });
+
+  it('no card form on the screen has a submit button of its own', () => {
+    const cards = [rawTabsSrc, rawFormsSrc].flatMap((src) =>
+      src
+        .split('<TabCardForm')
+        .slice(1)
+        .map((chunk) => chunk.slice(0, chunk.indexOf('</TabCardForm>'))),
+    );
+    expect(cards.length, 'non-vacuous: the card forms are found').toBeGreaterThan(20);
+    for (const body of cards) {
+      expect(body).not.toContain('type="submit"');
+      expect(body).not.toContain('<ConfirmSubmit');
+    }
+    // Every <form> left on the screen is a non-save action: Archive / Unarchive / Delete in the tab 1 header.
+    const plainForms = [...rawTabsSrc.matchAll(/<form action=\{(\w+)\}/g), ...rawFormsSrc.matchAll(/<form action=\{(\w+)\}/g)].map((m) => m[1]);
+    expect([...new Set(plainForms)].sort()).toEqual(['archiveTypeAction', 'deleteTypeAction']);
+  });
+
+  it('tab 4 says the tab saves together, in every locale', () => {
+    for (const loc of LOCALES) {
+      const hint = (JSON.parse(read(`messages/${loc}.json`)) as { admin: { leaveConfigTypes: { tabHint: { application: string } } } })
+        .admin.leaveConfigTypes.tabHint.application;
+      expect(hint.trim(), loc).toBeTruthy();
+    }
+    expect(
+      (JSON.parse(read('messages/en.json')) as { admin: { leaveConfigTypes: { tabHint: { application: string } } } }).admin
+        .leaveConfigTypes.tabHint.application,
+    ).toBe('What an application for this leave type has to satisfy. Save saves every changed card on this tab.');
   });
 });

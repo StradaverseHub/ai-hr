@@ -4,7 +4,7 @@ import {scopedAdmin} from '@/lib/scope';
 import {listIndividualImportJobs, listIndividualImports} from '@/packs/payroll/service';
 import {PageHeader, pageWideCls} from '@/components/ui';
 import {formatImportActor, formatImportBatch} from '@/lib/import-reference';
-import {individualImportPercent} from '@/lib/individual-import-job';
+import {individualImportPercent, individualImportStateKey} from '@/lib/individual-import-job';
 
 const log = '/payroll/transactions/individual/imports';
 
@@ -25,7 +25,7 @@ export default async function IndividualImportLogPage({searchParams}: {
     ...jobs.map(job => ({
       id: job.id, source: job.source_name, method: job.method, at: new Date(job.created_at).toISOString(),
       by: formatImportActor(labels, job.created_by_actor), written: job.written, failed: job.failed_rows, total: job.total,
-      status: job.state === 'completed' && job.failed_rows ? t('completedWithErrors') : t(`batchState.${job.state}`),
+      status: job.state === 'completed' && job.failed_rows ? t('completedWithErrors') : t(`batchState.${individualImportStateKey(job)}`),
       // 0ec0ee00 — a revert reports its own progress: imported rows removed so far.
       progress: job.state === 'reverting' ? individualImportPercent(job.reverted_rows, job.written, false)
         : individualImportPercent(job.processed, job.total, job.state === 'completed' || job.state === 'reverted'),

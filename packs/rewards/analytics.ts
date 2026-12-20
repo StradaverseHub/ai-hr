@@ -22,7 +22,7 @@ export async function rewardAnalytics(
   return withTenant(ctx, async tx => {
     const units = companyIds.length ? await tx.execute<Unit>(sql`
       select u.id, u.cycle_id as "cycleId", y.name as cycle, y.year, c.legal_name as company,
-             c.id as "companyId", b.id as "businessUnitId", coalesce(nullif(trim(b.label), ''), b.code) as unit,
+             c.id as "companyId", b.id as "businessUnitId", coalesce(nullif(trim(b.name), ''), b.code) as unit,
              app.reward_capability(u.id, 'review.view') as "canOpenReview",
              exists(select 1 from reward_uploaded_review r where r.unit_id = u.id and r.tenant_id = u.tenant_id) as uploaded
         from reward_unit u
@@ -30,6 +30,8 @@ export async function rewardAnalytics(
         join company c on c.id = u.company_id and c.tenant_id = u.tenant_id
         join business_unit b on b.id = u.business_unit_id and b.tenant_id = u.tenant_id
        where u.tenant_id = app.current_tenant_id() and u.deleted_at is null and u.kind = 'annual'
+         -- 6ea6a6fc: a cancelled (or rejected) review leaves Analytics.
+         and u.status not in ('withdrawn', 'rejected')
          and u.company_id in (${sql.join(companyIds.map(id => sql`${id}::uuid`), sql`, `)})
          and app.reward_capability(u.id, 'analytics.view')
          and ('gr' in (select app.reward_roles(u.id)) or exists(select 1 from app.reward_current_group_roles())

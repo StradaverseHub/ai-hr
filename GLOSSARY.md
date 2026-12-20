@@ -20,6 +20,69 @@ A named person who can sign in through explicitly granted access without holding
 Their login does not establish employment, payroll eligibility or a reporting relationship.
 _Avoid_: Dummy employee, fake employee, unlinked identity
 
+**Internal user**:
+A login linked to a Personnel Profile that holds at least one employment, current or ended. A former
+employee whose Personnel Profile still exists stays an Internal user. Worked out from the records; never stored.
+_Avoid_: Staff login, employee account
+
+**External user**:
+A login that is not linked to a Personnel Profile with an employment: a User without an employee record, or a
+login linked to no person at all.
+_Avoid_: Guest, contractor, non-employee
+
+**Master Login Account**:
+The one login that HR chooses to keep when several logins of the same person are merged. Only the master can
+still sign in; it takes over another login's roles or AI assistant access only where HR ticks them.
+_Avoid_: Primary user, main employee, merged person
+
+**Merged login**:
+A login that HR merged under a Master Login Account. It is switched off, keeps its own ID, grants and history,
+and can be restored with Undo merge. A merge combines logins only; Personnel Profiles and employments never change.
+_Avoid_: Deleted user, merged employee, merged profile
+
+**Deleted login**:
+An External user's login that a group administrator deleted for good. It can never sign in again, every way in
+(credential, identity binding, sessions, roles and AI assistant access) is removed, it leaves the Users listings, and
+its username and email are free for a new account. The login keeps its ID and the person keeps their name, so past
+approvals and audit entries still say who did them. It cannot be restored, and a new account with the same username
+or email is a different login that inherits nothing. Internal users are never deleted this way.
+_Avoid_: Archived login, removed employee, deleted person, deleted profile
+
+**First-time login temporary password**:
+A password a group administrator sets for a login that is still Pending Activation, to hand to the person directly
+when the invitation email does not reach them. It works once, expires after 24 hours, 72 hours or 7 days, and must be
+replaced by the person's own password, followed by authenticator set-up, before any session; the login turns Active
+only then. A newer one stops the previous one at once. An open invitation stays valid: whichever the person completes
+first activates the login and withdraws the other. Not the same as the Reset Password temporary password of an Active
+login.
+_Avoid_: Default password, initial password, one-time password (OTP)
+
+**IR / ER case**:
+An industrial relations or employee relations case recorded for one employment and one reward year in Data Centre ›
+IR / ER cases. While active it removes, as recorded, promotion, year-end bonus and salary increment for that year,
+automatically and without a decision; the business sees only "Not eligible – IR / ER case". Closed cases stay on the
+list with their reason. Not a PIP, which Group Rewards decides with the PBP.
+_Avoid_: ER case (alone), IR case, disciplinary flag, ER mark
+
+**Group ER contact**:
+A Rewards role assigned at group scope on Access › Users that records IR / ER cases and sees their change log. It
+reaches no review, pay figure or configuration.
+_Avoid_: ER officer, IR admin, case manager
+
+**Organisation names** (board 0364a272):
+What the product calls each organisation level and its head. They are held once, on System Configuration ›
+Organisation names (`organisation.names`, `lib/organisation-names.ts`), and every screen, email, export and template
+reads them from there. They are words only: levels, codes, role codes, access and routes do not change with them. The
+decided names: the **Group** is the top level that Rewards shows above everything else; a **Business Group (BG)** is a
+group of companies, the `business_unit` system label (CHBM, CHCE, FIAMMA…); a **Business Unit (BU)** is one legal
+entity, a `company` row. The **BU CEO** heads a legal entity (reward role code `bu`), the **BG CEO** heads a group of
+companies (role code `bg`; proxy `proxy_bg`).
+_Reading earlier records_: feedback, plans, ADRs and code comments written before this change say "Business Unit" for a
+Business Group, "Company" for a Business Unit, "Company CEO" for the BU CEO and "BU CEO" for the BG CEO. Text already
+saved (sent notifications, Activity entries, comments, files) keeps its original words. Code, tables and role codes keep
+their historical names (`company`, `business_unit`, `bu`, `bg`).
+_Avoid_: reading "BU CEO" in a record dated before the change as the head of a legal entity
+
 ## Employee submissions
 
 **Reported clock attempt**:

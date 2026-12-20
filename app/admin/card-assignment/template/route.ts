@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { getSession } from '@/lib/session';
 import { getScopeIds } from '@/lib/scope';
 import { allowedCompanies } from '@/core/read';
+import { isRoleCovered } from '@/core/admin-company-scope';
 import { isAdmin } from '@/lib/authz-model';
 import { assertCardImportAccess, cardImportExisting } from '@/packs/attendance/service';
 import { buildCardImportWorkbook } from '@/lib/card-import-workbook';
@@ -11,7 +12,7 @@ export async function GET(request: Request) {
   const ctx = await getSession(), t = await getTranslations('cardImport'), params = new URL(request.url).searchParams;
   const headers = { 'Cache-Control': 'private, no-store' };
   if (!isAdmin(ctx)) return Response.json({ error: t('scope') }, { status: 403, headers });
-  let scope = await getScopeIds((await allowedCompanies(ctx)).map(c => c.id));
+  let scope = await getScopeIds((await allowedCompanies(ctx)).filter(isRoleCovered).map(c => c.id));
   const company = params.get('company');
   if (company) { if (!scope.includes(company)) return Response.json({ error: t('scope') }, { status: 403, headers }); scope = [company]; }
   try {

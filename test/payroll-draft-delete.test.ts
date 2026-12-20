@@ -21,7 +21,13 @@
  *   d. Orphan-period guard — deleting one of two sibling runs leaves the shared pay_period (and the
  *      other run) intact.
  *   e. RLS/company scope — an admin granted only company A cannot delete company B's draft (resolves to
- *      "batch not found"; row untouched).
+ *      DraftBatchNotFoundError; row untouched).
+ *   g. 82a98bda — a draft reset from Processed that still carries a statutory adjustment deletes cleanly, and
+ *      the same company + period + cycle can be created again as a clean draft.
+ *   h. 82a98bda — a record the delete must not remove (here an applied loan instalment) refuses the delete with
+ *      a NAMED reason (DraftDeleteBlockedError 'loan'), and nothing is removed.
+ *   i. 82a98bda — a second delete of the same draft (double click) is DraftBatchNotFoundError, not the general
+ *      failure.
  */
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -30,6 +36,8 @@ import type { SessionContext } from '../db/client';
 import { randomUUID } from 'node:crypto';
 import {
   BatchNotDraftError,
+  DraftBatchNotFoundError,
+  DraftDeleteBlockedError,
   closeBatch,
   createAdditionalRun,
   createBatch,
@@ -401,7 +409,103 @@ describe('Payroll draft delete — deleteDraftBatch (DB)', () => {
       entitlements: harnessSnapshot(base.tenantId),
     };
 
-    await expect(deleteDraftBatch(scoped, { batchId })).rejects.toThrow('batch not found');
+    await expect(deleteDraftBatch(scoped, { batchId })).rejects.toBeInstanceOf(DraftBatchNotFoundError);
     expect(await batchRows(batchId)).toHaveLength(1); // untouched
+  });
+
+  it('g. a reset draft that still carries a statutory adjustment deletes cleanly and can be recreated (82a98bda)', async () => {
+    await setSetting(base.tenantId, 'payroll.reset_enabled', true);
+    const a = await entitledCtx(base);
+    const e1 = await hire('Adjusted Delete', 4300);
+    const { batchId } = await createBatch(a, { companyId: base.companyId, payPeriod: '2026-08' });
+    await generatePayslips(a, { batchId }); // → 'processed'
+    // A statutory adjustment saved on the processed run (owner insert: the fixture, not the adjustment
+    // screen, is under test). Reset keeps it, which is what used to hold the draft.
+    await owner.db.insert(schema.payrollStatutoryAdjustment).values({
+      tenantId: base.tenantId,
+      batchId,
+      employmentId: e1.employmentId,
+      pcb: '12.00',
+      reason: 'fixture: keyed PCB correction',
+    });
+    await resetProcessedBatch(a, { batchId, reason: 'correcting a keyed figure' });
+    expect((await batchRows(batchId))[0].status).toBe('draft');
+
+    const res = await deleteDraftBatch(a, { batchId });
+    expect(res.id).toBe(batchId);
+    expect(await batchRows(batchId)).toHaveLength(0);
+    expect(
+      await owner.db
+        .select()
+        .from(schema.payrollStatutoryAdjustment)
+        .where(eq(schema.payrollStatutoryAdjustment.batchId, batchId)),
+    ).toHaveLength(0);
+    const payload = (await latestEventPayload(base.tenantId, batchId, 'payroll-batch.deleted')) as {
+      deletedChildCounts: { statutoryAdjustments: number };
+    };
+    expect(payload.deletedChildCounts.statutoryAdjustments).toBe(1);
+
+    // The reporter's objective: the same company, period and cycle start again as a clean draft.
+    const recreated = await createBatch(a, { companyId: base.companyId, payPeriod: '2026-08' });
+    expect(recreated.batchId).not.toBe(batchId);
+    expect((await batchRows(recreated.batchId))[0].status).toBe('draft');
+    expect(
+      await owner.db
+        .select()
+        .from(schema.payrollStatutoryAdjustment)
+        .where(eq(schema.payrollStatutoryAdjustment.batchId, recreated.batchId)),
+    ).toHaveLength(0);
+  });
+
+  it('h. a record the delete must not remove refuses with a named reason and removes nothing (82a98bda)', async () => {
+    const a = adminCtx(base);
+    const e1 = await hire('Blocked Delete', 5000);
+    await createLoan(a, {
+      employmentId: e1.employmentId,
+      loanType: 'personal',
+      principal: 2400,
+      interestRate: 0,
+      interestMethod: 'none',
+      durationMonths: 12,
+      startDate: '2026-01-01',
+    });
+    const { batchId } = await createBatch(a, { companyId: base.companyId, payPeriod: '2026-05' });
+    await setPayrollInput(a, { batchId, employmentId: e1.employmentId, overtimeAmount: 50 });
+    // An instalment recorded as APPLIED by this run. Delete has no business undoing a repayment, so the link
+    // must refuse the delete rather than be cleared.
+    const [instalment] = await owner.db
+      .select({ id: schema.loanRepayment.id })
+      .from(schema.loanRepayment)
+      .where(and(eq(schema.loanRepayment.employmentId, e1.employmentId), eq(schema.loanRepayment.sequenceNo, 2)));
+    expect(instalment).toBeTruthy();
+    await owner.db
+      .update(schema.loanRepayment)
+      .set({ status: 'applied', appliedBatchId: batchId, appliedAmount: '200.00', appliedAt: new Date() })
+      .where(eq(schema.loanRepayment.id, instalment.id));
+
+    const refusal = await deleteDraftBatch(a, { batchId }).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(refusal).toBeInstanceOf(DraftDeleteBlockedError);
+    expect((refusal as DraftDeleteBlockedError).reason).toBe('loan');
+
+    // One transaction: the draft, its inputs, its open period and the instalment are all exactly as before.
+    expect(await batchRows(batchId)).toHaveLength(1);
+    expect(
+      await owner.db.select().from(schema.payrollInput).where(eq(schema.payrollInput.batchId, batchId)),
+    ).toHaveLength(1);
+    expect(await periodRows(base.companyId, '2026-05')).toHaveLength(1);
+    const [after] = await owner.db.select().from(schema.loanRepayment).where(eq(schema.loanRepayment.id, instalment.id));
+    expect(after.appliedBatchId).toBe(batchId);
+    expect(await eventTypesFor(base.tenantId, batchId)).not.toContain('payroll-batch.deleted');
+  });
+
+  it('i. a second delete of the same draft is DraftBatchNotFoundError (82a98bda)', async () => {
+    const a = adminCtx(base);
+    await hire('Twice Delete');
+    const { batchId } = await createBatch(a, { companyId: base.companyId, payPeriod: '2026-05' });
+    await deleteDraftBatch(a, { batchId });
+    await expect(deleteDraftBatch(a, { batchId })).rejects.toBeInstanceOf(DraftBatchNotFoundError);
   });
 });

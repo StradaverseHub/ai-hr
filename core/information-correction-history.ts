@@ -4,6 +4,16 @@ import {informationPayslipSnapshot,payslip,payrollBatch,employment,domainEvent} 
 export function frozenPayslipInformation(field:'grade'|'employmentType',fallback:SQL,sourcePayslipId:SQL=sql`${payslip.id}`){
  return sql<string|null>`case when exists(select 1 from ${informationPayslipSnapshot} f where f.payslip_id=${sourcePayslipId}) then (select ${field==='grade'?sql`f.grade`:sql`f.employment_type`} from ${informationPayslipSnapshot} f where f.payslip_id=${sourcePayslipId}) else ${fallback}::text end`;
 }
+/** Board 43b22d5e (ADR 2026-11-15 dated information corrections, revision 6) — true when the correction row `alias` is
+ * NOT named by an `employment.information.correction-withdrawn` event of the same tenant and subject employment (its
+ * `withdrawnEventIds`, which every withdrawal writes). A deleted correction is then neither the correction in force nor
+ * a before-image for any reader. One probe of the subject's own events (domain_event_subject_idx), evaluated only for
+ * the correction rows a reader already selected; migration 8160 adds the same predicate to the SQL owners. `alias` is
+ * a fixed SQL identifier chosen by the caller, never input. */
+export function correctionNotWithdrawnSql(alias:string):SQL{
+ if(!/^[a-z_][a-z_0-9]*$/.test(alias))throw new Error('correctionNotWithdrawnSql: invalid alias');
+ return sql.raw(`not exists(select 1 from domain_event withdrawn where withdrawn.tenant_id=${alias}.tenant_id and withdrawn.subject_employment_id=${alias}.subject_employment_id and withdrawn.event_type='employment.information.correction-withdrawn' and withdrawn.payload->'withdrawnEventIds' ? ${alias}.id::text)`);
+}
 /** Board 4604dccc r4 (ADR 2026-11-15 dated information corrections, revision 4) — the LATEST SAVED correction of a
  * field controls it from its Effective Date onward. The correction in force on `asOf` is the latest saved one (by
  * domain_event.sequence) that changed `field` and is dated on or before `asOf`; nothing saved before it can override
@@ -15,8 +25,9 @@ export function employmentInformationAt<F extends 'hiredOn'|'joinDate'|'companyI
  // A correction changed the field when its `fields` list names it; an older payload without the list, when its before
  // and after values differ.
  const changed=sql`(case when jsonb_typeof(l.payload->'fields')='array' then l.payload->'fields' @> jsonb_build_array(${field}::text) else (l.payload->'before'->>${field}) is distinct from (l.payload->'after'->>${field}) end)`;
- const inForce=sql`coalesce((select max(l.sequence) from ${domainEvent} l where l.tenant_id=app.current_tenant_id() and l.subject_employment_id=${employment.id} and l.event_type='employment.information.corrected' and l.payload->>'effectiveOn'<=${asOf}::text and ${changed}),0)`;
- const later=sql`ev.tenant_id=app.current_tenant_id() and ev.subject_employment_id=${employment.id} and ev.event_type='employment.information.corrected' and ev.payload->>'effectiveOn'>${asOf}::text and ev.sequence>${inForce}`;
+ // Board 43b22d5e — a deleted (withdrawn) correction is neither in force nor a before-image.
+ const inForce=sql`coalesce((select max(l.sequence) from ${domainEvent} l where l.tenant_id=app.current_tenant_id() and l.subject_employment_id=${employment.id} and l.event_type='employment.information.corrected' and l.payload->>'effectiveOn'<=${asOf}::text and ${changed} and ${correctionNotWithdrawnSql('l')}),0)`;
+ const later=sql`ev.tenant_id=app.current_tenant_id() and ev.subject_employment_id=${employment.id} and ev.event_type='employment.information.corrected' and ev.payload->>'effectiveOn'>${asOf}::text and ev.sequence>${inForce} and ${correctionNotWithdrawnSql('ev')}`;
  return sql<F extends 'joinDate'?string|null:string>`case when exists(select 1 from ${domainEvent} ev where ${later}) then (select ev.payload->'before'->>${field} from ${domainEvent} ev where ${later} order by ev.sequence limit 1) else ${fallback}::text end`;
 }
 

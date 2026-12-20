@@ -19,6 +19,7 @@ import {grantAssistant} from '../core/assistant-grant';
 import {hireEmployee} from '../core/org';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {previewLeaveDeduction,requestLeave} from '../packs/leave/service';
+import {bookableWeekdays,weekdayFrom} from './helpers/leave-year-days';
 import {listEligibleLeaveTypesFor} from '../core/read';
 import {issueProposal,verifyProposal,type Proposal} from '../core/proposals/proposal';
 import {LEAVE_APPLY_FORM_ROUTE,leaveApplyEditHref} from '../core/proposals/leave-apply';
@@ -40,17 +41,21 @@ async function hire(name:string):Promise<Person>{
  await owner.db.insert(schema.leaveLedger).values({tenantId:base.tenantId,employmentId:hired.employmentId,leaveTypeId:base.annualLeaveTypeId,entryType:'accrual',days:'10',effectiveOn:todayInKualaLumpur()});
  return{uid,employmentId:hired.employmentId,personId:hired.personId};
 }
-const weekdayAfter=(iso:string)=>{const next=new Date(iso+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));return next.toISOString().slice(0,10);};
 beforeEach(async()=>{
  vi.stubEnv('AUTH_PROVIDER','workos');vi.stubEnv('NODE_ENV','test');vi.stubEnv('ALLOW_DEMO_SESSION','false');
  vi.stubEnv('AI_CONFIG_SECRET','fictional-lifecycle-storage-master-key');
  vi.stubEnv('TERAS_PROPOSAL_SECRET','fictional-proposal-signing-secret-0123456789abcdef');
  await resetDb();base=await seedBase();await setModule(base.tenantId,'assistant','active');
- // A second type on the menu, so a leave type the model leaves out or garbles is a real choice.
- const [type]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'COMPASSIONATE',name:'Compassionate Leave',paid:true,allowNegativeBalance:true})
+ // A second type on the menu, so a leave type the model leaves out or garbles is a real choice. AI-native S6b: its sensitive
+ // mark is cleared, so the menu the model reads names it (a marked type would be a placeholder there).
+ const [type]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'COMPASSIONATE',name:'Compassionate Leave',paid:true,allowNegativeBalance:true,aiSensitive:false})
   .returning({id:schema.leaveType.id});compassionateId=type.id;
  applicant=await hire('Fictional Chat Applicant');colleague=await hire('Fictional Chat Colleague');
- date=weekdayAfter(todayInKualaLumpur());nextDate=weekdayAfter(date);
+ // The applicant applies in the chat for `date`, so it is not before today (the own-leave candidate refuses that) and is
+ // in today's leave year (LeaveYearNotOpenError): the next weekday, or today on the leave year's last weekday.
+ // `nextDate` is the weekday after it, which is next year's then; the chat only prepares it, and the request on it
+ // below is booked by the administrator.
+ [date]=bookableWeekdays(1,{fromToday:true});nextDate=weekdayFrom(date,1);
  browser.selected=applicant.uid;browser.locale='en';vi.stubEnv('DEV_USER_ID',base.adminUserId);
 });
 const caller=()=>getBrowserCommandSession();
@@ -152,7 +157,8 @@ describe('one full day: prepared, then submitted only on Confirm through the rev
   await owner.db.update(schema.leaveLedger).set({days:'10'}).where(accrual);
 
   const overlapped=await chat({leaveType:'annual',startDate:nextDate},'annual leave on '+nextDate);
-  await requestLeave(await caller(),{employmentId:applicant.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:nextDate,endDate:nextDate,durationType:'full_day',today:todayInKualaLumpur()});
+  // Booked by the administrator on every date: `nextDate` is next year's in the leave year's last days.
+  await requestLeave(adminCtx(base),{employmentId:applicant.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:nextDate,endDate:nextDate,durationType:'full_day',today:todayInKualaLumpur()});
   expect(await confirmLeaveApplyProposal(await caller(),{proposal:overlapped,confirm:true},'en')).toEqual({kind:'refused',reason:'unavailable'});
   expect(await counts()).toMatchObject({requests:1});
  });
@@ -187,7 +193,8 @@ describe('a range or a half day: the prefilled Request Leave form is the confirm
  it('validates the prefill as the caller: a type no longer on their menu, or another person\'s employment, is refused',async()=>{
   const proposal=await chat({leaveType:'Compassionate',startDate:date,endDate:nextDate},'compassionate leave '+date+' to '+nextDate);
   expect(proposal.body.what.selectors.leaveTypeId).toBe(compassionateId);
-  await owner.db.update(schema.leaveType).set({employeeCanApply:false}).where(eq(schema.leaveType.id,compassionateId));
+  // bcf3c0ce: eligibility alone takes a type off the menu (the stored can-apply switch is no longer read).
+  await owner.db.update(schema.leaveType).set({eligibility:{minServiceMonths:600}}).where(eq(schema.leaveType.id,compassionateId));
   expect(await leaveApplyEditHref(await caller(),proposal,'en')).toEqual({ok:false,reason:'unavailable'});
   // Correctly signed, for this login, but about the colleague's employment: never prefilled.
   const ctx:SessionContext=await caller();
@@ -202,7 +209,7 @@ describe('a range or a half day: the prefilled Request Leave form is the confirm
 describe('a leave type named in the person\'s own language',()=>{
  it('maps 病假 and its synonyms to the caller\'s Medical Leave, asks when two types fit, and never picks one they cannot apply for',async()=>{
   const [medical]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'MEDICAL',name:'Medical Leave',role:'sick',paid:true,allowNegativeBalance:true}).returning({id:schema.leaveType.id});
-  const [maternity]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'MATERNITY',name:'Maternity Leave',role:'maternity',paid:true,allowNegativeBalance:true,employeeCanApply:false}).returning({id:schema.leaveType.id});
+  const [maternity]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'MATERNITY',name:'Maternity Leave',role:'maternity',paid:true,allowNegativeBalance:true,eligibility:{minServiceMonths:600}}).returning({id:schema.leaveType.id});
   const ctx=await caller(),before=await counts();
   // The evaluation's defect: a Chinese request for sick leave asked for the type again.
   for(const [words,given] of [['我想请病假','病假'],['Saya nak cuti sakit','cuti sakit'],['Tôi muốn nghỉ ốm','nghỉ ốm'],['மருத்துவ விடுப்பு வேண்டும்','மருத்துவ விடுப்பு'],['ขอลาป่วย','ลาป่วย'],['I need sick leave','sick leave']] as const){
@@ -232,11 +239,20 @@ describe('the harness turn',()=>{
   const ctx=await caller();
   const result=await runTurn({enabled:HARNESS_TEST_ONLY,ctx,conversationId:randomUUID(),question:'Apply annual leave for me on '+date+'.',
    scope:{companyId:base.companyId,locale:'en'},model,memory:new InMemoryTaskMemoryStore()});
-  expect(result.proposals).toHaveLength(1);expect(verifyProposal(result.proposals[0],ctx,new Date()).ok).toBe(true);
+  // AI-native S3b: the application is prepared through the checkpoint, as a change card for this person, not as a
+  // signed proposal; nothing is written to the old store.
+  expect(result.proposals).toEqual([]);expect(result.changes).toHaveLength(1);
+  const card=result.changes[0];
+  expect(card).toMatchObject({answer:'ask_me',action:'leave.apply',contract:'leave.apply',tenantId:base.tenantId,userId:applicant.uid,
+   humanInputs:['reason','employeeRemark'],view:{leaveType:'Annual Leave',startDate:date,endDate:date,outcome:'submitted_not_approved'}});
   expect(result.suggestion).toMatchObject({action:'leave.apply'});
+  // The record id, the digest and the confirm key never reach the model; nor does the leave type's id.
   const sentText=JSON.stringify(model.requests.map(request=>request.messages));
-  expect(sentText).not.toContain(result.proposals[0].signature.value);expect(sentText).not.toContain(base.annualLeaveTypeId);
-  expect(await counts()).toEqual({requests:0,pending:1});
+  if(card.answer!=='ask_me')throw Error('Expected an ask-me card.');
+  for(const held of [card.reviewId,card.shownDigest,card.confirmKey,base.annualLeaveTypeId])expect(sentText).not.toContain(held);
+  expect(await counts()).toEqual({requests:0,pending:0});
+  const [record]=await owner.db.execute<{state:string;contract:string}>(sql`select state,contract from app.ai_change_review where id=${card.reviewId}::uuid`);
+  expect(record).toEqual({state:'prepared',contract:'leave.apply'});
   // The turn's preparer and the suggestion dispatcher agree.
   expect((await prepareSuggestedProposal(ctx,'leave.apply',{leaveType:'annual'},'annual leave',new Date(),'en'))?.kind).toBe('ask');
  });

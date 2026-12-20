@@ -1,8 +1,8 @@
 import { JourneyDraftProvider } from '../lib/journey-drafts';
 import { CompanyConnectionProvider, WorkplaceReviewBoundary, useCompanyConnection } from '../lib/company-connection';
 import { TenantDesignProvider, useTenantDesign } from '../lib/design';
-import { Stack, router } from 'expo-router';
-import { useEffect } from 'react';
+import { Redirect, Stack, router } from 'expo-router';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -15,28 +15,63 @@ import { PushLifecycle, PushSessionWatcher } from '../lib/push';
 import {authGeneration} from '../lib/auth';
 import { Button, colors } from '../lib/ui';
 
+import { observeSystemDialog, systemDialogActive } from '../lib/android-system-dialog';
+
 function ThemedStack() {
   const { palette } = useTenantDesign();
   useEffect(() => { const path = takeReopenAfterLanguage(); if (path) setTimeout(() => router.push(path), 0); }, []);
   return <><StatusBar style={palette.text === '#111111' ? 'dark' : 'light'} /><PushLifecycle /><Stack screenOptions={{ headerShown: false }} /></>;
 }
 
+function Curtain() {
+  return (
+    <View style={styles.center}>
+      <ActivityIndicator accessibilityLabel={t('loading')} />
+    </View>
+  );
+}
+
 function Gate() {
   const { status, visible, error, unlocking, unlock, signOut } = useSession();
   const company=useCompanyConnection();
-  // Navigate only AFTER the signed-out Stack commits, including the first connection setup.
-  useEffect(()=>{if(company&&status==='signedOut'&&visible)router.replace('/sign-in');},[company,status,visible]);
-  if (status === 'loading' || !visible) {
+  const permissionPrompt=useSyncExternalStore(observeSystemDialog,systemDialogActive);
+  // Navigate only AFTER the signed-out Stack commits, including the first connection setup — once per sign-out and
+  // chosen company, never on a return to the foreground: re-routing then would restart a sign-in waiting for its
+  // authenticator code (the person left the app to read it).
+  const routedFor = useRef<object | null>(null);
+  useEffect(()=>{
+    if (status !== 'signedOut') { routedFor.current = null; return; }
+    if (!company || !visible || routedFor.current === company) return;
+    routedFor.current = company; router.replace('/sign-in');
+  },[company,status,visible]);
+  if (status === 'signedOut') {
+    // Signed out, the curtain COVERS the screens instead of replacing them, so a sign-in keeps its step (authenticator
+    // code, enrolment) while the person is away. It still hides them, enrolment secret included, from the app switcher.
     return (
-      <View style={styles.center}>
-        <ActivityIndicator accessibilityLabel={t('loading')} />
+      <View style={styles.fill}>
+        <View style={styles.fill} accessibilityElementsHidden={!visible} importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}>
+          <Stack screenOptions={{ headerShown: false }} screenLayout={({ route, children }) => {
+            // A link can arrive while sign-in is already open. Keep private screens unmounted on every navigation.
+            if (route.name === 'sign-in' || route.name === 'company' || route.name === 'auth/callback') return <>{children}</>;
+            return <Redirect href="/sign-in" />;
+          }} />
+        </View>
+        {!visible && <View style={styles.cover}><Curtain /></View>}
       </View>
     );
   }
+  // Signed-in screens are never kept behind the curtain: backgrounding locks the session (session-state) and the
+  // private screens unmount.
+  if (status === 'loading' || !visible) return <Curtain />;
   if (status === 'locked') {
     return <LockScreen error={error} unlocking={unlocking} unlock={unlock} signOut={signOut} />;
   }
-  return status === 'signedIn' ? <TenantDesignProvider><ThemedStack /></TenantDesignProvider> : <Stack screenOptions={{ headerShown: false }} />;
+  return <View style={{flex:1}}>
+    <View style={{flex:1}} pointerEvents={permissionPrompt?'none':'auto'} importantForAccessibility={permissionPrompt?'no-hide-descendants':'auto'}>
+      <TenantDesignProvider><ThemedStack /></TenantDesignProvider>
+    </View>
+    {permissionPrompt&&<View style={[StyleSheet.absoluteFill,styles.center]}><ActivityIndicator accessibilityLabel={t('loading')} /></View>}
+  </View>;
 }
 
 /** The app lock: the phone's own biometric named and pictured, one unlock button, and sign out as the way past it. */
@@ -76,6 +111,8 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, padding: 24 },
+  fill: { flex: 1 },
+  cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 1, elevation: 1 },
   lockTitle: { fontSize: 24, fontWeight: '800', color: colors.text, marginBottom: 8, textAlign: 'center' },
   lockBody: { fontSize: 15, color: colors.muted, marginBottom: 28, textAlign: 'center', lineHeight: 21 },
   lockBadge: { width: 96, height: 96, borderRadius: 48, backgroundColor: '#1F5EFF1A', alignItems: 'center', justifyContent: 'center', marginBottom: 20 },

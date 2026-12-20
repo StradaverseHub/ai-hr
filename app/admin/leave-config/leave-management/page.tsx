@@ -1,0 +1,327 @@
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { cookies } from 'next/headers';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { scopedAdmin } from '@/lib/scope';
+import { todayInKualaLumpur } from '@/lib/hr-date';
+import { Card, PageHeader, StatusBadge, pageWideCls } from '@/components/ui';
+import { CollapsibleEmployeePanel, EmployeeScopePanel } from '@/components/collapsible-employee-panel';
+import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
+import { INQUIRY_PICKER_KEYS } from '@/lib/inquiry-picker-context';
+import { LEAVE_MANAGEMENT_DEFAULT_SORT, LEAVE_MANAGEMENT_PICKER_KEYS, leaveInquiryPickerInput } from '@/lib/leave-inquiry-picker';
+import { InquiryQueryError, parseInquiryQuery } from '@/lib/leave-inquiry-query';
+import {
+  leaveInquirySnapshot,
+  leaveManagementHeaderTx,
+  readLeaveInquiryPickerTx,
+  type LeaveInquiryPickerPage,
+  type LeaveManagementHeader,
+} from '@/packs/leave/service';
+import { WorkspaceSwitchGuard, WorkspaceTabs, type WorkspaceTab } from './workspace-client';
+import { leaveEntitlementDetailsTx, leaveEntitlementOverviewTx, type LeaveEntitlementDetails, type LeaveEntitlementOverview } from './overview-data';
+import { EntitlementOverview } from './entitlement-overview';
+import { EntitlementDetails } from './entitlement-details';
+import { readReportTabTx, type ReportTabData } from './tab-data';
+import { AdjustmentsTab, HistoryTab, PeriodBar, TakenTab } from './report-tabs';
+import { parseReportingPeriod, reportingPeriodParams } from '@/lib/reporting-period';
+import { EntitlementDrawer, type DrawerFigure } from './entitlement-drawer';
+import { formatDays } from '@/lib/day-format';
+import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
+import { isPoolBorrower } from '@/lib/shared-leave-balance';
+import { groupOverviewRows } from '@/lib/leave-entitlement-overview';
+
+/** One collapse state for this screen alone (r369): folding the list here says nothing about Employee Balances. */
+const PANEL_COOKIE = 'leave-management-panel';
+const ROUTE = '/admin/leave-config/leave-management';
+const TABS = ['entitlement', 'taken', 'history', 'adjustments'] as const;
+type Tab = (typeof TABS)[number];
+const TAB_LABEL: Record<Tab, string> = {
+  entitlement: 'tabEntitlement',
+  taken: 'tabTaken',
+  history: 'tabHistory',
+  adjustments: 'tabAdjustments',
+};
+/** a8ccc5ab — the short line under the tab strip saying what the open tab answers (the reporter's wording). */
+const TAB_DESCRIPTION: Record<Tab, string> = {
+  entitlement: 'tabDescEntitlement',
+  taken: 'tabDescTaken',
+  history: 'tabDescHistory',
+  adjustments: 'tabDescAdjustments',
+};
+type SearchParams = Record<string, string | string[] | undefined>;
+
+/**
+ * 73772a36 — LEAVE > HR > LEAVE MANAGEMENT (revision 3 moved it out of the Settings cards). The employee workspace: the shared employee panel on the left,
+ * the selected employee's header, and four tabs (Leave Entitlement, Leave Taken, Leave History, Adjustment
+ * History). Only those: no Settings cards and no other setting appear here (plan rev 2).
+ *
+ * WHO AND WHAT. The same people and the same employees as Employee Leave Inquiry: `scopedAdmin` (HR administrators,
+ * for the companies they administer) and ONE `leaveInquirySnapshot` (read-only, repeatable read) that admits the
+ * companies, refuses an `?emp=` outside them, reads the panel's page and reads the header for the selected
+ * employee. One transaction per request; no per-company or per-row read (the panel's facets and the header are one
+ * statement each).
+ *
+ * THE ADDRESS IS THE STATE: `?emp=` (selected employee), `?tab=` (active tab, kept when the employee changes) and the
+ * panel's picker keys. Nothing about one employee is held in the browser across a change of employee: the header
+ * and the tab are keyed by the employment id, and the switch guard (./workspace-client.tsx) hides the outgoing
+ * person the moment another is chosen.
+ *
+ * Leave Entitlement is the overview (faec69d3, ./overview-data.ts, read in the same snapshot, only when that tab is
+ * open). a8ccc5ab built the other three (./tab-data.ts, ./report-tabs.tsx), each read in the same snapshot and only
+ * when it is open: Leave Taken (actual leave and its deductions in a period), Leave History (every application and
+ * what happened to it) and Adjustment History (manual balance changes by effective date). They share one reporting
+ * period (`?period=`, `?from=`, `?to=`, lib/reporting-period.ts), kept when moving between those three tabs; Leave
+ * Entitlement keeps its own Leave Year selector.
+ */
+export default async function LeaveManagementPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const { s: session, scopeIds } = await scopedAdmin();
+  const header = await leaveConfigPageHeader('leaveManagement');
+  const t = await getTranslations('admin.leaveManagement');
+  const tStatus = await getTranslations('people.employeeStatus');
+  const tPeople = await getTranslations('people.list');
+  const tInq = await getTranslations('leave.inquiry');
+  const tMe = await getTranslations('me');
+  const tf = await getTranslations(LEAVE_FIGURE_NS);
+  const locale = await getLocale();
+  const sp = await searchParams;
+  const today = todayInKualaLumpur();
+  const tab: Tab = (TABS as readonly string[]).includes(typeof sp.tab === 'string' ? sp.tab : '') ? (sp.tab as Tab) : 'entitlement';
+
+  let picker: LeaveInquiryPickerPage;
+  let profile: LeaveManagementHeader | null;
+  let overview: LeaveEntitlementOverview | null;
+  let details: LeaveEntitlementDetails | null;
+  let report: ReportTabData | null;
+  // e69ea031 — `?type=`: the leave type whose Details section is open under the overview.
+  const rawType = typeof sp.type === 'string' && sp.type ? sp.type : undefined;
+  // faec69d3 — `?leaveYear=`: the Leave Entitlement tab's year (narrowed to the offered years by My Leave's rule).
+  const rawYear = typeof sp.leaveYear === 'string' ? sp.leaveYear : undefined;
+  const dashFigure = '—';
+  try {
+    // Only `emp` reaches the inquiry query: the workspace has no date, type or paging filters of its own.
+    const query = parseInquiryQuery({ emp: sp.emp }, 'balances');
+    const frame = await leaveInquirySnapshot(session, scopeIds, query, async (tx, scope) => {
+      const picker = await readLeaveInquiryPickerTx(tx, session, scope.companyIds, leaveInquiryPickerInput(sp, scope.selected?.employmentId, { extended: true }), locale);
+      const profile = scope.selected ? await leaveManagementHeaderTx(tx, session, scope, query, today) : null;
+      const overview = scope.selected && tab === 'entitlement' ? await leaveEntitlementOverviewTx(tx, session, scope, query, { today, rawYear, locale }) : null;
+      const details = overview ? await leaveEntitlementDetailsTx(tx, session, scope, query, overview, rawType) : null;
+      const report = scope.selected && tab !== 'entitlement' ? await readReportTabTx(tx, session, scope, query, { tab, sp, today, locale }) : null;
+      return { picker, profile, overview, details, report };
+    });
+    picker = frame.picker;
+    profile = frame.profile;
+    overview = frame.overview;
+    details = frame.details;
+    report = frame.report;
+  } catch (error) {
+    if (!(error instanceof InquiryQueryError)) throw error;
+    // An `?emp=` outside the administrator's companies (or malformed) is refused, never shown.
+    return (
+      <WorkspaceFrame title={header.title} description={header.description}>
+        <Card role="alert" className="space-y-3 p-6" data-testid="leave-management-refused">
+          <p>{t('invalidSelection')}</p>
+          <Link href={ROUTE} className="text-sm text-primary underline underline-offset-4">{t('startAgain')}</Link>
+        </Card>
+      </WorkspaceFrame>
+    );
+  }
+
+  /** The panel keeps the active tab when it changes employee; the picker keys it manages itself. */
+  const panelPreserve: Record<string, string> = { tab, ...(rawYear ? { leaveYear: rawYear } : {}) };
+  /** A tab link keeps the employee and the panel's search, and changes only the tab. */
+  const pickerParams = new URLSearchParams();
+  for (const key of [...INQUIRY_PICKER_KEYS, ...LEAVE_MANAGEMENT_PICKER_KEYS]) {
+    const value = sp[key];
+    if (typeof value === 'string' && value) pickerParams.set(key, value);
+  }
+  // a8ccc5ab — the report tabs share one period: a valid one rides along when moving between them.
+  const periodRead = parseReportingPeriod({ period: sp.period, from: sp.from, to: sp.to }, today);
+  const periodKeep = periodRead.ok ? reportingPeriodParams(periodRead.period) : {};
+  const hrefFor = (next: Tab) => {
+    const qs = new URLSearchParams(pickerParams);
+    if (profile) qs.set('emp', profile.employmentId);
+    qs.set('tab', next);
+    if (rawYear) qs.set('leaveYear', rawYear);
+    if (next !== 'entitlement') for (const [k, v] of Object.entries(periodKeep)) qs.set(k, v);
+    return `${ROUTE}?${qs.toString()}`;
+  };
+  /** The report tabs' address before their own period and filters: the panel's search, the employee and the tab. */
+  const reportBase = { route: ROUTE, params: { ...Object.fromEntries(pickerParams), ...(profile ? { emp: profile.employmentId } : {}), tab } };
+  /** The report tab's view, for the switch guard: a change of period, filter or page is a new view. */
+  const reportView = report ? `${tab}|${new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (k === 'emp' || k === 'tab' || k.startsWith('picker') ? [] : (Array.isArray(v) ? v : v == null ? [] : [v]).map((x) => [k, x])))).toString()}` : tab;
+  /** What a change of leave year keeps: the employee, the tab and the panel's search. */
+  const yearHidden: Record<string, string> = Object.fromEntries(pickerParams);
+  if (profile) yearHidden.emp = profile.employmentId;
+  yearHidden.tab = 'entitlement';
+  // A change of year keeps the open leave type; the page closes it (with a note) if it does not apply that year.
+  if (details?.open) yearHidden.type = details.row.leaveTypeId;
+  /** The workspace address for this year, without (Back) or with (Retry) the open leave type. */
+  const yearAddress = (withType: boolean) => {
+    const qs = new URLSearchParams(yearHidden);
+    qs.delete('type');
+    if (overview && overview.selectedYear !== overview.currentYear) qs.set('leaveYear', String(overview.selectedYear));
+    if (withType && details?.open) qs.set('type', details.row.leaveTypeId);
+    return `${ROUTE}?${qs.toString()}`;
+  };
+  const tabs: WorkspaceTab[] = TABS.map((key) => ({ key, label: t(TAB_LABEL[key]), href: hrefFor(key), viewKey: key }));
+  /** 6da9ffc4 — a leave type's Details drawer address: this year's workspace with that `?type=`. */
+  const typeAddress = (typeId: string) => {
+    const qs = new URLSearchParams(yearHidden);
+    qs.delete('type');
+    if (overview && overview.selectedYear !== overview.currentYear) qs.set('leaveYear', String(overview.selectedYear));
+    qs.set('type', typeId);
+    return `${ROUTE}?${qs.toString()}`;
+  };
+  const openRow = details?.open ? details.row : null;
+  /** The row's seven figures, exactly as the overview prints them, repeated in the drawer's header. */
+  const drawerFigures: DrawerFigure[] = openRow ? [
+    { key: 'fullEntitlement', label: t('colAnnualEntitlement'), value: openRow.fullEntitlement == null ? dashFigure : formatDays(openRow.fullEntitlement) },
+    { key: 'ytdEntitled', label: tf(LEAVE_FIGURE_LABEL_KEY.ytdEntitled), value: openRow.ytdEntitled == null ? dashFigure : formatDays(openRow.ytdEntitled) },
+    { key: 'broughtForward', label: tInq('colBroughtForward'), value: openRow.broughtForward == null ? dashFigure : formatDays(openRow.broughtForward) },
+    { key: 'adjustment', label: tMe('leaveBalanceTable.colAdjustment'), value: openRow.adjustment == null ? dashFigure : formatDays(openRow.adjustment) },
+    { key: 'taken', label: t('colLeaveTaken'), value: openRow.taken == null ? dashFigure : formatDays(openRow.taken) },
+    { key: 'pending', label: t('colPendingDuration'), value: formatDays(openRow.pending) },
+    isPoolBorrower(openRow)
+      ? { key: 'available', label: tf(LEAVE_FIGURE_LABEL_KEY.available), value: t('usesPoolBalance', { pool: openRow.sharedBalance!.sourceLeaveTypeName }) }
+      : { key: 'available', label: tf(LEAVE_FIGURE_LABEL_KEY.available), value: formatDays(openRow.available), negative: openRow.available < 0 },
+  ] : [];
+
+  const panelCookies = await cookies();
+  const panelDefaultOpen = !profile || (panelCookies.get(`${PANEL_COOKIE}-selected`)?.value === profile.employmentId && panelCookies.get(PANEL_COOKIE)?.value === '1');
+  const dash = '—';
+
+  return (
+    <WorkspaceFrame title={header.title} description={header.description}>
+      <CollapsibleEmployeePanel
+        defaultOpen={panelDefaultOpen}
+        collapseOnSelection={profile?.employmentId ?? null}
+        cookieKey={PANEL_COOKIE}
+        title={t('panelHeading')}
+        hideLabel={tInq('panelHide')}
+        showLabel={tInq('panelShow')}
+        detailHeader={
+          profile ? (
+            <WorkspaceSwitchGuard employeeId={profile.employmentId} viewKey="" watchViews={false} loadingLabel={t('loading')}>
+              {/* The employee header: name and Employee ID prominent, then the five profile fields. */}
+              <div className="min-w-0 flex-1 space-y-2" data-testid="leave-management-header" data-employment-id={profile.employmentId}>
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h2 className="text-lg font-semibold text-foreground">{profile.name}</h2>
+                  <span className="text-sm font-medium tabular-nums text-muted-foreground">
+                    {t('employeeId')}: <span className="text-foreground">{profile.employeeCode ?? dash}</span>
+                  </span>
+                </div>
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-3 xl:grid-cols-5">
+                  <div className="min-w-0"><dt className="text-muted-foreground">{tPeople('company')}</dt><dd className="truncate text-foreground">{profile.company}</dd></div>
+                  <div className="min-w-0"><dt className="text-muted-foreground">{t('department')}</dt><dd className="truncate text-foreground">{profile.department ?? dash}</dd></div>
+                  <div className="min-w-0"><dt className="text-muted-foreground">{t('position')}</dt><dd className="truncate text-foreground">{profile.position ?? dash}</dd></div>
+                  <div className="min-w-0"><dt className="text-muted-foreground">{t('grade')}</dt><dd className="truncate text-foreground">{profile.grade ?? dash}</dd></div>
+                  <div className="min-w-0"><dt className="text-muted-foreground">{t('status')}</dt><dd><StatusBadge status={profile.status} label={tStatus(profile.status)} /></dd></div>
+                </dl>
+              </div>
+            </WorkspaceSwitchGuard>
+          ) : (
+            <h2 className="min-w-0 flex-1 text-sm font-semibold text-foreground">{t('selectTitle')}</h2>
+          )
+        }
+        panel={
+          // The list scrolls on its own, beside the workspace (independent scroll on desktop widths).
+          <Card className="p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+            <h2 className="text-sm font-semibold">{t('panelHeading')}</h2>
+            <p className="mt-1 text-xs text-muted-foreground">{t('panelHint')}</p>
+            <div className="mt-3">
+              <EmployeeScopePanel
+                remote={{ initial: picker, endpoint: '/api/leave/inquiry/employees' }}
+                selectedId={profile?.employmentId ?? null}
+                basePath={ROUTE}
+                selectParam="emp"
+                preserve={panelPreserve}
+                preservePicker
+                showPositionFilter
+                showGradeFilter
+                showSort
+                showFilterChips
+                announceSelection
+                defaultSort={LEAVE_MANAGEMENT_DEFAULT_SORT}
+              />
+            </div>
+          </Card>
+        }
+      >
+        {profile ? (
+          <div className="min-w-0 space-y-3">
+            <WorkspaceTabs tabs={tabs} active={tab} label={t('tabsLabel')} />
+            <p className="text-sm text-muted-foreground" data-testid="leave-management-tab-description">{t(TAB_DESCRIPTION[tab])}</p>
+            <div role="tabpanel" id="leave-management-tabpanel" aria-labelledby={`leave-management-tab-${tab}`} data-testid="leave-management-tabpanel" data-tab={tab}>
+              <WorkspaceSwitchGuard employeeId={profile.employmentId} viewKey={overview ? `${tab}|${overview.selectedYear}` : reportView} watchViews loadingLabel={t('loading')}>
+                {tab === 'entitlement' ? (
+                  overview && (
+                    <div className="space-y-3">
+                      {details && !details.open && (
+                        <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground" data-testid="leave-details-closed-note">
+                          {t('details.closedNote', { year: overview.selectedYear })}
+                        </p>
+                      )}
+                      <EntitlementOverview overview={overview} action={ROUTE} hidden={yearHidden} selectedType={openRow?.leaveTypeId ?? null} />
+                      {/* 6da9ffc4 — the Details drawer, beside the overview (full screen below `lg`). */}
+                      <EntitlementDrawer
+                        open={openRow != null}
+                        typeId={openRow?.leaveTypeId ?? null}
+                        viewYear={overview.selectedYear}
+                        title={openRow ? t('details.title', { type: openRow.leaveType, year: overview.selectedYear }) : ''}
+                        context={t('details.drawerContext', { name: profile.name, code: profile.employeeCode ?? dash, year: overview.selectedYear })}
+                        figures={drawerFigures}
+                        options={groupOverviewRows(overview.rows).flatMap((g) => g.rows).filter((r) => r.breakdown != null && r.cycleStart != null).map((r) => ({ id: r.leaveTypeId, label: r.code ? `${r.leaveType} (${r.code})` : r.leaveType, href: typeAddress(r.leaveTypeId) }))}
+                        closeHref={yearAddress(false)}
+                      >
+                        {details?.open && (
+                          <WorkspaceSwitchGuard
+                            employeeId={profile.employmentId}
+                            viewKey={`${overview.selectedYear}|${details.row.leaveTypeId}`}
+                            watchViews
+                            viewScope="details"
+                            loadingLabel={t('details.loading')}
+                          >
+                            <EntitlementDetails
+                              details={details}
+                              employmentId={profile.employmentId}
+                              retryHref={yearAddress(true)}
+                            />
+                          </WorkspaceSwitchGuard>
+                        )}
+                      </EntitlementDrawer>
+                    </div>
+                  )
+                ) : report?.kind === 'refused' ? (
+                  <PeriodBar base={reportBase} keep={{}} period={null} refused={report.result} />
+                ) : report?.kind === 'taken' ? (
+                  <TakenTab data={report} base={reportBase} />
+                ) : report?.kind === 'history' ? (
+                  <HistoryTab data={report} base={reportBase} />
+                ) : report?.kind === 'adjustments' ? (
+                  <AdjustmentsTab data={report} base={reportBase} />
+                ) : null}
+              </WorkspaceSwitchGuard>
+            </div>
+          </div>
+        ) : (
+          <Card className="p-6" data-testid="leave-management-empty">
+            <p className="text-sm font-medium">{t('selectTitle')}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t('selectHint')}</p>
+          </Card>
+        )}
+      </CollapsibleEmployeePanel>
+    </WorkspaceFrame>
+  );
+}
+
+/** The page frame: the row's heading, then the workspace. LeaveConfigMap draws no Back to Leave Settings link here:
+ * Leave Management is a Leave > HR row, not a Settings destination (73772a36 revision 3). */
+function WorkspaceFrame({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+  return (
+    <div className={pageWideCls}>
+      <PageHeader title={title} description={description} />
+      <LeaveConfigMap current="leaveManagement" />
+      {children}
+    </div>
+  );
+}

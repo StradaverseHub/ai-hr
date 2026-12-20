@@ -40,6 +40,8 @@ import { withTenant } from '../db/client';
 import { employeeDetail } from '../core/read';
 
 const TODAY = '2026-07-15';
+/** The pure-ladder vectors below are employments that joined before the 7595a9c5 cut-over (R81). */
+const derive = (emp: Omit<EmploymentStatusInput, 'hiredOn'>, today: string) => deriveEmploymentStatus({ hiredOn: '2026-01-05', ...emp }, today);
 const RETIRED = ['on_leave', 'offboarding', 'terminated'] as const;
 
 let b: Base;
@@ -52,14 +54,14 @@ afterAll(async () => {
   await closeAll();
 });
 
-const hire = (name: string, provisionalEndOn: string | null = null) =>
+const hire = (name: string, provisionalEndOn: string | null = null, hiredOn = '2026-01-05') =>
   hireEmployee(adminCtx(b), {
     person: { fullName: name, primaryEmail: `sm_${randomUUID().slice(0, 8)}@t.local` },
     companyId: b.companyId,
     departmentId: b.deptA,
     positionId: b.positionId,
     employmentType: 'full_time',
-    hiredOn: '2026-01-05',
+    hiredOn,
     provisionalEndOn,
   });
 
@@ -67,7 +69,7 @@ const hire = (name: string, provisionalEndOn: string | null = null) =>
 
 describe('§1 the six statuses — each produced by a fixture, each a pure function of the dates', () => {
   // One row per bucket: the inputs that produce it, asserted as a VALUE (not "the save worked").
-  const vectors: Array<{ bucket: EmploymentStatus; input: EmploymentStatusInput; why: string }> = [
+  const vectors: Array<{ bucket: EmploymentStatus; input: Omit<EmploymentStatusInput, 'hiredOn'>; why: string }> = [
     { bucket: 'probation', input: { confirmationDate: '2026-12-01' }, why: 'confirmation still ahead' },
     { bucket: 'active', input: { confirmationDate: '2026-03-01' }, why: 'confirmed in the past' },
     {
@@ -89,31 +91,31 @@ describe('§1 the six statuses — each produced by a fixture, each a pure funct
   });
 
   it.each(vectors)('$bucket ⟸ $why', ({ bucket, input }) => {
-    expect(deriveEmploymentStatus(input, TODAY)).toBe(bucket);
+    expect(derive(input, TODAY)).toBe(bucket);
   });
 
   // The whole point of deriving: the label moves on its own when the calendar reaches a date, with nobody
   // saving anything. One employee, one unchanged set of dates, four different answers on four days.
   it('one record walks Probation → Active → Serving Notice → Resigned as time passes, with no save', () => {
     // Phase A — hired, confirmation ahead, no resignation on the books yet.
-    const before: EmploymentStatusInput = { confirmationDate: '2026-04-01' };
-    expect(deriveEmploymentStatus(before, '2026-03-31')).toBe('probation');
-    expect(deriveEmploymentStatus(before, '2026-04-01')).toBe('active'); // confirmation day itself
-    expect(deriveEmploymentStatus(before, '2026-08-01')).toBe('active');
+    const before: Omit<EmploymentStatusInput, 'hiredOn'> = { confirmationDate: '2026-04-01' };
+    expect(derive(before, '2026-03-31')).toBe('probation');
+    expect(derive(before, '2026-04-01')).toBe('active'); // confirmation day itself
+    expect(derive(before, '2026-08-01')).toBe('active');
 
     // Phase B — a resignation is RECORDED. That is the one save in this story; every step after it is the
     // calendar moving. Note the resignation outranks probation from the instant it is on the books, which
     // §2 pins as deliberate: a leaver is never shown as still serving probation.
-    const after: EmploymentStatusInput = { confirmationDate: '2026-04-01', resignationDate: '2026-09-30' };
-    expect(deriveEmploymentStatus(after, '2026-08-01')).toBe('active_serving_notice');
-    expect(deriveEmploymentStatus(after, '2026-09-29')).toBe('active_serving_notice');
+    const after: Omit<EmploymentStatusInput, 'hiredOn'> = { confirmationDate: '2026-04-01', resignationDate: '2026-09-30' };
+    expect(derive(after, '2026-08-01')).toBe('active_serving_notice');
+    expect(derive(after, '2026-09-29')).toBe('active_serving_notice');
     // Boundary: the LAST WORKING DAY itself already reads Resigned (>=, not >).
-    expect(deriveEmploymentStatus(after, '2026-09-30')).toBe('resigned');
-    expect(deriveEmploymentStatus(after, '2026-10-01')).toBe('resigned');
+    expect(derive(after, '2026-09-30')).toBe('resigned');
+    expect(derive(after, '2026-10-01')).toBe('resigned');
   });
 
   it('a resignation on the books outranks probation — an unconfirmed leaver is Serving Notice, not Probation', () => {
-    expect(deriveEmploymentStatus({ confirmationDate: '2026-12-01', resignationDate: '2026-12-31' }, TODAY)).toBe(
+    expect(derive({ confirmationDate: '2026-12-01', resignationDate: '2026-12-31' }, TODAY)).toBe(
       'active_serving_notice',
     );
   });
@@ -123,36 +125,36 @@ describe('§1 the six statuses — each produced by a fixture, each a pure funct
 
 describe('§2 impossible transitions — the priority ladder, pinned by counter-example', () => {
   it('blacklist outranks EVERY other input, including a payroll hold and a completed lifecycle', () => {
-    const all: EmploymentStatusInput = {
+    const all: Omit<EmploymentStatusInput, 'hiredOn'> = {
       blacklistedAt: '2026-04-01',
       payrollHoldAt: '2026-04-01',
       resignationDate: '2026-01-01',
       confirmationDate: '2026-12-01',
       provisionalEndOn: '2026-12-01',
     };
-    expect(deriveEmploymentStatus(all, TODAY)).toBe('blacklisted');
+    expect(derive(all, TODAY)).toBe('blacklisted');
   });
 
   it('a payroll hold outranks the date ladder but never blacklist', () => {
-    expect(deriveEmploymentStatus({ payrollHoldAt: '2026-04-01', confirmationDate: '2026-12-01' }, TODAY)).toBe('withhold');
-    expect(deriveEmploymentStatus({ payrollHoldAt: '2026-04-01', resignationDate: '2026-01-01' }, TODAY)).toBe('withhold');
-    expect(deriveEmploymentStatus({ payrollHoldAt: '2026-04-01', blacklistedAt: '2026-05-01' }, TODAY)).toBe('blacklisted');
+    expect(derive({ payrollHoldAt: '2026-04-01', confirmationDate: '2026-12-01' }, TODAY)).toBe('withhold');
+    expect(derive({ payrollHoldAt: '2026-04-01', resignationDate: '2026-01-01' }, TODAY)).toBe('withhold');
+    expect(derive({ payrollHoldAt: '2026-04-01', blacklistedAt: '2026-05-01' }, TODAY)).toBe('blacklisted');
   });
 
   it('a resigned employee can never read Probation or Active, whatever the confirmation date says', () => {
     for (const confirmation of ['2026-01-01', '2026-12-01', undefined]) {
-      const st = deriveEmploymentStatus({ confirmationDate: confirmation, resignationDate: '2026-06-01' }, TODAY);
+      const st = derive({ confirmationDate: confirmation, resignationDate: '2026-06-01' }, TODAY);
       expect(st, `confirmation=${confirmation}`).toBe('resigned');
     }
   });
 
   it('the EARLIEST end date wins — a later resignation cannot un-resign someone already gone', () => {
-    expect(deriveEmploymentStatus({ lastWorkingDate: '2026-01-01', resignationDate: '2026-12-01' }, TODAY)).toBe('resigned');
-    expect(deriveEmploymentStatus({ terminatedOn: '2026-01-01', resignationDate: '2026-12-01' }, TODAY)).toBe('resigned');
+    expect(derive({ lastWorkingDate: '2026-01-01', resignationDate: '2026-12-01' }, TODAY)).toBe('resigned');
+    expect(derive({ terminatedOn: '2026-01-01', resignationDate: '2026-12-01' }, TODAY)).toBe('resigned');
   });
 
   it('an employee with no dates at all is Active — never null, never a retired value', () => {
-    const st = deriveEmploymentStatus({}, TODAY);
+    const st = derive({}, TODAY);
     expect(st).toBe('active');
     expect(EMPLOYMENT_STATUSES).toContain(st);
   });
@@ -339,6 +341,33 @@ describe('§5 Probation until confirmed — the rule that was not working', () =
     const h = await hire('No Probation', null);
     const d = await employeeDetail(adminCtx(b), h.employmentId);
     expect(deriveEmploymentStatus(d!, '2026-01-05')).toBe('active');
+  });
+
+  // 7595a9c5 cut-over (8950, owner 14 Dec 2026): the hires above joined in 2026 and keep R81. From a Group Join Date of
+  // 1 January 2027, Probation lasts until a Confirmation Date is RECORDED and reached — through the real read path, and
+  // the SQL twin agrees.
+  it('a hire joining from 1 January 2027 reads Probation until a Confirmation Date is recorded and reached, TS and SQL alike', async () => {
+    const h = await hire('Probation 2027', '2027-04-05', '2027-01-04');
+    const sqlStatus = async (day: string) => (await withTenant(adminCtx(b), (tx) =>
+      tx.select({ derived: employmentStatusSql(day) }).from(schema.employment).where(eq(schema.employment.id, h.employmentId)),
+    ))[0].derived;
+    const d = await employeeDetail(adminCtx(b), h.employmentId);
+    expect(deriveEmploymentStatus(d!, '2027-02-01')).toBe('probation');
+    expect(deriveEmploymentStatus(d!, '2027-04-05'), 'the probation end is not a confirmation').toBe('probation');
+    expect(await sqlStatus('2027-04-05')).toBe('probation');
+    await setEmploymentInfo(adminCtx(b), { employmentId: h.employmentId, confirmationDate: '2027-04-05' });
+    const confirmed = await employeeDetail(adminCtx(b), h.employmentId);
+    expect(deriveEmploymentStatus(confirmed!, '2027-04-04')).toBe('probation');
+    expect(deriveEmploymentStatus(confirmed!, '2027-04-05')).toBe('active');
+    expect(await sqlStatus('2027-04-04')).toBe('probation');
+    expect(await sqlStatus('2027-04-05')).toBe('active');
+  });
+
+  it('a hire joining from 1 January 2027 with NO probation period still reads Probation until confirmed', async () => {
+    const h = await hire('No Probation 2027', null, '2027-01-04');
+    expect(deriveEmploymentStatus((await employeeDetail(adminCtx(b), h.employmentId))!, '2027-01-05')).toBe('probation');
+    await setEmploymentInfo(adminCtx(b), { employmentId: h.employmentId, confirmationDate: '2027-01-04' });
+    expect(deriveEmploymentStatus((await employeeDetail(adminCtx(b), h.employmentId))!, '2027-01-05')).toBe('active');
   });
 });
 

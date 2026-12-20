@@ -5,7 +5,7 @@ import { client, withPoolWork } from '../../db/client';
 import { internalConfig, internalIssuer } from './config';
 import { digest, opaque, passwordHash, validOpaque } from './crypto';
 import { authTransaction, admittedAuthSql, readRecord, writeRecord } from './store';
-import { InternalAuthError, loginKey, takeRate, type Credential, type Organization, type AuthReply } from './service';
+import { InternalAuthError, invitationReplaceableSubject, loginKey, takeRate, type Credential, type Organization, type AuthReply } from './service';
 import { sendInternalMail, type MailTransport } from './mail';
 import { AccountEmailDeliveryError, type AccountEmailContext } from '../account-email-model';
 import {accountEmailDesign} from '../email-design/delivery';
@@ -33,7 +33,10 @@ export async function startInvitation(token: string, username: string, password:
   username = username.trim().toLowerCase();
   if (!org || !/^[a-z0-9][a-z0-9._@+-]{2,63}$/.test(username)) throw new InternalAuthError('invalidChallenge');
   await validateTenantPassword(admittedAuthSql,{tenantId:org.tenantId,username,email:invitation.email},password);
-  if (await readRecord(admittedAuthSql, loginKey(org.code, username))) throw new InternalAuthError('conflict');
+  // Board 179689a3: the username of this person's never-used first-time login is free to the invitation that would
+  // withdraw it; acceptance re-proves this under its locks (verifyMfa).
+  const held = await readRecord<{ subject: string }>(admittedAuthSql, loginKey(org.code, username));
+  if (held && held.subject !== await invitationReplaceableSubject(admittedAuthSql, token, internalIssuer(org.tenantId))) throw new InternalAuthError('conflict');
   const c: Credential = { subject: randomUUID(), tenantId: org.tenantId, issuer: internalIssuer(org.tenantId), organization: org.code,
     username, email: invitation.email, emailVerified: false, enabled: false, password: await passwordHash(password), passwordChangedAt: Date.now(), mustChange: false,
     version: randomUUID(), totpSecret: null, lastStep: -1, recoveryHashes: [] };

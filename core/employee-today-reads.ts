@@ -63,10 +63,12 @@ export const readOwnPayHints=(s:SessionContext,employmentId:string)=>sharedOwnRe
 /** The person's own Home calendar for a month: their leave, holidays and recorded paydays (core/employee-home-calendar.ts). */
 export const readOwnCalendar=(s:SessionContext,employmentId:string,month:string)=>sharedOwnRead(s,()=>readEmployeeHomeCalendar(s,employmentId,month));
 
-/** The attendance owner's own day rows for Monday to Sunday of this week: worked and scheduled minutes. */
+/** The attendance owner's own day rows for Monday to Sunday of this week: worked and scheduled minutes. Leave and holidays
+ * come from one calendar window statement over the week (calendarWindow), so a week across 31 December reads no more than
+ * any other week. */
 export const readOwnWeek=async(s:SessionContext,employmentId:string,today:string)=>{
  const week=weekOf(today);
- const page=await sharedOwnRead(s,()=>attendanceEmploymentRangePage(s,employmentId,week[0],week[6],parsePageQuery({page:'0',size:'25'})));
+ const page=await sharedOwnRead(s,()=>attendanceEmploymentRangePage(s,employmentId,week[0],week[6],parsePageQuery({page:'0',size:'25'}),{calendarWindow:true}));
  return page.dayPage.map(row=>({date:row.date,workedMinutes:row.workedMinutes,scheduledMinutes:row.scheduledMinutes,checkInAt:row.checkInAt,checkOutAt:row.checkOutAt}));
 };
 

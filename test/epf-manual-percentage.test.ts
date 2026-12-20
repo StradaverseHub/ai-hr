@@ -86,16 +86,20 @@ describe('5e204d56 manual percentage persistence and payroll',()=>{
   await generatePayslips(a, { batchId: additional.batchId });
   const [slip] = await owner.db.select().from(payslip).where(eq(payslip.batchId, additional.batchId));
   const { epfWorking } = explainStatutory(slip.statutory, 'bonus');
+  // Board e742b5d2 — the company has never chosen a rounding method, so Round by Table: the month's 6,250 goes up
+  // to 6,300 before the rate. (11% + 5%) × 6,300 = 1,008; the regular run's 6,000 is its own step, 16% × 6,000 = 960,
+  // so this run charges 48. Employer: the 6,300 row, 12% × 6,300 = 756, less the regular run's 720 = 36.
   expect(epfWorking).toMatchObject({
-   category: 'topup_percentage', actualWage: 6250,
-   employee: { savedRate: 0.05, rate: 0.16, amount: 1000 },
+   category: 'topup_percentage', actualWage: 6250, rounding: 'table', roundedWage: 6300, increment: 100,
+   employee: { savedRate: 0.05, rate: 0.16, amount: 1008 },
    employer: { savedRate: null, statutoryAmount: 756, amount: 756 },
    employeeEarlierRuns: 960, employerEarlierRuns: 720,
-   employeeThisRun: 40, employerThisRun: 36, finalEmployee: 40, finalEmployer: 36,
+   employeeThisRun: 48, employerThisRun: 36, finalEmployee: 48, finalEmployer: 36,
   });
   const rows = epfWorkingRows(epfWorking!, key => key, amount => String(amount), 'en-MY');
-  expect(rows).toContainEqual({ label: 'epfTopupFormula', value: '6250 × 16% → 1000' });
-  expect(rows.some(row => row.label === 'epfRoundedWage')).toBe(false);
+  expect(rows).toContainEqual({ label: 'epfTopupFormula', value: '6300 × 16% → 1008' });
+  expect(rows).toContainEqual({ label: 'epfRoundingMethod', value: 'epfRoundingTable' });
+  expect(rows).toContainEqual({ label: 'epfRoundedWage', value: '6300' });
  });
  it('1058ced1 the database rule accepts 0 and 100% and still refuses below 0, above 100% and blank',async()=>{
   const a=adminCtx(base),employee=await hire();

@@ -9,7 +9,7 @@ import viCopy from '../messages/vi.json';
 import th from '../messages/th.json';
 import ta from '../messages/ta.json';
 import { captureAiReviewScreenshots } from './helpers/ai-review-screenshots';
-const copies={en,ms,zh,vi:viCopy,th,ta};
+const copies=typedCatalogues({en,ms,zh,vi:viCopy,th,ta});
 const visual=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'th'|'ta'}));
 vi.mock('next-intl/server',()=>({
  // The renderer owns exactly these two namespaces. Infer keys from their real
@@ -30,6 +30,7 @@ import { assessProcesses } from '../core/process-assessment';
 import * as schema from '../db/schema';
 import { adminCtx, closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { hireEmployee } from '../core/org';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 let base:Base;
 beforeAll(migrateTestDb);

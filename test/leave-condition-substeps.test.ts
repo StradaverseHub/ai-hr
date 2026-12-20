@@ -111,12 +111,13 @@ const specialSettingSrc = readFileSync(
   'utf8',
 );
 
-/** Slice ONE tab's rendered block: from its own gate to the next tab's. */
+/** Slice ONE tab's rendered block: from its own gate to the next tab's (3ac01b97: a tab is drawn while active or
+ * once left, hidden unless active — `drawn(key)` is the gate now). */
 function tabSegment(key: (typeof TABS)[number]): string {
-  const start = tabsSrc.indexOf(`{activeTab === '${key}' && (`);
+  const start = tabsSrc.indexOf(`{drawn('${key}') && (`);
   expect(start, `tab '${key}' has no gated block`).toBeGreaterThan(-1);
   const next = TABS.slice(TABS.indexOf(key) + 1)
-    .map((k) => tabsSrc.indexOf(`{activeTab === '${k}' && (`))
+    .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
     .find((i) => i > start);
   return tabsSrc.slice(start, next ?? tabsSrc.length);
 }
@@ -146,7 +147,8 @@ describe('08bc6841 · the Condition step REUSES the SubStepBar (two sub-steps in
       "export const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const",
     );
     for (const key of ['eligibility', 'application'] as const) {
-      expect(tabsSrc.includes(`{activeTab === '${key}' && (`), `tab '${key}' gated`).toBe(true);
+      expect(tabsSrc.includes(`{drawn('${key}') && (`), `tab '${key}' gated`).toBe(true);
+      expect(tabsSrc.includes(`hidden={activeTab !== '${key}'}`), `tab '${key}' hidden unless active`).toBe(true);
     }
     expect(tabsSrc).not.toContain('<SubStepBar');
     expect(tabsSrc).not.toContain('ESS_SUB_STEP_KEYS');
@@ -235,11 +237,14 @@ describe('165baee5 · Criteria — the configurable fields shown directly, no "E
     // has no edit-mode hop, and it now has none anywhere.
     expect(criteria.includes("t('eligibilityEdit')")).toBe(false);
     expect(panelSrc.includes("t('eligibilityEdit')")).toBe(false);
-    // One form, unconditional, on the unchanged save path with the unchanged tri-state marker.
-    expect(criteria).toContain('<form action={updateTypeAction}');
+    // One form, unconditional, on the unchanged save path with the unchanged tri-state marker. 3ac01b97 — the form is
+    // a card of its tab's one Save (TabCardForm renders the same <form action>).
+    expect(criteria).toContain('<TabCardForm kind="type" action={updateTypeAction}');
     expect(criteria).toContain('<input type="hidden" name="eligibility" value="1" />');
-    // Explicit save retained; the Cancel that only existed to leave edit mode is gone.
-    expect(criteria).toContain('<Button type="submit" size="sm">');
+    // Explicit save retained — the tab's one Save in its bar (3ac01b97), never an auto-save; the Cancel that only
+    // existed to leave edit mode is gone.
+    expect(criteria).not.toContain('type="submit"');
+    expect(criteria).toContain('<TabSaveBar />');
     expect(criteria.includes("t('cancel')")).toBe(false);
   });
 
@@ -285,14 +290,15 @@ describe('165baee5 · Criteria — the configurable fields shown directly, no "E
     // ChipMultiSelect discards any defaultSelected absent from its options. With the form always live, a
     // plain Save would then silently clear a rule whose stored value is no longer offered, so every picker
     // unions the stored values onto its option list (the guard org fields already had, now shared).
-    expect(panelSrc).toContain('const withStored = (options: { value: string; label: string }[], stored: string[]) => [');
-    expect(panelSrc).toContain('...stored.filter((v) => !options.some((o) => o.value === v)).map((v) => ({ value: v, label: v })),');
+    expect(panelSrc).toContain('const withStored = <O extends { value: string; label: string }>(');
+    expect(panelSrc).toContain('...stored.filter((v) => !options.some((o) => o.value === v)).map((v) => ({ value: v, label: labelFor(v) })),');
     const criteria = subStepSlice(essSegment(), 'criteria');
     expect(criteria).toContain('options={withStored(');
     expect(criteria).toContain('ELIGIBILITY_MARITAL_OPTIONS.map((m) => ({ value: m, label: maritalLabel(m) ?? m })),');
     expect(criteria).toContain('ELIGIBILITY_GENDER_OPTIONS.map((g) => ({ value: g, label: genderLabel(g) ?? g })),');
     // The org fields keep their catalogue-backed variant, expressed through the same helper.
-    expect(panelSrc).toContain('withStored(orgAssignmentOptions[category] ?? [], asEligList(eligibility?.[key]))');
+    // b3170ce6: a stored org value no longer offered is named from the catalogue and marked inactive.
+    expect(panelSrc).toContain('withStored(orgAssignmentOptions[category] ?? [], asEligList(eligibility?.[key]), (v) =>');
   });
 
   it('adds no new translation keys, and retires the one the deleted summary was the sole consumer of', () => {
@@ -382,8 +388,11 @@ describe('org-criteria · the eight Organisation Assignment fields join the Crit
   });
 
   it('the entitlements page feeds active-only catalogue values, keyed by category, to every panel', () => {
-    expect(pageSrc).toContain('listAllProfileOptions(s, { activeOnly: true })');
-    expect(pageSrc).toContain('const orgAssignmentOptions = Object.fromEntries(');
+    // b3170ce6 — one read of every row (every company scope, inactive included); only ACTIVE rows are offered,
+    // inactive ones only name a value a rule already holds.
+    expect(pageSrc).toContain('listAllProfileOptions(s),');
+    expect(pageSrc).toContain('buildOrgEligibilityOptions(');
+    expect(pageSrc).toContain('orgInactiveLabels={orgInactiveLabels}');
     expect(pageSrc).toContain('orgAssignmentOptions={orgAssignmentOptions}');
   });
 
@@ -436,8 +445,12 @@ describe('08bc6841 · Leave Application Rules — the seven rule groups as a car
     // r301 (83511d3b) adds the TWELFTH: Cancel Approved Leave — whether, how early and with whose approval an
     // employee may cancel leave of this type after it was approved. It is last on the tab (after the apply
     // message), where the approved plan and its mockup place it.
+    //
+    // 0a9934e0 stage 1 (owner-approved plan) takes FOUR away: Maximum Consecutive Leave, Backdated leave, Advance
+    // notice and Day Type Inclusion MOVED to Step 1 (one place to edit each), leaving a read-only line here, which
+    // is a <MovedToStepOne> whose class lives in its component, not in this slice. Twelve less four is eight.
     const cards = rules.split('break-inside-avoid').length - 1;
-    expect(cards, 'every rule card (plus the half-day slot wrapper) carries break-inside-avoid').toBe(12);
+    expect(cards, 'every rule card (plus the half-day slot wrapper) carries break-inside-avoid').toBe(8);
   });
 
   it('each rule card is a single surface — no padded box nested inside a padded box', () => {
@@ -445,7 +458,7 @@ describe('08bc6841 · Leave Application Rules — the seven rule groups as a car
     // The card carries the border + fill + padding…
     expect(rules).toContain('rounded-lg border border-border bg-background p-3');
     // …and the form inside it carries only spacing, so the fields keep the card's full width.
-    expect(rules).toContain('<form action={updateTypeAction} className="space-y-2">');
+    expect(rules).toContain('<TabCardForm kind="type" action={updateTypeAction} className="space-y-2">');
     expect(rules.includes('className="space-y-2 rounded-lg bg-background p-3"')).toBe(false);
     // No fixed-width number box stranding the rest of its row.
     expect(rules.includes('${inputCls} w-24')).toBe(false);
@@ -462,11 +475,19 @@ describe('08bc6841 · Leave Application Rules — the seven rule groups as a car
       '<NegativeBalanceForm',
     );
     expect(rules.includes('<NegativeBalanceForm'), 'and NOT also on tab 4 — one home per card').toBe(false);
+    // 0a9934e0 stage 1 — backdating, advance notice and day types MOVED to Step 1, in that order there; the
+    // cards that stay on tab 4 keep their source order.
+    const MOVED = ['name="backdating"', 'name="minAdvance"', 'name="dayTypeInclusion"'];
     let cursor = -1;
-    for (const marker of RULE_MARKERS.filter((m) => m !== 'name="negativeBalance"')) {
+    for (const marker of RULE_MARKERS.filter((m) => m !== 'name="negativeBalance"' && !MOVED.includes(m))) {
       const at = rules.indexOf(`<input type="hidden" ${marker} value="1" />`);
       expect(at, `${marker} rule card inside the rules grid, in source order`).toBeGreaterThan(cursor);
       cursor = at;
+    }
+    const step1 = tabSegment('identity');
+    for (const marker of MOVED) {
+      expect(rules.includes(`<input type="hidden" ${marker} value="1" />`), `${marker} left tab 4`).toBe(false);
+      expect(step1, `${marker} is on Step 1`).toContain(`<input type="hidden" ${marker} value="1" />`);
     }
   });
 
@@ -479,7 +500,8 @@ describe('08bc6841 · Leave Application Rules — the seven rule groups as a car
   });
 
   it('the EMERGENCY gates on backdating + advance-notice survive the re-layout (the EL config-trap)', () => {
-    const rules = subStepSlice(essSegment(), 'rules');
+    // 0a9934e0 stage 1 — the two gated groups moved to Step 1's Application Timing, gates and all.
+    const rules = tabSegment('identity');
     // Both gated groups still render only for non-EMERGENCY types.
     const gates = rules.match(/\{code !== 'EMERGENCY' && \(/g) ?? [];
     expect(gates.length).toBe(2);

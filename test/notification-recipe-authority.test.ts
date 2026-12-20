@@ -8,17 +8,17 @@ const event={id:'00000000-0000-4000-8000-000000000003',aggregateId:'00000000-000
 const port=(name:string)=>(state:Probe)=>{state.calls.push({port:name});return Promise.resolve([resolved]);};
 const readers:NotificationRecipientReaders<Probe>={
  probation:port('probation'),contract:port('contract'),onboardingDigest:port('onboardingDigest'),assessmentReminder:port('assessmentReminder'),
- rewardSuspension:port('rewardSuspension'),rewardUploadChecker:port('rewardUploadChecker'),rewardUploadReady:port('rewardUploadReady'),rewardRouted:port('rewardRouted'),rewardPreparationReleased:port('rewardPreparationReleased'),rewardPreparationChanged:port('rewardPreparationChanged'),rewardPreparationInvalidated:port('rewardPreparationInvalidated'),rewardPoolChanged:port('rewardPoolChanged'),rewardApproved:port('rewardApproved'),rewardPlanRebound:port('rewardPlanRebound'),rewardPlanCompanyAdded:port('rewardPlanCompanyAdded'),rewardConfigChanged:port('rewardConfigChanged'),rewardLimitsReapplied:port('rewardLimitsReapplied'),
+ rewardSuspension:port('rewardSuspension'),rewardUploadChecker:port('rewardUploadChecker'),rewardUploadReady:port('rewardUploadReady'),rewardRouted:port('rewardRouted'),rewardReviewCancelled:port('rewardReviewCancelled'),rewardPreparationReleased:port('rewardPreparationReleased'),rewardPreparationChanged:port('rewardPreparationChanged'),rewardPreparationInvalidated:port('rewardPreparationInvalidated'),rewardPoolChanged:port('rewardPoolChanged'),rewardApproved:port('rewardApproved'),rewardPlanRebound:port('rewardPlanRebound'),rewardPlanCompanyAdded:port('rewardPlanCompanyAdded'),rewardConfigChanged:port('rewardConfigChanged'),rewardLimitsReapplied:port('rewardLimitsReapplied'),rewardBranchInputsChanged:port('rewardBranchInputsChanged'),rewardOffcycleOpened:port('rewardOffcycleOpened'),rewardDataUpdated:port('rewardDataUpdated'),rewardDataFinal:port('rewardDataFinal'),rewardDataSyncFailed:port('rewardDataSyncFailed'),rewardEligibilityChanged:port('rewardEligibilityChanged'),
  leaveSubmitted:port('leaveSubmitted'),leaveCancellationSubmitted:port('leaveCancellationSubmitted'),overtimeSubmitted:port('overtimeSubmitted'),readinessNudge:port('readinessNudge'),peerFeedback:port('peerFeedback'),
  assessmentReviewTask:(state,_event,phase)=>{state.calls.push({port:'assessmentReviewTask',selector:phase});return Promise.resolve([resolved]);},
  assessmentKpiApproval:port('assessmentKpiApproval'),legacyReviewStarted:port('legacyReviewStarted'),legacyReviewEvaluated:port('legacyReviewEvaluated'),legacyReviewDecidedLetter:port('legacyReviewDecidedLetter'),legacyReviewReminder:port('legacyReviewReminder'),
  delegationStarted:port('delegationStarted'),delegationEnded:port('delegationEnded'),leaveEscalation:port('leaveEscalation'),attendanceEscalation:port('attendanceEscalation'),automaticReviewChase:port('automaticReviewChase'),
- missingClockFollowup:port('missingClockFollowup'),passportFollowup:port('passportFollowup'),lifecycleFollowup:port('lifecycleFollowup'),employeeLoopDigest:port('employeeLoopDigest'),noticePublished:port('noticePublished'),payrollClosed:port('payrollClosed'),bulkJobInitiator:port('bulkJobInitiator'),
+ missingClockFollowup:port('missingClockFollowup'),passportFollowup:port('passportFollowup'),lifecycleFollowup:port('lifecycleFollowup'),employeeLoopDigest:port('employeeLoopDigest'),noticePublished:port('noticePublished'),payrollClosed:port('payrollClosed'),bulkJobInitiator:port('bulkJobInitiator'),supportDesk:port('supportDesk'),payrollSubmissionNotice:port('payrollSubmissionNotice'),
  approvalChase:source=>state=>{state.calls.push({port:'approvalChase',selector:source});return Promise.resolve([resolved]);},
 };
 const registry=createNotificationRegistry(readers),recipes=Object.entries(registry).flatMap(([eventType,value])=>(Array.isArray(value)?value:[value]).map(spec=>({eventType,spec})));
 const eligible=(spec:NotificationSpec<Probe>):NotificationPayload=>spec.recipientGuard?{[spec.recipientGuard.field]:spec.recipientGuard.not?false:true}:{};
-const unsupported=new Set(['attendanceEscalation','bulkJobInitiator','rewardPlanCompanyAdded','rewardPlanRebound','rewardConfigChanged','rewardLimitsReapplied','rewardPreparationReleased','rewardPreparationChanged','rewardPreparationInvalidated','probation','leaveSubmitted','leaveCancellationSubmitted','overtimeSubmitted','readinessNudge','peerFeedback','assessmentReviewTask','assessmentKpiApproval','legacyReviewStarted','legacyReviewEvaluated','legacyReviewDecidedLetter','legacyReviewReminder','leaveEscalation','automaticReviewChase','missingClockFollowup','passportFollowup','lifecycleFollowup','employeeLoopDigest','approvalChase']);
+const unsupported=new Set(['attendanceEscalation','bulkJobInitiator','supportDesk','payrollSubmissionNotice','rewardPlanCompanyAdded','rewardPlanRebound','rewardReviewCancelled','rewardConfigChanged','rewardLimitsReapplied','rewardBranchInputsChanged','rewardOffcycleOpened','rewardDataUpdated','rewardDataFinal','rewardDataSyncFailed','rewardPreparationReleased','rewardPreparationChanged','rewardPreparationInvalidated','probation','leaveSubmitted','leaveCancellationSubmitted','overtimeSubmitted','readinessNudge','peerFeedback','assessmentReviewTask','assessmentKpiApproval','legacyReviewStarted','legacyReviewEvaluated','legacyReviewDecidedLetter','legacyReviewReminder','leaveEscalation','automaticReviewChase','missingClockFollowup','passportFollowup','lifecycleFollowup','employeeLoopDigest','approvalChase','rewardEligibilityChanged']);
 
 // Reviewed domain identities, independent of the registry's runtime count/factory expansion.
 const expectedRecipeKeys=[
@@ -53,6 +53,7 @@ const expectedRecipeKeys=[
  'leave-request.admin-cancelled|leave.admin-cancelled',
  'leave-request.approved|leave.approved',
  'leave-request.escalation-due|leave.escalation',
+ 'leave-request.on-behalf-decided|leave.on-behalf-decided',
  'leave-request.rejected|leave.rejected',
  'leave-request.self-cancelled|leave.self-cancelled',
  'letter-request.declined|letter-request.declined',
@@ -69,6 +70,13 @@ const expectedRecipeKeys=[
  'onehr.scorecard-approved|performance.update',
  'onehr.scorecard-returned|performance.update',
  'payroll-batch.closed|payslip.ready',
+ // 6e7d2d2f plan point 7: Transaction Submission notices (reviewers on submit/resubmit, the submitter on the outcome).
+ 'payroll.txn-submission.partly-transferred|payroll.txn-submission.partly-transferred',
+ 'payroll.txn-submission.rejected|payroll.txn-submission.rejected',
+ 'payroll.txn-submission.resubmitted|payroll.txn-submission.resubmitted',
+ 'payroll.txn-submission.returned|payroll.txn-submission.returned',
+ 'payroll.txn-submission.submitted|payroll.txn-submission.submitted',
+ 'payroll.txn-submission.transferred|payroll.txn-submission.transferred',
  'peer-feedback-request.created|performance.feedback-request',
  'performance-review.closed|performance.closed',
  'probation.notification-due|probation.notification',
@@ -78,11 +86,18 @@ const expectedRecipeKeys=[
  'resignation.accepted|resignation.accepted',
  'resignation.rejected|resignation.rejected',
  'reward-access.suspended|rewards.access-suspended',
+ 'reward-data.final-taken|rewards.data-final',
+ 'reward-data.sync-failed|rewards.data-sync-failed',
+ 'reward-unit.data-updated|rewards.data-updated',
+ 'reward-offcycle.opened|rewards.offcycle-opened',
  'reward-plan.company-added|rewards.plan-company-added',
  'reward-unit.plan-rebound|rewards.plan-rebound',
+ 'reward-unit.cancelled|rewards.review-cancelled',
  'reward-unit.approved|rewards.approved',
  'reward-unit.final-pool-changed|rewards.final-pool-changed',
  'reward-unit.limits-reapplied|rewards.limits-reapplied',
+ 'reward-unit.branch-inputs-changed|rewards.branch-inputs-changed',
+ 'reward-unit.eligibility-changed|rewards.eligibility-changed',
  'reward-unit.preparation-released|rewards.preparation-released',
  'reward-unit.preparation-changed|rewards.preparation-changed',
  'reward-unit.preparation-invalidated|rewards.preparation-invalidated',
@@ -98,6 +113,15 @@ const expectedRecipeKeys=[
  'toil.accrued|toil.accrued',
  'toil.converted|toil.converted',
  'toil.lapsed|toil.lapsed',
+ // 773bab8f Support Tickets: three desk notices (reader supportDesk) and five to the ticket's writer (subject).
+ 'support-ticket.submitted|support.desk-new',
+ 'support-ticket.writer-replied|support.desk-reply',
+ 'support-ticket.reopened|support.desk-reopened',
+ 'support-ticket.replied|support.ticket-replied',
+ 'support-ticket.info-requested|support.ticket-info-requested',
+ 'support-ticket.resolved|support.ticket-resolved',
+ 'support-ticket.closed|support.ticket-closed',
+ 'support-ticket.desk-reopened|support.ticket-reopened',
 ];
 
 it('executes every actual canonical recipe and independently observes its declared audience/reader binding',async()=>{
@@ -136,6 +160,15 @@ it('refuses missing/unknown/inconsistent metadata rather than guessing subject o
  for(const value of [{},null,[],{recipientAudience:'other'},{recipientAudience:'reader'},{recipientAudience:'reader',recipientPort:'caller',recipients:port('caller')},{recipientAudience:'reader',recipientPort:'probation'},
   {recipientAudience:'subject',recipientPort:'probation'},{recipientAudience:'subject',recipients:port('caller')},{recipientAudience:'none',recipients:async()=>[]}])expect(()=>assertNotificationRecipeAudience(value,readers)).toThrow();
  expect(()=>assertNotificationRecipeAudience({recipientAudience:'subject'},readers)).not.toThrow();
+});
+
+it('says the Rewards data sync is still failing when the night before failed too (88e26a6f, one notice a night)',()=>{
+ const selected=createNotificationRegistry(readers)['reward-data.sync-failed'];
+ if(!selected||Array.isArray(selected))throw Error('One explicit sync-failed recipe required');
+ expect(selected.render({year:2026,klDay:'2026-12-04',attempt:1,stillFailing:false},event)).toMatchObject({severity:'action',title:'Rewards data sync failed',linkPath:'/admin/rewards/data-centre'});
+ const again=selected.render({year:2026,klDay:'2026-12-05',attempt:1,stillFailing:true},event);
+ expect(again).toMatchObject({severity:'action',title:'Rewards data sync still failing',linkPath:'/admin/rewards/data-centre'});
+ expect(again.body).toContain('2026-12-05');
 });
 
 const preparationRecipes=[

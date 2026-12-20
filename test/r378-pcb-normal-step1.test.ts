@@ -44,14 +44,15 @@ describe('454d79a9 saved normal MTD Step 1 contract',()=>{
  });
  it('excess current rebate clamps normal to zero and leaves recorded additional treatment separate',()=>{
   const noRebate=readRun({additional:26000,epfOnAdditional:600});
-  const {x,r}=readRun({additional:26000,epfOnAdditional:600,zakatCurrent:noRebate.r.normal+125});
+  const {x,r}=readRun({additional:26000,epfOnAdditional:600,zakatCurrent:noRebate.x.trace!.mtdNormalCalc+125}); // 84c6bd0d: the offset runs on the unrounded leg
   expect(r.normal).toBe(0);expect(r.additional).toBeGreaterThan(0);expect(x.trace!.zakatLeftover).toBe(125);
   expect(pcbNormalMtdStep1Blocks(x,f)[1].result).toBe(0);expect(pcbNormalMtdStep1Blocks(x,f)[1].substituted).toMatch(/^max\( 0,/);
  });
  it('shows saved fractional rounding and the low-deduction floor instead of a new UI calculation',()=>{
   const rounded=readRun();expect(rounded.x.trace!.mtdNormalCalc).toBe(rounded.r.snapshot.trace!.mtdNormalCalc);
   expect(pcbNormalMtdStep1Blocks(rounded.x,f)[0].result).toBe(rounded.r.snapshot.trace!.mtdNormalCalc);
-  expect(rounded.x.trace!.mtdNormalCalc.toFixed(2)).toMatch(/[05]$/);
+  // 84c6bd0d: the saved leg is two-decimal and unrounded; the 5-sen round-up is applied once, to the deduction.
+  expect(rounded.x.trace!.roundingVersion).toBe(2);expect(rounded.r.total.toFixed(2)).toMatch(/[05]$/);
   const low=readRun({monthlyWage:3500,epfMonthly:385,month:1,profile:{category:1,children:0},acc:{netRemuneration:0,epfClaimed:0,pcbPaid:0,zakatPaid:0}});
   expect(low.x.trace!.mtdNormalCalc).toBeGreaterThan(0);expect(low.x.trace!.mtdNormalCalc).toBeLessThan(10);expect(low.x.trace!.mtdNormalFloored).toBe(0);expect(pcbNormalMtdStep1Blocks(low.x,f)[1].result).toBe(0);
  });
@@ -126,10 +127,15 @@ describe('454d79a9 actual processed screen/PDF content',()=>{
    expect(html).toContain(captions.slipStep1CombinedHeading);expect(html).toContain(captions.slipStep1PMeaning);expect(html).toContain(block.substituted!);expect(html).toContain(captions.slipStep1CurrentRebate);
    if(locale==='en'||locale==='ms'){
     const response=await pcbDetailPdfResponse(new Request(`http://example.test/payroll/pcb-detail/pdf?payslipId=${slip.id}&lang=${locale}`),'attachment');expect(response.status).toBe(200);
-    const bytes=new Uint8Array(await response.arrayBuffer());const text=await extractedText(bytes);
+    // 84c6bd0d — the PDF now paints the LHDN Steps table, whose formula column WRAPS a long expression over
+    // several drawn lines; the wrap breaks at spaces, so the drawn lines are re-joined with a space before
+    // matching. Step 1 is the slice from the Step 1 band to the Step 2 band (the old slip Step 2 section is
+    // now Step 5 of the same table).
+    const bytes=new Uint8Array(await response.arrayBuffer());const text=(await extractedText(bytes)).replace(/\n/g,' ');
     expect(text).toContain(captions.slipStep1CombinedHeading);expect(text).toContain(captions.slipStep1PMeaning);expect(text).toContain(block.substituted!);expect(text).toContain(captions.slipStep1CurrentRebate);
-    const step1=text.slice(text.indexOf(captions.slipStep1CombinedHeading),text.indexOf(captions.slipStep2Heading));
-    expect(step1).toContain(f.b2(x.pcbNormal));expect(step1).not.toContain(f.b2(x.pcbSystem));
+    const from=text.indexOf(captions.lhdnStep1Heading),to=text.indexOf(captions.lhdnStep2Heading);expect(from).toBeGreaterThan(-1);expect(to).toBeGreaterThan(from);
+    const step1=text.slice(from,to);
+    expect(step1).toContain(block.substituted!);expect(step1).toContain(f.b2(x.pcbNormal));expect(step1).not.toContain(f.b2(x.pcbSystem));
    }
   }
   state.auth={s:ctx,scopeIds:[]};expect((await pcbDetailPdfResponse(new Request(`http://example.test/payroll/pcb-detail/pdf?payslipId=${slip.id}`),'inline')).status).toBe(404);

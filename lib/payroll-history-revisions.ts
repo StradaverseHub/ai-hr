@@ -22,7 +22,22 @@ export type HistoryRevisionRow = {
  withdrawal?:boolean;restoreSnapshotId?:string|null;maintenanceMode?:NonNullable<HistoryRevisionPlan['maintenance']>['mode'];maintenanceReason?:string;
  contributions?:import('./payroll-history-maintenance-lineage').HistoryContributionState;
  detachedNativeBaseline?:import('./payroll-history-native-baseline').DetachedNativeHistoryBaseline;
+ /** Board 6a93d02e — the row overwrites a payroll run that is CLOSED in Payroll. The issued payslip is kept as issued
+  *  (adopted into history); the import becomes the month's figures for year-to-date, tax and EA. Confirming needs a
+  *  reason and an explicit acknowledgement (server-enforced). */
+ closedTarget?:{batchId:string;closedOn:string|null;statutoryFiles:string[]};
 };
+/** Board 6a93d02e — Pay Item level counts of a plan's applied rows (the result screen and the import log). */
+export type HistoryItemCounts={updated:number;added:number;removed:number;unchanged:number};
+export function historyItemCounts(rows:readonly Pick<HistoryRevisionRow,'itemChanges'|'operation'>[]):HistoryItemCounts{
+ const counts:HistoryItemCounts={updated:0,added:0,removed:0,unchanged:0};
+ for(const row of rows){if(row.operation==='invalid')continue;for(const item of row.itemChanges??[]){
+  if(item.operation==='add')counts.added++;else if(item.operation==='remove')counts.removed++;else if(item.operation==='keep')counts.unchanged++;else counts.updated++;}}
+ return counts;
+}
+/** Board 6a93d02e — the acknowledgement a confirm over closed months carries. */
+export type HistoryClosedMonthsAcknowledgement={acknowledged:boolean;reason:string};
+export const HISTORY_CLOSED_REASON_MAX=2000;
 /** The identity a replacement is ticked by on the screen and confirmed by on the server. */
 export const historyRecordKey=(row:Pick<HistoryRevisionRow,'companyId'|'employmentId'|'period'|'cycleId'>)=>[row.companyId,row.employmentId,row.period,row.cycleId].join(':');
 export type HistoryRevisionPlan = {version:1;rows:HistoryRevisionRow[];issues:{rowNum:number;reason:string}[];

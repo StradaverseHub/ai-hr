@@ -10,6 +10,7 @@ import { setAttendancePolicy,setAttendancePhotoSetting,createClockingLocation,se
 import { AuthRequiredError } from '../lib/auth-errors';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { adminCtx,closeAll,createAppUser,harnessSnapshot,migrateTestDb,owner,resetDb,seedBase,seedEntitlement,type Base } from './harness';
+import {bookableWeekdays} from './helpers/leave-year-days';
 let caller:SessionContext;
 let blocked=false;
 vi.mock('../lib/session',async original=>({...await original<typeof import('../lib/session')>(),getMobileSession:async()=>{if(blocked)throw new AuthRequiredError('revoked');return caller;}}));
@@ -25,7 +26,9 @@ const clockLocation=await import('../app/api/mobile/v1/clock-location/route');
 const attempts=await import('../app/api/mobile/v1/clock-attempts/route');
 let base:Base;
 const today=()=>todayInKualaLumpur();
-function nextMonday(){const d=new Date(today()+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+((8-d.getUTCDay())%7||7));return d.toISOString().slice(0,10);}
+/** A weekday the employee may apply for: the next one, or today and before in the leave year's last days, when the next
+ * is next year's (LeaveYearNotOpenError; ./helpers/leave-year-days). */
+const leaveDay=()=>bookableWeekdays(1)[0];
 async function hire(name:string,b=base,role:'employee'|'manager'|'hr_admin'='employee',departmentId=b.deptA){
   const e=await hireEmployee(adminCtx(b),{person:{fullName:name,primaryEmail:randomUUID()+'@native.test'},companyId:b.companyId,departmentId,employmentType:'full_time',hiredOn:`${Number(today().slice(0,4))-1}-01-01`});
   const userId=await createAppUser(b.tenantId,e.personId,role);
@@ -34,7 +37,7 @@ async function hire(name:string,b=base,role:'employee'|'manager'|'hr_admin'='emp
 }
 async function fund(e:string){await seedEntitlement(adminCtx(base),{leaveTypeId:base.annualLeaveTypeId,annualDays:30,validFrom:today().slice(0,4)+'-01-01'});await owner.db.insert(schema.leaveLedger).values({tenantId:base.tenantId,employmentId:e,leaveTypeId:base.annualLeaveTypeId,entryType:'accrual',days:'30',effectiveOn:today().slice(0,4)+'-01-01'});}
 const intent=()=>({action:'in',requestId:randomUUID(),lat:3,lng:101,accuracy:5,sampledAt:Date.now()});
-const application=()=>({requestId:randomUUID(),leaveTypeId:base.annualLeaveTypeId,startDate:nextMonday(),endDate:nextMonday(),durationType:'full_day',reason:'Native request'});
+const application=()=>({requestId:randomUUID(),leaveTypeId:base.annualLeaveTypeId,startDate:leaveDay(),endDate:leaveDay(),durationType:'full_day',reason:'Native request'});
 async function call(fn:(r:Request)=>Promise<Response>,path:string,body?:unknown,file?:Blob){
   const form=body===undefined?undefined:new FormData();if(form){form.set('command',JSON.stringify(body));if(file)form.set(path==='clock'?'photo':'document',file,path==='clock'?'photo.jpg':'medical.pdf');}
   const response=await fn(new Request(`https://hr.example.com/api/mobile/v1/${path}`,form?{method:'POST',body:form}:undefined));
@@ -274,11 +277,12 @@ describe('native leave submission and receipts',()=>{
     try{const result=await call(leave.POST,'leave-requests',application());expect(result.status).toBe(500);expect(result.body).toEqual({error:'internal'});expect(await owner.db.select().from(schema.leaveRequest)).toHaveLength(0);}
     finally{await owner.db.execute(sql`DROP TRIGGER native_receipt_fault ON domain_event`);await owner.db.execute(sql`DROP FUNCTION native_receipt_fault()`);}
   });
-  it('strict submissions never trust hasDocument or another employment; hidden types cannot be previewed',async()=>{
+  it('strict submissions never trust hasDocument or another employment; ineligible types cannot be previewed',async()=>{
     const a=await hire('Native Owner'),peer=await hire('Native Peer');caller=a.ctx;
     expect((await call(leave.POST,'leave-requests',{...application(),hasDocument:true})).status).toBe(400);
     expect((await call(leave.POST,`leave-requests?employmentId=${peer.employmentId}`,application())).status).toBe(400);
-    const [hidden]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'PRIVATE_NATIVE',name:'Hidden secret type',paid:true,counting:'calendar_days',visibleToEmployee:false}).returning({id:schema.leaveType.id});
+    // bcf3c0ce: eligibility alone decides what an employee may see and apply for (the stored hidden switch is not read).
+    const [hidden]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'PRIVATE_NATIVE',name:'Ineligible secret type',paid:true,counting:'calendar_days',eligibility:{minServiceMonths:600}}).returning({id:schema.leaveType.id});
     expect(JSON.stringify((await call(options.GET,'leave-options')).body)).not.toContain(hidden.id);
     expect((await call(leave.POST,'leave-requests',{...application(),leaveTypeId:hidden.id})).status).toBe(400);
     const response=await preview.POST(new Request('https://hr.example.com/api/mobile/v1/leave-preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...application(),leaveTypeId:hidden.id})}));expect(response.status).toBe(400);

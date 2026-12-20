@@ -108,7 +108,7 @@ describe('r168a — the panel every screen now shares', () => {
     expect(surfaceOf(container)).toEqual([
       'Search employee: <input search ph="Employee ID or name">',
       'Company: [=All companies | co-a=Acme Sdn Bhd | co-b=Beta Sdn Bhd]',
-      'Business unit: [=All business units | bu-hq=HQ | bu-plant=Plant]',
+      'Business Group: [=All business groups | bu-hq=HQ | bu-plant=Plant]',
       'Department: [=All departments | dept-fin=Finance | dept-ops=Operations]',
       'Status: [=All statuses | active=Active | ended=Ended]',
     ]);
@@ -128,7 +128,7 @@ describe('r168a — the panel every screen now shares', () => {
     // The search box is the one control that must never be behind the fold: it is what the whole reorder
     // exists to put first.
     expect(foldOf(container, 'Search employee')).toBeNull();
-    for (const caption of ['Company', 'Business unit', 'Department', 'Status']) {
+    for (const caption of ['Company', 'Business Group', 'Department', 'Status']) {
       expect(foldOf(container, caption), `${caption} belongs inside More filters`).toBe(fold);
     }
 
@@ -201,9 +201,9 @@ describe('r168a — the panel every screen now shares', () => {
     await user.selectOptions(screen.getByDisplayValue('All companies'), 'co-b');
     expect(rowsOf(container)).toEqual([expect.stringContaining('Chen Wei')]);
     // The BU list must follow the company, or a reader can pick a combination that matches nobody.
-    const bu = screen.getByDisplayValue('All business units');
+    const bu = screen.getByDisplayValue('All business groups');
     expect([...within(bu).getAllByRole('option')].map((o) => o.textContent)).toEqual([
-      'All business units',
+      'All business groups',
       'Plant',
     ]);
   });

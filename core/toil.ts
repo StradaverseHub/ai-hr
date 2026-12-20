@@ -55,6 +55,7 @@ import { packFor } from '../localization/registry';
 import { assertModuleEnabled, isModuleEnabled, ModuleNotEnabledError } from './entitlements';
 import { isAttendanceTrace, type AttendanceTraceV1 } from './attendance-trace';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { leaveCategoryFor } from '../lib/leave-category';
 import { isAdmin } from '../lib/authz-model';
 import { creditRegisterFigures, projectCreditUsage, frozenCreditDates, type CreditRegisterStatus, type CreditUsageDate } from '../lib/leave-credit-register';
 // r406 952129bb — HR's row-grant: the roster adjudication (pure) and the approved-overtime read the employee's
@@ -66,6 +67,7 @@ import type { LeaveCreditRowInput } from './leave-credit-request';
 import {OvertimePatternError} from '../lib/overtime-pattern-model';
 import type {LeaveCreditDayFactsUnavailable} from '../lib/leave-credit-day-facts-result';
 import type {LeaveCreditClaimReview,LeaveCreditFormulaReason} from '../lib/leave-credit-claim-review';
+import { seededLeaveTypeAiSensitive } from './ai-sensitive-names';
 
 /** Translate formula evidence refusals into the existing TOIL eligibility contract. */
 async function provenToilDurationTx(tx:Tx,ctx:SessionContext,employmentId:string,date:string,claimWindow?:{start:string;end:string}) {
@@ -325,6 +327,7 @@ export async function findReplacementLeaveTypeIdTx(tx: Tx, tenantId: string): Pr
  * so a tenant nobody has classified behaves exactly as before. The ORDER BY makes that precedence explicit
  * rather than leaving it to the planner when a tenant somehow has both.
  */
+const REPLACEMENT_LEAVE_NAME = 'Replacement Leave (in lieu)';
 async function ensureReplacementLeaveType(tx: Tx, tenantId: string): Promise<string> {
   const find = () => findReplacementLeaveTypeIdTx(tx, tenantId);
   const existing = await find();
@@ -339,7 +342,11 @@ async function ensureReplacementLeaveType(tx: Tx, tenantId: string): Promise<str
     // than one pack; the right answer is the country of the company the accrual belongs to, which this
     // function does not receive. Picking one here would be inventing a rule slice 6 has to live with.
     // Harmless today (one pack), and the unique index makes a wrong guess collide rather than hide.
-    .values({ tenantId, code: 'REPLACEMENT', name: 'Replacement Leave (in lieu)', paid: true, counting: 'working_days' })
+    // AI-native S6b: a standard type the product creates is marked by the frozen word-list rule (core/ai-sensitive-names.ts).
+    // 030d6d8d: and placed in its category by the one rule (lib/leave-category.ts): Operational, by "replacement".
+    .values({ tenantId, code: 'REPLACEMENT', name: REPLACEMENT_LEAVE_NAME, paid: true, counting: 'working_days',
+      aiSensitive: seededLeaveTypeAiSensitive(REPLACEMENT_LEAVE_NAME, null),
+      category: leaveCategoryFor({ role: null, name: REPLACEMENT_LEAVE_NAME }) })
     .onConflictDoNothing()
     .returning({ id: leaveType.id });
   if (created) return created.id;

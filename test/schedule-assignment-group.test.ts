@@ -671,7 +671,10 @@ describe('§3 the Schedule Assignment screens', () => {
     const picker = read('components/employee-shift-fields.tsx');
     expect(picker).toContain('rotationVersionOn(allowedPool.versions,effectiveFrom)?.allowedShiftIds??allowedPool.baseShiftIds');
     expect(picker).toContain('(!sh.archived&&(!allowed||allowed.has(sh.id)))||sh.id===selectedShift');
-    expect(picker, 'a retained assigned shift outside the allowed pool cannot be selected again').toContain('disabled={!!sh.archived||!!allowed&&!allowed.has(sh.id)}');
+    // 9d152a92 — the rows are ChoiceSelect options; the retained shift is a disabled row (and, like a legacy row,
+    // not counted toward the 5-choice rule).
+    expect(picker, 'a retained assigned shift outside the allowed pool cannot be selected again').toContain('const disabled=!!sh.archived||!!allowed&&!allowed.has(sh.id);');
+    expect(picker).toContain('{ value: sh.id, label: sh.label, disabled, uncounted: disabled }');
   });
 
   it('(20) no screen writes a group NAME, a group COUNT or a shift’s membership into its source', () => {

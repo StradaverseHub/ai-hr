@@ -88,6 +88,9 @@ import type {
   FormOutput,
   PlannedFormDef,
   ReportDef,
+  ReportListing,
+  ReportListingParams,
+  ReportListingRow,
   ReportResult,
   StatutoryBodyKey,
   StatutoryFormLink,
@@ -108,6 +111,9 @@ export type {
   HrdfStatus,
   PlannedFormDef,
   ReportDef,
+  ReportListing,
+  ReportListingParams,
+  ReportListingRow,
   ReportResult,
   PcbExemptionTable,
   PcbRemunerationType,
@@ -222,8 +228,12 @@ export type ConfigSectionDescriptor = {
  */
 export class BankPaymentFileError extends Error { constructor(message:string,public readonly status:404|409|422=422){super(message);this.name='BankPaymentFileError';} }
 export type BankPaymentRequest = {companyId:string;bankProfileId:string;formatId:string;periodKey:string;paymentDate:string;runSeq?:number;testFile:boolean;reference:string;closedPayrollOnly?:true};
-export type BankPaymentPreview = {digest:string;recordCount:number;totalCents:number;companyName:string;paymentDate:string;periodKey:string};
-export const BANK_PAYMENT_CATEGORIES = ['salary', 'kwsp', 'socso', 'lhdn', 'zakat'] as const;
+/** 6b7f4edf — an employee left out of a file for a reason the operator must see; the file is still right without them.
+ *  `zakat-state`: their zakat goes to another state's zakat body than the one this file pays. */
+export type BankPaymentNotice = {kind:'zakat-state';key:string;name:string;state:string|null};
+export type BankPaymentPreview = {digest:string;recordCount:number;totalCents:number;companyName:string;paymentDate:string;periodKey:string;notices?:BankPaymentNotice[]};
+/** 6b7f4edf — `eis` (SOCSO EIS / SIP) is its own payment category; only a pack with an EIS bank file offers it. */
+export const BANK_PAYMENT_CATEGORIES = ['salary', 'kwsp', 'socso', 'eis', 'lhdn', 'zakat'] as const;
 export type BankPaymentCategory = (typeof BANK_PAYMENT_CATEGORIES)[number];
 export type BankPaymentOptions = {
   accounts: { id: string; bankName: string; label: string; accountNumber: string; formatId: string }[];
@@ -232,11 +242,16 @@ export type BankPaymentOptions = {
   accountIssue: 'missing' | 'incompatible' | 'multiple-primary' | 'statutory-account' | null;
   periods: { periodKey: string; runs: { runSeq: number; cycleName: string | null; runType: string }[] }[];
 };
+/** The generated file: a text file's exact characters, or (6b7f4edf) an Excel workbook's exact bytes and its media type. */
+export const BANK_PAYMENT_BINARY_TYPES = ['application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'] as const;
+export type BankPaymentDownload =
+  | {content:string;filename:string;contentType?:undefined}
+  | {content:Uint8Array;filename:string;contentType:(typeof BANK_PAYMENT_BINARY_TYPES)[number]};
 export type BankPaymentFiles = {
  /** Operator-only selection data. Account numbers stay inside the authorised download dialog. */
  submissionOptions:(ctx:SessionContext,p:{companyId:string;category:BankPaymentCategory})=>Promise<BankPaymentOptions>;
  preview:(ctx:SessionContext,p:BankPaymentRequest)=>Promise<BankPaymentPreview>;
- download:(ctx:SessionContext,p:BankPaymentRequest & {expectedDigest:string;requestKey:string})=>Promise<{content:string;filename:string}>;
+ download:(ctx:SessionContext,p:BankPaymentRequest & {expectedDigest:string;requestKey:string})=>Promise<BankPaymentDownload>;
  /** AI v2 P2-2a — one payroll run's salary bank file as the Salary payroll loop checks it: the pack picks the company's
   *  bank account and salary format it supports and previews that file (no Tape ID, nothing written). Null when the
   *  company has no account this pack can produce a salary file for. Which bank, currency and format is the pack's to
@@ -314,6 +329,13 @@ export interface CountryPackClient {
       nationality?: string | null;
     }) => string | undefined;
     /**
+     * Board f9b437f4 revision 3 — the SOCSO & EIS card's "Auto: ..." lines and its Permanent Resident tick, from the SAME
+     * leaf the payroll kernel reads (MY: localization/my/socso-category.ts), so the card cannot say something the payroll
+     * does not do. Optional: a jurisdiction with no such scheme shows neither.
+     */
+    socsoEisAuto?: typeof import('./my/socso-category').socsoEisAutoExplainMY;
+    socsoEisPermanentResidentApplicable?: typeof import('./my/socso-category').socsoEisPermanentResidentApplicableMY;
+    /**
      * r393 (685d2380 step 3b) — would the statutory writer REFUSE this EPF election? Takes the raw screen
      * values exactly as the record's statutory form posts them (UI category; rates in percent; amounts in
      * the currency; blank = that side keeps the rule) and returns the draft field to name, or null. The
@@ -362,6 +384,8 @@ export interface CountryPackClient {
     taxCircumstanceOf?: typeof import('./my/tax-circumstance')['taxCircumstanceOf'];
     readSavedTaxCircumstance?: typeof import('./my/tax-circumstance')['readSavedTaxCircumstance'];
     taxSelectionSchemes?: readonly string[];
+    /** ADR 0183 — the Income Tax Resident choices that carry an HR-entered PCB number (MY: custom_fixed, custom_rate). */
+    customPcbSchemes?: readonly string[];
   };
 
   /**
@@ -418,6 +442,11 @@ export interface CountryPack {
   statutory: {
     set: MyStatutoryModule['setStatutoryProfileMY'];
     initializeForHire?:MyStatutoryModule['initializeHiredStatutoryMY'];
+    /** The pure parts of initializeForHire and initializeHiredTaxSelectionTx for a person with no profile yet, for the
+     * employee import's set path (ADR 0181 J2): the values the owner writes and the events' payloads. A pack without
+     * them imports every row through the per-row owners. */
+    hireGroup?:{prepareNewProfile:MyStatutoryModule['prepareNewStatutoryProfileMY'];profileEventPayload:MyStatutoryModule['statutoryProfileEventPayloadMY'];
+     taxSelectionValues:MyTaxSelectionModule['hiredTaxSelectionValuesMY'];taxSelectionEventPayload:MyTaxSelectionModule['hiredTaxSelectionEventPayloadMY']};
     /** Actual country-owned one-Tx read/modify/write interval for split-card pass-through. */
     withWrite?:MyStatutoryModule['withStatutoryProfileWriteMY'];
     /** Optional trusted human full-row reviewed source; never a generic model executor. */
@@ -502,6 +531,8 @@ export interface CountryPack {
     list: MyCompanyStatutoryModule['listCompanyStatutoryMY'];
     /** Country-owned completeness and actual zero-levy registration predicate. */
     readiness?: (row: Awaited<ReturnType<MyCompanyStatutoryModule['getCompanyStatutoryMY']>> | null | undefined) => { missing: readonly string[]; levyUnavailable: boolean };
+    /** Board e742b5d2 — the EPF settings card's companies with their EPF Contribution Rounding Method, one read. */
+    listEpfRounding?: MyCompanyStatutoryModule['listCompanyEpfRoundingMY'];
   };
 
   /** Statutory leave vocabulary + entitlement hooks the leave engine dispatches through. */
@@ -516,6 +547,11 @@ export interface CountryPack {
   /** Seed holiday calendar (pack-provided defaults; tenants own their calendars after provisioning). */
   holidays: MyHoliday[];
 
+  /** 0c726f32 — the published public holiday calendars this pack can load into a tenant, by year (national rows have
+   *  no state; state rows name one of `states`). core/holiday-pack-load.ts reads it through the registry. Optional: a
+   *  pack with no published calendar offers no load. */
+  holidayCalendars?: Readonly<Record<number, { national: readonly MyHoliday[]; state: readonly MyHoliday[] }>>;
+
   /** Payroll calculators + the ruleset loaders the kernel threads through a run. */
   payroll: {
     /**
@@ -524,6 +560,9 @@ export interface CountryPack {
      */
     statutory: MyPayrollModule['statutory'];
     resolveTaxScheme?: MyTaxSelectionModule['resolveTaxSelectionMY'];
+    /** ADR 0181 J2 — `resolveTaxScheme` for a group of one employer's employees in a few statements; each employee's
+     *  result or error is returned (not thrown) so the engine raises it where the single call would. */
+    resolveTaxSchemes?: MyTaxSelectionModule['resolveTaxSelectionsMY'];
     /**
      * r356 — fold ONE prior payslip into the year's PCB accumulators (Y, Sigma(Y-K), K, X, Z, sum-LP).
      * On the seam because the kernel's replay and the MY worksheet's replay must be the SAME arithmetic:
@@ -547,6 +586,20 @@ export interface CountryPack {
       category?: 1 | 2,
       cfg?: StatutoryRuleset['socso'],
     ) => { employer: number; employee: number; skbbk: number };
+    /**
+     * Board f9b437f4 — the category "Auto" selects for one employee-month, and (for a rule that rests on recorded
+     * facts, such as a non-citizen's PERKESO entry age) the basis the kernel records in the statutory trace. The
+     * kernel supplies the facts it loads set-based; the rule is the pack's.
+     */
+    autoSocsoCategory: typeof import('./my/socso-category').autoSocsoCategoryMY;
+    /**
+     * Board f9b437f4 revision 3 — who SOCSO and EIS treat as Malaysian: from the Nationality only (EPF citizenship is EPF's
+     * own fact), a non-local Nationality with the Permanent Resident tick as a local, a blank Nationality as a local. The
+     * kernel and the multicycle worksheet both ask here, then pass the residency to `autoSocsoCategory` and `eisAutoReason`.
+     */
+    socsoEisResidency: typeof import('./my/socso-category').socsoEisResidencyMY;
+    /** Board f9b437f4 revision 3 — why EIS on Auto does not apply (null when it does), for the residency above. */
+    eisAutoReason: typeof import('./my/socso-category').eisAutoReasonMY;
     eis: (wage: number, cfg?: StatutoryRuleset['eis']) => { employer: number; employee: number };
     pcbMonth: (p: {
       monthlyWage: number;
@@ -560,6 +613,17 @@ export interface CountryPack {
       zakatCurrent?: number;
       pcb?: StatutoryRuleset['pcb'];
     }) => PcbMonthResult;
+    /**
+     * 84c6bd0d — the annual-tax row `pcbMonth` itself applies: for chargeable income `P` and the tax
+     * category, the band's M, R, B and the tax (floored at 0). The engine records M, R and B for P only;
+     * the PCB detail page names P₂'s row with this and shows it ONLY when it reproduces the recorded CS.
+     * Optional: a jurisdiction without a banded annual tax omits it and the page shows CS as recorded.
+     */
+    pcbAnnualTaxBand?: (
+      P: number,
+      category: number,
+      bands: StatutoryRuleset['pcb']['bands'],
+    ) => { tax: number; M: number; R: number; B: number };
     overtimePay: (p: {
       monthlyWages: number;
       days: OtDay[];

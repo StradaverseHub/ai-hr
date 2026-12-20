@@ -30,6 +30,11 @@ describe('three buckets, from the check and its severity only', () => {
       'net-swing': ['check', 'check'],
       'component-appeared': ['check', 'setup'],
       'component-vanished': ['check', 'setup'],
+      // Board f9b437f4 — a foreign worker's SOCSO category: two missing details and one record conflict.
+      'socso-entry-date-estimated': ['missing', 'missing'],
+      'socso-entry-age-unknown': ['missing', 'missing'],
+      'citizenship-nationality-mismatch': ['check', 'check'],
+      'nationality-not-recorded': ['missing', 'missing'],
       hypothesis: ['check', 'check'],
     });
   });

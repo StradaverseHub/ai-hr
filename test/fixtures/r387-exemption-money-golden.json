@@ -58,7 +58,9 @@
           "childCountVersion": 1,
           "mtdAdditionalCalc": 0,
           "mtdAdditionalFloored": 0,
-          "childDeductionPerChild": 2000
+          "childDeductionPerChild": 2000,
+          "mtdBeforeRounding": 1578.75,
+          "roundingVersion": 2
         },
         "ytdNet": 30000,
         "pcbPaid": 0,
@@ -360,13 +362,15 @@
           },
           "zakatCurrent": 0,
           "lpAccumulated": 20,
-          "mtdNormalCalc": 1590.8,
+          "mtdNormalCalc": 1590.79,
           "zakatLeftover": 0,
-          "mtdNormalFloored": 1590.8,
+          "mtdNormalFloored": 1590.79,
           "childCountVersion": 1,
           "mtdAdditionalCalc": 0,
           "mtdAdditionalFloored": 0,
-          "childDeductionPerChild": 2000
+          "childDeductionPerChild": 2000,
+          "mtdBeforeRounding": 1590.79,
+          "roundingVersion": 2
         },
         "ytdNet": 38978,
         "pcbPaid": 1578.75,
@@ -676,7 +680,9 @@
           "childCountVersion": 1,
           "mtdAdditionalCalc": 250,
           "mtdAdditionalFloored": 250,
-          "childDeductionPerChild": 2000
+          "childDeductionPerChild": 2000,
+          "mtdBeforeRounding": 1841.25,
+          "roundingVersion": 2
         },
         "ytdNet": 38978,
         "pcbPaid": 1578.75,

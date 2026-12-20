@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { PDFDocument } from 'pdf-lib';
 import { borangAFrom, borangATextExport, money, type BorangARow } from '../lib/borang-a';
 import { renderBorangAPdf } from '../lib/borang-a-pdf';
 import {
@@ -135,8 +136,10 @@ describe('Borang A, to the October sample', () => {
     const drawn = drawnPages(Buffer.from(await renderBorangAPdf(form))).flat();
     expect(drawn.length).toBeGreaterThan(100);
     expect(drawn.filter((d) => CLAIM.test(d.text)).map((d) => d.text)).toEqual([]);
-    // The foot note's sentence that carried it is still there, without it.
-    expect(drawn.some((d) => d.text.startsWith('Our own layout, drawn to match Borang A. The CATATAN notes'))).toBe(true);
+    // Board 66175cd2 — the foot note that carried it is gone altogether (the reference has no small print of
+    // ours); the PDF's metadata says what the page is instead, and makes no such claim either.
+    expect(drawn.some((d) => d.text.startsWith('Our own layout'))).toBe(false);
+    expect((await PDFDocument.load(await renderBorangAPdf(form))).getSubject()).not.toMatch(CLAIM);
     expect(borangATextExport(form)).not.toMatch(CLAIM);
     for (const f of [
       'lib/borang-a.ts',
@@ -253,7 +256,9 @@ describe('the drawn BBCD, laid out like the sample', () => {
     expect(sheet.filter((d) => /^[\d,]+\.\d\d$/.test(d.text)).map((d) => d.text)).toEqual([money(form.totalContribution)]);
   });
 
-  it('prints no logo and fills none of the blanks: ticks, cheque number, signature, Cop Agen Kutipan', async () => {
+  // Board 66175cd2 — "no logo" now means: none WITHOUT the official KWSP file (assets/kwsp/kwsp-logo.png). With it, the logo is
+  // drawn top left (test/kwsp-forms-66175cd2.test.ts); without it, nothing is invented in its place.
+  it('prints no logo without the official file, and fills none of the blanks: ticks, cheque number, signature, Cop Agen Kutipan', async () => {
     const buf = Buffer.from(await renderBorangBbcdPdf(borangBbcdFrom(formOf(3))));
     expect(buf.toString('latin1')).not.toMatch(/\/Subtype\s*\/Image/);
     const [sheet] = drawnPages(buf);
@@ -287,8 +292,11 @@ describe('the drawn BBCD, laid out like the sample', () => {
     expect(note).toContain('signatoryMissing.length > 0 ?');
     expect(note).toContain("t('signatoryMissingTitle')");
     const viewer = slice(page, '<StatutoryPdfViewer', '/>\n    </div>', 500);
-    // The download is unconditional on the signatory…
-    expect(viewer).toContain("downloads={[{ href: `/payroll/borang-bbcd/pdf?${documentQuery}`, label: t('downloadPdf') }]}");
+    // The download is unconditional on the signatory… (board 6bffcfc9: it depends on the Borang A being ready, and on
+    // nothing else — a draft has no download.)
+    expect(page).toContain("const downloads = ready ? [{ href: `/payroll/borang-bbcd/pdf?${documentQuery}`, label: t('downloadPdf') }] : [];");
+    expect(viewer).toContain('downloads={downloads}');
+    expect(page).not.toMatch(/signatoryMissing[^;]*downloads/);
     // …and the note comes first in the panel beside the form.
     const panel = slice(page, 'sidePanel={', '/>\n    </div>', 40);
     expect(panel.indexOf('{signatoryNote}')).toBeGreaterThanOrEqual(0);
@@ -345,7 +353,9 @@ describe('the BBCD shelf entry, its path and its refusals', () => {
     expect(route.match(/renderBorangBbcdPdf\(/g)).toHaveLength(1);
     // The frame and the download carry the same `run` values, built by Borang A's own list.
     expect(page).toContain('const documentQuery = borangADocumentQuery({ companyId, periodKey, runSeqs, query });');
-    expect(page).toContain('pdfUrl={`/payroll/borang-bbcd/pdf?${documentQuery}&disposition=inline`}');
+    expect(page).toContain('? `/payroll/borang-bbcd/pdf?${documentQuery}&disposition=inline`');
+    expect(page).toContain(': `/payroll/borang-bbcd/draft?${documentQuery}`;');
+    expect(page).toContain('pdfUrl={pdfUrl}');
   });
 
   it('has every key the screen uses in all six locales', () => {
@@ -372,16 +382,22 @@ describe('r411 · NAMA PENUH is marked HURUF BESAR on the form', () => {
 });
 
 describe('r411 · the review table under the viewer totals the same way as the printed form', () => {
+  // Board 6bffcfc9 — UPDATED, NOT DELETED. The review table left the Borang A preview for the Detail Listing
+  // (app/payroll/borang-a/listing), whose totals line is the form's own: no carried-forward rows, and the employer and
+  // employee contributions with their sum, the JUMLAH, read from the exact aggregate over the whole selection.
   it('has no carried-forward rows and one JUMLAH of the two contributions', () => {
-    const src = fs.readFileSync(path.join(__dirname, '..', 'app/payroll/borang-a/preview/page.tsx'), 'utf8');
-    const start = src.indexOf('<tfoot');
-    const end = src.indexOf('</tfoot>', start);
-    expect(start, 'the review table footer was found').toBeGreaterThanOrEqual(0);
-    expect(end, 'the review table footer closes').toBeGreaterThan(start);
-    const foot = src.slice(start, end);
-    expect(foot.length, 'the footer slice is substantial').toBeGreaterThan(200);
-    expect(foot).toContain('money(form.totalContribution)');
-    expect(foot).not.toContain("t('pageCarry'");
-    expect(foot).not.toContain('form.totalWage');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'app/payroll/borang-a/listing/kwsp-listing.tsx'), 'utf8');
+    const start = src.indexOf('totals={[');
+    const end = src.indexOf(']}', start);
+    expect(start, 'the listing totals line was found').toBeGreaterThanOrEqual(0);
+    expect(end, 'the totals line closes').toBeGreaterThan(start);
+    const totals = src.slice(start, end);
+    expect(totals.length, 'the totals slice is substantial').toBeGreaterThan(200);
+    expect(totals).toContain('money(listing.totals.total)');
+    expect(totals).toContain('money(listing.totals.employer)');
+    expect(totals).toContain('money(listing.totals.employee)');
+    expect(totals).not.toContain("t('pageCarry'");
+    expect(totals).not.toContain('totalWage');
+    expect(fs.readFileSync(path.join(__dirname, '..', 'app/payroll/borang-a/preview/page.tsx'), 'utf8')).not.toContain('<tfoot');
   });
 });

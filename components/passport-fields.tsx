@@ -3,7 +3,8 @@
 /** Shared passport controls. Non-local employees require the number; dates/country/code are optional.
  * Controlled drafts persist their values; activation and native writes use country-owned validation. */
 import { useTranslations } from 'next-intl';
-import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
+import { ChoiceSelect, type ChoiceSelectOption } from '@/components/ui/choice-select';
+import { legacyChoice } from '@/components/ui/choice-options';
 import { inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';
 import { personnelControl, personnelInput, personnelFormLabel } from '@/lib/personnel-form-contract';
@@ -32,7 +33,7 @@ export const PASSPORT_TRIO = ['passportNumber', 'passportIssueDate', 'passportEx
 type Common = {
   value: PassportValue;
   /** The international country list for the Issuing Country picker, resolved by the caller. */
-  countryOptions: ComboboxOption[];
+  countryOptions: ChoiceSelectOption[];
   /** Extra classes on the remark TEXTAREA, so each screen's own grid decides its span. Applied to the
    *  textarea rather than to the Field, which is where the Personnel card has always put it. */
   remarkClassName?: string;
@@ -85,20 +86,20 @@ export function PassportFields(
       box(key)
     );
 
-  /** One catalog picker. The Combobox already speaks both dialects (a hidden `name`d input, or
-   *  `onValueChange`), which is why the nationality picker could share it first. */
-  const picker = (key: 'passportIssuingCountry' | 'passportIssuingCountryCode', options: ComboboxOption[]) => (
-    <Combobox
+  /** One catalog picker, in both dialects (a `name`d field that posts, or `value` + `onChange`). 9d152a92 — a
+   *  ChoiceSelect: searchable from 5 countries, the plain select below that; the legacy row keeps an
+   *  off-catalog stored country. */
+  const picker = (key: 'passportIssuingCountry' | 'passportIssuingCountryCode', options: ChoiceSelectOption[]) => (
+    <ChoiceSelect
       {...personnelControl(fields[key],mode)}
       {...(props.mode === 'form'
-        ? {}
-        : { onValueChange: (value: string) => props.onChange({ [key]: value }) })}
-      value={v[key]}
+        ? { defaultValue: v[key] ?? '' }
+        : { value: v[key] ?? '', onChange: (value: string) => props.onChange({ [key]: value }) })}
+      blank={t('optionNotSet')}
+      legacy={legacyChoice(v[key], options, (stored) => `${stored} ${t('optionLegacySuffix')}`)}
       options={options}
-      placeholder={t('optionNotSet')}
       searchPlaceholder={t('passportIssuingCountrySearchPlaceholder')}
       noResultsLabel={t('passportIssuingCountryNoResults')}
-      legacySuffix={t('optionLegacySuffix')}
     />
   );
 

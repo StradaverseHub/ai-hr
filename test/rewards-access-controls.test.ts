@@ -1,8 +1,9 @@
 import {createApprovedRewardUnit,setupCompanyStructureFixture} from './rewards-setup-fixture';
 import {setRewardMember as grantCheckedFixtureSeat} from './rewards-access-fixture';
 import {migrateRewardMembershipFixture} from './rewards-shared-policy-fixture';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 import {randomUUID} from 'node:crypto';
-import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {and,asc,eq,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
@@ -13,14 +14,23 @@ import {pgSqlState} from '../lib/db-error';
 import {hireEmployee,transferEmploymentCompanyTx} from '../core/org';
 import {getRewardConfiguration,getRewardUnit,previewRewardAccessChange,saveRewardAccessChange,decideRewardAccessRequest,rewardAccessRequests,rewardAccessAdministration,rewardAccessSuspensionRecipients,setRewardMember,confirmRewardGovernance} from '../packs/rewards/service';
 import {migrateTestDb,resetDb,seedBase,setModule,entitledCtx,createAppUser,owner,closeAll,type Base} from './harness';
-import {todayInKualaLumpur} from '../lib/hr-date';
+import {sweepRewardAccessRequestLapses} from '../packs/rewards/access-leaver-sweep';
+import {createDatabaseHrDay} from './helpers/database-hr-day';
 let b:Base,admin:SessionContext,requester:SessionContext,checker:SessionContext,target:SessionContext,unitId:string,bu:string,employmentId:string;
-const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
+// One database HR day per case (test/helpers/database-hr-day.ts). SQL checks access windows, hire and notice dates against
+// its own day when called (valid_to = today, hired tomorrow): a day read in Node at module load, or a case running over
+// Kuala Lumpur midnight, put the fixture on one day and PostgreSQL's check on the next.
+const hrDay=createDatabaseHrDay();
+let today:string,year:number;
 beforeAll(migrateRewardMembershipFixture);afterAll(closeAll);
+beforeEach(async context=>{today=await hrDay.pin(context);year=Number(today.slice(0,4));},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
 async function account(name:string,role:'hr_admin'|'employee'|'super_admin'='employee'){
  const [person]=await owner.db.insert(s.person).values({tenantId:b.tenantId,fullName:name,primaryEmail:randomUUID()+'@access.test'}).returning();
  const userId=await createAppUser(b.tenantId,person.id,role);
- return {...admin,userId,personId:person.id,roles:[role],grants:[{role,companyId:null}]} satisfies SessionContext;
+ const ctx={...admin,userId,personId:person.id,roles:[role],grants:[{role,companyId:null}]} satisfies SessionContext;
+ // Board 6b85f06a (9010): a Security Center administrator acts in Rewards only through the kept HR Admin (Rewards) grant.
+ await keepCarriedRewardsAdmin(ctx);
+ return ctx;
 }
 const revision=async()=>(await getRewardConfiguration(admin,unitId)).unit.revision;
 /** A successful BU read also needs the new, independently checked Senior selection checkpoint. */
@@ -28,9 +38,20 @@ async function confirmBuOpening(){
  await grantCheckedFixtureSeat(admin,unitId,await revision(),checker.userId!,'gr');
  await confirmRewardGovernance(checker,unitId,await revision(),'selection');
 }
+/** Board 6b85f06a (9010, approved plan: Group Rewards, HR Admin (Rewards) and CTRO change access with no second-person
+ *  approval): every person who manages a review's access is now exempt, so a system administrator's request no longer
+ *  waits. A request still waits when a Company CEO nominates their dated proxy or a PBP changes their own seat
+ *  (app.reward_access_change_allowed; the mixed batch in rewards-access-exemptions.test.ts saves one through the service).
+ *  The decision, lapse and independence rules below are exercised on such a waiting request: the requester (a kept HR
+ *  Admin (Rewards)) is previewed through the service, then the request is stored by the owner writer every waiting
+ *  request uses (app.reward_access_request_prepare, the first half of app.reward_access_request_create), without the
+ *  exempt immediate apply. Another actor saves through the service as before. */
 async function request(after:Record<string,unknown>|null,before:Record<string,unknown>|null=null,actor=requester){
  const p=await previewRewardAccessChange(actor,{unitId,revision:await revision(),before,after,reason:'Fictional requested access change'}),{digest,pending:_,...input}=p;
- return saveRewardAccessChange(actor,input,digest);
+ if(actor!==requester)return saveRewardAccessChange(actor,input,digest);
+ const {reason,...change}=input;
+ const [row]=await owner.withTenant(actor,tx=>tx.execute<{id:string}>(sql`select app.reward_access_request_prepare(${JSON.stringify([change])}::jsonb,${reason??'Fictional requested access change'}) as id`));
+ return {requestId:row.id,pending:true,status:'pending'};
 }
 beforeEach(async()=>{
  await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');admin=await entitledCtx(b);
@@ -131,7 +152,8 @@ describe('Rewards two-person access and live People eligibility',()=>{
  });
  it('prevents an administrator from approving a request that changes their own access',async()=>{
   const third=await account('Third independent checker','hr_admin');await owner.db.insert(s.rewardMember).values({tenantId:b.tenantId,unitId,userId:third.userId!,role:'gr'});
-  const pending=await request({userId:checker.userId!,role:'gr'},{userId:checker.userId!,role:'gr'});
+  // 5785648f: Group Rewards is whole-group only, so the request changing the checker's own access gives them CTRO.
+  const pending=await request({userId:checker.userId!,role:'ctro'});
   await expect(decideRewardAccessRequest(checker,pending.requestId,true)).rejects.toMatchObject({code:'checker'});
   expect(await decideRewardAccessRequest(third,pending.requestId,true)).toEqual({status:'approved'});
  });
@@ -147,10 +169,29 @@ describe('Rewards two-person access and live People eligibility',()=>{
   expect((await rewardAccessRequests(admin)).find(q=>q.id===two.requestId)?.status).toBe('lapsed');
   await expect(decideRewardAccessRequest(checker,two.requestId,true)).rejects.toMatchObject({code:'changed'});
  });
- it('keeps legacy setters pending and denies direct application-role membership writes',async()=>{
-  const pending=await setRewardMember(requester,unitId,await revision(),target.userId!,'bu');expect(pending.pending).toBe(true);
+ // b47378d2: a page read never writes; a request whose people changed reads as lapsed and lapses in the nightly pass.
+ it('lapses a stale request in the nightly pass, not inside the page read',async()=>{
+  const three=await request({userId:target.userId!,role:'bu'});
+  await owner.db.update(s.appUser).set({archivedAt:new Date()}).where(eq(s.appUser.id,target.userId!));
+  expect((await rewardAccessRequests(admin)).find(q=>q.id===three.requestId)).toMatchObject({status:'lapsed',canDecide:false,reason:'Review or access changed'});
+  const stored=async()=>(await owner.db.select({status:s.rewardAccessRequest.status}).from(s.rewardAccessRequest).where(eq(s.rewardAccessRequest.id,three.requestId)))[0].status;
+  expect(await stored()).toBe('pending');
+  const sweep=()=>sweepRewardAccessRequestLapses({tenantId:b.tenantId,roles:['hr_admin']},owner.withTenant);
+  expect(await sweep()).toBe(1);
+  expect(await stored()).toBe('lapsed');
+  const events=await owner.db.select().from(s.domainEvent).where(and(eq(s.domainEvent.aggregateId,three.requestId),eq(s.domainEvent.eventType,'reward-access.lapsed')));
+  expect(events.map(e=>[e.actorType,e.actorId])).toEqual([['system',null]]);
+  expect(await sweep()).toBe(0);
+  // The application role cannot run the sweep.
+  await expect(withTenant(admin,tx=>tx.execute(sql`select app.reward_access_lapse_sweep(10)`))).rejects.toThrow();
+ });
+ it('applies a kept HR Admin (Rewards) legacy setter at once and denies direct application-role membership writes',async()=>{
+  // 6b85f06a (9010): the kept system administrator is HR Admin (Rewards), an exempt access owner, so the legacy setter
+  // applies without a second approval (it waited before 9010, when a system administrator was not exempt).
   await expect(withTenant(admin,tx=>tx.insert(s.rewardMember).values({tenantId:b.tenantId,unitId,userId:target.userId!,role:'bu'}))).rejects.toThrow();
   expect((await rewardAccessAdministration(admin,[b.companyId])).members.some(m=>m.userId===target.userId)).toBe(false);
+  const applied=await setRewardMember(requester,unitId,await revision(),target.userId!,'bu');expect(applied.pending).toBe(false);
+  expect((await rewardAccessAdministration(admin,[b.companyId])).members.some(m=>m.userId===target.userId)).toBe(true);
  });
  it('does not reactivate bootstrap authority by forging a review timestamp in a later transaction',async()=>{
   await owner.db.delete(s.rewardMember).where(eq(s.rewardMember.unitId,unitId));
@@ -215,7 +256,11 @@ describe('Rewards two-person access and live People eligibility',()=>{
   const [employee]=await owner.db.select().from(s.employment).where(eq(s.employment.id,hire.employmentId));
   await owner.db.update(s.appUser).set({personId:employee.personId}).where(eq(s.appUser.id,admin.userId!));admin={...admin,personId:employee.personId};
   expect(hq.id).not.toBe(b.companyId);
-  expect(await withTenant(admin,tx=>rewardAccessSuspensionRecipients(tx,unitId))).toEqual([hire.employmentId]);
+  // Board 6b85f06a (9010): the independent checker's Group Rewards seat now belongs to a kept HR Admin (Rewards), and that
+  // grant needs a current employee, so the checker is notified through their own current employment as well.
+  const checkerJobs=await owner.db.select({id:s.employment.id}).from(s.employment).where(eq(s.employment.personId,checker.personId!));
+  expect(checkerJobs).toHaveLength(1);
+  expect((await withTenant(admin,tx=>rewardAccessSuspensionRecipients(tx,unitId))).sort()).toEqual([hire.employmentId,checkerJobs[0].id].sort());
  });
  it('lapses approval when the affected People source changes while the request waits',async()=>{
   const pending=await request({userId:target.userId!,role:'bu'});
@@ -243,7 +288,8 @@ describe('Rewards two-person access and live People eligibility',()=>{
   await setModule(b.tenantId,'notifications','active');
   const external=await account('Fictional account-only Group Rewards');
   let pending=await request({userId:target.userId!,role:'bu'});await decideRewardAccessRequest(checker,pending.requestId,true);
-  pending=await request({userId:external.userId!,role:'gr'});await decideRewardAccessRequest(checker,pending.requestId,true);
+  // 5785648f: per-review Group Rewards can no longer be requested; this is an old-set-up seat recorded as data.
+  await owner.db.insert(s.rewardMember).values({tenantId:b.tenantId,unitId,userId:external.userId!,role:'gr'});
   await owner.db.update(s.employment).set({tenderResignationDate:today}).where(eq(s.employment.id,employmentId));await expect(getRewardUnit(target,unitId)).rejects.toThrow();
   const [event]=await owner.db.select().from(s.domainEvent).where(and(eq(s.domainEvent.aggregateId,unitId),eq(s.domainEvent.eventType,'reward-access.suspended')));expect(event).toBeTruthy();
   const activeAdmin=await entitledCtx(b);await dispatchNotifications(activeAdmin);

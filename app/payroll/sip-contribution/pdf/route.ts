@@ -4,6 +4,7 @@
  * document that downloads is the document that was reviewed. NO DOMAIN EVENT: rendering a form is a read.
  */
 import { renderSipContributionPdf, sipContributionFilename } from '@/lib/sip-contribution-pdf';
+import { readPerkesoLogo } from '@/lib/agency-logo';
 import { NO_EIS_CONTRIBUTIONS, describeSipGaps, loadSip } from '../shared';
 
 export const runtime = 'nodejs';
@@ -25,7 +26,7 @@ export async function GET(req: Request) {
     return new Response(`Cannot produce the EIS (SIP) schedule: ${describeSipGaps(loaded)}.`, { status: 422 });
   }
 
-  const pdf = await renderSipContributionPdf(loaded.form);
+  const pdf = await renderSipContributionPdf(loaded.form, { logo: readPerkesoLogo() });
   // THE PREVIEW IS THIS ROUTE, ASKED TO SHOW RATHER THAN SAVE — same loader, gate, renderer and bytes.
   const disposition = q.get('disposition') === 'inline' ? 'inline' : 'attachment';
   return new Response(Buffer.from(pdf), {

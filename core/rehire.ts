@@ -4,11 +4,13 @@ import {employmentPaymentMethodOnSql} from './employment-payment-method';
  *
  * THE SHAPE. USER, PERSON, EMPLOYEE and EMPLOYMENT stay distinct (GLOSSARY.md). The returning employee is the
  * SAME PERSON (personal details, IC, EPF/SOCSO/tax numbers and bank details are person-keyed) with the SAME
- * login, and starts a NEW EMPLOYMENT with a NEW Employee ID. employee_code is unique per tenant across
- * employments and imports find employees by it, and each period's payslips and EA Forms stay with the ID they
- * were issued under. The previous employment is never written: its rows, its events and its Resigned status
- * stay exactly as they were. The two periods are linked by employment.rehired_from_employment_id (migration
- * 5695), which only this module writes.
+ * login, and starts a NEW EMPLOYMENT. Its Employee ID (board a1412a3d, docs/adr/2026-12-16-rehire-keep-employee-id.md)
+ * is either the previous period's, KEPT (the form's default), or a new one under the company's Employee ID setup.
+ * An Employee ID names one PERSON (migration 9690, employment_employee_code_person_ex): the same person's periods
+ * may share it, two people never can, and every matcher picks the period through core/employee-code-subject.ts.
+ * Each period's payslips and EA Forms stay with the period they were issued under. The previous employment is
+ * never written: its rows, its events, its Employee ID and its Resigned status stay exactly as they were. The two
+ * periods are linked by employment.rehired_from_employment_id (migration 5695), which only this module writes.
  *
  * THE OWNER. rehireEmploymentTx composes the existing hire owner (hireEmployee: assignment, reporting line,
  * probation default, opening leave grants, tax selection, organisation tags), the salary owner
@@ -53,8 +55,8 @@ export type RehireRefusal =
   | 'permission' | 'type_inactive' | 'not_resigned' | 'blacklisted' | 'current_employment' | 'already_rehired'
   | 'date_invalid' | 'date_not_after_end' | 'group_join_date_invalid' | 'company_unavailable' | 'department_required'
   | 'employment_type_invalid' | 'salary_invalid' | 'employee_code_required' | 'employee_code_not_allowed'
-  | 'employee_code_invalid' | 'employee_code_taken' | 'manager_invalid' | 'reason_required' | 'rollback_unavailable'
-  | 'rollback_blocked';
+  | 'employee_code_invalid' | 'employee_code_taken' | 'employee_code_missing_on_previous' | 'manager_invalid'
+  | 'reason_required' | 'rollback_unavailable' | 'rollback_blocked';
 
 export class RehireError extends Error {
   constructor(readonly code: RehireRefusal, readonly detail: Record<string, string> = {}, message?: string) {
@@ -70,8 +72,9 @@ export type RehireInput = {
   effectiveDate: string;
   /** Group Join Date of the new period. Defaults to the effective date; may be earlier when service continues. */
   groupJoinDate?: string | null;
-  /** 'auto' issues the company's next running number at save; 'manual' uses `employeeCode`. */
-  employeeIdMode?: 'auto' | 'manual' | null;
+  /** 'keep' keeps the previous period's Employee ID (a1412a3d); 'auto' issues the company's next running number at
+   *  save; 'manual' uses `employeeCode`. Null: the company's Employee ID setup decides between auto and manual. */
+  employeeIdMode?: 'keep' | 'auto' | 'manual' | null;
   employeeCode?: string | null;
   companyId: string;
   businessUnitId?: string | null;
@@ -238,8 +241,22 @@ export async function rehireFormDefaults(ctx: SessionContext, employmentId: stri
   });
 }
 
-/** The Employee ID the new period takes: the typed one (when the company's setup allows it) or the next number. */
-async function rehireEmployeeCodeTx(tx: Tx, ctx: SessionContext, companyId: string, input: RehireInput): Promise<string> {
+/**
+ * The Employee ID the new period takes: the previous period's (Keep), the typed one (when the company's setup allows
+ * it) or the next number. Keep re-checks the claim INSIDE the transaction, under the person's lock and the per-code
+ * claim lock, with the same-person rule: only this person's own ended periods may hold the ID (the database
+ * constraint refuses any other person regardless). Use new keeps today's rule exactly.
+ */
+async function rehireEmployeeCodeTx(tx: Tx, ctx: SessionContext, companyId: string, input: RehireInput, source: SourceRow): Promise<string> {
+  if (input.employeeIdMode === 'keep') {
+    if (!source.employeeCode) throw new RehireError('employee_code_missing_on_previous');
+    let kept: string;
+    try { kept = requireEmployeeCode(source.employeeCode); } catch { throw new RehireError('employee_code_invalid'); }
+    // A legacy ID that is not in the canonical form cannot be carried as the SAME ID.
+    if (kept !== source.employeeCode) throw new RehireError('employee_code_invalid');
+    if (await findEmployeeCodeClaim(tx, ctx.tenantId, kept, { samePersonId: source.personId })) throw new RehireError('employee_code_taken', { code: kept });
+    return kept;
+  }
   const rule: EmployeeIdRule = resolveEmployeeIdRule(await listConfigs(ctx, [companyId], tx), companyId);
   const typed = blank(input.employeeCode);
   const decision = resolveEmployeeIdMode(rule, { chosen: input.employeeIdMode ?? null, hasCode: typed !== null });
@@ -254,12 +271,14 @@ async function rehireEmployeeCodeTx(tx: Tx, ctx: SessionContext, companyId: stri
     throw new RehireError('employee_code_not_allowed');
   }
   // Auto: the company's running number, skipping numbers already held (the Create Employee rule).
+  let last = '';
   for (let attempt = 0; attempt < MAX_AUTO_CODE_SKIPS; attempt += 1) {
     const issued = await issueEmployeeCode(tx, ctx.tenantId, companyId);
     if (!issued) throw new RehireError('employee_code_required');
     if ((await findEmployeeCodeClaim(tx, ctx.tenantId, issued.code)) === null) return issued.code;
+    last = issued.code;
   }
-  throw new RehireError('employee_code_taken');
+  throw new RehireError('employee_code_taken', { code: last });
 }
 
 /**
@@ -330,7 +349,8 @@ export async function rehireEmploymentTx(tx: Tx, supplied: SessionContext, input
     if (!manager || manager.personId === source.personId) throw new RehireError('manager_invalid');
   }
 
-  const employeeCode = await rehireEmployeeCodeTx(tx, ctx, companyId, input);
+  const employeeCode = await rehireEmployeeCodeTx(tx, ctx, companyId, input, source);
+  const keptEmployeeCode = input.employeeIdMode === 'keep';
   const previous = await previousValuesTx(tx, source);
   const types = await listLeaveTypes(ctx, {}, tx);
   const { employmentId } = await hireEmployee(ctx, {
@@ -343,6 +363,7 @@ export async function rehireEmploymentTx(tx: Tx, supplied: SessionContext, input
     employmentType: employmentType as EmploymentTypeValue,
     hiredOn: effectiveDate,
     employeeCode,
+    ...(keptEmployeeCode ? { keepEmployeeCodeOfPerson: true as const } : {}),
     reportingManagerEmploymentId: managerEmploymentId ?? undefined,
     // The company's probation setting decides Probation or Active from the effective date, as for a new joiner.
     provisionalEndOn: computeProvisionalEndOn(effectiveDate, employmentType as EmploymentTypeValue, resolveProbationMonths(target.probationMonths)),
@@ -400,6 +421,7 @@ export async function rehireEmploymentTx(tx: Tx, supplied: SessionContext, input
       fromEmploymentId: source.id,
       previousEmployeeCode: source.employeeCode,
       employeeCode,
+      employeeIdChoice: keptEmployeeCode ? 'keep' : 'new',
       groupJoinDate,
       values: {
         companyId, businessUnitId: blank(input.businessUnitId), departmentId, positionId: blank(input.positionId),
@@ -423,8 +445,10 @@ export async function rehireRollbackBlockersTx(tx: Tx, employmentId: string): Pr
 
 /**
  * Roll Back a Rehired event: allowed only while the new period has no recorded activity. The new employment is
- * voided (its Employee ID released, its rows kept for audit); the previous period is untouched and stays
- * Resigned. Otherwise refused with the blockers named.
+ * voided (ITS Employee ID released, its rows kept for audit); the previous period is untouched and stays
+ * Resigned. After Keep the two periods shared the ID: only the new period's copy is released (5695 sets
+ * employee_code NULL on the voided row alone), so the previous period keeps its ID as it always had. Otherwise
+ * refused with the blockers named.
  */
 export async function rollBackRehire(ctx: SessionContext, p: { employmentId: string; reason: string }) {
   assertRehireAdmin(ctx);

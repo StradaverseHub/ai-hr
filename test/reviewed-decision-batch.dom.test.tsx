@@ -8,6 +8,7 @@ import {ReviewedDecisionBatch} from '../components/assistant/reviewed-decision-b
 import {ASSIGNED_CLAIM_DECISION_ACTION as action} from '../lib/assistant-actions/assigned-decision-contract';
 import {aiReviewDomHtml,captureAiReviewScreenshots} from './helpers/ai-review-screenshots';
 import en from '../messages/en.json';import ms from '../messages/ms.json';import zh from '../messages/zh.json';import viMessages from '../messages/vi.json';import ta from '../messages/ta.json';import th from '../messages/th.json';
+import {typedCatalogues} from './helpers/message-catalogues';
 vi.mock('next/link',()=>({default:({children,...props}:React.AnchorHTMLAttributes<HTMLAnchorElement>)=><a {...props}>{children}</a>}));
 const ids=Array.from({length:25},(_,i)=>`50000000-0000-4000-8000-${String(i+1).padStart(12,'0')}`),employmentId='60000000-0000-4000-8000-000000000001',subjectId='60000000-0000-4000-8000-000000000002',eventId='60000000-0000-4000-8000-000000000003';
 const item={employmentId,subjectId,employeeName:'Fictional Ana',employeeCode:'E-1',claimTypeName:'Taxi',itemName:null,incurredOn:'2026-10-27',amount:'42.50',description:'Fictional journey to customer site'};
@@ -34,7 +35,7 @@ it('refresh clears individually reviewed selection and does not resend any decis
  configure(1);mount();fireEvent.click(screen.getByRole('button',{name:en.assistant.workspace.bulkDecisions.load}));const row=(await screen.findAllByRole('listitem'))[0];fireEvent.click(within(row).getByRole('button',{name:en.assistant.workspace.decisionActions.reopen}));await within(row).findByRole('checkbox');fireEvent.click(within(row).getByRole('checkbox'));await screen.findByRole('button',{name:'Confirm 1 reviewed decision'});
  fireEvent.click(screen.getByRole('button',{name:en.assistant.workspace.bulkDecisions.load}));await waitFor(()=>expect(screen.queryAllByRole('checkbox')).toHaveLength(0));expect(packets().filter(p=>p.operation==='confirm')).toHaveLength(0);
 });
-for(const [locale,messages] of Object.entries({en,ms,zh,vi:viMessages,ta,th}))it(`renders complete reviewed facts and consent in ${locale} desktop/mobile`,async()=>{
+for(const [locale,messages] of Object.entries(typedCatalogues({en,ms,zh,vi:viMessages,ta,th})))it(`renders complete reviewed facts and consent in ${locale} desktop/mobile`,async()=>{
  configure(1);const result=mount(locale,messages);fireEvent.click(screen.getByRole('button',{name:messages.assistant.workspace.bulkDecisions.load}));const row=(await screen.findAllByRole('listitem'))[0];fireEvent.click(within(row).getByRole('button',{name:messages.assistant.workspace.decisionActions.reopen}));await within(row).findByRole('checkbox');fireEvent.click(within(row).getByRole('checkbox'));await waitFor(()=>expect(screen.getByRole('button',{name:createTranslator({locale,messages,namespace:'assistant.workspace.bulkDecisions'})('confirm',{count:1})}).hasAttribute('disabled')).toBe(false));
  // Includes cold Tailwind compilation, browser startup and two font-complete captures on CI.
  await captureAiReviewScreenshots(aiReviewDomHtml(result.container),locale,'chat-card-reviewed-bulk','real saved-review composition and full native review cards; fictional fixture; no authenticated journey');

@@ -90,6 +90,48 @@ export * from '../../core/benefit-scheme';
 // documented to only ever shrink.
 export * from '../../core/entitlement-template';
 export * from '../../core/entitlement-archive';
+// 16282297 — entitlement tables own their selection: the selection write, the overlap check and the selection panel's
+// reads. Same registration discipline (BOUNDARIES + ALWAYS_ALLOWED in test/leave-pack-drift.test.ts, no allowlist entry).
+// Named, not `export *`: the module's transaction variants and SQL builders stay inside the pack, and each function
+// listed here is classified in packs/leave/tools.ts (LEAVE_TOOL_INTERNAL).
+export {
+  EntitlementSelectionError,
+  LeaveTypeSetupIncompleteError,
+  OverlappingEntitlementSelectionError,
+  OVERLAP_LIST_LIMIT,
+  SELECTION_IDS_PER_OP_MAX,
+  SELECTION_MATCH_CAP,
+  SELECTION_OPS_MAX,
+  SELECTION_PAGE,
+  checkEntitlementTableOverlap,
+  cleanSelectionCriteria,
+  completeLeaveTypeSetup,
+  findLeaveTypeWithCode,
+  getLeaveTypeSetupBasics,
+  listEntitlementTableEmployees,
+  listLeaveTypeUncoveredEmployees,
+  reviewLeaveTypeSetup,
+  saveEntitlementTableSelection,
+  searchEntitlementSelection,
+  setupTableProblems,
+  type LeaveTypeSetupBasics,
+  type LeaveTypeSetupReview,
+  type OverlapConflict,
+  type OverlapTable,
+  type SavedSelection,
+  type SelectionCandidate,
+  type SelectionCursor,
+  type SelectionFilter,
+  type SelectionInput,
+  type SelectionMode,
+  type SelectionOp,
+  type SelectionSearchResult,
+  type SetupReviewTable,
+  type SetupTableProblem,
+  type TableEmployee,
+  type TableOverlapReport,
+  type TableSelectionSummary,
+} from '../../core/entitlement-selection';
 // c8052ae3 — the read-only record of the leave_ledger rows the Medical / Hospitalization reset removes.
 // Same registration discipline as the two lines above (BOUNDARIES + ALWAYS_ALLOWED in
 // test/leave-pack-drift.test.ts, no allowlist entry): the only outside reader is app/admin/leave/, which
@@ -111,3 +153,10 @@ export {myLeaveDashboard,myCurrentLeaveCards,myCurrentLeaveSnapshotCards} from '
 export { benefitSchemeViewTx, ownBenefitSchemeViewTx } from '../../core/entitlement-scheme-view';
 // 23e87eef: authorized All/single inquiry read contract, registered with the pack drift guard.
 export * from '../../core/leave-inquiry';
+// 73772a36 — Leave Management workspace reads, under the inquiry snapshot above. In BOTH drift lists.
+export * from '../../core/leave-management';
+// f03e1456 — Leave Settings > Leave Reasons: the flat reason list and the application's reason decision. In BOTH drift lists.
+export * from '../../core/leave-reason';
+// 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, picker, queue and acting-label leaf. In BOTH drift
+// lists; the decision itself (decideLeaveOnBehalf) is core/leave's, exported above.
+export * from '../../core/leave-on-behalf';

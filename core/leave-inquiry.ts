@@ -1,14 +1,15 @@
 /** Authorized inquiry selection/count/page contract. Leave calculations remain in the Leave owner. */
 import {sql} from 'drizzle-orm';
 import {randomUUID} from 'node:crypto';
-import {sortInquiryEmployees} from '../lib/leave-inquiry';
+import {sortInquiryEmployeesBy} from '../lib/leave-inquiry';
 import {matchesLeaveInquiryPicker,normalizeLeaveInquiryPicker} from '../lib/leave-inquiry-picker';
 import {organisationFilterChoices} from '../lib/organisation-choice-label';
 import type {EmployeeChoice,EmployeeChoiceInput,EmployeeChoicePage} from '../lib/employee-choice';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { isAdmin } from '../lib/authz-model';
 import { InquiryQueryError, type InquiryQuery } from '../lib/leave-inquiry-query';
-import { adminCompanies, adminCompaniesTx, listLeaveInquiryEmployeesTx, createLeaveInquiryMembershipReaderTx, listLeaveRequestsPageTx, type LeaveInquiryEmployee, listLeaveInquiryPickerIdentitiesTx,leaveInquiryPickerFacetsTx,leaveInquiryPickerDisplayRowsTx } from './read';
+import type { KeysetPageQuery } from '../lib/pagination';
+import { adminCompanies, adminCompaniesTx, listLeaveInquiryEmployeesTx, createLeaveInquiryMembershipReaderTx, listLeaveRequestsPageTx, listLeaveRequestsKeysetPageTx, type LeaveInquiryEmployee, listLeaveInquiryPickerIdentitiesTx,leaveInquiryPickerFacetsTx,leaveInquiryPickerDisplayRowsTx,leaveInquiryPickerOrgFacetsTx } from './read';
 import {isAiPresentationPrincipalCurrentTx,isAiPrincipalCurrentTx} from './ai-principal';
 import {boundPersonnelStatementTx} from './personnel-read-bounds';
 
@@ -51,6 +52,17 @@ function authorizedScope(ctx: SessionContext, scope: LeaveInquiryContext, query:
   if (!verified || verified.actor !== ctx || !isAdmin(ctx) || verified.claims!==authorityClaims(ctx) || verified.snapshot.selected?.employmentId !== query.emp) throw new InquiryQueryError('Forbidden');
   return verified.snapshot;
 }
+/** 73772a36 — Leave Management's reads hang off this module's verified context: the scope must be one admitted here,
+ * in THIS transaction, for THIS actor and query, with one selected employee. Returns the admitted companies and the
+ * selected employment (and the captured session the reads run as); anything else is refused. */
+export async function verifiedInquirySelectionTx(tx:Tx,ctx:SessionContext,scope:LeaveInquiryContext,query:InquiryQuery){
+ query=structuredClone(query);
+ const verified=authorizedContexts.get(scope);
+ const current=authorizedScope(ctx,scope,query);
+ if(verified!.tx!==tx||!current.selected)throw new InquiryQueryError('Forbidden');
+ await assertInquiryPrincipalTx(tx,verified!.session);
+ return {companyIds:current.companyIds.slice(),employmentId:current.selected.employmentId,session:verified!.session};
+}
 /** One explicit snapshot owns authorization, membership and every canonical hydration read in a file. */
 export async function leaveInquirySnapshot<T>(ctx: SessionContext, companyIds: string[], query: InquiryQuery, read: (tx: Tx, scope: LeaveInquiryContext) => Promise<T>,options:{selectionOnly?:boolean}={}): Promise<T> {
   const session=captureSession(ctx),ids=companyIds.slice(),captured=structuredClone(query),selectionOnly=options.selectionOnly===true;
@@ -80,6 +92,25 @@ export async function leaveInquiryRecordsPageTx(tx: Tx, ctx: SessionContext, sco
     ...(query.dateMode === 'applied' ? { appliedFrom: query.from, appliedTo: query.to, appliedTimezone: 'Asia/Kuala_Lumpur' as const } : { from: query.from, to: query.to }),
     sort: query.sort, dir: query.dir, limit: window.limit, offset: window.offset,
   });
+}
+/** ADR 0181 Phase 4: the Employee Leave Record screen's page by key, under the same authorization as
+ *  leaveInquiryRecordsPageTx (the verified context, its transaction and the inquiry principal). The export keeps the
+ *  exact OFFSET-batched reader above. */
+export async function leaveInquiryRecordsKeysetPageTx(tx: Tx, ctx: SessionContext, scope: LeaveInquiryContext, query: InquiryQuery,
+  page: Pick<KeysetPageQuery, 'limit' | 'after' | 'before' | 'last' | 'exactCount' | 'size'>) {
+  query=structuredClone(query);page={...page};
+  const verified=authorizedContexts.get(scope);
+  scope = authorizedScope(ctx, scope, query);
+  if(verified!.tx!==tx)throw new InquiryQueryError('Forbidden');
+  await assertInquiryPrincipalTx(tx,verified!.session);
+  checkWindow({ limit: page.limit, offset: 0 });
+  if (!scope.companyIds.length) return { rows: [], total: { count: 0, capped: false }, hasPrev: false, hasNext: false, anchorFound: true };
+  return listLeaveRequestsKeysetPageTx(tx, verified!.session, {
+    companyIds: scope.companyIds, employmentIds: scope.selected ? [scope.selected.employmentId] : undefined,
+    leaveTypeIds: query.typeIds, statuses: query.statuses, q: query.q, departmentIds: query.departmentIds,
+    ...(query.dateMode === 'applied' ? { appliedFrom: query.from, appliedTo: query.to, appliedTimezone: 'Asia/Kuala_Lumpur' as const } : { from: query.from, to: query.to }),
+    sort: query.sort, dir: query.dir,
+  }, page);
 }
 function checkWindow(window: { limit: number; offset: number }) {
   if (!Number.isSafeInteger(window.limit) || window.limit < 1 || window.limit > 2000 || !Number.isSafeInteger(window.offset) || window.offset < 0 || !Number.isSafeInteger(window.offset + window.limit)) throw new InquiryQueryError('Invalid page');
@@ -158,14 +189,15 @@ export async function readLeaveInquiryPicker(ctx:SessionContext,companyIds:reado
 }
 export async function readLeaveInquiryPickerTx(tx:Tx,ctx:SessionContext,companyIds:readonly string[],input:EmployeeChoiceInput,locale:string,signal?:AbortSignal):Promise<LeaveInquiryPickerPage>{
  ctx=captureSession(ctx);companyIds=companyIds.slice();input=structuredClone(input);
- const {filters,offset,limit,selectedId}=normalizeLeaveInquiryPicker(input);
+ const {filters,offset,limit,selectedId,extended}=normalizeLeaveInquiryPicker(input);
  signal?.throwIfAborted();
  const [carrier]=await tx.execute<{snapshot:boolean}>(sql`select current_setting('transaction_isolation')='repeatable read' and current_setting('transaction_read_only')='on' as snapshot`);
  if(carrier?.snapshot!==true)throw new InquiryQueryError('Forbidden');
  await assertInquiryPrincipalTx(tx,ctx);signal?.throwIfAborted();
  const admitted=(await adminCompaniesTx(tx)).filter(company=>companyIds.includes(company.id)).map(company=>company.id);
  const candidates=await listLeaveInquiryPickerIdentitiesTx(ctx,tx,admitted,filters);signal?.throwIfAborted();
- const matches=sortInquiryEmployees(candidates.filter(row=>matchesLeaveInquiryPicker(row,filters.query)),locale);
+ // 73772a36 — `filters.sort` is set only by the Leave Management workspace; absent, this is the existing order.
+ const matches=sortInquiryEmployeesBy(candidates.filter(row=>matchesLeaveInquiryPicker(row,filters.query)),filters.sort,locale);
  const identities=matches.slice(offset,offset+limit);
  const display=await leaveInquiryPickerDisplayRowsTx(ctx,tx,admitted,identities);signal?.throwIfAborted();
  const byIdentity=new Map(display.map(row=>[row.employmentId+'|'+(row.assignmentId??''),row]));
@@ -178,7 +210,11 @@ export async function readLeaveInquiryPickerTx(tx:Tx,ctx:SessionContext,companyI
  signal?.throwIfAborted();const facets=await leaveInquiryPickerFacetsTx(ctx,tx,admitted);signal?.throwIfAborted();
  const inCompany=filters.companyId?facets.rows.filter(row=>row.companyId===filters.companyId):facets.rows;
  const companies=new Map(facets.rows.map(row=>[row.companyId,row.company]));
- return {contextId:randomUUID(),rows,selected:selected?pickerChoice(selected):null,total:matches.length,populationTotal:facets.populationTotal,offset,limit,filters,labelMode:'names',
+ // 73772a36 — Position and Job Grade choices, read only when the Leave Management workspace asks (one statement).
+ const org=extended?await leaveInquiryPickerOrgFacetsTx(ctx,tx,admitted):null;signal?.throwIfAborted();
+ const orgOptions=(kind:'position'|'grade')=>[...new Map(org!.filter(row=>row.kind===kind&&(kind==='grade'||!filters.companyId||row.companyId===filters.companyId))
+  .map(row=>[row.id,{id:row.id,name:row.name}])).values()].sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+ return {contextId:randomUUID(),...(org?{positionOptions:orgOptions('position'),gradeOptions:orgOptions('grade')}:{}),rows,selected:selected?pickerChoice(selected):null,total:matches.length,populationTotal:facets.populationTotal,offset,limit,filters,labelMode:'names',
   companyOptions:[...companies].map(([id,name])=>({id,name})).sort((a,b)=>a.name.localeCompare(b.name)),
   businessUnitOptions:organisationFilterChoices(inCompany.map(row=>({id:row.businessUnitId,name:row.businessUnit}))),
   departmentOptions:organisationFilterChoices(inCompany.map(row=>({id:row.departmentId,name:row.department}))),

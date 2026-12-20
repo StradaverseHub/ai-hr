@@ -48,7 +48,10 @@ const taskDocument = await import('../app/api/mobile/v2/tasks/[kind]/[id]/docume
 let base: Base;
 const TODAY = todayInKualaLumpur();
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const RECENT = addDays(TODAY, -2);
+// Two days back, but never before 1 January of today's year: the claim form's balance counts this calendar year's
+// claims only, so on 1–2 January a claim dated two days back would land in last year's pot and read as unused.
+const YEAR_START = `${TODAY.slice(0, 4)}-01-01`;
+const RECENT = addDays(TODAY, -2) < YEAR_START ? YEAR_START : addDays(TODAY, -2);
 const URL0 = 'https://hr.example.com/api/mobile/v2/claims';
 const TASKS = 'https://hr.example.com/api/mobile/v2/tasks';
 const PNG = Buffer.from('89504e470d0a1a0a0000000d494844520000000100000001', 'hex');

@@ -1,11 +1,12 @@
 /** Read-only Native input selection shared by payroll generation and saved-formula simulation.
  * These helpers select evidence, never attach/consume a transaction or calculate a Pay Item.
  * Callers retain the Native feature gates, employee/company authorization and run routing. */
-import {and,eq,gte,inArray,isNull,lte,or,sql} from 'drizzle-orm';
+import {and,eq,gte,inArray,isNull,lt,lte,or,sql} from 'drizzle-orm';
 import type {PayRule} from '../db/schema';
 import type {Tx} from '../db/client';
-import {attendance,employmentPayComponent,payComponent,payrollBatchComponent,payrollIndividualTxn} from '../db/schema';
+import {attendance,employment,employmentPayComponent,payComponent,payrollBatchComponent,payrollIndividualTxn} from '../db/schema';
 import {collectableCycleIds,intendedCycleFilter} from '../packs/payroll/service';
+import {payrollExclusionCoversDay,payrollTenureCoversDay} from './payroll-employment-eligibility';
 const formulaContext=sql<{ordinaryRate?:string;hoursPerDay?:string;rate?:string}|null>`${payComponent}.formula_context`;
 const componentColumns={
  amount:employmentPayComponent.amount,code:payComponent.code,name:payComponent.name,kind:payComponent.kind,
@@ -15,11 +16,19 @@ const componentColumns={
  epfBonus2012:payComponent.epfBonus2012,pcbRemunerationType:payComponent.pcbRemunerationType,pcbExemptionCode:payComponent.pcbExemptionCode,
  displayCategory:payComponent.displayCategory,eaFormLine:payComponent.eaFormLine,
 };
-export async function readPayrollComponentInputsTx(tx:Tx,p:{employmentIds:string[];periodStart:string;periodEnd:string;batchId?:string}){
+/** 5bca6164 — `proratingFrom`: the earliest salary cut-off window start of the run, when it opens before the calendar
+ * month. A prorating, rule-free row that ENDED in [proratingFrom, periodStart) is then also returned, marked
+ * `beforeMonth`, so the days a cut-off window owns before the 1st are not lost. Every other row is selected exactly as
+ * before, and without `proratingFrom` the statement's rows are the calendar month's alone. */
+export async function readPayrollComponentInputsTx(tx:Tx,p:{employmentIds:string[];periodStart:string;periodEnd:string;batchId?:string;proratingFrom?:string}){
  // An empty authorized selection cannot widen into a whole-run or whole-tenant read.
- const recurring=p.employmentIds.length?await tx.select({...componentColumns,sourceId:employmentPayComponent.id,employmentId:employmentPayComponent.employmentId,prorateOverride:employmentPayComponent.prorateOverride})
+ const inMonth=and(lte(employmentPayComponent.validFrom,p.periodEnd),or(isNull(employmentPayComponent.validTo),gte(employmentPayComponent.validTo,p.periodStart)));
+ const beforeMonth=p.proratingFrom&&p.proratingFrom<p.periodStart?and(gte(employmentPayComponent.validTo,p.proratingFrom),lt(employmentPayComponent.validTo,p.periodStart),
+  sql`coalesce(${employmentPayComponent.prorateOverride},${payComponent.prorates})`,sql`(${payComponent.rule} is null or ${payComponent.rule}->>'kind'='fixed')`):undefined;
+ const recurring=p.employmentIds.length?await tx.select({...componentColumns,sourceId:employmentPayComponent.id,employmentId:employmentPayComponent.employmentId,prorateOverride:employmentPayComponent.prorateOverride,
+   validFrom:employmentPayComponent.validFrom,validTo:employmentPayComponent.validTo,beforeMonth:sql<boolean>`(${employmentPayComponent.validTo} is not null and ${employmentPayComponent.validTo}<${p.periodStart}::date)`})
   .from(employmentPayComponent).innerJoin(payComponent,eq(payComponent.id,employmentPayComponent.componentId))
-  .where(and(inArray(employmentPayComponent.employmentId,p.employmentIds),lte(employmentPayComponent.validFrom,p.periodEnd),or(isNull(employmentPayComponent.validTo),gte(employmentPayComponent.validTo,p.periodStart)),isNull(employmentPayComponent.supersededAt))).orderBy(payComponent.code,employmentPayComponent.id):[];
+  .where(and(inArray(employmentPayComponent.employmentId,p.employmentIds),beforeMonth?or(inMonth,beforeMonth):inMonth,isNull(employmentPayComponent.supersededAt))).orderBy(payComponent.code,employmentPayComponent.id):[];
  // valid_to is INCLUSIVE, exactly as the existing Native recurring owner. Archived catalogue rows
  // are deliberately not filtered here: generation's canonical reader does not discard their money.
  const batch=p.batchId&&p.employmentIds.length?await tx.select({...componentColumns,sourceId:payrollBatchComponent.id,oneOff:sql<boolean>`true`,employmentId:payrollBatchComponent.employmentId,amount:payrollBatchComponent.amount,rounding:sql<string>`case when exists(select 1 from payroll_attendance_allowance_source s where s.batch_id=${payrollBatchComponent.batchId} and s.employment_id=${payrollBatchComponent.employmentId} and s.component_id=${payrollBatchComponent.componentId} and s.formula_result_id is not null) then 'none' else ${payComponent.roundingMethod} end`,rule:sql<PayRule|null>`case when exists(select 1 from payroll_attendance_allowance_source s where s.batch_id=${payrollBatchComponent.batchId} and s.employment_id=${payrollBatchComponent.employmentId} and s.component_id=${payrollBatchComponent.componentId} and s.formula_result_id is not null) then null else ${payComponent.rule} end`,prorates:sql<boolean>`case when exists(select 1 from payroll_attendance_allowance_source s where s.batch_id=${payrollBatchComponent.batchId} and s.employment_id=${payrollBatchComponent.employmentId} and s.component_id=${payrollBatchComponent.componentId} and s.formula_result_id is not null) then false else ${payComponent.prorates} end`})
@@ -43,10 +52,15 @@ export async function readPayrollIndividualLedgerTx(tx:Tx,p:{batchId?:string;emp
  }).from(payrollIndividualTxn).leftJoin(payComponent,eq(payComponent.id,payrollIndividualTxn.componentId)).where(and(or(...predicates),p.employmentIds?inArray(payrollIndividualTxn.employmentId,p.employmentIds):undefined)).orderBy(payrollIndividualTxn.id);
 }
 export type PayrollIndividualLedgerRows=Awaited<ReturnType<typeof readPayrollIndividualLedgerTx>>;
-export async function readPayrollAttendanceHoursTx(tx:Tx,p:{employmentIds:string[];periodStart:string;periodEnd:string}):Promise<Map<string,number>>{
+/** `companyId` (board 6c833a14): the paying company; its Payroll Exclusion days add no worked hours.
+ * Board 11feba6f: a day outside the employment's payroll tenure (after the pay end, before the hire date) adds none
+ * either, for every caller — the run and the formula test read the same paid days. */
+export async function readPayrollAttendanceHoursTx(tx:Tx,p:{employmentIds:string[];periodStart:string;periodEnd:string;companyId?:string}):Promise<Map<string,number>>{
  const hours=new Map<string,number>();if(!p.employmentIds.length)return hours;
  const rows=await tx.select({employmentId:attendance.employmentId,minutes:sql<string>`coalesce(sum(${attendance.workedMinutes}),0)`}).from(attendance)
-  .where(and(inArray(attendance.employmentId,p.employmentIds),gte(attendance.attendanceDate,p.periodStart),lte(attendance.attendanceDate,p.periodEnd))).groupBy(attendance.employmentId).orderBy(attendance.employmentId);
+  .innerJoin(employment,eq(employment.id,attendance.employmentId))
+  .where(and(inArray(attendance.employmentId,p.employmentIds),gte(attendance.attendanceDate,p.periodStart),lte(attendance.attendanceDate,p.periodEnd),payrollTenureCoversDay(attendance.attendanceDate),
+  p.companyId?sql`not ${payrollExclusionCoversDay(p.companyId,attendance.tenantId,attendance.employmentId,attendance.attendanceDate)}`:undefined)).groupBy(attendance.employmentId).orderBy(attendance.employmentId);
  // Native attendance scope is a legacy Number boundary. Missing rows stay absent; the caller owns
  // the canonical no-attendance=>zero-hours rule, distinct from an unavailable source/permission.
  for(const row of rows)hours.set(row.employmentId,Number(row.minutes)/60);return hours;

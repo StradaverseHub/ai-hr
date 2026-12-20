@@ -25,10 +25,13 @@ describe('every bulk-job kind is in exactly one lane',()=>{
  it('keeps the approved lane contents (ADR 0181 J1.1)',()=>{
   expect(BULK_JOB_LANES.payroll).toEqual(['payroll_process','payroll_history']);
   expect(BULK_JOB_LANES.tax).toEqual(['payroll_reprocess','payroll_draft_tax_readiness','payroll_tax_basis_group']);
-  expect(BULK_JOB_LANES.export).toEqual(['payroll_transaction_export']);
+  // 5b6320fd — Personnel All Employee Details is a long read that writes one file, like the payroll workbook.
+  expect(BULK_JOB_LANES.export).toEqual(['payroll_transaction_export','personnel_details_export','attendance_breakdown_export']);
   for(const kind of ['employee_import','register_import','leave_ledger','movement_import','clocking_import','fixed_transaction_import'])expect(bulkJobLaneOf(kind)).toBe('import');
   // The Contract schedule admission runs inside the bulk tick only where contract_schedule is registered.
   expect(bulkJobLaneOf('contract_schedule')).toBe('default');
+  // a1a80747 — the Payroll Process list's outstanding refresh is upkeep: it never waits in front of payroll processing.
+  expect(bulkJobLaneOf('payroll_run_outstanding_refresh')).toBe('default');
  });
  it('partitions the handlers: the lanes together register every handler once, in registration order',()=>{
   const perLane=WORKER_LANES.map(lane=>laneHandlers(BULK_JOB_HANDLERS,[lane]));

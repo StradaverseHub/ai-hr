@@ -122,14 +122,21 @@ it('pins the Access owner bodies and security attributes used by the derived hum
  const contracts=[
   // 5071 rewrites company/capability readers to this tenant-effective owner; 2302 keeps ancestry semantics with early exit.
   ['app.access_capability_effective(uuid)','f35838b8412fdb126145a42e65b499ee','sql',false,null],
-  ['app.access_workforce_company(uuid,text)','553170b575b843a2cc2aae888eeeec2d','sql',true,'search_path=pg_catalog, public, pg_temp'],
+  // 9170 keeps this body byte for byte in access_workforce_company_legacy and, as PL/pgSQL, serves it inline unless the
+  // 'workforce_company_access' read step serves the session, with identical answers (test/access-workforce-company-fast-path.test.ts).
+  ['app.access_workforce_company(uuid,text)','de7cf08eb68430cd5144a20808118df4','plpgsql',true,'search_path=pg_catalog, public, pg_temp'],
+  ['app.access_workforce_company_legacy(uuid,text)','553170b575b843a2cc2aae888eeeec2d','sql',true,'search_path=pg_catalog, public, pg_temp'],
   ['app.access_workforce_employment(uuid,text)','dcdb6797287dc5c3339ffab3873fd892','sql',true,'search_path=pg_catalog, public, pg_temp'],
   ['app.access_allowed_for_tenant(uuid,uuid,text,uuid)','1aadfa3400577c5ca1215a4d8d8bd7eb','plpgsql',true,'search_path=pg_catalog, public, pg_temp'],
   ['app.company_org_parent_for_tenant(uuid,uuid)','3ae3f6628230ba9775a4a5609922e1e2','sql',true,'search_path=pg_catalog, public, pg_temp'],
   ['app.company_org_descendant_for_tenant(uuid,uuid,uuid)','611ae737787339a50c98e136d4b0e964','plpgsql',true,'search_path=pg_catalog, public, pg_temp'],
   ['app.access_scope_covers(uuid,uuid,uuid)','b8fdee28a9b177b35f8cd10bfeeb79e7','sql',true,'search_path=pg_catalog, public, pg_temp'],
   ['app.access_workforce_employment_permitted(uuid,uuid,timestamp with time zone,uuid,uuid[])','4dcea99560326ecaba91f1f7942d402c','sql',false,null],
-  ['app.has_role_for(text,uuid)','e8a6315d53cf3e89b21852823e1d3589','sql',true,'search_path=pg_catalog, public, pg_temp'],
+  // 9620 keeps this body byte for byte in has_role_for_legacy and, as PL/pgSQL, answers identically from a per-transaction
+  // company-tree memo only when the 'admin_scope_memo' read step serves the session (test/access-admin-scope-fast-path.test.ts).
+  // 10010: with the read step off (as installed here) the PL/pgSQL body takes the previous walk directly.
+  ['app.has_role_for(text,uuid)','8eb69e7bd610147596b6fd3ad3297fbb','plpgsql',true,'search_path=pg_catalog, public, pg_temp'],
+  ['app.has_role_for_legacy(text,uuid)','e8a6315d53cf3e89b21852823e1d3589','sql',true,'search_path=pg_catalog, public, pg_temp'],
   ['app.grants_have_role_for(jsonb,text,uuid)','3f18bf0fb0482ea472c649521198989c','sql',true,'search_path=pg_catalog, public, app'],
  ] as const;
  for(const [signature,body,language,definer,config] of contracts){const[actual]=await owner.db.execute<{body:string;language:string;definer:boolean;volatility:string;config:string[]|null}>(sql`select md5(p.prosrc) as body,l.lanname as language,p.prosecdef as definer,p.provolatile as volatility,p.proconfig as config from pg_proc p join pg_language l on l.oid=p.prolang where p.oid=${signature}::regprocedure`);expect(actual,signature+' changed: review derived waiting eligibility together with the canonical owner').toEqual({body,language,definer,volatility:'s',config:config?[config]:null});}

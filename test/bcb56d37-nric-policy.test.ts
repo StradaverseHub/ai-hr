@@ -87,7 +87,8 @@ describe('bcb56d37 tenant NRIC policy: actual app role and atomic admission',()=
     await policy(true);await setIcProfileMY(ctx,{personId:c.personId,icNumber:'900101 01 1234'});
     expect(a.personId).not.toBe(c.personId);expect(await ic(a.personId)).toBe(identity);expect(await ic(c.personId)).toBe(identity);expect(await occupants()).toBe(2);
     const users=await owner.db.select().from(schema.appUser).where(eq(schema.appUser.personId,c.personId));expect(users).toHaveLength(0);
-    await refusal(withTenant(ctx,tx=>tx.insert(schema.employment).values({tenantId:b.tenantId,personId:c.personId,companyId:b.companyId,employeeCode:'A',hiredOn:'2020-01-01'})),'23505');
+    // a1412a3d (migration 9690): one PERSON per Employee ID; another person taking A is the exclusion constraint's 23P01.
+    await refusal(withTenant(ctx,tx=>tx.insert(schema.employment).values({tenantId:b.tenantId,personId:c.personId,companyId:b.companyId,employeeCode:'A',hiredOn:'2020-01-01'})),'23P01');
   });
 
   it('keeps tenant admission independent and previews hidden-company conflicts without holder details',async()=>{
@@ -171,7 +172,7 @@ describe('bcb56d37 tenant NRIC policy: actual app role and atomic admission',()=
 describe('bcb56d37 all employee entry paths use the current policy',()=>{
   it('manual draft activation rolls back OFF duplicates, then ON activates the same draft',async()=>{
     const a=await hire('DRAFT-HOLDER');await setIcProfileMY(ctx,{personId:a.personId,icNumber:identity});
-    const draft=await saveEmployeeDraft(ctx,{data:{profile:{fullName:'Draft duplicate',primaryEmail:'draft@nric-policy.test',employeeCode:'DRAFT-DUP',icNumber:identity},employment:{companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:'2020-01-01'},payroll:{basicSalary:'4200'}},currentStep:3});
+    const draft=await saveEmployeeDraft(ctx,{data:{profile:{fullName:'Draft duplicate',primaryEmail:'draft@nric-policy.test',employeeCode:'DRAFT-DUP',icNumber:identity},employment:{companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:'2020-01-01'},payroll:{basicSalary:'4200',paymentMethod:'cash'}},currentStep:3});
     const before=await counts();await refusal(completeEmployeeDraft(ctx,draft.id));expect(await counts()).toEqual(before);
     await policy(true);const completed=await completeEmployeeDraft(ctx,draft.id);expect(completed.employmentId).toBeTruthy();expect(await occupants()).toBe(2);
   });

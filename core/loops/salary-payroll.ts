@@ -46,7 +46,7 @@ import {companyCutOffs,nextPeriod,preSalaryWindows,previousPeriod} from './payro
 import {payrollLoopSettingsTx} from './payroll-loop-settings';
 import {netSwings,type ComponentIds,type SwingSummary} from './net-swing';
 import {swingRowsTx} from './swing-rows';
-import {listPayComponents} from '../../packs/payroll/service';
+import {listPayComponents,payrollExcludedForSwingsTx} from '../../packs/payroll/service';
 import type {LoopFacts} from './types';
 import {acknowledgementFor,acknowledgementsTx,currentDepartmentsTx,type Acknowledgement} from './acknowledgements';
 
@@ -193,12 +193,16 @@ export async function detectSalaryPayroll(sponsor:SessionContext,input:LoopDetec
  }
  // A person whose net-swing check is acknowledged as expected gets no flag (a warning: owner ruling 19).
  const swingDepartments=await withTenant(sponsor,tx=>currentDepartmentsTx(tx,[...swingMonths.values()].flatMap(summary=>summary.people.filter(p=>p.flagged).map(p=>p.employmentId))));
- const swingAcknowledged=(companyId:string,employmentId:string)=>!!acknowledgementFor(acks,{companyId,checkId:'swing:net_swing',employmentId,departmentId:swingDepartments.get(employmentId)??null});
+ // Board 6c833a14 — a person a Payroll Exclusion touches in the month or the month before is expected to swing (owner
+ // 2026-11-11: record-explained changes are not flagged). One read for every company and month.
+ const swingExcluded=swingMonths.size?await withTenant(sponsor,tx=>payrollExcludedForSwingsTx(tx,{companyIds:companies,periods:[...swingMonths.keys()].map(key=>key.slice(37))})):new Set<string>();
+ const swingAcknowledged=(companyId:string,employmentId:string,period?:string)=>(period!==undefined&&swingExcluded.has(`${companyId}:${employmentId}:${period}`))
+  ||!!acknowledgementFor(acks,{companyId,checkId:'swing:net_swing',employmentId,departmentId:swingDepartments.get(employmentId)??null});
  const openFlags=new Map<string,number>();
  // Counted exactly as the flags below are raised (a flagged person with no swing ratio or pattern gets no flag case).
  for(const [key,summary] of swingMonths)openFlags.set(key,summary.people.filter(person=>person.flagged&&person.swingBp!==null&&!!person.pattern
   &&!disposedEarly.has(swingKey(person.employmentId,key.slice(37)))
-  &&!swingAcknowledged(key.slice(0,36),person.employmentId)).length);
+  &&!swingAcknowledged(key.slice(0,36),person.employmentId,key.slice(37))).length);
  // Each run's case.
  for(const batch of batches){
   const country=countryOf.get(batch.companyId)??'MY';
@@ -234,8 +238,12 @@ export async function detectSalaryPayroll(sponsor:SessionContext,input:LoopDetec
   const facts={payPeriod:active,cutOff:cutOffOf(companyId,active)};
   const subjectKey=startKey(companyId,active);
   if(started){observations.push({subjectKey,companyId,employmentId:null,recipient:'payroll',state:'closed',closeReason:'done',resolution:'completed',facts});continue;}
+  // Board 6c833a14 — someone a Payroll Exclusion takes out for the whole month is not staff to pay.
   const [staffed]=await withTenant(sponsor,tx=>tx.select({n:sql<number>`count(*)::int`}).from(employment).where(and(eq(employment.companyId,companyId),
-   lte(employment.hiredOn,periodEnd(active)),or(isNull(employment.terminatedOn),gte(employment.terminatedOn,`${active}-01`)))));
+   lte(employment.hiredOn,periodEnd(active)),or(isNull(employment.terminatedOn),gte(employment.terminatedOn,`${active}-01`)),
+   sql`not exists(select 1 from payroll_exclusion px where px.tenant_id=${employment.tenantId} and px.employment_id=${employment.id}
+    and px.company_id=${companyId}::uuid and px.removed_at is null and px.effective_from<=${`${active}-01`}::date
+    and (px.effective_to is null or px.effective_to>=${periodEnd(active)}::date))`)));
   observations.push(Number(staffed?.n??0)>0
    ?{subjectKey,companyId,employmentId:null,recipient:'payroll',state:'open',facts}
    :{subjectKey,companyId,employmentId:null,recipient:'payroll',state:'closed',closeReason:'superseded',facts});
@@ -260,7 +268,7 @@ export async function detectSalaryPayroll(sponsor:SessionContext,input:LoopDetec
   for(const person of summary.people){
    if(!person.flagged||person.swingBp===null||!person.pattern)continue;
    // Acknowledged as expected: no flag; a tracked one no longer applies (below).
-   if(swingAcknowledged(companyId,person.employmentId)&&!disposed.has(swingKey(person.employmentId,period)))continue;
+   if(swingAcknowledged(companyId,person.employmentId,period)&&!disposed.has(swingKey(person.employmentId,period)))continue;
    const subjectKey=swingKey(person.employmentId,period);
    flaggedNow.add(subjectKey);
    const facts={payPeriod:period,swingBp:person.swingBp,direction:person.direction,pattern:person.pattern,thresholdBp:setting.thresholdBp,causes:[...person.causes]};

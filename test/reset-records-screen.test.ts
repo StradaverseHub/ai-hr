@@ -46,6 +46,8 @@ vi.mock('../lib/authz', async (importOriginal) => ({
 let LAST_REDIRECT = '';
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('next/navigation', () => ({
+  // 9fc1a7ab — the Leave Configuration tabs are client links that read the selected leave type on click.
+  useRouter: () => ({ push: () => {}, replace: () => {}, prefetch: () => {}, refresh: () => {} }),
   redirect: (url: string) => {
     LAST_REDIRECT = url;
     throw new Error('NEXT_REDIRECT');
@@ -235,7 +237,8 @@ describe('7f69bd71 — one guarded sub-screen on the existing leaveConfig column
 describe('7f69bd71 — the map: two tabs per row, the record ids excluded by type, the sub-screen addressed from one place', () => {
   it('Entitlements and Leave Adjustments have two tabs each and neither names a record', () => {
     const byGroup = Object.fromEntries(LEAVE_CONFIG_MAP.map((g) => [g.id, g.items.map((i) => i.id)]));
-    expect(byGroup.entitlements).toEqual(['leaveTypes', 'entitlementTables']);
+    // 9fc1a7ab — the Entitlements row became Leave Configuration with four tabs; still no record tab.
+    expect(byGroup.entitlements).toEqual(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment']);
     expect(byGroup.adjustments).toEqual(['adjustments', 'importLeaveData']);
     const hrefs = LEAVE_CONFIG_MAP.flatMap((g) => g.items.map((i) => i.href));
     expect(hrefs).not.toContain('/admin/leave-config/records/entitlement');
@@ -264,7 +267,12 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
   it('the Leave Adjustments row owns the sub-screen; Entitlements owns no record path', () => {
     const rows = LEAVE_ADMIN_DESTINATIONS.children;
     expect(rows.find((r) => r.labelKey === 'leaveAdjustments')!.ownedSubpaths).toEqual(['/admin/leave-config/import', ROUTE]);
-    expect(rows.find((r) => r.labelKey === 'leaveEntitlements')!.ownedSubpaths).toEqual(['/admin/leave-config/entitlement-tables']);
+    // 9fc1a7ab — plus its two new tabs (Leave Policy, Employee Assignment); still no record path.
+    expect(rows.find((r) => r.labelKey === 'leaveEntitlements')!.ownedSubpaths).toEqual([
+      '/admin/leave-config/policy',
+      '/admin/leave-config/entitlement-tables',
+      '/admin/leave-config/assignment',
+    ]);
     // Not a row: the sub-screen is reached from a link at the foot of Adjust balances, never from the menu.
     //
     // 5ca446db (r269) — UPDATED, NOT LOOSENED. `expect(rows).toHaveLength(5)` stood here and meant "7f69bd71
@@ -289,8 +297,7 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
       '/admin/leave-config/shared-groups',
       '/admin/leave-config/balance-health',
       '/admin/leave-config/adjustments',
-      // r378 consolidates importer rows; reset-record ownership remains unchanged.
-      '/admin/leave-config/data-import',
+      // r378 consolidated the importer rows; 67ecc50f moved that row to the end (a Leave > Settings card).
       '/admin/leave-config/leave-credit',
       '/admin/leave-config/generate',
       // r281 (09386e29) — UPDATED, NOT LOOSENED, and for the third time for the same reason. A later,
@@ -305,6 +312,12 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
       // reason every other addition is: a row added under app/admin/leave-config by anything OTHER than
       // the commit that names it here still fails.
       '/admin/leave-config/special-setting',
+      // f03e1456 — Leave Reasons, the Leave > Settings reason list, named here as each addition is.
+      '/admin/leave-config/reasons',
+      // 73772a36 — Leave Management, the employee workspace (a Leave > HR row since revision 3), named here as each addition is.
+      '/admin/leave-config/leave-management',
+      // 67ecc50f — Leave Data Import, moved here as the last Leave > Settings card; reset-record ownership unchanged.
+      '/admin/leave-config/data-import',
     ]);
     // The one child that is deliberately NOT a Leave Config screen, named so the filter above cannot
     // silently start hiding a second one (its own shape is pinned in test/r269-*).
@@ -614,11 +627,12 @@ describe('7f69bd71 — Leave Adjustments and Entitlements render two tabs; the f
   });
 
   it('the Entitlements tab strip, as both of its pages mount it: two tabs, no Configuration record', async () => {
+    // 9fc1a7ab — the row is Leave Configuration now: four tabs, still no Configuration record.
     for (const current of ['leaveTypes', 'entitlementTables'] as const) {
       const html = await renderTabs(current);
-      expect(count(html, '<li ')).toBe(2);
-      expect(html).toContain('Leave types');
-      expect(html).toContain('Entitlement tables');
+      expect(count(html, '<li ')).toBe(4);
+      expect(html).toContain('Leave Type');
+      expect(html).toContain('Entitlement Table');
       expect(html).not.toContain('Configuration record');
       expect(html).not.toContain('/admin/leave-config/records');
       expect(count(html, 'aria-current="page"')).toBe(1);

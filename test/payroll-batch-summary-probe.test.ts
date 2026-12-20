@@ -56,7 +56,9 @@ it('reads the exact effective header and visible slip count without exporting di
   expect(await batchHeader(ctx,id)).toEqual(old?{batch:old.batch}:null);
   expect(await batchSummary(ctx,id)).toEqual(old?{batch:old.batch,slipCount:old.slips.length}:null);
   const page=parsePageQuery();
-  expect(await payrollRunRegisterPage(ctx,id,page)).toEqual(old?{batch:old.batch,closeCycleName:old.batch.status==='processed'?cycle.name:null,runPayslipCount:old.slips.length,slipPage:paginateRows(old.slips.map(({totalDeductions:_d,employerCost:_c,...row})=>row),page)}:null);
+  // Board 3a58ec92: the worker sees the run only through their own payslip, so the register says they do not
+  // administer its payroll (the page refuses them); every other visible reader here is a payroll administrator.
+  expect(await payrollRunRegisterPage(ctx,id,page)).toEqual(old?{batch:old.batch,payrollAdmin:ctx!==worker,closeCycleName:old.batch.status==='processed'?cycle.name:null,runPayslipCount:old.slips.length,slipPage:paginateRows(old.slips.map(({totalDeductions:_d,employerCost:_c,...row})=>row),page)}:null);
  }
  // Exercise every native role, group-wide and company-scoped, with real matching assignments.
  for(const role of s.roleEnum.enumValues)for(const companyId of (role==='super_admin'?[null]:[null,b.companyId,otherCompany.id])){
@@ -90,7 +92,7 @@ it('reads the exact effective header and visible slip count without exporting di
  expect(tied).toHaveLength(2);
  for(const raw of [{},{page:'1',size:'50'},{page:'200',size:'200'},{page:String(Number.MAX_SAFE_INTEGER),size:'200'},{size:'all'}]){
   const page=parsePageQuery(raw);
-  expect(await payrollRunRegisterPage(root,batchId,page)).toEqual({batch:exact!.batch,closeCycleName:cycle.name,runPayslipCount:registerRows.length,slipPage:paginateRows(registerRows,page)});
+  expect(await payrollRunRegisterPage(root,batchId,page)).toEqual({batch:exact!.batch,payrollAdmin:true,closeCycleName:cycle.name,runPayslipCount:registerRows.length,slipPage:paginateRows(registerRows,page)});
  }
  const removable=await listRemovableEmployees(root,{batchId}),removeBy=new Map(removable.map(row=>[row.employmentId,row]));
  for(const raw of [{},{page:'1',size:'50'},{page:'99',size:'200'},{page:String(Number.MAX_SAFE_INTEGER),size:'200'},{size:'all'}])for(const kind of ['remove','reprocess'] as const){

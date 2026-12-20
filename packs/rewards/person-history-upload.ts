@@ -15,10 +15,11 @@ import {rewardHistoryUploadFromCells,rewardHistoryUploadRowSchema,type RewardHis
 export const REWARD_HISTORY_IMPORT_KIND='reward_person_history';
 type ResolvedRow={line:number;value:RewardHistoryUploadRow;employmentId:string};
 export type RewardHistoryImportPreview={token:string;rows:ResolvedRow[];problems:{line:number;reason:string;code:RewardHistoryProblemCode}[];firstReviewYear:number|null};
+/** The upload authority is the database's (app.reward_history_upload_authorized): Group Rewards with group setup
+ * authority, or (board 44c00a5d, migration 8070) the whole-group full set-up authority, for a company of this tenant;
+ * never while viewing as someone. The same predicate guards the history rows' row security. */
 export async function rewardHistoryImportAuthorityTx(tx:Tx,companyId:string){
- const [actor]=await tx.execute<{allowed:boolean}>(sql`select app.principal_snapshot_current() and app.reward_not_viewing_as()
-  and app.reward_setup_allowed(NULL,'manage') and app.reward_setup_allowed(${companyId}::uuid,'manage')
-  and app.reward_actor_holds_role('gr') as allowed`);
+ const [actor]=await tx.execute<{allowed:boolean}>(sql`select coalesce(app.reward_history_upload_authorized(${companyId}::uuid),false) as allowed`);
  if(!actor?.allowed)throw Error('Group Rewards with group setup authority is required to upload reward history.');
 }
 const inputSchema=z.object({companyId:z.uuid(),csv:z.string().min(1).max(5_000_000),name:z.string().trim().min(1).max(200)}).strict();

@@ -33,6 +33,9 @@ import { StatutoryPdfFrame } from './statutory-pdf-frame';
  *   • `sidePanel` — an optional column beside the document (a checklist, totals, notes) that stacks under
  *     it on a phone;
  *   • `back` — where Back goes. A link, not `history.back()`, so it works from a pasted URL too.
+ *   • `backPlacement` — board 66175cd2: `'leading'` draws Back as a visible "← Back" button at the LEFT of the
+ *     header, before the title (Borang A and BBCD, where the reporter could not find the way back). Absent ⇒
+ *     `'trailing'`, the small link after the downloads every other form still has, unchanged.
  * No string lives in this file: every caller passes its own, in the viewer's language.
  *
  * Server component: nothing here needs state. The frame is a small client island (`./statutory-pdf-frame`)
@@ -53,8 +56,12 @@ export type StatutoryPdfViewerProps = {
   /** Download links; the first renders as the primary button. */
   downloads: StatutoryPdfDownload[];
   back: { href: string; label: string };
-  /** "Open in new tab" — some phone and tablet browsers show only the first page of a framed PDF. */
-  openInNewTabLabel: string;
+  /**
+   * "Open in new tab" — some phone and tablet browsers show only the first page of a framed PDF. Board 6bffcfc9:
+   * OPTIONAL — absent ⇒ no such link. A draft preview (Borang A / BBCD with gaps) omits it, so the only thing on
+   * screen is the framed draft and nothing that looks like a copy to keep.
+   */
+  openInNewTabLabel?: string;
   /** The frame's accessible name. */
   frameTitle: string;
   /** Controls beside the title, e.g. the Version switch. */
@@ -64,13 +71,16 @@ export type StatutoryPdfViewerProps = {
   /**
    * r413 — the page's TRUE shape. Absent ⇒ A4 (210:297), which is every form before CP22A, so their markup
    * is unchanged. LHDN publishes CP22A [Pin.1/2023] on US Letter (612 × 792 pt), and framing it at A4 would
-   * show it stretched — the thing the reporter asked this viewer never to do.
+   * show it stretched — the thing the reporter asked this viewer never to do. Board b8b9972e: PERKESO publishes
+   * Borang SIP 2 and SIP 2A on Letter turned to LANDSCAPE (792 × 612 pt), framed at that shape.
    */
-  pageShape?: 'a4' | 'letter';
+  pageShape?: 'a4' | 'letter' | 'letter-landscape';
+  /** Board 66175cd2 — where Back sits. Absent ⇒ 'trailing' (after the downloads), every form before 66175cd2. */
+  backPlacement?: 'leading' | 'trailing';
 };
 
 /** Literal class strings, so Tailwind sees them. */
-const PAGE_SHAPE_CLS = { a4: 'aspect-[210/297]', letter: 'aspect-[612/792]' } as const;
+const PAGE_SHAPE_CLS = { a4: 'aspect-[210/297]', letter: 'aspect-[612/792]', 'letter-landscape': 'aspect-[792/612]' } as const;
 
 /**
  * The frame's source: the inline route exactly, plus a PDF open parameter asking the browser's viewer to
@@ -95,11 +105,26 @@ export function StatutoryPdfViewer({
   controls,
   sidePanel,
   pageShape = 'a4',
+  backPlacement = 'trailing',
 }: StatutoryPdfViewerProps) {
   const [primary, ...rest] = downloads;
+  const leading = backPlacement === 'leading';
   return (
     <div data-statutory-pdf-viewer className="w-full space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-border pb-4 monolith:border-ink">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        {/* 66175cd2 — the way back FIRST, as a real button the eye lands on, before the form's name. It keeps
+            the selection: `back.href` is the criteria step re-opened on the same company, year, month and
+            payroll cycles. A link, so it regenerates nothing and works from a pasted URL. */}
+        {leading && (
+          <Link
+            href={back.href}
+            data-viewer-back="leading"
+            className={`${btnGhost} shrink-0 ${MONO_TXT}`}
+          >
+            <span aria-hidden="true">←</span> {back.label}
+          </Link>
+        )}
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-xl font-semibold tracking-tight monolith:text-[20px] monolith:font-medium">{title}</h1>
           {subtitle && (
@@ -107,6 +132,7 @@ export function StatutoryPdfViewer({
               {subtitle}
             </p>
           )}
+        </div>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           {controls}
@@ -120,9 +146,11 @@ export function StatutoryPdfViewer({
               {d.label}
             </ExportDownloadLink>
           ))}
-          <Link href={back.href} className={`${btnGhost} ${MONO_TXT}`}>
-            {back.label}
-          </Link>
+          {!leading && (
+            <Link href={back.href} className={`${btnGhost} ${MONO_TXT}`}>
+              {back.label}
+            </Link>
+          )}
         </div>
       </header>
 
@@ -137,16 +165,18 @@ export function StatutoryPdfViewer({
             title={frameTitle}
             className={`mx-auto block ${PAGE_SHAPE_CLS[pageShape]} w-full max-w-5xl border border-border bg-white shadow-sm monolith:border-hairline monolith:shadow-none`}
           />
-          <p className="text-center">
-            <a
-              href={pdfUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-primary underline-offset-4 hover:underline monolith:border-b monolith:border-ink monolith:text-ink monolith:no-underline"
-            >
-              {openInNewTabLabel}
-            </a>
-          </p>
+          {openInNewTabLabel && (
+            <p className="text-center">
+              <a
+                href={pdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm text-primary underline-offset-4 hover:underline monolith:border-b monolith:border-ink monolith:text-ink monolith:no-underline"
+              >
+                {openInNewTabLabel}
+              </a>
+            </p>
+          )}
         </div>
         {sidePanel && <aside className="min-w-0 space-y-4">{sidePanel}</aside>}
       </div>

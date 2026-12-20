@@ -20,6 +20,7 @@ import messages from '../messages/en.json';
 import { PERSONNEL_FIELDS } from '../lib/personnel-field-registry';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { effectiveMovementFieldRules, type MovementFieldRule } from '../lib/movement-field-rules';
+import { choiceControl, choiceValue, isSearchableChoice } from './helpers/choice-select';
 
 const { push, refresh, save, createAction, editAction } = vi.hoisted(() => ({
   push: vi.fn(),
@@ -266,7 +267,9 @@ describe('1d58019a Step 2 — the New Event form follows the type’s Field Cont
     const { container } = newEvent([{ code: 'redeployment', label: 'Redeployment', behaviourKind: 'transfer', rules }]);
     expect(container.querySelector('[data-field="orgDivision"]'), 'excluded: not drawn').toBeNull();
     expect(container.querySelector('[name="orgDivision"]')).toBeNull();
-    expect(container.querySelector('select[name="positionId"]'), 'not editable: no control').toBeNull();
+    // 9d152a92 — a picker is a native select below 5 choices and a searchable field (button + hidden input) at 5 or
+    // more, so look for any control by name.
+    expect(container.querySelector('[name="positionId"]'), 'not editable: no control').toBeNull();
     expect(screen.getByTestId('readonly-positionId').textContent).toBe('Fictional Analyst');
     expect(container.querySelector('[data-field="departmentId"]')!.getAttribute('data-must-change')).toBe('true');
     expect(container.querySelector('[data-field="departmentId"]')!.textContent).toContain(tf.mustChange);
@@ -285,7 +288,10 @@ describe('1d58019a Step 2 — the New Event form follows the type’s Field Cont
     expect(alert.textContent).toContain(tf.mustChangeRefused.split('{field}')[1].trim().split('.')[0]);
     expect(createAction).not.toHaveBeenCalled();
 
-    await user.selectOptions(container.querySelector('select[name="departmentId"]') as HTMLSelectElement, 'department-b');
+    // 9d152a92 — two departments: a plain select under the 5-choice rule. Pick the row as a user does.
+    expect(isSearchableChoice('departmentId', container)).toBe(false);
+    await user.selectOptions(choiceControl('departmentId', container), 'department-b');
+    expect(choiceValue('departmentId', container)).toBe('department-b');
     fireEvent.submit(container.querySelector('form')!);
     await waitFor(() => expect(createAction).toHaveBeenCalled());
     const posted = createAction.mock.calls[0]![0] as FormData;
@@ -296,7 +302,7 @@ describe('1d58019a Step 2 — the New Event form follows the type’s Field Cont
 
   it('a type with no Field Controls renders exactly today’s grid', () => {
     const { container } = newEvent([{ code: 'transfer', label: null, behaviourKind: 'transfer' }]);
-    expect(container.querySelector('select[name="positionId"]')).not.toBeNull();
+    expect(container.querySelector('[name="positionId"]')).not.toBeNull(); // 9d152a92 — one position: a plain select
     expect(container.querySelector('[data-field="orgDivision"]')).not.toBeNull();
     expect(container.querySelector('[data-must-change="true"]')).toBeNull();
     expect(container.querySelector('input[type="file"]')).toBeNull();

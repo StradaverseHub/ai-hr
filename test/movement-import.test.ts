@@ -13,6 +13,7 @@ import {previewMovementImport,commitMovementImport,movementImportCatalog} from '
 import {saveMovementEventType,setMovementEventTypeActive} from '../core/movement-type';
 import * as leaveService from '../packs/leave/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {addCalendarDays} from '../lib/hr-date-calendar';
 import {toCsv} from '../lib/csv';
 import type {MovementImportPreview} from '../lib/movement-import-contract';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,seedEntitlement,type Base} from './harness';
@@ -74,7 +75,10 @@ describe('Movement rollback-only preview and atomic confirmation',()=>{
   await seedEntitlement(ctx,{leaveTypeId:b.annualLeaveTypeId,annualDays:16,gradeId:grade.id,validFrom:year+'-01-01',name:'Import grade sixteen days'});
   const e=await hireEmployee(ctx,{person:{fullName:'Fictional full atomic import',primaryEmail:randomUUID()+'@fixture.test'},employeeCode:'EMP-0004',companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:year+'-01-01',grantLeaveTypes:[{id:b.annualLeaveTypeId,code:'ANNUAL'}]});
   const id=e.employmentId,before=await state(id);expect(before.ledger.reduce((sum,row)=>sum+Number(row.days),0)).toBe(8);
-  const text=toCsv([['employee_code','event_type','effective_date','department_id','basic_salary','grade_id'],['EMP-0004','promotion',day(-5),'','3500',grade.id],['EMP-0004','transfer',day(-2),b.deptB,'','']]);const preview=await ready(text);expect(preview.valid).toBe(2);expect(await state(id)).toEqual(before);
+  // Both legs stay on or after the 1 January hire (on 1–5 January a fixed offset falls before it and the row is refused,
+  // event_before_hire), in the past, and a day apart wherever the year has room for it.
+  const later=(x:string,y:string)=>x<y?y:x,promotedOn=later(day(-5),year+'-01-01'),transferredOn=later(day(-2),[addCalendarDays(promotedOn,1),todayInKualaLumpur()].sort()[0]);
+  const text=toCsv([['employee_code','event_type','effective_date','department_id','basic_salary','grade_id'],['EMP-0004','promotion',promotedOn,'','3500',grade.id],['EMP-0004','transfer',transferredOn,b.deptB,'','']]);const preview=await ready(text);expect(preview.valid).toBe(2);expect(await state(id)).toEqual(before);
   const real=leaveService.reprojectEntitlementForEmployment;let calls=0,committedPassDelta:number|null=null;
   const spy=vi.spyOn(leaveService,'reprojectEntitlementForEmployment').mockImplementation(async(...args)=>{calls++;if(calls===4)throw new Error('fixture_required_leave_refusal');const value=await real(...args);if(calls===3)committedPassDelta=value.totalDelta;return value;});
   try {const result=await commit(text,preview);expect(calls).toBe(4);expect(committedPassDelta).toBe(8);expect(result.imported).toBe(0);expect(result.failed).toBe(2);expect(await state(id)).toEqual(before);}finally{spy.mockRestore();}

@@ -15,6 +15,7 @@ import {PROVIDER_ANALYSIS_LIMITS} from '../lib/ai/provider-analysis-policy';
 import {analysisCountChangeBand} from '../lib/ai/provider-analysis-bands';
 import {payPeriodBounds} from './payslip-segment';
 import {allowedCompanies} from './read';
+import {isRoleCovered} from './admin-company-scope';
 import {assertReportPrincipalTx,masterReportFieldsTx} from './employee-master-access';
 import {assertModuleEnabled,resolveEntitlementsTx} from './entitlements';
 import {workforceHeadcountSourceTx,type WorkforceHeadcountSource} from './analytics';
@@ -49,7 +50,7 @@ async function authorizeSourceTx(tx:Tx,ctx:SessionContext,selected:Selection){
  if(!isAdmin(ctx)||!ctx.grants?.length||ctx.roles?.some(role=>!ctx.grants!.some(grant=>grant.role===role)))return unavailable();
  // A selected month can never include an unfinished current month, including at later replay.
  if(selected.currentPeriod>=todayInKualaLumpur().slice(0,7))return unavailable();
- const fresh={...ctx,entitlements:await resolveEntitlementsTx(tx,ctx.tenantId),entitlementsExempt:undefined,entitlementsError:undefined},available=new Set((await allowedCompanies(fresh,tx)).map(company=>company.id));
+ const fresh={...ctx,entitlements:await resolveEntitlementsTx(tx,ctx.tenantId),entitlementsExempt:undefined,entitlementsError:undefined},available=new Set((await allowedCompanies(fresh,tx)).filter(isRoleCovered).map(company=>company.id));
  if(selected.companyIds.some(id=>!available.has(id)))return unavailable();
  for(const companyId of selected.companyIds){
   const [admin]=await tx.execute<{allowed:boolean}>(sql`select (app.has_role_for('hr_admin',${companyId}::uuid) or app.has_role_for('super_admin',${companyId}::uuid)) as allowed`);

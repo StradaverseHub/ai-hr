@@ -117,26 +117,46 @@ it('keeps a small authorized graph exactly on the legacy full-tree path',async()
 });
 
 it('keeps the response bounded while all five thousand direct reports remain reachable',async()=>{
+ // Diagnostics for the 600 s stall in gate 46549327353 (job 142309025835; 12.8–14.7 s elsewhere): every phase's time,
+ // and every 30 s the cluster's non-idle sessions with their wait events, so a stall names what it waits on.
+ const started=performance.now(),phases:[string,number][]=[];const mark=(name:string)=>phases.push([name,Math.round(performance.now()-started)]);
+ const watchdog=setInterval(()=>{void owner.client`select datname,pid,state,wait_event_type,wait_event,round(extract(epoch from now()-query_start)) as seconds,left(query,140) as query
+   from pg_stat_activity where state is distinct from 'idle' and pid<>pg_backend_pid() and backend_type='client backend'`
+  .then(rows=>console.info('ORG_CHART_WINDOW_WATCHDOG',JSON.stringify({at:Math.round(performance.now()-started),phases,rows})),()=>{});},30_000);
+ try{
  await resetDb();const b=await seedBase(),ctx=adminCtx(b),count=5000,personPrefix=randomUUID().slice(0,24),employmentPrefix=randomUUID().slice(0,24);
- await owner.client`insert into person(id,tenant_id,full_name,primary_email)
-  select(${personPrefix}||lpad(n::text,12,'0'))::uuid,${b.tenantId}::uuid,'Bounded Org Person '||lpad(n::text,6,'0'),(${personPrefix}||n::text)||'@example.invalid'from generate_series(0,${count}::integer)n`;
- await owner.client`insert into employment(id,tenant_id,person_id,company_id,employee_code,hired_on)
-  select(${employmentPrefix}||lpad(n::text,12,'0'))::uuid,${b.tenantId}::uuid,(${personPrefix}||lpad(n::text,12,'0'))::uuid,${b.companyId}::uuid,'ORG'||n,'2020-01-01'::date from generate_series(0,${count}::integer)n`;
  const root=employmentPrefix+'000000000000';
- await owner.client`insert into reporting_line(tenant_id,manager_employment_id,subordinate_employment_id,line_type,valid_from)
+ // The 5,001 people, employments and reporting lines are fixture rows for the bounded READ this case measures. They
+ // are written in one owner transaction with triggers off (session_replication_role=replica, as other scale fixtures
+ // do): the read needs none of what the employment triggers maintain (an administrator's visibility resolves through
+ // the admin company in app.visible_employment_ids), and the ~20 per-row employment triggers were most of this case's
+ // time and grew with runner load (6–12 s of 13–23 s in runs 46560210158/219111/228330; the case stalled to its 600 s
+ // timeout in gate 46549327353). The rows are consistent, so skipping the FK triggers checks nothing away.
+ await owner.client.begin(async tx=>{
+ await tx`set local session_replication_role = replica`;
+ await tx`insert into person(id,tenant_id,full_name,primary_email)
+  select(${personPrefix}||lpad(n::text,12,'0'))::uuid,${b.tenantId}::uuid,'Bounded Org Person '||lpad(n::text,6,'0'),(${personPrefix}||n::text)||'@example.invalid'from generate_series(0,${count}::integer)n`;
+ mark('person');
+ await tx`insert into employment(id,tenant_id,person_id,company_id,employee_code,hired_on)
+  select(${employmentPrefix}||lpad(n::text,12,'0'))::uuid,${b.tenantId}::uuid,(${personPrefix}||lpad(n::text,12,'0'))::uuid,${b.companyId}::uuid,'ORG'||n,'2020-01-01'::date from generate_series(0,${count}::integer)n`;
+ mark('employment');
+ await tx`insert into reporting_line(tenant_id,manager_employment_id,subordinate_employment_id,line_type,valid_from)
   select ${b.tenantId}::uuid,${root}::uuid,(${employmentPrefix}||lpad(n::text,12,'0'))::uuid,'administrative','2020-01-01'::date from generate_series(1,${count}::integer)n`;
+ });
+ mark('reporting_line');
  for(const table of ['person','employment','reporting_line'])await owner.client.unsafe('analyze '+table);
+ mark('analyze');
  const measurements:{phase:string;elapsedMs:number;bytes:number;people:number;edges?:number}[]=[];
  for(const phase of ['original','candidate','candidate-warm','restored']){
   const began=performance.now();
   if(phase==='original'||phase==='restored'){
    const graph=await orgChartWindowFullData(ctx);expect(graph.employees).toHaveLength(count+1);expect(graph.edges).toHaveLength(count);
-   measurements.push({phase,elapsedMs:performance.now()-began,bytes:Buffer.byteLength(JSON.stringify(graph)),people:graph.employees.length,edges:graph.edges.length});
+   measurements.push({phase,elapsedMs:performance.now()-began,bytes:Buffer.byteLength(JSON.stringify(graph)),people:graph.employees.length,edges:graph.edges.length});mark(phase);
   }else{
    const window=await orgChartWindow(ctx,undefined,{view:'children',focusId:root});expect(window.totalPeople).toBe(count+1);expect(window.totalItems).toBe(count);expect(window.items).toHaveLength(50);expect(window.nextCursor).not.toBeNull();
    expect(window.items[0].node!.name).toBe('Bounded Org Person 000001');
    expect(window.items.at(-1)!.node!.name).toBe('Bounded Org Person 000050');
-   measurements.push({phase,elapsedMs:performance.now()-began,bytes:Buffer.byteLength(JSON.stringify(window)),people:window.items.length});
+   measurements.push({phase,elapsedMs:performance.now()-began,bytes:Buffer.byteLength(JSON.stringify(window)),people:window.items.length});mark(phase);
   }
  }
  const last=employmentPrefix+String(count-50).padStart(12,'0');
@@ -145,4 +165,6 @@ it('keeps the response bounded while all five thousand direct reports remain rea
   nativeAuthority:'fresh principal, native visibility owner plus existing RLS; no authorization/data cache',limitations:'First bounded contract experiment; small graph page and large graph explorer/browser integration not implemented.'};
  if(process.env.AIHR_FOCUSED_EVIDENCE_DIR)writeFileSync(join(process.env.AIHR_FOCUSED_EVIDENCE_DIR,'org-chart-window.json'),JSON.stringify(report,null,2));
  expect(Math.max(measurements[1].bytes,measurements[2].bytes)).toBeLessThan(measurements[0].bytes*.1);
+ mark('tail');console.info('ORG_CHART_WINDOW_PHASES',JSON.stringify(phases));
+ }finally{clearInterval(watchdog);}
 },600000);

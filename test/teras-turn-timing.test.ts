@@ -1,6 +1,6 @@
 /** AI v2 R8 (where the seconds go): one live-chat turn through the production path, timed phase by phase, on fictional
  * data. The path and its setup are those of test/teras-conversation-turn.test.ts: the real switch and permit, the
- * tenant's provider resolved and admitted by the real gateway (allowances, question budget, spend root, the reviewed
+ * AI HR's operator account (AI-native S8) resolved and admitted for the tenant by the real gateway (allowances, question budget, spend root, the reviewed
  * `teras_harness_turn_v1` binding), the real native owners as tools, the Postgres task-memory store, the outcome record,
  * the retired accounting row and the stored chat. Only the provider adapter's network call is scripted, and it answers
  * at once, so every number here is the product's own server time WITHOUT the model. Model time is measured separately
@@ -65,12 +65,13 @@ import type {SessionContext} from '../db/client';
 import {grantAssistant} from '../core/assistant-grant';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {requestLeave} from '../packs/leave/service';
+import {bookableWeekdays} from './helpers/leave-year-days';
 import {setWorkerSwitch} from '../core/agent-registry/controls';
 import {conversationRoute} from '../core/teras-wiring/switch';
 import {runConversationTurn} from '../core/teras-wiring/turn';
 import {recordChatTurn} from '../core/teras-chats';
 import {assistantBrowserConversationScope} from '../app/assistant/conversation-scope';
-import {encryptSecret} from '../lib/ai/crypto';
+import {stubOperatorAiAccount} from './helpers/operator-ai-account';
 import {openrouterAdapter} from '../lib/ai/providers/openrouter';
 import type {ConverseResult} from '../lib/ai/types';
 import {todayInKualaLumpur} from '../lib/hr-date';
@@ -123,7 +124,7 @@ async function chatCommandTurn(ctx:SessionContext,question:string){
 }
 
 beforeAll(migrateTestDb);afterAll(closeAll);
-afterEach(()=>{vi.restoreAllMocks();});
+afterEach(()=>{vi.restoreAllMocks();vi.unstubAllEnvs();});
 beforeEach(async()=>{
  vi.stubEnv('AI_CONFIG_SECRET','fictional-timing-passphrase-0123456789');
  vi.stubEnv('TERAS_PROPOSAL_SECRET','fictional-timing-proposal-secret-0123456789abcdef');
@@ -135,11 +136,11 @@ beforeEach(async()=>{
  const boss=await hire(b,'Fictional Timing Manager','manager');people.manager=boss.ctx;
  const applicant=await hire(b,'Fictional Timing Applicant','employee');
  await setReportingLine(adminCtx(b),{subordinateEmploymentId:applicant.employmentId,managerEmploymentId:boss.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
- const next=new Date(todayInKualaLumpur()+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));
+ // The next weekday, or today on the leave year's last weekday: an employee may not apply for next year's (LeaveYearNotOpenError).
+ const next=new Date(bookableWeekdays(1)[0]+'T00:00:00Z');
  await requestLeave(applicant.ctx,{employmentId:applicant.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:next.toISOString().slice(0,10),endDate:next.toISOString().slice(0,10),durationType:'full_day',reason:'Fictional timing reason'});
  await setWorkerSwitch(people.hr_admin,{workerId:'conversation',enabled:true});
- await owner.db.insert(schema.aiProviderConfig).values({tenantId:b.tenantId,provider:'openrouter',model:'fictional/model',apiKeyCiphertext:encryptSecret('fictional-no-network-key',b.tenantId),keyLast4:'-key',isActive:true,
-  providerOptions:{version:1,routing:{allowedProviders:['azure'],allowFallbacks:false,sort:'latency'}}});
+ stubOperatorAiAccount({provider:'openrouter',model:'fictional/model',apiKey:'fictional-no-network-key',allowedProviders:['azure'],allowFallbacks:false,sort:'latency'});
 });
 
 const quantile=(values:readonly number[],q:number)=>{if(!values.length)return null;const sorted=[...values].sort((x,y)=>x-y);

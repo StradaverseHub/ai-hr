@@ -23,6 +23,7 @@ import {
   computeProvisionalEndOn,
   CrossCompanyError,
   hireEmployee,
+  setEmploymentInfo,
 } from '../core/org';
 import { deriveEmploymentStatus } from '../core/employment-status';
 import {
@@ -240,6 +241,34 @@ describe('hireEmployee — organization + employment info', () => {
     });
     // No provisional period at all ⇒ nothing to serve ⇒ Active from day one.
     expect(deriveEmploymentStatus(await employmentRow(ft.employmentId), '2026-05-02')).toBe('active');
+  });
+
+  // 7595a9c5 cut-over (8950, owner 14 Dec 2026: "Should not change old data", "Use 1 Jan 2027"): the cases above joined
+  // in 2026 and keep R81. From a Group Join Date of 1 January 2027, Probation lasts until a Confirmation Date is
+  // RECORDED and reached; neither the type nor a passed provisional end decides the status.
+  it('a hire joining from 1 January 2027 is on Probation until a Confirmation Date is recorded and reached', async () => {
+    const intern = await hireEmployee(adminCtx(b), {
+      person: { fullName: 'Intern Hire 2027', primaryEmail: email() },
+      companyId: b.companyId,
+      departmentId: b.deptA,
+      employmentType: 'intern',
+      hiredOn: '2027-01-04',
+    });
+    expect(deriveEmploymentStatus(await employmentRow(intern.employmentId), '2027-01-05')).toBe('probation');
+
+    const dated = await hireEmployee(adminCtx(b), {
+      person: { fullName: 'Full-time Dated 2027', primaryEmail: email() },
+      companyId: b.companyId,
+      departmentId: b.deptA,
+      employmentType: 'full_time',
+      hiredOn: '2027-01-04',
+      provisionalEndOn: '2027-04-04',
+    });
+    // The provisional end passing is not a confirmation.
+    expect(deriveEmploymentStatus(await employmentRow(dated.employmentId), '2027-04-04')).toBe('probation');
+    await setEmploymentInfo(adminCtx(b), { employmentId: dated.employmentId, confirmationDate: '2027-04-04' });
+    expect(deriveEmploymentStatus(await employmentRow(dated.employmentId), '2027-04-03')).toBe('probation');
+    expect(deriveEmploymentStatus(await employmentRow(dated.employmentId), '2027-04-04')).toBe('active');
   });
 
   it('rejects a position / cost-center / department that belongs to another company', async () => {

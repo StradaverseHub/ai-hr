@@ -7,7 +7,6 @@ import { isAdmin, isGroupAdmin } from '../lib/authz-model';
 import { AI_FEATURES, isAiFeature, type AiFeatureId } from '../lib/ai/features';
 import { resolveEntitlementsTx, isModuleEnabled, getSetting } from './entitlements';
 import { SETTING_CATALOG } from '../packs/catalog';
-import { readAiConfigPresentationTx } from './ai-config';
 import { readAiProviderPresentationTx } from './ai-provider-snapshot';
 import { grantAssistant, revokeAssistant } from './assistant-grant';
 import { lockAccessConfigurationWriteTx } from './access-configuration-lock';
@@ -122,17 +121,12 @@ async function readAiManagement(ctx:SessionContext,search:string,runFilter:AiRun
   ctx=captureControlContext(ctx);assertAdmin(ctx);
   return withTenant(ctx, async tx => {
     await assertAiPresentationPrincipalTx(tx,ctx);
-    // A scoped administrator sees usable provider/model metadata for the tenant, with group-wide
-    // key/routing metadata reserved for the group administrator under this same snapshot.
-    const provider = isGroupAdmin(ctx) ? await readAiConfigPresentationTx(tx,ctx) : null;
     const fresh = { ...ctx, entitlements: await resolveEntitlementsTx(tx, ctx.tenantId) };
     const policies = await tx.select().from(aiControlPolicy).orderBy(asc(aiControlPolicy.scopeKey));
-    const activeProvider = provider?.providers.find(p => p.isActive);
-    let resolved: Awaited<ReturnType<typeof readAiProviderPresentationTx>> = null;
-    try { resolved = await readAiProviderPresentationTx(tx,ctx); } catch { /* Render unavailable without exposing key/decryption errors. */ }
-    const usable = resolved !== null;
-    const selectedProvider = !usable ? null : provider ? activeProvider ? {provider:activeProvider.provider,model:activeProvider.model} : provider.envFallback : resolved;
-    // Only provider/model metadata crosses to the view, after checking that its key can be resolved.
+    // AI-native S8: every administrator sees the same operator account (AI HR's), provider and model only.
+    let selectedProvider: Awaited<ReturnType<typeof readAiProviderPresentationTx>> = null;
+    try { selectedProvider = await readAiProviderPresentationTx(tx,ctx); } catch { /* Render unavailable without exposing why. */ }
+    // Only provider/model metadata crosses to the view.
     // One switch owner per feature (0692): a setting-backed feature follows its setting alone; a settingless one
     // its `feature:` policy row. A feature row left over for a setting-backed feature cannot be written any more
     // and is ignored by admission, so it is reported as a stale override instead of acting as a hidden switch.

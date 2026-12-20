@@ -67,7 +67,7 @@ describe('Probation tracker in the prototype layout',()=>{
  });
  it('renders the prototype columns and cells, with the overdue row tinted',()=>{
   wrap(<ProbationTracker data={page([row({})])} filters={{}} configure today={TODAY}/>);
-  expect(screen.getAllByRole('columnheader').map(th=>th.textContent)).toEqual(['Employee','Business group · unit','Probation end','Review plan','Stage','Waiting on','Due','Flags','Ext.','Action']);
+  expect(screen.getAllByRole('columnheader').map(th=>th.textContent)).toEqual(['Employee','Group · unit','Probation end','Review plan','Stage','Waiting on','Due','Flags','Ext.','Action']);
   expect(screen.getByRole('columnheader',{name:'Ext.'}).querySelector('abbr')).toHaveAttribute('title',tr.columns.extensionsFull);
   const line=document.querySelector('tr[data-case="case-one"]') as HTMLElement;
   expect(line).toHaveClass('pct-hl');

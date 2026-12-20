@@ -34,8 +34,9 @@ function row(id: string, status: RewardStage, over: Partial<RewardBoardRow> = {}
 }
 
 describe('Rewards approvals board: decision labels', () => {
-  it('names one decision per seat: BG approves, Group Rewards sends to CTRO, CTRO to EC, EC approves for payroll', () => {
+  it('names one decision per seat: the BU CEO approves, Group Rewards sends to CTRO, CTRO to EC, EC approves for payroll', () => {
     const at = (status: RewardStage) => boardActionLabels(t, row(status, status, { waiting: true }));
+    // v42 role names (stage 1, efe64e48): the bg seat is the BG CEO (board 3c752416), the bu seat the Company CEO.
     expect(at('draft')).toEqual({ full: 'Submit to BG CEO', short: 'Submit' });
     expect(at('bg')).toEqual({ full: 'Approve', short: 'Approve' });
     expect(at('gr')).toEqual({ full: 'Send to CTRO', short: 'Send to CTRO' });
@@ -45,9 +46,9 @@ describe('Rewards approvals board: decision labels', () => {
     expect(boardActionLabels(t, row('o', 'ctro', { waiting: true, kind: 'adhoc' }, ['bg', 'gr', 'ctro']))).toEqual({ full: 'Approve for payroll', short: 'Approve' });
   });
   it('the header phrase pairs the decision with its return', () => {
-    expect(boardStepPhrase(t, 'en', row('g', 'gr', { waiting: true }))).toBe('Send to CTRO or return to BG / BU');
-    expect(boardStepPhrase(t, 'en', row('b', 'bg', { waiting: true }))).toBe('Approve or return to BU CEO');
-    expect(boardStepPhrase(t, 'en', row('e', 'ec', { waiting: true }))).toBe('Approve for payroll or reject · back to BG / BU');
+    expect(boardStepPhrase(t, 'en', row('g', 'gr', { waiting: true }))).toBe('Send to CTRO or return to BG CEO / Company CEO');
+    expect(boardStepPhrase(t, 'en', row('b', 'bg', { waiting: true }))).toBe('Approve or return to Company CEO');
+    expect(boardStepPhrase(t, 'en', row('e', 'ec', { waiting: true }))).toBe('Approve for payroll or reject · back to BG CEO / Company CEO');
     expect(boardStepPhrase(t, 'en', row('d', 'draft', { waiting: true }))).toBe('Submit to BG CEO');
   });
 });
@@ -79,7 +80,7 @@ describe('Rewards approvals board: Matrix view', () => {
     expect(text[6]).toBe('Your stepDue Feb 10');
     expect(text.slice(7, 10)).toEqual(['○Not reached', '○Not reached', '○Not reached']);
     expect(within(cells[10] as HTMLElement).getByRole('button', { name: 'Send to CTRO' })).toBeTruthy();
-    expect(within(cells[10] as HTMLElement).getByRole('link', { name: 'Return to BG / BU' })).toBeTruthy();
+    expect(within(cells[10] as HTMLElement).getByRole('link', { name: 'Return to BG CEO / Company CEO' })).toBeTruthy();
     // Column headers: step number, seat and duty; payroll names the calendar's payroll date.
     const headers = within(table).getAllByRole('columnheader').map(h => h.textContent);
     expect(headers).toContain('3 Group RewardsCheck · send on');

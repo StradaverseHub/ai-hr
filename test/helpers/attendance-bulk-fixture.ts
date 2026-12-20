@@ -21,12 +21,18 @@ import { setCompensation } from '../../core/comp';
 import { createBatch, generatePayslips } from '../../core/payroll';
 import { checkIn, checkInTx, checkOut, checkOutTx } from '../../core/attendance';
 import { createClockingMapping, type ClockingMappingInput } from '../../core/attendance-clocking-import';
+import { todayInKualaLumpur } from '../../lib/hr-date';
+import { addCalendarDays } from '../../lib/hr-date-calendar';
 
 export const FIXTURE_FROM = '2026-09-07'; // a Monday
 export const FIXTURE_DAYS = 21;
 export const FIXTURE_HOLIDAY = '2026-09-16';
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 export const fixtureDate = (i: number) => addDays(FIXTURE_FROM, i);
+// The file's one FUTURE line must stay in the future whatever the calendar says: a week after today (the HR date
+// owner's day), fixed once per test file so the synchronous and the job tenants read byte-identical files. A literal
+// here turns into an ordinary past punch the day it arrives, and the import stops reporting `future_date` at all.
+const FUTURE_DAY = addCalendarDays(todayInKualaLumpur(), 7);
 const hm = (minutes: number) => `${String(Math.floor(((minutes % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(((minutes % 60) + 60) % 60).padStart(2, '0')}`;
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
@@ -160,7 +166,7 @@ export async function buildAttendanceFixture(b: Base, opts: { employees?: number
       }
     }
   }
-  uncoded.push(uncoded[2], 'ZZZ999,2026-09-08 09:00', 'E002,2026-09-31 08:00', 'E002,2026-12-01 08:00', 'E003,2026-08-20 08:00', 'E003,2026-08-20 17:00',
+  uncoded.push(uncoded[2], 'ZZZ999,2026-09-08 09:00', 'E002,2026-09-31 08:00', 'E002,' + FUTURE_DAY + ' 08:00', 'E003,2026-08-20 08:00', 'E003,2026-08-20 17:00',
     'T900,2026-09-14 09:01', 'T900,2026-09-14 18:02', 'T900,2026-09-21 09:00', 'E004,' + fixtureDate(1) + ' 13:00', 'E005,' + fixtureDate(2) + ' 16:30',
     'E006,' + fixtureDate(3) + ' 09:05', 'E007,' + fixtureDate(4) + ' 21:58', 'E007,' + fixtureDate(5) + ' 06:04');
   coded.push(codedLine('ZZZ998', fixtureDate(15), '09:00', 'IN'), 'C000,32,09,2026,08,00,IN');

@@ -67,7 +67,7 @@ export type PcbFormulaFormat = {
  * document iterates the same list in the same order, so neither can carry a step the other does not.
  */
 export type PcbFormulaBlock = {
-  key: 'p1' | 'p2' | 'mtd' | 'net' | 'year' | 'flat' | 'schemeAnnual';
+  key: 'p1' | 'p2' | 'mtd' | 'net' | 'year' | 'flat' | 'custom' | 'schemeAnnual';
   /** The specification's own step letter, '' for a step it letters differently or not at all. */
   step: string;
   /** Block heading caption key. */
@@ -113,6 +113,35 @@ export function pcbFormulaBlocks(x: PcbExplanation, f: PcbFormulaFormat): PcbFor
         result: x.pcbSystem,
         notes: ['flatRoundingNote', x.legacy === false ? 'nonresidentWorkingNote' : 'flatNote'],
       },
+    ];
+  }
+
+  // ADR 0183 — custom PCB. A custom rate is the Non-Resident working with HR's percentage; a fixed amount has no
+  // working at all, so its block states the amount HR entered and nothing is multiplied.
+  if (x.kind === 'custom') {
+    const tr = x.trace;
+    return [
+      x.method === 'rate'
+        ? {
+            key: 'custom',
+            step: '',
+            heading: 'customHeading',
+            formula: 'customRateFormula',
+            substituted: tr && x.rate != null ? `( ${f.b2(tr.remuneration)} + ${f.b2(tr.additional)} ) × ${f.pct(x.rate)}` : null,
+            resultLabel: 'resultLabel',
+            result: x.pcbSystem,
+            notes: ['flatRoundingNote', 'customRateNote'],
+          }
+        : {
+            key: 'custom',
+            step: '',
+            heading: 'customHeading',
+            formula: 'customFixedFormula',
+            substituted: x.amount != null ? f.b2(x.amount) : null,
+            resultLabel: 'resultLabel',
+            result: x.pcbSystem,
+            notes: ['customFixedNote'],
+          },
     ];
   }
 
@@ -201,7 +230,8 @@ export function pcbFormulaBlocks(x: PcbExplanation, f: PcbFormulaFormat): PcbFor
       : undefined,
     resultLabel: 'resultLabel',
     result: t ? t.mtdNormalCalc : null,
-    notes: ['roundingNote'],
+    // 84c6bd0d — from the round-once order on, [C] is kept at two decimals and rounded only at the end.
+    notes: [t?.roundingVersion === 2 ? 'roundingNoteOnce' : 'roundingNote'],
   });
 
   // ── Step 1[D] — the NET monthly tax deduction: §E.3's RM10 rule, then §E.5's zakat cascade. ───────
@@ -220,7 +250,8 @@ export function pcbFormulaBlocks(x: PcbExplanation, f: PcbFormulaFormat): PcbFor
       : undefined,
     resultLabel: 'resultLabel',
     result: x.pcbSystem,
-    notes: ['netFormulaNote'],
+    // 84c6bd0d — the expression lands on `mtdBeforeRounding`; the deducted figure is that rounded up to 5 sen.
+    notes: t?.roundingVersion === 2 ? ['netFormulaNote', 'netRoundOnceNote'] : ['netFormulaNote'],
   });
 
   // ── Step 1[E] — total monthly tax deduction for the year. ─────────────────────────────────────────
@@ -244,7 +275,8 @@ export function pcbFormulaBlocks(x: PcbExplanation, f: PcbFormulaFormat): PcbFor
     // `yearNoAdditional` is the sentence this screen has carried since 45df860a for exactly this case —
     // "the yearly-total step of the calculation did not run" — so it is reused rather than a second
     // wording of one fact being minted. See the catalogue sweep in test/r351-pcb-detail-pdf.test.ts.
-    notes: t && t.totalMtdYear !== null ? ['yearNote'] : ['yearNoAdditional'],
+    // 84c6bd0d — the corrected Step 4 subtracts the year's zakat as well; earlier payslips keep the old note.
+    notes: t && t.totalMtdYear !== null ? [t.roundingVersion === 2 ? 'yearNoteZakat' : 'yearNote'] : ['yearNoAdditional'],
   });
 
   return blocks;
@@ -270,4 +302,50 @@ export function pcbNormalMtdStep1Blocks(x: PcbExplanation, f: PcbFormulaFormat):
     resultLabel: 'slipStep1NetMtd', result: t ? x.pcbNormal : null,
     notes: ['slipStep1NormalRules'],
   }];
+}
+
+/**
+ * 84c6bd0d — the three expressions the LHDN Steps table (./lhdn-steps.ts) adds, kept HERE so every
+ * substituted string on both surfaces is still assembled in this one file and the no-arithmetic guard in
+ * test/pcb-detail.test.ts reads them too.
+ *
+ *   · `n1`     — the divisor's own line, `n + 1` with n substituted.
+ *   · `taxOnP` — the inner bracket of [C] on its own row, landing on the stored `taxOnP1` (floored at zero,
+ *                as the engine floors it). NULL where the run recorded no working.
+ *   · `mtdC`   — Step 4, MTD (C) = CS − [MTD (B) + Z], substituted ONLY for a round-once snapshot
+ *                (roundingVersion 2) in a month that paid additional remuneration. An older snapshot's
+ *                MTD (C) came from the earlier reading of Step 4, and printing today's expression beside it
+ *                would show an expression that does not land on the recorded figure. NULL otherwise.
+ */
+export function pcbLhdnSubstitutions(
+  x: PcbExplanation,
+  f: PcbFormulaFormat,
+  /** 84c6bd0d — P₂'s Table 1 row, ONLY as `pcbAdditionalBand` returns it: looked up by the engine's own band
+   *  function in the run's ruleset and confirmed to reproduce the recorded CS to the sen. Absent ⇒ no CS line. */
+  p2Band?: { M: number; R: number; B: number } | null,
+): { n1: string | null; taxOnP: string | null; mtdC: string | null; cs: string | null } {
+  if (x.kind !== 'mtd') return { n1: null, taxOnP: null, mtdC: null, cs: null };
+  const t = x.trace;
+  const incentive = !!x.calculationScheme && x.calculationScheme !== 'resident';
+  const rebate = x.calculationScheme !== 'c_suite';
+  const cs = t ? t.totalTaxYear : null;
+  const mtdB = t ? t.totalMtdYear : null;
+  return {
+    n1: `${f.int(x.remainingMonths)} + 1`,
+    taxOnP: t
+      ? incentive
+        ? `max( 0, ${f.b2(x.chargeableIncome)} × ${f.pct(t.R)}${rebate && t.T != null ? ` − ${f.b2(t.T)}` : ''} )`
+        : `max( 0, ( ${f.b2(x.chargeableIncome)} − ${f.b2(t.M)} ) × ${f.pct(t.R)} + ${f.b2(t.B)} )`
+      : null,
+    mtdC:
+      t && t.roundingVersion === 2 && cs !== null && mtdB !== null
+        ? `${f.b2(cs)} − ( ${f.b2(mtdB)} + ${f.b2(t.Z)} )`
+        : null,
+    // CS on P₂ for a RESIDENT payee, in the same shape as P's own row (`taxOnP` above): the engine floors the
+    // year's tax at 0, so the floor is printed too, or a rebate band would show a negative that is not CS.
+    cs:
+      !incentive && p2Band && x.chargeableIncomeWithAdditional != null && cs !== null
+        ? `max( 0, ( ${f.b2(x.chargeableIncomeWithAdditional)} − ${f.b2(p2Band.M)} ) × ${f.pct(p2Band.R)} + ${f.b2(p2Band.B)} )`
+        : null,
+  };
 }

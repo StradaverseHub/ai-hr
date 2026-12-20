@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { PDFDocument } from 'pdf-lib';
 import {
   borangADocumentPairs,
   borangADocumentQuery,
@@ -92,7 +93,9 @@ describe('the cycle selection reaches every Borang A surface', () => {
   });
 
   it('builds the schedule form\'s hidden inputs from that list, so Apply and all three downloads carry run= (defect 2)', () => {
-    const form = slice(PREVIEW, '<form method="get" action="/payroll/borang-a/preview">', '</form>', 4000);
+    // Board 6bffcfc9 — the employee table left this form for the Detail Listing, so the form is shorter; the
+    // floor still refuses a vacuous slice (it is ~3,700 characters of hidden inputs, fields and downloads).
+    const form = slice(PREVIEW, '<form method="get" action="/payroll/borang-a/preview">', '</form>', 3000);
     expect(form).toContain('hiddenPairs.map(');
     for (const route of ['/payroll/borang-a/pdf', '/payroll/borang-a/text', '/payroll/borang-a/file']) {
       expect(form, `${route} is not a download of this form`).toContain(`formAction="${route}"`);
@@ -104,11 +107,17 @@ describe('the cycle selection reaches every Borang A surface', () => {
   });
 
   it('frames and links the viewer with the same selection-carrying query', () => {
-    const viewer = slice(PREVIEW_CODE, '<StatutoryPdfViewer', 'sidePanel=', 400);
-    expect(viewer).toContain('pdfUrl={`/payroll/borang-a/pdf?${documentQuery}&disposition=inline`}');
+    // Board 6bffcfc9 — the frame is the download route inline when the form is ready and the DRAFT route when it is
+    // not; both, and every download, are built from the same selection-carrying `documentQuery`.
+    const urls = slice(PREVIEW_CODE, 'const pdfUrl = ready', '<StatutoryPdfViewer', 400);
+    expect(urls).toContain('`/payroll/borang-a/pdf?${documentQuery}&disposition=inline`');
+    expect(urls).toContain('`/payroll/borang-a/draft?${documentQuery}`');
     for (const route of ['pdf', 'text', 'file']) {
-      expect(viewer).toContain(`href: \`/payroll/borang-a/${route}?\${documentQuery}\``);
+      expect(urls).toContain(`href: \`/payroll/borang-a/${route}?\${documentQuery}\``);
     }
+    const viewer = slice(PREVIEW_CODE, '<StatutoryPdfViewer', 'sidePanel=', 200);
+    expect(viewer).toContain('pdfUrl={pdfUrl}');
+    expect(viewer).toContain('downloads={downloads}');
     expect(PREVIEW_CODE).toContain('const documentQuery = borangADocumentQuery({ companyId, periodKey, runSeqs, query });');
     // The query the loader reads is the array-safe one.
     expect(PREVIEW_CODE).toContain('const query = borangAQuery(sp);');
@@ -367,10 +376,15 @@ describe('the drawn page totals reconcile to the rows drawn on it', () => {
     expect(sheet.filter((d) => d.text === '0.00').map((d) => `${d.text}@${d.x},${d.y}`)).toEqual([]);
   });
 
-  it('drops the "Bulan Upah" box the specimen does not have, and keeps the payroll month in the foot line', async () => {
-    const [sheet] = await drawnPages(borangAFrom({ header, rows: [rowN(1)] }));
+  // Board 66175cd2 — the foot line that carried the payroll month is gone (the reference has no small print of
+  // ours); the month moved into the PDF's metadata, where the +1 is still checkable.
+  it('drops the "Bulan Upah" box the specimen does not have, and keeps the payroll month in the PDF metadata', async () => {
+    const form = borangAFrom({ header, rows: [rowN(1)] });
+    const [sheet] = await drawnPages(form);
     expect(sheet.some((d) => d.text.startsWith('Bulan Upah'))).toBe(false);
-    expect(sheet.some((d) => d.text === 'Bulan caruman 08 / 2026 · bulan upah 2026-07'.replace('·', '\xb7'))).toBe(true);
+    expect(sheet.some((d) => d.text.includes('bulan upah'))).toBe(false);
+    const doc = await PDFDocument.load(await renderBorangAPdf(form));
+    expect(doc.getSubject()).toContain('Bulan caruman 08 / 2026 · bulan upah 2026-07');
     // The Bulan Caruman box carries the specimen's MMYY and nothing else.
     expect(sheet.some((d) => d.text === '0826')).toBe(true);
   });

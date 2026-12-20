@@ -1,6 +1,7 @@
 import {clientPackFor} from '../localization/registry.client';
 import type {SavedTaxCircumstance} from '../localization/country-pack';
-import { readPcbNonCash, type PcbNonCashSnapshot } from '../localization/noncash-benefits';
+import { readPcbNonCash, pcbNonCashStreams, type NonCashFigures, type PcbNonCashSnapshot } from '../localization/noncash-benefits';
+import { readGroupTaxOpeningStamp, type GroupTaxCompanySummary } from '../lib/payroll-group-tax-stamp';
 const taxCircumstanceOf=clientPackFor('MY')!.payroll.taxCircumstanceOf!;
 const readSavedTaxCircumstance=clientPackFor('MY')!.payroll.readSavedTaxCircumstance!;
 /**
@@ -140,6 +141,10 @@ export type PcbTrace = {
   mtdNormalFloored: number;
   mtdAdditionalFloored: number;
   zakatLeftover: number;
+  /** 84c6bd0d — 2 when the legs above are unrounded and the 5-sen round-up was applied once, to
+   *  `mtdBeforeRounding`; absent on payslips calculated before that change, whose legs were rounded first. */
+  roundingVersion?: 2;
+  mtdBeforeRounding: number | null;
 };
 
 /**
@@ -217,7 +222,25 @@ export type PcbExplanation =
       trace: PcbFlatTrace | null;
     } & PcbFigures)
   | ({
+      /** ADR 0183 (board d8dc0a8c) — an HR-chosen custom PCB method. 'fixed': the payslip's PCB is the amount HR
+       *  entered, with no working at all. 'rate': the Non-Resident working with HR's percentage. The number is
+       *  read from the payslip's own stamp (the selection as this run used it), never from today's setting. */
+      kind: 'custom';
+      method: 'fixed' | 'rate';
+      /** RM, 'fixed' only. */
+      amount: number | null;
+      /** Percent (30 = 30%), 'rate' only: the number HR entered. */
+      ratePercent: number | null;
+      /** 'rate' only: the fraction the engine multiplied by (0.3), as its trace recorded it. NULL when not recorded. */
+      rate: number | null;
+      /** The remuneration the rate was applied to. NULL when not recorded; 'fixed' records it for reference. */
+      trace: { remuneration: number; additional: number } | null;
+    } & PcbFigures)
+  | ({
       kind: 'mtd';
+      /** Board 4ce2c481 — the other group companies' earlier months this run was given as its previous-employer
+       *  opening, per company, as the run stamped them (totals only). Absent when there were none. */
+      groupOpening?: PcbGroupOpening;
       calculationScheme?: PcbCalculationScheme;
       /** Immutable employer-scoped approval used by this run; absent on legacy/normal snapshots. */
       taxSchemeDeclarationId?: string;
@@ -416,6 +439,8 @@ function readTrace(raw: unknown, savedChildRelief?: unknown): PcbTrace | null {
     mtdNormalFloored: n(t.mtdNormalFloored),
     mtdAdditionalFloored: n(t.mtdAdditionalFloored),
     zakatLeftover: n(t.zakatLeftover),
+    ...(t.roundingVersion === 2 ? { roundingVersion: 2 as const } : {}),
+    mtdBeforeRounding: t.roundingVersion === 2 && hasRecordedNumbers(t, ['mtdBeforeRounding']) ? (t.mtdBeforeRounding as number) : null,
   };
 }
 
@@ -517,7 +542,9 @@ export function explainPcb(
   const nonCash = readPcbNonCash(st.pcbNonCash);
   const savedTrace = metaObj.trace as Record<string, unknown> | null;
   const savedNormal = savedTrace?.Y1 ?? savedTrace?.remuneration;
-  const benefitNormal = nonCash ? nonCash.cashNormal + nonCash.cumulative.bik + nonCash.cumulative.vola : NaN;
+  // 8edeef41 — Y1 holds the Normal-stream benefits only; an Additional benefit is in Yt (version 1 is all Normal).
+  const normalBenefits = nonCash ? pcbNonCashStreams(nonCash).cumulative.normal : null;
+  const benefitNormal = nonCash && normalBenefits ? nonCash.cashNormal + normalBenefits.bik + normalBenefits.vola : NaN;
   figures.nonCash = nonCash && typeof savedNormal === 'number' && Number.isFinite(savedNormal) &&
     Number.isSafeInteger(Math.round(savedNormal * 100)) && Math.abs(savedNormal * 100 - Math.round(savedNormal * 100)) < 0.000001 &&
     Number.isSafeInteger(Math.round(benefitNormal * 100)) && Math.round(benefitNormal * 100) === Math.round(savedNormal * 100)
@@ -536,7 +563,7 @@ export function explainPcb(
     taxSelectionSource: 'income_tax_resident' as const,
   }});
   const scheme = metaObj.calculationScheme;
-  const knownSchemes = ['resident', 'rep', 'knowledge_worker', 'c_suite', 'non_resident'];
+  const knownSchemes = ['resident', 'rep', 'knowledge_worker', 'c_suite', 'non_resident', 'custom_fixed', 'custom_rate'];
   if ((hasSelection && scheme === undefined) || scheme !== undefined && !knownSchemes.includes(scheme as string)) return {kind: 'unavailable', ...figures};
   const incentive = scheme === 'rep' || scheme === 'knowledge_worker' || scheme === 'c_suite';
   if (incentive) {
@@ -564,6 +591,18 @@ export function explainPcb(
           (scheme !== 'c_suite' && (!hasRecordedNumbers(raw, ['T2']) || (raw.T2 as number) < 0))))) {
       return {kind: 'unavailable', ...figures};
     }
+  }
+  if (scheme === 'custom_fixed' || scheme === 'custom_rate') {
+    const custom = metaObj.customPcb as Record<string, unknown> | null | undefined;
+    const fixed = scheme === 'custom_fixed';
+    if (!custom || typeof custom !== 'object' || Array.isArray(custom) || !hasRecordedNumbers(custom, [fixed ? 'amount' : 'rate'])) return {kind: 'unavailable', ...figures};
+    const value = custom[fixed ? 'amount' : 'rate'] as number;
+    if (value <= 0 || (!fixed && value > 100)) return {kind: 'unavailable', ...figures};
+    const raw = metaObj.trace as Record<string, unknown> | null | undefined;
+    const trace = raw && typeof raw === 'object' && !Array.isArray(raw) && hasRecordedNumbers(raw, ['remuneration', 'additional'])
+      ? { remuneration: raw.remuneration as number, additional: raw.additional as number } : null;
+    const rate = !fixed && raw && typeof raw === 'object' && !Array.isArray(raw) && hasRecordedNumbers(raw, ['rate']) ? raw.rate as number : null;
+    return { kind: 'custom', method: fixed ? 'fixed' : 'rate', amount: fixed ? value : null, ratePercent: fixed ? null : value, rate, trace, ...figures };
   }
   if (scheme === 'non_resident' && (!hasRecordedNumbers(metaObj, ['flatRate']) || metaObj.flatRate !== 0.3)) return {kind: 'unavailable', ...figures};
   const flat = metaObj as FlatMeta;
@@ -616,8 +655,10 @@ export function explainPcb(
   // one. The cumulative leg comes out of the same stamp the cumulative total does, so both sides of the
   // split describe the same month.
   const pcbAdditional = Math.min(delta ? delta.cumulativeBonus : n(st.pcbBonus), figures.pcbSystem);
+  const groupStamp = readGroupTaxOpeningStamp(st);
   return {
     kind: 'mtd',
+    ...(groupStamp ? {groupOpening: {tp3Replaced: groupStamp.tp3 === 'replaced', companies: groupStamp.companies}} : {}),
     ...(scheme !== undefined ? {calculationScheme: scheme as PcbCalculationScheme} : {}),
     ...(incentive && !hasSelection ? {taxSchemeDeclarationId: metaObj.taxSchemeDeclarationId as string} : {}),
     reliefSource,
@@ -804,6 +845,30 @@ function flatWorksheet(x: Extract<PcbExplanation, { kind: 'flat' }>): PcbWorkshe
 }
 
 /**
+ * ADR 0183 — THE CUSTOM PCB SHEET. Like the flat sheet, there is no LHDN computerised-calculation worksheet for
+ * these payees, and the sheet says so rather than drawing empty P/M/R/B rows. A custom rate shows the remuneration
+ * and the HR-entered rate; a fixed amount shows the amount HR entered, which IS the month's working.
+ */
+function customWorksheet(x: Extract<PcbExplanation, { kind: 'custom' }>): PcbWorksheet {
+  const t = x.trace;
+  const rows: PcbWorksheetRow[] = x.method === 'rate'
+    ? [
+        { symbol: 'Y', caption: 'worksheetFlatY', value: t ? money(t.remuneration) : { kind: 'notRecorded' } },
+        { symbol: 'Yt', caption: 'worksheetFlatYt', value: t ? money(t.additional) : { kind: 'notRecorded' } },
+        { symbol: '', caption: 'worksheetCustomRate', value: x.rate != null ? { kind: 'rate', rate: x.rate } : { kind: 'notRecorded' } },
+      ]
+    : [{ symbol: '', caption: 'worksheetCustomAmount', value: money(x.amount ?? 0) }];
+  return {
+    shape: 'flat',
+    sections: [
+      { heading: 'worksheetCustomHeading', rows },
+      { heading: 'worksheetResultHeading', rows: resultRows(x) },
+    ],
+    note: x.method === 'rate' ? 'worksheetCustomRateNote' : 'worksheetCustomFixedNote',
+  };
+}
+
+/**
  * The last rows of every sheet: what the working lands on, and — only when they are different numbers —
  * what the payslip actually deducted.
  *
@@ -857,6 +922,29 @@ function previousSection(p: PcbPreviousEmployment | null): PcbWorksheetSection {
   return { heading: 'worksheetPreviousHeading', rows, note: 'worksheetPreviousNote' };
 }
 
+/** Board 4ce2c481 — "previous group employer": what the run took from the group's other companies. */
+export type PcbGroupOpening = {tp3Replaced: boolean; companies: GroupTaxCompanySummary[]};
+
+/**
+ * Board 4ce2c481 — THE PREVIOUS GROUP EMPLOYERS, beside the TP3 section because they play the TP3's part: the same
+ * person's earlier months this assessment year at the group's other companies, folded into Y, K, X, Z and ∑LP. Each
+ * company is named with the months it covers and where the figures came from, then its totals as the run stamped them.
+ * Like the TP3 rows, no LHDN symbol: the figures are already inside the combined lines below.
+ */
+function groupSection(g: PcbGroupOpening): PcbWorksheetSection {
+  const rows: PcbWorksheetRow[] = [];
+  for (const c of g.companies) {
+    const span = c.periods.length > 1 ? `${c.periods[0]} – ${c.periods[c.periods.length - 1]}` : c.periods[0] ?? '';
+    rows.push({ symbol: '', caption: 'worksheetGroupCompany', value: { kind: 'text', text: `${c.companyName} (${span})` }, previousEmployment: true });
+    rows.push({ symbol: '', caption: c.sources.length === 1 && c.sources[0] === 'imported' ? 'worksheetGroupSourceImported' : c.sources.length === 1 && c.sources[0] === 'processed' ? 'worksheetGroupSourceProcessed' : 'worksheetGroupSourceMixed', value: { kind: 'text', text: String(c.periods.length) } });
+    rows.push({ symbol: '', caption: 'worksheetGroupY', value: money(c.y), previousEmployment: true });
+    rows.push({ symbol: '', caption: 'worksheetGroupEpf', value: money(c.epf), previousEmployment: true });
+    rows.push({ symbol: '', caption: 'worksheetGroupPcb', value: money(c.pcb), previousEmployment: true });
+  }
+  if (g.tp3Replaced) rows.push({ symbol: '', caption: 'worksheetGroupTp3', value: { kind: 'caption', caption: 'worksheetGroupTp3Replaced' } });
+  return { heading: 'worksheetGroupHeading', rows, note: 'worksheetGroupNote' };
+}
+
 /**
  * @param x  what `explainPcb` read off the payslip.
  * @param previous the employee's Form TP3 declaration for this payslip's tax year, or null when it could
@@ -872,6 +960,7 @@ export function pcbWorksheet(x: PcbExplanation, previous: PcbPreviousEmployment 
   if (x.kind === 'not_subject') return {shape:'unavailable',sections:[],note:'taxCategoryNoneExplanation'};
   if (x.kind === 'unavailable') return { shape: 'unavailable', sections: [], note: 'unavailable' };
   if (x.kind === 'flat') return flatWorksheet(x);
+  if (x.kind === 'custom') return customWorksheet(x);
 
   const t = x.trace;
   const income: PcbWorksheetRow[] = [
@@ -957,6 +1046,7 @@ export function pcbWorksheet(x: PcbExplanation, previous: PcbPreviousEmployment 
     shape: 'mtd',
     sections: [
       previousSection(previous),
+      ...(x.groupOpening ? [groupSection(x.groupOpening)] : []),
       { heading: 'worksheetIncomeHeading', rows: income, note: 'worksheetIncomeNote' },
       { heading: 'worksheetAdditionalHeading', rows: additional },
       { heading: 'worksheetReliefHeading', rows: reliefs },
@@ -1257,12 +1347,22 @@ const slipComponentRows = (captions: readonly string[]): PcbSlipRow[] =>
     first: { kind: 'notSeparatelyRecorded' } as PcbWorksheetValue,
   }));
 
+/** The month's Normal-stream benefits (Y1). A version 1 snapshot is all Normal, so this is `current` exactly. */
 function recordedBenefitRows(benefits: PcbNonCashSnapshot): PcbSlipRow[] {
+  return benefitFigureRows(pcbNonCashStreams(benefits).current.normal, 'slipCompBenefitsInKind', 'slipCompLivingAccommodation');
+}
+function benefitFigureRows(current: NonCashFigures, bikCaption: string, volaCaption: string): PcbSlipRow[] {
   return (['bik','vola'] as const).flatMap(kind => [
-    {line:'',caption:kind==='bik'?'slipCompBenefitsInKind':'slipCompLivingAccommodation',ns:'pcbDetail' as const,first:slipMoney(benefits.current[kind].taxable)},
-    {line:'',caption:kind==='bik'?'slipBikEntered':'slipVolaEntered',ns:'pcbDetail' as const,first:slipMoney(benefits.current[kind].entered)},
-    {line:'',caption:kind==='bik'?'slipBikExempt':'slipVolaExempt',ns:'pcbDetail' as const,first:slipMoney(benefits.current[kind].exempt)},
+    {line:'',caption:kind==='bik'?bikCaption:volaCaption,ns:'pcbDetail' as const,first:slipMoney(current[kind].taxable)},
+    {line:'',caption:kind==='bik'?'slipBikEntered':'slipVolaEntered',ns:'pcbDetail' as const,first:slipMoney(current[kind].entered)},
+    {line:'',caption:kind==='bik'?'slipBikExempt':'slipVolaExempt',ns:'pcbDetail' as const,first:slipMoney(current[kind].exempt)},
   ]);
+}
+/** 8edeef41 — the month's Additional-stream benefits (part of Yt), shown only when the saved snapshot has one, so
+ *  every existing payslip's breakdown is unchanged. */
+function additionalBenefitRows(benefits?: PcbNonCashSnapshot | null): PcbSlipRow[] {
+  if (!benefits || !benefits.entries.some(entry => entry.stream === 'additional')) return [];
+  return benefitFigureRows(pcbNonCashStreams(benefits).current.additional, 'slipAddBenefitsInKind', 'slipAddLivingAccommodation');
 }
 function accumulatedBenefitRows(benefits?: PcbNonCashSnapshot | null): PcbSlipRow[] {
   return (['bik','vola'] as const).map(kind => ({line:'',caption:kind==='bik'?'slipAccBik':'slipAccVola',ns:'pcbDetail' as const,
@@ -1294,9 +1394,11 @@ export function pcbCurrentRemunerationSection(y1: PcbWorksheetValue, k1: PcbWork
 export function pcbAdditionalRemunerationSection(
   yt: PcbWorksheetValue,
   kt: PcbWorksheetValue,
+  benefits?: PcbNonCashSnapshot | null,
 ): PcbSlipSection {
   const rows: PcbSlipRow[] = [{ line: 'Yt', caption: 'slipAdditionalTotal', ns: 'pcbDetail', first: yt }];
   for (const r of slipComponentRows(SLIP_ADDITIONAL_COMPONENTS)) rows.push(r);
+  rows.push(...additionalBenefitRows(benefits));
   rows.push({ line: 'Kt', caption: 'slipAdditionalEpf', ns: 'pcbDetail', first: kt });
   return { heading: 'slipAdditionalRemHeading', firstColumn: 'slipColAmount', rows, note: 'slipAdditionalRemNote' };
 }
@@ -1590,6 +1692,7 @@ export function pcbSlipSections(
   if (x.kind === 'flat' && x.nonCash) return [
     {heading:'slipAccHeading',firstColumn:'slipColAmount',rows:accumulatedBenefitRows(x.nonCash),note:'slipAccNote'},
     {heading:'slipCurrentHeading',firstColumn:'slipColAmount',rows:recordedBenefitRows(x.nonCash),note:'slipCurrentNote'},
+    ...(additionalBenefitRows(x.nonCash).length ? [{heading:'slipAdditionalRemHeading',firstColumn:'slipColAmount',rows:additionalBenefitRows(x.nonCash),note:'slipAdditionalRemNote'}] : []),
   ];
   if (x.kind !== 'mtd') return [];
   const t = x.trace;
@@ -1624,7 +1727,7 @@ export function pcbSlipSections(
     }),
     // 5 and 6 — the component split payroll does not persist. See the block above `SLIP_CURRENT_COMPONENTS`.
     pcbCurrentRemunerationSection(fromTrace(t, (v) => v.Y1), t ? slipMoney(t.K1) : slipMoney(x.epfThisMonth), x.nonCash),
-    pcbAdditionalRemunerationSection(fromTrace(t, (v) => v.Yt), fromTrace(t, (v) => v.Kt)),
+    pcbAdditionalRemunerationSection(fromTrace(t, (v) => v.Yt), fromTrace(t, (v) => v.Kt), x.nonCash),
     // 7 — this month's declaration, itemised, beside the year it accumulates into.
     pcbReliefScheduleSection({
       heading: 'slipCurrentDeductionHeading',
@@ -1914,7 +2017,10 @@ export function pcbCalculationResultsSection(x: Extract<PcbExplanation, { kind: 
  */
 export function pcbClosingSections(x: PcbExplanation): PcbSlipSection[] {
   if (x.kind !== 'mtd') return [];
-  return [pcbMtdStep1Section(x), pcbMtdStep2Section(x), pcbCalculationResultsSection(x)];
+  // 84c6bd0d — the official slip's two numbered items are now Steps 1 and 5 of the LHDN-sequence table
+  // (sequence 9.2, `pcbLhdnSteps`), so only CALCULATION RESULTS remains a band of its own. The two section
+  // builders above stay as the reference the guard tests compare the new table against.
+  return [pcbCalculationResultsSection(x)];
 }
 
 /**
@@ -1993,20 +2099,13 @@ export type PcbDetailBodySlot =
   | 'traceBanner'
   | 'unavailableCard'
   | 'flatCard'
+  | 'customCard'
   | 'mtdBand'
   | 'mtdCategory'
-  | 'mtdReliefs'
-  | 'mtdK2'
-  | 'mtdP'
-  | 'mtdFormula'
-  | 'mtdBracket'
-  | 'mtdPrior'
-  | 'mtdFloor'
-  | 'mtdNet'
-  | 'mtdSummary'
-  | 'mtdYear'
-  | 'mtdAdditional'
-  | 'mtdSteps'
+  // 84c6bd0d — sequence 9 from 9.2 on, as the LHDN slip's Steps 1 to 5 in one four-column table. It
+  // replaces the twelve cards mtdReliefs … mtdSteps, and every figure they showed is a row or an Other
+  // information entry of `pcbLhdnSteps` (app/payroll/pcb-detail/lhdn-steps.ts).
+  | 'mtdLhdnSteps'
   | 'lhdnWorksheet'
   | 'exemptions'
   | 'source';
@@ -2035,23 +2134,18 @@ const PCB_SEQUENCE_OF_SECTION: readonly (readonly [string, string])[] = [
 ];
 
 /**
- * SEQUENCE 9, IN THE ORDER THE SPECIFICATION SETS ITS OWN STEPS OUT, not in the order this screen grew.
+ * SEQUENCE 9, IN THE ORDER OF THE LHDN CALCULATION SLIP.
  *
- * The specification's worked examples (printed pp. 44-46) run: [A] category, then [B] chargeable income
- * for the year — inside which it says "Firstly determine value K2" and only then substitutes P — then [C]
- * the monthly deduction with M, R and B read off Table 1, then [D] the net deduction, then [E] the year's
- * total, then Steps 2 to 5 for additional remuneration. The reporter's own 9.1 to 9.9 is that sequence,
- * and this list is it.
+ * 9.1 is the employee's category, unchanged since r372 (the reporter asked for it to stay as it is). From
+ * 9.2 on, 84c6bd0d lays the working out as the slip's own Steps 1 to 5 — normal remuneration, the MTD to be
+ * deducted, the annual tax including additional remuneration, MTD (C) and the MTD that must be deducted —
+ * one row per figure in four columns, built once by `pcbLhdnSteps` for the screen and the PDF alike.
  *
- * ⚠️ NINE NUMBERS OVER MORE THAN NINE BOXES. The agency's [C] covers four of ours — the formula, the
- * Table 1 row it read M, R and B from, the accumulators Z and X it subtracts, and §E's floors — and its
- * [D] covers two. A continuation therefore carries `label: null` and keeps its own heading: repeating
- * "9.5" over four consecutive cards would defeat the one thing the numbering is for, which is being able
- * to point at a step.
- *
- * ⚠️ AND THE ORDER OF THE FOURTEEN CHANGED, WHICH IS THE REQUEST. Tax relief and the remuneration legs
- * used to sit BELOW the P formula that consumes them, and the calculation summary above everything. The
- * figures are untouched; only where they are read has moved.
+ * ⚠️ THE TWELVE CARDS IT REPLACES ARE NOT DROPPED, THEY ARE RE-SEATED. Relief, K₂, P, [C], the Table 1 row,
+ * the accumulators, the floors, [D], the summary, [E], the additional remuneration and the lettered steps
+ * each became rows of that table or entries in its Other information column, and the official slip's two
+ * numbered items (formerly the closing steps of this sequence) are its Steps 1 and 5.
+ * test/84c6bd0d-pcb-lhdn-steps.test.ts lists every figure the cards showed and finds each one in the table.
  */
 const PCB_MTD_STEPS: readonly {
   readonly label: string | null;
@@ -2059,28 +2153,15 @@ const PCB_MTD_STEPS: readonly {
   readonly heading: string;
 }[] = [
   { label: '9.1', slot: 'mtdCategory', heading: 'stepAHeading' },
-  { label: '9.2', slot: 'mtdReliefs', heading: 'reliefsHeading' },
-  { label: '9.3', slot: 'mtdK2', heading: 'k2Heading' },
-  { label: '9.4', slot: 'mtdP', heading: 'pHeading' },
-  { label: '9.5', slot: 'mtdFormula', heading: 'formulaHeading' },
-  { label: null, slot: 'mtdBracket', heading: 'bracketHeading' },
-  { label: null, slot: 'mtdPrior', heading: 'priorHeading' },
-  { label: null, slot: 'mtdFloor', heading: 'floorHeading' },
-  { label: '9.6', slot: 'mtdNet', heading: 'netHeading' },
-  { label: null, slot: 'mtdSummary', heading: 'summaryHeading' },
-  { label: '9.7', slot: 'mtdYear', heading: 'yearHeading' },
-  { label: '9.8', slot: 'mtdAdditional', heading: 'additionalHeading' },
-  { label: '9.9', slot: 'mtdSteps', heading: 'stepsHeading' },
+  { label: '9.2', slot: 'mtdLhdnSteps', heading: 'lhdnStepsHeading' },
 ];
 
 /**
- * The closing trio's place. The agency's own two numbered items are the LAST steps of sequence 9 — they
- * are printed under its "MTD CALCULATION" heading on the slip — and CALCULATION RESULTS is the reporter's
- * sequence 10, which is where the whole document lands.
+ * The closing band's place. CALCULATION RESULTS is the reporter's sequence 10, which is where the whole
+ * document lands. 84c6bd0d — the agency's two numbered items, which used to be placed here as the last steps
+ * of sequence 9, are Steps 1 and 5 of the LHDN-sequence table now and are no longer closing bands.
  */
 const PCB_CLOSING_PLACE: Readonly<Record<string, { readonly label: string | null; readonly band: PcbDetailBand }>> = {
-  slipStep1Heading: { label: null, band: 'step' },
-  slipStep2Heading: { label: null, band: 'step' },
   slipResultHeading: { label: '10', band: 'sequence' },
 };
 
@@ -2122,6 +2203,7 @@ export function pcbDetailLayout(p: {
 
   if (x.kind === 'unavailable'||x.kind==='not_subject') body('unavailableCard', null, 'card', 'summaryHeading');
   if (x.kind === 'flat') body('flatCard', null, 'card', 'flatHeading');
+  if (x.kind === 'custom') body('customCard', null, 'card', 'customHeading');
   if (x.kind === 'mtd') {
     body('mtdBand', '9', 'sequence', 'mtdCalculationHeading');
     for (const s of PCB_MTD_STEPS) body(s.slot, s.label, 'step', s.heading);

@@ -146,46 +146,31 @@ describe('r372 — the detail is ten numbered sequences, and the numbers are in 
     ]);
   });
 
-  it('criterion 12: sequence 9 is ONE section, and its working is numbered 9.1 to 9.9 beneath it', () => {
-    const l = fullLayout();
-    expect(labelsOf(l, 'step'), 'nine sub-steps, in the specification’s own order').toEqual([
-      '9.1', '9.2', '9.3', '9.4', '9.5', '9.6', '9.7', '9.8', '9.9',
-    ]);
+  it('criterion 12 (as re-sequenced by 84c6bd0d): sequence 9 is ONE section — 9.1 the category, 9.2 the LHDN steps', () => {
     /**
-     * THE ORDER IS THE BOARD'S, NOT THE ORDER THIS SCREEN GREW IN. Its worked examples (printed pp. 44-46
-     * of docs/forms/pcb-spec-2026-computerised-calculation.pdf — printed page = PDF page minus one) run:
-     * [A] category → [B] chargeable income, inside which "Firstly determine value K2" precedes the P
-     * substitution → [C] the monthly deduction, with M, R and B read off Table 1 once P is known → [D] the
-     * net deduction → [E] the year's total → Steps 2 to 5 for additional remuneration. Tax relief and the
-     * remuneration legs used to sit BELOW the P formula that consumes them, and the calculation summary
-     * above everything; both moved.
+     * 84c6bd0d (Release B, the reporter's approved plan) — "From section 9 onward, the rows follow the LHDN
+     * slip: Step 1 to Step 5, with each formula, its actual values and the result on the same row. Section
+     * 9.1 stays as it is." The r372 run 9.2 … 9.9 (reliefs, K₂, P, [C] with its three continuations, [D],
+     * summary, [E], additional remuneration, Steps 2 to 5, and the slip's own Step 1 / Step 2 sections) is
+     * now ONE numbered step whose body is the LHDN Steps 1 to 5 table. Every figure those cards showed is a
+     * row or an Other information entry of that table — test/84c6bd0d-pcb-lhdn-steps.test.ts proves it,
+     * datum by datum, against an independently written list.
      */
+    const l = fullLayout();
+    expect(labelsOf(l, 'step'), 'two numbered steps under sequence 9').toEqual(['9.1', '9.2']);
     const steps = l.filter((e) => e.band === 'step').map((e) => [e.label, e.heading]);
     expect(steps).toEqual([
       ['9.1', 'stepAHeading'],
-      ['9.2', 'reliefsHeading'],
-      ['9.3', 'k2Heading'],
-      ['9.4', 'pHeading'],
-      ['9.5', 'formulaHeading'],
-      // The agency's [C] covers four of our boxes — the formula, the Table 1 row, the accumulators it
-      // subtracts and §E's floors. A continuation carries NO number: repeating "9.5" over four consecutive
-      // cards would defeat the one thing the numbering is for, which is being able to point at a step.
-      [null, 'bracketHeading'],
-      [null, 'priorHeading'],
-      [null, 'floorHeading'],
-      ['9.6', 'netHeading'],
-      [null, 'summaryHeading'],
-      ['9.7', 'yearHeading'],
-      ['9.8', 'additionalHeading'],
-      ['9.9', 'stepsHeading'],
-      // The agency prints its own two numbered items UNDER its "MTD CALCULATION" heading, so they are the
-      // closing steps of sequence 9 and not sections of their own.
-      [null, 'slipStep1Heading'],
-      [null, 'slipStep2Heading'],
+      ['9.2', 'lhdnStepsHeading'],
     ]);
-    // FOURTEEN TOP-LEVEL CARDS BECAME FIFTEEN UNDER ONE HEADING. The extra one is 9.3, which is the
-    // remuneration legs lifted out of the P card so that K₂ has the numbered place the reporter asked for.
-    expect(steps.length, 'every card of the old working is still there, under sequence 9').toBe(15);
+    // None of the retired card headings survives as a section of its own on either surface.
+    const headings = l.map((e) => e.heading);
+    for (const gone of [
+      'reliefsHeading', 'k2Heading', 'pHeading', 'formulaHeading', 'bracketHeading', 'priorHeading', 'floorHeading',
+      'netHeading', 'summaryHeading', 'yearHeading', 'additionalHeading', 'stepsHeading', 'slipStep1Heading', 'slipStep2Heading',
+    ]) {
+      expect(headings, `${gone} is now rows of 9.2, not a section`).not.toContain(gone);
+    }
   });
 
   it('criterion 21: the numbered run is contiguous, and every section outside it says what it is', () => {
@@ -271,7 +256,12 @@ describe('r372 — the screen and the PDF cannot disagree about which sections t
       const decl = src.slice(at, src.indexOf(';', at));
       return new Set([...decl.matchAll(/'([A-Za-z0-9]+)'/g)].map((m) => m[1]));
     })();
-    expect(union.size, 'the union is not empty').toBeGreaterThan(15);
+    // 84c6bd0d — twelve slots since 9.2 … 9.9 became the one `mtdLhdnSteps` table. Pinned as the exact set
+    // (stronger than the old "more than fifteen"), so a slot added or dropped has to be argued for here.
+    expect([...union].sort()).toEqual([
+      'basisBanner', 'customCard', 'exemptions', 'flatCard', 'identification', 'lhdnWorksheet', 'mtdBand',
+      'mtdCategory', 'mtdLhdnSteps', 'source', 'traceBanner', 'unavailableCard',
+    ]);
     const drawn = (rel: string) => new Set([...code(rel).matchAll(/case '([A-Za-z0-9]+)':/g)].map((m) => m[1]));
     const onScreen = drawn(VIEW);
     const onPaper = drawn(SHARED);
@@ -304,14 +294,20 @@ describe('r372 — the screen and the PDF cannot disagree about which sections t
   });
 
   it('the five sections the PDF used to drop are in the list, so both surfaces carry them', () => {
+    // 84c6bd0d — reliefs, the bracket, the prior-month accumulators and the additional remuneration are no
+    // longer sections of their own: they are rows of the ONE 9.2 table both surfaces draw from
+    // `pcbLhdnSteps`. What stays pinned is that the table and the footer are in the shared list at all.
     const headings = fullLayout().map((e) => e.heading);
-    for (const h of ['reliefsHeading', 'bracketHeading', 'priorHeading', 'additionalHeading', 'sourceHeading']) {
-      expect(headings, `${h} was on the screen and absent from the PDF`).toContain(h);
+    for (const h of ['lhdnStepsHeading', 'sourceHeading']) {
+      expect(headings, `${h} must be in the one list both surfaces iterate`).toContain(h);
     }
-    // The currency note travelled with [D] on the screen only. It is not a section, so it is pinned where
-    // it is emitted: the document's own [D] body.
-    const netBody = code(SHARED).slice(code(SHARED).indexOf("case 'mtdNet':"), code(SHARED).indexOf("case 'mtdSummary':"));
-    expect(netBody, 'the unit is stated once on the paper too').toContain("t('currencyNote'");
+    // The currency note travels with the 9.2 table on BOTH surfaces; pinned where the paper emits it.
+    const stepsBody = code(SHARED).slice(code(SHARED).indexOf("case 'mtdLhdnSteps':"), code(SHARED).indexOf("case 'lhdnWorksheet':"));
+    expect(stepsBody.length, 'the 9.2 body was found').toBeGreaterThan(100);
+    expect(stepsBody, 'the unit is stated once on the paper too').toContain("t('currencyNote'");
+    const screenBody = code(VIEW).slice(code(VIEW).indexOf("case 'mtdLhdnSteps':"), code(VIEW).indexOf("case 'lhdnWorksheet':"));
+    expect(screenBody.length, 'the 9.2 screen body was found').toBeGreaterThan(100);
+    expect(screenBody, 'and on the screen').toContain("t('currencyNote'");
   });
 });
 
@@ -416,7 +412,10 @@ describe('r372 — sequence 2 shows how many children are on record AND the weig
     // next to. test/r369-pcb-child-count-null.test.ts counts TWO screen sites; that count is re-asserted
     // here so a body moved into the new switch cannot quietly drop one.
     const view = code(VIEW);
-    expect((view.match(/trace\?\.childCount\s*!=\s*null/g) ?? []).length, 'both screen rows').toBe(2);
+    // 84c6bd0d — the relief-breakdown row is now the C row of the shared LHDN Steps model, which both
+    // surfaces paint; the view keeps its 9.1 row. One guard each, counted.
+    expect((view.match(/trace\?\.childCount\s*!=\s*null/g) ?? []).length, 'the 9.1 screen row').toBe(1);
+    expect((code('app/payroll/pcb-detail/lhdn-steps.ts').match(/\bt\?\.childCount\s*!=\s*null/g) ?? []).length, 'the 9.2 C row').toBe(1);
     expect(code(SHARED), 'and the PDF, which printed the literal "null"').toContain('trace?.childCount != null');
   });
 });

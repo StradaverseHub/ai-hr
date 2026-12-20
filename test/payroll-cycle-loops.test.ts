@@ -297,7 +297,7 @@ describe('the Salary payroll loop',()=>{
   expect(runs.map(row=>row.subjectKey).sort()).toEqual([fx.june,fx.bonus,fx.offCycle].map(id=>`salaryrun:${id}`).sort());
   for(const row of runs)expect(row).toMatchObject({state:'open',recipient:'payroll',employmentId:null});
   const facts=(id:string)=>runs.find(row=>row.subjectKey===`salaryrun:${id}`)!.facts;
-  expect(facts(fx.june)).toMatchObject({payPeriod:JUNE,runType:'regular',runSeq:1,status:'processed',stale:false,employees:7,detectors:11,bank:'match'});
+  expect(facts(fx.june)).toMatchObject({payPeriod:JUNE,runType:'regular',runSeq:1,status:'processed',stale:false,employees:7,detectors:15,bank:'match'});
   expect(facts(fx.bonus)).toMatchObject({payPeriod:JUNE,runType:'bonus',runSeq:2,status:'processed',employees:1,bank:'match'});
   expect(facts(fx.offCycle)).toMatchObject({payPeriod:JUNE,runType:'off_cycle',runSeq:3,status:'draft',bank:'not_ready'});
   // The statutory rule version the run stamped is the one in force: nothing newer.

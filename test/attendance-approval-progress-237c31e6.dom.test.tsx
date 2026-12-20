@@ -11,7 +11,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
-const catalogues = { en, ms, ta, th, vi: vi_, zh } as const;
+const catalogues = typedCatalogues({ en, ms, ta, th, vi: vi_, zh });
 const language = vi.hoisted(() => ({ current: 'en' as 'en' | 'ms' | 'ta' | 'th' | 'vi' | 'zh' }));
 vi.mock('next-intl/server', () => ({
   getLocale: async () => language.current,
@@ -20,6 +20,7 @@ vi.mock('next-intl/server', () => ({
 import { AttendanceWorkflowProgress } from '../components/attendance-workflow-progress';
 import { AttendanceSubmissionRouteProgress } from '../components/attendance-route-progress';
 import { attendanceLevelStatuses, attendanceProgressMessage, attendanceRouteLevelStatuses } from '../lib/attendance-progress';
+import {typedCatalogues} from './helpers/message-catalogues';
 afterEach(() => { cleanup(); language.current = 'en'; });
 
 const FIRST = '00000000-0000-4000-8000-000000000004', SECOND = '00000000-0000-4000-8000-000000000002', THIRD = '00000000-0000-4000-8000-000000000003';

@@ -11,6 +11,7 @@ import {z} from 'zod';
 import {PERSONNEL_SOCSO_CATEGORIES,PERSONNEL_EIS_CATEGORIES,PERSONNEL_CHILD_RELIEF_MODES,PERSONNEL_TAX_RESIDENCIES} from '../../lib/personnel-choice-vocabulary';
 import { writeTaxCircumstance, type TaxCircumstance } from './tax-circumstance';
 import {saveTaxSelectionMYTx,selectedSchemeOk,TaxSelectionError,taxSelectionContextMY} from './tax-selection';
+import {isCustomPcbScheme} from './tax-selection-codes';
 /**
  * Malaysia statutory profile (localization pack, per ADR-0008). Per-Person statutory
  * identity: IC, EPF, SOCSO, tax, EIS eligibility, bank. IC format is validated; tenant-wide duplicate admission is enforced by the database policy.
@@ -22,6 +23,8 @@ import { company,companyStatutoryMy, domainEvent, employeeStatutoryMy, employeeT
 import { CHILD_RELIEF_CATEGORY_KEYS, DEFAULT_MY_STATUTORY, type HrdfStatus } from './statutory-tables';
 import { MY_STATES } from './holidays';
 import { customHolderGaps, IncompleteCustomHolderError } from '../../lib/custom-holder';
+import { todayInKualaLumpur } from '../../lib/hr-date';
+import { isCalendarDate } from '../../lib/calendar-date';
 import type { EpfMode } from './payroll';
 import { InvalidEpfElectionError, resolveEpfElection } from './epf-election';
 
@@ -39,6 +42,24 @@ export class InvalidICError extends Error {
  *  r393 (685d2380 step 3b) — the class moved with the rule it reports to ./epf-election.ts; re-exported
  *  here so every existing importer keeps working. */
 export { InvalidEpfElectionError };
+
+/** Board f9b437f4 — "Date first registered with PERKESO" is not a real calendar day, or is after today (Kuala Lumpur). */
+export class InvalidPerkesoRegistrationDateError extends Error {
+  constructor() {
+    super('Date first registered with PERKESO must be a real date, no later than today');
+    this.name = 'InvalidPerkesoRegistrationDateError';
+  }
+}
+
+/** Board f9b437f4 — the stored form of "Date first registered with PERKESO": undefined = not sent (the full-row
+ *  setter keeps the stored value), blank or null = clear it, otherwise a real calendar day no later than today. */
+export function readPerkesoRegistrationDateMY(value: string | null | undefined, today: string = todayInKualaLumpur()): string | null | undefined {
+  if (value === undefined) return undefined;
+  const day = (value ?? '').trim();
+  if (!day) return null;
+  if (!isCalendarDate(day) || day > today) throw new InvalidPerkesoRegistrationDateError();
+  return day;
+}
 
 /** 1.2.4 Zakat — an invalid zakat election (bad state, method, or a missing required amount). */
 export class InvalidZakatSetupError extends Error {
@@ -174,6 +195,14 @@ export type StatutoryInput = {
    *  !== 'none') so a caller can send EITHER the category OR the boolean and stay consistent. */
   socsoCategory?: SocsoCategory | string | null;
   eisCategory?: EisCategory | string | null;
+  /** Board f9b437f4 — "Date first registered with PERKESO" (yyyy-mm-dd). Read only by Auto for a non-citizen (the age
+   *  on this date picks the SOCSO category). UNDEFINED KEEPS THE STORED VALUE (this setter is a full-row overwrite, and
+   *  most callers have no such field); null or blank clears it. A date after today is refused. */
+  perkesoFirstRegisteredOn?: string | null;
+  /** Board f9b437f4 revision 3 — "Malaysian Permanent Resident" on the SOCSO & EIS card: with a Nationality that is filled
+   *  in and not Malaysian, SOCSO and EIS on Auto are calculated as for a Malaysian. Never read for EPF. UNDEFINED KEEPS THE
+   *  STORED VALUE (a full-row setter, and most callers have no such field); a new row without it is false. */
+  socsoEisPermanentResident?: boolean | null;
   /** SOCSO & EIS statutory controls (item 5a461b99). `subjectToSocso`/`subjectToSkbbk` gate whether that
    *  scheme is contributed at all (unchecked ⇒ zero). `employerBears*` keep the scheme computed + reported in
    *  full but fund the employee's share from employer cost instead of deducting it from net (payroll wiring). */
@@ -255,6 +284,10 @@ function normalizeStatutoryInputMY(p:StatutoryInput){
   const eisCategory: EisCategory = eisCatRaw ?? ((p.eisEligible ?? true) ? 'auto' : 'none');
   const subjectToSocso = socsoCategory !== 'none';
   const eisEligible = eisCategory !== 'none';
+  // Board f9b437f4 — undefined (not sent) is resolved to the stored value by the preparers below.
+  const perkesoFirstRegisteredOn = readPerkesoRegistrationDateMY(p.perkesoFirstRegisteredOn);
+  // Board f9b437f4 revision 3 — likewise: undefined (not sent) keeps the stored tick; a new row without it is false.
+  const socsoEisPermanentResident = p.socsoEisPermanentResident == null ? undefined : p.socsoEisPermanentResident === true;
   const values = {
     icNumber,
     epfNumber: p.epfNumber ?? null,
@@ -267,6 +300,8 @@ function normalizeStatutoryInputMY(p:StatutoryInput){
     eisEligible,
     socsoCategory,
     eisCategory,
+    perkesoFirstRegisteredOn: perkesoFirstRegisteredOn ?? null,
+    socsoEisPermanentResident: socsoEisPermanentResident ?? false,
     // SOCSO & EIS statutory controls (item 5a461b99). Defaults preserve existing behaviour: subject_to_socso
     // on, employer_bears_* off. subject_to_skbbk defaults to false (reporter-approved for new employees;
     // migration 0198 backfilled pre-existing rows to true) — but on the setter path we default an
@@ -307,10 +342,11 @@ function normalizeStatutoryInputMY(p:StatutoryInput){
     zakatEffectiveFrom: zakat.zakatEffectiveFrom,
     zakatEffectiveTo: zakat.zakatEffectiveTo,
   };
-  return {values,epf,zakat};
+  return {values,epf,zakat,keepPerkesoFirstRegisteredOn:perkesoFirstRegisteredOn===undefined,
+    keepSocsoEisPermanentResident:socsoEisPermanentResident===undefined};
 }
 async function prepareStatutoryProfileMYTx(tx:Tx,p:StatutoryInput,normalized=normalizeStatutoryInputMY(p)){
-  const {values,epf,zakat}=normalized;
+  const {values,epf,zakat,keepPerkesoFirstRegisteredOn,keepSocsoEisPermanentResident}=normalized;
     const [existing] = await tx
       .select({
         id: employeeStatutoryMy.id,
@@ -328,6 +364,13 @@ async function prepareStatutoryProfileMYTx(tx:Tx,p:StatutoryInput,normalized=nor
         employerBearsEis: employeeStatutoryMy.employerBearsEis,
         employerBearsSkbbk: employeeStatutoryMy.employerBearsSkbbk,
         employerBearsEpf: employeeStatutoryMy.employerBearsEpf,
+        // Board f9b437f4 — both pick the Auto SOCSO category (and citizenship the EPF rule and EIS), so a change to
+        // either marks the processed runs it makes stale; the entry date is also kept when a caller does not send it.
+        epfCitizenship: employeeStatutoryMy.epfCitizenship,
+        perkesoFirstRegisteredOn: employeeStatutoryMy.perkesoFirstRegisteredOn,
+        // Board f9b437f4 revision 3 — the Permanent Resident tick decides SOCSO and EIS residency with the Nationality;
+        // a change marks processed runs, and a caller that does not send it keeps it.
+        socsoEisPermanentResident: employeeStatutoryMy.socsoEisPermanentResident,
         // Item 70b14723 — the EPF election's BEFORE side. Read here (not derived, not guessed) so the event
         // below can carry a before/after for the mode, the rates and the typed amounts together.
         epfMode: employeeStatutoryMy.epfMode,
@@ -336,6 +379,22 @@ async function prepareStatutoryProfileMYTx(tx:Tx,p:StatutoryInput,normalized=nor
         epfEmployeeAmount: employeeStatutoryMy.epfEmployeeAmount,
         epfEmployerAmount: employeeStatutoryMy.epfEmployerAmount,
         epfManualReason: employeeStatutoryMy.epfManualReason,
+        // 124a979e — the Zakat election and the tax inputs this full-row save also overwrites, read so a change to
+        // them marks the processed runs it makes stale (finishStatutoryProfileWriteMYTx). Not on the event.
+        zakatActive: employeeStatutoryMy.zakatActive,
+        zakatState: employeeStatutoryMy.zakatState,
+        zakatMethod: employeeStatutoryMy.zakatMethod,
+        zakatPercent: employeeStatutoryMy.zakatPercent,
+        zakatFixed: employeeStatutoryMy.zakatFixed,
+        zakatEffectiveFrom: employeeStatutoryMy.zakatEffectiveFrom,
+        zakatEffectiveTo: employeeStatutoryMy.zakatEffectiveTo,
+        numChildren: employeeStatutoryMy.numChildren,
+        isResident: employeeStatutoryMy.isResident,
+        tp3Year: employeeStatutoryMy.tp3Year,
+        tp3NetRemuneration: employeeStatutoryMy.tp3NetRemuneration,
+        tp3EpfClaimed: employeeStatutoryMy.tp3EpfClaimed,
+        tp3PcbPaid: employeeStatutoryMy.tp3PcbPaid,
+        tp3ZakatPaid: employeeStatutoryMy.tp3ZakatPaid,
       })
       .from(employeeStatutoryMy)
       .where(eq(employeeStatutoryMy.personId, p.personId))
@@ -344,10 +403,22 @@ async function prepareStatutoryProfileMYTx(tx:Tx,p:StatutoryInput,normalized=nor
     if(p.taxCircumstance!==undefined && existing && (p.expectedApplicabilityEpoch!==undefined ? p.expectedApplicabilityEpoch!==existing.taxApplicabilityEpoch : existing.taxApplicabilityEpoch!==0))throw new TaxSelectionError('stale_context');
     const circumstance = writeTaxCircumstance({key:p.taxCircumstance,category:p.taxCategory,beforeKey:existing?.taxCircumstance,beforeCategory:existing?.taxCategory,epoch:existing?.taxApplicabilityEpoch});
     Object.assign(values,circumstance);
+    // Board f9b437f4 — a caller that did not send the PERKESO entry date keeps the stored one.
+    if(keepPerkesoFirstRegisteredOn&&existing)values.perkesoFirstRegisteredOn=existing.perkesoFirstRegisteredOn;
+    // Board f9b437f4 revision 3 — the same for the Permanent Resident tick.
+    if(keepSocsoEisPermanentResident&&existing)values.socsoEisPermanentResident=existing.socsoEisPermanentResident;
     return {values,epf,zakat,existing};
 }
+/** prepareStatutoryProfileMYTx for a person known to have no statutory row yet (the employee import's set path,
+ * core/employee-import-set.ts, reads that none exists under the same row locks): the same values, no `existing`. */
+export function prepareNewStatutoryProfileMY(p:StatutoryInput):Awaited<ReturnType<typeof prepareStatutoryProfileMYTx>>{
+  const {values,epf,zakat}=normalizeStatutoryInputMY(p);
+  Object.assign(values,writeTaxCircumstance({key:p.taxCircumstance,category:p.taxCategory,beforeKey:undefined,beforeCategory:undefined,epoch:undefined}));
+  // As prepareStatutoryProfileMYTx returns when its read finds no row (the select's element type omits undefined).
+  return {values,epf,zakat,existing:undefined as unknown as Awaited<ReturnType<typeof prepareStatutoryProfileMYTx>>['existing']};
+}
 async function writeStatutoryProfileMYTx(tx:Tx,ctx:SessionContext,p:StatutoryInput,prepared:Awaited<ReturnType<typeof prepareStatutoryProfileMYTx>>){
-    const {values,epf,zakat,existing}=prepared;
+    const {values,existing}=prepared;
     let id: string;
     if (existing) {
       await tx
@@ -369,11 +440,18 @@ async function writeStatutoryProfileMYTx(tx:Tx,ctx:SessionContext,p:StatutoryInp
       eventType: existing ? 'statutory.my.updated' : 'statutory.my.created',
       actor: actorOf(ctx),
       subjectEmploymentId: await subjectEmploymentForPerson(tx, ctx.tenantId, p.personId),
-      // Carry the resolved EPF + zakat election on the event so a mode change is reconstructable from the
-      // log alone (CLAUDE.md substrate discipline). Rates are decimals (e.g. '0.1500') or null. The zakat
-      // percent/fixed are config rates, not per-payslip cleartext pay (ADR-0030), so they may be recorded.
-      payload: {
-        personId: p.personId,
+      payload: statutoryProfileEventPayloadMY(p.personId, prepared),
+    },{returnId:true});
+    return finishStatutoryProfileWriteMYTx(tx, ctx, p, prepared, id, eventId as string);
+}
+
+/** The `statutory.my.created` / `statutory.my.updated` payload. Shared with the employee import's set path
+ * (core/employee-import-set.ts). Carry the resolved EPF + zakat election on the event so a mode change is
+ * reconstructable from the log alone (CLAUDE.md substrate discipline). Rates are decimals (e.g. '0.1500') or null.
+ * The zakat percent/fixed are config rates, not per-payslip cleartext pay (ADR-0030), so they may be recorded. */
+export function statutoryProfileEventPayloadMY(personId: string, {values, epf, zakat, existing}: Awaited<ReturnType<typeof prepareStatutoryProfileMYTx>>) {
+  return {
+        personId,
         // AFTER-ONLY, AND KEPT. These three were the whole EPF record on this event before item 70b14723,
         // and `test/epf-modes.test.ts` pins them as the substrate-discipline claim; a reader of the event
         // stream would break if they moved. The reconstructable before/after lives in `epfElection` below —
@@ -433,6 +511,10 @@ async function writeStatutoryProfileMYTx(tx:Tx,ctx:SessionContext,p:StatutoryInp
                 // Item 0d9bb2da — EPF employer-bears before/after so a compliance auditor can reconstruct
                 // who toggled it and when, from the event log alone.
                 employerBearsEpf: existing.employerBearsEpf,
+                // Board f9b437f4 — the PERKESO entry date that picks a non-citizen's Auto category.
+                perkesoFirstRegisteredOn: existing.perkesoFirstRegisteredOn,
+                // Board f9b437f4 revision 3 — "Malaysian Permanent Resident" (SOCSO and EIS residency).
+                socsoEisPermanentResident: existing.socsoEisPermanentResident,
               }
             : null,
           after: {
@@ -445,24 +527,50 @@ async function writeStatutoryProfileMYTx(tx:Tx,ctx:SessionContext,p:StatutoryInp
             employerBearsEis: values.employerBearsEis,
             employerBearsSkbbk: values.employerBearsSkbbk,
             employerBearsEpf: values.employerBearsEpf,
+            perkesoFirstRegisteredOn: values.perkesoFirstRegisteredOn,
+            socsoEisPermanentResident: values.socsoEisPermanentResident,
           },
         },
-      },
-    },{returnId:true});
+  };
+}
+async function finishStatutoryProfileWriteMYTx(tx:Tx,ctx:SessionContext,p:StatutoryInput,{values,existing}:Awaited<ReturnType<typeof prepareStatutoryProfileMYTx>>,id:string,eventId:string){
     // 3244584c — a changed EPF election or SOCSO/EIS control changes what a processed run computed. These
     // settings carry no effective date, so every processed run that paid the person is marked. A save that
     // leaves them as they were (an IC or address edit on the same form) marks nothing.
-    if (existing && STATUTORY_RECALC_FIELDS_MY.some((k) => String(existing[k] ?? '') !== String(values[k] ?? ''))) {
-      const { markRunsAffectedByEmploymentChangeTx } = await import('../../packs/payroll/service');
-      await markRunsAffectedByEmploymentChangeTx(tx, ctx, { personId: p.personId, category: 'statutory', from: null });
+    //
+    // 124a979e — the same for the Zakat election (Zakat) and for the tax inputs this full-row save carries (category,
+    // circumstance, children, residency and the TP3 opening balances: Tax settings). None of them has an effective
+    // date the payroll engine reads (the Zakat effective dates are display-only, see StatutoryInput), so every
+    // processed run of the person that is not closed is marked. One read and one lock set for all categories.
+    if (existing) {
+      // `values` also carries the circumstance writeTaxCircumstance assigned onto it (prepareStatutoryProfileMYTx).
+      const before = existing as Record<string, unknown>, after = values as Record<string, unknown>;
+      const moved = (fields: readonly string[]) => fields.some((k) => String(before[k] ?? '') !== String(after[k] ?? ''));
+      const categories: ('statutory' | 'zakat' | 'tax_profile')[] = [];
+      if (moved(STATUTORY_RECALC_FIELDS_MY)) categories.push('statutory');
+      if (moved(ZAKAT_RECALC_FIELDS_MY)) categories.push('zakat');
+      if (moved(TAX_RECALC_FIELDS_MY)) categories.push('tax_profile');
+      if (categories.length) {
+        const { markRunsAffectedByEmploymentChangeTx } = await import('../../packs/payroll/service');
+        await markRunsAffectedByEmploymentChangeTx(tx, ctx, { personId: p.personId, category: categories, from: null });
+      }
     }
     return { id,eventId };
 }
 
-/** 3244584c — the statutory-profile columns the payroll engine reads (read on the `existing` projection). */
-const STATUTORY_RECALC_FIELDS_MY = ['subjectToSocso','socsoCategory','eisCategory','eisEligible','subjectToSkbbk',
+/** 3244584c — the statutory-profile columns the payroll engine reads (read on the `existing` projection). Board f9b437f4
+ *  adds the EPF citizenship status (the EPF rule) and the PERKESO entry date; revision 3 the Permanent Resident tick
+ *  (SOCSO and EIS residency, with the Nationality, whose own change is marked by the profile writer, core/org.ts). */
+export const STATUTORY_RECALC_FIELDS_MY = ['subjectToSocso','socsoCategory','eisCategory','eisEligible','subjectToSkbbk',
   'employerBearsSocso','employerBearsEis','employerBearsSkbbk','employerBearsEpf','epfMode','epfEmployeeRate',
-  'epfEmployerRate','epfEmployeeAmount','epfEmployerAmount'] as const;
+  'epfEmployerRate','epfEmployeeAmount','epfEmployerAmount','epfCitizenship','perkesoFirstRegisteredOn',
+  'socsoEisPermanentResident'] as const;
+/** 124a979e — every Zakat election column (the approved plan: any Zakat column change flags the employee). */
+const ZAKAT_RECALC_FIELDS_MY = ['zakatActive','zakatState','zakatMethod','zakatPercent','zakatFixed',
+  'zakatEffectiveFrom','zakatEffectiveTo'] as const;
+/** 124a979e — the tax inputs of the full-row statutory save that move PCB (the TP3 opening balances included). */
+const TAX_RECALC_FIELDS_MY = ['taxCategory','taxCircumstance','numChildren','isResident','tp3Year','tp3NetRemuneration',
+  'tp3EpfClaimed','tp3PcbPaid','tp3ZakatPaid'] as const;
 
 export async function setStatutoryProfileMY(ctx:SessionContext,p:StatutoryInput,outerTx?:Tx){
   ctx=captureStatutoryContext(ctx);p=structuredClone(p);
@@ -541,6 +649,17 @@ export async function setTp3ProfileMY(ctx: SessionContext, p: Tp3Input,outerTx?:
       .set({ ...values, updatedAt: sql`now()` })
       .where(eq(employeeStatutoryMy.id, existing.id)).returning({ancillaryHash:tp3AncillaryHashMY});
     if(!written||written.ancillaryHash!==existing.ancillaryHash)throw new Error('TP3 ancillary source changed');
+    // 124a979e — the TP3 opening balances seed PCB for their assessment year: when they moved, mark the person's
+    // processed runs (not closed) from January of the earlier of the old and new tp3 year to the end of the later.
+    const moved = (['tp3Year','tp3NetRemuneration','tp3EpfClaimed','tp3PcbPaid'] as const)
+      .some((k) => String(existing[k] ?? '') !== String(values[k] ?? ''));
+    const years = [existing.tp3Year, values.tp3Year].filter((y): y is number => Number.isInteger(y));
+    if (moved) {
+      const { markRunsAffectedByEmploymentChangeTx } = await import('../../packs/payroll/service');
+      await markRunsAffectedByEmploymentChangeTx(tx, ctx, years.length
+        ? { personId: p.personId, category: 'tax_profile', from: `${Math.min(...years)}-01-01`, until: `${Math.max(...years) + 1}-01-01` }
+        : { personId: p.personId, category: 'tax_profile', from: null });
+    }
     const eventId=await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'employee-statutory',
@@ -1259,6 +1378,9 @@ export type TaxInput = {
   taxCategory?: number;
   taxCircumstance?: TaxCircumstance | string | null;
   taxResidency?: TaxResidency | string | null;
+  /** ADR 0183 — the HR-entered number of a custom PCB Income Tax Resident choice (RM or %), as typed. Read only
+   *  with an employmentId: the employer-scoped selection owns it (saveTaxSelectionMYTx validates it). */
+  customPcbValue?: string | null;
   numChildren?: number;
   childReliefMode?: ChildReliefMode | string | null;
   employerBearsTax?: boolean;
@@ -1294,6 +1416,17 @@ export type TaxInput = {
   provenance?: TaxWriteProvenance;
 };
 
+/** Key-order-independent JSON (jsonb returns keys in its own order), null for undefined. */
+function stableJsonMY(v: unknown): string {
+  const norm = (x: unknown): unknown => Array.isArray(x) ? x.map(norm)
+    : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x as object).sort().map((k) => [k, norm((x as Record<string, unknown>)[k])]))
+    : x ?? null;
+  return JSON.stringify(norm(v));
+}
+/** 124a979e — the Identification & Tax card's columns the PCB calculation reads (not the reference number). */
+const TAX_PROFILE_RECALC_FIELDS_MY = ['taxCategory','taxCircumstance','numChildren','childReliefMode','taxResidency',
+  'isResident','employerBearsTax','disabledIndividual','disabledSpouse','childReliefTable'] as const;
+
 /** R46 47146ea3 — who/what moved a tax figure. See TaxInput.provenance. */
 export type TaxWriteProvenance = 'auto_child_relief';
 
@@ -1310,6 +1443,8 @@ export async function setTaxProfileMY(ctx: SessionContext, p: TaxInput,
   outerTx?: Tx) {
   ctx=captureStatutoryContext(ctx);p=structuredClone(p);
   if(p.taxResidency!=null&&p.taxResidency!=='none'&&!selectedSchemeOk(p.taxResidency))throw new TaxSelectionError('invalid_scheme');
+  // A custom PCB method is an employer decision with its own number; a person-only write has neither.
+  if(!p.employmentId&&isCustomPcbScheme(p.taxResidency))throw new TaxSelectionError('invalid_scheme');
   const residency: TaxResidency =
     p.taxResidency != null && isTaxResidency(String(p.taxResidency)) ? (String(p.taxResidency) as TaxResidency) : 'resident';
   const mode: ChildReliefMode =
@@ -1366,7 +1501,7 @@ export async function setTaxProfileMY(ctx: SessionContext, p: TaxInput,
     await tx.update(employeeStatutoryMy).set(circumstance).where(eq(employeeStatutoryMy.id,existing.id));
     if(p.employmentId){
       if(!p.expectedCompanyId||circumstance.taxCircumstance!=='none'&&!selectedSchemeOk(p.taxResidency))throw new TaxSelectionError('stale_context');
-      await saveTaxSelectionMYTx(tx,ctx,{employmentId:p.employmentId,personId:p.personId,scheme:circumstance.taxCircumstance==='none'?'none':String(p.taxResidency),expectedCompanyId:p.expectedCompanyId,expectedVersion:p.expectedSelectionVersion});
+      await saveTaxSelectionMYTx(tx,ctx,{employmentId:p.employmentId,personId:p.personId,scheme:circumstance.taxCircumstance==='none'?'none':String(p.taxResidency),customValue:p.customPcbValue,expectedCompanyId:p.expectedCompanyId,expectedVersion:p.expectedSelectionVersion});
     }
     // Scoped field owns scheme. Person-only partial writers never alter that owner; scoped edits
     // preserve legacy person provenance rather than silently changing another employer's category.
@@ -1375,6 +1510,15 @@ export async function setTaxProfileMY(ctx: SessionContext, p: TaxInput,
       .update(employeeStatutoryMy)
       .set({ ...persisted, updatedAt: sql`now()` })
       .where(eq(employeeStatutoryMy.id, existing.id));
+    // 124a979e — a changed tax category, circumstance, child relief, residency, employer-bears-tax or disability
+    // relief moves PCB on every processed run that paid the person. None of them carries an effective date, so every
+    // processed run of theirs that is not closed is marked (the tax reference number alone moves no money). The
+    // employer-scoped scheme marks its own employment in saveTaxSelectionMYTx.
+    const before = existing as Record<string, unknown>, after = persisted as Record<string, unknown>;
+    if (TAX_PROFILE_RECALC_FIELDS_MY.some((k) => stableJsonMY(before[k]) !== stableJsonMY(after[k]))) {
+      const { markRunsAffectedByEmploymentChangeTx } = await import('../../packs/payroll/service');
+      await markRunsAffectedByEmploymentChangeTx(tx, ctx, { personId: p.personId, category: 'tax_profile', from: null });
+    }
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'employee-statutory',

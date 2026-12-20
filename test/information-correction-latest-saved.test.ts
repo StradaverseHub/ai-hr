@@ -188,11 +188,14 @@ describe('a flat label and the Direct Superior (Excel)',()=>{
 });
 
 describe('Organisation Hire Correction',()=>{
- it('is the latest saved correction: it passes the boundary an earlier correction set for the same field',async()=>{
+ it('stops at the boundary an earlier dated correction deliberately set for the same field',async()=>{
+  // Board 7266d016 (owner decision at plan review, 4 Dec 2026) narrows revision 4 for Correct Hire Details: a value a
+  // later record deliberately set stops the hire correction; only an inherited value carries it. Revision 4 expected
+  // [[HIRED,deptC],['2026-01-01',deptC]] here (it walked through the correction's boundary).
   const id=await hire('LS-HIRE');
   await correct(id,{departmentId:b.deptB},'2026-01-01');
   await correctHireDetails(ctx(),{employmentId:id,reason:'Fictional hire correction',changes:{departmentId:deptC}});
-  expect((await versions(id)).map(v=>[v.validFrom,v.departmentId])).toEqual([[HIRED,deptC],['2026-01-01',deptC]]);
+  expect((await versions(id)).map(v=>[v.validFrom,v.departmentId])).toEqual([[HIRED,deptC],['2026-01-01',b.deptB]]);
  });
  it('still stops at a recorded movement of the field',async()=>{
   const id=await hire('LS-HIRE-MOVE');

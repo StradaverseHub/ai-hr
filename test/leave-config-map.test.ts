@@ -22,7 +22,9 @@ import { SCREENS } from '../lib/permissions';
 import { leavePack, LEAVE_ADMIN_DESTINATIONS } from '../packs/leave';
 
 const declaredRoutes = new Set(
-  SCREENS.filter((s) => s.screenKey === 'leaveConfig' || s.screenKey === 'leaveApproval').flatMap(
+  // 73772a36 — `leaveManagement` (Leave > HR > Leave Management) is the third screen key a map entry may sit
+  // on: its own Function Access row, guarded like Employee Leave Inquiry because it reads the same employees.
+  SCREENS.filter((s) => s.screenKey === 'leaveConfig' || s.screenKey === 'leaveApproval' || s.screenKey === 'leaveManagement').flatMap(
     (s) => [...s.routes, s.href],
   ),
 );
@@ -171,12 +173,7 @@ describe('a6fe37fc — the leave configuration map', () => {
       'sharedGroups',
       'balanceHealth',
       'adjustments',
-      // 3f15ffdb (r362) — UPDATED, NOT LOOSENED: `leaveHistoryImport` sits immediately after
-      // `adjustments`, because its ROW does. It is a group of ONE rather than a third tab of the
-      // `adjustments` group, and that is the item rather than a detail: a tab there would inherit that
-      // row's heading and its "change an employee's balance" description, which is the one thing an
-      // importer that writes leave_request rows and no ledger row must never be read as doing.
-      'leaveDataImport',
+      // 3f15ffdb (r362) / r378 — `leaveDataImport` stood here, directly after `adjustments`; 67ecc50f moved it LAST.
       // db55d08a (r369) — UPDATED, NOT LOOSENED: `leaveBfImport` sits immediately after
       // `leaveHistoryImport`, because its ROW does. It is a group of ONE rather than a tab of either
       // importer beside it, and that is the item rather than a detail: a tab of the row above would inherit
@@ -196,12 +193,21 @@ describe('a6fe37fc — the leave configuration map', () => {
       // Config page), so the two orders still agree — the agreement below is over the rows whose
       // destinations live under the module, and this is the last of those.
       'specialSetting',
+      // f03e1456 — Leave Reasons, after Special Setting as its row (a Leave > Settings card) is.
+      'leaveReasons',
+      // 73772a36 — Leave Management, because its row (a Leave > HR row since revision 3) follows Leave Reasons.
+      'leaveManagement',
+      // 67ecc50f — UPDATED, NOT LOOSENED: `leaveDataImport` is LAST, because its row is now the last Leave >
+      // Settings card. Still a group of ONE (asserted below), so no tab row is drawn for it.
+      'leaveDataImport',
     ]);
     const byGroup = Object.fromEntries(LEAVE_CONFIG_MAP.map((g) => [g.id, g.items.map((i) => i.id)]));
     // The two rows with tabs, exactly as the approved pictures draw them; the other three own one screen.
     // 7f69bd71 — TWO tabs each: `entitlementArchive` and `ledgerArchive` left the rows for the Reset
     // records sub-screen (its own test: test/reset-records-screen.test.ts). Put either back and this fails.
-    expect(byGroup.entitlements).toEqual<LeaveConfigScreenId[]>(['leaveTypes', 'entitlementTables']);
+    // 9fc1a7ab — Leave Configuration: four tabs, in the approved order (Leave Type · Leave Policy · Entitlement Table ·
+    // Employee Assignment).
+    expect(byGroup.entitlements).toEqual<LeaveConfigScreenId[]>(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment']);
     // r279 — one screen, so no tab row is drawn for it (`LeaveConfigMap` returns null below two items).
     expect(byGroup.balanceHealth).toEqual<LeaveConfigScreenId[]>(['balanceHealth']);
     // 50d9b809 — one screen, so no tab row is drawn for it; the page carries only the Back to Leave Settings link.
@@ -232,5 +238,9 @@ describe('a6fe37fc — the leave configuration map', () => {
     // Special Setting; the rail is two levels, so the row IS Special Setting and the setting is its page.
     // A SECOND special setting later becomes a second item here and the strip appears by itself.
     expect(byGroup.specialSetting).toEqual<LeaveConfigScreenId[]>(['specialSetting']);
+    // 73772a36 — one screen (the workspace draws its own four tabs inside the page, not a map tab row).
+    expect(byGroup.leaveManagement).toEqual<LeaveConfigScreenId[]>(['leaveManagement']);
+    // f03e1456 — one screen, so no tab row is drawn.
+    expect(byGroup.leaveReasons).toEqual<LeaveConfigScreenId[]>(['leaveReasons']);
   });
 });

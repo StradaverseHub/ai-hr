@@ -726,3 +726,31 @@ This amends; the sections above are unchanged and remain binding.
 These decisions grant no deployment and prove no implementation, gate result or installation.
 
 WP8 preserves the narrower observations from focused run 40944662433: the delegated leave offer/native decision admitted the stand-in while review preparation refused a private employment projection; the separate delegated-approvals follow-up replaces that projection with its existing request-bound subject owner after unchanged authority and locks. Its new candidate must prove full delegate parity. The native MY statutory setter also admitted another-company HR while the reviewed source required company Workforce/Payroll scope and all sensitive field categories. That Assistant refusal remains deliberately narrower; the actual native split-card write interval is probed separately. Payroll page discoverability (`requireAdmin`/`scopedAdmin`) is recorded separately from the authenticated action/service admission and its granular close permission. No page guard by itself grants authority to change a service permission.
+
+## Amendment, 15 December 2026: tiers become answers (AI-native rebuild, slice S3b)
+
+This amends §4.3, §4.4 and the storage paragraph for the kinds the rebuild has moved to the one change path
+([ADR 2026-12-14](2026-12-14-ai-native-rebuild.md), S3 addendum). Everything else above is unchanged and binding.
+
+- **Tiers become answers.** A change on the one path gets one of four answers from the checkpoint rule
+  (`core/checkpoint/rule.ts`, `checkpoint-rule:v1`), worked out per change from the contract's facts and the live
+  preview: Automatic becomes "do it", Confirm becomes "ask me", Approve becomes "send to approver", and Handoff becomes
+  "refuse" with a link to the screen. The registry tier stays the ceiling of the inventory (§4.4); the rule can only
+  answer at or below it, and the model still cannot change it.
+- **Converted kinds.** A registry entry that the chat now prepares through the checkpoint names its contracts in
+  `checkpoint.contracts` (`lib/ai/agent-action-registry.ts`): `leave.apply` (`leave.apply`), `leave.cancel`
+  (`leave.cancel_own_request` for a pending request, `leave.request_cancellation` for approved dates) and
+  `approvals.leave.decide` (`leave.decide_request`). The chat issues no new signed proposal for them. `leave.edit`
+  stays on its store: the chat never prepared it, and moving it would show the model something new.
+- **§4.3 for a converted kind.** Steps 2 to 5 run on the one path: the chat's preparer resolves the person's own
+  records and words, the checkpoint prepares the change in one transaction as the person's run (dial "Ask first" in
+  phase 0), and the card (`core/change-cards`) shows the owner's own preview. The person confirms on the card through
+  `confirmChange`, with the digest of what the card showed; the guards, the owner's preview, the rule and the AI
+  controls are checked again before the owner's write, in one transaction, and a refusal is recorded on its own. The
+  card holds a sealed token only, never the record id, digest or confirm key in the clear. The confirm runs in the
+  entry's review-route pause scope, so the per-action pause (WP12) still stops it.
+- **§5.2 still holds.** A decision card never preselects an answer; Confirm stays off until the person chooses, and a
+  rejection is sent only with the reason they typed. The recommender still shows only "approve" or "needs review".
+- **Storage.** For a converted kind the prepared-action owner is the checkpoint's record (`app.ai_change_review`,
+  migration 9510), not `app.assistant_own_leave_review` or the generic stores. Reviews already pending in those stores
+  still confirm through their existing routes until they expire; no old confirm code is removed.

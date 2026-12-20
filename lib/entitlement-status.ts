@@ -92,7 +92,8 @@ export type EntitlementStatus =
   /** A table applies, days resolve, the method is a lump grant, and no row exists yet. THE ONLY STATE FOR
    *  WHICH "Run Generate Entitlement" IS THE REMEDY — see the header's branch table. */
   | 'not_generated'
-  /** A table applies and the method is `earned_monthly` / `earned_quarterly` / `earned_daily`: a year-open
+  /** A table applies and the method is `earned_monthly` / `earned_quarterly` / `earned_daily` / `earned_yearly` /
+   *  `earned_yearly_end`: a year-open
    *  logs `earned_method` and grants nothing, now and always. The days arrive through the accrual sweep,
    *  so the figure is "none accrued yet", NOT "waiting for someone to press Generate Entitlement".
    *  r299 (3de1453a): ANNUAL LEAVE ONLY — the sweep covers nothing else; see the next state. */
@@ -307,6 +308,8 @@ export type EligibilityRuleNotice = {
   /** Every axis passes on its own and the rule still does not match, because the axes that share one dated
    *  assignment row do not all hold on the SAME one. Stated rather than blamed on an innocent axis. */
   failsOnCombination: boolean;
+  /** 16282297 — a named table that does not list this employee. */
+  notNamed?: boolean;
   /** Where an administrator opens this rule. Null on the employee's own panel, which links nowhere — and
    *  null on the admin panel too for a lineage with no editable version, because a link that lands on a
    *  screen with nothing to show is worse than no link. */
@@ -501,6 +504,8 @@ export const ELIGIBILITY_AXIS_LABEL_KEY: Record<string, EligibilityAxisLabelKey>
   gradeIds: { ns: 'criteria', key: 'jobGrade' },
   positionIds: { ns: 'criteria', key: 'position' },
   costCenterIds: { ns: 'criteria', key: 'costCentre' },
+  // 16282297 — the work location axis, under its new key (the retired `locationIds` stays unmapped and inert).
+  workLocationIds: { ns: 'criteria', key: 'location' },
   genders: { ns: 'criteria', key: 'gender' },
   nationalities: { ns: 'criteria', key: 'nationality' },
   religions: { ns: 'criteria', key: 'religion' },

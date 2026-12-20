@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {navigationPlacement,navigationRouteOwner,placeNavigation,NAVIGATION_MODULES} from '../lib/navigation-workspaces';
+import {navigationPlacement,navigationRouteOwner,navigationSubmenu,placeNavigation,isHrAutomationHref,NAVIGATION_MODULES} from '../lib/navigation-workspaces';
 import {resolveShellNavigation,type ShellNavigationFacts} from '../lib/navigation/shell-resolver';
 import {performancePack} from '../packs/performance';
 import {readdirSync} from 'node:fs';
@@ -14,7 +14,10 @@ describe('Ops and Strata placement never grants authority',()=>{
   expect(result.unplaced).toEqual([unknown]);
  });
  it.each([
-  ['/lifecycle/probation','ops','probation','hr'],['/lifecycle/probation/case/part','ops','probation','hr'],['/lifecycle/probation/workflows','ops','probation','config'],['/lifecycle/contracts','ops','contracts','hr'],['/lifecycle/contracts/templates','ops','contracts','config'],
+  // Board 4c00b112: Probation Confirmation and Contract Management are submenus of one Employee Lifecycle module.
+  ['/lifecycle/probation','ops','employeeLifecycle','hr'],['/lifecycle/probation/case/part','ops','employeeLifecycle','hr'],['/lifecycle/probation/workflows','ops','employeeLifecycle','config'],['/lifecycle/contracts','ops','employeeLifecycle','hr'],['/lifecycle/contracts/templates','ops','employeeLifecycle','config'],
+  ['/lifecycle/probation/settings','ops','employeeLifecycle','config'],['/lifecycle/probation/forms','ops','employeeLifecycle','config'],['/lifecycle/probation/intake','ops','employeeLifecycle','config'],['/lifecycle/probation/access','ops','employeeLifecycle','config'],
+  ['/lifecycle/contracts/postings','ops','employeeLifecycle','hr'],['/lifecycle/contracts/intake','ops','employeeLifecycle','config'],['/lifecycle/contracts/settings','ops','employeeLifecycle','config'],['/lifecycle/contracts/workflows','ops','employeeLifecycle','config'],
   ['/rewards','strata','rewards','mine'],['/rewards/analytics','strata','rewards','mine'],['/rewards/rules','strata','rewards','config'],
   ['/personnel','ops','people','mine'],['/admin/personnel','ops','people','hr'],
   // 7baeb78e — letters belong to the E-Letter module, not People.
@@ -32,12 +35,14 @@ describe('Ops and Strata placement never grants authority',()=>{
   // D-P1-32 PT-X5 — Performance & Talent (the area home and every route below it) and Performance admin (the cycle
   // list and one cycle's admin area), one module each.
   ['/lifecycle/v9','ops','onboarding','hr'],['/me/lifecycle','ops','onboarding','mine'],
-  // ADR 2026-11-15-probation-shared-automation, decision 1: the shared builders and the moved V9 builder views.
-  ['/automation/workflows','ops','automation','config'],['/automation/templates','ops','automation','config'],['/automation/groups','ops','automation','config'],
-  ['/lifecycle/v9?view=workflows','ops','automation','config'],['/lifecycle/v9?view=templates','ops','automation','config'],['/lifecycle/v9?view=groups','ops','automation','config'],
+  // ADR 2026-11-15-probation-shared-automation, decision 1: the shared builders and the moved V9 builder views. Board
+  // 4c00b112 (amendment, placement only): On/Off Boarding › Configuration › HR Automation.
+  ['/automation/workflows','ops','onboarding','config'],['/automation/templates','ops','onboarding','config'],['/automation/groups','ops','onboarding','config'],
+  ['/automation/workflows/fictional','ops','onboarding','config'],['/automation','ops','onboarding','config'],
+  ['/lifecycle/v9?view=workflows','ops','onboarding','config'],['/lifecycle/v9?view=templates','ops','onboarding','config'],['/lifecycle/v9?view=groups','ops','onboarding','config'],
   ['/recruitment','ops','recruitment','hr'],['/recruitment/positions/fictional','ops','recruitment','hr'],['/recruitment/settings','ops','recruitment','config'],['/me/referrals','ops','recruitment','mine'],['/me/referrals/mine','ops','recruitment','mine'],
   ['/lifecycle/offboarding/postings','ops','onboarding','hr'],['/lifecycle/offboarding/postings/fictional/edit','ops','onboarding','hr'],
-  ['/lifecycle/v9?view=settings','ops','automation','config'],['/lifecycle/probation/postings','ops','probation','hr'],
+  ['/lifecycle/v9?view=settings','ops','onboarding','config'],['/lifecycle/probation/postings','ops','employeeLifecycle','hr'],
   ['/performance/home','strata','performance','mine'],['/performance/my','strata','performance','mine'],
   ['/performance/workspace','strata','performance','mine'],['/performance/calibration/talent-box','strata','performance','mine'],
   ['/performance','strata','performanceAdmin','hr'],['/performance/0f9b4c1e-2d3a-4b5c-8d7e-6f5a4b3c2d1e/cycle/calendar','strata','performanceAdmin','hr'],
@@ -112,7 +117,11 @@ describe('Ops and Strata placement never grants authority',()=>{
  });
  it('keeps each module in exactly one workspace',()=>{
   // Issue 17: the Control Tower module left Ops; People is first.
-  expect(NAVIGATION_MODULES.filter(module=>module.workspace==='ops').map(module=>module.id)).toEqual(['people','eLetter','onboarding','leave','attendance','claims','payroll','probation','contracts','recruitment','automation']);
+  // Board 4c00b112: one Employee Lifecycle module replaces Probation Confirmation and Contract Management, and the HR
+  // Automation module row is gone (its pages are On/Off Boarding › Configuration).
+  expect(NAVIGATION_MODULES.filter(module=>module.workspace==='ops').map(module=>module.id)).toEqual(['people','eLetter','onboarding','leave','attendance','claims','payroll','employeeLifecycle','recruitment']);
+  expect(NAVIGATION_MODULES.find(module=>module.id==='employeeLifecycle')?.labelKey).toBe('moduleEmployeeLifecycle');
+  for(const retired of ['probation','contracts','automation'])expect(NAVIGATION_MODULES.some(module=>(module.id as string)===retired)).toBe(false);
   // PT-X5: Talent and Development retired into the area's tabs; Rewards keeps its own module.
   expect(NAVIGATION_MODULES.filter(module=>module.workspace==='strata').map(module=>module.id)).toEqual(['performance','performanceAdmin','rewards','workforceInsights']);
   expect(new Set(NAVIGATION_MODULES.map(module=>module.id)).size).toBe(NAVIGATION_MODULES.length);
@@ -120,9 +129,48 @@ describe('Ops and Strata placement never grants authority',()=>{
 });
 
 
+describe('Employee Lifecycle and HR Automation submenus (board 4c00b112) are presentation only',()=>{
+ it.each([
+  ['/lifecycle/probation',{submenuKey:'probationConfirmation'}],['/lifecycle/probation/postings',{submenuKey:'probationConfirmation'}],
+  ['/lifecycle/probation/settings',{submenuKey:'probationConfirmation',submenuHeadingKey:'sectionConfiguration'}],
+  ['/lifecycle/probation/forms',{submenuKey:'probationConfirmation',submenuHeadingKey:'sectionConfiguration'}],
+  ['/lifecycle/probation/intake',{submenuKey:'probationConfirmation',submenuHeadingKey:'sectionConfiguration'}],
+  ['/lifecycle/probation/access',{submenuKey:'probationConfirmation',submenuHeadingKey:'sectionConfiguration'}],
+  ['/lifecycle/contracts',{submenuKey:'contractManagement'}],['/lifecycle/contracts/postings',{submenuKey:'contractManagement'}],
+  ['/lifecycle/contracts/intake',{submenuKey:'contractManagement',submenuHeadingKey:'sectionConfiguration'}],
+  ['/lifecycle/contracts/settings',{submenuKey:'contractManagement',submenuHeadingKey:'sectionConfiguration'}],
+  ['/automation/workflows',{submenuKey:'sectionConfiguration',submenuHeadingKey:'moduleHrAutomation'}],
+  ['/automation/templates',{submenuKey:'sectionConfiguration',submenuHeadingKey:'moduleHrAutomation'}],
+  ['/automation/groups',{submenuKey:'sectionConfiguration',submenuHeadingKey:'moduleHrAutomation'}],
+  ['/lifecycle/v9?view=settings',{submenuKey:'sectionConfiguration',submenuHeadingKey:'moduleHrAutomation'}],
+ ] as const)('shows %s in its submenu',(href,submenu)=>{
+  expect(navigationSubmenu(href)).toEqual(submenu);
+ });
+ it.each(['/lifecycle/v9','/lifecycle/v9?view=access','/lifecycle/v9?view=leavers','/lifecycle/offboarding/postings','/admin/lifecycle/onboarding','/lifecycle/v9?view=tasks','/personnel','/payroll','/rewards'])(
+  'leaves %s with the submenu its own declaration names',href=>{expect(navigationSubmenu(href)).toBeUndefined();});
+ it('keeps saved addresses owned by the same rows in their new places',()=>{
+  const links=[{href:'/lifecycle/probation',exactHref:true,ownedSubpaths:['/lifecycle/probation']},{href:'/lifecycle/probation/postings',exactHref:true,ownedSubpaths:['/lifecycle/probation/postings']},
+   {href:'/lifecycle/contracts',exactHref:true,ownedSubpaths:['/lifecycle/contracts']},{href:'/automation/workflows',ownedSubpaths:['/automation/workflows']},
+   {href:'/automation/templates',ownedSubpaths:['/automation/templates']},{href:'/lifecycle/v9?view=settings',exactHref:true}];
+  const owner=(path:string,search='')=>{const found=navigationRouteOwner(path,search,links);return found&&[found.destination.href,found.placement];};
+  const lifecycle={area:'ops',module:'employeeLifecycle',section:'hr'},configuration={area:'ops',module:'onboarding',section:'config'};
+  expect(owner('/lifecycle/probation/case/fictional/part/1')).toEqual(['/lifecycle/probation',lifecycle]);
+  expect(owner('/lifecycle/probation/postings/fictional')).toEqual(['/lifecycle/probation/postings',lifecycle]);
+  expect(owner('/lifecycle/contracts/fictional-case')).toEqual(['/lifecycle/contracts',lifecycle]);
+  expect(owner('/automation/workflows/fictional','module=probation')).toEqual(['/automation/workflows',configuration]);
+  expect(owner('/automation/templates','module=off')).toEqual(['/automation/templates',configuration]);
+  expect(owner('/lifecycle/v9','view=settings')).toEqual(['/lifecycle/v9?view=settings',configuration]);
+ });
+ it('names exactly the shared builder addresses as HR Automation',()=>{
+  for(const href of ['/automation','/automation/workflows','/automation/groups/fictional','/lifecycle/v9?view=templates','/lifecycle/v9?view=workflows','/lifecycle/v9?view=groups','/lifecycle/v9?view=settings'])expect(isHrAutomationHref(href),href).toBe(true);
+  for(const href of ['/automations','/lifecycle/v9','/lifecycle/v9?view=access','/lifecycle/v9?view=tasks','/lifecycle/probation/workflows','/lifecycle/contracts/templates','/admin/lifecycle/onboarding'])expect(isHrAutomationHref(href),href).toBe(false);
+ });
+});
+
 describe('combined Recruitment and shared HR Automation gates remain independent',()=>{
  const hrefs=(facts:Partial<ShellNavigationFacts>)=>resolveShellNavigation({isAdmin:false,enabledModules:['lifecycle','recruitment'],...facts}).destinations.map(row=>row.href);
- const automation=(paths:string[])=>paths.filter(href=>{const placement=navigationPlacement(href);return placement&&'module'in placement&&placement.module==='automation';});
+ // Board 4c00b112: HR Automation is On/Off Boarding › Configuration; its rows are the shared builder addresses there.
+ const automation=(paths:string[])=>paths.filter(href=>{const placement=navigationPlacement(href);return placement&&'module'in placement&&placement.module==='onboarding'&&placement.section==='config'&&isHrAutomationHref(href);});
  const v9={onboardingV9Access:true,onboardingV9Navigation:{onboarding:true,offboarding:true,administration:true}};
  it('does not let native Recruitment or referral access grant Configuration or posting authority',()=>{
   const paths=hrefs({canAdministerRecruitment:true,referralPortal:true});expect(paths).toContain('/recruitment');expect(paths).toContain('/me/referrals');expect(automation(paths)).toEqual([]);expect(paths).not.toContain('/lifecycle/offboarding/postings');

@@ -846,7 +846,9 @@ describe('Authorization on the two statutory sweeps (ADR-0077 slice 3 review)', 
     await setRestDay(ctx, { employmentId: eB.employmentId, shiftDate: REST_DAY });
     await checkIn(ctx, { employmentId: eB.employmentId, date: REST_DAY, time: '08:00:00' });
     await checkOut(ctx, { employmentId: eB.employmentId, date: REST_DAY, time: '17:00:00' });
-    await accrueToil(ctx, { employmentId: eB.employmentId, workedDate: REST_DAY });
+    // Approved on APPROVED_ON like company A's day: left to default, the approval is TODAY, so the expiry (and the
+    // year it belongs to) would move with the real calendar while the sweep dates below are fixed.
+    await accrueToil(ctx, { employmentId: eB.employmentId, workedDate: REST_DAY, approvedOn: APPROVED_ON });
     expect(await replacementBalance(eB.employmentId)).toBe(1);
 
     // An admin scoped to company A ONLY. `grants` (not `roles`) is what makes the scope real: withTenant
@@ -929,7 +931,9 @@ describe('Authorization on the two statutory sweeps (ADR-0077 slice 3 review)', 
     await setRestDay(ctx, { employmentId: eB.employmentId, shiftDate: REST_DAY });
     await checkIn(ctx, { employmentId: eB.employmentId, date: REST_DAY, time: '08:00:00' });
     await checkOut(ctx, { employmentId: eB.employmentId, date: REST_DAY, time: '17:00:00' });
-    await accrueToil(ctx, { employmentId: eB.employmentId, workedDate: REST_DAY });
+    // Approved on APPROVED_ON like company A's day: left to default, the approval is TODAY, so the expiry (and the
+    // year it belongs to) would move with the real calendar while the sweep dates below are fixed.
+    await accrueToil(ctx, { employmentId: eB.employmentId, workedDate: REST_DAY, approvedOn: APPROVED_ON });
     expect(await replacementBalance(eB.employmentId)).toBe(1);
 
     // hr_admin in A, payroll_partner in B — a perfectly ordinary shape for a group that outsources one

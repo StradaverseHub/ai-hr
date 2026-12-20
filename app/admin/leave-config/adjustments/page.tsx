@@ -5,6 +5,7 @@ import { listLeaveTypes, listCompanies, listDepartments, listJobGrades, listEmpl
 import { listBusinessUnits, listCostCenters, listPositions } from '@/core/admin';
 import { listLeaveAdjustmentBatches } from '@/core/leave-adjustment';
 import { buildOrgCriteriaSections } from '@/core/org-criteria-form';
+import { listLocationChoices } from '@/core/location';
 import { listAllProfileOptions } from '@/core/profile-options';
 import { Card, ErrorBanner, PageHeader, SectionHeader } from '@/components/ui';
 import { AdjustmentForm } from '@/components/leave/adjustment-form';
@@ -124,8 +125,11 @@ export default async function LeaveConfigAdjustmentsPage({
   const leftToLeaveCredit = (x: (typeof types)[number]) => leaveCreditLive && isReplacementLeaveType(x);
   const hasReplacementType = types.some(leftToLeaveCredit);
 
+  // 16282297 — the work locations for the Location axis (`workLocationIds`), read on its own so the array
+  // destructure above keeps its positions.
+  const locations = await listLocationChoices(s);
   const criteriaSections = buildOrgCriteriaSections(
-    { companies, departments, grades, positions, costCenters, businessUnits, profileOptions },
+    { companies, departments, grades, positions, costCenters, businessUnits, locations, profileOptions },
     { crit: tCrit, org: tOrg, employmentType: tEmploymentType },
   );
 

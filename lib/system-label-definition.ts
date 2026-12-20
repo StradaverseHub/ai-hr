@@ -1,3 +1,5 @@
+import { ORGANISATION_NAME_DEFAULTS } from './organisation-names';
+
 /** The organisation label editors and Excel adapter share these identifiers and field mappings. */
 export const ORGANISATION_LABEL_KINDS = ['department', 'position', 'cost_center', 'business_unit'] as const;
 export type OrganisationLabelKind = typeof ORGANISATION_LABEL_KINDS[number];
@@ -23,10 +25,15 @@ export const LABEL_IMPORT_DEFINITIONS = [
 ];
 export type LabelImportKind = typeof LABEL_IMPORT_DEFINITIONS[number]['kind'];
 export const LABEL_TEMPLATE_NOTE = 'See the Sample sheet for examples. Existing codes will be skipped.';
+/** Board 3c752416: the `business_unit` category's worksheet is named for the level (default English names). */
+const BUSINESS_GROUPS_SHEET = ORGANISATION_NAME_DEFAULTS.en['businessGroup.other'];
+/** Board 3c752416: worksheet names earlier templates wrote, still read as their category on upload. Only grows by
+ *  renames; a file downloaded before a rename keeps importing. */
+export const LABEL_TEMPLATE_SHEET_ALIASES: Readonly<Record<string, OrganisationLabelKind>> = { 'Business Units': 'business_unit' };
 /** Business worksheet names and headings are an adapter into the existing canonical create fields. */
 export const LABEL_TEMPLATE_DEFINITIONS = [
   ...ORGANISATION_LABEL_KINDS.map(kind => ({
-    kind, sheet: { department: 'Departments', position: 'Positions', cost_center: 'Cost Centres', business_unit: 'Business Units' }[kind],
+    kind, sheet: { department: 'Departments', position: 'Positions', cost_center: 'Cost Centres', business_unit: BUSINESS_GROUPS_SHEET }[kind],
     columns: [
       ['Code', 'Code'], ['Label', 'Label'], ['Description', 'Description'],
       ...(['department', 'business_unit'].includes(kind) ? [['Head (leave approver)', 'Head Employee Code']] : []),

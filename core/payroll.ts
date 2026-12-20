@@ -3,23 +3,26 @@ import { nonEpfStatutoryWage } from './statutory-wage-inclusion';
 import {movementPayrollInvalidationDeferredTx} from './workforce-payroll-invalidation';
 import {employmentPaymentMethodOnSql} from './employment-payment-method';
 import {personnelGroupingReadinessTx} from './personnel-quality';
-import {payrollEmploymentPredicate,outstandingPaymentPredicate,payrollCompensationEffectiveOn,payrollEmploymentEnd,payrollRunContextsTx,type PayrollEligibilityRun} from './payroll-employment-eligibility';
+import {pgErrorDetail} from '../lib/db-error';
+import {payrollEmploymentPredicate,payrollImportedHistorySkippedTx,payrollExclusionCoversPeriod,payrollExclusionCoversDay,payrollTenureCoversDay,outstandingPaymentPredicate,payrollCompensationEffectiveOn,payrollEmploymentEnd,payrollRunContextsTx,type PayrollEligibilityRun} from './payroll-employment-eligibility';
 import {PayrollTaxBasisError} from '../lib/payroll-tax-basis';
-import type {ReprocessTaxReadiness} from '../lib/payroll-reprocess-readiness';
+import type {ReprocessTaxEmployee,ReprocessTaxReadiness} from '../lib/payroll-reprocess-readiness';
 import {readPayrollComponentInputsTx,readPayrollIndividualLedgerTx,readPayrollAttendanceHoursTx} from './payroll-formula-inputs';
 import {payFormulaRowInputs} from '../lib/pay-formula-input';
 import {repriceIndividualLedgerTx,PayItemFormulaRepriceError,type RepricedPayItem} from '../packs/payroll/individual-calculation';
 import { captureRunInputsAtProcessingTx } from './payroll-audit/inputs';
-import {eligibleWorkingDays,payrollIncrementBasic,payrollRateBasic,payrollRoundAmount as roundAmount} from '../lib/payroll-basic';
+import {eligibleWorkingDays,payrollBasicSplit,payrollRateBasic,payrollRoundAmount as roundAmount,type PayrollBasicSplit} from '../lib/payroll-basic';
 import {preparePayFormulaRuntimeTx} from './pay-formula-runtime';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
 import {divideFormulaDecimal,applyFormulaAmount} from '../lib/pay-formula-language';
-import {payrollProrationRatio} from '../lib/payroll-proration';
+import {payrollProrationRatio,payrollRowProrationRatio} from '../lib/payroll-proration';
 import {payrollProrationFactor as prorationFactor} from '../lib/payroll-proration';
 import {z} from 'zod';
 import {ReviewedPayrollReopenSourceReceipt} from '../lib/assistant-actions/reviewed-payroll-reopen-contract';
-import {processingTaxHoldsTx,taxHeldRowsTx,type TaxHeldEmployee} from './payroll-tax-holds';
-import {taxBasisSourceRowsTx,hashTaxBasisSource,readEffectiveTaxBasesTx,readTaxBasisFailuresTx,prepareTaxBasisReplacementTx,recordTaxBasisReplacementTx,type TaxBasisCorrectionRef,type EffectiveTaxBasis,type ReprocessTaxBasisRead,type TaxBasisSource} from './payroll-tax-basis-read';
+import {processingTaxHoldsTx,runTaxSkippedSql,taxHeldRowsTx,type TaxHeldEmployee} from './payroll-tax-holds';
+import {assertGroupTaxOpeningUsable,groupTaxHoldsTx,groupTaxOpeningStamp,groupTaxOpeningTx,groupTaxPriorSlips} from './payroll-group-tax-opening';
+import {taxBasisSourceRowsTx,hashTaxBasisSource,readEffectiveTaxBasesTx,readTaxBasisFailuresTx,prepareTaxBasisReplacementTx,recordTaxBasisReplacementTx,type TaxBasisCorrectionRef,type EffectiveTaxBasis,type ReprocessTaxBasisRead,type TaxBasisSource,type SupersededTaxCorrection} from './payroll-tax-basis-read';
+import {payslipSupersededTaxCorrections} from './payslip-imported-lines';
 import {frozenPayslipInformation,informationPayslipDocument,overlayInformationDocument} from './information-correction-history';
 import {readReviewedPayrollRunScopeLabelsTx} from './payroll-run-selection';
 import {visibleLabelIdsCondition} from './system-labels';
@@ -32,10 +35,11 @@ import {
   lockPayrollPeriodsTx, lockPayrollBatchPeriodTx, lockNativePayrollPeriodsTx,
   lockNativePayrollBatchPeriodTx, tryLockNativePayrollClosePeriodTx, PayrollPeriodOwnershipUnavailable, withRunPayPeriod,
 } from './payroll-period-lock';
-import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, readPayrollOvertimeCoverageTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
+import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, assertOvertimeCashInsideTenureTx, readPayrollOvertimeCoverageTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
+import { overtimePostedQuantityDisplay } from './overtime-pattern-pay-item';
 import { releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
 import {readPcbExemptions, type PcbExemptionRow} from './pcb-exemptions';
-import { classifyNonCashBenefit, NonCashBenefitConfigurationError, readPcbNonCash, totalNonCash, taxableNonCash, type NonCashEntry, type NonCashEaEntry, type PcbNonCashSnapshot } from '../localization/noncash-benefits';
+import { classifyNonCashBenefit, nonCashBenefitStream, NonCashBenefitConfigurationError, readPcbNonCash, totalNonCash, taxableNonCash, taxableNonCashByStream, versionedPcbNonCash, withNonCashStream, type NonCashEntry, type NonCashEaEntry } from '../localization/noncash-benefits';
 import { businessUnit, payslipInformationSetting } from '../db/schema';
 import { attendanceOvertimeSource, overtimeSourceSettlement, payrollAttendanceAllowanceSource, payrollHistoryEffectiveBatch } from '../db/schema';
 /**
@@ -57,7 +61,8 @@ import { type SessionContext, type Tx } from '../db/client';
 // See core/module-gate.ts.
 import { assertModuleGate,withPayrollTenant as withTenant } from './module-gate';
 import { pricesChildReliefFromGrid } from './dependents';
-import { actorOf, appendEvent,appendEvents } from '../db/events';
+import { personnelFormulaPermissionsTx } from './pay-formula-personnel-permissions';
+import { actorOf, appendEvent,appendEvents,type AppendEventArgs } from '../db/events';
 import {
   PAYROLL_PERMISSION_DEFAULTS,
   decidePayrollPermission,
@@ -134,6 +139,9 @@ import {
   payrollPermissionGrant,
   payrollPolicy,
   payrollReprocessJob,
+  payrollRunOutstanding,
+  payrollRecalcPending,
+  payrollClosedRunChange,
   payrollStatusHistory,
   payrollStepUpChallenge,
   payslip,
@@ -152,6 +160,7 @@ import { describeFiledEvidence, periodFiledTx, type FiledEvidence } from './stat
 import { assertNoPendingPayComponentsTx, setPayrollBatchComponent } from './pay-components';
 import { assertPayComponentReady } from '../lib/pay-component-contract';
 import { cp38ForPeriod } from './cp38';
+import { payrollExclusionPayWindowsTx } from './payroll-exclusion';
 // The month-collapse rule for approved TP1 declarations. Imported rather than re-implemented: the
 // limit check, the screen's remaining strip, the printed ACCUMULATED column and this feed must all
 // agree on which row is the record for a month, and one function is the only way that stays true.
@@ -169,6 +178,7 @@ import {
 import { deriveAccumulatorSeed } from './tp3';
 import { applyLoansForBatch, lockLoansForLedgerTx } from './loans';
 import { warnIfHolidaysIncomplete, holidayDatesFor, type HolidayCompletenessWarning } from './holidays';
+import { calendarWindowInputsFrom, calendarWindowSql, type CalendarWindowInputs } from './calendar-window-inputs';
 import type { ShiftDifferential, PayRule, PayrollPolicyConfig } from '../db/schema';
 import {
   payItemFeedsUnpaidLeaveOrp,
@@ -213,6 +223,87 @@ export class BatchNotDraftError extends Error {
     super('Payslips can only be generated for a draft batch');
     this.name = 'BatchNotDraftError';
   }
+}
+
+/** 82a98bda — the draft the operator asked to delete is not there for them: already deleted (a second submit of
+ *  the same Delete), or outside their payroll scope. Typed so the list can say so instead of the general failure. */
+export class DraftBatchNotFoundError extends Error {
+  constructor() {
+    super('Draft payroll run not found');
+    this.name = 'DraftBatchNotFoundError';
+  }
+}
+
+/**
+ * 82a98bda — WHY A DRAFT CANNOT BE DELETED, BY THE RECORD THAT STILL NAMES IT.
+ *
+ * Every foreign key to payroll_batch(id) is either cleared by teardownDraftChildren, set aside by its own
+ * ON DELETE rule, or listed here. A listed link is a record another owner still relies on, and deleting the draft
+ * underneath it would lose money or history silently, so the delete is refused and the operator is told which
+ * record it is (the reporter's "display the actual reason instead of the generic error message"):
+ *   - rewards: a Reward review POSTED into this run. Posting wrote its bonus / increment amounts into this run's
+ *     inputs (packs/rewards/service.ts postRewardUnit); detaching the review would leave it Posted with those
+ *     amounts gone. The review owner, not payroll, decides what happens to a posting.
+ *   - leave: a leave-pay exception raised against this run (0572), open or resolved into it. The app role
+ *     cannot write those rows, and a resolved one records a pay correction.
+ *   - loan: a loan instalment APPLIED by this run (only processing sets it; Reset clears it). Never on a draft
+ *     in normal operation; listed so a stray row is named rather than reported as a general failure.
+ *   - attendance: the retired attendance-formula overtime binding and its result events (3704/3706, retired
+ *     by 4201). The result events are append-only, so they can never be removed to make way.
+ * test/payroll-draft-delete-links-db.test.ts reads every live foreign key to payroll_batch and fails when one is
+ * in neither this map nor DRAFT_DELETE_CLEARED_LINKS, so a new link cannot quietly bring this failure back.
+ */
+export const DRAFT_DELETE_BLOCKING_LINKS = {
+  reward_unit_posted_batch_id_fkey: 'rewards',
+  payroll_leave_exception_batch_id_fkey: 'leave',
+  payroll_leave_exception_adjustment_batch_id_fkey: 'leave',
+  loan_repayment_applied_batch_id_fkey: 'loan',
+  attendance_formula_ot_binding_batch_id_fkey: 'attendance',
+  attendance_formula_result_event_batch_id_fkey: 'attendance',
+} as const;
+export type DraftDeleteBlockReason = (typeof DRAFT_DELETE_BLOCKING_LINKS)[keyof typeof DRAFT_DELETE_BLOCKING_LINKS] | 'tax' | 'history' | 'linked';
+
+/** 82a98bda — the payslip-level links that can refuse teardownDraftChildren's payslip delete. Reset removes a run's
+ *  income-tax corrections before it returns the run to Draft (7765/7775), so these should never name a draft's
+ *  payslip; when one does, the operator is told which kind of record holds it. */
+const DRAFT_DELETE_PAYSLIP_LINKS: Readonly<Record<string, DraftDeleteBlockReason>> = {
+  payroll_tax_basis_revision: 'tax',
+  payroll_tax_basis_replacement: 'tax',
+  payroll_history_import_snapshot: 'history',
+};
+
+/** 82a98bda — the links teardownDraftChildren clears (deletes or detaches) before the run row goes. Links whose
+ *  ON DELETE rule is CASCADE or SET NULL need no entry: the database handles them. */
+export const DRAFT_DELETE_CLEARED_LINKS: ReadonlySet<string> = new Set([
+  'claim_request_payroll_batch_id_payroll_batch_id_fk',
+  'loan_repayment_reserved_batch_id_fkey',
+  'payroll_batch_component_batch_id_payroll_batch_id_fk',
+  'payroll_employee_result_history_batch_id_fk',
+  'payroll_individual_txn_batch_id_fkey',
+  'payroll_input_batch_id_payroll_batch_id_fk',
+  'payroll_reprocess_job_batch_id_fk',
+  'payroll_status_history_batch_id_fk',
+  'payroll_statutory_adjustment_batch_id_fkey',
+  'payroll_step_up_challenge_batch_id_fk',
+  'payslip_batch_id_payroll_batch_id_fk',
+]);
+
+/** 82a98bda — the draft is still named by a record listed in DRAFT_DELETE_BLOCKING_LINKS ('linked' = a link no map
+ *  knows yet). Nothing was changed: the whole delete ran in one transaction and was rolled back. */
+export class DraftDeleteBlockedError extends Error {
+  constructor(readonly reason: DraftDeleteBlockReason, options?: { cause?: unknown }) {
+    super(`Draft payroll run is still linked (${reason})`, options);
+    this.name = 'DraftDeleteBlockedError';
+  }
+}
+
+/** The blocking reason behind a refused draft delete, or undefined when `e` is not a foreign-key refusal. Names
+ *  only (constraint), never values (lib/db-error). */
+export function draftDeleteBlockReason(e: unknown): DraftDeleteBlockReason | undefined {
+  const detail = pgErrorDetail(e);
+  if (detail.sqlState !== '23503') return undefined;
+  const known = detail.constraint ? (DRAFT_DELETE_BLOCKING_LINKS as Record<string, DraftDeleteBlockReason>)[detail.constraint] : undefined;
+  return known ?? (detail.table ? DRAFT_DELETE_PAYSLIP_LINKS[detail.table] : undefined) ?? 'linked';
 }
 
 /**
@@ -452,21 +543,35 @@ export function reprocessRunErrorCode(error: unknown): ReprocessRunErrorCode {
  * kernel's own window refused the other two), which stopped the WHOLE job with the generic message and
  * left the stale payslip paying. It is a per-employee outcome — 'excluded' — and never a run failure.
  */
-export type ReprocessExclusionReason = 'RESIGNED_BEFORE_PERIOD' | 'JOINED_AFTER_PERIOD' | 'NOT_WITH_COMPANY_IN_PERIOD';
-const REPROCESS_EXCLUSION_REASONS: ReadonlySet<string> = new Set<ReprocessExclusionReason>(['RESIGNED_BEFORE_PERIOD','JOINED_AFTER_PERIOD','NOT_WITH_COMPANY_IN_PERIOD']);
+// Board 6c833a14 — PAYROLL_EXCLUDED: a Payroll Exclusion now covers the whole month (core/payroll-exclusion.ts). The old
+// payslip leaves the run through the removal owner below, exactly like the three employment reasons.
+export type ReprocessExclusionReason = 'RESIGNED_BEFORE_PERIOD' | 'JOINED_AFTER_PERIOD' | 'NOT_WITH_COMPANY_IN_PERIOD' | 'PAYROLL_EXCLUDED';
+const REPROCESS_EXCLUSION_REASONS: ReadonlySet<string> = new Set<ReprocessExclusionReason>(['RESIGNED_BEFORE_PERIOD','JOINED_AFTER_PERIOD','NOT_WITH_COMPANY_IN_PERIOD','PAYROLL_EXCLUDED']);
 export class ReprocessEmploymentNotInPeriodError extends Error {
   constructor(public readonly reason: ReprocessExclusionReason, public readonly effectiveDate: string | null) {
     super(reason === 'RESIGNED_BEFORE_PERIOD'
       ? `The employment ended before this payroll month${effectiveDate ? ` (last day ${effectiveDate})` : ''}.`
       : reason === 'JOINED_AFTER_PERIOD'
         ? `The employment starts after this payroll month${effectiveDate ? ` (join date ${effectiveDate})` : ''}.`
-        : `The employee was not with this company during this payroll month${effectiveDate ? ` (moved on ${effectiveDate})` : ''}.`);
+        : reason === 'PAYROLL_EXCLUDED'
+          ? 'The employee is excluded from payroll for this month.'
+          : `The employee was not with this company during this payroll month${effectiveDate ? ` (moved on ${effectiveDate})` : ''}.`);
     this.name = 'ReprocessEmploymentNotInPeriodError';
   }
 }
 
-export type ReprocessTaxScheme = 'resident'|'non_resident'|'rep'|'knowledge_worker'|'c_suite';
-const REPROCESS_TAX_SCHEMES = ['resident','non_resident','rep','knowledge_worker','c_suite'] as const;
+/** c44996cc — a former employee's own transaction that this run cannot pay (dated outside the employment or the month,
+ * or saved for another Pay Cycle). A per-employee condition: a reprocess records it against that employee. */
+export class PostEmploymentTransactionError extends Error {
+  constructor(message: string) { super(message); this.name = 'PostEmploymentTransactionError'; }
+}
+
+export type ReprocessTaxScheme = 'resident'|'non_resident'|'rep'|'knowledge_worker'|'c_suite'|'custom_fixed'|'custom_rate';
+/** a1a80747 — why the job held an employee for income tax recalculation instead of reprocessing them: their tax
+ * history needs recalculation (readiness 'blocked'), or a recalculation of it is still running ('recalculating'). */
+export type ReprocessTaxHoldReason = 'TAX_RECALC_REQUIRED' | 'TAX_RECALC_IN_PROGRESS';
+const REPROCESS_SKIP_REASONS: ReadonlySet<string> = new Set(['NOTHING_PAYABLE','TAX_RECALC_REQUIRED','TAX_RECALC_IN_PROGRESS']);
+const REPROCESS_TAX_SCHEMES = ['resident','non_resident','rep','knowledge_worker','c_suite','custom_fixed','custom_rate'] as const;
 
 export type ReprocessEmployeeOutcome = {
   employmentId: string;
@@ -476,7 +581,9 @@ export type ReprocessEmployeeOutcome = {
    *  'not_eligible': no longer in this month, but removal is switched off or not permitted, so the old
    *  result is kept for an administrator to remove. */
   status: 'reprocessed' | 'skipped' | 'validation_failed' | 'excluded' | 'not_eligible';
-  reasonCode: 'NOTHING_PAYABLE' | 'PAYROLL_CONFIGURATION_INCOMPLETE' | 'TAX_SCHEME_CONFIGURATION_INCOMPLETE' | 'PAY_ITEM_FORMULA_FAILED' | ReprocessExclusionReason | null;
+  /** a1a80747 — 'skipped' also carries TAX_RECALC_REQUIRED / TAX_RECALC_IN_PROGRESS: the job's own tax-readiness check
+   *  (the rules of `reviewReprocessTaxReadiness`, unchanged) held this employee for income tax recalculation. */
+  reasonCode: 'NOTHING_PAYABLE' | ReprocessTaxHoldReason | 'PAYROLL_CONFIGURATION_INCOMPLETE' | 'TAX_SCHEME_CONFIGURATION_INCOMPLETE' | 'PAY_ITEM_FORMULA_FAILED' | ReprocessExclusionReason | null;
   validationCode?: string;
   /** 3244584c — an exclusion carries its cause and the effective date (`gap` = the cause, `date` = ISO). */
   validationDetails?: { gap: string; date?: string }[];
@@ -492,15 +599,26 @@ export type ReprocessEmployeeOutcome = {
   effectiveTaxScheme?: ReprocessTaxScheme;
   /** 792053e5 — the Pay Items whose one-off transactions were re-priced with an updated formula (amount moved). */
   repricedItems?: RepricedPayItem[];
+  /** 289634a6 — earlier imported months whose saved Income Tax Correction was superseded by a newer payroll history
+   *  import, so this calculation used the imported amounts. Read back from the recalculated payslip's own stamp
+   *  (`statutory.taxBasisSupersededCorrections`); absent on every other outcome and on outcomes saved before it. */
+  taxCorrectionsReplaced?: { period: string; replacedAt: string | null }[];
   /** 792053e5 — the Pay Item whose updated formula could not price this employee's transactions (PAY_ITEM_FORMULA_FAILED). */
   formulaFailure?: { componentId: string; code: string; name: string; dates: string[]; reason: string; detail: string | null;
     /** ad6ed930 — reason 'after_leaving_date': the employee's last day (ISO). Absent on outcomes written before it. */
     leftOn?: string };
 };
 
+/** 289634a6 — the superseded-correction periods a recalculated payslip stamped, one per month, for its outcome remark. */
+export function taxCorrectionsReplacedOf(statutory: unknown): ReprocessEmployeeOutcome['taxCorrectionsReplaced'] {
+  const out = payslipSupersededTaxCorrections(statutory);
+  return out.length ? out : undefined;
+}
+
 export type ReprocessJobResult = {
   /** Fences an abandoned worker from changing a reclaimed job; never a payroll business fact. */
   workerToken?: string;
+  /** Written by jobs enqueued before a1a80747 (the request's readiness answer); never written now, still decoded. */
   heldEmploymentIds?: string[];
   outcomes: ReprocessEmployeeOutcome[];
   selected: number;
@@ -535,6 +653,10 @@ function employeeReprocessValidation(error: unknown): Pick<ReprocessEmployeeOutc
     validationCode:'payroll_tax_evidence',validationDetails:[{gap:error.message}],
   };
   if (error instanceof ReprocessNothingPayableError) return {status:'skipped',reasonCode:'NOTHING_PAYABLE'};
+  // c44996cc — one of a former employee's own transactions cannot be paid on this run (its date or Pay Cycle): an outcome
+  // naming the reason, never a run stop.
+  if (error instanceof PostEmploymentTransactionError) return {status:'validation_failed',reasonCode:'PAYROLL_CONFIGURATION_INCOMPLETE',
+    validationCode:'post_employment_transaction',validationDetails:[{gap:error.message}]};
   // 792053e5 — the updated Pay Item formula could not price this employee's transactions: an outcome naming the item,
   // the dates and the reason (the savepoint rolled back their re-pricing; the previous result stays), never a run stop.
   if (error instanceof PayItemFormulaRepriceError) return {status:'validation_failed',reasonCode:'PAY_ITEM_FORMULA_FAILED',
@@ -552,7 +674,7 @@ function employeeReprocessValidation(error: unknown): Pick<ReprocessEmployeeOutc
       status:'validation_failed',reasonCode:'PAYROLL_CONFIGURATION_INCOMPLETE',
       validationCode:'pcb_child_relief_configuration_invalid'};
   if(error instanceof NonCashBenefitConfigurationError) return {status:'validation_failed',reasonCode:'PAYROLL_CONFIGURATION_INCOMPLETE',validationCode:error.code,validationDetails:[{gap:error.reason}]};
-  if(error instanceof Error && error.name==='TaxSelectionError'){const code=(error as Error&{code?:string}).code;if(code&&['confirmation_required','invalid_scheme','citizenship_unknown','not_resident'].includes(code))return {status:'validation_failed',reasonCode:'TAX_SCHEME_CONFIGURATION_INCOMPLETE',validationCode:code,...taxSchemeOutcomeDetails(error)};}
+  if(error instanceof Error && error.name==='TaxSelectionError'){const code=(error as Error&{code?:string}).code;if(code&&['confirmation_required','invalid_scheme','citizenship_unknown','not_resident','custom_value_missing'].includes(code))return {status:'validation_failed',reasonCode:'TAX_SCHEME_CONFIGURATION_INCOMPLETE',validationCode:code,...taxSchemeOutcomeDetails(error)};}
   if (error instanceof Error && error.name === 'TaxSchemeDeclarationError') {
     const code = (error as Error & {code?:string}).code;
     if (code && EMPLOYEE_TAX_VALIDATION_CODES.has(code)) return {status:'validation_failed',
@@ -756,7 +878,8 @@ export type PayrollSkipReason =
   | 'NO_TRANSACTION_FOR_CYCLE'
   | 'NO_ADDITIONAL_PAY_THIS_RUN'
   | 'NOTHING_PAYABLE_THIS_PERIOD'
-  | 'DEDUCTION_ONLY_THIS_PERIOD';
+  | 'DEDUCTION_ONLY_THIS_PERIOD'
+  | 'IMPORTED_HISTORY';
 
 /**
  * ADR-0033 — a worked day already banked as time-in-lieu contributes NO overtime. Cash XOR leave.
@@ -893,6 +1016,12 @@ export async function markBatchNeedsRecalc(
     .limit(1);
   // A draft run recalculates by being generated; a closed run cannot be written at all (the ledger's own
   // guard refuses first, and 0011 is the DB backstop). Neither is a mark.
+  // 02e2e6f6 — but a CLOSED run remembers who changed while it was closed (app.payroll_closed_run_change), so Unlock
+  // can mark exactly them. Recorded under this same row lock, never on the batch row itself.
+  if (row?.status === 'closed') {
+    await recordClosedRunChangesTx(tx, ctx, adding.map((employmentId) => ({ batchId: p.batchId, employmentId, source: p.category ?? CLOSED_RUN_CHANGE_UNCATEGORISED })));
+    return;
+  }
   if (!row || (row.status !== 'processed' && row.status !== 'processing')) return;
   // A run the background job is still processing: an employee whose payslip is not written yet will be computed
   // from the changed inputs (their chunk reads them under this same batch-row lock), so only an employee it has
@@ -921,15 +1050,123 @@ export async function markBatchNeedsRecalc(
   });
 }
 
+/**
+ * ADR 0181 (write side) — markBatchNeedsRecalc for several runs in a fixed number of statements instead of three to
+ * four per run. Same outcome as calling markBatchNeedsRecalc once per target, in target order: the same rows locked
+ * FOR UPDATE (all at once, in id order, so two writers cannot deadlock on each other's runs), the same status rules
+ * (only processed, and for processing only employees the run has already paid), the same stored set and instant, and
+ * the same `payroll-batch.recalc-required` events in the same order. A target naming a run twice accumulates exactly
+ * as two sequential calls would. Proven against the sequential calls by test/payroll-recalc-mark-set-equivalence.test.ts.
+ */
+export async function markBatchesNeedRecalcTx(
+  tx: Tx,
+  ctx: SessionContext,
+  targets: readonly { batchId: string; employmentIds: string[]; category?: RecalcChangeCategory }[],
+): Promise<void> {
+  const wanted = targets.map((t) => ({ batchId: t.batchId, adding: asIdArray(t.employmentIds), category: t.category })).filter((t) => t.adding.length > 0);
+  if (wanted.length === 0) return;
+  if (wanted.length === 1) return markBatchNeedsRecalc(tx, ctx, { batchId: wanted[0].batchId, employmentIds: wanted[0].adding, category: wanted[0].category });
+  const batchIds = [...new Set(wanted.map((t) => t.batchId))].sort();
+  const locked = await tx
+    .select({ id: payrollBatch.id, status: payrollBatch.status, ids: payrollBatch.recalcEmploymentIds, at: payrollBatch.needsRecalcAt })
+    .from(payrollBatch)
+    .where(inArray(payrollBatch.id, batchIds))
+    .orderBy(payrollBatch.id)
+    .for('update');
+  const state = new Map(locked.map((r) => [r.id, { status: r.status, ids: asIdArray(r.ids), at: r.at as Date | null, dirty: false }]));
+  // One read of what the processing runs have already paid, for every employee any target names on them.
+  const processing = batchIds.filter((id) => state.get(id)?.status === 'processing');
+  const paid = new Set<string>();
+  if (processing.length > 0) {
+    const named = [...new Set(wanted.filter((t) => processing.includes(t.batchId)).flatMap((t) => t.adding))];
+    const rows = await tx.select({ batchId: nativePayrollPayslip.batchId, employmentId: nativePayrollPayslip.employmentId }).from(nativePayrollPayslip)
+      .where(and(inArray(nativePayrollPayslip.batchId, processing), inArray(nativePayrollPayslip.employmentId, named)));
+    for (const r of rows) paid.add(`${r.batchId}:${r.employmentId}`);
+  }
+  const events: AppendEventArgs[] = [];
+  // 02e2e6f6 — a closed run's changes go to the change log, recorded under the same row locks (see markBatchNeedsRecalc).
+  const closedChanges: ClosedRunChange[] = [];
+  for (const t of wanted) {
+    const row = state.get(t.batchId);
+    if (row?.status === 'closed') {
+      for (const employmentId of t.adding) closedChanges.push({ batchId: t.batchId, employmentId, source: t.category ?? CLOSED_RUN_CHANGE_UNCATEGORISED });
+      continue;
+    }
+    if (!row || (row.status !== 'processed' && row.status !== 'processing')) continue;
+    const adding = row.status === 'processing' ? t.adding.filter((id) => paid.has(`${t.batchId}:${id}`)) : t.adding;
+    if (adding.length === 0) continue;
+    const next = [...new Set([...row.ids, ...adding])];
+    row.ids = next; row.at = row.at ?? new Date(); row.dirty = true;
+    events.push({
+      tenantId: ctx.tenantId, aggregateType: 'payroll-batch', aggregateId: t.batchId, eventType: 'payroll-batch.recalc-required', actor: actorOf(ctx),
+      payload: { employmentIds: next, addedEmploymentIds: adding, ...(t.category ? { changeCategory: t.category } : {}) },
+    });
+  }
+  await recordClosedRunChangesTx(tx, ctx, closedChanges);
+  const updates = batchIds.flatMap((id) => { const row = state.get(id); return row?.dirty ? [{ id, at: row.at!.toISOString(), ids: row.ids }] : []; });
+  if (updates.length === 0) return;
+  await tx.execute(sql`update payroll_batch b set needs_recalc_at=u.at,recalc_employment_ids=u.ids
+    from jsonb_to_recordset(${JSON.stringify(updates)}::jsonb) u(id uuid,at timestamptz,ids jsonb) where b.id=u.id`);
+  await appendEvents(tx, events);
+}
+
+/**
+ * 02e2e6f6 — the closed-run change log (migration 8300, app.payroll_closed_run_change). The source of a change: its
+ * recalculation category when the writer knows it, otherwise this word (a ledger or attendance writer).
+ */
+export const CLOSED_RUN_CHANGE_UNCATEGORISED = 'unspecified';
+type ClosedRunChange = { batchId: string; employmentId: string; source: string };
+
+/**
+ * 02e2e6f6 — remember that these employees' pay inputs changed while their run was CLOSED, in the caller's transaction.
+ *
+ * ONE INSERT ... SELECT for every run and employee (no per-run statement). Only what the table's insert rule admits is
+ * written: a closed native run (not imported history, which is never unlocked) that this session administers payroll
+ * for, so the save is never failed by the log. The closed batch row is not touched (the 0011 trigger freezes it), and an
+ * unconsumed (run, employee, source) already recorded is kept as it is. Callers hold the batch row lock
+ * (markBatchNeedsRecalc / markBatchesNeedRecalcTx), so Unlock either sees this row or the run was already reopened and
+ * the change was marked on it instead.
+ */
+async function recordClosedRunChangesTx(tx: Tx, ctx: SessionContext, changes: readonly ClosedRunChange[]): Promise<void> {
+  const rows = [...new Map(changes.filter((c) => c.batchId && c.employmentId).map((c) => [`${c.batchId}|${c.employmentId}|${c.source}`, c])).values()];
+  if (rows.length === 0) return;
+  await tx.execute(sql`insert into ${payrollClosedRunChange}(tenant_id,batch_id,employment_id,source,recorded_by)
+    select b.tenant_id, b.id, e.id, c.source, app.current_user_id()
+    from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) c("batchId" uuid, "employmentId" uuid, source text)
+    join ${payrollBatch} b on b.id = c."batchId" and b.tenant_id = ${ctx.tenantId}::uuid and b.status = 'closed' and b.history_import_attempt_id is null
+    join ${employment} e on e.id = c."employmentId" and e.tenant_id = b.tenant_id
+    where app.can_admin_payroll_for(b.company_id)
+    on conflict (batch_id, employment_id, source) where consumed_at is null do nothing`);
+}
+
 /** Historical-source invalidation under the existing history barrier, before effective source release.
  * One batch-lock set and one update; existing closed artifacts and processing/payment decisions stay owned. */
-export async function markHistoryAffectedPayrollTx(tx:Tx,ctx:SessionContext,targets:readonly {companyId:string;employmentId:string;period:string}[]){
- if(!targets.length)return;
+/** 02e2e6f6 — a CLOSED native run that a history correction or revert changed (its month, or a later month of the
+ * same year that paid the employee): recorded in the closed-run change log, and returned for the run's notice. */
+export type HistoryClosedRunHit={batchId:string;companyId:string;period:string;employmentIds:string[]};
+export async function markHistoryAffectedPayrollTx(tx:Tx,ctx:SessionContext,targets:readonly {companyId:string;employmentId:string;period:string}[]):Promise<HistoryClosedRunHit[]>{
+ if(!targets.length)return[];
  const selected=JSON.stringify([...new Map(targets.map(row=>[[row.companyId,row.employmentId,row.period].join(':'),row])).values()]);
+ // 02e2e6f6 — closed runs are never marked (the 0011 trigger freezes the row and Close is final until Unlock); the
+ // employees they paid are remembered in the closed-run change log instead, so Unlock marks exactly them Reprocess
+ // Required. ONE statement: the closed native runs of the same year from the corrected month on that paid the employee
+ // (the payslip relation shows effective payslips), share-locked against a concurrent Unlock, recorded, and returned.
+ const closed=await tx.execute<HistoryClosedRunHit>(sql`with source as(select distinct * from jsonb_to_recordset(${selected}::jsonb) s("companyId" uuid,"employmentId" uuid,period text)),
+   hit as(select b.id,b.company_id,b.pay_period,s."employmentId" as employment_id from source s
+    join ${payrollBatch} b on b.company_id=s."companyId" and b.tenant_id=${ctx.tenantId}::uuid and b.status='closed' and b.history_import_attempt_id is null
+     and b.pay_period>=s.period and left(b.pay_period,4)=left(s.period,4)
+    where app.can_admin_payroll_for(b.company_id) and exists(select 1 from ${payslip} p where p.batch_id=b.id and p.employment_id=s."employmentId")
+    for share of b),
+   recorded as(insert into ${payrollClosedRunChange}(tenant_id,batch_id,employment_id,source,recorded_by)
+    select distinct ${ctx.tenantId}::uuid,h.id,h.employment_id,'statutory',app.current_user_id() from hit h
+    on conflict (batch_id,employment_id,source) where consumed_at is null do nothing)
+  select h.id as "batchId",h.company_id as "companyId",h.pay_period as period,array_agg(distinct h.employment_id::text order by h.employment_id::text) as "employmentIds"
+  from hit h group by h.id,h.company_id,h.pay_period order by h.id`);
  const locked=await tx.execute<{id:string;ids:string[];existing:unknown;at:Date|null}>(sql`select * from app.payroll_history_native_affected(${selected}::jsonb)`);
- const rows=locked.filter(row=>row.ids.length).map(row=>({...row,next:[...new Set([...asIdArray(row.existing),...row.ids])].sort()}));if(!rows.length)return;
+ const rows=locked.filter(row=>row.ids.length).map(row=>({...row,next:[...new Set([...asIdArray(row.existing),...row.ids])].sort()}));if(!rows.length)return[...closed];
  await tx.execute(sql`update payroll_batch b set needs_recalc_at=coalesce(b.needs_recalc_at,now()),recalc_employment_ids=u.ids from jsonb_to_recordset(${JSON.stringify(rows.map(row=>({id:row.id,ids:row.next})))}::jsonb) u(id uuid,ids jsonb) where b.id=u.id and b.tenant_id=${ctx.tenantId}::uuid and b.status in ('processed','processing')`);
  await appendEvents(tx,rows.map(row=>({tenantId:ctx.tenantId,aggregateType:'payroll-batch',aggregateId:row.id,eventType:'payroll-batch.recalc-required',actor:actorOf(ctx),payload:{employmentIds:row.next,addedEmploymentIds:row.ids,changeCategory:'statutory',source:'payroll_history_maintenance'}})));
+ return[...closed];
 }
 
 /**
@@ -937,7 +1174,9 @@ export async function markHistoryAffectedPayrollTx(tx:Tx,ctx:SessionContext,targ
  * `payroll-batch.recalc-required` event (no column, no migration) and read back by
  * `listRecalcChangeCategories` for the run screen.
  */
-export const RECALC_CHANGE_CATEGORIES = ['termination', 'hire_date', 'transfer', 'compensation', 'statutory', 'employment_information'] as const;
+// 124a979e / 038c304b / bc6b5490 (26 Nov 2026): CP38, fixed items, Zakat, the tax profile and payroll policy mark processed runs too.
+// Board 6c833a14 — a Payroll Exclusion added, changed or removed over a processed month (core/payroll-exclusion.ts).
+export const RECALC_CHANGE_CATEGORIES = ['termination', 'hire_date', 'transfer', 'compensation', 'statutory', 'employment_information', 'cp38', 'fixed_item', 'zakat', 'tax_profile', 'payroll_policy', 'payroll_exclusion'] as const;
 export type RecalcChangeCategory = (typeof RECALC_CHANGE_CATEGORIES)[number];
 
 /**
@@ -959,7 +1198,9 @@ export type RecalcChangeCategory = (typeof RECALC_CHANGE_CATEGORIES)[number];
 export async function markRunsAffectedByEmploymentChangeTx(
   tx: Tx,
   ctx: SessionContext,
-  p: { employmentIds?: string[]; personId?: string; category: RecalcChangeCategory; from: string | null; until?:string|null },
+  // 124a979e — one save can change several kinds of input at once (a full statutory save moving the EPF election and
+  // the Zakat election together): pass every category, and the one read and one lock set name all of them.
+  p: { employmentIds?: string[]; personId?: string; category: RecalcChangeCategory | readonly RecalcChangeCategory[]; from: string | null; until?:string|null },
 ): Promise<{ batchId: string; employmentIds: string[] }[]> {
   const ids = asIdArray(p.employmentIds ?? []).filter(id=>!movementPayrollInvalidationDeferredTx(tx,id));
   if (p.personId) {
@@ -969,7 +1210,7 @@ export async function markRunsAffectedByEmploymentChangeTx(
   if (ids.length === 0) return [];
   const fromPeriod = p.from && /^\d{4}-\d{2}/.test(p.from) ? p.from.slice(0, 7) : null;
   const rows = await tx
-    .select({ batchId: nativePayrollPayslip.batchId, employmentId: nativePayrollPayslip.employmentId })
+    .select({ batchId: nativePayrollPayslip.batchId, employmentId: nativePayrollPayslip.employmentId, status: payrollBatch.status })
     .from(nativePayrollPayslip)
     .innerJoin(payrollBatch, eq(payrollBatch.id, nativePayrollPayslip.batchId))
     .where(
@@ -977,7 +1218,9 @@ export async function markRunsAffectedByEmploymentChangeTx(
         inArray(nativePayrollPayslip.employmentId, ids),
         // A run the background job is still processing holds payslips only for employees it has already paid:
         // those are stale exactly like a processed run's (the others will read the change when computed).
-        inArray(payrollBatch.status, ['processed', 'processing']),
+        // 02e2e6f6 — a CLOSED native run is read too: markBatchesNeedRecalcTx records its employees in the closed-run
+        // change log (under the run's row lock) for Unlock to mark, and never marks the closed run itself.
+        or(inArray(payrollBatch.status, ['processed', 'processing']), and(eq(payrollBatch.status, 'closed'), isNull(payrollBatch.historyImportAttemptId))),
         fromPeriod ? gte(payrollBatch.payPeriod, fromPeriod) : undefined,
         p.until?sql`${payrollBatch.payPeriod}<=to_char(${p.until}::date-1,'YYYY-MM')`:undefined,
         sql`app.can_admin_payroll_for(${payrollBatch.companyId})`,
@@ -985,35 +1228,140 @@ export async function markRunsAffectedByEmploymentChangeTx(
     );
   const byBatch = new Map<string, Set<string>>();
   for (const r of rows) byBatch.set(r.batchId, (byBatch.get(r.batchId) ?? new Set<string>()).add(r.employmentId));
-  const marked: { batchId: string; employmentIds: string[] }[] = [];
-  for (const [batchId, set] of [...byBatch].sort(([a], [b]) => a.localeCompare(b))) {
-    const employmentIds = [...set].sort();
-    await markBatchNeedsRecalc(tx, ctx, { batchId, employmentIds, category: p.category });
-    marked.push({ batchId, employmentIds });
-  }
+  const targets = [...byBatch].sort(([a], [b]) => a.localeCompare(b)).map(([batchId, set]) => ({ batchId, employmentIds: [...set].sort() }));
+  // What the caller is told was marked: the processed (and processing) runs, as before; a closed run is only remembered.
+  const closed = new Set(rows.filter((r) => r.status === 'closed').map((r) => r.batchId));
+  const marked = targets.filter((m) => !closed.has(m.batchId));
+  const categories: readonly RecalcChangeCategory[] = typeof p.category === 'string' ? [p.category] : [...new Set(p.category)];
+  await markBatchesNeedRecalcTx(tx, ctx, targets.flatMap((m) => categories.map((category) => ({ ...m, category }))));
+  const untilPeriod = lastPeriodBefore(p.until ?? null);
+  await recordRecalcPendingTx(tx, ids.map((e) => ({ e, f: fromPeriod, u: untilPeriod, c: [...categories] })));
   return marked;
 }
 
+/** A pay month window: from and until are YYYY-MM (until INCLUSIVE), null = unbounded; `c` the change categories. */
+type RecalcWindow = { e: string; f: string | null; u: string | null; c: RecalcChangeCategory[] };
+/** The last pay month before an EXCLUSIVE until date (the month holding until - 1 day). */
+function lastPeriodBefore(until: string | null): string | null {
+  if (!until || !/^\d{4}-\d{2}-\d{2}$/.test(until)) return null;
+  const [y, m, d] = until.split('-').map(Number);
+  if (d > 1) return until.slice(0, 7);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
 /**
- * A payroll input changed for these employments while a run of theirs is being processed by the background job
- * (fixed items and payroll policy, which do not otherwise mark a run). Marks only an employee that run has already
- * paid; the caller holds the employee's payroll inputs key, so no chunk can write a payslip for them meanwhile.
+ * 124a979e (approved plan item 9) — A SAVE BY SOMEBODY WHO CANNOT ADMINISTER PAYROLL FOR THE EMPLOYEE'S COMPANY.
+ *
+ * The mark writes payroll_batch, which only a payroll administrator of the run's company may write, and the payslip read
+ * above finds nothing for anyone else: an HR-side or self-service save of a payroll input would otherwise flag nothing.
+ * So the save records the employment, the months it reaches and the categories in payroll_recalc_pending (migration
+ * 7560), in its own transaction, for each employment whose CURRENT company it cannot administer payroll for; the next
+ * Payroll Process list refresh, run under a payroll administrator of that company, marks the runs and deletes the rows
+ * (consumeRecalcPendingTx). One INSERT ... SELECT for the whole save, whatever the number of employments: for a payroll
+ * administrator it inserts nothing. It never widens app.can_admin_payroll_for and reads no payroll row. The SELECT keeps
+ * only what the table's own insert rule admits (this tenant, an employment the saver can see, the saver as requester),
+ * so it can never fail the save.
  */
-export async function markProcessingRunsForEmploymentsTx(
+async function recordRecalcPendingTx(tx: Tx, windows: readonly RecalcWindow[]): Promise<void> {
+  if (windows.length === 0) return;
+  await tx.execute(sql`insert into ${payrollRecalcPending}(tenant_id,employment_id,from_period,until_period,categories,requested_by)
+    select e.tenant_id, e.id, w.f, w.u, array(select jsonb_array_elements_text(w.c)), app.current_user_id()
+    from jsonb_to_recordset(${JSON.stringify(windows)}::jsonb) w(e uuid, f text, u text, c jsonb)
+    join ${employment} e on e.id = w.e and e.tenant_id = app.current_tenant_id()
+    where not coalesce(app.can_admin_payroll_for(e.company_id), false) and jsonb_array_length(w.c) > 0`);
+}
+
+/** The payslip read and the mark for windows with their own categories (the windows variant and the consumer). */
+async function markRecalcWindowsTx(tx: Tx, ctx: SessionContext, windows: readonly RecalcWindow[]): Promise<{ batchId: string; employmentIds: string[] }[]> {
+  const wanted = windows.filter((w) => typeof w.e === 'string' && w.e.length > 0 && w.c.length > 0 && !movementPayrollInvalidationDeferredTx(tx, w.e));
+  if (wanted.length === 0) return [];
+  const rows = await tx.execute<{ i: number; batchId: string; employmentId: string; closed: boolean }>(sql`
+    select distinct w.i, s.batch_id::text as "batchId", s.employment_id::text as "employmentId", (b.status = 'closed') as closed
+    from jsonb_to_recordset(${JSON.stringify(wanted.map((w, i) => ({ i, e: w.e, f: w.f, u: w.u })))}::jsonb) w(i int, e uuid, f text, u text)
+    join ${nativePayrollPayslip} s on s.employment_id = w.e
+    join ${payrollBatch} b on b.id = s.batch_id
+    -- 02e2e6f6 — closed native runs too: recorded in the closed-run change log, never marked (markBatchesNeedRecalcTx).
+    where (b.status in ('processed','processing') or (b.status = 'closed' and b.history_import_attempt_id is null))
+      and (w.f is null or b.pay_period >= w.f)
+      and (w.u is null or b.pay_period <= w.u)
+      and app.can_admin_payroll_for(b.company_id)`);
+  // Per run and category, the employments to add; every run once in `marked`.
+  const byTarget = new Map<string, Set<string>>();
+  const byBatch = new Map<string, Set<string>>();
+  for (const r of rows) {
+    if (!r.closed) byBatch.set(r.batchId, (byBatch.get(r.batchId) ?? new Set<string>()).add(r.employmentId));
+    for (const c of wanted[Number(r.i)].c) {
+      const key = `${r.batchId}|${c}`;
+      byTarget.set(key, (byTarget.get(key) ?? new Set<string>()).add(r.employmentId));
+    }
+  }
+  const targets = [...byTarget].sort(([a], [b]) => a.localeCompare(b)).map(([key, set]) => {
+    const [batchId, category] = key.split('|');
+    return { batchId, employmentIds: [...set].sort(), category: category as RecalcChangeCategory };
+  });
+  await markBatchesNeedRecalcTx(tx, ctx, targets);
+  await recordRecalcPendingTx(tx, wanted);
+  return [...byBatch].sort(([a], [b]) => a.localeCompare(b)).map(([batchId, set]) => ({ batchId, employmentIds: [...set].sort() }));
+}
+
+/**
+ * 124a979e — markRunsAffectedByEmploymentChangeTx for MANY employments at once, each with its own window, in one
+ * payslip read and one markBatchesNeedRecalcTx (ADR 0181 write side). The Fixed Transaction import job calls it once
+ * per chunk with every row the chunk wrote, instead of marking once per row. Same rules as the single helper: only
+ * runs holding a payslip for the employment, processed or processing, pay_period >= month(from) and, with `until`
+ * (an EXCLUSIVE date), <= month(until - 1 day); only runs this session administers payroll for (the rest are recorded
+ * as pending, see recordRecalcPendingTx); a movement-deferred employment is skipped. `from: null` is every such run.
+ */
+export async function markRunsAffectedByEmploymentWindowsTx(
   tx: Tx,
   ctx: SessionContext,
-  p: { employmentIds: string[]; category?: RecalcChangeCategory },
-): Promise<void> {
-  const ids = asIdArray(p.employmentIds);
-  if (ids.length === 0) return;
-  const rows = await tx
-    .selectDistinct({ batchId: nativePayrollPayslip.batchId })
-    .from(nativePayrollPayslip)
-    .innerJoin(payrollBatch, eq(payrollBatch.id, nativePayrollPayslip.batchId))
-    .where(and(inArray(nativePayrollPayslip.employmentId, ids), eq(payrollBatch.status, 'processing'), sql`app.can_admin_payroll_for(${payrollBatch.companyId})`));
-  for (const { batchId } of [...rows].sort((a, b) => a.batchId.localeCompare(b.batchId))) {
-    await markBatchNeedsRecalc(tx, ctx, { batchId, employmentIds: ids, category: p.category });
+  p: { category: RecalcChangeCategory; windows: readonly { employmentId: string; from: string | null; until?: string | null }[] },
+): Promise<{ batchId: string; employmentIds: string[] }[]> {
+  const month = (d: string | null | undefined) => (d && /^\d{4}-\d{2}/.test(d) ? d.slice(0, 7) : null);
+  const wanted = p.windows
+    .filter((w) => typeof w.employmentId === 'string' && w.employmentId.length > 0 && !movementPayrollInvalidationDeferredTx(tx, w.employmentId));
+  if (wanted.length === 0) return [];
+  if (wanted.length === 1) {
+    const [w] = wanted;
+    return markRunsAffectedByEmploymentChangeTx(tx, ctx, { employmentIds: [w.employmentId], category: p.category, from: w.from, until: w.until ?? null });
   }
+  return markRecalcWindowsTx(tx, ctx, wanted.map((w) => ({ e: w.employmentId, f: month(w.from), u: lastPeriodBefore(w.until ?? null), c: [p.category] })));
+}
+
+/** Pending rows one refresh step consumes at most (the rest wait for the next refresh). */
+export const RECALC_PENDING_CONSUME_LIMIT = 500;
+
+/**
+ * 124a979e (plan item 9) — THE OTHER HALF: a payroll administrator's Payroll Process list refresh (the refresh job's
+ * first step, core/payroll-run-outstanding.ts) applies the pending rows of the employees whose current company they
+ * administer payroll for: one DELETE ... RETURNING (row security names exactly those rows, up to the limit, oldest
+ * first; a row a concurrent refresh deleted first is skipped by the DELETE's own re-check), then the normal mark for all of them at once
+ * (markRecalcWindowsTx: one payslip read, one lock set). A closed run is never marked (markBatchNeedsRecalc's status
+ * rule); a row whose months reach no processed run is simply deleted, its change having nothing to flag. Same
+ * transaction, so a failed mark leaves the rows for the next refresh.
+ */
+export async function consumeRecalcPendingTx(tx: Tx, ctx: SessionContext, limit = RECALC_PENDING_CONSUME_LIMIT): Promise<{ consumed: number; marked: { batchId: string; employmentIds: string[] }[] }> {
+  const bound = Math.max(1, Math.min(RECALC_PENDING_CONSUME_LIMIT, Math.trunc(limit)));
+  const gone = await tx.execute<{ employmentId: string; fromPeriod: string | null; untilPeriod: string | null; categories: string[] }>(sql`
+    with companies as materialized (
+      select c.id from ${company} c where c.tenant_id = app.current_tenant_id() and app.can_admin_payroll_for(c.id)),
+    staff as materialized (
+      select e.id from ${employment} e where e.tenant_id = app.current_tenant_id() and e.company_id = any(array(select id from companies))),
+    picked as (
+      -- Driven from the administered companies' employments (indexed), so a company-scoped administrator's consume
+      -- evaluates the row rule only for their own employees' rows, not for every pending row of the tenant.
+      select p.id from ${payrollRecalcPending} p where p.tenant_id = app.current_tenant_id()
+        and p.employment_id = any(array(select id from staff))
+      order by p.requested_at, p.id limit ${bound})
+    delete from ${payrollRecalcPending} p using picked where p.id = picked.id
+    returning p.employment_id::text as "employmentId", p.from_period as "fromPeriod", p.until_period as "untilPeriod", p.categories`);
+  if (gone.length === 0) return { consumed: 0, marked: [] };
+  const known = new Set<string>(RECALC_CHANGE_CATEGORIES);
+  const windows = gone.map((r) => ({
+    e: r.employmentId, f: r.fromPeriod, u: r.untilPeriod,
+    c: [...new Set((r.categories ?? []).filter((c) => known.has(c)))] as RecalcChangeCategory[],
+  }));
+  return { consumed: gone.length, marked: await markRecalcWindowsTx(tx, ctx, windows) };
 }
 
 /**
@@ -1121,31 +1469,27 @@ export async function markRunsAffectedByPayComponentTx(
       byBatch.set(batchId, s);
     };
 
-    // (1) the payslip itemises this code. `componentLines` is a jsonb ARRAY of {code,name,amount,buckets},
-    // so the containment operator reads it directly — no per-row unnest, and it uses the jsonb index shape.
-    const itemised = await tx
-      .select({ batchId: nativePayrollPayslip.batchId, employmentId: nativePayrollPayslip.employmentId })
-      .from(nativePayrollPayslip)
-      .where(
-        and(
-          inArray(nativePayrollPayslip.batchId, openIds),
-          sql`${nativePayrollPayslip.statutory} -> 'componentLines' @> ${JSON.stringify([{ code: p.code }])}::jsonb`,
-        ),
-      );
+    // (1) the payslip itemises this code. `componentLines` is a jsonb ARRAY of {code,name,amount,buckets}.
+    // ADR 0181 (write side): the native payslip view is a security barrier, so the containment test (not
+    // leakproof) could only run AFTER the view's per-row authority function, which then ran for every payslip of
+    // every open run in the tenant (the 27 s Pay Item save). app.pay_component_itemised_payslips (7290) applies the
+    // containment first and the same app.payroll_history_native_artifact_allowed check to the matches only: the
+    // same rows the view would return.
+    const itemised = await tx.execute<{ batchId: string; employmentId: string }>(sql`select batch_id as "batchId",employment_id as "employmentId"
+      from app.pay_component_itemised_payslips(${`{${openIds.join(',')}}`}::uuid[],${JSON.stringify([{ code: p.code }])}::jsonb)`);
     for (const r of itemised) add(r.batchId, r.employmentId);
 
-    // (2) a live recurring assignment of this component, on an employment that has a slip on the run.
-    const recurring = await tx
+    // (2) a live recurring assignment of this component, on an employment that has a slip on the run. The
+    // assignments are read first (row security unchanged), so the payslip read names its employments and the
+    // view's authority function runs only for their slips, not for every slip of every open run.
+    const holders = await tx
+      .selectDistinct({ employmentId: employmentPayComponent.employmentId })
+      .from(employmentPayComponent)
+      .where(and(eq(employmentPayComponent.componentId, p.componentId), isNull(employmentPayComponent.supersededAt)));
+    const recurring = holders.length === 0 ? [] : await tx
       .select({ batchId: nativePayrollPayslip.batchId, employmentId: nativePayrollPayslip.employmentId })
       .from(nativePayrollPayslip)
-      .innerJoin(employmentPayComponent, eq(employmentPayComponent.employmentId, nativePayrollPayslip.employmentId))
-      .where(
-        and(
-          inArray(nativePayrollPayslip.batchId, openIds),
-          eq(employmentPayComponent.componentId, p.componentId),
-          isNull(employmentPayComponent.supersededAt),
-        ),
-      );
+      .where(and(inArray(nativePayrollPayslip.batchId, openIds), inArray(nativePayrollPayslip.employmentId, holders.map((h) => h.employmentId))));
     for (const r of recurring) add(r.batchId, r.employmentId);
 
     // (3) a one-off ledger row on the run naming this component.
@@ -1160,12 +1504,8 @@ export async function markRunsAffectedByPayComponentTx(
       );
     for (const r of oneOff) if (r.batchId) add(r.batchId, r.employmentId);
 
-    const marked: { batchId: string; employmentIds: string[] }[] = [];
-    for (const [batchId, set] of byBatch) {
-      const employmentIds = [...set];
-      await markBatchNeedsRecalc(tx, ctx, { batchId, employmentIds });
-      marked.push({ batchId, employmentIds });
-    }
+    const marked = [...byBatch].map(([batchId, set]) => ({ batchId, employmentIds: [...set] }));
+    await markBatchesNeedRecalcTx(tx, ctx, marked);
     return marked;
 }
 
@@ -1289,7 +1629,7 @@ export async function completePayrollProcessingTx(tx: Tx, ctx: SessionContext, p
   const runSchedule = payrollScheduleFor(cutOffSchedule.defaultConfig, cutOffSchedule.companyCfg, batch.payPeriod);
   const perCycle = runFrequency !== 'monthly' && runSchedule.periods.length > 1;
   return completeFullGenerationTx(tx, ctx, {
-    batchId: p.batchId, companyId: batch.companyId, payPeriod: batch.payPeriod,
+    batchId: p.batchId, companyId: batch.companyId, payPeriod: batch.payPeriod, runType: batch.runType, payrollCycleId: batch.payrollCycleId,
     employmentIds: paid.map((r) => r.employmentId), totals,
     individualTxnPay: settingEnabled(ctx, 'payroll.individual_txn_pay_enabled'),
     postEmploymentIds: p.chunks.flatMap((c) => c.postEmploymentIds), postEmploymentTxnIds: p.chunks.flatMap((c) => c.postEmploymentTxnIds),
@@ -1311,6 +1651,30 @@ export async function capturePayrollProcessingInputsTx(tx: Tx, ctx: SessionConte
   // A run reset in the moment between the flip and this unit has no processing left to record.
   if (!batch || batch.status === 'draft' || batch.status === 'processing') return false;
   await captureAuditInputsTx(tx, ctx, { batchId: batch.id, companyId: batch.companyId, payPeriod: batch.payPeriod }, 'processed');
+  return true;
+}
+
+/** ADR 0181 J2 — a selective reprocess job's Audit loop capture, ONCE for the job: the inputs and results of the whole run
+ * as they stand after the job's last committed employee, with every employee the job recalculated or added
+ * (`reprocessedEmploymentIds`, outcome status `reprocessed`). Its passes defer their own capture (`deferAuditCapture`), so
+ * the run-wide hashing is paid once per job instead of once per pass. Taken by the job's finalize before the job completes,
+ * and by its settle when it stopped after committing employees; by the request-path loop after its last employee.
+ * Read-only over owner rows plus the capture record, so it holds none of the run's keys (as the processing job's capture).
+ * Only the worker that holds the reprocess job (`workerToken`) captures for it. Never throws for the capture itself: a
+ * capture that cannot be read or written is recorded as `payroll-audit.inputs-not-captured` (core/payroll-audit/inputs.ts). */
+export async function captureSelectiveReprocessInputsTx(tx: Tx, ctx: SessionContext, reprocessJobId: string, workerToken: string) {
+  const [job] = await tx.select({ batchId: payrollReprocessJob.batchId, employmentIds: payrollReprocessJob.employmentIds, result: payrollReprocessJob.result })
+    .from(payrollReprocessJob).where(eq(payrollReprocessJob.id, reprocessJobId)).limit(1);
+  if (!job || (job.result as ReprocessJobResult | null)?.workerToken !== workerToken) return false;
+  const reprocessed = (decodeReprocessEmployeeOutcomes(job.result, job.employmentIds) ?? [])
+    .filter((outcome) => outcome.status === 'reprocessed').map((outcome) => outcome.employmentId);
+  // No employee's result was written by this job: no pass ran, so there is nothing new to record (as before).
+  if (!reprocessed.length) return false;
+  const [batch] = await tx.select({ id: payrollBatch.id, companyId: payrollBatch.companyId, payPeriod: payrollBatch.payPeriod, status: payrollBatch.status })
+    .from(payrollBatch).where(eq(payrollBatch.id, job.batchId)).limit(1);
+  // A run reset since the job's last employee has no reprocessed results left to record.
+  if (!batch || batch.status === 'draft' || batch.status === 'processing') return false;
+  await captureAuditInputsTx(tx, ctx, { batchId: batch.id, companyId: batch.companyId, payPeriod: batch.payPeriod }, 'reprocessed', reprocessed);
   return true;
 }
 
@@ -2695,6 +3059,15 @@ export async function teardownDraftChildren(tx: Tx, ctx: SessionContext, batchId
     .delete(payrollStepUpChallenge)
     .where(eq(payrollStepUpChallenge.batchId, batchId))
     .returning({ id: payrollStepUpChallenge.id });
+  // 82a98bda — statutory overrides keyed against this run (2961a7ae, 0430). They are stored as INPUTS of the run,
+  // one row per (batch, employment), exactly like payroll_input above, and only a processed run writes them; a
+  // run reset back to Draft keeps them so its next processing reapplies them. When that draft is deleted they
+  // belong to nothing, and their NOT NULL batch_id (no ON DELETE action) would refuse the delete (one candidate cause of the reported failure; the production constraint name was not
+  // available when this was written).
+  const statutoryAdjustments = await tx
+    .delete(payrollStatutoryAdjustment)
+    .where(eq(payrollStatutoryAdjustment.batchId, batchId))
+    .returning({ id: payrollStatutoryAdjustment.id });
   // Note: the child-row deletes above are covered by the batch-level teardown/deleted event the caller
   // appends (their per-row history lives on their own aggregates' earlier events); only the two rows with
   // cross-aggregate state (loan reservation, claim link) get per-row events here.
@@ -2732,6 +3105,7 @@ export async function teardownDraftChildren(tx: Tx, ctx: SessionContext, batchId
       resultHistory: resultHistory.length,
       reprocessJobs: reprocessJobs.length,
       stepUpChallenges: stepUpChallenges.length,
+      statutoryAdjustments: statutoryAdjustments.length,
     },
   };
 }
@@ -2768,12 +3142,20 @@ export async function deleteDraftBatch(ctx: SessionContext, p: { batchId: string
       .from(payrollBatch)
       .where(eq(payrollBatch.id, p.batchId))
       .limit(1).for('update');
-    const batch=withRunPayPeriod(batchRow,()=>new Error('batch not found'));
+    const batch=withRunPayPeriod(batchRow,()=>new DraftBatchNotFoundError());
     if (batch.status !== 'draft') throw new BatchNotDraftError();
 
-    const teardown = await teardownDraftChildren(tx, ctx, p.batchId);
-
-    await tx.delete(payrollBatch).where(eq(payrollBatch.id, p.batchId));
+    // 82a98bda — a foreign-key refusal anywhere in the teardown or the final delete names the record that still
+    // holds this draft. The transaction rolls back as before; only the error the caller sees is now specific.
+    let teardown: Awaited<ReturnType<typeof teardownDraftChildren>>;
+    try {
+      teardown = await teardownDraftChildren(tx, ctx, p.batchId);
+      await tx.delete(payrollBatch).where(eq(payrollBatch.id, p.batchId));
+    } catch (e) {
+      const reason = draftDeleteBlockReason(e);
+      if (reason) throw new DraftDeleteBlockedError(reason, { cause: e });
+      throw e;
+    }
 
     // Orphan-parent cleanup: delete the pay_period only when NO sibling run still references it and it
     // is still 'open' (guard: never delete a closed statutory month — the 0067 trigger also enforces it).
@@ -3351,12 +3733,20 @@ export async function prefillTp1FromSelfRelief(
           .where(
             and(
               inArray(payslip.employmentId, targetEmpIds),
+              // Board 4ce2c481 — the SAME rule as generatePayslipsTx's ∑LP-fed replay: this company's own months here,
+              // and the other group companies' months below through the group opening (totals only). Without the
+              // company filter this read counted whatever other company's payslips the operator happened to be able
+              // to see, so the prefill and the run could disagree about one declaration.
+              eq(payrollBatch.companyId, batch.companyId),
               like(payrollBatch.payPeriod, `${pYear}-%`),
               lt(payrollBatch.payPeriod, batch.payPeriod),
             ),
           )
       : [];
     const lpAccByEmp = new Map<string, number>();
+    for (const [employmentId, opening] of await groupTaxOpeningTx(tx, {runCompanyId: batch.companyId, payPeriod: batch.payPeriod, employmentIds: targetEmpIds})) {
+      for (const m of opening.months) lpAccByEmp.set(employmentId, round2((lpAccByEmp.get(employmentId) ?? 0) + m.tp1Lp));
+    }
     for (const s of priorSlips) {
       const st = (s.statutory ?? {}) as { lpDetail?: { tp1?: number } };
       // ⚠️ THE TP1 PORTION ONLY — NOT `st.lp` (item 3fa088fb, corrected in review). `st.lp` is
@@ -3639,6 +4029,10 @@ export async function prefillOvertimeFromAttendanceTx(tx: Tx, ctx: SessionContex
           lte(attendance.attendanceDate, otWindow.end),
           gt(attendance.otMinutes, 0),
           excludeToilDays,
+          // 6c833a14 — a day a Payroll Exclusion takes out of this company's pay pays no overtime (per day, like 3c88d593).
+          sql`not ${payrollExclusionCoversDay(batch.companyId, attendance.tenantId, attendance.employmentId, attendance.attendanceDate)}`,
+          // 11feba6f — nor a day outside the employment's payroll tenure: after a leaver's pay end or before a joiner's hire date.
+          payrollTenureCoversDay(attendance.attendanceDate),
           // A narrowed call reads only its own employments' days (the per-employment filter below is unchanged).
           p.employmentIds ? inArray(attendance.employmentId, p.employmentIds.length ? [...p.employmentIds] : ['00000000-0000-0000-0000-000000000000']) : undefined,
         ),
@@ -3682,7 +4076,16 @@ export async function prefillOvertimeFromAttendanceTx(tx: Tx, ctx: SessionContex
       if (r.attendanceDate >= w.start && r.attendanceDate <= w.end) otRows.push(r);
     }
     // A newly covered day can remove the LAST legacy day: zero its previous attendance aggregate too.
-    const empIds = [...new Set([...otRows.map(r => r.employmentId), ...coverage.employmentIds])].filter(wanted);
+    // 11feba6f — so can a day the read above now leaves out (after a leaver's pay end, before a joiner's hire date, an
+    // excluded day): an attendance-derived aggregate already on this run whose employment has no qualifying day left is
+    // stale, and is zeroed by the same branch below rather than kept paying the days it was built from. One read.
+    const staleAttendanceOt = (await tx
+      .select({ employmentId: payrollInput.employmentId })
+      .from(payrollInput)
+      .where(and(eq(payrollInput.batchId, p.batchId), eq(payrollInput.otSource, 'attendance'), sql`${payrollInput.overtimeAmount} <> 0`)))
+      .map((r) => r.employmentId);
+    const coveredEmpIds = new Set(coverage.employmentIds);
+    const empIds = [...new Set([...otRows.map(r => r.employmentId), ...coverage.employmentIds, ...staleAttendanceOt])].filter(wanted);
     if (empIds.length === 0) return { applied: 0, ineligible: 0 };
 
     // Period-effective s.2 wages (basic + fixed allowance) — the ORP basis.
@@ -3731,7 +4134,7 @@ export async function prefillOvertimeFromAttendanceTx(tx: Tx, ctx: SessionContex
         await tx.update(payrollInput).set({ overtimeAmount: '0.00', otBreakdown: null, otDerivation: null, updatedAt: sql`now()` }).where(eq(payrollInput.id, prior.id));
         await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'payroll-batch', aggregateId: p.batchId,
           eventType: 'payroll-batch.input-set', actor: actorOf(ctx), payload: { employmentId, payrollInputId: prior.id,
-            source: 'attendance', reason: 'Formula-covered days excluded from legacy aggregate' } });
+            source: 'attendance', reason: coveredEmpIds.has(employmentId) ? 'Formula-covered days excluded from legacy aggregate' : 'No overtime day left inside the paid days' } });
         applied += 1; continue;
       }
       const wages = wagesBy.get(employmentId);
@@ -3880,6 +4283,10 @@ export async function prefillShiftDifferentialFromRoster(ctx: SessionContext, p:
           lte(attendance.attendanceDate, attWindow.end),
           gt(attendance.workedMinutes, 0),
           isNotNull(shift.differential),
+          // 6c833a14 — no shift differential for a day a Payroll Exclusion takes out of this company's pay.
+          sql`not ${payrollExclusionCoversDay(batch.companyId, attendance.tenantId, attendance.employmentId, attendance.attendanceDate)}`,
+          // 11feba6f — nor for a day outside the employment's payroll tenure (after the pay end, before the hire date).
+          payrollTenureCoversDay(attendance.attendanceDate),
         ),
       );
     // Resolved once per employment, over the SAME window the rows were fetched for — see the OT prefill's
@@ -4063,6 +4470,25 @@ export type PayrollProcessingUnit={jobId:string;phase:'plan'|'begin'|'employees'
  * attendance overtime (the full generation's `formulaCoverage.keys.size`, asked over the whole run). */
 export type PayrollProcessingPlan={employmentIds:string[];prefillOvertime:boolean};
 const PAYROLL_PROCESSING_COVERAGE_GROUP=200;
+/** ADR 0181 J2 — an engine pass reads and writes set-wise: the income-tax scheme of every employee in four statements,
+ * the holiday calendar inputs in one statement per HOLIDAY_WINDOW_GROUP employees, and new payslips by multi-row
+ * inserts. PAYROLL_PASS_SET_READS=off restores the per-employee reads and writes (each employee's own tax resolution,
+ * holiday statements and payslip insert); the results are the same either way. */
+const passSetReads=()=>process.env.PAYROLL_PASS_SET_READS!=='off';
+/** Payslips per multi-row insert (about 60 columns each: well under the 65,535 bind parameters of one statement). */
+const PAYSLIP_INSERT_GROUP=500;
+const HOLIDAY_WINDOW_GROUP=50;
+async function readPassHolidayWindowsTx(tx:Tx,employmentIds:readonly string[],from:string,to:string){
+ const windows=new Map<string,CalendarWindowInputs>();
+ if(!passSetReads())return windows;
+ const ids=[...new Set(employmentIds)];
+ for(let i=0;i<ids.length;i+=HOLIDAY_WINDOW_GROUP){
+  const group=ids.slice(i,i+HOLIDAY_WINDOW_GROUP);
+  const [row]=await tx.execute<Record<string,Parameters<typeof calendarWindowInputsFrom>[4]>>(sql`select ${sql.join(group.map((id,k)=>sql`${calendarWindowSql(id,from,to,{presence:false})} as ${sql.raw(`w${k}`)}`),sql`, `)}`);
+  group.forEach((id,k)=>windows.set(id,calendarWindowInputsFrom(tx,id,from,to,row?.[`w${k}`]??null)));
+ }
+ return windows;
+}
 /** Totals contribution of one payslip, in the order the full generation adds it (see `totals` below). */
 export type PayrollProcessingContribution=[gross:number,net:number,epfEmployee:number,epfEmployer:number,socsoEmployee:number,socsoEmployer:number,eisEmployee:number,eisEmployer:number,pcb:number,hrdfEmployer:number,deductions:number,employerCost:number];
 export type PayrollProcessingInputSnapshot={employmentId:string;row:Record<string,unknown>|null};
@@ -4082,7 +4508,10 @@ export async function runPayrollProcessingUnitTx(tx:Tx,ctx:SessionContext,batchI
  return generatePayslipsTx(tx,ctx,{batchId,processing:unit});
 }
 
-async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePayslipsParams & {processing?:PayrollProcessingUnit}) {
+/** `deferAuditCapture` (ADR 0181 J2): a selective reprocess JOB's pass leaves the Audit loop's inputs capture to the job,
+ * which takes it once for every employee the job reprocessed (`captureSelectiveReprocessInputsTx`). Internal only: every
+ * other caller of the subset path (statutory adjustments, the public generatePayslips) still captures in its own pass. */
+async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePayslipsParams & {processing?:PayrollProcessingUnit;deferAuditCapture?:true}) {
   await lockPayrollOvertimeBatchContextTx(tx,ctx,p.batchId);
   const subset = p.reprocessSubset ?? null;
   const processing = subset ? null : p.processing ?? null;
@@ -4153,12 +4582,17 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
 
     // HRD Corp levy registration band for this employer (Wave 2A). Default not_registered = no levy,
     // so a company that hasn't set its band produces byte-identical payroll to pre-HRDF.
+    // Board e742b5d2 — the same one-row read carries the company's EPF Contribution Rounding Method, read ONCE
+    // per batch and handed to the pack on every employee's election (NULL / no row ⇒ Round by Table). The pack
+    // reads it only for entered-percentage categories; Auto (statutory) never does. Every process and reprocess
+    // reads the latest saved value here; closed and released batches never reach this code.
     const [coStat] = await tx
-      .select({ hrdfStatus: companyStatutoryMy.hrdfStatus })
+      .select({ hrdfStatus: companyStatutoryMy.hrdfStatus, epfRateRounding: companyStatutoryMy.epfRateRounding })
       .from(companyStatutoryMy)
       .where(eq(companyStatutoryMy.companyId, batch.companyId))
       .limit(1);
     const hrdfStatus = coStat?.hrdfStatus ?? 'not_registered';
+    const epfRateRounding: 'table' | 'next_ringgit' = coStat?.epfRateRounding === 'next_ringgit' ? 'next_ringgit' : 'table';
 
     // Period-active employees with period-effective compensation.
     const { payPeriod } = batch;
@@ -4445,6 +4879,13 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         // employee's base from the HRD Corp levy; explicit true keeps it in.
         subjectToHrdf: employeeStatutoryMy.subjectToHrdf,
         epfCitizenship: employeeStatutoryMy.epfCitizenship,
+        // Board f9b437f4 — the recorded PERKESO entry date: Auto's SOCSO category for a non-citizen is chosen by the
+        // age on that date (or, when it is blank, on this employment's Group Join Date, `hiredOn` above).
+        perkesoFirstRegisteredOn: employeeStatutoryMy.perkesoFirstRegisteredOn,
+        // Board f9b437f4 revision 3 — SOCSO and EIS residency: the Nationality (person, already joined) and the
+        // "Malaysian Permanent Resident" tick. EPF citizenship above stays EPF's own fact. Same statement, no extra read.
+        socsoEisPermanentResident: employeeStatutoryMy.socsoEisPermanentResident,
+        nationality: person.nationality,
         epfMode: employeeStatutoryMy.epfMode,
         epfEmployeeRate: employeeStatutoryMy.epfEmployeeRate,
         epfEmployerRate: employeeStatutoryMy.epfEmployerRate,
@@ -4628,9 +5069,16 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       if (mine.from <= periodStart && mine.to >= periodEnd) continue; // owns the whole month anyway
       segmentByEmp.set(e.employmentId, { from: mine.from, to: mine.to });
     }
+    // Board 6c833a14 — the PAID window: the entity segment narrowed by a Payroll Exclusion that starts or ends inside the
+    // month (one read for the run). It feeds only the proration inputs below (hire/termination stand-ins, the leave clip,
+    // the formula's as-of), so a partial month is prorated exactly as a mid-month company move is; coverage, segment
+    // stamps and the cross-company counterpart keep reading segmentByEmp. Absent = no exclusion touches the month.
+    const { windows: payWindowByEmp } = await payrollExclusionPayWindowsTx(tx, {
+      companyId: batch.companyId, employmentIds: emps.map((e) => e.employmentId), periodStart, periodEnd, segments: segmentByEmp,
+    });
     /** The first day of the period this employer pays for: the later of the hire date and the segment start. */
     const segHiredOn = (e: { employmentId: string; hiredOn: string }): string => {
-      const seg = segmentByEmp.get(e.employmentId);
+      const seg = payWindowByEmp.get(e.employmentId);
       return seg && seg.from > e.hiredOn ? seg.from : e.hiredOn;
     };
     /**
@@ -4640,7 +5088,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
      * exactly what they were passed before.
      */
     const segTerminatedOn = (e: { employmentId: string; terminatedOn: string | null }): string | null => {
-      const seg = segmentByEmp.get(e.employmentId);
+      const seg = payWindowByEmp.get(e.employmentId);
       if (!seg || seg.to >= periodEnd) return e.terminatedOn;
       return e.terminatedOn && e.terminatedOn < seg.to ? e.terminatedOn : seg.to;
     };
@@ -4650,6 +5098,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // Formula cash is always a Payroll input, including when individual transaction pay is disabled.
     // Read under the batch lock without employee/source locks (the inverse would deadlock Attendance writers).
     const formulaCash = await readPayrollOvertimePatternCashTx(tx, ctx, { batchId: p.batchId });
+    await assertNoExcludedOvertimeCashTx(tx, { companyId: batch.companyId, lines: formulaCash.lines }); // 6c833a14
+    await assertOvertimeCashInsideTenureTx(tx, { lines: formulaCash.lines }); // 11feba6f — inside the payroll tenure only
     const formulaSchedule = await loadBatchCutOffSchedule(tx, batch.companyId);
     const formulaWindow = await unionTypeWindow(tx, formulaSchedule, batch.companyId, 'overtime', payPeriod);
     const formulaCoverage = await readPayrollOvertimeCoverageTx(tx, ctx, { companyId: batch.companyId,
@@ -4795,6 +5245,17 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     const dailyPayByEmp = new Map<string, { rate: number; eligibleDays: number; basic: number }>();
     // One set-wise read for the whole list: the same answer per employment as resolveAssignedPolicy.
     const assignedPolicies = await resolveAssignedPoliciesTx(tx, emps.map((e) => e.employmentId));
+    // ADR 0181 J2 — the period's holiday calendar inputs of every employee who reads a holiday set below (working-day
+    // proration that excludes holidays, a daily rate, a working-days leave divisor), read for the pass in one statement
+    // per HOLIDAY_WINDOW_GROUP (core/calendar-window-inputs.ts: each owner statement answered by its own predicate from
+    // the rows read), instead of each employee's own statements once per use. An employee not read here reads live.
+    const holidayWindows = await readPassHolidayWindowsTx(tx, emps.filter((e) => {
+      const cfg = assignedPolicies.get(e.employmentId)?.config ?? null;
+      const settings = resolveProrationSettings(cfg, { isHire: e.hiredOn > periodStart, isResign: !!(e.terminatedOn && e.terminatedOn < periodEnd) });
+      const l = cfg?.leave;
+      return (usesWorkingDayProration(settings) && !(settings?.includeHoliday ?? false)) || (e.payMode === 'daily' && e.rateAmount != null)
+        || l?.unpaidLeaveDivisor === 'working_days' || l?.unpaidTimeOffDivisor === 'working_days' || l?.encashmentDivisor === 'working_days';
+    }).map((e) => e.employmentId), periodStart, periodEnd);
     for (const e of emps) {
       const policy = assignedPolicies.get(e.employmentId) ?? null;
       const cfg = policy?.config ?? null;
@@ -4812,7 +5273,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       if (usesWorkingDayProration(prorationSettings)) {
         const holidays = (prorationSettings?.includeHoliday ?? false)
           ? new Set<string>() //              holidays count as worked days ⇒ empty exclusion set
-          : await holidayDatesFor(tx, { employmentId: e.employmentId, startDate: periodStart, endDate: periodEnd });
+          : await holidayDatesFor(tx, { employmentId: e.employmentId, startDate: periodStart, endDate: periodEnd }, holidayWindows.get(e.employmentId));
         opts.workingDayBasis = { roster: workingDayRoster(prorationSettings), holidays };
       }
       // c7fdfcf6 (Payroll Schedule) — the SALARY cut-off window for this employment (policy override → company
@@ -4840,7 +5301,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       //
       // Unsegmented ⇒ the window is untouched ⇒ byte-identical.
       const leaveWindow = cutOffWindowFor('leave', cfg, cutOffSchedule.companyCfg, payPeriod);
-      const entitySeg = segmentByEmp.get(e.employmentId);
+      const entitySeg = payWindowByEmp.get(e.employmentId);
       leaveWindowByEmp.set(
         e.employmentId,
         entitySeg
@@ -4858,7 +5319,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // basic = 0 (no divide-by-zero: this is a multiply, not a divide).
       if (e.payMode === 'daily' && e.rateAmount != null) {
         const rate = Number(e.rateAmount);
-        const dailyHolidays = await holidayDatesFor(tx, { employmentId: e.employmentId, startDate: periodStart, endDate: periodEnd });
+        const dailyHolidays = await holidayDatesFor(tx, { employmentId: e.employmentId, startDate: periodStart, endDate: periodEnd }, holidayWindows.get(e.employmentId));
         // 3c88d593 — clamped to this employer's entity segment, so a daily-rated employee who transferred
         // on the 11th is paid by the outgoing entity for the working days up to the 10th and by the
         // incoming one for the rest. Unsegmented ⇒ the stored dates ⇒ the identical count as before.
@@ -4958,7 +5419,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         .select({ employmentId: attendance.employmentId, d: attendance.attendanceDate, m: attendance.otMinutes })
         .from(attendance)
         .innerJoin(employment, eq(employment.id, attendance.employmentId))
-        .where(and(employedByCompanyDuring(batch.companyId, wStart, wEnd), gte(attendance.attendanceDate, wStart), lte(attendance.attendanceDate, wEnd), gt(attendance.otMinutes, 0), EXCLUDE_TOIL_BANKED_DAYS));
+        .where(and(employedByCompanyDuring(batch.companyId, wStart, wEnd), gte(attendance.attendanceDate, wStart), lte(attendance.attendanceDate, wEnd), gt(attendance.otMinutes, 0), EXCLUDE_TOIL_BANKED_DAYS,
+          sql`not ${payrollExclusionCoversDay(batch.companyId, attendance.tenantId, attendance.employmentId, attendance.attendanceDate)}`, // 6c833a14
+          payrollTenureCoversDay(attendance.attendanceDate))); // 11feba6f — inside the payroll tenure only
       // Resolved over the CYCLE window, which can reach outside [periodStart, periodEnd] when a cut-off
       // shifts it — so `segmentByEmp` (clamped to the period) cannot answer for those days and is not used.
       const cycleEmpIds = [...new Set(otCycleRows.map((r) => r.employmentId))];
@@ -5027,7 +5490,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       })
       .map((e) => e.employmentId);
     for (const employmentId of wdEmpIds) {
-      const holidays = await holidayDatesFor(tx, { employmentId, startDate: periodStart, endDate: periodEnd });
+      const holidays = await holidayDatesFor(tx, { employmentId, startDate: periodStart, endDate: periodEnd }, holidayWindows.get(employmentId));
       const roster = [1, 2, 3, 4, 5]; // Mon–Fri working-day basis for the leave divisor (no Sat/Sun override here)
       let n = 0;
       for (let t = Date.parse(`${periodStart}T00:00:00Z`); t <= Date.parse(`${periodEnd}T00:00:00Z`); t += 86_400_000) {
@@ -5102,40 +5565,50 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       }
     }
 
-    // 1c — salary-increment proration: the two straddling compensation rows (superseded old + open new) for
-    // any employment whose policy enables it AND that has a mid-period increment. Resolved once; the loop
-    // reads a per-employee blended basic. Default (off / single row) ⇒ the kernel's single period-effective row is
-    // untouched. Only fires when the new comp row exists at generate time (snapshot immutability, ADR-0036).
-    const incrementBasicByEmp = new Map<string, number>();
-    const incrementEmpIds = emps
-      .filter((e) => policyConfigByEmp.get(e.employmentId)?.salaryIncrementProration)
-      .map((e) => e.employmentId);
-    if (incrementEmpIds.length) {
+    // d8da094f — Basic Salary split by rate, the standard for every monthly-rated employee (it replaces the
+    // per-policy "salary increment proration" switch, whose saved key is now ignored). One set-based read of
+    // the non-superseded compensation records overlapping any employee's salary window; payrollBasicSplit
+    // cuts that employee's paid window at every Basic Salary change and prices each part with the employee's
+    // own proration options. A month with a single rate, or whose records leave a paid day uncovered or
+    // covered twice, is not in the map and keeps its existing figure.
+    // Daily and hourly overrides still win in the loop (D4: a pay mode never changes mid-period), and a
+    // window holding a non-monthly record is left alone. Only records present at generate time count
+    // (snapshot immutability, ADR-0036).
+    const basicSplitByEmp = new Map<string, PayrollBasicSplit>();
+    if (emps.length) {
+      let splitFrom = periodStart, splitTo = periodEnd;
+      for (const o of prorationOptsByEmp.values()) {
+        if (o.window && o.window.start < splitFrom) splitFrom = o.window.start;
+        if (o.window && o.window.end > splitTo) splitTo = o.window.end;
+      }
       const straddleRows = await tx
         .select({
           employmentId: compensation.employmentId,
           basic: compensation.basicSalary,
           validFrom: compensation.validFrom,
           validTo: compensation.validTo,
+          payMode: compensation.payMode,
         })
         .from(compensation)
         .where(
           and(
-            inArray(compensation.employmentId, incrementEmpIds),
+            inArray(compensation.employmentId, emps.map((e) => e.employmentId)),
             isNull(compensation.supersededAt),
-            lte(compensation.validFrom, periodEnd),
-            or(isNull(compensation.validTo), gte(compensation.validTo, periodStart)),
+            lte(compensation.validFrom, splitTo),
+            or(isNull(compensation.validTo), gt(compensation.validTo, splitFrom)),
           ),
         );
-      const byEmp = new Map<string, { basic: number; validFrom: string; validTo: string | null }[]>();
+      const byEmp = new Map<string, { basic: number; validFrom: string; validTo: string | null; payMode: string }[]>();
       for (const r of straddleRows) {
         const list = byEmp.get(r.employmentId) ?? [];
-        list.push({ basic: Number(r.basic), validFrom: r.validFrom, validTo: r.validTo });
+        list.push({ basic: Number(r.basic), validFrom: r.validFrom, validTo: r.validTo, payMode: r.payMode });
         byEmp.set(r.employmentId, list);
       }
-      for (const [employmentId, rows] of byEmp) {
-        const blended=payrollIncrementBasic(rows,periodStart,periodEnd,dim);
-        if(blended!==undefined)incrementBasicByEmp.set(employmentId,blended);
+      for (const e of emps) {
+        const rows = byEmp.get(e.employmentId);
+        if (!rows || rows.length < 2 || rows.some((r) => r.payMode !== 'monthly')) continue;
+        const split = payrollBasicSplit(rows, payPeriod, segHiredOn(e), segTerminatedOn(e), prorationOptsByEmp.get(e.employmentId));
+        if (split) basicSplitByEmp.set(e.employmentId, split);
       }
     }
 
@@ -5166,6 +5639,15 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // (auto-apply by month). Folded into deductions + stamped onto statutory.cp38 below; an additional run
     // re-charges nothing (handled per-employee with isAdditionalRun, like slipUnpaid/hrdf).
     const cp38ByEmp = await cp38ForPeriod(tx, empIds, payPeriod);
+    // Board 4ce2c481 ("Automatic group TP3", owner decision 26 November 2026) — the same person's earlier months this
+    // assessment year at OTHER companies of the group (imported or processed) open this company's accumulators the way a
+    // Form TP3 does. The replay below stays this company's own; the group months are folded beside it in period order
+    // through the same pack fold. Totals per company and month only, one statement for the chunk, through the definer
+    // (core/payroll-group-tax-opening.ts carries the rule). A month without a usable tax basis, or a TP3 that lists a
+    // group company with an outside employer, refuses here exactly as an unreadable own history does; a processing chunk
+    // has already held those employees (core/payroll-tax-holds.ts asks the same reader).
+    const groupOpeningByEmp = await groupTaxOpeningTx(tx, {runCompanyId: batch.companyId, payPeriod, employmentIds: empIds});
+    for (const e of emps) assertGroupTaxOpeningUsable(groupOpeningByEmp.get(e.employmentId), e.tp3Year === pYear);
     const priorSlips = empIds.length
       ? await tx
           .select({
@@ -5191,6 +5673,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     const reprocessTaxRead = subset ? reprocessHistoryTaxBasisRead(tx,ctx,async()=>taxOpeningPrefix) : undefined;
     const correctedPriorBases = await readEffectiveTaxBasesTx(tx, ctx, priorSlips.map(s => s.id),{includeImported:true,reprocess:reprocessTaxRead});
     const taxBasisCorrectionsByEmp = new Map<string, TaxBasisCorrectionRef[]>();
+    const supersededTaxCorrectionsByEmp = new Map<string, SupersededTaxCorrection[]>();
     const replayedTaxSourcesByEmp = new Map<string, {payslipId:string;sourceHash:string;rulesHash:string;settingsHash?:string}[]>();
     const rememberReplayedTaxSource = (employmentId:string,payslipId:string,basis:EffectiveTaxBasis) => {
       if(!basis.replayedSourceHash)return;
@@ -5206,6 +5689,13 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       rememberReplayedTaxSource(slip.employmentId,slip.id,corrected);
       const refs = taxBasisCorrectionsByEmp.get(slip.employmentId) ?? [];
       if(corrected.correction)refs.push(corrected.correction); taxBasisCorrectionsByEmp.set(slip.employmentId, refs);
+      // 289634a6 — an imported month whose saved Income Tax Correction was superseded by a newer import: the run used the
+      // imported amounts, and its payslip says so (`taxBasisSupersededCorrections`) instead of implying the correction stood.
+      if(corrected.supersededCorrections?.length){
+        const replaced = supersededTaxCorrectionsByEmp.get(slip.employmentId) ?? [];
+        for(const entry of corrected.supersededCorrections) if(!replaced.some(seen=>seen.id===entry.id)) replaced.push(entry);
+        supersededTaxCorrectionsByEmp.set(slip.employmentId, replaced.sort((a,b)=>a.period.localeCompare(b.period)||a.id.localeCompare(b.id)));
+      }
     }
     priorSlips.sort((a, b) => a.period.localeCompare(b.period)||a.id.localeCompare(b.id));
     const accByEmp = new Map<string, Acc>();
@@ -5216,7 +5706,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // for every column: the one capped EPF figure that keeps Y − K = Σ(Y−K), ∑LP as the fourth
       // variable a TP3 feeds (spec printed p.22), and Y reconstructed from the two stored columns rather
       // than stored a third time.
-      const tp3Applies = e.tp3Year === pYear;
+      // 4ce2c481 — a TP3 that lists a contributing group company is REPLACED by that company's history, never added.
+      const tp3Applies = e.tp3Year === pYear && groupOpeningByEmp.get(e.employmentId)?.tp3 !== 'replaced';
       accByEmp.set(
         e.employmentId,
         pack.payroll.openingAccumulatorsFromTp3(
@@ -5265,7 +5756,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // same month any number of times consumes the previous employer's exemption exactly once (the
     // reporter's Expected Function point 9, which needs no mechanism — see `projectSeedOntoStatutory`).
     for (const e of emps) {
-      if (e.tp3Year !== pYear) continue;
+      if (e.tp3Year !== pYear || groupOpeningByEmp.get(e.employmentId)?.tp3 === 'replaced') continue;
       const opening = e.tp3ExemptionUsed;
       if (opening == null) continue;
       const seeded: Record<string, number> = {};
@@ -5284,7 +5775,19 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // payslips exactly as `lpFedByEmp` replays Section C. It is what turns the rebate into a self-
     // correcting delta rather than a figure that can be missed or applied twice; see `tp1RebateByEmp`.
     const rebateFedByEmp = new Map<string, number>();
-    for (const s of priorSlips) {
+    // 4ce2c481 — the group months enter the SAME fold, in period order and before this company's own slip of the same
+    // month (a company the person left), so Y, Σ(Y−K), the cumulative EPF relief cap, K, X, Z, ∑LP and the annual
+    // exemption ledger carry on across companies exactly as if the person had never moved. The TP1 part and the zakat
+    // rebate they carry count as already fed: the TP1 declaration is the person's, one per assessment year, so feeding it
+    // again at the new company would give the relief twice.
+    const groupPrior = emps.flatMap((e) => groupTaxPriorSlips(groupOpeningByEmp.get(e.employmentId)).map((g) => ({
+      id: `group:${g.group.companyId}:${g.period}`, employmentId: e.employmentId, period: g.period, gross: String(g.gross),
+      statutory: g.statutory as unknown, group: true as const,
+    })));
+    const foldSlips = groupPrior.length
+      ? [...groupPrior, ...priorSlips].sort((a, b) => a.period.localeCompare(b.period) || Number('group' in b) - Number('group' in a) || a.id.localeCompare(b.id))
+      : priorSlips;
+    for (const s of foldSlips) {
       const acc = accByEmp.get(s.employmentId);
       if (!acc) continue;
       const st = (s.statutory ?? {}) as { zakatRebateTp1?: number; exemptionUsed?: Record<string, number>; lpDetail?: { tp1?: number } };
@@ -5396,8 +5899,17 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     for(const r of priorSlips){
       const cur=accumulatedNonCashByEmp.get(r.employmentId); if(!cur)continue;
       const saved=readPcbNonCash((r.statutory as {pcbNonCash?:unknown}|null)?.pcbNonCash);
-      if(!saved){cur.complete=false;continue;}
+      // d9ded29c — an imported or reviewed month read through its accepted projection or Income Tax Correction states its
+      // benefits completely: no snapshot there means it had none (an imported bonus-only month), a known zero. Only a
+      // native slip written before the snapshot existed leaves the accumulation unknown.
+      if(!saved){if(!correctedPriorBases.has(r.id))cur.complete=false;continue;}
       cur.bik=round2(cur.bik+saved.owned.bik);cur.vola=round2(cur.vola+saved.owned.vola);
+    }
+    // 4ce2c481 — the group months' own BIK/VOLA accumulate the same way; a month that saved no non-cash snapshot is as
+    // incomplete as one of this company's would be.
+    for(const [employmentId,opening] of groupOpeningByEmp){
+      const cur=accumulatedNonCashByEmp.get(employmentId); if(!cur)continue;
+      for(const m of opening.months){cur.bik=round2(cur.bik+m.bik);cur.vola=round2(cur.vola+m.vola);if(!m.noncashComplete)cur.complete=false;}
     }
     if (isAdditionalRun || restatesMonth || postEmploymentIds.size>0) {
       const earlier = await tx
@@ -5413,8 +5925,11 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         .innerJoin(payrollBatch, eq(payrollBatch.id, payslip.batchId))
         // 016276b7 — a processing chunk reads only its own employees' earlier runs too (every use below is keyed by
         // employment), so one held employee's earlier-run source cannot fail every other chunk of the company.
+        // 2c3ed4c6 — a full generation as well: an employee an import already finalised for the month is not in `emps`,
+        // and their imported results are not this run's history, so they are never read here (a read of them in the
+        // month's mode would refuse the whole run). Same filter as the chunk, so both paths read the same rows.
         .where(and(eq(payrollBatch.companyId,batch.companyId),eq(payrollBatch.payPeriodId, batch.payPeriodId), lt(payrollBatch.runSeq, batch.runSeq),
-          subset || processing?.phase === 'employees' ? inArray(payslip.employmentId,empIds) : undefined));
+          inArray(payslip.employmentId,empIds)));
       for(const source of await taxBasisSourceRowsTx(tx,earlier.map(slip=>slip.id)))if(!taxOpeningPrefix.some(saved=>saved.id===source.id))taxOpeningPrefix.push(source);
       const correctedEarlier = await readEffectiveTaxBasesTx(tx, ctx, earlier.map(s => s.id),{includeImported:true,sameMonth:true,reprocess:reprocessTaxRead});
       for (const r of earlier) {
@@ -5517,10 +6032,11 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
             retained.push({code:entry.exemptionCode!,annualLimit:row?.annualLimit??null,item:row?.payItems.length===1?row.payItems[0]:entry.code,amount:entry.exemptAmount});
           }
           retainedOneOffExemptions.set(r.employmentId,retained);
-          nc.ownedEntries.push(...saved.ownedEntries);
+          // 8edeef41 — saved entries keep the stream their run saved; a version 1 entry is normal (Y1).
+          nc.ownedEntries.push(...saved.ownedEntries.map(withNonCashStream));
           nc.ownedEaEntries.push(...saved.ownedEaEntries);
           if(r.runType==='regular')nc.regularEaEntries=saved.ownedEaEntries.filter(x=>x.source==='recurring');
-          if(r.runType==='regular') nc.regularEntries=saved.ownedEntries.filter(x=>x.source==='recurring');
+          if(r.runType==='regular') nc.regularEntries=saved.ownedEntries.filter(x=>x.source==='recurring').map(withNonCashStream);
           // Annual exemption is consumed by each owned non-cash entry exactly once.
           const used=exemptUsedByEmp.get(r.employmentId) ?? {};
           for(const x of saved.ownedEaEntries) if(x.exemptionCode && x.exemptAmount>0) used[x.exemptionCode]=round2((used[x.exemptionCode]??0)+x.exemptAmount);
@@ -5651,6 +6167,11 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // TXN_DEDUCTION). Optional so every recurring-row literal stays valid; absent ⇒ recurring.
       // Read by core/pay-rule.ts's fixed_allowances aggregate, which must NOT total one-offs.
       oneOff?: boolean;
+      // 5bca6164 — a recurring row's own window (valid_to INCLUSIVE) and, for a prorating row whose window cuts into the
+      // paid days, the ratio its own days give (payrollRowProrationRatio). No ratio ⇒ the period factor, as before.
+      validFrom?: string;
+      validTo?: string | null;
+      prorationRatio?: { numerator: number; denominator: number };
       sourceId?: string;
       inputQuantity?: { qty: number; unit: string | null };
       eaFormLine?: string | null;
@@ -5681,6 +6202,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     };
     const recurringByEmp = new Map<string, CompRow[]>();
     const batchCompByEmp = new Map<string, CompRow[]>();
+    // 5bca6164 — prorating rule-free rows that ended inside a salary cut-off window before the 1st. Paid as their own
+    // lines after the month's items, outside the resolved set, so no aggregate or formula read changes.
+    const beforeMonthByEmp = new Map<string, CompRow[]>();
     if (typedComponents && empIds.length) {
       const push = (map: Map<string, CompRow[]>, r: { employmentId: string; amount: string; prorateOverride?: boolean | null } & Omit<CompRow, 'amount' | 'prorateOverride'>) => {
         const list = map.get(r.employmentId) ?? [];
@@ -5688,16 +6212,31 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         list.push({ ...r, ...payFormulaRowInputs({ amount: r.amount }), amount: Number(r.amount), prorateOverride: r.prorateOverride ?? null });
         map.set(r.employmentId, list);
       };
-      const {recurring:rec,batch:bat}=await readPayrollComponentInputsTx(tx,{employmentIds:empIds,periodStart,periodEnd,batchId:p.batchId});
-      for(const r of rec)push(recurringByEmp,r);
+      // 5bca6164 — a salary cut-off window that opens before the 1st also owns the days a prorating row paid there.
+      const proratingFrom=[...prorationOptsByEmp.values()].map(o=>o.window?.start).filter((d):d is string=>!!d&&d<periodStart).sort()[0];
+      const {recurring:rec,batch:bat}=await readPayrollComponentInputsTx(tx,{employmentIds:empIds,periodStart,periodEnd,batchId:p.batchId,proratingFrom});
+      // 5bca6164 — a prorating row's own Start Date and End Date (lib/payroll-proration.ts payrollRowProrationRatio). A
+      // row whose window does not cut into the paid days keeps no ratio and pays with the period factor, as before.
+      const empForRow=new Map(emps.map(e=>[e.employmentId,e]));
+      const rowRatio=(r:(typeof rec)[number])=>{
+        const e=empForRow.get(r.employmentId);
+        if(!e||!(r.prorateOverride??r.prorates))return null;
+        return payrollRowProrationRatio(payPeriod,segHiredOn(e),segTerminatedOn(e),{validFrom:r.validFrom,validTo:r.validTo},prorationOptsByEmp.get(r.employmentId));
+      };
+      for(const r of rec){
+        const prorationRatio=rowRatio(r);
+        // A row that ended before the 1st is read only for a cut-off window; it is kept only when that window pays a day of it.
+        if(r.beforeMonth){if(prorationRatio&&prorationRatio.numerator>0)push(beforeMonthByEmp,{...r,prorationRatio});continue;}
+        push(recurringByEmp,prorationRatio?{...r,prorationRatio}:r);
+      }
       for(const r of bat)push(batchCompByEmp,r);
     }
 
     for(const id of postEmploymentIds){
-      recurringByEmp.delete(id);batchCompByEmp.delete(id);carryForwardByEmp.delete(id);
+      recurringByEmp.delete(id);batchCompByEmp.delete(id);beforeMonthByEmp.delete(id);carryForwardByEmp.delete(id);
       overtimeByEmp.delete(id);bonusByEmp.delete(id);claimAllowanceByEmp.delete(id);loanByEmp.delete(id);
       unpaidByEmp.delete(id);absentByEmp.delete(id);unpaidTimeOffByEmp.delete(id);
-      incrementBasicByEmp.delete(id);dailyPayByEmp.delete(id);
+      basicSplitByEmp.delete(id);dailyPayByEmp.delete(id);
     }
     // ── f1564110 Phase 3 — individual (one-off) transaction consumption (amends ADR-0056) ──
     // GATED by INDIVIDUAL_TXN_PAY_ENABLED (default OFF ⇒ the ledger stays record-only and every payslip is
@@ -5752,9 +6291,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       for (const t of ledger) {
         if(postEmploymentIds.has(t.employmentId)){
           const e=emps.find(e=>e.employmentId===t.employmentId)!;
-          if(!t.txnDate||t.txnDate<e.hiredOn||t.txnDate>periodEnd)throw new Error('A post-employment transaction has an invalid effective date.');
+          if(!t.txnDate||t.txnDate<e.hiredOn||t.txnDate>periodEnd)throw new PostEmploymentTransactionError('A post-employment transaction has an invalid effective date.');
           if(!['earning','deduction','overtime'].includes(t.kind)||t.compNonPayable)continue;
-          if(t.intendedCycleId===null?!collectable.collectsUnnamed:!collectable.cycleIds.includes(t.intendedCycleId))throw new Error('A post-employment transaction belongs to another Pay Cycle.');
+          if(t.intendedCycleId===null?!collectable.collectsUnnamed:!collectable.cycleIds.includes(t.intendedCycleId))throw new PostEmploymentTransactionError('A post-employment transaction belongs to another Pay Cycle.');
           postEmploymentTxnIds.add(t.id);postEmploymentSourcesByEmp.set(t.employmentId,[...(postEmploymentSourcesByEmp.get(t.employmentId)??[]),t.id]);
         }
         const amt = round2(Number(t.amount));
@@ -5890,7 +6429,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     const hourlyModeEmps = emps.filter((e) => e.payMode === 'hourly' && e.rateAmount != null);
     const hoursByEmp = new Map<string, number>();
     if ((typedComponents || hourlyModeEmps.length > 0) && empIds.length) {
-      for(const [id,hours]of await readPayrollAttendanceHoursTx(tx,{employmentIds:empIds,periodStart,periodEnd}))hoursByEmp.set(id,hours);
+      for(const [id,hours]of await readPayrollAttendanceHoursTx(tx,{employmentIds:empIds,periodStart,periodEnd,companyId:batch.companyId}))hoursByEmp.set(id,hours);
     }
 
     // ── ADR-0078 (642ecc55) — Hourly pay mode: basic = per-hour rate × attendance hours in the period ──
@@ -6109,7 +6648,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         const claim = round2(claimAllowanceByEmp.get(e.employmentId) ?? 0);
         return {
           basicRaw,
-          basicGross: round2(basicRaw * factor),
+          // d8da094f — a month with more than one Basic Salary rate is paid part by part.
+          basicGross: basicSplitByEmp.get(e.employmentId)?.amount ?? round2(basicRaw * factor),
           allowanceApplied: round2(allowRaw * factor + claim),
           hrdfAllowApplied: round2(allowRaw * factor),
           overtime: round2(overtimeByEmp.get(e.employmentId) ?? 0),
@@ -6317,7 +6857,10 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       rscope.basic = compensationBasic;
       rscope.components = { BASIC: compensationBasic }; // pinned — see the rscope comment above
       basicRaw = compensationBasic;
-      basicGross = round2(compensationBasic * factor);
+      // d8da094f — a month with more than one Basic Salary rate is paid part by part, so `prorated_basic`
+      // and the payslip's Basic line read the same split figure. `basic` (percent-of rules) stays the
+      // period-effective monthly rate, as before.
+      basicGross = basicSplitByEmp.get(e.employmentId)?.amount ?? round2(compensationBasic * factor);
       // e318eaec — the `prorated_basic` operand IS basicGross. Assigned from the same expression rather
       // than recomputed, so a formula reading it and the payslip's own basic line can never disagree.
       rscope.proratedBasic = basicGross;
@@ -6334,24 +6877,32 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       const builderComponents=comps.some(c=>c.rule?.kind==='formula_builder');
       const ratio=builderComponents?payrollProrationRatio(payPeriod,segHiredOn(e),segTerminatedOn(e),prorationOptsByEmp.get(e.employmentId)):null;
       const exactFactor=ratio?divideFormulaDecimal(String(ratio.numerator),String(ratio.denominator)):'1';
-      const effectivePaidBasic=dailyPayByEmp.get(e.employmentId)?.basic??hourlyPayByEmp.get(e.employmentId)?.basic??incrementBasicByEmp.get(e.employmentId);
-      const formulaRuntime=builderComponents?await preparePayFormulaRuntimeTx(tx,ctx,{companyId:batch.companyId,employmentId:e.employmentId,period:payPeriod,cycleId:batch.payrollCycleId??'',asOf:segmentByEmp.get(e.employmentId)?.to??periodEnd,currentCode:'',input:'0'},
+      const effectivePaidBasic=dailyPayByEmp.get(e.employmentId)?.basic??hourlyPayByEmp.get(e.employmentId)?.basic;
+      const formulaRuntime=builderComponents?await preparePayFormulaRuntimeTx(tx,ctx,{companyId:batch.companyId,employmentId:e.employmentId,period:payPeriod,cycleId:batch.payrollCycleId??'',asOf:payWindowByEmp.get(e.employmentId)?.to??periodEnd,currentCode:'',input:'0'},
         {components:comps,scope:rscope,basic:String(e.basic??'0'),proratedBasic:String(effectivePaidBasic??basicGross),legacyFactor:factor,factor:exactFactor,batchId:batch.id}):null;
       if(formulaRuntime)rscope.formulaBuilder=formulaRuntime.runtime;
       const resolvedByIdx = resolvePayComponentSet(comps, rscope);
       if(formulaRuntime)formulaRefsByEmp.set(e.employmentId,await formulaRuntime.record());
 
-      for (const [ci, c] of comps.entries()) {
+      // 5bca6164 — the prorating rule-free rows a salary cut-off window owns before the 1st come after the month's items.
+      // They are not in the resolved set (their amount is the stored amount), so no aggregate or formula read sees them.
+      for (const [ci, c] of [...comps, ...(beforeMonthByEmp.get(e.employmentId) ?? [])].entries()) {
         // Feedback 64fb5e48 — a BASIC component is inert in the engine: the Personnel record above already
         // seeded basicRaw/basicGross/rscope.basic, and a stale component amount must never override pay.
         if (c.code === 'BASIC') continue;
-        const resolved = resolvedByIdx[ci];
+        const beforeMonth = ci >= comps.length;
+        const resolved = beforeMonth ? c.amount : resolvedByIdx[ci];
         // 1.2.1 Fixed Transaction — the per-employee override wins over the catalog `prorates` flag; null
         // (every legacy/backfilled row + every one-off batch component) inherits the catalog flag, so this is
         // byte-identical to the prior `c.prorates` behaviour. `factor` is the EA-1955 join/resign tenure
         // factor (prorate ON = proportional for a mid-period joiner/resigner, OFF = full amount).
+        // 5bca6164 — a prorating row whose own Start Date or End Date cuts into the paid days carries its own ratio
+        // (same formula, divisor, working-day basis and window); every other row uses `factor` exactly as before.
         const prorate = c.prorateOverride ?? c.prorates;
-        const applied = c.rule?.kind==='formula_builder'?Number(formulaRuntime!.applied.get(c)):roundAmount(prorate ? resolved * factor : resolved, c.rounding);
+        const rowFactor = c.prorationRatio ? c.prorationRatio.numerator / c.prorationRatio.denominator : factor;
+        const applied = c.rule?.kind==='formula_builder'?Number(formulaRuntime!.applied.get(c)):roundAmount(prorate ? resolved * rowFactor : resolved, c.rounding);
+        // 5bca6164 — no paid day inside the row's own window: it pays nothing and prints no line (below).
+        const noPaidDay = c.prorationRatio?.numerator === 0;
         // 2333b7fb/0253dc7c — the ticks ride the line from the row this run folded (see the type).
         // ── a96d320c — THE RATE AND THE INPUT, WHERE THE RULE ACTUALLY MULTIPLIED THEM ──────────────
         //
@@ -6374,7 +6925,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
             ? { qty: qrQty, rate: qr.rate, unit: qr.unit }
             : null;
         currentLine = { code: c.code, name: c.name, amount: applied, displayCategory: c.displayCategory ?? null, ...(c.inputQuantity ? { inputQuantity: c.inputQuantity } : {}), buckets: [], epf: c.epf, socso: c.socso, pcb: c.pcb, hrdf: c.hrdf, ...(rateDetail ? { detail: rateDetail } : {}) };
-        if (c.epfBonus2012) bonus2012Codes.add(c.code);
+        if (c.epfBonus2012 && !noPaidDay) bonus2012Codes.add(c.code);
         // Feedback 3c473773 — the box THIS item declares, read for the display tally only.
         currentCategory = c.displayCategory ?? null;
         // ── 711adcd2 — "Add to Unpaid Leave ORP Calculation" ──────────────────────────────────────
@@ -6389,9 +6940,12 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         // `c.nonPayable` / `c.oneOff` are passed EXPLICITLY rather than left to the branches below: the
         // record-only exits at 4552 and 4601 are further down the loop, so a non-payable row reaches this
         // accumulator and would raise the rate out of money nobody is paid. See the predicate's header.
-        if (payItemFeedsUnpaidLeaveOrp(c.code, c.kind, c.orpUnpaidLeave, c.nonPayable, c.oneOff)) {
+        // 5bca6164 — a row carried from before the 1st was never in this base, and still is not. A month row with no paid
+        // day stays in it, as it always was; it only stops paying.
+        if (!beforeMonth && payItemFeedsUnpaidLeaveOrp(c.code, c.kind, c.orpUnpaidLeave, c.nonPayable, c.oneOff)) {
           orpUnpaidLeaveExtra = round2(orpUnpaidLeaveExtra + roundAmount(resolved, c.rounding));
         }
+        if (noPaidDay) continue;
         // ── LHDN PCB 2026 declared classification (feedback 09b554e9) ──
         // Optional Deduction: the amount reduces this month's PCB exactly like an approved TP1 deduction
         // (fed into LP₁ below), capped by the LP code's remaining ANNUAL headroom (YTD replay). Cash-wise
@@ -6412,12 +6966,14 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           if(savedEa){
             if(c.pcb && c.pcbExemptionCode)recordExemption(c.pcbExemptionCode,'pcb',earlierExemptionLimits.get(e.employmentId)?.get(c.pcbExemptionCode)??null,c.name,savedEa.exemptAmount);
             nonCashEaEntries.push({...savedEa});
+            // The saved regular run owns this recurring benefit's stream too; today's setting does not re-route it.
             if(c.pcb && savedRecurring) nonCashEntries.push({...savedRecurring});
           } else {
             const code=c.pcbExemptionCode;
             if(code && c.pcb){const cap=exemptionTables.pcb[code]??0;recordExemption(code,'pcb',cap,c.name);exempt=cap===0?0:round2(Math.min(applied,roomFor(code,cap)));taxable=round2(applied-exempt);if(exempt>0)useRoom(code,exempt);}
             const source={kind:benefitKind,code:c.code,source:c.oneOff?'one_off' as const:'recurring' as const,...(c.sourceId?{sourceId:c.sourceId}:{}),...(code?{exemptionCode:code}:{})};
-            if(c.pcb) nonCashEntries.push({...source,entered:applied,exempt,taxable});
+            // 8edeef41 — the item's own Remuneration Type decides Y1 (Normal) or Yt (Additional).
+            if(c.pcb) nonCashEntries.push({...source,entered:applied,exempt,taxable,stream:nonCashBenefitStream(c)});
             nonCashEaEntries.push({...source,entered:applied,exemptAmount:exempt,reportableAmount:taxable,eaFormLine:c.eaFormLine??null,subjectPCB:c.pcb});
           }
           recordLines.push({code:c.code,name:c.name,amount:applied,nonPayable:true});
@@ -7149,12 +7705,34 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
 
     // Resolve and lock employer-period declarations in stable employment order, before producing money.
     // Save/revoke uses the same lock; an approval decision remains valid until this payroll commits.
-    const resolvedTaxSchemes = new Map<string, {scheme:string;declarationId?:string;selectionId?:string;selectionVersion?:number;selectionSource?:'income_tax_resident';taxCircumstance?:NonNullable<Parameters<typeof pack.payroll.statutory>[5]>['taxCircumstance']}>();
-    if (!subset && pack.payroll.resolveTaxScheme) {
-      for (const e of [...emps].sort((a,b)=>a.employmentId.localeCompare(b.employmentId))) {
-        resolvedTaxSchemes.set(e.employmentId, await pack.payroll.resolveTaxScheme(tx, {tenantId:ctx.tenantId,employmentId:e.employmentId,companyId:batch.companyId,payPeriod:batch.payPeriod,legacyScheme:e.taxResidency,resident:e.isResident ?? true,epfCitizenship:e.epfCitizenship}));
+    const resolvedTaxSchemes = new Map<string, {scheme:string;declarationId?:string;selectionId?:string;selectionVersion?:number;selectionSource?:'income_tax_resident';customPcb?:{amount:number|null;rate:number|null};taxCircumstance?:NonNullable<Parameters<typeof pack.payroll.statutory>[5]>['taxCircumstance']}>();
+    // ADR 0181 J2 — the pack's group resolver answers every employee of the pass in a few statements (instead of four
+    // per employee), each employee's result or refusal decided by the single call's rules. A full generation raises the
+    // first refusal in this stable order, as the per-employee loop did; a selective reprocess raises an employee's
+    // refusal inside the payslip loop below, where its per-employee call stood.
+    let subsetTaxSchemes: Map<string, { ok: true; value: NonNullable<ReturnType<typeof resolvedTaxSchemes.get>> } | { ok: false; error: unknown }> | null = null;
+    if (pack.payroll.resolveTaxScheme) {
+      const ordered = subset ? emps : [...emps].sort((a,b)=>a.employmentId.localeCompare(b.employmentId));
+      if (pack.payroll.resolveTaxSchemes && passSetReads()) {
+        const outcomes = await pack.payroll.resolveTaxSchemes(tx, { tenantId: ctx.tenantId, companyId: batch.companyId, payPeriod: batch.payPeriod,
+          employees: ordered.map((e) => ({ employmentId: e.employmentId, legacyScheme: e.taxResidency, resident: e.isResident ?? true, epfCitizenship: e.epfCitizenship })) });
+        if (subset) subsetTaxSchemes = outcomes;
+        else for (const e of ordered) {
+          const outcome = outcomes.get(e.employmentId);
+          if (!outcome) throw new Error('Tax scheme resolution unavailable.');
+          if (!outcome.ok) throw outcome.error;
+          resolvedTaxSchemes.set(e.employmentId, outcome.value);
+        }
+      } else if (!subset) {
+        for (const e of ordered) {
+          resolvedTaxSchemes.set(e.employmentId, await pack.payroll.resolveTaxScheme(tx, {tenantId:ctx.tenantId,employmentId:e.employmentId,companyId:batch.companyId,payPeriod:batch.payPeriod,legacyScheme:e.taxResidency,resident:e.isResident ?? true,epfCitizenship:e.epfCitizenship}));
+        }
       }
     }
+    // ADR 0181 J2 — the pass's new payslips, written by one multi-row statement per 500 after the loop (passSetReads). The only
+    // insert trigger on payslip is deferred (payroll_history_retained_insert_custody), so every row and trigger outcome is
+    // the per-row insert's; nothing in the loop reads this run's payslips.
+    const pendingSlips: (typeof payslip.$inferInsert)[] = [];
 
     for (const e of emps) {
       const postEmployment=postEmploymentIds.has(e.employmentId);
@@ -7184,21 +7762,12 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // Earnings come from the typed components (flag on) or compensation + payroll_input (flag off).
       // Either way these reproduce the same variables, so the agency-base math below is unchanged.
       const en = await earningsOf(e, factor);
-      // 1c — salary-increment proration: when the policy enables it AND a mid-period increment straddles the
-      // period, the basic is the two-row blend (already day-weighted across the increment date), NOT
-      // basic×factor. Default (off / no straddle) ⇒ undefined ⇒ the kernel's normal basicGross is used.
-      // 2.1.2 — for a daily pay mode, basic = per-day rate × eligible days (no proration, no increment
-      // blend); hourly = per-hour rate × worked hours. D4's period-boundary rule means a mode never changes
-      // mid-period, so these overrides and the increment blend cannot both legitimately fire.
-      const incrementBasic = incrementBasicByEmp.get(e.employmentId);
-      const basicRaw = daily ? daily.basic : hourly ? hourly.basic : (incrementBasic ?? en.basicRaw);
-      const basic = daily
-        ? daily.basic
-        : hourly
-          ? hourly.basic
-          : incrementBasic !== undefined
-            ? round2(incrementBasic)
-            : en.basicGross;
+      // d8da094f — a month with more than one Basic Salary rate: `en.basicGross` is already the sum of its
+      // parts (payrollBasicSplit), and the per-day valuations below (unpaid leave, absence) use the rates
+      // weighted by the days each was paid. Daily and hourly modes override both, as before.
+      const basicSplit = daily || hourly ? undefined : basicSplitByEmp.get(e.employmentId);
+      const basicRaw = daily ? daily.basic : hourly ? hourly.basic : (basicSplit?.rate ?? en.basicRaw);
+      const basic = daily ? daily.basic : hourly ? hourly.basic : en.basicGross;
       // 1e — OT caps: wrap the prefilled/keyed OT figure with the policy's caps (eligible day types, max
       // hours, max amount, floored multiplier). Default (no overtime config) ⇒ the figure is unchanged.
       // f1564110 Phase 3 — one-off 'overtime' ledger rows ADD to the OT figure BEFORE the caps (flag off ⇒
@@ -7319,7 +7888,10 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           name: identity?.name ?? e.employmentId, employeeCode: identity?.employeeCode ?? null }]);
       }
       if (subset && pack.payroll.resolveTaxScheme) {
-        resolvedTaxSchemes.set(e.employmentId, await pack.payroll.resolveTaxScheme(tx, {
+        const outcome = subsetTaxSchemes?.get(e.employmentId);
+        if (subsetTaxSchemes && !outcome) throw new Error('Tax scheme resolution unavailable.');
+        if (outcome && !outcome.ok) throw outcome.error;
+        resolvedTaxSchemes.set(e.employmentId, outcome ? outcome.value : await pack.payroll.resolveTaxScheme(tx, {
           tenantId: ctx.tenantId, employmentId: e.employmentId, companyId: batch.companyId,
           payPeriod: batch.payPeriod, legacyScheme: e.taxResidency, resident: e.isResident ?? true,
           epfCitizenship: e.epfCitizenship,
@@ -7340,6 +7912,17 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       const cumulativeEntries=[...priorEntries,...ownedEntries,...projectionEntries];
       const nonCashCumulative=taxableNonCash(cumulativeEntries),nonCashOwned=taxableNonCash(ownedEntries);
       const nonCashBefore={bik:round2(nonCashCumulative.bik-nonCashOwned.bik),vola:round2(nonCashCumulative.vola-nonCashOwned.vola)};
+      // 8edeef41 (2026-11-25 amendment of ADR-0090) — the same figures split by PCB stream. Normal benefits are Y1
+      // (`pcbNonCashNormal`), Additional benefits are Yt (`pcbNonCashAdditional`, Kt = 0). With no Additional entry the
+      // normal split equals the totals above and the additional split is absent, so the option bags are unchanged.
+      const nonCashStreamsCumulative=taxableNonCashByStream(cumulativeEntries),nonCashStreamsOwned=taxableNonCashByStream(ownedEntries);
+      const nonCashRecurringStreams=taxableNonCashByStream(en.nonCashEntries.filter(x=>x.source==='recurring'));
+      const hasAdditionalNonCash=[...cumulativeEntries,...en.nonCashEntries].some(x=>x.stream==='additional');
+      const plusAmounts=(a:{bik:number;vola:number},b:{bik:number;vola:number})=>({bik:round2(a.bik+b.bik),vola:round2(a.vola+b.vola)});
+      const minusAmounts=(a:{bik:number;vola:number},b:{bik:number;vola:number})=>({bik:round2(a.bik-b.bik),vola:round2(a.vola-b.vola)});
+      /** The benefit options for one side of a delta: Normal into Y1, Additional into Yt. Never moves money across. */
+      const nonCashOptions=(normal:{bik:number;vola:number},additional:{bik:number;vola:number}):{pcbNonCashNormal:{bik:number;vola:number};pcbNonCashAdditional?:{bik:number;vola:number}}=>hasAdditionalNonCash?{pcbNonCashNormal:normal,pcbNonCashAdditional:additional}:{pcbNonCashNormal:normal};
+      const nonCashBeforeStreams={normal:minusAmounts(nonCashStreamsCumulative.normal,nonCashStreamsOwned.normal),additional:minusAmounts(nonCashStreamsCumulative.additional,nonCashStreamsOwned.additional)};
       const wagesExOt = Math.max(0, round2(basic + en.allowanceApplied - unpaidDeduction));
       // Bonus is additional remuneration: EPF + PCB (difference method), excluded from SOCSO/EIS.
       // LP₁ — this month's optional deductions: the approved TP1 amounts PLUS the declared
@@ -7463,18 +8046,31 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // the category, so this is belt-and-braces and stays correct even for a legacy row that predates the column).
       const socsoCatSel = (e.socsoCategory ?? 'auto') as 'auto' | 'first' | 'second' | 'none';
       const eisCatSel = (e.eisCategory ?? 'auto') as 'auto' | 'none';
-      const autoSocsoCategory = ((age != null && age >= 60) || (e.epfCitizenship ?? 'citizen') === 'non_citizen' ? 2 : 1) as 1 | 2;
+      // Board f9b437f4 — what "Auto" means is the pack's rule. Revision 3: SOCSO and EIS decide Malaysian or
+      // Non-Malaysian from the Nationality only (a non-Malaysian with the Permanent Resident tick, or a blank
+      // Nationality, as a Malaysian); EPF citizenship is EPF's own fact and is not read here. Malaysians and PRs are
+      // unchanged (Second Category from 60); a foreign worker by the age on the PERKESO entry date (recorded, else this
+      // employment's Group Join Date — the run row's own fact, so the figure never depends on which companies the
+      // operator can see), Second Category when that age cannot be stated. The residency and basis are recorded in the
+      // trace for the payroll checks and the explanation; no arithmetic reads them.
+      const socsoEisResidency = pack.payroll.socsoEisResidency({ nationality: e.nationality, permanentResident: e.socsoEisPermanentResident });
+      const autoSocso = pack.payroll.autoSocsoCategory({ residency: socsoEisResidency.residency, age, dateOfBirth: e.dateOfBirth,
+        recordedEntryDate: e.perkesoFirstRegisteredOn, groupJoinDate: e.hiredOn });
+      const eisAutoReason = pack.payroll.eisAutoReason(socsoEisResidency.residency, age, e.eisEligible);
+      const autoSocsoCategory = autoSocso.category;
       const resolvedTaxScheme = resolvedTaxSchemes.get(e.employmentId)
         ?? {scheme:e.taxResidency ?? (e.isResident === false ? 'non_resident' : 'resident'),declarationId:undefined};
       const stOpts = {
-        // SOCSO Second Category (employer Injury-only) for age 60+ AND foreign workers (#156); both
-        // still pay the employee SKBBK leg. EIS (Act 800) is Malaysian 18–60 only — not 60+, not foreign.
+        // SOCSO Second Category (employer Injury-only) for age 60+ (#156) and, board f9b437f4, for a foreign
+        // worker who first entered PERKESO at 55 or older (or whose entry age is unknown); both still pay the
+        // employee SKBBK leg. EIS (Act 800) is Malaysians and permanent residents under 60 only — not 60+, not
+        // foreign (revision 3: by SOCSO/EIS residency, the pack's `eisAutoReason`).
         // 'auto' keeps that derivation; 'first'/'second' force the band (item a7271737).
         socsoCategory: (socsoCatSel === 'first' ? 1 : socsoCatSel === 'second' ? 2 : autoSocsoCategory) as 1 | 2,
         eisEligible:
           eisCatSel === 'none'
             ? false
-            : (e.eisEligible ?? true) && (age == null || age < 60) && (e.epfCitizenship ?? 'citizen') !== 'non_citizen',
+            : eisAutoReason === null,
         // Item 5a461b99 — "Subject to SOCSO"/"Subject to SKBBK". Default on (a person with no statutory row
         // keeps today's SOCSO + mandatory SKBBK) so this is byte-identical for every currently-covered
         // employee; unchecking exempts that scheme (zero reported contribution). Item a7271737: SOCSO category
@@ -7486,12 +8082,11 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         // is off). Read by no arithmetic.
         trace: {
           socsoNotApplicable: socsoCatSel === 'none' ? ('category_none' as const) : ('not_subject' as const),
-          eisNotApplicable:
-            eisCatSel === 'none' ? ('category_none' as const)
-              : !(e.eisEligible ?? true) ? ('not_eligible' as const)
-                : age != null && age >= 60 ? ('age_60_plus' as const)
-                  : (e.epfCitizenship ?? 'citizen') === 'non_citizen' ? ('non_citizen' as const)
-                    : ('not_eligible' as const),
+          // Board f9b437f4 — only when Auto chose the category (a manual first/second/none records no basis).
+          socsoCategoryBasis: socsoCatSel === 'auto' ? autoSocso.basis ?? undefined : undefined,
+          eisNotApplicable: eisCatSel === 'none' ? ('category_none' as const) : eisAutoReason ?? ('not_eligible' as const),
+          // Board f9b437f4 revision 3 — who SOCSO and EIS treated as Malaysian, and why (no nationality text).
+          socsoEisResidency,
         },
         resident: resolvedTaxScheme.scheme !== 'non_resident',
         // Preserve the explicit approved scheme; the country pack alone resolves its formula.
@@ -7500,6 +8095,10 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         taxSelectionId:resolvedTaxScheme.selectionId,
         taxSelectionVersion:resolvedTaxScheme.selectionVersion,
         taxSelectionSource:resolvedTaxScheme.selectionSource,
+        // ADR 0183 — the custom PCB number saved with the selection this run resolved (custom schemes only; the
+        // engine reads it for no other scheme). A plain property, never a conditional spread: this bag's type is
+        // copied and extended throughout the run, and a spread would make it a union of two whole bags.
+        customPcb:resolvedTaxSchemes.get(e.employmentId)?.customPcb,
         taxCircumstance:resolvedTaxSchemes.get(e.employmentId)?.taxCircumstance,
         // EPF rule selection (#95): age + citizenship pick Part A / Part E senior / non-citizen 2%/2%.
         epfWageMonth: payPeriod,
@@ -7517,6 +8116,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           employerRate: e.epfEmployerRate != null ? Number(e.epfEmployerRate) : null,
           employeeAmount: e.epfEmployeeAmount != null ? Number(e.epfEmployeeAmount) : null,
           employerAmount: e.epfEmployerAmount != null ? Number(e.epfEmployerAmount) : null,
+          // Board e742b5d2 — the company's rounding method (one read per batch, above).
+          rounding: epfRateRounding,
         },
         // Feedback 017d9c25 (r187) — the pay-item EPF / SOCSO-EIS ticks, carried through as base carve-outs.
         // `wagesExOt` already has `unpaidDeduction` taken off it, so a carve-out can in principle exceed the
@@ -7540,7 +8141,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         epfWageDeduction: en.epfWageDeduction,
         socsoWageDeduction: en.socsoWageDeduction,
         pcbWageDeduction: en.pcbWageDeduction,
-        pcbNonCashNormal: nonCashCumulative,
+        ...nonCashOptions(nonCashStreamsCumulative.normal,nonCashStreamsCumulative.additional),
       };
       // 1.2.4 Zakat — resolve THIS month's zakat at generate time so percent never goes stale (declared up
       // front so `computeMonth`'s default can read it; the percent branch is filled in after the closure):
@@ -7692,7 +8293,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         // regular run owns and stays on both sides, as before.)
         const ownOneOffExempt = isAdditionalRun ? en.exemptCarry : { epfWage: 0, epfAdditional: 0, socsoWage: 0 };
         const baseline = {
-          ...bases, epfAdditionalExcluded: 0, socsoWageExtra: 0, epfWageExtra: 0, pcbNonCashNormal: nonCashBefore,
+          // 8edeef41 — "before this run" keeps each benefit on its own stream: this run's Additional benefit is on the
+          // now side only, and an earlier run's Additional benefit stays Yt on both sides, never re-folded as normal.
+          ...bases, epfAdditionalExcluded: 0, socsoWageExtra: 0, epfWageExtra: 0, ...nonCashOptions(nonCashBeforeStreams.normal,nonCashBeforeStreams.additional),
           exemptEpfWage: Math.max(0, round2(bases.exemptEpfWage - ownOneOffExempt.epfWage)),
           exemptEpfAdditional: Math.max(0, round2(bases.exemptEpfAdditional - ownOneOffExempt.epfAdditional)),
           exemptSocsoWage: Math.max(0, round2(bases.exemptSocsoWage - ownOneOffExempt.socsoWage)),
@@ -7707,10 +8310,12 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           if (bases === stOpts) traceHolder.delta = { kind: 'additional', before, charged: before };
           result = deltaStat(computeMonth(earlierRun.additional + bonus, earlierRun.overtime, undefined, nowBases), before);
         } else if (restatesMonth) {
-          const before = computeMonth(earlierRun.additional, earlierRun.overtime, effectiveZakat, {...earlierBaseline,pcbNonCashNormal:{bik:round2(nonCashBefore.bik+taxableNonCash(en.nonCashEntries.filter(x=>x.source==='recurring')).bik),vola:round2(nonCashBefore.vola+taxableNonCash(en.nonCashEntries.filter(x=>x.source==='recurring')).vola)}});
+          // The month as the earlier runs left it (they projected this run's recurring benefits), and the month with no
+          // additional pay at all. Both keep each benefit on its own stream (8edeef41).
+          const before = computeMonth(earlierRun.additional, earlierRun.overtime, effectiveZakat, {...earlierBaseline,...nonCashOptions(plusAmounts(nonCashBeforeStreams.normal,nonCashRecurringStreams.normal),plusAmounts(nonCashBeforeStreams.additional,nonCashRecurringStreams.additional))});
           const charged = chargedByEarlierRuns(
             before,
-            computeMonth(0, 0, effectiveZakat, {...baseline,pcbNonCashNormal:taxableNonCash(en.nonCashEntries.filter(x=>x.source==='recurring'))}, false),
+            computeMonth(0, 0, effectiveZakat, {...baseline,...nonCashOptions(nonCashRecurringStreams.normal,nonCashRecurringStreams.additional)}, false),
           );
           if (bases === stOpts) traceHolder.delta = { kind: 'restate', before, charged };
           result = deltaStat(computeMonth(earlierRun.additional + bonus, round2(earlierRun.overtime + otStat), undefined, nowBases), charged);
@@ -7824,10 +8429,14 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           }
         }
         for(const line of patternLines) { const amount = allocations.get(line.settlementId+':'+line.lineId) ?? 0;
-          if(amount>0) stampComponentLines.push({code:line.earningItemCode,name:line.earningItemName,amount,buckets:[{bucket:'ot',amount}],...line.treatment}); }
+          // c6abbfa9 — a line posted to a Formula ID item shows its posted quantity in the range's Convert Unit ("90 minutes"),
+          // only while the whole priced amount is paid (a policy cap never sits beside the whole quantity). Rate lines unchanged.
+          const posted = line.posted && amount === Number(line.amountMinorUnits)/100 ? { inputQuantity: { qty: overtimePostedQuantityDisplay(line.posted), unit: line.posted.unit } } : {};
+          if(amount>0) stampComponentLines.push({code:line.earningItemCode,name:line.earningItemName,amount,buckets:[{bucket:'ot',amount}],...line.treatment,...posted}); }
       }
-      const nonCashSnapshot:PcbNonCashSnapshot={version:1,current:totalNonCash(cumulativeEntries),ownedCurrent:totalNonCash(ownedEntries),owned:nonCashOwned,cumulative:nonCashCumulative,before:nonCashBefore,
-        accumulated:accumulatedNonCashByEmp.get(e.employmentId) ?? {bik:0,vola:0,complete:true},cashNormal:earlierTaxBasis?.corrected && earlierTaxBasis.normal!==undefined ? earlierTaxBasis.normal : Math.max(0,round2(wagesExOt+statOvertime-en.pcbWageDeduction)),entries:cumulativeEntries,ownedEntries,eaEntries:cumulativeEaEntries,ownedEaEntries};
+      // Version 1 (byte for byte as before) unless an entry is Additional, then version 2 with every stream explicit.
+      const nonCashSnapshot=versionedPcbNonCash({current:totalNonCash(cumulativeEntries),ownedCurrent:totalNonCash(ownedEntries),owned:nonCashOwned,cumulative:nonCashCumulative,before:nonCashBefore,
+        accumulated:accumulatedNonCashByEmp.get(e.employmentId) ?? {bik:0,vola:0,complete:true},cashNormal:earlierTaxBasis?.corrected && earlierTaxBasis.normal!==undefined ? earlierTaxBasis.normal : Math.max(0,round2(wagesExOt+statOvertime-en.pcbWageDeduction)),entries:cumulativeEntries,ownedEntries,eaEntries:cumulativeEaEntries,ownedEaEntries});
       if(!readPcbNonCash(nonCashSnapshot))throw new NonCashBenefitConfigurationError('month','month_baseline_unavailable');
       const stComputed = {
         ...stCore,
@@ -7839,11 +8448,15 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         taxBasisImportedSources:taxOpeningPrefix.filter(source=>source.employmentId===e.employmentId&&source.importRevision!==null).map(source=>({payslipId:source.id,sourceHash:hashTaxBasisSource(source),importRevision:source.importRevision})),
         taxBasisOpeningSource:{version:1,year:pYear,employmentId:e.employmentId,companyId:batch.companyId,prefix:taxOpeningPrefix.filter(source=>source.employmentId===e.employmentId).map(source=>({payslipId:source.id,sourceHash:hashTaxBasisSource(source)}))},
         taxBasisOpeningExemptionYear: pYear,
-        taxBasisOpeningExemptionUsed: e.tp3Year === pYear
+        // 4ce2c481 — the TP3 opening actually applied: none when the group history replaced it.
+        ...(groupTaxOpeningStamp(groupOpeningByEmp.get(e.employmentId)) ? {groupTaxOpening: groupTaxOpeningStamp(groupOpeningByEmp.get(e.employmentId))} : {}),
+        taxBasisOpeningExemptionUsed: e.tp3Year === pYear && groupOpeningByEmp.get(e.employmentId)?.tp3 !== 'replaced'
           ? Object.fromEntries(Object.entries(e.tp3ExemptionUsed ?? {}).map(([code,amount]) => [code,round2(Number(amount ?? 0))] as const).filter(([,amount]) => amount > 0))
           : {},
         ...(replayedTaxSourcesByEmp.has(e.employmentId) ? {replayedTaxSources:replayedTaxSourcesByEmp.get(e.employmentId)} : {}),
         ...(taxBasisCorrectionsByEmp.get(e.employmentId)?.length ? {taxBasisCorrections: taxBasisCorrectionsByEmp.get(e.employmentId)} : {}),
+        // 289634a6 — absent unless an earlier imported month's correction was superseded by a newer import.
+        ...(supersededTaxCorrectionsByEmp.get(e.employmentId)?.length ? {taxBasisSupersededCorrections: supersededTaxCorrectionsByEmp.get(e.employmentId)} : {}),
         // Item 70b14723 — see `epfManualStamp` above. Key absent for every employee not on a typed amount,
         // so every other payslip is byte-identical.
         ...(epfManualStamp ? { epfManual: epfManualStamp } : {}),
@@ -8456,6 +9069,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           ...(savedHrdfWorking ? { hrdfWorking: savedHrdfWorking } : {}),
           ...(formulaRefsByEmp.has(e.employmentId)?{formulaEvaluations:formulaRefsByEmp.get(e.employmentId)!.filter(ref=>stampComponentLines.some(line=>line.code===ref.componentCode))}:{}),
           ...statutoryProvenance,
+          // d8da094f — how a month with more than one Basic Salary rate was paid: each date range, its rate,
+          // days, divisor and amount. Their amounts sum to the Basic line. Absent on a single-rate month.
+          ...(!isAdditionalRun && basicSplit ? { basicSegments: basicSplit.segments } : {}),
           // Saved selection input, before existing proration. Back-pay reads this new contract rather
           // than pricing a new period-effective slip from a future revision visible at processing.
           // No stamp is inferred or backfilled on any untouched historical payslip.
@@ -8671,7 +9287,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       if(retainedSlipIds.has(e.employmentId)){
         const {id:retainedId,...values}=nextSlip;
         await tx.update(nativePayrollPayslipWrite).set(values).where(eq(nativePayrollPayslipWrite.id,retainedId!));
-      }else await tx.insert(nativePayrollPayslipWrite).values(nextSlip);
+      }else pendingSlips.push(nextSlip);
 
       totals.gross += roundedGross;
       totals.net += net;
@@ -8690,6 +9306,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       if (processing) chunkPaid.push({ employmentId: e.employmentId, contribution: [roundedGross, net, st.epfEmployee, st.epfEmployer,
         st.socsoEmployee, st.socsoEmployer, st.eisEmployee, st.eisEmployer, st.pcb, Number(st.hrdf), totalDeductions, employerCost] });
     }
+    for (let i = 0, size = passSetReads() ? PAYSLIP_INSERT_GROUP : 1; i < pendingSlips.length; i += size)
+      await tx.insert(nativePayrollPayslipWrite).values(pendingSlips.slice(i, i + size));
     if (processing) {
       const chunk: PayrollProcessingChunkResult = {
         paid: chunkPaid,
@@ -8772,10 +9390,15 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // this screen's own result panel. It is RECOUNTED off the payslips rather than incremented by the
       // number of additions, so the stored figure is a fact about the run and not a running total that a
       // failed job could leave one out.
+      // ADR 0181 J2 — counted through the run's write portal, the one this pass just wrote its payslips through and
+      // the one the run's reset and removal owners read the whole run through: per row it asks the write authority
+      // (payroll administration of the employment, the run still writable), never the effective-history chain the
+      // read view evaluates. Same rows for the administrator who may reprocess (equivalence test), about 16 ms instead
+      // of 300 ms for a 100-payslip run on the hosted runner; it was a fixed cost of every engine pass.
       const [{ n: payslipCount } = { n: 0 }] = await tx
         .select({ n: sql<number>`count(*)::int` })
-        .from(nativePayrollPayslip)
-        .where(eq(nativePayrollPayslip.batchId, p.batchId));
+        .from(nativePayrollPayslipWrite)
+        .where(eq(nativePayrollPayslipWrite.batchId, p.batchId));
       await tx
         .update(payrollBatch)
         .set({ totals: deltaTotals, employeeCount: Number(payslipCount) })
@@ -9002,7 +9625,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       });
       // AI v2 P2-2b — the inputs as this reprocess used them, captured for the Audit loop in this same transaction.
       // Read-only (core/payroll-audit/inputs.ts): it hashes owner rows, never changes a figure, never stops the run.
-      await captureAuditInputsTx(tx, ctx, { batchId: p.batchId, companyId: batch.companyId, payPeriod: batch.payPeriod }, 'reprocessed',
+      // A selective reprocess job's pass defers it: the job captures once for all its employees (ADR 0181 J2).
+      if (!p.deferAuditCapture) await captureAuditInputsTx(tx, ctx, { batchId: p.batchId, companyId: batch.companyId, payPeriod: batch.payPeriod }, 'reprocessed',
         emps.map((e) => e.employmentId));
       // 49e7e0a2 — these employees' figures now match their transactions again, so the recalculation mark
       // is cleared FOR THEM ONLY. A reprocess that covers some of the waiting employees leaves the rest
@@ -9035,7 +9659,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     }
 
     return completeFullGenerationTx(tx, ctx, { batchId: p.batchId, companyId: batch.companyId, payPeriod: batch.payPeriod,
-      employmentIds: emps.map((e) => e.employmentId), totals, individualTxnPay, postEmploymentIds: [...postEmploymentIds],
+      runType: batch.runType, payrollCycleId: batch.payrollCycleId, employmentIds: emps.map((e) => e.employmentId), totals, individualTxnPay, postEmploymentIds: [...postEmploymentIds],
       postEmploymentTxnIds: [...postEmploymentTxnIds], appliedLoanCentsByEmp, deductionClampsByEmp, skippedEmployees,
       runFrequency, runSchedule, perCycle });
 }
@@ -9043,7 +9667,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
 /** The full draft→processed generation's tail, after every payslip is written: run status and totals, the ledgers,
  * claims, events and the audit-loop capture. Shared by generatePayslipsTx and the processing job's finalize, which
  * hands it the same per-employee facts the payslip loop produced (in the run's order). */
-export type PayrollGenerationCompletion={batchId:string;companyId:string;payPeriod:string;employmentIds:string[];
+export type PayrollGenerationCompletion={batchId:string;companyId:string;payPeriod:string;
+ /** 2c3ed4c6 — the run's type and cycle, for the employees an import already finalised (named as skipped below). */
+ runType:string;payrollCycleId:string|null;employmentIds:string[];
  totals:{gross:number;net:number;epfEmployee:number;epfEmployer:number;socsoEmployee:number;socsoEmployer:number;eisEmployee:number;eisEmployer:number;pcb:number;hrdfEmployer:number;deductions:number;employerCost:number};
  individualTxnPay:boolean;postEmploymentIds:string[];postEmploymentTxnIds:string[];appliedLoanCentsByEmp:Map<string,number>;
  deductionClampsByEmp:Map<string,Record<string,number>>;skippedEmployees:SkippedEmployee[];
@@ -9063,6 +9689,9 @@ export async function completeFullGenerationTx(tx: Tx, ctx: SessionContext, run:
     .update(payrollBatch)
     .set({ status: 'processed', employeeCount: run.employmentIds.length, totals: run.totals, ...(run.processingJobId ? { processingJobId: null, processingStartedAt: null } : {}) })
     .where(and(eq(payrollBatch.id, run.batchId), run.processingJobId ? eq(payrollBatch.processingJobId, run.processingJobId) : undefined));
+  // a1a80747 — the run's stored outstanding answer (if a reset left one) described figures that no longer exist: the
+  // Payroll Process list falls back to the live mark until the refresh works this processing out.
+  await forgetRunOutstandingTx(tx, run.batchId);
   // 49e7e0a2 — a full draft→processed generation writes every payslip on the run from the current
   // inputs, so nothing on it can still be stale. (Reaching here means the run was draft, and a draft is
   // never marked; this clears the mark a reset→regenerate cycle would otherwise have to remember to.)
@@ -9156,6 +9785,14 @@ export async function completeFullGenerationTx(tx: Tx, ctx: SessionContext, run:
     });
   }
 
+  // 2c3ed4c6 — the employees an import already finalised for this month and cycle were never selected
+  // (payrollEmploymentPredicate leaves them out, so nobody is paid twice); they are named on the run's skipped list as
+  // "By Import – skipped". One set-based read for the whole run.
+  const alreadySkipped = new Set(run.skippedEmployees.map((e) => e.employmentId));
+  const importedSkipped: SkippedEmployee[] = (
+    await payrollImportedHistorySkippedTx(tx, { companyId: run.companyId, payPeriod: run.payPeriod, runType: run.runType, payrollCycleId: run.payrollCycleId, id: run.batchId }, run.individualTxnPay)
+  ).filter((e) => !alreadySkipped.has(e.employmentId)).map((e) => ({ ...e, reason: 'IMPORTED_HISTORY' as const }));
+  const skippedEmployees = importedSkipped.length ? [...run.skippedEmployees, ...importedSkipped] : run.skippedEmployees;
   await appendEvent(tx, {
     tenantId: ctx.tenantId,
     aggregateType: 'payroll-batch',
@@ -9168,10 +9805,10 @@ export async function completeFullGenerationTx(tx: Tx, ctx: SessionContext, run:
       // "why are there five payslips and forty-five employees" without the one-shot result payload.
       count: run.employmentIds.length,
       totalNet: run.totals.net,
-      ...(run.skippedEmployees.length > 0
+      ...(skippedEmployees.length > 0
         ? {
-            skippedCount: run.skippedEmployees.length,
-            skipped: run.skippedEmployees.map((s) => ({ employmentId: s.employmentId, reason: s.reason })),
+            skippedCount: skippedEmployees.length,
+            skipped: skippedEmployees.map((s) => ({ employmentId: s.employmentId, reason: s.reason })),
           }
         : {}),
       // 016276b7 — the employees held for income tax review, with the month and the tax reader's reason. The durable
@@ -9191,7 +9828,7 @@ export async function completeFullGenerationTx(tx: Tx, ctx: SessionContext, run:
   // r226 — `payslips` is the number of payslips WRITTEN (it always was; the skip is what made the
   // distinction visible), and `skipped` names everyone this run had nothing to pay. The subset-reprocess
   // branch returns its own shape above and never carries a skip: it recomputes existing payslips.
-  return { payslips: run.employmentIds.length, totalNet: run.totals.net, skipped: run.skippedEmployees, taxHeld: run.taxHeld ?? [] };
+  return { payslips: run.employmentIds.length, totalNet: run.totals.net, skipped: skippedEmployees, taxHeld: run.taxHeld ?? [] };
 }
 
 /** 1b0943d5 — the cross-batch segment coverage of a run with split months (see the call site in generatePayslipsTx).
@@ -9767,6 +10404,44 @@ async function assertNoOutstandingCloseWorkTx(tx: Tx, ctx: SessionContext, batch
 }
 
 /**
+ * a1a80747 — WHO ON THIS RUN STILL NEEDS PROCESSING, by the rule Close already uses. The ONE owner of the number the
+ * Payroll Process list prints under "Reprocess Required" and of the set the Reprocess Required tab counts and pre-ticks:
+ *
+ *   - `staleWithPayslip`: the run's own recalculation mark (`staleEmploymentIdsSql`), narrowed to the employees who have
+ *     a payslip on it — what "Changed" means on the tab;
+ *   - `pending`: `closePendingEmployeesTx`, unchanged — employees held for income tax review on any run, and on a regular
+ *     run every eligible employee with no payslip, inside the run's chosen list, not removed since the latest reset and
+ *     not a nothing-payable skip;
+ *   - `employmentIds`: their union, each employee once, sorted.
+ *
+ * Empty unless the run is PROCESSED (a draft owes nothing yet; a closed run never shows it). Reads only, no event, in the
+ * caller's transaction. The Close rule and its refusals are untouched: this only asks the same question.
+ */
+export type RunOutstanding = { processed: boolean; staleWithPayslip: string[]; pending: CloseBlockingEmployee[]; employmentIds: string[] };
+export async function runOutstandingTx(tx: Tx, ctx: SessionContext, batchId: string): Promise<RunOutstanding> {
+  const [run] = await tx.select({ status: payrollBatch.status }).from(payrollBatch).where(eq(payrollBatch.id, batchId)).limit(1);
+  if (run?.status !== 'processed') return { processed: false, staleWithPayslip: [], pending: [], employmentIds: [] };
+  // The run's payslip employments are read ONCE (each payslip through its row security once), then matched to the mark.
+  // A correlated EXISTS here was planned as a nested-loop semi join with the mark outside (jsonb_array_elements is
+  // estimated at one row), re-reading every row-secured payslip of the run for each stale id: 200 stale ids on a
+  // 1,000-payslip run read 2.0 million buffers in 9.4 s, on every Reprocess Required page.
+  const stale = await tx.execute<{ id: string }>(sql`with marked as materialized (${staleEmploymentIdsSql(batchId)}),
+    on_run as materialized (select p.employment_id::text as id from ${payslip} p where p.batch_id=${batchId}::uuid)
+    select s.id from marked s where s.id in (select id from on_run) order by s.id`);
+  const pending = await closePendingEmployeesTx(tx, ctx, batchId);
+  const staleWithPayslip = stale.map((r) => r.id);
+  const employmentIds = [...new Set([...staleWithPayslip, ...pending.map((r) => r.employmentId)])].sort();
+  return { processed: true, staleWithPayslip, pending, employmentIds };
+}
+
+/** a1a80747 — drop a run's stored outstanding answer (`payroll_run_outstanding`) when its figures are replaced: the run
+ * went back to draft, was processed again or reopened. One statement by primary key; row security limits it to payroll
+ * administrators of the run's company, and the list falls back to the live mark until the answer is worked out again. */
+export async function forgetRunOutstandingTx(tx: Tx, batchId: string): Promise<void> {
+  await tx.delete(payrollRunOutstanding).where(eq(payrollRunOutstanding.batchId, batchId));
+}
+
+/**
  * cdb1c6ca — the companies, of those given, where this caller may CLOSE payroll: payroll scope for the
  * company (`app.can_admin_payroll_for`) AND the granular `payroll.close` key — the same two questions the
  * reviewed close path asks. One transaction for the whole list, resolved per COMPANY rather than per row,
@@ -9792,9 +10467,12 @@ export async function payrollCloseCompanyIdsTx(
     .select({ id: company.id })
     .from(company)
     .where(and(inArray(company.id, ids), sql`app.can_admin_payroll_for(${company.id})`));
-  for (const row of scoped) {
-    if (await resolvePayrollPermission(tx, ctx, 'payroll.close', row.id)) allowed.add(row.id);
-  }
+  if (scoped.length === 0) return allowed;
+  // One set-based read for every company (ADR 0181 rule 2) instead of resolvePayrollPermission's three
+  // statements per company. personnelFormulaPermissionsTx is its batch equivalent (same principal, role,
+  // scope and override rules); test/payroll-permission-set-equivalence.test.ts compares them.
+  const permitted = (await personnelFormulaPermissionsTx(tx, ctx, scoped.map((row) => row.id), ['payroll.close'])).get('payroll.close');
+  for (const row of scoped) if (permitted?.has(row.id)) allowed.add(row.id);
   return allowed;
 }
 
@@ -10188,6 +10866,14 @@ export async function resetProcessedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:
     // ── 3. Clear the calculation results; 4. back to draft ──
     // (Per-payslip history lives on the earlier processed-batch events; the batch-level reset event
     // below records the count — same convention as teardownDraftChildren's child deletes.)
+    // Owner decision of 1 December 2026 (ADR-0167 amendment): the run's income-tax corrections and their reprocess
+    // replacements go with the payslips they describe, which no longer exist after a reset; reprocessing calculates the
+    // month again. Without this the payslip delete below is refused by their foreign keys (production, 25 processed
+    // runs). The definer archives every removed row in payroll_tax_basis_reset_removal under this reset's event id
+    // (set above), so the reset event and status-history row keep their exact shape. Migration 7765.
+    const [taxRemoval] = await tx.execute<{ removed: { revisions: number; replacements: number } }>(
+      sql`select app.payroll_reset_remove_tax_corrections(${p.batchId}::uuid) as removed`,
+    );
     const clearedSlips = await tx.delete(nativePayrollPayslipWrite).where(eq(nativePayrollPayslipWrite.batchId, p.batchId)).returning({ id: nativePayrollPayslipWrite.id });
     // 0db616f3 (0437) — the payslips that justified the consumed marker have just been deleted, so the
     // one-off lines this run paid are unpaid again and the corrected re-run must pay them. Without this
@@ -10205,6 +10891,8 @@ export async function resetProcessedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:
       .update(payrollBatch)
       .set({ status: 'draft', totals: null, employeeCount: 0 })
       .where(eq(payrollBatch.id, p.batchId));
+    // a1a80747 — a draft owes nobody: drop the stored outstanding answer with the payslips it described.
+    await forgetRunOutstandingTx(tx, p.batchId);
 
     // Audit visibility (not a gate): statutory-report artefacts already recorded for this
     // company+month — the resetting admin's cue that agency files may need regenerating.
@@ -10268,6 +10956,7 @@ export async function resetProcessedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:
     await tx.execute(sql`select set_config('app.payroll_reset_event','',true)`);
     return {
       statusHistoryId,resetEventId,loansReopened,
+      taxCorrectionsRemoved: taxRemoval?.removed.revisions ?? 0,
       payslipsCleared: clearedSlips.length,
       loanInstalmentsReversed,
       claimsReverted: revertedClaims.length,
@@ -10399,6 +11088,49 @@ export async function resolvePayrollPermission(
   });
 }
 
+/**
+ * Board 6c833a14 — resolvePayrollPermission for several keys at several companies in a fixed three statements (the
+ * principal check, the effective roles per company, the grants of every key and company), decided by the same pure
+ * owner (decidePayrollPermission). For screens that show or hide row actions: the service still decides each write.
+ * Answers "companyId|key" -> allowed; every pair resolvePayrollPermission would answer the same way.
+ */
+export async function resolvePayrollPermissionsTx(
+  tx: Tx,
+  ctx: SessionContext,
+  keys: readonly PayrollPermissionKey[],
+  companyIds: readonly string[],
+): Promise<Map<string, boolean>> {
+  const out = new Map<string, boolean>();
+  const companies = [...new Set(companyIds)].filter((id) => /^[0-9a-f-]{36}$/i.test(id)).sort();
+  for (const c of companies) for (const k of keys) out.set(`${c}|${k}`, false);
+  if (!ctx.userId || companies.length === 0 || keys.length === 0) return out;
+  const candidates = ctx.grants ?? (ctx.roles ?? []).map((role) => ({ role, companyId: null }));
+  const [principal] = await tx.execute<{ current: boolean }>(sql`select exists(select 1 from public.app_user u
+    where u.id=${ctx.userId}::uuid and u.tenant_id=${ctx.tenantId}::uuid and u.id=app.current_user_id()
+     and u.tenant_id=app.current_tenant_id() and u.archived_at is null and not app.login_blocked(u.id)
+     and app.principal_snapshot_current()) as current`);
+  if (principal?.current !== true) return out;
+  const effective = await tx.execute<{ companyId: string; role: string }>(sql`select distinct c.id::text as "companyId", candidate.role
+    from unnest(${`{${companies.join(',')}}`}::uuid[]) as c(id)
+    cross join jsonb_to_recordset(${JSON.stringify(candidates)}::jsonb) as candidate(role text,"companyId" uuid)
+    where (candidate."companyId" is null or candidate."companyId"=c.id or app.is_company_descendant(c.id,candidate."companyId"))
+     and app.has_role_for(candidate.role,c.id) order by 1,2`);
+  const grants = await tx
+    .select({ key: payrollPermissionGrant.permissionKey, role: payrollPermissionGrant.role, allowed: payrollPermissionGrant.allowed, companyId: payrollPermissionGrant.companyId })
+    .from(payrollPermissionGrant)
+    .where(and(eq(payrollPermissionGrant.tenantId, ctx.tenantId), inArray(payrollPermissionGrant.permissionKey, [...keys]),
+      or(isNull(payrollPermissionGrant.companyId), inArray(payrollPermissionGrant.companyId, companies))));
+  for (const c of companies) {
+    const callerRoles = Array.from(effective).filter((r) => r.companyId === c).map((r) => r.role);
+    for (const key of keys) {
+      const overrides = grants.filter((g) => g.key === key && (g.companyId === null || g.companyId === c))
+        .map((g) => ({ role: g.role, allowed: g.allowed, companyScoped: g.companyId != null }));
+      out.set(`${c}|${key}`, decidePayrollPermission({ key, callerRoles, overrides }));
+    }
+  }
+  return out;
+}
+
 async function assertPayrollPermission(tx: Tx, ctx: SessionContext, key: PayrollPermissionKey, companyId?: string | null) {
   if (!(await resolvePayrollPermission(tx, ctx, key, companyId))) throw new PayrollPermissionDeniedError(key);
 }
@@ -10430,14 +11162,17 @@ export async function unlockClosedBatch(ctx: SessionContext, p: { batchId: strin
   const reason = (p.reason ?? '').trim();
   if (!reason) throw new UnlockReasonRequiredError();
   return withTenant(ctx, async (tx) => {
-    const {warnings,reopenedPeriod}=await unlockClosedBatchTx(tx,ctx,p);
-    return {warnings,reopenedPeriod};
+    const {warnings,reopenedPeriod,reprocessRequired}=await unlockClosedBatchTx(tx,ctx,p);
+    return {warnings,reopenedPeriod,reprocessRequired};
   });
 }
 
 /** Same native unlock owner inside an existing top-level transaction. Exact references are
  * returned for atomic reviewed custody; callers must not infer a latest event after commit. */
-export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:string;reason?:string}) {
+export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:string;reason?:string},
+  /** 02e2e6f6 — the reviewed (assistant) reopen proves the run's stable source unchanged by the native effect first, then
+   * applies the returned `markReprocessRequired` itself; every other caller lets Unlock mark in place. */
+  opts:{deferReprocessMark?:boolean}={}) {
   p=structuredClone(p);ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(g=>({...g}))};
   if (!settingEnabled(ctx, 'payroll.unlock_enabled')) {
     // See resetProcessedBatch — a risk switch being off is not "Payroll is not on your plan".
@@ -10477,6 +11212,8 @@ export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:st
     // Flip status via the 0011 escape hatch (transaction-local; cleared at COMMIT — see migration 0163).
     await tx.execute(sql`select set_config('app.unlock_batch', ${p.batchId}, true)`);
     await tx.update(payrollBatch).set({ status: 'processed' }).where(eq(payrollBatch.id, p.batchId));
+    // a1a80747 — reopened: whatever was stored before Close is stale; the list works it out again.
+    await forgetRunOutstandingTx(tx, p.batchId);
 
     // Reopen the parent pay_period (closeBatch cascaded it closed once all runs closed).
     const [period] = await tx
@@ -10492,9 +11229,23 @@ export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:st
       await tx.execute(sql`select set_config('app.unlock_pay_period', ${batch.payPeriodId}, true)`);
       await tx.update(payPeriod).set({ status: 'open' }).where(eq(payPeriod.id, batch.payPeriodId));
     }
+    // Board 6c833a14 — a reopened month cannot close unreviewed: every payslip on it whose month a Payroll Exclusion now
+    // covers in full is marked Reprocess Required (one set-based read; the Reprocess Required list then routes it out).
+    const nowExcluded = await tx.select({ employmentId: payslip.employmentId }).from(payslip)
+      .innerJoin(employment, eq(employment.id, payslip.employmentId))
+      .where(and(eq(payslip.batchId, p.batchId), payrollExclusionCoversPeriod(batch)));
+    if (nowExcluded.length) await markBatchNeedsRecalc(tx, ctx, { batchId: p.batchId, employmentIds: nowExcluded.map((r) => r.employmentId), category: 'payroll_exclusion' });
 
     const actor = actorOf(ctx);
     const history={id:randomUUID()};
+    // 02e2e6f6 — WHO CHANGED WHILE IT WAS CLOSED. The closed-run change log (migration 8300) is consumed in one statement
+    // and exactly those employees are marked Reprocess Required on the reopened run, through the normal mark (one lock
+    // set, the usual recalc-required events, with each change's category where it has one). Everyone else keeps their
+    // result; nobody is recalculated here. Changes made before the log existed cannot be detected (the plan says so).
+    const changes = await consumeClosedRunChangesTx(tx, ctx, p.batchId, history.id);
+    const reprocessRequired = changes.employmentIds;
+    const markReprocessRequired = () => markBatchesNeedRecalcTx(tx, ctx, changes.targets);
+    if (!opts.deferReprocessMark) await markReprocessRequired();
     await tx.insert(payrollStatusHistory).values({
       id:history.id,
       tenantId: ctx.tenantId,
@@ -10506,7 +11257,7 @@ export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:st
       actorId: actor.id ?? null,
       reason,
       before: { status: 'closed', periodReopened: reopenedPeriod },
-      after: { status: 'processed', warnings },
+      after: { status: 'processed', warnings, reprocessRequired: reprocessRequired.length },
     });
     const periodReopenedEventId = reopenedPeriod ? randomUUID() : null;
     const unlockedEventId=randomUUID();
@@ -10517,7 +11268,9 @@ export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:st
       aggregateId: p.batchId,
       eventType: 'payroll-batch.unlocked',
       actor,
-      payload: { companyId: batch.companyId, payPeriod: batch.payPeriod, reason, warnings, reopenedPeriod, statusHistoryId:history.id, periodReopenedEventId },
+      payload: { companyId: batch.companyId, payPeriod: batch.payPeriod, reason, warnings, reopenedPeriod, statusHistoryId:history.id, periodReopenedEventId,
+        // 02e2e6f6 — the employees marked Reprocess Required from the closed-run change log (references only).
+        reprocessRequiredEmploymentIds: reprocessRequired },
     });
     if (reopenedPeriod) {
       await appendEvent(tx, {
@@ -10530,7 +11283,103 @@ export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:st
         payload: { batchId: p.batchId, reason, unlockedEventId, statusHistoryId:history.id },
       });
     }
-    return { warnings, reopenedPeriod, statusHistoryId:history.id, unlockedEventId, periodReopenedEventId };
+    return { warnings, reopenedPeriod, statusHistoryId:history.id, unlockedEventId, periodReopenedEventId, reprocessRequired: reprocessRequired.length, markReprocessRequired };
+}
+
+/**
+ * 02e2e6f6 — Unlock's half of the closed-run change log: stamp every unconsumed change of the run consumed (one UPDATE
+ * ... RETURNING, row security naming only a run this session administers) and return the marks to make on the run,
+ * which the caller has just returned to processed in this transaction (grouped by category; employments sorted).
+ */
+// Exported for its access-rule timing evidence (test/payroll-closed-run-change-8300-policy-timing.test.ts); Unlock is
+// its only caller.
+export async function consumeClosedRunChangesTx(tx: Tx, ctx: SessionContext, batchId: string, statusHistoryId: string): Promise<{
+  employmentIds: string[];
+  targets: { batchId: string; employmentIds: string[]; category?: RecalcChangeCategory }[];
+}> {
+  const consumed = await tx.execute<{ employmentId: string; source: string }>(sql`
+    update ${payrollClosedRunChange} c set consumed_at = clock_timestamp(), consumed_by_history_id = ${statusHistoryId}::uuid
+    where c.batch_id = ${batchId}::uuid and c.tenant_id = ${ctx.tenantId}::uuid and c.consumed_at is null
+    returning c.employment_id::text as "employmentId", c.source`);
+  if (consumed.length === 0) return { employmentIds: [], targets: [] };
+  const known = new Set<string>(RECALC_CHANGE_CATEGORIES);
+  const byCategory = new Map<string, Set<string>>();
+  for (const row of consumed) {
+    const key = known.has(row.source) ? row.source : '';
+    byCategory.set(key, (byCategory.get(key) ?? new Set<string>()).add(row.employmentId));
+  }
+  const targets = [...byCategory].sort(([a], [b]) => a.localeCompare(b)).map(([category, ids]) => ({
+    batchId, employmentIds: [...ids].sort(), ...(category ? { category: category as RecalcChangeCategory } : {}),
+  }));
+  return { employmentIds: [...new Set(consumed.map((row) => row.employmentId))].sort(), targets };
+}
+
+/** 02e2e6f6 — what the Unlock confirmation screen states before anything is pressed. Read only; one transaction. */
+export type UnlockPreview = {
+  status: 'draft' | 'processing' | 'processed' | 'closed';
+  companyId: string;
+  companyName: string;
+  payPeriod: string;
+  runType: (typeof payrollBatch.$inferSelect)['runType'];
+  payrollCycleName: string | null;
+  /** Payslips on the run (the run's own payslips; imported history is never unlocked). */
+  payslipCount: number;
+  historyImport: boolean;
+  /** The caller holds payroll.unlock for the run's company. */
+  permitted: boolean;
+  /** A payslip of the run was overwritten by Import Payroll History: Unlock refuses (BatchOverwrittenByImportError). */
+  adoptedByImport: boolean;
+  warnings: Awaited<ReturnType<typeof batchDownstreamWarnings>>;
+  /** Employees the closed-run change log will mark Reprocess Required on Unlock. */
+  reprocessRequired: number;
+};
+export function unlockClosedBatchPreview(ctx: SessionContext, batchId: string): Promise<UnlockPreview | null> {
+  return withTenant(ctx, async (tx) => {
+    const [batch] = await tx
+      .select({ status: payrollBatch.status, companyId: payrollBatch.companyId, companyName: company.legalName, payPeriod: payrollBatch.payPeriod,
+        runType: payrollBatch.runType, payrollCycleName: payrollCycle.name, historyImportAttemptId: payrollBatch.historyImportAttemptId })
+      .from(payrollBatch)
+      .innerJoin(company, eq(company.id, payrollBatch.companyId))
+      .leftJoin(payrollCycle, eq(payrollCycle.id, payrollBatch.payrollCycleId))
+      .where(eq(payrollBatch.id, batchId)).limit(1);
+    if (!batch) return null;
+    const permitted = (await personnelFormulaPermissionsTx(tx, ctx, [batch.companyId], ['payroll.unlock'])).get('payroll.unlock')?.has(batch.companyId) === true;
+    const [facts] = await tx.execute<{ adopted: boolean; pending: number; slips: number }>(sql`select app.payroll_history_batch_adopted(${batchId}::uuid) as adopted,
+      (select count(distinct c.employment_id)::int from ${payrollClosedRunChange} c where c.batch_id = ${batchId}::uuid and c.consumed_at is null) as pending,
+      (select count(*)::int from ${nativePayrollPayslip} p where p.batch_id = ${batchId}::uuid) as slips`);
+    const warnings = await batchDownstreamWarnings(tx, { batchId, companyId: batch.companyId, payPeriod: batch.payPeriod });
+    return {
+      status: batch.status, companyId: batch.companyId, companyName: batch.companyName, payPeriod: batch.payPeriod, runType: batch.runType,
+      payrollCycleName: batch.payrollCycleName ?? null, payslipCount: Number(facts?.slips ?? 0), historyImport: batch.historyImportAttemptId != null,
+      permitted, adoptedByImport: facts?.adopted === true, warnings, reprocessRequired: Number(facts?.pending ?? 0),
+    };
+  });
+}
+
+/**
+ * 02e2e6f6 — the companies whose Payroll Process rows may offer each row action, for every key the page asks about, in
+ * ONE company-scope read and ONE permission read (personnelFormulaPermissionsTx, the batch equivalent of
+ * resolvePayrollPermission), never per row or per company. A company the session cannot administer payroll for offers
+ * nothing. The services re-authorize each attempted action.
+ */
+export async function payrollRowActionCompaniesTx(
+  tx: Tx,
+  ctx: SessionContext,
+  requested: Partial<Record<PayrollPermissionKey, readonly string[]>>,
+): Promise<Map<PayrollPermissionKey, Set<string>>> {
+  const keys = (Object.keys(requested) as PayrollPermissionKey[]).filter((key) => (requested[key]?.length ?? 0) > 0);
+  const out = new Map<PayrollPermissionKey, Set<string>>((Object.keys(requested) as PayrollPermissionKey[]).map((key) => [key, new Set<string>()]));
+  const ids = [...new Set(keys.flatMap((key) => requested[key] ?? []))];
+  if (ids.length === 0) return out;
+  const scoped = await tx.select({ id: company.id }).from(company)
+    .where(and(inArray(company.id, ids), sql`app.can_admin_payroll_for(${company.id})`));
+  if (scoped.length === 0) return out;
+  const permitted = await personnelFormulaPermissionsTx(tx, ctx, scoped.map((row) => row.id), keys);
+  for (const key of keys) {
+    const asked = new Set(requested[key]);
+    for (const id of permitted.get(key) ?? []) if (asked.has(id)) out.get(key)!.add(id);
+  }
+  return out;
 }
 
 /**
@@ -10570,9 +11419,13 @@ export async function reprocessSelectedEmployees(
       stopped.current=null;
       await withTenant(ctx, (tx) => reprocessEmployeeTx(tx, ctx, run, employmentId, stopped));
     }
+    // ADR 0181 J2 — the Audit loop's capture, once for every employee this run reprocessed (its passes defer theirs).
+    await withTenant(ctx, (tx) => captureSelectiveReprocessInputsTx(tx, ctx, job.id, workerToken));
     const result = await completeSelectiveReprocess(ctx, job.id, workerToken);
     return {jobId:job.id,status:'completed' as const,...result};
   } catch (e) {
+    // A stop keeps the employees already committed, so their capture is still taken (it never throws for itself).
+    await withTenant(ctx, (tx) => captureSelectiveReprocessInputsTx(tx, ctx, job.id, workerToken)).catch(() => undefined);
     await failSelectiveReprocess(ctx, job.id, workerToken, e, stopped.current);
     throw new PayrollReprocessStoppedError(job.id,e);
   }
@@ -10614,8 +11467,13 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
   // RLS hides from this operator is still unexpected and still stops the job.
   const [identity] = await tx.select({name:person.fullName,employeeCode:employment.employeeCode,
     hiredOn:employment.hiredOn,terminatedOn:payrollEmploymentEnd,
-    outstanding:sql<boolean>`${outstandingPaymentPredicate(currentBatch,settingEnabled(ctx,'payroll.individual_txn_pay_enabled'))}`,
-    withCompany:sql<boolean>`${employedByCompanyDuring(currentBatch.companyId,periodStart,periodEnd)}`})
+    // c44996cc — only the transactions already on this run keep a former employee in it: a recalculation pays those
+    // and nothing else, so a leaver with only a transaction still waiting (no run) is excluded, the stale payslip leaves
+    // the run, and that transaction stays outstanding for the existing outstanding-payment route.
+    outstanding:sql<boolean>`${outstandingPaymentPredicate(currentBatch,settingEnabled(ctx,'payroll.individual_txn_pay_enabled'),{attachedOnly:true})}`,
+    withCompany:sql<boolean>`${employedByCompanyDuring(currentBatch.companyId,periodStart,periodEnd)}`,
+    // Board 6c833a14 — a Payroll Exclusion now covers the whole month.
+    payrollExcluded:sql<boolean>`${payrollExclusionCoversPeriod(currentBatch)}`})
     .from(employment).innerJoin(person,eq(person.id,employment.personId))
     .where(eq(employment.id,employmentId)).limit(1);
   if (!identity) throw new Error('Selected employment no longer belongs to this payroll period.');
@@ -10639,6 +11497,8 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
         eq(assignment.companyId,currentBatch.companyId),isNotNull(assignment.validTo)))
       .orderBy(desc(assignment.validTo)).limit(1);
     exclusion = new ReprocessEmploymentNotInPeriodError('NOT_WITH_COMPANY_IN_PERIOD', left?.validTo ?? null);
+  } else if (onThisRun && identity.payrollExcluded) {
+    exclusion = new ReprocessEmploymentNotInPeriodError('PAYROLL_EXCLUDED', null);
   }
   const [before] = await tx.select({id:nativePayrollPayslip.id,version:nativePayrollPayslip.version}).from(nativePayrollPayslip)
     .where(and(eq(nativePayrollPayslip.batchId,run.batchId),eq(nativePayrollPayslip.employmentId,employmentId))).limit(1);
@@ -10647,12 +11507,21 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
   let outcomeState: Pick<ReprocessEmployeeOutcome,'status'|'reasonCode'|'validationCode'|'validationDetails'|'configuredTaxScheme'|'effectiveTaxScheme'|'formulaFailure'>;
   let repricedItems: RepricedPayItem[] | undefined;
   let taxBasisRecalculated = false;
-  try {
+  // a1a80747 — TAX READINESS, AT THE MOMENT THIS EMPLOYEE IS PROCESSED. The rules are `reviewReprocessTaxReadiness`'s,
+  // unchanged; they used to run in the web request (a Check Tax Readiness step, then again on submit, refusing the whole
+  // submit if any answer had moved). An employee whose tax history needs income tax recalculation, or whose
+  // recalculation is still running, is a skipped outcome: nothing is calculated or written for them, and they stay held
+  // for the add path (no payslip) or stale (a payslip) exactly as before, so they come back on Reprocess Required. The
+  // others carry on. An employee leaving the month is not calculated, so the exclusion needs no tax answer.
+  const hold = exclusion ? undefined : (await reprocessTaxHoldsTx(tx,ctx,currentBatch,[employmentId])).get(employmentId);
+  if (hold) {
+    outcomeState = {status:'skipped',reasonCode:hold.reasonCode,...(hold.reason ? {validationDetails:[{gap:hold.reason}]} : {})};
+  } else try {
     if (exclusion) throw exclusion;
     // Nested drizzle transaction is a SAVEPOINT on this same connection, never another tenant
     // transaction. Collection, snapshot/delete, money, ledger and coverage all roll back together.
     const result = await tx.transaction(employeeTx => generatePayslipsTx(employeeTx, ctx, {
-      batchId:run.batchId,reprocessSubset:{employmentIds:[employmentId],reason:run.reason,actorId:ctx.userId},
+      batchId:run.batchId,reprocessSubset:{employmentIds:[employmentId],reason:run.reason,actorId:ctx.userId},deferAuditCapture:true,
     }));
     if (!('reprocessed' in result)) throw new Error('Unexpected selected payroll result.');
     classification = result.added ? 'added' : 'recalculated';
@@ -10676,6 +11545,11 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
   // recalc mark, audit, event) and under the removal's own gates. Gate closed ⇒ 'not_eligible' and the
   // result stays for an administrator. The last payslip on a run is never removed here: emptying a run
   // is a Reset, so that one is not_eligible too (validationCode 'last_on_run').
+  // c44996cc — every refusal the removal owner can give for ONE employee is that employee's outcome, never a run stop:
+  // a payslip whose income-tax correction is the tax predecessor of captured payroll history ('tax_history_source': the
+  // one case 7775's definer leaves in place; every other correction is archived and removed with the payslip), and a
+  // payslip this reader may not change because the employee's record now belongs to a company whose payroll they do not
+  // manage ('removal_scope'). The removal's savepoint rolls back everything it began.
   if (outcomeState.status === 'excluded' && before && exclusion) {
     const removable = settingEnabled(ctx, 'payroll.reset_enabled')
       && await resolvePayrollPermission(tx, ctx, 'payroll.remove.employee', currentBatch.companyId);
@@ -10690,25 +11564,36 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
         historyId = removed.historyIds[employmentId] ?? null;
         if (!historyId) throw new Error('Excluded payroll result has no history checkpoint.');
       } catch (error) {
-        if (!(error instanceof RemoveWholeRunError)) throw error;
-        outcomeState = {...outcomeState, status:'not_eligible', validationCode:'last_on_run'};
+        const validationCode = error instanceof RemoveWholeRunError ? 'last_on_run'
+          : error instanceof RemovePayslipTaxHistorySourceError ? 'tax_history_source'
+          : error instanceof RemoveNoEmployeesError ? 'removal_scope' : null;
+        if (!validationCode) throw error;
+        outcomeState = {...outcomeState, status:'not_eligible', validationCode};
       }
     }
   }
   const [after] = await tx.select({id:nativePayrollPayslip.id,version:nativePayrollPayslip.version,statutory:nativePayrollPayslip.statutory}).from(nativePayrollPayslip)
     .where(and(eq(nativePayrollPayslip.batchId,run.batchId),eq(nativePayrollPayslip.employmentId,employmentId))).limit(1);
   const savedScheme = (after?.statutory as {pcbMeta?:{calculationScheme?:unknown}} | undefined)?.pcbMeta?.calculationScheme;
+  const taxCorrectionsReplaced = outcomeState.status==='reprocessed' ? taxCorrectionsReplacedOf(after?.statutory) : undefined;
   const outcome: ReprocessEmployeeOutcome = {
     employmentId,name:identity.name,employeeCode:identity.employeeCode,...outcomeState,classification,
     ...(outcomeState.status==='reprocessed' && typeof savedScheme==='string'
       && (REPROCESS_TAX_SCHEMES as readonly string[]).includes(savedScheme) ? {effectiveTaxScheme:savedScheme as ReprocessTaxScheme}:{}),
     ...(taxBasisRecalculated ? {taxBasisRecalculated} : {}),
+    ...(taxCorrectionsReplaced ? {taxCorrectionsReplaced} : {}),
     resultRetained:outcomeState.status === 'excluded' ? false : outcomeState.status !== 'reprocessed' && !!before,
     ...(repricedItems?.length ? {repricedItems} : {}),
     payslipId:after?.id ?? null,versionBefore:before?.version ?? null,
     versionAfter:after?.version ?? null,historyId,at:new Date().toISOString(),
   };
-  const outcomes = [...(prior?.outcomes ?? []),outcome];
+  await saveReprocessCheckpointTx(tx,run,prior,[outcome]);
+  await appendEvent(tx,reprocessOutcomeEvent(ctx,run,currentBatch,outcome));
+}
+/** The job's durable checkpoint after `added` outcomes, with the run's fresh totals and headcount. Shared by the
+ * per-employee transaction and the set-based group, so both record exactly the same result. */
+async function saveReprocessCheckpointTx(tx:Tx,run:SelectiveReprocessRun,prior:ReprocessJobResult|null,added:ReprocessEmployeeOutcome[]){
+  const outcomes = [...(prior?.outcomes ?? []),...added];
   const [freshBatch] = await tx.select({totals:payrollBatch.totals,headcount:payrollBatch.employeeCount})
     .from(payrollBatch).where(eq(payrollBatch.id,run.batchId)).limit(1);
   const checkpoint: ReprocessJobResult = {
@@ -10725,10 +11610,14 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
   };
   await tx.update(payrollReprocessJob).set({result:checkpoint,updatedAt:new Date()})
     .where(eq(payrollReprocessJob.id,run.jobId));
-  await appendEvent(tx,{
+}
+/** One employee's outcome event (the audit row the result screen and the history read). */
+function reprocessOutcomeEvent(ctx:SessionContext,run:SelectiveReprocessRun,batch:{companyId:string;payPeriod:string},outcome:ReprocessEmployeeOutcome):AppendEventArgs{
+  const employmentId=outcome.employmentId;
+  return {
     tenantId:ctx.tenantId,aggregateType:'payroll-batch',aggregateId:run.batchId,
     eventType:'payroll-batch.employee-reprocess-outcome',actor:actorOf(ctx),subjectEmploymentId:employmentId,
-    payload:{jobId:run.jobId,batchId:run.batchId,companyId:currentBatch.companyId,payPeriod:currentBatch.payPeriod,
+    payload:{jobId:run.jobId,batchId:run.batchId,companyId:batch.companyId,payPeriod:batch.payPeriod,
       employmentId,employeeName:outcome.name,employeeCode:outcome.employeeCode,
       status:outcome.status,reasonCode:outcome.reasonCode,
       validationCode:outcome.validationCode ?? null,resultRetained:outcome.resultRetained,
@@ -10736,14 +11625,145 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
       configuredTaxScheme:outcome.configuredTaxScheme ?? null,effectiveTaxScheme:outcome.effectiveTaxScheme ?? null,
       payslipId:outcome.payslipId,historyId:outcome.historyId,
       versionBefore:outcome.versionBefore,versionAfter:outcome.versionAfter},
+  };
+}
+/** ADR 0181 J2 — a set-based group of a selective reprocess. What it decides, in this order:
+ *  - `done`:     the first candidate already has an outcome (a resumed job): nothing to do for it;
+ *  - `single`:   the first candidate needs the per-employee transaction (`reprocessEmployeeTx`): it is an addition,
+ *                excluded from the month, unreadable, or alone;
+ *  - `set`:      the longest run of candidates from the first that are ordinary recalculations (already on this run,
+ *                still in the month) was recalculated by ONE pass of the payroll engine (`generatePayslipsTx`, its
+ *                run-wide reads once and its per-employee figures unchanged) and committed with every outcome in one
+ *                checkpoint and one multi-row event insert;
+ *  - a1a80747: `single` and `set` may name `held`: candidates the tax readiness rules hold for income tax recalculation
+ *                (the group stops before the first of them; each is recorded by the per-employee transaction);
+ *  - `fallback`: that pass refused (a validation outcome, or any other refusal), was rolled back to its savepoint, and the
+ *                caller runs those employees through the per-employee transaction, so every outcome and every stop is
+ *                exactly the per-employee path's.
+ * The run-level checks are the per-employee transaction's own, in its order, taken once for the group under the same
+ * keys and row locks. `isTransient` errors are rethrown (the kernel retries the chunk), never turned into a fallback.
+ * `timing` splits the group's wall time into process CPU (the calculation and the driver) and the rest (database). */
+export type SelectiveReprocessGroup=
+ |{kind:'done'}
+ |{kind:'single';held?:string[]}
+ |{kind:'set';employmentIds:string[];timing:{wallMs:number;cpuMs:number;engineWallMs:number;engineCpuMs:number};held?:string[]}
+ |{kind:'fallback';employmentIds:string[];error:unknown};
+export async function reprocessEmployeeGroupTx(tx:Tx,ctx:SessionContext,run:SelectiveReprocessRun,candidates:readonly string[],
+ opts:{isTransient:(error:unknown)=>boolean;stopped:{current:{employmentId:string;name:string;employeeCode:string|null}|null}}):Promise<SelectiveReprocessGroup>{
+  const started=performance.now(),cpuStarted=process.cpuUsage();
+  await lockPayComponentCatalogReadTx(tx,ctx);
+  const ownedBatch=await lockNativePayrollBatchPeriodTx(tx,ctx,run.batchId);
+  const [currentJob] = await tx.select().from(payrollReprocessJob)
+    .where(eq(payrollReprocessJob.id, run.jobId)).limit(1).for('update');
+  if(currentJob.batchId!==ownedBatch?.id||JSON.stringify(currentJob.employmentIds)!==JSON.stringify(run.employmentIds))throw new Error('Payroll job source changed.');
+  const prior = currentJob.result as ReprocessJobResult | null;
+  if (currentJob.status!=='running' || prior?.workerToken!==run.workerToken)
+    throw new ReprocessRunBlockedError('SUPERSEDED','This payroll processing attempt was superseded by a recovered worker.');
+  if (prior && !decodeReprocessEmployeeOutcomes(prior,currentJob.employmentIds))
+    throw new Error('Stored payroll employee outcomes are invalid.');
+  const done=new Set((prior?.outcomes??[]).map(r=>r.employmentId));
+  if(!candidates.length||done.has(candidates[0]))return {kind:'done'};
+  const pending=[...new Set(candidates.filter(id=>!done.has(id)&&run.employmentIds.includes(id)))];
+  if(pending[0]!==candidates[0]||pending.length<2)return {kind:'single'};
+  await lockPayrollOvertimeBatchContextTx(tx,ctx,run.batchId);
+  const [currentBatchRow] = await tx.select().from(payrollBatch)
+    .where(eq(payrollBatch.id, run.batchId)).limit(1).for('update');
+  const currentBatch=withRunPayPeriod(currentBatchRow,()=>new Error('batch not found'));
+  await assertPayrollPermission(tx, ctx, 'payroll.reprocess.selective', currentBatch.companyId);
+  if (currentBatch.status !== 'processed') throw new BatchNotResettableError();
+  const [period] = await tx.select({status:payPeriod.status}).from(payPeriod)
+    .where(eq(payPeriod.id,currentBatch.payPeriodId)).limit(1).for('share');
+  if (period?.status === 'closed') throw new ReprocessRunBlockedError('PERIOD_CLOSED','This pay period is closed.');
+  const [year,month] = currentBatch.payPeriod.split('-').map(Number);
+  const periodStart = `${currentBatch.payPeriod}-01`;
+  const periodEnd = `${currentBatch.payPeriod}-${String(daysInMonth(year,month)).padStart(2,'0')}`;
+  // The per-employee transaction's identity and membership read, for the whole group in one statement.
+  const identities = new Map((await tx.select({employmentId:employment.id,name:person.fullName,employeeCode:employment.employeeCode,
+    hiredOn:employment.hiredOn,terminatedOn:payrollEmploymentEnd,
+    // c44996cc — only the transactions already on this run keep a former employee in it: a recalculation pays those
+    // and nothing else, so a leaver with only a transaction still waiting (no run) is excluded, the stale payslip leaves
+    // the run, and that transaction stays outstanding for the existing outstanding-payment route.
+    outstanding:sql<boolean>`${outstandingPaymentPredicate(currentBatch,settingEnabled(ctx,'payroll.individual_txn_pay_enabled'),{attachedOnly:true})}`,
+    withCompany:sql<boolean>`${employedByCompanyDuring(currentBatch.companyId,periodStart,periodEnd)}`,
+    payrollExcluded:sql<boolean>`${payrollExclusionCoversPeriod(currentBatch)}`})
+    .from(employment).innerJoin(person,eq(person.id,employment.personId))
+    .where(inArray(employment.id,pending))).map(row=>[row.employmentId,row]));
+  const before = new Map((await tx.select({employmentId:nativePayrollPayslip.employmentId,id:nativePayrollPayslip.id,version:nativePayrollPayslip.version})
+    .from(nativePayrollPayslip)
+    .where(and(eq(nativePayrollPayslip.batchId,run.batchId),inArray(nativePayrollPayslip.employmentId,pending)))).map(row=>[row.employmentId,row]));
+  // An ordinary recalculation: readable, already on this run, and inside the month by the per-employee rules (an
+  // exclusion or an addition takes the per-employee transaction, with its removal and side-effect owners).
+  const ordinary=(id:string)=>{
+    const identity=identities.get(id);if(!identity||!before.has(id))return false;
+    if(!identity.outstanding && identity.terminatedOn && identity.terminatedOn < periodStart)return false;
+    if(identity.hiredOn > periodEnd)return false;
+    if(identity.payrollExcluded)return false; // Board 6c833a14 — leaves the run through the per-employee removal
+    return identity.outstanding || identity.withCompany;
+  };
+  const ordinaryRun:string[]=[];
+  for(const id of pending){if(!ordinary(id))break;ordinaryRun.push(id);}
+  if(ordinaryRun.length<2)return {kind:'single'};
+  // a1a80747 — the tax readiness rules, for the whole run of candidates in one set-based read and in this transaction.
+  // The group stops before the first employee they hold: that employee takes the per-employee transaction, which
+  // records them as a skipped outcome, and grouping resumes after them.
+  const holds=await reprocessTaxHoldsTx(tx,ctx,currentBatch,ordinaryRun);
+  const group:string[]=[];
+  for(const id of ordinaryRun){if(holds.has(id))break;group.push(id);}
+  // `held` names the candidates the rules hold, so the job sends them straight to the per-employee transaction.
+  const held=[...holds.keys()];
+  if(group.length<2)return {kind:'single',...(held.length?{held}:{})};
+  const first=identities.get(group[0])!;
+  opts.stopped.current={employmentId:group[0],name:first.name,employeeCode:first.employeeCode};
+  const engineStarted=performance.now(),engineCpuStarted=process.cpuUsage();
+  let result:Awaited<ReturnType<typeof generatePayslipsTx>>;
+  try{
+    // One savepoint for the whole group: a refusal rolls back every figure, ledger and history write of the pass.
+    result = await tx.transaction(groupTx => generatePayslipsTx(groupTx, ctx, {
+      batchId:run.batchId,reprocessSubset:{employmentIds:group,reason:run.reason,actorId:ctx.userId},deferAuditCapture:true,
+    }));
+  }catch(error){
+    if(opts.isTransient(error))throw error;
+    return {kind:'fallback',employmentIds:group,error};
+  }
+  const engineWallMs=performance.now()-engineStarted,engineCpu=process.cpuUsage(engineCpuStarted);
+  if (!('reprocessed' in result) || result.added) throw new Error('Unexpected selected payroll result.');
+  const pass=result;
+  const after = new Map((await tx.select({employmentId:nativePayrollPayslip.employmentId,id:nativePayrollPayslip.id,version:nativePayrollPayslip.version,statutory:nativePayrollPayslip.statutory})
+    .from(nativePayrollPayslip)
+    .where(and(eq(nativePayrollPayslip.batchId,run.batchId),inArray(nativePayrollPayslip.employmentId,group)))).map(row=>[row.employmentId,row]));
+  const recalculatedTax=new Set(pass.recalculatedTaxEmploymentIds??[]);
+  const at=new Date().toISOString();
+  const outcomes:ReprocessEmployeeOutcome[]=group.map(employmentId=>{
+    const identity=identities.get(employmentId)!,was=before.get(employmentId)!,now=after.get(employmentId);
+    const historyId=pass.snapshotLinks?.[employmentId] ?? null;
+    if (!historyId) throw new Error('Selected payroll result has no history checkpoint.');
+    const repricedItems=pass.repriced?.[employmentId];
+    const savedScheme=(now?.statutory as {pcbMeta?:{calculationScheme?:unknown}} | undefined)?.pcbMeta?.calculationScheme;
+    // Field for field the per-employee outcome of a recalculated employee (status reprocessed, nothing retained).
+    return {
+      employmentId,name:identity.name,employeeCode:identity.employeeCode,status:'reprocessed',reasonCode:null,classification:'recalculated',
+      ...(typeof savedScheme==='string' && (REPROCESS_TAX_SCHEMES as readonly string[]).includes(savedScheme) ? {effectiveTaxScheme:savedScheme as ReprocessTaxScheme}:{}),
+      ...(recalculatedTax.has(employmentId) ? {taxBasisRecalculated:true} : {}),
+      ...(taxCorrectionsReplacedOf(now?.statutory) ? {taxCorrectionsReplaced:taxCorrectionsReplacedOf(now?.statutory)} : {}),
+      resultRetained:false,
+      ...(repricedItems?.length ? {repricedItems} : {}),
+      payslipId:now?.id ?? null,versionBefore:was.version,
+      versionAfter:now?.version ?? null,historyId,at,
+    };
   });
+  await saveReprocessCheckpointTx(tx,run,prior,outcomes);
+  await appendEvents(tx,outcomes.map(outcome=>reprocessOutcomeEvent(ctx,run,currentBatch,outcome)));
+  opts.stopped.current=null;
+  const cpu=process.cpuUsage(cpuStarted);
+  return {kind:'set',employmentIds:group,timing:{wallMs:performance.now()-started,cpuMs:(cpu.user+cpu.system)/1000,
+    engineWallMs,engineCpuMs:(engineCpu.user+engineCpu.system)/1000},...(held.length?{held}:{})};
 }
 /** The reprocess job row the background job claims and follows (row security as the request path). */
 export async function payrollReprocessJobRowTx(tx:Tx,jobId:string){
   const [row]=await tx.select().from(payrollReprocessJob).where(eq(payrollReprocessJob.id,jobId)).limit(1);
   return row??null;
 }
-async function reprocessRunMembersTx(tx:Tx,ctx:SessionContext,batch:PayrollEligibilityRun & {id:string},requested:string[]){
+async function reprocessRunMembersTx(tx:Tx,ctx:SessionContext,batch:PayrollEligibilityRun & {id:string},requested:string[],runSlips?:{id:string;employmentId:string}[]){
   const [ry, rm] = batch.payPeriod.split('-').map(Number);
   const reprocessPeriodStart = `${batch.payPeriod}-01`;
   const reprocessPeriodEnd = `${batch.payPeriod}-${String(daysInMonth(ry, rm)).padStart(2, '0')}`;
@@ -10760,9 +11780,12 @@ async function reprocessRunMembersTx(tx:Tx,ctx:SessionContext,batch:PayrollEligi
   // company membership for it any more, and that is exactly the person whose stale result the loop must
   // reach to exclude. A payslip on this very batch cannot widen anything: it is already on the run.
   const onRun = await tx
-    .select({ id: nativePayrollPayslip.employmentId })
+    .select({ slipId: nativePayrollPayslip.id, id: nativePayrollPayslip.employmentId })
     .from(nativePayrollPayslip)
     .where(and(eq(nativePayrollPayslip.batchId, batch.id), inArray(nativePayrollPayslip.employmentId, requested)));
+  // ADR 0181 (write side): a caller in one REPEATABLE READ snapshot reuses these slips instead of reading the native
+  // view again (its per-row authority function made each read about 3 ms per selected employee).
+  runSlips?.push(...onRun.map(row=>({id:row.slipId,employmentId:row.id})));
   const allowed = new Set([...companyEmps,...onRun].map(row=>row.id));
   return requested.filter(id=>allowed.has(id));
 }
@@ -10797,20 +11820,37 @@ export async function reviewReprocessTaxReadiness(ctx:SessionContext,batchId:str
     if(batch.status!=='processed')throw new BatchNotResettableError();
     const [period]=await tx.select({status:payPeriod.status}).from(payPeriod).where(eq(payPeriod.id,batch.payPeriodId));
     if(period?.status==='closed')throw new ReprocessRunBlockedError('PERIOD_CLOSED','This pay period is closed.');
-    const members=await reprocessRunMembersTx(tx,ctx,batch,ids);
+    const runSlips:{id:string;employmentId:string}[]=[];
+    const members=await reprocessRunMembersTx(tx,ctx,batch,ids,runSlips);
     if(members.length!==ids.length)throw new Error('Some selected employees are no longer available on this payroll run.');
+    const {employees,canReviewTax}=await reprocessTaxReadinessTx(tx,ctx,batch,members);
+    if(employees.length!==members.length)throw new Error('Some selected employees are unavailable.');
+    const [year,month]=batch.payPeriod.split('-').map(Number);
+    return {taxReviewHref:canReviewTax?`/payroll/income-tax-recalculation?company=${batch.companyId}&year=${year}&month=${month}`:null,employees};
+  },{readOnlySnapshot:true});
+}
+
+/** The run fields the tax readiness rules read. */
+type ReprocessTaxReadinessRun=PayrollEligibilityRun&{id:string;companyId:string;payPeriod:string;payPeriodId:string;runType:string;runSeq:number};
+
+/** The tax readiness rules, for `members` of one run, inside the caller's transaction (a1a80747: shared by the
+ * read-only review above and by each reprocess step, which applies them at the moment it processes the employee).
+ * Set-based: one read per concern for the whole set. An employee this reader cannot see is absent from the answer. */
+async function reprocessTaxReadinessTx(tx:Tx,ctx:SessionContext,batch:ReprocessTaxReadinessRun,members:readonly string[])
+ :Promise<{employees:ReprocessTaxEmployee[];canReviewTax:boolean}>{
+    if(!members.length)return {employees:[],canReviewTax:false};
     const identities=await tx.select({employmentId:employment.id,name:person.fullName,employeeCode:employment.employeeCode,
       outstanding:sql<boolean>`${outstandingPaymentPredicate(batch,settingEnabled(ctx,'payroll.individual_txn_pay_enabled'))}`})
-      .from(employment).innerJoin(person,eq(person.id,employment.personId)).where(inArray(employment.id,members))
+      .from(employment).innerJoin(person,eq(person.id,employment.personId)).where(inArray(employment.id,[...members]))
       .orderBy(employment.employeeCode,employment.id);
-    if(identities.length!==members.length)throw new Error('Some selected employees are unavailable.');
-    const [year,month]=batch.payPeriod.split('-').map(Number);
+    if(!identities.length)return {employees:[],canReviewTax:false};
+    const [year]=batch.payPeriod.split('-').map(Number);
     const prior=await tx.select({id:payslip.id}).from(payslip).innerJoin(payrollBatch,eq(payrollBatch.id,payslip.batchId))
-      .where(and(inArray(payslip.employmentId,members),eq(payrollBatch.companyId,batch.companyId),
+      .where(and(inArray(payslip.employmentId,[...members]),eq(payrollBatch.companyId,batch.companyId),
         like(payrollBatch.payPeriod,`${year}-%`),lt(payrollBatch.payPeriod,batch.payPeriod)));
     const priorIds=prior.map(source=>source.id);
     const failures=await readTaxBasisFailuresTx(tx,ctx,priorIds,{includeImported:true,reprocess:reprocessHistoryTaxBasisRead(tx,ctx)});
-    const earlierMembers=batch.runType!=='regular'||batch.runSeq>1 ? members : identities.filter(e=>e.outstanding).map(e=>e.employmentId);
+    const earlierMembers=batch.runType!=='regular'||batch.runSeq>1 ? [...members] : identities.filter(e=>e.outstanding).map(e=>e.employmentId);
     if(earlierMembers.length){
       const earlier=await tx.select({id:payslip.id}).from(payslip).innerJoin(payrollBatch,eq(payrollBatch.id,payslip.batchId))
         .where(and(inArray(payslip.employmentId,earlierMembers),eq(payrollBatch.companyId,batch.companyId),
@@ -10821,10 +11861,12 @@ export async function reviewReprocessTaxReadiness(ctx:SessionContext,batchId:str
       }
     }
     const current=await tx.select({id:nativePayrollPayslip.id}).from(nativePayrollPayslip)
-      .where(and(eq(nativePayrollPayslip.batchId,batchId),inArray(nativePayrollPayslip.employmentId,members)));
+      .where(and(eq(nativePayrollPayslip.batchId,batch.id),inArray(nativePayrollPayslip.employmentId,[...members])));
     for(const [id,reason] of await readTaxBasisFailuresTx(tx,ctx,current.map(source=>source.id),{reprocess:{kind:'current',recordCorrection:()=>{}}})){
       if(!failures.has(id))failures.set(id,reason);
     }
+    // Board 4ce2c481 — the group opening the reprocess will read: the same holds as processing, before anything is reset.
+    for(const [id,hold] of await groupTaxHoldsTx(tx,batch.companyId,batch.payPeriod,[...members]))if(!failures.has(id))failures.set(id,hold.reason);
     const canReviewTax=await resolvePayrollPermission(tx,ctx,'payroll.tax-basis.view',batch.companyId);
     // Read only the reviewed status and explanation. The preview also contains wage figures that this
     // screen does not need. A worker's employee checkpoint and published correction commit together.
@@ -10851,15 +11893,27 @@ export async function reviewReprocessTaxReadiness(ctx:SessionContext,batchId:str
         bool_or(active) over(partition by employment_id) as active
       from entries order by employment_id,created_at desc`) : [];
     const lastReview=new Map(reviewRows.map(e=>[e.employmentId,e]));
-    return {taxReviewHref:canReviewTax?`/payroll/income-tax-recalculation?company=${batch.companyId}&year=${year}&month=${month}`:null,
-      employees:identities.map(({outstanding:_,...identity})=>{
+    return {canReviewTax,employees:identities.map(({outstanding:_,...identity}):ReprocessTaxEmployee=>{
         const reason=failures.get(identity.employmentId),review=lastReview.get(identity.employmentId);
         if(review?.active)return {...identity,status:'recalculating'};
         if(reason)return {...identity,status:'blocked',reason,
           previousReviewReason:review?.status==='blocked'?review.reason:null};
         return {...identity,status:'ready'};
       })};
-  },{readOnlySnapshot:true});
+}
+
+/** a1a80747 — the employees of `ids` the tax readiness rules hold back right now, with why. A reprocess step asks this
+ * for the employees it is about to recalculate or add, in its own transaction, so the answer is the one at the moment
+ * each employee is processed (there is no separate check step whose answer can go stale before the submit). */
+async function reprocessTaxHoldsTx(tx:Tx,ctx:SessionContext,batch:ReprocessTaxReadinessRun,ids:readonly string[])
+ :Promise<Map<string,{reasonCode:ReprocessTaxHoldReason;reason:string|null}>>{
+  const {employees}=await reprocessTaxReadinessTx(tx,ctx,batch,ids);
+  const holds=new Map<string,{reasonCode:ReprocessTaxHoldReason;reason:string|null}>();
+  for(const e of employees){
+    if(e.status==='blocked')holds.set(e.employmentId,{reasonCode:'TAX_RECALC_REQUIRED',reason:e.reason});
+    else if(e.status==='recalculating')holds.set(e.employmentId,{reasonCode:'TAX_RECALC_IN_PROGRESS',reason:null});
+  }
+  return holds;
 }
 
 /** 016276b7 — every id is an employee this run held for income tax review who is still outstanding on it. Fails closed:
@@ -10873,7 +11927,7 @@ async function onlyTaxHeldTx(tx: Tx, batchId: string, ids: readonly string[]): P
 /** Phase 1 of a selective reprocess — validate, permission-check and enqueue (idempotent). */
 export async function enqueueSelectiveReprocess(
   ctx: SessionContext,
-  p: { batchId: string; employmentIds: string[]; reason?: string; idempotencyKey?: string; heldEmploymentIds?: string[] },
+  p: { batchId: string; employmentIds: string[]; reason?: string; idempotencyKey?: string },
 ) {
   p=structuredClone(p);ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(g=>({...g}))};
   // 016276b7 — without multiple runs a month, a selective reprocess may still ADD the employees this run held for
@@ -10892,7 +11946,7 @@ export async function enqueueSelectiveReprocess(
       .where(eq(payrollBatch.id, p.batchId))
       .limit(1);
     const batch=withRunPayPeriod(batchRow,()=>new Error('batch not found'));
-    if (!multiCycle && !(await onlyTaxHeldTx(tx, p.batchId, [...requested, ...(p.heldEmploymentIds ?? [])]))) {
+    if (!multiCycle && !(await onlyTaxHeldTx(tx, p.batchId, requested))) {
       throw new ModuleNotEnabledError('multi_cycle_payroll', 'Multiple payroll runs per month are not enabled.');
     }
     await assertPayrollPermission(tx, ctx, 'payroll.reprocess.selective', batch.companyId);
@@ -10920,12 +11974,10 @@ export async function enqueueSelectiveReprocess(
     const employmentIds = await reprocessRunMembersTx(tx,ctx,batch,requested);
     if (employmentIds.length === 0) throw new Error('None of the selected employees belong to this run.');
 
-    const heldEmploymentIds=[...new Set(p.heldEmploymentIds??[])].sort();
-    if(heldEmploymentIds.length){
-      if(heldEmploymentIds.some(id=>employmentIds.includes(id))
-        || (await reprocessRunMembersTx(tx,ctx,batch,heldEmploymentIds)).length!==heldEmploymentIds.length)
-        throw new Error('Some selected employees are no longer available on this payroll run.');
-    }
+    // a1a80747 — the job decides tax readiness per employee as it processes them (reprocessEmployeeTx), so the
+    // request carries no readiness answer: the job and its idempotency identity are the selection, the run's tax
+    // corrections and the reason only. Jobs enqueued before this may still hold `result.heldEmploymentIds`; it is kept
+    // on their checkpoints and ignored here.
 
     // Idempotency: default key binds batch + exact selection + reason so an identical resubmit dedupes,
     // while a genuinely different request (different pick) enqueues its own job.
@@ -10947,7 +11999,6 @@ export async function enqueueSelectiveReprocess(
         employmentIds,
         reason: p.reason ?? null,
         requestedBy: ctx.userId ?? null,
-        ...(heldEmploymentIds.length ? {result:{outcomes:[],heldEmploymentIds}} : {}),
       })
       .onConflictDoNothing({ target: [payrollReprocessJob.tenantId, payrollReprocessJob.idempotencyKey] });
     const [job] = await tx
@@ -10956,8 +12007,7 @@ export async function enqueueSelectiveReprocess(
       .where(and(eq(payrollReprocessJob.tenantId, ctx.tenantId), eq(payrollReprocessJob.idempotencyKey, idempotencyKey)))
       .limit(1);
     if (job.batchId !== p.batchId || JSON.stringify(job.employmentIds) !== JSON.stringify(employmentIds)
-      || (job.reason ?? '') !== (p.reason ?? '')
-      || JSON.stringify((job.result as ReprocessJobResult|null)?.heldEmploymentIds??[])!==JSON.stringify(heldEmploymentIds))
+      || (job.reason ?? '') !== (p.reason ?? ''))
       throw new Error('This payroll request key belongs to a different selection.');
     return { job, employmentIds };
   });
@@ -11025,7 +12075,12 @@ export function decodeReprocessEmployeeOutcomes(result: unknown, selection: read
       ? r.versionBefore!==null || r.versionAfter!==1
       : r.versionBefore===null || r.versionAfter!==r.versionBefore+1)) return null;
     if (r.taxBasisRecalculated !== undefined && (r.taxBasisRecalculated !== true || r.status !== 'reprocessed')) return null;
-    if (r.status === 'skipped' && r.reasonCode !== 'NOTHING_PAYABLE') return null;
+    // 289634a6 — superseded-correction periods ride only on a recalculated outcome, each a YYYY-MM month.
+    if (r.taxCorrectionsReplaced !== undefined && (r.status !== 'reprocessed' || !Array.isArray(r.taxCorrectionsReplaced)
+      || r.taxCorrectionsReplaced.length === 0 || r.taxCorrectionsReplaced.some(e => !e || typeof e.period !== 'string' || !/^\d{4}-\d{2}$/.test(e.period)
+        || (e.replacedAt !== null && typeof e.replacedAt !== 'string')))) return null;
+    // a1a80747 — a tax hold is a skip too; jobs written before it only ever carry NOTHING_PAYABLE, which still decodes.
+    if (r.status === 'skipped' && !REPROCESS_SKIP_REASONS.has(r.reasonCode ?? '')) return null;
     if (r.status === 'validation_failed' && (!['PAYROLL_CONFIGURATION_INCOMPLETE','TAX_SCHEME_CONFIGURATION_INCOMPLETE','PAY_ITEM_FORMULA_FAILED'].includes(r.reasonCode ?? '')
       || typeof r.validationCode !== 'string')) return null;
     // 792053e5 — a formula failure names its Pay Item and dates; a re-priced item carries finite figures.
@@ -11062,10 +12117,11 @@ export async function listReprocessEmployeeOutcomes(
   return withTenant(ctx,async tx=>{
     const batches = await tx.select({id:payrollBatch.id,companyId:payrollBatch.companyId}).from(payrollBatch)
       .where(and(inArray(payrollBatch.id,requested),sql`app.can_admin_payroll_for(${payrollBatch.companyId})`));
-    const permittedCompanies = new Set<string>();
-    for(const companyId of new Set(batches.map(batch=>batch.companyId))) {
-      if(await resolvePayrollPermission(tx,ctx,'payroll.reprocess.selective',companyId)) permittedCompanies.add(companyId);
-    }
+    // One set-based permission read for all the batches' companies (ADR 0181 rule 2), not three statements per company.
+    const companies=[...new Set(batches.map(batch=>batch.companyId))];
+    const permittedCompanies = companies.length
+      ? (await personnelFormulaPermissionsTx(tx,ctx,companies,['payroll.reprocess.selective'])).get('payroll.reprocess.selective') ?? new Set<string>()
+      : new Set<string>();
     const batchIds = batches.filter(batch=>permittedCompanies.has(batch.companyId)).map(batch=>batch.id);
     if(!batchIds.length) return [];
     const jobs = await tx.select({id:payrollReprocessJob.id,batchId:payrollReprocessJob.batchId,
@@ -11140,6 +12196,9 @@ export type ReprocessEligibility = {
   processed: boolean;
   /** The parent pay period is closed, so nothing in it may be recomputed. */
   periodClosed: boolean;
+  /** a1a80747 — Income Tax Recalculation for this run's company and month, when the caller holds
+   *  `payroll.tax-basis.view` there; null otherwise (a held employee's reason is then shown without the link). */
+  taxReviewHref: string | null;
 };
 
 export async function reprocessEligibility(
@@ -11148,7 +12207,7 @@ export async function reprocessEligibility(
 ): Promise<ReprocessEligibility | null> {
   return withTenant(ctx, async (tx) => {
     const [batch] = await tx
-      .select({ status: payrollBatch.status, companyId: payrollBatch.companyId, payPeriodId: payrollBatch.payPeriodId })
+      .select({ status: payrollBatch.status, companyId: payrollBatch.companyId, payPeriodId: payrollBatch.payPeriodId, payPeriod: payrollBatch.payPeriod })
       .from(payrollBatch)
       .where(eq(payrollBatch.id, p.batchId))
       .limit(1);
@@ -11158,10 +12217,13 @@ export async function reprocessEligibility(
       .from(payPeriod)
       .where(eq(payPeriod.id, batch.payPeriodId))
       .limit(1);
+    const [year, month] = batch.payPeriod.split('-').map(Number);
     return {
       permitted: await resolvePayrollPermission(tx, ctx, 'payroll.reprocess.selective', batch.companyId),
       processed: batch.status === 'processed',
       periodClosed: period?.status === 'closed',
+      taxReviewHref: await resolvePayrollPermission(tx, ctx, 'payroll.tax-basis.view', batch.companyId)
+        ? `/payroll/income-tax-recalculation?company=${batch.companyId}&year=${year}&month=${month}` : null,
     };
   });
 }
@@ -11226,6 +12288,25 @@ export class RemoveNoEmployeesError extends Error {
   constructor() {
     super('None of the selected employees have a payslip on this run.');
     this.name = 'RemoveNoEmployeesError';
+  }
+}
+
+/** c44996cc — the tables whose rows name a payslip as the one an Income Tax Recalculation corrected (0874, 0951). */
+const TAX_BASIS_PAYSLIP_REFERRERS: ReadonlySet<string> = new Set(['payroll_tax_basis_revision', 'payroll_tax_basis_replacement']);
+/** c44996cc — the database refused a payslip delete because an income-tax correction (or its replacement custody) still
+ *  names the payslip: a foreign-key violation from one of those tables. Names only, never values (lib/db-error). */
+export function isTaxCorrectionPayslipReference(error: unknown): boolean {
+  const detail = pgErrorDetail(error);
+  return detail.sqlState === '23503'
+    && [...TAX_BASIS_PAYSLIP_REFERRERS].some((table) => detail.table === table || !!detail.constraint?.startsWith(`${table}_`));
+}
+/** c44996cc — a selected payslip carries an income-tax correction that 7775 does not remove: reviewed payroll history
+ *  captured the payslip as its native baseline, so the correction is that history's tax predecessor. The payslip stays
+ *  until that history is withdrawn. Nothing was changed. */
+export class RemovePayslipTaxHistorySourceError extends Error {
+  constructor() {
+    super('This payslip\'s income-tax correction is the source of imported payroll history, so it cannot be removed. Nothing was changed.');
+    this.name = 'RemovePayslipTaxHistorySourceError';
   }
 }
 
@@ -11460,8 +12541,9 @@ const staleEmploymentIdsSql=(batchId:string)=>sql`select distinct elem #>> '{}' 
  * `unchanged` otherwise; omitted, the page spans both, exactly as before. The stale mark, both search-filtered
  * tab counts, the page and its total come from this ONE statement, and the tab filters BEFORE the money join.
  * `runTotal` stays independent of search and of the tab. Kind 'remove' never splits and never reads the mark. */
-export function payrollEmployeeSelectionPage(ctx:SessionContext,p:{batchId:string;kind:'remove'|'reprocess';page:PageQuery;search?:string;tab?:PayrollSelectionTab|'default'}) {
- const page=parsePageQuery({page:String(p.page.page),size:String(p.page.size)});
+export function payrollEmployeeSelectionPage(ctx:SessionContext,p:{batchId:string;kind:'remove'|'reprocess';search?:string;tab?:PayrollSelectionTab|'default'}&({page:PageQuery;ceiling?:undefined}|{page?:undefined;ceiling:number})) {
+ // a1a80747 r3 — a whole-tab read (Select all) takes a ceiling instead of a page; screen pages are unchanged.
+ const page:PageQuery=p.ceiling!==undefined?wholeTab(p.ceiling):parsePageQuery({page:String(p.page.page),size:String(p.page.size)});
  const reprocess=p.kind==='reprocess';
  const tabSql=!reprocess||p.tab===undefined?sql`'all'`:p.tab==='default'?sql`case when "requiredRunTotal">0 then 'required' else 'unchanged' end`
   :p.tab==='required'?sql`'required'`:sql`'unchanged'`;
@@ -11502,8 +12584,10 @@ export function payrollEmployeeSelectionPage(ctx:SessionContext,p:{batchId:strin
  });
 }
 
-/** 6aee208b — one stale employee as the Reprocess screen names them: identity only, no money. */
-export type ReprocessStaleRow={employmentId:string;employeeCode:string|null;name:string};
+/** 6aee208b — one stale employee as the Reprocess screen names them: identity only, no money.
+ * 7aaff171 — a Select all row also says, when true, that the person has no payslip on this run (`added`: ticking them
+ * adds them) and that this run owes them nothing (`notOwed`), so the review can count both for off-page people. */
+export type ReprocessStaleRow={employmentId:string;employeeCode:string|null;name:string;added?:boolean;notOwed?:boolean};
 
 /**
  * 6aee208b — EVERY employee the run marked stale, for the Reprocess screen to tick on arrival on every page.
@@ -11514,11 +12598,14 @@ export type ReprocessStaleRow={employmentId:string;employeeCode:string|null;name
  * reconciles with the Payroll Process count, which is the raw stored set). Identity only: no money, department
  * or later-month hydration. A run that is not processed, or whose mark is cleared, returns nothing.
  * REPEATABLE READ / READ ONLY snapshot under the payroll gate's shared history barrier: no Access lock, no row lock.
+ * a1a80747 r3 — an employee skipped for income tax on this run (core/payroll-tax-holds.ts `runTaxSkippedSql`) is on the
+ * Skipped tab and is left out here: they are never ticked on arrival, and pressing Reprocess would only skip them again.
  */
 export function reprocessStaleSelection(ctx:SessionContext,batchId:string):Promise<{rows:ReprocessStaleRow[];withoutPayslip:number}>{
  return withTenant(ctx,async tx=>{
   const entries=await tx.execute<{staleTotal:number;onRun:number;employmentId:string|null;employeeCode:string|null;name:string|null}>(sql`
-   with stale_ids as materialized (${staleEmploymentIdsSql(batchId)}),
+   with stale_ids as materialized (select id from (${staleEmploymentIdsSql(batchId)}) s
+    where id not in (select t.eid from ${runTaxSkippedSql(sql`${batchId}::uuid`)} t)),
    on_run as materialized (
     select ${payslip.id} as id,${payslip.employmentId} as "employmentId",${employment.employeeCode} as "employeeCode",${person.fullName} as name
     from ${payslip} join ${employment} on ${employment.id}=${payslip.employmentId}
@@ -11531,6 +12618,189 @@ export function reprocessStaleSelection(ctx:SessionContext,batchId:string):Promi
   const rows=entries.flatMap(row=>row.employmentId===null||row.name===null?[]:[{employmentId:row.employmentId,employeeCode:row.employeeCode,name:row.name}]);
   return {rows,withoutPayslip:Math.max(0,head.staleTotal-head.onRun)};
  },{readOnlySnapshot:true});
+}
+
+/** a1a80747 r3 — the most people one "Select all" ticks. Above it the screen says so and ticks nobody. */
+export const REPROCESS_SELECT_ALL_CEILING=20_000;
+/** a1a80747 r3 — the bounds of a whole-tab read: every row from the first, up to `ceiling`. Not a page list. */
+const wholeTab=(ceiling:number):PageQuery=>({page:0,size:'all',limit:ceiling,offset:0});
+
+/**
+ * a1a80747 r3 — "SELECT ALL N EMPLOYEES": everyone on the open tab, across every page, who can be ticked, with the
+ * search applied. Identity only (the review names them; the submit posts their ids).
+ *   - required: the Reprocess Required tab's rows (owed, not skipped for income tax) less New rows that are not ready
+ *     (their readiness gaps block the add, exactly as their tick boxes are disabled on the page);
+ *   - skipped (7aaff171): the Skipped tab's rows of THIS run — held for income tax review, nothing payable, not owed on
+ *     this run — less New rows that are not ready, by the same rule. The same whole-Skipped-tab read Process held
+ *     employees makes; nobody from Reprocess Required or Processed / No Change, each person once (the list is DISTINCT
+ *     ON employment). A not-owed row says so (`notOwed`), for the review's count;
+ *   - unchanged: every payslip on the run the mark does not name (Processed / No Change).
+ * The same two owners as the pages (one set-based statement each, plus the New rows' readiness), under a ceiling of
+ * REPROCESS_SELECT_ALL_CEILING: `tooMany` when the tab holds more, and then no ids at all, never a silent part.
+ * Read only; who may see the screen is decided by the page (requireAdmin plus the reprocess gates), as for its pages.
+ */
+export async function reprocessSelectAll(ctx:SessionContext,p:{batchId:string;tab:'required'|'skipped'|'unchanged';search?:string})
+ :Promise<{rows:ReprocessStaleRow[];total:number;tooMany:boolean}>{
+ if(p.tab==='required'||p.tab==='skipped'){
+  const tab=p.tab;
+  const r=await reprocessRequiredPage(ctx,{batchId:p.batchId,search:p.search,tab,ceiling:REPROCESS_SELECT_ALL_CEILING});
+  const total=tab==='required'?r.requiredTotal:r.skippedTotal;
+  if(total>REPROCESS_SELECT_ALL_CEILING)return {rows:[],total,tooMany:true};
+  const rows=r.rows.filter(x=>x.kind==='recalculated'||x.blockers.length===0)
+   .map((x):ReprocessStaleRow=>({employmentId:x.employmentId,employeeCode:x.employeeCode,name:x.name,
+    ...(x.kind==='added'?{added:true}:{}),...(x.owed?{}:{notOwed:true})}));
+  return {rows,total,tooMany:false};
+ }
+ const r=await payrollEmployeeSelectionPage(ctx,{batchId:p.batchId,kind:'reprocess',search:p.search,tab:'unchanged',ceiling:REPROCESS_SELECT_ALL_CEILING});
+ if(r.tabCounts.unchanged>REPROCESS_SELECT_ALL_CEILING)return {rows:[],total:r.tabCounts.unchanged,tooMany:true};
+ return {rows:r.rows.map(x=>({employmentId:x.employmentId,employeeCode:x.employeeCode,name:x.name})),total:r.tabCounts.unchanged,tooMany:false};
+}
+
+/**
+ * a1a80747 r3 — "PROCESS HELD EMPLOYEES": every employee skipped for income tax whom the run still owes and who can be
+ * added or recalculated (a New row's readiness gaps leave it out), across the whole Skipped tab, identity only. A
+ * whole-tab read under REPROCESS_SELECT_ALL_CEILING; `onlyIds` narrows it (without the multi-cycle module only the
+ * processing holds may be added, 016276b7).
+ */
+export async function reprocessHeldSelection(ctx:SessionContext,p:{batchId:string;onlyIds?:readonly string[]}):Promise<ReprocessStaleRow[]>{
+ const r=await reprocessRequiredPage(ctx,{batchId:p.batchId,tab:'skipped',ceiling:REPROCESS_SELECT_ALL_CEILING});
+ const only=p.onlyIds?new Set(p.onlyIds):null;
+ return r.rows.filter(x=>x.taxSkipped&&x.owed&&(x.kind==='recalculated'||x.blockers.length===0)&&(!only||only.has(x.employmentId)))
+  .map(x=>({employmentId:x.employmentId,employeeCode:x.employeeCode,name:x.name}));
+}
+
+/** a1a80747 — one row of the Reprocess Required list: an employee whose payslip on this run is out of date
+ * (`recalculated`, "Changed") or an employee eligible for this month with no payslip on it yet (`added`, "New"). */
+export type ReprocessRequiredEntry={employmentId:string;name:string;employeeCode:string|null;kind:'added'|'recalculated';hiredOn:string;
+ /** `added` rows only (empty / false on `recalculated`): the payslip-less readiness columns, as New / Pending had them. */
+ outsideScope:boolean;blockers:string[];warnings:string[];
+ /** a1a80747 r2 — this run owes them processing (`runOutstandingTx`, the Close rule): counted on the tab and on the Payroll
+  * Process list, and pre-ticked. Always true for `recalculated`. */
+ owed:boolean;
+ /** a1a80747 r2 — why an `added` row is NOT owed on this run (null when owed): outside the run's chosen list, removed from
+  * it on purpose since its latest reset, or an additional run that does not pay them. A nothing-payable skip is decided
+  * beside this (`reprocessRequiredWithSkipPage`) and keeps its own group; `other` covers anything else. */
+ notOwedReason:ReprocessNotOwedReason|null;
+ /** a1a80747 r3 — skipped for income tax on this run (core/payroll-tax-holds.ts `runTaxSkippedSql`: held by processing,
+  * or skipped by a Reprocess's tax readiness check, and nothing has happened to them since). Such a row is on the
+  * Skipped tab even when the run owes them, never pre-ticked. */
+ taxSkipped:boolean;
+ /** Board 6c833a14 — a `recalculated` row whose month a Payroll Exclusion now covers in full: reprocessing it removes the
+  * payslip through the removal owner (reason PAYROLL_EXCLUDED); the screen labels it and links to Remove from run. */
+ payrollExcluded?:boolean};
+export type ReprocessNotOwedReason='outsideScope'|'removed'|'notPaidByRun'|'other';
+/** a1a80747 r3 — the Reprocess screen's tabs that this list feeds: who still needs processing, and who is skipped. */
+export type ReprocessListTab='required'|'skipped';
+
+/**
+ * a1a80747 — THE ONE REPROCESS REQUIRED LIST, as one set-based, paged statement.
+ *
+ * It replaces the two populations the screen used to show in two places: the payslips the run marked stale (the
+ * `required` tab of `payrollEmployeeSelectionPage`, the same `staleEmploymentIdsSql` rule) and everyone eligible for the
+ * month with no payslip on the run (`listPayslipLessEligibleTx`'s population: the same `payrollEmploymentPredicate`
+ * window and the same no-payslip test). Their union is DE-DUPLICATED by employment, so an employee named by both (a
+ * stale mark on somebody who has no payslip here) is one row, and each row says which kind it is.
+ *
+ * r2 — EACH ROW SAYS WHETHER THIS RUN OWES IT, from `runOutstandingTx` (the rule Close uses), so the tab counts and
+ * pre-ticks exactly the employees the Payroll Process list counts: `owedRunTotal` (search ignored) is that list's number
+ * and `owedTotal` the search-filtered one. Owed rows come first; everyone else on the list (outside a chosen-list run,
+ * removed on purpose, not paid by an additional run, a nothing-payable skip) follows, with `notOwedReason`. An owed
+ * employee the eligibility window no longer covers (held for income tax review and since ended) is still listed.
+ *
+ * Search, count, order and page are SQL (SCALE-AND-RELEASE-RULES 2): one statement, bounded by the page. Order is owed
+ * first, then name, then employment id. `total` is the search-filtered count; `runTotal` and `addedRunTotal` (its New
+ * rows) ignore the search. Only the page's `added` rows are then given their readiness columns, by its owner
+ * (`payslipLessReadinessTx`, set-based over the page); the nothing-payable decision is added in core/payroll-view.ts
+ * (`reprocessRequiredWithSkipPage`). A run that is not processed lists nobody. Read only, no event.
+ */
+export type ReprocessRequiredPageResult={rows:ReprocessRequiredEntry[];state:PageState;runTotal:number;addedRunTotal:number;
+ owedRunTotal:number;owedTotal:number;
+ /** a1a80747 r3 — the two tabs: Reprocess Required = owed and not skipped for income tax; Skipped = everyone else on the
+  * list (skipped for income tax, nothing payable, not owed). `*RunTotal` ignores the search, `*Total` applies it. */
+ requiredRunTotal:number;requiredTotal:number;skippedRunTotal:number;skippedTotal:number};
+export function reprocessRequiredPage(ctx:SessionContext,p:{batchId:string;search?:string;tab?:ReprocessListTab}&({page:PageQuery;ceiling?:undefined}|{page?:undefined;ceiling:number}))
+ :Promise<ReprocessRequiredPageResult>{
+ // r3 — a screen page is parsed as always; a WHOLE-TAB read (Select all, Process held employees) is not a page list: it
+ // takes no page, reads every row under its own ceiling, and is refused above that ceiling by its caller.
+ const page:PageQuery=p.ceiling!==undefined?wholeTab(p.ceiling):parsePageQuery({page:String(p.page.page),size:String(p.page.size)});
+ return withTenant(ctx,async tx=>{
+  const [batch]=await tx.select({id:payrollBatch.id,runType:payrollBatch.runType,payrollCycleId:payrollBatch.payrollCycleId,
+   companyId:payrollBatch.companyId,payPeriod:payrollBatch.payPeriod,scope:payrollBatch.scope,status:payrollBatch.status})
+   .from(payrollBatch).where(eq(payrollBatch.id,p.batchId)).limit(1);
+  if(!batch||batch.status!=='processed')return {rows:[],state:pageState(page,0,0),runTotal:0,addedRunTotal:0,owedRunTotal:0,owedTotal:0,
+   requiredRunTotal:0,requiredTotal:0,skippedRunTotal:0,skippedTotal:0};
+  // The owner's answer for the whole run (not the page): the same question the list's stored count asks.
+  const outstanding=await runOutstandingTx(tx,ctx,p.batchId);
+  const pendingIds=JSON.stringify(outstanding.pending.map(r=>r.employmentId));
+  const needle=(p.search??'').trim().toLowerCase(),folded=foldEmployeeCode(p.search??'');
+  const matched=needle===''?sql`true`:sql`position(${needle} in lower(u.name))>0
+   or position(${needle} in lower(coalesce(u."employeeCode",'')))>0
+   or (${folded}<>'' and position(${folded} in regexp_replace(lower(coalesce(u."employeeCode",'')),'[[:space:]._-]','','g'))>0)`;
+  // r3 — no tab: the whole list (owed first), as before; a tab: only that tab's rows are paged, and `state` counts them.
+  const inTab=p.tab==='required'?sql`bucket='required'`:p.tab==='skipped'?sql`bucket='skipped'`:sql`true`;
+  const entries=await tx.execute<{runTotal:number;addedRunTotal:number;total:number;owedRunTotal:number;owedTotal:number;
+   requiredRunTotal:number;requiredTotal:number;skippedRunTotal:number;skippedTotal:number;tabTotal:number;
+   employmentId:string|null;name:string|null;employeeCode:string|null;kind:'added'|'recalculated'|null;hiredOn:string|null;owed:boolean|null;taxSkipped:boolean|null;
+   payrollExcluded:boolean|null}>(sql`
+   with stale_ids as materialized (${staleEmploymentIdsSql(p.batchId)}),
+   pending_ids as materialized (select jsonb_array_elements_text(${pendingIds}::jsonb) as id),
+   tax_ids as materialized (select t.eid as id from ${runTaxSkippedSql(sql`${p.batchId}::uuid`)} t),
+   changed as (
+    select ${payslip.employmentId} as "employmentId",${person.fullName} as name,${employment.employeeCode} as "employeeCode",
+     ${employment.hiredOn}::text as "hiredOn",'recalculated'::text as kind,${payrollExclusionCoversPeriod(batch)} as "payrollExcluded"
+    from ${payslip} join ${employment} on ${employment.id}=${payslip.employmentId} join ${person} on ${person.id}=${employment.personId}
+    where ${payslip.batchId}=${p.batchId}::uuid and ${payslip.employmentId}::text in (select id from stale_ids)),
+   added as (
+    select ${employment.id} as "employmentId",${person.fullName} as name,${employment.employeeCode} as "employeeCode",
+     ${employment.hiredOn}::text as "hiredOn",'added'::text as kind,false as "payrollExcluded"
+    from ${employment} join ${person} on ${person.id}=${employment.personId}
+    where (${payrollEmploymentPredicate({...batch,id:p.batchId},settingEnabled(ctx,'payroll.individual_txn_pay_enabled'))}
+      or ${employment.id}::text in (select id from pending_ids))
+     and not exists (select 1 from ${nativePayrollPayslip} where ${nativePayrollPayslip.batchId}=${p.batchId}::uuid and ${nativePayrollPayslip.employmentId}=${employment.id})),
+   unioned as materialized (
+    select distinct on ("employmentId") * from (select * from changed union all select * from added) both_kinds
+    order by "employmentId",(kind='recalculated') desc),
+   flagged as materialized (select u.*,(${matched}) as matches,
+    (u.kind='recalculated' or u."employmentId"::text in (select id from pending_ids)) as owed,
+    (u."employmentId"::text in (select id from tax_ids)) as "taxSkipped" from unioned u),
+   matched as materialized (select f.*,case when f.owed and not f."taxSkipped" then 'required' else 'skipped' end as bucket from flagged f),
+   totals as (select count(*)::int as "runTotal",count(*) filter(where kind='added')::int as "addedRunTotal",
+    count(*) filter(where matches)::int as total,count(*) filter(where owed)::int as "owedRunTotal",
+    count(*) filter(where owed and matches)::int as "owedTotal",
+    count(*) filter(where bucket='required')::int as "requiredRunTotal",count(*) filter(where bucket='required' and matches)::int as "requiredTotal",
+    count(*) filter(where bucket='skipped')::int as "skippedRunTotal",count(*) filter(where bucket='skipped' and matches)::int as "skippedTotal",
+    count(*) filter(where matches and ${inTab})::int as "tabTotal" from matched),
+   selected_page as (select * from matched where matches and ${inTab} order by owed desc,"taxSkipped" desc,name,"employmentId"
+    limit ${page.limit} offset ${Math.min(page.offset,Number.MAX_SAFE_INTEGER)})
+   select totals."runTotal",totals."addedRunTotal",totals.total,totals."owedRunTotal",totals."owedTotal",
+    totals."requiredRunTotal",totals."requiredTotal",totals."skippedRunTotal",totals."skippedTotal",totals."tabTotal",
+    v."employmentId",v.name,v."employeeCode",v.kind,v."hiredOn",v.owed,v."taxSkipped",v."payrollExcluded"
+   from totals left join selected_page v on true order by v.owed desc,v."taxSkipped" desc,v.name,v."employmentId"`);
+  const listed=entries.flatMap(row=>row.employmentId===null||row.name===null||row.kind===null||row.hiredOn===null?[]:[{
+   employmentId:row.employmentId,name:row.name,employeeCode:row.employeeCode,kind:row.kind,hiredOn:row.hiredOn,owed:row.owed===true,
+   taxSkipped:row.taxSkipped===true,...(row.payrollExcluded===true?{payrollExcluded:true}:{})}]);
+  const readiness=new Map((await payslipLessReadinessTx(tx,ctx,batch,listed.filter(row=>row.kind==='added'))).map(row=>[row.employmentId,row]));
+  // Why a New row is not owed, for the page's rows only: the run type, its chosen list, then removals since its latest reset.
+  const notOwed=listed.filter(row=>row.kind==='added'&&!row.owed&&batch.runType==='regular'&&!readiness.get(row.employmentId)?.outsideScope);
+  let removed=new Set<string>();
+  if(notOwed.length>0){
+   const [reset]=await tx.select({at:sql<Date|null>`max(${payrollStatusHistory.createdAt})`}).from(payrollStatusHistory)
+    .where(and(eq(payrollStatusHistory.batchId,p.batchId),eq(payrollStatusHistory.action,'rollback')));
+   removed=new Set((await tx.select({employmentId:payrollEmployeeResultHistory.employmentId}).from(payrollEmployeeResultHistory)
+    .where(and(eq(payrollEmployeeResultHistory.batchId,p.batchId),eq(payrollEmployeeResultHistory.action,'remove'),
+     inArray(payrollEmployeeResultHistory.employmentId,notOwed.map(row=>row.employmentId)),
+     ...(reset?.at?[gt(payrollEmployeeResultHistory.createdAt,new Date(reset.at))]:[])))).map(row=>row.employmentId));
+  }
+  const reasonOf=(row:{employmentId:string;kind:string;owed:boolean},outsideScope:boolean):ReprocessNotOwedReason|null=>
+   row.owed||row.kind!=='added'?null:batch.runType!=='regular'?'notPaidByRun':outsideScope?'outsideScope':removed.has(row.employmentId)?'removed':'other';
+  const rows:ReprocessRequiredEntry[]=listed.map(row=>{const r=readiness.get(row.employmentId);
+   return {...row,outsideScope:r?.outsideScope??false,blockers:r?.blockers??[],warnings:r?.warnings??[],
+    notOwedReason:reasonOf(row,r?.outsideScope??false)};});
+  const head=entries[0];
+  return {rows,state:pageState(page,head.tabTotal,rows.length),runTotal:head.runTotal,addedRunTotal:head.addedRunTotal,
+   owedRunTotal:head.owedRunTotal,owedTotal:head.owedTotal,requiredRunTotal:head.requiredRunTotal,requiredTotal:head.requiredTotal,
+   skippedRunTotal:head.skippedRunTotal,skippedTotal:head.skippedTotal};
+ });
 }
 
 /** Result-link identities for the explicitly recorded job selection, without loading discarded money detail. */
@@ -11725,9 +12995,28 @@ export async function removeEmployeePayrollTx(
   });
 
   // ── 5a. Delete the payslips. ──
-  await tx
-    .delete(nativePayrollPayslipWrite)
-    .where(and(eq(nativePayrollPayslipWrite.batchId, p.batchId), inArray(nativePayrollPayslipWrite.employmentId, removedIds)));
+  // Owner decision of 1 December 2026 ("Yes, extend it", ADR-0167 amendment): the removed employees' income-tax
+  // corrections and reprocess replacements on this run go with their payslips, exactly as Reset's do (7765). Without
+  // this the delete below is refused by their foreign keys (board c44996cc: a reprocess dropping a corrected leaver).
+  // The definer archives every removed row under this removal's event id, which the event below reuses. Migration 7775.
+  const removalEventId = randomUUID();
+  await tx.execute(sql`select set_config('app.payroll_removal_event',${removalEventId},true)`);
+  const [taxRemoval] = await tx.execute<{ removed: { revisions: number; replacements: number } }>(
+    sql`select app.payroll_removal_remove_tax_corrections(${p.batchId}::uuid, array[${sql.join(removedIds.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]) as removed`,
+  );
+  const taxCorrectionsRemoved = taxRemoval?.removed.revisions ?? 0;
+  // c44996cc — 7775 deliberately leaves a correction on a payslip that reviewed payroll history captured as its native
+  // baseline (it is that history's tax predecessor), so the foreign key still refuses that one payslip's delete. That
+  // refusal is named here (the caller's transaction or savepoint rolls back everything above, the archive included)
+  // instead of surfacing as a database error; a reprocess records it as that employee's outcome.
+  try {
+    await tx
+      .delete(nativePayrollPayslipWrite)
+      .where(and(eq(nativePayrollPayslipWrite.batchId, p.batchId), inArray(nativePayrollPayslipWrite.employmentId, removedIds)));
+  } catch (error) {
+    if (isTaxCorrectionPayslipReference(error)) throw new RemovePayslipTaxHistorySourceError();
+    throw error;
+  }
 
   // ── 5b. Totals BY DELTA, exactly as the subset reprocess path does: subtract what the removed
   //    payslips contributed from the stored figure, rather than re-summing the run. `hrdfEmployer` is
@@ -11842,10 +13131,12 @@ export async function removeEmployeePayrollTx(
       statutoryFiled: downstream.statutoryFiled,
       statutoryReturnsFiled: downstream.statutoryFiledCount,
       laterProcessedPeriods,
+      ...(taxCorrectionsRemoved ? { taxCorrectionsRemoved } : {}),
     },
   });
 
   await appendEvent(tx, {
+    id: removalEventId,
     tenantId: ctx.tenantId,
     aggregateType: 'payroll-batch',
     aggregateId: p.batchId,
@@ -11874,8 +13165,11 @@ export async function removeEmployeePayrollTx(
       statutoryReturnsFiled: downstream.statutoryFiledCount,
       statutoryReportsForPeriod: downstream.statutoryReportCount,
       laterProcessedPeriods,
+      // 7775: present only when this removal archived and removed income-tax corrections, so every earlier event keeps its shape.
+      ...(taxCorrectionsRemoved ? { taxCorrectionsRemoved } : {}),
     },
   });
+  await tx.execute(sql`select set_config('app.payroll_removal_event','',true)`);
 
   return {
     historyIds,
@@ -12122,7 +13416,7 @@ export function leaverAdvisory(ctx: SessionContext, batchId: string): Promise<Le
         employmentId: employment.id,
         name: person.fullName,
         employeeCode: employment.employeeCode,
-        // 7da649d3 — the payroll last day (least of terminated_on, resignation_date, last_working_date), the
+        // 7da649d3 — the payroll last day (payrollEmploymentEnd: the employment end date, not the last working day), the
         // same end the run prorates to, so a leaver whose termination is still scheduled is listed in the
         // month they leave rather than only after the sweep writes terminated_on.
         terminatedOn: payrollEmploymentEnd,
@@ -12704,7 +13998,16 @@ function listPayslipLessEligibleTx(
       total=entries[0].total;runTotal=entries[0].runTotal;rows=entries.flatMap(e=>e.row?.employmentId?[e.row]:[]);
     }else rows=await population.orderBy(desc(employment.createdAt),person.fullName,employment.id);
     if (rows.length === 0) return result([]);
+    return result(await payslipLessReadinessTx(tx, ctx, batch, rows));
+  })();
+}
 
+/** fbcf706d — the readiness columns of payslip-less rows (blockers, warnings, outside the run's chosen list), from the
+ * native owner `preProcessChecksTx` scoped to exactly these employments. Shared by `listPayslipLessEligibleTx` and the
+ * one Reprocess Required list (a1a80747), which hydrates only its page's `added` rows. Rows keep their order. */
+export async function payslipLessReadinessTx<R extends {employmentId:string}>(tx:Tx,ctx:SessionContext,
+  batch:PayrollEligibilityRun&{scope:unknown},rows:readonly R[]):Promise<(R&{outsideScope:boolean;blockers:string[];warnings:string[]})[]>{
+    if (rows.length === 0) return [];
     const ids = rows.map((r) => r.employmentId);
     const checks = await preProcessChecksTx(
       tx,
@@ -12743,17 +14046,12 @@ function listPayslipLessEligibleTx(
     const { employmentIds: scopeIds } = await resolveBatchScopeFilter(tx, (batch.scope ?? null) as BatchScope | null);
     const inScope = scopeIds ? new Set(scopeIds) : null;
 
-    return result(rows.map((r) => ({
-      employmentId: r.employmentId,
-      name: r.name,
-      employeeCode: r.employeeCode,
-      hiredOn: r.hiredOn,
-      recordCreatedAt: r.recordCreatedAt,
+    return rows.map((r) => ({
+      ...r,
       outsideScope: inScope ? !inScope.has(r.employmentId) : false,
       blockers: blockerBy.get(r.employmentId) ?? [],
       warnings: warningBy.get(r.employmentId) ?? [],
-    })));
-  })();
+    }));
 }
 
 /** Read-only pre-processing advisory for a PROSPECTIVE run that has no batch yet (R37 70764928 — the
@@ -12940,10 +14238,15 @@ export function payrollRunRegisterPage(ctx: SessionContext, batchId: string, pag
         .innerJoin(company,eq(company.id,batch.companyId))
         .where(eq(payrollCycle.id,batch.payrollCycleId)).limit(1)})`
       : sql<string|null>`null`;
+    // Board 3a58ec92 — whether this person administers payroll for the run's company, asked in this same statement
+    // (an InitPlan, once). The run row is also visible to an employee through their own payslip; the register page
+    // refuses that view on the admin side instead of showing the employer's run.
+    const payrollAdmin = sql<boolean>`(select app.can_admin_payroll_for(${batch.companyId}::uuid))`;
     const entries = await tx.with(visibleRegister).select({
       total: registerTotal.total,
       runTotal: registerTotal.runTotal,
       closeCycleName,
+      payrollAdmin,
       employmentId: registerPage.employmentId,
       name: registerPage.name,
       employeeCode: registerPage.employeeCode,
@@ -12963,7 +14266,7 @@ export function payrollRunRegisterPage(ctx: SessionContext, batchId: string, pag
       .orderBy(asc(registerPage.name), asc(registerPage.id));
     const rows = entries.flatMap(({ slip, employmentId, name, employeeCode }) =>
       slip === null || employmentId === null || name === null ? [] : [{ ...slip, employmentId, name, employeeCode }]);
-    return { batch, closeCycleName:entries[0].closeCycleName, runPayslipCount: entries[0].runTotal, slipPage: { rows, state: pageState(page, entries[0].total, rows.length) } };
+    return { batch, payrollAdmin: entries[0].payrollAdmin === true, closeCycleName:entries[0].closeCycleName, runPayslipCount: entries[0].runTotal, slipPage: { rows, state: pageState(page, entries[0].total, rows.length) } };
   });
 }
 
@@ -13286,10 +14589,11 @@ export function batchScopeHeadcount(ctx: SessionContext, batchId: string): Promi
   });
 }
 
-/** d28501b8 r2 — the run holds a payslip that Import Payroll History overwrote; revert the import first. */
+/** d28501b8 r2 — the run holds a payslip that Import Payroll History overwrote; it stays closed (02e2e6f6: a revert does not release it). */
 export class BatchOverwrittenByImportError extends Error {
   constructor() {
-    super('A payslip in this run was overwritten by Import Payroll History. Revert that import from its Log File before unlocking the run.');
+    // 02e2e6f6 — a revert keeps the adopted payslip frozen (migration 0660), so reverting the import does not release it.
+    super("This run's payslips were replaced by imported payroll history, so the run cannot be unlocked. Reverting the import does not change this.");
     this.name = 'BatchOverwrittenByImportError';
   }
 }
@@ -13946,10 +15250,13 @@ export async function prepareReviewedPayrollReopenTx(tx:Tx,ctx:SessionContext,p:
 }
 export async function reopenReviewedPayrollBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:string;reason:string},digest:string){
  const prepared=await prepareReviewedPayrollReopenTx(tx,ctx,p);if(prepared.reviewedDigest!==digest)throw new Error('Payroll reopening review changed');
- const native=await unlockClosedBatchTx(tx,ctx,p);
+ const native=await unlockClosedBatchTx(tx,ctx,p,{deferReprocessMark:true});
  if(JSON.stringify(native.warnings)!==JSON.stringify(prepared.review.warnings)||native.reopenedPeriod!==prepared.review.parentWillReopen)throw new Error('Payroll reopening effects changed');
  const [afterSource]=await tx.execute<{source:{stableSourceDigest?:string}}>(sql`select app.payroll_reopen_review_context(${p.batchId}::uuid) as source`);
  if(afterSource?.source?.stableSourceDigest!==prepared.stableSourceDigest)throw new Error('Payroll reopening source changed during native effect');
+ // 02e2e6f6 — the closed-run change log's marks land after the stable-source proof (they change the batch's recalc
+ // columns, which that witness covers), in the same transaction, exactly as a native Unlock makes them.
+ await native.markReprocessRequired();
  const receipt=await readReviewedPayrollReopenReferenceTx(tx,ctx,{batchId:p.batchId,unlockedEventId:native.unlockedEventId});
  if(!receipt||receipt.statusHistoryId!==native.statusHistoryId||receipt.periodReopenedEventId!==native.periodReopenedEventId||receipt.currentStatus!=='processed')throw new Error('Payroll reopening proof unavailable');
  return{receipt,targetPeople:prepared.erasurePersonIds,targetEmployees:prepared.erasureEmploymentIds};

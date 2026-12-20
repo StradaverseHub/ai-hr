@@ -94,6 +94,16 @@ export type NavNodeGroupDescriptor = NavNodeDescriptor & { group: 'main' | 'mana
  */
 export type NavLinkDescriptor = NavChildDescriptor & { group: 'main' | 'manage' | 'admin' };
 
+/** A pack's Quick actions entry: i18n keys under `nav`, a section heading and match keywords (board f25224d0). */
+export type CommandEntryDescriptor = {
+  section: 'apps' | 'rules';
+  href: string;
+  labelKey: string;
+  subtitleKey: string;
+  keywords: string[];
+  queryOnly?: boolean;
+};
+
 /** A pack-owned satellite table declaration (ADR-0080 D5/D11 — documentation, not DDL). */
 export type SatelliteTableDecl = { table: string; note?: string };
 
@@ -126,6 +136,12 @@ export interface ModulePack {
   navNodes?: NavNodeGroupDescriptor[];
   /** Standalone sidebar rows for modules whose nav is flat links, not a node (rung 3, claims). */
   navLinks?: NavLinkDescriptor[];
+  /**
+   * Quick actions (Ctrl/Cmd + K) entries the pack offers beside its menu rows (board f25224d0). Data only: the shell
+   * shows an entry only when the same destination filter that decides the pack's menu rows admits its href, so the
+   * palette never offers a page the viewer cannot open. `queryOnly` entries appear only for a matching search.
+   */
+  commandEntries?: CommandEntryDescriptor[];
   /** Tables this pack owns (ADR-0080 D11 criterion 2). */
   satelliteTables?: SatelliteTableDecl[];
   /** Extension points country packs fill (ADR-0080 D8). */

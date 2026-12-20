@@ -8,8 +8,8 @@
  * Every handler kind is in exactly one lane; test/bulk-job-lanes.test.ts enforces that against BULK_JOB_HANDLERS, so a
  * new kind must be placed here when its handler is added.
  *
- * The singleton ticks (Bank, Individual Transaction, reward plan companies, probation reconciliation) and the Contract
- * schedule admission run only in a process that serves the default lane (an all-lane process does). They stay
+ * The singleton ticks (Bank, Individual Transaction, reward plan companies, probation reconciliation), the Contract
+ * schedule admission and the Rewards data sync admission run only in a process that serves the default lane (an all-lane process does). They stay
  * exactly once through their existing advisory locks and SKIP LOCKED claims either way. */
 export const WORKER_LANES=['payroll','tax','import','export','default'] as const;
 export type WorkerLane=(typeof WORKER_LANES)[number];
@@ -19,18 +19,43 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
  payroll:Object.freeze(['payroll_process','payroll_history']),
  // Tax reprocessing, draft tax readiness and the tax basis group.
  tax:Object.freeze(['payroll_reprocess','payroll_draft_tax_readiness','payroll_tax_basis_group']),
- // File imports that load employee, register, leave, movement, attendance and fixed transaction data, with their
- // checks and reverts (they lock the same records as the import they belong to).
+ // File imports that load employee, register, leave, movement, attendance, fixed transaction and Form TP3 data, with
+ // their checks and reverts (they lock the same records as the import they belong to).
  import:Object.freeze(['employee_import','employee_import_revert','register_import','leave_ledger','movement_import','movement_check',
-  'movement_import_revert','clocking_import','fixed_transaction_import']),
- export:Object.freeze(['payroll_transaction_export']),
- // Everything else: leave and TOIL sweeps, rosters, attendance recompute, lifecycle recovery, rewards, contracts and
- // the smaller imports.
+  'movement_import_revert','clocking_import','fixed_transaction_import','tp3_import']),
+ export:Object.freeze(['payroll_transaction_export','personnel_details_export','attendance_breakdown_export']),
+ // Everything else: leave and TOIL sweeps, rosters, attendance recompute, lifecycle recovery, rewards, contracts, the
+ // smaller imports and the Payroll Process list's outstanding-employee refresh.
  default:Object.freeze(['lifecycle_personnel_completion_preview','lifecycle_personnel_completion_recovery','lifecycle_manager_recovery',
-  'reward_plan_reviews','reward_person_history','leave_generation','leave_accrual','leave_recalc','leave_a2c','toil_expiry','toil_year_close',
+  'reward_plan_reviews','reward_person_history',
+  // e19d105a — Reward Desk Data Centre: the cycle refresh from Employee Core, one review per step (upkeep, not payroll).
+  'reward_cycle_refresh',
+  // 182c7136 — the Rewards nightly employee-data sync (native system kind, admitted by the worker like the Contract schedule).
+  'reward_data_sync',
+  // 36a2e10b + a40dcebd — a branch rating or YER Branch change reaching open reviews: one review per step.
+  'reward_branch_recalc',
+  // 5932fc04 — Data Centre › IR / ER cases: the upload's save, one chunk of accepted rows per step.
+  'reward_er_case_upload',
+  'leave_generation','leave_accrual','leave_recalc','leave_a2c','toil_expiry','toil_year_close',
   'roster_bulk','schedule_group_bulk','attendance_recompute_preview','attendance_recompute','system_label_import','section_import',
   'recruitment_candidate_import','contract_preview','contract_automation','contract_setup','contract_schedule','contract_scheduled_automation',
-  'contract_posting_apply']),
+  'contract_posting_apply',
+  // a1a80747 — the Payroll Process list's stored outstanding answer: upkeep, never ahead of payroll processing.
+  'payroll_run_outstanding_refresh',
+  // 0735d1b7 — Security Center By Batch Send Invitation: one invitation and one email per step.
+  'account_invitation_batch',
+  // bdaae643 (8230; retired by 8450, board bdaae643 revision 2) — the installed re-tag kind; its handler finishes with nothing to do.
+  'company_business_unit_retag',
+  // 87757bca — Group structure publication (8630): user-started, employee steps of about 100 ms.
+  'company_organisation_publication',
+  // AI-native S7 — an agent skill run (9540): one bounded unit per finalize call, a few steps per run.
+  'ai_agent_run',
+  // 6e7d2d2f — a confirmed Payroll Transaction Submission into Individual Transaction (10180): one row per step.
+  'payroll_txn_submission_transfer',
+  // 6e7d2d2f — a Transaction Submission file of more than 2,000 rows into its draft (10210): one chunk of rows per step.
+  'payroll_txn_submission_import',
+  // 0c726f32 — the Malaysia public holiday load (10220): about ten holidays per step, then the Holiday Group ticks.
+  'holiday_pack_load']),
 });
 
 export const WORKER_LANE_ENV='AIHR_WORKER_LANE';

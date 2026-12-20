@@ -2,7 +2,8 @@
  * All policy edits are confined to this test worker's disposable database. */
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {CURRENT_VISIBILITY,REVIEWED_VISIBILITY_PREDECESSOR} from './helpers/reviewed-visibility';
+import {PRE_7240_VISIBILITY,REVIEWED_VISIBILITY_PREDECESSOR,installPre7240} from './helpers/reviewed-visibility';
+import {PAYROLL_AUTHORITY_INSTALLED_BODY,REVIEWED_PAYROLL_AUTHORITY_PREDECESSOR} from './helpers/admin-scope-predecessor';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
@@ -46,12 +47,14 @@ async function securitySnapshot(){
  const functions=Array.from(await owner.client`select p.oid::regprocedure::text as signature,pg_get_functiondef(p.oid) as definition,
   p.proowner::regrole::text as owner,p.proacl::text as acl,p.proconfig as settings,p.prosecdef,p.provolatile,p.proparallel
   from pg_proc p where p.oid in ('app.visible_employment_ids()'::regprocedure,'app.visible_person_ids()'::regprocedure,
-   'app.can_see_employment(uuid)'::regprocedure,'app.can_see_person(uuid)'::regprocedure) order by p.oid::regprocedure::text`);
+   'app.can_see_employment(uuid)'::regprocedure,'app.can_see_person(uuid)'::regprocedure,'app.can_admin_payroll_for(uuid)'::regprocedure) order by p.oid::regprocedure::text`);
  const grants=Array.from(await owner.client`select table_schema,table_name,grantee,privilege_type,is_grantable from information_schema.role_table_grants
   where table_schema='public' and table_name in ('employment','assignment','person') order by table_schema,table_name,grantee,privilege_type`);
  return {policies,functions,grants};
 }
-beforeAll(migrateTestDb);beforeEach(resetDb);afterAll(closeAll);
+// 7240 replaced visible_employment_ids and the employment/person USING; this replay runs against the state it replaced.
+let restore7240:(()=>Promise<void>)|undefined;
+beforeAll(async()=>{await migrateTestDb();restore7240=await installPre7240(owner.client as never);});beforeEach(resetDb);afterAll(async()=>{try{await restore7240?.();}finally{await closeAll();}});
 
 async function fixture(){
  const b=await seedBase(),foreign=await seedBase(),ctx=adminCtx(b);
@@ -189,8 +192,18 @@ it('replays the real append on populated predecessor data with exact native befo
   expect(compact((await installedPolicy()).qual)).toBe(originalQual);
   const before=await authority(f);
   // Apply actual migration bytes, not a rewritten test replacement or fabricated ledger: 3001, then the later
-  // reviewed 5054 rewrite of the same policy.
-  await owner.client.begin(async tx=>{await tx.unsafe(REVIEWED_VISIBILITY_PREDECESSOR);await tx.unsafe(migration);await tx.unsafe(partnerMigration);await tx.unsafe(CURRENT_VISIBILITY);});
+  // reviewed 5054 rewrite of the same policy. 5054 pins app.can_admin_payroll_for's body as 2304 wrote it, which 9660
+  // replaced in place, so the rehearsal installs that reviewed definition (md5-pinned in the helper) first and
+  // reinstalls the current one afterwards, as it does for the visibility functions.
+  await owner.client.begin(async tx=>{
+   const[current]=await tx.unsafe(`select pg_get_functiondef('app.can_admin_payroll_for(uuid)'::regprocedure) as d`) as {d:string}[];
+   await tx.unsafe(REVIEWED_PAYROLL_AUTHORITY_PREDECESSOR);await tx.unsafe(REVIEWED_VISIBILITY_PREDECESSOR);await tx.unsafe(migration);await tx.unsafe(partnerMigration);
+   await tx.unsafe(PRE_7240_VISIBILITY);await tx.unsafe(current.d);
+  });
+  // The installed body is in place again (with the step off, 10010 installs 2304's; the snapshot below checks the whole
+  // definition, owner and grants).
+  const[payrollAuthority]=await owner.client`select prosrc from pg_proc where oid='app.can_admin_payroll_for(uuid)'::regprocedure`;
+  expect(payrollAuthority.prosrc).toBe(PAYROLL_AUTHORITY_INSTALLED_BODY);
   expect(await installedPolicy()).toEqual(installed);
   expect(await securitySnapshot()).toEqual(metadata);
   const after=await authority(f);expect(after).toEqual(before);

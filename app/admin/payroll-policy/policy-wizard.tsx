@@ -1,11 +1,12 @@
 'use client';
 
 import { ActionButton } from '@/components/ui/action-button';
-import { useMemo, useRef, useState } from 'react';
+import { startTransition, useActionState, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Card, Field, inputCls, btnPrimary } from '@/components/ui';
-import { createPolicyAction, updatePolicyAction } from './actions';
+import { Card, ErrorBanner, Field, inputCls, btnPrimary } from '@/components/ui';
+import { useUnsavedChangesGuard } from '@/components/ui/unsaved-changes';
+import { createPolicyAction, updatePolicyAction, type PolicySaveResult } from './actions';
 
 /**
  * 61d77e82 — Payroll Policies configuration wizard. Replaces the single long General-Settings form with a
@@ -19,6 +20,17 @@ import { createPolicyAction, updatePolicyAction } from './actions';
  * field NAMES are byte-identical to the old form, so the server's configFromForm / payRuleFromForm build the
  * exact same config blob. Per-step client validation gates Next/Save; the server (cleanName / resolveRule /
  * cleanPayrollPolicyConfig) stays authoritative.
+ *
+ * 2b4ef17c — the wizard now has a page of its own (new/page.tsx for Create, [id]/edit/page.tsx for Edit) instead
+ * of opening under the policy list. Three behaviours come with that:
+ *   • The form has NO `action` prop. onSubmit builds the FormData (plus the pressed button's intent) and dispatches
+ *     the useActionState action inside startTransition. React 19 resets a form submitted through its `action`
+ *     prop once the action settles, which would wipe every uncontrolled field after a refused save; this way a
+ *     refusal paints its message above the steps and every typed value stays where it was (the
+ *     settings/movement/event-type-form.tsx precedent). Only a successful save navigates, back to the list.
+ *   • Once HR changes any field, leaving by a link (Cancel, the Back link, the menu) asks for confirmation first,
+ *     and closing or reloading the tab gets the browser's own prompt (components/ui/unsaved-changes.ts).
+ *   • Cancel is a link back to the list, so cancelling never posts anything and never creates a policy.
  */
 
 type Company = { id: string; name: string };
@@ -143,6 +155,15 @@ export function PolicyWizard({
   const [summary, setSummary] = useState<{ label: string; value: string }[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
 
+  // 2b4ef17c — Save answers a refusal as a value; a success redirects to the list (see actions.ts `save`).
+  const [result, saveAction, saving] = useActionState<PolicySaveResult, FormData>(
+    mode === 'edit' ? updatePolicyAction : createPolicyAction,
+    null,
+  );
+  const [savingIntent, setSavingIntent] = useState('');
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChangesGuard(dirty && !saving, t('wizard.unsavedChanges'));
+
   // ── Step-1 mandatory-field validation (server stays authoritative) ──
   const nameOk = name.trim().length > 0;
   const companyOk = mode === 'edit' || !!companyId;
@@ -235,6 +256,11 @@ export function PolicyWizard({
 
   return (
     <Card className="overflow-hidden">
+      {result?.error && (
+        <div className="px-4 pt-4" role="alert">
+          <ErrorBanner message={result.error} />
+        </div>
+      )}
       {/* Progress header — numbered steps, current highlighted, completed green (mirrors process/wizard.tsx). */}
       <div className="flex items-center gap-2 overflow-x-auto border-b border-border px-4 py-3">
         {STEP_KEYS.map((k, i) => (
@@ -268,7 +294,17 @@ export function PolicyWizard({
 
       <form
         ref={formRef}
-        action={mode === 'edit' ? updatePolicyAction : createPolicyAction}
+        onChange={() => setDirty(true)}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (saving) return;
+          const formData = new FormData(e.currentTarget);
+          // A FormData built from the form alone omits the pressed button, which carries intent=save|draft.
+          const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+          if (submitter?.name) formData.set(submitter.name, submitter.value);
+          setSavingIntent(String(formData.get('intent') ?? ''));
+          startTransition(() => saveAction(formData));
+        }}
         onKeyDown={(e) => {
           // Don't let Enter in a text field submit the whole wizard mid-flow — only the explicit Save / Save
           // Draft buttons submit. (Textareas keep their newline behaviour.)
@@ -429,7 +465,8 @@ export function PolicyWizard({
             <p className="mb-1.5 mt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('config.resignFormula')}</p>
             {prorationEvent('resign', cfgResign)}
             <p className="mb-1.5 mt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('config.incrementFormula')}</p>
-            <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="salaryIncrementProration" defaultChecked={(g<boolean>('salaryIncrementProration', false))} className="mt-0.5 h-4 w-4 rounded border-border text-primary focus:ring-primary" /><span>{t('config.salaryIncrementProration')}<span className="mt-0.5 block text-xs text-muted-foreground">{t('config.incrementHint')}</span></span></label>
+            {/* d8da094f — splitting the month by Basic Salary rate is the standard for every policy; no switch. */}
+            <p className="text-sm text-muted-foreground">{t('config.incrementStandard')}</p>
           </div>
 
           {/* ───────── Step 5 · Negative Net Pay ───────── */}
@@ -591,13 +628,13 @@ export function PolicyWizard({
           </div>
           <div className="flex items-center gap-2">
             {/* Save Draft available on every step (forces status=draft); needs at least a name. */}
-            <ActionButton type="submit" name="intent" value="draft" disabled={!nameOk} className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground disabled:opacity-40 hover:bg-muted/50">
+            <ActionButton type="submit" name="intent" value="draft" aria-busy={saving && savingIntent === 'draft'} disabled={!nameOk || saving} className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground disabled:opacity-40 hover:bg-muted/50">
               {t('wizard.saveDraft')}
             </ActionButton>
             {step < REVIEW ? (
               <button type="button" onClick={goNext} className={btnPrimary}>{t('wizard.next')}</button>
             ) : (
-              <ActionButton type="submit" name="intent" value="save" disabled={!canSave} className={`${btnPrimary} disabled:opacity-40`}>{t('wizard.save')}</ActionButton>
+              <ActionButton type="submit" name="intent" value="save" aria-busy={saving && savingIntent !== 'draft'} disabled={!canSave || saving} className={`${btnPrimary} disabled:opacity-40`}>{t('wizard.save')}</ActionButton>
             )}
           </div>
         </div>

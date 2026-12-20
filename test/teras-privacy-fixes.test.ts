@@ -11,6 +11,7 @@ import {outcomeRecordFromTrace,storedTrace} from '../core/harness/trace-persiste
 import type {ToolRun} from '../core/harness/tools';
 import {FICTIONAL,fakeTools} from './harness-ratchet/fake-tools';
 import {scriptedModel,type ScriptStep} from './harness-ratchet/scripted-model';
+import {openDisclosure} from './helpers/turn-disclosure';
 
 const employee:SessionContext={tenantId:'00000000-0000-4000-8000-0000000000aa',userId:'00000000-0000-4000-8000-0000000000bb',personId:'00000000-0000-4000-8000-0000000000cc',
  roles:['employee'],grants:[{role:'employee',companyId:null}]};
@@ -98,7 +99,8 @@ describe('defect 4: identifiers are screened on the way in',()=>{
   const second=await turn('And passport a12345678?',[{final:{reply:'Ok.'}}],{memory,history:first.result.modelTurn});
   for(const model of [first.model,second.model])for(const value of values)expect(sent(model),value).not.toContain(value);
   expect((await memory.load(employee.tenantId,employee.userId!,'conversation-p'))?.goal).toBe('My IC is [ic removed] and phone [phone removed]: how much leave do I have?');
-  expect(first.result.trace.screening).toEqual({question:2,history:0,memory:0,tools:2,kinds:['ic','phone','email','epf']});
+  // S6a (spec v32): the trace also counts typed names replaced by placeholders; these words name nobody.
+  expect(first.result.trace.screening).toEqual({question:2,history:0,memory:0,tools:2,kinds:['ic','phone','email','epf'],names:{question:0,history:0,memory:0,tools:0,failed:false}});
   expect(second.result.trace.screening).toMatchObject({question:1,history:0,memory:0});
   for(const value of values)expect(JSON.stringify([first.result.trace,second.result.trace]),value).not.toContain(value);
  });
@@ -115,17 +117,27 @@ describe('defect 5: minimum is narrower than full',()=>{
   const ledger=new DisclosureLedger('me');
   const other=JSON.stringify(discloseToolOutput('employee_profile','employment_profile',{employee:{name:'Fictional Other Person',gradeName:'G9',terminatedOn:'2026-10-31',workState:'Selangor'}},ledger).value);
   for(const leak of ['Fictional Other Person','G9','2026-10-31'])expect(other,leak).not.toContain(leak);expect(other).toContain('Selangor');
-  const own=JSON.stringify(discloseToolOutput('my_leave_requests','leave_request',{rows:[{leaveType:'Annual Leave',status:'approved',startDate:'2026-11-05',endDate:'2026-11-06',days:2}]},ledger).value);
+  const own=JSON.stringify(discloseToolOutput('my_leave_requests','leave_request',{rows:[{leaveType:'Annual Leave',status:'approved',startDate:'2026-11-05',endDate:'2026-11-06',days:2}]},ledger,
+   {disclosure:openDisclosure('Annual Leave')}).value);
   expect(own).toContain('2026-11-05');expect(own).toContain('Annual Leave');
  });
- it('withholds health- and religion-indicative leave, claim and pay item names; ordinary names stay',()=>{
-  const ledger=new DisclosureLedger('me');
-  const pay=JSON.stringify(discloseToolOutput('my_pay_change','pay_change',{period:'2026-10',lines:[{code:'ZAKAT',name:'Zakat',current:50},{code:'BASIC',name:'Basic Salary',current:4000}]},ledger).value);
-  expect(pay).not.toMatch(/zakat/i);expect(pay).toContain('Basic Salary');
-  const claims=JSON.stringify(discloseToolOutput('my_claim_statuses','claim_status',{claims:[{claimType:'Medical Claim',status:'paid'},{claimType:'Travel',status:'paid'}]},ledger).value);
+ // AI-native S6b (spec v33): a type's own sensitive mark decides, not a word list. The turn's policy releases only the
+ // names of types whose mark is cleared; every other leave, claim and pay item name leaves as a placeholder.
+ it('withholds the names of leave, claim and pay item types marked sensitive; names whose mark is cleared stay',()=>{
+  const ledger=new DisclosureLedger('me'),disclosure=openDisclosure('BASIC','Basic Salary','Travel');
+  const pay=JSON.stringify(discloseToolOutput('my_pay_change','pay_change',{period:'2026-10',lines:[{code:'ZAKAT',name:'Zakat',current:50},{code:'BASIC',name:'Basic Salary',current:4000}]},ledger,{disclosure}).value);
+  expect(pay).not.toMatch(/zakat/i);expect(pay).toContain('Basic Salary');expect(pay).toContain('"code":"BASIC"');
+  const claims=JSON.stringify(discloseToolOutput('my_claim_statuses','claim_status',{claims:[{claimType:'Medical Claim',status:'paid'},{claimType:'Travel',status:'paid'}]},ledger,{disclosure}).value);
   expect(claims).not.toContain('Medical');expect(claims).toContain('Travel');
-  const requests=JSON.stringify(discloseToolOutput('my_leave_requests','leave_request',{rows:[{leaveType:'Cuti Sakit',status:'approved'},{leaveType:'Maternity Leave',status:'pending'}]},ledger).value);
+  const requests=JSON.stringify(discloseToolOutput('my_leave_requests','leave_request',{rows:[{leaveType:'Cuti Sakit',status:'approved'},{leaveType:'Maternity Leave',status:'pending'}]},ledger,{disclosure}).value);
   expect(requests).not.toMatch(/sakit|maternity/i);
+ });
+ it('follows the mark both ways: a cleared health word is sent, and a marked ordinary name is not',()=>{
+  const ledger=new DisclosureLedger('me');
+  // An administrator cleared "Fictional Medical Allowance"; "Fictional Wellbeing Day" (no word of the old list) stays marked.
+  const requests=JSON.stringify(discloseToolOutput('my_claim_statuses','claim_status',{claims:[{claimType:'Fictional Medical Allowance',status:'paid'},{claimType:'Fictional Wellbeing Day',status:'paid'}]},ledger,
+   {disclosure:openDisclosure('Fictional Medical Allowance')}).value);
+  expect(requests).toContain('Fictional Medical Allowance');expect(requests).not.toContain('Wellbeing');
  });
 });
 

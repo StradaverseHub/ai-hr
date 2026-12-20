@@ -1,0 +1,33 @@
+{
+  "kind": "AIHR_PINNED_NOTO_DEBS_V1",
+  "provenance": "Ubuntu 24.04 noble main release pocket. Digests copied from dists/noble/main/binary-amd64/Packages.xz (SHA256 2a6a199e1031a5c279cb346646d594993f35b1c03dd4a82aaa0323980dd92451), whose hash is listed in dists/noble/InRelease signed by Ubuntu Archive Automatic Signing Key (2018) F6ECB3762474EDA9D21B7022871920D1991BC93C. Verified 1 December 2026; identical to the versions the previous APT bootstrap installed in gate 46433690434.",
+  "packages": [
+    {
+      "package": "fonts-noto-mono",
+      "version": "20201225-2",
+      "architecture": "all",
+      "file": "fonts-noto-mono_20201225-2_all.deb",
+      "pool": "pool/main/f/fonts-noto/fonts-noto-mono_20201225-2_all.deb",
+      "size": 434770,
+      "sha256": "ce277a6e2fbbe7562206171e20e0493ac42c9c405758505cb42aaa01c982036c"
+    },
+    {
+      "package": "fonts-noto-core",
+      "version": "20201225-2",
+      "architecture": "all",
+      "file": "fonts-noto-core_20201225-2_all.deb",
+      "pool": "pool/main/f/fonts-noto/fonts-noto-core_20201225-2_all.deb",
+      "size": 13291094,
+      "sha256": "4fee136cb12fc197703a340e010478f780a41044339fcefbd78ed9aa96c8b617"
+    },
+    {
+      "package": "fonts-noto-cjk",
+      "version": "1:20230817+repack1-3",
+      "architecture": "all",
+      "file": "fonts-noto-cjk_20230817+repack1-3_all.deb",
+      "pool": "pool/main/f/fonts-noto-cjk/fonts-noto-cjk_20230817+repack1-3_all.deb",
+      "size": 61229778,
+      "sha256": "7d64b985f6fe128c99eae5610d5c047338e572bdcfb2bb09736be01b824a7f6c"
+    }
+  ]
+}

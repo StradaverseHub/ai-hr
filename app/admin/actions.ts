@@ -1,4 +1,5 @@
 'use server';
+import {ALLIANCE_FILE_CATEGORIES,type AlliancePaymentSettings} from '@/lib/alliance-payment-settings';
 import { LeavePayrollBusyError, LeavePayrollClosedError } from '@/packs/payroll/service';
 
 import { publicErrorMessage } from '@/lib/public-error';
@@ -8,6 +9,7 @@ import { getTranslations,getLocale } from 'next-intl/server';
 import { getSession } from '@/lib/session';
 // 9da61c86 — the Holiday master pages, so its row actions have to answer WHICH page a row is on.
 import { pageOfIndex, parsePageSize } from '@/lib/pagination';
+import { groupHolidaySets } from '@/lib/holiday-sets';
 import { mergeEmploymentSelection } from '@/lib/employment-selection';
 import { grantAssistant, revokeAssistant } from '@/core/assistant-grant';
 import {
@@ -16,6 +18,7 @@ import {
   archiveCostCenter,
   archiveDepartment,
   archiveLeaveType,
+  duplicateLeaveType,
   archivePosition,
   assignRole,
   createBusinessUnit,
@@ -125,9 +128,11 @@ import {
 } from './work-locations/location-fields';
 import { withQueryParam, workLocationsReturnTo } from '@/lib/return-to';
 import { countEmployeesInScope, listEmployeePickOptions, listCompanies } from '@/core/read';
-import { ESS_VIEW_COMPONENT_KEYS, type EssViewConfig } from '@/core/ess-view';
-import { LEAVE_EXPLANATION_KEYS, type LeaveFormulaConfig } from '@/core/leave-formula';
 import { requireAdmin } from '@/lib/authz';
+import { LeaveRuleError } from '@/lib/leave-approval-rules';
+import type { LeaveCategory } from '@/lib/leave-category';
+import { leaveTypeSetupHref } from '@/lib/leave-type-setup';
+import { LeaveTypeTabError, saveLeaveTypeTab, type LeaveTypeTabCommand, type LeaveTypeTabOutcome } from '@/core/leave-type-tab-save';
 import {
   createGradeGroup,
   updateGradeGroup,
@@ -147,7 +152,7 @@ import { setToilPolicy } from '@/core/toil';
 import { createReplacementYearCloseJob, createToilExpiryJob, TOIL_SWEEP_ALREADY_RUNNING } from '@/core/toil-sweep-job';
 import { REPLACEMENT_ELIGIBILITY_CRITERIA, type ReplacementRequestEligibility } from '@/core/replacement-eligibility';
 import { setEncashmentPolicy } from '@/core/leave-encashment';
-import { LeaveTeamMinimumError, setLeaveTeamMinimum } from '@/packs/leave/service';
+import { LeaveTeamMinimumError, OverlappingEntitlementSelectionError, setLeaveTeamMinimum } from '@/packs/leave/service';
 import type { ToilAccrualBasis, ToilExpiryAction, ToilExpiryUnit, ToilReplacementLeaveFrom } from '@/db/schema';
 import { upsertCompanyBankProfile, removeCompanyBankProfile, type DisbursementBank } from '@/core/bank-profile';
 import { isMyBankKey, myBankLabel } from '@/lib/my-banks';
@@ -292,6 +297,12 @@ const LEAVE = '/admin/leave-config/types';
 // leave-year action is openLeaveYearAction, and it redirects to GENERATE, not here. LEAVE remains the
 // redirect target of the leave TYPE master actions on /admin/leave.
 const USERS = '/admin/users';
+/** Board 0735d1b7: the role, assistant and archive forms moved to the account page, which posts its own address as
+ * `returnTo` so a save returns there. Only that exact page shape is honoured; anything else returns to the Users list. */
+const usersReturn = (fd: FormData) => {
+  const to = String(fd.get('returnTo') ?? '');
+  return /^\/admin\/users\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/account$/i.test(to) ? to : USERS;
+};
 const HOLIDAYS = '/admin/holidays';
 // 66b8f5a8 — the Holiday Group tab + its dedicated add/edit pages.
 const HOLIDAY_GROUPS = '/admin/holidays/groups';
@@ -536,6 +547,10 @@ export async function setCompanyBankProfileAction(formData: FormData) {
       swiftCode: (formData.get('swiftCode') as string) || null,
       currency: (formData.get('currency') as string) || null,
       ...(formData.get('maybankSettingsPresent')==='1'?{maybankPaymentSettings:formData.get('maybankVersion')==='7.4'?{version:'7.4' as const,hashMode:String(formData.get('maybankHashMode')??'not-required') as 'unconfirmed'|'not-required',zakatClassification:String(formData.get('maybankZakatClass')??'1') as '1'|'2'|'3'|'4'|'5'}:null,fileContactName:String(formData.get('fileContactName')??''),fileContactPhone:String(formData.get('fileContactPhone')??''),fileStateCode:String(formData.get('fileStateCode')??'')}:{}),
+      // 6b7f4edf: Alliance BizSmart settings. An output left blank means that category is not produced for this account.
+      ...(formData.get('allianceSettingsPresent')==='1'?{alliancePaymentSettings:{version:1 as const,salaryFileType:formData.get('allianceSalaryFileType')==='sbp'?'sbp' as const:'bp' as const,description:String(formData.get('allianceDescription')??'').trim()||null,
+        formats:Object.fromEntries(ALLIANCE_FILE_CATEGORIES.map(category=>{const value=String(formData.get('allianceFormat_'+category)??'');return [category,value==='text'||value==='excel'?value:null];})) as AlliancePaymentSettings['formats']},
+        fileContactName:String(formData.get('fileContactName')??''),fileContactPhone:String(formData.get('fileContactPhone')??''),requirePayeeIdCheck:formData.get('requirePayeeIdCheck')==='on'}:{}),
       ...(formData.get('bankFileSettingsPresent')==='1'?{fileContactName:String(formData.get('fileContactName')??''),fileContactPhone:String(formData.get('fileContactPhone')??''),fileStateCode:String(formData.get('fileStateCode')??''),requirePayeeIdCheck:formData.get('requirePayeeIdCheck')==='on'}:{}),
       isPrimary: formData.get('isPrimary') === 'on' || formData.get('isPrimary') === 'true',
     });
@@ -594,6 +609,8 @@ export async function setCompanyStatutoryAuthorityAction(formData: FormData) {
       phone: (formData.get('phone') as string) || null,
       email: (formData.get('email') as string) || null,
       signatoryPersonId: (formData.get('signatoryPersonId') as string) || null,
+      // Board 3c2cbc4e — "Keep this signatory for now" (posted only when ticked).
+      keepInactiveSignatory: String(formData.get('keepInactiveSignatory') ?? '').trim() !== '',
     });
 
     // r226 — the card is ONE body, so it saves with ONE button, and that means this action writes the
@@ -765,6 +782,10 @@ export async function createLeaveTypeAction(formData: FormData) {
       // Leave Unit Configuration (e4980382): the add-type form carries a Day/Hour select beside "Paid".
       // Anything other than 'hour' falls back to 'day' (default), so an absent field ⇒ Day.
       leaveUnit: formData.get('leaveUnit') === 'hour' ? 'hour' : 'day',
+      // Leave type categories (030d6d8d): the hidden field the "+ Add New Leave" dialog of one category puts in
+      // the form (components/leave-type-add-dialog.tsx). Passed through as posted: createLeaveType refuses a
+      // missing or forged value, so this cast names the field's intended type and checks nothing.
+      category: String(formData.get('category') ?? '') as LeaveCategory,
     });
   } catch (e) {
     // 8cc268c4: the add form lives in the Entitlements workspace's "Add Leave Type" dialog now, so both
@@ -772,10 +793,11 @@ export async function createLeaveTypeAction(formData: FormData) {
     // The ?error= banner is mirrored inside the still-open dialog by the page.
     fail(ENTITLEMENTS, e);
   }
-  // Success: carry the stay-on-save #type-<id> anchor (the 097de541 deep-link contract) so the workspace
-  // selects the just-created type and closes the add dialog.
+  // 16282297 phase B — success continues into the new type's three-step set-up (Basic Leave Info → Entitlement
+  // Tables → Review, app/admin/leave-config/types/setup). The step lives in the URL; leaving part-way keeps what was
+  // saved, and the type is on the list from this moment. Complete opens it on its tabs (#type-<id>).
   revalidatePath(ENTITLEMENTS);
-  redirect(`${ENTITLEMENTS}#type-${created.id}`);
+  redirect(leaveTypeSetupHref(created.id, 'basic'));
 }
 
 /** ADR-0038 carry-forward expiry: an empty month/day field means "no expiry" → null. */
@@ -807,6 +829,11 @@ const carryFlagField = (fd: FormData, name: string): boolean | undefined =>
  *  - marker present + a choosable method ⇒ that value = SET;
  *  - marker present + anything else (incl. 'none') ⇒ `null` = explicit CLEAR (omit the key).
  * Only the form that actually renders the dropdown (Earning Method) posts the marker.
+ *
+ * a76bbe93 — NO FORM RENDERS IT ANY MORE. The earning form shows the stored Earned to Date rule read-only and
+ * edits only the Entitlement rounding, so it posts no `roundingMethodRendered`, and every save PRESERVES
+ * `rounding_*`. The three parsers stay, unchanged, so a posted marker keeps its meaning and the service's
+ * tri-state contract is untouched (test/leave-rounding-persistence.test.ts still drives it directly).
  *
  * 8fec719e narrowed the accepted set to the TWO the reporter now has: 'custom' = SET, anything else
  * (including 'none' and the three retired methods) = CLEAR. The add-entitlement form no longer renders a
@@ -954,75 +981,13 @@ export async function countEmployeesInScopeAction(p: {
 export async function setLeaveTypeRulesAction(formData: FormData) {
   const s = await getSession();
   const t = await getTranslations('admin');
-  const id = String(formData.get('leaveTypeId') ?? '');
-  const num = (name: string): number | null | undefined => {
-    if (formData.get(name) == null) return undefined;
-    const raw = String(formData.get(name) ?? '');
-    if (raw === '') return null;
-    const n = Number(raw);
-    return Number.isFinite(n) ? n : null;
-  };
-  const earningRendered = formData.get('earningRendered') != null;
-  const carryRendered = formData.get('carryBlockRendered') != null;
-  // r299 (3de1453a) — "This is our Annual Leave", on its OWN marker. The Earning Method form renders the
-  // switch only where the administrator may change it; where it is locked (another type already is Annual
-  // Leave, the type is classified as something else, or it is Annual Leave by its code) it posts NO marker,
-  // so the role is untouched. The value is a hidden '1' / '0' rather than a checkbox's presence, because a
-  // switch the form disables while an earned method is chosen would otherwise post nothing and read as OFF.
-  const annualLeaveRendered = formData.get('annualLeaveRendered') != null;
+  // 3ac01b97 — the form is read by `leaveTypeRulesFromForm` below, shared with the tab's one Save.
+  const params = leaveTypeRulesFromForm(formData);
+  const id = params.id;
 
   let saved = { unconfiguredCleared: false };
   try {
-    saved = (await setLeaveTypeRules(s, {
-      id,
-      ...(annualLeaveRendered ? { isAnnualLeave: formData.get('isAnnualLeave') === '1' } : {}),
-      // Earning half — method + rounding. roundingMethodField already carries its own tri-state marker.
-      ...(earningRendered
-        ? {
-            accrualMethod: String(formData.get('method') ?? '') || null,
-            // bc36c768 — the accrual day rides the earningRendered marker, like the method it belongs to.
-            // `num` returns undefined when the FIELD IS ABSENT, and the editor renders it only for Monthly
-            // Accrual — so `?? null` deliberately CLEARS the stored day whenever the earning form saves
-            // any other choice. That is the intent: a credit day that belongs to a cadence this type no
-            // longer uses must not linger, waiting to surprise whoever switches back to monthly.
-            accrualDay: num('accrualDay') ?? null,
-            // NOT `?? null`. roundingMethodField already carries its own tri-state: undefined means the
-            // dropdown was not rendered, which the service reads as PRESERVE. Coercing that to null would
-            // clear the stored rounding for any form that ever stops rendering the control.
-            roundingMethod: roundingMethodField(formData),
-            // 9f5164d8 — the threshold rides the same marker as the dropdown, for the same reason and with
-            // the same NOT-`?? null` discipline. 8fec719e retired 'nearest_half' as a choice, so the editor
-            // no longer renders the field and this now reads as a CLEAR whenever the rounding form saves —
-            // deliberately: a threshold that belongs to a method nobody can pick must not linger.
-            roundingThreshold: roundingThresholdField(formData),
-            // 8fec719e — the custom rounding table, on the SAME marker as the method it belongs to.
-            roundingBands: roundingBandsField(formData),
-          }
-        : {}),
-      // 845903a3 (r313) — the ENTITLEMENT rounding rule, on its OWN marker rather than inside the
-      // `earningRendered` block above. It is rendered by the same form today, but the two are separate
-      // purposes and a form that ever renders one without the other must preserve the one it did not
-      // show. Reading its own marker is what makes that true by construction instead of by arrangement.
-      entitlementRoundingMethod: entitlementRoundingMethodField(formData),
-      entitlementRoundingBands: entitlementRoundingBandsField(formData),
-      // Carry half — enable flag, cap, expiry mode and both expiry shapes, plus the max-balance cap.
-      ...(carryRendered
-        ? {
-            carryForwardEnabled: formData.get('carryForwardEnabled') === 'on',
-            carryForwardMax: num('carryForwardMax') ?? null,
-            // 7cd914b1 — an EMPTY string posts as null, which CLEARS the percentage. That is deliberate:
-            // Fixed Maximum and None both post it empty, so a stored percentage cannot survive a switch
-            // away from percentage mode and quietly keep winning the resolution.
-            carryForwardPercent: num('carryForwardPercent') ?? null,
-            carryForwardExpiryMode: carryExpiryMode(formData),
-            carryForwardExpiryMonths: carryExpiryField(formData.get('carryForwardExpiryMonths')),
-            carryForwardExpiryMonth: carryExpiryField(formData.get('carryForwardExpiryMonth')),
-            carryForwardExpiryDay: carryExpiryField(formData.get('carryForwardExpiryDay')),
-            carryForwardIncludeEarned: formData.get('carryForwardIncludeEarned') === 'on',
-            maxBalanceDays: num('maxBalanceDays'),
-          }
-        : {}),
-    })) ?? { unconfiguredCleared: false };
+    saved = (await setLeaveTypeRules(s, params)) ?? { unconfiguredCleared: false };
   } catch (e) {
     // r303 (05db6aa7) — the ERROR, not its message. `fail()` reads `.message` off what it is given, so passing
     // the string put `?error=undefined` in the URL and every refusal of this form (the rounding table's
@@ -1058,6 +1023,80 @@ export async function setLeaveTypeRulesAction(formData: FormData) {
   // namespace, so the bare key threw MISSING_MESSAGE on every earning / carry save and the toast showed the
   // raw key path (pre-existing on main@60a40452, found by rendering the Annual Leave switch save).
   okEntitlements(t('leave.entitlementUpdatedToast'), id);
+}
+
+/**
+ * 3ac01b97 — WHAT THE EARNING METHOD OR CARRY FORWARD CARD POSTED, AS THE `setLeaveTypeRules` CALL IT ASKS FOR. Shared by
+ * `setLeaveTypeRulesAction` above and by the tab's one Save (`saveLeaveTypeTabAction`), so the markers mean the same
+ * thing whichever button sent the card. Not exported: every export of a 'use server' module is a callable action.
+ */
+function leaveTypeRulesFromForm(formData: FormData): Parameters<typeof setLeaveTypeRules>[1] {
+  const id = String(formData.get('leaveTypeId') ?? '');
+  const num = (name: string): number | null | undefined => {
+    if (formData.get(name) == null) return undefined;
+    const raw = String(formData.get(name) ?? '');
+    if (raw === '') return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  };
+  const earningRendered = formData.get('earningRendered') != null;
+  const carryRendered = formData.get('carryBlockRendered') != null;
+  // r299 (3de1453a) — "This is our Annual Leave", on its OWN marker. The Earning Method form renders the
+  // switch only where the administrator may change it; where it is locked (another type already is Annual
+  // Leave, the type is classified as something else, or it is Annual Leave by its code) it posts NO marker,
+  // so the role is untouched. The value is a hidden '1' / '0' rather than a checkbox's presence, because a
+  // switch the form disables while an earned method is chosen would otherwise post nothing and read as OFF.
+  const annualLeaveRendered = formData.get('annualLeaveRendered') != null;
+  return {
+    id,
+    ...(annualLeaveRendered ? { isAnnualLeave: formData.get('isAnnualLeave') === '1' } : {}),
+    // Earning half — method + rounding. roundingMethodField already carries its own tri-state marker.
+    ...(earningRendered
+      ? {
+          accrualMethod: String(formData.get('method') ?? '') || null,
+          // bc36c768 — the accrual day rides the earningRendered marker, like the method it belongs to.
+          // `num` returns undefined when the FIELD IS ABSENT, and the editor renders it only for Monthly
+          // Accrual — so `?? null` deliberately CLEARS the stored day whenever the earning form saves
+          // any other choice. That is the intent: a credit day that belongs to a cadence this type no
+          // longer uses must not linger, waiting to surprise whoever switches back to monthly.
+          accrualDay: num('accrualDay') ?? null,
+          // NOT `?? null`. roundingMethodField already carries its own tri-state: undefined means the
+          // dropdown was not rendered, which the service reads as PRESERVE. Coercing that to null would
+          // clear the stored rounding for any form that ever stops rendering the control.
+          roundingMethod: roundingMethodField(formData),
+          // 9f5164d8 — the threshold rides the same marker as the dropdown, for the same reason and with
+          // the same NOT-`?? null` discipline. 8fec719e retired 'nearest_half' as a choice, so the editor
+          // no longer renders the field and this now reads as a CLEAR whenever the rounding form saves —
+          // deliberately: a threshold that belongs to a method nobody can pick must not linger.
+          roundingThreshold: roundingThresholdField(formData),
+          // 8fec719e — the custom rounding table, on the SAME marker as the method it belongs to.
+          roundingBands: roundingBandsField(formData),
+        }
+      : {}),
+    // 845903a3 (r313) — the ENTITLEMENT rounding rule, on its OWN marker rather than inside the
+    // `earningRendered` block above. It is rendered by the same form today, but the two are separate
+    // purposes and a form that ever renders one without the other must preserve the one it did not
+    // show. Reading its own marker is what makes that true by construction instead of by arrangement.
+    entitlementRoundingMethod: entitlementRoundingMethodField(formData),
+    entitlementRoundingBands: entitlementRoundingBandsField(formData),
+    // Carry half — enable flag, cap, expiry mode and both expiry shapes, plus the max-balance cap.
+    ...(carryRendered
+      ? {
+          carryForwardEnabled: formData.get('carryForwardEnabled') === 'on',
+          carryForwardMax: num('carryForwardMax') ?? null,
+          // 7cd914b1 — an EMPTY string posts as null, which CLEARS the percentage. That is deliberate:
+          // Fixed Maximum and None both post it empty, so a stored percentage cannot survive a switch
+          // away from percentage mode and quietly keep winning the resolution.
+          carryForwardPercent: num('carryForwardPercent') ?? null,
+          carryForwardExpiryMode: carryExpiryMode(formData),
+          carryForwardExpiryMonths: carryExpiryField(formData.get('carryForwardExpiryMonths')),
+          carryForwardExpiryMonth: carryExpiryField(formData.get('carryForwardExpiryMonth')),
+          carryForwardExpiryDay: carryExpiryField(formData.get('carryForwardExpiryDay')),
+          carryForwardIncludeEarned: formData.get('carryForwardIncludeEarned') === 'on',
+          maxBalanceDays: num('maxBalanceDays'),
+        }
+      : {}),
+  };
 }
 
 
@@ -1267,8 +1306,9 @@ async function holidayFollowPath(
     country: country || undefined,
     year: year ? Number(year) : undefined,
   });
+  // 2f9fa1de — the screen pages over SETS (one line per multi-state holiday), so the row is found in the same grouping.
   const page = pageOfIndex(
-    rows.findIndex((r) => r.id === id),
+    groupHolidaySets(rows).findIndex((r) => r.ids.includes(id)),
     size,
   );
   return holidaysPath(formData, { country, year, page });
@@ -1312,20 +1352,37 @@ export async function saveHolidayAction(
   const country = String(formData.get('country') ?? 'MY');
   const holidayDate = String(formData.get('holidayDate') ?? '');
   const state = formData.has('state') ? String(formData.get('state') ?? '').trim() || null : undefined;
+  // 2f9fa1de — National / State is a multi-select. `statesPosted` says the picker was on the form, so no `states`
+  // at all means National; without it the older single `state` field (or nothing: leave the scope alone) applies.
+  const states = formData.has('statesPosted') ? formData.getAll('states').map((v) => String(v).trim()).filter(Boolean) : undefined;
+  // 2f9fa1de — "Gazetted Public Holiday" is the stored `tentative` flag inverted (gazetted = !tentative). The box
+  // shows for Public Holidays only; when it was not on the form, an edit leaves the flag alone and an add is gazetted.
+  const tentative = formData.has('gazettedPosted')
+    ? formData.get('gazetted') !== 'on'
+    : formData.has('tentative')
+      ? formData.get('tentative') === 'on'
+      : id
+        ? undefined
+        : false;
+  // 2f9fa1de — a Company Holiday belongs to a Holiday Group, chosen as `group:<id>` on Add (an existing row's scope
+  // is fixed). The service refuses a Company Holiday with no company or group. The dialog offers no company: a
+  // company-scoped row replaces that company's whole calendar for the year (core/holidays.ts Step 1).
+  const owner = String(formData.get('scopeOwner') ?? '').trim();
+  const holidayGroupId = owner.startsWith('group:') ? owner.slice('group:'.length) : null;
   const fields = {
     holidayDate,
     name: String(formData.get('name') ?? ''),
     holidayType: String(formData.get('holidayType') ?? 'public'),
     active: formData.get('active') === 'on',
     // ADR-0063: a provisional date for a not-yet-gazetted holiday (still counts as a holiday).
-    tentative: formData.get('tentative') === 'on',
+    tentative,
   };
   let rowId = id;
   try {
     if (id) {
-      await updateHoliday(s, { id, ...fields, state });
+      await updateHoliday(s, { id, ...fields, state, states });
     } else {
-      const created = await createHoliday(s, { country, ...fields, state: state ?? null });
+      const created = await createHoliday(s, { country, ...fields, tentative: tentative ?? false, state: state ?? null, states, holidayGroupId });
       rowId = created.id;
     }
   } catch (e) {
@@ -1340,7 +1397,13 @@ export async function saveHolidayAction(
 }
 
 export async function deleteHolidayAction(formData: FormData) {
-  const s = await getSession();
+  // Holiday security hotfix — requireAdmin() rather than the bare session, on every holiday and holiday-group
+  // action. Row security on holiday / holiday_group / holiday_group_holiday checks is_admin() only on rows WRITTEN,
+  // never on rows DELETED, so an ordinary member who POSTed one of these actions directly could remove holidays,
+  // groups or a group's ticks. The core writers now refuse a non-administrator too (assertHolidayAdmin in
+  // core/admin.ts); this is the outer gate, outside the try so a refusal is a redirect, not a message.
+  // test/holiday-admin-only-hotfix.test.ts pins both.
+  const s = await requireAdmin();
   const path = holidaysPath(formData);
   try {
     await deleteHoliday(s, { id: String(formData.get('id')) });
@@ -1355,7 +1418,7 @@ export async function deleteHolidayAction(formData: FormData) {
 // AND gain the master fields (code/description/active) plus the reporter's tick-list (holidayIds → the
 // holiday_group_holiday junction). The resolver UNIONs the ticked holidays with the automatic result.
 export async function createHolidayGroupAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try {
     await createHolidayGroup(s, {
       name: String(formData.get('name') ?? ''),
@@ -1376,7 +1439,7 @@ export async function createHolidayGroupAction(formData: FormData) {
 }
 
 export async function updateHolidayGroupAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   const id = String(formData.get('id'));
   try {
     await updateHolidayGroup(s, {
@@ -1398,7 +1461,7 @@ export async function updateHolidayGroupAction(formData: FormData) {
 }
 
 export async function deleteHolidayGroupAction(formData: FormData) {
-  const s = await getSession();
+  const s = await requireAdmin();
   try {
     await deleteHolidayGroup(s, { id: String(formData.get('id')) });
   } catch (e) {
@@ -1514,9 +1577,9 @@ export async function assignRoleAction(formData: FormData) {
       companyId: (formData.get('companyId') as string) || undefined,
     });
   } catch (e) {
-    fail(USERS, e);
+    fail(usersReturn(formData), e);
   }
-  ok(USERS);
+  ok(usersReturn(formData));
 }
 
 export async function revokeRoleAction(formData: FormData) {
@@ -1524,9 +1587,9 @@ export async function revokeRoleAction(formData: FormData) {
   try {
     await revokeRole(s, { roleAssignmentId: String(formData.get('roleAssignmentId')) });
   } catch (e) {
-    fail(USERS, e);
+    fail(usersReturn(formData), e);
   }
-  ok(USERS);
+  ok(usersReturn(formData));
 }
 
 // ADR-0072 — invitation-only account creation. Invite by email + role (+ optional company scope);
@@ -1563,9 +1626,9 @@ export async function archiveUserAction(formData: FormData) {
       archived: archived(formData),
     });
   } catch (e) {
-    fail(USERS, e);
+    fail(usersReturn(formData), e);
   }
-  ok(USERS);
+  ok(usersReturn(formData));
 }
 
 /**
@@ -1582,9 +1645,9 @@ export async function setAssistantGrantAction(formData: FormData) {
     if (String(formData.get('granted')) === 'true') await grantAssistant(s, { appUserId });
     else await revokeAssistant(s, { appUserId });
   } catch (e) {
-    fail(USERS, e);
+    fail(usersReturn(formData), e);
   }
-  ok(USERS);
+  ok(usersReturn(formData));
 }
 
 export async function revokeInvitationAction(formData: FormData) {
@@ -1868,8 +1931,13 @@ export async function deleteCompanyAction(fd: FormData) {
   okToast(ORG, t('deletedToast'));
 }
 
-export async function updateLeaveTypeAction(fd: FormData) {
-  const s = await getSession();
+/**
+ * 3ac01b97 — WHAT ONE LEAVE TYPE CARD POSTED, AS THE SERVICE CALL IT ASKS FOR. Shared by the card's own action
+ * (`updateLeaveTypeAction` below) and by the tab's one Save (`saveLeaveTypeTabAction`), so a card means exactly the
+ * same thing whichever button sent it: one translation, never two that drift. Not exported: every export of a
+ * 'use server' module is a callable action.
+ */
+function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params: Parameters<typeof updateLeaveType>[1] } {
   // Leave Type master page (feedback 097de541): the identity sub-form posts `identity=1` (marker) and edits
   // the free-text description alongside the name. OWN tri-state (mirrors backdating): only when the marker is
   // present do we forward `description`, so any other sub-form save leaves the description column untouched.
@@ -1946,16 +2014,24 @@ export async function updateLeaveTypeAction(fd: FormData) {
     employeeRemarkRequired?: boolean;
     hrRemarkRequired?: boolean;
   } = {};
+  // 0a9934e0 stage 1 — the two Required / Optional switches (attachment, reason) MOVED to Step 1's Application
+  // Fields, under their own `applicationFields=1` marker. The `document=1` card on tab 4 keeps the attachment
+  // details and the HR remark, and no longer posts the two switches, so it must not read them as off.
   if (touchDocument) {
     const afterRaw = String(fd.get('mandatoryAfterDays') ?? '').trim();
     const mbRaw = String(fd.get('maxFileSizeMb') ?? '').trim();
     docFields = {
-      requiresDocument: fd.get('requiresDocument') === 'on',
       mandatoryAfterDays: afterRaw === '' ? null : Number(afterRaw),
       allowedMimeTypes: fd.getAll('allowedMimeType').map(String),
       maxDocBytes: mbRaw === '' ? 10 * 1024 * 1024 : Math.round(Number(mbRaw) * 1024 * 1024),
-      employeeRemarkRequired: fd.get('employeeRemarkRequired') === 'on',
       hrRemarkRequired: fd.get('hrRemarkRequired') === 'on',
+    };
+  }
+  if (fd.get('applicationFields') === '1') {
+    docFields = {
+      ...docFields,
+      requiresDocument: fd.get('requiresDocumentValue') === 'required',
+      employeeRemarkRequired: fd.get('employeeRemarkRequiredValue') === 'required',
     };
   }
   // Unpaid payroll-impact: the sub-form posts `payrollImpact=1` (marker) so a rename / eligibility / durations
@@ -2102,47 +2178,10 @@ export async function updateLeaveTypeAction(fd: FormData) {
   const allowUplFields: { allowUnpaidLeave?: boolean } = touchAllowUpl
     ? { allowUnpaidLeave: fd.get('allowUnpaidLeaveValue') === 'yes' }
     : {};
-  // Employee Leave View Configuration (65dec703 / dup 1fedb473): the ESS-view checklist posts `essView=1`
-  // (marker) plus one checkbox per component (`essView_<key>`). An unchecked box does not post, so we build
-  // the COMPLETE map from the closed key list (checked ⇒ true/visible, absent ⇒ false/hidden) and replace
-  // the column wholesale. Any other sub-form save omits the marker ⇒ ess_view_config stays untouched.
-  // Consolidation (2bc2f2a3): the merged view-configuration sub-form posts BOTH markers (`essView=1` and
-  // `formula=1`) in ONE submit — selections land on ess_view_config, explanations on formula_explanations.
-  // The two tri-states stay independent so either marker alone still works.
-  const touchEssView = fd.get('essView') === '1';
-  const essViewFields = touchEssView
-    ? {
-        essViewConfig: Object.fromEntries(
-          ESS_VIEW_COMPONENT_KEYS.map((key) => [key, fd.get(`essView_${key}`) === 'on']),
-        ) as EssViewConfig,
-      }
-    : {};
-  // Leave Entitlement Formula Management (79011509, consolidated by 2bc2f2a3, narrowed by ed17a4f9): the
-  // view-configuration sub-form posts `formula=1` (marker) plus, per Leave Summary item, two free-text fields
-  // (`formula_<key>_description`, `formula_<key>_formula`). We build the COMPLETE { key: entry } map from
-  // LEAVE_EXPLANATION_KEYS, which ed17a4f9 reduced to exactly the ess-view key set (the summary's own items);
-  // a key the form never rendered posts nothing ⇒ '' ⇒ dropped by the service, which trims + drops blanks +
-  // normalises an all-blank map to null (clear). The third "Result / Date (optional)" field is gone at the
-  // reporter's request and is no longer read. Any other sub-form save omits the marker ⇒
-  // formula_explanations stays untouched (same tri-state guard as essView).
-  //
-  // Smart content reuse (ed17a4f9 §4) needs NOTHING here, and that is the design: the template only pre-fills
-  // the textareas, so what arrives in this FormData is whatever HR reviewed and left in the boxes. There is
-  // no separate "apply template" write path that could overwrite wording behind their back.
-  const touchFormula = fd.get('formula') === '1';
-  const formulaFields = touchFormula
-    ? {
-        formulaExplanations: Object.fromEntries(
-          LEAVE_EXPLANATION_KEYS.map((key) => [
-            key,
-            {
-              description: String(fd.get(`formula_${key}_description`) ?? ''),
-              formula: String(fd.get(`formula_${key}_formula`) ?? ''),
-            },
-          ]),
-        ) as LeaveFormulaConfig,
-      }
-    : {};
+  // bcf3c0ce (owner-approved plan): the `essView=1`, `formula=1`, `visibility=1` and `placement=1` markers are
+  // IGNORED. Employee Leave View Configuration, Employee Visibility and Employee Tab Placement left the leave
+  // type screen and the service no longer accepts those settings, so a stale form or hand-made POST that still
+  // carries one changes nothing.
   // Day Type Inclusion (feedback ef6d7146): the "Day Type Inclusion" sub-form posts `dayTypeInclusion=1`
   // (marker) plus one checkbox per day type (`dayType_<key>`). An unchecked box does not post, so we build the
   // COMPLETE five-key vector (checked ⇒ true/counted, absent ⇒ false/skipped) and hand it to the service,
@@ -2201,42 +2240,25 @@ export async function updateLeaveTypeAction(fd: FormData) {
     ? { leaveUnit: (fd.get('leaveUnitValue') === 'hour' ? 'hour' : 'day') as 'day' | 'hour' }
     : {};
   // Leave Year Type override (e1a51aea): the General step's "Leave Year Type" sub-step posts `yearCycle=1`
-  // (marker) plus a `yearCycleValue` select ('' = company default ⇒ null | a2a | c2c | a2c — all three
-  // values are LIVE since 18e15fc1). The raw value is forwarded UNSANITISED so the service rejects any
-  // unknown value loudly against its closed set — silently coercing here would store nothing and hide the
-  // error. Any other sub-form save omits the marker ⇒ tri-state untouched.
+  // (marker) plus a `yearCycleValue` select (a2a | c2c | a2c | event — all LIVE). The raw value is forwarded
+  // UNSANITISED so the service rejects any unknown value loudly against its closed set — silently coercing here
+  // would store nothing and hide the error. Any other sub-form save omits the marker ⇒ tri-state untouched.
+  // 2e1666ba rev 4 — "Company default" is no longer offered, so a blank is forwarded as '' (not null) and the
+  // service refuses it: the card's required field is the first guard, this is the one a hand-made POST meets.
   const touchYearCycle = fd.get('yearCycle') === '1';
   const yearCycleRaw = String(fd.get('yearCycleValue') ?? '').trim();
+  // 2e1666ba Part 3 — the Event / Lifetime Quota's three numbers post with the same sub-form. Forwarded raw (blank ⇒
+  // null) only when 'event' is chosen; the service validates them and clears all three for any other cycle.
+  const eventNumber = (key: string): number | null => {
+    const raw = String(fd.get(key) ?? '').trim();
+    return raw === '' ? null : Number(raw);
+  };
   const yearCycleFields = touchYearCycle
-    ? { yearCycleOverride: yearCycleRaw === '' ? null : yearCycleRaw }
-    : {};
-  // Leave Type Employee Visibility (7b11f1c1, simplified by 464b58e6): its own sub-form posts `visibility=1`
-  // (marker) plus ONE checkbox — `employeeCanApply`, whether employees may apply for this type. A checked box
-  // posts 'on', an unchecked box does not post, so with the marker present we forward a concrete boolean:
-  // checked ⇒ true, absent ⇒ false. Any other sub-form save omits the marker ⇒ the column stays untouched
-  // (same tri-state guard as essView/leaveUnit). The service rejects employeeCanApply=false on a
-  // statutory-entitlement type, and the form now shows that switch locked rather than refusing after Save.
-  //
-  // `visibleToEmployee` IS DELIBERATELY NOT FORWARDED HERE, and re-adding it would be a silent data change,
-  // not a tidy-up. Its checkbox is gone from that sub-form, so `fd.get('visibleToEmployee')` is absent on
-  // every visibility save — reading it would evaluate to FALSE and HIDE every leave type HR touched from the
-  // employee's Leave tab. The column keeps its single writer: the placement sub-form (`placement=1`), whose
-  // Hidden option maps onto it in core/admin.ts. core/admin.ts still accepts p.visibleToEmployee — the
-  // placement mapping and the service tests use it — only this form stops posting it.
-  const touchVisibility = fd.get('visibility') === '1';
-  const visibilityFields = touchVisibility ? { employeeCanApply: fd.get('employeeCanApply') === 'on' } : {};
-  // Leave grouping visibility (b653ac1b): its own sub-form posts `placement=1` (marker) plus a
-  // `placementValue` of primary | secondary | hidden. With the marker present we forward the chosen value so
-  // the service maps it onto ess_placement + the shared visible_to_employee switch (hidden ⇒ flag false). Any
-  // other sub-form save omits the marker ⇒ ess_placement + the flag stay untouched (same tri-state guard).
-  const touchPlacement = fd.get('placement') === '1';
-  const placementRaw = String(fd.get('placementValue') || '');
-  const placementFields = touchPlacement
     ? {
-        essPlacement: (['primary', 'secondary', 'hidden'].includes(placementRaw) ? placementRaw : 'secondary') as
-          | 'primary'
-          | 'secondary'
-          | 'hidden',
+        yearCycleOverride: yearCycleRaw,
+        ...(yearCycleRaw === 'event'
+          ? { eventDaysPerEvent: eventNumber('eventDaysPerEvent'), eventMaxEvents: eventNumber('eventMaxEvents'), eventMaxTotalDays: eventNumber('eventMaxTotalDays') }
+          : {}),
       }
     : {};
   // Custom validation messages (custom-messages migration): each rule's "Custom system message" textarea
@@ -2250,11 +2272,15 @@ export async function updateLeaveTypeAction(fd: FormData) {
   // a non-empty string stores the notice shown to employees on the leave apply form. Rides the SAME shared
   // customMessages JSONB + merge convention as the two block messages, so saving one never clobbers the others.
   const touchApplyNotice = fd.get('applyNotice') === '1';
+  // 0a9934e0 stage 1 — Minimum days per application posts `minDays=1` (marker) with the figure (blank ⇒ no
+  // minimum) and its own custom message; any other card leaves both untouched.
+  const touchMinDays = fd.get('minDays') === '1';
   const applyNoticeEnabled = fd.get('enableApplyNotice') === 'on';
   const customMessageFields =
-    touchBackdating || touchMinAdvance || touchApplyNotice
+    touchBackdating || touchMinAdvance || touchApplyNotice || touchMinDays
       ? {
           customMessages: {
+            ...(touchMinDays ? { minDaysPerApplication: String(fd.get('customMessageMinDays') ?? '').trim() } : {}),
             ...(touchBackdating ? { backdatingLimitDays: String(fd.get('customMessageBackdating') ?? '').trim() } : {}),
             ...(touchMinAdvance ? { minAdvanceDays: String(fd.get('customMessageMinAdvance') ?? '').trim() } : {}),
             ...(touchApplyNotice
@@ -2289,12 +2315,17 @@ export async function updateLeaveTypeAction(fd: FormData) {
         }
       : { employeeCancelApproved: false };
   const leaveTypeId = String(fd.get('id'));
-  try {
-    await updateLeaveType(s, {
+  // AI-native S6b: "Keep this type's name from the AI" posts its own `aiSensitivity=1` marker, so an unticked box is
+  // a real choice and any other sub-form leaves the mark untouched (tri-state).
+  const aiSensitiveFields = fd.get('aiSensitivity') === '1' ? { aiSensitive: fd.get('aiSensitive') === 'on' } : {};
+  return {
+    touchIdentity,
+    params: {
       id: leaveTypeId,
       a2cInBackground: true,
       name: String(fd.get('name') ?? '').trim(),
       ...identityFields,
+      ...aiSensitiveFields,
       eligibility,
       probationEligibility,
       durations,
@@ -2306,20 +2337,36 @@ export async function updateLeaveTypeAction(fd: FormData) {
       ...negativeBalanceFields,
       ...balanceSourceFields,
       ...allowUplFields,
-      ...essViewFields,
-      ...formulaFields,
       ...dayTypeInclusionFields,
+      // 0a9934e0 stage 1 — the minimum (blank ⇒ null) and the Leave Duration Calculation choice, each on its marker.
+      ...(touchMinDays
+        ? {
+            minDaysPerApplication: String(fd.get('minDaysPerApplication') ?? '').trim() === ''
+              ? null
+              : Number(String(fd.get('minDaysPerApplication')).trim()),
+          }
+        : {}),
+      ...(fd.get('counting') === '1'
+        ? { counting: (fd.get('countingValue') === 'working_days' ? 'working_days' : 'calendar_days') as 'calendar_days' | 'working_days' }
+        : {}),
       ...overrideRulesFields,
       ...visualFields,
       ...leaveUnitFields,
       ...yearCycleFields,
-      ...visibilityFields,
-      ...placementFields,
       ...customMessageFields,
       ...cancelApprovedFields,
       // 4ec5a940 — optional "why the change was made" note, recorded on the audit event.
       reason: String(fd.get('reason') || '') || null,
-    });
+    },
+  };
+}
+
+export async function updateLeaveTypeAction(fd: FormData) {
+  const s = await getSession();
+  const { touchIdentity, params } = leaveTypeUpdateFromForm(fd);
+  const leaveTypeId = params.id;
+  try {
+    await updateLeaveType(s, params);
   } catch (e) {
     // Edit Leave Type Code (a7194511): the identity/rename form lives on the Entitlements tab (the per-type
     // config panel), so a failed save — e.g. the duplicate-code / statutory-lock validation — returns there so
@@ -2360,10 +2407,176 @@ export async function updateLeaveTypeAction(fd: FormData) {
     `${ENTITLEMENTS}?toast=${encodeURIComponent(t(touchIdentity ? 'codeSavedToast' : 'savedToast'))}#type-${leaveTypeId}`,
   );
 }
+/**
+ * 3ac01b97 (owner-approved plan) — THE ONE SAVE OF A LEAVE TYPE TAB.
+ *
+ * The tab's save bar sends every card the administrator changed, in screen order, exactly as each card's form would
+ * have posted it (the approval rules editor sends its list and the versions it loaded). Each card is read by the
+ * same translation its own action uses (`leaveTypeUpdateFromForm` / `leaveTypeRulesFromForm`), and
+ * core/leave-type-tab-save.ts applies them through the same services in ONE transaction: one audit event per card,
+ * and if any card is refused nothing on the tab is saved. Cards nobody changed are not sent, so nothing of theirs is
+ * written.
+ *
+ * It answers with a value and never redirects, so the administrator stays on the same tab; the bar redraws the page
+ * below the frame (lib/action-navigation.ts) and shows "Saved", or names each refused card's problem on that card.
+ * Same guard as the page (`requireAdmin`); the per-card actions stay for every other caller.
+ */
+export type LeaveTypeTabCard =
+  | { kind: 'type' | 'rules' | 'defaultTable'; entries: [string, string][] }
+  | { kind: 'approvalRules'; rules: unknown; basis: { lineageId: string; version: number }[] };
+export type LeaveTypeTabCardError = { index: number; error: string; code?: string; row?: number | null };
+export type SaveLeaveTypeTabResult = { ok: true; saved: number } | { ok: false; errors: LeaveTypeTabCardError[] };
+
+/** The most fields one card posts is the view configuration's; the bound only refuses a hand-made request. */
+const LEAVE_TYPE_TAB_MAX_FIELDS = 400;
+
+/** One card as the service command it asks for; null when the request is not something a card can post. */
+function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): LeaveTypeTabCommand | null {
+  if (!card || typeof card !== 'object') return null;
+  if (card.kind === 'approvalRules') {
+    const basis = Array.isArray(card.basis) ? card.basis.map((b) => ({ lineageId: String(b?.lineageId), version: Number(b?.version) })) : [];
+    return { kind: 'approvalRules', rules: card.rules, basis };
+  }
+  if (!Array.isArray(card.entries) || card.entries.length > LEAVE_TYPE_TAB_MAX_FIELDS) return null;
+  const form = new FormData();
+  for (const entry of card.entries) {
+    if (!Array.isArray(entry) || entry.length !== 2) return null;
+    form.append(String(entry[0]), String(entry[1]));
+  }
+  // Every card is applied to the tab's leave type; whatever id a card carried is replaced, never trusted.
+  if (card.kind === 'type') {
+    form.set('id', leaveTypeId);
+    const { touchIdentity, params } = leaveTypeUpdateFromForm(form);
+    return { kind: 'type', identity: touchIdentity, params };
+  }
+  if (card.kind === 'rules') {
+    form.set('leaveTypeId', leaveTypeId);
+    return { kind: 'rules', params: leaveTypeRulesFromForm(form) };
+  }
+  if (card.kind === 'defaultTable') {
+    // The same reading as setLeaveTypeDefaultTemplateAction (app/admin/leave/entitlements/templates/actions.ts):
+    // an empty choice is the real instruction "no default".
+    return { kind: 'defaultTable', templateLineageId: String(form.get('defaultTemplateLineageId') ?? '').trim() || null };
+  }
+  return null;
+}
+
+export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards: LeaveTypeTabCard[]; tab?: string }): Promise<SaveLeaveTypeTabResult> {
+  const s = await requireAdmin();
+  const t = await getTranslations('admin.leaveConfigTypes.saveBar');
+  const leaveTypeId = String(input?.leaveTypeId ?? '');
+  const cards = Array.isArray(input?.cards) ? input.cards : [];
+  const commands = cards.map((card) => leaveTypeTabCommandFrom(card, leaveTypeId));
+  if (commands.length === 0 || commands.some((c) => c === null)) return { ok: false, errors: [{ index: -1, error: t('invalid') }] };
+  let outcome: LeaveTypeTabOutcome;
+  try {
+    outcome = await saveLeaveTypeTab(s, {
+      leaveTypeId,
+      commands: commands as LeaveTypeTabCommand[],
+      tab: typeof input?.tab === 'string' ? input.tab : undefined,
+    });
+  } catch (e) {
+    if (e instanceof LeaveTypeTabError) return { ok: false, errors: [{ index: -1, error: t(e.code === 'notFound' ? 'notFound' : 'invalid') }] };
+    console.error('saveLeaveTypeTabAction — unexpected failure:', e);
+    return { ok: false, errors: [{ index: -1, error: publicErrorMessage(e) }] };
+  }
+  if (!outcome.ok) {
+    // Each refusal worded as the card's own Save worded it (updateLeaveTypeAction, setLeaveTypeRulesAction,
+    // setLeaveTypeDefaultTemplateAction, saveLeaveTypeApprovalRulesAction), on the card that was refused.
+    const payroll = await getTranslations('payrollLeaveFollowup');
+    const leave = await getTranslations('admin.leave');
+    const rules = await getTranslations('leaveApprovalRules.errors');
+    const selection = await getTranslations('admin.entitlementSelection');
+    const overlapMessage = (e: OverlappingEntitlementSelectionError) =>
+      selection('overlapRefused', {
+        count: e.conflictCount,
+        names: e.conflicts
+          .slice(0, 3)
+          .map((c) => `${c.name}${c.employeeCode ? ` (${c.employeeCode})` : ''}: ${c.tables.map((x) => x.name).join(' + ')}`)
+          .join('; '),
+      });
+    const errors = outcome.failures.map(({ index, error: e }): LeaveTypeTabCardError => {
+      // 16282297 — the Entitlement tab's overlap guard: named employees and tables, worded for the tab.
+      if (e instanceof OverlappingEntitlementSelectionError) {
+        return { index, error: overlapMessage(e), code: 'overlap' };
+      }
+      if (commands[index]?.kind === 'approvalRules') {
+        if (e instanceof LeaveRuleError) return { index, error: rules(e.code, { row: e.row ?? 0 }), code: e.code, row: e.row };
+        console.error('saveLeaveTypeTabAction — approval rules card failed:', e);
+        return { index, error: rules('failed'), code: 'failed', row: null };
+      }
+      if (e instanceof LeavePayrollBusyError || e instanceof LeavePayrollClosedError) {
+        return { index, error: payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed') };
+      }
+      const raw = e instanceof Error ? e.message : String(e);
+      if (raw.startsWith('Failed query:')) {
+        console.error('saveLeaveTypeTabAction — database error while saving a leave type card:', e);
+        return { index, error: leave('saveDatabaseError') };
+      }
+      return { index, error: publicErrorMessage(e) };
+    });
+    return { ok: false, errors };
+  }
+  // After the commit, never inside it: the same catch-up the per-card actions start, and for the same reason — each
+  // employee's recalculation reads the COMMITTED configuration (see setLeaveTypeRulesAction). Best effort, as there.
+  const asOf = todayInKualaLumpur();
+  if (outcome.unconfiguredCleared) {
+    try {
+      if (s.userId) await createLeaveRecalcJob(s, { leaveTypeId, trigger: 'leave_type_rules', asOf });
+      else await reprojectEntitlementForLeaveTypeCohort(s, { leaveTypeId, trigger: 'leave_type_rules' });
+    } catch (e) {
+      console.error(`leave-type cohort catch-up failed for leave type ${leaveTypeId}:`, e);
+    }
+  }
+  if (outcome.defaultTableSaved) {
+    try {
+      if (s.userId) await createLeaveRecalcJob(s, { leaveTypeId, trigger: 'leave_type_default_table', asOf });
+      else await reprojectEntitlementForLeaveTypeCohort(s, { leaveTypeId, trigger: 'leave_type_default_table' });
+    } catch (e) {
+      console.error(`entitlement recompute after leave_type_default_table failed for leave type ${leaveTypeId}:`, e);
+    }
+  }
+  return { ok: true, saved: commands.length };
+}
+
 export async function archiveLeaveTypeAction(fd: FormData) {
   const s = await getSession();
-  try { await archiveLeaveType(s, { id: String(fd.get('id')), archived: archived(fd) }); } catch (e) { fail(LEAVE, e); }
+  // 9fc1a7ab — "Make active" on the Leave Policy tab's Review & Activate posts here too, and returns there (on the same
+  // leave type) so a refusal is read beside the checks that explain it. Every other caller keeps today's return.
+  const id = String(fd.get('id'));
+  if (fd.get('returnTo') === 'policy') {
+    const anchor = /^[0-9a-f-]{36}$/i.test(id) ? `#type-${id}` : '';
+    try { await archiveLeaveType(s, { id, archived: archived(fd) }); } catch (e) {
+      redirect(`/admin/leave-config/policy?error=${encodeURIComponent(publicErrorMessage(e))}${anchor}`);
+    }
+    redirect(`/admin/leave-config/policy${anchor}`);
+  }
+  try { await archiveLeaveType(s, { id, archived: archived(fd) }); } catch (e) { fail(LEAVE, e); }
   ok(LEAVE);
+}
+/**
+ * 9fc1a7ab (Stage 1) — "Duplicate as new leave type". Copies the source type's settings and entitlement tables (never
+ * balances or history) into a new, INACTIVE type and opens it on the Leave Policy tab, where Review & Activate says
+ * what is left to do before it is made active. requireAdmin, like every other leave type command here; the service
+ * runs under the session's tenant and row-level security. Redirects without revalidating (FUTURE-BUILD-CONTRACT rule
+ * 4): the target page is rendered fresh by the navigation itself.
+ */
+export async function duplicateLeaveTypeAction(fd: FormData) {
+  const s = await requireAdmin();
+  const sourceId = String(fd.get('sourceId') ?? '');
+  const sourceRef = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sourceId) ? sourceId : '';
+  let created: { id: string; tablesCopied: number };
+  try {
+    created = await duplicateLeaveType(s, {
+      sourceId,
+      code: String(fd.get('code') ?? ''),
+      name: String(fd.get('name') ?? ''),
+    });
+  } catch (e) {
+    redirect(`${LEAVE}?duplicate=${sourceRef}&error=${encodeURIComponent(publicErrorMessage(e))}${sourceRef ? `#type-${sourceRef}` : ''}`);
+  }
+  const t = await getTranslations('admin.leaveConfigTypes.duplicate');
+  redirect(`/admin/leave-config/policy?toast=${encodeURIComponent(t('done', { tables: created!.tablesCopied }))}#type-${created!.id}`);
 }
 export async function deleteLeaveTypeAction(fd: FormData) {
   const s = await getSession();

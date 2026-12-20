@@ -1,4 +1,6 @@
 import { manualEpfPercentageRates } from './epf-election';
+import type { EpfRateRounding } from './epf-rounding';
+import type { SocsoCategoryBasisV1, SocsoEisResidencyV1 } from './socso-category';
 import {type SavedTaxCircumstance,readSavedTaxCircumstance} from './tax-circumstance';
 import { readPcbNonCash, type NonCashAmounts } from '../noncash-benefits';
 /**
@@ -55,11 +57,21 @@ export class StatutoryRulesetMalformedError extends Error {
   }
 }
 
-export type PcbCalculationScheme = 'resident' | 'non_resident' | 'rep' | 'knowledge_worker' | 'c_suite';
+export type PcbCalculationScheme = 'resident' | 'non_resident' | 'rep' | 'knowledge_worker' | 'c_suite' | 'custom_fixed' | 'custom_rate';
+/** ADR 0183 — the `pcbMeta` stamp of a custom PCB payslip: the method, the number HR saved, and the remuneration. */
+export type CustomPcbMeta = {
+  calculationScheme: 'custom_fixed' | 'custom_rate';
+  customPcb: { amount: number } | { rate: number };
+  trace: { remuneration: number; additional: number; amount: number } | { remuneration: number; additional: number; rate: number };
+  taxCircumstance?: SavedTaxCircumstance;
+  taxSelectionId?: string;
+  taxSelectionVersion?: number;
+  taxSelectionSource?: 'income_tax_resident';
+};
 /** Resolve the explicit HR declaration; legacy residency is consulted only when no scheme is saved. */
 export function resolvePcbCalculationScheme(value: string | null | undefined, resident = true): PcbCalculationScheme {
   const scheme = value ?? (resident ? 'resident' : 'non_resident');
-  if (!['resident', 'non_resident', 'rep', 'knowledge_worker', 'c_suite'].includes(scheme)) {
+  if (!['resident', 'non_resident', 'rep', 'knowledge_worker', 'c_suite', 'custom_fixed', 'custom_rate'].includes(scheme)) {
     throw new StatutoryRulesetMalformedError('Unknown PCB calculation scheme');
   }
   return scheme as PcbCalculationScheme;
@@ -139,7 +151,40 @@ export type EpfElection = {
   employeeAmount?: number | null;
   /** Item 70b14723 — the typed monthly employer share in RM. Same reading as `employeeAmount`. */
   employerAmount?: number | null;
+  /** Board e742b5d2 — the company's EPF Contribution Rounding Method (company_statutory_my.epf_rate_rounding).
+   *  Read ONLY where a share comes from an entered percentage: Manual (by percentage) both sides, Top-up any
+   *  side with a top-up rate, Semi-Auto the employee side, and an unconverted legacy voluntary_excess side
+   *  with an elected rate. Auto (statutory), Exempt and Manual amount never read it. Undefined/null ⇒ 'table'.
+   *  See `epfElectedWageCents` and the ADR-0158 addendum (2026-11-30). */
+  rounding?: EpfRateRounding | null;
 };
+
+// Board e742b5d2 — Round by Table ('table') or Round to Next Ringgit ('next_ringgit'); see ./epf-rounding.
+export type { EpfRateRounding } from './epf-rounding';
+
+/** The rounding method an election is charged under. Anything but an explicit 'next_ringgit' is the table. */
+function epfElectedRounding(election?: EpfElection): EpfRateRounding {
+  return election?.rounding === 'next_ringgit' ? 'next_ringgit' : 'table';
+}
+
+/** The KWSP wage step for a month's wage in integer cents: RM20 up to RM5,000, RM100 up to RM20,000, RM1 above. */
+function epfWageIncrement(cents: number): 20 | 100 | 1 {
+  return cents <= 500000 ? 20 : cents <= 2000000 ? 100 : 1;
+}
+
+/**
+ * Board e742b5d2 — THE ONE PLACE THE ROUNDING METHOD DECIDES WHICH WAGE AN ENTERED PERCENTAGE IS APPLIED TO.
+ * 'table' returns the wage rounded UP to its KWSP step (the band ceiling); 'next_ringgit' returns the actual
+ * wage unchanged. Integer cents in and out, so the step is exact. The contribution itself is then always
+ * rounded up to the next RM1 by the caller; the setting never rounds the salary or the EPF wage itself.
+ */
+function epfElectedWageCents(actualCents: number, rounding: EpfRateRounding): number {
+  if (rounding === 'next_ringgit') return actualCents;
+  const step = epfWageIncrement(actualCents) * 100;
+  const rounded = Math.ceil(actualCents / step) * step;
+  if (!Number.isSafeInteger(rounded)) throw new Error('EPF percentage wage exceeds supported precision.');
+  return rounded;
+}
 
 /**
  * ══ ITEM 70b14723 — THE TYPED AMOUNT, SUBSTITUTED PER SIDE. THE ONE PLACE IT HAPPENS. ══
@@ -303,10 +348,22 @@ export function epf(
   // i-Topup / voluntary excess can only RAISE a side above the statutory floor. `resolveEpfRates`
   // floors the elected rate at statutory, and the schedule amount is itself ≥ the statutory percentage
   // of the base, so `max` here is what makes an under-floor election a no-op rather than a reduction.
+  //
+  // Board e742b5d2 — an unconverted legacy Top-up row (voluntary_excess with an employer rate) is an entered
+  // percentage, so the company's rounding method decides the wage its ELECTED rate is applied to. Today's raise
+  // stays on the actual base exactly as before, so under 'next_ringgit' this is today's arithmetic to the sen
+  // (ceil is monotone: max(ceil(b·e), ceil(b·max(e,f))) = ceil(b·max(e,f))), and under 'table' an election below
+  // the floor still changes nothing (the row is already ≥ the floor rate on the band ceiling). Auto never
+  // enters this block.
   if (election?.mode === 'voluntary_excess') {
     const { employeeRate, employerRate } = resolveEpfRates(base, cfg, election);
-    if (election?.employeeRate != null) employee = Math.max(employee, ceilRinggit(base * employeeRate));
-    if (election?.employerRate != null) employer = Math.max(employer, ceilRinggit(base * employerRate));
+    const rounding = epfElectedRounding(election);
+    const electedBase = rounding === 'next_ringgit' ? base : epfElectedWageCents(Math.round(base * 100), rounding) / 100;
+    // `resolved` is resolveEpfRates' max(elected, statutory) on the actual base — today's raise, unchanged.
+    const raise = (current: number, elected: number, resolved: number) =>
+      Math.max(current, ceilRinggit(base * resolved), ceilRinggit(electedBase * elected));
+    if (election?.employeeRate != null) employee = raise(employee, election.employeeRate, employeeRate);
+    if (election?.employerRate != null) employer = raise(employer, election.employerRate, employerRate);
     if (sink?.lookup && (employee !== sink.lookup.scheduleEmployee || employer !== sink.lookup.scheduleEmployer)) {
       sink.lookup.raisedByElection = true;
     }
@@ -412,15 +469,27 @@ export type StatutoryTraceV1 = {
   version: 1;
   rulesetVersion: string;
   epf: EpfTraceV1;
-  socso: ScheduleTraceV1<SocsoNotApplicableReason> & { category: 1 | 2 };
+  /** `categoryBasis` (board f9b437f4): present for a non-citizen on Auto only — the entry age that chose the category
+   *  and where the entry date came from. Read by the payroll checks and the explanation, never by arithmetic. */
+  socso: ScheduleTraceV1<SocsoNotApplicableReason> & { category: 1 | 2; categoryBasis?: SocsoCategoryBasisV1 };
   skbbk: ScheduleTraceV1<SkbbkNotApplicableReason>;
+  /** `notApplicable: 'non_citizen'` keeps its code for every trace already written; from revision 3 it means "foreign
+   *  for SOCSO and EIS" (`socsoEisResidency` below), no longer EPF citizenship. */
   eis: ScheduleTraceV1<EisNotApplicableReason>;
+  /** Board f9b437f4 revision 3 — who SOCSO and EIS treated as Malaysian, and why (the Nationality, a blank Nationality
+   *  calculated as Malaysian, or the Permanent Resident tick). Absent on traces written before revision 3, which
+   *  followed EPF citizenship. Read by the explanation, never by arithmetic; carries no nationality text. */
+  socsoEisResidency?: SocsoEisResidencyV1;
 };
 /** What the kernel passes to ask for the trace: the not-applicable reasons only it can name, derived once
  *  from the same expressions that set `subjectToSocso` / `eisEligible`. */
 export type StatutoryTraceRequest = {
   socsoNotApplicable?: SocsoNotApplicableReason;
   eisNotApplicable?: EisNotApplicableReason;
+  /** Board f9b437f4 — how Auto chose a foreign worker's SOCSO category (`autoSocsoCategoryMY`'s basis); absent otherwise. */
+  socsoCategoryBasis?: SocsoCategoryBasisV1;
+  /** Board f9b437f4 revision 3 — the SOCSO and EIS residency the kernel used (`socsoEisResidencyMY`). */
+  socsoEisResidency?: SocsoEisResidencyV1;
 };
 
 type EpfSelection = { age?: number | null; citizenship?: EpfCitizenship; wageMonth?: string };
@@ -531,25 +600,38 @@ function epfTopupWorking(
   const band = bands && actualWage <= scheduleMax ? bandFor(bands, actualWage) : null;
   const eligible = actualWage > 0 && age < EPF_NO_CONTRIB_AGE;
 
+  // Board e742b5d2 — the company's rounding method decides the wage the top-up RATE is applied to: the band
+  // ceiling under 'table', the actual wage under 'next_ringgit' (today's arithmetic). The statutory floor is the
+  // same table amount (or the statutory percentage on the actual wage) under both, and max(floor, formula) stays.
+  const rounding = epfElectedRounding(election);
+  const bases = legacyForeign && normal > 0 && bonus > 0 ? [normal, bonus] : [actualWage];
+  const electedBases = bases.map(base => epfElectedWageCents(Math.round(base * 100), rounding));
   const side = (savedRate: number | null | undefined, statRate: number, bandAmount?: number): EpfTopupSide => {
-    const bases = legacyForeign && normal > 0 && bonus > 0 ? [normal, bonus] : [actualWage];
-    const atRate = (rate: number) => bases.map(base => ({
-      wage: base,
-      amount: epfContributionAtRate(Math.round(base * 100), rate),
-    }));
-    const statutoryAmount = !eligible ? 0 : bandAmount ?? atRate(statRate).reduce((sum, part) => sum + part.amount, 0);
+    const statutoryAmount = !eligible ? 0
+      : bandAmount ?? bases.reduce((sum, base) => sum + epfContributionAtRate(Math.round(base * 100), statRate), 0);
     const trace = { savedRate: savedRate ?? null, statutoryAmount };
     if (!(savedRate != null && savedRate > 0) || !eligible) {
       return { ...trace, amount: statutoryAmount };
     }
     const rate = topupRate(statRate, savedRate);
-    const parts = atRate(rate);
+    const parts = electedBases.map((electedCents, i) => ({
+      // The wage the rate was applied to: the stream itself under 'next_ringgit' (as before), its band ceiling under 'table'.
+      wage: rounding === 'next_ringgit' ? bases[i] : electedCents / 100,
+      amount: epfContributionAtRate(electedCents, rate),
+    }));
     const formulaAmount = parts.reduce((sum, part) => sum + part.amount, 0);
     return { ...trace, rate, formulaAmount, amount: Math.max(statutoryAmount, formulaAmount), ...(parts.length > 1 ? { parts } : {}) };
   };
+  const single = bases.length === 1;
   return {
     category: 'topup_percentage' as const,
     actualWage,
+    rounding,
+    // The rounded wage and its step are recorded for Round by Table only, and only on a single wage stream; a
+    // pre-Part-F split month records each rounded stream on its `parts` instead.
+    ...(rounding === 'table' && single && eligible
+      ? { roundedWage: electedBases[0] / 100, increment: epfWageIncrement(cents) }
+      : {}),
     employee: side(election.employeeRate, employeeRate, band?.employee),
     employer: side(election.employerRate, employerRate, bonusRule ? bonusRule.amount : band?.employer),
     schedulePart: legacyForeign ? undefined : part,
@@ -625,31 +707,72 @@ function epfEnteredRateWorking(
   if (employeeRate == null) return undefined;
   const actualWage = round2(Math.max(0, wage) + Math.max(0, additional));
   const cents = Math.round(actualWage * 100);
-  const increment = cents <= 500000 ? 20 : cents <= 2000000 ? 100 : 1;
-  const roundedCents = Math.ceil(cents / (increment * 100)) * increment * 100;
-  if (!Number.isSafeInteger(roundedCents)) throw new Error('EPF percentage wage exceeds supported precision.');
+  // Board e742b5d2 — Round by Table applies the rate to the wage's RM20 / RM100 / RM1 step (today's behaviour
+  // for Manual and Semi-Auto); Round to Next Ringgit applies it to the actual wage. Both round the contribution
+  // up to the next RM1.
+  const rounding = epfElectedRounding(election);
+  const electedCents = epfElectedWageCents(cents, rounding);
   const entered = (rate: number) => ({
-    method: 'entered_rate' as const, rate, amount: epfContributionAtRate(roundedCents, rate),
+    method: 'entered_rate' as const, rate, amount: epfContributionAtRate(electedCents, rate),
   });
   const employer = manual ? entered(manual.employerRate) : semiAutoEmployer(wage, additional, cfg, sel);
+  // Semi-Auto under Round to Next Ringgit never falls below the legal minimum: the statutory employee amount of
+  // the same Part A / C / E / F selection its employer share uses. Not applied under Round by Table, so a legacy
+  // below-11% Semi-Auto row keeps its figure. Manual has no floor (ADR-0158).
+  const formula = entered(employeeRate);
+  const statutoryEmployee = !manual && rounding === 'next_ringgit' ? semiAutoStatutoryEmployee(wage, additional, cfg, sel) : null;
+  const employee = statutoryEmployee == null ? formula
+    : { ...formula, formulaAmount: formula.amount, statutoryAmount: statutoryEmployee, amount: Math.max(formula.amount, statutoryEmployee) };
   return {
-    actualWage, roundedWage: roundedCents / 100, increment,
-    employee: entered(employeeRate), employer,
+    actualWage, rounding, roundedWage: electedCents / 100,
+    ...(rounding === 'table' ? { increment: epfWageIncrement(cents) } : {}),
+    employee, employer,
     ...('schedulePart' in employer && (!sel?.wageMonth || sel.wageMonth >= '2022-07')
       ? { scheduleEffectiveFrom: !sel?.wageMonth || sel.wageMonth >= EPF_PART_F_START ? '2025-10-01' : '2022-07-01' }
       : {}),
   };
 }
 
+/**
+ * Board e742b5d2 — the statutory EMPLOYEE amount for a Semi-Auto employee, from the same Part selection
+ * `semiAutoEmployer` makes for the employer share, so the two shares stand on one rule. The floor Round to
+ * Next Ringgit keeps under a Semi-Auto employee rate. Part A (and pre-Part-F Part B): the published Part A
+ * employee column, or 11% of the wage above RM20,000; Part C (and pre-Part-F Part D): the Part C 5.5% column,
+ * or 5.5% above RM20,000; Part E: 0%; Part F: 2% of the month's wage; age 75 and over or no wage: nothing.
+ * Every percentage is applied in integer cents and rounded up to RM1.
+ */
+function semiAutoStatutoryEmployee(
+  wage: number, additional: number, cfg: StatutoryRuleset['epf'], sel?: EpfSelection,
+): number {
+  const base = round2(Math.max(0, wage) + Math.max(0, additional));
+  if (base === 0 || (sel?.age != null && sel.age >= EPF_NO_CONTRIB_AGE)) return 0;
+  const senior = sel?.age != null && sel.age >= EPF_SENIOR_AGE;
+  const foreign = sel?.citizenship === 'non_citizen';
+  const preF = foreign && !!sel?.wageMonth && sel.wageMonth < EPF_PART_F_START;
+  const cents = Math.round(base * 100);
+  if (foreign && !preF) return epfContributionAtRate(cents, cfg.nonCitizenEmployeeRate ?? 0.02);
+  if (senior && !foreign && sel?.citizenship !== 'pr') return 0; // Part E
+  const partC = senior; // Part C (PR 60+) or, before Part F, Part D (non-citizen 60+)
+  const scheduleMax = partC ? EPF_SCHEDULE_MAX : cfg.scheduleMax ?? EPF_SCHEDULE_MAX;
+  if (base > scheduleMax) return epfContributionAtRate(cents, partC ? EPF_PART_C_EMPLOYEE_RATE : cfg.employeeRate);
+  return bandFor(partC ? EPF_PART_C : cfg.partA ?? MY_EPF_THIRD_SCHEDULE_PART_A, base).employee;
+}
+
 /** Flat-rate EPF side (non-citizen 2%/2%), round up to RM1; respects exempt / i-Topup excess and the
  *  b6dbadc5 additive top-up (2% + increment). */
 /** Item 69d6ed3c — returns the rate it applied beside the amount, so the trace names the rate the amount
  *  actually came from (this was `epfFlatSide`, which returned the amount alone). */
-function epfFlatSideRate(base: number, statRate: number, electedRate: number | null | undefined, mode: string) {
+/** Board e742b5d2 — `rounding` is read only for a legacy voluntary_excess side with an elected rate: the elected
+ *  rate is applied to the wage that method gives (`epfElectedWageCents`) beside today's figure on the actual
+ *  base, so 'next_ringgit' is byte-identical to before and Auto / exempt never read it. */
+function epfFlatSideRate(base: number, statRate: number, electedRate: number | null | undefined, mode: string, rounding: EpfRateRounding = 'table') {
   if (mode === 'exempt' || statRate === 0 || base <= 0) return { amount: 0, rate: mode === 'exempt' ? 0 : statRate };
-  const rate = mode === 'voluntary_excess' && electedRate != null ? Math.max(electedRate, statRate)
-    : statRate;
-  return { amount: ceilRinggit(base * rate), rate };
+  const elected = mode === 'voluntary_excess' && electedRate != null ? electedRate : null;
+  const rate = elected != null ? Math.max(elected, statRate) : statRate;
+  const amount = ceilRinggit(base * rate);
+  if (elected == null || rounding === 'next_ringgit') return { amount, rate };
+  const electedBase = epfElectedWageCents(Math.round(base * 100), rounding) / 100;
+  return { amount: Math.max(amount, ceilRinggit(electedBase * elected)), rate };
 }
 
 /**
@@ -766,10 +889,11 @@ function epfContributionByRule(
   if (citizenship === 'non_citizen' || (citizenship === 'pr' && senior)) {
     const eeRate = cfg.nonCitizenEmployeeRate ?? 0.02;
     const erRate = cfg.nonCitizenEmployerRate ?? 0.02;
-    const eeNormal = epfFlatSideRate(wage, eeRate, election?.employeeRate, mode);
-    const eeBonus = epfFlatSideRate(bonus, eeRate, election?.employeeRate, mode);
-    const erNormal = epfFlatSideRate(wage, erRate, election?.employerRate, mode);
-    const erBonus = epfFlatSideRate(bonus, erRate, election?.employerRate, mode);
+    const rounding = epfElectedRounding(election);
+    const eeNormal = epfFlatSideRate(wage, eeRate, election?.employeeRate, mode, rounding);
+    const eeBonus = epfFlatSideRate(bonus, eeRate, election?.employeeRate, mode, rounding);
+    const erNormal = epfFlatSideRate(wage, erRate, election?.employerRate, mode, rounding);
+    const erBonus = epfFlatSideRate(bonus, erRate, election?.employerRate, mode, rounding);
     const employeeOnBonus = eeBonus.amount;
     const out = {
       employee: eeNormal.amount + employeeOnBonus,
@@ -943,8 +1067,12 @@ function eisLookup(wage: number, cfg: StatutoryRuleset['eis']) {
  *  function was computing all three and returning only their product. The arithmetic is UNCHANGED — the
  *  `tax` member is byte-for-byte the number this used to return, including the P ≤ 5,000 short-circuit
  *  that deliberately runs BEFORE the empty-table check. For that short-circuit the band is Table 1's own
- *  first row (M = 0, R = 0, B = 0), which is what the spec says applies there — not "unknown". */
-function annualTaxFor(
+ *  first row (M = 0, R = 0, B = 0), which is what the spec says applies there — not "unknown".
+ *
+ *  84c6bd0d — EXPORTED, UNCHANGED, so the PCB detail page can name the Table 1 row for P₂ with the SAME
+ *  function and the SAME ruleset the run used (`pcbAnnualTaxBand` on the pack surface). The engine stores
+ *  M, R and B for P only; the reader verifies the looked-up row reproduces the recorded CS to the sen. */
+export function annualTaxFor(
   P: number,
   category: TaxCategory,
   bands: PcbBand[],
@@ -1128,7 +1256,8 @@ export function foldPriorSlipIntoAccumulators(
 /** Spec §E.1: calculations are limited to two decimals — TRUNCATE, do not round. */
 const trunc2 = (n: number) => Math.trunc(n * 100 + (n >= 0 ? 1e-7 : -1e-7)) / 100;
 /** Spec §E.2: the MTD amount rounds UP to the next 5 sen (287.02 → 287.05, 152.06 → 152.10). */
-const ceil5sen = (n: number) => Math.ceil(n * 20 - 1e-7) / 20;
+// `+ 0` turns the −0 that Math.ceil gives for an exact zero into +0 (84c6bd0d rounds totals of 0 here).
+const ceil5sen = (n: number) => Math.ceil(n * 20 - 1e-7) / 20 + 0;
 /** Spec §E.3/4: an MTD amount below RM10 is not deducted. */
 const rm10Floor = (n: number) => (n < 10 ? 0 : n);
 
@@ -1198,6 +1327,26 @@ export function zakatOffsetWorking(
 }
 
 /** The two answers alone — the shape the kernel and the golden tests have always seen. */
+/**
+ * 84c6bd0d — the §E.3 / §E.5 working on UNROUNDED legs, for the round-once-at-the-end order (owner sign-off
+ * 2026-12-04). The RM10 rule is judged on each leg as it would be deducted (rounded up to 5 sen), so a leg
+ * deducted before is deducted now and a leg below RM10 is still dropped; the leg itself stays at two
+ * decimals. Identical to `zakatOffsetWorking` in every other respect.
+ */
+export function zakatOffsetWorkingExact(
+  normalCalc: number,
+  additionalCalc: number,
+  zakatCurrent: number,
+): ReturnType<typeof zakatOffsetWorking> {
+  const A = ceil5sen(normalCalc) < 10 ? 0 : normalCalc;
+  const E = ceil5sen(additionalCalc) < 10 ? 0 : additionalCalc;
+  const z = Math.max(0, zakatCurrent);
+  const normal = Math.max(0, round2(A - z));
+  const leftover = Math.max(0, round2(z - A));
+  const additional = Math.max(0, round2(E - leftover));
+  return { flooredNormal: A, flooredAdditional: E, zakatLeftover: leftover, normal, additional };
+}
+
 export function applyZakatOffset(
   normalCalc: number,
   additionalCalc: number,
@@ -1340,9 +1489,10 @@ export type PcbMonthResult = {
        *  which is a different statement from "zero". */
       totalTaxYear?: number;
       totalMtdYear?: number;
-      /** The two MTD legs as the formula produced them: post §E.1 truncation and §E.2 5-sen round-up,
-       *  BEFORE the §E.3 RM10 floor and the §E.5 zakat offset. `normal`/`additional` on the result are
-       *  the same figures after both. */
+      /** The two MTD legs as the formula produced them: post §E.1 truncation, BEFORE the §E.3 RM10 floor
+       *  and the §E.5 zakat offset. With `roundingVersion: 2` (84c6bd0d) they are unrounded and the 5-sen
+       *  round-up is applied once to `mtdBeforeRounding`; without it (every earlier payslip) each leg was
+       *  already rounded up to 5 sen here. */
       mtdNormalCalc: number;
       mtdAdditionalCalc: number;
       /** …and the SAME two legs after the §E.3 RM10 rule (A and E in the spec's own tables), plus the
@@ -1352,6 +1502,10 @@ export type PcbMonthResult = {
       mtdNormalFloored: number;
       mtdAdditionalFloored: number;
       zakatLeftover: number;
+      /** 84c6bd0d — present from the round-once order on; see `mtdNormalCalc`. */
+      roundingVersion?: 2;
+      /** 84c6bd0d — net normal + net additional before the single 5-sen round-up to the deducted total. */
+      mtdBeforeRounding?: number;
     };
   };
 };
@@ -1482,7 +1636,13 @@ export function pcbMonth(p: {
   const annualFor = (P: number) => scheme === 'resident' ? annualTaxFor(P, category, pcb.bands)
     : { M: 0, R: incentive.rate, B: -rebateFor(P), tax: Math.max(0, P * incentive.rate - rebateFor(P)) };
   const bracket = annualFor(P1);
-  const mtdNormalCalc = ceil5sen(trunc2(Math.max(0, (bracket.tax - (Z + X)) / (n + 1))));
+  // 84c6bd0d (owner sign-off 2026-12-04, ADR-0014 addendum) — [C] IS KEPT AT TWO DECIMALS, NOT ROUNDED HERE.
+  // The LHDN calculation slip carries C unrounded through Step 1[E] (MTD(B)) and the current-month zakat, and
+  // rounds up to 5 sen once, on the amount deducted. Rounding C here first put up to 4 sen × (n + 1) into
+  // MTD(B) and left an odd-sen zakat month off a 5-sen multiple. `mtdNormalRounded` is the old figure, kept
+  // only for the 'percent_of_pcb' zakat election (`normalPreZakat`), whose meaning does not change.
+  const mtdNormalCalc = trunc2(Math.max(0, (bracket.tax - (Z + X)) / (n + 1)));
+  const mtdNormalRounded = ceil5sen(mtdNormalCalc);
 
   // Steps 2–4 — additional remuneration via the year-total difference.
   const Yt = Math.max(0, p.additional ?? 0);
@@ -1499,22 +1659,32 @@ export function pcbMonth(p: {
     K2a = n > 0 ? trunc2(Math.min((cap - K - K1 - Kt) / n, K1)) : 0;
     P2 = trunc2(acc.netRemuneration + (Y1 - K1) + (Y1 - K2a) * n + (Yt - Kt) - reliefs - lp);
     totalTaxYear = annualFor(P2).tax; // Step 3
-    totalMtdYear = X + mtdNormalCalc * (n + 1); // Step 1[E]
-    additionalCalc = ceil5sen(trunc2(Math.max(0, totalTaxYear - totalMtdYear + Z))); // Step 4
+    totalMtdYear = trunc2(X + mtdNormalCalc * (n + 1)); // Step 1[E] — MTD(B)
+    // Step 4 — MTD(C) = CS − [MTD(B) + Z]. 84c6bd0d: this read `CS − MTD(B) + Z` from ADR-0014 until
+    // 2026-12-04. The spec's prose ("total tax − total MTD + zakat which has been paid") was taken literally;
+    // its own worked example brackets it (RM2,011.50 − [RM1,284.00 + RM0.00]) and the LHDN slip prints
+    // CS − [MTD(B) + Accumulated Zakat]. MTD(B) already has Z taken out through [C], so adding Z back over-
+    // deducted twice the year's accumulated zakat in every additional-remuneration month.
+    additionalCalc = trunc2(Math.max(0, totalTaxYear - (totalMtdYear + Z)));
   }
 
   // §E.5: current-month zakat offsets normal first, remainder offsets additional. The WORKING form is
   // called (identical arithmetic — `applyZakatOffset` is now a two-member view of it) so the RM10-floored
   // legs and the zakat remainder can be recorded instead of thrown away with everything else.
-  const offset = zakatOffsetWorking(mtdNormalCalc, additionalCalc, p.zakatCurrent ?? 0);
-  const { normal, additional } = offset;
+  const offset = zakatOffsetWorkingExact(mtdNormalCalc, additionalCalc, p.zakatCurrent ?? 0);
+  // §E.2 — rounded up to the next 5 sen ONCE, on what is deducted (84c6bd0d). The two reported legs still sum
+  // to the total: the normal leg is rounded up on its own and the additional leg takes the rest, so a month
+  // with no additional remuneration reports exactly the normal figure it always did.
+  const total = ceil5sen(round2(offset.normal + offset.additional));
+  const normal = Math.min(total, ceil5sen(offset.normal));
+  const additional = round2(total - normal);
   return {
     normal,
     additional,
-    total: round2(normal + additional),
-    // 1.2.4 Zakat — the pre-offset normal MTD (mtdNormalCalc), so the percent-of-PCB election can multiply
-    // it without re-deriving. Additive; the offset/total above are unchanged.
-    normalPreZakat: mtdNormalCalc,
+    total,
+    // 1.2.4 Zakat — the pre-offset normal MTD rounded up to 5 sen, exactly as before 84c6bd0d, so the
+    // percent-of-PCB election multiplies the same figure it always has.
+    normalPreZakat: mtdNormalRounded,
     snapshot: {
       calculationScheme: scheme,
       ...(p.taxSchemeDeclarationId ? {taxSchemeDeclarationId:p.taxSchemeDeclarationId} : {}),
@@ -1591,6 +1761,11 @@ export function pcbMonth(p: {
         mtdNormalFloored: offset.flooredNormal,
         mtdAdditionalFloored: offset.flooredAdditional,
         zakatLeftover: offset.zakatLeftover,
+        // 84c6bd0d — marks a working whose C, MTD(B), A and E are unrounded and whose 5-sen round-up is the
+        // last step (`mtdBeforeRounding` → the deducted total). Absent on every earlier payslip, whose legs
+        // were rounded first; the detail page reads its notes from this marker.
+        roundingVersion: 2 as const,
+        mtdBeforeRounding: round2(offset.normal + offset.additional),
       },
     },
   };
@@ -1742,6 +1917,9 @@ export function statutory(
     taxSelectionId?: string;
     taxSelectionVersion?: number;
     taxSelectionSource?: 'income_tax_resident';
+    /** ADR 0183 — the HR-entered number of a custom PCB scheme, from the employer-scoped selection: `amount`
+     *  (RM) for custom_fixed, `rate` (percent) for custom_rate. Required by those two schemes, read by no other. */
+    customPcb?: { amount: number | null; rate: number | null };
     epfElection?: EpfElection;
     /** Employee age + citizenship select the EPF rule (Part A / Part E senior / non-citizen 2%/2%). */
     epfAge?: number | null;
@@ -1812,6 +1990,10 @@ export function statutory(
     pcbAdditionalOverride?: number;
     /** PCB-only taxable normal remuneration; never an agency/cash wage. */
     pcbNonCashNormal?: NonCashAmounts;
+    /** Board 8edeef41 (2026-11-25 amendment of ADR-0090) — PCB-only taxable BIK/VOLA on the ADDITIONAL stream. It
+     *  joins Yt (`pcbAdditional`, the section D.2 P2 path) and nothing else: it is not in `additional`, so it adds no
+     *  EPF, SOCSO, EIS or SKBBK, and therefore nothing to Kt. Absent ⇒ byte-identical for every existing caller. */
+    pcbNonCashAdditional?: NonCashAmounts;
     /** Item 69d6ed3c — ask for `statutoryTrace` v1 on the result. Absent ⇒ no trace key at all, so every
      *  caller that does not ask gets a byte-identical result. Read by no arithmetic. */
     trace?: StatutoryTraceRequest;
@@ -1859,9 +2041,15 @@ export function statutory(
   for (const override of [opts?.pcbCashNormalOverride,opts?.pcbAdditionalOverride])
     if (override!==undefined && (!Number.isFinite(override)||override<0)) throw new StatutoryRulesetMalformedError('Invalid reviewed PCB remuneration basis');
   const pcbCashWage = opts?.pcbCashNormalOverride ?? Math.max(0, round2(cashWage - Math.max(0, opts?.pcbWageDeduction ?? 0)));
-  const pcbAdditional = opts?.pcbAdditionalOverride ?? additional;
   const benefit = opts?.pcbNonCashNormal;
   if (benefit && (![benefit.bik,benefit.vola].every(n=>Number.isFinite(n)&&n>=0))) throw new StatutoryRulesetMalformedError('Invalid PCB non-cash normal remuneration');
+  const additionalBenefit = opts?.pcbNonCashAdditional;
+  if (additionalBenefit && (![additionalBenefit.bik,additionalBenefit.vola].every(n=>Number.isFinite(n)&&n>=0))) throw new StatutoryRulesetMalformedError('Invalid PCB non-cash additional remuneration');
+  // Yt: the cash additional remuneration (or its reviewed override) plus any additional-stream benefit. The benefit
+  // never reaches `epfAdditional` above, so `epfOnBonus` (Kt) below is the EPF on the cash bonus alone.
+  const pcbAdditional = additionalBenefit
+    ? round2((opts?.pcbAdditionalOverride ?? additional) + additionalBenefit.bik + additionalBenefit.vola)
+    : opts?.pcbAdditionalOverride ?? additional;
   const pcbWage = round2(pcbCashWage + (benefit?.bik ?? 0) + (benefit?.vola ?? 0));
   // EPF by age + citizenship (Part A / Part E senior / non-citizen 2%/2%; #95). Bonus IS subject to
   // EPF; overtime is NOT.
@@ -1912,15 +2100,21 @@ export function statutory(
       employer: e.employer,
       employeeOnBonus: epfOnBonus,
     },
-    socso: socsoOn
-      ? { category: socsoCategory, wage: socsoWage, band: sRaw.range, scheduleEmployee: sRaw.employee, scheduleEmployer: sRaw.employer, employee: s.employee, employer: s.employer }
-      : { category: socsoCategory, wage: socsoWage, employee: 0, employer: 0, notApplicable: opts.trace.socsoNotApplicable ?? 'not_subject' },
+    socso: {
+      ...(socsoOn
+        ? { category: socsoCategory, wage: socsoWage, band: sRaw.range, scheduleEmployee: sRaw.employee, scheduleEmployer: sRaw.employer, employee: s.employee, employer: s.employer }
+        : { category: socsoCategory, wage: socsoWage, employee: 0, employer: 0, notApplicable: opts.trace.socsoNotApplicable ?? 'not_subject' }),
+      // Board f9b437f4 — only a non-citizen on Auto carries it, so every other trace is unchanged.
+      ...(opts.trace.socsoCategoryBasis ? { categoryBasis: { ...opts.trace.socsoCategoryBasis } } : {}),
+    },
     skbbk: skbbkOn && sRaw.skbbkInRuleset
       ? { wage: socsoWage, band: sRaw.range, scheduleEmployee: sRaw.skbbk, scheduleEmployer: 0, employee: s.skbbk, employer: 0 }
       : { wage: socsoWage, employee: 0, employer: 0, notApplicable: !skbbkOn ? 'not_subject' : 'not_in_ruleset' },
     eis: eisRow
       ? { wage: socsoWage, band: eisRow.range, scheduleEmployee: eisRow.employee, scheduleEmployer: eisRow.employer, employee: i.employee, employer: i.employer }
       : { wage: socsoWage, employee: 0, employer: 0, notApplicable: opts.trace.eisNotApplicable ?? 'not_eligible' },
+    // Board f9b437f4 revision 3 — recorded whenever the kernel named it (every run from revision 3 on).
+    ...(opts.trace.socsoEisResidency ? { socsoEisResidency: { residency: opts.trace.socsoEisResidency.residency, basis: opts.trace.socsoEisResidency.basis } } : {}),
   } } : {};
   // None is explicit non-applicability, not a tax rate or a fourth mathematical category.
   if(opts?.taxCircumstance && !readSavedTaxCircumstance(opts.taxCircumstance))throw new StatutoryRulesetMalformedError('Invalid tax circumstance snapshot');
@@ -1937,11 +2131,44 @@ export function statutory(
   if (opts?.flatTaxRate != null && opts.flatTaxRate !== 0.3) {
     throw new StatutoryRulesetMalformedError('Select an explicit approved PCB scheme instead of a flat incentive rate');
   }
-  const flatRate = scheme === 'non_resident' || (opts?.calculationScheme == null && opts?.flatTaxRate === 0.3) ? 0.3 : null;
-  if (flatRate != null) {
+  // ── ADR 0183 (board d8dc0a8c) — THE TWO HR-CHOSEN CUSTOM PCB METHODS ──────────────────────────────
+  // custom_fixed: the month's PCB IS the HR-entered amount. No table, relief, TP1/TP3, rebate, zakat offset or
+  //   RM10 floor touches it. It is the same figure for the month however many runs pay it, so the kernel's
+  //   additional-run delta charges it once: the regular run carries it and a bonus run's increment is 0.
+  // custom_rate: the Non-Resident working (taxable remuneration × rate, the same truncation, 5-sen round-up and
+  //   RM10 floor), with the HR-entered percentage in place of 30%.
+  // Both refuse rather than fall back when the number is missing: a missing number must never become the
+  // standard formula. pcbNormalPreZakat is 0, as for Non-Resident: zakat via salary is not offset here.
+  // ONE NAMED META TYPE AND THE NON-RESIDENT RETURN STATEMENT, ON PURPOSE. A separate return statement adds a
+  // new shape to this function's inferred result, and every spread of that result elsewhere ({...blob, ...})
+  // multiplies against it; the test type check then ran past 30 minutes. Sharing the flat branch's return keeps the
+  // result's shapes as they were and adds one member to `pcbMeta` only.
+  let custom: { pcb: number; pcbBonus: number; meta: CustomPcbMeta } | null = null;
+  if (scheme === 'custom_fixed' || scheme === 'custom_rate') {
+    const amount = opts?.customPcb?.amount, ratePercent = opts?.customPcb?.rate;
+    const fixedOk = amount != null && Number.isFinite(amount) && amount > 0 && round2(amount) === amount;
+    const rateOk = ratePercent != null && Number.isFinite(ratePercent) && ratePercent > 0 && ratePercent <= 100 && round2(ratePercent) === ratePercent;
+    if (scheme === 'custom_fixed' ? !fixedOk : !rateOk) {
+      throw new StatutoryRulesetMalformedError('A custom PCB method needs its saved amount or rate');
+    }
+    const rate = scheme === 'custom_rate' ? round2(ratePercent!) / 100 : null;
+    const pcbAll = rate == null ? amount! : rm10Floor(ceil5sen(trunc2((pcbWage + pcbAdditional) * rate)));
+    const pcbBonusOnly = rate == null ? 0 : rm10Floor(ceil5sen(trunc2(pcbAdditional * rate)));
+    const meta: CustomPcbMeta = {
+      calculationScheme: scheme,
+      // The number HR saved, as used by this run — the explanation reads it, never today's selection.
+      customPcb: rate == null ? { amount: amount! } : { rate: round2(ratePercent!) },
+      trace: rate == null ? { remuneration: pcbWage, additional: pcbAdditional, amount: amount! } : { remuneration: pcbWage, additional: pcbAdditional, rate },
+    };
+    if (opts?.taxCircumstance) meta.taxCircumstance = opts.taxCircumstance;
+    if (opts?.taxSelectionId) Object.assign(meta, { taxSelectionId: opts.taxSelectionId, taxSelectionVersion: opts.taxSelectionVersion, taxSelectionSource: opts.taxSelectionSource });
+    custom = { pcb: pcbAll, pcbBonus: Math.min(pcbBonusOnly, pcbAll), meta };
+  }
+  const flatRate = custom ? null : scheme === 'non_resident' || (opts?.calculationScheme == null && opts?.flatTaxRate === 0.3) ? 0.3 : null;
+  if (custom || flatRate != null) {
     // Non-resident MTD, spec §D.a: taxable remuneration × 30%, without resident reliefs.
-    const pcbAll = rm10Floor(ceil5sen(trunc2((pcbWage + pcbAdditional) * flatRate)));
-    const pcbBonusOnly = rm10Floor(ceil5sen(trunc2(pcbAdditional * flatRate)));
+    const pcbAll = custom ? custom.pcb : rm10Floor(ceil5sen(trunc2((pcbWage + pcbAdditional) * flatRate!)));
+    const pcbBonusOnly = custom ? custom.pcbBonus : rm10Floor(ceil5sen(trunc2(pcbAdditional * flatRate!)));
     return {
       ...epfTrace,
       ...traceOut,
@@ -1961,7 +2188,7 @@ export function statutory(
       // for the same reason the MTD trace is: the detail screen must be able to say WHICH remuneration
       // the flat rate was applied to, and RM x % is not checkable without the x. Additive; the three
       // keys that were here are untouched.
-      pcbMeta: {
+      pcbMeta: custom ? custom.meta : {
         ...(opts?.taxCircumstance?{taxCircumstance:opts.taxCircumstance}:{}),
         calculationScheme: 'non_resident',
         ...(opts?.taxSelectionId?{taxSelectionId:opts.taxSelectionId,taxSelectionVersion:opts.taxSelectionVersion,taxSelectionSource:opts.taxSelectionSource}:{}),

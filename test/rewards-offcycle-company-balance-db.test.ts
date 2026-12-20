@@ -15,7 +15,8 @@ import * as schema from '../db/schema';
 import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {createBatch} from '../packs/payroll/service';
-import {createOffcycleReview,decideRewardUnit,getRewardUnit,postRewardUnit,previewRewardOffcycleYearSave,rewardOffcycleDashboard,rewardOffcycleSettings,saveRewardEntry,saveRewardOffcycleYear} from '../packs/rewards/service';
+import {createOffcycleReview,decideRewardUnit,getRewardUnit,postRewardUnit,previewRewardOffcycleYearSave,rewardOffcycleDashboard,saveRewardEntry,saveRewardOffcycleYear} from '../packs/rewards/service';
+import {rewardCycleSettingsDefaults} from '../packs/rewards/organisation-model';
 import {rewardConfigChangeLog} from '../packs/rewards/config-change';
 import {baselineRewardLimitValues,previewRewardLimitSave,rewardConfigurableLimitKeys,rewardOffcycleLimitsTx,saveRewardLimits,type RewardLimitValues} from '../packs/rewards/limit-controls';
 import {emptyFacts,type RewardRole} from '../packs/rewards/model';
@@ -96,8 +97,10 @@ describe('Rewards off-cycle company balance (b945f0cc)',()=>{
   // Requests are switched off until the year opens.
   await expect(request(employments[0],100)).rejects.toThrow(/not opened the off-cycle year/);
   // Only Group Rewards with whole-group configuration authority.
-  for(const who of [actors.bu!,actors.bg!,actors.ctro!])await expect(previewRewardOffcycleYearSave(who,input)).rejects.toThrow(/Group Rewards only/);
-  expect((await rewardOffcycleSettings(admin)).find(c=>c.cycleId===cycleId)).toMatchObject({revision:0,canOpen:true,readiness:{posted:1,open:0}});
+  for(const who of [actors.bu!,actors.bg!,actors.ctro!])await expect(previewRewardOffcycleYearSave(who,input)).rejects.toThrow(/for the whole group only/);
+  // c0085e6b: the Eligibility & dates › Off-cycle read (one statement) for the same cycle.
+  const [section]=await withTenant(admin,tx=>tx.execute<{value:{readiness:{total:number;posted:number};opened:unknown;canEdit:boolean;balances:{frozenCents:number}[]}}>(sql`select app.reward_offcycle_section(${cycleId}::uuid) as value`));
+  expect(section.value).toMatchObject({readiness:{total:1,posted:1},opened:null,canEdit:true,balances:[{frozenCents:frozen}]});
   const window=offcycleMidyearWindowFixture(),full={...input,midyearFrom:window.from,midyearTo:window.to};
   const preview=await previewRewardOffcycleYearSave(admin,full);
   expect(preview.summary.highImpact).toEqual(['offcycle-window','open-offcycle']);
@@ -189,8 +192,8 @@ describe('Rewards off-cycle company balance (b945f0cc)',()=>{
   const set=await request(employments[0],100,{kind:'midyear'}),rev=await revisionOf(set);
   const y=new Date().getUTCFullYear();
   await expect(outsideOffcycleBlackout(()=>decideRewardUnit(actors.bu!,set,rev,'submit','Fictional set'),`${y}-07-15`)).rejects.toThrow(/mid-year window/);
-  await expect(outsideOffcycleBlackout(()=>decideRewardUnit(actors.bu!,set,rev,'submit','Fictional set'),`${y}-11-15`)).rejects.toThrow(/1 October to 31 January/);
-  await expect(outsideOffcycleBlackout(()=>decideRewardUnit(actors.bu!,set,rev,'submit','Fictional set'),`${y}-01-31`)).rejects.toThrow(/1 October to 31 January/);
+  await expect(outsideOffcycleBlackout(()=>decideRewardUnit(actors.bu!,set,rev,'submit','Fictional set'),`${y}-11-15`)).rejects.toThrow(/from 1 October \d{4} to 31 January \d{4}/);
+  await expect(outsideOffcycleBlackout(()=>decideRewardUnit(actors.bu!,set,rev,'submit','Fictional set'),`${y}-01-31`)).rejects.toThrow(/from 1 October \d{4} to 31 January \d{4}/);
   expect(await outsideOffcycleBlackout(()=>decideRewardUnit(actors.bu!,set,rev,'submit','Fictional set'))).toBe('bg');
   // A mid-year set cannot carry a budget exception.
   await expect(request(employments[1],100,{kind:'midyear',exceptionReason:'Fictional retention case that cannot wait for the year end'})).rejects.toThrow(/ad-hoc request/);
@@ -225,5 +228,24 @@ describe('Rewards off-cycle company balance (b945f0cc)',()=>{
   const draft=await request(employments[1],100,{effectiveFrom:`${year+1}-03-01`});
   expect((await getRewardUnit(actors.bu!,draft)).flags).toContainEqual(expect.objectContaining({code:'INC-01',severity:'block'}));
   expect(await withTenant(actors.bu!,async tx=>{const [u]=await tx.select().from(schema.rewardUnit).where(eq(schema.rewardUnit.id,draft));return (await rewardOffcycleLimitsTx(tx,u)).revision;})).toBe(2);
+ },300_000);
+
+ it('enforces the blocked window and the Executive Chairman threshold saved for the cycle (c0085e6b)',async()=>{
+  await postAnnual();await open(offcycleMidyearWindowFixture());
+  const y=new Date().getUTCFullYear();
+  // Group Rewards saves the cycle settings: the off-cycle blocked window becomes 10-20 June and the threshold JG 12.
+  const settings={...rewardCycleSettingsDefaults(year),offcycleBlockedFrom:`${y}-06-10`,offcycleBlockedTo:`${y}-06-20`,offcycleEcGrade:12};
+  await owner.db.transaction(async tx=>{await tx.execute(sql`select set_config('app.tenant_id',${b.tenantId},true)`);
+   await tx.execute(sql`insert into reward_cycle_setting(tenant_id,cycle_id,settings,updated_by) values(${b.tenantId}::uuid,${cycleId}::uuid,${JSON.stringify(settings)}::jsonb,${admin.userId}::uuid)`);});
+  const [rules]=await withTenant(actors.bu!,tx=>tx.execute<{value:{ecGrade:number;windows:{year:number;from:string;to:string}[]}}>(sql`select app.reward_offcycle_rules(${cycleId}::uuid,${`${y}-06-15`}::date) as value`));
+  expect(rules.value).toEqual({ecGrade:12,windows:[{year,from:`${y}-06-10`,to:`${y}-06-20`}]});
+  const id=await request(employments[0],100),rev=await revisionOf(id);
+  // Inside the saved window: refused with its dates. The fixed months no longer apply to this year: 15 November is open.
+  await expect(outsideOffcycleBlackout(()=>decideRewardUnit(actors.bu!,id,rev,'submit','Fictional reviewed request'),`${y}-06-15`)).rejects.toThrow(`from 10 June ${y} to 20 June ${y}`);
+  expect(await outsideOffcycleBlackout(()=>decideRewardUnit(actors.bu!,id,rev,'submit','Fictional reviewed request'),`${y}-11-15`)).toBe('bg');
+  // Submission pinned the cycle's JG 12 threshold, so a JG 12 request now ends with the Executive Chairman.
+  const submitted=await getRewardUnit(admin,id);
+  expect(submitted.unit.offcycle).toMatchObject({ecFromGrade:12});
+  expect(submitted.route).toEqual(['bu','bg','gr','ctro','ec']);
  },300_000);
 });

@@ -7,7 +7,8 @@ import {formatMyTeamCell,type MyTeamTranslate} from '../components/my-team/prese
 import {createTranslator} from 'next-intl';
 import {MyTeam,type MyTeamProps} from '../components/my-team/my-team';
 import {teamSnapshot,teamNavigation,ids} from './fixtures/my-team-ui';
-const catalogues={en,ms,zh,ta,th,vi:vn};
+import {typedCatalogues} from './helpers/message-catalogues';
+const catalogues=typedCatalogues({en,ms,zh,ta,th,vi:vn});
 const fetcher=vi.fn();
 beforeEach(()=>{vi.stubGlobal('fetch',fetcher);fetcher.mockReset();window.history.replaceState(null,'','/manage/my-team');});
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});

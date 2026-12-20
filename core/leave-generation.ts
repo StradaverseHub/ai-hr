@@ -81,7 +81,7 @@
  * and should not grow for 26 rows. The completion summary and the downloadable log ship instead, which is
  * what the plan's build notes ask for in as many words.
  */
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, notInArray } from 'drizzle-orm';
 
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { appendEvent, actorOf } from '../db/events';
@@ -99,17 +99,22 @@ import {
 import {
   accrueEarnedLeave,
   asOfForLeaveYear,
+  informationLeaveReviewEmploymentIdsTx,
   isEarnedAccrualType,
   pairsWithLedgerRowsAfter,
   isEarnedMethod,
   openLeaveYear,
   type EarnedAccrualResult,
+  type LeaveYearGrantFigures,
   type LeaveYearGrantOutcome,
   type LeaveYearGrantRow,
 } from './leave';
+// a4c7243d stage 3 — the figure types, for the results list (screens read them from here, not the leave pack).
+export type { LeaveYearGrantFigures, LeaveYearGrantWarning } from './leave';
 import { resolveOrgCriteriaTargets, type OrgCriteria } from './org-criteria';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { csvSafeCell } from '../lib/csv';
+import { generationLinePasses, notIncludedReason } from '../lib/leave-generation-results';
 
 /** What the screen posts. `criteria` and `employmentIds` are alternatives, chosen by `targetMode`. */
 export type LeaveGenerationRequest = {
@@ -148,6 +153,40 @@ export type LeaveGenerationLine = {
    * outcome set; the processing log and its CSV read the same before and after this change).
    */
   earnedAccrual: 'topped_up' | 'up_to_date' | null;
+  /** 9e2b2778 — the engine's `LeaveYearGrantRow.noEntitlementDetail`, passed through. Display only, NOT stored. */
+  noEntitlementDetail?: 'no_band' | 'prorated_to_zero';
+  /**
+   * a4c7243d stage 3 — the engine's `LeaveYearGrantRow.figures` (preview only), with `earnedToDate` filled
+   * from the earned accrual's own pair where that accrual reached the line. Display only, NOT stored.
+   */
+  figures?: LeaveYearGrantFigures;
+};
+
+/**
+ * 9e2b2778 (revision 2) — ONE CHOSEN EMPLOYEE, AND WHAT THIS RUN DOES FOR THEM. Built by the service from its
+ * own lines and its own selection; the screen lists these and recounts nothing.
+ *
+ *   'granted'          at least one line is granted (or topped up by the earned accrual): `days` is the total.
+ *   'already_granted'  passed without new days: already granted this year, or earned accrual up to date.
+ *   'not_granted'      reached by the engine, and no line passed — the lines say why, per leave type.
+ *   'not_included'     chosen, but never handed to the engine; `notIncluded` says why.
+ *
+ * `employees.length` = `employeesPassed` + `employeesFailed` + `employeesNotIncluded`, always.
+ */
+export type LeaveGenerationEmployee = {
+  employmentId: string;
+  name: string;
+  employeeCode: string | null;
+  status: 'granted' | 'already_granted' | 'not_granted' | 'not_included';
+  days: number;
+  notIncluded: {
+    reason: 'joined_after_year' | 'left_before_year' | 'not_started_yet' | 'joined_and_left_in_year' | 'no_leave_type' | 'not_reached'
+      // The PREVIEW only: an information-only correction dated after 1 January needs a historical review first
+      // (`assertInformationLeavePeriodTx`). A real run over a selection that includes them is refused whole.
+      | 'information_correction_review';
+    hiredOn: string;
+    terminatedOn: string | null;
+  } | null;
 };
 
 /**
@@ -211,6 +250,14 @@ export type LeaveGenerationResult = {
   decidedBy: { employmentId: string; ruleName: string | null; templateName: string; alsoMatched: number }[];
   /** r301 (e5018593) — the earned Annual Leave this generation added, or would add. See the type. */
   accrual: LeaveGenerationAccrual | null;
+  /**
+   * 9e2b2778 (revision 2) — every chosen employee with this run's result for them: the selection's matches
+   * (By criteria) or the people picked and pasted (Pick individually), including those the selection or the
+   * engine left out. Read by step ② (who the criteria picked) and step ③ (results by employee).
+   */
+  employees: LeaveGenerationEmployee[];
+  /** Chosen employees the run never reached. `employees.length` = passed + failed + this. */
+  employeesNotIncluded: number;
   /** Set only by `runLeaveGeneration` — the processing-log row this run wrote. */
   runId?: string;
 };
@@ -262,6 +309,13 @@ export type LeaveGenerationPlan = {
   earnedAnnualTypeIds: string[];
   /** `employmentId|leaveTypeId` keys whose following year has already started (see below). */
   nextYearStarted: string[];
+  /**
+   * PREVIEW ONLY — selected employments with an information-only correction dated after 1 January, which the
+   * engine's own guard (`assertInformationLeavePeriodTx`) refuses to process for this year. The preview leaves
+   * them out of the dry run and names them ('information_correction_review') instead of failing the whole
+   * selection. A real run never sets this: the engine still refuses a selection that includes them.
+   */
+  needsReview?: string[];
 };
 
 export async function planLeaveGeneration(
@@ -350,6 +404,10 @@ export async function planLeaveGeneration(
   // means "every type this sweep grants", because that is exactly what the plain Generate button this
   // screen replaces has always done. Empty PEOPLE is a mistake; empty TYPES is a choice.
   if (targets.length === 0) {
+    // 9e2b2778 — nothing reaches the engine, but the people who were PICKED are still named, each with the
+    // selection's reason for leaving them out. One bounded read of the picked ids; By criteria has none.
+    const chosen = givenIds.length ? await withTenant(ctx, (tx) => readChosenEmployments(tx, givenIds)) : [];
+    const employees = chosen.map((e) => notIncludedEmployee(e, { year, asOfLate, selected: false, engineVisitedAnyType: false }));
     return { empty: {
       year,
       employeesSelected: 0,
@@ -362,6 +420,8 @@ export async function planLeaveGeneration(
       lines: [],
       decidedBy: [],
       accrual: null,
+      employees,
+      employeesNotIncluded: employees.length,
     } };
   }
 
@@ -453,11 +513,27 @@ async function generate(
 ): Promise<LeaveGenerationResult> {
   const planned = await planLeaveGeneration(ctx, p);
   if (planned.empty) return planned.empty;
-  const plan = planned.plan;
+  let plan = planned.plan;
   const { year, leaveTypeIds, targets } = plan;
 
+  // ⚠️ THE PREVIEW ONLY. An employee with an information-only correction dated after 1 January makes the
+  // engine's guard refuse the WHOLE selection, and the preview used to fail with it — step ② then said "we
+  // could not work out who this covers" for every employee. The preview now asks the guard's own predicate
+  // which of the selected employees it would refuse (one statement), leaves those out of the dry run and names
+  // them. The guard is untouched and the real run is unchanged: it still refuses a selection that includes them.
+  const needsReview = dryRun
+    ? await withTenant(ctx, (tx) => informationLeaveReviewEmploymentIdsTx(tx, plan.asOf, targets))
+    : [];
+  const review = new Set(needsReview);
+  const engineTargets = review.size ? targets.filter((id) => !review.has(id)) : targets;
+  if (review.size) plan = { ...plan, needsReview };
+
   // ── ④/⑤ THE ENGINE. One call. `dryRun` is the ONLY difference between preview and commit. ───────────
-  const res = await openLeaveYear(ctx, { year, leaveTypeIds, employmentIds: targets, dryRun });
+  // ⚠️ An EMPTY `employmentIds` means EVERYONE to the engine (see `planLeaveGeneration`), so when every selected
+  // employee needs review the engine is not called at all.
+  const res = engineTargets.length
+    ? await openLeaveYear(ctx, { year, leaveTypeIds, employmentIds: engineTargets, dryRun })
+    : { rows: [] as LeaveYearGrantRow[], granted: 0, skipped: 0, forfeits: 0 };
   const engineRows = res.rows;
   const counts = { granted: res.granted, skipped: res.skipped, forfeits: res.forfeits };
 
@@ -506,7 +582,19 @@ export async function completeLeaveGeneration(
     return days > 0 ? 'topped_up' : 'up_to_date';
   };
 
-  const lines = await withTenant(ctx, (tx) => nameLines(tx, engineRows, earnedAccrualOf));
+  // 9e2b2778 — ONE read of every chosen employment (the selected targets plus any picked id the selection left
+  // out): names and Employee IDs for the lines and the per-employee list, and the two dates a left-out
+  // employee's reason needs. Bounded by the selection; no per-employee query.
+  const chosen = await withTenant(ctx, (tx) => readChosenEmployments(tx, [...new Set([...targets, ...givenIds])]));
+  const chosenById = new Map(chosen.map((e) => [e.employmentId, e]));
+  // a4c7243d stage 3 — the earned accrual's own earned-to-date figure (preview only) onto the line it reached.
+  const earnedToDateBy = new Map(
+    accrued.filter((a) => a.earnedToDate != null).map((a) => [`${a.employmentId}|${a.leaveTypeId}`, a.earnedToDate!]),
+  );
+  const lines = (await withTenant(ctx, (tx) => nameLines(tx, engineRows, earnedAccrualOf, chosenById))).map((l) => {
+    const earnedToDate = earnedToDateBy.get(`${l.employmentId}|${l.leaveTypeId}`);
+    return l.figures && earnedToDate !== undefined ? { ...l, figures: { ...l.figures, earnedToDate } } : l;
+  });
   const reached = new Set(engineRows.map((r) => r.employmentId));
   // ⚠️ `already_open` COUNTS AS PASSED, and getting this wrong makes the summary actively misleading.
   // The reporter's figures are "235 Successful / 3 Failed", per EMPLOYEE. On a re-run — which is the
@@ -518,13 +606,14 @@ export async function completeLeaveGeneration(
   // r301 — …and so does an earned Annual Leave line the accrual REACHED, topped up or already up to date:
   // that employee's entitlement for the type is on the ledger. A line it did not reach stays exactly as it
   // was, including a future year's, whose days have not been earned yet.
-  const passed = new Set(
-    engineRows
-      .filter((r) => r.outcome === 'granted' || r.outcome === 'already_open' || earnedAccrualOf(r) !== null)
-      .map((r) => r.employmentId),
-  );
+  //
+  // 9e2b2778 — the rule is `generationLinePasses` (lib/leave-generation-results.ts), over the named lines whose
+  // `earnedAccrual` is `earnedAccrualOf(r)`: the SAME predicate the screen uses to choose which lines to explain.
+  const passed = new Set(lines.filter(generationLinePasses).map((l) => l.employmentId));
   const employeesPassed = passed.size;
   const employeesFailed = reached.size - employeesPassed;
+  const employees = generationEmployees({ plan, lines, chosen, reached, passed, accruedBy });
+  const employeesNotIncluded = employees.filter((e) => e.status === 'not_included').length;
 
   const decidedBy = await withTenant(ctx, (tx) =>
     resolveDecidedBy(tx, { employmentIds: [...reached].sort(), leaveTypeId: leaveTypeIds[0], asOf }),
@@ -540,6 +629,8 @@ export async function completeLeaveGeneration(
     lines,
     decidedBy,
     accrual,
+    employees,
+    employeesNotIncluded,
   };
   if (dryRun) return result;
 
@@ -667,19 +758,14 @@ async function nameLines(
   tx: Tx,
   rows: LeaveYearGrantRow[],
   earnedAccrualOf: (r: LeaveYearGrantRow) => LeaveGenerationLine['earnedAccrual'],
+  chosenById: ReadonlyMap<string, ChosenEmployment>,
 ): Promise<LeaveGenerationLine[]> {
   if (rows.length === 0) return [];
-  const empIds = [...new Set(rows.map((r) => r.employmentId))];
   const typeIds = [...new Set(rows.map((r) => r.leaveTypeId))];
-  const [emps, types] = await Promise.all([
-    tx
-      .select({ id: employment.id, name: person.fullName })
-      .from(employment)
-      .innerJoin(person, eq(person.id, employment.personId))
-      .where(inArray(employment.id, empIds)),
-    tx.select({ id: leaveType.id, name: leaveType.name }).from(leaveType).where(inArray(leaveType.id, typeIds)),
-  ]);
-  const empName = new Map(emps.map((e) => [e.id, e.name]));
+  // 9e2b2778 — the employee names come from the one chosen-employment read (`readChosenEmployments`), which
+  // covers every engine row: the engine only visits the selected targets.
+  const types = await tx.select({ id: leaveType.id, name: leaveType.name }).from(leaveType).where(inArray(leaveType.id, typeIds));
+  const empName = new Map([...chosenById.values()].map((e) => [e.employmentId, e.name]));
   const typeName = new Map(types.map((t) => [t.id, t.name]));
   return rows.map((r) => ({
     ...r,
@@ -689,6 +775,110 @@ async function nameLines(
     leaveTypeName: typeName.get(r.leaveTypeId) ?? r.leaveTypeId,
     earnedAccrual: earnedAccrualOf(r),
   }));
+}
+
+/** 9e2b2778 — one chosen employment, as the results need it. */
+type ChosenEmployment = {
+  employmentId: string;
+  name: string;
+  employeeCode: string | null;
+  hiredOn: string;
+  terminatedOn: string | null;
+};
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * 9e2b2778 — every chosen employment in ONE statement. A pasted token that is not an id at all (r289: it is
+ * reported on screen and passed through) is skipped here, because `IN (…)` against a uuid column would reject
+ * the whole statement; it simply names nobody, which is what the screen already says about it.
+ */
+async function readChosenEmployments(tx: Tx, ids: readonly string[]): Promise<ChosenEmployment[]> {
+  const valid = [...new Set(ids.filter((id) => UUID_RE.test(id)))];
+  if (valid.length === 0) return [];
+  return tx
+    .select({
+      employmentId: employment.id,
+      name: person.fullName,
+      employeeCode: employment.employeeCode,
+      hiredOn: employment.hiredOn,
+      terminatedOn: employment.terminatedOn,
+    })
+    .from(employment)
+    .innerJoin(person, eq(person.id, employment.personId))
+    .where(inArray(employment.id, valid));
+}
+
+function notIncludedEmployee(
+  e: ChosenEmployment,
+  p: Parameters<typeof notIncludedReason>[1],
+): LeaveGenerationEmployee {
+  return {
+    employmentId: e.employmentId,
+    name: e.name,
+    employeeCode: e.employeeCode,
+    status: 'not_included',
+    days: 0,
+    notIncluded: { reason: notIncludedReason(e, p), hiredOn: e.hiredOn, terminatedOn: e.terminatedOn },
+  };
+}
+
+/**
+ * 9e2b2778 — THE PER-EMPLOYEE RESULT, from this run's own lines and selection. In selection order for the
+ * targets, then any picked employee the selection left out. Nothing here re-decides a verdict: `passed` is the
+ * set `completeLeaveGeneration` counted, and the days are the lines' own plus the earned accrual's own.
+ */
+function generationEmployees(p: {
+  plan: Pick<LeaveGenerationPlan, 'year' | 'asOfLate' | 'targets' | 'givenIds' | 'needsReview'>;
+  lines: readonly LeaveGenerationLine[];
+  chosen: readonly ChosenEmployment[];
+  reached: ReadonlySet<string>;
+  passed: ReadonlySet<string>;
+  accruedBy: ReadonlyMap<string, number>;
+}): LeaveGenerationEmployee[] {
+  const { plan, lines, reached, passed, accruedBy } = p;
+  const chosenById = new Map(p.chosen.map((e) => [e.employmentId, e]));
+  const granting = new Map<string, number>();
+  for (const l of lines) {
+    const add =
+      l.outcome === 'granted' ? l.days : l.earnedAccrual === 'topped_up' ? (accruedBy.get(`${l.employmentId}|${l.leaveTypeId}`) ?? 0) : null;
+    if (add === null) continue;
+    granting.set(l.employmentId, round2((granting.get(l.employmentId) ?? 0) + add));
+  }
+  const targetSet = new Set(plan.targets);
+  const needsReview = new Set(plan.needsReview ?? []);
+  const engineVisitedAnyType = lines.length > 0;
+  const out: LeaveGenerationEmployee[] = [];
+  const ordered = [...plan.targets, ...plan.givenIds.filter((id) => !targetSet.has(id))];
+  for (const id of new Set(ordered)) {
+    const e = chosenById.get(id);
+    if (!e) continue; // not an employment this session can read: the screen names unread references itself
+    if (!reached.has(id)) {
+      if (needsReview.has(id)) {
+        out.push({
+          employmentId: id,
+          name: e.name,
+          employeeCode: e.employeeCode,
+          status: 'not_included',
+          days: 0,
+          notIncluded: { reason: 'information_correction_review', hiredOn: e.hiredOn, terminatedOn: e.terminatedOn },
+        });
+        continue;
+      }
+      out.push(notIncludedEmployee(e, { year: plan.year, asOfLate: plan.asOfLate, selected: targetSet.has(id), engineVisitedAnyType }));
+      continue;
+    }
+    const days = granting.get(id);
+    out.push({
+      employmentId: id,
+      name: e.name,
+      employeeCode: e.employeeCode,
+      status: !passed.has(id) ? 'not_granted' : days !== undefined ? 'granted' : 'already_granted',
+      days: days ?? 0,
+      notIncluded: null,
+    });
+  }
+  return out;
 }
 
 // ── Reading the log back ─────────────────────────────────────────────────────────────────────────────
@@ -730,6 +920,125 @@ export async function listLeaveGenerationRuns(
       .orderBy(desc(leaveGenerationRun.createdAt))
       .limit(limit),
   );
+}
+
+/**
+ * 9e2b2778 (revision 2) — "VIEW RESULTS" ON A PAST RUN: who it did not grant, per leave type, from the run's
+ * STORED log, read back as it was written (never recomputed against today's configuration — the same rule the
+ * run line's counts follow).
+ *
+ * WHO IS LISTED: every employee in the run with no `granted` / `already_open` item — the stored log's reading of
+ * "not granted". The stored item keeps the engine's outcome verbatim; the display-only details a preview shows
+ * (which `no_entitlement`, whether an earned type is Annual Leave, whether the earned accrual reached the line)
+ * were never stored, so these reasons are the ones logged at the time. "Not included" is a COUNT,
+ * selected − passed − failed, because the log has no row for someone the engine never reached.
+ *
+ * ONE STATEMENT for the items (a NOT IN over the same run's passing items), capped at `limit` lines, inside the
+ * tenant's own transaction and filtered to the tenant explicitly as well. A run id from another tenant reads
+ * as "not found". The caller (the page) holds the same admin guard as the page itself.
+ */
+export type LeaveGenerationRunResults = {
+  runId: string;
+  leaveYear: number;
+  employeesSelected: number;
+  employeesPassed: number;
+  employeesFailed: number;
+  employeesNotIncluded: number;
+  employees: {
+    employmentId: string;
+    name: string;
+    employeeCode: string | null;
+    /**
+     * `earnedMethodNotAnnualLeave` is the SERVER's r299 decision (isEarnedAccrualType on the type's role/code),
+     * made here because the stored item keeps only the outcome. It reads the type as it is now, which is what
+     * the r299 notice is about (nothing will add this type's days); the screen never restates the predicate.
+     */
+    lines: { leaveTypeId: string; leaveTypeName: string; outcome: LeaveYearGrantOutcome; earnedMethodNotAnnualLeave: boolean }[];
+  }[];
+  /** More not-granted lines exist than were read. */
+  truncated: boolean;
+};
+
+export async function leaveGenerationRunResults(
+  ctx: SessionContext,
+  p: { runId: string; limit?: number },
+): Promise<LeaveGenerationRunResults | null> {
+  if (!UUID_RE.test(p.runId)) return null;
+  const limit = Math.min(Math.max(p.limit ?? 2000, 1), 5000);
+  return withTenant(ctx, async (tx) => {
+    const [run] = await tx
+      .select({
+        id: leaveGenerationRun.id,
+        leaveYear: leaveGenerationRun.leaveYear,
+        employeesSelected: leaveGenerationRun.employeesSelected,
+        employeesPassed: leaveGenerationRun.employeesPassed,
+        employeesFailed: leaveGenerationRun.employeesFailed,
+      })
+      .from(leaveGenerationRun)
+      .where(and(eq(leaveGenerationRun.id, p.runId), eq(leaveGenerationRun.tenantId, ctx.tenantId)))
+      .limit(1);
+    if (!run) return null;
+    const passing = tx
+      .select({ employmentId: leaveGenerationRunItem.employmentId })
+      .from(leaveGenerationRunItem)
+      .where(
+        and(
+          eq(leaveGenerationRunItem.tenantId, ctx.tenantId),
+          eq(leaveGenerationRunItem.runId, run.id),
+          inArray(leaveGenerationRunItem.outcome, ['granted', 'already_open']),
+        ),
+      );
+    const items = await tx
+      .select({
+        employmentId: leaveGenerationRunItem.employmentId,
+        name: person.fullName,
+        employeeCode: employment.employeeCode,
+        leaveTypeId: leaveGenerationRunItem.leaveTypeId,
+        leaveTypeName: leaveType.name,
+        leaveTypeRole: leaveType.role,
+        leaveTypeCode: leaveType.code,
+        outcome: leaveGenerationRunItem.outcome,
+      })
+      .from(leaveGenerationRunItem)
+      .innerJoin(employment, eq(employment.id, leaveGenerationRunItem.employmentId))
+      .innerJoin(person, eq(person.id, employment.personId))
+      .innerJoin(leaveType, eq(leaveType.id, leaveGenerationRunItem.leaveTypeId))
+      .where(
+        and(
+          eq(leaveGenerationRunItem.tenantId, ctx.tenantId),
+          eq(leaveGenerationRunItem.runId, run.id),
+          notInArray(leaveGenerationRunItem.employmentId, passing),
+        ),
+      )
+      .orderBy(asc(person.fullName), asc(leaveGenerationRunItem.employmentId), asc(leaveType.name))
+      .limit(limit + 1);
+    const truncated = items.length > limit;
+    const byEmployee = new Map<string, LeaveGenerationRunResults['employees'][number]>();
+    for (const i of items.slice(0, limit)) {
+      let row = byEmployee.get(i.employmentId);
+      if (!row) {
+        row = { employmentId: i.employmentId, name: i.name, employeeCode: i.employeeCode, lines: [] };
+        byEmployee.set(i.employmentId, row);
+      }
+      row.lines.push({
+        leaveTypeId: i.leaveTypeId,
+        leaveTypeName: i.leaveTypeName,
+        outcome: i.outcome as LeaveYearGrantOutcome,
+        earnedMethodNotAnnualLeave:
+          i.outcome === 'earned_method' && !isEarnedAccrualType({ role: i.leaveTypeRole, code: i.leaveTypeCode }),
+      });
+    }
+    return {
+      runId: run.id,
+      leaveYear: run.leaveYear,
+      employeesSelected: run.employeesSelected,
+      employeesPassed: run.employeesPassed,
+      employeesFailed: run.employeesFailed,
+      employeesNotIncluded: Math.max(run.employeesSelected - run.employeesPassed - run.employeesFailed, 0),
+      employees: [...byEmployee.values()],
+      truncated,
+    };
+  });
 }
 
 /** RFC 4180 enough for a spreadsheet: quote everything, double the quotes inside. */

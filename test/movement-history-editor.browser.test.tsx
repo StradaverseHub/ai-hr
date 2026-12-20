@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import en from '../messages/en.json';
 import '../app/globals.css';
 
@@ -93,4 +93,81 @@ it('offers the original company and effective date in the same Hire Correction f
   expect(submitted.get('hireInformation_companyId')).toBe('south');
   expect(submitted.get('hireInformation_hiredOn')).toBe('2026-01-08');
   await capture(form, 'correct-hire-desktop', 1200);
+});
+
+// ── de4294b2: the long pickers are searchable and A to Z, in a real browser ───────────────────────────────
+// Over 100 fictional rows per list, supplied in a scrambled order. The expected order is written independently
+// (zero-padded numbers), never recomputed with the code's own sort. Real pointer clicks, so a pick inside the
+// wrapping <label> must leave the list closed rather than reopen it.
+const pad = (n: number) => String(n).padStart(3, '0');
+const scrambled = (prefix: string, label: string, count: number) =>
+  Array.from({ length: count }, (_, i) => (i * 37) % count).map(i => ({ id: `${prefix}-${pad(i + 1)}`, name: `${label} ${pad(i + 1)}` }));
+const inOrder = (label: string, count: number) => Array.from({ length: count }, (_, i) => `${label} ${pad(i + 1)}`);
+const northLists = { departments: scrambled('north-dept', 'Fictional Department', 120), positions: scrambled('north-pos', 'Fictional Position', 110), businessUnits: [], locations: [] };
+const southLists = { departments: scrambled('south-dept', 'Southern Department', 105), positions: [], businessUnits: [], locations: [] };
+const listRows = () => Array.from(document.querySelectorAll('[role="listbox"] [role="option"]')).map(option => option.textContent);
+const hiddenValue = (form: HTMLFormElement, name: string) => form.querySelector<HTMLInputElement>(`input[type="hidden"][name="${name}"]`)?.value;
+const searchFor = async (text: string) => {
+  const box = document.querySelector<HTMLInputElement>('[role="listbox"]')!.parentElement!.querySelector<HTMLInputElement>('input[type="search"]')!;
+  await userEvent.fill(box, text);
+};
+const optionNamed = (name: string) => Array.from(document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')).find(option => option.textContent === name)!;
+
+it('de4294b2: New Event Department and Position read A to Z, filter, say No results found, post the id and re-scope on Entity Transfer', async () => {
+  await page.viewport(1200, 900);
+  const form = mount(<MovementNewEvent {...northLists} employmentId="example" today="2026-11-19" isBlacklisted={false}
+    current={{ ...current, departmentId: 'north-dept-007' }} companies={companies} grades={[]} managers={[]}
+    employmentTypes={[{ value: 'full_time', label: 'Full time' }]} profileOptions={{ division: [], category: [], region: [], branch: [], team: [], section: [], line: [], base: [] }}
+    terminationReasons={[]} cancelHref="/history" orgByCompany={{ north: northLists, south: southLists }}
+    types={[{ code: 'entityTransfer', label: 'Entity Transfer', behaviourKind: 'entityTransfer' }]} />);
+  const department = () => form.querySelector<HTMLButtonElement>('[data-field="departmentId"] button[aria-haspopup="listbox"]')!;
+  expect(hiddenValue(form, 'departmentId')).toBe('north-dept-007');
+  await userEvent.click(department());
+  expect(listRows()).toEqual([en.people.detail.movement.form.selectPlaceholder, ...inOrder('Fictional Department', 120)]);
+  await searchFor('010');
+  expect(listRows()).toEqual(['Fictional Department 010']);
+  await searchFor('zzz');
+  expect(listRows()).toEqual([]);
+  expect(document.querySelector('[role="listbox"]')!.textContent).toBe(en.people.detail.movement.form.noResults);
+  await capture(form, 'searchable-department-no-results-desktop', 1200);
+  await searchFor('042');
+  await userEvent.click(optionNamed('Fictional Department 042'));
+  expect(hiddenValue(form, 'departmentId'), 'the id is posted, never the label').toBe('north-dept-042');
+  expect(new FormData(form).get('departmentId')).toBe('north-dept-042');
+  expect(document.querySelector('[role="listbox"]'), 'the pick closes the list').toBeNull();
+
+  await userEvent.click(form.querySelector<HTMLButtonElement>('[data-field="positionId"] button[aria-haspopup="listbox"]')!);
+  expect(listRows()).toEqual([en.people.detail.movement.form.none, ...inOrder('Fictional Position', 110)]);
+  await userEvent.click(optionNamed('Fictional Position 101'));
+  expect(hiddenValue(form, 'positionId')).toBe('north-pos-101');
+
+  await userEvent.selectOptions(form.querySelector<HTMLSelectElement>('select[name="companyId"]')!, 'south');
+  expect(new FormData(form).get('departmentId'), 'the leaving company department is never submitted').toBe('');
+  expect(new FormData(form).get('positionId')).toBe('');
+  await userEvent.click(department());
+  expect(listRows()).toEqual([en.people.detail.movement.form.selectPlaceholder, ...inOrder('Southern Department', 105)]);
+  await capture(form, 'searchable-department-rescoped-mobile', 390);
+});
+
+it('de4294b2: Edit Event keeps Leave unchanged, None first and an off-catalog value selected (dark)', async () => {
+  await page.viewport(1200, 900);
+  document.documentElement.classList.add('dark');
+  try {
+    const form = mount(<HistoryMovementEditForm employmentId="example" movementId="movement-original"
+      revisionId="current-revision" before={{ companyId: 'north', positionId: 'retired-position' }} effectiveDate="2026-06-01" companies={companies}
+      selectedCompanyId="north" orgByCompany={{ north: northLists, south: southLists }} fallbackOrganisation={northLists}
+      historyPayAllowed={false} cancelHref="/history" context={{}} />);
+    expect(new FormData(form).get('history.positionId')).toBe('retired-position');
+    const position = form.querySelector<HTMLInputElement>('input[name="history.positionId"]')!.parentElement!.querySelector('button')!;
+    const legacy = `retired-position ${en.people.detail.optionLegacySuffix}`;
+    expect(position.textContent).toBe(legacy);
+    await userEvent.click(position);
+    expect(listRows()).toEqual([en.people.detail.movement.form.historyUnchanged, legacy, en.people.detail.movement.form.none, ...inOrder('Fictional Position', 110)]);
+    await capture(form, 'searchable-edit-position-dark-desktop', 1200);
+    await userEvent.click(optionNamed(en.people.detail.movement.form.none));
+    expect(new FormData(form).get('history.positionId')).toBe('__clear__');
+    expect(document.querySelector('[role="listbox"]'), 'the pick inside the field label closes the list').toBeNull();
+  } finally {
+    document.documentElement.classList.remove('dark');
+  }
 });

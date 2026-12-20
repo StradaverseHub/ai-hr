@@ -28,6 +28,7 @@ import { listReprocessEmployeeOutcomes } from '@/packs/payroll/service';
 import { listPayslipSourceTxns, listProcessedPayslipsAcross, payslipForReview, sumPayslipYtd, sumPayslipEmployerPeriodTotals } from '@/core/payroll-view';
 import { getCompanyLogo } from '@/core/admin';
 import { buildPayslipPdfData, renderPayslipPdf } from '@/lib/payslip-pdf';
+import { isNoPayrollResignedPending, reprocessOutcomeStatusKey } from '@/lib/payroll-reprocess-outcome-label';
 import { payslipPdfStrings } from '@/lib/payslip-pdf-strings';
 // 3c88d593 — the entity segment this slip covers, read off the payslip's own snapshot (pure, db-free).
 import { payslipSegmentOf } from '@/core/payslip-segment';
@@ -48,8 +49,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ payslipI
   ) : undefined;
   const t = await getTranslations('payroll.batch');
   const reviewNotice = recorded?.resultRetained ? {
-    heading: t(`reprocessOutcomeStatus.${recorded.status}`),
-    text: `${recorded.status === 'skipped' ? t('reprocessNothingPayableShort') : t('reprocessConfigurationReason')} ${t('reprocessPreviousResultRetained')}`,
+    heading: t(reprocessOutcomeStatusKey(recorded)),
+    text: `${recorded.status === 'skipped' ? t('reprocessNothingPayableShort')
+      : isNoPayrollResignedPending(recorded) ? t('reprocessNoPayrollResignedApproval') : t('reprocessConfigurationReason')} ${t('reprocessPreviousResultRetained')}`,
   } : undefined;
   const year = p.payPeriod.slice(0, 4);
   // Year-to-date is summed from the SAME read the Individual Payslip screen lists this employee's months

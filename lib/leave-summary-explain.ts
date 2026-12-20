@@ -77,7 +77,7 @@ export type LeaveSummaryDerivation = {
   /** Earned to Date — the method, the year, the rounding, the join-year rule and every credit. */
   earned: {
     /** The resolved earning method; null ⇒ nothing resolved to read one from. */
-    method: 'up_front' | 'earned_monthly' | 'earned_quarterly' | 'earned_daily' | null;
+    method: 'up_front' | 'earned_monthly' | 'earned_quarterly' | 'earned_daily' | 'earned_yearly' | 'earned_yearly_end' | null;
     leaveYear: 'calendar' | 'anniversary';
     /** The leave type's own Leave Year Type override, when set. */
     leaveYearOverride: 'a2a' | 'c2c' | 'a2c' | null;
@@ -101,6 +101,28 @@ export type LeaveSummaryDerivation = {
       days: number;
       kind: 'grant' | 'leave_credit' | 'a2c_correction' | 'policy_recalc' | 'profile_recalc';
     }[];
+    /**
+     * a4c7243d stage 3 — what the accrual engine's own kernel says has been EARNED BY THE RULE on `asOf`
+     * (`earnedByRuleAt`: `earnedToDateFor` through the Earned to Date rounding), beside the credited figure the
+     * ledger holds. null ⇒ not an earned method (or the a2c up-front first year). Optional so older callers
+     * and fixtures that predate it keep compiling; the breakdown read always sets it.
+     */
+    byRule?: {
+      asOf: string;
+      /** The annual entitlement the kernel divides. */
+      annualDays: number;
+      /** The kernel's figure before the Earned to Date rounding: the result of the working below. */
+      raw: number;
+      /** Earned by the rule on `asOf`, rounded as the engine rounds it, before any Maximum Balance cap. */
+      figure: number;
+      /** The next date the rule's figure grows this leave year; null ⇒ it does not grow again. */
+      nextChangeOn: string | null;
+      maxBalanceDays: number | null;
+      /** earned_daily: annual ÷ yearDays × serviceDays, service counted from `from`. */
+      daily: { from: string; yearDays: number; serviceDays: number } | null;
+      /** earned_monthly / earned_quarterly: annual ÷ total × earned, the current period once `creditDay` arrives. */
+      periods: { from: string; total: number; earned: number; creditDay: number } | null;
+    } | null;
   };
   /** Brought Forward — the carry rule on the leave type (the figure itself is `broughtForward`). */
   carry: { rule: 'not_recorded' | 'off' | 'on'; maxDays: number; percent: number | null };
@@ -113,7 +135,7 @@ export type LeaveSummaryDerivation = {
     system: {
       effectiveOn: string;
       days: number;
-      kind: 'policy_recalc' | 'profile_recalc' | 'a2c_recalc' | 'ineligible_grant_reversal';
+      kind: 'policy_recalc' | 'profile_recalc' | 'a2c_recalc' | 'ineligible_grant_reversal' | 'event_quota';
     }[];
   };
   /** Taken — approved leave (debits tied to a leave application) and every other deduction, as positive days. */

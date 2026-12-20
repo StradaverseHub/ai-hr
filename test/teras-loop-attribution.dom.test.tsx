@@ -27,7 +27,7 @@ const { service, scope, language } = vi.hoisted(() => ({
   scope: vi.fn(),
   language: { current: 'en' as Locale },
 }));
-const catalogues = { en, ms, zh, ta, th, vi: viMessages };
+const catalogues = typedCatalogues({ en, ms, zh, ta, th, vi: viMessages });
 const merged = (locale: Locale) => withAiCentre(locale, catalogues[locale] as Record<string, unknown>) as typeof en & { aiCentre: Record<string, any> };
 vi.mock('../lib/scope', () => ({ scopedAdmin: scope }));
 vi.mock('../packs/attendance/service', () => service);
@@ -47,6 +47,7 @@ vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('NOT_FOUND
 vi.mock('../app/attendance/application-history/actions', () => ({ attendanceHistoryAction: vi.fn() }));
 vi.mock('../components/attendance-workflow-progress', () => ({ AttendanceWorkflowProgress: () => <div /> }));
 import Page from '../app/attendance/application-history/[id]/page';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const companyId = '00000000-0000-4000-8000-0000000000c1';
 const applicationId = '00000000-0000-4000-8000-0000000000a1';

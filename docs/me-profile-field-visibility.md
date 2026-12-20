@@ -258,6 +258,8 @@ not allocate migrations or grant employee rights.
 | `bank_statutory.epf_contribution.epfmanualreason` | Bank & Statutory | Protected | specialist | Internal administrative information or dedicated owner workflow; not an employee input. |
 | `bank_statutory.epf_contribution.employerbearsepf` | Bank & Statutory | Protected | specialist | Internal administrative information or dedicated owner workflow; not an employee input. |
 | `bank_statutory.socso_eis_and_others_statutory.socsonumber` | Bank & Statutory | Visible | approval | Employee proposal; authorized HR approval uses the canonical record owner. |
+| `bank_statutory.socso_eis_and_others_statutory.perkesofirstregisteredon` | Bank & Statutory | Visible | specialist | Country-pack statutory fact HR records; no generic employee writer. |
+| `bank_statutory.socso_eis_and_others_statutory.socsoeispermanentresident` | Bank & Statutory | Visible | specialist | Country-pack statutory fact HR records; no generic employee writer. |
 | `bank_statutory.socso_eis_and_others_statutory.socsocategory` | Bank & Statutory | Visible | specialist | Country-pack selection or derived statutory fact; no generic employee writer. |
 | `bank_statutory.socso_eis_and_others_statutory.eiscategory` | Bank & Statutory | Visible | specialist | Country-pack selection or derived statutory fact; no generic employee writer. |
 | `bank_statutory.socso_eis_and_others_statutory.subjecttoskbbk` | Bank & Statutory | Visible | specialist | Country-pack selection or derived statutory fact; no generic employee writer. |
@@ -314,6 +316,7 @@ not allocate migrations or grant employee rights.
 | `payroll.pay_items.remarks` | Payroll | Protected | specialist | Internal administrative information or dedicated owner workflow; not an employee input. |
 | `payroll.cp38_deduction.reference` | Payroll | Visible | specialist | Own pay information only; no payroll configuration or transaction edits. |
 | `payroll.cp38_deduction.monthlyamount` | Payroll | Visible | specialist | Own pay information only; no payroll configuration or transaction edits. |
+| `payroll.cp38_deduction.lastmonthamount` | Payroll | Visible | specialist | Own pay information only; no payroll configuration or transaction edits. |
 | `payroll.cp38_deduction.validfrom` | Payroll | Visible | specialist | Own pay information only; no payroll configuration or transaction edits. |
 | `payroll.cp38_deduction.validto` | Payroll | Visible | specialist | Own pay information only; no payroll configuration or transaction edits. |
 | `payroll.cp38_deduction.remarks` | Payroll | Protected | specialist | Internal administrative information or dedicated owner workflow; not an employee input. |

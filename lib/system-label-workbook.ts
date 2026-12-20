@@ -5,10 +5,11 @@ import { readSpreadsheetArchive, decodeSpreadsheetXml, SpreadsheetArchiveError }
 import { legacyLabelWorkbookStream } from './system-label-xls';
 import * as XLSX from 'xlsx';
 import { createTranslator } from 'next-intl';
-import { LABEL_IMPORT_DEFINITIONS, LABEL_LEGACY_HEADERS_WARNING, LABEL_TEMPLATE_DEFINITIONS, LABEL_TEMPLATE_NOTE, ORGANISATION_LABEL_KINDS, type LabelImportRow, type LabelImportPreviewRow } from './system-label-definition';
+import { LABEL_IMPORT_DEFINITIONS, LABEL_LEGACY_HEADERS_WARNING, LABEL_TEMPLATE_DEFINITIONS, LABEL_TEMPLATE_NOTE, LABEL_TEMPLATE_SHEET_ALIASES, ORGANISATION_LABEL_KINDS, type LabelImportRow, type LabelImportPreviewRow } from './system-label-definition';
 import { importProblemWorkbook } from './import-problem-workbook';
+import { ORGANISATION_NAME_DEFAULTS } from './organisation-names';
 import { labelImportProblemLines, labelProblemTranslator, type LabelProblemTranslator } from './system-label-import-problems';
-import en from '../messages/en.json';
+import en from '../i18n/filled/en';
 
 export const LABEL_WORKBOOK_GENERATION=3;
 export const LABEL_WORKBOOK_MAX_BYTES = 5_000_000;
@@ -31,7 +32,7 @@ export function systemLabelTemplate(references: { companies: string[][]; grades:
     ['Import adds new codes only. An existing code in any company in that category is blocked, including archived codes. Edit existing records on the System Labels page.'],
     ['The same Global and selected-company rules apply to all 23 categories. Review the resolved assignment before importing.'],
     ['Code is the new identifier. Department Code maps to Name; Position Code maps to Title.'],
-    ['Cost Centre and Business Unit Description are required names. Other descriptions and labels are optional.'],
+    [`Cost Centre and ${ORGANISATION_NAME_DEFAULTS.en['businessGroup.one']} Description are required names. Other descriptions and labels are optional.`],
     ['Head Employee Code must belong to the origin company. Blank leaves a new code without a head.'],
     ['Grade Codes contains existing active grade codes separated by semicolons. Create grades before importing their groups.'],
     ['Blocked rows are skipped; other valid new codes may be imported. Existing values are never overwritten.'],
@@ -113,7 +114,8 @@ export function readSystemLabelWorkbook(bytes: Buffer, options:{generation?:numb
   for (const sheet of wb.SheetNames) {
     for (const [key,cell] of Object.entries(wb.Sheets[sheet])) if(!key.startsWith('!')&&cell?.f)throw new Error(`Formula in ${sheet}!${key}. Enter a literal value.`);
     if (sheet === 'Instructions' || sheet === 'Sample' || sheet === 'Reference' || sheet === LABEL_EXPORT_SHEET) continue;
-    const template=LABEL_TEMPLATE_DEFINITIONS.find(d=>d.sheet===sheet);
+    // Board 3c752416: a worksheet named as an earlier template named it ("Business Units") is still that category.
+    const template=LABEL_TEMPLATE_DEFINITIONS.find(d=>d.sheet===sheet)??LABEL_TEMPLATE_DEFINITIONS.find(d=>d.kind===LABEL_TEMPLATE_SHEET_ALIASES[sheet]);
     const definition = LABEL_IMPORT_DEFINITIONS.find(d => d.kind === (template?.kind??sheet));
     if(definition&&seen.has(definition.kind))throw new Error(`Duplicate label worksheet: ${sheet}`);
     if(!definition){
@@ -212,7 +214,7 @@ const xmlLiteral=(value:string)=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;'
 const templateFieldHelp:Record<string,string>={
   Code:'Required new code. Existing codes in this category, in any company, including inactive codes, are skipped. Department Code is its Name; Position Code is its Title.',
   Label:'Display label. Job Grade requires a label. For Division through Category, blank uses Code.',
-  Description:'Optional detail, except Cost Centres and Business Units require this name.',
+  Description:`Optional detail, except Cost Centres and ${ORGANISATION_NAME_DEFAULTS.en['businessGroup.other']} require this name.`,
   'Head Employee Code':'Optional active employee from the creation company. Enter the employee code, or the exact code — name shown in Sample. This identifies a person, not Yes/No.',
   Company:'Optional permitted company name or ID. Company alone means that company only. Leave all three company fields blank for Global (All Companies).',
   Criteria:'Optional companies or global. All three scope fields blank means Global (All Companies), requiring a group administrator. Explicit global leaves both company fields blank.',

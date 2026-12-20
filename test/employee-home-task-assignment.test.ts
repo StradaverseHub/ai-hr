@@ -6,6 +6,7 @@ import type {SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {requestLeave,decideLeave,requestLeaveCancellation,decideLeaveCancellation,setLeaveApprovalPolicy,actionableLeaveCancellationIds} from '../packs/leave/service';
+import {giveBackWeekdays} from './helpers/leave-year-days';
 import {createClaimType,submitClaim,decideClaim,actionablePendingClaimIds} from '../packs/claims/service';
 import {listPendingTasks} from '../core/approvals-inbox';
 import {readEmployeeHomeIdentity} from '../core/employee-home';
@@ -16,7 +17,6 @@ import {decideProfileChange} from '../core/profile';
 
 let b:Base;
 beforeAll(migrateTestDb);afterAll(closeAll);beforeEach(async()=>{await resetDb();b=await seedBase();});
-const add=(date:string,days:number)=>new Date(Date.parse(date+'T12:00:00Z')+days*86400000).toISOString().slice(0,10);
 async function worker(name:string){
  const hired=await hireEmployee(adminCtx(b),{person:{fullName:name,primaryEmail:randomUUID()+'@example.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:todayInKualaLumpur()});
  const ctx:SessionContext={tenantId:b.tenantId,userId:await createAppUser(b.tenantId,hired.personId,'employee'),personId:hired.personId,roles:['employee'],entitlements:harnessSnapshot(b.tenantId)};
@@ -26,14 +26,16 @@ async function reportingPair(){
  const employee=await worker('Fictional task employee'),manager=await worker('Fictional organizational manager');
  await setReportingLine(adminCtx(b),{subordinateEmploymentId:employee.employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:todayInKualaLumpur()});
  await owner.db.insert(s.leaveLedger).values({tenantId:b.tenantId,employmentId:employee.employmentId,leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'20.00',effectiveOn:todayInKualaLumpur().slice(0,4)+'-01-01'});
- let date=add(todayInKualaLumpur(),3);while([0,6].includes(new Date(date+'T12:00:00Z').getUTCDay()))date=add(date,1);
+ // After today, as a give-back day must be: the next weekday. In the leave year's last days it is next year's, which an
+ // employee may not apply for (LeaveYearNotOpenError), so the administrator books the employee's request on every date.
+ const [date]=giveBackWeekdays(1);
  return {employee,manager,date};
 }
 const tasks=(ctx:SessionContext)=>listPendingTasks(ctx,undefined,{attendance:false,claims:false,performance:false,rewards:false,probation:false});
 describe('Home consumes actual assigned actions, not a manager-role shortcut',()=>{
  it('finds a real organizational manager without Manager role and removes a task after that manager decides',async()=>{
   const {employee,manager,date}=await reportingPair();
-  const request=await requestLeave(employee.ctx,{employmentId:employee.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date});
+  const request=await requestLeave(adminCtx(b),{employmentId:employee.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date});
   expect(manager.ctx.roles).toEqual(['employee']);
   expect((await tasks(manager.ctx)).filter(row=>row.kind==='leave').map(row=>row.id)).toEqual([request.leaveRequestId]);
   expect(await tasks(employee.ctx)).toEqual([]);
@@ -43,7 +45,7 @@ describe('Home consumes actual assigned actions, not a manager-role shortcut',()
  it('keeps a visible request out of the manager inbox until its retained current step is assigned to that manager',async()=>{
   const {employee,manager,date}=await reportingPair();
   await setLeaveApprovalPolicy(adminCtx(b),{companyId:b.companyId,levels:['hr_admin','direct_manager']});
-  const request=await requestLeave(employee.ctx,{employmentId:employee.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date});
+  const request=await requestLeave(adminCtx(b),{employmentId:employee.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date});
   expect(await tasks(manager.ctx)).toEqual([]);
   await decideLeave(adminCtx(b),{leaveRequestId:request.leaveRequestId,decision:'approved'});
   expect((await tasks(manager.ctx)).map(row=>row.id)).toEqual([request.leaveRequestId]);

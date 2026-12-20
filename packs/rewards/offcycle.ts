@@ -1,5 +1,5 @@
 import { blankBudget, increase, ratio, sum, type CalculatedEntry } from './engine';
-import { type RewardEntry, type RewardFlag, type RewardPolicy, type RewardRole, type RewardStage, factsSchema, recommendationSchema } from './model';
+import { type RewardEntry, type RewardFlag, type RewardPolicy, type RewardRole, type RewardStage, factsSchema, recommendationSchema, rewardSuccessorRequired, rewardUpgrading } from './model';
 import { baselineRewardLimits, limitFlagText, limitNumber, limitSeverity, type RewardLimits } from './limit-controls-model';
 
 export type RewardKind = 'annual' | 'adhoc' | 'midyear';
@@ -7,7 +7,13 @@ export type RewardKind = 'annual' | 'adhoc' | 'midyear';
  * off-cycle balance is their sum per company (board b945f0cc, docs/adr/2026-11-12-rewards-offcycle-company-balance.md). */
 export type Funding = { standard: number; h: number };
 /** `yearEndExclusion` is recorded at final approval when the effective date falls between 1 October and 31 December. */
-export type OffcycleDetails = { exceptionReason: string; bgOrigin: boolean; yearEndExclusion?: number | null };
+export type OffcycleDetails = { exceptionReason: string; bgOrigin: boolean; yearEndExclusion?: number | null;
+  /** 606b13aa: the Executive Chairman threshold grade pinned when the request was submitted (route fixed at submit).
+   * Absent on drafts and on requests submitted before this change, which use OFFCYCLE_EC_GRADE. */
+  ecFromGrade?: number };
+/** The default Executive Chairman threshold for off-cycle requests (JG 22, current or new grade). A cycle's saved
+ * threshold (Organisation & route, board ae15b9d4) replaces it at submission (rewardOffcycleEcGrade, board c0085e6b). */
+export const OFFCYCLE_EC_GRADE = 22;
 export const emptyFunding = (): Funding => ({ standard: 0, h: 0 });
 /** The company balance one request is checked against: frozen annual remainders less every other request's held and
  * consumed amounts. Computed by the database (app.reward_offcycle_company_funding), never by a model. */
@@ -40,7 +46,10 @@ export function calculateOffcycle(entries: RewardEntry[], policy: RewardPolicy, 
         const severity = limitSeverity(limits, !Number.isInteger(jump) || jump < 1 || jump > maxGrades ? 'promotion.maxGrades' : 'promotion.maxGrade');
         add(severity, 'OC-06', limitFlagText('This promotion is outside the allowed grade range', severity, 'change the promoted grade'), e.id);
       }
-      if (r.currentRoleSummary.length < 30 || r.proposedRoleSummary.length < 30 || r.currentRoleSummary.trim().toLowerCase() === r.proposedRoleSummary.trim().toLowerCase()) add('block', 'OC-07', 'Provide distinct current and proposed job-description summaries (at least 30 characters each).', e.id);
+      // 606b13aa: one role change summary (new requests); older requests keep their two summaries.
+      if (r.roleChange ? r.roleChange.whatChanges.trim().length + r.roleChange.newInRole.trim().length < 30 || !r.roleChange.toTitle.trim()
+        : r.currentRoleSummary.length < 30 || r.proposedRoleSummary.length < 30 || r.currentRoleSummary.trim().toLowerCase() === r.proposedRoleSummary.trim().toLowerCase())
+        add('block', 'OC-07', r.roleChange ? 'Write the role change summary: the new role title and what changes (at least 30 characters).' : 'Provide distinct current and proposed job-description summaries (at least 30 characters each).', e.id);
     }
     const meritCents = increase(s.basicCents, meritBp), promotionCents = increase(s.basicCents, promotionBp), specialCents = increase(s.basicCents, specialBp);
     const delta = sum([meritCents, promotionCents, specialCents]);
@@ -58,7 +67,10 @@ export function calculateOffcycle(entries: RewardEntry[], policy: RewardPolicy, 
     if (plan === 'ec' && !details.exceptionReason) add('block', 'OC-10', 'An EC-plan off-cycle award requires an ad-hoc budget exception.');
     budgets[plan].payrollCents = sum([budgets[plan].payrollCents, s.basicCents]);
     budgets[plan].used[0] = sum([budgets[plan].used[0], delta]);
-    return { ...e, facts: f, recommendation: r, suggestedMeritBp: 0, suggestedPromotionBp: promotionIncrementBp, suggestedSpecialBp: 0, suggestedSpecialCents: 0, suggestedMultiplierBp: 0, suggestedLumpCents: 0, rangePosition: 'in', allowedPromotionGrades: Object.keys(policy.ranges).filter(grade => { const jump=Number(grade)-Number(s.grade); return Number.isInteger(jump)&&jump>=1&&jump<=maxGrades&&(!versioned||Number(grade)<=maxGrade); }).sort((a,b)=>Number(a)-Number(b)), paidBonusMonthsBp: 0, activeInReview:!s.leftOn, plan, incrementEligible: true, bonusEligible: false, lumpEligible: false, incrementReason: '', bonusReason: 'Off-cycle salary review', meritBp, promotionBp, specialBp, meritCents, promotionCents, specialCents, newBasicCents: sum([s.basicCents, delta]), bonusCents: 0, standardBonusCents: 0, lumpCents: 0, bonusMultiplierBp: 0, bonusMonthsBp: 0, payChange: null, payWindowKept: false, bonusBasicCents: s.basicCents };
+    const allowed = Object.keys(policy.ranges).filter(grade => { const jump=Number(grade)-Number(s.grade); return Number.isInteger(jump)&&jump>=1&&jump<=maxGrades&&(!versioned||Number(grade)<=maxGrade); }).sort((a,b)=>Number(a)-Number(b));
+    return { ...e, facts: f, recommendation: r, suggestedMeritBp: 0, suggestedPromotionBp: promotionIncrementBp, suggestedSpecialBp: 0, suggestedSpecialCents: 0, suggestedMultiplierBp: 0, suggestedLumpCents: 0, rangePosition: 'in', rangeMissing: false, allowedPromotionGrades: allowed,
+      // 045cfc16: off-cycle reviews keep the earlier allowed list and grade rules (no System Labels check here).
+      gradeLabel: null, gradeInvalid: false, gradeInvalidReason: null, promotionOptions: allowed.map(grade => ({ grade, label: null, upgrading: rewardUpgrading(s.grade, grade), hasRange: true })), successorRequired: rewardSuccessorRequired(s.grade), paidBonusMonthsBp: 0, activeInReview:!s.leftOn, plan, incrementEligible: true, bonusEligible: false, lumpEligible: false, incrementReason: '', bonusReason: 'Off-cycle salary review', meritBp, promotionBp, specialBp, meritCents, promotionCents, specialCents, newBasicCents: sum([s.basicCents, delta]), bonusCents: 0, standardBonusCents: 0, lumpCents: 0, bonusMultiplierBp: 0, bonusMonthsBp: 0, payChange: null, payWindowKept: false, bonusBasicCents: s.basicCents };
   });
   // One company balance (board b945f0cc): Standard and JG H requests draw on the same balance. EC-plan awards are
   // discretionary budget exceptions and never draw on it (ADR-0099).
@@ -79,7 +91,8 @@ export function calculateOffcycle(entries: RewardEntry[], policy: RewardPolicy, 
 export function offcycleRoute(kind: 'adhoc' | 'midyear', details: OffcycleDetails, entries: RewardEntry[]): RewardRole[] {
   if (kind === 'midyear') return ['bu', 'bg', 'gr'];
   if (details.exceptionReason) return ['bg', 'gr', 'ctro', 'ec'];
-  const needsEC = entries.some(e => offcycleGrade(e.source.grade) >= 22 || offcycleGrade(e.recommendation.promotionGrade) >= 22 || e.facts.confidentiality === 'ec');
+  const threshold = details.ecFromGrade ?? OFFCYCLE_EC_GRADE;
+  const needsEC = entries.some(e => offcycleGrade(e.source.grade) >= threshold || offcycleGrade(e.recommendation.promotionGrade) >= threshold || e.facts.confidentiality === 'ec');
   return [...(details.bgOrigin ? ['bg' as const] : ['bu' as const, 'bg' as const]), 'gr', 'ctro', ...(needsEC ? ['ec' as const] : [])];
 }
 /** Numeric job grade, NaN for non-numeric grades such as H. */
@@ -110,6 +123,23 @@ export function offcycleYearEndExclusion(effectiveFrom: string): number | null {
   const month = Number(effectiveFrom.slice(5, 7));
   return month >= 10 && month <= 12 ? Number(effectiveFrom.slice(0, 4)) : null;
 }
+/** 606b13aa: a recommendation's own effective date (mid-year sets keep one per recommendation); otherwise the request's. */
+export const offcycleEntryEffectiveFrom = (policy: Pick<RewardPolicy, 'effectiveFrom'>, recommendation: { effectiveFrom?: string }) => recommendation.effectiveFrom ?? policy.effectiveFrom;
+/** The year-end exclusion of a request: the first recommendation effective between 1 October and 31 December. */
+export function offcycleUnitYearEndExclusion(policy: Pick<RewardPolicy, 'effectiveFrom'>, entries: { recommendation: { effectiveFrom?: string } }[]): number | null {
+  for (const e of entries) { const year = offcycleYearEndExclusion(offcycleEntryEffectiveFrom(policy, e.recommendation)); if (year) return year; }
+  return entries.length ? null : offcycleYearEndExclusion(policy.effectiveFrom);
+}
+/** v42 ocCalc yearCost: the monthly increase times the whole calendar months from the effective month to December of
+ * the same year (integer cents). */
+export function offcycleCostRestOfYear(monthlyDeltaCents: number, effectiveFrom: string) {
+  const months = 13 - Number(effectiveFrom.slice(5, 7));
+  return { months, cents: monthlyDeltaCents * months };
+}
+
+/** The off-cycle budget year a reward cycle opens: the year its year-end awards take effect (v42 "budget year 2027"),
+ * else the cycle's year + 1. `annualFrom` is the earliest effective date of the cycle's posted year-end reviews. */
+export const offcycleBudgetYear = (cycleYear: number, annualFrom: string | null | undefined) => annualFrom && /^\d{4}/.test(annualFrom) ? Number(annualFrom.slice(0, 4)) : Number(cycleYear) + 1;
 /** The mid-year window admits submissions on its dates inclusive. */
 export const offcycleMidyearOpen = (window: { from: string | null; to: string | null } | null, today: string) => !!window?.from && !!window.to && today >= window.from && today <= window.to;
 

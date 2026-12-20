@@ -1,9 +1,11 @@
 import type {PayrollComparisonDefinition} from '../lib/payroll-period-comparison';
 import type { TestingCatalogueAppliedResult } from '../lib/system-testing/updates';
+import type { SupportTicketCategory, SupportTicketPriority, SupportTicketStatus, SupportTicketMessageKind, SupportTicketEventKind } from '../lib/support-tickets/model';
 import type { InstructionDefinition, PublishedInstruction, ExecutionStatus } from '../lib/system-testing/model';
 import {PERSONNEL_EMPLOYMENT_TYPES,PERSONNEL_PAY_MODES,PERSONNEL_PAYMENT_TERMS,PERSONNEL_EPF_CITIZENSHIPS} from '../lib/personnel-choice-vocabulary';
 import type { PendingPayInputKind } from '../lib/pay-component-contract';
 import type { EmployeeMasterSpec } from '../lib/employee-master-report';
+import type { LeaveCategory } from '../lib/leave-category';
 import type { AttendanceAdminAmendment, AttendanceDayKindOverride, ManualOtRows } from '../lib/attendance-day-adjustment';
 import type {AttendanceGroupPolicy,AttendancePolicyDayClass} from '../lib/attendance-group-policy';
 import type {AttendanceClockPolicy} from '../lib/attendance-clock-policy';
@@ -1295,7 +1297,14 @@ export const employment = pgTable(
   (t) => [
     index('employment_person_idx').on(t.personId),
     index('employment_company_idx').on(t.companyId),
-    uniqueIndex('employment_employee_code_uq').on(t.tenantId, t.employeeCode),
+    // Board a1412a3d (migration 9690) — ONE PERSON PER EMPLOYEE ID. The old UNIQUE employment_employee_code_uq is
+    // replaced by the exclusion constraint employment_employee_code_person_ex, EXCLUDE USING gist (tenant_id WITH =,
+    // employee_code WITH =, person_id WITH <>) WHERE (employee_code IS NOT NULL AND person_id IS NOT NULL), declared in
+    // SQL only (Drizzle has no EXCLUDE builder): the same person's periods may share an ID (Rehired, Keep existing
+    // Employee ID), two people never can. The predicate keeps the gist for enforcement only: unconditioned, the planner
+    // put person lookups on it and three read budgets broke (batch4 gate). This plain index serves (tenant, code)
+    // lookups and employment_person_idx serves person lookups. Matchers resolve the period via core/employee-code-subject.ts.
+    index('employment_employee_code_idx').on(t.tenantId, t.employeeCode),
     // Holiday assignment is single-axis: either a bare work_state OR a holiday group, never both. (Both
     // NULL = company-default/national fallback.)
     check(
@@ -1322,6 +1331,8 @@ export const employmentPaymentMethodHistory = pgTable('employment_payment_method
 },t=>[
  foreignKey({name:'employment_payment_method_history_employment_tenant_fk',columns:[t.employmentId,t.tenantId],foreignColumns:[employment.id,employment.tenantId]}),
  foreignKey({name:'employment_payment_method_history_actor_tenant_fk',columns:[t.recordedBy,t.tenantId],foreignColumns:[appUser.id,appUser.tenantId]}),
+ // 7580: every history row of an employment, for the payment method projection's one aggregate per employment.
+ index('employment_payment_method_history_employment_idx').on(t.tenantId,t.employmentId),
  uniqueIndex('employment_payment_method_history_effective_uq').on(t.employmentId,t.effectiveOn).where(sql`${t.supersededAt} IS NULL`),
  index('employment_payment_method_history_date_idx').on(t.tenantId,t.employmentId,t.effectiveOn.desc()).where(sql`${t.supersededAt} IS NULL`),
 ]);
@@ -1477,6 +1488,10 @@ export const leaveType = pgTable('leave_type', {
   // the insert fails. Loud on the first attempt. Set it explicitly in new code anyway.
   country: text('country').notNull().default('MY'),
   name: text('name').notNull(),
+  // AI-native S6b (migration 9500): true keeps this type's name from the AI model. A new type starts sensitive;
+  // an administrator clears the mark on the type's settings screen. Existing types were marked from the word list
+  // the AI disclosure step used before (core/ai-sensitivity.ts).
+  aiSensitive: boolean('ai_sensitive').notNull().default(true),
   // Leave Type master page (feedback 097de541): optional free-text description shown to HR admins in the
   // master listing + the identity edit form. Nullable (existing rows ⇒ NULL ⇒ rendered "—"). No enforcement.
   description: text('description'),
@@ -1644,6 +1659,17 @@ export const leaveType = pgTable('leave_type', {
   // where set, company cycle otherwise. 'a2c' resolves to its OWN token, which every boundary consumer
   // treats as calendar through its existing non-anniversary default (see that function's ADR note).
   yearCycleOverride: text('year_cycle_override'),
+  // 2e1666ba Part 3 (migration 9600) — 'event', EVENT / LIFETIME QUOTA: no leave year at all. The type is given
+  // per qualifying event (a marriage, a bereavement), HR sets the days per event and, optionally, the most
+  // events and/or the most days over the employee's service; the employee names the event date when applying
+  // (leave_request.event_date). No engine grants it by year: the quota is counted from the employee's own
+  // pending and approved requests (eventQuotaStatus, core/leave-compute.ts), and approval credits exactly the
+  // days it debits (EVENT_QUOTA_REASON), so the ledger never shows an event type below zero. Refused for Annual
+  // Leave, Maternity and Paternity, whose statutory rules are untouched. All three columns are NULL for every
+  // other type; event_days_per_event is required (DB CHECK) when the cycle is 'event'.
+  eventDaysPerEvent: numeric('event_days_per_event', { precision: 6, scale: 2 }),
+  eventMaxEvents: integer('event_max_events'),
+  eventMaxTotalDays: numeric('event_max_total_days', { precision: 7, scale: 2 }),
   // Draft 5036: the background A2C job that will set year_cycle_override together with its staged corrections
   // (core/leave-follow-up-worker.ts). NULL unless a move to a2c is waiting for its release.
   pendingYearCycleJobId: uuid('pending_year_cycle_job_id'),
@@ -1775,6 +1801,18 @@ export const leaveType = pgTable('leave_type', {
    * the database (leave_type_role_check).
    */
   role: text('role').$type<LeaveTypeRoleValue>(),
+  /**
+   * 030d6d8d (migration 10030) — the category the Leave types panel groups this type under: statutory,
+   * operational, special_event or extended (lib/leave-category.ts). Set once, when the type is created from a
+   * category's "+ Add New Leave"; no app path changes it afterwards (docs/adr/2026-12-17-leave-type-category.md).
+   * PRESENTATION ONLY: no entitlement, eligibility, approval, application, payroll or report reader may branch on
+   * it (test/leave-category-readers.test.ts), and listLeaveTypes does not project it.
+   *
+   * NOT NULL with CHECK (leave_type_category_check). There is no column default: an insert that names no category
+   * is given the rule's answer for its role and name by the BEFORE INSERT trigger leave_type_category_fill. The
+   * `$defaultFn` below only makes Drizzle send DEFAULT for an insert that omits it, so the trigger decides.
+   */
+  category: text('category').$type<LeaveCategory>().notNull().$defaultFn(() => sql`default`),
   // Leave Entitlement Formula Management (feedback 79011509, migration 0241): HR-owned, per-leave-type
   // plain-language EXPLANATIONS for each leave-view component — keyed by the widened explanation key set
   // (core/leave-formula.ts LEAVE_EXPLANATION_KEYS: the seven legacy §7 "Entitlement Calculation Breakdown"
@@ -1808,8 +1846,11 @@ export const leaveType = pgTable('leave_type', {
   // roundingMethod means no rounding; an absent maxBalanceDays means no cap.
   //
   //   accrualMethod — `accrual.method`. Open value set BY CONTRACT (no DB CHECK): isEarnedMethod()
-  //     recognises 'earned_monthly' / 'earned_quarterly' / 'earned_daily' (bc36c768) and reads everything
-  //     else, absent included, as the lump-sum 'grant_on_hire_prorated' path.
+  //     recognises 'earned_monthly' / 'earned_quarterly' / 'earned_daily' (bc36c768) / 'earned_yearly'
+  //     (2e1666ba, Yearly Accrual — added without a migration, which is what the open contract is for) /
+  //     'earned_yearly_end' (2e1666ba rev 4, Yearly Accrual credited on the last day of the leave year, also
+  //     without a migration) and reads everything else, absent included, as the lump-sum
+  //     'grant_on_hire_prorated' path.
   //
   //     bc36c768 narrowed the CHOICES to three — None, Monthly Accrual, Daily Accrual — without narrowing
   //     the stored set. 'earned_quarterly' stays RECOGNISED by the engine and keeps its arithmetic branch:
@@ -1875,15 +1916,18 @@ export const leaveType = pgTable('leave_type', {
   //     retyping the table, the same containment `rounding_threshold` already has.
   roundingBands: jsonb('rounding_bands'),
   //   entitlementRounding{Method,Threshold,Bands} — 845903a3 (migration 0475): the SECOND rounding
-  //     configuration, applied only to the DISPLAYED Entitlement figure after proration. Identical shape
+  //     configuration, applied to the DISPLAYED Entitlement figure after proration. Identical shape
   //     to the trio above on purpose: applyRounding takes its configuration as arguments, so the same
   //     evaluator and the same checkRoundingBands validator serve both with no change to either.
   //
-  //     ⚠️ DELIBERATELY NOT IN `leaveTypeRuleColumns`. That map exists so the granting engines and the
-  //     projection kernel read the IDENTICAL rule set; a rule one reads and the other does not posts a
-  //     permanent oscillating delta on every reproject (7cd914b1, twice). These three must never reach a
-  //     ledger write — the whole point of the item is that Earned to Date does not move — so the one read
-  //     that renders the figure selects them explicitly instead.
+  //     a76bbe93 (migration 9640) — NOW AN ENGINE RULE TOO, AND THEREFORE IN `leaveTypeRuleColumns`. Leave
+  //     given up front (every method that is not earned) is credited through THIS trio: the hire grant, the
+  //     year-open and the projection kernel's up-front branches, plus the Earned to Date figure shown for such
+  //     a type. The trio above (`rounding_*`) is left as the Earned to Date rule of earned (accrual) types
+  //     only. 9640 copied `rounding_*` into this trio for every up-front type that had none, and refuses to
+  //     apply while a live up-front type stores two different rules, so no balance moved. It rides that map
+  //     because the granting engines and the projection kernel must read the IDENTICAL rule set (7cd914b1).
+  //     `creditRoundingFor` (core/leave.ts) is the one place that picks between the two trios.
   //
   //     NULL method ⇒ no entitlement rounding ⇒ the exact prorated figure is shown. Method AND bands are
   //     both required to round, the same containment the accrual trio has: a table with the method back
@@ -1965,6 +2009,11 @@ export const leaveType = pgTable('leave_type', {
   // which. See test/shared-leave-group-single-mechanism.test.ts, widened in the open to say exactly that.
   maxConsecutiveDays: numeric('max_consecutive_days', { precision: 6, scale: 2 }),
   maxConsecutiveUnit: text('max_consecutive_unit'), // 'calendar_days' | 'working_days' (null when Unlimited)
+  //   minDaysPerApplication — 0a9934e0 stage 1 (migration 10170): the fewest days one application may count, in
+  //     0.5-day steps. NULL ⇒ no minimum (every row that predates it). Compared with the days the application
+  //     CHARGES, after the type's counting rule. CHECK leave_type_min_days_per_application_check: NULL, or >= 0.5
+  //     and a multiple of 0.5. updateLeaveType refuses a maximum below it.
+  minDaysPerApplication: numeric('min_days_per_application', { precision: 6, scale: 2 }),
   //   maxBalanceDays — the Maximum Balance clamp (9d8cf621). NOTE its source: this exists TODAY only as a
   //     PER-SERVICE-BAND value inside `accrual.serviceBands[].maxBalanceDays`, never at policy level. The
   //     bands are the DAYS half of the split and move to scheme_leave_entitlement.service_bands, so the cap
@@ -2217,6 +2266,11 @@ export const entitlementEligibilityRule = pgTable(
      *  EMPTY object is a real, meaningful value — it means "everyone", exactly as it does for the Notice
      *  Board — and it is how a tenant expresses a single default table. */
     criteria: jsonb('criteria').notNull(),
+    /** 16282297 (migration 10040) — HOW this rule picks its employees. 'criteria' (the default, and every rule written
+     *  before 10040): `criteria` above. 'named': the employees in `entitlement_eligibility_member` for THIS VERSION,
+     *  intersected with `criteria`, which the service sets to `{ companyIds: <the members' companies> }` so 0409's
+     *  company-scoped WITH CHECK still governs who may write it. */
+    selectionMode: text('selection_mode').$type<'criteria' | 'named'>().notNull().default('criteria'),
     validFrom: date('valid_from').notNull(),
     validTo: date('valid_to'),
     createdAt: createdAt(),
@@ -2227,6 +2281,39 @@ export const entitlementEligibilityRule = pgTable(
       .where(sql`valid_to is null`),
     index('entitlement_eligibility_rule_template_idx').on(t.tenantId, t.templateLineageId),
     index('entitlement_eligibility_rule_window_idx').on(t.tenantId, t.validFrom, t.validTo),
+    // 10040 — the target of the member table's composite (rule_id, tenant_id) key.
+    uniqueIndex('entitlement_eligibility_rule_id_tenant_uq').on(t.id, t.tenantId),
+  ],
+);
+
+// entitlement_eligibility_member = the NAMED employees of one eligibility rule VERSION (16282297, migration 10040).
+//
+// One owner for "who is in a named selection": this table, keyed to the rule VERSION. An edit that supersedes the rule
+// inserts a successor with its own rows, so the closed version keeps the list it applied with. Read tenant-wide (the
+// accrual kernel resolves under non-admin sessions); written by administrators only. Both keys are composite with
+// tenant_id, so a row can never name another tenant's rule or employment.
+export const entitlementEligibilityMember = pgTable(
+  'entitlement_eligibility_member',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    ruleId: uuid('rule_id').notNull(),
+    employmentId: uuid('employment_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'entitlement_eligibility_member_rule_fk',
+      columns: [t.ruleId, t.tenantId],
+      foreignColumns: [entitlementEligibilityRule.id, entitlementEligibilityRule.tenantId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'entitlement_eligibility_member_employment_fk',
+      columns: [t.employmentId, t.tenantId],
+      foreignColumns: [employment.id, employment.tenantId],
+    }).onDelete('cascade'),
+    uniqueIndex('entitlement_eligibility_member_uq').on(t.ruleId, t.employmentId),
+    index('entitlement_eligibility_member_employment_idx').on(t.tenantId, t.employmentId),
   ],
 );
 
@@ -2541,6 +2628,29 @@ export const leaveAdjustmentBatch = pgTable(
   (t) => [index('leave_adjustment_batch_tenant_idx').on(t.tenantId, t.createdAt)],
 );
 
+// f03e1456 (migration 10190) — the tenant's ONE flat list of leave reasons (Leave Settings > Leave Reasons). An
+// employee picks an active one on the leave application form; leave_request.reason keeps the wording as submitted, so
+// renaming or deactivating a reason never changes a recorded application. Never deleted (no DELETE grant). Names unique
+// per tenant ignoring case. Row security: the tenant reads, an administrator writes. Service: core/leave-reason.ts.
+export const leaveReason = pgTable(
+  'leave_reason',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text('name').notNull(),
+    active: boolean('active').notNull().default(true),
+    createdAt: createdAt(),
+    createdBy: uuid('created_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: uuid('updated_by'),
+  },
+  (t) => [
+    unique('leave_reason_id_tenant_uq').on(t.id, t.tenantId),
+    uniqueIndex('leave_reason_name_uq').on(t.tenantId, sql`lower(${t.name})`),
+    check('leave_reason_name_check', sql`char_length(${t.name}) BETWEEN 1 AND 100 AND ${t.name} = btrim(${t.name})`),
+  ],
+);
+
 export const leaveRequest = pgTable(
   'leave_request',
   {
@@ -2593,6 +2703,10 @@ export const leaveRequest = pgTable(
     survivingChildren: integer('surviving_children'),
     confinementDate: date('confinement_date'),
     allowanceEligible: boolean('allowance_eligible'),
+    // 2e1666ba Part 3 (migration 9600): the qualifying event's date (the wedding, the bereavement) for a type
+    // on the Event / Lifetime Quota cycle — required by requestLeave for such a type, NULL on every other row.
+    // The per-event quota is counted over requests sharing this date.
+    eventDate: date('event_date'),
     // Allow Unpaid Leave (feedback a7fab30b, migration 0316): how much of `days` the balance could not cover.
     // NULL (every existing row, and every request of a type with allow_unpaid_leave=false) ⇒ fully paid.
     // The request deliberately stays ONE row of the type the employee applied for — the reporter asks for a
@@ -2632,8 +2746,30 @@ export const leaveRequest = pgTable(
      *  that must exclude migrated history can do it by construction, rather than inferring it from a
      *  missing row in another table. */
     importedHistory: boolean('imported_history').notNull().default(false),
+    /** d2736b4c (migration 8970) — the CC recipients resolved from the approval template at submission,
+     *  frozen like the approval steps: [{source, employmentId, personId}]. Read by the CC email queue. */
+    approvalCc: jsonb('approval_cc').notNull().default(sql`'[]'::jsonb`),
+    /** f03e1456 (migration 10190) — the listed reason (leave_reason) the application chose. `reason` above keeps its
+     *  wording as submitted. NULL for a typed reason, no reason, and every application before 10190. */
+    leaveReasonId: uuid('leave_reason_id'),
+    /** 60c7dca0 (migration 10140) — who filed the application when it is not the employee (NULL: the employee filed
+     *  it, and every row before 10140). Written once by core/leave.ts insertLeaveRequest. */
+    submittedByUserId: uuid('submitted_by_user_id').references(() => appUser.id),
+    submittedByEmploymentId: uuid('submitted_by_employment_id').references(() => employment.id),
+    /** 60c7dca0 — how the final decision of a request WITHOUT step rows was taken (assigned | delegate | administrator
+     *  | on_behalf), the assigned approver it was taken for, and the acting user. NULL before 10140. */
+    decidedActingMode: text('decided_acting_mode'),
+    decidedOnBehalfOfEmploymentId: uuid('decided_on_behalf_of_employment_id').references(() => employment.id),
+    decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
-  (t) => [index('leave_request_employment_idx').on(t.employmentId)],
+  (t) => [
+    index('leave_request_employment_idx').on(t.employmentId),
+    foreignKey({
+      name: 'leave_request_leave_reason_fk',
+      columns: [t.leaveReasonId, t.tenantId],
+      foreignColumns: [leaveReason.id, leaveReason.tenantId],
+    }),
+  ],
 );
 
 // 3f15ffdb (migration 0490) — one row per Leave History Data Import RUN: the audit trail the ticket's
@@ -2834,6 +2970,11 @@ export const leaveApprovalStep = pgTable(
     decidedByEmploymentId: uuid('decided_by_employment_id').references(() => employment.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
+    /** 60c7dca0 (migration 10140) — how this step was decided (assigned | delegate | administrator | on_behalf), the
+     *  assigned approver it was decided for (when the step routes to a person) and the acting user. NULL before 10140. */
+    actingMode: text('acting_mode'),
+    onBehalfOfEmploymentId: uuid('on_behalf_of_employment_id').references(() => employment.id),
+    decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
   (t) => [index('leave_approval_step_request_idx').on(t.leaveRequestId, t.stepIndex)],
 );
@@ -2969,6 +3110,8 @@ export const leaveApprovalTemplate = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     levels: jsonb('levels').notNull().default(sql`'[]'::jsonb`),
+    /** d2736b4c (migration 8970) — CC sources: [{kind:'direct_manager'} | {kind:'specific_employee', employmentId}]. */
+    cc: jsonb('cc').notNull().default(sql`'[]'::jsonb`),
     // At most one active row per tenant may carry this flag (partial unique index below) — the org-wide
     // default chain. Cleared automatically when the template is deactivated.
     isTenantDefault: boolean('is_tenant_default').notNull().default(false),
@@ -2987,6 +3130,39 @@ export const leaveApprovalTemplate = pgTable(
       .where(sql`is_tenant_default and active`),
   ],
 );
+
+/** d2736b4c part 2 (migration 8990) — leave type tab 5 "Who approves it": one row per VERSION of a priority rule.
+ *  A rule belongs to one leave type, covers one or more companies, and sends the employees its criteria match to a
+ *  template. Lower priority is checked first; the first rule that fits decides. Writes supersede the current version and
+ *  insert the next (core/leave-approval-rules.ts is the only writer). Routes requests only once the tenant has a
+ *  `leave_approval_rule_cutover` row; before that `leave_approval_policy` routes. */
+export const leaveApprovalRule = pgTable('leave_approval_rule', {
+  id: id(),
+  tenantId: tenantId(),
+  lineageId: uuid('lineage_id').notNull(),
+  version: integer('version').notNull(),
+  leaveTypeId: uuid('leave_type_id').notNull().references(() => leaveType.id),
+  companyIds: uuid('company_ids').array().notNull(),
+  priority: integer('priority').notNull(),
+  /** Attendance-format criteria (lib/leave-approval-rules.ts LeaveRuleCriteria): one flat group or {groups:[...]}. */
+  criteria: jsonb('criteria').notNull().default(sql`'{}'::jsonb`),
+  minDays: integer('min_days'),
+  maxDays: integer('max_days'),
+  templateId: uuid('template_id').notNull().references((): AnyPgColumn => leaveApprovalTemplate.id),
+  createdAt: createdAt(),
+  createdBy: uuid('created_by'),
+  supersededAt: timestamp('superseded_at', { withTimezone: true }),
+  supersededBy: uuid('superseded_by'),
+});
+
+/** d2736b4c part 2 (migration 8990) — present once the tenant's assignments were converted to priority rules with a
+ *  routing-neutral replay; `report` is that replay's evidence. */
+export const leaveApprovalRuleCutover = pgTable('leave_approval_rule_cutover', {
+  tenantId: uuid('tenant_id').primaryKey().references(() => tenant.id),
+  convertedAt: timestamp('converted_at', { withTimezone: true }).notNull().defaultNow(),
+  convertedBy: uuid('converted_by'),
+  report: jsonb('report').notNull().default(sql`'{}'::jsonb`),
+});
 
 // 2.1.1 Payroll Policy — Monthly General Settings config (ADR-0064). Stored as `config jsonb` on the row;
 // NULL = today's exact behaviour. The shape + cleanX validation live in core/payroll-policy-config.ts (which
@@ -3063,7 +3239,8 @@ export type PayrollPolicyConfig = {
   // Salary Formula" / "Resigned Employee Basic Salary Formula"). Absent ⇒ inherit `proration` (byte-identical).
   prorationHire?: ProrationSettings;
   prorationResign?: ProrationSettings;
-  // 1c — split a mid-period salary increment across the two straddling comp rows (default false = single row).
+  // 1c — retired by d8da094f (every month is split by Basic Salary rate). Old saved configs may still carry
+  // `true`; nothing reads it.
   salaryIncrementProration?: boolean;
   // 1d — negative-net handling after the net-pay computation (default 'retain' = today's s.24 clamp behaviour).
   negativeNet?: NegativeNetMode;
@@ -3194,7 +3371,8 @@ export const payrollPolicy = pgTable(
 // sequence. The two partial unique indexes enforce ONE ACTIVE config per scope (one global, one per company).
 // generateEmployeeCode() (core/employee-id-config.ts) resolves the applicable ACTIVE config — company-specific
 // first, else global — and atomically advances current_running_number (row-locked UPDATE ... RETURNING), then
-// formats prefix + zero-padded number. The tenant-wide employment_employee_code_uq index is the collision net.
+// formats prefix + zero-padded number. The tenant-wide employment_employee_code_person_ex constraint (one person per
+// Employee ID, migration 9690; was employment_employee_code_uq) is the collision net.
 // RLS: readable tenant-wide (so the generator resolves under the hiring session), writable only by an admin
 // (see 0209_employee_id_config.sql). Additive + backward compatible: with NO active config the legacy EMP-####
 // counter (core/comp.ts nextEmployeeCode) still runs, so seeds/tests are byte-identical.
@@ -3340,7 +3518,20 @@ export const domainEvent = pgTable(
   (t) => [
     index('domain_event_aggregate_idx').on(t.tenantId, t.aggregateType, t.aggregateId),
     index('domain_event_subject_idx').on(t.tenantId, t.subjectEmploymentId),
+    // 8040 (online_migration.index_or_defer: CONCURRENTLY after the migration on a populated installation): per subject
+    // employment its record types and users, so the Audit Trail's filter lists walk a viewer's own employments
+    // (core/read.ts auditAggregateTypes / auditActors, read switch step audit_filter_anchors).
+    index('domain_event_subject_type_idx').on(t.tenantId, t.subjectEmploymentId, t.aggregateType, t.actorId),
+    // 8040: payload-company events, read by the SECURITY DEFINER app.audit_filter_anchor_set() (jsonb ->> is not
+    // leakproof, so it cannot drive an index under row security), and the two event types whose policy arms read
+    // another table under the caller's own row security, read by the invoker.
+    index('domain_event_payload_company_idx').on(t.tenantId, sql`(payload->>'companyId')`, t.aggregateType, t.actorId)
+      .where(sql`(payload->>'companyId') IS NOT NULL`),
+    index('domain_event_audit_invoker_arm_idx').on(t.tenantId, t.aggregateType, t.actorId)
+      .where(sql`event_type IN ('attendance-rule.clock-policy.scheduled','notice.acknowledged')`),
     index('domain_event_chain_idx').on(t.tenantId, t.chainSeq),
+    // 7580: the Audit Trail's actor filter list walks the distinct actors by this index (core/read.ts auditActors).
+    index('domain_event_actor_idx').on(t.tenantId, t.actorId),
     // ⚠️ AN RLS FIX RATHER THAN AN ORDINARY SPEED-UP — see migration 0455 for the measurement. Without
     // it the dashboard's activity feed took 4.1 SECONDS on production data for everyone who is not an
     // admin, because "read the 8 newest" had to sort the whole table and therefore had to run this
@@ -3496,6 +3687,15 @@ export const employeeStatutoryMy = pgTable(
     // / eis_eligible booleans from it (= category !== 'none') so every downstream reader stays unchanged.
     socsoCategory: text('socso_category').notNull().default('auto'),
     eisCategory: text('eis_category').notNull().default('auto'),
+    // Board f9b437f4 (migration 9210) — the day the worker first entered the PERKESO scheme. Read only by Auto for a
+    // non-citizen: entered before age 55 (and under 60 today) ⇒ First Category, else Second. NULL = not recorded; the
+    // payroll load then estimates it from the employment's Group Join Date (hired_on) and a payroll check lists it.
+    perkesoFirstRegisteredOn: date('perkeso_first_registered_on'),
+    // Board f9b437f4 revision 3 (migration 9580) — "Malaysian Permanent Resident" on the SOCSO & EIS card. SOCSO and EIS
+    // on Auto decide Malaysian or Non-Malaysian from person.nationality only (EPF citizenship stays EPF's); this tick makes
+    // a non-Malaysian Nationality calculate as a Malaysian. Read only when the Nationality is filled in and not Malaysian.
+    // Backfilled once from epf_citizenship = 'pr' with a non-Malaysian Nationality; no later coupling to epf_citizenship.
+    socsoEisPermanentResident: boolean('socso_eis_permanent_resident').notNull().default(false),
     // SOCSO & EIS statutory controls (item 5a461b99). subject_to_* gate whether a scheme is contributed at
     // all; employer_bears_* keep the scheme computed + reported in full but fund the EMPLOYEE share from
     // employer cost instead of deducting it from net pay. subject_to_skbbk defaults false for NEW rows
@@ -3678,6 +3878,9 @@ export const companyStatutoryMy = pgTable(
     ssmRegistrationNo: text('ssm_registration_no'),
     // HRD Corp levy registration band (Wave 2A). Drives the employer-only HRDF levy in payroll.
     hrdfStatus: hrdfStatusEnum('hrdf_status').notNull().default('not_registered'),
+    // Board e742b5d2 (migration 7690) — EPF Contribution Rounding Method for entered-percentage EPF categories
+    // (Manual, Top-up, Semi-Auto): 'table' or 'next_ringgit'; NULL means Round by Table. Auto never reads it.
+    epfRateRounding: text('epf_rate_rounding'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -3774,6 +3977,8 @@ export const companyBankProfile = pgTable(
     // At most one primary per company (partial unique index below). The default account a payment run
     // debits when nothing more specific is chosen.
     maybankPaymentSettings: jsonb('maybank_payment_settings').$type<import('../lib/maybank-payment-settings').MaybankPaymentSettings|null>(),
+    // 6b7f4edf (9030): Alliance BizSmart file settings; only on an alliance_bank account, NULL = not configured.
+    alliancePaymentSettings: jsonb('alliance_payment_settings').$type<import('../lib/alliance-payment-settings').AlliancePaymentSettings|null>(),
     fileContactName: text('file_contact_name'),
     fileContactPhone: text('file_contact_phone'),
     fileStateCode: text('file_state_code'),
@@ -3796,8 +4001,11 @@ export const bankPaymentExport = pgTable('bank_payment_export', {
   bankProfileId:uuid('bank_profile_id').notNull(),actorUserId:uuid('actor_user_id').notNull().references(()=>appUser.id),
   requestKey:uuid('request_key').notNull(),requestFingerprint:text('request_fingerprint').notNull(),valueDate:date('value_date').notNull(),tapeId:integer('tape_id').notNull(),
   format:text('format').notNull(),sourceDigest:text('source_digest').notNull(),filename:text('filename').notNull(),
-  content:text('content').notNull(),recordCount:integer('record_count').notNull(),totalCents:bigint('total_cents',{mode:'number'}).notNull(),createdAt:createdAt(),
-},t=>[uniqueIndex('bank_payment_export_tape_uq').on(t.tenantId,t.valueDate,t.tapeId),uniqueIndex('bank_payment_export_request_uq').on(t.tenantId,t.actorUserId,t.requestKey),check('bank_payment_export_tape_range',sql`${t.tapeId} between 1 and 999`)]);
+  // Exactly one of content (a text file) or contentBytes with its Excel contentType (9560, board 6b7f4edf).
+  content:text('content'),contentBytes:bytea('content_bytes'),contentType:text('content_type'),
+  recordCount:integer('record_count').notNull(),totalCents:bigint('total_cents',{mode:'number'}).notNull(),createdAt:createdAt(),
+},t=>[uniqueIndex('bank_payment_export_tape_uq').on(t.tenantId,t.valueDate,t.tapeId),uniqueIndex('bank_payment_export_request_uq').on(t.tenantId,t.actorUserId,t.requestKey),check('bank_payment_export_tape_range',sql`${t.tapeId} between 1 and 999`),
+  check('bank_payment_export_content_one',sql`(${t.content} is not null and ${t.contentBytes} is null and ${t.contentType} is null) or (${t.content} is null and ${t.contentBytes} is not null and octet_length(${t.contentBytes})>0 and ${t.contentType} is not null and ${t.contentType} in ('application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'))`)]);
 
 // Per-authority statutory payment configuration (R46 orgbank 84719377). company_statutory_my is one flat
 // row per company holding the employer REFERENCE NUMBERS; it cannot hold per-authority payment routing.
@@ -3915,6 +4123,10 @@ export const holiday = pgTable(
     holidayType: text('holiday_type').notNull().default('public'), // public | company | optional (CHECK 0190)
     description: text('description'), // optional free text
     active: boolean('active').notNull().default(true), // inactive rows still exist, flagged in the UI
+    // 2f9fa1de (migration 10230): one holiday for several states is one row per state, tied by a shared set id.
+    // NULL = a set of its own row (national, single-state, company and Holiday Group rows). Edit and delete change
+    // the whole set (core/admin.ts); the resolver never reads it.
+    holidaySetId: uuid('holiday_set_id'),
     createdAt: createdAt(),
   },
   // One holiday per (tenant, country, date, state-or-national, company-or-nil). coalesce keeps the NULL
@@ -3932,6 +4144,7 @@ export const holiday = pgTable(
     // Mutual exclusivity DB-guaranteed (seed/CSV/import paths bypass the service): a row is at most one of
     // state-scoped, company-scoped, or group-scoped — so the resolver never sees a malformed multi-scope row.
     check('holiday_scope_excl', sql`num_nonnulls(${t.state}, ${t.companyId}, ${t.holidayGroupId}) <= 1`),
+    index('holiday_set_idx').on(t.tenantId, t.holidaySetId),
   ],
 );
 
@@ -4951,7 +5164,11 @@ export type PayRule =
   // pct% of basic, or (61bf109d) pct% of another pay item named by `componentCode`. Legacy stored rows are
   // `{base:'basic'}` with no componentCode and parse unchanged.
   | { kind: 'percent_of'; base: 'basic' | 'component'; pct: number; componentCode?: string }
-  | { kind: 'per_day'; rate: number } //                    rate × days_worked (component MUST have prorates=false)
+  | { kind: 'per_day'; rate: number; rateSource?: 'fixed' } // rate × days_worked (component MUST have prorates=false)
+  // 7fbcc1e0 — the day rate is the EMPLOYEE'S own Daily Rate (compensation.rate_amount, pay_mode 'daily') in force on
+  // the transaction's Effective Date, so the rule stores no rate. One-off Individual Transactions only: the kernel
+  // refuses it as a recurring or batch item (PayRuleOneOffOnlyError). An absent rateSource reads as 'fixed'.
+  | { kind: 'per_day'; rateSource: 'employee_daily_rate'; rate?: undefined }
   | { kind: 'per_hour'; rate: number; onlyPullHoursWithinShiftSchedule?: boolean } // rate × attendance hours (component MUST have prorates=false)
   | { kind: 'flat_capped'; value: number; cap: number } //  min(value, cap)
   | { kind: 'qty_rate'; qty: number; rate: number } //      61bf109d — a quantity multiplied by a rate
@@ -6196,7 +6413,11 @@ export const employmentTaxSelectionMy = pgTable('employment_tax_selection_my', {
   id: id(), tenantId: tenantId(),
   employmentId: uuid('employment_id').notNull().references(() => employment.id),
   companyId: uuid('company_id').notNull().references(() => company.id),
-  scheme: text('scheme').$type<'resident'|'non_resident'|'rep'|'knowledge_worker'|'c_suite'>(),
+  scheme: text('scheme').$type<'resident'|'non_resident'|'rep'|'knowledge_worker'|'c_suite'|'custom_fixed'|'custom_rate'>(),
+  /** ADR 0183 (7390) — the HR-entered monthly PCB in RM; present exactly when scheme is custom_fixed. */
+  customPcbAmount: numeric('custom_pcb_amount', { precision: 12, scale: 2 }),
+  /** ADR 0183 (7390) — the HR-entered tax rate in percent (0 < rate <= 100); present exactly when scheme is custom_rate. */
+  customPcbRate: numeric('custom_pcb_rate', { precision: 5, scale: 2 }),
   transitionState: text('transition_state').notNull().$type<'resolved'|'confirmation_required'>(),
   version: integer('version').notNull().default(1),
   taxApplicabilityEpoch: integer('tax_applicability_epoch').notNull().default(0),
@@ -6909,6 +7130,93 @@ export const payrollReprocessJob = pgTable(
   (t) => [uniqueIndex('payroll_reprocess_job_idem_uq').on(t.tenantId, t.idempotencyKey)],
 );
 
+/**
+ * a1a80747 (migration 7450) — the stored answer "who on this PROCESSED run is still owed processing" that the Payroll
+ * Process list reads, worked out in the background by core/payroll-run-outstanding.ts from the Close rule
+ * (core/payroll.ts `runOutstandingTx`). Holds the close-pending employments only (new / pending with no payslip, and
+ * people held for income tax review); the recalculation mark stays on payroll_batch and is read live beside it.
+ * `employmentIds` NULL = not worked out yet. Cascades with the run. RLS: visible where the run is; written only by a
+ * payroll administrator of the run's company.
+ */
+export const payrollRunOutstanding = pgTable('payroll_run_outstanding', {
+  batchId: uuid('batch_id')
+    .primaryKey()
+    .references(() => payrollBatch.id, { onDelete: 'cascade' }),
+  tenantId: tenantId(),
+  employmentIds: jsonb('employment_ids').$type<string[]>(),
+  refreshedAt: timestamp('refreshed_at', { withTimezone: true }),
+  requestedAt: timestamp('requested_at', { withTimezone: true }),
+});
+
+/**
+ * 124a979e (migration 7560) — a payroll input saved by somebody who cannot administer payroll for the employee's
+ * company: the employment, the pay months it reaches (inclusive, NULL = unbounded) and the change categories. Written in
+ * the save's own transaction by core/payroll.ts (markRunsAffectedByEmploymentChangeTx and its windows variant), consumed
+ * by the Payroll Process list's refresh job under a payroll administrator of the employee's current company
+ * (core/payroll-run-outstanding.ts), which marks the runs and deletes the rows together. Append and consume only.
+ */
+export const payrollRecalcPending = pgTable('payroll_recalc_pending', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: tenantId(),
+  employmentId: uuid('employment_id').notNull().references(() => employment.id, { onDelete: 'cascade' }),
+  fromPeriod: text('from_period'),
+  untilPeriod: text('until_period'),
+  categories: text('categories').array().notNull(),
+  requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+  requestedBy: uuid('requested_by'),
+});
+
+/**
+ * 02e2e6f6 (migration 8300) — the closed-run change log. A payroll input that moved while a run was CLOSED, per run,
+ * employee and source (the change category, or the writer kind when it has none). Written by core/payroll.ts's marking
+ * paths in the save's own transaction (never the closed batch row: the 0011 trigger freezes it); consumed once by
+ * unlockClosedBatchTx, which marks exactly these employees Reprocess Required on the reopened run. Append and consume
+ * only (SELECT, INSERT and UPDATE of the two consumed columns for the application; no DELETE).
+ */
+const payrollClosedRunChangePrivate = pgSchema('app');
+export const payrollClosedRunChange = payrollClosedRunChangePrivate.table('payroll_closed_run_change', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+  batchId: uuid('batch_id').notNull().references(() => payrollBatch.id, { onDelete: 'cascade' }),
+  employmentId: uuid('employment_id').notNull().references(() => employment.id, { onDelete: 'cascade' }),
+  source: text('source').notNull(),
+  recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  recordedBy: uuid('recorded_by'),
+  consumedAt: timestamp('consumed_at', { withTimezone: true }),
+  consumedByHistoryId: uuid('consumed_by_history_id'),
+});
+
+/**
+ * Board 6c833a14 (migration 8210) — Payroll Exclusion: an employment a company keeps in Personnel but does not pay
+ * through payroll for an effective period. Keyed to the EMPLOYMENT and the company. `effectiveTo` is the INCLUSIVE last
+ * excluded day (null = until further notice). Soft removal only (no DELETE grant); the gist rule refuses two live rows
+ * of one employment and company sharing a day, and core/payroll-exclusion.ts (the only writer) also refuses adjacency.
+ * Read and written only by a payroll administrator of the company (row security, once per statement).
+ */
+export const payrollExclusion = pgTable(
+  'payroll_exclusion',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    companyId: uuid('company_id').notNull().references(() => company.id),
+    employmentId: uuid('employment_id').notNull().references(() => employment.id),
+    effectiveFrom: date('effective_from').notNull(),
+    effectiveTo: date('effective_to'),
+    reason: text('reason').notNull(),
+    createdBy: uuid('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: uuid('updated_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    removedAt: timestamp('removed_at', { withTimezone: true }),
+    removedBy: uuid('removed_by'),
+    removeReason: text('remove_reason'),
+  },
+  (t) => [
+    index('payroll_exclusion_employment_live_idx').on(t.tenantId, t.employmentId, t.companyId, t.effectiveFrom).where(sql`removed_at IS NULL`),
+    index('payroll_exclusion_company_list_idx').on(t.tenantId, t.companyId, t.effectiveFrom.desc(), t.id.desc()),
+  ],
+);
+
 // ─────────────── ADR-0076: the payroll anomaly layer (the ADR-0074 control-tower keystone) ───────────────
 //
 // READ-ONLY RELATIVE TO MONEY. The evaluator reads payslips and writes verdicts; it never mutates a
@@ -7203,6 +7511,8 @@ export const payComponent = pgTable(
     // mirroring the System Labels label field on department/cost_center. No unique index — house rule
     // (core/admin.ts): label uniqueness, if ever specified, is enforced in the service, not a DB index.
     label: text('label'),
+    /** AI-native S6b (migration 9500): true keeps this pay item's name and label from the AI model (core/ai-sensitivity.ts). */
+    aiSensitive: boolean('ai_sensitive').notNull().default(true),
     description: text('description'),
     appliedCompanyIds: uuid('applied_company_ids').array(),
     // Imported calculations have no operands yet. NULL preserves the existing ready/fixed contract;
@@ -7402,14 +7712,50 @@ export const employeeCp38 = pgTable(
     cp38Ref: text('cp38_ref').notNull(),
     // Monthly instalment in RM.
     amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
-    // Month-aligned effective window. validTo is the INCLUSIVE last month it applies (null = open-ended).
+    // Month-aligned effective window, stored as the gist rule reads it: validFrom is the first charged month and
+    // validTo the EXCLUSIVE end, the first day AFTER the last charged month (null = open-ended). bc6b5490 corrected
+    // this comment, which called it inclusive while the engine and the EXCLUDE treated it as exclusive; the screens'
+    // inclusive "Effective to" is translated by core/cp38.ts, the only writer.
     validFrom: date('valid_from').notNull(),
     validTo: date('valid_to'),
+    // bc6b5490 (migration 7540) — the instalment for the LAST charged month only; null = the monthly amount
+    // throughout. CHECK: only on a bounded window (valid_to set), and never negative.
+    lastMonthAmount: numeric('last_month_amount', { precision: 12, scale: 2 }),
     remarks: text('remarks'),
     supersededAt: timestamp('superseded_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [index('employee_cp38_employment_idx').on(t.employmentId, t.validFrom)],
+);
+
+/**
+ * bc6b5490 (migration 7540) — the CP38 correction history: one APPEND-ONLY row per edit or delete of an
+ * employee_cp38 record, with the values before and after (amounts included: the event log may not carry them,
+ * ADR-0006), the acting user and the time. Row security mirrors employee_cp38 (visible employments read; an
+ * administrator inserts); ai_hr_app has no UPDATE or DELETE grant. Written only by core/cp38.ts, in the same
+ * transaction as the change it records.
+ */
+export const employeeCp38Revision = pgTable(
+  'employee_cp38_revision',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    cp38Id: uuid('cp38_id')
+      .notNull()
+      .references(() => employeeCp38.id),
+    employmentId: uuid('employment_id')
+      .notNull()
+      .references(() => employment.id),
+    action: text('action').$type<'edit' | 'delete'>().notNull(),
+    before: jsonb('before').notNull(),
+    after: jsonb('after'),
+    actorUserId: uuid('actor_user_id'),
+    at: timestamp('at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('employee_cp38_revision_cp38_idx').on(t.cp38Id, t.at),
+    index('employee_cp38_revision_employment_idx').on(t.employmentId, t.at),
+  ],
 );
 
 // One-off per-batch component values (an off-cycle allowance/deduction for this run). RLS: admin-only
@@ -7600,7 +7946,7 @@ export const payrollIndividualTxn = pgTable(
     amount: numeric('amount', { precision: 12, scale: 2 }).notNull().default('0'),
     // Descriptive qty/hours/days/units figure (nullable). NOT read by any kernel math in this slice.
     quantity: numeric('quantity', { precision: 12, scale: 2 }),
-    // One of TXN_UNITS ('amount'|'qty'|'hours'|'days'|'units'); validated app-side (mirror ROUNDING_METHODS).
+    // One of TXN_UNITS ('amount'|'qty'|'hours'|'days'|'units'|'minutes'); validated app-side (mirror ROUNDING_METHODS).
     unit: text('unit'),
     // NULL retains legacy raw formula input. Explicit methods store the final transaction amount.
     calculationMethod: text('calculation_method').$type<'amount' | 'formula'>(),
@@ -7681,6 +8027,239 @@ export const payrollIndividualTxn = pgTable(
     index('payroll_individual_txn_intended_cycle_idx')
       .on(t.intendedCycleId)
       .where(sql`intended_cycle_id is not null`),
+  ],
+);
+
+// ── Board 6e7d2d2f (migration 10180) — Payroll > Transaction Submission, stage 1 ─────────────────────────────────────
+// Non-HR submitters key payroll transactions for the companies and Pay Items an administrator granted them; the
+// company's reviewers return, reject or confirm them, and a confirmed submission is transferred into
+// payroll_individual_txn (source 'submission', source_ref = line id) by core/payroll-txn-submission-transfer.ts. The one
+// owner of every write is core/payroll-txn-submission.ts. Row security and the status guard are in the migration.
+export const payrollTxnSubmitterGrant = pgTable(
+  'payroll_txn_submitter_grant',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    appUserId: uuid('app_user_id').notNull().references(() => appUser.id),
+    companyId: uuid('company_id').notNull().references(() => company.id),
+    active: boolean('active').notNull().default(true),
+    createdBy: uuid('created_by').references(() => appUser.id),
+    createdAt: createdAt(),
+    updatedBy: uuid('updated_by').references(() => appUser.id),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({ name: 'payroll_txn_submitter_grant_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
+    unique('payroll_txn_submitter_grant_uq').on(t.tenantId, t.appUserId, t.companyId),
+    unique('payroll_txn_submitter_grant_identity_uq').on(t.id, t.appUserId, t.companyId),
+    index('payroll_txn_submitter_grant_company_idx').on(t.tenantId, t.companyId),
+  ],
+);
+
+export const payrollTxnSubmitterPayItem = pgTable(
+  'payroll_txn_submitter_pay_item',
+  {
+    grantId: uuid('grant_id').notNull(),
+    tenantId: tenantId(),
+    appUserId: uuid('app_user_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    componentId: uuid('component_id').notNull().references(() => payComponent.id),
+    createdBy: uuid('created_by').references(() => appUser.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.grantId, t.componentId] }),
+    foreignKey({ name: 'payroll_txn_submitter_pay_item_grant_fk', columns: [t.grantId, t.appUserId, t.companyId],
+      foreignColumns: [payrollTxnSubmitterGrant.id, payrollTxnSubmitterGrant.appUserId, payrollTxnSubmitterGrant.companyId] }).onDelete('cascade'),
+    index('payroll_txn_submitter_pay_item_user_idx').on(t.tenantId, t.appUserId, t.companyId),
+  ],
+);
+
+export const payrollTxnSubmissionReviewer = pgTable(
+  'payroll_txn_submission_reviewer',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    appUserId: uuid('app_user_id').notNull().references(() => appUser.id),
+    companyId: uuid('company_id').notNull().references(() => company.id),
+    createdBy: uuid('created_by').references(() => appUser.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({ name: 'payroll_txn_submission_reviewer_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
+    unique('payroll_txn_submission_reviewer_uq').on(t.tenantId, t.appUserId, t.companyId),
+    index('payroll_txn_submission_reviewer_company_idx').on(t.tenantId, t.companyId),
+  ],
+);
+
+export const payrollTxnSubmission = pgTable(
+  'payroll_txn_submission',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    companyId: uuid('company_id').notNull().references(() => company.id),
+    payPeriod: text('pay_period').notNull(),
+    refYear: integer('ref_year').notNull(),
+    refSeq: integer('ref_seq').notNull(),
+    reference: text('reference').notNull(),
+    description: text('description'),
+    status: text('status').notNull().default('draft').$type<import('../lib/payroll-txn-submission-model').SubmissionStatus>(),
+    version: integer('version').notNull().default(1),
+    round: integer('round').notNull().default(0),
+    submittedBy: uuid('submitted_by').notNull().references(() => appUser.id),
+    submitterName: text('submitter_name'),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    reviewStartedBy: uuid('review_started_by').references(() => appUser.id),
+    reviewStartedAt: timestamp('review_started_at', { withTimezone: true }),
+    decidedBy: uuid('decided_by').references(() => appUser.id),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionReason: text('decision_reason'),
+    confirmedBy: uuid('confirmed_by').references(() => appUser.id),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    transferredBy: uuid('transferred_by').references(() => appUser.id),
+    transferredAt: timestamp('transferred_at', { withTimezone: true }),
+    transferJobId: uuid('transfer_job_id'),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+    // 10210 (owner, 19 Dec 2026): sent after the company's cut-off day for the month (accepted, marked late); the
+    // running or last background import of a large file; the nightly seven-year retention removal.
+    late: boolean('late').notNull().default(false),
+    cutoffOn: date('cutoff_on'),
+    importJobId: uuid('import_job_id'),
+    purgedAt: timestamp('purged_at', { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({ name: 'payroll_txn_submission_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
+    unique('payroll_txn_submission_reference_uq').on(t.tenantId, t.refYear, t.refSeq),
+    unique('payroll_txn_submission_identity_uq').on(t.id, t.tenantId, t.companyId, t.submittedBy),
+    index('payroll_txn_submission_submitter_idx').on(t.tenantId, t.submittedBy, t.createdAt.desc(), t.id.desc()),
+    index('payroll_txn_submission_company_idx').on(t.tenantId, t.companyId, t.status, t.createdAt.desc(), t.id.desc()),
+    index('payroll_txn_submission_retention_idx').on(t.tenantId, t.updatedAt, t.id).where(sql`purged_at is null`),
+  ],
+);
+
+/** 10210 (owner, 19 Dec 2026, Q3): a company's optional monthly cut-off day, kept by its payroll administrators. */
+export const payrollTxnSubmissionSetting = pgTable(
+  'payroll_txn_submission_setting',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    companyId: uuid('company_id').notNull().references(() => company.id),
+    cutoffDay: smallint('cutoff_day'),
+    createdAt: createdAt(),
+    updatedBy: uuid('updated_by').notNull().references(() => appUser.id),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({ name: 'payroll_txn_submission_setting_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
+    unique('payroll_txn_submission_setting_uq').on(t.tenantId, t.companyId),
+  ],
+);
+
+/** The composite key every child of a submission carries, so its row security needs no join. */
+const submissionChild = (t: { submissionId: AnyPgColumn; tenantId: AnyPgColumn; companyId: AnyPgColumn; submitterUserId: AnyPgColumn }, name: string) =>
+  foreignKey({ name, columns: [t.submissionId, t.tenantId, t.companyId, t.submitterUserId],
+    foreignColumns: [payrollTxnSubmission.id, payrollTxnSubmission.tenantId, payrollTxnSubmission.companyId, payrollTxnSubmission.submittedBy] });
+
+export const payrollTxnSubmissionLine = pgTable(
+  'payroll_txn_submission_line',
+  {
+    id: id(),
+    tenantId: uuid('tenant_id').notNull(),
+    submissionId: uuid('submission_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    submitterUserId: uuid('submitter_user_id').notNull(),
+    lineNo: integer('line_no').notNull(),
+    employmentId: uuid('employment_id').notNull().references(() => employment.id),
+    employeeCode: text('employee_code'),
+    employeeName: text('employee_name').notNull(),
+    componentId: uuid('component_id').notNull().references(() => payComponent.id),
+    txnDate: date('txn_date').notNull(),
+    unit: text('unit'),
+    quantity: numeric('quantity', { precision: 12, scale: 2 }),
+    amount: numeric('amount', { precision: 12, scale: 2 }),
+    remarks: text('remarks'),
+    source: text('source').notNull().default('manual').$type<'manual' | 'import'>(),
+    importRow: integer('import_row'),
+    /** The Individual Transaction row this line became. No foreign key: deleting that row works exactly as before. */
+    txnId: uuid('txn_id'),
+    transferredAt: timestamp('transferred_at', { withTimezone: true }),
+    transferError: text('transfer_error'),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+    // 10210 (owner, 19 Dec 2026, Q5): the first other submission or Individual Transaction row this row may duplicate.
+    duplicateOfSubmissionId: uuid('duplicate_of_submission_id'),
+    duplicateOfReference: text('duplicate_of_reference'),
+    duplicateOfTxnId: uuid('duplicate_of_txn_id'),
+  },
+  (t) => [
+    submissionChild(t, 'payroll_txn_submission_line_submission_fk'),
+    unique('payroll_txn_submission_line_no_uq').on(t.submissionId, t.lineNo),
+    index('payroll_txn_submission_line_submission_idx').on(t.submissionId, t.lineNo),
+    index('payroll_txn_submission_line_employment_idx').on(t.employmentId, t.componentId),
+  ],
+);
+
+export const payrollTxnSubmissionLineVersion = pgTable(
+  'payroll_txn_submission_line_version',
+  {
+    id: id(),
+    tenantId: uuid('tenant_id').notNull(),
+    submissionId: uuid('submission_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    submitterUserId: uuid('submitter_user_id').notNull(),
+    round: integer('round').notNull(),
+    lines: jsonb('lines').notNull(),
+    createdBy: uuid('created_by').notNull().references(() => appUser.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    submissionChild(t, 'payroll_txn_submission_line_version_submission_fk'),
+    unique('payroll_txn_submission_line_version_uq').on(t.submissionId, t.round),
+  ],
+);
+
+export const payrollTxnSubmissionAttachment = pgTable(
+  'payroll_txn_submission_attachment',
+  {
+    id: id(),
+    tenantId: uuid('tenant_id').notNull(),
+    submissionId: uuid('submission_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    submitterUserId: uuid('submitter_user_id').notNull(),
+    fileName: text('file_name').notNull(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    content: bytea('content').notNull(),
+    uploadedBy: uuid('uploaded_by').notNull().references(() => appUser.id),
+    uploadedAt: timestamp('uploaded_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    submissionChild(t, 'payroll_txn_submission_attachment_submission_fk'),
+    index('payroll_txn_submission_attachment_submission_idx').on(t.submissionId, t.uploadedAt),
+  ],
+);
+
+export const payrollTxnSubmissionAction = pgTable(
+  'payroll_txn_submission_action',
+  {
+    id: id(),
+    tenantId: uuid('tenant_id').notNull(),
+    submissionId: uuid('submission_id').notNull(),
+    companyId: uuid('company_id').notNull(),
+    submitterUserId: uuid('submitter_user_id').notNull(),
+    action: text('action').notNull(),
+    actorUserId: uuid('actor_user_id').notNull().references(() => appUser.id),
+    actorName: text('actor_name'),
+    round: integer('round').notNull().default(0),
+    reason: text('reason'),
+    counts: jsonb('counts'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    submissionChild(t, 'payroll_txn_submission_action_submission_fk'),
+    index('payroll_txn_submission_action_submission_idx').on(t.submissionId, t.createdAt, t.id),
   ],
 );
 
@@ -8532,6 +9111,8 @@ export const claimType = pgTable(
     tenantId: tenantId(),
     code: text('code').notNull(), // e.g. 'MEDICAL', 'TRAVEL', 'MEALS'
     name: text('name').notNull(),
+    /** AI-native S6b (migration 9500): true keeps this claim type's name from the AI model (core/ai-sensitivity.ts). */
+    aiSensitive: boolean('ai_sensitive').notNull().default(true),
     /** Free-text description of the claim category (ccbd0508 — claim-type basic info). */
     description: text('description'),
     /** Seeds each new claim's `taxable`; the approver confirms/overrides per claim (flat tax, ADR-0021). */
@@ -8803,11 +9384,15 @@ export const claimItem = pgTable(
       .references(() => claimType.id),
     code: text('code').notNull(),
     name: text('name').notNull(),
+    /** AI-native S6b (migration 9500): true keeps this claim item's name from the AI model (core/ai-sensitivity.ts). */
+    aiSensitive: boolean('ai_sensitive').notNull().default(true),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
     index('claim_item_type_idx').on(t.claimTypeId),
+    // AI-native S6b (migration 9500): the AI turn reads every item of the tenant, archived ones included.
+    index('claim_item_tenant_idx').on(t.tenantId),
     // One live code per (type) — mirrors claim_type's partial-unique (archived rows may re-use a code).
     uniqueIndex('claim_item_type_code_uq').on(t.tenantId, t.claimTypeId, t.code).where(sql`archived_at IS NULL`),
   ],
@@ -9753,6 +10338,26 @@ export const employeeDraft = pgTable(
   ],
 );
 
+/** Board 2c1b2fba (migration 7610) — the Draft Employee page's profile photo. A draft creates no person, so the
+ *  photo waits in this 1:1 side table (bytes never in the draft JSON) and moves to person_photo through
+ *  setPersonPhotoTx inside the activation transaction. Deleted with its draft (ON DELETE CASCADE). Row security:
+ *  visible and writable exactly where its draft is (EXISTS over employee_draft under the caller's own policies). */
+export const employeeDraftPhoto = pgTable(
+  'employee_draft_photo',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    draftId: uuid('draft_id').notNull().unique().references(() => employeeDraft.id, { onDelete: 'cascade' }),
+    content: bytea('content').notNull(),
+    fileName: text('file_name').notNull(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    uploadedByUserId: uuid('uploaded_by_user_id').references(() => appUser.id),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+);
+
 // 476f23ed — Movement Settings: the configurable catalogue of movement (career) event types.
 //
 // AN OVERLAY, NOT A REPLACEMENT. The built-in kinds (core/movement.ts MOVEMENT_KINDS) stay in code and
@@ -10586,6 +11191,46 @@ export const mobileDesignRelease = pgTable('mobile_design_release', {
 export const rewardCycle = pgTable('reward_cycle', {
   id: id(), tenantId: tenantId(), name: text('name').notNull(), year: integer('year').notNull(),
   createdBy: uuid('created_by').notNull().references(() => appUser.id), createdAt: createdAt(),
+  // 343ae9cf (migration 7630): "Open the cycle" to Company CEOs, once; the reason is required while readiness items are open.
+  openedAt: timestamp('opened_at', { withTimezone: true }), openedBy: uuid('opened_by').references(() => appUser.id), openReason: text('open_reason'),
+});
+/** 343ae9cf (migration 7630): Cycle readiness sign-offs (one row per signed-off catalogue item) and their append-only
+ *  history. Reached only through the app.reward_cycle_readiness* definers; the catalogue is packs/rewards/readiness-model.ts. */
+export const rewardCycleReadinessSignoff = pgTable('reward_cycle_readiness_signoff', {
+  tenantId: tenantId(), cycleId: uuid('cycle_id').notNull(), itemCode: text('item_code').notNull(),
+  signedOffBy: uuid('signed_off_by').notNull().references(() => appUser.id), signedOffByPersonId: uuid('signed_off_by_person_id'),
+  signedOffAt: timestamp('signed_off_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.tenantId, t.cycleId, t.itemCode] })]);
+export const rewardCycleReadinessHistory = pgTable('reward_cycle_readiness_history', {
+  id: id(), tenantId: tenantId(), cycleId: uuid('cycle_id').notNull(), itemCode: text('item_code'),
+  action: text('action').$type<'signed-off' | 'sign-off-removed' | 'opened'>().notNull(),
+  actorId: uuid('actor_id').notNull().references(() => appUser.id), actorPersonId: uuid('actor_person_id'),
+  reason: text('reason'), openItems: integer('open_items'), at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+});
+/** ce856fee (migration 7980): the budget-limit exemption of a company in a year-end cycle (Configuration › Exemptions).
+ *  Reached only through the app.reward_*budget_exemption* definers; packs/rewards/limit-controls.ts is the service. */
+export const rewardBudgetExemption = pgTable('reward_budget_exemption', {
+  tenantId: tenantId(), cycleId: uuid('cycle_id').notNull(), companyId: uuid('company_id').notNull(),
+  active: boolean('active').notNull(), reason: text('reason').notNull(), revision: integer('revision').notNull(),
+  changedBy: uuid('changed_by').notNull().references(() => appUser.id), changedByPersonId: uuid('changed_by_person_id'),
+  changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.tenantId, t.cycleId, t.companyId] })]);
+/** e19d105a (migration 7970): Data check certifications, append-only (only the one-time clearing stamp changes). Reached
+ *  only through the app.reward_data_* definers; current while data_digest equals the cycle's live digest. */
+export const rewardDataCertification = pgTable('reward_data_certification', {
+  id: id(), tenantId: tenantId(), cycleId: uuid('cycle_id').notNull(),
+  certifiedBy: uuid('certified_by').notNull().references(() => appUser.id), certifiedByPersonId: uuid('certified_by_person_id'),
+  certifiedAt: timestamp('certified_at', { withTimezone: true }).notNull().defaultNow(), dataDigest: text('data_digest').notNull(),
+  companies: integer('companies').notNull(), people: integer('people').notNull(),
+  clearedAt: timestamp('cleared_at', { withTimezone: true }), clearedReason: text('cleared_reason').$type<'refresh' | 'recertified'>(),
+});
+/** 5cbc73b6 (migration 7970): the group merit matrix and the company / business-unit salary-structure overrides, one
+ *  append-only revision per save, reset or removal. Reached only through app.reward_matrices / app.reward_matrix_save. */
+export const rewardMatrixVersion = pgTable('reward_matrix_version', {
+  id: id(), tenantId: tenantId(), year: integer('year').notNull(), kind: text('kind').$type<'merit' | 'salary_override'>().notNull(),
+  scopeKind: text('scope_kind').$type<'group' | 'business_unit' | 'company'>().notNull(), scopeId: uuid('scope_id'), revision: integer('revision').notNull(),
+  data: jsonb('data'), action: text('action').$type<'saved' | 'reset' | 'removed'>().notNull(), reason: text('reason').notNull(),
+  createdBy: uuid('created_by').notNull().references(() => appUser.id), createdByPersonId: uuid('created_by_person_id'), createdAt: createdAt(),
 });
 // Immutable reusable configuration. Unit approvals, salary rosters and budgets retain their owner.
 export const rewardPolicyGroup = pgTable('reward_policy_group', {
@@ -10647,6 +11292,9 @@ export const rewardMember = pgTable('reward_member', {
   validFrom: date('valid_from').notNull().default(sql`((now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date)`),
   validTo: date('valid_to'), coversUserId: uuid('covers_user_id').references(() => appUser.id),
   restoredReason: text('restored_reason'), restoredFingerprint: text('restored_fingerprint'),
+  // b47378d2 (8100): 'access' rows are written by Access; 'org_route' (Company CEO / BU CEO from Organisation & route) and
+  // 'scope_grant' (reward_scope_grant) rows only by the database projection app.reward_access_project.
+  source: text('source').$type<'access'|'org_route'|'scope_grant'>().notNull().default('access'), scopeGrantId: uuid('scope_grant_id'),
 });
 /** Two-person access custody; only native functions write these RLS-protected records. */
 export const rewardAccessRequest=pgTable('reward_access_request',{
@@ -10674,12 +11322,16 @@ export const rewardEntry = pgTable('reward_entry', {
   recommendation: jsonb('recommendation').$type<import('../packs/rewards/model').Recommendation>().notNull(),
   enactedCompensationId: uuid('enacted_compensation_id').references(() => compensation.id),
   createdAt: createdAt(), updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  // 5932fc04 (migration 8410): the IR / ER case projection, written only by the database (public.reward_er_case).
+  caseEffects: jsonb('case_effects').$type<import('../packs/rewards/model').RewardIrErEffects>(),
 });
 export const rewardDecision = pgTable('reward_decision', {
   id: id(), tenantId: tenantId(), unitId: uuid('unit_id').notNull().references(() => rewardUnit.id),
   actorId: uuid('actor_id').notNull().references(() => appUser.id), revision: integer('revision').notNull(),
   action: text('action').notNull(), fromStage: text('from_stage').notNull(), toStage: text('to_stage').notNull(),
   reason: text('reason').notNull().default(''), digest: text('digest').notNull(), createdAt: createdAt(),
+  // 606b13aa (migration 7990): the approver confirmed reading the role change summary of an off-cycle promotion.
+  roleSummaryConfirmed: boolean('role_summary_confirmed'),
 });
 
 // P1 WP-G (migration 0646): per (reward cycle, company) due dates. Display only; never moves a review.
@@ -10693,6 +11345,22 @@ export const rewardCalendar = pgTable('reward_calendar', {
   revision: integer('revision').notNull().default(1), updatedBy: uuid('updated_by').notNull().references(() => appUser.id),
   createdAt: createdAt(), updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
+
+/** ae15b9d4 / 08405a0f (migration 7960): Reward Desk Organisation & route and Eligibility & dates. Named organisation
+ *  seats per cycle (Company CEO and PBP per company, BU CEO per business unit; a name, never a sign-in link) and the
+ *  cycle's eligibility and date settings. Reached only through the app.reward_org_* and app.reward_cycle_setting_save
+ *  definers (row security, no application privilege). Owner: packs/rewards/organisation.ts. */
+export const rewardOrgSeat = pgTable('reward_org_seat', {
+  tenantId: tenantId(), cycleId: uuid('cycle_id').notNull(), seat: text('seat').$type<'bu' | 'bg' | 'pbp'>().notNull(), scopeId: uuid('scope_id').notNull(),
+  employmentId: uuid('employment_id').notNull(), updatedBy: uuid('updated_by').notNull().references(() => appUser.id),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.tenantId, t.cycleId, t.seat, t.scopeId] })]);
+export const rewardCycleSetting = pgTable('reward_cycle_setting', {
+  tenantId: tenantId(), cycleId: uuid('cycle_id').notNull(),
+  settings: jsonb('settings').$type<import('../packs/rewards/organisation-model').RewardCycleSettings>().notNull(),
+  revision: integer('revision').notNull().default(1), updatedBy: uuid('updated_by').notNull().references(() => appUser.id),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.tenantId, t.cycleId] })]);
 
 // OneHR native aggregates. Identity, employment, organization and compensation remain kernel-owned.
 export const onehrCycle = pgTable('performance_onehr_cycle', {
@@ -11198,6 +11866,13 @@ export const aiModelRun=pgTable('ai_model_run',{
 
 /** Private allocation metadata; migrations grant no direct table access to the app role. */
 const aiSpendPrivate=pgSchema('app');
+/** AI-native S6b (migration 9500): each company's strict disclosure setting. No application grant: read through
+ * app.ai_strict_disclosure_companies(uuid[]) and written through app.ai_strict_disclosure_set(uuid,boolean)
+ * (core/ai-sensitivity.ts). No row means off. No foreign key to company, on purpose (see the migration). */
+export const aiDisclosureSetting=aiSpendPrivate.table('ai_disclosure_setting',{
+ tenantId:uuid('tenant_id').notNull().references(()=>tenant.id),companyId:uuid('company_id').notNull(),strict:boolean('strict').notNull().default(false),
+ changedByUserId:uuid('changed_by_user_id').notNull().references(()=>appUser.id),changedAt:timestamp('changed_at',{withTimezone:true}).notNull().defaultNow(),
+},t=>[primaryKey({columns:[t.tenantId,t.companyId]})]);
 export const aiSpendCapability=aiSpendPrivate.table('ai_spend_capability',{
  digest:text('digest').primaryKey(),provider:text('provider').notNull(),model:text('model').notNull(),operation:text('operation').notNull(),
  maxRequestNanos:bigint('max_request_nanos',{mode:'bigint'}).notNull(),sourceDigest:text('source_digest').notNull(),verifiedAt:timestamp('verified_at',{withTimezone:true}).notNull(),expiresAt:timestamp('expires_at',{withTimezone:true}).notNull(),revokedAt:timestamp('revoked_at',{withTimezone:true}),semantics:text('semantics').notNull(),
@@ -11400,6 +12075,8 @@ export const attendanceOvertimeLine = pgTable('attendance_overtime_line', {
   id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull().references(()=>company.id,{onDelete:'restrict'}),calculationId:uuid('calculation_id').notNull().references(()=>attendanceOvertimeCalculation.id,{onDelete:'restrict'}),
   lineKey:text('line_key').notNull(),sequence:integer('sequence').notNull(),componentId:uuid('component_id').notNull().references(()=>payComponent.id,{onDelete:'restrict'}),
   amountMinorUnits:text('amount_minor_units').notNull(),evidence:jsonb('evidence').notNull().$type<Record<string,unknown>>(),createdAt:createdAt(),
+  // Board 948d1662 (8910): a quantity-priced line (amount 0) stores its exact converted quantity; money lines keep NULL.
+  quantityUnit:text('quantity_unit').$type<'minutes'|'hours'|'days'>(),quantityNumerator:text('quantity_numerator'),quantityDenominator:text('quantity_denominator'),
 },t=>[uniqueIndex('attendance_overtime_line_key_uq').on(t.calculationId,t.lineKey)]);
 export const overtimeSourceSettlement = pgTable('overtime_source_settlement', {
   coverageEmploymentId:uuid('coverage_employment_id').references(()=>employment.id,{onDelete:'restrict'}),
@@ -11938,3 +12615,50 @@ export const lifecyclePersonnelCompletionCustody=pgTable('lifecycle_personnel_co
  documentId:text('document_id').notNull(),caseRevision:integer('case_revision').notNull(),actorUserId:uuid('actor_user_id').references(()=>appUser.id),
  transactionId:completionXid8('transaction_id').notNull(),operation:text('operation').notNull(),beforeHash:text('before_hash').notNull(),afterHash:text('after_hash').notNull(),createdAt:timestamp('created_at',{withTimezone:true}).notNull().defaultNow(),
 },table=>[index('personnel_completion_custody_lookup').on(table.tenantId,table.caseId,table.documentId,table.caseRevision,table.transactionId),check('lifecycle_personnel_completion_custody_operation_check',sql`${table.operation} in ('save','submit','refresh','override','adopt')`)]);
+
+/** Board 773bab8f (migration 10130) — Support Tickets, stage 1. Read rules, grants and the guard trigger are in the
+ * migration; this declaration only types the columns. The counter table (support_ticket_counter) is owner only and has
+ * no application declaration. */
+export const supportTicket = pgTable('support_ticket', {
+ id:id(),tenantId:tenantId(),ticketNo:text('ticket_no'),companyId:uuid('company_id').notNull().references(()=>company.id),
+ reporterUserId:uuid('reporter_user_id').notNull().references(()=>appUser.id),reporterEmploymentId:uuid('reporter_employment_id').references(()=>employment.id),
+ affectedEmploymentId:uuid('affected_employment_id').references(()=>employment.id),
+ category:text('category').notNull().$type<SupportTicketCategory>(),priority:text('priority').notNull().default('normal').$type<SupportTicketPriority>(),
+ priorityRank:smallint('priority_rank').generatedAlwaysAs(sql`CASE priority WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'normal' THEN 2 ELSE 1 END`),
+ moduleCode:text('module_code').notNull(),page:text('page'),subject:text('subject').notNull(),description:text('description').notNull(),
+ status:text('status').notNull().default('draft').$type<SupportTicketStatus>(),
+ assigneeUserId:uuid('assignee_user_id').references(()=>appUser.id),assignedTeam:text('assigned_team'),
+ rootCause:text('root_cause'),correctiveAction:text('corrective_action'),resolutionSummary:text('resolution_summary'),
+ resolvedAt:timestamp('resolved_at',{withTimezone:true}),resolvedBy:uuid('resolved_by').references(()=>appUser.id),
+ closedAt:timestamp('closed_at',{withTimezone:true}),closedBy:uuid('closed_by').references(()=>appUser.id),closeReason:text('close_reason').$type<'confirmed'|'desk'|'auto'>(),
+ reopenCount:integer('reopen_count').notNull().default(0),feedbackRequestId:uuid('feedback_request_id').references(()=>feedbackRequest.id),
+ submittedAt:timestamp('submitted_at',{withTimezone:true}),createdAt:createdAt(),updatedAt:timestamp('updated_at',{withTimezone:true}).defaultNow().notNull(),
+},t=>[
+ unique('support_ticket_no_uq').on(t.tenantId,t.ticketNo),
+ index('support_ticket_writer_list').on(t.tenantId,t.reporterUserId,t.updatedAt,t.id),
+]);
+export const supportTicketMessage = pgTable('support_ticket_message', {
+ id:id(),tenantId:tenantId(),ticketId:uuid('ticket_id').notNull().references(()=>supportTicket.id),companyId:uuid('company_id').notNull(),
+ reporterUserId:uuid('reporter_user_id').notNull(),kind:text('kind').notNull().$type<SupportTicketMessageKind>(),
+ authorUserId:uuid('author_user_id').notNull().references(()=>appUser.id),body:text('body').notNull(),createdAt:createdAt(),
+},t=>[index('support_ticket_message_thread').on(t.ticketId,t.createdAt,t.id)]);
+export const supportTicketAttachment = pgTable('support_ticket_attachment', {
+ id:id(),tenantId:tenantId(),ticketId:uuid('ticket_id').notNull().references(()=>supportTicket.id),companyId:uuid('company_id').notNull(),
+ reporterUserId:uuid('reporter_user_id').notNull(),messageId:uuid('message_id').references(()=>supportTicketMessage.id),
+ messageKind:text('message_kind').notNull().$type<'submission'|SupportTicketMessageKind>(),fileName:text('file_name').notNull(),
+ contentType:text('content_type').notNull(),sizeBytes:integer('size_bytes').notNull(),content:bytea('content').notNull(),sha256:text('sha256').notNull(),
+ uploadedBy:uuid('uploaded_by').notNull().references(()=>appUser.id),createdAt:createdAt(),
+});
+export const supportTicketEvent = pgTable('support_ticket_event', {
+ id:id(),tenantId:tenantId(),ticketId:uuid('ticket_id').notNull().references(()=>supportTicket.id),companyId:uuid('company_id').notNull(),
+ reporterUserId:uuid('reporter_user_id').notNull(),kind:text('kind').notNull().$type<SupportTicketEventKind>(),
+ visibility:text('visibility').notNull().$type<'all'|'desk'>(),actorUserId:uuid('actor_user_id').references(()=>appUser.id),
+ fromStatus:text('from_status').$type<SupportTicketStatus>(),toStatus:text('to_status').$type<SupportTicketStatus>(),
+ detail:jsonb('detail').$type<Record<string,string|number|boolean|null>>().notNull().default({}),createdAt:timestamp('created_at',{withTimezone:true}).notNull().default(sql`clock_timestamp()`),
+},t=>[index('support_ticket_event_history').on(t.ticketId,t.createdAt,t.id)]);
+export const supportTicketUpload = pgTable('support_ticket_upload', {
+ id:id(),tenantId:tenantId(),uploaderUserId:uuid('uploader_user_id').notNull().references(()=>appUser.id),
+ ticketId:uuid('ticket_id').references(()=>supportTicket.id,{onDelete:'cascade'}),fileName:text('file_name').notNull(),
+ contentType:text('content_type').notNull(),sizeBytes:integer('size_bytes').notNull(),content:bytea('content').notNull(),sha256:text('sha256').notNull(),
+ createdAt:createdAt(),
+});

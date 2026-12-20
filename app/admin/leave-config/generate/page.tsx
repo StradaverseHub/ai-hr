@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { ExportDownloadLink } from '@/components/export-download-link';
 import { getTranslations } from 'next-intl/server';
 
@@ -7,7 +8,10 @@ import { listLeaveTypes, listCompanies, listDepartments, listJobGrades, listEmpl
 import { listBusinessUnits, listCostCenters, listPositions } from '@/core/admin';
 import { listAllProfileOptions } from '@/core/profile-options';
 import { buildOrgCriteriaSections } from '@/core/org-criteria-form';
-import { listLeaveGenerationRuns } from '@/packs/leave/service';
+import { listLocationChoices } from '@/core/location';
+import { leaveGenerationRunResults, listLeaveGenerationRuns } from '@/packs/leave/service';
+import { GenerateResultsList } from '@/components/leave/generate-results-list';
+import { runResultRows } from '@/lib/leave-generation-results';
 import { Card, ErrorBanner, PageHeader, SectionHeader } from '@/components/ui';
 import { GenerateForm } from '@/components/leave/generate-form';
 import { LeaveCohortJobPanel } from '@/components/leave-cohort-job-panel';
@@ -59,7 +63,7 @@ import { previewLeaveGenerationAction } from '../../leave/generate/actions';
 export default async function LeaveConfigGeneratePage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; job?: string }>;
+  searchParams: Promise<{ error?: string; job?: string; results?: string }>;
 }) {
   const s = await requireAdmin();
   const t = await getTranslations('admin.leave');
@@ -70,7 +74,7 @@ export default async function LeaveConfigGeneratePage({
   const tOrg = await getTranslations('admin.profileOptions.category');
   const tEmploymentType = await getTranslations('people.wizard.employmentType');
   const tCrit = await getTranslations('admin.leave.adjustmentsCriteria');
-  const { error, job: jobId } = await searchParams;
+  const { error, job: jobId, results: resultsRunId } = await searchParams;
   // A Generate Entitlement run in the background (the Generate button enqueues it): the one just started, or the
   // person's own running one, rejoined after a reload. A finished job shows nothing here; its log entry is below.
   const named = jobId ? await readLeaveCohortJob(s, jobId) : null;
@@ -119,8 +123,17 @@ export default async function LeaveConfigGeneratePage({
       listEmployees(s, companyIds),
     ]);
 
+  // 16282297 — the work locations for the Location axis (`workLocationIds`), read on its own so the array
+  // destructure above keeps its positions.
+  const locations = await listLocationChoices(s);
+  /**
+   * 9e2b2778 (revision 2) — "VIEW RESULTS" FOR ONE RUN, opened by `?results=<run id>`. Read only when asked, for
+   * that one run (one bounded statement over its stored log — core/leave-generation.ts), under the same
+   * `requireAdmin` this page already passed. A run from another tenant, or a malformed id, reads as not found.
+   */
+  const runResults = resultsRunId ? await leaveGenerationRunResults(s, { runId: resultsRunId }) : null;
   const criteriaSections = buildOrgCriteriaSections(
-    { companies, departments, grades, positions, costCenters, businessUnits, profileOptions },
+    { companies, departments, grades, positions, costCenters, businessUnits, locations, profileOptions },
     { crit: tCrit, org: tOrg, employmentType: tEmploymentType },
   );
 
@@ -200,34 +213,86 @@ export default async function LeaveConfigGeneratePage({
           {runs.length === 0 && (
             <li className="px-4 py-4 text-center text-xs text-muted-foreground">{t('generateRunsNone')}</li>
           )}
-          {runs.map((run) => (
-            <li key={run.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <div className="min-w-0">
-                <span className="block truncate text-sm font-medium text-foreground">
-                  {t('generateRunsHeading', { year: run.leaveYear })}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {t('generateRunsLine', {
-                    selected: run.employeesSelected,
-                    passed: run.employeesPassed,
-                    failed: run.employeesFailed,
-                    granted: run.granted,
-                    forfeits: run.forfeits,
-                  })}
-                </span>
-              </div>
-              {/* A plain link, not a form: downloading is a read, appends no event and must not be a POST
-                  that a refresh can repeat. THE ADDRESS IS THE OLD ONE ON PURPOSE — the `/export` route
-                  handler moves with the screen in Round 5 (IA §3.2), and this round adds and removes
-                  nothing, so pointing at a handler that does not exist yet would break the download. */}
-              <ExportDownloadLink
-                href={`/admin/leave/generate/export?run=${run.id}`}
-                className="shrink-0 text-xs font-medium text-primary underline underline-offset-2"
-              >
-                {t('generateRunsDownload')}
-              </ExportDownloadLink>
-            </li>
-          ))}
+          {runs.map((run) => {
+            // 9e2b2778 (revision 2) — the run line in Step ③'s words. The counts are the ones stored at the
+            // time of the run; not included = selected − passed − not granted (the log has no row for them).
+            const notIncluded = Math.max(run.employeesSelected - run.employeesPassed - run.employeesFailed, 0);
+            const open = resultsRunId === run.id;
+            return (
+              <li key={run.id} id={`run-${run.id}`} className="space-y-3 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="block truncate text-sm font-medium text-foreground">
+                      {t('generateRunsHeading', { year: run.leaveYear })}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {t('generateRunsLine', {
+                        selected: run.employeesSelected,
+                        passed: run.employeesPassed,
+                        notGranted: run.employeesFailed,
+                        notIncluded,
+                        granted: run.granted,
+                        forfeits: run.forfeits,
+                      })}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-4">
+                    {/* A plain link (a read): opens this run's not-granted employees below the line. */}
+                    <Link
+                      href={open ? '/admin/leave-config/generate' : `/admin/leave-config/generate?results=${run.id}#run-${run.id}`}
+                      scroll={false}
+                      aria-expanded={open}
+                      className="text-xs font-medium text-primary underline underline-offset-2"
+                    >
+                      {open ? t('generateRunsHideResults') : t('generateRunsViewResults')}
+                    </Link>
+                    {/* A plain link, not a form: downloading is a read, appends no event and must not be a POST
+                        that a refresh can repeat. THE ADDRESS IS THE OLD ONE ON PURPOSE — the `/export` route
+                        handler moves with the screen in Round 5 (IA §3.2), and this round adds and removes
+                        nothing, so pointing at a handler that does not exist yet would break the download. */}
+                    <ExportDownloadLink
+                      href={`/admin/leave/generate/export?run=${run.id}`}
+                      className="text-xs font-medium text-primary underline underline-offset-2"
+                    >
+                      {t('generateRunsDownload')}
+                    </ExportDownloadLink>
+                  </div>
+                </div>
+                {open && (
+                  <div className="space-y-2 rounded-lg border border-border bg-card/40 px-3 py-3">
+                    <span className="block text-xs font-semibold text-foreground">{t('generateRunsResultsTitle')}</span>
+                    {!runResults ? (
+                      <p className="text-xs text-muted-foreground">{t('generateRunsResultsNotFound')}</p>
+                    ) : (
+                      <>
+                        <p className="text-[11px] text-muted-foreground">{t('generateRunsResultsLogged')}</p>
+                        {runResults.employees.length === 0 ? (
+                          <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+                            {t('generateRunsResultsNone')}
+                          </p>
+                        ) : (
+                          <GenerateResultsList
+                            rows={runResultRows(runResults)}
+                            year={runResults.leaveYear}
+                            showFilter={false}
+                            ariaLabel={t('generateRunsResultsTitle')}
+                          />
+                        )}
+                        {runResults.truncated && (
+                          <p className="text-[11px] text-muted-foreground">{t('generateRunsResultsTruncated')}</p>
+                        )}
+                        {runResults.employeesNotIncluded > 0 && (
+                          <p className="text-[11px] text-muted-foreground">
+                            {t('generateRunsResultsNotIncluded', { count: runResults.employeesNotIncluded })}
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </Card>
     </div>

@@ -49,3 +49,9 @@ export function organisationFilterChoices(rows: readonly {id: string | null; nam
   for (const row of rows) if (row.id && row.name?.trim()) unique.set(row.id,{...row,id:row.id,name:row.name});
   return organisationChoiceLabels([...unique.values()]).map(row=>({id:row.id,name:row.displayLabel})).sort((a,b)=>a.name.localeCompare(b.name));
 }
+
+/** de4294b2 — A to Z by the label a picker shows, the organisationFilterChoices precedent above. Display only:
+ *  returns a new array, never mutates the input and never touches a value. */
+export function sortChoicesByLabel<T extends {label:string}>(rows: readonly T[]): T[] {
+  return [...rows].sort((a,b)=>a.label.localeCompare(b.label));
+}

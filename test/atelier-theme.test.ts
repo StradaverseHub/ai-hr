@@ -99,7 +99,8 @@ describe('one navigation source', () => {
   const sidebar = read('components/sidebar.tsx');
   const bar = read('components/command-bar.tsx');
   it('the rail publishes the destinations it renders, from the same filtered groups, before any early return', () => {
-    const publish = sidebar.indexOf('usePublishNavIndex(navEntries, activeEntry);');
+    // Board f25224d0: the rail also publishes the packs' Quick actions entries it resolved with the same rows.
+    const publish = sidebar.indexOf('usePublishNavIndex(navEntries, activeEntry, commandIndex);');
     const firstReturn = sidebar.indexOf('return null;', sidebar.indexOf('export function Sidebar('));
     expect(publish).toBeGreaterThan(-1);
     expect(firstReturn).toBeGreaterThan(-1);
@@ -112,13 +113,17 @@ describe('one navigation source', () => {
   it('the Atelier rail walks the same groups and shares the section state owner', () => {
     const rail = sidebar.slice(sidebar.indexOf('if (atelier) {'), sidebar.indexOf('// Current uses the same authorized navigation graph'));
     expect(rail.length).toBeGreaterThan(2000);
-    expect(rail).toContain('{groups.map((group, gi) => (');
+    expect(rail).toContain('{groups.map((group, gi) =>');
     expect(rail).toContain('onClick={() => toggleSection(group.labelKey!)}');
     expect(rail).toContain('item.children.filter(canSeeChild)');
+    // Board 8fa0a31d (revision 2): System Configuration and Security Center render through the same module path.
+    expect(rail).toContain('if (isCollapsible(item)) return atelierModule(item);');
+    expect(rail).not.toMatch(/sectionNode|SectionIcon/);
     expect(rail).not.toMatch(/\bGROUPS\b/);
   });
   it('the command bar lists only published destinations; it owns no nav list of its own', () => {
-    expect(bar).toContain('const { entries: navEntries } = useNavIndex();');
+    // Board f25224d0: the pack Quick actions entries come from the same published index, never from the bar.
+    expect(bar).toContain('const { entries: navEntries, commands: moduleCommands = [] } = useNavIndex();');
     expect(bar).not.toMatch(/href: '\//);
   });
 });

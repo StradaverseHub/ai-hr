@@ -8,18 +8,32 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import {createRewardUnit,getRewardConfiguration,previewRewardAccessChange,saveRewardAccessChange,previewRewardAccessBatch,saveRewardAccessBatch,decideRewardAccessRequest,rewardAccessRequests,rewardAccessAdministration,rewardAccessCompanies} from '../packs/rewards/service';
 import {migrateRewardMembershipFixture,establishRewardMembership} from './rewards-shared-policy-fixture';
 import {owner,resetDb,seedBase,setModule,entitledCtx,createAppUser,closeAll,type Base} from './harness';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 let b:Base,admin:SessionContext,unitId:string,bu:string;
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4)),reason='Reviewed fictional access request';
 beforeAll(migrateRewardMembershipFixture);afterAll(closeAll);
 async function user(name:string,role:'employee'|'hr_admin'|'super_admin'='employee'){
  const [p]=await owner.db.insert(s.person).values({tenantId:b.tenantId,fullName:name,primaryEmail:randomUUID()+'@rewards.test'}).returning();
- const id=await createAppUser(b.tenantId,p.id,role);return {...admin,userId:id,personId:p.id,roles:[role],grants:[{role,companyId:null}]} satisfies SessionContext;
+ const id=await createAppUser(b.tenantId,p.id,role);const ctx={...admin,userId:id,personId:p.id,roles:[role],grants:[{role,companyId:null}]} satisfies SessionContext;
+ // 6b85f06a (9010): an administrator acts through the HR Admin (Rewards) grant the carry-over keeps for them.
+ await keepCarriedRewardsAdmin(ctx);return ctx;
 }
 async function seat(ctx:SessionContext,role:'gr'|'ctro'|'bg'|'pbp',unit=unitId){await owner.db.insert(s.rewardMember).values({tenantId:b.tenantId,unitId:unit,userId:ctx.userId!,role});}
 async function revision(id=unitId){return (await getRewardConfiguration(admin,id)).unit.revision;}
 async function change(ctx:SessionContext,target:SessionContext,role:'gr'|'ctro'|'pbp'='pbp'){
  const input={unitId,revision:await revision(),before:null,after:{userId:target.userId!,role},reason};
  const preview=await previewRewardAccessChange(ctx,input);return {input,preview,save:()=>saveRewardAccessChange(ctx,input,preview.digest)};
+}
+/** Board 6b85f06a (9010, approved plan: Group Rewards, HR Admin (Rewards) and CTRO change access with no second-person
+ *  approval): a kept system administrator is HR Admin (Rewards) and exempt, so their request no longer waits. A request
+ *  still waits when a Company CEO nominates their dated proxy or a PBP changes their own seat (the mixed batch below saves
+ *  one through the service). The independence, lapse and barrier rules are exercised on such a waiting request: the
+ *  change is previewed through the service as the requester, then stored by the owner writer every waiting request uses
+ *  (app.reward_access_request_prepare, the first half of app.reward_access_request_create), without the exempt apply. */
+async function waiting(ctx:SessionContext,target:SessionContext,role:'gr'|'ctro'|'pbp'='pbp'){
+ const {input}=await change(ctx,target,role),{reason:why,...one}=input;
+ const [row]=await owner.withTenant(ctx,tx=>tx.execute<{id:string}>(sql`select app.reward_access_request_prepare(${JSON.stringify([one])}::jsonb,${why}) as id`));
+ return {requestId:row.id,pending:true};
 }
 beforeEach(async()=>{
  await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');admin=await entitledCtx(b);
@@ -41,10 +55,17 @@ describe('Rewards authoritative immediate application and GR decisions',()=>{
   const members=await owner.db.select().from(s.rewardMember).where(and(eq(s.rewardMember.unitId,unitId),eq(s.rewardMember.userId,target.userId!)));expect(members).toHaveLength(1);
   await expect(decideRewardAccessRequest(actor,result.requestId,true)).rejects.toMatchObject({code:'changed'});
  });
- it('does not treat super-admin as an exemption and admits only independent current GR to decide',async()=>{
-  const requester=await user('Non-exempt company administrator','super_admin'),hr=await user('HR administrator','hr_admin'),ctro=await user('CTRO reviewer'),gr=await user('GR checker'),target=await user('Recipient');
+ it('gives a Security Center system administrator no Rewards authority until kept, applies a kept one at once, and admits only independent current GR to decide',async()=>{
+  // 6b85f06a (9010): the Security Center role alone opens nothing; the carry-over keeps a system administrator as HR
+  // Admin (Rewards), an exempt access owner (before 9010 a system administrator's request waited for Group Rewards).
+  const [unkeptPerson]=await owner.db.insert(s.person).values({tenantId:b.tenantId,fullName:'Unkept system administrator',primaryEmail:randomUUID()+'@rewards.test'}).returning();
+  const unkept={...admin,userId:await createAppUser(b.tenantId,unkeptPerson.id,'super_admin'),personId:unkeptPerson.id,roles:['super_admin'],grants:[{role:'super_admin',companyId:null}]} satisfies SessionContext;
+  const requester=await user('Kept company administrator','super_admin'),hr=await user('HR administrator','hr_admin'),ctro=await user('CTRO reviewer'),gr=await user('GR checker'),applied=await user('Recipient applied at once'),target=await user('Recipient');
+  await expect(change(unkept,applied)).rejects.toThrow();
+  const direct=await change(requester,applied);expect(direct.preview.pending).toBe(false);expect(await direct.save()).toMatchObject({pending:false,status:'applied_no_second_approval'});
+  expect((await owner.db.select().from(s.rewardMember).where(eq(s.rewardMember.userId,applied.userId!)))).toHaveLength(1);
   await seat(ctro,'ctro');await seat(gr,'gr');
-  const p=await change(requester,target),result=await p.save();expect(p.preview.pending).toBe(true);expect(result.pending).toBe(true);
+  const result=await waiting(requester,target);
   expect((await owner.db.select().from(s.rewardMember).where(eq(s.rewardMember.userId,target.userId!)))).toHaveLength(0);
   for(const actor of [requester,hr,ctro]){expect((await rewardAccessRequests(actor)).find(q=>q.id===result.requestId)?.canDecide).toBe(false);await expect(decideRewardAccessRequest(actor,result.requestId,true)).rejects.toMatchObject({code:'checker'});}
   expect((await rewardAccessRequests(gr)).find(q=>q.id===result.requestId)?.canDecide).toBe(true);
@@ -57,7 +78,7 @@ describe('Rewards authoritative immediate application and GR decisions',()=>{
   const requesterAlternate={...requester,userId:await createAppUser(b.tenantId,requester.personId!,'employee'),roles:['employee'],grants:[{role:'employee',companyId:null}]} satisfies SessionContext;
   const affectedAlternate={...target,userId:await createAppUser(b.tenantId,target.personId!,'employee')} satisfies SessionContext;
   for(const actor of [requesterAlternate,affectedAlternate,independent])await seat(actor,'gr');
-  const pending=await (await change(requester,target)).save();expect(pending.pending).toBe(true);
+  const pending=await waiting(requester,target);
   for(const actor of [requesterAlternate,affectedAlternate]){
    expect((await rewardAccessRequests(actor)).find(q=>q.id===pending.requestId)?.canDecide).toBe(false);
    await expect(decideRewardAccessRequest(actor,pending.requestId,true,'Alternate account must not approve')).rejects.toMatchObject({code:'checker'});
@@ -68,8 +89,8 @@ describe('Rewards authoritative immediate application and GR decisions',()=>{
   expect((await owner.db.select().from(s.rewardAccessRequest).where(eq(s.rewardAccessRequest.id,pending.requestId)))[0]).toMatchObject({status:'approved',decidedBy:independent.userId});
  });
  it('decides ahead of a legacy archival waiting at the canonical barrier without acquiring its account tuple',async()=>{
-  const requester=await user('Non-exempt requester','super_admin'),target=await user('Pending recipient'),checker=await user('Independent live GR');await seat(checker,'gr');
-  const pending=await (await change(requester,target)).save();
+  const requester=await user('Waiting requester','super_admin'),target=await user('Pending recipient'),checker=await user('Independent live GR');await seat(checker,'gr');
+  const pending=await waiting(requester,target);
   let unlock!:()=>void,ready!:(pid:number)=>void;const held=new Promise<void>(resolve=>{unlock=resolve;}),started=new Promise<number>(resolve=>{ready=resolve;});
   const decision=withTenant(checker,async tx=>{await tx.execute(sql`select app.access_configuration_write_lock()`);const [backend]=await tx.execute<{pid:number}>(sql`select pg_backend_pid() as pid`);ready(backend.pid);await held;const [r]=await tx.execute<{status:string}>(sql`select app.reward_access_request_decide(${pending.requestId}::uuid,true,'Independently checked before archival') as status`);return r.status;}).then(value=>({ok:true as const,value}),error=>({ok:false as const,error}));
   let archival:Promise<{ok:boolean;error?:unknown}>|undefined;
@@ -86,13 +107,16 @@ describe('Rewards authoritative immediate application and GR decisions',()=>{
   }finally{unlock();await decision;if(archival)await archival;}
  });
  it('cannot acquire its own exemption through a pending grant and preserves existing pending rows after the role changes',async()=>{
-  const requester=await user('Non-exempt administrator','super_admin'),gr=await user('Independent Group Rewards');await seat(gr,'gr');
-  const self=await change(requester,requester,'gr'),pending=await self.save();expect(pending.pending).toBe(true);
+  const requester=await user('Kept administrator','super_admin'),gr=await user('Independent Group Rewards');await seat(gr,'gr');
+  // 5785648f: Group Rewards is whole-group only, so the self-widening request asks for CTRO on the review.
+  // 60f1fdcd: an exempt access owner cannot widen their own access at once; a waiting one cannot approve it either.
+  await expect((await change(requester,requester,'ctro')).save()).rejects.toMatchObject({code:'self'});
+  const pending=await waiting(requester,requester,'ctro');
   await expect(decideRewardAccessRequest(requester,pending.requestId,true)).rejects.toMatchObject({code:'checker'});
-  const target=await user('Another recipient'),waiting=await (await change(requester,target)).save();
+  const target=await user('Another recipient'),stale=await waiting(requester,target);
   await seat(requester,'ctro');
-  expect((await rewardAccessRequests(requester)).find(q=>q.id===waiting.requestId)?.status).toBe('lapsed');
-  await expect(decideRewardAccessRequest(requester,waiting.requestId,true)).rejects.toMatchObject({code:'changed'});
+  expect((await rewardAccessRequests(requester)).find(q=>q.id===stale.requestId)?.status).toBe('lapsed');
+  await expect(decideRewardAccessRequest(requester,stale.requestId,true)).rejects.toMatchObject({code:'changed'});
  });
  it('keeps a mixed-scope batch wholly pending and prevents a GR holder approving changes to themselves',async()=>{
   const actor=await user('Mixed authority requester'),checker=await user('All-scope GR'),target=await user('View recipient');
@@ -120,9 +144,12 @@ describe('Rewards authoritative immediate application and GR decisions',()=>{
   await expect(saveRewardAccessChange(admin,{unitId,revision:await revision(),before:null,after:{userId:target.userId!,role:'pbp'}},'a'.repeat(64))).rejects.toThrow();
  });
  it('refuses last-GR loss and locked reviews and records rejection without granting access',async()=>{
-  const target=await user('Recipient'),requester=await user('Non-exempt administrator','super_admin'),gr=await user('GR checker');
+  const target=await user('Recipient'),requester=await user('Waiting administrator','super_admin'),gr=await user('GR checker');
+  // 5785648f: a whole-group Group Rewards would cover the review; without one the old per-review seat must stay.
+  // df0567ea: the last current Group Rewards cannot be switched off (8120 guard), so the fixture removes the grants.
+  await owner.db.execute(sql`delete from reward_group_role_grant where tenant_id=${b.tenantId}::uuid and role='gr'`);
   const remove={unitId,revision:await revision(),before:{userId:admin.userId!,role:'gr' as const},after:null,reason};await expect(previewRewardAccessChange(admin,remove)).rejects.toMatchObject({code:'lastGr'});
-  await seat(gr,'gr');const pending=await (await change(requester,target)).save();
+  await seat(gr,'gr');const pending=await waiting(requester,target);
   await expect(decideRewardAccessRequest(gr,pending.requestId,false,'tiny')).rejects.toMatchObject({code:'reason'});
   await decideRewardAccessRequest(gr,pending.requestId,false,'Not the approved reviewer');
   expect((await rewardAccessRequests(requester)).find(q=>q.id===pending.requestId)).toMatchObject({status:'rejected',reason:'Not the approved reviewer'});

@@ -5,7 +5,9 @@ import { requireAdmin } from '@/lib/authz';
 import { listHolidayGroups } from '@/core/admin';
 // 0e276da0 (r269) — the day count / missing-day count each named calendar carries this year.
 import { holidayCalendarCoverage } from '@/core/holidays';
-import { Card, ErrorBanner, PageHeader, SectionHeader, btnPrimary } from '@/components/ui';
+import { Card, ErrorBanner, PageHeader, SectionHeader, btnGhost, btnPrimary, inputCls, pageWideCls } from '@/components/ui';
+// 2f9fa1de — the holidays each group holds and the employees using it, for every group in one statement.
+import { holidayGroupUsage } from '@/core/holiday-group-usage';
 import { HolidayTabs } from '@/components/holiday-tabs';
 import { paginateRows, parsePageQuery } from '@/lib/pagination';
 import { Pager } from '@/components/pager';
@@ -19,11 +21,17 @@ import { deleteHolidayGroupAction } from '../../actions';
  * PAGED SINCE 9da61c86, for the same reason its sibling Holiday tab is: it is a list of records, and the
  * bar is a framework rather than a control that appears once a list gets big (see showPager). Most tenants
  * will see one page and the record count — which is the point, because until now the screen said neither.
+ *
+ * 2f9fa1de (stage 1) — FULL WIDTH (pageWideCls, like the other System Configuration lists), a search over code and
+ * name (`q`, kept across pages), and two counts per group: the holidays it holds itself (a multi-state holiday counts
+ * once) and the employees whose calendar today is the group. Both counts come from ONE set-based statement for every
+ * group (core/holiday-group-usage.ts), never a read per group. Kind, Parent Group and Member States stay on the group
+ * form in this stage.
  */
 export default async function HolidayGroupsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; page?: string; size?: string }>;
+  searchParams: Promise<{ error?: string; page?: string; size?: string; q?: string }>;
 }) {
   const s = await requireAdmin();
   const t = await getTranslations('admin.holidayGroups');
@@ -31,8 +39,13 @@ export default async function HolidayGroupsPage({
   const tc = await getTranslations('admin.holidayCoverage');
   const sp = await searchParams;
   const { error } = sp;
-  const groups = await listHolidayGroups(s);
-  const coverage = await holidayCalendarCoverage(s);
+  const query = (sp.q ?? '').trim();
+  const [allGroups, coverage, usage] = await Promise.all([listHolidayGroups(s), holidayCalendarCoverage(s), holidayGroupUsage(s)]);
+  // The tenant's group catalogue is already read whole for the list; the search narrows it here.
+  const needle = query.toLowerCase();
+  const groups = needle
+    ? allGroups.filter((g) => g.name.toLowerCase().includes(needle) || (g.code ?? '').toLowerCase().includes(needle))
+    : allGroups;
   const coverageById = new Map(coverage.map((c) => [c.groupId, c]));
   /**
    * 0e276da0 — the one-line state of a STAND-ALONE (Custom) calendar: how many public holidays it holds
@@ -51,7 +64,7 @@ export default async function HolidayGroupsPage({
   const { rows: pageGroups, state: pgState } = paginateRows(groups, pq);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className={pageWideCls}>
       <PageHeader
         title={t('pageTitle')}
         description={t('pageDescription')}
@@ -66,18 +79,36 @@ export default async function HolidayGroupsPage({
 
       <Card className="overflow-hidden">
         <SectionHeader title={t('pageTitle')} count={groups.length} />
+        {/* 2f9fa1de — search by code or name. A plain GET form: the page (not the rows-per-page) resets. */}
+        <form method="get" role="search" className="flex flex-wrap items-end gap-2 border-b border-border px-4 py-3">
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+            {t('searchLabel')}
+            <input name="q" defaultValue={query} placeholder={t('searchPlaceholder')} className={`${inputCls} w-80 max-w-full`} />
+          </label>
+          {sp.size && <input type="hidden" name="size" value={sp.size} />}
+          <button className={btnPrimary}>{t('searchApply')}</button>
+          {query && (
+            <Link href="/admin/holidays/groups" className={btnGhost}>
+              {t('searchClear')}
+            </Link>
+          )}
+        </form>
         {groups.length === 0 ? (
-          <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t('empty')}</p>
+          <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+            {query ? t('noMatch', { query }) : t('empty')}
+          </p>
         ) : (
           <>
             {/* The record count and the rows-per-page choice, on the same bar every other list carries. */}
-            <Pager basePath="/admin/holidays/groups" state={pgState} />
+            <Pager basePath="/admin/holidays/groups" params={{ q: query || undefined }} state={pgState} />
             <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-muted/40 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   <th className="px-4 py-2">{t('codeCol')}</th>
                   <th className="px-4 py-2">{t('nameCol')}</th>
+                  <th className="px-4 py-2 text-right" title={t('holidaysColHint')}>{t('holidaysCol')}</th>
+                  <th className="px-4 py-2 text-right" title={t('employeesColHint')}>{t('employeesCol')}</th>
                   <th className="px-4 py-2">{t('statusCol')}</th>
                   <th className="px-4 py-2 text-right">{t('editAction')}</th>
                 </tr>
@@ -106,6 +137,12 @@ export default async function HolidayGroupsPage({
                           {coverageSummary(g.id)!.text}
                         </span>
                       )}
+                    </td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums" data-testid="holiday-group-holidays">
+                      {usage.get(g.id)?.holidays ?? 0}
+                    </td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums" data-testid="holiday-group-employees">
+                      {usage.get(g.id)?.employees ?? 0}
                     </td>
                     <td className="px-4 py-2 text-muted-foreground">
                       {g.active ? t('statusActive') : t('statusInactive')}

@@ -2,8 +2,8 @@ import {createApprovedRewardUnit,setupCompanyStructureFixture} from './rewards-s
 import {establishRewardMembership,migrateRewardMembershipFixture} from './rewards-shared-policy-fixture';
 import {configureRewardFixture,refreshRewardFixtureBudget,changeRewardFixtureInputs,completeRewardFixturePolicy} from './rewards-governance-fixture';
 import {setRewardMember} from './rewards-access-fixture';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { and, eq } from 'drizzle-orm';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { and, eq, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
@@ -11,10 +11,17 @@ import { setCompensation } from '../core/comp';
 import { cancelRewardReviewTx, cancelRewardReview, createRewardUnit, decideRewardUnit, emptyRewardCalendar, getRewardUnit, listRewardReviewStatus, listRewardUnits, pendingRewardTasks, rewardApprovalsBoard, saveRewardCalendar, saveRewardEntry, saveRewardPolicy } from '../packs/rewards/service';
 import { defaultPolicy, emptyFacts, type RewardRole } from '../packs/rewards/model';
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { keepCarriedRewardsAdmin } from './helpers/rewards-owner';
+import { createDatabaseHrDay, eventHrDay } from './helpers/database-hr-day';
 
 beforeAll(migrateRewardMembershipFixture);
-const today = todayInKualaLumpur(), year = Number(today.slice(0, 4));
+// One HR day per case: the service reads todayInKualaLumpur() when called, so a day captured at module load is a day
+// behind it after Kuala Lumpur midnight. The day is the database's and no case runs over its midnight
+// (test/helpers/database-hr-day.ts): SQL dates the cancellation (domain_event.occurred_at) and checks seats by its own day.
+const hrDay = createDatabaseHrDay({ longestCaseMs: 120_000 });
+let today: string, year: number;
+beforeEach(async context => { today = await hrDay.pin(context); year = Number(today.slice(0, 4)); }, hrDay.hookTimeoutMs);
+afterEach(() => hrDay.release());
 const addDays = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 describe('Rewards configuration list (7a8102a7) and review cancellation (62e743ed)', () => {
   let b: Base, admin: SessionContext, unitId: string;
@@ -70,7 +77,10 @@ describe('Rewards configuration list (7a8102a7) and review cancellation (62e743e
   it('withholds counts from a viewer without a seat rather than showing a partial total', async () => {
     const [p] = await owner.db.insert(schema.person).values({ tenantId: b.tenantId, fullName: 'Fictional seatless administrator', primaryEmail: 'seatless@rewards-config.test' }).returning();
     const userId = await createAppUser(b.tenantId, p.id, 'hr_admin');
-    const r = await row({ ...admin, userId, personId: p.id });
+    // A company HR Admin (Rewards) without a seat: a whole-group grant would itself be a Rewards role (9010).
+    const viewer = { ...admin, userId, personId: p.id, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: b.companyId }] };
+    await keepCarriedRewardsAdmin(viewer);
+    const r = await row(viewer);
     expect(r.people).toBeNull(); expect(r.verified).toBeNull();
     expect(r.seat).toBe('bu');
   });
@@ -102,20 +112,42 @@ describe('Rewards configuration list (7a8102a7) and review cancellation (62e743e
     const rev = await submit();
     expect((await pendingRewardTasks(actors.bg!, undefined)).map(x => x.id)).toContain(unitId);
     await expect(cancelRewardReview(admin, unitId, rev, 'too short')).rejects.toThrow('at least 10 characters');
-    await expect(cancelRewardReview(actors.bu!, unitId, rev, 'Unit merged into another review')).rejects.toThrow('Only the company Rewards administrator or Group Rewards');
+    await expect(cancelRewardReview(actors.bu!, unitId, rev, 'Unit merged into another review')).rejects.toThrow('Only Group Rewards, CTRO or the company HR Admin');
     const receipt = await cancelRewardReview(admin, unitId, rev, 'Unit merged into another review');
     const v = await view();
     expect(v.unit.status).toBe('withdrawn'); expect(v.rows).toHaveLength(2);
-    expect(v.decisions[0]).toMatchObject({ action: 'withdraw', fromStage: 'bg', toStage: 'withdrawn', reason: 'Unit merged into another review' });
+    // 6ea6a6fc: the cancellation is recorded in Activity's change log (who, when, why), not as a route decision.
+    expect(v.decisions.filter(d => d.action === 'withdraw')).toEqual([]);
+    const logged = await owner.db.execute<{ area: string; actorId: string; reason: string; companyIds: string[] }>(sql`select area, actor_id::text as "actorId", reason, company_ids::text[] as "companyIds"
+      from reward_config_change where subject_unit_id = ${unitId}::uuid and action = 'review-cancelled'`);
+    expect([...logged]).toEqual([{ area: 'plan', actorId: admin.userId, reason: 'Unit merged into another review', companyIds: [b.companyId] }]);
     const [event] = await events('reward-unit.cancelled');
     expect(receipt).toEqual({ unitId, eventId: event.id, cancelledRevision: rev, currentRevision: rev + 1, status: 'withdrawn' });
-    expect(event.payload).toMatchObject({ fromStage: 'bg', reason: 'Unit merged into another review', before: { status: 'bg' }, after: { status: 'withdrawn' } });
+    // The administrator holds the fixture's Group Rewards seat on the review, so the cancel is by Group Rewards.
+    expect(event.payload).toMatchObject({ fromStage: 'bg', reason: 'Unit merged into another review', before: { status: 'bg' }, after: { status: 'withdrawn' }, companyId: b.companyId, year, by: 'gr', source: 'review' });
     expect(await pendingRewardTasks(actors.bg!, undefined)).toEqual([]);
     expect((await rewardApprovalsBoard(admin, [b.companyId])).map(x => x.id)).not.toContain(unitId);
     await expect(decideRewardUnit(actors.bg!, unitId, v.unit.revision, 'approve', 'Approving a cancelled review')).rejects.toThrow();
     await expect(cancelRewardReview(admin, unitId, v.unit.revision, 'Cancel it a second time')).rejects.toThrow('can no longer be cancelled');
     const r = await row();
-    expect(r).toMatchObject({ status: 'withdrawn', canCancel: false, seat: null, cancellation: { on: today, reason: 'Unit merged into another review', by: 'Fictional Rewards administrator' } });
+    // The day PostgreSQL stamped on the cancellation event, converted by PostgreSQL; on the case's day by the fence.
+    const cancelledOn = await eventHrDay(unitId, 'reward-unit.cancelled');
+    expect(cancelledOn).toBe(today);
+    expect(r).toMatchObject({ status: 'withdrawn', canCancel: false, seat: null, cancellation: { on: cancelledOn, reason: 'Unit merged into another review', by: 'Fictional Rewards administrator' } });
+  });
+
+  it('dates a cancellation by the Kuala Lumpur day of the instant PostgreSQL stamped, on both sides of its midnight', async () => {
+    await cancelRewardReview(admin, unitId, await submit(), 'Unit merged into another review');
+    // occurred_at is the cancelling transaction's now(); a Node clock pin cannot move it. Placed one millisecond either
+    // side of Kuala Lumpur midnight (16:00 UTC), the list names the stamp's own day, read back from PostgreSQL.
+    const stampedAt = async (at: string) => {
+      await owner.db.update(schema.domainEvent).set({ occurredAt: new Date(at) }).where(and(eq(schema.domainEvent.aggregateId, unitId), eq(schema.domainEvent.eventType, 'reward-unit.cancelled')));
+      return { listed: (await row()).cancellation?.on, stamped: await eventHrDay(unitId, 'reward-unit.cancelled') };
+    };
+    expect(await stampedAt(`${today}T15:59:59.999Z`)).toEqual({ listed: today, stamped: today });
+    // A cancellation stamped at 00:00 Kuala Lumpur belongs to the next day: an expectation built on the case's Node day
+    // (the old `on: today`) fails here exactly as it did when a gate's cancel ran after midnight.
+    expect(await stampedAt(`${today}T16:00:00.000Z`)).toEqual({ listed: addDays(today, 1), stamped: addDays(today, 1) });
   });
 
   it('rolls back cancellation, decision and audit when the custody transaction fails', async () => {
@@ -136,6 +168,7 @@ describe('Rewards configuration list (7a8102a7) and review cancellation (62e743e
     const rev = await submit();
     const [p] = await owner.db.insert(schema.person).values({ tenantId: b.tenantId, fullName: 'Fictional seatless administrator', primaryEmail: 'seatless@rewards-config.test' }).returning();
     const seatless = { ...admin, userId: await createAppUser(b.tenantId, p.id, 'hr_admin'), personId: p.id };
+    await keepCarriedRewardsAdmin(seatless);
     expect((await row(seatless)).canCancel).toBe(true);
     await cancelRewardReview(seatless, unitId, rev, 'Stopped by the company administrator');
     expect((await view()).decisions.filter(d => d.action === 'withdraw')).toEqual([]);

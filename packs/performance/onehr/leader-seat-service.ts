@@ -28,6 +28,7 @@ import { onehrAssignment, onehrEmployment } from './employment-projection';
 import { calibrationAssignableCycleTx } from './service';
 import { calibrationWindowState } from './calibration-list-model';
 import { policySchema } from './model';
+import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 import {
   HOD_BLOCKER_ORDER, HOD_WARNING_ORDER, LEADER_SEAT_TYPES, canonicalIssues, hodPlanFingerprint, isoDate, mapLeaderImport, partitionHodPlan,
   type HodBlocker, type HodPlanRow, type HodWarning, type LeaderImportInput, type LeaderImportPlan, type LeaderSeatType,
@@ -53,7 +54,7 @@ async function leaderEvent(tx: Tx, ctx: SessionContext, aggregateId: string, eve
 /** Postgres errors from the 0663 constraints and triggers, as the sentence a person can act on. */
 const CONSTRAINT_MESSAGES: Record<string, string> = {
   performance_leader_seat_one_holder: 'This seat already has a holder on that date.',
-  performance_leader_seat_one_group_per_holder: 'This person already leads another business group on that date.',
+  performance_leader_seat_one_group_per_holder: `This person already leads another ${ORGANISATION_NAME_DEFAULTS.en['groupRoot.oneLower']} on that date.`,
   performance_hod_assignment_one_hod: 'This person already has a head of department on that date.',
   performance_calibration_group_member_one_group: 'This person is already in a calibration group on that date.',
   performance_calibration_group_name_uq: 'A calibration group with this name already exists.',
@@ -141,7 +142,7 @@ async function appointLeaderSeatTx(tx: Tx, ctx: SessionContext, p: AppointInput,
   const today = todayInKualaLumpur(), validFrom = p.validFrom ?? today;
   if (source === 'admin' && validFrom < today) throw Error('A seat cannot start before today.');
   if (!(await flag(tx, sql`app.onehr_leader_seat_writer(${p.seatType}::text,${p.companyId}::uuid)`))) {
-    throw Error(p.seatType === 'group_chief' ? 'A group-wide HR administrator appoints group chiefs.' : 'Only a group-wide HR administrator or the HR administrator of the business group can appoint this seat.');
+    throw Error(p.seatType === 'group_chief' ? 'A group-wide HR administrator appoints calibration group chiefs.' : 'Only a group-wide HR administrator or the HR administrator of the business group can appoint this seat.');
   }
   const anchor = p.companyId ?? p.calibrationGroupId!;
   await lockKey(tx, `onehr-leader-seat:${ctx.tenantId}:${p.seatType}:${anchor}`);

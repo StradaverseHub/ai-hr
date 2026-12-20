@@ -1,5 +1,5 @@
 import {withAiCentreFunction} from '../../../core/ai-centre-control';
-import en from '../../../messages/en.json';import ms from '../../../messages/ms.json';import zh from '../../../messages/zh.json';import vi from '../../../messages/vi.json';import ta from '../../../messages/ta.json';import th from '../../../messages/th.json';
+import en from '../../../i18n/filled/en';import ms from '../../../i18n/filled/ms';import zh from '../../../i18n/filled/zh';import vi from '../../../i18n/filled/vi';import ta from '../../../i18n/filled/ta';import th from '../../../i18n/filled/th';
 import {withAiAdmissionCheck,preparePrivateAiTask} from '../../../core/ai-governance';
 import type {GenerateArgs} from '../../../lib/ai/types';
 import {bindAiSpendTaskTx} from '../../../core/ai-spend-task';
@@ -19,6 +19,7 @@ import {performanceWorkspaceTx,type PerformanceWorkspaceItem} from './service';
 import {getAssessmentPersonalRecordTx} from './personal-record-service';
 import {policySchema} from './model';
 import {performanceGuideContext,performanceGuideMatches,performanceQuestionRefusal,resolvePerformanceGuideSelection,type PerformanceGuideFact} from './guide-model';
+import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 
 const stageNames:Record<string,string>={setting:'KPI setting',results:'KPI results',moderation:'KPI moderation',competency:'Technical competency',feedback:'360 feedback',career:'Development plan',plan:'Development plan',department_review:'Department performance review',department_potential_review:'Department potential review',calibration:'Performance calibration',potential_calibration:'Potential calibration',talent_box:'Talent Box',group_calibration:'Group calibration'};
 const stateNames={open:'waiting on you',waiting:'waiting on someone else',done:'complete',later:'not open yet'};
@@ -137,5 +138,5 @@ export async function getPerformanceGuideReport(ctx:SessionContext,raw:unknown={
 }
 export async function exportPerformanceGuideReport(ctx:SessionContext,raw:unknown={}){
  const report=await getPerformanceGuideReport(ctx,raw);
- return toCsv([['When (Malaysia time)','Question','Business group','Company','Department'],...report.rows.map(r=>[new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'}).format(new Date(r.at)),r.question,r.businessGroup,r.company,r.department])]);
+ return toCsv([['When (Malaysia time)','Question',ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'],ORGANISATION_NAME_DEFAULTS.en['legalEntity.one'],'Department'],...report.rows.map(r=>[new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'}).format(new Date(r.at)),r.question,r.businessGroup,r.company,r.department])]);
 }

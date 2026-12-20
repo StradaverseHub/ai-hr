@@ -18,6 +18,12 @@
  *
  * Scope note (inherited from client-pager.dom.test.tsx): jsdom applies no CSS and computes no layout, so
  * this catches rendering and interaction logic, not a visual regression.
+ *
+ * 2f9fa1de (stage 1): National / State is a searchable multi-select (nothing picked = National), posted as
+ * `statesPosted` + one `states` per state; "Gazetted Public Holiday" replaces the Tentative box as its inverse
+ * (`gazettedPosted` + `gazetted`), ticked by default on Add and shown for Public Holidays only; Holiday Type offers
+ * Public and Company Holiday (an Optional row's own dialog keeps its value); a Company Holiday on Add asks for its
+ * Holiday Group (`scopeOwner`); the country shows its name.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -35,6 +41,7 @@ vi.mock('../app/admin/actions', () => ({ saveHolidayAction: save, deleteHolidayA
 import { HolidayDialog, type HolidayDialogLabels } from '../app/admin/holidays/holiday-dialog';
 
 const en = messages.admin.holidays;
+const fill = (template: string, key: string, value: string) => template.replace(`{${key}}`, value);
 /** Built the way app/admin/holidays/page.tsx builds them — same keys, same catalogue. */
 const ADD_LABELS: HolidayDialogLabels = {
   title: en.addTitle,
@@ -45,40 +52,53 @@ const ADD_LABELS: HolidayDialogLabels = {
   nationalState: en.nationalStateLabel,
   nationalStateHint: en.nationalStateHint,
   national: en.national,
+  statesSearch: en.statesSearch,
+  statesSelectAll: en.statesSelectAll,
+  statesClear: en.statesClear,
+  statesSelectedTemplate: en.statesSelected,
+  statesNoMatchTemplate: en.statesNoMatch,
   scopeFixedHint: en.scopeFixedHint,
   holidayType: en.holidayTypeLabel,
   country: en.countryLabel,
   active: en.activeLabel,
-  tentative: en.tentativeCreateLabel,
+  gazetted: en.gazettedLabel,
+  gazettedHint: en.gazettedHint,
+  appliesTo: en.appliesToLabel,
+  appliesToPlaceholder: en.appliesToPlaceholder,
+  appliesToHint: en.appliesToHint,
+  companyTypeNeedsScope: en.companyTypeNeedsScope,
   submit: en.save,
   saving: en.saving,
   cancel: en.cancel,
   close: en.close,
 };
 const EDIT_LABELS: HolidayDialogLabels = { ...ADD_LABELS, title: en.editTitle, hint: en.editHint };
+/** What the page offers: Public and Company Holiday only. */
 const TYPES = [
   { value: 'public', label: en.holidayType.public },
   { value: 'company', label: en.holidayType.company },
-  { value: 'optional', label: en.holidayType.optional },
 ];
 const FILTER = { country: 'MY', year: '2026', page: '1', size: '' };
+const GROUPS = [{ value: 'group:g-1', label: 'KL Office' }];
 const shared = {
-  countryOptions: ['MY'],
+  countryOptions: [{ value: 'MY', label: 'Malaysia (MY)' }],
   statesByCountry: { MY: [...MY_STATES] },
   typeOptions: TYPES,
+  scopeOwners: GROUPS,
   filter: FILTER,
 };
 
-const mountAdd = () =>
+const mountAdd = (over: Partial<Parameters<typeof HolidayDialog>[0]> = {}) =>
   render(
     <HolidayDialog
       triggerLabel={en.addHoliday}
       triggerClassName=""
       id={null}
-      initial={{ name: '', holidayDate: '2026-09-11', state: '', holidayType: 'public', country: 'MY', active: true, tentative: false }}
+      initial={{ name: '', holidayDate: '2026-09-11', states: [], holidayType: 'public', country: 'MY', active: true, tentative: false }}
       fixedScope={null}
       labels={ADD_LABELS}
       {...shared}
+      {...over}
     />,
   );
 
@@ -88,7 +108,7 @@ const mountEdit = (over: Partial<Parameters<typeof HolidayDialog>[0]> = {}) =>
       triggerLabel={en.edit}
       triggerClassName=""
       id="h-1"
-      initial={{ name: 'Good Friday', holidayDate: '2026-04-03', state: 'Sabah', holidayType: 'public', country: 'MY', active: true, tentative: false }}
+      initial={{ name: 'Good Friday', holidayDate: '2026-04-03', states: ['Sabah'], holidayType: 'public', country: 'MY', active: true, tentative: false }}
       fixedScope={null}
       labels={EDIT_LABELS}
       {...shared}
@@ -101,6 +121,13 @@ const field = <T extends HTMLElement>(dialog: HTMLElement, selector: string): T 
   if (!el) throw new Error(`no element matches ${selector}`);
   return el;
 };
+const postedStates = (dialog: HTMLElement) =>
+  [...dialog.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="states"]')].map((i) => i.value);
+/** Open the National / State picker and tick the named states. */
+async function pickStates(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, states: string[]) {
+  await user.click(within(dialog).getByRole('button', { name: en.nationalStateLabel }));
+  for (const st of states) await user.click(within(dialog).getByRole('checkbox', { name: st }));
+}
 
 beforeEach(() => {
   push.mockReset();
@@ -108,8 +135,8 @@ beforeEach(() => {
   save.mockReset();
 });
 
-describe('def44f29 — Add holiday opens a dialog over the list', () => {
-  it('holds every field, National first among the 17 National / State options, and the filter as hidden fields', async () => {
+describe('def44f29 / 2f9fa1de — Add holiday opens a dialog over the list', () => {
+  it('holds every field: National by default, the pack\'s states to pick from, Gazetted ticked, the filter hidden', async () => {
     const user = userEvent.setup();
     mountAdd();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -121,17 +148,30 @@ describe('def44f29 — Add holiday opens a dialog over the list', () => {
 
     expect(field<HTMLInputElement>(dialog, 'input[name="name"]').value).toBe('');
     expect(field<HTMLInputElement>(dialog, 'input[name="holidayDate"]').value).toBe('2026-09-11');
-    // National + the pack's 16 states, National first and selected.
-    const state = field<HTMLSelectElement>(dialog, 'select[name="state"]');
-    expect(state.options).toHaveLength(1 + MY_STATES.length);
-    expect(state.options[0].textContent).toBe(en.national);
-    expect(state.value).toBe('');
-    expect([...state.options].map((o) => o.value)).toContain('Sabah');
+    // National / State: a multi-select reading National with nothing picked, the marker on the form, no state posted.
+    const picker = within(dialog).getByRole('button', { name: en.nationalStateLabel });
+    expect(picker).toHaveTextContent(en.national);
+    expect(field<HTMLInputElement>(dialog, 'input[name="statesPosted"]').value).toBe('1');
+    expect(postedStates(dialog)).toEqual([]);
     expect(within(dialog).getByText(en.nationalStateHint)).toBeInTheDocument();
-    expect(field<HTMLSelectElement>(dialog, 'select[name="holidayType"]').options).toHaveLength(3);
-    expect(field<HTMLSelectElement>(dialog, 'select[name="country"]').value).toBe('MY');
+    // Every state of the pack is offered, in the pack's order, and the search narrows them.
+    await user.click(picker);
+    const boxes = within(dialog).getAllByRole('checkbox').filter((b) => (MY_STATES as readonly string[]).includes(b.closest('label')?.textContent ?? ''));
+    expect(boxes).toHaveLength(MY_STATES.length);
+    await user.type(within(dialog).getByPlaceholderText(en.statesSearch), 'zzz');
+    expect(within(dialog).getByText(fill(en.statesNoMatch, 'query', 'zzz'))).toBeInTheDocument();
+    // Public and Company Holiday only; Optional is not offered for a new holiday.
+    const type = field<HTMLSelectElement>(dialog, 'select[name="holidayType"]');
+    expect([...type.options].map((o) => o.value)).toEqual(['public', 'company']);
+    // The country by its name.
+    const country = field<HTMLSelectElement>(dialog, 'select[name="country"]');
+    expect(country.value).toBe('MY');
+    expect(country.options[0].textContent).toBe('Malaysia (MY)');
     expect(field<HTMLInputElement>(dialog, 'input[name="active"]').checked).toBe(true);
-    expect(field<HTMLInputElement>(dialog, 'input[name="tentative"]').checked).toBe(false);
+    // Owner decision: "Gazetted Public Holiday" is ticked by default when adding a public holiday.
+    expect(field<HTMLInputElement>(dialog, 'input[name="gazetted"]').checked).toBe(true);
+    expect(within(dialog).getByText(en.gazettedLabel)).toBeInTheDocument();
+    expect(dialog.querySelector('input[name="tentative"]'), 'the Tentative box is replaced').toBeNull();
     expect(within(dialog).getByRole('button', { name: en.save })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: en.cancel })).toBeInTheDocument();
 
@@ -145,6 +185,32 @@ describe('def44f29 — Add holiday opens a dialog over the list', () => {
     expect(dialog.querySelector('input[name="filterSize"]')).toBeNull();
   });
 
+  it('several states are posted as one holiday, in the pack\'s order', async () => {
+    const user = userEvent.setup();
+    mountAdd();
+    await user.click(screen.getByRole('button', { name: en.addHoliday }));
+    const dialog = screen.getByRole('dialog');
+    await pickStates(user, dialog, ['Sarawak', 'Sabah', 'Kedah']);
+    const expected = MY_STATES.filter((st) => (['Sarawak', 'Sabah', 'Kedah'] as string[]).includes(st));
+    expect(postedStates(dialog)).toEqual(expected);
+    expect(within(dialog).getByRole('button', { name: en.nationalStateLabel })).toHaveTextContent(fill(en.statesSelected, 'count', '3'));
+  });
+
+  it('Company Holiday asks for its Holiday Group and hides National / State and Gazetted', async () => {
+    const user = userEvent.setup();
+    mountAdd();
+    await user.click(screen.getByRole('button', { name: en.addHoliday }));
+    const dialog = screen.getByRole('dialog');
+    await user.selectOptions(field(dialog, 'select[name="holidayType"]'), 'company');
+    const owner = field<HTMLSelectElement>(dialog, 'select[name="scopeOwner"]');
+    expect(owner.required).toBe(true);
+    expect([...owner.options].map((o) => o.value)).toEqual(['', 'group:g-1']);
+    expect(within(dialog).getByText(en.appliesToHint)).toBeInTheDocument();
+    expect(dialog.querySelector('input[name="statesPosted"]')).toBeNull();
+    expect(dialog.querySelector('input[name="gazetted"]')).toBeNull();
+    expect(dialog.querySelector('input[name="gazettedPosted"]')).toBeNull();
+  });
+
   it('Cancel closes it and nothing is saved', async () => {
     const user = userEvent.setup();
     mountAdd();
@@ -154,60 +220,77 @@ describe('def44f29 — Add holiday opens a dialog over the list', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it('switching country while adding drops a state the new country does not have', async () => {
+  it('switching country drops the states the new country does not have; a country without states is National', async () => {
     const user = userEvent.setup();
-    render(
-      <HolidayDialog
-        triggerLabel={en.addHoliday}
-        triggerClassName=""
-        id={null}
-        initial={{ name: '', holidayDate: '2026-09-11', state: '', holidayType: 'public', country: 'MY', active: true, tentative: false }}
-        fixedScope={null}
-        labels={ADD_LABELS}
-        {...shared}
-        countryOptions={['MY', 'SG']}
-        statesByCountry={{ MY: [...MY_STATES], SG: [] }}
-      />,
-    );
+    mountAdd({
+      countryOptions: [{ value: 'MY', label: 'Malaysia (MY)' }, { value: 'SG', label: 'Singapore (SG)' }],
+      statesByCountry: { MY: [...MY_STATES], SG: [] },
+    });
     await user.click(screen.getByRole('button', { name: en.addHoliday }));
     const dialog = screen.getByRole('dialog');
-    await user.selectOptions(field(dialog, 'select[name="state"]'), 'Sabah');
-    expect(field<HTMLSelectElement>(dialog, 'select[name="state"]').value).toBe('Sabah');
+    await pickStates(user, dialog, ['Sabah']);
+    expect(postedStates(dialog)).toEqual(['Sabah']);
     await user.selectOptions(field(dialog, 'select[name="country"]'), 'SG');
-    const state = field<HTMLSelectElement>(dialog, 'select[name="state"]');
-    expect(state.value).toBe('');
-    expect(state.options).toHaveLength(1);
+    expect(postedStates(dialog)).toEqual([]);
+    expect(within(dialog).queryByRole('button', { name: en.nationalStateLabel })).toBeNull();
+    expect(within(dialog).getByDisplayValue(en.national)).toBeDisabled();
+    expect(field<HTMLInputElement>(dialog, 'input[name="statesPosted"]').value).toBe('1');
   });
 });
 
-describe('def44f29 — Edit opens the same dialog pre-filled', () => {
-  it('carries the row, National / State included, with Country fixed', async () => {
+describe('def44f29 / 2f9fa1de — Edit opens the same dialog pre-filled', () => {
+  it('carries the holiday, its states and the inverted gazetted flag, with Country fixed by name', async () => {
     const user = userEvent.setup();
-    mountEdit();
+    mountEdit({ initial: { name: 'Thaipusam', holidayDate: '2026-02-01', states: ['Kedah', 'Selangor'], holidayType: 'public', country: 'MY', active: true, tentative: true } });
     await user.click(screen.getByRole('button', { name: en.edit }));
 
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(en.editTitle)).toBeInTheDocument();
     expect(field<HTMLInputElement>(dialog, 'input[name="id"]').value).toBe('h-1');
-    expect(field<HTMLInputElement>(dialog, 'input[name="name"]').value).toBe('Good Friday');
-    expect(field<HTMLInputElement>(dialog, 'input[name="holidayDate"]').value).toBe('2026-04-03');
-    expect(field<HTMLSelectElement>(dialog, 'select[name="state"]').value).toBe('Sabah');
+    expect(field<HTMLInputElement>(dialog, 'input[name="name"]').value).toBe('Thaipusam');
+    expect(postedStates(dialog)).toEqual(['Kedah', 'Selangor']);
+    // Stored tentative = not gazetted: the box is unticked.
+    expect(field<HTMLInputElement>(dialog, 'input[name="gazetted"]').checked).toBe(false);
     expect(field<HTMLSelectElement>(dialog, 'select[name="holidayType"]').value).toBe('public');
-    // updateHoliday takes no country: shown read-only, not offered. (Not getByDisplayValue: the hidden
-    // filterCountry input carries the same value.)
+    // updateHoliday takes no country: shown read-only by name, not offered.
     expect(dialog.querySelector('select[name="country"]')).toBeNull();
-    const country = field<HTMLInputElement>(dialog, 'input[readonly][disabled]');
-    expect(country.value).toBe('MY');
+    expect(within(dialog).getByDisplayValue('Malaysia (MY)')).toBeDisabled();
+  });
+
+  it('an Optional holiday keeps its value, labelled as no longer offered', async () => {
+    const user = userEvent.setup();
+    mountEdit({
+      initial: { name: 'Deepavali eve', holidayDate: '2026-11-07', states: [], holidayType: 'optional', country: 'MY', active: true, tentative: false },
+      typeOptions: [...TYPES, { value: 'optional', label: en.holidayType.optional }],
+    });
+    await user.click(screen.getByRole('button', { name: en.edit }));
+    const dialog = screen.getByRole('dialog');
+    const type = field<HTMLSelectElement>(dialog, 'select[name="holidayType"]');
+    expect(type.value).toBe('optional');
+    expect(type.selectedOptions[0].textContent).toBe('Optional (no longer offered)');
+    // Gazetted belongs to Public Holidays only.
+    expect(dialog.querySelector('input[name="gazetted"]')).toBeNull();
+  });
+
+  it('switching an unscoped holiday to Company Holiday says it must be added again for a Holiday Group', async () => {
+    const user = userEvent.setup();
+    mountEdit();
+    await user.click(screen.getByRole('button', { name: en.edit }));
+    const dialog = screen.getByRole('dialog');
+    await user.selectOptions(field(dialog, 'select[name="holidayType"]'), 'company');
+    expect(within(dialog).getByText(en.companyTypeNeedsScope)).toBeInTheDocument();
+    expect(dialog.querySelector('select[name="scopeOwner"]'), 'an existing holiday\'s scope is not re-homed here').toBeNull();
   });
 
   it('a business-group row shows its scope fixed and offers no National / State picker at all', async () => {
     const user = userEvent.setup();
-    mountEdit({ fixedScope: 'Business group: Acme Sdn Bhd', initial: { name: 'Company Day', holidayDate: '2026-04-03', state: '', holidayType: 'company', country: 'MY', active: true, tentative: false } });
+    mountEdit({ fixedScope: 'Business group: Acme Sdn Bhd', initial: { name: 'Company Day', holidayDate: '2026-04-03', states: [], holidayType: 'company', country: 'MY', active: true, tentative: false } });
     await user.click(screen.getByRole('button', { name: en.edit }));
 
     const dialog = screen.getByRole('dialog');
-    // No picker means no `state` field is posted — the action reads its presence, and leaves the row alone.
-    expect(dialog.querySelector('select[name="state"]')).toBeNull();
+    // No picker and no marker means no scope is posted — the action leaves the row's scope alone.
+    expect(dialog.querySelector('[name="statesPosted"]')).toBeNull();
+    expect(dialog.querySelector('[name="states"]')).toBeNull();
     expect(dialog.querySelector('[name="state"]')).toBeNull();
     const fixed = within(dialog).getByDisplayValue('Business group: Acme Sdn Bhd') as HTMLInputElement;
     expect(fixed.disabled).toBe(true);
@@ -225,32 +308,30 @@ describe('def44f29 — the save answers the dialog', () => {
     const dialog = screen.getByRole('dialog');
 
     await user.type(field(dialog, 'input[name="name"]'), 'Good Friday');
-    await user.selectOptions(field(dialog, 'select[name="state"]'), 'Sabah');
-    await user.selectOptions(field(dialog, 'select[name="holidayType"]'), 'company');
-    await user.click(field(dialog, 'input[name="tentative"]'));
+    await pickStates(user, dialog, ['Sabah', 'Sarawak']);
+    await user.click(field(dialog, 'input[name="gazetted"]'));
     await user.click(within(dialog).getByRole('button', { name: en.save }));
 
     // The service's words paint INSIDE the dialog…
     expect(await within(dialog).findByText(reason)).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    // …and every field still holds what was typed. The <select>s and the checkbox are the ones React's
-    // post-action form reset snaps back to their defaults — and it DID, with the movement dialog's
-    // onReset cancel in place, when this dialog was first built (react-dom disables its own listener
-    // during the commit in which it calls form.reset(), so the cancel never runs). The form therefore
-    // dispatches the action itself and React never requests the reset; this is the line that proves it.
+    // …and every field still holds what was typed (the form dispatches the action itself, so React never
+    // requests its post-action reset — see the dialog's header).
     expect(field<HTMLInputElement>(dialog, 'input[name="name"]').value).toBe('Good Friday');
-    expect(field<HTMLSelectElement>(dialog, 'select[name="state"]').value).toBe('Sabah');
-    expect(field<HTMLSelectElement>(dialog, 'select[name="holidayType"]').value).toBe('company');
-    expect(field<HTMLInputElement>(dialog, 'input[name="tentative"]').checked).toBe(true);
+    const sabahSarawak = MY_STATES.filter((st) => st === 'Sabah' || st === 'Sarawak');
+    expect(postedStates(dialog)).toEqual(sabahSarawak);
+    expect(field<HTMLInputElement>(dialog, 'input[name="gazetted"]').checked).toBe(false);
     expect(push).not.toHaveBeenCalled();
 
-    // What actually went to the server: the typed values, the state, and the filter — no id (an insert).
+    // What actually went to the server: the typed values, the states, the inverted flag and the filter — no id.
     expect(save).toHaveBeenCalledTimes(1);
     const posted = save.mock.calls[0]![1] as FormData;
     expect(posted.get('name')).toBe('Good Friday');
-    expect(posted.get('state')).toBe('Sabah');
-    expect(posted.get('holidayType')).toBe('company');
-    expect(posted.get('tentative')).toBe('on');
+    expect(posted.get('statesPosted')).toBe('1');
+    expect(posted.getAll('states')).toEqual(sabahSarawak);
+    expect(posted.get('holidayType')).toBe('public');
+    expect(posted.get('gazettedPosted')).toBe('1');
+    expect(posted.get('gazetted')).toBeNull();
     expect(posted.get('active')).toBe('on');
     expect(posted.get('country')).toBe('MY');
     expect(posted.get('filterPage')).toBe('1');
@@ -263,13 +344,14 @@ describe('def44f29 — the save answers the dialog', () => {
     mountEdit();
     await user.click(screen.getByRole('button', { name: en.edit }));
     const dialog = screen.getByRole('dialog');
-    await user.selectOptions(field(dialog, 'select[name="state"]'), 'Sarawak');
+    await pickStates(user, dialog, ['Sarawak']);
     await user.click(within(dialog).getByRole('button', { name: en.save }));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith('/admin/holidays?country=MY&page=2'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const posted = save.mock.calls[0]![1] as FormData;
     expect(posted.get('id')).toBe('h-1');
-    expect(posted.get('state')).toBe('Sarawak');
+    expect(posted.getAll('states')).toEqual(MY_STATES.filter((st) => st === 'Sabah' || st === 'Sarawak'));
+    expect(posted.get('gazetted')).toBe('on');
   });
 });

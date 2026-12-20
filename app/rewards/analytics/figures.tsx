@@ -93,14 +93,20 @@ function SalaryPositionTable(props: FigureProps & { dimension: 'grade' | 'talent
   const keys: readonly (string | null)[] = [...(dimension === 'grade' ? gradeRows(rows) : analyticsTalent), null];
   const changes = payPositionMetrics(rows);
   return <FigureCard title={t(dimension === 'grade' ? 'positionByGrade' : 'positionByTalent')} caption={t('salaryHeatHelp')}>
-    <PositionLegend t={t} />
-    <p className="text-xs text-muted-foreground">{t('increaseLegend')}</p>
-    <p className="text-xs font-medium">{t('rangeMovement', { up: changes.upIntoRange, below: changes.stillBelow, above: changes.pushedAbove })}</p>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      <PositionLegend t={t} />
+      <HeatLegend label={t('legendAverageIncrease')} higher={t('legendHigher')} />
+      <span><span className="rounded-sm px-1 ring-2 ring-inset ring-amber-600">▲</span> {t('legendTwenty')}</span>
+      <span className="font-medium text-foreground sm:ml-auto">{t('rangeMovement', { up: changes.upIntoRange, below: changes.stillBelow, above: changes.pushedAbove })}</span>
+    </div>
     <div className="overflow-x-auto"><table className={tableCls}>
       <thead className={headerCls}><tr>
-        <th scope="col">{t(dimension)}</th><th scope="col">{t('inRun')}</th><th scope="col" className="min-w-36">{t('rangePosition')}</th>
+        <th colSpan={3} /><th colSpan={3} scope="colgroup" className="border-b-2 border-blue-600 text-center">{t('positionGroupHeader')}</th>
+        <th colSpan={3} scope="colgroup" className="border-b-2 border-border text-center">{t('averageIncreaseGroup')}</th>
+      </tr><tr>
+        <th scope="col">{t(dimension)}</th><th scope="col">{t('inRun')}</th><th scope="col" className="min-w-36">{t('rangePrePost')}</th>
         {analyticsPositions.map(position => <th key={position} scope="col">{t(position)}</th>)}
-        <th scope="col">{t('promotion')}</th><th scope="col">{t('nonPromotion')}</th><th scope="col">{t('averageIncrease')}</th>
+        <th scope="col">{t('promotion')}</th><th scope="col">{t('nonPromotion')}</th><th scope="col">{t('allColumn')}</th>
       </tr></thead>
       <tbody>{keys.map(key => {
         const group = analyticsSlice(rows, dimension, key);
@@ -136,7 +142,13 @@ function SalaryPositionTable(props: FigureProps & { dimension: 'grade' | 'talent
         </tr>;
       })}</tbody>
     </table></div>
+    <p className="text-xs text-muted-foreground">{t('heatFootnote')}</p>
   </FigureCard>;
+}
+
+function HeatLegend({ label, higher }: { label: string; higher: string }) {
+  return <span className="inline-flex items-center gap-1.5">{label}
+    <span aria-hidden="true" className="inline-block h-2.5 w-20 rounded-full bg-gradient-to-r from-blue-500/10 to-blue-500/60" />{higher}</span>;
 }
 
 function heat(value: number, max: number): CSSProperties {
@@ -155,7 +167,7 @@ export function SalaryFigures(props: FigureProps) {
       { label: t(report.filters.basis === 'annual' ? 'annualBefore' : 'monthlyBefore'), value: money(total.beforeCents, true), detail: t('peopleScope', { count: total.people }) },
       { label: t(report.filters.basis === 'annual' ? 'annualAfter' : 'monthlyAfter'), value: money(total.afterCents, true), detail: t('afterHelp') },
       { label: t('increase'), value: money(increase, true), detail: t('increaseShare', { rate: pct(analyticsRatio(increase, total.beforeCents)) }) },
-      { label: t('peopleIncreased'), value: `${total.increased} / ${total.people}`, detail: t('increaseDistribution', { median: pct(visible.medianIncrease), average: pct(visible.averageIncrease) }) },
+      { label: t('peopleIncreased'), value: t('ofCount', { count: total.increased, total: total.people }), detail: t('increaseDistribution', { median: pct(visible.medianIncrease), average: pct(visible.averageIncrease) }) },
     ]} />
     <FigureCard title={t('rangeOverview')} caption={t('rangeHelp')}>
       <PositionLegend t={t} />
@@ -172,9 +184,18 @@ function BonusGradeTable({ report, t, pct, decimal, drill }: FigureProps) {
   const rows = report.rows;
   const keys = [...gradeRows(rows), null];
   return <FigureCard title={t('bonusGradeHeat')} caption={t('bonusGradeHelp')}>
-    <p className="text-xs text-muted-foreground">{t('bonusLegend')}</p>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      <HeatLegend label={t('legendAverageMonths')} higher={t('legendHigher')} />
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm bg-blue-600" />{t('annualBasic')}</span>
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm bg-emerald-600" />{t('bonusWord')}</span>
+      <span><span className="rounded-full bg-purple-500/15 px-1.5 font-semibold text-purple-800 dark:text-purple-300">n</span> {t('exceptionLegend')}</span>
+      <span><span className="rounded-full bg-red-500/15 px-1.5 font-semibold text-red-700 dark:text-red-300">n</span> {t('blockerLegend')}</span>
+    </div>
     <div className="overflow-x-auto"><table className={tableCls}>
       <thead className={headerCls}><tr>
+        <th colSpan={2} /><th colSpan={5} scope="colgroup" className="border-b-2 border-blue-600 text-center">{t('monthsGroupHeader')}</th>
+        <th colSpan={4} scope="colgroup" className="border-b-2 border-border text-center">{t('outcomeGroup')}</th>
+      </tr><tr>
         <th scope="col">{t('grade')}</th><th scope="col">{t('inRun')}</th>
         {analyticsPerformance.map(key => <th key={key} scope="col">{key}</th>)}
         <th scope="col">{t('averageMonths')}</th><th scope="col">{t('exceptions')}</th>
@@ -198,7 +219,7 @@ function BonusGradeTable({ report, t, pct, decimal, drill }: FigureProps) {
               <span className="whitespace-nowrap text-[10px] font-normal text-muted-foreground">{t('staff', { count: value.eligible })}</span>
             </FigureLink></td>;
           })}
-          <td className="tabular-nums">{decimal(metrics.averageMonths)}</td><td className="tabular-nums">{metrics.exceptions}</td>
+          <td className="font-semibold tabular-nums">{decimal(metrics.averageMonths)}</td><td className="tabular-nums">{metrics.exceptions > 0 ? <span className="rounded-full bg-purple-500/15 px-2 py-0.5 font-semibold text-purple-800 dark:text-purple-300">{metrics.exceptions}</span> : 0}</td>
           <td className="tabular-nums">{metrics.blockers > 0 ? <span className="rounded-full bg-red-500/15 px-2 py-0.5 font-semibold text-red-700 dark:text-red-300">{metrics.blockers}</span> : 0}</td>
           <td className="min-w-24 whitespace-nowrap tabular-nums">
             {metrics.payMix === null ? '—' : <>
@@ -247,27 +268,27 @@ export function BonusFigures(props: FigureProps) {
     band, count: analyticsSlice(report.rows, 'bonusMonths', band).length,
   }));
   const tallest = Math.max(1, ...monthBars.map(bar => bar.count));
-  const averages = (dimension: 'performance' | 'gradeBand', keys: readonly string[]): Bar[] => keys.map(key => {
+  const averages = (dimension: 'performance' | 'gradeBand', keys: readonly string[]): Bar[] => keys.filter(key => bonusMetrics(analyticsSlice(report.rows, dimension, key)).eligible > 0).map(key => {
     const metrics = bonusMetrics(analyticsSlice(report.rows, dimension, key));
-    return { label: key, display: t('monthsPeople', { months: decimal(metrics.averageMonths), count: metrics.eligible }),
+    return { label: dimension === 'gradeBand' ? (key === 'H' ? t('bandH') : t('bandJg', { band: key })) : key, display: t('monthsPeople', { months: decimal(metrics.averageMonths), count: metrics.eligible }),
       value: metrics.averageMonths, clauses: [['run', 'bonus'], [dimension, key]] };
   });
   const poolBars = report.selected.map((unit): Bar => {
     const unitPayout = bonusMetrics(analyticsSlice(report.rows, 'unit', unit.id).filter(row => row.pooled)).payout;
     const utilisation = unit.poolCents === null ? null : analyticsRatio(unitPayout, unit.poolCents);
-    return { label: `${unit.company} · ${unit.unit}`, display: `${pct(utilisation)} · ${money(unit.poolCents)}`,
+    return { label: report.selected.filter(other => other.companyId === unit.companyId).length > 1 ? `${unit.company} · ${unit.unit}` : unit.company, display: `${pct(utilisation)} · ${money(unit.poolCents)}`,
       value: utilisation, clauses: [['unit', unit.id]], over: utilisation !== null && utilisation > 1 };
   });
   return <>
     <SummaryCards cards={[
       { label: t('bonusPayout'), value: money(payout), detail: t('payoutShare', { share: pct(pool === null ? null : analyticsRatio(visiblePooledPayout, pool)), pool: money(pool) }) },
-      { label: t('peoplePaid'), value: `${total.paid} / ${total.eligible}`, detail: t('notEligible', { count: total.people - total.eligible }) },
+      { label: t('peoplePaid'), value: t('paidOfEligible', { paid: total.paid, eligible: total.eligible }), detail: t('notEligible', { count: total.people - total.eligible }) },
       { label: t('bonusMonths'), value: t('medianMonthsValue', { value: decimal(visible.medianMonths) }), detail: t('monthDistribution', { average: decimal(visible.averageMonths), highest: decimal(visible.highestMonths) }) },
       { label: t('bonusAnnualShare'), value: pct(analyticsRatio(total.eligibleBonusCents, total.eligibleAnnualBasicCents)), detail: t('bonusAnnualHelp') },
     ]} />
     <BonusGradeTable {...props} />
     <div className="grid gap-3 xl:grid-cols-2">
-      <HorizontalBars title={t('bonusByPerformance')} bars={averages('performance', analyticsPerformance)} drill={drill} />
+      <HorizontalBars title={t('bonusByPerformance')} caption={t('bonusByPerformanceHelp')} bars={averages('performance', analyticsPerformance)} drill={drill} />
       <FigureCard title={t('bonusSpread')} caption={t('bonusSpreadHelp')}>
         <ul className="flex min-h-32 items-end justify-between gap-1.5 sm:gap-3">
           {monthBars.map(bar => <li key={bar.band} className="flex min-w-0 flex-1 flex-col items-center">
@@ -279,7 +300,7 @@ export function BonusFigures(props: FigureProps) {
         </ul>
       </FigureCard>
       <HorizontalBars title={t('poolByUnit')} caption={t('poolHelp')} bars={poolBars} drill={drill} />
-      <HorizontalBars title={t('bonusByGradeBand')} bars={averages('gradeBand', analyticsGradeBands.filter(key => key !== '23'))} drill={drill} />
+      <HorizontalBars title={t('bonusByGradeBand')} caption={t('bonusByGradeBandHelp')} bars={averages('gradeBand', analyticsGradeBands)} drill={drill} />
     </div>
   </>;
 }
@@ -297,7 +318,7 @@ export function BreakdownFigures(props: FigureProps & { breakdownLinks: ReactNod
     ? report.selected.reduce((sum, unit) => sum + (unit.poolCents ?? 0), 0) : null;
   const all = [...groups, { key: null, label: t('total'), rows: report.rows, unit: undefined }];
   return <FigureCard title={t('breakdown')} caption={bonusView ? t('bonusFootnote') : t('salaryFootnote', { basis: t(report.filters.basis) })}>
-    {breakdownLinks}
+    <div className="flex flex-wrap items-center gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t('breakBy')}</span>{breakdownLinks}</div>
     <div className="overflow-x-auto"><table className={tableCls}>
       <thead className={headerCls}><tr>
         <th scope="col">{t(dimension)}</th>
@@ -305,7 +326,7 @@ export function BreakdownFigures(props: FigureProps & { breakdownLinks: ReactNod
       </tr></thead>
       <tbody>{all.map(group => {
         const clauses: AnalyticsSlice[] = group.key === null ? [] : [[dimension, group.key]];
-        const label = group.label || t('unavailable');
+        const label = dimension === 'gradeBand' && group.key ? (group.key === 'H' ? t('bandH') : t('bandJg', { band: group.key })) : group.label || t('unavailable');
         const total = group.key === null;
         const salary = bonusView ? null : salaryMetrics(group.rows);
         const bonus = bonusView ? bonusMetrics(group.rows) : null;

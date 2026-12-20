@@ -54,7 +54,10 @@ describe('full hire organisation contract',()=>{
    expect(EMPLOYEE_XLSX_COLUMNS).toContain(column);
    expect(personnelImportField(column)?.import.disabledReason).toContain('later changes require Movement');
   }
-  expect(personnelImportField('business_unit')?.label).toBe('Business Unit');
+  // Board 3c752416: the business_unit level is now captioned Business Group; files headed with its earlier name in any
+  // language (Business Unit, Unit Perniagaan…) still import, as accepted aliases.
+  expect(personnelImportField('business_unit')?.label).toBe('Business Group');
+  expect(personnelImportField('business_unit')?.import.aliases).toEqual(expect.arrayContaining(['Business Unit','Unit Perniagaan']));
   expect(personnelImportField('job_grade')?.label).toBe('Job Grade');
  });
  it('inventory preserves valid UUIDs and refuses foreign, inactive, ambiguous and absent references without a writer',()=>{

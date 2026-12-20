@@ -28,6 +28,7 @@ export type BulkJobNoticeOutcome='completed'|'failed'|'cancelled';
 export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  reward_plan_reviews:{messages:'rewardPlanReviews',linkPath:'/admin/rewards/review-plans'},
  employee_import:{messages:'employeeImport',linkPath:'/admin/personnel/import/history'},
+ personnel_details_export:{messages:'personnelDetailsExport',linkPath:'/admin/personnel/exports'},
  leave_ledger:{messages:'leaveImport',linkPath:'/admin/leave-config/import'},
  leave_generation:{messages:'leaveGeneration',linkPath:'/admin/leave-config/generate'},
  leave_accrual:{messages:'leaveProcessing',linkPath:'/admin/leave-config/earned-accrual'},
@@ -47,6 +48,8 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  toil_year_close:{messages:'toilSweep',linkPath:'/admin/leave-config/leave-credit'},
  payroll_history:{messages:'payrollHistory',linkPath:'/payroll/history-import/logs'},
  fixed_transaction_import:{messages:'fixedTransactionImport',linkPath:'/payroll/transactions/fixed/imports'},
+ // Board 5084d02e. Only the save half notifies; the check half is watched on the Form TP3 screen (quietNotice).
+ tp3_import:{messages:'tp3Import',linkPath:'/payroll/transactions/tp3/imports'},
  payroll_reprocess:{messages:'payrollReprocess',linkPath:'/payroll'},
  movement_import:{messages:'movementImport',linkPath:'/admin/personnel/import/history?kind=movement'},
  movement_check:{messages:'movementCheck',linkPath:'/admin/personnel/import/history?kind=movement'},
@@ -56,10 +59,28 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  lifecycle_personnel_completion_preview:{messages:'personnelCompletionPreview',linkPath:'/lifecycle/v9'},
  lifecycle_personnel_completion_recovery:{messages:'personnelCompletionRecovery',linkPath:'/lifecycle/v9'},
  reward_person_history:{messages:'rewardPersonHistory',linkPath:'/rewards/history-upload'},
+ // e19d105a — Data Centre cycle refresh. Only the apply half notifies; the preview is watched on the page (quietNotice).
+ reward_cycle_refresh:{messages:'rewardCycleRefresh',linkPath:'/admin/rewards/data-centre'},
+ // 36a2e10b + a40dcebd — the approvers are told per review (reward-unit.branch-inputs-changed); the editor's notice is quiet.
+ reward_branch_recalc:{messages:'rewardBranchRecalc',linkPath:'/admin/rewards/matrices?tab=branch'},
+ // 5932fc04 — Data Centre › IR / ER cases upload.
+ reward_er_case_upload:{messages:'rewardErCaseUpload',linkPath:'/admin/rewards/data-centre?tab=cases'},
  contract_preview:{messages:'contractPreview',linkPath:'/lifecycle/contracts'},
  contract_automation:{messages:'contractAutomation',linkPath:'/lifecycle/contracts'},
  contract_setup:{messages:'contractSetup',linkPath:'/lifecycle/contracts/settings'},
  contract_posting_apply:{messages:'contractPosting',linkPath:'/lifecycle/contracts/postings'},
+ // 0735d1b7 — Security Center › Users › By Batch Send Invitation.
+ account_invitation_batch:{messages:'accountInvitationBatch',linkPath:'/admin/users/invitations/batch'},
+ // bdaae643 (8230; retired by 8450) — the installed re-tag kind's notices, kept for its finished jobs.
+ company_business_unit_retag:{messages:'companyBusinessUnitRetag',linkPath:'/admin/organization'},
+ // 87757bca (8630) — a Group structure publication finished updating employees.
+ company_organisation_publication:{messages:'companyOrganisationPublication',linkPath:'/admin/organization/organisation-tagging'},
+ // 6e7d2d2f (10180) — a Payroll Transaction Submission's transfer into Individual Transaction finished.
+ payroll_txn_submission_transfer:{messages:'payrollTxnSubmissionTransfer',linkPath:'/payroll/transaction-submission/review'},
+ // 6e7d2d2f (10210) — a large Transaction Submission file finished loading into its draft.
+ payroll_txn_submission_import:{messages:'payrollTxnSubmissionImport',linkPath:'/payroll/transaction-submission'},
+ // 0c726f32 (10220) — a Malaysia public holiday load finished: the Holidays page shows what it added, skipped and clashed.
+ holiday_pack_load:{messages:'holidayPackLoad',linkPath:'/admin/holidays'},
 };
 export function bulkJobNoticeKeys(kind:string,outcome:string){
  const notice=BULK_JOB_NOTICES[kind];

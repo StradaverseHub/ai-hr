@@ -15,6 +15,7 @@
 import {createHash} from 'node:crypto';
 import {importedTaxSettingsTx,importedTaxRulesStateTx,importedTaxRulesStatesTx,projectImportedTaxBasis} from './payroll-import-tax-source';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { chooseEmployeeCodePeriodForRange, employeeCodePeriodColumns, periodFactsOf } from './employee-code-subject';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { entitySegmentRow, mergeCompanySegments, segmentForCompany, type CompanySegment } from './employment-company';
 import {
@@ -251,9 +252,11 @@ const issue = (
  *   1. STATUTORY_IMPORT_CODES — built in, so a tenant provisioned after migration 0427 (which has no
  *      payroll_import_code rows at all) can still import. This is the floor, not a seed dependency.
  *   2. the live pay_component catalog — the earning/deduction codes an admin already maintains, mapped
- *      by kind and display category. A non-payable component (a BIK/perquisite: taxable but never paid
- *      in cash) is deliberately NOT accepted — it has no cash destination and guessing one would inflate
- *      the employee's gross.
+ *      by kind and display category. A non-payable component (a BIK/VOLA perquisite: taxable but never
+ *      paid in cash) IS accepted, under its own `noncash` destination: it never enters gross, net or any
+ *      cash figure, and is saved only as the month's imported tax input (`importedTaxBasis.lines`,
+ *      `pcbNonCash` when the stamp is ready) and maintained item total (`historyMaintenance.items`).
+ *      Transaction View reads it back from there (core/payslip-imported-lines.ts `importedNonPayableLines`).
  *   3. payroll_import_code — the override layer: adds a code, aliases one onto another, or (active
  *      false) removes one.
  *
@@ -397,10 +400,13 @@ async function readAnalyzeInputs(tx: Tx, companyId: string|string[], employeeNos
       const employees = await tx
         .select({
           employmentId: employment.id,
+          personId: employment.personId,
           code: employment.employeeCode,
           companyId: employment.companyId,
           hiredOn: employment.hiredOn,
           terminatedOn: employment.terminatedOn,
+          // a1412a3d — which period of a shared Employee No. a payroll month belongs to (core/employee-code-subject.ts).
+          ...employeeCodePeriodColumns(),
           // leftJoin: the MY statutory profile may be absent, which is exactly the CP39 warning below.
           taxNumber: employeeStatutoryMy.taxNumber,
         })
@@ -596,7 +602,14 @@ async function analyze(
     // must never redirect a correction to a different employment.
     let employmentId = '';
     if (employeeNo) {
-      const hits = employeesByCode.get(up(employeeNo)) ?? [];
+      // a1412a3d — one Employee No. may name several periods of ONE person (Rehired, Keep existing Employee ID):
+      // the month belongs to the one period that overlaps it. Two overlapping periods, or two people, stay a
+      // refusal ("matches N employments"), never a silent pick.
+      const candidates = employeesByCode.get(up(employeeNo)) ?? [];
+      const bounds = period ? periodBounds(period) : null;
+      const meant = chooseEmployeeCodePeriodForRange(candidates, bounds?.first, bounds?.last,
+        (e) => periodFactsOf({ id: e.employmentId, personId: e.personId, periodEnd: e.periodEnd, periodOrder: e.periodOrder, periodStart: e.hiredOn }));
+      const hits = meant === undefined || meant === 'ambiguous' ? candidates : [meant];
       const historical = (options.historical ?? []).filter(row =>
         up(row.employeeNo) === up(employeeNo) && row.companyId === companyId && row.period === period && cycleKeys.get(up(cycle))?.has(row.cycleId));
       const retained = historical[0];
@@ -741,11 +754,10 @@ async function analyze(
   const periods = [...new Set([...buckets.values()].map((b) => b.period))];
   const occupiedPeriods=await read(tx=>occupiedHistoryPeriodsTx(tx,companyId,periods));
 
-  // Tax numbers, for the CP39 readiness warning.
-  const taxByCode = new Map<string, string | null>();
-  for (const e of employees) if (e.code) taxByCode.set(up(e.code), e.taxNumber ?? null);
-  const employmentByCode = new Map<string, string>();
-  for (const e of employees) if (e.code) employmentByCode.set(up(e.code), e.employmentId);
+  // Tax numbers, for the CP39 readiness warning: of the employment each month resolved to (a1412a3d — an
+  // Employee No. may name several periods; the number is the person's either way).
+  const taxByEmployment = new Map<string, string | null>();
+  for (const e of employees) taxByEmployment.set(e.employmentId, e.taxNumber ?? null);
 
   const months: ResolvedMonth[] = [];
   const monthSummaries: HistoryMonth[] = [];
@@ -853,7 +865,7 @@ async function analyze(
 
     // CP39 readiness — a warning, never a block: 21 of the 33 live statutory records have no tax number,
     // so hard-erroring this would block most of a migration.
-    if (t.pcb > MONEY_TOL && !taxByCode.get(up(b.employeeNo))) {
+    if (t.pcb > MONEY_TOL && !taxByEmployment.get(first.employmentId)) {
       monthIssues.push(
         issue(
           ref,

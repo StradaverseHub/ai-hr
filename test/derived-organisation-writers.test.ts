@@ -22,6 +22,7 @@ import * as XLSX from 'xlsx';
 import {randomUUID} from 'node:crypto';
 import {previewInformationUpload} from '../core/information-correction-import';
 import {INFORMATION_HEADERS_V2} from '../lib/information-correction';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 let b:Base,ctx:SessionContext,checker:SessionContext,oldBu:string,newBu:string;
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4)),hireDate=`${year-2}-01-01`;
 beforeAll(migrateTestDb);afterAll(closeAll);
@@ -74,6 +75,8 @@ it('makes an explicit missing-BU mapping pending, saves Personnel and blocks pay
  // roster is read. Today's corrected mapping must not clear yesterday's pending plan snapshot.
  await publish(today,newBu);
  expect((await preProcessAdvisory(ctx,batchId)).organisationGrouping).toEqual([]);
+ // Board 6b85f06a (9010): Security Center roles give no Rewards access; the HR doer acts in Rewards as the kept HR Admin (Rewards).
+ await keepCarriedRewardsAdmin(ctx);
  expect(await rewardPolicyMemberships(ctx,[b.companyId])).toContainEqual({companyId:b.companyId,businessUnitId:newBu});
  expect(await withTenant(ctx,tx=>employmentOrganisationTagsTx(tx,ctx,{employmentId:next.employmentId,asOf:pendingOn}))).toMatchObject({status:'pending',businessUnitId:null});
  const grChecker=await setupChecker(ctx),{policy,salary,bonus}=await setupRewardLibrariesFixture(ctx,year,undefined,grChecker);
@@ -100,6 +103,7 @@ it('ccd3a65c refuses a Business Unit correction where the Group structure sets i
  const headers=[...INFORMATION_HEADERS_V2],row=headers.map(h=>({'Company Code':'DEMO','Employee ID':'BU-001','Business Unit':'LEGACY','Correction Reason':'Keyed in wrong at hire'} as Record<string,string>)[h]??'');
  const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([headers,row]),'Corrections');
  const preview=await previewInformationUpload(ctx,{name:'bu.xlsx',content:XLSX.write(book,{type:'buffer',bookType:'xlsx'}) as Buffer,operationKey:randomUUID()});
- expect(preview.plan.rows[0].errors).toEqual(['Business Unit: the Group structure sets the Business Unit for this company. Leave this cell blank.']);
+ // Board 3c752416: the file heads the column Business Unit (an earlier template) and is still read; the error names the level Business Group.
+ expect(preview.plan.rows[0].errors).toEqual(['Business Group: the Group structure sets the Business Group for this company. Leave this cell blank.']);
  expect((await versions(id)).at(-1)?.businessUnitId).toBe(newBu);
 });

@@ -11,9 +11,12 @@ vi.mock('../lib/identity/email-ipc',()=>({identityEmailRequest:vi.fn()}));
 vi.mock('../core/notification-email',()=>({saveNotificationEmailPolicy:m.policy,saveNotificationEmailPreferences:m.preferences,retryNotificationEmail:m.retry}));
 vi.mock('../core/auth',()=>({retryAccountEmail:m.accountRetry}));
 vi.mock('../lib/identity/email-settings',()=>({requireIdentityEmailAdmin:m.emailAdmin}));
-vi.mock('next/cache',()=>({revalidatePath:vi.fn()}));vi.mock('next/navigation',()=>({redirect:(p:string)=>{throw new Error('REDIRECT '+p);}}));
+vi.mock('next/cache',()=>({revalidatePath:vi.fn()}));
+vi.mock('next-intl/server',()=>({getTranslations:async(namespace:string)=>(key:string)=>`${namespace}.${key}`}));vi.mock('next/navigation',()=>({redirect:(p:string)=>{throw new Error('REDIRECT '+p);}}));
 import { saveWorkflowEmailPolicy,retryWorkflowEmail,retryAccountEmailAction } from '../app/admin/settings/notifications/actions';
 import { saveMyWorkflowEmailPreferences } from '../app/me/notifications/actions';
+import { revalidatePath } from 'next/cache';
+import { ACTION_NAVIGATION_FIELD } from '../lib/action-navigation';
 const session={tenantId:'tenant',userId:'server-user'},identity={issuer:'https://hr.test',subject:'server-subject',email:'verified@example.test',emailVerified:true};
 beforeEach(()=>{vi.clearAllMocks();m.session.mockResolvedValue(session);m.identity.mockResolvedValue(identity);m.internalIdentity.mockResolvedValue({...identity,issuer:'https://hr.test/auth/tenant',subject:'internal-subject'});m.workosIdentity.mockResolvedValue(null);m.internal.mockReturnValue(false);m.keycloak.mockReturnValue(true);m.policy.mockResolvedValue(undefined);m.preferences.mockResolvedValue(undefined);m.retry.mockResolvedValue(undefined);m.accountRetry.mockResolvedValue(undefined);m.emailAdmin.mockResolvedValue({session,actor:{...identity,...session}});});
 describe('workflow email server action identity boundaries',()=>{
@@ -85,6 +88,26 @@ describe('account email retry server action boundaries',()=>{
   const f=new FormData();f.set('returnTo','/admin/settings/email');f.set('kind','invitation');f.set('deliveryId','delivery');f.set('acknowledged','true');
   await expect(retryAccountEmailAction(f)).rejects.toThrow('REDIRECT /admin/settings/email?accountRetry=1');
   expect(m.emailAdmin).not.toHaveBeenCalled();expect(m.accountRetry).toHaveBeenCalledWith(session,'delivery',true,undefined);
+ });
+ it('returns Resend from a pending person\'s activation page to that page only (board 0735d1b7)',async()=>{
+  const page='/admin/users/activation/11111111-1111-4111-8111-111111111111';
+  const f=new FormData();f.set('deliveryId','d');f.set('acknowledged','true');f.set('kind','invitation');f.set('returnTo',page);
+  await expect(retryAccountEmailAction(f)).rejects.toThrow(`REDIRECT ${page}?toast=${encodeURIComponent('admin.users.activation.resent')}`);
+  expect(m.accountRetry).toHaveBeenCalledWith(session,'d',true,undefined);
+  m.accountRetry.mockRejectedValue(Error('secret reset link'));
+  await expect(retryAccountEmailAction(f)).rejects.toThrow(`REDIRECT ${page}?error=${encodeURIComponent('admin.users.activation.resendFailed')}`);
+  // Any other address keeps the existing destinations.
+  f.set('returnTo','/admin/users/activation/../../settings');m.accountRetry.mockResolvedValue(undefined);
+  await expect(retryAccountEmailAction(f)).rejects.toThrow('REDIRECT /admin/settings/notifications?accountRetry=1');
+ });
+ it('answers the activation page\'s frame-keeping form with its address and revalidates nothing (ADR 0181 rule 4)',async()=>{
+  const page='/admin/users/activation/11111111-1111-4111-8111-111111111111';
+  const f=new FormData();f.set('deliveryId','d');f.set('acknowledged','true');f.set('kind','invitation');f.set('returnTo',page);f.set(ACTION_NAVIGATION_FIELD,'client');
+  await expect(retryAccountEmailAction(f)).resolves.toEqual({navigate:`${page}?toast=${encodeURIComponent('admin.users.activation.resent')}`});
+  expect(m.accountRetry).toHaveBeenCalledWith(session,'d',true,undefined);
+  m.accountRetry.mockRejectedValue(Error('secret reset link'));
+  await expect(retryAccountEmailAction(f)).resolves.toEqual({navigate:`${page}?error=${encodeURIComponent('admin.users.activation.resendFailed')}`});
+  expect(revalidatePath).not.toHaveBeenCalled();
  });
  it('keeps secret provider errors out of redirects' ,async()=>{
   m.accountRetry.mockRejectedValue(Error('secret reset link'));await expect(retryAccountEmailAction(new FormData())).rejects.toThrow('REDIRECT /admin/settings/notifications?error=account-retry');

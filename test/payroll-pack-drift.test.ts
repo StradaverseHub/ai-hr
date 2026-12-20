@@ -52,6 +52,13 @@ const BOUNDARIES = [
   // r424 (50ed39e1) — the closed-run read the clocking import refuses days on. Payroll implementation, kept
   // out of core/payroll.ts (pinned byte-identical by r415); listed here AND in ALWAYS_ALLOWED like back-pay.
   'core/payroll-closed-runs',
+  // Board 6c833a14 — Payroll Exclusion's owner: payroll implementation, consumed through the facade.
+  'core/payroll-exclusion',
+  // Board 34beedcd — Payroll Exclusion's set-based Add (many employees at once), beside its owner.
+  'core/payroll-exclusion-bulk',
+  // Board 6e7d2d2f — Payroll Transaction Submission and its transfer job: payroll implementation, consumed through the facade.
+  'core/payroll-txn-submission',
+  'core/payroll-txn-submission-transfer',
   'core/payroll-leave',
   'core/payroll-attendance-allowance',
   // The approved formula-OT pricing/transfer implementation is exported by the Payroll facade.
@@ -83,6 +90,8 @@ const BOUNDARIES = [
   'core/payroll-draft-tax-readiness',
   // 016276b7 — the processing chunk's income-tax holds and their durable read; payroll implementation.
   'core/payroll-tax-holds',
+  // 4ce2c481 — the group tax opening (other group companies' earlier months as a previous-employer opening).
+  'core/payroll-group-tax-opening',
   'core/payroll-permissions-admin',
   'core/pay-components',
   'core/pay-formula',
@@ -108,6 +117,10 @@ const ALWAYS_ALLOWED = [
   'core/payroll-overtime-pattern.ts',
   'core/back-pay.ts', // 2ef69d1e — Back Pay (Arrears); see the BOUNDARIES note above
   'core/payroll-closed-runs.ts', // r424 — see the BOUNDARIES note above
+  'core/payroll-exclusion.ts', // Board 6c833a14 — see the BOUNDARIES note above
+  'core/payroll-exclusion-bulk.ts', // Board 34beedcd — see the BOUNDARIES note above
+  'core/payroll-txn-submission.ts', // Board 6e7d2d2f — see the BOUNDARIES note above
+  'core/payroll-txn-submission-transfer.ts', // Board 6e7d2d2f — see the BOUNDARIES note above
   'core/payroll-leave.ts',
   'core/payroll-cycle.ts',
   'core/payroll-config.ts',
@@ -135,7 +148,10 @@ const ALWAYS_ALLOWED = [
   'core/payroll-reprocess-job.ts',
   'core/payroll-tax-basis-group.ts',
   'core/payroll-draft-tax-readiness.ts',
+  // a1a80747 — the Payroll Process list's stored outstanding answer and its refresh job (pack implementation).
+  'core/payroll-run-outstanding.ts',
   'core/payroll-tax-holds.ts',
+  'core/payroll-group-tax-opening.ts',
   'core/payroll-permissions-admin.ts',
   'core/pay-components.ts',
   'core/pay-formula.ts',
@@ -143,6 +159,8 @@ const ALWAYS_ALLOWED = [
   'core/pay-formula-runtime.ts',
   'core/payroll-formula-inputs.ts',
   'core/pay-rule.ts',
+  // 948d1662 — which Pay Items an Overtime Settings range may post to (pack implementation over pay-rule; outsiders use the service).
+  'core/overtime-pattern-pay-item.ts',
   'core/pay-rule-ai.ts',
   'core/cp38.ts',
   'core/ea-override.ts',
@@ -171,8 +189,9 @@ describe('ADR-0080 D9: payroll pack import ratchet (rung 7 — the money path)',
       scan: ['app', 'components', 'core', 'db', 'i18n', 'lib', 'localization', 'middleware.ts', 'packs', 'scripts'],
       boundary,
       // The shared registry wires this exact worker entry point. It has no access to the tax calculation owner.
+      // Board 6e7d2d2f: the same registry wires the Transaction Submission transfer job's handler.
       allowedImporters: rel => isPackImporter(rel) ||
-        (['core/payroll-tax-basis-group','core/payroll-draft-tax-readiness'].includes(boundary) && rel === 'core/bulk-job-handlers.ts'),
+        (['core/payroll-tax-basis-group','core/payroll-draft-tax-readiness','core/payroll-txn-submission-transfer'].includes(boundary) && rel === 'core/bulk-job-handlers.ts'),
       allowlist,
     }),
   );

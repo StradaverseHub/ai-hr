@@ -10,7 +10,7 @@ import { onehrReportResultsTx } from '../packs/performance/service';
 import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Pcb2iiForm } from '../lib/pcb2ii-form';
 import { alias } from 'drizzle-orm/pg-core';
-import { type SessionContext } from '../db/client';
+import { type SessionContext, type Tx } from '../db/client';
 import { withPayrollHistoryTenant as withTenant } from './payroll-history-lock';
 import { actorOf, appendEvent } from '../db/events';
 import {
@@ -24,7 +24,6 @@ import {
   attendancePolicy,
   clockingLocation,
   company,
-  companyStatutoryAuthority,
   companyStatutoryMy,
   compensation,
   department,
@@ -54,6 +53,8 @@ import type {
   FormOutput,
   PlannedFormDef,
   ReportDef,
+  ReportListing,
+  ReportListingParams,
   ReportResult,
   StatutoryFormLink,
 } from '../localization/country-pack';
@@ -71,6 +72,8 @@ import { daysInMonth, resolvePayrollPermission } from './payroll';
 
 import { assertModuleGate } from './module-gate';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { statutorySignatoryOfficerTx } from './statutory-signatory';
+import { PayrollTaxBasisError } from '../lib/payroll-tax-basis';
 
 async function companyCountry(ctx: SessionContext, companyId: string): Promise<string | null> {
   return withTenant(ctx, async (tx) => {
@@ -109,6 +112,17 @@ export type StatutoryReportCard = {
   runSelection: { action: string } | null;
   /** r409 (item 79f3f64d) — see `ReportDef.preview`. Null for a form that opens the generic figures screen. */
   preview: { action: string } | null;
+  /**
+   * Board 66175cd2 — the form declares `availablePeriods`: its criteria step lists only the payroll months
+   * `reportAvailablePeriods` returns, instead of the generic year and month selects. The function itself
+   * never leaves this seam — a catalog card is metadata only.
+   */
+  periodsFromPayroll: boolean;
+  /**
+   * Board 66175cd2 — false for a form taken off the screens that offer forms to produce (`ReportDef.shelf`).
+   * The card is still returned, so a screen can send an old link to the form's shelf rather than a 404.
+   */
+  onShelf: boolean;
 };
 
 function reportCard(r: ReportDef): StatutoryReportCard {
@@ -131,6 +145,8 @@ function reportCard(r: ReportDef): StatutoryReportCard {
     shelfOrder: r.shelfOrder ?? null,
     runSelection: r.runSelection ?? null,
     preview: r.preview ?? null,
+    periodsFromPayroll: typeof r.availablePeriods === 'function',
+    onShelf: r.shelf !== false,
   };
 }
 
@@ -298,6 +314,32 @@ function statutoryCtx(ctx: SessionContext, def: { id: string; submission?: { age
   return { ...ctx, statutoryOverride: `statutory submission ${def.id} to ${def.submission.agency}` };
 }
 
+/**
+ * Board 66175cd2 — THE PAYROLL MONTHS ONE FORM CAN BE PRODUCED FOR, for one company, newest first.
+ *
+ * The criteria step's Year and Month lists for a form that declares `availablePeriods` (Borang A and BBCD).
+ * FAILS CLOSED, and answers the SAME empty list for every refusal: no scope, a company outside the caller's
+ * scope, a malformed id, a form this company's jurisdiction does not register, or a form that declares no
+ * period list. So the parameter cannot be used to enumerate companies or forms — the rule
+ * `listFilableRunsForPeriod` applies to the Payroll Cycle list beside it.
+ *
+ * Nothing is written and no generator runs: this is the list of months, not a form.
+ */
+export async function reportAvailablePeriods(
+  ctx: SessionContext,
+  p: { companyIds: readonly string[]; companyId: string; reportId: string },
+): Promise<string[]> {
+  if (p.companyIds.length === 0 || !p.companyIds.includes(p.companyId)) return [];
+  let def: ReportDef;
+  try {
+    def = await resolveDef(ctx, p.companyId, p.reportId);
+  } catch {
+    return [];
+  }
+  if (!def.availablePeriods) return [];
+  return def.availablePeriods(ctx, { companyId: p.companyId });
+}
+
 /** Generate a report for preview — pure, no artefact persisted. */
 export async function reportPreview(
   ctx: SessionContext,
@@ -315,6 +357,29 @@ export async function reportPreview(
 ): Promise<ReportResult> {
   const def = await resolveDef(ctx, p.companyId, p.reportId);
   return def.generate(ctx, { companyId: p.companyId, periodKey: p.periodKey, runSeqs: p.runSeqs });
+}
+
+/**
+ * Board 6bffcfc9 — A FORM'S DETAIL LISTING: one page of its people, searched and filtered in SQL, plus the exact
+ * statutory totals of the selection. The generic seam `app/` reaches it through (ADR-0080 D1), like `reportPreview`.
+ *
+ * Fails closed like `reportPreview`: a form the company's jurisdiction does not register throws, and so does a form
+ * that has no listing — the caller answers both with the same not-found it gives an out-of-scope company.
+ */
+export async function reportListing(
+  ctx: SessionContext,
+  p: Omit<ReportListingParams, 'companyId'> & { companyId: string; reportId: string },
+): Promise<ReportListing> {
+  const def = await resolveDef(ctx, p.companyId, p.reportId);
+  if (!def.listing) throw new Error(`Report '${p.reportId}' has no detail listing`);
+  return def.listing(ctx, {
+    companyId: p.companyId,
+    periodKey: p.periodKey,
+    runSeqs: p.runSeqs,
+    search: p.search,
+    status: p.status,
+    page: p.page,
+  });
 }
 
 /** Generate and RECORD a report: persist a statutory_report artefact + append a domain event. */
@@ -339,6 +404,16 @@ export async function recordReport(
     periodKey: p.periodKey,
     runSeqs: p.runSeqs,
   });
+  // 2026-12-01 ADR (EA corrected income) — a return whose corrected income could not be read for named people
+  // is not recorded: its rowCount and totals would leave their income out. The preview lists them; this says who.
+  const unavailable = result.meta.taxBasisUnavailable ?? [];
+  if (unavailable.length) {
+    throw new PayrollTaxBasisError(
+      `This return cannot be recorded yet: the corrected income tax could not be applied for ${unavailable
+        .map((u) => u.name)
+        .join(', ')}. ${unavailable[0].reason}`,
+    );
+  }
   const country = await companyCountry(ctx, p.companyId);
   return withTenant(statutoryCtx(ctx, def), async (tx) => {
     const [row] = await tx
@@ -1693,6 +1768,16 @@ async function lhdnYearSoFar(
   return { ea, pay: { from, to, lines, line12Items, esos }, deductions };
 }
 
+/**
+ * Board 3c2cbc4e — Section E's officer for CP22A and CP21: the company's LHDN signatory from the shared owner
+ * (core/statutory-signatory.ts), in the shape both forms already read. Null when the body has no signatory (or the
+ * caller does not administer the company's payroll); the forms then fall back to the session's declarant.
+ */
+async function officerOfLhdn(tx: Tx, companyId: string): Promise<{ name: string; email: string | null; title: string | null } | null> {
+  const o = await statutorySignatoryOfficerTx(tx, companyId, 'lhdn');
+  return o ? { name: o.name, email: o.email, title: o.position } : null;
+}
+
 export async function cp22aParticulars(
   ctx: SessionContext,
   p: { employmentId: string; today?: string },
@@ -1721,28 +1806,10 @@ export async function cp22aParticulars(
       .innerJoin(employeeStatutoryMy, eq(employeeStatutoryMy.personId, employment.personId))
       .where(eq(employment.id, p.employmentId))
       .limit(1);
-    // Section E — the company's LHDN signatory first (the same row CP39 and the EA read).
-    const [auth] = await tx
-      .select({ signatoryPersonId: companyStatutoryAuthority.signatoryPersonId })
-      .from(companyStatutoryAuthority)
-      .where(and(eq(companyStatutoryAuthority.companyId, base.companyId), eq(companyStatutoryAuthority.authority, 'lhdn')))
-      .limit(1);
-    const officerOf = async (personId: string) => {
-      const [o] = await tx
-        .select({ name: person.fullName, email: person.primaryEmail, title: position.title })
-        .from(person)
-        .leftJoin(employment, and(eq(employment.personId, person.id), eq(employment.companyId, base.companyId)))
-        .leftJoin(
-          assignment,
-          and(eq(assignment.employmentId, employment.id), isNull(assignment.validTo), isNull(assignment.supersededAt)),
-        )
-        .leftJoin(position, eq(position.id, assignment.positionId))
-        .where(eq(person.id, personId))
-        .orderBy(desc(assignment.validFrom))
-        .limit(1);
-      return o ?? null;
-    };
-    const signatory = auth?.signatoryPersonId ? await officerOf(auth.signatoryPersonId) : null;
+    // Section E — the company's LHDN signatory first (the same row CP39 and the EA read), from the ONE shared owner
+    // (board 3c2cbc4e, core/statutory-signatory.ts): the position of their current job in this company first,
+    // otherwise of their current job in any company of the group.
+    const signatory = await officerOfLhdn(tx, base.companyId);
     const sessionEmail = !signatory && ctx.personId
       ? (await tx.select({ email: person.primaryEmail }).from(person).where(eq(person.id, ctx.personId)).limit(1))[0]?.email ?? null
       : null;
@@ -1914,28 +1981,8 @@ export async function cp21Particulars(
         ),
       )
       .limit(1);
-    const [auth] = await tx
-      .select({ signatoryPersonId: companyStatutoryAuthority.signatoryPersonId })
-      .from(companyStatutoryAuthority)
-      .where(and(eq(companyStatutoryAuthority.companyId, base.companyId), eq(companyStatutoryAuthority.authority, 'lhdn')))
-      .limit(1);
     // Section E — the company's LHDN signatory first, the same lookup cp22aParticulars makes.
-    const signatory = auth?.signatoryPersonId
-      ? ((
-          await tx
-            .select({ name: person.fullName, email: person.primaryEmail, title: position.title })
-            .from(person)
-            .leftJoin(employment, and(eq(employment.personId, person.id), eq(employment.companyId, base.companyId)))
-            .leftJoin(
-              assignment,
-              and(eq(assignment.employmentId, employment.id), isNull(assignment.validTo), isNull(assignment.supersededAt)),
-            )
-            .leftJoin(position, eq(position.id, assignment.positionId))
-            .where(eq(person.id, auth.signatoryPersonId))
-            .orderBy(desc(assignment.validFrom))
-            .limit(1)
-        )[0] ?? null)
-      : null;
+    const signatory = await officerOfLhdn(tx, base.companyId);
     const sessionEmail = !signatory && ctx.personId
       ? (await tx.select({ email: person.primaryEmail }).from(person).where(eq(person.id, ctx.personId)).limit(1))[0]?.email ?? null
       : null;
@@ -1948,7 +1995,10 @@ export async function cp21Particulars(
       ? 'non_resident'
       : extra.profile.taxResidency ?? (extra.profile.isResident === false ? 'non_resident' : 'resident')
     : null;
-  const scheme = extra.selection?.scheme ?? legacy;
+  // ADR 0183 — a custom PCB method (custom_fixed / custom_rate) says how much tax to deduct, not whether the person
+  // is resident, so A4 then reads the person's recorded residency, which a custom choice never changes.
+  const selected = extra.selection?.scheme;
+  const scheme = selected && selected !== 'custom_fixed' && selected !== 'custom_rate' ? selected : legacy;
   const resident = scheme === 'non_resident' ? false : scheme && RESIDENT_SCHEMES.has(scheme) ? true : null;
   const bearsTax = extra.profile ? extra.profile.bearsTax : null;
 

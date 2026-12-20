@@ -78,6 +78,124 @@ The reporter-approved b31981c0 plan hides, for one phase, the editor controls fo
 
 The editor save action derives every hidden value on the server and never from the browser: an existing draft keeps its saved creation company, affected companies and every definition field except eligibility; a new draft belongs to the single company in the server-side company selection (otherwise it is refused without a write), takes that company's currency and canonical precision, and stores the existing editor defaults `eligibilityBasis: 'day'` and `durationAllocation: 'earliest'`. This is a temporary departure from "the backend chooses neither": the editor currently exposes no activation, and any future activation path must re-establish an explicit earliest/latest and day/session choice (or record an owner decision) before a draft carrying these defaults can be activated.
 
+### Amendment — 4197534a one Pattern Code for many companies (27 November 2026; owner to confirm)
+
+Recorded from the reporter-approved plan of board item 4197534a (Attendance > Settings > Overtime Patterns, revision 1,
+approved on the feedback board; built 27 November 2026). This closes the b31981c0 note above that a future activation
+path must re-establish the duration choices or record an owner decision. **The owner should confirm this addendum**:
+the decision below is taken from the approved plan text, not from a separate owner ruling.
+
+- Patterns built in the editor's Overtime Settings table are activated with `eligibilityBasis: 'day'` (overtime is
+  counted once per working day) and `durationAllocation: 'earliest'`. No time-of-day bands are offered, so the
+  allocation cannot change an amount. The starting templates (OT 1.5, OT 2.0, OT 3.0, OT 0.0) keep these defaults.
+- The hourly basis is the recorded calculation base (basic salary plus fixed monthly allowance) divided by the monthly
+  hours HR enters in Overtime Settings (for example 208). The system never chooses that number; a pattern cannot be
+  activated without it and a payroll item.
+- The table maps to three rates, one per kind of day (working day; off and rest day; public holiday), each with the same
+  marginal hour rows and per-row rounding; a blank rest/off day or PH rate uses the OT Rate
+  (`lib/overtime-pattern-settings.ts`). A saved definition the table cannot express is shown read-only and kept
+  byte-for-byte.
+- One pattern holds many companies: the company set is chosen in Eligibility (one currency per pattern), and the
+  creation company is only a hidden permission anchor. Eligibility (criteria, optional named employees, Applies from,
+  priority) is kept on the draft (`overtime_pattern_version.planned_eligibility`, migration 7620) and becomes ordinary
+  assignment rows on activation; named employees outrank groups and an equal-priority overlap is refused. Preview uses
+  the same pure resolver as the calculation. Delete archives (refused while assignments or a Schedule Group Overtime
+  Setting use the pattern) and frees the code; history is retained.
+- Schedule Group Overtime Settings (`attendance_group_policy_revision`) keep precedence over assignments for their
+  employees in this phase.
+
+### Addendum — 948d1662 The Payroll Pay Item owns quantity pricing (8 December 2026; owner confirmed 10 December 2026)
+
+Recorded from the reporter-approved plan of board item 948d1662 (Attendance > Settings > Overtime Patterns, Improve
+Overtime Settings Configuration). It replaces, for patterns saved from the editor's table from now on, the 4197534a
+rate table above (OT Rate, rest/off day rate, PH rate, monthly hours and the single "Paid in Payroll as" item).
+**The owner should confirm this addendum**: it is taken from the approved plan text.
+
+- The table is a list of contiguous ranges of a day's overtime minutes (whole minutes; the first starts at 0; each
+  starts one minute after the previous ends; only the last may be open-ended). Each day's overtime falls into exactly
+  one range (bracket, not marginal: tier mode `whole`), and that range's rounding (none, down or up to a step in
+  minutes, with the existing semantics that rounding never exceeds the actual minutes) decides the payable minutes.
+  The same ranges apply to every ticked day type; a day type that is not ticked is not paid by the pattern.
+- Each range has a Convert unit (minutes, hours or days; days divide by the minutes in one day HR enters on the
+  pattern, never chosen by the system), a Pay Item and an optional remark. The Overtime Pattern no longer prices
+  money for these ranges: the calculation records an exact rational **quantity** on the overtime line
+  (`attendance_overtime_line.quantity_unit/_numerator/_denominator`, migration 8910, renumbered from 8650) with an amount of zero, and the
+  range's rounding is applied in the duration stage so payable minutes and the settled duration stay equal.
+- **The Payroll Pay Item owns quantity pricing.** At payroll transfer the lines are grouped by employment, Pay Item
+  and run; the exact quantities are summed and priced once through the Pay Item's own quantity pricing
+  (`deriveIndividualTxnAmountTx`: per hour, per day, or a formula reading hours or days), and the cents are allocated
+  back to the lines by largest remainder in a stable order. The existing statutory floor and caps then run unchanged.
+  A Pay Item that is archived, non-payable, a deduction, priced by a formula builder, does not price the range's unit
+  or does not apply to the company is refused with `mapping`, both at activation and at transfer. LLMs never take
+  part in the amount.
+- Activated earlier versions (the three-rate table, or any other definition) keep paying exactly as before; a saved
+  draft of the earlier table is shown as ranges with its rounding kept and the unit and (unless it pays by hours)
+  Pay Item to choose again. Closed payroll is not changed.
+- A pattern using quantity ranges is refused (`invalid`) when selected through a Schedule Group Overtime Setting,
+  because that policy owns its own duration and rounding; an owner decision is needed before that path is opened.
+- Permissions are unchanged: the Attendance module and company administration for the editor, and the Payroll
+  financial scope at transfer.
+
+### Addendum — b6acf424 Pay Items are chosen by Payroll Category; the unit is converted, not filtered (17 December 2026)
+
+Recorded from the reporter-approved plan of board item b6acf424. It amends the 948d1662 addendum above.
+
+- The range's Pay Item list is every active, payable earning Pay Item whose Payroll Category
+  (`pay_component.display_category`, presentation only) is `overtime` and that applies to the pattern's companies.
+  The Convert unit no longer hides an item; each option states how Payroll prices it (per hour, per day, no rate set).
+  Other categories are not offered. A saved mapping to an item outside the category is kept, shown flagged, and still
+  activates and posts.
+- A range whose unit differs from the Pay Item's pricing unit is **converted when posted**, not refused: Payroll turns
+  the recorded quantity into the Pay Item's unit with the exact recorded version's minutes in one day
+  (hours = days x day minutes / 60; days = minutes / day minutes), as an exact rational with no new rounding; the Pay
+  Item's own pricing rounds once, as before. Same-unit ranges post exactly the quantity they posted before. The
+  recorded calculation (line unit and quantity) is unchanged. The hours in one day become required when a Minutes or
+  Hours range posts to an item priced by the day (a Days range already required them).
+- A Pay Item that cannot price a quantity (no rule, a fixed amount; a Formula ID item until c6abbfa9 below) may be chosen and saved, but
+  activation refuses it with a named problem, and transfer still refuses it with `mapping`, so overtime is never paid
+  at zero unnoticed. Already-activated versions are not re-validated.
+- No Rounding has no interval: the Round To field is blank and disabled, and nothing is saved for it (unchanged
+  storage; Round Up or Down without an interval remains an activation problem).
+- No migration; the definition shape is unchanged. Permissions are unchanged.
+
+### Addendum — c6abbfa9 Formula ID Pay Items receive the range's Convert Unit (17 December 2026)
+
+Recorded from the reporter-approved plan of board item c6abbfa9 (Overtime Patterns — support Pay Items using Pay
+Formula Builder, Convert Unit for payroll posting). It amends the 948d1662 and b6acf424 addenda above; it builds on
+board 0f4f9b77 (Minutes as an Individual Transaction input type and Formula Builder quantity unit).
+
+- A Pay Formula Builder (Formula ID) Pay Item can now price a range. It qualifies when it is an active, payable earning
+  item with no pending input kind, its Payroll Category is `overtime`, it applies to the pattern's companies, and its
+  saved formula is available to Payroll (`app.pay_formula_saved`: saved, not deleted, current evaluator and registry).
+  One owner decides this for activation, the screen and posting: `overtimePayItemPricing` in
+  core/overtime-pattern-pay-item.ts returns `{kind:'rate',unit:'hours'|'days'}`, `{kind:'formula_builder'}` or null.
+  Rate items qualify exactly as before. The screen labels the item "calculated by formula".
+- **The Convert Unit is the unit the formula receives.** A Formula ID item is posted the range's recorded quantity in
+  the range's own unit (Minute as minutes, Hours as hours, Days as days), never converted; Days still use the pattern's
+  hours in one day to work out the days from the minutes, as before. A formula that needs hours from minutes divides
+  by 60 itself; AI-HR does not guess the conversion. Rate items keep the b6acf424 conversion unchanged.
+- Each employment's Formula ID overtime for one Pay Item and one unit in a run is priced **once**, through the Formula
+  Builder entry-pricing owner (`priceOvertimeFormulaQuantityTx`, packs/payroll/individual-calculation.ts), with
+  `{#Input}` = the exact group quantity written to the formula language's twelve decimals (exact whenever it ends within
+  them), the run's company, pay month and cycle, the pay month's end as the price date and the group's latest overtime
+  date as the work date (which bounds a leaver's price). The formula's own rounding decides the cents, which are
+  allocated to the dated lines by the existing largest remainder. An unavailable formula, a formula that cannot
+  calculate (a zero divisor included) or a negative or unrounded amount refuses with `mapping`; a zero amount is
+  allowed and the statutory floor decides it. The statutory floor and the Payroll policy caps run unchanged after
+  pricing. LLMs never take part in the amount.
+- Transfer takes the Pay Item catalogue reader lock (shared Access, then the shared catalogue key) first, as payroll
+  generation and close take Access before the batch, because evaluating the saved formula reads under the shared Access
+  lock.
+- A line posted to a Formula ID item records what it posted (`posted`: unit, exact quantity, formula and revision) on the
+  overtime cash line; its payslip line carries the quantity in that unit to two decimals ("90 minutes") while the whole
+  priced amount is paid. Lines posted to rate items carry nothing new and stay byte-identical, so already-active
+  patterns post exactly as before.
+- The "no rate set" problem remains only for an item with neither an hourly or daily rate nor a usable Formula ID; its
+  wording now says a Formula ID also works. The separate attendance formula-binding path
+  (`readAttendanceFormulaOvertimeBindingTx`) is unchanged.
+- No migration: the line evidence and payslip lines are JSON, and the unit words already exist. Permissions are
+  unchanged: the formula runtime's own Payroll subject check applies when the formula is evaluated.
+
 ## Options considered
 
 | Option | Consequence |

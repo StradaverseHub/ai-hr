@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { scopedSession } from '@/lib/scope';
 import { leaveRequestDateBreakdowns, myEmployment, myEmploymentIdsAll, listLeaveTypes, listLeaveRequestsPage, countLeaveRequestsByStatus, employeeCancelOffers, pendingCancellationProgress } from '@/core/read';
 import { FilterChips, FilterPanel, type FilterField } from '@/components/filter-panel';
-import { todayInKualaLumpur } from '@/packs/leave/service';
+import { listActiveLeaveReasons, todayInKualaLumpur } from '@/packs/leave/service';
 import { myUpcomingLeave, ownLeaveApprovalTrails, ownLeaveCancellations, ownLeaveRejections } from '@/core/my-leave';
 import { type UpcomingLeaveRow } from '@/components/leave/upcoming-leave';
 import { LEAVE_HISTORY_TABS, applicationDateOutcomeRows, approvalProgress, approverKindLabelKey, approverLine, cancellationLines, isPartiallyApproved, ownLeaveWithdrawable, resolveHistoryTab, type HistoryLineDeps, type LeaveHistoryTab } from '@/lib/my-leave-history';
@@ -203,6 +203,8 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
   // now produces exactly that order (sort 'start', dir 'desc'), so the JS re-sort that used to correct the
   // read's createdAt-desc default is gone rather than duplicated.
   const selfHistory = historyShown.rows;
+  // f03e1456 — the Edit form's reason choices, read once and only when a row on this tab can be edited.
+  const leaveReasons = selfHistory.some(ownLeaveWithdrawable) ? await listActiveLeaveReasons(session) : [];
 
   // Per-date outcome rows for the viewer's OWN recent requests (My Absence merge · a7cbd895): the same
   // 5-most-recent window the /me Leave tab resolved (R17 600be8ac ask #6), so the employee still sees the
@@ -328,6 +330,7 @@ export async function loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, 
             }}
             submitAction={editLeaveAction}
             returnContext={returnContext}
+            reasons={leaveReasons}
           />
           <CancelLeaveDialog leaveRequestId={r.id} submitAction={cancelOwnLeaveAction} returnContext={returnContext} />
         </>

@@ -7,15 +7,25 @@ Use this guide to run payroll with the appropriate company access and enabled pa
 3. Open [Payroll transactions](/payroll/transactions) for fixed and individual items, adjustments, TP1, TP3 and zakat. Use the current import templates where offered. Use [Payroll history import](/payroll/history-import) for historical payroll; it is not the TP3 prior-employer form.
 4. Review attendance, leave, approved claims, loans and any other sources being consolidated. A source approval does not by itself prove it has reached the selected payroll batch.
 
+## Enter individual transactions
+
+On [Individual Transaction](/payroll/transactions/individual), select the employee and **+ Add new transaction**. **Lump Sum** records one entry for the month; **Day by day** records one line per date in a single save.
+
+For an employee whose pay mode is Daily, Input type **Days** on a pay item that has no calculation of its own is priced automatically at the daily rate in the employee's profile. A Lump Sum uses the rate in force on the last day of the pay month; each Day by day line uses the rate in force on its own date. The amount is shown with the daily rate and the days, and cannot be typed over; to pay a different sum, choose **Amount** as the Input type. The screen also shows the working days the payroll already pays the employee automatically, because days entered here are paid in addition. A daily-paid employee with no daily rate saved is refused before anything is saved. Pay items with their own calculation, and monthly-paid and hourly-paid employees, are unchanged.
+
+Input type **Minutes** records the quantity in minutes exactly as typed: 90 stays 90 minutes and is never turned into hours. It is offered on a pay item calculated by Pay Formula Builder, whose formula receives the minutes as its Input (a formula that needs hours divides by 60 itself), and on a pay item whose amount you type, where the minutes are kept as the record. A pay item paid per hour, per day or by its own formula keeps its Input type fixed, so Minutes is not offered for it.
+
 ## Import individual transactions
 
 Open [Individual Transaction](/payroll/transactions/individual), then **Import Excel**.
 This imports current transactions; it does not replace historical payslips.
 
-1. Choose **One Total for the Month** or **Day by Day**, and download the matching template. Fill in its first worksheet; the other worksheets contain instructions and the current employee, pay item, pay cycle and input type references.
-2. The monthly template contains Employee ID, Employee Name (Optional), Month with Year, Pay Cycle, Pay Item, Effective Date, Input Type, Quantity, Amount and Remark, in that order. The daily template contains Employee ID, Employee Name (Optional), Month with Year, Pay Cycle, Pay Item, Effective Date, Quantity and Remarks.
+1. Select **Download template**. One template, the **Lump Sum** layout, serves both monthly totals and day-by-day entries. Fill in its first worksheet; the other worksheets contain instructions and the current employee, pay item, pay cycle and input type references.
+2. The template contains Employee ID, Employee Name (Optional), Month with Year, Pay Cycle, Pay Item, Effective Date, Input Type, Quantity, Amount and Remark, in that order. Files already prepared on the former Day by Day template can still be uploaded; they are recognised from their column headings and processed with the Day by Day rules.
 3. Keep Month with Year separate from Effective Date: one selects the payroll period and the other records when the transaction took effect. Use the employee ID and a configured pay cycle from the references. A name that does not match the employee ID produces a warning.
-4. For daily input, enter each date on its own row. Equal quantities on different dates remain separate transactions. Daily input requires a pay item that calculates its amount from quantity; use monthly input for items requiring a manually entered amount.
+4. For a Lump Sum (one total for the month), enter one row for the month. For day-by-day input, enter each date on its own row with its own Effective Date; each row becomes a separate transaction and is never combined with another. A row is refused as an exact duplicate only when Employee ID, Month with Year, Pay Cycle, Pay Item, Effective Date, Input Type, Quantity and Amount all match another row of the file or a saved transaction. A row that matches a saved transaction in every field except the Effective Date is imported with a warning, so check that the file has not been imported before.
+   Input Type `minutes` is accepted on the same pay items as on the screen and is saved as minutes, never converted to hours. A pay item paid per hour, per day or by its own formula refuses it by row.
+   For an employee whose pay mode is Daily, a row with Input Type `days` on a pay item that has no calculation of its own is priced at the daily rate in the employee's profile, in force on the last day of the Month with Year: days × daily rate. Any Amount typed on that row is replaced by the calculated figure, and a daily-paid employee with no daily rate saved is refused by row. Monthly-paid and hourly-paid employees' rows, and pay items with their own calculation, are unchanged.
 5. Upload the completed `.xlsx` file and select **Validate file**. Review the amounts, warnings and Excel row errors before confirming. Invalid rows do not create transactions. Each file supports up to 2,000 transaction rows; split larger imports into separate batches.
 6. Confirm the valid rows, then review the imported and unsuccessful counts. Use the downloadable errors to correct refused rows. Payroll controls and calculation rules are the same as for manual entry.
 
@@ -26,7 +36,7 @@ To undo an eligible batch, select **Revert Import** and check the batch named in
 ## Create, process and review
 
 1. Open [Payroll](/payroll), start the process, and choose the company, period, cycle and payment date.
-2. Review employee selection, including joiners and leavers active during the period. Confirm the population before continuing.
+2. Review employee selection, including joiners and leavers active during the period. Confirm the population before continuing. A leaver's overtime, shift differential, worked hours and attendance allowance count only the days up to their last paid day (the earlier of the Resignation Date and the termination date), and a joiner's only from their join date; attendance recorded outside those days stays on record but is not paid.
 3. Review the draft and its warnings. Use the offered consolidation actions for attendance, claims, loans and other configured sources. Inspect existing inputs before repeating an action or overriding an amount.
 4. Process payroll. Review individual results, gross-to-net totals and warnings. Use [PCB detail](/payroll/pcb-detail), [Statutory detail](/payroll/statutory-detail), [Transaction view](/payroll/transaction-view) and the run's employee detail to investigate differences.
 5. Correct issues using the supported draft, reset or reprocess action for the run's current state. Review its scope and consequences before confirming. A closed run must not be silently edited.
@@ -56,6 +66,18 @@ From [Payroll setup](/payroll/setup), open [Correction controls](/payroll/setup/
 
 Assistant correction-controls guidance explains this route and the human decision boundary. It does not inspect payroll amounts or change settings, reset, reopen or reprocess a run. Keep the payroll administrator's decision separate from viewing guidance.
 
+## Maintain CP38 deductions
+
+Open [CP38 Deduction](/payroll/transactions/cp38) from Payroll transactions to see every employee's LHDN CP38 instalment for the companies in scope. Filter by company and status, or choose an employee on the left to narrow the list. Choose an active employee to add a record. The records are the same ones shown on the employee's Payroll tab, so a change in either place appears in both. **Export to Excel** downloads every record the current filters select, across all pages. **Cancel** or the close button shuts a pop-up without saving; if you changed something, you are asked to keep editing or discard the changes first.
+
+**Start Date** is the first month deducted and **End Date (Last Date to Pay)** the last; leave the end empty for an instalment with no end. Tick **Last month amount** when the final instalment differs, and enter that month's amount. Edit and Delete remain available after payroll has used a record. A closed payroll keeps what it deducted. A processed payroll that is not closed marks the employee **Reprocess Required**, and the corrected CP38 applies only when you reprocess. **History** shows each edit and delete with the values before and after, who made it and when. Only a payroll administrator of the employee's company can change their CP38.
+
+## Exclude employees from payroll
+
+Open [Payroll Exclusion](/payroll/exclusion), right after Payroll Settings, to list the employees a company keeps in Personnel but does not pay through payroll, such as directors on record only. **Add Employee** adds one or many employees at once. Choose one or more companies (only those where you may add exclusions are listed), then narrow the list with **+ Add filter** (business unit, department, position, job grade, employment type, division, branch, region, line, section, team, base, category or nationality; each offers only the choices that apply to the chosen companies) or search by name or Employee ID. Tick employees 25 a page, or use **Select all results** for every match (up to 2,000); the selection is kept when you search or change page, and someone the filters no longer match stays selected with a **No longer matches the filters** marker until you remove them. Taking a company away drops its employees and says how many. One **Effective From**, optional **Effective To** (blank means until removed) and reason apply to everyone selected. **Review** checks each employee: they must be in their company on the start date, and a new exclusion may not overlap or run straight on from one they already have (extend that one instead). It lists anyone who cannot be excluded and why, and counts how many have an active loan, a CP38 order, zakat, a fixed item or an approved claim, because those wait while they are excluded. **Exclude** saves all the ready employees together; if anything changed since your review, nothing is saved and the review is refreshed. Edit and Remove still work one row at a time.
+
+A payroll run leaves out anyone excluded for the whole month: no payslip, no statutory contribution and no bank payment. An exclusion that starts or ends part-way through a month pays only the days outside it, with your usual proration. One that starts and ends inside the same month with paid days on both sides is refused; record unpaid leave instead. One-off transactions cannot be keyed for a month the employee is excluded from. Adding or changing an exclusion over a processed month that is not closed marks the run **Reprocess Required**; an employee now excluded for that month is labelled **Excluded from payroll for this month**, and reprocessing or **Remove from run** takes their payslip off the run. Closed months never change; the save names them instead. **Remove** keeps the record, with who removed it, under the **Removed** filter. Adding, editing and removing are separate payroll permissions.
+
 ## Corrections and special cases
 
 [Back pay](/payroll/back-pay), [Statutory adjustment](/payroll/statutory-adjustment) and the multi-cycle worksheet serve different correction jobs. Review the period, existing runs and signed adjustments before committing. Final pay, leave encashment, taxable benefits and special incentives need their own configured treatment; do not put every exceptional payment into Bonus.
@@ -65,6 +87,20 @@ Statutory calculations depend on the effective country configuration, employee c
 ## Finish payment and reporting
 
 Use [Payment submission](/payroll/payment-submission) and [Statutory forms](/payroll/statutory-forms). A downloaded file is not evidence that a bank or agency accepted a submission. Keep the external acknowledgement and use available receipt/status fields.
+
+### Authorised signatory
+
+Each statutory body's card on the company's Statutory page in [Organization](/admin/organization) names the authorised signatory whose name, identity number and position print on that body's forms. Type part of a name or Employee ID in **Authorised signatory**: the list shows up to ten active employees of the companies whose payroll you manage, this company's employees first, each with position, department, company and Employee Status. A person employed by another company carries an **Other company** tag. Choose a person from the list, then save the card.
+
+If the saved signatory is no longer an active employee, the card shows **Review signatory** and the company's Statutory tab shows **Signatory inactive – review**. Nothing is changed for you. Choose a new signatory, or tick **Keep this signatory for now** to save the card while keeping them; the card cannot be saved without one or the other. Forms keep printing the saved signatory's name until you change it.
+
+### PERKESO forms and their Detail Listings
+
+Under Statutory forms, the SOCSO / EIS (PERKESO) shelf opens each form after you choose the company, year and month (and, for Borang 8A and the EIS (SIP) schedule, the payroll cycles). Every form preview has **Back** at the top left, which returns to that selection with your choices kept.
+
+[Borang SIP 2](/payroll/sip-2/preview) (Borang Pendaftaran Pekerja) lists the employees who joined in the chosen month. [Borang SIP 2A](/payroll/sip-2a/preview) (Borang Pemberitahuan Pekerja) lists the employees in employment during that month. They are two separate forms. Their details come from People; a box the records cannot fill prints blank, and the preview names the employee and the missing detail. Fix the record in People, or complete the box by hand.
+
+The employee table is not repeated under the form. Use **Detail Listing** on the preview: [Borang 8A](/payroll/borang-8a/listing), [EIS (SIP) schedule](/payroll/sip-contribution/listing), [Borang SIP 2](/payroll/sip-2/listing) and [Borang SIP 2A](/payroll/sip-2a/listing). Each listing pages through every employee on the form, searches by name, identity number or Employee ID across the whole form, and shows the form's totals. Type Borang 8A's S or T statuses on its Detail Listing and select **Apply statuses**; they appear on the form and in every download. **Back to the form** returns to the preview with the same selection.
 
 ### Generate an OCBC payment file
 
@@ -76,6 +112,14 @@ With the required payroll access, open Payment submission and choose the OCBC Sa
 4. Select **Download** to generate the file. Generation records the artifact; it does not send it to OCBC or mark payroll paid or statutory contributions filed. If payroll changes after preview, obtain a fresh preview before generating.
 
 The initial LHDN and Zakat layouts leave the reserved Hash Total field blank. Bank acceptance of these layouts remains unverified; arrange a bank test before operational use. The LHDN Wife Code is taken from a Tax Number ending in 0 or 1 without changing the stored Tax Number. Resolve validation errors in the underlying employee details rather than editing generated bytes.
+
+### Generate an Alliance Bank payment file
+
+First set up the account: on the company's **Bank Account** tab, open the Alliance Bank account and complete **Alliance Bank file settings**. Choose the salary payment file type (Payroll / Bulk Payment, or Bulk Single Payment) and, for each category, **Text**, **Excel** or **Not produced**: Salary, KWSP / EPF, SOCSO / PERKESO (with SKBBK, November 2026 layout), SOCSO EIS / SIP, LHDN / PCB and Zakat. Each category is set separately; changing one never changes another. Excel files follow the bank's own templates. The KWSP file uses the contact name and phone on this tab as the officer in charge. Optionally enter a salary payment description of up to 20 characters; if you leave it blank, the file uses SALARY and the paid month, for example SALARY JAN 2027. Tick the ID check only if your BizSmart arrangement asks the bank to check each employee's IC or passport number.
+
+Then open Payment submission and choose the Alliance card, and follow the same steps as for an OCBC file. The statutory payment type list includes SOCSO EIS / SIP, which only an Alliance account produces. Salary records to an Alliance account are intrabank payments; records to other banks go by IBG and are limited to RM500,000 each. Before any file is made, every employee is checked for what that file needs, and each problem is listed with the Employee ID: for example the EPF member number or IC number for KWSP, a Malaysian IC number for SOCSO and EIS (the bank's layouts have no passport field), the tax number for LHDN, and the home address (permanent address) and mobile phone number for Zakat. Correct the employee details and preview again. A refused attempt is recorded without a file.
+
+The Zakat file pays Lembaga Zakat Selangor only. Employees whose zakat state is another state, or is not recorded, are listed by name in the preview as not in this file; pay their zakat through that state's own channel. The LHDN Excel file holds at most 1,905 employees, as the template does; use the Text file for a larger month. Do a test upload of each file in Alliance BizSmart before live use.
 
 ## Maintain imported payroll history
 

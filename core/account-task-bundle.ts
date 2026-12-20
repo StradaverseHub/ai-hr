@@ -25,6 +25,7 @@
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {sql,type SQL} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
+import {executePrepared,genericPlanSettingsStatement} from '../db/prepared-read';
 import {aiCentreActivity} from '../lib/ai/centre-activity';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {assertModuleGate} from './module-gate';
@@ -98,13 +99,13 @@ export function accountTaskStatementSections(tx:Tx,ctx:SessionContext,modules:Ac
   ['resignations',pendingResignationTaskBundleSql(tx,ctx,companyIds,own)],
   ['manager_reviews',pendingReviewTaskBundleSql(tx,ctx,'manager',companyIds,own)],
   ['hr_reviews',pendingReviewTaskBundleSql(tx,ctx,'hr',companyIds,own)],
-  ['replacement',pendingReplacementLeaveTaskBundleSql(ctx,companyIds)],
+  ['replacement',pendingReplacementLeaveTaskBundleSql(ctx,companyIds,own)],
   ['attendance',modules.attendance?pendingAttendanceTaskBundleSql(ctx,companyIds,own):none],
   ['profile',pendingProfileTaskBundleSql(tx,ctx,companyIds)],
   ['notices',read.notices?pendingNoticeAcknowledgementTaskBundleSql(ctx,today):none],
   ['performance',modules.performance&&performance?pendingPerformanceTasksBundleSql(ctx,own):none],
   ['rewards',modules.rewards&&rewards?pendingRewardTasksBundleSql(companyIds):none],
-  ['claims',modules.claims?pendingClaimTaskPreviewBundleSql(ctx,ACCOUNT_TASK_CLAIM_PREVIEW,companyIds):none],
+  ['claims',modules.claims?pendingClaimTaskPreviewBundleSql(ctx,ACCOUNT_TASK_CLAIM_PREVIEW,companyIds,own):none],
   ['standard_feedback',personal&&modules.performance?pendingStandardFeedbackTaskBundleSql(ctx):none],
   ['onehr_feedback',personal&&modules.performance&&performance?pendingOnehrFeedbackTaskBundleSql(ctx):none],
   ['onboarding',personal&&modules.lifecycle&&lifecycle?onboardingAssignedTasksBundleSql(ctx):none],
@@ -133,9 +134,11 @@ export async function readAccountTaskBundle(ctx:SessionContext,modules:AccountTa
  let row:Record<string,unknown>|undefined;
  try{
   row=await withTenant(ctx,async tx=>{
-   // The Claims and Attendance owners scope this setting to their read for the same reason: JIT compile time.
-   await tx.execute(sql`set local jit=off`);
-   const [result]=await tx.execute<Record<string,unknown>>(accountTaskStatement(accountTaskStatementSections(tx,ctx,modules,read),ctx));
+   // The Claims and Attendance owners scope this setting to their read for the same reason: JIT compile time. With it,
+   // the statement's generic plan from its first call (db/prepared-read.ts genericPlanSettingsStatement).
+   await tx.execute(sql.raw(genericPlanSettingsStatement()));
+   // A named prepared statement (db/prepared-read.ts): it planned in 106-269 ms on every call on staging.
+   const [result]=await executePrepared<Record<string,unknown>>(tx,accountTaskStatement(accountTaskStatementSections(tx,ctx,modules,read),ctx),'account-tasks');
    return result;
   },{readOnlySnapshot:true});
  }catch{

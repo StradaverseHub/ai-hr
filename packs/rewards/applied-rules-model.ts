@@ -17,7 +17,7 @@ export function appliedRewardRules(p:RewardPolicy,uploaded=false,limits:RewardLi
  const cap=v('lump.cap');
  return[
  make('POOL-01','pools',c('pool.standard.merit'),{percent:pct('pool.standard.merit')}),make('PRO-01','pools',c('promotion.maxGrades'),{percent:pct('promotion.increment'),grades:v('promotion.maxGrades')??0,maximum:v('promotion.maxGrade')??0,pool:pct('pool.standard.promotion')}),make('PRO-02','pools','soft'),
- make('POOL-04','pools',c('pool.standard.special'),{percent:pct('pool.standard.special'),cr:(v('catchUp.crFloor')??0)/10000}),make('POOL-03','pools','hard'),make('POOL-10','pools',c('pool.h.merit'),{merit:pct('pool.h.merit'),promotion:pct('pool.h.promotion'),special:pct('pool.h.special')}),make('POOL-09','pools','rule'),make('SNR-01','pools','rule'),
+ make('POOL-04','pools',c('pool.standard.special'),{percent:pct('pool.standard.special'),cr:(v('catchUp.crFloor')??0)/10000}),make('POOL-03','pools','hard'),make('POOL-11','pools','rule'),make('POOL-10','pools',c('pool.h.merit'),{merit:pct('pool.h.merit'),promotion:pct('pool.h.promotion'),special:pct('pool.h.special')}),make('POOL-09','pools','rule'),make('SNR-01','pools','rule'),
  make('ARCH-01','individual','notification'),make('SAL-02','individual',c('increase.withoutPromotion'),{limit:pct('increase.withoutPromotion')}),make('SAL-03','individual',c('increase.withPromotion'),{limit:pct('increase.withPromotion')}),make('SAL-01','individual','hard'),make('SAL-04','individual','notification'),
  make('BUD-01','bonus',c('bonus.poolCap'),{cap:pct('bonus.poolCap'),minimum:pct('bonus.underUse'),targetMonths:p.targetMonthsBp/10000}),make('BUD-02','bonus',c('bonus.individualMultiplier')),make('BUD-03','bonus',c('bonus.individualCeiling'),{months:(v('bonus.individualCeiling')??0)/10000}),make('BUD-05','bonus',c('lump.individualAmendment'),{share:pct('lump.share'),step:(v('lump.step')??0)/100,cap:cap===null?'—':cap/100}),make('MTX-04','bonus','rule',{type:p.bonusStructure}),
  make('ELIG-03','eligibility','rule',{joinedBefore:p.joinedBefore,confirmedBy:p.confirmedBy,activeAsOf:p.activeAsOf??p.confirmedBy}),make('ELIG-04','eligibility','rule',{from:p.blockedFrom,to:p.blockedTo}),make('ELIG-05','eligibility','rule',{rating:p.minimumBonusRating??'BE',excludeNotice:p.excludeNotice!==false?'yes':'no',excludeEr:p.excludeErCase!==false?'yes':'no'}),make('ELIG-02','eligibility','hard'),
@@ -26,7 +26,7 @@ export function appliedRewardRules(p:RewardPolicy,uploaded=false,limits:RewardLi
 }
 /** Native legacy flags link to their exact explanatory row without changing persisted audit codes. */
 export function rewardRuleReference(flag:Pick<RewardFlag,'code'|'message'>,promotion=false):string{
- const aliases:Record<string,string>={'INC-01':'SAL-02','RANGE-01':'SAL-04','POOL-05':'POOL-01','DATA-03':'POOL-04','DATA-04':'MTX-04','PPCH-01':'MTX-04','BUD-07':'BUD-01','PAT-01':'BUD-01','PAT-STALE':'BUD-01','ACCESS-01':'ACC-01','PRO-03':'PRO-01'};
+ const aliases:Record<string,string>={'INC-01':'SAL-02','RANGE-01':'SAL-04','POOL-05':'POOL-01','DATA-03':'POOL-04','DATA-04':'MTX-04','PPCH-01':'MTX-04','BUD-07':'BUD-01','PAT-01':'BUD-01','PAT-STALE':'BUD-01','ACCESS-01':'ACC-01','PRO-03':'PRO-01','PRO-05':'PRO-02','PRO-06':'PRO-01','GRADE-01':'DATA-01','DATA-06':'DATA-01','DATA-07':'ELIG-03','IRER-01':'ELIG-02'};
  if(flag.code==='INC-01')return promotion?'SAL-03':'SAL-02';
  if(flag.code==='CFG-01')return /bonus/i.test(flag.message)?'BUD-01':'POOL-03';return aliases[flag.code]??flag.code;
 }

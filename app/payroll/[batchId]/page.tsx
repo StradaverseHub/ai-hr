@@ -1,16 +1,17 @@
 import { HR_LOCAL_TZ } from '@/lib/hr-date';
 import {DerivedOrganisationPayroll} from '@/components/derived-organisation-payroll';
 import { ExportDownloadLink } from '@/components/export-download-link';
-import { recordPayrollAccess } from '@/core/payroll-audit/access-log';
+import { recordPayrollAccess, recordPayrollAccessRefused } from '@/core/payroll-audit/access-log';
+import { PAYROLL_COMPANY_REFUSED_HREF } from '@/core/payroll-company-access';
 import Link from 'next/link';
 import { payrollCloseCycleLabel, payrollRunLabel } from '@/core/payslip-cycle-label';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { formatPayPeriodMonth } from '@/lib/hr-date';
 import { requireAdmin } from '@/lib/authz';
 import { payrollRunRegisterPage, payrollHasRetiredAttendanceFormulaInputs, listBatchRecalcPayslipIdentities, listRecalcChangeCategories, listReprocessEmployeeOutcomes, leaverAdvisory, preProcessAdvisory, type PreProcessAdvisory, type BatchScope } from '@/core/payroll';
 import { payrollReadiness, type PayrollReadiness } from '@/core/payroll-readiness';
-import {batchScopeHeadcount} from '@/packs/payroll/service';
+import {batchScopeHeadcount,listClosedRunHistoryChanges,payrollExclusionRunCount} from '@/packs/payroll/service';
 import { reverseRetiredAttendanceFormulaAction } from './retired-attendance-formula-action';
 import {PendingMoneyStatus,PendingOvertimeCashAmount,PendingOvertimeCashDetails} from './pending-overtime';
 import { payrollPrecheckProfileHref } from '@/lib/payroll-precheck-profile';
@@ -104,6 +105,12 @@ export default async function BatchPage({
   const searching = q.trim() !== '';
   const data = await payrollRunRegisterPage(s, batchId, parsePageQuery(sp), q);
   if (!data) notFound();
+  // Board 3a58ec92 — a run is visible to an employee through their own payslip; on this admin screen only a payroll
+  // administrator of the run's company may open it. Anyone else is refused with the generic message and recorded.
+  if (!data.payrollAdmin) {
+    await recordPayrollAccessRefused(s, { surface: 'register', companyIds: [data.batch.companyId], batchId: data.batch.id, payPeriod: data.batch.payPeriod });
+    redirect(PAYROLL_COMPANY_REFUSED_HREF);
+  }
   const { batch, closeCycleName, slipPage } = data;
   // The run's own payslip count, whatever is typed in the search: Close, Reprocess and Remove act on the run.
   const slipCount = data.runPayslipCount;
@@ -164,6 +171,8 @@ export default async function BatchPage({
   };
   const totals = (batch.totals ?? {}) as Record<string, number>;
   const draftHeadcount = batch.status === 'draft' ? await batchScopeHeadcount(s, batchId) : null;
+  // 6c833a14 — who Payroll Exclusion keeps out of this draft run's month (whole month) or pays for part of it.
+  const draftExcluded = batch.status === 'draft' ? await payrollExclusionRunCount(s, batchId) : null;
   const leavers = batch.status === 'draft' ? await leaverAdvisory(s, batchId) : [];
   // Pre-processing checks (feedback f1564110, Phase 1): validate employee master data BEFORE the run
   // is calculated. Blockers (no salary record) disable Generate outright; warnings (no statutory
@@ -328,6 +337,10 @@ export default async function BatchPage({
   // requireAdmin-gated and unlockClosedBatch re-asserts the granular payroll.unlock permission
   // (hr_admin + super_admin by default, per-company configurable — feedback 62e85140).
   const unlockOn = settingEnabledOrDefault(s, 'payroll.unlock_enabled');
+  // Board 6a93d02e — a CLOSED run whose figures Import Payroll History later changed says so, read-only. The run is
+  // not reopened or recalculated; its issued payslips stay on it.
+  const historyChanges = batch.status === 'closed' && !batch.historyImportAttemptId ? await listClosedRunHistoryChanges(s, batch.id) : [];
+  const th = await getTranslations('payrollHistoryMaintenance.closedMonth');
   // Access events share the run ID, so look up the latest actual close independently of view traffic.
   const [closeEv] = pubState === 'published' || pubState === 'scheduled'
     ? await auditEvents(s, { aggregateType: 'payroll-batch', aggregateId: batchId, eventType: 'payroll-batch.closed', limit: 1 })
@@ -747,6 +760,21 @@ export default async function BatchPage({
           mandatory reason before flipping Closed→Processed; the service warns if payment was disbursed or
           statutory returns were filed. Gated by PAYROLL_UNLOCK_ENABLED and the granular payroll.unlock
           permission (re-asserted server-side). */}
+      {historyChanges.length > 0 && (
+        <Card className="overflow-hidden" data-closed-run-history-notice>
+          <SectionHeader title={th('runNoticeTitle')} />
+          <ul className="space-y-2 px-4 py-4 text-sm">
+            {historyChanges.map((change) => (
+              <li key={change.attemptId + change.at.toISOString()}>
+                {th('runNotice', { count: change.count, date: change.at.toLocaleDateString('en-CA', { timeZone: HR_LOCAL_TZ }) })}
+                {change.reverted && <span className="text-muted-foreground"> {th('runNoticeReverted')}</span>}{' '}
+                <Link className="font-medium text-primary underline" href={'/payroll/history-import/logs/' + change.attemptId}>{th('runNoticeLink')}</Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {batch.status === 'closed' && !batch.historyImportAttemptId && unlockOn && (
         <Card className="overflow-hidden border-amber-300 dark:border-amber-500/40">
           <SectionHeader title={t('unlockTitle')} />
@@ -783,7 +811,7 @@ export default async function BatchPage({
 
       {batch.status === 'draft' && (
         <Card className="overflow-hidden">
-          <div className="grid grid-cols-2 divide-x divide-border sm:grid-cols-4">
+          <div className={`grid grid-cols-2 divide-x divide-border ${draftExcluded && (draftExcluded.excluded > 0 || draftExcluded.partial > 0) ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}>
             <div className="p-3">
               <div className="text-xs text-muted-foreground">{t('summaryPeriod')}</div>
               <div className="text-sm font-medium">{batch.payPeriod}</div>
@@ -806,6 +834,23 @@ export default async function BatchPage({
               <div className="text-xs text-muted-foreground">{t('summaryHeadcount')}</div>
               <div className="text-sm font-medium">{draftHeadcount ?? '—'}</div>
             </div>
+            {draftExcluded && (draftExcluded.excluded > 0 || draftExcluded.partial > 0) && (
+              <div className="p-3" data-payroll-excluded-cell="">
+                <div className="text-xs text-muted-foreground">{t('summaryExcluded')}</div>
+                <div className="flex items-baseline gap-2 text-sm font-medium">
+                  {draftExcluded.excluded}
+                  <Link
+                    href={`/payroll/exclusion?${new URLSearchParams({ company: draftExcluded.companyId, period: draftExcluded.payPeriod, status: 'all' })}`}
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    {t('summaryExcludedView')}
+                  </Link>
+                </div>
+                {draftExcluded.partial > 0 && (
+                  <div className="text-xs text-muted-foreground">{t('summaryExcludedPartial', { count: draftExcluded.partial })}</div>
+                )}
+              </div>
+            )}
           </div>
         </Card>
       )}
@@ -1372,7 +1417,7 @@ export default async function BatchPage({
                     </td>
                     <td className="px-4 py-2.5">{outcome ? <ReprocessOutcomeStatus outcome={outcome} /> : '—'}</td>
                     <td className="max-w-sm px-4 py-2.5">{outcome ? <ReprocessOutcomeRemarks outcome={outcome}
-                      batchId={batchId} from={backHref === '/payroll' ? undefined : backHref} jobId={outcome.jobId} /> : '—'}</td>
+                      batchId={batchId} from={backHref === '/payroll' ? undefined : backHref} jobId={outcome.jobId} payPeriod={batch.payPeriod} /> : '—'}</td>
                   </tr>
                 );
               })}

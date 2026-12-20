@@ -5,6 +5,7 @@ import { startTransition, useActionState, useEffect, useRef, useState, type RefO
 import { useRouter } from 'next/navigation';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ErrorBanner, Field, btnGhost, btnPrimary, inputCls } from '@/components/ui';
+import { MultiSelectPopover } from '@/components/ui/multi-select-popover';
 import { saveHolidayAction, type HolidaySaveResult } from '../actions';
 
 /**
@@ -46,6 +47,25 @@ import { saveHolidayAction, type HolidaySaveResult } from '../actions';
  *
  * Mounted only while open, so every open starts from the server's values — a cancelled edit cannot leak
  * into the next one, and the Add dialog always opens on today's date.
+ *
+ * 2f9fa1de (stage 1) — THE SETUP THE OWNER APPROVED:
+ *   · NATIONAL / STATE IS A SEARCHABLE MULTI-SELECT (components/ui/multi-select-popover.tsx): nothing picked is
+ *     National, otherwise one or more states. It posts `statesPosted` plus one `states` per state, so the action can
+ *     tell "National" (marker, no states) from "not on the form" (no marker: leave the scope alone). The service
+ *     writes one row per state tied by a set id, and edits or removes the whole set. Offered only for a country whose
+ *     pack lists states; any other country is National.
+ *   · COUNTRY shows its name in the reader's language, e.g. "Malaysia (MY)" (the page builds the labels with
+ *     Intl.DisplayNames).
+ *   · HOLIDAY TYPE offers Public Holiday and Company Holiday. An existing Optional row shows "Optional (no longer
+ *     offered)" and keeps it; nothing new becomes Optional. A Company Holiday never applies to everyone: on Add it
+ *     asks which Holiday Group it belongs to ("Applies to", `scopeOwner` = `group:<id>`), on Edit an unscoped row
+ *     cannot become one (the service refuses, and the dialog says how). Companies are NOT offered here: a
+ *     company-scoped holiday row REPLACES that company's whole calendar for the year (core/holidays.ts Step 1,
+ *     ADR-0055 single-winner), so one "Family Day" would wipe every public holiday of the company's staff. A
+ *     Holiday Group's own day is added on top of its calendar instead. Existing company rows keep their fixed label.
+ *   · "GAZETTED PUBLIC HOLIDAY" replaces the Tentative box and is its inverse (gazetted = !tentative; the stored
+ *     column is unchanged). Public Holidays only; ticked by default on Add (owner decision). It posts
+ *     `gazettedPosted` so an unticked box is told apart from a box that was not shown.
  */
 
 /** Every visible string, resolved by the server page. Add and Edit pass different title/hint. */
@@ -56,16 +76,29 @@ export type HolidayDialogLabels = {
   namePlaceholder: string;
   date: string;
   nationalState: string;
-  /** Under the picker: what National means and what choosing a state does. */
+  /** Under the picker: what National means and what choosing states does. */
   nationalStateHint: string;
-  /** The picker's first option. */
+  /** The picker's text when nothing is chosen: National. */
   national: string;
+  statesSearch: string;
+  statesSelectAll: string;
+  statesClear: string;
+  /** "{count} states" with the placeholder left in; filled here. */
+  statesSelectedTemplate: string;
+  /** "No state matches “{query}”." with the placeholder left in; filled here. */
+  statesNoMatchTemplate: string;
   /** Under the fixed label of a business-group / holiday-group row. */
   scopeFixedHint: string;
   holidayType: string;
   country: string;
   active: string;
-  tentative: string;
+  gazetted: string;
+  gazettedHint: string;
+  appliesTo: string;
+  appliesToPlaceholder: string;
+  appliesToHint: string;
+  /** Shown when an unscoped row is switched to Company Holiday on Edit. */
+  companyTypeNeedsScope: string;
   submit: string;
   saving: string;
   cancel: string;
@@ -80,25 +113,31 @@ export type HolidayDialogFilter = { country: string; year: string; page: string;
 export type HolidayDialogInitial = {
   name: string;
   holidayDate: string;
-  /** '' = national; otherwise a state label from the country's pack. */
-  state: string;
+  /** [] = National; otherwise state labels from the country's pack (one holiday, one row per state). */
+  states: string[];
   holidayType: string;
   country: string;
   active: boolean;
+  /** The stored flag; the dialog shows its inverse as "Gazetted Public Holiday". */
   tentative: boolean;
 };
 
+export type HolidayDialogOption = { value: string; label: string };
+
 type FormProps = {
-  /** null = adding; an id = editing that row. */
+  /** null = adding; an id = editing that holiday (any row of its set). */
   id: string | null;
   initial: HolidayDialogInitial;
   /** A business-group / holiday-group row's scope label, shown read-only in place of the picker; null for
    *  a national or state row. */
   fixedScope: string | null;
-  countryOptions: readonly string[];
+  /** ISO code and its name in the reader's language, e.g. { value: 'MY', label: 'Malaysia (MY)' }. */
+  countryOptions: readonly HolidayDialogOption[];
   /** Per ISO country code, the pack's state labels. A country with no pack lists none: National only. */
   statesByCountry: Record<string, readonly string[]>;
-  typeOptions: readonly { value: string; label: string }[];
+  typeOptions: readonly HolidayDialogOption[];
+  /** What a Company Holiday may belong to on Add: the Holiday Groups, as `group:<id>` values. */
+  scopeOwners: readonly HolidayDialogOption[];
   filter: HolidayDialogFilter;
   labels: HolidayDialogLabels;
 };
@@ -145,6 +184,7 @@ function HolidayForm({
   countryOptions,
   statesByCountry,
   typeOptions,
+  scopeOwners,
   filter,
   labels,
   nameRef,
@@ -160,13 +200,21 @@ function HolidayForm({
   );
   const [name, setName] = useState(initial.name);
   const [holidayDate, setHolidayDate] = useState(initial.holidayDate);
-  const [holidayState, setHolidayState] = useState(initial.state);
+  const [holidayStates, setHolidayStates] = useState<string[]>(initial.states);
   const [holidayType, setHolidayType] = useState(initial.holidayType);
   const [country, setCountry] = useState(initial.country);
   const [active, setActive] = useState(initial.active);
-  const [tentative, setTentative] = useState(initial.tentative);
+  const [gazetted, setGazetted] = useState(!initial.tentative);
+  const [scopeOwner, setScopeOwner] = useState('');
 
   const stateOptions = statesByCountry[country] ?? [];
+  const countryLabel = countryOptions.find((o) => o.value === country)?.label ?? country;
+  const isCompany = holidayType === 'company';
+  const isPublic = holidayType === 'public';
+  // A Company Holiday on Add asks what it belongs to; an existing row's scope is fixed (fixedScope), and an unscoped
+  // row cannot become one here (the service refuses; the hint says how).
+  const asksOwner = isCompany && !id && !fixedScope;
+  const companyNeedsScope = isCompany && !!id && !fixedScope;
 
   // The close goes through a ref so the effect fires once per RESULT (each submit returns a fresh object)
   // rather than every time the parent hands down a new arrow. The action has already revalidated the
@@ -249,59 +297,11 @@ function HolidayForm({
             className={`${inputCls} font-mono tabular-nums`}
           />
         </Field>
-        <div className="flex flex-col gap-1.5">
-          {/* National / State. A business-group / holiday-group row shows its fixed label and posts NO
-              state field — the action reads the field's presence, the service refuses a change anyway. */}
-          {fixedScope ? (
-            <>
-              <Field label={labels.nationalState}>
-                <input className={inputCls} value={fixedScope} readOnly disabled />
-              </Field>
-              <p className="text-xs text-muted-foreground">{labels.scopeFixedHint}</p>
-            </>
-          ) : (
-            <>
-              <Field label={labels.nationalState}>
-                <select
-                  name="state"
-                  value={holidayState}
-                  onChange={(e) => setHolidayState(e.target.value)}
-                  className={inputCls}
-                >
-                  <option value="">{labels.national}</option>
-                  {stateOptions.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <p className="text-xs text-muted-foreground">{labels.nationalStateHint}</p>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label={labels.holidayType}>
-          <select
-            name="holidayType"
-            value={holidayType}
-            onChange={(e) => setHolidayType(e.target.value)}
-            className={inputCls}
-          >
-            {typeOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </Field>
         <Field label={labels.country}>
           {/* Fixed on edit: updateHoliday takes no country, and the leave/attendance counters match a
               holiday on company.country — re-homing a row is a delete and an add. */}
           {id ? (
-            <input className={inputCls} value={country} readOnly disabled />
+            <input className={inputCls} value={countryLabel} readOnly disabled />
           ) : (
             <select
               name="country"
@@ -309,14 +309,14 @@ function HolidayForm({
               onChange={(e) => {
                 const next = e.target.value;
                 setCountry(next);
-                // A state belongs to one country: switching country drops a state the new one lacks.
-                if (holidayState && !(statesByCountry[next] ?? []).includes(holidayState)) setHolidayState('');
+                // A state belongs to one country: switching country drops the states the new one lacks.
+                setHolidayStates((chosen) => chosen.filter((s) => (statesByCountry[next] ?? []).includes(s)));
               }}
               className={inputCls}
             >
               {countryOptions.map((c) => (
-                <option key={c} value={c}>
-                  {c}
+                <option key={c.value} value={c.value}>
+                  {c.label}
                 </option>
               ))}
             </select>
@@ -324,7 +324,82 @@ function HolidayForm({
         </Field>
       </div>
 
-      <div className="flex flex-wrap items-center gap-6">
+      <Field label={labels.holidayType}>
+        <select
+          name="holidayType"
+          value={holidayType}
+          onChange={(e) => setHolidayType(e.target.value)}
+          className={inputCls}
+        >
+          {typeOptions.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      {/* National / State, or what a Company Holiday belongs to. A business-group / holiday-group row shows its
+          fixed label and posts NO scope field — the action reads the marker's presence, the service refuses a
+          change anyway. */}
+      {fixedScope ? (
+        <div className="flex flex-col gap-1.5">
+          <Field label={labels.nationalState}>
+            <input className={inputCls} value={fixedScope} readOnly disabled />
+          </Field>
+          <p className="text-xs text-muted-foreground">{labels.scopeFixedHint}</p>
+        </div>
+      ) : asksOwner ? (
+        <div className="flex flex-col gap-1.5">
+          <Field label={labels.appliesTo}>
+            <select
+              name="scopeOwner"
+              required
+              value={scopeOwner}
+              onChange={(e) => setScopeOwner(e.target.value)}
+              className={inputCls}
+            >
+              <option value="">{labels.appliesToPlaceholder}</option>
+              {scopeOwners.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <p className="text-xs text-muted-foreground">{labels.appliesToHint}</p>
+        </div>
+      ) : companyNeedsScope ? (
+        <p role="note" className="text-xs text-amber-700 dark:text-amber-400">{labels.companyTypeNeedsScope}</p>
+      ) : (
+        <div className="flex flex-col gap-1.5" data-testid="holiday-states">
+          {/* The marker says the picker was on the form: no `states` under it means National. */}
+          <input type="hidden" name="statesPosted" value="1" />
+          {stateOptions.length > 0 ? (
+            <MultiSelectPopover
+              label={labels.nationalState}
+              allLabel={labels.national}
+              options={stateOptions.map((s) => ({ id: s, name: s }))}
+              selected={new Set(holidayStates)}
+              // Kept in the pack's order, whatever order they were ticked in.
+              onChange={(next) => setHolidayStates(stateOptions.filter((s) => next.has(s)))}
+              name="states"
+              searchPlaceholder={labels.statesSearch}
+              selectAllLabel={labels.statesSelectAll}
+              clearAllLabel={labels.statesClear}
+              selectedCount={(n) => (n === 1 ? holidayStates[0] ?? '' : labels.statesSelectedTemplate.replace('{count}', String(n)))}
+              emptyLabelFor={(q) => labels.statesNoMatchTemplate.replace('{query}', q)}
+            />
+          ) : (
+            <Field label={labels.nationalState}>
+              <input className={inputCls} value={labels.national} readOnly disabled />
+            </Field>
+          )}
+          <p className="text-xs text-muted-foreground">{labels.nationalStateHint}</p>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3">
         <label className="flex items-center gap-2 text-sm text-muted-foreground">
           <input
             type="checkbox"
@@ -335,17 +410,23 @@ function HolidayForm({
           />
           {labels.active}
         </label>
-        {/* ADR-0063: a not-yet-gazetted date, loaded provisionally — it still counts as a holiday. */}
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          <input
-            type="checkbox"
-            name="tentative"
-            checked={tentative}
-            onChange={(e) => setTentative(e.target.checked)}
-            className="size-4"
-          />
-          {labels.tentative}
-        </label>
+        {/* 2f9fa1de — the stored `tentative` flag, inverted (ADR-0063: a not-yet-gazetted date still counts). */}
+        {isPublic && (
+          <div className="flex flex-col gap-1">
+            <input type="hidden" name="gazettedPosted" value="1" />
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="checkbox"
+                name="gazetted"
+                checked={gazetted}
+                onChange={(e) => setGazetted(e.target.checked)}
+                className="size-4"
+              />
+              {labels.gazetted}
+            </label>
+            <p className="pl-6 text-xs text-muted-foreground">{labels.gazettedHint}</p>
+          </div>
+        )}
       </div>
 
       <div className="mt-1 flex items-center justify-end gap-2">

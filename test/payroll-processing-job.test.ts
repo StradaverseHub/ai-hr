@@ -33,7 +33,11 @@ import {withTenant} from '../db/client';
 import {adminCtx,closeAll,createAppUser,entitledCtx,harnessSnapshot,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
 
 /** The synchronous path's digest for this fixture (test/payroll-lock-equivalence.test.ts, recorded on the base). */
-const GOLDEN='5b4730ac081e0d12377359c31d0c7272bf3440a64fd03495f367398d26343aa6';
+/** 84c6bd0d (4 December 2026): the PCB trace now records [C] unrounded plus `mtdBeforeRounding` and `roundingVersion`,
+ * so the document moved from 5b4730ac… to the value below. No figure moved: the gate 47320075089 document, with
+ * those two members removed and the four MTD legs rounded up to 5 sen as the old trace recorded them, hashes to
+ * exactly 5b4730ac… again. */
+const GOLDEN='388da22ca36c3c9d1e8e73b62c8e464366b01683b7f33ee6263abd57af20ca66';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIMESTAMP=/^\d{4}-\d{2}-\d{2}T/;
 const DROPPED=new Set(['id','createdAt','updatedAt','version','tenantId','batchId','reservedBatchId','appliedBatchId','appliedAt','loanId']);
@@ -67,11 +71,12 @@ async function runUntil(id:string,done:(applied:number)=>boolean,max=200){
 let base:Base;
 beforeAll(async()=>{await migrateTestDb();});
 beforeEach(async()=>{
- // Steps of two employees, one step per chunk transaction, so a test can stop between chunks.
- process.env.PAYROLL_PROCESS_STEP_EMPLOYEES='2';process.env.PAYROLL_PROCESS_CHUNK_BUDGET_MS='1';
+ // Steps of two employees, one step per chunk transaction and one step per engine pass (no set-based group, ADR 0181
+ // J2), so a test can stop between chunks. The first test also runs with groups.
+ process.env.PAYROLL_PROCESS_STEP_EMPLOYEES='2';process.env.PAYROLL_PROCESS_CHUNK_BUDGET_MS='1';process.env.PAYROLL_PROCESS_GROUP_MAX='1';
  await resetDb();base=await seedBase();for(const module of ['payroll','typed_pay_components'])await setModule(base.tenantId,module,'active');await setSetting(base.tenantId,'payroll.reset_enabled',true);
 });
-afterEach(()=>{delete process.env.PAYROLL_PROCESS_STEP_EMPLOYEES;delete process.env.PAYROLL_PROCESS_CHUNK_BUDGET_MS;});
+afterEach(()=>{delete process.env.PAYROLL_PROCESS_STEP_EMPLOYEES;delete process.env.PAYROLL_PROCESS_CHUNK_BUDGET_MS;delete process.env.PAYROLL_PROCESS_GROUP_MAX;});
 afterAll(async()=>{await closeAll();});
 
 /** The payroll wave's equivalence fixture, verbatim. */
@@ -137,7 +142,8 @@ async function fixture(){
 }
 
 describe('payroll processing background job',()=>{
- it('processes the run in chunks to the synchronous path’s exact figures and audit events',async()=>{
+ it.each([['one step per pass','1',4],['set-based groups (ADR 0181 J2)','200',2]] as const)('processes the run in chunks to the synchronous path’s exact figures and audit events: %s',async(_label,groupMax,minChunks)=>{
+  process.env.PAYROLL_PROCESS_GROUP_MAX=groupMax;
   const f=await fixture();
   // The synchronous oracle first (its digest is the base commit's), then reset and process through the job. The
   // audit comparison uses a second synchronous run after a reset, so both sides start from the same history.
@@ -166,8 +172,9 @@ describe('payroll processing background job',()=>{
 
   const done=await runJob(jobId);
   expect(done).toMatchObject({state:'completed',error:null});
-  // begin + three chunks of two employees.
-  expect(Number(done.metrics.chunks)).toBeGreaterThanOrEqual(4);
+  // begin + three chunks of two employees, or begin + one group of the three steps.
+  expect(Number(done.metrics.chunks)).toBeGreaterThanOrEqual(minChunks);
+  if(groupMax!=='1')expect(done.metrics).toMatchObject({processGroups:1,processGroupEmployees:5});
   const viaJob=await f.snapshot();
   expect(viaJob).toEqual(sync);
   expect(await storedTraces()).toBe(5);
@@ -229,7 +236,18 @@ describe('payroll processing background job',()=>{
   // prepare + begin + the first chunk of two employees.
   await runUntil(jobId,applied=>applied>=2);
   const chunks=await owner.client<{ids:string[]}[]>`select array(select jsonb_array_elements_text(payload->'employmentIds')) as ids from bulk_job_step where job_id=${jobId}::uuid and kind='employees' order by seq`;
-  const [paidId]=chunks[0].ids,[laterId]=chunks[2].ids;
+  // The two employees are chosen by label, not by position: the run's employee read has no ORDER BY, so which
+  // employee lands in which chunk is the planner's row order. Devi is hired on 15 May, so a salary edit from 1 May is
+  // refused for her (SalaryBeforeCurrentRecordError); either other kind of employee proves the rule.
+  const paidLabel=chunks[0].ids.map(id=>f.names.get(id)).find(label=>label&&label!=='Devi');
+  // "Not reached yet" is read from the job itself: a chunk whose step is not applied.
+  const pending=await owner.client<{ids:string[]}[]>`select array(select jsonb_array_elements_text(payload->'employmentIds')) as ids from bulk_job_step where job_id=${jobId}::uuid and kind='employees' and state<>'applied' order by seq`;
+  const laterLabel=pending.flatMap(chunk=>chunk.ids).map(id=>f.names.get(id)).find(label=>label&&label!=='Devi');
+  expect(paidLabel,'an employee other than Devi in the chunk already paid').toBeTruthy();
+  expect(laterLabel,'an employee other than Devi in a chunk not reached yet').toBeTruthy();
+  const paidId=f.hired.get(paidLabel!)!.employmentId,laterId=f.hired.get(laterLabel!)!.employmentId;
+  expect(chunks[0].ids).toContain(paidId);
+  expect(chunks[0].ids).not.toContain(laterId);
   const [paidBefore]=await owner.db.select({basic:schema.payslip.basicSalary}).from(schema.payslip).where(eq(schema.payslip.employmentId,paidId));
   expect(paidBefore).toBeDefined();
   // Both edits commit at once: the job holds the company's inputs key only for one chunk, never between chunks.

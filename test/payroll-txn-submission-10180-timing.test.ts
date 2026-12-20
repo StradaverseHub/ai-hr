@@ -1,0 +1,285 @@
+/** ADR 0181 read budgets and access-rule timing for board 6e7d2d2f, Payroll › Transaction Submission (migration 10180,
+ * db/migrations/10180_payroll_txn_submission.sql), on the fictional 71-company / 1,000-employment group fixture
+ * (buildScaleFixture, test/helpers/ai-centre-scale-fixture.ts) with 600 submissions (1,800 rows plus one of 500 rows)
+ * spread over every company, a submitter granted on all 71 companies and reviewers:
+ *  - the four pages (app/payroll/transaction-submission: landing, review, [submissionId] and settings), each rendered as
+ *    one server render (test/helpers/server-tree-snapshot.ts);
+ *  - the six server actions of app/payroll/transaction-submission/actions.ts (createSubmissionAction,
+ *    submissionLookupAction, submissionEditAction, submissionAttachmentAction, submissionReviewAction and
+ *    submissionSettingsAction), called as the browser calls them (session, cookies and translations mocked at the
+ *    Next.js edge only).
+ * Statements and transactions are counted with observeStatements. It proves:
+ *  - budget: no measurement exceeds BUDGETS. Budgets only go down; raising one needs an ADR note;
+ *  - no per-company or per-row loop: a reviewer of all 71 companies costs no more statements than a reviewer of one,
+ *    and the 500-row submission costs no more than a 3-row one;
+ *  - the reads are real: the review list's first page equals an independent owner query, in order;
+ *  - RULE TEXT: 10180 creates new tables with new policies (the caller's own rows, or the company in
+ *    app.payroll_txn_submit_company_ids() / app.payroll_txn_review_company_ids() / app.payroll_admin_company_ids(), each
+ *    asked once per statement as an InitPlan) and changes no existing table, policy or function, so the new text is
+ *    timed alone with EXPLAIN ANALYZE (explainStatements) on the pages' real statements and held to absolute bounds; no
+ *    node over a submission table loops more than once.
+ *  - 10210 (owner answers, 19 Dec 2026, db/migrations/10210_payroll_txn_submission_answers.sql): the new
+ *    payroll_txn_submission_setting rules (the same three company sets, InitPlans) are timed on the settings page's real
+ *    statements, the cut-off save is measured as submissionSettingsAction, the detail page reads one page of rows with
+ *    the count, duplicates and import job folded into its header statement, and the possible-duplicate definer
+ *    (app.payroll_txn_submission_duplicates) is timed over the 500-row submission against the 600 others of its month.
+ * Every measurement is printed as one `TXN_SUBMISSION_BUDGET {json}` line and every plan as `POLICY_TIMING_10180 {json}`.
+ * All names are invented. */
+import {randomUUID} from 'node:crypto';
+import {createElement} from 'react';
+import {sql} from 'drizzle-orm';
+import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
+
+const state=vi.hoisted(()=>({session:undefined as unknown,cookies:{} as Record<string,string>}));
+vi.mock('next/headers',()=>({
+ headers:async()=>new Headers({'x-pathname':'/payroll/transaction-submission'}),
+ cookies:async()=>({get:(name:string)=>name in state.cookies?{name,value:state.cookies[name]}:undefined,
+  getAll:()=>Object.entries(state.cookies).map(([name,value])=>({name,value})),has:(name:string)=>name in state.cookies}),
+}));
+vi.mock('next-intl/server',()=>{
+ const translator=(namespace?:string)=>{
+  const t=(key:string,values?:Record<string,unknown>)=>`${namespace?namespace+'.':''}${key}${values?JSON.stringify(values):''}`;
+  return Object.assign(t,{rich:t,markup:t,raw:(key:string)=>key,has:()=>true});
+ };
+ return {getLocale:async()=>'en',getTranslations:async(arg?:string|{namespace?:string})=>translator(typeof arg==='string'?arg:arg?.namespace)};
+});
+vi.mock('next/cache',async importOriginal=>({...await importOriginal<typeof import('next/cache')>(),revalidatePath:vi.fn(),revalidateTag:vi.fn()}));
+vi.mock('next/navigation',async importOriginal=>({...await importOriginal<typeof import('next/navigation')>(),
+ redirect:vi.fn((url:string)=>{throw Object.assign(new Error(`NEXT_REDIRECT ${url}`),{digest:`NEXT_REDIRECT;replace;${url}`});}),
+ notFound:vi.fn(()=>{throw Object.assign(new Error('NEXT_NOT_FOUND'),{digest:'NEXT_HTTP_ERROR_FALLBACK;404'});})}));
+vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof import('../lib/session')>(),
+ getSession:async()=>state.session,getBrowserCommandSession:async()=>state.session}));
+
+import type {SessionContext} from '../db/client';
+import * as schema from '../db/schema';
+import TransactionSubmissionPage from '../app/payroll/transaction-submission/page';
+import TransactionSubmissionReviewPage from '../app/payroll/transaction-submission/review/page';
+import TransactionSubmissionDetailPage from '../app/payroll/transaction-submission/[submissionId]/page';
+import TransactionSubmissionSettingsPage from '../app/payroll/transaction-submission/settings/page';
+import {createSubmissionAction,submissionAttachmentAction,submissionEditAction,submissionLookupAction,submissionReviewAction,submissionSettingsAction}
+ from '../app/payroll/transaction-submission/actions';
+import {withTenant} from '../db/client';
+import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
+import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
+import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
+import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
+
+type Key='landing'|'review'|'detail'|'settings'|'createSubmissionAction'|'submissionLookupAction'|'submissionEditAction'|'submissionAttachmentAction'
+ |'submissionReviewAction'|'submissionSettingsAction';
+/** Recorded budgets: the largest (transactions, statements) measured over every persona below. Budgets only go down;
+ * raising one needs an ADR note. First recorded from alpha-focused-checks run 50256686134 on this branch (the maxima
+ * measured there). */
+const BUDGETS:Record<Key,{transactions:number;statements:number}>={
+ landing:{transactions:3,statements:7},
+ review:{transactions:3,statements:7},
+ detail:{transactions:2,statements:8},
+ settings:{transactions:4,statements:11},
+ createSubmissionAction:{transactions:1,statements:6},
+ submissionLookupAction:{transactions:1,statements:2},
+ submissionEditAction:{transactions:1,statements:10},
+ submissionAttachmentAction:{transactions:1,statements:6},
+ submissionReviewAction:{transactions:1,statements:5},
+ submissionSettingsAction:{transactions:1,statements:8},
+};
+/** Ceilings for one statement reading a submission table (ms on the CI runner, EXPLAIN ANALYZE overhead included). */
+const PLAN_LIMITS={executionMs:400,planningMs:400};
+const SUBMISSION_TABLE=/payroll_txn_(submission|submitter)/;
+const PERIOD='2026-11';
+let b:Base,fixture:ScaleFixture;
+let submitter:SessionContext,componentId:string,bigId:string,smallId:string;
+const pending:string[]=[];
+const measured:Record<string,{transactions:number;statements:number}>={};
+
+beforeAll(async()=>{
+ await migrateTestDb();await resetDb();b=await seedBase();
+ await setModule(b.tenantId,'payroll','active');
+ await setSetting(b.tenantId,'payroll.individual_txn_pay_enabled',true);
+ fixture=await buildScaleFixture(b,{employments:1000,events:200});
+ const companyId=fixture.singleCompanyId;
+ // The submitter: an ordinary employee of one company, granted on all 71 companies with one Pay Item.
+ const [p]=await owner.db.insert(schema.person).values({tenantId:b.tenantId,fullName:'Fictional Site Clerk SUB1',primaryEmail:`sub1-${randomUUID().slice(0,8)}@fixture.test`})
+  .returning({id:schema.person.id});
+ await owner.db.insert(schema.employment).values({tenantId:b.tenantId,personId:p.id,companyId,employeeCode:'FX-SUB1',hiredOn:'2020-01-01'});
+ const [u]=await owner.db.insert(schema.appUser).values({tenantId:b.tenantId,workosUserId:`user_${randomUUID()}`,personId:p.id}).returning({id:schema.appUser.id});
+ await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:u.id,companyId:null,role:'employee'});
+ submitter={...fixture.personas.single,userId:u.id,roles:['employee'],grants:[{role:'employee',companyId:null}]} as SessionContext;
+ const [c]=await owner.db.execute<{id:string}>(sql`insert into pay_component (tenant_id, code, name, kind)
+  values (${b.tenantId}::uuid, 'TS_SITE', 'Fictional site allowance', 'allowance') returning id`);
+ componentId=c.id;
+ const group=fixture.personas.group.userId!,single=fixture.personas.single.userId!;
+ const employments=fixture.activeEmploymentIds;
+ await owner.client.begin(async tx=>{
+  // Fixture rows are written as the owner with the guards off (they check the caller, which the owner is not).
+  await tx`set local session_replication_role = replica`;
+  await tx`insert into payroll_txn_submitter_grant (tenant_id, app_user_id, company_id, active, created_by)
+   select ${b.tenantId}::uuid, ${u.id}::uuid, c, true, ${group}::uuid from unnest(${fixture.companyIds}::uuid[]) c`;
+  await tx`insert into payroll_txn_submitter_pay_item (grant_id, tenant_id, app_user_id, company_id, component_id)
+   select g.id, g.tenant_id, g.app_user_id, g.company_id, ${componentId}::uuid from payroll_txn_submitter_grant g where g.tenant_id = ${b.tenantId}::uuid`;
+  await tx`insert into payroll_txn_submission_reviewer (tenant_id, app_user_id, company_id, created_by)
+   select ${b.tenantId}::uuid, ${group}::uuid, c, ${group}::uuid from unnest(${fixture.companyIds}::uuid[]) c
+   union all select ${b.tenantId}::uuid, ${single}::uuid, ${companyId}::uuid, ${group}::uuid`;
+  // 600 submissions over every company and status, three rows and two history lines each.
+  await tx`insert into payroll_txn_submission (tenant_id, company_id, pay_period, ref_year, ref_seq, reference, status, version, round, submitted_by,
+    submitter_name, submitted_at, created_at)
+   select ${b.tenantId}::uuid, (${fixture.companyIds}::uuid[])[1 + (i % ${fixture.companyIds.length}::int)], ${PERIOD}, 2026, i, 'TS-2026-' || lpad(i::text, 5, '0'),
+    (array['draft','submitted','in_review','returned','resubmitted','confirmed','partly_transferred','transferred','rejected','withdrawn'])[1 + (i % 10)],
+    1, case when i % 10 = 0 then 0 else 1 end, ${u.id}::uuid, 'Fictional Site Clerk SUB1', now() - make_interval(hours => i), now() - make_interval(hours => i)
+   from generate_series(1, 600) i`;
+  await tx`insert into payroll_txn_submission_line (tenant_id, submission_id, company_id, submitter_user_id, line_no, employment_id, employee_code,
+    employee_name, component_id, txn_date, amount)
+   select x.tenant_id, x.id, x.company_id, x.submitted_by, n, (${employments}::uuid[])[1 + ((x.ref_seq * 3 + n) % ${employments.length}::int)], 'FX-' || n,
+    'Fictional Person', ${componentId}::uuid, ${PERIOD+'-10'}::date, 10 + n
+   from payroll_txn_submission x cross join generate_series(1, 3) n where x.tenant_id = ${b.tenantId}::uuid`;
+  await tx`insert into payroll_txn_submission_action (tenant_id, submission_id, company_id, submitter_user_id, action, actor_user_id, actor_name, round)
+   select x.tenant_id, x.id, x.company_id, x.submitted_by, a, x.submitted_by, 'Fictional Site Clerk SUB1', 0
+   from payroll_txn_submission x cross join unnest(array['created','submitted']) a where x.tenant_id = ${b.tenantId}::uuid`;
+ });
+ // One 500-row submission in the single company, submitted; one 3-row submission beside it for the no-per-row check.
+ const make=async(rows:number,seq:number)=>{
+  const [x]=await owner.client<{id:string}[]>`insert into payroll_txn_submission (tenant_id, company_id, pay_period, ref_year, ref_seq, reference, status, round,
+    submitted_by, submitter_name, submitted_at) values (${b.tenantId}::uuid, ${companyId}::uuid, ${PERIOD}, 2026, ${seq}::int, ${'TS-2026-'+String(seq).padStart(5,'0')},
+    'submitted', 1, ${u.id}::uuid, 'Fictional Site Clerk SUB1', now()) returning id`;
+  await owner.client.begin(async tx=>{await tx`set local session_replication_role = replica`;
+   await tx`insert into payroll_txn_submission_line (tenant_id, submission_id, company_id, submitter_user_id, line_no, employment_id, employee_code, employee_name,
+     component_id, txn_date, amount)
+    select ${b.tenantId}::uuid, ${x.id}::uuid, ${companyId}::uuid, ${u.id}::uuid, n, (${employments}::uuid[])[1 + (n % ${employments.length}::int)], 'FX-' || n,
+     'Fictional Person', ${componentId}::uuid, ${PERIOD+'-10'}::date, 10 + n from generate_series(1, ${rows}::int) n`;});
+  return x.id;
+ };
+ bigId=await make(500,9001);smallId=await make(3,9002);
+ for(let i=0;i<4;i++)pending.push(await make(3,9100+i));
+ await owner.db.execute(sql`analyze public.payroll_txn_submission, public.payroll_txn_submission_line, public.payroll_txn_submission_action,
+  public.payroll_txn_submitter_grant, public.payroll_txn_submitter_pay_item, public.payroll_txn_submission_reviewer, public.employment, public.person, public.company`);
+},300_000);
+afterAll(async()=>{console.log('TXN_SUBMISSION_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
+
+type Persona='submitter'|'group'|'single';
+const ctxOf=(persona:Persona):SessionContext=>persona==='submitter'?submitter:{...fixture.personas[persona]};
+async function measure<T>(key:Key,label:string,persona:Persona,work:()=>Promise<T>){
+ state.session=ctxOf(persona);state.cookies={};
+ const observed=await observeStatements(()=>work().catch((error:unknown)=>{
+  const digest=(error as {digest?:unknown})?.digest;if(typeof digest==='string'&&digest.startsWith('NEXT_'))return {redirect:digest} as T;throw error;}));
+ const row={key,label,persona,transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms)};
+ console.log('TXN_SUBMISSION_BUDGET '+JSON.stringify(row));
+ measured[`${key}|${label}|${persona}`]={transactions:row.transactions,statements:row.statements};
+ expect(row.transactions,`${key} ${label} ${persona} transactions`).toBeGreaterThan(0);
+ expect(row.transactions,`${key} ${label} ${persona} transactions`).toBeLessThanOrEqual(BUDGETS[key].transactions);
+ expect(row.statements,`${key} ${label} ${persona} statements`).toBeLessThanOrEqual(BUDGETS[key].statements);
+ return {...observed,row};
+}
+async function timed(label:string,statements:readonly Captured[]){
+ const explained=await explainStatements(statements);
+ const reads=explained.filter(e=>SUBMISSION_TABLE.test(e.sql));
+ expect(reads.length,`${label} reads a submission table`).toBeGreaterThan(0);
+ for(const e of reads){
+  console.log('POLICY_TIMING_10180 '+JSON.stringify({migration:'10180',label,sql:e.sql.slice(0,160),executionMs:e.executionMs,planningMs:e.planningMs,hotspots:e.hotspots.slice(0,4)}));
+  expect(e.error,`${label}: ${e.sql.slice(0,80)}`).toBeUndefined();
+  expect(e.executionMs??0,`${label}: execution ms`).toBeLessThanOrEqual(PLAN_LIMITS.executionMs);
+  expect(e.planningMs??0,`${label}: planning ms`).toBeLessThanOrEqual(PLAN_LIMITS.planningMs);
+  // Submissions, grants and reviewer rows are scanned once per statement; a page's child rows (lines, history) at most
+  // once per listed submission (a page is at most 51 rows), never once per submission of the tenant.
+  const perRow=e.hotspots.filter(h=>h.relation!=null&&SUBMISSION_TABLE.test(h.relation)&&(
+   /^payroll_txn_(submission|submitter_grant|submission_reviewer)$/.test(h.relation)?h.loops>1:h.loops>51));
+  expect(perRow,`${label}: submissions and grants scanned once per statement: ${JSON.stringify(e.hotspots.slice(0,4))}`).toEqual([]);
+ }
+}
+function linksTo(tree:unknown,prefix:string):string[]{
+ const out:string[]=[];
+ const walk=(node:unknown)=>{
+  if(node===null||typeof node!=='object')return;
+  if(Array.isArray(node)){node.forEach(walk);return;}
+  const n=node as Record<string,unknown>;
+  const href=(n.props as {href?:unknown}|undefined)?.href;
+  if(typeof href==='string'&&href.startsWith(prefix)){const id=href.slice(prefix.length).split(/[?#/]/)[0];if(/^[0-9a-f-]{36}$/.test(id)&&!out.includes(id))out.push(id);}
+  Object.values(n).forEach(walk);
+ };
+ walk(tree);return out;
+}
+
+describe('6e7d2d2f: the Transaction Submission pages at group scale',()=>{
+ it('renders each page in a bounded number of reads, without a per-company or per-row cost, on the same rows as an independent query',async()=>{
+  state.session=ctxOf('submitter');await serverTreeSnapshot(createElement(TransactionSubmissionPage,{searchParams:Promise.resolve({})}));
+  const landing=await measure('landing','mine','submitter',()=>serverTreeSnapshot(createElement(TransactionSubmissionPage,{searchParams:Promise.resolve({})})));
+  await measure('landing','filtered','submitter',()=>serverTreeSnapshot(createElement(TransactionSubmissionPage,{searchParams:Promise.resolve({status:'returned',month:PERIOD,q:'TS-2026'})})));
+  const reviewAll=await measure('review','all','group',()=>serverTreeSnapshot(createElement(TransactionSubmissionReviewPage,{searchParams:Promise.resolve({})})));
+  const reviewOne=await measure('review','one','single',()=>serverTreeSnapshot(createElement(TransactionSubmissionReviewPage,{searchParams:Promise.resolve({})})));
+  expect(reviewAll.row.statements,'71 companies cost no more statements than one').toBeLessThanOrEqual(reviewOne.row.statements);
+  // The review list's first page: the review queue's statuses in every company, newest first.
+  const expected=Array.from(await owner.db.execute<{id:string}>(sql`select x.id from payroll_txn_submission x where x.tenant_id = ${b.tenantId}::uuid
+   and x.status in ('submitted','resubmitted','in_review','confirmed','partly_transferred') order by x.created_at desc, x.id desc limit 25`)).map(r=>r.id);
+  expect(expected.length).toBe(25);
+  expect(linksTo(reviewAll.result,'/payroll/transaction-submission/')).toEqual(expected);
+  const big=await measure('detail','500 rows','group',()=>serverTreeSnapshot(createElement(TransactionSubmissionDetailPage,{params:Promise.resolve({submissionId:bigId}),searchParams:Promise.resolve({})})));
+  const small=await measure('detail','3 rows','group',()=>serverTreeSnapshot(createElement(TransactionSubmissionDetailPage,{params:Promise.resolve({submissionId:smallId}),searchParams:Promise.resolve({})})));
+  expect(big.row.statements,'500 rows cost no more statements than 3').toBeLessThanOrEqual(small.row.statements);
+  await measure('detail','submitter','submitter',()=>serverTreeSnapshot(createElement(TransactionSubmissionDetailPage,{params:Promise.resolve({submissionId:bigId}),searchParams:Promise.resolve({})})));
+  const settings=await measure('settings','group','group',()=>serverTreeSnapshot(createElement(TransactionSubmissionSettingsPage,{searchParams:Promise.resolve({company:fixture.singleCompanyId})})));
+  await measure('settings','single','single',()=>serverTreeSnapshot(createElement(TransactionSubmissionSettingsPage,{searchParams:Promise.resolve({})})));
+
+  // Migration 10180: the new read rules on the pages' real statements.
+  await timed('landing',landing.statements);
+  await timed('review all',reviewAll.statements);
+  await timed('review one',reviewOne.statements);
+  await timed('detail',big.statements);
+  await timed('settings',settings.statements);
+ },300_000);
+});
+
+describe('6e7d2d2f: the Transaction Submission actions at group scale',()=>{
+ it('creates, looks up, edits, attaches, reviews and grants in a bounded number of reads',async()=>{
+  const form=(values:Record<string,string|File>)=>{const f=new FormData();for(const [k,v] of Object.entries(values))f.set(k,v);return f;};
+  const created=await measure('createSubmissionAction','create','submitter',()=>createSubmissionAction(form({companyId:fixture.singleCompanyId,payPeriod:PERIOD,description:'Fictional'})));
+  const navigate=(created.result as {navigate:string}).navigate;
+  expect(navigate).toMatch(/^\/payroll\/transaction-submission\/[0-9a-f-]{36}$/);
+  const draftId=navigate.split('/').pop()!;
+  const lookup=await measure('submissionLookupAction','employees','submitter',()=>submissionLookupAction({kind:'employees',companyId:fixture.singleCompanyId,payPeriod:PERIOD,term:'Fictional'}));
+  const employees=(lookup.result as {ok:true;employees:{employmentId:string}[]}).employees;
+  expect(employees.length).toBeGreaterThan(0);
+  const version=async()=>(await owner.client<{version:number}[]>`select version from payroll_txn_submission where id = ${draftId}::uuid`)[0].version;
+  const added=await measure('submissionEditAction','addLine','submitter',async()=>submissionEditAction({op:'addLine',id:draftId,expectedVersion:await version(),
+   line:{employmentId:employees[0].employmentId,componentId,txnDate:`${PERIOD}-10`,unit:null,quantity:null,amount:'25.00',remarks:null}}));
+  expect(added.result).toMatchObject({ok:true});
+  const csv=['Employee ID,Pay Item,Effective Date,Amount',...Array.from({length:40},(_,i)=>`FX-SUB1,TS_SITE,${PERIOD}-${String(1+i%28).padStart(2,'0')},${10+i}.00`)].join('\n');
+  const imported=await measure('submissionEditAction','import 40','submitter',async()=>submissionEditAction({op:'import',id:draftId,expectedVersion:await version(),csvText:csv}));
+  expect(imported.result).toMatchObject({ok:true});
+  const attached=await measure('submissionAttachmentAction','pdf','submitter',()=>submissionAttachmentAction(form({id:draftId,
+   file:new File([new TextEncoder().encode('%PDF-1.4\n% fictional\n')],'timesheet.pdf',{type:'application/pdf'})})));
+  expect(attached.result).toEqual({ok:true});
+  const submitted=await measure('submissionEditAction','submit','submitter',async()=>submissionEditAction({op:'submit',id:draftId,expectedVersion:await version()}));
+  expect(submitted.result).toMatchObject({ok:true});
+  for(const [i,persona] of (['group','single'] as const).entries()){
+   const id=pending[i];
+   const v=(await owner.client<{version:number}[]>`select version from payroll_txn_submission where id = ${id}::uuid`)[0].version;
+   const r=await measure('submissionReviewAction','start',persona,()=>submissionReviewAction({op:'start',id,expectedVersion:v}));
+   expect(r.result,persona).toMatchObject({ok:true});
+  }
+  for(const persona of ['group','single'] as const){
+   const r=await measure('submissionSettingsAction','grant',persona,()=>submissionSettingsAction({op:'grant',companyId:fixture.singleCompanyId,
+    appUserId:submitter.userId!,active:true,componentIds:[componentId]}));
+   expect(r.result,persona).toEqual({ok:true});
+  }
+  await measure('submissionLookupAction','payItems','group',()=>submissionLookupAction({kind:'payItems',companyId:fixture.singleCompanyId}));
+  // 10210: the company's cut-off day (owner, 19 Dec 2026).
+  const cutoff=await measure('submissionSettingsAction','cutoff','group',()=>submissionSettingsAction({op:'cutoff',companyId:fixture.singleCompanyId,cutoffDay:25}));
+  expect(cutoff.result).toEqual({ok:true});
+  const [saved]=await owner.client<{cutoff_day:number}[]>`select cutoff_day from payroll_txn_submission_setting where company_id = ${fixture.singleCompanyId}::uuid`;
+  expect(saved.cutoff_day).toBe(25);
+ },300_000);
+});
+
+describe('6e7d2d2f (10210): possible duplicates at group scale',()=>{
+ it('reads the possible duplicates of a 500-row submission in one bounded statement',async()=>{
+  // The 500-row submission's rows match rows of the 600 others of the month by employee, Pay Item and amount; the
+  // definer answers for the caller's own submission in one statement, whatever the number of rows.
+  const observed=await observeStatements(()=>withTenant(submitter,tx=>tx.execute<{n:number}>(sql`select count(*)::int as n
+   from app.payroll_txn_submission_duplicates(${bigId}::uuid)`),{readOnlySnapshot:true}));
+  const [r]=observed.result as unknown as {n:number}[];
+  const [expected]=await owner.client<{n:number}[]>`select count(distinct l.id)::int as n from payroll_txn_submission_line l
+   join payroll_txn_submission_line o on o.employment_id = l.employment_id and o.component_id = l.component_id and o.amount = l.amount and o.submission_id <> l.submission_id
+   join payroll_txn_submission x on x.id = o.submission_id
+   where l.submission_id = ${bigId}::uuid and x.pay_period = ${PERIOD} and x.company_id = ${fixture.singleCompanyId}::uuid
+     and x.status in ('submitted','in_review','resubmitted','confirmed','partly_transferred','transferred')`;
+  expect(r.n).toBe(expected.n);
+  await timed('duplicates',observed.statements);
+ },300_000);
+});

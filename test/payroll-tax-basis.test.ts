@@ -15,7 +15,7 @@ import {setStatutoryProfileMY} from '../localization/my/statutory';
 import {createBatch,generatePayslips} from '../core/payroll';
 import {seedPayrollCycleCatalog} from '../core/payroll-cycle';
 import {previewPayrollHistoryUpload,confirmPayrollHistoryUpload} from '../core/payroll-history-revisions';
-import {previewTaxBasisRecalculation,confirmTaxBasisRecalculation,taxBasisOptions,getTaxBasisBatch,listTaxBasisBatches,listTaxBasisHistory,continueTaxBasisBatch,recoverTaxBasisBatch} from '../core/payroll-tax-basis';
+import {previewTaxBasisRecalculation,confirmTaxBasisRecalculation,taxBasisOptions,searchCurrentTaxBasisEmployees,getTaxBasisBatch,listTaxBasisBatches,listTaxBasisHistory,continueTaxBasisBatch,recoverTaxBasisBatch} from '../core/payroll-tax-basis';
 import {requestTaxBasisGroupPreview,requestTaxBasisGroupConfirmation,readTaxBasisGroupProgress,listQueuedTaxBasisRuns,taxBasisGroupJobHandler} from '../core/payroll-tax-basis-group';
 import {taxBasisSourceRowsTx,hashTaxBasisSource,readEffectiveTaxBasesTx} from '../core/payroll-tax-basis-read';
 import {lockPayrollHistoryWriteTx} from '../core/payroll-history-lock';
@@ -260,12 +260,19 @@ describe('authorized immutable historical income tax corrections',()=>{
   await expect(confirm(p)).rejects.toThrow(/access/);expect(await listTaxBasisBatches(narrowed)).toEqual([]);
   await expect(previewTaxBasisRecalculation(ctx,{...selection(),companyId:randomUUID()})).rejects.toThrow(/access|unavailable/);
  });
- it('retains original employer scope after a transfer without borrowing destination history',async()=>{
+ // Updated deliberately for the owner decision of 26 November 2026 ("Automatic group TP3", board 4ce2c481). Live PCB now
+ // takes the same person's EARLIER months at other group companies as a previous-employer opening, and the preview shows
+ // them read-only. Correction authority is unchanged: the original employer still corrects only its own months, and a
+ // company the person moved to LATER is never shown or used as earlier history.
+ it('retains original employer scope after a transfer and never takes later destination history as an opening',async()=>{
   const other=await createCompany(ctx,{legalName:'Fictional destination employer',country:'MY',currency:'MYR'});
   await owner.db.update(schema.employment).set({companyId:other.id}).where(eq(schema.employment.id,employee));
   const originalCompanyOnly={...ctx,grants:[{role:'hr_admin',companyId:b.companyId}]};
-  const options=await taxBasisOptions(originalCompanyOnly);expect(options.employees).toContainEqual(expect.objectContaining({id:employee,companyId:b.companyId}));
-  const p=await previewTaxBasisRecalculation(originalCompanyOnly,selection());expect(p.employees[0].status).toBe('ready');const batch=await confirmTaxBasisRecalculation(originalCompanyOnly,{previewId:p.previewId,previewHash:p.previewHash});expect((await getTaxBasisBatch(ctx,batch.id))?.completedCount).toBe(1);
+  // 8a648e1b: Selected Employees searches instead of preloading; its history part finds the employee under the original
+  // company that paid them, never under the destination the caller may not view.
+  const found=await searchCurrentTaxBasisEmployees(originalCompanyOnly,null,'0007');expect(found).toContainEqual(expect.objectContaining({id:employee,companyId:b.companyId}));
+  expect(found.filter(line=>line.companyId===other.id)).toEqual([]);expect((await taxBasisOptions(originalCompanyOnly)).employees).toEqual([]);
+  const p=await previewTaxBasisRecalculation(originalCompanyOnly,selection());expect(p.employees[0].status).toBe('ready');expect(p.employees[0].groupOpening).toBeUndefined();const batch=await confirmTaxBasisRecalculation(originalCompanyOnly,{previewId:p.previewId,previewHash:p.previewHash});expect((await getTaxBasisBatch(ctx,batch.id))?.completedCount).toBe(1);
   await expect(previewTaxBasisRecalculation(originalCompanyOnly,{...selection(),companyId:other.id,employmentIds:null})).rejects.toThrow(/access|unavailable/);
   const destination=await previewTaxBasisRecalculation(ctx,{...selection(),companyId:other.id,employmentIds:null});expect(destination.employees).toEqual([]);
  });
@@ -423,7 +430,9 @@ it('invalidates an eligible open run when only owned noncash taxability changes 
  await owner.client`insert into payslip(tenant_id,batch_id,employment_id,basic_salary,gross_pay,other_deductions,total_deductions,net_pay,employer_cost,statutory) values(${b.tenantId}::uuid,${open.batchId}::uuid,${employee}::uuid,5000,5000,0,10,4990,5000,'{"pcb":10,"lp":0,"bases":{"pcb":5000},"componentLines":[]}'::jsonb)`;
  await owner.client`update payroll_batch set status='processed',employee_count=1 where id=${open.batchId}::uuid`;
  await owner.db.update(schema.payComponent).set({includedInPcb:false}).where(eq(schema.payComponent.code,'BIK_OWNED'));
- const preview=await previewTaxBasisRecalculation(ctx,selection());expect(preview.eligibleCount).toBe(1);expect(preview.employees[0].months.every(month=>month.payrollInputsChanged&&month.beforeTaxable===month.taxable)).toBe(true);
+ const preview=await previewTaxBasisRecalculation(ctx,selection());expect(preview.eligibleCount).toBe(1);
+ // d9ded29c — the owned BIK 400.00 was taxable in each saved month and is now not subject to PCB: before = cash + 400.00, after = cash.
+ expect(preview.employees[0].months.every(month=>month.payrollInputsChanged&&month.beforeBenefits===400&&month.benefits===0&&month.beforeTaxable===Math.round((month.taxable+400)*100)/100&&month.difference===-400)).toBe(true);
  await confirm(preview);const [marked]=await owner.db.select().from(schema.payrollBatch).where(eq(schema.payrollBatch.id,open.batchId));expect(marked.needsRecalcAt).not.toBeNull();expect(marked.recalcEmploymentIds).toContain(employee);
  for(const saved of original)expect((await owner.db.select().from(schema.payslip).where(eq(schema.payslip.id,saved.id)))[0]).toEqual(saved);
 });
@@ -454,7 +463,7 @@ it('keeps import source identities and scoped subject pages stable while a repla
   const request=await requestPayrollHistoryConfirm(ctx,{attemptId:draft.attemptId,previewHash:draft.plan.previewHash,confirmReplacement:true,acknowledgeWarnings:true});if(!('jobId' in request))throw new Error('Expected staged history job');
   let staged=false;
   for(let tick=0;tick<50;tick++){await runBulkJobTick(owner.client,{handlers:[payrollHistoryJobHandler]});const [count]=await owner.client<{n:number}[]>`select count(*)::int as n from app.payroll_history_staged_row where stage_id=${request.jobId}::uuid and relation='payroll_history_import_revision'`;if(count.n){staged=true;break;}}
-  expect(staged).toBe(true);expect(await source(ctx)).toEqual(before);expect(await source(self)).toEqual(before);expect((await taxBasisOptions(ctx)).employees.map(person=>person.id)).toEqual([employee]);
+  expect(staged).toBe(true);expect(await source(ctx)).toEqual(before);expect(await source(self)).toEqual(before);expect((await searchCurrentTaxBasisEmployees(ctx,null,'0007')).map(person=>person.id)).toEqual([employee]);
   let completed=false;
   for(let tick=0;tick<100;tick++){await runBulkJobTick(owner.client,{handlers:[payrollHistoryJobHandler]});const [job]=await owner.client<{state:string}[]>`select state from bulk_job where id=${request.jobId}::uuid`;if(job.state==='completed'){completed=true;break;}if(job.state==='failed')throw new Error('History stage failed');}
   expect(completed).toBe(true);expect(await source(ctx)).toEqual([]);expect(await source(self)).toEqual([]);
@@ -483,9 +492,36 @@ it('owns imported BIK once across two historical cycles and reconstructs the com
  expect(snapshots.map(snapshot=>snapshot.owned.bik).sort((a,b)=>a-b)).toEqual([200,300]);expect(snapshots[0].before.bik).toBe(0);expect(snapshots[1].before.bik).toBe(snapshots[0].owned.bik);expect(snapshots[1].cumulative.bik).toBe(500);expect(new Set(snapshots.flatMap(snapshot=>snapshot.ownedEntries.map(entry=>entry.sourceId))).size).toBe(2);
  const preview=await previewTaxBasisRecalculation(ctx,selection());expect(preview.employees[0].months.filter(month=>month.period==='2026-01').map(month=>(month.basis.pcbNonCash as {owned:{bik:number}}).owned.bik).sort((a,b)=>a-b)).toEqual([200,300]);
  await expect(withTenant(ctx,tx=>readEffectiveTaxBasesTx(tx,ctx,sources.map(source=>source.id),{includeImported:true,sameMonth:true}))).rejects.toThrow(/monthly noncash source ownership/);
- // Confirmed imports close the immutable statutory month. Exercise that real endpoint boundary;
- // the same-month reader refusal above is independently required without bypassing a closed period.
- const closed=await owner.db.select().from(schema.payslip);await expect(createBatch(ctx,{companyId:b.companyId,payPeriod:'2026-01'})).rejects.toThrow(/pay period is closed/);expect(await owner.db.select().from(schema.payslip)).toEqual(closed);
+ // 2c3ed4c6 (ADR 2026-12-17 payroll month one record): a confirmed import finalises its employees for the month and
+ // cycle, not the month, so the same-month reader refusal above holds without any closed-period boundary behind it.
+ // Exercise the real endpoint: the AIHR run of the month opens, leaves the import-finalised employee out (named as
+ // skipped, IMPORTED_HISTORY), writes nothing for them, and their imported BIK is owned exactly as before.
+ // The same month also has an employee no import covered: the run pays them from their own sources only. Neither the
+ // run nor its draft tax check reads the skipped employee's imported results (the same-month read above would refuse,
+ // and that refused the whole run before the run's earlier-cycle read was limited to its own employees).
+ const normal=await hireEmployee(ctx,{person:{fullName:'Fictional Normal Pay',primaryEmail:'tax-normal@example.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',employeeCode:'0009',hiredOn:'2025-01-01'});
+ await setCompensation(ctx,{employmentId:normal.employmentId,basicSalary:4000,effectiveFrom:'2025-01-01'});
+ await setStatutoryProfileMY(ctx,{personId:normal.personId,icNumber:'900303035555',taxCategory:1,numChildren:0});
+ const slipsById=async()=>(await owner.db.select().from(schema.payslip)).sort((x,y)=>x.id.localeCompare(y.id));
+ const imported=await slipsById();
+ const run=await createBatch(ctx,{companyId:b.companyId,payPeriod:'2026-01'});
+ const checkId=await requestDraftTaxReadiness(ctx,run.batchId,randomUUID());
+ let check=await readDraftTaxReadiness(ctx,run.batchId,checkId,0);
+ for(let attempt=0;attempt<15&&check.state!=='done';attempt++){
+  await runBulkJobTick(owner.client,{handlers:[draftTaxReadinessJobHandler]});
+  check=await readDraftTaxReadiness(ctx,run.batchId,checkId,0);
+  expect(check.state).not.toBe('failed');
+ }
+ expect(check).toMatchObject({state:'done',blockers:0,rows:[]});
+ const generated=await generatePayslips(ctx,{batchId:run.batchId});
+ const skipped='skipped' in generated&&Array.isArray(generated.skipped)?generated.skipped as {employmentId:string;reason:string}[]:[];
+ expect(skipped.filter(row=>row.reason==='IMPORTED_HISTORY').map(row=>row.employmentId)).toEqual([employee]);
+ const runSlips=await owner.db.select({employmentId:schema.payslip.employmentId,basic:schema.payslip.basicSalary}).from(schema.payslip).where(eq(schema.payslip.batchId,run.batchId));
+ expect(runSlips.find(slip=>slip.employmentId===normal.employmentId)?.basic).toBe('4000.00');
+ expect(runSlips.filter(slip=>slip.employmentId===employee)).toEqual([]);
+ expect((await slipsById()).filter(slip=>slip.batchId!==run.batchId)).toEqual(imported);
+ const after=await withTenant(ctx,tx=>readEffectiveTaxBasesTx(tx,ctx,sources.map(source=>source.id),{includeImported:true}));
+ expect(sources.map(source=>(after.get(source.id)!.basis.pcbNonCash as {owned:{bik:number}}).owned.bik)).toEqual(snapshots.map(snapshot=>snapshot.owned.bik));
 
 });
 

@@ -90,16 +90,17 @@ const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
 const TABS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const;
 
 /**
- * Slice ONE tab's rendered block out of leave-type-tabs.tsx: from its own `{activeTab === 'x' && (` gate
+ * Slice ONE tab's rendered block out of leave-type-tabs.tsx: from its own `{drawn('x') && (` gate (3ac01b97: a tab is
+ * drawn while active or once left, and hidden unless active)
  * to the next tab's. This is the direct successor of the old `generalSegment()` / `customSegment()`
  * card-title slices — same technique, new container — and it is what lets every "…lives in THIS part of
  * the screen, and only there" assertion below survive the rewrite intact.
  */
 function tabSegment(key: (typeof TABS)[number]): string {
-  const start = tabsSrc.indexOf(`{activeTab === '${key}' && (`);
+  const start = tabsSrc.indexOf(`{drawn('${key}') && (`);
   expect(start, `tab '${key}' has no gated block`).toBeGreaterThan(-1);
   const next = TABS.slice(TABS.indexOf(key) + 1)
-    .map((k) => tabsSrc.indexOf(`{activeTab === '${k}' && (`))
+    .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
     .find((i) => i > start);
   return tabsSrc.slice(start, next ?? tabsSrc.length);
 }
@@ -137,7 +138,8 @@ describe('e1a51aea · reusable sub-step control', () => {
       "export const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const",
     );
     for (const key of TABS) {
-      expect(tabsSrc.includes(`{activeTab === '${key}' && (`), `tab '${key}' gated`).toBe(true);
+      expect(tabsSrc.includes(`{drawn('${key}') && (`), `tab '${key}' gated`).toBe(true);
+      expect(tabsSrc.includes(`hidden={activeTab !== '${key}'}`), `tab '${key}' hidden unless active`).toBe(true);
     }
     // NO nested bar: the sub-step walk is the thing being replaced, so re-creating one inside a tab would
     // reintroduce exactly the arrangement IA §1.2 names as the defect.
@@ -165,15 +167,17 @@ describe('e1a51aea · reusable sub-step control', () => {
 });
 
 describe('e1a51aea · Details keeps the existing General content — as tab 1', () => {
-  it('the identity form and the leave unit live on tab 1, which is what "the leave type" means', () => {
+  it('the identity form lives on tab 1, which is what "the leave type" means (5dce39eb removed the leave unit)', () => {
     // 73cbffa1 — the identity form is its own component (keyed so a save remounts it clean); tab 1 mounts
     // it, and the markers are asserted on that component's source.
     const identity = tabSegment('identity');
     expect(identity).toContain('<LeaveTypeIdentityForm');
     const component = tabsSrc.slice(tabsSrc.indexOf('function LeaveTypeIdentityForm('));
-    for (const needle of ['name="identity"', 'name="leaveUnit"', 'name="visual"']) {
+    for (const needle of ['name="identity"', 'name="visual"']) {
       expect(component.includes(needle), `${needle} on tab 1`).toBe(true);
     }
+    // 5dce39eb — the Leave Unit field and its marker are gone, so no save from this screen touches leave_unit.
+    expect(component.includes('name="leaveUnit"')).toBe(false);
   });
 
   it('per-date approval MOVED to tab 5, because it answers who approves it (IA §2)', () => {
@@ -210,21 +214,28 @@ describe('4d6eae7b · Leave Year Type (per-type cycle override) — on tab 1, wi
     const seg = tabSegment('identity');
     expect(seg).toContain('<input type="hidden" name="yearCycle" value="1" />');
     expect(seg).toContain('name="yearCycleValue"');
-    // The three cycle options + the company-default fallback.
-    for (const v of ['value=""', 'value="a2a"', 'value="a2c"', 'value="c2c"']) {
+    // 2e1666ba rev 4 — the four cycles, listed by the shared DescribedSelect, and no "Company default" fallback any
+    // more (a type still on NULL shows the required "Choose a leave cycle" instead).
+    expect(seg).toContain('<DescribedSelect');
+    for (const v of ["value: 'c2c'", "value: 'a2a'", "value: 'a2c'", "value: 'event'"]) {
       expect(seg.includes(v), `option ${v}`).toBe(true);
     }
+    expect(tabsSrc).toContain("const LEAVE_CYCLE_CHOICES = ['c2c', 'a2a', 'a2c', 'event'] as const;");
+    expect(seg).not.toContain("t('subStep.yearTypeCompanyDefault')");
+    expect(seg).toContain("placeholder={t('subStep.yearTypeChoose')}");
   });
 
   // f3a64d90 switched Anniversary-to-Calendar ON (its engine semantics shipped with that item), so the
   // option is now SELECTABLE and its pending-engine note is gone — the inverse of the e1a51aea assertion.
   it('renders Anniversary-to-Calendar SELECTABLE with no pending-engine note (f3a64d90)', () => {
     const seg = tabSegment('identity');
-    expect(seg).not.toMatch(/value="a2c" disabled/);
-    expect(seg).toContain('<option value="a2c">');
+    // 2e1666ba rev 4 — the option is a DescribedSelect entry with no `disabled` key at all.
+    expect(seg).toContain("{ value: 'a2c', label: t('subStep.yearTypeA2c'), description: t('subStep.yearTypeA2cHelp') },");
     expect(seg).not.toContain("t('subStep.pendingEngineNote')");
-    // The stored value must round-trip into the select's defaultValue, or the choice renders as lost.
-    expect(seg).toContain("yearCycleOverride === 'a2c'");
+    // The stored value must round-trip into the field's value, or the choice renders as lost: a stored a2c is one of
+    // the listed choices, so it is the field's starting value.
+    expect(tabsSrc).toContain('(LEAVE_CYCLE_CHOICES as readonly string[]).includes(yearCycleOverride) ? yearCycleOverride');
+    expect(seg).toContain('value={cycleChoice}');
   });
 
   // ONE HOME — the invariant 1e4eb8af introduced, kept verbatim and simply pointed the other way.
@@ -264,8 +275,11 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
   // Everything 9816a5ad pinned about them — one destination, per-half markers, no policy write — is
   // asserted unchanged below, against the tab that now holds them.
   it('both forms post setTypeRulesAction, and no longer post updatePolicyAction', () => {
+    // 0a9934e0 stage 1 — Carry Forward moved to Step 1 (tab 1), still posting setTypeRulesAction; Earning stays on tab 3.
     const seg = tabSegment('entitlement');
-    expect((seg.match(/action=\{setTypeRulesAction\}/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect((seg.match(/action=\{setTypeRulesAction\}/g) ?? []).length).toBeGreaterThanOrEqual(1);
+    expect(tabSegment('identity')).toContain('<CarryPolicyForm t={t} rules={rules} action={setTypeRulesAction} leaveTypeId={id} />');
+    expect(tabSegment('identity')).not.toContain('action={updatePolicyAction}');
     // The regression that matters: if either sub-step goes back to writing a policy row, it becomes a
     // control that saves and does nothing, which is worse than an absent one.
     expect(seg).not.toContain('action={updatePolicyAction}');
@@ -275,7 +289,7 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
       panelSrc.indexOf('function EarningMethodForm'),
       panelSrc.indexOf('function CarryPolicyForm'),
     );
-    expect(earningForm).toContain('<form action={action}');
+    expect(earningForm).toContain('<TabCardForm kind="rules" action={action}');
     // The reporter's vocabulary still maps onto the engine's method values; only the destination moved.
     expect(earningForm).toContain('name="method"');
     expect(earningForm).toContain('name="leaveTypeId"');
@@ -283,9 +297,11 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
     // choices they actually asked for. The mapping assertion moves with it rather than being deleted:
     // what this test is really pinning is that the select speaks a UI vocabulary and something maps it to
     // an engine value, which is still true — the vocabulary changed, the invariant did not.
-    expect(panelSrc).toContain("c === 'monthly'");
+    // 2e1666ba rev 4 — the UI choice is `choice`, and Yearly on the last day maps to the new earned method.
+    expect(panelSrc).toContain("choice === 'monthly'");
     expect(panelSrc).toContain("'earned_monthly'");
     expect(panelSrc).toContain("'earned_daily'");
+    expect(panelSrc).toContain("const YEARLY_END_METHOD = 'earned_yearly_end';");
   });
 
   it('the per-policy scope picker is gone, because there is no longer a scope', () => {
@@ -333,25 +349,32 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
     expect(panelSrc).not.toMatch(/value="by_year"/);
   });
 
+  // 2e1666ba Part 2 — Yearly Accrual is the fourth choice, Annual Leave only like Monthly and Daily.
+  // 2e1666ba rev 4 — UPDATED, NOT LOOSENED: "Full Entitlement (Upfront)" is Yearly Accrual credited on the 1st day of
+  // the year, so the list is three choices; Monthly and Daily stay greyed out unless the type is Annual Leave, and
+  // Yearly is open to every type (its last-day credit is the part that is Annual Leave only).
   it('the earning method list is exactly three choices', () => {
     const earningForm = panelSrc.slice(
       panelSrc.indexOf('function EarningMethodForm'),
       panelSrc.indexOf('function CarryPolicyForm'),
     );
-    expect(earningForm).toContain("<option value=\"none\">{t('subStep.earningNone')}</option>");
-    // r299 (3de1453a) — UPDATED, NOT LOOSENED: Monthly and Daily are still two of the three choices, and now
-    // carry `disabled={!annualOn}` because only Annual Leave may earn ("This is our Annual Leave").
-    expect(earningForm).toMatch(
-      /<option value="monthly" disabled=\{!annualOn\}>\s*\{t\('subStep\.earningByMonth'\)\}\s*<\/option>/,
+    expect(earningForm).not.toContain("t('subStep.earningNone')");
+    expect(earningForm).toContain(
+      "{ value: 'monthly', label: t('subStep.earningByMonth'), description: t('subStep.earningByMonthHelp'), disabled: !annualOn }",
     );
-    expect(earningForm).toMatch(/<option value="daily" disabled=\{!annualOn\}>\s*\{t\('subStep\.earningDaily'\)\}\s*<\/option>/);
-    // Exactly three real choices (the Not configured placeholder is value ""), counted in the earning select
-    // only — the Rounding select below it has its own "none".
-    const earningSelect = earningForm.slice(0, earningForm.indexOf('name="roundingMethodRendered"'));
-    expect([...earningSelect.matchAll(/<option value="(none|monthly|daily)"/g)].map((m) => m[1])).toEqual([
-      'none',
+    expect(earningForm).toContain(
+      "{ value: 'daily', label: t('subStep.earningDaily'), description: t('subStep.earningDailyHelp'), disabled: !annualOn }",
+    );
+    expect(earningForm).toContain("{ value: 'yearly', label: t('subStep.earningYearly'), description: t('subStep.earningYearlyHelp') }");
+    // Exactly three real choices (the Not configured placeholder is value '' and the legacy hold is 'legacy'),
+    // counted in the earning field only — the Credit on fields below carry 'start' / 'end'.
+    const creditAt = earningForm.indexOf("choice === 'monthly' && (");
+    expect(creditAt, 'the Credit on fields').toBeGreaterThan(0);
+    const earningSelect = earningForm.slice(earningForm.indexOf('<DescribedSelect'), creditAt);
+    expect([...earningSelect.matchAll(/\{ value: '(none|monthly|daily|yearly)'/g)].map((m) => m[1])).toEqual([
       'monthly',
       'daily',
+      'yearly',
     ]);
     // The quarterly round-trip option is gone from the dropdown. It survives as a READ-ONLY re-post for a
     // type that still stores it (see the unknown-method branch), which is what lets the option go without
@@ -360,15 +383,20 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
     expect(earningForm).toContain('unknownStoredMethod');
   });
 
-  it('the accrual-day field is revealed by Monthly Accrual only, and is required there', () => {
+  // 2e1666ba rev 4 — the day-of-month box became "Credit on": the 1st (day 1) or the last day (31), with a day saved
+  // earlier kept as "Day N (current setting)". The accrual day is still posted by Monthly Accrual only.
+  it('the accrual day rides the Monthly Credit on choice, posted by Monthly Accrual only', () => {
     const earningForm = panelSrc.slice(
       panelSrc.indexOf('function EarningMethodForm'),
       panelSrc.indexOf('function CarryPolicyForm'),
     );
-    expect(earningForm).toContain("choice === 'monthly' && (");
-    expect(earningForm).toContain('name="accrualDay"');
-    expect(earningForm).toContain('required');
-    expect(earningForm).toContain('max={31}');
+    const monthly = earningForm.slice(earningForm.indexOf("choice === 'monthly' && ("), earningForm.indexOf("choice === 'yearly' && ("));
+    expect(monthly).toContain('<input type="hidden" name="accrualDay" value={accrualDayToPost} />');
+    expect(monthly).toContain("t('subStep.monthStart')");
+    expect(monthly).toContain("t('subStep.monthEnd')");
+    expect(monthly).toContain("t('subStep.accrualDayCurrent', { n: currentAccrualDay })");
+    expect([...earningForm.matchAll(/name="accrualDay"/g)]).toHaveLength(1);
+    expect(earningForm).toContain("monthCredit === 'end' ? '31'");
   });
 
   it('the carry front door reuses CarryExpiryFields (the existing days/months expiry switch)', () => {
@@ -434,7 +462,12 @@ describe('e4238594 · the Approval Workflow sub-step is GONE, and nothing is str
     expect(pageSrc).not.toContain('<WorkflowMatrix');
     expect(pageSrc).not.toMatch(/^import .*workflow-matrix'/m);
     expect(pageSrc).not.toMatch(/^import .*matrix-labels'/m);
-    expect(pageSrc).not.toMatch(/^import .*leave-approval-template'/m);
+    // d2736b4c part 2 (approved plan): tab 5 "Who approves it" is an editor again, of priority rules this time. Its
+    // template options are read ONCE per page (listApprovalTemplates), not per type or company; the four tab 5
+    // actions are budgeted in test/leave-approval-rules-read-budget-d2736b4c.test.ts. So the template import is back,
+    // deliberately; the old assignment editor and policy reads stay gone.
+    expect(pageSrc).toMatch(/^import \{ listApprovalTemplates \} from '@\/core\/leave-approval-template';$/m);
+    expect((pageSrc.match(/listApprovalTemplates\(/g) ?? []).length).toBe(1);
     expect(pageSrc).not.toMatch(/^import .*leave-approval-policy'/m);
     expect(pageSrc).not.toMatch(/^import \{[^}]*FromEntitlementsAction/m);
     // The derived data is gone too, not merely unrendered.
@@ -507,6 +540,12 @@ describe('e1a51aea · i18n — all six locales', () => {
         'yearTypeA2c',
         'yearTypeC2c',
         'yearTypeHelp',
+        // 2e1666ba Part 1 — each Leave Cycle option's one-line description, listed under the dropdown.
+        'yearTypeCompanyDefaultHelp',
+        'yearTypeC2cHelp',
+        'yearTypeA2aHelp',
+        'yearTypeA2cHelp',
+        'yearTypeOptionsLabel',
         // bc36c768 retired 'resignationPendingNote', 'earningByYear' and 'earningResignation' with the two
         // options and the amber note they named. 'methodEarnedQuarterly' (admin.leave, not subStep) is
         // deliberately KEPT — the entitlement-timeline badge can still meet a legacy stored value.
@@ -525,16 +564,49 @@ describe('e1a51aea · i18n — all six locales', () => {
         'dailyRoundingWarning',
         'earningMappingHelp',
         'earningHelp',
+        // 2e1666ba Part 1 — each earning method's one-line description; Part 2 — Yearly Accrual and its own.
+        'earningNoneHelp',
+        'earningByMonthHelp',
+        'earningDailyHelp',
+        'earningOptionsLabel',
+        'earningYearly',
+        'earningYearlyHelp',
+        // 2e1666ba rev 4 — the required Leave Cycle prompt, the Event option's shorter description, Credit on and its
+        // choices, the stored-day option, the two Yearly names the notes quote, and the earlier Yearly Accrual.
+        'yearTypeChoose',
+        'yearTypeEventOptionHelp',
+        'creditOn',
+        'monthStart',
+        'monthStartHelp',
+        'monthEnd',
+        'monthEndHelp',
+        'yearStart',
+        'yearStartHelp',
+        'yearEnd',
+        'yearEndHelp',
+        'accrualDayCurrent',
+        'accrualDayCurrentHelp',
+        'earningYearlyStartName',
+        'earningYearlyEndName',
+        'earningYearlyLegacy',
+        'earningYearlyLegacyHelp',
         // Feedback b81d3c52 — Rounding Method, configured directly under Earning Method. This array is
         // HARDCODED (the loop only asserts the keys literally listed here), so every new sub-step key MUST
         // be appended or a locale that drops it still passes green.
         // 8fec719e reduced the choice to two and retired 'roundingUp' / 'roundingDown' with the options
         // they named; 'roundingCustom' is the second choice and the band-table keys live in
         // leave-config-ui-r86a.test.ts, which owns that surface.
-        'roundingMethodLabel',
+        // a76bbe93 — ONE rounding setting. 'roundingMethodLabel' and 'roundingHelp' retired with the Rounding
+        // method field (asserted absent below); 'roundingNone' / 'roundingCustom' are the Entitlement
+        // rounding's two choices; the read-only Earned to Date line and its three retired-method phrases.
         'roundingNone',
         'roundingCustom',
-        'roundingHelp',
+        'entitlementRoundingMethodLabel',
+        'entitlementRoundingHelp',
+        'earnedToDateRoundingLine',
+        'earnedToDateRoundingUp',
+        'earnedToDateRoundingDown',
+        'earnedToDateRoundingNearestHalf',
         'carryPolicyLabel',
         'carryNone',
         // ed6f7a7b — the line that says a maximum RETAINED while carry is off is dormant. Appended here
@@ -561,6 +633,12 @@ describe('e1a51aea · i18n — all six locales', () => {
       for (const key of ['workflow', 'workflowUnavailable']) {
         expect(sub[key], `${loc}.admin.leave.subStep.${key} should be retired`).toBeUndefined();
       }
+      // a76bbe93 — retired with the Rounding method field, their only caller.
+      for (const key of ['roundingMethodLabel', 'roundingHelp']) {
+        expect(sub[key], `${loc}.admin.leave.subStep.${key} should be retired`).toBeUndefined();
+      }
+      // The Earned to Date line is filled with the rule; every catalogue must keep the placeholder.
+      expect(sub.earnedToDateRoundingLine, `${loc} earnedToDateRoundingLine names the rule`).toContain('{rule}');
     }
   });
 });

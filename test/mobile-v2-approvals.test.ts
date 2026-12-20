@@ -30,7 +30,7 @@ import { isCurrentAssignedApproval } from '../core/assigned-approval-focus';
 import { listPendingTasks } from '../core/approvals-inbox';
 import { isModuleEnabled } from '../core/entitlements';
 import { AuthRequiredError } from '../lib/auth-errors';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';
 import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 
 let caller: SessionContext;
@@ -44,10 +44,11 @@ const document = await import('../app/api/mobile/v2/tasks/[kind]/[id]/document/r
 type Role = 'employee' | 'manager' | 'hr_admin' | 'super_admin';
 type Kind = 'leave' | 'leaveCancellation' | 'attendance' | 'replacementLeave';
 let base: Base;
-const TODAY = todayInKualaLumpur();
-const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-// The nearest Monday at least 8 days out (the future-leave-year exposure test/mobile-v2-leave.test.ts names applies).
-const MON = (() => { let d = addDays(TODAY, 8); while ((new Date(`${d}T00:00:00Z`).getUTCDay() || 7) !== 1) d = addDays(d, 1); return d; })();
+// The nearest Monday at least 8 days out; leave is booked up to 18 days past it. The frame keeps those dates in the
+// leave year the application is judged in (APPLY_ON — TODAY, or 1 January when the span would cross 31 December),
+// so the flat future-leave-year gate never refuses them (test/helpers/leave-booking-frame.ts). TODAY stays the real
+// HR day the route handlers and the database judge against.
+const { today: TODAY, applyOn: APPLY_ON, monday: MON } = leaveBookingFrame({ leadDays: 8, lastOffset: 18 });
 const week = (n: number) => ({ start: addDays(MON, 7 * n), end: addDays(MON, 7 * n + 4) });
 // A recent Wednesday for attendance (derived from the clock, as test/attendance-workflow-hierarchy.test.ts does).
 const PREVIOUS = addDays(TODAY, -7);
@@ -89,7 +90,7 @@ const receipts = () => owner.db.select({ id: schema.domainEvent.id }).from(schem
 
 let employee: Person, colleague: Person, manager: Person, hr: Person;
 const apply = (who: Person, n: number, reason?: string, leaveTypeId = base.annualLeaveTypeId) =>
-  requestLeave(who.ctx, { employmentId: who.employmentId, leaveTypeId, startDate: week(n).start, endDate: week(n).end, today: TODAY, ...(reason ? { reason } : {}) }).then((r) => r.leaveRequestId);
+  requestLeave(who.ctx, { employmentId: who.employmentId, leaveTypeId, startDate: week(n).start, endDate: week(n).end, today: APPLY_ON, ...(reason ? { reason } : {}) }).then((r) => r.leaveRequestId);
 async function approveThroughKernel(id: string) {
   while ((await leaveStatus(id)) === 'pending') {
     const [step] = await owner.db.select({ i: schema.leaveApprovalStep.stepIndex }).from(schema.leaveApprovalStep).where(and(eq(schema.leaveApprovalStep.leaveRequestId, id), eq(schema.leaveApprovalStep.status, 'pending'))).orderBy(schema.leaveApprovalStep.stepIndex).limit(1);
@@ -290,7 +291,7 @@ describe('leave decisions', () => {
     await setLeaveApprovalPolicy(adminCtx(base), { companyId: base.companyId, levels: ['direct_manager'] as never });
     await owner.db.update(schema.leaveType).set({ counting: 'working_days', perDateApproval: true }).where(eq(schema.leaveType.id, base.annualLeaveTypeId));
     const days = [MON, addDays(MON, 1), addDays(MON, 2)];
-    const { leaveRequestId: id } = await requestLeave(employee.ctx, { employmentId: employee.employmentId, leaveTypeId: base.annualLeaveTypeId, startDate: days[0], endDate: days[2], today: TODAY });
+    const { leaveRequestId: id } = await requestLeave(employee.ctx, { employmentId: employee.employmentId, leaveTypeId: base.annualLeaveTypeId, startDate: days[0], endDate: days[2], today: APPLY_ON });
     const seen = await detail(manager, 'leave', id);
     expect(seen.body.task.dates.map((d: { date: string; status: string }) => [d.date, d.status])).toEqual(days.map((d) => [d, 'pending']));
     expect(seen.body.task.expected).toEqual({ stepIndex: null });
@@ -309,7 +310,7 @@ describe('leave decisions', () => {
   it('a cancellation is decided level by level through decideLeaveCancellation, without a reason field', async () => {
     const id = await apply(employee, 0);
     await approveThroughKernel(id);
-    const { cancellationRequestId } = await requestLeaveCancellation(employee.ctx, { leaveRequestId: id, cancelDates: [week(0).end], today: TODAY });
+    const { cancellationRequestId } = await requestLeaveCancellation(employee.ctx, { leaveRequestId: id, cancelDates: [week(0).end], today: APPLY_ON });
     const seen = await detail(manager, 'leaveCancellation', cancellationRequestId);
     expect(seen.body).toMatchObject({ outcome: 'found', task: { kind: 'leaveCancellation', cancelDates: [week(0).end], reasonRequiredToReject: false, expected: { stepIndex: 0 } } });
     expect((await post(manager, 'leaveCancellation', cancellationRequestId, { requestId: randomUUID(), decision: 'approve', expected: seen.body.task.expected })).body)

@@ -34,8 +34,10 @@ export function readOpenRouterInlineCharge(text:string):OpenRouterChargeEvidence
  if(typeof root.id!=='string'||!/^gen-[A-Za-z0-9_-]{1,240}$/.test(root.id)||typeof root.model!=='string'||root.model.length>200||!(cost instanceof DecimalToken))throw Error('Invalid evidence');
  return Object.freeze({generationId:root.id,model:root.model,chargeNanos:exactUsdDecimalNanos(cost.text),exactCostUsd:canonicalDecimal(cost.text)});
 }
-export function readOpenRouterGenerationCharge(text:string):OpenRouterChargeEvidence{
+/** `streamed` is the request's own delivery (AI-native S5): the record must say the same, so a streamed charge never
+ * settles a whole request and a whole charge never settles a streamed one. */
+export function readOpenRouterGenerationCharge(text:string,streamed=false):OpenRouterChargeEvidence{
  const root=object(parseSpendEvidenceJson(text));if(root.error!==undefined)throw Error('Invalid evidence');const data=object(root.data),cost=data.total_cost;
- if(typeof data.id!=='string'||!/^gen-[A-Za-z0-9_-]{1,240}$/.test(data.id)||typeof data.model!=='string'||data.model.length>200||data.is_byok!==false||data.streamed!==false||!(cost instanceof DecimalToken))throw Error('Invalid evidence');
+ if(typeof data.id!=='string'||!/^gen-[A-Za-z0-9_-]{1,240}$/.test(data.id)||typeof data.model!=='string'||data.model.length>200||data.is_byok!==false||data.streamed!==streamed||!(cost instanceof DecimalToken))throw Error('Invalid evidence');
  return Object.freeze({generationId:data.id,model:data.model,chargeNanos:exactUsdDecimalNanos(cost.text),exactCostUsd:canonicalDecimal(cost.text)});
 }

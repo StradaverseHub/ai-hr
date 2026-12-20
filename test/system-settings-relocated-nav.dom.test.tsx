@@ -38,20 +38,20 @@ function mount({admin = true, operator = false, manager = false, collapsed = fal
   </NextIntlClientProvider>);
   return view;
 }
-// A section heading and its submenu can share a label; operate the actual controlled submenu.
+// Board 8fa0a31d (revision 2) — System Configuration is one module trigger, expanded and in the collapsed icon rail,
+// that opens its own fly-out panel as Payroll does. Exactly one control carries the name.
 function settingsTrigger(label = en.nav.systemConfiguration) {
-  const triggers = screen.getAllByRole('button', {name: label}).filter(button =>
-    button.hasAttribute('aria-controls') && button.getAttribute('aria-controls') !== 'nav-section-systemConfiguration');
+  const triggers = screen.getAllByRole('button', {name: label});
   expect(triggers).toHaveLength(1);
   return triggers[0];
 }
 function openSettings(label = en.nav.systemConfiguration) {
-  const section = document.querySelector<HTMLButtonElement>('button[aria-controls="nav-section-systemConfiguration"]');
-  if (section?.getAttribute('aria-expanded') === 'false') fireEvent.click(section);
   const trigger = settingsTrigger(label);
   if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger);
   const panel = document.getElementById(trigger.getAttribute('aria-controls')!);
   expect(panel).not.toBeNull();
+  // The module's own panel in each theme: Classic's and Atelier's fly-out, or Monolith's inline list (as Payroll's).
+  expect(trigger.getAttribute('aria-controls')).toMatch(/^(nav-flyout|atelier-flyout|rail-kids)-systemConfiguration$/);
   expect(panel).toHaveAttribute('aria-label', label);
   return panel!;
 }
@@ -66,7 +66,7 @@ describe('existing admin destinations relocated into System Configuration', () =
   it.each(Object.keys(catalogues) as (keyof typeof catalogues)[])('renders the existing labels and routes under one parent in %s', locale => {
     mount({locale});
     const nav = catalogues[locale].nav;
-    // No relocated destination remains a flat Administration link before opening the node.
+    // No relocated destination is a flat rail link before the module's fly-out opens.
     for (const [, key] of relocated) expect(screen.queryByRole('link', {name: nav[key]})).toBeNull();
     const panel = openSettings(nav.systemConfiguration);
     for (const [href, key] of relocated) {

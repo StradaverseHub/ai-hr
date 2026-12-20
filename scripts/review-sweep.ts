@@ -49,6 +49,9 @@ import { sweepDueReviews, sweepReviewReminders } from '../core/employment-review
 import { sweepLeaveApprovalEscalations } from '../core/leave-escalation';
 import { sweepAttendanceWorkflowEscalations } from '../core/attendance-workflow-escalation';
 import { sweepDueMovements } from '../core/movement-apply';
+import { sweepRewardAccessLeavers, sweepRewardAccessRequestLapses } from '../packs/rewards/access-leaver-sweep';
+import { sweepSupportTickets } from '../packs/support-tickets/sweep';
+import { sweepPayrollTxnSubmissionRetention } from '../core/payroll-txn-submission-retention';
 import { runAutomaticChasers, runHrOrchestrator } from '../core/hr-orchestrator';
 import { engineWorkingDayCalendar } from '../core/automatic-chasers';
 import { maintainModuleAgentReleasesAsScheduledAgent } from '../core/module-agent-maintenance';
@@ -142,6 +145,9 @@ async function main() {
   let loopCasesClosed = 0;
   let loopRunsStopped = 0;
   let loopRunsFailed = 0;
+  let totalSupportTicketsAutoClosed = 0;
+  let totalSupportTicketUploadsCleared = 0;
+  let totalTxnSubmissionsPurged = 0;
   for (const t of tenants) {
     try {
       // Engine jobs retain the legacy no-login context: actorOf stamps system.
@@ -180,6 +186,24 @@ async function main() {
       // run twice on the same day: due-ness is read from the ledger, and applying appends the record that
       // removes the movement from the due set (migration 0329 makes that unique).
       const { applied: movementsApplied, failed: movementsFailed } = await sweepDueMovements(ctx, { today }, owner.withTenant);
+      // Board b47378d2: Reward Desk access of leavers turns Inactive and open review cycles are re-projected (owner connection).
+      const rewardAccess = isModuleEnabled(ctx, 'rewards') ? await sweepRewardAccessLeavers(ctx, owner.withTenant) : null;
+      if (rewardAccess && (rewardAccess.deactivated || rewardAccess.projected)) console.log(`  · Reward Desk access: ${rewardAccess.deactivated} leaver grant(s) made Inactive, ${rewardAccess.projected} access row(s) re-projected`);
+      // b47378d2: stale Reward Desk access requests lapse here, not inside the Access page read.
+      const rewardLapsed = isModuleEnabled(ctx, 'rewards') ? await sweepRewardAccessRequestLapses(ctx, owner.withTenant) : 0;
+      if (rewardLapsed) console.log(`  · Reward Desk access: ${rewardLapsed} stale access request(s) lapsed`);
+      // Board 773bab8f: Support Tickets Resolved for 7 days close automatically (the writer is told), and staged files
+      // never sent are cleared. Owner connection, bounded batches; before dispatch so the close notices go out tonight.
+      const supportTickets = isModuleEnabled(ctx, 'support_tickets') ? await sweepSupportTickets(ctx, owner.withTenant) : null;
+      if (supportTickets && (supportTickets.autoClosed || supportTickets.uploadsCleared)) console.log(`  · Support Tickets: ${supportTickets.autoClosed} ticket(s) closed after 7 days Resolved, ${supportTickets.uploadsCleared} unsent file(s) cleared`);
+      totalSupportTicketsAutoClosed += supportTickets?.autoClosed ?? 0;
+      totalSupportTicketUploadsCleared += supportTickets?.uploadsCleared ?? 0;
+      // Board 6e7d2d2f (owner, 19 Dec 2026): Transaction Submissions older than seven years lose their rows, versions and
+      // attachments (the header and its audit history stay). Owner connection, bounded batches; whether or not Payroll is
+      // on today, since the rule is about data already kept.
+      const txnSubmissions = await sweepPayrollTxnSubmissionRetention(ctx, owner.withTenant, { today });
+      if (txnSubmissions.purged) console.log(`  · Transaction Submission: ${txnSubmissions.purged} submission(s) older than 7 years removed (${txnSubmissions.lines} row(s), ${txnSubmissions.attachments} file(s))`);
+      totalTxnSubmissionsPurged += txnSubmissions.purged;
       // ADR-0084 §2.5 — chase incomplete records. Runs BEFORE dispatch so the nudge events it appends
       // become notifications in this same pass rather than waiting a day for the next admin page load.
       // Returns `disabled` for a tenant that has not switched it on, which is the default and is not a
@@ -419,6 +443,9 @@ async function main() {
         digestsStopped: morning.totals?.stopped ?? 0,
         digestsFailed: (morning.totals?.failed ?? 0) + (morning.totals?.failedTenants ?? 0) + (morning.totals ? 0 : 1),
         digestsCappedTenants: morning.totals?.cappedTenants ?? 0,
+        supportTicketsAutoClosed: totalSupportTicketsAutoClosed,
+        supportTicketUploadsCleared: totalSupportTicketUploadsCleared,
+        txnSubmissionsPurged: totalTxnSubmissionsPurged,
       },
     });
   } catch (e) {

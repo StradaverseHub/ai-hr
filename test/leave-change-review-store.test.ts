@@ -7,6 +7,7 @@ import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {hireEmployee} from '../core/org';
 import {requestLeave,cancelOwnLeaveTx} from '../packs/leave/service';
+import {bookableWeek} from './helpers/leave-year-days';
 import {grantAssistant,revokeAssistant} from '../core/assistant-grant';
 import {leaveCancellationReviews,leaveEditReviews,readLeaveChangeChoices} from '../core/assistant-actions/leave-change-review-store';
 import {OWN_LEAVE_CANCELLATION_ACTION as cancelAction,OWN_LEAVE_EDIT_ACTION as editAction} from '../lib/assistant-actions/own-leave-change-contract';
@@ -22,9 +23,10 @@ beforeEach(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-leave-change-custo
  ctx={...await entitledCtx(base,['employee']),userId,personId:subject.personId,grants:[{role:'employee',companyId:null}]};
  await owner.db.insert(schema.leaveLedger).values({tenantId:base.tenantId,employmentId:subject.employmentId,leaveTypeId:base.annualLeaveTypeId,entryType:'accrual',days:'10',effectiveOn:todayInKualaLumpur()});
  // Monday to Thursday of next week: four adjacent weekdays whatever today's weekday is. The fixture's annual type counts
- // calendar days, so an edit across a weekend (Friday to Monday, on a Wednesday's run) would rightly count four.
- weekdays=[];const next=new Date(todayInKualaLumpur()+'T00:00:00Z');do next.setUTCDate(next.getUTCDate()+1);while(next.getUTCDay()!==1);
- for(let day=0;day<4;day++){weekdays.push(next.toISOString().slice(0,10));next.setUTCDate(next.getUTCDate()+1);}
+ // calendar days, so an edit across a weekend (Friday to Monday, on a Wednesday's run) would rightly count four. In the
+ // leave year's last days next week is next year's, which an employee may not apply for (LeaveYearNotOpenError), so it
+ // is this or an earlier week of the leave year then (./helpers/leave-year-days).
+ weekdays=bookableWeek(4);
  requestId=(await requestLeave(ctx,{employmentId:subject.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:weekdays[0],endDate:weekdays[0],durationType:'full_day',reason:'Fictional family visit'})).leaveRequestId;
 });
 const cancelHuman=()=>({action:cancelAction,contractVersion:1 as const,employmentId:subject.employmentId,leaveRequestId:requestId,cancel:true as const});

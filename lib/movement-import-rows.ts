@@ -11,27 +11,44 @@ import {movementWorkbookLayout,movementWorkbookScalarChoices,movementWorkbookCho
 import { MOVEMENT_FORM_IDS, MOVEMENT_HISTORY_DATE_FIELDS, MOVEMENT_HISTORY_FIELDS, movementHistoryDateFields } from './movement-form-contract';
 import { MOVEMENT_HISTORY_PAY_FIELDS } from './movement-history-pay';
 import { personnelFormLabel } from './personnel-form-contract';
+import { HIRE_INFORMATION_FORM_IDS } from './hire-information-form-contract';
 import {movementRecordLimits} from './movement-type-csv';
 import {personnelImportOptionLookup} from './personnel-import-lookup';
 import type {PersonnelLabelResolver} from './personnel-import-contract';
+import {EARLIER_BUSINESS_GROUP_NAMES,ORGANISATION_NAME_DEFAULTS} from './organisation-names';
 export const MOVEMENT_SHEET='Movements';
 /** 646355e5 slice C — template version 4 appends Action, Movement Event ID and Reason to the eight version 3
  * columns. Appending keeps every version 3 column at its position; a version 3 file (or 8-column CSV) is read
  * with those three cells blank, which means Create, exactly as before. */
 export const MOVEMENT_COLUMNS=['companyId','employeeId','employeeName','effectiveDate','eventType','systemField','before','after','action','movementId','reason'] as const;
 export const MOVEMENT_COLUMNS_V3=MOVEMENT_COLUMNS.slice(0,8);
-export type MovementTemplateVersion=3|4;
-export const movementColumnsFor=(version:MovementTemplateVersion)=>version===3?MOVEMENT_COLUMNS_V3:MOVEMENT_COLUMNS;
+/** Board 0fa3eb53 — template version 5, "New events" (the default download): Employee ID, Employee Name, Effective
+ * Date, Event Type, System Fields, New value and Reason. There is no Company ID (the server derives it from the
+ * Employee ID), no Before, and no Action or Movement Event ID (corrections use the version 4 "Correct existing events"
+ * template). A version 5 row is read into the version 4 positions (movementCanonicalValues), so one grouping and
+ * mapping serves every version. */
+export const MOVEMENT_COLUMNS_V5=['employeeId','employeeName','effectiveDate','eventType','systemField','after','reason'] as const;
+export type MovementTemplateVersion=3|4|5;
+export const movementColumnsFor=(version:MovementTemplateVersion):readonly MovementColumn[]=>version===3?MOVEMENT_COLUMNS_V3:version===5?MOVEMENT_COLUMNS_V5:MOVEMENT_COLUMNS;
 export type MovementColumn=typeof MOVEMENT_COLUMNS[number];
 const CAPTIONS:Record<MovementColumn,string>={companyId:'Company ID',employeeId:'Employee ID',employeeName:'Employee Name',effectiveDate:'Effective Date',eventType:'Event Type',systemField:'System Fields',before:'Before',after:'After',action:'Action',movementId:'Movement Event ID',reason:'Reason'};
-export const movementColumnCaption=(column:MovementColumn,resolve:PersonnelLabelResolver)=>resolve('people.import.movement.sheet.col.'+column,CAPTIONS[column]);
-export const movementColumnCaptions=(resolve:PersonnelLabelResolver,version:MovementTemplateVersion=4)=>movementColumnsFor(version).map(column=>movementColumnCaption(column,resolve));
+/** Version 5 captions After as "New value": there is no Before beside it. */
+export const movementColumnCaption=(column:MovementColumn,resolve:PersonnelLabelResolver,version:MovementTemplateVersion=4)=>version===5&&column==='after'?resolve('people.import.movement.sheet.col.newValue','New value'):resolve('people.import.movement.sheet.col.'+column,CAPTIONS[column]);
+export const movementColumnCaptions=(resolve:PersonnelLabelResolver,version:MovementTemplateVersion=4)=>movementColumnsFor(version).map(column=>movementColumnCaption(column,resolve,version));
+/** A row of any version in the eleven version 4 positions (blank where the version has no column). */
+export function movementCanonicalValues(version:MovementTemplateVersion,values:readonly string[]):string[]{
+ const columns=movementColumnsFor(version);
+ return MOVEMENT_COLUMNS.map(column=>{const at=columns.indexOf(column);return at<0?'':values[at]??'';});
+}
 export const MOVEMENT_ACTIONS=['create','update','delete','history'] as const;
 const ACTION_CAPTIONS={create:'Create',update:'Update',delete:'Delete',history:'Record history'} as const;
 /** The Action drop-down value: the translated word; the English word and the code are always accepted too. */
 export const movementActionLabel=(action:typeof MOVEMENT_ACTIONS[number],resolve:PersonnelLabelResolver)=>resolve('people.import.movement.sheet.action.'+action,ACTION_CAPTIONS[action]);
-/** One sheet row in column order; `row` is the spreadsheet row number shown to the user. */
-export type MovementSheetRow={row:number;values:string[]};
+/** One sheet row in the eleven version 4 positions; `row` is the spreadsheet row number shown to the user.
+ * `template` 5 marks a row of the version 5 "New events" template (Company ID derived, Reason is the Remarks). */
+/** Board 3d0e6c77 — `template` 6 marks a row of the one-row-per-event template, its values in that template's own order
+ * (lib/movement-import-wide.ts movementWideRowsToRecords reads it). */
+export type MovementSheetRow={row:number;values:string[];template?:5|6};
 export type MovementSystemField={key:string;label:string};
 /** The System Fields an event type may change: the per-behaviour inputs, except the row's own date. */
 export function movementSystemFields(type:MovementWorkbookType,resolve:PersonnelLabelResolver):MovementSystemField[]{
@@ -47,21 +64,44 @@ export function movementTypeDisplay(types:MovementWorkbookType[],type:MovementWo
 }
 const UUID=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const key=(value:string)=>value.trim().toLowerCase();
-/** The header's template version: the eight version 3 captions, or all eleven (version 4); null otherwise. */
+/** Board 3c752416: the level's earlier names (any language) and its names now (any language), as header keys. */
+const EARLIER_BUSINESS_GROUP_KEYS=new Set(EARLIER_BUSINESS_GROUP_NAMES.map(key));
+const BUSINESS_GROUP_KEYS=new Set([...EARLIER_BUSINESS_GROUP_KEYS,...Object.values(ORGANISATION_NAME_DEFAULTS).flatMap(names=>[key(names['businessGroup.one']),key(names['businessGroup.other'])])]);
+/** The header's template version: the eight version 3 captions, all eleven (version 4), or the seven version 5
+ * captions; null otherwise. */
 export function movementHeaderVersion(header:string[],resolvers:PersonnelLabelResolver[]):MovementTemplateVersion|null{
  const cells=header.map(value=>key(value??''));while(cells.length&&!cells[cells.length-1])cells.pop();
- for(const version of [4,3] as const){const columns=movementColumnsFor(version);if(cells.length===columns.length&&columns.every((column,index)=>resolvers.some(resolve=>key(movementColumnCaption(column,resolve))===cells[index])))return version;}
+ for(const version of [4,3,5] as const){const columns=movementColumnsFor(version);if(cells.length===columns.length&&columns.every((column,index)=>resolvers.some(resolve=>key(movementColumnCaption(column,resolve,version))===cells[index])))return version;}
  return null;
 }
 /** Header row check. Captions in any shipped language are accepted; the per-type layouts are refused. */
 export function movementHeaderIssue(header:string[],resolvers:PersonnelLabelResolver[]):string|null{
  const cells=header.map(value=>key(value??''));while(cells.length&&!cells[cells.length-1])cells.pop();
  if(movementHeaderVersion(header,resolvers))return null;
+ // A changed version 5 header (it starts with Employee ID too) is a changed layout, not a retired one.
+ if(cells.some(cell=>resolvers.some(resolve=>key(movementColumnCaption('after',resolve,5))===cell)))return 'workbook_columns_changed';
  // The retired per-type layouts started with Employee ID and had no Company ID / System Fields columns.
  if(['employee id','employee_code','employeecode'].includes(cells[0]??'')||!cells.some(cell=>resolvers.some(resolve=>key(movementColumnCaption('systemField',resolve))===cell)))return 'workbook_old_layout';
  return 'workbook_columns_changed';
 }
 const UUID_EXACT=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Board 0fa3eb53 — the Hired event as an Event Type: its code, the English word, the event's display name or the
+ * template's drop-down entry, in any shipped language. The hire itself is changed only through Correct hire details
+ * (core/hire-correction.ts). Step 1 — a Hired row is read as a hire correction (`hired` on the record), and the check
+ * accepts it only when the import first removes the employee's existing Movement events (replaceHistory); otherwise
+ * it is refused with a pointer to Correct hire details (movement_hire_not_supported). */
+export const MOVEMENT_HIRED_TYPE='hired';
+export const movementHiredTypeLabel=(resolve:PersonnelLabelResolver)=>resolve('people.detail.movement.eventType.hired','Hired');
+/** The version 5 drop-down entry for Hired: it says the row needs the "Remove all existing Movement events" tick box. */
+export const movementHiredListLabel=(resolve:PersonnelLabelResolver)=>resolve('people.import.movement.sheet.hiredListLabel','Hired (only with Remove all existing Movement events)');
+function isHiredType(raw:string,resolvers:PersonnelLabelResolver[]){const value=key(raw);return ['hired','hire','new hired','first hired'].includes(value)||resolvers.some(resolve=>key(movementHiredTypeLabel(resolve))===value||key(movementHiredListLabel(resolve))===value);}
+/** Board 0fa3eb53 step 1 — the System Fields a Hired row may name: the hire facts Correct hire details corrects
+ * (organisation fields, the hire information, Basic Salary, Payment Method and the type's end date), under the captions
+ * the Movement template already uses. Any other System Field on a Hired row is refused by name
+ * (movement_hire_field_not_accepted). Remarks is the row's Reason. */
+export const MOVEMENT_HIRED_FIELDS=['companyId','joinDate','departmentId','positionId','businessUnitId','locationId','managerEmploymentId','gradeId','employmentType','basicSalary','paymentMethod','contractEndDate','internshipEndDate','confirmationDate','probationValue','probationUnit','extendedProbationValue','extendedProbationUnit','noticeBeforeConfirmationValue','noticeBeforeConfirmationUnit','noticeAfterConfirmationValue','noticeAfterConfirmationUnit','orgDivision','employmentCategory','orgRegion','orgBranch','orgTeam','orgSection','orgLine','orgBase','remarks'] as const;
+export type MovementHiredField=(typeof MOVEMENT_HIRED_FIELDS)[number];
+export function movementHiredSystemFields(resolve:PersonnelLabelResolver):MovementSystemField[]{return MOVEMENT_HIRED_FIELDS.map(key=>({key,label:personnelFormLabel(key==='joinDate'?HIRE_INFORMATION_FORM_IDS.joinDate:MOVEMENT_FORM_IDS[key],resolve)}));}
 function actionOf(raw:string,resolvers:PersonnelLabelResolver[]):typeof MOVEMENT_ACTIONS[number]|null{
  if(!raw)return 'create';
  return MOVEMENT_ACTIONS.find(action=>key(raw)===action||resolvers.some(resolve=>key(movementActionLabel(action,resolve))===key(raw)))??null;
@@ -81,13 +121,16 @@ export function movementRowsToRecords(rows:MovementSheetRow[],types:MovementWork
   const employeeCode=normalizeEmployeeCode(employeeRaw),date=movementImportDate(dateRaw)??dateRaw;
   const typeCode=typeRaw&&!typeLookup.isAmbiguous(typeRaw)?typeLookup.get(typeRaw):undefined,type=types.find(t=>t.code===typeCode);
   const action=actionOf(actionRaw,resolvers),correction=action==='update'||action==='delete';
-  const groupKey=action===null?'?action|'+sheetRow.row:correction?[companyCode.toUpperCase(),employeeCode,action,idRaw.toLowerCase()||'?id|'+sheetRow.row].join('|'):[companyCode.toUpperCase(),employeeCode,date,typeCode??key(typeRaw),action==='history'?'history':'create'].join('|');
+  // Board 0fa3eb53 — a version 5 ("New events") row: no Company ID cell (the server derives it from the Employee ID).
+  const v5=sheetRow.template===5,hired=!type&&!!typeRaw&&isHiredType(typeRaw,resolvers);
+  const groupKey=action===null?'?action|'+sheetRow.row:correction?[companyCode.toUpperCase(),employeeCode,action,idRaw.toLowerCase()||'?id|'+sheetRow.row].join('|'):[companyCode.toUpperCase(),employeeCode,date,typeCode??(hired?MOVEMENT_HIRED_TYPE:key(typeRaw)),action==='history'?'history':'create'].join('|');
   const typeError=typeLookup.isAmbiguous(typeRaw)?'ambiguous_reference:event_type':'unknown_or_inactive_event_type';
   let record=records.get(groupKey);
   if(!record){
-   record={row:sheetRow.row,employeeCode,companyCode,employeeName:employeeName||undefined,cells:{...(typeRaw||!correction?{kind:typeCode??typeRaw}:{}),...(dateRaw?{effectiveDate:dateRaw}:{})},errors:[],importVersion:2,source:{sheet:MOVEMENT_SHEET,row:sheetRow.row},sourceRows:[],before:{},...(action==='history'?{requestedHistory:true}:{}),
-    ...(correction?{action,...(idRaw?{movementId:idRaw.toLowerCase()}:{})}:{})};
-   if(!companyCode)record.errors.push('company_required');
+   const hiredCreate=hired&&action==='create';
+   record={row:sheetRow.row,employeeCode,companyCode,employeeName:employeeName||undefined,cells:{...(typeRaw||!correction?{kind:typeCode??(hiredCreate?MOVEMENT_HIRED_TYPE:typeRaw)}:{}),...(dateRaw?{effectiveDate:dateRaw}:{})},errors:[],importVersion:2,source:{sheet:MOVEMENT_SHEET,row:sheetRow.row},sourceRows:[],before:{},...(action==='history'?{requestedHistory:true}:{}),
+    ...(correction?{action,...(idRaw?{movementId:idRaw.toLowerCase()}:{})}:{}),...(v5?{companyFromEmployee:true as const}:{}),...(hiredCreate?{hired:true as const}:{})};
+   if(!companyCode&&!v5)record.errors.push('company_required');
    if(!isValidEmployeeCode(employeeCode))record.errors.push('invalid_employee_code');
    // An unknown Action says nothing about which other rules apply; that one error is the row's message.
    if(action===null)record.errors.push('unknown_action');
@@ -96,7 +139,9 @@ export function movementRowsToRecords(rows:MovementSheetRow[],types:MovementWork
     if(typeRaw&&!type)record.errors.push(typeError);
     if(dateRaw&&!movementImportDate(dateRaw))record.errors.push('invalid_effective_date');
    }else{
-    if(!typeRaw)record.errors.push('event_type_required');else if(!type)record.errors.push(typeError);
+    // Step 1 — a Hired Create row is a hire correction the check accepts only with replaceHistory; Record history
+    // cannot carry one.
+    if(!typeRaw)record.errors.push('event_type_required');else if(hired&&action==='history')record.errors.push('movement_hire_not_supported');else if(!type&&!hired)record.errors.push(typeError);
     if((action==='history'||type?.behaviour!=='blacklist')&&!movementImportDate(dateRaw))record.errors.push('invalid_effective_date');
    }
    records.set(groupKey,record);
@@ -115,19 +160,46 @@ export function movementRowsToRecords(rows:MovementSheetRow[],types:MovementWork
    if(reasonRaw){if(record.reason===undefined)record.reason=reasonRaw;else if(record.reason!==reasonRaw)record.errors.push('conflicting_values:reason');}
   }else{
    if(idRaw)record.errors.push('movement_id_not_for_create');
-   if(reasonRaw)record.errors.push('reason_not_for_create');
+   // Board 0fa3eb53 — on the version 5 template Reason says why the event happened: it is the movement's Remarks
+   // (one value per movement). The version 3/4 templates keep Reason for Update and Delete only.
+   if(reasonRaw&&v5){if(record.cells.remarks===undefined)record.cells.remarks=reasonRaw;else if(record.cells.remarks!==reasonRaw)record.errors.push('conflicting_values:remarks');}
+   else if(reasonRaw)record.errors.push('reason_not_for_create');
   }
   if(action==='delete'){if(fieldRaw||beforeRaw||afterRaw)record.errors.push('not_applicable_on_delete');continue;}
   if(!fieldRaw){if(beforeRaw||afterRaw)record.errors.push('system_field_required');continue;}
   if(['parent company','parentcompany','parent_company','parentcompanyid'].includes(key(fieldRaw))){if(record.ignoredOrganisation?.parentCompany!==undefined)record.errors.push('duplicate_system_field:parentCompany');else record.ignoredOrganisation={...record.ignoredOrganisation,parentCompany:afterRaw};continue;}
+  if(record.hired){
+   // Board 0fa3eb53 step 1 — a Hired row names hire facts only: a System Field of any event type that Correct hire
+   // details does not correct is refused by name; Before is not used (the row replaces the hire, it does not compare).
+   const fields=resolvers.flatMap(resolve=>[...movementHiredSystemFields(resolve),...types.flatMap(t=>movementSystemFields(t,resolve))]);
+   const field=fields.find(f=>key(f.key)===key(fieldRaw)||key(f.label)===key(fieldRaw));
+   if(!field){record.errors.push('unknown_system_field:'+fieldRaw.slice(0,100));continue;}
+   if(!(MOVEMENT_HIRED_FIELDS as readonly string[]).includes(field.key)){record.errors.push('movement_hire_field_not_accepted:'+field.key);continue;}
+   const hiredField=field.key as MovementHiredField;
+   if(beforeRaw)record.errors.push('movement_hire_before_not_used');
+   // The company Join Date is a hire fact with no movement field of its own (the Effective Date is the Group Join Date).
+   if(hiredField==='joinDate'){
+    if(record.hireJoinDate!==undefined){record.errors.push('duplicate_system_field:joinDate');continue;}
+    if(!afterRaw){record.errors.push('required:joinDate');continue;}
+    record.hireJoinDate=afterRaw;continue;
+   }
+   if(record.cells[hiredField]!==undefined){record.errors.push('duplicate_system_field:'+field.key);continue;}
+   if(!afterRaw){record.errors.push('required:'+field.key);continue;}
+   const choices=movementWorkbookScalarChoices(hiredField,types);
+   const matched=choices.filter(choice=>key(afterRaw)===key(choice.value)||resolvers.some(resolve=>{const label=movementWorkbookChoiceLabel(choice,resolve);return key(afterRaw)===key(label)||key(afterRaw)===key(choice.value+' · '+label);}));
+   record.cells[hiredField]=matched.length===1?matched[0].value:afterRaw;
+   continue;
+  }
   const fieldType=type??(action==='update'&&!typeRaw?undefined:null);
   if(fieldType===null)continue;
   // An Update that keeps its event type names any System Field of any type; the server then refuses one the
   // movement's own type cannot change (not_applicable), exactly as it does for a Create.
   const fields=resolvers.flatMap(resolve=>action==='history'?movementHistorySystemFields(resolve,type?.behaviour):
    fieldType?movementSystemFields(fieldType,resolve):types.flatMap(t=>movementSystemFields(t,resolve)));
-  const field=fields.find(f=>key(f.key)===key(fieldRaw)||key(f.label)===key(fieldRaw));
-  if(!field&&['business unit','businessunitid','business_unit'].includes(key(fieldRaw))){if(record.ignoredOrganisation?.businessUnit!==undefined)record.errors.push('duplicate_system_field:businessUnitId');else record.ignoredOrganisation={...record.ignoredOrganisation,businessUnit:afterRaw};continue;}
+  // Board 3c752416: a System Field named as an earlier template named the level (Business Unit, in any language) is
+  // still the Business Group field.
+  const field=fields.find(f=>key(f.key)===key(fieldRaw)||key(f.label)===key(fieldRaw)||f.key==='businessUnitId'&&EARLIER_BUSINESS_GROUP_KEYS.has(key(fieldRaw)));
+  if(!field&&(['business unit','businessunitid','business_unit'].includes(key(fieldRaw))||BUSINESS_GROUP_KEYS.has(key(fieldRaw)))){if(record.ignoredOrganisation?.businessUnit!==undefined)record.errors.push('duplicate_system_field:businessUnitId');else record.ignoredOrganisation={...record.ignoredOrganisation,businessUnit:afterRaw};continue;}
   if(!field){record.errors.push('unknown_system_field:'+fieldRaw.slice(0,100));continue;}
   if(record.before![field.key]!==undefined||field.key==='incrementAmount'&&record.incrementAmount!==undefined||field.key!=='incrementAmount'&&record.cells[field.key as keyof MovementImportRecord['cells']]!==undefined){record.errors.push('duplicate_system_field:'+field.key);continue;}
   if(action==='update'&&field.key==='incrementAmount'){record.errors.push('increment_amount_not_for_update');continue;}

@@ -101,3 +101,75 @@ describe('single-template Movement import screen (ac6645ec)',()=>{
   expect(await screen.findByRole('alert')).toHaveTextContent(en.people.import.movement.issues.workbook_old_layout);
  });
 });
+
+// Board 0fa3eb53 — the template choice ("New events" by default), the companies its Reference sheet lists, and the
+// Payroll effect each checked movement shows, with Open Payroll after the import.
+describe('New events template and Payroll effect (0fa3eb53)',()=>{
+ const m=en.people.import.movement;
+ it('downloads New events for every company by default (10 or fewer), and Correct existing events for the picked companies',async()=>{
+  mocks.fetch.mockResolvedValue({ok:true,headers:new Headers({'content-type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),arrayBuffer:async()=>new ArrayBuffer(2)});
+  // Only the Movement form's download requests count (the workbench may read other things).
+  const downloads=()=>mocks.fetch.mock.calls.filter(([url,init])=>url==='/admin/personnel/import/movement'&&(init?.body as FormData|undefined)?.get('operation')==='download').map(([,init])=>init.body as FormData);
+  mount(true);
+  // Board 3d0e6c77 — the default download is now Movement events (one row per event).
+  expect(screen.getByRole('radio',{name:new RegExp('^'+m.sheet.templateEvents.replace(/[()]/g,'\\$&'))})).toBeChecked();
+  fireEvent.click(screen.getByRole('button',{name:'Download template'}));
+  await waitFor(()=>expect(downloads()).toHaveLength(1));
+  // Board 7117b03e — with 10 companies or fewer every company's detailed values are ticked from the start.
+  const [first]=downloads();expect(first.get('template')).toBe('new');expect(first.getAll('companyIds')).toEqual(['a','b']);
+  await waitFor(()=>expect((HTMLAnchorElement.prototype.click as unknown as {mock:{instances:HTMLAnchorElement[]}}).mock.instances.at(-1)?.download).toBe('movement-import-new-events.xlsx'));
+  fireEvent.click(screen.getByRole('radio',{name:new RegExp('^'+m.sheet.templateCorrect)}));
+  fireEvent.click(screen.getByRole('checkbox',{name:'Fictional B'}));
+  fireEvent.click(screen.getByRole('button',{name:'Download template'}));
+  await waitFor(()=>expect(downloads()).toHaveLength(2));
+  const second=downloads()[1];
+  expect(second.get('template')).toBe('correct');expect(second.getAll('companyIds')).toEqual(['a']);
+  // With no company picked there is nothing to list: the download waits for a choice.
+  fireEvent.click(screen.getByRole('button',{name:m.sheet.clearCompanies}));
+  expect(screen.getByRole('button',{name:'Download template'})).toBeDisabled();
+ });
+ it('shows each movement’s Payroll effect, history-only and none, and links Open Payroll after the import',async()=>{
+  const effect=(r:number,code:string,payrollEffect:unknown)=>({...row(r,code,'valid'),payrollEffect});
+  const checked={inputHash:'file-bound',selection:[2,3,4],fileErrors:[],valid:3,excluded:0,employees:[
+   {key:'company-a|PAY',companyId:'company-a',companyName:'EXT · Fictional A',employeeCode:'PAY',employmentId:'pay',name:'Fictional pay',fingerprint:'f1',rows:[effect(2,'PAY',{from:'2026-11-01',basicSalary:'3500',currency:'MYR',paymentMethod:'cheque'})]},
+   {key:'company-a|LINE',companyId:'company-a',companyName:'EXT · Fictional A',employeeCode:'LINE',employmentId:'line',name:'Fictional line',fingerprint:'f2',rows:[effect(3,'LINE',{from:'2026-11-01'})]},
+   {key:'company-a|HIST',companyId:'company-a',companyName:'EXT · Fictional A',employeeCode:'HIST',employmentId:'hist',name:'Fictional history',fingerprint:'f3',rows:[effect(4,'HIST',{historyOnly:true})]},
+  ]};
+  mocks.fetch.mockResolvedValueOnce(response({ok:true,attemptId:'attempt-4',previewHash:'hash-4',preview:checked}));mount();choose();fireEvent.click(screen.getByRole('button',{name:'Check file'}));
+  await screen.findByRole('heading',{name:'Review events before importing'});
+  const shown=screen.getAllByTestId('movement-payroll-effect').map(p=>p.textContent);
+  expect(shown).toHaveLength(3);
+  expect(shown[0]).toMatch(/^Payroll effect: Basic Salary becomes .*3,500\.00 from 01-Nov-2026; Payment Method becomes .+ from 01-Nov-2026$/);
+  expect(shown[0]).not.toContain('cheque');
+  expect(shown[1]).toBe(`${m.payrollEffect}: ${m.payrollEffectNone}`);expect(shown[2]).toBe(`${m.payrollEffect}: ${m.payrollEffectHistory}`);
+  expect(screen.queryByRole('link',{name:m.viewPayroll})).toBeNull();
+  mocks.fetch.mockResolvedValueOnce(response({ok:true,result:{...checked,attemptId:'attempt-4',imported:3,failed:0,excluded:0,byEventType:[],employees:checked.employees.map(e=>({...e,rows:e.rows.map(r=>({...r,status:'imported'}))}))}}));
+  fireEvent.click(screen.getByRole('button',{name:'Confirm and import selected events'}));
+  await screen.findByRole('heading',{name:'Import result'});
+  // Only the movement that reaches payroll links to the employee's Payroll tab.
+  expect(screen.getAllByRole('link',{name:m.viewPayroll}).map(link=>link.getAttribute('href'))).toEqual(['/admin/personnel/pay?tab=payroll']);
+ });
+});
+
+// Boards 0eb763ed and 7117b03e — each checked movement names the company and the Direct Superior on its own date.
+describe('company and Direct Superior on each row’s date (0eb763ed, 7117b03e)',()=>{
+ it('shows the company on the row’s date, and the superior kept with its own date or set by the row',async()=>{
+  const dated=(r:number,code:string,extra:Record<string,unknown>)=>({...row(r,code,'valid'),...extra});
+  const checked={inputHash:'file-bound',selection:[2,3,4],fileErrors:[],valid:3,excluded:0,employees:[
+   {key:'company-a|CHAIN',companyId:'company-a',companyName:'EXT · Fictional A',employeeCode:'CHAIN',employmentId:'chain',name:'Fictional chain',fingerprint:'f1',rows:[
+    dated(2,'CHAIN',{companyOnDate:'Fictional Beta',superior:{name:'SUP2 · Fictional Superior',since:'2026-07-01',fromRow:false}}),
+    dated(3,'CHAIN',{companyOnDate:'Fictional Gamma',superior:{name:'SUP3 · Fictional Next',since:'2026-11-01',fromRow:true}}),
+    dated(4,'CHAIN',{superior:{name:null,since:null,fromRow:false}}),
+   ]},
+  ]};
+  mocks.fetch.mockResolvedValueOnce(response({ok:true,attemptId:'attempt-5',previewHash:'hash-5',preview:checked}));mount();choose();fireEvent.click(screen.getByRole('button',{name:'Check file'}));
+  await screen.findByRole('heading',{name:'Review events before importing'});
+  const m=en.people.import.movement;
+  expect(screen.getAllByTestId('movement-company-on-date').map(p=>p.textContent)).toEqual([
+   m.companyOnDate.replace('{name}','Fictional Beta'),m.companyOnDate.replace('{name}','Fictional Gamma')]);
+  expect(screen.getAllByTestId('movement-superior-on-date').map(p=>p.textContent)).toEqual([
+   'Direct Superior on this date: SUP2 · Fictional Superior (kept, since 01-Jul-2026)',
+   'Direct Superior on this date: SUP3 · Fictional Next (from this row)',
+   'Direct Superior on this date: none']);
+ });
+});

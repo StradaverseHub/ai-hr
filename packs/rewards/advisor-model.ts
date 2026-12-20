@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {calculateRewards,ratio,type CalculatedEntry} from './engine';
-import {emptyRecommendation,isSeniorPlanMember,factsFromOnehr,recommendationSchema,type RewardEntry,type RewardPolicy,type Recommendation} from './model';
+import {emptyRecommendation,isSeniorPlanMember,rewardIrErActive,factsFromOnehr,recommendationSchema,type RewardEntry,type RewardPolicy,type Recommendation} from './model';
 export const advisorPoolStatus=(value:unknown)=>z.enum(['legacy','final','not-set','provisional']).parse(value);
 export const advisorSettingsSchema=z.object({enabled:z.boolean(),overrideThresholdBp:z.number().int().min(0).max(10000),longWithoutIncreaseYears:z.number().int().min(1).max(20),equityGapBp:z.number().int().min(0).max(10000),fairnessGapBp:z.number().int().min(0).max(10000)}).strict();
 export type AdvisorSettings=z.infer<typeof advisorSettingsSchema>;
@@ -21,7 +21,7 @@ export function buildRewardAdvisorCandidates(entries:readonly RewardEntry[],poli
   if(!e.source.onehr||e.source.onehr.performance!==e.facts.performance||factsFromOnehr(e.source.onehr,e.facts).talent!==e.facts.talent)missing.push('calibrated');if(!e.facts.talent)missing.push('talent');if(!e.facts.performance)missing.push('performance');if(!/^(H|1[2-9]|2[0-3])$/.test(e.source.grade))missing.push('grade');
   if(!policy.ranges[e.source.grade])missing.push('salary_range');if(!e.source.compensationId||e.source.basicCents<=0||e.source.currency!=='MYR')missing.push('salary');
   if((personCount.get(e.source.personId)??0)>1)missing.push('duplicate');if(!e.facts.reviewed)missing.push('unverified');
-  if(isSeniorPlanMember(policy,e.facts,e.source.grade)||e.plan==='ec')missing.push('separate_plan');if(!e.incrementEligible||!e.bonusEligible||e.source.notice||e.facts.erCase)missing.push('ineligible');
+  if(isSeniorPlanMember(policy,e.facts,e.source.grade)||e.plan==='ec')missing.push('separate_plan');if(!e.incrementEligible||!e.bonusEligible||e.source.notice||e.facts.erCase&&!e.caseEffects||rewardIrErActive(e.caseEffects))missing.push('ineligible');
   if(calculation.flags.some(f=>f.entryId===e.id&&f.severity==='block'))missing.push('rules');if(over)missing.push('budget');
   if(controls.poolStatus==='not-set'||controls.poolStatus==='provisional')missing.push('final_pool');
   const range=policy.ranges[e.source.grade],reasons:AdvisorReasonRef[]=['matrix','separate_pools'];

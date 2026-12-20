@@ -84,7 +84,8 @@ async function formsByCompanyTx(tx:Tx,tenantId:string,companyIds:readonly string
  const reports=await rows(tx,sql`select r.company_id,r.report_type,r.status,r.generated_at,r.filed_on,r.ack_ref from public.statutory_report r
   where r.tenant_id=${tenantId}::uuid and r.company_id in (${uuids(companyIds)}) and r.period_key=${payPeriod}`);
  const exports=await rows(tx,sql`select d.payload->>'companyId' as company_id,d.payload->>'detail' as type,d.occurred_at from public.domain_event d where d.tenant_id=${tenantId}::uuid
-  and d.event_type=${PAYROLL_ACCESS_EVENT} and d.payload->>'surface'='statutory_file' and d.payload->>'companyId' in (${texts(companyIds)}) and d.payload->>'payPeriod'=${payPeriod}`);
+  and d.event_type=${PAYROLL_ACCESS_EVENT} and d.payload->>'surface'='statutory_file' and d.payload->>'companyId' in (${texts(companyIds)}) and d.payload->>'payPeriod'=${payPeriod}
+  and coalesce(d.payload->>'action','')<>'refused'`);
  const receipts=await rows(tx,sql`select p.company_id,p.paid_on,p.receipt_ref from public.pcb_payment p where p.tenant_id=${tenantId}::uuid and p.company_id in (${uuids(companyIds)})
   and p.period_key=${payPeriod} and coalesce(btrim(p.receipt_ref),'')<>''`);
  // What the month requires, from the owners' own facts: any PCB deducted; HRD liability or any levy charged.

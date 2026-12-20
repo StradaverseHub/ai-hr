@@ -8,7 +8,7 @@ import type {AssignedApprovalMetadata} from '../lib/assigned-work';
  * admin-write); every state change appends a DomainEvent. The lifecycle (submit/decide) + payout live in
  * later slices of this file.
  */
-import { and, desc, eq, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { decodeJsonFieldRows, jsonFieldsSql, jsonRowsSql } from '../db/json-fields';
 import { type SessionContext, type Tx } from '../db/client';
 // ADR-0077 D3 SERVICE GATE (r292). `withTenant` here is `withClaimsTenant` — every one of this file's
@@ -20,6 +20,7 @@ import { withClaimsTenant as withTenant } from './module-gate';
 import { assertModuleGate } from './module-gate';
 import {isRepeatableReadOnlyTx} from './read-only-snapshot';
 import { actorOf, appendEvent } from '../db/events';
+import { assertAiMarkChangedByPerson } from './ai-sensitivity';
 import {
   claimAttachment,
   claimFormField,
@@ -767,6 +768,8 @@ export async function updateClaimType(
     maxReceiptAgeDays?: number | null;
     /** e7eb5d83 rev 4 — absent leaves the flag alone; a boolean sets it (and refuses a second one). */
     isMileage?: boolean;
+    /** AI-native S6b — "Keep this type's name from the AI". Absent leaves the mark alone; set only by a person. */
+    aiSensitive?: boolean;
   },
 ): Promise<void> {
   return withTenant(ctx, (tx) => updateClaimTypeTx(tx, ctx, p));
@@ -785,9 +788,12 @@ export async function updateClaimTypeTx(
     maxReceiptAgeDays?: number | null;
     /** e7eb5d83 rev 4 — absent leaves the flag alone; a boolean sets it (and refuses a second one). */
     isMileage?: boolean;
+    /** AI-native S6b — "Keep this type's name from the AI". Absent leaves the mark alone; set only by a person. */
+    aiSensitive?: boolean;
   },
 ): Promise<void> {
   assertModuleGate(ctx, 'claims');
+  if (p.aiSensitive !== undefined) assertAiMarkChangedByPerson(ctx);
   const description = p.description?.trim() || null;
   const maxReceiptAgeDays = receiptAgeOrNull(p.maxReceiptAgeDays);
   if (p.isMileage === true) await assertSingleMileageType(tx, p.id);
@@ -800,6 +806,7 @@ export async function updateClaimTypeTx(
       requiresReceipt: p.requiresReceipt,
       maxReceiptAgeDays,
       ...(p.isMileage === undefined ? {} : { isMileage: p.isMileage }),
+      ...(p.aiSensitive === undefined ? {} : { aiSensitive: p.aiSensitive }),
     })
     .where(eq(claimType.id, p.id))
     .returning({ id: claimType.id });
@@ -810,7 +817,8 @@ export async function updateClaimTypeTx(
     aggregateId: p.id,
     eventType: 'claim-type.updated',
     actor: actorOf(ctx),
-    payload: { name: p.name.trim(), description, defaultTaxable: p.defaultTaxable, requiresReceipt: p.requiresReceipt, maxReceiptAgeDays, isMileage: p.isMileage ?? null },
+    payload: { name: p.name.trim(), description, defaultTaxable: p.defaultTaxable, requiresReceipt: p.requiresReceipt, maxReceiptAgeDays, isMileage: p.isMileage ?? null,
+      ...(p.aiSensitive === undefined ? {} : { aiSensitive: p.aiSensitive }) },
   });
 }
 
@@ -902,12 +910,14 @@ export async function createClaimItem(
   });
 }
 
-export async function updateClaimItem(ctx: SessionContext, p: { id: string; name: string }): Promise<void> {
+/** `aiSensitive` (AI-native S6b): "Keep this item's name from the AI". Absent leaves the mark alone; set only by a person. */
+export async function updateClaimItem(ctx: SessionContext, p: { id: string; name: string; aiSensitive?: boolean }): Promise<void> {
   if (!p.name.trim()) throw new Error('Claim item name is required');
+  if (p.aiSensitive !== undefined) assertAiMarkChangedByPerson(ctx);
   await withTenant(ctx, async (tx) => {
     const [row] = await tx
       .update(claimItem)
-      .set({ name: p.name.trim() })
+      .set({ name: p.name.trim(), ...(p.aiSensitive === undefined ? {} : { aiSensitive: p.aiSensitive }) })
       .where(eq(claimItem.id, p.id))
       .returning({ id: claimItem.id });
     if (!row) return;
@@ -917,7 +927,7 @@ export async function updateClaimItem(ctx: SessionContext, p: { id: string; name
       aggregateId: p.id,
       eventType: 'claim-item.updated',
       actor: actorOf(ctx),
-      payload: { name: p.name.trim() },
+      payload: { name: p.name.trim(), ...(p.aiSensitive === undefined ? {} : { aiSensitive: p.aiSensitive }) },
     });
   });
 }
@@ -4195,7 +4205,9 @@ function pendingClaimSubjectsSql(ctx:SessionContext,companyIds:string[]|undefine
  * decisionEmploymentAuthorityTx allows them, the exact count of their pending requests and the same bounded preview
  * in the same order. jsonb {snapshot, total, items}; `snapshot` false means the owner's
  * repeatable-read guard would refuse, and the owner then runs itself. */
-export function pendingClaimTaskPreviewBundleSql(ctx:SessionContext,limit:number,companyIds?:string[]){
+/** `own`: the account task statement's caller-own employments (core/approvals.ts callerOwnEmploymentIdsSql), read once
+ * for every section instead of re-reading the subject's employment row in the decision test. */
+export function pendingClaimTaskPreviewBundleSql(ctx:SessionContext,limit:number,companyIds?:string[],own?:SQL){
   if(!Number.isSafeInteger(limit)||limit<1||limit>200)throw new Error('Invalid claim task preview limit');
   // pendingClaimSubjectsTx's delegate org-scope trim (filterDelegationOrgScopeTx), by the same rule and in the same
   // snapshot: administrators keep every subject, anyone else only those they can see or may decide by delegation.
@@ -4204,7 +4216,7 @@ export function pendingClaimTaskPreviewBundleSql(ctx:SessionContext,limit:number
    claim_subjects as materialized (select candidate.* from claim_candidates candidate
     where ${everySubject?sql`true`:sql`(app.can_see_employment(candidate."employmentId") or app.can_decide_via_delegation(candidate."employmentId",NULL,NULL))`}),
    claim_allowed as materialized (select subject.* from claim_subjects subject
-    where ${decisionEmploymentAuthoritySql(ctx,sql`subject."employmentId"`,scopeOf('claims.claim'))}),
+    where ${decisionEmploymentAuthoritySql(ctx,sql`subject."employmentId"`,scopeOf('claims.claim'),own)}),
    claim_preview as (select header.id,header.employment_id,header.created_at from claim_allowed allowed
     cross join lateral (select request.id,request.employment_id,request.created_at from public.claim_request request
      where request.tenant_id=${ctx.tenantId}::uuid and request.status='pending' and request.employment_id=allowed."employmentId"

@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import { allowedCompanies } from '@/core/read';
+import { isRoleCovered } from '@/core/admin-company-scope';
 import { getScopeIds } from '@/lib/scope';
 import { rosterMonthView } from '@/core/roster';
 import { PageHeader, Card } from '@/components/ui';
@@ -31,7 +32,7 @@ export default async function RosterImportPage({
   const tr = await getTranslations('roster');
   const sp = await searchParams;
 
-  const allowed = await allowedCompanies(s);
+  const allowed = (await allowedCompanies(s)).filter(isRoleCovered);
   const scopeIds = await getScopeIds(allowed.map((c) => c.id));
   const inScope = allowed.filter((c) => scopeIds.length === 0 || scopeIds.includes(c.id));
   if (inScope.length === 0) {

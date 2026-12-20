@@ -114,8 +114,12 @@ export const SCREENS: readonly ScreenEntry[] = [
   // AI v2 Phase 2 P2-5: AI Centre › Policies (the Living Handbook). Every signed-in role reaches it; what each sees is decided by
   // migration 0971 (administrators: the companies they administer; everyone else: approved versions of their own company's policies).
   {screenKey:'aiCentrePolicies',href:'/policies',labelKey:'nav.policies',guard:'scopedSession',routes:['/policies'],hasScopeNote:true},
-  {screenKey:'assistantWorkspace',href:'/assistant',labelKey:'nav.assistant',guard:'assistantSession',routes:['/assistant','/assistant/leave','/assistant/notifications','/assistant/profile','/assistant/performance','/assistant/claims','/assistant/testing','/assistant/org','/assistant/knowledge-base','/assistant/lifecycle','/assistant/toil','/assistant/approvals','/assistant/hr','/assistant/attendance','/assistant/pay-codes','/assistant/rewards','/assistant/payroll-close','/assistant/statutory','/assistant/payroll-runs','/assistant/bank','/assistant/compensation','/assistant/cost-allocation','/assistant/day-schedule','/assistant/document-details','/assistant/emergency-contacts','/assistant/employee-code','/assistant/employee-draft-discard','/assistant/employee-drafts','/assistant/family','/assistant/fixed-item-archive','/assistant/offboarding-case-cancel','/assistant/offboarding-step','/assistant/offboarding-step-undo','/assistant/org-departments','/assistant/org-employee-id','/assistant/org-people-general','/assistant/org-positions','/assistant/passport','/assistant/payment-method','/assistant/payroll-reopen','/assistant/payroll-reset','/assistant/performance/checkins','/assistant/performance/checkins/complete','/assistant/performance/checkins/schedule','/assistant/performance/goals','/assistant/profile-request-rejection','/assistant/qualifications','/assistant/rewards/calendar','/assistant/rewards/cancel','/assistant/rewards/return','/assistant/schedule-group','/assistant/tp3-opening','/assistant/workforce-profile'],hasScopeNote:true},
+  {screenKey:'assistantWorkspace',href:'/assistant',labelKey:'nav.assistant',guard:'assistantSession',routes:['/assistant','/assistant/helpers','/assistant/leave','/assistant/notifications','/assistant/profile','/assistant/performance','/assistant/claims','/assistant/testing','/assistant/org','/assistant/knowledge-base','/assistant/lifecycle','/assistant/toil','/assistant/approvals','/assistant/hr','/assistant/attendance','/assistant/pay-codes','/assistant/rewards','/assistant/payroll-close','/assistant/statutory','/assistant/payroll-runs','/assistant/bank','/assistant/compensation','/assistant/cost-allocation','/assistant/day-schedule','/assistant/document-details','/assistant/emergency-contacts','/assistant/employee-code','/assistant/employee-draft-discard','/assistant/employee-drafts','/assistant/family','/assistant/fixed-item-archive','/assistant/offboarding-case-cancel','/assistant/offboarding-step','/assistant/offboarding-step-undo','/assistant/org-departments','/assistant/org-employee-id','/assistant/org-people-general','/assistant/org-positions','/assistant/passport','/assistant/payment-method','/assistant/payroll-reopen','/assistant/payroll-reset','/assistant/performance/checkins','/assistant/performance/checkins/complete','/assistant/performance/checkins/schedule','/assistant/performance/goals','/assistant/profile-request-rejection','/assistant/qualifications','/assistant/rewards/calendar','/assistant/rewards/cancel','/assistant/rewards/return','/assistant/schedule-group','/assistant/tp3-opening','/assistant/workforce-profile'],hasScopeNote:true},
   {screenKey:'jobDescriptions',href:'/admin/job-descriptions',labelKey:'nav.jobDescriptions',guard:'requireAdmin',routes:['/admin/job-descriptions','/admin/job-descriptions/new','/admin/job-descriptions/configuration','/admin/job-descriptions/[id]','/admin/job-descriptions/[id]/print']},
+  // ce856fee / efe64e48 / f156ce40 (Reward Desk v42 Configuration): Budgets & limits and Exemptions (Limit Controls
+  // access: Group Rewards edits, CTRO and EC view) and the Approval Matrix (Role permissions readers). Each page and
+  // command checks its owner's authority; everyone else sees "You don't have access".
+  {screenKey:'rewardDeskConfiguration',href:'/admin/rewards/budgets-limits',labelKey:'rewardDeskBudgets.title',guard:'scopedSession',conditionalAccess:true,routes:['/admin/rewards/budgets-limits','/admin/rewards/exemptions','/admin/rewards/approval-matrix']},
   {screenKey:'rewardsAccess',href:'/admin/rewards/access',labelKey:'rewardsAccess.title',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,routes:['/admin/rewards/access','/admin/rewards/access/view-as','/admin/rewards/uploaded']},
   // 82748f92: People › Settings, the card page for the six People setup screens. Its own column (navigation only):
   // each section keeps its own column below/above, and the page shows only the cards the viewer may open.
@@ -140,11 +144,16 @@ export const SCREENS: readonly ScreenEntry[] = [
   {screenKey:'letterFields',href:'/letters/fields',labelKey:'letters.fields.title',guard:'scopedSession',routes:['/letters/fields','/letters/fields/[fieldId]'],hasScopeNote:true},
   // This is a capability gate, not a role grant. The reference grid renders it conditionally for all
   // roles; the page reads current SQL authority and a matching individual denial always wins.
-  {screenKey:'securityCenter',href:'/admin/security-center',labelKey:'securityCenter.title',guard:'requireSecurityCenter',routes:['/admin/security-center','/admin/security-center/password-policy'],hasScopeNote:true},
+  {screenKey:'securityCenter',href:'/admin/security-center',labelKey:'securityCenter.title',guard:'requireSecurityCenter',routes:['/admin/security-center','/admin/security-center/password-policy','/admin/security-center/errors','/admin/security-center/errors/[recordId]'],hasScopeNote:true},
   {screenKey:'functionAccess',href:'/admin/users/function-access',labelKey:'securityCenter.functions.title',guard:'requireAdmin',routes:['/admin/users/function-access']},
   {screenKey:'createLogin',href:'/admin/users/create',labelKey:'securityCenter.create.title',guard:'requireGroupAdministration',routes:['/admin/users/create'],hasScopeNote:true},
   {screenKey:'inviteUser',href:'/admin/users/invite',labelKey:'securityCenter.invite.title',guard:'requireGroupAdministration',routes:['/admin/users/invite'],hasScopeNote:true},
-  {screenKey:'accessConfiguration',href:'/admin/users/access',labelKey:'accessConfiguration.title',guard:'requireAccessConfiguration',routes:['/admin/users/access'],hasScopeNote:true},
+  // Board 0735d1b7 — reached from Security Center > Users, never the menu. Group-wide administrators only (the people who
+  // can invite users today); each page calls requireGroupAdministration and its owner re-checks in its transaction.
+  {screenKey:'batchInvitation',href:'/admin/users/invitations/batch',labelKey:'admin.users.batchInvite.title',guard:'requireGroupAdministration',routes:['/admin/users/invitations/batch','/admin/users/invitations/batch/[jobId]'],hasScopeNote:true},
+  {screenKey:'duplicateLogins',href:'/admin/users/duplicates/identity',labelKey:'admin.users.tabs.duplicates',guard:'requireGroupAdministration',routes:['/admin/users/duplicates/identity','/admin/users/duplicates/email','/admin/users/duplicates/merge'],hasScopeNote:true},
+  {screenKey:'loginActivation',href:'/admin/users',labelKey:'admin.users.activation.screen',guard:'requireGroupAdministration',routes:['/admin/users/activation/[personId]'],hasScopeNote:true},
+  {screenKey:'accessConfiguration',href:'/admin/users/access',labelKey:'accessConfiguration.title',guard:'requireAccessConfiguration',routes:['/admin/users/access','/admin/security-center/roles','/admin/security-center/roles/[groupId]'],hasScopeNote:true},
   {screenKey:'myTasks',href:'/tasks',labelKey:'nav.myTasks',guard:'scopedSession',routes:['/tasks'],hasScopeNote:true},
   {screenKey:'employeeMasterReports',href:'/reports/employee-master',labelKey:'employeeMasterReports.title',guard:'scopedSession',routes:['/reports/employee-master','/reports/employee-master/[id]']},
   {screenKey:'performanceHome',href:'/performance/home',labelKey:'nav.performanceTalent',guard:'scopedSession',routes:['/performance/home'],hasScopeNote:true},
@@ -173,9 +182,11 @@ export const SCREENS: readonly ScreenEntry[] = [
   { screenKey: 'identityEmail', href: '/admin/settings/email', labelKey: 'nav.identityEmail', guard: 'scopedSession', routes: ['/admin/settings/email'], hasScopeNote: true },
   {screenKey:'rewards',href:'/rewards',labelKey:'nav.rewards',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,routes:[
     '/rewards','/rewards/reviews','/rewards/[unitId]','/rewards/[unitId]/setup','/rewards/[unitId]/data-check','/rewards/[unitId]/people/[entryId]','/rewards/[unitId]/advisor',
-    '/rewards/[unitId]/advisor/fairness','/rewards/[unitId]/uploaded','/rewards/analytics','/rewards/promotions','/rewards/rules','/rewards/offcycle/new','/rewards/offcycle/settings',
+    '/rewards/[unitId]/advisor/fairness','/rewards/[unitId]/uploaded','/rewards/analytics','/rewards/promotions','/rewards/rules','/rewards/offcycle/new','/rewards/offcycle/settings','/rewards/offcycle','/rewards/budget',
   ]},
   { screenKey: 'rewardsApprovals', href: '/rewards/approvals', labelKey: 'rewards.board.title', guard: 'scopedSession', routes: ['/rewards/approvals'] },
+  // Boards efe64e48 / f156ce40: Reward Desk › Activity. Who sees which entries is app.reward_activity_page's (seat or whole-group roles, change-log readers).
+  { screenKey: 'rewardsActivity', href: '/rewards/activity', labelKey: 'nav.rewardDeskActivity', guard: 'scopedSession', conditionalAccess: true, routes: ['/rewards/activity'] },
   // Role eligibility is conditional: the native plan owner derives current setup and company authority.
   { screenKey: 'rewardsAdmin', href: '/admin/rewards', labelKey: 'rewards.adminTitle', guard: 'rewardReviewPlans', conditionalAccess:true, hasScopeNote:true, routes: ['/admin/rewards','/admin/rewards/review-plans','/admin/rewards/earlier-plans'] },
   { screenKey: 'rewardsHistoryUpload', href: '/rewards/history-upload', labelKey: 'nav.rewardsHistoryUpload', guard: 'scopedSession', conditionalAccess:true, hasScopeNote:true, routes: ['/rewards/history-upload'] },
@@ -193,6 +204,12 @@ export const SCREENS: readonly ScreenEntry[] = [
   // 5857), and only their own referrals. Referring grants no other Recruitment access.
   {screenKey:'myReferrals',href:'/me/referrals',labelKey:'nav.myReferrals',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,
     routes:['/me/referrals','/me/referrals/jobs/[jobId]','/me/referrals/mine']},
+  // 6e7d2d2f — Payroll › Transaction Submission. Every signed-in person with the Payroll module reaches the address; the pages
+  // show their content only to a login a payroll administrator granted for a company (a submitter: own submissions, the
+  // granted Pay Items only), a reviewer named for a company (that company's submissions) and payroll administrators
+  // (settings; transfer to Individual Transaction). Row security (10180) and the service refuse independently.
+  {screenKey:'payrollTransactionSubmission',href:'/payroll/transaction-submission',labelKey:'nav.payrollTransactionSubmission',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,
+    routes:['/payroll/transaction-submission','/payroll/transaction-submission/[submissionId]','/payroll/transaction-submission/review','/payroll/transaction-submission/settings']},
   {screenKey:'recruitment',href:'/recruitment',labelKey:'nav.recruitment',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,routes:[
     '/recruitment','/recruitment/positions','/recruitment/positions/new','/recruitment/positions/[id]','/recruitment/candidates','/recruitment/settings',
     '/recruitment/applications/[id]','/recruitment/interviews','/recruitment/interviews/[id]/feedback','/recruitment/scorecards/[id]',
@@ -215,7 +232,15 @@ export const SCREENS: readonly ScreenEntry[] = [
     '/recruitment/rewards','/recruitment/agency-portal',
   ]},
   // 70d5e7c5: Configuration › Review Set-up. Group Rewards edits; CTRO and EC view; the review seat decides.
+  // Boards e19d105a / 5cbc73b6 — Reward Desk › Configuration › Data Centre (Group Rewards; PBP Data check of own
+  // companies) and Matrices (Salary Structures / Bonus Matrices viewers). The owners re-check every read and command.
+  { screenKey: 'rewardsDataCentre', href: '/admin/rewards/data-centre', labelKey: 'admin.users.screen.rewardsDataCentre', guard: 'scopedSession', conditionalAccess: true, routes: ['/admin/rewards/data-centre'] },
+  { screenKey: 'rewardsMatrices', href: '/admin/rewards/matrices', labelKey: 'admin.users.screen.rewardsMatrices', guard: 'scopedSession', conditionalAccess: true, routes: ['/admin/rewards/matrices', '/admin/rewards/matrices/branch-ratings'] },
   { screenKey: 'rewardsReviewSetup', href: '/admin/rewards/review-setup', labelKey: 'nav.rewardsReviewSetup', guard: 'scopedSession', conditionalAccess: true, routes: ['/admin/rewards/review-setup', '/admin/rewards/review-setup/[unitId]'] },
+  // Boards ae15b9d4 / 08405a0f (Reward Desk v42 Configuration): Organisation & route and Eligibility & dates. Every
+  // signed-in person reaches the address; the page shows its content only to Group Rewards configuration (editing) and
+  // the CTRO and Executive Chairman roles (reading), app.reward_org_view_allowed / app.reward_org_edit_allowed (7960).
+  { screenKey: 'rewardDeskOrganisation', href: '/admin/rewards/organisation', labelKey: 'nav.rewardDeskOrganisation', guard: 'scopedSession', conditionalAccess: true, routes: ['/admin/rewards/organisation', '/admin/rewards/eligibility'] },
   // ── Everyday screens (scopedSession: every role reaches, data is scoped) ──
   { screenKey: 'dashboard', href: '/', labelKey: 'nav.dashboard', guard: 'scopedSession', routes: ['/'] },
   {
@@ -323,6 +348,22 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/leave/employee-records'],
     hasScopeNote: false,
   },
+  // 73772a36 — Leave > HR > Leave Management (revision 3; was a Leave > Settings card), the employee workspace. The same people as Employee Leave
+  // Inquiry (HR administrators, for the companies they administer): the page reads through the same inquiry
+  // snapshot, so the guard is the same `scopedAdmin`. Its own row so Function Access names it.
+  {
+    screenKey: 'leaveManagement',
+    href: '/admin/leave-config/leave-management',
+    labelKey: 'admin.users.screen.leaveManagement',
+    guard: 'scopedAdmin',
+    routes: ['/admin/leave-config/leave-management'],
+    hasScopeNote: false,
+  },
+  // 60c7dca0 — Leave › HR › Request on Behalf / Approve on Behalf. Guarded like Attendance's two (96a54ed2): a session
+  // reaches the screen, which then shows only what the caller's permission key covers (leave.apply_on_behalf /
+  // leave.approve_on_behalf, company-scoped); every action re-checks it for the employee's or application's company.
+  {screenKey:'leaveRequestOnBehalf',href:'/leave/on-behalf/request',labelKey:'nav.leaveRequestOnBehalf',guard:'scopedSession',routes:['/leave/on-behalf/request'],hasScopeNote:true},
+  {screenKey:'leaveApproveOnBehalf',href:'/leave/on-behalf/approve',labelKey:'nav.leaveApproveOnBehalf',guard:'scopedSession',routes:['/leave/on-behalf/approve'],hasScopeNote:true},
   {
     screenKey: 'attendance',
     href: '/attendance',
@@ -540,7 +581,7 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/admin/organization/[companyId]/view',
     ],
   },
-  {screenKey:'workforceRecords',href:'/admin/personnel',labelKey:'accessConfiguration.capabilities.workforceView',guard:'requireWorkforceAccess',routes:['/admin/personnel','/admin/personnel/[employmentId]'],hasScopeNote:true},
+  {screenKey:'workforceRecords',href:'/admin/personnel',labelKey:'accessConfiguration.capabilities.workforceView',guard:'requireWorkforceAccess',routes:['/admin/personnel','/admin/personnel/[employmentId]','/admin/personnel/exports'],hasScopeNote:true},
   {screenKey:'profileChanges',href:'/admin/personnel/profile-changes',labelKey:'nav.profileChanges',guard:'requireAdmin',routes:['/admin/personnel/profile-changes'],hasScopeNote:true},
   {
     screenKey: 'personnelAdmin',
@@ -795,6 +836,12 @@ export const SCREENS: readonly ScreenEntry[] = [
       // absence so it cannot happen by accident.
       '/admin/leave-config/company-rules',
       '/admin/leave-config/entitlement-tables',
+      // 9fc1a7ab (Stage 1) — LEAVE CONFIGURATION's two new tabs, Leave Policy and Employee Assignment. Same admin
+      // surface behind the same `requireAdmin` guard as the Leave Type and Entitlement Table tabs beside them, so
+      // they are ROUTES on this screen key and no new permission is created: everything they show and save was
+      // already on those two tabs, under this key.
+      '/admin/leave-config/policy',
+      '/admin/leave-config/assignment',
       '/admin/leave-config/generate',
       // r281 (09386e29) — RUN EARNED ACCRUAL's own address. It was a card filed underneath the generation
       // wizard on `/admin/leave-config/generate`, which is the one operation it must not be confused with
@@ -868,6 +915,10 @@ export const SCREENS: readonly ScreenEntry[] = [
       // permission is created. REGISTERING IT IS NOT PAPERWORK: test/function-access.test.ts fails BOTH
       // ways — a guarded page.tsx absent from REGISTERED_ROUTES, and a registered route with no page.
       '/admin/leave-config/shared-groups',
+      // f03e1456 — LEAVE REASONS' own address, a Leave Settings card: the flat list of reasons an application picks
+      // from. A ROUTE on this screen key behind the same `requireAdmin` guard as every Leave Settings page, so the
+      // people who can open Leave Settings can open it and no new permission is created (test/function-access).
+      '/admin/leave-config/reasons',
       // f1b994e3 — `/admin/leave/audit` STOOD HERE and is DELIBERATELY GONE. The Leave Config Audit tab
       // is retired into the one central Audit Trail (/admin/audit, screenKey `auditTrail` below, also
       // requireAdmin — so nobody who could open the leave page loses access). The route survives as an
@@ -886,7 +937,10 @@ export const SCREENS: readonly ScreenEntry[] = [
     // `routes` moved.
     href: '/admin/leave-config/approval-chains',
     labelKey: 'nav.leaveApproval',
-    guard: 'scopedSession',
+    // d2736b4c — `scopedAdmin` (was `scopedSession`). Every write on this screen already needed an HR admin
+    // (RLS `app.is_admin()`), and the template pages and their Preview read employees, so a non-admin no
+    // longer opens it. `scopedAdmin` keeps the company scope that ROUND 4 below kept this key separate for.
+    guard: 'scopedAdmin',
     // R13 0d147b78: absorbed the standalone /admin/leave-approval into the leave tabs (old route now redirects).
     //
     // a6fe37fc ROUND 4 — `/admin/leave-config/approval-chains` IS THE ONE SCREEN OF THE NEW LEAVE
@@ -911,7 +965,14 @@ export const SCREENS: readonly ScreenEntry[] = [
     // redirect stub with no guard, so it left `routes` in the SAME commit that emptied it —
     // test/function-access.test.ts fails BOTH ways, and the direction that bites here is "no stale
     // routes". The df00b85f / f1b994e3 precedent.
-    routes: ['/admin/leave-config/approval-chains'],
+    // d2736b4c — the template list's Add, View and Edit pages (Copy is Add with ?copyFrom=). Same screen,
+    // same guard; registered with their pages in one commit (test/function-access.test.ts fails both ways).
+    routes: [
+      '/admin/leave-config/approval-chains',
+      '/admin/leave-config/approval-chains/new',
+      '/admin/leave-config/approval-chains/[id]',
+      '/admin/leave-config/approval-chains/[id]/edit',
+    ],
     hasScopeNote: true,
   },
   {
@@ -1191,6 +1252,11 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: [
       '/payroll',
       '/payroll/[batchId]',
+      // 2c3ed4c6 — the payroll month view: every employee of one company, month and payroll cycle once, AIHR-processed
+      // and imported together, with the source of each (the Payroll Process row's View) and "Revert selected" for the
+      // imported ones. Same scopedAdmin guard and company scope as the list it is reached from; Revert itself is
+      // authorized by payroll.history.revert per company inside the history maintenance service.
+      '/payroll/month/[batchId]',
       // e440991b — the dedicated Reprocess Selected Employees screen. Same requireAdmin guard as the run
       // page it is reached from. Registered here because test/function-access.test.ts checks reverse
       // completeness: a guarded page with no matrix column fails the suite rather than silently
@@ -1218,6 +1284,11 @@ export const SCREENS: readonly ScreenEntry[] = [
       // test/function-access.test.ts keeps it grantable. The per-action authority is still payroll.close,
       // asserted inside closeBatch.
       '/payroll/[batchId]/close',
+      // 02e2e6f6 — Unlock, reached from the Payroll Process list's row menu on Closed rows: a screen of its own for the
+      // same reason Close and Reset are (9f8cd608). Same requireAdmin guard as the run page, registered so
+      // test/function-access.test.ts keeps it grantable. The per-action authority is still payroll.unlock (and the
+      // tenant's payroll.unlock_enabled setting), asserted inside unlockClosedBatch.
+      '/payroll/[batchId]/unlock',
       // ADR-0076 — the payroll exceptions queue. Same requireAdmin guard as the run page it hangs off,
       // and registered here for the same reason the reprocess screen above is: a guarded page with no
       // matrix column fails the suite rather than silently becoming a screen nobody can grant or revoke.
@@ -1295,11 +1366,18 @@ export const SCREENS: readonly ScreenEntry[] = [
       // guarded page, so it is not listed here (the reverse-completeness check walks page.tsx files).
       // Same scopedAdmin key as the rest of the hub: the screen shows per-employee salary differences.
       '/payroll/back-pay',
+      // Board 6c833a14: Payroll Exclusion — one route (Add, View, Edit and Remove are pop-ups on the list). Same
+      // scopedAdmin key as the hub: it shows employees' basic salary and which of them the company does not pay.
+      '/payroll/exclusion',
       '/payroll/history-import',
       '/payroll/history-import/logs',
       '/payroll/history-import/logs/[attemptId]',
       '/payroll/history-import/records',
       '/payroll/history-import/records/[recordId]',
+      // 02e2e6f6 — one company, period and pay cycle of imported history: every import combined on the Payroll Process
+      // list's "By Import" row, the employees they hold, and the scoped Revert. Same scopedAdmin key as the rest of the
+      // history screens; Revert itself is authorized by payroll.history.revert inside the history maintenance service.
+      '/payroll/history-import/group/[batchId]',
       // 169e3c24: the pre-release Individual Payslip viewer. Registered on the SAME scopedAdmin key as
       // the rest of the hub, because it is the admin's review of a payslip before it is released — it
       // reads through `payslipForReview`, never the ESS gate, so it must be admin-scoped exactly like
@@ -1447,6 +1525,17 @@ export const SCREENS: readonly ScreenEntry[] = [
       // their `pdf` siblings are route handlers, and `shared.ts` / `query.ts` plain modules, so not listed.
       '/payroll/sip-contribution/preview',
       '/payroll/borang-8b/preview',
+      // Board b8b9972e: Borang SIP 2 and SIP 2A — two separate forms, each with its own preview (the form in the
+      // shared viewer) — and the Detail Listings of Borang 8A, the EIS (SIP) schedule, SIP 2 and SIP 2A: every person
+      // on the form with their identity number (and, for SIP 2 / 2A, date of birth, gender, race and position;
+      // for 8A and SIP, contributions), paged. Same scopedAdmin key as the PERKESO previews above. Their `pdf`
+      // siblings are route handlers, and sip-registration / perkeso-listing plain modules, so not listed.
+      '/payroll/sip-2/preview',
+      '/payroll/sip-2a/preview',
+      '/payroll/borang-8a/listing',
+      '/payroll/sip-contribution/listing',
+      '/payroll/sip-2/listing',
+      '/payroll/sip-2a/listing',
       // 9c8dad7a: the Borang A review step, between the EPF shelf's figures screen and the THREE downloads
       // (the drawn form, its readable text twin and the i-Akaun upload file). Same scopedAdmin key as the
       // directory that links to it and as the [formId] screen above — it lists every employee's name,
@@ -1462,6 +1551,11 @@ export const SCREENS: readonly ScreenEntry[] = [
       // company's EPF reference, its month's contribution total and its signatory's name and IC. Its
       // sibling /payroll/borang-bbcd/pdf is a route handler, not a guarded page.
       '/payroll/borang-bbcd/preview',
+      // Board 6bffcfc9: the Detail Listings of Borang A and BBCD — every employee of the selected form with their
+      // identity numbers, EPF member numbers, wages and contributions, paged. Same scopedAdmin key as the two
+      // previews they open from. Their sibling /draft routes are route handlers, not guarded pages.
+      '/payroll/borang-a/listing',
+      '/payroll/borang-bbcd/listing',
       // e0cd4583: the CP39 review step, between the LHDN shelf's figures screen and the two downloads
       // (the drawn monthly PCB statement and its readable text twin). Same scopedAdmin key as the
       // directory that links to it and as the [formId] screen above — it lists every employee's name,
@@ -1546,7 +1640,14 @@ export const SCREENS: readonly ScreenEntry[] = [
       // letting a screen exist that nobody can grant or revoke. (The PDF route beside it is a route.ts,
       // and route handlers are deliberately not on this matrix.)
       '/payroll/transactions/tp3',
+      // 5084d02e: the Form TP3 Excel import's Import Log and one import's row results. Same scopedAdmin guard as
+      // Form TP3; the log lists imports of the companies the viewer administers (app.tp3_import_log).
+      '/payroll/transactions/tp3/imports',
+      '/payroll/transactions/tp3/imports/[id]',
       '/payroll/transactions/zakat',
+      // 038c304b: CP38 Deduction — every employee's CP38 records for the companies in scope, the same records as
+      // the employee's Payroll tab. Same scopedAdmin guard as its neighbours (this set is EXACT; see TP3 above).
+      '/payroll/transactions/cp38',
       // 6a1f2bd6: the dedicated Add/Edit page for ONE employee's zakat setup, replacing the editor that
       // opened by itself the moment somebody was selected. Same scopedAdmin guard as its list.
       '/payroll/transactions/zakat/election',
@@ -1582,7 +1683,9 @@ export const SCREENS: readonly ScreenEntry[] = [
     href: '/admin/payroll-policy',
     labelKey: 'admin.users.screen.payrollPolicy',
     guard: 'scopedAdmin',
-    routes: ['/admin/payroll-policy'],
+    // 2b4ef17c — Create and Edit moved off the list onto their own pages. SAME screen key and guard: the same
+    // data behind the same scopedAdmin check, so the access answer does not change.
+    routes: ['/admin/payroll-policy', '/admin/payroll-policy/new', '/admin/payroll-policy/[id]/edit'],
   },
   {
     // Employee ID Auto Running Number Setup (feedback 3d0031e6) — the personnel-admin config for auto-numbered
@@ -1602,6 +1705,17 @@ export const SCREENS: readonly ScreenEntry[] = [
     labelKey: 'nav.dashboardCardConfig',
     guard: 'scopedAdmin',
     routes: ['/admin/settings/dashboard'],
+  },
+  {
+    // Board 0364a272: System Configuration › Organisation names. Administrators view; saving is narrower, a full-group
+    // administrator (core/organisation-names.ts, re-checked by tenant_setting_write), because a name shows on every
+    // company's screens. Words only: no access surface beyond the page itself.
+    screenKey: 'organisationNames',
+    href: '/admin/settings/organisation-names',
+    labelKey: 'nav.organisationNames',
+    guard: 'requireAdmin',
+    routes: ['/admin/settings/organisation-names'],
+    hasScopeNote: true,
   },
   {
     screenKey: 'payComponents',
@@ -1661,6 +1775,12 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/admin/system-testing', '/admin/system-testing/new', '/admin/system-testing/[id]', '/admin/system-testing/executions/[id]'],
   },
   { screenKey: 'mySystemTesting', href: '/system-testing', labelKey: 'nav.mySystemTesting', guard: 'scopedSession', routes: ['/system-testing', '/system-testing/executions/[id]'], hasScopeNote: true },
+  // Board 773bab8f — Support Tickets (module switch only). Every role submits and follows its own tickets; the desk is the
+  // customer's own HR administrators, for the companies they administer ("Answer support tickets"). No operator desk.
+  { screenKey: 'supportTickets', href: '/support/tickets', labelKey: 'nav.myTickets', guard: 'scopedSession', routes: ['/support/tickets', '/support/tickets/new', '/support/tickets/[id]'], hasScopeNote: true },
+  // Board 132ddc4b: the desk follows "Answer support tickets" (support.ticket.answer, company scope), not a role name;
+  // the pages read app.support_desk_company_ids and every desk command checks it again.
+  { screenKey: 'supportDesk', href: '/support/desk', labelKey: 'admin.users.screen.supportDesk', guard: 'scopedSession', routes: ['/support/desk', '/support/desk/[id]'], conditionalAccess: true, hasScopeNote: true },
   // Reports hub + custom report builder (c440b365). scopedAdmin — every report surface is admin-gated.
   { screenKey: 'reports', href: '/reports', labelKey: 'nav.reports', guard: 'scopedAdmin', routes: ['/reports', '/reports/builder/[id]', '/reports/payroll-comparison/[id]'] },
 ] as const;

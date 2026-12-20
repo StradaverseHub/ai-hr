@@ -83,6 +83,16 @@ export async function erasePersonPiiTx(tx:Tx,ctx:SessionContext,p:ErasePersonPii
     const [reviews] = await tx.execute<{ cleared: number }>(sql`select app.assistant_own_leave_reviews_redact(${p.subjectEmploymentId}::uuid) as cleared`);
     if (!reviews || !Number.isSafeInteger(reviews.cleared) || reviews.cleared < 0)
       throw new Error('Assistant review erasure unavailable.');
+    // AI change review records (migration 9510, ADR 2026-12-14 AI-native rebuild, S3) join the same admitted erasure,
+    // under the intent recorded just above: every record about the person's employments or started by the person's
+    // logins drops its digests, a waiting one is refused as erased and its sealed input deleted. The closed codes stay.
+    const [changeReviews]=await tx.execute<{cleared:number}>(sql`select app.ai_change_review_redact(${p.subjectEmploymentId}::uuid) as cleared`);
+    if(!changeReviews||!Number.isSafeInteger(changeReviews.cleared)||changeReviews.cleared<0)throw new Error('AI change review erasure unavailable.');
+    // Agent runs (migration 9520, S4) join the same admitted erasure: runs about the person's employments or granted by
+    // the person's logins drop their input digests and subjects, every step drops its call digest, and an open run ends
+    // cancelled as erased. Codes and ids stay as audit.
+    const [agentRuns]=await tx.execute<{cleared:number}>(sql`select app.ai_agent_run_redact(${p.subjectEmploymentId}::uuid) as cleared`);
+    if(!agentRuns||!Number.isSafeInteger(agentRuns.cleared)||agentRuns.cleared<0)throw new Error('AI agent run erasure unavailable.');
 
     // Source-owned original effect-subject links cover HR/bulk actions where actor PERSON differs
     // from the subject. This joins the existing admitted erasure and exact deferred pii.erased audit,
@@ -118,6 +128,7 @@ export async function erasePersonPiiTx(tx:Tx,ctx:SessionContext,p:ErasePersonPii
     const erased: string[] = [];
     if (reviews.cleared > 0) erased.push('assistantPreparedReviews');
     if(outcomes.cleared>0)erased.push('assistantOutcomeLearning');
+    if(changeReviews.cleared>0)erased.push('aiChangeReviews');
     if(conversation.cleared>0)erased.push('assistantConversationLearning');
     if(transcript>0||chats.cleared>0)erased.push('assistantChatContent');
     if(letters.cleared>0)erased.push('letterRequestText');

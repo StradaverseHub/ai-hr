@@ -1,0 +1,10 @@
+# AI HR staging only (ADR-0185): let the deploy user run the root-owned, hash-pinned worker upgrade helper
+# without a password. Exactly two fixed argument lists; no shell, no wildcard, no other argument.
+# NEVER install this on production: production worker updates keep the owner's manual sudo.
+#
+# Replace HELPER_SHA256 with the helperSha256 printed by scripts/aihr-worker-upgrade-bundle.py for the reviewed
+# bytes (sudo refuses to run a helper whose bytes differ). Install once, as root, and validate:
+#   sudo install -m 440 -o root -g root aihr-worker-upgrade.sudoers /etc/sudoers.d/aihr-worker-upgrade
+#   sudo visudo -cf /etc/sudoers.d/aihr-worker-upgrade      # must print "parsed OK"
+# See deploy/systemd/BANK-IMPORT.md, "Passwordless staging worker upgrade".
+ubuntu ALL=(root) NOPASSWD: sha256:HELPER_SHA256 /usr/local/sbin/aihr-worker-upgrade check, sha256:HELPER_SHA256 /usr/local/sbin/aihr-worker-upgrade upgrade

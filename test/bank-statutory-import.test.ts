@@ -118,6 +118,64 @@ describe('0db97f14 · the merged writer',()=>{
   expect(row).toMatchObject({zakatActive:true,zakatFixed:'25.00',tp3Year:2026,bankName:'Maybank',customHolderName:'Holder Name'});
  });
 
+ // Board f9b437f4 — the PERKESO entry date that decides a foreign worker's Auto SOCSO category: a real date no later
+ // than today, round-tripped through the merged writer, and kept by a later file that does not name it.
+ it('f9b437f4 · "Date first registered with PERKESO" is a dated cell the merged writer keeps unless a file names it',async()=>{
+  const e=await seedEmployee(5,'BS005');
+  const caption=personnelColumnLabel('perkeso_first_registered_on','employee');
+  expect(caption).toBe('Date first registered with PERKESO');
+  for(const bad of ['2023-02-30','23/04/2019','2999-01-01']){
+   const preview=await validateSectionImport(a,{section:'bank_statutory',records:[{employee_code:'BS005',perkeso_first_registered_on:bad}]});
+   expect(preview.rows[0].ok,bad).toBe(false);
+   expect(preview.rows[0].errors,bad).toContain(`${caption}: enter a real date as YYYY-MM-DD, no later than today`);
+  }
+  expect((await statutoryRow(e.personId)).perkesoFirstRegisteredOn).toBeNull();
+  const first=await upload(a,['employee_code','perkeso_first_registered_on'],[['BS005','2019-04-23']]);
+  expect(first,JSON.stringify(first)).toMatchObject({updated:1,failed:[],fileErrors:[]});
+  expect((await statutoryRow(e.personId)).perkesoFirstRegisteredOn).toBe('2019-04-23');
+  expect((await stateOf(e.id)).perkeso_first_registered_on).toBe('2019-04-23');
+  const again=await validateSectionImport(a,{section:'bank_statutory',records:[{employee_code:'BS005',perkeso_first_registered_on:'2019-04-23'}]});
+  expect(again.rows[0].verdict).toBe('skip');
+  const other=await upload(a,['employee_code','socso_category'],[['BS005','first']]);
+  expect(other,JSON.stringify(other)).toMatchObject({updated:1,failed:[],fileErrors:[]});
+  expect(await statutoryRow(e.personId)).toMatchObject({socsoCategory:'first',perkesoFirstRegisteredOn:'2019-04-23'});
+ });
+
+ // Board f9b437f4 revision 3 — "Malaysian Permanent Resident": an optional Yes/No column. A file with it ticks and unticks
+ // it through the merged writer; a file without it keeps the stored value; a new row without it is No.
+ it('f9b437f4 r3 · "Malaysian Permanent Resident" is an optional Yes/No the merged writer keeps unless a file names it',async()=>{
+  const e=await seedEmployee(6,'BS006');
+  const caption=personnelColumnLabel('socso_eis_permanent_resident','employee');
+  expect(caption).toBe('Malaysian Permanent Resident');
+  expect(sectionTemplateColumns('bank_statutory')).toContain('socso_eis_permanent_resident');
+  expect(bankStatutoryChoices('socso_eis_permanent_resident').map(c=>c.value)).toEqual(['yes','no']);
+  const bad=await validateSectionImport(a,{section:'bank_statutory',records:[{employee_code:'BS006',socso_eis_permanent_resident:'maybe'}]});
+  expect(bad.rows[0].ok).toBe(false);
+  expect(bad.rows[0].errors).toContain(`${caption}: use Yes or No`);
+  expect((await statutoryRow(e.personId)).socsoEisPermanentResident).toBe(false);
+  expect((await stateOf(e.id)).socso_eis_permanent_resident).toBe('no');
+  const ticked=await upload(a,['employee_code','socso_eis_permanent_resident'],[['BS006','Yes']]);
+  expect(ticked,JSON.stringify(ticked)).toMatchObject({updated:1,failed:[],fileErrors:[]});
+  expect((await statutoryRow(e.personId)).socsoEisPermanentResident).toBe(true);
+  expect((await stateOf(e.id)).socso_eis_permanent_resident).toBe('yes');
+  const again=await validateSectionImport(a,{section:'bank_statutory',records:[{employee_code:'BS006',socso_eis_permanent_resident:'yes'}]});
+  expect(again.rows[0].verdict).toBe('skip');
+  // A file that does not name it — or leaves the cell blank — keeps the tick.
+  const other=await upload(a,['employee_code','socso_category'],[['BS006','first']]);
+  expect(other,JSON.stringify(other)).toMatchObject({updated:1,failed:[],fileErrors:[]});
+  const blank=await upload(a,['employee_code','socso_eis_permanent_resident','eis_category'],[['BS006','','none']]);
+  expect(blank,JSON.stringify(blank)).toMatchObject({updated:1,failed:[],fileErrors:[]});
+  expect(await statutoryRow(e.personId)).toMatchObject({socsoCategory:'first',eisCategory:'none',socsoEisPermanentResident:true});
+  const unticked=await upload(a,['employee_code','socso_eis_permanent_resident'],[['BS006','No']]);
+  expect(unticked,JSON.stringify(unticked)).toMatchObject({updated:1,failed:[],fileErrors:[]});
+  expect((await statutoryRow(e.personId)).socsoEisPermanentResident).toBe(false);
+  // The full Employee import carries the same column to a new hire.
+  const hired=await commitEmployeeImport(a,{companyId:b.companyId,records:recs([...WIDE,'socso_eis_permanent_resident'].join(','),[['Statutory Subject 7','bs7@example.test','Finance','2026-01-05','900707107566','5000','BS007','full_time','Maybank','514000111227','EPF-7','SOC-7','TAX-7','2','3','Yes'].join(',')])});
+  expect(hired.imported,JSON.stringify(hired.failed)).toBe(1);
+  const[seven]=await owner.db.select().from(s.employment).where(and(eq(s.employment.tenantId,b.tenantId),eq(s.employment.employeeCode,'BS007')));
+  expect((await statutoryRow(seven.personId)).socsoEisPermanentResident).toBe(true);
+ });
+
  it('invalid Yes/No, category and EPF election values give row errors that name the column',async()=>{
   await seedEmployee(3,'BS003');
   const preview=await validateSectionImport(a,{section:'bank_statutory',records:[

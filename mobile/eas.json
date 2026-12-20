@@ -31,6 +31,22 @@
         "simulator": true,
         "image": "latest"
       }
+    },
+    "production": {
+      "distribution": "store",
+      "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_AIHR_STORE_BUILD": "1",
+        "EXPO_PUBLIC_RUNTIME_CONNECTIONS": "1",
+        "EXPO_PUBLIC_AUTH_PROVIDER": "internal",
+        "EXPO_PUBLIC_OFFLINE_CLOCKING": "0"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "ios": {
+        "image": "macos-tahoe-26.5-xcode-26.6"
+      }
     }
   }
 }

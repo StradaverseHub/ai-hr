@@ -19,7 +19,7 @@ type Props = {
   defaultPaymentDate: string;
 };
 const categoryLabels = {
-  kwsp: 'bankCategoryKwsp', socso: 'bankCategorySocso', lhdn: 'bankCategoryLhdn', zakat: 'bankCategoryZakat',
+  kwsp: 'bankCategoryKwsp', socso: 'bankCategorySocso', eis: 'bankCategoryEis', lhdn: 'bankCategoryLhdn', zakat: 'bankCategoryZakat',
 } as const;
 const accountIssueLabels = {
   missing: 'bankAccountsNotSetUp',
@@ -32,6 +32,7 @@ const accountIssueLabels = {
 export function BankDownloadDialog(p: Props) {
   const t = useTranslations('payroll.paymentSubmission');
   const mb = useTranslations('maybankPayment');
+  const ab = useTranslations('alliancePayment');
   const locale = useLocale();
   const salary = p.group === 'salary';
   const heading = t(salary ? 'bankSalaryPayment' : 'bankStatutoryPayment');
@@ -249,6 +250,7 @@ export function BankDownloadDialog(p: Props) {
           <p>{selectedFormat.verification}</p>
           {(selectedFormat.id === 'my.ocbc.lhdn' || selectedFormat.id === 'my.ocbc.zakat') && <p>{t('ocbcBlankHashNotice')}</p>}
           {selectedFormat.id.startsWith('my.maybank74.') && <p>{mb('downloadNotice')}</p>}
+          {selectedFormat.id.startsWith('my.alliance.') && <p>{ab('downloadNotice')}</p>}
         </div>}
         {preview && canDownload && <div role="status" data-bank-preview className="mt-4 rounded-lg border bg-muted/40 p-4 text-sm">
           <p className="font-medium">{t('bankPreviewTitle')}</p>
@@ -256,8 +258,15 @@ export function BankDownloadDialog(p: Props) {
           <p>{preview.summary.periodKey} · {preview.summary.paymentDate}</p>
           <p>{t('bankPreviewTotals', { count: preview.summary.recordCount, total: formatMoney(preview.summary.totalCents / 100, 'MYR', locale) })}</p>
           {selectedFormat?.testIndicator && <p>{testFile ? t('bankTestFile') : t('bankLiveFile')}</p>}
+          {/* 6b7f4edf: employees this file leaves out for a stated reason, by name, so nobody is missed. */}
+          {preview.summary.notices?.length ? <div data-bank-notices className="mt-2">
+            <p className="font-medium">{t('bankNoticesTitle', { count: preview.summary.notices.length })}</p>
+            <ul className="list-disc pl-5">{preview.summary.notices.map(notice => <li key={notice.key}>
+              {notice.state ? t('bankZakatOtherState', { name: notice.name, code: notice.key, state: notice.state }) : t('bankZakatStateMissing', { name: notice.name, code: notice.key })}
+            </li>)}</ul>
+          </div> : null}
         </div>}
-        {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" className="mt-3 whitespace-pre-line text-sm text-destructive">{error}</p>}
         {generated && <p role="status" className="mt-3 text-sm">{t('bankGenerated')}</p>}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Dialog.Close asChild><ActionButton aria-busy={busy} type="button" disabled={busy} className={btnGhost}>{t('cancel')}</ActionButton></Dialog.Close>

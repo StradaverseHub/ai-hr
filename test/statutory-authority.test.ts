@@ -17,6 +17,8 @@ import {
   removeCompanyStatutoryAuthority,
   upsertCompanyStatutoryAuthority,
   STATUTORY_AUTHORITIES,
+  SIGNATORY_INACTIVE_KEEP_MESSAGE,
+  SIGNATORY_NOT_ACTIVE_MESSAGE,
 } from '../core/statutory-authority';
 
 let b: Base;
@@ -159,9 +161,9 @@ describe('company statutory authority (R46 orgbank)', () => {
     ).rejects.toThrow(/active employee/i);
   });
 
-  // The archived-employee case: an incumbent who leaves must not block edits to the rest of the row, nor be
-  // silently wiped from it.
-  it('keeps an unchanged signatory editable after they leave', async () => {
+  // The archived-employee case: an incumbent who leaves must not be silently wiped from the row. Board 3c2cbc4e:
+  // nor silently KEPT — the row saves again only when the administrator ticks "Keep this signatory for now".
+  it('keeps an unchanged signatory who has left only when the administrator says so', async () => {
     const ctx = adminCtx(b);
     const personId = await seedEmployee(b.companyId);
     await upsertCompanyStatutoryAuthority(ctx, { companyId: b.companyId, authority: 'eis', signatoryPersonId: personId });
@@ -169,26 +171,47 @@ describe('company statutory authority (R46 orgbank)', () => {
       .update(schema.employment)
       .set({ terminatedOn: '2024-06-30' })
       .where(eq(schema.employment.personId, personId));
+    await expect(
+      upsertCompanyStatutoryAuthority(ctx, {
+        companyId: b.companyId,
+        authority: 'eis',
+        signatoryPersonId: personId,
+        phone: '03-9999',
+      }),
+    ).rejects.toThrow(SIGNATORY_INACTIVE_KEEP_MESSAGE);
     await upsertCompanyStatutoryAuthority(ctx, {
       companyId: b.companyId,
       authority: 'eis',
       signatoryPersonId: personId,
       phone: '03-9999',
+      keepInactiveSignatory: true,
     });
     const list = await listCompanyStatutoryAuthorities(ctx, b.companyId);
     expect(list[0]).toMatchObject({ signatoryPersonId: personId, phone: '03-9999' });
   });
 
-  it('refuses an employee of a different company as signatory', async () => {
+  // Board 3c2cbc4e: a signatory may be an active employee of ANY company the administrator manages, and of no other.
+  it('accepts an active employee of another company the administrator manages', async () => {
     const ctx = adminCtx(b);
     const [other] = await owner.db
       .insert(schema.company)
       .values({ tenantId: b.tenantId, legalName: 'Other Sdn Bhd' })
       .returning({ id: schema.company.id });
     const personId = await seedEmployee(other.id);
+    await upsertCompanyStatutoryAuthority(ctx, { companyId: b.companyId, authority: 'epf', signatoryPersonId: personId });
+    expect((await listCompanyStatutoryAuthorities(ctx, b.companyId))[0].signatoryPersonId).toBe(personId);
+  });
+
+  it('refuses an employee of a company the administrator does not manage', async () => {
+    const onlyThisCompany = { ...adminCtx(b), grants: [{ role: 'hr_admin', companyId: b.companyId }] };
+    const [other] = await owner.db
+      .insert(schema.company)
+      .values({ tenantId: b.tenantId, legalName: 'Other Sdn Bhd' })
+      .returning({ id: schema.company.id });
+    const personId = await seedEmployee(other.id);
     await expect(
-      upsertCompanyStatutoryAuthority(ctx, { companyId: b.companyId, authority: 'epf', signatoryPersonId: personId }),
-    ).rejects.toThrow(/active employee/i);
+      upsertCompanyStatutoryAuthority(onlyThisCompany, { companyId: b.companyId, authority: 'epf', signatoryPersonId: personId }),
+    ).rejects.toThrow(SIGNATORY_NOT_ACTIVE_MESSAGE);
   });
 
   it('keeps the payment account number OUT of the event payload (ADR-0030 Layer-0)', async () => {

@@ -1,10 +1,11 @@
 import { ActionButton } from '@/components/ui/action-button';
-import { organisationChoiceLabels } from '@/lib/organisation-choice-label';
+import { buildOrgEligibilityOptions } from '@/lib/leave-org-eligibility-options';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
-import { listLeaveTypes, listCompanies } from '@/core/read';
-import { ORG_ASSIGNMENT_CRITERIA } from '@/core/leave-org-criteria';
+import { listLeaveTypes, listCompanies, listLeaveTypeCategories, listLeaveTypeApplicationRules } from '@/core/read';
+import { readTypeSensitivity } from '@/core/ai-sensitivity';
 // r288 (686dc512) → r299 (3de1453a) — WHAT THE EARNED SWEEP IS ACTUALLY DECIDED ON, read from the engine that
 // decides it: the earned-method family, and the ONE predicate for "Earned Accrual applies to this type"
 // (Annual Leave, role first). r288 imported `STANDING_LEAVE_CODES` here; the reporter's rule ("only Annual
@@ -12,11 +13,13 @@ import { ORG_ASSIGNMENT_CRITERIA } from '@/core/leave-org-criteria';
 // SERVER and handed across as plain data — the editor is a client island and the engine module pulls the
 // database in.
 import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';
-import { leaveFormulaTemplateFrom, type LeaveFormulaEntry } from '@/core/leave-formula';
+import { eventCycleRefusedFor } from '@/core/leave';
 import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
 import { Card, ErrorBanner, Field, PageHeader, SectionHeader, btnPrimary, inputCls } from '@/components/ui';
-import { AddLeaveTypeCancel, LeaveTypeWorkspace } from '@/components/leave-type-workspace';
+import { LeaveTypeWorkspace } from '@/components/leave-type-workspace';
+import { AddLeaveTypeCancel, AddLeaveTypeCategoryField } from '@/components/leave-type-add-dialog';
+import { LEAVE_CATEGORIES, leaveCategoryFor } from '@/lib/leave-category';
 import {
   EntitlementTablesBlock,
   loadEntitlementTablesData,
@@ -27,13 +30,40 @@ import {
 // stay, because the rail's per-type badge below still reads that derivation.
 import { leaveConfigHealthAll, tablesReachNobody } from '@/lib/leave-config-health';
 import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/components/leave-config-map';
+// 9fc1a7ab (Stage 1) — Leave Configuration: this page draws BOTH workspace tabs. `/admin/leave-config/policy` renders
+// it with the LEAVE_POLICY_VIEW mark (a symbol key no URL can carry), and everything below follows `view`.
+import { LEAVE_POLICY_VIEW, type LeavePolicyViewMark } from './leave-configuration-view';
+import {
+  LEAVE_ASSIGNMENT_HREF,
+  LEAVE_POLICY_HREF,
+  leaveTypeStepHref,
+  leaveWorkspaceStepsFor,
+  type LeaveWorkspaceStep,
+} from '@/lib/leave-configuration-tabs';
+import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
+import { duplicateDropsEarnedMethod, leavePolicyFindings, type LeavePolicyStep } from '@/core/leave-policy-review';
+import { leaveTypeArchiveCheck } from '@/core/admin';
+import { todayInKualaLumpur } from '@/lib/hr-date';
+import { LeavePolicyReview } from '../policy/policy-review';
+import { LeaveTypeArchiveCheckCard, LeaveTypeDuplicateCard } from './leave-type-status-cards';
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
+import { CompactBanner } from '@/components/leave/compact-banner';
+import { LeaveTypesBreadcrumb } from '@/components/leave/leave-types-breadcrumb';
 import { LeaveTypeApprovalReadout, loadLeaveTypeApprovalReadout } from '../approval-readout';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from './leave-type-tabs';
+import { LeaveTypeSetup } from './setup/leave-type-setup';
+import { LeaveTypeApprovalRules, type ApprovalRulesEditorData, type LeaveRuleRowData } from './approval-rules-editor';
+import { LEAVE_APPROVAL_FALLBACK_CHAIN, leaveRuleCatalogue, leaveRuleEmployeeLabels, loadLeaveTypeRulesView } from '@/core/leave-approval-rules';
+import { listApprovalTemplates } from '@/core/leave-approval-template';
+import { leaveRuleGroups } from '@/lib/leave-approval-rules';
+import { approvalTemplateLabels } from '../approval-chains/labels';
+import { levelsSummary } from '../approval-chains/page-data';
 import {
   archiveLeaveTypeAction,
   createLeaveTypeAction,
   deleteLeaveTypeAction,
+  duplicateLeaveTypeAction,
+  saveLeaveTypeTabAction,
   setLeaveTypeRulesAction,
   updateLeaveTypeAction,
 } from '../../actions';
@@ -95,24 +125,79 @@ export default async function LeaveConfigTypesPage({
 }: {
   /** `editTemplate` / `editRule` are the embedded Entitlement Tables' edit state — the same two params
    *  the standalone screen uses, so the one shared block reads one contract on every mount. */
-  searchParams: Promise<{ error?: string; editTemplate?: string; editRule?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    editTemplate?: string;
+    editRule?: string;
+    setup?: string;
+    step?: string;
+    edit?: string;
+    /** 9fc1a7ab — the archive pre-check and the duplicate form for one leave type (Leave Type tab). */
+    archiveCheck?: string;
+    duplicate?: string;
+    /** 9fc1a7ab — open this step of this leave type: Review & Activate's "Fix" links (Leave Policy tab) and a moved
+     *  setting's "Edit in Step 1" (Step 1 of the Leave Type tab). */
+    openStep?: string;
+    openType?: string;
+    [LEAVE_POLICY_VIEW]?: LeavePolicyViewMark;
+  }>;
 }) {
   const s = await requireAdmin();
+  const sp = await searchParams;
+  /** 9fc1a7ab — which Leave Configuration tab this render is: Leave Type (`type`) or Leave Policy (`policy`). */
+  const policyMark = sp[LEAVE_POLICY_VIEW];
+  const view: 'type' | 'policy' = policyMark ? 'policy' : 'type';
+  const here = view === 'policy' ? LEAVE_POLICY_HREF : leaveConfigScreenHref('leaveTypes');
+  /*
+   * 9fc1a7ab — OLD ADDRESSES KEPT AS REDIRECTS. `?editTemplate=` / `?editRule=` opened the tables block on the leave
+   * type's "What they are entitled to" step. Tables are edited on the Entitlement Table tab, so `?editTemplate=` lands
+   * there on the same table; that step itself is a step of the Leave Policy tab now, so `?editRule=` (a benefit
+   * scheme, whose editor is still on that step) lands there with the same parameter and opens the step.
+   */
+  if (view === 'type' && sp.editTemplate) {
+    redirect(`${ENTITLEMENT_TEMPLATES}?table=${encodeURIComponent(sp.editTemplate)}#table-${encodeURIComponent(sp.editTemplate)}`);
+  }
+  if (view === 'type' && sp.editRule) {
+    redirect(`${LEAVE_POLICY_HREF}?editRule=${encodeURIComponent(sp.editRule)}`);
+  }
+  // 16282297 phase B — "+ Add New Leave" continues into the new type's three-step set-up, drawn here instead of the
+  // workspace while the address names it (`?setup=<id>&step=…`, lib/leave-type-setup.ts). Asked before the workspace's
+  // reads, so a set-up step costs only its own (setup/leave-type-setup.tsx).
+  const setupParams = sp;
+  if (view === 'type' && setupParams.setup) {
+    return (
+      <LeaveTypeSetup
+        s={s}
+        params={{ setup: setupParams.setup, step: setupParams.step, edit: setupParams.edit, error: setupParams.error }}
+      />
+    );
+  }
+  // On the Leave Type tab both edit parameters redirected away above; on the Leave Policy tab `editRule` opens the
+  // benefit scheme editor of the entitlement step, as it always did.
+  const { error, editTemplate, editRule } = sp;
   const t = await getTranslations('admin.leave');
-  const { error, editTemplate, editRule } = await searchParams;
-  const header = await leaveConfigPageHeader('leaveTypes');
+  // 9fc1a7ab — the Leave Policy tab brings its own heading and tab row (policy/page.tsx), read the same way.
+  const header = policyMark ? policyMark.header : await leaveConfigPageHeader('leaveTypes');
 
   // 10b59703 — the job-grade list LEFT this read with Run earned accrual, whose scope selector was its
   // only consumer here; Generate Entitlement reads it for the dialog now (generate/page.tsx).
   // 50d9b809 — `sharedGroups` LEFT this destructure WITH the editor it fed (Leave Settings › Shared Leave
   // Groups reads its own catalogue now). Name and element left together, so no later slot shifts.
-  const [types, companies, profileOptionsActive] = await Promise.all([
+  const [types, companies, profileOptionsAll, typeCategories, applicationRules] = await Promise.all([
     listLeaveTypes(s, { includeArchived: true }),
     listCompanies(s),
-    // The ACTIVE picker values for the eight org fields come from the SAME master list the profile
-    // Organisation Assignment screen reads, so deleted/inactive values are never offered as new choices.
-    listAllProfileOptions(s, { activeOnly: true }),
+    // The picker values for the eight org fields come from the SAME master list the profile Organisation
+    // Assignment screen reads. b3170ce6: read every row (one query, as before) so the page can offer every
+    // ACTIVE choice whatever its company scope, and still name a saved choice that was since switched off.
+    listAllProfileOptions(s),
+    // 030d6d8d — each type's category, for the rail's groups only (one statement; listLeaveTypes stays without it).
+    listLeaveTypeCategories(s),
+    // 0a9934e0 stage 1 — each type's minimum days per application and whether it has applications (one statement).
+    listLeaveTypeApplicationRules(s),
   ]);
+  const applicationRulesById = new Map(applicationRules.map((r) => [r.id, r]));
+  // AI-native S6b: every type's "Keep this type's name from the AI" mark, in one read for the whole list.
+  const aiMarks = await readTypeSensitivity(s, types.map((lt) => ({ kind: 'leave_type' as const, id: lt.id })));
 
   /**
    * r299 (3de1453a) — THE TENANT'S ACTIVE ANNUAL LEAVE, READ FROM ITS OWN ROWS.
@@ -134,16 +219,11 @@ export default async function LeaveConfigTypesPage({
   const earnedMethods = [...EARNED_METHODS];
 
   // One page-level prep — no N+1 per type.
-  const orgAssignmentOptions = Object.fromEntries(
-    ORG_ASSIGNMENT_CRITERIA.map((c) => [
-      c.category,
-      organisationChoiceLabels(profileOptionsActive[c.category] ?? []).map((o) => ({ value: o.value, label: o.displayLabel })),
-    ]),
-  );
-  // The wording template a not-yet-configured leave type is PRE-FILLED from — the first type that
-  // already carries an Employee Leave View Configuration. Read-side only: it fills FORM DEFAULTS.
-  const formulaTemplate = leaveFormulaTemplateFrom(
-    types.map((lt) => lt.formulaExplanations as Record<string, LeaveFormulaEntry> | null),
+  // b3170ce6 — every ACTIVE choice whatever its company scope (a scoped one names its companies); inactive ones only
+  // name a value a rule already holds. See lib/leave-org-eligibility-options.ts.
+  const { options: orgAssignmentOptions, inactiveLabels: orgInactiveLabels } = buildOrgEligibilityOptions(
+    profileOptionsAll,
+    companies,
   );
   const companyOptions = companies.map((c) => ({ id: c.id, name: c.name }));
 
@@ -212,6 +292,7 @@ export default async function LeaveConfigTypesPage({
            `leaveTypeId` above is UNCHANGED and must stay: read-only is a second property, not the removal of
            the filter. */
         tablesReadOnly
+        embeddedReturnView="policy"
         /* …and `editTemplate` keeps doing what two guards require it to do here — choosing which leave type's
            tab 3 opens — while now also highlighting the row it names, since it can no longer open an editor
            for it. Arriving from a bookmark that pointed at a table is still an answer about that table. */
@@ -228,7 +309,44 @@ export default async function LeaveConfigTypesPage({
    * `types × companies × 2` queries on a single render — which is the exact cost the approval replay's
    * fix pass removed from the resolver (core/leave-approval-policy.ts's `ApprovalRuleSet` note).
    */
-  const approvalReadout = await loadLeaveTypeApprovalReadout(s, companyOptions);
+  // 9fc1a7ab — "Who approves it" is a Leave Type tab step; the Leave Policy tab does not read the approval rules.
+  // On the Leave Policy tab `active: true` with no rules stands in, so neither the read-out nor the rules are read.
+  const rulesView: Awaited<ReturnType<typeof loadLeaveTypeRulesView>> =
+    view === 'type'
+      ? await loadLeaveTypeRulesView(s)
+      : { active: true, rulesByLeaveType: new Map(), adminCompanyIds: [], cutover: null };
+  // After the conversion the old assignments are archived and decide nothing: the read-out is not read.
+  const approvalReadout = rulesView.active ? null : await loadLeaveTypeApprovalReadout(s, companyOptions);
+  /**
+   * d2736b4c part 2 — TAB 5's PRIORITY RULES, ALSO PREPARED ONCE FOR THE PAGE. One read of every leave type's
+   * current rules and the cutover; after the conversion, one catalogue read, one template read and one read of the
+   * employees the rules name. Each leave type's slice is taken from the map in memory.
+   */
+  let rulesData: ApprovalRulesEditorData | null = null;
+  if (view === 'type' && rulesView.active) {
+    const allRules = [...rulesView.rulesByLeaveType.values()].flat();
+    const namedEmployees = allRules.flatMap((r) => leaveRuleGroups(r.criteria).flatMap((g) => g.employeeIds ?? []));
+    const [catalogue, templates, employees, approvalLabels] = await Promise.all([
+      leaveRuleCatalogue(s),
+      listApprovalTemplates(s),
+      leaveRuleEmployeeLabels(s, namedEmployees),
+      approvalTemplateLabels(),
+    ]);
+    const orLabel = approvalLabels.preview.orLabel;
+    rulesData = {
+      ...catalogue,
+      active: true,
+      adminCompanyIds: rulesView.adminCompanyIds,
+      templates: templates.map((x) => ({ id: x.id, name: x.name, active: x.active, isTenantDefault: x.isTenantDefault,
+        summary: levelsSummary(x, approvalLabels.kindLabels, orLabel, () => null) })),
+      employees,
+      fallbackSummary: levelsSummary({ levels: [...LEAVE_APPROVAL_FALLBACK_CHAIN] }, approvalLabels.kindLabels, orLabel, () => null),
+      previewLabels: approvalLabels.preview,
+    };
+  }
+  const rulesFor = (leaveTypeId: string): LeaveRuleRowData[] =>
+    (rulesView.rulesByLeaveType.get(leaveTypeId) ?? []).map((r) => ({ lineageId: r.lineageId, version: r.version, priority: r.priority,
+      companyIds: r.companyIds, criteria: r.criteria, minDays: r.minDays, maxDays: r.maxDays, templateId: r.templateId }));
   /**
    * 10b59703 — RUN EARNED ACCRUAL LEFT THIS TAB. It runs a calculation across employees, so by the
    * reporter's rule for that round it sits with the other run actions rather than inside a leave type's
@@ -245,7 +363,8 @@ export default async function LeaveConfigTypesPage({
    * no longer names a parent screen at all, because the menu now carries the tool's own name: a pointer
    * that names a location is a second signpost to keep in step, and this one has already gone stale once.
    */
-  const accrualPointer = (
+  // 9fc1a7ab — drawn on the Leave Policy tab only (it sits in the entitlement step).
+  const accrualPointer = view === 'policy' && (
     <p className="border-t border-border pt-3 text-xs text-muted-foreground">
       <Link href={leaveConfigScreenHref('earnedAccrual')} className="font-medium text-primary hover:underline">
         {t('entitlementStep.accrualMovedPointer')} →
@@ -255,14 +374,141 @@ export default async function LeaveConfigTypesPage({
 
   // The rail's order is decided here, on the server, so the desktop list and the mobile dropdown (one
   // `items` prop) get one ordering: active types first, then archived, each A–Z case-insensitively.
+  // 030d6d8d — active types are grouped by category in the panel's order (lib/leave-category.ts), A–Z within each;
+  // archived types stay one A–Z list, because the rail shows them as one Archived group. The workspace keeps this
+  // order inside every group. A type created between the two reads, which the category read did not see, takes
+  // the rule's answer, as the database gave it.
+  const categoryById = new Map(typeCategories.map((row) => [row.id, row.category]));
+  const categoryOf = (lt: (typeof types)[number]) => categoryById.get(lt.id) ?? leaveCategoryFor(lt);
   const workspaceItems = [...types].sort(
     (a, b) =>
       Number(!!a.archivedAt) - Number(!!b.archivedAt) ||
+      (a.archivedAt ? 0 : LEAVE_CATEGORIES.indexOf(categoryOf(a)) - LEAVE_CATEGORIES.indexOf(categoryOf(b))) ||
       a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
   );
 
+  /*
+   * 9fc1a7ab — THE TWO STATUS CARDS (Leave Type tab only) and REVIEW & ACTIVATE (Leave Policy tab only).
+   *
+   * The archive pre-check is read for ONE leave type, only when its Archive button was pressed (`?archiveCheck=`);
+   * the duplicate form needs nothing but the source row, already read. Review & Activate is computed per type in
+   * memory from the rows and the tables data read above: no read per leave type.
+   */
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const asked = (v: string | undefined) => (v && uuid.test(v) && types.some((x) => x.id === v) ? v : null);
+  const archiveCheckId = view === 'type' ? asked(sp.archiveCheck) : null;
+  const duplicateId = view === 'type' ? asked(sp.duplicate) : null;
+  const archiveCheck = archiveCheckId
+    ? await leaveTypeArchiveCheck(s, { leaveTypeId: archiveCheckId, asOf: todayInKualaLumpur() })
+    : null;
+  const duplicateSource = duplicateId ? types.find((x) => x.id === duplicateId) ?? null : null;
+  const typeHref = (id: string, extra?: string) =>
+    `${leaveConfigScreenHref('leaveTypes')}${extra ? `?${extra}` : ''}#type-${id}`;
+  // 0a9934e0 / 5bd47b9c put the leave cycle, carry forward and the application limits in Step 1, which only the
+  // Leave Type tab draws.
+  const policyStepHref = (id: string) => (step: LeavePolicyStep) =>
+    step === 'cycle' || step === 'carry' || step === 'applicationLimits'
+      ? leaveTypeStepHref(id, 'identity')
+      : step === 'tables'
+        ? `${ENTITLEMENT_TEMPLATES}#type-${id}`
+        : step === 'assignment'
+          ? `${LEAVE_ASSIGNMENT_HREF}?leaveType=${id}#type-${id}`
+          : `${LEAVE_POLICY_HREF}?openType=${id}&openStep=${step === 'application' ? 'application' : 'entitlement'}#type-${id}`;
+  const openStepFor = (id: string) =>
+    sp.openType === id && sp.openStep && (leaveWorkspaceStepsFor(view) as readonly string[]).includes(sp.openStep)
+      ? (sp.openStep as LeaveWorkspaceStep)
+      : view === 'policy' && id === editTargetLeaveTypeId
+        ? ('entitlement' as const)
+        : undefined;
+  const tablesInForceList = (id: string) =>
+    entitlementTablesData.templates.filter(
+      (x) => x.leaveTypeId === id && x.validFrom <= entitlementTablesData.today && (x.validTo == null || x.validTo > entitlementTablesData.today),
+    );
+  const tablesInForceFor = (id: string) => tablesInForceList(id).length;
+  /** PR 575 — the most days a year any band of a table in force gives, from the tables already read (no read). */
+  const highestTableDaysFor = (id: string): number | null => {
+    const days = tablesInForceList(id).flatMap((x) => x.serviceBands.map((b) => Number(b.days))).filter((d) => Number.isFinite(d));
+    return days.length ? Math.max(...days) : null;
+  };
+  const reviewSectionFor = (lt: (typeof types)[number]) => {
+    const hasDefault = lt.defaultEntitlementTemplateLineageId != null;
+    // 0a9934e0 stage 1 — the minimum comes from the application-rules read above (not a listLeaveTypes column).
+    const rawMinDays = applicationRulesById.get(lt.id)?.minDaysPerApplication;
+    const minDaysPerApplication = rawMinDays == null ? null : Number(rawMinDays);
+    const maxConsecutiveDays = lt.maxConsecutiveDays == null ? null : Number(lt.maxConsecutiveDays);
+    const findings = leavePolicyFindings(
+      {
+        role: lt.role ?? null,
+        code: lt.code,
+        accrualMethod: lt.accrualMethod ?? null,
+        yearCycleOverride: lt.yearCycleOverride ?? null,
+        eventDaysPerEvent: lt.eventDaysPerEvent == null ? null : Number(lt.eventDaysPerEvent),
+        accrualUnconfigured: lt.accrualUnconfigured ?? null,
+        roundingMethod: lt.roundingMethod ?? null,
+        roundingBands: lt.roundingBands ?? null,
+        entitlementRoundingMethod: lt.entitlementRoundingMethod ?? null,
+        entitlementRoundingBands: lt.entitlementRoundingBands ?? null,
+        allowNegativeBalance: lt.allowNegativeBalance ?? null,
+        maxNegativeBalance: lt.maxNegativeBalance == null ? null : Number(lt.maxNegativeBalance),
+        minDaysPerApplication,
+        maxConsecutiveDays,
+        maxDaysPerLeaveYear: lt.maxDaysPerLeaveYear == null ? null : Number(lt.maxDaysPerLeaveYear),
+        durations: (lt.durations as string[] | null) ?? null,
+        allowUnpaidLeave: lt.allowUnpaidLeave ?? null,
+        balanceSourceTypeId: lt.balanceSourceTypeId ?? null,
+        overrideRules: lt.overrideRules ?? null,
+      },
+      {
+        tablesInForce: tablesInForceFor(lt.id),
+        // Measured for active leave types only (the overlap report's own scope). With a default table, nobody is
+        // left uncovered: the default reaches everyone no table selects.
+        uncoveredEmployees: hasDefault ? 0 : Number(entitlementTablesData.selection.uncoveredByType[lt.id] ?? 0),
+        employeesInTwoTables: Number(entitlementTablesData.selection.conflictCountByType[lt.id] ?? 0),
+        highestTableDays: highestTableDaysFor(lt.id),
+      },
+    );
+    return (
+      <LeavePolicyReview
+        data={{
+          id: lt.id,
+          name: lt.name,
+          archived: !!lt.archivedAt,
+          yearCycleOverride: lt.yearCycleOverride ?? null,
+          accrualMethod: lt.accrualMethod ?? null,
+          accrualUnconfigured: lt.accrualUnconfigured != null,
+          accrualDay: lt.accrualDay ?? null,
+          roundingMethod: lt.roundingMethod ?? null,
+          entitlementRoundingMethod: lt.entitlementRoundingMethod ?? null,
+          carryForwardEnabled: lt.carryForwardEnabled ?? null,
+          carryForwardMax: lt.carryForwardMax == null ? null : Number(lt.carryForwardMax),
+          carryForwardPercent: lt.carryForwardPercent == null ? null : Number(lt.carryForwardPercent),
+          carryForwardExpiryMode: lt.carryForwardExpiryMode ?? null,
+          carryForwardExpiryMonths: lt.carryForwardExpiryMonths ?? null,
+          maxBalanceDays: lt.maxBalanceDays == null ? null : Number(lt.maxBalanceDays),
+          allowNegativeBalance: lt.allowNegativeBalance ?? false,
+          maxNegativeBalance: lt.maxNegativeBalance == null ? null : Number(lt.maxNegativeBalance),
+          durations: (lt.durations as string[] | null) ?? null,
+          backdatingLimitDays: lt.backdatingLimitDays ?? null,
+          minAdvanceDays: lt.minAdvanceDays ?? null,
+          minDaysPerApplication,
+          maxConsecutiveDays,
+          requiresDocument: lt.requiresDocument,
+          employeeRemarkRequired: lt.employeeRemarkRequired,
+          tablesInForce: tablesInForceFor(lt.id),
+        }}
+        findings={findings}
+        stepHref={policyStepHref(lt.id)}
+        activateAction={archiveLeaveTypeAction}
+      />
+    );
+  };
+
+  // 5bd47b9c stage 1 — on large screens the page is a column the height of the window's content area: one compact
+  // top line (breadcrumb + the three tabs), the notices as one-line banners, then the workspace filling the rest, so
+  // the page itself does not scroll. Narrower screens keep the stacked layout.
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-3 lg:space-y-0 lg:overflow-hidden lg:py-3">
+      <div className="lg:hidden">
       <PageHeader
         // 10b59703 — the heading is the SUBMENU ROW that opened this page ("Entitlements"), and the
         // description is the row's, read through the one helper every Leave Config page uses
@@ -292,13 +538,44 @@ export default async function LeaveConfigTypesPage({
         // PageHeader renders nothing when `actions` is absent (components/ui.tsx), so there is no empty
         // wrapper left behind. The address itself is untouched: no route moved, no bookmark broke.
       />
+      </div>
       {/* 10b59703 — the page's own tab row (Leave types · Entitlement tables · Configuration record),
           rendered by the same component that used to draw the nine-screen pill row on every page. The
           left submenu is the only way BETWEEN rows now; this row only moves within Entitlements.
           `current="leaveTypes"` because this IS that tab. */}
-      <LeaveConfigMap current="leaveTypes" />
-      <ErrorBanner message={error} />
-      <LeaveFollowUpJobs session={s} />
+      <div className="lg:flex lg:shrink-0 lg:items-center lg:gap-4">
+        {/* 9fc1a7ab — the same page draws the Leave Policy tab, so it hands the breadcrumb the address it is drawn at. */}
+        <LeaveTypesBreadcrumb
+          pathname={here}
+          search={new URLSearchParams(
+            Object.entries(setupParams).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+          ).toString()}
+        />
+        {policyMark ? policyMark.map : <LeaveConfigMap current="leaveTypes" />}
+      </div>
+      <ErrorBanner message={duplicateSource ? undefined : error} />
+      {archiveCheck && (
+        <LeaveTypeArchiveCheckCard
+          check={archiveCheck}
+          cancelHref={typeHref(archiveCheck.leaveTypeId)}
+          archiveAction={archiveLeaveTypeAction}
+        />
+      )}
+      {duplicateSource && (
+        <LeaveTypeDuplicateCard
+          source={{ id: duplicateSource.id, name: duplicateSource.name, code: duplicateSource.code }}
+          sharedBalanceFrom={
+            duplicateSource.balanceSourceTypeId
+              ? (types.find((x) => x.id === duplicateSource.balanceSourceTypeId)?.name ?? null)
+              : null
+          }
+          earnedMethodNotCopied={duplicateDropsEarnedMethod(duplicateSource.accrualMethod)}
+          error={error}
+          cancelHref={typeHref(duplicateSource.id)}
+          duplicateAction={duplicateLeaveTypeAction}
+        />
+      )}
+      <LeaveFollowUpJobs session={s} compact />
 
       {/* r279 (3fbf7a02) — THE PAGE-LEVEL LEAVE BALANCE HEALTH CARD STOOD HERE, above the workspace,
           under a comment reading "it answers 'which of these can produce a balance at all', and every
@@ -332,6 +609,7 @@ export default async function LeaveConfigTypesPage({
       {/* r126 9861b8a4 — THE LIST THE PLAN PROMISED, CARRIED ACROSS (r258 fix pass). Rendered only when the
           set is non-empty: a permanent empty banner is furniture, and furniture stops being read. */}
       {negativeBalanceNeedsLimit.length > 0 && (
+        <CompactBanner tone="warning" summary={`${t('negativeBalanceNeedsLimitTitle')} (${negativeBalanceNeedsLimit.length})`}>
         <Card>
           <SectionHeader
             title={t('negativeBalanceNeedsLimitTitle')}
@@ -351,20 +629,24 @@ export default async function LeaveConfigTypesPage({
             </ul>
           </div>
         </Card>
+        </CompactBanner>
       )}
 
       {/* `data-tour="leave-config"` is the onboarding tour's anchor for the leave-config step
           (lib/module-tours.json → leave · config). Its `route` still names the OLD address, so the step
           still runs there; carrying the anchor means Round 5 repoints one route string and the tour keeps
           working, instead of a tour step that silently finds nothing. */}
-      <Card data-tour="leave-config">
-        <SectionHeader title={t('typesSectionTitle')} count={types.length} />
+      <Card data-tour="leave-config" className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+        <div className="lg:hidden">
+          <SectionHeader title={t('typesSectionTitle')} count={types.length} />
+        </div>
         <LeaveTypeWorkspace
           items={workspaceItems.map((lt) => ({
             id: lt.id,
             name: lt.name,
             code: lt.code,
             archived: !!lt.archivedAt,
+            category: categoryOf(lt),
             color: lt.color ?? null,
             icon: lt.icon ?? null,
             // The r209 finding READ rather than recomputed, so the badge and the card are one derivation.
@@ -380,6 +662,7 @@ export default async function LeaveConfigTypesPage({
                 code: lt.code,
                 description: lt.description ?? null,
                 paid: lt.paid,
+                aiSensitive: aiMarks.sensitive('leave_type', lt.id),
                 archived: !!lt.archivedAt,
                 inUse: lt.inUse,
                 cascadeApprovalRules: lt.cascadeApprovalRules ?? [],
@@ -408,20 +691,26 @@ export default async function LeaveConfigTypesPage({
                     ? lt.minAdvanceDayType
                     : null,
                 customMessages: (lt.customMessages as Record<string, string> | null) ?? null,
-                essViewConfig: (lt.essViewConfig as Record<string, boolean> | null) ?? null,
-                formulaExplanations:
-                  (lt.formulaExplanations as Record<string, LeaveFormulaEntry> | null) ?? null,
                 dayTypeInclusion: (lt.dayTypeInclusion as Record<string, boolean> | null) ?? null,
                 color: lt.color ?? null,
                 icon: lt.icon ?? null,
                 leaveUnit: lt.leaveUnit ?? 'day',
                 yearCycleOverride: lt.yearCycleOverride ?? null,
+                // 2e1666ba Part 3 — the Event / Lifetime Quota (NULL unless the cycle is 'event').
+                eventDaysPerEvent: lt.eventDaysPerEvent == null ? null : Number(lt.eventDaysPerEvent),
+                eventMaxEvents: lt.eventMaxEvents ?? null,
+                eventMaxTotalDays: lt.eventMaxTotalDays == null ? null : Number(lt.eventMaxTotalDays),
+                // The statutory refusal is the engine's own predicate (role first, then the seeded code).
+                eventCycleRefused: eventCycleRefusedFor(lt),
                 probationEligibility: lt.probationEligibility ?? null,
-                visibleToEmployee: lt.visibleToEmployee ?? null,
-                employeeCanApply: lt.employeeCanApply ?? null,
-                essPlacement: lt.essPlacement ?? null,
                 role: lt.role ?? null,
                 counting: lt.counting ?? 'working_days',
+                // 0a9934e0 stage 1 — the minimum, and the lock on the counting choice once applications exist.
+                minDaysPerApplication: (() => {
+                  const raw = applicationRulesById.get(lt.id)?.minDaysPerApplication;
+                  return raw == null ? null : Number(raw);
+                })(),
+                hasApplications: applicationRulesById.get(lt.id)?.hasApplications === true,
                 perDateApproval: lt.perDateApproval ?? false,
                 duplicateApplicationPolicy: lt.duplicateApplicationPolicy ?? null,
                 // A plain array of plain objects — serialisable, so it may cross the boundary.
@@ -480,28 +769,43 @@ export default async function LeaveConfigTypesPage({
                     earnedMethods,
                   }}
                   orgAssignmentOptions={orgAssignmentOptions}
+                  orgInactiveLabels={orgInactiveLabels}
                   /* The candidates THIS type may point at: exclude self, exclude archived, and exclude any
                      type that already borrows — the service refuses chains, so offering one would only
                      produce a rejected save. */
                   balanceSourceOptions={types
                     .filter((x) => x.id !== lt.id && !x.archivedAt && x.balanceSourceTypeId == null)
                     .map((x) => ({ id: x.id, name: x.name }))}
-                  formulaTemplate={formulaTemplate}
-                  entitlementTablesSection={entitlementTablesSectionFor(lt.id)}
+                  /* 9fc1a7ab — each tab draws (and so renders on the server) only its own steps' nodes. */
+                  view={view}
+                  entitlementTablesSection={view === 'policy' ? entitlementTablesSectionFor(lt.id) : null}
                   /* r270 (995387c6) — the schemes editor is only here now, so a link carrying either edit
-                     parameter means "open tab 3", whatever tab this reader last left open. */
-                  openTab={lt.id === editTargetLeaveTypeId ? 'entitlement' : undefined}
+                     parameter means "open tab 3", whatever tab this reader last left open. 9fc1a7ab: those
+                     parameters redirect to the Entitlement Table / Employee Assignment tabs now; Review &
+                     Activate's "Fix" links open a Leave Policy step the same way. */
+                  openTab={openStepFor(lt.id)}
                   accrualPointer={accrualPointer}
+                  reviewSection={view === 'policy' ? reviewSectionFor(lt) : null}
+                  archiveCheckHref={view === 'type' ? typeHref(lt.id, `archiveCheck=${lt.id}`) : undefined}
+                  duplicateHref={view === 'type' ? typeHref(lt.id, `duplicate=${lt.id}`) : undefined}
                   /* a6fe37fc Round 4 — tab 5's read-out, sliced per type from the ONE rule set read
                      above. Server-composed and handed across the boundary as a rendered node, exactly
                      like `entitlementTablesSection`: no closure crosses it (r123). */
-                  approvalReadoutSection={
-                    <LeaveTypeApprovalReadout data={approvalReadout} leaveTypeId={lt.id} />
+                  approvalReadoutSection={view === 'type' &&
+                    /* d2736b4c part 2 — before the conversion: the read-out plus the conversion card; after it: the
+                       leave type's editable priority rules (approval-rules-editor.tsx). */
+                    <LeaveTypeApprovalRules
+                      leaveTypeId={lt.id}
+                      rules={rulesFor(lt.id)}
+                      data={rulesData ?? { active: false } as ApprovalRulesEditorData}
+                      readout={approvalReadout && <LeaveTypeApprovalReadout data={approvalReadout} leaveTypeId={lt.id} />}
+                    />
                   }
                   updateTypeAction={updateLeaveTypeAction}
                   archiveTypeAction={archiveLeaveTypeAction}
                   deleteTypeAction={deleteLeaveTypeAction}
                   setTypeRulesAction={setLeaveTypeRulesAction}
+                  saveTabAction={saveLeaveTypeTabAction}
                 />,
               ];
             }),
@@ -510,6 +814,8 @@ export default async function LeaveConfigTypesPage({
             /* The SAME create form and the SAME `createLeaveTypeAction` the old screen posts. Its
                redirect carries #type-<new id>, which this workspace reads to select the new type. */
             <form action={createLeaveTypeAction} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+              {/* 030d6d8d — the category of the "+ Add New Leave" button that opened the dialog, as a hidden field. */}
+              <AddLeaveTypeCategoryField />
               {/* A failed save redirects back with ?error= while the dialog is still open, so the
                   page-level banner would sit behind the modal — mirror it where the admin is looking. */}
               {error && (
@@ -543,12 +849,8 @@ export default async function LeaveConfigTypesPage({
                   <option value="inactive">{t('statusInactive')}</option>
                 </select>
               </Field>
-              <Field label={t('leaveUnitLabel')}>
-                <select name="leaveUnit" defaultValue="day" className={inputCls}>
-                  <option value="day">{t('leaveUnitDay')}</option>
-                  <option value="hour">{t('leaveUnitHour')}</option>
-                </select>
-              </Field>
+              {/* 5dce39eb — no Leave Unit field: createLeaveTypeAction reads an absent leaveUnit as 'day', the
+                  column default. Status and Paid share the row the unit used to split. */}
               <Field label={t('paidLabel')}>
                 <div className="flex h-9 items-center">
                   <input

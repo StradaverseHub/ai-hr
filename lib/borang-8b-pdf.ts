@@ -14,8 +14,14 @@
  *   • the Kod Majikan | MyCoID | Amaun splits at 191.4 / 442.8, the MyCoID run from 205.3, the Amaun boxes
  *     from 456.2, the Lembaran block from 405.3 and its split at 494.8, Bil. Pekerja from 508.7;
  *   • the deadline sentence: "…dibayar kepada PERKESO/EJEN PEMUNGUT yang dilantik" — NO date.
- * Not reproduced, for the 8A's reasons: page 2 (2013 guidance quoting an RM3,000 line), the OCR form ids
- * ("7459249910", "2076249910"), the corner marks and the logo. Fidelity `agency-layout`, never `official`.
+ * Not reproduced, for the 8A's reasons: page 2 (2013 guidance quoting an RM3,000 line) and the OCR form ids.
+ * Fidelity `agency-layout`, never `official`.
+ *
+ * ── BOARD b8b9972e: PERKESO'S LOGO, THE CORNER MARKS, AND NO FOOTER OF OURS ───────────────────────────
+ * As on the 8A (lib/borang-8a-pdf.ts; docs/adr/2026-12-01-perkeso-forms-official-logo-and-no-footer.md). The
+ * reporter's Borang8B_final.pdf places the same 92 × 92 image in the same 46.08pt box at (68.64, 770.16), and its
+ * four corner marks are the 8A's to the hundredth of a point, so both come from the 8A's sheet unchanged. The
+ * provenance moved from the foot to the PDF's Subject and Keywords (`borang8BProvenance`).
  *
  * ── THE EMPLOYEE LINES ARE BLANK, AND NO DIGIT IS EVER DRAWN IN ONE ───────────────────────────────────
  * lib/borang-8b.ts says why: the system holds no underpayment record. The twenty lines are ruled with the
@@ -34,8 +40,9 @@ import {
   borang8ANameLines,
   boxes,
   comb,
+  drawPerkesoSheetMarks,
+  embedPerkesoLogo,
   fitSize,
-  wrapTo,
   type BoxRun,
 } from './borang-8a-pdf';
 import type { Borang8BForm } from './borang-8b';
@@ -73,16 +80,31 @@ const fold = (s: string) =>
     .replace(/…/g, '...');
 const safe = (s: string) => fold(s).replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
 
-export async function renderBorang8BPdf(form: Borang8BForm): Promise<Uint8Array> {
+/** Board b8b9972e — what the PDF says about itself (its Subject), now that the sheet carries no small print of ours. */
+export function borang8BProvenance(form: Pick<Borang8BForm, 'contributionMonth'>): string {
+  return (
+    `Drawn by AI HR to the layout of PERKESO's Borang 8B (page 1); not a PERKESO-printed form. ` +
+    `The employee lines and amounts are left blank: the payroll holds no underpayment record. ` +
+    `Caruman gaji terkurang bayar bulan ${form.contributionMonth}.`
+  );
+}
+
+/**
+ * Draw the form. `opts.logo` is PERKESO's logo as PNG bytes (lib/agency-logo.ts `readPerkesoLogo()`), or
+ * absent/null when no acceptable file is installed — the sheet is then the same, with the logo box empty.
+ */
+export async function renderBorang8BPdf(form: Borang8BForm, opts: { logo?: Uint8Array | null } = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`Borang 8B — ${form.employerName} — ${form.contributionMonth}`);
   doc.setProducer('AI HR');
+  doc.setSubject(borang8BProvenance(form));
+  doc.setKeywords(['PERKESO', 'Borang 8B', `caruman gaji terkurang bayar bulan ${form.contributionPeriodKey}`]);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const logo = await embedPerkesoLogo(doc, opts.logo, 'Borang 8B');
   const S = BORANG_8B_SHEET;
   const C = S.columns;
   const ink = rgb(0, 0, 0);
-  const muted = rgb(0.35, 0.35, 0.38);
   const LW = 1;
 
   const period = /^\d{4}-\d{2}$/.test(form.contributionPeriodKey) ? form.contributionPeriodKey : '';
@@ -104,7 +126,8 @@ export async function renderBorang8BPdf(form: Borang8BForm): Promise<Uint8Array>
   const rect = (x1: number, y1: number, x2: number, y2: number) =>
     page.drawRectangle({ x: x1, y: y1, width: x2 - x1, height: y2 - y1, borderColor: ink, borderWidth: LW });
 
-  // ── Masthead ──────────────────────────────────────────────────────────────────────────────────────
+  // ── Masthead: PERKESO's logo top left and the corner marks (b8b9972e); no OCR form id ─────────────────
+  drawPerkesoSheetMarks(page, logo, S);
   TC('PERTUBUHAN KESELAMATAN SOSIAL', (184.3 + 445.7) / 2, 803.0, 14);
   TC(BORANG_8B_RULE, (154.6 + 520.4) / 2, 791.5, 9);
   T(BORANG_8B_TITLE, 122.9, 779.3, 9);
@@ -227,18 +250,6 @@ export async function renderBorang8BPdf(form: Borang8BForm): Promise<Uint8Array>
     if (form.signatoryPhone.trim()) {
       const v = safe(form.signatoryPhone.trim());
       page.drawText(v, { x: nameRule.x1 + 2, y: 62.6, size: fitSize(v, w, 9, font), font, color: ink });
-    }
-  }
-
-  // ── Provenance, below the agency's own content ────────────────────────────────────────────────────
-  let by = 33;
-  for (const paragraph of [
-    'Susun atur kami sendiri, dilukis kotak demi kotak mengikut Borang 8B PERKESO (muka surat 1) - bukan borang rasmi PERKESO.',
-    `Our own drawing of PERKESO's Borang 8B page 1, not the agency's file. The employee lines and amounts are left blank: the payroll holds no underpayment record. Caruman gaji terkurang bayar bulan ${form.contributionMonth}`,
-  ]) {
-    for (const l of wrapTo(paragraph, S.table.x2 - S.table.x1, 6, font)) {
-      T(l, S.table.x1, by, 6, font, muted);
-      by -= 7.5;
     }
   }
 

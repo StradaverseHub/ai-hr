@@ -263,6 +263,251 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:10600,version:'7',when:1795495007200,tag:'7200_information_documents_planned_with_values',breakpoints:true},
  {idx:10610,version:'7',when:1795495007210,tag:'7210_access_effective_company',breakpoints:true},
  {idx:10620,version:'7',when:1795495007220,tag:'7220_movement_system_payroll_snapshot_insert',breakpoints:true},
+ {idx:10630,version:'7',when:1795495007230,tag:'7230_assignment_current_department_index',breakpoints:true},
+ {idx:10640,version:'7',when:1795495007240,tag:'7240_access_visible_employment',breakpoints:true},
+ {idx:10645,version:'7',when:1795495007245,tag:'7245_access_visible_employment_policy_restore',breakpoints:true},
+ {idx:10650,version:'7',when:1795495007250,tag:'7250_replacement_holiday_queue_voided',breakpoints:true},
+ {idx:10660,version:'7',when:1795495007260,tag:'7260_viewer_access_version',breakpoints:true},
+ {idx:10680,version:'7',when:1795495007280,tag:'7280_leave_delegated_decision_set',breakpoints:true},
+ {idx:10690,version:'7',when:1795495007290,tag:'7290_approval_history_keyset',breakpoints:true},
+ {idx:10700,version:'7',when:1795495007300,tag:'7300_pay_component_itemised_payslips',breakpoints:true},
+ {idx:10710,version:'7',when:1795495007310,tag:'7310_payroll_tax_import_source_revisions',breakpoints:true},
+ {idx:10720,version:'7',when:1795495007320,tag:'7320_employment_search_trigram',breakpoints:true},
+ {idx:10730,version:'7',when:1795495007330,tag:'7330_queue_read_offboarding_access',breakpoints:true},
+ {idx:10740,version:'7',when:1795495007340,tag:'7340_queue_read_contract_navigation',breakpoints:true},
+ {idx:10760,version:'7',when:1795495007360,tag:'7360_audit_trail_company_scope',breakpoints:true},
+ {idx:10790,version:'7',when:1795495007390,tag:'7390_custom_pcb_selection',breakpoints:true},
+ {idx:10850,version:'7',when:1795495007450,tag:'7450_payroll_run_outstanding',breakpoints:true},
+ {idx:10860,version:'7',when:1795495007460,tag:'7460_payroll_read_access_switch',breakpoints:true},
+ {idx:10870,version:'7',when:1795495007470,tag:'7470_payroll_read_admin_companies',breakpoints:true},
+ {idx:10880,version:'7',when:1795495007480,tag:'7480_payroll_read_own_payslips',breakpoints:true},
+ {idx:10890,version:'7',when:1795495007490,tag:'7490_payroll_read_history_filter',breakpoints:true},
+ {idx:10900,version:'7',when:1795495007500,tag:'7500_payroll_read_history_summary',breakpoints:true},
+ {idx:10930,version:'7',when:1795495007530,tag:'7530_employment_search_visible_set',breakpoints:true},
+ {idx:10940,version:'7',when:1795495007540,tag:'7540_employee_cp38_history_last_month',breakpoints:true},
+ // Board 4ce2c481 — the totals-only group tax opening definer.
+ {idx:10950,version:'7',when:1795495007550,tag:'7550_payroll_group_tax_opening',breakpoints:true},
+ {idx:10960,version:'7',when:1795495007560,tag:'7560_payroll_recalc_pending',breakpoints:true},
+ // Board 5084d02e — the Form TP3 import kind and its scoped Import Log definer.
+ {idx:10970,version:'7',when:1795495007570,tag:'7570_tp3_import_job',breakpoints:true},
+ {idx:10980,version:'7',when:1795495007580,tag:'7580_slow_page_indexes',breakpoints:true},
+ // Board d9ded29c — the group tax opening counts a saved basis's own taxable benefits in its base.
+ {idx:10990,version:'7',when:1795495007590,tag:'7590_payroll_group_tax_opening_noncash_base',breakpoints:true},
+ // Board 0735d1b7 — batch invitation bulk-job kind and login merge facts.
+ {idx:11000,version:'7',when:1795495007600,tag:'7600_app_user_merge',breakpoints:true},
+ // Board 2c1b2fba — Draft Employee page photo side table.
+ {idx:11010,version:'7',when:1795495007610,tag:'7610_employee_draft_photo',breakpoints:true},
+ // Board 4197534a — the Overtime Pattern draft's planned Eligibility (nullable column and its reference trigger).
+ {idx:11020,version:'7',when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility',breakpoints:true},
+ // Board 343ae9cf — Reward Desk Cycle readiness: sign-offs, their history, the cycle open gate and its definers.
+ {idx:11030,version:'7',when:1795495007630,tag:'7630_reward_cycle_readiness',breakpoints:true},
+ // Board e742b5d2 — the company's EPF Contribution Rounding Method (nullable column; NULL is Round by Table).
+ {idx:11090,version:'7',when:1795495007690,tag:'7690_company_epf_rate_rounding',breakpoints:true},
+ // Board 15c75a96 — External login deletion facts, the manual setup's released username and their definers.
+ {idx:11100,version:'7',when:1795495007700,tag:'7700_external_login_deletion',breakpoints:true},
+ // Board 9f987772 — CTRO and HR Admin create unit reviews from an active plan without a seat (creation lease, owner completion, creator view).
+ {idx:11110,version:'7',when:1795495007710,tag:'7710_reward_unit_creation_by_config_editors',breakpoints:true},
+ {idx:11140,version:'7',when:1795495007740,tag:'7740_payroll_original_employer_set_by_company',breakpoints:true},
+ {idx:11150,version:'7',when:1795495007750,tag:'7750_payroll_own_payslip_employment_set',breakpoints:true},
+ // Release B fix C — the employment_rls administration arm once per statement (inert switch step).
+ {idx:11160,version:'7',when:1795495007760,tag:'7760_employment_admin_companies',breakpoints:true},
+ // Production 1 Dec 2026 — Reset Payroll Process removes the run's income-tax corrections (archived custody copy, scoped delete trigger, reset definer).
+ {idx:11165,version:'7',when:1795495007765,tag:'7765_payroll_reset_tax_corrections',breakpoints:true},
+ // Board 02b53b36 — Personnel shows a leaver's last-day job details (the display-day helper and eight readers replaced).
+ {idx:11170,version:'7',when:1795495007770,tag:'7770_personnel_leaver_display_day',breakpoints:true},
+ // Production 1 Dec 2026 (owner "Yes, extend it") — removing an employee from a processed run archives and removes that employee's income-tax corrections.
+ {idx:11175,version:'7',when:1795495007775,tag:'7775_payroll_removal_tax_corrections',breakpoints:true},
+ // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued.
+ {idx:11270,version:'7',when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact',breakpoints:true},
+ // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
+ {idx:11300,version:'7',when:1795495007900,tag:'7900_first_login_temporary_password',breakpoints:true},
+ // Release B fix D — the person_rls administration arm once per statement (inert switch step).
+ {idx:11310,version:'7',when:1795495007910,tag:'7910_person_admin_companies',breakpoints:true},
+ // Owner 2 December 2026 — company_organisation_mapping (tenant_id, company_id), online index route (2103).
+ {idx:11320,version:'7',when:1795495007920,tag:'7920_company_organisation_mapping_tenant_company',breakpoints:true},
+ // Boards 6cf6ad1c / efe64e48 / f156ce40 — Reward Desk Team Review: the CTRO override detail table and the People, successor and Activity readers.
+ {idx:11350,version:'7',when:1795495007950,tag:'7950_reward_desk_team_review',breakpoints:true},
+ // Boards ae15b9d4 + 08405a0f — Reward Desk Organisation & route and Eligibility & dates: named seats and cycle settings.
+ {idx:11360,version:'7',when:1795495007960,tag:'7960_reward_organisation_eligibility',breakpoints:true},
+ // Boards e19d105a / 112d05a0 / 5cbc73b6 — Reward Desk Data Centre and Matrices: certification, matrix revisions, the cycle refresh kind and definers.
+ {idx:11370,version:'7',when:1795495007970,tag:'7970_reward_data_centre_matrices',breakpoints:true},
+ // Boards ce856fee + efe64e48 — Reward Desk Exemptions owner (budget-limit exemption per company and cycle) and the Rules read.
+ {idx:11380,version:'7',when:1795495007980,tag:'7980_reward_budget_exemption',breakpoints:true},
+ // Board 606b13aa — Reward Desk Off-Cycle: one mid-year set per company and cycle, and the remove-from-set definer.
+ {idx:11390,version:'7',when:1795495007990,tag:'7990_reward_midyear_set',breakpoints:true},
+ // Board f156ce40 — the Reward Desk v42 Role permissions rows (four owner-owned function replacements, no table change).
+ {idx:11400,version:'7',when:1795495008000,tag:'8000_reward_role_grid_v42_rows',breakpoints:true},
+ // Boards 3d3b46d4 + 7662ab33 — Cycle readiness › Companies: the per-company readiness owner, the opening record and command.
+ {idx:11410,version:'7',when:1795495008010,tag:'8010_reward_company_readiness',breakpoints:true},
+ // Board 7662ab33 — the guarded correction of one staging review (data only; a no-op without that review).
+ {idx:11420,version:'7',when:1795495008020,tag:'8020_reward_review_7662ab33_correction',breakpoints:true},
+ // ADR 0181 Audit Trail filter reads from the scope anchors (read switch step audit_filter_anchors, installed legacy).
+ {idx:11440,version:'7',when:1795495008040,tag:'8040_audit_filter_anchors',breakpoints:true},
+ // Approved Rewards items, 2 December 2026: the shared full set-up rights predicate (function only).
+ {idx:11450,version:'7',when:1795495008050,tag:'8050_reward_full_config_admin',breakpoints:true},
+ // Board 347ff415 — Review Plans membership and day owner (function replacements only).
+ {idx:11460,version:'7',when:1795495008060,tag:'8060_reward_review_plan_members',breakpoints:true},
+ // Board 44c00a5d: the predicate's wiring, the whole-group last-holder guard and the set-up item removal.
+ {idx:11470,version:'7',when:1795495008070,tag:'8070_reward_full_config_rights',breakpoints:true},
+ {idx:11480,version:'7',when:1795495008080,tag:'8080_reward_config_item_removal',breakpoints:true},
+ // Boards 5785648f + b47378d2 — Access › Users: whole-group roles, scope grants, Organisation & route projection, backfill step.
+ {idx:11490,version:'7',when:1795495008090,tag:'8090_reward_access_whole_group_users',breakpoints:true},
+ {idx:11500,version:'7',when:1795495008100,tag:'8100_reward_access_scope_grants',breakpoints:true},
+ {idx:11510,version:'7',when:1795495008110,tag:'8110_reward_access_backfill',breakpoints:true},
+ // Board df0567ea: one grant store for Group Rewards, HR Admin and CTRO (the Manage setup permissions page removed).
+ {idx:11520,version:'7',when:1795495008120,tag:'8120_reward_group_grant_store',breakpoints:true},
+ // Board e87723c4 — merit matrix versions, review binding, catch-up legacy set (no company/tenant key added).
+ {idx:11530,version:'7',when:1795495008130,tag:'8130_reward_merit_matrix_versions',breakpoints:true},
+ // Board c0085e6b — off-cycle configuration (functions only).
+ {idx:11540,version:'7',when:1795495008140,tag:'8140_reward_offcycle_configuration',breakpoints:true},
+ // Boards 43b22d5e + 63a82cd0 — withdrawn corrections leave the SQL before-image readers (function replacements only, no key).
+ {idx:11560,version:'7',when:1795495008160,tag:'8160_movement_withdrawn_corrections',breakpoints:true},
+ // Board 3ce28eef — Organisation & route keeps companies and Business Units in sync (one cycle per reward year).
+ {idx:11570,version:'7',when:1795495008170,tag:'8170_reward_org_structure_sync',breakpoints:true},
+ // Board c0d8f827 — Cycle readiness reads the whole reward year (function replacements and one internal helper, no key).
+ {idx:11590,version:'7',when:1795495008190,tag:'8190_reward_cycle_readiness_year',breakpoints:true},
+ // Board 6c833a14 — Payroll Exclusion: one new table with its company/tenant key, grants and row security.
+ {idx:11610,version:'7',when:1795495008210,tag:'8210_payroll_exclusion',breakpoints:true},
+ // Board bdaae643 — the Organization page owns each company's Business Unit (doer/checker change, Excel import, background re-tag).
+ {idx:11630,version:'7',when:1795495008230,tag:'8230_company_business_unit_owner',breakpoints:true},
+ // Boards 182c7136 + 88e26a6f — the Rewards nightly employee-data sync and the reward year's data state (new tables and functions, no key).
+ {idx:11670,version:'7',when:1795495008270,tag:'8270_reward_year_data_sync',breakpoints:true},
+ // Boards 36a2e10b + a40dcebd — the Branch performance rating table and Data Centre's YER Branch (three tables, a bulk-job kind, readiness restated).
+ {idx:11690,version:'7',when:1795495008290,tag:'8290_reward_branch_ratings',breakpoints:true},
+ // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
+ {idx:11700,version:'7',when:1795495008300,tag:'8300_payroll_closed_run_change',breakpoints:true},
+ // Board 6c833a14 follow-up — payroll_exclusion keeps SELECT, INSERT, UPDATE only (default-privilege DELETE revoked; no key).
+ {idx:11730,version:'7',when:1795495008330,tag:'8330_payroll_exclusion_revoke_delete',breakpoints:true},
+ // Gate timeouts 5 Dec 2026 — the run register's native payslip filter plans the effective-snapshot owner once per statement (one function body).
+ {idx:11770,version:'7',when:1795495008370,tag:'8370_payroll_native_artifact_effective_inline',breakpoints:true},
+ // Boards 5932fc04 + 8144aa3b — IR / ER cases (one table keyed (company_id,tenant_id) and (employment_id,tenant_id) to its owners).
+ {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
+ {idx:11830,version:'7',when:1795495008430,tag:'8430_reward_review_cancel_restore',breakpoints:true},
+ // Board bdaae643 revision 2 — the Group structure page returns (grants only; no key).
+ {idx:11850,version:'7',when:1795495008450,tag:'8450_group_structure_restore',breakpoints:true},
+ // Board 3a58ec92 — payroll_cycle's read rule asks payroll administration (and the employee's own payslips) once per statement.
+ {idx:11870,version:'7',when:1795495008470,tag:'8470_payroll_cycle_admin_read',breakpoints:true},
+ // 8 Dec 2026 — Rewards never takes a voided employment into a review or an IR / ER case (no key or table change).
+ {idx:11890,version:'7',when:1795495008490,tag:'8490_reward_voided_employment',breakpoints:true},
+ // 8 Dec 2026 — the other Rewards readers filter voided employments (no key or table change).
+ {idx:11910,version:'7',when:1795495008510,tag:'8510_reward_voided_employment_reads',breakpoints:true},
+ // Board 6035dd7a — Branch performance rating headcount from employee records (company, then YER Branch), one set-wise read.
+ {idx:11990,version:'7',when:1795495008590,tag:'8590_reward_branch_headcount',breakpoints:true},
+ // Board 87757bca — Group structure publication in the background (one owner-only table keyed (run_id,tenant_id) to its run).
+ {idx:12030,version:'7',when:1795495008630,tag:'8630_group_structure_background_publish',breakpoints:true},
+ {idx:12070,version:'7',when:1795495008670,tag:'8670_reward_recipient_rules',breakpoints:true},
+ {idx:12090,version:'7',when:1795495008690,tag:'8690_reward_upload_checker_rule',breakpoints:true},
+ {idx:12230,version:'7',when:1795495008830,tag:'8830_access_role_group_delete_guard',breakpoints:true},
+ // Board 045cfc16 rev 2 — Activity shows the person's current grade beside a nomination (one function body).
+ {idx:12250,version:'7',when:1795495008850,tag:'8850_reward_activity_current_grade',breakpoints:true},
+ // Board fc1ce5ce — Rewards sync: route-before-GR nightly, catch-up, Refresh data requests, wider correction, last check, D01.
+ {idx:12260,version:'7',when:1795495008860,tag:'8860_reward_data_sync_route_requests',breakpoints:true},
+ // Board 27025296 — the Companies grid (one table keyed (company_id,tenant_id) to its company).
+ {idx:12270,version:'7',when:1795495008870,tag:'8870_reward_org_companies_grid',breakpoints:true},
+ // Board 0015f666 — the cycle timeline (one table keyed (tenant_id,cycle_id) to its cycle; no company key).
+ {idx:12280,version:'7',when:1795495008880,tag:'8880_reward_cycle_timeline',breakpoints:true},
+ // Board 948d1662 — a quantity-priced overtime line (no company or tenant key).
+ {idx:12310,version:'7',when:1795495008910,tag:'8910_overtime_line_quantity',breakpoints:true},
+ // 8 Dec 2026 — Employee Status reads the recorded Confirmation Date only (function bodies; no key or table change).
+ {idx:12320,version:'7',when:1795495008920,tag:'8920_employment_status_confirmation',breakpoints:true},
+ // 8 Dec 2026 (5b6320fd) — Personnel All Employee Details export (a job kind and a private parts table; no key).
+ {idx:12330,version:'7',when:1795495008930,tag:'8930_personnel_details_export',breakpoints:true},
+ // 9 Dec 2026 (b390f05c) — why a login's account actions are unavailable (one read-only definer, no table).
+ {idx:12340,version:'7',when:1795495008940,tag:'8940_account_access_reasons',breakpoints:true},
+ // 14 Dec 2026 (7595a9c5) — blank-means-Probation only for Group Join Dates from 1 Jan 2027 (function bodies, typed facts column; no key or table change).
+ {idx:12350,version:'7',when:1795495008950,tag:'8950_employment_status_join_cutover',breakpoints:true},
+ // 9 Dec 2026 (d2736b4c) — leave approval CC: template and request columns, the delivery queue and its relay functions.
+ {idx:12370,version:'7',when:1795495008970,tag:'8970_leave_approval_cc',breakpoints:true},
+ // 14 Dec 2026 (d2736b4c part 2) — leave type approval priority rules: two tables, the company retention guard.
+ {idx:12390,version:'7',when:1795495008990,tag:'8990_leave_approval_rules',breakpoints:true},
+ // Board 6b85f06a — Rewards access single owner (two tenant-keyed tables, no company key).
+ {idx:12410,version:'7',when:1795495009010,tag:'9010_reward_access_single_owner',breakpoints:true},
+ // 6b7f4edf (renumbered from 8790, 14 Dec 2026) — Alliance Bank file settings: one nullable jsonb column and its shape check.
+ {idx:12430,version:'7',when:1795495009030,tag:'9030_alliance_payment_settings',breakpoints:true},
+ // 14 Dec 2026 (5932fc04 rev 2) — Data Centre › Data sets without a running annual review (one read-only definer, no table).
+ {idx:12470,version:'7',when:1795495009070,tag:'9070_reward_data_sets_year',breakpoints:true},
+ // 14 Dec 2026 (189d139a) — budget sharing within a Business Unit (five private tables, definers, two restated readers).
+ {idx:12510,version:'7',when:1795495009110,tag:'9110_reward_budget_sharing',breakpoints:true},
+ // 14 Dec 2026 (a8305c22) — error records for Search Error ID (two owner-only tables; the record's company/tenant key).
+ {idx:12550,version:'7',when:1795495009150,tag:'9150_error_record',breakpoints:true},
+ // (Renumbered from 9050 and 9130, 14 Dec 2026.) Access sweep Part 1.1 — app.access_workforce_company's fast path, installed legacy (no company or tenant key).
+ {idx:12570,version:'7',when:1795495009170,tag:'9170_access_workforce_company_fast_path',breakpoints:true},
+ // 15 Dec 2026 (f9b437f4) — date first registered with PERKESO (one nullable date on employee_statutory_my).
+ {idx:12610,version:'7',when:1795495009210,tag:'9210_perkeso_first_registered',breakpoints:true},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — attendance task headers run each per-request reader only where the caller's facts can admit (one function body). No company or tenant key.
+ {idx:12840,version:'7',when:1795495009440,tag:'9440_attendance_headers_reader_gates',breakpoints:true},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — My Team subject set checks roles once per company; the boolean reads one subject (two function bodies). No company or tenant key.
+ {idx:12850,version:'7',when:1795495009450,tag:'9450_my_team_role_check_per_company',breakpoints:true},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — AI spend payroll admission checks each employer company once (one function body). No company or tenant key.
+ {idx:12860,version:'7',when:1795495009460,tag:'9460_spend_source_payroll_employer_once',breakpoints:true},
+ // 15 Dec 2026 — Contract list: per-case permission check only for superior and PBP candidate cases (one function body).
+ {idx:12870,version:'7',when:1795495009470,tag:'9470_contract_list_candidate_rows',breakpoints:true},
+ // 14 Dec 2026 (AI-native S6b, PROVISIONAL number) — the AI sensitivity mark on four type tables and each company's
+ // strict-disclosure setting (keyed (tenant_id, company_id); no foreign key to company, on purpose).
+ {idx:12900,version:'7',when:1795495009500,tag:'9500_ai_sensitive_type_mark',breakpoints:true},
+ // 14 Dec 2026 (AI-native rebuild S3, provisional 9510) — the AI change review record (three tenant-keyed tables; the
+ // company is a nominal id with no key, so no company/tenant key changes).
+ {idx:12910,version:'7',when:1795495009510,tag:'9510_ai_change_review',breakpoints:true},
+ // 15 Dec 2026 (AI-native rebuild S4, provisional 9520) — agents, agent mandates and agent runs. The run's company is a
+ // nominal id with no key; the mandate's agent key is (tenant_id, agent_id), so no company/tenant key changes.
+ {idx:12920,version:'7',when:1795495009520,tag:'9520_ai_agent_runs',breakpoints:true},
+ // 15 Dec 2026 (AI-native follow-up, provisional 9530) — one owner-only function body (the AI control context's company
+ // scope) replaced in place; no table, key or grant changes.
+ {idx:12930,version:'7',when:1795495009530,tag:'9530_control_context_visible_check_once',breakpoints:true},
+ // 15 Dec 2026 (AI-native rebuild S7, provisional 9540, renumbered from 9530) — the run's goal, Today, ended-mandate triggers and agent_skill_planning.
+ // The goal's key is (tenant_id, run_id) to the run, and the one-active-mandate index is not a key, so no company/tenant key changes.
+ {idx:12940,version:'7',when:1795495009540,tag:'9540_ai_agent_skill_runs',breakpoints:true},
+ // 15 Dec 2026 (6b7f4edf rev 2) — Alliance Excel bank files: nullable bytes and media type on bank_payment_export, exactly-one content check.
+ {idx:12960,version:'7',when:1795495009560,tag:'9560_bank_payment_export_bytes',breakpoints:true},
+ // 15 Dec 2026 (f9b437f4 revision 3) — "Malaysian Permanent Resident" for SOCSO and EIS (one defaulted boolean, its backfill, the ESS insert baseline). No company or tenant key.
+ {idx:12980,version:'7',when:1795495009580,tag:'9580_socso_eis_permanent_resident',breakpoints:true},
+ // 15 Dec 2026 (2e1666ba Part 3) — Event / Lifetime Quota leave cycle (override CHECK widened, three nullable quota columns, a nullable request event date). No company or tenant key.
+ {idx:13000,version:'7',when:1795495009600,tag:'9600_leave_event_quota',breakpoints:true},
+ // 16 Dec 2026 (a76bbe93) — one Entitlement rounding setting (a data copy into the 0475 columns of up-front leave types, and a read-only guard). No company or tenant key.
+ {idx:13040,version:'7',when:1795495009640,tag:'9640_leave_entitlement_rounding_one_setting',breakpoints:true},
+ // 16 Dec 2026 (access sweep Part 1.2, 9660, first allocated 9620) — the administration-scope fast path, installed legacy; its owner-only admin_scope_serving is keyed by tenant (ON DELETE CASCADE), no company key.
+ {idx:13060,version:'7',when:1795495009660,tag:'9660_access_admin_scope_fast_path',breakpoints:true},
+ // 16 Dec 2026 (board 3c2cbc4e, 9680) — the authorised signatory's shared owner: functions only. No company or tenant key.
+ {idx:13080,version:'7',when:1795495009680,tag:'9680_statutory_signatory_officer',breakpoints:true},
+ // 16 Dec 2026 (board a1412a3d, 9690) — one person per Employee ID (exclusion constraint on (tenant_id, employee_code, person_id)); tenant-keyed, no company key.
+ {idx:13090,version:'7',when:1795495009690,tag:'9690_employee_code_one_person',breakpoints:true},
+ // 16 Dec 2026 (0fa3eb53 step 1) — movement_check may carry replaceHistory (a one-row bulk_job_kind UPDATE). No company or tenant key.
+ {idx:13400,version:'7',when:1795495010000,tag:'10000_movement_check_replace_history',breakpoints:true},
+ // 17 Dec 2026 (access sweep Part 1.2 follow-up, 10010) — the step's mode installs the administration checks' bodies; two owner policies restated as plain quals. No company or tenant key.
+ {idx:13410,version:'7',when:1795495010010,tag:'10010_access_admin_scope_mode_bodies',breakpoints:true},
+ // 17 Dec 2026 (2e1666ba rev 4) — leave types on "Company default" take the one cycle every company of their tenant uses (a year_cycle_override data backfill). No key change.
+ {idx:13420,version:'7',when:1795495010020,tag:'10020_leave_type_cycle_from_company',breakpoints:true},
+ // 17 Dec 2026 (board 030d6d8d, 10030) — leave_type.category (placed from role and name, NOT NULL, CHECK, an insert fill trigger). No company or tenant key.
+ {idx:13430,version:'7',when:1795495010030,tag:'10030_leave_type_category',breakpoints:true},
+ // 17 Dec 2026 (board 16282297, 10040) — entitlement_eligibility_rule.selection_mode and the new
+ // entitlement_eligibility_member table (tenant-keyed through its rule and employment). No company key.
+ {idx:13440,version:'7',when:1795495010040,tag:'10040_entitlement_selection_members',breakpoints:true},
+ // 17 Dec 2026 (board 3da1419c stage 1, 10100) — Individual import stage timing and Stop Import; the batch's existing tenant and company keys are unchanged.
+ {idx:13500,version:'7',when:1795495010100,tag:'10100_individual_import_stop_timing',breakpoints:true},
+ // 17 Dec 2026 (board 8a648e1b, 10120) — Preview Recalculation Log read, employee search history part and a partial bulk_job index. No company or tenant key.
+ {idx:13520,version:'7',when:1795495010120,tag:'10120_payroll_tax_basis_job_log',breakpoints:true},
+ // 17 Dec 2026 (board 773bab8f, 10130) — Support Tickets stage 1: the ticket carries a validated NO ACTION company/tenant key.
+ {idx:13530,version:'7',when:1795495010130,tag:'10130_support_tickets',breakpoints:true},
+ // 18 Dec 2026 (board 60c7dca0, 10140) — leave on-behalf submitter and acting-mode columns (employment and app_user references, no company key), app.approval_history_page redefined and one read definer.
+ {idx:13540,version:'7',when:1795495010140,tag:'10140_leave_on_behalf',breakpoints:true},
+ // 18 Dec 2026 (board 132ddc4b, 10150) — "Answer support tickets": one capability, its grants and the desk read rules. No company or tenant key.
+ {idx:13550,version:'7',when:1795495010150,tag:'10150_support_ticket_answer_access',breakpoints:true},
+ // 18 Dec 2026 (board f092b402, 10160) — Support ticket emails (opt-in): an email category and three restated functions. No company or tenant key.
+ {idx:13560,version:'7',when:1795495010160,tag:'10160_support_ticket_email',breakpoints:true},
+ // 18 Dec 2026 (board 0a9934e0 stage 1, 10170) — leave_type.min_days_per_application (nullable, CHECK). No company or tenant key.
+ {idx:13570,version:'7',when:1795495010170,tag:'10170_leave_type_min_days_per_application',breakpoints:true},
+ // 18 Dec 2026 (board 6e7d2d2f stage 1, 10180) — Payroll Transaction Submission for non-HR users; eight new tables keyed by tenant (and company where scoped) with row security and grants.
+ {idx:13580,version:'7',when:1795495010180,tag:'10180_payroll_txn_submission',breakpoints:true},
+ // 18 Dec 2026 (board f03e1456, 10190) — the new leave_reason table and leave_request.leave_reason_id, keyed (id, tenant_id). No company key.
+ {idx:13590,version:'7',when:1795495010190,tag:'10190_leave_reason',breakpoints:true},
+ // 18 Dec 2026 (board 383bf151, 10200) — Attendance Breakdown export: a bulk job kind, a private parts table and two definers. No company or tenant key.
+ {idx:13600,version:'7',when:1795495010200,tag:'10200_attendance_breakdown_export',breakpoints:true},
+ // 19 Dec 2026 (board 6e7d2d2f owner answers, 10210) — one new table keyed by tenant and company (the cut-off setting) with row security and grants; new columns on the submission tables.
+ {idx:13610,version:'7',when:1795495010210,tag:'10210_payroll_txn_submission_answers',breakpoints:true},
+ // 19 Dec 2026 (board 0c726f32, 10220) — the Malaysia public holiday load: one bulk_job_kind row. No company or tenant key.
+ {idx:13620,version:'7',when:1795495010220,tag:'10220_holiday_pack_load',breakpoints:true},
+ // 20 Dec 2026 (board 2f9fa1de stage 1, 10230) — holiday.holiday_set_id (nullable) and its (tenant, set) index; state rows of one holiday share a set id. No company or tenant key.
+ {idx:13630,version:'7',when:1795495010230,tag:'10230_holiday_set',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -735,6 +980,14 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   // 5850–5877: Recruitment's SECURITY INVOKER predicates and normalisers keep the default PUBLIC EXECUTE (they run with the
   // caller's own privileges).
   const publicFunctions:string[]=[
+   // 9660: the administration-scope memo's served path keeps the default PUBLIC EXECUTE, as app.is_company_descendant
+   // (the question it answers) does: the invoker functions app.is_admin_for and app.can_admin_payroll_for call it as
+   // whichever role evaluates them. (10010 dropped 9660's two workers.)
+   'app.admin_scope_descendant(uuid,uuid)',
+   // 8050: the full set-up rights predicate is executable by every role (row-security predicates call it).
+   'app.reward_full_config_admin()',
+   // 8070: the full set-up rights rows list is IMMUTABLE and executable by every role, like the predicate.
+   'app.reward_full_config_rows()',
    'app.can_admin_recruitment_for(uuid)','app.can_operate_recruitment_job(uuid,uuid)','app.can_read_recruitment_application(uuid,uuid,uuid)',
    'app.can_review_recruitment_job(uuid,uuid)','app.can_see_recruitment_company(uuid)','app.recruitment_candidate_lock_key(uuid,uuid)',
    'app.recruitment_contract_usable(uuid)','app.recruitment_destroying_application(uuid)','app.recruitment_has_job_role(uuid,text[])',
@@ -742,6 +995,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'app.recruitment_norm_mobile(text)','app.recruitment_norm_name(text)','app.recruitment_offer_value_visible(uuid,uuid,uuid,uuid)',
    'app.recruitment_operates_candidate(uuid,uuid)','app.recruitment_operates_in_company(uuid)','app.recruitment_reads_candidate(uuid)',
    'app.recruitment_reviews_candidate(uuid,uuid)','app.recruitment_scorecards_private(uuid)','app.recruitment_team_in_company(uuid)',
+   // 8050: the full set-up rights predicate is executable by every role (row-security predicates of any role call it).
+   'app.reward_full_config_admin()',
+   // 8070: the always-Full row list is read by every role's row-security predicates.
+   'app.reward_full_config_rows()',
   ];
   const addedFunctions=[
    // Handoff corrections: exact native team, date and case-communication entry points; never PUBLIC.
@@ -1100,7 +1357,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   // Movement5773–5779: exact new function inventory, with no PUBLIC execute and one private implementation.
   addedFunctions.push('app.access_movement_delete_employment(uuid)','app.cost_allocations_after_hire_company_correction(uuid,uuid,text)','app.employment_payment_method_on(uuid,date)','app.preserve_movement_payroll(uuid)','app.preserve_payroll_metadata(uuid,boolean)','app.workforce_payroll_inputs_changed(uuid,date,date,text)','app.workforce_payroll_inputs_changed_windows(uuid,jsonb,text)');
   //6100–6102 and6600–6642: independently reviewed signatures and exact application EXECUTE decisions.
-  const approvedFunctions:{fn:string;app:boolean}[]=[
+  const approvedFunctions:{fn:string;app:boolean;acl?:string}[]=[
    //6686/87: native private source/custody; only scoped completion and explicit Personnel review are public.
    {fn:'app.probation_letter_completion_actor()',app:false},
    {fn:'app.probation_letter_completion_lock_person(uuid)',app:false},
@@ -1342,6 +1599,694 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.access_effective_company_verify(uuid)',app:false},
    {fn:'app.access_precompute_set_mode(text)',app:false},
    {fn:'app.access_workforce_companies(text)',app:true},
+   // 7240 (ADR 0181 employment visibility): owner-only compute, maintenance, verify and mode functions; the four readers are granted.
+   {fn:'app.access_department_closure_compute(uuid)',app:false},
+   {fn:'app.access_department_closure_refresh(uuid)',app:false},
+   {fn:'app.access_employment_closure_signature(uuid)',app:false},
+   {fn:'app.access_employment_line_window(uuid,date)',app:false},
+   {fn:'app.access_reach_compute(uuid,date,uuid[],uuid[],uuid[])',app:false},
+   {fn:'app.access_visible_employment_closure_changed()',app:false},
+   {fn:'app.access_visible_employment_department_changed()',app:false},
+   {fn:'app.access_visible_employment_employment_changed()',app:false},
+   {fn:'app.access_visible_employment_ids()',app:true},
+   {fn:'app.access_visible_employment_legacy()',app:false},
+   {fn:'app.access_visible_employment_line_changed()',app:false},
+   {fn:'app.access_visible_employment_refresh(uuid,uuid[],boolean,date)',app:false},
+   {fn:'app.access_visible_employment_retrust(uuid)',app:false},
+   {fn:'app.access_visible_employment_set_mode(text)',app:false},
+   {fn:'app.access_visible_employment_stored()',app:false},
+   {fn:'app.access_visible_employment_unusable()',app:false},
+   {fn:'app.access_visible_employment_verify(uuid)',app:false},
+   // person_rls applies to every role: also every role holding a privilege on person (7240's per-policy grant).
+   {fn:'app.access_visible_person_ids()',app:true,acl:'{OWNER=X/OWNER,ai_hr_reward_setup_reader=X/OWNER,ai_hr_app=X/OWNER}'},
+   // person_rls applies to every role: also every role holding a privilege on person (7240's per-policy grant).
+   {fn:'app.employment_partner_companies()',app:true,acl:'{OWNER=X/OWNER,ai_hr_reward_setup_reader=X/OWNER,ai_hr_app=X/OWNER}'},
+   {fn:'app.employment_read_companies()',app:true},
+   // 7260 (ADR 0181 Phase 3): the caller's own tenant's access version, for the cached viewer menu profile.
+   {fn:'app.viewer_access_version()',app:true},
+   // 7280 (ADR 0181 step (d)): the delegated-decision set the five leave read policies ask once per statement.
+   {fn:'app.delegated_decision_employment_ids()',app:true},
+   // 7280: the non-inlinable membership check those policies apply to that set (keeps the predecessor's row estimate).
+   {fn:'app.delegated_decision_includes(uuid,uuid[])',app:true},
+   // 7290 (ADR 0181 Phase 4): Approval History keyset page and capped count; the event filter stays owner-only.
+   {fn:'app.approval_history_events(timestamp with time zone,timestamp with time zone,text[],text,uuid,uuid,boolean,integer)',app:false},
+   {fn:'app.approval_history_page(timestamp with time zone,timestamp with time zone,text[],text,uuid,uuid,boolean,integer)',app:true},
+   {fn:'app.approval_history_count_capped(timestamp with time zone,timestamp with time zone,text[],text,uuid,integer)',app:true},
+   // 7300 (ADR 0181 write side): the Pay Item stale-run marker's itemised slips, containment before authority.
+   {fn:'app.pay_component_itemised_payslips(uuid[],jsonb)',app:true},
+   // 7310 (ADR 0181 write side): the reprocess tax review's import revisions, asked only for imported payslips.
+   {fn:'app.payroll_tax_import_source_revisions(uuid[])',app:true},
+   // 7320 (ADR 0181 Phase 4): the trigram-indexed employee search candidates (ids only, visible set only).
+   {fn:'app.employment_search_candidates(text,uuid[],boolean)',app:true},
+   // 7330 (ADR 0181 live work queues, Q1): the renamed legacy body, the restated body, the mode setter and the every-user
+   // comparison are owner only; the dispatcher keeps the original name and its application grant.
+   {fn:'app.offboarding_posting_queue_access_legacy()',app:false},
+   {fn:'app.offboarding_posting_queue_access_v2()',app:false},
+   {fn:'app.queue_read_compare(text,uuid)',app:false},
+   {fn:'app.queue_read_set_mode(text,text)',app:false},
+   // 7340: the Contract navigation's renamed legacy body, its restated body and the once-per-statement automation arm.
+   {fn:'app.contract_shared_navigation_access_legacy()',app:false},
+   {fn:'app.contract_shared_navigation_access_v2()',app:false},
+   {fn:'app.contract_staff_automation_v2()',app:false},
+   // 7360 (ADR 0182 Phase 1): the Audit Trail company scope's once-per-statement read helpers.
+   {fn:'app.admin_company_ids()',app:true},
+   {fn:'app.audit_admin_aggregates()',app:true},
+   // 7460 (ADR 0181 payroll read addendum, P1): the step check and P1's two guard arms are evaluated by row security as
+   // the application role; the composer, the policy check, the mode setter and the every-user comparison are owner only.
+   {fn:'app.payroll_read_access_on(text)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
+   {fn:'app.payroll_tax_basis_reader_arm(uuid,uuid,boolean)',app:true},
+   {fn:'app.payroll_import_tax_reader_arm(uuid,uuid,jsonb,boolean)',app:true},
+   {fn:'app.payroll_read_access_forced(text)',app:false},
+   {fn:'app.payroll_read_access_policy_text(text,text,jsonb)',app:false},
+   {fn:'app.payroll_read_access_installed_as(text,text,text)',app:false},
+   {fn:'app.payroll_read_access_set_mode(text,text)',app:false},
+   {fn:'app.payroll_read_access_compare(text,uuid)',app:false},
+   {fn:'app.payroll_read_access_retrust(text,uuid)',app:false},
+   // 7470 (payroll read P2): the per-statement administration maps and their arms are evaluated by row security; the claim check is owner only.
+   {fn:'app.payroll_admin_claimed()',app:false},
+   {fn:'app.payroll_admin_company_set()',app:true},
+   {fn:'app.payroll_admin_employment_set()',app:true},
+   {fn:'app.payroll_original_employer_set()',app:true},
+   {fn:'app.payroll_admin_company_arm(uuid,jsonb)',app:true},
+   {fn:'app.payroll_admin_employment_arm(uuid,jsonb)',app:true},
+   {fn:'app.payroll_original_employer_arm(uuid,jsonb)',app:true},
+   // 8210 (board 6c833a14): the payroll administrator's companies, asked once per statement by payroll_exclusion's row security.
+   {fn:'app.payroll_admin_company_ids()',app:true},
+   // 7480 (payroll read P3): the own-payslip person reader and arm are evaluated by row security.
+   {fn:'app.payroll_self_person_ids()',app:true},
+   {fn:'app.payroll_self_person_arm(uuid,uuid[])',app:true},
+   // 7490 (payroll read P4): the stored barrier's touched-set reader and arm are evaluated by row security; recompute, maintenance, verify and rebuild are owner only.
+   {fn:'app.payroll_history_store_state()',app:true},
+   {fn:'app.payroll_history_effective_arm(uuid,jsonb)',app:true},
+   {fn:'app.payroll_history_ineffective_compute(uuid,uuid[])',app:false},
+   {fn:'app.payroll_history_ineffective_record_payslips(uuid,uuid[])',app:false},
+   {fn:'app.payroll_history_ineffective_batch_payslips(uuid,uuid[])',app:false},
+   {fn:'app.payroll_history_ineffective_refresh(uuid,uuid[])',app:false},
+   {fn:'app.payroll_history_ineffective_note(text)',app:false},
+   {fn:'app.payroll_history_ineffective_commit()',app:false},
+   {fn:'app.payroll_history_ineffective_payslip_inserted()',app:false},
+   {fn:'app.payroll_history_ineffective_payslip_moved()',app:false},
+   {fn:'app.payroll_history_ineffective_batch_moved()',app:false},
+   {fn:'app.payroll_history_ineffective_history_changed()',app:false},
+   {fn:'app.payroll_history_ineffective_verify(uuid)',app:false},
+   {fn:'app.payroll_history_ineffective_rebuild(uuid)',app:false},
+   // 7500 (payroll read F): the summary state and served check are evaluated through the security-invoker effective-run view; projection, maintenance, verify and the view swap are owner only.
+   {fn:'app.payroll_batch_summary_state()',app:true},
+   {fn:'app.payroll_batch_summary_served(uuid,jsonb)',app:true},
+   {fn:'app.payroll_batch_summary_bump(uuid[])',app:false},
+   {fn:'app.payroll_batch_summary_employment_moved()',app:false},
+   {fn:'app.payroll_batch_summary_compute(uuid)',app:false},
+   {fn:'app.payroll_batch_summary_project(uuid)',app:false},
+   {fn:'app.payroll_batch_summary_verify(uuid)',app:false},
+   {fn:'app.payroll_read_access_view_installed_as(text,text)',app:false},
+   {fn:'app.payroll_read_access_swap_views(text,text,text)',app:false},
+   // 7550 (board 4ce2c481): the totals-only group tax opening, executed by the application's payroll calculation.
+   {fn:'app.payroll_group_tax_opening(uuid,text,uuid[])',app:true},
+   // 7570 (board 5084d02e): the Form TP3 Import Log read, bounded by app.is_admin_for over each job's companies.
+   {fn:'app.tp3_import_log(uuid[],uuid,timestamp with time zone,uuid,integer)',app:true},
+   // 7600 (board 0735d1b7): login merge facts and their record/undo writers; each checks app.is_group_admin() in the tenant.
+   {fn:'app.login_merge_record(uuid,uuid,text,text,timestamp with time zone,jsonb,text)',app:true},
+   {fn:'app.login_merge_undo_record(uuid,text)',app:true},
+   {fn:'app.login_merge_active()',app:true},
+   {fn:'app.login_merge_facts(uuid)',app:true},
+   // 7620 (board 4197534a): the planned-Eligibility reference trigger function; triggers need no EXECUTE grant.
+   {fn:'app.check_overtime_planned_eligibility()',app:false},
+   // 7630 (board 343ae9cf): Cycle readiness. The authority predicate, the one-statement page read, tick/untick, Open the cycle and the
+   // release gate; each definer checks the tenant and whole-group Group Rewards configuration (the gate reads only its own cycle).
+   {fn:'app.reward_cycle_readiness_allowed()',app:true},
+   {fn:'app.reward_cycle_readiness(uuid,date)',app:true},
+   {fn:'app.reward_cycle_readiness_sign(uuid,text,boolean)',app:true},
+   {fn:'app.reward_cycle_open(uuid,text[],text)',app:true},
+   {fn:'app.reward_cycle_release_admitted(uuid)',app:true},
+   // 7700 (board 15c75a96): External login edit/delete definers, each checking the tenant and group administration (the
+   // two id readers: any tenant administrator); the rank and held-email helpers are private.
+   {fn:'app.external_login_rank(uuid)',app:false},
+   {fn:'app.external_login_admit(uuid,text,text)',app:true},
+   {fn:'app.released_login_person_ids()',app:true},
+   {fn:'app.login_email_held(text,uuid)',app:false},
+   {fn:'app.external_login_contact_email(uuid,text)',app:true},
+   {fn:'app.external_login_change_details(uuid,text,text,text)',app:true},
+   {fn:'app.external_login_delete(uuid,text,text)',app:true},
+   {fn:'app.internal_auth_forget(uuid)',app:true},
+   {fn:'app.deleted_login_ids()',app:true},
+   {fn:'app.login_deletion_fact(uuid)',app:true},
+   // 7710 (board 9f987772): the creation lease readers, Group Rewards reachability and the completion's OneHR copy are
+   // called only by owner definers; the application calls the creation authority, the completion and the creator view.
+   {fn:'app.reward_config_creation_company()',app:false},
+   {fn:'app.reward_config_creation_group()',app:false},
+   {fn:'app.reward_config_created_unit(uuid)',app:false},
+   {fn:'app.reward_config_group_rewards_reachable()',app:false},
+   {fn:'app.reward_config_onehr_source(uuid,uuid,integer)',app:false},
+   {fn:'app.reward_config_review_creation_allowed(uuid)',app:true},
+   {fn:'app.reward_config_created_unit_source(uuid)',app:true},
+   {fn:'app.reward_config_created_unit_complete(uuid,jsonb,jsonb,text,jsonb,bigint,bigint)',app:true},
+   {fn:'app.reward_config_creator_unit_ids()',app:true},
+   {fn:'app.reward_config_creator_setup_rows()',app:true},
+   // 7750 (Release B fix B): P3's own-payslip set reader and arm are evaluated by row security as the caller.
+   {fn:'app.payroll_self_employment_ids()',app:true},
+   {fn:'app.payroll_self_employment_arm(uuid,uuid[])',app:true},
+   // 7760 (Release B fix C): the employment_rls administration maps and arm, evaluated by the application role.
+   // 7910 also grants the maps and the switch reader to every role person_rls applies to (person's readers).
+   {fn:'app.employment_admin_maps(boolean)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
+   {fn:'app.employment_admin_arm(uuid,jsonb)',app:true},
+   // 7910 (Release B fix D): the person_rls administration arm, evaluated under every role that reads person.
+   {fn:'app.person_admin_arm(uuid,jsonb)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
+   {fn:'app.person_admin_estimate(uuid,integer)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
+   // 7765 (production 1 Dec 2026): the scoped immutability trigger of the two correction tables (no EXECUTE needed) and the
+   // reset definer that archives and removes one processed run's corrections inside its reset.
+   {fn:'app.payroll_tax_basis_immutable()',app:false},
+   {fn:'app.payroll_reset_remove_tax_corrections(uuid)',app:true},
+   // 7775 (owner 1 Dec 2026): the removal definer, the per-employee sibling of the 7765 reset definer.
+   {fn:'app.payroll_removal_remove_tax_corrections(uuid,uuid[])',app:true},
+   // 7770 (board 02b53b36): the inlined display-day helper, called only inside the owner's Personnel readers.
+   {fn:'app.personnel_display_day(date,date,date)',app:false},
+   // 7900 (board 179689a3): First-time login definers; each re-proves the tenant and group administration, or (sign-in)
+   // the exact bound identity; the invitation helper needs the raw token.
+   {fn:'app.first_login_role_admitted(text,text,uuid)',app:true},
+   {fn:'app.manual_identity_await_first_login(uuid)',app:true},
+   {fn:'app.first_login_password_admit(uuid,text,text,boolean)',app:true},
+   {fn:'app.manual_identity_first_login_complete(text,text)',app:true},
+   {fn:'app.identity_invitation_replaceable_subject(text,text)',app:true},
+   // 7950 (6cf6ad1c / efe64e48): the CTRO override writer, the People, successor and Activity readers and the append-only trigger.
+   {fn:'app.reward_decision_override_append_only()',app:false},
+   {fn:'app.reward_override_record(uuid,uuid,jsonb)',app:true},
+   {fn:'app.reward_team_people(uuid)',app:true},
+   {fn:'app.reward_successor_candidates(uuid,uuid,text,uuid,integer)',app:true},
+   {fn:'app.reward_activity_page(text,uuid,uuid,text,text,date,date,timestamp with time zone,uuid,integer)',app:true},
+   // 7960 (ae15b9d4 + 08405a0f): Organisation & route and Eligibility & dates reads and saves; two internal helpers have no grant.
+   {fn:'app.reward_cycle_setting_valid(jsonb)',app:false},
+   {fn:'app.reward_org_view_allowed()',app:true},
+   {fn:'app.reward_org_edit_allowed()',app:true},
+   {fn:'app.reward_org_readiness_facts(uuid,date)',app:false},
+   {fn:'app.reward_org_route(uuid,date)',app:true},
+   {fn:'app.reward_org_employee_search(text,date)',app:true},
+   {fn:'app.reward_org_seat_set(uuid,text,uuid,uuid,date)',app:true},
+   {fn:'app.reward_cycle_setting_save(uuid,integer,jsonb,date)',app:true},
+   {fn:'app.reward_route_company_due_save(uuid,uuid,integer,jsonb)',app:true},
+   // 7970 (boards e19d105a / 112d05a0 / 5cbc73b6): the Data check, its certification, the release gate and the Matrices owner. Each
+   // application definer checks the tenant and its own authority; the two internal helpers have no application grant.
+   {fn:'app.reward_data_issues(uuid[])',app:false},
+   {fn:'app.reward_data_digest(uuid)',app:false},
+   {fn:'app.reward_data_check(uuid,uuid,uuid,text,text,integer,integer)',app:true},
+   {fn:'app.reward_data_certification_state(uuid)',app:true},
+   {fn:'app.reward_data_certify(uuid,text)',app:true},
+   {fn:'app.reward_data_certification_clear(uuid)',app:true},
+   {fn:'app.reward_unit_data_blockers(uuid)',app:true},
+   {fn:'app.reward_matrices(integer)',app:true},
+   {fn:'app.reward_matrix_save(integer,text,text,uuid,jsonb,text,text)',app:true},
+   // 7980 (ce856fee + efe64e48): the Exemptions owner's page read, its save, the review calculation read and the Rules read.
+   {fn:'app.reward_budget_exemption_page(uuid)',app:true},
+   {fn:'app.reward_save_budget_exemption(uuid,uuid,boolean,text,integer)',app:true},
+   {fn:'app.reward_unit_budget_exemption(uuid)',app:true},
+   {fn:'app.reward_rules_page(uuid)',app:true},
+   // 7990 (board 606b13aa): the one-mid-year-set insert trigger function (no EXECUTE grant) and the remove-from-set definer.
+   {fn:'app.reward_midyear_set_single()',app:false},
+   {fn:'app.reward_midyear_remove_entry(uuid,uuid)',app:true},
+   // 8010 (3d3b46d4 + 7662ab33): Cycle readiness › Companies. The Companies read and Open to Company CEO check the tenant and
+   // the Rewards configuration authority per company; the failing-check helper, the per-company owner and the cycle gate are internal.
+   {fn:'app.reward_company_failing_checks(boolean,boolean,boolean,boolean,boolean,boolean,text[],boolean,integer)',app:false},
+   {fn:'app.reward_cycle_company_facts(uuid,date,uuid[],boolean)',app:false},
+   {fn:'app.reward_cycle_opening_admitted(uuid)',app:false},
+   {fn:'app.reward_cycle_companies(uuid,date)',app:true},
+   {fn:'app.reward_company_opening_company_in_use(uuid)',app:true},
+   {fn:'app.reward_companies_open(uuid,uuid[],text,date)',app:true},
+   // 8040 (ADR 0181 Audit Trail filter reads): the dispatchers, both readers, the anchor set and the mode are read by the
+   // application role; the policy digest, the pins and the every-user comparison are owner only.
+   {fn:'app.audit_filter_policy_digest()',app:false},
+   {fn:'app.audit_filter_pins_hold()',app:false},
+   {fn:'app.audit_filter_anchor_set()',app:true},
+   {fn:'app.audit_filter_types_legacy()',app:true},
+   {fn:'app.audit_filter_actors_legacy(text[],boolean)',app:true},
+   {fn:'app.audit_filter_types_anchored()',app:true},
+   {fn:'app.audit_filter_actors_anchored(text[],boolean)',app:true},
+   {fn:'app.audit_filter_mode()',app:true},
+   {fn:'app.audit_filter_types()',app:true},
+   {fn:'app.audit_filter_actors(text[],boolean)',app:true},
+   {fn:'app.audit_filter_compare(uuid)',app:false},
+   {fn:'app.audit_filter_retrust(uuid)',app:false},
+   // 8050 (approved Rewards items, shared base): the full set-up rights predicate, executable by every role so row
+   // security predicates may call it; it answers only about the current principal.
+   {fn:'app.reward_full_config_admin()',app:true,acl:'{OWNER=X/OWNER,=X/OWNER}'},
+   // 8070 (44c00a5d): the full rights rows list (every role), the page-grant writer check (application) and the
+   // whole-group last-holder trigger function (owner only).
+   {fn:'app.reward_full_config_rows()',app:true,acl:'{OWNER=X/OWNER,=X/OWNER}'},
+   {fn:'app.reward_page_grant_writer(uuid)',app:true},
+   {fn:'app.reward_full_config_last_holder_guard()',app:false},
+   // 8080 (44c00a5d): set-up item removal. The owner-read marker, the facts reader and the binding trigger are owner only;
+   // remove, restore, the removed lists, usage, review delete and the delegate helpers are the application's.
+   {fn:'app.reward_config_item_owner_reading()',app:false},
+   {fn:'app.reward_config_item_facts(text,uuid)',app:false},
+   {fn:'app.reward_config_item_remove(text,uuid,text)',app:true},
+   {fn:'app.reward_config_item_restore(text,uuid,text)',app:true},
+   {fn:'app.reward_config_removed_ids(text)',app:true},
+   {fn:'app.reward_config_removed_items(text)',app:true},
+   {fn:'app.reward_config_item_usage(text,uuid)',app:true},
+   {fn:'app.reward_config_item_binding_guard()',app:false},
+   {fn:'app.reward_full_config_unit_delete(uuid,integer,text)',app:true},
+   {fn:'app.reward_full_config_delegate_unit()',app:true},
+   {fn:'app.reward_full_config_delegate_begin(uuid,text)',app:true},
+   {fn:'app.reward_full_config_record_pat_basis(uuid,text,bigint,bigint)',app:true},
+   // 8090 (5785648f): the whole-group holders read for the people who administer Rewards access.
+   {fn:'app.reward_access_group_holders()',app:true},
+   // 8100 (b47378d2): the projection guard and trigger, the projection and its confidentiality refresh and the leaver
+   // sweep are owner only; the scope-grant authority, save and the Users read are the application's.
+   {fn:'app.reward_member_source_guard()',app:false},
+   {fn:'app.reward_access_projection_confidentiality(uuid)',app:false},
+   {fn:'app.reward_access_project(uuid,uuid,uuid[])',app:false},
+   {fn:'app.reward_unit_access_projection()',app:false},
+   {fn:'app.reward_scope_grant_allowed(uuid,boolean,uuid[])',app:true},
+   {fn:'app.reward_scope_grant_save(uuid,integer,uuid,uuid,text,uuid,boolean,uuid[],uuid[],date,date,text,text)',app:true},
+   {fn:'app.reward_access_scope_rows(uuid)',app:true},
+   {fn:'app.reward_access_leaver_sweep(integer)',app:false},
+   // 8110 (b47378d2): the backfill plan and apply are owner only (run by scripts/rewards-access-backfill.ts); the
+   // conflicts read is the application's.
+   {fn:'app.reward_access_backfill_plan(uuid)',app:false},
+   {fn:'app.reward_access_backfill(uuid,uuid,boolean)',app:false},
+   {fn:'app.reward_access_backfill_conflicts(uuid)',app:true},
+   // 8120 (df0567ea): the one whole-group grant writer, the old set-up retire and the form's people are the application's;
+   // the nightly lapse of stale access requests is owner only (scripts/review-sweep.ts).
+   {fn:'app.reward_group_grant_save(uuid,text,boolean,integer,date,date,text,uuid)',app:true},
+   {fn:'app.reward_setup_grant_retire(uuid,integer,text)',app:true},
+   {fn:'app.reward_group_grant_people()',app:true},
+   {fn:'app.reward_access_lapse_sweep(integer)',app:false},
+   // 8140 (c0085e6b): off-cycle configuration authority, enforced rules, the section read and the notice recipients.
+   {fn:'app.reward_offcycle_config_allowed()',app:true},
+   {fn:'app.reward_offcycle_rules(uuid,date)',app:true},
+   {fn:'app.reward_offcycle_section(uuid)',app:true},
+   {fn:'app.reward_offcycle_opened_recipients(uuid)',app:true},
+   // 8130 (e87723c4): the merit matrix owner. The manage check, the save and the review's merit facts are application
+   // definers that check the tenant and their own authority; the shape check and both reward_unit trigger functions
+   // have no grant.
+   {fn:'app.reward_merit_matrix_manage()',app:true},
+   {fn:'app.reward_merit_matrix_valid(jsonb)',app:false},
+   {fn:'app.reward_merit_matrix_save(integer,jsonb,text,uuid,integer,text,text)',app:true},
+   {fn:'app.reward_unit_merit(uuid)',app:true},
+   {fn:'app.reward_unit_merit_bind()',app:false},
+   {fn:'app.reward_unit_merit_guard()',app:false},
+   // 8060 (347ff415): the Review Plans day (application) and the internal membership reader (no grant).
+   {fn:'app.reward_review_plan_day(integer,date)',app:true},
+   {fn:'app.reward_review_plan_members(integer,date)',app:false},
+   // 8170 (3ce28eef): the organisation-domain company → Business Unit reader, the year cycle, the year list, the
+   // organisation sync and the cycle merge are owner only; the year cycle id (Review Plans job) and the two Group Rewards
+   // commands are the application's.
+   {fn:'app.company_business_unit_facts(date)',app:false},
+   {fn:'app.reward_year_cycle_of(integer)',app:false},
+   {fn:'app.reward_year_cycle_id(integer)',app:true},
+   {fn:'app.reward_year_cycle_ensure(integer,uuid,text)',app:false},
+   {fn:'app.reward_year_companies(integer,date)',app:false},
+   {fn:'app.reward_org_seen_seed(integer)',app:false},
+   {fn:'app.reward_plan_year_started()',app:false},
+   {fn:'app.reward_org_move_units(jsonb)',app:false},
+   {fn:'app.reward_org_sync(uuid,uuid,integer)',app:false},
+   {fn:'app.reward_org_changes_reviewed(integer,uuid[])',app:true},
+   {fn:'app.reward_org_change_decide(uuid,text,text)',app:true},
+   {fn:'app.reward_year_cycle_merge(integer,boolean)',app:false},
+   {fn:'app.reward_org_delete_company(uuid)',app:true},
+   // 8190 (c0d8f827): Cycle readiness's year picker (over 8170's app.reward_year_cycle_of) is internal (no grant).
+   {fn:'app.reward_readiness_cycles(uuid)',app:false},
+   // 8230 (bdaae643): the Business Unit change commands and reads, and the re-tag admission/plan/start, were the
+   // application's until 8450 (bdaae643 revision 2) retired them; the company_bu_* helpers and the owner-only
+   // close-open-runs data step never had a grant. After the whole tail none of them is the application's.
+   {fn:'app.company_bu_at(uuid,date)',app:false},
+   {fn:'app.company_bu_doer_authorised(uuid,uuid[])',app:false},
+   {fn:'app.company_bu_independent(uuid,uuid)',app:false},
+   {fn:'app.company_bu_group_rewards()',app:false},
+   {fn:'app.company_bu_may_check(uuid,uuid)',app:false},
+   {fn:'app.company_bu_user_name(uuid)',app:false},
+   {fn:'app.company_bu_footprint()',app:false},
+   {fn:'app.company_bu_population(uuid,date)',app:false},
+   {fn:'app.company_bu_checker_recipients(uuid,uuid[])',app:false},
+   {fn:'app.company_bu_notice_valid(notification)',app:false},
+   {fn:'app.company_business_unit_preview(jsonb)',app:false},
+   {fn:'app.request_company_business_unit(jsonb)',app:false},
+   {fn:'app.decide_company_business_unit(uuid,boolean,text)',app:false},
+   {fn:'app.withdraw_company_business_unit(uuid,uuid)',app:false},
+   {fn:'app.company_business_unit_retag_plan(uuid)',app:false},
+   {fn:'app.company_business_unit_retag_started(uuid,uuid)',app:false},
+   {fn:'app.company_business_unit_retag_admit(uuid)',app:false},
+   {fn:'app.company_business_unit_retag_authorised(uuid,uuid)',app:false},
+   {fn:'app.company_business_unit_list(uuid[])',app:false},
+   {fn:'app.company_business_unit_choices(uuid[])',app:false},
+   {fn:'app.company_business_unit_waiting_for_me()',app:false},
+   {fn:'app.company_business_unit_batch(uuid)',app:false},
+   {fn:'app.company_business_unit_history(uuid)',app:false},
+   {fn:'app.company_organisation_close_open_runs(uuid,boolean)',app:false},
+   // 8270 (182c7136 + 88e26a6f): the nightly sync's admission, held proofs, runner and writer checks, run steps and the
+   // legacy-year rule are owner only (the worker's fixed system kind); the roster (authorize-first: Group Rewards for
+   // the review, the held sync or the person's own correction), the recorder and finish (runner or correction held), the
+   // Data Centre readers, the update flag / view / accept, the late correction's opening and the notice audience are
+   // the application's.
+   {fn:'app.reward_year_data_legacy_before(timestamp with time zone)',app:false},
+   {fn:'app.reward_data_sync_job_held(uuid)',app:false},
+   {fn:'app.reward_data_sync_runner()',app:false},
+   {fn:'app.reward_data_correction_held()',app:false},
+   {fn:'app.reward_data_sync_writer()',app:false},
+   {fn:'app.reward_source_roster_allowed(uuid)',app:false},
+   {fn:'app.reward_source_roster_reading()',app:false},
+   {fn:'app.reward_data_sync_admit(timestamp with time zone)',app:false},
+   {fn:'app.reward_data_sync_begin(uuid)',app:false},
+   {fn:'app.reward_data_sync_org_tags(uuid,date)',app:false},
+   {fn:'app.reward_source_roster(uuid,date)',app:true},
+   {fn:'app.reward_data_sync_architecture(uuid,uuid,date)',app:false},
+   {fn:'app.reward_data_sync_record(uuid,uuid,integer,text,text,jsonb,jsonb,jsonb)',app:true},
+   {fn:'app.reward_data_sync_finish(uuid,integer)',app:true},
+   {fn:'app.reward_data_sync_status(uuid)',app:true},
+   {fn:'app.reward_year_data_states()',app:true},
+   {fn:'app.reward_data_update_flags(uuid[])',app:true},
+   {fn:'app.reward_data_update_pending(uuid)',app:true},
+   {fn:'app.reward_data_update_view(uuid)',app:true},
+   {fn:'app.reward_data_update_accept(uuid)',app:true},
+   {fn:'app.reward_data_changes(uuid,text,text,uuid,text,integer)',app:true},
+   {fn:'app.reward_data_correction_begin(uuid,text)',app:true},
+   {fn:'app.reward_data_sync_recipients(uuid,boolean)',app:true},
+   // 8270 (182c7136): the fixed 31 December snapshot date of a cycle's settings, a trigger function, owner only.
+   {fn:'app.reward_cycle_setting_year_fixed()',app:false},
+   // 8290 (36a2e10b + a40dcebd): the rating table and YER Branch reads and saves, the recalculation mark and the company
+   // remover check are the application's; the viewer predicate, the reach, the row readers, the population and the
+   // calculation's branch facts are internal (no grant).
+   {fn:'app.reward_branch_rating_viewer()',app:false},
+   {fn:'app.reward_branch_reach(integer,uuid[])',app:false},
+   {fn:'app.reward_branch_ratings(integer)',app:true},
+   {fn:'app.reward_branch_rows(jsonb)',app:false},
+   {fn:'app.reward_yer_rows(jsonb)',app:false},
+   {fn:'app.reward_branch_rating_save(integer,jsonb,text,text)',app:true},
+   {fn:'app.reward_branch_rating_copy(integer)',app:true},
+   {fn:'app.reward_yer_population(integer)',app:false},
+   {fn:'app.reward_yer_branches(integer,uuid,uuid,text,boolean,text,text[],integer)',app:true},
+   {fn:'app.reward_yer_upload_facts(integer,text[])',app:true},
+   {fn:'app.reward_yer_branch_save(integer,jsonb,text,text)',app:true},
+   {fn:'app.reward_yer_copy(integer,text)',app:true},
+   {fn:'app.reward_unit_branch_facts(uuid)',app:false},
+   {fn:'app.reward_branch_recalc_mark(uuid,integer)',app:true},
+   {fn:'app.reward_branch_rating_company_in_use(uuid)',app:true},
+   // 8300 (02e2e6f6, owner approval 5 December 2026): the legacy proof over every import one reviewed removal reverts,
+   // beside 6690's single-import form (unchanged); private to the state binding, no application grant.
+   {fn:'app.payroll_history_maintenance_legacy_proven(uuid,uuid,jsonb,uuid,uuid[])',app:false},
+   // 8410 (5932fc04 + 8144aa3b; first reserved as 8310): the case-list authority, the Group ER contact check, the list, the employee picker and
+   // the four commands are the application's; the projection, its insert stamp, the effects, the change-log writer,
+   // the effect text and the one-off backfill are owner only.
+   {fn:'app.reward_er_contact_current()',app:true},
+   {fn:'app.reward_er_case_allowed()',app:true},
+   // 8410 gate fix: the companies whose Rewards configuration the principal edits, asked once per statement by the
+   // change-log read rule (the rule's role is the application's).
+   {fn:'app.reward_config_editor_companies()',app:true},
+   // 8410 gate fix: the library-viewer question of the same rule, so the rule never calls app.reward_config_library_viewer()
+   // (an application call only, 5620).
+   {fn:'app.reward_config_change_library_reader()',app:true},
+   {fn:'app.reward_er_case_company_in_use(uuid)',app:true},
+   {fn:'app.reward_er_case_effects(uuid,uuid,integer)',app:false},
+   {fn:'app.reward_entry_case_effects_stamp()',app:false},
+   {fn:'app.reward_er_case_project(uuid,uuid,uuid[],integer)',app:false},
+   {fn:'app.reward_er_case_list(integer,text,uuid,uuid,text,integer,integer,date)',app:true},
+   {fn:'app.reward_er_case_employees(text,date)',app:true},
+   {fn:'app.reward_er_case_log(uuid,uuid,text,uuid,text,uuid[],text,jsonb,integer)',app:false},
+   {fn:'app.reward_er_case_effect_text(boolean,boolean,boolean)',app:false},
+   {fn:'app.reward_er_case_save(uuid,integer,uuid,integer,text,date,boolean,boolean,boolean,text,text,date)',app:true},
+   {fn:'app.reward_er_case_close(uuid,integer,text)',app:true},
+   {fn:'app.reward_er_case_upload_check(jsonb,date)',app:true},
+   {fn:'app.reward_er_case_upload_apply(jsonb,text,date)',app:true},
+   {fn:'app.reward_er_case_upload_logged(uuid,text,text,integer,integer,integer,uuid[])',app:true},
+   {fn:'app.reward_er_case_backfill()',app:false},
+   // 8430 (6ea6a6fc): Cancel review, Restore, the plan removal preview and command, Archived reviews and the
+   // cancelled-review recipients are the application's; the set-based cancel itself is owner only.
+   {fn:'app.reward_review_cancel_allowed(uuid)',app:true},
+   {fn:'app.reward_review_cancel_rows(uuid[],text,text,text,boolean)',app:false},
+   {fn:'app.reward_review_cancel_apply(uuid,integer,text)',app:true},
+   {fn:'app.reward_review_restore_apply(uuid,integer,text)',app:true},
+   {fn:'app.reward_config_item_reviews(text,uuid)',app:true},
+   {fn:'app.reward_config_item_remove_reviews(text,uuid,text,boolean)',app:true},
+   {fn:'app.reward_review_archive(uuid[])',app:true},
+   {fn:'app.reward_review_cancel_recipients(uuid)',app:true},
+   // 8470 (3a58ec92): payroll_cycle's read rule asks, once per statement, 8210's app.payroll_admin_company_ids() and the
+   // cycles of the session's own payslips; the rule's role is the application's.
+   {fn:'app.payroll_own_payslip_cycle_ids()',app:true},
+   {fn:'app.reward_branch_people(integer,date)',app:false},
+   {fn:'app.reward_branch_eligibility(integer,date)',app:false},
+   {fn:'app.reward_branch_ratings(integer,date)',app:true},
+   {fn:'app.reward_yer_scope(integer)',app:false},
+   {fn:'app.reward_branch_headcount_people(integer,date,text,uuid,text[],integer)',app:true},
+   {fn:'app.reward_branch_headcounts(integer)',app:false},
+   {fn:'app.reward_branch_headcount_moves(integer,jsonb,jsonb)',app:false},
+   // 8630 (87757bca): Publish, Retry, the job link, the job's plan / step / record / finish and the export rows are the
+   // application's (each re-checks its actor and job); the job-run check is internal.
+   {fn:'app.company_org_publication_job_run(uuid,uuid)',app:false},
+   {fn:'app.company_organisation_publication_start(uuid)',app:true},
+   {fn:'app.company_organisation_publication_retry(uuid)',app:true},
+   {fn:'app.company_organisation_publication_job(uuid,uuid)',app:true},
+   {fn:'app.company_organisation_publication_plan(uuid,uuid)',app:true},
+   {fn:'app.company_organisation_publication_step(uuid,uuid,uuid)',app:true},
+   {fn:'app.company_organisation_publication_record(uuid,uuid,uuid)',app:true},
+   {fn:'app.company_organisation_publication_finish(uuid,uuid,jsonb)',app:true},
+   {fn:'app.company_organisation_run_report_rows(uuid)',app:true},
+   // 8860 (fc1ce5ce, renumbered from 8560): the correction authority, the Team Review sync state, the Refresh data request and the D01
+   // headcount check are the application's; the last-check writer is owner only (the recorder calls it).
+   {fn:'app.reward_data_correction_allowed(uuid)',app:true},
+   {fn:'app.reward_unit_data_check_put(reward_data_sync_run,uuid,uuid,text,integer,integer)',app:false},
+   {fn:'app.reward_unit_sync_state(uuid)',app:true},
+   {fn:'app.reward_data_sync_request(uuid)',app:true},
+   {fn:'app.reward_cycle_headcount_check(uuid)',app:true},
+   // 8870 (27025296): the Companies grid save is the application's; the listed-company rule is a private helper.
+   {fn:'app.reward_org_grid_save(uuid,jsonb,date)',app:true},
+   {fn:'app.reward_org_listed(text)',app:false},
+   // 8880 (0015f666): the timeline commands and reads are the application's; the item JSON and applies-to helpers are private.
+   {fn:'app.reward_timeline_item_save(uuid,uuid,integer,jsonb)',app:true},
+   {fn:'app.reward_timeline_item_delete(uuid,uuid,integer)',app:true},
+   {fn:'app.reward_timeline_item_done(uuid,uuid,integer,boolean)',app:true},
+   {fn:'app.reward_timeline_item_reorder(uuid,jsonb)',app:true},
+   {fn:'app.reward_timeline_copy_previous_year(uuid)',app:true},
+   {fn:'app.reward_timeline_items(uuid)',app:true},
+   {fn:'app.reward_timeline_reminders(date)',app:true},
+   {fn:'app.reward_timeline_item_json(reward_cycle_timeline_item)',app:false},
+   {fn:'app.reward_timeline_applies(jsonb)',app:false},
+   // 8920 (7595a9c5, renumbered from 8710): Employee Status's recorded confirmation date and the probation review module's own ladder; both
+   // pure, and the application reads both (the status twin and the review intake count).
+   {fn:'app.employment_status_confirmation_date(date,date)',app:true},
+   {fn:'app.probation_review_status_on(timestamp with time zone,date,date,date,date,date,date,date,date)',app:true},
+   // 8930 (5b6320fd, renumbered from 8730): the Personnel export's parts, stored by the finalizing job and read by its creator only.
+   {fn:'app.personnel_details_export_read(uuid,integer)',app:true},
+   {fn:'app.personnel_details_export_store(uuid,integer,bytea)',app:true},
+   // 8940 (b390f05c, renumbered from 8750): the reason a login's account actions are unavailable; a read the account page and Users list make.
+   {fn:'app.account_access_reasons(uuid[],text)',app:true},
+   // 8950 (7595a9c5 cut-over): rule 5 of Employee Status alone, and the ladder with the Group Join Date; both pure and read by the application.
+   {fn:'app.employment_status_probation_on(date,date,date,date,date,date)',app:true},
+   {fn:'app.employment_status_on(timestamp with time zone,date,date,date,date,date,date,date,date,date)',app:true},
+   // 8950: the narrow Personnel overview relation plus the Group Join Date its status column reads.
+   {fn:'app.personnel_overview_filter_fields_hired(date,uuid[])',app:true},
+   // 8970 (d2736b4c, renumbered from 8810): the CC queue trigger is internal; the claim and the embedded login relay's target / start /
+   // finish wrappers are the application's (each re-checks its lease token and the recipient).
+   {fn:'app.leave_approval_cc_enqueue()',app:false},
+   {fn:'app.leave_approval_cc_claim(uuid,uuid[])',app:true},
+   {fn:'app.internal_auth_leave_cc_target(uuid,uuid,text)',app:true},
+   {fn:'app.internal_auth_start_leave_cc(uuid,uuid,text,jsonb)',app:true},
+   {fn:'app.internal_auth_finish_leave_cc(uuid,uuid,text,text)',app:true},
+   // 8990 (d2736b4c part 2): the company delete panel asks whether a current leave approval rule names the company; the
+   // delete trigger is internal.
+   {fn:'app.leave_approval_rule_company_in_use(uuid)',app:true},
+   {fn:'app.leave_approval_rule_company_delete_guard()',app:false},
+   // 9010 (6b85f06a): Rewards access has one owner. The principal check, the company HR Admin (Rewards) companies, the
+   // first set-up check, the company HR Admin (Rewards) writer, the carry-over decision, the list review and the owner
+   // state read are the application's.
+   {fn:'app.reward_grant_principal_current()',app:true},
+   {fn:'app.reward_hr_admin_company_ids()',app:true},
+   {fn:'app.reward_access_bootstrap_allowed()',app:true},
+   {fn:'app.reward_hr_admin_grant_save(uuid,integer,uuid,uuid[],date,date,text,text)',app:true},
+   {fn:'app.reward_access_carryover_decide(uuid,integer,boolean,boolean,uuid[],date,date,text)',app:true},
+   {fn:'app.reward_access_review_mark(text)',app:true},
+   {fn:'app.reward_access_owner_state()',app:true},
+   // The one-time carry-over (run once by the migration, re-runnable, lists nobody twice) is owner only.
+   {fn:'app.reward_access_carryover_populate()',app:false},
+   // 9170 (access-primitive sweep Part 1.1): app.access_workforce_company's previous body and fast branch (the two sides
+   // its body is assembled from), and the step's own comparison, are owner only.
+   {fn:'app.access_workforce_company_legacy(uuid,text)',app:false},
+   {fn:'app.access_workforce_company_fast(uuid,text)',app:false},
+   {fn:'app.workforce_company_access_compare(uuid)',app:false},
+   // 9470: the 7150 Contract list body, kept owner-only for rollback when the list's body is replaced.
+   {fn:'app.contract_shared_page_7150(text,integer,integer)',app:false},
+   // 9070 (5932fc04 rev 2): the Data Centre's year-scoped Data sets read, asked in the page's one statement.
+   {fn:'app.reward_data_sets(integer)',app:true},
+   // 9150 (a8305c22, renumbered from 9090): error records; the request's own transaction captures, the person reads back their own page error's
+   // ID, and group administrators search and review. The trigger guard and the reader check are private.
+   {fn:'app.error_record_capture(text,text,text,text,text,text,text,text,text,text,text,text[],integer)',app:true},
+   {fn:'app.error_record_own_id(text)',app:true},
+   {fn:'app.error_record_reader_assert()',app:false},
+   {fn:'app.error_record_page(text,timestamp with time zone,timestamp with time zone,text,text,text,text,uuid,text,text,uuid,boolean,integer)',app:true},
+   {fn:'app.error_record_count(text,timestamp with time zone,timestamp with time zone,text,text,text,text,uuid,text,text,integer)',app:true},
+   {fn:'app.error_record_modules()',app:true},
+   {fn:'app.error_record_detail(uuid,text)',app:true},
+   {fn:'app.error_record_notes(uuid)',app:true},
+   {fn:'app.error_record_review(uuid,text,text,text)',app:true},
+   {fn:'app.error_record_company_in_use(uuid)',app:true},
+   {fn:'app.error_record_guard()',app:false},
+   // 10130 (board 773bab8f) Support Tickets: the ticket guard and the two file/reply triggers are private; the company delete
+   // panel asks whether a company has a ticket.
+   {fn:'app.support_ticket_guard()',app:false},
+   {fn:'app.support_ticket_message_touch()',app:false},
+   {fn:'app.support_ticket_attachment_limit()',app:false},
+   {fn:'app.support_ticket_company_in_use(uuid)',app:true},
+   // 10150 (board 132ddc4b): the desk's companies and the Assign to list / desk notice recipients are the application's;
+   // the per-company answerer list they share is owner-only.
+   {fn:'app.support_desk_company_ids()',app:true},
+   {fn:'app.support_ticket_answerers(uuid,uuid)',app:false},
+   {fn:'app.support_ticket_answerer_ids(uuid)',app:true},
+   {fn:'app.support_ticket_desk_recipients(uuid)',app:true},
+   // 9110 (189d139a): budget sharing within a Business Unit — the exemption's save and attachments, a review's transfers,
+   // and the transfer commands (lock, raise, decide, reverse); the pair check, row read and Exemptions section stay owner-only.
+   {fn:'app.reward_budget_sharing_section(uuid,uuid)',app:false},
+   {fn:'app.reward_save_budget_sharing(uuid,uuid,boolean,boolean,boolean,uuid[],text,date,text,text,integer)',app:true},
+   {fn:'app.reward_budget_sharing_evidence_add(uuid,text,text,text)',app:true},
+   {fn:'app.reward_budget_sharing_evidence_read(uuid)',app:true},
+   {fn:'app.reward_unit_budget_transfers(uuid)',app:true},
+   {fn:'app.reward_budget_transfer_pair(uuid,uuid,text[])',app:false},
+   {fn:'app.reward_budget_transfer_lock(uuid,uuid,text)',app:true},
+   {fn:'app.reward_budget_transfer_raise(uuid,uuid,text,text,text,bigint,text,jsonb)',app:true},
+   {fn:'app.reward_budget_transfer_row(uuid)',app:false},
+   {fn:'app.reward_budget_transfer_locked(uuid,text)',app:true},
+   {fn:'app.reward_budget_transfer_decide(uuid,text,text,integer,jsonb)',app:true},
+   {fn:'app.reward_budget_transfer_reverse(uuid,text,integer,jsonb)',app:true},
+   {fn:'app.reward_budget_sharing_company_in_use(uuid)',app:true},
+   {fn:'app.reward_unit_shares_budget(uuid)',app:true},
+   // 9500 (AI-native S6b, provisional): each company's strict-disclosure setting, read by any tenant session and set by
+   // a current group administrator acting as a person.
+   {fn:'app.ai_strict_disclosure_companies(uuid[])',app:true},
+   {fn:'app.ai_strict_disclosure_set(uuid,boolean)',app:true},
+   // 9510 (AI-native rebuild S3): the change review record. Prepare, nomination, the row lock, completion, closing, an
+   // approver's opening, the four readers and person erasure are the application's; the record guard trigger, the
+   // person check and the two part helpers are private.
+   {fn:'app.ai_change_review_guard()',app:false},
+   {fn:'app._ai_change_review_person()',app:false},
+   {fn:'app._ai_change_review_part(app.ai_change_review,uuid)',app:false},
+   {fn:'app._ai_change_review_approver_json(uuid,uuid,uuid)',app:false},
+   {fn:'app.ai_change_review_prepare(jsonb,text,text,text,jsonb)',app:true},
+   {fn:'app.ai_change_review_nominate(uuid)',app:true},
+   {fn:'app.ai_change_review_lock(uuid)',app:true},
+   {fn:'app.ai_change_review_complete(uuid,uuid,text,jsonb)',app:true},
+   {fn:'app.ai_change_review_close(uuid,text,text)',app:true},
+   {fn:'app.ai_change_review_approver_open(uuid,text)',app:true},
+   {fn:'app.ai_change_review_mine(boolean,timestamp with time zone,uuid,integer)',app:true},
+   {fn:'app.ai_change_review_to_approve(timestamp with time zone,uuid,integer)',app:true},
+   {fn:'app.ai_change_review_admin(uuid,timestamp with time zone,uuid,integer)',app:true},
+   {fn:'app.ai_change_review_card(uuid)',app:true},
+   {fn:'app.ai_change_review_redact(uuid)',app:true},
+   // 9520 (AI-native rebuild S4): named agents, agent mandates, the runner's run and step records and the acting session.
+   // The application calls the person-facing definers, the runner's step definers, the readers, erasure and the five
+   // acting record definers; the guards, the acting value's check, the helpers, settle, the resume scan, its put-back and
+   // its end of runs without a grantor session, and the triggers are private (all of those run in the owner's own session).
+   {fn:'app.ai_agent_guard()',app:false},
+   {fn:'app.ai_agent_run_guard()',app:false},
+   {fn:'app.ai_agent_run_step_guard()',app:false},
+   {fn:'app.ai_agent_acting_present()',app:true},
+   {fn:'app.ai_agent_acting()',app:false},
+   {fn:'app._ai_agent_run_refusal(app.ai_agent_run)',app:false},
+   {fn:'app._ai_agent_session_narrowed(app.ai_agent_run)',app:false},
+   {fn:'app._ai_agent_narrowed_grants(uuid,uuid)',app:false},
+   {fn:'app.ai_agent_create(text)',app:true},
+   {fn:'app.ai_agent_retire(uuid)',app:true},
+   {fn:'app.ai_agent_mandate_grant(uuid,text[],text[],uuid[],text[],jsonb,timestamp with time zone,text)',app:true},
+   {fn:'app.ai_agent_mandate_covers(uuid,text,integer)',app:true},
+   {fn:'app.ai_agent_run_admit(uuid,uuid,text,text,uuid,text,uuid)',app:true},
+   {fn:'app.ai_agent_run_claim(uuid,uuid)',app:true},
+   {fn:'app.ai_agent_step_plan(uuid,integer,text,text,text,uuid,boolean)',app:true},
+   {fn:'app.ai_agent_step_begin(uuid,integer)',app:true},
+   {fn:'app.ai_agent_step_record(uuid,integer,text,text,text,uuid,text,uuid)',app:true},
+   {fn:'app.ai_agent_run_finish(uuid,text,text,uuid)',app:true},
+   {fn:'app.ai_agent_run_settle(uuid,text,text)',app:false},
+   {fn:'app.ai_agent_run_resume_admit(uuid)',app:true},
+   {fn:'app.ai_agent_run_resume_due(integer)',app:false},
+   {fn:'app.ai_agent_run_resume_defer(uuid[],uuid[])',app:false},
+   {fn:'app.ai_agent_run_resume_unresolved(uuid[])',app:false},
+   {fn:'app.ai_agent_run_stopped(uuid)',app:true},
+   {fn:'app.ai_agent_run_wake_on_review()',app:false},
+   {fn:'app.ai_agent_run_mine(timestamp with time zone,uuid,integer)',app:true},
+   {fn:'app.ai_agent_run_redact(uuid)',app:true},
+   {fn:'app.ai_agent_run_cancel(uuid)',app:true},
+   {fn:'app.ai_agent_run_admin(uuid,timestamp with time zone,uuid,integer)',app:true},
+   {fn:'app.ai_change_review_prepare_acting(jsonb,text,text,text,jsonb)',app:true},
+   {fn:'app._ai_change_review_run_record(uuid)',app:false},
+   {fn:'app.ai_change_review_nominate_acting(uuid)',app:true},
+   {fn:'app.ai_change_review_lock_acting(uuid)',app:true},
+   {fn:'app.ai_change_review_commit_acting(uuid,uuid,text,jsonb)',app:true},
+   {fn:'app.ai_change_review_close_acting(uuid,text,text)',app:true},
+   {fn:'app.ai_agent_event_attribution()',app:false},
+   {fn:'app.ai_agent_person_only()',app:false},
+   {fn:'app.ai_agent_no_decision()',app:false},
+   // 9540 (AI-native rebuild S7): the run's goal (put at admission, read by the running unit), Today, the tenant's agents
+   // and the resume tick's ended-mandate statement. The application calls the goal definers, Today and the agent list;
+   // the retention and ended-mandate triggers, their shared helper and the resume tick's statement (the owner's own
+   // session) are private.
+   {fn:'app.ai_agent_run_goal_put(uuid,jsonb,text)',app:true},
+   {fn:'app.ai_agent_run_goal_read(uuid)',app:true},
+   {fn:'app.ai_agent_run_goal_retention()',app:false},
+   {fn:'app.ai_agent_run_today(integer)',app:true},
+   {fn:'app.ai_agent_list()',app:true},
+   {fn:'app._ai_agent_run_end_mandate_ended(uuid[])',app:false},
+   {fn:'app.ai_agent_run_end_on_mandate_revoked()',app:false},
+   {fn:'app.ai_agent_run_end_on_agent_retired()',app:false},
+   {fn:'app.ai_agent_run_close_ended(integer)',app:false},
+   // 9660 (access-primitive sweep Part 1.2): the memo's served path, callable as app.is_company_descendant is (the two
+   // invoker functions call it as their caller); the previous bodies, the reviewed fast sources the installed bodies are
+   // assembled from, the step's own comparison and the invalidation trigger functions are owner only.
+   {fn:'app.admin_scope_descendant(uuid,uuid)',app:true,acl:'{=X/OWNER,OWNER=X/OWNER,ai_hr_app=X/OWNER}'},
+   {fn:'app.admin_scope_descendant_fast(uuid,uuid)',app:false},
+   {fn:'app.is_admin_for_legacy(uuid)',app:false},
+   {fn:'app.is_admin_for_fast(uuid)',app:false},
+   {fn:'app.can_admin_payroll_for_legacy(uuid)',app:false},
+   {fn:'app.can_admin_payroll_for_fast(uuid)',app:false},
+   {fn:'app.has_role_for_legacy(text,uuid)',app:false},
+   {fn:'app.has_role_for_fast(text,uuid)',app:false},
+   {fn:'app.admin_scope_compare(uuid)',app:false},
+   {fn:'app.admin_scope_tree_write_begin()',app:false},
+   {fn:'app.admin_scope_tree_write_end()',app:false},
+   {fn:'app.admin_scope_run_epoch()',app:false},
+   {fn:'app.admin_scope_company_tenant_moved()',app:false},
+   {fn:'app.admin_scope_tree_truncated()',app:false},
+   {fn:'app.admin_scope_serving_trust()',app:false},
+   {fn:'app.admin_scope_serving_mode()',app:false},
+   {fn:'app.admin_scope_serving_truncated()',app:false},
+   // 9680 (board 3c2cbc4e): the signatory officer owner is owner only; its projection, bounded to payroll administrators
+   // of the company, is the application's one entry point (PUBLIC revoked).
+   {fn:'app.statutory_signatory_officer(uuid,uuid)',app:false},
+   {fn:'app.statutory_signatory_officers(uuid)',app:true},
+   // 9690 (board a1412a3d): the Employee ID claim owner is re-created with the optional same-person argument; same
+   // grant as before (PUBLIC revoked, ai_hr_app executes).
+   {fn:'app.employee_code_claim(uuid,text,uuid,uuid,uuid)',app:true},
+   // 10010: the bodies for the step's mode, installed by the mode triggers; owner only.
+   {fn:'app.admin_scope_install_bodies(boolean)',app:false},
+   // 10010: the epoch bumps once per writing statement (statement triggers over transition tables); owner only. They
+   // replace 9660's app.admin_scope_mapping_epoch() and 2126's two row-trigger functions.
+   {fn:'app.admin_scope_mapping_rows_epoch()',app:false},
+   {fn:'app.company_org_source_rows_changed()',app:false},
+   {fn:'app.company_org_identity_rows_changed()',app:false},
+   // 10030 (board 030d6d8d): the leave category rule (PUBLIC revoked, ai_hr_app executes: the insert fill trigger runs
+   // as the inserting role) and that fill trigger function (owner only).
+   {fn:'app.leave_type_category_rule(text,text)',app:true},
+   {fn:'app.leave_type_category_fill()',app:false},
+   // 10100 (board 3da1419c): the creator's bounded Stop Import request (PUBLIC revoked, ai_hr_app executes) and the
+   // owner-only Confirm time trigger function (triggers need no EXECUTE grant).
+   {fn:'app.payroll_individual_import_request_cancel(uuid)',app:true},
+   {fn:'app.payroll_individual_import_job_confirmed_at()',app:false},
+   // 10120 (board 8a648e1b): the Preview Recalculation Log read and the employee search's history part (PUBLIC revoked,
+   // ai_hr_app executes).
+   {fn:'app.payroll_tax_basis_job_log(timestamp with time zone,uuid,integer)',app:true},
+   {fn:'app.payroll_tax_basis_subject_search(uuid[],text,text,uuid,uuid,integer)',app:true},
+   // 10140 (board 60c7dca0): the employee's own on-behalf names read (PUBLIC revoked, ai_hr_app executes).
+   {fn:'app.own_leave_request_acting(uuid[])',app:true},
+   // 10200 (board 383bf151): the Attendance Breakdown export's parts, stored by the finalizing job and read by its creator only.
+   {fn:'app.attendance_breakdown_export_read(uuid,integer)',app:true},
+   {fn:'app.attendance_breakdown_export_store(uuid,integer,bytea)',app:true},
+   // 10180 (board 6e7d2d2f): the caller's submit and review company sets, the submitter employee lookup and the reference
+   // counter (PUBLIC revoked, ai_hr_app executes), and the three edit guards (owner only; triggers need no grant).
+   {fn:'app.payroll_txn_submit_company_ids()',app:true},
+   {fn:'app.payroll_txn_review_company_ids()',app:true},
+   {fn:'app.payroll_txn_submitter_employees(uuid,text,text,text[],uuid[],integer)',app:true},
+   {fn:'app.payroll_txn_submission_next_seq(integer)',app:true},
+   // 10180: the notice recipients of one submission event (reviewers of its company, or its submitter).
+   {fn:'app.payroll_txn_submission_notice_recipients(uuid)',app:true},
+   {fn:'app.payroll_txn_submission_guard()',app:false},
+   {fn:'app.payroll_txn_submission_line_guard()',app:false},
+   {fn:'app.payroll_txn_submission_attachment_guard()',app:false},
+   // 10210 (board 6e7d2d2f owner answers): the possible duplicates of the caller's own submission (PUBLIC revoked,
+   // ai_hr_app executes); the three guards above are restated in place.
+   {fn:'app.payroll_txn_submission_duplicates(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -1359,6 +2304,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   expect(new Set(addedFunctions).size).toBe(addedFunctions.length);
   addedFunctions.sort();
   const beforeFunctions=new Set(beforePerformancePrivileges.functions.map(row=>row.fn));
+  // 9690 (board a1412a3d) deliberately drops the four-argument Employee ID claim and re-creates it with the optional
+  // same-person argument (listed in approvedFunctions with the same grant). The one reviewed removal: it was there before,
+  // it is gone after, and the terminal comparison below leaves it out of the before side.
+  const droppedFunctions=['app.employee_code_claim(uuid,text,uuid,uuid)'];
+  for(const fn of droppedFunctions){
+   expect(beforeFunctions.has(fn),fn).toBe(true);
+   expect(afterPerformancePrivileges.functions.some(row=>row.fn===fn),fn).toBe(false);
+  }
+  expect(afterPerformancePrivileges.functions.find(row=>row.fn==='app.employee_code_claim(uuid,text,uuid,uuid,uuid)')?.acl)
+   .toBe(beforePerformancePrivileges.functions.find(row=>row.fn==='app.employee_code_claim(uuid,text,uuid,uuid)')?.acl);
   expect(afterPerformancePrivileges.functions.filter(row=>!beforeFunctions.has(row.fn)).map(row=>row.fn).sort()).toEqual(addedFunctions);
   for(const fn of addedFunctions){
    const [permission]=await storage.client`select has_function_privilege('ai_hr_app',p.oid,'EXECUTE') as app_execute,
@@ -1418,6 +2373,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_tax_basis_worker_managed(uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, pg_temp"]},
    {"fn":"app.payroll_txn_import_lock_step_bindings(uuid,integer[])","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.payroll_individual_import_request_revert(uuid,jsonb)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
+   {"fn":"app.payroll_individual_import_request_cancel(uuid)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
+   {"fn":"app.payroll_tax_basis_job_log(timestamp with time zone,uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_tax_basis_subject_search(uuid[],text,text,uuid,uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.own_leave_request_acting(uuid[])","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_submit_company_ids()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_review_company_ids()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_submitter_employees(uuid,text,text,text[],uuid[],integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_submission_notice_recipients(uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_submission_next_seq(integer)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_submission_duplicates(uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_tax_basis_source_digest(uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.v9_document_shared_routing_row(jsonb,jsonb)","owner":"OWNER","definer":false,"volatility":"i","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.v9_offboarding_document_routings(uuid,integer,text[])","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
@@ -1436,6 +2401,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_history_maintenance_identity_page(uuid[],uuid[],text[],text[],integer,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_history_maintenance_item_proven(uuid,uuid,jsonb)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, pg_temp"]},
    {"fn":"app.payroll_history_maintenance_legacy_proven(uuid,uuid,jsonb,uuid,uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, pg_temp"]},
+   {"fn":"app.payroll_history_maintenance_legacy_proven(uuid,uuid,jsonb,uuid,uuid[])","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, pg_temp"]},
    {"fn":"app.payroll_history_maintenance_new_destination(text)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, pg_temp"]},
    {"fn":"app.payroll_history_maintenance_page(uuid,text,text,integer,integer,boolean,uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_history_maintenance_payslip(uuid,text,uuid,uuid)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, pg_temp"]},
@@ -1529,8 +2495,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // partner (app.can_admin_payroll_for), which the original predicate already admitted.
    const shapes:[string,string][]=[[memberships[0],'app.is_admin_for(company_id)'],[memberships[1],'app.is_admin_for(company_id)'],
     [memberships[1],'(app.is_admin_for(company_id) or app.can_admin_payroll_for(company_id))']];
-   for(const [membership,administratorArm] of shapes){
-    const inherited=`(voided_at is null) and ((tenant_id=app.current_tenant_id()) and ((${membership}) or app.can_admin_payroll_for(company_id) or app.can_admin_perfcomp_for(company_id)))`;
+   // The fourth is 7240's: the company questions once per statement and the relationship reader (same rows).
+   const companyArm='company_id=any((select app.employment_read_companies())::uuid[]) or id in(select unnest((select app.access_visible_employment_ids())))';
+   for(const [membership,administratorArm,arms] of [...shapes.map(([m,a])=>[m,a,null] as [string,string,string|null]),
+    [memberships[1],'(app.is_admin_for(company_id) or app.can_admin_payroll_for(company_id))',companyArm] as [string,string,string|null]]){
+    const inherited=arms?`(voided_at is null) and ((tenant_id=app.current_tenant_id()) and (${arms}))`:`(voided_at is null) and ((tenant_id=app.current_tenant_id()) and ((${membership}) or app.can_admin_payroll_for(company_id) or app.can_admin_perfcomp_for(company_id)))`;
     const expression=`(voided_at is null) and (tenant_id=app.current_tenant_id()) and case
      when (select current_setting('app.bank_import_point_read',true))='on'
      then case when ${administratorArm} then true else (${inherited}) end
@@ -1544,9 +2513,40 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const isEmploymentPolicy=(row:(typeof beforePerformancePrivileges.policies)[number])=>row.schemaname==='public'&&row.tablename==='employment'&&row.policyname==='employment_rls';
   const beforeEmployment=beforePerformancePrivileges.policies.find(isEmploymentPolicy),afterEmployment=afterPerformancePrivileges.policies.find(isEmploymentPolicy);
   expect(beforeEmployment?.qual).toBe(expectedEmploymentQuals[0]);
+  // 7245 restored the 5054 text after 7240 had restated it (expectedEmploymentQuals[3]), so the installed policy is [2].
   expect(afterEmployment?.qual).toBe(expectedEmploymentQuals[2]);
+  expect(expectedEmploymentQuals[3]).not.toBe(expectedEmploymentQuals[2]);
   const wrappedMembership='(id IN ( SELECT unnest(( SELECT app.visible_employment_ids() AS visible_employment_ids)) AS unnest))';
   expect(afterEmployment?.qual?.split(wrappedMembership)).toHaveLength(3);
+  // 7240 also replaced person_rls USING with the same predicate in once-per-statement form; everything else is unchanged.
+  const expectedPersonQuals=await storage.client.begin(async tx=>{
+   const out:string[]=[];
+   for(const expression of [
+    `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and (((select app.is_admin()) or (id=any((select app.visible_person_ids())::uuid[]))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and (app.can_admin_payroll_for(e.company_id) or app.can_admin_perfcomp_for(e.company_id))))))`,
+    `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and ((select app.is_admin()) or (id in(select unnest((select app.access_visible_person_ids())))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and e.company_id=any((select app.employment_partner_companies())::uuid[])))))`]){
+    await tx.unsafe('create policy performance_expected_person on public.person for select to ai_hr_app using ('+expression+')');
+    const [row]=await tx<{qual:string}[]>`select qual from pg_policies where schemaname='public' and tablename='person' and policyname='performance_expected_person'`;
+    out.push(row.qual);await tx.unsafe('drop policy performance_expected_person on public.person');
+   }
+   return out;
+  });
+  const isPersonPolicy=(row:(typeof beforePerformancePrivileges.policies)[number])=>row.schemaname==='public'&&row.tablename==='person'&&row.policyname==='person_rls';
+  const beforePerson=beforePerformancePrivileges.policies.find(isPersonPolicy),afterPerson=afterPerformancePrivileges.policies.find(isPersonPolicy);
+  expect(beforePerson?.qual).toBe(expectedPersonQuals[0]);
+  // 7245 restored the 0676 text after 7240's restatement (expectedPersonQuals[1]).
+  expect(afterPerson?.qual).toBe(expectedPersonQuals[0]);
+  expect({...afterPerson,qual:expectedPersonQuals[0]}).toEqual(beforePerson);
+  // 7280 replaced only the per-row delegation term of five leave read policies with the once-per-statement set.
+  const delegatedLeavePolicies=['leave_request_rls','leave_approval_step_rls','leave_request_date_rls','replacement_leave_request_rls','replacement_leave_request_date_rls'];
+  const isDelegatedLeavePolicy=(row:(typeof beforePerformancePrivileges.policies)[number])=>row.schemaname==='public'&&delegatedLeavePolicies.includes(String(row.policyname));
+  const beforeDelegated=new Map(beforePerformancePrivileges.policies.filter(isDelegatedLeavePolicy).map(row=>[String(row.policyname),row]));
+  expect([...beforeDelegated.keys()].sort()).toEqual([...delegatedLeavePolicies].sort());
+  for(const row of afterPerformancePrivileges.policies.filter(isDelegatedLeavePolicy)){
+   const before=beforeDelegated.get(String(row.policyname))!,m=String(before.qual).match(/app\.can_decide_via_delegation\(([a-z_]+)\)/);
+   expect(m,String(row.policyname)).toBeTruthy();
+   expect(row.qual).toBe(String(before.qual).replace(m![0],`app.delegated_decision_includes(${m![1]}, ( SELECT app.delegated_decision_employment_ids() AS delegated_decision_employment_ids))`));
+   expect({...row,qual:before.qual}).toEqual(before);
+  }
   expect(beforeEmployment).toMatchObject({permissive:'PERMISSIVE',roles:'{ai_hr_app}',cmd:'ALL',with_check:'((tenant_id = app.current_tenant_id()) AND app.is_admin_for(company_id))'});
   expect({...afterEmployment,qual:expectedEmploymentQuals[0]}).toEqual(beforeEmployment);
   // Independently parse the one reviewed Assignment transition from 3102. The
@@ -1827,7 +2827,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {schemaname:'public',tablename:'probation_settings_scope_version',policyname:'probation_settings_scope_version_read',permissive:'PERMISSIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'782ac6da7f7880201b39db019eaaac01',with_check:null},
    {schemaname:'public',tablename:'probation_workflow_move',policyname:'probation_workflow_move_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'c380ea6ec96fb7e23eb0498d6d773a76',with_check:'c380ea6ec96fb7e23eb0498d6d773a76'},
    {schemaname:'public',tablename:'reward_config_change',policyname:'reward_config_change_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'59492f3697ba1af7263dfebcdb7c1b78',with_check:'59492f3697ba1af7263dfebcdb7c1b78'},
-   {schemaname:'public',tablename:'reward_config_change',policyname:'reward_config_change_read',permissive:'PERMISSIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'b0652841b761793f00814566b72e654b',with_check:null},
+   {schemaname:'public',tablename:'reward_config_change',policyname:'reward_config_change_read',permissive:'PERMISSIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'af03ab3775653991adf37d0a61984a02',with_check:null},
    {schemaname:'public',tablename:'reward_governance',policyname:'reward_pat_draft_governance_config_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'042db60115c525438a1583b0609fcebb',with_check:'042db60115c525438a1583b0609fcebb'},
    {schemaname:'public',tablename:'reward_governance_history',policyname:'reward_pat_draft_history_config_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'INSERT',qual:null,with_check:'7c64acb97dde9a40d6fd64b947f0878f'},
    {schemaname:'public',tablename:'reward_governance_public',policyname:'reward_pat_draft_public_config_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'1692d9ff59891005626ffc283881c409',with_check:'1692d9ff59891005626ffc283881c409'},
@@ -1873,12 +2873,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {schemaname:'public',tablename:'reward_role_permission_version',policyname:'reward_role_permission_version_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'59492f3697ba1af7263dfebcdb7c1b78',with_check:'59492f3697ba1af7263dfebcdb7c1b78'},
    {schemaname:'public',tablename:'reward_role_permission_version',policyname:'reward_role_permission_version_read',permissive:'PERMISSIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'6b7e9d58809ee4629186960da8e36764',with_check:null},
    {schemaname:'public',tablename:'reward_role_permission_version',policyname:'reward_view_as_insert',permissive:'RESTRICTIVE',roles:'{public}',cmd:'INSERT',qual:null,with_check:'64d386c9dfb279b22c2b1b0801e4fe32'},
-   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_delete',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'DELETE',qual:'8868c5bc470186e1b41c27776e90fd3e',with_check:null},
-   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_insert',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'INSERT',qual:null,with_check:'8868c5bc470186e1b41c27776e90fd3e'},
-   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_read',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'ad6fe465015b65b7e97e25dc80363599',with_check:null},
-   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_update',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'UPDATE',qual:'8868c5bc470186e1b41c27776e90fd3e',with_check:'8868c5bc470186e1b41c27776e90fd3e'},
-   {schemaname:'public',tablename:'reward_senior_evidence',policyname:'reward_senior_evidence_role_level_insert',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'INSERT',qual:null,with_check:'8868c5bc470186e1b41c27776e90fd3e'},
-   {schemaname:'public',tablename:'reward_senior_evidence',policyname:'reward_senior_evidence_role_level_read',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'ad6fe465015b65b7e97e25dc80363599',with_check:null},
+   // 8080 (44c00a5d) restates these six: the full set-up delegate's own review passes, otherwise the 5520 role levels.
+   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_delete',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'DELETE',qual:'53471e02e059435ea9dafe1fd24af9ce',with_check:null},
+   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_insert',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'INSERT',qual:null,with_check:'53471e02e059435ea9dafe1fd24af9ce'},
+   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_read',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'6d419b1a27441a0ffee1973a5755c3af',with_check:null},
+   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_update',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'UPDATE',qual:'53471e02e059435ea9dafe1fd24af9ce',with_check:'53471e02e059435ea9dafe1fd24af9ce'},
+   {schemaname:'public',tablename:'reward_senior_evidence',policyname:'reward_senior_evidence_role_level_insert',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'INSERT',qual:null,with_check:'53471e02e059435ea9dafe1fd24af9ce'},
+   {schemaname:'public',tablename:'reward_senior_evidence',policyname:'reward_senior_evidence_role_level_read',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'6d419b1a27441a0ffee1973a5755c3af',with_check:null},
    {schemaname:'public',tablename:'reward_setup_grant',policyname:'reward_setup_grant_config_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'SELECT',qual:'194cbd7d3fd11cfc049653fe38684a49',with_check:null},
    {schemaname:'public',tablename:'reward_snapshot_comp_movement',policyname:'reward_config_snapshot_pay_change',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'SELECT',qual:'43dace533fb958e7731144fd5d2a99ee',with_check:null},
    {schemaname:'public',tablename:'reward_unit_limit_pin',policyname:'reward_unit_limit_pin_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'59492f3697ba1af7263dfebcdb7c1b78',with_check:'59492f3697ba1af7263dfebcdb7c1b78'},
@@ -2482,16 +3483,170 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'probation_reconciliation_schedule':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7140 (0ec0ee00): append-only step outcomes of an Individual Transaction import.
    'payroll_txn_import_outcome':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 7450 (a1a80747): the stored outstanding-employee answer per processed run, written by payroll administrators.
+   'payroll_run_outstanding':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   // 7540 (bc6b5490): the append-only CP38 correction history (no UPDATE or DELETE for the application).
+   'employee_cp38_revision':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 7560 (124a979e): pending recalculation marks from saves by people without payroll administration; append and consume.
+   'payroll_recalc_pending':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
+   // 8210 (6c833a14): Payroll Exclusion, soft removal only (no DELETE for the application).
+   'payroll_exclusion':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   // 7600 (0735d1b7): append-only login merge facts; no application grant, read and written only by the 7600 definer functions.
+   'app_user_merge':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7700 (15c75a96): append-only External login deletion facts; no application grant, reached only through the 7700 definers.
+   'app_user_deletion':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7610 (2c1b2fba): a draft's profile photo, readable and written exactly where its draft is.
+   'employee_draft_photo':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   // 7630 (343ae9cf): Cycle readiness sign-offs and their append-only history; no application grant, reached only through the 7630 definers.
+   'reward_cycle_readiness_signoff':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_cycle_readiness_history':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8010 (3d3b46d4 + 7662ab33): one row per opening to a Company CEO; no application grant, written by app.reward_companies_open only.
+   'reward_company_opening':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7710 (9f987772): the per-transaction review creation lease; owner definers only, no application grant.
+   'app.reward_config_creation_lease':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7765 (production 1 Dec 2026): append-only custody of corrections a reset removed; no application grant, written only by the 7765 definer.
+   'payroll_tax_basis_reset_removal':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7950 (6cf6ad1c): the CTRO override detail rows; append-only, no application grant (written by the 7950 definer).
+   'reward_decision_override':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7960 (ae15b9d4 + 08405a0f): named seats per company and cycle settings; no application grant (7960 definers only).
+   'reward_org_seat':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_cycle_setting':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8100 / 8110 (b47378d2): Access scope grants and the backfill conflict list; no application grant (8100 / 8110 definers only).
+   // 8080 (44c00a5d): removed / archived set-up items; owner only, reached through the 8080 definers.
+   'reward_config_item_state':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_scope_grant':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_access_backfill_conflict':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7970 (e19d105a / 5cbc73b6): Data check certifications and Matrices revisions; no application grant, reached only through the 7970 definers.
+   'reward_data_certification':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_matrix_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8130 (e87723c4): the reviews released before the catch-up change; no application grant, read only by the 8130 definer.
+   'reward_catch_up_legacy':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7980 (ce856fee): budget-limit exemptions per company and cycle; no application grant, reached only through the 7980 definers.
+   'reward_budget_exemption':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 9110 (189d139a): budget sharing within a Business Unit; no application grant, reached only through the 9110 definers.
+   'reward_budget_sharing':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_budget_sharing_company':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_budget_sharing_evidence':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_budget_transfer':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_budget_transfer_event':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8170 (3ce28eef): the year cycle, the list last seen and the organisation changes; no application grant (8170 definers only).
+   'reward_year_cycle':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_org_seen':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_org_change':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8270 (182c7136): the reward year's data state, the nightly sync runs, each review's update and the kept earlier sources; no application grant (8270 definers and the held sync only).
+   'reward_year_data':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_data_sync_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_unit_data_update':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_entry_source_prior':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8860 (fc1ce5ce, renumbered from 8560): Refresh data requests and each review's last check; no application grant (8860 definers only).
+   'reward_data_sync_request':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_unit_data_check':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8290 (36a2e10b + a40dcebd): the rating table, the YER Branch values and the legacy list; no application grant (8290 definers only).
+   'reward_branch_rating':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_yer_branch':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_branch_legacy':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8300 (02e2e6f6): the closed-run change log; append (SELECT, INSERT) and consume (UPDATE of the two consumed columns only).
+   'app.payroll_closed_run_change':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 8410 (5932fc04): the IR / ER case list; no application grant, reached only through the 8410 definers.
+   'reward_er_case':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8630 (87757bca): a run's background publication; no application grant, reached only through the 8630 definers.
+   'company_organisation_publication':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8870 (27025296): each company's bonus structure for a reward year; no application grant (8870 definers only).
+   'reward_company_bonus_structure':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8880 (0015f666): the cycle timeline's items and step names; no application grant (8880 definers only).
+   'reward_cycle_timeline_item':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8930 (5b6320fd, renumbered from 8730): the Personnel export's file parts; no application grant, reached only through the 8930 definers.
+   'app.personnel_details_export_part':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 10200 (383bf151, renumbered from 10170): the Attendance Breakdown export's file parts; no application grant, reached only through the 10200 definers.
+   'app.attendance_breakdown_export_part':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8970 (d2736b4c, renumbered from 8810): the leave approval CC queue; the application reads it (administrators' companies), the definers write it.
+   'leave_approval_cc_delivery':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
+   // 8990 (d2736b4c part 2): leave type approval rules and the tenant's cutover; the application reads and inserts
+   // (administrators of the rows' companies), and may only stamp a rule superseded (column grant below). No DELETE.
+   'leave_approval_rule':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'leave_approval_rule_cutover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 9010 (6b85f06a): the one-time carry-over list and the access list reviews; no application grant (9010 definers only).
+   'reward_access_carryover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_access_review':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 9150 (a8305c22, renumbered from 9090): error records and their append-only notes; no application grant, reached only through the 9150 definers.
+   'app.error_record':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'app.error_record_note':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 9500 (AI-native S6b, provisional): each company's strict-disclosure setting; no application grant (9500 definers only).
+   'app.ai_disclosure_setting':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 9510 (AI-native rebuild S3): the change review record, its sealed input and its approvers; forced row security and
+   // no application grant, reached only through the 9510 definers and the retention runner's own session.
+   'app.ai_change_review':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   'app.ai_change_review_pending':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   'app.ai_change_review_approver':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 9520 (AI-native rebuild S4): the release gate, named agents, runs and steps; forced row security and no application
+   // grant, reached only through the 9520 definers (and, for the gate and waiting runs, the owner's own session).
+   'app.ai_agent_release_gate':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   'app.ai_agent':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   'app.ai_agent_run':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   'app.ai_agent_run_step':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 9540 (AI-native rebuild S7): a run's goal; forced row security and no application grant, reached only through the
+   // 9540 definers. The resume tick's expiry watermark (PR 515 review round 2, item 2): one row, forced row security and
+   // no grant, read and moved only in the owner's own session.
+   'app.ai_agent_run_goal':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   'app.ai_agent_run_expiry_sweep':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 10040 (16282297): a named selection's employees, per rule version; row security on, not forced (as its rule's
+   // table), and the application reads and writes it under the four policies registered below.
+   'entitlement_eligibility_member':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   // 10130 (board 773bab8f): Support Tickets. Tickets: read, insert, update (drafts, the writer's two answers, the desk) and
+   // delete (drafts only, by policy). Messages, files and history: append-only (read, insert). Staged uploads: the
+   // uploader's own. The counter: owner only, written by the guard trigger.
+   'support_ticket':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   'support_ticket_counter':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'support_ticket_message':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'support_ticket_attachment':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'support_ticket_event':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'support_ticket_upload':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   // 10190 (f03e1456): the leave reason list; row security on, not forced (as leave_type). The application reads,
+   // inserts and updates it under the three policies registered below, and has no DELETE: a reason is never deleted.
+   'leave_reason':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   // 10180 (6e7d2d2f): the eight Payroll Transaction Submission tables; row security on, not forced, and the application
+   // writes only what each flow needs (versions and actions are append-only, submissions are never deleted).
+   'payroll_txn_submitter_grant':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   'payroll_txn_submitter_pay_item':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
+   'payroll_txn_submission_reviewer':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
+   'payroll_txn_submission':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   'payroll_txn_submission_line':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   'payroll_txn_submission_line_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'payroll_txn_submission_attachment':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
+   'payroll_txn_submission_action':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10210 (6e7d2d2f owner answers): the company's cut-off day; administrators insert and change it, never delete.
+   'payroll_txn_submission_setting':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
   expect(beforePerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel))).toEqual([]);
-  const approvedColumns=['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'}));
+  // 8330 (6c833a14 follow-up): the application role never holds DELETE (or TRUNCATE, REFERENCES, TRIGGER) on
+  // payroll_exclusion; removal is soft. This cleanroom has no ALTER DEFAULT PRIVILEGES, so the installations' leak is
+  // reproduced here (the owner grants what deploy/bootstrap-db.sql's default privileges would have) and 8330's exact
+  // bytes must take it away again, leaving SELECT, INSERT and UPDATE.
+  const exclusionPrivileges=async()=>(await storage.client`select p.privilege,has_table_privilege('ai_hr_app','public.payroll_exclusion',p.privilege) as held
+   from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) with ordinality p(privilege,ord) order by p.ord`)
+   .map(row=>[row.privilege,row.held]);
+  const exclusionDesign=[['SELECT',true],['INSERT',true],['UPDATE',true],['DELETE',false],['TRUNCATE',false],['REFERENCES',false],['TRIGGER',false]];
+  expect(await exclusionPrivileges()).toEqual(exclusionDesign);
+  await storage.client`grant delete,truncate,references,trigger on public.payroll_exclusion to ai_hr_app`;
+  expect((await exclusionPrivileges()).filter(([,held])=>held)).toHaveLength(7);
+  await storage.client.unsafe(readFileSync('db/migrations/8330_payroll_exclusion_revoke_delete.sql','utf8'));
+  expect(await exclusionPrivileges()).toEqual(exclusionDesign);
+  const exclusionAcl=(snapshot:typeof afterPerformancePrivileges)=>snapshot.relations.find(row=>row.rel==='payroll_exclusion')?.acl;
+  expect(exclusionAcl(await privileges())).toBe(exclusionAcl(afterPerformancePrivileges));
+  const approvedColumns=[
+   // 8300 (02e2e6f6): Unlock stamps a change consumed; no other column of the log is ever updated.
+   ...['consumed_at','consumed_by_history_id'].map(col=>({rel:'app.payroll_closed_run_change',col,acl:'{ai_hr_app=w/OWNER}'})),
+   // 8990 (d2736b4c part 2): a rule version is only ever stamped superseded.
+   ...['superseded_at','superseded_by'].map(col=>({rel:'leave_approval_rule',col,acl:'{ai_hr_app=w/OWNER}'})),
+   ...['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'})),
+  ];
   expect(afterPerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel)).map(row=>({...row,acl:ownerAcl(row.acl)}))).toEqual(approvedColumns);
   expect(beforePerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel))).toEqual([]);
   // PostgreSQL locale ordering treats punctuation differently from JavaScript; compare exact rows in one deterministic order.
   expect(afterPerformancePrivileges.functions.filter(row=>approvedFunctions.some(expected=>expected.fn===row.fn)).map(row=>({fn:row.fn,acl:ownerAcl(row.acl)})).sort((a,b)=>a.fn<b.fn?-1:a.fn>b.fn?1:0))
-   .toEqual(approvedFunctions.map(row=>({fn:row.fn,acl:row.app?'{OWNER=X/OWNER,ai_hr_app=X/OWNER}':'{OWNER=X/OWNER}'})).sort((a,b)=>a.fn<b.fn?-1:a.fn>b.fn?1:0));
+   .toEqual(approvedFunctions.map(row=>({fn:row.fn,acl:row.acl??(row.app?'{OWNER=X/OWNER,ai_hr_app=X/OWNER}':'{OWNER=X/OWNER}')})).sort((a,b)=>a.fn<b.fn?-1:a.fn>b.fn?1:0));
   //6690–6699: literal financial/source ownership DDL, independent of the observed upgraded catalogue.
   // The migration author cannot bless its bridge from its final ACL: the separate restricted-owner
   // prefix rehearsal asserts the two predecessor role lists BEFORE6695 and then their literal union.
@@ -2624,11 +3779,33 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {rel:'probation_part',name:'probation_letter_completion_guard',kind:23,fn:'app.probation_letter_completion_guard()',enabled:'O',condition:null},
   ];
   expect(await storage.client`select c.relname::text as rel,t.tgname::text as name,t.tgtype::integer as kind,t.tgfoid::regprocedure::text as fn,t.tgenabled::text as enabled,pg_get_expr(t.tgqual,t.tgrelid) as condition from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and t.tgname=any(${templateTriggers.map(trigger=>trigger.name)}::text[]) order by c.relname,t.tgname`).toEqual(templateTriggers);
-  type ApprovedPolicy={restrictive?:boolean;table:string;name:string;cmd:'ALL'|'SELECT'|'INSERT'|'UPDATE';role:'public'|'ai_hr_owner'|'ai_hr_app';using:string|null;check:string|null};
+  type ApprovedPolicy={restrictive?:boolean;table:string;name:string;cmd:'ALL'|'SELECT'|'INSERT'|'UPDATE'|'DELETE';role:'public'|'ai_hr_owner'|'ai_hr_app';using:string|null;check:string|null};
   const view=(column:string)=>`tenant_id=app.current_tenant_id() AND app.reward_config_page_allowed(${column},'plans.manage','library_view')`;
   const manage=(column:string)=>`tenant_id=app.current_tenant_id() AND app.reward_config_page_allowed(${column},'plans.manage','manage')`;
   const own='app.acting_as_owner()';
   const approvedPolicies:ApprovedPolicy[]=[
+   // 7610 (2c1b2fba): the draft photo follows its draft's row security.
+   {table:'employee_draft_photo',name:'employee_draft_photo_rls',cmd:'ALL',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.employee_draft d WHERE d.id=employee_draft_photo.draft_id AND d.tenant_id=employee_draft_photo.tenant_id)',check:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.employee_draft d WHERE d.id=employee_draft_photo.draft_id AND d.tenant_id=employee_draft_photo.tenant_id)'},
+   // 7540 (bc6b5490): CP38 history is readable where the employee's CP38 is; appended by an administrator who can see them.
+   {table:'employee_cp38_revision',name:'employee_cp38_revision_read',cmd:'SELECT',role:'ai_hr_app',using:'(tenant_id = app.current_tenant_id()) AND (employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[]))',check:null},
+   {table:'employee_cp38_revision',name:'employee_cp38_revision_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'(tenant_id = app.current_tenant_id()) AND (SELECT app.is_admin()) AND (employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[]))'},
+   // 7450 (a1a80747): visible exactly where the run is; written only by a payroll administrator of the run's company.
+   {table:'payroll_run_outstanding',name:'payroll_run_outstanding_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_run_outstanding.batch_id AND b.tenant_id=payroll_run_outstanding.tenant_id)',check:null},
+   {table:'payroll_run_outstanding',name:'payroll_run_outstanding_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_run_outstanding.batch_id AND b.tenant_id=payroll_run_outstanding.tenant_id AND app.can_admin_payroll_for(b.company_id))'},
+   {table:'payroll_run_outstanding',name:'payroll_run_outstanding_update',cmd:'UPDATE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_run_outstanding.batch_id AND b.tenant_id=payroll_run_outstanding.tenant_id AND app.can_admin_payroll_for(b.company_id))',check:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_run_outstanding.batch_id AND b.tenant_id=payroll_run_outstanding.tenant_id AND app.can_admin_payroll_for(b.company_id))'},
+   {table:'payroll_run_outstanding',name:'payroll_run_outstanding_delete',cmd:'DELETE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_run_outstanding.batch_id AND b.tenant_id=payroll_run_outstanding.tenant_id AND app.can_admin_payroll_for(b.company_id))',check:null},
+   // 7560 (124a979e): recorded by the saver for an employment it can see, as itself; read and consumed by a payroll administrator of the employee's company.
+   {table:'payroll_recalc_pending',name:'payroll_recalc_pending_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND requested_by IS NOT DISTINCT FROM app.current_user_id() AND EXISTS(SELECT 1 FROM public.employment e WHERE e.id=payroll_recalc_pending.employment_id AND e.tenant_id=payroll_recalc_pending.tenant_id)'},
+   {table:'payroll_recalc_pending',name:'payroll_recalc_pending_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.employment e WHERE e.id=payroll_recalc_pending.employment_id AND e.tenant_id=payroll_recalc_pending.tenant_id AND app.can_admin_payroll_for(e.company_id))',check:null},
+   {table:'payroll_recalc_pending',name:'payroll_recalc_pending_consume',cmd:'DELETE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.employment e WHERE e.id=payroll_recalc_pending.employment_id AND e.tenant_id=payroll_recalc_pending.tenant_id AND app.can_admin_payroll_for(e.company_id))',check:null},
+   // 8210 (6c833a14): read and written only by a payroll administrator of the row's company, asked once per statement.
+   {table:'payroll_exclusion',name:'payroll_exclusion_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[])',check:null},
+   {table:'payroll_exclusion',name:'payroll_exclusion_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[]) AND removed_at IS NULL AND created_by IS NOT DISTINCT FROM app.current_user_id()'},
+   {table:'payroll_exclusion',name:'payroll_exclusion_update',cmd:'UPDATE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[])',check:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[])'},
+   // 8300 (02e2e6f6): the closed-run change log is visible where its run is; recorded for a closed native run and consumed once, by a payroll administrator of the run's company.
+   {table:'app.payroll_closed_run_change',name:'payroll_closed_run_change_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_closed_run_change.batch_id AND b.tenant_id=payroll_closed_run_change.tenant_id)',check:null},
+   {table:'app.payroll_closed_run_change',name:'payroll_closed_run_change_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:"tenant_id=app.current_tenant_id() AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_closed_run_change.batch_id AND b.tenant_id=payroll_closed_run_change.tenant_id AND b.status='closed' AND b.history_import_attempt_id IS NULL AND app.can_admin_payroll_for(b.company_id))"},
+   {table:'app.payroll_closed_run_change',name:'payroll_closed_run_change_consume',cmd:'UPDATE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_closed_run_change.batch_id AND b.tenant_id=payroll_closed_run_change.tenant_id AND app.can_admin_payroll_for(b.company_id))',check:'tenant_id=app.current_tenant_id() AND consumed_at IS NOT NULL AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_closed_run_change.batch_id AND b.tenant_id=payroll_closed_run_change.tenant_id AND app.can_admin_payroll_for(b.company_id))'},
    // 7140 (0ec0ee00): an outcome is visible exactly when its import attempt is, and appended only while it is written.
    {table:'payroll_txn_import_outcome',name:'payroll_txn_import_outcome_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND EXISTS (SELECT 1 FROM public.payroll_txn_import_attempt a WHERE a.id=payroll_txn_import_outcome.attempt_id AND a.tenant_id=payroll_txn_import_outcome.tenant_id)',check:null},
    {table:'payroll_txn_import_outcome',name:'payroll_txn_import_outcome_append',cmd:'INSERT',role:'ai_hr_app',using:null,check:"tenant_id=app.current_tenant_id() AND EXISTS (SELECT 1 FROM public.payroll_txn_import_attempt a WHERE a.id=payroll_txn_import_outcome.attempt_id AND a.tenant_id=payroll_txn_import_outcome.tenant_id AND a.state IN ('validated','importing'))"},
@@ -2675,6 +3852,159 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'reward_person_history',name:'reward_history_supersede',cmd:'UPDATE',role:'ai_hr_app',using:"tenant_id=app.current_tenant_id() AND source='upload' AND superseded_at IS NULL AND app.reward_history_upload_authorized(company_id) AND app.reward_history_upload_subject(employment_id,company_id)",check:"tenant_id=app.current_tenant_id() AND source='upload' AND superseded_at IS NOT NULL AND app.reward_history_upload_authorized(company_id) AND app.reward_history_upload_subject(employment_id,company_id)"},
    {table:'reward_history_post_read_lease',name:'reward_history_post_read_lease_owner',cmd:'ALL',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND transaction_id=txid_current()',check:'tenant_id=app.current_tenant_id() AND transaction_id=txid_current()'},
    {table:'reward_uploaded_award',name:'reward_history_uploaded_post_selection',cmd:'SELECT',role:'ai_hr_owner',using:"tenant_id=app.current_tenant_id() AND app.principal_snapshot_current() AND app.reward_not_viewing_as() AND EXISTS(SELECT 1 FROM public.reward_history_post_read_lease l WHERE l.tenant_id=reward_uploaded_award.tenant_id AND l.unit_id=reward_uploaded_award.unit_id AND l.transaction_id=txid_current()) AND EXISTS(SELECT 1 FROM public.reward_unit u WHERE u.id=reward_uploaded_award.unit_id AND u.tenant_id=reward_uploaded_award.tenant_id AND u.deleted_at IS NULL AND u.status IN('approved','posted') AND app.reward_admin(u.company_id) AND 'payroll'=ANY(ARRAY(SELECT app.reward_roles(u.id))))",check:null},
+   // 7710 (9f987772): the creation lease is owner-only; a seatless creator reads and writes only what its lease names, and
+   // reads the set-up progress of the reviews its person created (once-per-statement answers, ADR 0181 form).
+   {table:'app.reward_config_creation_lease',name:'reward_config_creation_lease_owner',cmd:'ALL',role:'ai_hr_owner',using:own,check:own},
+   {table:'reward_setup_cycle',name:'reward_config_creation_cycle_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND group_id=(SELECT app.reward_config_creation_group())',check:null},
+   {table:'reward_setup_cycle',name:'reward_config_creation_cycle_insert',cmd:'INSERT',role:'ai_hr_owner',using:null,check:'tenant_id=app.current_tenant_id() AND group_id=(SELECT app.reward_config_creation_group())'},
+   {table:'reward_company_year_review',name:'reward_config_creation_year_insert',cmd:'INSERT',role:'ai_hr_owner',using:null,check:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())'},
+   {table:'reward_governance',name:'reward_config_creator_governance_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND unit_id=ANY((SELECT app.reward_config_creator_unit_ids())::uuid[])',check:null},
+   {table:'reward_governance_history',name:'reward_config_creator_history_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND unit_id=ANY((SELECT app.reward_config_creator_unit_ids())::uuid[])',check:null},
+   // 8070 (44c00a5d): extra page access is written by the whole-group full set-up authority too.
+   {table:'reward_page_grant',name:'reward_page_grant_full_config',cmd:'ALL',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_full_config_admin())',check:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_full_config_admin())'},
+   // 8080 (44c00a5d): removed / archived set-up items (owner only), the owner's usage reads while a removal definer runs,
+   // and the full set-up delegate's own draft review (deletion and PAT basis).
+   {table:'reward_config_item_state',name:'reward_config_item_state_owner',cmd:'ALL',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id()',check:'tenant_id=app.current_tenant_id()'},
+   {table:'reward_library',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_library_version',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_policy_group',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_pat_version',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_plan_setup',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_unit_setup',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_governance',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_uploaded_review',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_governance_public',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_unit',name:'reward_full_config_delegate_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND id=(SELECT app.reward_full_config_delegate_unit())',check:null},
+   {table:'reward_unit',name:'reward_full_config_delegate_update',cmd:'UPDATE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND id=(SELECT app.reward_full_config_delegate_unit())',check:'tenant_id=app.current_tenant_id() AND id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_entry',name:'reward_full_config_delegate_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:null},
+   {table:'reward_entry',name:'reward_full_config_delegate_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_entry',name:'reward_full_config_delegate_update',cmd:'UPDATE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_governance',name:'reward_full_config_delegate_all',cmd:'ALL',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_governance_history',name:'reward_full_config_delegate_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:null},
+   {table:'reward_governance_history',name:'reward_full_config_delegate_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_governance_public',name:'reward_full_config_delegate_all',cmd:'ALL',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_senior_award',name:'reward_full_config_delegate_all',cmd:'ALL',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_senior_evidence',name:'reward_full_config_delegate_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:null},
+   {table:'reward_senior_evidence',name:'reward_full_config_delegate_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   // 8120 (df0567ea): the owner retires an old company-scoped Manage setup permissions grant (inactive only).
+   {table:'reward_setup_grant',name:'reward_setup_grant_retire_owner',cmd:'UPDATE',role:'ai_hr_owner',using:'tenant_id = app.current_tenant_id() AND company_id IS NOT NULL',check:'tenant_id = app.current_tenant_id() AND company_id IS NOT NULL AND NOT active'},
+   // 8270 (182c7136): the roster's forced tables for the held sync and the person reading that review's roster; the
+   // forced tables a run's writer reads and re-works for the held sync and a person's own correction.
+   {table:'reward_snapshot_comp_movement',name:'reward_data_sync_pay_change',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND ((SELECT app.reward_data_sync_runner()) OR (SELECT app.reward_source_roster_reading()))',check:null},
+   {table:'job_architecture_position_revision',name:'reward_data_sync_architecture_position',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND ((SELECT app.reward_data_sync_runner()) OR (SELECT app.reward_source_roster_reading()))',check:null},
+   {table:'job_architecture_catalogue_revision',name:'reward_data_sync_architecture_catalogue',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND ((SELECT app.reward_data_sync_runner()) OR (SELECT app.reward_source_roster_reading()))',check:null},
+   {table:'reward_governance',name:'reward_data_sync_governance_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:null},
+   {table:'reward_uploaded_review',name:'reward_data_sync_upload_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:null},
+   {table:'reward_unit_setup',name:'reward_data_sync_setup_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:null},
+   {table:'reward_governance_public',name:'reward_data_sync_public_write',cmd:'ALL',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())'},
+   {table:'reward_pat_basis',name:'reward_data_sync_pat_basis_write',cmd:'ALL',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())'},
+   // 8430 (6ea6a6fc): a new review takes over the company-year row of a cancelled one, owner only, bounded by the
+   // creation lease's company (7710's INSERT form).
+   {table:'reward_company_year_review',name:'reward_config_creation_year_repoint',cmd:'UPDATE',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())',check:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())'},
+   // 8970 (d2736b4c): an administrator reads their own companies' CC rows; the company list is one InitPlan (ADR 0181).
+   {table:'leave_approval_cc_delivery',name:'leave_approval_cc_admin_read',cmd:'SELECT',role:'public',using:'tenant_id = app.current_tenant_id() AND (SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])',check:null},
+   // 8990 (d2736b4c part 2): every session of the tenant reads the rules (a requester resolves its own chain); an
+   // administrator of every company of a row inserts or supersedes it; the cutover needs an administrator of every
+   // company of the tenant. The company list is one InitPlan per statement (ADR 0181).
+   {table:'leave_approval_rule',name:'leave_approval_rule_read',cmd:'SELECT',role:'public',using:'tenant_id = app.current_tenant_id()',check:null},
+   {table:'leave_approval_rule',name:'leave_approval_rule_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = app.current_tenant_id() AND (SELECT app.is_admin()) AND company_ids <@ (SELECT app.admin_company_ids())'},
+   {table:'leave_approval_rule',name:'leave_approval_rule_supersede',cmd:'UPDATE',role:'public',using:'tenant_id = app.current_tenant_id() AND (SELECT app.is_admin()) AND company_ids <@ (SELECT app.admin_company_ids())',check:'tenant_id = app.current_tenant_id() AND superseded_at IS NOT NULL'},
+   {table:'leave_approval_rule_cutover',name:'leave_approval_rule_cutover_read',cmd:'SELECT',role:'public',using:'tenant_id = app.current_tenant_id()',check:null},
+   {table:'leave_approval_rule_cutover',name:'leave_approval_rule_cutover_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = app.current_tenant_id() AND (SELECT app.is_admin()) AND NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[])))'},
+   // 9510 (AI-native rebuild S3): the definers (the physical owner as current user, the session's tenant) and the
+   // retention runner's own session (expired rows only). No policy calls a function with a column of the row.
+   {table:'app.ai_change_review',name:'ai_change_review_definer_read',cmd:'SELECT',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:null},
+   {table:'app.ai_change_review',name:'ai_change_review_definer_insert',cmd:'INSERT',role:'public',using:null,check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
+   {table:'app.ai_change_review',name:'ai_change_review_definer_update',cmd:'UPDATE',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"tenant_id=(SELECT app.current_tenant_id())"},
+   {table:'app.ai_change_review',name:'ai_change_review_expired_owner_read',cmd:'SELECT',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review'::regclass)) AND expires_at<=now()",check:null},
+   {table:'app.ai_change_review',name:'ai_change_review_expired_owner_close',cmd:'UPDATE',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review'::regclass)) AND state='prepared' AND expires_at<=now()",check:"state='expired' AND expires_at<=now()"},
+   {table:'app.ai_change_review_pending',name:'ai_change_review_pending_definer',cmd:'ALL',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_pending'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_pending'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
+   {table:'app.ai_change_review_pending',name:'ai_change_review_pending_expired_owner_read',cmd:'SELECT',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_pending'::regclass)) AND expires_at<=now()",check:null},
+   {table:'app.ai_change_review_pending',name:'ai_change_review_pending_expired_owner_delete',cmd:'DELETE',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_pending'::regclass)) AND expires_at<=now()",check:null},
+   {table:'app.ai_change_review_approver',name:'ai_change_review_approver_definer',cmd:'ALL',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_approver'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_approver'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
+   {table:'app.ai_change_review_approver',name:'ai_change_review_approver_expired_owner_read',cmd:'SELECT',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_approver'::regclass)) AND expires_at<=now()",check:null},
+   {table:'app.ai_change_review_approver',name:'ai_change_review_approver_expired_owner_close',cmd:'UPDATE',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_approver'::regclass)) AND state='open' AND expires_at<=now()",check:"state='stale' AND expires_at<=now()"},
+   // 9520 (AI-native rebuild S4): the definers (the physical owner, the session's tenant); the owner's own session for the
+   // release gate (read by the definers) and for waiting runs (the retention runner wakes one); and four RESTRICTIVE
+   // application rules: no agent mandate written but through its definer, and no follow-up, learning signal or task
+   // memory written while a step acts.
+   {table:'app.ai_agent_release_gate',name:'ai_agent_release_gate_owner_read',cmd:'SELECT',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_release_gate'::regclass))",check:null},
+   {table:'app.ai_agent_release_gate',name:'ai_agent_release_gate_owner_write',cmd:'UPDATE',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_release_gate'::regclass))",check:'id'},
+   {table:'app.ai_agent',name:'ai_agent_definer',cmd:'ALL',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
+   {table:'app.ai_agent_run',name:'ai_agent_run_definer',cmd:'ALL',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
+   {table:'app.ai_agent_run',name:'ai_agent_run_waiting_owner',cmd:'ALL',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run'::regclass)) AND state='awaiting_human'",check:"state='awaiting_human'"},
+   // 9540 (AI-native rebuild S7): the goal's definers (the physical owner, the session's tenant), and the owner's own
+   // session reading proposed runs (read only) for the resume tick's ended-mandate statement.
+   {table:'app.ai_agent_run_goal',name:'ai_agent_run_goal_definer',cmd:'ALL',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_goal'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_goal'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
+   {table:'app.ai_agent_run',name:'ai_agent_run_proposed_owner_read',cmd:'SELECT',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run'::regclass)) AND state='proposed'",check:null},
+   // 9540 (PR 515 review round 2, item 2): the expiry watermark, read and moved only in the owner's own session.
+   {table:'app.ai_agent_run_expiry_sweep',name:'ai_agent_run_expiry_sweep_owner_read',cmd:'SELECT',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_expiry_sweep'::regclass))",check:null},
+   {table:'app.ai_agent_run_expiry_sweep',name:'ai_agent_run_expiry_sweep_owner_move',cmd:'UPDATE',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_expiry_sweep'::regclass))",check:'id'},
+   {table:'app.ai_agent_run_step',name:'ai_agent_run_step_definer',cmd:'ALL',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_step'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_step'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
+   {table:'teras_mandate',name:'teras_mandate_agent_skill_definer_only',restrictive:true,cmd:'INSERT',role:'ai_hr_app',using:null,check:"job_type<>'agent_skill'"},
+   {table:'teras_outcome_followup',name:'teras_outcome_followup_not_acting',restrictive:true,cmd:'INSERT',role:'ai_hr_app',using:null,check:'NOT (SELECT app.ai_agent_acting_present())'},
+   {table:'teras_learning_signal',name:'teras_learning_signal_not_acting',restrictive:true,cmd:'INSERT',role:'ai_hr_app',using:null,check:'NOT (SELECT app.ai_agent_acting_present())'},
+   {table:'teras_task_memory',name:'teras_task_memory_not_acting',restrictive:true,cmd:'ALL',role:'ai_hr_app',using:'NOT (SELECT app.ai_agent_acting_present())',check:'NOT (SELECT app.ai_agent_acting_present())'},
+   // 10040 (16282297): the tenant reads a named selection's employees; an administrator writes them (the rule's own
+   // company-scoped write policy, 0409, governs which selections). Each function runs once per statement.
+   {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_read',cmd:'SELECT',role:'public',using:'tenant_id = (SELECT app.current_tenant_id())',check:null},
+   {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
+   {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_update',cmd:'UPDATE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
+   {table:'entitlement_eligibility_member',name:'entitlement_eligibility_member_delete',cmd:'DELETE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:null},
+   // 10130 (board 773bab8f) Support Tickets: the writer reads their own tickets, replies, files and 'all' history; the desk
+   // reads its companies' submitted tickets with notes. Company lists are one InitPlan per statement (ADR 0181).
+   // 10150 (board 132ddc4b): the desk branches read app.support_desk_company_ids() ("Answer support tickets"); the
+   // writer's own insert and draft rules keep their 10130 text.
+   {table:'support_ticket',name:'support_ticket_read',cmd:'SELECT',role:'public',using:"tenant_id = app.current_tenant_id() AND (reporter_user_id = (SELECT app.current_user_id()) OR (status <> 'draft' AND (SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])))",check:null},
+   {table:'support_ticket',name:'support_ticket_insert',cmd:'INSERT',role:'public',using:null,check:"tenant_id = app.current_tenant_id() AND reporter_user_id = (SELECT app.current_user_id()) AND status IN ('draft','new') AND (SELECT app.principal_snapshot_current()) AND (company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) OR company_id IN (SELECT g.company_id FROM app.current_grants() g WHERE g.company_id IS NOT NULL) OR company_id IN (SELECT e.company_id FROM public.employment e JOIN public.app_user u ON u.tenant_id = e.tenant_id AND u.person_id = e.person_id WHERE u.id = (SELECT app.current_user_id()) AND e.terminated_on IS NULL)) AND (affected_employment_id IS NULL OR EXISTS (SELECT 1 FROM public.employment v WHERE v.id = support_ticket.affected_employment_id))"},
+   {table:'support_ticket',name:'support_ticket_draft_update',cmd:'UPDATE',role:'public',using:"tenant_id = app.current_tenant_id() AND reporter_user_id = (SELECT app.current_user_id()) AND status = 'draft'",check:"tenant_id = app.current_tenant_id() AND reporter_user_id = (SELECT app.current_user_id()) AND status IN ('draft','new') AND (SELECT app.principal_snapshot_current()) AND (company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) OR company_id IN (SELECT g.company_id FROM app.current_grants() g WHERE g.company_id IS NOT NULL) OR company_id IN (SELECT e.company_id FROM public.employment e JOIN public.app_user u ON u.tenant_id = e.tenant_id AND u.person_id = e.person_id WHERE u.id = (SELECT app.current_user_id()) AND e.terminated_on IS NULL)) AND (affected_employment_id IS NULL OR EXISTS (SELECT 1 FROM public.employment v WHERE v.id = support_ticket.affected_employment_id))"},
+   {table:'support_ticket',name:'support_ticket_writer_answer',cmd:'UPDATE',role:'public',using:"tenant_id = app.current_tenant_id() AND reporter_user_id = (SELECT app.current_user_id()) AND status IN ('pending_user','resolved')",check:"tenant_id = app.current_tenant_id() AND reporter_user_id = (SELECT app.current_user_id()) AND status IN ('open','closed','reopened') AND (status <> 'closed' OR (close_reason = 'confirmed' AND closed_by = (SELECT app.current_user_id())))"},
+   {table:'support_ticket',name:'support_ticket_desk_update',cmd:'UPDATE',role:'public',using:"tenant_id = app.current_tenant_id() AND status <> 'draft' AND (SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])",check:"tenant_id = app.current_tenant_id() AND status <> 'draft' AND (SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])"},
+   {table:'support_ticket',name:'support_ticket_draft_delete',cmd:'DELETE',role:'public',using:"tenant_id = app.current_tenant_id() AND reporter_user_id = (SELECT app.current_user_id()) AND status = 'draft'",check:null},
+   {table:'support_ticket_message',name:'support_ticket_message_read',cmd:'SELECT',role:'public',using:"tenant_id = app.current_tenant_id() AND ((kind = 'reply' AND reporter_user_id = (SELECT app.current_user_id())) OR ((SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])))",check:null},
+   {table:'support_ticket_message',name:'support_ticket_message_insert',cmd:'INSERT',role:'public',using:null,check:"tenant_id = app.current_tenant_id() AND author_user_id = (SELECT app.current_user_id()) AND ( (kind = 'reply' AND reporter_user_id = (SELECT app.current_user_id()) AND EXISTS (SELECT 1 FROM public.support_ticket t WHERE t.id = support_ticket_message.ticket_id AND t.status NOT IN ('draft','closed'))) OR ((SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[]) AND EXISTS (SELECT 1 FROM public.support_ticket t WHERE t.id = support_ticket_message.ticket_id AND t.status <> 'draft')))"},
+   {table:'support_ticket_attachment',name:'support_ticket_attachment_read',cmd:'SELECT',role:'public',using:"tenant_id = app.current_tenant_id() AND ((message_kind <> 'internal_note' AND reporter_user_id = (SELECT app.current_user_id())) OR ((SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])))",check:null},
+   {table:'support_ticket_attachment',name:'support_ticket_attachment_insert',cmd:'INSERT',role:'public',using:null,check:"tenant_id = app.current_tenant_id() AND uploaded_by = (SELECT app.current_user_id()) AND (message_id IS NULL OR EXISTS (SELECT 1 FROM public.support_ticket_message m WHERE m.id = support_ticket_attachment.message_id AND m.author_user_id = (SELECT app.current_user_id()))) AND ((reporter_user_id = (SELECT app.current_user_id()) AND message_kind IN ('submission','reply') AND EXISTS (SELECT 1 FROM public.support_ticket t WHERE t.id = support_ticket_attachment.ticket_id AND t.status NOT IN ('draft','closed'))) OR ((SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[]) AND message_kind IN ('reply','internal_note') AND EXISTS (SELECT 1 FROM public.support_ticket t WHERE t.id = support_ticket_attachment.ticket_id AND t.status <> 'draft')))"},
+   {table:'support_ticket_event',name:'support_ticket_event_read',cmd:'SELECT',role:'public',using:"tenant_id = app.current_tenant_id() AND ((visibility = 'all' AND reporter_user_id = (SELECT app.current_user_id())) OR ((SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])))",check:null},
+   {table:'support_ticket_event',name:'support_ticket_event_insert',cmd:'INSERT',role:'public',using:null,check:"tenant_id = app.current_tenant_id() AND actor_user_id = (SELECT app.current_user_id()) AND ( (reporter_user_id = (SELECT app.current_user_id()) AND visibility = 'all' AND kind IN ('submitted','replied','status_changed','confirmed','reopened','closed')) OR ((SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.support_desk_company_ids())::uuid[])))"},
+   {table:'support_ticket_upload',name:'support_ticket_upload_own',cmd:'ALL',role:'public',using:"tenant_id = app.current_tenant_id() AND uploader_user_id = (SELECT app.current_user_id())",check:"tenant_id = app.current_tenant_id() AND uploader_user_id = (SELECT app.current_user_id())"},
+   // 10190 (f03e1456): the tenant reads its leave reasons (the application form offers them); an administrator adds,
+   // renames and (de)activates them. No delete policy. Each function runs once per statement.
+   {table:'leave_reason',name:'leave_reason_read',cmd:'SELECT',role:'public',using:'tenant_id = (SELECT app.current_tenant_id())',check:null},
+   {table:'leave_reason',name:'leave_reason_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
+   {table:'leave_reason',name:'leave_reason_update',cmd:'UPDATE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
+   // 10180 (6e7d2d2f): Payroll Transaction Submission. Tenant-pinned; submitters see and write their own rows in the
+   // companies they may submit for, reviewers and payroll administrators read their companies' rows. Each function
+   // runs once per statement (initPlan).
+   {table:"payroll_txn_submitter_grant",name:"payroll_txn_submitter_grant_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (app_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submitter_grant",name:"payroll_txn_submitter_grant_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])"},
+   {table:"payroll_txn_submitter_grant",name:"payroll_txn_submitter_grant_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])"},
+   {table:"payroll_txn_submitter_grant",name:"payroll_txn_submitter_grant_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {table:"payroll_txn_submitter_pay_item",name:"payroll_txn_submitter_pay_item_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (app_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submitter_pay_item",name:"payroll_txn_submitter_pay_item_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])"},
+   {table:"payroll_txn_submitter_pay_item",name:"payroll_txn_submitter_pay_item_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {table:"payroll_txn_submission_reviewer",name:"payroll_txn_submission_reviewer_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (app_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submission_reviewer",name:"payroll_txn_submission_reviewer_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])"},
+   {table:"payroll_txn_submission_reviewer",name:"payroll_txn_submission_reviewer_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {table:"payroll_txn_submission",name:"payroll_txn_submission_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (submitted_by = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submission",name:"payroll_txn_submission_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND submitted_by = (SELECT app.current_user_id()) AND company_id = ANY ((SELECT app.payroll_txn_submit_company_ids())::uuid[])"},
+   {table:"payroll_txn_submission",name:"payroll_txn_submission_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (submitted_by = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))",check:"tenant_id = (SELECT app.current_tenant_id()) AND (submitted_by = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))"},
+   {table:"payroll_txn_submission_line",name:"payroll_txn_submission_line_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submission_line",name:"payroll_txn_submission_line_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND submitter_user_id = (SELECT app.current_user_id()) AND company_id = ANY ((SELECT app.payroll_txn_submit_company_ids())::uuid[])"},
+   {table:"payroll_txn_submission_line",name:"payroll_txn_submission_line_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))",check:"tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))"},
+   {table:"payroll_txn_submission_line",name:"payroll_txn_submission_line_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND submitter_user_id = (SELECT app.current_user_id())",check:null},
+   {table:"payroll_txn_submission_line_version",name:"payroll_txn_submission_line_version_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submission_line_version",name:"payroll_txn_submission_line_version_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND submitter_user_id = (SELECT app.current_user_id()) AND created_by = (SELECT app.current_user_id())"},
+   {table:"payroll_txn_submission_attachment",name:"payroll_txn_submission_attachment_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submission_attachment",name:"payroll_txn_submission_attachment_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND submitter_user_id = (SELECT app.current_user_id()) AND uploaded_by = (SELECT app.current_user_id())"},
+   {table:"payroll_txn_submission_attachment",name:"payroll_txn_submission_attachment_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND submitter_user_id = (SELECT app.current_user_id())",check:null},
+   {table:"payroll_txn_submission_action",name:"payroll_txn_submission_action_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submission_action",name:"payroll_txn_submission_action_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND actor_user_id = (SELECT app.current_user_id()) AND (submitter_user_id = (SELECT app.current_user_id()) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]))"},
+   // 10210 (6e7d2d2f owner answers): the company's cut-off day. Submitters, reviewers and payroll administrators of the
+   // company read it; its payroll administrators save it, as themselves.
+   {table:"payroll_txn_submission_setting",name:"payroll_txn_submission_setting_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (company_id = ANY ((SELECT app.payroll_txn_submit_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_txn_review_company_ids())::uuid[]) OR company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]))",check:null},
+   {table:"payroll_txn_submission_setting",name:"payroll_txn_submission_setting_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]) AND updated_by = (SELECT app.current_user_id())"},
+   {table:"payroll_txn_submission_setting",name:"payroll_txn_submission_setting_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]) AND updated_by = (SELECT app.current_user_id())"},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));
@@ -2940,8 +4270,17 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   // 7210 (ADR 0181 Phase 2 pilot): four owner-only tables with their owner policies, and the Job descriptions read
   // policies restated once per statement (job_document_read, job_document_revision_read and the FOR ALL
   // job_document_revision_write). Each expected text is normalised by PostgreSQL under a temporary name.
-  const accessPilotTables=['access_company_closure','access_company_state','access_effective_company','access_precompute_control'];
+  // 7240 adds four more owner-only tables with the same owner policy; 7330 adds queue_read_control (ADR 0181 live work
+  // queues), owner only with the same owner policy shape; 7460 adds the payroll read switch's three owner-only tables;
+  // 9660 adds admin_scope_serving (the admin_scope_memo step's serve decision), owner only with the same policy.
+  const accessPilotTables=['access_company_closure','access_company_state','access_effective_company','access_precompute_control',
+   'access_department_closure','access_employment_precompute_control','access_employment_state','access_reporting_reach','queue_read_control',
+   'payroll_read_access_control','payroll_read_access_fragment','payroll_read_access_tenant','payroll_history_ineffective_state',
+   'payroll_history_ineffective_payslip','payroll_history_ineffective_commit',
+   'payroll_batch_summary_state','payroll_batch_summary','payroll_read_access_view','admin_scope_serving'];
   const accessPilotOwner='for all using(app.acting_as_owner()) with check(app.acting_as_owner())';
+  const ownerQual="pg_catalog.pg_has_role(CURRENT_USER,(SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='public.app_user'::pg_catalog.regclass),'USAGE')";
+  const accessPilotOwnerQual=`for all using(${ownerQual}) with check(${ownerQual})`;
   const accessPilotView="j.company_id=ANY((SELECT app.access_workforce_companies('workforce.view'))::uuid[])";
   const accessPilotRevision=(extra:string)=>`tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.job_document j WHERE j.tenant_id=job_document_revision.tenant_id AND j.id=job_document_revision.job_id AND ${accessPilotView}${extra})`;
   const accessPilotMaintain=" AND j.company_id=ANY((SELECT app.access_workforce_companies('workforce.maintain'))::uuid[])";
@@ -2956,7 +4295,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const accessPilotKey=(row:Record<string,unknown>)=>String(row.tablename)+'.'+String(row.policyname);
   const accessPilotSort=<T extends Record<string,unknown>>(rows:readonly T[])=>[...rows].sort((a,b)=>accessPilotKey(a)<accessPilotKey(b)?-1:1);
   const accessPilotAfter=accessPilotSort(await accessPilotExpected([
-   ...accessPilotTables.map(table=>({table,name:table+'_owner',sql:accessPilotOwner})),
+   // 10010 states admin_scope_serving's owner policy as app.acting_as_owner()'s predicate, a plain qual.
+   ...accessPilotTables.map(table=>({table,name:table+'_owner',sql:table==='admin_scope_serving'?accessPilotOwnerQual:accessPilotOwner})),
    {table:'job_document',name:'job_document_read',sql:"for select to ai_hr_app using(tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.access_workforce_companies('workforce.view'))::uuid[]))"},
    {table:'job_document_revision',name:'job_document_revision_read',sql:`for select to ai_hr_app using(${accessPilotRevision('')})`},
    {table:'job_document_revision',name:'job_document_revision_write',sql:`for all to ai_hr_app using(${accessPilotRevision(accessPilotMaintain)}) with check(${accessPilotRevision(accessPilotMaintain)})`},
@@ -2966,7 +4306,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'job_document_revision',name:'job_document_revision_read',sql:'for select to ai_hr_app using(app.job_document_scope(tenant_id,job_id))'},
    {table:'job_document_revision',name:'job_document_revision_write',sql:`for all to ai_hr_app using(${accessPilotOldWrite}) with check(${accessPilotOldWrite})`},
   ]));
-  expect(accessPilotAfter).toHaveLength(7);expect(accessPilotBefore).toHaveLength(3);
+  expect(accessPilotAfter).toHaveLength(22);expect(accessPilotBefore).toHaveLength(3);
   const isAccessPilotPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>row.schemaname==='public'&&accessPilotAfter.some(expected=>accessPilotKey(expected)===accessPilotKey(row));
   const isAccessPilotReplaced=(row:(typeof beforePerformancePrivileges.policies)[number])=>row.schemaname==='public'&&accessPilotBefore.some(expected=>accessPilotKey(expected)===accessPilotKey(row));
   const isAccessPilotRelation=(rel:string)=>accessPilotTables.includes(rel);
@@ -2974,7 +4314,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   expect(accessPilotSort(afterPerformancePrivileges.policies.filter(isAccessPilotPolicy))).toEqual(accessPilotAfter);
   expect(beforePerformancePrivileges.relations.filter(row=>isAccessPilotRelation(row.rel))).toEqual([]);
   const accessPilotRelations=afterPerformancePrivileges.relations.filter(row=>isAccessPilotRelation(row.rel));
-  expect(accessPilotRelations.map(row=>[row.rel,row.rls,row.force])).toEqual(accessPilotTables.map(rel=>[rel,true,true]));
+  expect(accessPilotRelations.map(row=>[row.rel,row.rls,row.force])).toEqual([...accessPilotTables].sort().map(rel=>[rel,true,true]));
   for(const row of accessPilotRelations)expect(String(row.acl??''),row.rel+' grants nothing to the application role').not.toContain('ai_hr_app');
   // 7220: the nightly movement sweep's system path reads and writes information_payslip_snapshot as the storage owner.
   // Rendered by PostgreSQL from the reviewed text, under temporary names, exactly as the other lanes above.
@@ -3009,17 +4349,107 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    systemPreservePolicies.some(expected=>row.schemaname===expected.schemaname&&row.tablename===expected.tablename&&row.policyname===expected.policyname);
   expect(beforePerformancePrivileges.policies.filter(isSystemPreservePolicy)).toEqual([]);
   expect(afterPerformancePrivileges.policies.filter(isSystemPreservePolicy)).toEqual(systemPreservePolicies);
+  // 7390 (ADR 0183): the application may update the two custom PCB numbers with their tax selection, nothing more.
+  const isCustomPcbGrant=(row:Record<string,unknown>)=>row.rel==='employment_tax_selection_my'&&(row.col==='custom_pcb_amount'||row.col==='custom_pcb_rate');
+  expect(beforePerformancePrivileges.columns.filter(isCustomPcbGrant)).toEqual([]);
+  expect(afterPerformancePrivileges.columns.filter(isCustomPcbGrant).map(row=>[row.col,row.acl])).toEqual([['custom_pcb_amount','{ai_hr_app=w/postgres}'],['custom_pcb_rate','{ai_hr_app=w/postgres}']]);
+  // 8080 (44c00a5d) restates 3701's withholding read policy (the full set-up delegate's own review passes); 8120
+  // (df0567ea) takes INSERT and UPDATE on reward_setup_grant from the application (SELECT kept). Both are checked here
+  // exactly and then compared as they were before.
+  const isWithholding=(row:(typeof afterPerformancePrivileges.policies)[number])=>row.schemaname==='public'&&row.tablename==='reward_unit'&&row.policyname==='reward_preparation_unit_withholding';
+  const renderedWithholding=await storage.client.begin(async tx=>{
+   await tx.unsafe("create policy approved_forward_reference on public.reward_unit as restrictive for select to ai_hr_app using (kind<>'annual' OR NOT preparation_required OR id=(SELECT app.reward_full_config_delegate_unit()) OR EXISTS(SELECT 1 FROM app.reward_roles(id)))");
+   const [row]=await tx<{qual:string}[]>`select qual from pg_policies where schemaname='public' and tablename='reward_unit' and policyname='approved_forward_reference'`;
+   await tx.unsafe('drop policy approved_forward_reference on public.reward_unit');return row.qual;
+  });
+  const beforeWithholding=beforePerformancePrivileges.policies.find(isWithholding),afterWithholding=afterPerformancePrivileges.policies.find(isWithholding);
+  expect(beforeWithholding).toBeTruthy();expect(afterWithholding?.qual).toBe(renderedWithholding);
+  expect({...afterWithholding,qual:beforeWithholding?.qual}).toEqual(beforeWithholding);
+  // 8470 (3a58ec92): payroll_cycle_rls reads only the companies the session administers payroll for and the cycles of its
+  // own payslips (was tenant-wide); the write rule, role, command and every other policy are unchanged.
+  const isPayrollCycleRead=(row:(typeof afterPerformancePrivileges.policies)[number])=>row.schemaname==='public'&&row.tablename==='payroll_cycle'&&row.policyname==='payroll_cycle_rls';
+  const renderedPayrollCycleRead=await storage.client.begin(async tx=>{
+   await tx.unsafe('create policy approved_forward_reference on public.payroll_cycle for all using ((tenant_id = app.current_tenant_id()) AND ((company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])) OR (id = ANY ((SELECT app.payroll_own_payslip_cycle_ids())::uuid[]))))');
+   const [row]=await tx<{qual:string}[]>`select qual from pg_policies where schemaname='public' and tablename='payroll_cycle' and policyname='approved_forward_reference'`;
+   await tx.unsafe('drop policy approved_forward_reference on public.payroll_cycle');return row.qual;
+  });
+  const beforePayrollCycleRead=beforePerformancePrivileges.policies.find(isPayrollCycleRead),afterPayrollCycleRead=afterPerformancePrivileges.policies.find(isPayrollCycleRead);
+  expect(beforePayrollCycleRead?.qual).toBe('(tenant_id = app.current_tenant_id())');expect(afterPayrollCycleRead?.qual).toBe(renderedPayrollCycleRead);
+  expect({...afterPayrollCycleRead,qual:beforePayrollCycleRead?.qual}).toEqual(beforePayrollCycleRead);
+  // 8490 and 8510 add voided_at IS NULL to two existing reader-role employment policies (ALTER POLICY, same name, role
+  // and command). Each is checked exactly against an independently parsed predicate and then compared as it was before.
+  const voidedAmended=[
+   {name:'reward_setup_employment_source',role:'ai_hr_reward_setup_reader',using:'tenant_id=app.current_tenant_id() AND voided_at IS NULL AND app.reward_source_employment_scope(id,company_id)'},
+   {name:'reward_upload_notice_employment',role:'ai_hr_reward_upload_reader',using:'tenant_id=app.current_tenant_id() AND voided_at IS NULL'},
+  ];
+  const isVoidedAmended=(row:(typeof afterPerformancePrivileges.policies)[number])=>row.schemaname==='public'&&row.tablename==='employment'&&voidedAmended.some(policy=>policy.name===row.policyname);
+  const renderedVoided=await storage.client.begin(async tx=>{
+   const quals=new Map<string,string>();
+   for(const policy of voidedAmended){
+    await tx.unsafe(`create policy approved_forward_reference on public.employment for select to ${policy.role} using (${policy.using})`);
+    const [row]=await tx<{qual:string}[]>`select qual from pg_policies where schemaname='public' and tablename='employment' and policyname='approved_forward_reference'`;
+    await tx.unsafe('drop policy approved_forward_reference on public.employment');quals.set(policy.name,row.qual);
+   }
+   return quals;
+  });
+  const beforeVoided=new Map(beforePerformancePrivileges.policies.filter(isVoidedAmended).map(row=>[String(row.policyname),row]));
+  const afterVoided=afterPerformancePrivileges.policies.filter(isVoidedAmended);
+  expect(beforeVoided.size).toBe(voidedAmended.length);expect(afterVoided).toHaveLength(voidedAmended.length);
+  for(const row of afterVoided){
+   const before=beforeVoided.get(String(row.policyname))!;
+   expect(before.qual,String(row.policyname)).not.toContain('voided_at');
+   expect(row.qual,String(row.policyname)).toBe(renderedVoided.get(String(row.policyname)));
+   expect({...row,qual:before.qual}).toEqual(before);
+  }
+  const beforeSetupGrant=beforePerformancePrivileges.relations.find(row=>row.rel==='reward_setup_grant');
+  expect(beforeSetupGrant).toBeTruthy();
+  expect(await storage.client`select has_table_privilege('ai_hr_app','public.reward_setup_grant','INSERT') as ins,has_table_privilege('ai_hr_app','public.reward_setup_grant','UPDATE') as upd,
+   has_table_privilege('ai_hr_app','public.reward_setup_grant','SELECT') as sel`).toEqual([{ins:false,upd:false,sel:true}]);
+  // 8230 (bdaae643) removed the old Group structure run workflow from application execution; 8450 (bdaae643 revision
+  // 2, the owner's reversal) gives each function back exactly the grant 2126 gave it, so after the whole tail its ACL is
+  // the one before the tail and the application executes it again. Everything else about it is unchanged.
+  const revokedBy8230=['app.prepare_company_organisation_run(jsonb)','app.decide_company_organisation_run(uuid,text,boolean,text)','app.process_company_organisation_run(uuid,integer)',
+   'app.begin_company_organisation_publication(uuid)','app.company_organisation_projection_rows(uuid)','app.finish_company_organisation_publication(uuid)','app.company_organisation_options()',
+   'app.company_organisation_run_view(uuid)','app.company_organisation_run_report(uuid,integer,integer)'];
+  const beforeAclOf=(fn:string)=>beforePerformancePrivileges.functions.find(row=>row.fn===fn)?.acl;
+  for(const fn of revokedBy8230){
+   expect(beforeAclOf(fn),fn).toBeTruthy();
+   const [restored]=await storage.client`select has_function_privilege('ai_hr_app',to_regprocedure(${fn}),'EXECUTE') as app_execute`;
+   expect(restored,fn).toEqual({app_execute:true});
+   expect(afterPerformancePrivileges.functions.find(row=>row.fn===fn)?.acl,fn).toBe(beforeAclOf(fn));
+  }
+  // 9010 (6b85f06a): the two 2250 stage rules are re-created so that HR Admin (Rewards) alone does not confine its holder
+  // to a review stage; GR, CTRO and EC stay confined. Same names, commands, roles and restrictive form.
+  const isStage8610=(row:Record<string,unknown>)=>row.schemaname==='public'&&(row.tablename==='reward_entry'&&row.policyname==='reward_entry_group_stage_update'||row.tablename==='reward_decision'&&row.policyname==='reward_decision_group_stage_insert');
+  expect(beforePerformancePrivileges.policies.filter(isStage8610)).toHaveLength(2);
+  const stageAfter9010=afterPerformancePrivileges.policies.filter(isStage8610);
+  expect(stageAfter9010.map(row=>[row.tablename,row.permissive,row.roles])).toEqual(beforePerformancePrivileges.policies.filter(isStage8610).map(row=>[row.tablename,row.permissive,row.roles]));
+  for(const row of stageAfter9010)expect(String(row.with_check),row.policyname).toContain("g.role <> 'hr_admin'::text");
+  // 10010 restates the organisation source epoch's owner policy (2126) as app.acting_as_owner()'s predicate, a plain
+  // qual: checked here, then compared as it was.
+  const epochOwnerQual="pg_has_role(CURRENT_USER, ( SELECT c.relowner\n   FROM pg_class c\n  WHERE (c.oid = ('app_user'::regclass)::oid)), 'USAGE'::text)";
+  type PolicyRow=(typeof afterPerformancePrivileges.policies)[number];
+  const isEpochOwner=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename==='company_organisation_source_epoch'&&row.policyname==='company_org_epoch_owner';
+  expect(afterPerformancePrivileges.policies.filter(isEpochOwner).map(row=>({qual:row.qual,with_check:row.with_check}))).toEqual([{qual:epochOwnerQual,with_check:epochOwnerQual}]);
+  expect(beforePerformancePrivileges.policies.filter(isEpochOwner).map(row=>({qual:row.qual,with_check:row.with_check}))).toEqual([{qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}]);
+  const restoreEpochOwner=(row:PolicyRow):PolicyRow=>isEpochOwner(row)?{...row,qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}:row;
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
-    row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row),
-   columns:afterPerformancePrivileges.columns.filter(row=>row.rel!==receiptTable&&row.rel!==clockTable&&!isCombinedRelation(row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)),
-   functions:afterPerformancePrivileges.functions.filter(row=>!addedFunctions.includes(row.fn)),
-   policies:afterPerformancePrivileges.policies.filter(row=>!receiptPolicies.includes(row)&&!clockAuditPolicy(row)&&!isCombinedPolicy(row)&&!isBoardPolicy(row)&&!isLanePolicy(row)&&!isRecruitmentPolicy(row)&&!isApprovedPolicy(row)&&!isContractPolicy(row)&&!isResignationPolicy(row)&&!isSixItemPolicy(row)&&!isPayrollReadPolicy(row)&&!isAccessPilotPolicy(row)&&!isSystemPreservePolicy(row)).map(row=>
-    isClaimPolicy(row)?{...row,qual:expectedClaimQuals[0]}:isEmploymentPolicy(row)?{...row,qual:expectedEmploymentQuals[0]}:
+    row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
+   columns:afterPerformancePrivileges.columns.filter(row=>!isCustomPcbGrant(row)&&row.rel!==receiptTable&&row.rel!==clockTable&&!isCombinedRelation(row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)),
+   functions:afterPerformancePrivileges.functions.filter(row=>!addedFunctions.includes(row.fn)).map(row=>revokedBy8230.includes(row.fn)?{...row,acl:beforeAclOf(row.fn)}:row),
+   policies:afterPerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!receiptPolicies.includes(row)&&!clockAuditPolicy(row)&&!isCombinedPolicy(row)&&!isBoardPolicy(row)&&!isLanePolicy(row)&&!isRecruitmentPolicy(row)&&!isApprovedPolicy(row)&&!isContractPolicy(row)&&!isResignationPolicy(row)&&!isSixItemPolicy(row)&&!isPayrollReadPolicy(row)&&!isAccessPilotPolicy(row)&&!isSystemPreservePolicy(row)).map(row=>
+    isClaimPolicy(row)?{...row,qual:expectedClaimQuals[0]}:isEmploymentPolicy(row)?{...row,qual:expectedEmploymentQuals[0]}:isPersonPolicy(row)?{...row,qual:expectedPersonQuals[0]}:isDelegatedLeavePolicy(row)?{...row,qual:beforeDelegated.get(String(row.policyname))!.qual}:
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
-      isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row)),
+      isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
+     .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row)
+     .map(restoreEpochOwner),
   };
-  expect(terminalComparable).toEqual({...beforePerformancePrivileges,policies:beforePerformancePrivileges.policies.filter(row=>!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
+  // 10010 drops 2126's two row-trigger epoch functions (replaced by statement-trigger functions, listed as added).
+  const droppedBy10010=['app.company_org_identity_changed()','app.company_org_source_changed()'];
+  expect(beforePerformancePrivileges.functions.filter(row=>droppedBy10010.includes(row.fn)).map(row=>row.fn).sort()).toEqual(droppedBy10010);
+  expect(afterPerformancePrivileges.functions.filter(row=>droppedBy10010.includes(row.fn))).toEqual([]);
+  expect(terminalComparable).toEqual({...beforePerformancePrivileges,functions:beforePerformancePrivileges.functions.filter(row=>!droppedFunctions.includes(row.fn)&&!droppedBy10010.includes(row.fn)),policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
   const complete=await ledger();expect(complete).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);expect(complete.slice(0,671)).toEqual(afterLedger);
   expect(complete.slice(0,performanceStart)).toEqual(beforePerformanceLedger);
   expect(complete.slice(671).map(row=>({hash:row.hash,created_at:row.created_at}))).toEqual(APPROVED_UPGRADE_TAIL.map(entry=>({hash:hash(readFileSync('db/migrations/'+entry.tag+'.sql')),created_at:String(entry.when)})));
@@ -3042,6 +4472,23 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    { rel: 'probation_form_import', conname: 'probation_form_import_company_tenant_fk', convalidated: true, action: 'a' },
    { rel: 'probation_settings_scope_member', conname: 'probation_settings_scope_member_company_tenant_fk', convalidated: true, action: 'a' },
    { rel: 'reward_person_history', conname: 'reward_person_history_company_tenant_fk', convalidated: true, action: 'a' },
+   // 8210 (board 6c833a14): Payroll Exclusion's validated NO ACTION company/tenant key.
+   { rel: 'payroll_exclusion', conname: 'payroll_exclusion_company_tenant_fk', convalidated: true, action: 'a' },
+   // 8290 (boards 36a2e10b + a40dcebd): the Branch performance rating table's validated NO ACTION company/tenant key.
+   { rel: 'reward_branch_rating', conname: 'reward_branch_rating_company_tenant_fk', convalidated: true, action: 'a' },
+   // 8970 (board d2736b4c): the leave approval CC queue's validated NO ACTION company/tenant key.
+   { rel: 'leave_approval_cc_delivery', conname: 'leave_approval_cc_delivery_company_tenant_fk', convalidated: true, action: 'a' },
+   // 9150 (board a8305c22, renumbered from 9090): error records' validated NO ACTION company/tenant key (ADR-0174).
+   { rel: 'app.error_record', conname: 'error_record_company_tenant_fk', convalidated: true, action: 'a' },
+   // 10130 (board 773bab8f): the ticket's validated NO ACTION company/tenant key (ADR-0174).
+   { rel: 'support_ticket', conname: 'support_ticket_company_tenant_fk', convalidated: true, action: 'a' },
+   // 10180 (board 6e7d2d2f): Payroll Transaction Submission's grant, reviewer and submission tables carry the same
+   // validated NO ACTION company/tenant key (lines, versions, attachments and actions reach it through the submission).
+   { rel: 'payroll_txn_submitter_grant', conname: 'payroll_txn_submitter_grant_company_tenant_fk', convalidated: true, action: 'a' },
+   { rel: 'payroll_txn_submission_reviewer', conname: 'payroll_txn_submission_reviewer_company_tenant_fk', convalidated: true, action: 'a' },
+   { rel: 'payroll_txn_submission', conname: 'payroll_txn_submission_company_tenant_fk', convalidated: true, action: 'a' },
+   // 10210 (board 6e7d2d2f owner answers): the cut-off setting's validated NO ACTION company/tenant key.
+   { rel: 'payroll_txn_submission_setting', conname: 'payroll_txn_submission_setting_company_tenant_fk', convalidated: true, action: 'a' },
   ];
   const boardReleaseNames = new Set(boardReleaseKeys.map(row => row.conname));
   // 6501 adds only these validated NO ACTION company/tenant keys; every other key stays exact.

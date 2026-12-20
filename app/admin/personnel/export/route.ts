@@ -29,41 +29,18 @@ import { employeeListColumnsFrom, LIST_PREFERENCES_SQL } from '@/core/employee-l
 import { listEmployeeDrafts } from '@/core/employee-draft';
 import { deriveEmploymentStatus } from '@/core/employment-status';
 import { columnsFromParam, employeeColumnText, EMPLOYEE_COLUMN_KEYS, type EmployeeColumnKey } from '@/lib/employee-columns';
+import {
+  PERSONNEL_EMPLOYMENT_TYPE_KEY, PERSONNEL_HEADER_KEY, personnelBaseCells, personnelDetailColumns, personnelSheetColumns,
+  personnelSheetRow, type PersonnelSheetText,
+} from '@/lib/personnel-export-sheet';
+import { NO_PERSONNEL_EXPORT_LABELS, personnelLabelRequest, personnelLabelSources, type PersonnelExportLabels } from '@/lib/personnel-export-labels';
+import { readPersonnelExportLabelsTx } from '@/core/personnel-export-labels';
 import { toCsvReport, toXlsxReport, type ReportData } from '@/lib/report-export';
 import { parsePageQuery } from '@/lib/pagination';
-import { isCalendarDate } from '@/lib/calendar-date';
 import { personnelFieldLabel } from '@/lib/personnel-field-label';
-import { PERSONNEL_DATE_COLUMNS } from '@/lib/personnel-list-controls';
 import { PersonnelExportSizeError, readPersonnelListExportDetails } from '@/core/personnel-list-export-details';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { draftListScope, draftMatchesQuery, parsePersonnelListQuery, type PersonnelSearchParams } from '../list-query';
-
-/** Header key per column — the SAME people.list.col* keys the table's <th> row resolves. */
-const HEADER_KEY: Record<EmployeeColumnKey, string> = {
-  code: 'colCode',
-  name: 'colName',
-  company: 'colCompany',
-  department: 'colDepartment',
-  position: 'colPosition',
-  status: 'colStatus',
-  jobGrade: 'colJobGrade',
-  employmentType: 'colEmploymentType',
-  reportingTo: 'colReportingTo',
-  businessUnit: 'colBusinessUnit',
-  costCenter: 'colCostCenter',
-  workLocation: 'colWorkLocation',
-  groupJoinDate: 'colHired',
-  joinDate: 'colJoinDate',
-  confirmationDate: 'colConfirmationDate',
-  email: 'colEmail',
-};
-
-const EMPLOYMENT_TYPE_KEY: Record<string, string> = {
-  full_time: 'employmentFullTime',
-  part_time: 'employmentPartTime',
-  contract: 'employmentContract',
-  intern: 'employmentIntern',
-};
 
 /** An explicit cap rather than the screen's page size (25): the file is the whole filtered set, but one
  *  download must still be bounded. 10_000 is the same ceiling the leave-record export uses. */
@@ -138,10 +115,15 @@ async function exportPersonnel(req: Request) {
           draftMatchesQuery(d, query),
         )
       : [];
-    return { columns, ...listed, drafts };
+    // 07593f98 — the System Labels the file prints, read once for the whole file in this same snapshot (two statements
+    // at most, whatever the number of employees: core/personnel-export-labels.ts).
+    const labelRequest = mode === 'page' || (mode === 'all' && listed.total <= ROW_CAP)
+      ? personnelLabelRequest(personnelLabelSources(columns, listed.details?.fields ?? []), listed.rows, today) : null;
+    const labels = labelRequest ? await readPersonnelExportLabelsTx(session, tx, labelRequest) : NO_PERSONNEL_EXPORT_LABELS;
+    return { columns, ...listed, drafts, labels };
   }, { extra });
   if(!read)return new Response('Forbidden',{status:403});
-  const { columns, rows, total, details, drafts } = read;
+  const { columns, rows, total, details, drafts, labels } = read;
   if(mode !== 'page' && total>ROW_CAP)return new Response('Too many matching employees. Narrow the filters before exporting.',{status:413,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
 
   if(drafts.length>ROW_CAP)return new Response('Too many matching drafts. Narrow the filters before exporting.',{status:413,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
@@ -156,7 +138,7 @@ async function exportPersonnel(req: Request) {
     // yesterday between 00:00 and 08:00 MYT (r85's class of bug).
     filename: `employees-${today}`,
     title: t('exportTitle'),
-    columns: columns.map((k) => t(HEADER_KEY[k])),
+    columns: columns.map((k) => t(PERSONNEL_HEADER_KEY[k])),
     rows: [
       // Drafts first, exactly as the screen pins them, and only when the Draft selection is on.
       ...drafts.map((d) =>
@@ -179,7 +161,7 @@ async function exportPersonnel(req: Request) {
           cell(
             employeeColumnText(r, k, {
               status: tStatus(deriveEmploymentStatus(r, today)),
-              employmentType: r.employmentType ? t(EMPLOYMENT_TYPE_KEY[r.employmentType] ?? 'employmentType') : null,
+              employmentType: r.employmentType ? t(PERSONNEL_EMPLOYMENT_TYPE_KEY[r.employmentType] ?? 'employmentType') : null,
             }),
           ),
         ),
@@ -188,7 +170,9 @@ async function exportPersonnel(req: Request) {
   };
 
   const file = mode === 'page' || mode === 'all'
-    ? await personnelWorkbook(data, columns, rows, drafts.length, details)
+    ? await personnelWorkbook(data, columns, rows, drafts, details, labels, {
+        list: (key) => t(key), status: (status) => tStatus(status), labelColumn: (field) => t('exportLabelColumn', { field }),
+      }, today)
     : format === 'csv' ? toCsvReport(data) : toXlsxReport(data);
   return new Response(Buffer.from(file.bytes), {
     headers: {
@@ -199,42 +183,49 @@ async function exportPersonnel(req: Request) {
   });
 }
 
+/** The Excel file of "Current Page Information" (and of a small identity-search "All Employee Details"), built by the
+ * SAME cell owner as the background file (lib/personnel-export-sheet.ts), so the two downloads cannot drift. 07593f98: a
+ * Label column follows each System Labels column (in Current Page Information, only the chosen ones). */
 async function personnelWorkbook(
   data: ReportData,
   columns: EmployeeColumnKey[],
   rows: EmployeeListRow[],
-  draftCount: number,
+  drafts: readonly unknown[],
   details: Awaited<ReturnType<typeof readPersonnelListExportDetails>> | null,
+  labels: PersonnelExportLabels,
+  text: PersonnelSheetText,
+  today: string,
 ) {
   const XLSX = await import('xlsx');
   const workbook = XLSX.utils.book_new();
   const messages = details ? await getTranslations() : null;
-  const labels = new Set(data.columns);
-  const detailColumns = details?.fields.flatMap((field, index) => {
-    const label = personnelFieldLabel(field, (key, fallback) => messages?.has(key) ? messages(key) : fallback);
-    if (labels.has(label)) return [];
-    labels.add(label);
-    return [{ field, index, label }];
-  }) ?? [];
-  const asDate = (value: string | number | null) =>
-    typeof value === 'string' && isCalendarDate(value) ? new Date(value + 'T00:00:00Z') : value;
-  const cells = data.rows.map((row, index) => {
-    const base = row.map((value, col) => PERSONNEL_DATE_COLUMNS.has(columns[col]) ? asDate(value) : value);
-    const extra = index >= draftCount ? details?.cells.get(rows[index - draftCount]?.employmentId) : undefined;
-    return [...base, ...detailColumns.map(({ field, index: col }) => {
-      const value = extra?.[col];
-      if (value?.unavailable || value?.value == null) return null;
-      if (field.type === 'date' && typeof value.value === 'string') return asDate(value.value);
-      if (['number', 'currency'].includes(field.type) && /^-?\d+(\.\d+)?$/.test(String(value.value))) {
-        return Number(value.value);
-      }
-      return value.display ?? value.value;
-    })];
-  });
+  const detailColumns = personnelDetailColumns(data.columns, details?.fields ?? [],
+    (field) => personnelFieldLabel(field, (key, fallback) => messages?.has(key) ? messages(key) : fallback));
+  const layout = personnelSheetColumns(columns, data.columns, detailColumns, text.labelColumn);
+  // A date is its whole-day Excel serial shown dd/mm/yyyy, the value the background file writes
+  // (lib/transaction-xlsx-stream.ts). A JS Date here would be converted in the server's time zone: before 5b6320fd a
+  // UTC-midnight date was stored as that day plus the server's offset (08:00 in Malaysia).
+  const dates: [number, number][] = [];
+  // A draft has listing cells only (no details, no organisation identity): its Label cells repeat its blank cells.
+  const draftCells = data.rows.slice(0, drafts.length)
+    .map((base) => personnelSheetRow(layout, base, { companyId: null }, undefined, labels));
+  const cells = [
+    ...draftCells,
+    ...rows.map((row, r) => {
+      const extra = details?.cells.get(row.employmentId);
+      return personnelSheetRow(layout, personnelBaseCells(row, columns, text, today), row, extra, labels).map((value, c) => {
+        if (value === null || typeof value !== 'object') return value;
+        dates.push([draftCells.length + r + 1, c]);
+        return (Date.parse(value.date + 'T00:00:00Z') - Date.UTC(1899, 11, 30)) / 86_400_000;
+      });
+    }),
+  ];
   // AOA strings become text cells, including any value starting with =, +, - or @.
-  const sheet = XLSX.utils.aoa_to_sheet([[...data.columns, ...detailColumns.map(column => column.label)], ...cells], {
-    dateNF: 'dd/mm/yyyy',
-  });
+  const sheet = XLSX.utils.aoa_to_sheet([layout.map(column => column.header), ...cells]);
+  for (const [r, c] of dates) {
+    const cell = sheet[XLSX.utils.encode_cell({ r, c })] as { z?: string } | undefined;
+    if (cell) cell.z = 'dd/mm/yyyy';
+  }
   XLSX.utils.book_append_sheet(workbook, sheet, 'Personnel');
   return {
     bytes: new Uint8Array(XLSX.write(workbook, { type: 'array', bookType: 'xlsx', compression: true })),

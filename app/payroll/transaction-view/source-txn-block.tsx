@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { PayslipSourceTxnRow } from '@/core/payroll-view';
 import { payItemLabel } from '@/core/payslip-earning-lines';
+import { isTxnUnit } from '@/lib/payroll-transaction-units';
 
 /**
  * Feedback 417d4937 (the reporter's request 10) — WHERE EVERY RECORDED ITEM CAME FROM.
@@ -47,6 +48,7 @@ const SOURCE_KEY: Record<string, string> = {
   leave: 'leave',
   import: 'import',
   system: 'system',
+  submission: 'submission',
 };
 
 const rm = (n: unknown) =>
@@ -72,7 +74,8 @@ export function SourceTxnBlock({ rows }: { rows: PayslipSourceTxnRow[] }) {
             : r.consumedBatchId != null
               ? t('view.history.sourcePaidByOtherRun')
               : t('view.history.sourceNotMarkedPaid');
-          const unit = ['amount','qty','hours','days','units'].includes(r.unit ?? '') ? r.unit! : null;
+          // 0f4f9b77 — the ledger's own Input Types (Minutes included), so a stored unit is never shown as a raw key.
+          const unit = isTxnUnit(r.unit) ? r.unit : null;
           return (
             <li key={r.id} className="flex items-baseline justify-between gap-4 py-1.5 text-sm">
               <span className="text-muted-foreground">

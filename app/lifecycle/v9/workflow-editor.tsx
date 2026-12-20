@@ -10,6 +10,7 @@ import { previewV9WorkflowPlan } from './actions';
 import { ConfigurationSaveError } from './configuration-save-error';
 import type { useV9Configuration } from './use-v9-configuration';
 import * as M from '@/lib/lifecycle-v9-model';
+import { ORGANISATION_NAME_DEFAULTS } from '@/lib/organisation-names';
 
 type Props = {
   config: M.Config; selected: string; select: (id: string) => void;
@@ -23,7 +24,7 @@ type Props = {
   initialFilter?: M.Module | 'all'; showModuleFilter?: boolean; allowedModules?: readonly M.Module[]; historyAvailable?: boolean;
   previewCases?: readonly {id:string; module:M.Module; label:string}[];
 };
-const fieldLabels: Record<M.RuleField | 'joinWithin', string> = { businessGroup: 'Business group', company: 'Company', department: 'Department', grade: 'Grade', employmentType: 'Employment type', title: 'Position', caseType: 'Case type', joinWithin: 'Days until the join date' };
+const fieldLabels: Record<M.RuleField | 'joinWithin', string> = { businessGroup: ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'], company: 'Company', department: 'Department', grade: 'Grade', employmentType: 'Employment type', title: 'Position', caseType: 'Case type', joinWithin: 'Days until the join date' };
 const stepLabels: Record<M.Step['type'], string> = { doc: 'Generate a document', waitSign: 'Wait for a signature', waitFile: 'Wait for a file', email: 'Send an email', notify: 'Notify someone' };
 
 function newStep(type: M.Step['type'], config: M.Config, module: M.Module, id: string = crypto.randomUUID()): M.Step {

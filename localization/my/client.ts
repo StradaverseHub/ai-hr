@@ -1,6 +1,6 @@
 import {epfUiModeFrom,epfRateToPercent} from '../../lib/epf-mode-map';
 import {TAX_CIRCUMSTANCE_OPTIONS,taxCircumstanceOf,readSavedTaxCircumstance} from './tax-circumstance';
-import {draftTaxResidencyGap,TAX_SELECTION_SCHEMES} from './tax-selection-codes';
+import {CUSTOM_PCB_SCHEMES,draftTaxResidencyGap,TAX_SELECTION_SCHEMES} from './tax-selection-codes';
 /**
  * MY client-safe pack entry (ADR-0080 rung 5b, D4) — the `CountryPackClient` implementation.
  *
@@ -20,6 +20,8 @@ import { validPassportMY } from './passport';
 import { entitlement } from './leave';
 import { BNM_BANKS } from './bank-files/bnm-codes';
 import { defaultSocsoEisNumber } from './socso-eis';
+// Board f9b437f4 revision 3 — the SOCSO & EIS card's Auto lines, from the db-free leaf the payroll kernel reads.
+import { socsoEisAutoExplainMY, socsoEisPermanentResidentApplicableMY } from './socso-category';
 // 04b88724 — THE child-relief derivation, from the same db-free leaf the server pack's
 // `childReliefAmountFor` is built on. This is the whole point of putting it in a leaf: the Identification &
 // Tax card prices the grid the admin is typing into with the PACK's arithmetic, not a copy of it.
@@ -39,6 +41,8 @@ export const myClientPack: CountryPackClient = {
     // 35b7af0a group 7 — the SAME default the Personnel card applies server-side, so the wizard's
     // shared SOCSO/EIS group cannot drift from it. From ./socso-eis, a db-free leaf (see its header).
     defaultSocsoEisNumber,
+    socsoEisAuto: socsoEisAutoExplainMY,
+    socsoEisPermanentResidentApplicable: socsoEisPermanentResidentApplicableMY,
     validatePassport: validPassportMY,
     creationDefaults: {subjectToSkbbk: true},
     // r393 (685d2380 step 3b) — the Create New Employee draft names a refused EPF box and a refused income
@@ -60,7 +64,7 @@ export const myClientPack: CountryPackClient = {
     // hands them straight back here with the counts on screen, so the statutory rule never leaves the pack
     // and the screen cannot work out a different figure from the payslip's.
     childReliefFor,
-    taxCircumstanceOptions:TAX_CIRCUMSTANCE_OPTIONS,taxCircumstanceOf,readSavedTaxCircumstance,taxSelectionSchemes:TAX_SELECTION_SCHEMES,
+    taxCircumstanceOptions:TAX_CIRCUMSTANCE_OPTIONS,taxCircumstanceOf,readSavedTaxCircumstance,taxSelectionSchemes:TAX_SELECTION_SCHEMES,customPcbSchemes:CUSTOM_PCB_SCHEMES,
   },
   // Item ef720d3a — canonical MY bank names for the employee bank picker, in BNM catalog order
   // (the four common banks first). Projection of the shared bank master (lib/my-banks via

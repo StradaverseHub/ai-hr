@@ -146,3 +146,105 @@ connection or version holds delivery as `relayUnavailable`; nothing is sent from
 The name is resolved when each message is sent and the durable proof records `senderName` with the
 address and relay revision. Sent receipts are unchanged. Inbox notification copies and account
 email keep the installation relay's own name and address.
+
+## Amendment: External User sign-in details and Delete account (board 15c75a96, 30 November 2026)
+
+The owner approved editing an External User's username and email and deleting an External login from
+Security Center > Users > View/Edit. External means the login's Personnel Profile holds no employment, or the
+login has no person (GLOSSARY). Internal users keep the existing account rules.
+
+- Authority: group administrators only, enforced on the page, in `core/account-management.ts` and in the
+  database (`app.external_login_admit`, migration 7700). The database locks the login, its person and every
+  employment row before the proof, so an employment inserted concurrently is seen and refused. Refused: the
+  actor's own login, a login merged away under a master, a deleted login, and any target whose highest role
+  ranks the same as or above the actor's (super_admin 3, tenant-wide hr_admin 2, company hr_admin 1, others 0;
+  the ranking of the open account-action authority change). Delete also refuses a master that still has merged
+  logins, the installation operator's login and the last group administrator. Compatibility providers refuse.
+- Rename and email: the username stays canonical (lower case, 3-64 characters, not `service-account-`) and unique
+  per organisation through the encrypted login index, locked after the subject lock as invitation acceptance
+  does, and no other manual setup may hold it. The email must not be held by another person's live login or by
+  a pending or accepted invitation for another person. The credential (username, recovery email) and the
+  person's work email change in the same transaction. The password, authenticator secret and recovery codes are
+  unchanged; the credential version rotates, so every session, refresh token, challenge and remembered factor
+  ends. The corrected address stays verified: recovery still needs the person's own authenticator, so a wrong
+  address cannot take the account over. No email is sent automatically.
+- Pending Activation: a person with no login and no employment may have the email corrected; an open invitation
+  is revoked and replaced by a fresh one to the corrected address with the same role, company and language,
+  emailed after the commit.
+- Delete is a tombstone, never a row delete: `app_user_deletion` records who, when and why; `archived_at` is set;
+  every identity binding is revoked; the login index, credential and every private auth record of the subject
+  are deleted (`app.internal_auth_forget`); every role and the AI assistant grant are revoked through their own
+  writers and events; the person's open invitations are revoked. The app_user and person rows and every
+  reference stay, so history keeps resolving names. A deleted login is never restored (Restore refuses it).
+- Reuse: the username, the email and the manual setup's username claim are released. A later account with the
+  same username or email is created only through the existing explicit flows; it gets a new subject and a new
+  app_user and inherits no grant. Nothing is ever adopted or linked by email.
+- Events carry the reason, actor and the before/after username and email, never a password, secret, code or link.
+
+This amendment describes the source candidate. Hosted checks, installation and a rendered staging journey are
+separate evidence; it grants no deployment authority.
+
+## First-time login temporary password for Pending Activation accounts — 1 December 2026
+
+Board 179689a3. Some employees never receive the invitation email. A group administrator (Super Admin, or HR Admin
+for the whole group: the people who can already set up logins) can now give a Pending Activation person a username and
+a temporary password directly, on Security Center > Users > View/Edit, whether or not an invitation was sent.
+
+- Owner: `core/first-login-password.ts`. A person without a login gets one through the existing manual setup
+  (`core/manual-identity.ts`, migration 0526), so tenant, person, username and identity proofs are unchanged. While the
+  login has never been used, the same section replaces the temporary password and may rename the login.
+- The username starts as the Employee ID in lower case when that is a valid username (otherwise the box starts empty
+  and says why). It is unique per organisation through the encrypted login index and the manual setup's username
+  claim; two organisations may use the same username. It can be changed only while the account is Pending Activation.
+- The temporary password follows the saved Password Policy (checked in the browser and authoritatively on the server),
+  is valid for 24 hours, 72 hours (default) or 7 days, works once, and must be changed at first sign-in whatever the
+  policy's first-change switch says. Replacing it rotates the credential version, so the previous password, every
+  challenge and any half-finished first sign-in stop working at once. Lockout and sign-in rate limits apply as to any
+  enabled credential. Generate runs in the browser from the same generator the server uses.
+- The account stays Pending Activation (encrypted `pendingActivation` on the credential, and
+  `app_manual_identity_enrollment.awaiting_first_login_since` in the database) until its first session, which needs the
+  forced password change and authenticator enrolment first. That session, in its own transaction, revokes the person's
+  open invitations, clears both marks and records `app-user.first-login-activated`.
+- Coexistence: whichever first sign-in completes first wins. An invitation accepted first withdraws a never-used
+  first-time login in the same transaction (`app.consume_identity_invitation`, migration 7900): the manual identity is
+  revoked, its private auth records are deleted, its username is released and the accepting identity is bound to the
+  same login id. It refuses when that login carries a grant the invitation does not confer (guard B's rule). Invitation
+  acceptance takes the pending login's subject lock before its username and invitation locks, the order sign-in holds,
+  so the two cannot both win.
+- Authority: group administrators only, never the actor's own login, and only when the login's highest role (for a
+  new login, the role it will carry) ranks strictly below the actor's (super_admin 3, group hr_admin 2, company
+  hr_admin 1, others 0), enforced on the page, in the owner and in the database (`app.first_login_role_admitted`,
+  `app.first_login_password_admit` with the 2106 scope proof and the exclusive Access lock). Other account commands
+  (Reset Password, suspend, expiry, reset email, Edit sign-in details) refuse a login that is still pending.
+- Secrecy: the password is never an event field, a log line, a URL, a server action result or readable storage. The
+  server action returns the organisation code, username and expiry only; the section shows the password once from its
+  own state for copying and clears it when closed. Nothing is emailed. Events `app-user.account-first-login-password-set`
+  and `-replaced` carry the actor, expiry and username (before and after a rename).
+- Not covered: a person with no email address on record (the login keeps a verified recovery address); raise a new
+  request for that.
+
+This amendment describes the source candidate. Hosted checks, installation and a rendered staging journey are
+separate evidence; it grants no deployment authority.
+
+## Amendment: remembering devices has an On/Off switch; MFA stays mandatory (board fb2641b9, 9 December 2026)
+
+The owner decided on 9 December 2026 that the authenticator code stays required for every account
+that signs in. The reporter's request for a master switch that turns the authenticator off is
+declined. What ships instead is an On/Off switch for remembering devices under Security Center ›
+Password Policy › Authenticator code frequency. It changes only how often the code is asked:
+
+- The tenant policy is `{ enabled, rememberDays }` with `rememberDays` 1–90. On remembers a device
+  for up to that many days, as before. Off remembers nothing, so the code is asked at every sign-in.
+  The days are kept while off, so switching back on restores them.
+- Records saved before the switch, `{ rememberDays: 0..90 }`, are read as off with 30 days when 0,
+  and on with n days otherwise. They are not rewritten until an administrator saves; only the new
+  shape is written. No migration.
+- One helper, `effectiveRememberDays`, gives every consumer the remembered days: 0 when off. The
+  login and native replies still carry `rememberDays` only when it is not 0, so the web sign-in form
+  and the mobile app are unchanged.
+- Every save, an on/off switch included, increments the revision. That invalidates earlier device
+  proofs, as `remembered-device-mfa.md` already requires. The audit event payload now includes
+  `enabled`.
+
+TOTP enrolment, recovery, the administrator authenticator pause, session policy and password policy
+are unchanged.

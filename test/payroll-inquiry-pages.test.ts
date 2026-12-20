@@ -19,6 +19,7 @@ import {setCompensation} from '../core/comp';
 import {setStatutoryProfileMY} from '../localization/my/statutory';
 import {createBatch,generatePayslips} from '../core/payroll';
 import {createIndividualTxn} from '../core/payroll-individual-txn';
+import {listPayrollCycles,seedPayrollCycleCatalog} from '../core/payroll-cycle';
 import {seedPayComponentCatalog,listPayComponents,setEmploymentPayComponent} from '../core/pay-components';
 import {listFixedTransactionsAcross,listFixedTransactionsPage,listIndividualTxnsAcross,listIndividualTxnsPage,readTransactionExport} from '../core/payroll-view';
 import {parsePageQuery} from '../lib/pagination';
@@ -198,7 +199,11 @@ it('prepares the Transaction History workbook in the background for "All process
  const actor=adminCtx(b),employee=await hire('Fictional History employee');
  await setCompensation(actor,{employmentId:employee.employmentId,basicSalary:4200,monthlyAllowance:0,effectiveFrom:'2026-01-01'});
  await setStatutoryProfileMY(actor,{personId:employee.personId,icNumber:'900101011234'});
- const batch=await createBatch(actor,{companyId:b.companyId,payPeriod:'2026-05'});
+ // a74c4ba8 — the run is opened under a CONFIGURED cycle, so the file must print that cycle's name, not "Regular".
+ if(!(await listPayrollCycles(actor,b.companyId)).some(c=>c.runType==='regular'))await seedPayrollCycleCatalog(actor,b.companyId);
+ const cycle=(await listPayrollCycles(actor,b.companyId)).find(c=>c.runType==='regular')!;
+ expect(cycle.name).not.toBe('Regular');
+ const batch=await createBatch(actor,{companyId:b.companyId,payPeriod:'2026-05',payrollCycleId:cycle.id});
  await generatePayslips(actor,{batchId:batch.batchId});
  const status={draft:'Draft',processed:'Processed',closed:'Closed'};
  const {row:{id}}=await enqueueTransactionExport(actor,{kind:'history',filters:{companyIds:[b.companyId],exportScope:'all',sheet:{
@@ -214,13 +219,30 @@ it('prepares the Transaction History workbook in the background for "All process
  expect(job.state,job.error ?? '').toBe('completed');
  const receipt=transactionWorkbookReceipt(job.result);
  expect(receipt).toMatchObject({kind:'history',rows:1,parts:1,filename:'payroll-transaction-history-all'});
- expect(transactionWorkbookFile(receipt)).toEqual({name:'payroll-transaction-history-all.xls',contentType:'application/vnd.ms-excel; charset=utf-8'});
- const content=(await readTransactionWorkbookPart(actor,id,0)).toString('utf8');
- expect(content.length).toBeGreaterThan(0);
- expect(content).toContain('Fictional History employee');
- expect(content).toContain('All processed payroll');
- expect(content).toContain('>2026-05<');
- expect(content).toContain('x:num="4200.00"');
+ // a74c4ba8 — a genuine Open XML workbook, named and typed as one; a receipt written before it keeps .xls.
+ expect(receipt.format).toBe('xlsx');
+ expect(transactionWorkbookFile(receipt)).toEqual({name:'payroll-transaction-history-all.xlsx',contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+ const {format:_,...legacy}=receipt;
+ expect(transactionWorkbookFile(legacy)).toEqual({name:'payroll-transaction-history-all.xls',contentType:'application/vnd.ms-excel; charset=utf-8'});
+ const content=await readTransactionWorkbookPart(actor,id,0);
+ expect(content.subarray(0,2).toString('latin1')).toBe('PK');
+ const book=XLSX.read(content,{type:'buffer'});
+ const table=XLSX.utils.sheet_to_json<(string|number)[]>(book.Sheets[book.SheetNames[0]],{header:1,blankrows:false});
+ expect(table.flat()).toContain('All processed payroll');
+ const heading=table.findIndex(r=>r[0]==='Payroll Period');
+ expect(heading).toBeGreaterThan(0);
+ const head=table[heading],row=table[heading+1];
+ expect(row[head.indexOf('Employee Name')]).toBe('Fictional History employee');
+ expect(row[head.indexOf('Payroll Period')]).toBe('2026-05');
+ expect(row[head.indexOf('Payroll Cycle')]).toBe(cycle.name);
+ // Amounts are NUMBERS in the file, equal to the stored payslip.
+ expect(row[head.indexOf('Pro-Rate Basic Salary')]).toBe(4200);
+ expect(row[head.indexOf('Basic Salary (Original)')]).toBe(4200);
+ const [slip]=await withTenant(actor,tx=>tx.select().from(s.payslip).where(eq(s.payslip.batchId,batch.batchId)));
+ expect(row[head.indexOf('Total Earning')]).toBe(Number(slip.grossPay));
+ expect(row[head.indexOf('Total Deduction')]).toBe(Number(slip.totalDeductions));
+ expect(row[head.indexOf('Net Pay')]).toBe(Number(slip.netPay));
+ expect(head[head.length-1]).toBe('Total Employer Contribution');
  const stranger={...actor,userId:randomUUID()};
  await expect(readTransactionWorkbookPart(stranger,id,0)).rejects.toThrow('Workbook unavailable.');
  // A tampered request naming a company it does not hold is refused before it is queued.

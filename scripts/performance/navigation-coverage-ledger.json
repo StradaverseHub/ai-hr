@@ -202,6 +202,33 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
+      "id": "shell.myTickets",
+      "sourceOwner": "packs/support-tickets/index.ts",
+      "sourceKey": "shell-slot:myTickets",
+      "declaredHref": "/support/tickets",
+      "status": "uncovered",
+      "owner": "packs/support-tickets/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.submitTicket",
+      "sourceOwner": "packs/support-tickets/index.ts",
+      "sourceKey": "shell-slot:submitTicket",
+      "declaredHref": "/support/tickets/new",
+      "status": "uncovered",
+      "owner": "packs/support-tickets/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.supportDesk",
+      "sourceOwner": "packs/support-tickets/index.ts",
+      "sourceKey": "shell-slot:supportDesk",
+      "declaredHref": "/support/desk",
+      "status": "uncovered",
+      "owner": "packs/support-tickets/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
       "id": "shell.retiredAudience.lifecycle",
       "sourceOwner": "packs/lifecycle/index.ts",
       "sourceKey": "retired-slot:audience/sectionHome/lifecycle",
@@ -481,15 +508,6 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.securityCenter",
-      "sourceOwner": "lib/navigation/shell-inventory.ts",
-      "sourceKey": "shell-slot:securityCenter",
-      "declaredHref": "/admin/security-center",
-      "status": "uncovered",
-      "owner": "lib/navigation/shell-inventory.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
       "id": "shell.peopleSettings",
       "sourceOwner": "lib/navigation/shell-inventory.ts",
       "sourceKey": "shell-slot:peopleSettings",
@@ -503,6 +521,15 @@
       "sourceOwner": "lib/navigation/shell-inventory.ts",
       "sourceKey": "shell-slot:dashboardCardConfig",
       "declaredHref": "/admin/settings/dashboard",
+      "status": "uncovered",
+      "owner": "lib/navigation/shell-inventory.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.organisationNames",
+      "sourceOwner": "lib/navigation/shell-inventory.ts",
+      "sourceKey": "shell-slot:organisationNames",
+      "declaredHref": "/admin/settings/organisation-names",
       "status": "uncovered",
       "owner": "lib/navigation/shell-inventory.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
@@ -616,15 +643,6 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.leaveDataImport",
-      "sourceOwner": "packs/leave/index.ts",
-      "sourceKey": "shell-slot:leaveDataImport",
-      "declaredHref": "/admin/leave-config/data-import",
-      "status": "uncovered",
-      "owner": "packs/leave/index.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
       "id": "shell.leaveCredit",
       "sourceOwner": "packs/leave/index.ts",
       "sourceKey": "shell-slot:leaveCredit",
@@ -638,6 +656,33 @@
       "sourceOwner": "packs/leave/index.ts",
       "sourceKey": "shell-slot:employeeLeaveInquiry",
       "declaredHref": "/leave/employee-balances",
+      "status": "uncovered",
+      "owner": "packs/leave/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.leaveManagement",
+      "sourceOwner": "packs/leave/index.ts",
+      "sourceKey": "shell-slot:leaveManagement",
+      "declaredHref": "/admin/leave-config/leave-management",
+      "status": "uncovered",
+      "owner": "packs/leave/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.leaveRequestOnBehalf",
+      "sourceOwner": "packs/leave/index.ts",
+      "sourceKey": "shell-slot:leaveRequestOnBehalf",
+      "declaredHref": "/leave/on-behalf/request",
+      "status": "uncovered",
+      "owner": "packs/leave/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.leaveApproveOnBehalf",
+      "sourceOwner": "packs/leave/index.ts",
+      "sourceKey": "shell-slot:leaveApproveOnBehalf",
+      "declaredHref": "/leave/on-behalf/approve",
       "status": "uncovered",
       "owner": "packs/leave/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
@@ -877,6 +922,15 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
+      "id": "shell.payrollExclusion",
+      "sourceOwner": "packs/payroll/index.ts",
+      "sourceKey": "shell-slot:payrollExclusion",
+      "declaredHref": "/payroll/exclusion",
+      "status": "uncovered",
+      "owner": "packs/payroll/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
       "id": "shell.reportMaster",
       "sourceOwner": "lib/navigation/shell-inventory.ts",
       "sourceKey": "shell-slot:reportMaster",
@@ -940,6 +994,15 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
+      "id": "shell.rolesUserGroups",
+      "sourceOwner": "lib/security-center-navigation.ts",
+      "sourceKey": "shell-slot:rolesUserGroups",
+      "declaredHref": "/admin/security-center/roles",
+      "status": "uncovered",
+      "owner": "lib/security-center-navigation.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
       "id": "shell.functionAccess",
       "sourceOwner": "lib/security-center-navigation.ts",
       "sourceKey": "shell-slot:functionAccess",
@@ -962,6 +1025,15 @@
       "sourceOwner": "lib/security-center-navigation.ts",
       "sourceKey": "shell-slot:inviteUser",
       "declaredHref": "/admin/users/invite",
+      "status": "uncovered",
+      "owner": "lib/security-center-navigation.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.searchErrorId",
+      "sourceOwner": "lib/security-center-navigation.ts",
+      "sourceKey": "shell-slot:searchErrorId",
+      "declaredHref": "/admin/security-center/errors",
       "status": "uncovered",
       "owner": "lib/security-center-navigation.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
@@ -1016,6 +1088,15 @@
       "sourceOwner": "lib/navigation/shell-inventory.ts",
       "sourceKey": "shell-slot:myReferrals",
       "declaredHref": "/me/referrals",
+      "status": "uncovered",
+      "owner": "lib/navigation/shell-inventory.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.payrollTransactionSubmission",
+      "sourceOwner": "lib/navigation/shell-inventory.ts",
+      "sourceKey": "shell-slot:payrollTransactionSubmission",
+      "declaredHref": "/payroll/transaction-submission",
       "status": "uncovered",
       "owner": "lib/navigation/shell-inventory.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
@@ -1228,135 +1309,135 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.rewardsReviewing",
+      "id": "shell.rewardDeskHome",
       "sourceOwner": "packs/rewards/index.ts",
-      "sourceKey": "shell-slot:rewardsReviewing",
+      "sourceKey": "shell-slot:rewardDeskHome",
       "declaredHref": "/rewards",
       "status": "uncovered",
       "owner": "packs/rewards/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.rewardsAllReviews",
+      "id": "shell.rewardDeskApprovals",
       "sourceOwner": "packs/rewards/index.ts",
-      "sourceKey": "shell-slot:rewardsAllReviews",
-      "declaredHref": "/rewards/reviews",
-      "status": "uncovered",
-      "owner": "packs/rewards/index.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
-      "id": "shell.rewardsAnalytics",
-      "sourceOwner": "packs/rewards/index.ts",
-      "sourceKey": "shell-slot:rewardsAnalytics",
-      "declaredHref": "/rewards/analytics",
-      "status": "uncovered",
-      "owner": "packs/rewards/index.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
-      "id": "shell.rewardsPromotions",
-      "sourceOwner": "packs/rewards/index.ts",
-      "sourceKey": "shell-slot:rewardsPromotions",
-      "declaredHref": "/rewards/promotions",
-      "status": "uncovered",
-      "owner": "packs/rewards/index.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
-      "id": "shell.rewardsApprovalsBoard",
-      "sourceOwner": "packs/rewards/index.ts",
-      "sourceKey": "shell-slot:rewardsApprovalsBoard",
+      "sourceKey": "shell-slot:rewardDeskApprovals",
       "declaredHref": "/rewards/approvals",
       "status": "uncovered",
       "owner": "packs/rewards/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.rewardsRules",
+      "id": "shell.rewardDeskOffCycle",
       "sourceOwner": "packs/rewards/index.ts",
-      "sourceKey": "shell-slot:rewardsRules",
+      "sourceKey": "shell-slot:rewardDeskOffCycle",
+      "declaredHref": "/rewards/offcycle",
+      "status": "uncovered",
+      "owner": "packs/rewards/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.rewardDeskAnalytics",
+      "sourceOwner": "packs/rewards/index.ts",
+      "sourceKey": "shell-slot:rewardDeskAnalytics",
+      "declaredHref": "/rewards/analytics",
+      "status": "uncovered",
+      "owner": "packs/rewards/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.rewardDeskActivity",
+      "sourceOwner": "packs/rewards/index.ts",
+      "sourceKey": "shell-slot:rewardDeskActivity",
+      "declaredHref": "/rewards/activity",
+      "status": "uncovered",
+      "owner": "packs/rewards/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.rewardDeskCycleReadiness",
+      "sourceOwner": "packs/rewards/index.ts",
+      "sourceKey": "shell-slot:rewardDeskCycleReadiness",
+      "declaredHref": "/admin/rewards/cycle-readiness",
+      "status": "uncovered",
+      "owner": "packs/rewards/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.rewardDeskOrganisation",
+      "sourceOwner": "packs/rewards/index.ts",
+      "sourceKey": "shell-slot:rewardDeskOrganisation",
+      "declaredHref": "/admin/rewards/organisation",
+      "status": "uncovered",
+      "owner": "packs/rewards/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.rewardDeskDataCentre",
+      "sourceOwner": "packs/rewards/index.ts",
+      "sourceKey": "shell-slot:rewardDeskDataCentre",
+      "declaredHref": "/admin/rewards/data-centre",
+      "status": "uncovered",
+      "owner": "packs/rewards/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.rewardDeskRules",
+      "sourceOwner": "packs/rewards/index.ts",
+      "sourceKey": "shell-slot:rewardDeskRules",
       "declaredHref": "/rewards/rules",
       "status": "uncovered",
       "owner": "packs/rewards/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.rewardsHistoryUpload",
+      "id": "shell.rewardDeskMatrices",
       "sourceOwner": "packs/rewards/index.ts",
-      "sourceKey": "shell-slot:rewardsHistoryUpload",
-      "declaredHref": "/rewards/history-upload",
+      "sourceKey": "shell-slot:rewardDeskMatrices",
+      "declaredHref": "/admin/rewards/matrices",
       "status": "uncovered",
       "owner": "packs/rewards/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.rewardsSharedConfiguration",
+      "id": "shell.rewardDeskBudgetsLimits",
       "sourceOwner": "packs/rewards/index.ts",
-      "sourceKey": "shell-slot:rewardsSharedConfiguration",
-      "declaredHref": "/admin/rewards/review-plans",
+      "sourceKey": "shell-slot:rewardDeskBudgetsLimits",
+      "declaredHref": "/admin/rewards/budgets-limits",
       "status": "uncovered",
       "owner": "packs/rewards/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.rewardsSalaryStructures",
+      "id": "shell.rewardDeskEligibility",
       "sourceOwner": "packs/rewards/index.ts",
-      "sourceKey": "shell-slot:rewardsSalaryStructures",
-      "declaredHref": "/admin/rewards/salary-structures",
+      "sourceKey": "shell-slot:rewardDeskEligibility",
+      "declaredHref": "/admin/rewards/eligibility",
       "status": "uncovered",
       "owner": "packs/rewards/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.rewardsBonusMatrices",
+      "id": "shell.rewardDeskExemptions",
       "sourceOwner": "packs/rewards/index.ts",
-      "sourceKey": "shell-slot:rewardsBonusMatrices",
-      "declaredHref": "/admin/rewards/bonus-matrices",
+      "sourceKey": "shell-slot:rewardDeskExemptions",
+      "declaredHref": "/admin/rewards/exemptions",
       "status": "uncovered",
       "owner": "packs/rewards/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.rewardsPatInputs",
+      "id": "shell.rewardDeskApprovalMatrix",
       "sourceOwner": "packs/rewards/index.ts",
-      "sourceKey": "shell-slot:rewardsPatInputs",
-      "declaredHref": "/admin/rewards/pat-inputs",
+      "sourceKey": "shell-slot:rewardDeskApprovalMatrix",
+      "declaredHref": "/admin/rewards/approval-matrix",
       "status": "uncovered",
       "owner": "packs/rewards/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.rewardsLimitControls",
+      "id": "shell.rewardDeskAccess",
       "sourceOwner": "packs/rewards/index.ts",
-      "sourceKey": "shell-slot:rewardsLimitControls",
-      "declaredHref": "/admin/rewards/limit-controls",
-      "status": "uncovered",
-      "owner": "packs/rewards/index.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
-      "id": "shell.rewardsReviewSetup",
-      "sourceOwner": "packs/rewards/index.ts",
-      "sourceKey": "shell-slot:rewardsReviewSetup",
-      "declaredHref": "/admin/rewards/review-setup",
-      "status": "uncovered",
-      "owner": "packs/rewards/index.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
-      "id": "shell.rewardsChangeLog",
-      "sourceOwner": "packs/rewards/index.ts",
-      "sourceKey": "shell-slot:rewardsChangeLog",
-      "declaredHref": "/admin/rewards/change-log",
-      "status": "uncovered",
-      "owner": "packs/rewards/index.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
-      "id": "shell.rewardsAccess",
-      "sourceOwner": "packs/rewards/index.ts",
-      "sourceKey": "shell-slot:rewardsAccess",
+      "sourceKey": "shell-slot:rewardDeskAccess",
       "declaredHref": "/admin/rewards/access",
       "status": "uncovered",
       "owner": "packs/rewards/index.ts",
@@ -1858,6 +1939,15 @@
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
     },
     {
+      "id": "submenu.security.roles",
+      "sourceOwner": "lib/security-center-navigation.ts",
+      "sourceKey": "security/roles",
+      "declaredHref": "/admin/security-center/roles",
+      "status": "uncovered",
+      "owner": "lib/security-center-navigation.ts",
+      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
+    },
+    {
       "id": "submenu.security.functions",
       "sourceOwner": "lib/security-center-navigation.ts",
       "sourceKey": "security/functions",
@@ -1898,6 +1988,15 @@
       "sourceOwner": "lib/security-center-navigation.ts",
       "sourceKey": "security/passwordPolicy",
       "declaredHref": "/admin/security-center/password-policy",
+      "status": "uncovered",
+      "owner": "lib/security-center-navigation.ts",
+      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
+    },
+    {
+      "id": "submenu.security.errors",
+      "sourceOwner": "lib/security-center-navigation.ts",
+      "sourceKey": "security/errors",
+      "declaredHref": "/admin/security-center/errors",
       "status": "uncovered",
       "owner": "lib/security-center-navigation.ts",
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."

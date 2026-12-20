@@ -5,16 +5,18 @@ import { MOVEMENT_HISTORY_DATE_FIELDS, MOVEMENT_HISTORY_FIELDS } from '@/lib/mov
 import {recordPersonnelSalary,type SalaryRecordingChoice} from '@/core/personnel-salary-recording';
 
 import { editEntityHistoryMovement, recordHistoryMovement } from '@/core/movement-history-command';
-import { MovementHistoryError, type HistoryDateFacts } from '@/core/movement-history';
+import { CorrectionCompanyConflictError, MovementHistoryError, type HistoryDateFacts } from '@/core/movement-history';
 import { movementImportIssueText } from '@/lib/movement-import-issues';
 import {setEmploymentBlacklist,setEmploymentInfo,setReportingLine} from '@/core/workforce-commands';
 import { publicErrorMessage } from '@/lib/public-error';
-import { amendDirectSuperior } from '@/core/information-correction';
+import { amendDirectSuperior, InformationCorrectionError, withdrawInformationCorrection } from '@/core/information-correction';
 import { correctDirectSuperiorPeriod } from '@/core/direct-superior-periods';
 import { DirectSuperiorAlreadySavedError, DirectSuperiorUnchangedError, ReportingCycleError } from '@/core/org';
 // Board eb01800b — a refusal that names the later assignment record and links to its line.
-import { AssignmentBeforeCurrentStartError } from '@/core/org';
-import { assignmentBlockedMessage, withMovementRecordMarker } from '@/lib/assignment-blocked-message';
+import { AssignmentBeforeCurrentStartError, ReportingLineAfterTerminationError } from '@/core/org';
+import { assignmentBlockedMessage, correctionCompanyConflictMessage, withMovementRecordMarker, withMovementRefusalLink } from '@/lib/assignment-blocked-message';
+import { movementKindLabel } from '@/lib/movement-kind-label';
+import { reportingLineBlockedMessage, withReportingLineBlockedLink } from '@/lib/reporting-line-blocked-message';
 import { reportingLinesFor } from '@/core/read';
 import { isCalendarDate } from '@/lib/calendar-date';
 import {movementNeedsEntitlementReprojection} from '@/core/movement-kinds';
@@ -67,6 +69,7 @@ import { setEmploymentScheduleGroup } from '@/core/roster';
 import { setClockingControl, ClockingLocationRequiredError, ClockingLocationNotAvailableError, setAttendancePhotoSetting, type AttendancePhotoSetting } from '@/packs/attendance/service';
 import { recordLocationSource } from '@/core/location';
 import { FixedTransactionAmountError, FixedTransactionBackwardsError, FixedTransactionDateError, FixedTransactionMidMonthError, FixedTransactionOverlapError, FixedTransactionPaidError, setEmploymentPayComponent, UnsupportedFixedCurrencyError } from '@/core/pay-components';
+import { EmployeeDailyRateRecurringError } from '@/core/pay-rule';
 import {
   addEmployeeDocument,
   deleteEmployeeDocument,
@@ -291,7 +294,11 @@ export async function setEmploymentComponentAction(formData: FormData) {
                   ? t('payComponentMidMonth', { code: e.code, nextFirst: e.nextFirstOfMonth })
                   : e instanceof FixedTransactionPaidError
                     ? t('payComponentClosedRun', { code: e.code, period: e.payPeriod })
-                    : publicErrorMessage(e);
+                    : // 7fbcc1e0 — an employee-daily-rate pay item is one-off only; the core write guard
+                      // refuses it here as on the Fixed Transaction screen, worded from payRule.errors.
+                      e instanceof EmployeeDailyRateRecurringError
+                      ? (await getTranslations('payRule.errors'))('EMPLOYEE_DAILY_RATE_RECURRING', { code: e.code })
+                      : publicErrorMessage(e);
     redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(msg)}`));
   }
   revalidatePath(`/admin/personnel/${employmentId}`);
@@ -435,6 +442,8 @@ function parseMovementForm(formData: FormData, mode: 'create' | 'edit' = 'create
     return String(v).trim() || null;
   };
   const rawSalary = String(formData.get('basicSalary') ?? '').trim();
+  // Board 3d0e6c77 — the per-day / per-hour rate; blank keeps the current rate.
+  const rawRate = String(formData.get('rateAmount') ?? '').trim();
   const rawNoticeDays = String(formData.get('terminationNoticeDays') ?? '').trim();
   // ae9350f2 — the `terminationType` field is no longer parsed. The form does not post it and the
   // dispatcher would ignore it: the classification is derived from the reason code, in one place.
@@ -463,6 +472,7 @@ function parseMovementForm(formData: FormData, mode: 'create' | 'edit' = 'create
     currency: optional('currency') ?? undefined,
     payMode: optional('payMode') ?? undefined,
     paymentTerm: optional('paymentTerm') ?? undefined,
+    rateAmount: rawRate === '' ? undefined : Number(rawRate.replace(/,/g, '')),
     paymentMethod: optional('paymentMethod'),
     // The flat, non-dated org columns the comparison screen now carries (Division … Category).
     ...Object.fromEntries(MOVEMENT_FLAT_FIELDS.map((f) => [f, optional(f)])),
@@ -484,6 +494,8 @@ function parseMovementForm(formData: FormData, mode: 'create' | 'edit' = 'create
     tenderResignationDate: optional('tenderResignationDate'),
     resignationEffectiveDate: optional('resignationEffectiveDate'),
     blacklisted: String(formData.get('blacklisted') ?? 'true') !== 'false',
+    // Board ba3d0460 — the "Save this event as a record only" tick. The service honours it only when nothing differs.
+    recordOnly: formData.get('recordOnly') === '1',
   };
 }
 
@@ -596,7 +608,8 @@ export async function createMovementEventAction(formData: FormData) {
     // kinds are. This is NOT the leave PAYOUT, which the approved plan defers to the final-settlement step.
     // 3ced1040 — `confirmation` used to be named here explicitly and is not any more: it is a comparison
     // kind now, so isComparisonKind covers it. The set is otherwise unchanged.
-    if (movementNeedsEntitlementReprojection(res.behaviourKind)) {
+    // Board ba3d0460 — a record-only event changed nothing, so there is nothing to recompute.
+    if (!('recordOnly' in res && res.recordOnly === true) && movementNeedsEntitlementReprojection(res.behaviourKind)) {
       // The movement's own effective date, NOT today: a promotion effective 1 July keyed in September is
       // recorded as having taken effect on 1 July. It reaches the AUDIT row only — the ledger row keeps
       // the posting date, because re-dating money is a separate decision (see the migration's header).
@@ -694,7 +707,7 @@ export async function editMovementEventAction(formData: FormData) {
         changeEffectiveOn: result.effectiveDate,
       });
   } catch (e) {
-    if(formData.get('movementPage'))throw new Error(await compensationErrorMessage(e));
+    if(formData.get('movementPage'))throw new Error(withEditRefusalLink(e, await compensationErrorMessage(e)));
     // r374 — the SAME translator as the create path, for the same reason and not a second one. A
     // correction is a rollback plus a REPLAY through the writer the New Event form uses, so it inherits
     // every refusal that path can raise, this one included (`editMovementEvent`'s own header says so).
@@ -712,20 +725,29 @@ export async function editMovementEventAction(formData: FormData) {
 export async function reverseMovementEventAction(formData: FormData) {
   const s = await requireAdmin();
   const employmentId = String(formData.get('employmentId'));
+  // Board f3d30999 — Delete on an Information corrected line: the same Employment History Delete, behind the same
+  // movement delete permission, withdrawing the correction through its owner (core/information-correction.ts).
+  const informationCorrectionEventId = String(formData.get('informationCorrectionEventId') ?? '').trim();
   try {
-    const gradeBefore = { gradeId: await employmentGradeId(s, employmentId) };
-    await reverseMovementEvent(s, {
-      employmentId,
-      movementId: String(formData.get('movementId') ?? '').trim(),
-      reason: orNull(formData.get('reason')),
-      acknowledgeClosedPayroll: formData.get('acknowledgeClosedPayroll') === '1',
-    });
-    // A rollback moves the grade BACK, and that is a grade change worth naming. It carries no effective
-    // date of its own — the reversal takes effect now — so `changeEffectiveOn` is deliberately omitted
-    // and the row falls back to the posting date under the screen's one "Took effect" heading.
-    await recomputeEntitlement(s, employmentId, 'movement_recorded', { gradeBefore });
+    if (informationCorrectionEventId) {
+      // The grade a deleted correction set goes back with it, as an Information-Only Correction's grade does:
+      // no entitlement recalculation runs from here (ADR-0163).
+      await withdrawInformationCorrection(s, { employmentId, eventId: informationCorrectionEventId, reason: String(formData.get('reason') ?? '') });
+    } else {
+      const gradeBefore = { gradeId: await employmentGradeId(s, employmentId) };
+      await reverseMovementEvent(s, {
+        employmentId,
+        movementId: String(formData.get('movementId') ?? '').trim(),
+        reason: orNull(formData.get('reason')),
+        acknowledgeClosedPayroll: formData.get('acknowledgeClosedPayroll') === '1',
+      });
+      // A rollback moves the grade BACK, and that is a grade change worth naming. It carries no effective
+      // date of its own — the reversal takes effect now — so `changeEffectiveOn` is deliberately omitted
+      // and the row falls back to the posting date under the screen's one "Took effect" heading.
+      await recomputeEntitlement(s, employmentId, 'movement_recorded', { gradeBefore });
+    }
   } catch (e) {
-    redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(publicErrorMessage(e))}`));
+    redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(e instanceof InformationCorrectionError ? e.message : publicErrorMessage(e))}`));
   }
   revalidatePath(`/admin/personnel/${employmentId}`);
   redirect(withTab(formData, `/admin/personnel/${employmentId}?toast=Saved`));
@@ -965,6 +987,17 @@ async function compensationErrorMessage(e: unknown): Promise<string> {
     const t = await getTranslations('people.detail');
     return t('salaryBeforeCurrentRecordError', { date: formatDmy((e as SalaryBeforeCurrentRecordError).currentStart) });
   }
+  // Board 43b22d5e — an ACTIVE Information corrected event records another company before its date: name the event,
+  // the correction, its date and that company. Deleted corrections never reach here (core/movement-history.ts).
+  const conflict = correctionConflictSource(e);
+  if (conflict) {
+    const t = await getTranslations('people.detail');
+    const fields = await getTranslations('people.informationCorrection.fields');
+    const event = movementKindLabel(conflict.movementType.code, conflict.movementType.label, t as unknown as Parameters<typeof movementKindLabel>[2]);
+    const fieldLabel = (field: string) => typeof fields.has !== 'function' || fields.has(field as 'departmentId') ? fields(field as 'departmentId') : field;
+    return correctionCompanyConflictMessage(conflict, event,
+      t as unknown as Parameters<typeof correctionCompanyConflictMessage>[2], fieldLabel, (date) => formatDmy(date));
+  }
   // Board eb01800b — a later assignment record blocks the date: name it (what, its date, what it changed).
   const blocked = assignmentBlockedSource(e);
   if (blocked) {
@@ -973,7 +1006,37 @@ async function compensationErrorMessage(e: unknown): Promise<string> {
     return assignmentBlockedMessage(blocked.source, blocked.date, t as unknown as Parameters<typeof assignmentBlockedMessage>[2],
       (field) => fields(field as 'departmentId'), (date) => formatDmy(date));
   }
+  // Board 2f9404ea — a later reporting line blocks the termination: name each record (whose line, what created it,
+  // its Effective Date). Another employee's ID and name arrive only when this actor may view them.
+  const lines = reportingLineBlockedSource(e);
+  if (lines) {
+    const t = await getTranslations('people.detail');
+    return reportingLineBlockedMessage(lines.blockers, lines.date, t as unknown as Parameters<typeof reportingLineBlockedMessage>[2],
+      (date) => formatDmy(date), lines.total);
+  }
+  // Board 43b22d5e — any other movement-history refusal is a code: show its sentence, never the code.
+  // The refusal's message IS its code (core/movement-history.ts); movementImportIssueText turns a known code into its
+  // sentence and an unknown one into the generic refusal, so the code itself never reaches HR.
+  const historyCode = e instanceof MovementHistoryError ? e.message
+    : name === 'MovementHistoryError' ? String((e as { message?: unknown }).message ?? '') : null;
+  if (historyCode !== null) {
+    const labels = await getTranslations();
+    const has = (key: string) => typeof (labels as { has?: (key: string) => boolean }).has !== 'function' || (labels as unknown as { has: (key: string) => boolean }).has(key);
+    return movementImportIssueText(historyCode, (key, fallback) => (has(key) ? labels(key as never) : fallback));
+  }
   return publicErrorMessage(e);
+}
+/** Board 43b22d5e — the named correction behind a CorrectionCompanyConflictError. */
+function correctionConflictSource(e: unknown) {
+  if (!(e instanceof CorrectionCompanyConflictError) && (e as Error)?.name !== 'CorrectionCompanyConflictError') return null;
+  const error = e as CorrectionCompanyConflictError;
+  return error.correction ? { movementDate: error.movementDate, movementType: error.movementType, correction: error.correction } : null;
+}
+/** The named lines behind a ReportingLineAfterTerminationError, when the writer resolved them. */
+function reportingLineBlockedSource(e: unknown) {
+  if (!(e instanceof ReportingLineAfterTerminationError) && (e as Error)?.name !== 'ReportingLineAfterTerminationError') return null;
+  const error = e as ReportingLineAfterTerminationError;
+  return error.blockers?.length ? { blockers: error.blockers, date: error.terminationDate, total: error.total ?? error.blockers.length } : null;
 }
 /** The named record behind an AssignmentBeforeCurrentStartError, when the writer resolved one. */
 function assignmentBlockedSource(e: unknown) {
@@ -984,8 +1047,30 @@ function assignmentBlockedSource(e: unknown) {
 /** The inline New Event refusal: the ONE translator's message, plus a link to the line of a named correction,
  *  mapping or untagged record (board eb01800b). Not a second translator — it only marks the translated text. */
 function withBlockedRecordLink(e: unknown, message: string): string {
+  const conflict = correctionConflictSource(e);
+  if (conflict) return withCorrectionConflictLink(conflict, message);
   const blocked = assignmentBlockedSource(e);
-  return blocked && blocked.source.kind !== 'movement' ? withMovementRecordMarker(message, blocked.source.versionId) : message;
+  if (blocked) return blocked.source.kind !== 'movement' ? withMovementRecordMarker(message, blocked.source.versionId) : message;
+  return withReportingLineLink(e, message);
+}
+/** Board 2f9404ea — the link to the first blocking reporting line (own Movement row, Direct Superior card, or the
+ *  other employee's Employment History when this actor may view them). Used by New Event and by Edit. */
+function withReportingLineLink(e: unknown, message: string): string {
+  const lines = reportingLineBlockedSource(e);
+  return lines ? withReportingLineBlockedLink(message, lines.blockers) : message;
+}
+/** Board 43b22d5e — "Go to this record" on the conflicting correction's Employment History line, when it has one.
+ *  Board 87938611 — the correction's own Edit and Delete instead, when the correction allows either (the refusal
+ *  text adds the viewer's permission), so HR can fix it in one step. */
+function withCorrectionConflictLink(conflict: NonNullable<ReturnType<typeof correctionConflictSource>>, message: string): string {
+  const actions = conflict.correction.actions;
+  if (actions && (actions.edit || actions.delete)) return withMovementRefusalLink(message, { kind: 'correction', id: actions.eventId, effectiveOn: actions.effectiveOn, edit: actions.edit, delete: actions.delete, versionId: conflict.correction.versionId });
+  return conflict.correction.versionId ? withMovementRecordMarker(message, conflict.correction.versionId) : message;
+}
+/** Board 43b22d5e — the inline Edit refusal: a conflicting correction's line, else the reporting line (2f9404ea). */
+function withEditRefusalLink(e: unknown, message: string): string {
+  const conflict = correctionConflictSource(e);
+  return conflict ? withCorrectionConflictLink(conflict, message) : withReportingLineLink(e, message);
 }
 
 /** Salary Add and Edit share an explicit recording choice. The canonical composite command saves salary,
@@ -1757,6 +1842,13 @@ async function applyStatutorySection(
       return c === 'first' || c === 'second' || c === 'none' ? c : 'auto';
     })(),
     eisCategory: String(formData.get('eisCategory') ?? 'auto') === 'none' ? 'none' : 'auto',
+    // Board f9b437f4 — "Date first registered with PERKESO" (beside the number). Blank clears it; a form without the
+    // input sends nothing, so the stored date is kept. The setter refuses a date that is not real or after today.
+    perkesoFirstRegisteredOn: formData.has('perkesoFirstRegisteredOn') ? (String(formData.get('perkesoFirstRegisteredOn') ?? '').trim() || null) : undefined,
+    // Board f9b437f4 revision 3 — "Malaysian Permanent Resident". The card renders it (with a `__present` marker) only
+    // while the Nationality is filled in and not Malaysian: then an unticked box clears it; without it, the stored tick
+    // is kept.
+    socsoEisPermanentResident: formData.has('socsoEisPermanentResident__present') ? formData.get('socsoEisPermanentResident') === 'on' : undefined,
     // Item 5a461b99 — "Subject to SKBBK" stays its own switch (SKBBK is not part of the SOCSO category).
     subjectToSkbbk: formData.get('subjectToSkbbk') === 'on',
     employerBearsSocso: formData.get('employerBearsSocso') === 'on',
@@ -2271,6 +2363,8 @@ async function applyTaxSection(
     taxCategory: Number(formData.get('taxCategory')) || 1,
     ...(formData.has('taxCircumstance')&&!['1','2','3'].includes(String(formData.get('taxCircumstance')))?{taxCircumstance:String(formData.get('taxCircumstance'))}:{}),
     taxResidency: String(formData.get('taxResidency')??''),
+    // ADR 0183 — the custom PCB number, posted only while a custom Income Tax Resident choice is shown.
+    ...(formData.has('customPcbValue')?{customPcbValue:String(formData.get('customPcbValue')??'')}:{}),
     numChildren: Number(formData.get('numChildren')) || 0,
     childReliefMode: (formData.get('childReliefMode') as string) || 'manual',
     employerBearsTax: formData.get('employerBearsTax') === 'on',
@@ -2291,7 +2385,7 @@ async function applyTaxSection(
   }); } catch(error){
     if(error instanceof Error&&error.name==='TaxSelectionError'&&'code' in error){
       const t=await getTranslations('payroll.taxConfiguration');
-      const code=['confirmation_required','invalid_scheme','citizenship_unknown','not_resident','stale_context','not_found'].includes(String(error.code))?String(error.code):'saveFailed';
+      const code=['confirmation_required','invalid_scheme','citizenship_unknown','not_resident','stale_context','not_found','custom_value_missing','custom_value_invalid'].includes(String(error.code))?String(error.code):'saveFailed';
       throw new Error(t(`error_${code}`));
     }
     throw error;

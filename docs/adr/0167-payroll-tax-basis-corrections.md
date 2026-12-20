@@ -90,3 +90,179 @@ did, and now also keep an additional run's Close shut. They join the same run
 through the existing selective reprocess add path once their history is
 corrected. Without the multi-cycle module, that path admits exactly the run's
 outstanding held employees and nothing else.
+
+## Amendment, 26 November 2026: automatic group TP3 (board 4ce2c481)
+
+The owner decided on 26 November 2026 ("Automatic group TP3") that live PCB/MTD at a company takes the same person's
+earlier months of the assessment year at the tenant's OTHER companies (imported or processed) as an automatic
+previous-employer opening, the role Form TP3 plays. The canonical effective tax basis of each contributing payslip is
+used (latest correction revision, otherwise an accepted ready import projection, otherwise the native stamp); a month
+with none holds the employee with the month named, through the same processing hold, draft readiness and reprocess
+readiness paths as an unreadable own history. A TP3 listing a contributing group company is replaced by that history;
+a TP3 listing such a company together with an outside employer holds, because its single total cannot be split. TP3s
+for employers outside the group, and the 23 November accepted-TP3-or-RM0 rule for them, are unchanged.
+
+Historical correction authority is unchanged: Recalculate Income Tax Value still corrects only the selected original
+employer's own months and its opening resolution is as above. Its preview gains a read-only "Year to date from other
+group companies" section (per contributing company: months, source, taxable pay, PCB, EPF, exemption use and remaining
+limit, missing months), attached outside the preview hash. Totals cross companies only through the definer
+`app.payroll_group_tax_opening` (migration 7550), gated by payroll administration of the selected or run company; no
+payslip line leaves it. Payrolls already processed are not changed by themselves; reprocessing the affected month
+applies the opening. EA/CP8A, CP39 and Form E stay per company.
+
+## Amendment, 27 November 2026: a saved basis's taxable benefits are part of its PCB base (board d9ded29c)
+
+The reporter approved plan revision 1 of board item d9ded29c, which the owner asked to be built on 27 November 2026. A
+saved basis (`TaxBasisValue` version 1: a correction revision, an accepted import projection, or a reprocess replay)
+records `pcb` as cash normal plus additional remuneration, with the month's taxable BIK/VOLA in its `pcbNonCash`
+snapshot. Live payroll's `bases.pcb` includes those benefits. Every consumer of the effective basis now reads one
+meaning: the effective `bases.pcb` is the saved cash `pcb` plus the cumulative taxable BIK/VOLA of the snapshot the basis
+is read with (after any owned-source recomposition across cycles), so the prior-month fold adds each record's own taxable
+benefits to later-month YTD exactly once. This is what "the owned saved amount remains usable for later-month YTD" above
+requires; before this amendment the benefits were dropped for imported, reviewed and group-company months. Exempt parts
+and annual exemption limits are applied by the country pack exactly as before.
+
+The stored representation does not change: `payroll_tax_basis_revision.basis` keeps its `version = 1` CHECK, no payslip,
+revision or import byte is rewritten, and `EffectiveTaxBasis.basis` still returns the saved value. The approved plan
+proposed a version 2 basis; it was not adopted because the revision table only admits version 1 and one read-time rule
+covers saved and new values alike. The group-company opening definer applies the same rule (migration 7590, replacing
+the 7550 body under a guard). Recalculate Income Tax Value compares and displays a month's taxable income in the same
+meaning on both sides (cash plus the benefits the record owns), so a native month with a benefit no longer previews a
+negative difference and an existing correction does not become "ready" because of the representation; the preview shows
+the cash and benefit split. Payroll that runs after the release deducts more PCB for the affected employees, catching up
+through the normal monthly formula. That consequence follows the report-first rule above: before release an operator
+runs the read-only affected-employee report (`scripts/payroll-noncash-base-report.ts`) on the target installation and
+hands the list to the owner and the reporter; deploying the change remains separately authorized.
+
+## Amendment, 1 December 2026: EA reads corrections over totals-only originals
+
+A corrected payslip with no saved Pay Item lines (imported history, some older processed payslips) is reversed on its
+totals before the corrected items are added; payslips with lines keep the complete-evidence rule. CP8D reads every
+corrected employee in one set-based read and flags, rather than fails on, an employee it still cannot read. See
+[2026-12-01-ea-corrected-income-totals-only-originals.md](2026-12-01-ea-corrected-income-totals-only-originals.md).
+
+## Amendment, 1 December 2026: Reset Payroll Process removes the run's corrections
+
+On 1 December 2026 the owner decided ("Delete corrections on reset"), after a production reset of a processed run failed,
+that resetting a processed run also removes the income-tax corrections and reprocess replacements recorded against that
+run's payslips. A reset deletes those payslips, so the corrections describe sources that no longer exist; reprocessing the
+month calculates it again from the current inputs. Before this amendment the payslip delete was refused by the
+corrections' foreign keys and the administrator saw a generic "still used by other records" message; 25 processed
+runs on production were in that state.
+
+This is a narrow exception to the read-only rule above, and only inside a reset. Migration 7765 gives the two correction
+tables their own immutability trigger (`app.payroll_tax_basis_immutable`), which refuses every UPDATE and DELETE as
+before except a DELETE by the table owner of a row whose payslip belongs to the run named by the reset. The only caller
+is `app.payroll_reset_remove_tax_corrections`, which the native reset (`resetProcessedBatchTx`) calls inside its
+transaction before deleting the payslips: it requires the caller's tenant, a processed run, a current principal with
+payroll administration of the company, and a reset in progress. It first copies every removed row into the append-only
+`payroll_tax_basis_reset_removal` (complete revision rows; replacement rows with their exact hashes but without their two
+source snapshots), keyed by the reset event, then removes the run's replacements and revisions as set statements. The
+application has no privilege on the copy. The reset event and its status-history row keep their exact shape, so the
+reviewed reset's proof is unchanged. Corrections on other runs, closed runs, issued artifacts, paid PCB and imported
+history are untouched. One case keeps the original hold: a correction on a payslip that reviewed payroll history has
+captured as its native baseline (`app.payroll_history_native_capture`) is that history's tax predecessor under the
+maintenance boundary above, so the reset leaves it in place and stays refused until that history is withdrawn. Later runs that already consumed a removed correction keep their saved references, as they do
+for any other later change to an earlier month.
+
+The same day the owner extended this ("Yes, extend it") to removing an employee from a processed run: the "Remove
+employee from payroll" action and a reprocess that drops a leaver (both `removeEmployeePayrollTx`) hit the same
+foreign-key refusal for a corrected employee. Migration 7775 adds `app.payroll_removal_remove_tax_corrections`, the
+per-employee sibling of the reset definer, with the same checks and a removal in progress instead of a reset. It archives
+and removes only the named employees' corrections and replacements on that run, under the removal event's id; the run
+stays processed and every other employee's corrections are untouched; as for Reset, corrections on a captured native
+history source stay in place. The removal event records `taxCorrectionsRemoved`
+only when it is not zero, so earlier events keep their shape.
+
+## Amendment — legacy BASIC Pay Item (board item c05796a3, 2 December 2026)
+
+Payroll pays basic only from the Personnel Basic Salary record (feedback 64fb5e48) and never itemises it through a
+company's BASIC Pay Item, so a native payslip's `componentLines` carry no BASIC line. The correction used to hold every
+such payslip with basic whenever a company BASIC Pay Item existed ("the original basic Pay Item identity is
+unavailable"). It now replays the saved paid basic under the built-in basic identity (`system-basic-salary`: normal
+remuneration, counted for income tax), whatever the company item's settings, which is how processing taxed it. The
+company item keeps the code BASIC for lines that do not name the built-in identity (imported history rows mapped to it,
+legacy itemised BASIC lines). The built-in identity joins the replay settings only in that case, so earlier replays keep
+identical settings and evidence. Holds for a missing or archived Pay Item now name the month and the item in plain words.
+
+## Amendment, 4 December 2026: the confirmation recheck compares decision figures; out-of-date previews refresh (board d5dca0c1)
+
+The reporter approved plan revision 1 of board item d5dca0c1. Since the 26 November group TP3 amendment (board 4ce2c481,
+owner decision "Automatic group TP3"), the preview attaches the display-only "Year to date from other group companies"
+section to each employee after the preview hash, and the saved preview keeps it. The per-employee recheck at
+confirmation compared that saved employee, section included, with a fresh recomputation that never has it, so every
+transferred employee with earlier months at another group company failed with "Employee history, rules or opening
+balances changed" on every attempt. Nothing was saved by those attempts.
+
+1. The per-employee recheck compares only the decision figures: the employee without the keys listed in
+   `DISPLAY_ONLY_EMPLOYEE_KEYS` (`lib/payroll-tax-basis.ts`; today only `groupOpening`). Any key attached to a previewed
+   employee after hashing must be listed there; a unit test pins the preview code against the list. The saved preview,
+   its hash, the batch-level inputs digest and the batch-level refusal are unchanged, so previews saved earlier stay
+   valid, and the completed result keeps the group section (companies and months counted).
+2. An employee whose decision inputs really changed after the preview (history, prior-employer opening, other group
+   company months, rules or Pay Item settings) is recorded as "Preview out of date", not Failed. The event kind stays
+   `employee_failed` (migration 0874's CHECK; no migration) with `outcome: 'preview_outdated'` and the changes found
+   (area, and the month and other company where they can be named). Readers count it separately from failures; a batch
+   that finished with only out-of-date employees shows "Preview out of date". "Refresh preview" creates a new preview
+   for those employees (with any failed ones) from the latest saved data. It is never applied automatically: corrections
+   are still written only from a preview the user reviewed and confirmed.
+3. A recomputation that cannot calculate the employee (held or blocked: a missing or archived Pay Item, unusable history,
+   a group month without a usable tax basis) stays Failed with its own reason, which names the month, and for group
+   holds the company.
+
+Unchanged: the LHDN formula, the group opening rules (`core/payroll-group-tax-opening.ts`), the TP3 replacement rule,
+correction authority per original employer (revisions only for the selected company), per-company EA/CP8A, and the
+semantics of ADR-0009, ADR-0010 and ADR-0014.
+
+## Amendment, 17 December 2026: a month without Pay Item lines (board 2431c098)
+
+Status: plan revision 1 of board item 2431c098 approved by the reporter; implementation candidate. PCB review outcome:
+pending. This is a statutory Malaysian PCB calculation change and needs a review by someone who knows Malaysian PCB before
+release. No review result is recorded here.
+
+Before: the country pack refused any month whose list of original Pay Item lines was empty ("original Pay Item lines are
+unavailable"), and the whole employee was held, so no month of the year was recalculated. The evidence rule above
+("missing values are not treated as zero") stays. This amendment adds one rule for Recalculate Income Tax (the preview and
+its confirmation only; `keepUnitemised` in the replay input):
+
+1. Zero month. A month with no Pay Item lines whose saved gross pay is 0.00 AND whose saved other deductions are 0.00 is
+   replayed as an ordinary month with no lines: every figure is 0.00, and its relief, noncash ownership and reconciliation
+   checks still apply. It is a verified zero, not an assumption, and carries no warning. Its revision records
+   `provenance: 'zero_month'` (an additive key outside the comparison, so an unchanged month writes no new revision).
+2. Kept as processed. A month with no Pay Item lines that paid something keeps its saved tax basis unchanged. The saved
+   basis is, in this order: the month's current Income Tax Correction; else, for imported history, its accepted import
+   projection (state ready, bound to the saved cash base); else, for a native payslip, the processing stamps live
+   payroll's year to date already reads for it: `bases.pcb` (cash base = `bases.pcb` less the month's cumulative taxable
+   benefits, board d9ded29c), `exemptionUsed` (processing stamps it only when a code was used, so an absent key means none
+   used), `lp` (absent reads 0, as the year-to-date fold reads it) and `pcbNonCash`. The month's taxable income is that
+   cash base plus the benefits it owns and its exempt income is its saved PCB_ exemption usage: the same figures the
+   screen already shows as the month's earlier figure, so its difference is 0.00. Its saved exemption usage (PCB_ and LP_)
+   is added to the year's running exemption ledger exactly as saved, with no cap applied again, and its benefit ownership
+   continues the noncash accumulation, so the later months' annual limits see what was actually used. The other months are
+   recalculated as before. No correction is written for a kept month: its payslip, PCB paid, issued payslips and effective
+   tax basis are unchanged, and later payroll keeps reading it as processed. The employee is confirmable and shows
+   "Completed with warning". The confirmation records each kept month (month, taxable and exempt figures used, and where
+   they came from) in the employee's completed event and in the `payroll.tax-basis.corrected` event payload
+   (`keptAsProcessed`), with the confirming user and time. Recalculation history shows them: the recalculation's detail
+   page lists each kept month (employee, month, "Kept as processed", taxable and exempt income used, who confirmed it
+   and when), read from that event, and the run's history row counts them (the count is kept on each batch's final
+   event when it finishes). Every confirmed employee gets that event, whether or not any revision is written.
+3. Still held, as before. A paid month whose saved basis is missing (for example a native payslip without a `bases.pcb`
+   stamp, or a held import projection), does not validate, or has an earlier correction that no longer applies (its
+   payslip changed after the correction) is refused with the unchanged message, and the employee stays on hold. A missing
+   value is never replaced by zero.
+
+Worked example (fictional). January to October 2026. Every month pays basic RM4,000.00 and a travel allowance RM500.00
+except September, which paid RM4,200.00 but kept no Pay Item lines; payroll processed September with `bases.pcb`
+4,200.00 and no exemption used. Today travel is set as exempt under an annual limit of RM6,000.00, and no earlier
+employer used it. Recalculated months: taxable RM4,000.00 and exempt RM500.00 each (January to October less September:
+9 × RM500.00 = RM4,500.00, within the limit). September is kept: taxable RM4,200.00, exempt RM0.00. Year to date to
+October: taxable 9 × 4,000.00 + 4,200.00 = RM40,200.00, exempt RM4,500.00. Had September been read as RM0.00, the year's
+taxable income would be RM36,000.00, RM4,200.00 lower than what was paid and reported. If September's stamps had recorded
+RM300.00 of that travel exemption, October would see RM300.00 more of the limit used.
+
+Unchanged: every other refusal (lines that do not reconcile to the saved totals, a missing or archived Pay Item, noncash
+or relief ownership, rules, openings); the import projection, the open-run replay and the review bounds still refuse a
+month without lines; the LHDN formula, rounding, PCB already paid, issued payslips, EA/CP8D rules and the semantics of
+ADR-0009, ADR-0010 and ADR-0014. When the month's Pay Item detail is restored (reprocessing the payslip, or re-importing
+the month with lines), the next recalculation recalculates it fully; nothing is locked.

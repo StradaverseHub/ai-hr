@@ -70,6 +70,9 @@ describe('the submission field is what decides the override', () => {
       'my.cp8d',
       'my.epf',
       'my.hrd-levy',
+      // Board b8b9972e — Borang SIP 2 and SIP 2A are PERKESO filings too: listed, not loosened.
+      'my.sip-2',
+      'my.sip-2a',
       'my.sip-contribution',
       'my.socso-eis',
     ]);

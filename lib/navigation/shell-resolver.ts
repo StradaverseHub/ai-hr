@@ -1,5 +1,5 @@
 /** Pure presentation policy over server-resolved capabilities; never grants page/service access. */
-import { modulePackById } from '@/packs/registry';
+import { modulePackById, type CommandEntryDescriptor } from '@/packs/registry';
 import { navigationPlacement } from '@/lib/navigation-workspaces';
 import { isSecurityDestination, securityDestinationAllowed } from '@/lib/security-center-navigation';
 import { V9_AUTOMATION_NAVIGATION, V9_NAVIGATION, V9_SHARED_NAVIGATION, type V9NavigationPermissions } from '@/lib/lifecycle-v9-navigation';
@@ -68,6 +68,13 @@ export type ShellNavigationFacts = {
   privateCaseHandler?: boolean;
   /** Recruitment slice 7: the viewer may refer candidates (an active employment in a company with Recruitment). */
   referralPortal?: boolean;
+  /** Board 132ddc4b — the viewer holds "Answer support tickets" for at least one company (app.support_desk_company_ids,
+   * read in the shell's one navigation statement). Only then is the Support Desk row offered; absent (a caller that
+   * does not read it) keeps the stage 1 rule, HR administrators. /support/desk refuses on its own either way. */
+  supportDeskAccess?: boolean;
+  /** 6e7d2d2f: Payroll › Transaction Submission is offered to payroll administrators and to a login with an active
+   * submitter grant or a reviewer row (app/layout.tsx, core/shell-navigation-access.ts). */
+  payrollSubmissionAccess?: boolean;
   probationAccess?: {page:boolean;configure:boolean;intake?:boolean;access?:boolean};
   contractStaffAccess?: {page:boolean;configure:boolean;intake?:boolean;automation?:boolean;postings?:boolean};
   offboardingPostingsAccess?:boolean;
@@ -80,6 +87,8 @@ export type ShellNavigationFacts = {
 
 export type ShellNavigationResolution = {
   destinations: ChildItem[];
+  /** Board f25224d0: pack Quick actions entries, filtered by the same destination answer as the pack's menu rows. */
+  commandEntries: CommandEntryDescriptor[];
   lifecycleNavigation: ChildItem[];
   canSeeChild: (row: ChildItem) => boolean;
 };
@@ -118,6 +127,8 @@ export function resolveShellNavigation({
   feedbackAccess = true,
   privateCaseHandler = false,
   referralPortal = false,
+  supportDeskAccess,
+  payrollSubmissionAccess = false,
 }: ShellNavigationFacts): ShellNavigationResolution {
   /**
    * Is this row's owning module on the tenant's plan? (ADR-0077 slice 4.)
@@ -133,12 +144,12 @@ export function resolveShellNavigation({
   };
   // Per-child visibility for flyout nodes (per-child gating vs. whole-group gating). Role gating and
   // module gating are ANDed: a row needs both the role AND the module to appear.
-  const securityAccess={admin:canAdministerSecurity,configure:canConfigureAccess,provision:canProvisionUsers,passwordPolicy:canConfigurePasswordPolicy};
+  const securityAccess={admin:canAdministerSecurity,configure:canConfigureAccess,provision:canProvisionUsers,passwordPolicy:canConfigurePasswordPolicy,errors:canProvisionUsers};
   // Issue 17: the AI Centre row is also the only way to Operations and Administration, so an actual HR
   // administrator (whose requireAdmin pages those are) keeps it without the Assistant grant or module; /assistant
   // then shows its unavailable home with the centre's tabs, and every page still checks for itself.
   const canSeeChild = (c: ChildItem) => (c.href === '/assistant' && canAdministerAi) ||
-    (!isSecurityDestination(c.href)||securityDestinationAllowed(c.href,securityAccess)) && moduleAllows(c.href) && (c.href !== '/lifecycle/v9'||onboardingV9Access) && (c.href !== '/assistant' || assistantAccess) && (c.href !== '/feedback' || feedbackAccess) && (c.href !== '/cases' || privateCaseHandler) && (c.href !== '/me/referrals' || referralPortal) && (!c.href.startsWith('/letters/')||letterDestinations.includes(c.href)) && (!c.href.startsWith('/lifecycle/onboarding')||onboardingAccess) && (c.href!=='/lifecycle/requisitions/onboarding'||onboardingRequisitionsAccess) && (c.href!=='/admin/lifecycle/onboarding'||onboardingAccess) && (c.href!=='/admin/lifecycle/onboarding/groups'||onboardingAccess||onboardingMaster) && (c.href!=='/admin/lifecycle/onboarding/access'||onboardingMaster) && (c.loginPresentationOnly ? canConfigureLoginPresentation : c.identityEmailOnly ? canPreviewIdentityEmail || canConfigureIdentityEmail : c.href === MY_TEAM_ROW.href ? canAccessTeam : c.href === PERFORMANCE_ADMIN_ROW.href ? canAdministerOnehr : c.href === RECRUITMENT_ROW.href ? canAdministerRecruitment : c.href === '/admin/personnel/profile-changes' ? canReviewProfileChanges : c.href === AI_PROVIDER_HREF ? canConfigureAiProvider : isAiAdministrationHref(c.href) ? canAdministerAi : c.adminOnly ? isAdmin : c.managerUp ? isAdmin || canApprove || c.href === '/approvals' && (hasAssignedAttendanceApproval||hasAssignedApproval) : true);
+    (!isSecurityDestination(c.href)||securityDestinationAllowed(c.href,securityAccess)) && moduleAllows(c.href) && (c.href !== '/lifecycle/v9'||onboardingV9Access) && (c.href !== '/assistant' || assistantAccess) && (c.href !== '/feedback' || feedbackAccess) && (c.href !== '/cases' || privateCaseHandler) && (c.href !== '/me/referrals' || referralPortal) && (c.href !== '/payroll/transaction-submission' || payrollSubmissionAccess) && (!c.href.startsWith('/letters/')||letterDestinations.includes(c.href)) && (!c.href.startsWith('/lifecycle/onboarding')||onboardingAccess) && (c.href!=='/lifecycle/requisitions/onboarding'||onboardingRequisitionsAccess) && (c.href!=='/admin/lifecycle/onboarding'||onboardingAccess) && (c.href!=='/admin/lifecycle/onboarding/groups'||onboardingAccess||onboardingMaster) && (c.href!=='/admin/lifecycle/onboarding/access'||onboardingMaster) && (c.loginPresentationOnly ? canConfigureLoginPresentation : c.identityEmailOnly ? canPreviewIdentityEmail || canConfigureIdentityEmail : c.href === MY_TEAM_ROW.href ? canAccessTeam : c.href === PERFORMANCE_ADMIN_ROW.href ? canAdministerOnehr : c.href === RECRUITMENT_ROW.href ? canAdministerRecruitment : c.href === '/support/desk' ? (supportDeskAccess ?? isAdmin) : c.href === '/admin/personnel/profile-changes' ? canReviewProfileChanges : c.href === AI_PROVIDER_HREF ? canConfigureAiProvider : isAiAdministrationHref(c.href) ? canAdministerAi : c.adminOnly ? isAdmin : c.managerUp ? isAdmin || canApprove || c.href === '/approvals' && (hasAssignedAttendanceApproval||hasAssignedApproval) : true);
   // The former audience inventory still supplies its original visibility boundaries.
   // Only authorized rows are handed to the workspace placement owner below.
   const authorizedGroups = GROUPS
@@ -188,7 +199,9 @@ export function resolveShellNavigation({
   });
   // ADR 2026-11-15-probation-shared-automation, decision 1: the shared builders, for anyone who configures at least one
   // module (existing facts: Probation and Contract staff configure, On/Off Boarding V9 administration).
-  // Settings keep their V9 gate; obsolete builder aliases are not mounted.
+  // Settings keep their V9 gate; obsolete builder aliases are not mounted. Board 4c00b112 moved where they are shown
+  // (On/Off Boarding › Configuration › HR Automation, lib/navigation-workspaces.ts), never who sees them: a viewer with
+  // only one of these facts sees On/Off Boarding holding just this submenu, and gains no other On/Off Boarding row.
   const v9Administration = onboardingV9Access && !!onboardingV9Navigation?.administration;
   const automationRows: ChildItem[] = [
     ...(probationAccess.configure || (contractStaffAccess.automation ?? contractStaffAccess.configure) || v9Administration ? AUTOMATION_NAVIGATION : []),
@@ -198,6 +211,8 @@ export function resolveShellNavigation({
   ];
   const rewardRows = modulePackById('rewards')!.navLinks!
     .filter(row => rewardDestinations.includes(row.href) && moduleAllows(row.href));
+  const commandEntries = (modulePackById('rewards')!.commandEntries ?? [])
+    .filter(entry => rewardDestinations.includes(entry.href) && moduleAllows(entry.href));
   // The lifecycle pack's own builder rows are replaced by the V9 presentation above, including the builder views
   // placed in the shared Configuration section (automationRows), so they are dropped here like every onboarding row.
   // Settings moved placement too: suppress its legacy pack row before mounting it exactly once
@@ -208,5 +223,5 @@ export function resolveShellNavigation({
     const placement = navigationPlacement(row.href);
     return !v9AutomationHrefs.has(row.href) && (!placement || !('module' in placement) || placement.module !== 'onboarding');
   }), ...ADDITIONAL_ROWS.filter(canSeeChild), ...lifecycleNavigation, ...lifecycleShared, ...scopedLifecycleRows, ...automationRows, ...rewardRows];
-  return { destinations, lifecycleNavigation, canSeeChild };
+  return { destinations, commandEntries, lifecycleNavigation, canSeeChild };
 }

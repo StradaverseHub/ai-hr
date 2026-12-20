@@ -8,12 +8,13 @@ import en from '../messages/en.json';import ms from '../messages/ms.json';import
 import {SectionImport} from '../app/admin/personnel/import/section-import';
 import type {ImportReference} from '../app/admin/personnel/import/employee-import';
 import type {SectionImportPreview,SectionImportResult} from '../lib/import-sections';
+import {typedCatalogues} from './helpers/message-catalogues';
 const mocks=vi.hoisted(()=>({read:vi.fn(),validate:vi.fn(),commit:vi.fn()}));
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:vi.fn()})}));
 vi.mock('../lib/import-file',async original=>({...await original<typeof import('../lib/import-file')>(),readImportFile:mocks.read}));
 vi.mock('../app/admin/personnel/import/section-actions',()=>({validateSectionAction:mocks.validate,commitSectionAction:mocks.commit,registerRecordsAction:vi.fn()}));
 const reference:ImportReference={departments:[],positions:[],costCenters:[],states:[],countries:[],nationalities:[],relationships:[],familyRelationships:[]};
-const catalogs={en,ms,zh,ta,th,vi:viMessages};type Locale=keyof typeof catalogs;
+const catalogs=typedCatalogues({en,ms,zh,ta,th,vi:viMessages});type Locale=keyof typeof catalogs;
 const familyCsv='employee_code,full_name,relationship,date_of_birth\nPR15-EMPLOYEE,Fictional same child,child,2016-02-03\nPR15-EMPLOYEE,Fictional same child,child,2018-04-05\n';
 const familyPreview:SectionImportPreview={section:'family',total:2,updateCount:2,skipCount:0,createCount:0,missingColumns:[],fileErrors:[],rows:['2016-02-03','2018-04-05'].map((date,row)=>({rowNum:row+1,employeeCode:'PR15-EMPLOYEE',employeeName:'Fictional Employee',verdict:'update',ok:true,errors:[],warnings:[],changes:['family_member'],proposed:[{column:'full_name',value:'Fictional same child'},{column:'date_of_birth',value:date}]}))};
 async function apply(locale:Locale,preview:SectionImportPreview,text=familyCsv){

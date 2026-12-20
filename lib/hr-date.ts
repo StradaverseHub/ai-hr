@@ -30,6 +30,19 @@ export function addCalendarMonths(day: string, months: number): string {
   return value;
 }
 
+/**
+ * Board f9b437f4 — whole years from one calendar day to a later one (an age on a day): the year difference, less one
+ * when the later day falls before the anniversary in its own year. Same reckoning as the payroll kernel's age at the
+ * period end, so a 29 February anniversary counts from 1 March in a common year. Null when either day is not a real
+ * calendar day or `to` is before `from` (an age that cannot be stated is never guessed).
+ */
+export function fullYearsBetween(from: string, to: string): number | null {
+  if (!isCalendarDate(from) || !isCalendarDate(to) || to < from) return null;
+  const [fy, fm, fd] = from.split('-').map(Number);
+  const [ty, tm, td] = to.split('-').map(Number);
+  return ty - fy - (tm < fm || (tm === fm && td < fd) ? 1 : 0);
+}
+
 /** "Today" in the tenant's local (Asia/Kuala_Lumpur) calendar as ISO yyyy-mm-dd. */
 export function todayInKualaLumpur(now: Date = new Date()): string {
   // en-CA yields yyyy-mm-dd; the timeZone shifts the wall-clock date to MYT before formatting.
@@ -96,5 +109,18 @@ export function formatPayPeriodMonth(payPeriod: string, locale: string): string 
   if (!m) return payPeriod;
   return dateTimeFormatter(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
     new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1)),
+  );
+}
+
+/**
+ * c44996cc — a calendar day ('YYYY-MM-DD', e.g. an effective Resignation Date) in words in the reader's locale:
+ * "31 October 2026". Same rule as `formatPayPeriodMonth`: a calendar day is not an instant, so it is formatted against a
+ * synthetic UTC date with a UTC formatter. English reads day-month-year as the product's other dates do (en-GB), never
+ * the US month-first order. Anything that is not a calendar day is returned unchanged.
+ */
+export function formatCalendarDayLong(day: string, locale: string): string {
+  if (!isCalendarDate(day)) return day;
+  return dateTimeFormatter(locale === 'en' ? 'en-GB' : locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)))),
   );
 }

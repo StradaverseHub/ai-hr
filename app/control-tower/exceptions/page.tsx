@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/authz';
 import { proposeActions } from '@/core/agent-actions';
 import { acknowledgedBlocksForPeriods, type AcknowledgedBlock } from '@/core/loops/grouped-dispositions';
 import { allowedCompanies } from '@/core/read';
+import { isRoleCovered } from '@/core/admin-company-scope';
 import { Button, Card, EmployeeCode, ErrorBanner, PageHeader, SectionHeader, btnGhost, btnPrimary, inputCls, pageWideCls } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { formatMoney } from '@/lib/money';
@@ -90,7 +91,7 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
     const [view, proposals, companies] = await Promise.all([
       groupedExceptions(s, { focus: focusKey, page: pageNo }),
       proposeActions(s),
-      allowedCompanies(s).then(rows => rows.map(row => row.id)).catch(() => [] as string[]),
+      allowedCompanies(s).then(rows => rows.filter(isRoleCovered).map(row => row.id)).catch(() => [] as string[]),
     ]);
     // The acknowledged blocks of the newest ACK_PERIODS months with an open block, for the companies the viewer may see:
     // every month in one read and one transaction (core/loops/grouped-dispositions.ts acknowledgedBlocksForPeriods), not

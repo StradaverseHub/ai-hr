@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import type postgres from 'postgres';
 import type {SessionContext} from '../db/client';
 import {readIndividualImportWorkbook, IndividualImportReadFailure} from '../lib/individual-import-read';
-import type {IndividualImportJob} from '../lib/individual-import-job';
+import {addIndividualImportMetrics, INDIVIDUAL_IMPORT_CANCELLED, type IndividualImportJob, type IndividualImportMetrics} from '../lib/individual-import-job';
 import type {IndividualImportMethod} from '../lib/payroll-txn-import-schema';
 import {
   confirmIndividualImportStep, handBackIndividualImportRevert, individualImportErrorCode, IndividualImportError,
@@ -19,6 +19,8 @@ type QueuedJob = IndividualImportJob & {
   method: IndividualImportMethod;
   source_hash: string;
   template_version: number;
+  cancel_requested_at: Date | null;
+  metrics: IndividualImportMetrics | null;
 };
 
 /** Board 0ec0ee00 — test seams; production passes none. */
@@ -32,6 +34,8 @@ export type IndividualImportTickOptions = {
   timings?: number[];
   /** The owner step deadline (core/owner-step-deadline.ts) in milliseconds. */
   ownerDeadlineMs?: number;
+  /** Board 3da1419c — called once a workbook is marked validating, before it is checked (a Stop Import may arrive here). */
+  beforeValidate?: (job: {id: string}) => Promise<void> | void;
 };
 /** A step is tried this many times before the batch is stopped; a refusal of its own data is not retried. */
 const STEP_ATTEMPTS = 3;
@@ -78,47 +82,83 @@ export async function runIndividualImportTick(
     if (!lock?.ok) return false;
     try {
       const [job] = await claimStep(connection<QueuedJob[]>`
-        select id, tenant_id, created_by, company_ids, context, revert_context, source_name, source_hash, method, template_version, state, attempt_id
+        select id, tenant_id, created_by, company_ids, context, revert_context, source_name, source_hash, method, template_version, state, attempt_id,
+          cancel_requested_at, metrics
         from payroll_individual_import_job where state in ('pending', 'validating', 'confirmed', 'importing', 'reverting')
-        order by created_at, id limit 1`, 'the Individual import claim');
+        order by cancel_requested_at is null, created_at, id limit 1`, 'the Individual import claim');
       if (!job) return false;
       if (job.state === 'reverting') {
         await revertTick(connection, job, refreshContext, options, retryDelayMs, own);
         return true;
       }
       let ctx: SessionContext | null = null;
+      // Board 3da1419c — Stop Import. A requested stop is honoured before validation and before each write step: an
+      // attempt already made is stopped as a step failure would stop it (rows written stay, and stay revertable), then
+      // the batch records that it was cancelled. A batch that completed meanwhile stays completed.
+      const cancelRequested = async () => Boolean((await own(connection<{c: boolean}[]>`select cancel_requested_at is not null as c from payroll_individual_import_job where id = ${job.id}`, 'the Individual import stop check'))[0]?.c);
+      const finishCancelled = async (stepCtx: SessionContext, attemptId: string | null, metrics: IndividualImportMetrics | null, method?: IndividualImportMethod) => {
+        const state = attemptId ? await stopIndividualImport(stepCtx, {id: attemptId, scopeIds: job.company_ids, reason: INDIVIDUAL_IMPORT_CANCELLED}) : 'stopped';
+        const done = state === 'completed';
+        await own(connection`update payroll_individual_import_job set attempt_id = coalesce(attempt_id, ${attemptId}::uuid), method = coalesce(${method ?? null}, method), state = ${done ? 'completed' : 'stopped'},
+          error = ${done ? null : INDIVIDUAL_IMPORT_CANCELLED}, cancelled_at = case when ${done} then null else now() end, finished_at = now(),
+          metrics = ${JSON.stringify(metrics ?? job.metrics ?? {})}::text::jsonb where id = ${job.id}`, 'the Individual import state');
+      };
       try {
         ctx = await refreshContext({...job.context, tenantId: job.tenant_id, userId: job.created_by});
         if (!await readIndividualImportJob(ctx, job.id, job.company_ids)) throw new IndividualImportError('importAccessDenied');
+        if (job.cancel_requested_at) {
+          await finishCancelled(ctx, job.state === 'confirmed' || job.state === 'importing' ? job.attempt_id : null, null);
+          return true;
+        }
         if (job.state === 'pending' || job.state === 'validating') {
           await own(connection`update payroll_individual_import_job set state = 'validating', started_at = coalesce(started_at, now()) where id = ${job.id}`, 'the Individual import state');
+          await options.beforeValidate?.({id: job.id});
+          const checking = Date.now();
           const [payload] = await own(connection<{source: Buffer}[]>`select source from payroll_individual_import_job where id = ${job.id}`, 'the Individual import source read');
           if (createHash('sha256').update(payload.source).digest('hex') !== job.source_hash) throw new IndividualImportError('fileReadError');
           // 0ec0ee00 — only the transaction sheet is measured and read; the template's reference sheets are ignored.
-          const text = await readIndividualImportWorkbook(new Uint8Array(payload.source), job.source_name, job.method);
+          // 6e53dd5f — the layout is the file's own (its headings), not a choice made at upload; the job records it.
+          const text = await readIndividualImportWorkbook(new Uint8Array(payload.source), job.source_name);
           const attempt = await validateIndividualImport(ctx, {
-            operationId: job.id, sourceName: job.source_name, csv: text, method: job.method, scopeIds: job.company_ids,
+            operationId: job.id, sourceName: job.source_name, csv: text, scopeIds: job.company_ids,
             allowPreviousDaily: job.template_version === 1,
           });
           const error = attempt.preview.fileError ?? (attempt.preview.valid ? null : 'noValidRows');
-          await own(connection`update payroll_individual_import_job set attempt_id = ${attempt.id},
+          const metrics = addIndividualImportMetrics(job.metrics, {validateMs: Date.now() - checking});
+          // A stop asked for while the file was being checked: the checked attempt is stopped, nothing is written.
+          if (!error && await cancelRequested()) {
+            await finishCancelled(ctx, attempt.id, metrics, attempt.method);
+            return true;
+          }
+          const [moved] = await own(connection<{id: string}[]>`update payroll_individual_import_job set attempt_id = ${attempt.id}, method = ${attempt.method},
             state = ${error ? 'failed' : 'ready'}, error = ${error},
-            finished_at = case when ${Boolean(error)} then now() else null end where id = ${job.id}`, 'the Individual import state');
+            finished_at = case when ${Boolean(error)} then now() else null end,
+            metrics = ${JSON.stringify(metrics)}::text::jsonb
+            where id = ${job.id} and (cancel_requested_at is null or ${Boolean(error)}) returning id`, 'the Individual import state');
+          // The stop arrived after the check above: honour it rather than leave a ready batch with a stop request.
+          if (!moved) await finishCancelled(ctx, attempt.id, metrics, attempt.method);
           return true;
         }
         if (!job.attempt_id) throw new IndividualImportError('importFailed');
-        if (job.state === 'confirmed') await own(connection`update payroll_individual_import_job set state = 'importing', processed = 0 where id = ${job.id}`, 'the Individual import state');
+        if (job.state === 'confirmed') await own(connection`update payroll_individual_import_job set state = 'importing', processed = 0, import_started_at = coalesce(import_started_at, now()) where id = ${job.id}`, 'the Individual import state');
         const stepCtx = ctx;
+        const tickStarted = Date.now(), writes: number[] = [], lockWaits: number[] = [];
+        let stopSeen = false;
         const progress: IndividualImportProgress = await withRetries(async () => {
           await options.beforeStep?.({id: job.id, state: 'importing'});
-          return confirmIndividualImportStep(stepCtx, {id: job.attempt_id!, scopeIds: job.company_ids}, {tickMs: options.tickMs, timings: options.timings});
+          return confirmIndividualImportStep(stepCtx, {id: job.attempt_id!, scopeIds: job.company_ids}, {tickMs: options.tickMs, timings: writes, lockWaits,
+            cancelled: async () => stopSeen ||= await cancelRequested()});
         }, retryDelayMs);
+        options.timings?.push(...writes);
+        const metrics = JSON.stringify(addIndividualImportMetrics(job.metrics, {tickMs: Date.now() - tickStarted, writes, lockWaits}));
         if (progress.state === 'completed') {
-          await own(connection`update payroll_individual_import_job set state = 'completed', processed = ${progress.processed}, finished_at = now() where id = ${job.id}`, 'the Individual import state');
+          await own(connection`update payroll_individual_import_job set state = 'completed', processed = ${progress.processed}, finished_at = now(), metrics = ${metrics}::text::jsonb where id = ${job.id}`, 'the Individual import state');
         } else if (progress.state === 'stopped') {
-          await own(connection`update payroll_individual_import_job set state = 'stopped', processed = ${progress.processed}, error = coalesce(error, 'importStopped'), finished_at = now() where id = ${job.id}`, 'the Individual import state');
+          await own(connection`update payroll_individual_import_job set state = 'stopped', processed = ${progress.processed}, error = coalesce(error, 'importStopped'), finished_at = now(), metrics = ${metrics}::text::jsonb where id = ${job.id}`, 'the Individual import state');
+        } else if (stopSeen) {
+          await finishCancelled(stepCtx, job.attempt_id, JSON.parse(metrics) as IndividualImportMetrics);
         } else {
-          await own(connection`update payroll_individual_import_job set processed = ${progress.processed} where id = ${job.id}`, 'the Individual import state');
+          await own(connection`update payroll_individual_import_job set processed = ${progress.processed}, metrics = ${metrics}::text::jsonb where id = ${job.id}`, 'the Individual import state');
         }
       } catch (error) {
         // An unresponsive owner connection is the worker's failure, not the batch's: the job keeps its state and the

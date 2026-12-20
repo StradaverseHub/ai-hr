@@ -1,0 +1,50 @@
+<meta charset="utf-8">
+<title>7662ab33 - A review is opened only when ready, and shows who opened it</title>
+<!--
+  Board 7662ab33, plan revision 1. Sketch only. The "now" row is the reporter's own screenshot content
+  (staging review d6c2c3f0). Everything inline: scripts/mockup/render.ts blocks external requests.
+-->
+<style>
+  :root{--fg:#1a1a22;--mf:#63636f;--border:#e7e8f1;--muted:#f5f5f7;--accent:#c2410c;
+        --ok:#047857;--okbg:#d1fae5;--bad:#b91c1c;--badbg:#fee2e2;--badb:#fca5a5;--goodb:#86efac}
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px 30px;background:#fff;color:var(--fg);width:1320px;
+       font:13px/1.45 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .panel{border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:16px}
+  .panel.bad{border-color:var(--badb)}.panel.good{border-color:var(--goodb)}
+  .ph{padding:8px 12px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+  .bad .ph{background:#fef2f2;color:#991b1b}.good .ph{background:#f0fdf4;color:#166534}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mf);padding:8px 10px;background:var(--muted);font-weight:600}
+  td{padding:10px;border-top:1px solid var(--border);vertical-align:middle}
+  .em{color:var(--mf);font-size:11.5px}
+  .st{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+  .rel{background:var(--okbg);color:var(--ok)}.nr{background:var(--badbg);color:var(--bad)}.op{background:#e0e7ff;color:#3730a3}
+  .chk{display:inline-flex;gap:3px;margin:0 6px 3px 0;font-size:11.5px;white-space:nowrap}
+  .y{color:var(--ok);font-weight:700}.n{color:var(--bad);font-weight:700}.nl{color:var(--bad);text-decoration:underline}
+  .x{color:var(--bad);font-weight:600}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .box{border:1px solid var(--border);border-radius:12px;padding:14px}
+  .box h4{margin:0 0 6px;font-size:13.5px}.box p{margin:0 0 8px;color:var(--mf);font-size:12.5px}
+  .refuse{background:#fef2f2;border:1px solid var(--badb);border-radius:8px;padding:9px 11px;font-size:12.5px;color:#7f1d1d}
+</style>
+
+<div class="panel bad"><div class="ph">Now: Review Set-up says Released, although nobody released it</div>
+<table><thead><tr><th>Company</th><th>Business Unit</th><th>Cycle</th><th>Snapshot date</th><th>Set-up progress</th><th>Status</th><th>Released on</th><th>Released by</th></tr></thead>
+<tbody><tr><td>Chin Hin Construction Engineering Sdn Bhd</td><td class="x">GCHCE</td><td class="x">2025 Annual Compensation Review</td><td>2026-11-04</td><td class="x">Done before tracking began</td><td><span class="st rel">Released</span></td><td class="x">—</td><td class="x">—</td></tr></tbody></table></div>
+
+<div class="panel good"><div class="ph">After: the same review, with its real check results</div>
+<table><thead><tr><th>Company</th><th>Business Unit</th><th>Reward year</th><th>Snapshot date</th><th style="width:36%">Readiness checks</th><th>Status</th><th>Opened on</th><th>Opened by</th></tr></thead>
+<tbody><tr><td>Chin Hin Construction Engineering Sdn Bhd</td><td>CHCE<div class="em">Chin Hin Construction Engineering Grp of Companies</div></td><td>2026</td><td>2026-11-04</td>
+<td><span class="chk"><span class="n">✕</span><span class="nl">PAT</span></span><span class="chk"><span class="n">✕</span><span class="nl">Company CEO</span></span><span class="chk"><span class="n">✕</span><span class="nl">BU CEO</span></span><span class="chk"><span class="n">✕</span><span class="nl">Approval roles: EC, Payroll</span></span><span class="chk"><span class="y">✓</span>Group Rewards</span><span class="chk"><span class="n">✕</span><span class="nl">Data blockers</span></span></td>
+<td><span class="st nr">Not ready</span></td><td>—</td><td>—</td></tr></tbody></table></div>
+
+<div class="two">
+  <div class="box"><h4>Opening it now is refused without a reason</h4>
+    <p>Pressing Open on this review:</p>
+    <div class="refuse">Not opened. Missing: PAT inputs for 2026, Company CEO, BU CEO, Executive Chairman, Payroll; data blockers remain. Fix these, or enter a reason to open anyway.</div>
+    <p style="margin-top:8px">With a reason, it opens and Activity records who, when and why.</p></div>
+  <div class="box"><h4>When a review really is opened</h4>
+    <table><tbody><tr><td>Company 04</td><td><span class="st op">Opened to Company CEO</span></td><td>2 Oct 2026</td><td>Example Rewards</td></tr></tbody></table>
+    <p style="margin-top:8px">Reviews that reached the Company CEO before tracking existed show "Opened to Company CEO" with "Not recorded" for the date and name. They are never shown as opened just because they are old.</p></div>
+</div>

@@ -99,3 +99,26 @@ it('refuses a plan the creator cannot see before taking the company-year lock, a
  const [counts]=await owner.db.execute<{mine:number;theirs:number}>(sql`select count(*) filter(where tenant_id=${b.tenantId}::uuid)::int as mine,count(*) filter(where tenant_id=${other.tenantId}::uuid)::int as theirs from reward_unit`);
  expect(counts).toEqual({mine:1,theirs:0});
 });
+
+/** Migration 7710 (board 9f987772): the creation lease and its readers are owner-only; the application role executes
+ * only the creator's worker check, the completion reader and writer, and the creator's Review Set-up projection. None
+ * is executable by PUBLIC, and every role that evaluates the new owner policies may run their predicates. */
+it('keeps the 7710 creation lease owner-only and grants its definers to the application role only where it calls them',async()=>{
+ const appFacing=['app.reward_config_review_creation_allowed(uuid)','app.reward_config_created_unit_source(uuid)',
+  'app.reward_config_created_unit_complete(uuid,jsonb,jsonb,text,jsonb,bigint,bigint)','app.reward_config_creator_unit_ids()','app.reward_config_creator_setup_rows()'];
+ const ownerOnly=['app.reward_config_creation_company()','app.reward_config_creation_group()','app.reward_config_created_unit(uuid)',
+  'app.reward_config_group_rewards_reachable()','app.reward_config_onehr_source(uuid,uuid,integer)'];
+ for(const fn of [...appFacing,...ownerOnly])expect(await publicExecute(fn),fn).toBe(false);
+ for(const fn of appFacing)expect(await execute('ai_hr_app',fn),fn).toBe(true);
+ for(const fn of ownerOnly)expect(await execute('ai_hr_app',fn),fn).toBe(false);
+ for(const role of ['ai_hr_reward_setup_reader','ai_hr_reward_upload_reader'])for(const fn of [...appFacing,...ownerOnly])expect(await execute(role,fn),role+' '+fn).toBe(false);
+ const [lease]=await owner.client<{app:boolean;force:boolean;rls:boolean}[]>`select has_table_privilege('ai_hr_app','app.reward_config_creation_lease','SELECT,INSERT,UPDATE,DELETE') as app,
+  relforcerowsecurity as force,relrowsecurity as rls from pg_class where oid='app.reward_config_creation_lease'::regclass`;
+ expect(lease).toEqual({app:false,force:true,rls:true});
+ const policies=await owner.client<{policy:string;roles:string[]}[]>`select polname::text as policy,array(select rolname::text from pg_roles where oid=any(polroles) order by 1) as roles from pg_policy
+  where polname in('reward_config_creation_lease_owner','reward_config_creation_cycle_read','reward_config_creation_cycle_insert','reward_config_creation_year_insert',
+   'reward_config_creator_governance_read','reward_config_creator_history_read') order by 1`;
+ expect(policies).toEqual(['reward_config_creation_cycle_insert','reward_config_creation_cycle_read','reward_config_creation_lease_owner','reward_config_creation_year_insert',
+  'reward_config_creator_governance_read','reward_config_creator_history_read'].map(policy=>({policy,roles:['ai_hr_owner']})));
+ for(const fn of ['app.reward_config_creation_company()','app.reward_config_creation_group()','app.reward_config_creator_unit_ids()']){const needs=await policyNeeds(fn);expect(needs.filter(n=>!n.execute),fn).toEqual([]);}
+});

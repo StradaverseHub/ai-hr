@@ -7,19 +7,23 @@ import { tenantMutation } from '../db/tenant-mutation';
  * Each mutation runs via withTenant and appends a domain event (substrate discipline,
  * ADR-0006). RLS (migration 0002) requires an admin role for these writes.
  */
-import { and, desc, eq, getTableName, inArray, isNotNull, isNull, or, sql, type AnyColumn } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, getTableName, inArray, isNotNull, isNull, or, sql, type AnyColumn } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { randomUUID } from 'node:crypto';
+import { isAdmin } from '../lib/authz-model';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { inTenantTransaction } from './tenant-transaction';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import { lockAccessConfigurationWriteTx } from './access-configuration-lock';
 import { actorOf, appendEvent } from '../db/events';
+import { assertAiMarkChangedByPerson } from './ai-sensitivity';
 // ADR-0077 slice 5 — the per-company install hook (see createCompany).
 import { companyInstallersFor } from './module-activation';
 import { CrossCompanyError } from './org';
-import { isEssViewComponentKey, type EssViewConfig } from './ess-view';
-import { normalizeLeaveFormulaConfig, type LeaveFormulaConfig } from './leave-formula';
 import { isLeaveColorToken, isLeaveIconKey } from '@/lib/leave-visual-keys';
+import { isLeaveCategory, type LeaveCategory } from '../lib/leave-category';
 import { isCurrencyCode } from '../lib/currencies';
+import { ORGANISATION_NAME_DEFAULTS } from '../lib/organisation-names';
 import { pgErrorChain, pgSqlState, isDatabaseError } from '../lib/db-error';
 // f1bbc572 — the tokens a label refusal may travel as, so the client can say it in the reader's language
 // instead of forwarding the driver's SQL. Pure module (the lib/leave-visual precedent above).
@@ -54,7 +58,6 @@ import {
   // test, because a tenant's statutory types are rarely coded the way the pack seeds them.
   EMERGENCY_LEAVE_CODE,
   STATUTORY_APPLY_ROLES,
-  isStatutoryApplyType,
   // r301 (83511d3b) — role-first identity, for the Replacement Leave auto-approve refusal.
   leaveTypeIs,
   type AccrualConfig,
@@ -67,6 +70,9 @@ import {
   // for year_cycle_override, plus the a2c first-year correction fired when the override moves to/from a2c.
   LEAVE_YEAR_CYCLE_OVERRIDES,
   A2C_OVERRIDE,
+  // 2e1666ba Part 3 — the Event / Lifetime Quota cycle and the roles it is refused for.
+  EVENT_CYCLE_OVERRIDE,
+  eventCycleRefusedFor,
   reprojectA2cEntitlement,
   type LeaveYearCycleOverride,
   // Feedback b81d3c52 — the Rounding Method value set persisted on `leave_policy.accrual`.
@@ -125,6 +131,7 @@ import {
   employmentHolidayCalendar,
   holidayGroupHoliday,
   leaveLedger,
+  entitlementTemplate,
   jobGrade,
   leaveRequest,
   leaveType,
@@ -142,6 +149,10 @@ import {
 // cross-module consumer, and the ratchet allowlist only ever shrinks.
 import { DEFAULT_PAYROLL_CYCLES, seedPayrollCycleCatalog } from '../packs/payroll/service';
 import { applyLeavePayrollEffectsTx, lockPayrollForLeavePaidSettingTx } from '../packs/payroll/service';
+// 9fc1a7ab — Review & Activate's blocking checks (the activation guard below) and the duplicate's table copy.
+import { LeavePolicyActivationError, leavePolicyBlockingFindings } from './leave-policy-review';
+import { copyEntitlementTablesTx } from './entitlement-template';
+import { checkEntitlementTableOverlapTx } from './entitlement-selection';
 
 /** The three holiday-calendar KINDS (ADR-0067). 'standard' = official gazette only (no resolver branch);
  *  'extended' = gazette ∪ company ad-hoc; 'custom' = company ad-hoc only (national NOT auto-added). */
@@ -796,7 +807,10 @@ export async function createLeaveType(
   // create-time active/inactive status (default active). Code + name stay required.
   // Leave Unit Configuration (e4980382): whether this type is managed in Days or Hours. Optional; the service
   // defaults to 'day' so an omitted value reproduces today's behaviour. Validated against the closed set.
-  p: { code: string; name: string; paid?: boolean; description?: string | null; active?: boolean; leaveUnit?: 'day' | 'hour' },
+  // Leave type categories (030d6d8d): the category of the "+ Add New Leave" button the type is created from.
+  // REQUIRED and checked here, never defaulted: a missing or forged value is refused. It is set only here;
+  // updateLeaveType never reads or writes it (docs/adr/2026-12-17-leave-type-category.md).
+  p: { code: string; name: string; category: LeaveCategory; paid?: boolean; description?: string | null; active?: boolean; leaveUnit?: 'day' | 'hour' },
 ) {
   // The code is the semantic key the statutory floor / standing grants / carry-forward match on
   // (exact, uppercase). Normalize hard so 'annual' can never silently miss the EA floor.
@@ -809,6 +823,11 @@ export async function createLeaveType(
   const leaveUnit = p.leaveUnit ?? 'day';
   if (leaveUnit !== 'day' && leaveUnit !== 'hour') {
     throw new Error('Leave unit must be day or hour.');
+  }
+  // 030d6d8d — the category arrives from a form field, so it is checked as untrusted text against the four values.
+  const category: unknown = p.category;
+  if (!isLeaveCategory(category)) {
+    throw new Error('Choose the category to add the leave type to: Statutory, Operational, Special / Event-Based or Extended.');
   }
   // Leave Type master page (feedback 097de541): trim the optional description; empty ⇒ null (never store "").
   const description = typeof p.description === 'string' && p.description.trim() !== '' ? p.description.trim() : null;
@@ -850,6 +869,10 @@ export async function createLeaveType(
         );
       }
     }
+    // 2e1666ba rev 4 — a new type shows its own Leave Cycle ("Company default" is no longer offered): Anniversary Year
+    // when every company of the tenant runs anniversary cycles, otherwise Calendar Year. One bounded read.
+    const companyCycles = await tx.selectDistinct({ cycle: company.leaveCycle }).from(company).limit(2);
+    const newTypeCycle = companyCycles.length === 1 && companyCycles[0]!.cycle === 'anniversary' ? 'a2a' : 'c2c';
     const [row] = await tx
       .insert(leaveType)
       .values({
@@ -861,10 +884,12 @@ export async function createLeaveType(
         description,
         paid: p.paid ?? true,
         leaveUnit,
+        category,
         // r301 (83511d3b, migration 0471) — a type created from now on starts with employee cancellation of
         // approved leave SWITCHED OFF, as the reporter asked. The column default already says false; written
         // out here so this writer's intent does not depend on a default somebody may one day change.
         employeeCancelApproved: false,
+        yearCycleOverride: newTypeCycle,
         ...(active ? {} : { archivedAt: sql`now()` }),
       })
       .returning({ id: leaveType.id })
@@ -878,7 +903,7 @@ export async function createLeaveType(
       aggregateId: row.id,
       eventType: 'leave-type.created',
       actor: actorOf(ctx),
-      payload: { code, name, paid: p.paid ?? true, description, active, leaveUnit },
+      payload: { code, name, paid: p.paid ?? true, description, active, leaveUnit, category },
     });
     return row;
   });
@@ -1343,56 +1368,71 @@ export async function assignRole(
   ctx: SessionContext,
   p: { appUserId: string; role: Role; companyId?: string },
 ) {
+  return withTenant(ctx, async (tx) => {
+    // Role grants are authority inputs: the row trigger only tries the exclusive Access lock.
+    await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
+    return assignRoleTx(tx, ctx, p);
+  });
+}
+
+/** The role-assignment writer inside a caller's transaction that already holds the exclusive Access lock (board
+ * 0735d1b7: a login merge carries the grants HR ticked to the master in the merge's own transaction). */
+export async function assignRoleTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: { appUserId: string; role: Role; companyId?: string | null },
+) {
   // SCOPABLE_ROLES (hr_admin + the two partners, ADR-0049) consume a company scope. super_admin is
   // inherently group-wide (DB CHECK enforces it); manager/employee scoping isn't implemented — so
   // normalize companyId to null for every other role rather than persist inert, misleading grants.
   // RLS additionally requires the assigner to be a group admin to mint partners (0099 tightening),
   // so this never escalates privilege.
   const companyId = SCOPABLE_ROLES.has(p.role) ? p.companyId || null : null;
-  return withTenant(ctx, async (tx) => {
-    // Role grants are authority inputs: the row trigger only tries the exclusive Access lock.
-    await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
-    const [row] = await tx
-      .insert(roleAssignment)
-      .values({ tenantId: ctx.tenantId, appUserId: p.appUserId, role: p.role, companyId })
-      .returning({ id: roleAssignment.id });
-    await appendEvent(tx, {
-      tenantId: ctx.tenantId,
-      aggregateType: 'role-assignment',
-      aggregateId: row.id,
-      eventType: 'role.assigned',
-      actor: actorOf(ctx),
-      payload: { appUserId: p.appUserId, role: p.role, companyId },
-    });
-    return row;
+  const [row] = await tx
+    .insert(roleAssignment)
+    .values({ tenantId: ctx.tenantId, appUserId: p.appUserId, role: p.role, companyId })
+    .returning({ id: roleAssignment.id });
+  await appendEvent(tx, {
+    tenantId: ctx.tenantId,
+    aggregateType: 'role-assignment',
+    aggregateId: row.id,
+    eventType: 'role.assigned',
+    actor: actorOf(ctx),
+    payload: { appUserId: p.appUserId, role: p.role, companyId },
   });
+  return row;
 }
 
 export async function revokeRole(ctx: SessionContext, p: { roleAssignmentId: string }) {
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
-    const [row] = await tx
-      .select()
-      .from(roleAssignment)
-      .where(eq(roleAssignment.id, p.roleAssignmentId))
-      .limit(1);
-    if (!row) throw new Error('role assignment not found');
-    // Reads are tenant-wide but writes are subtree-gated (migration 0023): a delegated admin can
-    // SELECT a grant they may not DELETE. Use returning() and bail if RLS removed nothing, so we
-    // never log a revoke for a row that still exists.
-    const deleted = await tx
-      .delete(roleAssignment)
-      .where(eq(roleAssignment.id, p.roleAssignmentId))
-      .returning({ id: roleAssignment.id });
-    if (deleted.length === 0) throw new Error('Not permitted to revoke this role assignment');
-    await appendEvent(tx, {
-      tenantId: ctx.tenantId,
-      aggregateType: 'role-assignment',
-      aggregateId: p.roleAssignmentId,
-      eventType: 'role.revoked',
-      actor: actorOf(ctx),
-      payload: { appUserId: row.appUserId, role: row.role },
-    });
+    await revokeRoleTx(tx, ctx, p);
+  });
+}
+
+/** The role-assignment revoke inside a caller's transaction that already holds the exclusive Access lock. */
+export async function revokeRoleTx(tx: Tx, ctx: SessionContext, p: { roleAssignmentId: string }) {
+  const [row] = await tx
+    .select()
+    .from(roleAssignment)
+    .where(eq(roleAssignment.id, p.roleAssignmentId))
+    .limit(1);
+  if (!row) throw new Error('role assignment not found');
+  // Reads are tenant-wide but writes are subtree-gated (migration 0023): a delegated admin can
+  // SELECT a grant they may not DELETE. Use returning() and bail if RLS removed nothing, so we
+  // never log a revoke for a row that still exists.
+  const deleted = await tx
+    .delete(roleAssignment)
+    .where(eq(roleAssignment.id, p.roleAssignmentId))
+    .returning({ id: roleAssignment.id });
+  if (deleted.length === 0) throw new Error('Not permitted to revoke this role assignment');
+  await appendEvent(tx, {
+    tenantId: ctx.tenantId,
+    aggregateType: 'role-assignment',
+    aggregateId: p.roleAssignmentId,
+    eventType: 'role.revoked',
+    actor: actorOf(ctx),
+    payload: { appUserId: row.appUserId, role: row.role },
   });
 }
 
@@ -1707,12 +1747,17 @@ export function listHolidays(
         holidayType: holiday.holidayType,
         description: holiday.description,
         active: holiday.active,
+        // 2f9fa1de (10230): the rows of one multi-state holiday share it; the screen shows one line per set
+        // (lib/holiday-sets.ts groupHolidaySets). NULL = a set of its own row.
+        holidaySetId: holiday.holidaySetId,
       })
       .from(holiday)
       .leftJoin(company, eq(company.id, holiday.companyId))
       .leftJoin(holidayGroup, eq(holidayGroup.id, holiday.holidayGroupId))
       .where(filters.length ? and(...filters) : undefined)
-      .orderBy(holiday.holidayDate);
+      // 2f9fa1de: a set's rows share their date; name, then state (National first) and id keep each set's rows
+      // together and the order stable from one render to the next.
+      .orderBy(holiday.holidayDate, holiday.name, sql`${holiday.state} nulls first`, holiday.id);
   });
 }
 
@@ -1728,9 +1773,47 @@ export function listHolidayYears(ctx: SessionContext) {
   });
 }
 
+/** The Holidays dialog's create, in its own transaction (createHolidayTx below holds each row's write).
+ *
+ *  2f9fa1de — ONE HOLIDAY FOR SEVERAL STATES. `states` is the dialog's National / State multi-select: [] or [null] is
+ *  National, otherwise one row per state is written (holiday_uq and holiday_scope_excl are unchanged, so every reader
+ *  still reads one row per state) and the rows share a new holiday_set_id (migration 10230). A single state or National
+ *  stays a set of one (holiday_set_id NULL). `state` is the older single-value input and is used when `states` is not
+ *  given. National together with a state is refused, and so is a national holiday whose name is already a state
+ *  holiday on that date (or the other way round): a holiday is national or for some states, never both. */
 export async function createHoliday(
   ctx: SessionContext,
-  p: {
+  p: CreateHolidayInput & { states?: readonly (string | null)[] },
+) {
+  p = { ...p, states: p.states ? [...p.states] : undefined };
+  ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  assertHolidayAdmin(ctx);
+  const scopes = holidayScopeStates(p.states, p.state);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.holidayDate)) throw new Error('Holiday date must be YYYY-MM-DD');
+  const country = isoCode(p.country, 'MY', 'Country');
+  const name = cleanName(p.name, 'Holiday name');
+  return withTenant(ctx, async (tx) => {
+    const holidaySetId = scopes.length > 1 ? randomUUID() : null;
+    if (!p.companyId?.trim() && !p.holidayGroupId?.trim()) {
+      // The overlap read runs under the same write locks createHolidayTx takes (advisory, re-entrant in one
+      // transaction), so a concurrent save cannot slip a national row in between the check and the insert.
+      await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
+      await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+      await assertNoNationalStateOverlapTx(tx, ctx, { country, holidayDate: p.holidayDate, name, states: scopes, exclude: [] });
+    }
+    // One row per state through the one writer (validation, locks, insert, holiday.created): at most one per state of
+    // the country's pack, so the loop is bounded by the pack, never by data.
+    const ids: string[] = [];
+    for (const state of scopes) ids.push((await createHolidayTx(tx, ctx, { ...p, state, holidaySetId })).id);
+    return { id: ids[0], ids, holidaySetId };
+  });
+}
+
+/** 0c726f32 — the ONE holiday writer, in the caller's transaction: validation, the Access and leave-dependency write
+ *  locks, the insert and its holiday.created event. createHoliday (the Holidays dialog) and the Malaysia public holiday
+ *  load (core/holiday-pack-load.ts, one background step of about ten holidays) both write through it, so a loaded
+ *  holiday has the same checks and the same audit trail as a hand-added one. */
+export type CreateHolidayInput = {
     country: string;
     holidayDate: string;
     name: string;
@@ -1740,16 +1823,85 @@ export async function createHoliday(
     // that holiday group (or a child group inheriting from it) — the per-office extra.
     holidayGroupId?: string | null;
     // Follow-on #15b (ADR-0063): provisional date for a not-yet-gazetted holiday. Still counts as a holiday.
+    // 2f9fa1de: the dialog shows it inverted, as "Gazetted Public Holiday" (gazetted = !tentative).
     tentative?: boolean;
     // 66b8f5a8 — Holiday master fields (migration 0190). All optional; defaults reproduce today's behaviour.
     holidayCode?: string | null;
     holidayType?: string;
     description?: string | null;
     active?: boolean;
-  },
+    /** 2f9fa1de (migration 10230) — the set this row belongs to; null or absent = a set of its own row. */
+    holidaySetId?: string | null;
+    /** 2f9fa1de — internal: a new state row joining a set that is already 'optional' keeps the set's type. Nothing
+     *  else may write a new 'optional' holiday. */
+    allowRetiredType?: boolean;
+};
+
+/** 2f9fa1de — what the Holidays dialog offers for a new or edited holiday. 'optional' stays in HOLIDAY_TYPES (the DB
+ *  CHECK is unchanged and existing optional rows keep working and counting as holidays); it is no longer offered. */
+export const OFFERED_HOLIDAY_TYPES = ['public', 'company'] as const;
+const OPTIONAL_RETIRED_MESSAGE =
+  `Optional holidays are no longer offered. Choose Public Holiday or ${ORGANISATION_NAME_DEFAULTS.en['legalEntity.one']} Holiday.`;
+// Owner decision (2f9fa1de, 20 Dec 2026): a Company Holiday belongs to a Holiday Group, never to a company. A
+// company-scoped row replaces that company's whole calendar for the year (core/holidays.ts Step 1), so a new
+// company-scoped Company Holiday would wipe its staff's public holidays. Existing company rows keep working as they are.
+const COMPANY_HOLIDAY_SCOPE_MESSAGE =
+  `A ${ORGANISATION_NAME_DEFAULTS.en['legalEntity.one']} Holiday must belong to a Holiday Group, so it never applies to everyone.`;
+/** 2f9fa1de — the holiday writers check the administrator themselves. Row security on holiday (0006) checks is_admin()
+ *  only on rows written (WITH CHECK), not on rows deleted (USING is tenant only), so a delete must not rely on it. */
+const HOLIDAY_ADMIN_MESSAGE = 'Only an HR administrator can change holidays.';
+function assertHolidayAdmin(ctx: SessionContext) {
+  if (!isAdmin(ctx)) throw new Error(HOLIDAY_ADMIN_MESSAGE);
+}
+const NATIONAL_OR_STATES_MESSAGE = 'A holiday is either National or for one or more states, not both.';
+const HOLIDAY_SET_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** 2f9fa1de — the dialog's National / State choice as the rows to write: [null] is National, otherwise the distinct
+ *  states in the order given. `states` wins; `state` is the older single-value input. National with a state is
+ *  refused as a duplicate. */
+function holidayScopeStates(
+  states: readonly (string | null | undefined)[] | undefined,
+  state: string | null | undefined,
+): (string | null)[] {
+  const cleaned = (states ?? [state ?? null]).map((s) => (typeof s === 'string' ? s.trim() : '') || null);
+  const named = [...new Set(cleaned.filter((s): s is string => s !== null))];
+  if (named.length && cleaned.includes(null)) throw new DuplicateError(NATIONAL_OR_STATES_MESSAGE);
+  return named.length ? named : [null];
+}
+
+/** 2f9fa1de — National together with a state for the same holiday on the same date is a duplicate: a national row
+ *  under this name refuses state rows, and a state row under this name refuses a national one. Company and Holiday
+ *  Group rows are another scope and are not compared. One statement; `exclude` is the set being edited. */
+async function assertNoNationalStateOverlapTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: { country: string; holidayDate: string; name: string; states: readonly (string | null)[]; exclude: readonly string[] },
+) {
+  const national = p.states.length === 1 && p.states[0] === null;
+  const [hit] = await tx.execute<{ state: string | null }>(sql`
+    select state from holiday
+    where tenant_id=${ctx.tenantId}::uuid and country=${p.country} and holiday_date=${p.holidayDate}::date
+      and company_id is null and holiday_group_id is null
+      and lower(btrim(name)) = lower(btrim(${p.name}))
+      and ${national ? sql`state is not null` : sql`state is null`}
+      and not (id = any(${`{${p.exclude.join(',')}}`}::uuid[]))
+    limit 1`);
+  if (!hit) return;
+  throw new DuplicateError(
+    national
+      ? `“${p.name}” on ${p.holidayDate} is already a ${p.country} state holiday (${hit.state}). ${NATIONAL_OR_STATES_MESSAGE}`
+      : `“${p.name}” on ${p.holidayDate} is already a ${p.country} national holiday. ${NATIONAL_OR_STATES_MESSAGE}`,
+  );
+}
+
+export async function createHolidayTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: CreateHolidayInput,
 ) {
   p = { ...p };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  assertHolidayAdmin(ctx);
   const country = isoCode(p.country, 'MY', 'Country');
   const name = cleanName(p.name, 'Holiday name');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.holidayDate)) throw new Error('Holiday date must be YYYY-MM-DD');
@@ -1762,6 +1914,12 @@ export async function createHoliday(
   const holidayType = cleanHolidayType(p.holidayType);
   const description = p.description?.trim() || null;
   const active = p.active ?? true;
+  const holidaySetId = p.holidaySetId?.trim() || null;
+  if (holidaySetId && !HOLIDAY_SET_ID.test(holidaySetId)) throw new Error('Unknown holiday set.');
+  // 2f9fa1de — 'optional' is no longer offered for a new holiday (existing rows keep it), and a Company Holiday
+  // belongs to a company or a Holiday Group, so a company's own day never applies to everyone by accident.
+  if (holidayType === 'optional' && !p.allowRetiredType) throw new Error(OPTIONAL_RETIRED_MESSAGE);
+  if (holidayType === 'company' && !holidayGroupId) throw new Error(COMPANY_HOLIDAY_SCOPE_MESSAGE);
   // Scope is single-axis: national, state, business-group, OR holiday-group — never two at once (mirrors
   // the DB CHECK holiday_scope_excl; thrown here so the user gets a clear message before the constraint).
   if ([state, companyId, holidayGroupId].filter(Boolean).length > 1)
@@ -1770,7 +1928,7 @@ export async function createHoliday(
   // row for a state no employee can resolve to reaches nobody, and the edit dialog would show it as
   // national and silently clear it on the next Save; better refused at the door, in the same words.
   if (state && !statesForCountries([country]).has(state)) throw new Error(`Unknown state “${state}”.`);
-  return withTenant(ctx, async (tx) => {
+  {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
     let companyName: string | null = null;
@@ -1811,6 +1969,7 @@ export async function createHoliday(
         holidayType,
         description,
         active,
+        holidaySetId,
       })
       .returning({ id: holiday.id })
       .catch((e) => {
@@ -1833,6 +1992,7 @@ export async function createHoliday(
       eventType: 'holiday.created',
       actor: actorOf(ctx),
       // Scope-in-audit (ADR-0055 acceptance goal): carry the FULL scope, not just country/date/name.
+      // 2f9fa1de: one event per row, as before; holidaySetId names the set a multi-state holiday's rows share.
       payload: {
         country,
         holidayDate: p.holidayDate,
@@ -1845,10 +2005,11 @@ export async function createHoliday(
         holidayType,
         description,
         active,
+        holidaySetId,
       },
     });
     return row;
-  });
+  }
 }
 
 /**
@@ -1866,6 +2027,15 @@ export async function createHoliday(
  * (holidayGroupId) is refused a state — giving it one would be a second axis — so those rows keep the
  * "delete + recreate" rule, which nothing on the screen offers anyway (the dialog shows a fixed label).
  * `country` stays immutable: the dialog shows it read-only on edit.
+ *
+ * 2f9fa1de — THE WHOLE SET, IN ONE TRANSACTION. `id` names any row of a holiday; every row of its set
+ * (holiday_set_id, NULL = the row alone) takes the edit. `states` is the set's new National / State
+ * ([] or [null] = National); `state` is the older single value. Rows whose state stays are updated, a row
+ * whose state leaves the set moves to a state that joins it (so a National ↔ state move keeps the row's
+ * identity, as before), what is left over is deleted or created through createHolidayTx. One event per
+ * row (holiday.updated / holiday.deleted / holiday.created), each carrying holidaySetId. Switching a
+ * holiday to 'optional' is refused (no longer offered); an existing optional holiday keeps working. A
+ * holiday set to Company Holiday must already belong to a company or a Holiday Group.
  */
 export async function updateHoliday(
   ctx: SessionContext,
@@ -1883,22 +2053,29 @@ export async function updateHoliday(
     /** def44f29 — undefined = leave unchanged; null or '' = national; a string = that state (validated
      *  against the row's country pack). Refused on a business-group / holiday-group row. */
     state?: string | null;
+    /** 2f9fa1de — the set's National / State; wins over `state`. undefined = leave unchanged. */
+    states?: readonly (string | null)[];
   },
 ) {
-  p = { ...p };
+  p = { ...p, states: p.states ? [...p.states] : undefined };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  assertHolidayAdmin(ctx);
   // Validate up front (before any DB work), reusing create's guards so update is no laxer than create.
   if (p.holidayDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(p.holidayDate)) {
     throw new Error('Holiday date must be YYYY-MM-DD');
   }
   const nextName = p.name !== undefined ? cleanName(p.name, 'Holiday name') : undefined;
   const nextType = p.holidayType !== undefined ? cleanHolidayType(p.holidayType) : undefined;
-  const nextState = p.state !== undefined ? p.state?.trim() || null : undefined;
+  const nextStates =
+    p.states !== undefined ? holidayScopeStates(p.states, null) : p.state !== undefined ? holidayScopeStates(undefined, p.state) : undefined;
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
-    const [before] = await tx
+    // The row and the rest of its set, in one read (a NULL set id matches nothing but the row itself).
+    const befores = await tx
       .select({
+        id: holiday.id,
+        holidaySetId: holiday.holidaySetId,
         country: holiday.country,
         state: holiday.state,
         companyId: holiday.companyId,
@@ -1912,8 +2089,12 @@ export async function updateHoliday(
         active: holiday.active,
       })
       .from(holiday)
-      .where(eq(holiday.id, p.id))
-      .limit(1);
+      .where(
+        sql`${holiday.id} = ${p.id}::uuid or (${holiday.tenantId} = ${ctx.tenantId}::uuid and ${holiday.holidaySetId} = (select h.holiday_set_id from holiday h where h.id = ${p.id}::uuid))`,
+      )
+      .orderBy(sql`${holiday.state} nulls first`, holiday.id)
+      .for('update');
+    const before = befores.find((r) => r.id === p.id);
     if (!before) throw new Error('Holiday not found');
 
     // def44f29 — a National / State move. Checked against the BEFORE row because the refusal is about what
@@ -1921,97 +2102,177 @@ export async function updateHoliday(
     // holiday_scope_excl — and the DB CHECK would refuse it too, one unreadable message later). The label
     // is judged against the row's own country pack, the same vocabulary the holiday-group form validates
     // against, so a MY row cannot be given a state Malaysia does not have.
-    if (nextState !== undefined && nextState !== before.state) {
+    const currentStates = befores.map((r) => r.state);
+    const desired = nextStates ?? currentStates;
+    const scopeChanged =
+      nextStates !== undefined &&
+      (nextStates.length !== currentStates.length || nextStates.some((s) => !currentStates.includes(s)));
+    if (scopeChanged) {
       if (before.companyId || before.holidayGroupId)
         throw new Error(
-          'This holiday belongs to a business group or holiday group, so its National / State cannot be changed.',
+          `This holiday belongs to a ${ORGANISATION_NAME_DEFAULTS.en['groupRoot.oneLower']} or holiday group, so its National / State cannot be changed.`,
         );
-      if (nextState && !statesForCountries([before.country]).has(nextState))
-        throw new Error(`Unknown state “${nextState}”.`);
+      for (const s of nextStates) if (s && !statesForCountries([before.country]).has(s)) throw new Error(`Unknown state “${s}”.`);
+    }
+    // 2f9fa1de — no holiday becomes 'optional' any more; one that already is may stay so.
+    if (nextType === 'optional' && befores.some((r) => r.holidayType !== 'optional')) throw new Error(OPTIONAL_RETIRED_MESSAGE);
+    // Switching to Company Holiday needs a Holiday Group row; a row that already is one keeps its type on any edit.
+    if (nextType === 'company' && !before.holidayGroupId && befores.some((r) => r.holidayType !== 'company')) {
+      throw new Error(COMPANY_HOLIDAY_SCOPE_MESSAGE);
+    }
+    const afterName = nextName ?? before.name;
+    const afterDate = p.holidayDate ?? before.holidayDate;
+    if (!before.companyId && !before.holidayGroupId && (scopeChanged || afterName !== before.name || afterDate !== before.holidayDate)) {
+      await assertNoNationalStateOverlapTx(tx, ctx, {
+        country: before.country, holidayDate: afterDate, name: afterName, states: desired, exclude: befores.map((r) => r.id),
+      });
     }
 
-    const after = {
-      holidayDate: p.holidayDate ?? before.holidayDate,
-      name: nextName ?? before.name,
-      tentative: p.tentative ?? before.tentative,
-      holidayCode: p.holidayCode !== undefined ? p.holidayCode?.trim() || null : before.holidayCode,
-      holidayType: nextType ?? before.holidayType,
-      description: p.description !== undefined ? p.description?.trim() || null : before.description,
-      active: p.active ?? before.active,
-      state: nextState !== undefined ? nextState : before.state,
-    };
-    await tx
-      .update(holiday)
-      .set({
-        holidayDate: after.holidayDate,
-        name: after.name,
-        tentative: after.tentative,
-        holidayCode: after.holidayCode,
-        holidayType: after.holidayType,
-        description: after.description,
-        active: after.active,
-        state: after.state,
-      })
-      .where(eq(holiday.id, p.id))
-      .catch((e) => {
-        if (isUniqueViolation(e)) {
-          // The AFTER scope names the collision (mirrors create): moving a Sabah row to national collides
-          // with the national row on that date, and the message must say "national", not "Sabah".
-          const scope = before.companyId
-            ? 'group '
-            : before.holidayGroupId
-              ? 'calendar '
-              : after.state
-                ? `${after.state} `
-                : '';
-          throw new DuplicateError(`A ${before.country} ${scope}holiday on ${after.holidayDate} already exists.`);
-        }
-        throw e;
+    // Which rows stay, which move to a state that joins the set (the edited row first, so its id survives), which
+    // are deleted, and which states are created.
+    const wanted = new Set(desired);
+    const kept = befores.filter((r) => wanted.has(r.state));
+    const leaving = befores.filter((r) => !wanted.has(r.state)).sort((a, b) => Number(b.id === p.id) - Number(a.id === p.id));
+    const keptStates = new Set(kept.map((r) => r.state));
+    const arriving = desired.filter((s) => !keptStates.has(s));
+    const moved = leaving.slice(0, arriving.length).map((row, i) => ({ row, state: arriving[i] }));
+    const removed = leaving.slice(arriving.length);
+    const added = arriving.slice(leaving.length);
+    const holidaySetId = desired.length > 1 ? (before.holidaySetId ?? randomUUID()) : before.holidaySetId;
+
+    if (removed.length) {
+      const gone = await tx
+        .delete(holiday)
+        .where(inArray(holiday.id, removed.map((r) => r.id)))
+        .returning({ id: holiday.id });
+      for (const r of removed.filter((x) => gone.some((g) => g.id === x.id))) {
+        await appendEvent(tx, {
+          tenantId: ctx.tenantId,
+          aggregateType: 'holiday',
+          aggregateId: r.id,
+          eventType: 'holiday.deleted',
+          actor: actorOf(ctx),
+          payload: {
+            country: r.country, holidayDate: r.holidayDate, name: r.name, state: r.state, companyId: r.companyId,
+            holidayGroupId: r.holidayGroupId, holidaySetId: r.holidaySetId,
+          },
+        });
+      }
+    }
+
+    const ids: string[] = [];
+    for (const { row, state } of [...kept.map((row) => ({ row, state: row.state })), ...moved]) {
+      const after = {
+        holidayDate: afterDate,
+        name: afterName,
+        tentative: p.tentative ?? row.tentative,
+        holidayCode: p.holidayCode !== undefined ? p.holidayCode?.trim() || null : row.holidayCode,
+        holidayType: nextType ?? row.holidayType,
+        description: p.description !== undefined ? p.description?.trim() || null : row.description,
+        active: p.active ?? row.active,
+        state,
+        holidaySetId,
+      };
+      await tx
+        .update(holiday)
+        .set({
+          holidayDate: after.holidayDate,
+          name: after.name,
+          tentative: after.tentative,
+          holidayCode: after.holidayCode,
+          holidayType: after.holidayType,
+          description: after.description,
+          active: after.active,
+          state: after.state,
+          holidaySetId: after.holidaySetId,
+        })
+        .where(eq(holiday.id, row.id))
+        .catch((e) => {
+          if (isUniqueViolation(e)) {
+            // The AFTER scope names the collision (mirrors create): moving a Sabah row to national collides
+            // with the national row on that date, and the message must say "national", not "Sabah".
+            const scope = row.companyId
+              ? 'group '
+              : row.holidayGroupId
+                ? 'calendar '
+                : after.state
+                  ? `${after.state} `
+                  : '';
+            throw new DuplicateError(`A ${row.country} ${scope}holiday on ${after.holidayDate} already exists.`);
+          }
+          throw e;
+        });
+      await appendEvent(tx, {
+        tenantId: ctx.tenantId,
+        aggregateType: 'holiday',
+        aggregateId: row.id,
+        eventType: 'holiday.updated',
+        actor: actorOf(ctx),
+        // Scope-in-audit (ADR-0055): carry the scope on both sides. def44f29 — `after.state` is the NEW
+        // state now (it used to copy before.state), so a national ↔ state move is readable from the ledger.
+        payload: {
+          before: {
+            holidayDate: row.holidayDate,
+            name: row.name,
+            tentative: row.tentative,
+            holidayCode: row.holidayCode,
+            holidayType: row.holidayType,
+            description: row.description,
+            active: row.active,
+            country: row.country,
+            state: row.state,
+            companyId: row.companyId,
+            holidayGroupId: row.holidayGroupId,
+            holidaySetId: row.holidaySetId,
+          },
+          after: {
+            ...after,
+            country: row.country,
+            companyId: row.companyId,
+            holidayGroupId: row.holidayGroupId,
+          },
+        },
       });
-    await appendEvent(tx, {
-      tenantId: ctx.tenantId,
-      aggregateType: 'holiday',
-      aggregateId: p.id,
-      eventType: 'holiday.updated',
-      actor: actorOf(ctx),
-      // Scope-in-audit (ADR-0055): carry the scope on both sides. def44f29 — `after.state` is the NEW
-      // state now (it used to copy before.state), so a national ↔ state move is readable from the ledger.
-      payload: {
-        before: {
-          holidayDate: before.holidayDate,
-          name: before.name,
-          tentative: before.tentative,
-          holidayCode: before.holidayCode,
-          holidayType: before.holidayType,
-          description: before.description,
-          active: before.active,
-          country: before.country,
-          state: before.state,
-          companyId: before.companyId,
-          holidayGroupId: before.holidayGroupId,
-        },
-        after: {
-          ...after,
-          country: before.country,
-          companyId: before.companyId,
-          holidayGroupId: before.holidayGroupId,
-        },
-      },
-    });
-    return { id: p.id };
+      ids.push(row.id);
+    }
+    for (const state of added) {
+      const created = await createHolidayTx(tx, ctx, {
+        country: before.country,
+        holidayDate: afterDate,
+        name: afterName,
+        state,
+        tentative: p.tentative ?? before.tentative,
+        holidayCode: p.holidayCode !== undefined ? p.holidayCode : before.holidayCode,
+        holidayType: nextType ?? before.holidayType,
+        description: p.description !== undefined ? p.description : before.description,
+        active: p.active ?? before.active,
+        holidaySetId,
+        allowRetiredType: true,
+      });
+      ids.push(created.id);
+    }
+    return { id: ids.includes(p.id) ? p.id : ids[0], ids, holidaySetId };
   });
 }
 
+/** Remove a holiday. 2f9fa1de — the whole set the row belongs to (holiday_set_id), in one statement, with one
+ *  holiday.deleted event per row as before. A row without a set id is removed alone. */
 export async function deleteHoliday(ctx: SessionContext, p: { id: string }) {
   p = { ...p };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  // Holiday security hotfix — RLS does not stop a tenant member's DELETE on holiday (0006: tenant-only USING), so this
+  // check is what keeps a non-administrator from removing holidays.
+  assertHolidayAdmin(ctx);
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
-    const [deleted] = await tx
+    const deleted = await tx
       .delete(holiday)
-      .where(eq(holiday.id, p.id))
+      .where(
+        sql`${holiday.id} = ${p.id}::uuid or (${holiday.tenantId} = ${ctx.tenantId}::uuid and ${holiday.holidaySetId} = (select h.holiday_set_id from holiday h where h.id = ${p.id}::uuid))`,
+      )
       .returning({
+        id: holiday.id,
         country: holiday.country,
         holidayDate: holiday.holidayDate,
         name: holiday.name,
@@ -2019,16 +2280,18 @@ export async function deleteHoliday(ctx: SessionContext, p: { id: string }) {
         state: holiday.state,
         companyId: holiday.companyId,
         holidayGroupId: holiday.holidayGroupId,
+        holidaySetId: holiday.holidaySetId,
       });
-    if (!deleted) return;
-    await appendEvent(tx, {
-      tenantId: ctx.tenantId,
-      aggregateType: 'holiday',
-      aggregateId: p.id,
-      eventType: 'holiday.deleted',
-      actor: actorOf(ctx),
-      payload: { ...deleted },
-    });
+    for (const { id, ...row } of deleted) {
+      await appendEvent(tx, {
+        tenantId: ctx.tenantId,
+        aggregateType: 'holiday',
+        aggregateId: id,
+        eventType: 'holiday.deleted',
+        actor: actorOf(ctx),
+        payload: { ...row },
+      });
+    }
   });
 }
 
@@ -2171,6 +2434,9 @@ async function setGroupHolidaysTx(
 ): Promise<void> {
   p = { ...p, holidayIds: p.holidayIds.slice() };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  // Holiday security hotfix — removing a tick is a DELETE on holiday_group_holiday, which RLS (0194) lets any tenant
+  // member through. Checked here too so every caller (create, update, the public wrapper) is covered.
+  assertHolidayAdmin(ctx);
   await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
   await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
   const desired = [...new Set(p.holidayIds.map((s) => s.trim()).filter(Boolean))];
@@ -2220,10 +2486,40 @@ async function setGroupHolidaysTx(
   });
 }
 
+/** 0c726f32 — tick holidays INTO a group without unticking any: the group's current ticks plus `holidayIds`, written
+ *  through setGroupHolidaysTx (same locks, same checks, same holiday-group.holidays.set event, whose `removed` is then
+ *  always empty). Used by the Malaysia public holiday load's group step; a group of another tenant or a deleted group is
+ *  refused. Returns the ids that were newly ticked. */
+export async function addGroupHolidaysTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: { groupId: string; holidayIds: readonly string[] },
+): Promise<string[]> {
+  assertHolidayAdmin(ctx);
+  const [g] = await tx
+    .select({ id: holidayGroup.id })
+    .from(holidayGroup)
+    .where(and(eq(holidayGroup.id, p.groupId), eq(holidayGroup.tenantId, ctx.tenantId)))
+    .limit(1);
+  if (!g) throw new Error('Holiday group not found');
+  const existing = (
+    await tx
+      .select({ holidayId: holidayGroupHoliday.holidayId })
+      .from(holidayGroupHoliday)
+      .where(eq(holidayGroupHoliday.holidayGroupId, p.groupId))
+  ).map((r) => r.holidayId);
+  const have = new Set(existing);
+  const added = [...new Set(p.holidayIds)].filter((id) => !have.has(id));
+  if (!added.length) return [];
+  await setGroupHolidaysTx(tx, ctx, { groupId: p.groupId, holidayIds: [...existing, ...added] });
+  return added;
+}
+
 /** 66b8f5a8 — public wrapper: set a group's ticked holidays in its own transaction. */
 export async function setGroupHolidays(ctx: SessionContext, p: { groupId: string; holidayIds: string[] }) {
   p = { ...p, holidayIds: p.holidayIds.slice() };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  assertHolidayAdmin(ctx);
   return withTenant(ctx, (tx) => setGroupHolidaysTx(tx, ctx, p));
 }
 
@@ -2244,6 +2540,7 @@ export async function createHolidayGroup(
 ) {
   p = { ...p, states: p.states.slice(), holidayIds: p.holidayIds?.slice() };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  assertHolidayAdmin(ctx);
   const name = cleanName(p.name, 'Group name');
   const archetype = cleanArchetype(p.archetype);
   const parentGroupId = p.parentGroupId?.trim() || null;
@@ -2298,6 +2595,7 @@ export async function updateHolidayGroup(
 ) {
   p = { ...p, states: p.states?.slice(), holidayIds: p.holidayIds?.slice() };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  assertHolidayAdmin(ctx);
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
@@ -2383,6 +2681,8 @@ export async function updateHolidayGroup(
 export async function deleteHolidayGroup(ctx: SessionContext, p: { id: string }) {
   p = { ...p };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  // Holiday security hotfix — RLS does not stop a tenant member's DELETE on holiday_group (0100: tenant-only USING).
+  assertHolidayAdmin(ctx);
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
@@ -3206,7 +3506,7 @@ const MAX_DOC_BYTES_CEILING = 10 * 1024 * 1024; // the feedback fixes the max at
 // `applyNotice` (feedback 9d8cf621) is an APPLY-TIME custom message — not a block message. It rides the
 // same customMessages JSONB + merge convention so no migration/column is needed: an empty value removes the
 // key (message disabled), a non-empty value stores the HR-authored notice shown to employees on the apply form.
-const CUSTOM_MESSAGE_RULE_KEYS = ['backdatingLimitDays', 'minAdvanceDays', 'applyNotice'] as const;
+const CUSTOM_MESSAGE_RULE_KEYS = ['backdatingLimitDays', 'minAdvanceDays', 'applyNotice', 'minDaysPerApplication'] as const;
 const CUSTOM_MESSAGE_MAX_LEN = 500;
 
 /**
@@ -3264,8 +3564,7 @@ async function otherActiveAnnualLeaveNames(tx: Tx, tenantId: string, excludeId: 
  *           would tell the administrator their save worked. A no-op on any other row.
  *
  * ⚠️ WHAT SWITCHING ON ALSO DOES, disclosed in the approved plan: `isLockedType` (updateLeaveType) then
- * locks the code, and `isStatutoryApplyType` forbids blocking employee applications — both already key on
- * `role = 'annual'`. That is why the switch is a decision the administrator makes and no migration guesses.
+ * locks the code (it keys on `role = 'annual'`; bcf3c0ce retired the can-apply switch it used to lock too). That is why the switch is a decision the administrator makes and no migration guesses.
  *
  * `accrualMethodAfter` is the method the row will hold once THIS save commits (the posted one on the rules
  * path, the stored one on the identity path). Refusals throw `LeaveTypeRuleError`, which both actions
@@ -3294,21 +3593,6 @@ async function resolveAnnualLeaveSwitch(
         `${others.join(', ')} is already your Annual Leave. Only one active leave type can be your Annual Leave — switch off “This is our Annual Leave” on ${others.join(', ')} first.`,
       );
     }
-    // r299 fix pass — the plan tells the reporter that marking a type as Annual Leave means "employees can
-    // never be blocked from applying for it". That is enforced when the switch is ALREADY on (the statutory
-    // can-apply lock asks the role); a type whose applications were blocked BEFORE switching on would keep
-    // refusing employees while its tab showed the box ticked and locked. Refuse rather than silently flip a
-    // second setting: HR allows applications first, then switches this on.
-    const [applyRow] = await tx
-      .select({ employeeCanApply: leaveType.employeeCanApply })
-      .from(leaveType)
-      .where(eq(leaveType.id, row.id))
-      .limit(1);
-    if (applyRow?.employeeCanApply === false) {
-      throw new LeaveTypeRuleError(
-        `Employees are currently blocked from applying for ${row.name}. Annual Leave is a statutory entitlement that employees must always be able to apply for — allow applications for ${row.name} first, then switch on “This is our Annual Leave”.`,
-      );
-    }
     return { roleSet: { role: 'annual' as const }, roleBefore, roleAfter: 'annual' };
   }
   if (roleBefore !== 'annual') {
@@ -3333,6 +3617,36 @@ async function resolveAnnualLeaveSwitch(
     );
   }
   return { roleSet: { role: null }, roleBefore, roleAfter: null };
+}
+
+/** 2e1666ba Part 3 — the Event / Lifetime Quota columns a Leave Cycle save writes: the checked numbers when the cycle
+ *  is 'event' (days per event required, above 0; the two limits optional, blank ⇒ no limit; days in half days),
+ *  all three cleared for any other cycle. The DB CHECK of migration 9600 is defence in depth. */
+function validateEventQuotaInput(p: {
+  yearCycleOverride?: string | null;
+  eventDaysPerEvent?: number | null;
+  eventMaxEvents?: number | null;
+  eventMaxTotalDays?: number | null;
+}): { eventDaysPerEvent: string | null; eventMaxEvents: number | null; eventMaxTotalDays: string | null } {
+  if (p.yearCycleOverride !== EVENT_CYCLE_OVERRIDE) return { eventDaysPerEvent: null, eventMaxEvents: null, eventMaxTotalDays: null };
+  const halfDays = (v: number) => Number.isFinite(v) && Number.isInteger(Math.round(v * 100) / 50);
+  const perEvent = p.eventDaysPerEvent == null ? Number.NaN : Number(p.eventDaysPerEvent);
+  if (!halfDays(perEvent) || perEvent <= 0 || perEvent > 366) {
+    throw new LeaveTypeRuleError('Days per event must be more than 0 and at most 366, in half days (for example 3 or 2.5).');
+  }
+  const maxEvents = p.eventMaxEvents == null ? null : Number(p.eventMaxEvents);
+  if (maxEvents != null && (!Number.isInteger(maxEvents) || maxEvents < 1 || maxEvents > 999)) {
+    throw new LeaveTypeRuleError('Maximum events must be a whole number from 1 to 999, or blank for no limit.');
+  }
+  const maxTotal = p.eventMaxTotalDays == null ? null : Number(p.eventMaxTotalDays);
+  if (maxTotal != null && (!halfDays(maxTotal) || maxTotal <= 0 || maxTotal > 9999)) {
+    throw new LeaveTypeRuleError('Maximum days over service must be more than 0 and at most 9999, in half days, or blank for no limit.');
+  }
+  return {
+    eventDaysPerEvent: perEvent.toFixed(2),
+    eventMaxEvents: maxEvents,
+    eventMaxTotalDays: maxTotal == null ? null : maxTotal.toFixed(2),
+  };
 }
 
 export async function updateLeaveType(
@@ -3404,6 +3718,14 @@ export async function updateLeaveType(
     // what is not answerable, and a unit with no figure is inert configuration that looks set.
     maxConsecutiveDays?: number | null;
     maxConsecutiveUnit?: 'calendar_days' | 'working_days' | null;
+    // 0a9934e0 stage 1 (migration 10170) — Minimum days per application. OWN tri-state: undefined ⇒ column
+    // untouched; null ⇒ no minimum; a figure ⇒ at least 0.5 and a multiple of 0.5 (the DB CHECK restates it).
+    // A maximum consecutive figure below the minimum is refused, whichever of the two this save changes.
+    minDaysPerApplication?: number | null;
+    // 0a9934e0 stage 1 — Leave Duration Calculation: HR may now choose how this type counts days. OWN
+    // tri-state (undefined ⇒ untouched). Refused once any application of the type exists, because cancelling part
+    // of an approved leave refunds with the CURRENT counting rule (core/leave.ts countedDayWeight).
+    counting?: 'calendar_days' | 'working_days';
     // Partial Leave Approval (ADR-0068): expose per_date_approval as an editable toggle. OWN tri-state
     // (undefined = leave column untouched), mirroring sendToPayroll/backdating — its own sub-form so an
     // unrelated rename/doc/payroll save never silently resets it. The gate (single-step company + full-day
@@ -3416,34 +3738,19 @@ export async function updateLeaveType(
     // another rule's message. Any future writer of this column MUST follow the same merge-in-transaction
     // convention. Each message is capped at 500 chars and only known rule keys are accepted.
     customMessages?: Record<string, string> | null;
-    // Employee Leave View Configuration (feedback 65dec703 / dup 1fedb473): which ESS breakdown components an
-    // employee may see for this leave type. OWN tri-state (undefined = ess_view_config column untouched),
-    // mirroring perDateApproval — its own sub-form posts `essView=1` so an unrelated save never resets it.
-    // A full { key: boolean } map is REPLACED wholesale (not merged): the admin checklist always posts the
-    // complete set of known keys, so there is no partial-key clobber risk (unlike customMessages). null ⇒
-    // clear (revert to all-visible default). Every key MUST be in the closed allow-list (core/ess-view.ts);
-    // an unknown key is rejected. Value false ⇒ hidden in ESS; missing/true ⇒ visible.
-    essViewConfig?: EssViewConfig | null;
-    // Leave Entitlement Formula Management (feedback 79011509, consolidated by 2bc2f2a3): HR-authored
-    // per-component explanation store. OWN tri-state (undefined = formula_explanations column untouched),
-    // mirroring essViewConfig — the merged view-configuration sub-form posts `formula=1` (alongside
-    // `essView=1`) so an unrelated save never resets it. The full { key: entry } map is REPLACED wholesale
-    // (the editor always posts the complete key set). Each entry's free-text fields are trimmed; blank fields
-    // (and all-blank entries) are dropped; an empty result ⇒ null (clear). Every key MUST be in the closed
-    // allow-list (core/leave-formula.ts LEAVE_EXPLANATION_KEYS — the 7 legacy calc-breakdown keys ∪ every
-    // ess-view key); an unknown key is rejected. Explanation layer only — never read for entitlement /
-    // accrual / eligibility / workflow / payroll.
-    formulaExplanations?: LeaveFormulaConfig | null;
+    // bcf3c0ce (owner-approved plan) — `essViewConfig` and `formulaExplanations` are NO LONGER ACCEPTED. The
+    // Employee Leave View Configuration left the screen; every line is shown with one standard explanation. The
+    // columns are kept (reversible) but this service has no writer for them, so no stale save can change them.
     // Day Type Inclusion (feedback ef6d7146): the five-toggle re-inclusion vector { offDay, restDay,
     // publicHoliday, companyHoliday, shutdownDay }. OWN tri-state (undefined = day_type_inclusion column
-    // untouched), mirroring essViewConfig — its own "Day Type Inclusion" sub-form posts `dayTypeInclusion=1`
+    // untouched) — its own "Day Type Inclusion" sub-form posts `dayTypeInclusion=1`
     // so an unrelated save never resets it. null ⇒ clear (revert to the counting-mode default). An all-false
     // vector is normalised to null (≡ working_days behaviour, so the counting kernel stays on its legacy
     // byte-identical path). See core/leave.ts dayWeight / normalizeDayTypeInclusion.
     dayTypeInclusion?: DayTypeInclusion | null;
     // Leave Type Visual Configuration Enhancement (feedback 639fdf77): OPTIONAL, DISPLAY-ONLY colour theme +
     // icon shown on the employee self-service Leave tab. OWN tri-state (undefined = column untouched),
-    // mirroring perDateApproval/essViewConfig — the visual sub-form posts `visual=1` so an unrelated save
+    // mirroring perDateApproval — the visual sub-form posts `visual=1` so an unrelated save
     // never resets them. color must be in the 7-token allow-list (lib/leave-visual.ts) or null/'' to clear;
     // icon must be a known icon-registry key or null/'' to clear. NEVER read for entitlement / eligibility /
     // workflow / calculation — purely cosmetic. Empty string ⇒ null (never store '').
@@ -3465,40 +3772,22 @@ export async function updateLeaveType(
     // transaction) — HR never has to touch records one by one. Validated against the closed live set (the
     // DB CHECK, widened by migration 0310, is defence-in-depth).
     yearCycleOverride?: string | null;
+    /** 2e1666ba Part 3 — the Event / Lifetime Quota, posted with the Leave Cycle sub-step: days per event (required,
+     *  above 0, half days), the most events (blank ⇒ no limit) and the most days over the employment (blank ⇒ no
+     *  limit). Read only when the cycle saved is 'event'; any other Leave Cycle save clears all three. */
+    eventDaysPerEvent?: number | null;
+    eventMaxEvents?: number | null;
+    eventMaxTotalDays?: number | null;
     /** f3a64d90: tenant-local (MYT) "today" anchoring the a2c day-by-day correction fired on an override
      *  change. The action layer passes it; tests pass a fixed date. Defaults to todayInKualaLumpur(). */
     asOf?: string;
     /** Bulk-job conversion: the web save passes true so the a2c correction runs as the background A2C job
      *  (admitted in this transaction, staged and released at once). Other callers keep the inline correction. */
     a2cInBackground?: boolean;
-    // Leave Type Employee Visibility (feedback 7b11f1c1; contract narrowed by 464b58e6). Both remain
-    // tri-state (undefined = column untouched, null = clear), but they are no longer BOTH posted from one
-    // sub-form and the old wording here described a form that no longer exists:
-    //   · `employeeCanApply` is what the Employee Visibility sub-form posts, and now the ONLY thing it
-    //     posts — its `visibility=1` marker still stops an unrelated save resetting it.
-    //   · `visibleToEmployee` is written from the Employee Tab Placement select alone. It stayed the one
-    //     hidden mechanism (resolvePlacement reads it); 464b58e6 removed the second control that also
-    //     wrote it, which is the duplication that item exists to remove. A caller may still set it
-    //     directly — this is the service contract, not the form's.
-    // STATUTORY SAFETY: employeeCanApply=false is REJECTED for a statutory-entitlement type, because an
-    // employee must always be able to exercise a lawful entitlement. THAT TEST IS ROLE-FIRST, NOT
-    // CODE-FIRST — it has been since 65f466e2, and saying "when the type's code is ANNUAL / SICK / …" was
-    // the stale sentence behind this whole item: production's types are coded MTL, PTL and EL while
-    // carrying role maternity / paternity / emergency, so a code-only reading called them ordinary, left
-    // the box editable, and refused only after Save. lib/leave-statutory.ts now mirrors this precedence
-    // client-side so the screen locks the box for the same set the service refuses.
-    // Gating applies ONLY to /me reads + requestLeave; admin/HR reads are never gated.
-    visibleToEmployee?: boolean | null;
-    employeeCanApply?: boolean | null;
-    // Leave grouping visibility (feedback b653ac1b): the HR-chosen placement of this leave type on the
-    // employee self-service Leave tab — 'primary' | 'secondary' | 'hidden'. OWN tri-state (undefined =
-    // untouched), mirroring visibleToEmployee — the placement sub-form posts `placement=1` so an unrelated
-    // save never resets it. HIDDEN REUSES THE SINGLE VISIBILITY SWITCH (7b11f1c1): 'hidden' is translated to
-    // visible_to_employee=false (never stored in ess_placement, which a DB CHECK constrains to
-    // primary|secondary); 'primary'/'secondary' store the value AND set visible_to_employee=true (un-hide);
-    // null clears the override (revert to the code-keyed default + un-hide). Presentation/config only — never
-    // touches entitlement / accrual / eligibility / workflow / payroll.
-    essPlacement?: 'primary' | 'secondary' | 'hidden' | null;
+    // bcf3c0ce (owner-approved plan) — `visibleToEmployee`, `employeeCanApply` and `essPlacement` are NO LONGER
+    // ACCEPTED. Employee Visibility and Employee Tab Placement left the screen: eligibility alone decides who
+    // sees and applies for a type, and the placement is the built-in default (lib/leave-groups.ts). Their
+    // columns are kept (reversible) but have no writer here.
     // Edit Paid/Unpaid on rename (feedback 75953777): the paid/unpaid flag is the payroll-deduction source of
     // truth (schema paid boolean notNull default true). OWN tri-state (undefined = paid column untouched),
     // mirroring perDateApproval — the identity/rename sub-form posts an `identity=1` marker and always forwards
@@ -3562,7 +3851,13 @@ export async function updateLeaveType(
     cancelNoticeDays?: number;
     cancelAutoApprove?: boolean;
     cancelNotify?: boolean;
+    /** AI-native S6b (migration 9500): "Keep this type's name from the AI". OWN tri-state (undefined ⇒ column
+     *  untouched); the identity form posts the `aiSensitivity=1` marker beside the checkbox. Recorded in this
+     *  service's `leave-type.updated` event; like every edit of the type, it moves the type's rule version. */
+    aiSensitive?: boolean;
   },
+  /** 3ac01b97 — the tab's one Save runs every changed card in ONE transaction; it hands that transaction in. */
+  existingTx?: Tx,
 ) {
   const name = cleanName(p.name, 'Leave-type name');
   // r301 (83511d3b) — Cancel Approved Leave: its OWN tri-state, one marker for the whole card.
@@ -3634,6 +3929,9 @@ export async function updateLeaveType(
   // year" and "how much in one go" — and sharing a marker would make a save of one silently clear the
   // other. Touched when EITHER key is present; the sub-form always posts both together.
   const touchMaxConsecutive = p.maxConsecutiveDays !== undefined || p.maxConsecutiveUnit !== undefined;
+  // 0a9934e0 stage 1 — the minimum and the counting choice each have their own tri-state.
+  const touchMinDays = p.minDaysPerApplication !== undefined;
+  const touchCounting = p.counting !== undefined;
   // Partial Leave Approval (ADR-0068): its OWN tri-state, mirroring touchPayroll/touchBackdating — a save
   // from any other sub-form omits perDateApproval, so per_date_approval stays untouched (no silent reset).
   const touchPartial = p.perDateApproval !== undefined;
@@ -3642,6 +3940,10 @@ export async function updateLeaveType(
   // untouched. Fixes the bug where paid/unpaid was immutable after creation.
   const touchPaid = p.paid !== undefined;
   const paidSet = touchPaid ? { paid: p.paid } : {};
+  // AI-native S6b: the sensitive mark's OWN tri-state, mirroring touchPaid.
+  const touchAiSensitive = p.aiSensitive !== undefined;
+  if (touchAiSensitive) assertAiMarkChangedByPerson(ctx);
+  const aiSensitiveSet = touchAiSensitive ? { aiSensitive: p.aiSensitive === true } : {};
   // Duplicate Leave Application Restriction (d5e51c34): OWN tri-state, mirroring touchPartial — the "Duplicate
   // leave applications" sub-form posts `duplicatePolicy=1`, any other save omits it so the column stays
   // untouched. Validate against the closed 3-value set (the DB CHECK is defence-in-depth).
@@ -3681,7 +3983,7 @@ export async function updateLeaveType(
   // fixed allow-list of rule keys — currently only the one rule that exists (backdating). A future rule
   // adds its config-field name here and to the LeaveType schema comment.
   const touchCustomMessages = p.customMessages !== undefined;
-  // Day Type Inclusion (feedback ef6d7146): OWN tri-state, mirroring touchEssViewConfig — the "Day Type
+  // Day Type Inclusion (feedback ef6d7146): OWN tri-state — the "Day Type
   // Inclusion" sub-form posts `dayTypeInclusion=1`, any other save omits it so day_type_inclusion stays
   // untouched. The normaliser coerces to strict booleans and collapses an all-false vector to null (inert).
   const touchDayTypeInclusion = p.dayTypeInclusion !== undefined;
@@ -3713,13 +4015,22 @@ export async function updateLeaveType(
   // to match, so the previous explicit rejection is gone. The membership test below stays the primary
   // guard; the CHECK is defence-in-depth against a hand-crafted write.
   const touchYearCycle = p.yearCycleOverride !== undefined;
+  // 2e1666ba rev 4 — the Leave Cycle card no longer offers "Company default": it posts its choice, and a type still on
+  // NULL shows a required "Choose a leave cycle". A BLANK posted from that card (the action forwards it as '') is
+  // therefore refused rather than read as "clear to the company cycle". `null` from any other caller still clears.
+  if (p.yearCycleOverride === '') {
+    throw new LeaveTypeRuleError('Choose a leave cycle for this leave type: Calendar Year, Anniversary Year, Anniversary to Calendar or Event / Lifetime Quota.');
+  }
   if (touchYearCycle && p.yearCycleOverride != null) {
     if (!(LEAVE_YEAR_CYCLE_OVERRIDES as readonly string[]).includes(p.yearCycleOverride)) {
-      throw new Error('Leave year type must be a2a (Anniversary to Anniversary), a2c (Anniversary to Calendar), c2c (Calendar to Calendar), or the company default.');
+      throw new Error('Leave cycle (leave year type) must be a2a (Anniversary Year), a2c (Anniversary to Calendar), c2c (Calendar Year), event (Event / Lifetime Quota), or the company default.');
     }
   }
+  // 2e1666ba Part 3 — the Event / Lifetime Quota's numbers, validated with the cycle that needs them. Saving any
+  // other cycle clears them, so a type that leaves the event cycle keeps no quota nobody can see.
+  const eventQuotaSet = touchYearCycle ? validateEventQuotaInput(p) : {};
   const yearCycleSet = touchYearCycle
-    ? { yearCycleOverride: (p.yearCycleOverride ?? null) as LeaveYearCycleOverride | null }
+    ? { yearCycleOverride: (p.yearCycleOverride ?? null) as LeaveYearCycleOverride | null, ...eventQuotaSet }
     : {};
   // Probation eligibility (d6bdbd55): OWN tri-state, mirroring touchLeaveUnit — posted with the eligibility
   // sub-form. undefined ⇒ column untouched; null ⇒ clear; else must be in the closed { confirmed_only,
@@ -3729,69 +4040,7 @@ export async function updateLeaveType(
     throw new Error('Probation eligibility must be confirmed_only or probation_only.');
   }
   const probationSet = touchProbation ? { probationEligibility: p.probationEligibility ?? null } : {};
-  // Leave Type Employee Visibility (7b11f1c1): two INDEPENDENT OWN tri-states, mirroring touchLeaveUnit — the
-  // visibility sub-form posts `visibility=1`, any other save omits both so the columns stay untouched. The
-  // statutory-code guard on employeeCanApply=false runs inside the transaction below (it needs the type code).
-  const touchVisibleToEmployee = p.visibleToEmployee !== undefined;
-  const touchEmployeeCanApply = p.employeeCanApply !== undefined;
-  const visibleToEmployeeSet = touchVisibleToEmployee ? { visibleToEmployee: p.visibleToEmployee ?? null } : {};
-  const employeeCanApplySet = touchEmployeeCanApply ? { employeeCanApply: p.employeeCanApply ?? null } : {};
-  // Leave grouping visibility (b653ac1b): OWN tri-state, mirroring touchVisibleToEmployee — the placement
-  // sub-form posts `placement=1`, any other save omits it so both the ess_placement column and the shared
-  // visibility flag stay untouched. Map the 3-way choice onto the stored column + the single visibility
-  // switch (7b11f1c1): 'hidden' ⇒ clear ess_placement + set visible_to_employee=false (the ONE hidden
-  // mechanism — never a second column); 'primary'/'secondary' ⇒ store it + set visible_to_employee=true
-  // (a placed type is by definition visible); null ⇒ clear both (revert to code-keyed default + un-hide).
-  const touchPlacement = p.essPlacement !== undefined;
-  if (touchPlacement && p.essPlacement != null && !['primary', 'secondary', 'hidden'].includes(p.essPlacement)) {
-    throw new Error('Leave placement must be primary, secondary, or hidden.');
-  }
-  let placementColSet: { essPlacement?: string | null } = {};
-  let placementVisibilitySet: { visibleToEmployee?: boolean | null } = {};
-  if (touchPlacement) {
-    if (p.essPlacement === 'hidden') {
-      placementColSet = { essPlacement: null };
-      placementVisibilitySet = { visibleToEmployee: false };
-    } else if (p.essPlacement === 'primary' || p.essPlacement === 'secondary') {
-      placementColSet = { essPlacement: p.essPlacement };
-      placementVisibilitySet = { visibleToEmployee: true };
-    } else {
-      // null ⇒ clear the override entirely: revert to the code-keyed default AND un-hide.
-      placementColSet = { essPlacement: null };
-      placementVisibilitySet = { visibleToEmployee: null };
-    }
-  }
-  // Employee Leave View Configuration (65dec703): OWN tri-state, mirroring touchPartial — the ESS-view
-  // sub-form posts `essView=1`, any other save omits essViewConfig so ess_view_config stays untouched.
-  const touchEssViewConfig = p.essViewConfig !== undefined;
-  // Validate against the closed component-key allow-list up front (reject unknown keys) and normalize to a
-  // clean { key: boolean } map. null ⇒ clear (all-visible default). This map REPLACES the column wholesale.
-  let nextEssViewConfig: EssViewConfig | null | undefined;
-  if (touchEssViewConfig) {
-    if (p.essViewConfig === null) {
-      nextEssViewConfig = null;
-    } else {
-      const cleaned: EssViewConfig = {};
-      for (const key of Object.keys(p.essViewConfig!)) {
-        if (!isEssViewComponentKey(key)) {
-          throw new Error(`Unknown leave-view component key: ${key}.`);
-        }
-        cleaned[key] = !!p.essViewConfig![key];
-      }
-      // An empty map is indistinguishable from "all visible" — store null so the default path stays clean.
-      nextEssViewConfig = Object.keys(cleaned).length === 0 ? null : cleaned;
-    }
-  }
-  // Leave Entitlement Formula Management (79011509): OWN tri-state, mirroring touchEssViewConfig — the formula
-  // editor sub-form posts `formula=1`, any other save omits formulaExplanations so the column stays untouched.
-  // Validate + normalise (reject unknown keys, trim, drop blank fields/entries, cap length); an all-blank map ⇒
-  // null (clear). This map REPLACES the column wholesale.
-  const touchFormulaExplanations = p.formulaExplanations !== undefined;
-  let nextFormulaExplanations: LeaveFormulaConfig | null | undefined;
-  if (touchFormulaExplanations) {
-    nextFormulaExplanations = p.formulaExplanations === null ? null : normalizeLeaveFormulaConfig(p.formulaExplanations!);
-  }
-  // Leave Type Visual Configuration Enhancement (639fdf77): OWN tri-state, mirroring touchEssViewConfig — the
+  // Leave Type Visual Configuration Enhancement (639fdf77): OWN tri-state — the
   // visual sub-form posts `visual=1`, any other save omits color/icon so those columns stay untouched. Both
   // keys are touched together (one sub-form). An empty string clears (⇒ null). color is validated against the
   // 7-token allow-list; icon against the icon-registry keys — an out-of-list value is rejected.
@@ -3910,6 +4159,18 @@ export async function updateLeaveType(
       nextMaxConsecutiveUnit = rawUnit;
     }
   }
+  // 0a9934e0 stage 1 — Minimum days per application: blank is no minimum; a figure is counted in half days.
+  let nextMinDays: number | null | undefined;
+  if (touchMinDays) {
+    const raw = p.minDaysPerApplication ?? null;
+    if (raw != null && (!Number.isFinite(raw) || raw < 0.5 || raw > 9999 || Math.round(raw * 2) !== raw * 2)) {
+      throw new Error('“Minimum days per application” must be at least 0.5 and in steps of 0.5 days.');
+    }
+    nextMinDays = raw;
+  }
+  if (touchCounting && p.counting !== 'calendar_days' && p.counting !== 'working_days') {
+    throw new Error('Leave duration calculation must be every calendar day or working days only.');
+  }
   // Custom validation messages: reject unknown rule keys and over-long messages up front. The set of
   // known keys is deliberately small (one rule today); expand it as new validation rules ship.
   if (touchCustomMessages && p.customMessages != null) {
@@ -3986,6 +4247,11 @@ export async function updateLeaveType(
     maxConsecutiveDays?: string | null;
     maxConsecutiveUnit?: 'calendar_days' | 'working_days' | null;
   } = { ...backdatingSet, ...minAdvanceSet, ...applicationLimitSet, ...maxConsecutiveSet };
+  // 0a9934e0 stage 1 — numeric(6,2) is a string column to drizzle, like the maximum above.
+  const minDaysSet: { minDaysPerApplication?: string | null } = touchMinDays
+    ? { minDaysPerApplication: nextMinDays == null ? null : nextMinDays.toFixed(2) }
+    : {};
+  const countingSet: { counting?: 'calendar_days' | 'working_days' } = touchCounting ? { counting: p.counting } : {};
   // Partial Leave Approval (ADR-0068): its own set fragment.
   const partialSet = touchPartial ? { perDateApproval: p.perDateApproval } : {};
   // Leave Type master page (feedback 097de541): its own set fragment (the trimmed value, or null to clear).
@@ -4002,7 +4268,7 @@ export async function updateLeaveType(
     ? { overrideRules: nextOverrideRules && nextOverrideRules.length > 0 ? nextOverrideRules : null }
     : {};
 
-  return withTenant(ctx, async (tx) => {
+  return inTenantTransaction(ctx, existingTx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
     // Participating leave commands hold the shared side; busy configuration requires fresh review.
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
@@ -4017,10 +4283,6 @@ export async function updateLeaveType(
         // on every row, silently reinstating the code-only comparison this item exists to replace — and
         // nothing would fail: the guards would simply go quiet again, exactly as they have been.
         role: leaveType.role,
-        visibleToEmployee: leaveType.visibleToEmployee,
-        employeeCanApply: leaveType.employeeCanApply,
-        // Leave grouping visibility (b653ac1b): feeds the before/after placement audit diff.
-        essPlacement: leaveType.essPlacement,
         // Leave Type master page (feedback 097de541): selected for the rename-uniqueness check (below) and the
         // description audit diff (MUST be here or before?.description is always undefined).
         description: leaveType.description,
@@ -4037,6 +4299,8 @@ export async function updateLeaveType(
         sendToPayroll: leaveType.sendToPayroll,
         // Edit Paid/Unpaid on rename (75953777): selected for the before/after audit diff.
         paid: leaveType.paid,
+        // AI-native S6b: selected for the before/after audit diff of the sensitive mark.
+        aiSensitive: leaveType.aiSensitive,
         backdatingLimitDays: leaveType.backdatingLimitDays,
         minAdvanceDays: leaveType.minAdvanceDays,
         // Advance Notice — calendar days or working days (7daac043): selected for the before/after audit
@@ -4049,14 +4313,13 @@ export async function updateLeaveType(
         // Maximum Consecutive Leave (c6ffa725 rev 2): the pair, selected for the before/after audit diff.
         maxConsecutiveDays: leaveType.maxConsecutiveDays,
         maxConsecutiveUnit: leaveType.maxConsecutiveUnit,
+        // 0a9934e0 stage 1: the minimum (checked against the maximum) and the counting rule, for the diff.
+        minDaysPerApplication: leaveType.minDaysPerApplication,
+        counting: leaveType.counting,
         perDateApproval: leaveType.perDateApproval,
         // Must be selected so before?.customMessages reflects what was actually stored — without it the
         // audit diff and the read-then-patch merge would always see undefined (silently clobbering).
         customMessages: leaveType.customMessages,
-        // ESS view config (65dec703): selected for the before/after audit diff.
-        essViewConfig: leaveType.essViewConfig,
-        // Leave Entitlement Formula Management (79011509): selected for the before/after audit diff.
-        formulaExplanations: leaveType.formulaExplanations,
         // Day Type Inclusion (ef6d7146): selected for the before/after audit diff.
         dayTypeInclusion: leaveType.dayTypeInclusion,
         // Visual config (639fdf77): selected for the before/after audit diff.
@@ -4066,6 +4329,10 @@ export async function updateLeaveType(
         leaveUnit: leaveType.leaveUnit,
         // Leave Year Type override (e1a51aea): selected for the before/after audit diff.
         yearCycleOverride: leaveType.yearCycleOverride,
+        // 2e1666ba Part 3 — the Event / Lifetime Quota, for the same diff.
+        eventDaysPerEvent: leaveType.eventDaysPerEvent,
+        eventMaxEvents: leaveType.eventMaxEvents,
+        eventMaxTotalDays: leaveType.eventMaxTotalDays,
         // Duplicate Leave Application Restriction (d5e51c34): selected for the before/after audit diff.
         duplicateApplicationPolicy: leaveType.duplicateApplicationPolicy,
         // Configurable Negative Leave Balance Validation (0ef0defd): selected for the before/after audit diff.
@@ -4114,12 +4381,16 @@ export async function updateLeaveType(
         throw new Error('A leave type cannot deduct from itself. Choose a different leave type.');
       }
       const [src] = await tx
-        .select({ name: leaveType.name, source: leaveType.balanceSourceTypeId, archivedAt: leaveType.archivedAt })
+        .select({ name: leaveType.name, source: leaveType.balanceSourceTypeId, archivedAt: leaveType.archivedAt, yearCycleOverride: leaveType.yearCycleOverride })
         .from(leaveType)
         .where(eq(leaveType.id, p.balanceSourceTypeId))
         .limit(1);
       // RLS scopes this read to the tenant, so a "not found" here also covers a cross-tenant id.
       if (!src) throw new Error('The selected balance deduction source is not a leave type of this tenant.');
+      // 2e1666ba Part 3 — an Event / Lifetime Quota type has no balance to lend: its days are counted per event.
+      if (src.yearCycleOverride === EVENT_CYCLE_OVERRIDE) {
+        throw new Error(`${src.name} is given per event (Event / Lifetime Quota) and has no balance to deduct from. Pick a leave type that keeps a balance.`);
+      }
       if (src.archivedAt) {
         throw new Error(`${src.name} is archived and cannot be used as a balance deduction source.`);
       }
@@ -4137,6 +4408,39 @@ export async function updateLeaveType(
         throw new Error(
           `${borrower.name} already deducts from this leave type, so this one must keep its own balance.`,
         );
+      }
+    }
+    // 2e1666ba Part 3 — EVENT / LIFETIME QUOTA, judged on the row as it will be after this save. Refused, with the
+    // reason, for the types whose days the law decides (Annual Leave, Maternity, Paternity — role first, the seeded
+    // code when unclassified; migration 9600's CHECK asks the same question), and for a type that borrows another
+    // type's balance or lends its own: the quota is counted per event, so there is no balance to share.
+    if (before) {
+      const cycleAfter = touchYearCycle ? (p.yearCycleOverride ?? null) : before.yearCycleOverride;
+      if (cycleAfter === EVENT_CYCLE_OVERRIDE) {
+        const roleAfter = roleSet.role !== undefined ? roleSet.role : before.role;
+        if (eventCycleRefusedFor({ role: roleAfter, code: before.code })) {
+          throw new LeaveTypeRuleError(
+            `${before.name}: Event / Lifetime Quota is not available for Annual Leave, Maternity Leave or Paternity Leave — their statutory rules decide their days. Choose another Leave Cycle.`,
+          );
+        }
+        const sourceAfter = touchBalanceSource ? (p.balanceSourceTypeId ?? null) : before.balanceSourceTypeId;
+        if (sourceAfter != null) {
+          throw new LeaveTypeRuleError(
+            `${before.name}: an Event / Lifetime Quota type keeps its own quota, so it cannot deduct from another leave type. Clear its Balance Deduction Source first.`,
+          );
+        }
+        if (touchYearCycle && before.yearCycleOverride !== EVENT_CYCLE_OVERRIDE) {
+          const [lender] = await tx
+            .select({ name: leaveType.name })
+            .from(leaveType)
+            .where(eq(leaveType.balanceSourceTypeId, p.id))
+            .limit(1);
+          if (lender) {
+            throw new LeaveTypeRuleError(
+              `${lender.name} deducts from ${before.name}, so ${before.name} must keep a balance and cannot use Event / Lifetime Quota.`,
+            );
+          }
+        }
       }
     }
     // Name uniqueness on rename (feedback 097de541): only when the name actually changes (case-insensitive),
@@ -4202,24 +4506,6 @@ export async function updateLeaveType(
       codeSet = { code: normalizedNewCode };
       codeChanged = true;
     }
-    // Leave Type Employee Visibility (7b11f1c1) — STATUTORY SAFETY. Refuse to close off employee applications
-    // on a leave type that carries a Malaysian statutory entitlement (ANNUAL / SICK / HOSPITALIZATION per EA
-    // 1955 s.60E/s.60F, MATERNITY per s.37, PATERNITY per s.60FA): an employee must always be able to exercise
-    // a lawful entitlement, so a well-meant configuration can never silently deny it. visible_to_employee=false
-    // is NOT blocked on these (HR can still grant the leave directly), only the can-apply block. The type code
-    // is immutable, so `before.code` is authoritative.
-    if (
-      touchEmployeeCanApply &&
-      p.employeeCanApply === false &&
-      before &&
-      // 65f466e2 — role first, seeded codes as the fallback. Production's MTL/PTL were never in the code
-      // list, so the statutory right to APPLY was unprotected on exactly the types the law names.
-      isStatutoryApplyType(before)
-    ) {
-      throw new Error(
-        `${before.code} is a statutory leave entitlement — employees must be able to apply for it. You cannot block applications for this leave type.`,
-      );
-    }
     // Custom validation messages: read-then-patch-then-write on the SHARED JSONB column. Start from what is
     // already stored, apply the caller's touched keys: a value that is empty or all-whitespace after trim is
     // treated as "not configured" and the key is REMOVED (never stored as an empty string, so it round-trips
@@ -4250,6 +4536,25 @@ export async function updateLeaveType(
       (p.yearCycleOverride ?? null) === A2C_OVERRIDE && (before?.yearCycleOverride ?? null) !== A2C_OVERRIDE
         ? (await enqueueLeaveA2cJobTx(tx, ctx, { leaveTypeId: p.id, asOf: p.asOf ?? todayInKualaLumpur(), trigger: 'year_cycle_override', yearCycleOverride: A2C_OVERRIDE })).id
         : null;
+    // 0a9934e0 stage 1 — the maximum may not be below the minimum, whichever this save changed. Both are read
+    // as they will be after the save: the posted value when touched, the stored one otherwise.
+    if (touchMinDays || touchMaxConsecutive) {
+      const minAfter = touchMinDays ? (nextMinDays ?? null)
+        : before?.minDaysPerApplication == null ? null : Number(before.minDaysPerApplication);
+      const maxAfter = touchMaxConsecutive ? (nextMaxConsecutiveDays ?? null)
+        : before?.maxConsecutiveDays == null ? null : Number(before.maxConsecutiveDays);
+      if (minAfter != null && maxAfter != null && maxAfter < minAfter) {
+        throw new Error('“Maximum consecutive leave” cannot be less than “Minimum days per application”.');
+      }
+    }
+    // 0a9934e0 stage 1 — the counting rule locks once the type has any application (one indexed EXISTS).
+    if (touchCounting && before && p.counting !== before.counting) {
+      const [used] = await tx.select({ id: leaveRequest.id }).from(leaveRequest)
+        .where(eq(leaveRequest.leaveTypeId, p.id)).limit(1);
+      if (used) {
+        throw new Error('Leave duration calculation cannot change once this leave type has applications. Create a new leave type for a different rule.');
+      }
+    }
     const leaveTypeUpdate = tx.update(leaveType);
     type LeaveTypeUpdateValues = Parameters<typeof leaveTypeUpdate.set>[0];
     const leaveTypeUpdateValues: LeaveTypeUpdateValues = { name };
@@ -4265,29 +4570,23 @@ export async function updateLeaveType(
     mergeLeaveTypeUpdateValues((touchDurations ? { durations: nextDurations } : {}));
     mergeLeaveTypeUpdateValues(docSet);
     mergeLeaveTypeUpdateValues(requestRuleSet);
+    mergeLeaveTypeUpdateValues(minDaysSet);
+    if (touchCounting && before && p.counting !== before.counting) mergeLeaveTypeUpdateValues(countingSet);
     mergeLeaveTypeUpdateValues(partialSet);
     mergeLeaveTypeUpdateValues(descriptionSet);
     mergeLeaveTypeUpdateValues(visualSet);
     mergeLeaveTypeUpdateValues((touchPayroll ? { sendToPayroll: p.sendToPayroll } : {}));
     mergeLeaveTypeUpdateValues(paidSet);
+    mergeLeaveTypeUpdateValues(aiSensitiveSet);
     mergeLeaveTypeUpdateValues(duplicatePolicySet);
     mergeLeaveTypeUpdateValues(negativeBalanceSet);
     mergeLeaveTypeUpdateValues((touchBalanceSource ? { balanceSourceTypeId: p.balanceSourceTypeId ?? null } : {}));
     mergeLeaveTypeUpdateValues(allowUplSet);
     mergeLeaveTypeUpdateValues((touchCustomMessages ? { customMessages: nextCustomMessages } : {}));
-    mergeLeaveTypeUpdateValues((touchEssViewConfig ? { essViewConfig: nextEssViewConfig } : {}));
-    mergeLeaveTypeUpdateValues((touchFormulaExplanations ? { formulaExplanations: nextFormulaExplanations } : {}));
     mergeLeaveTypeUpdateValues(dayTypeInclusionSet);
     mergeLeaveTypeUpdateValues(overrideRulesSet);
     mergeLeaveTypeUpdateValues(leaveUnitSet);
     mergeLeaveTypeUpdateValues((deferredA2cJobId ? { pendingYearCycleJobId: deferredA2cJobId } : touchYearCycle ? { ...yearCycleSet, pendingYearCycleJobId: null } : {}));
-    mergeLeaveTypeUpdateValues(visibleToEmployeeSet);
-    mergeLeaveTypeUpdateValues(employeeCanApplySet);
-    // Leave grouping visibility (b653ac1b): the stored placement column + the shared visibility flag it
-    // drives (Hidden ⇒ flag false). Spread AFTER visibleToEmployeeSet so, in the (mutually-exclusive by
-    // marker) case both were somehow forwarded, the placement decision is authoritative.
-    mergeLeaveTypeUpdateValues(placementColSet);
-    mergeLeaveTypeUpdateValues(placementVisibilitySet);
     // r299 (3de1453a): the Annual Leave switch's patch — empty unless the role actually moves.
     mergeLeaveTypeUpdateValues(roleSet);
     // r301 (83511d3b): the Cancel Approved Leave card — empty unless that card saved.
@@ -4353,6 +4652,7 @@ export async function updateLeaveType(
             : {}),
           ...(touchPayroll ? { sendToPayroll: before?.sendToPayroll ?? null } : {}),
           ...(touchPaid ? { paid: before?.paid ?? null } : {}),
+          ...(touchAiSensitive ? { aiSensitive: before?.aiSensitive ?? null } : {}),
           ...(touchDuplicatePolicy ? { duplicateApplicationPolicy: before?.duplicateApplicationPolicy ?? null } : {}),
           ...(touchNegativeBalance
             ? {
@@ -4384,20 +4684,18 @@ export async function updateLeaveType(
                 maxConsecutiveUnit: before?.maxConsecutiveUnit ?? null,
               }
             : {}),
+          ...(touchMinDays ? { minDaysPerApplication: before?.minDaysPerApplication ?? null } : {}),
+          ...(touchCounting ? { counting: before?.counting ?? null } : {}),
           ...(touchPartial ? { perDateApproval: before?.perDateApproval ?? null } : {}),
           ...(touchCustomMessages ? { customMessages: before?.customMessages ?? null } : {}),
-          ...(touchEssViewConfig ? { essViewConfig: before?.essViewConfig ?? null } : {}),
-          ...(touchFormulaExplanations ? { formulaExplanations: before?.formulaExplanations ?? null } : {}),
           ...(touchDayTypeInclusion ? { dayTypeInclusion: before?.dayTypeInclusion ?? null } : {}),
           ...(touchVisual ? { color: before?.color ?? null, icon: before?.icon ?? null } : {}),
           ...(touchLeaveUnit ? { leaveUnit: before?.leaveUnit ?? null } : {}),
           // A deferred move to a2c is recorded by the A2C job's release, with the change itself.
           ...(touchYearCycle && !deferredA2cJobId ? { yearCycleOverride: before?.yearCycleOverride ?? null } : {}),
+          // 2e1666ba Part 3 — the Event / Lifetime Quota numbers travel with the cycle.
+          ...(touchYearCycle && !deferredA2cJobId ? { eventDaysPerEvent: before?.eventDaysPerEvent ?? null, eventMaxEvents: before?.eventMaxEvents ?? null, eventMaxTotalDays: before?.eventMaxTotalDays ?? null } : {}),
           ...(touchProbation ? { probationEligibility: before?.probationEligibility ?? null } : {}),
-          ...(touchVisibleToEmployee ? { visibleToEmployee: before?.visibleToEmployee ?? null } : {}),
-          ...(touchEmployeeCanApply ? { employeeCanApply: before?.employeeCanApply ?? null } : {}),
-          // Leave grouping visibility (b653ac1b): record both the stored column and the shared flag it drives.
-          ...(touchPlacement ? { essPlacement: before?.essPlacement ?? null, visibleToEmployee: before?.visibleToEmployee ?? null } : {}),
           ...(touchDescription ? { description: before?.description ?? null } : {}),
           // r299 (3de1453a): the role the Annual Leave switch saw, recorded whenever the switch was posted.
           ...(touchAnnualLeave ? { role: annualSwitch.roleBefore } : {}),
@@ -4429,6 +4727,7 @@ export async function updateLeaveType(
             : {}),
           ...(touchPayroll ? { sendToPayroll: p.sendToPayroll ?? before?.sendToPayroll ?? null } : {}),
           ...(touchPaid ? { paid: p.paid ?? before?.paid ?? null } : {}),
+          ...(touchAiSensitive ? { aiSensitive: p.aiSensitive === true } : {}),
           ...(touchDuplicatePolicy
             ? { duplicateApplicationPolicy: p.duplicateApplicationPolicy ?? before?.duplicateApplicationPolicy ?? null }
             : {}),
@@ -4466,19 +4765,16 @@ export async function updateLeaveType(
           ...(touchMaxConsecutive
             ? { maxConsecutiveDays: nextMaxConsecutiveDays ?? null, maxConsecutiveUnit: nextMaxConsecutiveUnit ?? null }
             : {}),
+          ...(touchMinDays ? { minDaysPerApplication: nextMinDays ?? null } : {}),
+          ...(touchCounting ? { counting: p.counting ?? null } : {}),
           ...(touchPartial ? { perDateApproval: p.perDateApproval ?? before?.perDateApproval ?? null } : {}),
           ...(touchCustomMessages ? { customMessages: nextCustomMessages ?? null } : {}),
-          ...(touchEssViewConfig ? { essViewConfig: nextEssViewConfig ?? null } : {}),
-          ...(touchFormulaExplanations ? { formulaExplanations: nextFormulaExplanations ?? null } : {}),
           ...(touchDayTypeInclusion ? { dayTypeInclusion: nextDayTypeInclusion ?? null } : {}),
           ...(touchVisual ? { color: nextColor ?? null, icon: nextIcon ?? null } : {}),
           ...(touchLeaveUnit ? { leaveUnit: p.leaveUnit ?? before?.leaveUnit ?? null } : {}),
           ...(touchYearCycle && !deferredA2cJobId ? { yearCycleOverride: p.yearCycleOverride ?? null } : {}),
+          ...(touchYearCycle && !deferredA2cJobId ? eventQuotaSet : {}),
           ...(touchProbation ? { probationEligibility: p.probationEligibility ?? null } : {}),
-          ...(touchVisibleToEmployee ? { visibleToEmployee: p.visibleToEmployee ?? null } : {}),
-          ...(touchEmployeeCanApply ? { employeeCanApply: p.employeeCanApply ?? null } : {}),
-          // Leave grouping visibility (b653ac1b): the resolved next values (Hidden ⇒ column null + flag false).
-          ...(touchPlacement ? { essPlacement: placementColSet.essPlacement ?? null, visibleToEmployee: placementVisibilitySet.visibleToEmployee ?? null } : {}),
           ...(touchDescription ? { description: nextDescription ?? null } : {}),
           ...(touchAnnualLeave ? { role: annualSwitch.roleAfter } : {}),
           ...(touchCancelApproved
@@ -4546,14 +4842,15 @@ export async function setLeaveTypeRules(
      *  tests for null, not for emptiness). */
     roundingBands?: RoundingBand[] | null;
     /**
-     * 845903a3 (r313) — THE SECOND ROUNDING RULE, applied only to the DISPLAYED Entitlement figure after
+     * 845903a3 (r313) — THE SECOND ROUNDING RULE, applied to the DISPLAYED Entitlement figure after
      * proration. Same three shapes, same validation, same normalisation as the trio above, because
      * applyRounding takes its configuration as arguments and cannot tell the two apart.
      *
-     * ⚠️ It never reaches a ledger write. The accrual trio above is read by the granting engines AND the
-     * projection kernel through `leaveTypeRuleColumns`; these three are deliberately outside that map, so
-     * storing one cannot move a day count. That is the reporter's requirement stated as a constraint:
-     * EARNED TO DATE MUST NOT CHANGE.
+     * a76bbe93 (migration 9640) — it is now the ONE rounding rule an administrator edits. Besides the
+     * displayed Entitlement it rounds the days credited for leave given up front (hire grant, year-open,
+     * projection kernel), so it rides `leaveTypeRuleColumns`. It still never touches an earned (accrual)
+     * type's Earned to Date, which keeps the trio above; that trio is no longer edited by any screen, and
+     * a save that does not post `roundingMethodRendered` leaves it exactly as stored.
      */
     entitlementRoundingMethod?: 'custom' | null;
     entitlementRoundingThreshold?: number | null;
@@ -4567,6 +4864,8 @@ export async function setLeaveTypeRules(
      */
     isAnnualLeave?: boolean;
   },
+  /** 3ac01b97 — as `updateLeaveType`: the tab's one Save hands its transaction in. */
+  existingTx?: Tx,
 ) {
   const intIn = (v: number | null | undefined, lo: number, hi: number, label: string) => {
     if (v === null || v === undefined) return v;
@@ -4755,7 +5054,7 @@ export async function setLeaveTypeRules(
   if (clearsUnconfigured) set.accrualUnconfigured = null;
   if (Object.keys(set).length === 0 && p.isAnnualLeave === undefined) return { unconfiguredCleared: false };
 
-  return withTenant(ctx, async (tx) => {
+  return inTenantTransaction(ctx, existingTx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
     // Participating leave commands hold the shared side; busy configuration requires fresh review.
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
@@ -4786,6 +5085,11 @@ export async function setLeaveTypeRules(
         roundingMethod: leaveType.roundingMethod,
         roundingThreshold: leaveType.roundingThreshold,
         roundingBands: leaveType.roundingBands,
+        // a76bbe93 — the Entitlement rounding trio now rounds the days credited for leave given up front, so
+        // its change is a rule change like any other and the audit trail records both sides of it.
+        entitlementRoundingMethod: leaveType.entitlementRoundingMethod,
+        entitlementRoundingThreshold: leaveType.entitlementRoundingThreshold,
+        entitlementRoundingBands: leaveType.entitlementRoundingBands,
         maxBalanceDays: leaveType.maxBalanceDays,
       })
       .from(leaveType)
@@ -4819,7 +5123,7 @@ export async function setLeaveTypeRules(
       !isEarnedAccrualType({ role: annualSwitch.roleAfter, code: identity.code })
     ) {
       throw new LeaveTypeRuleError(
-        `${identity.name} is not your Annual Leave. Earned Accrual (Monthly or Daily Accrual) applies only to Annual Leave; every other leave type is entitlement-based. Choose None, or switch on “This is our Annual Leave” if this is your Annual Leave.`,
+        `${identity.name} is not your Annual Leave. Earned Accrual (Monthly Accrual, Daily Accrual, or Yearly Accrual credited on the last day of the year) applies only to Annual Leave; every other leave type is entitlement-based. Choose Yearly Accrual credited on the 1st day of the year, or switch on “This is our Annual Leave” if this is your Annual Leave.`,
       );
     }
     if (annualSwitch.roleAfter !== annualSwitch.roleBefore) {
@@ -4892,10 +5196,45 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
     // can only reduce the count.
     if (!p.archived) {
       const [row] = await tx
-        .select({ name: leaveType.name, code: leaveType.code, role: leaveType.role, archivedAt: leaveType.archivedAt })
+        .select({
+          name: leaveType.name,
+          code: leaveType.code,
+          role: leaveType.role,
+          archivedAt: leaveType.archivedAt,
+          accrualMethod: leaveType.accrualMethod,
+          yearCycleOverride: leaveType.yearCycleOverride,
+          eventDaysPerEvent: leaveType.eventDaysPerEvent,
+          accrualUnconfigured: leaveType.accrualUnconfigured,
+          roundingMethod: leaveType.roundingMethod,
+          roundingBands: leaveType.roundingBands,
+          entitlementRoundingMethod: leaveType.entitlementRoundingMethod,
+          entitlementRoundingBands: leaveType.entitlementRoundingBands,
+          allowNegativeBalance: leaveType.allowNegativeBalance,
+          maxNegativeBalance: leaveType.maxNegativeBalance,
+          // 0a9934e0 — the Minimum days per application and the maximums it is checked against (same row).
+          minDaysPerApplication: leaveType.minDaysPerApplication,
+          maxConsecutiveDays: leaveType.maxConsecutiveDays,
+          maxDaysPerLeaveYear: leaveType.maxDaysPerLeaveYear,
+          durations: leaveType.durations,
+        })
         .from(leaveType)
         .where(eq(leaveType.id, p.id))
         .limit(1);
+      // 9fc1a7ab — REVIEW & ACTIVATE: making an inactive leave type active is refused while its policy has a
+      // blocking finding (lib/leave-policy-review.ts — only rules the engine cannot act on as written). A new leave
+      // type starts inactive, so it stays inactive until they are fixed. Warnings never refuse.
+      if (row && row.archivedAt != null) {
+        const blocking = leavePolicyBlockingFindings({
+          ...row,
+          eventDaysPerEvent: row.eventDaysPerEvent == null ? null : Number(row.eventDaysPerEvent),
+          maxNegativeBalance: row.maxNegativeBalance == null ? null : Number(row.maxNegativeBalance),
+          minDaysPerApplication: row.minDaysPerApplication == null ? null : Number(row.minDaysPerApplication),
+          maxConsecutiveDays: row.maxConsecutiveDays == null ? null : Number(row.maxConsecutiveDays),
+          maxDaysPerLeaveYear: row.maxDaysPerLeaveYear == null ? null : Number(row.maxDaysPerLeaveYear),
+          durations: row.durations ?? null,
+        });
+        if (blocking.length > 0) throw new LeavePolicyActivationError(blocking);
+      }
       if (row && row.archivedAt != null && isEarnedAccrualType(row)) {
         const others = await otherActiveAnnualLeaveNames(tx, ctx.tenantId, p.id);
         if (others.length > 0) {
@@ -4912,6 +5251,211 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
     await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'leave-type', aggregateId: p.id, eventType: p.archived ? 'leave-type.archived' : 'leave-type.unarchived', actor: actorOf(ctx), payload: {} });
   });
 }
+/**
+ * 9fc1a7ab (Stage 1) — "DUPLICATE AS NEW LEAVE TYPE": a new leave type that starts from an existing one's settings and
+ * entitlement tables.
+ *
+ * WHAT IS COPIED: every setting on the leave type row (its rules, eligibility, application controls, display and
+ * payroll settings), and its entitlement tables as they stand now (each table's running version, with its tiers and
+ * start date, as a new table of the new type; the default table points at its copy). WHAT IS NEVER COPIED: balances,
+ * ledger rows, applications, generation runs or any other history; the row's identity (code, name, translated names);
+ * its statutory role (only one Annual Leave may exist, and the role is what the engine's statutory rules key on); the
+ * approval rules and the "who gets which table" assignments, which the new type sets on Who approves it and Employee
+ * Assignment.
+ *
+ * The new type starts INACTIVE (not offered to employees, not processed) until an administrator activates it after
+ * Review & Activate — the same state "+ Add New Leave" can create. One transaction: the type, its tables and both
+ * audit events land together or not at all.
+ *
+ * THE COPY NEVER HOLDS A CONFIGURATION THE EXISTING WRITERS REFUSE:
+ *  · Earned Accrual applies only to the Annual Leave (`setLeaveTypeRules`). The copy has no role and a new code, so it
+ *    is never the Annual Leave: an earned method on the source is not copied — the copy's earning method is left
+ *    "not configured" (accrual_method NULL with the bc36c768 marker, which grants and earns nothing), and Review &
+ *    Activate shows it to be chosen. The blocking check `earnedMethodNotAnnual` refuses activation should one get
+ *    there any other way.
+ *  · A balance deduction source is re-checked as `setLeaveTypeRules` checks it: it must still exist, not be archived,
+ *    not be an Event / Lifetime Quota type and not itself deduct from another. The copy then deducts from the SAME
+ *    shared balance as the source; the Duplicate confirmation says so.
+ *  · Each copied entitlement table passes `validateServiceBands` (`copyEntitlementTablesTx`).
+ */
+export async function duplicateLeaveType(
+  ctx: SessionContext,
+  p: { sourceId: string; code: string; name: string },
+): Promise<{ id: string; tablesCopied: number; earnedMethodNotCopied: boolean }> {
+  const code = cleanName(p.code, 'Leave-type code').toUpperCase().replace(/ /g, '_');
+  if (!/^[A-Z][A-Z0-9_]{1,31}$/.test(code)) {
+    throw new Error('Leave-type code must be letters, digits or underscores (e.g. ANNUAL)');
+  }
+  const name = cleanName(p.name, 'Leave-type name');
+  return withTenant(ctx, async (tx) => {
+    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    // The columns copied are every column of the row EXCEPT the ones named here: identity (id, tenant, code, name,
+    // translated names), the statutory role, the status, the creation time, a pending cycle job of the source, and
+    // the default table (re-pointed at its copy below). A column added to leave_type later is copied by default,
+    // which is what "duplicate the settings" means for a new setting.
+    const {
+      id: _id,
+      tenantId: _tenantId,
+      code: _code,
+      name: _name,
+      i18n: _i18n,
+      role: _role,
+      archivedAt: _archivedAt,
+      createdAt: _createdAt,
+      pendingYearCycleJobId: _pendingJob,
+      defaultEntitlementTemplateLineageId: _defaultLineage,
+      ...settingColumns
+    } = getTableColumns(leaveType);
+    const [source] = await tx
+      .select({ sourceId: leaveType.id, sourceDefault: leaveType.defaultEntitlementTemplateLineageId, ...settingColumns })
+      .from(leaveType)
+      .where(eq(leaveType.id, p.sourceId))
+      .limit(1);
+    if (!source) throw new Error('That leave type no longer exists.');
+    const [dupe] = await tx
+      .select({ id: leaveType.id })
+      .from(leaveType)
+      .where(and(isNull(leaveType.archivedAt), sql`lower(${leaveType.name}) = lower(${name})`))
+      .limit(1);
+    if (dupe) throw new DuplicateError(`A leave type named “${name}” already exists.`);
+    const [sameCode] = await tx
+      .select({ id: leaveType.id })
+      .from(leaveType)
+      .where(sql`upper(${leaveType.code}) = ${code}`)
+      .limit(1);
+    if (sameCode) throw new DuplicateError(`A leave type with code “${code}” already exists.`);
+    const { sourceId, sourceDefault, ...settings } = source;
+    if (settings.balanceSourceTypeId != null) {
+      const [src] = await tx
+        .select({ name: leaveType.name, source: leaveType.balanceSourceTypeId, archivedAt: leaveType.archivedAt, yearCycleOverride: leaveType.yearCycleOverride })
+        .from(leaveType)
+        .where(eq(leaveType.id, settings.balanceSourceTypeId))
+        .limit(1);
+      if (!src) throw new Error('The leave type this one deducts its balance from no longer exists. Change the balance deduction source first.');
+      if (src.yearCycleOverride === EVENT_CYCLE_OVERRIDE) {
+        throw new Error(`${src.name} is given per event (Event / Lifetime Quota) and has no balance to deduct from. Change the balance deduction source first.`);
+      }
+      if (src.archivedAt) {
+        throw new Error(`${src.name} is archived and cannot be used as a balance deduction source. Change the balance deduction source first.`);
+      }
+      if (src.source != null) {
+        throw new Error(`${src.name} already deducts from another leave type. Change the balance deduction source first.`);
+      }
+    }
+    // The copy is never the Annual Leave (no role, a new code), so an Earned Accrual method is not carried over.
+    const earnedDropped = isEarnedMethod(settings.accrualMethod) && !isEarnedAccrualType({ role: null, code });
+    const earningReset = earnedDropped ? { accrualMethod: null, accrualUnconfigured: sql`now()` } : {};
+    const [row] = await tx
+      .insert(leaveType)
+      .values({ ...settings, ...earningReset, tenantId: ctx.tenantId, code, name, role: null, archivedAt: sql`now()` })
+      .returning({ id: leaveType.id })
+      .catch((e) => {
+        if (isUniqueViolation(e)) throw new DuplicateError(`A leave type with code “${code}” already exists.`);
+        throw e;
+      });
+    const copied = await copyEntitlementTablesTx(tx, ctx, {
+      fromLeaveTypeId: sourceId,
+      toLeaveTypeId: row.id,
+      asOf: todayInKualaLumpur(),
+    });
+    const newDefault = sourceDefault ? (copied.lineageMap.get(sourceDefault) ?? null) : null;
+    if (newDefault) {
+      await tx.update(leaveType).set({ defaultEntitlementTemplateLineageId: newDefault }).where(eq(leaveType.id, row.id));
+    }
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId,
+      aggregateType: 'leave-type',
+      aggregateId: row.id,
+      eventType: 'leave-type.created',
+      actor: actorOf(ctx),
+      payload: {
+        code,
+        name,
+        active: false,
+        duplicatedFrom: sourceId,
+        tablesCopied: copied.lineageMap.size,
+        tableVersionsCopied: copied.versionsCopied,
+        earnedMethodNotCopied: earnedDropped ? settings.accrualMethod : null,
+      },
+    });
+    return { id: row.id, tablesCopied: copied.lineageMap.size, earnedMethodNotCopied: earnedDropped };
+  });
+}
+
+/** 9fc1a7ab — what archiving a leave type would leave behind, read for ONE type when Archive is pressed. */
+export type LeaveTypeArchiveCheck = {
+  leaveTypeId: string;
+  name: string;
+  archived: boolean;
+  /** Employees an entitlement table of this type reaches today (the overlap report's own count). */
+  employeesCovered: number;
+  /** Table versions of this type that start after today. */
+  futureTableVersions: number;
+  /** Applications for this type still waiting for a decision. Capped: more than 1,000 reads as 1,000+. */
+  pendingApplications: number;
+  /** Employees whose ledger for this type does not net to zero. Capped like the pending count. */
+  employeesWithBalance: number;
+};
+
+const ARCHIVE_CHECK_CAP = 1000;
+
+/**
+ * 9fc1a7ab — the archive pre-check. Archiving keeps every record (it only stops the type being offered and processed),
+ * so nothing here refuses: it tells the administrator what is still attached before they confirm. Bounded and asked
+ * for one type at a time, only when Archive is pressed: the coverage count is the overlap report the Employee
+ * Assignment tab already reads (one set-based statement), and the three counts are capped at 1,000.
+ */
+export async function leaveTypeArchiveCheck(
+  ctx: SessionContext,
+  p: { leaveTypeId: string; asOf: string },
+): Promise<LeaveTypeArchiveCheck | null> {
+  return withTenant(ctx, async (tx) => {
+    const [type] = await tx
+      .select({
+        id: leaveType.id,
+        name: leaveType.name,
+        archivedAt: leaveType.archivedAt,
+        defaultLineage: leaveType.defaultEntitlementTemplateLineageId,
+      })
+      .from(leaveType)
+      .where(eq(leaveType.id, p.leaveTypeId))
+      .limit(1);
+    if (!type) return null;
+    const overlap = await checkEntitlementTableOverlapTx(tx, { leaveTypeIds: [type.id], asOf: p.asOf });
+    // The employees each table selects, plus — when the type has a default table — everyone no table selects,
+    // whom the default reaches (the overlap report's own `uncoveredByType`, as the table cards count it).
+    const covered =
+      [...overlap.membersByTable.values()].reduce((a, b) => a + b, 0) +
+      (type.defaultLineage ? (overlap.uncoveredByType.get(type.id) ?? 0) : 0);
+    const [future] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(entitlementTemplate)
+      .where(and(eq(entitlementTemplate.leaveTypeId, type.id), sql`${entitlementTemplate.validFrom} > ${p.asOf}::date`));
+    const [pending] = await tx.execute<{ n: number }>(sql`
+      select count(*)::int as n from (
+        select 1 from ${leaveRequest}
+        where ${leaveRequest.leaveTypeId} = ${type.id} and ${leaveRequest.status} = 'pending'
+        limit ${ARCHIVE_CHECK_CAP + 1}) x`);
+    const [balances] = await tx.execute<{ n: number }>(sql`
+      select count(*)::int as n from (
+        select ${leaveLedger.employmentId} from ${leaveLedger}
+        where ${leaveLedger.leaveTypeId} = ${type.id}
+        group by ${leaveLedger.employmentId}
+        having sum(${leaveLedger.days}) <> 0
+        limit ${ARCHIVE_CHECK_CAP + 1}) x`);
+    const cap = (n: unknown) => Math.min(Number(n ?? 0), ARCHIVE_CHECK_CAP + 1);
+    return {
+      leaveTypeId: type.id,
+      name: type.name,
+      archived: type.archivedAt != null,
+      employeesCovered: covered,
+      futureTableVersions: Number(future?.n ?? 0),
+      pendingApplications: cap(pending?.n),
+      employeesWithBalance: cap(balances?.n),
+    };
+  });
+}
+
 /** Thrown when a leave type cannot be deleted because real leave history hangs off it. Names the tables
  *  that hold it, so the admin is told WHICH kind of history rather than "in use". */
 export class LeaveTypeHasHistoryError extends Error {

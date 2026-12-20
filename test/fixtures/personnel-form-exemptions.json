@@ -108,17 +108,17 @@
       "tag": "input",
       "context": "cp38Card",
       "hidden": true,
-      "occurrences": 1,
+      "occurrences": 2,
       "name": "employmentId",
-      "reason": "Guarded action record/subject pointer (employmentId) used by cp38Card; the server owner checks subject/record scope. This does not edit a Personnel fact."
+      "reason": "Guarded action record/subject pointer (employmentId) used by cp38Card's two row forms, Terminate and Delete (bc6b5490); the server owner checks subject/record scope. This does not edit a Personnel fact."
     },
     {
       "tag": "input",
       "context": "cp38Card",
       "hidden": true,
-      "occurrences": 1,
+      "occurrences": 2,
       "name": "id",
-      "reason": "Guarded action record/subject pointer (id) used by cp38Card; the server owner checks subject/record scope. This does not edit a Personnel fact."
+      "reason": "Guarded action record/subject pointer (id) used by cp38Card's two row forms, Terminate and Delete (bc6b5490); the server owner checks subject/record scope. This does not edit a Personnel fact."
     },
     {
       "tag": "input",
@@ -539,12 +539,20 @@
       "reason": "Board 154511c4: chooses that this New Event records what the employee had before its effective date (history) instead of a change from that date; an instruction to the history writer, not a Personnel fact."
     },
     {
-      "tag": "select",
+      "tag": "input",
+      "context": "MovementNewEvent",
+      "name": "recordOnly",
+      "hidden": false,
+      "occurrences": 1,
+      "reason": "Board ba3d0460: confirms that this New Event records a movement with no field change (record only); shown only when nothing differs and required then. An instruction to the movement writer (createMovementEvent recordOnly), not a Personnel fact: the writer changes no Personnel field for it."
+    },
+    {
+      "tag": "ChoiceSelect",
       "context": "historySelect",
       "nameExpression": "`history.${field}`",
       "hidden": false,
-      "occurrences": 1,
-      "reason": "Board 154511c4: the Before value of a history entry for a dated placement field; core/movement-history.ts validates it against the record on the effective date and writes the period before it."
+      "occurrences": 2,
+      "reason": "Board 154511c4: the Before value of a history entry for a dated placement field; core/movement-history.ts validates it against the record on the effective date and writes the period before it. 9d152a92: two render sites of the same field (Company and Employment Type in their own order; Department, Position, Business Unit and Location A to Z, keyed by the history company), both ChoiceSelect (same name, same posted id)."
     },
     {
       "tag": "input",
@@ -711,11 +719,11 @@
       "reason": "Read-only document table search/category/type/upload-date filter; document metadata/upload controls are separately bound."
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "context": "DocumentsManager",
       "hidden": false,
       "occurrences": 2,
-      "reason": "Read-only document table search/category/type/upload-date filter; document metadata/upload controls are separately bound."
+      "reason": "Read-only document table search/category/type/upload-date filter; document metadata/upload controls are separately bound. 9d152a92: the category and type filters are ChoiceSelect (a search box once 5 or more categories or types are on file); they still post nothing."
     },
     {
       "tag": "DateField",
@@ -945,7 +953,7 @@
       "hidden": true,
       "occurrences": 1,
       "name": "employeeIdMode",
-      "reason": "Auto Running Number or Manual Key In, derived from the company's Employee ID setup and whether HR kept the suggested number; core/rehire.ts re-resolves the live setup and refuses a manual ID the setup does not allow. It carries no Personnel fact."
+      "reason": "Keep existing Employee ID (board a1412a3d), Auto Running Number or Manual Key In: Keep is HR's radio choice; auto/manual derive from the company's Employee ID setup. core/rehire.ts re-checks Keep against the previous period (same person only, migration 9690) and re-resolves the live setup, refusing a manual ID the setup does not allow. It carries no Personnel fact."
     }
   ],
   "components/salary-recording-choices.tsx": [
@@ -957,11 +965,11 @@
       "reason": "Native command operation selector: chooses new event, update or amendment; it is not an employee fact. The command validates the exact finite operation."
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "name": "salaryMovementId",
       "context": "SalaryRecordingChoices",
       "occurrences": 1,
-      "reason": "Guarded record pointer selecting the latest applicable native movement; the salary command repeats current subject scope and applicable-event checks."
+      "reason": "Guarded record pointer selecting the latest applicable native movement; the salary command repeats current subject scope and applicable-event checks. 9d152a92: rendered as ChoiceSelect under the 5-choice rule (a search box once 5 or more applicable events are listed); same name, same posted id."
     }
   ],
   "app/admin/personnel/[employmentId]/history-movement-edit-form.tsx": [
@@ -1022,7 +1030,7 @@
       "reason": "Optimistic concurrency pointer checked by the historical correction command."
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "context": "HistoryMovementEditForm",
       "hidden": false,
       "occurrences": 1,
@@ -1030,11 +1038,11 @@
       "name": "history.companyId"
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "context": "HistoryMovementEditForm",
       "hidden": false,
-      "occurrences": 1,
-      "reason": "Historical Before placement goes through the protected history writer and is validated against the effective-dated assignment.",
+      "occurrences": 2,
+      "reason": "Historical Before placement goes through the protected history writer and is validated against the effective-dated assignment. 9d152a92: two render sites of the same field (Employment Type in its own order; Department, Position, Business Unit and Location A to Z with None first), both ChoiceSelect (same name, same posted id).",
       "nameExpression": "`history.${field}`"
     }
   ],
@@ -1066,7 +1074,7 @@
       "reason": "Historical pay evidence is submitted separately from live salary and payment fields and checked under native Payroll company scope."
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "context": "HistoryMovementPayFields",
       "nameExpression": "`historyPay.${side}.paymentMethod`",
       "hidden": false,
@@ -1132,6 +1140,74 @@
       "occurrences": 1,
       "name": "periodOperation",
       "reason": "Selects the guarded period Edit or Remove command without storing a Personnel value."
+    }
+  ],
+  "components/tax-residency-field.tsx": [
+    {
+      "tag": "input",
+      "context": "CustomPcbValueField",
+      "occurrences": 1,
+      "name": "customPcbValue",
+      "reason": "ADR 0183 custom PCB number (RM or %) of the employer-scoped Income Tax Resident selection. It is saved and validated with that selection by the tax-selection service (one owner, one version), never as a separate Personnel fact; not reportable or importable."
+    }
+  ],
+  "components/cp38/last-month-field.tsx": [
+    {
+      "tag": "input",
+      "context": "Cp38LastMonthField",
+      "name": "lastMonthEnabled",
+      "reason": "Board bc6b5490: chooses whether this CP38 record has a separate last-month amount; it reveals the bound payroll.cp38_deduction.lastmonthamount field, and core/cp38.ts (lib/cp38-form.ts) clears the amount when it is unticked. A form-state chooser, not an employee master fact.",
+      "occurrences": 1
+    }
+  ],
+  "app/admin/personnel/[employmentId]/information-correction-delete.tsx": [
+    {
+      "tag": "input",
+      "context": "InformationCorrectionDeleteCard",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "employmentId",
+      "reason": "Board f3d30999: guarded action record/subject pointer (employmentId) for deleting an information correction from Employment History; the server owner checks subject/record scope and the movement delete permission. This does not edit a Personnel fact."
+    },
+    {
+      "tag": "input",
+      "context": "InformationCorrectionDeleteCard",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "informationCorrectionEventId",
+      "reason": "Board f3d30999: guarded record pointer to the information correction being deleted; the server re-reads it for this employment and tenant. This does not edit a Personnel fact."
+    },
+    {
+      "tag": "input",
+      "context": "InformationCorrectionDeleteCard",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "movementPage",
+      "reason": "Board f3d30999: fixed navigation mode for the action return, as on the Employment History Delete form (MovementHistoryActions)."
+    },
+    {
+      "tag": "input",
+      "context": "InformationCorrectionDeleteCard",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "showCorrected",
+      "reason": "Board f3d30999: carries the current history view filter to the return URL, as on the Employment History Delete form."
+    },
+    {
+      "tag": "input",
+      "context": "InformationCorrectionDeleteCard",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "from",
+      "reason": "Board f3d30999: carries the validated return destination for the action, as on the Employment History Delete form."
+    },
+    {
+      "tag": "textarea",
+      "context": "InformationCorrectionDeleteCard",
+      "hidden": false,
+      "occurrences": 1,
+      "name": "reason",
+      "reason": "Board f3d30999: mandatory reason for the audited delete (compensating withdrawal) of an information correction; it is audit provenance recorded on the withdrawal event, not an employee master fact (as InformationForm's informationCorrectionReason)."
     }
   ]
 }

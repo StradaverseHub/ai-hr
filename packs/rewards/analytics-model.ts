@@ -138,16 +138,17 @@ export function averageIncreaseAndCr(rows: readonly AnalyticsRow[]) {
   };
 }
 
+/** v42 grade bands (Reward Desk v42 gBand, board efe64e48): H (non-executive), JG 12–15, 16–19, 20–21 and 22 and above. */
 export function analyticsGradeBand(grade: string) {
   if (grade === 'H') return 'H';
   const value = Number(grade);
   if (value >= 12 && value <= 15) return '12–15';
   if (value >= 16 && value <= 19) return '16–19';
   if (value >= 20 && value <= 21) return '20–21';
-  if (value === 22 || value === 23) return String(value);
+  if (Number.isInteger(value) && value >= 22) return '22+';
   return null;
 }
-export const analyticsGradeBands = ['H', '12–15', '16–19', '20–21', '22', '23'] as const;
+export const analyticsGradeBands = ['H', '12–15', '16–19', '20–21', '22+'] as const;
 
 export const analyticsMonthBands = ['0', '<1', '1–2', '2–3', '3–4', '4–5', '5+'] as const;
 export function analyticsMonthBand(row: AnalyticsRow) {
@@ -195,8 +196,10 @@ export function parseAnalyticsDrill(input: string | null): AnalyticsSlice[] {
 export type AnalyticsGroup = { key: string; label: string; rows: AnalyticsRow[]; unit?: AnalyticsUnit };
 
 export function analyticsBreakdownGroups(rows: readonly AnalyticsRow[], units: readonly AnalyticsUnit[], dimension: AnalyticsBreakdown): AnalyticsGroup[] {
+  // v42 breaks down by company; a company with more than one review in view names the review's business unit too.
   if (dimension === 'unit') return units.map(unit => ({
-    key: unit.id, label: `${unit.company} · ${unit.unit}`, rows: analyticsSlice(rows, 'unit', unit.id), unit,
+    key: unit.id, label: units.filter(other => other.companyId === unit.companyId).length > 1 ? `${unit.company} · ${unit.unit}` : unit.company,
+    rows: analyticsSlice(rows, 'unit', unit.id), unit,
   }));
   const groups = new Map<string, AnalyticsGroup>();
   for (const row of rows) {

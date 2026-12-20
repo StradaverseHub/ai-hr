@@ -2,7 +2,7 @@
 import {revalidatePath} from 'next/cache';
 import {z,ZodError} from 'zod';
 import {classifyRewardCompany} from '@/packs/rewards/company-classification';
-import {adminCompanies} from '@/core/read';
+import {rewardConfigEditorCompanies} from '@/packs/rewards/group-roles';
 import {getSession} from '@/lib/session';
 import {changeRewardCompanyExclusion,rewardPolicyTaken,listRewardPolicyGroups,saveRewardPolicyGroup,RewardPolicyGroupError,defaultPolicy} from '@/packs/rewards/service';
 import {rewardPolicyFromForm,RewardPolicyInputError} from '@/app/rewards/policy-input';
@@ -29,7 +29,8 @@ export async function saveSharedRewardPolicyAction(form:FormData):Promise<Shared
 export async function loadSharedRewardTakenAction(year:number){
  const session=await getSession();
  const parsed=z.number().int().min(2000).max(2200).parse(year);
- const companies=await adminCompanies(session);
+ // Board 6b85f06a: the companies come from Rewards grants, never the Security Center administrator's companies.
+ const companies=await rewardConfigEditorCompanies(session);
  return rewardPolicyTaken(session,companies.map(company=>company.id),parsed);
 }
 

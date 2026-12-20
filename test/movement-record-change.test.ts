@@ -5,7 +5,7 @@
  *    dropped and audited (employment.information.boundary.reapplied), and the termination saves; one that still
  *    changes a value refuses it, naming the correction (kind, date, fields, actor), and nothing is written.
  *  - Employment History lists a department-only correction, an organisation-structure (mapping) split and an untagged
- *    assignment change as `recordChange` lines (no Edit, no Roll Back), beside the movements and never inside them:
+ *    assignment change as `recordChange` lines (board f3d30999: the correction line has Edit and Delete), beside the movements and never inside them:
  *    movement replay and the Movement Excel export read exactly the rows they read before.
  *  - Another tenant's administrator is refused.
  * Fictional tenant, companies and people.
@@ -110,7 +110,8 @@ describe('Employment History record lines',()=>{
    ['2026-05-01','recordChange','untagged',['departmentId']],
   ]);
   const [correction]=recordChanges;
-  expect(correction).toMatchObject({canEdit:false,canReverse:false,status:'applied',reversed:null,payrollLocked:false});
+  // Board f3d30999 — an Information corrected line is edited and deleted like a movement (Edit / Delete).
+  expect(correction).toMatchObject({canEdit:true,canReverse:true,status:'applied',reversed:null,payrollLocked:false});
   expect(correction.recordChange.actorId).toBe(b.adminUserId);
   const [deptA]=await owner.db.select({name:schema.department.name}).from(schema.department).where(eq(schema.department.id,b.deptA));
   expect(correction.department).toBe(deptA.name);

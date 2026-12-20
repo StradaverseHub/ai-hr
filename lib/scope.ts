@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { cache } from 'react';
 import type { SessionContext } from '../db/client';
 import { allowedCompanies, listCompanies } from '../core/read';
+import { isRoleCovered } from '../core/admin-company-scope';
 import { getSession } from './session';
 import { requireAdmin } from './authz';
 
@@ -18,9 +19,23 @@ export async function getScopeIds(allowedIds: string[]): Promise<string[]> {
   return scoped.length ? scoped : allowedIds;
 }
 
-// The root layout and page use the same cached session during a server render.
+// The root layout and page use the same cached session during a server render. Mixed audience: the top-bar company
+// context, Mine and the scopedSession screens keep the companies the user merely works at (labelled `employment`).
 export const companyContextForPage = cache(async (session: SessionContext) => {
   const allowed = await allowedCompanies(session);
+  const scopeIds = await getScopeIds(allowed.map(company => company.id));
+  return { allowed, scopeIds };
+});
+
+/**
+ * Board 3a58ec92 — the company context of an ADMIN screen: only the companies a role assignment covers
+ * (core/admin-company-scope.ts isRoleCovered over allowedCompanies). Being employed at a company never adds it to an
+ * admin screen. The company_scope cookie is intersected with this set, so a pick of only the employer company falls back
+ * to every role-covered company, exactly as a stale pick does in getScopeIds. Derived from the frame's cached
+ * companyContextForPage read, so an admin page reads no extra statement.
+ */
+export const adminCompanyContextForPage = cache(async (session: SessionContext) => {
+  const allowed = (await companyContextForPage(session)).allowed.filter(isRoleCovered);
   const scopeIds = await getScopeIds(allowed.map(company => company.id));
   return { allowed, scopeIds };
 });
@@ -43,10 +58,11 @@ export async function scopedSession(): Promise<{ s: SessionContext; scopeIds: st
   return { s, scopeIds: [...scopeIds], allowedCount: allowed.length };
 }
 
-/** Admin-gated variant: redirects non-admins, then returns the session + active company scope. */
+/** Admin-gated variant: redirects non-admins, then returns the session + the active ADMIN company scope (role-covered
+ *  companies only, board 3a58ec92 — never a company the user is merely employed at). */
 export async function scopedAdmin(): Promise<{ s: SessionContext; scopeIds: string[]; allowedCompanyIds?:string[] }> {
   const s = await requireAdmin();
-  const { allowed, scopeIds } = await companyContextForPage(s);
+  const { allowed, scopeIds } = await adminCompanyContextForPage(s);
   return { s, scopeIds: [...scopeIds], allowedCompanyIds: allowed.map(company => company.id) };
 }
 

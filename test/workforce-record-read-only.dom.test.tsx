@@ -1,7 +1,8 @@
 /** Prepared rendered contract; actual role journeys still need the isolated app under all leases. */
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import {render,screen} from '@testing-library/react';
-import {createTranslator} from 'next-intl';
+import {createTranslator,NextIntlClientProvider} from 'next-intl';
+import type {ReactNode} from 'react';
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 import zh from '../messages/zh.json';
@@ -32,6 +33,9 @@ vi.mock('../app/admin/personnel/[employmentId]/workforce-record-actions',()=>({s
 vi.mock('../core/workforce-record',()=>({workforceRecord:vi.fn()}));
 vi.mock('../core/read',()=>({listWorkforcePickOptions:vi.fn()}));
 vi.mock('../app/admin/personnel/employee-switcher',()=>({EmployeeSwitcher:({remote}:{remote?:boolean})=> <span>{remote?'Fictional on-demand picker':'Fictional eager picker'}</span>}));
+/** 9d152a92 — an editor list of 5 or more choices is the searchable ChoiceSelect, a client component whose search
+ * box reads the shared copy from the app's translation provider (the root layout supplies it); render inside it. */
+const intl=()=>({wrapper:({children}:{children:ReactNode})=><NextIntlClientProvider locale={language.current} messages={catalogues[language.current as keyof typeof catalogues]} timeZone="Asia/Kuala_Lumpur">{children}</NextIntlClientProvider>});
 const id='11111111-1111-4111-8111-111111111111';
 const ctx={tenantId:id,userId:id,personId:id,roles:['employee'],grants:[{role:'employee',companyId:null}]};
 const profile=Object.fromEntries(WORKFORCE_PROFILE_FIELDS.map(({key})=>[key,null])) as WorkforceProfile;
@@ -48,7 +52,7 @@ describe('grant-based Workforce record view',()=>{
   vi.mocked(workforceRecord).mockResolvedValue(detail);
   const root=createTranslator({locale,messages:catalogues[locale as keyof typeof catalogues],onError:error=>{throw error;}});
   for(const {fieldId}of WORKFORCE_PROFILE_FIELDS)expect(root.has(personnelField(fieldId)!.labelKey)).toBe(true);
-  const {container}=render(await WorkforceScopedRecord({session:ctx,employmentId:id}));
+  const {container}=render(await WorkforceScopedRecord({session:ctx,employmentId:id}),intl());
   expect(screen.getByText('Fictional on-demand picker')).toBeInTheDocument();
   expect(listWorkforcePickOptions).not.toHaveBeenCalled();
   expect(screen.getByRole('heading',{name:'Fictional view-only colleague'})).toBeInTheDocument();
@@ -69,7 +73,7 @@ describe('grant-based Workforce record view',()=>{
   language.current=locale;vi.mocked(workforceCommandAccess).mockResolvedValue(true);
   vi.mocked(workforceRecord).mockResolvedValue(detail);
   const root=createTranslator({locale,messages:catalogues[locale as keyof typeof catalogues],onError:error=>{throw error;}});
-  const {container}=render(await WorkforceScopedRecord({session:ctx,employmentId:id,feedback:'saved'}));
+  const {container}=render(await WorkforceScopedRecord({session:ctx,employmentId:id,feedback:'saved'}),intl());
   expect(screen.getByRole('button',{name:root('accessConfiguration.workforceCode.save')})).toBeInTheDocument();
   expect(screen.getByLabelText(root('people.list.colCode'))).toHaveValue('WF-RO');
   expect(screen.getByText(root('accessConfiguration.workforceCode.saved'))).toBeInTheDocument();
@@ -86,7 +90,7 @@ describe('grant-based Workforce record view',()=>{
    {kind:'dependent',id:'33333333-3333-4333-8333-333333333333',version:'1045',values:{fullName:'Fictional child',relationship:'child',childTaxRelief:null,isStudent:null,childReliefPercentage:50}},
   ]};
   vi.mocked(workforceEditor).mockResolvedValue(editor);
-  const {container}=render(await WorkforceScopedRecord({session:ctx,employmentId:id,editFeedback:'saved'}));
+  const {container}=render(await WorkforceScopedRecord({session:ctx,employmentId:id,editFeedback:'saved'}),intl());
   const root=createTranslator({locale,messages:catalogues[locale as keyof typeof catalogues],onError:error=>{throw error;}});
   expect(screen.getByText(root('accessConfiguration.workforceEdit.saved'))).toBeInTheDocument();
   expect(container.querySelector('[name="fullName"]')).toHaveValue(detail.profile.fullName);
@@ -103,7 +107,7 @@ describe('grant-based Workforce record view',()=>{
  it('keeps shared Person forms closed independently from employment Qualification maintenance',async()=>{
   language.current='en';vi.mocked(workforceRecord).mockResolvedValue(detail);
   vi.mocked(workforceEditor).mockResolvedValue({profileVersion:'42',profile:detail.profile,sharedMaintain:false,employmentMaintain:true,registers:[],options:[]});
-  const {container}=render(await WorkforceScopedRecord({session:ctx,employmentId:id}));
+  const {container}=render(await WorkforceScopedRecord({session:ctx,employmentId:id}),intl());
   expect(container.querySelector('[name="fullName"]')).toBeNull();
   expect(container.querySelector('[name="qualification"]')).not.toBeNull();
   expect(container.querySelector('[name="kind"][value="emergency"]')).toBeNull();
@@ -111,14 +115,14 @@ describe('grant-based Workforce record view',()=>{
  it('binds form values to the versioned snapshot rather than the independent page summary',async()=>{
   language.current='en';vi.mocked(workforceRecord).mockResolvedValue(detail);
   vi.mocked(workforceEditor).mockResolvedValue({profileVersion:'1050',profile:{...detail.profile,fullName:'Fictional coherent snapshot'},sharedMaintain:true,employmentMaintain:false,registers:[],options:[]});
-  const {container}=render(await WorkforceScopedRecord({session:ctx,employmentId:id}));
+  const {container}=render(await WorkforceScopedRecord({session:ctx,employmentId:id}),intl());
   expect(container.querySelector('[name="fullName"]')).toHaveValue('Fictional coherent snapshot');
   expect(container.querySelector('[name="expectedVersion"]')).toHaveValue('1050');
  });
  it('keeps a bounded unavailable editor from crashing the ordinary record view',async()=>{
   language.current='en';vi.mocked(workforceRecord).mockResolvedValue(detail);
   vi.mocked(workforceEditor).mockRejectedValue(new WorkforceMaintenanceUnavailableError());
-  const {container}=render(await WorkforceScopedRecord({session:ctx,employmentId:id}));
+  const {container}=render(await WorkforceScopedRecord({session:ctx,employmentId:id}),intl());
   expect(screen.getByRole('alert')).toHaveTextContent(en.accessConfiguration.workforceEdit.unavailable);
   expect(screen.getByRole('heading',{name:detail.employment.name})).toBeInTheDocument();expect(container.querySelector('form')).toBeNull();
  });

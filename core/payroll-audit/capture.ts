@@ -145,9 +145,10 @@ export async function collectPayrollPeriodArtefactsTx(tx:Tx,reader:SessionContex
    push('correction','correction:'+item.id,batchId,{correctionKey:'status:'+item.id,statusHistory:item.row,rootCauses:causes});
   }
  }
- // Company and month: bank files (hash, never the file), statutory returns and files, filing evidence.
+ // Company and month: bank files (hash, never the file; a text file's characters or, 9560, an Excel file's bytes), statutory
+ // returns and files, filing evidence.
  for(const item of await optional(tx,sql`select x.id,x.format,x.value_date,x.tape_id,x.bank_profile_id,bp.bank,x.record_count,x.total_cents,x.filename,x.source_digest,
-   x.actor_user_id,x.created_at,app.payroll_audit_hash(x.content) as content_sha256,d.payload->>'periodKey' as period_key,coalesce((d.payload->>'testFile')::boolean,false) as test_file
+   x.actor_user_id,x.created_at,coalesce(app.payroll_audit_hash(x.content),encode(sha256(x.content_bytes),'hex')) as content_sha256,d.payload->>'periodKey' as period_key,coalesce((d.payload->>'testFile')::boolean,false) as test_file
    from public.bank_payment_export x join public.domain_event d on d.aggregate_id=x.id and d.event_type='bank-payment-file.generated' and d.tenant_id=x.tenant_id
    left join public.company_bank_profile bp on bp.id=x.bank_profile_id
    where x.tenant_id=${reader.tenantId}::uuid and x.company_id=${companyId}::uuid and d.payload->>'periodKey'=${payPeriod} order by x.created_at,x.id`))

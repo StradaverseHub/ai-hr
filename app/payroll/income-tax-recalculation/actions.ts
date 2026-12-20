@@ -68,7 +68,8 @@ export async function taxBasisGroupProgressAction(jobId:string,offset=0){
   return readTaxBasisGroupProgress(ctx,jobId,offset);
 }
 
-export async function searchCurrentTaxBasisEmployeesAction(companyIds:string[],query:string){
+/** 8a648e1b — companyIds null searches every company the caller may view and recalculate. */
+export async function searchCurrentTaxBasisEmployeesAction(companyIds:string[]|null,query:string){
   const ctx=await requirePayrollAccess();
   return searchCurrentTaxBasisEmployees(ctx,companyIds,query);
 }

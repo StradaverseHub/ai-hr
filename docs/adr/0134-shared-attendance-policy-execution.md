@@ -527,3 +527,41 @@ duration owner, save/load per field, conditionals, known-zero outcomes), `test/o
 (71-company writer; Auto split 10 PM–2 AM transferred as RM 36.00 on each date and paid RM 72.00; TOIL; Manual
 pays no attendance overtime without holding Payroll; Intersect with no request), `test/schedule-overtime-setting.dom.test.tsx`
 (six locales) and `test/r301-schedule-general.test.ts` (no weekday dropdowns, rotation ticked, setting on Add).
+
+## Amendment — 24f1f0c9 Stage 1: calculation rules move to Overtime Patterns (18 Dec 2026)
+
+Owner-approved plan (board 24f1f0c9, two stages). Stage 1 builds the new owner with nothing switched:
+
+- **Pattern rules.** An Overtime Pattern version may carry `calculationRules` in its definition JSON
+  (`lib/overtime-pattern-calculation-rules.ts`): Before/After Shift, Split at Midnight, Offset by Lateness, Show
+  Lateness Exception After Offset and Overtime Rounding, with the group policy's meanings. Absent on every earlier
+  definition (same bytes and digest). Edited on Step 3 Calculation Rules (Preview is now Step 4) through the existing
+  draft owner, so the existing administrator, company-scope and revision checks apply. Order is unchanged: these rules
+  round the day's eligible minutes; range rounding then applies inside the chosen range.
+- **Eligibility (held).** The plain Schedule Group Eligibility criterion is not offered in Stage 1 and the pack refuses
+  it. The calculation's `facts.scheduleGroupId` is the attendance day's resolved schedule rule (the employment's group,
+  else the shift's rule, else the tenant Standard; `core/attendance.ts`), and is unknown when no schedule was recorded,
+  while Preview can only read the employment's group today. An unknown group also makes any activated pattern targeting a
+  Schedule Group refuse for that employee's day. Stage 2 must give Preview and the calculation one set-based owner for
+  the group and supply it for every day before offering the criterion. Selection by Schedule Group is still proven at
+  the resolver with a Schedule Group target condition.
+- **Policy version 2.** `AttendanceGroupPolicyV2` ("rules from pattern") keeps approval, the Auto method, the unclocked
+  permission, backdate control and the per-day-type minimum/maximum minutes (HR question 5: they stay with the group);
+  it has no moved rules and no per-day-type pattern. `attendancePolicyRules` is the one place the rules source is
+  decided: version 1 is validated and used exactly as before (anything supplied for a pattern is ignored); version 2
+  takes the rules of the pattern resolved for the day the work starts (HR question 1), and an enabled version 2 with no
+  resolved rules refuses (`patternRulesUnavailable`). `packs/attendance/policy-pattern-rules.ts` resolves that pattern
+  through Eligibility and Day Types Included with the shared resolver's rank/priority rules.
+- **Nothing switches.** `validateAttendanceGroupPolicy`, used by every writer and stored reader, still accepts version 1
+  only; no screen or service creates version 2. Stage 2 (read-only planner and comparison, HR-confirmed Switch on a
+  future date, Schedule > Overtime simplification) is the only future writer and must also: load version 2 through
+  `validateStoredAttendanceGroupPolicy`, resolve the pattern per day in the canonical reader, pass the resolved rules to
+  the schedule-window, execution and manual-duration owners, and make the eligibility conflict check day-type aware
+  (two patterns for one Schedule Group with disjoint day types at one priority are reported as a conflict today).
+
+Evidence: `test/overtime-calculation-rules-24f1f0c9.test.ts` (version 1 byte-identical; version 2 with the same rules
+equals version 1 for before/after shift, midnight split across day types, lateness offset with exception, every rounding
+mode and step, and two groups sharing one pattern; a Schedule Group target picks today's per-day pattern; malformed
+pattern rules refuse instead of throwing),
+`test/overtime-calculation-rules-24f1f0c9-db.test.ts` (Step 3 save refused for non-admin, out-of-scope company, stale
+revision and malformed rules; Remove drops saved rules; a posted Schedule Group criterion is refused) and `test/overtime-pattern-workspace.dom.test.tsx` (Step 3 in six locales).

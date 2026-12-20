@@ -6,8 +6,11 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useTranslations } from 'next-intl';
 import { Button, Field, inputCls } from '@/components/ui';
 import { createFixedTransactionAction } from './actions';
+import { ProratedEndDateHint } from './edit-fixed-dialog';
 
-export type AddDialogComponent = { id: string; code: string; name: string };
+/** 5bca6164 — `prorates`: the pay item's Prorates tick (Pay Items › Calculations). A new line has no override, so it
+ *  is the flag the line will use; true shows the prorated End Date hint. */
+export type AddDialogComponent = { id: string; code: string; name: string; prorates?: boolean };
 
 /** 4fffe638 — one ACTIVE configured Payroll Cycle of the selected employee's company, in the Payroll
  *  Cycles order. The id is what is posted; the service derives the run type from it. */
@@ -73,6 +76,7 @@ export function FixedToolbar({
   const [to, setTo] = useState('');
 
   const held = existing.filter((r) => r.componentId === componentId);
+  const prorated = components.find((c) => c.id === componentId)?.prorates === true;
   const clashes = from ? held.filter((r) => overlaps(r, from, to || null)) : [];
 
   return (
@@ -145,6 +149,12 @@ export function FixedToolbar({
                   onChange={(e) => setTo(e.target.value)}
                   className={inputCls}
                 />
+                {/* 5bca6164 — only a prorated pay item gets a hint; any other keeps today's form exactly. */}
+                {prorated && (
+                  <div className="mt-1.5">
+                    <ProratedEndDateHint lead={t('endDateHintProratedLead')} body={t('endDateHintProrated')} />
+                  </div>
+                )}
               </Field>
               <Field label={t('remarks')}>
                 <input name="remarks" type="text" className={inputCls} />

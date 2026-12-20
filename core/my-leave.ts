@@ -55,7 +55,7 @@
  * today's cycle, two selections never show the same cycle and none is skipped. A calendar cycle is unaffected
  * (Y's cycle IS the calendar year Y). An anniversary cycle shows its own dates on its card.
  */
-import { and, asc, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import {assertAiPresentationPrincipalTx} from './ai-principal';
 import { company, domainEvent, employment, leaveLedger, leaveRequest, leaveRequestDate, leaveType } from '../db/schema';
@@ -147,17 +147,26 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 const dayAfter = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
-/** The ledger rows of one type dated after `cycleEnd`, itemised against `difference` (see BalanceIncludesLater). */
-function ledgerAfterCycle(
+/** One balance type's ledger rows dated after its cycle end, summed: what `BalanceIncludesLater` is itemised from. */
+type LaterRows = { granted: string; other: string; debits: string; last: string | null };
+
+/**
+ * r397 follow-up — the ledger rows dated after the leave year, for EVERY card that needs them, in ONE transaction and
+ * one statement. It was one transaction per card, run concurrently: the per-type shape r397 removed from the two
+ * reads above. `asks` maps each balance type to its cycle end. Within one dashboard a balance type has exactly one
+ * cycle end (its cards resolve `storyId`'s cycle for the same today and selected year), so the type alone keys the
+ * answer, and a type that borrows another's balance (Balance Deduction Source) reuses its lender's entry instead of
+ * reading the same rows again. A type with no such rows is absent and reads as zero sums, as the per-card aggregate did.
+ */
+function ledgerAfterCycles(
   ctx: SessionContext,
   employmentId: string,
-  leaveTypeId: string,
-  cycleEnd: string,
-  difference: number,
-): Promise<BalanceIncludesLater> {
+  asks: ReadonlyMap<string, string>,
+): Promise<Map<string, LaterRows>> {
   return withTenant(ctx, async (tx) => {
-    const [r] = await tx
+    const rows = await tx
       .select({
+        leaveTypeId: leaveLedger.leaveTypeId,
         granted: sql<string>`coalesce(sum(${leaveLedger.days}) filter (where ${leaveLedger.entryType} <> 'debit' and ${leaveLedger.days} > 0), 0)`,
         other: sql<string>`coalesce(sum(${leaveLedger.days}) filter (where ${leaveLedger.entryType} <> 'debit' and ${leaveLedger.days} < 0), 0)`,
         debits: sql<string>`coalesce(sum(${leaveLedger.days}) filter (where ${leaveLedger.entryType} = 'debit'), 0)`,
@@ -167,22 +176,27 @@ function ledgerAfterCycle(
       .where(
         and(
           eq(leaveLedger.employmentId, employmentId),
-          eq(leaveLedger.leaveTypeId, leaveTypeId),
-          gt(leaveLedger.effectiveOn, cycleEnd),
+          or(...[...asks].map(([leaveTypeId, cycleEnd]) => and(eq(leaveLedger.leaveTypeId, leaveTypeId), gt(leaveLedger.effectiveOn, cycleEnd)))),
         ),
-      );
-    // `|| 0` turns a -0 (no debits, negated) into 0.
-    const granted = round2(Number(r?.granted ?? 0)) || 0;
-    const booked = round2(-Number(r?.debits ?? 0)) || 0;
-    const other = round2(Number(r?.other ?? 0)) || 0;
-    const nextCycleEnd = leaveCycleEnd(dayAfter(cycleEnd));
-    return {
-      span: r?.last && r.last > nextCycleEnd ? 'later' : 'next',
-      granted,
-      booked,
-      itemised: other === 0 && booked >= 0 && granted >= 0 && round2(granted - booked) === round2(difference),
-    };
+      )
+      .groupBy(leaveLedger.leaveTypeId);
+    return new Map(rows.map((r) => [r.leaveTypeId, r]));
   });
+}
+
+/** One card's later rows itemised against `difference`, its Balance less this leave year's own (see BalanceIncludesLater). */
+function itemiseLater(r: LaterRows | undefined, cycleEnd: string, difference: number): BalanceIncludesLater {
+  // `|| 0` turns a -0 (no debits, negated) into 0.
+  const granted = round2(Number(r?.granted ?? 0)) || 0;
+  const booked = round2(-Number(r?.debits ?? 0)) || 0;
+  const other = round2(Number(r?.other ?? 0)) || 0;
+  const nextCycleEnd = leaveCycleEnd(dayAfter(cycleEnd));
+  return {
+    span: r?.last && r.last > nextCycleEnd ? 'later' : 'next',
+    granted,
+    booked,
+    itemised: other === 0 && booked >= 0 && granted >= 0 && round2(granted - booked) === round2(difference),
+  };
 }
 
 export type MyLeaveDashboard = {
@@ -224,22 +238,25 @@ const primaryRank = (code: string | null) => {
  * force today (earnedCycleStart stepped back a day at a time — the mapping myLeaveDashboard renders with). For a
  * January–December type this is exactly the calendar years with rows. Never a future year.
  */
-async function offeredLeaveYears(
+export async function offeredLeaveYears(
   ctx: SessionContext,
   employmentId: string,
   today: string,
   hiredOn: string,
   cycleByType: Map<string, string | null | undefined>,
+  existingTx?: Tx,
 ): Promise<number[]> {
   const currentYear = Number(today.slice(0, 4));
   const typeIds = [...cycleByType.keys()];
   if (typeIds.length === 0) return [currentYear];
-  const rows = await withTenant(ctx, (tx) =>
+  // faec69d3 — exported for Leave Management's Leave Year selector, which reads inside its own snapshot (`existingTx`);
+  // My Leave omits it and reads in its own transaction exactly as before.
+  const read = (tx: Tx) =>
     tx
       .selectDistinct({ typeId: leaveLedger.leaveTypeId, d: leaveLedger.effectiveOn })
       .from(leaveLedger)
-      .where(and(eq(leaveLedger.employmentId, employmentId), inArray(leaveLedger.leaveTypeId, typeIds), lt(leaveLedger.effectiveOn, today))),
-  );
+      .where(and(eq(leaveLedger.employmentId, employmentId), inArray(leaveLedger.leaveTypeId, typeIds), lt(leaveLedger.effectiveOn, today)));
+  const rows = await (existingTx ? read(existingTx) : withTenant(ctx, read));
   const backs = new Set<number>();
   for (const typeId of typeIds) {
     const cycle = cycleByType.get(typeId);
@@ -258,6 +275,18 @@ async function offeredLeaveYears(
     }
   }
   return [currentYear, ...[...backs].sort((a, b) => a - b).map((n) => currentYear - n)];
+}
+
+/**
+ * The leave year a selection maps to for ONE leave type: the cycle in force today, then one cycle back per year
+ * before the current one (`back` = currentYear − selectedYear). The day before a cycle opens belongs to the cycle
+ * before it, so this can neither repeat a cycle nor skip one. My Leave's cards and Leave Management's overview
+ * (faec69d3) both map a year through this, so the two screens cannot show different leave years for one choice.
+ */
+export function leaveYearCycleBack(hiredOn: string, today: string, cycle: string | null | undefined, back: number): { cycleStart: string; cycleEnd: string } {
+  let cycleStart = earnedCycleStart(hiredOn, today, cycle);
+  for (let n = back; n > 0; n--) cycleStart = earnedCycleStart(hiredOn, dayBefore(cycleStart), cycle);
+  return { cycleStart, cycleEnd: leaveCycleEnd(cycleStart) };
 }
 
 /** Bounds offeredLeaveYears' walk back (a century of leave years). */
@@ -396,11 +425,7 @@ async function buildMyLeaveDashboard(
     const cycle = cycleByType.get(storyId);
     // The cycle in force today, then one cycle back per year before the current one (see the header): the day
     // before a cycle opens belongs to the cycle before it, so this can neither repeat a cycle nor skip one.
-    let cycleStart = earnedCycleStart(hiredOn, today, cycle);
-    for (let back = currentYear - selectedYear; back > 0; back--) {
-      cycleStart = earnedCycleStart(hiredOn, dayBefore(cycleStart), cycle);
-    }
-    const cycleEnd = leaveCycleEnd(cycleStart);
+    const { cycleStart, cycleEnd } = leaveYearCycleBack(hiredOn, today, cycle, currentYear - selectedYear);
     const asOf = cycleEnd;
     const isCurrentCycle = cycleStart <= today && today <= cycleEnd;
     // r302 hand-fix (defect 3b) — a leave year that ended before the employee joined is not theirs to show.
@@ -413,8 +438,10 @@ async function buildMyLeaveDashboard(
   ]);
   const breakdownByPlan = new Map(shownPlans.map((p, i) => [p, breakdowns[i]] as const));
 
-  const maybeCards = await Promise.all(
-    plans.map(async (plan): Promise<MyLeaveCard | null> => {
+  // Cards whose Balance includes rows dated after their leave year: itemised below, all in one read.
+  const needsLater: { card: MyLeaveCard; storyId: string; cycleEnd: string; difference: number }[] = [];
+  const maybeCards = (
+    plans.map((plan): MyLeaveCard | null => {
       const { b, storyId, cycleStart, cycleEnd, asOf, isCurrentCycle } = plan;
       if (!plan.shown) return null;
       const bd = breakdownByPlan.get(plan) ?? null;
@@ -427,11 +454,11 @@ async function buildMyLeaveDashboard(
       // Gated on Available AND Taken, as deriveBalanceRow gates the grid's Balance: the two together would
       // otherwise let a hidden figure be recovered by subtraction.
       const balanceShown = bd != null && !takenOnly && shows('available') && shows('taken');
-      const balanceIncludesLater =
+      const laterDifference =
         fullDashboard && balanceShown && apply && round2(apply.balance) !== round2(bd!.balance)
-          ? await ledgerAfterCycle(ctx, employmentId, storyId, cycleEnd, apply.balance - bd!.balance)
+          ? apply.balance - bd!.balance
           : null;
-      return {
+      const card: MyLeaveCard = {
         leaveTypeId: b.leaveTypeId,
         leaveType: b.leaveType,
         code: b.code,
@@ -454,7 +481,7 @@ async function buildMyLeaveDashboard(
         balance: balanceShown ? (apply ? apply.balance : bd!.balance) : null,
         canApplyFor: apply && !takenOnly && shows('available') ? apply.available : null,
         remaining: bd && !takenOnly && shows('available') ? (apply ? apply.available : bd.totalAvailable) : null,
-        balanceIncludesLater,
+        balanceIncludesLater: null,
         expiringSoon: apply && shows('available') ? apply.expiringSoon : null,
         hasEntitlement,
         takenOnly,
@@ -468,8 +495,14 @@ async function buildMyLeaveDashboard(
         // line under its column (MyLeaveDashboard passes it) rather than a figure its own lines cannot reach.
         breakdown: bd && apply ? { ...bd, pendingApproval: apply.pending, totalAvailable: round2(bd.balance - apply.pending) } : bd,
       };
-    }),
+      if (laterDifference != null) needsLater.push({ card, storyId, cycleEnd, difference: laterDifference });
+      return card;
+    })
   );
+  if (needsLater.length > 0) {
+    const later = await ledgerAfterCycles(ctx, employmentId, new Map(needsLater.map((n) => [n.storyId, n.cycleEnd])));
+    for (const n of needsLater) n.card.balanceIncludesLater = itemiseLater(later.get(n.storyId), n.cycleEnd, n.difference);
+  }
   const cards = maybeCards.filter((c): c is MyLeaveCard => c != null);
 
   const groupRank = (c: MyLeaveCard) => (SECONDARY_GROUPS as readonly string[]).indexOf(resolveSecondaryGroup(c.code));
@@ -494,6 +527,9 @@ export type OwnApprovalStep = {
   status: string;
   decidedByName: string | null;
   decidedAt: Date | null;
+  /** 60c7dca0 (migration 10140) — how this level was decided and for whom; present only when recorded. */
+  actingMode?: string;
+  onBehalfOfName?: string;
 };
 
 /** The application's per-date outcome (mixed outcomes only), dates ascending: the approval event's approved and
@@ -525,6 +561,11 @@ export type OwnApprovalTrail = {
   /** r302 fix pass (verifier defect 4) — the application's per-date outcome, from its root's approval event;
    *  null when the approval was not a mixed per-date outcome (or the lineage is unrecorded). */
   perDateOutcome: OwnPerDateOutcome | null;
+  /** 60c7dca0 (migration 10140) — who filed it for the employee, and how a decision without steps was taken and for
+   *  whom. Present only when recorded, so every trail without them is unchanged. */
+  submittedByName?: string;
+  actingMode?: string;
+  onBehalfOfName?: string;
 };
 
 const toDate = (v: unknown): Date | null => (v == null ? null : v instanceof Date ? v : new Date(String(v)));
@@ -703,9 +744,19 @@ export function ownLeaveApprovalTrails(
     const roots = await splitRootsTx(tx, ctx, ids);
     const splitRootIds = [...new Set(ids.flatMap((id) => { const r = roots.get(id); return r != null && r !== id ? [r] : []; }))];
     const asked = uuidList([...ids, ...splitRootIds]);
+    // 60c7dca0 — the submitter and acting names (app.own_leave_request_acting, 10140, the same ownership rule) joined
+    // onto the same rows in the same statement: no extra round trip.
+    const idArray = `{${asked.join(',')}}`;
     const res = (await tx.execute(
-      sql`SELECT * FROM app.own_leave_request_approvals(${`{${asked.join(',')}}`}::uuid[]) ORDER BY leave_request_id, step_index NULLS FIRST`,
+      sql`SELECT a.*, x.submitted_by_name, x.acting_mode, x.on_behalf_of_name
+        FROM app.own_leave_request_approvals(${idArray}::uuid[]) a
+        LEFT JOIN app.own_leave_request_acting(${idArray}::uuid[]) x
+          ON x.leave_request_id = a.leave_request_id AND x.step_index IS NOT DISTINCT FROM a.step_index
+        ORDER BY a.leave_request_id, a.step_index NULLS FIRST`,
     )) as unknown as {
+      submitted_by_name: string | null;
+      acting_mode: string | null;
+      on_behalf_of_name: string | null;
       leave_request_id: string;
       step_index: number | null;
       approver_kind: string | null;
@@ -725,6 +776,9 @@ export function ownLeaveApprovalTrails(
           decidedAt: toDate(r.decided_at),
           singleLevelApproverName: r.approver_name,
           steps: answered.get(r.leave_request_id)?.steps ?? [],
+          ...(r.submitted_by_name ? { submittedByName: r.submitted_by_name } : {}),
+          ...(r.acting_mode ? { actingMode: r.acting_mode } : {}),
+          ...(r.on_behalf_of_name ? { onBehalfOfName: r.on_behalf_of_name } : {}),
         });
       }
     }
@@ -738,6 +792,8 @@ export function ownLeaveApprovalTrails(
         status: r.status,
         decidedByName: r.decided_by_name,
         decidedAt: toDate(r.decided_at),
+        ...(r.acting_mode ? { actingMode: r.acting_mode } : {}),
+        ...(r.on_behalf_of_name ? { onBehalfOfName: r.on_behalf_of_name } : {}),
       });
     }
     if (answered.size === 0) return out;

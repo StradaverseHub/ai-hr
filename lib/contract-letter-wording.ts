@@ -1,5 +1,6 @@
 import {CONTRACT_AUTOMATION_CATALOGUE} from './automation/catalogues/contracts';
 import type {Document} from './lifecycle-v9-model';
+import {ORGANISATION_NAME_DEFAULTS} from './organisation-names';
 
 export type ContractWordingField={key:string;label:string;group:string};
 /** Contract only; private PM fields never enter the shared email/global picker. */
@@ -10,7 +11,7 @@ const legacyContractWordingFields:readonly ContractWordingField[]=[
  {key:'employee.id',label:'Employee number',group:'Employee'},
  {key:'employee.jobTitle',label:'Position',group:'Employee'},
  {key:'org.company',label:'Company',group:'Organisation'},
- {key:'org.businessGroup',label:'Business group',group:'Organisation'},
+ {key:'org.businessGroup',label:ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'],group:'Organisation'},
  {key:'org.department',label:'Department',group:'Organisation'},
  {key:'people.lineManager',label:'Direct Superior',group:'People'},
  {key:'contract.start',label:'Current contract start',group:'Contract'},

@@ -4,6 +4,7 @@ import { publicErrorMessage } from '@/lib/public-error';
 import { revalidatePath } from 'next/cache';
 import { leaveSelfReturnUrl,withLeaveEmploymentContext } from '@/lib/leave-return-context';
 import { redirect } from 'next/navigation';
+import { requestsClientNavigation, type ActionNavigation } from '@/lib/action-navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getSession } from '@/lib/session';
 import { isOwnProfileEditEmploymentTx, listLeaveTypes, myEmployment, myOwnEmploymentSubjects } from '@/core/read';
@@ -37,6 +38,7 @@ import {
   type ReplacementRequestLineInput,
 } from '@/packs/leave/service';
 import { localizeLeaveError } from '@/app/me/actions';
+import { leaveReasonFromForm } from '@/lib/leave-reason-form';
 // 5ff7daff — the ONE return-URL builder every /approvals decide action redirects through, so a replacement
 // leave decision keeps the approver's chosen category + sort exactly like the other nine queues do.
 import { approvalsReturnUrl } from '@/lib/approvals-categories';
@@ -62,6 +64,8 @@ export async function previewLeaveDeductionAction(p: {
   startDate: string;
   endDate: string;
   durationType: LeaveDurationType;
+  /** 2e1666ba Part 3 — the event date of an Event / Lifetime Quota application (ignored for any other type). */
+  eventDate?: string;
 }) {
   const session = await getSession();
   if (!p.leaveTypeId || !p.startDate || !p.endDate) return null;
@@ -96,17 +100,20 @@ export async function previewLeaveDeductionAction(p: {
  *     on-behalf read, which core/read.ts already documents as never gated (EntitlementBreakdown's
  *     applyEssConfig=false convention).
  *  A gated figure comes back null and renders as a dash. */
-export async function leaveApplySummaryAction(p: { employmentId: string; leaveTypeId: string }) {
+export async function leaveApplySummaryAction(p: { employmentId: string; leaveTypeId: string; eventDate?: string }) {
   const session = await getSession();
   if (!p.leaveTypeId) return null;
   try {
     const me = await myEmployment(session);
     const employmentId = p.employmentId || me?.employmentId;
     if (!employmentId) return null;
-    const s = await leaveTypeApplySummary(session, { employmentId, leaveTypeId: p.leaveTypeId });
+    // 2e1666ba Part 3 — an Event / Lifetime Quota type's figures are for the event the employee named (a new event
+    // before a date is entered); `eventDate` is ignored for every other type.
+    const s = await leaveTypeApplySummary(session, { employmentId, leaveTypeId: p.leaveTypeId, eventDate: p.eventDate || null });
     const ownSelected=employmentId===me?.employmentId||(await myOwnEmploymentSubjects(session,{profileEdit:true})).some(row=>row.employmentId===employmentId);
     if (!ownSelected) {
-      return { pending: s.pending, taken: s.taken, balance: s.balance, available: s.available, expiringSoon: s.expiringSoon };
+      // 2e1666ba Part 3 — `eventQuota` only for an Event / Lifetime Quota type; every other type keeps the exact shape.
+      return { pending: s.pending, taken: s.taken, balance: s.balance, available: s.available, expiringSoon: s.expiringSoon, ...(s.eventQuota ? { eventQuota: s.eventQuota } : {}) };
     }
     const view = resolveEssView(s.essViewConfig);
     return {
@@ -118,6 +125,9 @@ export async function leaveApplySummaryAction(p: { employmentId: string; leaveTy
       // part OF the available figure (the unused credit that runs out soonest), so hiding one and showing the
       // other would leak what HR chose to hide.
       expiringSoon: view.available ? s.expiringSoon : null,
+      // 2e1666ba Part 3 — the event quota IS this type's Available figure, so it is gated with it; absent for
+      // every other type.
+      ...(view.available && s.eventQuota ? { eventQuota: s.eventQuota } : {}),
     };
   } catch {
     return null;
@@ -149,6 +159,9 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
   // service only reads them for a MATERNITY request). Empty inputs ⇒ undefined ⇒ conservative paid default.
   const survivingChildrenRaw = String(formData.get('survivingChildren') ?? '').trim();
   const confinementDateRaw = String(formData.get('confinementDate') ?? '').trim();
+  // 2e1666ba Part 3 — the event an Event / Lifetime Quota application is for; the service requires it for such a
+  // type and ignores it for any other.
+  const eventDateRaw = String(formData.get('eventDate') ?? '').trim();
   // Supporting-document config: read the optional file + remark (mirrors /me's myRequestLeave). The remark
   // is required server-side only when the selected type sets employeeRemarkRequired; an empty box → undefined.
   const file = formData.get('document');
@@ -226,7 +239,9 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
       leaveTypeId,
       startDate: String(formData.get('startDate')),
       endDate: String(formData.get('endDate')),
-      reason: (formData.get('reason') as string) || undefined,
+      // f03e1456 — the reason field: a listed reason (its id) or, while the tenant has none, the typed box as before.
+      // (`keepReason` belongs to the edit form; requestLeave has no such input.)
+      ...leaveReasonFromForm(formData),
       hasDocument: attach,
       employeeRemark: isEL ? undefined : employeeRemark,
       durationType,
@@ -237,6 +252,7 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
       overrideConsent,
       survivingChildren: survivingChildrenRaw !== '' ? Number(survivingChildrenRaw) : undefined,
       confinementDate: confinementDateRaw !== '' ? confinementDateRaw : undefined,
+      eventDate: eventDateRaw !== '' ? eventDateRaw : undefined,
       // Configurable backdated-leave restriction (0133): tenant-local (MYT) "today" for the boundary. The
       // on-behalf admin path bypasses the limit anyway (isAdmin override), but pass it for correctness/parity.
       today: todayInKualaLumpur(),
@@ -381,7 +397,8 @@ export async function editLeaveAction(formData: FormData) {
       leaveTypeId,
       startDate: String(formData.get('startDate')),
       endDate: String(formData.get('endDate')),
-      reason: (formData.get('reason') as string) || undefined,
+      // f03e1456 — a listed reason, the recorded reason kept as it is, or the typed box as before.
+      ...leaveReasonFromForm(formData),
       employeeRemark: (formData.get('employeeRemark') as string) || undefined,
       durationType,
       fromTime: durationType === 'hourly' && fromTime !== '' ? fromTime : undefined,
@@ -565,6 +582,9 @@ export async function decideReplacementLeaveRequestAction(formData: FormData) {
   const requestId = String(formData.get('requestId') ?? '');
   const decision = String(formData.get('decision') ?? '') === 'approved' ? ('approved' as const) : ('rejected' as const);
   const toApprovals = String(formData.get('returnTo') ?? '') === 'approvals';
+  // ADR 0181 decision 4: from an <ActionNavigateForm> the action returns where to go; the client navigates in-app and
+  // re-reads the shell's approval facts, so the app frame is not drawn again. A plain form keeps the redirects below.
+  const client = requestsClientNavigation(formData);
   const nav = {
     category: String(formData.get('category') || '') || undefined,
     sort: String(formData.get('sort') || '') || undefined,
@@ -577,8 +597,18 @@ export async function decideReplacementLeaveRequestAction(formData: FormData) {
     });
   } catch (e) {
     const message = publicErrorMessage(e);
-    if (toApprovals) redirect(approvalsReturnUrl({ ...nav, error: message }));
-    redirect(`/leave?error=${encodeURIComponent(message)}`);
+    const failed = toApprovals ? approvalsReturnUrl({ ...nav, error: message }) : `/leave?error=${encodeURIComponent(message)}`;
+    if (client) return { navigate: failed } satisfies ActionNavigation;
+    redirect(failed);
+  }
+  if (client) {
+    const tApprovals = await getTranslations('approvals');
+    return {
+      navigate: toApprovals
+        ? approvalsReturnUrl({ ...nav, toast: tApprovals(decision === 'approved' ? 'replacementApproved' : 'replacementRejected') })
+        : '/leave',
+      refreshShellApprovals: true,
+    } satisfies ActionNavigation;
   }
   // The employee's own My Leave card shows the pending figure, so it goes stale on every decision too.
   revalidatePath('/leave');

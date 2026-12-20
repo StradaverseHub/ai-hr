@@ -8,8 +8,9 @@ import {parsePayFormula} from '../lib/pay-formula-language';
 import {describePayFormula,describeMissingPayItem,explainPayFormula,PAY_FORMULA_ZERO_WHEN_MISSING} from '../lib/pay-formula-explain';
 import {diagnosePayFormula} from '../lib/pay-formula-diagnostics';
 import {payFormulaFunction} from '../lib/pay-formula-registry';
+import {typedCatalogues} from './helpers/message-catalogues';
 
-const catalogues={en,ms,ta,th,vi,zh};
+const catalogues=typedCatalogues({en,ms,ta,th,vi,zh});
 type Translate=Parameters<typeof describePayFormula>[1];
 const translator=(locale:keyof typeof catalogues)=>createTranslator({locale,messages:catalogues[locale],namespace:'payFormula'}) as unknown as Translate;
 const words={and:'and',or:'or',not:'not',true:'True',false:'False',variable:(code:string)=>code};

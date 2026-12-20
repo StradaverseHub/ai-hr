@@ -8,6 +8,7 @@ import zh from '../messages/zh.json';
 import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import viMessages from '../messages/vi.json';
+import {asCatalogue} from './helpers/message-catalogues';
 
 const catalog=vi.hoisted(()=>({locale:'en',messages:{} as typeof en}));
 const historyReads=vi.hoisted(()=>vi.fn(async()=>[]));
@@ -29,6 +30,8 @@ vi.mock('../packs/leave/service',()=>({
   leaveInquirySnapshot:async(_session:unknown,_scope:unknown,query:{emp?:string},read:(tx:unknown,scope:unknown)=>Promise<unknown>)=>read({}, {employees:people,selected:people.find(person=>person.employmentId===query.emp),companies:[{id:'company',name:'Inquiry Company'}]}),
   readLeaveInquiryPickerTx:async(_tx:unknown,_session:unknown,_scope:unknown,input:{selectedId?:string})=>({contextId:'fixture',rows:people.map(({terminatedOn,...row})=>({...row,status:'active'})),selected:people.find(row=>row.employmentId===input.selectedId)??null,total:people.length,populationTotal:people.length,offset:0,limit:25,filters:{query:'',companyId:'',businessUnitId:'',departmentId:'',status:''},labelMode:'names',companyOptions:[{id:'company',name:'Inquiry Company'}],businessUnitOptions:[],departmentOptions:[{id:'department',name:'People'}],allDepartmentOptions:[{id:'department',name:'People'}]}),
   leaveInquiryRecordsPageTx:async()=>({rows:[],total:0}),
+  // ADR 0181 Phase 4: the screen reads the keyset page (rows plus a capped total); the export keeps the reader above.
+  leaveInquiryRecordsKeysetPageTx:async()=>({rows:[],total:{count:0,capped:false},hasPrev:false,hasNext:false,anchorFound:true}),
   replacementRequestAvailability:async()=>({allowed:false}),
   listEntitlementRecalcAudit:historyReads,
 }));
@@ -97,7 +100,7 @@ for(const [locale,messages] of [['en',en],['ms',ms],['zh',zh],['ta',ta],['th',th
         expect(all).not.toBeNull();
         if(selection==='all'){
           expect(all).toHaveAttribute('aria-current','true');
-          const t=createTranslator({locale,messages,namespace:'leave.inquiry'});
+          const t=createTranslator({locale,messages:asCatalogue(messages),namespace:'leave.inquiry'});
           expect(screen.getByText(t('allEmployeesHeader',{count:people.length,companies:`${messages.people.list.company}: 1`}))).toBeVisible();
         }else{
           expect(all).not.toHaveAttribute('aria-current');

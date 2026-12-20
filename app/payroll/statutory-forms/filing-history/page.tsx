@@ -4,6 +4,7 @@ import {taxBasisNoticeStrings} from '@/lib/payroll-tax-basis-notice-labels';
 import Link from 'next/link';
 import { ToastFromQuery } from '@/components/ui/toast-trigger';
 import { getTranslations } from 'next-intl/server';
+import { redirect } from 'next/navigation';
 import { requireAdmin } from '@/lib/authz';
 import { listCompanies } from '@/core/read';
 import { listReports, recentReports, reportPreview } from '@/core/reporting';
@@ -11,6 +12,7 @@ import { Card, ErrorBanner, Field, PageHeader, SectionHeader, btnPrimary, inputC
 import { DownloadCsv } from '@/components/download-csv';
 import { StatutoryReportPanel } from '@/components/statutory-report-panel';
 import { markFiledAction, recordReportAction, reverseFilingAction } from './actions';
+import { TaxBasisRefusal, readOrTaxBasisRefusal } from '../tax-basis-refusal';
 import { STATUTORY_FILED_STATUSES } from '@/db/schema';
 
 /**
@@ -37,11 +39,22 @@ export default async function ReportsPage({
   const sp = await searchParams;
   const companies = (await listCompanies(s)).filter((c) => !c.archivedAt);
   const companyId = sp.companyId || companies[0]?.id || '';
-  const reports = companyId ? await listReports(s, companyId) : [];
+  // Board 66175cd2 — the forms you can PRODUCE here leave out one taken off the shelf (`EPF contributions
+  // (KWSP)`). Generations of it already recorded are still listed below; an old link that asks to produce
+  // it lands on its shelf.
+  const allReports = companyId ? await listReports(s, companyId) : [];
+  const retired = allReports.find((r) => r.id === sp.reportId && !r.onShelf);
+  if (retired) {
+    redirect(`/payroll/statutory-forms${retired.submission ? `?body=${encodeURIComponent(retired.submission.body)}` : ''}`);
+  }
+  const reports = allReports.filter((r) => r.onShelf);
   const reportId = sp.reportId || reports[0]?.id || '';
   const periodKey = sp.periodKey || '';
   const canPreview = Boolean(companyId && reportId && periodKey);
-  const result = canPreview ? await reportPreview(s, { companyId, reportId, periodKey }) : null;
+  // 2026-12-01 ADR — a whole-read income-tax refusal shows its reason rather than the generic error page.
+  const read = canPreview ? await readOrTaxBasisRefusal(() => reportPreview(s, { companyId, reportId, periodKey })) : null;
+  if (read && !read.ok) return <TaxBasisRefusal message={read.message} backHref="/payroll/statutory-forms" />;
+  const result = read?.ok ? read.value : null;
   const taxBasisNotice = {references: await taxBasisNoticeReferences(s, result?.meta.taxBasisCorrections), strings: await taxBasisNoticeStrings('applied')};
   const recent = companyId ? await recentReports(s, companyId) : [];
   const companyName = new Map(companies.map((c) => [c.id, c.name]));

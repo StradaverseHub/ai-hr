@@ -387,8 +387,55 @@ export function eaIncomePartsForSource(source:{basic:unknown;overtime:unknown;bo
     // restored the same way, so a grouped row can say "3 days". A bare null unit is still ABSENT-only below.
     if (!code) continue;`;
         const groupingWas = `    if (!code || (kind === 'deduction' && code !== 'ABSENT')) continue;`;
-        expect(unchanged.split(groupingNow).length).toBe(2);
-        const beforeGrouping = unchanged.replace(groupingNow, groupingWas);
+        // 2026-12-17 — 0f4f9b77 (PR 560, owner-approved Minutes input type): a keyed Minutes quantity is carried for the
+        // payslip display only. It widens PayItemInputQuantity['unit'], adds the unit-word mapping every renderer shares,
+        // and lets storedInputQuantity accept 'minutes'. No EA file reads inputQuantity or the unit word; no amount moves.
+        // Undo exactly those three edits (each must occur once) and the rest of the file must match the pinned history.
+        const minutesEdits: Array<[string, string]> = [
+          [
+            [
+              '/** A pay item as a renderer needs it: its own code, its own description, and what it contributed.',
+              ' *  0f4f9b77 — a keyed Minutes quantity is carried as minutes, exactly as keyed; it is never read as hours. */',
+              "export type PayItemInputQuantity = { qty: number; unit: 'hours' | 'days' | 'qty' | 'units' | 'amount' | 'minutes' | null };",
+              '',
+            ].join('\n'),
+            [
+              '/** A pay item as a renderer needs it: its own code, its own description, and what it contributed. */',
+              "export type PayItemInputQuantity = { qty: number; unit: 'hours' | 'days' | 'qty' | 'units' | 'amount' | null };",
+              '',
+            ].join('\n'),
+          ],
+          [
+            [
+              '/** The payslip word printed after a line\'s quantity ("10 hours", "2 days", "90 minutes"), as the label key every',
+              ' *  renderer resolves from its own catalogue (`me.payslip.*` on screen, PayslipPdfLabels in the document). Null for a',
+              ' *  bare count (Qty, Units, a `qty_rate` detail), which is printed with no unit word, exactly as before. One mapping, so',
+              ' *  the payslip screen, the History panel and the PDF cannot name a quantity differently. */',
+              "export type PayItemQuantityUnitWord = 'hourUnit' | 'hoursUnit' | 'dayUnit' | 'daysUnit' | 'minuteUnit' | 'minutesUnit';",
+              'export function payItemQuantityUnitWord(q: { qty: number; unit: string | null }): PayItemQuantityUnitWord | null {',
+              '  const one = q.qty === 1;',
+              "  if (q.unit === 'hours') return one ? 'hourUnit' : 'hoursUnit';",
+              "  if (q.unit === 'days') return one ? 'dayUnit' : 'daysUnit';",
+              "  if (q.unit === 'minutes') return one ? 'minuteUnit' : 'minutesUnit';",
+              '  return null;',
+              '}',
+              '',
+              '',
+            ].join('\n'),
+            '',
+          ],
+          [
+            "  if (input.unit != null && !['hours','days','qty','units','amount','minutes'].includes(String(input.unit))) return null;",
+            "  if (input.unit != null && !['hours','days','qty','units','amount'].includes(String(input.unit))) return null;",
+          ],
+        ];
+        let beforeMinutes = unchanged;
+        for (const [nowText, wasText] of minutesEdits) {
+          expect(beforeMinutes.split(nowText).length).toBe(2);
+          beforeMinutes = beforeMinutes.replace(nowText, () => wasText);
+        }
+        expect(beforeMinutes.split(groupingNow).length).toBe(2);
+        const beforeGrouping = beforeMinutes.replace(groupingNow, groupingWas);
         // The follow-up changes only the overtime presentation reader, outside EA's financial path.
         expect(beforeGrouping.replace(overtimeReader(followup), overtimeReader(payrollDisplay))).toBe(payrollDisplay);
       }else expect(unchanged === show(f), f).toBe(true);
@@ -402,7 +449,48 @@ export function eaIncomePartsForSource(source:{basic:unknown;overtime:unknown;bo
     };
     const reports = fs.readFileSync(path.join(ROOT, 'localization/my/reports.ts'), 'utf8');
     expect(code(reports)).toContain("import { storedComponentLines } from '../../core/payslip-earning-lines';");
-    const now = slice(reports);
+    // 2026-12-01 ADR (EA corrected income, totals-only originals) — the money section of eaStatement moved
+    // VERBATIM into the pure `computeEaIncome`, which eaStatement and CP8D's set-based `eaIncomeForEmployments`
+    // now share. Put that body back at its call site, then undo ONLY these exact reviewed changes: the four
+    // reads now made by the callers (corrected bases, TP1, catalogue, amendments), `p.year` → `input.year`, and
+    // the one financial change — a corrected payslip with NO saved Pay Item lines is reversed on its totals.
+    // Everything else must still match the pinned history byte-for-byte, exactly as before the split.
+    const eaIncomeCallStart = "    const correctedBases = await (await import('../../packs/payroll/service')).readEffectiveTaxBasesTx(tx, ctx, slips.map(s => s.id));\n";
+    const eaIncomeCallEnd = "      computeEaIncome({ year: p.year, slips, correctedBases, catalogue, tp1ReliefTotal, overrideRows });\n";
+    const eaIncomeExtraction: readonly [string, string][] = [
+      ["    const originalSlips = slips.map(s => ({...s}));\n    const taxBasisCorrections = [...correctedBases.values()].flatMap(value => value.correction?[value.correction]:[]);",
+       "    const originalSlips = slips.map(s => ({...s}));\n    const correctedBases = await (await import('../../packs/payroll/service')).readEffectiveTaxBasesTx(tx, ctx, slips.map(s => s.id));\n    const taxBasisCorrections = [...correctedBases.values()].flatMap(value => value.correction?[value.correction]:[]);"],
+      ["    // `gross` override exists, in which case that wins. The merge appends NO event — it is a pure read.\n",
+       "    // `gross` override exists, in which case that wins. The merge appends NO event — it is a pure read.\n    // da4fc817 — the year's TP1 relief, through THE rule rather than a second sum of `tp1_relief`.\n    // `status = 'approved'` and the whole year's rows, exactly as core/payroll.ts reads them; the\n    // effective-from and one-row-per-month decisions live inside `tp1CountForYear` and stay there.\n    /**\n     * ⚠️ TWO THINGS ARE DELIBERATE HERE: WHERE this comes from, and WHEN it is loaded.\n     *\n     * WHERE — the payroll pack FACADE, never the boundary module behind it. TP1 counting sits inside the\n     * payroll pack's boundary (ADR-0080 D9), and a pack file reaching straight past the facade is exactly\n     * what test/payroll-pack-drift.test.ts refuses. The facade re-exports the same symbols, so this calls\n     * THE rule the payroll feed and the limit check call — the invariant that matters — through the seam\n     * the ADR defines. Do not \"simplify\" this to the boundary path: the ratchet is not a formality, and\n     * its allowlist only ever shrinks.\n     *\n     * WHEN — at the call, not at module scope, because there is a real cycle tsc cannot see: the boundary\n     * module loads the country registry, the registry loads this pack, and this pack's index re-exports\n     * this file. A top-level version throws `Cannot access '__vite_ssr_import_1__' before initialization`\n     * at RUN TIME with a green typecheck; it was found by two EA suites failing to load at all.\n     */\n    const { TP1_COUNTABLE_COLUMNS, tp1CountForYear } = await import('../../packs/payroll/service');\n    const tp1Rows = await tx\n      .select({ personId: tp1Relief.personId, ...TP1_COUNTABLE_COLUMNS })\n      .from(informationReportRelation('tp1_relief',p.companyId,p.year))\n      .where(\n        and(\n          eq(tp1Relief.personId, info.personId),\n          eq(tp1Relief.assessmentYear, Number(p.year)),\n          eq(tp1Relief.status, 'approved'),\n        ),\n      );\n    // `throughMonth: null` — an EA covers the WHOLE year, where the payroll feed asks month by month.\n    const tp1ReliefTotal = tp1CountForYear(tp1Rows, { throughMonth: null }).total;\n"],
+      ["    const routed: Partial<Record<EaField, number>> = {};\n    let routingActive = Number(input.year) >= EA_ROUTING_FROM_YEAR;\n    /** Pay items whose money reached this form but which no one has mapped — the reporter's §7/§8. */",
+       "    const routed: Partial<Record<EaField, number>> = {};\n    let routingActive = Number(p.year) >= EA_ROUTING_FROM_YEAR;\n    /** Pay items whose money reached this form but which no one has mapped — the reporter's §7/§8. */"],
+      ["    if (slips.length) {\n      const catalogue = input.catalogue;\n      const lineOf = new Map(catalogue.map((c) => [c.code, c.eaLine]));",
+       "    if (slips.length) {\n      const catalogue = await tx\n        .select({ code: payComponent.code, name: payComponent.name, eaLine: payComponent.eaFormLine })\n        .from(payComponent);\n      const lineOf = new Map(catalogue.map((c) => [c.code, c.eaLine]));"],
+      ["    };\n    // b7b22514 — which amendments APPLY (the current employer's form only) is decided by the caller, which\n    // passes only those rows; see the note at both call sites.\n    const ovRows = input.overrideRows;\n    // The original routing stamp remains evidence. Imported display-only lines cannot qualify.\n    //\n    // 2026-12-01 ADR (amends ADR-0167) — A PAYSLIP WITH NO SAVED PAY ITEM LINES IS ITS OWN COMPLETE EVIDENCE.\n    // Imported history and some older processed payslips carry totals only. When the year was summed above,\n    // such a payslip had nothing to route (`accumulateEaRouting` over no lines returns no deltas), so all it\n    // put on this form was its basic + overtime, bonus and allowance less exemptions — and\n    // `eaIncomePartsForSource` takes out exactly those same columns. Removing it is therefore exact, and no\n    // display line is read as routing evidence. A payslip that HAS lines still needs them complete.\n    if (correctedBases.size) {\n      const mapping = new Map(input.catalogue.map(c => [c.code,c.eaLine]));\n      for (const original of originalSlips) {\n        const correction = correctedBases.get(original.id); if (!correction) continue;\n        if (!hasNoStoredEaLines(original) && !hasCompleteHistoricalEaProvenance([original],mapping))\n          throw new PayrollTaxBasisError('The corrected income has incomplete original EA routing evidence. Review the source before generating this tax report.');",
+       "    };\n    // b7b22514 — AN AMENDMENT IS APPLIED TO EXACTLY ONE OF A TRANSFER YEAR'S FORMS.\n    //\n    // ea_override is keyed (employment, year, field) — it was designed when a year had one employer, so it\n    // carries no company. With two forms in play the same row would overlay BOTH, and an amendment meant to\n    // correct one employer's figure would be counted twice across the group. Under-applying is recoverable\n    // (HR sees the underived figure and re-amends); double-applying silently inflates the group total in a\n    // statutory filing, so the amendment lands on the CURRENT employer's form only.\n    //\n    // Every override row that exists today was written in a single-company world, so this is byte-identical\n    // for them. Keying the table by company is the follow-up that makes a past employer's form amendable.\n    const overridesApply = employerId === info.companyId && p.applyOverrides !== false;\n    const ovRows = overridesApply\n      ? await tx\n          .select({ field: eaOverride.field, amount: eaOverride.amount, reason: eaOverride.reason })\n          .from(informationReportRelation('ea_override',p.companyId,p.year))\n          .where(and(eq(eaOverride.employmentId, p.employmentId), eq(eaOverride.year, p.year)))\n      : [];\n    // The original routing stamp remains evidence. Imported display-only lines cannot qualify.\n    if (correctedBases.size) {\n      const catalogue = await tx.select({code:payComponent.code,eaLine:payComponent.eaFormLine}).from(payComponent);\n      const mapping = new Map(catalogue.map(c => [c.code,c.eaLine]));\n      for (const original of originalSlips) {\n        const correction = correctedBases.get(original.id); if (!correction) continue;\n        if (!hasCompleteHistoricalEaProvenance([original],mapping))\n          throw new PayrollTaxBasisError('The corrected income has incomplete original EA routing evidence. Review the source before generating this tax report.');"],
+    ];
+    const inlineEaIncome = (src: string, statement: string) => {
+      const pureStart = src.indexOf('function computeEaIncome(input: {');
+      const bodyMarker = '  const tp1ReliefTotal = input.tp1ReliefTotal;\n';
+      const bodyStart = src.indexOf(bodyMarker, pureStart);
+      const bodyEnd = src.indexOf('  return { merged, overrides, exemptAllowances, taxBasisCorrections, routingActive, nonCashEa, unmappedPayItems, mappedFields };', pureStart);
+      expect(pureStart).toBeGreaterThanOrEqual(0);
+      expect(bodyStart).toBeGreaterThan(pureStart);
+      expect(bodyEnd).toBeGreaterThan(bodyStart);
+      const body = src.slice(bodyStart + bodyMarker.length, bodyEnd).split('\n').map((l) => (l ? `  ${l}` : l)).join('\n');
+      expect(body.length).toBeGreaterThan(3000);
+      expect(statement.split(eaIncomeCallStart)).toHaveLength(2);
+      expect(statement.split(eaIncomeCallEnd)).toHaveLength(2);
+      const a = statement.indexOf(eaIncomeCallStart);
+      const b = statement.indexOf(eaIncomeCallEnd) + eaIncomeCallEnd.length;
+      let combined = statement.slice(0, a) + body + statement.slice(b);
+      for (const [current, original] of eaIncomeExtraction) {
+        expect(combined.split(current), current).toHaveLength(2);
+        combined = combined.replace(current, original);
+      }
+      return combined;
+    };
+    const now = inlineEaIncome(reports, slice(reports));
     expect(now.length).toBeGreaterThan(3000);
     // Board2 adds an own-only availability precondition and repeatable-read snapshot, without
     // changing a single financial projection byte. Strip ONLY these exact verified additions.
@@ -468,6 +556,17 @@ export function eaIncomePartsForSource(source:{basic:unknown;overtime:unknown;bo
       `,
       ...(taxBasisCorrections.length ? {taxBasisCorrections} : {})`];
     for (const addition of taxBasisAdditions) { expect(withoutMineBoundary.split(addition), addition).toHaveLength(2); withoutMineBoundary = withoutMineBoundary.replace(addition, ''); }
+    // 0a107ca2 (17 Dec 2026) — Job Designation prints the Position's display name (organisationChoiceLabel), not
+    // its bare internal title. A Part A identity field only: which assignment is read, and every financial byte,
+    // are unchanged. Undo ONLY these exact reviewed changes (the select of the three position columns with its
+    // note, and the jobTitle projection); nothing else may move.
+    const jobDesignation: readonly [string, string][] = [
+      ["    //\n    // 0a107ca2 — the box prints the Position's DISPLAY NAME, exactly as Profile › Employment › Position shows it\n    // (organisationChoiceLabel: label, else description, else title), never the bare internal code a tenant\n    // keeps in `title` (e.g. J0255). The single-row helper on purpose: no \"(code)\" collision qualifier on a\n    // statutory form. Which assignment is read is unchanged.\n    const [asg] = await tx\n      .select({ positionTitle: position.title, positionLabel: position.label, positionDescription: position.description })",
+       "    const [asg] = await tx\n      .select({ jobTitle: position.title })"],
+      ["        jobTitle:\n          asg?.positionTitle == null\n            ? null\n            : organisationChoiceLabel({\n                title: asg.positionTitle,\n                label: asg.positionLabel,\n                description: asg.positionDescription,\n              }) || null,",
+       "        jobTitle: asg?.jobTitle ?? null,"],
+    ];
+    for (const [current, original] of jobDesignation) { expect(withoutMineBoundary.split(current), current).toHaveLength(2); withoutMineBoundary = withoutMineBoundary.replace(current, original); }
     expect(withoutMineBoundary).toBe(slice(show('localization/my/reports.ts')));
     const ea = fs.readFileSync(path.join(ROOT, 'lib/ea-pdf.ts'), 'utf8');
     expect(code(ea).length).toBeGreaterThan(2000);

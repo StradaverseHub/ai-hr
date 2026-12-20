@@ -6,6 +6,7 @@ import {assistantBrowserConversationScope} from './conversation-scope';
 import {ProtectedAnalysis} from '@/components/assistant/protected-analysis';
 import {isAdmin} from '@/lib/authz-model';
 import {allowedCompanies} from '@/core/read';
+import {isRoleCovered} from '@/core/admin-company-scope';
 import {getScopeIds} from '@/lib/scope';
 import {PersonnelReviewNavigation} from '@/components/assistant/personnel-review-navigation';
 import {AssistantHistoryPrivacy} from '../../components/assistant/history-privacy';
@@ -191,7 +192,7 @@ export default async function AssistantPage({
     // checks; a job, governed job, proposal or planning outcome address opens here.
     // The three reads are independent and run together; each keeps its own checks and failure handling.
     const [analysisScope,selectedJob,actionEntries]=await Promise.all([
-      isAdmin(s)?allowedCompanies(s).then(rows=>getScopeIds(rows.map(row=>row.id))).catch(()=>[]):[],
+      isAdmin(s)?allowedCompanies(s).then(rows=>getScopeIds(rows.filter(isRoleCovered).map(row=>row.id))).catch(()=>[]):[],
       sp.job===undefined||sp.governed!==undefined?null:loadCanonicalModuleJob(s,{module:sp.job}),
       // Shortcuts are offered only where the target's own authorization rules admit this session.
       allowedModuleActionEntries(s,workspace.jobModules),
@@ -276,7 +277,7 @@ export default async function AssistantPage({
           </aside>
           <div data-ask-conversation className="flex min-h-0 min-w-0 flex-col">
             <AskChatHeader/>
-            <WorkspaceConversation key={scopeReset+':'+(sp.e??'')+':'+(sp.chat&&!sp.e?'chat-'+sp.chat:'')+':'+(sp.chatReset??'')} fullHeight fill acceptCommandBar resetKey={(sp.chatReset??'')+':'+scopeReset} fileImport={(s.roles??[]).some(role=>role==='hr_admin'||role==='super_admin')} chatImport={chatImport} tasks={tasks}
+            <WorkspaceConversation key={scopeReset+':'+(sp.e??'')+':'+(sp.chat&&!sp.e?'chat-'+sp.chat:'')+':'+(sp.chatReset??'')} fullHeight fill acceptCommandBar streamReplies resetKey={(sp.chatReset??'')+':'+scopeReset} fileImport={(s.roles??[]).some(role=>role==='hr_admin'||role==='super_admin')} chatImport={chatImport} tasks={tasks}
               initialTurns={initialTurns} acceptHandoff={!sp.e&&!sp.chat} historyReadOnly={Boolean((sp.e&&!selectedChat?.resume)||(storedChat&&!storedResume))} initialResume={selectedChat?.resume??storedResume} historyTailId={sp.e} olderCursor={selectedChat?.olderCursor??undefined}/>
             {/* Phones: the column is a drawer, so its footer also sits under the composer and Your data and privacy
                 stays within two clicks of every AI Centre page. */}

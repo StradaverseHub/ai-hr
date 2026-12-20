@@ -22,10 +22,14 @@ import {MovementActionShell} from './movement-action-shell';
 import {MovementHistoryActions} from './movement-history-actions';
 // Board eb01800b — dated records that are not career movements, listed in Employment History.
 import {MovementRecordChangeActions,MovementRecordChangeSummary,type MovementRecordChangeLabels} from './movement-record-change';
-import {movementRecordAnchor} from '@/lib/assignment-blocked-message';
+import {movementRecordAnchor,movementRowAnchor} from '@/lib/assignment-blocked-message';
 import {movementScreenAccess} from '../../../../lib/movement-screen-access';
-import {informationCorrectionHistory} from '@/core/information-correction';
-import {InformationCorrectionAudit} from '../information-correction-form';
+import {informationCorrectionHistory,previewInformationCorrectionWithdrawal,InformationCorrectionError,InformationWithdrawalDependentError} from '@/core/information-correction';
+import {InformationCorrectionDeleteCard} from './information-correction-delete';
+import {publicErrorMessage} from '@/lib/public-error';
+import {InformationCorrectionAudit,InformationCorrectionDrawer} from '../information-correction-form';
+import {INFORMATION_SCREEN_FIELDS} from '@/lib/information-correction';
+import {correctionActionsNote,correctionActionsUnavailable,type CorrectionActionsNote} from '@/lib/information-correction-withdrawal';
 import { getEmploymentCostAllocations,CostAllocationError } from '@/core/employment-cost-allocations';
 import { CostCenterAllocations } from '@/components/personnel/cost-center-allocations';
 import { organisationChoiceLabels } from '@/lib/organisation-choice-label';
@@ -61,6 +65,7 @@ import { LocationAssignment } from '@/components/attendance/location-assignment'
 import { hasPersonPhoto } from '@/core/person-photo';
 import { PhotoLightbox } from './photo-lightbox';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
+import { ActionNavigateForm } from '@/components/action-navigate-form';
 import { DateField } from '@/components/ui/date-field';
 import { formatDmy, formatDmyTime } from '@/lib/date-display';
 import { joinableSuperiorLineIds } from '@/lib/direct-superior-period';
@@ -71,9 +76,10 @@ import { PersonDetailsFields } from '@/components/person-details-fields';
 import { BirthDateFields } from '@/components/birth-date-fields';
 // 35b7af0a group 4 — the EPF Number + EPF Citizenship field group, shared with the same wizard.
 import { EpfRegistrationFields } from '@/components/epf-registration-fields';
-// Direct Superior (dce55aff): the searchable employee picker reuses the shared Combobox — its label
-// carries "EMP-0008 – John Tan" so type-ahead matches Employee ID and name alike.
-import { Combobox } from '@/components/ui/combobox';
+// Direct Superior (dce55aff): the employee picker's label carries "EMP-0008 – John Tan" so type-ahead matches
+// Employee ID and name alike. 9d152a92 — every dropdown on this page whose list can reach 5 choices is a
+// ChoiceSelect (the 5-choice rule); fixed lists under 5 stay plain selects.
+import { ChoiceSelect, type ChoiceSelectOption } from '@/components/ui/choice-select';
 import { DirectSuperiorChangeForm } from './direct-superior-change-form';
 import { DirectSuperiorPeriods } from './direct-superior-periods';
 import { EpfElection } from '@/components/epf-election';
@@ -135,11 +141,11 @@ import {
 import { partitionMovementRows } from '@/lib/movement-visibility';
 // e6a144d4 — the Employment History event-type caption, shared with the Download Excel route so the file
 // and the screen cannot print different names for the same event.
-import { movementKindLabel as movementKindLabelOf } from '@/lib/movement-kind-label';
+import { movementDisplayKind, movementKindLabel as movementKindLabelOf } from '@/lib/movement-kind-label';
 // 476f23ed — the tenant's configurable movement event-type catalogue.
 import { listMovementEventTypes } from '@/core/movement-type';
 import { readPersonnelMovementFormData } from './movement-form-data';
-import { withTenant } from '@/db/client';
+import { readOrganisationOptions, readOrganisationOptionsByCompany, type OrganisationOptions } from '@/core/organisation-options';
 import { MovementNewEvent } from './movement-new-event';
 // Personnel postings (ADR 2026-11-15 decision 4): ?posting=<id> on the New Event page prefills from a pending posting.
 import { personnelPosting } from '@/packs/personnel-postings/service';
@@ -175,8 +181,11 @@ import { PERSONNEL_PAY_MODES, PERSONNEL_PAYMENT_TERMS } from '@/lib/personnel-ch
 // 297ae65a — searchable ISO 4217 Currency select for the Basic Salary form + the company default it preselects.
 import { CurrencySelect } from '@/components/currency-select';
 import { getCompanyCurrency } from '@/core/read';
-import { listCp38 } from '@/core/cp38';
-import { addCp38Action, editCp38Action, terminateCp38Action } from './cp38-actions';
+import { listCp38, listCp38Revisions } from '@/core/cp38';
+import { addCp38Action, deleteCp38Action, editCp38Action, terminateCp38Action } from './cp38-actions';
+import { Cp38LastMonthField } from '@/components/cp38/last-month-field';
+import { Cp38DialogCancel } from '@/components/cp38/dialog-cancel';
+import { Cp38HistoryList, type Cp38HistoryEntry, type Cp38HistoryLabels } from '@/components/cp38/history-list';
 import { listDependents, qualifyingChildReliefFor, childAgeYears, isChildReliefEligible, DEPENDENT_GENDERS, DEPENDENT_MARRIAGE_STATUSES, DEPENDENT_RELATIONSHIPS, CHILD_RELIEF_CATEGORIES, type DependentRow } from '@/core/dependents';
 import { addDependentAction, editDependentAction, archiveDependentAction } from './dependent-actions';
 // Feedback a949184a — Qualification tab: per-employment academic/professional qualification register.
@@ -244,6 +253,10 @@ export default async function EmployeePage({
     error?: string;
     from?: string;
     cp38Error?: string;
+    // bc6b5490 — an overlap refusal names the clashing record (lib/cp38-form.ts cp38ErrorKey).
+    cp38Ref?: string;
+    cp38From?: string;
+    cp38To?: string;
     asOf?: string;
     encashmentError?: string;
     tab?: string;
@@ -255,6 +268,10 @@ export default async function EmployeePage({
     editMovement?: string;
     // c063eea9: `correctHire=1` opens the Correct hire details form for the Hired row.
     correctHire?: string;
+    // f3d30999: `deleteCorrection=<correction event id>` opens the Delete review of an Information corrected line.
+    deleteCorrection?: string;
+    // 87938611: `editCorrection=<correction event id>` opens that Information corrected line's Edit (a refusal's link).
+    editCorrection?: string;
     // 95d17761: `showCorrected=1` puts the correction artefacts (reversed / corrected / cancelled /
     // superseded rows) back on the Employment History list. Absent — the default — they are hidden
     // behind a one-line count. A VIEW filter only: movementHistory still returns every row and the
@@ -291,6 +308,9 @@ export default async function EmployeePage({
   // `people.detail` copies, so the two surfaces can never drift into calling the same destination two
   // different things. Both keys already exist and are translated in all six catalogues.
   const tFixed = await getTranslations('payroll.transactions.fixed');
+  // 038c304b / bc6b5490 — the CP38 card shares its new words (Delete, History, Last month amount, refusals) with the
+  // Payroll > Transaction Entry > CP38 Deduction page, so both screens say the same thing.
+  const tCp38 = await getTranslations('payroll.transactions.cp38');
   const tp = await getTranslations('payrollPolicy');
   const tc = await getTranslations('people.detail.clocking');
   // 44bc1c33 — the Card ID field reuses the Attendance namespace's strings rather than minting a second
@@ -346,6 +366,9 @@ export default async function EmployeePage({
     error,
     from,
     cp38Error,
+    cp38Ref: cp38ErrorRef,
+    cp38From: cp38ErrorFrom,
+    cp38To: cp38ErrorTo,
     encashmentError,
     tab,
     movement: spMovement,
@@ -409,20 +432,11 @@ export default async function EmployeePage({
   // The org-assignment dropdowns scope to the PENDING company when one is chosen, else the current company.
   const orgScopeCompanyId = pendingCompany?.id ?? emp.companyId;
 
-  // The assignment and Movement forms share the same company-scoped label readers.
-  const readOrganisationOptions = (companyId: string) => {
-    const companyIds = [companyId];
-    return withTenant(s, tx => Promise.all([
-      listDepartments(s, { companyIds }, tx),
-      listPositions(s, { companyIds }, tx),
-      listBusinessUnits(s, { companyIds }, tx),
-      listLocations(s, companyIds, {}, tx),
-    ]));
-  };
-  const emptyOrganisationOptions: Awaited<ReturnType<typeof readOrganisationOptions>> = [[], [], [], []];
+  // The assignment and Movement forms share the same company-scoped label readers (core/organisation-options.ts).
+  const emptyOrganisationOptions: OrganisationOptions = [[], [], [], []];
   const [history, currentOrganisationOptions, reporting, employees, grades, delegations] = await Promise.all([
     readProfileCards ? assignmentHistory(s, employmentId) : [],
-    readMovementEditorChoices ? readOrganisationOptions(emp.companyId) : emptyOrganisationOptions,
+    readMovementEditorChoices ? readOrganisationOptions(s, emp.companyId) : emptyOrganisationOptions,
     readProfileCards ? reportingLinesFor(s, employmentId, undefined, { administrativeAsOf: today }) : {managers:[],reports:[]},
     readMovementEditorChoices || movementPage === 'correct-hire' ? listWorkforcePickOptions(s) : [],
     readMovementEditorChoices ? listJobGrades(s, { companyId: orgScopeCompanyId }) : [],
@@ -515,14 +529,24 @@ export default async function EmployeePage({
   );
   // A pending company changes only the Organisation Assignment picker scope.
   const [orgDepartments, orgPositions, orgBusinessUnits, orgLocations] = pendingCompany
-    ? await readOrganisationOptions(orgScopeCompanyId)
+    ? await readOrganisationOptions(s, orgScopeCompanyId)
     : currentOrganisationOptions;
   // Typed pay components (Wave 3 #9) — recurring components for this employee + the catalog to add from.
   // r298 — Payroll-owned: not read at all for a tenant without Payroll (see `payrollOn`).
   const payComps = readProfileCards && payrollOn ? await listEmploymentPayComponents(s, employmentId) : [];
   const componentCatalog = readProfileCards && payrollOn ? await listPayComponents(s, { readyOnly: true }) : [];
   // 1.2.3 CP38 — per-employee LHDN instalment records (admin-only master data). r298 — Payroll-owned.
-  const cp38Records = readProfileCards && payrollOn ? await listCp38(s, { employmentId }) : [];
+  const cp38History: Cp38HistoryEntry[] = readProfileCards && payrollOn && admin
+    ? (await listCp38Revisions(s, { employmentId })).map((h) => ({ id: h.id, cp38Id: h.cp38Id, action: h.action, before: h.before, after: h.after, actorName: h.actorName, byUser: h.byUser, at: h.at.toISOString() }))
+    : [];
+  // bc6b5490 — a deleted record (supersededAt set, with its delete in the correction history) leaves the card; its history
+  // stays readable below. A record the OLD Terminate stamped (supersededAt set, no delete in history: it predates history)
+  // was never a deletion: it stays on the card, read-only and Closed, as it showed before this change.
+  const cp38Deleted = new Set(cp38History.filter((h) => h.action === 'delete').map((h) => h.cp38Id));
+  const cp38Records = readProfileCards && payrollOn
+    ? (await listCp38(s, { employmentId })).filter((r) => r.supersededAt == null || !cp38Deleted.has(r.id))
+      .map((r) => ({ ...r, legacyEnded: r.supersededAt != null }))
+    : [];
   // ADR-0069 — leave encashment snapshot, admin-only card. Null when no resignation has been frozen
   // (policy off, or the employment was terminated directly bypassing the resignation flow).
   const encashmentSnapshot = readProfileCards ? await encashmentSnapshotForEmployment(s, employmentId) : null;
@@ -595,18 +619,21 @@ export default async function EmployeePage({
   // and name alike. Active employees only (`others` already excludes self + terminated); the current
   // superior is prepended if no longer in that set (e.g. terminated) so the field never shows a raw id.
   const superiorLabel = (code: string | null, name: string) => (code ? `${code} – ${name}` : name);
-  const superiorOptions = others.map((o) => ({ value: o.employmentId, label: superiorLabel(o.employeeCode, o.name) }));
+  // 9d152a92 — ChoiceSelect rows. A current superior who is no longer among the colleagues on offer is kept as
+  // the first row so the picker still shows them; like a legacy row it is not counted toward the 5-choice rule.
+  const superiorOptions: ChoiceSelectOption[] = others.map((o) => ({ value: o.employmentId, label: superiorLabel(o.employeeCode, o.name) }));
   if (currentSuperior && !superiorOptions.some((o) => o.value === currentSuperior.employmentId)) {
     superiorOptions.unshift({
       value: currentSuperior.employmentId,
       label: superiorLabel(currentSuperior.employeeCode, currentSuperior.name),
+      uncounted: true,
     });
   }
   // A past period may name someone who has since left; the period editor still has to show them.
   const periodOptions = [...superiorOptions];
   for (const p of superiorPeriods.periods) {
     if (!periodOptions.some((o) => o.value === p.managerEmploymentId)) {
-      periodOptions.push({ value: p.managerEmploymentId, label: superiorLabel(p.employeeCode, p.name) });
+      periodOptions.push({ value: p.managerEmploymentId, label: superiorLabel(p.employeeCode, p.name), uncounted: true });
     }
   }
   // Movement tab redesign (78853b97): Employment History is a read-model projection over the
@@ -625,7 +652,7 @@ export default async function EmployeePage({
   // projection above is untouched: `movements` stays the complete history and is what the Edit lookup,
   // the pending-movement banner and the detail view keep reading. Only the TABLE draws `visibleMovements`.
   const showCorrectedMovements = spShowCorrected === '1';
-  const { visible: visibleMovements, hiddenCount: correctedMovementCount } = partitionMovementRows(
+  const { visible: visibleMovements, hiddenCount: correctedMovementCount, replaced: replacedMovementGroups = [] } = partitionMovementRows(
     latestPersonnelHistory([...movements, ...recordChanges]),
     showCorrectedMovements,
   );
@@ -651,12 +678,19 @@ export default async function EmployeePage({
   const movementTypeByCode = new Map(movementTypes.map((r) => [r.code, r]));
   const salaryTypeControls=readProfileCards&&canMaintainWorkforce?await movementTypeControls(s,movementTypes):null;
   const movementDetailData = admin && spMovement ? await movementDetail(s, employmentId, spMovement) : null;
+  // Board f3d30999 — the Delete review of an Information corrected line: one read-only server review (no row locks).
+  const correctionWithdrawal = admin && movementPage === 'delete-correction' && rawSearchParams.deleteCorrection
+    ? await previewInformationCorrectionWithdrawal(s, { employmentId, eventId: rawSearchParams.deleteCorrection })
+      .then(preview => ({ preview, error: null, dependent: null }), (e: unknown) => ({ preview: null, error: e instanceof InformationCorrectionError ? e.message : publicErrorMessage(e),
+        // Board 87938611 — the record that keeps a Group Join Date correction from being deleted, named with a link.
+        dependent: e instanceof InformationWithdrawalDependentError ? e.dependent : null }))
+    : null;
   // 1d58019a Step 2 — the movement's supporting documents; the service applies history visibility and the
   // table's pay rule, so a document this admin may not see is simply not listed.
   const movementDocuments = movementDetailData && spMovement ? await movementAttachments(s, employmentId, spMovement) : [];
   const resignationInfo = movementProjection?.resignation ?? null;
   const allocationDate=movementPage==='view'?movementDetailData?.row.effectiveDate:movementPage==='edit'?movements.find(row=>row.id===spEditMovement)?.effectiveDate:movementPage==='correct-hire'?emp.hiredOn:undefined;
-  const costAllocationView = (readProfileCards||!!movementPage&&movementPage!=='history') && emp.companyId ? await getEmploymentCostAllocations(s, employmentId,allocationDate).catch(error=>{if(error instanceof CostAllocationError&&error.code==='date')return null;throw error;}) : null;
+  const costAllocationView = (readProfileCards||!!movementPage&&movementPage!=='history'&&movementPage!=='delete-correction') && emp.companyId ? await getEmploymentCostAllocations(s, employmentId,allocationDate).catch(error=>{if(error instanceof CostAllocationError&&error.code==='date')return null;throw error;}) : null;
   /**
    * c063eea9 — the Correct hire details form (?correctHire=1). Read ONLY while it is open, and only where
    * the caller may correct the employment, including after an exit.
@@ -731,9 +765,10 @@ export default async function EmployeePage({
    *
    * Read ONLY while the New Event / Edit screen is open, and only for companies the actor ADMINISTERS —
    * which is also exactly the set the writer will accept (it requires is_admin_for(destination)), so what
-   * the form offers and what the service permits cannot drift apart. Each list is resolved per company
-   * rather than filtered from one query on purpose: a System Label may be SHARED into a company it does not
-   * originate in, so "usable by company X" is a question only the resolver can answer.
+   * the form offers and what the service permits cannot drift apart. A System Label may be SHARED into a
+   * company it does not originate in, so "usable by company X" is the resolver's question: each list is read
+   * once for every destination and split per company by the resolver's own rule
+   * (readOrganisationOptionsByCompany), not four statements per company, which grew with the company count.
    */
   const movementCompanies =
     // Gated on movementCurrent, which is itself gated on New Event OR Edit: a correction of an Entity
@@ -750,24 +785,26 @@ export default async function EmployeePage({
           ];
         })()
       : [];
+  const destinationOrganisationOptions = await readOrganisationOptionsByCompany(
+    s,
+    movementCompanies.filter((c) => c.id !== emp.companyId).map((c) => c.id),
+  );
   const movementOrgByCompany = Object.fromEntries(
-    await Promise.all(
-      movementCompanies.map(async (c) => {
-        // The current-company form already loaded these exact scoped lists.
-        const [deps, poss, bus, locs] = c.id === emp.companyId
-          ? currentOrganisationOptions
-          : await readOrganisationOptions(c.id);
-        return [
-          c.id,
-          {
-            departments: organisationChoiceLabels(deps).map((d) => ({ id: d.id, name: d.displayLabel })),
-            positions: organisationChoiceLabels(poss).map((pos) => ({ id: pos.id, name: pos.displayLabel })),
-            businessUnits: organisationChoiceLabels(bus).map((bu) => ({ id: bu.id, name: bu.displayLabel })),
-            locations: locs.map((l) => ({ id: l.id, name: `${l.name} (${l.code})` })),
-          },
-        ] as const;
-      }),
-    ),
+    movementCompanies.map((c) => {
+      // The current-company form already loaded these exact scoped lists.
+      const [deps, poss, bus, locs] = c.id === emp.companyId
+        ? currentOrganisationOptions
+        : destinationOrganisationOptions.get(c.id) ?? emptyOrganisationOptions;
+      return [
+        c.id,
+        {
+          departments: organisationChoiceLabels(deps).map((d) => ({ id: d.id, name: d.displayLabel })),
+          positions: organisationChoiceLabels(poss).map((pos) => ({ id: pos.id, name: pos.displayLabel })),
+          businessUnits: organisationChoiceLabels(bus).map((bu) => ({ id: bu.id, name: bu.displayLabel })),
+          locations: locs.map((l) => ({ id: l.id, name: `${l.name} (${l.code})` })),
+        },
+      ] as const;
+    }),
   );
   // 7d309da7 — configurable profile-field dropdown catalogs (religion / race / nationality / state /
   // country / relationship). Active options only for the pickers; the ProfileOptionSelect renders any
@@ -1352,11 +1389,8 @@ export default async function EmployeePage({
       <input type="hidden" name="employmentId" value={emp.employmentId} />
       <input type="hidden" name="tab" value="payroll" data-tab-tracker="" />
       <PersonnelField fieldId="payroll.pay_items.componentname" mode="record">
-        <select {...personnelControl('payroll.pay_items.componentname','record')} className={inputCls}>
-          {componentCatalog.map((c) => (
-            <option key={c.id} value={c.id}>{c.code} — {c.name}</option>
-          ))}
-        </select>
+        <ChoiceSelect {...personnelControl('payroll.pay_items.componentname','record')} className={inputCls}
+          options={componentCatalog.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` }))} />
       </PersonnelField>
       <PersonnelField fieldId="payroll.pay_items.amount" mode="record">
         <input {...personnelInput('payroll.pay_items.amount','record')} className={inputCls} />
@@ -1484,15 +1518,17 @@ export default async function EmployeePage({
   ) : null;
 
   // One dialog form for Add (r null) and Edit — the Qualification tab's dialogForm pattern. Both post to
-  // the actions that were already here (addCp38Action / editCp38Action), so the processed-period refusal
-  // is untouched: updateCp38 guards BOTH the stored window and the proposed one with
-  // assertNoProcessedPeriod, and a Cp38PeriodProcessedError still comes back as `?cp38Error=processed`
-  // and paints the banner above the table. Edit now offers the whole record rather than the amount alone
-  // — that is not a widening: updateCp38 has always accepted every one of these fields, the old inline
-  // editor simply omitted them, so a wrong reference or end date meant deleting the row and re-keying it.
+  // the actions that were already here (addCp38Action / editCp38Action). bc6b5490: Edit is always offered and
+  // saves the same record in place, whatever payroll used it — a processed run that is not closed is marked
+  // Reprocess Required by the service instead of the edit being refused, and a closed payslip is never
+  // recalculated. "Effective to" is the LAST month deducted (core/cp38.ts translates it to the stored end), and
+  // the shared "Last month amount" tick box (components/cp38/last-month-field.tsx, the same control as the CP38
+  // Deduction page's pop-up) gives that month its own amount. A refusal comes back as `?cp38Error=<key>` and is
+  // painted above the table.
   // Derived from the loader rather than imported, so this restyle adds no new core/* import to the page
   // (ADR-0080 drift ratchet — the allowlist only ever shrinks).
   type Cp38Record = (typeof cp38Records)[number];
+  const cp38LastMonthLabels = { toggle: tCp38('lastMonthToggle'), amount: tCp38('lastMonthAmount'), hint: tCp38('lastMonthHint') };
   const cp38DialogForm = (r: Cp38Record | null) => (
     <form action={r ? editCp38Action : addCp38Action} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
       <input type="hidden" name="employmentId" value={emp.employmentId} />
@@ -1518,21 +1554,22 @@ export default async function EmployeePage({
       <PersonnelField fieldId="payroll.cp38_deduction.validto" mode="edit">
         <DateField {...personnelControl('payroll.cp38_deduction.validto','edit')} defaultValue={r?.validTo ?? ''} className={inputCls} label={personnelLabel('payroll.cp38_deduction.validto')} />
       </PersonnelField>
+      <Cp38LastMonthField defaultAmount={r?.lastMonthAmount ?? null} labels={cp38LastMonthLabels} />
       <div className="sm:col-span-2">
         <PersonnelField fieldId="payroll.cp38_deduction.remarks" mode="edit">
           <input {...personnelInput('payroll.cp38_deduction.remarks','edit')} defaultValue={r?.remarks ?? ''} placeholder={t('cp38RemarksPlaceholder')} className={inputCls} />
         </PersonnelField>
       </div>
-      <div className="flex justify-end sm:col-span-2">
+      <div className="flex justify-end gap-2 sm:col-span-2">
+        {/* 038c304b rev 2: Cancel closes the pop-up and saves nothing (the X in its corner does the same). */}
+        <Cp38DialogCancel label={tCp38('cancel')} />
         <ActionButton actionKind="saving" className={btnPrimary}>{r ? t('cp38Save') : t('cp38Add')}</ActionButton>
       </div>
     </form>
   );
 
   // View: the SAME fields, disabled inside a fieldset with no <form> — the Qualification tab's
-  // viewDialogBody pattern (a read-only view that can never drift from Edit, and can never post). This is
-  // how a CLOSED row is readable at all: its Edit and Terminate are hidden, and before this the only way
-  // to see its reference, dates and remarks was to read them off the table.
+  // viewDialogBody pattern (a read-only view that can never drift from Edit, and can never post).
   const cp38ViewBody = (r: Cp38Record) => (
     <fieldset disabled>
       <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
@@ -1548,6 +1585,11 @@ export default async function EmployeePage({
         <PersonnelField fieldId="payroll.cp38_deduction.validto" mode="edit">
           <input {...personnelDisplay("payroll.cp38_deduction.validto")} defaultValue={r.validTo ?? t('cp38Open')} className={inputCls} />
         </PersonnelField>
+        {r.lastMonthAmount != null && (
+          <PersonnelField fieldId="payroll.cp38_deduction.lastmonthamount" mode="edit">
+            <input {...personnelDisplay("payroll.cp38_deduction.lastmonthamount")} defaultValue={fmtMoney(Number(r.lastMonthAmount))} className={inputCls} />
+          </PersonnelField>
+        )}
         <div className="sm:col-span-2">
           <PersonnelField fieldId="payroll.cp38_deduction.remarks" mode="edit">
             <input {...personnelDisplay("payroll.cp38_deduction.remarks")} defaultValue={r.remarks ?? ''} className={inputCls} />
@@ -1557,18 +1599,35 @@ export default async function EmployeePage({
     </fieldset>
   );
 
+  // bc6b5490 — the correction history, the same list the CP38 Deduction page shows (components/cp38/history-list.tsx).
+  const cp38HistoryLabels: Cp38HistoryLabels = {
+    empty: tCp38('history.empty'), edited: tCp38('history.edited'), deleted: tCp38('history.deleted'), system: tCp38('history.system'), administrator: tCp38('history.administrator'),
+    field: tCp38('history.field'), before: tCp38('history.before'), after: tCp38('history.after'), open: tCp38('open'), none: tCp38('history.none'),
+    fields: { cp38Ref: tCp38('ref'), amount: tCp38('amount'), lastMonthAmount: tCp38('lastMonthAmount'), validFrom: tCp38('from'), validTo: tCp38('to'), remarks: tCp38('remarks') },
+  };
+  // The refusal the service named (lib/cp38-form.ts), or its public text for anything else.
+  const cp38ErrorText = cp38Error
+    ? (['refRequired', 'amount', 'lastMonthAmount', 'lastMonthNeedsEnd', 'backwards', 'date', 'overlap', 'notFound', 'outOfScope', 'notStarted'] as const).includes(cp38Error as never)
+      ? tCp38(`error.${cp38Error as 'overlap'}`, { ref: cp38ErrorRef ?? '', from: cp38ErrorFrom ?? '', to: cp38ErrorTo || tCp38('open') })
+      : cp38Error
+    : null;
+
   const cp38Card = admin && payrollOn ? (
     <Card id="section-cp38" className="overflow-hidden">
       <SectionHeader title={t('cp38Title')} count={cp38Records.length} />
-      {/* The processed-period refusal. Kept ABOVE the table and outside the restyle on purpose:
-          cp38Error === 'processed' is a real refusal from the service, not a validation hint. */}
-      {cp38Error === 'processed' && (
-        <p className="mx-4 mt-3 rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
-          {t('cp38ProcessedError')}
+      {/* A refusal from the service (an overlap, a missing field, a record that has not started), kept ABOVE the
+          table: it is the answer to the save that was just pressed. */}
+      {cp38ErrorText && (
+        <p className="mx-4 mt-3 rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" data-cp38-error="">
+          {cp38ErrorText}
         </p>
       )}
       <section className="border-t border-border">
         <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3">
+          {/* Every correction of this employee's CP38, deleted records included. */}
+          <FamilyFormDialog triggerLabel={tCp38('history.button')} triggerVariant="outline" title={tCp38('history.employeeTitle')}>
+            <Cp38HistoryList entries={cp38History} labels={cp38HistoryLabels} />
+          </FamilyFormDialog>
           <FamilyFormDialog triggerLabel={t('cp38Add')} title={t('cp38AddTitle')}>
             {cp38DialogForm(null)}
           </FamilyFormDialog>
@@ -1591,15 +1650,20 @@ export default async function EmployeePage({
               </thead>
               <tbody>
                 {cp38Records.map((r) => {
-                  // CLOSED once superseded, or once its inclusive end-date is before this month. Otherwise ACTIVE.
-                  const closed =
-                    r.supersededAt != null || (r.validTo != null && r.validTo < thisMonthStart);
-                  // A closed/superseded row's period is historical → its edit/terminate is hidden (the
-                  // service guard would also block any processed period).
+                  // CLOSED once its inclusive Effective to is before this month. Otherwise ACTIVE.
+                  const closed = r.legacyEnded || (r.validTo != null && r.validTo < thisMonthStart);
+                  const rowHistory = cp38History.filter((h) => h.cp38Id === r.id);
                   return (
                     <tr key={r.id} className="border-b border-border/60 align-top">
                       <td className="py-2 pr-3 font-mono text-xs">{r.cp38Ref}</td>
-                      <td className="whitespace-nowrap py-2 pr-3 text-right font-medium tabular-nums">{fmtMoney(Number(r.amount))}</td>
+                      <td className="whitespace-nowrap py-2 pr-3 text-right font-medium tabular-nums">
+                        {fmtMoney(Number(r.amount))}
+                        {r.lastMonthAmount != null && (
+                          <span className="block text-xs font-normal text-muted-foreground">
+                            {tCp38('lastMonthShort', { amount: fmtMoney(Number(r.lastMonthAmount)) })}
+                          </span>
+                        )}
+                      </td>
                       <td className="whitespace-nowrap py-2 pr-3 tabular-nums">{formatDmy(r.validFrom)}</td>
                       <td className="whitespace-nowrap py-2 pr-3 tabular-nums">{r.validTo ? formatDmy(r.validTo) : t('cp38Open')}</td>
                       <td className="py-2 pr-3 text-muted-foreground">{r.remarks ?? '—'}</td>
@@ -1609,7 +1673,7 @@ export default async function EmployeePage({
                         </Badge>
                       </td>
                       <td className="py-2">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
                           <FamilyFormDialog
                             triggerLabel={t('cp38View')}
                             triggerVariant="outline"
@@ -1617,25 +1681,51 @@ export default async function EmployeePage({
                           >
                             {cp38ViewBody(r)}
                           </FamilyFormDialog>
+                          {/* bc6b5490 — Edit and Delete are offered on every record, ended ones included (not on a record
+                              the old Terminate ended: it applies to no payroll and has nothing to correct). */}
+                          {!r.legacyEnded && (
+                          <FamilyFormDialog
+                            triggerLabel={t('cp38Edit')}
+                            triggerVariant="outline"
+                            title={t('cp38EditTitle')}
+                          >
+                            {cp38DialogForm(r)}
+                          </FamilyFormDialog>
+                          )}
+                          <FamilyFormDialog triggerLabel={tCp38('history.button')} triggerVariant="outline" title={tCp38('history.title')}>
+                            <Cp38HistoryList entries={rowHistory} labels={cp38HistoryLabels} />
+                          </FamilyFormDialog>
+                          {/* Terminate stays a plain submit inside the tab shell (the shell's capture
+                              listener injects the tab). It now only sets Effective to (the month before this
+                              one); a record already ended has nothing to end. */}
                           {!closed && (
-                            <>
-                              <FamilyFormDialog
-                                triggerLabel={t('cp38Edit')}
-                                triggerVariant="outline"
-                                title={t('cp38EditTitle')}
-                              >
-                                {cp38DialogForm(r)}
-                              </FamilyFormDialog>
-                              {/* Terminate stays a plain submit inside the tab shell (the shell's capture
-                                  listener injects the tab). It is NOT wrapped in a confirmation: adding
-                                  one would be a behaviour change, and this restyle changes nothing that
-                                  writes. */}
-                              <form action={terminateCp38Action}>
-                                <input type="hidden" name="employmentId" value={emp.employmentId} />
-                                <input type="hidden" name="id" value={r.id} />
-                                <Button variant="destructive" size="sm">{t('cp38Terminate')}</Button>
-                              </form>
-                            </>
+                            <form action={terminateCp38Action}>
+                              <input type="hidden" name="employmentId" value={emp.employmentId} />
+                              <input type="hidden" name="id" value={r.id} />
+                              <Button variant="destructive" size="sm">{t('cp38Terminate')}</Button>
+                            </form>
+                          )}
+                          {/* 038c304b / bc6b5490 — Delete, behind a confirmation that names the record. Inside the
+                              tab shell, so the shell injects the tab like Terminate. */}
+                          {!r.legacyEnded && (
+                          // ADR 0181 rule 4: the delete returns the page's address and the client navigates in-app.
+                          <ActionNavigateForm action={deleteCp38Action}>
+                            <input type="hidden" name="employmentId" value={emp.employmentId} />
+                            <input type="hidden" name="id" value={r.id} />
+                            <ConfirmSubmit
+                              size="sm"
+                              title={tCp38('deleteTitle')}
+                              description={tCp38('deleteConfirm', {
+                                ref: r.cp38Ref,
+                                amount: fmtMoney(Number(r.amount)),
+                                from: formatDmy(r.validFrom),
+                                to: r.validTo ? formatDmy(r.validTo) : tCp38('open'),
+                              })}
+                              confirmLabel={tCp38('delete')}
+                            >
+                              {tCp38('delete')}
+                            </ConfirmSubmit>
+                          </ActionNavigateForm>
                           )}
                         </div>
                       </td>
@@ -1901,12 +1991,10 @@ export default async function EmployeePage({
             </legend>
             <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
               <PersonnelField fieldId="family.family_and_dependents.childreliefcategory" mode="edit">
-                <select {...personnelControl('family.family_and_dependents.childreliefcategory','edit')} defaultValue={d?.childReliefCategory ?? ''} className={inputCls}>
-                  <option value="">{t('family.childReliefCategoryUnset')}</option>
-                  {CHILD_RELIEF_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>{t(`family.childReliefCat_${c}`)}</option>
-                  ))}
-                </select>
+                {/* 9d152a92 — five categories, so under the 5-choice rule this opens with a search box. */}
+                <ChoiceSelect {...personnelControl('family.family_and_dependents.childreliefcategory','edit')} defaultValue={d?.childReliefCategory ?? ''} className={inputCls}
+                  blank={t('family.childReliefCategoryUnset')}
+                  options={CHILD_RELIEF_CATEGORIES.map((c) => ({ value: c, label: t(`family.childReliefCat_${c}`) }))} />
               </PersonnelField>
               <PersonnelField fieldId="family.family_and_dependents.childreliefpercentage" mode="edit">
                 <select {...personnelControl('family.family_and_dependents.childreliefpercentage','edit')}
@@ -2168,12 +2256,13 @@ export default async function EmployeePage({
   // index). Rows arrive pre-sorted from the service: most recent graduation first, in-progress last.
   const qualificationLevelLabels = new Map(profileOptions.qualificationLevel.map((o) => [o.value, o.label]));
   const qualificationLabelOf = (v: string) => qualificationLevelLabels.get(v) ?? v;
-  const qualificationOptions = profileOptions.qualificationLevel.map((o) => ({ value: o.value, label: o.label }));
-  const qualificationOptionsFor = (q: QualificationRow | null) =>
+  const qualificationOptions: ChoiceSelectOption[] = profileOptions.qualificationLevel.map((o) => ({ value: o.value, label: o.label }));
+  const qualificationOptionsFor = (q: QualificationRow | null): ChoiceSelectOption[] =>
     q && !qualificationOptions.some((o) => o.value === q.qualification)
       ? [
           ...qualificationOptions,
-          { value: q.qualification, label: `${q.qualification} ${t('optionLegacySuffix')}` },
+          // 9d152a92 — the stored off-catalog level keeps its place at the end and is not counted.
+          { value: q.qualification, label: `${q.qualification} ${t('optionLegacySuffix')}`, uncounted: true },
         ]
       : qualificationOptions;
 
@@ -2184,12 +2273,9 @@ export default async function EmployeePage({
   const qualificationFields = (q: QualificationRow | null) => (
     <>
       <PersonnelField fieldId="qualification.academic_and_professional_qualifications.level" mode="record">
-        <select {...personnelControl('qualification.academic_and_professional_qualifications.level','record')} defaultValue={q?.qualification ?? ''} className={inputCls}>
-          <option value="">{t('qualification.levelPlaceholder')}</option>
-          {qualificationOptionsFor(q).map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
+        <ChoiceSelect {...personnelControl('qualification.academic_and_professional_qualifications.level','record')} defaultValue={q?.qualification ?? ''} className={inputCls}
+          blank={t('qualification.levelPlaceholder')}
+          options={qualificationOptionsFor(q)} />
       </PersonnelField>
       <PersonnelField fieldId="qualification.academic_and_professional_qualifications.institute" mode="edit">
         <input {...personnelInput('qualification.academic_and_professional_qualifications.institute','edit')} defaultValue={q?.institute ?? ''} className={inputCls} />
@@ -2561,7 +2647,7 @@ export default async function EmployeePage({
     events:movementTypes.filter(type=>type.active&&isComparisonKind(type.behaviourKind)&&!['entityTransfer','confirmation'].includes(type.behaviourKind))
       .filter(type=>!(typeControls(type.code).rules??[]).some(rule=>(rule.mustChange&&!['basicSalary','paymentMethod','currency','payMode','paymentTerm'].includes(rule.field))||(rule.document==='required'&&['basicSalary','paymentMethod'].includes(rule.field))||(['basicSalary','paymentMethod'].includes(rule.field)&&(!rule.included||!rule.editable))))
       .map(type=>({code:type.code,label:movementKindLabelOf(type.code,type.label,t)})),
-    latest:latestApplicableMovementCandidates(movements,today).map(row=>({id:row.id,label:movementKindLabelOf(row.kind,movementTypeByCode.get(row.kind)?.label,t),effectiveDate:row.effectiveDate,
+    latest:latestApplicableMovementCandidates(movements,today).map(row=>({id:row.id,label:movementKindLabelOf(movementDisplayKind(row),movementTypeByCode.get(row.kind)?.label,t),effectiveDate:row.effectiveDate,
       canUpdate:row.kind==='hired'||row.canEdit&&isComparisonKind(movementTypeByCode.get(row.correctionKind??row.kind)?.behaviourKind??row.kind),paymentMethod:methodAtSalaryDate(row.effectiveDate)})),
     closedPeriods:closedPayrollPeriods,
   };
@@ -2847,7 +2933,14 @@ export default async function EmployeePage({
                 socsoNumber: statutory?.socsoNumber,
                 socsoCategory: statutory?.socsoCategory,
                 eisCategory: statutory?.eisCategory,
+                perkesoFirstRegisteredOn: statutory?.perkesoFirstRegisteredOn,
+                socsoEisPermanentResident: statutory?.socsoEisPermanentResident,
               }}
+              // Board f9b437f4 — the PERKESO entry date that decides a foreign worker's Auto SOCSO category.
+              perkesoFirstRegistered
+              // Board f9b437f4 revision 3 — the Permanent Resident tick and the "Auto: ..." lines, from the facts the
+              // payroll reads: this employment's Group Join Date and the date of birth (age as of today).
+              autoExplain={{ dateOfBirth: emp.dateOfBirth, groupJoinDate: emp.hiredOn, asOf: today }}
               icNumber={statutory?.icNumber}
               nationality={emp.nationality}
               // This page already resolves its pack as packFor('MY') at the top; passing the same
@@ -2916,7 +3009,7 @@ export default async function EmployeePage({
         action={setTaxAction}
         employmentId={emp.employmentId}
         personId={emp.personId}
-        taxSelection={taxSelection ? {companyId:taxSelection.companyId,companyName:taxSelection.companyName,version:taxSelection.version,confirmationRequired:taxSelection.transitionState==='confirmation_required'} : undefined}
+        taxSelection={taxSelection ? {companyId:taxSelection.companyId,companyName:taxSelection.companyName,version:taxSelection.version,confirmationRequired:taxSelection.transitionState==='confirmation_required',customPcbAmount:taxSelection.customPcbAmount??null,customPcbRate:taxSelection.customPcbRate??null} : undefined}
         childRelief={qualifyingChildRelief}
         taxNumberSharedWith={taxNumberSharedWith}
         defaults={{
@@ -3207,7 +3300,23 @@ export default async function EmployeePage({
   const recordFieldLabels: Record<string, string> = Object.fromEntries(
     (['companyId', 'employmentType', 'businessUnitId', 'departmentId', 'positionId'] as const).map((f) => [f, tPersonnel(`people.informationCorrection.fields.${f}`)]),
   );
-  const recordChangeLabels = (record: NonNullable<MovementHistoryRow['recordChange']>): MovementRecordChangeLabels => ({
+  // Board 63a82cd0 — why a correction line lacks Edit, Delete or both, in plain words naming the right place.
+  // Board 87938611 — a correction another screen recorded links straight to that screen.
+  const correctionNoteLabels = (note: CorrectionActionsNote | null) => ({
+    whyNoActions: note ? t(`movement.recordChange.why.${note.missing}`) : '',
+    unavailable: note ? note.reasons.map((reason) => t(`movement.recordChange.unavailable.${reason}`)).join(' ') : '',
+    unavailableLink: note?.reasons.includes('otherOwnerHire')
+      ? { href: movementPageHref(employmentId, 'correct-hire', undefined, movementContext), label: t('movement.recordChange.unavailableLink.hire') }
+      : note?.reasons.includes('otherOwnerDirectSuperior')
+        ? { href: `/admin/personnel/${encodeURIComponent(employmentId)}?tab=job#section-direct-superior`, label: t('movement.recordChange.unavailableLink.directSuperior') }
+        : undefined,
+  });
+  const recordActionsNote = (m: MovementHistoryRow) => !m.recordChange || m.recordChange.kind !== 'correction' || m.recordChange.withdrawn ? null
+    : correctionActionsNote({ unavailable: m.recordChange.unavailable ?? null, canCorrect: canCorrectMovement, canDelete: canDeleteMovement,
+      editOffered: m.canEdit, deleteOffered: m.canReverse && !!m.recordChange.eventId });
+  const recordChangeLabels = (record: NonNullable<MovementHistoryRow['recordChange']>, note: CorrectionActionsNote | null = null): MovementRecordChangeLabels => ({
+    ...correctionNoteLabels(note),
+    reason: t('movement.recordChange.reason'),
     title: t(`movement.recordChange.kind.${record.kind === 'movement' ? 'untagged' : record.kind}`),
     badge: t('movement.recordChange.badge'),
     recorded: record.recordedAt
@@ -3222,7 +3331,23 @@ export default async function EmployeePage({
     after: t('movement.detail.afterChanges'),
     effectiveDate: tPersonnel('people.informationCorrection.effectiveDate'),
     correct: t('movement.recordChange.correct'),
-    hint: t(record.kind === 'mapping' ? 'movement.recordChange.mappingHint' : record.kind === 'untagged' ? 'movement.recordChange.untaggedHint' : 'movement.recordChange.correctHint'),
+    hint: t(record.kind === 'mapping' ? 'movement.recordChange.mappingHint' : record.kind === 'untagged' ? 'movement.recordChange.untaggedHint' : record.kind === 'correction' ? 'movement.recordChange.editHint' : 'movement.recordChange.correctHint'),
+    // Board f3d30999 — Edit and Delete on an Information corrected line, its earlier versions and the Deleted marker.
+    edit: t('movement.edit'),
+    delete: t('movement.delete'),
+    earlierVersions: t('movement.recordChange.earlierVersions'),
+    // Board ba3d0460 — View leads with the corrected values; the values before the correction fold under these.
+    correctedValues: t('movement.recordChange.correctedValues'),
+    showBefore: t('movement.recordChange.showBefore'),
+    earlierRecorded: Object.fromEntries((record.earlier ?? []).map((v) => [v.eventId, v.actorName
+      ? t('movement.recordChange.recordedBy', { name: v.actorName, date: formatDmy(v.recordedAt) })
+      : t('movement.recordChange.recordedOn', { date: formatDmy(v.recordedAt) })])),
+    deletedBadge: t('movement.recordChange.deletedBadge'),
+    deleted: record.withdrawn
+      ? record.withdrawn.actorName
+        ? t('movement.recordChange.deletedBy', { name: record.withdrawn.actorName, date: formatDmy(record.withdrawn.at), reason: record.withdrawn.reason ?? '—' })
+        : t('movement.recordChange.deletedOn', { date: formatDmy(record.withdrawn.at), reason: record.withdrawn.reason ?? '—' })
+      : '',
   });
   const employmentHistoryCard = (
     <Card id="section-assignment-history" className="overflow-hidden">
@@ -3310,13 +3435,13 @@ export default async function EmployeePage({
             <tr
               key={m.id}
               data-movement-id={m.id}
-              {...(m.recordChange ? { id: movementRecordAnchor(m.recordChange.versionId), 'data-record-change': m.recordChange.kind } : {})}
+              {...(m.recordChange ? { id: movementRecordAnchor(m.recordChange.versionId), 'data-record-change': m.recordChange.kind } : { id: movementRowAnchor(m.id) })}
               className={m.recordChange ? 'bg-amber-50/60 dark:bg-amber-500/5' : m.reversed || m.status === 'superseded' ? 'text-muted-foreground' : undefined}
             >
               <td className="px-4 py-2.5 font-medium text-foreground">
                 {m.recordChange ? <MovementRecordChangeSummary record={m.recordChange} fieldLabels={recordFieldLabels} labels={recordChangeLabels(m.recordChange)} /> : <>
                 <span className={m.reversed || m.status === 'superseded' ? 'line-through' : undefined}>
-                  {movementRecordLabel(m.kind, m.superiorChange)}
+                  {movementRecordLabel(movementDisplayKind(m), m.superiorChange)}
                 </span>
                 {m.superiorChange && <dl className="mt-1 space-y-1 text-xs font-normal text-muted-foreground">
                   <div><dt className="inline">{t('directSuperiorPrevious')} </dt><dd className="inline">{superiorFactLabel(m.superiorChange.before)}</dd></div>
@@ -3326,11 +3451,23 @@ export default async function EmployeePage({
                     {' · '}<dt className="inline">{t('directSuperiorPeriodTo')} </dt><dd className="inline tabular-nums">{m.superiorPeriod.to ? formatDmy(m.superiorPeriod.to) : t('directSuperiorPeriodCurrent')}</dd>
                   </div>}
                 </dl>}
+                {!m.superiorChange && m.superiorOnDate && <p className="mt-1 text-xs font-normal text-muted-foreground" data-superior-on-date="">
+                  {m.superiorOnDate.since
+                    ? t('directSuperiorOnDate', { name: superiorFactLabel(m.superiorOnDate.superior), date: formatDmy(m.superiorOnDate.since) })
+                    : t('directSuperiorOnDateNone')}
+                </p>}
                 {m.history && (
                   <span className="ml-2 rounded border border-sky-500/50 px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-sky-700 dark:text-sky-400">
                     {t('movement.historyBadge')}
                   </span>
                 )}
+                {/* Board ba3d0460 — saved on purpose although nothing differed: it changed no employment detail. */}
+                {m.recordOnly && <>
+                  <span data-testid="record-only-badge" className="ml-2 rounded border border-primary/40 bg-primary/5 px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-primary">
+                    {t('movement.recordOnlyBadge')}
+                  </span>
+                  <span className="mt-1 block text-xs font-normal text-muted-foreground">{t('movement.recordOnlyNoChanges')}</span>
+                </>}
                 {m.rehiredFrom && (
                   <Link href={`/admin/personnel/${m.rehiredFrom.employmentId}?tab=careerMovement`} data-testid="rehired-from" className="ml-2 text-xs text-primary underline underline-offset-2">
                     {t('movement.rehire.previousId', { code: m.rehiredFrom.employeeCode ?? '—' })}
@@ -3338,6 +3475,13 @@ export default async function EmployeePage({
                 )}
                 {m.orderConflict&&<details className="mt-1 text-xs text-amber-700 dark:text-amber-300"><summary className="cursor-pointer">{t('movement.orderConflict')}</summary><p className="mt-1 max-w-sm">{t('movement.orderConflictHint')}</p></details>}
                 {!!m.informationCorrections?.length&&<Link href={movementPageHref(employmentId,'view',m.id,movementContext)+'#information-correction-history'} className="ml-2 text-xs text-primary underline underline-offset-2">{m.informationCorrections.some(c=>c.needsReview)?t('movement.informationNeedsReview'):t('movement.informationCorrected')}</Link>}
+                {/* Board 0fa3eb53 step 1 — rolled back by a movement import that removed the existing events (shown
+                    only with Show; the default view folds these rows into the import's one line under the table). */}
+                {m.replacedBy && (
+                  <span data-testid="movement-replaced-by-import" className="ml-2 rounded border border-border px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-muted-foreground">
+                    {t('movement.replacedByImport')}
+                  </span>
+                )}
                 {m.reversed && (
                   <span className="ml-2 rounded border border-border px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-muted-foreground">
                     {m.reversed.corrected
@@ -3372,6 +3516,12 @@ export default async function EmployeePage({
                       <span className="rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300">
                         {t('movement.hireCorrection.badge')}
                       </span>
+                      {/* Board 0fa3eb53 step 1 — the latest hire correction was made by a movement import. */}
+                      {m.correctedByImport && (
+                        <span data-testid="hire-corrected-by-import" className="rounded border border-emerald-300 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-800 dark:border-emerald-500/40 dark:text-emerald-300">
+                          {t('movement.correctedByImport')}
+                        </span>
+                      )}
                       <span className="text-muted-foreground">
                         {m.hireCorrection.by ? `${t('movement.hireCorrection.by', { name: m.hireCorrection.by })} · ` : ''}
                         {formatDmy(m.hireCorrection.at)}
@@ -3417,9 +3567,10 @@ export default async function EmployeePage({
               <td className="px-4 py-2.5 font-mono text-xs tabular-nums">{m.basic ?? '—'}</td>
               <td className="px-4 py-2.5">
                 {m.recordChange ? <MovementRecordChangeActions employmentId={employmentId} record={m.recordChange} fieldLabels={recordFieldLabels}
-                  labels={recordChangeLabels(m.recordChange)} effectiveDateText={formatDmy(m.effectiveDate)} canCorrect={canCorrectMovement} /> : <>
+                  labels={recordChangeLabels(m.recordChange, recordActionsNote(m))} effectiveDateText={formatDmy(m.effectiveDate)} canCorrect={canCorrectMovement}
+                  canEdit={m.canEdit} editOpen={!!rawSearchParams.editCorrection && m.recordChange.eventId === rawSearchParams.editCorrection} deleteHref={canDeleteMovement && m.canReverse && m.recordChange.eventId ? movementPageHref(employmentId, 'delete-correction', m.recordChange.eventId, movementContext) : undefined} /> : <>
                 <MovementHistoryActions context={movementContext} employmentId={employmentId} row={m} standalone={movementPage==='history'}
-                  eventLabel={`${movementRecordLabel(m.kind, m.superiorChange)} · ${formatDmy(m.effectiveDate)}`}
+                  eventLabel={`${movementRecordLabel(movementDisplayKind(m), m.superiorChange)} · ${formatDmy(m.effectiveDate)}`}
                   canCorrect={canCorrectMovement} canDelete={canDeleteMovement} reverseAction={reverseMovementEventAction}
                   rehireRollBack={m.kind === 'rehire' ? {action: rollBackRehireAction, labels: {
                     button: t('movement.rehire.rollBack'), title: t('movement.rehire.rollBackTitle'),
@@ -3449,6 +3600,16 @@ export default async function EmployeePage({
           figure built from it are untouched), and Show puts them back exactly as they used to render.
           correctedHidden carries a count placeholder — an ICU contract, so it is called WITH the
           argument; calling it bare throws at render while the route still returns 200. */}
+      {/* Board 0fa3eb53 step 1 — each movement import that removed the existing events: ONE line for exactly the rows
+          it rolled back (named by its marker event). Show draws them, as every hidden correction artefact. */}
+      {replacedMovementGroups.map((group) => (
+        <div key={group.attemptId} data-testid="movement-replaced-line" className="border-t border-border px-4 py-2.5 text-sm text-muted-foreground">
+          {t('movement.replacedLine', { count: group.count, date: formatDmy(group.at) })}{' '}
+          <Link href={movementVisibilityHref(true)} className="text-primary hover:underline">
+            {t('movement.showCorrected')}
+          </Link>
+        </div>
+      ))}
       {correctedMovementCount > 0 && (
         <div className="border-t border-border px-4 py-2.5 text-sm text-muted-foreground">
           {t('movement.correctedHidden', { count: correctedMovementCount })}{' '}
@@ -3525,7 +3686,7 @@ export default async function EmployeePage({
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 p-4 text-sm sm:grid-cols-3">
         <div>
           <dt className="text-xs text-muted-foreground">{t('movement.columns.eventType')}</dt>
-          <dd className="font-medium text-foreground">{movementRecordLabel(movementDetailData.row.kind, movementDetailData.superiorChange)}</dd>
+          <dd className="font-medium text-foreground">{movementRecordLabel(movementDisplayKind(movementDetailData.row), movementDetailData.superiorChange)}</dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">{t('movement.columns.effectiveDate')}</dt>
@@ -3554,6 +3715,11 @@ export default async function EmployeePage({
           <dd className="font-medium text-foreground">{movementDetailData.row.remarks ?? '—'}</dd>
         </div>
       </dl>
+      {/* Board ba3d0460 — a record-only event: its Before and After columns below are identical by design. */}
+      {movementDetailData.row.recordOnly && <p data-testid="record-only-detail" className="border-t border-border bg-primary/5 px-4 py-3 text-sm text-foreground">
+        <span className="mr-2 rounded border border-primary/40 px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-primary">{t('movement.recordOnlyBadge')}</span>
+        {t('movement.recordOnlyDetail')}
+      </p>}
       {!!movementDetailData.payrollAdjustmentReview?.periods.length&&<div role="status" className="border-t border-border bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:bg-amber-950/20 dark:text-amber-100">
         <p>{t('movement.payrollAdjustmentReview')}</p>
         <p className="mt-1">{movementDetailData.payrollAdjustmentReview.periods.join(', ')}</p>
@@ -3619,7 +3785,23 @@ export default async function EmployeePage({
           </ul>
         </details>
       )}
-      {movementInformationAudit.length>0&&<div className="border-t border-border p-4"><InformationCorrectionAudit history={movementInformationAudit}/></div>}
+      {movementInformationAudit.length>0&&<div className="border-t border-border p-4"><InformationCorrectionAudit history={movementInformationAudit} labels={{deleted:t('movement.recordChange.deletedBadge')}}
+        actions={Object.fromEntries(movementInformationAudit.filter(event=>!event.withdrawn).map(event=>{
+          // Board f3d30999 — a correction shown as "Information corrected" on a movement line is edited and deleted here.
+          // Board 63a82cd0 — when it cannot be, the same "Why no Edit or Delete" note as its own line says why.
+          const p=(event.payload??{}) as {effectiveOn?:string;fields?:string[]};
+          const screen=(p.fields??[]).every(f=>(INFORMATION_SCREEN_FIELDS as readonly string[]).includes(f));
+          const left=!!emp.terminatedOn&&emp.terminatedOn<=today,open=event.block===null&&!left;
+          const editOffered=open&&screen&&!!p.effectiveOn;
+          const note=correctionActionsNote({unavailable:correctionActionsUnavailable(event.block,event.payload,left,INFORMATION_SCREEN_FIELDS),
+            canCorrect:canCorrectMovement,canDelete:canDeleteMovement,editOffered,deleteOffered:open});
+          const labels=correctionNoteLabels(note);
+          return [event.id,<span key={event.id} className="flex flex-wrap items-start gap-3">
+            {canCorrectMovement&&editOffered&&p.effectiveOn&&<InformationCorrectionDrawer employmentId={employmentId} effectiveOn={p.effectiveOn} label={t('movement.edit')} editsEventId={event.id}/>}
+            {canCorrectMovement&&canDeleteMovement&&open&&<Link href={movementPageHref(employmentId,'delete-correction',event.id,movementContext)} data-record-delete={event.id} className="text-destructive hover:underline">{t('movement.delete')}</Link>}
+            {labels.unavailable&&<details className="max-w-sm text-sm" data-record-unavailable={event.block??(left?'left':'permission')}><summary className="cursor-pointer text-primary">{labels.whyNoActions}</summary><p className="mt-2 text-muted-foreground">{labels.unavailable}</p>{labels.unavailableLink&&<Link href={labels.unavailableLink.href} data-record-unavailable-link="" className="mt-1 inline-block text-primary underline underline-offset-2">{labels.unavailableLink.label}</Link>}</details>}
+          </span>];
+        }))}/></div>}
       {movementDocuments.length > 0 && (
         // 1d58019a Step 2 — the supporting documents recorded with this movement.
         <section className="border-t border-border px-4 py-3 text-sm" aria-label={t('movement.detail.documents')}>
@@ -3673,7 +3855,12 @@ export default async function EmployeePage({
         </section>
       ) : (
       <MovementComparisonTable rows={movementComparisonRows} hasBefore={!!movementDetailData.before}
-        labels={{field:t('movement.detail.field'),before:t('movement.detail.beforeChanges'),after:t('movement.detail.afterChanges'),firstRecord:t('movement.detail.firstRecord')}}
+        labels={{field:t('movement.detail.field'),before:t('movement.detail.beforeChanges'),after:t('movement.detail.afterChanges'),initialDetails:t('movement.detail.initialDetails')}}
+        // Board ba3d0460 — a Group Join Date Correction shows the corrected values; the comparison folds under them.
+        corrected={(movementTypeByCode.get(movementDetailData.row.kind)?.behaviourKind ?? movementDetailData.row.kind) === 'groupJoinDateCorrection' ? {
+          title:t('movement.recordChange.correctedValues'),
+          showBefore:t('movement.recordChange.showBefore'),
+        } : undefined}
         exit={movementDetailData.exitInformation ? {
           title:t('movement.detail.exitInformation'),
           note:t('movement.detail.exitInformationNote',{date:formatDmy(movementDetailData.exitInformation.effectiveDate)}),
@@ -3753,6 +3940,9 @@ export default async function EmployeePage({
             historyOnly: r.behaviourKind === 'rehire' ? !canRehire : !canCreateMovement, ...typeControls(r.code) })),
         cancelHref:historyHref,
         pageContext:movementPage?movementContext:undefined,
+        // Board 87938611 — a refusal that names an Information corrected event offers its Edit and Delete to a viewer
+        // who may use them (the correction owner repeats every check).
+        correctionAccess:{canCorrect:canCorrectMovement,canDelete:canDeleteMovement},
       }
     : null;
 
@@ -3872,6 +4062,7 @@ export default async function EmployeePage({
           payrollWarning: movementEditRow.payrollWarning,
           payrollClosedPeriods: movementEditRow.payrollClosedPeriods,
           availableClosedPayrollPeriods: closedPayrollPeriods,
+          ...(movementEditRow.recordOnly ? { recordOnly: true } : {}),
         }}
       />
       )}
@@ -3919,7 +4110,8 @@ export default async function EmployeePage({
               </div>}
               <HireCorrectionForm
                 employmentId={employmentId}
-                heading={`${movementKindLabel('hired')} · ${formatDmy(hireCorrection.hiredOn)}`}
+                // Board ba3d0460 — First Hired, or Rehired when this period began with a rehire (read from the loaded history).
+                heading={`${movementKindLabel(movementDisplayKind(movements.find(m => m.kind === 'hired') ?? { kind: 'hired' }))} · ${formatDmy(hireCorrection.hiredOn)}`}
                 fields={fields}
                 information={[
                   {field:'companyId',label:t('movement.field.company'),value:hireCorrection.companyId,display:hireCorrection.companyName??'—',type:'select',required:true,options:hireHeaderOptions?.companies},
@@ -3962,9 +4154,44 @@ export default async function EmployeePage({
   }
 
   if(movementPage){
-    const actionCard=movementPage==='new'?newEventCard:movementPage==='edit'?editEventCard:movementPage==='correct-hire'?hireCorrectionCard:movementPage==='view'?movementDetailCard:null;
+    // Board f3d30999 — the Delete review of an Information corrected line.
+    // Board 87938611 — dates in the review read as every other date on the page; a Group Join Date correction also
+    // shows the start of the employee's history.
+    const rawWithdrawal=correctionWithdrawal?.preview??null;
+    const withdrawalPreview=rawWithdrawal?{...rawWithdrawal,rows:rawWithdrawal.rows.map(r=>r.date?{...r,now:r.now?formatDmy(r.now):r.now,after:r.after?formatDmy(r.after):r.after}:r)}:null;
+    const dependent=correctionWithdrawal?.dependent??null;
+    const dependentText=(()=>{
+      if(!dependent)return null;
+      const d=dependent.record,lead=t('movement.recordChange.deleteReview.dependent.lead',{groupJoinDate:formatDmy(dependent.groupJoinDate),start:formatDmy(dependent.start)});
+      const fieldLabel=(f:string)=>tPersonnel.has(`people.informationCorrection.fields.${f}`)?tPersonnel(`people.informationCorrection.fields.${f}`):tPersonnel.has(`people.detail.employmentInfo.${f}`)?tPersonnel(`people.detail.employmentInfo.${f}`):t('movement.recordChange.deleteReview.dependent.probationEndDate');
+      switch(d.kind){
+        case 'movement':return {text:`${lead} ${t('movement.recordChange.deleteReview.dependent.movement',{event:movementKindLabel(d.code),date:formatDmy(d.date)})}`,link:{href:movementPageHref(employmentId,'view',d.id,movementContext),label:t('movement.recordChange.deleteReview.dependent.openMovement')}};
+        case 'correction':return {text:`${lead} ${t('movement.recordChange.deleteReview.dependent.correction',{fields:d.fields.length?` (${d.fields.map(fieldLabel).join(', ')})`:'',date:formatDmy(d.date)})}`,link:{href:movementPageHref(employmentId,'delete-correction',d.id,movementContext),label:t('movement.recordChange.deleteReview.dependent.openCorrection')}};
+        case 'salary':return {text:`${lead} ${t('movement.recordChange.deleteReview.dependent.salary',{date:formatDmy(d.date)})}`,link:{href:`/admin/personnel/${encodeURIComponent(employmentId)}?tab=payroll#section-compensation`,label:t('movement.recordChange.deleteReview.dependent.openSalary')}};
+        case 'payroll':return {text:`${lead} ${t('movement.recordChange.deleteReview.dependent.payroll',{periods:d.periods.join(', ')})}`,link:null};
+        case 'date':return {text:`${lead} ${t('movement.recordChange.deleteReview.dependent.date',{field:fieldLabel(d.field),date:formatDmy(d.date)})}`,link:{href:`/admin/personnel/${encodeURIComponent(employmentId)}?tab=job`,label:t('movement.recordChange.deleteReview.dependent.openDate')}};
+        case 'groupJoinDateChanged':return {text:t('movement.recordChange.deleteReview.dependent.groupJoinDateChanged',{date:formatDmy(d.date)}),link:null};
+      }
+    })();
+    const deleteCorrectionCard=movementPage==='delete-correction'&&correctionWithdrawal?<Card className="overflow-hidden"><InformationCorrectionDeleteCard employmentId={employmentId} preview={withdrawalPreview} error={dependentText?.text??correctionWithdrawal.error} errorLink={dependentText?.link??null}
+      fieldLabels={Object.fromEntries((withdrawalPreview?.rows??[]).map(r=>[r.field,r.field==='historyStart'?t('movement.recordChange.deleteReview.historyStart'):tPersonnel.has(`people.informationCorrection.fields.${r.field}`)?tPersonnel(`people.informationCorrection.fields.${r.field}`):tPersonnel(`people.detail.employmentInfo.${r.field}`)]))}
+      cancelHref={historyHref} context={movementContext} action={reverseMovementEventAction}
+      labels={{
+        title:t('movement.recordChange.deleteReview.title'),
+        intro:withdrawalPreview?t('movement.recordChange.deleteReview.intro',{date:formatDmy(withdrawalPreview.effectiveOn)}):'',
+        saved:withdrawalPreview?withdrawalPreview.actor?t('movement.recordChange.deleteReview.savedBy',{name:withdrawalPreview.actor,date:formatDmy(withdrawalPreview.savedAt)}):t('movement.recordChange.deleteReview.savedOn',{date:formatDmy(withdrawalPreview.savedAt)}):'',
+        savedReason:t('movement.recordChange.deleteReview.savedReason'),
+        field:t('movement.recordChange.deleteReview.field'),now:t('movement.recordChange.deleteReview.now'),after:t('movement.recordChange.deleteReview.after'),
+        kept:t('movement.recordChange.deleteReview.kept'),restoredTitle:t('movement.recordChange.deleteReview.restoredTitle'),
+        restored:Object.fromEntries((withdrawalPreview?.restoredCorrections??[]).map(c=>[c.sequence,t('movement.recordChange.deleteReview.restored',{
+          fields:c.fields.map(f=>tPersonnel.has(`people.informationCorrection.fields.${f}`)?tPersonnel(`people.informationCorrection.fields.${f}`):f).join(', '),date:formatDmy(c.effectiveOn),saved:formatDmy(c.savedAt)})])),
+        closedPayroll:withdrawalPreview?.closedPayrollPeriods.length?t('movement.recordChange.deleteReview.closedPayroll',{periods:withdrawalPreview.closedPayrollPeriods.join(', ')}):'',
+        reason:t('movement.recordChange.deleteReview.reason'),reasonPlaceholder:t('movement.recordChange.deleteReview.reasonPlaceholder'),
+        confirm:t('movement.recordChange.deleteReview.confirm'),cancel:t('movement.recordChange.deleteReview.cancel'),
+      }}/></Card>:null;
+    const actionCard=movementPage==='new'?newEventCard:movementPage==='edit'?editEventCard:movementPage==='correct-hire'?hireCorrectionCard:movementPage==='view'?movementDetailCard:movementPage==='delete-correction'?deleteCorrectionCard:null;
     if(!actionCard)notFound();
-    const title=movementPage==='new'?t('movement.newEvent'):movementPage==='edit'?t('movement.editTitle'):movementPage==='correct-hire'?t('movement.hireCorrection.title'):t('movement.detail.eventInformation');
+    const title=movementPage==='new'?t('movement.newEvent'):movementPage==='edit'?t('movement.editTitle'):movementPage==='correct-hire'?t('movement.hireCorrection.title'):movementPage==='delete-correction'?t('movement.recordChange.deleteReview.title'):t('movement.detail.eventInformation');
     return <div className="mx-auto max-w-[100rem] space-y-6"><PageHeader back={{href:historyHref,label:t('movement.detail.backToHistory')}} title={title} description={`${emp.name} · ${emp.employeeCode??'—'} · ${emp.company}`}/><ErrorBanner message={error}/><MovementActionShell readOnly={movementPage==='view'}>{actionCard}{costAllocationView&&<CostCenterAllocations key={employmentId+':'+costAllocationView.effectiveDate} value={{...costAllocationView,canEdit:movementPage==='view'?false:costAllocationView.canEdit}}/>}</MovementActionShell></div>;
   }
 
@@ -4087,15 +4314,21 @@ export default async function EmployeePage({
     .filter((m) => m.status === 'pending')
     .sort((a, b) => (a.effectiveDate < b.effectiveDate ? -1 : a.effectiveDate > b.effectiveDate ? 1 : 0));
   // 7da649d3 — a scheduled exit (any type with Termination or Resignation behaviour) has already written its
-  // dates, so it gets its own notice: last working day, placement kept until then, payroll to that day.
+  // dates, so it gets its own notice: Resignation Date and last working day, placement kept until then, and payroll
+  // to the Resignation Date (owner decision 2026-11-25). A Termination's Resignation Date is its effective date.
   const pendingExitBehaviour = (m: MovementHistoryRow): PendingExit['behaviour'] | null => {
     const behaviour = movementTypeByCode.get(m.correctionKind ?? m.kind)?.behaviourKind ?? m.correctionKind ?? m.kind;
     return behaviour === 'termination' || behaviour === 'resignation' ? behaviour : null;
   };
+  const scheduledResignationDate = (movementId: string): string | null => {
+    const recorded = resignationInfo?.resignationDate;
+    return recorded && recorded.source.kind === 'scheduled' && recorded.source.movementId === movementId ? recorded.value : null;
+  };
   const pendingExits: PendingExit[] = pendingMovements.flatMap((m) => {
     const behaviour = pendingExitBehaviour(m);
     return behaviour
-      ? [{ id: m.id, label: movementRecordLabel(m.kind, m.superiorChange), behaviour, effectiveDate: m.effectiveDate, lastWorkingDate: m.endDate }]
+      ? [{ id: m.id, label: movementRecordLabel(m.kind, m.superiorChange), behaviour, effectiveDate: m.effectiveDate, lastWorkingDate: m.endDate,
+          resignationDate: scheduledResignationDate(m.id) ?? (behaviour === 'termination' ? m.effectiveDate : null) }]
       : [];
   });
   const pendingOtherMovements = pendingMovements.filter((m) => !pendingExitBehaviour(m));
@@ -4140,46 +4373,26 @@ export default async function EmployeePage({
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <PersonnelField fieldId="employment.organisation_assignment.departmentname" mode="record">
-              <select {...personnelControl('employment.organisation_assignment.departmentname','record')} defaultValue=""  className={inputCls}>
-                <option value="">{t('employmentInfo.positionNone')}</option>
-                {organisationChoiceLabels(orgDepartments).map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.displayLabel}
-                  </option>
-                ))}
-              </select>
+              <ChoiceSelect {...personnelControl('employment.organisation_assignment.departmentname','record')} defaultValue="" className={inputCls}
+                blank={t('employmentInfo.positionNone')}
+                options={organisationChoiceLabels(orgDepartments).map((d) => ({ value: d.id, label: d.displayLabel }))} />
             </PersonnelField>
             <DerivedOrganisationControl companyId={pendingCompany.id} asOf={emp.hiredOn??today}>
             <PersonnelField fieldId="employment.organisation_assignment.businessunitname" mode="edit">
-              <select {...personnelControl('employment.organisation_assignment.businessunitname','edit')} defaultValue="" className={inputCls}>
-                <option value="">{t('employmentInfo.positionNone')}</option>
-                {organisationChoiceLabels(orgBusinessUnits).map((bu) => (
-                  <option key={bu.id} value={bu.id}>
-                    {bu.displayLabel}
-                  </option>
-                ))}
-              </select>
+              <ChoiceSelect {...personnelControl('employment.organisation_assignment.businessunitname','edit')} defaultValue="" className={inputCls}
+                blank={t('employmentInfo.positionNone')}
+                options={organisationChoiceLabels(orgBusinessUnits).map((bu) => ({ value: bu.id, label: bu.displayLabel }))} />
             </PersonnelField>
             </DerivedOrganisationControl>
             <PersonnelField fieldId="employment.organisation_assignment.positionname" mode="edit">
-              <select {...personnelControl('employment.organisation_assignment.positionname','edit')} defaultValue="" className={inputCls}>
-                <option value="">{t('employmentInfo.positionNone')}</option>
-                {organisationChoiceLabels(orgPositions).map((pos) => (
-                  <option key={pos.id} value={pos.id}>
-                    {pos.displayLabel}
-                  </option>
-                ))}
-              </select>
+              <ChoiceSelect {...personnelControl('employment.organisation_assignment.positionname','edit')} defaultValue="" className={inputCls}
+                blank={t('employmentInfo.positionNone')}
+                options={organisationChoiceLabels(orgPositions).map((pos) => ({ value: pos.id, label: pos.displayLabel }))} />
             </PersonnelField>
             <PersonnelField fieldId="attendance.work_location_and_shift_arrangement.locationid" mode="record">
-              <select {...personnelControl("attendance.work_location_and_shift_arrangement.locationid", 'record')}  defaultValue="" className={inputCls}>
-                <option value="">{t('locationNone')}</option>
-                {orgLocations.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name} ({l.code})
-                  </option>
-                ))}
-              </select>
+              <ChoiceSelect {...personnelControl("attendance.work_location_and_shift_arrangement.locationid", 'record')} defaultValue="" className={inputCls}
+                blank={t('locationNone')}
+                options={orgLocations.map((l) => ({ value: l.id, label: `${l.name} (${l.code})` }))} />
             </PersonnelField>
           </div>
           <div className="flex items-center gap-3">
@@ -4196,13 +4409,8 @@ export default async function EmployeePage({
         <form method="get" className="space-y-2 border-b border-border p-4">
           <input type="hidden" name="tab" value={tab ?? ''} />
           <PersonnelField fieldId="employment.organisation_assignment.companyname" mode="record">
-            <select {...personnelControl("employment.organisation_assignment.companyname", 'record')}  defaultValue={emp.companyId} className={inputCls}>
-              {managedCompanies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <ChoiceSelect {...personnelControl("employment.organisation_assignment.companyname", 'record')} defaultValue={emp.companyId} className={inputCls}
+              options={managedCompanies.map((c) => ({ value: c.id, label: c.name }))} />
           </PersonnelField>
           <div className="flex items-center gap-3">
             <button className={btnGhost}>{t('employmentInfo.companyChangeContinue')}</button>
@@ -4576,14 +4784,13 @@ export default async function EmployeePage({
               current: t('directSuperiorCurrent'), none: t('directSuperiorNone') }}>
             <div className="sm:col-span-2">
               <PersonnelField fieldId="employment.direct_superior_and_history.superioremploymentid" mode="record">
-                <Combobox {...personnelControl("employment.direct_superior_and_history.superioremploymentid", 'record')}
-
-                  value={currentSuperior?.employmentId ?? ''}
+                {/* 9d152a92 — the 5-choice rule: a search box from 5 colleagues, the plain select below that. */}
+                <ChoiceSelect {...personnelControl("employment.direct_superior_and_history.superioremploymentid", 'record')}
+                  defaultValue={currentSuperior?.employmentId ?? ''}
+                  blank={t('directSuperiorNone')}
                   options={superiorOptions}
-                  placeholder={t('directSuperiorNone')}
                   searchPlaceholder={t('directSuperiorSearch')}
                   noResultsLabel={t('directSuperiorNoResults')}
-                  legacySuffix=""
                 />
               </PersonnelField>
             </div>
@@ -4657,13 +4864,8 @@ export default async function EmployeePage({
           >
             <input type="hidden" name="employmentId" value={emp.employmentId} />
             <PersonnelField fieldId="employment.approval_delegations.delegateemploymentid" mode="record">
-              <select {...personnelControl("employment.approval_delegations.delegateemploymentid", 'record')}   className={inputCls}>
-                {others.map((o) => (
-                  <option key={o.employmentId} value={o.employmentId}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
+              <ChoiceSelect {...personnelControl("employment.approval_delegations.delegateemploymentid", 'record')} className={inputCls}
+                options={others.map((o) => ({ value: o.employmentId, label: o.name }))} />
             </PersonnelField>
             <PersonnelField fieldId="employment.approval_delegations.validfrom" mode="record">
               <DateField {...personnelControl('employment.approval_delegations.validfrom','record')} defaultValue={today} className={inputCls} label={personnelLabel('employment.approval_delegations.validfrom')} />
@@ -4715,15 +4917,15 @@ export default async function EmployeePage({
       <form action={setEmploymentScheduleGroupAction} data-save-section="schedule" className="grid grid-cols-1 items-end gap-3 p-4 sm:grid-cols-3">
         <input type="hidden" name="employmentId" value={emp.employmentId} />
         <PersonnelField fieldId="attendance.holiday_calendar_and_schedule.schedulegroupname" mode="edit">
-          <select {...personnelControl('attendance.holiday_calendar_and_schedule.schedulegroupname','edit')} defaultValue={scheduleGroupCurrentId ?? ''} className={inputCls}>
-            {/* FIRST and always present. Its value is the empty string, which the writer maps to NULL. */}
-            <option value="">{t('scheduleGroupNone')}</option>
-            {scheduleGroupOptions.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.status === 'active' ? r.name : t('scheduleGroupInactiveOption', { name: r.name })}
-              </option>
-            ))}
-          </select>
+          {/* The "None" row is FIRST and always present. Its value is the empty string, which the writer maps to
+              NULL. 9d152a92 — the 5-choice rule; the current group kept after it was deactivated is not counted. */}
+          <ChoiceSelect {...personnelControl('attendance.holiday_calendar_and_schedule.schedulegroupname','edit')} defaultValue={scheduleGroupCurrentId ?? ''} className={inputCls}
+            blank={t('scheduleGroupNone')}
+            options={scheduleGroupOptions.map((r) => ({
+              value: r.id,
+              label: r.status === 'active' ? r.name : t('scheduleGroupInactiveOption', { name: r.name }),
+              uncounted: r.status !== 'active',
+            }))} />
         </PersonnelField>
         <p className="text-xs text-muted-foreground sm:col-span-3">{t('scheduleGroupHint')}</p>
         {/* EMPTY STATE. Found by rendering the screen: the seeded tenant has NO attendance_rule rows, so

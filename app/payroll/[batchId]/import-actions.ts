@@ -9,10 +9,12 @@ import { importBatchComponents, type ComponentImportResult } from '@/core/pay-co
 /** 8edeef41 — a refused taxable/non-cash row is explained from the shared pay-item import catalogue, so the
  *  CSV preview, the Pay Item workbook import and the Pay Item screen give the same reason in the reader's language. */
 async function explained(result: ComponentImportResult): Promise<ComponentImportResult> {
-  if (!result.rows.some(row => row.taxableReason)) return result;
+  if (!result.rows.some(row => row.taxableReason || row.employeeDailyRateItem)) return result;
   const [t, rule] = await Promise.all([getTranslations('payComponents'), getTranslations('payRule')]);
   return { ...result, rows: result.rows.map(row => row.taxableReason
     ? { ...row, error: `${row.error ?? ''} ${payItemIssueMessage(row.taxableReason, t, rule)}`.trim() }
+    // 7fbcc1e0 — an item priced at the employee's own daily rate is not a payroll run item; named in the reader's language.
+    : row.employeeDailyRateItem ? { ...row, error: rule('errors.EMPLOYEE_DAILY_RATE_RECURRING', { code: row.code }) }
     : row) };
 }
 

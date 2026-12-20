@@ -118,10 +118,13 @@ import {
   HeartPulse,
   History,
   Layers,
+  ListChecks,
   Play,
   Settings2,
   Repeat2,
   SlidersHorizontal,
+  UserCheck,
+  UserPen,
   UserSearch,
 } from 'lucide-react';
 import { registerPack, type ModulePack, type NavLinkDescriptor, type NavNodeGroupDescriptor } from '../registry';
@@ -247,7 +250,8 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
       href: '/admin/leave-config/types',
       labelKey: 'leaveEntitlements',
       icon: ClipboardList,
-      ownedSubpaths: ['/admin/leave-config/entitlement-tables'],
+      // 9fc1a7ab — the row (now called Leave Configuration; the label KEY is unchanged) owns its three other tabs.
+      ownedSubpaths: ['/admin/leave-config/policy', '/admin/leave-config/entitlement-tables', '/admin/leave-config/assignment'],
     },
     // 50d9b809 — SHARED LEAVE GROUPS, ITS OWN DESTINATION, DIRECTLY AFTER ENTITLEMENTS.
     //
@@ -324,7 +328,8 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     //
     // NO `ownedSubpaths`: one page, no tabs, no sub-screen — nothing for the row to stay lit on beyond
     // its own href. NOT module-gated: leave is core, like every row here except Leave Credit.
-    { href: '/admin/leave-config/data-import', labelKey: 'leaveDataImport', icon: FileUp, ownedSubpaths: ['/admin/leave-config/history-import', '/admin/leave-config/bf-import'] },
+    // 67ecc50f — the Leave Data Import row described above MOVED: it is now the LAST Leave > Settings card
+    // (see the end of this list). Same href, same ownedSubpaths, same leaveConfig screen and guard.
     // db55d08a (r369) — LEAVE B/F DATA IMPORT, DIRECTLY AFTER THE RECORD IMPORTER, and the place is
     // again the point.
     //
@@ -463,6 +468,23 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     //
     // NO `ownedSubpaths`: one screen, no tabs, no sub-screen.
     { href: '/admin/leave-config/special-setting', labelKey: 'leaveSpecialSetting', icon: Settings2 },
+    // f03e1456 — LEAVE REASONS, a Settings card (its key is in LEAVE_SETTINGS_KEYS below): the tenant's flat list of
+    // reasons an application picks from. Configuration, so it stays under Settings and not Leave > HR. Same
+    // `leaveConfig` permission column and `requireAdmin` guard as every Leave Settings page. NO `ownedSubpaths`.
+    { href: '/admin/leave-config/reasons', labelKey: 'leaveReasons', icon: ListChecks },
+    // 73772a36 — LEAVE MANAGEMENT, its own entry under Leave > HR (revision 3; revision 2 made it a Settings card).
+    // A rail row: the key is NOT in LEAVE_SETTINGS_KEYS, so the rail keeps the row and lights it on its own href,
+    // and lib/navigation-workspaces.ts places the href in the HR section. Special Setting and Leave Data Import
+    // around it are Settings keys and leave the rail, so the row lands DIRECTLY AFTER Employee Leave Inquiry.
+    // The workspace: the shared employee panel, the selected employee's header and four tabs. Same people as
+    // Employee Leave Inquiry (lib/permissions.ts `leaveManagement`, guard scopedAdmin); same address.
+    { href: '/admin/leave-config/leave-management', labelKey: 'leaveManagement', icon: UserSearch },
+    // 67ecc50f — LEAVE DATA IMPORT, a Leave > Settings card, LAST so every existing card keeps its place. It was a
+    // row of the HR group directly after Leave Adjustments (r362/db55d08a/r378 notes above). Its key is in
+    // LEAVE_SETTINGS_KEYS, so the rail drops the row and the Settings row's ownedSubpaths take over its href
+    // and both sub-screens (history-import, bf-import) — Settings stays lit on all three. Same URLs, same
+    // leaveConfig screen and requireAdmin guard, same page with both imports and their run history.
+    { href: '/admin/leave-config/data-import', labelKey: 'leaveDataImport', icon: FileUp, ownedSubpaths: ['/admin/leave-config/history-import', '/admin/leave-config/bf-import'] },
   ],
 };
 
@@ -480,14 +502,27 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
 // 50d9b809 — `leaveSharedGroups` joins the Settings cards (its page used to be a pop-up on Entitlements).
 const LEAVE_SETTINGS_KEYS = new Set([
   'leaveEntitlements', 'leaveSharedGroups', 'leaveBalanceHealth', 'leaveGenerate', 'leaveEarnedAccrual',
-  'leaveApprovalWorkflow', 'leaveCompanyRules', 'leaveSpecialSetting',
+  'leaveApprovalWorkflow', 'leaveCompanyRules', 'leaveSpecialSetting', 'leaveReasons',
+  // 73772a36 (revision 3) — 'leaveManagement' left the Settings cards: it is a Leave > HR rail row.
+  // 67ecc50f — Leave Data Import moves from the HR group to the last Settings card.
+  'leaveDataImport',
 ]);
 export const LEAVE_SETTINGS_DESTINATIONS = LEAVE_ADMIN_DESTINATIONS.children.filter(row => LEAVE_SETTINGS_KEYS.has(row.labelKey));
 export const LEAVE_SETTINGS_HREF = '/admin/leave-config/settings';
+/** 60c7dca0 — the two Leave › HR on-behalf rows (see LEAVE_ADMIN_NAV). */
+export const LEAVE_ON_BEHALF_ROWS = [
+  { href: '/leave/on-behalf/request', labelKey: 'leaveRequestOnBehalf', icon: UserPen, adminOnly: true },
+  { href: '/leave/on-behalf/approve', labelKey: 'leaveApproveOnBehalf', icon: UserCheck, adminOnly: true },
+] as const;
 const LEAVE_ADMIN_NAV: NavNodeGroupDescriptor = {
   ...LEAVE_ADMIN_DESTINATIONS,
   children: [
     ...LEAVE_ADMIN_DESTINATIONS.children.filter(row => !LEAVE_SETTINGS_KEYS.has(row.labelKey)),
+    // 60c7dca0 — Leave › HR: Request on Behalf and Approve on Behalf, after Employee Leave Inquiry and before Settings.
+    // Rail rows only (not Leave Config destinations: they are HR operations under /leave, with no Leave Config map
+    // group). adminOnly is the menu courtesy; each screen and action re-checks its own permission key
+    // (leave.apply_on_behalf / leave.approve_on_behalf) for the employee's or application's company.
+    ...LEAVE_ON_BEHALF_ROWS,
     { href: LEAVE_SETTINGS_HREF, labelKey: 'leaveSettings', icon: Settings2, adminOnly: true,
       ownedSubpaths: LEAVE_SETTINGS_DESTINATIONS.flatMap(row => [row.href, ...(row.ownedSubpaths ?? [])]) },
   ],
@@ -534,6 +569,8 @@ export const leavePack: ModulePack = {
     { table: 'grade_group_member', note: 'job-grade ↔ grade-group membership' },
     { table: 'entitlement_template', note: 'named, effective-dated service-band day table for one leave type' },
     { table: 'entitlement_eligibility_rule', note: 'who gets which entitlement template (core/org-criteria criteria, effective-dated)' },
+    { table: 'entitlement_eligibility_member', note: 'the named employees of one eligibility rule version (16282297, migration 10040)' },
+    { table: 'leave_reason', note: 'the tenant\'s flat list of leave reasons an application picks from (f03e1456, migration 10190)' },
     { table: 'entitlement_reset_archive', note: 'read-only text record of the scheme + policy configuration the reset clears' },
     // r88 1ef1cf95 — a shared group is tenant-level, not per benefit scheme (migration 0339), which is why
     // it outlived the scheme tables that used to own it rather than being dropped with them.

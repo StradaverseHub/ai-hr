@@ -10,7 +10,7 @@ import ta from '../messages/ta.json';
 import { HR_HARNESS_VERSION, summarizeOrchestrationPass } from '../core/orchestrator-harness';
 import type { orchestrationQueue } from '../core/hr-orchestrator';
 
-const catalogues = { en, ms, zh, vi: viMessages, th, ta };
+const catalogues = typedCatalogues({ en, ms, zh, vi: viMessages, th, ta });
 let renderLocale: keyof typeof catalogues = 'en';
 
 const route = vi.hoisted(() => ({ pathname: '/control-tower/readiness' }));
@@ -25,6 +25,7 @@ vi.mock('../core/readiness-actions', () => ({ myReadinessActions: vi.fn() }));
 import { myReadinessActions } from '../core/readiness-actions';
 import { MyReadinessWork } from '../app/me/readiness-work';
 import { OrchestrationWorkQueue } from '../app/control-tower/work-queue';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const show = (element: React.ReactNode) => render(<NextIntlClientProvider locale={renderLocale} messages={catalogues[renderLocale]}>{element}</NextIntlClientProvider>);
 const empty = { scheduledRun: false, actionsUnavailable: false, rows: [], total: 0, verified: 0, inactive: 0, observedAt: null, lastRun: null };

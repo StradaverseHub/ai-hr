@@ -30,70 +30,88 @@ function mount(messages:typeof en|typeof ta=en,defaultCollapsed=false,security=f
  </NextIntlClientProvider>);
 }
 describe('Atelier navigation remains reachable in actual compact CSS',()=>{
- // Approved Security Center revision2 replaces the split landing-link/chevron with one module
- // trigger. The overview remains an explicit destination INSIDE the authorized flyout.
+ // Board 8fa0a31d (revision 2) — System Configuration (gear) and Security Center (shield) are two ordinary module rows
+ // that open their own fly-outs exactly as People and Payroll do. The Security Center overview is no row (it stays the
+ // module's breadcrumb landing). Board a8305c22: Search Error ID is the last page, for group administrators.
+ const securityHrefs=(passwordPolicy:boolean)=>['/admin/users/access','/admin/security-center/roles',...(passwordPolicy?['/admin/security-center/password-policy']:[]),'/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite','/admin/security-center/errors'];
  it.each([false,true].flatMap(dark=>[320,390,768,1280].flatMap(width=>[false,true].map(passwordPolicy=>({dark,width,passwordPolicy})))))(
-  'opens the full Security Center label without moving the page at $width px (dark=$dark, policy=$passwordPolicy)',async({dark,width,passwordPolicy})=>{
+  'opens the Security Center fly-out with its pages without moving the page at $width px (dark=$dark, policy=$passwordPolicy)',async({dark,width,passwordPolicy})=>{
   await page.viewport(width,900);document.documentElement.classList.toggle('dark',dark);mount(en,false,true,passwordPolicy);
   if(width<640)fireEvent.click(screen.getByRole('button',{name:en.nav.workspaceSwitch}));
-  fireEvent.click(screen.getByRole('button',{name:en.nav.systemConfiguration,expanded:false}));
-  const module=document.querySelector<HTMLElement>('[data-atelier-module="securityCenter"]')!;
-  const toggle=within(module).getByRole('button',{name:en.nav.securityCenter});
-  toggle.scrollIntoView({block:'nearest'});
-  const label=within(toggle).getByText(en.nav.securityCenter),chevron=toggle.querySelector('.atelier-chevron')!;
-  const railNav=toggle.closest('nav')!;
-  expect(box(toggle).top).toBeGreaterThanOrEqual(box(railNav).top-.5);expect(box(toggle).bottom).toBeLessThanOrEqual(box(railNav).bottom+.5);
-  expect(within(module).queryByRole('link',{name:en.nav.securityCenter})).toBeNull();
-  expect(box(toggle).width).toBeGreaterThan(120);expect(box(label).width).toBeGreaterThan(80);
-  expect(box(toggle).left).toBeGreaterThanOrEqual(0);expect(box(toggle).right).toBeLessThanOrEqual(width+.5);
-  expect(box(label).left).toBeGreaterThanOrEqual(box(toggle).left);expect(box(label).right).toBeLessThanOrEqual(box(chevron).left+.5);
-  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  const system=screen.getByRole('button',{name:en.nav.systemConfiguration,expanded:false});
+  const security=screen.getByRole('button',{name:en.nav.securityCenter,expanded:false});
+  // Exactly one control per name, and no section heading carries either name.
+  expect(screen.getAllByRole('button',{name:en.nav.systemConfiguration})).toEqual([system]);
+  expect(screen.getAllByRole('button',{name:en.nav.securityCenter})).toEqual([security]);
+  for(const key of ['systemConfiguration','securityCenter'])expect(document.getElementById(`nav-section-${key}`)).toBeNull();
+  // Each looks exactly like the People module row: the same row, its own icon (gear, shield), the name and the chevron.
+  const people=screen.getByRole('button',{name:en.nav.modulePeople});
+  for(const [trigger,icon] of [[system,'svg.lucide-settings-2'],[security,'svg.lucide-shield-check']] as const){
+   expect(trigger.className).toBe(people.className);
+   expect(trigger.querySelectorAll('svg')).toHaveLength(people.querySelectorAll('svg').length);
+   expect(trigger.querySelector(icon)).not.toBeNull();expect(trigger.querySelector('.atelier-chevron')).not.toBeNull();
+   expect(getComputedStyle(trigger).height).toBe(getComputedStyle(people).height);
+  }
+  security.scrollIntoView({block:'nearest'});
+  const label=within(security).getByText(en.nav.securityCenter),railNav=security.closest('[data-atelier-navigation] nav')!;
+  expect(box(security).top).toBeGreaterThanOrEqual(box(railNav).top-.5);expect(box(security).bottom).toBeLessThanOrEqual(box(railNav).bottom+.5);
+  expect(box(label).width).toBeGreaterThan(60);expect(box(security).left).toBeGreaterThanOrEqual(0);expect(box(security).right).toBeLessThanOrEqual(width+.5);
   const content=screen.getByTestId('working-page'),before=box(content);
-  fireEvent.click(label); // The label opens the module; no separate chevron hit target is needed.
-  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(label);
+  expect(security.getAttribute('aria-expanded')).toBe('true');
   const panel=screen.getByRole('navigation',{name:en.nav.securityCenter});
-  const hrefs=['/admin/security-center','/admin/users/access','/admin/users/function-access','/admin/users/create','/admin/users/invite','/admin/users',...(passwordPolicy?['/admin/security-center/password-policy']:[])];
-  const links=within(panel).getAllByRole('link');expect(links.map(link=>link.getAttribute('href'))).toEqual(hrefs);
-  expect(within(panel).getByRole('link',{name:en.nav.securityCenter})).toHaveAttribute('href','/admin/security-center');
-  expect(within(panel).queryByRole('link',{name:en.nav.passwordPolicy})!==null).toBe(passwordPolicy);
-  await waitFor(()=>expect(document.activeElement).toBe(links[0]));
+  expect(panel.parentElement!.id).toBe('atelier-flyout-securityCenter');
+  expect(within(panel).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(securityHrefs(passwordPolicy));
+  expect(document.querySelector('a[href="/admin/security-center"]')).toBeNull();
   const after=box(content);expect([after.left,after.top,after.width,after.height]).toEqual([before.left,before.top,before.width,before.height]);
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-  if(width<640){
-   const navigation=document.getElementById('atelier-mobile-navigation')!;
-   expect(box(navigation).left).toBeGreaterThanOrEqual(0);expect(box(navigation).right).toBeLessThanOrEqual(width+.5);
-   expect(box(navigation).height).toBeLessThanOrEqual(900*.65+.5);
-   expect(box(panel).left).toBeGreaterThanOrEqual(0);expect(box(panel).right).toBeLessThanOrEqual(width+.5);
-   expect(after.top).toBeGreaterThanOrEqual(box(navigation).bottom-.5);
-  }else{
-   expect(box(panel).width).toBeGreaterThan(200);expect(box(panel).left).toBeGreaterThan(before.left);
-  }
+  const users=within(panel).getByRole('link',{name:en.nav.users});users.scrollIntoView({block:'nearest'});
+  expect(box(users).left).toBeGreaterThanOrEqual(0);expect(box(users).right).toBeLessThanOrEqual(width+.5);
+  // Escape closes the fly-out and returns focus to its trigger; Enter on the trigger reopens it.
   fireEvent.keyDown(document,{key:'Escape'});
-  await waitFor(()=>expect(document.activeElement).toBe(toggle));
-  expect(toggle.getAttribute('aria-expanded')).toBe('false');expect(screen.queryByRole('navigation',{name:en.nav.securityCenter})).toBeNull();
-  await userEvent.keyboard('{Enter}');
-  await waitFor(()=>expect(toggle.getAttribute('aria-expanded')).toBe('true'));
-  const reopened=screen.getByRole('navigation',{name:en.nav.securityCenter});
-  await waitFor(()=>expect(document.activeElement).toBe(within(reopened).getAllByRole('link')[0]));
-  fireEvent.click(within(reopened).getByRole('link',{name:en.nav.securityCenter}));
+  await waitFor(()=>expect(document.activeElement).toBe(security));
   expect(screen.queryByRole('navigation',{name:en.nav.securityCenter})).toBeNull();
-  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  await userEvent.keyboard('{Enter}');
+  await waitFor(()=>expect(security.getAttribute('aria-expanded')).toBe('true'));
+  // One panel at a time: the gear swaps Security Center's fly-out for its own.
+  fireEvent.click(system);
+  expect(screen.queryByRole('navigation',{name:en.nav.securityCenter})).toBeNull();
+  expect(within(screen.getByRole('navigation',{name:en.nav.systemConfiguration})).getAllByRole('link').length).toBeGreaterThan(0);
+  fireEvent.click(security);
+  fireEvent.click(within(screen.getByRole('navigation',{name:en.nav.securityCenter})).getByRole('link',{name:en.nav.users}));
+  expect(screen.queryByRole('navigation',{name:en.nav.securityCenter})).toBeNull();
   if(width<640)expect(screen.getByRole('button',{name:en.nav.workspaceSwitch}).getAttribute('aria-expanded')).toBe('false');
  });
- it('opens Security Center on desktop mouse hover, keeps the trigger-to-panel gap open and dismisses outside',async()=>{
-  await page.viewport(1280,900);mount(en,false,true);
-  fireEvent.click(screen.getByRole('button',{name:en.nav.systemConfiguration,expanded:false}));
+ it('shows the gear and the shield as single icon triggers in the collapsed rail; they open on click, not hover, and dismiss outside',async()=>{
+  await page.viewport(1280,900);mount(en,true,true);
+  const pinned=document.querySelector<HTMLElement>('[data-nav-pinned]')!;
+  expect(within(pinned).getAllByRole('button').map(button=>button.closest('[data-atelier-module]')?.getAttribute('data-atelier-module'))).toEqual(['systemConfiguration','securityCenter']);
+  expect(within(pinned).queryAllByRole('link')).toHaveLength(0);
+  for(const [key,icon] of [['systemConfiguration','svg.lucide-settings-2'],['securityCenter','svg.lucide-shield-check']] as const){
+   const trigger=within(pinned).getByRole('button',{name:en.nav[key]});
+   expect(trigger.getAttribute('title')).toBe(en.nav[key]);
+   expect(box(trigger).width).toBeLessThanOrEqual(64);
+   expect(trigger.querySelector(icon)).not.toBeNull();
+  }
   const module=document.querySelector<HTMLElement>('[data-atelier-module="securityCenter"]')!;
-  fireEvent.pointerEnter(module,{pointerType:'touch'});
-  expect(screen.queryByRole('navigation',{name:en.nav.securityCenter})).toBeNull();
+  const trigger=within(module).getByRole('button',{name:en.nav.securityCenter});
   fireEvent.pointerEnter(module,{pointerType:'mouse'});
+  expect(screen.queryByRole('navigation',{name:en.nav.securityCenter})).toBeNull();
+  fireEvent.click(trigger);
   const panel=screen.getByRole('navigation',{name:en.nav.securityCenter});
-  fireEvent.pointerLeave(module,{pointerType:'mouse'});fireEvent.pointerEnter(panel,{pointerType:'mouse'});
-  expect(screen.getByRole('navigation',{name:en.nav.securityCenter})).toBe(panel);
-  const backdrop=panel.parentElement!.previousElementSibling;
+  expect(within(panel).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(securityHrefs(false));
+  await waitFor(()=>expect(document.activeElement).toBe(within(panel).getAllByRole('link')[0]));
+  fireEvent.keyDown(document,{key:'Escape'});
+  await waitFor(()=>expect(document.activeElement).toBe(trigger));
+  fireEvent.click(within(pinned).getByRole('button',{name:en.nav.systemConfiguration}));
+  expect(screen.getByRole('navigation',{name:en.nav.systemConfiguration})).toBeTruthy();
+  fireEvent.click(trigger);
+  expect(screen.queryByRole('navigation',{name:en.nav.systemConfiguration})).toBeNull();
+  const reopened=screen.getByRole('navigation',{name:en.nav.securityCenter});
+  const backdrop=reopened.parentElement!.previousElementSibling;
   expect(backdrop).not.toBeNull();fireEvent.click(backdrop!);
   expect(screen.queryByRole('navigation',{name:en.nav.securityCenter})).toBeNull();
-  expect(within(module).getByRole('button',{name:en.nav.securityCenter}).getAttribute('aria-expanded')).toBe('false');
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
  });
  it.each([320,390])('opens bounded navigation above the working page at %ipx and restores keyboard focus',async width=>{
   await page.viewport(width,844);mount(ta);

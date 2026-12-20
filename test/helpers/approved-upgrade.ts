@@ -8,6 +8,8 @@ import {copyFileSync,mkdtempSync,mkdirSync,readFileSync,rmSync,writeFileSync} fr
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import type {createDb} from '../../db/client';
+import {AI_SENSITIVE_TABLES,legacyAiSensitive,legacyTypeNames,type AiSensitiveTable} from './ai-sensitive-legacy';
+import {leaveCategoryFor} from '../../lib/leave-category';
 type Database=ReturnType<typeof createDb>;
 type Row=Record<string,unknown>;
 export const APPROVED_UPGRADE_TAIL=[
@@ -484,6 +486,306 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:10600,when:1795495007200,tag:'7200_information_documents_planned_with_values'},
  {idx:10610,when:1795495007210,tag:'7210_access_effective_company'},
  {idx:10620,when:1795495007220,tag:'7220_movement_system_payroll_snapshot_insert'},
+ {idx:10630,when:1795495007230,tag:'7230_assignment_current_department_index'},
+ {idx:10640,when:1795495007240,tag:'7240_access_visible_employment'},
+ {idx:10645,when:1795495007245,tag:'7245_access_visible_employment_policy_restore'},
+ {idx:10650,when:1795495007250,tag:'7250_replacement_holiday_queue_voided'},
+ {idx:10660,when:1795495007260,tag:'7260_viewer_access_version'},
+ {idx:10680,when:1795495007280,tag:'7280_leave_delegated_decision_set'},
+ {idx:10690,when:1795495007290,tag:'7290_approval_history_keyset'},
+ {idx:10700,when:1795495007300,tag:'7300_pay_component_itemised_payslips'},
+ {idx:10710,when:1795495007310,tag:'7310_payroll_tax_import_source_revisions'},
+ {idx:10720,when:1795495007320,tag:'7320_employment_search_trigram'},
+ {idx:10730,when:1795495007330,tag:'7330_queue_read_offboarding_access'},
+ {idx:10740,when:1795495007340,tag:'7340_queue_read_contract_navigation'},
+ {idx:10760,when:1795495007360,tag:'7360_audit_trail_company_scope'},
+ {idx:10790,when:1795495007390,tag:'7390_custom_pcb_selection'},
+ {idx:10850,when:1795495007450,tag:'7450_payroll_run_outstanding'},
+ {idx:10860,when:1795495007460,tag:'7460_payroll_read_access_switch'},
+ {idx:10870,when:1795495007470,tag:'7470_payroll_read_admin_companies'},
+ {idx:10880,when:1795495007480,tag:'7480_payroll_read_own_payslips'},
+ {idx:10890,when:1795495007490,tag:'7490_payroll_read_history_filter'},
+ {idx:10900,when:1795495007500,tag:'7500_payroll_read_history_summary'},
+ {idx:10930,when:1795495007530,tag:'7530_employment_search_visible_set'},
+ {idx:10940,when:1795495007540,tag:'7540_employee_cp38_history_last_month'},
+ // Board 4ce2c481 — the totals-only group tax opening definer (reserved after 7530 and 7540; independent of both).
+ {idx:10950,when:1795495007550,tag:'7550_payroll_group_tax_opening'},
+ {idx:10960,when:1795495007560,tag:'7560_payroll_recalc_pending'},
+ // Board 5084d02e — the Form TP3 import kind and its scoped Import Log definer.
+ {idx:10970,when:1795495007570,tag:'7570_tp3_import_job'},
+ {idx:10980,when:1795495007580,tag:'7580_slow_page_indexes'},
+ // Board d9ded29c — the group tax opening counts a saved basis's own taxable benefits in its base (replaces 7550's body).
+ {idx:10990,when:1795495007590,tag:'7590_payroll_group_tax_opening_noncash_base'},
+ // Board 0735d1b7 — batch invitation bulk-job kind and login merge facts.
+ {idx:11000,when:1795495007600,tag:'7600_app_user_merge'},
+ // Board 2c1b2fba — Draft Employee page photo side table.
+ {idx:11010,when:1795495007610,tag:'7610_employee_draft_photo'},
+ // Board 4197534a — the Overtime Pattern draft's planned Eligibility (nullable column and its reference trigger).
+ {idx:11020,when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility'},
+ // Board 343ae9cf — Reward Desk Cycle readiness: sign-offs, their history, the cycle open gate (three nullable reward_cycle columns).
+ {idx:11030,when:1795495007630,tag:'7630_reward_cycle_readiness'},
+ // Board e742b5d2 — the company's EPF Contribution Rounding Method (nullable column; NULL is Round by Table).
+ {idx:11090,when:1795495007690,tag:'7690_company_epf_rate_rounding'},
+ // Board 15c75a96 — External login deletion facts, the manual setup's released username and their definers.
+ {idx:11100,when:1795495007700,tag:'7700_external_login_deletion'},
+ // Board 9f987772 — CTRO and HR Admin create unit reviews from an active plan without a seat (creation lease, owner completion, creator view).
+ {idx:11110,when:1795495007710,tag:'7710_reward_unit_creation_by_config_editors'},
+ {idx:11140,when:1795495007740,tag:'7740_payroll_original_employer_set_by_company'},
+ {idx:11150,when:1795495007750,tag:'7750_payroll_own_payslip_employment_set'},
+ // Release B fix C — the employment_rls administration arm once per statement (inert switch step).
+ {idx:11160,when:1795495007760,tag:'7760_employment_admin_companies'},
+ // Production 1 Dec 2026 — Reset Payroll Process removes the run's income-tax corrections (archived custody copy, scoped delete trigger, reset definer).
+ {idx:11165,when:1795495007765,tag:'7765_payroll_reset_tax_corrections'},
+ // Board 02b53b36 — Personnel shows a leaver's last-day job details (the display-day helper and eight readers replaced).
+ {idx:11170,when:1795495007770,tag:'7770_personnel_leaver_display_day'},
+ // Production 1 Dec 2026 (owner "Yes, extend it") — removing an employee from a processed run archives and removes that employee's income-tax corrections.
+ {idx:11175,when:1795495007775,tag:'7775_payroll_removal_tax_corrections'},
+ // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued.
+ {idx:11270,when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact'},
+ // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
+ {idx:11300,when:1795495007900,tag:'7900_first_login_temporary_password'},
+ // Release B fix D — the person_rls administration arm once per statement (inert switch step).
+ {idx:11310,when:1795495007910,tag:'7910_person_admin_companies'},
+ // Owner 2 December 2026 — company_organisation_mapping (tenant_id, company_id), online index route (2103).
+ {idx:11320,when:1795495007920,tag:'7920_company_organisation_mapping_tenant_company'},
+ // Boards 6cf6ad1c / efe64e48 / f156ce40 — Reward Desk Team Review: the CTRO override detail table and the People, successor and Activity readers.
+ {idx:11350,when:1795495007950,tag:'7950_reward_desk_team_review'},
+ // Boards ae15b9d4 + 08405a0f — Reward Desk Organisation & route and Eligibility & dates (new tables, no column on a populated table).
+ {idx:11360,when:1795495007960,tag:'7960_reward_organisation_eligibility'},
+ // Boards e19d105a / 112d05a0 / 5cbc73b6 — Reward Desk Data Centre and Matrices: two append-only tables, the cycle refresh kind and definers (no column on a populated table).
+ {idx:11370,when:1795495007970,tag:'7970_reward_data_centre_matrices'},
+ // Boards ce856fee + efe64e48 — Reward Desk Exemptions owner (new table, no column on a populated table) and the Rules read.
+ {idx:11380,when:1795495007980,tag:'7980_reward_budget_exemption'},
+ // Board 606b13aa — Reward Desk Off-Cycle: one mid-year set per company and cycle (insert trigger) and the remove-from-set definer.
+ {idx:11390,when:1795495007990,tag:'7990_reward_midyear_set'},
+ // Board f156ce40 — the Reward Desk v42 Role permissions rows (function replacements only, no column on a populated table).
+ {idx:11400,when:1795495008000,tag:'8000_reward_role_grid_v42_rows'},
+ // Boards 3d3b46d4 + 7662ab33 — Cycle readiness › Companies (new table, function replacements, no column on a populated table).
+ {idx:11410,when:1795495008010,tag:'8010_reward_company_readiness'},
+ // Board 7662ab33 — the guarded correction of one staging review (data only; a no-op without that review).
+ {idx:11420,when:1795495008020,tag:'8020_reward_review_7662ab33_correction'},
+ // ADR 0181 Audit Trail filter reads from the scope anchors (read switch step audit_filter_anchors, installed legacy).
+ {idx:11440,when:1795495008040,tag:'8040_audit_filter_anchors'},
+ // Approved Rewards items, 2 December 2026 — the shared full set-up rights predicate (coordinator), Review Plans
+ // membership (347ff415), full set-up rights wiring and item removal (44c00a5d), Access › Users (5785648f, b47378d2),
+ // one grant store (df0567ea), merit matrix versions (e87723c4), off-cycle configuration (c0085e6b).
+ {idx:11450,when:1795495008050,tag:'8050_reward_full_config_admin'},
+ {idx:11460,when:1795495008060,tag:'8060_reward_review_plan_members'},
+ {idx:11470,when:1795495008070,tag:'8070_reward_full_config_rights'},
+ {idx:11480,when:1795495008080,tag:'8080_reward_config_item_removal'},
+ {idx:11490,when:1795495008090,tag:'8090_reward_access_whole_group_users'},
+ {idx:11500,when:1795495008100,tag:'8100_reward_access_scope_grants'},
+ // Board b47378d2: the separately run access backfill step (installs functions only).
+ {idx:11510,when:1795495008110,tag:'8110_reward_access_backfill'},
+ {idx:11520,when:1795495008120,tag:'8120_reward_group_grant_store'},
+ {idx:11530,when:1795495008130,tag:'8130_reward_merit_matrix_versions'},
+ {idx:11540,when:1795495008140,tag:'8140_reward_offcycle_configuration'},
+ // Boards 43b22d5e + 63a82cd0 — withdrawn corrections leave the SQL before-image readers (function replacements only).
+ {idx:11560,when:1795495008160,tag:'8160_movement_withdrawn_corrections'},
+ // Board 3ce28eef — Organisation & route keeps companies and Business Units in sync (one cycle per reward year).
+ {idx:11570,when:1795495008170,tag:'8170_reward_org_structure_sync'},
+ // Board c0d8f827 — Cycle readiness reads the whole reward year (function replacements and one internal helper only).
+ {idx:11590,when:1795495008190,tag:'8190_reward_cycle_readiness_year'},
+ // Board 6c833a14 — Payroll Exclusion: one new table, its grants, row security and a per-statement policy helper.
+ {idx:11610,when:1795495008210,tag:'8210_payroll_exclusion'},
+ // Board bdaae643 — the Organization page owns each company's Business Unit (doer/checker change, Excel import, background re-tag).
+ {idx:11630,when:1795495008230,tag:'8230_company_business_unit_owner'},
+ // Boards 182c7136 + 88e26a6f — the Rewards nightly employee-data sync (second native system kind) and the reward year's data state.
+ {idx:11670,when:1795495008270,tag:'8270_reward_year_data_sync'},
+ // Boards 36a2e10b + a40dcebd — the Branch performance rating table and Data Centre's YER Branch (three tables, a bulk-job kind, readiness restated).
+ {idx:11690,when:1795495008290,tag:'8290_reward_branch_ratings'},
+ // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
+ {idx:11700,when:1795495008300,tag:'8300_payroll_closed_run_change'},
+ // Board 6c833a14 follow-up — payroll_exclusion keeps SELECT, INSERT, UPDATE only (default-privilege DELETE revoked).
+ {idx:11730,when:1795495008330,tag:'8330_payroll_exclusion_revoke_delete'},
+ // Gate timeouts 5 Dec 2026 — the run register's native payslip filter plans the effective-snapshot owner once per statement (one function body).
+ {idx:11770,when:1795495008370,tag:'8370_payroll_native_artifact_effective_inline'},
+ // Boards 5932fc04 + 8144aa3b — IR / ER cases on one list, applied automatically in Team Review (one new table, one
+ // nullable reward_entry column, the Group ER contact role, functions and a one-off backfill of Data check marks).
+ {idx:11810,when:1795495008410,tag:'8410_reward_er_cases'},
+ {idx:11830,when:1795495008430,tag:'8430_reward_review_cancel_restore'},
+ // Board bdaae643 revision 2 — the Group structure page returns: the 2126 run functions regain their application grant,
+ // 8230's Business Unit commands and readers lose theirs, behind a cutover fence (no waiting change, owed or running re-tag).
+ {idx:11850,when:1795495008450,tag:'8450_group_structure_restore'},
+ // Board 3a58ec92 — payroll cycles read only by their company's payroll administrators and, for their own payslips' cycles, by the employee (one policy, two definers).
+ {idx:11870,when:1795495008470,tag:'8470_payroll_cycle_admin_read'},
+ // 8 Dec 2026 — Rewards never takes a voided employment into a review or an IR / ER case (function bodies, one policy predicate).
+ {idx:11890,when:1795495008490,tag:'8490_reward_voided_employment'},
+ // 8 Dec 2026 — the other Rewards readers (lists, seats, grants, notices, checks) filter voided employments (function bodies, one policy predicate).
+ {idx:11910,when:1795495008510,tag:'8510_reward_voided_employment_reads'},
+ // Board 6035dd7a — Branch performance rating headcount from employee records (company, then YER Branch), one set-wise read.
+ {idx:11990,when:1795495008590,tag:'8590_reward_branch_headcount'},
+ // Board 87757bca — Group structure publication in the background (one owner-only table, a bulk-job kind, definers;
+ // the 2126 run view and begin restated).
+ {idx:12030,when:1795495008630,tag:'8630_group_structure_background_publish'},
+ // 8 Dec 2026 — Rewards notice recipients: one blocked-login and still-employed rule; current-source grade join bound to the tenant (function bodies only).
+ {idx:12070,when:1795495008670,tag:'8670_reward_recipient_rules'},
+ // 8 Dec 2026 — the upload checker recipients use the same still-employed rule (function body; DBA prerequisite for the upload reader).
+ {idx:12090,when:1795495008690,tag:'8690_reward_upload_checker_rule'},
+ // Board a9cfdca9 — Security Center Role / User Groups delete guard (renumbered from 8530; two function bodies).
+ {idx:12230,when:1795495008830,tag:'8830_access_role_group_delete_guard'},
+ // Board 045cfc16 rev 2 — Activity shows the person's current grade beside a nomination (one function body).
+ {idx:12250,when:1795495008850,tag:'8850_reward_activity_current_grade'},
+ // Board fc1ce5ce — Rewards sync: route-before-GR nightly, catch-up, Refresh data requests, wider correction, last check, D01.
+ {idx:12260,when:1795495008860,tag:'8860_reward_data_sync_route_requests'},
+ // Board 27025296 — the Organisation & route Companies grid: one new table (company bonus structure), the grid save,
+ // and the Organisation & route / readiness readers restated (no data change).
+ {idx:12270,when:1795495008870,tag:'8870_reward_org_companies_grid'},
+ // Board 0015f666 — the editable cycle timeline: one new table (timeline items), six nullable reward_calendar start
+ // columns, the step order relaxed to a warning, the timeline definers (no data change).
+ {idx:12280,when:1795495008880,tag:'8880_reward_cycle_timeline'},
+ // Board 948d1662 — a quantity-priced overtime line (three nullable attendance_overtime_line columns and their CHECK).
+ {idx:12310,when:1795495008910,tag:'8910_overtime_line_quantity'},
+ // 8 Dec 2026 — Employee Status reads the recorded Confirmation Date only; the probation review population keeps its rule (function bodies).
+ {idx:12320,when:1795495008920,tag:'8920_employment_status_confirmation'},
+ // 8 Dec 2026 (5b6320fd) — Personnel All Employee Details as a background export (one job kind, a private parts table, two definers).
+ {idx:12330,when:1795495008930,tag:'8930_personnel_details_export'},
+ // 9 Dec 2026 (b390f05c) — why a login's account actions are unavailable: one read-only definer, no table.
+ {idx:12340,when:1795495008940,tag:'8940_account_access_reasons'},
+ // 14 Dec 2026 (7595a9c5) — the blank-means-Probation rule only for Group Join Dates from 1 Jan 2027 (function bodies, typed facts column).
+ {idx:12350,when:1795495008950,tag:'8950_employment_status_join_cutover'},
+ // 9 Dec 2026 (d2736b4c) — leave approval CC: template and request columns, the delivery queue and its relay functions.
+ {idx:12370,when:1795495008970,tag:'8970_leave_approval_cc'},
+ // 14 Dec 2026 (d2736b4c part 2) — leave type approval priority rules: two tables, the company retention guard (no data change).
+ {idx:12390,when:1795495008990,tag:'8990_leave_approval_rules'},
+ // Board 6b85f06a — Rewards access has one owner (Rewards grants only), carry-over confirmations and list reviews (two new tables,
+ // a nullable reward_scope_grant cycle for company HR Admin (Rewards) rows, functions and a one-off carry-over list).
+ {idx:12410,when:1795495009010,tag:'9010_reward_access_single_owner'},
+ // 6b7f4edf (renumbered from 8790, 14 Dec 2026) — Alliance Bank file settings: one nullable jsonb column and its shape check.
+ {idx:12430,when:1795495009030,tag:'9030_alliance_payment_settings'},
+ // 14 Dec 2026 (5932fc04 rev 2) — Data Centre › Data sets without a running annual review: one read-only definer, no table.
+ {idx:12470,when:1795495009070,tag:'9070_reward_data_sets_year'},
+ // 14 Dec 2026 (189d139a) — budget sharing within a Business Unit: five private tables, definers, two restated readers.
+ {idx:12510,when:1795495009110,tag:'9110_reward_budget_sharing'},
+ // 14 Dec 2026 (a8305c22) — error records for Search Error ID: two owner-only tables and their definers.
+ {idx:12550,when:1795495009150,tag:'9150_error_record'},
+ // (Renumbered from 9050 and 9130, 14 Dec 2026.) Access-primitive sweep Part 1.1 — app.access_workforce_company's precomputed fast path behind the 7460 step
+ // workforce_company_access, installed legacy (one control row; function bodies only; no data change).
+ {idx:12570,when:1795495009170,tag:'9170_access_workforce_company_fast_path'},
+ // 15 Dec 2026 (f9b437f4) — date first registered with PERKESO: one nullable date on employee_statutory_my.
+ {idx:12610,when:1795495009210,tag:'9210_perkeso_first_registered'},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — attendance task headers run each per-request reader only where the caller's facts can admit (one function body).
+ {idx:12840,when:1795495009440,tag:'9440_attendance_headers_reader_gates'},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — My Team subject set checks roles once per company; the boolean reads one subject (two function bodies).
+ {idx:12850,when:1795495009450,tag:'9450_my_team_role_check_per_company'},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — AI spend payroll admission checks each employer company once (one function body).
+ {idx:12860,when:1795495009460,tag:'9460_spend_source_payroll_employer_once'},
+ // 15 Dec 2026 — Contract list: per-case permission check only for superior and PBP candidate cases (function body only; no data change).
+ {idx:12870,when:1795495009470,tag:'9470_contract_list_candidate_rows'},
+ // 14 Dec 2026 (AI-native S6b, PROVISIONAL number) — whether a type's name is kept from the AI: one NOT NULL column on
+ // each of four type tables, derived from each existing type's names; one private strict-setting table and two definers.
+ {idx:12900,when:1795495009500,tag:'9500_ai_sensitive_type_mark'},
+ // 14 Dec 2026 (AI-native rebuild S3, provisional 9510) — the AI change review record: three new forced-RLS tables with no
+ // application grant, their definers and a retention tick (additive and dormant; no existing object changes).
+ {idx:12910,when:1795495009510,tag:'9510_ai_change_review'},
+ // 15 Dec 2026 (AI-native rebuild S4, provisional 9520) — named agents, agent mandates, the runner's run and step records,
+ // the acting session, its event attribution and the person-only refusals (dormant: the release gate is off).
+ {idx:12920,when:1795495009520,tag:'9520_ai_agent_runs'},
+ // 15 Dec 2026 (AI-native follow-up, provisional 9530) — the AI control context's company scope checks each
+ // navigation-visible employment once: one owner-only function body replaced in place (no table, policy or grant change).
+ {idx:12930,when:1795495009530,tag:'9530_control_context_visible_check_once'},
+ // 15 Dec 2026 (AI-native rebuild S7, provisional 9540, renumbered from 9530) — one Leave skill end to end: the agent run kind, the run's goal
+ // (a new forced-RLS table with no application grant) and Today reader, ended-mandate triggers on teras_mandate and
+ // ai_agent, one active agent mandate per grantor and agent, and the AI feature agent_skill_planning (five restated
+ // functions, each with one addition).
+ {idx:12940,when:1795495009540,tag:'9540_ai_agent_skill_runs'},
+ // 15 Dec 2026 (6b7f4edf rev 2) — Alliance Excel bank files: nullable bytes and media type on bank_payment_export.
+ {idx:12960,when:1795495009560,tag:'9560_bank_payment_export_bytes'},
+ // 15 Dec 2026 (f9b437f4 revision 3) — "Malaysian Permanent Resident" for SOCSO and EIS: one defaulted boolean on
+ // employee_statutory_my, its one-time backfill (EPF pr + non-Malaysian Nationality), and the ESS insert baseline.
+ {idx:12980,when:1795495009580,tag:'9580_socso_eis_permanent_resident'},
+ // 15 Dec 2026 (2e1666ba Part 3) — Event / Lifetime Quota leave cycle: 'event' admitted by the override CHECK, three
+ // nullable quota columns on leave_type and a nullable event_date on leave_request (idx 13000: 12880-12990 are held
+ // by reservations that land before it).
+ {idx:13000,when:1795495009600,tag:'9600_leave_event_quota'},
+ // 16 Dec 2026 (a76bbe93) — one Entitlement rounding setting: up-front leave types whose Entitlement rounding is unset
+ // get their Rounding method copied into it (rounding_* untouched), behind a read-only guard that refuses when a type's
+ // two rules would round its credited days differently (idx 13040: 13020 is held for 9620).
+ {idx:13040,when:1795495009640,tag:'9640_leave_entitlement_rounding_one_setting'},
+ // 16 Dec 2026 (access-primitive sweep Part 1.2, 9660, first allocated 9620) — app.is_admin_for, app.can_admin_payroll_for
+ // and app.has_role_for keep the company-tree walk's answers in a capped per-transaction memo behind the 7460 step
+ // admin_scope_memo, installed legacy: function bodies replaced in place (same attributes and grants), private copies of
+ // the previous bodies, statement and row triggers on company, company_organisation_mapping and company_organisation_run
+ // that move the tenant's organisation epoch, one control row, and the owner-only table admin_scope_serving (empty) with
+ // its triggers on the 7460 tables; no existing table, key or data change.
+ {idx:13060,when:1795495009660,tag:'9660_access_admin_scope_fast_path'},
+ // 16 Dec 2026 (board 3c2cbc4e, 9680) — the authorised signatory's one shared owner: owner-only
+ // app.statutory_signatory_officer, the payroll-admin-bounded projection app.statutory_signatory_officers (EXECUTE to
+ // ai_hr_app), and app.ea_signatory restated on it (0698 predecessor pinned, same ACL); functions only, no table or data change.
+ {idx:13080,when:1795495009680,tag:'9680_statutory_signatory_officer'},
+ // 16 Dec 2026 (board a1412a3d, 9690) — one person per Employee ID: employment_employee_code_uq replaced by the exclusion
+ // constraint employment_employee_code_person_ex plus a btree index; app.employee_code_claim gains p_same_person (default
+ // NULL keeps every existing caller's answer); app.probation_form_import picks the newest period. No data change.
+ {idx:13090,when:1795495009690,tag:'9690_employee_code_one_person'},
+ // 16 Dec 2026 (0fa3eb53 step 1) — the first five-digit migration: the movement_check job may carry replaceHistory
+ // ("Remove all existing Movement events before import"), one bulk_job_kind input_shape key, a one-row UPDATE.
+ {idx:13400,when:1795495010000,tag:'10000_movement_check_replace_history'},
+ // 17 Dec 2026 (access-primitive sweep Part 1.2 follow-up, 10010) — the admin_scope_memo step's mode installs the
+ // bodies of app.is_admin_for, app.can_admin_payroll_for and app.has_role_for (off: the previous bodies; precomputed: the
+ // previous SQL text with the memo's served path), through the owner-only app.admin_scope_install_bodies called by the
+ // mode triggers; 9660's two PL/pgSQL workers dropped; the two invokers' _fast copies restated as SQL; the owner policies
+ // of admin_scope_serving and company_organisation_source_epoch restated as a plain qual. No table, key or data change.
+ {idx:13410,when:1795495010010,tag:'10010_access_admin_scope_mode_bodies'},
+ // 17 Dec 2026 (2e1666ba rev 4) — Leave Cycle without "Company default": per tenant whose companies all share one
+ // leave cycle, its leave types still on NULL take c2c (calendar) or a2a (anniversary); mixed tenants keep NULL. Data only.
+ {idx:13420,when:1795495010020,tag:'10020_leave_type_cycle_from_company'},
+ // 17 Dec 2026 (board 030d6d8d, 10030; index 13420 is 10020's, left free) — leave_type.category, NOT NULL with a
+ // CHECK, placed for every existing type from its role and name (COMBINED_RELEASE_DERIVED_COLUMNS), a BEFORE INSERT
+ // fill trigger, and the rule-version trigger skipping a change to the category alone.
+ {idx:13430,when:1795495010030,tag:'10030_leave_type_category'},
+ // 17 Dec 2026 (board 16282297, 10040) — entitlement tables own their selection: entitlement_eligibility_rule gains
+ // selection_mode (NOT NULL DEFAULT 'criteria', so every existing rule reads 'criteria'; COMBINED_RELEASE_DEFAULT_COLUMNS)
+ // and a unique (id, tenant_id) index, and the new entitlement_eligibility_member table holds a named rule's employees.
+ {idx:13440,when:1795495010040,tag:'10040_entitlement_selection_members'},
+ // 17 Dec 2026 (board 3da1419c stage 1, 10100) — Individual import stage timing and Stop Import: six nullable columns on
+ // payroll_individual_import_job, the ready -> confirmed time trigger and the creator's bounded stop-request definer.
+ {idx:13500,when:1795495010100,tag:'10100_individual_import_stop_timing'},
+ // 17 Dec 2026 (board 8a648e1b, 10120) — the Preview Recalculation Log: one read-only definer listing tax-basis jobs of
+ // the companies the caller may view (app.payroll_tax_basis_permission), the employee search's history part (replaces the
+ // 7011 preload) and a partial bulk_job index through online_migration.index_or_defer (2103). No column.
+ {idx:13520,when:1795495010120,tag:'10120_payroll_tax_basis_job_log'},
+ // 17 Dec 2026 (board 773bab8f, 10130) — Support Tickets stage 1: six new tenant tables (ticket, counter, message, file,
+ // history, staged upload), their grants and read rules, four owner functions. No existing table, policy or function changes.
+ {idx:13530,when:1795495010130,tag:'10130_support_tickets'},
+ // 18 Dec 2026 (board 60c7dca0, 10140) — Leave Request on Behalf / Approve on Behalf: nullable submitter and acting-mode
+ // columns on leave_request and leave_approval_step (COMBINED_RELEASE_NULL_COLUMNS), app.approval_history_page redefined
+ // with the same signature, and the owner-only-rows definer app.own_leave_request_acting.
+ {idx:13540,when:1795495010140,tag:'10140_leave_on_behalf'},
+ // 18 Dec 2026 (board 132ddc4b, 10150) — "Answer support tickets": one company-scoped capability, granted to every active
+ // System administrator and HR administrator group (no revision, no event, as 5773), access_install_defaults restated
+ // with it in the HR list, two desk-scope definers and the Support Tickets desk read rules rewritten onto them.
+ {idx:13550,when:1795495010150,tag:'10150_support_ticket_answer_access'},
+ // 18 Dec 2026 (board f092b402, 10160) — Support ticket emails, opt-in: the support_tickets email category (policy check and
+ // app.notification_email_enqueue restated with it; no policy row), the Ticket-ID-only message in app.private_workflow_mail,
+ // and the Assistant preference completion check (app.assistant_module_action_review_complete) restated with the category.
+ {idx:13560,when:1795495010160,tag:'10160_support_ticket_email'},
+ // 18 Dec 2026 (board 0a9934e0 stage 1, 10170) — leave_type.min_days_per_application: one nullable column with a CHECK
+ // (NULL, or a positive multiple of 0.5); NULL (no minimum) on every existing leave type.
+ {idx:13570,when:1795495010170,tag:'10170_leave_type_min_days_per_application'},
+ // 18 Dec 2026 (board 6e7d2d2f stage 1, 10180) — Payroll Transaction Submission for non-HR users: eight new tables
+ // (row security and grants), the submitter and reviewer company-set definers, the submitter employee lookup, the
+ // reference counter, the notice recipients, three edit guards, the 9520 agent-acting refusal on the submission and
+ // its action log, and the payroll-txn-submission-transfer bulk_job_kind row. Additive only.
+ {idx:13580,when:1795495010180,tag:'10180_payroll_txn_submission'},
+ // 18 Dec 2026 (board f03e1456, 10190) — Leave Settings > Leave Reasons: the new leave_reason table (tenant read, admin
+ // write, no delete) and leave_request.leave_reason_id, nullable with a composite (id, tenant) key; NULL on every
+ // existing application (COMBINED_RELEASE_NULL_COLUMNS). No backfill.
+ {idx:13590,when:1795495010190,tag:'10190_leave_reason'},
+ // 18 Dec 2026 (board 383bf151, 10200) — Attendance Breakdown "All employees" export: one bulk job kind, one private parts
+ // table (RLS on, no application grant) and its store/read definers. No column on any existing table.
+ {idx:13600,when:1795495010200,tag:'10200_attendance_breakdown_export'},
+ // 19 Dec 2026 (board 6e7d2d2f owner answers, 10210) — the company's Transaction Submission cut-off day (one new
+ // table, row security and grants), late/cut-off/import-job/purged columns on the submission, possible-duplicate columns
+ // and an employment index on its rows, the duplicates definer, the three edit guards restated (owner retention purge,
+ // late marks) and the payroll_txn_submission_import bulk_job_kind row. Additive only.
+ {idx:13610,when:1795495010210,tag:'10210_payroll_txn_submission_answers'},
+ // 19 Dec 2026 (board 0c726f32, 10220) — System Configuration > Holiday, load the published Malaysia public holiday
+ // calendar: the holiday_pack_load bulk_job_kind row only. Additive; no table, column, function or grant.
+ {idx:13620,when:1795495010220,tag:'10220_holiday_pack_load'},
+ // 20 Dec 2026 (board 2f9fa1de stage 1, 10230) — System Configuration > Holiday, one holiday for several states: the
+ // nullable holiday.holiday_set_id and its (tenant, set) index; state rows sharing tenant, country, date, name, type and
+ // scope are backfilled into one set (re-queue trigger held for the backfill). Additive; no grant, policy or function.
+ {idx:13630,when:1795495010230,tag:'10230_holiday_set'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -495,6 +797,142 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7200_information_documents_planned_with_values':'1346b1797640e36cb3c9af83aaa96b39bdd5a4b91b99411778e606128680c01e',
  '7210_access_effective_company':'b69dafe700e795d50f7d664ac17dfef6d7daffa7f0966ad8ef9c71d5a886eb9a',
  '7220_movement_system_payroll_snapshot_insert':'544c15edadb827658cb8d182a7dc6ae4c1872992d199ef8c72bd6bc311123470',
+ '7230_assignment_current_department_index':'09cfad9849af9981f5be010625aecaba17c667c791eed79e57ea59238f7e39d9',
+ '7240_access_visible_employment':'dbece9c5d10ca36cfc4bdd2a8c3aad1df6feaa1843eb38892889170f9a9cee74',
+ '7245_access_visible_employment_policy_restore':'a6c56530bedd086ccaa8e3287d2e00180307b12509ed376e8e92ff042a56160a',
+ '7250_replacement_holiday_queue_voided':'9562ead496a248b27dc6484541071272db724cf3d099070a20932d63005fdb0a',
+ '7260_viewer_access_version':'ebc0519c213da029769b94e88156cb26f9d9cff8540b1cc6fed85744fb657be0',
+ '7280_leave_delegated_decision_set':'a41cb49410cef8b80c0443939367de24d8959e0ee2a6e20faa77c626f477d8b3',
+ '7290_approval_history_keyset':'c29c31fda4ed91e258c9b07884ddab16e8db040a3118d3d0adace495722122f8',
+ '7300_pay_component_itemised_payslips':'b078a1a609def1043736cdd4f27e165aa7fc62720f0ec71fe3dee441fb91e9cf',
+ '7310_payroll_tax_import_source_revisions':'a1b6a4708f8596d4801f88980ccca2a838ea6c2ce36477b8299a42e1a7ad18c0',
+ '7320_employment_search_trigram':'894759d783678ab4344ef836083938e1af40e29b6198cfadd6a91d54d72729d7',
+ '7330_queue_read_offboarding_access':'6313303feb1ff5a25f959ae2b99987a5aba2ab2b44ec4bfe29f8fe5cb39044a3',
+ '7340_queue_read_contract_navigation':'675007a187d548b3a387483502f6cece7241f293cad6eeecc38d4b739727c56b',
+ '7360_audit_trail_company_scope':'9208657d57e69b13a9a4bea1058dc4f66798b943ee21875eeadb74669c88b02b',
+ '7390_custom_pcb_selection':'a840b463c061f47cf7245b393258db8fff8bb2623fb90adc44770d4db4ede175',
+ '7450_payroll_run_outstanding':'da307ecf6fd170778c9b760cd8adac44b09fb58cecf69d32fcc4ada204d7cb13',
+ '7460_payroll_read_access_switch':'cc8bdfb8ec9a19d26c1e5fa5d37ca3ee1aafea4ff665f8f1c9c19775698ca55b',
+ '7470_payroll_read_admin_companies':'0ee21a3c7598c50e14284635910b4d29a469c0d1bf35e3dea5ba8a4633fdb1e9',
+ '7480_payroll_read_own_payslips':'d446b58e65b6241da5def8c0454eece8c8b5c4a55daca7ee53e97bf8c0bc2e82',
+ '7490_payroll_read_history_filter':'c70cfbe6ddbd2c754548060f22fd635e02385c9d7437fd8f0220224deaa01b97',
+ '7500_payroll_read_history_summary':'5526740b3133f61d1431b9f44e7a1b4f2812bc7f425638f4bc5ab59ef8342f1f',
+ '7530_employment_search_visible_set':'3a5e0426ed5ad68013240199417b701c9ff7b41ae4ca967685957cd892bff974',
+ '7540_employee_cp38_history_last_month':'3dc10e2b149d1896d5c3bee787f29a51d0fb91c6a6c7783b42249754404b8589',
+ '7550_payroll_group_tax_opening':'a1b8c2d3e074f5a67943c13b0d999f285ba42377bbcc5e5245897dba5409d491',
+ '7560_payroll_recalc_pending':'2ed8d79355ad5b105f33f06f61952bc3aa0b5b4fd2e600034bfd0482ff94b94f',
+ '7570_tp3_import_job':'3a1388043be5589123fd925c5bae120d933a7dd23e3f8d0747cd4b083692ef79',
+ '7580_slow_page_indexes':'18930d7742e81adbede8cbcce550c8048280e0a30eb2712245a02ee067c83ff3',
+ '7590_payroll_group_tax_opening_noncash_base':'19f3b55593a3d14a05c8f4bfeead2bea07ae273c5b8e00790b250b332b2fad85',
+ '7600_app_user_merge':'4590b9eb51f0ff91cfba0b7ad9761d0f67e965980494beb52b7e5cfdfcbb2321',
+ '7610_employee_draft_photo':'d4bcb4fd840325c924d88353d1149ce347630df56c02ab69950ebe29f6ebffb3',
+ '7620_overtime_pattern_planned_eligibility':'6faf85476c67e873dfabde8a28130eab8be54ed3d5ae5fdaf579cebfe514356d',
+ '7630_reward_cycle_readiness':'313f53a6e813bfda5976dc46ed8464987f3653e86f5bf84b1f9e42cde4d30143',
+ '7690_company_epf_rate_rounding':'25b8a0df33a9bee3d0b76efa3588e6e9bdd886a5a08df7f8494fc57572213bda',
+ '7700_external_login_deletion':'ce0a8afcbb6e4bf8d2c5f371f2b3c7807197e96bc0900442ae237c8b19ec5200',
+ '7710_reward_unit_creation_by_config_editors':'44ff49fdeac31bdd30c568f24be136901a6661b9994c8b7eb05998a791e08a6a',
+ '7740_payroll_original_employer_set_by_company':'fc328b0d8941b096fa5196d392c270a16a7551e376e481f43bf7b657c20a3987',
+ '7750_payroll_own_payslip_employment_set':'73ce5e4a63673305aa82c27083fb0a6534183d31e49b3e31b52f8fdda7d6e3f0',
+ '7760_employment_admin_companies':'40c6c8702bc3b6c49424e89a9f8dabaecf4a212c81324eb5c7590860f308c558',
+ '7765_payroll_reset_tax_corrections':'87147c9baa75bba46887fad54416bd1189f3d8ac570454cf289df8a60618a2a2',
+ '7770_personnel_leaver_display_day':'4faa0e4798b94be1f98d75d1a1e9a0ceb1cd2bb776e03ececed972b190086df9',
+ '7775_payroll_removal_tax_corrections':'c3d8b5e9f3bd222dbe34ba72281f8be72761f49ed4aa69d4f3ba4333f5d4d779',
+ '8000_reward_role_grid_v42_rows':'76023c6351ccd28c920bb711dc49fc51c620c47adbb0fcc264233a01e6e62f64',
+ '7980_reward_budget_exemption':'67e571e85a4d541f78ffb33865a8bfbfda0fefafef8a91ef243f0aac1387b28d',
+ '7950_reward_desk_team_review':'f693511cdd65cda62ee10bec7feca9a92e3c0b8f86f652aacd12bafa07c72b3f',
+ '7960_reward_organisation_eligibility':'ad81858f3c00ee0b374971a05e29a753ec56bdde983764b244bdc79f13ca9e70',
+ '7990_reward_midyear_set':'e748daaeb4eb4f54e1fc77b59b1f267135449022552d9fadac8671312b505eb5',
+ '7970_reward_data_centre_matrices':'c7f3f3b8b508397047c45260bad3cf0bb1b343a9771cb45f04e3e9b3d889d2c1',
+ '7870_payroll_history_closed_issued_artifact':'80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c',
+ '7900_first_login_temporary_password':'003f4ac1faff7a24f08e24b458270ee4dc78c16e1f0ddbdfa4a0c032846e1d45',
+ '7910_person_admin_companies':'34dc304a41e80ee1bd93af1b5e7d29826cf2d05101126edfb96dfdc7cd5b0dcb',
+ '7920_company_organisation_mapping_tenant_company':'3321fbbae91a9908e2cbda8c08e5cff361b6efe94985ed1bfce7336cb9cb7fbd',
+ '8010_reward_company_readiness':'3bf001052904faef68e58fd8f3cd7b7b41e9e6caf88c2248891bf942b3927f48',
+ '8020_reward_review_7662ab33_correction':'83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350',
+ '8040_audit_filter_anchors':'d3a7bf506829a8b23b9e6c5cddfc41768510817ff2c1719b4cadd56a7a05a1b8',
+ '8050_reward_full_config_admin':'a50341aa1dc8da18bac4d795f5ec52a267e779527d4c32adc67158233755ac97',
+ '8060_reward_review_plan_members':'51b06ad9a9bfabebc5a66721e8042d114571b32a93bf8a08ea05c24d08153c77',
+ '8070_reward_full_config_rights':'23128a27fb6280d803e4801d04a61bb360f56a5cff36d391c5eba995edf164b2',
+ '8080_reward_config_item_removal':'e6a5c03db1b7a80e2a38f549e92b03956bf41dc6be34471dc7c821cd09707fa7',
+ '8130_reward_merit_matrix_versions':'5485c859c076bb96d2705f21280bb952dd6e2fafaefe68f5e8af1ccdb497c1e6',
+ '8140_reward_offcycle_configuration':'91a1b5609f86b94afa436b80074774ccd334a435996d7dd4d2aa5a6a66e30409',
+ '8160_movement_withdrawn_corrections':'278c286d6f4ef66b286ccca12ec1cb9e80ebf32bbde0e4692d38dc5d99dd5890',
+ '8170_reward_org_structure_sync':'e539f3a567bd560df0bb6f08f0c4befd0328674e81878f33c14a2b6955f1208a',
+ '8190_reward_cycle_readiness_year':'06c813198707dab31873a665a69669928f8c15d082e913ab332ae9dc76a6ad0b',
+ '8210_payroll_exclusion':'28725656e8a122a9b3e25acd90cd12bf112c00ff630bfcd39fe71497a99705d5',
+ '8230_company_business_unit_owner':'50c532f2b11a7d608af5a13f14bd27cec98532102ae3039ecaf4a8b55e2c00cb',
+ '8270_reward_year_data_sync':'316e93ebad0ec8fb21dfe27b6d17e830a4834caa2bbb07bda555568cb56242a7',
+ '8290_reward_branch_ratings':'46a894b759b8178e7b2fcd30900028e778e856d1df905ffe1a19d59dabfcff93',
+ '8300_payroll_closed_run_change':'8ca55e1c589111f865bd3c40f660d02678a3dbd02112cda8239b775a930c67af',
+ '8330_payroll_exclusion_revoke_delete':'c7b9cba8710df2f558463bbc90d6d6e776b0de946db4e6609fe3c76bce863b34',
+ '8370_payroll_native_artifact_effective_inline':'e6875fd817d0a7dcdacd01dc60a3319016012fe61f18dfba53a52c48daf0050a',
+ '8410_reward_er_cases':'90068dfa98cec8e540829881d7ab061b437ac37ff09adbbb07fba062aa4ff135',
+ '8860_reward_data_sync_route_requests':'3f3f82202b61711c6ff51568a8664fb6a00897920dddee0c37e77fbf68e66a0e',
+ '8430_reward_review_cancel_restore':'abf6d12d427d2e4aab148d765ac9fc66608a60b7696a0366fc0c91491325a517',
+ '8450_group_structure_restore':'083b728f126a1333524842de396419c61aaf485ed70ceccff5a4dbff471d476e',
+ '8470_payroll_cycle_admin_read':'4735ff5c69b36bc956907ce622d1a486dbd6a22d6dc462eaf63c523705b5a6eb',
+ '8510_reward_voided_employment_reads':'506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f',
+ '8940_account_access_reasons':'67e0a962f7a82a14e944408adfa3644ca495dddc492332d492834c3b790ec2d1',
+ '8950_employment_status_join_cutover':'c4a4680a79a7174b93edb4d7a82adb2f2be87d4b0694b867b4106a05606c7efd',
+ '9070_reward_data_sets_year':'ce373a92e8a11707d15e086384fc413ddb7fe9b8b2ff236cf3f245a1b0a44810',
+ '9110_reward_budget_sharing':'bd9835075153e3ebf39900cc2b76f51efbb090d9a0d1edd9678c7f165c4e0b83',
+ '9150_error_record':'169618f8aa6d87a2fa5343d94b7a4774f404ad870d820e049b3405ff0e4ab4f7',
+ '9210_perkeso_first_registered':'6677aeb60ef4958d94f97f4aaf0b8c03bfafb43fe7af412ae9f7e0639c7c27f1',
+ '9440_attendance_headers_reader_gates':'b626bf24275fa64da3259addd9363fa14a96d4e0bcac73a05dae4081248ba3a5',
+ '9450_my_team_role_check_per_company':'6978763ea5b12fec3a10cf409d68e308e17879f5bee4984d67eaa11a0fde54a7',
+ '9460_spend_source_payroll_employer_once':'96c6d84abdd139eb72f6016644214b7271bfe84d0cd02c83e188fca98890f666',
+ '9470_contract_list_candidate_rows':'51ff468cb28342bad48cbce75e96b143f58f79ae118088746f330efb69dc12bc',
+ '9500_ai_sensitive_type_mark':'4031e259b9dea37261492bb5f3f76dceb2a01bed776798a46695b0c3e588e872',
+ '9510_ai_change_review':'43625a472fe6fd31d8bda4e2c4373c0cd677c42e37ab64a99578774fd21bf884',
+ '9520_ai_agent_runs':'ce20b74900f36b6a1e44af41b6b40e56e08c8c9a07520e7485dfaa0ee29dfae9',
+ '9530_control_context_visible_check_once':'8b896b22458d8376e3fb86ac612a249d82fba7298372d44081d6c16d2d12c8bf',
+ '9540_ai_agent_skill_runs':'4f7136559fcdff39183e8a5da86258f7ca51268abed68878f9a85ac418ab272a',
+ '9560_bank_payment_export_bytes':'69e5576f75a76392a38f5465631e17c4212b5d381131d46d0ce7462492506412',
+ '9580_socso_eis_permanent_resident':'76d85ef96fee317f2b61b492b329ed3b1b7b65200c8a8bec4b00bf2d1d52205f',
+ '9600_leave_event_quota':'96178a7f11dc39f526e7faa7e3730621f906a44d63a8b049b6fb456ca158ede4',
+ '9640_leave_entitlement_rounding_one_setting':'44004b13e40bc84e48bc422fea8962c978da2420eecce5b959186c7b537c4357',
+ '9660_access_admin_scope_fast_path':'387653fae2934cbe575a1de9916bfb64e6cce4284e50f5e6b87e3e0378c51e5a',
+ '9680_statutory_signatory_officer':'106db6ed07ff4161f98ff7fa8127697c11c03f87e64f2fe5a11a49f89ca0ed9a',
+ '9690_employee_code_one_person':'b37f65c009e77c75a36aebb25fe90cff5155ef53b9f2b580c1942ebe3883896a',
+ '10000_movement_check_replace_history':'931ce2e1f7c2666e7bc907a2c2c70b9b60c07fd67d2962bf0b53de74c9cc7617',
+ '10010_access_admin_scope_mode_bodies':'24fd7ea6ce9a76504b434053b97e4f8e3f2e41303779b46a7957b1d5a96bcd79',
+ '10020_leave_type_cycle_from_company':'fe3f9387a288a8c3342bf99a09cc92895b8d3f327d1a9650019cf47512f83acb',
+ '10030_leave_type_category':'bfa8ee06a741ff7fb711a3c8178d7606e0dcf5eaf6ccb3533bbf966ee9274c45',
+ '10040_entitlement_selection_members':'ef3a70803279a552a415c1c0b92c65412ada829ee47d5d83f925a8e641aabf4f',
+ '10100_individual_import_stop_timing':'1440a23988345e1e7ddf7eccc9c0e831f217a71b6b592d143883ce7649d8043e',
+ '10120_payroll_tax_basis_job_log':'4e1e8a65715aea4ea10637946d20f38a94e670fffcb0b906366e07cf084a30be',
+ '10130_support_tickets':'7877bccae99b52db2bddbb1b49def721c3a05944baad06a274326a9b88ad8bc6',
+ '10140_leave_on_behalf':'1d9be41c7f6613529a94ae250f169c8dd37582c42697b6cc6e47946789aaf9ad',
+ '10150_support_ticket_answer_access':'c3a063b6a7ec87b98ee7469f4c17514a9224fe4dfd9c9de4b0714c7f44c54743',
+ '10160_support_ticket_email':'f7f53051cf8ae7a506a2a8cfea6267147f2c24641fdf33f34bc6450229ffaafe',
+ '10170_leave_type_min_days_per_application':'a1eed652cdf21034edba52eb301c233a08bfccc59ede4d96c201b3c4f2aa95a9',
+ '10180_payroll_txn_submission':'7b68e63d5406906868e3af50b5223ce4af7aa9042cf48dfb5bfecef27b9a051f',
+ '10190_leave_reason':'013616b1fa538c5ae1a2c6a86c50ac0658e40542579a58e2a9887cf620ba864f',
+ '10200_attendance_breakdown_export':'7a784565f374a2a99f04a03169f7aba1c3a5dd7e4896d82376103af11bd26fad',
+ '10210_payroll_txn_submission_answers':'cd241118cd7ad91289cf6d909cbbe6c6ebdfc791a6c7f7a3dd855cb6d21b1db0',
+ '10220_holiday_pack_load':'4d2651517c388810ef7cc6bf3637004fabbb2f9033447948166ff8d945014f26',
+ '10230_holiday_set':'2b13c1b77ce2bbccb399daa78a894b7155290bc987eef038f357954deb76c36d',
+ '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
+ '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
+ '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
+ '8920_employment_status_confirmation':'001651d87ff01bcab893edb4eb0b2741aaedc1880bbb36b3aaea4dd179909770',
+ '8930_personnel_details_export':'0da718ed447a75a5e866ff3aa110ef50c8753a89446dcd4b764219c4c4cd19e1',
+ '8970_leave_approval_cc':'cf1af32fbae3aa699d64891a64af5266cb54a7f0064812bcde5996ce8d5582f0',
+ '8990_leave_approval_rules':'8011c18a96811e95cb022157252dc7a4dfb523461036684693556be733220783',
+ '9030_alliance_payment_settings':'3fa312c34c1b334361ed3cd9abe761a444029ef46b2249a187f5171d2c80f1fa',
+ '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
+ '8590_reward_branch_headcount':'1c2202057bb48a52a58c6e74bc673ce9612476821d1bbf145796d36c1d331ea8',
+ '8630_group_structure_background_publish':'7dc1372337421d4a08d17721b5afd248bf713eda8f6e8debb46d1dae45937c75',
+ '8850_reward_activity_current_grade':'1aa0a51475f757aec6a10124fc623c4cab5fa712e7319550f91d7acf681aae45',
+ '8870_reward_org_companies_grid':'d1592f130e5f47dfdb0d6fa2ae93609ac58c1708114e74bf3f539f3d4393356b',
+ '8880_reward_cycle_timeline':'b94372b477e38aee753db139e491f87c665abba5a51a7660c89700e987269879',
+ '8910_overtime_line_quantity':'2933b44024e34d293f63bd86bbcd60e7e5c95421c563beb8561325bad007f6f5',
+ '9010_reward_access_single_owner':'4b915e9004835dd7606289570f8151acf801f1be4d083698ab3268aa71ca06cf',
+ '9170_access_workforce_company_fast_path':'84afdb6135611d6012927e81734a6a3a486835e3e22ae180ac649f6dc25cfe04',
+ '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
+ '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
+ '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
+ '8090_reward_access_whole_group_users':'789382103571ffcec2706f46c6668ff8d2eff7f6c63af04fe6cdfb43a0e69381',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',
@@ -932,7 +1370,17 @@ export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:st
  for(const entry of APPROVED_UPGRADE_TAIL)expect(createHash('sha256').update(readFileSync('db/migrations/'+entry.tag+'.sql')).digest('hex'),entry.tag+' reviewed pending SQL identity').toBe(APPROVED_UPGRADE_HASHES[entry.tag]);
 }
 const payload={capabilityId:'probation.module',scope:'tenant',initialHolders:'current-named-admins-and-system-administrators',legacyAssignmentsRetained:true};
-export type ApprovedUpgradeWitness={events:Row[];eventsRaw:Row[];grants:Row[];overrides:Row[];configurations:{before:Row;after:Row}[];generations:{before:Row;after:Row}[]};
+export type ApprovedUpgradeWitness={events:Row[];eventsRaw:Row[];grants:Row[];overrides:Row[];configurations:{before:Row;after:Row}[];generations:{before:Row;after:Row}[];
+ /** 10020 (2e1666ba rev 4): each leave type the backfill gave a cycle, with its exact before and after values. */
+ leaveCycles:{id:string;before:Row;after:Row}[]};
+/** The cycle 10020 gives a leave type with none of its own: the one cycle every company of its tenant uses (c2c for
+ * calendar, a2a for anniversary); null for a tenant with mixed cycles, another cycle or no company. Derived from the
+ * company rows, which 10020 reads and never writes, by the same rule as its SQL. */
+async function leaveCycleFromCompanies(db:Database){
+ const cycles=new Map<string,Set<string>>();
+ for(const row of await db.client`select tenant_id::text as tenant_id,leave_cycle from public.company`)cycles.set(String(row.tenant_id),(cycles.get(String(row.tenant_id))??new Set<string>()).add(String(row.leave_cycle)));
+ return (tenantId:string)=>{const one=cycles.get(tenantId);if(one?.size!==1)return null;const [cycle]=[...one];return cycle==='calendar'?'c2c':cycle==='anniversary'?'a2a':null;};
+}
 const canonical=(row:unknown)=>JSON.stringify(row,(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))):value);
 const ordered=(rows:Row[])=>rows.map(canonical).sort();
 async function table(db:Database,name:string):Promise<Row[]>{return (await db.client.unsafe('select to_jsonb(t) value from '+name+' t order by to_jsonb(t)::text')).map(row=>row.value as Row);}
@@ -941,6 +1389,45 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * may hold a value there. migrateApprovedUpgrade proves each column present and null on every row once its
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
+ // 3da1419c: an Individual import batch's stage times, stop request and timing record; NULL (not recorded) on every existing batch.
+ // 0a9934e0 stage 1: no leave type that predates 10170 has a minimum days per application.
+ {tag:'10170_leave_type_min_days_per_application',table:'leave_type',columns:['min_days_per_application']},
+ {tag:'10100_individual_import_stop_timing',table:'payroll_individual_import_job',
+  columns:['confirmed_at','import_started_at','cancel_requested_at','cancel_requested_by','cancelled_at','metrics']},
+ // 6b7f4edf rev 2: an Excel bank file's bytes and media type; NULL on every generated file that predates 9560 (text content).
+ {tag:'9560_bank_payment_export_bytes',table:'bank_payment_export',columns:['content_bytes','content_type']},
+ // 5932fc04: an entry's IR / ER case projection; NULL (no case on the list: the earlier marks apply) on every entry
+ // that predates 8310 unless its person had a Data check ER mark, which the one-off backfill brings onto the list.
+ // fc1ce5ce: the source a sync wrote for each changed person, and who asked for a requested run; NULL on every row that
+ // predates 8860 (earlier rows keep only the source they replaced; nightly, final and correction runs name no requester).
+ {tag:'8860_reward_data_sync_route_requests',table:'reward_entry_source_prior',columns:['after_source']},
+ {tag:'8860_reward_data_sync_route_requests',table:'reward_data_sync_run',columns:['requested_by']},
+ // 948d1662: a quantity-priced overtime line's converted quantity; NULL (a money line) on every line that predates 8910.
+ {tag:'8910_overtime_line_quantity',table:'attendance_overtime_line',columns:['quantity_unit','quantity_numerator','quantity_denominator']},
+ {tag:'8410_reward_er_cases',table:'reward_entry',columns:['case_effects']},
+ // 0015f666: a company's own planned start per approval step; NULL (the cycle's start, else the previous step's due
+ // date) on every calendar row that predates 8880.
+ {tag:'8880_reward_cycle_timeline',table:'reward_calendar',columns:['bu_start','bg_start','gr_start','ctro_start','ec_start','payroll_start']},
+ // e87723c4: the review's Matrices merit version; NULL on every review created before 8130 (it keeps its own matrix).
+ {tag:'8130_reward_merit_matrix_versions',table:'reward_unit',columns:['merit_version_id']},
+ // b47378d2: the scope grant a projected Reward Desk seat came from; NULL on every seat that predates it (old access).
+ {tag:'8100_reward_access_scope_grants',table:'reward_member',columns:['scope_grant_id']},
+ // df0567ea: a whole-group grant's dates, reason and creator; NULL (from the start, open-ended, none recorded) on every
+ // grant that predates them, except grants the 8120 move writes from a group-wide setup grant.
+ {tag:'8120_reward_group_grant_store',table:'reward_group_role_grant',columns:['valid_from','valid_to','reason','created_by']},
+ // 606b13aa: the role change summary confirmation of an off-cycle decision; NULL on every existing decision.
+ {tag:'7990_reward_midyear_set',table:'reward_decision',columns:['role_summary_confirmed']},
+ // 343ae9cf: the Cycle readiness open stamp; NULL (not opened through the gate) on every existing reward cycle.
+ {tag:'7630_reward_cycle_readiness',table:'reward_cycle',columns:['opened_at','opened_by','open_reason']},
+ // e742b5d2: the company's EPF Contribution Rounding Method; NULL (Round by Table) on every existing company row.
+ {tag:'7690_company_epf_rate_rounding',table:'company_statutory_my',columns:['epf_rate_rounding']},
+ // 15c75a96: when a deleted login's manual setup released its username; NULL (not released) on every existing setup.
+ {tag:'7700_external_login_deletion',table:'app_manual_identity_enrollment',columns:['released_at']},
+ // 4197534a: a draft's planned Eligibility; NULL (no planned Eligibility) on every existing overtime pattern version.
+ {tag:'7620_overtime_pattern_planned_eligibility',table:'overtime_pattern_version',columns:['planned_eligibility']},
+ // bc6b5490: the CP38 last-month amount; NULL (the monthly amount throughout) on every existing record.
+ {tag:'7540_employee_cp38_history_last_month',table:'employee_cp38',columns:['last_month_amount']},
+ {tag:'7390_custom_pcb_selection',table:'employment_tax_selection_my',columns:['custom_pcb_amount','custom_pcb_rate']},
  {tag:'6420_contract_historical_email_recovery',table:'contract_shared_event',columns:['email_reconciliation']},
  {tag:'6420_contract_historical_email_recovery',table:'contract_shared_posting',columns:['after_period_revision']},
  {tag:'6420_contract_historical_email_recovery',table:'app.contract_email_prerequisite_resume',columns:['disposition','begun_xid','begun_backend','begun_login']},
@@ -973,8 +1460,32 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'6691_payroll_history_native_baseline_source',table:'payroll_history_import_revision',columns:['native_source']},
  ...['department','position','cost_center','business_unit','label_company_assignment','profile_option','job_grade','grade_group','grade_group_member']
   .map(table=>({tag:'5070_system_label_import_staged_job',table,columns:['import_pending_attempt_id']})),
+ // 2e1666ba Part 3 (9600): no leave type that predates it is on the Event / Lifetime Quota cycle, and no request
+ // that predates it names an event date.
+ {tag:'9600_leave_event_quota',table:'leave_type',columns:['event_days_per_event','event_max_events','event_max_total_days']},
+ {tag:'9600_leave_event_quota',table:'leave_request',columns:['event_date']},
+ // 60c7dca0 (10140): no request or step that predates it records who submitted it on behalf or how it was decided.
+ {tag:'10140_leave_on_behalf',table:'leave_request',columns:['submitted_by_user_id','submitted_by_employment_id','decided_acting_mode','decided_on_behalf_of_employment_id','decided_by_user_id']},
+ {tag:'10140_leave_on_behalf',table:'leave_approval_step',columns:['acting_mode','on_behalf_of_employment_id','decided_by_user_id']},
+ // f03e1456 (10190): no application that predates it chose a listed reason; its typed reason stays text.
+ {tag:'10190_leave_reason',table:'leave_request',columns:['leave_reason_id']},
 ]);
-export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false}] as const);
+export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
+ // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.
+ {tag:'10040_entitlement_selection_members',table:'entitlement_eligibility_rule',column:'selection_mode',value:'criteria'}] as const);
+/** NOT NULL columns a release adds to a table that already holds rows, with a value its migration derives from each
+ * row's own columns. The columns that derivation reads must all be in the row (a full-row capture); the value must
+ * equal it, and only then is a retained row compared without the column. assertCombinedReleaseNulls proves the same
+ * on every row once the migration is applied. */
+export const COMBINED_RELEASE_DERIVED_COLUMNS:readonly {tag:string;table:AiSensitiveTable;column:string;reads:readonly string[];derive:(row:Row)=>unknown}[]=Object.freeze(
+ // 9500 (AI-native S6b): a type existing before 9500 is marked sensitive exactly when today's word list matches one of
+ // its shown names (coordinator ruling 1, 14 Dec 2026), frozen in test/helpers/ai-sensitive-legacy.ts.
+ [...AI_SENSITIVE_TABLES.map(table=>({tag:'9500_ai_sensitive_type_mark',table,column:'ai_sensitive',
+  reads:table==='leave_type'?['name','i18n']:table==='pay_component'?['name','label']:['name'],derive:(row:Row)=>legacyAiSensitive(table,row)})),
+ // 10030 (030d6d8d): a leave type existing before 10030 is placed in its category by the one rule (lib/leave-category.ts),
+ // from its role first and then its name.
+ {tag:'10030_leave_type_category',table:'leave_type' as const,column:'category',reads:['role','name'],
+  derive:(row:Row)=>leaveCategoryFor({role:row.role as string|null,name:row.name as string})}]);
 // Snapshot keys that name a widened table by another word.
 const SNAPSHOT_TABLE_ALIASES:Readonly<Record<string,string>>={audit:'domain_event',people:'person'};
 /** A retained row of a widened table, compared without the combined release's columns. Each one the row carries
@@ -983,6 +1494,11 @@ export function withoutCombinedReleaseNulls(name:string,row:Row):Row{
  const tableName=name.replace(/^public\./,''),target=SNAPSHOT_TABLE_ALIASES[tableName]??tableName;
  let normalized=row;
  for(const entry of COMBINED_RELEASE_DEFAULT_COLUMNS)if(entry.table===target&&Object.hasOwn(normalized,entry.column)){expect(normalized[entry.column],tableName+'.'+entry.column+' ('+entry.tag+') on a retained row').toBe(entry.value);const {[entry.column]:_added,...original}=normalized;normalized=original;}
+ for(const entry of COMBINED_RELEASE_DERIVED_COLUMNS)if(entry.table===target&&Object.hasOwn(normalized,entry.column)){
+  for(const read of entry.reads)expect(Object.hasOwn(normalized,read),tableName+'.'+entry.column+' ('+entry.tag+') is checked against '+read).toBe(true);
+  expect(normalized[entry.column],tableName+'.'+entry.column+' ('+entry.tag+') derived on a retained row').toBe(entry.derive(normalized));
+  const {[entry.column]:_added,...original}=normalized;normalized=original;
+ }
  for(const entry of COMBINED_RELEASE_NULL_COLUMNS)if(entry.table===target)for(const column of entry.columns){
   if(!Object.hasOwn(normalized,column))continue;
   expect(normalized[column],tableName+'.'+column+' ('+entry.tag+') on a retained row').toBeNull();
@@ -997,6 +1513,12 @@ async function assertCombinedReleaseNulls(db:Database,migrationsFolder:string){
   if(!applied.has(entry.tag))continue;
   expect(await db.client`select 1 as present from information_schema.columns where table_schema='public' and table_name=${entry.table} and column_name=${entry.column}`,entry.table+'.'+entry.column+' added by '+entry.tag).toEqual([{present:1}]);
   expect(await db.client.unsafe('select count(*)::int as held from public."'+entry.table+'" where "'+entry.column+'" is distinct from $1',[entry.value]),entry.table+'.'+entry.column+' has its default on every upgraded row').toEqual([{held:0}]);
+ }
+ for(const entry of COMBINED_RELEASE_DERIVED_COLUMNS){
+  if(!applied.has(entry.tag))continue;
+  expect(await db.client`select 1 as present from information_schema.columns where table_schema='public' and table_name=${entry.table} and column_name=${entry.column} and is_nullable='NO'`,entry.table+'.'+entry.column+' added by '+entry.tag).toEqual([{present:1}]);
+  const rows=(await db.client.unsafe('select to_jsonb(t) as value from public."'+entry.table+'" t')).map(row=>row.value as Row);
+  for(const value of rows)expect(value[entry.column],entry.table+'.'+entry.column+' derived on '+JSON.stringify(legacyTypeNames(entry.table,value))).toBe(entry.derive(value));
  }
  for(const entry of COMBINED_RELEASE_NULL_COLUMNS){
   if(!applied.has(entry.tag))continue;
@@ -1065,7 +1587,23 @@ export async function migrateApprovedUpgrade(db:Database, migrationsFolder = 'db
   });
   expect(await table(db,'public.access_group')).toEqual(groups);expect(await table(db,'public.app_user')).toEqual(users);
   const [movementClock]=await db.client`select clock_timestamp()::text at`;
+  // 10020 (2e1666ba rev 4) is in this final phase: capture every leave type's cycle and rule version before it runs.
+  const appliesLeaveCycles=(JSON.parse(readFileSync(join(migrationsFolder,'meta/_journal.json'),'utf8')) as {entries:{tag:string}[]}).entries.some(row=>row.tag==='10020_leave_type_cycle_from_company');
+  const leaveTypesBefore=appliesLeaveCycles?[...await db.client`select id::text as id,tenant_id::text as tenant_id,year_cycle_override,rule_version from public.leave_type order by id`]:[];
   await migrate(db.db,{migrationsFolder});
+  // Each leave type with no cycle of its own in a one-cycle tenant now holds exactly that cycle and moved rule_version
+  // once (the 0925/9500 trigger); every other leave type kept its cycle. Retained rows are restored only for these.
+  const leaveCycleFor=await leaveCycleFromCompanies(db);
+  const leaveTypesAfter=new Map((await db.client`select id::text as id,year_cycle_override,rule_version from public.leave_type`).map(row=>[String(row.id),row] as const));
+  const leaveCycles=leaveTypesBefore.flatMap(before=>{
+   const after=leaveTypesAfter.get(String(before.id));
+   expect(after,'leave_type '+before.id+' is retained').toBeDefined();
+   const expected=before.year_cycle_override===null?leaveCycleFor(String(before.tenant_id)):null;
+   if(expected===null){expect(after!.year_cycle_override,'leave_type '+before.id+' keeps its cycle').toBe(before.year_cycle_override);return [];}
+   expect(after!.year_cycle_override,'leave_type '+before.id+' cycle from its tenant (10020)').toBe(expected);
+   expect(Number(after!.rule_version),'leave_type '+before.id+' rule_version moved once by 10020').toBe(Number(before.rule_version)+1);
+   return [{id:String(before.id),before:{year_cycle_override:before.year_cycle_override,rule_version:before.rule_version},after:{year_cycle_override:after!.year_cycle_override,rule_version:after!.rule_version}}];
+  });
   expect(await db.client`select id from public.company where display_group_field is not null or display_group_option_id is not null`).toEqual([]);
   expect(await db.client`select user_id from public.reward_group_role_grant`).toEqual([]);
   // The combined release appends nullable columns (5012 adds the staged-import marker to domain_event). Each is
@@ -1077,12 +1615,18 @@ export async function migrateApprovedUpgrade(db:Database, migrationsFolder = 'db
   const requestedJournal=JSON.parse(readFileSync(join(migrationsFolder,'meta/_journal.json'),'utf8')) as {entries:{tag:string}[]};
   const includesMovement=requestedJournal.entries.some(row=>row.tag==='5773_movement_payroll_protection_and_delete');
   const movementHolders=includesMovement?groups.filter(row=>row.legacy_key==='system_administrator'&&row.retired_at===null):[];
-  expect(ordered(movementGrants.map(({tenant_id,group_id,capability_id,company_id,retired_at})=>({tenant_id,group_id,capability_id,company_id,retired_at})))).toEqual(ordered(movementHolders.map(group=>({tenant_id:group.tenant_id,group_id:group.id,capability_id:'workforce.movement.delete',company_id:null,retired_at:null}))));
+  // Board 132ddc4b (10150): "Answer support tickets" for every active System administrator and HR administrator group.
+  const includesSupportAnswer=requestedJournal.entries.some(row=>row.tag==='10150_support_ticket_answer_access');
+  const supportHolders=includesSupportAnswer?groups.filter(row=>(row.legacy_key==='system_administrator'||row.legacy_key==='hr_admin')&&row.retired_at===null):[];
+  expect(ordered(movementGrants.map(({tenant_id,group_id,capability_id,company_id,retired_at})=>({tenant_id,group_id,capability_id,company_id,retired_at})))).toEqual(ordered([
+   ...movementHolders.map(group=>({tenant_id:group.tenant_id,group_id:group.id,capability_id:'workforce.movement.delete',company_id:null,retired_at:null})),
+   ...supportHolders.map(group=>({tenant_id:group.tenant_id,group_id:group.id,capability_id:'support.ticket.answer',company_id:null,retired_at:null}))]));
   for(const grant of movementGrants){expect(String(grant.id)).toMatch(/^[0-9a-f-]{36}$/);expect(Date.parse(String(grant.created_at))).toBeGreaterThanOrEqual(Date.parse(String(movementClock.at)));}
   expect((await table(db,'public.access_capability')).filter(row=>row.id==='workforce.movement.delete')).toEqual(includesMovement?[{id:'workforce.movement.delete',scope:'company',supported:true,bindings:[{owner:'core/movement.ts:reverseMovementEvent',operation:'delete'},{owner:'core/movement.ts:reverseMovementForImportTx',operation:'import-delete-revert'},{owner:'app/admin/personnel/[employmentId]/movement-history-actions.tsx',operation:'delete-affordance'}]}]:[]);
+  expect((await table(db,'public.access_capability')).filter(row=>row.id==='support.ticket.answer')).toEqual(includesSupportAnswer?[{id:'support.ticket.answer',scope:'company',supported:true,bindings:[{owner:'app.support_desk_company_ids',operation:'read-answer'},{owner:'app.support_ticket_answerers',operation:'assign-notify'},{owner:'app/support/desk/page.tsx',operation:'page'}]}]:[]);
   expect(await table(db,'public.access_user_override')).toEqual(overrideAfter);
   expect(await table(db,'public.access_configuration')).toEqual(configsAfter);expect(await table(db,'app.access_profile_write_generation')).toEqual(generationsAfter);
-  return {events,eventsRaw:eventsRaw.filter(row=>events.some(event=>event.id===row.id)),grants:[...grants,...movementGrants],overrides,configurations,generations:generationPairs};
+  return {events,eventsRaw:eventsRaw.filter(row=>events.some(event=>event.id===row.id)),grants:[...grants,...movementGrants],overrides,configurations,generations:generationPairs,leaveCycles};
  }finally{rmSync(folder,{recursive:true,force:true});}
 }
 /** Remove ONLY exact independently validated new rows, or restore ONLY exact independently
@@ -1119,6 +1663,12 @@ export function retainedUpgradeRows(name:string,rows:unknown[],witness?:Approved
     // the fully validated transition before its original value is restored for comparison.
     normalized={...normalized};
     for(const key of Object.keys(pair.before))if(key in row&&canonical(pair.before[key])!==canonical(pair.after[key])){expect(row[key]).toEqual(pair.after[key]);normalized[key]=pair.before[key];}
+   }
+   // 10020: a leave type the backfill gave a cycle must hold exactly the validated values before its originals return.
+   const cycle=tableName==='leave_type'?witness.leaveCycles.find(value=>value.id===String(row.id)):undefined;
+   if(cycle){
+    normalized={...normalized};
+    for(const key of ['year_cycle_override','rule_version'])if(key in row){expect(canonical(row[key]),'leave_type.'+key+' (10020) on '+row.id).toEqual(canonical(cycle.after[key]));normalized[key]=cycle.before[key];}
    }
   }
   return [typeof item==='string'?canonical(normalized):field?{...wrapper,[field]:normalized}:normalized];

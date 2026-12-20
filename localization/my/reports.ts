@@ -9,7 +9,7 @@ import {explainPcb} from '../../core/pcb-explain';
  * (core/reporting.ts) lists / previews / records them without naming any MY-specific report.
  */
 import { and, desc, eq, gte, inArray, isNull, like, lte, or, sql } from 'drizzle-orm';
-import { type SessionContext } from '../../db/client';
+import { type SessionContext, type Tx } from '../../db/client';
 import { withPayrollHistoryTenant as withTenant } from '../../core/payroll-history-lock';
 import {
   assignment,
@@ -30,6 +30,7 @@ import {
 // kernel's stamp without importing core/payroll and dragging the whole engine into every EA caller.
 import { storedComponentLines } from '../../core/payslip-earning-lines';
 import { eaIncomePartsForSource,hasCompleteHistoricalEaProvenance, accumulateEaRouting } from './ea-routing';
+import { hasNoStoredEaLines } from './ea-correction-evidence';
 import { MY_EA_REPORTING } from './ea-reporting';
 import { accumulatedEaNonCash, eaNonCashExemption } from './ea-noncash';
 export { EA_BUCKET_SOURCE_FIELD } from './ea-routing';
@@ -43,6 +44,15 @@ import { borang8AReport } from './borang-8a';
 // this shelf reads) and registers here like every other form. The two files share NO code: their
 // contribution-month rules are opposites, and a shared helper is how one acquires the other's.
 import { borangAReport } from './borang-a';
+import { borangAListing } from './borang-a-listing';
+// Board b8b9972e — the Detail Listings of Borang 8A and the EIS (SIP) schedule, paged in SQL through the 8A read.
+import { borang8AListing, sipContributionListing } from './borang-8a-listing';
+// Board b8b9972e — BORANG SIP 2 and SIP 2A: two forms, two reads (never one template for both).
+import { sip2Listing, sip2Report } from './sip-2';
+import { sip2aListing, sip2aReport } from './sip-2a';
+import type { KeysetPageQuery, KeysetRead } from '../../lib/pagination';
+import type { KwspIssue } from '../../lib/kwsp-validation';
+import { epfFilablePeriods } from './epf-periods';
 // r412 (item e74af58c, step 2) — the EIS (SIP) contribution schedule is the Borang 8A read re-shaped (no second
 // read, no EIS arithmetic), and Borang 8B reads the employer header only. Both register here like every form.
 import { sipContributionReport } from './sip-contribution';
@@ -59,12 +69,24 @@ export const EA_FUND_NAME = 'KWSP';
 // model is what refuses to print a month it cannot name. Imported here so the read degrades on the same
 // rule the model enforces, rather than on a second copy of the regex that could drift from it.
 import { isCp39PeriodKey } from '../../lib/cp39-form';
+import { organisationChoiceLabel } from '../../lib/organisation-choice-label';
 import { runSelectionSet } from '../../lib/payroll-run-selection';
 import { todayInKualaLumpur } from '../../lib/hr-date';
 
 export type ReportColumn = { key: string; label: string; numeric?: boolean };
 export type ReportRow = Record<string, string | number | null>;
-export type ReportReadiness = { employmentId: string; name: string; missing: string[] };
+export type ReportReadiness = {
+  employmentId: string;
+  name: string;
+  missing: string[];
+  /**
+   * Board 6bffcfc9 — OPTIONAL, and filled by Borang A only: the Employee ID (`employment.employee_code`) and the
+   * gaps of `missing` as codes, in the same order, so a screen can word the field, reason and action in the
+   * reader's language. Every other generator leaves both out and every other reader ignores them.
+   */
+  staffNo?: string;
+  gaps?: { code: string; detail?: string }[];
+};
 export type ReportResult = {
   columns: ReportColumn[];
   rows: ReportRow[];
@@ -85,6 +107,12 @@ export type ReportResult = {
     batchStatus?: string;
     statutoryVersion: string;
     taxBasisCorrections?: TaxBasisCorrectionRef[];
+    /**
+     * 2026-12-01 ADR — employees whose saved income-tax correction this read could not apply. Each keeps
+     * their row with no corrected figure and a readiness issue, so one person never stops the company's list
+     * and agency files stay blocked for them. `reason` is the refusal's own plain message.
+     */
+    taxBasisUnavailable?: { employmentId: string; name: string; reason: string }[];
     /** Headline counts shown above the table (e.g. Form E Part A). */
     summary?: { label: string; value: string | number }[];
     /** Caveats for this report (e.g. fields the payroll system does not track). */
@@ -103,7 +131,47 @@ export type ReportResult = {
      * exactly like the rest of `meta`.
      */
     formHeader?: Record<string, string>;
+    /**
+     * Board 6bffcfc9 — Borang A only: the people the selection paid with no EPF at all (both shares RM0.00), who
+     * are therefore not on the form. Named with their Employee ID so the validation panel can list them; the
+     * sentence in `notes` stays as it was.
+     */
+    leftOff?: { employmentId: string; staffNo: string; name: string }[];
   };
+};
+/**
+ * Board 6bffcfc9 — A FORM'S DETAIL LISTING: its people a page at a time, searched and filtered in SQL, with the
+ * statutory totals of the whole selection. Optional on a ReportDef (Borang A and BBCD declare it); reached from
+ * `app/` through core/reporting's `reportListing`. Generic on purpose: the PERKESO forms reuse the shape.
+ */
+export type ReportListingParams = ReportParams & {
+  /** Employee ID, name or member number; matched across the whole selection, never only the page shown. */
+  search?: string;
+  /** The quick filter: everyone on the form, must fix, check, ready, or the people left off it. */
+  status?: 'all' | 'error' | 'warning' | 'ready' | 'off';
+  /** The keyset page asked for (lib/pagination.ts `parseKeysetPageQuery`). */
+  page: Pick<KeysetPageQuery, 'limit' | 'after' | 'before' | 'last' | 'exactCount' | 'size'>;
+};
+export type ReportListingRow = {
+  employmentId: string;
+  /** Employee ID (`employment.employee_code`); empty when none is set. */
+  staffNo: string;
+  name: string;
+  /** error: must fix before download; warning: check (the upload file cannot carry it); ready; off: not on the form. */
+  level: 'error' | 'warning' | 'ready' | 'off';
+  /** What needs attention on this line, as codes (lib/kwsp-validation.ts KwspIssue). */
+  issues: KwspIssue[];
+  /** The form's own figures and numbers for this line. */
+  values: ReportRow;
+};
+export type ReportListing = KeysetRead & {
+  hasBatch: boolean;
+  selectionEmpty?: boolean;
+  rows: ReportListingRow[];
+  /** Exact statutory totals of the whole selection (never capped), whatever the search or filter. */
+  totals: { employees: number; employer: number; employee: number; total: number; notOnForm: number };
+  /** The ids that decide Previous and Next. Absent ⇒ the rows' own ids. See localization/my/borang-a-listing.ts. */
+  cursorIds?: string[];
 };
 export type ReportParams = {
   companyId: string;
@@ -457,7 +525,31 @@ export type ReportDef = {
    * it on an 'event' report, and `runSelection` wins on a monthly one that declares both.
    */
   preview?: { action: string };
+  /**
+   * Board 66175cd2 — THE PERIODS THIS FORM CAN ACTUALLY BE PRODUCED FOR, read from processed payroll.
+   *
+   * Declared by a monthly form whose criteria step should list only the payroll months that hold something
+   * to file, instead of the generic last-seven-years / all-twelve-months selects. Returns `YYYY-MM` payroll
+   * months for ONE company, newest first, from ONE set-based statement. The step reaches it through
+   * `reportAvailablePeriods` (core/reporting), which fences the company to the caller's scope first.
+   * my.borang-a and my.borang-bbcd declare it (`epfFilablePeriods`). Every other form keeps the generic
+   * selects, unchanged.
+   */
+  availablePeriods?: (ctx: SessionContext, p: { companyId: string }) => Promise<string[]>;
+  /**
+   * Board 66175cd2 — `false` TAKES THE FORM OFF THE SCREENS THAT OFFER FORMS TO PRODUCE, AND NOTHING ELSE.
+   *
+   * The Statutory Forms shelf, its Open Form step and the Filing history "Report" choice leave it out, and
+   * an old link to it (the step, or `/payroll/statutory-forms/<id>`) lands on its shelf instead. The
+   * definition stays registered on purpose: its `submission` decides the suspended-tenant statutory
+   * override (core/reporting.ts `statutoryCtx`), its id is in the audit's statutory form list
+   * (core/payroll-audit/types.ts) and in `statutory_report` rows already recorded, and Filing history still
+   * lists those. Absent ⇒ on the shelf, which is every form but my.epf.
+   */
+  shelf?: false;
   generate: (ctx: SessionContext, params: ReportParams) => Promise<ReportResult>;
+  /** Board 6bffcfc9 — the form's Detail Listing read, when it has one. See `ReportListing`. */
+  listing?: (ctx: SessionContext, params: ReportListingParams) => Promise<ReportListing>;
 };
 
 /**
@@ -1134,13 +1226,32 @@ async function cp8d(ctx: SessionContext, params: ReportParams): Promise<ReportRe
   const year = params.periodKey;
   const { rows: yr, versions, correctionEmploymentIds } = await loadYearRows(ctx, year, params.companyId);
   const taxBasisCorrections: TaxBasisCorrectionRef[] = [];
-  for (const employee of yr) {
-    if (!correctionEmploymentIds.has(employee.employmentId)) continue;
-    const ea = await eaStatement(ctx, {year, employmentId: employee.employmentId, companyId: params.companyId});
-    if (!ea) throw new PayrollTaxBasisError('Corrected EA income is unavailable for an affected employee.');
-    employee.gross = ea.partB.gross;
-    taxBasisCorrections.push(...(ea.taxBasisCorrections ?? []));
+  // 2026-12-01 ADR — EVERY corrected employee's EA income in ONE set-based read (scale rule 2), and a refusal
+  // for one person is THAT person's, never the company's. This loop used to call eaStatement per employee and
+  // throw on the first refusal, which took the EA, PCB 2(II), CP8D and Borang E screens down for 36 companies.
+  const correctedEmployees = yr.filter((employee) => correctionEmploymentIds.has(employee.employmentId));
+  const incomes = correctedEmployees.length
+    ? await eaIncomeForEmployments(ctx, {
+        year,
+        companyId: params.companyId,
+        employmentIds: correctedEmployees.map((employee) => employee.employmentId),
+      })
+    : new Map<string, EaIncomeOutcome>();
+  const taxBasisUnavailable: { employmentId: string; name: string; reason: string }[] = [];
+  for (const employee of correctedEmployees) {
+    const outcome = incomes.get(employee.employmentId);
+    if (!outcome?.ok) {
+      taxBasisUnavailable.push({
+        employmentId: employee.employmentId,
+        name: employee.name,
+        reason: outcome?.reason ?? EA_INCOME_UNAVAILABLE,
+      });
+      continue;
+    }
+    employee.gross = outcome.income.merged.gross;
+    taxBasisCorrections.push(...outcome.income.taxBasisCorrections);
   }
+  const unavailableIds = new Set(taxBasisUnavailable.map((entry) => entry.employmentId));
   const rows: ReportRow[] = yr.map((r, i) => ({
     no: i + 1,
     employmentId: r.employmentId, // not a column — lets the UI deep-link each row to its EA statement
@@ -1149,26 +1260,34 @@ async function cp8d(ctx: SessionContext, params: ReportParams): Promise<ReportRe
     ic: r.ic,
     category: r.category ?? 1,
     children: r.children ?? 0,
-    gross: r.gross,
+    // An unreadable correction prints NO gross rather than the uncorrected one: that figure is known to be wrong.
+    gross: unavailableIds.has(r.employmentId) ? null : r.gross,
     epf: r.epf,
     pcb: r.pcb,
     socso: r.socso,
   }));
   const subjectToMtd = yr.filter((r) => r.pcb > 0).length;
   const summary = await formECounts(ctx, year, params.companyId, subjectToMtd);
+  const readiness = readinessFor(yr, [
+    { field: 'taxNo', label: 'Tax no' },
+    { field: 'epfNo', label: 'EPF no' },
+    { field: 'socsoNo', label: 'SOCSO no' },
+  ]);
+  for (const entry of taxBasisUnavailable) {
+    const existing = readiness.find((r) => r.employmentId === entry.employmentId);
+    if (existing) existing.missing.push(CORRECTED_INCOME_READINESS_LABEL);
+    else readiness.push({ employmentId: entry.employmentId, name: entry.name, missing: [CORRECTED_INCOME_READINESS_LABEL] });
+  }
   return {
     columns: CP8D_COLS,
     rows,
     totals: sumTotals(rows, ['gross', 'epf', 'pcb', 'socso']),
-    readiness: readinessFor(yr, [
-      { field: 'taxNo', label: 'Tax no' },
-      { field: 'epfNo', label: 'EPF no' },
-      { field: 'socsoNo', label: 'SOCSO no' },
-    ]),
+    readiness,
     meta: {
       hasBatch: yr.length > 0,
       statutoryVersion: versions.length ? versions.join(',') : MY_STATUTORY_VERSION,
       ...(taxBasisCorrections.length ? {taxBasisCorrections} : {}),
+      ...(taxBasisUnavailable.length ? {taxBasisUnavailable} : {}),
       summary,
       notes: [CP8D_NOTE],
     },
@@ -1431,8 +1550,9 @@ export type EaStatement = {
      *  passport_number) or on one join away (the position title on the dated assignment) — which is why
      *  the plan says "no migration". `passport` is the same column cp39FormExtras reads for the same
      *  purpose; a second passport source is a second answer to "which passport is on this person's tax
-     *  paperwork". `jobTitle` is the title on the assignment IN FORCE at the end of the employment's year,
-     *  NOT on an open assignment — a leaver has none, and an EA is chiefly a leaver's document. */
+     *  paperwork". `jobTitle` is the position on the assignment IN FORCE at the end of the employment's year,
+     *  NOT on an open assignment — a leaver has none, and an EA is chiefly a leaver's document. 0a107ca2: it is
+     *  that position's display name as the Employee Profile shows it, never its bare internal code. */
     employeeNo: string | null;
     jobTitle: string | null;
     passport: string | null;
@@ -1705,6 +1825,480 @@ export function eaFormDate(year: string, now?: Date): string {
   return today < cap ? today : cap;
 }
 
+/** 2026-12-01 ADR — the original payslip rows an EA reads, as eaStatement and eaIncomeForEmployments select them. */
+type EaSlipRow = { id: string; payPeriod: string; basic: unknown; allowance: unknown; overtime: unknown; bonus: unknown; gross: unknown; statutory: unknown };
+type EaCatalogueRow = { code: string; name: string; eaLine: string | null };
+type EaOverrideRow = { field: string; amount: unknown; reason: string };
+type EaEffectiveBases = Awaited<ReturnType<typeof import('../../packs/payroll/service').readEffectiveTaxBasesTx>>;
+
+/**
+ * 2026-12-01 ADR — THE ONE OWNER OF AN EA's MONEY FIGURES, AS A PURE STEP.
+ *
+ * Everything from the year's payslips to the amended Part B total, moved verbatim out of `eaStatement` so the
+ * single statement and CP8D's set-based read (`eaIncomeForEmployments`) cannot compute two different EA
+ * incomes. It reads nothing: its callers load the payslips, their effective tax bases, the Pay Item catalogue,
+ * the year's TP1 total and the override rows that apply, each in one statement. It still throws
+ * `PayrollTaxBasisError` when a correction cannot be applied; the set-based caller turns that into a per-person
+ * outcome.
+ */
+function computeEaIncome(input: {
+  year: string;
+  slips: readonly EaSlipRow[];
+  correctedBases: EaEffectiveBases;
+  catalogue: readonly EaCatalogueRow[];
+  tp1ReliefTotal: number;
+  overrideRows: readonly EaOverrideRow[];
+}) {
+  const slips = input.slips.map((s) => ({ ...s }));
+  const correctedBases = input.correctedBases;
+  const tp1ReliefTotal = input.tp1ReliefTotal;
+  const originalSlips = slips.map(s => ({...s}));
+  const taxBasisCorrections = [...correctedBases.values()].flatMap(value => value.correction?[value.correction]:[]);
+  for (const slip of slips) {
+    const corrected = correctedBases.get(slip.id);
+    if (corrected) slip.statutory = corrected.statutory;
+  }
+
+
+  let grossSalary = 0;
+  let bonus = 0;
+  let allowances = 0;
+  let gross = 0;
+  let mtd = 0;
+  // 6036dab7 — the LHDN/court instalment, DISTINCT from MTD. Stamped on the REGULAR run only (an
+  // additional run carries cp38 = 0, core/payroll.ts:4749), so summing the year's slips single-counts
+  // each month's one instalment — the same rule cp39() and cp39FileForBatch apply to the monthly return.
+  let cp38 = 0;
+  let zakat = 0;
+  let epf = 0;
+  let socso = 0;
+  let eis = 0;
+  // r367 — the third PERKESO leg. Summed exactly like the other two and printed INSIDE E(2); see the
+  // `partE` type for the caption reasoning and for why the three stay apart.
+  let skbbk = 0;
+  let exemptAllowances = 0;
+  let nonCashExemptions = 0;
+  /**
+   * ⚠️ r351, item fda53352 — D.6 "Total qualifying child relief" STOPS BEING AN EMPTY RULE.
+   *
+   * WHAT CHANGED AND WHAT DECISION IT REVERSES. `da4fc817` decided this box has no payroll source
+   * because "the child-relief TOTAL is a tax computation the employee claims rather than a figure the
+   * employer withholds", and left it 0 so the renderer prints the caption and an empty rule. The
+   * reporter has asked for the ringgit, and the box is plainly a money box: the agency's own Section D
+   * is headed TOTAL DEDUCTION and D.6 sits among MTD, CP38, zakat, donations and the TP1 relief, all
+   * RM amounts. The count they were reading is A.8, "Number of children qualified for tax relief",
+   * which is a different box and is correct as a count.
+   *
+   * THE FIGURE IS THE KERNEL'S OWN, NOT A SECOND DERIVATION. `pcbMeta.reliefs.children` is what
+   * `localization/my/payroll.ts` actually netted off the annual projected income P — an ANNUAL ringgit
+   * figure, already weighted by the s.48 grid, so a disabled child in higher education shows RM16,000
+   * and not RM2,000. It is already on the slips this function selects, so no new query and no import
+   * of core/dependents.ts (which would close a module cycle through localization/registry).
+   *
+   * ⚠️ THE LAST MONTH'S FIGURE, NOT THE SUM AND NOT THE MAXIMUM. The relief is annual and is restated
+   * on every slip, so summing twelve months would print twelve times the relief. MTD is cumulative and
+   * self-correcting, so the final month's projection is the one that reconciles the whole year — that
+   * is the employee's year-end position and the figure a return would claim. The ORDER BY above is what
+   * makes "last" mean anything.
+   *
+   * ⚠️ TWO SHAPES CARRY NO FIGURE, AND BOTH LEAVE THE BOX EMPTY RATHER THAN PRINT 0.00. A slip written
+   * before item 169e3c24 has no `reliefs` key at all, and a `kind: 'flat'` snapshot (non-resident /
+   * flat rate) has no relief block by construction. `core/pcb-explain.ts:384` handles the first by
+   * falling back to the employee's CURRENT position and saying which it is showing; an EA cannot say
+   * that in a box, and substituting today's family for the year's would be a figure we cannot stand
+   * behind. CLAUDE.md §8: an absent box asserts nothing, `0.00` asserts the money does not exist.
+   */
+  let childReliefFromPayroll: number | null = null;
+  for (const s of slips) {
+    const st = (s.statutory ?? {}) as Stat & {
+      exemptionUsed?: Record<string, number>;
+      pcbMeta?: { reliefs?: { children?: number } };
+    };
+    const stampedChildRelief = st.pcbMeta?.reliefs?.children;
+    if (stampedChildRelief !== undefined && stampedChildRelief !== null) {
+      childReliefFromPayroll = num(stampedChildRelief);
+    }
+    nonCashExemptions += eaNonCashExemption(s.statutory);
+    grossSalary += num(s.basic) + num(s.overtime);
+    bonus += num(s.bonus);
+    allowances += num(s.allowance);
+    gross += num(s.gross);
+    mtd += num(st.pcb);
+    cp38 += num(st.cp38);
+    // 1.2.4 Zakat — the year's accumulated zakat-via-salary (each payslip stamps the month's figure).
+    zakat += num(st.zakat);
+    epf += num(st.epfEmployee);
+    socso += num(st.socsoEmployee);
+    eis += num(st.eisEmployee);
+    // A slip written before 1 Jun 2026 has no `socsoSkbbk` key at all and `num(undefined)` is 0, so
+    // every pre-2026 year keeps the figure it printed before this round.
+    skbbk += num(st.socsoSkbbk);
+    // Feedback 09b554e9 — the exempt PCB_* allowance portions accumulate to the EA exempt-allowances
+    // figure (LP_* codes are optional DEDUCTIONS, not exempt income, so they are excluded here).
+    if (st.exemptionUsed) {
+      for (const [code, amt] of Object.entries(st.exemptionUsed)) {
+        if (code.startsWith('PCB_')) exemptAllowances += num(amt);
+      }
+    }
+  }
+
+  // ── 1.2.6 EA Data Overwrite — overlay HR's EA-only amendments onto the payroll-derived figures ──
+  // EA-ONLY: nothing above touched payroll; this only rewrites the figures the EA form renders. Read the
+  // override rows for (employment, year), apply each to its field, then recompute partB.gross from the
+  // post-overlay components (so the printed Part B lines always sum to their total) UNLESS an explicit
+  // `gross` override exists, in which case that wins. The merge appends NO event — it is a pure read.
+
+  // ── ea54fe6e — PAY ITEM → EA BOX ROUTING ────────────────────────────────────────────────────────
+  // Reads each payslip's itemised `componentLines`, looks up that pay item's configured `ea_form_line`,
+  // and MOVES the amount out of the summary figure the kernel's bucket put it in and into the mapped
+  // box. Three properties make this safe to ship:
+  //
+  //   1. IT MOVES, NEVER ADDS. Part B plus Part C retains the processed total, so a form
+  //      that reconciled yesterday still reconciles. Pinned by test/ea-line-routing.test.ts.
+  //   2. Explicit current assignments route to their approved box; blank taxable income defaults
+  //      to B1(a). Exempt and non-income buckets never become salary through that default.
+  //   3. IT IS OFF FOR EVERY YEAR WE CANNOT STAND BEHIND — see EA_ROUTING_FROM_YEAR.
+  //
+  // Applied to `derived` BEFORE the override merge below, so a hand amendment still wins: the reporter
+  // asked for exactly that precedence (Pay Item mapping → auto amount → manual amendment → final).
+  const routed: Partial<Record<EaField, number>> = {};
+  let routingActive = Number(input.year) >= EA_ROUTING_FROM_YEAR;
+  /** Pay items whose money reached this form but which no one has mapped — the reporter's §7/§8. */
+  const unmappedPayItems = new Map<string, string>();
+  const mappedFields = new Set<EaField>();
+  if (slips.length) {
+    const catalogue = input.catalogue;
+    const lineOf = new Map(catalogue.map((c) => [c.code, c.eaLine]));
+    const nameOf = new Map(catalogue.map((c) => [c.code, c.name]));
+    for (const c of catalogue) {
+      const field = c.eaLine ? (EA_LINE_TO_FIELD as Readonly<Record<string, EaField>>)[c.eaLine] : undefined;
+      if (field) mappedFields.add(field);
+    }
+    routingActive ||= hasCompleteHistoricalEaProvenance(slips, lineOf);
+    const routing = accumulateEaRouting(slips.flatMap((slip) => storedComponentLines(slip.statutory)), lineOf, EA_LINE_TO_FIELD, routingActive);
+    Object.assign(routed, routing.deltas);
+    for (const code of routing.unmapped) unmappedPayItems.set(code, nameOf.get(code) ?? code);
+  }
+  const nonCashEa = accumulatedEaNonCash(slips);
+  for (const code of nonCashEa.unmapped) unmappedPayItems.set(code, code);
+  const withRouting = (field: EaField, base: number) => round2(base + (routed[field] ?? 0));
+
+  /**
+   * ⚠️ r353 (item fda53352, point 3) — B.1(c) IS THE TAXABLE ALLOWANCE, NOT THE ALLOWANCE PAID.
+   * THE REPORTER WAS RIGHT AND THIS FILE ARGUED THE OPPOSITE IN WRITING. See EA_PART_B_COMPONENTS
+   * and EA_LINE_TO_FIELD above for the two comments this reverses, and what in them still stands.
+   *
+   * THE AGENCY'S OWN WORDS. Section B is headed
+   *   "(Tidak Termasuk Elaun / Perkuisit / Pemberian / Manfaat Yang Dikecualikan Cukai)"
+   *   — EXCLUDING tax-exempt allowances / perquisites / gifts / benefits
+   * (`docs/forms/ea-cp8a-pin-2023-transcription.txt:99-100`), and `lib/ea-pdf.ts` PRINTS that
+   * sub-caption directly above this column. The exempt total has its own box — Section F, whose title
+   * IS the item (transcription :153). And the PCB specification says the same in the other direction
+   * (`docs/forms/pcb-spec-2026-extracts.txt`, rule 9, printed p.20):
+   *
+   *   "All the tax exemption on allowances, benefit-in-kind and perquisites shall be EXCLUDED FROM
+   *    THE REMUNERATION for MTD purposes. Any amount exceed the restricted amount shall be taxable."
+   *
+   * Until this line existed, the exempt ringgit was printed TWICE on one form: inside 1(c), under a
+   * caption saying it must not be, and again in Section F, where it belongs.
+   *
+   * WHY THE SUBTRACTION IS THE WHOLE FIX, AND WHY THE LIMIT IS NOT RE-APPLIED HERE. `payslip.allowance`
+   * is `allowanceApplied + reimburse + otConvertAmount` (core/payroll.ts) and the kernel already carved
+   * the exempt slice into `reimburse` — capped at the code's ANNUAL headroom by `roomFor()`, so the
+   * OVER-LIMIT remainder ("any amount exceed the restricted amount shall be taxable") is already in
+   * `allowanceApplied` and already in this column. Re-deriving `max(total − limit, 0)` here would be a
+   * second derivation of the same statutory limit, disagreeing with the payslips already issued the
+   * first time a cap changed mid-year. The EA's only job is to stop adding the exempt part back.
+   *
+   * ⚠️ `exemptAllowances` KEEPS ITS SINGLE DERIVATION — the PCB exemption ledger, PCB_* codes only,
+   * summed in the loop above. LP_* codes are optional DEDUCTIONS, not exempt income, and stay out.
+   *
+   * NON-NEGATIVE BY CONSTRUCTION, so there is no clamp to hide behind: every PCB_* ringgit counted in
+   * `exemptAllowances` was added to that month's `reimburse`, which is inside that month's
+   * `s.allowance`. A clamp would turn a kernel disagreement into a silent zero on a tax form.
+   *
+   * WHAT IS DELIBERATELY LEFT IN 1(c) (decision taken in the approved plan, revision 5): genuine
+   * non-exempt reimbursements and the overtime-conversion excess, both of which also ride
+   * `s.allowance`. Whether the agency's "elaun-elaun lain" is meant to carry them is UNKNOWN from
+   * anything in this repo, and guessing is how a tax form acquires a confident wrong number.
+   *
+   * `tp3_exemption_used` is NOT an input: that exemption was consumed against a PREVIOUS employer's
+   * pay and belongs on THEIR EA. `eaStatement` does not read it and must not start.
+   */
+  const taxableAllowances = round2(allowances - (exemptAllowances - nonCashExemptions));
+
+  const derived: Record<EaField, number> = {
+    grossSalary: withRouting('grossSalary', grossSalary),
+    bonus: withRouting('bonus', bonus),
+    allowances: withRouting('allowances', taxableAllowances),
+    gross: round2(gross),
+    mtd: round2(mtd),
+    cp38: round2(cp38),
+    zakat: round2(zakat),
+    epf: round2(epf),
+    socso: round2(socso),
+    eis: round2(eis),
+    skbbk: round2(skbbk),
+    // 6036dab7 — these had NO payroll source and zero was their derived value, because inventing a
+    // source for one is how a tax document acquires a figure nobody can trace.
+    //
+    // ea54fe6e GIVES TEN OF THEM A TRACEABLE SOURCE, AND ONLY A TRACEABLE ONE. `withRouting` adds
+    // nothing unless an admin mapped a pay item to that box AND the year is one we hold every month
+    // for; the money then comes from that item's own stamped line, so the figure traces to a payslip.
+    // Zero remains the value for every unmapped box, and an ea_override still overrides.
+    directorFee: withRouting('directorFee', 0),
+    tipsPerquisites: withRouting('tipsPerquisites', 0),
+    taxBorneByEmployer: withRouting('taxBorneByEmployer', 0),
+    esos: withRouting('esos', 0),
+    gratuity: withRouting('gratuity', 0),
+    arrears: withRouting('arrears', 0),
+    benefitsInKind: withRouting('benefitsInKind', nonCashEa.benefitsInKind),
+    livingAccommodation: withRouting('livingAccommodation', nonCashEa.livingAccommodation),
+    unapprovedFundRefund: withRouting('unapprovedFundRefund', 0),
+    compensation: withRouting('compensation', 0),
+    // Explicit Part C classifications transfer the processed amount out of Part B.
+    // Blank classification never infers a pension/annuity; amendments retain precedence.
+    pension: withRouting('pension', 0),
+    annuity: withRouting('annuity', 0),
+    // da4fc817 — Section D's four. `tp1Relief` is the one with a real source: the year's APPROVED
+    // declarations put through `tp1CountForYear`, which is the same rule the payroll feed reads (see
+    // core/tax-relief.ts's header on why a second sum is forbidden). No `throughMonth` — an EA covers
+    // the WHOLE year, where the feed asks month by month.
+    tp1Relief: round2(tp1ReliefTotal),
+    // donations and zakatOther still have no payroll source: donations through salary are not a payroll
+    // deduction in this system, and zakat paid OUTSIDE the salary is by definition not on a payslip.
+    donations: 0,
+    zakatOther: 0,
+    // r351 — childRelief IS derived now. See the long note on `childReliefFromPayroll` above for what
+    // reverses `da4fc817`'s decision and why the fallback is 0 (the renderer prints an empty rule for
+    // 0, which is the honest output for a year whose slips carry no relief snapshot at all).
+    childRelief: childReliefFromPayroll ?? 0,
+  };
+  // b7b22514 — which amendments APPLY (the current employer's form only) is decided by the caller, which
+  // passes only those rows; see the note at both call sites.
+  const ovRows = input.overrideRows;
+  // The original routing stamp remains evidence. Imported display-only lines cannot qualify.
+  //
+  // 2026-12-01 ADR (amends ADR-0167) — A PAYSLIP WITH NO SAVED PAY ITEM LINES IS ITS OWN COMPLETE EVIDENCE.
+  // Imported history and some older processed payslips carry totals only. When the year was summed above,
+  // such a payslip had nothing to route (`accumulateEaRouting` over no lines returns no deltas), so all it
+  // put on this form was its basic + overtime, bonus and allowance less exemptions — and
+  // `eaIncomePartsForSource` takes out exactly those same columns. Removing it is therefore exact, and no
+  // display line is read as routing evidence. A payslip that HAS lines still needs them complete.
+  if (correctedBases.size) {
+    const mapping = new Map(input.catalogue.map(c => [c.code,c.eaLine]));
+    for (const original of originalSlips) {
+      const correction = correctedBases.get(original.id); if (!correction) continue;
+      if (!hasNoStoredEaLines(original) && !hasCompleteHistoricalEaProvenance([original],mapping))
+        throw new PayrollTaxBasisError('The corrected income has incomplete original EA routing evidence. Review the source before generating this tax report.');
+      const oldExemption = Object.entries(correction.basis.exemptionUsed).reduce((n,[code,value])=>code.startsWith('PCB_')?n+num(value):n,0);
+      const oldParts=eaIncomePartsForSource(original,oldExemption,mapping,EA_LINE_TO_FIELD,routingActive);
+      for (const field of EA_PART_B_COMPONENTS) derived[field]=round2(derived[field]-(oldParts[field]??0));
+      for (const item of correction.basis.items) {
+        if (item.latestTreatment==='Taxable remuneration deduction') { derived.grossSalary=round2(derived.grossSalary-item.amount);continue; }
+        if (!item.taxable) continue;
+        const classification=mapping.get(item.code)??null;
+        const target: EaField|undefined=classification===null?'grossSalary':(EA_LINE_TO_FIELD as Readonly<Record<string,EaField>>)[classification];
+        if (!target || !(EA_PART_B_COMPONENTS as readonly string[]).includes(target))
+          throw new PayrollTaxBasisError('A corrected taxable Pay Item needs a supported EA income mapping.');
+        derived[target]=round2(derived[target]+item.taxable);
+      }
+    }
+  }
+  const merged: Record<EaField, number> = { ...derived };
+  const overrides: EaOverrideEntry[] = [];
+  let grossOverridden = false;
+  for (const r of ovRows) {
+    const field = r.field as EaField;
+    if (!(EA_FIELDS as readonly string[]).includes(field)) continue; // defensive: ignore unknown discriminators
+    const amended = round2(num(r.amount));
+    overrides.push({ field, original: derived[field], amended, reason: r.reason });
+    merged[field] = amended;
+    if (field === 'gross') grossOverridden = true;
+  }
+  // Recompute the total from the (possibly amended) components, unless HR set `gross` directly.
+  // 6036dab7 — driven off EA_PART_B_COMPONENTS rather than a hand-written sum, so a Part B box added to
+  // the form cannot be left out of the form's own total. Every added component's baseline is 0, so this
+  // is arithmetically identical to `grossSalary + bonus + allowances` for every statement that exists.
+  if (!grossOverridden) merged.gross = round2(EA_PART_B_COMPONENTS.reduce((a, f) => a + merged[f], 0));
+  return { merged, overrides, exemptAllowances, taxBasisCorrections, routingActive, nonCashEa, unmappedPayItems, mappedFields };
+}
+export type EaIncome = ReturnType<typeof computeEaIncome>;
+
+/** 2026-12-01 ADR — the Pay Item catalogue the EA routes by, read once per request. */
+async function eaCatalogue(tx: Tx): Promise<EaCatalogueRow[]> {
+  return tx
+    .select({ code: payComponent.code, name: payComponent.name, eaLine: payComponent.eaFormLine })
+    .from(payComponent);
+}
+
+  // da4fc817 — the year's TP1 relief, through THE rule rather than a second sum of `tp1_relief`.
+  // `status = 'approved'` and the whole year's rows, exactly as core/payroll.ts reads them; the
+  // effective-from and one-row-per-month decisions live inside `tp1CountForYear` and stay there.
+  /**
+   * ⚠️ TWO THINGS ARE DELIBERATE HERE: WHERE this comes from, and WHEN it is loaded.
+   *
+   * WHERE — the payroll pack FACADE, never the boundary module behind it. TP1 counting sits inside the
+   * payroll pack's boundary (ADR-0080 D9), and a pack file reaching straight past the facade is exactly
+   * what test/payroll-pack-drift.test.ts refuses. The facade re-exports the same symbols, so this calls
+   * THE rule the payroll feed and the limit check call — the invariant that matters — through the seam
+   * the ADR defines. Do not "simplify" this to the boundary path: the ratchet is not a formality, and
+   * its allowlist only ever shrinks.
+   *
+   * WHEN — at the call, not at module scope, because there is a real cycle tsc cannot see: the boundary
+   * module loads the country registry, the registry loads this pack, and this pack's index re-exports
+   * this file. A top-level version throws `Cannot access '__vite_ssr_import_1__' before initialization`
+   * at RUN TIME with a green typecheck; it was found by two EA suites failing to load at all.
+   */
+async function eaTp1Totals(
+  tx: Tx,
+  p: { companyId?: string; year: string; personIds: readonly string[] },
+): Promise<Map<string, number>> {
+  const personIds = [...new Set(p.personIds)];
+  if (personIds.length === 0) return new Map();
+  const { TP1_COUNTABLE_COLUMNS, tp1CountForYear } = await import('../../packs/payroll/service');
+  const rows = await tx
+    .select({ personId: tp1Relief.personId, ...TP1_COUNTABLE_COLUMNS })
+    .from(informationReportRelation('tp1_relief', p.companyId, p.year))
+    .where(
+      and(
+        inArray(tp1Relief.personId, personIds),
+        eq(tp1Relief.assessmentYear, Number(p.year)),
+        eq(tp1Relief.status, 'approved'),
+      ),
+    );
+  const byPerson = new Map<string, typeof rows>();
+  for (const row of rows) byPerson.set(row.personId, [...(byPerson.get(row.personId) ?? []), row]);
+  // `throughMonth: null` — an EA covers the WHOLE year, where the payroll feed asks month by month.
+  return new Map(
+    personIds.map((id) => {
+      const tp1Rows = byPerson.get(id) ?? [];
+      return [id, tp1CountForYear(tp1Rows, { throughMonth: null }).total];
+    }),
+  );
+}
+
+/** 2026-12-01 ADR — HR's EA amendments for a set of employments, one statement. Which of them APPLY is the caller's rule. */
+async function eaOverrideRows(
+  tx: Tx,
+  p: { companyId?: string; year: string; employmentIds: readonly string[] },
+): Promise<Map<string, EaOverrideRow[]>> {
+  const ids = [...new Set(p.employmentIds)];
+  if (ids.length === 0) return new Map();
+  const rows = await tx
+    .select({ employmentId: eaOverride.employmentId, field: eaOverride.field, amount: eaOverride.amount, reason: eaOverride.reason })
+    .from(informationReportRelation('ea_override', p.companyId, p.year))
+    .where(and(inArray(eaOverride.employmentId, ids), eq(eaOverride.year, p.year)));
+  const out = new Map<string, EaOverrideRow[]>();
+  for (const { employmentId, ...row } of rows) out.set(employmentId, [...(out.get(employmentId) ?? []), row]);
+  return out;
+}
+
+/** 2026-12-01 ADR — the readiness label for an employee whose saved income-tax correction could not be applied. */
+const CORRECTED_INCOME_READINESS_LABEL = 'Corrected income tax';
+/** 2026-12-01 ADR — the reason given when the employee's EA income has no source at all for this company-year. */
+export const EA_INCOME_UNAVAILABLE = 'Corrected EA income is unavailable for this employee.';
+export type EaIncomeOutcome = { ok: true; income: EaIncome } | { ok: false; reason: string };
+
+/**
+ * 2026-12-01 ADR — EA INCOME FOR MANY EMPLOYMENTS OF ONE EMPLOYER, IN A FIXED NUMBER OF STATEMENTS.
+ *
+ * CP8D needs the corrected Part B total for every employee with an income-tax correction. It used to call
+ * `eaStatement` once per employee (about a dozen statements each) and threw on the first refusal, which took
+ * the EA, PCB 2(II), CP8D and Borang E screens down for every company that had run Income Tax Recalculation.
+ * This reads the same inputs `eaStatement` reads — the employment's year-end company and person, the year's
+ * payslips at this employer, their effective tax bases, the Pay Item catalogue, the TP1 total and the
+ * amendments that apply — once for the whole set, then runs the SAME pure `computeEaIncome` per person.
+ *
+ * A refusal (`PayrollTaxBasisError`) is that person's outcome, never the set's. Any other error still throws.
+ * The two `eaStatement` refusals that return null (no such employment for this year; a past employer with no
+ * payslips) become `EA_INCOME_UNAVAILABLE`. Pinned against `eaStatement` by test/ea-income-batch.test.ts.
+ */
+export async function eaIncomeForEmployments(
+  ctx: SessionContext,
+  p: { companyId: string; year: string; employmentIds: readonly string[] },
+): Promise<Map<string, EaIncomeOutcome>> {
+  const ids = [...new Set(p.employmentIds)];
+  if (ids.length === 0) return new Map();
+  return withTenant(ctx, async (tx) => {
+    const companyAtYearEnd = employmentInformationAt('companyId', sql`${p.year + '-12-31'}`, sql`${employment.companyId}`);
+    const infos = await tx
+      .select({ employmentId: employment.id, personId: person.id, companyId: companyAtYearEnd })
+      .from(informationReportRelation('employment', p.companyId, p.year))
+      .innerJoin(informationReportRelation('person', p.companyId, p.year), eq(person.id, employment.personId))
+      .innerJoin(company, eq(company.id, sql`${companyAtYearEnd}::uuid`))
+      .where(inArray(employment.id, ids));
+    const slipRows = await tx
+      .select({
+        employmentId: payslip.employmentId,
+        id: payslip.id,
+        payPeriod: payrollBatch.payPeriod,
+        basic: payslip.basicSalary,
+        allowance: payslip.allowance,
+        overtime: payslip.overtimePay,
+        bonus: payslip.bonus,
+        gross: payslip.grossPay,
+        statutory: payslip.statutory,
+      })
+      .from(informationReportRelation('payslip', p.companyId, p.year))
+      .innerJoin(payrollBatch, eq(payrollBatch.id, payslip.batchId))
+      .where(
+        and(
+          inArray(payslip.employmentId, ids),
+          like(payrollBatch.payPeriod, `${p.year}-%`),
+          eq(payrollBatch.companyId, p.companyId),
+        ),
+      )
+      .orderBy(payrollBatch.payPeriod);
+    const allBases: EaEffectiveBases = slipRows.length
+      ? await (await import('../../packs/payroll/service')).readEffectiveTaxBasesTx(tx, ctx, slipRows.map((s) => s.id))
+      : new Map();
+    const catalogue = slipRows.length ? await eaCatalogue(tx) : [];
+    const tp1 = await eaTp1Totals(tx, { companyId: p.companyId, year: p.year, personIds: infos.map((i) => i.personId) });
+    // b7b22514 — amendments land on the CURRENT employer's form only, exactly as in `eaStatement`.
+    const overrides = await eaOverrideRows(tx, {
+      companyId: p.companyId,
+      year: p.year,
+      employmentIds: infos.filter((i) => i.companyId === p.companyId).map((i) => i.employmentId),
+    });
+
+    const infoById = new Map(infos.map((i) => [i.employmentId, i]));
+    const slipsById = new Map<string, EaSlipRow[]>();
+    for (const { employmentId, ...slip } of slipRows) slipsById.set(employmentId, [...(slipsById.get(employmentId) ?? []), slip]);
+
+    const out = new Map<string, EaIncomeOutcome>();
+    for (const id of ids) {
+      const info = infoById.get(id);
+      const slips = slipsById.get(id) ?? [];
+      if (!info || (p.companyId !== info.companyId && slips.length === 0)) {
+        out.set(id, { ok: false, reason: EA_INCOME_UNAVAILABLE });
+        continue;
+      }
+      // Only THIS person's bases: computeEaIncome reports every correction it is handed as applied. Kept in
+      // the reader's own order, so the correction references list exactly as the single statement lists them.
+      const ownSlipIds = new Set(slips.map((slip) => slip.id));
+      const correctedBases: EaEffectiveBases = new Map([...allBases].filter(([slipId]) => ownSlipIds.has(slipId)));
+      try {
+        out.set(id, {
+          ok: true,
+          income: computeEaIncome({
+            year: p.year,
+            slips,
+            correctedBases,
+            catalogue,
+            tp1ReliefTotal: tp1.get(info.personId) ?? 0,
+            overrideRows: overrides.get(id) ?? [],
+          }),
+        });
+      } catch (error) {
+        if (!(error instanceof PayrollTaxBasisError)) throw error;
+        out.set(id, { ok: false, reason: error.message });
+      }
+    }
+    return out;
+  });
+}
+
 export async function eaStatement(
   ctx: SessionContext,
   // r367 — `now` is the injectable clock for `formDate` and nothing else. Optional, so every existing
@@ -1865,8 +2459,13 @@ export async function eaStatement(
     // change closes the old row and opens the new one on the SAME date) in favour of the newer row.
     const yearEnd = `${p.year}-12-31`;
     const titleAsOf = info.terminatedOn && info.terminatedOn < yearEnd ? info.terminatedOn : yearEnd;
+    //
+    // 0a107ca2 — the box prints the Position's DISPLAY NAME, exactly as Profile › Employment › Position shows it
+    // (organisationChoiceLabel: label, else description, else title), never the bare internal code a tenant
+    // keeps in `title` (e.g. J0255). The single-row helper on purpose: no "(code)" collision qualifier on a
+    // statutory form. Which assignment is read is unchanged.
     const [asg] = await tx
-      .select({ jobTitle: position.title })
+      .select({ positionTitle: position.title, positionLabel: position.label, positionDescription: position.description })
       .from(informationReportRelation('assignment',p.companyId,p.year))
       .leftJoin(position, eq(position.id, assignment.positionId))
       .where(
@@ -1978,262 +2577,9 @@ export async function eaStatement(
      * the switcher and `employeeEaStatements` can name passes this test by construction.
      */
     if (employerId !== info.companyId && slips.length === 0) return null;
-    const originalSlips = slips.map(s => ({...s}));
     const correctedBases = await (await import('../../packs/payroll/service')).readEffectiveTaxBasesTx(tx, ctx, slips.map(s => s.id));
-    const taxBasisCorrections = [...correctedBases.values()].flatMap(value => value.correction?[value.correction]:[]);
-    for (const slip of slips) {
-      const corrected = correctedBases.get(slip.id);
-      if (corrected) slip.statutory = corrected.statutory;
-    }
-
-
-    let grossSalary = 0;
-    let bonus = 0;
-    let allowances = 0;
-    let gross = 0;
-    let mtd = 0;
-    // 6036dab7 — the LHDN/court instalment, DISTINCT from MTD. Stamped on the REGULAR run only (an
-    // additional run carries cp38 = 0, core/payroll.ts:4749), so summing the year's slips single-counts
-    // each month's one instalment — the same rule cp39() and cp39FileForBatch apply to the monthly return.
-    let cp38 = 0;
-    let zakat = 0;
-    let epf = 0;
-    let socso = 0;
-    let eis = 0;
-    // r367 — the third PERKESO leg. Summed exactly like the other two and printed INSIDE E(2); see the
-    // `partE` type for the caption reasoning and for why the three stay apart.
-    let skbbk = 0;
-    let exemptAllowances = 0;
-    let nonCashExemptions = 0;
-    /**
-     * ⚠️ r351, item fda53352 — D.6 "Total qualifying child relief" STOPS BEING AN EMPTY RULE.
-     *
-     * WHAT CHANGED AND WHAT DECISION IT REVERSES. `da4fc817` decided this box has no payroll source
-     * because "the child-relief TOTAL is a tax computation the employee claims rather than a figure the
-     * employer withholds", and left it 0 so the renderer prints the caption and an empty rule. The
-     * reporter has asked for the ringgit, and the box is plainly a money box: the agency's own Section D
-     * is headed TOTAL DEDUCTION and D.6 sits among MTD, CP38, zakat, donations and the TP1 relief, all
-     * RM amounts. The count they were reading is A.8, "Number of children qualified for tax relief",
-     * which is a different box and is correct as a count.
-     *
-     * THE FIGURE IS THE KERNEL'S OWN, NOT A SECOND DERIVATION. `pcbMeta.reliefs.children` is what
-     * `localization/my/payroll.ts` actually netted off the annual projected income P — an ANNUAL ringgit
-     * figure, already weighted by the s.48 grid, so a disabled child in higher education shows RM16,000
-     * and not RM2,000. It is already on the slips this function selects, so no new query and no import
-     * of core/dependents.ts (which would close a module cycle through localization/registry).
-     *
-     * ⚠️ THE LAST MONTH'S FIGURE, NOT THE SUM AND NOT THE MAXIMUM. The relief is annual and is restated
-     * on every slip, so summing twelve months would print twelve times the relief. MTD is cumulative and
-     * self-correcting, so the final month's projection is the one that reconciles the whole year — that
-     * is the employee's year-end position and the figure a return would claim. The ORDER BY above is what
-     * makes "last" mean anything.
-     *
-     * ⚠️ TWO SHAPES CARRY NO FIGURE, AND BOTH LEAVE THE BOX EMPTY RATHER THAN PRINT 0.00. A slip written
-     * before item 169e3c24 has no `reliefs` key at all, and a `kind: 'flat'` snapshot (non-resident /
-     * flat rate) has no relief block by construction. `core/pcb-explain.ts:384` handles the first by
-     * falling back to the employee's CURRENT position and saying which it is showing; an EA cannot say
-     * that in a box, and substituting today's family for the year's would be a figure we cannot stand
-     * behind. CLAUDE.md §8: an absent box asserts nothing, `0.00` asserts the money does not exist.
-     */
-    let childReliefFromPayroll: number | null = null;
-    for (const s of slips) {
-      const st = (s.statutory ?? {}) as Stat & {
-        exemptionUsed?: Record<string, number>;
-        pcbMeta?: { reliefs?: { children?: number } };
-      };
-      const stampedChildRelief = st.pcbMeta?.reliefs?.children;
-      if (stampedChildRelief !== undefined && stampedChildRelief !== null) {
-        childReliefFromPayroll = num(stampedChildRelief);
-      }
-      nonCashExemptions += eaNonCashExemption(s.statutory);
-      grossSalary += num(s.basic) + num(s.overtime);
-      bonus += num(s.bonus);
-      allowances += num(s.allowance);
-      gross += num(s.gross);
-      mtd += num(st.pcb);
-      cp38 += num(st.cp38);
-      // 1.2.4 Zakat — the year's accumulated zakat-via-salary (each payslip stamps the month's figure).
-      zakat += num(st.zakat);
-      epf += num(st.epfEmployee);
-      socso += num(st.socsoEmployee);
-      eis += num(st.eisEmployee);
-      // A slip written before 1 Jun 2026 has no `socsoSkbbk` key at all and `num(undefined)` is 0, so
-      // every pre-2026 year keeps the figure it printed before this round.
-      skbbk += num(st.socsoSkbbk);
-      // Feedback 09b554e9 — the exempt PCB_* allowance portions accumulate to the EA exempt-allowances
-      // figure (LP_* codes are optional DEDUCTIONS, not exempt income, so they are excluded here).
-      if (st.exemptionUsed) {
-        for (const [code, amt] of Object.entries(st.exemptionUsed)) {
-          if (code.startsWith('PCB_')) exemptAllowances += num(amt);
-        }
-      }
-    }
-
-    // ── 1.2.6 EA Data Overwrite — overlay HR's EA-only amendments onto the payroll-derived figures ──
-    // EA-ONLY: nothing above touched payroll; this only rewrites the figures the EA form renders. Read the
-    // override rows for (employment, year), apply each to its field, then recompute partB.gross from the
-    // post-overlay components (so the printed Part B lines always sum to their total) UNLESS an explicit
-    // `gross` override exists, in which case that wins. The merge appends NO event — it is a pure read.
-    // da4fc817 — the year's TP1 relief, through THE rule rather than a second sum of `tp1_relief`.
-    // `status = 'approved'` and the whole year's rows, exactly as core/payroll.ts reads them; the
-    // effective-from and one-row-per-month decisions live inside `tp1CountForYear` and stay there.
-    /**
-     * ⚠️ TWO THINGS ARE DELIBERATE HERE: WHERE this comes from, and WHEN it is loaded.
-     *
-     * WHERE — the payroll pack FACADE, never the boundary module behind it. TP1 counting sits inside the
-     * payroll pack's boundary (ADR-0080 D9), and a pack file reaching straight past the facade is exactly
-     * what test/payroll-pack-drift.test.ts refuses. The facade re-exports the same symbols, so this calls
-     * THE rule the payroll feed and the limit check call — the invariant that matters — through the seam
-     * the ADR defines. Do not "simplify" this to the boundary path: the ratchet is not a formality, and
-     * its allowlist only ever shrinks.
-     *
-     * WHEN — at the call, not at module scope, because there is a real cycle tsc cannot see: the boundary
-     * module loads the country registry, the registry loads this pack, and this pack's index re-exports
-     * this file. A top-level version throws `Cannot access '__vite_ssr_import_1__' before initialization`
-     * at RUN TIME with a green typecheck; it was found by two EA suites failing to load at all.
-     */
-    const { TP1_COUNTABLE_COLUMNS, tp1CountForYear } = await import('../../packs/payroll/service');
-    const tp1Rows = await tx
-      .select({ personId: tp1Relief.personId, ...TP1_COUNTABLE_COLUMNS })
-      .from(informationReportRelation('tp1_relief',p.companyId,p.year))
-      .where(
-        and(
-          eq(tp1Relief.personId, info.personId),
-          eq(tp1Relief.assessmentYear, Number(p.year)),
-          eq(tp1Relief.status, 'approved'),
-        ),
-      );
-    // `throughMonth: null` — an EA covers the WHOLE year, where the payroll feed asks month by month.
-    const tp1ReliefTotal = tp1CountForYear(tp1Rows, { throughMonth: null }).total;
-
-    // ── ea54fe6e — PAY ITEM → EA BOX ROUTING ────────────────────────────────────────────────────────
-    // Reads each payslip's itemised `componentLines`, looks up that pay item's configured `ea_form_line`,
-    // and MOVES the amount out of the summary figure the kernel's bucket put it in and into the mapped
-    // box. Three properties make this safe to ship:
-    //
-    //   1. IT MOVES, NEVER ADDS. Part B plus Part C retains the processed total, so a form
-    //      that reconciled yesterday still reconciles. Pinned by test/ea-line-routing.test.ts.
-    //   2. Explicit current assignments route to their approved box; blank taxable income defaults
-    //      to B1(a). Exempt and non-income buckets never become salary through that default.
-    //   3. IT IS OFF FOR EVERY YEAR WE CANNOT STAND BEHIND — see EA_ROUTING_FROM_YEAR.
-    //
-    // Applied to `derived` BEFORE the override merge below, so a hand amendment still wins: the reporter
-    // asked for exactly that precedence (Pay Item mapping → auto amount → manual amendment → final).
-    const routed: Partial<Record<EaField, number>> = {};
-    let routingActive = Number(p.year) >= EA_ROUTING_FROM_YEAR;
-    /** Pay items whose money reached this form but which no one has mapped — the reporter's §7/§8. */
-    const unmappedPayItems = new Map<string, string>();
-    const mappedFields = new Set<EaField>();
-    if (slips.length) {
-      const catalogue = await tx
-        .select({ code: payComponent.code, name: payComponent.name, eaLine: payComponent.eaFormLine })
-        .from(payComponent);
-      const lineOf = new Map(catalogue.map((c) => [c.code, c.eaLine]));
-      const nameOf = new Map(catalogue.map((c) => [c.code, c.name]));
-      for (const c of catalogue) {
-        const field = c.eaLine ? (EA_LINE_TO_FIELD as Readonly<Record<string, EaField>>)[c.eaLine] : undefined;
-        if (field) mappedFields.add(field);
-      }
-      routingActive ||= hasCompleteHistoricalEaProvenance(slips, lineOf);
-      const routing = accumulateEaRouting(slips.flatMap((slip) => storedComponentLines(slip.statutory)), lineOf, EA_LINE_TO_FIELD, routingActive);
-      Object.assign(routed, routing.deltas);
-      for (const code of routing.unmapped) unmappedPayItems.set(code, nameOf.get(code) ?? code);
-    }
-    const nonCashEa = accumulatedEaNonCash(slips);
-    for (const code of nonCashEa.unmapped) unmappedPayItems.set(code, code);
-    const withRouting = (field: EaField, base: number) => round2(base + (routed[field] ?? 0));
-
-    /**
-     * ⚠️ r353 (item fda53352, point 3) — B.1(c) IS THE TAXABLE ALLOWANCE, NOT THE ALLOWANCE PAID.
-     * THE REPORTER WAS RIGHT AND THIS FILE ARGUED THE OPPOSITE IN WRITING. See EA_PART_B_COMPONENTS
-     * and EA_LINE_TO_FIELD above for the two comments this reverses, and what in them still stands.
-     *
-     * THE AGENCY'S OWN WORDS. Section B is headed
-     *   "(Tidak Termasuk Elaun / Perkuisit / Pemberian / Manfaat Yang Dikecualikan Cukai)"
-     *   — EXCLUDING tax-exempt allowances / perquisites / gifts / benefits
-     * (`docs/forms/ea-cp8a-pin-2023-transcription.txt:99-100`), and `lib/ea-pdf.ts` PRINTS that
-     * sub-caption directly above this column. The exempt total has its own box — Section F, whose title
-     * IS the item (transcription :153). And the PCB specification says the same in the other direction
-     * (`docs/forms/pcb-spec-2026-extracts.txt`, rule 9, printed p.20):
-     *
-     *   "All the tax exemption on allowances, benefit-in-kind and perquisites shall be EXCLUDED FROM
-     *    THE REMUNERATION for MTD purposes. Any amount exceed the restricted amount shall be taxable."
-     *
-     * Until this line existed, the exempt ringgit was printed TWICE on one form: inside 1(c), under a
-     * caption saying it must not be, and again in Section F, where it belongs.
-     *
-     * WHY THE SUBTRACTION IS THE WHOLE FIX, AND WHY THE LIMIT IS NOT RE-APPLIED HERE. `payslip.allowance`
-     * is `allowanceApplied + reimburse + otConvertAmount` (core/payroll.ts) and the kernel already carved
-     * the exempt slice into `reimburse` — capped at the code's ANNUAL headroom by `roomFor()`, so the
-     * OVER-LIMIT remainder ("any amount exceed the restricted amount shall be taxable") is already in
-     * `allowanceApplied` and already in this column. Re-deriving `max(total − limit, 0)` here would be a
-     * second derivation of the same statutory limit, disagreeing with the payslips already issued the
-     * first time a cap changed mid-year. The EA's only job is to stop adding the exempt part back.
-     *
-     * ⚠️ `exemptAllowances` KEEPS ITS SINGLE DERIVATION — the PCB exemption ledger, PCB_* codes only,
-     * summed in the loop above. LP_* codes are optional DEDUCTIONS, not exempt income, and stay out.
-     *
-     * NON-NEGATIVE BY CONSTRUCTION, so there is no clamp to hide behind: every PCB_* ringgit counted in
-     * `exemptAllowances` was added to that month's `reimburse`, which is inside that month's
-     * `s.allowance`. A clamp would turn a kernel disagreement into a silent zero on a tax form.
-     *
-     * WHAT IS DELIBERATELY LEFT IN 1(c) (decision taken in the approved plan, revision 5): genuine
-     * non-exempt reimbursements and the overtime-conversion excess, both of which also ride
-     * `s.allowance`. Whether the agency's "elaun-elaun lain" is meant to carry them is UNKNOWN from
-     * anything in this repo, and guessing is how a tax form acquires a confident wrong number.
-     *
-     * `tp3_exemption_used` is NOT an input: that exemption was consumed against a PREVIOUS employer's
-     * pay and belongs on THEIR EA. `eaStatement` does not read it and must not start.
-     */
-    const taxableAllowances = round2(allowances - (exemptAllowances - nonCashExemptions));
-
-    const derived: Record<EaField, number> = {
-      grossSalary: withRouting('grossSalary', grossSalary),
-      bonus: withRouting('bonus', bonus),
-      allowances: withRouting('allowances', taxableAllowances),
-      gross: round2(gross),
-      mtd: round2(mtd),
-      cp38: round2(cp38),
-      zakat: round2(zakat),
-      epf: round2(epf),
-      socso: round2(socso),
-      eis: round2(eis),
-      skbbk: round2(skbbk),
-      // 6036dab7 — these had NO payroll source and zero was their derived value, because inventing a
-      // source for one is how a tax document acquires a figure nobody can trace.
-      //
-      // ea54fe6e GIVES TEN OF THEM A TRACEABLE SOURCE, AND ONLY A TRACEABLE ONE. `withRouting` adds
-      // nothing unless an admin mapped a pay item to that box AND the year is one we hold every month
-      // for; the money then comes from that item's own stamped line, so the figure traces to a payslip.
-      // Zero remains the value for every unmapped box, and an ea_override still overrides.
-      directorFee: withRouting('directorFee', 0),
-      tipsPerquisites: withRouting('tipsPerquisites', 0),
-      taxBorneByEmployer: withRouting('taxBorneByEmployer', 0),
-      esos: withRouting('esos', 0),
-      gratuity: withRouting('gratuity', 0),
-      arrears: withRouting('arrears', 0),
-      benefitsInKind: withRouting('benefitsInKind', nonCashEa.benefitsInKind),
-      livingAccommodation: withRouting('livingAccommodation', nonCashEa.livingAccommodation),
-      unapprovedFundRefund: withRouting('unapprovedFundRefund', 0),
-      compensation: withRouting('compensation', 0),
-      // Explicit Part C classifications transfer the processed amount out of Part B.
-      // Blank classification never infers a pension/annuity; amendments retain precedence.
-      pension: withRouting('pension', 0),
-      annuity: withRouting('annuity', 0),
-      // da4fc817 — Section D's four. `tp1Relief` is the one with a real source: the year's APPROVED
-      // declarations put through `tp1CountForYear`, which is the same rule the payroll feed reads (see
-      // core/tax-relief.ts's header on why a second sum is forbidden). No `throughMonth` — an EA covers
-      // the WHOLE year, where the feed asks month by month.
-      tp1Relief: round2(tp1ReliefTotal),
-      // donations and zakatOther still have no payroll source: donations through salary are not a payroll
-      // deduction in this system, and zakat paid OUTSIDE the salary is by definition not on a payslip.
-      donations: 0,
-      zakatOther: 0,
-      // r351 — childRelief IS derived now. See the long note on `childReliefFromPayroll` above for what
-      // reverses `da4fc817`'s decision and why the fallback is 0 (the renderer prints an empty rule for
-      // 0, which is the honest output for a year whose slips carry no relief snapshot at all).
-      childRelief: childReliefFromPayroll ?? 0,
-    };
+    const tp1ReliefTotal = (await eaTp1Totals(tx, { companyId: p.companyId, year: p.year, personIds: [info.personId] })).get(info.personId) ?? 0;
+    const catalogue = slips.length ? await eaCatalogue(tx) : [];
     // b7b22514 — AN AMENDMENT IS APPLIED TO EXACTLY ONE OF A TRANSFER YEAR'S FORMS.
     //
     // ea_override is keyed (employment, year, field) — it was designed when a year had one employer, so it
@@ -2245,50 +2591,11 @@ export async function eaStatement(
     // Every override row that exists today was written in a single-company world, so this is byte-identical
     // for them. Keying the table by company is the follow-up that makes a past employer's form amendable.
     const overridesApply = employerId === info.companyId && p.applyOverrides !== false;
-    const ovRows = overridesApply
-      ? await tx
-          .select({ field: eaOverride.field, amount: eaOverride.amount, reason: eaOverride.reason })
-          .from(informationReportRelation('ea_override',p.companyId,p.year))
-          .where(and(eq(eaOverride.employmentId, p.employmentId), eq(eaOverride.year, p.year)))
+    const overrideRows = overridesApply
+      ? (await eaOverrideRows(tx, { companyId: p.companyId, year: p.year, employmentIds: [p.employmentId] })).get(p.employmentId) ?? []
       : [];
-    // The original routing stamp remains evidence. Imported display-only lines cannot qualify.
-    if (correctedBases.size) {
-      const catalogue = await tx.select({code:payComponent.code,eaLine:payComponent.eaFormLine}).from(payComponent);
-      const mapping = new Map(catalogue.map(c => [c.code,c.eaLine]));
-      for (const original of originalSlips) {
-        const correction = correctedBases.get(original.id); if (!correction) continue;
-        if (!hasCompleteHistoricalEaProvenance([original],mapping))
-          throw new PayrollTaxBasisError('The corrected income has incomplete original EA routing evidence. Review the source before generating this tax report.');
-        const oldExemption = Object.entries(correction.basis.exemptionUsed).reduce((n,[code,value])=>code.startsWith('PCB_')?n+num(value):n,0);
-        const oldParts=eaIncomePartsForSource(original,oldExemption,mapping,EA_LINE_TO_FIELD,routingActive);
-        for (const field of EA_PART_B_COMPONENTS) derived[field]=round2(derived[field]-(oldParts[field]??0));
-        for (const item of correction.basis.items) {
-          if (item.latestTreatment==='Taxable remuneration deduction') { derived.grossSalary=round2(derived.grossSalary-item.amount);continue; }
-          if (!item.taxable) continue;
-          const classification=mapping.get(item.code)??null;
-          const target: EaField|undefined=classification===null?'grossSalary':(EA_LINE_TO_FIELD as Readonly<Record<string,EaField>>)[classification];
-          if (!target || !(EA_PART_B_COMPONENTS as readonly string[]).includes(target))
-            throw new PayrollTaxBasisError('A corrected taxable Pay Item needs a supported EA income mapping.');
-          derived[target]=round2(derived[target]+item.taxable);
-        }
-      }
-    }
-    const merged: Record<EaField, number> = { ...derived };
-    const overrides: EaOverrideEntry[] = [];
-    let grossOverridden = false;
-    for (const r of ovRows) {
-      const field = r.field as EaField;
-      if (!(EA_FIELDS as readonly string[]).includes(field)) continue; // defensive: ignore unknown discriminators
-      const amended = round2(num(r.amount));
-      overrides.push({ field, original: derived[field], amended, reason: r.reason });
-      merged[field] = amended;
-      if (field === 'gross') grossOverridden = true;
-    }
-    // Recompute the total from the (possibly amended) components, unless HR set `gross` directly.
-    // 6036dab7 — driven off EA_PART_B_COMPONENTS rather than a hand-written sum, so a Part B box added to
-    // the form cannot be left out of the form's own total. Every added component's baseline is 0, so this
-    // is arithmetically identical to `grossSalary + bonus + allowances` for every statement that exists.
-    if (!grossOverridden) merged.gross = round2(EA_PART_B_COMPONENTS.reduce((a, f) => a + merged[f], 0));
+    const { merged, overrides, exemptAllowances, taxBasisCorrections, routingActive, nonCashEa, unmappedPayItems, mappedFields } =
+      computeEaIncome({ year: p.year, slips, correctedBases, catalogue, tp1ReliefTotal, overrideRows });
 
     return {
       year: p.year,
@@ -2318,7 +2625,14 @@ export async function eaStatement(
         hiredOn: info.hiredOn,
         terminatedOn: info.terminatedOn,
         employeeNo: info.employeeNo ?? null,
-        jobTitle: asg?.jobTitle ?? null,
+        jobTitle:
+          asg?.positionTitle == null
+            ? null
+            : organisationChoiceLabel({
+                title: asg.positionTitle,
+                label: asg.positionLabel,
+                description: asg.positionDescription,
+              }) || null,
         passport: info.passport ?? null,
       },
       partB: {
@@ -2406,7 +2720,14 @@ export const MY_REPORTS: ReportDef[] = [
   // NOT "Borang A", and it never becomes Borang A by being renamed. What this produces is a contributions
   // listing whose wage column is GROSS PAY; Borang A wants the EPF-liable wage and is a different document
   // that now sits beside this one at shelfOrder 2. This keeps its honest name.
+  //
+  // Board 66175cd2 (plan r1) — OFF THE SCREENS, NOT OUT OF THE REGISTRY. The reporter asked for it to be removed
+  // from the EPF shelf as not useful for the filing workflow; Borang A and BBCD are the EPF forms. `shelf: false`
+  // hides it from the shelf, the Open Form step and Filing history's choice of forms to produce. It stays here:
+  // its `submission` drives the suspended-tenant statutory override, and its id is in the audit form list and
+  // in generations already recorded, which Filing history still lists.
   { id: 'my.epf', label: 'EPF contributions (KWSP)', cadence: 'monthly', scope: 'batch', periodKind: 'month', generate: epfReport,
+    shelf: false,
     descriptionKey: 'desc_epf', fidelity: 'figures', outputs: ['pdf', 'xlsx', 'csv', 'print'], shelfOrder: 1,
     submission: { body: 'epf', agency: 'EPF (KWSP)', channel: 'i-Akaun (Employer)', dueDayOfNextMonth: 15 } },
   // 9c8dad7a / 3aae0789 — BORANG A, built. It LEFT MY_PLANNED_FORMS and joined this list at the same
@@ -2432,6 +2753,10 @@ export const MY_REPORTS: ReportDef[] = [
     // r407 (item 4f45f9b0) — Open Form asks for the payroll cycles too, and Continue opens the form itself.
     // `borangAReport` honours `runSeqs` (r372/r373), which is the only reason this may be declared.
     runSelection: { action: '/payroll/borang-a/preview' },
+    // Board 66175cd2 — Open Form lists only the payroll months with processed EPF payroll for the company.
+    availablePeriods: epfFilablePeriods,
+    // Board 6bffcfc9 — the Detail Listing: the form's people a page at a time, through the form's own fold.
+    listing: borangAListing,
     submission: { body: 'epf', agency: 'EPF (KWSP)', channel: 'i-Akaun (Employer)', dueDayOfNextMonth: 15 } },
   // r411 (item 4f45f9b0) — BBCD, "Borang Bayaran Caruman Bulanan - Pita/Disket": the one-page cover for the
   // month's Borang A payment, laid out like the reporter's October sample.
@@ -2451,6 +2776,10 @@ export const MY_REPORTS: ReportDef[] = [
   { id: 'my.borang-bbcd', label: 'BBCD — Borang Bayaran Caruman Bulanan (KWSP)', cadence: 'monthly', scope: 'batch', periodKind: 'month', generate: borangAReport,
     descriptionKey: 'desc_borang_bbcd', fidelity: 'agency-layout', outputs: ['pdf', 'print'], shelfOrder: 4,
     runSelection: { action: '/payroll/borang-bbcd/preview' },
+    // Board 66175cd2 — the SAME list as Borang A: a BBCD is the cover of that month's Borang A.
+    availablePeriods: epfFilablePeriods,
+    // Board 6bffcfc9 — and the same Detail Listing: the BBCD's Amaun Caruman is that Borang A's total.
+    listing: borangAListing,
     submission: { body: 'epf', agency: 'EPF (KWSP)', channel: 'KWSP / Ejen Kutipan KWSP', dueDayOfNextMonth: 15 } },
   // SOCSO and EIS go up TOGETHER through ASSIST's combined contribution function — the reporter's words.
   // ONE `perkeso` shelf for the same reason: they are one filing, not two that happen to share a portal.
@@ -2482,6 +2811,8 @@ export const MY_REPORTS: ReportDef[] = [
   { id: 'my.borang-8a', label: 'Borang 8A — monthly contribution schedule (PERKESO)', cadence: 'monthly', scope: 'batch', periodKind: 'month', generate: borang8AReport,
     descriptionKey: 'desc_borang_8a', fidelity: 'agency-layout', outputs: ['pdf', 'print'], shelfOrder: 2,
     runSelection: { action: '/payroll/borang-8a/preview' },
+    // Board b8b9972e — the Detail Listing: the form's people a page at a time, through the 8A read itself.
+    listing: borang8AListing,
     submission: { body: 'perkeso', agency: 'PERKESO', channel: 'PERKESO ASSIST', dueDayOfNextMonth: 15 } },
   // r412 (item e74af58c, step 2) — BORANG 8B, built. It LEFT MY_PLANNED_FORMS (`perkeso.borang-8b`) and joined
   // this list at the same shelfOrder 3 it held there. PERKESO's PER. 44D form for contributions UNDER-paid
@@ -2509,7 +2840,30 @@ export const MY_REPORTS: ReportDef[] = [
   { id: 'my.sip-contribution', label: 'EIS (SIP) monthly contribution schedule (PERKESO)', cadence: 'monthly', scope: 'batch', periodKind: 'month', generate: sipContributionReport,
     descriptionKey: 'desc_sip_contribution', fidelity: 'figures', outputs: ['pdf', 'print'], shelfOrder: 4,
     runSelection: { action: '/payroll/sip-contribution/preview' },
+    // Board b8b9972e — the Detail Listing, through the same 8A read the schedule is re-shaped from.
+    listing: sipContributionListing,
     submission: { body: 'perkeso', agency: 'PERKESO', channel: 'PERKESO ASSIST', dueDayOfNextMonth: 15 } },
+  // Board b8b9972e — BORANG SIP 2 and BORANG SIP 2A, built, as TWO entries. They used to be one planned card,
+  // "SIP 2 / SIP 2A" (`perkeso.sip-2`, shelfOrder 6), and "Employee Registration Forms" (`perkeso.employee-registration`,
+  // shelfOrder 5) stood beside it with no form behind it; the reporter asked for the second to go and the first to
+  // become two forms. Each has its own id, label, description, read, renderer and routes, so selecting one can
+  // never draw the other.
+  //
+  // `cadence: 'event'` — a registration (SIP 2) or a notification (SIP 2A), not a monthly return; `scope: 'period'`,
+  // `periodKind: 'month'` — Company, Year and Month, and Continue opens the form (`preview`). NO `runSelection`:
+  // neither is drawn from a payroll run (only column (9)'s wage line reads the month's payslips). `fidelity:
+  // 'agency-layout'`: both are measured off PERKESO's own 2017 files. `dueDayOfNextMonth: null`: PERKESO names no
+  // monthly deadline for either; ASSIST is where employees are registered today.
+  { id: 'my.sip-2', label: 'Borang SIP 2 — Borang Pendaftaran Pekerja (PERKESO)', cadence: 'event', scope: 'period', periodKind: 'month', generate: sip2Report,
+    descriptionKey: 'desc_sip_2', fidelity: 'agency-layout', outputs: ['pdf', 'print'], shelfOrder: 5,
+    preview: { action: '/payroll/sip-2/preview' },
+    listing: sip2Listing,
+    submission: { body: 'perkeso', agency: 'PERKESO', channel: 'PERKESO ASSIST', dueDayOfNextMonth: null } },
+  { id: 'my.sip-2a', label: 'Borang SIP 2A — Borang Pemberitahuan Pekerja (PERKESO)', cadence: 'event', scope: 'period', periodKind: 'month', generate: sip2aReport,
+    descriptionKey: 'desc_sip_2a', fidelity: 'agency-layout', outputs: ['pdf', 'print'], shelfOrder: 6,
+    preview: { action: '/payroll/sip-2a/preview' },
+    listing: sip2aListing,
+    submission: { body: 'perkeso', agency: 'PERKESO', channel: 'PERKESO ASSIST', dueDayOfNextMonth: null } },
   // dueDayOfNextMonth null: the annual deadline was never stated to us. See ReportSubmission.
   //
   // ONE GENERATOR, TWO CATALOG ENTRIES. `cp8d` returns the Form E Part A headcounts (meta.summary, via
@@ -2933,10 +3287,11 @@ export const MY_PLANNED_FORMS: PlannedFormDef[] = [
   // that slot as `my.sip-contribution`. What it named that is NOT built is SIP 2 / SIP 2A, the EIS
   // registration forms, and those STAY planned, by their own name, below. The retired message keys are
   // marked "[retired r412 …]" in every locale rather than deleted.
-  { id: 'perkeso.employee-registration', labelKey: 'planned_perkeso_employee_registration', hintKey: 'planned_perkeso_employee_registration_hint', body: 'perkeso', cadence: 'event', shelfOrder: 5 },
-  // r412 — SIP 2 / SIP 2A stay planned (the approved plan): PERKESO's forms date from 2017 and still print the
-  // old RM4,000 wage limit, and PERKESO's 2025 guide registers employees through the ASSIST portal.
-  { id: 'perkeso.sip-2', labelKey: 'planned_perkeso_sip_2', hintKey: 'planned_perkeso_sip_2_hint', body: 'perkeso', cadence: 'event', shelfOrder: 6 },
+  // Board b8b9972e — `perkeso.employee-registration` STOOD HERE at shelfOrder 5 and is deliberately gone, and NOT
+  // because it was built: it was only a name with no form behind it, and the reporter asked for it to be removed. No
+  // employee record, registration history or other data was ever behind it. And `perkeso.sip-2` ("SIP 2 / SIP 2A")
+  // stood here at shelfOrder 6: it was BUILT, as TWO forms, `my.sip-2` and `my.sip-2a` in MY_REPORTS. All four message
+  // keys are marked "[retired b8b9972e …]" in every locale rather than deleted.
   // r224 — `lhdn.tp1` STOOD HERE and is deliberately gone: it was BUILT (the declaration screen at
   // /payroll/transactions/tp1 and the drawn form at lib/tp1-pdf.ts), so it left this list and joined
   // MY_STATUTORY_LINKS as `my.tp1` at the same shelfOrder 1, exactly as the two Borangs did before it.

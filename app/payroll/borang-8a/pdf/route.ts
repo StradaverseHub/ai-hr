@@ -16,6 +16,7 @@
  * the one deliberate act that writes an artefact.
  */
 import { renderBorang8APdf, borang8AFilename } from '@/lib/borang-8a-pdf';
+import { readPerkesoLogo } from '@/lib/agency-logo';
 import { NO_CONTRIBUTIONS, describeGaps, loadBorang8A } from '../shared';
 
 export const runtime = 'nodejs';
@@ -54,7 +55,7 @@ export async function GET(req: Request) {
     return new Response(`Cannot produce Borang 8A: ${describeGaps(loaded)}.`, { status: 422 });
   }
 
-  const pdf = await renderBorang8APdf(loaded.form);
+  const pdf = await renderBorang8APdf(loaded.form, { logo: readPerkesoLogo() });
   // r408 (item e74af58c) — THE PREVIEW IS THIS ROUTE, ASKED TO SHOW RATHER THAN SAVE. The in-app viewer
   // frames `?…&disposition=inline`: the same loader, the same gate, the same renderer, the same bytes —
   // only the header differs, so the form on screen IS the file Download saves. Any other value saves.

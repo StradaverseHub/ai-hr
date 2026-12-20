@@ -65,7 +65,8 @@ it('renders affected operational routes at desktop and mobile widths without pag
      expect(await help.getByRole('link',{name:en.roster.manageShiftsLink+' →'}).getAttribute('href')).toBe('/admin/attendance');
     }
     if(route==='/rewards'){
-     const link=page.getByRole('link',{name:en.nav.rewardsAllReviews,exact:true}).filter({visible:true});expect(await link.count()).toBeGreaterThan(0);expect(await link.last().getAttribute('href')).toBe('/rewards/reviews');
+     // Board 2a0572ae: the Reward Desk v42 Home (its own per-role rendered checks are test/reward-desk-v42-rendered.test.ts).
+     await page.getByTestId('reward-home-eyebrow').waitFor();expect(await page.getByTestId('reward-home-eyebrow').innerText()).toMatch(/COMPENSATION REVIEW/i);
     }
     const scrollable=await page.locator('main').evaluate(element=>element.scrollHeight>element.clientHeight+20);
     if(scrollable){await page.locator('main').evaluate(element=>{element.scrollTop=element.scrollHeight;});await page.screenshot({path:join(evidence,`operational-${key}-${device}-bottom.png`),fullPage:true});}

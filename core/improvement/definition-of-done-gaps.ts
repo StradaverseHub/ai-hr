@@ -37,6 +37,29 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'action:leave.adjustment.apply','action:notifications.email_preferences.save',
  ],
  'semantic,corpus':[
+ // a9cfdca9 (owner exception, 10 Dec 2026, "Record gap like siblings"; listed like 0735d1b7 and 6c833a14): Role / User Groups ships with its guide link
+ // (admin-users-roles-audit); a semantic read of access configuration would be a new AI guidance purpose.
+ 'page:/admin/security-center/roles',
+ // a8305c22 (owner exception, 14 Dec 2026, "List like siblings"; listed like a9cfdca9): Search Error ID ships with its guide link
+ // (admin-users-roles-audit); a semantic read of error records would be a new AI guidance purpose.
+ 'page:/admin/security-center/errors',
+ // 038c304b (owner exception, 26 Nov 2026, "List it like its siblings"): the CP38 Deduction page ships with its guide link;
+ // its semantic read would be a new AI guidance purpose, so it waits beside Zakat, Fixed, TP1 and TP3 until one is approved.
+ 'page:/payroll/transactions/cp38',
+ // 6c833a14 (owner exception, 4 Dec 2026, "List like siblings"): the Payroll Exclusion page ships with its
+ // guide link (admin-payroll-statutory); its semantic read would be a new AI guidance purpose, so it waits beside CP38.
+ 'page:/payroll/exclusion',
+ // f03e1456 (owner decision, 18 Dec 2026, "List beside siblings"; listed like 73772a36's Leave Management): the Leave
+ // Reasons page ships with its guide link (admin-leave-attendance); its semantic read would be a new AI guidance purpose.
+ 'page:/admin/leave-config/reasons',
+ // 6bffcfc9 (owner exception, 1 Dec 2026, "List like siblings"): the Borang A and BBCD Detail Listings ship with their guide
+ // links; their semantic reads would be a new AI guidance purpose, so they wait beside the Borang A and BBCD previews.
+ 'page:/payroll/borang-a/listing','page:/payroll/borang-bbcd/listing',
+ // Board b8b9972e (owner exception, 1 Dec 2026, "List like siblings"): Borang SIP 2 and SIP 2A previews and the Detail
+ // Listings of Borang 8A, the EIS (SIP) schedule, SIP 2 and SIP 2A ship with their guide links (admin-payroll-statutory);
+ // their semantic reads would be a new AI guidance purpose, so they wait beside the PERKESO previews until one is approved.
+ 'page:/payroll/borang-8a/listing','page:/payroll/sip-2/listing','page:/payroll/sip-2/preview',
+ 'page:/payroll/sip-2a/listing','page:/payroll/sip-2a/preview','page:/payroll/sip-contribution/listing',
  // Existing guide links now cover these routes; their remaining requirements stay explicit.
  'page:/lifecycle/v9','page:/tasks',
  // AI Centre restructure (owner decisions 26–29, 4 Nov 2026), truthfully: the setup co-pilot's page was this one by mistake
@@ -55,10 +78,15 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/claims/mileage','page:/admin/claims/reimbursements','page:/admin/holidays','page:/admin/leave-config/adjustments',
  'page:/admin/leave-config/approval-chains','page:/admin/leave-config/balance-health','page:/admin/leave-config/company-rules',
  'page:/admin/leave-config/earned-accrual','page:/admin/leave-config/generate','page:/admin/leave-config/leave-credit',
+ // d2736b4c part 1 (owner standing staging approval 2 Dec 2026, routine sibling-style exemption, applied 14 Dec 2026): the
+ // new approval workflow template page ships with its guide link (admin-leave-attendance), beside its parent above and the
+ // sibling /new pages; its semantic read would be a new AI guidance purpose, outside this change.
+ 'page:/admin/leave-config/approval-chains/new',
  // 50d9b809 (Shared Leave Groups card): the admin leave guide now links Leave Settings, so its guide gap closed and the
  // hub moved here from 'semantic,guide,corpus'. The new Shared Leave Groups page ships with no gap: its guide link, its
  // semantic entry (core/semantic-model/entities-leave-settings.ts) and its corpus turn (test/explainer-corpus.ts).
  'page:/admin/leave-config/settings',
+ // page:/admin/organization: restored with the Group structure page (board bdaae643 revision 2, owner exception 7 Dec 2026).
  'page:/admin/leave-config/types','page:/admin/lifecycle','page:/admin/loans','page:/admin/notice-board','page:/admin/organization',
  'page:/admin/personnel','page:/admin/personnel/duplicates','page:/admin/personnel/import','page:/admin/privacy',
  'page:/admin/rewards/access','page:/admin/scheduled-actions','page:/admin/settings/email',
@@ -76,7 +104,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/payroll/back-pay','page:/payroll/history-import','page:/payroll/payment-submission','page:/payroll/pcb-detail',
  'page:/payroll/statutory-adjustment','page:/payroll/statutory-detail','page:/payroll/statutory-forms',
  'page:/payroll/transaction-view','page:/payroll/transactions','page:/payroll/transactions/individual','page:/performance','page:/reports',
- 'page:/rewards','page:/roster',
+ 'page:/rewards','page:/roster','page:/support/desk','page:/support/tickets','page:/support/tickets/new',
  ],
  'semantic,guide':[
  'action:employees.bank.maintain',
@@ -105,8 +133,17 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/attendance/settings/registered-devices','page:/admin/attendance/settings/work-schedule-overtime','page:/admin/card-assignment',
  'page:/admin/holidays/groups','page:/admin/holidays/groups/new','page:/admin/holidays/replacements','page:/admin/job-descriptions',
  'page:/admin/job-descriptions/configuration','page:/admin/job-descriptions/new','page:/admin/leave','page:/admin/leave-approval',
+ // 9fc1a7ab Stage 1 (owner decision, 18 Dec 2026, "Yes, list them"): the new Employee Assignment and Leave Policy tabs of
+ // Leave Configuration ship beside these Leave Settings pages with the same three gaps; their semantic reads would be a new
+ // AI guidance purpose, outside this change.
+ 'page:/admin/leave-config/assignment',
  'page:/admin/leave-config/bf-import','page:/admin/leave-config/data-import','page:/admin/leave-config/entitlement-tables',
  'page:/admin/leave-config/history-import','page:/admin/leave-config/import','page:/admin/leave-config/leave-credit/rules',
+ // 73772a36 (owner decision, 17 Dec 2026, "List beside siblings"): the new Leave Management page ships beside these Leave
+ // Settings pages with the same three gaps; its semantic read would be a new AI guidance purpose, outside this change.
+ 'page:/admin/leave-config/leave-management',
+ // 9fc1a7ab: see Employee Assignment above.
+ 'page:/admin/leave-config/policy',
  'page:/admin/leave-config/records','page:/admin/leave-config/records/balances','page:/admin/leave-config/records/entitlement',
  'page:/admin/leave-config/special-setting','page:/admin/leave/adjustments','page:/admin/leave/application-rules',
  'page:/admin/leave/approval','page:/admin/leave/audit','page:/admin/leave/entitlements','page:/admin/leave/entitlements/archive',
@@ -115,21 +152,38 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/lifecycle/onboarding/groups','page:/admin/loans/new','page:/admin/locations/clocking/new',
  'page:/admin/notice-board/new','page:/admin/organization/new','page:/admin/pay-components','page:/admin/pay-components/new',
  'page:/admin/payroll-config','page:/admin/payroll-cycle','page:/admin/payroll-permissions','page:/admin/payroll-policy',
+ // 2b4ef17c (owner-approved plan, 18 Dec 2026, "list beside /admin/pay-components/new, sibling style"): Create New Policy
+ // moved off the list onto its own page, with the same three gaps as its list and the Pay Items /new page.
+ 'page:/admin/payroll-policy/new',
  'page:/admin/personnel/child-relief','page:/admin/personnel/import/history','page:/admin/personnel/new','page:/admin/personnel/profile-changes',
- 'page:/admin/personnel/settings','page:/admin/security-center','page:/admin/settings','page:/admin/settings/dashboard',
+ // Board 7288d2cc: the Security Center overview became a guarded forward stub, so page:/admin/security-center left the
+ // linkable pages and its entry closed.
+ 'page:/admin/personnel/settings','page:/admin/settings','page:/admin/settings/dashboard',
  // arrived via main 50ea2471
  'page:/admin/settings/entra',
  'page:/admin/settings/login',
+ // Board 0364a272 (owner decision, 14 December 2026, "List like siblings"): Organisation names, beside the other
+ // System Settings pages. Its semantic read would be a new AI guidance purpose, which the standing staging approval does not cover.
+ 'page:/admin/settings/organisation-names',
  'page:/admin/settings/movement','page:/admin/settings/movement/reasons','page:/admin/settings/movement/types/new',
  'page:/admin/settings/people-general','page:/admin/settings/profile-options','page:/admin/settings/system-labels',
  'page:/admin/settings/system-labels/profile-options','page:/admin/system-settings/approval-delegation','page:/admin/system-testing/new',
  'page:/admin/toil','page:/admin/users/access','page:/admin/users/create','page:/admin/users/function-access','page:/admin/users/invite',
+ // Board 0735d1b7 (owner decision, 28 November 2026, "List like siblings"): the duplicate-login and batch invitation pages
+ // carry the same three gaps as the Users pages above; recorded exception, not a precedent for new pages.
+ 'page:/admin/users/duplicates/email','page:/admin/users/duplicates/identity','page:/admin/users/duplicates/merge',
+ 'page:/admin/users/invitations/batch',
  'page:/admin/work-locations','page:/admin/work-locations/clocking/new','page:/admin/work-locations/new','page:/attendance/application-history',
  'page:/attendance/application-history/visible','page:/attendance/daily','page:/attendance/individual','page:/attendance/plan-ot/apply',
  'page:/control-tower/agents/allowances','page:/control-tower/agents/assistant','page:/control-tower/agents/features',
  'page:/control-tower/agents/provider',
  'page:/control-tower/agents/runs','page:/control-tower/agents/spending','page:/leave/credit-details',
- 'page:/leave/employee-records','page:/letters/approval','page:/letters/fields','page:/letters/generate','page:/letters/generate/new',
+ 'page:/leave/employee-records',
+ // Board 60c7dca0 (Leave › Request on Behalf / Approve on Behalf): listed beside the other Leave pages with the same three
+ // gaps, pending the owner's choice between this listing and closing them with AI reads as 96a54ed2 later did. Filing and
+ // deciding on behalf stay human-only; neither page has a semantic read yet.
+ 'page:/leave/on-behalf/approve','page:/leave/on-behalf/request',
+ 'page:/letters/approval','page:/letters/fields','page:/letters/generate','page:/letters/generate/new',
  'page:/letters/register','page:/letters/reports','page:/letters/settings','page:/letters/settings/automation','page:/letters/settings/policy',
  'page:/letters/templates','page:/letters/templates/new','page:/lifecycle/acknowledgement','page:/lifecycle/onboarding/checklists',
  'page:/lifecycle/requisitions/onboarding','page:/me/calendar','page:/me/ea','page:/me/home','page:/me/letters',
@@ -148,7 +202,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/performance/calibration/talent-box','page:/performance/competency','page:/performance/competency/team','page:/performance/department',
  'page:/performance/feedback','page:/performance/home','page:/performance/leaders','page:/performance/led','page:/performance/my',
  'page:/performance/my/kpis','page:/performance/plan','page:/performance/plan/profile','page:/performance/plan/team','page:/performance/team',
- 'page:/performance/team/kpis','page:/performance/workspace','page:/reports/employee-master','page:/rewards/approvals','page:/roster/exceptions',
+ 'page:/performance/team/kpis','page:/performance/workspace','page:/reports/employee-master','page:/roster/exceptions',
  'page:/roster/import','page:/system-testing',
  ],
  'semantic,readiness,corpus':[

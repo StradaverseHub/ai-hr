@@ -1,4 +1,5 @@
-export type MovementPageMode='history'|'new'|'correct-hire'|'edit'|'view';
+/** Board f3d30999 — 'delete-correction': the review and reason before an Information corrected line is deleted. */
+export type MovementPageMode='history'|'new'|'correct-hire'|'edit'|'view'|'delete-correction';
 export type MovementPageContext={showCorrected?:string;from?:string};
 export function movementHistoryHref(employmentId:string,context:MovementPageContext={}){
  const query=new URLSearchParams({tab:'careerMovement'});
@@ -7,9 +8,15 @@ export function movementHistoryHref(employmentId:string,context:MovementPageCont
  return `/admin/personnel/${encodeURIComponent(employmentId)}?${query}#section-assignment-history`;
 }
 export function movementPageHref(employmentId:string,mode:MovementPageMode,eventId?:string,context:MovementPageContext={}){
- const path=`/admin/personnel/${encodeURIComponent(employmentId)}/movement/${mode}${mode==='edit'||mode==='view'?`/${encodeURIComponent(eventId??'')}`:''}`;
+ const path=`/admin/personnel/${encodeURIComponent(employmentId)}/movement/${mode}${mode==='edit'||mode==='view'||mode==='delete-correction'?`/${encodeURIComponent(eventId??'')}`:''}`;
  const query=new URLSearchParams();
  if(context.showCorrected==='1')query.set('showCorrected','1');
  if(context.from==='org')query.set('from','org');
  return path+(query.size?`?${query}`:'');
+}
+/** Board 87938611 — Employment History with an Information corrected event's Edit opened (`editCorrection`): a
+ *  refusal that names the correction links straight to its Edit. `hash` keeps the line in view when it has one. */
+export function correctionEditHref(employmentId:string,eventId:string,context:MovementPageContext={},hash?:string){
+ const base=movementPageHref(employmentId,'history',undefined,context);
+ return `${base}${base.includes('?')?'&':'?'}editCorrection=${encodeURIComponent(eventId)}${hash?`#${hash}`:''}`;
 }

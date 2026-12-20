@@ -395,7 +395,8 @@ describe('4e403268 · day-by-day writes', () => {
     ).rejects.toBeInstanceOf(InvalidTxnSourceError);
     expect(await listIndividualTxns(a, { batchId })).toHaveLength(0);
     expect(isTxnSource('telepathy')).toBe(false);
-    expect([...TXN_SOURCES]).toEqual(['manual', 'attendance', 'leave', 'import', 'system']);
+    // Board 6e7d2d2f adds 'submission': rows transferred from a Payroll Transaction Submission.
+    expect([...TXN_SOURCES]).toEqual(['manual', 'attendance', 'leave', 'import', 'system', 'submission']);
   });
 
   /**

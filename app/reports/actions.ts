@@ -8,6 +8,7 @@ import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/session';
 import { isAdmin } from '@/lib/authz';
 import { allowedCompanies } from '@/core/read';
+import { isRoleCovered } from '@/core/admin-company-scope';
 import { getScopeIds } from '@/lib/scope';
 import {
   getCustomReport,
@@ -29,7 +30,7 @@ const BASE = '/reports';
 
 async function scope() {
   const s = await getSession();
-  const allowed = await allowedCompanies(s);
+  const allowed = (await allowedCompanies(s)).filter(isRoleCovered);
   const scopeIds = await getScopeIds(allowed.map((c) => c.id));
   return { s, scopeIds };
 }

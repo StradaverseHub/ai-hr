@@ -12,8 +12,12 @@
  */
 import type { Tx } from '../../db/client';
 import { holiday, leaveType } from '../../db/schema';
+import { seededLeaveTypeAiSensitive } from '../../core/ai-sensitive-names';
+import { leaveCategoryFor } from '../../lib/leave-category';
 import { MY_LEAVE_TYPES } from './leave';
-import { MY_HOLIDAYS_2026, MY_STATE_HOLIDAYS_2026 } from './holidays';
+import { MY_HOLIDAY_CALENDARS } from './holidays';
+import { packHolidayValues } from '../../core/holiday-pack-rows';
+import { todayInKualaLumpur } from '../../lib/hr-date';
 
 /**
  * Seed the MY leave-type catalog + public-holiday calendar for one tenant. Tenant-scoped tables
@@ -39,20 +43,38 @@ export async function seedReferenceDataMY(tx: Tx, tenantId: string): Promise<Rec
         requiresDocument: lt.requiresDocument ?? false,
         sendToPayroll: lt.sendToPayroll ?? !lt.paid,
         i18n: lt.i18n ?? null,
+        // AI-native S6b: the frozen word-list rule migration 9500 applied to existing tenants, so a new tenant's
+        // catalogue is marked exactly as an existing tenant's was (core/ai-sensitive-names.ts).
+        aiSensitive: seededLeaveTypeAiSensitive(lt.name, lt.i18n ?? null),
+        // 030d6d8d: the category the one rule (lib/leave-category.ts) gives the type's name, as migration 10030 placed
+        // an existing tenant's catalogue. The catalogue carries no role, so the name decides.
+        category: leaveCategoryFor({ role: null, name: lt.name }),
       })
       .returning({ id: leaveType.id });
     leaveTypeIds[lt.code] = row.id;
   }
 
-  // National (state null = applies everywhere) then the state-specific subset (ADR-0038 2C).
-  for (const h of MY_HOLIDAYS_2026) {
-    await tx.insert(holiday).values({ tenantId, country: 'MY', state: null, holidayDate: h.date, name: h.name });
-  }
-  for (const h of MY_STATE_HOLIDAYS_2026) {
-    await tx
-      .insert(holiday)
-      .values({ tenantId, country: 'MY', state: h.state ?? null, holidayDate: h.date, name: h.name });
-  }
+  // National (state null = applies everywhere) then the state-specific subset (ADR-0038 2C), for the current year and
+  // the next (0c726f32): a customer provisioned in December starts with next year's published calendar too. A year with
+  // no published table (MY_HOLIDAY_CALENDARS) adds nothing. One insert: a new tenant has no employees yet, so the
+  // replacement-holiday re-queue each row fires (migration 0547) has nothing to queue.
+  const rows = seedHolidayYears(todayInKualaLumpur()).flatMap((year) => {
+    const calendar = MY_HOLIDAY_CALENDARS[year];
+    return calendar ? [...calendar.national, ...calendar.state].map((h) => ({ tenantId, ...packHolidayValues(h) })) : [];
+  });
+  // 2f9fa1de (migration 10230): the state rows of a holiday the table publishes for several states share one set id,
+  // so the Holidays list shows it once; national rows and a one-state holiday stay a set of their own row (NULL).
+  const perHoliday = new Map<string, number>();
+  for (const r of rows) if (r.state !== null) perHoliday.set(`${r.holidayDate}|${r.name}`, (perHoliday.get(`${r.holidayDate}|${r.name}`) ?? 0) + 1);
+  const setIds = new Map([...perHoliday].filter(([, n]) => n > 1).map(([key]) => [key, globalThis.crypto.randomUUID()] as const));
+  const withSets = rows.map((r) => ({ ...r, holidaySetId: r.state !== null ? (setIds.get(`${r.holidayDate}|${r.name}`) ?? null) : null }));
+  if (withSets.length) await tx.insert(holiday).values(withSets);
 
   return leaveTypeIds;
+}
+
+/** 0c726f32 — the years provisioning seeds: the current HR year (lib/hr-date, Kuala Lumpur) and the next. */
+export function seedHolidayYears(today: string): number[] {
+  const year = Number(today.slice(0, 4));
+  return [year, year + 1];
 }

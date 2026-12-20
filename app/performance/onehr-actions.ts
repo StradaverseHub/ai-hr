@@ -201,7 +201,7 @@ export async function lockGroupPeopleAction(f:FormData){
 /** The Group performance list: a changed call may carry the Group Chief's reason (optional under APR-022); a given one is stored. */
 export async function changeGroupBandAction(sessionId:string,revision:number,reviewId:string,band:PMBand,reason:string){
  const s=await getSession();
- try{const v=await perf.getOnehrCalibration(s,sessionId);if(v.session.tier!=='group')throw Error('This action belongs to Group calibration.');await perf.saveOnehrCalibration(s,sessionId,revision,{reviewId,axis:'performance',performance:band,potential:null,performanceNote:reason,potentialNote:''});revalidateAssessmentWorkspace();return {ok:true as const};}catch(error){return {error:await actionError(error)};}
+ try{const v=await perf.getOnehrCalibration(s,sessionId);if(v.session.tier!=='group')throw Error('This action belongs to the calibration group.');await perf.saveOnehrCalibration(s,sessionId,revision,{reviewId,axis:'performance',performance:band,potential:null,performanceNote:reason,potentialNote:''});revalidateAssessmentWorkspace();return {ok:true as const};}catch(error){return {error:await actionError(error)};}
 }
 /** Reversible Talent Box saves refresh the same route, retaining the person's list filters. */
 export async function saveCalibrationBandAction(f:FormData){

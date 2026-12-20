@@ -71,7 +71,11 @@ function codeWithoutComments(src: string): string {
  */
 // '/admin/ai' forwards to AI management › Provider, where the requireAdmin guard applies.
 // '/rewards/[unitId]/setup' (70d5e7c5) only forwards old links to Configuration › Review Set-up, which applies its own guard.
-const REDIRECT_ONLY_ROUTES = ['/admin/ai', '/payroll/transactions/tp1/[year]', '/rewards/[unitId]/setup'] as const;
+// Board 606b13aa: the old Off-Cycle raise and settings addresses open the v42 Off-Cycle page.
+// Boards 3d3b46d4 + 7662ab33: the Review Set-up list address opens Cycle readiness › Companies, which applies its own guard.
+// Board ab2ec873: All reviews opens Approvals › List and Promotion nominations opens Approvals › Promotions; each
+// destination applies its own guard and refuses anyone without access.
+const REDIRECT_ONLY_ROUTES = ['/admin/ai', '/admin/rewards/review-setup', '/payroll/transactions/tp1/[year]', '/rewards/[unitId]/setup', '/rewards/offcycle/new', '/rewards/offcycle/settings', '/rewards/promotions', '/rewards/reviews'] as const;
 
 /** An actual awaited call, not a comment/string bearing an auth helper's name. */
 function hasAssistantSessionGuard(source:string){
@@ -239,7 +243,7 @@ describe('function-access registry (lib/permissions)', () => {
     for(const source of ['', '// await getBrowserCommandSession();', 'const label="await getBrowserCommandSession()";', 'function Layout(){getBrowserCommandSession();return null;}'])expect(hasAssistantSessionGuard(source)).toBe(false);
     const screen=SCREENS.find(row=>row.screenKey==='assistantWorkspace');expect(screen).toMatchObject({guard:'assistantSession',labelKey:'nav.assistant',hasScopeNote:true});
     // Exact source-reviewed mounted inventory, independent of SCREENS and guardedRoutes().
-    // All53 routes share the real authenticated layout; narrower record/effect owners remain current.
+    // All54 routes share the real authenticated layout; narrower record/effect owners remain current.
     const expectedAssistantRoutes = [
       '/assistant',
       '/assistant/approvals',
@@ -256,6 +260,8 @@ describe('function-access registry (lib/permissions)', () => {
       '/assistant/employee-drafts',
       '/assistant/family',
       '/assistant/fixed-item-archive',
+      // AI-native S7: AI Centre › AI helpers (the person's own helpers, Run now and runs).
+      '/assistant/helpers',
       '/assistant/hr',
       '/assistant/knowledge-base',
       '/assistant/leave',

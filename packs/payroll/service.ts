@@ -46,6 +46,7 @@ export * from '../../core/payroll-policy-config';
 export * from '../../core/payroll-individual-txn';
 export * from '../../core/payroll-run-group';
 export * from '../../core/payroll-view';
+export * from '../../core/payroll-run-outstanding';
 export * from '../../core/payroll-self-metadata';
 export * from '../../core/payroll-readiness';
 export * from '../../core/payroll-history-import';
@@ -54,6 +55,7 @@ export {requestPayrollHistoryConfirm,requestPayrollHistoryRevert,payrollHistoryJ
 export * from '../../core/payroll-permissions-admin';
 export * from '../../core/pay-components';
 export * from '../../core/pay-rule';
+export * from '../../core/overtime-pattern-pay-item';
 export * from '../../core/pay-rule-ai';
 export * from '../../core/cp38';
 export * from '../../core/ea-override';
@@ -70,6 +72,11 @@ export * from '../../core/back-pay';
 export * from '../../core/payroll-attendance-allowance';
 
 export * from '../../core/payroll-overtime-pattern';
+
+// Board 6c833a14 — Payroll Exclusion: employees kept in Personnel but not paid through payroll for an effective period.
+export * from '../../core/payroll-exclusion';
+// Board 34beedcd — Payroll Exclusion's Add Employee window: candidates, filter choices, Review and Exclude for many.
+export * from '../../core/payroll-exclusion-bulk';
 
 // Own-profile read surfaces; no administrative mutations are re-exported here.
 export {listEmploymentPayComponents} from '../../core/pay-components';
@@ -91,7 +98,7 @@ export * from '../../core/pay-formula';
 export * from '../../core/pay-formula-runtime';
 export * from '../../core/payroll-formula-inputs';
 export * from '../../core/payroll-tax-basis';
-export {requestTaxBasisGroupPreview,requestTaxBasisGroupConfirmation,readTaxBasisGroupProgress,listQueuedTaxBasisRuns} from '../../core/payroll-tax-basis-group';
+export {requestTaxBasisGroupPreview,requestTaxBasisGroupConfirmation,readTaxBasisGroupProgress,listQueuedTaxBasisRuns,listTaxBasisJobs,readTaxBasisJobRefresh} from '../../core/payroll-tax-basis-group';
 
 export * from '../../core/payroll-employment-eligibility';
 export {draftPayFormula} from '../../core/pay-formula-ai';
@@ -106,9 +113,15 @@ export { payComponentCompanyChoices, PayComponentCompanyError } from '../../core
 
 export {payrollHistoryMaintenanceRecords,payrollHistoryMaintenanceRecord} from '../../core/payroll-history-maintenance-read';
 export {previewPayrollHistoryMaintenance} from '../../core/payroll-history-maintenance';
-export type {PayrollHistoryUploadMaintenance,PayrollHistoryMaintenanceRecord,PayrollHistoryMaintenanceDetail,PayrollHistoryMaintenancePage,PayrollHistoryMaintenanceQuery,PayrollHistoryMaintenanceRequest,PayrollHistoryMaintenancePreview} from '../../lib/payroll-history-maintenance';
+export type {PayrollHistoryUploadMaintenance,PayrollHistoryMaintenanceRecord,PayrollHistoryMaintenanceDetail,PayrollHistoryMaintenancePage,PayrollHistoryMaintenanceQuery,PayrollHistoryMaintenanceRequest,PayrollHistoryMaintenancePreview,PayrollHistoryRevertScope} from '../../lib/payroll-history-maintenance';
 
 /** Correction-aware read contract for country report producers; callers retain their tenant transaction. */
 export {readEffectiveTaxBasesTx,type TaxBasisCorrectionRef} from '../../core/payroll-tax-basis-read';
 
 export {readDraftTaxReadiness,requestDraftTaxReadiness} from '../../core/payroll-draft-tax-readiness';
+
+// 6e7d2d2f (migration 10180) — Payroll › Transaction Submission, stage 1: submitter grants, submissions, review and the
+// transfer into Individual Transaction (bulk-job kind payroll_txn_submission_transfer).
+export * from '../../core/payroll-txn-submission';
+// 6e7d2d2f (10210): a file of more than 2,000 rows is added by the background import job, kept beside the transfer.
+export {payrollTxnSubmissionImportJobHandler,payrollTxnSubmissionTransferJobHandler,transferErrorCode} from '../../core/payroll-txn-submission-transfer';

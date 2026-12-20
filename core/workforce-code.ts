@@ -25,7 +25,8 @@ export async function setWorkforceEmployeeCode(ctx:SessionContext,p:{employmentI
  }catch(error){
   if(pgSqlState(error)==='42501')throw new WorkforceAccessError();
   if(pgSqlState(error)==='40001')throw new WorkforceRecordChangedError();
-  if(pgSqlState(error)==='23505'){
+  // 23P01: the one-person-per-Employee-ID exclusion (migration 9690, a1412a3d) is the race net behind the claim.
+  if(pgSqlState(error)==='23505'||pgSqlState(error)==='23P01'){
    if(pgErrorChain(error).some(link=>link.message==='employee_code_claim_draft'))throw new WorkforceCodeValidationError(`Employee ID "${code}" is reserved by a draft employee record`);
    throw new WorkforceCodeValidationError(`Employee ID "${code}" is already in use`);
   }

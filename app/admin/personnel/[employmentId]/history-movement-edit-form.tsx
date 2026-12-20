@@ -7,6 +7,9 @@ import { Button, Field, inputCls } from '@/components/ui';
 import { personnelFormChoices, personnelFormLabel, personnelWorkflowControl, personnelWorkflowInput } from '@/lib/personnel-form-contract';
 import { MOVEMENT_FORM_IDS } from '@/lib/movement-form-contract';
 import { DateField } from '@/components/ui/date-field';
+import { ChoiceSelect } from '@/components/ui/choice-select';
+import { legacyChoice } from '@/components/ui/choice-options';
+import { sortChoicesByLabel } from '@/lib/organisation-choice-label';
 import type { HistoryDateFacts, HistoryValues } from '@/core/movement-history';
 import type { MovementOrgScope, MovementOption } from './movement-new-event';
 import type { MovementPageContext } from '@/lib/personnel-movement-navigation';
@@ -67,28 +70,54 @@ export function HistoryMovementEditForm({
             label={t('columns.effectiveDate')} className={inputCls} />
         </label>
         <Field label={t('field.company')}>
-          <select name="history.companyId" className={inputCls} value={companyId}
-            onChange={(event) => {
-              setCompanyId(event.target.value);
+          {/* 9d152a92 — every list here follows the 5-choice rule: fewer than 5 is a plain select, 5 or more opens
+              with a search box. Changing Company still blanks the placement below it. */}
+          <ChoiceSelect name="history.companyId" className={inputCls} value={companyId}
+            onChange={(next) => {
+              setCompanyId(next);
               setOrganisation((existing) => ({ employmentType: existing.employmentType }));
-            }}>
-            <option value="">{t('form.historyUnchanged')}</option>
-            {companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
-          </select>
+            }}
+            blank={t('form.historyUnchanged')}
+            options={companies.map((company) => ({ value: company.id, label: company.name }))}
+            searchPlaceholder={t('form.searchPlaceholder')}
+            noResultsLabel={t('form.noResults')} />
         </Field>
-        {fields.map(([field, label, options]) => (
-          <Field key={field} label={label}>
-            <select name={`history.${field}`} className={inputCls}
-              value={organisation[field] === null ? '__clear__' : organisation[field] ?? ''}
-              onChange={(event) => setOrganisation((current) => ({
-                ...current, [field]: event.target.value === '__clear__' ? null : event.target.value,
-              }))}>
-              <option value="">{t('form.historyUnchanged')}</option>
-              {field !== 'departmentId' && field !== 'employmentType' && <option value="__clear__">{t('form.none')}</option>}
-              {options.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
-            </select>
-          </Field>
-        ))}
+        {fields.map(([field, label, options]) => {
+          const value = organisation[field] === null ? '__clear__' : organisation[field] ?? '';
+          const change = (next: string) => setOrganisation((current) => ({ ...current, [field]: next === '__clear__' ? null : next }));
+          if (field === 'employmentType') return (
+            <Field key={field} label={label}>
+              {/* de4294b2 — a short curated order, kept. */}
+              <ChoiceSelect name={`history.${field}`} className={inputCls} value={value} onChange={change}
+                blank={t('form.historyUnchanged')}
+                options={options.map((option) => ({ value: option.id, label: option.name }))}
+                searchPlaceholder={t('form.searchPlaceholder')}
+                noResultsLabel={t('form.noResults')} />
+            </Field>
+          );
+          // de4294b2 — A to Z. The empty row stays "Leave unchanged"; "None" (__clear__) is placed FIRST so it sits
+          // right under it rather than sorting into the alphabet, and (9d152a92) it is not one of the counted
+          // choices. Department offers no None, so its null-before sentinel shows as unchanged, as it did.
+          // A stored id the company's list no longer offers stays as its "(existing value)" row, as it did.
+          const rows = [
+            ...(field === 'departmentId' ? [] : [{ value: '__clear__', label: t('form.none'), uncounted: true }]),
+            ...sortChoicesByLabel(options.map((option) => ({ value: option.id, label: option.name }))),
+          ];
+          const shown = field === 'departmentId' && value === '__clear__' ? '' : value;
+          return (
+            <Field key={field} label={label}>
+              {/* Remounted per company: the list (and so search box or not) belongs to the company chosen. */}
+              <ChoiceSelect key={`${field}:${companyId}`} name={`history.${field}`} className={inputCls}
+                value={shown}
+                options={rows}
+                blank={t('form.historyUnchanged')}
+                legacy={legacyChoice(shown, rows, (stored) => `${stored} ${root('people.detail.optionLegacySuffix')}`)}
+                searchPlaceholder={t('form.searchPlaceholder')}
+                noResultsLabel={t('form.noResults')}
+                onChange={change} />
+            </Field>
+          );
+        })}
         <HistoryMovementDateFields behaviour="entityTransfer" dates={dates} />
         {historyPayAllowed && <HistoryMovementPayFields pay={pay} />}
         <label className="space-y-1 text-sm"><span>{t('columns.remarks')}</span>

@@ -223,11 +223,13 @@ describe('My Team current scope and canonical projection',()=>{
   expect(bulk.get(subject.employmentId)).toEqual(individual);
   expect(bulk.get(downline.employmentId)).toEqual(await attendanceForEmploymentRange(managerCtx,downline.employmentId,week.from,week.to));
  });
- it('employee balance visibility hides available without inventing zero or subtracting pending twice',async()=>{
+ it('bcf3c0ce — a view setting stored before the change no longer hides the team\'s available or pending figures',async()=>{
+  const shown=(await readMyTeam(managerCtx,query)).employees.find(e=>e.employmentId===subject.employmentId)!;
   await owner.db.update(schema.leaveType).set({essViewConfig:{available:false,pendingApproval:false}}).where(eq(schema.leaveType.id,b.annualLeaveTypeId));
   const snapshot=await readMyTeam(managerCtx,query),employee=snapshot.employees.find(e=>e.employmentId===subject.employmentId)!;
-  expect(employee.annualAvailable).toBeNull();
-  expect(employee.balances.find(bal=>bal.leaveTypeId===b.annualLeaveTypeId)).toMatchObject({available:null,pending:null});
+  expect(employee.annualAvailable).not.toBeNull();expect(employee.annualAvailable).toEqual(shown.annualAvailable);
+  const row=employee.balances.find(bal=>bal.leaveTypeId===b.annualLeaveTypeId)!;
+  expect(row.available).not.toBeNull();expect(row.pending).not.toBeNull();
  });
 });
 
@@ -443,7 +445,7 @@ describe('My Team attendance review is per user, observation and fresh authority
 describe('My Team canonical balance and independent reader integration',()=>{
  it('consumes shared annual reservations exactly once before and after the actual borrower decision',async()=>{
   const admin=adminCtx(b);await setLeaveApprovalPolicy(admin,{companyId:b.companyId,levels:['direct_manager']});
-  const borrower=await createLeaveType(admin,{code:`SYN_BORROW_${randomUUID().slice(0,8).toUpperCase()}`,name:'Synthetic Annual borrower',paid:true});
+  const borrower=await createLeaveType(admin,{category:'statutory',code:`SYN_BORROW_${randomUUID().slice(0,8).toUpperCase()}`,name:'Synthetic Annual borrower',paid:true});
   await updateLeaveType(admin,{id:borrower.id,name:'Synthetic Annual borrower',balanceSourceTypeId:b.annualLeaveTypeId});
   const next=addDaysIso(weekRangeOf(today).from,7);
   const borrowed=await requestLeave(admin,{employmentId:subject.employmentId,leaveTypeId:borrower.id,startDate:next,endDate:addDaysIso(next,1)});

@@ -1,5 +1,9 @@
 /** Resignation catalogue. V9 leaver-case triggers remain owned by V9; these events belong to module off's resignation subject. */
 import type {AutomationModuleCatalogue} from '../catalogue';
+import {ORGANISATION_NAME_DEFAULTS} from '../../organisation-names';
+
+/** The top parent group's name, as the catalogue shows it until the tenant's own names fill it. */
+const GROUP=ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'];
 export const OFFBOARDING_LETTER_TRIGGERS = ['signRequest','sentBack','released'] as const;
 export const OFFBOARDING_NOTIFY_TRIGGERS = [...OFFBOARDING_LETTER_TRIGGERS,'offerDue'] as const;
 export const OFFBOARDING_DECISION_TRIGGERS = ['submitted','rejected','offerDeclined'] as const;
@@ -19,7 +23,7 @@ export const OFFBOARDING_AUTOMATION_CATALOGUE: AutomationModuleCatalogue = {
  ],
  skipWhen:[{id:'never',label:'Never skip'},{id:'caseClosed',label:'The case is already closed'},{id:'noPbp',label:'Retired PBP condition — reconcile named routing'}],
  conditionFields:[
-  {id:'businessGroup',label:'Business group',ops:['is','isNot']},{id:'company',label:'Company',ops:['is','isNot']},
+  {id:'businessGroup',label:GROUP,ops:['is','isNot']},{id:'company',label:'Company',ops:['is','isNot']},
   {id:'department',label:'Department',ops:['is','isNot']},{id:'jobTitle',label:'Job title',ops:['is','isNot']},{id:'jobGrade',label:'Job grade',ops:['is','isNot']},
   {id:'baseIncrement',label:'Base increment %',ops:['gte','lte'],triggers:OFFBOARDING_OFFER_FACT_TRIGGERS},
   {id:'document',label:'Document',ops:['is','isNot'],triggers:OFFBOARDING_LETTER_TRIGGERS},
@@ -33,7 +37,7 @@ export const OFFBOARDING_AUTOMATION_CATALOGUE: AutomationModuleCatalogue = {
   {id:'person',label:'Named people',kind:'person'},{id:'pendingStep',label:'Whoever’s letter step is pending',kind:'pending'}],
  mergeFields:[
   {key:'employee.id',label:'Employee ID',group:'Profile'},{key:'employee.name',label:'Full name',group:'Profile'},
-  {key:'company.name',label:'Company',group:'Organisation'},{key:'employee.businessGroup',label:'Business group',group:'Organisation'},
+  {key:'company.name',label:'Company',group:'Organisation'},{key:'employee.businessGroup',label:GROUP,group:'Organisation'},
   {key:'employee.department',label:'Department',group:'Organisation'},{key:'employee.position',label:'Position',group:'Organisation'},
   {key:'employee.grade',label:'Grade',group:'Organisation'},{key:'employee.supervisor',label:'Direct superior',group:'Organisation'},
   {key:'employee.salary',label:'Current base salary',group:'Pay'},

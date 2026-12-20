@@ -8,7 +8,7 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import type {SessionContext} from '../db/client';
 import {projectMineLeaveBalance} from '../core/assistant-leave-projection';
-import {resolveEssView} from '../core/ess-view';
+import {essViewHiding} from './helpers/ess-view-map';
 import {DisclosureLedger,discloseToolOutput} from '../core/harness/disclosure';
 import {HARNESS_TEST_ONLY,runTurn} from '../core/harness/runner';
 import {InMemoryTaskMemoryStore} from '../core/harness/memory';
@@ -19,10 +19,11 @@ import {MODULE_AGENT_CAPABILITIES} from '../lib/ai/module-agents';
 import {executeCanonicalSpecialist} from '../lib/ai/module-specialists';
 import {FICTIONAL,fakeTools} from './harness-ratchet/fake-tools';
 import {scriptedModel} from './harness-ratchet/scripted-model';
+import {openDisclosure} from './helpers/turn-disclosure';
 
 const ANNUAL='22222222-2222-4222-8222-222222222222',MEDICAL='44444444-4444-4444-8444-444444444444',UNPAID='55555555-5555-4555-8555-555555555555';
 const balance=(leaveTypeId:string,leaveType:string,days:number,hidden:Record<string,boolean>|null)=>projectMineLeaveBalance({leaveTypeId,leaveType,
- accrued:days,taken:0,pending:0,balance:days,available:days,essView:resolveEssView(hidden),sharedBalance:null});
+ accrued:days,taken:0,pending:0,balance:days,available:days,essView:essViewHiding(hidden),sharedBalance:null});
 /** Annual Leave shown in full, Medical Leave hiding its brought-forward and forfeited lines, Unpaid Leave with nothing. */
 const balances=()=>[balance(ANNUAL,'Annual Leave',17.25,null),balance(MEDICAL,'Medical Leave',11.5,{broughtForward:false,forfeited:false}),balance(UNPAID,'Unpaid Leave',0,null)];
 const balancesOutcome=()=>({ok:true,employments:[{employmentId:FICTIONAL.ownEmployment,company:FICTIONAL.company,balances:balances()}]});
@@ -30,12 +31,15 @@ type Row=Record<string,unknown>;
 const rowsOf=(value:unknown)=>(value as {employments:{balances:Row[]}[]}).employments[0].balances;
 const byType=(rows:readonly Row[],leaveType:string)=>{const row=rows.find(candidate=>candidate.leaveType===leaveType);if(!row)throw Error('Missing '+leaveType+' row.');return row;};
 const FIGURE=/^(\{\{F\d+\}\}) \(([^)]+)\)$/;
+/** AI-native S6b: these fixtures' sensitive marks are cleared, so the rows can be found by name; the mark is tested in
+ * test/harness-type-marks.test.ts. */
+const RELEASED=openDisclosure('Annual Leave','Medical Leave','Unpaid Leave');
 const figure=(ledger:DisclosureLedger,value:unknown)=>{const match=FIGURE.exec(String(value));if(!match)throw Error('Not a figure placeholder: '+String(value));
  return{placeholder:match[1],band:match[2],value:ledger.figures.get(match[1])?.value};};
 
 describe('my_leave_balances as the model reads it',()=>{
  it('carries no withheld flag; Medical Leave keeps its available figure and names only accrued and balance as not shown',()=>{
-  const ledger=new DisclosureLedger('me'),{value,applied}=discloseToolOutput('my_leave_balances','leave_balance',balancesOutcome(),ledger);
+  const ledger=new DisclosureLedger('me'),{value,applied}=discloseToolOutput('my_leave_balances','leave_balance',balancesOutcome(),ledger,{disclosure:RELEASED});
   expect(JSON.stringify(value)).not.toMatch(/withheld/i);
   const rows=rowsOf(value),medical=byType(rows,'Medical Leave'),annual=byType(rows,'Annual Leave'),unpaid=byType(rows,'Unpaid Leave');
   expect(figure(ledger,medical.available)).toMatchObject({band:'between 10 and 20',value:11.5});
@@ -56,7 +60,7 @@ describe('my_leave_balances as the model reads it',()=>{
  it('my_module_work (leave): the same row, no withheld flag, notShown beside the shown figures',()=>{
   const ledger=new DisclosureLedger('me'),outcome={ok:true,module:'leave',data:{rows:[{employmentId:FICTIONAL.ownEmployment,company:FICTIONAL.company,
    balances:[balance(MEDICAL,'Medical Leave',11.5,{broughtForward:false,forfeited:false})]}],truncated:false},humanActions:[]};
-  const {value,applied}=discloseToolOutput('my_module_work','module_work',outcome,ledger);
+  const {value,applied}=discloseToolOutput('my_module_work','module_work',outcome,ledger,{disclosure:RELEASED});
   const row=(value as {data:{rows:{balances:Row[]}[]}}).data.rows[0].balances[0];
   expect(JSON.stringify(value)).not.toMatch(/withheld/i);expect(row.notShown).toEqual(['accrued','balance']);expect(figure(ledger,row.available).value).toBe(11.5);
   expect(applied.undeclared).toEqual([]);
@@ -96,7 +100,7 @@ function lastToolResult(request:ModelRequest):unknown{
 }
 describe('a harness turn: "how much leave do i have left"',()=>{
  it('sends the model no withheld flag in the leave read or its description, and the person sees both real figures',async()=>{
-  const {provider}=fakeTools({outputs:{my_leave_balances:()=>({ok:true,content:balancesOutcome()})}});
+  const {provider}=fakeTools({outputs:{my_leave_balances:()=>({ok:true,content:balancesOutcome()})},disclosure:RELEASED});
   const seen:{medical?:Row;annual?:Row}={};
   const model=scriptedModel([{calls:[{name:'my_leave_balances'}]},request=>{const rows=rowsOf(lastToolResult(request)),medical=byType(rows,'Medical Leave'),annual=byType(rows,'Annual Leave');
    seen.medical=medical;seen.annual=annual;const place=(row:Row)=>FIGURE.exec(String(row.available))![1];

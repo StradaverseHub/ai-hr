@@ -422,7 +422,9 @@ describe('module catalog — the pack correspondence, both directions', () => {
       expect(cat, `bootstrap defines unknown setting '${d.key}'`).toBeDefined();
       // ADR-0162 deliberately makes reset tenant-controlled through the catalog seed. Preserve
       // immutable 0313 bytes: its original platform scope remains the safe pre-seed bootstrap.
-      const bootstrapScope = d.key === 'payroll.reset_enabled' ? 'platform' : cat!.scope;
+      // Its 17 December 2026 amendment (board 0cb383b6, owner approval "Approve exceptions") does the same for unlock:
+      // the catalog seed makes it tenant-scoped and 0313's platform scope stays the safe pre-seed bootstrap. No other key.
+      const bootstrapScope = d.key === 'payroll.reset_enabled' || d.key === 'payroll.unlock_enabled' ? 'platform' : cat!.scope;
       expect(d.scope, `'${d.key}' retains its reviewed bootstrap scope`).toBe(bootstrapScope);
     }
   });
@@ -634,13 +636,13 @@ describe('module catalog — the pack correspondence, both directions', () => {
      * Today's owners, and why each is not a feature gate:
      *   - core/entitlements.ts — the MODULE_KILL / SETTING_KILL lever parser; the levers are named by
      *     `envName`, and a kill lever only ever forces something OFF.
-     *   - core/ai-config.ts, lib/ai/registry.ts, lib/ai/crypto.ts — AI provider credentials and model
-     *     names looked up by the provider metadata's `envKeyVars` / `envModelVar`. A secret, not a
-     *     capability: nothing a customer buys is decided here.
+     *   - lib/ai/registry.ts, lib/ai/crypto.ts — AI provider credentials and model names looked up by
+     *     the provider metadata's `envKeyVars` / `envModelVar`. A secret, not a capability: nothing a
+     *     customer buys is decided here. (core/ai-config.ts left this list with AI-native S8: it no
+     *     longer reads provider keys from the environment; the operator account is read in the registry.)
      */
     const COMPUTED_ENV_KEY_OWNERS: ReadonlySet<string> = new Set([
       'core/entitlements.ts',
-      'core/ai-config.ts',
       'lib/ai/registry.ts',
       'lib/ai/crypto.ts',
     ]);

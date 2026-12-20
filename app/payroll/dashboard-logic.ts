@@ -8,6 +8,7 @@
  * scope for this piece of work (they are a new per-user write path, not layout), so a copied URL is
  * the only "saved view" and it works for everybody.
  */
+import { payrollImportGroupKey, payrollMonthKey } from '@/lib/payroll-month';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { payrollCloseCycleLabel } from '@/core/payslip-cycle-label';
 
@@ -214,6 +215,19 @@ export type RecalcMarkedRow = {
   status: string;
   needsRecalcAt?: Date | string | null;
   recalcEmploymentIds?: unknown;
+  /**
+   * a1a80747 r2 — how many employees this processed run still owes processing, each once, as the Payroll Process list
+   * reads it (core/payroll-view.ts `payrollRunOutstandingCounts`): the mark narrowed to payslips on the run, plus new or
+   * pending employees with no payslip and employees held for income tax review (the rule Close uses). Absent ⇒ the run's
+   * own mark is all there is to go on, exactly as before this item.
+   */
+  outstandingCount?: number | null;
+  /**
+   * a1a80747 r3 — of those, the employees skipped for income tax on the run (core/payroll-view.ts
+   * `payrollRunOutstandingCounts` `held`): they are on the run's Skipped tab, so `outstandingCount` leaves them out and
+   * the row names them on a line of their own. They still hold Close shut, so they still make the run Reprocess Required.
+   */
+  heldCount?: number | null;
 };
 
 /**
@@ -227,7 +241,9 @@ export type RecalcMarkedRow = {
  * `status !== 'draft'`) makes closed silent by construction.
  */
 export function needsReprocess(b: RecalcMarkedRow): boolean {
-  return b.status === 'processed' && b.needsRecalcAt != null;
+  // a1a80747 r2 — OR anyone still owed processing on it (a new or pending employee with no payslip yet, or one held for
+  // income tax review): the run is not finished, and Close already refuses it for exactly those people.
+  return b.status === 'processed' && (b.needsRecalcAt != null || (b.outstandingCount ?? 0) > 0 || (b.heldCount ?? 0) > 0);
 }
 
 /** What the listing SHOWS for a run: the stored status, or the derived state when the mark is set. */
@@ -244,10 +260,32 @@ export function payrollListState(b: RecalcMarkedRow): string {
  * comes back is whatever was written, not a checked `string[]`.
  */
 export function reprocessEmploymentIds(b: RecalcMarkedRow): string[] {
-  if (!needsReprocess(b)) return [];
+  // The MARK's own set: a leftover id list on a run whose mark is cleared names nobody, whatever else it owes.
+  if (b.status !== 'processed' || b.needsRecalcAt == null) return [];
   const ids = b.recalcEmploymentIds;
   if (!Array.isArray(ids)) return [];
   return [...new Set(ids.filter((x): x is string => typeof x === 'string' && x.length > 0))];
+}
+
+/**
+ * a1a80747 r2 — THE NUMBER UNDER "Reprocess Required": employees still owed processing on this run, each once. It is the
+ * number the run's Reprocess Required tab counts (core/payroll.ts `runOutstandingTx` is the one owner of both). Zero for a
+ * run that is not stale, so a closed or draft run can never carry a count. Without a stored answer it is the mark's own
+ * set (`reprocessEmploymentIds`), as before.
+ */
+/**
+ * a1a80747 r3 — THE "HELD FOR INCOME TAX REVIEW" LINE under Reprocess Required: employees skipped for income tax on this
+ * run, the number its Skipped tab's held group shows. Zero for a run that is not stale (closed and draft never carry it).
+ */
+export function reprocessHeldCount(b: RecalcMarkedRow): number {
+  if (!needsReprocess(b)) return 0;
+  return typeof b.heldCount === 'number' && Number.isFinite(b.heldCount) ? Math.max(0, Math.trunc(b.heldCount)) : 0;
+}
+
+export function reprocessAffectedCount(b: RecalcMarkedRow): number {
+  if (!needsReprocess(b)) return 0;
+  if (typeof b.outstandingCount === 'number' && Number.isFinite(b.outstandingCount)) return Math.max(0, Math.trunc(b.outstandingCount));
+  return reprocessEmploymentIds(b).length;
 }
 
 /**
@@ -351,6 +389,10 @@ export function applyFilters<
     payrollCycleName?: string | null;
     status: string;
     needsRecalcAt?: Date | string | null;
+    /** a1a80747 r2 — the outstanding count, so the status filter and the badge read one derivation. */
+    outstandingCount?: number | null;
+    /** a1a80747 r3 — and the held count, which also keeps a run Reprocess Required. */
+    heldCount?: number | null;
   },
 >(
   rows: readonly T[],
@@ -431,4 +473,179 @@ export function toggleMonth(months: readonly number[], month: number): number[] 
   if (next.has(month)) next.delete(month);
   else next.add(month);
   return [...next].sort((a, b) => a - b);
+}
+
+/**
+ * 02e2e6f6 — ONE "By Import" ROW PER COMPANY, PERIOD AND PAY CYCLE.
+ *
+ * Several imports of the same month used to list as several rows (one per import), so one month could read four
+ * times. They are combined ON SCREEN only: every import stays its own run behind the row, which is what lets the
+ * grouped view revert one of them on its own. Native runs pass through untouched and in place.
+ *
+ * Grouped from the ONE listBatches read the page already makes (no second read, no per-row call): its imported rows'
+ * employee counts and totals come from `payroll_history_effective_batch`, which counts a record only in the run that
+ * holds its EFFECTIVE revision. A history record is unique per company, employee, period and cycle, so the runs of one
+ * group never count the same employee twice and their counts and net pay simply add up (the effective revision wins
+ * when two imports touched the same employee). Net pay is added in whole sen, never as floating ringgit.
+ *
+ * The first run of a group in list order represents it (its id is the row's key and its View/Revert anchor);
+ * `importBatchIds` lists every run combined, in list order.
+ */
+export type ImportGroupFields = { importCount?: number; importBatchIds?: string[] };
+export function groupImportRows<
+  T extends {
+    id: string;
+    companyId: string;
+    payPeriod: string;
+    payrollCycleId?: string | null;
+    historyImportAttemptId?: string | null;
+    historyImportCycleName?: string | null;
+    employeeCount: number | null;
+    totals: unknown;
+  },
+>(rows: readonly T[]): (T & ImportGroupFields)[] {
+  const out: (T & ImportGroupFields)[] = [];
+  const groups = new Map<string, { row: T & ImportGroupFields; employees: number; netSen: number; hasNet: boolean }>();
+  for (const row of rows) {
+    if (!row.historyImportAttemptId) {
+      out.push(row);
+      continue;
+    }
+    const key = importGroupKey(row);
+    const net = (row.totals as { net?: unknown } | null)?.net;
+    const netSen = typeof net === 'number' && Number.isFinite(net) ? Math.round(net * 100) : 0;
+    const group = groups.get(key);
+    if (!group) {
+      const first: T & ImportGroupFields = { ...row, importCount: 1, importBatchIds: [row.id] };
+      groups.set(key, { row: first, employees: row.employeeCount ?? 0, netSen, hasNet: typeof net === 'number' });
+      out.push(first);
+      continue;
+    }
+    group.employees += row.employeeCount ?? 0;
+    group.netSen += netSen;
+    group.hasNet ||= typeof net === 'number';
+    group.row.importCount = (group.row.importCount ?? 1) + 1;
+    group.row.importBatchIds!.push(row.id);
+  }
+  for (const group of groups.values()) {
+    if ((group.row.importCount ?? 1) < 2) continue;
+    group.row.employeeCount = group.employees;
+    // Only the net pay the row prints: the first run's other totals would describe one import, not the group.
+    group.row.totals = group.hasNet ? { net: group.netSen / 100 } : null;
+  }
+  return out;
+}
+
+/** 02e2e6f6 — the identity of a combined "By Import" row: company, period, the configured cycle, and the cycle name the
+ * history was imported under (case and spacing ignored), so two differently named cycles never merge. */
+export function importGroupKey(row: {
+  companyId: string;
+  payPeriod: string;
+  payrollCycleId?: string | null;
+  historyImportCycleName?: string | null;
+}): string {
+  return payrollImportGroupKey(row);
+}
+
+/**
+ * 2c3ed4c6 — ONE ROW PER COMPANY, PAYROLL MONTH AND PAYROLL CYCLE, whatever the source (ADR 2026-12-17 payroll month).
+ *
+ * The AIHR run of a month and the Payroll History imports it treats as already paid are one row: an import counts against
+ * the run that would otherwise pay its employees — the month's REGULAR run for an import of a regular cycle (the regular
+ * run pays every regular cycle of the company, core/payroll.ts collectableCycleIds), or the run of the same cycle for any
+ * other cycle. That is the same rule the run uses to skip those employees (payrollImportedHistoryCoversPeriod), so the row
+ * and the run never disagree about who is whose. Imports with no such AIHR run in the page combine among themselves
+ * exactly as groupImportRows does (company, period, cycle and imported cycle name).
+ *
+ * In memory over the ONE listBatches read the page already makes. Counts and net pay come from
+ * `payroll_history_effective_batch`, which counts a result only in the run holding it as EFFECTIVE (an import over an
+ * AIHR payslip moves the employee to the import), so adding the runs of one row counts every employee once. Net pay is
+ * added in whole sen. The AIHR run represents the row (its id, status and actions); an import-only row is represented by
+ * its first import in list order. Storage keeps every run separate.
+ */
+export type PayrollMonthRowFields = ImportGroupFields & {
+  /** Where the row's employees came from. */
+  monthSource: 'native' | 'import' | 'both';
+  /** Employees on the AIHR run (effective results) — 0 for an import-only row. */
+  nativeEmployeeCount: number;
+  /** Employees whose month came from an import — 0 when there is none. */
+  importEmployeeCount: number;
+};
+type MonthRowInput = {
+  id: string;
+  companyId: string;
+  payPeriod: string;
+  runType: string;
+  filterRunType?: string | null;
+  payrollCycleId?: string | null;
+  historyImportAttemptId?: string | null;
+  historyImportCycleName?: string | null;
+  employeeCount: number | null;
+  totals: unknown;
+};
+const netSenOf = (totals: unknown): number | null => {
+  const net = (totals as { net?: unknown } | null)?.net;
+  return typeof net === 'number' && Number.isFinite(net) ? Math.round(net * 100) : null;
+};
+const nativeMonthKey = payrollMonthKey;
+export function groupPayrollMonthRows<T extends MonthRowInput>(rows: readonly T[]): (T & PayrollMonthRowFields)[] {
+  type Acc = { row: T & PayrollMonthRowFields; netSen: number; hasNet: boolean; merged: boolean };
+  const natives = new Map<string, Acc>();
+  const accOf = new Map<string, Acc>();
+  // First pass: every AIHR run, in place, indexed by the month key its covered imports look up (first in list order).
+  for (const row of rows) {
+    if (row.historyImportAttemptId) continue;
+    const sen = netSenOf(row.totals);
+    const acc: Acc = {
+      row: { ...row, importCount: 0, importBatchIds: [], monthSource: 'native', nativeEmployeeCount: row.employeeCount ?? 0, importEmployeeCount: 0 },
+      netSen: sen ?? 0,
+      hasNet: sen !== null,
+      merged: false,
+    };
+    accOf.set(row.id, acc);
+    const key = nativeMonthKey(row);
+    if (key && !natives.has(key)) natives.set(key, acc);
+  }
+  const out: (T & PayrollMonthRowFields)[] = [];
+  const importOnly = new Map<string, Acc>();
+  for (const row of rows) {
+    if (!row.historyImportAttemptId) {
+      out.push(accOf.get(row.id)!.row);
+      continue;
+    }
+    const sen = netSenOf(row.totals);
+    const employees = row.employeeCount ?? 0;
+    const key = nativeMonthKey({ ...row, runType: row.filterRunType ?? row.runType });
+    const target = (key ? natives.get(key) : undefined) ?? importOnly.get(importGroupKey(row));
+    if (!target) {
+      const acc: Acc = {
+        row: { ...row, importCount: 1, importBatchIds: [row.id], monthSource: 'import', nativeEmployeeCount: 0, importEmployeeCount: employees },
+        netSen: sen ?? 0,
+        hasNet: sen !== null,
+        merged: false,
+      };
+      importOnly.set(importGroupKey(row), acc);
+      out.push(acc.row);
+      continue;
+    }
+    target.row.importCount = (target.row.importCount ?? 0) + 1;
+    target.row.importBatchIds!.push(row.id);
+    target.row.importEmployeeCount += employees;
+    if (target.row.monthSource === 'native') target.row.monthSource = 'both';
+    target.netSen += sen ?? 0;
+    target.hasNet ||= sen !== null;
+    target.merged = true;
+  }
+  // A row that took in more than its own run prints the added figures (only the net pay the row shows: the first run's
+  // other totals would describe one run, not the row).
+  for (const acc of [...accOf.values(), ...importOnly.values()]) {
+    if (!acc.merged) continue;
+    acc.row.employeeCount = acc.row.nativeEmployeeCount + acc.row.importEmployeeCount;
+    acc.row.totals = acc.hasNet ? { net: acc.netSen / 100 } : null;
+  }
+  return out;
+}
+/** 2c3ed4c6 — the first imported run of a row (the anchor its Revert and the month view's import list start from). */
+export function monthRowImportAnchor(row: { id: string; historyImportAttemptId?: string | null; importBatchIds?: string[] }): string | null {
+  return row.historyImportAttemptId ? row.id : (row.importBatchIds?.[0] ?? null);
 }

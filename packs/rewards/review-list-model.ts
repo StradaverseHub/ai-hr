@@ -13,3 +13,15 @@ export function rewardReviewHref(filters:RewardReviewFilters){
  const query=new URLSearchParams(Object.entries(filters).filter(([,value])=>!!value) as [string,string][]).toString();
  return query?`/rewards/reviews?${query}`:'/rewards/reviews';
 }
+
+/** Board ab2ec873: All reviews is removed. Its address (and the legacy review-list filters on Home) opens Approvals in
+ *  List view with the same filters: company → co, business unit (or, without one, business group) → bu, and cycle,
+ *  stage, waiting and plan as they are. A cancel or delete outcome travels with it. Approvals checks every value
+ *  against what the viewer may see. */
+export function rewardReviewsRedirect(filters:RewardReviewFilters&{error?:string;deleted?:string;cancelled?:string;deletionError?:string}){
+ const text=(value:unknown)=>typeof value==='string'&&value.length>0&&value.length<=500?value:null;
+ const pairs:[string,string|null][]=[['view','list'],['co',text(filters.company)],['bu',text(filters.unit)??text(filters.businessGroup)],
+  ['cycle',text(filters.cycle)],['stage',text(filters.stage)],['waiting',text(filters.waiting)],['plan',text(filters.plan)],
+  ['error',text(filters.error)],['deleted',text(filters.deleted)],['cancelled',text(filters.cancelled)],['deletionError',text(filters.deletionError)]];
+ return `/rewards/approvals?${new URLSearchParams(pairs.filter((pair):pair is [string,string]=>pair[1]!==null))}`;
+}

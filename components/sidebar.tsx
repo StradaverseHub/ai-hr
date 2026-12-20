@@ -33,15 +33,15 @@ import {
 // 4's nav filter is next. Each pack index stays client-safe by design, so this import pulls no
 // server-only code into the bundle. See that file's header.
 import '@/packs/register-all';
-import { NAVIGATION_MODULES, NAVIGATION_SECTIONS, placeNavigation, navigationPlacement, navigationRouteOwner, type NavigationWorkspace } from '@/lib/navigation-workspaces';
+import { NAVIGATION_MODULES, NAVIGATION_SECTIONS, placeNavigation, navigationPlacement, navigationRouteOwner, navigationSubmenu, type NavigationWorkspace } from '@/lib/navigation-workspaces';
 import { usePublishNavIndex, type NavIndexEntry } from '@/components/nav-index-context';
 import {useShellApprovalFacts} from '@/components/shell-approval-facts';
-import {SECURITY_CENTER,isSecurityDestination} from '@/lib/security-center-navigation';
+import {isSecurityDestination} from '@/lib/security-center-navigation';
 import { openCommandBar } from '@/lib/command-bar-events';
 import { V9_SHARED_NAVIGATION } from '@/lib/lifecycle-v9-navigation';
-import { NavigationSubmenus } from '@/components/navigation-submenus';
+import { NavigationSubmenus, submenuHeading } from '@/components/navigation-submenus';
 
-import { isCollapsible, type ChildItem, type CollapsibleGroupItem, type Row, type Group } from '@/lib/navigation/shell-inventory';
+import { isCollapsible, SUPPORT_TICKETS_ROW, type ChildItem, type CollapsibleGroupItem, type Row, type Group } from '@/lib/navigation/shell-inventory';
 import { resolveShellNavigation, type ShellNavigationFacts } from '@/lib/navigation/shell-resolver';
 export { SIDEBAR_AUDIENCE_INVENTORY } from '@/lib/navigation/shell-inventory';
 
@@ -90,6 +90,8 @@ export function Sidebar({
   feedbackAccess,
   privateCaseHandler,
   referralPortal,
+  supportDeskAccess,
+  payrollSubmissionAccess,
   canConfigurePeopleGeneral = false,
   defaultCollapsed,
   viewerName = null,
@@ -188,7 +190,7 @@ export function Sidebar({
     setRailKids({});
     setWorkspaceChoice(null);
   }, [pathname, search]);
-  const { destinations, lifecycleNavigation, canSeeChild } = resolveShellNavigation({
+  const { destinations, commandEntries, lifecycleNavigation, canSeeChild } = resolveShellNavigation({
     isAdmin, canConfigureIdentityEmail, canConfigureLoginPresentation, canConfigurePasswordPolicy,
     canPreviewIdentityEmail, canApprove, hasAssignedAttendanceApproval, hasAssignedApproval,
     canReviewProfileChanges, canAdministerAi, canAdministerSecurity, canConfigureAccess,
@@ -196,7 +198,7 @@ export function Sidebar({
     rewardDestinations, canAdministerOnehr, canAdministerRecruitment, performanceAdminHref, probationAccess,
     contractStaffAccess, offboardingPostingsAccess, onboardingAccess, onboardingV9Access, onboardingV9Navigation,
     onboardingMaster, onboardingRequisitionsAccess, enabledModules, assistantAccess,
-    feedbackAccess, privateCaseHandler, referralPortal,
+    feedbackAccess, privateCaseHandler, referralPortal, supportDeskAccess, payrollSubmissionAccess,
   });
   const navigation = placeNavigation(destinations);
   const availableWorkspaces = (['ops','strata'] as const).filter(workspace =>
@@ -207,17 +209,24 @@ export function Sidebar({
   const selectedWorkspace = workspaceChoice && availableWorkspaces.includes(workspaceChoice) ? workspaceChoice
     : routeWorkspace === 'ops' || routeWorkspace === 'strata' ? routeWorkspace : availableWorkspaces[0];
   const moduleRows: Row[] = NAVIGATION_MODULES.filter(module => module.workspace === selectedWorkspace).flatMap<Row>(module => {
+    // Board 4c00b112: the placement owner also names the submenu (and caption) a row is shown in. Presentation only:
+    // the rows are the viewer's already-authorized destinations, so the set of pages cannot change here.
     const children = NAVIGATION_SECTIONS.flatMap(section => navigation.placed.filter(row =>
       'module' in row.placement && row.placement.module === module.id && row.placement.section === section,
-    ).map(row => row.destination));
+    ).map(row => { const submenu = navigationSubmenu(row.destination.href); return submenu ? {...row.destination, ...submenu} : row.destination; }));
     if (!children.length) return [];
-    if (children.length === 1 && !['onboarding','probation','contracts','automation','rewards'].includes(module.id)) return [{...children[0],labelKey:module.labelKey}];
+    if (children.length === 1 && !['onboarding','employeeLifecycle','rewards','attendance'].includes(module.id)) return [{...children[0],labelKey:module.labelKey}];
     return [{collapsible:true,activeMatch:'children',labelKey:module.labelKey,icon:children[0].icon,
       children,tour:children.some(child=>child.tour==='nav-admin')?'nav-admin':undefined} satisfies CollapsibleGroupItem];
   });
   const sharedRows = navigation.placed.filter(row=>row.placement.area==='shared').map(row=>row.destination);
   const inboxRows = sharedRows.filter(row=>['/tasks','/approvals','/system-testing',...V9_SHARED_NAVIGATION.map(item=>item.href)].includes(row.href));
-  const sharedItems: Row[] = sharedRows.filter(row=>!inboxRows.includes(row));
+  // Board 773bab8f: Support Tickets is one main menu (My Tickets, Submit a Ticket, and the Support Desk for HR
+  // administrators), kept together where its first visible row would sit. Presentation only: the rows are the viewer's
+  // already-authorized destinations (the support_tickets entitlement and adminOnly decided them).
+  const supportRows = sharedRows.filter(row=>SUPPORT_TICKETS_ROW.children.some(child=>child.href===row.href));
+  const sharedItems: Row[] = sharedRows.filter(row=>!inboxRows.includes(row)).flatMap<Row>(row=>!supportRows.includes(row) ? [row]
+    : row===supportRows[0] ? [{collapsible:true,activeMatch:'children',labelKey:SUPPORT_TICKETS_ROW.labelKey,icon:SUPPORT_TICKETS_ROW.icon,children:supportRows} satisfies CollapsibleGroupItem] : []);
   if (inboxRows.length) sharedItems.splice(Math.min(2,sharedItems.length),0,{
     collapsible:true,activeMatch:'children',labelKey:'inbox',icon:ListChecks,children:inboxRows,
     tour:inboxRows.some(row=>row.tour==='nav-approvals')?'nav-approvals':undefined,
@@ -225,14 +234,23 @@ export function Sidebar({
   const systemRows = navigation.placed.filter(row=>row.placement.area==='system').map(row=>row.destination);
   const securityRows=systemRows.filter(row=>isSecurityDestination(row.href));
   const otherSystemRows=systemRows.filter(row=>!isSecurityDestination(row.href));
+  // Board 8fa0a31d (revision 2) — shared administration is two ordinary module rows, System Configuration (gear) and
+  // Security Center (shield), in one unlabelled group pinned to the end of the rail under the workspace's modules. Each
+  // is a single trigger that opens its own fly-out exactly as Payroll does: no `defaultHref` (that would split the row
+  // into a link and a toggle), and still a module with one visible page. Board 7288d2cc: Security Center has no
+  // overview or landing; like Payroll its breadcrumb name is plain text and each page is opened from its fly-out.
+  const administrationRows: CollapsibleGroupItem[] = [
+    ...(otherSystemRows.length ? [{collapsible:true,activeMatch:'children',labelKey:'systemConfiguration',icon:Settings2,children:otherSystemRows} satisfies CollapsibleGroupItem] : []),
+    ...(securityRows.length ? [{collapsible:true,activeMatch:'children',labelKey:'securityCenter',icon:ShieldCheck,
+      children:securityRows} satisfies CollapsibleGroupItem] : []),
+  ];
   const groups: Group[] = [
     {items:[...sharedItems,...navigation.unplaced]},
     {labelKey:selectedWorkspace==='strata'?'workspaceStrata':'workspaceOps',items:moduleRows},
-    ...(systemRows.length ? [{labelKey:'systemConfiguration',items:[
-      ...(otherSystemRows.length?[{collapsible:true,activeMatch:'children',labelKey:'systemConfiguration',icon:Settings2,children:otherSystemRows} satisfies CollapsibleGroupItem]:[]),
-      ...(securityRows.length?[{collapsible:true,activeMatch:'children',labelKey:'securityCenter',breadcrumbHref:SECURITY_CENTER,icon:ShieldCheck,children:securityRows} satisfies CollapsibleGroupItem]:[]),
-    ]}] : []),
+    ...(administrationRows.length ? [{pinEnd:true,items:administrationRows}] : []),
   ];
+  /** The group pinned to the end of the rail takes the free space above it. */
+  const firstPinnedGroup = groups.findIndex(group => group.pinEnd);
   const isWorkspaceKey = (key?:string) => key==='workspaceOps'||key==='workspaceStrata';
   const compactWorkspace = collapsed && !atelier && !monolith;
   const workspaceSwitch = () => availableWorkspaces.length > 1 ? <div role="group" aria-label={t('workspaceSwitch')}
@@ -248,9 +266,10 @@ export function Sidebar({
     if (lifecycle) return lifecycle.submenuKey;
     const placement=navigationPlacement(href);
     if (placement && 'module' in placement && placement.module === 'rewards' && placement.section === 'mine') return 'sectionManagingRewards';
-    if (placement && 'module' in placement && ['probation','contracts'].includes(placement.module) && placement.section === 'hr') return undefined;
-    // The shared HR Automation section is configuration only, so its rows need no section caption.
-    if (placement && 'module' in placement && placement.module === 'automation') return undefined;
+    // Board 4c00b112: Employee Lifecycle and HR Automation rows sit in named submenus with their own captions
+    // (navigationSubmenu), so they take no section caption.
+    if (placement && 'module' in placement && placement.module === 'employeeLifecycle') return undefined;
+    if (placement && 'module' in placement && placement.module === 'onboarding' && placement.section === 'config') return undefined;
     return placement && 'section' in placement ? `section${placement.section==='hr'?'HR':placement.section==='ai'?'AiManagement':placement.section==='config'?'Configuration':placement.section==='mine'?'Mine':'Team'}` : undefined;
   };
 
@@ -283,6 +302,9 @@ export function Sidebar({
           : isRowActive(r),
       ),
     )?.labelKey ?? null;
+  /** A module reads as current on one of its pages. */
+  const moduleActive = (item: CollapsibleGroupItem, children: ChildItem[]) =>
+    item.defaultHref || item.activeMatch === 'children' ? children.some(isRowActive) : isParentActive(pathname, children.flatMap(childPaths));
 
   // Reset only the destination section's manual override on actual navigation (including report
   // categories sharing a pathname). A same-route rerender must retain an explicit collapse.
@@ -314,7 +336,7 @@ export function Sidebar({
         const kids = r.children.filter(canSeeChild).filter((c) => !c.disabled);
         const parent = t(r.labelKey);
         // A grouping heading has no destination unless it declares a real landing page.
-        const parentHref = r.defaultHref ?? (r.breadcrumbHref && kids.some(c => c.href === r.breadcrumbHref) ? r.breadcrumbHref : null);
+        const parentHref = r.defaultHref ?? null;
         const activeKid = kids.filter((c) => isRowActive(c))
           .sort((a, b) => b.href.split('?')[0].length - a.href.split('?')[0].length)[0];
         for (const c of kids) {
@@ -339,9 +361,12 @@ export function Sidebar({
       }
     }
   }
-  usePublishNavIndex(navEntries, activeEntry);
+  // Board f25224d0: pack Quick actions entries, resolved with the menu rows (never a second filter).
+  const commandIndex = commandEntries.map(entry => ({ href: entry.href, label: t(entry.labelKey), subtitle: t(entry.subtitleKey),
+    section: entry.section, keywords: entry.keywords, queryOnly: entry.queryOnly === true }));
+  usePublishNavIndex(navEntries, activeEntry, commandIndex);
 
-  const openNode = openKey && (!monolith || openKey === 'securityCenter')
+  const openNode = openKey && !monolith
     ? groups.flatMap((g) => g.items).find((r): r is CollapsibleGroupItem => isCollapsible(r) && r.labelKey === openKey && (atelier || !r.defaultHref || collapsed)) ?? null
     : null;
   const openChildren = openNode ? openNode.children.filter(canSeeChild) : [];
@@ -380,15 +405,7 @@ export function Sidebar({
   const monolithModule = (item: CollapsibleGroupItem) => {
     const children = item.children.filter(canSeeChild);
     if (children.length === 0) return null;
-    if (item.labelKey === 'securityCenter') return <NavFlyout key={item.labelKey} labelKey={item.labelKey} icon={item.icon}
-      open={openKey === item.labelKey} active={children.some(isRowActive)} collapsed={false} rowBase={railRow}
-      panelId={`nav-flyout-${item.labelKey}`} onOpen={() => setOpenKey(item.labelKey)}
-      onToggle={() => setOpenKey(key => key === item.labelKey ? null : item.labelKey)}
-      triggerRef={element => { triggerRefs.current[item.labelKey] = element; }}/>;
-    const active =
-      item.defaultHref || item.activeMatch === 'children'
-        ? children.some(isRowActive)
-        : isParentActive(pathname, children.flatMap(childPaths));
+    const active = moduleActive(item, children);
     const expanded = railKids[item.labelKey] ?? active;
     const label = t(item.labelKey);
     const kidsId = `rail-kids-${item.labelKey}`;
@@ -435,10 +452,10 @@ export function Sidebar({
           <nav id={kidsId} aria-label={label} className="mt-0.5 mb-1.5 ml-2.5 flex flex-col border-l border-hairline">
             {(() => { const renderChild = (child: ChildItem, index: number) => {
               const current = child.href === currentHref;
-              const heading=sectionLabel(child.href);
+              const heading=child.submenuKey?submenuHeading(children,index):sectionLabel(child.href);
               return (
                 <Fragment key={child.href}>
-                {!child.submenuKey&&heading&&heading!==sectionLabel(children[index-1]?.href??'')&&<p className="mb-0 mt-2 px-3 text-xs text-muted-foreground">{t(heading)}</p>}
+                {heading&&(child.submenuKey||heading!==sectionLabel(children[index-1]?.href??''))&&<p className="mb-0 mt-2 px-3 text-xs text-muted-foreground">{t(heading)}</p>}
                 <Link prefetchOnIntentOnly
                   key={child.href}
                   href={child.navigationHref??child.href}
@@ -471,7 +488,7 @@ export function Sidebar({
       </Link>
       <nav data-tour="nav" className="relative -mr-2 flex w-full flex-1 flex-col gap-[22px] overflow-y-auto overflow-x-hidden pr-2">
         {groups.map((group, gi) => (
-          <div key={gi} className={cn('flex w-full flex-col gap-0.5',gi===2&&'mt-auto')}>
+          <div key={gi} data-nav-pinned={group.pinEnd ? '' : undefined} className={cn('flex w-full flex-col gap-0.5',gi===firstPinnedGroup&&'mt-auto')}>
             {group.labelKey && !isWorkspaceKey(group.labelKey) && (
               <button
                 type="button"
@@ -552,18 +569,17 @@ export function Sidebar({
     const atelierModule = (item: CollapsibleGroupItem) => {
       const children = item.children.filter(canSeeChild);
       if (children.length === 0) return null;
-      const active = item.defaultHref || item.activeMatch === 'children'
-        ? children.some(isRowActive) : isParentActive(pathname, children.flatMap(childPaths));
+      const active = moduleActive(item, children);
       const expanded = openNode?.labelKey === item.labelKey;
       const Icon = item.icon;
       const label = t(item.labelKey);
       const kidsId = `atelier-flyout-${item.labelKey}`;
-      const flip = () => setOpenKey(item.labelKey === 'securityCenter' ? item.labelKey : expanded ? null : item.labelKey);
+      const flip = () => setOpenKey(expanded ? null : item.labelKey);
       const register = (element: HTMLButtonElement | null) => { triggerRefs.current[item.labelKey] = element; };
       // Collapsed (b953a339), a module is its icon: it opens the floating sub-menu, which lists every page
       // the module has — including a landing page, which is always one of its children.
       return (
-        <div key={item.labelKey} data-atelier-module={item.labelKey} onPointerEnter={event => { if (item.labelKey === 'securityCenter' && event.pointerType === 'mouse') setOpenKey(item.labelKey); }}>
+        <div key={item.labelKey} data-atelier-module={item.labelKey}>
           {item.defaultHref && !collapsed ? (
             <div className={cn('atelier-row pr-0', active&&'bg-accent font-medium text-foreground')}>
               <Link prefetchOnIntentOnly href={item.defaultHref} onClick={()=>setMobileNavigationOpen(false)} className="flex min-w-0 flex-1 items-center gap-2.5 text-inherit no-underline">
@@ -605,7 +621,7 @@ export function Sidebar({
           </button>
           <nav data-tour="nav" aria-label={tCommon('appName')} className="atelier-nav">
             {groups.map((group, gi) => (
-              <div key={gi}>
+              <div key={gi} data-nav-pinned={group.pinEnd ? '' : undefined} className={cn(gi===firstPinnedGroup&&'mt-2.5')}>
                 {group.labelKey && !isWorkspaceKey(group.labelKey) && (collapsed ? (
                   // Collapsed there is no room for a heading to toggle, so every section shows its icons.
                   <div role="presentation" className="atelier-section atelier-section-static"><span>{t(group.labelKey)}</span></div>
@@ -737,7 +753,7 @@ export function Sidebar({
           className="relative flex w-full flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden py-3"
         >
           {groups.map((group, gi) => (
-            <div key={gi} className={cn('flex w-full flex-col gap-1', collapsed && 'items-center',gi===2&&'mt-auto')}>
+            <div key={gi} data-nav-pinned={group.pinEnd ? '' : undefined} className={cn('flex w-full flex-col gap-1', collapsed && 'items-center',gi===firstPinnedGroup&&'mt-auto')}>
               {gi > 0 && collapsed && (
                 <span className="my-1.5 h-px w-7 rounded-full bg-border" aria-hidden />
               )}
@@ -800,11 +816,10 @@ export function Sidebar({
                       labelKey={item.labelKey}
                       icon={item.icon}
                       open={openKey === item.labelKey}
-                      active={item.defaultHref || item.activeMatch === 'children' ? children.some(isRowActive) : isParentActive(pathname, children.flatMap(childPaths))}
+                      active={moduleActive(item, children)}
                       collapsed={collapsed}
                       rowBase={rowBase}
                       panelId={`nav-flyout-${item.labelKey}`}
-                      onOpen={item.labelKey === 'securityCenter' ? () => setOpenKey(item.labelKey) : undefined}
                       onToggle={() =>
                         setOpenKey((k) => (k === item.labelKey ? null : item.labelKey))
                       }

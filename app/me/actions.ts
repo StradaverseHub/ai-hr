@@ -40,7 +40,11 @@ import {
   CombinedLeaveLimitExceededError,
   CombinedLeaveApplicationTooLongError,
   LeaveTypeApplicationTooLongError,
+  LeaveMinDaysPerApplicationError,
   LeaveYearApplicationLimitExceededError,
+  // 2e1666ba Part 3 — the Event / Lifetime Quota's two refusals.
+  EventDateRequiredError,
+  EventLeaveQuotaExceededError,
   LeaveApplyNotAllowedError,
   MissingRejectReasonError,
   LeaveCancellationNotAllowedError,
@@ -88,6 +92,9 @@ import { addResignationAttachment, submitResignation, withdrawResignation } from
 import { LeaveBalanceFrozenError } from '@/core/leave-encashment';
 // 6aee1d91 — the read AFTER an insufficient-balance refusal, through the pack facade (ADR-0080 D9).
 import { entitlementCoverageFor } from '@/packs/leave/service';
+// f03e1456 — the leave reason refusals of the edit form.
+import { LeaveReasonNotListedError, LeaveReasonUnavailableError } from '@/packs/leave/service';
+import { leaveReasonFromForm } from '@/lib/leave-reason-form';
 import type { SessionContext } from '@/db/client';
 import { timeInKualaLumpur, todayInKualaLumpur } from '@/lib/hr-date';
 import {
@@ -194,11 +201,14 @@ export async function myRequestLeave(formData: FormData) {
         { mimeType: file.type || 'application/octet-stream', sizeBytes: file.size },
       );
     }
+    // 2e1666ba Part 3 — the event an Event / Lifetime Quota application is for (ignored by the service for any other type).
+    const eventDateRaw = String(formData.get('eventDate') ?? '').trim();
     const { leaveRequestId } = await requestLeave(s, {
       employmentId,
       leaveTypeId,
       startDate,
       endDate,
+      ...(eventDateRaw !== '' ? { eventDate: eventDateRaw } : {}),
       hasDocument: hasFile,
       employeeRemark,
       durationType,
@@ -250,7 +260,8 @@ export async function myEditLeave(formData: FormData) {
   const durationType = String(formData.get('durationType') || 'full_day') as LeaveDurationType;
   const fromTime = String(formData.get('fromTime') ?? '').trim();
   const toTime = String(formData.get('toTime') ?? '').trim();
-  const reason = String(formData.get('reason') ?? '').trim() || undefined;
+  // f03e1456 — a listed reason, the recorded reason kept as it is, or the typed box as before (trimmed by the service).
+  const reason = leaveReasonFromForm(formData);
   const employeeRemark = String(formData.get('employeeRemark') ?? '').trim() || undefined;
   try {
     await editLeaveRequest(s, {
@@ -258,7 +269,7 @@ export async function myEditLeave(formData: FormData) {
       leaveTypeId,
       startDate,
       endDate,
-      reason,
+      ...reason,
       employeeRemark,
       durationType,
       fromTime: durationType === 'hourly' && fromTime !== '' ? fromTime : undefined,
@@ -339,6 +350,10 @@ export async function localizeLeaveError(
       : t('documentRequired', { typeName: name });
   }
   if (e instanceof LeaveRemarkRequiredError) return t('employeeRemarkRequired', { typeName: name });
+  // f03e1456 — the chosen reason was deactivated since the form opened (or is not this tenant's), or typed text came
+  // from a form while the tenant has a reason list.
+  if (e instanceof LeaveReasonUnavailableError) return t('reasonUnavailable');
+  if (e instanceof LeaveReasonNotListedError) return t('reasonNotListed');
   // Edit/cancel-by-status (item c9a19e34): the leave is not in an editable state (only PENDING plain rows
   // are editable) or the row is grouped/per-date. Localized so all 6 locales see a clear message.
   if (e instanceof LeaveEditNotAllowedError) return t('editNotAllowed');
@@ -444,6 +459,13 @@ export async function localizeLeaveError(
   // so handing an employee the wrong one would send them to change a rule that was not refusing them. The
   // UNIT is passed through because the number alone is ambiguous: "at most 3 days, this one covers 4" reads
   // as a mistake to somebody who counted 2 working days.
+  // 0a9934e0 stage 1 — the minimum's refusal: HR's own wording verbatim when set, else the localized default.
+  if (e instanceof LeaveMinDaysPerApplicationError)
+    return e.customMessage ?? t('leaveTypeApplicationTooShort', {
+      typeName: e.leaveTypeName,
+      minDays: e.minDays,
+      days: e.requestedDays,
+    });
   if (e instanceof LeaveTypeApplicationTooLongError)
     return t('leaveTypeApplicationTooLong', {
       typeName: e.leaveTypeName,
@@ -464,6 +486,17 @@ export async function localizeLeaveError(
       yearEnd: e.yearEnd,
       days: e.requestedDays,
     });
+  // 2e1666ba Part 3 — Event / Lifetime Quota. Each refusal names its rule and the figures, so the employee is told
+  // whether this event's days are spent, the number of events is reached, or the days over their service.
+  if (e instanceof EventDateRequiredError) return t('eventDateRequired', { typeName: e.leaveTypeName });
+  if (e instanceof EventLeaveQuotaExceededError) {
+    const q = e.status;
+    if (e.limit === 'max_events')
+      return t('eventQuotaMaxEvents', { typeName: e.leaveTypeName, maxEvents: q.maxEvents ?? 0 });
+    if (e.limit === 'max_total_days')
+      return t('eventQuotaMaxTotalDays', { typeName: e.leaveTypeName, maxDays: q.maxTotalDays ?? 0, usedDays: q.daysUsed, available: q.available, days: e.requestedDays });
+    return t('eventQuotaPerEvent', { typeName: e.leaveTypeName, perEvent: q.daysPerEvent, usedDays: q.usedThisEvent, available: q.available, days: e.requestedDays });
+  }
   // Leave Type Employee Visibility (7b11f1c1): HR has closed this leave type to employee applications
   // (employee_can_apply=false). Localized so the /me apply form shows a clear "contact HR" message.
   if (e instanceof LeaveApplyNotAllowedError) return t('applyNotAllowed', { typeName: name });

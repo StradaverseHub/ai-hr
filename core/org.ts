@@ -23,6 +23,7 @@ import {joinWorkforceBarrierTx,lockEmploymentLeaveDependenciesTx,lockOrgReportin
 import {assertWorkforceCompanyTx,assertWorkforceEmploymentTx,assertWorkforcePersonTx} from './workforce-access';
 import {assertContractPostingHistoryWriteTx} from './contract-posting-history-source';
 import {blockingAssignmentSourceTx,type AssignmentRecordField,type AssignmentRecordSource} from './assignment-record-source';
+import {reportingLineBlockersTx,type ReportingLineBlocker} from './reporting-line-blocker';
 import {setWorkforceEmployeeCode} from './workforce-code';
 import {personnelField} from '../lib/personnel-field-registry';
 import {personnelScalarIssue} from '../lib/personnel-import-contract';
@@ -47,7 +48,7 @@ import { generateEmployeeCode } from './employee-id-config';
 // so the rule cannot live there without a cycle — and two copies of it would let an ID be issued twice.
 import { findEmployeeCodeClaim } from './employee-code-claims';
 import { requireEmployeeCode } from '../lib/employee-code';
-import { applyMaxBalance, applyRounding, composeEntitlement, hireYearGrantDays, isAccrualUnconfigured, isEarnedMethod, leaveTypeRuleColumns } from './leave';
+import { applyMaxBalance, applyRounding, composeEntitlement, creditRoundingFor, EVENT_CYCLE_OVERRIDE, hireYearGrantDays, isAccrualUnconfigured, isEarnedMethod, leaveTypeRuleColumns } from './leave';
 // 6e9a126e RELEASE TWO — the entitlement TEMPLATE resolver. Imported from its own module rather than
 // re-exported through core/leave, which core/org.ts already imports: one hop, no cycle either way.
 import { buildTemplateEntitlementResolver } from './entitlement-template';
@@ -70,6 +71,7 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 import { addEmploymentPeriod, EMPLOYMENT_PERIOD_UNITS } from '../lib/employment-period';
 import { PAYMENT_METHODS, bankTransferLacksBank, type PaymentMethod } from '../lib/payment-methods';
 import { contractPeriodIssues } from '../lib/contract-period';
+import { ORGANISATION_NAME_DEFAULTS } from '../lib/organisation-names';
 import {
   domainEvent,
   person,
@@ -124,7 +126,8 @@ export class AssignmentBeforeCurrentStartError extends Error {
   }
 }
 const ASSIGNMENT_RECORD_FIELD_NAMES: Record<AssignmentRecordField, string> = {
-  companyId: 'Company', employmentType: 'Employment Type', businessUnitId: 'Business Unit', departmentId: 'Department', positionId: 'Position',
+  // Board 3c752416: the business_unit level reads as the default organisation name (Business Group).
+  companyId: 'Company', employmentType: 'Employment Type', businessUnitId: ORGANISATION_NAME_DEFAULTS.en['businessGroup.one'], departmentId: 'Department', positionId: 'Position',
 };
 /** The English sentence naming the later record (logs, imports and any screen that does not translate it). */
 function assignmentRecordSentence(source: AssignmentRecordSource): string {
@@ -137,10 +140,24 @@ function assignmentRecordSentence(source: AssignmentRecordSource): string {
 }
 /** A termination dated before a reporting line (as manager or subordinate) that is still open began. */
 export class ReportingLineAfterTerminationError extends Error {
-  constructor(readonly lineStart: string, readonly terminationDate: string) {
-    super(`The date ${displayCalendarDate(terminationDate)} is before a reporting line for this employee, which starts on ${displayCalendarDate(lineStart)}. Verify the termination date. If it is correct, review and correct the later reporting line before recording the termination.`);
+  /** Board 2f9404ea — `blockers` names every blocking line (earliest first): whose line, what created it and its
+   *  Effective Date (core/reporting-line-blocker.ts). Another employee's code and name are present only when the actor
+   *  may view them. `lineStart` stays the earliest start. Screens translate it (people.detail.reportingLineBlocked). */
+  constructor(readonly lineStart: string, readonly terminationDate: string, readonly blockers: readonly ReportingLineBlocker[] = [], readonly total: number = blockers.length) {
+    super(`The date ${displayCalendarDate(terminationDate)} is before a reporting line for this employee, which starts on ${displayCalendarDate(lineStart)}. Verify the termination date. If it is correct, review and correct the later reporting line before recording the termination.${blockers[0] ? reportingLineBlockerSentence(blockers[0], total) : ''}`);
     this.name = 'ReportingLineAfterTerminationError';
   }
+}
+/** The English sentence naming the first blocking line (logs, imports and any screen that does not translate it). */
+function reportingLineBlockerSentence(b: ReportingLineBlocker, total: number): string {
+  const source = b.kind === 'hire' ? 'set when they were hired' : b.kind === 'directSuperiorChange' ? 'a Changed Direct Superior event' : 'a Direct Superior correction';
+  const who = [b.otherCode, b.otherName].filter(Boolean).join(' ');
+  const what = b.role === 'own'
+    ? `this employee’s own Direct Superior change (${b.kind === 'hire' ? 'set when this employee was hired' : source})`
+    : b.otherVisible ? `${who ? `employee ${who}` : 'another employee'} starting to report to this employee (${source})`
+    : 'an employee in a company you do not manage starting to report to this employee';
+  const more = total > 1 ? ` ${total - 1} more reporting ${total - 1 === 1 ? 'line also starts' : 'lines also start'} after this date.` : '';
+  return ` The later reporting line is ${what}, effective ${displayCalendarDate(b.effectiveDate)}.${more}`;
 }
 const DISPLAY_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** A calendar date as the date pickers show it (14-Nov-2026), from its parts so no timezone can shift it. */
@@ -235,6 +252,10 @@ export type HireParams = {
    *  being activated. It excludes exactly one row and nothing else; any OTHER draft holding the code is
    *  still a refusal. */
   fromEmployeeDraftId?: string;
+  /** Board a1412a3d — Rehired "Keep existing Employee ID" (core/rehire.ts only): the employeeCode may be one the SAME
+   *  person's ENDED earlier period holds (one person per Employee ID, migration 9690). Honoured only with an existing
+   *  `person.id`; any other person's employment, the person's open period and every draft still refuse the code. */
+  keepEmployeeCodeOfPerson?: true;
   /** Seniority grade (ADR-0041 2E) — drives grade-scoped leave entitlements. Optional; null = ungraded. */
   gradeId?: string | null;
   /** Hiring enhancement: the administrative manager this new hire reports to (an employment id). When
@@ -251,6 +272,12 @@ export type HireParams = {
    *  is load-bearing here (it replaces the hire-month lump with the full up-front part-year figure on
    *  ANNUAL). Absent / null ⇒ byte-identical pre-existing grant behaviour. */
   grantLeaveTypes?: { id: string; code: string; yearCycleOverride?: string | null }[];
+  /** Board 2c1b2fba — the STARTING organisation labels (Division, Branch, Region, Line, Section, Team, Base,
+   *  Category), written on the employment row this hire inserts so the `employment.hired` event's
+   *  employmentInformation carries them (never a later information-change event). Each is judged against its
+   *  profile_option catalog (`assertEmploymentInformationLabelsTx`) before the row is written. Absent ⇒ null,
+   *  byte-identical to every hire before this. */
+  employmentInformation?: Partial<Record<'orgDivision'|'orgBranch'|'orgRegion'|'orgLine'|'orgSection'|'orgTeam'|'orgBase'|'employmentCategory', string | null>>;
 };
 
 /**
@@ -278,6 +305,121 @@ export function computeProvisionalEndOn(
  *  practice default). Any positive integer honoured; a non-positive stored value falls back to 3. */
 export function resolveProbationMonths(probationMonths: number | null | undefined): number {
   return probationMonths != null && probationMonths > 0 ? probationMonths : 3;
+}
+
+/** The employment row a hire inserts. Shared by hireEmployee and the employee import's set path
+ * (core/employee-import-set.ts), so both write the same columns.
+ *
+ * 89ea527b — the ONE-TIME Group Join Date → Join Date synchronisation. At creation the two dates are by definition
+ * the same day: hiredOn is the employee's first day anywhere in the GROUP, joinDate their first day with the CURRENT
+ * company, and a brand-new employment has only ever had one company. After creation both dates are movement-only.
+ * 8590615a — THE TWO-HOMES FIX: a contract hire seeds contract_end_date = the end date captured and
+ * contract_start_date = hiredOn; provisional_end_on is still written unchanged (full_time and intern hires depend on
+ * it). 2260a06b — the intern twin: internship_end_date from the same end date. */
+export function hireEmploymentValues(tenantId: string, personId: string, p: Pick<HireParams, 'companyId' | 'hiredOn' | 'gradeId' | 'provisionalEndOn' | 'employmentType'>, employeeCode: string) {
+  const provisionalEndOn = p.provisionalEndOn ?? null;
+  const isContractHire = p.employmentType === 'contract';
+  return {
+    tenantId,
+    personId,
+    companyId: p.companyId,
+    hiredOn: p.hiredOn,
+    joinDate: p.hiredOn,
+    employeeCode,
+    gradeId: p.gradeId ?? null,
+    provisionalEndOn,
+    contractStartDate: isContractHire ? p.hiredOn : null,
+    contractEndDate: isContractHire ? provisionalEndOn : null,
+    internshipEndDate: p.employmentType === 'intern' ? provisionalEndOn : null,
+  };
+}
+
+/** The `employment.hired` event payload. `hireInformation` is the employment row as written. Shared with the set
+ * path. Backward-compat: the original keys (personId, companyId, departmentId, hiredOn) are PRESERVED unrenamed
+ * (CP22/CP22A worklist + audit view read them); the hiring enhancement only ADDS keys. R81 (9cbf5e0d):
+ * `assignmentStatus` is the DERIVED status the new hire starts on. */
+export function hiredEventPayload(p: Pick<HireParams, 'companyId' | 'departmentId' | 'businessUnitId' | 'hiredOn' | 'positionId' | 'costCenterId' | 'gradeId' | 'employmentType'>, personId: string, provisionalEndOn: string | null, hireInformation: Record<string, unknown>) {
+  return {
+    employmentInformation: Object.fromEntries(MOVEMENT_INFORMATION_FIELDS.map(field => [field, hireInformation[field] ?? null])),
+    personId,
+    companyId: p.companyId,
+    departmentId: p.departmentId,
+    businessUnitId: p.businessUnitId ?? null,
+    hiredOn: p.hiredOn,
+    positionId: p.positionId ?? null,
+    costCenterId: p.costCenterId ?? null,
+    gradeId: p.gradeId ?? null,
+    employmentType: p.employmentType,
+    assignmentStatus: deriveEmploymentStatus({ hiredOn: p.hiredOn, provisionalEndOn }, p.hiredOn),
+    provisionalEndOn,
+  };
+}
+
+/** The opening ledger grant of one standing leave type for a new hire, in days, or null when nothing is credited.
+ * Shared by hireEmployee and the employee import's set path, so both credit the same figure. */
+export function hireOpeningGrantDays({ pack, leaveType: lt, templateBand, rules, hiredOn }: {
+  pack: NonNullable<ReturnType<typeof packFor>>;
+  leaveType: { id: string; code: string; yearCycleOverride?: string | null };
+  templateBand: Parameters<typeof composeEntitlement>[0]['templateBand'];
+  rules: Parameters<typeof composeEntitlement>[0]['rules'];
+  hiredOn: string;
+}): number | null {
+  // bc36c768 — THE NOT-CONFIGURED GATE, FIRST, before any method resolution. This is the gate that
+  // makes the reset safe for NEW JOINERS: a cleared type has no accrual_method, an absent method
+  // has always meant the LUMP path, and the lump path would credit this new hire a full (or
+  // month-prorated) year's entitlement on the spot — which nothing in this system can take back.
+  // They are credited +0.00 instead and lose nothing: saving the earning method for the type runs
+  // the cohort catch-up that credits everything owed (reprojectEntitlementForLeaveTypeCohort).
+  if (isAccrualUnconfigured(rules)) return null;
+  // 9816a5ad step 2: the winning template band supplies the DAYS; the leave TYPE supplies every
+  // rule. The SAME `composeEntitlement` openLeaveYear / accrueEarnedLeave / the recalc kernel use —
+  // a hire grant that resolved by any other route would disagree with the very next reprojection
+  // and post a permanent delta. fa3f4ccb: the EA floor is passed for the below-minimum flag only;
+  // it no longer clamps the hire grant.
+  const { days, policy: polFor } = composeEntitlement({
+    floorDays: pack.leave.entitlement(lt.code, 0),
+    // A new hire has 0 completed years of service (explicit — the argument is required so a
+    // band-configured table resolves its 0-year band at hire).
+    templateBand,
+    rules,
+  });
+  // 2D (ADR-0040): earned types accrue through the year via accrueEarnedLeave, not the hire lump.
+  if (isEarnedMethod(polFor?.method)) return null;
+  if (days <= 0) return null;
+  // ANNUAL pro-rates by months remaining in the hire year (s.60E practice).
+  // SICK / HOSPITALIZATION grant in full: s.60F is a per-calendar-year
+  // entitlement and must not be prorated for mid-year joiners.
+  // Anniversary to Calendar (f3a64d90 → adcdf215): an a2c ANNUAL type does NOT month-lump the hire
+  // year — it grants the full prorated part-year (join → 31 Dec) UP FRONT, so the hire grant opens
+  // at the whole up-front figure (e.g. a 6-Jan, 20-day joiner opens at 19.73, not a growing sliver).
+  // A fresh hire has no terminatedOn, so no serviceEnd is passed and it gets the full up-front value;
+  // reprojectA2cEntitlement / a profile recalc keep it in sync (and would cap a later leaver at their
+  // exit). Non-ANNUAL a2c types keep the existing full grant (s.60F).
+  //
+  // r193 LIFTED THIS OUT VERBATIM into `hireYearGrantDays` (core/leave.ts) — unchanged in every
+  // branch — because `openLeaveYear` now reaches employments hired during the leave year and must
+  // shape their first year IDENTICALLY or the recalc kernel claws the difference back. One
+  // definition, two callers; see that function's header for the argument.
+  const grantRaw = hireYearGrantDays({
+    days,
+    typeCode: lt.code,
+    yearCycleOverride: lt.yearCycleOverride,
+    hiredOn,
+  });
+  // Feedback b81d3c52 — Rounding Method: the reporter's own worked example (a 6-Jan joiner whose
+  // pro-rated entitlement lands on a fraction). Tidy the CALCULATED figure to a whole day as the
+  // FINAL step of the earning calculation and BEFORE the max-balance clamp — the identical point
+  // and order openLeaveYear / accrueEarnedLeave / projectExpectedEntitlement apply it, so the
+  // credited ledger row and the recalc kernel's projection can never disagree. The pro-ration
+  // formula itself (whole months remaining) is unchanged. No method ⇒ pass-through.
+  // a76bbe93 — an up-front grant (earned types returned above), so its rule is the type's Entitlement
+  // rounding, picked by the same `creditRoundingFor` the year-open and the projection kernel ask.
+  const grantRounding = creditRoundingFor(polFor);
+  const grantRounded = applyRounding(grantRaw, grantRounding.method, grantRounding.threshold, grantRounding.bands);
+  // Feedback 9d8cf621 — Maximum Balance Days: a new hire has 0 prior balance, so clamp the initial
+  // grant so it never opens above the resolved band's cap. null ⇒ pass-through (grant unchanged).
+  const { grant } = applyMaxBalance(0, grantRounded, polFor?.maxBalanceDays);
+  return grant > 0 ? grant : null;
 }
 
 export async function hireEmployee(ctx: SessionContext, p: HireParams,
@@ -338,12 +480,13 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
     let employeeCode: string;
     if (p.employeeCode != null && p.employeeCode.trim() !== '') {
       employeeCode = requireEmployeeCode(p.employeeCode);
-      await assertEmployeeCodeUnique(tx, ctx.tenantId, employeeCode, undefined, p.fromEmployeeDraftId);
+      await assertEmployeeCodeUnique(tx, ctx.tenantId, employeeCode, undefined, p.fromEmployeeDraftId, p.keepEmployeeCodeOfPerson && p.person.id ? p.person.id : undefined);
     } else {
       // Employee ID Auto Running Number Setup (feedback 3d0031e6): when an ACTIVE config resolves for this
       // hire's company (company-specific first, else the tenant-wide GLOBAL config), generate the code from it
       // and advance its running number. With NO active config the legacy EMP-#### counter still runs, keeping
-      // the demo seed + test corpus byte-identical. employment_employee_code_uq is the ultimate collision net.
+      // the demo seed + test corpus byte-identical. The one-person-per-ID constraint (employment_employee_code_person_ex,
+      // migration 9690) is the ultimate collision net.
       const generated = await generateEmployeeCode(tx, ctx.tenantId, p.companyId);
       employeeCode = generated ?? (await nextEmployeeCode(tx, ctx.tenantId));
     }
@@ -362,25 +505,14 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
     // insert — at creation the contract starts the day the employment does). provisional_end_on is still
     // written unchanged, because full_time and intern hires depend on it and on the
     // computeReviewWindow fallback that reads it. Non-contract hires are byte-identical to before.
-    const isContractHire = p.employmentType === 'contract';
+    // Board 2c1b2fba — the starting organisation labels, judged against their catalogs BEFORE the row exists.
+    const startingLabels=Object.fromEntries(Object.entries(p.employmentInformation??{}).filter(([field,value])=>
+      ['orgDivision','orgBranch','orgRegion','orgLine','orgSection','orgTeam','orgBase','employmentCategory'].includes(field)&&typeof value==='string'&&value.trim()!=='')
+      .map(([field,value])=>[field,(value as string).trim()]));
+    if(Object.keys(startingLabels).length)await assertEmploymentInformationLabelsTx(tx,startingLabels,{},p.companyId);
     const [emp] = await tx
       .insert(employment)
-      .values({
-        tenantId: ctx.tenantId,
-        personId,
-        companyId: p.companyId,
-        hiredOn: p.hiredOn,
-        joinDate: p.hiredOn,
-        employeeCode,
-        gradeId: p.gradeId ?? null,
-        provisionalEndOn,
-        contractStartDate: isContractHire ? p.hiredOn : null,
-        contractEndDate: isContractHire ? provisionalEndOn : null,
-        // 2260a06b — the intern twin of the contract fix above: the internship end date keyed in the Draft is
-        // the employment's internship_end_date from activation onwards (the Employment tab, Movement, the
-        // correction workbook and the internship review all read that column). provisional_end_on keeps it too.
-        internshipEndDate: p.employmentType === 'intern' ? provisionalEndOn : null,
-      })
+      .values({...hireEmploymentValues(ctx.tenantId, personId, p, employeeCode),...startingLabels})
       .returning({ id: employment.id });
 
     // R81 (9cbf5e0d): the `status` column is GONE from `assignment` (migration 0331). A hire used to write
@@ -485,64 +617,16 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
         // parameter is built by three separate callers (the admin hire action, the bulk importer, tests)
         // and a caller that forgot to populate them would silently fall back to the policy's rules.
         const typeRuleRows = await tx
-          .select({ id: leaveType.id, ...leaveTypeRuleColumns })
+          // 2e1666ba Part 3 — `yearCycleOverride` rides along so an Event / Lifetime Quota type is skipped below.
+          .select({ id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride, ...leaveTypeRuleColumns })
           .from(leaveType)
           .where(inArray(leaveType.id, p.grantLeaveTypes.map((t) => t.id)));
         const typeRulesById = new Map(typeRuleRows.map((r) => [r.id, r]));
         for (const lt of p.grantLeaveTypes) {
-          // bc36c768 — THE NOT-CONFIGURED GATE, FIRST, before any method resolution. This is the gate that
-          // makes the reset safe for NEW JOINERS: a cleared type has no accrual_method, an absent method
-          // has always meant the LUMP path, and the lump path would credit this new hire a full (or
-          // month-prorated) year's entitlement on the spot — which nothing in this system can take back.
-          // They are credited +0.00 instead and lose nothing: saving the earning method for the type runs
-          // the cohort catch-up that credits everything owed (reprojectEntitlementForLeaveTypeCohort).
-          if (isAccrualUnconfigured(typeRulesById.get(lt.id))) continue;
-          // 9816a5ad step 2: the winning template band supplies the DAYS; the leave TYPE supplies every
-          // rule. The SAME `composeEntitlement` openLeaveYear / accrueEarnedLeave / the recalc kernel use —
-          // a hire grant that resolved by any other route would disagree with the very next reprojection
-          // and post a permanent delta. fa3f4ccb: the EA floor is passed for the below-minimum flag only;
-          // it no longer clamps the hire grant.
-          const { days, policy: polFor } = composeEntitlement({
-            floorDays: pack.leave.entitlement(lt.code, 0),
-            // A new hire has 0 completed years of service (explicit — the argument is required so a
-            // band-configured table resolves its 0-year band at hire).
-            templateBand: templates.bandFor(emp.id, lt.id, 0),
-            rules: typeRulesById.get(lt.id),
-          });
-          // 2D (ADR-0040): earned types accrue through the year via accrueEarnedLeave, not the hire lump.
-          if (isEarnedMethod(polFor?.method)) continue;
-          if (days <= 0) continue;
-          // ANNUAL pro-rates by months remaining in the hire year (s.60E practice).
-          // SICK / HOSPITALIZATION grant in full: s.60F is a per-calendar-year
-          // entitlement and must not be prorated for mid-year joiners.
-          // Anniversary to Calendar (f3a64d90 → adcdf215): an a2c ANNUAL type does NOT month-lump the hire
-          // year — it grants the full prorated part-year (join → 31 Dec) UP FRONT, so the hire grant opens
-          // at the whole up-front figure (e.g. a 6-Jan, 20-day joiner opens at 19.73, not a growing sliver).
-          // A fresh hire has no terminatedOn, so no serviceEnd is passed and it gets the full up-front value;
-          // reprojectA2cEntitlement / a profile recalc keep it in sync (and would cap a later leaver at their
-          // exit). Non-ANNUAL a2c types keep the existing full grant (s.60F).
-          //
-          // r193 LIFTED THIS OUT VERBATIM into `hireYearGrantDays` (core/leave.ts) — unchanged in every
-          // branch — because `openLeaveYear` now reaches employments hired during the leave year and must
-          // shape their first year IDENTICALLY or the recalc kernel claws the difference back. One
-          // definition, two callers; see that function's header for the argument.
-          const grantRaw = hireYearGrantDays({
-            days,
-            typeCode: lt.code,
-            yearCycleOverride: lt.yearCycleOverride,
-            hiredOn: p.hiredOn,
-          });
-          // Feedback b81d3c52 — Rounding Method: the reporter's own worked example (a 6-Jan joiner whose
-          // pro-rated entitlement lands on a fraction). Tidy the CALCULATED figure to a whole day as the
-          // FINAL step of the earning calculation and BEFORE the max-balance clamp — the identical point
-          // and order openLeaveYear / accrueEarnedLeave / projectExpectedEntitlement apply it, so the
-          // credited ledger row and the recalc kernel's projection can never disagree. The pro-ration
-          // formula itself (whole months remaining) is unchanged. No method ⇒ pass-through.
-          const grantRounded = applyRounding(grantRaw, polFor?.roundingMethod, polFor?.roundingThreshold, polFor?.roundingBands);
-          // Feedback 9d8cf621 — Maximum Balance Days: a new hire has 0 prior balance, so clamp the initial
-          // grant so it never opens above the resolved band's cap. null ⇒ pass-through (grant unchanged).
-          const { grant } = applyMaxBalance(0, grantRounded, polFor?.maxBalanceDays);
-          if (grant <= 0) continue;
+          // 2e1666ba Part 3 — an Event / Lifetime Quota type is never granted at hire: its days come per event.
+          if (typeRulesById.get(lt.id)?.yearCycleOverride === EVENT_CYCLE_OVERRIDE) continue;
+          const grant = hireOpeningGrantDays({ pack, leaveType: lt, templateBand: templates.bandFor(emp.id, lt.id, 0), rules: typeRulesById.get(lt.id), hiredOn: p.hiredOn });
+          if (grant === null) continue;
           await tx.insert(leaveLedger).values({
             tenantId: ctx.tenantId,
             employmentId: emp.id,
@@ -563,28 +647,8 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
       eventType: 'employment.hired',
       actor: actorOf(ctx),
       subjectEmploymentId: emp.id,
-      // Backward-compat: the original keys (personId, companyId, departmentId, hiredOn) are PRESERVED
-      // unrenamed (CP22/CP22A worklist + audit view read them). The hiring enhancement only ADDS keys.
-      payload: {
-        employmentInformation:Object.fromEntries(MOVEMENT_INFORMATION_FIELDS.map(field=>[field,hireInformation[field]??null])),
-        personId,
-        companyId: p.companyId,
-        departmentId: p.departmentId,
-        businessUnitId: p.businessUnitId ?? null,
-        hiredOn: p.hiredOn,
-        positionId: p.positionId ?? null,
-        costCenterId: p.costCenterId ?? null,
-        gradeId: p.gradeId ?? null,
-        employmentType: p.employmentType,
-        // R81 (9cbf5e0d): this key used to carry the stored `assignment.status` written on the line above.
-        // With the column dropped there is no stored status to record, so the event carries the DERIVED
-        // status the new hire actually starts on — computed from the very dates this event already reports,
-        // so the audit trail keeps a status without anything having to store one. Historical hire events
-        // keep whatever value they were written with; this is not a rewrite of the past.
-        assignmentStatus: deriveEmploymentStatus({ provisionalEndOn }, p.hiredOn),
-        provisionalEndOn,
-        // Additive only (feedback 38668d9b) — original keys above are preserved for CP22/audit readers.
-      },
+      // Backward-compat keys and the derived status: see hiredEventPayload.
+      payload: hiredEventPayload(p, personId, provisionalEndOn, hireInformation),
     });
 
     const [taxCompany]=await tx.select({country:company.country}).from(company).where(eq(company.id,p.companyId)).limit(1);
@@ -867,24 +931,11 @@ export async function terminateEmploymentTx(
   // The recursive helper also filters terminated_on at each hop (belt-and-suspenders); ending the edges
   // keeps the graph itself clean for the org chart and approver lookups. Each closure is evented.
   // Board 2026-11-14: the same refusal for a reporting line that starts after the termination date.
-  const [laterLine] = await tx
-    .select({ validFrom: reportingLine.validFrom })
-    .from(reportingLine)
-    .where(
-      and(
-        eq(reportingLine.lineType, 'administrative'),
-        isNull(reportingLine.validTo),
-        isNull(reportingLine.supersededAt),
-        gt(reportingLine.validFrom, p.terminationDate),
-        or(
-          eq(reportingLine.managerEmploymentId, p.employmentId),
-          eq(reportingLine.subordinateEmploymentId, p.employmentId),
-        ),
-      ),
-    )
-    .orderBy(desc(reportingLine.validFrom))
-    .limit(1);
-  if (laterLine) throw new ReportingLineAfterTerminationError(laterLine.validFrom, p.terminationDate);
+  // Board 2f9404ea: one set-based read of EVERY blocking line, naming whose line it is and what created it, so HR
+  // can find a line saved in another employee's history. Same predicate as before; still after lockOrgReportingTx,
+  // no exclusive Access lock. The view decision for the other employee is made inside that read.
+  const later = await reportingLineBlockersTx(tx, ctx.tenantId, p.employmentId, p.terminationDate);
+  if (later.blockers.length) throw new ReportingLineAfterTerminationError(later.blockers[0].effectiveDate, p.terminationDate, later.blockers, later.total);
   const endedLines = await tx
     .update(reportingLine)
     .set({ validTo: p.terminationDate })
@@ -2032,6 +2083,15 @@ async function writePersonProfile(
       }
     }
     await tx.update(person).set({ ...after, ...profileSet }).where(eq(person.id, p.personId));
+    // Board f9b437f4 revision 3 — SOCSO and EIS on Auto decide Malaysian or Non-Malaysian from the Nationality, so a
+    // changed Nationality marks every processed run of the person that is not closed Reprocess Required (category
+    // statutory), as a changed Permanent Resident tick does on the statutory row. Every Nationality writer comes through
+    // here (Personnel, ESS direct and approved changes, the section and employee imports, Lifecycle). Closed runs are
+    // never marked; a saver who cannot administer the run's payroll leaves it pending for the next payroll refresh.
+    if ('nationality' in profileSet && (profileSet.nationality ?? '') !== (before.nationality ?? '').trim()) {
+      const { markRunsAffectedByEmploymentChangeTx } = await import('../packs/payroll/service');
+      await markRunsAffectedByEmploymentChangeTx(tx, ctx, { personId: p.personId, category: 'statutory', from: null });
+    }
     // 23ad620e — the emergency block routes into the per-person register (highest-priority row), in this
     // same transaction so the profile save and the contact can never half-apply. Presence semantics are
     // unchanged: a form that omits the block passes nothing and the contact is left alone.
@@ -2087,9 +2147,10 @@ export function updatePersonProfilePartial(ctx:SessionContext,p:{personId:string
 /**
  * Employee ID uniqueness pre-check (feedback 38668d9b). Throws a clear, user-facing error if `code`
  * (already normalized) is used by another employment in the same tenant. `excludeEmploymentId` skips the
- * employment being edited so re-saving its own unchanged code is not a false collision. The DB unique
- * index (employment_employee_code_uq on tenant + code) is the race-safety net; this gives the friendly
- * message instead of a raw 23505.
+ * employment being edited so re-saving its own unchanged code is not a false collision. The DB constraint
+ * (employment_employee_code_person_ex since migration 9690: one PERSON per tenant + code) and the per-code advisory
+ * lock of app.employee_code_claim are the race-safety net; this gives the friendly message. `samePersonId` (Rehired
+ * Keep only, board a1412a3d) lets that person's own ended periods share the code.
  *
  * IT IS NOW A TWO-TABLE QUESTION (item 06f0cb8f). A Draft holds an Employee ID from the moment it is
  * created, so an ID can be spoken for without any employment carrying it yet. This check runs on EVERY
@@ -2104,8 +2165,9 @@ async function assertEmployeeCodeUnique(
   code: string,
   excludeEmploymentId?: string,
   excludeDraftId?: string,
+  samePersonId?: string,
 ): Promise<void> {
-  const claim = await findEmployeeCodeClaim(tx, tenantId, code, { excludeEmploymentId, excludeDraftId });
+  const claim = await findEmployeeCodeClaim(tx, tenantId, code, { excludeEmploymentId, excludeDraftId, samePersonId });
   if (claim === 'employment') throw new Error(`Employee ID "${code}" is already in use`);
   // Named differently ON PURPOSE. "Already in use" sends HR looking for an employee who does not exist;
   // the ID is being held by an unfinished record, and the way out is to find that Draft in the employee
@@ -3628,7 +3690,10 @@ async function setEmploymentInfoBody(
     const extendedConfirmation='extendedConfirmationDate' in set?(set.extendedConfirmationDate as string|null):before.extendedConfirmationDate;
     const tender='tenderResignationDate' in set?(set.tenderResignationDate as string|null):before.tenderResignationDate;
     const lastWorking='lastWorkingDate' in set?(set.lastWorkingDate as string|null):before.lastWorkingDate;
-    assertEmploymentInformationDateOrder({hire,join,confirmation,extendedConfirmation,tender,resignation,lastWorking});
+    // 7da649d3 — exit dates reach this writer only under Movement's exit-date authority: its Resignation and
+    // Termination commands have already checked last working day <= Resignation Date, and a reversal restores a
+    // state that was valid when recorded. So the pair is not re-judged here (exitOrder off).
+    assertEmploymentInformationDateOrder({hire,join,confirmation,extendedConfirmation,tender,resignation,lastWorking,exitOrder:false});
 
     // 8590615a — the contract period, resolved against the RESULTING values like every check above.
     const contractStart =

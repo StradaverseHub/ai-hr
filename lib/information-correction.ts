@@ -1,3 +1,4 @@
+import {ORGANISATION_NAME_DEFAULTS} from './organisation-names';
 /** Client-safe transport for the information-only employment facts. 2260a06b adds the two type end dates,
  * corrected for the type the correction leaves the employee with (manual form and template version 2). */
 export const INFORMATION_FIELDS=['companyId','hiredOn','joinDate','gradeId','employmentType','contractEndDate','internshipEndDate'] as const;
@@ -39,6 +40,8 @@ export type InformationReplacedCorrection={sequence:number;effectiveOn:string;sa
 export type InformationPreview={effectiveOn:string;employmentId:string;employeeCode:string;name:string;fingerprint:string;before:InformationValues;after:InformationValues;beforeLabels:InformationValues;afterLabels:InformationValues;reason:string;changed:InformationField[];
  /** Board 154511c4 — the correction reaches back to the start of the dated history. Kept on events for older readers. */
  fromJoinDate?:true;warnings?:InformationWarning[];
+ /** Board f3d30999 — this correction is an Edit of the correction saved at this sequence (same Effective Date). */
+ editsSequence?:number;
  /** Board 154511c4 — saving moves the start of the dated records (company/position, salary, reporting line) to the Group Join Date. */
  alignStart?:{from:string;to:string};
  /** Board 4604dccc — the earliest Effective Date (the start of the employee's dated history, the Group Join Date). */
@@ -61,6 +64,13 @@ export const INFORMATION_HEADERS_V2=['Company Code','Employee ID','Employee Name
 /** Board 4604dccc — version 3: version 2 plus an optional trailing Effective Date (blank means today). */
 export const INFORMATION_HEADERS_V3=[...INFORMATION_HEADERS_V2,'Effective Date'] as const;
 export type InformationHeader=typeof INFORMATION_HEADERS_V3[number];
+/** Board 3c752416: the caption a template writes, and row errors show, for a header whose internal name keeps an
+ * earlier organisation name ('Business Unit' is the `business_unit` level, now the Business Group). An uploaded file
+ * may head the column with either, so a template downloaded before the rename keeps importing. */
+export const INFORMATION_HEADER_CAPTIONS:Readonly<Partial<Record<InformationHeader,string>>>={'Business Unit':ORGANISATION_NAME_DEFAULTS.en['businessGroup.one']};
+export const informationHeaderCaption=(header:InformationHeader):string=>INFORMATION_HEADER_CAPTIONS[header]??header;
+/** True when an uploaded header cell names `header`: its internal name or its caption. */
+export const isInformationHeader=(value:unknown,header:InformationHeader):boolean=>value===header||value===INFORMATION_HEADER_CAPTIONS[header];
 /** The template column that carries each field; row errors name these captions. */
 export const INFORMATION_FIELD_CAPTIONS:Record<InformationField,InformationHeader>={companyId:'New Company Code',hiredOn:'Group Join Date',joinDate:'Join Date',gradeId:'Job Grade',employmentType:'Employment Type',contractEndDate:'Contract End Date',internshipEndDate:'Internship End Date',businessUnitId:'Business Unit',departmentId:'Department',positionId:'Position',orgDivision:'Division',orgBranch:'Branch',orgRegion:'Region',orgLine:'Line',orgSection:'Section',orgTeam:'Team',orgBase:'Base',employmentCategory:'Category',probationValue:'Probation Period',probationUnit:'Probation Period Unit',extendedProbationValue:'Extended Probation Period',extendedProbationUnit:'Extended Probation Period Unit',confirmationDate:'Confirmation Date',noticeBeforeConfirmationValue:'Notice Before Confirmation',noticeBeforeConfirmationUnit:'Notice Before Confirmation Unit',noticeAfterConfirmationValue:'Notice After Confirmation',noticeAfterConfirmationUnit:'Notice After Confirmation Unit',managerEmploymentId:'Direct Superior'};
 export type InformationImportRow={row:number;companyCode:string;employeeCode:string;values:Partial<Record<InformationHeader,string>>;errors:string[];warnings?:string[];ignoredOrganisation?:{businessUnit?:string;parentCompany?:string};preview?:InformationPreview};

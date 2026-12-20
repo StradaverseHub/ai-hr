@@ -16,6 +16,7 @@ import {AsyncLocalStorage} from 'node:async_hooks';
 import {cancelStatementsAtDeadline,currentDatabaseReadDeadline,currentDatabaseWorkload,databaseReadSignal,inIdempotentDatabaseRead,withBackgroundDatabaseWork} from './workload';
 import {applicationDatabaseBudget,databaseAdmissionShares,databaseConnectionLifetime} from './capacity';
 import {applicationDatabaseUrl} from './pooling';
+import {executePrepared} from './prepared-read';
 import {processConnectionOptions} from './worker-connection';
 import {markDatabaseCapacityFailure,retryAdmissionRefusal,retryIdempotentRead} from './read-retry';
 import {SharedReadSession,currentSharedRead,defaultRequestReadScope,independentTransactionsRequired,markSharedCarrierTransaction,runInSharedRead,scopePreamble,sharedReadDriver,type SharedReadCarrierControl,type SharedReadPreambleRead,type SharedReadStats} from './shared-read';
@@ -392,13 +393,15 @@ export function createDb(connectionString: string, options?: { max?: number; adm
     const identityHolds = sql`current_setting('app.tenant_id', true) = ${ctx.tenantId} and current_setting('app.user_id', true) = ${ctx.userId ?? ''}
       and current_setting('app.roles', true) = ${roleNames.join(',')} and current_setting('app.grants', true) = ${JSON.stringify(grants)}
       and current_setting('app.agent_principal_id', true) = ${ctx.agent?.principalId ?? ''} and current_setting('app.payroll_tax_basis_reader', true) = '1' and current_setting('app.payroll_import_tax_basis_reader',true)='1'`;
-    return sql`${preamble.jitOff ? sql`, set_config('jit', 'off', true)` : sql``}, (select (${preamble.sql}) where ${identityHolds}) as request_preamble`;
+    return sql`${preamble.jitOff ? sql`, set_config('jit', 'off', true)` : sql``}${preamble.genericPlans ? sql`, set_config('plan_cache_mode', 'force_generic_plan', true)` : sql``}, (select (${preamble.sql}) where ${identityHolds}) as request_preamble`;
   }
 
   /** One request's reads as ONE read-only snapshot (db/shared-read.ts). `work` is every read owner of that
    * request; each joins while the identity matches. BEGIN carries the isolation and access mode, so the whole
-   * request pays BEGIN, one identity statement and COMMIT, instead of those per owner. Nothing outlives `work`. */
-  async function withSharedReadSnapshot<T>(ctx: SessionContext, work: () => Promise<T>, signal?: AbortSignal, scope?: object): Promise<T> {
+   * request pays BEGIN, one identity statement and COMMIT, instead of those per owner. Nothing outlives `work`.
+   * `pooled` (with `scope` only): `work`'s owners are independent and compare no results with each other, so they may
+   * spread over the request's bounded carrier pool (AIHR_DEFAULT_REQUEST_READ_CARRIERS) instead of one snapshot. */
+  async function withSharedReadSnapshot<T>(ctx: SessionContext, work: () => Promise<T>, signal?: AbortSignal, scope?: object, options?: { pooled?: true }): Promise<T> {
     if (!ctx?.tenantId || !ctx.userId || ctx.agent || independentTransactionsRequired()) return work();
     const grants = ctx.grants ?? (ctx.roles ?? []).map((role) => ({ role, companyId: null as string | null }));
     const roleNames = ctx.roles ?? Array.from(new Set(grants.map((g) => g.role)));
@@ -417,7 +420,7 @@ export function createDb(connectionString: string, options?: { max?: number; adm
     // a carrier cancels its statements at exactly one deadline.
     if (scope) {
       const shared = requestScopedSession(scope, ctx, grants, roleNames, identity, signal, readDeadline);
-      if (shared.deadline === readDeadline) return inTenant(shared, () => shared.track(work));
+      if (shared.deadline === readDeadline) return inTenant(shared, () => shared.track(work, options?.pooled === true));
     }
     const session = newSession(ctx, grants, roleNames, identity, signal, readDeadline, false);
     try {
@@ -438,9 +441,9 @@ export function createDb(connectionString: string, options?: { max?: number; adm
   function newSession(ctx: SessionContext, grants: Grant[], roleNames: string[], identity: string, signal: AbortSignal | undefined, readDeadline: AbortSignal | undefined, idleRelease: boolean): SharedReadSession<Tx> {
     const permits = { held: 0 };
     // The carrier factory runs only when the first owner joins, after `session` is assigned.
-    const session: SharedReadSession<Tx> = new SharedReadSession<Tx>(client!, identity, () => {
+    const session: SharedReadSession<Tx> = new SharedReadSession<Tx>(client!, identity, (state) => {
       // A carrier a default join opens reads no request preamble (db/shared-read.ts, package 1.1).
-      const plain = session.openingPlain;
+      const plain = state.plain;
       let finish: () => void = () => {};
       const finished = new Promise<void>((resolve) => { finish = resolve; });
       let resolveTx: (tx: Tx) => void = () => {};
@@ -457,7 +460,10 @@ export function createDb(connectionString: string, options?: { max?: number; adm
         try {
           // The carrier is this tenant's ordinary capped work unless the request already holds the tenant's permit:
           // it was inside a transaction or carrier when the snapshot was installed, or a carrier of this session
-          // holds one now (withSharedReadSnapshot installs that fact around every composition).
+          // holds one now (withSharedReadSnapshot installs that fact around every composition). A pooled default
+          // join's further carriers are nested in the first exactly as a fallback owner is, so one request holds at most
+          // the pool size, one carrier for the page and its concurrent fallbacks: never more than its owners would hold
+          // with the join off.
           release = await poolAdmission.acquire(ctx.tenantId, currentDatabaseWorkload(), readSignal, nestedInTenant(ctx.tenantId));
           held = true; permits.held++;
           const control: { current?: SharedReadCarrierControl } = {};
@@ -468,7 +474,7 @@ export function createDb(connectionString: string, options?: { max?: number; adm
                 // As in withTenant's own transaction, the deadline cancels the carrier's running statement and
                 // refuses later ones. It is armed on the driver's own client, beneath the shared statement guard.
                 if (readDeadline) stopDeadline = cancelStatementsAtDeadline({ client: sqlTx } as unknown as Parameters<typeof cancelStatementsAtDeadline>[0], readDeadline);
-                return fn(sharedReadDriver(sqlTx, session as SharedReadSession<unknown>, control));
+                return fn(sharedReadDriver(sqlTx, session as SharedReadSession<unknown>, state, control));
               });
           } });
           await drizzle(carrierClient).transaction(async (carrierTx) => {
@@ -478,9 +484,10 @@ export function createDb(connectionString: string, options?: { max?: number; adm
             // ahead, before any owner can join. Without one (or switched off) the statement is the plain bootstrap.
             const preamble = session.openPreamble(ctx, carrierTx, plain);
             const identityRow = await bootstrapTenantTx(carrierTx, ctx, grants, roleNames, preamble ? preambleColumns(preamble, ctx, grants, roleNames) : undefined);
-            session.bootstrapping = false;
+            state.bootstrapping = false;
             if (preamble) {
               if (preamble.jitOff) control.current?.hold('jit', 'off');
+              if (preamble.genericPlans) control.current?.hold('plan_cache_mode', 'force_generic_plan');
               const value = identityRow?.request_preamble;
               if (value !== null && value !== undefined) {
                 // A value of an unexpected shape answers nothing: every owner then reads its own statement.
@@ -544,9 +551,11 @@ export async function bootstrapTenantTx(tx: Tx, ctx: SessionContext, grants: Gra
     // 18.8 s against 101 ms. Owners that set `jit` themselves still do, and a read that is faster compiled may set
     // it back on for its own transaction (test/with-tenant-jit-off.test.ts).
     const columns = extra ?? sql``;
-    const [identityRow] = (await tx.execute(
-      sql`select set_config('app.tenant_id', ${ctx.tenantId}, true), set_config('app.user_id', ${ctx.userId ?? ''}, true), set_config('app.roles', ${roleNames.join(',')}, true), set_config('app.grants', ${JSON.stringify(grants)}, true), set_config('app.agent_principal_id', ${ctx.agent?.principalId ?? ''}, true), set_config('app.payroll_tax_basis_reader', '1', true), set_config('app.payroll_import_tax_basis_reader', '1', true), set_config('jit', 'off', true)${auditBootstrap}${columns}`,
-    )) as unknown as Record<string, unknown>[];
+    const identity = sql`select set_config('app.tenant_id', ${ctx.tenantId}, true), set_config('app.user_id', ${ctx.userId ?? ''}, true), set_config('app.roles', ${roleNames.join(',')}, true), set_config('app.grants', ${JSON.stringify(grants)}, true), set_config('app.agent_principal_id', ${ctx.agent?.principalId ?? ''}, true), set_config('app.payroll_tax_basis_reader', '1', true), set_config('app.payroll_import_tax_basis_reader', '1', true), set_config('jit', 'off', true)${auditBootstrap}${columns}`;
+    // With a request preamble the statement carries a dozen owner statements and planned in about 32 ms on staging on
+    // every call: it is sent as a named prepared statement (db/prepared-read.ts), so a server connection's later calls
+    // reuse its plan. The plain identity statement plans in well under a millisecond and stays unnamed.
+    const [identityRow] = (extra ? await executePrepared(tx, identity, 'request-preamble') : await tx.execute(identity)) as unknown as Record<string, unknown>[];
     // ADR-0030 Layer 2 gate: the domain_event hash-chain trigger only fires when this GUC is 'on'.
     // Off by default → chain columns stay NULL → byte-identical behaviour (deployment flag).
     //

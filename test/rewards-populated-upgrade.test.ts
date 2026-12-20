@@ -37,12 +37,18 @@ it('preserves populated Rewards history, seats, shared policies and both notific
  }
  async function unchangedRows(){
   return {
-   units:(await storage.client`select * from reward_unit where tenant_id=${ids.tenant} order by id`).map(({uploaded_award_digest,...legacy})=>{
+   // 8130 (e87723c4) adds the nullable reward_unit.merit_version_id: present and NULL on every review created before it.
+   units:(await storage.client`select * from reward_unit where tenant_id=${ids.tenant} order by id`).map(({uploaded_award_digest,merit_version_id,...legacy})=>{
     if(uploaded_award_digest!==undefined)expect(uploaded_award_digest).toBeNull();
+    if(merit_version_id!==undefined)expect(merit_version_id).toBeNull();
     return legacy;
    }),
    members:await storage.client.unsafe(`select ${legacyMemberColumns} from reward_member where tenant_id=$1 order by id`,[ids.tenant]),
-   decisions:await storage.client`select * from reward_decision where tenant_id=${ids.tenant} order by id`,
+   // 7990 (606b13aa) adds the nullable reward_decision.role_summary_confirmed: present and NULL on every existing row
+   // (scale rule 10), then compared on the columns the rows had before.
+   decisions:(await storage.client`select * from reward_decision where tenant_id=${ids.tenant} order by id`).map(row=>{
+    if('role_summary_confirmed' in row){expect(row.role_summary_confirmed).toBeNull();const {role_summary_confirmed:_,...rest}=row;return rest;}
+    return row;}),
    audit:await storage.client`select * from domain_event where tenant_id=${ids.tenant} order by sequence`,
    groups:await storage.client`select * from reward_policy_group where tenant_id=${ids.tenant} order by id`,
    versions:await storage.client`select * from reward_policy_group_version where tenant_id=${ids.tenant} order by revision`,
@@ -139,14 +145,18 @@ it('preserves populated Rewards history, seats, shared policies and both notific
   await expect(storage.client.begin(async tx=>{await actor(tx,ids.requester,'super_admin',true);await tx`insert into reward_member(tenant_id,unit_id,user_id,role) values(${ids.tenant},${ids.unit},${ids.checker},'gr')`;})).rejects.toMatchObject({code:'42501'});
   expect(retainedUpgradeSnapshot(await unchangedRows(),approvedUpgrade)).toEqual(retainedUpgradeSnapshot(before!));
   const changes=[{unitId:ids.unit,revision:2,before:null,after:{userId:ids.employeeUser,role:'pbp'}}];
-  const requestId=await storage.client.begin(async tx=>{await actor(tx,ids.requester,'super_admin',true);const [row]=await tx`select app.reward_access_request_create(${JSON.stringify(changes)}::jsonb,'Fictional upgrade follow-up reviewed') as id`;return row.id as string;});
+  // Board 6b85f06a (9010): Security Center roles give no Rewards access. The system administrator is listed once for Group
+  // Rewards to keep or revoke (no access meanwhile) and cannot request a change; nothing is written.
+  await expect(storage.client.begin(async tx=>{await actor(tx,ids.requester,'super_admin',true);await tx`select app.reward_access_request_create(${JSON.stringify(changes)}::jsonb,'Fictional upgrade follow-up reviewed')`;})).rejects.toMatchObject({message:'access request scope'});
+  expect(await storage.client`select source_role,state from reward_access_carryover where tenant_id=${ids.tenant} and user_id=${ids.requester}`).toEqual([{source_role:'super_admin',state:'pending'}]);
+  expect(await storage.client`select id from reward_access_request where tenant_id=${ids.tenant}`).toHaveLength(0);
   expect(await storage.client`select id from reward_member where unit_id=${ids.unit} and role='pbp'`).toHaveLength(0);
-  await expect(storage.client.begin(async tx=>{await actor(tx,ids.requester,'super_admin',true);await tx`select app.reward_access_request_decide(${requestId}::uuid,true,'')`;})).rejects.toMatchObject({code:'42501'});
-  const [pending]=await storage.client`select status,request_reason from reward_access_request where id=${requestId}`;expect(pending).toMatchObject({status:'pending',request_reason:'Fictional upgrade follow-up reviewed'});
-  await storage.client.begin(async tx=>{await actor(tx,ids.checker,'hr_admin',true);const [row]=await tx`select app.reward_access_request_decide(${requestId}::uuid,true,'') as status`;expect(row.status).toBe('approved');});
+  // The retained Group Rewards seat holder manages this review's access and is exempt (approved plan: no second-person
+  // approval), so the same change applies at once under their name.
+  const requestId=await storage.client.begin(async tx=>{await actor(tx,ids.checker,'hr_admin',true);const [row]=await tx`select app.reward_access_request_create(${JSON.stringify(changes)}::jsonb,'Fictional upgrade follow-up reviewed') as id`;return row.id as string;});
+  const [applied]=await storage.client`select status,requested_by,request_reason from reward_access_request where id=${requestId}`;expect(applied).toMatchObject({status:'applied_no_second_approval',requested_by:ids.checker,request_reason:'Fictional upgrade follow-up reviewed'});
   const [added]=await storage.client`select user_id,role from reward_member where unit_id=${ids.unit} and role='pbp'`;expect(added).toMatchObject({user_id:ids.employeeUser,role:'pbp'});
-  const [receipt]=await storage.client`select actor_id from domain_event where aggregate_id=${requestId} and event_type='reward-access.approved'`;expect(receipt.actor_id).toBe(ids.checker);
-  expect(await storage.client`select * from reward_decision where tenant_id=${ids.tenant}`).toEqual(before.decisions);
+  expect((await unchangedRows()).decisions).toEqual(before.decisions);
   expect(await storage.client`select * from notification where tenant_id=${ids.tenant} order by id`).toEqual(before.notifications);
   const terminal=await unchangedRows();
   await migrate(storage.db,{migrationsFolder:'db/migrations'});

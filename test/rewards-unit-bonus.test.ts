@@ -101,7 +101,8 @@ describe('Rewards unit bonus inputs (fictional fixtures)', () => {
       const v = await view();
       expect(v.companyName).toBe(co.legalName);
       expect(v.companyName.length).toBeGreaterThan(0);
-      expect(v.name).toBe('NS');
+      // 5785648f: a Business Unit shows by name, falling back to its code, not the short label.
+      expect(v.name).toBe('Northern Sales');
     });
     it('saving a multiplier and a lump sum changes only that company review, never another company review', async () => {
       const [otherCompany]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Other independently reviewed company'}).returning();

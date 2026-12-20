@@ -40,7 +40,7 @@ describe('Review Plans source-rendered journeys',()=>{
   const view=await show();expect(screen.getByRole('heading',{name:'Review Plans',level:1})).toBeTruthy();
   expect(screen.getByRole('button',{name:'New reward year'})).toBeEnabled();expect(screen.getByRole('button',{name:'Create selected reviews'})).toBeDisabled();
   expect(screen.getByText('0 of 2 companies ready · 0 missing salary structure · 1 missing bonus matrix · 1 missing PAT')).toBeTruthy();
-  expect(screen.getByRole('combobox',{name:'Business Unit'}).querySelectorAll('option')).toHaveLength(3);
+  expect(screen.getByRole('combobox',{name:'Business Group'}).querySelectorAll('option')).toHaveLength(3);
   fireEvent.click(screen.getByText('Companies left out',{selector:'summary'}));expect(screen.getByText('Grouping record')).toBeVisible();
   expect(screen.queryByText('grouping',{exact:true})).toBeNull();await capture(view,'rewards-review-plans-gr');
  },120_000);

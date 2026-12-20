@@ -79,8 +79,9 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi from '../messages/vi.json';
 import zh from '../messages/zh.json';
+import {typedCatalogues} from './helpers/message-catalogues';
 
-const CATALOGUES = { en, ms, ta, th, vi, zh } as const;
+const CATALOGUES = typedCatalogues({ en, ms, ta, th, vi, zh });
 const LOCALES = Object.keys(CATALOGUES) as (keyof typeof CATALOGUES)[];
 
 const PERIOD = '2026-05';

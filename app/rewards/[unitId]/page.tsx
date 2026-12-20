@@ -7,36 +7,25 @@ import { scopedSession } from '@/lib/scope';
 import { requireModule } from '@/lib/authz';
 import { getRewardUnit, getRewardPreparationStatus, rewardPayrollChoices, rewardSetupChoices } from '@/packs/rewards/service';
 import { Card, ErrorBanner, Field, PageHeader, inputCls, tableWrapCls, theadCls, thCls, tbodyCls } from '@/components/ui';
-import { importOnehrAction, decideAction, importFactsAction, offcycleAction, postAction } from '../actions';
+import { importOnehrAction, decideAction, importFactsAction, postAction } from '../actions';
 import { SourceRefresh } from './source-refresh';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { redirect } from 'next/navigation';
 import { ReturnedBanner, rewardDecisionTime } from '../returned-status';
 import { RewardPostPanel } from '../post-panel';
-import { rewardReviewHeaderTitle, rewardReviewTitle } from './unit-scope';
-import { UnitLumpSum } from './lump-sum';
+import { rewardReviewTitle } from './unit-scope';
 import { PayWindowTag } from './pay-window';
-import { isSeniorPlanMember, performances, REWARD_NOTE_MAX, talents, transition } from '@/packs/rewards/model';
+import { isSeniorPlanMember } from '@/packs/rewards/model';
 import { formatMoney } from '@/lib/money';
-import { rewardDaysUntil } from '@/packs/rewards/calendar';
-import { PersonDrawer } from './desk/person-drawer';
-import { ReviewDeskProvider } from './desk/review-desk';
-import { DecisionActions, FlagsButton, SaveStatus, StaleBanner } from './desk/header-actions';
-import { SummaryTiles } from './desk/summary-tiles';
-import { PeopleGrid } from './desk/people-grid';
-import { FlagsDrawer } from './desk/flags-drawer';
-import { OpenDetailsOnHash } from './desk/person-note';
-import { BudgetDetails, ReferenceDetails } from './desk/review-details';
-import { deskRow, deskSummary, deskTotals, filterDeskRows, parseDeskFilters, DESK_FILTER_KEYS, type RewardView } from './desk/desk-model';
-import { PersonPanel } from './desk/person-panel';
-import { rewardPersonHistory } from '@/packs/rewards/service';
+import type { RewardView } from './desk/desk-model';
+import { TeamReviewPage, type TeamSearch } from './team/team-review-page';
 
 const rm = (cents: number) => formatMoney(cents === 0 ? 0 : cents / 100, 'MYR');
 /** Compa-ratio as worked out by the service (basis points of the midpoint), shown as a ratio. */
 const pctBp = (bp: number | null | undefined) => bp == null ? '—' : (bp / 10000).toFixed(2);
 /** 37f82412 — large reviews show 50 people per page; search and filters still look across the whole review. */
 const PAGE_SIZE = 50;
-type Search = { offcycle?: string; view?: string; q?: string; error?: string; check?: string; flag?: string; person?: string; page?: string; f?: string; talent?: string; perf?: string; jg?: string; plan?: string };
+type Search = TeamSearch & { offcycle?: string; view?: string };
 
 export default async function RewardUnitPage({ params, searchParams }: { params: Promise<{ unitId: string }>; searchParams: Promise<Search> }) {
   await requireModule('rewards'); const { s, scopeIds } = await scopedSession();
@@ -55,120 +44,9 @@ export default async function RewardUnitPage({ params, searchParams }: { params:
     redirect(`/rewards/${encodeURIComponent(unitId)}${query ? '?' + query : ''}#${anchor}`);
   }
   if (unit.kind !== 'annual') return <OffcycleReview v={v} sp={sp} scopeIds={scopeIds} s={s} />;
-  const batches = await rewardPayrollChoices(s, unitId);
-  const u = await getTranslations('rewardUploaded'), a = await getTranslations('rewardAdvisor'), d = await getTranslations('rewards.desk'), common = await getTranslations('common');
-  const fields = <><input type="hidden" name="unitId" value={unitId} /><input type="hidden" name="revision" value={unit.revision} /></>;
-  const fullView = !!v.fullView;
-  const canSubmit = unit.status === 'draft' && v.capabilities?.reviewDecide !== false && v.roles.includes(v.route[0]);
-  const canApprove = v.capabilities?.reviewDecide !== false && ['bg', 'gr', 'ctro', 'ec'].some(role => role === unit.status && v.roles.includes(role as 'bg' | 'gr' | 'ctro' | 'ec'));
-  const decisionTargets = (['submit', 'approve', 'return'] as const).filter(x => x === 'submit' ? canSubmit : x === 'approve' ? canApprove : canApprove || (unit.status === 'approved' && v.roles.some(r => ['gr', 'ctro', 'ec'].includes(r)))).flatMap(x => { try { return [{ action: x, to: t(`stages.${transition(unit.status, v.roles, x)}`) }]; } catch { return []; } });
-
-  // People: filters and search run here over every visible person; the table shows one page of the result.
-  const filters = parseDeskFilters(sp);
-  const flagCode = sp.check ?? sp.flag;
-  const flagged = flagCode ? new Set(v.flags.filter(f => f.code === flagCode && (!sp.check || f.severity === 'exception')).map(f => f.entryId)) : null;
-  const filtered = filterDeskRows(v.rows, v.flags, filters).filter(r => !flagged || flagged.has(r.id));
-  const rows = filtered.map(r => deskRow(v, r, v.flags));
-  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const page = Math.min(Math.max(0, Math.trunc(Number(sp.page) || 0)), pageCount - 1);
-  const pageRows = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
-  const keep = Object.fromEntries([...DESK_FILTER_KEYS.filter(k => filters[k]).map(k => [k, String(filters[k])]), ...(sp.check ? [['check', sp.check]] : []), ...(sp.flag ? [['flag', sp.flag]] : [])]) as Record<string, string>;
-  const href = (over: Record<string, string | null>) => { const q = new URLSearchParams(keep); if (page) q.set('page', String(page)); for (const [k, value] of Object.entries(over)) { if (value == null) q.delete(k); else q.set(k, value); } const text = q.toString(); return `/rewards/${encodeURIComponent(unitId)}${text ? `?${text}` : ''}`; };
-  const personHref = (id: string) => href({ person: id });
-  const openIndex = sp.person ? filtered.findIndex(r => r.id === sp.person) : -1; const open = openIndex >= 0 ? filtered[openIndex] : null;
-  const history = open ? await rewardPersonHistory(s, unitId, open.id) : [];
-  const deskRows = open && !pageRows.some(row => row.id === open.id) ? [...pageRows, deskRow(v, open, v.flags)] : pageRows;
-  const flagPersonLinks = Object.fromEntries(v.flags.filter(f => f.entryId).map(f => [f.entryId!, filtered.some(r => r.id === f.entryId) ? personHref(f.entryId!) : `/rewards/${encodeURIComponent(unitId)}?person=${encodeURIComponent(f.entryId!)}`]));
-  const nominations = v.rows.filter(row => row.recommendation.promotionGrade && !(isSeniorPlanMember(unit.policy, row.facts, row.source.grade) && !v.seniorAmountsVisible));
-  const editable = unit.status === 'draft' && v.canEdit;
-  const scope = t('unitBonus.appliesOnlyTo', { company: v.companyName, unit: v.name });
-  const setupHref = preparation.setupVisible ? `/admin/rewards/review-setup/${encodeURIComponent(unitId)}` : null;
-  const grades = [...new Set(v.rows.map(r => r.source.grade))].sort((x, y) => Number(x) - Number(y) || x.localeCompare(y));
-  const pill = (label: string, over: Record<string, string | null>, active: boolean) => <Link key={label} scroll={false} href={href({ ...over, page: null, person: null })} aria-current={active ? 'true' : undefined} className={`rounded-full border px-3 py-1 text-[13px] ${active ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border hover:bg-accent'}`}>{label}</Link>;
-  const anyFilter = !!(filters.f || filters.talent || filters.perf || filters.jg || filters.plan);
-  const dueDays = v.due ? rewardDaysUntil(v.due, todayInKualaLumpur()) : null;
-  const badge = v.returned ? 'returned' : unit.status === 'draft' ? 'draft' : 'submitted';
-
-  return <ReviewDeskProvider key={`${unit.revision}:${page}:${JSON.stringify(keep)}`} unitId={unitId} revision={unit.revision} summary={deskSummary(v)} totals={deskTotals(rows)} flags={v.flags} rows={deskRows} filters={keep}>
-  <div className="w-full space-y-5">
-    <ScopedCommandIndex entries={v.rows.map(row => ({ href: `/rewards/${unitId}?person=${row.id}`, label: row.source.name, context: row.source.employeeCode ?? '' }))} />
-    <OpenDetailsOnHash />
-    {/* 37f82412 — compact header: title, status, due date, Flags, Approval history; the main action on the right. */}
-    <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
-      <div className="min-w-0 space-y-2">
-        <h1 className="text-xl font-semibold leading-tight">{rewardReviewHeaderTitle(v.companyName, v.name, v.cycle?.name ?? t('title'))}</h1>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${badge === 'returned' ? 'bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100' : badge === 'draft' ? 'bg-muted text-foreground' : 'bg-primary/10 text-primary'}`}>{fullView && badge === 'submitted' ? t(`stages.${unit.status}`) : d(`status.${badge}`)}</span>
-          {v.due && <span className={dueDays !== null && dueDays < 0 ? 'font-medium text-destructive' : 'text-muted-foreground'}>{t('dueOn', { date: v.due })}{dueDays !== null && dueDays < 0 ? ` · ${d('overdue')}` : ''}</span>}
-          <FlagsButton />
-          <a href="#approvals" className="text-primary hover:underline">{d('approvalHistory')}</a>
-          {setupHref && preparation.isGr && <Link href={setupHref} className="text-primary hover:underline">{d('openSetup')}</Link>}
-          <SaveStatus />
-        </div>
-      </div>
-      {!v.uploaded && <DecisionActions action={decideAction} decisions={decisionTargets} from={t(`stages.${unit.status}`)} />}
-    </header>
-    <ErrorBanner message={sp.error} />
-    <StaleBanner />
-    {v.uploadedSummary && <Card className="p-5"><h2 className="font-semibold">{u('summary', { people: v.uploadedSummary.people, increment: (v.uploadedSummary.incrementCents / 100).toFixed(2), bonus: (v.uploadedSummary.bonusCents / 100).toFixed(2) })}</h2><p className="mt-1 text-sm tabular-nums">{u('lump')}: {(v.uploadedSummary.lumpCents / 100).toFixed(2)}</p></Card>}
-    {v.returned && <ReturnedBanner returned={v.returned} />}
-    {fullView && preparation.preparation?.releasedAt && <p className="text-sm text-muted-foreground">{prepText('setupChanged', { date: preparation.preparation.releasedAt.slice(0, 10) })} {setupHref && <Link href={`${setupHref}?step=history`} className="text-primary hover:underline">{prepText('changeLog')}</Link>}</p>}
-    {!v.uploaded && <SummaryTiles lumpEditor={editable ? <UnitLumpSum value={{ unitId, revision: unit.revision, unitName: v.name, scope, editable, suggestedLumpCents: v.suggestedLumpCents, lumpUnitCents: unit.policy.lumpUnitCents, reason: unit.policy.lumpReason ?? null, decision: v.lumpDecision }} /> : null} />}
-
-    <section id="people" className="scroll-mt-6 space-y-3">
-      <h2 className="text-base font-semibold">{t('people')}</h2>
-      {v.hiddenCount > 0 && <p role="note" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">{t('desk.hiddenRows', { count: v.hiddenCount })}</p>}
-      <form className="flex max-w-lg gap-2">{Object.entries(keep).filter(([k]) => k !== 'q').map(([k, value]) => <input key={k} type="hidden" name={k} value={value} />)}<input name="q" defaultValue={filters.q} aria-label={t('search')} placeholder={t('search')} className={`${inputCls} min-w-0 flex-1`} /><RewardSubmit type="submit" variant="secondary">{common('search')}</RewardSubmit></form>
-      <nav aria-label={d('filters.label')} className="flex flex-wrap items-center gap-2">
-        {pill(d('filters.all'), { f: null, talent: null, perf: null, jg: null, plan: null, check: null, flag: null }, !anyFilter && !flagCode)}
-        {pill(d('filters.flags'), { f: filters.f === 'flags' ? null : 'flags' }, filters.f === 'flags')}
-        {pill(t('promotion'), { f: filters.f === 'promotion' ? null : 'promotion' }, filters.f === 'promotion')}
-        {talents.map(x => pill(`${d('filters.talent')}: ${x}`, { talent: filters.talent === x ? null : x }, filters.talent === x))}
-        {performances.map(x => pill(`${d('filters.performance')}: ${x}`, { perf: filters.perf === x ? null : x }, filters.perf === x))}
-        {grades.map(x => pill(`${d('grid.jg')} ${x}`, { jg: filters.jg === x ? null : x }, filters.jg === x))}
-        {(['standard', 'h'] as const).map(x => pill(t(x), { plan: filters.plan === x ? null : x }, filters.plan === x))}
-      </nav>
-      {flagCode && <p className="text-sm">{d('filters.flagCode', { code: flagCode })} <Link href={href({ check: null, flag: null, page: null })} className="text-primary hover:underline">{t('showAllChecks')}</Link></p>}
-      <PeopleGrid order={pageRows.map(r => r.id)} personHrefs={Object.fromEntries(pageRows.map(r => [r.id, personHref(r.id)]))} openId={open?.id ?? null} emptyText={t('noPeople')} fullView={fullView} />
-      {pageCount > 1 && <nav aria-label={d('grid.pages')} className="flex flex-wrap items-center gap-3 text-sm">
-        {page > 0 ? <Link href={href({ page: page - 1 ? String(page - 1) : null, person: null })} className="text-primary hover:underline">← {d('person.previous')}</Link> : <span className="text-muted-foreground">← {d('person.previous')}</span>}
-        <span className="tabular-nums">{d('grid.pageOf', { page: page + 1, pages: pageCount, total: rows.length })}</span>
-        {page < pageCount - 1 ? <Link href={href({ page: String(page + 1), person: null })} className="text-primary hover:underline">{d('person.next')} →</Link> : <span className="text-muted-foreground">{d('person.next')} →</span>}
-      </nav>}
-    </section>
-    {nominations.length > 0 && <section id="promotions" className="scroll-mt-6 space-y-3">
-      <h2 className="text-base font-semibold">{t('promotion')}</h2>
-      <Card className="divide-y divide-border">
-        {nominations.map(row => <article className="space-y-1 p-4 text-sm" key={row.id}>
-          <Link scroll={false} href={personHref(row.id)} className="font-medium text-primary hover:underline">{row.source.name}</Link>
-          <p className="text-muted-foreground">{t('grade')}: {row.source.grade} → {row.recommendation.promotionGrade}</p>
-          {row.recommendation.reason && <p className="whitespace-pre-wrap">{row.recommendation.reason}</p>}
-        </article>)}
-      </Card>
-    </section>}
-    {!v.uploaded && <><BudgetDetails value={v} setupHref={setupHref && preparation.isGr ? `${setupHref}?step=excluded` : null} /><ReferenceDetails value={v} /></>}
-
-    <div id="approvals" className="scroll-mt-6 space-y-6"><h2 className="text-lg font-semibold">{t('approvals')}</h2>
-      {fullView && <p className="text-sm">{v.route.map(role => t(`roles.${role}`)).join(' → ')}</p>}
-      {/* H1: Post appears only when postRewardUnit's own predicate (v.posting) says it would succeed. */}
-      {unit.status === 'approved' && <RewardPostPanel posting={v.posting} batches={batches} fields={fields} action={postAction} />}
-      <section><h2 className="mb-3 font-semibold">{t('history')}</h2><ol className="divide-y divide-border">{v.decisions.map(dec => <li key={dec.id} className="space-y-1 py-3 text-sm"><p className="font-medium">{t(`stages.${dec.fromStage}`)} → {t(`stages.${dec.toStage}`)}</p><p className="text-muted-foreground">{t('decidedBy', { actor: dec.actorName ?? (dec.actorRole ? t(`roles.${dec.actorRole}`) : t('aReviewer')) })} · {rewardDecisionTime(dec.createdAt)}</p>{dec.reason && <p className="max-w-3xl whitespace-pre-wrap">{dec.reason}</p>}</li>)}</ol></section>
-    </div>
-    {unit.status === 'posted' && v.roles.some(r => ['bu', 'bg', 'gr'].includes(r)) && <section id="start-offcycle" className="max-w-3xl scroll-mt-6 space-y-4"><h2 className="font-semibold">{t('startOffcycle')}</h2><form action={offcycleAction} className="space-y-4">{fields}<div className="grid gap-4 sm:grid-cols-2"><Field label={t('type')}><select name="kind" defaultValue={sp.offcycle === 'midyear' ? 'midyear' : 'adhoc'} className={inputCls}><option value="adhoc">{t('kinds.adhoc')}</option><option value="midyear">{t('kinds.midyear')}</option></select></Field><Field label={t('effectiveFrom')}><input type="date" name="effectiveFrom" required className={inputCls} /></Field></div><fieldset className="max-h-72 space-y-2 overflow-y-auto rounded-md border border-border p-3"><legend>{t('people')}</legend>{v.rows.map(e => <label key={e.id} className="flex gap-2 text-sm"><input type="checkbox" name="entryIds" value={e.id} />{e.source.employeeCode} · {e.source.name}</label>)}</fieldset><Field label={t('budgetException')}><textarea name="exceptionReason" rows={3} maxLength={4000} className={`${inputCls} h-auto py-2`} /></Field><p className="text-sm text-muted-foreground">{t('exceptionHelp')}</p><RewardSubmit type="submit">{t('startOffcycle')}</RewardSubmit></form></section>}
-    <FlagsDrawer personLinks={flagPersonLinks} sectionHrefs={{ 'salary-increase': '#salary-increase', bonus: '#bonus', people: '#people' }} />
-    {open && <PersonDrawer title={open.source.name} description={`${open.source.employeeCode} · ${t('grade')} ${open.source.grade} · ${t(open.plan === 'ec' ? 'ecPlan' : open.plan)}`} prevId={filtered[openIndex - 1]?.id ?? null} nextId={filtered[openIndex + 1]?.id ?? null} position={{ index: openIndex + 1, total: filtered.length }} editHref={fullView ? `/rewards/${unitId}/people/${open.id}` : undefined}>
-      <PersonPanel key={open.id} entryId={open.id} year={unit.policy.year} history={history} noteMax={REWARD_NOTE_MAX} />
-    </PersonDrawer>}
-    {(fullView || v.uploaded) && <section className="rounded-lg border border-border p-3">
-      <h2 className="text-sm font-medium">{t('sections')}</h2>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        {fullView && <Link href={`/rewards/rules?unit=${unitId}`} className="text-primary underline">{t('rules')}</Link>}
-        {v.uploaded ? <Link href={`/rewards/${unitId}/uploaded`} className="text-primary underline">{u('open')}</Link>
-          : v.libraryBound && <Link href={`/rewards/${unitId}/advisor`} className="text-primary underline">{a('title')}</Link>}
-      </div>
-    </section>}
-  </div>
-  </ReviewDeskProvider>;
+  // Board 6cf6ad1c: the annual review is the v42 Team Review company form (team/team-review-page.tsx).
+  // Called directly (not as an element) so its awaited reads finish inside this page's render.
+  return TeamReviewPage({ v, sp, s, scopeIds, setupHref: preparation.setupVisible && preparation.isGr ? `/admin/rewards/review-setup/${encodeURIComponent(unitId)}` : null });
 }
 
 /** Off-cycle requests keep their existing single-page layout; only annual reviews use the simplified desk. */

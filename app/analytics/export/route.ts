@@ -11,6 +11,7 @@ import {capacityAwareRead} from '@/lib/database-degraded';
 import { getSession } from '@/lib/session';
 import { isAdmin } from '@/lib/authz';
 import { allowedCompanies } from '@/core/read';
+import { isRoleCovered } from '@/core/admin-company-scope';
 import { getScopeIds } from '@/lib/scope';
 import {
   analyticsDateRange,
@@ -56,7 +57,7 @@ export const GET = capacityAwareRead(async function GET(req: Request) {
   const parsed = parseAnalyticsFilters(get);
   const filter: ReportFilter = { departmentId: parsed.departmentId, q: parsed.q };
 
-  const allowed = await allowedCompanies(s);
+  const allowed = (await allowedCompanies(s)).filter(isRoleCovered);
   const scopeIds = await getScopeIds(allowed.map((c) => c.id));
 
   let data: ReportData;

@@ -6,8 +6,10 @@ import { ManualIdentityError, type ManualIdentityEnrollment } from './manual-mod
 
 export type ManualAccountProvider = {
   create:(enrollment:ManualIdentityEnrollment)=>Promise<string>;
-  setPassword:(enrollment:ManualIdentityEnrollment,password:string)=>Promise<void>;
-  enable:(enrollment:ManualIdentityEnrollment)=>Promise<void>;
+  /** firstLogin (board 179689a3, embedded HR login only): a first-time login temporary password expiring at expiresAt. */
+  setPassword:(enrollment:ManualIdentityEnrollment,password:string,firstLogin?:{expiresAt:number})=>Promise<void>;
+  /** Resolves true when the enabled login waits for its first sign-in with a first-time login temporary password. */
+  enable:(enrollment:ManualIdentityEnrollment)=>Promise<boolean|void>;
   cancel:(enrollment:ManualIdentityEnrollment)=>Promise<void>;
 };
 type Account={id:string;username:string;email:string;emailVerified:boolean;enabled:boolean;
@@ -74,7 +76,8 @@ export function manualAccountProvider():ManualAccountProvider {
       // Persist this exact response ID before the next read or password mutation.
       return subject;
     },
-    async setPassword(e,password) {
+    async setPassword(e,password,firstLogin) {
+      if(firstLogin)throw new ManualIdentityError('unavailable'); // First-time login temporary passwords are embedded HR login only.
       if((await account(e))?.enabled!==false)throw new ManualIdentityError('conflict');
       const r=await admin(`/users/${e.subject}/reset-password`,'PUT',{type:'password',value:password,temporary:true});
       if(r.status===400)throw new ManualIdentityError('invalid');

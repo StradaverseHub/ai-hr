@@ -1,18 +1,19 @@
+import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { listCompanies } from '@/core/read';
 import { payslipCycleLabel } from '@/core/payslip-cycle-label';
 import { listFilableRunsForPeriod } from '@/packs/payroll/service';
 import { scopedAdmin } from '@/lib/scope';
-import { BORANG_8A_STATUS_PARAM_PREFIX, money, statusOverridesFrom } from '@/lib/borang-8a';
+import { money } from '@/lib/borang-8a';
 import { PERKESO_FILE_LINE_LENGTH } from '@/lib/perkeso-socso-file';
 import { parseRunSelection } from '@/lib/payroll-run-selection';
 import { isUnfinishedPersonName } from '@/lib/unfinished-name';
-import { Card, PageHeader, SectionHeader, btnGhost, btnPrimary, inputCls, pageWideCls } from '@/components/ui';
+import { Card, PageHeader, SectionHeader, btnPrimary, pageWideCls } from '@/components/ui';
 import { StatutoryPdfViewer } from '@/components/statutory-pdf-viewer';
 import { criteriaHref, criteriaReturnHref, cyclesRefusalHref } from '../../statutory-forms/criteria';
 import { BORANG_8A_REPORT_ID, loadBorang8A } from '../shared';
-import { borang8ADocumentPairs, borang8ADocumentQuery, borang8AQuery, type Search } from '../query';
+import { borang8ADocumentQuery, borang8AQuery, type Search } from '../query';
 import { Borang8AMycoidNotice, Borang8AOneLineNotice, Borang8AUnfinishedNames } from '../notices';
 
 /**
@@ -37,8 +38,16 @@ import { Borang8AMycoidNotice, Borang8AOneLineNotice, Borang8AUnfinishedNames } 
  *     route's own bytes, served inline — at A4 proportions, full width. Its downloads are the same routes
  *     with the same parameters.
  *   • THE PAYROLL-CYCLE SELECTION AND THE TYPED STATUSES REACH EVERY SURFACE. The frame, the viewer's
- *     downloads and the schedule form's hidden inputs are all built from `borang8ADocumentPairs`
- *     (../query.ts), which carries `run` and every non-empty `st_` status.
+ *     downloads and the Detail Listing link are all built from `borang8ADocumentPairs` (../query.ts), which
+ *     carries `run` and every non-empty `st_` status.
+ *
+ * ── BOARD b8b9972e: BACK FIRST, AND THE EMPLOYEE TABLE IS THE DETAIL LISTING ────────────────────────────
+ *   • Back is a visible "← Back" at the top LEFT (`backPlacement="leading"`; the not-ready screen's header has it
+ *     first too), to the criteria step with the same company, year, month and cycles.
+ *   • The schedule table that was printed again under the form is gone: every person is on the Detail Listing
+ *     (../listing), a page at a time, searched in SQL, with the form's totals. Column (2)'s typed S / T statuses are
+ *     typed THERE now and travel back here in the same `st_` parameters, so the form and every download print them.
+ *     The reconciliation strip and every check stay on this screen.
  *   • THE BOXES THAT STAY BLANK ARE NAMED BESIDE THE FORM: the payment method and cheque number, the
  *     signature, name, telephone and stamp, and the collection agent's boxes. The records hold none of them.
  *
@@ -47,7 +56,7 @@ import { Borang8AMycoidNotice, Borang8AOneLineNotice, Borang8AUnfinishedNames } 
  * that names no company or no month goes to the criteria step rather than defaulting to one (r256).
  *
  * GET-DRIVEN, NO CLIENT STATE, NO SERVER ACTION. The typed statuses travel in the query string, so the
- * reviewed form is a URL. ONE `<form>` here (the schedule form); the viewer's downloads are links.
+ * reviewed form is a URL. No `<form>` here any more: the viewer's downloads and the Detail Listing are links.
  *
  * THE READINESS GATE IS ENFORCED TWICE, AND THAT IS NOT BELT-AND-BRACES. This screen hides the download
  * buttons while anyone is not ready; `loadBorang8A` refuses to produce the document at all.
@@ -147,15 +156,12 @@ export default async function Borang8APreviewPage({ searchParams }: { searchPara
   const { form, missing, headerMissing, summary, notes } = loaded;
   const ready = missing.length === 0 && headerMissing.length === 0;
   const rows = form.pages.flatMap((p) => p.rows);
-  // What was TYPED, by value — the box shows only that; the derived B / H / M is shown beside it.
-  const typed = statusOverridesFrom(query);
 
-  // ONE list of parameters for the frame, the downloads and the schedule form's hidden inputs.
+  // ONE list of parameters for the frame, the downloads and the Detail Listing (company, month, cycles, statuses).
   const documentQuery = borang8ADocumentQuery({ companyId, periodKey, runSeqs, query });
-  // The schedule form's hidden inputs carry company, month and cycles but NOT the statuses: the form's own
-  // status boxes submit those, and a hidden copy beside each box would send every status twice.
-  const hiddenPairs = borang8ADocumentPairs({ companyId, periodKey, runSeqs });
   const backToCriteria = criteriaReturnHref(BORANG_8A_REPORT_ID, criteria);
+  // Board b8b9972e — the Detail Listing of THIS form and selection.
+  const listingHref = `/payroll/borang-8a/listing?${documentQuery}`;
 
   // THE PROVENANCE NOTICE, never in a tooltip: what comes off this screen looks like a government form and
   // is not one.
@@ -279,136 +285,32 @@ export default async function Borang8APreviewPage({ searchParams }: { searchPara
       </Card>
     ) : null;
 
-  const schedule = (
-    <Card className="overflow-hidden">
-      <SectionHeader title={t('scheduleTitle')} count={form.employees} />
-      <p className="px-4 pt-3 text-xs text-muted-foreground">{t('statusHintDerived')}</p>
+  /*
+    Board b8b9972e — THE EMPLOYEE TABLE IS THE DETAIL LISTING. One button, with the head count; the listing pages,
+    searches and takes the typed statuses. The notices that used to sit under the table stay on this screen.
+  */
+  const detailListing = (
+    <div className="text-xs">
+      <Link href={listingHref} data-detail-listing className={`${btnPrimary} w-full justify-center`}>
+        {t('detailListing')} ({form.employees})
+      </Link>
+      <p className="mt-1.5 text-muted-foreground">{t('detailListingHint')}</p>
+    </div>
+  );
 
-      {/* THE ONLY FORM ON THIS SCREEN. Its hidden inputs are `borang8ADocumentPairs` — company, payroll month
-          AND the payroll cycles — so Apply re-reviews the same selection, and every download is built from
-          it together with the status boxes below. */}
-      <form method="get" action="/payroll/borang-8a/preview">
-        {hiddenPairs.map((h, i) => (
-          <input key={`${h.name}-${i}`} type="hidden" name={h.name} value={h.value} />
-        ))}
-
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2 font-medium">{t('colStart')}</th>
-                <th className="px-4 py-2 font-medium">{t('colStop')}</th>
-                <th className="px-4 py-2 font-medium">{t('colStatus')}</th>
-                <th className="px-4 py-2 font-medium">{t('colIc')}</th>
-                <th className="px-4 py-2 font-medium">{t('colName')}</th>
-                <th className="px-4 py-2 text-right font-medium">{t('colContribution')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {rows.map((r) => (
-                <tr key={r.employmentId}>
-                  <td className="px-4 py-2 font-mono text-xs">{r.startDate || '—'}</td>
-                  <td className="px-4 py-2 font-mono text-xs">{r.stopDate || '—'}</td>
-                  <td className="px-4 py-2">
-                    <div className="flex items-center gap-2">
-                      {/* What PRINTS in column (2) — derived, or the typed status that replaced it. */}
-                      <span className="w-5 text-center font-mono text-xs font-semibold" data-status-printed>
-                        {r.status}
-                      </span>
-                      {/* ALWAYS SUBMITTED, EVEN WHEN EMPTY — which is exactly why the loader reads these by
-                          VALUE and never by presence. An empty box means "no typed status", so the derived
-                          one stands. */}
-                      <input
-                        type="text"
-                        name={`${BORANG_8A_STATUS_PARAM_PREFIX}${r.employmentId}`}
-                        defaultValue={typed.get(r.employmentId) ?? ''}
-                        maxLength={12}
-                        placeholder={t('statusPlaceholder')}
-                        aria-label={t('statusAria', { name: r.name })}
-                        className={`${inputCls} h-8 w-24 text-xs`}
-                      />
-                    </div>
-                  </td>
-                  <td className="px-4 py-2 font-mono text-xs">{r.ic || <span className="text-red-600 dark:text-red-400">—</span>}</td>
-                  <td className="px-4 py-2 font-medium">{r.name}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{money(r.contribution)}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot className="border-t-2 border-border bg-muted/30 text-sm font-semibold">
-              {form.pages.map((p) => (
-                <tr key={p.sheet}>
-                  <td colSpan={5} className="px-4 py-2">
-                    {t('pageTotal', { sheet: p.sheet, of: p.of })}
-                  </td>
-                  <td className="px-4 py-2 text-right tabular-nums">{money(p.pageTotal)}</td>
-                </tr>
-              ))}
-              <tr>
-                <td colSpan={5} className="px-4 py-2">
-                  {t('grandTotal')}
-                </td>
-                <td className="px-4 py-2 text-right tabular-nums">{money(form.total)}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 border-t border-border bg-muted/30 px-4 py-3">
-          <button className={btnGhost}>{t('apply')}</button>
-          {/* NO DOWNLOAD BUTTONS AT ALL while somebody is not ready — not disabled ones, which are still
-              buttons and still get clicked at. The sentence beside them says why. */}
-          {ready ? (
-            <>
-              <button className={btnPrimary} formAction="/payroll/borang-8a/pdf" title={t('downloadPdfTitle')}>
-                {t('downloadPdf')}
-              </button>
-              <button className={btnGhost} formAction="/payroll/borang-8a/text" title={t('downloadTextTitle')}>
-                {t('downloadText')}
-              </button>
-              {/* 18c1d92b — the PERKESO ASSIST upload file. */}
-              <button className={btnGhost} formAction="/payroll/borang-8a/file" title={t('downloadFileTitle')}>
-                {t('downloadFile')}
-              </button>
-              {/* The same route asked for the field-by-field check instead of the file.
-                  ⚠️ `report=1` IS THE BUTTON'S OWN name/value, NOT a query string on formAction and NOT a
-                  hidden input: this form is method="get", so the browser DISCARDS an action URL's query
-                  string, and a hidden input is submitted by every button in the form. A submit button's
-                  name/value pair is sent only when THAT button submits. */}
-              <button
-                className={btnGhost}
-                formAction="/payroll/borang-8a/file"
-                formTarget="_blank"
-                name="report"
-                value="1"
-                title={t('checkFileTitle')}
-              >
-                {t('checkFile')}
-              </button>
-            </>
-          ) : (
-            <span className="text-xs italic text-muted-foreground">{t('downloadsBlocked')}</span>
-          )}
-          {/* 5dbce839 — the MyCoID box, when it is going out empty. A notice, never a gate. */}
-          <Borang8AMycoidNotice mycoid={form.mycoid} title={t('mycoidNoticeTitle')} body={t('mycoidNoticeBody')} />
-          {/* r218 — names that are not yet names. Same standing, same reason. */}
-          <Borang8AUnfinishedNames
-            people={form.pages
-              .flatMap((pg) => pg.rows)
-              .filter((r) => isUnfinishedPersonName(r.name))
-              .map((r) => ({ ic: r.ic, name: r.name }))}
-            title={t('unfinishedNameTitle')}
-            hint={t('unfinishedNameHint')}
-          />
-          {/* 64c09b0e — what the upload file looks like when it is opened, said before it is opened. */}
-          <Borang8AOneLineNotice
-            ready={ready}
-            title={t('oneLineNoticeTitle')}
-            body={t('oneLineNoticeBody', { length: PERKESO_FILE_LINE_LENGTH })}
-          />
-        </div>
-      </form>
-    </Card>
+  const notices = (
+    <div className="space-y-2">
+      {/* 5dbce839 — the MyCoID box, when it is going out empty. A notice, never a gate. */}
+      <Borang8AMycoidNotice mycoid={form.mycoid} title={t('mycoidNoticeTitle')} body={t('mycoidNoticeBody')} />
+      {/* r218 — names that are not yet names. Same standing, same reason. */}
+      <Borang8AUnfinishedNames
+        people={rows.filter((r) => isUnfinishedPersonName(r.name)).map((r) => ({ ic: r.ic, name: r.name }))}
+        title={t('unfinishedNameTitle')}
+        hint={t('unfinishedNameHint')}
+      />
+      {/* 64c09b0e — what the upload file looks like when it is opened, said before it is opened. */}
+      <Borang8AOneLineNotice ready={ready} title={t('oneLineNoticeTitle')} body={t('oneLineNoticeBody', { length: PERKESO_FILE_LINE_LENGTH })} />
+    </div>
   );
 
   const subtitle = `${companyName} · ${periodLabel} · ${cyclesText}`;
@@ -417,15 +319,18 @@ export default async function Borang8APreviewPage({ searchParams }: { searchPara
     // NOT READY: no drawn form at all — the PDF route would refuse it, and a framed refusal is not a preview.
     return (
       <div className={pageWideCls}>
-        <PageHeader title={t('title')} description={subtitle} back={{ href: backToCriteria, label: t('viewerBack') }} />
+        <PageHeader title={t('title')} description={subtitle} back={{ href: backToCriteria, label: tf('viewer_back') }} />
         {provenance}
         {tiles}
         {checks}
         <p className="text-sm text-muted-foreground" data-preview-blocked>
           {t('previewBlocked')}
         </p>
+        {/* NO DOWNLOADS AT ALL while somebody is not ready — not disabled ones. The sentence says why. */}
+        <p className="text-xs italic text-muted-foreground">{t('downloadsBlocked')}</p>
+        {detailListing}
+        {notices}
         {reconciliation}
-        {schedule}
       </div>
     );
   }
@@ -440,21 +345,25 @@ export default async function Borang8APreviewPage({ searchParams }: { searchPara
           { href: `/payroll/borang-8a/pdf?${documentQuery}`, label: t('downloadPdf') },
           { href: `/payroll/borang-8a/text?${documentQuery}`, label: t('downloadText') },
           { href: `/payroll/borang-8a/file?${documentQuery}`, label: t('downloadFile') },
+          // The ASSIST file's field-by-field check (`report=1`), which used to be a button under the table.
+          { href: `/payroll/borang-8a/file?${documentQuery}&report=1`, label: t('checkFile') },
         ]}
-        back={{ href: backToCriteria, label: t('viewerBack') }}
+        back={{ href: backToCriteria, label: tf('viewer_back') }}
+        backPlacement="leading"
         openInNewTabLabel={tf('viewer_openNewTab')}
         frameTitle={tf('viewer_frameTitle', { form: t('title') })}
         sidePanel={
           <>
             {tiles}
+            {detailListing}
             {provenance}
             {checks}
+            {notices}
             {blankBoxes}
           </>
         }
       />
       {reconciliation}
-      {schedule}
     </div>
   );
 }

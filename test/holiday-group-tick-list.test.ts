@@ -71,7 +71,8 @@ describe('holiday master fields (migration 0190)', () => {
     // A bare create (no master fields) must default to type 'public' + active true — byte-compatible with
     // every existing gazette row.
     await createHoliday(adminCtx(b), { country: 'MY', holidayDate: '2026-01-01', name: 'New Year' });
-    // A fully-specified create.
+    // A fully-specified create. 2f9fa1de: a Company Holiday belongs to a Holiday Group (owner decision, 20 Dec 2026).
+    const office = await createHolidayGroup(adminCtx(b), { name: 'Fictional CNY Office', states: ['Selangor'] });
     const cny = await createHoliday(adminCtx(b), {
       country: 'MY',
       holidayDate: '2026-02-17',
@@ -80,6 +81,7 @@ describe('holiday master fields (migration 0190)', () => {
       holidayType: 'company',
       description: 'Two-day company holiday',
       active: false,
+      holidayGroupId: office.id,
     });
 
     const listed = await listHolidays(adminCtx(b), { country: 'MY' });
@@ -94,10 +96,12 @@ describe('holiday master fields (migration 0190)', () => {
     expect(cnyRow.description).toBe('Two-day company holiday');
     expect(cnyRow.active).toBe(false);
 
-    // Update flips the master fields; scope stays untouched.
-    await updateHoliday(adminCtx(b), { id: cny.id, holidayType: 'optional', active: true, holidayCode: null });
+    // Update flips the master fields; scope stays untouched. 2f9fa1de: 'optional' is no longer offered, so the
+    // type moves to 'public' (an existing optional row may keep its type, a holiday never becomes one).
+    await updateHoliday(adminCtx(b), { id: cny.id, holidayType: 'public', active: true, holidayCode: null });
     const after = (await listHolidays(adminCtx(b), { country: 'MY' })).find((h) => h.id === cny.id)!;
-    expect(after.holidayType).toBe('optional');
+    expect(after.holidayType).toBe('public');
+    expect(after.holidayGroupId).toBe(office.id);
     expect(after.active).toBe(true);
     expect(after.holidayCode).toBeNull();
   });

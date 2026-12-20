@@ -136,7 +136,7 @@ it('What you led: before step 1 a row shows the bands up to the leader’s step 
   led([beforePerson], 'before');
   expect(screen.getByText(L.subBefore)).toBeTruthy();
   expect(screen.getByText(L.noteBefore)).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Business unit · 1' }).getAttribute('aria-current')).toBe('page');
+  expect(screen.getByRole('link', { name: 'Company · 1' }).getAttribute('aria-current')).toBe('page');
   expect(screen.getAllByText(L.release.inCalibration).length).toBeGreaterThanOrEqual(2);
   expect(screen.getByText('You moved potential')).toBeTruthy();
   const toggle = screen.getByRole('button', { name: "Show how Aina Before's bands moved" });
@@ -145,7 +145,7 @@ it('What you led: before step 1 a row shows the bands up to the leader’s step 
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
   const chain = document.getElementById('led-chain-p1')!;
   expect(within(chain).getAllByText(L.hidden).length).toBeGreaterThanOrEqual(2);
-  expect(within(chain).getAllByText('BU CEO · you').length).toBeGreaterThanOrEqual(1);
+  expect(within(chain).getAllByText('Company CEO · you').length).toBeGreaterThanOrEqual(1);
   expect(within(chain).getByText('“Wider impact”')).toBeTruthy();
   expect(within(chain).getByText(L.afterYours)).toBeTruthy();
   expect(chain.textContent).not.toContain('Group decision');

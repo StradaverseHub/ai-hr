@@ -72,6 +72,8 @@ import {
   // r303 (31492f74) — the Anniversary-to-Calendar correction's reason prefix, so classifyLedgerAdjustment
   // treats its reversal row as the system correction it is.
   A2C_RECALC_REASON_PREFIX,
+  // 2e1666ba Part 3 — an Event / Lifetime Quota approval's credit (and its release) is an automatic row too.
+  EVENT_QUOTA_REASON,
   AGED_FORFEIT_REASON,
   CARRY_FORFEIT_REASON_CAP,
   CARRY_FORFEIT_REASON_EXPIRY,
@@ -87,6 +89,8 @@ import {
   recalcAdjustmentReasonCond,
   earnedCycleStart,
   isEarnedMethod,
+  YEARLY_ACCRUAL_METHOD,
+  YEARLY_END_ACCRUAL_METHOD,
   // r299 (3de1453a) — Earned Accrual covers Annual Leave only, so an earned method on any other type is
   // STRANDED; the breakdown's status says so, decided here with the engine's own predicate.
   isEarnedAccrualType,
@@ -101,11 +105,19 @@ import {
   // r335 (6af80f5d) — the Rounding Method applied to the DISPLAYED Earned to Date. Same shape as
   // displayEntitlementFor: a kernel helper this read PICKS, never arithmetic restated here.
   displayEarnedToDateDays,
+  // a76bbe93 — which of the type's two rounding rules rounded the credited figure (earned → rounding_*,
+  // up front → entitlement_rounding_*). The Earned to Date column and the Explain panel name that one.
+  creditRoundingFor,
   resolveCarryBreakdown,
   // r303 (31492f74) — the Leave Summary explanation reads the engine's own join-year and carry decisions
   // rather than restating them.
   carryEnabled,
   earnedAccrualStart,
+  // a4c7243d stage 3 — Earned to Date explains itself: the kernel's own working and its figure on the read date.
+  earnedByRuleAt,
+  earnedDailyWorking,
+  earnedPeriodWorking,
+  a2cFirstYearGrantApplies,
   hireYearGrantShape,
   leaveCycleEnd,
   applyLeaveTypeRules,
@@ -138,6 +150,7 @@ import { stagedHomeReads } from './calendar-window-inputs';
 // r303 (31492f74) — the per-line working HR's Leave Summary sentences are rendered from. Type only: the
 // renderer is a pure client-safe module and this read builds its input from the locals behind each figure.
 import type { LeaveSummaryDerivation } from '../lib/leave-summary-explain';
+import type { LeaveCategory } from '../lib/leave-category';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
 // server read and the two presentation layers that show it share ONE definition (lib/entitlement-status.ts).
 import {
@@ -197,7 +210,9 @@ import {
   toilAccrual,
 } from '../db/schema';
 import { payrollHistoryEffectiveBatch } from '../db/schema';
-import { ALL_ROW_CEILING } from '../lib/pagination';
+import { ALL_ROW_CEILING, cappedTotal, keysetReadLimit, keysetSlice, listCountCap, type KeysetPageQuery, type KeysetRead } from '../lib/pagination';
+import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
+import { employmentSearchNarrowingTx } from './employment-search';
 import { daysInMonth } from './payroll';
 import { filterDelegationOrgScopeTx } from './approvals';
 import { payslipReleaseAt } from './payroll-policy-config';
@@ -213,6 +228,7 @@ import type { EmploymentStatus } from './employment-status';
 import { employmentStatusSql, type EmploymentStatusColumns } from './employment-status-sql';
 
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { SIGNATORY_SEARCH_LIMIT, type SignatoryCandidate } from '../lib/signatory-candidate';
 import { directSuperiorRevision } from '../lib/direct-superior-period';
 
 // Unpaginated — returns the whole employee set (transfer-target dropdowns, the payroll batch picker,
@@ -290,7 +306,7 @@ export function listEmployeesTx(tx: Tx, companyIds?: string[],purpose?:'workforc
       .leftJoin(department, eq(department.id, assignment.departmentId))
       .leftJoin(position, eq(position.id, assignment.positionId))
       .leftJoin(businessUnit, eq(businessUnit.id, assignment.businessUnitId))
-      .where(and(companyIds&&companyIds.length?inArray(employment.companyId,companyIds):undefined,purpose?workforceEmploymentPredicate(sql`${employment.id}`,'view',companyIds):undefined))
+      .where(and(companyIds&&companyIds.length?anyUuid(employment.companyId, companyIds):undefined,purpose?workforceEmploymentPredicate(sql`${employment.id}`,'view',companyIds):undefined))
       .orderBy(person.fullName);
 }
 
@@ -321,7 +337,7 @@ export async function listLeaveInquiryEmployeesTx(ctx:SessionContext,tx:Tx,compa
   ${department.name} as department,${assignment.departmentId} as "departmentId",
   ${businessUnit.name} as "businessUnit",${assignment.businessUnitId} as "businessUnitId",
   ${employment.terminatedOn}::text as "terminatedOn"
-  ${payrollProcessEmployeeFrom} where ${inArray(employment.companyId,companyIds)}
+  ${payrollProcessEmployeeFrom} where ${anyUuid(employment.companyId, companyIds)}
    ${employmentIds?sql`and ${inArray(employment.id,employmentIds)}`:sql``} order by ${person.fullName}`);
 }
 
@@ -329,7 +345,9 @@ export async function listLeaveInquiryEmployeesTx(ctx:SessionContext,tx:Tx,compa
 /** Minimal exact legacy picker candidates. All company/org/status predicates are
  * native; Unicode search candidates remain conservative until the JS matcher. */
 export type LeaveInquiryPickerIdentity=Pick<LeaveInquiryEmployee,'employmentId'|'name'|'employeeCode'|'company'|'companyId'>&{assignmentId:string|null};
-export type LeaveInquiryPickerFilters={query:string;companyId:string;businessUnitId:string;departmentId:string;status:string};
+export type LeaveInquiryPickerFilters={query:string;companyId:string;businessUnitId:string;departmentId:string;status:string;
+ /** 73772a36 — Leave Management's opt-in narrowers: the current assignment's position, the employment's job grade. */
+ positionId?:string;gradeId?:string};
 export async function listLeaveInquiryPickerIdentitiesTx(ctx:SessionContext,tx:Tx,companyIds:readonly string[],filters:LeaveInquiryPickerFilters){
  ctx=structuredClone(ctx);companyIds=companyIds.slice();filters={...filters};await assertReadCompositionPrincipalTx(tx,ctx);
  if(!companyIds.length)return [];
@@ -340,11 +358,13 @@ export async function listLeaveInquiryPickerIdentitiesTx(ctx:SessionContext,tx:T
    or lower(coalesce(${employment.employeeCode},'') collate "C") like ${escaped} escape '\\')`:unicode;
  return tx.execute<LeaveInquiryPickerIdentity>(sql`select ${employment.id} as "employmentId",${person.fullName} as name,
   ${employment.employeeCode} as "employeeCode",${company.legalName} as company,${employment.companyId} as "companyId",${assignment.id} as "assignmentId"
-  ${payrollProcessEmployeeFrom} where ${inArray(employment.companyId,companyIds)}
+  ${payrollProcessEmployeeFrom} where ${anyUuid(employment.companyId, companyIds)}
   and ${filters.companyId?sql`${employment.companyId}=${filters.companyId}::uuid`:sql`true`}
   and ${filters.businessUnitId?sql`${assignment.businessUnitId}=${filters.businessUnitId}::uuid`:sql`true`}
   and ${filters.departmentId?sql`${assignment.departmentId}=${filters.departmentId}::uuid`:sql`true`}
   and ${filters.status?filters.status==='active'?sql`${employment.terminatedOn} is null`:sql`${employment.terminatedOn} is not null`:sql`true`}
+  ${filters.positionId?sql`and ${assignment.positionId}=${filters.positionId}::uuid`:sql``}
+  ${filters.gradeId?sql`and ${employment.gradeId}=${filters.gradeId}::uuid`:sql``}
   and ${search} order by ${person.fullName}`);
 }
 export type LeaveInquiryPickerFacet=Pick<LeaveInquiryEmployee,'companyId'|'company'|'departmentId'|'department'|'businessUnitId'|'businessUnit'>;
@@ -355,8 +375,21 @@ export async function leaveInquiryPickerFacetsTx(ctx:SessionContext,tx:Tx,compan
  const rows=await tx.execute<LeaveInquiryPickerFacet&{populationTotal:number}>(sql`select distinct
   ${employment.companyId} as "companyId",${company.legalName} as company,${assignment.departmentId} as "departmentId",${department.name} as department,
   ${assignment.businessUnitId} as "businessUnitId",${businessUnit.name} as "businessUnit",(count(*) over())::int as "populationTotal"
-  ${payrollProcessEmployeeFrom} where ${inArray(employment.companyId,companyIds)}`);
+  ${payrollProcessEmployeeFrom} where ${anyUuid(employment.companyId, companyIds)}`);
  return {populationTotal:rows[0]?.populationTotal??0,rows:rows.map(({populationTotal,...row})=>row)};
+}
+/** 73772a36 — the Position and Job Grade choices the Leave Management picker offers: the positions on the admitted
+ *  population's current assignments and the grades on its employments, one statement for both (no per-company read),
+ *  each tagged with the company it was seen in so the caller can narrow positions to a chosen company. */
+export type LeaveInquiryPickerOrgFacet={kind:'position'|'grade';id:string;name:string;companyId:string};
+export async function leaveInquiryPickerOrgFacetsTx(ctx:SessionContext,tx:Tx,companyIds:readonly string[]){
+ ctx=structuredClone(ctx);companyIds=companyIds.slice();await assertReadCompositionPrincipalTx(tx,ctx);
+ if(!companyIds.length)return [] as LeaveInquiryPickerOrgFacet[];
+ return tx.execute<LeaveInquiryPickerOrgFacet>(sql`select distinct 'position' as kind,${position.id} as id,${position.title} as name,${employment.companyId} as "companyId"
+  ${payrollProcessEmployeeFrom} where ${anyUuid(employment.companyId, companyIds)} and ${position.id} is not null
+  union
+  select distinct 'grade' as kind,${jobGrade.id} as id,${jobGrade.name} as name,${employment.companyId} as "companyId"
+  ${payrollProcessEmployeeFrom} inner join ${jobGrade} on ${jobGrade.id}=${employment.gradeId} where ${anyUuid(employment.companyId, companyIds)}`);
 }
 /** Hydrate only retained candidate rows, preserving the legacy join identity. */
 export async function leaveInquiryPickerDisplayRowsTx(ctx:SessionContext,tx:Tx,companyIds:readonly string[],identities:readonly LeaveInquiryPickerIdentity[]){
@@ -367,7 +400,7 @@ export async function leaveInquiryPickerDisplayRowsTx(ctx:SessionContext,tx:Tx,c
   ${employment.employeeCode} as "employeeCode",${company.legalName} as company,${employment.companyId} as "companyId",
   ${department.name} as department,${assignment.departmentId} as "departmentId",${businessUnit.name} as "businessUnit",${assignment.businessUnitId} as "businessUnitId",
   ${employment.terminatedOn}::text as "terminatedOn",${assignment.id} as "assignmentId"
-  ${payrollProcessEmployeeFrom} where ${inArray(employment.companyId,companyIds)} and ${or(...identities.map(row=>sql`(${employment.id}=${row.employmentId}::uuid and ${assignment.id} is not distinct from ${row.assignmentId}::uuid)`))}`);
+  ${payrollProcessEmployeeFrom} where ${anyUuid(employment.companyId, companyIds)} and ${or(...identities.map(row=>sql`(${employment.id}=${row.employmentId}::uuid and ${assignment.id} is not distinct from ${row.assignmentId}::uuid)`))}`);
 }
 
 type PayrollTransactionEmployee = Pick<Awaited<ReturnType<typeof listEmployees>>[number],
@@ -388,7 +421,7 @@ export function listPayrollTransactionEmployees(ctx:SessionContext,companyIds:st
       ${businessUnit.code} as "businessUnitCode", ${assignment.businessUnitId} as "businessUnitId",
       ${employment.terminatedOn}::text as "terminatedOn"
     ${payrollProcessEmployeeFrom}
-    ${companyIds.length?sql`where ${inArray(employment.companyId,companyIds)}`:sql``}
+    ${companyIds.length?sql`where ${anyUuid(employment.companyId, companyIds)}`:sql``}
     order by ${person.fullName}
   `));
 }
@@ -569,9 +602,10 @@ const employeeListColumns = (): EmployeeListColumns => ({
 function employeeListWhere(p: EmployeeListFilters, c: EmployeeListColumns = employeeListColumns()) {
   const q = p.q?.trim();
   return and(
-    p.companyIds && p.companyIds.length ? inArray(c.companyId, p.companyIds) : undefined,
+    // One `= any($n::uuid[])` parameter per company list (db/sql-arrays.ts): 10 and 74 companies are one statement.
+    p.companyIds && p.companyIds.length ? anyUuid(c.companyId, p.companyIds) : undefined,
     p.companyId ? eq(c.companyId, p.companyId) : undefined,
-    p.filterCompanyIds && p.filterCompanyIds.length ? inArray(c.companyId, p.filterCompanyIds) : undefined,
+    p.filterCompanyIds && p.filterCompanyIds.length ? anyUuid(c.companyId, p.filterCompanyIds) : undefined,
     p.departmentId ? eq(c.departmentId, p.departmentId) : undefined,
     anyOfOrBlank(c.departmentId, p.departmentIds, !!p.blankChoices?.includes('department')),
     p.employmentStatuses && p.employmentStatuses.length ? inArray(c.status, p.employmentStatuses) : undefined,
@@ -587,7 +621,7 @@ function employeeListWhere(p: EmployeeListFilters, c: EmployeeListColumns = empl
 const workforceListSource = sql`app.access_workforce_list_rows() as workforce_row(value)`;
 const personnelListSource = (companyIds?: string[], asOf = todayInKualaLumpur(), privateFilter = false) => {
   const projection = privateFilter ? sql`app.personnel_list_rows` : sql`app.personnel_filter_rows`;
-  const scope = companyIds ? sql`ARRAY[${sql.join(companyIds.map(id => sql`${id}::uuid`), sql`, `)}]::uuid[]` : sql`null::uuid[]`;
+  const scope = companyIds ? sql`${uuidArrayParam(companyIds)}` : sql`null::uuid[]`;
   return sql`${projection}(${asOf}::date,${scope}) as workforce_row(value)`;
 };
 // The extended projection verifies private membership. Preserve the ordinary list response shape.
@@ -606,6 +640,7 @@ const typedFieldValue=<T>(key:string):SQL<T>=>sql<T>`workforce_row.${sql.identif
 const typedWorkforceFieldAccess={value:typedFieldValue,date:(key:string)=>sql<string|null>`(${typedFieldValue(key)})::date`,uuid:(key:string)=>sql<string>`(${typedFieldValue(key)})::uuid`};
 function workforceListColumns(asOf=todayInKualaLumpur(),read=workforceFieldAccess): EmployeeListColumns {
   const status: EmploymentStatusColumns = {
+    hiredOn: read.date('hiredOn'),
     finalConfirmationDate: read.date('finalConfirmationDate'), confirmationDate: read.date('confirmationDate'),
     probationEndDate: read.date('probationEndDate'), provisionalEndOn: read.date('provisionalEndOn'),
     resignationDate: read.date('resignationDate'), lastWorkingDate: read.date('lastWorkingDate'),
@@ -635,7 +670,7 @@ const workforceListWhere = (p: EmployeeListFilters, columns: EmployeeListColumns
    p.probationEndFrom?gte(read.date('probationEndDate'),p.probationEndFrom):undefined,
    p.probationEndTo?lte(read.date('probationEndDate'),p.probationEndTo):undefined,
    p.qualityFlags?.length?or(...p.qualityFlags.map(flag=>flag==='suspected_duplicate'?(duplicateIds.length?inArray(read.uuid('employmentId'),[...duplicateIds]):sql`false`):sql`(workforce_row.value->'quality'->>${flag})::boolean is true`)):undefined,
-   p.privateSearch?sql`app.personnel_column_search_matches(${privateSearchHash(p.privateSearch)??''},${read.uuid('employmentId')},${columns.companyId},${p.companyIds?sql`ARRAY[${sql.join(p.companyIds.map(id=>sql`${id}::uuid`),sql`, `)}]::uuid[]`:sql`null::uuid[]`},${read.value('filterRevision')})`:undefined);
+   p.privateSearch?sql`app.personnel_column_search_matches(${privateSearchHash(p.privateSearch)??''},${read.uuid('employmentId')},${columns.companyId},${p.companyIds?sql`${uuidArrayParam(p.companyIds)}`:sql`null::uuid[]`},${read.value('filterRevision')})`:undefined);
 
 export type PersonnelCompanyChoice = {
   id: string; name: string; parentCompanyId: string | null; parentCompany: string | null;
@@ -646,7 +681,7 @@ type PersonnelChoiceRow = { businessUnitId: string | null; businessUnit: string 
 
 async function personnelCompanyChoicesTx(tx: Tx, companyIds: string[], asOf: string) {
   const companies = await tx.execute<PersonnelCompanyChoice>(sql`select * from app.personnel_filter_companies(
-    ARRAY[${sql.join(companyIds.map(id => sql`${id}::uuid`), sql`, `)}]::uuid[], ${asOf}::date)`);
+    ${uuidArrayParam(companyIds)}, ${asOf}::date)`);
   const canInspectDuplicates = await personnelDuplicateAuthorityTx(tx, companies.map(company => company.id));
   return { companies: [...companies], canInspectDuplicates };
 }
@@ -654,7 +689,7 @@ async function personnelCompanyChoicesTx(tx: Tx, companyIds: string[], asOf: str
 async function personnelDuplicateAuthorityTx(tx: Tx, companyIds: string[]) {
   const [duplicateAuthority] = await tx.execute<{ allowed: boolean }>(sql`select coalesce(
     bool_or(app.access_workforce_projection_company(id) and app.is_admin_for(id) and app.personnel_identity_search_permitted(id)), false) as allowed
-    from unnest(ARRAY[${sql.join(companyIds.map(id => sql`${id}::uuid`), sql`, `)}]::uuid[]) id`);
+    from unnest(${uuidArrayParam(companyIds)}) id`);
   return duplicateAuthority.allowed;
 }
 
@@ -738,7 +773,8 @@ const PERSONNEL_BOUNDED_ROW_LIMIT = 10_000, PERSONNEL_PAGE_ROWS_CHUNK = 2_000;
  * projection of migration 5020 (db/migrations/5020_personnel_overview_facts.sql) where it is installed. */
 type PersonnelFactSource = 'filter-fields' | 'facts';
 const personnelFactRelation: Record<PersonnelFactSource, SQL> = {
-  'filter-fields': sql`app.personnel_overview_filter_fields`, facts: sql`app.personnel_overview_facts`,
+  // 8950: the narrow relation's wrapper adds the Group Join Date the Employee Status rule reads (7595a9c5 cut-over).
+  'filter-fields': sql`app.personnel_overview_filter_fields_hired`, facts: sql`app.personnel_overview_facts`,
 };
 // Filters each typed relation evaluates with the canonical predicate. The route parser supplies empty
 // arrays when nothing is selected; those are no-op filters, not restrictions.
@@ -823,7 +859,7 @@ function personnelNarrowOverviewQuery(
   // The complete typed draft ships the same page projection with the set-wise organisation resolver.
   const pageRows = typedPageRows ? sql`app.personnel_overview_page_rows_typed` : sql`app.personnel_overview_page_rows`;
   const read = typedWorkforceFieldAccess, columns = workforceListColumns(asOf, read);
-  const scope = sql`array[${sql.join(input.companyIds.map(id => sql`${id}::uuid`), sql`, `)}]::uuid[]`;
+  const scope = sql`${uuidArrayParam(input.companyIds)}`;
   const key = isEmployeeColumnKey(input.columnSort) ? input.columnSort : undefined;
   const sortValue = key === 'status' ? columns.status
     : key && PERSONNEL_DATE_COLUMNS.has(key) ? read.date(PERSONNEL_COLUMN_SOURCES[key])
@@ -1034,7 +1070,7 @@ function workforcePickerColumns(){return {
 };}
 export function listWorkforcePickOptions(ctx: SessionContext, companyIds?: string[]) {
   return withPersonnelRead(ctx, async tx => {
-    const scope=companyIds===undefined?sql`null::uuid[]`:sql`array[${sql.join(companyIds.map(id=>sql`${id}::uuid`),sql`, `)}]::uuid[]`;
+    const scope=companyIds===undefined?sql`null::uuid[]`:sql`${uuidArrayParam(companyIds)}`;
     return tx.select({
       employmentId:sql<string>`workforce_row.employment_id`,name:sql<string>`workforce_row.name`,
       employeeCode:sql<string|null>`workforce_row.employee_code`,companyId:sql<string>`workforce_row.company_id`,
@@ -1057,7 +1093,7 @@ export async function readPresentationWorkforcePickRowsTx(ctx:SessionContext,tx:
 async function workforcePickRowsTx(ctx:SessionContext,tx:Tx,ids:string[],lock:typeof lockAccessConfigurationWriteTx){
  if(ids.length>500||ids.some(id=>!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)))throw new RangeError('Invalid workforce identity selection');
  if(!ids.length)return [];await lock(tx,ctx.tenantId);const columns=workforcePickerColumns();
- const source=sql`app.access_workforce_list_rows_for_ids(array[${sql.join(ids.map(id=>sql`${id}::uuid`),sql`, `)}]::uuid[]) as workforce_row(value)`;
+ const source=sql`app.access_workforce_list_rows_for_ids(${uuidArrayParam(ids)}) as workforce_row(value)`;
  return tx.select(columns).from(source).orderBy(columns.employmentId);
 }
 type WorkforcePickPageInput={companyIds:string[];q?:string;after?:string;limit:number;departmentId?:string;departmentSearch?:string;branch?:string;hiredFrom?:string;hiredTo?:string};
@@ -1205,6 +1241,7 @@ export function countEmployeesByStatus(
 /** Typed fields for the same listing filters/status owner; full JSON is built only after paging. */
 function personnelFactColumns():EmployeeListColumns{
   const dates:EmploymentStatusColumns={
+    hiredOn:sql`workforce_row.hired_on`,
     finalConfirmationDate:sql`workforce_row.final_confirmation_date`,confirmationDate:sql`workforce_row.confirmation_date`,
     probationEndDate:sql`workforce_row.probation_end_date`,provisionalEndOn:sql`workforce_row.provisional_end_on`,
     resignationDate:sql`workforce_row.resignation_date`,lastWorkingDate:sql`workforce_row.last_working_date`,
@@ -1336,6 +1373,72 @@ export function listWorkforcePersonnelPresentationPageTx(
   });
 }
 
+/** The employee listing's row projection, shared by the OFFSET reader and the keyset directory reader. */
+const employeeListRowSelection = () => ({
+  employmentId: employment.id,
+  name: person.fullName,
+  email: person.primaryEmail,
+  employeeCode: employment.employeeCode,
+  department: sql<string|null>`coalesce(nullif(trim(${department.label}), ''), ${department.name})`,
+  departmentId: assignment.departmentId,
+  position: sql<string|null>`coalesce(nullif(trim(${position.label}), ''), ${position.title})`,
+  company: company.legalName,
+  companyId: employment.companyId,
+  hiredOn: employment.hiredOn,
+  terminatedOn: employment.terminatedOn,
+  // R43 c26c3ce5 — lifecycle inputs for the derived status badge.
+  confirmationDate: employment.confirmationDate,
+  finalConfirmationDate: employment.finalConfirmationDate,
+  // R81 — the probation fallbacks. Nothing writes a confirmation date at hire, so without these two
+  // a new hire serving probation derived to "Active" on day one. See core/employment-status.ts.
+  probationEndDate: employment.probationEndDate,
+  provisionalEndOn: employment.provisionalEndOn,
+  resignationDate: employment.resignationDate,
+  lastWorkingDate: employment.lastWorkingDate,
+  blacklistedAt: employment.blacklistedAt,
+  // ── Customize Columns (579255c3) ────────────────────────────────────────────────────────────
+  // The opt-in columns. Four 1:1 master lookups hung off the existing current-assignment join, so
+  // the row count is unchanged and the count query below needs no edit at all.
+  jobGrade: jobGrade.name,
+  employmentType: assignment.employmentType,
+  businessUnit: businessUnit.name,
+  costCenter: costCenter.name,
+  workLocation: location.name,
+  joinDate: employment.joinDate,
+  // "Reporting To". A SUBQUERY, not a join: reporting_line is 0..N per employment (administrative,
+  // functional, project, dotted, delegate), so joining it would return one LIST ROW PER EDGE and
+  // quietly show the same person two or three times — the class of fault that put 1 of 8 rows on
+  // the Companies screen for 24 days. It reads the SAME edge reportingLinesFor and the leave
+  // approver lookup read (administrative, still open, not superseded) rather than inventing a
+  // second notion of "manager" that could drift from the one the profile shows.
+  reportingTo: sql<string | null>`(
+    select mp.full_name from reporting_line rl
+    join employment me on me.id = rl.manager_employment_id
+    join person mp on mp.id = me.person_id
+    where rl.subordinate_employment_id = ${employment.id}
+      and rl.line_type = 'administrative'
+      and rl.valid_to is null and rl.superseded_at is null
+    order by rl.valid_from desc limit 1)`,
+});
+
+/** FROM and joins of the employee listing's rows (every join is ≤1 row per employment: see each comment). */
+function employeeListRowsFrom(tx: Tx) {
+  return tx
+    .select(employeeListRowSelection())
+    .from(employment)
+    .innerJoin(person, eq(person.id, employment.personId))
+    .innerJoin(company, eq(company.id, employment.companyId))
+    .leftJoin(assignment, currentAssignmentJoin())
+    .leftJoin(department, eq(department.id, assignment.departmentId))
+    .leftJoin(position, eq(position.id, assignment.positionId))
+    // 579255c3 — the optional columns' masters. All four are FK → one row, so none of them can widen
+    // the result: `grade_id` on the employment, the other three on the CURRENT assignment.
+    .leftJoin(jobGrade, eq(jobGrade.id, employment.gradeId))
+    .leftJoin(businessUnit, eq(businessUnit.id, assignment.businessUnitId))
+    .leftJoin(costCenter, eq(costCenter.id, assignment.costCenterId))
+    .leftJoin(location, eq(location.id, assignment.locationId));
+}
+
 /** listEmployeesPage(…, 'workforce') inside a caller's Personnel overview snapshot. */
 export async function listWorkforcePersonnelPageTx(
   tx: Tx, ctx: SessionContext, input: PersonnelListInput & { companyIds: string[] }, overviewSnapshot: PersonnelOverviewSnapshot,
@@ -1360,54 +1463,10 @@ export function listEmployeesPage(
   }, { existingTx });
   const read = async (tx: Tx) => {
     const currentAssignment = currentAssignmentJoin();
-    const where = employeeListWhere(p);
+    // 7320/7530: a name / e-mail / code search narrows to the trigram candidates (a superset of the ILIKE matches).
+    const where = and(employeeListWhere(p), await employmentSearchNarrowingTx(tx, ctx, sql`${employment.id}`, p.q?.trim(), p.companyIds, { email: true }));
     const rows = (await tx
-      .select({
-        employmentId: employment.id,
-        name: person.fullName,
-        email: person.primaryEmail,
-        employeeCode: employment.employeeCode,
-        department: sql<string|null>`coalesce(nullif(trim(${department.label}), ''), ${department.name})`,
-        departmentId: assignment.departmentId,
-        position: sql<string|null>`coalesce(nullif(trim(${position.label}), ''), ${position.title})`,
-        company: company.legalName,
-        companyId: employment.companyId,
-        hiredOn: employment.hiredOn,
-        terminatedOn: employment.terminatedOn,
-        // R43 c26c3ce5 — lifecycle inputs for the derived status badge.
-        confirmationDate: employment.confirmationDate,
-        finalConfirmationDate: employment.finalConfirmationDate,
-        // R81 — the probation fallbacks. Nothing writes a confirmation date at hire, so without these two
-        // a new hire serving probation derived to "Active" on day one. See core/employment-status.ts.
-        probationEndDate: employment.probationEndDate,
-        provisionalEndOn: employment.provisionalEndOn,
-        resignationDate: employment.resignationDate,
-        lastWorkingDate: employment.lastWorkingDate,
-        blacklistedAt: employment.blacklistedAt,
-        // ── Customize Columns (579255c3) ────────────────────────────────────────────────────────────
-        // The opt-in columns. Four 1:1 master lookups hung off the existing current-assignment join, so
-        // the row count is unchanged and the count query below needs no edit at all.
-        jobGrade: jobGrade.name,
-        employmentType: assignment.employmentType,
-        businessUnit: businessUnit.name,
-        costCenter: costCenter.name,
-        workLocation: location.name,
-        joinDate: employment.joinDate,
-        // "Reporting To". A SUBQUERY, not a join: reporting_line is 0..N per employment (administrative,
-        // functional, project, dotted, delegate), so joining it would return one LIST ROW PER EDGE and
-        // quietly show the same person two or three times — the class of fault that put 1 of 8 rows on
-        // the Companies screen for 24 days. It reads the SAME edge reportingLinesFor and the leave
-        // approver lookup read (administrative, still open, not superseded) rather than inventing a
-        // second notion of "manager" that could drift from the one the profile shows.
-        reportingTo: sql<string | null>`(
-          select mp.full_name from reporting_line rl
-          join employment me on me.id = rl.manager_employment_id
-          join person mp on mp.id = me.person_id
-          where rl.subordinate_employment_id = ${employment.id}
-            and rl.line_type = 'administrative'
-            and rl.valid_to is null and rl.superseded_at is null
-          order by rl.valid_from desc limit 1)`,
-      })
+      .select(employeeListRowSelection())
       .from(employment)
       .innerJoin(person, eq(person.id, employment.personId))
       .innerJoin(company, eq(company.id, employment.companyId))
@@ -1440,6 +1499,115 @@ export function listEmployeesPage(
     return { rows, total: Number(count) };
   };
   return existingTx ? read(existingTx) : withTenant(ctx,read);
+}
+
+/** The People directory's keyset page (ADR 0181 decision 5, Phase 4): the same rows, filters and row security as
+ *  listEmployeesPage, ordered by name then employment id, paged by the anchor row's key instead of OFFSET, with a
+ *  total that is exact below the count cap and "cap+" above it (`exactCount` lifts the cap).
+ *
+ *  The cursor is an employment id. Its sort key is read in SQL under the viewer's own row security, so a viewer can
+ *  never page relative to a row they cannot see: an invisible or removed anchor yields no rows and the first page is
+ *  served instead (`anchorFound: false`). Two statements, whatever the number of companies in scope. */
+export async function listEmployeesDirectoryPage(
+  ctx: SessionContext,
+  p: EmployeeListFilters & Pick<KeysetPageQuery, 'limit' | 'after' | 'before' | 'last' | 'exactCount' | 'size'>,
+): Promise<{ rows: EmployeeListRow[] } & KeysetRead> {
+  if (!Number.isSafeInteger(p.limit) || p.limit < 1 || p.limit > ALL_ROW_CEILING) throw new RangeError('Invalid directory page');
+  return withTenant(ctx, async tx => {
+    // 7320/7530: a name / e-mail / code search narrows to the trigram candidates (a superset of the ILIKE matches).
+    const where = and(employeeListWhere(p), await employmentSearchNarrowingTx(tx, ctx, sql`${employment.id}`, p.q?.trim(), p.companyIds, { email: true }));
+    const anchorKey = (id: string) => sql`(select anchor_person.full_name, anchor_employment.id
+      from employment anchor_employment join person anchor_person on anchor_person.id = anchor_employment.person_id
+      where anchor_employment.id = ${id}::uuid)`;
+    const read = (cursor: Pick<KeysetPageQuery, 'after' | 'before' | 'last'>) => {
+      const backwards = cursor.before !== undefined || cursor.last;
+      const seek = cursor.after ? sql`(${person.fullName}, ${employment.id}) > ${anchorKey(cursor.after)}`
+        : cursor.before ? sql`(${person.fullName}, ${employment.id}) < ${anchorKey(cursor.before)}` : undefined;
+      return employeeListRowsFrom(tx)
+        .where(and(where, seek))
+        .orderBy(...(backwards ? [desc(person.fullName), desc(employment.id)] : [asc(person.fullName), asc(employment.id)]))
+        .limit(keysetReadLimit(p)) as Promise<EmployeeListRow[]>;
+    };
+    const cursor = { after: p.after, before: p.before, last: p.last };
+    let fetched = await read(cursor), anchorFound = true;
+    if (fetched.length === 0 && (p.after || p.before)) {
+      // The anchor is gone or no longer visible to this viewer (or nothing follows it any more): open the first page.
+      anchorFound = false;
+      fetched = await read({ last: false });
+    }
+    const page = keysetSlice(fetched, { ...(anchorFound ? cursor : { last: false }), limit: p.limit }, anchorFound);
+    const cap = listCountCap(p.size);
+    const bounded = tx.select({ one: sql`1` }).from(employment)
+      .innerJoin(person, eq(person.id, employment.personId))
+      .leftJoin(assignment, currentAssignmentJoin())
+      .where(where);
+    // The assignment join is at most one row per employment (assignment_no_overlap), so count(*) is the exact count
+    // of employments and needs no DISTINCT, which would have to read every row before the cap could stop it.
+    const counted = (p.exactCount ? bounded : bounded.limit(cap + 1)).as('counted');
+    const [{ count }] = await tx.select({ count: sql<number>`count(*)::int` }).from(counted);
+    return { rows: page.rows, total: cappedTotal(Number(count), cap, p.exactCount), hasPrev: page.hasPrev, hasNext: page.hasNext, anchorFound };
+  });
+}
+
+/**
+ * Board 3c2cbc4e — the authorised-signatory search of the Statutory setup screen, as the administrator types.
+ *
+ * The Employee Profile directory's own read (listEmployeesDirectoryPage), narrowed: the same name / Employee ID match
+ * (ILIKE, with the same 7320/7530 trigram narrowing in front), the same current-assignment department and position,
+ * the same derived Employee Status (employmentStatusSql), under the caller's row security. Only ACTIVE employments
+ * (terminated_on null), in every company the caller administers payroll for (app.payroll_admin_company_ids, read
+ * once per statement, the same set the save checks), whatever their department, branch or position. Nothing when
+ * the caller does not administer the company being edited.
+ *
+ * Ranked: the edited company's employees first, then an exact Employee ID, an ID that starts with the text, a name
+ * that starts with it, the rest; by name within each. One person once (their employment in the edited company
+ * first), at most SIGNATORY_SEARCH_LIMIT. One read statement (two when the trigram narrowing applies), no loop.
+ */
+export async function searchSignatoryCandidates(ctx: SessionContext, p: { companyId: string; q: string }): Promise<SignatoryCandidate[]> {
+  const q = p.q.trim().slice(0, 80);
+  if (!q || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.companyId)) return [];
+  return withTenant(ctx, async tx => {
+    const narrowing = await employmentSearchNarrowingTx(tx, ctx, sql`${employment.id}`, q, undefined, { email: false });
+    const escaped = q.replace(/[\\%_]/g, '\\$&');
+    const contains = '%' + escaped + '%', prefix = escaped + '%';
+    const scope = sql`(select app.payroll_admin_company_ids())::uuid[]`;
+    const sameCompany = sql<boolean>`(${employment.companyId} = ${p.companyId}::uuid)`;
+    const rank = sql<number>`(case when lower(coalesce(${employment.employeeCode}, '')) = lower(${q}) then 0
+      when ${employment.employeeCode} ilike ${prefix} then 1 when ${person.fullName} ilike ${prefix} then 2 else 3 end)`;
+    const rows = await tx
+      .select({
+        personId: person.id,
+        employmentId: employment.id,
+        name: person.fullName,
+        employeeCode: employment.employeeCode,
+        position: sql<string | null>`coalesce(nullif(trim(${position.label}), ''), ${position.title})`,
+        department: sql<string | null>`coalesce(nullif(trim(${department.label}), ''), ${department.name})`,
+        company: company.legalName,
+        companyId: employment.companyId,
+        sameCompany,
+        status: employmentStatusSql(),
+      })
+      .from(employment)
+      .innerJoin(person, eq(person.id, employment.personId))
+      .innerJoin(company, eq(company.id, employment.companyId))
+      .leftJoin(assignment, currentAssignmentJoin())
+      .leftJoin(department, eq(department.id, assignment.departmentId))
+      .leftJoin(position, eq(position.id, assignment.positionId))
+      .where(and(
+        isNull(employment.terminatedOn),
+        sql`${employment.companyId} = any(${scope})`,
+        sql`${p.companyId}::uuid = any(${scope})`,
+        sql`(${person.fullName} ilike ${contains} or ${employment.employeeCode} ilike ${contains})`,
+        narrowing,
+      ))
+      .orderBy(desc(sameCompany), rank, asc(person.fullName), asc(employment.id))
+      // A person with active employments in several companies appears once: the first row per person is kept below,
+      // and the bound leaves room for those repeats.
+      .limit(SIGNATORY_SEARCH_LIMIT * 3);
+    const seen = new Set<string>();
+    return rows.filter(r => !seen.has(r.personId) && seen.add(r.personId)).slice(0, SIGNATORY_SEARCH_LIMIT)
+      .map(r => ({ ...r, sameCompany: !!r.sameCompany }));
+  });
 }
 
 /** Which of `ids` the employee listing would return for these filters (the same FROM, joins and WHERE as
@@ -1481,7 +1649,7 @@ export function listManagerCandidates(
         and(
           isNull(employment.terminatedOn),
           opts.companyIds && opts.companyIds.length
-            ? inArray(employment.companyId, opts.companyIds)
+            ? anyUuid(employment.companyId, opts.companyIds)
             : undefined,
         ),
       )
@@ -1700,7 +1868,7 @@ export type PayrollRunEmployeeRow = {
  * IDs are intentional: do not offer historical-company subjects this CREATE source cannot accept. */
 export function payrollRunCurrentCompanyPeriodPredicate(companyIds:string[],payPeriod:string){
  const [year,month1]=payPeriod.split('-').map(Number),periodStart=`${payPeriod}-01`,periodEnd=`${payPeriod}-${String(daysInMonth(year,month1)).padStart(2,'0')}`;
- return and(inArray(employment.companyId,companyIds),lte(employment.hiredOn,periodEnd),or(isNull(employment.terminatedOn),gte(employment.terminatedOn,periodStart)));
+ return and(anyUuid(employment.companyId, companyIds),lte(employment.hiredOn,periodEnd),or(isNull(employment.terminatedOn),gte(employment.terminatedOn,periodStart)));
 }
 /** Same-Tx minimal period candidates only AFTER the caller's fresh native company/field guard.
  * Literal text search has no filter language/wildcard expansion, contact lookup or salary query. */
@@ -1793,14 +1961,9 @@ export function listLeaveTypes(
         name: leaveType.name,
         // 9816a5ad step 2: the consolidated rule columns, so the Leave Type panel can EDIT them.
         // Read here rather than via a second query — the panel renders one row per type already.
+        // a76bbe93: the ENTITLEMENT rounding trio (845903a3) now rides this map too, because it rounds the
+        // days credited for leave given up front; the editor reads it from here.
         ...leaveTypeRuleColumns,
-        // 845903a3 (r313) — the ENTITLEMENT rounding rule, named explicitly rather than folded into
-        // `leaveTypeRuleColumns`: that map is the set the granting engines and the projection kernel must
-        // read IDENTICALLY, and these three must never reach a ledger write. The editor needs them, so
-        // this listing selects them on its own.
-        entitlementRoundingMethod: leaveType.entitlementRoundingMethod,
-        entitlementRoundingThreshold: leaveType.entitlementRoundingThreshold,
-        entitlementRoundingBands: leaveType.entitlementRoundingBands,
         // Leave Type master page (feedback 097de541): the free-text description shown in the master listing +
         // the identity edit form (MUST be projected here or the field renders empty on every reload).
         description: leaveType.description,
@@ -1878,12 +2041,6 @@ export function listLeaveTypes(
         // Custom validation messages (custom-messages migration): feeds the admin panel's "Custom system
         // message" textarea (MUST be projected or the textarea renders empty on every reload).
         customMessages: leaveType.customMessages,
-        // Employee Leave View Configuration (65dec703): feeds the admin panel's ESS-view checklist (MUST be
-        // projected or every checkbox renders at its default on every reload). null ⇒ all-visible default.
-        essViewConfig: leaveType.essViewConfig,
-        // Leave Entitlement Formula Management (79011509): feeds the admin panel's formula editor (MUST be
-        // projected or every field renders empty on every reload). null ⇒ no explanations.
-        formulaExplanations: leaveType.formulaExplanations,
         // Day Type Inclusion (ef6d7146): feeds the admin panel's "Day Type Inclusion" toggles (MUST be
         // projected or every toggle renders unchecked on every reload). null ⇒ counting-mode default.
         dayTypeInclusion: leaveType.dayTypeInclusion,
@@ -1897,17 +2054,14 @@ export function listLeaveTypes(
         // Leave Year Type override (e1a51aea): feeds the General step's "Leave Year Type" select (MUST be
         // projected or the select renders at its company-default on every reload). null ⇒ company cycle.
         yearCycleOverride: leaveType.yearCycleOverride,
+        // 2e1666ba Part 3 — the Event / Lifetime Quota: the admin panel's three quota fields and the Apply form's
+        // event-date field and notice. NULL unless the cycle is 'event'.
+        eventDaysPerEvent: leaveType.eventDaysPerEvent,
+        eventMaxEvents: leaveType.eventMaxEvents,
+        eventMaxTotalDays: leaveType.eventMaxTotalDays,
         // Probation eligibility (d6bdbd55): feeds the admin panel's Probation select in the eligibility editor
         // (MUST be projected or the select renders at its default on every reload). null ⇒ no restriction.
         probationEligibility: leaveType.probationEligibility,
-        // Leave Type Employee Visibility (7b11f1c1): feeds the admin panel's two visibility checkboxes (MUST be
-        // projected or the checkboxes render at their default on every reload). null ⇒ visible / can-apply.
-        visibleToEmployee: leaveType.visibleToEmployee,
-        employeeCanApply: leaveType.employeeCanApply,
-        // Leave grouping visibility (b653ac1b): feeds the admin panel's placement control (MUST be projected
-        // or the control renders at its default on every reload). null ⇒ code-keyed default (the control
-        // resolves it via lib/leave-groups.ts, reading visibleToEmployee for the Hidden state).
-        essPlacement: leaveType.essPlacement,
         eligibility: leaveType.eligibility,
         durations: leaveType.durations,
         archivedAt: leaveType.archivedAt,
@@ -1966,26 +2120,58 @@ export function listLeaveTypes(
 }
 
 /**
+ * Leave type categories (030d6d8d) — each leave type's category, archived types included, for the Leave types panel
+ * (app/admin/leave-config/types/page.tsx) and nothing else. One statement for the tenant (row security scopes it).
+ *
+ * NOT a column of listLeaveTypes, on purpose: that projection feeds employee screens, the mobile app, the AI context
+ * and imports, and the category only groups this one admin panel. No entitlement, eligibility, approval, application,
+ * payroll or report reader may read it (test/leave-category-readers.test.ts).
+ */
+export function listLeaveTypeCategories(ctx: SessionContext): Promise<{ id: string; category: LeaveCategory }[]> {
+  return withTenant(ctx, async (tx) => tx.select({ id: leaveType.id, category: leaveType.category }).from(leaveType));
+}
+
+/**
+ * 0a9934e0 stage 1 — each leave type's Minimum days per application and whether any application of it exists, for the
+ * Leave types panel's Step 1 only. One statement for the tenant (row security scopes it); the EXISTS stops at the
+ * first request. NOT a column of listLeaveTypes, for the same reason as the category above: that projection feeds
+ * employee screens, the mobile app and the AI context, and these two only drive this admin panel (the minimum is
+ * enforced in core/leave.ts from its own read; the application flag locks the Leave Duration Calculation choice,
+ * which updateLeaveType refuses on its own as well).
+ */
+export function listLeaveTypeApplicationRules(
+  ctx: SessionContext,
+): Promise<{ id: string; minDaysPerApplication: string | null; hasApplications: boolean }[]> {
+  return withTenant(ctx, async (tx) =>
+    tx
+      .select({
+        id: leaveType.id,
+        minDaysPerApplication: leaveType.minDaysPerApplication,
+        // Written out in full: inside a one-table select drizzle renders ${'$'}{leaveType.id} unqualified ("id"), which the
+        // subquery would resolve to lr.id and so never match.
+        hasApplications: sql<boolean>`exists (select 1 from leave_request lr where lr.leave_type_id = leave_type.id)`,
+      })
+      .from(leaveType),
+  );
+}
+
+/**
  * THE ONE EXPRESSION OF THE REQUEST-LEAVE DROPDOWN GATE (ad965821).
  *
- * Three independent questions decide whether a leave type may be OFFERED to an employee, and until this
- * item they were three chained `.filter()`s inline inside `listEligibleLeaveTypesFor`:
+ * bcf3c0ce (owner-approved plan) — ELIGIBILITY ALONE decides whether a leave type may be OFFERED to an
+ * employee: the CONDITION criteria HR configured on the type — gender, marital status, minimum service,
+ * probation status and the eight organisation-assignment keys — via `isLeaveEligible`, the pure twin of
+ * the `assertEligible` that `requestLeave` throws from. Nothing here is keyed on MATERNITY or PATERNITY:
+ * the engine is generic, which matters because production's catalogue codes those types MTL / PTL.
  *
- *   1. the CONDITION criteria HR configured on the type — gender, marital status, minimum service,
- *      probation status and the eight organisation-assignment keys — via `isLeaveEligible`, the pure
- *      twin of the `assertEligible` that `requestLeave` throws from. Nothing here is keyed on MATERNITY
- *      or PATERNITY: the engine is generic, which matters because production's catalogue codes those
- *      types MTL / PTL and anything code-keyed would silently miss them.
- *   2. `employee_can_apply = false` — HR has closed the type to employee applications (7b11f1c1).
- *   3. a placement that resolves to 'hidden' — via `visible_to_employee = false` or the code-keyed
- *      default-hidden set (6d78f373), resolved through lib/leave-groups `resolvePlacement`.
+ * The two switches this gate used to read as well — `employee_can_apply = false` (7b11f1c1) and a
+ * placement resolving to 'hidden' (`visible_to_employee = false` or the old default-hidden codes) — left
+ * the leave type screen with bcf3c0ce. Their columns are kept but no longer read.
  *
- * IT IS ONE FUNCTION BECAUSE 464b58e6 SPENT A ROUND REMOVING A SECOND READER OF (3). Two surfaces now
- * need this answer — the viewer's own dropdown (`listEligibleLeaveTypesFor`) and the on-behalf-of map
- * (`eligibleLeaveTypeIdsFor`) — and a restated rule is how they would drift. No third switch is being
- * introduced here: this names the switches that already exist.
+ * IT IS ONE FUNCTION so the viewer's own dropdown (`listEligibleLeaveTypesFor`) and the on-behalf-of map
+ * (`eligibleLeaveTypeIdsFor`) cannot drift apart.
  *
- * DEFENCE IN DEPTH ONLY. `requestLeave` re-derives all three server-side (core/leave.ts:2470 / :2493)
+ * DEFENCE IN DEPTH ONLY. `requestLeave` re-derives eligibility server-side (`assertEligible`)
  * and remains the authority, so a page left open too long still cannot submit an ineligible type.
  *
  * The probation rule is stored in `leave_type.probation_eligibility` (its own column, migration 0225)
@@ -2008,9 +2194,6 @@ type ApplyMenuType = {
   code: string | null;
   eligibility: unknown;
   probationEligibility: string | null;
-  employeeCanApply: boolean | null;
-  visibleToEmployee: boolean | null;
-  essPlacement: string | null;
   role: string | null;
 };
 /** The employee facts the gate reads — exactly `isLeaveEligible`'s own parameter, never a restated copy. */
@@ -2021,20 +2204,13 @@ function mayAppearInApplyMenu(t: ApplyMenuType, emp: ApplyMenuEmp, today: string
   const probation = (t.probationEligibility ?? null) as ProbationEligibility | null;
   const elig: LeaveEligibility | null =
     baseElig || probation ? { ...(baseElig ?? {}), ...(probation ? { probation } : {}) } : null;
-  return (
-    isLeaveEligible(elig, emp, today) &&
-    t.employeeCanApply !== false &&
-    resolvePlacement(t.code, t.essPlacement, t.visibleToEmployee, t.role) !== 'hidden'
-  );
+  return isLeaveEligible(elig, emp, today);
 }
 
 const applyMenuTypeColumns = {
   code: leaveType.code,
   eligibility: leaveType.eligibility,
   probationEligibility: leaveType.probationEligibility,
-  employeeCanApply: leaveType.employeeCanApply,
-  visibleToEmployee: leaveType.visibleToEmployee,
-  essPlacement: leaveType.essPlacement,
   role: leaveType.role,
 } as const;
 
@@ -2150,7 +2326,7 @@ function eligibleLeaveTypesFrom(types: readonly EligibleLeaveTypeRow[], emp: App
     return types
       .filter((t) => mayAppearInApplyMenu(t, emp, today))
       .map(
-        ({ i18n, eligibility, probationEligibility, employeeCanApply, visibleToEmployee, essPlacement, role, ...r }) => ({
+        ({ i18n, eligibility, probationEligibility, role, ...r }) => ({
           ...r,
           name: pickName(r.name, i18n, locale),
         }),
@@ -2228,6 +2404,80 @@ export function eligibleLeaveTypeIdsFor(
       out[emp.employmentId] = types.filter((t) => mayAppearInApplyMenu(t, emp, today)).map((t) => t.id);
     }
     return out;
+  });
+}
+
+/**
+ * 9fc1a7ab (Stage 1) — EMPLOYEE ASSIGNMENT, "LOOK UP ONE EMPLOYEE": every active leave type for one employee, as at a
+ * date — whether the leave type's own conditions admit them (the apply menu's gate, `mayAppearInApplyMenu`'s
+ * eligibility half) and which entitlement table reaches them and why (the resolver's `winnerFor`, the answer
+ * `resolveEntitlementForEmployment` gives one type at a time).
+ *
+ * SET-BASED, NOT A LOOP OF THE SINGLE-TYPE READS: one catalogue read, one employee read and ONE batched resolver over
+ * every leave type, so the cost does not grow with the number of leave types. Nothing here matches anybody a second
+ * way: the eligibility test is `isLeaveEligible` with the probation rule merged exactly as the apply menu merges it,
+ * and the table answer is the engine's own resolver. The per-rule "why not" for one leave type stays with
+ * `explainEntitlementEligibilityFor`, which the screen opens from each row.
+ *
+ * Read under the caller's session: employment's row security decides whether this employee can be read at all, and an
+ * employee the administrator cannot see answers `null`.
+ */
+export type EmployeeAssignmentRow = {
+  leaveTypeId: string;
+  leaveTypeName: string;
+  /** The leave type's own conditions (gender, marital status, organisation, probation …) admit this employee. */
+  eligible: boolean;
+  /** The table that reaches them, or null (no table, or no rule selects them and there is no default). */
+  tableName: string | null;
+  tableLineageId: string | null;
+  /** How the table was reached: a rule (named), the type's only table, or its default table. */
+  via: 'rule' | 'sole' | 'default' | null;
+  ruleName: string | null;
+  /** The leave type has at least one table in force, so "no table" is a gap rather than the design. */
+  hasTables: boolean;
+};
+
+export function employeeAssignmentOverviewFor(
+  ctx: SessionContext,
+  p: { employmentId: string; asOf: string },
+): Promise<EmployeeAssignmentRow[] | null> {
+  return withTenant(ctx, async (tx) => {
+    const [types, [emp]] = await Promise.all([
+      tx
+        .select({ id: leaveType.id, name: leaveType.name, eligibility: leaveType.eligibility, probationEligibility: leaveType.probationEligibility })
+        .from(leaveType)
+        .where(isNull(leaveType.archivedAt))
+        .orderBy(asc(leaveType.name)),
+      tx
+        .select({ employmentId: employment.id, ...applyMenuEmpColumns })
+        .from(employment)
+        .innerJoin(person, eq(person.id, employment.personId))
+        .where(eq(employment.id, p.employmentId))
+        .limit(1),
+    ]);
+    if (!emp) return null;
+    const resolver = await buildTemplateEntitlementResolver(tx, {
+      employmentIds: [emp.employmentId],
+      leaveTypeIds: types.map((t) => t.id),
+      asOf: p.asOf,
+    });
+    return types.map((t) => {
+      const baseElig = (t.eligibility ?? null) as LeaveEligibility | null;
+      const probation = (t.probationEligibility ?? null) as ProbationEligibility | null;
+      const elig: LeaveEligibility | null =
+        baseElig || probation ? { ...(baseElig ?? {}), ...(probation ? { probation } : {}) } : null;
+      const win = resolver.winnerFor(emp.employmentId, t.id);
+      return {
+        leaveTypeId: t.id,
+        leaveTypeName: t.name,
+        eligible: isLeaveEligible(elig, emp, p.asOf),
+        tableName: win?.templateName ?? null,
+        tableLineageId: win?.templateLineageId ?? null,
+        via: win ? (win.viaDefaultTemplate ? 'default' : win.viaSoleTemplate ? 'sole' : 'rule') : null,
+        ruleName: win?.ruleName ?? null,
+        hasTables: resolver.hasTemplatesFor(t.id),
+      };
+    });
   });
 }
 
@@ -2320,6 +2570,9 @@ const leaveRequestSelection = {
   // request is decided (pending rows). Kept in the SHARED projection so the flat + paginated reads agree.
   decidedByEmploymentId: leaveRequest.decidedByEmploymentId,
   decidedByName: sql<string | null>`(select p.full_name from employment de join person p on p.id = de.person_id where de.id = leave_request.decided_by_employment_id)`,
+  // 60c7dca0 (migration 10140): who filed it on the employee's behalf (Request on Behalf); NULL when the employee did.
+  // Shown to approvers beside the request ("Submitted on behalf by …"). Same correlated shape as decidedByName.
+  submittedByName: sql<string | null>`(select p.full_name from employment se join person p on p.id = se.person_id where se.id = leave_request.submitted_by_employment_id)`,
   // Employee Leave Record (feedback 953be4b0): WHEN the request reached its final decision — the
   // "Final Approval Date" column. Stamped alongside decided_by, so a row that has a decider has a date;
   // NULL while pending. In the SHARED projection so the flat and paginated reads agree.
@@ -2405,7 +2658,7 @@ export function listLeaveRequests(
       .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
       .where(
         and(
-          companyIds && companyIds.length ? sql`approval_subject.company_id = ANY(ARRAY[${sql.join(companyIds.map(id=>sql`${id}::uuid`),sql`, `)}]::uuid[])` : undefined,
+          companyIds && companyIds.length ? sql`approval_subject.company_id = ANY(${uuidArrayParam(companyIds)})` : undefined,
           opts?.status ? eq(leaveRequest.status, opts.status) : undefined,
           opts?.requestId ? eq(leaveRequest.id,opts.requestId) : undefined,
           opts?.requestIds === undefined ? undefined : inArray(leaveRequest.id,[...opts.requestIds]),
@@ -2491,14 +2744,14 @@ function leaveRequestPageWhere(p: LeaveRequestPageFilter) {
   const refTerm = q?.replace(/^#/, '');
   const isRef = !!refTerm && /^[0-9a-f-]{6,}$/i.test(refTerm);
   const where = and(
-    p.companyIds && p.companyIds.length ? inArray(employment.companyId, p.companyIds) : undefined,
+    p.companyIds && p.companyIds.length ? anyUuid(employment.companyId, p.companyIds) : undefined,
     p.companyId ? eq(employment.companyId, p.companyId) : undefined,
     p.businessUnitId ? eq(department.businessUnitId, p.businessUnitId) : undefined,
     p.departmentId ? eq(assignment.departmentId, p.departmentId) : undefined,
     p.locationId ? eq(assignment.locationId, p.locationId) : undefined,
     // Multi-select column filters (feedback 8ec63139) — OR within a field, AND across fields, the same
     // shape leaveTypeIds/statuses already had.
-    p.filterCompanyIds?.length ? inArray(employment.companyId, p.filterCompanyIds) : undefined,
+    p.filterCompanyIds?.length ? anyUuid(employment.companyId, p.filterCompanyIds) : undefined,
     p.businessUnitIds?.length ? inArray(department.businessUnitId, p.businessUnitIds) : undefined,
     p.departmentIds?.length ? inArray(assignment.departmentId, p.departmentIds) : undefined,
     p.locationIds?.length ? inArray(assignment.locationId, p.locationIds) : undefined,
@@ -2653,6 +2906,89 @@ export async function listLeaveRequestsPageTx(tx: Tx, ctx: SessionContext, p: Le
     return { rows: withDates, total: Number(count) };
 }
 
+/** The leave-request page's sort keys (the same whitelist as listLeaveRequestsPageTx) as comparable row parts. A
+ *  nullable employee code is the pair (code is null, coalesce(code, '')): ordering by the pair in one direction is
+ *  exactly PostgreSQL's default for the code itself (ascending puts blanks last, descending first). */
+function leaveRequestSortKey(sort: string | undefined) {
+  switch (sort ?? 'applied') {
+    case 'start': return { row: [sql`${leaveRequest.startDate}`], anchor: [sql`anchor_request.start_date`] };
+    case 'end': return { row: [sql`${leaveRequest.endDate}`], anchor: [sql`anchor_request.end_date`] };
+    case 'name': return { row: [sql`${person.fullName}`], anchor: [sql`anchor_person.full_name`] };
+    case 'employeeCode': return {
+      row: [sql`(${employment.employeeCode} is null)`, sql`coalesce(${employment.employeeCode}, '')`],
+      anchor: [sql`(anchor_employment.employee_code is null)`, sql`coalesce(anchor_employment.employee_code, '')`],
+    };
+    case 'status': return { row: [sql`${leaveRequest.status}`], anchor: [sql`anchor_request.status`] };
+    default: return { row: [sql`${leaveRequest.createdAt}`], anchor: [sql`anchor_request.created_at`] };
+  }
+}
+
+/** ADR 0181 decision 5 (Phase 4): the leave-request page by key. The same rows, filters, projection and order as
+ *  listLeaveRequestsPageTx (the chosen column in the chosen direction, then newest application first, then id),
+ *  continuing after (or, backwards, before) an anchor request read under the viewer's own row security, with a
+ *  total that is exact below the count cap and "cap+" above it (`exactCount` lifts the cap). An invisible or
+ *  removed anchor serves the first page. Exports and the mobile history keep listLeaveRequestsPageTx. */
+export async function listLeaveRequestsKeysetPageTx(
+  tx: Tx, ctx: SessionContext, p: Omit<LeaveRequestPageOptions, 'limit' | 'offset' | 'before'>,
+  q: Pick<KeysetPageQuery, 'limit' | 'after' | 'before' | 'last' | 'exactCount' | 'size'>,
+): Promise<{ rows: (LeaveRequestRow & { company: string; department: string | null })[] } & KeysetRead> {
+  if (!Number.isSafeInteger(q.limit) || q.limit < 1 || q.limit > ALL_ROW_CEILING) throw new RangeError('Invalid leave request page');
+  const { where, currentAssignment } = leaveRequestPageWhere({ ...p, limit: q.limit, offset: 0 });
+  const ascending = p.dir === 'asc';
+  const key = leaveRequestSortKey(p.sort);
+  const row = (parts: SQL[]) => (parts.length === 1 ? parts[0] : sql`(${sql.join(parts, sql`, `)})`);
+  const anchorValue = (id: string, part: SQL) => sql`(select ${part} from leave_request anchor_request
+    join employment anchor_employment on anchor_employment.id = anchor_request.employment_id
+    join person anchor_person on anchor_person.id = anchor_employment.person_id
+    where anchor_request.id = ${id}::uuid)`;
+  const anchorRow = (id: string) => row(key.anchor.map((part) => anchorValue(id, part)));
+  const tie = sql`(${leaveRequest.createdAt}, ${leaveRequest.id})`;
+  const anchorTie = (id: string) => sql`(${anchorValue(id, sql`anchor_request.created_at`)}, ${anchorValue(id, sql`anchor_request.id`)})`;
+  /** Rows after the anchor in list order (forward) or before it (backward). The tie-break is newest first. */
+  const seek = (id: string, forward: boolean) => {
+    const primaryAfter = forward === ascending ? sql`>` : sql`<`;
+    const tieAfter = forward ? sql`<` : sql`>`;
+    return sql`(${row(key.row)} ${primaryAfter} ${anchorRow(id)} or (${row(key.row)} = ${anchorRow(id)} and ${tie} ${tieAfter} ${anchorTie(id)}))`;
+  };
+  const read = async (cursor: Pick<KeysetPageQuery, 'after' | 'before' | 'last'>) => {
+    const backwards = cursor.before !== undefined || cursor.last;
+    const primaryDir = (ascending !== backwards) ? sql`asc` : sql`desc`;
+    const tieDir = backwards ? sql`asc` : sql`desc`;
+    return tx
+      .select({ ...leaveRequestSelection, company: sql<string>`(select c.legal_name from company c where c.id = ${employment.companyId})`, department: department.name })
+      .from(leaveRequest)
+      .innerJoin(employment, eq(employment.id, leaveRequest.employmentId))
+      .innerJoin(person, eq(person.id, employment.personId))
+      .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
+      .leftJoin(assignment, currentAssignment)
+      .leftJoin(department, eq(department.id, assignment.departmentId))
+      .where(and(where, cursor.after ? seek(cursor.after, true) : cursor.before ? seek(cursor.before, false) : undefined))
+      .orderBy(...key.row.map((part) => sql`${part} ${primaryDir}`), sql`${leaveRequest.createdAt} ${tieDir}`, sql`${leaveRequest.id} ${tieDir}`)
+      .limit(keysetReadLimit(q));
+  };
+  const cursor = { after: q.after, before: q.before, last: q.last };
+  let fetched = await read(cursor), anchorFound = true;
+  if (fetched.length === 0 && (q.after || q.before)) {
+    anchorFound = false;
+    fetched = await read({ last: false });
+  }
+  const page = keysetSlice(fetched, { ...(anchorFound ? cursor : { last: false }), limit: q.limit }, anchorFound);
+  const cap = listCountCap(q.size);
+  // The current-assignment and department joins are at most one row per request (assignment_no_overlap), so
+  // count(*) needs no DISTINCT, which would have to read every row before the cap could stop it.
+  const bounded = tx.select({ one: sql`1` }).from(leaveRequest)
+    .innerJoin(employment, eq(employment.id, leaveRequest.employmentId))
+    .innerJoin(person, eq(person.id, employment.personId))
+    .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
+    .leftJoin(assignment, currentAssignment)
+    .leftJoin(department, eq(department.id, assignment.departmentId))
+    .where(where);
+  const counted = (q.exactCount ? bounded : bounded.limit(cap + 1)).as('counted');
+  const [{ count }] = await tx.select({ count: sql<number>`count(*)::int` }).from(counted);
+  const rows = await resolveLeaveWorkingDates(tx, page.rows);
+  return { rows, total: cappedTotal(Number(count), cap, q.exactCount), hasPrev: page.hasPrev, hasNext: page.hasNext, anchorFound };
+}
+
 /**
  * Approval Information filter — distinct people who have DECIDED (final approver/rejecter) at least one
  * leave request in scope, so the /leave admin "Approved by" filter can offer a named-person picker.
@@ -2671,7 +3007,7 @@ export function listLeaveApprovers(ctx: SessionContext, companyIds?: string[]) {
       .innerJoin(decider, eq(decider.id, leaveRequest.decidedByEmploymentId))
       .innerJoin(deciderPerson, eq(deciderPerson.id, decider.personId))
       .where(
-        companyIds && companyIds.length ? inArray(employment.companyId, companyIds) : undefined,
+        companyIds && companyIds.length ? anyUuid(employment.companyId, companyIds) : undefined,
       );
     return rows.sort((a, b) => a.name.localeCompare(b.name));
   });
@@ -2787,7 +3123,7 @@ export function listPendingLeaveCancellations(ctx: SessionContext, companyIds?: 
           eq(leaveCancellationRequest.status, 'pending'),
           requestId?eq(leaveCancellationRequest.id,requestId):undefined,
           requestIds === undefined ? undefined : inArray(leaveCancellationRequest.id,[...requestIds]),
-          companyIds && companyIds.length ? sql`approval_subject.company_id = ANY(ARRAY[${sql.join(companyIds.map(id=>sql`${id}::uuid`),sql`, `)}]::uuid[])` : undefined,
+          companyIds && companyIds.length ? sql`approval_subject.company_id = ANY(${uuidArrayParam(companyIds)})` : undefined,
         ),
       )
       .orderBy(desc(leaveCancellationRequest.createdAt));
@@ -2986,7 +3322,7 @@ export function plannedAbsences(
       .where(
         and(
           isNull(employment.terminatedOn),
-          companyIds && companyIds.length ? inArray(employment.companyId, companyIds) : undefined,
+          companyIds && companyIds.length ? anyUuid(employment.companyId, companyIds) : undefined,
           personScope,
         ),
       )
@@ -3039,7 +3375,7 @@ export function plannedAbsences(
           // overlaps the window: starts on/before `to` AND ends on/after `from`
           lte(leaveRequest.startDate, range.to),
           gte(leaveRequest.endDate, range.from),
-          companyIds && companyIds.length ? inArray(employment.companyId, companyIds) : undefined,
+          companyIds && companyIds.length ? anyUuid(employment.companyId, companyIds) : undefined,
           // eae550e9: same person filter as the emps query (this one already innerJoins employment), so
           // the two selections stay one scope.
           personScope,
@@ -3237,7 +3573,7 @@ export function awayTodayCount(
           lte(leaveRequest.startDate, todayIso),
           gte(leaveRequest.endDate, todayIso),
           isNull(employment.terminatedOn),
-          companyIds && companyIds.length ? inArray(employment.companyId, companyIds) : undefined,
+          companyIds && companyIds.length ? anyUuid(employment.companyId, companyIds) : undefined,
           excludePersonId ? sql`${employment.personId} <> ${excludePersonId}` : undefined,
           // ADR-0068 §4A parity: a per-date-approval request (has date rows) covers today only when
           // today's own date row is approved — a mid-span rejected date is not an absence.
@@ -3625,7 +3961,7 @@ export function countEmployeesInScope(
       .where(
         and(
           isNull(employment.terminatedOn),
-          companyIds.length ? inArray(employment.companyId, companyIds) : undefined,
+          companyIds.length ? anyUuid(employment.companyId, companyIds) : undefined,
           gradeIds.length ? inArray(employment.gradeId, gradeIds) : undefined,
         ),
       );
@@ -4072,10 +4408,9 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
         // Replacement Leave card and its per-credit panel) must ask the role, not a code the tenant never
         // used. null = unclassified ⇒ callers fall back to the code, i.e. pre-5ff7daff behaviour exactly.
         role: null as string | null,
-        // Leave grouping visibility (b653ac1b): the HR-resolved placement ('primary'|'secondary'|'hidden')
-        // for this type on the /me Leave tab. Placeholder; overwritten in the final pass once code +
-        // ess_placement + visible_to_employee are known (resolvePlacement, lib/leave-groups.ts). The planned
-        // cards-and-groups renderer (6d78f373) reads this to decide the type's card/group/hidden slot.
+        // Leave grouping (b653ac1b, bcf3c0ce): the built-in placement ('primary'|'secondary') for this type on
+        // the /me Leave tab. Placeholder; overwritten in the final pass once code + role are known
+        // (resolvePlacement, lib/leave-groups.ts).
         placement: 'secondary' as EssPlacement,
         // r209 — filled in the pooling pass below; null for every type that spends its own balance.
         sharedBalance: null as SharedLeaveBalanceInfo | null,
@@ -4117,11 +4452,11 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
     // yet — so the list is the full menu, not just types they've already accrued or requested.
     const typePresentation = {
       id: leaveType.id, color: leaveType.color, icon: leaveType.icon, code: leaveType.code,
-      role: leaveType.role, essPlacement: leaveType.essPlacement, visibleToEmployee: leaveType.visibleToEmployee,
+      role: leaveType.role,
       balanceSourceTypeId: leaveType.balanceSourceTypeId, archivedAt: leaveType.archivedAt,
       eligibility: leaveType.eligibility,
     };
-    const typeColumns = { ...typePresentation, name: leaveType.name, i18n: leaveType.i18n, essViewConfig: leaveType.essViewConfig };
+    const typeColumns = { ...typePresentation, name: leaveType.name, i18n: leaveType.i18n };
     const profileColumns = { gender: person.gender, marital: person.maritalStatus, hiredOn: employment.hiredOn, orgDivision: employment.orgDivision, orgBranch: employment.orgBranch, orgRegion: employment.orgRegion, orgLine: employment.orgLine, orgSection: employment.orgSection, orgTeam: employment.orgTeam, orgBase: employment.orgBase, employmentCategory: employment.employmentCategory };
     // Ordered by id for the same reason as `rows`: the eligible-but-inactive tail below follows this order.
     const typesQuery = tx.select(typeColumns).from(leaveType).where(isNull(leaveType.archivedAt)).orderBy(leaveType.id);
@@ -4154,9 +4489,8 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
     // R37 (2F-2): resolve every leave-type name to the viewer's locale (active types come from `types`;
     // archived types with old ledger entries fall back to their stored English name).
     const localName = new Map(types.map((t) => [t.id, pickName(t.name, t.i18n, locale)]));
-    // Employee Leave View Configuration (65dec703): resolve each active type's ESS-view config (missing ⇒
-    // all-visible). Archived types with only old ledger entries keep the all-visible placeholder set above.
-    const essViewByType = new Map(types.map((t) => [t.id, resolveEssView(t.essViewConfig as Record<string, boolean> | null)]));
+    // bcf3c0ce: every Leave Summary line is visible for every type (resolveEssView ignores the stored config).
+    const essViewByType = new Map(types.map((t) => [t.id, resolveEssView()]));
     // The active catalogue already carries presentation and pooling metadata. Only retained
     // ledger or pending rows outside that catalogue need a second lookup.
     const visualByType = new Map(types.map(type => [type.id, type] as const));
@@ -4165,7 +4499,7 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
       const retained = own
         ? own.typeRows<TypeRow>(typeColumns, (type) => retainedIds.includes(type.id))
         : await tx.select({
-        ...typePresentation, name: leaveType.name, i18n: leaveType.i18n, essViewConfig: leaveType.essViewConfig,
+        ...typePresentation, name: leaveType.name, i18n: leaveType.i18n,
       }).from(leaveType).where(inArray(leaveType.id, retainedIds));
       for (const type of retained) visualByType.set(type.id, type);
     }
@@ -4179,21 +4513,10 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
         r.code = v.code;
         r.role = v.role;
       }
-      // Leave grouping visibility (b653ac1b): resolve the HR-editable placement for this type. Precedence
-      // (single source of truth for hidden = visible_to_employee): flag false ⇒ 'hidden'; else an explicit
-      // ess_placement ('primary'|'secondary') wins; else the code-keyed default (lib/leave-groups.ts). This
-      // is PRESENTATION metadata only — it does not filter `out` here (7b11f1c1's flag gate below owns the
-      // ESS drop); the planned 6d78f373 cards-and-groups renderer consumes r.placement.
-      // 5ff7daff: the ROLE goes in too. `PRIMARY_CODES` holds the codes the seed writes, and this tenant's
-      // replacement type is coded `RL` — so a role-classified type with an unseeded code used to fall out
-      // of the Primary cards and into an "Other" group. Role is a DEFAULT only: an explicit ess_placement
-      // and the visibility flag still win, above.
-      r.placement = resolvePlacement(
-        v?.code ?? r.code,
-        v?.essPlacement ?? null,
-        v?.visibleToEmployee ?? null,
-        v?.role ?? r.role ?? null,
-      );
+      // Leave grouping (b653ac1b, reduced by bcf3c0ce): the built-in placement for this type — the role map,
+      // then the code map (lib/leave-groups.ts). No HR override and no hidden state any more: presentation
+      // metadata only, it never filters `out`.
+      r.placement = resolvePlacement(v?.code ?? r.code, v?.role ?? r.role ?? null      );
     }
     /**
      * r209 — THE SHARED POOL, READ AS ONE FIGURE.
@@ -4343,25 +4666,11 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
       }
     }
 
-    // Leave Type Employee Visibility (7b11f1c1) — visibility gate. HR can hide a whole leave type from the
-    // /me Leave tab (visible_to_employee=false) — its balance, its pending request, and its no-activity menu
-    // entry all disappear. SINGLE choke point covering all three ways a row enters `out` (ledger rows, the
-    // pending-only tail, the eligible-no-activity tail): build the hidden-type-id set from the active `types`
-    // select and filter `out` once here. NULL ⇒ visible (backward compatible). Archived types (present only
-    // via old ledger rows, not in `types`) are never flagged hidden — they are dropped by the SEPARATE
-    // archived gate immediately below (ec991c2a), which is a different question with a different flag.
-    //
-    // 994a5287: the gate is SELF-SERVICE ONLY, which is what `includeHidden` now makes true rather than
-    // merely asserted. Hiding a leave type from employees is a statement about what THEY see; it was never
-    // meant to remove the type from HR's own Employee Balances screen, and doing so is exactly the "some
-    // Leave Types may not appear" the reporter raised. Admin callers pass includeHidden and see everything.
-    // Because a hidden type is dropped here for self-service, leaveEntitlementBreakdown is never requested
-    // for it on that path (it is called per surviving balance row), so no separate change is needed there.
-    const hiddenTypeIds = new Set(types.filter((t) => t.visibleToEmployee === false).map((t) => t.id));
-    const visible =
-      opts.includeHidden || hiddenTypeIds.size === 0
-        ? out
-        : out.filter((r) => !hiddenTypeIds.has(r.leaveTypeId));
+    // bcf3c0ce (owner-approved plan) — NO SEPARATE VISIBILITY GATE. The 7b11f1c1 visible_to_employee switch left
+    // the leave type screen: every type the employee is ELIGIBLE for (the profile gate on the no-activity tail
+    // above, and the ledger/pending rows that already exist) appears. The column is kept but no longer read, so
+    // `includeHidden` no longer changes this read's answer; it stays in the options for its callers.
+    const visible = out;
 
     /**
      * a0b90c81 — A MEMBER OF A PLACED SHARED GROUP DRAWS NO CARD OF ITS OWN.
@@ -4757,7 +5066,9 @@ export type LeaveEntitlementBreakdown = {
   /**
    * r335 (6af80f5d) — WHAT "EARNED TO DATE" SHOWS: `currentYearEntitlement` put through the leave type's
    * own Rounding Method (`leave_type.rounding_method` + `rounding_threshold` + `rounding_bands`), by the
-   * kernel's `displayEarnedToDateDays`. Equal to `currentYearEntitlement` to the byte whenever no rule is
+   * kernel's `displayEarnedToDateDays`. a76bbe93: that is the rule for an earned (accrual) method; for leave
+   * given up front it is the type's Entitlement rounding (`creditRoundingFor`), the rule that rounded the
+   * credit. Equal to `currentYearEntitlement` to the byte whenever no rule is
    * configured, whenever the rule is `custom` with no table, and whenever the figure is already whole.
    *
    * The reporter's case: EMP-0004 / Annual Leave / as at 23-09-2026 read 11.18 under a `custom` table
@@ -4925,11 +5236,14 @@ export type LedgerAdjustmentClass = 'config' | 'system' | 'forfeit';
  *  same function the Earned to Date predicate uses, so the two can never disagree about which rows they are. */
 export function systemCorrectionKind(
   reason: string | null,
-): 'policy_recalc' | 'profile_recalc' | 'a2c_recalc' | 'ineligible_grant_reversal' | null {
+): 'policy_recalc' | 'profile_recalc' | 'a2c_recalc' | 'ineligible_grant_reversal' | 'event_quota' | null {
   const recalc = entitlementRecalcKind(reason);
   if (recalc) return recalc;
   const r = reason ?? '';
   if (r.startsWith(`${A2C_RECALC_REASON_PREFIX}:`)) return 'a2c_recalc';
+  // 2e1666ba Part 3 — `sys:event_quota:<event date>`: the credit an Event / Lifetime Quota approval posts so the
+  // type's ledger records the leave without a debt, or its release on cancellation. Never typed by HR.
+  if (r.startsWith(`${EVENT_QUOTA_REASON}:`)) return 'event_quota';
   // An exact match, as the script that writes it stamps it (scripts/reverse-ineligible-leave-grants.ts).
   if (r === INELIGIBLE_GRANT_REVERSAL_REASON) return 'ineligible_grant_reversal';
   return null;
@@ -4972,13 +5286,10 @@ export function leaveEntitlementBreakdown(
  * against the engine's 5. Built at call time, exactly as the inline select always was.
  */
 const breakdownTypeColumns = () => ({
-  id: leaveType.id, name: leaveType.name, code: leaveType.code, role: leaveType.role, i18n: leaveType.i18n, essViewConfig: leaveType.essViewConfig, formulaExplanations: leaveType.formulaExplanations, yearCycleOverride: leaveType.yearCycleOverride,
-  // 845903a3 (r313) — the ENTITLEMENT rounding trio, named here rather than added to
-  // `leaveTypeRuleColumns`. That map exists so the granting engines and the projection kernel
-  // read the IDENTICAL rule set; a rule one reads and the other does not posts a permanent
-  // oscillating delta on every reproject. These three must never reach a ledger write — the
-  // item's whole promise is that Earned to Date does not move — so they ride THIS read only.
-  entitlementRoundingMethod: leaveType.entitlementRoundingMethod, entitlementRoundingThreshold: leaveType.entitlementRoundingThreshold, entitlementRoundingBands: leaveType.entitlementRoundingBands,
+  id: leaveType.id, name: leaveType.name, code: leaveType.code, role: leaveType.role, i18n: leaveType.i18n, yearCycleOverride: leaveType.yearCycleOverride,
+  // 845903a3 (r313) — the ENTITLEMENT rounding trio. a76bbe93 moved it into `leaveTypeRuleColumns`: it now
+  // rounds the days credited for leave given up front, so the granting engines and the projection kernel
+  // must read it identically, and this read gets it from the same map.
   ...leaveTypeRuleColumns,
 });
 /** The employment basics the breakdown reads — likewise one definition for both. */
@@ -5417,6 +5728,8 @@ export async function leaveEntitlementBreakdownTx(
         threshold: type.entitlementRoundingThreshold,
         bands: type.entitlementRoundingBands,
       },
+      // 2e1666ba Part 2 — Yearly Accrual's year is credited whole on the anniversary: never prorated.
+      method: policy?.method ?? null,
     });
 
     /**
@@ -5425,18 +5738,24 @@ export async function leaveEntitlementBreakdownTx(
      * and the exact ledger figure it is derived FROM (`cycleAccrual`) is returned unchanged.
      *
      * The rule is the one this function already resolves and already REPORTS to the Explain panel a few
-     * lines below (`derivation.earned.rounding` reads this same `policy.roundingMethod`, and names
+     * lines below (`derivation.earned.rounding` reads this same pick, and names
      * `custom_no_table` when the table is missing). Until now it was reported and never applied; handing
      * the very same three columns to `applyRounding` — via the kernel, never a sixth hand-written band
      * walk — is the whole of the fix.
      *
      * `policy == null` (no entitlement table reaches this employee) ⇒ no rule ⇒ the figure is untouched,
      * which is also exactly what `derivation.earned.rounding` reports as `null` for the same case.
+     *
+     * a76bbe93 — THE RULE IS THE ONE THAT ROUNDED THE CREDIT (`creditRoundingFor`): `rounding_*` for an
+     * earned (accrual) method, the Entitlement rounding for leave given up front. The Explain line below
+     * names the same pick. Migration 9640 made the two rules of every live up-front type identical before
+     * this switched, so no figure moved.
      */
+    const creditRounding = creditRoundingFor(policy);
     const currentYearEntitlementRounded = displayEarnedToDateDays(cycleAccrual, {
-      method: policy?.roundingMethod ?? null,
-      threshold: policy?.roundingThreshold ?? null,
-      bands: policy?.roundingBands,
+      method: creditRounding.method ?? null,
+      threshold: creditRounding.threshold ?? null,
+      bands: creditRounding.bands,
     });
 
     /**
@@ -5473,7 +5792,49 @@ export async function leaveEntitlementBreakdownTx(
       const cycleEnd = leaveCycleEnd(cycleStart);
       const override = type.yearCycleOverride;
       const joinedThisLeaveYear = emp.hiredOn >= cycleStart && emp.hiredOn <= cycleEnd;
-      const roundingMethod = policy?.roundingMethod ?? 'none';
+      // a76bbe93 — the rule `creditRounding` above picked: the one that rounded the credited figure.
+      const roundingMethod = creditRounding.method ?? 'none';
+      /**
+       * a4c7243d stage 3 — EARNED BY THE RULE vs CREDITED SO FAR. The credited figure is the ledger's
+       * (`cycleAccrual`); this is what the accrual engine's own kernel says has been earned by `asOf`, with the
+       * kernel's working, so a screen can show both and say when the next credit falls. Nothing is computed
+       * here: `earnedByRuleAt` is `earnedToDateFor` through the type's Earned to Date rounding, in the engine's
+       * order, and the working is the helper the kernel itself multiplies. Omitted (null) where the engine
+       * does not earn by these rules: an up-front method, nothing resolved, and the a2c up-front first year.
+       */
+      const earnedByRuleNode = (): LeaveSummaryDerivation['earned']['byRule'] => {
+        if (!policy || !isEarnedMethod(policy.method) || !(eligibleDays > 0)) return null;
+        if (a2cFirstYearGrantApplies(override, type.code, emp.hiredOn, asOf, policy.method)) return null;
+        const input = {
+          method: policy.method,
+          accrualDay: policy.accrualDay ?? null,
+          annualDays: eligibleDays,
+          cycleStart,
+          hiredOn: emp.hiredOn,
+          leaveCycle: effectiveCycle,
+          asOf,
+          typeCode: type.code,
+          yearCycleOverride: override ?? null,
+          serviceEnd: emp.terminatedOn ?? null,
+        };
+        const { raw, figure, nextChangeOn } = earnedByRuleAt(input, creditRounding);
+        const kernelWorking = { cycleStart, hiredOn: emp.hiredOn, leaveCycle: effectiveCycle, asOf };
+        const daily = policy.method === 'earned_daily' ? earnedDailyWorking(kernelWorking) : null;
+        const periods =
+          policy.method === 'earned_monthly' || policy.method === 'earned_quarterly'
+            ? earnedPeriodWorking({ ...kernelWorking, method: policy.method, accrualDay: policy.accrualDay ?? null })
+            : null;
+        return {
+          asOf,
+          annualDays: eligibleDays,
+          raw,
+          figure,
+          nextChangeOn,
+          maxBalanceDays: policy.maxBalanceDays ?? null,
+          daily: daily ? { from: daily.from, yearDays: daily.yearDays, serviceDays: daily.serviceDays } : null,
+          periods: periods ? { from: periods.from, total: periods.totalPeriods, earned: periods.periods, creditDay: periods.creditDay } : null,
+        };
+      };
       derivation = {
         entitlement: {
           tableName: entitlementWinner?.templateName ?? null,
@@ -5499,7 +5860,7 @@ export async function leaveEntitlementBreakdownTx(
           rounding:
             policy == null
               ? null
-              : roundingMethod === 'custom' && policy.roundingBands == null
+              : roundingMethod === 'custom' && creditRounding.bands == null
                 ? 'custom_no_table'
                 : roundingMethod,
           // An EARNED method on an a2c ANNUAL type in its hire year is the one combination where the engines
@@ -5511,9 +5872,24 @@ export async function leaveEntitlementBreakdownTx(
             policy != null &&
             !(
               isEarnedMethod(policy.method) &&
+              // 2e1666ba: Yearly Accrual declines the a2c first-year grant in both engines, so its join-year
+              // rule is single and is named below. Yearly Accrual on the last day of the year (rev 4) credits
+              // the a2c part-year on 31 December, so the "up front" sentence would be wrong for it: none is named.
+              policy.method !== YEARLY_ACCRUAL_METHOD &&
               hireYearGrantShape({ typeCode: type.code, yearCycleOverride: override, hiredOn: emp.hiredOn }) === 'a2c_up_front'
             )
-              ? isEarnedMethod(policy.method)
+              ? policy.method === YEARLY_END_ACCRUAL_METHOD
+                ? {
+                    // 2e1666ba rev 4 — the joiner's share is the up-front path's (`earnedToDateFor`), credited on the
+                    // year's last day; an anniversary cycle opens in the hire month, so its first year is whole.
+                    hiredOn: emp.hiredOn,
+                    rule:
+                      effectiveCycle === 'anniversary'
+                        ? 'full'
+                        : hireYearGrantShape({ typeCode: type.code, yearCycleOverride: override, hiredOn: emp.hiredOn }),
+                    earnedFrom: null,
+                  }
+                : isEarnedMethod(policy.method)
                 ? {
                     hiredOn: emp.hiredOn,
                     rule: 'earned_from',
@@ -5526,6 +5902,7 @@ export async function leaveEntitlementBreakdownTx(
                   }
               : null,
           credits,
+          byRule: earnedByRuleNode(),
         },
         // ed6f7a7b — `carryOn` is the SAME decision the two resolveCarryBreakdown calls above were gated on,
         // reused rather than re-asked. maxDays/percent stay the STORED configuration on purpose: this node is
@@ -5584,13 +5961,16 @@ export async function leaveEntitlementBreakdownTx(
         sourceRequestId: r.sourceRequestId,
         reason: r.reason,
       })),
-      essView: resolveEssView(type.essViewConfig as Record<string, boolean> | null),
+      essView: resolveEssView(),
       // 00307068: resolved over THIS type's own key set — the six Replacement Leave columns for the
       // replacement type, the nine summary items for everything else.
       // 5ff7daff: by ROLE first (the row is passed whole, not just its code), so a tenant whose replacement
       // type is coded `RL` gets its COLUMN wording resolved instead of nine summary keys that name nothing
       // on its table.
-      formulaExplanations: resolveLeaveFormulaForCode(type, type.formulaExplanations as Record<string, LeaveFormulaEntry> | null),
+      // bcf3c0ce (owner-approved plan): HR's per-type wording is no longer shown. Every key resolves to null so
+      // each employee surface falls back to the ONE standard, translated explanation per line
+      // (leave.breakdown.summaryTip.*); the stored leave_type.formula_explanations is kept but not read.
+      formulaExplanations: resolveLeaveFormulaForCode(type, null),
       // r303: attached only when asked, so a caller that did not ask receives the object it always did.
       ...(derivation ? { derivation } : {}),
     };
@@ -5792,7 +6172,7 @@ export type ReplacementLeaveSummary = {
 export function replacementLeaveSummary(ctx: SessionContext, companyIds?: string[]): Promise<ReplacementLeaveSummary> {
   return withTenant(ctx, async (tx) => {
     const scope =
-      companyIds && companyIds.length ? inArray(employment.companyId, companyIds) : undefined;
+      companyIds && companyIds.length ? anyUuid(employment.companyId, companyIds) : undefined;
     const rows = await tx
       .select({
         status: toilAccrual.status,
@@ -5847,7 +6227,7 @@ export function leaveBalancesAll(ctx: SessionContext, companyIds?: string[]) {
   return withTenant(ctx, async (tx) => {
     const scope = and(
       isNull(employment.terminatedOn),
-      companyIds && companyIds.length ? inArray(employment.companyId, companyIds) : undefined,
+      companyIds && companyIds.length ? anyUuid(employment.companyId, companyIds) : undefined,
     );
     const [rows, pend] = await Promise.all([
       tx
@@ -6497,7 +6877,7 @@ export function employmentPickerList(ctx: SessionContext, companyIds?: string[])
       .where(
         and(
           isNull(employment.terminatedOn),
-          companyIds && companyIds.length ? inArray(employment.companyId, companyIds) : undefined,
+          companyIds && companyIds.length ? anyUuid(employment.companyId, companyIds) : undefined,
         ),
       )
       .orderBy(person.fullName),
@@ -6577,7 +6957,7 @@ export function orgChartWindowFullData(ctx: SessionContext, companyIds?: string[
       .where(
         and(
           isNull(employment.terminatedOn),
-          companyIds ? inArray(employment.companyId, companyIds) : undefined,
+          companyIds ? anyUuid(employment.companyId, companyIds) : undefined,
         ),
       )
       .orderBy(person.fullName);
@@ -6635,10 +7015,43 @@ export type AuditFilters = {
   offset?: number;
 };
 
+/**
+ * Audit Trail company scope, Phase 1 (ADR-0182, owner decision 25 Nov 2026; migration 7360).
+ *
+ * The shared domain_event read policy admits ANY administrator to the whole tenant's ledger, a company-scoped
+ * hr_admin included. Every Audit Trail read (rows, count, record-type and user dropdowns, download, the per-record
+ * History reads built on auditEvents) ANDs this predicate on, so such an administrator sees only events that
+ * belong to the companies they administer. It is a no-op for:
+ *   - group administrators (group-wide hr_admin, super_admin): they see exactly what they saw before;
+ *   - non-administrators: row security alone decides, as before (subject employments they may see).
+ * For a company-scoped administrator an event is in scope when ANY anchor holds:
+ *   1. its subject employment is one they may see (app.visible_employment_ids: CURRENT company, owner decision 3);
+ *   2. its payload records one of their companies as `companyId` (a JSON null companyId is group-level);
+ *   3. its aggregate is one of their companies, a company-owned row of theirs, or the login account, person,
+ *      statutory or compensation record of someone employed there (app.audit_admin_aggregates);
+ *   4. they performed it themselves (owner decision 4).
+ * Anything else, group-level records with no company in particular, is for group administrators only (decision 2a).
+ * Every sub-select is uncorrelated, so it is evaluated once per statement (InitPlan / hashed SubPlan), never per row;
+ * the group-administrator arm short-circuits before any of them run.
+ */
+export function auditCompanyScope() {
+  return sql`(
+    not (select app.is_admin()) or (select app.is_group_admin())
+    or ${domainEvent.actorId} = app.current_user_id()
+    or ${domainEvent.subjectEmploymentId} in (select unnest(app.visible_employment_ids()))
+    or (${domainEvent.payload}->>'companyId') in (select unnest(app.admin_company_ids())::text)
+    or (${domainEvent.aggregateType}, ${domainEvent.aggregateId}) in (select scoped.aggregate_type, scoped.aggregate_id from app.audit_admin_aggregates() scoped)
+  )`;
+}
+
 /** The audit filter predicate, shared by the row page and its COUNT so the two can never disagree
- *  about what "matching" means (fc776376 — the pager's "26–50 of 312" needs a real total). */
+ *  about what "matching" means (fc776376 — the pager's "26–50 of 312" needs a real total).
+ *  ADR-0182: it always carries the company scope, except when a Personnel subject is named — that clause is itself
+ *  the authorization (the caller must hold Workforce visibility of that employment), and it also admits the subject's
+ *  person, statutory and compensation events, which carry no subject column of their own. */
 function auditWhere(f: AuditFilters) {
   return and(
+    f.employmentId ? undefined : auditCompanyScope(),
     f.aggregateType ? eq(domainEvent.aggregateType, f.aggregateType) : undefined,
     f.aggregateId ? eq(domainEvent.aggregateId, f.aggregateId) : undefined,
     f.eventType ? eq(domainEvent.eventType, f.eventType) : undefined,
@@ -6721,35 +7134,104 @@ export function auditEventsCount(ctx: SessionContext, f: AuditFilters = {}): Pro
   });
 }
 
+/** The Audit Trail's keyset page (ADR 0181 decision 5, Phase 4): the same rows, filters, order and row security as
+ *  auditEvents, newest first by (occurred_at, sequence), paged from an anchor event instead of OFFSET, with a total
+ *  that is exact below the count cap and "cap+" above it (`exactCount` lifts the cap). The ledger only grows, so an
+ *  OFFSET page re-read every newer event and an exact count read the whole tenant's history on every page view.
+ *
+ *  The cursor is an event id; its (occurred_at, sequence) is read in SQL under the viewer's own row security, so an
+ *  event the viewer cannot see never anchors a page (the first page is served, `anchorFound: false`). */
+export function auditEventsPage(
+  ctx: SessionContext, f: Omit<AuditFilters, 'limit' | 'offset'>,
+  q: Pick<KeysetPageQuery, 'limit' | 'after' | 'before' | 'last' | 'exactCount' | 'size'>,
+): Promise<{ rows: AuditRow[] } & KeysetRead> {
+  if (!Number.isSafeInteger(q.limit) || q.limit < 1 || q.limit > ALL_ROW_CEILING) throw new RangeError('Invalid audit page');
+  return withTenant(ctx, async (tx) => {
+    const where = auditWhere(f);
+    const anchorKey = (id: string) =>
+      sql`(select anchor_event.occurred_at, anchor_event.sequence from domain_event anchor_event where anchor_event.id = ${id}::uuid)`;
+    const read = (cursor: Pick<KeysetPageQuery, 'after' | 'before' | 'last'>) => {
+      // List order is newest first, so "after" (Next) is older and "before" (Previous) is newer.
+      const backwards = cursor.before !== undefined || cursor.last;
+      const seek = cursor.after ? sql`(${domainEvent.occurredAt}, ${domainEvent.sequence}) < ${anchorKey(cursor.after)}`
+        : cursor.before ? sql`(${domainEvent.occurredAt}, ${domainEvent.sequence}) > ${anchorKey(cursor.before)}` : undefined;
+      return tx
+        .select({
+          id: domainEvent.id,
+          aggregateType: domainEvent.aggregateType,
+          aggregateId: domainEvent.aggregateId,
+          eventType: domainEvent.eventType,
+          actorType: domainEvent.actorType,
+          actorName: person.fullName,
+          payload: domainEvent.payload,
+          occurredAt: domainEvent.occurredAt,
+          sequence: domainEvent.sequence,
+        })
+        .from(domainEvent)
+        .leftJoin(appUser, eq(appUser.id, domainEvent.actorId))
+        .leftJoin(person, eq(person.id, appUser.personId))
+        .where(and(where, seek))
+        .orderBy(...(backwards ? [asc(domainEvent.occurredAt), asc(domainEvent.sequence)] : [desc(domainEvent.occurredAt), desc(domainEvent.sequence)]))
+        .limit(keysetReadLimit(q)) as Promise<AuditRow[]>;
+    };
+    const cursor = { after: q.after, before: q.before, last: q.last };
+    let fetched = await read(cursor), anchorFound = true;
+    if (fetched.length === 0 && (q.after || q.before)) {
+      anchorFound = false;
+      fetched = await read({ last: false });
+    }
+    const page = keysetSlice(fetched, { ...(anchorFound ? cursor : { last: false }), limit: q.limit }, anchorFound);
+    const cap = listCountCap(q.size);
+    const bounded = tx.select({ one: sql`1` }).from(domainEvent).where(where);
+    const counted = (q.exactCount ? bounded : bounded.limit(cap + 1)).as('counted');
+    const [{ count }] = await tx.select({ count: sql<number>`count(*)::int` }).from(counted);
+    return { rows: page.rows, total: cappedTotal(Number(count), cap, q.exactCount), hasPrev: page.hasPrev, hasNext: page.hasNext, anchorFound };
+  });
+}
+
 /** The distinct aggregate types present in the tenant's log — drives the filter dropdown. */
 export function auditAggregateTypes(ctx: SessionContext): Promise<{ aggregateType: string }[]> {
-  return withTenant(ctx, (tx) =>
-    tx
-      .selectDistinct({ aggregateType: domainEvent.aggregateType })
-      .from(domainEvent)
-      .orderBy(domainEvent.aggregateType),
-  );
+  // 27 Nov 2026: `select distinct` read every visible event (30,000 rows on a large-group fixture, 1.3 s); the types were
+  // then walked by domain_event_aggregate_idx and kept when one of their events passes the caller's scope.
+  // 1 Dec 2026 (migration 8040, read switch step audit_filter_anchors): the statement moved into the database
+  // unchanged (app.audit_filter_types_legacy). Precomputed mode reads the caller's scope anchors instead of proving
+  // every type absent event by event: the same types in the same order, under the same row security.
+  return withTenant(ctx, async (tx) => Array.from(await tx.execute<{ aggregateType: string }>(sql`
+    select types.t as "aggregateType" from app.audit_filter_types() with ordinality types(t, n) order by types.n`)));
+}
+
+/** The record types of an Audit Trail area as the user readers take them: null for every area, otherwise the types
+ *  and whether the area is their complement (`other`, the residual bucket). An empty list matches nothing, as an
+ *  empty `inArray` does. */
+function auditAreaTypes(module: AuditFilters['module']): { types: SQL; exclude: boolean } {
+  if (!module) return { types: sql`null::text[]`, exclude: false };
+  const types = module === 'other' ? [...MAPPED_AGGREGATE_TYPES] : aggregateTypesForModule(module);
+  return {
+    types: types.length ? sql`array[${sql.join(types.map((t) => sql`${t}`), sql`, `)}]::text[]` : sql`'{}'::text[]`,
+    exclude: module === 'other',
+  };
 }
 
 /** 4ec5a940 — the distinct actors who appear in the log, with their resolved display name; drives the
  *  User filter dropdown. SYSTEM/AGENT/unlinked principals surface as a null name (the UI labels them).
  *  f1b994e3 — narrowed by AREA rather than by a caller-supplied aggregate list: the User dropdown on the
- *  Audit Trail must offer exactly the people who appear in the area on screen, and reusing `auditWhere`
- *  means it resolves an area the same way the rows do (including `other`, the residual bucket, which an
- *  aggregate-type list could not express). */
+ *  Audit Trail must offer exactly the people who appear in the area on screen, resolved the same way the rows
+ *  resolve an area (including `other`, the residual bucket, which an aggregate-type list could not express). */
 export function auditActors(
   ctx: SessionContext,
   f: Pick<AuditFilters, 'module'> = {},
 ): Promise<{ actorId: string | null; actorName: string | null }[]> {
-  return withTenant(ctx, (tx) =>
-    tx
-      .selectDistinct({ actorId: domainEvent.actorId, actorName: person.fullName })
-      .from(domainEvent)
-      .leftJoin(appUser, eq(appUser.id, domainEvent.actorId))
-      .leftJoin(person, eq(person.id, appUser.personId))
-      .where(auditWhere({ module: f.module }))
-      .orderBy(person.fullName),
-  ) as Promise<{ actorId: string | null; actorName: string | null }[]>;
+  // 27 Nov 2026: the distinct actors were walked by domain_event_actor_idx (7580) and kept when one of their events
+  // passes the rows' scope and area. 1 Dec 2026 (8040): that statement moved into the database unchanged
+  // (app.audit_filter_actors_legacy); precomputed mode reads the caller's scope anchors. Name resolution and order
+  // are unchanged; the user id breaks a tie between equal names (the order was unspecified there before).
+  const area = auditAreaTypes(f.module);
+  return withTenant(ctx, async (tx) => Array.from(await tx.execute<{ actorId: string | null; actorName: string | null }>(sql`
+    select present.actor_id as "actorId", ${person.fullName} as "actorName"
+    from app.audit_filter_actors(${area.types}, ${area.exclude}::boolean) present(actor_id)
+    left join ${appUser} on ${appUser.id} = present.actor_id
+    left join ${person} on ${person.id} = ${appUser.personId}
+    order by ${person.fullName}, present.actor_id`)));
 }
 
 // ─── Approval activity history (bell History tab + /approvals/history) ───────────────────────────────
@@ -6871,6 +7353,60 @@ export function approvalHistoryCount(ctx: SessionContext, f: ApprovalHistoryFilt
   });
 }
 
+/** Approval History's keyset page (ADR 0181 decision 5, Phase 4, migration 7290): the same decisions, visibility,
+ *  filters, names and order as listApprovalHistory (newest first, ties by sequence), paged from an anchor decision
+ *  inside app.approval_history_page instead of OFFSET, with a total counted by app.approval_history_count_capped up
+ *  to the cap (exact below 1,000, "1,000+" above; `exactCount` lifts the cap). The anchor is looked up among the
+ *  decisions this viewer may see under these filters, so a hidden decision serves the first page instead. */
+export function approvalHistoryPage(
+  ctx: SessionContext,
+  f: Omit<ApprovalHistoryFilters, 'limit' | 'offset'>,
+  q: Pick<KeysetPageQuery, 'limit' | 'after' | 'before' | 'last' | 'exactCount' | 'size'>,
+): Promise<{ rows: ApprovalHistoryRow[] } & KeysetRead> {
+  if (!Number.isSafeInteger(q.limit) || q.limit < 1 || q.limit > ALL_ROW_CEILING) throw new RangeError('Invalid approval history page');
+  const typesCsv = f.module ? aggregateTypesOfModule[f.module].join(',') : null;
+  const action = f.action && isApprovalHistoryAction(f.action) ? f.action : null;
+  const filters = sql`${f.from ?? null}::timestamptz, ${f.to ?? null}::timestamptz, string_to_array(${typesCsv}::text, ','),
+    ${action}::text, ${f.deciderEmploymentId ?? null}::uuid`;
+  return withTenant(ctx, async (tx) => {
+    const read = async (cursor: Pick<KeysetPageQuery, 'after' | 'before' | 'last'>) => {
+      const anchor = cursor.after ?? cursor.before ?? null;
+      const backwards = cursor.before !== undefined || cursor.last;
+      const res = await tx.execute(sql`SELECT * FROM app.approval_history_page(${filters},
+        ${anchor}::uuid, ${backwards}::boolean, ${keysetReadLimit(q)}::int)`);
+      return (res as unknown as {
+        id: string; aggregate_type: string; aggregate_id: string; event_type: string; occurred_at: Date | string;
+        subject_employment_id: string | null; subject_name: string | null; decider_name: string | null; is_auto: boolean;
+        on_behalf_of_employment_id: string | null; on_behalf_of_name: string | null; payload: unknown;
+      }[]).map((r): ApprovalHistoryRow => ({
+        id: r.id,
+        aggregateType: r.aggregate_type,
+        aggregateId: r.aggregate_id,
+        eventType: r.event_type,
+        occurredAt: r.occurred_at instanceof Date ? r.occurred_at : new Date(r.occurred_at),
+        subjectEmploymentId: r.subject_employment_id,
+        subjectName: r.subject_name,
+        deciderName: r.decider_name,
+        isAuto: r.is_auto,
+        onBehalfOfEmploymentId: r.on_behalf_of_employment_id,
+        onBehalfOfName: r.on_behalf_of_name,
+        payload: r.payload,
+      }));
+    };
+    const cursor = { after: q.after, before: q.before, last: q.last };
+    let fetched = await read(cursor), anchorFound = true;
+    if (fetched.length === 0 && (q.after || q.before)) {
+      anchorFound = false;
+      fetched = await read({ last: false });
+    }
+    const page = keysetSlice(fetched, { ...(anchorFound ? cursor : { last: false }), limit: q.limit }, anchorFound);
+    const cap = listCountCap(q.size);
+    const [{ n }] = (await tx.execute(sql`SELECT app.approval_history_count_capped(${filters},
+      ${q.exactCount ? 2147483646 : cap}::int) AS n`)) as unknown as { n: number | string }[];
+    return { rows: page.rows, total: cappedTotal(Number(n), cap, q.exactCount), hasPrev: page.hasPrev, hasNext: page.hasNext, anchorFound };
+  });
+}
+
 /** Change history for one employee — every event touching their employment, person, statutory
  *  profile, and compensation rows (the aggregates that carry their record). RLS-scoped. */
 export function employeeAudit(ctx: SessionContext, employmentId: string, limit = 50): Promise<AuditRow[]> {
@@ -6915,6 +7451,18 @@ export function myEmployment(ctx: SessionContext, selected?: {employmentId:strin
       .limit(1);
     return row ?? null;
   });
+}
+
+/** The employment a person decides through, read in the caller's own command transaction: their active employment,
+ * earliest hired, by myEmployment's rule above, which /approvals and mobile approvals pass as deciderEmploymentId. The
+ * reviewed leave decision source stamps it as decided_by_employment_id (core/leave.ts decideReviewedLeaveTx). */
+export async function myDecidingEmploymentIdTx(tx: Tx, ctx: SessionContext): Promise<string | null> {
+  if (!ctx.personId) return null;
+  const [row] = await tx.select({ employmentId: employment.id }).from(employment)
+    .where(and(ownPersonPredicate(ctx), eq(employment.personId, ctx.personId), isNull(employment.terminatedOn)))
+    .orderBy(employment.hiredOn)
+    .limit(1);
+  return row?.employmentId ?? null;
 }
 
 /**
@@ -7380,18 +7928,27 @@ export function myAttendance(ctx: SessionContext, employmentId: string, limit = 
   });
 }
 
+/**
+ * How the principal reaches an allowed company. `role` — a role assignment names it, names a parent company
+ * above it, or is group-wide (other than the plain `employee` role every staff login carries). `employment` —
+ * it is listed only because the principal works there, so the company context shows them their own records
+ * and nothing an assignment would add. A label for the company context, never an authorization input: RLS
+ * decides what each company reveals.
+ */
+export type AllowedCompanyAccess = 'role' | 'employment';
+
 /** Companies this principal may scope to (top-bar company context): group admin → all; otherwise
  *  the companies they're employed at + the companies of their company-scoped grants. */
 export function allowedCompanies(ctx: SessionContext, existingTx?: Tx) {
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
 
-  return withReadTx(ctx, existingTx, async (tx) => {
+  return withReadTx(ctx, existingTx, async (tx): Promise<{ id: string; name: string; access: AllowedCompanyAccess }[]> => {
     const isGroupAdmin =
       ctx.grants?.some((g) => (g.role === 'hr_admin' || g.role === 'super_admin') && !g.companyId) ??
       false;
     if (isGroupAdmin) {
       return tx
-        .select({ id: company.id, name: company.legalName })
+        .select({ id: company.id, name: company.legalName, access: sql<AllowedCompanyAccess>`'role'` })
         .from(company)
         .orderBy(company.legalName);
     }
@@ -7401,8 +7958,19 @@ export function allowedCompanies(ctx: SessionContext, existingTx?: Tx) {
       ? tx.select({ id: employment.companyId }).from(employment)
         .where(and(eq(employment.personId, ctx.personId), isNull(employment.terminatedOn)))
       : undefined;
+    const groupWideRole = (ctx.grants ?? []).some(grant => !grant.companyId && grant.role !== 'employee');
+    const grantArray = sql`ARRAY[${sql.join(grantCompanyIds.map(id => sql`${id}::uuid`), sql`, `)}]::uuid[]`;
+    // A selected column renders unqualified ("id"), so the unnested alias must not be named id: inside the
+    // subquery it would shadow company.id and make every company its own descendant.
+    const access = groupWideRole
+      ? sql<AllowedCompanyAccess>`'role'`
+      : grantCompanyIds.length
+        ? sql<AllowedCompanyAccess>`case when ${company.id} = any(${grantArray})
+            or exists (select 1 from unnest(${grantArray}) assigned(assigned_company) where app.is_company_descendant(${company.id}, assigned_company))
+            then 'role' else 'employment' end`
+        : sql<AllowedCompanyAccess>`'employment'`;
     return tx
-      .select({ id: company.id, name: company.legalName })
+      .select({ id: company.id, name: company.legalName, access })
       .from(company)
       .where(or(
         grantCompanyIds.length ? inArray(company.id, grantCompanyIds) : undefined,
@@ -7410,6 +7978,21 @@ export function allowedCompanies(ctx: SessionContext, existingTx?: Tx) {
       ))
       .orderBy(company.legalName);
   });
+}
+
+/**
+ * Board 3a58ec92 — the companies this session administers PAYROLL for (app.can_admin_payroll_for: hr_admin, super_admin
+ * or payroll_partner on the company, an ancestor of it, or group-wide), read once as a set through
+ * app.payroll_admin_company_ids() (migration 8210), the same answer payroll_cycle's read rule asks since migration 8470.
+ * Ordered by name.
+ */
+export function payrollAdminCompanies(ctx: SessionContext, existingTx?: Tx) {
+  ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  return withReadTx(ctx, existingTx, (tx): Promise<{ id: string; name: string }[]> => tx
+    .select({ id: company.id, name: company.legalName })
+    .from(company)
+    .where(sql`${company.id} = any((select app.payroll_admin_company_ids())::uuid[])`)
+    .orderBy(company.legalName, company.id));
 }
 
 /**
@@ -7477,7 +8060,7 @@ export function listAllowancePolicies(
       .leftJoin(payComponent, eq(payComponent.id, attendanceAllowancePolicy.payComponentId))
       .where(
         opts.companyIds && opts.companyIds.length
-          ? inArray(attendanceAllowancePolicy.companyId, opts.companyIds)
+          ? anyUuid(attendanceAllowancePolicy.companyId, opts.companyIds)
           : undefined,
       )
       .orderBy(company.legalName, attendanceAllowancePolicy.code);

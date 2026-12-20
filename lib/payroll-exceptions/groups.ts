@@ -99,7 +99,8 @@ export function describeGroup(row: GroupAggregateRow): ExceptionGroup {
 
 const CATALOGUE_ORDER = (checkId: string) => {
   const ids = ['negative-net', 'statutory-over-cap', 'duplicate-employment-pay', 'missing-bank-profile', 'zero-net-with-pay',
-    'net-swing', 'proration-mismatch', 'hypothesis', 'missing-tax-profile', 'pay-without-attendance', 'component-appeared', 'component-vanished'];
+    'net-swing', 'proration-mismatch', 'citizenship-nationality-mismatch', 'hypothesis', 'missing-tax-profile', 'socso-entry-age-unknown',
+    'socso-entry-date-estimated', 'nationality-not-recorded', 'pay-without-attendance', 'component-appeared', 'component-vanished'];
   const at = ids.indexOf(checkId);
   return at < 0 ? ids.length + (entryOf(checkId) ? 0 : 1) : at;
 };

@@ -12,6 +12,8 @@ import {freshImportContext,runBankImportTick} from '../../core/bank-import-worke
 import {runIndividualImportTick} from '../../core/individual-import-worker';
 import {retireBulkJobWorker} from '../../core/bulk-job-worker';
 import {OwnerConnectionUnresponsive} from '../../core/owner-step-deadline';
+import {runPayrollBatchSummaryTick} from '../../core/payroll-batch-summary';
+import {agentResumeWorkerTick} from '../../core/agent-run/resume-tick';
 import {runWorkerLaneIteration,type WorkerSingletonTicks} from '../../core/worker-lane-loop';
 import {runRewardPlanCompanyTick} from '../../packs/rewards/service';
 import {runProbationReconciliationTick} from '../../packs/probation/service';
@@ -21,6 +23,7 @@ import {WORKER_UNEXPECTED_EXIT_CODE} from '../../core/worker-lane-supervisor';
 import {client,createDb} from '../../db/client';
 import {openImportWorkerOwner} from '../../db/worker-connection';
 import {movementWorkbookKeyReady} from '../../lib/movement-workbook-metadata.server';
+import {workerInternalAuthWarning} from '../../lib/internal-auth/worker-environment';
 import {IMPORT_WORKER_STALL_ENV,importWorkerStallSeconds,startImportWorkerWatchdog} from '../../lib/import-worker-watchdog';
 
 export function runWorkerProcess(){
@@ -38,7 +41,7 @@ export function runWorkerProcess(){
  // dedicated lane process holds at most the queue-owner connection and its app pool (db/capacity.ts).
  const probationOwner=singletons?createDb(url,{max:1}):null;
  const ticks:WorkerSingletonTicks={bank:runBankImportTick,individual:db=>runIndividualImportTick(db,freshImportContext),
-  rewardPlans:runRewardPlanCompanyTick,probation:runProbationReconciliationTick};
+  rewardPlans:runRewardPlanCompanyTick,probation:runProbationReconciliationTick,payrollSummaries:owner=>runPayrollBatchSummaryTick(owner)};
  // Between two bulk-job units, so waiting interactive writers always get the tenant locks first.
  const bulkPauseMs=Number(process.env.BULK_JOB_PAUSE_MS??25);
  let stopping=false,ended=false;
@@ -57,11 +60,13 @@ export function runWorkerProcess(){
   console.error(`Import worker serves ${lanes.length===WORKER_LANES.length?'all lanes':`lane ${lanes[0]}`} (${handlers.length} job kinds, ${WORKER_LANE_ENV}).`);
   // Other imports keep running; only Movement workbook checks fail, so warn loudly instead of refusing to start.
   if(!movementWorkbookKeyReady())console.error('Import worker: MOVEMENT_IMPORT_WORKBOOK_KEY/_ID are missing or invalid in its environment. Movement Excel imports will fail with "Workbook signing is not configured" until the web process values are copied into /etc/aihr/import-worker.env.');
+  // Likewise only batch account invitations need embedded login's settings; every other job keeps running.
+  const authWarning=workerInternalAuthWarning();if(authWarning)console.error(authWarning);
   try{do{
-   const worked=await runWorkerLaneIteration({owner,probationOwner,lanes,handlers,ticks,enter:phase=>watchdog.enter(phase)});
+   const worked=await runWorkerLaneIteration({owner,probationOwner,lanes,handlers,ticks,agentResume:agentResumeWorkerTick,enter:phase=>watchdog.enter(phase)});
    if(once)break;
    watchdog.enter('pause');
-   if(!worked.bank&&!worked.individual)await new Promise(resolve=>setTimeout(resolve,worked.bulk||worked.rewardPlans||worked.probation?bulkPauseMs:1000));
+   if(!worked.bank&&!worked.individual)await new Promise(resolve=>setTimeout(resolve,worked.bulk||worked.rewardPlans||worked.probation||worked.payrollSummaries||worked.agentResume?bulkPauseMs:1000));
   }while(!stopping);}
   // The heartbeat removal is bounded (10 s): after OwnerConnectionUnresponsive the abandoned reservation still holds the
   // only owner connection, so it would wait for ever; owner.end then closes that connection after 5 s. A heartbeat

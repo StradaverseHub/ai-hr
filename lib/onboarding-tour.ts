@@ -139,6 +139,8 @@ const GUIDE_TOUR: Record<string, string> = {
   'private-cases': 'me',
   // AI v2 W8: the loops guide offers the AI Centre walkthrough, as the AI Centre operations guide does.
   'admin-ai-loops': 'intelligence',
+  // Board 773bab8f: the Support Tickets guide (every audience) offers its own walkthrough; the desk step is for administrators.
+  'support-tickets': 'supportTickets',
   'operator-provisioning': 'operatorProvisioning',
   'operator-identity-email': 'operatorIdentity',
   'operator-tenant-operations': 'operatorTenantOperations',

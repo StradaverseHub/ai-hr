@@ -19,6 +19,7 @@ import {readOwnLeaveSubmissionReferenceTx} from '../../core/read';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {createAiDeliveryFixtureContext} from './ai-delivery-fixture-factory';
 import type {AiDeliveryFixtureActor,AiDeliveryFixtureContext} from './ai-delivery-fixture-context';
+import {aiDeliveryLeaveDays} from './ai-delivery-fixture-context';
 export type AiDeliveryScopeDenialSelection=Readonly<{annualTypeId:string;selfLeave:Readonly<{date:string;humanText:Readonly<{reason:string;employeeRemark:string}>}>}>;
 const fail=():never=>{throw Error('Fictional scope prerequisites unavailable; preserve the owned target for private diagnosis.');};
 function requireFact(value:unknown):asserts value{if(!value)fail();}
@@ -74,8 +75,8 @@ export async function populateAiDeliveryScopeDenials(context:AiDeliveryFixtureCo
  await setLeaveTypeDefaultTemplate(foreign.bootstrapCtx,{leaveTypeId:foreignAnnual.id,templateLineageId:template.lineageId});await setLeaveTypeRules(foreign.bootstrapCtx,{id:foreignAnnual.id,accrualMethod:'lump_sum'});
  const foreignOpened=await openLeaveYear(foreign.bootstrapCtx,{year,leaveTypeIds:[foreignAnnual.id],employmentIds:[foreignActor.employmentId]});requireFact(foreignOpened.packBlocked.length===0);
  async function suitable(actor:AiDeliveryFixtureActor,typeId:string,label:string){
-  const humanText={reason:'Fictional human '+label+' leave',employeeRemark:'Fictional explicit '+label+' remark'},date=new Date(c.today+'T12:00:00Z');
-  for(let n=0;n<31;n++){date.setUTCDate(date.getUTCDate()+1);const value=date.toISOString().slice(0,10);const result=await withTenant(actor.ctx,tx=>readOwnLeaveCandidateTx(tx,actor.ctx,{action:'leave.apply',contractVersion:1,employmentId:actor.employmentId,leaveTypeId:typeId,date:value,durationType:'full_day'},{employmentId:actor.employmentId,leaveTypeId:typeId},humanText,'en'));if(result.kind==='candidate'&&result.candidate.deductionDays===1&&result.candidate.availableBalance!==null&&Number.isFinite(result.candidate.availableBalance)&&result.candidate.availableBalance>=1)return{date:value,humanText};}return fail();
+  const humanText={reason:'Fictional human '+label+' leave',employeeRemark:'Fictional explicit '+label+' remark'};
+  for(const value of aiDeliveryLeaveDays(c.today,0)){const result=await withTenant(actor.ctx,tx=>readOwnLeaveCandidateTx(tx,actor.ctx,{action:'leave.apply',contractVersion:1,employmentId:actor.employmentId,leaveTypeId:typeId,date:value,durationType:'full_day'},{employmentId:actor.employmentId,leaveTypeId:typeId},humanText,'en'));if(result.kind==='candidate'&&result.candidate.deductionDays===1&&result.candidate.availableBalance!==null&&Number.isFinite(result.candidate.availableBalance)&&result.candidate.availableBalance>=1)return{date:value,humanText};}return fail();
  }
  async function requested(actor:AiDeliveryFixtureActor,typeId:string,label:string){
   const human=await suitable(actor,typeId,label),native=await requestLeave(actor.ctx,{employmentId:actor.employmentId,leaveTypeId:typeId,startDate:human.date,endDate:human.date,durationType:'full_day',...human.humanText});requireFact(native.days===1);

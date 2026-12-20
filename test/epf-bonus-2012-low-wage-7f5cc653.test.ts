@@ -118,26 +118,29 @@ describe('7f5cc653 — the categories the note does not touch', () => {
 });
 
 describe('7f5cc653 — elected categories stand on the corrected statutory floor', () => {
+  // Board e742b5d2 — the elected figures below apply the rate to the ACTUAL month (6,486.83), which is the company
+  // setting Round to Next Ringgit, so these elections name it; Round by Table (6,500) is pinned in
+  // test/epf-rounding-method.test.ts. The statutory floors (844, 715) are the same under both.
   it('i-Topup with an employee increment only: the employer statutory side rises to 844', () => {
     // Employer: no increment, so the statutory figure: 6,486.83 × 0.13 = 843.2879 → 844 (was the 780 row).
     // Employee: (11% + 1%) × 6,486.83 = 778.4196 → 779, above the 715 row.
-    const topup = { mode: 'topup_percentage' as const, employeeRate: 0.01, employerRate: null };
+    const topup = { mode: 'topup_percentage' as const, employeeRate: 0.01, employerRate: null, rounding: 'next_ringgit' as const };
     expect(epfContribution(4700, 1786.83, CFG, topup, CITIZEN_35)).toMatchObject({ employee: 779, employer: 844 });
   });
 
   it('i-Topup with an employer increment: the increment is added to the corrected statutory 13%', () => {
     // Statutory employer rate under the note is 13%; + 1% = 14%. 6,486.83 × 0.14 = 908.1562 → 909 (> 844).
-    const plus1 = { mode: 'topup_percentage' as const, employeeRate: null, employerRate: 0.01 };
+    const plus1 = { mode: 'topup_percentage' as const, employeeRate: null, employerRate: 0.01, rounding: 'next_ringgit' as const };
     expect(epfContribution(4700, 1786.83, CFG, plus1, CITIZEN_35)).toMatchObject({ employee: 715, employer: 909 });
     // + 2% = 15%: 6,486.83 × 0.15 = 973.0245 → 974.
-    const plus2 = { mode: 'topup_percentage' as const, employeeRate: null, employerRate: 0.02 };
+    const plus2 = { mode: 'topup_percentage' as const, employeeRate: null, employerRate: 0.02, rounding: 'next_ringgit' as const };
     expect(epfContribution(4700, 1786.83, CFG, plus2, CITIZEN_35)).toMatchObject({ employee: 715, employer: 974 });
   });
 
   it('voluntary excess below the floor cannot lower it: employer stays 844', () => {
     // Elected employer 12%: 6,486.83 × 0.12 = 778.4196 → 779, below the 844 floor → 844.
     // Elected employee 15%: 6,486.83 × 0.15 = 973.0245 → 974, above the 715 row → 974.
-    const elected = { mode: 'voluntary_excess' as const, employeeRate: 0.15, employerRate: 0.12 };
+    const elected = { mode: 'voluntary_excess' as const, employeeRate: 0.15, employerRate: 0.12, rounding: 'next_ringgit' as const };
     expect(epf(4700, 1786.83, CFG, elected)).toEqual({ employee: 974, employer: 844 });
   });
 

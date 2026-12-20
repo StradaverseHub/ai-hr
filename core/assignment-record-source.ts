@@ -25,6 +25,8 @@
 import {and,asc,eq,inArray,isNull,or} from 'drizzle-orm';
 import type {Tx} from '../db/client';
 import {appUser,assignment,domainEvent,person} from '../db/schema';
+import {INFORMATION_CORRECTION_WITHDRAWN_EVENT,correctionWithdrawalBlock,editedCorrectionSequences,editsSequenceOf,isWithdrawnCorrection,withdrawnCorrections,type CorrectionActionsUnavailable} from '../lib/information-correction-withdrawal';
+import {INFORMATION_SCREEN_FIELDS} from '../lib/information-correction';
 
 /** The dated placement fields a record can change, in display order. */
 export const ASSIGNMENT_RECORD_FIELDS=['companyId','employmentType','businessUnitId','departmentId','positionId'] as const;
@@ -48,6 +50,15 @@ export type AssignmentRecordSource={
  recordedAt:string|null;
  /** The movement tag type when kind is 'movement'. */
  movementType:string|null;
+ /** Board f3d30999 — a correction that was edited: its earlier versions, newest first (the row shows the latest). */
+ earlier?:{eventId:string;sequence:number;recordedAt:string;actorId:string|null;actorName:string|null;values:{field:AssignmentRecordField;before:string|null;after:string|null}[];reason?:string|null}[];
+ /** Board 63a82cd0 — a correction's reason as HR entered it (the latest version's; each earlier version carries its own). */
+ reason?:string|null;
+ /** Board 63a82cd0 — set by the Employment History projection when Edit or Delete is not offered on a live
+  *  correction line: why, so the line can say so. */
+ unavailable?:CorrectionActionsUnavailable;
+ /** Board f3d30999 — the correction was deleted (withdrawn): who, when and why. Only on the hidden Deleted line. */
+ withdrawn?:{at:string;actorId:string|null;actorName:string|null;reason:string|null};
 };
 export type AssignmentRecordVersion={id:string;validFrom:string;validTo:string|null}&Record<AssignmentRecordField,string|null>;
 export type AssignmentRecordEvent={id:string;eventType:string;aggregateId:string;payload:unknown;sequence:number;occurredAt:Date;actorId:string|null};
@@ -62,6 +73,8 @@ const MOVEMENT_REVERSED='employment.movement.reversed';
 export const ASSIGNMENT_RECORD_EVENT_TYPES=[
  INFORMATION_CORRECTED,'employment.assignment.changed','assignment.transferred','assignment.entity-backfilled','employment.hire.corrected',
  HISTORY_RECORDED,HISTORY_REVERTED,'employment.history.start.aligned',BOUNDARY_REAPPLIED,ORGANISATION_PROJECTED,MOVEMENT_REVERSED,
+ // Board f3d30999 — a withdrawal's replacements carry versions forward; a withdrawn correction owns no start.
+ INFORMATION_CORRECTION_WITHDRAWN_EVENT,
 ] as const;
 
 type Rec=Record<string,unknown>;
@@ -71,7 +84,12 @@ const str=(value:unknown):string|null=>typeof value==='string'&&value?value:null
 const isRecordField=(field:unknown):field is AssignmentRecordField=>typeof field==='string'&&(ASSIGNMENT_RECORD_FIELDS as readonly string[]).includes(field);
 const liveSpan=(v:{validFrom:string;validTo:string|null})=>v.validTo===null||v.validTo>v.validFrom;
 
-type Claim={kind:AssignmentRecordKind;event:AssignmentRecordEvent;fields?:AssignmentRecordField[];values?:AssignmentRecordSource['values'];movementType?:string|null};
+type Claim={kind:AssignmentRecordKind;event:AssignmentRecordEvent;fields?:AssignmentRecordField[];values?:AssignmentRecordSource['values'];movementType?:string|null;earlier?:AssignmentRecordEvent[]};
+/** A correction's recorded fields and before/after labels for the dated record fields. */
+function correctionValues(e:AssignmentRecordEvent){
+ const p=obj(e.payload),fields=arr(p.fields).filter(isRecordField),before=obj(p.beforeLabels),after=obj(p.afterLabels);
+ return {fields,values:fields.map(field=>({field,before:str(before[field]),after:str(after[field])}))};
+}
 
 /** Pure: the creator of every version's start (versions oldest first, zero-length rows excluded). The first version
  *  (the hire record) has no entry. Events in any order; they are read in ledger order. */
@@ -101,15 +119,29 @@ export function resolveAssignmentRecordSources(versions:readonly AssignmentRecor
  const reversedGroups=new Set<string>();
  for(const e of ordered)if(reversed.has(e.id)){const g=str(obj(obj(e.payload).movement).groupId);if(g)reversedGroups.add(g);}
  const movementDates=new Map<string,string|null>();
+ // Board f3d30999 — a withdrawn correction owns no start; an edited one is shown as its latest version.
+ const withdrawn=withdrawnCorrections(ordered);
+ const editedBy=new Map<number,AssignmentRecordEvent>();
+ for(const e of ordered){if(e.eventType!==INFORMATION_CORRECTED||isWithdrawnCorrection(e,withdrawn))continue;const s=editsSequenceOf(e.payload);if(s!==null)editedBy.set(s,e);}
  for(const e of ordered){
   const p=obj(e.payload),tag=obj(p.movement),type=str(tag.type),group=str(tag.groupId);
   if(e.eventType===INFORMATION_CORRECTED){
+   if(isWithdrawnCorrection(e,withdrawn))continue;
    const legacy=!('inserted' in p)&&!('assignment' in p);
    const created=legacy?[str(p.assignmentVersionId)]:arr(p.inserted).map(str);
-   const fields=arr(p.fields).filter(isRecordField);
-   const before=obj(p.beforeLabels),after=obj(p.afterLabels);
-   const values=fields.map(field=>({field,before:str(before[field]),after:str(after[field])}));
-   for(const id of created)claim(id,{kind:'correction',event:e,fields,values});
+   // The chain from this correction to its latest edit, oldest first.
+   const chain=[e];const seen=new Set<number>([e.sequence]);
+   for(let next=editedBy.get(e.sequence);next&&!seen.has(next.sequence);next=editedBy.get(next.sequence)){seen.add(next.sequence);chain.push(next);}
+   const latest=chain.at(-1)!;
+   // One row per chain: every field any version set, from the first version's Before to the latest version's After.
+   const fields:AssignmentRecordField[]=[];const values:AssignmentRecordSource['values']=[];
+   for(const field of ASSIGNMENT_RECORD_FIELDS){
+    const setters=chain.filter(c=>correctionValues(c).fields.includes(field));
+    if(!setters.length)continue;
+    fields.push(field);
+    values.push({field,before:correctionValues(setters[0]).values.find(v=>v.field===field)!.before,after:correctionValues(setters.at(-1)!).values.find(v=>v.field===field)!.after});
+   }
+   for(const id of created)claim(id,{kind:'correction',event:latest,fields,values,...(chain.length>1?{earlier:chain.slice(0,-1).reverse()}:{})});
   }else if(e.eventType===ORGANISATION_PROJECTED){
    const projection=obj(p.projection),from=str(obj(projection.source).validFrom);
    for(const r of arr(projection.replacements).map(obj))if(str(r.validFrom)!==from)claim(str(r.id),{kind:'mapping',event:e,fields:['businessUnitId']});
@@ -136,15 +168,18 @@ export function resolveAssignmentRecordSources(versions:readonly AssignmentRecor
    eventId:c?.event.id??null,sequence:c?.event.sequence??null,actorId:c?.event.actorId??null,actorName:null,
    recordedAt:c?c.event.occurredAt.toISOString():null,
    movementType:kind==='movement'?(c?.kind==='movement'?c.movementType??null:movementDates.get(v.validFrom)??null):null,
+   ...(kind==='correction'&&c?{reason:str(obj(c.event.payload).reason)}:{}),
+   ...(kind==='correction'&&c?.earlier?.length?{earlier:c.earlier.map(x=>({eventId:x.id,sequence:x.sequence,recordedAt:x.occurredAt.toISOString(),actorId:x.actorId,actorName:null,values:correctionValues(x).values,reason:str(obj(x.payload).reason)}))}:{}),
   });
  }
  return out;
 }
 
-async function readRecordFactsTx(tx:Tx,tenantId:string,employmentId:string,includeVersionId?:string){
+async function readRecordFactsTx(tx:Tx,tenantId:string,employmentId:string,includeVersionId?:string|readonly string[]){
+ const included=(typeof includeVersionId==='string'?[includeVersionId]:[...(includeVersionId??[])]);
  const rows=await tx.select({id:assignment.id,validFrom:assignment.validFrom,validTo:assignment.validTo,companyId:assignment.companyId,employmentType:assignment.employmentType,
   businessUnitId:assignment.businessUnitId,departmentId:assignment.departmentId,positionId:assignment.positionId}).from(assignment)
-  .where(and(eq(assignment.tenantId,tenantId),eq(assignment.employmentId,employmentId),includeVersionId?or(isNull(assignment.supersededAt),eq(assignment.id,includeVersionId)):isNull(assignment.supersededAt)))
+  .where(and(eq(assignment.tenantId,tenantId),eq(assignment.employmentId,employmentId),included.length?or(isNull(assignment.supersededAt),inArray(assignment.id,included)):isNull(assignment.supersededAt)))
   .orderBy(asc(assignment.validFrom),asc(assignment.createdAt));
  const versions:AssignmentRecordVersion[]=rows.filter(liveSpan).map(r=>({...r,employmentType:r.employmentType as string|null}));
  const events:AssignmentRecordEvent[]=await tx.select({id:domainEvent.id,eventType:domainEvent.eventType,aggregateId:domainEvent.aggregateId,payload:domainEvent.payload,sequence:domainEvent.sequence,occurredAt:domainEvent.occurredAt,actorId:domainEvent.actorId})
@@ -152,14 +187,43 @@ async function readRecordFactsTx(tx:Tx,tenantId:string,employmentId:string,inclu
   .orderBy(asc(domainEvent.sequence));
  return {versions,events};
 }
-async function nameActorsTx(tx:Tx,sources:readonly AssignmentRecordSource[]){
- const ids=[...new Set(sources.map(s=>s.actorId).filter((id):id is string=>!!id))];
+export async function nameActorsTx(tx:Tx,sources:readonly AssignmentRecordSource[]){
+ const ids=[...new Set(sources.flatMap(s=>[s.actorId,...(s.earlier??[]).map(e=>e.actorId),s.withdrawn?.actorId??null]).filter((id):id is string=>!!id))];
  if(!ids.length)return;
  const names=await tx.select({id:appUser.id,name:person.fullName}).from(appUser).innerJoin(person,eq(person.id,appUser.personId)).where(inArray(appUser.id,ids));
  const byId=new Map(names.map(n=>[n.id,n.name]));
- for(const s of sources)s.actorName=s.actorId?byId.get(s.actorId)??null:null;
+ for(const s of sources){
+  s.actorName=s.actorId?byId.get(s.actorId)??null:null;
+  for(const e of s.earlier??[])e.actorName=e.actorId?byId.get(e.actorId)??null:null;
+  if(s.withdrawn)s.withdrawn.actorName=s.withdrawn.actorId?byId.get(s.withdrawn.actorId)??null:null;
+ }
 }
 
+/** Board 87938611 — what a refusal naming an information correction can offer: its Employment History line, the
+ * latest version of its chain (the one Edit and Delete act on), that version's Effective Date, and whether the
+ * correction itself allows Edit (the single-employee form's fields only) and Delete. The viewer's own permission is
+ * added by the page; the correction owner repeats every check when the action is used. One read of the employee's
+ * versions and events (the refusal path only). Board 43b22d5e — `liftedVersionIds`: the correction boundaries a
+ * movement's comparison writer has just lifted in this transaction (liftCorrectionBoundariesTx); the refusal rolls the
+ * lift back, so the line keeps the lifted version's id. */
+export type CorrectionRecordTarget={versionId:string|null;eventId:string;effectiveOn:string;edit:boolean;delete:boolean};
+export async function correctionRecordTargetTx(tx:Tx,tenantId:string,employmentId:string,eventId:string,liftedVersionIds:readonly string[]=[]):Promise<CorrectionRecordTarget|null>{
+ const {versions,events}=await readRecordFactsTx(tx,tenantId,employmentId,liftedVersionIds);
+ const sources=resolveAssignmentRecordSources(versions,events);
+ let versionId:string|null=null,head=eventId;
+ for(const source of sources.values())
+  if(source.kind==='correction'&&(source.eventId===eventId||!!source.earlier?.some(version=>version.eventId===eventId))){versionId=source.versionId;head=source.eventId??eventId;break;}
+ const corrections=events.filter(e=>e.eventType===INFORMATION_CORRECTED);
+ const withdrawn=withdrawnCorrections(events),edited=editedCorrectionSequences(corrections,withdrawn);
+ // Without a line, follow the live edits that replaced this version to the latest one.
+ if(versionId===null)for(let next=true;next;){next=false;const cur=corrections.find(c=>c.id===head);const by=cur&&corrections.find(c=>!isWithdrawnCorrection(c,withdrawn)&&editsSequenceOf(c.payload)===cur.sequence);if(by){head=by.id;next=true;}}
+ const target=corrections.find(c=>c.id===head);
+ if(!target)return null;
+ const p=(target.payload??{}) as {effectiveOn?:unknown;fields?:unknown};
+ const block=correctionWithdrawalBlock(target,withdrawn,edited);
+ const screen=Array.isArray(p.fields)&&p.fields.every(f=>(INFORMATION_SCREEN_FIELDS as readonly unknown[]).includes(f));
+ return {versionId,eventId:head,effectiveOn:typeof p.effectiveOn==='string'?p.effectiveOn:'',edit:block===null&&screen&&typeof p.effectiveOn==='string',delete:block===null};
+}
 /** Every live version (oldest first) with the creator of its start; the first version (the hire record) has none. */
 export async function assignmentRecordSourcesTx(tx:Tx,tenantId:string,employmentId:string){
  const {versions,events}=await readRecordFactsTx(tx,tenantId,employmentId);

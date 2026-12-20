@@ -85,6 +85,8 @@ import {
   type CreditHistoryLine,
 } from '../lib/leave-credit-history';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { leaveBookingFrame } from './helpers/leave-booking-frame';
+import { eventHrDay } from './helpers/database-hr-day';
 import { cancelLeaveCreditRequestAction, submitLeaveCreditRequestAction } from '../app/leave/credit/actions';
 import { GET as exportGET } from '../app/leave/credit/export/route';
 import { leavePack } from '../packs/leave';
@@ -100,11 +102,13 @@ const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00
 const d = (n: number) => addDays(TODAY, n);
 /** Noon in Kuala Lumpur on `iso` — a decision instant whose KL calendar day is `iso` beyond doubt. */
 const noonKL = (iso: string) => new Date(`${iso}T04:00:00Z`);
-const nextMonday = (from: string) => {
-  let x = from;
-  while ((new Date(`${x}T00:00:00Z`).getUTCDay() || 7) !== 1) x = addDays(x, 1);
-  return x;
-};
+/**
+ * The Replacement Leave the employee applies for: a Monday at least 14 days out and the Monday after it. The frame
+ * judges both applications on APPLY_ON — TODAY, or 1 January when those Mondays would fall in next year — so the
+ * flat future-leave-year gate (core/leave.ts) never refuses them, whatever day the suite runs
+ * (test/helpers/leave-booking-frame.ts). Credits, expiry and every other date stay on the real day, TODAY.
+ */
+const { applyOn: APPLY_ON, monday: BOOKED_MONDAY } = leaveBookingFrame({ today: TODAY, leadDays: 14, lastOffset: 7 });
 /** Every filter off, Year included (`year: null` is All years — NOT the screen's default, see CY). */
 const NO_FILTERS: CreditHistoryFilters = { tab: 'all', creditStatus: null, dayType: null, year: null, from: null, to: null };
 /** The current year on the Kuala Lumpur clock: the Year filter's default (the reporter's "Default: current year"). */
@@ -371,10 +375,11 @@ describe('r389 · Cancel withdraws the employee’s own PENDING request, once, a
     await expect(cancelOwnReplacementLeaveRequest(empCtx, { requestId: rB })).rejects.toThrow(ReplacementRequestNotPendingError);
     expect((await owner.db.select().from(schema.replacementLeaveRequest).where(eq(schema.replacementLeaveRequest.id, rB)))[0].status).toBe('approved');
 
-    // The history shows the withdrawal with its day, from the event.
+    // The history shows the withdrawal with its day, from the event: the Kuala Lumpur day of the occurred_at
+    // PostgreSQL stamped on it, converted by PostgreSQL (the module's TODAY is a day behind it past midnight).
     const hist = await listOwnLeaveCreditHistory(empCtx);
     const cancelled = hist.find((l) => l.requestId === rA)!;
-    expect(cancelled).toMatchObject({ approvalStatus: 'cancelled', decidedOn: TODAY, credit: null, decisionNote: null });
+    expect(cancelled).toMatchObject({ approvalStatus: 'cancelled', decidedOn: await eventHrDay(rA, 'replacement-leave-request.cancelled'), credit: null, decisionNote: null });
 
     // A cancelled request no longer holds its date: the same date can be claimed again.
     await expect(claim(empCtx, emp.employmentId, [d(-3)])).resolves.toMatch(/^[0-9a-f-]{36}$/);
@@ -424,12 +429,12 @@ async function statusesWorld() {
   // It is the only active credit while that happens, so FIFO cannot pick a different one.
   const rUsed = await claim(empCtx, E, [d(-50)]);
   await decideReplacementLeaveRequest(mgrCtx, { requestId: rUsed, decision: 'approved' });
-  const mon1 = nextMonday(d(14));
-  const L1 = await requestLeave(empCtx, { employmentId: E, leaveTypeId: RL, startDate: mon1, endDate: mon1, reason: 'First go', today: TODAY });
+  const mon1 = BOOKED_MONDAY;
+  const L1 = await requestLeave(empCtx, { employmentId: E, leaveTypeId: RL, startDate: mon1, endDate: mon1, reason: 'First go', today: APPLY_ON });
   await decideLeave(mgrCtx, { leaveRequestId: L1.leaveRequestId, decision: 'approved' });
   await adminCancelLeave(admin, { leaveRequestId: L1.leaveRequestId, reason: 'Plans changed' });
   const mon2 = addDays(mon1, 7);
-  const L2 = await requestLeave(empCtx, { employmentId: E, leaveTypeId: RL, startDate: mon2, endDate: mon2, reason: 'Second go', today: TODAY });
+  const L2 = await requestLeave(empCtx, { employmentId: E, leaveTypeId: RL, startDate: mon2, endDate: mon2, reason: 'Second go', today: APPLY_ON });
   await decideLeave(mgrCtx, { leaveRequestId: L2.leaveRequestId, decision: 'approved' });
 
   // B · EXPIRED — approved long enough ago that it lapsed (policy: lapse, frozen at approval).
@@ -515,7 +520,8 @@ describe('r389 · every credit status, read as the system stored it', () => {
     // PENDING / REJECTED / CANCELLED: no credit, so expiry and credit status are "—".
     expect(by(w.rPend)).toMatchObject({ approvalStatus: 'pending', credit: null, decidedOn: null });
     expect(by(w.rRej)).toMatchObject({ approvalStatus: 'rejected', credit: null, decidedOn: TODAY, decisionNote: 'You were rostered to work that day.' });
-    expect(by(w.rCan)).toMatchObject({ approvalStatus: 'cancelled', credit: null, decidedOn: TODAY });
+    // A withdrawal is dated by its cancellation event's occurred_at (PostgreSQL's now()), read back from PostgreSQL.
+    expect(by(w.rCan)).toMatchObject({ approvalStatus: 'cancelled', credit: null, decidedOn: await eventHrDay(w.rCan, 'replacement-leave-request.cancelled') });
 
     // The attendance snapshot is the stored one: a rest-day claim has no shift end or clock-out to store.
     expect(by(w.rPend)).toMatchObject({ shiftEnd: null, actualClockOut: null });

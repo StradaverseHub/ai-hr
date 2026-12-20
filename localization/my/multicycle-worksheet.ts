@@ -40,10 +40,12 @@ import type {TaxBasisCorrectionRef} from '../../packs/payroll/service';
  * of both are part of the answer.
  */
 import { and, eq, inArray, like } from 'drizzle-orm';
+import { anyUuid } from '../../db/sql-arrays';
 import { type SessionContext, type Tx } from '../../db/client';
 import { withPayrollHistoryTenant as withTenant } from '../../core/payroll-history-lock';
 import {
   company,
+  companyStatutoryMy,
   employeeStatutoryMy,
   employment,
   payPeriod,
@@ -63,11 +65,16 @@ import {
   type TaxProfile,
 } from './payroll';
 import { explainPcb } from '../../core/pcb-explain';
+import { recordedEpfWorkingRounding } from '../../core/statutory-explain';
+import { effectiveEpfRateRounding, type EpfRateRounding } from './epf-rounding';
 import { pricesChildReliefFromGrid } from '../../core/dependents';
 import { computeMonthlyRuns, type MonthRunInput, type RunType } from './multicycle';
+import { pcbNonCashStreams } from '../noncash-benefits';
 import { getActiveStatutoryMY } from './statutory-config';
 import { todayInKualaLumpur } from '../../lib/hr-date';
+import { groupTaxPriorSlips, readGroupTaxOpeningStamp } from '../../lib/payroll-group-tax-stamp';
 import { DEFAULT_MY_STATUTORY, type StatutoryRuleset } from './statutory-tables';
+import { autoSocsoCategoryMY, eisAutoReasonMY, socsoEisResidencyMY } from './socso-category';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -350,6 +357,12 @@ type ProfileRow = {
   tp3Pcb: number | null;
   tp3Zakat: number | null;
   dateOfBirth: string | null;
+  /** Board f9b437f4 — the recorded PERKESO entry date and, for the estimate, this employment's Group Join Date. */
+  perkesoFirstRegisteredOn: string | null;
+  groupJoinDate: string;
+  /** Board f9b437f4 revision 3 — SOCSO and EIS residency: the Nationality and the Permanent Resident tick. */
+  nationality: string | null;
+  socsoEisPermanentResident: boolean;
 };
 
 /**
@@ -414,6 +427,15 @@ export async function multiCycleWorksheetMY(
 
     const employmentIds = [...new Set(slips.map((s) => s.employmentId))];
     const profiles = await loadProfiles(tx, employmentIds);
+    // Board e742b5d2 — each company's EPF Contribution Rounding Method, one statement for every company. Used only
+    // for a month whose payslips recorded no EPF working to say which method they were paid under.
+    const roundingByCompany = new Map(
+      (await tx
+        .select({ companyId: companyStatutoryMy.companyId, epfRateRounding: companyStatutoryMy.epfRateRounding })
+        .from(companyStatutoryMy)
+        .where(anyUuid(companyStatutoryMy.companyId, p.companyIds)))
+        .map((r) => [r.companyId, effectiveEpfRateRounding(r.epfRateRounding)] as const),
+    );
     const years = [...new Set(slips.map((s) => s.period.slice(0, 4)))];
     const correctionEvidence: {refs:TaxBasisCorrectionRef[];prior:{employmentId:string;period:string;accumulators:PcbAccumulators}[]} = {refs:[],prior:[]};
     const priorAcc = await loadPriorAccumulators(tx, ctx, employmentIds, years, rules, correctionEvidence);
@@ -434,8 +456,9 @@ export async function multiCycleWorksheetMY(
       const outcome = replayEmployeeMonth({
         runs,
         rules,
+        rounding: roundingByCompany.get(runs[0].companyId) ?? 'table',
         profile: profiles.get(runs[0].employmentId),
-        priorAcc: priorAcc.get(`${runs[0].employmentId}|${runs[0].period}`),
+        priorAcc: priorAcc.get(`${runs[0].companyId}|${runs[0].employmentId}|${runs[0].period}`),
         adjusted,
       });
       if ('reason' in outcome) {
@@ -511,6 +534,8 @@ type Replayed = { row: WorksheetRow } | { reason: WorksheetSkipReason; excluded:
 function replayEmployeeMonth(p: {
   runs: SlipRow[];
   rules: StatutoryRuleset;
+  /** Board e742b5d2 — the company's current EPF rounding method; a recorded EPF working overrides it. */
+  rounding: EpfRateRounding;
   profile: ProfileRow | undefined;
   priorAcc: PcbAccumulators | undefined;
   adjusted: Set<string>;
@@ -588,7 +613,10 @@ function replayEmployeeMonth(p: {
   }
 
   const profile = taxProfileOf(p.profile, rules);
-  const opts = statutoryOptsOf(p.profile, first.period);
+  // Board e742b5d2 — replay on the rounding method the month was PAID under: the one its payslips' EPF working
+  // recorded (an old payslip read as it was charged), falling back to the company's setting.
+  const recordedRounding = runs.map((r) => recordedEpfWorkingRounding(r.statutory.epfWorking)).find((x) => x != null);
+  const opts = statutoryOptsOf(p.profile, first.period, recordedRounding ?? p.rounding);
   // Today's profile or revoked approval cannot reinterpret paid history. The canonical recorded
   // reader validates incentive version, working and declaration provenance before replay is allowed.
   const schemes = recorded.map(x => x.kind==='not_subject'
@@ -596,9 +624,14 @@ function replayEmployeeMonth(p: {
     : x.kind === 'mtd'
     ? {scheme: x.calculationScheme ?? 'resident', declarationId: x.taxSchemeDeclarationId, selection: x.taxSelection,taxCircumstance:x.taxCircumstance}
     : x.kind === 'flat' && x.nonResident && x.rate === 0.3
-      ? {scheme: 'non_resident' as const, declarationId: undefined, selection: x.taxSelection,taxCircumstance:x.taxCircumstance} : null);
+      ? {scheme: 'non_resident' as const, declarationId: undefined, selection: x.taxSelection,taxCircumstance:x.taxCircumstance}
+    // ADR 0183 — a custom PCB month replays with the number its own payslips recorded, never today's setting.
+    : x.kind === 'custom'
+      ? {scheme: x.method === 'rate' ? 'custom_rate' as const : 'custom_fixed' as const, declarationId: undefined, selection: x.taxSelection,taxCircumstance:x.taxCircumstance,
+         customPcb: {amount: x.amount, rate: x.ratePercent}} : null);
   const saved = schemes[0];
-  if (!saved || schemes.some(x => !x || x.scheme !== saved.scheme || x.declarationId !== saved.declarationId || JSON.stringify(x.selection) !== JSON.stringify(saved.selection)||JSON.stringify(x.taxCircumstance)!==JSON.stringify(saved.taxCircumstance))) {
+  const customOf = (x: (typeof schemes)[number]) => x && 'customPcb' in x ? x.customPcb : undefined;
+  if (!saved || schemes.some(x => !x || x.scheme !== saved.scheme || x.declarationId !== saved.declarationId || JSON.stringify(x.selection) !== JSON.stringify(saved.selection)||JSON.stringify(x.taxCircumstance)!==JSON.stringify(saved.taxCircumstance)||JSON.stringify(customOf(x))!==JSON.stringify(customOf(saved)))) {
     return {reason: 'tax_scheme_not_reconstructable', excluded: false};
   }
   if(saved.taxCircumstance){
@@ -607,6 +640,8 @@ function replayEmployeeMonth(p: {
   }
   opts.calculationScheme = saved.scheme;
   opts.taxSchemeDeclarationId = saved.declarationId;
+  const savedCustom = customOf(saved);
+  if (savedCustom) opts.customPcb = savedCustom;
   if (saved.selection) Object.assign(opts, saved.selection);
   const month = Number(first.period.slice(5, 7));
   const priorAcc = p.priorAcc;
@@ -617,15 +652,21 @@ function replayEmployeeMonth(p: {
   // after it and the two are folded back together for the per-run view. The month's total is unaffected
   // either way (it depends only on the cumulative normal/additional/overtime), and the per-run view stays
   // 1:1 with the runs that were really written.
+  // 8edeef41 — each run's saved benefits on the stream that run saved: Normal as Y1, Additional as Yt (Kt = 0).
+  // A version 1 snapshot is all Normal, which is exactly the input this worksheet passed before.
+  const benefitStreams = benefits.map(value => value ? pcbNonCashStreams(value) : null);
+  const anyAdditionalBenefit = benefitStreams.some(value => !!value && (value.owned.additional.bik > 0 || value.owned.additional.vola > 0));
+  const benefitInputs = (i: number) => !hasBenefitStamp ? {} : {pcbNonCashNormal: benefitStreams[i]!.owned.normal,
+    ...(anyAdditionalBenefit ? {pcbNonCashAdditional: benefitStreams[i]!.owned.additional} : {})};
   const model: MonthRunInput[] = [];
   const foldInto: number[][] = [];
   for (let i = 0; i < runs.length; i++) {
     const mine: number[] = [];
     if (i === 0) {
-      mine.push(model.push({ runType: 'regular', payment: normal, overtime, ...(hasBenefitStamp ? {pcbNonCashNormal:benefits[i]!.owned} : {}) }) - 1);
+      mine.push(model.push({ runType: 'regular', payment: normal, overtime, ...benefitInputs(i) }) - 1);
       if (ownAdditional[0] > 0) mine.push(model.push({ runType: 'adjustment', payment: ownAdditional[0] }) - 1);
     } else {
-      mine.push(model.push({ runType: runs[i].runType, payment: ownAdditional[i], ...(hasBenefitStamp ? {pcbNonCashNormal:benefits[i]!.owned} : {}) }) - 1);
+      mine.push(model.push({ runType: runs[i].runType, payment: ownAdditional[i], ...benefitInputs(i) }) - 1);
     }
     foldInto.push(mine);
   }
@@ -637,7 +678,7 @@ function replayEmployeeMonth(p: {
 
   // ── Reading RUNS: every run computed on its own, re-entering the bands from the bottom.
   const perRunPerRun = runs.map((_r, i) => {
-    const runOpts = hasBenefitStamp ? {...opts,pcbNonCashNormal:benefits[i]!.owned} : opts;
+    const runOpts = hasBenefitStamp ? {...opts,...benefitInputs(i)} : opts;
     const s =
       i === 0
         ? statutory(normal, profile, ownAdditional[0], overtime, { month, acc: priorAcc }, runOpts, rules)
@@ -734,16 +775,21 @@ function taxProfileOf(e: ProfileRow, rules: StatutoryRuleset): TaxProfile {
  * (it matches neither reading) and, because `unexplained` sorts second, print a fabricated ringgit
  * difference near the top of the sign-off document. Any change here must move with the kernel.
  */
-function statutoryOptsOf(e: ProfileRow, period: string): NonNullable<Parameters<typeof statutory>[5]> {
+function statutoryOptsOf(e: ProfileRow, period: string, rounding: EpfRateRounding = 'table'): NonNullable<Parameters<typeof statutory>[5]> {
   const age = ageAt(e.dateOfBirth, periodEndOf(period));
   const socsoCatSel = (e.socsoCategory ?? 'auto') as 'auto' | 'first' | 'second' | 'none';
   const eisCatSel = (e.eisCategory ?? 'auto') as 'auto' | 'none';
+  // EPF only (revision 3: SOCSO and EIS no longer read it).
   const citizenship = e.epfCitizenship ?? 'citizen';
-  const autoSocsoCategory = ((age != null && age >= 60) || citizenship === 'non_citizen' ? 2 : 1) as 1 | 2;
+  // Board f9b437f4 — the kernel's Auto rule, from the same pack functions and the same facts: SOCSO and EIS residency
+  // from the Nationality and the Permanent Resident tick (revision 3), then the category and the EIS reason from it.
+  const { residency } = socsoEisResidencyMY({ nationality: e.nationality, permanentResident: e.socsoEisPermanentResident });
+  const autoSocsoCategory = autoSocsoCategoryMY({ residency, age: age ?? null, dateOfBirth: e.dateOfBirth,
+    recordedEntryDate: e.perkesoFirstRegisteredOn, groupJoinDate: e.groupJoinDate }).category;
   return {
     socsoCategory: socsoCatSel === 'first' ? 1 : socsoCatSel === 'second' ? 2 : autoSocsoCategory,
     eisEligible:
-      eisCatSel === 'none' ? false : (e.eisEligible ?? true) && (age == null || age < 60) && citizenship !== 'non_citizen',
+      eisCatSel === 'none' ? false : eisAutoReasonMY(residency, age, e.eisEligible) === null,
     subjectToSocso: socsoCatSel === 'none' ? false : (e.subjectToSocso ?? true),
     subjectToSkbbk: e.subjectToSkbbk ?? true,
     resident: e.isResident ?? true,
@@ -759,6 +805,8 @@ function statutoryOptsOf(e: ProfileRow, period: string): NonNullable<Parameters<
       employerRate: e.epfEmployerRate,
       employeeAmount: e.epfEmployeeAmount,
       employerAmount: e.epfEmployerAmount,
+      // Board e742b5d2 — the EPF rounding method travels with the election, as it does in the kernel.
+      rounding,
     },
   };
 }
@@ -859,7 +907,12 @@ async function loadProfiles(tx: Tx, employmentIds: string[]): Promise<Map<string
   const rows = await tx
     .select({
       employmentId: employment.id,
+      groupJoinDate: employment.hiredOn,
       dateOfBirth: person.dateOfBirth,
+      perkesoFirstRegisteredOn: employeeStatutoryMy.perkesoFirstRegisteredOn,
+      // Board f9b437f4 revision 3 — same statement (person and the statutory row are already joined).
+      nationality: person.nationality,
+      socsoEisPermanentResident: employeeStatutoryMy.socsoEisPermanentResident,
       taxCategory: employeeStatutoryMy.taxCategory,
       numChildren: employeeStatutoryMy.numChildren,
       childReliefMode: employeeStatutoryMy.childReliefMode,
@@ -918,6 +971,10 @@ async function loadProfiles(tx: Tx, employmentIds: string[]): Promise<Map<string
       tp3Pcb: r.tp3Pcb == null ? null : Number(r.tp3Pcb),
       tp3Zakat: r.tp3Zakat == null ? null : Number(r.tp3Zakat),
       dateOfBirth: r.dateOfBirth,
+      perkesoFirstRegisteredOn: r.perkesoFirstRegisteredOn,
+      groupJoinDate: r.groupJoinDate,
+      nationality: r.nationality,
+      socsoEisPermanentResident: r.socsoEisPermanentResident,
     });
   }
   return out;
@@ -947,6 +1004,7 @@ async function loadPriorAccumulators(
     .select({
       id:payslip.id,
       employmentId: payslip.employmentId,
+      companyId: payrollBatch.companyId,
       period: payrollBatch.payPeriod,
       gross: payslip.grossPay,
       statutory: payslip.statutory,
@@ -968,14 +1026,19 @@ async function loadPriorAccumulators(
 
   const corrections = await (await import('../../packs/payroll/service')).readEffectiveTaxBasesTx(tx, ctx, rows.filter(r=>years.includes(r.period.slice(0,4))).map(r=>r.id));
   evidence.refs.push(...[...corrections.values()].flatMap(value=>value.correction?[value.correction]:[]));
-  // (employment, tax year) → its months, each month → the slips written in it (a multi-run month has
+  // (employer company, employment, tax year) → its months, each month → the slips written in it (a multi-run month has
   // several, and they all belong to the SAME monthly accumulator step).
+  //
+  // Board 4ce2c481 — PER EMPLOYER COMPANY, AS THE KERNEL REPLAYS (since 6cd6667e88e): this company's own earlier months,
+  // plus the other group companies' months the run itself was given as its group opening, read back from the modelled
+  // month's own stamp (`groupTaxOpening`, totals per company and month). A month calculated before the group opening
+  // existed carries no stamp and was calculated from this company's months alone, which is then exactly what is modelled.
   const byEmpYear = new Map<string, Map<string, typeof rows>>();
   const tp3 = new Map<string, { year: number | null; net: number; epf: number; pcb: number; zakat: number; lp: number }>();
   for (const r of rows) {
     const year = r.period.slice(0, 4);
     if (!years.includes(year)) continue;
-    const ky = `${r.employmentId}|${year}`;
+    const ky = `${r.companyId}|${r.employmentId}|${year}`;
     const months = byEmpYear.get(ky) ?? new Map<string, typeof rows>();
     months.set(r.period, [...(months.get(r.period) ?? []), r]);
     byEmpYear.set(ky, months);
@@ -994,7 +1057,7 @@ async function loadPriorAccumulators(
   }
 
   for (const [ky, months] of byEmpYear) {
-    const [employmentId, year] = ky.split('|');
+    const [companyId, employmentId, year] = ky.split('|');
     const seed = tp3.get(employmentId);
     const applies = seed?.year != null && String(seed.year) === year;
     // ══ r356 — THE SEED AND THE FOLD ARE THE KERNEL'S OWN, NOT A SECOND OPINION ABOUT THEM ══════════
@@ -1010,19 +1073,30 @@ async function loadPriorAccumulators(
     // paid. A Σ(Y−K) that is too high by an employee's tax-exempt allowances puts the modelled PCB out,
     // both readings then fail to match what was paid, and a perfectly correct month is printed as
     // `unexplained` on a document an accountant is being asked to sign off.
-    const acc: PcbAccumulators = openingAccumulatorsFromTp3(
-      applies && seed ? { netRemuneration: seed.net, epfClaimed: seed.epf, pcbPaid: seed.pcb, zakatPaid: seed.zakat, lpAccumulated: seed.lp } : null,
-      cap,
-    );
-    const correctedAcc = {...acc};
-    for (const period of [...months.keys()].sort()) {
-      // Stamp BEFORE folding this month in: what a run in `period` reads is everything before it.
-      out.set(`${employmentId}|${period}`, { ...acc });
-      if (corrections.size) evidence.prior.push({employmentId,period,accumulators:{...correctedAcc}});
-      for (const slip of months.get(period) ?? []) {
-        foldPriorSlipIntoAccumulators(acc, { gross: slip.gross, statutory: slip.statutory }, cap);
-        foldPriorSlipIntoAccumulators(correctedAcc, {gross:slip.gross,statutory:corrections.get(slip.id)?.statutory??slip.statutory},cap);
+    //
+    // 4ce2c481 — each month is rebuilt from the seed, because the group months it was given are that month's own stamp
+    // (a later month may have been given more of them). At most twelve months, so at most 144 folds per employee-year.
+    const periods = [...months.keys()].sort();
+    for (const period of periods) {
+      const stamp = (months.get(period) ?? []).map(slip => readGroupTaxOpeningStamp(slip.statutory)).find(Boolean) ?? null;
+      const replaced = stamp?.tp3 === 'replaced';
+      const opening = () => openingAccumulatorsFromTp3(
+        applies && seed && !replaced ? { netRemuneration: seed.net, epfClaimed: seed.epf, pcbPaid: seed.pcb, zakatPaid: seed.zakat, lpAccumulated: seed.lp } : null,
+        cap,
+      );
+      const acc: PcbAccumulators = opening();
+      const correctedAcc: PcbAccumulators = opening();
+      const group = groupTaxPriorSlips(stamp ? {employmentId, months: stamp.months, tp3: stamp.tp3} : undefined)
+        .map(g => ({period: g.period, group: true, slip: {gross: g.gross, statutory: g.statutory}, corrected: g.statutory as unknown}));
+      const own = periods.filter(p => p < period).flatMap(p => (months.get(p) ?? []).map(slip => ({period: p, group: false,
+        slip: {gross: slip.gross, statutory: slip.statutory as unknown}, corrected: corrections.get(slip.id)?.statutory ?? slip.statutory as unknown})));
+      for (const item of [...group, ...own].sort((a, b) => a.period.localeCompare(b.period) || Number(b.group) - Number(a.group))) {
+        foldPriorSlipIntoAccumulators(acc, item.slip, cap);
+        foldPriorSlipIntoAccumulators(correctedAcc, {gross: item.slip.gross, statutory: item.corrected}, cap);
       }
+      // What a run in `period` reads is everything before it.
+      out.set(`${companyId}|${employmentId}|${period}`, { ...acc });
+      if (corrections.size) evidence.prior.push({employmentId,period,accumulators:{...correctedAcc}});
     }
   }
   return out;

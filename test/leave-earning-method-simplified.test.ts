@@ -811,7 +811,10 @@ describe('bc36c768 · setLeaveTypeRules is the ONLY path that can write an earni
     // it would be a second element carrying the earning-method label — the "exactly one visible method
     // picker" invariant eee43966 pinned and this item must not quietly break.
     expect(form).toContain('<span className={cn(inputCls, \'w-72 bg-muted text-muted-foreground\')}>{storedMethod}</span>');
-    expect((panelSrc.match(/aria-label=\{t\('subStep\.earningMethodLabel'\)\}/g) ?? []).length).toBe(1);
+    // 2e1666ba rev 4 — the picker is the shared DescribedSelect, which names its combobox from `label`; the read-only
+    // branch's span sits under a Field with the same caption. Exactly one picker, and no second aria-label.
+    expect((panelSrc.match(/<DescribedSelect\s+label=\{t\('subStep\.earningMethodLabel'\)\}/g) ?? []).length).toBe(1);
+    expect((panelSrc.match(/aria-label=\{t\('subStep\.earningMethodLabel'\)\}/g) ?? []).length).toBe(0);
     // earningRendered stays posted UNCONDITIONALLY. app/admin/actions.ts gates accrualMethod, accrualDay,
     // roundingMethod, roundingThreshold AND roundingBands inside ONE `...(earningRendered ? {} : {})`, so
     // dropping the marker to avoid writing the method would make Rounding Method unsaveable for that type.

@@ -49,7 +49,7 @@ export type CatalogueEntry=Readonly<{id:string;kind:CapabilityKind;mode:Capabili
 export const MODULE_AREA:Readonly<Record<string,CapabilityArea>>=Object.freeze({
  employees:'people',org:'organisation',leave:'leave',toil:'leave',ess:'self_service',approvals:'approvals',knowledge_base:'knowledge',
  payroll:'payroll',multi_cycle_payroll:'payroll',typed_pay_components:'payroll','country-my':'payroll',attendance:'attendance',claims:'claims',
- performance:'performance',rewards:'rewards',recruitment:'people',lifecycle:'lifecycle',notifications:'notifications',system_testing:'testing',system_explorer:'settings',assistant:'ai',
+ performance:'performance',rewards:'rewards',recruitment:'people',lifecycle:'lifecycle',notifications:'notifications',system_testing:'testing',system_explorer:'settings',assistant:'ai',support_tickets:'self_service',
 });
 /** Pages without a module, by path prefix; the first match wins. */
 const PATH_AREA:readonly (readonly [string,CapabilityArea])[]=[
@@ -110,6 +110,8 @@ export const IMPORT_OWNERS:readonly ImportOwner[]=Object.freeze(([
 /** Core and pack files named for imports that are not an import a person runs, each with why. Classified here so that a
  * new import owner cannot appear unlisted (test/capability-catalogue-drift.test.ts). */
 export const IMPORT_SUPPORT_FILES:Readonly<Record<string,string>>=Object.freeze({
+ 'core/employee-import-set.ts':'ADR 0181 J2 set path of the employee import job: applies a group of the job\'s already validated common-shape rows through the same owners\' builders; it is not an import a person can run.',
+ 'core/import-set-group.ts':'ADR 0181 J2 shared group formation, fallback, adaptive size and timing for set-based import jobs; it decides no import outcome and is not an import a person can run.',
  'core/payroll-import-tax-source.ts':'Payroll-owned tax input projection for accepted historical imports; reads canonical rules and retained evidence, admits no import or payroll operation.',
  'core/attendance-clocking-import-job.ts':'Background job that runs the clocking import\'s own decisions and writes employee by employee.',
  'core/assistant-import.ts':'AI Centre file preparation; it hands a draft to the employee import and imports nothing itself.',
@@ -123,6 +125,7 @@ export const IMPORT_SUPPORT_FILES:Readonly<Record<string,string>>=Object.freeze(
  'core/employee-import-worker.ts':'Background worker of the staged employee import.',
  'core/import-history-handlers.ts':'Shared import history and revert.',
  'core/fixed-transaction-import-job.ts':'Scoped queue, audit log and background handoff for the fixed transaction import owner.',
+ 'core/tp3-import-job.ts':'Form TP3 Excel import (board 5084d02e): check-then-confirm queue, scoped Import Log and worker; each row is saved by the TP3 owner (core/tp3.ts saveImportedTp3Tx). Not yet an AI Centre catalogue import.',
  'core/individual-import-job.ts':'Scoped workbook custody, admission and confirmation queue for the individual transaction import.',
  'core/individual-import-worker.ts':'Background worker invoking the individual transaction import owner after human confirmation.',
  'core/import-history.ts':'Shared import history and revert.',
@@ -136,11 +139,13 @@ export const IMPORT_SUPPORT_FILES:Readonly<Record<string,string>>=Object.freeze(
  'core/movement-import-revert-job.ts':'Background whole-import revert of a movement import: rehearsed plan per employee, verified set-based release, synchronous fallback.',
  'core/movement-import-check-worker.ts':'Bulk-job worker that checks an uploaded movement file, one employee per chunk with every change rolled back, and records the attempt.',
  'core/movement-import-rules.ts':'Admission rules of the movement import.',
+ 'core/movement-import-replace.ts':'Removal of an employee\'s existing movement events and the hire correction of a movement import that replaces the history, through the Roll Back and Correct hire details owners.',
  'core/payslip-imported-lines.ts':'Payslip display of imported payroll history lines.',
  'core/personnel-import-assistance-store.ts':'Header-mapping assistance custody of the employee import.',
  'core/personnel-import-assistance.ts':'Header-mapping assistance of the employee import.',
  'core/personnel-import-evaluation.ts':'Evaluation custody of the employee import.',
  'core/personnel-import-operations.ts':'Operational field writes inside the employee import.',
+ 'core/personnel-import-reference.ts':'ADR 0181 one-transaction read of the catalogs the Personnel import page shows as template guidance; it reads, decides no import outcome and is not an import a person can run.',
  // Recruitment slice 16: candidates are imported per company by recruitment administrators and the company's recruiters (the
  // recruitment service decides, not an admin guard). Kept out of the AI Centre's import catalogue on purpose: the AI Centre's
  // recruitment read stays counts only (docs/recruitment-reconstruction slice 16 case 113).

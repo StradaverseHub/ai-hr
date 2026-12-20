@@ -3,20 +3,21 @@ import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button, Field, inputCls } from '@/components/ui';
-import { formatMoney } from '@/lib/money';
+import { deskMoney } from './desk/salary-increase-table';
 import { lumpAction, previewRewardLumpAction } from '../actions';
 import type { previewRewardLump } from '@/packs/rewards/service';
 
 type Preview = Awaited<ReturnType<typeof previewRewardLump>>;
 type Mode = 'auto' | 'set' | 'withhold';
 export type UnitLumpValue = {
-  unitId: string; revision: number; unitName: string; scope: string; editable: boolean;
+  unitId: string; revision: number; companyName: string; scope: string; editable: boolean;
   suggestedLumpCents: number; lumpUnitCents: number | null; reason: string | null;
   decision: { at: string | null; actorName: string | null; reason: string | null } | null;
 };
 /**
  * 4e3e1af7 / c28db2f0 — the unit lump sum as three explicit choices, with the per-plan effect of the amount shown
  * (and recalculated by the server as it is typed) before saving. Withholding needs a confirmation and a reason.
+ * 4f76a39f: the lump sum is set per company, so the wording names the company, never the business unit.
  */
 export function UnitLumpSum({ value: v }: { value: UnitLumpValue }) {
   const t = useTranslations('rewards'), locale = useLocale();
@@ -24,7 +25,8 @@ export function UnitLumpSum({ value: v }: { value: UnitLumpValue }) {
   const [amount, setAmount] = useState(v.lumpUnitCents ? String(v.lumpUnitCents / 100) : '');
   const [reason, setReason] = useState(v.reason ?? ''), [confirming, setConfirming] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null), [error, setError] = useState(''), [previewPending, start] = useTransition();
-  const money = (cents: number) => formatMoney(cents / 100, 'MYR');
+  // a96e7457: in the viewer's language, and never "MYR -0.00".
+  const money = (cents: number) => deskMoney(cents, locale);
   const percent = (bp: number | null) => bp == null ? '—' : `${new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(bp / 100)}%`;
   const typed = amount.trim() === '' ? null : Math.round(Number(amount) * 100);
   const validAmount = typed != null && Number.isFinite(typed) && typed >= 1;
@@ -62,11 +64,11 @@ export function UnitLumpSum({ value: v }: { value: UnitLumpValue }) {
       <Field label={mode === 'withhold' ? t('lumpChoice.reasonRequired') : t('lumpChoice.reasonOptional')}><input name="reason" maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} className={`${inputCls} min-w-72`} /></Field>
       {mode === 'withhold' ? (confirming
         ? <div className="space-y-2 rounded-md border border-destructive/40 p-3">
-            <p className="text-sm font-medium">{people == null ? t('lumpChoice.confirmAll', { unit: v.unitName }) : t('lumpChoice.confirm', { count: people, unit: v.unitName })}</p>
+            <p className="text-sm font-medium">{people == null ? t('lumpChoice.confirmAll', { company: v.companyName }) : t('lumpChoice.confirm', { count: people, company: v.companyName })}</p>
             <div className="flex gap-2"><Button type="submit" variant="destructive" disabled={reasonShort}>{t('lumpChoice.withhold')}</Button><Button type="button" variant="outline" onClick={() => setConfirming(false)}>{t('lumpChoice.cancel')}</Button></div>
           </div>
         : <><Button type="button" variant="destructive" disabled={reasonShort} onClick={() => setConfirming(true)}>{t('lumpChoice.withhold')}</Button>{reasonShort && <p className="text-xs text-muted-foreground">{t('lumpChoice.reasonHelp')}</p>}</>)
-        : <Button type="submit" variant="secondary" disabled={mode === 'set' && !validAmount}>{t('unitBonus.saveLumpFor', { unit: v.unitName })}</Button>}
+        : <Button type="submit" variant="secondary" disabled={mode === 'set' && !validAmount}>{t('unitBonus.saveLumpFor', { company: v.companyName })}</Button>}
     </form> : <p className="text-sm">{t('unitAmount')}: <strong className="tabular-nums">{v.lumpUnitCents == null ? t('lumpChoice.auto', { amount: money(v.suggestedLumpCents) }) : v.lumpUnitCents === 0 ? t('lumpChoice.withhold') : money(v.lumpUnitCents)}</strong></p>}
     {preview && <div className="overflow-x-auto"><table className="w-full text-sm" aria-live="polite">
       <caption className="pb-2 text-left font-medium">{t('lumpImpact.title', { amount: money(preview.lumpUnitCents) })}</caption>

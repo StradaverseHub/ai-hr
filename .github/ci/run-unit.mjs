@@ -140,7 +140,10 @@ assertNoFullCiRoleHints(process.env);
 const [id, destination] = process.argv.slice(2), plan = createPlan(), unit = plan.units.find(u => u.id === id);
 if (!unit || !destination) throw Error('Unknown CI unit or missing evidence directory');
 const dir = resolve(destination); mkdirSync(dir, {recursive: true});
-const report = {healthBefore: null, schemaVersion: 1, sha: plan.sha, fingerprint: plan.fingerprint, id, cwd: process.cwd(), files: unit.files, batches: [], exitCode: 1};
+// Opt-in clock sweep (test/fake-clock.ts): manual runs only, and the report says so, so it can never be read as gate coverage.
+const testClock = process.env.AIHR_TEST_FAKE_TODAY ?? '';
+if (testClock && (process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || !/^\d{4}-\d{2}-\d{2}$/.test(testClock))) throw Error('A fake test clock is only allowed in a manual clock sweep');
+const report = {healthBefore: null, schemaVersion: 1, sha: plan.sha, fingerprint: plan.fingerprint, id, cwd: process.cwd(), files: unit.files, batches: [], exitCode: 1, ...(testClock ? {testClock, releaseAuthorized: false} : {})};
 const closed = 'postgres://nobody:nothing@127.0.0.1:1/no_database';
 let failure = false;
 try {

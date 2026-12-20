@@ -327,7 +327,8 @@ describe('r303: the HR mount shows a sentence under every line, and no icon', ()
 
 const CHOICES: Record<string, Record<string, string[]>> = {
   eligibleWin: { reason: ['more_specific', 'later_start', 'later_created', 'arbitrary'] },
-  earnedMethod: { method: ['up_front', 'earned_monthly', 'earned_quarterly', 'earned_daily'] },
+  // 2e1666ba rev 4 — 'earned_yearly_end', Yearly Accrual credited on the last day of the leave year.
+  earnedMethod: { method: ['up_front', 'earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly', 'earned_yearly_end'] },
   earnedLeaveYear: { kind: ['calendar', 'anniversary', 'a2c'] },
   earnedRounding: { method: ['none', 'up', 'down', 'nearest_half', 'custom', 'custom_no_table'] },
   // r389 (62a1bec1): the two automatic RECALCULATIONS are Earned to Date credits now, and the ineligible-grant

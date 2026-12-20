@@ -37,7 +37,7 @@ import '@/packs/register-all';
 import { PEOPLE_SETTINGS_SECTIONS, type PeopleSettingsGate } from '@/lib/navigation/people-settings';
 import { modulePackById } from '@/packs/registry';
 import { LETTER_NAV_ITEMS } from '@/lib/letter-navigation';
-import { SECURITY_CENTER, SECURITY_PAGES } from '@/lib/security-center-navigation';
+import { SECURITY_MENU_PAGES } from '@/lib/security-center-navigation';
 
 // `labelKey` indexes the `nav` message namespace; labels are resolved at render via useTranslations.
 // `tour` (optional) marks the element as an onboarding-tour anchor (ADR-0018).
@@ -46,6 +46,9 @@ export type Item = { navigationHref?: string; href: string; labelKey: string; ic
 // carries its own visibility flag so filtering is per-child (vs. whole-group gating).
 export type ChildItem = Item & {
   submenuKey?: string;
+  // Board 4c00b112 — a caption above this row inside its submenu (navigationSubmenu, lib/navigation-workspaces.ts).
+  // Not a level and never a gate.
+  submenuHeadingKey?: string;
   adminOnly?: boolean;
   identityEmailOnly?: boolean;
   loginPresentationOnly?: boolean;
@@ -65,8 +68,6 @@ export type CollapsibleGroupItem = {
   tour?: string;
   activeMatch?: 'children';
   defaultHref?: string;
-  /** Breadcrumb-only landing; must be one of the visible children. Does not change the menu trigger. */
-  breadcrumbHref?: string;
   collapsible: true;
   labelKey: string;
   icon: LucideIcon;
@@ -79,7 +80,11 @@ export const isCollapsible = (r: Row): r is CollapsibleGroupItem => 'collapsible
 // Provider setup is tenant-wide: its page reads the configuration only for a group-wide administrator.
 export const AI_PROVIDER_HREF = '/control-tower/agents/provider';
 export const isAiAdministrationHref = (href: string) => href === '/admin/ai' || href === '/control-tower' || href.startsWith('/control-tower/');
-export type Group = { labelKey?: string; adminOnly?: boolean; managerUp?: boolean; items: Row[] };
+export type Group = {
+  labelKey?: string; adminOnly?: boolean; managerUp?: boolean; items: Row[];
+  /** Rendered sections only (board 8fa0a31d): pinned to the end of the rail. */
+  pinEnd?: boolean;
+};
 
 // Consolidated Attendance node (b3dc0f78 / 5cb199b3 / f60cd403 / 5249d43f). Since ADR-0080 rung 2
 // its rows live on the attendance pack (packs/attendance/index.ts, ATTENDANCE_NAV — provenance
@@ -159,6 +164,9 @@ export const RECRUITMENT_ROW: ChildItem = modulePackById('recruitment')!.navLink
 // (/admin/leave) in the Administration group (group-gated adminOnly, no per-row flag — unchanged).
 // The `group` tag is the pack's placement declaration; position WITHIN the group stays this file's
 // concern.
+// Board 773bab8f — Support Tickets: one collapsible row (My Tickets, Submit a Ticket, and the Support Desk for HR
+// administrators), mounted from the pack's descriptor and gated by the `support_tickets` entitlement (MODULE_OF_HREF).
+export const SUPPORT_TICKETS_ROW: CollapsibleGroupItem = {collapsible: true, ...modulePackById('support_tickets')!.navNodes!.find((n) => n.group === 'main')!};
 const LEAVE_LINKS = modulePackById('leave')!.navLinks!;
 const LEAVE_ABSENCE_ROW: CollapsibleGroupItem = {collapsible:true, ...modulePackById('leave')!.navNodes!.find((n) => n.group === 'main')!};
 // a00c4f64 — "Team Leave Tracker", the Leave Calendar's own screen after it left the Dashboard. It goes
@@ -215,6 +223,8 @@ export const MODULE_OF_HREF: ReadonlyMap<string, string> = new Map([
   ...(modulePackById('payroll')!.navLinks ?? []).map((l) => [l.href, 'payroll'] as const),
   ...(modulePackById('performance')!.navLinks ?? []).map((l) => [l.href, 'performance'] as const),
   ...(modulePackById('recruitment')!.navLinks ?? []).map((l) => [l.href, 'recruitment'] as const),
+  // Board 773bab8f — Support Tickets (sellable, default off): every row of the pack's node.
+  ...(modulePackById('support_tickets')!.navNodes ?? []).flatMap((n) => n.children.map((c) => [c.href, 'support_tickets'] as const)),
   // deec1691 — the ONE hand-written entry, and it has to be: `system_explorer` is a catalog module
   // with no pack (it owns no tables and contributes no service of its own), so there is no descriptor
   // to derive it from. The drift risk the comment above warns about is closed a different way here —
@@ -303,6 +313,8 @@ const SYSTEM_SETTINGS_NODE: CollapsibleGroupItem = {
       searchAliases: PEOPLE_SETTINGS_SECTIONS.map(({ href, labelKey, gate }) => ({ href, labelKey, gate })) },
     // HR-Admin Dashboard Card Master (feedback 1586d2f5): configurable employee-dashboard card catalog.
     { href: '/admin/settings/dashboard', labelKey: 'dashboardCardConfig', icon: LayoutDashboard, adminOnly: true },
+    // Board 0364a272: the names of the organisation levels and their heads, read by every screen.
+    { href: '/admin/settings/organisation-names', labelKey: 'organisationNames', icon: Building2, adminOnly: true },
     { href: '/admin/system-settings/approval-delegation', labelKey: 'delegations', icon: ArrowLeftRight, adminOnly: true },
     // 4509d2b8: Holidays. The row MOVED here from the Attendance settings node (packs/attendance/index.ts)
     // — nav placement only. Nothing about the screen changed: same URL (/admin/holidays, so bookmarks keep
@@ -380,6 +392,7 @@ export const GROUPS: Group[] = [
       CLAIMS_ROW,
       LIFECYCLE_ROW,
       { href: '/feedback', labelKey: 'feedback', icon: MessageSquareText },
+      SUPPORT_TICKETS_ROW,
       // ADR-0082 slice 4 — sits beside Knowledge Base because they answer the same shape of question,
       // one from documents and one from the employee's own records. Module-gated via MODULE_OF_HREF
       // above; a user without a grant sees the row and is told who to ask, which is a better dead end
@@ -484,8 +497,9 @@ export const GROUPS: Group[] = [
       { href: '/analytics', labelKey: 'analytics', icon: BarChart3 },
       REPORTS_NODE,
       { href: '/admin/audit', labelKey: 'auditTrail', icon: ScrollText },
-      {href:SECURITY_CENTER,labelKey:'securityCenter',icon:ShieldCheck,exactHref:true},
-      ...SECURITY_PAGES.map(page=>({href:page.href,labelKey:page.navKey,icon:ShieldCheck,exactHref:true})),
+      // Board 8fa0a31d: the Security Center overview (/admin/security-center) is no longer a row. Board 7288d2cc
+      // removed the overview itself: its address forwards to the first Security Center page the viewer may open.
+      ...SECURITY_MENU_PAGES.map(page=>({href:page.href,labelKey:page.navKey,icon:ShieldCheck,exactHref:true})),
     ],
   },
 ];
@@ -502,6 +516,9 @@ export const ADDITIONAL_ROWS: ChildItem[] = [
     // Recruitment slice 7: Refer a candidate, for a person with an active employment in a company with Recruitment
     // (canSeeChild reads referralPortal from app/layout.tsx, answered by app.recruitment_referral_eligible).
     {href:'/me/referrals',labelKey:'myReferrals',icon:UserRoundPlus,ownedSubpaths:['/me/referrals']},
+    // 6e7d2d2f — Payroll › Transaction Submission, for payroll administrators and for the non-HR submitters and reviewers
+    // they name (canSeeChild reads payrollSubmissionAccess from app/layout.tsx).
+    {href:'/payroll/transaction-submission',labelKey:'payrollTransactionSubmission',icon:Receipt,ownedSubpaths:['/payroll/transaction-submission']},
     {href:'/me/tax-relief',labelKey:'taxRelief',icon:Receipt},
     {href:'/me/tp3',labelKey:'myTp3',icon:Receipt},
     {href:'/me/ea',labelKey:'myEa',icon:Receipt,ownedSubpaths:['/me/ea']},
@@ -525,12 +542,13 @@ export const SCOPED_LIFECYCLE_NAVIGATION: readonly ScopedLifecycleNavigationItem
   {module:'contracts',access:'page',href:'/lifecycle/contracts',labelKey:'contractManagement',icon:ScrollText,exactHref:true,ownedSubpaths:['/lifecycle/contracts']},
   {module:'contracts',access:'postings',href:'/lifecycle/contracts/postings',labelKey:'contractPersonnelPostings',icon:ScrollText,exactHref:true,ownedSubpaths:['/lifecycle/contracts/postings']},
   // Handoff B1: Probation Confirmation › Configuration › Probation settings (with Access inside), Form editor, Intake and
-  // activation. The Access row stays for access administrators who do not configure Probation.
-  {module:'probation',access:'configure',href:'/lifecycle/probation/settings',labelKey:'probationSettings',icon:Timer,submenuKey:'sectionConfiguration'},
-  {module:'probation',access:'configure',href:'/lifecycle/probation/forms',labelKey:'probationForms',icon:Timer,submenuKey:'sectionConfiguration'},
+  // activation. The Access row stays for access administrators who do not configure Probation. Since board 4c00b112 the
+  // submenu (Employee Lifecycle › Probation Confirmation) and its Configuration caption come from navigationSubmenu.
+  {module:'probation',access:'configure',href:'/lifecycle/probation/settings',labelKey:'probationSettings',icon:Timer},
+  {module:'probation',access:'configure',href:'/lifecycle/probation/forms',labelKey:'probationForms',icon:Timer},
   // The Routes page retired (lane E): approval routing is set on each form version; /lifecycle/probation/routes redirects to Forms.
-  {module:'probation',access:'configureOrIntake',href:'/lifecycle/probation/intake',labelKey:'probationIntake',icon:Timer,submenuKey:'sectionConfiguration'},
-  {module:'probation',access:'admin',href:'/lifecycle/probation/access',labelKey:'probationAccess',icon:Timer,submenuKey:'sectionConfiguration',ownedSubpaths:['/lifecycle/probation/access']},
+  {module:'probation',access:'configureOrIntake',href:'/lifecycle/probation/intake',labelKey:'probationIntake',icon:Timer},
+  {module:'probation',access:'admin',href:'/lifecycle/probation/access',labelKey:'probationAccess',icon:Timer,ownedSubpaths:['/lifecycle/probation/access']},
   {module:'contracts',access:'intake',href:'/lifecycle/contracts/intake',labelKey:'contractIntake',icon:ScrollText},
   {module:'contracts',access:'configure',href:'/lifecycle/contracts/settings',labelKey:'contractSettings',icon:ScrollText},
   {module:'contracts',access:'configure',href:'/lifecycle/contracts/workflows',labelKey:'contractWorkflows',icon:ScrollText},
@@ -541,6 +559,7 @@ export const SCOPED_LIFECYCLE_NAVIGATION: readonly ScopedLifecycleNavigationItem
  * ADR 2026-11-15-probation-shared-automation, decision 1: the shared "HR Automation" builders. Probation's own Workflows
  * and Templates rows moved here (their old pages keep their addresses). Shown when the viewer configures at least one
  * module, from each module's existing configure fact (shell-resolver.ts); every page and save checks again.
+ * Board 4c00b112 (amendment of decision 1, placement only): shown in On/Off Boarding › Configuration › HR Automation.
  */
 export const AUTOMATION_NAVIGATION: readonly ChildItem[] = [
   {href:'/automation/workflows',labelKey:'automationWorkflows',icon:Share2,ownedSubpaths:['/automation/workflows']},

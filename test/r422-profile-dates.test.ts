@@ -31,7 +31,9 @@ const profileNamespaces = [
   'people.detail', 'people.detail.incentiveDeclarations', 'people.detail.documents',
   'people.detail.movement', 'people.detail.movement.hireCorrection', 'people.detail.clocking',
   'people.list', 'people.employeeStatus', 'people.switcher', 'people.informationCorrection',
-  'payroll.transactions.fixed', 'payrollPolicy', 'attendance', 'accessConfiguration',
+  'payroll.transactions.fixed',
+  // 038c304b / bc6b5490: the CP38 card's Delete, History and Last month amount share the CP38 Deduction page's words.
+  'payroll.transactions.cp38', 'payrollPolicy', 'attendance', 'accessConfiguration',
   'holidayCalendarAssignments', 'derivedOrganisation', 'costAllocations', 'currencySelect',
   'pagination', 'common', 'common.databaseError', 'components.confirmSubmit',
   'components.tabSave', 'components.drawer',
@@ -40,6 +42,12 @@ const profileNamespaces = [
   'letters.reports', 'labelExcelRoundTrip',
   // 736b7f288 added the Maybank V7.4 payment-file fields to the profile's bank card (components/bank-info-card.tsx).
   'maybankPayment',
+  // ADR 0181 rule 4: the CP38 card's Delete posts through <ActionNavigateForm>, whose feedback toast
+  // (components/ui/toast-trigger.tsx useActionFeedbackToast) reads the database-error reasons and the approval seal label.
+  'common.databaseErrorReason', 'approvals',
+  // 9d152a92: a Personnel dropdown with 5 or more choices is the shared searchable ChoiceSelect, whose search box
+  // and "no results" line read the shared copy (components/ui/choice-select.tsx) unless a call site passes its own.
+  'common.choiceSelect',
 ] as const;
 type ProfileNamespace = (typeof profileNamespaces)[number];
 function profileTranslator(
@@ -66,7 +74,7 @@ function profileTranslator(
       leave: { breakdown: messages.leave.breakdown, inquiry: messages.leave.inquiry, fieldStartDate: messages.leave.fieldStartDate },
       leaveCreditHistory: { col: messages.leaveCreditHistory.col },
       review: messages.review,
-      payroll: { transactions: { fixed: messages.payroll.transactions.fixed } },
+      payroll: { transactions: { fixed: messages.payroll.transactions.fixed, cp38: messages.payroll.transactions.cp38 } },
       payrollPolicy: messages.payrollPolicy, attendance: messages.attendance,
       common: messages.common,
       components: { confirmSubmit: messages.components.confirmSubmit, tabSave: messages.components.tabSave, drawer: messages.components.drawer },
@@ -76,6 +84,7 @@ function profileTranslator(
       currencySelect: messages.currencySelect, pagination: messages.pagination,
       letters: { reports: messages.letters.reports }, labelExcelRoundTrip: messages.labelExcelRoundTrip,
       maybankPayment: messages.maybankPayment,
+      approvals: { dateStatus: messages.approvals.dateStatus },
     },
     namespace,
     timeZone: 'Asia/Kuala_Lumpur',

@@ -1,4 +1,5 @@
 import type {OvertimeBinding,OvertimeAssignmentBinding} from './overtime-pattern-binding';
+import type {OvertimePatternCalculationRules} from './overtime-pattern-calculation-rules';
 /** Client-safe OT contract. Storage, authorization, calendars and statutory policy have separate owners. */
 export const OVERTIME_LIMITS = { depth: 12, nodes: 512, definitions: 32, rates: 64, tiers: 64, deductions: 32, candidates: 500, sessions: 64, segments: 256, operations: 20000, jsonBytes: 262144, integerBits: 256, evidenceBytes: 2097152 } as const;
 export type OvertimeUnit = 'scalar' | 'minutes' | 'money' | 'moneyPerHour';
@@ -110,6 +111,19 @@ export type OvertimePayment = {
     amount: OvertimeExpression;
     basis: 'day' | 'session' | 'tier' | 'slice';
     chargeId: string;
+} | {
+    /** Board 948d1662: no money in the pattern. The day's final minutes are converted to this unit and posted to
+     * the tier's Pay Item, whose own quantity pricing (by hours or by days) decides the money in Payroll. */
+    method: 'quantity';
+    unit: OvertimeQuantityUnit;
+};
+export const OVERTIME_QUANTITY_UNITS = ['minutes', 'hours', 'days'] as const;
+export type OvertimeQuantityUnit = typeof OVERTIME_QUANTITY_UNITS[number];
+/** Exact converted quantity of a quantity-priced line (board 948d1662). */
+export type OvertimeQuantity = {
+    unit: OvertimeQuantityUnit;
+    numerator: string;
+    denominator: string;
 };
 export type OvertimeTier = {
     id: string;
@@ -120,6 +134,8 @@ export type OvertimeTier = {
     /** Optional row rounding, applied once per tier/accumulation scope before pricing. Legacy absence
      * preserves pattern-level rounding. Rounded counts never exceed the selected approved quantity. */
     rounding?: {step: OvertimeDecimal; mode: OvertimeRoundingMode} | null;
+    /** Board 948d1662: optional HR note on the range (at most 500 characters). Never read by the calculation. */
+    remark?: string;
 };
 export type OvertimeRate = {
     id: string;
@@ -168,7 +184,17 @@ export type OvertimePattern = {
         stage: 'line' | 'dayMapping';
         mode: OvertimeRoundingMode;
     };
+    /** Board 948d1662: the minutes in one working day, entered by HR, used only to convert a quantity tier's minutes
+     * to days. Absent on every definition saved before it (those stay byte-for-byte unchanged). */
+    dayMinutes?: OvertimeDecimal | null;
+    /** Board 24f1f0c9: Step 3 Calculation Rules (lib/overtime-pattern-calculation-rules.ts). Absent on every definition
+     * saved before it (those stay byte-for-byte unchanged); read only for a version-2 group policy revision. */
+    calculationRules?: OvertimePatternCalculationRules;
 };
+/** Board 948d1662: a range-table pattern whose tiers post quantities to Pay Items instead of money. */
+export function overtimeQuantityPattern(pattern: Pick<OvertimePattern, 'rates'>): boolean {
+    return pattern.rates.some(rate => rate.tiers.some(tier => tier.payment.method === 'quantity'));
+}
 export type OvertimeProvenance = {
     owner: 'attendance' | 'approval' | 'personnel' | 'payroll' | 'sample';
     reference: string;
@@ -319,6 +345,8 @@ export type OvertimeLine = {
     gross: OvertimeExact;
     adjusted: OvertimeExact;
     amountMinorUnits: string;
+    /** Board 948d1662: present only on a quantity-priced line (its amount is 0; Payroll prices the quantity). */
+    quantity?: OvertimeQuantity;
 };
 export type OvertimeEvaluation<B extends OvertimeBinding=OvertimeAssignmentBinding> = Pick<B,'assignmentId'|'policyBinding'> & ({
     status: 'ready' | 'ineligible';

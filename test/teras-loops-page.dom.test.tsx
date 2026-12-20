@@ -19,7 +19,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 
 type Locale='en'|'ms'|'zh'|'vi'|'ta'|'th';
-const CATALOGUES={en,ms,zh,vi:vi_,ta,th};
+const CATALOGUES=typedCatalogues({en,ms,zh,vi:vi_,ta,th});
 const messagesFor=(locale:Locale)=>withAiCentre(locale,CATALOGUES[locale] as Record<string,unknown>) as typeof en & {aiCentre:Record<string,any>};
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'ta'|'th',session:null as unknown,reads:[] as string[],canSwitch:false}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
@@ -76,6 +76,7 @@ vi.mock('../core/loops/payroll-cycle-views',()=>({payrollCycleOverview:async()=>
 import LoopsPage from '../app/control-tower/loops/page';
 import {resolveServerTree} from './helpers/server-tree';
 import LoopPage from '../app/control-tower/loops/[loop]/page';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const TENANT='00000000-0000-4000-8000-0000000000a1',COMPANY='00000000-0000-4000-8000-0000000000c1';
 const SESSIONS={

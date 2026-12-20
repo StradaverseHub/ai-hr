@@ -6,7 +6,7 @@ import {currentFollowupTargetsTx} from './automatic-followups';
 import type { Tx as AiReadTx } from '../db/client';
 import { withCanonicalAiReadTx } from './ai-read-transaction';
 import { assessmentReviewTaskRecipientsTx,assessmentReminderRecipientsTx } from '../packs/performance/service';
-import { rewardConfigChangeRecipients,rewardUploadCheckerRecipients,rewardAccessSuspensionEventRecipients,rewardNotificationRecipients,rewardPoolNotificationRecipients,rewardPreparationNotificationRecipients } from '../packs/rewards/notification-recipients';
+import { rewardConfigChangeRecipients,rewardDataSyncRecipients,rewardOffcycleOpenedRecipients,rewardUploadCheckerRecipients,rewardAccessSuspensionEventRecipients,rewardNotificationRecipients,rewardPoolNotificationRecipients,rewardPreparationNotificationRecipients } from '../packs/rewards/notification-recipients';
 /**
  * Notification engine (ADR-0034) — 34-2 registry + dispatch + reads. A sweep reads new domain events after a
  * per-tenant cursor and turns the mapped ones into recipient-scoped notifications. Gated by the per-tenant
@@ -295,10 +295,17 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
   rewardPreparationInvalidated:(tx,event,payload)=>rewardPreparationNotificationRecipients(tx,event.aggregateId,payload?.to,false),
   rewardPoolChanged:(tx,event)=>rewardPoolNotificationRecipients(tx,event.aggregateId),
   rewardApproved:(tx, ev) => rewardNotificationRecipients(tx, ev.aggregateId, 'approved'),
+  rewardReviewCancelled:async(tx,event)=>{if(!event.id)return[];return(await tx.execute<{id:string}>(sql`select app.reward_review_cancel_recipients(${event.id}::uuid) as id`)).map(r=>r.id);},
   rewardPlanRebound:async(tx,event)=>{if(!event.id)return[];return(await tx.execute<{id:string}>(sql`select app.reward_review_plan_rebind_recipients(${event.id}::uuid) as id`)).map(r=>r.id);},
   rewardPlanCompanyAdded:async(tx,event)=>{if(!event.id)return[];return(await tx.execute<{id:string}>(sql`select app.reward_review_plan_company_recipients(${event.id}::uuid) as id`)).map(r=>r.id);},
   rewardConfigChanged:(tx,event)=>rewardConfigChangeRecipients(tx,event.aggregateId),
   rewardLimitsReapplied:(tx,event)=>rewardPoolNotificationRecipients(tx,event.aggregateId),
+  rewardBranchInputsChanged:(tx,event)=>rewardPoolNotificationRecipients(tx,event.aggregateId),
+  rewardEligibilityChanged:(tx,event)=>rewardPoolNotificationRecipients(tx,event.aggregateId),
+  rewardOffcycleOpened:(tx,event)=>rewardOffcycleOpenedRecipients(tx,event.id),
+  rewardDataUpdated:(tx,event)=>rewardPoolNotificationRecipients(tx,event.aggregateId),
+  rewardDataFinal:(tx,event)=>rewardDataSyncRecipients(tx,event.aggregateId,false),
+  rewardDataSyncFailed:(tx,event)=>rewardDataSyncRecipients(tx,event.aggregateId,true),
   leaveSubmitted:async (tx, ev) => {
       if (!ev.subjectEmploymentId) return [];
       const hr = await hrAdminsForCompany(tx, ev.subjectEmploymentId);
@@ -499,6 +506,26 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
       if(!ev.id)return [];
       const rows=await tx.execute<{id:string}>(sql`select r as id from app.bulk_job_notice_recipients(${ev.id}::uuid) r`);
       return [...new Set(rows.map(row=>row.id))];
+    },
+  // 6e7d2d2f: one statement per event through the 10180 definer (reviewers of the company, or the submitter).
+  payrollSubmissionNotice:async(tx,ev)=>{
+      if(!ev.id)return [];
+      const rows=await tx.execute<{id:string}>(sql`select r as id from app.payroll_txn_submission_notice_recipients(${ev.id}::uuid) r`);
+      return [...new Set(rows.map(row=>row.id))];
+    },
+  // Board 773bab8f / 132ddc4b — the Support Desk of the ticket's company: everyone who holds "Answer support tickets" for
+  // it (app.support_ticket_desk_recipients, migration 10150: by default its HR administrators and System administrators;
+  // each customer may give or take it per role), as one current employment each; never the writer themselves. Keyed by
+  // the desk notice event the ticket command wrote, so it answers in the command's transaction and in the sweep alike.
+  // Bounded.
+  supportDesk:async(tx,ev,payload)=>{
+      if(!ev.id)return [];
+      const companyId=typeof payload?.companyId==='string'&&/^[0-9a-f-]{36}$/i.test(payload.companyId)?payload.companyId:null;
+      const rows=await tx.execute<{id:string}>(sql`select distinct on (u.id) e.id
+        from app.support_ticket_desk_recipients(${ev.id}::uuid) a(user_id) join app_user u on u.id=a.user_id
+        join employment e on e.person_id=u.person_id and e.tenant_id=u.tenant_id and e.terminated_on is null
+        order by u.id,(e.company_id=${companyId}::uuid) desc,e.hired_on,e.id limit 200`);
+      return [...new Set(rows.map(row=>row.id))].filter(id=>id!==ev.subjectEmploymentId);
     },
 };
 const REGISTRY=createNotificationRegistry(webNotificationRecipients);

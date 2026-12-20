@@ -5,7 +5,7 @@ import { listBatches } from '@/core/payroll';
 import { listCompanies, listEmployees } from '@/core/read';
 import { listPayComponents } from '@/core/pay-components';
 import { listPayrollCycles } from '@/core/payroll-cycle';
-import { payRuleAllowsDayByDay, payRuleDerivesAmount, payRuleInputUnit, payRuleReadsOperand, type PayRule } from '@/core/pay-rule';
+import { isEmployeeDailyRateRule, payRuleAcceptsMinutes, payRuleAllowsDayByDay, payRuleDerivesAmount, payRuleInputUnit, payRuleReadsOperand, payRuleUsesProfileDailyRate, type PayRule } from '@/core/pay-rule';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { payrollLeavingDate } from '@/lib/payroll-leaving-date';
 import { ErrorBanner, PageHeader, pageWideCls } from '@/components/ui';
@@ -82,6 +82,15 @@ export default async function IndividualTransactionPage({
     // 34062f81 — whether the formula reads Calendar Days in the Month, which a dated line takes from its
     // own Effective Date. Drives one explanatory line on the Day by Day grid; never a figure.
     readsCalendarDays: payRuleReadsOperand(c.rule as PayRule | null, 'calendar_days'),
+    // 7fbcc1e0 — a per-day item priced at the EMPLOYEE's own daily rate. Only labels the item and explains the figure
+    // (rate, automatic working days, the in-addition note); the figures themselves come from the server preview.
+    employeeDailyRate: isEmployeeDailyRateRule(c.rule as PayRule | null),
+    // 7fbcc1e0 (plan revision 2) — an item with no calculation of its own: a DAILY-PAID employee's Days on it are priced
+    // at their profile daily rate. The screen asks whether the picked employee is paid by the day; the server prices.
+    profileDailyRate: payRuleUsesProfileDailyRate(c.rule as PayRule | null),
+    // 0f4f9b77 — whether the Input Type list offers Minutes: a Formula Builder item (the minutes are its formula's
+    // Input) or an item whose amount is typed. An item priced per hour, per day or by its own formula keeps its unit.
+    minutesAllowed: payRuleAcceptsMinutes(c.rule as PayRule | null),
   }));
 
   // The Company pre-filter is view-only narrowing on the already access-fenced employee list, so scope the

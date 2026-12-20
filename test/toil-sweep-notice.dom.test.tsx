@@ -5,9 +5,10 @@ import {NextIntlClientProvider,createTranslator} from 'next-intl';
 import {NotificationCenter} from '../components/notification-center';
 import {bulkJobNoticeKeys} from '../lib/bulk-job';
 import en from '../messages/en.json';import ms from '../messages/ms.json';import zh from '../messages/zh.json';import ta from '../messages/ta.json';import th from '../messages/th.json';import viMessages from '../messages/vi.json';
+import {typedCatalogues} from './helpers/message-catalogues';
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:vi.fn()})}));
 vi.mock('../app/notification-actions',()=>({markAllNotificationsReadAction:vi.fn(),markNotificationReadAction:vi.fn()}));
-const catalogues={en,ms,zh,ta,th,vi:viMessages};
+const catalogues=typedCatalogues({en,ms,zh,ta,th,vi:viMessages});
 afterEach(cleanup);
 it.each((['en','ms','zh','ta','th','vi'] as const).flatMap(locale=>(['toil_expiry','toil_year_close'] as const).flatMap(kind=>(['completed','failed','cancelled'] as const).map(outcome=>[locale,kind,outcome] as const))))('renders the %s %s %s notice without exposing keys',(locale,kind,outcome)=>{
  const messages=catalogues[locale],t=createTranslator({locale,messages,namespace:'notifications'});

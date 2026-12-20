@@ -28,6 +28,16 @@ import { FilterChips, FilterPanel, type FilterField } from '@/components/filter-
 // (the on-behalf permission read, asked in ./my-leave-data.ts since r397), so the selector below and the refusal in the
 // service can never answer differently.
 import { todayInKualaLumpur } from '@/core/leave';
+
+/** 2e1666ba Part 3 — the Apply form's view of a type's Event / Lifetime Quota, or null for any other type. */
+function eventQuotaOptionFor(type: { yearCycleOverride?: string | null; eventDaysPerEvent?: string | null; eventMaxEvents?: number | null; eventMaxTotalDays?: string | null } | undefined) {
+  if (type?.yearCycleOverride !== 'event' || type.eventDaysPerEvent == null) return null;
+  return {
+    daysPerEvent: Number(type.eventDaysPerEvent),
+    maxEvents: type.eventMaxEvents ?? null,
+    maxTotalDays: type.eventMaxTotalDays == null ? null : Number(type.eventMaxTotalDays),
+  };
+}
 import { isReplacementLeaveType, pickReplacementLeaveType } from '@/core/ess-view';
 // r302 (6c9802c9) — My Leave dashboard: the per-leave-year figures, Upcoming Leave, and the names of the people
 // who decide the viewer's OWN requests (migration 0472). Every figure is a pick in core/my-leave.ts.
@@ -67,6 +77,7 @@ import { CancelDatesDialog } from '@/components/leave/cancel-dates-dialog';
 import { EditLeaveDialog } from '@/components/leave/edit-leave-dialog';
 import { CancelLeaveDialog } from '@/components/leave/cancel-leave-dialog';
 import { RequestLeaveDialog } from '@/components/leave/request-leave-dialog';
+import { listActiveLeaveReasons } from '@/packs/leave/service';
 import { leaveApplyPrefill } from '@/lib/leave-apply-prefill';
 import { leaveCreditPrefill } from '@/lib/leave-credit-prefill';
 // 296fc027 — the employee replacement-leave request: the button beside "+ Request Leave" and the action it posts
@@ -355,6 +366,7 @@ export default async function LeavePage({
   // an operator decides to grant it — and it bites ONLY once a non-admin role holds it: hr_admin and
   // super_admin, the two default holders, never reach this dialog at all — the trigger is gated on `ess`,
   // which is `!admin` (defined below, rendered further down still).
+  const leaveTypeById = new Map(leaveTypes.map((type) => [type.id, type] as const));
   const requestLeaveTypeOptions = eligibleLeaveTypes.map((lt) => ({
     id: lt.id,
     // 5570c6a2 — AN OPTION IS THE LEAVE TYPE'S NAME AND NOTHING ELSE.
@@ -385,6 +397,9 @@ export default async function LeavePage({
     // Balance Deduction Source (cdf9ca48): lets the form drop Emergency Leave's decomposition-specific
     // controls once EL has been pointed at another type's balance — see LeaveTypeOption.borrowsBalance.
     borrowsBalance: lt.balanceSourceTypeId != null,
+    // 2e1666ba Part 3 — an Event / Lifetime Quota type asks for the event's date and states its quota. Read off the
+    // live catalogue this page already holds (`leaveTypes`), so the apply menu's own read is unchanged.
+    eventQuota: eventQuotaOptionFor(leaveTypeById.get(lt.id)),
   }));
   // ── The Leave Credit request's leave type (2a237f5f) ──────────────────────────────────────────────────
   //
@@ -414,6 +429,9 @@ export default async function LeavePage({
   // Feedback 8ec63139: the ESS half of this page is self-service only; `ess` is the single gate and it suppresses
   // the READS as well as the markup. (An administrator never gets here — the short page returns above.)
   const ess = !admin;
+  // f03e1456 — the apply form's reason choices (Leave Settings > Leave Reasons): one read, only when the form is
+  // offered. Empty until HR adds the first reason, and then the form keeps its typed box.
+  const leaveReasons = requestLeaveTypeOptions.length > 0 ? await listActiveLeaveReasons(session) : [];
   // 296fc027 · may this employee ask for replacement leave? THREE questions in one read: the chargeable
   // add-on, the per-company employee-request switch, and this employee's own eligibility as of today. Only
   // asked on the ESS path — an admin viewing this route sees the employee-inquiry surface, not their own.
@@ -708,6 +726,7 @@ export default async function LeavePage({
                   submitAction={requestLeaveAction}
                   previewAction={previewLeaveDeductionAction}
                   summaryAction={leaveApplySummaryAction}
+                  reasons={leaveReasons}
                 />
               )}
               {/* 296fc027 · "+ Replacement Leave Request", BESIDE "+ Request Leave" and deliberately not

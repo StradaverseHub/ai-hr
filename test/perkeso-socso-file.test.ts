@@ -207,11 +207,12 @@ describe('18c1d92b — the mapping lives in ONE place', () => {
    * trap: it is submitted by EVERY button in the form. Only a submit button's own name/value is sent by
    * that button alone, and that is what the route reads.
    */
-  it('the report is requested by the button own name/value, not a query string or a hidden input', () => {
+  // Board b8b9972e — the preview has no download FORM any more (the table it sat under moved to the Detail
+  // Listing): "Check file" is a viewer download LINK, and a link keeps its query string, so `report=1` rides on it
+  // AFTER the form's own parameters. Still never a hidden input, which every button of a form would submit.
+  it('the report is requested by its own link, after the form parameters, never by a hidden input', () => {
     const page = fs.readFileSync(path.join(ROOT, 'app/payroll/borang-8a/preview/page.tsx'), 'utf8');
-    expect(page).toContain('formAction="/payroll/borang-8a/file"');
-    expect(page).toMatch(/name="report"\s*\n?\s*value="1"/);
-    // The two shapes that would break it, refused in the page's own source.
+    expect(page).toContain('href: `/payroll/borang-8a/file?${documentQuery}&report=1`');
     expect(page).not.toContain('/payroll/borang-8a/file?report');
     expect(page).not.toMatch(/<input[^>]*name="report"/);
     // …and the route reads exactly that field.

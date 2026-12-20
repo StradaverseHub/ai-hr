@@ -24,7 +24,7 @@ import { NOTIFICATION_DESTINATIONS, notificationDestination } from '../lib/mobil
 import { decodeCursor } from '../lib/mobile-api/v2/common';
 import { NOTIFICATION_SCREENS, NOTIFICATIONS_CURSOR, NotificationsCursor } from '../lib/mobile-api/v2/notifications';
 import { AuthRequiredError } from '../lib/auth-errors';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';
 import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 
 let caller: SessionContext;
@@ -37,10 +37,10 @@ const homeRoute = await import('../app/api/mobile/v2/home/summary/route');
 type Role = 'employee' | 'manager' | 'hr_admin';
 type Item = { id: string; title: string; readAt: string | null; createdAt: string; destination: { screen: string } | null };
 let base: Base;
-const TODAY = todayInKualaLumpur();
-const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-// The nearest Monday at least 8 days out (the future-leave-year exposure test/mobile-v2-leave.test.ts names applies).
-const MON = (() => { let d = addDays(TODAY, 8); while ((new Date(`${d}T00:00:00Z`).getUTCDay() || 7) !== 1) d = addDays(d, 1); return d; })();
+// The nearest Monday at least 8 days out, booked Mon–Tue. APPLY_ON is the day the employee applies on — TODAY (the
+// real HR day), or 1 January when the Monday would fall in next year, so the flat future-leave-year gate never
+// refuses it (test/helpers/leave-booking-frame.ts).
+const { today: TODAY, applyOn: APPLY_ON, monday: MON } = leaveBookingFrame({ leadDays: 8, lastOffset: 1 });
 const URL0 = 'https://hr.example.com/api/mobile/v2';
 // Past instants, derived from the clock: a day ago, to the microsecond.
 const DAY_AGO = new Date(Date.now() - 86_400_000).toISOString().slice(0, 19);
@@ -250,7 +250,7 @@ describe('Home summary (M14)', () => {
     const manager = await hire('Marcus Manager', 'manager');
     await setReportingLine(adminCtx(base), { subordinateEmploymentId: A.employmentId, managerEmploymentId: manager.employmentId, lineType: 'administrative', validFrom: '2024-01-01' });
     await owner.db.insert(schema.leaveLedger).values({ tenantId: base.tenantId, employmentId: A.employmentId, leaveTypeId: base.annualLeaveTypeId, entryType: 'accrual', days: '60.00', effectiveOn: TODAY });
-    await requestLeave(A.ctx, { employmentId: A.employmentId, leaveTypeId: base.annualLeaveTypeId, startDate: MON, endDate: addDays(MON, 1), today: TODAY });
+    await requestLeave(A.ctx, { employmentId: A.employmentId, leaveTypeId: base.annualLeaveTypeId, startDate: MON, endDate: addDays(MON, 1), today: APPLY_ON });
     await seed(manager, [{ at: at(1) }, { at: at(2), read: true }]);
 
     caller = manager.ctx;

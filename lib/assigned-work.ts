@@ -38,6 +38,8 @@ export type RecruitmentTaskKind=typeof RECRUITMENT_TASK_KINDS[number];
  * "Probation task". A code and a part number, never content; other packs keep exactly the five keys above.
  */
 export type PackTaskAction={code:string;part:number|null};
-export type PackTaskItem={id:string;kind:PackTaskKind;subjectName:string|null;createdAt:string;linkPath:string;action?:PackTaskAction};
+/** Board f25224d0 (Reward Desk v42 bell): the company a Rewards task is about, its step's due date and whether it came back. */
+export type PackTaskRewardFacts={company:string;due:string|null;returned:boolean};
+export type PackTaskItem={id:string;kind:PackTaskKind;subjectName:string|null;createdAt:string;linkPath:string;action?:PackTaskAction;reward?:PackTaskRewardFacts};
 /** A pack's task provider. `scopeIds` is the company-switcher selection; undefined means no filter. */
 export type PackTaskProvider=(ctx:SessionContext,scopeIds:string[]|undefined)=>Promise<PackTaskItem[]>;

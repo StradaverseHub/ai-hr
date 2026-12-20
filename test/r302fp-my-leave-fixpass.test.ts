@@ -36,17 +36,17 @@ import { leaveEntitlementBreakdown, listLeaveRequestsPage } from '../core/read';
 import { myLeaveDashboard, ownLeaveApprovalTrails, ownLeaveCancellations, ownLeaveRejectionReasons, ownLeaveRejections } from '../core/my-leave';
 import { applicationDateOutcomeRows, approvalProgress, approverLine, isPartiallyApproved, type HistoryLineDeps } from '../lib/my-leave-history';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 let b: Base;
 const TODAY = todayInKualaLumpur();
 const YEAR = Number(TODAY.slice(0, 4));
-const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const nextMonday = (from: string) => {
-  let d = from;
-  while ((new Date(`${d}T00:00:00Z`).getUTCDay() || 7) !== 1) d = addDays(d, 1);
-  return d;
-};
+// The leave an EMPLOYEE applies for (D3, D4, D7) starts on a Monday at least 14 days out; nothing below books past
+// it by more than 7 days. The frame judges those applications on APPLY_ON — TODAY, or 1 January when the booked
+// dates would fall in next year — so the flat future-leave-year gate (core/leave.ts) never refuses them, whatever
+// day the suite runs (test/helpers/leave-booking-frame.ts). TODAY stays the real HR day everything else reads.
+const { applyOn: APPLY_ON, monday: BOOKED_MONDAY } = leaveBookingFrame({ today: TODAY, leadDays: 14, lastOffset: 7 });
 
 async function person(name: string, role: 'employee' | 'manager' | 'hr_admin', hiredOn = '2019-01-01') {
   const e = await hireEmployee(adminCtx(b), {
@@ -212,8 +212,8 @@ async function twoLevelApproved() {
   const hr = await person('Hana HR', 'hr_admin');
   await setReportingLine(adminCtx(b), { subordinateEmploymentId: emp.employmentId, managerEmploymentId: mgr.employmentId, lineType: 'administrative', validFrom: '2019-01-01' });
   await ledger(emp.employmentId, b.annualLeaveTypeId, 'accrual', 30, TODAY);
-  const MON = nextMonday(addDays(TODAY, 14));
-  const { leaveRequestId: id } = await requestLeave(emp.ctx, { employmentId: emp.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: addDays(MON, 4), today: TODAY });
+  const MON = BOOKED_MONDAY;
+  const { leaveRequestId: id } = await requestLeave(emp.ctx, { employmentId: emp.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: addDays(MON, 4), today: APPLY_ON });
   await decideLeave(mgr.ctx, { leaveRequestId: id, decision: 'approved', deciderEmploymentId: mgr.employmentId });
   await decideLeave(hr.ctx, { leaveRequestId: id, decision: 'approved', deciderEmploymentId: hr.employmentId });
   return { emp, mgr, hr, id, MON };
@@ -222,7 +222,7 @@ async function twoLevelApproved() {
 describe('D3 · a split row’s approval progress is the ROOT request’s chain', () => {
   it('first date given back: the survivor shows BOTH levels (Manager, then HR), not "Level 1 · Hana HR"', async () => {
     const { emp, mgr, hr, id, MON } = await twoLevelApproved();
-    const { cancellationRequestId } = await requestLeaveCancellation(emp.ctx, { leaveRequestId: id, cancelDates: [MON], reason: 'Trip moved', today: TODAY });
+    const { cancellationRequestId } = await requestLeaveCancellation(emp.ctx, { leaveRequestId: id, cancelDates: [MON], reason: 'Trip moved', today: APPLY_ON });
     await decideLeaveCancellation(mgr.ctx, { cancellationRequestId, decision: 'approved', deciderEmploymentId: mgr.employmentId });
     await decideLeaveCancellation(hr.ctx, { cancellationRequestId, decision: 'approved', deciderEmploymentId: hr.employmentId });
 
@@ -298,10 +298,10 @@ describe('D4 · rows of one application all show the application’s per-date ou
     await setLeaveApprovalPolicy(adminCtx(b), { companyId: b.companyId, levels: ['direct_manager'] });
     await owner.db.update(schema.leaveType).set({ counting: 'working_days', perDateApproval: true, employeeCancelApproved: true } as never).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
     await ledger(emp.employmentId, b.annualLeaveTypeId, 'accrual', 30, TODAY);
-    const MON = nextMonday(addDays(TODAY, 14));
+    const MON = BOOKED_MONDAY;
     const TUE = addDays(MON, 1);
     const WED = addDays(MON, 2);
-    const { leaveRequestId: id } = await requestLeave(emp.ctx, { employmentId: emp.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: WED, today: TODAY });
+    const { leaveRequestId: id } = await requestLeave(emp.ctx, { employmentId: emp.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: WED, today: APPLY_ON });
     await decideLeaveDates(mgr.ctx, {
       leaveRequestId: id,
       deciderEmploymentId: mgr.employmentId,
@@ -311,7 +311,7 @@ describe('D4 · rows of one application all show the application’s per-date ou
         { leaveDate: WED, decision: 'rejected', rejectReason: 'Audit week' },
       ],
     });
-    const { cancellationRequestId } = await requestLeaveCancellation(emp.ctx, { leaveRequestId: id, cancelDates: [MON], reason: 'Plans changed', today: TODAY });
+    const { cancellationRequestId } = await requestLeaveCancellation(emp.ctx, { leaveRequestId: id, cancelDates: [MON], reason: 'Plans changed', today: APPLY_ON });
     await decideLeaveCancellation(mgr.ctx, { cancellationRequestId, decision: 'approved', deciderEmploymentId: mgr.employmentId });
 
     const rows = (await listLeaveRequestsPage(emp.ctx, { employmentIds: [emp.employmentId], sort: 'start', dir: 'asc', limit: 10, offset: 0 })).rows;
@@ -333,7 +333,7 @@ describe('D4 · rows of one application all show the application’s per-date ou
     const plain = await person('Plain Employee', 'employee');
     await setReportingLine(adminCtx(b), { subordinateEmploymentId: plain.employmentId, managerEmploymentId: mgr.employmentId, lineType: 'administrative', validFrom: '2019-01-01' });
     await ledger(plain.employmentId, b.annualLeaveTypeId, 'accrual', 30, TODAY);
-    const { leaveRequestId: p } = await requestLeave(plain.ctx, { employmentId: plain.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: TUE, today: TODAY });
+    const { leaveRequestId: p } = await requestLeave(plain.ctx, { employmentId: plain.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: TUE, today: APPLY_ON });
     await decideLeaveDates(mgr.ctx, {
       leaveRequestId: p,
       deciderEmploymentId: mgr.employmentId,
@@ -401,9 +401,9 @@ describe('D7 · per-date rejection reasons are dates + reasons, never a joined s
     await ledger(emp.employmentId, b.annualLeaveTypeId, 'accrual', 30, TODAY);
     await setLeaveApprovalPolicy(adminCtx(b), { companyId: b.companyId, levels: ['direct_manager'] });
     await owner.db.update(schema.leaveType).set({ counting: 'working_days', perDateApproval: true } as never).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
-    const MON = nextMonday(addDays(TODAY, 14));
+    const MON = BOOKED_MONDAY;
     const TUE = addDays(MON, 1);
-    const { leaveRequestId: id } = await requestLeave(emp.ctx, { employmentId: emp.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: TUE, today: TODAY });
+    const { leaveRequestId: id } = await requestLeave(emp.ctx, { employmentId: emp.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: TUE, today: APPLY_ON });
     await decideLeaveDates(mgr.ctx, {
       leaveRequestId: id,
       deciderEmploymentId: mgr.employmentId,
@@ -426,7 +426,7 @@ describe('D7 · per-date rejection reasons are dates + reasons, never a joined s
     await setReportingLine(adminCtx(b), { subordinateEmploymentId: other.employmentId, managerEmploymentId: mgr.employmentId, lineType: 'administrative', validFrom: '2019-01-01' });
     await owner.db.update(schema.leaveType).set({ perDateApproval: false } as never).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
     await ledger(other.employmentId, b.annualLeaveTypeId, 'accrual', 30, TODAY);
-    const { leaveRequestId: w } = await requestLeave(other.ctx, { employmentId: other.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: MON, today: TODAY });
+    const { leaveRequestId: w } = await requestLeave(other.ctx, { employmentId: other.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: MON, today: APPLY_ON });
     await decideLeave(mgr.ctx, { leaveRequestId: w, decision: 'rejected', deciderEmploymentId: mgr.employmentId, rejectReason: 'Year-end close' });
     expect((await ownLeaveRejections(other.ctx, [w])).get(w)).toEqual({ reason: 'Year-end close', dates: [] });
     expect((await ownLeaveRejectionReasons(other.ctx, [w])).get(w)).toBe('Year-end close');

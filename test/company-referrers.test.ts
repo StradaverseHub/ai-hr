@@ -68,6 +68,7 @@ vi.mock('next-intl/server', async () => {
 
 import * as schema from '../db/schema';
 import { createApprovedRewardUnit } from './rewards-setup-fixture';
+import { grantRewardsWholeGroup } from './helpers/rewards-owner';
 import {classifyRewardCompany} from '../packs/rewards/company-classification';
 import {prepareCompanyOrganisationRun,companyOrganisationRunReport,decideCompanyOrganisationRun} from '../core/company-organisation';
 import { todayInKualaLumpur } from '../lib/hr-date';
@@ -221,7 +222,9 @@ describe('§1 the declared referrer set is the live schema', () => {
   });
 
   it('declares exactly the separately guarded company UUID-array reference',async()=>{
-    expect(COMPANY_REFERRERS.filter(r=>r.referenceKind==='uuid-array').map(({table,column,disposition,existsFunction})=>({table,column,disposition,existsFunction}))).toEqual([{table:'pay_component',column:'applied_company_ids',disposition:'other',existsFunction:'app.pay_component_company_in_use'}]);
+    expect(COMPANY_REFERRERS.filter(r=>r.referenceKind==='uuid-array').map(({table,column,disposition,existsFunction})=>({table,column,disposition,existsFunction}))).toEqual([{table:'pay_component',column:'applied_company_ids',disposition:'other',existsFunction:'app.pay_component_company_in_use'},{table:'leave_approval_rule',column:'company_ids',disposition:'other',existsFunction:'app.leave_approval_rule_company_in_use'}]);
+    const [ruleShape]=await owner.db.execute<{type:string}>(sql`select udt_name as type from information_schema.columns where table_schema='public' and table_name='leave_approval_rule' and column_name='company_ids'`);
+    expect(ruleShape.type).toBe('_uuid');
     const [shape]=await owner.db.execute<{type:string}>(sql`select udt_name as type from information_schema.columns where table_schema='public' and table_name='pay_component' and column_name='applied_company_ids'`);
     expect(shape.type).toBe('_uuid');
   });
@@ -961,18 +964,20 @@ describe('§4 only an administrator for the company can delete it', () => {
     const fns = [...new Set(COMPANY_REFERRERS.flatMap((r) => (r.deleteFunction ? [r.deleteFunction] : [])))];
     // 5851 added the Recruitment setup remover (stages, processes and archive reasons, which the app role
     // cannot DELETE); it is held to exactly the same definer/search_path/execute contract.
-    expect(fns).toEqual(['app.delete_unused_usage_snapshots', 'app.recruitment_delete_company_setup']);
+    // 8170 (3ce28eef) added the Rewards organisation sync's remover (its last seen list and detected changes).
+    expect(fns.sort()).toEqual(['app.delete_unused_usage_snapshots', 'app.recruitment_delete_company_setup', 'app.reward_org_delete_company']);
     const rows = (await owner.db.execute(sql`
       select p.proname, p.prosecdef, p.proconfig,
              has_function_privilege('ai_hr_app', p.oid, 'EXECUTE') as app_exec,
              exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0) as public_exec
         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-       where n.nspname = 'app' and p.proname in ('delete_unused_usage_snapshots', 'recruitment_delete_company_setup')
+       where n.nspname = 'app' and p.proname in ('delete_unused_usage_snapshots', 'recruitment_delete_company_setup', 'reward_org_delete_company')
        order by p.proname
     `)) as unknown as { proname: string; prosecdef: boolean; proconfig: string[]; app_exec: boolean; public_exec: boolean }[];
     expect(rows).toEqual([
       { proname: 'delete_unused_usage_snapshots', prosecdef: true, proconfig: ['search_path=pg_catalog, public, pg_temp'], app_exec: true, public_exec: false },
       { proname: 'recruitment_delete_company_setup', prosecdef: true, proconfig: ['search_path=pg_catalog, public, app, pg_temp'], app_exec: true, public_exec: false },
+      { proname: 'reward_org_delete_company', prosecdef: true, proconfig: ['search_path=pg_catalog, public, pg_temp'], app_exec: true, public_exec: false },
     ]);
   });
 });
@@ -1472,6 +1477,8 @@ describe('approved organisation and Rewards company retention',()=>{
  });
  it.each(['test_demo','alias'] as const)('retains native Rewards %s classification and canonical company without changing evidence',async disposition=>{
   await setModule(b.tenantId,'rewards','active');
+  // Board 6b85f06a (9010): classifying is HR Admin (Rewards) work; the Security Center administrator holds it as a Rewards grant.
+  await grantRewardsWholeGroup(b);
   const id=await bare(),canonical=disposition==='alias'?await bare():null;
   expect(await verdict(ADMIN(),id)).toBeNull();
   await classifyRewardCompany(ADMIN(),{companyId:id,disposition,canonicalCompanyId:canonical,reason:'Fictional verified designation retained for company deletion review'});

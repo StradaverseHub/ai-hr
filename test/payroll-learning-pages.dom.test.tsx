@@ -24,7 +24,7 @@ import th from '../messages/th.json';
 
 type Locale='en'|'ms'|'zh'|'vi'|'ta'|'th';
 const LOCALES:readonly Locale[]=['en','ms','zh','vi','ta','th'];
-const CATALOGUES={en,ms,zh,vi:vi_,ta,th};
+const CATALOGUES=typedCatalogues({en,ms,zh,vi:vi_,ta,th});
 const messagesFor=(locale:Locale)=>withAiCentre(locale,CATALOGUES[locale] as Record<string,unknown>) as Record<string,unknown>;
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'ta'|'th',session:null as unknown,reads:[] as string[],learned:null as unknown,learningSettings:null as unknown}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
@@ -102,6 +102,7 @@ import PayrollCyclePage from '../app/control-tower/loops/payroll-cycle/page';
 import SalaryLoopPage from '../app/control-tower/loops/payroll-cycle/salary/page';
 import AnomaliesPage from '../app/payroll/[batchId]/anomalies/page';
 import PayrollLoopSettingsPage from '../app/control-tower/loops/payroll-cycle/settings/page';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const TENANT='00000000-0000-4000-8000-0000000000a1';
 const SESSIONS={

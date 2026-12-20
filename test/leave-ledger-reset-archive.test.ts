@@ -34,6 +34,7 @@ import {
   listLeaveLedgerArchiveCaptures,
   listLeaveLedgerResetArchive,
 } from '../core/leave-ledger-archive';
+import { todayInKualaLumpur } from '../lib/hr-date';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 let b: Base;
@@ -188,7 +189,10 @@ describe('c8052ae3 — the capture writes a record that outlives the rows', () =
 
   it('flags a future-dated grant, because that is the row nobody expects to find', async () => {
     const emp = await hire('Ahmad', 'ahmad.c8052ae3@t.local');
-    await ledgerRow(emp.employmentId, { days: '60.00', effectiveOn: '2028-01-01' });
+    // 1 January two leave years ahead of today, the shape the production rows had (2028-01-01 seen in 2026). The
+    // capture flags a row dated AFTER next 1 January (migration 0416, against the database clock), so a fixed year
+    // stops being "future-dated" once the calendar reaches the year before it.
+    await ledgerRow(emp.employmentId, { days: '60.00', effectiveOn: `${Number(todayInKualaLumpur().slice(0, 4)) + 2}-01-01` });
     await capture(TAG, [b.annualLeaveTypeId]);
     const [row] = await archiveRows('ledger');
     expect(row.note).toMatch(/future-dated/i);

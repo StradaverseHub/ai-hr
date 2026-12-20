@@ -4,7 +4,7 @@ import {cleanup,render,screen} from '@testing-library/react';
 import {createTranslator} from 'next-intl';
 import en from '../messages/en.json';import ms from '../messages/ms.json';import zh from '../messages/zh.json';import ta from '../messages/ta.json';import th from '../messages/th.json';import viMessages from '../messages/vi.json';
 const m=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'ta'|'th'|'vi',global:false,enabled:true,legacy:vi.fn(),account:vi.fn(),identity:vi.fn(),module:vi.fn()}));
-const catalogues={en,ms,zh,ta,th,vi:viMessages};
+const catalogues=typedCatalogues({en,ms,zh,ta,th,vi:viMessages});
 vi.mock('../lib/scope',()=>({scopedSession:async()=>({s:{tenantId:'fixture',userId:'account-only-reviewer'},scopeIds:['00000000-0000-4000-8000-000000000001']})}));
 vi.mock('../lib/authz',()=>({requireModule:m.module}));
 vi.mock('../core/entitlements',()=>({isModuleEnabled:(_ctx:unknown,code:string,company?:string)=>code==='notifications'&&(company?m.enabled&&company==='00000000-0000-4000-8000-000000000001':m.global)}));
@@ -14,6 +14,7 @@ vi.mock('../lib/identity/provider',()=>({currentProviderSession:m.identity}));
 vi.mock('../app/me/notifications/actions',()=>({saveMyWorkflowEmailPreferences:vi.fn(),saveMyLetterEmailPreferences:vi.fn()}));
 vi.mock('next-intl/server',()=>({getLocale:async()=>m.locale,getTranslations:async()=>createTranslator({locale:m.locale,messages:catalogues[m.locale],namespace:'workflowEmail'})}));
 import Page from '../app/me/notifications/page';
+import {typedCatalogues} from './helpers/message-catalogues';
 const identity={issuer:'https://identity.fixture.test',subject:'verified-user',email:'verified@fixture.test',emailVerified:true};
 beforeEach(()=>{vi.clearAllMocks();m.locale='en';m.global=false;m.enabled=true;m.legacy.mockResolvedValue({employments:[],preferences:[],policy:[]});m.account.mockResolvedValue({preference:null,current:false,enabledByPolicy:false});m.identity.mockResolvedValue(identity);m.module.mockResolvedValue(undefined);});afterEach(cleanup);
 it.each(['en','ms','zh','ta','th','vi'] as const)('offers account-only Letters consent in %s through a company entitlement',async locale=>{

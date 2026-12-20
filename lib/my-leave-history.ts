@@ -135,6 +135,11 @@ export type ApprovalTrailFull = {
   submittedAt?: Date | null;
   /** The application's mixed per-date outcome, from its root's approval event. */
   perDateOutcome?: PerDateOutcomeInput | null;
+  /** 60c7dca0 — who filed it on the employee's behalf (Request on Behalf); absent when the employee did. */
+  submittedByName?: string | null;
+  /** 60c7dca0 — how the request's own final decision was taken (no step rows), and for whom. */
+  actingMode?: string | null;
+  onBehalfOfName?: string | null;
   steps: readonly {
     stepIndex: number;
     kind: string;
@@ -143,8 +148,23 @@ export type ApprovalTrailFull = {
     status: string;
     decidedByName: string | null;
     decidedAt: Date | null;
+    /** 60c7dca0 — how this level was decided, and for whom. Absent on levels decided before it was recorded. */
+    actingMode?: string | null;
+    onBehalfOfName?: string | null;
   }[];
 };
+
+/**
+ * 60c7dca0 — the decider's name as the history shows it: "Aida, on behalf of Ben (Approve on Behalf)", "Aida (HR, for
+ * Ben)", "Aida (stand-in for Ben)", or the name alone when the assigned approver decided or nothing was recorded.
+ */
+export function actingDeciderName(t: LeaveTranslate, name: string, actingMode: string | null | undefined, onBehalfOfName: string | null | undefined): string {
+  if (!onBehalfOfName) return name;
+  if (actingMode === 'on_behalf') return t('myLeave.actingOnBehalf', { name, approver: onBehalfOfName });
+  if (actingMode === 'administrator') return t('myLeave.actingAdministrator', { name, approver: onBehalfOfName });
+  if (actingMode === 'delegate') return t('myLeave.actingDelegate', { name, approver: onBehalfOfName });
+  return name;
+}
 
 /** core/my-leave.ts OwnCancellation, structurally. */
 export type CancellationInput = {
@@ -185,8 +205,13 @@ export function approverLine(
     if (cancellation?.automatic) return t('myLeave.cancelledAutomatically');
     return cancellation?.cancelledByName ? t('myLeave.cancelledBy', { name: cancellation.cancelledByName }) : null;
   }
-  const name = trail?.decidedByName;
-  if (!name) return null;
+  const decider = trail?.decidedByName;
+  if (!decider) return null;
+  // 60c7dca0 — the final decision's acting record: the request's own (no steps) or the last decided level's.
+  const lastDecided = [...(trail?.steps ?? [])].sort((a, b) => b.stepIndex - a.stepIndex).find((st) => st.status === 'approved' || st.status === 'rejected');
+  const name = trail?.steps?.length
+    ? actingDeciderName(t, decider, lastDecided?.actingMode, lastDecided?.onBehalfOfName)
+    : actingDeciderName(t, decider, trail?.actingMode, trail?.onBehalfOfName);
   return row.status === 'rejected' ? t('myLeave.rejectedBy', { name }) : t('myLeave.approvedBy', { name });
 }
 
@@ -222,7 +247,12 @@ export function approvalProgress(
     return lines;
   }
   const out: ProgressStepLine[] = [
-    { label: t('myLeave.progressSubmitted'), detail: fmtInstant(trail?.submittedAt ?? row.appliedOn), state: 'done' },
+    {
+      // 60c7dca0 — filed by someone else for the employee (Request on Behalf): say who.
+      label: trail?.submittedByName ? t('myLeave.progressSubmittedOnBehalf', { name: trail.submittedByName }) : t('myLeave.progressSubmitted'),
+      detail: fmtInstant(trail?.submittedAt ?? row.appliedOn),
+      state: 'done',
+    },
   ];
   const levelLabel = (level: number, kind: string | null, names: string[]) => {
     const role = kindLabel(kind);
@@ -240,9 +270,9 @@ export function approvalProgress(
   if (steps.length > 0) {
     steps.forEach((st, i) => {
       if (st.status === 'approved') {
-        out.push({ label: levelLabel(i + 1, st.kind, st.decidedByName ? [st.decidedByName] : []), detail: decidedAt('myLeave.progressApprovedAt', st.decidedAt), state: 'done' });
+        out.push({ label: levelLabel(i + 1, st.kind, st.decidedByName ? [actingDeciderName(t, st.decidedByName, st.actingMode, st.onBehalfOfName)] : []), detail: decidedAt('myLeave.progressApprovedAt', st.decidedAt), state: 'done' });
       } else if (st.status === 'rejected') {
-        out.push({ label: levelLabel(i + 1, st.kind, st.decidedByName ? [st.decidedByName] : []), detail: decidedAt('myLeave.progressRejectedAt', st.decidedAt), state: 'rejected' });
+        out.push({ label: levelLabel(i + 1, st.kind, st.decidedByName ? [actingDeciderName(t, st.decidedByName, st.actingMode, st.onBehalfOfName)] : []), detail: decidedAt('myLeave.progressRejectedAt', st.decidedAt), state: 'rejected' });
       } else {
         const current = i === firstPending;
         out.push({
@@ -258,7 +288,7 @@ export function approvalProgress(
     out.push({ label: levelLabel(1, line?.kind ?? null, line?.names ?? []), detail: t('myLeave.progressWaiting'), state: 'current' });
   } else if (trail?.decidedAt) {
     out.push({
-      label: levelLabel(1, null, trail.decidedByName ? [trail.decidedByName] : []),
+      label: levelLabel(1, null, trail.decidedByName ? [actingDeciderName(t, trail.decidedByName, trail.actingMode, trail.onBehalfOfName)] : []),
       detail: decidedAt(row.status === 'rejected' ? 'myLeave.progressRejectedAt' : 'myLeave.progressApprovedAt', trail.decidedAt),
       state: row.status === 'rejected' ? 'rejected' : 'done',
     });

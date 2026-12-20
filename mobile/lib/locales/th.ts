@@ -569,7 +569,7 @@ const messages: Record<MessageKey, string> = {
   attAskedOvertime: "ล่วงเวลา {hours}",
   attAskedClockData: "เสนอการลงเวลา {n} รายการ",
   attNoApplications: "คำขอเกี่ยวกับการเข้างานของคุณจะแสดงที่นี่",
-  attOvertimeOnWeb: "การยื่นและถอนแผนล่วงเวลาทำได้บนเว็บ",
+  attOvertimeOnWeb: 'หากต้องการถอนคำขอล่วงเวลานี้ ให้เปิดคำขอบนเว็บ',
   attAsked: "ที่ขอ",
   attPlanned: "ตามแผน",
   attSubmitted: "ส่งเมื่อ",

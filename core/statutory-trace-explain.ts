@@ -65,9 +65,24 @@ const scheduleShape = {
   employee: nonneg,
   employer: nonneg,
 };
-const socsoTrace = z.object({ ...scheduleShape, category: z.union([z.literal(1), z.literal(2)]), notApplicable: z.enum(['not_subject', 'category_none']).optional() });
+// Board f9b437f4 — a non-citizen on Auto carries how the category was chosen (the PERKESO entry age and where the entry
+// date came from). Optional: every other trace, and every trace written before, has none.
+const socsoCategoryBasis = z.object({
+  rule: z.literal('non_citizen_entry_age'),
+  entrySource: z.enum(['recorded', 'estimated_from_hire', 'unknown']),
+  entryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  entryAge: z.number().int().nonnegative().nullable(),
+});
+const socsoTrace = z.object({ ...scheduleShape, category: z.union([z.literal(1), z.literal(2)]), notApplicable: z.enum(['not_subject', 'category_none']).optional(),
+  categoryBasis: socsoCategoryBasis.optional() });
 const skbbkTrace = z.object({ ...scheduleShape, notApplicable: z.enum(['not_subject', 'not_in_ruleset']).optional() });
 const eisTrace = z.object({ ...scheduleShape, notApplicable: z.enum(['age_60_plus', 'non_citizen', 'category_none', 'not_eligible']).optional() });
+// Board f9b437f4 revision 3 — who SOCSO and EIS treated as Malaysian, and why. Optional: every trace written before
+// revision 3 has none (those followed EPF citizenship, and the explanation says so from `epf.citizenship`).
+const socsoEisResidency = z.object({
+  residency: z.enum(['malaysian', 'permanent_resident', 'foreign']),
+  basis: z.enum(['nationality', 'nationality_blank', 'pr_tick']),
+});
 const amounts = z.object({
   epfEmployee: nonneg, epfEmployer: nonneg, socsoEmployee: nonneg, socsoEmployer: nonneg,
   socsoSkbbk: nonneg, eisEmployee: nonneg, eisEmployer: nonneg,
@@ -92,6 +107,7 @@ const traceSchema = z.object({
   socso: socsoTrace,
   skbbk: skbbkTrace,
   eis: eisTrace,
+  socsoEisResidency: socsoEisResidency.optional(),
   items: z.array(line),
   run: z.object({
     kind: z.enum(['single', 'additional', 'restate', 'post_employment']),

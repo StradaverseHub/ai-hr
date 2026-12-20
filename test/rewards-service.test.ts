@@ -15,6 +15,7 @@ import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModu
 import { dispatchNotificationsFromSweep, renderRewardRouted } from '../core/notifications';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { lockLeaveDependenciesTx } from '../core/leave-dependency-lock';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 const today = todayInKualaLumpur(), year = Number(today.slice(0, 4));
 describe('Rewards persistence, authorization and atomic enactment', () => {
@@ -69,12 +70,13 @@ describe('Rewards persistence, authorization and atomic enactment', () => {
   it.each([
     ['  Current Rewards unit  ', 'Current Rewards unit'],
     ['', 'HQ'],
-    [null, 'HQ'],
-  ] as const)('uses the canonical unit label or code across setup, review, configuration and pending work (%s)', async (label, expected) => {
+    ['   ', 'HQ'],
+  ] as const)('5785648f: uses the unit name or code across setup, review, configuration and pending work (%s)', async (name, expected) => {
     // Actual app reproduction: the selector showed the current label while both review headings
     // and the review list showed a different legacy name for this same retained unit UUID.
     const before = await view();
-    await owner.db.update(schema.businessUnit).set({ label, name: 'Legacy unit name must not display' }).where(eq(schema.businessUnit.id, before.unit.businessUnitId));
+    // Board 5785648f: Business Units show by name, falling back to their code; the short label never displays.
+    await owner.db.update(schema.businessUnit).set({ name, label: 'GLABEL' }).where(eq(schema.businessUnit.id, before.unit.businessUnitId));
     expect((await rewardSetupChoices(admin, [b.companyId])).units.find(row => row.id === before.unit.businessUnitId)?.name).toBe(expected);
     expect((await listRewardUnits(admin, [b.companyId])).find(row => row.id === unitId)?.unit).toBe(expected);
     expect((await getRewardConfiguration(admin, unitId)).name).toBe(expected);
@@ -162,8 +164,14 @@ describe('Rewards persistence, authorization and atomic enactment', () => {
     const [adminPerson] = await owner.db.insert(schema.person).values({ tenantId: b.tenantId, fullName: 'Configuration administrator', primaryEmail: 'admin@rewards.test' }).returning();
     const userId = await createAppUser(b.tenantId, adminPerson.id, 'hr_admin');
     const otherAdmin = { ...admin, userId, personId: adminPerson.id, roles: ['hr_admin'] as SessionContext['roles'], grants: undefined };
+    // Board 6b85f06a (9010): a Security Center administrator reads and acts in Rewards only through the HR Admin (Rewards) grant the carry-over keeps.
+    await keepCarriedRewardsAdmin(otherAdmin);
     await expect(getRewardUnit(otherAdmin, unitId)).rejects.toThrow(/Rewards role does not permit/);
-    await expect(getRewardSeniorMembership(otherAdmin, unitId)).rejects.toThrow(/Rewards role does not permit/);
+    // 44c00a5d: a group-wide HR Admin holds full set-up rights, the Senior plan list included (a delegated Group Rewards
+    // view for that one command). It still shows no pay: the roster rows carry no salary or amount field.
+    const senior = await getRewardSeniorMembership(otherAdmin, unitId);
+    expect(senior.rows.length).toBeGreaterThan(0);
+    expect(JSON.stringify(senior)).not.toMatch(/cents|salary|basic|amount/i);
     const config = await getRewardConfiguration(otherAdmin, unitId);
     expect(config.canManageMembers).toBe(true);
     expect(config.canConfigure).toBe(false);
@@ -195,7 +203,7 @@ describe('Rewards persistence, authorization and atomic enactment', () => {
   it('enforces tenant, live membership, module and read-only boundaries', async () => {
     const v = await view();
     await expect(saveRewardEntry(actors.pbp!, unitId, v.unit.revision, v.rows[0].id, v.rows[0].recommendation)).rejects.toThrow(/cannot edit|not found/);
-    // cd72f915: the last active BU CEO cannot be removed, so a second holder keeps the seat covered.
+    // cd72f915: the last active Company CEO cannot be removed, so a second holder keeps the seat covered.
     await setRewardMember(admin, unitId, v.unit.revision, actors.ctro!.userId!, 'bu');
     await setRewardMember(admin, unitId, (await view()).unit.revision, actors.bu!.userId!, 'bu', true);
     await expect(getRewardUnit(actors.bu!, unitId)).rejects.toThrow(/not found|removed/);
@@ -235,11 +243,11 @@ describe('Rewards persistence, authorization and atomic enactment', () => {
     expect(await withTenant(actors.bu!, tx => rewardNotificationRecipients(tx, unitId, 'bg'))).toEqual([]);
     expect(await withTenant(system, tx => rewardNotificationRecipients(tx, unitId, 'ctro'))).toEqual([]);
   });
-  it('allows BU case decisions but refuses a classification or rating change', async () => {
+  it('refuses Company CEO case decisions (112d05a0: Group Rewards decides with the PBP) and classification changes', async () => {
     const v = await getRewardUnit(actors.bu!, unitId), e = v.rows[0];
-    await saveRewardEntry(actors.bu!, unitId, v.unit.revision, e.id, e.recommendation, { ...e.facts, erDecision: 'in', caseReason: 'Reviewed with the people business partner' });
+    await expect(saveRewardEntry(actors.bu!, unitId, v.unit.revision, e.id, e.recommendation, { ...e.facts, erDecision: 'in', caseReason: 'Reviewed with the people business partner' })).rejects.toThrow(/Group Rewards records PIP and ER decisions/);
     const fresh = await getRewardUnit(actors.bu!, unitId);
-    expect(fresh.rows[0].facts.erDecision).toBe('in');
+    expect(fresh.rows[0].facts.erDecision).toBe(e.facts.erDecision);
     await expect(saveRewardEntry(actors.bu!, unitId, fresh.unit.revision, e.id, e.recommendation, { ...fresh.rows[0].facts, confidentiality: 'ec' })).rejects.toThrow(/Only Group Rewards/);
   });
   it('does not serialize own-person or EC reward rows to unauthorized viewers', async () => {
@@ -367,7 +375,7 @@ describe('Rewards persistence, authorization and atomic enactment', () => {
   // WP-F (RW-131): Returned is derived from the latest decision, never a stored stage.
   describe('derived Returned state', () => {
     const submit = async (who: RewardRole = 'bu', id = unitId) => decideRewardUnit(actors[who]!, id, (await getRewardUnit(actors[who]!, id)).unit.revision, 'submit', 'Reviewed recommendations');
-    it('shows a BG return to the BU CEO and the BG reviewer with reason, actor and date; resubmission clears it', async () => {
+    it('shows a BG return to the Company CEO and the BG reviewer with reason, actor and date; resubmission clears it', async () => {
       const before = Date.now();
       expect(await submit()).toBe('bg');
       const rev = (await getRewardUnit(actors.bg!, unitId)).unit.revision;
@@ -409,7 +417,9 @@ describe('Rewards persistence, authorization and atomic enactment', () => {
       const mine = await returnedRewardUnits(actors.bu!);
       expect(mine).toHaveLength(1);
       expect(mine[0]).toMatchObject({ id: unitId, toSeat: 'bu', reason: 'Merit for the sales team needs a rethink', kind: 'annual' });
-      expect(Object.keys(mine[0]).sort()).toEqual(['actorName', 'cycle', 'id', 'kind', 'name', 'reason', 'returnedAt', 'toSeat']);
+      // Board f25224d0: the company and its calendar due date feed the v42 bell line; still no pay.
+      expect(Object.keys(mine[0]).sort()).toEqual(['actorName', 'company', 'cycle', 'due', 'id', 'kind', 'name', 'reason', 'returnedAt', 'toSeat']);
+      expect(mine[0].company).toBeTruthy();
       expect(await returnedRewardUnits(actors.bu!, [b.companyId])).toHaveLength(1);
       expect(await returnedRewardUnits(actors.bu!, [])).toEqual([]);
       for (const who of ['pbp', 'gr', 'bg'] as const) expect(await returnedRewardUnits(actors[who]!)).toEqual([]);
@@ -433,7 +443,7 @@ describe('Rewards persistence, authorization and atomic enactment', () => {
       expect((await returnedRewardUnits(actors.bg!)).map(u => [u.id, u.toSeat])).toEqual([[childId, 'bg']]);
       expect((await returnedRewardUnits(actors.bu!)).map(u => u.id)).not.toContain(childId);
     });
-    it('notifies the BU CEO that the review was returned, without amount or reason', async () => {
+    it('notifies the Company CEO that the review was returned, without amount or reason', async () => {
       await setModule(b.tenantId, 'notifications', 'active');
       const [buEmployment]=await owner.db.select({employmentId:schema.employment.id}).from(schema.employment)
         .where(and(eq(schema.employment.tenantId,b.tenantId),eq(schema.employment.personId,actors.bu!.personId!)));

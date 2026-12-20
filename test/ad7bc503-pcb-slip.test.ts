@@ -63,6 +63,7 @@ import { MY_RELIEFS } from '../localization/my/statutory-tables';
 import { hireEmployee } from '../core/org';
 import { setStatutoryProfileMY, setTaxProfileMY } from '../localization/my/statutory';
 import { pcbSlipData } from '../app/payroll/pcb-detail/slip-data';
+import { pcbLhdnSteps } from '../app/payroll/pcb-detail/lhdn-steps';
 import { tp1Relief } from '../db/schema';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
@@ -804,29 +805,42 @@ describe('ad7bc503 — the download is the screen’s own model, behind the scre
     // r372 — pinned against the ORDERED LIST instead of against a substring in this file, which is
     // strictly more than the substring asserted: it is now a claim about what the document CONTAINS and
     // in what order, checked for the screen and the paper at once. See test/r372-pcb-sequence.test.ts.
-    expect(shared, 'the deducted total still gets its own labelled line here').toContain("t('finalPcb')");
+    // 84c6bd0d — the summary, floor, [D] and lettered-steps cards became rows of the ONE 9.2 LHDN Steps
+    // table (app/payroll/pcb-detail/lhdn-steps.ts), which both surfaces paint. So the deducted total's own
+    // labelled line, and the five figures below, are pinned on that shared model — behaviourally for the
+    // total — and the document is pinned to paint that model.
     const headings = pcbDetailLayout({
       explanation: richRun(),
       worksheet: pcbWorksheet(richRun(), null),
       slip: [],
       closing: pcbClosingSections(richRun()),
     }).map((e) => e.heading);
-    for (const key of ['summaryHeading', 'stepAHeading', 'floorHeading', 'netHeading', 'stepsHeading']) {
+    for (const key of ['stepAHeading', 'lhdnStepsHeading']) {
       expect(headings, `the document must carry ${key}`).toContain(key);
     }
+    expect(shared, 'the document paints the shared LHDN Steps model').toContain('pcbLhdnSteps(');
+    expect(code(VIEW), 'and so does the screen').toContain('pcbLhdnSteps(');
+    const fmt = { b2: (v: number) => v.toFixed(2), pct: (r: number) => `${r * 100}%`, int: (v: number) => `${v}` };
+    const steps = pcbLhdnSteps(richRun(), fmt);
+    const total = steps.find((st) => st.step === 5)?.rows.find((r) => r.id === 'total');
+    expect(total?.caption, 'the deducted total still gets its own labelled line').toBe('finalPcb');
+    expect(total?.emphasis).toBe('final');
+    expect(total?.result).toEqual({ kind: 'money', amount: richRun().pcbSystem });
     for (const label of ['formulaLabel', 'substitutedLabel', 'calculationLabel']) {
       expect(shared, `the document must carry the ${label} row`).toContain(`t('${label}')`);
     }
     // The five figures the reporter's own requirement named, which had no line on the document at all.
+    const model = code('app/payroll/pcb-detail/lhdn-steps.ts');
     for (const member of ['mtdNormalCalc', 'mtdAdditionalCalc', 'zakatLeftover', 'totalTaxYear', 'totalMtdYear']) {
-      expect(shared, `the document must carry trace.${member}`).toContain(member);
+      expect(model, `the shared model must carry trace.${member}`).toContain(member);
     }
     // ⚠️ AND IT IS THE SCREEN'S OWN ASSEMBLY, NOT A SECOND COPY. Both surfaces call `pcbFormulaBlocks`; an
     // expression written out a second time in shared.ts is the drift this file's header refuses.
     expect(shared, 'one assembly').toContain('pcbFormulaBlocks(');
     expect(code(VIEW), 'and the screen paints the same one').toContain('pcbFormulaBlocks(');
-    // Neither surface may assemble an expression of its own: the four substituted strings live in one file.
-    for (const f of [VIEW, SHARED]) {
+    // Neither surface — nor the shared model (84c6bd0d) — may assemble an expression of its own: the
+    // substituted strings live in one file, formulas.ts.
+    for (const f of [VIEW, SHARED, 'app/payroll/pcb-detail/lhdn-steps.ts']) {
       expect(code(f), `${f} must not assemble an expression of its own`).not.toContain('max( 0,');
     }
   });

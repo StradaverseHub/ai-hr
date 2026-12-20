@@ -38,6 +38,8 @@ function codeOnly(src: string): string {
 
 const PDF = 'app/payroll/pcb-detail/shared.ts';
 const SCREEN = 'app/payroll/pcb-detail/pcb-detail-view.tsx';
+// 84c6bd0d — the shared LHDN Steps model that carries the 9.2 C row for both surfaces.
+const STEPS = 'app/payroll/pcb-detail/lhdn-steps.ts';
 
 describe('PCB detail — a missing child count renders "Not recorded", never "null" and never blank', () => {
   it('the comment stripper actually strips, so this suite cannot pass on its own prose', () => {
@@ -70,8 +72,14 @@ describe('PCB detail — a missing child count renders "Not recorded", never "nu
     );
     // BOTH sites, counted. The screen prints the count twice (Step 1 [A] and the relief breakdown) and
     // fixing one of them is how this defect survived r364 in the first place.
+    // 84c6bd0d — the relief breakdown is now the C row of the LHDN Step 1 table, whose model
+    // (app/payroll/pcb-detail/lhdn-steps.ts) both the screen and the PDF paint. So the second site moved
+    // there: one guard left in the view (9.1), and one in the shared model, each counted.
     const guarded = src.match(/trace\?\.childCount\s*!=\s*null/g) ?? [];
-    expect(guarded.length, `${SCREEN} must guard BOTH childCount rows, found ${guarded.length}`).toBe(2);
+    expect(guarded.length, `${SCREEN} must guard its 9.1 childCount row, found ${guarded.length}`).toBe(1);
+    const model = codeOnly(read(STEPS));
+    expect(model, `${STEPS} stringifies the trace instead of the field`).not.toMatch(/\bt\s*\?\s*\{\s*kind:\s*'count',\s*count:\s*t\.childCount/);
+    expect((model.match(/\bt\?\.childCount\s*!=\s*null/g) ?? []).length, `${STEPS} must guard its C row`).toBe(1);
   });
 
   it('the kernel still refuses to invent a zero, which is what makes the render guards necessary', () => {

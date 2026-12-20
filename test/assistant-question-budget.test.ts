@@ -11,12 +11,15 @@ import {resolveActiveAiConfig} from '../core/ai-config';
 import {bindAiSpendTaskTx} from '../core/ai-spend-task';
 import {assistantQuestionBudgetBinding} from '../core/assistant-question-budget';
 import {openaiAdapter} from '../lib/ai/providers/openai';
-import {todayInKualaLumpur} from '../lib/hr-date';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {createDatabaseHrDay} from './helpers/database-hr-day';
 let base:Base,ctx:SessionContext;
 const end={text:'{"version":1,"mode":"insufficient","code":"no_verified_facts"}',stop:'end' as const,toolCalls:[],usage:{inputTokens:5,outputTokens:7,cachedInputTokens:0},usageReported:true};
+// question_day is the day PostgreSQL reserves on (app.assistant_question_budget_reserve): keep each case on one database day.
+const hrDay=createDatabaseHrDay({pinNode:false});let today:string;
 beforeAll(migrateTestDb);afterAll(closeAll);
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllEnvs();});
+beforeEach(async context=>{today=await hrDay.pin(context);},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
 beforeEach(async()=>{
  await resetDb();base=await seedBase();await setModule(base.tenantId,'assistant','active');
  ctx={...await entitledCtx(base,['hr_admin']),grants:[{role:'hr_admin',companyId:null}]};
@@ -26,7 +29,7 @@ beforeEach(async()=>{
  vi.spyOn(openaiAdapter,'converse').mockImplementation(async(_cfg,args)=>{const first=args.turns[0];if(first?.role!=='user')throw Error('Expected one fixed native catalogue turn');const catalogue=JSON.parse(first.content) as {reads:{read:number;cards:{card:number;facts:{fact:number;available:boolean}[]}[]}[]};for(const read of catalogue.reads)for(const card of read.cards){const fact=card.facts.find(fact=>fact.available);if(fact)return {...end,text:JSON.stringify({version:1,mode:'answer',blocks:[{kind:'fact',read:read.read,card:card.card,fact:fact.fact}]})};}throw Error('Expected a nonempty native capability catalogue');});
 });
 async function budget(daily:number,monthly=1_000_000){
- await owner.db.insert(s.assistantBudget).values({tenantId:base.tenantId,monthlyTokenCeiling:monthly,perUserDailyQuestions:daily,effectiveFrom:todayInKualaLumpur()})
+ await owner.db.insert(s.assistantBudget).values({tenantId:base.tenantId,monthlyTokenCeiling:monthly,perUserDailyQuestions:daily,effectiveFrom:today})
   .onConflictDoUpdate({target:[s.assistantBudget.tenantId,s.assistantBudget.effectiveFrom],targetWhere:sql`archived_at is null`,set:{monthlyTokenCeiling:monthly,perUserDailyQuestions:daily}});
 }
 const transport=()=>{const converse=openaiAdapter.converse;if(!converse)throw Error('Missing fictional conversation adapter');return vi.mocked(converse);};
@@ -45,7 +48,7 @@ describe('atomic Malaysia-day Assistant question quota',()=>{
   }finally{release.resolve();await first;}
   const call=transport().mock.calls[0][1];expect(call.tools).toEqual([]);expect(call.cacheKey).toBeUndefined();expect(JSON.stringify(call.turns)).not.toContain('show assistant capabilities');
   const [row]=await quotaRows();expect(row.exchange_id).toBeTruthy();expect(row.accounted_tokens).toBe('12');
-  expect(row.question_day).toBe(todayInKualaLumpur());expect(row.period).toBe(row.question_day.slice(0,7));
+  expect(row.question_day).toBe(today);expect(row.period).toBe(row.question_day.slice(0,7));
  });
  it('counts existing model-run token holds even in unpriced mode before admitting another question',async()=>{
   await budget(10);const entered=deferred(),release=deferred();
@@ -104,7 +107,7 @@ describe('atomic Malaysia-day Assistant question quota',()=>{
  });
  it('does not let caller-supplied dates move quota day or usage period',async()=>{
   await budget(1);await askAssistant(ctx,{question:'show assistant capabilities',now:new Date(Date.now()+86_400_000)});
-  const [row]=await quotaRows();expect(row.question_day).toBe(todayInKualaLumpur());
+  const [row]=await quotaRows();expect(row.question_day).toBe(today);
   const [usage]=await owner.db.select().from(s.assistantUsage).where(eq(s.assistantUsage.tenantId,base.tenantId));expect(usage.period).toBe(row.period);
  });
  it('keeps quota metadata private and refuses foreign roots, duplicate reservations and forged configuration copies',async()=>{

@@ -318,6 +318,9 @@ export async function payslipPdfStrings(p: {
       // calculation. Resolved here, once, like every other label — the two routes cannot differ.
       hourUnit: t('hourUnit'),
       hoursUnit: t('hoursUnit'),
+      // 0f4f9b77 — a line keyed in Minutes says so ("90 minutes"); nothing is converted to hours.
+      minuteUnit: t('minuteUnit'),
+      minutesUnit: t('minutesUnit'),
       otLegs: {
         workday: t('otLegWorkday'),
         rest_day: t('otLegRestDay'),

@@ -37,8 +37,16 @@ const nativeReaders:NotificationRecipientReaders<Reader>={
  // Configuration notices have no native fact owner yet.
  rewardPlanCompanyAdded:unsupported,
  rewardPlanRebound:unsupported,
+ rewardReviewCancelled:unsupported,
  rewardConfigChanged:unsupported,
  rewardLimitsReapplied:unsupported,
+ rewardBranchInputsChanged:unsupported,
+ rewardEligibilityChanged:unsupported,
+ rewardOffcycleOpened:unsupported,
+ // 182c7136 / 88e26a6f: no native fact owner yet (the sync's run and route readers are SQL definers).
+ rewardDataUpdated:unsupported,
+ rewardDataFinal:unsupported,
+ rewardDataSyncFailed:unsupported,
  leaveSubmitted:unsupported,
  leaveCancellationSubmitted:unsupported,
  overtimeSubmitted:unsupported,
@@ -63,6 +71,9 @@ const nativeReaders:NotificationRecipientReaders<Reader>={
  payrollClosed:(r,e)=>ids(r,e,'payroll-audience'),
  approvalChase:()=>unsupported,
  bulkJobInitiator:unsupported,
+ supportDesk:unsupported,
+ // 6e7d2d2f: the 10180 SQL definer has no native fact owner yet.
+ payrollSubmissionNotice:unsupported,
 };
 /** Closed source-owned support, not permission or an installation receipt.
  * Unknown/missing metadata never falls back to subject audience. */
@@ -82,8 +93,15 @@ export const nativeNotificationReaderSupport:Readonly<Record<keyof NotificationR
  rewardApproved:true,
  rewardPlanCompanyAdded:false,
  rewardPlanRebound:false,
+ rewardReviewCancelled:false,
  rewardConfigChanged:false,
  rewardLimitsReapplied:false,
+ rewardBranchInputsChanged:false,
+ rewardEligibilityChanged:false,
+ rewardOffcycleOpened:false,
+ rewardDataUpdated:false,
+ rewardDataFinal:false,
+ rewardDataSyncFailed:false,
  leaveSubmitted:false,
  leaveCancellationSubmitted:false,
  overtimeSubmitted:false,
@@ -108,6 +126,8 @@ export const nativeNotificationReaderSupport:Readonly<Record<keyof NotificationR
  payrollClosed:true,
  approvalChase:false,
  bulkJobInitiator:false,
+ supportDesk:false,
+ payrollSubmissionNotice:false,
 });
 export function nativeNotificationRecipeImplemented(spec:Pick<NotificationSpec<Reader>,'recipientAudience'|'recipientPort'>,version:2|3){
  if(spec.recipientAudience==='subject'||spec.recipientAudience==='none')return true;

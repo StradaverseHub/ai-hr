@@ -86,7 +86,7 @@ Review membership, stage, confidentiality and own-record exclusions control row 
 
 ## Open the reviews workspace
 
-Use [Rewards reviews](/rewards/reviews) for the review list and [Rewards](/rewards) for the dashboard. A review appears only within your assigned role and company scope. Opening configuration or reading public guidance does not grant access to employee recommendations, budgets or approvals. Review the current preparation status and evidence on the native page before making a recommendation or confirming a review action.
+Use [Approvals › List](/rewards/approvals?view=list) for the review list (Reward Desk › Approvals, List view) and [Rewards](/rewards) for the Reward Desk Home. A review appears only within your assigned role and company scope. Opening configuration or reading public guidance does not grant access to employee recommendations, budgets or approvals. Review the current preparation status and evidence on the native page before making a recommendation or confirming a review action.
 
 ## Configuration changes and the change log
 

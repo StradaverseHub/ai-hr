@@ -478,8 +478,8 @@ describe('deleteLeaveType and the entitlement layer, after 4fdb69b2 made the del
    */
   it('cascades the entitlement template when the type has no leave history', async () => {
     const ctx = adminCtx(b);
-    const lt = await createLeaveType(ctx, { code: `SPECIAL${randomUUID().slice(0, 4)}`, name: 'Special leave' });
-    const spare = await createLeaveType(ctx, { code: `SPARE${randomUUID().slice(0, 4)}`, name: 'Spare' });
+    const lt = await createLeaveType(ctx, { category: 'extended', code: `SPECIAL${randomUUID().slice(0, 4)}`, name: 'Special leave' });
+    const spare = await createLeaveType(ctx, { category: 'operational', code: `SPARE${randomUUID().slice(0, 4)}`, name: 'Spare' });
     await deleteLeaveType(ctx, { id: spare.id });
 
     const tpl = await createEntitlementTemplate(ctx, {
@@ -503,7 +503,7 @@ describe('deleteLeaveType and the entitlement layer, after 4fdb69b2 made the del
     // This is the half that replaces the old assertion, and it is the one that actually protects the
     // ledger. A configured type that somebody has taken leave under cannot be deleted at all.
     const ctx = adminCtx(b);
-    const lt = await createLeaveType(ctx, { code: `USED${randomUUID().slice(0, 4)}`, name: 'Used leave' });
+    const lt = await createLeaveType(ctx, { category: 'operational', code: `USED${randomUUID().slice(0, 4)}`, name: 'Used leave' });
     await createEntitlementTemplate(ctx, {
       leaveTypeId: lt.id,
       name: 'Used table',

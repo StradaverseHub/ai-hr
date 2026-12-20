@@ -1,7 +1,9 @@
 import { isTxnUnit } from '../lib/payroll-transaction-units';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
-import {individualTxnPricingMarkerTx,priceIndividualTxnInputTx,type IndividualCalculationMethod} from '../packs/payroll/individual-calculation';
+import {individualTxnPricingMarkerTx,preloadIndividualTxnPricingTx,priceIndividualTxnInputTx,profileDailyRateEntryOf,type IndividualCalculationMethod} from '../packs/payroll/individual-calculation';
 import { assertPayComponentCompaniesTx } from './pay-component-company';
+import { profileDailyRateDate, TxnQuantityRequiredError, type IndividualTxnEntryStyle } from './pay-components';
+import { payRuleAcceptsMinutes, payRuleInputUnit, type PayRule } from './pay-rule';
 import {payrollEmploymentEnd,payrollEmploymentPredicate,type PayrollEligibilityRun} from './payroll-employment-eligibility';
 /**
  * 1.2.2 Individual Transaction (ADR-0056, amended by f1564110 Phase 2) — a pure dated one-off payroll
@@ -52,6 +54,7 @@ import {
   type BatchScope,
 } from './payroll';
 import { employedByCompanyDuring } from './employment-company';
+import { PayrollExclusionCoversPeriodError, payrollExclusionCoversPeriodTx } from './payroll-exclusion';
 import { settingEnabled } from './entitlements';
 import { isTransactionEffectiveDate } from '../lib/transaction-effective-date';
 import {lockNativePayrollPeriodsTx,lockNativePayrollBatchPeriodTx} from './payroll-period-lock';
@@ -80,7 +83,7 @@ export { TXN_UNITS, isTxnUnit, type TxnUnit } from '../lib/payroll-transaction-u
  * it would be furniture with no behaviour behind it. The vocabulary and the uniqueness guard exist so
  * that work is a writer, not a schema change.
  */
-export const TXN_SOURCES = ['manual', 'attendance', 'leave', 'import', 'system'] as const;
+export const TXN_SOURCES = ['manual', 'attendance', 'leave', 'import', 'system', 'submission'] as const;
 export type TxnSource = (typeof TXN_SOURCES)[number];
 export const isTxnSource = (v: unknown): v is TxnSource => TXN_SOURCES.includes(v as TxnSource);
 /** A stored `source` as the application reads it. NULL means 'manual' — never "unknown". */
@@ -103,7 +106,8 @@ export class InvalidTxnKindError extends Error {
   }
 }
 
-/** Thrown when an entry's `unit` is not one of the five supported units. */
+/** Thrown when an entry's `unit` is not one of TXN_UNITS (lib/payroll-transaction-units.ts), or (0f4f9b77) is Minutes on
+ *  a pay item whose own rule prices the quantity but reads no keyed hours or days (payRuleAcceptsMinutes). */
 export class InvalidTxnUnitError extends Error {
   constructor(public readonly unit: string) {
     super(`"${unit}" is not a valid individual-transaction unit.`);
@@ -129,8 +133,8 @@ export class InvalidTxnDateError extends Error {
 }
 
 /**
- * ad6ed930 — the Effective Date is after the employee's last day (payrollEmploymentEnd: the earliest of termination,
- * resignation and last working date). The Individual Transaction window caps its date picker there for convenience;
+ * ad6ed930 — the Effective Date is after the employee's last day (payrollEmploymentEnd: the earlier of termination
+ * and resignation date, else the last working date — 7da649d3). The Individual Transaction window caps its date picker there for convenience;
  * this is the server's refusal, with the date, so the window can say "This employee left on …". `leftOn` is ISO.
  */
 export class TxnAfterLeavingDateError extends Error {
@@ -444,10 +448,16 @@ const COMPONENT_KIND_TO_TXN_KIND: Record<string, TxnKind | undefined> = {
 };
 
 /** Validate a batch of (componentId, txnKind) pairs in ONE query. Throws InvalidTxnComponentError /
- *  ComponentRequiredError per the Phase-3 rules; returns silently when every pair is valid. */
+ *  ComponentRequiredError per the Phase-3 rules; returns silently when every pair is valid.
+ *
+ *  0f4f9b77 — the same read refuses a Minutes row on a pay item that does not take Minutes (payRuleAcceptsMinutes): an
+ *  item priced per hour or per day says which quantity it needs (TxnQuantityRequiredError, the refusal the screen and
+ *  the import already give for a missing Hours or Days), and a "Calculated by Formula" item that reads no keyed
+ *  quantity refuses the unit (InvalidTxnUnitError). Every write path reaches this check, so no ledger row is ever
+ *  priced by a rule from minutes. */
 async function assertTxnComponents(
   tx: Tx,
-  rows: Array<{ kind: TxnKind; componentId?: string | null }>,
+  rows: Array<{ kind: TxnKind; componentId?: string | null; unit?: string | null }>,
   // Create paths require a component on payable rows when the pay flag is on; the EDIT path passes false
   // (patching a legacy componentless row is not a NEW payable row — it keeps folding with defaults).
   // Was `= individualTxnPayEnabled()` — a DEFAULT ARGUMENT reading process.env. That cannot survive
@@ -464,7 +474,7 @@ async function assertTxnComponents(
   const ids = [...new Set(rows.map((r) => r.componentId).filter((v): v is string => v != null))];
   if (ids.length === 0) return;
   const comps = await tx
-    .select({ id: payComponent.id, code: payComponent.code, kind: payComponent.kind, archivedAt: payComponent.archivedAt, pendingInputKind: payComponent.pendingInputKind })
+    .select({ id: payComponent.id, code: payComponent.code, kind: payComponent.kind, archivedAt: payComponent.archivedAt, pendingInputKind: payComponent.pendingInputKind, rule: payComponent.rule })
     .from(payComponent)
     .where(inArray(payComponent.id, ids));
   const byId = new Map(comps.map((c) => [c.id, c]));
@@ -475,6 +485,10 @@ async function assertTxnComponents(
     if (c.archivedAt != null) throw new InvalidTxnComponentError('archived');
     assertPayComponentReady(c);
     if (COMPONENT_KIND_TO_TXN_KIND[c.kind] !== r.kind) throw new InvalidTxnComponentError('kind_mismatch');
+    if (r.unit === 'minutes' && !payRuleAcceptsMinutes(c.rule as PayRule | null)) {
+      const needs = payRuleInputUnit(c.rule as PayRule | null);
+      throw needs ? new TxnQuantityRequiredError(needs) : new InvalidTxnUnitError(r.unit);
+    }
   }
 }
 
@@ -490,7 +504,7 @@ export type TxnTarget = { batchId: string } | { companyId: string; payPeriod: st
 async function resolveTxnTarget(
   tx: Tx,
   ctx: SessionContext,
-  p: { batchId?: string | null; companyId?: string | null; payPeriod?: string | null },
+  p: { batchId?: string | null; companyId?: string | null; payPeriod?: string | null; intendedCycleId?: string | null },
 ): Promise<{
   batchId: string | null;
   companyId: string;
@@ -514,6 +528,16 @@ async function resolveTxnTarget(
   const [co] = await tx.select({ id: company.id }).from(company).where(eq(company.id, p.companyId)).limit(1);
   if (!co) throw new MissingTxnTargetError();
   await lockNativePayrollPeriodsTx(tx,ctx,[{companyId:p.companyId,payPeriod:p.payPeriod}]);
+  // 124a979e — A MONTH WHOSE RUN IS ALREADY PROCESSED. A period-keyed row waits for attach-on-generate, which runs
+  // when that month's run is generated (core/payroll.ts) and, after that, only for an employee ADDED to the run. Keyed
+  // after the collecting run was processed, the row was therefore left waiting for nothing: neither marked nor paid
+  // by a reprocess. It is now written ONTO that run exactly as a row keyed against the run is (scope check, widening
+  // prompt and the recalculation mark included); a closed or still-processing run refuses the save
+  // (BatchNotDraftError, "the run is closed") instead of parking the money. A draft run still collects the row when
+  // it is generated, so a month with a draft (or no) run is unchanged. The period lock above is the same key the run
+  // owners take, so the run cannot be processed between this read and the write.
+  const collecting = await collectingRunForPeriodTx(tx, { companyId: p.companyId, payPeriod: p.payPeriod, intendedCycleId: p.intendedCycleId ?? null });
+  if (collecting) return resolveTxnTarget(tx, ctx, { batchId: collecting });
   return {
     batchId: null,
     companyId: p.companyId,
@@ -523,6 +547,35 @@ async function resolveTxnTarget(
     runType: null,
     payrollCycleId: null,
   };
+}
+
+/**
+ * 124a979e — the run that already took (or would take) a period-keyed row for this month, when it is past draft: the
+ * one the row's cycle collects under `collectableCycleIds` (core/payroll.ts) — the REGULAR run for a row that names no
+ * cycle or a regular-mapped one, else the run opened under the row's own cycle. Null when no such run exists or one
+ * of them is still a draft (a draft collects the row when it is generated). One indexed read of the month's runs.
+ */
+async function collectingRunForPeriodTx(
+  tx: Tx,
+  p: { companyId: string; payPeriod: string; intendedCycleId: string | null },
+): Promise<string | null> {
+  const cycle = p.intendedCycleId && /^[0-9a-f-]{36}$/i.test(p.intendedCycleId) ? p.intendedCycleId : null;
+  const runs = await tx
+    .select({ id: payrollBatch.id, status: payrollBatch.status, runType: payrollBatch.runType })
+    .from(payrollBatch)
+    .where(and(
+      eq(payrollBatch.companyId, p.companyId),
+      eq(payrollBatch.payPeriod, p.payPeriod),
+      cycle
+        ? or(
+          eq(payrollBatch.payrollCycleId, cycle),
+          and(eq(payrollBatch.runType, 'regular'), sql`exists(select 1 from ${payrollCycle} c where c.id=${cycle}::uuid and c.company_id=${p.companyId}::uuid and c.run_type='regular')`),
+        )
+        : eq(payrollBatch.runType, 'regular'),
+    ))
+    .orderBy(asc(payrollBatch.createdAt), asc(payrollBatch.id));
+  if (runs.length === 0 || runs.some((r) => r.status === 'draft')) return null;
+  return runs[0].id;
 }
 
 export type IndividualTxnRow = {
@@ -658,6 +711,10 @@ export type IndividualTxnDetail = {
   /** 792053e5 pricing marker. Lets Edit tell a priced amount (quantity is the input) from a raw input; see
    *  lib/pay-formula-input.ts. */
   pricingSource?: string | null;
+  /** 7fbcc1e0 (plan revision 2) — how the row was keyed, for the one thing it decides: the date a daily-paid employee's
+   *  profile daily rate is read on when the row is edited. `daily` only for a row the profile rate priced as a Day by
+   *  day line (its pricing marker says so); every other row is edited as a Lump Sum, the single form's own style. */
+  entry?: IndividualTxnEntryStyle;
   notes: string | null;
   /** c11e81aa — the configured Pay Cycle this row was saved against, or null when it named none. The
    *  Edit form prefills its Pay Cycle from this; attach-on-generate routes the row by it. */
@@ -704,6 +761,7 @@ export function getIndividualTxn(ctx: SessionContext, p: { id: string }): Promis
         unit: payrollIndividualTxn.unit,
         calculationMethod: payrollIndividualTxn.calculationMethod,
         pricingSource: payrollIndividualTxn.pricingSource,
+        pricingRef: payrollIndividualTxn.pricingRef,
         notes: payrollIndividualTxn.notes,
         intendedCycleId: payrollIndividualTxn.intendedCycleId,
         batchStatus: payrollBatch.status,
@@ -713,9 +771,11 @@ export function getIndividualTxn(ctx: SessionContext, p: { id: string }): Promis
       .where(eq(payrollIndividualTxn.id, p.id))
       .limit(1);
     if (!row) return null;
-    const { batchStatus, ...rest } = row;
+    // The reference itself (a rule hash or a formula revision) does not cross to the screen; only the entry style.
+    const { batchStatus, pricingRef, ...rest } = row;
     return {
       ...rest,
+      entry: (row.pricingSource === 'pay_item_rule' ? profileDailyRateEntryOf(pricingRef) : null) ?? 'lump',
       // The write guard is "unattached, or attached to a batch in WRITABLE_BATCH_STATUSES"
       // (loadWritableBatch throws otherwise). Anything else — a closed run, or a status this build does not
       // know — is reported as not editable, because the mistake that matters is offering an edit the
@@ -757,7 +817,7 @@ export function createIndividualTxn(
     if (p.unit != null && !isTxnUnit(p.unit)) throw new InvalidTxnUnitError(p.unit);
     // Phase 3 — component pick: validated (exists / not archived / kind match), and REQUIRED for a new
     // payable (earning/deduction) row while INDIVIDUAL_TXN_PAY_ENABLED is on.
-    await assertTxnComponents(tx, [{ kind: p.kind, componentId: p.componentId }], individualTxnPayEnabled(ctx));
+    await assertTxnComponents(tx, [{ kind: p.kind, componentId: p.componentId, unit: p.unit }], individualTxnPayEnabled(ctx));
     const target = await resolveTxnTarget(tx, ctx, p);
     assertTransactionDate(p.txnDate);
     // C3 backstop on the unattached path too: the employment must belong to the target company (the batch
@@ -769,6 +829,10 @@ export function createIndividualTxn(
       .limit(1);
     if (!emp || emp.companyId !== target.companyId) {
       throw new CompanyMismatchError(emp?.companyId ?? 'unknown', target.companyId);
+    }
+    // Board 6c833a14 — never keyed for a month the employee is excluded from payroll in full.
+    if ((await payrollExclusionCoversPeriodTx(tx, { employmentIds: [p.employmentId], companyId: target.companyId, period: target.payPeriod })).size) {
+      throw new PayrollExclusionCoversPeriodError(target.payPeriod);
     }
     await assertPayComponentCompaniesTx(tx, ctx, [{componentId:p.componentId, employmentId:p.employmentId, effectiveDate:p.txnDate}]);
     const [row] = await tx
@@ -1157,6 +1221,13 @@ export function createIndividualTxnsBulk(
      * pay keep their existing rules (omitted ⇒ unchanged).
      */
     refuseAfterLeavingDate?: boolean;
+    /**
+     * 7fbcc1e0 (plan revision 2) — how the rows were keyed: `lump` (the single form, the Lump Sum import layout) or
+     * `daily` (the Day by day grid, the withdrawn Day by Day layout). Given, a row the employee's profile daily rate
+     * priced carries a marker naming it, so open-run re-pricing reads the rate on the same date the entry did.
+     * Omitted ⇒ no such marker, exactly as before (back pay, rewards and other module writers).
+     */
+    entry?: IndividualTxnEntryStyle;
   },
 ): Promise<{ ids: string[]; widenedEmploymentIds: string[] }> {
   return withTenant(ctx, (tx) => createIndividualTxnsBulkTx(tx, ctx, p));
@@ -1236,6 +1307,10 @@ export async function createIndividualTxnsBulkTx(
     // (earning/deduction) row REQUIRES a component while INDIVIDUAL_TXN_PAY_ENABLED is on.
     await assertTxnComponents(tx, validated, individualTxnPayEnabled(ctx));
     if (p.refuseAfterLeavingDate) await assertTxnDatesWithinEmploymentTx(tx, employmentIds, validated.map((r) => r.txnDate));
+    // Board 6c833a14 — one set-based read: no payee may be excluded from payroll for the whole month.
+    if ((await payrollExclusionCoversPeriodTx(tx, { employmentIds, companyId: targetCompanyId, period: payPeriod })).size) {
+      throw new PayrollExclusionCoversPeriodError(payPeriod);
+    }
 
     await assertPayComponentCompaniesTx(tx, ctx, employmentIds.flatMap(employmentId => validated.map(row => ({componentId:row.componentId,employmentId,effectiveDate:row.txnDate}))));
 
@@ -1243,6 +1318,13 @@ export async function createIndividualTxnsBulkTx(
     // each row's subjectEmploymentId / payload employmentId names the right payee.
     const ids: string[] = [];
     const pricingRules:Parameters<typeof individualTxnPricingMarkerTx>[3]=new Map();
+    // 7fbcc1e0 — the marker's Pay Item rules in one read (it read them per item before) and, for an item priced at the
+    // employee's own daily rate, those employees' rates on the lines' dates in one more, so no line reads its own.
+    // 7fbcc1e0 (plan revision 2) — and the same read covers Days rows on pay items with no calculation of their own, on
+    // the date their profile daily rate is read (the entry style's), so a grid of a daily-paid employee's days is one read.
+    const dailyRates=await preloadIndividualTxnPricingTx(tx,ctx,employmentIds.flatMap(eid=>validated.filter(r=>r.calculationMethod===undefined&&r.componentId)
+      .map(r=>({componentId:r.componentId??null,employmentId:eid,txnDate:r.txnDate,
+        ...(p.entry?{unit:r.unit??null,quantity:r.quantity??null,profileDate:profileDailyRateDate(p.entry,payPeriod,r.txnDate)}:{})}))),pricingRules);
     for (const eid of employmentIds) {
       for (const r of validated) {
         const priced=r.calculationMethod===undefined?null:await priceIndividualTxnInputTx(tx,ctx,{
@@ -1255,7 +1337,7 @@ export async function createIndividualTxnsBulkTx(
         // saved formula. A typed amount is never marked; see individualTxnPricingMarkerTx.
         const marker=await individualTxnPricingMarkerTx(tx,ctx,{componentId:r.componentId??null,employmentId:eid,companyId:targetCompanyId,payPeriod,txnDate:r.txnDate,
           quantity:r.quantity??null,unit:r.unit??null,amount:priced?.amount??r.amount,calculationMethod:priced?.calculationMethod??null,
-          formulaRevisionId:priced&&'formulaRevisionId' in priced?priced.formulaRevisionId:null},pricingRules);
+          formulaRevisionId:priced&&'formulaRevisionId' in priced?priced.formulaRevisionId:null,...(p.entry?{entry:p.entry}:{})},pricingRules,dailyRates);
         const [row] = await tx
           .insert(payrollIndividualTxn)
           .values({
@@ -1467,6 +1549,10 @@ export function updateIndividualTxn(
     /** ad6ed930 — as on createIndividualTxnsBulk: refuse MOVING the Effective Date after the employee's last day. A
      *  row already dated there stays editable (its other fields), so saved transactions keep working as before. */
     refuseAfterLeavingDate?: boolean;
+    /** 7fbcc1e0 (plan revision 2) — as on createIndividualTxnsBulk: the edit was keyed through an entry screen, so a
+     *  row its profile daily rate priced is marked. The row's own style (`entry` on IndividualTxnDetail) is the one
+     *  to pass; omitted ⇒ no such marker, exactly as before. */
+    entry?: IndividualTxnEntryStyle;
   },
 ): Promise<{ id: string }> {
   return withTenant(ctx, async (tx) => {
@@ -1496,7 +1582,7 @@ export function updateIndividualTxn(
         : PAYABLE_TXN_KINDS.includes(nextKind)
           ? existing.componentId
           : null;
-    await assertTxnComponents(tx, [{ kind: nextKind, componentId: nextComponentId }], false);
+    await assertTxnComponents(tx, [{ kind: nextKind, componentId: nextComponentId, unit: p.unit === undefined ? existing.unit : p.unit }], false);
     await assertPayComponentCompaniesTx(tx, ctx, [{componentId:nextComponentId,employmentId:existing.employmentId,effectiveDate:nextDate}]);
     // c11e81aa — the company comes from the ROW (attached rows get it from their batch either way), so a
     // cycle from another company is refused here rather than stored and acted on at generate time.
@@ -1538,7 +1624,7 @@ export function updateIndividualTxn(
         ?{pricingSource:existing.pricingSource,pricingRef:existing.pricingRef,pricedAt:existing.pricedAt}
         :await individualTxnPricingMarkerTx(tx,ctx,{componentId:nextComponentId??null,employmentId:existing.employmentId,companyId:batch?.companyId??existing.companyId!,payPeriod,
           txnDate:nextDate,quantity:nextQuantity,unit:(patch.unit!==undefined?patch.unit:existing.unit) as string|null,amount:Number(patch.amount??existing.amount),
-          calculationMethod:nextMethod,formulaRevisionId:priced&&'formulaRevisionId' in priced?priced.formulaRevisionId:null});
+          calculationMethod:nextMethod,formulaRevisionId:priced&&'formulaRevisionId' in priced?priced.formulaRevisionId:null,...(p.entry?{entry:p.entry}:{})});
       Object.assign(patch,marker);
     }
     if (Object.keys(patch).length > 0) {

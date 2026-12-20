@@ -7,7 +7,8 @@ import { getSession } from '@/lib/session';
 import { scopedAdmin } from '@/lib/scope';
 import { batchHeader, createAdditionalRun, createBatch, preProcessAdvisoryForSelection, updateBatchScope, type PreProcessAdvisory } from '@/core/payroll';
 import { getActivePayrollCycle } from '@/core/payroll-cycle';
-import { allowedCompanies, payrollProcessEmployeeCount, payrollProcessEmployeeSelection, listEmployeesForPayrollRun, type PayrollRunEmployeeRow } from '@/core/read';
+import { payrollProcessEmployeeCount, payrollProcessEmployeeSelection, listEmployeesForPayrollRun, type PayrollRunEmployeeRow } from '@/core/read';
+import { PAYROLL_COMPANY_REFUSED_HREF, assertPayrollCompanies, isPayrollCompanyAccessRefused, payrollScreenCompanies } from '@/core/payroll-company-access';
 import {
   companiesMissingCycle,
   encodeRunGroupResult,
@@ -40,6 +41,28 @@ function resultFromSuffix(raw: FormDataEntryValue | null): string {
   return back === '/payroll' ? '' : `&from=${encodeURIComponent(back)}`;
 }
 
+/** Board 3a58ec92 — where a refused request lands: Payroll Process with one plain message that names no company. */
+const REFUSED = PAYROLL_COMPANY_REFUSED_HREF;
+
+/**
+ * Board 3a58ec92 — every company id a request names must be one this person administers payroll for. The client list
+ * is only ever the screen's own (payroll-administered companies), so anything else is an edited request: it is refused
+ * as a whole and recorded (core/payroll-company-access.ts). Redirecting callers turn the refusal into REFUSED.
+ */
+async function requirePayrollCompanies(s: Awaited<ReturnType<typeof getSession>>, companyIds: readonly string[], payPeriod?: string) {
+  return assertPayrollCompanies(s, companyIds, { surface: 'payroll_process', ...(payPeriod && /^\d{4}-\d{2}$/.test(payPeriod) ? { payPeriod } : {}) });
+}
+
+/** Runs the check; a refusal (already recorded) answers null so the caller can redirect outside any try. */
+async function refusedRedirect<T>(check: () => Promise<T>): Promise<T | null> {
+  try {
+    return await check();
+  } catch (e) {
+    if (isPayrollCompanyAccessRefused(e)) return null;
+    throw e;
+  }
+}
+
 /** Step 2 population (plan §2) — fetched by the client once company(ies) + period are chosen. Accepts one
  *  or more company ids so the multi-company run's Step-2 list spans every selected company (3653d14b). */
 export async function fetchPayrollRunEmployees(
@@ -50,6 +73,7 @@ export async function fetchPayrollRunEmployees(
   const s = await getSession();
   const ids = (Array.isArray(companyIds) ? companyIds : [companyIds]).filter(Boolean);
   if (ids.length === 0 || !/^\d{4}-\d{2}$/.test(payPeriod)) return [];
+  await requirePayrollCompanies(s, ids, payPeriod);
   return listEmployeesForPayrollRun(s, ids, payPeriod,payrollCycleId);
 }
 
@@ -76,6 +100,7 @@ export async function validatePayrollSelection(input: {
   const s = await getSession();
   const companyIds = (input.companyIds ?? []).filter(Boolean);
   if (companyIds.length === 0 || !/^\d{4}-\d{2}$/.test(input.payPeriod)) return EMPTY_ADVISORY;
+  await requirePayrollCompanies(s, companyIds, input.payPeriod);
   const employmentIds = (input.employmentIds ?? []).filter(Boolean);
   return preProcessAdvisoryForSelection(s, {
     companyIds,
@@ -98,6 +123,7 @@ export async function checkPayrollCycleReadiness(input: {
   const s = await getSession();
   const companyIds = (input.companyIds ?? []).filter(Boolean);
   if (companyIds.length === 0) return [];
+  await requirePayrollCompanies(s, companyIds);
   return companiesMissingCycle(s, companyIds, input.intendedRunType);
 }
 
@@ -130,6 +156,7 @@ export async function checkUnattachedForSelection(input: {
   intendedRunType?: IntendedRunType;
 }): Promise<UnattachedHolderRow[]> {
   const s = await getSession();
+  await requirePayrollCompanies(s, (input.companyIds ?? []).filter(Boolean), input.payPeriod);
   return unattachedHoldersOutsideSelection(s, input);
 }
 
@@ -146,6 +173,7 @@ export async function createRunAction(formData: FormData) {
   const payrollCycleId = String(formData.get('payrollCycleId') || '');
   const paymentDate = String(formData.get('paymentDate') || '');
   const submittedEmploymentIds = formData.getAll('employmentIds').map(String).filter(Boolean);
+  if (!(await refusedRedirect(() => requirePayrollCompanies(s, [companyId], payPeriod)))) redirect(REFUSED);
 
   // ADR-0069: resolve the selected cycle server-side and derive runType/remarks from the ROW — the client
   // only submits the id, and a stale/cross-company/archived id can never reach the kernel (defence in
@@ -234,6 +262,9 @@ export async function resumeRunAction(formData: FormData) {
   const touched = String(formData.get('filtersTouched')) === 'true';
   const submittedEmploymentIds = formData.getAll('employmentIds').map(String).filter(Boolean);
   const scope = touched && submittedEmploymentIds.length ? { employmentIds: submittedEmploymentIds } : undefined;
+  // Board 3a58ec92 — the run must belong to a company this person administers payroll for, before anything is written.
+  const before = await batchHeader(s, batchId);
+  if (before && !(await refusedRedirect(() => requirePayrollCompanies(s, [before.batch.companyId], before.batch.payPeriod)))) redirect(REFUSED);
   try {
     // Only re-set scope when the admin actually touched the selection; an untouched resume leaves the
     // existing scope as-is (no needless write, no spurious removal cleanup).
@@ -253,8 +284,9 @@ export async function resumeRunAction(formData: FormData) {
   }
   const batch = data.batch;
   const persistedScope = (batch.scope ?? null) as { employmentIds?: string[] } | null;
-  const companyName =
-    (await allowedCompanies(s)).find((c) => c.id === batch.companyId)?.name ?? batch.companyId;
+  const administered = await refusedRedirect(() => requirePayrollCompanies(s, [batch.companyId], batch.payPeriod));
+  if (!administered) redirect(REFUSED);
+  const companyName = administered.get(batch.companyId) ?? batch.companyId;
   const employeesSelected = persistedScope?.employmentIds?.length
     ? persistedScope.employmentIds.length
     : await payrollProcessEmployeeCount(s, batch.companyId);
@@ -279,9 +311,10 @@ export async function resumeRunAction(formData: FormData) {
  * button when the admin selected one, several, or ALL companies in Step 1. Composes the existing per-company
  * primitives via `startMultiCompanyPayroll` (NO kernel change) and lands on the new Step-3 result page.
  *
- * "All my companies" is resolved to the admin's ACTIVE company-context scope here (scopedAdmin → scopeIds:
- * allowedCompanies ∩ the company_scope cookie) — matching the UI's scoped list and never wider — and every
- * explicit id is re-intersected against allowedCompanies inside the orchestrator (hazard 1). The per-company
+ * "All my companies" is resolved to the screen's own company list here (board 3a58ec92: the payroll-administered
+ * companies within scopedAdmin's role-covered scope ∩ the company_scope cookie) — matching the UI's list and never
+ * wider — and every explicit id is refused unless payroll-administered, then re-checked inside the orchestrator
+ * (hazard 1). The per-company
  * failure handling (hazard 2 — one company failing never aborts the run) lives there too.
  */
 export async function runMultiCompanyAction(formData: FormData) {
@@ -305,13 +338,14 @@ async function submitRunGroup(formData:FormData,mode:'draft'|'process') {
     redirect(`/payroll/process?error=${encodeURIComponent('Select a valid payroll month.')}`);
   }
 
-  // "All my companies" resolves to the admin's ACTIVE scope server-side (the client list is only a hint); an
-  // explicit selection is re-intersected against allowedCompanies inside the orchestrator, so both paths are
-  // bounded to what this administrator may run.
-  const companyIds = selectAll ? scopeIds : submittedCompanyIds;
+  // "All my companies" resolves server-side to the screen's own list (board 3a58ec92: the companies this person
+  // administers payroll for within the active admin scope); the client list is only a hint. An explicit selection
+  // naming any other company is refused as a whole and recorded, and the orchestrator re-checks every id again.
+  const companyIds = selectAll ? (await payrollScreenCompanies(s, scopeIds)).map((company) => company.id) : submittedCompanyIds;
   if (companyIds.length === 0) {
     redirect(`/payroll/process?error=${encodeURIComponent('Select at least one company to process.')}`);
   }
+  if (!(await refusedRedirect(() => requirePayrollCompanies(s, companyIds, payPeriod)))) redirect(REFUSED);
 
   const input = {
     companyIds,

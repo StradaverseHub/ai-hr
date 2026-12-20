@@ -9,7 +9,7 @@
  *   c. Statutory non-regression: basicSalary KEEPS its monthly-equivalent semantics — the TOIL
  *      First-Schedule wage gate reads it, never rate_amount (pinned in both directions).
  *   d. D4 period boundary: a mid-period pay-mode change is rejected; a boundary one is accepted; a
- *      mid-period AMOUNT change still day-weight-blends exactly as today (salaryIncrementProration).
+ *      mid-period AMOUNT change is paid part by part (d8da094f: the standard; the old switch is ignored).
  *   e. A dated daily→monthly conversion leaves the historical row's own settings untouched.
  *   f. D2 (NOT NULL, no policy fallback): reprocessing a run after the policy was edited yields the same
  *      figures — the engine reads compensation, not the mutable policy.
@@ -339,8 +339,7 @@ describe('d — D4 period-boundary rule (mode changes only; amounts keep mid-per
     });
     expect((await effectivePayStructure(a, e.employmentId))?.payMode).toBe('daily');
 
-    // Amount-only mid-period revision still day-weight-blends (1c salaryIncrementProration) exactly as
-    // today: (3100 × 15 + 6200 × 16) / 31 = 4700 for an increment effective 2026-05-16.
+    // Amount-only mid-period revision is paid part by part (d8da094f), whatever the retired switch says: (3100 × 15 + 6200 × 16) / 31 = 4700 for an increment effective 2026-05-16.
     const e2 = await seedPayable('BlendEmp', 3100);
     const { id: blendPol } = await createPolicy(a, {
       companyId: b.companyId,

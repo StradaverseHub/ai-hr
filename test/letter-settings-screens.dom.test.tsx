@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import {createTranslator} from 'next-intl';
 import en from '../messages/en.json';import ms from '../messages/ms.json';import zh from '../messages/zh.json';import th from '../messages/th.json';import ta from '../messages/ta.json';import viMessages from '../messages/vi.json';
 const mocks=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'th'|'ta'|'vi',access:vi.fn(),policies:vi.fn(),assets:vi.fn(),policy:vi.fn(),readiness:vi.fn(),save:vi.fn(),upload:vi.fn()}));
-const catalogues={en,ms,zh,th,ta,vi:viMessages};
+const catalogues=typedCatalogues({en,ms,zh,th,ta,vi:viMessages});
 vi.mock('../lib/authz',()=>({requireModule:async()=>({})}));
 vi.mock('../lib/scope',()=>({scopedSession:async()=>({s:{tenantId:'fixture',userId:'actual-user'},scopeIds:['00000000-0000-4000-8000-000000000001']})}));
 vi.mock('../core/letters',()=>({letterCompanyAccess:mocks.access,listLetterPolicies:mocks.policies,listLetterSettingAssets:mocks.assets,getLetterPolicy:mocks.policy,readLetterSettingsReadiness:mocks.readiness}));
@@ -16,6 +16,7 @@ vi.mock('next/navigation',()=>({notFound:()=>{throw new Error('NOT_FOUND');}}));
 vi.mock('next-intl/server',()=>({getLocale:async()=>mocks.locale,getTranslations:async(namespace:'letters.automation'|'letters.settings'|'letters.errors'|'letters.templates'|'letters.fields')=>{const c=catalogues[mocks.locale];return createTranslator({locale:mocks.locale,messages:{letters:{automation:c.letters.automation,settings:c.letters.settings,errors:c.letters.errors,templates:c.letters.templates,fields:c.letters.fields}},namespace});}}));
 import SettingsPage from '../app/letters/settings/page';
 import PolicyPage from '../app/letters/settings/policy/page';
+import {typedCatalogues} from './helpers/message-catalogues';
 const companyId='00000000-0000-4000-8000-000000000001',signerId='00000000-0000-4000-8000-000000000002',imageId='00000000-0000-4000-8000-000000000003',otherId='00000000-0000-4000-8000-000000000004';
 function configured(){return {id:'policy',category:'confirmation',ordinal:4,enabled:true,policy:{version:1,stages:[{key:'signatory',label:'Configured final signatory',userIds:[signerId],allowDelegation:false}],signatoryUserId:signerId,signingMode:'authenticated',signatureAssetId:null,letterheadAssetId:null,referenceFormat:'HR/{YYYY}/{SEQ:6}',retentionDays:365,sensitiveLinkMinutes:15,acknowledgement:'acknowledge',approvalDueHours:48,acknowledgementDueDays:7,reminderHours:24,escalationUserId:null,portalNotifications:false,emailNotifications:false},people:[{id:signerId,name:'Fictional current signatory'}],appearance:{letterhead_name:null,signature_name:null}};}
 beforeEach(()=>{cleanup();vi.clearAllMocks();mocks.locale='en';mocks.access.mockResolvedValue([{id:companyId,name:'Fictional company',read:true,settings:true,approve:true},{id:'outside',name:'Outside context',settings:true,approve:true}]);mocks.policy.mockResolvedValue(configured());mocks.policies.mockResolvedValue({rows:[{...configured(),createdAt:new Date('2026-01-01T00:00:00Z')}],nextCursor:null});mocks.assets.mockResolvedValue({rows:[],nextCursor:null});mocks.readiness.mockResolvedValue({publicOrigin:true,notifications:true,email:true});mocks.save.mockResolvedValue({error:'stale'});mocks.upload.mockResolvedValue({error:'invalid',detail:'png'});});

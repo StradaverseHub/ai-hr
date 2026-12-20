@@ -1,5 +1,6 @@
 'use client';
 import {DEFAULT_MAYBANK_PAYMENT_SETTINGS} from '@/lib/maybank-payment-settings';
+import {ALLIANCE_DESCRIPTION_MAX,ALLIANCE_FILE_CATEGORIES,ALLIANCE_OUTPUTS,DEFAULT_ALLIANCE_PAYMENT_SETTINGS,savedAllianceSettings} from '@/lib/alliance-payment-settings';
 import { CompanyDisplayGroupFields } from './company-display-group-fields';
 import type { CompanyDisplayGroup, CompanyDisplayGroupOption } from '@/lib/company-display-group';
 
@@ -17,6 +18,7 @@ import { MY_BANKS, myBankLabel } from '@/lib/my-banks';
 import { salaryFileBankGroups, type SalaryFileCapability } from '@/lib/salary-file-capabilities';
 import { accountLast4 } from '@/lib/bank-account-last4';
 import { STATUTORY_AUTHORITIES } from '@/lib/statutory-authorities';
+import type { SavedSignatory } from '@/lib/signatory-candidate';
 // 15e5bd93 rev 2 (r353) — the marks and the r226 filing-field map moved to lib/, because the reporter's
 // approved rev-2 redesign gives the statutory bodies a DEDICATED screen and both that screen and this
 // panel's read-only list must agree about a body's logo and about which of the three filing numbers is
@@ -175,6 +177,7 @@ export type PanelBankProfile = {
   currency: string;
   isPrimary: boolean;
   maybankPaymentSettings?:import('@/lib/maybank-payment-settings').MaybankPaymentSettings|null;
+  alliancePaymentSettings?:unknown;
   fileContactName?:string|null;fileContactPhone?:string|null;fileStateCode?:string|null;requirePayeeIdCheck?:boolean;
 };
 
@@ -196,14 +199,13 @@ export type PanelStatutoryAuthority = {
   signatoryPersonId: string | null;
 };
 /**
- * An ACTIVE employee of this company — the authorised-signatory picker is company-scoped.
- *
- * 3c2f55d7 rev 2 — `employeeCode` is carried so the picker can be SEARCHED by Employee ID as well as by
- * name (the reporter asked for both). The scope rule is unchanged: the service still refuses to newly
- * appoint anyone who is not an active employee of THIS company, so widening this list would only produce
- * saves that fail.
+ * Board 3c2cbc4e — a body's SAVED authorised signatory, as the shared signatory owner describes them
+ * (core/statutory-signatory.ts): name, Employee ID, position, company and whether they are still active, wherever
+ * they work. It replaced the list of this company's active employees the picker used to filter in the browser
+ * (3c2f55d7 rev 2): the picker now asks the server as the administrator types, across every company they manage.
+ * No IC or e-mail: the screens do not show them, so they never reach the browser.
  */
-export type PanelSignatory = { personId: string; name: string; employeeCode: string | null };
+export type PanelSignatory = SavedSignatory;
 
 const badge = {
   amber:
@@ -251,7 +253,7 @@ function BankAccountForm({
   profile: PanelBankProfile | null;
   onCancel?: () => void;
 }) {
-  const t = useTranslations('admin.organization'),mb=useTranslations('maybankPayment');
+  const t = useTranslations('admin.organization'),mb=useTranslations('maybankPayment'),ab=useTranslations('alliancePayment');
   const p = profile;
   const bankGroups = salaryFileBankGroups(salaryFileCapabilities);
   // Legacy-tolerant: a stored bank key no longer in the master is still offered so editing any OTHER field
@@ -283,6 +285,14 @@ function BankAccountForm({
         </select>
       </Field>
       {selectedBank==='maybank'&&<fieldset className="space-y-3 sm:col-span-2"><input type="hidden" name="maybankSettingsPresent" value="1"/><legend className="font-medium">{mb('settings')}</legend><Field label={mb('version')}><select name="maybankVersion" aria-label={mb('version')} defaultValue={p?.maybankPaymentSettings?.version??DEFAULT_MAYBANK_PAYMENT_SETTINGS.version} className={inputCls}><option value="7.4">Maybank2E-RC V7.4</option></select></Field><p className="text-xs text-muted-foreground">{mb('hashHelp')}</p><Field label={mb('hashArrangement')}><select name="maybankHashMode" aria-label={mb('hashArrangement')} defaultValue={p?.maybankPaymentSettings?.hashMode??DEFAULT_MAYBANK_PAYMENT_SETTINGS.hashMode} className={inputCls}><option value="unconfirmed">{mb('unconfirmed')}</option><option value="not-required">{mb('noHash')}</option></select></Field><div className="grid gap-3 sm:grid-cols-3"><Field label={t('ocbcContactName')}><input name="fileContactName" defaultValue={p?.fileContactName??''} maxLength={40} className={inputCls}/></Field><Field label={t('ocbcContactPhone')}><input name="fileContactPhone" defaultValue={p?.fileContactPhone??''} maxLength={20} className={inputCls}/></Field><Field label={mb('stateCode')}><select name="fileStateCode" aria-label={mb('stateCode')} defaultValue={p?.fileStateCode??''} className={inputCls}><option value="">{mb('notConfigured')}</option>{[['01','Johor'],['02','Kedah'],['03','Kelantan'],['04','Melaka'],['05','Negeri Sembilan'],['06','Pahang'],['07','Pulau Pinang'],['08','Perak'],['09','Perlis'],['10','Selangor'],['11','Terengganu'],['12','Sabah'],['13','Sarawak'],['14','Wilayah Persekutuan']].map(([code,name])=><option key={code} value={code}>{code} · {name}</option>)}</select></Field></div><Field label={mb('zakatClass')}><select name="maybankZakatClass" aria-label={mb('zakatClass')} defaultValue={p?.maybankPaymentSettings?.zakatClassification??'1'} className={inputCls}>{[['1','Pendapatan'],['2','Harta'],['3','Perniagaan'],['4','Sumbangan Wajib'],['5','Wakaf Potongan Gaji']].map(([code,name])=><option key={code} value={code}>{code} · {name}</option>)}</select></Field><p className="text-xs text-muted-foreground">{mb('mappingHelp')}</p></fieldset>}
+      {/* 6b7f4edf: Alliance BizSmart settings, saved against this account only. Each category's output is its own
+          choice: Text, Excel or not produced (every layout is built since stage 3). */}
+      {selectedBank==='alliance_bank'&&(()=>{const saved=savedAllianceSettings(p?.alliancePaymentSettings)??DEFAULT_ALLIANCE_PAYMENT_SETTINGS;return <fieldset className="space-y-3 sm:col-span-2" data-alliance-settings=""><input type="hidden" name="allianceSettingsPresent" value="1"/><legend className="font-medium">{ab('settings')}</legend><p className="text-xs text-muted-foreground">{ab('settingsHelp')}</p>
+        <Field label={ab('salaryFileType')}><select name="allianceSalaryFileType" aria-label={ab('salaryFileType')} defaultValue={saved.salaryFileType} className={inputCls}><option value="bp">{ab('fileTypeBp')}</option><option value="sbp">{ab('fileTypeSbp')}</option></select></Field>
+        <div className="grid gap-3 sm:grid-cols-3">{ALLIANCE_FILE_CATEGORIES.map(category=><Field key={category} label={ab('category_'+category)}><select name={'allianceFormat_'+category} aria-label={ab('category_'+category)} defaultValue={saved.formats[category]??''} className={inputCls}><option value="">{ab('output_off')}</option>{ALLIANCE_OUTPUTS.map(output=><option key={output} value={output}>{ab('output_'+output)}</option>)}</select></Field>)}</div>
+        <Field label={ab('description')}><input name="allianceDescription" defaultValue={saved.description??''} maxLength={ALLIANCE_DESCRIPTION_MAX} placeholder={ab('descriptionPlaceholder')} className={inputCls}/></Field><p className="text-xs text-muted-foreground">{ab('descriptionHelp')}</p>
+        <div className="grid gap-3 sm:grid-cols-2"><Field label={t('ocbcContactName')}><input name="fileContactName" defaultValue={p?.fileContactName??''} maxLength={40} className={inputCls}/></Field><Field label={t('ocbcContactPhone')}><input name="fileContactPhone" defaultValue={p?.fileContactPhone??''} inputMode="numeric" pattern="[0-9]{1,20}" maxLength={20} className={inputCls}/></Field></div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="requirePayeeIdCheck" defaultChecked={p?.requirePayeeIdCheck??false}/>{ab('idCheck')}</label></fieldset>;})()}
       {selectedBank==='ocbc_bank'&&<fieldset className="space-y-3 sm:col-span-2"><input type="hidden" name="bankFileSettingsPresent" value="1"/><legend className="font-medium">{t('ocbcFileSettings')}</legend><p className="text-xs text-muted-foreground">{t('ocbcFileSettingsHelp')}</p><div className="grid gap-3 sm:grid-cols-3">
         <Field label={t('ocbcContactName')}><input name="fileContactName" defaultValue={p?.fileContactName??''} maxLength={40} className={inputCls}/></Field>
         <Field label={t('ocbcContactPhone')}><input name="fileContactPhone" defaultValue={p?.fileContactPhone??''} inputMode="numeric" pattern="[0-9]{1,20}" maxLength={20} className={inputCls}/></Field>
@@ -431,6 +441,7 @@ function BankAccountForm({
 function StatutoryBodyRow({
   authority,
   row,
+  signatory = null,
   statutory,
   subordinate = false,
   filingCountry,
@@ -438,6 +449,8 @@ function StatutoryBodyRow({
 }: {
   authority: string;
   row: PanelStatutoryAuthority | null;
+  /** Board 3c2cbc4e — the body's saved signatory, when it has one. */
+  signatory?: PanelSignatory | null;
   // r226 — the company's statutory IDENTITY row, so the row can show this body's filing number next to
   // its payment setup. The whole row is passed and the face picks its own field (MY_FILING_FIELD).
   statutory: PanelStatutory;
@@ -549,8 +562,16 @@ function StatutoryBodyRow({
           <span className="block text-xs leading-snug text-muted-foreground">
             {t(`authorityDesc_${authority}` as never)}
           </span>
-          <span className={configured ? badge.emerald : badge.muted}>
-            {configured ? t('authorityConfigured') : t('authorityNotConfigured')}
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span className={configured ? badge.emerald : badge.muted}>
+              {configured ? t('authorityConfigured') : t('authorityNotConfigured')}
+            </span>
+            {/* Board 3c2cbc4e — the same warning the setup screen shows, noticed without opening it. */}
+            {configured && signatory && signatory.personId === r?.signatoryPersonId && !signatory.active && (
+              <span className={badge.amber} data-statutory-signatory-inactive={authority}>
+                {t('authoritySignatoryInactive')}
+              </span>
+            )}
           </span>
         </span>
 
@@ -646,8 +667,8 @@ export function CompanyPanel({
   statutory: PanelStatutory;
   bankProfiles: PanelBankProfile[];
   salaryFileCapabilities?: readonly SalaryFileCapability[];
-  // R46 orgbank (84719377) — per-authority statutory payment configuration + the company-scoped
-  // authorised-signatory candidates (active employees of THIS company).
+  // R46 orgbank (84719377) — per-authority statutory payment configuration; board 3c2cbc4e — each body's saved
+  // authorised signatory, so the Statutory tab can flag one who is no longer active.
   statutoryAuthorities?: PanelStatutoryAuthority[];
   signatories?: PanelSignatory[];
   // Enhance Company General Tab (bc5d4891) — tenant-wide catalog for the Contact-Info State picker. The
@@ -1326,6 +1347,7 @@ export function CompanyPanel({
                       key={a}
                       authority={a}
                       row={statutoryAuthorities.find((r) => r.authority === a) ?? null}
+                      signatory={signatories.find((sg) => sg.authority === a) ?? null}
                       /** efe424b0 — EIS is drawn beneath SOCSO as part of one PERKESO group. */
                       subordinate={c.country === 'MY' && a === 'eis'}
                       statutory={statutory}

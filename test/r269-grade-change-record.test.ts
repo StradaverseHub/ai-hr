@@ -585,8 +585,11 @@ describe('§D · one criteria summariser, two Covers columns', () => {
     // The redundant Personnel Leave summary remains absent after the approved cleanup.
     expect(profile).not.toContain('leaveBalancesCard');
 
-    const page = read('app/admin/leave-config/entitlement-tables/page.tsx');
+    // 9fc1a7ab (Leave Configuration tabs, approved plan): the card moved from the Entitlement Table tab to the new
+    // Employee Assignment tab, still once per page.
+    const page = read('app/admin/leave-config/assignment/page.tsx');
     expect(page).toContain('<UncoveredEmployeesCard s={s} asOf={data.today} />');
+    expect(read('app/admin/leave-config/entitlement-tables/page.tsx')).not.toContain('UncoveredEmployeesCard');
     // NEVER inside the block: the Entitlements screen composes that block once per leave type.
     const block = read('app/admin/leave/entitlements/templates/entitlement-tables-block.tsx');
     expect(block).not.toContain('UncoveredEmployeesCard');

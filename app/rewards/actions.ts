@@ -132,7 +132,7 @@ export async function importFactsAction(f: FormData) {
     await importRewardFacts(s, id, rev, records.map(r => {
       const existing = view.rows.find(e => e.source.employmentId === r.employmentId);
       if (!existing) throw new Error('The import contains an unavailable employee.');
-      return { employmentId: r.employmentId, facts: { ...emptyFacts(), ...existing.facts, talent: (r.talent || null) as typeof talents[number] | null, performance: (r.performance || null) as typeof performances[number] | null, confidentiality: r.confidentiality as 'standard' | 'bg' | 'ec', seniorPlan: bool(r.seniorPlan), erCase: bool(r.erCase), pipCase: bool(r.pipCase), erDecision: r.erDecision as 'pending' | 'in' | 'out', pipDecision: r.pipDecision as 'pending' | 'lift' | 'confirm', caseReason: r.caseReason, branch: r.branch, segment: r.segment, reviewed: bool(r.reviewed) } };
+      return { employmentId: r.employmentId, facts: { ...emptyFacts(), ...existing.facts, talent: (r.talent || null) as typeof talents[number] | null, performance: (r.performance || null) as typeof performances[number] | null, confidentiality: r.confidentiality as 'standard' | 'bg' | 'ec', seniorPlan: bool(r.seniorPlan), erCase: bool(r.erCase), pipCase: bool(r.pipCase), erDecision: r.erDecision as 'pending' | 'in' | 'out', pipDecision: r.pipDecision as 'pending' | 'lift' | 'confirm', caseReason: r.caseReason, branch: existing.facts.branch, segment: existing.facts.segment, /* 36a2e10b + a40dcebd: Data Centre owns these */ reviewed: bool(r.reviewed) } };
     }));
   });
 }
@@ -169,9 +169,9 @@ export async function saveRewardAccessAction(input:unknown,digest:string){
 }
 function maintenanceErrorCode(error:unknown){return error instanceof RewardMaintenanceError?error.code:'system';}
 export async function deleteRewardAction(f:FormData){
- try{await deleteRewardReview(await getSession(),str(f,'unitId'),number(f,'revision'),str(f,'confirmation'));}
- catch(error){redirect(`/rewards/reviews?deletionError=${maintenanceErrorCode(error)}`);}
- revalidatePath('/rewards','layout');revalidatePath('/admin/rewards','layout');redirect('/rewards/reviews?deleted=1');
+ try{await deleteRewardReview(await getSession(),str(f,'unitId'),number(f,'revision'),str(f,'confirmation'),str(f,'reason'));}
+ catch(error){redirect(`/rewards/approvals?view=list&others=1&deletionError=${maintenanceErrorCode(error)}`);}
+ revalidatePath('/rewards','layout');revalidatePath('/admin/rewards','layout');redirect('/rewards/approvals?view=list&others=1&deleted=1');
 }
 
 /** 37f82412 — the People table cells and the person-panel note. */

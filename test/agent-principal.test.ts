@@ -21,7 +21,7 @@ import viCopy from '../messages/vi.json';
 import th from '../messages/th.json';
 import ta from '../messages/ta.json';
 import { captureAiReviewScreenshots } from './helpers/ai-review-screenshots';
-const copies = { en, ms, zh, vi: viCopy, th, ta };
+const copies = typedCatalogues({ en, ms, zh, vi: viCopy, th, ta });
 const visual = vi.hoisted(() => ({ locale: 'en' as 'en'|'ms'|'zh'|'vi'|'th'|'ta' }));
 vi.mock('next-intl/server', () => ({
   // The real server queue requests only these three original subtrees. Client
@@ -51,6 +51,7 @@ import { orchestrationQueue, runHrOrchestrator } from '../core/hr-orchestrator';
 import { agentContext, agentSwitchStatesTx, attributedEnablements, ensureAgentPrincipal } from '../core/agent-principal';
 import { agentStatuses } from '../core/control-domains';
 import { adminCtx, entitledCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, setModule, setSetting, type Base } from './harness';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 /** The Postgres text through Drizzle's wrapper, so a refusal is proven to be RLS and not a fixture error. */
 function pgText(e: unknown): string {

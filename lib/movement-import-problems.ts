@@ -84,6 +84,7 @@ const CODES:Record<string,{column?:MovementColumn;correction?:MovementCorrection
  blacklist_date_must_be_today:{column:'effectiveDate'},
  movement_before_current_record:{column:'effectiveDate'},
  movement_before_join_date:{column:'effectiveDate'},
+ termination_before_reporting_line:{column:'effectiveDate'},
  event_before_hire:{column:'effectiveDate'},
  event_after_exit:{column:'effectiveDate'},
  backdated_over_three_months:{column:'effectiveDate'},

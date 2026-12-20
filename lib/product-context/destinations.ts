@@ -17,7 +17,7 @@
 import '@/packs/register-all';
 import {listPacks,type ModulePack,type NavChildDescriptor} from '@/packs/registry';
 import {V9_NAVIGATION} from '@/lib/lifecycle-v9-navigation';
-import {SECURITY_CENTER,SECURITY_PAGES} from '@/lib/security-center-navigation';
+import {SECURITY_PAGES} from '@/lib/security-center-navigation';
 import {canManagePayroll,isAdmin,hasTeamAccess,withEffectiveGrants} from '@/lib/authz-model';
 import {MODULE_CODES_WITH_NAV} from '@/lib/nav-entitlements';
 import type {SessionContext} from '@/db/client';
@@ -87,6 +87,7 @@ const SIDEBAR:readonly (readonly [string,string,DestinationAudience,string|null]
  // 82748f92: the six People setup pages are cards on People › Settings now; they stay in the linkable-pages index below.
  ['/admin/settings/people','peopleSettings','admin',null],
  ['/admin/settings/dashboard','dashboardCardConfig','admin',null],
+ ['/admin/settings/organisation-names','organisationNames','admin',null],
  ['/admin/system-settings/approval-delegation','delegations','admin',null],
  ['/admin/holidays','holidays','admin',null],
  ['/admin/settings/login','loginPresentation','admin',null],
@@ -107,7 +108,8 @@ const SIDEBAR:readonly (readonly [string,string,DestinationAudience,string|null]
  ['/lifecycle/contracts/settings','contractSettings','admin','lifecycle'],
  ['/lifecycle/contracts/workflows','contractWorkflows','admin','lifecycle'],
  ['/lifecycle/contracts/templates','contractTemplates','admin','lifecycle'],
- // ADR 2026-11-15-probation-shared-automation, decision 1: the shared HR Automation builders.
+ // ADR 2026-11-15-probation-shared-automation, decision 1: the shared HR Automation builders (On/Off Boarding ›
+ // Configuration since board 4c00b112; Probation and Contract rows sit under Employee Lifecycle). Placement only.
  ['/automation/workflows','automationWorkflows','admin','lifecycle'],
  ['/automation/templates','automationTemplates','admin','lifecycle'],
  ['/automation/groups','automationGroups','admin','lifecycle'],
@@ -127,7 +129,6 @@ export function productDestinations():readonly ProductDestination[]{
  const all:ProductDestination[]=[
   ...listPacks('module').flatMap(pack=>packDestinations(pack as ModulePack)),
   ...V9_NAVIGATION.map(row=>({href:row.href,labelKey:row.labelKey,audience:'admin' as const,module:'lifecycle',source:'lifecycle_v9' as const})),
-  {href:SECURITY_CENTER,labelKey:'securityCenter',audience:'admin',module:null,source:'security'},
   ...SECURITY_PAGES.map(row=>({href:row.href,labelKey:row.navKey,audience:'admin' as const,module:null,source:'security' as const})),
   ...SIDEBAR.map(([href,labelKey,audience,module])=>({href,labelKey,audience,module,source:'sidebar' as const})),
  ];
@@ -158,7 +159,9 @@ const under=(route:string,area:string)=>route===area||route.startsWith(area+'/')
  * its guard and forwards to the page that owns the fact now, so it is not a link target; a reply links the owner. */
 export const FORWARD_STUBS:ReadonlySet<string>=new Set(['/control-tower','/control-tower/actions','/control-tower/opportunities','/payroll/reports',
  '/control-tower/agents/inventory','/control-tower/agents/orchestrator','/admin/rewards',
- '/admin/attendance/settings/formula-builder','/admin/attendance/settings/formula-builder/new']);
+ '/admin/attendance/settings/formula-builder','/admin/attendance/settings/formula-builder/new',
+ // Board 7288d2cc: the Security Center overview is removed; its address forwards to the first Security Center page.
+ '/admin/security-center']);
 /** Native workflow grants and an active View As session cannot be inferred from a coarse role or module. */
 export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  // Resignation postings use configured/current-or-pending group membership plus company/workforce authority.
@@ -170,7 +173,12 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  '/payroll/statutory-forms/filing-history',
  // Export artifacts and import outcomes are scoped to the initiating user and current Payroll grants.
  '/payroll/transaction-view/workbooks',
+ // 5b6320fd: Personnel's prepared All Employee Details files, the initiating user's own, under current Workforce access.
+ '/admin/personnel/exports',
  '/payroll/transactions/fixed/imports',
+ // 5084d02e: the Form TP3 Import Log shows an import only to an administrator of every one of its companies
+ // (app.tp3_import_log); a coarse administrator role does not say which imports that is.
+ '/payroll/transactions/tp3/imports',
  '/admin/rewards/access/view-as',
  '/admin/rewards/earlier-plans',
  '/admin/rewards/bonus-matrices',
@@ -188,6 +196,25 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  // b945f0cc: seat-scoped off-cycle flows stay in native navigation.
  '/rewards/offcycle/new',
  '/rewards/offcycle/settings',
+ // Reward Desk v42 stage 1 (boards f25224d0, 343ae9cf): the Off-Cycle and Budget pages read the viewer's seats
+ // (rewardPageFacts), and Cycle readiness admits whole-group Group Rewards configuration only
+ // (app.reward_cycle_readiness_allowed). A coarse role does not say who holds either.
+ '/rewards/offcycle',
+ '/rewards/budget',
+ '/admin/rewards/cycle-readiness',
+ // Reward Desk v42 stages 2-5 (PR 374): Activity reads the viewer's seats and Role permissions rows
+ // (packs/rewards/activity-access.ts); Organisation & route, Eligibility & dates, Data Centre, Matrices, Exemptions,
+ // Budgets & limits and the Approval matrix admit by their own Role permissions row (Group Rewards by default).
+ // A coarse role does not say who holds either.
+ '/rewards/activity',
+ '/admin/rewards/organisation',
+ '/admin/rewards/eligibility',
+ '/admin/rewards/data-centre',
+ '/admin/rewards/matrices',
+ '/admin/rewards/matrices/branch-ratings',
+ '/admin/rewards/exemptions',
+ '/admin/rewards/budgets-limits',
+ '/admin/rewards/approval-matrix',
  '/rewards/promotions',
  '/rewards/rules',
  // ADR-0049 — Recruitment admits HR administrators and the company-scoped Recruiting Partner per company
@@ -221,6 +248,11 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  // (app.recruitment_referral_eligible); no role or tenant-wide module says who that is.
  '/me/referrals',
  '/me/referrals/mine',
+ // 6e7d2d2f — Payroll › Transaction Submission admits a login by its own submitter grant or reviewer row for a company
+ // (app.payroll_txn_submit_company_ids / app.payroll_txn_review_company_ids, 10180); no role or tenant-wide module says who.
+ '/payroll/transaction-submission',
+ '/payroll/transaction-submission/review',
+ '/payroll/transaction-submission/settings',
 ]);
 export function classifyPage(route:string,source:string):Readonly<{audience:DestinationAudience;module:string|null}>|null{
  if(NOT_LINKABLE.some(area=>under(route,area))||FORWARD_STUBS.has(route)||NATIVE_SCOPE_ONLY_PAGES.has(route))return null;
@@ -247,12 +279,14 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/claims/reimbursements','admin',null],['/admin/holidays','admin',null],['/admin/holidays/groups','admin',null],
  ['/admin/holidays/groups/new','admin',null],['/admin/holidays/replacements','admin',null],['/admin/job-descriptions','admin',null],
  ['/admin/job-descriptions/configuration','admin',null],['/admin/job-descriptions/new','admin',null],['/admin/leave','admin',null],
- ['/admin/leave-approval','admin',null],['/admin/leave-config/adjustments','admin',null],['/admin/leave-config/approval-chains','admin',null],
+ ['/admin/leave-approval','admin',null],['/admin/leave-config/adjustments','admin',null],['/admin/leave-config/approval-chains','admin',null],['/admin/leave-config/approval-chains/new','admin',null],['/admin/leave-config/assignment','admin',null],
  ['/admin/leave-config/balance-health','admin',null],['/admin/leave-config/bf-import','admin',null],
  ['/admin/leave-config/company-rules','admin',null],['/admin/leave-config/data-import','admin',null],
  ['/admin/leave-config/earned-accrual','admin',null],['/admin/leave-config/entitlement-tables','admin',null],
  ['/admin/leave-config/generate','admin',null],['/admin/leave-config/history-import','admin',null],['/admin/leave-config/import','admin',null],
  ['/admin/leave-config/leave-credit','admin',null],['/admin/leave-config/leave-credit/rules','admin','toil'],
+ ['/admin/leave-config/leave-management','admin',null],['/admin/leave-config/policy','admin',null],
+ ['/admin/leave-config/reasons','admin',null],
  ['/admin/leave-config/records','admin',null],['/admin/leave-config/records/balances','admin',null],
  ['/admin/leave-config/records/entitlement','admin',null],['/admin/leave-config/settings','admin',null],
  ['/admin/leave-config/shared-groups','admin',null],['/admin/leave-config/special-setting','admin',null],['/admin/leave-config/types','admin',null],['/admin/leave/adjustments','admin',null],
@@ -266,21 +300,23 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/notice-board','admin',null],['/admin/notice-board/new','admin',null],['/admin/organization','admin',null],['/admin/organization/new','admin',null],
  ['/admin/organization/organisation-tagging','admin',null],['/admin/pay-components','admin',null],['/admin/pay-components/new','admin',null],
  ['/admin/payroll-config','admin',null],['/admin/payroll-cycle','admin',null],['/admin/payroll-permissions','admin',null],
- ['/admin/payroll-policy','admin',null],['/admin/personnel','admin',null],['/admin/personnel/child-relief','admin',null],
+ ['/admin/payroll-policy','admin',null],['/admin/payroll-policy/new','admin',null],['/admin/personnel','admin',null],['/admin/personnel/child-relief','admin',null],
  ['/admin/personnel/duplicates','admin',null],['/admin/personnel/import','admin',null],['/admin/personnel/import/history','admin',null],
  ['/admin/personnel/new','admin',null],['/admin/personnel/profile-changes','admin',null],['/admin/personnel/settings','admin',null],
  ['/admin/privacy','admin',null],['/admin/privacy/case-handlers','admin',null],['/admin/rewards/access','admin','rewards'],
- ['/admin/scheduled-actions','admin',null],['/admin/security-center','admin',null],['/admin/security-center/password-policy','admin',null],
+ ['/admin/scheduled-actions','admin',null],['/admin/security-center/errors','admin',null],['/admin/security-center/password-policy','admin',null],['/admin/security-center/roles','admin',null],
  ['/admin/settings','admin',null],['/admin/settings/dashboard','admin',null],['/admin/settings/email','admin',null],
  ['/admin/settings/email-templates','admin',null],['/admin/settings/employee-id','admin',null],['/admin/settings/entra','admin',null],['/admin/settings/hiring-defaults','admin',null],
  ['/admin/settings/login','admin',null],['/admin/settings/movement','admin',null],['/admin/settings/movement/reasons','admin',null],
- ['/admin/settings/movement/types/new','admin',null],['/admin/settings/notifications','admin','notifications'],
+ ['/admin/settings/movement/types/new','admin',null],['/admin/settings/notifications','admin','notifications'],['/admin/settings/organisation-names','admin',null],
  ['/admin/settings/people','admin',null],['/admin/settings/people-general','admin',null],['/admin/settings/profile-options','admin',null],['/admin/settings/profile-requests','admin',null],
  ['/admin/settings/profile-requests/rules','admin',null],['/admin/settings/system-labels','admin',null],
  ['/admin/settings/system-labels/profile-options','admin',null],['/admin/system-explorer','admin','system_explorer'],
  ['/admin/system-settings/approval-delegation','admin',null],['/admin/system-testing','admin','system_testing'],
  ['/admin/system-testing/new','admin','system_testing'],['/admin/toil','admin',null],['/admin/users','admin',null],
- ['/admin/users/access','admin',null],['/admin/users/create','admin',null],['/admin/users/function-access','admin',null],
+ ['/admin/users/access','admin',null],['/admin/users/create','admin',null],
+ ['/admin/users/duplicates/email','admin',null],['/admin/users/duplicates/identity','admin',null],['/admin/users/duplicates/merge','admin',null],
+ ['/admin/users/function-access','admin',null],['/admin/users/invitations/batch','admin',null],
  ['/admin/users/invite','admin',null],['/admin/work-locations','admin',null],['/admin/work-locations/clocking','admin',null],
  ['/admin/work-locations/clocking/new','admin',null],['/admin/work-locations/new','admin',null],['/ai-quality','admin',null],['/analytics','admin',null],
  ['/approvals','admin',null],['/approvals/history','admin',null],['/attendance','everyone','attendance'],
@@ -300,6 +336,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/delegations','everyone',null],['/feedback','everyone',null],['/knowledge-base','everyone',null],['/leave','admin','leave'],
  ['/leave/credit','everyone','leave'],['/leave/credit-details','everyone','leave'],['/leave/details','everyone','leave'],
  ['/leave/employee-balances','admin','leave'],['/leave/employee-records','admin','leave'],['/leave/history','everyone','leave'],
+ ['/leave/on-behalf/approve','everyone','leave'],['/leave/on-behalf/request','everyone','leave'],
  ['/leave/tracker','admin','leave'],['/letters/approval','admin','employees'],['/letters/fields','admin','employees'],
  ['/letters/generate','admin','employees'],['/letters/generate/new','admin','employees'],['/letters/register','admin','employees'],
  ['/letters/reports','admin','employees'],['/letters/settings','admin','employees'],['/letters/settings/automation','admin','employees'],
@@ -310,24 +347,26 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/me/document-signing','everyone','lifecycle'],['/me/ea','everyone','payroll'],['/me/home','everyone',null],['/me/letters','everyone','employees'],['/me/lifecycle','everyone','lifecycle'],
  ['/me/notifications','everyone','notifications'],['/me/payroll-readiness','everyone',null],['/me/payslip','everyone','payroll'],['/me/performance','everyone',null],
  ['/me/tax-relief','everyone','payroll'],['/me/tp3','everyone','payroll'],['/notices','everyone',null],['/org','everyone',null],
- ['/payroll','admin','payroll'],['/payroll/back-pay','admin','payroll'],['/payroll/borang-8a/preview','admin','payroll'],
- ['/payroll/borang-8b/preview','admin','payroll'],['/payroll/borang-a/preview','admin','payroll'],['/payroll/borang-bbcd/preview','admin','payroll'],
+ ['/payroll','admin','payroll'],['/payroll/back-pay','admin','payroll'],['/payroll/borang-8a/listing','admin','payroll'],['/payroll/borang-8a/preview','admin','payroll'],
+ ['/payroll/borang-8b/preview','admin','payroll'],['/payroll/borang-a/listing','admin','payroll'],['/payroll/borang-a/preview','admin','payroll'],
+ ['/payroll/borang-bbcd/listing','admin','payroll'],['/payroll/borang-bbcd/preview','admin','payroll'],
  ['/payroll/configuration','admin','payroll'],['/payroll/configuration/eis','admin','payroll'],['/payroll/configuration/epf','admin','payroll'],
  ['/payroll/configuration/hrdf','admin','payroll'],['/payroll/configuration/pcb','admin','payroll'],
  ['/payroll/configuration/skbbk','admin','payroll'],['/payroll/configuration/socso','admin','payroll'],['/payroll/control-tower','admin','payroll'],
- ['/payroll/cp39/preview','admin','payroll'],['/payroll/cp8d/preview','admin','payroll'],['/payroll/formula-builder','admin','payroll'],
+ ['/payroll/cp39/preview','admin','payroll'],['/payroll/cp8d/preview','admin','payroll'],['/payroll/exclusion','admin','payroll'],['/payroll/formula-builder','admin','payroll'],
  ['/payroll/formula-builder/new','admin','payroll'],['/payroll/history-import','admin','payroll'],['/payroll/history-import/logs','admin','payroll'],['/payroll/history-import/records','admin','payroll'],
  ['/payroll/income-tax-recalculation','admin','payroll'],['/payroll/individual-payslip','admin','payroll'],
  ['/payroll/multi-cycle-worksheet','admin','payroll'],['/payroll/payment-submission','admin','payroll'],
  ['/payroll/payslip-information','admin','payroll'],['/payroll/pcb-detail','admin','payroll'],['/payroll/process','admin','payroll'],
  ['/payroll/process/result','admin','payroll'],['/payroll/reconciliation','admin','payroll'],['/payroll/setup','admin','payroll'],['/payroll/setup/correction-controls','admin','payroll'],
- ['/payroll/sip-contribution/preview','admin','payroll'],['/payroll/statutory-adjustment','admin','payroll'],
+ ['/payroll/sip-2/listing','admin','payroll'],['/payroll/sip-2/preview','admin','payroll'],['/payroll/sip-2a/listing','admin','payroll'],
+ ['/payroll/sip-2a/preview','admin','payroll'],['/payroll/sip-contribution/listing','admin','payroll'],['/payroll/sip-contribution/preview','admin','payroll'],['/payroll/statutory-adjustment','admin','payroll'],
  ['/payroll/statutory-detail','admin','payroll'],['/payroll/statutory-forms','admin','payroll'],['/payroll/statutory-forms/ea','admin','payroll'],
  ['/payroll/statutory-forms/ea/view','admin','payroll'],['/payroll/statutory-forms/event','admin','payroll'],
  ['/payroll/statutory-forms/open','admin','payroll'],['/payroll/statutory-forms/pcb2ii','admin','payroll'],
  ['/payroll/statutory-forms/pcb2ii/receipts','admin','payroll'],['/payroll/statutory-forms/pcb2ii/view','admin','payroll'],
  ['/payroll/transaction-view','admin','payroll'],['/payroll/transactions','admin','payroll'],['/payroll/transactions/adjustments','admin','payroll'],
- ['/payroll/transactions/fixed','admin','payroll'],['/payroll/transactions/import-components','admin','payroll'],
+ ['/payroll/transactions/cp38','admin','payroll'],['/payroll/transactions/fixed','admin','payroll'],['/payroll/transactions/import-components','admin','payroll'],
  ['/payroll/transactions/individual','admin','payroll'],['/payroll/transactions/individual/imports','admin','payroll'],
  ['/payroll/transactions/tp1','admin','payroll'],['/payroll/transactions/tp1/new','admin','payroll'],['/payroll/transactions/tp3','admin','payroll'],
  ['/payroll/transactions/view','admin','payroll'],['/payroll/transactions/zakat','admin','payroll'],
@@ -341,8 +380,9 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/performance/plan/team','everyone','performance'],['/performance/team','everyone','performance'],
  ['/performance/team/kpis','everyone','performance'],['/performance/workspace','everyone','performance'],['/personnel','everyone',null],
  ['/policies','everyone',null],
- ['/reports','admin',null],['/reports/employee-master','admin',null],['/rewards','everyone','rewards'],['/rewards/approvals','everyone','rewards'],['/rewards/reviews','everyone','rewards'],
+ ['/reports','admin',null],['/reports/employee-master','admin',null],['/rewards','everyone','rewards'],['/rewards/approvals','everyone','rewards'],
  ['/roster','everyone','attendance'],['/roster/exceptions','everyone','attendance'],['/roster/import','admin','attendance'],
+ ['/support/desk','everyone','support_tickets'],['/support/tickets','everyone','support_tickets'],['/support/tickets/new','everyone','support_tickets'],
  ['/system-testing','everyone','system_testing'],['/tasks','everyone',null],
 ] satisfies PageRow[]).map(row=>Object.freeze(row)));
 /** Every product path this caller may link: the labelled destinations plus the linkable pages its role and

@@ -3,7 +3,7 @@
  * invariants that make the activation handshake work.
  *
  * The assertions here are deliberately written against the SOURCE CONSTANTS (myPack.leave.types,
- * MY_STATE_HOLIDAYS_2026, DEFAULT_PAYROLL_CYCLES, DEFAULT_PROFILE_OPTIONS) rather than hard-coded
+ * MY_HOLIDAY_CALENDARS, DEFAULT_PAYROLL_CYCLES, DEFAULT_PROFILE_OPTIONS) rather than hard-coded
  * counts. A hard-coded 14 would go red the day someone legitimately adds a leave type, teaching the
  * next person to edit the number instead of thinking; comparing against the pack asserts the real
  * property — "a new customer gets the whole Malaysian starter pack, whatever it currently is".
@@ -17,7 +17,9 @@ import { provisionTenant, createAdminChain, PROVISION_STEPS } from '../db/provis
 import { createProvisionRequest, listProvisionRequests } from '../core/operator';
 import { runProvisionTick } from '../scripts/provision-runner';
 import { myPack } from '../localization/my';
-import { MY_STATE_HOLIDAYS_2026 } from '../localization/my/holidays';
+import { MY_HOLIDAY_CALENDARS } from '../localization/my/holidays';
+import { seedHolidayYears } from '../localization/my/provision';
+import { todayInKualaLumpur } from '../lib/hr-date';
 import { DEFAULT_PAYROLL_CYCLES } from '../core/payroll-cycle';
 import { DEFAULT_PROFILE_OPTIONS } from '../core/profile-options';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
@@ -65,9 +67,14 @@ describe('0295 — tenant provisioning', () => {
       .select({ id: schema.holiday.id, state: schema.holiday.state })
       .from(schema.holiday)
       .where(eq(schema.holiday.tenantId, r.tenantId));
-    expect(holidays).toHaveLength(myPack.holidays.length + MY_STATE_HOLIDAYS_2026.length);
+    // 0c726f32: the published calendars of the current HR year and the next (2026 and 2027 when written), whichever exist.
+    const calendars = seedHolidayYears(todayInKualaLumpur()).flatMap((y) => (MY_HOLIDAY_CALENDARS[y] ? [MY_HOLIDAY_CALENDARS[y]] : []));
+    expect(calendars.length).toBeGreaterThan(0);
+    const national = calendars.reduce((n, c) => n + c.national.length, 0);
+    const state = calendars.reduce((n, c) => n + c.state.length, 0);
+    expect(holidays).toHaveLength(national + state);
     // Both axes present: national days (state null) and the state-specific subset.
-    expect(holidays.filter((h) => h.state === null)).toHaveLength(myPack.holidays.length);
+    expect(holidays.filter((h) => h.state === null)).toHaveLength(national);
 
     const cycles = await owner.db
       .select({ name: schema.payrollCycle.name })

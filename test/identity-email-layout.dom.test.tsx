@@ -8,6 +8,9 @@ vi.mock('next/font/local',()=>({default:()=>({variable:'fixture-schibsted-font'}
 vi.mock('next/headers',()=>({headers:async()=>new Headers({'x-pathname':m.pathname}),cookies:async()=>({get:()=>undefined})}));
 vi.mock('next-intl/server',()=>({getLocale:async()=>'en'}));
 vi.mock('../lib/session',()=>({getSession:m.session}));
+// Board 0364a272: organisation names come from the request-memoised session (React cache in production); this fixture's
+// getSession is a bare mock, so the names reader answers the defaults instead of counting as a second session read.
+vi.mock('../app/organisation-names-display',async()=>({organisationNamesForDisplay:async()=>(await import('../lib/organisation-names')).EMPTY_ORGANISATION_NAMES}));
 vi.mock('../lib/identity/email-settings',()=>({canConfigureIdentityEmail:m.operator}));
 vi.mock('../lib/viewer',()=>({viewerIdentity:async()=>({name:'Fixture',employeeCode:null,employed:false})}));
 vi.mock('../lib/principals',()=>({listPrincipals:async()=>[]}));
@@ -26,6 +29,8 @@ vi.mock('../core/shell-navigation-access',()=>({readShellNavigationAccess:async(
 vi.mock('../core/approvals-inbox',()=>({listPendingTasks:m.tasks,pendingTaskSummary:async(...args:unknown[])=>{
  const items=await m.tasks(...args);return m.summaryOverride??{items,total:items.length,approvalCount:items.filter((item:{linkPath:string})=>item.linkPath.split(/[?#]/,1)[0]==='/approvals').length,claimTotal:items.filter((item:{kind:string})=>item.kind==='claim').length};
 }}));
+// ADR 0181 Phase 3: no access version in this rendering test, so the frame reads its menu live through the mocks below.
+vi.mock('../app/viewer-menu-profile',async importOriginal=>({...await importOriginal<typeof import('../app/viewer-menu-profile')>(),viewerAccessVersion:async()=>null}));
 vi.mock('../app/lifecycle/workflow-availability',()=>({lifecycleModuleNavigation:async()=>({probation:{page:false,configure:false},contractStaff:{page:false,configure:false}})}));
 vi.mock('../app/lifecycle/module-inbox',()=>({EMPTY_LIFECYCLE_MODULE_INBOX:{myTasksCount:0,queueLinks:[],count:0,approvalCount:0,items:[]},lifecycleModuleInbox:async()=>{if(m.lifecycleFails)throw Error('fictional inbox failure');return {count:m.lifecycleCount,myTasksCount:m.lifecycleCount,queueLinks:[],approvalCount:0,items:[]};}}));
 // AI v2 W11: the rail's "Private cases" row asks the private-case owner (a database read) on every page. Unmocked,

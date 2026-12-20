@@ -34,7 +34,9 @@
  * ── FAN-OUT ───────────────────────────────────────────────────────────────────────────────────────────────────
  * At most six transactions start at once from here (the three catalogue reads, availability, the dashboard, the
  * shared-group read) plus the Upcoming chain; the app pool is 10 (db/client.ts). The dashboard's own per-type
- * work is batched inside its read (core/my-leave.ts), so it no longer opens a transaction per leave type.
+ * work is batched inside its read (core/my-leave.ts), so it no longer opens a transaction per leave type. That
+ * includes the rows dated after the leave year (`ledgerAfterCycles`): one read for every card that itemises them,
+ * shared by a type that borrows another's balance. Until 15 Dec 2026 it was one transaction per card.
  */
 import type { SessionContext } from '@/db/client';
 import { listEmployees, listLeaveTypes, listEligibleLeaveTypesFor, replacementLeaveLedger, myEmployment } from '@/core/read';

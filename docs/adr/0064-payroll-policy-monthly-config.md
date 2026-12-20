@@ -55,6 +55,9 @@ fields:
 - **Salary-increment proration (1c):** `salaryIncrementProration` boolean. Default `false` ⇒ the kernel reads
   exactly the single open compensation row as today. When `true`, a two-row straddling lookup
   (superseded-old + open-new) splits the month at the increment date.
+  **Retired 2026-11-30 (board d8da094f):** splitting by rate is now the standard for every monthly-rated
+  employee. The month is cut at every Basic Salary change, each part uses the policy's own divisor and
+  day count, and the parts are stamped on `payslip.statutory.basicSegments`. The key is ignored.
 - **Negative-net handling (1d):** `negativeNet` ∈ `retain | set_zero`. (`carry_forward` is **rejected/floored
   to `retain`** here — it needs cross-cycle persistence that conflicts with batch immutability and is a gated
   follow-up.) Default `retain` ⇒ today's behaviour (the existing s.24 clamp already keeps net ≥ 0, so

@@ -19,6 +19,7 @@ import { prepareOwnLeaveReviewTx, reopenOwnLeaveReviewTx, discardOwnLeaveReviewT
 import { OwnLeaveContentUnavailable } from '../core/assistant-actions/own-leave-content';
 import { hireEmployee } from '../core/org';
 import { requestLeave } from '../core/leave';
+import {bookableWeekdays} from './helpers/leave-year-days';
 import { readOwnLeaveCandidateTx } from '../core/assistant-actions/own-leave-candidate';
 import { lockLeaveDependenciesTx } from '../packs/leave/service';
 import { erasePersonPii } from '../core/pdpa';
@@ -45,10 +46,11 @@ beforeEach(async () => {
   ctx = { ...await entitledCtx(base, ['employee']), userId, personId: subject.personId,
     grants: [{ role: 'employee', companyId: null }] };
   await credit(subject.employmentId);
-  const next = new Date(todayInKualaLumpur() + 'T00:00:00Z');
-  do { next.setUTCDate(next.getUTCDate() + 1); } while ([0, 6].includes(next.getUTCDay()));
+  // Not before today, which the own-leave candidate refuses: the next weekday, or today on the leave year's last weekday,
+  // when the next is next year's and an employee may not apply for it (LeaveYearNotOpenError).
+  const [day] = bookableWeekdays(1, { fromToday: true });
   nomination = { action: 'leave.apply', contractVersion: 1, employmentId: subject.employmentId,
-    leaveTypeId: base.annualLeaveTypeId, date: next.toISOString().slice(0, 10), durationType: 'full_day' };
+    leaveTypeId: base.annualLeaveTypeId, date: day, durationType: 'full_day' };
 });
 
 /** seedBase inserts this exact group-wide role. Supply its explicit scope carrier and prove the
@@ -136,11 +138,12 @@ describe('pending own-leave review custody', () => {
     expect(JSON.stringify(events)).not.toContain(text.employeeRemark);
   });
 
-  it('keeps hidden freshness balances and custody/identity fields out of the public card', async () => {
+  it('keeps custody/identity fields out of the public card; a stale stored view setting no longer hides the balance (bcf3c0ce)', async () => {
     await owner.db.update(schema.leaveType).set({ essViewConfig: { available: false } })
       .where(eq(schema.leaveType.id, base.annualLeaveTypeId));
     const review = await prepare();
-    expect(review).toMatchObject({ availableBalance: null, estimatedAvailableAfter: null });
+    expect(review.availableBalance).not.toBeNull();
+    expect(review.estimatedAvailableAfter).not.toBeNull();
     for (const key of ['binding', 'privateAvailableBalance', 'sealed', 'wrappedDek', 'ciphertext', 'tenantId', 'personId', 'userId'])
       expect(review).not.toHaveProperty(key);
     expect(await withTenant(ctx, tx => reopenOwnLeaveReviewTx(tx, ctx, review.actionId)))
@@ -575,10 +578,10 @@ describe('own-leave top-level confirmation owner', () => {
     expect(await counts()).toMatchObject({ requests: 1, model_runs: 0 });
   });
 
-  it('refuses a changed private balance even when the public ESS review hid balances', async () => {
+  it('refuses a changed private balance (a stale stored view setting changes nothing)', async () => {
     await owner.db.update(schema.leaveType).set({ essViewConfig: { available: false } })
       .where(eq(schema.leaveType.id, base.annualLeaveTypeId));
-    const review = await prepare(); expect(review.availableBalance).toBeNull();
+    const review = await prepare(); expect(review.availableBalance).not.toBeNull();
     await credit(subject.employmentId);
     const before = await counts();
     await expect(confirmOwnLeaveReview(ctx, confirmation(review), 'en')).rejects.toBeInstanceOf(OwnLeaveContentUnavailable);
@@ -637,7 +640,7 @@ describe('own-leave top-level confirmation owner', () => {
 });
 
 describe('fresh permitted pending own-leave reopening',()=>{
- it('refuses formerly visible saved balance after the actual canonical ESS view policy hides it, without returning private values or changing custody/native effects',async()=>{const review=await prepare();expect(review.availableBalance).not.toBeNull();const [type]=await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id,base.annualLeaveTypeId));await updateLeaveType(await groupCtx(),{id:type.id,name:type.name,essViewConfig:{...(type.essViewConfig??{}),available:false}});const before=await counts();await expect(withTenant(ctx,tx=>reopenOwnLeaveReviewTx(tx,ctx,review.actionId,'en'))).rejects.toBeInstanceOf(OwnLeaveContentUnavailable);expect(await counts()).toEqual(before);expect(before).toMatchObject({requests:0,pending:1,bodies:1,model_runs:0});});
+ it('bcf3c0ce — a saved review stays valid through a stale stored view setting, which no save can write any more',async()=>{const review=await prepare();expect(review.availableBalance).not.toBeNull();const [type]=await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id,base.annualLeaveTypeId));await updateLeaveType(await groupCtx(),{id:type.id,name:type.name,...({essViewConfig:{available:false}} as object)} as Parameters<typeof updateLeaveType>[1]);const [after]=await owner.db.select({cfg:schema.leaveType.essViewConfig}).from(schema.leaveType).where(eq(schema.leaveType.id,type.id));expect(after.cfg).toEqual(type.essViewConfig);await owner.db.update(schema.leaveType).set({essViewConfig:{available:false}}).where(eq(schema.leaveType.id,type.id));const before=await counts();expect(await withTenant(ctx,tx=>reopenOwnLeaveReviewTx(tx,ctx,review.actionId,'en'))).toEqual({kind:'prepared',review});expect(await counts()).toEqual(before);expect(before).toMatchObject({requests:0,pending:1,bodies:1,model_runs:0});});
  it('refuses a changed canonical private balance during pending reopen instead of replaying the saved estimate',async()=>{const review=await prepare();await credit(subject.employmentId);const before=await counts();await expect(withTenant(ctx,tx=>reopenOwnLeaveReviewTx(tx,ctx,review.actionId,'en'))).rejects.toBeInstanceOf(OwnLeaveContentUnavailable);expect(await counts()).toEqual(before);});
 });
 

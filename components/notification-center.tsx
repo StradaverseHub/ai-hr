@@ -4,13 +4,17 @@ import { ActionButton } from '@/components/ui/action-button';
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import Link from '@/components/intent-link';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { rewardDue, rewardDueDay, REWARD_DUE_TONE_CLASS } from '@/packs/rewards/index';
+import { todayInKualaLumpur } from '@/lib/hr-date';
 import {parseBulkJobNoticeKey} from '@/lib/bulk-job';
+import {parseSubmissionNotice} from '@/lib/payroll-txn-submission-model';
 import { useIsMonolith } from '@/components/ui-theme-context';
 import {useShellApprovalFacts} from '@/components/shell-approval-facts';
 import { Bell, Search } from 'lucide-react';
 import { markAllNotificationsReadAction, markNotificationReadAction } from '@/app/notification-actions';
 import type { NotificationRow as StoredNotificationRow } from '@/core/notifications';
+import type { BellNotifications } from '@/lib/bell-notifications';
 type NotificationRow=Pick<StoredNotificationRow,'id'|'title'|'body'|'severity'|'linkPath'|'createdAt'|'readAt'>&Partial<Pick<StoredNotificationRow,'kind'>>;
 import type { PendingTaskItem as ApprovalTaskItem } from '@/core/approvals-inbox';
 export type NotificationTaskQueueLink={href:string;label:string;count:number};
@@ -59,16 +63,24 @@ function relTime(d: Date): string {
   return `${Math.floor(days / 7)}w`;
 }
 
+/** Support Tickets notice kinds (core/notification-registry.ts supportTicketRecipes) → their message keys. */
+const SUPPORT_TICKET_NOTICE_KEYS={
+  'support.desk-new':'deskNew','support.desk-reply':'deskReply','support.desk-reopened':'deskReopened',
+  'support.ticket-replied':'replied','support.ticket-info-requested':'infoRequested','support.ticket-resolved':'resolved',
+  'support.ticket-closed':'closed','support.ticket-reopened':'reopened',
+} as const;
+
 export function NotificationCenter({
-  unread,
-  items,
+  unread:shellUnread,
+  items:shellItems,
   tasks:baseTasks = [],
-  taskNotifications = [],
+  taskNotifications:shellTaskNotifications = [],
+  notificationTaskCount:shellNotificationTaskCount,
   taskQueueLinks = [],
-  taskCount:baseTaskCount = 0,
+  taskCount:shellTaskCount = 0,
   claimTaskCount:baseClaimTaskCount=0,
   claimPreviewRevision,
-  readItems = [],
+  readItems:shellReadItems = [],
   canApprove = false,
 }: {
   /** Unread informational (non-action) notifications — the Notification tab badge. */
@@ -79,6 +91,8 @@ export function NotificationCenter({
   tasks?: NotificationTaskItem[];
   /** Unread severity-'action' notifications — "complete this" items outside the approvals queue. */
   taskNotifications?: NotificationRow[];
+  /** Exact unread severity-'action' count included in taskCount (defaults to the bounded list's length). */
+  notificationTaskCount?: number;
   /** Full native owner queues, with exact counts independent of their bounded bell previews. */
   taskQueueLinks?:NotificationTaskQueueLink[];
   /** Full open-task count (queue + action notices) — the Task tab badge. */
@@ -91,12 +105,23 @@ export function NotificationCenter({
   readItems?: NotificationRow[];
   canApprove?: boolean;
 }) {
+  // ADR 0181 decision 4: a mark-read returns the bell's fresh notification half (app/notification-actions.ts) instead
+  // of redrawing the app frame. It applies until the shell renders new props (a navigation, scope change or reload).
+  const shellBell=useMemo<BellNotifications>(()=>({unread:shellUnread,items:shellItems,taskNotifications:shellTaskNotifications,
+    notificationTaskCount:shellNotificationTaskCount??shellTaskNotifications.length,readItems:shellReadItems}),
+  [shellUnread,shellItems,shellTaskNotifications,shellNotificationTaskCount,shellReadItems]);
+  const [refreshedBell,setRefreshedBell]=useState<{shell:BellNotifications;bell:BellNotifications}>();
+  const bell=refreshedBell?.shell===shellBell?refreshedBell.bell:shellBell;
+  const {unread,items,taskNotifications,readItems}=bell;
+  // The shell's task count includes its notification share; swap in the refreshed share.
+  const baseTaskCount=shellTaskCount-shellBell.notificationTaskCount+bell.notificationTaskCount;
   const approvals=useShellApprovalFacts()?.result;
   const tasksKnown=!approvals||approvals.state==='ready';
   const tasks=useMemo(()=>approvals?.state==='ready'?[...approvals.items,...baseTasks]:baseTasks,[approvals,baseTasks]);
   const taskCount=approvals?.state==='ready'?baseTaskCount+approvals.total:baseTaskCount;
   const claimTaskCount=approvals?.state==='ready'?approvals.claimTotal:baseClaimTaskCount;
   const t = useTranslations('notifications');
+  const locale = useLocale();
   const tH = useTranslations('approvalHistory');
   const tCommon = useTranslations('common');
   const tLoad = useTranslations('commandBar');
@@ -119,18 +144,36 @@ export function NotificationCenter({
     return title&&body&&title.part==='title'&&body.part==='body'&&title.group===body.group&&title.outcome===body.outcome
       ?{title:tBulk(`${title.group}.${title.outcome}.title`),body:tBulk(`${body.group}.${body.outcome}.body`)}:null;
   },[tBulk]);
+  // 6e7d2d2f plan point 7: Transaction Submission notices store a title KEY and a "reference · pay month" body.
+  const tSubmission=useTranslations('payroll.transactionSubmission.notification');
+  const submissionText=useCallback((item:NotificationRow)=>{
+    const parsed=typeof item.kind==='string'?parseSubmissionNotice(item.kind,item.title,item.body):null;
+    return parsed?{title:tSubmission(`${parsed.key}.title`),body:parsed.company?tSubmission('bodyWithCompany',{reference:parsed.reference,period:parsed.period,company:parsed.company}):parsed.period?tSubmission('body',{reference:parsed.reference,period:parsed.period}):tSubmission('bodyNoPeriod',{reference:parsed.reference})}:null;
+  },[tSubmission]);
   const tReviewPlans=useTranslations('rewardsReviewPlans');
+  const tRewardsConfig=useTranslations('rewardsConfig.actions');
   // Review Plans recipes store fixed message keys. Translate only the exact kind/key contract; company/year
   // identity text on the new-company notice remains the stored body, never a translation expression.
   const reviewPlanText=useCallback((item:NotificationRow)=>{
     if(item.kind==='rewards.plan-company-added'&&item.title==='rewardsReviewPlans.newCompanyTitle')return{title:tReviewPlans('newCompanyTitle'),body:item.body};
     if(item.kind==='rewards.plan-rebound'&&item.title==='rewardsReviewPlans.rebindNotificationTitle'&&item.body==='rewardsReviewPlans.rebindNotificationBody')return{title:tReviewPlans('rebindNotificationTitle'),body:tReviewPlans('rebindNotificationBody')};
+    // 6ea6a6fc: "[Company] [year] review cancelled by Group Rewards". The body stores company · year · role code; the
+    // company and year are passed as plain values, the role as its own label.
+    const cancelled=item.kind==='rewards.review-cancelled'&&item.title==='rewardsConfig.actions.cancelNotificationTitle'?/^([^\n]*) · (\d{4}) · (gr|ctro|hr_admin)$/.exec(item.body):null;
+    if(cancelled)return{title:tRewardsConfig('cancelNotificationTitle',{company:cancelled[1],year:cancelled[2],by:tRewardsConfig(`cancelledByRole.${cancelled[3] as 'gr'|'ctro'|'hr_admin'}`)}),body:tRewardsConfig('cancelNotificationBody')};
     return null;
-  },[tReviewPlans]);
-  const notificationText=useCallback((item:NotificationRow)=>reminderText(item)??bulkJobText(item)??reviewPlanText(item)??(item.kind==='employee-home.greeting'
+  },[tReviewPlans,tRewardsConfig]);
+  // 773bab8f Support Tickets: a fixed kind → key contract; the body is the Ticket ID (TKT-YYYY-NNNNNN), passed as a value.
+  const tSupport=useTranslations('supportTickets.notifications');
+  const supportTicketText=useCallback((item:NotificationRow)=>{
+    const key=SUPPORT_TICKET_NOTICE_KEYS[item.kind as keyof typeof SUPPORT_TICKET_NOTICE_KEYS];
+    if(!key||item.title!==`supportTickets.notifications.${key}.title`||!/^(TKT-\d{4}-\d{6,})?$/.test(item.body))return null;
+    return {title:tSupport(`${key}.title`),body:tSupport(`${key}.body`,{ticketNo:item.body})};
+  },[tSupport]);
+  const notificationText=useCallback((item:NotificationRow)=>reminderText(item)??bulkJobText(item)??submissionText(item)??reviewPlanText(item)??supportTicketText(item)??(item.kind==='employee-home.greeting'
     &&item.title==='employeeHome.greetingNotification.title'&&item.body==='employeeHome.greetingNotification.body'
     ?{title:tGreeting('title'),body:tGreeting('body')}:typeof item.kind==='string'&&item.body==='letters.notifications.body'&&item.title==='letters.notifications.'+item.kind.slice(7)&&['letter.approval','letter.approvalReminder','letter.escalation','letter.issued','letter.acknowledgementReminder','letter.returned','letter.rejected','letter.approved','letter.acknowledged','letter.signed','letter.created'].includes(item.kind)
-    ?{title:tLetter(item.kind.slice(7)),body:tLetter('body')}:{title:item.title,body:item.body}),[tGreeting,tLetter,reminderText,bulkJobText,reviewPlanText]);
+    ?{title:tLetter(item.kind.slice(7)),body:tLetter('body')}:{title:item.title,body:item.body}),[tGreeting,tLetter,reminderText,bulkJobText,submissionText,reviewPlanText,supportTicketText]);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<TabKey>('notifications');
@@ -179,8 +222,10 @@ export function NotificationCenter({
 
   const [marking, start] = useTransition();
 
-  const markRead = (id: string) => start(async () => { await markNotificationReadAction(id); router.refresh(); });
-  const markAll = () => start(async () => { await markAllNotificationsReadAction(); router.refresh(); });
+  // A failed re-read (null) falls back to refreshing the route, as every mark-read did before.
+  const applyBell = (fresh: BellNotifications | null) => { if (fresh) setRefreshedBell({ shell: shellBell, bell: fresh }); else router.refresh(); };
+  const markRead = (id: string) => start(async () => { applyBell(await markNotificationReadAction(id)); });
+  const markAll = () => start(async () => { applyBell(await markAllNotificationsReadAction()); });
 
   // ── Task tab: merge the approvals queue with the action notifications, newest first. ──
   const taskEntries = useMemo(() => {
@@ -257,7 +302,29 @@ export function NotificationCenter({
     );
   };
 
-  const taskQueueRow = (task: NotificationTaskItem) => (
+  // Board f25224d0 (Reward Desk v42 bell): "Company 03 is waiting on you", the review on the second line and the due chip
+  // of the step it waits at. The facts come from the Rewards task owner; nothing is computed here but the chip's days.
+  const rewardTaskRow = (task: NotificationTaskItem & { reward: NonNullable<ApprovalTaskItem['reward']> }) => {
+    const due = rewardDue(task.reward.due, todayInKualaLumpur());
+    return <li key={`t-${task.id}`} data-reward-task>
+      <Link prefetchOnIntentOnly href={task.linkPath} onClick={() => setOpen(false)} className="block hover:bg-accent">
+        <div className="flex gap-2.5 px-4 py-2.5">
+          <span className={`mt-1.5 size-1.5 shrink-0 rounded-full ${task.reward.returned ? 'bg-amber-500' : 'bg-red-600'}`} />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="truncate text-sm font-medium text-foreground">{t(task.reward.returned ? 'task.rewardReviewReturned' : 'task.rewardReviewWaiting', { company: task.reward.company })}</span>
+              {task.createdAt && <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">{relTime(new Date(task.createdAt))}</span>}
+            </div>
+            {task.subjectName && <p className="mt-0.5 truncate text-xs text-muted-foreground">{task.subjectName}</p>}
+            {due && <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${REWARD_DUE_TONE_CLASS[due.tone]}`}>
+              {t('rewardDue.chip', { day: rewardDueDay(due.due, locale), relative: t(`rewardDue.${due.days < 0 ? 'overdue' : due.days === 0 ? 'today' : due.days === 1 ? 'tomorrow' : 'inDays'}`, { count: Math.abs(due.days) }) })}
+            </span>}
+          </div>
+        </div>
+      </Link>
+    </li>;
+  };
+  const taskQueueRow = (task: NotificationTaskItem) => 'reward' in task && task.reward ? rewardTaskRow(task as NotificationTaskItem & { reward: NonNullable<ApprovalTaskItem['reward']> }) : (
     <li key={`t-${task.id}`}>
       <Link prefetchOnIntentOnly href={task.linkPath} onClick={() => setOpen(false)} className="block hover:bg-accent">
         <div className="flex gap-2.5 px-4 py-2.5">

@@ -14,6 +14,7 @@ import {AdminAskPanel,AdminHeadline,AdminNeedsPanel,DecidePanel,HandledPanel,Man
 import {scopeKey} from './reads';
 import {TodayPerformance} from '../performance-slot';
 import {TodayContracts} from '../contract-slot';
+import {TodayAgentRunsSlot} from '../agent-runs-slot';
 import {WorkspaceLinks} from '../workspace-links';
 
 /** HR administrator and manager Today (owner decision, 11 Nov 2026; AdminToday.dc.html and ManagerToday.dc.html), at
@@ -67,6 +68,7 @@ export async function AdminTodayPage(p:PageProps){
   {p.notice}{top.node}
   <TodayPerformance session={p.session} scopeIds={p.scopeIds}/>
   <TodayContracts session={p.session}/>
+  <TodayAgentRunsSlot session={p.session}/>
   <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
    <div className="flex min-w-0 flex-col gap-6">
     {slot('readiness',t('readinessTitle'),<ReadinessPanel {...c}/>,1)}
@@ -93,6 +95,7 @@ export async function ManagerTodayPage(p:PageProps){
   <Suspense fallback={null}><WorkspaceLinks session={p.session} team/></Suspense>
   <TodayPerformance session={p.session} scopeIds={p.scopeIds}/>
   <TodayContracts session={p.session}/>
+  <TodayAgentRunsSlot session={p.session}/>
   <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
    <div className="flex min-w-0 flex-col gap-6">
     {slot('decide',t('decideTitle'),<DecidePanel {...c} highlight={p.recommend}/>,4)}

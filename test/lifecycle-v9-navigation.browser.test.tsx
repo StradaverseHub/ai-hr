@@ -40,11 +40,13 @@ it.each(['classic','monolith','atelier'] as const)('keeps AIHR %s chrome and the
  </NextIntlClientProvider></UiThemeProvider>);
  const trigger=screen.getByRole('button',{name:'On/Off Boarding'});if(trigger.getAttribute('aria-expanded')!=='true')fireEvent.click(trigger);
  const nav=within(screen.getByRole('navigation',{name:'On/Off Boarding'}));
- expect(nav.getAllByRole('button').map(button=>button.textContent?.trim())).toEqual(['Onboarding','Offboarding']);
+ // Board 4c00b112: HR Automation is On/Off Boarding › Configuration, after Onboarding and Offboarding.
+ expect(nav.getAllByRole('button').map(button=>button.textContent?.trim())).toEqual(['Onboarding','Offboarding',messages.nav.sectionConfiguration]);
  // Shared Templates is the one visible builder destination; legacy V9 builder URLs remain compatible.
- expect(nav.getAllByRole('link')).toHaveLength(5);
- const automationTrigger=screen.getByRole('button',{name:messages.nav.moduleHrAutomation});if(automationTrigger.getAttribute('aria-expanded')!=='true')fireEvent.click(automationTrigger);
- expect(within(screen.getByRole('navigation',{name:messages.nav.moduleHrAutomation})).getByRole('link',{name:messages.nav.automationTemplates}).getAttribute('aria-current')).toBe('page');
+ expect(nav.getAllByRole('link')).toHaveLength(9);
+ expect(screen.queryByRole('button',{name:messages.nav.moduleHrAutomation})).toBeNull();
+ const configuration=document.getElementById(nav.getByRole('button',{name:messages.nav.sectionConfiguration}).getAttribute('aria-controls')!)!;
+ expect(within(configuration).getByRole('link',{name:messages.nav.automationTemplates}).getAttribute('aria-current')).toBe('page');
  expect(screen.queryByRole('navigation',{name:'Onboarding and offboarding'})).toBeNull();
  const workspace=document.querySelector('.v9-workspace-global') as HTMLElement;
  expect(workspace.hasAttribute('data-area-theme')).toBe(false);

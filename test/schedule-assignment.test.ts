@@ -1137,8 +1137,9 @@ describe('6448574f + 0bade264 — every renamed label is renamed in every locale
 
   it('6448574f: the English names are the ones the reporter asked for', () => {
     const en = cat('en');
-    expect(en.nav.attendanceRequest).toBe('Attendance Irregularity');
-    expect(en.me.attendanceRequest).toBe('Attendance Irregularity');
+    // bea4564d renamed Attendance Irregularity to Exception Request at the reporter's request.
+    expect(en.nav.attendanceRequest).toBe('Exception Request');
+    expect(en.me.attendanceRequest).toBe('Exception Request');
     expect(en.nav.planOvertime).toBe('Self Overtime');
     expect(en.me.planOtTitle).toBe('Self Overtime');
   });

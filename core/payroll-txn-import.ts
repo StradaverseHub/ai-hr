@@ -59,6 +59,8 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { employmentPayComponent, payComponent, payrollCycle, payrollIndividualTxn } from '../db/schema';
 import { listEmployees } from './read';
+import { EmployeeCodeIndex } from './employee-code-subject';
+import { periodFactsOfEmploymentRow } from '../lib/employee-code-period';
 import { INDIVIDUAL_IMPORT_MAX_RECORDS } from '../lib/individual-import-job';
 // ADR-0080 D9 — payroll is a PACK, and this module is spine, so every payroll service comes through the
 // FACADE rather than reaching into core/pay-components, core/pay-rule, core/payroll-individual-txn or
@@ -84,6 +86,7 @@ import {
   updateEmploymentPayComponent,
   type FixedTransactionCycle,
   payRuleInputUnit,
+  payRuleAcceptsMinutes,
   resolveDailyImportInput,
   isTxnUnit,
   PayRuleEvalError,
@@ -103,7 +106,18 @@ import {
   listBatches,
   listPayrollCyclesForCompanies,
   priceIndividualTxnInputTx,
+  EmployeeDailyRateUnavailableError,
+  EmployeeDailyRateRecurringError,
+  PayRuleOneOffOnlyError,
+  employeeDailyRateFacts,
+  isEmployeeDailyRateRule,
+  // 7fbcc1e0 (plan revision 2) — a daily-paid employee's Days on a pay item with no calculation of its own.
+  dailyImportUsesProfileDays,
+  employeeDailyRateKey,
+  isProfileDailyRateCandidate,
+  profileDailyRateDate,
 } from '../packs/payroll/service';
+import { isTransactionEffectiveDate } from '../lib/transaction-effective-date';
 import { PayFormulaError } from '../lib/pay-formula-model';
 import { isPayFormulaQuantityUnit } from '../lib/pay-formula-input';
 import {
@@ -174,6 +188,14 @@ export function txnImportReason(e: unknown): { reason: string; detail?: Record<s
     };
   }
   if (e instanceof BatchNotDraftError) return { reason: 'runNotWritable' };
+  // 7fbcc1e0 — a Pay Item priced at the employee's own daily rate, on a row for someone not paid by the day (or with no
+  // daily rate saved for the row's date). Named by person and date, like the entry screen's refusal.
+  if (e instanceof EmployeeDailyRateUnavailableError) {
+    return { reason: e.reason === 'not_daily' ? 'dailyRateNotDaily' : 'dailyRateMissing', detail: { employee: e.employeeName, date: e.date } };
+  }
+  if (e instanceof PayRuleOneOffOnlyError) return { reason: 'derivedAmountUnavailable' };
+  // 7fbcc1e0 — a Fixed Transaction row on a Pay Item priced at the employee's own daily rate (the writer's refusal).
+  if (e instanceof EmployeeDailyRateRecurringError) return { reason: 'employeeDailyRateRecurring', detail: { code: e.code } };
   if (e instanceof PayRuleEvalError) return { reason: 'derivedAmountUnavailable' };
   // 7b5b1665 — a Formula Builder row priced by the entry pricing owner. Its message is English and may name
   // internals, so it never reaches a downloadable report; the row says the formula could not price it.
@@ -204,7 +226,9 @@ type ResolvedEmployee = {
 };
 type Catalogs = {
   /** employee_code (upper-cased) → employment. A code held by two people in scope is AMBIGUOUS and every
-   *  row naming it is refused; silently picking one would post money to the wrong person. */
+   *  row naming it is refused; silently picking one would post money to the wrong person. A code held by several
+   *  periods of ONE person (a1412a3d: Rehired, Keep existing Employee ID) means the person's NEWEST period, the
+   *  one a payroll transaction is entered for (core/employee-code-subject.ts). */
   employeeByCode: Map<string, ResolvedEmployee | 'ambiguous'>;
   componentByCode: Map<
     string,
@@ -219,12 +243,13 @@ async function loadCatalogs(ctx: SessionContext, scopeIds: string[]): Promise<Ca
   // an import is the last place a fail-OPEN belongs — it writes money against whoever it resolves.
   const employees = scopeIds.length === 0 ? [] : await listEmployees(ctx, scopeIds);
   const employeeByCode = new Map<string, ResolvedEmployee | 'ambiguous'>();
-  for (const e of employees) {
-    const code = (e.employeeCode ?? '').trim().toUpperCase();
-    if (!code) continue;
+  const periods = new EmployeeCodeIndex(employees, (e) => (e.employeeCode ?? '').trim().toUpperCase(), periodFactsOfEmploymentRow);
+  for (const code of periods.keys()) {
+    const e = periods.resolve(code);
+    if (e === undefined) continue;
     employeeByCode.set(
       code,
-      employeeByCode.has(code)
+      e === 'ambiguous'
         ? 'ambiguous'
         : { employmentId: e.employmentId, companyId: e.companyId, departmentId: e.departmentId, name: e.name },
     );
@@ -346,6 +371,9 @@ type ResolvedIndividual = {
   calculationMethod?: IndividualEntryMethod;
   explicitDailyInput?: string;
   explicitDailyRuleHash?: string;
+  /** 7fbcc1e0 (plan revision 2) — the amount is a daily-paid employee's profile daily rate × the row's days (a pay item
+   *  with no calculation of its own). Confirmation re-prices it and refuses by name if that is no longer so. */
+  profileDailyRate?: true;
 };
 
 /** The rows already in the ledger for the employments a file names, read ONCE for the whole file. The
@@ -364,6 +392,7 @@ type LedgerRow = {
   sourceRef: string | null;
   quantity: string | null;
   unit: string | null;
+  intendedCycleId: string | null;
 };
 async function loadLedgerRows(ctx: SessionContext, employmentIds: string[]): Promise<LedgerRow[]> {
   if (employmentIds.length === 0) return [];
@@ -382,6 +411,7 @@ async function loadLedgerRows(ctx: SessionContext, employmentIds: string[]): Pro
         sourceRef: payrollIndividualTxn.sourceRef,
         quantity: payrollIndividualTxn.quantity,
         unit: payrollIndividualTxn.unit,
+        intendedCycleId: payrollIndividualTxn.intendedCycleId,
       })
       .from(payrollIndividualTxn)
       .where(
@@ -428,6 +458,47 @@ const dupKey = (p: {
   quantity: string | number | null;
 }): string =>
   [runKey(p), p.employmentId, p.componentId ?? '', p.calculationMethod ?? '', entryValueOf(p)].join('|');
+/*
+ * 6e53dd5f — ONE TEMPLATE, AND THE DATE IS PART OF AN EXACT DUPLICATE. One Total for the Month rows ('monthly', which is
+ * now the single Individual Transaction template) carry an Effective Date each, and day-by-day entry is one row per
+ * date. The reporter's exact-duplicate fields are Employee ID, Month and Year, Pay Cycle, Pay Item, Effective Date,
+ * Input Type, Quantity and Amount; `datedKey` is those, on the same run identity as `dupKey`:
+ *   - Pay Cycle: the run (a run belongs to one cycle); an unattached row's cycle is compared by `sameCycle`, because
+ *     most unattached saved rows recorded none (staging 2026-12-09), and an unknown cycle must not let a row through.
+ *   - Input Type: the method, and the unit only where a quantity was entered. A row with no quantity is an amount entry
+ *     whether its unit was saved as 'amount' or left empty (both shapes are on staging), so those two cannot differ.
+ *   - Amount: the entered or derived figure, except for a 'formula' row, whose figure is the formula's price of the
+ *     quantity (a later rate change must not make the same entry look new, which dupKey never allowed either).
+ * The January safeguard (a re-uploaded file with nudged dates) becomes the non-blocking `sameValueOtherDate` warning:
+ * `undatedKey` is the same fields without the date, compared against SAVED rows only. Old Day by Day files keep
+ * `dailyKey`, and method-less (older template) rows keep `dupKey`, both unchanged.
+ */
+const inputTypeOf = (p: { calculationMethod?: string | null; quantity: string | number | null; unit: string | null }) =>
+  [p.calculationMethod ?? '', p.quantity == null || !p.unit || p.unit === 'amount' ? '' : p.unit].join('|');
+const undatedKey = (p: {
+  batchId: string | null;
+  companyId: string | null;
+  payPeriod: string | null;
+  employmentId: string;
+  componentId: string | null;
+  calculationMethod?: string | null;
+  amount: string | number;
+  quantity: string | number | null;
+  unit: string | null;
+}): string =>
+  [runKey(p), p.employmentId, p.componentId ?? '', inputTypeOf(p), p.quantity == null ? '' : Number(p.quantity).toFixed(2),
+    p.calculationMethod === 'formula' ? '' : Number(p.amount).toFixed(2)].join('|');
+const datedKey = (p: Parameters<typeof undatedKey>[0] & { txnDate: string }): string => [undatedKey(p), p.txnDate].join('|');
+/** An unattached row's Pay Cycle: two rows differ only when BOTH recorded a cycle and the cycles differ. */
+const sameCycle = (saved: { batchId: string | null; intendedCycleId: string | null }, row: { intendedCycleId?: string | null }) =>
+  saved.batchId != null || !saved.intendedCycleId || !row.intendedCycleId || saved.intendedCycleId === row.intendedCycleId;
+/** The value and Input Type a dated row names in its warning: the quantity when one was entered, else the amount. */
+const enteredOf = (p: { quantity: string | number | null; unit: string | null; amount: string | number }) =>
+  p.quantity == null
+    ? { type: 'amount', value: Number(p.amount).toFixed(2) }
+    : { type: p.unit && p.unit !== 'amount' ? p.unit : 'qty', value: Number(p.quantity).toFixed(2) };
+const pushTo = <K, V>(map: Map<K, V[]>, key: K, value: V) => { const list = map.get(key); if (list) list.push(value); else map.set(key, [value]); };
+
 /** The Input Type a saved or new row was entered as, for the refusal message. */
 const entryType = (p: { calculationMethod?: string | null; unit: string | null }) =>
   p.calculationMethod === 'amount' ? 'amount' : p.unit && p.unit !== 'amount' ? p.unit : 'qty';
@@ -627,6 +698,12 @@ async function analyzeFixed(
     }
     base.payItem = comp.name;
     base.employeeName = base.employeeName || emp.name;
+    // 7fbcc1e0 — a Pay Item priced at the employee's own daily rate is a one-off Individual Transaction item; the
+    // writer refuses it as a recurring row, and the preview names the row first.
+    if (isEmployeeDailyRateRule(comp.rule)) {
+      stage.push({ rowNum, base, r: null, failure: fail(base, 'employeeDailyRateRecurring', { code: comp.code }) });
+      continue;
+    }
 
     const amount = parseAmountCell(rec.amount ?? '');
     if (amount == null) {
@@ -738,6 +815,11 @@ async function analyzeFixed(
   return { preview: { kind: 'fixed', total: rows.length, valid, invalid: rows.length - valid, rows }, resolved };
 }
 
+/** 7fbcc1e0 (plan revision 2) — the entry style a record's layout keys (the Lump Sum layout is 'monthly'); null for the
+ *  legacy individual dialog, which never prices from a profile daily rate. */
+const profileEntryOf = (rec: TxnImportRecord): 'lump' | 'daily' | null =>
+  rec.__method === 'daily' ? 'daily' : rec.__method === 'monthly' ? 'lump' : null;
+
 async function analyzeIndividual(
   ctx: SessionContext,
   records: TxnImportRecord[],
@@ -766,6 +848,30 @@ async function analyzeIndividual(
   const stage: Stage[] = [];
   const digest = fileDigest(records);
   const cycles = records.some(r=>r.__method) ? await withTenant(ctx,tx=>tx.select({id:payrollCycle.id,companyId:payrollCycle.companyId,code:payrollCycle.code,name:payrollCycle.name,runType:payrollCycle.runType}).from(payrollCycle).where(and(inArray(payrollCycle.companyId,[...new Set([...cat.employeeByCode.values()].filter((e):e is ResolvedEmployee=>e!=='ambiguous').map(e=>e.companyId))]),isNull(payrollCycle.archivedAt)))) : [];
+  // 7fbcc1e0 — every row on a Pay Item priced at the employee's own daily rate reads that employee's rate on the row's
+  // own date. ONE read for the whole file, handed to the pricing owner, so the file never reads compensation per row.
+  // Plan revision 2: the same read covers Days rows on pay items with no calculation of their own, on the date a
+  // daily-paid employee's PROFILE rate prices them: the month's last day in the Lump Sum layout, the row's own date in
+  // the (withdrawn) Day by Day layout. Rows of an employee not paid by the day then stay typed exactly as before.
+  const dailyRatePairs: { employmentId: string; date: string }[] = [];
+  for (const [i, rec] of records.entries()) {
+    if (focus && !focus.has(i + 2)) continue;
+    const emp = cat.employeeByCode.get((rec.employee_id ?? '').trim().toUpperCase());
+    const comp = cat.componentByCode.get((rec.pay_item_code ?? '').trim().toUpperCase());
+    const date = (rec.transaction_date ?? '').trim();
+    if (emp && emp !== 'ambiguous' && comp && isEmployeeDailyRateRule(comp.rule) && isIsoDate(date) && isTransactionEffectiveDate(date)) {
+      dailyRatePairs.push({ employmentId: emp.employmentId, date });
+    }
+    const entry = profileEntryOf(rec);
+    if (emp && emp !== 'ambiguous' && comp && entry &&
+      isProfileDailyRateCandidate(comp.rule, (rec.__input_unit ?? '').trim().toLowerCase(), parseAmountCell((rec.quantity ?? '').trim()))) {
+      const period = rec.__pay_period ?? '';
+      if (entry === 'daily' ? isIsoDate(date) && isTransactionEffectiveDate(date) : /^\d{4}-(?:0[1-9]|1[0-2])$/.test(period)) {
+        dailyRatePairs.push({ employmentId: emp.employmentId, date: profileDailyRateDate(entry, period, date) });
+      }
+    }
+  }
+  const dailyRates = dailyRatePairs.length ? await employeeDailyRateFacts(ctx, dailyRatePairs) : undefined;
 
 
   for (const [i, rec] of records.entries()) {
@@ -833,7 +939,11 @@ async function analyzeIndividual(
     const typedUnit = (rec.__input_unit ?? '').trim().toLowerCase();
     if (rec.__method === 'daily') {
       const daily = resolveDailyImportInput(comp.rule, explicitDaily ? typedUnit : undefined);
-      if ('reason' in daily) {
+      // 7fbcc1e0 (plan revision 2) — Days on an item with no rule, for an employee paid by the day on the row's date: the
+      // pricing owner prices it at their profile daily rate (below), so the layout's "amount only" answer does not apply.
+      const profileDays = 'reason' in daily && explicitDaily && dailyImportUsesProfileDays(comp.rule, typedUnit) &&
+        isTransactionEffectiveDate(txnDate) && dailyRates?.get(employeeDailyRateKey(emp.employmentId, txnDate))?.payMode === 'daily';
+      if ('reason' in daily && !profileDays) {
         // 7b5b1665 (owner, 24 Nov 2026: decision aac17dd0 kept) — Day by Day stays quantity-only and Formula Builder
         // items stay unavailable there. A typed Amount is still refused; the refusal now says where an amount goes.
         if (typedUnit === 'amount' && daily.reason === 'dailyInputTypeMismatch' && daily.expected) push(fail(base, 'dailyAmountUseMonthly', { value: daily.expected }));
@@ -841,7 +951,7 @@ async function analyzeIndividual(
         else push(fail(base, daily.reason, daily.expected ? { value: daily.expected } : undefined));
         continue;
       }
-      inputUnit = daily.unit;
+      inputUnit = 'reason' in daily ? 'days' : daily.unit;
     }
     // 7b5b1665 — ONE TOTAL FOR THE MONTH KEEPS EACH ROW'S INPUT TYPE on a formula Pay Item, exactly as Add new
     // transaction does (decision aac17dd0): Amount pays the typed figure with no formula (method 'amount'); Qty, Hours,
@@ -858,8 +968,11 @@ async function analyzeIndividual(
       if (!typedUnit && formulaKind === 'formula_builder') { push(fail(base, 'formulaInputTypeRequired', named)); continue; }
       if (typedUnit) {
         if (!isTxnUnit(typedUnit)) { push(fail(base, 'inputTypeInvalid')); continue; }
+        // 0f4f9b77 — Minutes on a Formula Builder item is its formula's Input, as keyed (never converted). A "Calculated
+        // by Formula" item does not take Minutes (payRuleAcceptsMinutes), even when it reads no keyed quantity.
         const accepted = typedUnit === 'amount' ||
-          (formulaKind === 'formula_builder' ? isPayFormulaQuantityUnit(typedUnit) : ruleInputUnit == null || typedUnit === ruleInputUnit);
+          (formulaKind === 'formula_builder' ? isPayFormulaQuantityUnit(typedUnit)
+            : (typedUnit !== 'minutes' || payRuleAcceptsMinutes(comp.rule)) && (ruleInputUnit == null || typedUnit === ruleInputUnit));
         if (!accepted) { push(fail(base, 'inputTypeNotAccepted', { ...named, value: typedUnit })); continue; }
         if ((rec.amount ?? '').trim() !== '' && (rec.quantity ?? '').trim() !== '') { push(fail(base, 'amountAndQuantity', named)); continue; }
         if (typedUnit === 'amount') calculationMethod = 'amount';
@@ -887,6 +1000,10 @@ async function analyzeIndividual(
     } else if (calculationMethod === undefined && ruleInputUnit != null && !(Number(quantity) > 0)) {
       push(fail(base, inputUnit === 'hours' ? 'quantityRequiredHours' : 'quantityRequiredDays'));
       continue;
+    } else if (rec.__method === 'daily' && ruleInputUnit == null && inputUnit === 'days' && !(Number(quantity) > 0)) {
+      // 7fbcc1e0 (plan revision 2) — a profile-daily-rate Day by Day row: the days are what it is priced from.
+      push(fail(base, 'quantityRequiredDays'));
+      continue;
     }
 
     const typed = directDaily ? enteredValue : calculationMethod === 'formula' ? null : parseAmountCell(rec.amount ?? '');
@@ -901,7 +1018,12 @@ async function analyzeIndividual(
     // pricing owner once its run is known (below), because the saved formula may read that run.
     let amount = typed ?? 0;
     let unit: string | null = inputUnit;
-    if (comp.rule != null && calculationMethod === undefined) {
+    // 7fbcc1e0 (plan revision 2) — the layout is the entry style: Lump Sum ('monthly') or Day by Day ('daily'). A Days
+    // row for a daily-paid employee on an item with no calculation of its own is priced at their profile daily rate,
+    // and any Amount typed on it is replaced (the instructions say so), exactly as on a calculating item.
+    const profileEntry = profileEntryOf(rec);
+    let pricedByProfile = false;
+    if ((comp.rule != null || (profileEntry != null && isProfileDailyRateCandidate(comp.rule, inputUnit, quantity))) && calculationMethod === undefined) {
       try {
         const d = await deriveIndividualTxnAmount(ctx, {
           componentId: comp.id,
@@ -912,10 +1034,13 @@ async function analyzeIndividual(
           unit: inputUnit,
           // 34062f81 — priced exactly as the entry form saves it: calendar_days follows the row's own date.
           effectiveDate: txnDate,
+          dailyRates,
+          ...(profileEntry ? { profileDailyRate: profileEntry } : {}),
         });
         if (d.derived) {
           amount = d.amount;
           unit = d.inputUnit ?? inputUnit;
+          pricedByProfile = d.profileDailyRate != null;
         }
       } catch (e) {
         const { reason, detail } = txnImportReason(e);
@@ -970,6 +1095,7 @@ async function analyzeIndividual(
         intendedCycleId, method:rec.__method,
         ...(calculationMethod ? { calculationMethod } : {}),
         ...(explicitDaily ? {explicitDailyInput: typedUnit, explicitDailyRuleHash: createHash('sha256').update(JSON.stringify(comp.rule ?? null)).digest('hex')} : {}),
+        ...(pricedByProfile ? { profileDailyRate: true as const } : {}),
       },
     });
   }
@@ -987,6 +1113,9 @@ async function analyzeIndividual(
   const onFileKeys = new Map(ledger.map((l) => [dupKey(l), l] as const));
   const dailyKey = (r:{txnDate:string;quantity:string|number|null;unit:string|null}, key:string) => [key,r.txnDate,r.quantity==null?'':Number(r.quantity).toFixed(2),r.unit??''].join('|');
   const onFileDailyKeys=new Set(ledger.map(l=>dailyKey(l,dupKey(l))));
+  // 6e53dd5f — the saved rows by their dated and undated keys, for One Total for the Month rows (see datedKey).
+  const onFileDated = new Map<string, LedgerRow[]>(), onFileUndated = new Map<string, LedgerRow[]>();
+  for (const l of ledger) { pushTo(onFileDated, datedKey(l), l); pushTo(onFileUndated, undatedKey(l), l); }
   // 7b5b1665 — THE LEGACY EXCEPTION. A Formula Builder row saved by an older import has no method: payroll feeds its
   // stored amount to the formula as {#Input}, so "105.40" pays the formula of 105.40 (the Edit screen shows it as
   // Qty). A new row of the same item, employee, run and value — as Amount or as Qty — would pay on top of it, so it
@@ -1103,8 +1232,17 @@ async function analyzeIndividual(
       amount: r.amount,
       quantity: r.quantity,
     });
-    const key=r.method==='daily'?dailyKey(r,baseKey):baseKey;
-    const onFile = r.method==='daily' ? onFileDailyKeys.has(key) : onFileKeys.get(key);
+    const keyed = { ...r, batchId: target?.id ?? null, calculationMethod: r.calculationMethod ?? null };
+    const dated = r.method === 'monthly';
+    // In the file every dated row names its cycle, so an unattached row's cycle is part of its in-file key.
+    const key = r.method === 'daily' ? dailyKey(r, baseKey) : dated ? [datedKey(keyed), target ? '' : r.intendedCycleId ?? ''].join('|') : baseKey;
+    const onFile = r.method === 'daily' ? onFileDailyKeys.has(key)
+      : dated ? onFileDated.get(datedKey(keyed))?.find((l) => sameCycle(l, r)) : onFileKeys.get(key);
+    if (onFile && dated) {
+      // 6e53dd5f — every field matches a saved transaction, the Effective Date included.
+      rows.push(fail(s.base, 'duplicateInRunDated', { code: s.base.payItemCode, ...enteredOf(r), date: r.txnDate }));
+      continue;
+    }
     if (onFile) {
       // 7b5b1665 — a typed row names the type, the value and what the saved line pays.
       rows.push(r.calculationMethod && onFile !== true
@@ -1118,6 +1256,10 @@ async function analyzeIndividual(
       continue;
     }
     const earlier = seenInFile.get(key);
+    if (earlier != null && dated) {
+      rows.push(fail(s.base, 'duplicateInFileDated', { row: earlier, code: s.base.payItemCode }));
+      continue;
+    }
     if (earlier != null) {
       rows.push(r.calculationMethod
         ? fail(s.base, 'duplicateInFileTyped', { row: earlier, code: s.base.payItemCode, type: entryType(r), value })
@@ -1131,6 +1273,13 @@ async function analyzeIndividual(
     const enteredName=records[s.rowNum-2]?.employee_name;
     const canonicalEmployee=cat.employeeByCode.get(s.base.employeeId.trim().toUpperCase());
     if(r.method&&enteredName&&canonicalEmployee&&canonicalEmployee!=='ambiguous'&&enteredName.trim().toLocaleLowerCase()!==canonicalEmployee.name.trim().toLocaleLowerCase())warnings.push({reason:'employeeNameMismatch'});
+    // 6e53dd5f — the old safeguard as a warning: a SAVED transaction matches everything but the Effective Date. Rows of
+    // the same file are ordinary day-by-day entry and are never compared for it. The earliest such date is named.
+    if (dated) {
+      const other = (onFileUndated.get(undatedKey(keyed)) ?? []).filter((l) => l.txnDate !== r.txnDate && sameCycle(l, r))
+        .sort((a, b) => a.txnDate.localeCompare(b.txnDate))[0];
+      if (other) warnings.push({ reason: 'sameValueOtherDate', detail: { code: s.base.payItemCode, ...enteredOf(r), date: other.txnDate } });
+    }
     // The run has already produced payslips. Refusing here was considered and rejected: 5c65367d's
     // approved behaviour is that an imported row lands exactly as a typed one does and marks the run for
     // recalculation (the service's own `markBatchNeedsRecalc`), and test/payroll-txn-import.test.ts pins

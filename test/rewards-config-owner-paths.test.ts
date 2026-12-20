@@ -16,10 +16,13 @@ import {rewardConfigChangeLog} from '../packs/rewards/config-change';
 import {rolePermission} from '../packs/rewards/access-policy-model';
 import {rewardNavigation} from '../packs/rewards/access-policy';
 import {setupGrades} from './rewards-setup-fixture';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 let b:Base;
 beforeAll(migrateTestDb);afterAll(closeAll);
-beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');});
+// Board 6b85f06a (9010): Security Center roles give no Rewards access; administrator actors hold the HR Admin (Rewards)
+// grants the 9010 carry-over keeps for them (test/helpers/rewards-owner.ts).
+beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');await keepCarriedRewardsAdmin(adminCtx(b));});
 
 type Actor=SessionContext&{personId:string};
 async function hired(base:Base,name:string){
@@ -36,7 +39,8 @@ async function ctro(base:Base,name='Fictional CTRO'):Promise<Actor>{
 async function hrAdmin(base:Base,companyId:string|null,name:string):Promise<Actor>{
  const h=await hired(base,name),userId=await createAppUser(base.tenantId,h.personId,'employee');
  await owner.db.insert(schema.roleAssignment).values({tenantId:base.tenantId,appUserId:userId,companyId,role:'hr_admin'});
- return{...adminCtx(base),userId,personId:h.personId,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId}]};
+ const ctx:Actor={...adminCtx(base),userId,personId:h.personId,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId}]};
+ await keepCarriedRewardsAdmin(ctx);return ctx;
 }
 async function employee(base:Base,name:string):Promise<Actor>{
  const h=await hired(base,name),userId=await createAppUser(base.tenantId,h.personId,'employee');
@@ -50,7 +54,7 @@ const jobOf=async(userId:string|undefined)=>(await owner.db.execute<{id:string}>
 it('shows CTRO and HR Admin as Full on Salary Structures, Bonus Matrices and PAT Inputs, and leaves other pages unchanged',()=>{
  for(const capability of ['salary.view','bonus.view','pat.manage'] as const)for(const role of ['gr','ctro','hr_admin'] as const)expect(rolePermission(role,capability)).toBe('full');
  for(const role of ['bu','bg','ec','pbp','payroll'] as const)expect(rolePermission(role,'pat.manage')).toBe('none');
- expect(rolePermission('ctro','plans.manage')).toBe('full');expect(rolePermission('hr_admin','senior.manage')).toBe('none');
+ expect(rolePermission('ctro','plans.manage')).toBe('full');expect(rolePermission('hr_admin','senior.manage')).toBe('full');// 44c00a5d: always Full on data rows
  expect(rolePermission('hr_admin','review.decide')).toBe('none');
 });
 
@@ -116,18 +120,17 @@ it('keeps another tenant out: its editors cannot read, write or log this tenant\
  expect((await owner.db.execute<{n:number}>(sql`select count(*)::int as n from reward_pat_version where company_id=${b.companyId}::uuid`))[0].n).toBe(1);
 },90_000);
 
-/** Migration 5600: the Role permissions grid still narrows CTRO and HR Admin on these pages. A saved level never
- * exceeds the default; View only reads but does not write, and "—" removes the page, natively too. */
+/** Migration 5600, as amended by board 44c00a5d (8070): the Role permissions grid keeps CTRO and HR Admin at Full on these
+ * pages (locked "This role always has full rights"); a narrower saved level is refused natively. A company-scoped HR
+ * Admin still has no group-wide library page: the outer predicate bounds it. */
 const narrow=(base:Base,role:string,capability:string,level:'view'|'none')=>owner.db.execute(sql`insert into reward_role_permission(tenant_id,role,capability,allowed,level,changed_by,reason)
  values(${base.tenantId}::uuid,${role},${capability},${level!=='none'},${level},${base.adminUserId}::uuid,'Fictional narrowing of a configuration page')`);
 const libraryKinds=(ctx:SessionContext)=>withTenant(ctx,tx=>tx.execute<{kind:string}>(sql`select distinct kind from reward_library order by kind`)).then(rows=>rows.map(r=>r.kind));
 const rawLibrary=(ctx:SessionContext,kind:'salary'|'bonus')=>withTenant(ctx,tx=>tx.execute(sql`insert into reward_library(tenant_id,kind,name,year,created_by) values(app.current_tenant_id(),${kind},${'Raw '+kind+' '+randomUUID()},2026,app.current_user_id())`));
 
-it('narrows CTRO and HR Admin through the Role permissions grid: View only reads without writing, and none removes the page',async()=>{
+it('keeps CTRO and HR Admin at Full on the configuration pages (44c00a5d): narrowing is refused, company scope still bounds',async()=>{
  const c=await ctro(b),hr=await hrAdmin(b,null,'Fictional group HR Admin'),scoped=await hrAdmin(b,b.companyId,'Fictional company HR Admin');
- const grades=await setupGrades(c);
  for(const kind of ['salary','bonus'])await owner.db.execute(sql`insert into reward_library(tenant_id,kind,name,year,created_by) values(${b.tenantId}::uuid,${kind},${'Fictional '+kind},2026,${b.adminUserId}::uuid)`);
- // At the default (Full) both edit both libraries and PAT.
  for(const actor of [c,hr]){
   expect(await libraryKinds(actor)).toEqual(['bonus','salary']);
   expect((await rewardLibraryPageAccess(actor,'salary')).canManage).toBe(true);expect((await rewardLibraryPageAccess(actor,'bonus')).canManage).toBe(true);
@@ -138,32 +141,14 @@ it('narrows CTRO and HR Admin through the Role permissions grid: View only reads
  const scopedPage=await withTenant(scoped,tx=>tx.execute<{view:boolean;manage:boolean}>(sql`select app.reward_config_page_allowed(null,'salary.view','library_view') as view,app.reward_config_page_allowed(null,'salary.view','manage') as manage`));
  expect(scopedPage[0]).toEqual({view:false,manage:false});await expect(rewardLibraryPageAccess(scoped,'salary')).rejects.toThrow(/not available/);
  expect(await libraryKinds(scoped)).toEqual([]);await expect(rawLibrary(scoped,'salary')).rejects.toThrow();
-
- await narrow(b,'ctro','salary.view','view');await narrow(b,'ctro','pat.manage','none');
- await narrow(b,'hr_admin','salary.view','none');await narrow(b,'hr_admin','bonus.view','view');
- // CTRO, Salary Structures at View only: reads, cannot save through the service or around it.
- expect(await libraryKinds(c)).toEqual(['bonus','salary']);
- expect(await rewardLibraryPageAccess(c,'salary')).toEqual({canManage:false});
- await expect(saveRewardLibrary(c,salaryRaw('Refused CTRO Salary',grades))).rejects.toThrow(/not available/);
- await expect(rawLibrary(c,'salary')).rejects.toThrow();
- await rawLibrary(c,'bonus');
- // CTRO, PAT Inputs at none: no page, no save, no raw write.
- await expect(rewardPatInputs(c,2026)).rejects.toThrow(/not available/);
- await expect(saveRewardPatBatch(c,{year:2026,mode:'draft',reason:'CTRO after PAT narrowing',rows:[{companyId:b.companyId,expectedRevision:0,inputs:pat}]})).rejects.toThrow(/not available/);
- await expect(withTenant(c,tx=>tx.execute(sql`insert into reward_pat_version(tenant_id,company_id,year,revision,inputs,created_by,created_by_person_id,reason) values(app.current_tenant_id(),${b.companyId}::uuid,2026,1,${JSON.stringify(pat)}::jsonb,app.current_user_id(),${c.personId}::uuid,'Raw PAT after narrowing')`))).rejects.toThrow();
- const ctroNav=await rewardNavigation(c);expect(ctroNav).toContain('/admin/rewards/salary-structures');expect(ctroNav).not.toContain('/admin/rewards/pat-inputs');
- // HR Admin, Salary Structures at none and Bonus Matrices at View only.
- expect(await libraryKinds(hr)).toEqual(['bonus']);
- await expect(rewardLibraryPageAccess(hr,'salary')).rejects.toThrow(/not available/);
- expect(await rewardLibraryPageAccess(hr,'bonus')).toEqual({canManage:false});
- await expect(saveRewardLibrary(hr,salaryRaw('Refused HR Admin Salary',grades))).rejects.toThrow(/not available/);
- await expect(rawLibrary(hr,'bonus')).rejects.toThrow();await expect(rawLibrary(hr,'salary')).rejects.toThrow();
- const hrNav=await rewardNavigation(hr);expect(hrNav).not.toContain('/admin/rewards/salary-structures');expect(hrNav).toContain('/admin/rewards/bonus-matrices');expect(hrNav).toContain('/admin/rewards/pat-inputs');
- // HR Admin keeps PAT at Full, within their companies.
+ // The always-Full cells cannot be narrowed, even by a raw write.
+ for(const [role,capability,level] of [['ctro','salary.view','view'],['ctro','pat.manage','none'],['hr_admin','salary.view','none'],['hr_admin','bonus.view','view']] as const)
+  await expect(narrow(b,role,capability,level)).rejects.toThrow();
+ expect((await owner.db.execute<{n:number}>(sql`select count(*)::int as n from reward_role_permission where tenant_id=${b.tenantId}::uuid`))[0].n).toBe(0);
+ // HR Admin enters company PAT; the levels the row-security policies read are Full.
  await saveRewardPatBatch(hr,{year:2026,mode:'active',reason:'HR Admin still enters company PAT',rows:[{companyId:b.companyId,expectedRevision:0,inputs:pat}]});
  expect((await owner.db.execute<{n:number}>(sql`select count(*)::int as n from reward_pat_version where company_id=${b.companyId}::uuid and state='confirmed'`))[0].n).toBe(1);
- // The level the row-security policies read: the saved narrowing for CTRO, the default for HR Admin.
- expect((await withTenant(c,tx=>tx.execute<{level:string}>(sql`select app.reward_actor_page_level('salary.view') as level`)))[0].level).toBe('view');
+ expect((await withTenant(c,tx=>tx.execute<{level:string}>(sql`select app.reward_actor_page_level('salary.view') as level`)))[0].level).toBe('full');
  expect((await withTenant(hr,tx=>tx.execute<{level:string}>(sql`select app.reward_actor_page_level('pat.manage') as level`)))[0].level).toBe('full');
 },120_000);
 
@@ -173,13 +158,17 @@ it('narrows CTRO and HR Admin through the Role permissions grid: View only reads
  * only on a real installation (5580's review creator called two of them). Every app.* function a board-block owner
  * definer names must be executable by ai_hr_owner. */
 it('lets ai_hr_owner execute every function the board owner definers call',async()=>{
+ // app.reward_setup_allowed is purpose-owned; installations grant it to ai_hr_owner as a DBA prerequisite
+ // (deploy/runner-control/rewards-deletion-role-prerequisite.sql, checked by deploy/deploy.sh before activation).
+ // The Review Plans definers are audited too since 7710 re-creates their rows, metadata and activation.
  const prerequisite=new Set(['app.reward_setup_allowed(uuid,text)']);
  const definers=await owner.db.execute<{fn:string;src:string}>(sql`select p.oid::regprocedure::text as fn,p.prosrc as src from pg_proc p
   where p.pronamespace='app'::regnamespace and p.prosecdef and p.proowner=(select proowner from pg_proc where oid='app.reward_config_editor(uuid)'::regprocedure)
    and (p.proname like 'reward\\_config\\_%' or p.proname like 'reward\\_limit\\_%' or p.proname like 'reward\\_offcycle\\_%'
+    or p.proname like 'reward\\_review\\_plan\\_%'
     or p.proname in('reward_actor_holds_role','reward_access_self_change_guard','reward_unit_limit_version'))
   union all select p.oid::regprocedure::text,p.prosrc from pg_proc p where p.oid='app.reward_config_snapshot_pay_change_kind(uuid)'::regprocedure`);
- expect(definers.map(d=>d.fn)).toEqual(expect.arrayContaining(['app.reward_config_create_planned_unit(uuid,uuid,uuid)','app.reward_config_architecture_for_source(uuid,uuid,uuid,date)','app.reward_config_editor(uuid)']));
+ expect(definers.map(d=>d.fn)).toEqual(expect.arrayContaining(['app.reward_config_create_planned_unit(uuid,uuid,uuid)','app.reward_config_architecture_for_source(uuid,uuid,uuid,date)','app.reward_config_editor(uuid)','app.reward_review_plan_rows(integer)','app.reward_config_created_unit_complete(uuid,jsonb,jsonb,text,jsonb,bigint,bigint)']));
  const refused:string[]=[];
  for(const d of definers){
   const names=[...new Set([...d.src.matchAll(/app\.([a-z_][a-z0-9_]*)\(/g)].map(m=>m[1]))];

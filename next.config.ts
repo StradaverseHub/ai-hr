@@ -9,10 +9,34 @@ import { systemTestingNextCompileEnvironment } from './scripts/improve/system-te
 
 const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
 
+/**
+ * ADR-0184 (owner, 30 Nov 2026): the CI gate's whole-repository typecheck job is the application's type authority.
+ * Only the CI controller may delegate, by passing this exact candidate SHA (AIHR_CI_HEAD) in
+ * AIHR_CI_APP_TYPECHECK_DELEGATED; .github/ci/type-authority.mjs then proves coverage, generated route types and
+ * a same-SHA passing typecheck. Every other `next build` (developers, the staging box fallback, walkthroughs)
+ * still type-checks the application itself. Never set ignoreBuildErrors any other way.
+ */
+const delegatedTypeCheck = process.env.AIHR_CI_APP_TYPECHECK_DELEGATED;
+const typeCheckDelegatedToCi = typeof delegatedTypeCheck === 'string' && /^[a-f0-9]{40}$/.test(delegatedTypeCheck)
+  && delegatedTypeCheck === process.env.AIHR_CI_HEAD;
+
 const nextConfig: NextConfig = {
-  // The release checks the complete repository first. Next checks all application code
-  // again, without loading development-only test/CLI programs into the small server build.
-  typescript: { tsconfigPath: process.env.NODE_ENV === 'production' ? 'tsconfig.build.json' : 'tsconfig.json' },
+  // The release checks the complete repository first. Next checks all application code again, without loading
+  // development-only test/CLI programs into the small server build, unless the CI controller delegated (above).
+  typescript: {
+    tsconfigPath: process.env.NODE_ENV === 'production' ? 'tsconfig.build.json' : 'tsconfig.json',
+    ignoreBuildErrors: typeCheckDelegatedToCi,
+  },
+
+  /**
+   * ADR-0184 decision 4 (footprint work, 1 Dec 2026): Next runs its page-data and prerender workers with
+   * --enable-source-maps while this is true (its default since 16.3), and Node then keeps the parsed source map of every
+   * server chunk a worker loads. Measured on the stages 2-5 build (474feadebf) by calling Next's own isPageStatic over
+   * each half of the 976 routes in one process: 1.91 and 1.96 GB of live heap with maps, against V8's ~2 GB worker
+   * limit; 0.71 GB for a half and 0.97 GB for all routes without. Delegated CI builds turn it off. It changes no output,
+   * only how a build-time prerender error's stack trace is printed. Every other build keeps Next's default.
+   */
+  ...(typeCheckDelegatedToCi && { enablePrerenderSourceMaps: false }),
 
   /**
    * 5b2a7f0f — `fontkit` IS REQUIRED AT RUNTIME, NOT BUNDLED, AND THAT IS NOT A PREFERENCE.
@@ -42,6 +66,19 @@ const nextConfig: NextConfig = {
    * WITHOUT a prefetch is always rendered fresh.
    */
   experimental: {
+    /**
+     * Staging heap OOM, 15–16 Dec 2026. Off: `next start` loads a route's modules when that route is first requested.
+     * Next's default (true) loads all 1,011 route entries at startup. Measured on the deployed build
+     * 71xFncFPJdBKRuiNCtnjw with staging's 768 MB old-space flag (816 MB heap limit):
+     *   - Startup: 506 MB live before any request. 405 MB of that is server script source text, and 272 MB is
+     *     51 byte-identical copies of one shared route-handler chunk.
+     *   - Staging's 299 GET routes, then every static page: the default aborted with "heap out of memory" at about
+     *     757 MB live. With this off the same run survived: 177 MB at startup, 676 MB at its peak.
+     * Cost: about 18 ms more on each route's first request. Next never unloads a module, so a process that serves every
+     * route still ends near the default's figure (about 850 MB). The web heap flag must cover that (deploy/DEPLOY.md,
+     * "Web heap"). Guarded by test/next-start-route-preload.test.ts.
+     */
+    preloadEntriesOnStart: false,
     staleTimes: { static: 30 },
     serverActions: { bodySizeLimit: Math.max(PHOTO_ACTION_BODY_LIMIT,PROFILE_ATTACHMENT_ACTION_BODY_LIMIT) },
     // Retain a complete bounded body for Notice multipart and profile evidence actions;
@@ -49,6 +86,14 @@ const nextConfig: NextConfig = {
     // The public careers form (Recruitment slice 8) refuses bodies above CAREERS_BODY_MAX_BYTES itself; one byte more is
     // retained so an allowed body is never truncated before the handler counts it.
     proxyClientMaxBodySize:Math.max(NOTICE_UPLOAD_PROXY_MAX_BYTES,PROFILE_ATTACHMENT_ACTION_BODY_LIMIT+1,CAREERS_BODY_MAX_BYTES+1),
+    // ADR-0184: without the in-build type check, page-data workers start the moment compilation ends, while `next`
+    // still holds its ~10.5 GiB compile peak. Three default workers (~2 GiB each) took a hosted 16 GB runner to
+    // 1.17 GiB available (run 46447325412), under the owner's 1.5 GiB floor. One worker then outgrew its heap:
+    // Next strips --max-old-space-size from page-data workers (isolatedMemory), so each runs at V8's ~2 GB default, and
+    // the Reward Desk v42 stages 2-5 routes took the single worker past it (run 46589832937). Delegated CI builds use
+    // two workers (owner, 1 Dec 2026: "Two workers"; run 46593073014: 2.08 GiB available, peak 10.46 GiB). This
+    // changes no output, only page-data/static-generation parallelism. Turbopack compilation does not read it.
+    ...(typeCheckDelegatedToCi && { cpus: 2 }),
   },
 
   /**

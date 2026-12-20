@@ -8,7 +8,8 @@
  * superseded by a modal-width layout:
  *   - mobile: grid-cols-1 stacks everything full-width, unchanged
  *   - sm+: two equal columns — Code/Name share a row, Description spans the full modal width
- *     (sm:col-span-2), Status/Leave Unit share a row, then Paid
+ *     (sm:col-span-2), Status/Leave Unit shared a row, then Paid — 5dce39eb removed Leave Unit, so Status and
+ *     Paid now share the last row
  *   - the footer is the standard bottom-right modal pair: Cancel (AddLeaveTypeCancel → Dialog.Close) then
  *     Save (btnPrimary submit) in a col-span-full flex justify-end row.
  *
@@ -95,12 +96,13 @@ describe('8cc268c4 · Add Leave Type form layout — modal two-column grid with 
     expect(statusBlock).toContain('name="active"');
   });
 
-  it('follows with Leave Unit then Paid, then the bottom-right Cancel/Save footer (8cc268c4)', () => {
-    // Source order is the dc3ec3c6-pinned Leave Unit → Paid (see test/leave-type-add-field-order.test.ts).
-    const unitIdx = form.indexOf('name="leaveUnit"');
+  it('follows Status with Paid, then the bottom-right Cancel/Save footer (8cc268c4; 5dce39eb removed Leave Unit)', () => {
+    // Source order is Status → Paid (see test/leave-type-add-field-order.test.ts); Leave Unit is gone.
+    const statusIdx = form.indexOf('name="active"');
     const paidIdx = form.indexOf('name="paid"');
-    expect(unitIdx).toBeGreaterThan(-1);
-    expect(paidIdx).toBeGreaterThan(unitIdx);
+    expect(form).not.toContain('name="leaveUnit"');
+    expect(statusIdx).toBeGreaterThan(-1);
+    expect(paidIdx).toBeGreaterThan(statusIdx);
     // Footer: a full-width right-aligned row — Cancel (the workspace-exported Dialog.Close wrapper) BEFORE
     // the primary Save submit, the standard modal button order.
     const footerIdx = form.indexOf('col-span-full', paidIdx);
@@ -113,13 +115,15 @@ describe('8cc268c4 · Add Leave Type form layout — modal two-column grid with 
     expect(saveIdx).toBeGreaterThan(cancelIdx);
     const buttonTag = form.slice(saveIdx, form.indexOf('>', saveIdx));
     expect(buttonTag).toMatch(/btnPrimary/);
-    // The Save label is the modal-standard t('save') — the trigger button outside carries t('addType').
+    // The Save label is the modal-standard t('save') — the trigger buttons outside carry t('addNewLeave') (030d6d8d).
     expect(form.slice(saveIdx)).toContain("{t('save')}");
   });
 
   it('keeps every posted field name — validations and data-saving behaviour unchanged', () => {
-    for (const name of ['code', 'name', 'description', 'active', 'paid', 'leaveUnit']) {
+    for (const name of ['code', 'name', 'description', 'active', 'paid']) {
       expect(form).toContain(`name="${name}"`);
     }
+    // 5dce39eb — Leave Unit is no longer posted; createLeaveTypeAction reads its absence as 'day'.
+    expect(form).not.toContain('name="leaveUnit"');
   });
 });

@@ -11,10 +11,12 @@ import {createPlan,hash} from './plan.mjs';
 import {admitAiManifests} from './ai-manifest-admission.mjs';
 import {downloadCiArchives,readCiArchive} from './archive-downloads.mjs';
 import {REPOSITORY,validateRun,validateJobs,validateArtifacts,verifyArtifactBytes,validateProof} from './release-policy.mjs';
+import {ghApiJson} from './gh-api-retry.mjs';
 export const controllerRoot=fileURLToPath(new URL('../../',import.meta.url));
 const git=(cwd,...args)=>execFileSync('git',args,{cwd,encoding:'utf8',maxBuffer:64*1024*1024}).trim();
 export function cleanHead(cwd){const sha=git(cwd,'rev-parse','HEAD');if(!/^[0-9a-f]{40}$/.test(sha)||git(cwd,'status','--porcelain'))throw Error('CI release requires exact clean source: '+cwd);return sha;}
-const api=path=>JSON.parse(execFileSync('gh',['api',`repos/${REPOSITORY}/${path}`],{encoding:'utf8',maxBuffer:128*1024*1024,timeout:60000}));
+// Transient GitHub failures (rate limit, secondary limit, 5xx, network) retry within a bounded budget; see gh-api-retry.mjs.
+const api=path=>ghApiJson(`repos/${REPOSITORY}/${path}`);
 function pages(path,key){const all=[];for(let page=1;page<=10;page++){const data=api(`${path}${path.includes('?')?'&':'?'}per_page=100&page=${page}`);if(!Array.isArray(data[key]))throw Error('Missing API inventory');all.push(...data[key]);if(data[key].length<100)return all;}throw Error('API inventory exceeded bound');}
 export async function sourceBoundBuild({candidatePath,dir,p,jobs}){
  admitAiManifests(candidatePath,p.candidate);
@@ -29,9 +31,23 @@ export async function sourceBoundBuild({candidatePath,dir,p,jobs}){
  return bindCiBuildSource(packet,{lockBytes:readFileSync(join(candidatePath,'pnpm-lock.yaml')),packageBytes:readFileSync(join(candidatePath,'package.json')),preparedBytes:Buffer.from(stableTestingJson(prepared)+'\n')});
 }
 export async function verifyCi({candidatePath,runId,baseline}){
+ const controller=cleanHead(controllerRoot);
+ return authenticateCi({candidatePath,runId,baseline,controller,verificationController:controller});
+}
+/** aihr-announced-unlaunched-recovery/v1 only: the SAME complete CI proof as verifyCi for the gate's own controller,
+ * verified by a newer operator controller that announced-recovery.mjs has bound (ancestry, exact file delta, hosted
+ * controller-only diagnostic). The binding is re-derived by the caller before every revalidation. */
+export async function verifyCiAtBoundController({candidatePath,runId,baseline,binding}){
+ const verificationController=cleanHead(controllerRoot);
+ if(binding?.kind!=='REVIEWED_ANNOUNCED_RECOVERY_CONTROLLER'||!/^[0-9a-f]{40}$/.test(binding.controller??'')||binding.verificationController!==verificationController||binding.runId!==Number(runId))throw Error('Bound announced-recovery controller required');
+ const result=await authenticateCi({candidatePath,runId,baseline,controller:binding.controller,verificationController});
+ return {...result,verificationController,controllerBinding:binding};
+}
+async function authenticateCi({candidatePath,runId,baseline,controller,verificationController}){
  candidatePath=resolve(candidatePath);runId=Number(runId);
  if(!Number.isSafeInteger(runId)||runId<1||!/^[0-9a-f]{40}$/.test(baseline??''))throw Error('Invalid CI run or staging baseline');
- const controller=cleanHead(controllerRoot),candidate=cleanHead(candidatePath),p={controller,candidate,runId,baseline};
+ if(cleanHead(controllerRoot)!==verificationController)throw Error('Verification controller changed');
+ const candidate=cleanHead(candidatePath),p={controller,candidate,runId,baseline};
  if(git(candidatePath,'remote','get-url','origin').toLowerCase()!=='https://github.com/stradaversehub/ai-hr.git')throw Error('Unexpected repository origin');
  execFileSync('git',['merge-base','--is-ancestor',baseline,candidate],{cwd:candidatePath,stdio:'ignore'});
  const run=api(`actions/runs/${runId}`);validateRun(run,p);p.controllerBranch=run.head_branch;
@@ -64,7 +80,7 @@ export async function verifyCi({candidatePath,runId,baseline}){
  const expectedPlan={...body,fingerprint:hash(body)};
  const verified=validateProof({plan,reports,receipt,expectedPlan,p});
  const build=await sourceBoundBuild({candidatePath,dir,p,jobs});
- if(cleanHead(controllerRoot)!==controller||cleanHead(candidatePath)!==candidate)throw Error('Source changed during CI verification');
+ if(cleanHead(controllerRoot)!==verificationController||cleanHead(candidatePath)!==candidate)throw Error('Source changed during CI verification');
  const alpha=api('git/ref/heads/alpha');if(![baseline,candidate].includes(alpha.object?.sha))throw Error('Alpha no longer matches the deployed staging baseline');
  const result={...verified,build,candidatePath,controllerBranch:run.head_branch,verifiedAt:new Date().toISOString(),url:run.html_url,evidenceDirectory:dir,artifacts:artifacts.map(a=>({id:a.id,name:a.name,digest:a.digest}))};
  save('verification.json',result);
@@ -75,9 +91,15 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  verifyCi({candidatePath,runId,baseline}).then(value=>console.log(JSON.stringify(value,null,2))).catch(error=>{console.error(error);process.exitCode=1;});
 }
 
-export async function revalidateCi(evidence){
+export async function revalidateCi(evidence){return reauthenticateCi(evidence,evidence.controller);}
+/** Revalidation for verifyCiAtBoundController evidence; the caller re-derives and compares the binding first. */
+export async function revalidateCiAtBoundController(evidence){
+ if(evidence?.controllerBinding?.kind!=='REVIEWED_ANNOUNCED_RECOVERY_CONTROLLER'||evidence.controllerBinding.controller!==evidence.controller||evidence.controllerBinding.verificationController!==evidence.verificationController)throw Error('Bound announced-recovery evidence required');
+ return reauthenticateCi(evidence,evidence.verificationController);
+}
+async function reauthenticateCi(evidence,verificationController){
  const local=createPlan(evidence.candidatePath);
- if(cleanHead(controllerRoot)!==evidence.controller||cleanHead(evidence.candidatePath)!==evidence.sha)throw Error('Source changed after CI verification');
+ if(cleanHead(controllerRoot)!==verificationController||cleanHead(evidence.candidatePath)!==evidence.sha)throw Error('Source changed after CI verification');
  const p={controller:evidence.controller,candidate:evidence.sha,runId:evidence.runId,baseline:evidence.baseline,controllerBranch:evidence.controllerBranch};
  validateRun(api(`actions/runs/${p.runId}`),p);
  const jobs=pages(`actions/runs/${p.runId}/jobs?filter=all`,'jobs');validateJobs(jobs,local);
@@ -85,6 +107,6 @@ export async function revalidateCi(evidence){
  const identity=a=>JSON.stringify(a.map(x=>({id:x.id,name:x.name,digest:x.digest})).sort((a,b)=>a.name.localeCompare(b.name)));
  if(identity(artifacts)!==identity(evidence.artifacts)||![p.baseline,p.candidate].includes(api('git/ref/heads/alpha').object?.sha))throw Error('CI evidence or alpha moved after verification');
  const build=await sourceBoundBuild({candidatePath:evidence.candidatePath,dir:evidence.evidenceDirectory,p,jobs});
- if(!isDeepStrictEqual(build,evidence.build)||cleanHead(controllerRoot)!==p.controller||cleanHead(evidence.candidatePath)!==p.candidate)throw Error('Validated build bytes or canonical source changed');
+ if(!isDeepStrictEqual(build,evidence.build)||cleanHead(controllerRoot)!==verificationController||cleanHead(evidence.candidatePath)!==p.candidate)throw Error('Validated build bytes or canonical source changed');
  return true;
 }

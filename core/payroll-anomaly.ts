@@ -49,6 +49,7 @@ import * as schema from '../db/schema';
 import { packFor } from '../localization/registry';
 import {
   DETECTORS,
+  socsoCategoryFactsOf,
   HYPOTHESIS_DETECTOR_ID,
   resolveDisposition,
   type Detector,
@@ -406,11 +407,21 @@ async function gatherContext(tx: Tx, tenantId: string, batchId: string, entitlem
           personId: schema.employeeStatutoryMy.personId,
           bankName: schema.employeeStatutoryMy.bankName,
           bankAccountNo: schema.employeeStatutoryMy.bankAccountNo,
+          // Board f9b437f4 — compared with the person's Nationality (citizenship-nationality-mismatch).
+          epfCitizenship: schema.employeeStatutoryMy.epfCitizenship,
+          // Board f9b437f4 revision 3 — nationality-not-recorded fires only when SOCSO or EIS is on Auto.
+          socsoCategory: schema.employeeStatutoryMy.socsoCategory,
+          eisCategory: schema.employeeStatutoryMy.eisCategory,
         })
         .from(schema.employeeStatutoryMy)
         .where(inArray(schema.employeeStatutoryMy.personId, personIds))
     : [];
   const profileByPerson = new Map(profiles.map((p) => [p.personId, p]));
+  // Board f9b437f4 — the Nationality on the record, one read for the batch's people.
+  const nationalities = personIds.length
+    ? await tx.select({ id: schema.person.id, nationality: schema.person.nationality }).from(schema.person).where(inArray(schema.person.id, personIds))
+    : [];
+  const nationalityByPerson = new Map(nationalities.map((p) => [p.id, p.nationality]));
 
   // PRIOR CYCLE — the immediately preceding period for the SAME company and the SAME RUN TYPE (AI v2 Phase 2
   // hardening: a bonus run is compared with the last bonus run, an off-cycle run with the last off-cycle run, a salary
@@ -575,9 +586,12 @@ async function gatherContext(tx: Tx, tenantId: string, batchId: string, entitlem
         .where(eq(schema.payComponent.tenantId, tenantId))).map((c) => [c.code, c.id]))
     : undefined;
 
+  // Board f9b437f4 — whether a Nationality is the country's own is the pack's vocabulary (MY: Malaysian / Malaysia / MY).
+  const isLocalNationality = packFor(batch.country)?.client.identity.isLocalNationality;
   const contexts: DetectorContext[] = slips.map((slip) => {
     const emp = empById.get(slip.employmentId);
     const profile = emp ? profileByPerson.get(emp.personId) : undefined;
+    const nationality = (emp ? nationalityByPerson.get(emp.personId) : null)?.trim() ?? '';
     const concurrent = emp ? (paidByPerson.get(emp.personId) ?? []).filter((id) => id !== slip.employmentId) : [];
     return {
       employmentId: slip.employmentId,
@@ -611,6 +625,15 @@ async function gatherContext(tx: Tx, tenantId: string, batchId: string, entitlem
         thresholdReadable: swingSetting.readable,
         exclusions: swingSetting.exclusions,
         ...(componentIds ? { componentIds } : {}),
+      },
+      statutoryFacts: {
+        ...socsoCategoryFactsOf(slip.statutory),
+        nationalityConflict: !!isLocalNationality && nationality !== '' && !isLocalNationality(nationality) && profile?.epfCitizenship === 'citizen',
+        // Revision 3 — a blank Nationality is calculated as local for SOCSO and EIS; the EPF status says otherwise.
+        nationalityNotRecorded: !!isLocalNationality && nationality === '' && !!profile
+          && (profile.epfCitizenship === 'non_citizen' || profile.epfCitizenship === 'pr')
+          && (profile.socsoCategory === 'auto' || profile.eisCategory === 'auto')
+          ? { epfCitizenship: profile.epfCitizenship } : null,
       },
       // Provenance is populated in a later slice; the column and the plumbing exist now so findings
       // written today are shaped the same as findings written then.

@@ -40,10 +40,15 @@ import {
 } from '../lib/approval-history';
 import en from '../messages/en.json';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { todayInKualaLumpur } from '../lib/hr-date';
+import { addCalendarDays } from '../lib/hr-date-calendar';
 
 let b: Base;
 const A = (base: Base) => adminCtx(base);
 const uniq = () => `${randomUUID().slice(0, 8)}@t.local`;
+// A resignation's last working day must be today or later, so it is relative to today: the fixed
+// '2026-12-31' it replaces expired on 2027-01-01.
+const futureLastWorkingDay = () => addCalendarDays(todayInKualaLumpur(), 30);
 
 async function hire(name: string) {
   return hireEmployee(A(b), {
@@ -134,8 +139,11 @@ describe('Approval activity history (44a89810)', () => {
     expect(step!.deciderName).toBe('Stand');
     expect(step!.onBehalfOfName).toBe('LMgr');
     expect(step!.subjectName).toBe('LSub');
-    // (d) derived purely from reporting_line — the payload carries NO on-behalf/decidedVia marker.
-    expect(Object.keys((step!.payload ?? {}) as Record<string, unknown>).sort()).toEqual(['kind', 'nextKind', 'step']);
+    // (d) 60c7dca0 (10140): the decision now records how it was taken — a stand-in (delegate) for the step's approver —
+    // and the history reads that stored approver. Rows written before it carry no marker and keep the reporting-line
+    // derivation (the per-date case (b) and the timezone case (i) below still exercise it).
+    expect(Object.keys((step!.payload ?? {}) as Record<string, unknown>).sort()).toEqual(['actingMode', 'kind', 'nextKind', 'onBehalfOfEmploymentId', 'step']);
+    expect(step!.payload).toMatchObject({ actingMode: 'delegate', onBehalfOfEmploymentId: mgr.employmentId });
     // The HR finalization is a separate row with no on-behalf.
     expect(final).toBeTruthy();
     expect(final!.onBehalfOfName).toBeNull();
@@ -259,7 +267,7 @@ describe('Approval activity history (44a89810)', () => {
   it('(f) resignation.accepted appears with the Approved action', async () => {
     const emp = await hire('Resigner');
     const empCtx = await userCtx(emp.personId, 'employee');
-    const { requestId } = await submitResignation(empCtx, { employmentId: emp.employmentId, lastWorkingDay: '2026-12-31' });
+    const { requestId } = await submitResignation(empCtx, { employmentId: emp.employmentId, lastWorkingDay: futureLastWorkingDay() });
     await decideResignation(A(b), { requestId, decision: 'accepted' });
 
     const rows = await listApprovalHistory(A(b));
@@ -291,7 +299,7 @@ describe('Approval activity history (44a89810)', () => {
       endDate: '2026-07-10',
     });
     const empCtx = await userCtx(emp.personId, 'employee');
-    const { requestId } = await submitResignation(empCtx, { employmentId: emp.employmentId, lastWorkingDay: '2026-12-31' });
+    const { requestId } = await submitResignation(empCtx, { employmentId: emp.employmentId, lastWorkingDay: futureLastWorkingDay() });
     await decideResignation(A(b), { requestId, decision: 'accepted' });
 
     const rows = await listApprovalHistory(A(b));

@@ -47,13 +47,28 @@ describe('ccd3a65c Information-Only Correction template version 2',()=>{
   expect(rows[0]).toMatchObject({ignoredOrganisation:{businessUnit:'BU-01'},errors:[]});
   expect(rows[0].values).not.toHaveProperty('Business Unit');
  });
+ it('3c752416: reads the business_unit column headed Business Group (current template) or Business Unit (an earlier one)',()=>{
+  const v3=(caption:string,code:string)=>{const headers=INFORMATION_HEADERS_V3.map(h=>h==='Business Unit'?caption:h);return book(headers,[[...v2({...base,'Business Unit':code}),'']]);};
+  for(const [caption,code] of [['Business Group','BG-01'],['Business Unit','BU-01']] as const){
+   const {version,rows}=parseInformationWorkbookVersioned(v3(caption,code));
+   expect(version,caption).toBe(3);
+   expect(rows[0].errors,caption).toEqual([]);
+   expect(rows[0].values['Business Unit'],caption).toBe(code);
+  }
+  // A version 1 file's trailing organisation column is ignored under either name.
+  const {rows}=parseInformationWorkbookVersioned(book([...INFORMATION_HEADERS,'Business Group'],[['DEMO','00012','','','','','','','Correct record','BG-01']]));
+  expect(rows[0]).toMatchObject({ignoredOrganisation:{businessUnit:'BG-01'},errors:[]});
+  // Any other heading in that place still refuses the file.
+  expect(()=>parseInformationWorkbookVersioned(v3('Business Groups','BG-01'))).toThrow('template columns changed');
+ });
  it('builds the template (version 3 since board 4604dccc) with reference sheets per company and the owner pointers',()=>{
   const file=informationWorkbook({companies:[{id:'c1',code:'DEMO',name:'Demo Sdn Bhd'}],grades:[{id:'g',code:'G1',name:'Junior'}],employmentTypes:['full_time'],
    organisation:[{companyId:'c1',companyCode:'DEMO',kind:'department',id:'d',code:'Finance',name:'Finance'},{companyId:'c1',companyCode:'DEMO',kind:'business_unit',id:'u',code:'BU-01',name:'Retail'}],
    labels:[{field:'orgBranch',value:'KL',label:'Kuala Lumpur'}]});
   const b=XLSX.read(file,{type:'array'});
-  expect(b.SheetNames).toEqual(['Corrections','Instructions','Companies','Job Grades','Employment Types','Business Units','Departments','Positions','Organisation Labels','Period Units']);
-  expect(XLSX.utils.sheet_to_json<string[]>(b.Sheets.Corrections,{header:1})[0]).toEqual([...INFORMATION_HEADERS_V3]);
+  // Board 3c752416: the business_unit level is captioned Business Group; its internal header name stays Business Unit.
+  expect(b.SheetNames).toEqual(['Corrections','Instructions','Companies','Job Grades','Employment Types','Business Groups','Departments','Positions','Organisation Labels','Period Units']);
+  expect(XLSX.utils.sheet_to_json<string[]>(b.Sheets.Corrections,{header:1})[0]).toEqual(INFORMATION_HEADERS_V3.map(h=>h==='Business Unit'?'Business Group':h));
   expect(XLSX.utils.sheet_to_json<string[]>(b.Sheets.Departments,{header:1})).toEqual([['Company Code','Department Code','Department Name'],['DEMO','Finance','Finance']]);
   expect(XLSX.utils.sheet_to_json<string[]>(b.Sheets['Organisation Labels'],{header:1})).toEqual([['Column','Value','Label'],['Branch','KL','Kuala Lumpur']]);
   const instructions=XLSX.utils.sheet_to_json<string[]>(b.Sheets.Instructions,{header:1}).flat().join(' ');

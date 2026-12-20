@@ -5,7 +5,7 @@ import {cleanup,render,screen} from '@testing-library/react';
 import {createFormatter,createTranslator,NextIntlClientProvider} from 'next-intl';
 import {captureAiReviewScreenshots,aiReviewDomHtml} from './helpers/ai-review-screenshots';
 import en from '../messages/en.json';import ms from '../messages/ms.json';import zh from '../messages/zh.json';import th from '../messages/th.json';import ta from '../messages/ta.json';import viCopy from '../messages/vi.json';
-const copies={en,ms,zh,th,ta,vi:viCopy};
+const copies=typedCatalogues({en,ms,zh,th,ta,vi:viCopy});
 const state=vi.hoisted(()=>({locale:'en' as keyof typeof copies}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next-intl/server',()=>({getTranslations:async(namespace:any)=>createTranslator({locale:state.locale,messages:withAiCentre(state.locale,copies[state.locale] as any),namespace}),getFormatter:async()=>createFormatter({locale:state.locale,timeZone:'Asia/Kuala_Lumpur'})}));
@@ -20,6 +20,7 @@ vi.mock('../core/hr-orchestrator',()=>({orchestrationQueue:async()=>({})}));
 vi.mock('../app/control-tower/work-queue',()=>({OrchestrationWorkQueue:()=>null}));
 vi.mock('../app/control-tower/agents/actions',()=>({applyBulkAssistantAction:vi.fn(),clearGroupAllowanceAction:vi.fn(),setGroupAllowanceAction:vi.fn(),clearUserAllowanceAction:vi.fn(),setAiSpendBudgetAction:vi.fn(),setAiAllowanceAction:vi.fn(),setAiFeatureAction:vi.fn(),setAssistantPermissionAction:vi.fn()}));
 import {AiManagementScreen} from '../app/control-tower/agents/screen';
+import {typedCatalogues} from './helpers/message-catalogues';
 afterEach(cleanup);
 describe('default-off scheduled reminder controls',()=>{
  it.each(Object.keys(copies) as (keyof typeof copies)[])('%s renders the actual feature controls with named default-off actions',async locale=>{

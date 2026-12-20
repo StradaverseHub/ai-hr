@@ -138,7 +138,7 @@ describe('leave import — leave type resolution', () => {
 
   it('(b) archived leave type is not matched → error', async () => {
     const e = await hire();
-    const lt = await createLeaveType(adminCtx(b), { code: 'GONE', name: 'Gone Leave' });
+    const lt = await createLeaveType(adminCtx(b), { category: 'operational', code: 'GONE', name: 'Gone Leave' });
     await owner.db.update(schema.leaveType).set({ archivedAt: new Date() }).where(eq(schema.leaveType.id, lt.id));
     const preview = await validateLeaveImport(adminCtx(b), {
       records: toRecords([

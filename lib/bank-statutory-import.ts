@@ -16,6 +16,8 @@ import {EPF_UI_MODE_OPTIONS,epfUiModeFrom} from './epf-mode-map';
 import {PERSONNEL_CHILD_RELIEF_MODES,PERSONNEL_EIS_CATEGORIES,PERSONNEL_EPF_CITIZENSHIPS,PERSONNEL_SOCSO_CATEGORIES,PERSONNEL_TAX_RESIDENCIES} from './personnel-choice-vocabulary';
 import {PAYMENT_METHODS} from './payment-methods';
 import {clientCountryPacks} from '../localization/registry.client';
+import {isCalendarDate} from './calendar-date';
+import {todayInKualaLumpur} from './hr-date';
 
 export type BankStatutoryState=Record<string,string>;
 export type BankStatutoryChoice={value:string;labelKey?:string;label?:string};
@@ -28,7 +30,7 @@ export const REGISTRATION_COLUMNS=['epf_number','socso_number'] as const;
 export const TAX_COLUMNS=['tax_number','tax_category','tax_circumstance','tax_residency','disabled_individual','disabled_spouse','child_relief_mode','num_children','employer_bears_tax'] as const;
 export const CHILD_RELIEF_GRID_FIELDS=STATUTORY_WRITER_FIELDS.filter(field=>field.childReliefCell);
 export const CHILD_RELIEF_GRID_COLUMNS:readonly string[]=CHILD_RELIEF_GRID_FIELDS.map(column);
-export const STATUTORY_ROW_COLUMNS=['epf_citizenship','epf_category','epf_employee_rate','epf_employer_rate','epf_employee_amount','epf_employer_amount','epf_manual_reason','employer_bears_epf','socso_category','eis_category','subject_to_skbbk','employer_bears_socso','employer_bears_eis','employer_bears_skbbk'] as const;
+export const STATUTORY_ROW_COLUMNS=['epf_citizenship','epf_category','epf_employee_rate','epf_employer_rate','epf_employee_amount','epf_employer_amount','epf_manual_reason','employer_bears_epf','perkeso_first_registered_on','socso_eis_permanent_resident','socso_category','eis_category','subject_to_skbbk','employer_bears_socso','employer_bears_eis','employer_bears_skbbk'] as const;
 export const OTHERS_COLUMNS=['subject_to_hrdf'] as const;
 /** Every column whose value is recorded in import history and compared by revert, in tab order. */
 export const BANK_STATUTORY_STATE_COLUMNS:readonly string[]=[...BANK_COLUMNS,...REGISTRATION_COLUMNS,...STATUTORY_ROW_COLUMNS,...OTHERS_COLUMNS,...TAX_COLUMNS,...CHILD_RELIEF_GRID_COLUMNS,'payment_method'];
@@ -74,6 +76,8 @@ const strictChoice=(c:string)=>c!=='bank_name'&&bankStatutoryChoices(c).length>0
 /** English column caption for row errors (the screen translates its own chrome). */
 export const bankStatutoryColumnLabel=(c:string)=>personnelColumnLabel(c,'employee');
 const RATE=new Set(['epf_employee_rate','epf_employer_rate']),AMOUNT=new Set(['epf_employee_amount','epf_employer_amount']),WHOLE=new Set(['num_children',...CHILD_RELIEF_GRID_COLUMNS]);
+/** Board f9b437f4 — calendar dates (YYYY-MM-DD), never after today: the statutory setter's own rule. */
+const DATE=new Set(['perkeso_first_registered_on']);
 const TRUE=new Set(['yes','y','true','1']),FALSE=new Set(['no','n','false','0']);
 const token=(raw:string)=>raw.trim().toLowerCase().replace(/[\s-]+/g,'_');
 export const formatPercent=(n:number)=>String(Number(n.toFixed(4)));
@@ -87,6 +91,7 @@ export function parseBankStatutoryCell(c:string,raw:string):{value:string;error?
  if(c==='tax_category'){const n=Number(text);return[1,2,3].includes(n)?{value:String(n)}:{error:`${caption}: use 1, 2 or 3`};}
  if(RATE.has(c)){const n=Number(text.replace(/%$/,''));return text!==''&&Number.isFinite(n)&&n>=0&&n<=100&&Math.abs(Math.round(n*100)-n*100)<1e-9?{value:formatPercent(n)}:{error:`${caption}: enter a percentage between 0 and 100 (up to 2 decimals)`};}
  if(AMOUNT.has(c)){const n=Number(text.replace(/[,_]/g,''));return text!==''&&Number.isFinite(n)&&n>=0?{value:formatAmount(n)}:{error:`${caption}: enter an amount of 0 or more in RM`};}
+ if(DATE.has(c))return isCalendarDate(text)&&text<=todayInKualaLumpur()?{value:text}:{error:`${caption}: enter a real date as YYYY-MM-DD, no later than today`};
  if(WHOLE.has(c)){const n=Number(text.replace(/[,_]/g,''));return text!==''&&Number.isSafeInteger(n)&&n>=0?{value:String(n)}:{error:`${caption}: enter a whole number of 0 or more`};}
  if(strictChoice(c)){
   const choices=bankStatutoryChoices(c),v=token(text);
@@ -114,6 +119,9 @@ export function bankStatutoryStateFrom(row:Record<string,unknown>|null,extra:{ta
  state.epf_employee_amount=ea==null?'':formatAmount(ea);state.epf_employer_amount=ra==null?'':formatAmount(ra);
  state.epf_manual_reason=str(s.epfManualReason);
  for(const [c,k] of [['employer_bears_epf','employerBearsEpf'],['subject_to_skbbk','subjectToSkbbk'],['employer_bears_socso','employerBearsSocso'],['employer_bears_eis','employerBearsEis'],['employer_bears_skbbk','employerBearsSkbbk'],['disabled_individual','disabledIndividual'],['disabled_spouse','disabledSpouse'],['employer_bears_tax','employerBearsTax']] as const)state[c]=yn(s[k]);
+ state.perkeso_first_registered_on=str(s.perkesoFirstRegisteredOn);
+ // Board f9b437f4 revision 3 — "Malaysian Permanent Resident" (Yes/No; No for a row without the tick).
+ state.socso_eis_permanent_resident=yn(s.socsoEisPermanentResident);
  state.socso_category=str(s.socsoCategory??(row?'auto':''));state.eis_category=str(s.eisCategory??(row?'auto':''));
  state.subject_to_hrdf=s.subjectToHrdf===true?'yes':s.subjectToHrdf===false?'no':'default';
  state.tax_number=str(s.taxNumber);state.tax_category=row?str(s.taxCategory??1):'';state.tax_circumstance=str(s.taxCircumstance);

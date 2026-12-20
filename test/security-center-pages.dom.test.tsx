@@ -9,9 +9,11 @@ import zh from '../messages/zh.json';
 import viCopy from '../messages/vi.json';
 import ta from '../messages/ta.json';
 import th from '../messages/th.json';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {captureAiReviewScreenshots,aiReviewDomHtml} from './helpers/ai-review-screenshots';
-const copies={en,ms,zh,vi:viCopy,ta,th};
-const m=vi.hoisted(()=>({locale:'en' as keyof typeof copies,access:{admin:true,configure:true,provision:true,passwordPolicy:true},load:vi.fn(),guard:vi.fn(),replace:vi.fn(),enabled:true}));
+const copies=typedCatalogues({en,ms,zh,vi:viCopy,ta,th});
+const m=vi.hoisted(()=>({locale:'en' as keyof typeof copies,access:{admin:true,configure:true,provision:true,passwordPolicy:true,errors:true} as Record<string,boolean>,load:vi.fn(),guard:vi.fn(),replace:vi.fn(),enabled:true}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next/navigation',()=>({redirect:(path:string)=>{throw new Error('REDIRECT '+path);},useRouter:()=>({replace:m.replace,refresh:vi.fn()})}));
 vi.mock('next-intl/server',()=>({getLocale:async()=>m.locale,getTranslations:async(namespace:any)=>createTranslator({locale:m.locale,messages:copies[m.locale],namespace})}));
@@ -25,11 +27,13 @@ vi.mock('../app/admin/users/password-unlock-actions',()=>({unlockPasswordAccount
 vi.mock('../app/admin/users/manual-actions',()=>({createManualAccountAction:vi.fn(),resumeManualAccountAction:vi.fn(),cancelManualAccountAction:vi.fn()}));
 vi.mock('../app/admin/users/[userId]/account/actions',()=>({accountAction:vi.fn(),generatePasswordAction:vi.fn(),accountHistoryAction:vi.fn()}));
 import Hub from '../app/admin/security-center/page';
+import {SecurityPageHeader} from '../app/admin/users/security-page';
 import Directory from '../app/admin/users/page';
 import Create from '../app/admin/users/create/page';
 import Invite from '../app/admin/users/invite/page';
 import Functions from '../app/admin/users/function-access/page';
 import {LegacySecurityNavigation} from '../app/admin/users/legacy-navigation';
+import {typedCatalogues} from './helpers/message-catalogues';
 const person={id:'11111111-2222-3333-4444-555555555555',name:'Fictional Person',email:'person@example.test',code:'F-001'};
 /** Resolve only async server components; React renders client components and their hooks normally. */
 async function serverTree(node:ReactNode):Promise<ReactNode>{
@@ -39,16 +43,51 @@ async function serverTree(node:ReactNode):Promise<ReactNode>{
  return cloneElement(node,{},...children);
 }
 async function show(node:ReactNode){return render(<NextIntlClientProvider locale={m.locale} messages={copies[m.locale]} onError={error=>{throw error;}}>{await serverTree(node)}</NextIntlClientProvider>);}
-beforeEach(()=>{vi.clearAllMocks();m.locale='en';m.enabled=true;m.access={admin:true,configure:true,provision:true,passwordPolicy:true};m.guard.mockResolvedValue({tenantId:'fictional'});m.load.mockResolvedValue({rows:[],groupAdmin:true,companies:[],roleOptions:['employee'],assistantGranted:new Set(),peopleOptions:[person],pendingEmployees:[person],manualEnrollments:[]});window.history.replaceState(null,'','/admin/users');});
+beforeEach(()=>{vi.clearAllMocks();m.locale='en';m.enabled=true;m.access={admin:true,configure:true,provision:true,passwordPolicy:true,errors:true};m.guard.mockResolvedValue({tenantId:'fictional'});m.load.mockResolvedValue({rows:[],groupAdmin:true,companies:[],roleOptions:['employee'],assistantGranted:new Set(),peopleOptions:[person],pendingEmployees:[person],manualEnrollments:[]});window.history.replaceState(null,'','/admin/users');});
 afterEach(cleanup);
 describe('independent Security Center pages',()=>{
- it.each(Object.keys(copies) as (keyof typeof copies)[])('%s renders the real overview with six authorized cards',async locale=>{
-  m.locale=locale;await show(await Hub());expect(screen.getByRole('heading',{level:1,name:copies[locale].securityCenter.title})).toBeTruthy();
-  expect(screen.getAllByRole('link')).toHaveLength(6);expect(m.load).not.toHaveBeenCalled();
-  await captureAiReviewScreenshots(aiReviewDomHtml(document.body),locale,'security-overview','real components; fictional read owners; no authenticated server journey','atelier');
+ // Board 7288d2cc — no overview page of tiles: the old address opens the first page this viewer may use, in menu order.
+ it.each([
+  [{admin:true,configure:true,provision:true,passwordPolicy:true},'/admin/users/access'],
+  [{admin:false,configure:true,provision:false,passwordPolicy:false},'/admin/users/access'],
+  [{admin:true,configure:false,provision:true,passwordPolicy:true},'/admin/security-center/password-policy'],
+  [{admin:true,configure:false,provision:true,passwordPolicy:false},'/admin/users'],
+  [{admin:true,configure:false,provision:false,passwordPolicy:false},'/admin/users'],
+  // Board a8305c22: Search Error ID is last in the menu, so it is never where the old address forwards a group administrator.
+  [{admin:true,configure:false,provision:true,passwordPolicy:false,errors:true},'/admin/users'],
+ ] as const)('forwards the old overview address for %j to %s without rendering tiles or reading user data',async(access,expected)=>{
+  m.access={...access};await expect(Hub()).rejects.toMatchObject({message:`REDIRECT ${expected}`});expect(m.load).not.toHaveBeenCalled();
+ });
+ it('keeps no overview copy: the tile description and Back to Security Center are gone in every locale',()=>{
+  for(const copy of Object.values(copies)){
+   const center=copy.securityCenter as Record<string,unknown>;
+   expect(center.description).toBeUndefined();expect(center.back).toBeUndefined();
+   for(const key of ['permissions','roles','functions','create','invite','users','passwordPolicy','errors'])expect(Object.keys(center[key] as object)).toEqual(['title']);
+  }
+ });
+ it.each(Object.keys(copies) as (keyof typeof copies)[])('%s: top-level pages have no Back link; a person page goes back to Users',async locale=>{
+  m.locale=locale;
+  for(const page of [()=>Directory({searchParams:Promise.resolve({})}),()=>Create({searchParams:Promise.resolve({})}),()=>Invite({searchParams:Promise.resolve({})}),()=>Functions()]){
+   cleanup();await show(await page());
+   expect(document.querySelector('[data-page-header]')).toBeTruthy();
+   expect(Array.from(document.querySelectorAll('a')).filter(link=>link.textContent?.trim().startsWith('←'))).toEqual([]);
+   expect(document.querySelector('a[href="/admin/security-center"]')).toBeNull();
+  }
+  cleanup();await show(<SecurityPageHeader title="Account: Fictional Person" back="users"/>);
+  const back=screen.getByRole('link',{name:`← ${copies[locale].securityCenter.users.title}`});expect(back.getAttribute('href')).toBe('/admin/users');
  },60000);
- it('renders only configure-authorized cards without querying user data',async()=>{
-  m.access={admin:false,configure:true,provision:false,passwordPolicy:false};await show(await Hub());expect(screen.getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/admin/users/access']);expect(m.load).not.toHaveBeenCalled();
+ it('wires each deeper page to its own list and leaves every other Security Center page without a Back link',()=>{
+  const source=(path:string)=>readFileSync(join(process.cwd(),path),'utf8');
+  expect(source('app/admin/users/[userId]/account/page.tsx')).toContain(`<SecurityPageHeader title={t('pageTitle',{name})} back="users"/>`);
+  expect(source('app/admin/users/activation/[personId]/page.tsx')).toContain(`<SecurityPageHeader title={t('title',{name:person.name})} back="users"/>`);
+  const merge=source('app/admin/users/duplicates/merge/page.tsx');
+  expect(merge).toContain("back=`/admin/users/duplicates/${tab}`");expect(merge).toContain("<SecurityPageHeader title={t('mergeTitle')} back={{href:back,label:t('backToTab')}}/>");
+  for(const path of ['app/admin/users/page.tsx','app/admin/users/create/page.tsx','app/admin/users/invite/page.tsx','app/admin/users/function-access/page.tsx',
+   'app/admin/security-center/password-policy/page.tsx','app/admin/security-center/roles/page.tsx','app/admin/security-center/roles/[groupId]/page.tsx','app/admin/users/duplicates/duplicates-view.tsx']){
+   const text=source(path);expect(text,path).toMatch(/<SecurityPageHeader title=/);expect(text,path).not.toMatch(/<SecurityPageHeader[^>]*\bback=/);
+  }
+  expect(source('app/admin/users/access/page.tsx')).not.toContain('SecurityBackLink');
+  expect(source('app/admin/users/security-page.tsx')).not.toContain('SECURITY_CENTER');
  });
  it('keeps manual selected-person controls, password requirements, provider unavailable and success/error states',async()=>{
   await show(await Create({searchParams:Promise.resolve({activate:person.id,manualSuccess:'created'})}));

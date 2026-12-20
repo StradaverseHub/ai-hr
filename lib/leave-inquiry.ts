@@ -24,6 +24,27 @@ export function sortInquiryEmployees<T extends Pick<InquiryEmployee,'employmentI
   return [...rows].sort((a, b) => cmp(a.company, b.company) || cmp(a.name, b.name) || a.employmentId.localeCompare(b.employmentId));
 }
 
+/**
+ * 73772a36 — the Leave Management workspace's four list orders. No sort ⇒ `sortInquiryEmployees` above, unchanged, so
+ * every other consumer keeps its Company, then Name order. Name sorts compare names first; Employee ID sorts compare
+ * codes with numeric collation (EMP-2 before EMP-10) and keep employments without a code last in both directions.
+ * Ties fall back to name, then company, then the employment id, so the order is total and stable across pages.
+ */
+export function sortInquiryEmployeesBy<T extends Pick<InquiryEmployee,'employmentId'|'company'|'name'|'employeeCode'>>(rows: T[], sort: string | undefined, locale?: string): T[] {
+  if (!sort) return sortInquiryEmployees(rows, locale);
+  const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
+  const cmp = (a: string, b: string) => collator.compare(a, b);
+  const dir = sort.endsWith('_desc') ? -1 : 1;
+  const tie = (a: T, b: T) => cmp(a.name, b.name) || cmp(a.company, b.company) || a.employmentId.localeCompare(b.employmentId);
+  return [...rows].sort((a, b) => {
+    if (sort.startsWith('code_')) {
+      if (!a.employeeCode !== !b.employeeCode) return a.employeeCode ? -1 : 1;
+      return dir * cmp(a.employeeCode ?? '', b.employeeCode ?? '') || tie(a, b);
+    }
+    return dir * cmp(a.name, b.name) || cmp(a.company, b.company) || a.employmentId.localeCompare(b.employmentId);
+  });
+}
+
 /** Legacy first-person selection helper, retained for compatibility.
  * 23e87eef: inquiry screens AND downloads now use the explicit All/single authorized contract in
  * core/leave-inquiry.ts. They never call this fallback, including for stale or inaccessible IDs.

@@ -15,7 +15,8 @@ export type V9NavigationView = typeof V9_NAVIGATION[number]['view'];
 /**
  * ADR 2026-11-15-probation-shared-automation, decision 1: the On/Off Boarding Templates, Workflows and Assignment Groups
  * rows moved into the shared "HR Automation" section, still opening the existing V9 screens under these labels.
- * The views themselves, their permission and their addresses are unchanged.
+ * The views themselves, their permission and their addresses are unchanged. Since board 4c00b112 that section is
+ * On/Off Boarding › Configuration › HR Automation (lib/navigation-workspaces.ts, isHrAutomationHref).
  */
 export type V9AutomationNavigationItem = Extract<typeof V9_NAVIGATION[number], { automationLabelKey: string }>;
 export const V9_AUTOMATION_NAVIGATION: readonly V9AutomationNavigationItem[] = V9_NAVIGATION.filter((item): item is V9AutomationNavigationItem => 'automationLabelKey' in item);

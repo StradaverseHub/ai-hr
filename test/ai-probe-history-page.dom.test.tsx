@@ -11,7 +11,7 @@ import zh from '../messages/zh.json';
 import viCopy from '../messages/vi.json';
 import th from '../messages/th.json';
 import ta from '../messages/ta.json';
-const copies={en,ms,zh,vi:viCopy,th,ta};
+const copies=typedCatalogues({en,ms,zh,vi:viCopy,th,ta});
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'th'|'ta'}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next-intl/server',()=>({getTranslations:async(namespace:any)=>createTranslator({locale:state.locale,messages:withAiCentre(state.locale,copies[state.locale] as any),namespace}),getFormatter:async()=>createFormatter({locale:state.locale,timeZone:'Asia/Kuala_Lumpur'})}));
@@ -27,6 +27,7 @@ vi.mock('../core/hr-orchestrator',()=>({orchestrationQueue:async()=>({})}));
 vi.mock('../app/control-tower/work-queue',()=>({OrchestrationWorkQueue:()=>null}));
 vi.mock('../app/control-tower/agents/actions',()=>({applyBulkAssistantAction:vi.fn(),clearGroupAllowanceAction:vi.fn(),setGroupAllowanceAction:vi.fn(),clearUserAllowanceAction:vi.fn(),setAiSpendBudgetAction:vi.fn(),setAiAllowanceAction:vi.fn(),setAiFeatureAction:vi.fn(),setAssistantPermissionAction:vi.fn()}));
 import {AiManagementScreen} from '../app/control-tower/agents/screen';
+import {typedCatalogues} from './helpers/message-catalogues';
 afterEach(cleanup);
 describe('connection probe history in six rendered locales',()=>{
  it.each(Object.keys(copies) as (keyof typeof copies)[])('%s shows a recorded connection check distinctly from a model exchange',async locale=>{

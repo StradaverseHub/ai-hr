@@ -6,9 +6,10 @@
  * The sample (board item e74af58c, "SIP Contribution Sample") is a one-sheet report printed from another
  * payroll system on US Letter. Read for its LAYOUT only — its names and identity card numbers are a real
  * company's and are not in this repository. What it has, and what is drawn here in the same order:
- *   • a two-line masthead, "PERTUBUHAN KESELAMATAN SOSIAL" over "JADUAL CARUMAN BAGI SISTEM INSURANS
- *     PEKERJAAN (SIP)" (its logo is NOT reproduced: a page of ours carrying PERKESO's mark would read as
- *     PERKESO's page);
+ *   • PERKESO's logo at the top left, and to its right a two-line masthead, "PERTUBUHAN KESELAMATAN SOSIAL"
+ *     over "JADUAL CARUMAN BAGI SISTEM INSURANS PEKERJAAN (SIP)" (board b8b9972e: the logo is PERKESO's own
+ *     image from its blank Borang 8A, assets/perkeso/perkeso-logo.png, at the size PERKESO prints it — never
+ *     the vendor copy inside the sample);
  *   • a two-row employer block, NAMA MAJIKAN* and KOD MAJIKAN*;
  *   • one table, BIL · KOD MAJIKAN* · NO. KAD PENGENALAN* · NAMA PEKERJA* (Mengikut Kad Pengenalan) ·
  *     BULAN CARUM* · JUMLAH CARUMAN*, BIL right-aligned, the employer code repeated on every row;
@@ -16,6 +17,8 @@
  * What it does NOT have, and is therefore NOT drawn: a declaration, a signature, a stamp, a date. The
  * approved plan says so in as many words. The only additions are the two the build notes require of a
  * schedule that can run to several sheets: "Jumlah muka surat ini" on every sheet and "Lembaran n/N".
+ * Board b8b9972e: no provenance line at the foot either — it is in the PDF's Subject and Keywords
+ * (`sipContributionProvenance`) and on the review screen. Fidelity stays `figures` (a vendor's report).
  * The column proportions follow the sample's on A4 (its 612pt Letter width maps to within a point).
  *
  * ── AN EMPTY LINE ASSERTS NOTHING ─────────────────────────────────────────────────────────────────────
@@ -24,7 +27,7 @@
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
 import { money } from './borang-8a';
-import { fitSize, wrapTo } from './borang-8a-pdf';
+import { embedPerkesoLogo, fitSize } from './borang-8a-pdf';
 import { SIP_ROWS_PER_PAGE, type SipForm } from './sip-contribution';
 
 /** A4 portrait, in points. */
@@ -38,7 +41,13 @@ const H = 841.89;
  */
 export const SIP_SHEET = {
   margin: 28,
-  masthead: { x: 28, y1: 806, y2: 792, size: 10 },
+  /**
+   * Board b8b9972e — PERKESO's logo, top left as in the sample, at PERKESO's own print size (46.08pt square, the
+   * box on PERKESO's Borang 8A). Its foot stays above the employer block's top (762).
+   */
+  logo: { x: 28, y: 768, w: 46.08, h: 46.08 },
+  /** The masthead sits to the logo's right, as in the sample (b8b9972e: moved from x 28). */
+  masthead: { x: 84, y1: 806, y2: 792, size: 10 },
   lembaran: { xRight: 567, y: 806, size: 9 },
   /** NAMA MAJIKAN / KOD MAJIKAN: two rows, a label cell and a value cell. */
   employer: { x1: 70, split: 218, x2: 509, top: 762, rowH: 16 },
@@ -79,15 +88,30 @@ const safe = (s: string) =>
     .replace(/…/g, '...')
     .replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
 
-export async function renderSipContributionPdf(form: SipForm): Promise<Uint8Array> {
+/** Board b8b9972e — what the PDF says about itself (its Subject), now that the sheet carries no small print of ours. */
+export function sipContributionProvenance(form: Pick<SipForm, 'contributionMonth' | 'payrollPeriodKey'>): string {
+  return (
+    `Our own layout of an EIS (SIP) contribution schedule; not a PERKESO-printed form. ` +
+    `Figures are the EIS employer and employee shares taken from the processed payroll, never recalculated. ` +
+    `Bulan carum ${form.contributionMonth} · payroll ${form.payrollPeriodKey}.`
+  );
+}
+
+/**
+ * Draw the schedule. `opts.logo` is PERKESO's logo as PNG bytes (lib/agency-logo.ts `readPerkesoLogo()`), or
+ * absent/null — the sheet is then the same, with the logo box empty.
+ */
+export async function renderSipContributionPdf(form: SipForm, opts: { logo?: Uint8Array | null } = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`Jadual Caruman SIP — ${form.employerName} — ${form.contributionMonth}`);
   doc.setProducer('AI HR');
+  doc.setSubject(sipContributionProvenance(form));
+  doc.setKeywords(['PERKESO', 'SIP', 'EIS', `bulan carum ${form.contributionPeriodKey}`, `payroll ${form.payrollPeriodKey}`]);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const logo = await embedPerkesoLogo(doc, opts.logo, 'the EIS (SIP) schedule');
   const S = SIP_SHEET;
   const ink = rgb(0, 0, 0);
-  const muted = rgb(0.35, 0.35, 0.38);
   const LW = 0.75;
 
   const last = form.pages.length - 1;
@@ -109,7 +133,16 @@ export async function renderSipContributionPdf(form: SipForm): Promise<Uint8Arra
     const vline = (x: number, y1: number, y2: number) =>
       page.drawLine({ start: { x, y: y1 }, end: { x, y: y2 }, thickness: LW, color: ink });
 
-    // ── Masthead (no logo — see the header) and Lembaran n/N ─────────────────────────────────────────
+    // ── PERKESO's logo (b8b9972e), the masthead to its right, and Lembaran n/N ───────────────────────
+    if (logo) {
+      const fit = logo.scaleToFit(S.logo.w, S.logo.h);
+      page.drawImage(logo, {
+        x: S.logo.x + (S.logo.w - fit.width) / 2,
+        y: S.logo.y + (S.logo.h - fit.height) / 2,
+        width: fit.width,
+        height: fit.height,
+      });
+    }
     T('PERTUBUHAN KESELAMATAN SOSIAL', S.masthead.x, S.masthead.y1, S.masthead.size, bold);
     T('JADUAL CARUMAN BAGI SISTEM INSURANS PEKERJAAN (SIP)', S.masthead.x, S.masthead.y2, S.masthead.size, bold);
     {
@@ -167,18 +200,6 @@ export async function renderSipContributionPdf(form: SipForm): Promise<Uint8Arra
     };
     totalRow(`Jumlah muka surat ini (Lembaran ${pageData.sheet}/${pageData.of}) :`, pageData.pageTotal);
     if (pi === last) totalRow('Total :', form.total);
-
-    // ── Provenance, below the content ────────────────────────────────────────────────────────────────
-    let by = 40;
-    for (const paragraph of [
-      'Susun atur kami sendiri bagi jadual caruman SIP - bukan borang rasmi PERKESO.',
-      `Our own layout of an EIS (SIP) contribution schedule, not a PERKESO form. Figures are the EIS employer and employee shares taken from the payroll run, never recalculated. Bulan carum ${form.contributionMonth} · payroll ${form.payrollPeriodKey}`,
-    ]) {
-      for (const l of wrapTo(paragraph, C.end - C.bil, 6, font)) {
-        T(l, C.bil, by, 6, font, muted);
-        by -= 7.5;
-      }
-    }
   }
 
   return doc.save();

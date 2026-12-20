@@ -9,10 +9,10 @@ import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {createRewardUnit,getRewardUnit,getRewardUnitGovernance,saveRewardEntry,refreshRewardPatBasis,saveRewardPolicy} from '../packs/rewards/service';
 import {emptyFacts,emptyRecommendation} from '../packs/rewards/model';
-import {approveRewardSetupPlan,createNewRewardPlan,createRewardPlanReviews,previewNewRewardPlan,previewRewardPlanCreation,rewardApprovedPlanReviewSummaries,rewardPlanSettings,saveRewardPlanSettings,submitRewardSetupPlan} from '../packs/rewards/plan-configuration';
+import {approveRewardSetupPlan,createNewRewardPlan,previewNewRewardPlan,rewardApprovedPlanReviewSummaries,rewardPlanSettings,saveRewardPlanSettings,submitRewardSetupPlan} from '../packs/rewards/plan-configuration';
 import {rewardPatInputs,proposeRewardPat,confirmRewardPat} from '../packs/rewards/pat-inputs';
 import {rewardLibraries,rewardLibraryHistory,rewardLibraryForExport,saveRewardLibrary,submitRewardLibrary,confirmRewardLibrary} from '../packs/rewards/libraries';
-import {createApprovedRewardPlan,createApprovedRewardUnit,setupCompanyStructureFixture,setupGrades} from './rewards-setup-fixture';
+import {createApprovedRewardPlan,createApprovedRewardUnit,setupCompanyStructureFixture,setupGrades,ensureFixtureWholeGroupGroupRewards} from './rewards-setup-fixture';
 let b:Base;let bu:string;let workforceCapabilities:{id:string;supported:boolean;bindings:unknown}[]=[];
 beforeAll(migrateTestDb);beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');const [unit]=await owner.db.insert(businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'SETUP-BU',name:'Setup Business unit'}).returning();bu=unit.id;workforceCapabilities=[...await owner.db.execute<{id:string;supported:boolean;bindings:unknown}>(sql`select id,supported,bindings from access_capability where id in('workforce.view','workforce.maintain')`)];const [grade]=await owner.db.insert(jobGrade).values({tenantId:b.tenantId,code:'12',name:'Setup grade 12',rank:12}).returning();const seeded=await hireEmployee(adminCtx(b),{person:{fullName:'Fictional eligible employee',primaryEmail:randomUUID()+'@setup.test'},companyId:b.companyId,departmentId:b.deptA,businessUnitId:bu,gradeId:grade.id,employeeCode:'PAT-BASIS',employmentType:'full_time',hiredOn:'2024-01-01'});await owner.db.update(employment).set({confirmationDate:'2024-04-01'}).where(eq(employment.id,seeded.employmentId));await setCompensation(adminCtx(b),{employmentId:seeded.employmentId,basicSalary:5000,effectiveFrom:'2024-01-01'});await setCompensation(adminCtx(b),{employmentId:seeded.employmentId,basicSalary:5200,effectiveFrom:'2026-02-01',movement:{type:'promotion'}});await setupCompanyStructureFixture(adminCtx(b),[{companyId:b.companyId,businessUnitId:bu}],'2026-01-01');await owner.db.execute(sql`update access_capability set supported=false,bindings='[]'::jsonb where id in('workforce.view','workforce.maintain')`);});afterEach(async()=>{for(const c of workforceCapabilities)await owner.db.execute(sql`update access_capability set supported=${c.supported},bindings=${JSON.stringify(c.bindings)}::jsonb where id=${c.id}`);});afterAll(closeAll);
 it('rejects the legacy standard-settings creation bypass before creating anyreview',async()=>{await expect(createRewardUnit(adminCtx(b),{name:'Forbidden fallback',year:2026,companyId:b.companyId,businessUnitId:bu,snapshotDate:'2026-01-01'})).rejects.toThrow(/approved/);const[r]=await owner.db.execute(sql`select count(*)::int as n from reward_unit where tenant_id=${b.tenantId}::uuid`);expect(r.n).toBe(0);});
@@ -43,41 +43,30 @@ it('runs the real library, plan, dated roster and atomic draft PAT journey while
  const raw={year:2026,name:'Scoped test annual',snapshotDate:'2026-01-01',companyIds:[b.companyId],salaryVersionId:salary,bonusVersionId:bonus,branchAcknowledged:false},preview=await previewNewRewardPlan(maker,raw);expect(preview.rows.map(r=>r.status)).toEqual(['ready']);
  const plan=await createNewRewardPlan(maker,raw,preview.digest,reason);
  await submitRewardSetupPlan(maker,plan,1);
- await expect(previewRewardPlanCreation(maker,plan)).rejects.toThrow(/Approve/);
  await approveRewardSetupPlan(checker,plan,2);
  const checkerAlias=await realSetupActor('gr',checker.personId);
- const creation=await previewRewardPlanCreation(maker,plan);
- expect(creation.mayCreate).toBe(true);
- expect(creation.rows.map(row=>[row.companyId,row.status])).toEqual([[b.companyId,'ready']]);
  // Board 60f1fdcd: the person who made the plan active may create its reviews (through the owner-owned creator, see
  // test/rewards-config-owner-paths.test.ts). The installed 4100 entry point is unchanged and no longer called.
- expect((await previewRewardPlanCreation(checkerAlias,plan)).mayCreate).toBe(true);
+ // Board 9f987772: the unreachable plan-page preview was removed; reviews are created by createRewardUnitTx and the
+ // Review Plans job, both through the same creator and completion.
  await expect(withTenant(checker,tx=>tx.execute(sql`select app.reward_create_planned_unit(${plan}::uuid,${b.companyId}::uuid,${bu}::uuid)`)))
   .rejects.toMatchObject({cause:{code:'42501',message:expect.stringMatching(/different Group Rewards user/)}});
  await expect(withTenant(maker,tx=>tx.execute(sql`select app.reward_create_planned_unit_bound(${plan}::uuid,${b.companyId}::uuid,${bu}::uuid)`)))
   .rejects.toMatchObject({cause:{code:'42501'}});
- await expect(createRewardPlanReviews(maker,plan,'stale')).rejects.toThrow(/preview changed/);
  expect((await rewardApprovedPlanReviewSummaries(maker)).find(row=>row.versionId===plan)?.createdCount).toBe(0);
- const [winner,replay]=await Promise.allSettled([createRewardPlanReviews(maker,plan,creation.digest),createRewardPlanReviews(maker,plan,creation.digest)]);
- const successful=winner.status==='fulfilled'?winner:replay;
- const refused=winner.status==='rejected'?winner:replay;
- expect(refused).toMatchObject({status:'rejected',reason:expect.objectContaining({message:expect.stringMatching(/preview changed/)})});
- expect(successful).toMatchObject({status:'fulfilled',value:{created:[expect.any(String)],skipped:[]}});
- if(successful.status!=='fulfilled')throw successful.reason;
- const [id]=successful.value.created;
+ const request={year:2026,companyId:b.companyId,businessUnitId:bu,snapshotDate:'2026-01-01',approvedPlanVersionId:plan};
+ await ensureFixtureWholeGroupGroupRewards(b.tenantId); // 5785648f: a review needs an eligible whole-group Group Rewards.
+ const id=await createRewardUnit(maker,request);
+ // 5785648f: creation seats nobody. This journey continues as the creator with the old-set-up per-review Group Rewards
+ // seat, recorded as data (the fixture's historical workflow), so the rest of it is unchanged.
+ await owner.db.execute(sql`insert into reward_member(tenant_id,unit_id,user_id,role) values(${b.tenantId}::uuid,${id}::uuid,${maker.userId}::uuid,'gr')`);
+ // The SQL creator refuses the second review of the company and year (the drizzle error carries it as its cause).
+ await expect(createRewardUnit(maker,request)).rejects.toMatchObject({cause:{message:expect.stringMatching(/Company already has a review for this reward year/)}});
  expect((await rewardApprovedPlanReviewSummaries(maker)).find(row=>row.versionId===plan)?.createdCount).toBe(1);
  expect(await rewardApprovedPlanReviewSummaries(ctro)).toEqual([]);
- const after=await previewRewardPlanCreation(maker,plan);
- expect(after.rows).toMatchObject([{companyId:b.companyId,status:'skip',reason:'already-reviewed',existingUnitId:id}]);
- expect(await createRewardPlanReviews(maker,plan,after.digest)).toMatchObject({created:[],skipped:after.rows});
  const events=await owner.db.execute<{event_type:string;aggregate_id:string;payload:unknown}>(sql`select aggregate_id,event_type,payload from domain_event
-  where tenant_id=${b.tenantId}::uuid and (aggregate_id=${plan}::uuid and event_type='rewards-setup.review.skipped'
-    or aggregate_id=${id}::uuid and event_type='reward-unit.approved-plan-admitted')`);
- expect(events).toHaveLength(2);
- expect(Object.fromEntries(events.map(event=>[event.event_type,event]))).toMatchObject({
-  'reward-unit.approved-plan-admitted':{aggregate_id:id,payload:{planVersionId:plan}},
-  'rewards-setup.review.skipped':{aggregate_id:plan,payload:{companyId:b.companyId,reason:'already-reviewed',existingUnitId:id}},
- });
+  where tenant_id=${b.tenantId}::uuid and aggregate_id=${id}::uuid and event_type='reward-unit.approved-plan-admitted'`);
+ expect(events).toMatchObject([{aggregate_id:id,payload:{planVersionId:plan,creatorSeated:true}}]);
  const unit=await getRewardUnit(maker,id);expect(unit.rows.map(r=>r.source.employeeCode)).toEqual(['PAT-BASIS']);expect(unit.roles).toContain('gr');const [origin]=await withTenant(maker,tx=>tx.execute<{value:{changed:boolean}}>(sql`select app.reward_policy_unit_origin(${id}::uuid) as value`));expect(origin.value.changed).toBe(false);expect(unit.rows[0].source.payChanges).toEqual([{on:'2026-02-01',basicCents:520000,kind:'promotion'}]);
  await expect(saveRewardPolicy(maker,id,unit.unit.revision,{...unit.unit.policy,ranges:{...unit.unit.policy.ranges,'12':[1,2,3]}})).rejects.toThrow(/read-only/);
  await saveRewardEntry(maker,id,unit.unit.revision,unit.rows[0].id,emptyRecommendation(),{...emptyFacts(),performance:'ME',reviewed:true});
@@ -100,11 +89,11 @@ it('lets the person who made the plan active create its reviews, and keeps revie
  // A CTRO configuration editor is not Group Rewards: the creator takes the review's Group Rewards seat.
  const ctro=await realSetupActor('ctro');
  await expect(createRewardUnit(ctro,{...raw,name:plan.name,approvedPlanVersionId:plan.versionId})).rejects.toThrow();
- expect((await previewRewardPlanCreation(activator,plan.versionId)).mayCreate).toBe(true);
  const id=await createRewardUnit(activator,{...raw,name:plan.name,approvedPlanVersionId:plan.versionId});
  const [unit]=await owner.db.execute<{created_by:string;status:string;policy_group_version_id:string}>(sql`select created_by,status,policy_group_version_id from reward_unit where id=${id}::uuid`);
  expect(unit).toEqual({created_by:activator.userId,status:'draft',policy_group_version_id:plan.versionId});
- expect(await owner.db.execute<{user_id:string;role:string}>(sql`select user_id,role from reward_member where unit_id=${id}::uuid`)).toEqual([{user_id:activator.userId,role:'gr'}]);
+ // 5785648f: Group Rewards is whole-group only; creating the review seats nobody (the fixture keeps a whole-group holder).
+ expect(await owner.db.execute<{user_id:string;role:string}>(sql`select user_id,role from reward_member where unit_id=${id}::uuid`)).toEqual([]);
  const entries=await owner.db.execute<{code:string}>(sql`select source->>'employeeCode' as code from reward_entry where unit_id=${id}::uuid`);
  expect(entries.map(e=>e.code)).toEqual(['PAT-BASIS']);
  const [event]=await owner.db.execute<{actor_id:string}>(sql`select actor_id from domain_event where aggregate_id=${id}::uuid and event_type='reward-unit.approved-plan-admitted'`);
@@ -113,7 +102,10 @@ it('lets the person who made the plan active create its reviews, and keeps revie
  await expect(withTenant(activator,tx=>tx.execute(sql`select app.reward_create_planned_unit(${plan.versionId}::uuid,${b.companyId}::uuid,${bu}::uuid)`)))
   .rejects.toMatchObject({cause:{code:'42501',message:expect.stringMatching(/different Group Rewards user/)}});
  // The owner-owned creator is not a back door into the annual-admission guard: a raw insert is still refused.
- await expect(withTenant(activator,tx=>tx.execute(sql`insert into reward_unit(tenant_id,created_by,cycle_id,company_id,business_unit_id,policy,policy_group_version_id,snapshot_date) select tenant_id,created_by,cycle_id,company_id,business_unit_id,policy,policy_group_version_id,snapshot_date from reward_unit where id=${id}::uuid`))).rejects.toThrow();
+ // 5785648f: the activator holds no seat and cannot read the review, so the copied values come from the owner.
+ const [copy]=await owner.db.execute<{cycle_id:string;policy:unknown;snapshot_date:string}>(sql`select cycle_id,policy,snapshot_date::text from reward_unit where id=${id}::uuid`);
+ await expect(withTenant(activator,tx=>tx.execute(sql`insert into reward_unit(tenant_id,created_by,cycle_id,company_id,business_unit_id,policy,policy_group_version_id,snapshot_date)
+  values(${b.tenantId}::uuid,${activator.userId}::uuid,${copy.cycle_id}::uuid,${b.companyId}::uuid,${bu}::uuid,${JSON.stringify(copy.policy)}::jsonb,${plan.versionId}::uuid,${copy.snapshot_date}::date)`))).rejects.toThrow();
 },60_000);
 it('lets a second account of the same person make PAT and library versions active (board 60f1fdcd)',async()=>{const maker=await realSetupActor('gr'),alias=await realSetupActor('gr',maker.personId),checker=await realSetupActor('gr'),reason='Checked alternate account identity',pat=await proposeRewardPat(maker,{companyId:b.companyId,year:2026,expectedRevision:0,inputs:{targetCents:100,forecastCents:90,actualCents:0,targetMonthsBp:20000},reason});void checker;await confirmRewardPat(alias,pat);const [made]=await owner.db.execute(sql`select state,confirmed_by from reward_pat_version where id=${pat}::uuid`);expect(made).toEqual({state:'confirmed',confirmed_by:alias.userId});const grades=await setupGrades(maker),salary=await saveRewardLibrary(maker,{libraryId:null,versionId:null,expectedLock:0,name:'Independent human salary',year:2026,tags:[],groupDefault:false,previousLibraryId:null,data:{kind:'salary',rows:grades.map(g=>({...g,minimumCents:g.grade==='23'?null:10000,midpointCents:g.grade==='23'?null:20000,maximumCents:g.grade==='23'?null:30000}))},reason});await submitRewardLibrary(maker,salary,1);await confirmRewardLibrary(alias,salary,2);const [library]=await owner.db.execute(sql`select state,confirmed_by from reward_library_version where id=${salary}::uuid`);expect(library).toEqual({state:'confirmed',confirmed_by:alias.userId});});
 

@@ -12,6 +12,7 @@
 import { getSession } from '@/lib/session';
 import { isAdmin } from '@/lib/authz';
 import { allowedCompanies } from '@/core/read';
+import { isRoleCovered } from '@/core/admin-company-scope';
 import { getScopeIds } from '@/lib/scope';
 import { overtimeReport, overtimeReportToReportData } from '@/core/reporting';
 import { serializeReport, type ReportFormat } from '@/lib/report-export';
@@ -40,7 +41,7 @@ export async function GET(req: Request) {
   const monthRaw = url.searchParams.get('month') ?? '';
   const month = /^\d{4}-\d{2}$/.test(monthRaw) ? monthRaw : new Date().toISOString().slice(0, 7);
 
-  const allowed = await allowedCompanies(s);
+  const allowed = (await allowedCompanies(s)).filter(isRoleCovered);
   const scopeIds = await getScopeIds(allowed.map((c) => c.id));
 
   try {

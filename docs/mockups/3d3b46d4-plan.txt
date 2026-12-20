@@ -1,0 +1,76 @@
+VERDICT: Partly there already   ·   SIZE: Large
+
+THE SITUATION TODAY
+
+Readiness is tracked in two places. Cycle readiness has the v42 checklist with live checks, but each check is a count for the whole cycle, so you cannot see which company is holding things up. Review Set-up lists each review with its own set-up steps and status, and the two can disagree. Older reviews even show "Released" with "Done before tracking began" when nobody released them.
+
+Opening also works at two levels: the whole cycle is opened from Cycle readiness, and each review is then released separately from Review Set-up, by Group Rewards only.
+
+WHAT WE'LL CHANGE
+
+- Review Set-up is removed. Its menu entry, breadcrumb and links open Cycle readiness. (The menu change already approved in request ab2ec873 does the first part of this.)
+
+- Cycle readiness gets two tabs: Checklist (the v42 checklist as today) and Companies.
+
+- Companies shows one row per company in the cycle: Company, Business Unit (code with its name underneath, not the "G" short label), Plan type, Snapshot date, Readiness checks, Status, Opened on and Opened by.
+
+- Readiness checks are small ticks and crosses: PAT, Salary structure, Bonus matrix, Company CEO, BU CEO, PBP, Approval roles, Data certified and No data blockers. They are the same live checks the Checklist uses, worked out per company.
+
+- A cross links to the page where it is fixed, for example PAT inputs, Organisation & route, Access, Matrices or Data Centre. Hovering it says what is missing.
+
+- Status is Not ready, Ready (every check passes) or Opened to Company CEO.
+
+- Filters for Business Unit, Status and company name apply as you choose them. There is no Filter button.
+
+- Open to Company CEO works on the rows you tick, or with "Open all Ready". A company whose checks all pass opens straight away. A company with a failing check opens only with a reason, and the dialog lists what is failing first.
+
+- Group Rewards, HR Admin and CTRO can open companies. Every opening goes into Activity with the person, date, time and the reason when one was given.
+
+- "Done before tracking began" is removed. Older reviews show their real check results. A review that actually went to its Company CEO before tracking existed shows Opened to Company CEO with "Not recorded" for the date and name.
+
+WHAT YOU'LL GET
+
+One place to see whether the cycle is ready and which company is not, with a direct link to fix each gap. Opening to Company CEOs happens from the same screen, always with a record of who opened what and why.
+
+GOOD TO KNOW
+
+- The separate set-up steps on Review Set-up (the six manual steps and the expected release date) are replaced by the live checks. Nothing already saved is deleted; it stays in the review's history.
+
+- Opening a company still needs the cycle to be open first. Until it is, the Companies tab shows the check results and a note pointing to the Checklist tab.
+
+- The "Approval roles" check covers the roles a review needs before the Company CEO can submit: Group Rewards, CTRO, Executive Chairman and Payroll. Whole-group CTRO and Group Rewards users count, as approved in request 5785648f.
+
+- This builds on the Reward Desk v42 work already being built (requests efe64e48 and ab2ec873), and goes out with it or straight after it.
+
+- Request 7662ab33 (a review showing Released when it was not) is fixed by the same change.
+
+------------------------------------------------------------
+
+BUILD NOTES (technical - skip this if you are reviewing the request)
+
+Base. Build on top of PR 396 (claude/rd42-menu-restructure-ab2ec873), which contains PR 374 (claude/rd42-stages2-5). PR 396 already turns app/admin/rewards/review-setup/page.tsx into a redirect to cycle-readiness and adds the D07 certified/blockers check and app.reward_unit_data_blockers release guard. Both rewrite packs/rewards/readiness.ts, readiness-model.ts, service.ts, access-policy.ts, messages and the Activity page (/rewards/activity replaces change-log). Start from their versions; allocate migrations above 7730 through docs/MIGRATION-ALLOCATION.md after checking every open branch and both ledgers.
+
+Current code (origin/main 523f4e481b).
+- Review Set-up list: rewardReviewSetupList packs/rewards/service.ts 2373-2425; legacy = not reward_unit.preparation_required (2398); status released when legacy OR released (2407). Detail page app/admin/rewards/review-setup/[unitId]/page.tsx.
+- Release: changeRewardPreparation kind release service.ts 2447-2504 (Group Rewards only via governanceAuthority + snapshot.refresh; six steps + preparationReadinessTx 2329-2343; expected date; cycle admitted via app.reward_cycle_release_admitted 2489; reason 10+; digest; sets releasedAt/By). No approval-role coverage or PAT check.
+- Readiness: app.reward_cycle_readiness (migration 7630 96-196) returns cycle-wide counts; CTEs co, cal, pat, seat are company/unit keyed. Legacy rows count as released (7630 141-142) and admit cycle release (258-266). openRewardCycle readiness.ts 119 opens the whole cycle (Group Rewards only).
+- Coverage: rewardUnitCoverage packs/rewards/coverage.ts 27-45 (required bu, bg, gr, ctro, ec, payroll; group coverage roles), enforced only at submit (service.ts 1299).
+- PAT: reward_pat_version confirmed with targetCents and actual or forecast (7630 183-184), packs/rewards/pat-inputs.ts.
+- BU display coalesce(label, code) service.ts 2397 and 7710 364; staging BU CHCE has label GCHCE.
+
+Change.
+1. One per-company readiness owner: new SQL function app.reward_cycle_company_readiness(cycle) returning one row per unit/company with each check (pat, salary_structure, bonus_matrix, company_ceo, bu_ceo, pbp, approval_roles with missing role list, data_certified, data_blockers count) built set-based from the existing 7630 CTEs (no per-company loop, no exclusive locks; reads under the read pool). Rewrite app.reward_cycle_readiness to aggregate from it so Checklist and Companies can never disagree. Salary structure and bonus matrix readiness come from the review plan grid owner (reward_review_plan_rows / plan year company), not a second rule.
+2. Status: opened when a real opening record exists (releasedAt) or the unit status is past draft (opened before tracking, shown with Not recorded); ready when all checks pass; otherwise not ready. Remove legacy-as-released from the list and from 7630 141-142 / 258-266.
+3. Opening: new command openRewardCompanies(cycleId, unitIds, reason?) replacing changeRewardPreparation release for annual reviews. Authority: Group Rewards, HR Admin or CTRO (holds_role gr / hr_admin role_assignment / ctro) with scope over each company; cycle must be opened; per unit, all checks pass or a reason (10+ chars) is given; records releasedAt, releasedBy, releasedByPersonId and the failing-check list at opening; stamps reward-unit.preparation-released; writes Activity through recordRewardConfigChangeTx (area preparation, action opened) with the reason and failing checks. Make reward_config_change_record accept HR Admin for this action (today reward_config_editor is manage or CTRO). Bulk open is one transaction per request with a set-based insert, refusing the whole batch only for authority, partial failure listed per company. Approval-role coverage reuses rewardUnitCoverage logic (move to SQL or call the same predicate) so submit and open agree.
+4. UI: app/admin/rewards/cycle-readiness/page.tsx gets Checklist and Companies tabs (search param tab=companies), instant filters (client-side over the loaded rows, or URL params with no submit button), check chips linking via the readiness-model Where map, hover text with the missing detail, row selection, Open selected / Open all Ready, dialog listing failing checks with required reason. BU shows code with name below. review-setup/[unitId] redirects to cycle-readiness with tab=companies and the unit id. Remove beforeTracking messages; new keys in all six locales; AI-coverage manifests regenerated and re-bound at release if messages are in the closure.
+5. ADR: amend the Rewards preparation ADR (3701 decision) and the v42 cycle readiness ADR: per-company opening replaces the six-step preparation; who may open; reason rule.
+
+Tests (alpha-focused-checks.yml; DB tests through the classifier).
+- Company readiness matches cycle readiness totals on the same fixture (sum of per-company facts = cycle facts).
+- Each check false case: no confirmed PAT, no Company CEO, no BU CEO, missing EC or Payroll seat, uncertified data, data blocker, missing bonus matrix / salary structure.
+- Open: passes without reason when ready; refused without reason when any check fails; allowed with reason and logged with failing checks; refused before cycle opened; Group Rewards, HR Admin and CTRO allowed, Company CEO / PBP refused; another tenant's unit refused; out-of-scope company refused.
+- Legacy draft unit shows Not ready with real checks; legacy non-draft unit shows Opened with Not recorded; legacy rows no longer admit cycle release.
+- DOM: tabs, filters without button, chips link targets, bulk open, dialog, BU code display.
+- Read budget: statement count constant on the scale fixture (read-cost ratchet entry).
+
+Mockup: 3d3b46d4-cycle-readiness-companies.png (fictional companies).

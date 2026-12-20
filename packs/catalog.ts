@@ -185,6 +185,8 @@ export const MODULE_CATALOG: ModuleCatalogEntry[] = [
    * has neither, which is backwards — you test what you own.
    */
   { code: 'system_testing', name: 'System Testing', category: 'platform', description: 'Test-case library and execution record — the written checks a release is run through, and what happened each time.', dependsOn: [], billable: true, isCore: false, parentModule: null, packBacked: false, sortOrder: 260 },
+  // Board 773bab8f: each customer's own HR administrators answer their users' support tickets; switched on per customer, not billed.
+  { code: 'support_tickets', name: 'Support Tickets', category: 'platform', description: 'Users raise support tickets with attachments; the customer\'s own HR administrators answer, assign, resolve and close them under one Ticket ID.', dependsOn: ['employees'], billable: false, isCore: false, parentModule: null, packBacked: true, sortOrder: 270 },
 ];
 
 /**
@@ -219,7 +221,7 @@ export const SETTING_CATALOG: SettingCatalogEntry[] = [
   { key: 'performance.ai_idp_enabled', moduleCode: 'performance', scope: 'tenant', valueType: 'boolean', defaultValue: false, defaultOnInstall: false, customerVisible: true, description: 'Suggest development goals and career plan drafts.', sortOrder: 214 },
   { key: 'performance.ai_calib_enabled', moduleCode: 'performance', scope: 'tenant', valueType: 'boolean', defaultValue: false, defaultOnInstall: false, customerVisible: true, description: 'Assist calibration summaries, conversations and curve fit.', sortOrder: 215 },
   { key: 'payroll.reset_enabled', moduleCode: 'payroll', scope: 'tenant', valueType: 'boolean', defaultValue: false, defaultOnInstall: false, customerVisible: true, description: 'Allow payroll reset and employee removal on processed runs. Group admins control this tenant-wide setting; changes are audited.', sortOrder: 10 },
-  { key: 'payroll.unlock_enabled', moduleCode: 'payroll', scope: 'platform', valueType: 'boolean', defaultValue: false, defaultOnInstall: false, customerVisible: true, description: 'Allow unlocking a closed payroll run back to processed. Reverses the statutory freeze; enabling is an audited platform action.', sortOrder: 20 },
+  { key: 'payroll.unlock_enabled', moduleCode: 'payroll', scope: 'tenant', valueType: 'boolean', defaultValue: false, defaultOnInstall: false, customerVisible: true, description: 'Allow unlocking a closed payroll run back to processed. Group admins control this tenant-wide setting; changes are audited.', sortOrder: 20 },
   // `defaultOnInstall: true` — the ONLY entry that differs from its bare default, and deliberately so
   // (review r3). This is not a risk switch: it decides whether the one-off transaction ledger is paid or
   // record-only, i.e. ordinary payslip arithmetic (core/payroll.ts reads it inside the payslip
@@ -308,6 +310,8 @@ export const SETTING_CATALOG: SettingCatalogEntry[] = [
   { key: 'assistant.launcher_enabled', moduleCode: 'assistant', scope: 'tenant', valueType: 'boolean', defaultValue: false, defaultOnInstall: null, customerVisible: true, description: 'Show the floating Assistant button on other pages.', sortOrder: 310 },
   { key: 'assistant.launcher_position', moduleCode: 'assistant', scope: 'tenant', valueType: 'string', defaultValue: 'bottom-right', defaultOnInstall: null, customerVisible: true, description: 'Corner of the floating Assistant button: bottom-right or bottom-left.', sortOrder: 311 },
   { key: 'assistant.launcher_hidden_areas', moduleCode: 'assistant', scope: 'tenant', valueType: 'string', defaultValue: '', defaultOnInstall: null, customerVisible: true, description: 'Areas where the floating Assistant button is hidden.', sortOrder: 312 },
+  // Board 0364a272: what each organisation level and its head are called on screen (lib/organisation-names.ts); words only.
+  { key: 'organisation.names', moduleCode: 'org', scope: 'tenant', valueType: 'json', defaultValue: { version: 1, revision: '00000000-0000-0000-0000-000000000000', names: {} }, defaultOnInstall: null, customerVisible: true, description: 'Display names of the organisation levels and their role titles, per language. Labels only; codes, access and routes are unchanged.', sortOrder: 330 },
 ];
 
 /*
@@ -461,6 +465,7 @@ export const LEGACY_MODULE_ENV_GATES: Readonly<Record<string, string | null>> = 
    * row is disabled (C7), so a customer gets Recruitment only when it is sold to them.
    */
   recruitment: 'RECRUITMENT_ENABLED',
+  support_tickets: 'SUPPORT_TICKETS_ENABLED', // Board 773bab8f: reserved and never set; a missing tenant_module row is disabled.
 };
 
 /** The env var that gates each catalogued SETTING today. Same coverage rule, same drift assertion. */
@@ -513,6 +518,7 @@ export const LEGACY_SETTING_ENV_GATES: Readonly<Record<string, string | null>> =
   'assistant.launcher_enabled': null,
   'assistant.launcher_position': null,
   'assistant.launcher_hidden_areas': null,
+  'organisation.names': null, // Board 0364a272: never a deployment flag; an absent row reads the default names.
 };
 
 /**

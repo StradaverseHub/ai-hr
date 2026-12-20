@@ -13,6 +13,7 @@ import {join} from 'node:path';
 import {createPersonnelPrivateSearch} from '../../core/personnel-private-search';
 import {readPersonnelOverview} from '../../core/read';
 import {closeAll,migrateTestDb,owner} from '../harness';
+import {installPersonnelLeaverOwners} from '../helpers/personnel-leaver-owners';
 import {legacyCreatePersonnelPrivateSearch} from '../helpers/personnel-private-search-legacy';
 import {restoreWorkforceCapabilityCatalogue} from './personnel-scale-fixture';
 import {installPreSearchMappingOwners,seedPersonnelSearchFixture,type PersonnelSearchFixture} from './personnel-search-fixture';
@@ -47,7 +48,8 @@ async function terms(f:PersonnelSearchFixture){
 }
 
 beforeAll(migrateTestDb);
-afterAll(async()=>{try{save();await restoreWorkforceCapabilityCatalogue();}finally{await closeAll();}},120_000);
+// The oracle replays 5121 only; re-install 7770's Personnel readers (board 02b53b36) for the next file in this worker.
+afterAll(async()=>{try{save();await installPersonnelLeaverOwners();await restoreWorkforceCapabilityCatalogue();}finally{await closeAll();}},120_000);
 
 it('searches thousands to tens of thousands of employments over 76 companies, alone and four at a time, without a timeout',async()=>{
  for(const count of SIZES){
