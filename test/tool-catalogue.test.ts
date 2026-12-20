@@ -48,6 +48,11 @@ const CLAIMS_OWN=['claims.cancel_own_request','claims.own_limits','claims.own_st
 const CLAIMS_APPROVALS=['claims.decide_request','claims.requests_to_decide'];
 const ALL_CLAIMS=sorted(CLAIMS_OWN,CLAIMS_APPROVALS);
 const CLAIMS={enabledModules:['claims']};
+// Attendance (phase 1): offered only where the billable module is active.
+const ATTENDANCE_OWN=['attendance.cancel_own_request','attendance.own_requests','attendance.request_correction'];
+const ATTENDANCE_TEAM=['attendance.decide_request','attendance.team_today'];
+const ATTENDANCE_ADMIN=['attendance.applications','attendance.month_summary'];
+const ALL_ATTENDANCE=sorted(ATTENDANCE_OWN,ATTENDANCE_TEAM,ATTENDANCE_ADMIN);
 // Time Off In Lieu needs Leave and Attendance (packs/catalog.ts).
 const TOIL={enabledModules:['attendance','toil']};
 
@@ -77,18 +82,20 @@ describe('the catalogue',()=>{
   expect(JSON.parse(pinned)).toHaveLength(13);
  });
 
- it('matches the pinned Claims catalogue, byte for byte',()=>{
-  const pinned=readFileSync(new URL('./tool-catalogue/claims-catalogue.json',import.meta.url),'utf8');
-  expect(JSON.stringify(toolCatalogue('claims'),null,1)+'\n').toBe(pinned);
-  expect(JSON.parse(pinned)).toHaveLength(6);
+ it('matches the pinned Attendance and Claims catalogues, byte for byte',()=>{
+  for(const [pack,count] of [['attendance',7],['claims',6]] as const){
+   const pinned=readFileSync(new URL('./tool-catalogue/'+pack+'-catalogue.json',import.meta.url),'utf8');
+   expect(JSON.stringify(toolCatalogue(pack),null,1)+'\n',pack).toBe(pinned);
+   expect(JSON.parse(pinned),pack).toHaveLength(count);
+  }
  });
 
  it('is deterministic, sorted by name, frozen and built once per contract',()=>{
   const first=JSON.stringify(toolCatalogue()),again=JSON.stringify(toolCatalogue());
   expect(again).toBe(first);
   const all=toolCatalogue();
-  expect(toolPacks()).toEqual(['claims','leave']);
-  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_CLAIMS,ALL_LEAVE));
+  expect(toolPacks()).toEqual(['attendance','claims','leave']);
+  expect(all.map(entry=>entry.name)).toEqual(sorted(ALL_ATTENDANCE,ALL_CLAIMS,ALL_LEAVE));
   expect(all.map(entry=>entry.name)).toEqual(listTools().map(contract=>contract.name));
   for(const entry of all){
    expect(Object.isFrozen(entry)).toBe(true);
@@ -204,11 +211,13 @@ describe('the caller filter, before its query',()=>{
   expect(names(caller(['employee']))).toEqual(LEAVE_OWN);
   expect(names(caller(['manager']))).toEqual(sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS));
   for(const role of ['hr_admin','super_admin'])expect(names(caller([role])),role).toEqual(WITHOUT_TOIL);
-  expect(names(caller(['employee'],{snapshot:TOIL}))).toEqual(sorted(LEAVE_OWN,LEAVE_CREDIT));
-  expect(names(caller(['hr_admin'],{snapshot:TOIL}))).toEqual(ALL_LEAVE);
+  // The add-on needs Attendance, so these callers have its tools too.
+  expect(names(caller(['employee'],{snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_OWN,LEAVE_OWN,LEAVE_CREDIT));
+  expect(names(caller(['manager'],{snapshot:{enabledModules:['attendance']}}))).toEqual(sorted(ATTENDANCE_OWN,ATTENDANCE_TEAM,LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS));
+  expect(names(caller(['hr_admin'],{snapshot:TOIL}))).toEqual(sorted(ALL_ATTENDANCE,ALL_LEAVE));
   // A login with no person record has no pages of its own: an administrator still has the rest.
   expect(names(caller(['employee'],{personId:undefined,snapshot:TOIL}))).toEqual([]);
-  expect(names(caller(['hr_admin'],{personId:undefined,snapshot:TOIL}))).toEqual(sorted(LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN));
+  expect(names(caller(['hr_admin'],{personId:undefined,snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_TEAM,ATTENDANCE_ADMIN,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN));
   // Roles the menu does not know offer nothing beyond the person's own pages.
   expect(names(caller(['auditor']))).toEqual(LEAVE_OWN);
  });
@@ -226,7 +235,7 @@ describe('the caller filter, before its query',()=>{
   process.env.MODULE_KILL='toil';
   expect(credit(TOIL)).toBe(false);
   // The rest of Leave does not depend on the add-on.
-  expect(names(caller(['employee'],{snapshot:TOIL}))).toEqual(LEAVE_OWN);
+  expect(names(caller(['employee'],{snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_OWN,LEAVE_OWN));
  });
 
  it('hides an employee\'s Leave tools when the Leave module is switched off',()=>{

@@ -2478,3 +2478,16 @@ reason for a rejection are the person's, typed on the card. No migration.
 Left on the pending list on purpose: marking reimbursements paid, claim types, limits and mileage rates (pay rules stay
 with a person), and the reimbursements list, which carries bank account numbers. The chat does not prepare these changes
 as cards yet, and no agent is declared for them: the Payroll team's slice does both.
+
+### P1-2 Attendance
+
+Seven contracts: the caller's own requests, today's team counts, a month summary and the requests that still wait (both for
+administrators), and three changes (ask for a correction or overtime, cancel an own waiting request, decide a request). A
+request records no clock time: the service writes the day only when a person approves it. The reason, the remark and the
+decision are the person's, typed on the card. No migration.
+
+Clocking in or out, and every step of it, is marked as not a tool: a person clocks for themselves. Schedules, attendance
+rules, overtime patterns, allowances and the clocking import stay on the pending list.
+
+`prepareAttendanceCorrectionRequestTx` gained one option, so that a preview joins the Access lock the checkpoint already
+holds instead of asking for it exclusively. Its existing callers are unchanged.

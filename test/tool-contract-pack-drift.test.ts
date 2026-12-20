@@ -31,9 +31,12 @@ import {TOOL_ID_LIST_MAX,ToolCheckpointRequiredError,ToolNotInvocableError,invok
 import {modulePackById} from '../packs/registry';
 import '../packs/register-all';
 import '../packs/register-tools';
+import * as attendanceFacade from '../packs/attendance/service';
 import * as claimsFacade from '../packs/claims/service';
 import * as leaveFacade from '../packs/leave/service';
 import {TEAM_AWAY_MAX_DAYS} from '../packs/leave/tools';
+import attendanceInternal from './tool-contract-coverage/attendance-internal.json';
+import attendancePending from './tool-contract-coverage/attendance-pending.json';
 import claimsInternal from './tool-contract-coverage/claims-internal.json';
 import claimsPending from './tool-contract-coverage/claims-pending.json';
 import leaveInternal from './tool-contract-coverage/leave-internal.json';
@@ -51,6 +54,9 @@ type Converted=Readonly<{facade:object;
  toolsImports:readonly string[]}>;
 /** One row per converted pack. A pack that registers tools and is missing here fails the first check. */
 const CONVERTED:Readonly<Record<string,Converted>>={
+ attendance:{facade:attendanceFacade,pending:attendancePending,pendingFile:'test/tool-contract-coverage/attendance-pending.json',
+  internal:attendanceInternal,internalFile:'test/tool-contract-coverage/attendance-internal.json',
+  toolsImports:['zod','./service','./changes','./tool-internal','../../core/tool-contract','../../core/semantic-model/types','../../core/employee-home','../../lib/hr-date']},
  claims:{facade:claimsFacade,pending:claimsPending,pendingFile:'test/tool-contract-coverage/claims-pending.json',
   internal:claimsInternal,internalFile:'test/tool-contract-coverage/claims-internal.json',
   toolsImports:['zod','./service','./changes','../../core/tool-contract','../../core/semantic-model/types','../../core/employee-home']},
@@ -300,6 +306,21 @@ describe('Claims (phase 1)',()=>{
   const numbers=(fields:readonly Field[],at:string):string[]=>fields.flatMap(field=>[...(field.type==='number'&&field.disclosure!=='bands'?[at+field.name]:[]),
    ...(field.of?numbers(field.of,at+field.name+'.'):[])]);
   for(const contract of listTools('claims'))expect(numbers(contract.output.fields,contract.name+':'),contract.name).toEqual([]);
+ });
+});
+
+describe('Attendance (phase 1)',()=>{
+ it('declares its reads and changes, with every fact of a change in one place',()=>{
+  expect(Object.fromEntries(listTools('attendance').filter(contract=>contract.effect!=='change').map(contract=>[contract.name,contract.effect]))).toEqual({
+   'attendance.applications':'read','attendance.month_summary':'read','attendance.own_requests':'read','attendance.team_today':'read'});
+  expect(Object.fromEntries(listTools('attendance').filter(contract=>contract.facts).map(contract=>[contract.name,[contract.facts?.movesMoney,contract.facts?.regulated,
+   contract.facts?.affects,contract.facts?.changesControls,contract.facts?.decision,contract.change?.revision,contract.change?.humanInputs,contract.change?.steps]])))
+   .toEqual({'attendance.cancel_own_request':[false,false,'self',false,false,1,[],'bound'],
+    'attendance.decide_request':[true,true,'others',false,true,1,['decision','rejectReason'],'bound'],
+    'attendance.request_correction':[false,true,'self',false,false,1,['reason','remark'],'bound']});
+ });
+ it('never offers clocking: every clock function is marked as not a tool',()=>{
+  for(const name of ['checkIn','checkOut','captureEmployeeClock','captureNativeClock','captureNativeClockInTx','registerDevice'])expect(attendanceInternal,name).toContain(name);
  });
 });
 
