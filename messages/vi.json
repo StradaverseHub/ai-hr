@@ -17094,7 +17094,7 @@
         "dayKind": "{kind} đối với nhân viên này.",
         "workingDay": "Đây là ngày làm việc bình thường của nhân viên này. Chỉ ngày nghỉ hằng tuần, ngày nghỉ hoặc ngày lễ mới được tính tín dụng nghỉ bù.",
         "overtime": "Ngày này đã ghi nhận {hours} giờ làm thêm cho nhân viên này. Khi đã ghi tín dụng, khoản làm thêm đó sẽ không được trả thêm, vì ngày đó được bù lại bằng nghỉ phép.",
-        "expiredOnGrant": "Theo quy tắc của công ty này, ngày hết hạn của tín dụng này ({date}) đã qua, nên tín dụng sẽ hết hạn ngay. Đổi ngày, hoặc vẫn lưu.",
+        "expiredOnGrant": "Theo quy tắc hết hạn, ngày hết hạn của tín dụng này ({date}) đã qua, nên tín dụng sẽ hết hạn ngay. Đổi ngày, hoặc vẫn lưu.",
         "alreadyCredited": "Nhân viên này đã có tín dụng nghỉ bù cho ngày này.",
         "policyOff": "Tín dụng nghỉ bù đang tắt cho [[legalEntity.oneLower]] của nhân viên này. Hãy bật trong thẻ Quy tắc trước.",
         "firstScheduleConsent": "Nhân viên này thuộc Phụ lục Thứ nhất nên được hưởng tiền làm thêm theo luật. Tín dụng cần có sự đồng ý đã ghi nhận của họ để nhận nghỉ phép thay cho khoản tiền đó, và tín dụng không dùng sẽ được trả thành tiền khi hết hạn.",

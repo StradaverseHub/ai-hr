@@ -111,7 +111,8 @@ describe('HR Add Replacement Credit: the "already past its expiry" warning', () 
       const text = warning()!.textContent ?? '';
       expect(text).not.toBe(en.admin.leaveCredit.add.expiredOnGrant.replace('{date}', 'Sep 08, 2026'));
       expect(text).not.toContain('{date}');
-      expect(text).toMatch(/2026/);
+      // The year in the locale's own calendar: Thai shows the Buddhist era (2569).
+      expect(text).toMatch(locale === 'th' ? /2569/ : /2026/);
     });
   }
 });

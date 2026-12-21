@@ -17094,7 +17094,7 @@
         "dayKind": "{kind} bagi pekerja ini.",
         "workingDay": "Ini hari bekerja biasa bagi pekerja ini. Hanya hari rehat, hari cuti atau cuti umum boleh memperoleh Kredit Ganti.",
         "overtime": "Tarikh ini sudah mempunyai {hours} jam kerja lebih masa yang direkodkan untuk pekerja ini. Setelah dikreditkan, kerja lebih masa itu tidak akan dibayar juga, kerana hari itu diberikan semula sebagai cuti.",
-        "expiredOnGrant": "Mengikut peraturan syarikat ini, tarikh luput kredit ini ({date}) sudah berlalu, jadi kredit akan luput serta-merta. Tukar tarikh, atau simpan juga.",
+        "expiredOnGrant": "Mengikut peraturan luput, tarikh luput kredit ini ({date}) sudah berlalu, jadi kredit akan luput serta-merta. Tukar tarikh, atau simpan juga.",
         "alreadyCredited": "Pekerja ini sudah mempunyai Kredit Ganti untuk tarikh ini.",
         "policyOff": "Kredit Ganti dimatikan untuk [[legalEntity.oneLower]] pekerja ini. Hidupkannya dalam tab Peraturan terlebih dahulu.",
         "firstScheduleConsent": "Pekerja ini berada dalam Jadual Pertama, jadi bayaran kerja lebih masa berkanun terpakai. Kredit memerlukan persetujuan mereka yang direkodkan untuk mengambil cuti sebagai ganti bayaran itu, dan sebarang kredit yang tidak digunakan akan dibayar apabila luput.",
