@@ -60,7 +60,7 @@ async function records(tenantId:string,companyId:string,sponsor:string,employmen
   // after changing it.
   const cases=await tx<{id:string}[]>`insert into teras_loop_case(tenant_id,worker_id,company_id,employment_id,subject_key,recipient,state,close_reason,resolution,first_opened_at,opened_at,checked_at,closed_at,opened_run_id,checked_run_id)
    select ${tenantId}::uuid,'loop_missed_clock_outs',${companyId}::uuid,${employment}::uuid,'employment:'||${employment}||':2026-12-0'||n,'employee','closed','done',case when n=4 then 'changed' else 'completed' end,
-    '2026-12-01Z','2026-12-01Z','2026-12-01Z','2026-12-0'||n||'T09:00:00Z',gen_random_uuid(),gen_random_uuid() from generate_series(1,4) n returning id`;
+    '2026-12-01Z','2026-12-01Z','2026-12-01Z',('2026-12-0'||n||'T09:00:00Z')::timestamptz,gen_random_uuid(),gen_random_uuid() from generate_series(1,4) n returning id`;
   const actions=await tx<{id:string}[]>`insert into teras_loop_action(tenant_id,worker_id,company_id,case_id,employment_id,run_id,level,state,rule_version,sponsor_user_id,agent_principal_id,checks,facts,owner_ref,created_at,applied_at,undo_until,people_changed_at)
    select ${tenantId}::uuid,'loop_missed_clock_outs',${companyId}::uuid,c.id,${employment}::uuid,gen_random_uuid(),2,'applied','fixture:1',${sponsor}::uuid,gen_random_uuid(),'[]','{}',gen_random_uuid(),
     '2026-12-03Z','2026-12-03Z','2026-12-20Z',case when n=2 then '2026-12-04Z'::timestamptz end
