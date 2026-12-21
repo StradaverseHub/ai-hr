@@ -23,6 +23,7 @@ import { setCompensation } from '../core/comp';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
 import { createBatch, generatePayslips } from '../core/payroll';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { isPartMonth } from '../core/payroll-learning/history';
 import { adminCtx, closeAll, ledgerBalance, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 
 let b: Base;
@@ -267,6 +268,12 @@ describe('a32e894e Stage 3 · the unpaid-leave pay item is a label', () => {
     expect(named.parts.map((p) => p.code)).toEqual(['DUPL']);
     expect(named.parts.reduce((a, p) => a + p.amount, 0)).toBeCloseTo(named.amount, 10);
     expect(Number(withItem.otherDeductions ?? 0)).toBe(Number(without.otherDeductions ?? 0));
+    // Payroll learning classifies the slip exactly as without the item (the owner: treatment unchanged). The default
+    // tenant keeps the absence switch off, so without the item the slip carries no stamp; with it, the stamp is
+    // label-only and the part-month test skips it.
+    expect(st(without).unpaidLeave, 'absence switch off: no stamp without the item').toBeUndefined();
+    expect(named).toMatchObject({ labelOnly: true });
+    expect(isPartMonth(withItem.statutory, withItem.otherDeductions), 'part-month the same with the item').toBe(isPartMonth(without.statutory, without.otherDeductions));
     const [{ n }] = await owner.db.execute<{ n: number }>(sql`select count(*)::int as n from leave_type where unpaid_pay_item_id = ${ded}::uuid`);
     expect(n).toBe(1);
   });

@@ -229,3 +229,19 @@ describe('a32e894e · the operator comparison prints counts and anonymised examp
     expect(lines.join('\n')).not.toMatch(/employment|person|[0-9a-f]{8}-[0-9a-f]{4}-/i);
   });
 });
+
+describe('a32e894e Stage 3 · payroll learning classifies a slip the same with and without a named pay item', () => {
+  it('skips a label-only unpaid-leave stamp; counts a stamp the absence switch made, with or without parts', async () => {
+    const { isPartMonth } = await import('../core/payroll-learning/history');
+    const parts = [{ payItemId: '00000000-0000-4000-8000-000000000001', code: 'DUPL', name: 'Fictional unpaid', days: 2, amount: 300 }];
+    // Absence switch off: no item ⇒ no stamp; item ⇒ a label-only stamp. Both read as a full month.
+    expect(isPartMonth({})).toBe(false);
+    expect(isPartMonth({ unpaidLeave: { days: 2, amount: 300, parts, labelOnly: true } })).toBe(false);
+    // Absence switch on: the stamp is there either way, and both read as part-month.
+    expect(isPartMonth({ unpaidLeave: { days: 2, amount: 300 } })).toBe(true);
+    expect(isPartMonth({ unpaidLeave: { days: 2, amount: 300, parts } })).toBe(true);
+    // A label-only stamp never hides the other signals.
+    expect(isPartMonth({ unpaidLeave: { days: 2, amount: 300, parts, labelOnly: true }, absent: { days: 1, amount: 100 } })).toBe(true);
+    expect(isPartMonth({ unpaidLeave: { days: 2, amount: 300, parts, labelOnly: true }, reportContext: { proration: { factor: 0.5 } } })).toBe(true);
+  });
+});

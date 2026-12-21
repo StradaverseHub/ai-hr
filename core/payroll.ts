@@ -9289,8 +9289,12 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           // empty and this is the e2632276 stamp, byte for byte.
           ...(!isAdditionalRun && unpaidLeaveAmount > 0 && (deductAbsentDays || unpaidParts.length > 0)
             ? {
+                // `labelOnly`: stamped ONLY because a pay item is named (the absence switch is off, so without the
+                // item there would be no stamp at all). Readers that classify the payslip rather than print it —
+                // payroll learning's part-month test (core/payroll-learning/history.ts isPartMonth) — skip such a
+                // stamp, so the item changes the label and grouping and nothing else (owner decision, 21 Dec 2026).
                 unpaidLeave: unpaidParts.length > 0
-                  ? { days: unpaidDaysAll, amount: unpaidLeaveAmount, parts: unpaidParts }
+                  ? { days: unpaidDaysAll, amount: unpaidLeaveAmount, parts: unpaidParts, ...(deductAbsentDays ? {} : { labelOnly: true as const }) }
                   : { days: unpaidDaysAll, amount: unpaidLeaveAmount },
               }
             : {}),
