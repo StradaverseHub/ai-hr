@@ -73,8 +73,13 @@ const OTHER_OWN=['attendance.cancel_own_request','attendance.own_requests','atte
 const OTHER_LEAD=['attendance.decide_request','attendance.team_today','claims.decide_request','claims.requests_to_decide'];
 const OTHER_ADMIN=['attendance.applications','attendance.month_summary','payroll.draft_checks','payroll.readiness','payroll.run_gaps','payroll.runs',
  'payroll.skipped_employees','payroll.start_run','payroll.tax_holds','payroll.unpaid_transactions'];
-const OWN=sorted(LEAVE_OWN,OTHER_OWN),LEAD=sorted(OWN,LEAVE_TEAM,LEAVE_APPROVALS,OTHER_LEAD);
-const WITHOUT_TOIL=sorted(LEAD,LEAVE_ADMIN,OTHER_ADMIN);
+// Phase 2 (P2-1 to P2-4): the Employees tools, placed by the same menu (own record, approvals, admin). The module is on
+// in these tenants. They add names only: opening a session still costs the same one statement.
+const EMPLOYEES_OWN=['employees.own_profile_gaps','employees.own_profile_requests'];
+const EMPLOYEES_APPROVALS=['employees.profile_requests_to_decide','employees.reject_profile_request'];
+const EMPLOYEES_ADMIN=['employees.compliance_deadlines','employees.documents','employees.update_document_details'];
+const OWN=sorted(LEAVE_OWN,OTHER_OWN,EMPLOYEES_OWN),LEAD=sorted(OWN,LEAVE_TEAM,LEAVE_APPROVALS,OTHER_LEAD,EMPLOYEES_APPROVALS);
+const WITHOUT_TOIL=sorted(LEAD,LEAVE_ADMIN,OTHER_ADMIN,EMPLOYEES_ADMIN);
 /** Every pack with a registered contract, for the incident switch. */
 const ALL_PACKS=[...new Set(listTools().map(contract=>contract.pack))].join(',');
 const EMPTY={companyId:null,tools:[]};
@@ -155,7 +160,7 @@ describe('opening a session',()=>{
  it('sends nothing when nothing could be offered: every module switched off, or no login to prove',async()=>{
   // Leave off hides the Leave tools and no other.
   process.env.MODULE_KILL='leave';
-  expect(toolNames(await open(applicant))).toEqual(OTHER_OWN);
+  expect(toolNames(await open(applicant))).toEqual(sorted(OTHER_OWN,EMPLOYEES_OWN));
   process.env.MODULE_KILL=ALL_PACKS;
   for(const who of [applicant,hr]){
    const observed=await observeStatements(()=>open(who));
@@ -206,7 +211,7 @@ describe('opening a session',()=>{
 describe('the fixed tools in a session',()=>{
  it('answer a hidden tool exactly as a tool that does not exist, and reach no owner for either',async()=>{
   const session=await open(applicant);
-  const hidden=[...LEAVE_CREDIT,...LEAVE_TEAM,...LEAVE_APPROVALS,...LEAVE_ADMIN,...OTHER_LEAD,...OTHER_ADMIN];
+  const hidden=[...LEAVE_CREDIT,...LEAVE_TEAM,...LEAVE_APPROVALS,...LEAVE_ADMIN,...OTHER_LEAD,...OTHER_ADMIN,...EMPLOYEES_APPROVALS,...EMPLOYEES_ADMIN];
   for(const name of hidden)expect(toolNames(session)).not.toContain(name);
   const ask=async(tool:'describe'|'read'|'preview'|'run',name:string):Promise<FixedToolReply>=>
    tool==='describe'?describeTool(session,{name}):tool==='read'?readTool(session,{name,input:{}}):tool==='preview'?previewTool(session,{name,input:{}}):runTool(session,{name,input:{}});

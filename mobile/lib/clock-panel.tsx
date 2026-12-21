@@ -202,7 +202,7 @@ export function ClockPanel({refreshToken=0,variant='full',renderHome}:{refreshTo
   }
   async function register(){
     if(flight.current||!identity||!draft||pending)return;flight.current=true;const owner=authGeneration();putClock({...draft,phase:'preparing'});
-    try{const registered=await apiPost('clock-device',{label:`AI HR · ${Platform.OS}`},{employmentId:identity},operation(owner));assertAuthGeneration(owner);
+    try{const registered=await apiPost('clock-device',{label:`AIHR · ${Platform.OS}`},{employmentId:identity},operation(owner));assertAuthGeneration(owner);
       if(!putClock({...draft,deviceToken:registered.deviceToken,message:undefined},draft.requestId))return;
       await writeClockDevice(identity,registered.deviceToken,()=>assertAuthGeneration(owner));
     }catch(e){putClock({...draft,message:errorMessage(e)},draft.requestId);if(e instanceof SignInRequiredError)void signOut();}finally{flight.current=false;}

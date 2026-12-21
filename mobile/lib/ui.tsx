@@ -11,6 +11,9 @@ import { router } from 'expo-router';
 import { UnavailableError } from './errors';
 import { t } from './i18n';
 
+/** Smallest tappable size, in dp/pt: Android's 48 dp touch-target minimum, which also meets Apple's 44 pt. */
+export const MIN_TOUCH = 48;
+
 export const colors = {
   bg: '#F5F6F8',
   card: '#FFFFFF',
@@ -90,7 +93,7 @@ export function Muted({ children }: { children: ReactNode }) {
 /**
  * Also the app's chip: a row of Buttons with the chosen one `primary`. Never disable the chosen chip to mark it — the
  * disabled fade turned the tenant colour into a different tint; pass `selected` for assistive technology instead.
- * Every button is at least 44×44 pt with side padding, so a one-glyph "‹" is a touch target, not a sliver.
+ * Every button is at least MIN_TOUCH (48) square with side padding, so a one-glyph "‹" is a touch target, not a sliver.
  */
 export function Button({ title, onPress, kind = 'primary', disabled = false,busy=false,accessibilityLabel,selected }: { title: string; onPress: () => void; kind?: 'primary' | 'quiet'; disabled?: boolean;busy?:boolean;accessibilityLabel?:string;selected?:boolean }) {
   const { palette, design } = useTenantDesign();
@@ -113,7 +116,7 @@ export function Button({ title, onPress, kind = 'primary', disabled = false,busy
 }
 
 /**
- * The one back control of a detail screen: a compact "‹" at the top-left, a 44×44 pt target, announced as "Back".
+ * The one back control of a detail screen: a compact "‹" at the top-left, a 48×48 target, announced as "Back".
  * Replaces the full-width quiet "Back" button every detail screen used to end with.
  */
 /** `onPress` overrides the stack's back for an in-screen panel (e.g. a list that replaced the form). */
@@ -127,7 +130,7 @@ export function HeaderBack({ onPress }: { onPress?: () => void } = {}) {
   );
 }
 
-/** A plain list row: a label, an optional value, a chevron. The whole row is the 44 pt+ target. */
+/** A plain list row: a label, an optional value, a chevron. The whole row is the 48+ target. */
 export function ListRow({ label, value, onPress, accessibilityLabel }: { label: string; value?: string | null; onPress: () => void; accessibilityLabel?: string }) {
   const { palette } = useTenantDesign();
   return (
@@ -150,7 +153,7 @@ export function InfoNote({ short, detail }: { short: string; detail: string }) {
   return (
     <View style={{ gap: 4 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={short} accessibilityHint={detail} accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}
-        style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        style={{ minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={[styles.muted, { color: palette.muted, flexShrink: 1 }]}>{short}</Text>
         <Text style={{ color: palette.accent, fontSize: 16 }}>ⓘ</Text>
       </Pressable>
@@ -160,7 +163,7 @@ export function InfoNote({ short, detail }: { short: string; detail: string }) {
 }
 
 /**
- * A compact choice chip: a 44 pt touch height but only as wide as its words (12 pt side padding), so a row of them
+ * A compact choice chip: a 48 touch height but only as wide as its words (12 pt side padding), so a row of them
  * wraps instead of stacking full-width buttons. The chosen one is filled; `selected` is announced.
  */
 export function Chip({ title, onPress, selected = false, disabled = false, accessibilityLabel }: { title: string; onPress: () => void; selected?: boolean; disabled?: boolean; accessibilityLabel?: string }) {
@@ -178,7 +181,7 @@ export function NoteLine({ text }: { text: string }) {
   const { palette } = useTenantDesign();
   const [open, setOpen] = useState(false);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={text} accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={text} accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Text numberOfLines={open ? undefined : 2} style={[styles.muted, { color: palette.muted, flexShrink: 1 }]}>{text}</Text>
       <Text style={{ color: palette.accent, fontSize: 16 }}>ⓘ</Text>
     </Pressable>
@@ -233,11 +236,12 @@ const styles = StyleSheet.create({
   strong: { fontSize: 17, fontWeight: '700' },
   muted: { fontSize: 14, color: colors.muted },
   body: { fontSize: 15, color: colors.text },
-  button: { flexDirection:'row',backgroundColor: colors.accent, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  button: { flexDirection:'row',backgroundColor: colors.accent, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   buttonQuiet: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border },
   buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
   buttonTextQuiet: { color: colors.accent },
-  chip: { minHeight: 44, minWidth: 44, paddingHorizontal: 12, borderWidth: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  back: { alignSelf: 'flex-start', minWidth: 44, minHeight: 44, justifyContent: 'center', marginLeft: -6 },
+  chip: { minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, paddingHorizontal: 12, borderWidth: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  // No negative margin: a list header clips it, which cut the drawn (and tappable) control to 42 dp.
+  back: { alignSelf: 'flex-start', minWidth: MIN_TOUCH, minHeight: MIN_TOUCH, justifyContent: 'center' },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 12, borderBottomWidth: 1 },
 });

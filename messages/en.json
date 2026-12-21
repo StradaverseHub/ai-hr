@@ -35657,7 +35657,8 @@
         "securityCenter": "Security Center",
         "people": "People",
         "lifecycle": "Employee Lifecycle",
-        "supportTickets": "Support Tickets"
+        "supportTickets": "Support Tickets",
+        "aiCentre": "AI Centre"
       },
       "rows": {
         "securityPermissions": "Security & Permissions",
@@ -35665,7 +35666,8 @@
         "movementHistory": "Movement history",
         "profileReview": "Employee Change Request review",
         "probation": "Probation",
-        "supportTickets": "Support Desk (answer tickets)"
+        "supportTickets": "Support Desk (answer tickets)",
+        "workforceInsights": "Workforce insights (team efficiency)"
       },
       "help": {
         "intro": "Only actions the system enforces can be ticked. The [[legalEntity.oneLower]] scope applies to [[legalEntity.oneLower]]-level permissions.",
@@ -35674,7 +35676,8 @@
         "movementHistory": "Delete recorded movement events. Needs Edit on employee records.",
         "profileReview": "Decide eligible profile change requests.",
         "probation": "Configure Probation for all entitled [[legalEntity.otherLower]]. Customer-wide.",
-        "supportTickets": "Read, reply to, assign and close the support tickets of the chosen [[legalEntity.otherLower]] on the Support Desk. HR administrators and System administrators have it by default."
+        "supportTickets": "Read, reply to, assign and close the support tickets of the chosen [[legalEntity.otherLower]] on the Support Desk. HR administrators and System administrators have it by default.",
+        "workforceInsights": "Open a team's efficiency page in AI Centre, which compares its people as a group with its agents, and set its standard times. For the whole group. Only System administrators have it by default."
       }
     },
     "members": {
@@ -35768,7 +35771,8 @@
       "movementDelete": "Delete employment movement events",
       "probationModule": "Manage Probation for all [[legalEntity.otherLower]]",
       "profileReview": "Review eligible profile changes",
-      "supportTicketAnswer": "Answer support tickets for chosen [[legalEntity.otherLower]]"
+      "supportTicketAnswer": "Answer support tickets for chosen [[legalEntity.otherLower]]",
+      "workforceInsights": "See team efficiency and set standard times"
     },
     "workforceReadOnly": "You can view this employee record. Your current Workforce permission does not allow changes.",
     "workforceCommandHint": "You can change the Employee ID. Other details on this page are view only.",
