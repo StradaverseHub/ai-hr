@@ -5,7 +5,7 @@
  *     review stands; a decided one, a later one and an ended employment are not.
  *  2. Passports that expire within 90 days are listed, an expired one marked; a later one is not.
  *  3. No name, record id or passport detail is offered, and the dates are held, not sent as written.
- *  4. Only someone who may view that company's employee records may read it (the Workforce owner decides): an employee,
+ *  4. Only an administrator who may view that company's employee records may read it (owner, 21 Dec 2026): an employee,
  *     and an administrator of another company, are refused. */
 import {randomUUID} from 'node:crypto';
 import {eq} from 'drizzle-orm';

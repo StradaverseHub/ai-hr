@@ -4,12 +4,12 @@
  * expire soon. Each item is a date and where it stands. No name, record id or passport detail: the person opens the
  * employee's record in the product to act.
  *
- * Read-only, as the caller, under row-level security. Only someone who may view that company's employee records may read
- * it, which the Workforce owner decides (core/workforce-access.ts assertWorkforceCompanyTx, 'view'), as the other
- * Employees reads do. Probations come from their one owner, core/employment-review.ts
+ * Read-only, as the caller, under row-level security. Only an administrator who may view that company's employee records
+ * may read it (owner, 21 Dec 2026): the database's app.is_admin(), then the Workforce owner's company check
+ * (core/workforce-access.ts assertWorkforceCompanyTx, 'view'), as the other Employees reads use. Probations come from their one owner, core/employment-review.ts
  * probationDecisionFacts, with the probation-ending loop's own rule for "decided" (core/loops/probation-ending.ts).
  * Passports are the recorded expiry on the employee's statutory record. "Today" is the HR date. */
-import {and,asc,eq,gt,isNotNull,isNull,lte,or} from 'drizzle-orm';
+import {and,asc,eq,gt,isNotNull,isNull,lte,or,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../../db/client';
 import {company,employeeStatutoryMy,employment} from '../../db/schema';
 import {probationDecisionFacts} from '../../core/employment-review';
@@ -31,8 +31,8 @@ export type ComplianceDeadlines={
  moreProbations:boolean;morePassports:boolean;
 };
 
-/** No such company, or the caller may not view its employee records. */
-export class ComplianceCompanyRefused extends Error{constructor(){super('You may not view that company\'s employee records.');this.name='ComplianceCompanyRefused';}}
+/** No such company, or the caller is not an administrator who may view its employee records. */
+export class ComplianceCompanyRefused extends Error{constructor(){super('You are not an administrator who may view that company\'s employee records.');this.name='ComplianceCompanyRefused';}}
 
 export async function complianceDeadlines(ctx:SessionContext,input:{companyId:string;now?:Date}):Promise<ComplianceDeadlines>{
  const companyId=input.companyId.toLowerCase(),today=todayInKualaLumpur(input.now);
@@ -40,10 +40,11 @@ export async function complianceDeadlines(ctx:SessionContext,input:{companyId:st
  const passports=await withTenant(ctx,async tx=>{
   // The company as the caller sees it: a group administrator is an administrator "for" any id, so a company that does not
   // exist must be refused here rather than answered as having no deadlines.
-  // The company must exist in the caller's tenant, and the caller may view its employee records: one check for the one
-  // company, by the Workforce owner, never a per-row access function.
-  const [found]=await tx.select({id:company.id}).from(company).where(eq(company.id,companyId)).limit(1);
-  if(!found)throw new ComplianceCompanyRefused();
+  // Owner decision, 21 Dec 2026 ("Admins who can view"): an administrator (app.is_admin(), the caller's own grants) who may
+  // view this company's employee records. The company must exist in the caller's tenant. One check for the one company,
+  // by the Workforce owner, never a per-row access function.
+  const [found]=await tx.select({id:company.id,admin:sql<boolean>`coalesce(app.is_admin(),false)`}).from(company).where(eq(company.id,companyId)).limit(1);
+  if(!found?.admin)throw new ComplianceCompanyRefused();
   try{await assertWorkforceCompanyTx(tx,ctx,companyId,'view');}
   catch(error){if(error instanceof WorkforceAccessError)throw new ComplianceCompanyRefused();throw error;}
   return tx.select({expiresOn:employeeStatutoryMy.passportExpiryDate}).from(employment)
