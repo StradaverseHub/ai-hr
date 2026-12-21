@@ -241,6 +241,7 @@ const styles = StyleSheet.create({
   buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
   buttonTextQuiet: { color: colors.accent },
   chip: { minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, paddingHorizontal: 12, borderWidth: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  back: { alignSelf: 'flex-start', minWidth: MIN_TOUCH, minHeight: MIN_TOUCH, justifyContent: 'center', marginLeft: -6 },
+  // No negative margin: a list header clips it, which cut the drawn (and tappable) control to 42 dp.
+  back: { alignSelf: 'flex-start', minWidth: MIN_TOUCH, minHeight: MIN_TOUCH, justifyContent: 'center' },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 12, borderBottomWidth: 1 },
 });
