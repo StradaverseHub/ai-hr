@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
-import { MAX_STANDARD_MINUTES, type WorkKind } from '@/core/teams/efficiency';
+import { MAX_STANDARD_MINUTES, type WorkKind } from '@/core/teams/efficiency-limits';
 import type { TeamKey } from '@/core/teams/definitions';
 import { setStandardTimeAction, type StandardTimeResult } from './actions';
 
