@@ -361,7 +361,7 @@ describe('D3 · the Adjustments screen, rendered: the picker and the pointer fol
     expect(offered).not.toContain(rl);
     expect(offered).toContain(b.annualLeaveTypeId);
     expect(html).toContain('data-testid="adjustments-replacement-note"');
-    expect(html).toMatch(/<a[^>]*href="\/admin\/leave-config\/leave-credit"[^>]*>Leave Credit →<\/a>/);
+    expect(html).toMatch(/<a[^>]*href="\/admin\/leave-config\/leave-credit"[^>]*>Replacement Credit →<\/a>/);
   });
 });
 
@@ -576,7 +576,7 @@ describe('D9 · Leave Balance Health — the pure derivation, both arms', () => 
 });
 
 describe('D9 · Leave Balance Health, rendered', () => {
-  const SENTENCE_START = 'Leave Credit is switched on, so every day of this leave type should come from Leave Credit.';
+  const SENTENCE_START = 'Replacement Credit is switched on, so every day of this leave type should come from Replacement Credit.';
   const rowOf = (html: string, name: string) => {
     const at = html.indexOf(`<td class="px-3 py-2 font-medium">${name}</td>`);
     expect(at, `${name} has a row`).toBeGreaterThan(-1);
