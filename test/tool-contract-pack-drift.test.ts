@@ -33,6 +33,7 @@ import '../packs/register-all';
 import '../packs/register-tools';
 import * as attendanceFacade from '../packs/attendance/service';
 import * as claimsFacade from '../packs/claims/service';
+import * as employeesFacade from '../packs/employees/service';
 import * as leaveFacade from '../packs/leave/service';
 import * as payrollFacade from '../packs/payroll/service';
 import {TEAM_AWAY_MAX_DAYS} from '../packs/leave/tools';
@@ -40,6 +41,8 @@ import attendanceInternal from './tool-contract-coverage/attendance-internal.jso
 import attendancePending from './tool-contract-coverage/attendance-pending.json';
 import claimsInternal from './tool-contract-coverage/claims-internal.json';
 import claimsPending from './tool-contract-coverage/claims-pending.json';
+import employeesInternal from './tool-contract-coverage/employees-internal.json';
+import employeesPending from './tool-contract-coverage/employees-pending.json';
 import leaveInternal from './tool-contract-coverage/leave-internal.json';
 import leavePending from './tool-contract-coverage/leave-pending.json';
 import payrollInternal from './tool-contract-coverage/payroll-internal.json';
@@ -66,6 +69,11 @@ const CONVERTED:Readonly<Record<string,Converted>>={
  claims:{facade:claimsFacade,pending:claimsPending,pendingFile:'test/tool-contract-coverage/claims-pending.json',
   internal:claimsInternal,internalFile:'test/tool-contract-coverage/claims-internal.json',
   toolsImports:['zod','./service','./changes','../../core/tool-contract','../../core/semantic-model/types','../../core/employee-home']},
+ employees:{facade:employeesFacade,pending:employeesPending,pendingFile:'test/tool-contract-coverage/employees-pending.json',
+  internal:employeesInternal,internalFile:'test/tool-contract-coverage/employees-internal.json',
+  // The one read refuses an employment the caller cannot see, by reading it as the caller (db/client, db/schema).
+  // P2-4: the compliance read's refusal class comes from the pack's own ./compliance.
+  toolsImports:['drizzle-orm','zod','./service','./changes','./compliance','../../db/client','../../db/schema','../../core/tool-contract','../../core/semantic-model/types']},
  leave:{facade:leaveFacade,pending:leavePending,pendingFile:'test/tool-contract-coverage/leave-pending.json',
   internal:leaveInternal,internalFile:'test/tool-contract-coverage/leave-internal.json',
   toolsImports:['zod','./service','./changes','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date','../../db/client',

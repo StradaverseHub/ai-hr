@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "AI HR Test",
+    "name": "AIHR Test",
     "slug": "ai-hr-test",
     "version": "1.0.3",
     "orientation": "portrait",
@@ -9,8 +9,8 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSFaceIDUsageDescription": "Unlock AI HR with Face ID instead of signing in again.",
-        "NSLocalNetworkUsageDescription": "Connect to your company's AI HR server when it is on your local network.",
+        "NSFaceIDUsageDescription": "Unlock AIHR with Face ID instead of signing in again.",
+        "NSLocalNetworkUsageDescription": "Connect to your company's AIHR server when it is on your local network.",
         "ITSAppUsesNonExemptEncryption": false
       },
       "bundleIdentifier": "ai.stradaverse.aihr.test",
@@ -27,7 +27,7 @@
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#C2410C",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
