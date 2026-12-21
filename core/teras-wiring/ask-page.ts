@@ -24,7 +24,8 @@ const MAX_COMPANIES=200;
 
 /** The companies switched on, lower-cased; empty when the setting is unset or malformed. */
 export function askPageCompanies():ReadonlySet<string>{
- const raw=process.env[ASK_PAGE_COMPANIES_VAR]?.trim()??'';
+ // Read by its literal name (test/module-catalog-drift.test.ts checks every process.env lookup by name).
+ const raw=process.env.AIHR_ASK_EVERY_PAGE_COMPANIES?.trim()??'';
  if(!raw)return new Set();
  const ids=raw.split(',').map(entry=>entry.trim().toLowerCase());
  if(ids.length>MAX_COMPANIES||ids.some(id=>!COMPANY_ID.test(id)))return new Set();

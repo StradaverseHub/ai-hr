@@ -191,9 +191,11 @@ describe('switched on (D1)',()=>{
  it('opens no tool for another company, and refuses another person\'s record by id or by a handle issued for something else',async()=>{
   for(const who of [employee,hr])expect((await provider(who,null,other.companyId)).bindings).toEqual([]);
   script([
-   ()=>calls(['read',{name:'leave.balance',input:pairs({employmentId:manager.employmentId})}],['read',{name:'leave.balance',input:pairs({employmentId:'ref-1'})}],
+   ()=>calls(['read',{name:'leave.balance',input:pairs({employmentId:manager.employmentId})}],['read',{name:'leave.balance',input:pairs({employmentId:'ref-7'})}],
     ['read',{name:'leave.balance',input:pairs({companyId:other.companyId})}]),
    ()=>call('read',{name:'leave.balance'}),
+   // A handle this turn issued, for the leave type, given at another input. (A different call from the first step's: the
+   // runner answers an exact repeat as a repeat.)
    args=>{const row=(lastTool(args).output as {leaveTypeId:string}[])[0];return call('read',{name:'leave.balance',input:pairs({employmentId:row.leaveTypeId})});},
    ()=>final('Here is your own balance only.')]);
   const result=await ask(employee,'How much leave do I have?',{area:'own_record'});

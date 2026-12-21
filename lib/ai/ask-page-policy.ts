@@ -38,7 +38,7 @@ import {captureTerasHarnessTask,fingerprintTerasHarnessTask} from './teras-harne
 
 export const ASK_PAGE_CONTRACT='ask_page_turn_v1' as const;
 /** The fixed tools (core/tool-catalogue/fixed-tools.ts FIXED_TOOL_NAMES) and the harness's final tool
- * (core/harness/spec.ts offer.finalTool); test/ask-page.test.ts keeps them equal. */
+ * (the harness spec's offer.finalTool); test/ask-page.test.ts keeps them equal. */
 export const ASK_PAGE_TOOLS=Object.freeze(['find','describe','read','preview','run'] as const);
 export const ASK_PAGE_FINAL_TOOL='final_answer' as const;
 const DECLARABLE:ReadonlySet<string>=new Set([...ASK_PAGE_TOOLS,ASK_PAGE_FINAL_TOOL]);
