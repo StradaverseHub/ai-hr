@@ -157,6 +157,8 @@ const ALL_TABLES = [
   'payroll_txn_submission_setting',
   // AI-native P1-6 (10270) — an AI Centre team's autonomy choice and its people.
   'ai_team_setting', 'ai_team_member',
+  // 7ee0135e Stage 2 (10330) — the entitlement tables a Job Grade period had as it ended.
+  'benefit_period_snapshot',
   'tp1_relief', 'employee_tp3_draft',
   'employee_dependent',
   // 23ad620e — emergency-contact register: a leaked live 'primary' row would trip the partial unique

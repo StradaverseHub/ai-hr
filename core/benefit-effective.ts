@@ -11,19 +11,21 @@
  * "benefit" copy could disagree with the rules that actually give the days.
  *
  * Honest gaps, never guesses:
- *   • Past rows carry `tables: null` ("Not recorded"). The system has never recorded which table applied in a past
- *     period, and the resolver at a past date would match TODAY's grade (employment.grade_id is a plain, undated
- *     column). Stage 2 (owner decision D1) would record it from the day it is built; it is not built here.
+ *   • A past row names the tables recorded as that period ended (Stage 2, owner decision D1, 21 Dec 2026:
+ *     core/benefit-period-snapshot.ts writes them inside the movement transaction, before the grade changes). A
+ *     period that ended before Stage 2 was installed has no record and says "Not recorded" (`tables: null`): the
+ *     resolver at a past date would match TODAY's grade (employment.grade_id is a plain, undated column), so it is
+ *     never worked out after the fact.
  *   • Where the replay cannot tell which grade applied (`gradeKnown: false`), the grade is null ("Not recorded"),
  *     never today's grade.
  *
  * Cost: one tenant transaction, READ ONLY. One movement projection for this one employment (its four set reads), one
- * job-grade name read for the grades the periods name, and one batched resolver read for the current period. No
- * per-period or per-row query.
+ * job-grade name read for the grades the periods name, one batched resolver read for the current period and one read
+ * of the recorded past periods. No per-period or per-row query.
  */
-import { and, eq, inArray } from 'drizzle-orm';
-import { withTenant, type SessionContext } from '../db/client';
-import { jobGrade } from '../db/schema';
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { benefitPeriodSnapshot, jobGrade, leaveType } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import { addCalendarDays } from '../lib/hr-date-calendar';
 import { movementReportFactsTx } from './movement';
@@ -46,7 +48,7 @@ export type BenefitEffectivePeriod = {
   /** false = Employment History cannot tell which grade applied; shown as "Not recorded". */
   gradeKnown: boolean;
   gradeName: string | null;
-  /** The current period only; null for past periods (Stage 1 records nothing). */
+  /** The current period: today's answer. A past period: what was recorded as it ended (Stage 2), or null = Not recorded. */
   tables: BenefitEffectiveTable[] | null;
 };
 
@@ -83,6 +85,49 @@ export function buildBenefitEffectivePeriods(
   }));
 }
 
+type RecordedRow = { periodEnd: string; gradeId: string | null; leaveTypeId: string; leaveTypeName: string | null; tableName: string | null; viaDefault: boolean };
+
+/** Stage 2 — the live recorded period tables of one employment, newest record first (core/benefit-period-snapshot.ts).
+ * One statement under the caller's row security (administrators, for the employments they may see); the leave type's
+ * name is read now, as Employee Assignment reads it. Bounded. */
+export function recordedBenefitPeriodsTx(tx: Tx, tenantId: string, employmentId: string): Promise<RecordedRow[]> {
+  return tx
+    .select({
+      periodEnd: benefitPeriodSnapshot.periodEnd,
+      gradeId: benefitPeriodSnapshot.gradeId,
+      leaveTypeId: benefitPeriodSnapshot.leaveTypeId,
+      leaveTypeName: leaveType.name,
+      tableName: benefitPeriodSnapshot.templateName,
+      viaDefault: benefitPeriodSnapshot.viaDefault,
+    })
+    .from(benefitPeriodSnapshot)
+    .leftJoin(leaveType, eq(leaveType.id, benefitPeriodSnapshot.leaveTypeId))
+    .where(and(eq(benefitPeriodSnapshot.tenantId, tenantId), eq(benefitPeriodSnapshot.employmentId, employmentId), isNull(benefitPeriodSnapshot.replacedAt)))
+    .orderBy(desc(benefitPeriodSnapshot.recordedAt), asc(benefitPeriodSnapshot.id))
+    .limit(5000);
+}
+
+/**
+ * Pure: a past period's recorded tables, or null ("Not recorded"). A recorded set belongs to the period that ENDS on its
+ * period_end and, where Employment History knows the period's grade, was recorded for that same grade; anything else
+ * (a period re-dated since, or no record from before Stage 2) stays Not recorded rather than borrowing another
+ * period's answer. Newest record per leave type wins; listed by leave type name, as Employee Assignment lists them.
+ */
+export function recordedTablesFor(
+  period: { endDate: string | null; gradeId: string | null; gradeKnown: boolean },
+  recorded: readonly RecordedRow[],
+): BenefitEffectiveTable[] | null {
+  if (period.endDate === null) return null;
+  const mine = recorded.filter((r) => r.periodEnd === period.endDate && (!period.gradeKnown || r.gradeId === period.gradeId));
+  if (!mine.length) return null;
+  const byType = new Map<string, BenefitEffectiveTable>();
+  for (const r of mine) {
+    if (byType.has(r.leaveTypeId)) continue;
+    byType.set(r.leaveTypeId, { leaveTypeId: r.leaveTypeId, leaveTypeName: r.leaveTypeName ?? '', tableName: r.tableName, viaDefault: r.viaDefault });
+  }
+  return [...byType.values()].sort((a, b) => a.leaveTypeName.localeCompare(b.leaveTypeName));
+}
+
 /**
  * The card's rows, NEWEST FIRST. `null` when the caller is not an administrator or the employment is not visible to
  * this session (employment row security decides, as it does for the rest of the profile).
@@ -101,7 +146,7 @@ export async function benefitEffectivePeriodsFor(
       const periods = buildBenefitEffectivePeriods(facts.hireDate, facts.rows, facts.placements);
       const gradeIds = [...new Set(periods.map((p) => p.gradeId).filter((id): id is string => !!id))];
       const currentIndex = periods.findLastIndex((p) => p.startDate <= asOf);
-      const [grades, overview] = await Promise.all([
+      const [grades, overview, recorded] = await Promise.all([
         gradeIds.length
           ? tx
               .select({ id: jobGrade.id, name: jobGrade.name })
@@ -109,6 +154,11 @@ export async function benefitEffectivePeriodsFor(
               .where(and(eq(jobGrade.tenantId, ctx.tenantId), inArray(jobGrade.id, gradeIds)))
           : Promise.resolve([] as { id: string; name: string }[]),
         currentIndex >= 0 ? employeeAssignmentOverviewTx(tx, { employmentId, asOf }) : Promise.resolve(null),
+        // Stage 2 — the tables recorded as each past period ended (core/benefit-period-snapshot.ts). One read of this
+        // employment's live rows; the leave type's name is read now, as Employee Assignment reads it.
+        periods.length > 1
+          ? recordedBenefitPeriodsTx(tx, ctx.tenantId, employmentId)
+          : Promise.resolve([]),
       ]);
       const nameOf = new Map(grades.map((g) => [g.id, g.name]));
       const tables: BenefitEffectiveTable[] = (overview ?? [])
@@ -118,7 +168,7 @@ export async function benefitEffectivePeriodsFor(
         .map((p, i) => ({
           ...p,
           gradeName: p.gradeKnown && p.gradeId ? (nameOf.get(p.gradeId) ?? null) : null,
-          tables: i === currentIndex ? tables : null,
+          tables: i === currentIndex ? tables : recordedTablesFor(p, recorded),
         }))
         .reverse();
     },

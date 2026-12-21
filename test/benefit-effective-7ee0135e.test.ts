@@ -9,7 +9,8 @@
  *   • The current row's tables equal Leave Configuration > Employee Assignment's answer for the same employee,
  *     including a rule-matched type, a default-table type and a "No table" type. Past rows are "Not recorded".
  *   • It writes nothing; a non-administrator, an administrator of another company and another tenant read nothing.
- * Stage 2 (the per-period snapshot table, owner decision D1) is NOT built, so nothing here expects past tables.
+ * Stage 2 (owner decision D1) is covered by test/benefit-period-snapshot-7ee0135e.test.ts. These fixtures have no entitlement
+ * table when their movements are recorded, so nothing is recorded for their past periods and those say "Not recorded".
  */
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -108,7 +109,7 @@ describe('7ee0135e · Benefit Effective reads Employment History and Employee As
       { start: '2025-12-31', end: '2026-05-31', grade: 'JG2' },
       { start: '2024-01-01', end: '2025-12-30', grade: 'JG1' },
     ]);
-    // Past rows carry no table (Stage 1 records nothing); only the current row is asked.
+    // No leave type had tables when these movements were recorded, so the past rows have nothing recorded.
     expect(rows!.slice(1).map((r) => r.tables)).toEqual([null, null]);
     expect(rows![0].tables).not.toBeNull();
   });

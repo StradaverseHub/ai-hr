@@ -9279,6 +9279,33 @@ export const leaveEntitlementRecalcAudit = pgTable(
 );
 export type LeaveEntitlementRecalcAuditRow = typeof leaveEntitlementRecalcAudit.$inferSelect;
 
+// 7ee0135e Stage 2 (migration 10330) — BENEFIT PERIOD SNAPSHOT: which entitlement table each leave type gave an employee
+// in a Job Grade period that has ended, recorded inside the movement transaction just before the grade changes. Write-once
+// (only replaced_at changes, on reversal or replay); read only by the Profile > Leave "Benefit Effective" card and by no
+// entitlement, balance, approval or payroll path. No foreign keys beyond the tenant: the record outlives the catalogue.
+export const benefitPeriodSnapshot = pgTable(
+  'benefit_period_snapshot',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    employmentId: uuid('employment_id').notNull(),
+    periodStart: date('period_start').notNull(),
+    periodEnd: date('period_end').notNull(),
+    gradeId: uuid('grade_id'),
+    leaveTypeId: uuid('leave_type_id').notNull(),
+    templateLineageId: uuid('template_lineage_id'),
+    templateName: text('template_name'),
+    viaDefault: boolean('via_default').notNull().default(false),
+    movementId: uuid('movement_id').notNull(),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+    replacedAt: timestamp('replaced_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('benefit_period_snapshot_live_idx').on(t.tenantId, t.employmentId, t.periodEnd).where(sql`replaced_at is null`),
+    index('benefit_period_snapshot_movement_idx').on(t.tenantId, t.employmentId, t.movementId),
+  ],
+);
+
 // 93249794 — GENERATE ENTITLEMENT: the processing log (0399 / 0400).
 //
 // One row per RUN of the Generate Entitlement screen, plus one item row per (employment, leave type) the

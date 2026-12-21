@@ -2479,7 +2479,7 @@
       "eisAutoAge60": "EIS not applicable: aged 60 or over.",
       "benefitEffective": {
         "title": "Benefit Effective",
-        "intro": "Each row is one Job Grade period from Employment History. The entitlement tables come from Leave Configuration, and only the current period's tables are known.",
+        "intro": "Each row is one Job Grade period from Employment History. Entitlement tables come from Leave Configuration: today's for the current period, and for a past period the tables recorded when it ended.",
         "colStart": "Start Date",
         "colEnd": "End Date",
         "colGrade": "Job Grade",

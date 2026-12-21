@@ -2479,7 +2479,7 @@
       "eisAutoAge60": "SIP tidak terpakai: berumur 60 tahun atau lebih.",
       "benefitEffective": {
         "title": "Faedah Berkuat Kuasa",
-        "intro": "Setiap baris ialah satu tempoh Gred Jawatan daripada Sejarah Pekerjaan. Jadual kelayakan diambil daripada Konfigurasi Cuti, dan hanya jadual bagi tempoh semasa diketahui.",
+        "intro": "Setiap baris ialah satu tempoh Gred Jawatan daripada Sejarah Pekerjaan. Jadual kelayakan diambil daripada Konfigurasi Cuti: jadual hari ini bagi tempoh semasa, dan bagi tempoh lalu, jadual yang direkodkan semasa tempoh itu berakhir.",
         "colStart": "Tarikh Mula",
         "colEnd": "Tarikh Tamat",
         "colGrade": "Gred Jawatan",

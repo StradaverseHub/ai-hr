@@ -2479,7 +2479,7 @@
       "eisAutoAge60": "Không áp dụng EIS: từ 60 tuổi trở lên.",
       "benefitEffective": {
         "title": "Phúc lợi có hiệu lực",
-        "intro": "Mỗi dòng là một giai đoạn Cấp bậc từ Lịch sử làm việc. Bảng định mức lấy từ Cấu hình nghỉ phép, và chỉ biết bảng của giai đoạn hiện tại.",
+        "intro": "Mỗi dòng là một giai đoạn Cấp bậc từ Lịch sử làm việc. Bảng định mức lấy từ Cấu hình nghỉ phép: giai đoạn hiện tại hiển thị bảng của hôm nay, giai đoạn đã qua hiển thị bảng được ghi nhận khi giai đoạn đó kết thúc.",
         "colStart": "Ngày bắt đầu",
         "colEnd": "Ngày kết thúc",
         "colGrade": "Cấp bậc",

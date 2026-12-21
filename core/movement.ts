@@ -2,6 +2,7 @@ import { assertDirectSuperiorCandidateTx, writeDirectSuperiorTx, DirectSuperiorA
 import { alignedInformationDateSql, withAlignedInformationDate } from './information-correction-date';
 import {readMovementHistoryPayTx} from './movement-history-pay';
 import {movementGradeEvidence} from '../lib/movement-grade-evidence';
+import {recordBenefitPeriodSnapshotTx,replaceBenefitPeriodSnapshotsTx} from './benefit-period-snapshot';
 import {movementPayrollWindows} from '../lib/movement-payroll-windows';
 import {resolveOrganisationProjectionAssignmentTx} from './organisation-projection-lineage';
 import {withMovementPayrollWindowsTx,withContractPostingPayrollDeferralTx,markWorkforcePayrollInputsChangedTx} from './workforce-payroll-invalidation';
@@ -3425,6 +3426,10 @@ async function applyComparisonLegsTx(
     }
 
     if (gradeChanged) {
+      // 7ee0135e Stage 2 — record the OUTGOING Job Grade period's entitlement tables while the old grade is still in
+      // place (core/benefit-period-snapshot.ts). Write-once audit for the Benefit Effective card; nothing that
+      // decides entitlement, balances, approvals or pay reads it.
+      await recordBenefitPeriodSnapshotTx(tx, ctx, { employmentId: p.employmentId, movementId: groupId, effectiveDate: p.effectiveDate });
       await setEmploymentGrade(
         ctx,
         { employmentId: p.employmentId, gradeId: dGrade ?? null, movement: tag({ withRemarks: true }) },
@@ -5379,6 +5384,9 @@ async function reverseLegTx(
         .where(eq(employment.id, employmentId))
         .limit(1);
       if (!emp || (emp.gradeId ?? null) !== ((p.after as string | null) ?? null)) return;
+      // 7ee0135e Stage 2 — the movement being undone no longer ends a Job Grade period: retire its recorded tables.
+      const undone = tagOf(e)?.groupId;
+      if (undone) await replaceBenefitPeriodSnapshotsTx(tx, ctx, { employmentId, movementId: undone });
       await setEmploymentGrade(ctx, { employmentId, gradeId: (p.before as string | null) ?? null, movement: tag }, tx);
       return;
     }

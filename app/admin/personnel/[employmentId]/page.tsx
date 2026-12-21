@@ -2616,7 +2616,8 @@ export default async function EmployeePage({
   // with the CURRENT period's entitlement tables as Leave Configuration > Employee Assignment shows them. Nothing on the
   // card is typed in: a typed row would be a second record of the grade and table (see core/benefit-effective.ts).
   // It changes through the two existing owners instead — a New Event on Employment History, and Employee Assignment.
-  // Past periods say "Not recorded": the system has never recorded which table applied then (Stage 2, owner D1, would).
+  // Past periods name the tables recorded as they ended (Stage 2, owner D1 = yes on 21 Dec 2026,
+  // core/benefit-period-snapshot.ts); a period that ended before Stage 2 was installed says "Not recorded".
   // Administrators only, like the Grade card above (plan D2). The Job Grade cells carry the Grade field's identity
   // (leave.grade_and_benefit_scheme.gradename), so the card belongs to the same personnel field group.
   const tbe = (key: string, values?: Record<string, string>) => t(`benefitEffective.${key}`, values);
