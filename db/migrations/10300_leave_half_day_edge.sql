@@ -9,12 +9,21 @@
 -- the partial-cancellation split keeps it on the segment that still holds the edge date, which may be a single date,
 -- hence start_date <= end_date rather than <; the Emergency Leave decomposition, the leave history import and the
 -- employee import revert never write it (NULL).
+-- Locks: both CHECKs are added NOT VALID (no scan, a brief lock while the catalog changes) and then validated with
+-- VALIDATE CONSTRAINT, which scans under SHARE UPDATE EXCLUSIVE, as 8910_overtime_line_quantity does. Note that the
+-- ADD COLUMN's ACCESS EXCLUSIVE lock is held until the migration batch commits (Drizzle applies the batch in one
+-- transaction, deploy/DEPLOY.md), so the window stays as short as the validation scan of a column that is NULL on
+-- every row; lock_timeout keeps a busy table from queueing behind it.
 SET LOCAL lock_timeout = '5s';
 --> statement-breakpoint
 ALTER TABLE public.leave_request ADD COLUMN half_day_edge text;
 --> statement-breakpoint
 ALTER TABLE public.leave_request ADD CONSTRAINT leave_request_half_day_edge_check
-  CHECK (half_day_edge IS NULL OR half_day_edge IN ('first', 'last'));
+  CHECK (half_day_edge IS NULL OR half_day_edge IN ('first', 'last')) NOT VALID;
 --> statement-breakpoint
 ALTER TABLE public.leave_request ADD CONSTRAINT leave_request_half_day_edge_full_day_check
-  CHECK (half_day_edge IS NULL OR (duration_type = 'full_day' AND start_date <= end_date));
+  CHECK (half_day_edge IS NULL OR (duration_type = 'full_day' AND start_date <= end_date)) NOT VALID;
+--> statement-breakpoint
+ALTER TABLE public.leave_request VALIDATE CONSTRAINT leave_request_half_day_edge_check;
+--> statement-breakpoint
+ALTER TABLE public.leave_request VALIDATE CONSTRAINT leave_request_half_day_edge_full_day_check;
