@@ -75,7 +75,7 @@ describe('Leave Config › Leave Credit — the row, the tabs, the registry', ()
     const row = node.children.find((c) => c.labelKey === 'leaveCredit')!;
     expect(row.href).toBe('/admin/leave-config/leave-credit');
     expect(row.ownedSubpaths).toEqual(['/admin/leave-config/leave-credit/rules']);
-    expect(en.nav.leaveCredit).toBe('Leave Credit');
+    expect(en.nav.leaveCredit).toBe('Replacement Credit');
     const group = LEAVE_CONFIG_MAP.find((g) => g.id === 'leaveCredit')!;
     expect(group.items.map((i) => i.href)).toEqual(['/admin/leave-config/leave-credit', '/admin/leave-config/leave-credit/rules']);
   });
@@ -212,8 +212,8 @@ describe('My Leave — the Leave Credit request and the Apply form', () => {
     // request". The icon stays; the value lost its "+" in all six locales (pinned there by
     // test/r389-leave-credit-history.test.ts). The NAME this case is about — "Leave Credit request" — is
     // unchanged.
-    expect(en.replacementRequest.trigger).toBe('Leave Credit request');
-    expect(en.replacementRequest.title).toBe('Leave Credit request');
+    expect(en.replacementRequest.trigger).toBe('Replacement Credit request');
+    expect(en.replacementRequest.title).toBe('Replacement Credit request');
     const dialog = read('components/leave/replacement-leave-request-dialog.tsx');
     const table = read('components/leave/leave-credit-request-table.tsx');
     /*

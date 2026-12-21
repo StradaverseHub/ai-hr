@@ -453,6 +453,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'application with the minimum on a leave type row its caller already holds, and refuses a shorter one. Submission and '
   +'edit call it inside their own checks; it reads nothing by itself, so a tool call has nothing to ask it. Classified by '
   +'the 0a9934e0 build (18 December 2026).',names:['assertMinDaysPerApplication']},
+ {reason:'Pure Replacement Credit expiry rules (board 29246f3d stage 2): expiryAnchor picks the date a credit\'s expiry is '
+  +'counted from out of dates and a policy its caller already holds, and grantEachOrRefuseExpired runs its caller\'s own grants '
+  +'and refuses the set when a credit had already expired on approval. Neither reads anything by itself, so a tool call has '
+  +'nothing to ask them. Classified by the 29246f3d stage 2 build (21 December 2026).',names:['expiryAnchor','grantEachOrRefuseExpired']},
  {reason:'Reads behind the entitlement table administration screens (board 16282297: the table cards, the Select Eligible '
   +'Employees panel, View list, the leave type code check and the new leave type set-up\'s Review). Which employees an entitlement table holds is configuration a '
   +'person keeps, no Leave tool reads it, and the agent capability inventory keeps the screen\'s actions on the backlog; a '

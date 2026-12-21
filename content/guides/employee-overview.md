@@ -12,7 +12,7 @@ If the app says your login is not linked to an employee, ask HR to check the exa
 | --- | --- |
 | Personal details and employment overview | [My Workspace](/me) |
 | Request leave and check balances | [My Leave](/leave) |
-| Review requests and leave credit | [Leave history](/leave/history), [Leave credit](/leave/credit) |
+| Review requests and replacement credit | [Leave history](/leave/history), [Replacement credit](/leave/credit) |
 | Clock in/out | [Clocking](/attendance/clock) |
 | Check punches and calculated attendance | [My records](/attendance/my-records) |
 | Request attendance changes | [Exception Request](/attendance/requests) |

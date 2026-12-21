@@ -5472,6 +5472,11 @@ export const toilAccrualStatusEnum = pgEnum('toil_accrual_status', ['active', 't
 // and is the default every existing row lands on; `months` is calendar-month addition (see addMonths in
 // core/toil.ts), never 30-day arithmetic.
 export const toilExpiryUnitEnum = pgEnum('toil_expiry_unit', ['days', 'months']);
+// 29246f3d stage 2 (migration 10310): the date a credit's expiry period is counted FROM. 'approval_date' is the
+// 00307068 rule and the default every existing row lands on; 'worked_date' is the day the overtime was worked;
+// 'applied_date' is the day the employee applied (requested_on, which is the worked date where nobody applied).
+// core/toil.ts `expiryAnchor` is the one reader.
+export const toilExpiryBasisEnum = pgEnum('toil_expiry_basis', ['approval_date', 'worked_date', 'applied_date']);
 // 296fc027 (migration 0380): "Replacement Leave From" — RECORDED ONLY. Nothing reads this but the form
 // that writes it; no attendance or overtime figure is validated against it, and the page says so on
 // screen. Deliberately NOT folded into `toilAccrualBasisEnum`, which answers a different question (how
@@ -5485,6 +5490,7 @@ export type ToilAccrualBasis = (typeof toilAccrualBasisEnum.enumValues)[number];
 export type ToilExpiryAction = (typeof toilExpiryActionEnum.enumValues)[number];
 export type ToilAccrualStatus = (typeof toilAccrualStatusEnum.enumValues)[number];
 export type ToilExpiryUnit = (typeof toilExpiryUnitEnum.enumValues)[number];
+export type ToilExpiryBasis = (typeof toilExpiryBasisEnum.enumValues)[number];
 export type ToilReplacementLeaveFrom = (typeof toilReplacementLeaveFromEnum.enumValues)[number];
 // 296fc027 (migration 0381): which path minted a credit. NULL on every row banked before this existed.
 // 3fb1a611 (migration 0469) adds 'hr_manual_grant' — a credit HR added on the Leave Credit screen for a day
@@ -5529,6 +5535,10 @@ export const toilPolicy = pgTable(
     // reader of the trio — nothing else may do the arithmetic.
     expiryUnit: toilExpiryUnitEnum('expiry_unit').notNull().default('days'),
     expiryMonths: integer('expiry_months').notNull().default(3),
+    // 29246f3d stage 2 (migration 10310): which date the period above is counted from. Default 'approval_date'
+    // reproduces every existing expiry exactly. Read only when a credit is granted; never re-applied to a credit
+    // already held (expires_on is frozen at grant).
+    expiryBasis: toilExpiryBasisEnum('expiry_basis').notNull().default('approval_date'),
     // The employee-request switch. OFF for every existing row (there is no employee path today). When OFF
     // the employee never sees the button AND cannot submit — `assertEmployeeMaySubmit` enforces it in the
     // service, because the UI is one action POST away from being bypassed.

@@ -153,7 +153,7 @@ import { createReplacementYearCloseJob, createToilExpiryJob, TOIL_SWEEP_ALREADY_
 import { REPLACEMENT_ELIGIBILITY_CRITERIA, type ReplacementRequestEligibility } from '@/core/replacement-eligibility';
 import { setEncashmentPolicy } from '@/core/leave-encashment';
 import { LeaveTeamMinimumError, OverlappingEntitlementSelectionError, setLeaveTeamMinimum } from '@/packs/leave/service';
-import type { ToilAccrualBasis, ToilExpiryAction, ToilExpiryUnit, ToilReplacementLeaveFrom } from '@/db/schema';
+import type { ToilAccrualBasis, ToilExpiryAction, ToilExpiryBasis, ToilExpiryUnit, ToilReplacementLeaveFrom } from '@/db/schema';
 import { upsertCompanyBankProfile, removeCompanyBankProfile, type DisbursementBank } from '@/core/bank-profile';
 import { isMyBankKey, myBankLabel } from '@/lib/my-banks';
 import { accountLast4 } from '@/lib/bank-account-last4';
@@ -2712,6 +2712,9 @@ export async function setToilPolicyAction(fd: FormData) {
       // and flipping back does not lose the other count — see the two-column note in migration 0380.
       expiryUnit: String(fd.get('expiryUnit') ?? 'days') as ToilExpiryUnit,
       expiryMonths: Number(fd.get('expiryMonths') ?? 3),
+      // 29246f3d stage 2 — Expiry Date Basis. Read by PRESENCE like replacementLeaveFrom: a form that does not post
+      // it leaves the stored basis alone (setToilPolicy validates the value).
+      expiryBasis: fd.has('expiryBasis') ? (String(fd.get('expiryBasis')) as ToilExpiryBasis) : undefined,
       employeeRequestEnabled: fd.get('employeeRequestEnabled') === 'on',
       // 3fb1a611 (r299) — NOT POSTED ANY MORE: the Rules tab dropped "Replacement leave from" (nothing reads
       // it), so an absent field is passed as undefined and setToilPolicy keeps the stored value rather than
