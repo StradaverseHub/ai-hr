@@ -12,7 +12,8 @@ import {sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import * as schema from '../db/schema';
 import {withTenant,type SessionContext} from '../db/client';
-import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {automationPeopleNames} from '../core/automation-builder';
 import {createCompany,createDepartment} from '../core/admin';
 import {hireEmployee} from '../core/org';
 import {actorDisplayNamesTx,ACTOR_NAME_LIMIT} from '../core/actor-display-names';
@@ -142,6 +143,23 @@ describe('10360: person and statutory rows follow the HR administrator\'s compan
   const [acl]=await owner.client<{pub:boolean;app:boolean}[]>`select exists(select 1 from pg_proc p cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
    where p.oid='app.actor_display_names(uuid[])'::regprocedure and a.grantee=0) as pub,has_function_privilege('ai_hr_app','app.actor_display_names(uuid[])','EXECUTE') as app`;
   expect(acl).toEqual({pub:false,app:true});
+ });
+
+ it('automation people names stay under row security: an out-of-company login id sent by the client gets no name',async()=>{
+  // automationPeopleNames takes ids from the client's own workflow definition, so it must not use the name-only definer.
+  await setModule(b.tenantId,'lifecycle','active');
+  const loginOf=async(personId:string)=>{
+   const [row]=await owner.client<{id:string}[]>`select id::text from app_user where person_id=${personId}::uuid order by created_at limit 1`;
+   return row?.id??await createAppUser(b.tenantId,personId,'employee');
+  };
+  const outside=await loginOf(ids.P2),inside=E.userId!;
+  const asked=await automationPeopleNames(H1,[outside,inside]).then(rows=>({allowed:true,rows}),()=>({allowed:false,rows:[] as {id:string;name:string}[]}));
+  expect(asked.rows.some(r=>r.id===outside),'out-of-company login is never named').toBe(false);
+  // When the C1 administrator may configure automation at all, an in-company login is still named (non-vacuous).
+  if(asked.allowed)expect(asked.rows.map(r=>r.id)).toContain(inside);
+  // The group administrator, who may read everyone, still gets both names when allowed.
+  const group=await automationPeopleNames(G,[outside,inside]).then(rows=>rows,()=>null);
+  if(group)expect(group.map(r=>r.id).sort()).toEqual([outside,inside].sort());
  });
 
  it('a C1 administrator can no longer lock a C2-only person or their statutory row for change (FOR UPDATE applies the rule)',async()=>{

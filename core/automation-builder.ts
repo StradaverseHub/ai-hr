@@ -99,12 +99,10 @@ export function automationPeopleNames(ctx: SessionContext, ids: readonly string[
   if (!wanted.length) return Promise.resolve([]);
   return withScopedLifecycleTenant(ctx, async tx => {
     await requireAnyTx(tx);
-    // 0bf0b3f9 D3 option A: people named in definitions (recipients, assignees) are named through
-    // app.actor_display_names (one call, at most MAX_PEOPLE_NAMES ids), not a person join under row security, so a
-    // company-scoped administrator still sees a name for someone outside their companies. Same tenant, same order.
     return [...await tx.execute<AutomationOption>(sql`
-      select a.id, a.full_name as name from app.actor_display_names(${`{${wanted.join(',')}}`}::uuid[]) a
-      order by a.full_name, a.id`)];
+      select u.id, p.full_name as name from app_user u join person p on p.id = u.person_id and p.tenant_id = u.tenant_id
+      where u.tenant_id = app.current_tenant_id() and u.id = any(${`{${wanted.join(',')}}`}::uuid[])
+      order by p.full_name, u.id`)];
   });
 }
 
