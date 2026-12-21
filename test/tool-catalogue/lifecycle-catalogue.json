@@ -1,0 +1,216 @@
+[
+ {
+  "name": "lifecycle.assigned_work",
+  "pack": "lifecycle",
+  "effect": "read",
+  "purpose": "The onboarding and offboarding tasks and item returns assigned to the caller on other employees' cases, soonest due first, at most twenty-five cases: who each case is about, its join date or last working day, and each piece of work with where it stands and whether it is overdue.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "cases",
+     "disclosure": "full"
+    },
+    {
+     "path": "cases.module",
+     "disclosure": "full"
+    },
+    {
+     "path": "cases.state",
+     "disclosure": "full"
+    },
+    {
+     "path": "cases.employee",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "cases.joinDate",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "cases.lastDay",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "cases.tasks",
+     "disclosure": "full"
+    },
+    {
+     "path": "cases.tasks.name",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "cases.tasks.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "cases.tasks.dueOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "cases.tasks.overdue",
+     "disclosure": "full"
+    },
+    {
+     "path": "cases.returns",
+     "disclosure": "full"
+    },
+    {
+     "path": "cases.returns.name",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "cases.returns.kind",
+     "disclosure": "full"
+    },
+    {
+     "path": "cases.returns.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "cases.returns.dueOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "cases.returns.overdue",
+     "disclosure": "full"
+    },
+    {
+     "path": "more",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "lifecycle.own_case",
+  "pack": "lifecycle",
+  "effect": "read",
+  "purpose": "The caller's own onboarding or offboarding: where each case stands, the join date or last working day, the caller's tasks and documents, the company items to return and the equipment handed over. No employee number, case number or supervisor.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "module",
+     "disclosure": "full"
+    },
+    {
+     "path": "state",
+     "disclosure": "full"
+    },
+    {
+     "path": "joinDate",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "lastDay",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "tasks",
+     "disclosure": "full"
+    },
+    {
+     "path": "tasks.name",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "tasks.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "tasks.dueOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "tasks.overdue",
+     "disclosure": "full"
+    },
+    {
+     "path": "tasks.required",
+     "disclosure": "full"
+    },
+    {
+     "path": "documents",
+     "disclosure": "full"
+    },
+    {
+     "path": "documents.name",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "documents.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "returns",
+     "disclosure": "full"
+    },
+    {
+     "path": "returns.name",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "returns.kind",
+     "disclosure": "full"
+    },
+    {
+     "path": "returns.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "returns.dueOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "returns.overdue",
+     "disclosure": "full"
+    },
+    {
+     "path": "returns.reported",
+     "disclosure": "full"
+    },
+    {
+     "path": "equipment",
+     "disclosure": "full"
+    },
+    {
+     "path": "equipment.name",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "equipment.kind",
+     "disclosure": "full"
+    },
+    {
+     "path": "equipment.handedOver",
+     "disclosure": "full"
+    },
+    {
+     "path": "equipment.receipt",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ }
+]

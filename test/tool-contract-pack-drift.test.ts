@@ -35,6 +35,7 @@ import * as attendanceFacade from '../packs/attendance/service';
 import * as claimsFacade from '../packs/claims/service';
 import * as employeesFacade from '../packs/employees/service';
 import * as leaveFacade from '../packs/leave/service';
+import * as lifecycleFacade from '../packs/lifecycle/service';
 import * as payrollFacade from '../packs/payroll/service';
 import {TEAM_AWAY_MAX_DAYS} from '../packs/leave/tools';
 import attendanceInternal from './tool-contract-coverage/attendance-internal.json';
@@ -45,6 +46,8 @@ import employeesInternal from './tool-contract-coverage/employees-internal.json'
 import employeesPending from './tool-contract-coverage/employees-pending.json';
 import leaveInternal from './tool-contract-coverage/leave-internal.json';
 import leavePending from './tool-contract-coverage/leave-pending.json';
+import lifecycleInternal from './tool-contract-coverage/lifecycle-internal.json';
+import lifecyclePending from './tool-contract-coverage/lifecycle-pending.json';
 import payrollInternal from './tool-contract-coverage/payroll-internal.json';
 import payrollPending from './tool-contract-coverage/payroll-pending.json';
 import {runImportRatchet} from './helpers/import-ratchet';
@@ -78,6 +81,10 @@ const CONVERTED:Readonly<Record<string,Converted>>={
   internal:leaveInternal,internalFile:'test/tool-contract-coverage/leave-internal.json',
   toolsImports:['zod','./service','./changes','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date','../../db/client',
    '../../core/my-team-scope','../../core/employee-home']},
+ lifecycle:{facade:lifecycleFacade,pending:lifecyclePending,pendingFile:'test/tool-contract-coverage/lifecycle-pending.json',
+  internal:lifecycleInternal,internalFile:'test/tool-contract-coverage/lifecycle-internal.json',
+  // P3-1: two reads of the caller's own work; the HR date decides what is overdue (lib/hr-date).
+  toolsImports:['zod','./service','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
 };
 const sorted=(names:readonly string[])=>names.slice().sort();
 const packs=Object.keys(CONVERTED).sort();
