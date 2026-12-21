@@ -50,7 +50,7 @@ describe('mobile store configuration', () => {
   it('uses the registered store identifiers, public trust and privacy URL', () => {
     setStoreInputs();
     expect(releaseConfig({ config: preview })).toMatchObject({
-      name: 'AI-HR',
+      name: 'AIHR',
       ios: { bundleIdentifier: 'com.example.aihr', buildNumber: '5', entitlements: { 'aps-environment': 'production' } },
       android: {
         package: 'com.example.aihr', versionCode: 5, allowBackup: false, googleServicesFile: storeFirebase,
