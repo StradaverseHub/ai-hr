@@ -1,3 +1,19 @@
+# Attendance approval workflow: Sequential approval by approver source (board 3eb2a3f8), 21 December 2026
+
+Reserve `10340_attendance_sequential_sources`, journal index `13740`, timestamp `1795495010340`, SQL SHA-256
+`00e26d201a83032e2f748b2e0296095cf58e2219c816ce533b2c76910a034306`. PROVISIONAL: the number is to be confirmed by the release coordinator. Five-digit numbering. Built on main
+`2a28ca0db0`, whose journal ends at `10270_ai_team_settings` (index `13670`); a scan of main, alpha and 400 recent remote
+branches found the highest claim at 10330. Every lower five-digit migration that ships must reach an installation before
+this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Function bodies only: `app.attendance_workflow_resolve_v4` (5141 body plus the optional `sequentialSources` level key,
+refused with mode `sequential` or fewer than two sources and frozen only when set), `app.attendance_workflow_v3_outstanding`
+and `app.attendance_workflow_v3_completed` (0592 bodies plus a source-by-source branch only for frozen stages carrying the
+key). The migration stops if any installed body differs from 5141/0592. Same signatures, owner, SECURITY DEFINER and
+search_path; grants kept. No table, column, index, policy, trigger, grant or row changes; no backfill. This entry carries
+no deployment authority.
+
 # AI-native phase 1: an AI Centre team's settings, 20 December 2026
 
 Reserve `10270_ai_team_settings`, journal index `13670`, timestamp `1795495010270`, SQL SHA-256

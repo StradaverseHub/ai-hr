@@ -18,6 +18,7 @@ import { labelUsableByCompany, visibleLabelIdsCondition } from './system-labels'
 import { ATTENDANCE_APPLICATION_TYPES, type AttendanceWorkflowOptions } from '../lib/attendance-workflow';
 import { uuidArrayParam } from '../db/sql-arrays';
 import { hasGrantFor, withEffectiveGrants } from '../lib/authz-model';
+import { attendanceSourceTurn, attendanceStageBySource } from '../lib/attendance-source-turn';
 import { AttendanceWorkflowError, attendanceScopesOverlap, attendanceCriteriaGroups, attendanceStageLevelNumber, validateAttendanceWorkflow, type AttendanceWorkflowInput, type AttendanceApplicationType, type AttendanceResolvedStage, type AttendanceResolvedApprover, type AttendanceSkippedLevel, type AttendanceCriteriaGroup } from '../lib/attendance-workflow';
 import { ATTENDANCE_PREVIEW_ROW_LIMIT, ATTENDANCE_PREVIEW_HISTORY_LIMIT, ATTENDANCE_SUPERIOR_PROBLEMS, type AttendanceSuperiorProblem, type AttendanceWorkflowPreviewEmployee, type AttendanceWorkflowPreviewWarning } from '../lib/attendance-workflow-preview';
 import { AttendanceLevelError, type AttendanceLevelProblem, type AttendanceV3FrozenLevel } from '../lib/attendance-workflow-v3';
@@ -400,7 +401,9 @@ export async function submissionRouteForSubjectTx(tx:Tx,ctx:SessionContext,subje
     try {
       const route=await resolveAttendanceWorkflowSnapshotTx(tx,ctx,subject,employmentId,applicationType);
       const first=route.stages[0];
-      const firstApprovers=(first.mode==='sequential'?first.approvers.slice(0,1):first.approvers).map(({kind,name})=>({kind,name}));
+      // 3eb2a3f8: a level that runs its sources one by one starts with its first source only.
+      const firstTurn=attendanceStageBySource(first)?new Set(attendanceSourceTurn(first,[]).activeSlots):null;
+      const firstApprovers=(firstTurn?first.approvers.filter(a=>a.slot&&firstTurn.has(a.slot)):first.mode==='sequential'?first.approvers.slice(0,1):first.approvers).map(({kind,name})=>({kind,name}));
       if(first.hrAlternative&&!firstApprovers.some(actor=>actor.kind==='hr_admin'))firstApprovers.push({kind:'hr_admin',name:'HR administrators'});
       // 237c31e6: the approvers' Employee IDs for the panel before Submit, one statement (5697). The function re-resolves
       // the same template for the same subject and answers only the subject or the database half of Request On Behalf.

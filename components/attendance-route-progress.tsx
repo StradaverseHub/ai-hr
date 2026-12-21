@@ -4,6 +4,7 @@ import { attendanceRouteLevelStatuses } from '@/lib/attendance-progress';
 import { attendanceLevelProblemMessageKey, type AttendanceLevelProblem } from '@/lib/attendance-workflow-v3';
 import type { AttendanceSubmissionReason } from '@/lib/attendance-workflow-submission';
 import { attendanceLevelStatusLabel } from '@/lib/attendance-progress-labels';
+import { attendanceModeLabelKey } from '@/lib/attendance-source-turn';
 
 /** The route a submission would freeze (core/attendance-workflow.ts submissionRouteForSubjectTx), as the submit screens show it. */
 export type AttendanceSubmissionRouteView =
@@ -55,7 +56,7 @@ export async function AttendanceSubmissionRouteProgress({ route }: { route: Atte
         {state.participants.length > 1
           ? <ul className="space-y-0.5">{state.participants.map(p => <li key={p.slot} data-approval-participant={p.slot} data-approval-status={p.status}>{person(p.approver)} · {attendanceLevelStatusLabel(t, p.status)}</li>)}</ul>
           : <p>{approvers.join(' / ')}</p>}
-        {(stage.approvers.length > 1 || stage.hrAlternative) && <p className="text-xs text-muted-foreground">{t(stage.mode === 'sequential' ? 'modeSequential' : stage.mode === 'all_required' ? 'modeAllRequired' : 'modeAnyOne')}</p>}
+        {(stage.approvers.length > 1 || stage.hrAlternative) && <p className="text-xs text-muted-foreground">{t(attendanceModeLabelKey(stage))}</p>}
         {partial.map(entry => <p key={`partial-${entry.configuredLevel}`} className="text-xs text-muted-foreground">{t('skippedNoSuperior', { sources: sourceNames(entry.sources) })}</p>)}
       </li>, ...after.map(skippedItem)];
     })}

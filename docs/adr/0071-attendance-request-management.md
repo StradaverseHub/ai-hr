@@ -114,3 +114,33 @@ blocked upstream), an employee CAN self-file a travel request, so both the bell-
 - No change to `core/toil.ts` accrual/consumption math, eligibility, or First-Schedule consent flow.
 - No change to how overtime, leave balances, or payroll are calculated under the hood — only a
   request-and-approve wrapper and one new HR setting.
+
+## Addendum, 21 December 2026: Approval Mode and Sequential Approval by approver source (board 3eb2a3f8)
+
+Applies to the routing-version-4 approval engine used by Exception Request and Self Overtime (Attendance > Settings >
+Approval Workflow). Leave and claims keep their own engines.
+
+- **Two questions, two controls.** A level's `mode` now answers only "how many must approve": `any_one` or
+  `all_required`. A new per-level key `sequentialSources: true` answers "in what order": the level's sources run one by
+  one, in their listed order, and the mode applies within each source (any one person of the source, or everyone in
+  it). The key is written only when ticked (absent means false), and is refused with mode `sequential` or with fewer
+  than two configured sources. The editor shows the tick box only with two or more sources.
+- **Runtime owner.** Migration 10340 (PROVISIONAL number) replaces `app.attendance_workflow_resolve_v4` (freezes the key
+  into the resolved stage, the same additive way as `escalateAfterDays` in 5141), `app.attendance_workflow_v3_outstanding`
+  and `app.attendance_workflow_v3_completed`. For a frozen stage with the key, the active source is the lowest frozen
+  `sourceIndex` whose own condition is not met; only its undecided slots are outstanding, and the level is approved when
+  every source has met its condition. Any rejection still rejects. Stages without the key keep the 0592 rules unchanged.
+  Delegates, Approve On Behalf, the decision slot, chasers and the escalation notice follow the same turn because they
+  all read these functions (the escalation notice tells only the first source of a level reached this way).
+- **`sequential` is retained for history only.** It stays parseable and runs exactly as before for stored template
+  versions and frozen requests; the editor no longer offers it.
+- **Owner decisions, confirmed by the owner on 21 December 2026:**
+  - D1: when an old Sequential level is opened in the editor, it is shown as Everyone needs to approve with Sequential
+    approval ticked, and a named source listing several people is split into one source per person in the same order,
+    with an inline notice. This keeps one-person-at-a-time in the same order.
+  - D2: old Sequential levels keep running unchanged until each workflow is re-saved. There is no bulk conversion;
+    stored versions are immutable history.
+  - D3: the Escalation Approval period stays per level. A slow first source uses the level's period; on expiry the
+    request moves to the next level as before, even if later sources of the level never had their turn.
+- **Not changed:** approver lookup, the duplicate-person and self-approval refusals, skipped superiors, the HR
+  alternative (single superior source only, so never combined with the tick box), escalation and the save mechanism.
