@@ -37,7 +37,7 @@ describe.each(cases)('$name transition SQL', ({ name, sql, guard, to, event }) =
     const update = at('UPDATE feedback_request SET');
     const count = at('GET DIAGNOSTICS n = ROW_COUNT;');
     const check = at('IF n <> 1 THEN');
-    const raise = at('RAISE EXCEPTION');
+    const raise = at("RAISE EXCEPTION 'Feedback % was NOT moved");
     const endIf = lines.indexOf('  END IF;', raise);
     const insert = at('INSERT INTO domain_event');
     const close = lines.indexOf('$mv$;');
@@ -59,7 +59,8 @@ describe.each(cases)('$name transition SQL', ({ name, sql, guard, to, event }) =
     expect(update).toContain(`WHERE id = '${binding.id}'`);
     if (guard) expect(update).toContain(guard);
     else expect(update).not.toMatch(/AND status/);
-    const raise = lines.find(l => l.includes('RAISE EXCEPTION'))!;
+    const raise = lines.find(l => l.includes("RAISE EXCEPTION 'Feedback % was NOT moved"))!;
+    expect(raise).toBeDefined();
     expect(raise).toContain('was NOT moved to %: it is %');
     expect(raise).toContain(`${name} needs`);
     expect(raise).toContain(`$fb$${to}$fb$`);
