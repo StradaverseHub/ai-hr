@@ -83,11 +83,26 @@ describe('the Teams page',()=>{
  it('says so when the person administers no company, and draws no stage',async()=>{
   state.companies=[];await show();
   expect(screen.getByText(/No company to show/)).toBeInTheDocument();
-  expect(document.querySelectorAll('[data-team-stage]')).toHaveLength(0);
+  expect(document.querySelectorAll('[data-team="payroll"] [data-team-stage]')).toHaveLength(0);
+ });
+ it('shows the Employee service team\'s agents and stages with no state, because its loops do not run yet',async()=>{
+  await show();
+  const team=within(document.querySelector('[data-team="employee_service"]') as HTMLElement);
+  expect(team.getByRole('heading',{name:'Employee service team'})).toBeInTheDocument();
+  expect(team.getAllByRole('list',{name:'Agents of the Employee service team'})).toHaveLength(1);
+  expect(within(team.getByRole('list',{name:'Agents of the Employee service team'})).getAllByRole('heading').map(node=>node.textContent)).toEqual(['Helpdesk','Clerk']);
+  expect(team.getByTestId('employee-service-not-running')).toHaveTextContent(/not running yet/);
+  const requests=within(loopOf('requests')).getAllByRole('listitem');
+  expect(requests.map(item=>item.querySelector('p')?.textContent)).toEqual(['Gather requests','Check the records','Decide','Record details']);
+  expect(requests.filter(item=>within(item).queryByText('A person')).map(item=>item.querySelector('p')?.textContent)).toEqual(['Decide']);
+  expect(document.querySelectorAll('[data-team="employee_service"] [data-stage-state]')).toHaveLength(0);
+  // No settings for it yet: only the Payroll team's panel is drawn.
+  expect(document.querySelectorAll('[data-team-settings]')).toHaveLength(1);
  });
  it.each(['en','ms','zh','vi','ta','th'] as const)('renders in %s with every message, never naming Noveri',async locale=>{
   await show(locale);
-  expect(document.querySelectorAll('[data-team-stage]')).toHaveLength(14);
+  expect(document.querySelectorAll('[data-team="payroll"] [data-team-stage]')).toHaveLength(14);
+  expect(document.querySelectorAll('[data-team="employee_service"] [data-team-stage]')).toHaveLength(6);
   expect(document.body.textContent).not.toMatch(/Noveri|aiCentre\./);
  });
 });

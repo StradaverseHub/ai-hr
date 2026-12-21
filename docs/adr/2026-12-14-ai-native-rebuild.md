@@ -2604,3 +2604,21 @@ functions the new contracts describe.
   the same digest at confirm, and the source then reviews and writes the person's real words.
 - Still pending: the caller's own change request (its values are the person's and the form takes files), the bank
   details, and document upload, replace and delete. The Employee service team's slice takes them up.
+
+### P2-3 The Employee service team, first part
+
+Like the Payroll team's first part (P1-4): `core/teams/definitions.ts` says what the team is, and AI Centre › Operations ›
+Teams shows it. It grants nothing, and there is no migration.
+
+- Two agents: the Helpdesk, which only reads and answers an employee's questions about their own profile, leave, claims
+  and pay date; and the Clerk, which gathers the requests that wait for HR, checks the records and prepares document
+  details as a card for a person to confirm.
+- Two loops, six stages. Deciding a request and referring a question to HR are a person's, with no tool. No stage names
+  a decision contract or one an agent skill may never name.
+- Its loops do not run yet, so its stages show no state (a stage is never "Done" without a record), and the page reads
+  nothing more for it.
+- It has no stored settings: `TEAM_KEYS`, the teams whose autonomy, members and standard times can be saved, stays
+  Payroll only, so nothing can be set for a team that does not act. `TEAMS` lists every team the page shows.
+- Not in this part: running its loops, an agent skill for it (agent skills are a closed list, and a new one is an owner
+  decision with its own change), the caller's own profile change request, the bank details, and document upload,
+  replace and delete.

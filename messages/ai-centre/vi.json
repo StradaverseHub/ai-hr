@@ -2455,6 +2455,7 @@
       "title": "Nhóm",
       "description": "Ai thực hiện công việc: các tác nhân AI của mỗi nhóm, các bước chúng làm theo và các bước chỉ con người được làm.",
       "agents": "Tác nhân",
+      "agentsOf": "Tác nhân của {team}",
       "noCompanies": "Không có công ty nào để hiển thị. Bạn cần là quản trị viên của một công ty.",
       "runBy": "Do {agent} thực hiện",
       "open": "Mở chi tiết",
@@ -2464,6 +2465,11 @@
         "name": "Nhóm tính lương",
         "job": "Chuẩn bị bảng lương {month}. Công cụ tính lương tính mọi khoản tiền, còn con người phê duyệt và đóng kỳ."
       },
+      "employeeService": {
+        "name": "Nhóm dịch vụ nhân viên",
+        "job": "Trả lời câu hỏi của nhân viên về hồ sơ của chính họ và tập hợp các yêu cầu đang chờ bộ phận nhân sự. Mọi yêu cầu đều do một người quyết định.",
+        "notRunning": "Các vòng lặp của nhóm này chưa chạy. Mọi thay đổi nhóm chuẩn bị đều chờ một người xác nhận."
+      },
       "agent": {
         "preparer": {
           "name": "Người chuẩn bị",
@@ -2472,12 +2478,22 @@
         "auditor": {
           "name": "Người kiểm toán",
           "role": "Kiểm tra độc lập kỳ lương đã đóng. Chỉ đọc."
+        },
+        "helpdesk": {
+          "name": "Bộ phận hỗ trợ",
+          "role": "Trả lời câu hỏi của nhân viên về hồ sơ, nghỉ phép, yêu cầu hoàn tiền và ngày trả lương của chính họ. Chỉ đọc."
+        },
+        "clerk": {
+          "name": "Thư ký",
+          "role": "Tập hợp yêu cầu, kiểm tra hồ sơ và chuẩn bị thông tin tài liệu để một người xác nhận."
         }
       },
       "loop": {
         "preSalary": "Trước kỳ lương",
         "salary": "Chạy lương",
-        "audit": "Kiểm toán"
+        "audit": "Kiểm toán",
+        "questions": "Câu hỏi",
+        "requests": "Yêu cầu"
       },
       "by": {
         "agent": "Tác nhân AI",
@@ -2498,7 +2514,13 @@
         "close": "Đóng kỳ",
         "compare": "So sánh với các tháng trước",
         "match": "Đối chiếu tệp với thanh toán",
-        "report": "Báo cáo"
+        "report": "Báo cáo",
+        "answer": "Trả lời từ hồ sơ",
+        "referToHr": "Chuyển cho nhân sự",
+        "gatherRequests": "Tập hợp yêu cầu",
+        "checkRecords": "Kiểm tra hồ sơ",
+        "decideRequest": "Quyết định",
+        "recordDetails": "Ghi thông tin"
       },
       "state": {
         "done": "Hoàn tất",

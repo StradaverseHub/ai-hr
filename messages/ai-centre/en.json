@@ -2455,6 +2455,7 @@
       "title": "Teams",
       "description": "Who does the work: each team's AI agents, the steps they follow, and the steps only a person may do.",
       "agents": "Agents",
+      "agentsOf": "Agents of the {team}",
       "noCompanies": "No company to show. You need to be an administrator of a company.",
       "runBy": "Run by {agent}",
       "open": "Open details",
@@ -2464,6 +2465,11 @@
         "name": "Payroll team",
         "job": "Prepares the payroll for {month}. The payroll engine calculates every amount, and a person approves and closes."
       },
+      "employeeService": {
+        "name": "Employee service team",
+        "job": "Answers employees' questions about their own records and gathers the requests that wait for HR. A person decides every request.",
+        "notRunning": "This team's loops are not running yet. Every change it prepares waits for a person to confirm it."
+      },
       "agent": {
         "preparer": {
           "name": "Preparer",
@@ -2472,12 +2478,22 @@
         "auditor": {
           "name": "Auditor",
           "role": "Checks the closed payroll independently. Read-only."
+        },
+        "helpdesk": {
+          "name": "Helpdesk",
+          "role": "Answers an employee's questions about their own profile, leave, claims and pay date. Read-only."
+        },
+        "clerk": {
+          "name": "Clerk",
+          "role": "Gathers requests, checks the records and prepares document details for a person to confirm."
         }
       },
       "loop": {
         "preSalary": "Pre-salary",
         "salary": "Salary",
-        "audit": "Audit"
+        "audit": "Audit",
+        "questions": "Questions",
+        "requests": "Requests"
       },
       "by": {
         "agent": "AI agent",
@@ -2498,7 +2514,13 @@
         "close": "Close",
         "compare": "Compare with past months",
         "match": "Match files to payments",
-        "report": "Report"
+        "report": "Report",
+        "answer": "Answer from the records",
+        "referToHr": "Refer to HR",
+        "gatherRequests": "Gather requests",
+        "checkRecords": "Check the records",
+        "decideRequest": "Decide",
+        "recordDetails": "Record details"
       },
       "state": {
         "done": "Done",

@@ -2455,6 +2455,7 @@
       "title": "Pasukan",
       "description": "Siapa yang melakukan kerja: ejen AI setiap pasukan, langkah yang diikuti, dan langkah yang hanya boleh dibuat oleh manusia.",
       "agents": "Ejen",
+      "agentsOf": "Ejen {team}",
       "noCompanies": "Tiada syarikat untuk dipaparkan. Anda perlu menjadi pentadbir sebuah syarikat.",
       "runBy": "Dijalankan oleh {agent}",
       "open": "Buka butiran",
@@ -2464,6 +2465,11 @@
         "name": "Pasukan gaji",
         "job": "Menyediakan gaji untuk {month}. Enjin gaji mengira setiap amaun, dan manusia meluluskan serta menutupnya."
       },
+      "employeeService": {
+        "name": "Pasukan perkhidmatan pekerja",
+        "job": "Menjawab soalan pekerja tentang rekod mereka sendiri dan mengumpul permohonan yang menunggu HR. Seorang manusia memutuskan setiap permohonan.",
+        "notRunning": "Gelung pasukan ini belum berjalan. Setiap perubahan yang disediakannya menunggu pengesahan seseorang."
+      },
       "agent": {
         "preparer": {
           "name": "Penyedia",
@@ -2472,12 +2478,22 @@
         "auditor": {
           "name": "Juruaudit",
           "role": "Menyemak gaji yang ditutup secara bebas. Baca sahaja."
+        },
+        "helpdesk": {
+          "name": "Meja bantuan",
+          "role": "Menjawab soalan pekerja tentang profil, cuti, tuntutan dan tarikh gaji mereka sendiri. Baca sahaja."
+        },
+        "clerk": {
+          "name": "Kerani",
+          "role": "Mengumpul permohonan, menyemak rekod dan menyediakan butiran dokumen untuk disahkan oleh seseorang."
         }
       },
       "loop": {
         "preSalary": "Pra-gaji",
         "salary": "Gaji",
-        "audit": "Audit"
+        "audit": "Audit",
+        "questions": "Soalan",
+        "requests": "Permohonan"
       },
       "by": {
         "agent": "Ejen AI",
@@ -2498,7 +2514,13 @@
         "close": "Tutup",
         "compare": "Bandingkan dengan bulan lalu",
         "match": "Padankan fail dengan bayaran",
-        "report": "Laporkan"
+        "report": "Laporkan",
+        "answer": "Jawab daripada rekod",
+        "referToHr": "Rujuk kepada HR",
+        "gatherRequests": "Kumpul permohonan",
+        "checkRecords": "Semak rekod",
+        "decideRequest": "Putuskan",
+        "recordDetails": "Rekod butiran"
       },
       "state": {
         "done": "Selesai",

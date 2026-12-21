@@ -2455,6 +2455,7 @@
       "title": "团队",
       "description": "谁来完成工作：每个团队的 AI 代理、它们遵循的步骤，以及只能由人完成的步骤。",
       "agents": "代理",
+      "agentsOf": "{team}的代理",
       "noCompanies": "没有可显示的公司。您需要是某家公司的管理员。",
       "runBy": "由{agent}执行",
       "open": "查看详情",
@@ -2464,6 +2465,11 @@
         "name": "薪资团队",
         "job": "准备{month}的薪资。每笔金额都由薪资引擎计算，并由人批准和结算。"
       },
+      "employeeService": {
+        "name": "员工服务团队",
+        "job": "回答员工关于其本人记录的问题，并汇集等待人事处理的申请。每项申请都由人来决定。",
+        "notRunning": "该团队的循环尚未运行。它准备的每项更改都需要由人确认。"
+      },
       "agent": {
         "preparer": {
           "name": "准备员",
@@ -2472,12 +2478,22 @@
         "auditor": {
           "name": "审计员",
           "role": "独立检查已结算的薪资。只读。"
+        },
+        "helpdesk": {
+          "name": "服务台",
+          "role": "回答员工关于其本人资料、假期、报销和发薪日的问题。只读。"
+        },
+        "clerk": {
+          "name": "文员",
+          "role": "汇集申请、核对记录，并准备文件详情供人确认。"
         }
       },
       "loop": {
         "preSalary": "发薪前",
         "salary": "薪资",
-        "audit": "审计"
+        "audit": "审计",
+        "questions": "问题",
+        "requests": "申请"
       },
       "by": {
         "agent": "AI 代理",
@@ -2498,7 +2514,13 @@
         "close": "结算",
         "compare": "与过往月份比较",
         "match": "核对文件与付款",
-        "report": "报告"
+        "report": "报告",
+        "answer": "根据记录回答",
+        "referToHr": "转交人事",
+        "gatherRequests": "汇集申请",
+        "checkRecords": "核对记录",
+        "decideRequest": "决定",
+        "recordDetails": "记录详情"
       },
       "state": {
         "done": "已完成",
