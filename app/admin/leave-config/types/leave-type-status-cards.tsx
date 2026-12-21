@@ -6,7 +6,11 @@
  *    entitlement table still reaches, table versions that start later, applications waiting for a decision and
  *    employees with a balance. Archiving keeps every record (it stops the type being offered and processed), so the
  *    card warns and the administrator confirms; the confirm posts the existing archive action unchanged.
- *  · `?duplicate=<id>` — DUPLICATE AS NEW LEAVE TYPE. A code and a name; the new type copies the settings and the
+ *    a32e894e Stage 1 (owner-approved plan) — this is now what Delete opens on a leave type with records: it is worded
+ *    as a delete ("Delete Leave Type?", the reporter's sentence, then why the history is kept), still lists what is
+ *    attached, and its confirm still posts the archive action — the type leaves the list and the apply screens, and
+ *    every record stays. Restore (the "Removed leave types" list) brings it back.
+ *  · `?duplicate=<id>` — DUPLICATE AS NEW LEAVE TYPE (a32e894e: shown to HR as Copy). A code and a name; the new type copies the settings and the
  *    entitlement tables, never balances or history, and starts inactive.
  *
  * Server components with plain forms: nothing crosses into a client island.
@@ -29,6 +33,7 @@ export async function LeaveTypeArchiveCheckCard({
   archiveAction: (fd: FormData) => Promise<void>;
 }) {
   const t = await getTranslations('admin.leaveConfigTypes.archiveCheck');
+  const tLeave = await getTranslations('admin.leave');
   const warnings = [
     check.employeesCovered > 0 ? t('employeesCovered', { count: check.employeesCovered }) : null,
     check.futureTableVersions > 0 ? t('futureTableVersions', { count: check.futureTableVersions }) : null,
@@ -37,9 +42,12 @@ export async function LeaveTypeArchiveCheckCard({
   ].filter((w): w is string => w !== null);
   return (
     <Card data-testid="leave-type-archive-check-card">
-      <SectionHeader title={t('title', { name: check.name })} />
+      <SectionHeader title={tLeave('deleteLeaveTypeTitle')} />
       <div className="space-y-3 p-4 text-sm">
-        <p className="text-muted-foreground">{t('intro')}</p>
+        <p className="font-medium text-foreground">{check.name}</p>
+        <p>{tLeave('deleteLeaveTypeBody')}</p>
+        <p data-testid="delete-keeps-history">{tLeave('deleteLeaveTypeHistory')}</p>
+        <p className="text-muted-foreground">{t('deleteAttachedIntro')}</p>
         {warnings.length === 0 ? (
           <p data-testid="archive-check-clear">{t('nothingAttached')}</p>
         ) : (
@@ -49,12 +57,12 @@ export async function LeaveTypeArchiveCheckCard({
             ))}
           </ul>
         )}
-        <p className="text-xs text-muted-foreground">{t('keepsRecords')}</p>
+        <p className="text-xs text-muted-foreground">{t('deleteKeepsRecords')}</p>
         <form action={archiveAction} className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="id" value={check.leaveTypeId} />
           <input type="hidden" name="archived" value="true" />
           <ActionButton actionKind="saving" className={btnPrimary} data-testid="archive-check-confirm">
-            {t('confirm')}
+            {tLeave('deleteConfirmLabel')}
           </ActionButton>
           <Link href={cancelHref} className={btnGhost}>
             {t('cancel')}

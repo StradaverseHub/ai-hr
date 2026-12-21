@@ -808,9 +808,12 @@ export async function createLeaveType(
   // Leave Unit Configuration (e4980382): whether this type is managed in Days or Hours. Optional; the service
   // defaults to 'day' so an omitted value reproduces today's behaviour. Validated against the closed set.
   // Leave type categories (030d6d8d): the category of the "+ Add New Leave" button the type is created from.
-  // REQUIRED and checked here, never defaulted: a missing or forged value is refused. It is set only here;
-  // updateLeaveType never reads or writes it (docs/adr/2026-12-17-leave-type-category.md).
-  p: { code: string; name: string; category: LeaveCategory; paid?: boolean; description?: string | null; active?: boolean; leaveUnit?: 'day' | 'hour' },
+  // a32e894e Stage 1 (owner-approved plan) — the Leave types list is one A–Z list with one "+ Add New Leave", so no
+  // category is asked for: an omitted category is left to the database, whose BEFORE INSERT trigger
+  // leave_type_category_fill gives the rule's answer for the type's role and name (the column stays NOT NULL and
+  // filled). A category that IS passed is still checked and a forged value refused. It is set only here;
+  // updateLeaveType never reads or writes it (docs/adr/2026-12-17-leave-type-category.md, reversal noted there).
+  p: { code: string; name: string; category?: LeaveCategory; paid?: boolean; description?: string | null; active?: boolean; leaveUnit?: 'day' | 'hour' },
 ) {
   // The code is the semantic key the statutory floor / standing grants / carry-forward match on
   // (exact, uppercase). Normalize hard so 'annual' can never silently miss the EA floor.
@@ -825,8 +828,9 @@ export async function createLeaveType(
     throw new Error('Leave unit must be day or hour.');
   }
   // 030d6d8d — the category arrives from a form field, so it is checked as untrusted text against the four values.
+  // a32e894e — absent (undefined) means "let the trigger decide"; anything else must be one of the four.
   const category: unknown = p.category;
-  if (!isLeaveCategory(category)) {
+  if (category !== undefined && !isLeaveCategory(category)) {
     throw new Error('Choose the category to add the leave type to: Statutory, Operational, Special / Event-Based or Extended.');
   }
   // Leave Type master page (feedback 097de541): trim the optional description; empty ⇒ null (never store "").
@@ -884,7 +888,8 @@ export async function createLeaveType(
         description,
         paid: p.paid ?? true,
         leaveUnit,
-        category,
+        // a32e894e — omitted when not given, so Drizzle sends DEFAULT and leave_type_category_fill fills it.
+        ...(category === undefined ? {} : { category }),
         // r301 (83511d3b, migration 0471) — a type created from now on starts with employee cancellation of
         // approved leave SWITCHED OFF, as the reporter asked. The column default already says false; written
         // out here so this writer's intent does not depend on a default somebody may one day change.

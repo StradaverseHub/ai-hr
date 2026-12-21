@@ -3,18 +3,20 @@
 /**
  * 16282297 phase B — STEP 1, BASIC LEAVE INFO, of the new leave type's set-up.
  *
- * The fields of the leave type's first tab in two columns: on the left Name, Code, Paid and Description; on the right
- * Icon, Colour, Leave Cycle (with the event quota numbers) and "Send to payroll" (bcf3c0ce removed "Employees can
- * apply": eligibility alone decides who may apply). The category is
- * not asked: it came from the "+ Add New Leave" button that created the type (030d6d8d). The rarely changed settings
- * of that tab ("More settings") stay on the tab.
+ * The fields of the leave type's first tab in two columns: on the left Name and Code; on the right Icon, Colour, Leave
+ * Cycle (with the event quota numbers), then "Send to payroll" and "Unpaid leave" (bcf3c0ce removed "Employees can
+ * apply": eligibility alone decides who may apply). a32e894e Stage 1 (owner-approved plan): no Description, and Paid
+ * is asked as "Unpaid leave" beside "Send to payroll", as on the Payroll Impact tab, on the same `paidSetting=1` card
+ * entries. The category is not asked: the database fills it when the type is created. 808b50ea removed the tab's
+ * "More settings" section and the note here that pointed to it; "Keep this type's name from the AI" is under Name on the tab.
  *
  * NEXT CHECKS, THEN SAVES, THEN MOVES ON, and nothing is kept in the browser:
  *   1. required fields and the code's shape, here, so a blank Name never reaches the server;
  *   2. the code against every other leave type (`checkLeaveTypeCodeAction`, the unique index's own rule), so the
  *      refusal names the type that has it ("The code AL is already used by Annual Leave");
  *   3. the three cards through `saveLeaveTypeTabAction`, the same tab writer and the same card entries the first tab's
- *      Save posts (identity + visual, yearCycle, payrollImpact), in one transaction;
+ *      Save posts (identity + visual, yearCycle, and the Payroll Impact tab's payrollImpact + paidSetting), in one
+ *      transaction;
  *   4. only then the next step's address. Back on Step 2 reads the saved type, so nothing entered is lost, and leaving
  *      part-way keeps the type as saved so far.
  */
@@ -123,7 +125,7 @@ export function LeaveTypeSetupBasicStep({
             ['visual', '1'],
             ['name', name],
             ...(codeLocked ? [] : ([['code', code]] as [string, string][])),
-            ...entries(['paid', 'description', 'icon', 'color']),
+            ...entries(['icon', 'color']),
           ],
         },
         {
@@ -136,6 +138,8 @@ export function LeaveTypeSetupBasicStep({
           ],
         },
         { kind: 'type', entries: [['id', type.id], ['name', name], ['payrollImpact', '1'], ...entries(['sendToPayroll'])] },
+        // a32e894e — "Unpaid leave": the paid column on its own marker (an unticked box posts nothing ⇒ paid).
+        { kind: 'type', entries: [['id', type.id], ['name', name], ['paidSetting', '1'], ...entries(['unpaid'])] },
       ];
       const res = await saveLeaveTypeTabAction({ leaveTypeId: type.id, cards, tab: 'identity' });
       if (!res.ok) {
@@ -197,19 +201,6 @@ export function LeaveTypeSetupBasicStep({
             )}
           </Field>
           {errors.code ? <p className="text-xs text-destructive" data-testid="setup-code-error">{errors.code}</p> : null}
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="paid" defaultChecked={type.paid} className="size-4 rounded" />
-            {t('paidLabel')}
-          </label>
-          <Field label={t('descriptionLabel')}>
-            <textarea
-              name="description"
-              defaultValue={type.description ?? ''}
-              placeholder={t('descriptionPlaceholder')}
-              rows={3}
-              className={cn(inputCls, 'h-auto min-h-[4.5rem] resize-y')}
-            />
-          </Field>
         </div>
         {/* Right column: how it looks, its cycle, and who sees it. */}
         <div className="space-y-3">
@@ -246,9 +237,13 @@ export function LeaveTypeSetupBasicStep({
             <input type="checkbox" name="sendToPayroll" defaultChecked={type.sendToPayroll} className="size-4 rounded" />
             {t('sendToPayrollLabel')}
           </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="unpaid" defaultChecked={!type.paid} className="size-4 rounded" />
+            {t('unpaidLeaveLabel')}
+          </label>
+          <p className="text-xs text-muted-foreground">{t('unpaidLeaveHelp')}</p>
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">{ts('basicMoreSettingsNote')}</p>
       <div className="flex justify-end">
         <button type="submit" className={btnPrimary} disabled={busy} data-testid="setup-next">
           {busy ? ts('saving') : ts('next')}

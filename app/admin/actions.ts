@@ -782,10 +782,10 @@ export async function createLeaveTypeAction(formData: FormData) {
       // Leave Unit Configuration (e4980382): the add-type form carries a Day/Hour select beside "Paid".
       // Anything other than 'hour' falls back to 'day' (default), so an absent field ⇒ Day.
       leaveUnit: formData.get('leaveUnit') === 'hour' ? 'hour' : 'day',
-      // Leave type categories (030d6d8d): the hidden field the "+ Add New Leave" dialog of one category puts in
-      // the form (components/leave-type-add-dialog.tsx). Passed through as posted: createLeaveType refuses a
-      // missing or forged value, so this cast names the field's intended type and checks nothing.
-      category: String(formData.get('category') ?? '') as LeaveCategory,
+      // Leave type categories (030d6d8d): a category posted by the form is passed through as posted (createLeaveType
+      // refuses a forged value; this cast names the field's intended type and checks nothing). a32e894e Stage 1: the
+      // one "+ Add New Leave" posts none, so the field is absent and the database's rule fills the category.
+      category: formData.has('category') ? (String(formData.get('category') ?? '') as LeaveCategory) : undefined,
     });
   } catch (e) {
     // 8cc268c4: the add form lives in the Entitlements workspace's "Add Leave Type" dialog now, so both
@@ -1952,14 +1952,26 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   // so `fd.get('code')` is null for them ⇒ newCode stays undefined ⇒ the code column is untouched (tri-state).
   // A non-statutory type always posts its code (even unchanged); the service no-ops when it equals the current
   // code and otherwise normalizes / shape-validates / uniqueness-checks / statutory-guards before persisting.
+  //
+  // a32e894e Stage 1 (owner-approved plan) — Basic Information no longer shows Description or Paid:
+  //   · description is forwarded only when the form CARRIES the field, so the details card (which no longer has it)
+  //     leaves every saved description exactly as it is; a form that still posts it (blank ⇒ cleared) works as before;
+  //   · paid LEFT this marker. It is the Payroll Impact tab's "Unpaid leave" box now, on its own card with its own
+  //     `paidSetting=1` marker (below), so an identity save can never read a missing checkbox as "unpaid".
   const rawCode = fd.get('code');
   const identityFields = touchIdentity
     ? {
-        description: String(fd.get('description') ?? '').trim() === '' ? null : String(fd.get('description')).trim(),
-        paid: fd.get('paid') === 'on',
+        ...(fd.has('description')
+          ? { description: String(fd.get('description') ?? '').trim() === '' ? null : String(fd.get('description')).trim() }
+          : {}),
         ...(rawCode !== null ? { newCode: String(rawCode) } : {}),
       }
     : {};
+  // a32e894e Stage 1 — "Unpaid leave" (Payroll Impact tab, and the set-up's Basic Leave Info): the SAME paid column,
+  // shown the way round the reporter asked for. Its card posts `paidSetting=1`, so an unticked box is a real "paid"
+  // choice and any other card leaves the column untouched (tri-state). Ticked ⇒ paid = false ⇒ payroll counts the days
+  // as unpaid exactly as before (core/payroll.ts unpaidDaysByEmployment); the service's payroll lock checks still run.
+  const paidFields = fd.get('paidSetting') === '1' ? { paid: fd.get('unpaid') !== 'on' } : {};
   // #25 visibility: the eligibility form posts `eligibility=1` (a marker hidden input) so a name-only
   // rename — which doesn't carry that marker — leaves the rule untouched (tri-state in updateLeaveType).
   const touchEligibility = fd.get('eligibility') === '1';
@@ -2281,8 +2293,15 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       ? {
           customMessages: {
             ...(touchMinDays ? { minDaysPerApplication: String(fd.get('customMessageMinDays') ?? '').trim() } : {}),
-            ...(touchBackdating ? { backdatingLimitDays: String(fd.get('customMessageBackdating') ?? '').trim() } : {}),
-            ...(touchMinAdvance ? { minAdvanceDays: String(fd.get('customMessageMinAdvance') ?? '').trim() } : {}),
+            // a32e894e Stage 1 — the backdating and advance notice cards no longer show their custom message box, so the
+            // key is forwarded only when a form still carries the field: a save of either rule keeps any saved text in
+            // the database (no longer shown to employees, core/leave.ts) instead of clearing it.
+            ...(touchBackdating && fd.has('customMessageBackdating')
+              ? { backdatingLimitDays: String(fd.get('customMessageBackdating') ?? '').trim() }
+              : {}),
+            ...(touchMinAdvance && fd.has('customMessageMinAdvance')
+              ? { minAdvanceDays: String(fd.get('customMessageMinAdvance') ?? '').trim() }
+              : {}),
             ...(touchApplyNotice
               ? { applyNotice: applyNoticeEnabled ? String(fd.get('customMessageApplyNotice') ?? '').trim() : '' }
               : {}),
@@ -2325,6 +2344,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       a2cInBackground: true,
       name: String(fd.get('name') ?? '').trim(),
       ...identityFields,
+      ...paidFields,
       ...aiSensitiveFields,
       eligibility,
       probationEligibility,
