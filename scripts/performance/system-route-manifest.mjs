@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 export const aiCentreRoutes=Object.freeze(['/assistant','/policies','/assistant?view=how','/assistant?view=privacy','/assistant?view=tools']);
 export const attendanceReadRoutes=Object.freeze(['/attendance','/attendance/daily']);
 export const architectureHrReadRoutes=Object.freeze(['/analytics','/roster','/admin/job-descriptions']);
-const aiAdminRoutes=['/assistant?view=insights','/control-tower/loops','/control-tower/loops/payroll-cycle','/control-tower/exceptions','/control-tower/readiness','/control-tower/agents','/control-tower/agents/features','/control-tower/agents/assistant','/control-tower/agents/allowances','/control-tower/agents/runs'];
+const aiAdminRoutes=['/assistant?view=insights','/control-tower/loops','/control-tower/loops/payroll-cycle','/control-tower/exceptions','/control-tower/readiness','/control-tower/agents','/control-tower/agents/features','/control-tower/agents/assistant','/control-tower/agents/allowances','/control-tower/agents/runs','/control-tower/teams'];
 export const employeeRoutes=Object.freeze([
  ...aiCentreRoutes,...attendanceReadRoutes,
  '/','/me','/claims','/leave','/attendance/individual','/me/payslip','/notices','/performance/home','/lifecycle',
@@ -70,7 +70,7 @@ const roleContentWitness=new Map([
 export function nativePreflightContentWitness(role,requested){
  return roleContentWitness.get(role+':'+requested)??null;
 }
-const expectedCounts=Object.freeze({employee:30,manager:16,companyHR:73,groupHR:76});
+const expectedCounts=Object.freeze({employee:30,manager:16,companyHR:74,groupHR:77});
 const nativeRoutes=Object.freeze(Object.entries(routePools).flatMap(([role,routes])=>
  routes.map(requested=>{
   const compatibility=compatibilityRoutes.get(requested);

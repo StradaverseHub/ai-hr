@@ -2455,7 +2455,7 @@
       "title": "Pasukan",
       "description": "Siapa yang melakukan kerja: ejen AI setiap pasukan, langkah yang diikuti, dan langkah yang hanya boleh dibuat oleh manusia.",
       "agents": "Ejen",
-      "noCompanies": "Tiada syarikat untuk dipaparkan. Anda perlu menjadi pentadbir sebuah syarikat.",
+      "noCompanies": "Tiada [[legalEntity.oneLower]] untuk dipaparkan. Anda perlu menjadi pentadbir sebuah [[legalEntity.oneLower]].",
       "runBy": "Dijalankan oleh {agent}",
       "open": "Buka butiran",
       "openLoop": "Buka butiran: {loop}",
@@ -2509,25 +2509,25 @@
       },
       "startRun": {
         "intro": "Bulan ini sedia untuk dimulakan. Semak dahulu, kemudian buka draf larian gaji.",
-        "company": "Syarikat",
+        "company": "[[legalEntity.one]]",
         "prepare": "Semak",
         "checking": "Menyemak…",
         "cardTitle": "Buka draf larian untuk {company}?",
         "month": "Bulan",
         "cycle": "Kitaran gaji",
         "paymentDate": "Tarikh bayaran",
-        "cardNote": "Ini membuka draf untuk seluruh syarikat. Ia tidak mengira apa-apa dan tidak membayar sesiapa. Anda boleh memadam draf itu di halaman Proses Gaji.",
+        "cardNote": "Ini membuka draf untuk seluruh [[legalEntity.oneLower]]. Ia tidak mengira apa-apa dan tidak membayar sesiapa. Anda boleh memadam draf itu di halaman Proses Gaji.",
         "confirm": "Buka draf larian",
         "opening": "Membuka…",
         "discard": "Bukan sekarang",
         "done": "Draf larian untuk {company} telah dibuka.",
         "openPayroll": "Pergi ke Proses Gaji",
         "refused": {
-          "access": "Anda tiada akses untuk melakukan ini. Anda perlu mengendalikan gaji syarikat ini dan mempunyai akses kepada AI Centre.",
+          "access": "Anda tiada akses untuk melakukan ini. Anda perlu mengendalikan gaji [[legalEntity.oneLower]] ini dan mempunyai akses kepada AI Centre.",
           "monthClosed": "Bulan ini telah ditutup.",
           "alreadyHasRun": "Bulan ini sudah mempunyai larian gaji.",
-          "noCycle": "Syarikat ini tiada kitaran gaji biasa. Sediakan satu dahulu.",
-          "usePayrollProcess": "Syarikat ini mempunyai lebih daripada satu kitaran gaji. Buka larian di halaman Proses Gaji.",
+          "noCycle": "[[legalEntity.one]] ini tiada kitaran gaji biasa. Sediakan satu dahulu.",
+          "usePayrollProcess": "[[legalEntity.one]] ini mempunyai lebih daripada satu kitaran gaji. Buka larian di halaman Proses Gaji.",
           "changed": "Ada perubahan sejak semakan ini. Semak semula.",
           "expired": "Semakan ini telah tamat tempoh. Semak semula.",
           "aiStopped": "AI Centre dihentikan atau telah mencapai hadnya. Buka larian di halaman Proses Gaji.",
@@ -2546,7 +2546,7 @@
           },
           "suggest": {
             "name": "Cadangkan",
-            "help": "Pasukan memberitahu syarikat yang sudah sedia. Anda membuka draf larian sendiri di halaman Proses Gaji."
+            "help": "Pasukan memberitahu [[legalEntity.otherLower]] yang sudah sedia. Anda membuka draf larian sendiri di halaman Proses Gaji."
           },
           "ask_first": {
             "name": "Tanya dahulu",
@@ -2573,7 +2573,7 @@
         },
         "hiddenPerson": "Orang yang anda tiada akses",
         "saved": "Disimpan.",
-        "suggested": "{count, plural, other {# syarikat sedia}} untuk draf larian: {companies}.",
+        "suggested": "{count, plural, other {# [[legalEntity.oneLower]] sedia}} untuk draf larian: {companies}.",
         "refused": {
           "access": "Hanya pentadbir kumpulan boleh mengubah ini.",
           "invalid": "Pilih orang dengan log masuk aktif.",
