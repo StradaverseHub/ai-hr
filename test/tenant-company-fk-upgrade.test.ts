@@ -518,6 +518,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13670,version:'7',when:1795495010270,tag:'10270_ai_team_settings',breakpoints:true},
  // 21 Dec 2026 (AI-native P1-7, 10280) — the team efficiency page: the Workforce insights permission, ai_team_standard_time and app.ai_team_efficiency. Additive.
  {idx:13680,version:'7',when:1795495010280,tag:'10280_ai_team_efficiency',breakpoints:true},
+ // 21 Dec 2026 (board 0bf0b3f9 D3, 10360, PROVISIONAL) — person_rls / employee_statutory_my_rls: a company-scoped HR administrator reads only the people of companies they administer (and employment-less persons); app.employed_person_ids.
+ {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2141,6 +2143,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.support_ticket_desk_recipients(uuid)',app:true},
    // 10280 (AI-native P1-7): the team efficiency counts, for a Workforce insights holder.
    {fn:'app.ai_team_efficiency(text,timestamp with time zone,timestamp with time zone)',app:true},
+   // 10360 (board 0bf0b3f9 D3): the persons of the tenant that have an employment, read once per statement by person_rls and
+   // employee_statutory_my_rls for a company-scoped HR administrator; evaluated under every role reading either table.
+   {fn:'app.employed_person_ids()',app:true},
    // 9110 (189d139a): budget sharing within a Business Unit — the exemption's save and attachments, a review's transfers,
    // and the transfer commands (lock, raise, decide, reverse); the pair check, row read and Exemptions section stay owner-only.
    {fn:'app.reward_budget_sharing_section(uuid,uuid)',app:false},

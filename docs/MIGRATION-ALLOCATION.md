@@ -1,3 +1,19 @@
+# Employee data access (board 0bf0b3f9, D3): company-scoped HR administrators and person / statutory rows, 21 December 2026
+
+Requested `10360_person_statutory_admin_scope`, journal index `13760`, timestamp `1795495010360`, SQL SHA-256
+`f8610054e19b98e2bf9c77cfb134cb663e53e7665aeed9d828231f5986d0b30a`. PROVISIONAL: the number is to be confirmed by the release coordinator; 10340 and 10350 are
+claimed on other branches. Built on main `f77b647dd2`, whose journal ends at `10280_ai_team_efficiency` (index `13680`). Every lower
+five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher one
+is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation. Applies as the restricted owner.
+
+Changes one arm of two existing row rules, each guarded by the exact text it replaces: `person_rls` (piece 1 of its 7910
+read-switch pieces, re-installed under the installation's current modes) and `employee_statutory_my_rls` (0492). The
+unscoped `app.is_admin()` arm becomes the group administrator (`app.is_group_admin()`), or a company-scoped HR administrator
+for persons of companies they administer and for persons with no employment. Adds the definer reader
+`app.employed_person_ids()`. No table, data, WITH CHECK, role or command changes. Source reservation only; it carries no
+deployment authority.
+
 # AI-native phase 1: the team efficiency page, 21 December 2026
 
 Requested `10280_ai_team_efficiency`, journal index `13680`, timestamp `1795495010280`, SQL SHA-256
