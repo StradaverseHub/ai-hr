@@ -520,6 +520,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13680,version:'7',when:1795495010280,tag:'10280_ai_team_efficiency',breakpoints:true},
  // 21 Dec 2026 (board b19e17cd stage 1, 10300) — leave_request.half_day_edge (nullable, 'first'/'last') and its two CHECKs: a half day on the first or last date of a multi-day full-day leave. Additive.
  {idx:13700,version:'7',when:1795495010300,tag:'10300_leave_half_day_edge',breakpoints:true},
+ // 21 Dec 2026 (board 29246f3d stage 2, 10310) — toil_policy.expiry_basis: the enum toil_expiry_basis and a NOT NULL column defaulting to 'approval_date' (every company starts on Approval Date). Additive.
+ {idx:13710,version:'7',when:1795495010310,tag:'10310_toil_expiry_basis',breakpoints:true},
  // 21 Dec 2026 (board 66b9acc6 stage 2, 10320) — a Holiday Group's current calendar written in as its ticks, year by year (data only, re-queue trigger held). No table, column or company/tenant key.
  {idx:13720,version:'7',when:1795495010320,tag:'10320_holiday_group_year_ticks',breakpoints:true},
  // 21 Dec 2026 (7ee0135e Stage 2, 10330) — benefit_period_snapshot: the entitlement tables a Job Grade period had as it ended. Additive.

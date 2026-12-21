@@ -8034,11 +8034,11 @@ export async function cancelAttendanceApplication(ctx: SessionContext, p: {
                 for(const date of retained.protectedDates)await lockOvertimeDayForAttendanceWriteTx(tx,{employmentId:cor.employmentId,date});
                 await lockAttendancePolicyImportTx(tx,ctx,[{employmentId:cor.employmentId,date:cor.attendanceDate}]);
                 const reserved=await readOvertimeSettlementForDayTx(tx,ctx,{employmentId:cor.employmentId,date:cor.attendanceDate});
-                if(reserved?.settlement)throw Error('Release the existing Payroll contribution or reverse its Leave Credit before withdrawing this approved plan.');
+                if(reserved?.settlement)throw Error('Release the existing Payroll contribution or reverse its Replacement Credit before withdrawing this approved plan.');
                 const batches=await lockAttendancePayrollTx(tx,cor.employmentId,retained.protectedDates);
                 const [credit]=await tx.select({id:toilAccrual.id}).from(toilAccrual).where(and(eq(toilAccrual.employmentId,cor.employmentId),
                     eq(toilAccrual.workedDate,cor.attendanceDate),sql`${toilAccrual.status}<>'reversed'`)).limit(1);
-                if(credit)throw Error('Review and reverse the dependent Leave Credit before cancelling this application.');
+                if(credit)throw Error('Review and reverse the dependent Replacement Credit before cancelling this application.');
                 await markAttendancePayrollTx(tx,ctx,batches,cor.employmentId);
                 plannedCancellation=true;
             }
@@ -8054,11 +8054,11 @@ export async function cancelAttendanceApplication(ctx: SessionContext, p: {
             for(const date of retained.protectedDates)await lockOvertimeDayForAttendanceWriteTx(tx,{employmentId:cor.employmentId,date});
             await lockAttendancePolicyImportTx(tx,ctx,[{employmentId:cor.employmentId,date:cor.attendanceDate}]);
             const reserved=await readOvertimeSettlementForDayTx(tx,ctx,{employmentId:cor.employmentId,date:cor.attendanceDate});
-            if(reserved?.settlement)throw Error('Release the existing Payroll contribution or reverse its Leave Credit before cancelling this unclocked-work approval.');
+            if(reserved?.settlement)throw Error('Release the existing Payroll contribution or reverse its Replacement Credit before cancelling this unclocked-work approval.');
             const batches=await lockAttendancePayrollTx(tx,cor.employmentId,retained.protectedDates);
             const credits=await tx.select({id:toilAccrual.id}).from(toilAccrual).where(and(eq(toilAccrual.employmentId,cor.employmentId),
                 eq(toilAccrual.workedDate,cor.attendanceDate),sql`${toilAccrual.status}<>'reversed'`)).limit(1);
-            if(credits.length)throw Error('Review and reverse the dependent Leave Credit before cancelling this application.');
+            if(credits.length)throw Error('Review and reverse the dependent Replacement Credit before cancelling this application.');
             await tx.update(attendance).set({attestedWorkCorrectionId:null,attestedWorkContext:null})
                 .where(and(eq(attendance.id,retained.attendanceId),eq(attendance.tenantId,ctx.tenantId),eq(attendance.attestedWorkCorrectionId,cor.id)));
             await markAttendancePayrollTx(tx,ctx,batches,cor.employmentId);
@@ -8070,7 +8070,7 @@ export async function cancelAttendanceApplication(ctx: SessionContext, p: {
                 throw new Error('A later approval affects this day. Use a new correction so its decisions are preserved.');
             const credits = await tx.select({ id: toilAccrual.id }).from(toilAccrual).where(and(eq(toilAccrual.employmentId, cor.employmentId), eq(toilAccrual.workedDate, cor.attendanceDate), sql `${toilAccrual.status}<>'reversed'`)).limit(1);
             if (credits.length)
-                throw new Error('This day has a dependent Leave Credit. Review and reverse that credit through Leave Credits before cancelling this application.');
+                throw new Error('This day has a dependent Replacement Credit. Review and reverse that credit through Replacement Credits before cancelling this application.');
             const [day] = await tx.select({ id: attendance.id }).from(attendance).where(and(eq(attendance.employmentId, cor.employmentId), eq(attendance.attendanceDate, cor.attendanceDate))).limit(1).for('update');
             const [effect] = await tx.select({ payload: domainEvent.payload }).from(domainEvent).where(and(eq(domainEvent.aggregateId, cor.id), eq(domainEvent.eventType, 'attendance-correction.effect.recorded'))).orderBy(desc(domainEvent.occurredAt), desc(domainEvent.id)).limit(1);
             type Figures = NonNullable<Awaited<ReturnType<typeof attendanceFiguresByIdTx>>>;

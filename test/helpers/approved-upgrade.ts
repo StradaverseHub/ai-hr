@@ -801,6 +801,8 @@ export const APPROVED_UPGRADE_TAIL=[
  // 21 Dec 2026 (board b19e17cd stage 1, 10300) — leave_request.half_day_edge, nullable with two CHECKs (the values, and full-day
  // rows only); NULL on every existing application (COMBINED_RELEASE_NULL_COLUMNS). No backfill, grant or policy.
  {idx:13700,when:1795495010300,tag:'10300_leave_half_day_edge'},
+ // 21 Dec 2026 (board 29246f3d stage 2, 10310) — toil_policy.expiry_basis: the enum toil_expiry_basis and a NOT NULL column defaulting to 'approval_date' (every company starts on Approval Date). Additive.
+ {idx:13710,when:1795495010310,tag:'10310_toil_expiry_basis'},
  // 21 Dec 2026 (board 66b9acc6 stage 2, 10320) — System Configuration > Holiday Groups: every group's current calendar is
  // written in as its ticks per loaded year (one INSERT … SELECT … ON CONFLICT DO NOTHING, replacement_holiday_dirty held
  // for the insert as 10230 did). Data only: no table, column, grant, policy or trigger definition change.
@@ -939,6 +941,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10270_ai_team_settings':'ad4f8e79912b6bac351966dffeb99e2f4bfef53fcc800b656f46180a4af77851',
  '10280_ai_team_efficiency':'5729177cf7878570deb0b59e7ff22ae515d3858b4501525d1fe4592e7dbc0515',
  '10300_leave_half_day_edge':'bd302952d08b0fe88c9ba1a2c2305ec064f4dad403608a196a39a6998290964e',
+ '10310_toil_expiry_basis':'8a4b84bd164dc97ffc9d96e9edd4aac547782b3cae7d197438f7db402d5b922b',
  '10320_holiday_group_year_ticks':'e183fc7380d2256c15d2ce3836fb7edfb2cc1bd26e1c0d2afbfd9eae004bd592',
  '10330_benefit_period_snapshot':'ea215047337e770f60898ab4342cc7d1d7cf212cf008622e3b338b9d7a526b5a',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',

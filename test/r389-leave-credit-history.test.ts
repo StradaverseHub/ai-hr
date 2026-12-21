@@ -345,13 +345,13 @@ describe('r389 · Cancel withdraws the employee’s own PENDING request, once, a
     expect(await rlsWrite(mgrCtx, rA), 'replacement_leave_request_rls admits the manager’s UPDATE').toHaveLength(1);
     // …so this refusal is the service's ownership guard, and it does not say whether the id exists.
     await expect(cancelOwnReplacementLeaveRequest(mgrCtx, { requestId: rA })).rejects.toThrow(ReplacementRequestInvalidError);
-    await expect(cancelOwnReplacementLeaveRequest(mgrCtx, { requestId: rA })).rejects.toThrow('Leave Credit request not found.');
+    await expect(cancelOwnReplacementLeaveRequest(mgrCtx, { requestId: rA })).rejects.toThrow('Replacement Credit request not found.');
 
     // A colleague cannot see it at all (that one IS RLS) and gets the same answer.
     const bala = await hire('Bala Stranger');
     const balaCtx = await ctxFor(bala, 'employee');
-    await expect(cancelOwnReplacementLeaveRequest(balaCtx, { requestId: rA })).rejects.toThrow('Leave Credit request not found.');
-    await expect(cancelOwnReplacementLeaveRequest(empCtx, { requestId: randomUUID() })).rejects.toThrow('Leave Credit request not found.');
+    await expect(cancelOwnReplacementLeaveRequest(balaCtx, { requestId: rA })).rejects.toThrow('Replacement Credit request not found.');
+    await expect(cancelOwnReplacementLeaveRequest(empCtx, { requestId: randomUUID() })).rejects.toThrow('Replacement Credit request not found.');
     expect((await owner.db.select().from(schema.replacementLeaveRequest).where(eq(schema.replacementLeaveRequest.id, rA)))[0].status).toBe('pending');
 
     // The employee cancels: once.

@@ -715,7 +715,7 @@ describe('r336 · (e)(f) the double-claim check, in BOTH directions, from ONE pr
       reason: 'Worked the rest day',
     });
     await expect(ot).rejects.toThrow(ClaimOverlapError);
-    await expect(ot).rejects.toThrow(`A Leave Credit request is already open for ${REST_DAY}.`);
+    await expect(ot).rejects.toThrow(`A Replacement Credit request is already open for ${REST_DAY}.`);
   });
 
   it('DIRECTION 2 does NOT block a plain clock-time correction — only an overtime claim', async () => {
