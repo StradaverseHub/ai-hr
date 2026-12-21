@@ -259,5 +259,7 @@
  "app/control-tower/teams/actions.ts#setTeamDialAction": "test/team-settings-db.test.ts",
  "app/control-tower/teams/actions.ts#addTeamMemberAction": "test/team-settings-db.test.ts",
  "app/control-tower/teams/actions.ts#removeTeamMemberAction": "test/team-settings-db.test.ts",
- "app/control-tower/teams/actions.ts#searchTeamLoginsAction": "test/team-settings-db.test.ts"
+ "app/control-tower/teams/actions.ts#searchTeamLoginsAction": "test/team-settings-db.test.ts",
+ "app/control-tower/teams/efficiency/page.tsx": "test/team-efficiency-10280-scale.test.ts",
+ "app/control-tower/teams/efficiency/actions.ts#setStandardTimeAction": "test/team-efficiency-db.test.ts"
 }
