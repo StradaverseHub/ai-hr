@@ -2,7 +2,7 @@
  * 10280), as real fixture logins on fictional data.
  *
  *  1. Only a holder of Workforce insights reads the figures: a group administrator without it, an employee and an agent's
- *     step are refused, by the service and by the database reader itself. A System administrator holds it from the start.
+ *     step are refused, by the service and by the database reader itself. Nobody holds it at install, a System administrator included.
  *  2. The counts are the loops' own records for this tenant and the range: runs that ran (agent time measured from them),
  *     cases a person closed as done (kept as prepared or changed), the loop's clock-out fixes with those people undid or
  *     changed. Another tenant's records and records outside the range are not counted.
@@ -82,10 +82,9 @@ beforeEach(async()=>{
 },120_000);
 
 describe('who reads the figures',()=>{
- it('a holder and a System administrator; not a group administrator without it, an employee or an agent step',async()=>{
+ it('only a holder; not a System administrator before a grant, a group administrator without it, an employee or an agent step',async()=>{
   expect((await readTeamEfficiency(await as(holder),'payroll','this_month',NOW)).allowed).toBe(true);
-  expect((await readTeamEfficiency(await as(sysAdmin),'payroll','this_month',NOW)).allowed).toBe(true);
-  for(const who of [hr,worker]){
+  for(const who of [sysAdmin,hr,worker]){
    const ctx=await as(who);
    expect(await readTeamEfficiency(ctx,'payroll','this_month',NOW)).toEqual({allowed:false});
    // The database reader refuses on its own, past the service.

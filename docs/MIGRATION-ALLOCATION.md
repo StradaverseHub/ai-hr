@@ -1,7 +1,7 @@
 # AI-native phase 1: the team efficiency page, 21 December 2026
 
 Requested `10280_ai_team_efficiency`, journal index `13680`, timestamp `1795495010280`, SQL SHA-256
-`b096e451009552cd9294e7dcdde7f972b04ac58b955f34b835143d05a9f0a71f`. Five-digit numbering. Stacked on `10270_ai_team_settings` (index `13670`); it must reach an
+`5729177cf7878570deb0b59e7ff22ae515d3858b4501525d1fe4592e7dbc0515`. Five-digit numbering. Stacked on `10270_ai_team_settings` (index `13670`); it must reach an
 installation after 10270. Reservation requested from the release coordinator on 21 December 2026.
 
 Additive: the tenant-wide permission `ai.workforce_insights` ("Workforce insights") with grants to the System administrator

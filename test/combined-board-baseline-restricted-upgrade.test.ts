@@ -765,7 +765,7 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     'public.reward_branch_legacy':()=>['recorded_at'],
     // 10150 (132ddc4b) grants "Answer support tickets" to each administrator group with a fresh grant id at the time it ran.
     // 10280 (AI-native P1-7) grants "Workforce insights" the same way, to each System administrator group.
-    'public.access_group_grant':row=>row.capability_id==='support.ticket.answer'||row.capability_id==='ai.workforce_insights'?['id','created_at']:[],
+    'public.access_group_grant':row=>row.capability_id==='support.ticket.answer'?['id','created_at']:[],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];

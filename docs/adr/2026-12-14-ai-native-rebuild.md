@@ -2548,8 +2548,9 @@ log: the loops' runs, cases and fixes, the AI Centre change reviews and payroll 
 second log would copy them. Migration 10280.
 
 - **Workforce insights** (`ai.workforce_insights`) is a new tenant-wide permission. Only its holders open the page or set
-  its standard times. Initial holders are the System administrator groups; nobody else until an administrator grants it.
-  The page's wording waits for the owner's lawyer before any customer's people are given it.
+  its standard times. It is installed with no holders, as the owner was told: nobody, System administrators included,
+  sees the figures until an administrator grants it in Security Center › Roles, and the page's wording waits for the
+  owner's lawyer before any customer's people are given it.
 - **What is counted**, per kind of work and for the whole group: the loops' runs (agents' time measured from their start
   and end), the follow-ups people closed (kept as the agent prepared them, or changed), the clock-out fixes a loop made and
   those people undid or changed, the draft runs the card prepared, and payroll closes, which are always a person's.

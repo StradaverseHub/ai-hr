@@ -30,16 +30,8 @@ INSERT INTO public.access_capability(id,scope,supported,bindings) VALUES
  ('ai.workforce_insights','tenant',true,
  '[{"owner":"app.ai_team_efficiency","operation":"read"},{"owner":"public.ai_team_standard_time","operation":"configure"},{"owner":"app/control-tower/teams/efficiency/page.tsx","operation":"page"}]');
 --> statement-breakpoint
-DO $workforce_insights_holders$
-DECLARE t uuid;
-BEGIN
- FOR t IN SELECT tenant_id FROM public.access_configuration ORDER BY tenant_id LOOP
-  PERFORM pg_advisory_xact_lock(hashtextextended('access-configuration:'||t::text,0));
-  INSERT INTO public.access_group_grant(tenant_id,group_id,capability_id)
-   SELECT t,g.id,'ai.workforce_insights' FROM public.access_group g WHERE g.tenant_id=t AND g.system_administrator AND g.retired_at IS NULL;
- END LOOP;
-END $workforce_insights_holders$;
---> statement-breakpoint
+-- No holders at install (owner, 21 Dec 2026): an administrator grants it in Security Center › Roles once the page's
+-- wording is cleared.
 CREATE TABLE public.ai_team_standard_time (
   tenant_id uuid NOT NULL REFERENCES public.tenant(id) ON DELETE CASCADE,
   team_key text NOT NULL CHECK (team_key ~ '^[a-z][a-z0-9_]{1,39}$'),
