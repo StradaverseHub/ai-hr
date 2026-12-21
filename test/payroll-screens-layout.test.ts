@@ -285,6 +285,7 @@ describe('152fea7f · A — every Payroll screen uses the one full-width contain
     'app/payroll/configuration/eis/page.tsx',
     'app/payroll/configuration/epf/page.tsx',
     'app/payroll/configuration/hrdf/page.tsx',
+    'app/payroll/configuration/ot/page.tsx',
     'app/payroll/configuration/pcb/page.tsx',
     'app/payroll/configuration/skbbk/page.tsx',
     'app/payroll/configuration/socso/page.tsx',

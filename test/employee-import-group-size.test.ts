@@ -36,14 +36,18 @@ it('doubles until two groups of different sizes give a line, then fills the targ
  expect(nextEmployeeImportGroupSize([{rows:8,wallMs:140}],8)).toBe(2);
 });
 
-it('writes set-based only the common shape; every other row takes the per-row path',()=>{
+it('writes every new person with an Employee ID set-based, optional columns and family included; the rest per row',()=>{
  const row={result:{ok:true,rowNum:2},hire:{person:{fullName:'Fictional',primaryEmail:'f@fixture.test'},companyId:'c',departmentId:'d',employmentType:'full_time',hiredOn:'2026-03-02',employeeCode:'F1',grantLeaveTypes:[]},
   statutory:{icNumber:''},basicSalary:1,monthlyAllowance:0,effectiveFrom:'2026-03-02',initialTaxScheme:'resident',country:'MY'};
  const step=(patch:Record<string,unknown>={},family:unknown[]=[])=>({kind:'employee',rowNum:2,index:0,email:'f@fixture.test',row:{...row,...patch},family}) as unknown as EmployeeImportPlanStep;
  expect(isEmployeeImportSetShape(step(),undefined)).toBe(true);
- for(const patch of [{country:'SG'},{profile:{}},{passport:{passportNumber:'X'}},{compliance:{}},{employmentInfo:{}},{statutoryPatch:{}},{payrollPolicyId:'p'},{scheduleGroupId:'s'},{operations:{}},{bankExtra:{}},{oldIcNumber:'1'},{hire:{...row.hire,employeeCode:''}}])
-  expect(isEmployeeImportSetShape(step(patch),undefined)).toBe(false);
- expect(isEmployeeImportSetShape(step({},[{}]),undefined)).toBe(false);
- expect(isEmployeeImportSetShape(step(),{groups:[]} as never)).toBe(false);
+ for(const patch of [{profile:{}},{passport:{passportNumber:'X'}},{compliance:{}},{employmentInfo:{}},{statutoryPatch:{}},{payrollPolicyId:'p'},{scheduleGroupId:'s'},{operations:{}},{bankExtra:{}},{oldIcNumber:'1'}])
+  expect(isEmployeeImportSetShape(step(patch),undefined)).toBe(true);
+ expect(isEmployeeImportSetShape(step({},[{}]),undefined)).toBe(true);
+ // A pack without the group writers, a row whose Employee ID the database must issue, and a row with its own cost
+ // allocations (their owner appends its event in the database, so it would come before the row's hire event).
+ for(const patch of [{country:'SG'},{hire:{...row.hire,employeeCode:''}}])expect(isEmployeeImportSetShape(step(patch),undefined)).toBe(false);
+ expect(isEmployeeImportSetShape(step(),{groups:[{newEmployeeIndex:0}]} as never)).toBe(false);
+ expect(isEmployeeImportSetShape(step(),{groups:[{newEmployeeIndex:1}]} as never)).toBe(true);
  expect(isEmployeeImportSetShape({kind:'superior'} as unknown as EmployeeImportPlanStep,undefined)).toBe(false);
 });

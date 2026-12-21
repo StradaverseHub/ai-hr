@@ -77,6 +77,11 @@ RUNTIME_KIND = 'CI_BUILD_ACTIVE_SERVICE_VERIFIED_NOT_FULL_ARRIVAL'
 INSTALL_ID = re.compile('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
 MAX_CI_INSTALLS = 512
 MAX_RUNTIME_RECORD = 1024 * 1024
+# Release retention (owner, 19 December 2026): after a verified activation keep only the new release and the worker source
+# it replaced. Only direct children of /opt/aihr-import/releases named as a source SHA are ever candidates.
+RELEASE_NAME = re.compile('[a-f0-9]{40}')
+PRUNE_PREFIX = 'pruned-release-'
+MAX_PRUNE_MESSAGE = 300
 SIGNER_LINE = re.compile(r'([A-Za-z0-9._-]+) namespaces="([a-z0-9-]+)" ssh-ed25519 ([A-Za-z0-9+/]+={0,2})( [ -~]{0,200})?\n')
 MAX_CHILD_OUTPUT = 65536
 
@@ -487,6 +492,93 @@ def existing_attempt(base, source):
     return 'activate'
 
 
+def verified_new_worker(base, update, source):
+    """Pruning precondition, read again after activation returned: the unit names exactly the new release, the live
+    service runs it active with no restart, and its root-owned worker-install-v2.json receipt (written by activate only
+    after three stable observations) names this source and the PID still running. An optional `current` link under the
+    install root must point at the new release. Any difference refuses pruning; it never touches the activation."""
+    releases = base.ROOT / 'releases'
+    base.root_protected(releases)
+    unit_source, _, _ = installed_worker(base)
+    refuse(base, unit_source == source, 'the worker unit does not name the new release; nothing pruned')
+    report = update.properties(base)
+    base.validate_service(report, releases / source)
+    refuse(base, report.get('ActiveState') == 'active' and report.get('SubState') == 'running' and
+           report.get('NRestarts') == '0', 'the new worker is not active and stable; nothing pruned')
+    receipt = releases / source / 'worker-install-v2.json'
+    base.root_protected(receipt, regular=True)
+    try:
+        accepted = json.loads(base.read_bounded(receipt, 65536))
+    except ValueError:
+        accepted = None
+    refuse(base, isinstance(accepted, dict) and accepted.get('source') == source and accepted.get('serviceStable') is True and
+           str(accepted.get('workerPid')) == report.get('MainPID'),
+           'the new release receipt does not match the running worker; nothing pruned')
+    current = base.ROOT / 'current'
+    if os.path.lexists(current):
+        refuse(base, stat.S_ISLNK(os.lstat(current).st_mode), 'the current entry is not a link; nothing pruned')
+        target = Path(os.readlink(current))
+        target = target if target.is_absolute() else base.ROOT / target
+        refuse(base, os.path.normpath(target) == str(releases / source), 'the current link is not the new release; nothing pruned')
+    return releases
+
+
+def prune_releases(base, update, source, previous):
+    """Remove old worker releases after a verified activation; keep `source` (running) and `previous` (the worker source
+    it just replaced, for rollback). Never raises: the upgrade has already succeeded, so a failure is reported.
+
+    Candidates are direct children of releases/ whose name is a 40-hex source, that are real (not linked) root-owned
+    directories, and that carry a worker-install-v2.json receipt. Anything else, including an unaccepted release left
+    for administrator recovery, a symlink or an odd name, is left untouched and listed as retained. A candidate is
+    first renamed into the root-private signed-upgrade-work directory, so a partial delete never leaves a damaged
+    release under its own name, then deleted; leftovers of an earlier interrupted delete there are removed first."""
+    result = {'kept': sorted({source, previous}), 'removed': [], 'retained': [], 'error': None}
+    try:
+        releases = verified_new_worker(base, update, source)
+        keep = {source, previous}
+        work = base.ROOT / 'signed-upgrade-work'
+        base.root_protected(work)
+        result['freeBytesBefore'] = free_bytes(releases)
+        for name in sorted(os.listdir(work)):
+            if name.startswith(PRUNE_PREFIX) and RELEASE_NAME.fullmatch(name[len(PRUNE_PREFIX):]):
+                leftover = work / name
+                if not os.path.islink(leftover) and os.path.isdir(leftover):
+                    shutil.rmtree(leftover)
+        for name in sorted(os.listdir(releases)):
+            if name in keep:
+                continue
+            path = releases / name
+            if not RELEASE_NAME.fullmatch(name):
+                result['retained'].append({'name': name[:80], 'reason': 'not a release name'})
+                continue
+            info = os.lstat(path)
+            if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+                result['retained'].append({'name': name, 'reason': 'not a real directory'})
+                continue
+            try:
+                base.root_protected(path)
+            except ValueError:
+                result['retained'].append({'name': name, 'reason': 'not root-protected'})
+                continue
+            receipt = path / 'worker-install-v2.json'
+            if not os.path.lexists(receipt) or not stat.S_ISREG(os.lstat(receipt).st_mode):
+                result['retained'].append({'name': name, 'reason': 'no accepted receipt (administrator recovery)'})
+                continue
+            moved = work / (PRUNE_PREFIX + name)
+            os.rename(path, moved)
+            shutil.rmtree(moved)
+            result['removed'].append(name)
+        result['freeBytesAfter'] = free_bytes(releases)
+    except Exception as error:  # Report, never fail or roll back the activation that already succeeded.
+        result['error'] = (type(error).__name__ + ': ' + str(error))[:MAX_PRUNE_MESSAGE]
+    return result
+
+
+def free_bytes(path):
+    info = os.statvfs(path)
+    return info.f_bavail * info.f_frsize
+
+
 def run(argv, fmt, base, update, stmt, now=time.time):
     mode = parse_mode(base, argv)
     refuse(base, os.geteuid() == 0, 'runs only through the reviewed sudoers line')
@@ -567,6 +659,9 @@ def run(argv, fmt, base, update, stmt, now=time.time):
         operation = base.ROOT / 'upgrades' / source
         record = {**summary, 'statement': json.loads(statement_raw), 'signature': signature_raw.decode('ascii', 'replace')}
         base.write_new(operation / 'signed-upgrade.json', fmt.canonical(record), 0o400)
+        # Only after activate returned (three stable observations and the receipt) and the run is recorded. Still under
+        # the shared queue lock; reported in the output, never a reason to fail or roll back.
+        summary['releasePrune'] = prune_releases(base, update, source, previous)
         print(json.dumps({**summary, 'activated': True}, sort_keys=True))
         return summary
     finally:

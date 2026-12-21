@@ -126,3 +126,21 @@ The first config-only install window found two defects in the merged route; both
 
 The installed helper refused at its first check, before reading any input, so the partial install was inert. The
 fixed helper has a new digest: the owner reinstalls the helper and the sudoers line.
+
+## Release retention addendum (19 December 2026)
+
+Self-review of the pruning step added by the ADR-0185 amendment of 19 December 2026; an independent read before the
+owner reinstalls is recommended.
+
+- **Caller surface unchanged.** No mode, argument or inbox file is added. Pruning reads only root-owned state (unit,
+  systemd's view, the root-owned receipt, `releases/`) and never anything from the inbox or the deploy user.
+- **Deletion scope.** Root deletes only direct children of the root-owned `releases/` with a 40-hex name, checked with
+  `lstat` to be a real directory (a link is never followed) and root-protected, with a receipt. It never deletes the
+  release the unit, the live service or an optional `current` link names, nor the replaced previous worker.
+- **Ordering.** Pruning runs after activation is verified and recorded. A race in which the unit or service changes
+  between the precondition and the delete would need root; `ubuntu` cannot change either.
+- **Failure isolation.** Errors are reported and never raised, so an activation that succeeded is never failed or
+  rolled back. A half-deleted release can only exist under `signed-upgrade-work/`, never under its own name.
+- **Residual.** Rollback is possible only to the replaced previous release; older sources need a fresh signed package
+  and, because their attempt record remains, administrator recovery. That matches the owner's request.
+

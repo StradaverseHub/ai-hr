@@ -7,6 +7,7 @@ import {aiCentreActivity,aiCentreEvent} from '../lib/ai/centre-activity';
 import { and, eq, sql } from 'drizzle-orm';
 import { domainEvent, employment } from './schema';
 import type { SessionContext, Tx } from './client';
+import { queueRowEvent } from './row-write-batch';
 
 export type Actor = { type: 'user' | 'system' | 'agent' | 'external'; id?: string };
 
@@ -80,6 +81,13 @@ export async function appendEvent(
     if(control?.generation==null)throw Error('AI activity stopped');
     for(const key of activity?.functions??[]){const [row]=await tx.execute<{allowed:boolean}>(sql`select app.ai_centre_read_allowed(${key}) as allowed`);if(row?.allowed!==true)throw Error('AI function stopped');}
     if(aiCentreEvent(e.eventType))aiGeneration=control.generation;
+  }
+  // An import group holds its rows' events and appends them in row order (db/row-write-batch.ts). An AI-controlled
+  // event is never held: its group stops here and its rows are written one by one.
+  const held = queueRowEvent(tx, e);
+  if (held !== null) {
+    if (aiGeneration !== undefined || activity) throw new Error('row_write_batch.ai_event');
+    return options?.returnId ? held : undefined;
   }
   const insert = tx.insert(domainEvent).values({
     id: e.id,

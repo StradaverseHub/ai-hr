@@ -788,6 +788,10 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13630,when:1795495010230,tag:'10230_holiday_set'},
  // 20 Dec 2026 (access-primitive sweep Part 1.3, 10240) — app.information_payslip_documents reads the payroll history state once per statement. Function body only.
  {idx:13640,when:1795495010240,tag:'10240_information_documents_history_set'},
+ // 20 Dec 2026 (access sweep Part 1.2 follow-up, 10250) — a multi-row INSERT into assignment records its Group structure
+ // tags with one INSERT in a statement trigger; single-row writes, updates and Contract posting keep the row route. Two new
+ // private functions, one restated trigger function, three triggers on assignment. No table, column, grant or row change.
+ {idx:13650,when:1795495010250,tag:'10250_import_tag_set'},
  // 20 Dec 2026 (AI-native phase 0 follow-ups, 10260) — app.leave_approval_cc_enqueue names the AI helper that acted. Function body only.
  {idx:13660,when:1795495010260,tag:'10260_leave_cc_names_helper'},
  // 20 Dec 2026 (AI-native P1-6, 10270) — ai_team_setting and ai_team_member: an AI Centre team's autonomy choice and its people. Additive.
@@ -919,6 +923,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10220_holiday_pack_load':'4d2651517c388810ef7cc6bf3637004fabbb2f9033447948166ff8d945014f26',
  '10230_holiday_set':'2b13c1b77ce2bbccb399daa78a894b7155290bc987eef038f357954deb76c36d',
  '10240_information_documents_history_set':'c546f0f713eae953c604ff1407e185d3eadf3abe3a37f5108b9e3d9837de80a4',
+ '10250_import_tag_set':'29c993e7084e1a435fac48496adfe8c9d667c568ede947c5773f2b99cfed17bf',
  '10260_leave_cc_names_helper':'a92ca6464df11e17426e4ea3b4e565a86308fe81c76e11bee80733464d1108ce',
  '10270_ai_team_settings':'ad4f8e79912b6bac351966dffeb99e2f4bfef53fcc800b656f46180a4af77851',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',

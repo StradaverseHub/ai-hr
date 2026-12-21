@@ -1,15 +1,16 @@
 /** Fixed legacy Schedule destinations. Feedback is text, never a navigation authority. */
 import {
-  SCHEDULE, COMPANY_POLICY, WORK_SCHEDULE_OVERTIME, REGISTERED_DEVICES,
+  SCHEDULE, COMPANY_POLICY, ATTENDANCE_SETTINGS, STATUTORY_OVERTIME, REGISTERED_DEVICES,
   COMPANY_POLICY_ANCHOR, WORK_SCHEDULE_OVERTIME_ANCHOR,
 } from '../app/admin/attendance-policy/schedule-panel';
 
 export type LegacyScheduleFeedback = Readonly<Record<string, string | readonly string[] | undefined>>;
 const targets = new Map([
   ['#' + COMPANY_POLICY_ANCHOR, COMPANY_POLICY],
-  ['#' + WORK_SCHEDULE_OVERTIME_ANCHOR, WORK_SCHEDULE_OVERTIME],
-  ['#overtime-rates', WORK_SCHEDULE_OVERTIME],
-  ['#backup-shift-coverage', WORK_SCHEDULE_OVERTIME],
+  // a7d320fa — the page these three opened is removed; each opens the screen that holds its content now.
+  ['#' + WORK_SCHEDULE_OVERTIME_ANCHOR, ATTENDANCE_SETTINGS],
+  ['#overtime-rates', STATUTORY_OVERTIME],
+  ['#backup-shift-coverage', COMPANY_POLICY],
   ['#registered-devices', REGISTERED_DEVICES],
 ]);
 const MAX_FEEDBACK_LENGTH = 1024;
@@ -34,7 +35,13 @@ export function legacyScheduleAnchorRedirect(anchor: string, input: URLSearchPar
   const target = targets.get(anchor);
   if (!target) return null;
   const query = feedbackQuery(input);
-  return target + (query ? '?' + query : '') + anchor;
+  // Attendance Settings is a page of cards: the removed card has no element there to land on.
+  return target + (query ? '?' + query : '') + (target === ATTENDANCE_SETTINGS ? '' : anchor);
+}
+
+/** a7d320fa — the removed Work Schedule & Overtime Rates address: its first part, the overtime rates, in Payroll. */
+export function removedWorkScheduleOvertimeRedirect(input: LegacyScheduleFeedback = {}): string {
+  return legacyScheduleAnchorRedirect('#overtime-rates', input)!;
 }
 
 /** Old server address has no request fragment; retain its existing canonical default anchor. */

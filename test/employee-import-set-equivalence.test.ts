@@ -6,8 +6,9 @@
  * set-based.
  *
  * The first file (120 rows) holds the common shape (hire, person, statutory profile, tax selection, IC-derived date of
- * birth, first salary, opening leave grants), rows the set path leaves to the per-row path (a spouse on the family
- * sheet), direct superiors (per-row steps that read the group's employments), and invalid rows: a bad email, a
+ * birth, first salary, opening leave grants), optional columns in different combinations (profile, passport,
+ * employment information, card, attendance photo, payment method, statutory settings), a spouse on the family sheet,
+ * direct superiors (per-row steps that read the group's employments), and invalid rows: a bad email, a
  * duplicate Employee ID in the file, an Employee ID already in use and a blank name. The second file (80 rows) is
  * refused while saving: after it is prepared, one row's Employee ID is taken by another employment, so that row's group
  * is declined mid-file and falls back to the per-row path, which refuses the row; the whole file is then discarded.
@@ -58,6 +59,11 @@ function mainFile(){
   const row:Record<string,string>={employee_code:`EQA${String(i).padStart(4,'0')}`,full_name:`Import Equivalence Person ${i}`,email:`eq-a-${i}@fixture.test`,department:i%2?'Operations':'Finance',
    hired_on:days[i%3],employment_type:i%9===4?'part_time':'full_time',basic_salary:String(2500+i*13),ic_number:i%17===3?'':`880101140${String(i).padStart(3,'0')}`,
    position:i%5===0?'Executive':'',monthly_allowance:i%4===0?'150':'',direct_superior:i>=10&&i<15?'EQA0001':i===15?'EQ-SHAPE-0001':''};
+  // Optional columns, mixed within one group: each has its own owner and, set-based, one saving statement per group.
+  Object.assign(row,i%6===1?{personal_email:`eq-p-${i}@fixture.test`,gender:'female',card_id:`9${String(i).padStart(5,'0')}`}:{},
+   i%6===2?{bank_name:'Maybank',bank_account_no:`51400${String(i).padStart(6,'0')}`,payment_method:'bank_transfer',employer_bears_socso:'yes'}:{},
+   i%7===3?{nationality:'Malaysia',passport_number:`FICT${i}`,passport_issue_date:'2021-01-01',passport_issuing_country_code:'MY',passport_expiry_date:'2031-01-01',attendance_photo_setting:'required'}:{},
+   i%8===5?{confirmation_date:'2026-09-01',old_ic_number:`OLD${i}`}:{},i%8===6?{resignation_notice_months:'2'}:{});
   if(i===30)row.email='not-an-email';
   if(i===31)row.employee_code='EQA0002';
   if(i===32)row.employee_code='EQ-SHAPE-0002';
@@ -207,7 +213,7 @@ it('imports set-based exactly as the per-row path, at the shape of a 70-company 
  // The file exercised what it claims: the job completed, invalid rows were rejected, the rest were hired with their
  // opening grants, dates of birth, superiors and dependents.
  const job=right.job as {state:string;counters:Record<string,number>;result:{imported:number;skipped:number;dependentsImported:number}};
- expect(job.state).toBe('completed');
+ expect(job.state,JSON.stringify([left.job,right.job]).slice(0,3000)).toBe('completed');
  expect(job.counters.total).toBe(ROWS);
  expect(job.counters.invalid).toBeGreaterThanOrEqual(4);
  expect(job.result).toMatchObject({imported:job.counters.valid,skipped:job.counters.invalid,dependentsImported:5});

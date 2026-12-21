@@ -197,7 +197,7 @@ const SCHEDULE_CONFIGURATION_SCREENS = [
 const WIDE_SCREEN_CARDS = [
   'app/admin/attendance-policy/schedule-group-card.tsx',
   'app/admin/attendance-policy/company-policy-card.tsx',
-  'app/admin/attendance-policy/work-schedule-overtime-card.tsx',
+  'app/admin/attendance-policy/backup-shift-coverage-card.tsx',
 ];
 
 /** The two retired pages: guarded redirect stubs, each to the General-tab card holding its content. */
@@ -264,7 +264,7 @@ describe('af7a8eb4 — Attendance screen layout', () => {
     expect(src).toContain('await requireAdmin();');
     if (anchor === 'WORK_SCHEDULE_OVERTIME_ANCHOR') {
       expect(src).toContain('redirect(legacyWorkScheduleRedirect(await searchParams))');
-      expect(legacyWorkScheduleRedirect()).toBe('/admin/attendance/settings/work-schedule-overtime#work-schedule-overtime');
+      expect(legacyWorkScheduleRedirect()).toBe('/admin/attendance/settings');
     } else {
       expect(src).toContain(`redirect(\`\${SCHEDULE}#\${${anchor}}\`)`);
     }
@@ -344,17 +344,20 @@ describe('af7a8eb4 — Attendance screen layout', () => {
     expect(src).not.toContain('revokeDeviceAction');
     const page=read('app/admin/attendance/schedule/page.tsx');
     expect(page).toContain('<ScheduleGroupCard');
-    expect(page).not.toContain('<CompanyPolicyCard');expect(page).not.toContain('<WorkScheduleOvertimeCard');
+    expect(page).not.toContain('<CompanyPolicyCard');expect(page).not.toContain('<BackupShiftCoverageCard');
   });
 
   it('each relocated block is mounted at its own guarded destination',()=>{
-    for(const [destination,components] of [['company-policy',['CompanyPolicyCard','CompanyPolicyEditPanel','CompanyPolicyViewPanel']],['work-schedule-overtime',['WorkScheduleOvertimeCard','ShiftPaySettings']],['registered-devices',['RegisteredDevicesCard']]] as const){
+    for(const [destination,components] of [['company-policy',['CompanyPolicyCard','CompanyPolicyEditPanel','CompanyPolicyViewPanel','BackupShiftCoverageCard']],['registered-devices',['RegisteredDevicesCard']]] as const){
       const page=read(`app/admin/attendance/settings/${destination}/page.tsx`);expect(page).toContain('scopedAdmin()');
       for(const component of components)expect(page).toContain(`<${component}`);
     }
-    const card=read('app/admin/attendance-policy/work-schedule-overtime-card.tsx');
-    expect(card).toContain('StatutoryComponentForm');expect(card).toContain('employmentsWithoutBackupShift');
-    expect(card).not.toContain('<RegisteredDevicesCard');
+    // a7d320fa — the Work Schedule & Overtime Rates page is a guarded redirect; its parts are on these screens.
+    const removed=read('app/admin/attendance/settings/work-schedule-overtime/page.tsx');
+    expect(removed).toMatch(/await scopedAdmin\(\);\s*redirect\(removedWorkScheduleOvertimeRedirect\(/);
+    expect(read('app/admin/attendance-policy/backup-shift-coverage-card.tsx')).toContain('employmentsWithoutBackupShift');
+    expect(read('app/admin/attendance/shift-form.tsx')).toContain('<ShiftPaySettings');
+    expect(read('app/payroll/configuration/ot/page.tsx')).toContain('lockedBody="ot"');
     expect(read('app/admin/attendance-policy/registered-devices-card.tsx')).toContain('revokeDeviceAction');
     expect(read('app/admin/attendance-policy/company-policy-card.tsx')).toContain('<WorkScheduleForm');
     const form=read('app/admin/attendance-policy/schedule/work-schedule-form.tsx');
@@ -383,7 +386,7 @@ describe('af7a8eb4 — Attendance screen layout', () => {
     expect(admin).toContain('const backTo = SCHEDULE_TAB;');
     expect(admin, 'no query string on the policy return path').not.toContain('SCHEDULE_TAB}?tab=');
     expect(read('app/admin/attendance-policy/device-actions.ts')).toContain('const LIST = REGISTERED_DEVICES;');
-    expect(read('app/admin/attendance-policy/work-schedule-overtime-card.tsx')).toContain('returnTo={WORK_SCHEDULE_OVERTIME}');
+    expect(read('app/payroll/configuration/ot/page.tsx')).toContain('returnTo={SELF}');
   });
 });
 

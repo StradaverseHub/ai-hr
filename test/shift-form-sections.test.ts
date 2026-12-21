@@ -109,10 +109,12 @@ describe('r429 (f6819e19) — the redesigned Shift form still posts every field 
     expect(TIME_FIELDS, 'the per-row Flexible tick must render').toContain("t('breakFlexibleLabel')");
   });
 
-  it('the pay editor stays mounted at its dedicated destination, while basic shift saves omit pay fields',()=>{
+  it('the pay editor is a separate form on the shift page, while basic shift saves omit pay fields',()=>{
     expect(stripComments(FORM)).not.toContain('<ShiftOtWindowFields');
     expect(PAY_FORM).toContain('<ShiftOtWindowFields');expect(PAY_FORM).toContain('saveShiftPayAction');
-    expect(read('app/admin/attendance/settings/work-schedule-overtime/page.tsx')).toContain('<ShiftPaySettings');
+    // a7d320fa — section 4 of the shift's own page: after the shift form closes, never inside it.
+    const body=stripComments(FORM);expect(body).toContain('{editing && <ShiftPaySettings');
+    expect(body.indexOf('<ShiftPaySettings')).toBeGreaterThan(body.indexOf('</form>'));
     const start=ACTIONS.indexOf('function shiftFields('),end=ACTIONS.indexOf('const errTarget',start);expect(start).toBeGreaterThanOrEqual(0);expect(end).toBeGreaterThan(start);
     const fields=stripComments(ACTIONS.slice(start,end));expect(fields.length).toBeGreaterThan(1000);
     expect(fields).not.toContain('differential');expect(fields).not.toContain('otWindows');expect(OT_FIELDS).toContain('name="otWindows"');

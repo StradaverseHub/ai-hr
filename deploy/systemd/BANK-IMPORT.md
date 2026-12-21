@@ -471,6 +471,21 @@ directory. If activation is interrupted after a complete drain, a later `upgrade
 other existing attempt refuses into the normal administrator recovery. `check` runs every admission check without
 touching the worker. Neither mode restarts the web, edits configuration or grants acceptance.
 
+**Release retention (ADR-0185 amendment, 19 December 2026).** Each release unpacks about 1.1 GB into
+`/opt/aihr-import/releases/<source>`. After a successful `upgrade` the helper keeps only the new release and the
+worker source it just replaced (`previousWorkerSource`, for rollback), and removes the others. It prunes only after
+`activate` returned (three stable observations and the receipt) and `signed-upgrade.json` is written, and only when a
+fresh read shows the unit names the new release, the live service runs it active with no restart, the new receipt
+names the running PID, and an optional `/opt/aihr-import/current` link points at it. A candidate must be a direct
+child named as a 40-hex source, a real root-owned directory (never a link, which is not followed) with a
+`worker-install-v2.json` receipt. Odd names, links, plain files and releases without a receipt (left for
+administrator recovery) are listed under `retained` and never touched. Each removed release is first renamed into
+the root-private `/opt/aihr-import/signed-upgrade-work/` and then deleted; an interrupted delete is finished by the
+next upgrade. Attempt records under `/opt/aihr-import/upgrades/` stay. The output's `releasePrune` reports `kept`,
+`removed`, `retained`, free bytes before and after, and `error`. A pruning failure or refusal is reported there and
+never fails or rolls back the upgrade (`activated: true` still). `check` never prunes, and there is no new mode or
+argument. The helper's bytes change, so the owner reinstalls it with password sudo and a new sudoers digest, as below.
+
 **Each release (sessions, no password).** After the web arrived under the held lease, or in the resume-after-activation
 state above (lease `installing`):
 

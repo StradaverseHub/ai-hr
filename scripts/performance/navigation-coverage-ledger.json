@@ -1750,6 +1750,15 @@
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
     },
     {
+      "id": "submenu.statutory.ot",
+      "sourceOwner": "lib/navigation/module-submenus.ts",
+      "sourceKey": "submenu.statutory.ot",
+      "declaredHref": "/payroll/configuration/ot",
+      "status": "uncovered",
+      "owner": "lib/navigation/module-submenus.ts",
+      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
+    },
+    {
       "id": "submenu.leaveInquiry.balances",
       "sourceOwner": "lib/navigation/module-submenus.ts",
       "sourceKey": "submenu.leaveInquiry.balances",

@@ -12,6 +12,7 @@ import {randomBytes,randomUUID} from 'node:crypto';
 import {hostname} from 'node:os';
 import type postgres from 'postgres';
 import {withBackgroundDatabaseWork} from '../db/workload';
+import {observeSecondConnections,type SecondConnectionUse} from '../db/permit-observation';
 import {DatabaseAdmissionError} from '../db/admission';
 import {withTenant,bootstrapTenantTx,tenantSessionIdentity,type SessionContext,type Tx} from '../db/client';
 import {appendEvent,actorOf} from '../db/events';
@@ -233,9 +234,14 @@ export async function runBulkJobTick(owner:postgres.Sql,options:BulkJobWorkerOpt
    // Bind a fresh capability to this lease: only this worker can now write the job through the definers.
    const [bound]=await claimStep(connection<{ok:boolean}[]>`select app.bulk_job_lease_capability(${job.id}::uuid,${token}::uuid,${claimed.capability}) as ok`,'the lease capability');
    if(bound?.ok){
-    const unitStarted=performance.now();
-    try{await withBackgroundDatabaseWork(()=>processClaimed(connection,handlers.get(job.kind)!,claimed));}
-    finally{recordUnitTiming(job,claimed.metrics,performance.now()-unitStarted);}
+    const unitStarted=performance.now();const second:SecondConnectionUse={requests:0,timeouts:0};
+    try{await withBackgroundDatabaseWork(()=>observeSecondConnections(second,()=>processClaimed(connection,handlers.get(job.kind)!,claimed)));}
+    finally{
+     recordUnitTiming(job,claimed.metrics,performance.now()-unitStarted);
+     // Running totals, like workMs: they only grow, so the release's greatest() merge keeps them correct.
+     if(second.requests)claimed.metrics.secondConnectionRequests=(Number(job.metrics?.secondConnectionRequests)||0)+second.requests;
+     if(second.timeouts)claimed.metrics.secondConnectionTimeouts=(Number(job.metrics?.secondConnectionTimeouts)||0)+second.timeouts;
+    }
    }
   }catch(error){if(error instanceof OwnerConnectionUnresponsive)unresponsive=true;throw error;}
   finally{if(!unresponsive){
@@ -370,8 +376,18 @@ const WAIT_SECONDS=2;
 async function waitLater(connection:postgres.ReservedSql,c:Claimed){
  await connection`update bulk_job set not_before=now()+make_interval(secs=>${WAIT_SECONDS}),updated_at=now() where id=${c.job.id}::uuid and lease_token=${c.token}::uuid`;
 }
+/** One more transient refusal. Connection timeouts in a row are also recorded on the job's metrics, for measuring only
+ * (docs/adr/2026-12-20-bulk-job-timeout-recording.md): no limit reads them. `connectionTimeoutStreak` counts only while
+ * `connectionTimeoutAt`, the retry number it was written at, is still the job's retry number. Progress resets that number to
+ * 0 and any other refusal removes the pair, so the next timeout starts again at 1. `connectionTimeoutLongest` is kept. */
 async function retryLater(connection:postgres.ReservedSql,handler:WorkerHandler,c:Claimed,error:unknown){
- const [row]=await connection<{transient_retries:number}[]>`update bulk_job set transient_retries=transient_retries+1,
+ const timedOut=error instanceof DatabaseAdmissionError&&error.code==='queue-timeout';
+ const streak=connection`(case when (metrics->>'connectionTimeoutAt')::int=transient_retries then coalesce((metrics->>'connectionTimeoutStreak')::int,0) else 0 end+1)`;
+ const recorded=timedOut
+  ?connection`metrics||jsonb_build_object('connectionTimeoutStreak',${streak},'connectionTimeoutAt',transient_retries+1,
+    'connectionTimeoutLongest',greatest(coalesce((metrics->>'connectionTimeoutLongest')::int,0),${streak}))`
+  :connection`metrics-'connectionTimeoutStreak'-'connectionTimeoutAt'`;
+ const [row]=await connection<{transient_retries:number}[]>`update bulk_job set transient_retries=transient_retries+1,metrics=${recorded},
    not_before=now()+make_interval(secs=>least(5.0,0.05*power(2,least(transient_retries,7)))),updated_at=now()
   where id=${c.job.id}::uuid and lease_token=${c.token}::uuid returning transient_retries`;
  if((row?.transient_retries??0)<MAX_TRANSIENT_RETRIES)return;

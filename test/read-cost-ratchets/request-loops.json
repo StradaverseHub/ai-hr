@@ -3,7 +3,6 @@
  "app/admin/attendance-allowance/[policyId]/page.tsx": 1,
  "app/admin/attendance-policy/offline-clocking-data.ts": 1,
  "app/admin/attendance-policy/policy-last-updated.ts": 1,
- "app/admin/attendance-policy/shift-pay-settings.tsx": 1,
  "app/admin/attendance/schedule/clock-policy-options.ts": 1,
  "app/admin/claims/page.tsx": 1,
  "app/admin/leave-config/approval-chains/page.tsx": 1,

@@ -14,8 +14,9 @@ import { deleteHolidayAction } from '../actions';
 import { HolidayDialog, type HolidayDialogFilter, type HolidayDialogLabels, type HolidayDialogOption } from './holiday-dialog';
 import { holidayStatesByCountry } from './holiday-state-options';
 import { HolidayPackLoad } from './holiday-pack-load';
+import { HolidayPackJobProgress, type HolidayPackJobView } from './holiday-pack-job-progress';
 import { BulkJobWatch } from '@/components/bulk-job-watch';
-import { bulkJobActive } from '@/lib/bulk-job';
+import { bulkJobActive, type BulkJobActiveState } from '@/lib/bulk-job';
 import { isHolidayPackLoadResult, latestHolidayPackLoadJob, packHolidayYears } from '@/core/holiday-pack-load';
 
 import { todayInKualaLumpur } from '@/lib/hr-date';
@@ -115,6 +116,17 @@ export default async function HolidaysPage({
   const packYears = countries.includes('MY') ? packHolidayYears('MY').filter((y) => y >= Number(today.slice(0, 4))) : [];
   const packResult = packJob && isHolidayPackLoadResult(packJob.result) ? packJob.result : null;
   const packRunning = !!packJob && bulkJobActive(packJob.state);
+  const packProgress: HolidayPackJobView | null = packJob && packRunning
+    ? {
+        id: packJob.id,
+        state: packJob.state as BulkJobActiveState,
+        stepsDone: packJob.steps_done,
+        stepsTotal: packJob.steps_total,
+        waiting: packJob.transient_retries > 0,
+        stopRequested: packJob.cancel_requested_at !== null,
+      }
+    : null;
+  const packStoppedAdded = packJob?.state === 'cancelled' ? Number(packJob.counters?.added ?? 0) : 0;
   const countryCodes = countries.length ? countries : ['MY'];
   const countryOptions = countryCodes.map((c) => ({ value: c, label: countryName(c) }));
   const defaultCountry = country ?? countryCodes[0];
@@ -237,16 +249,26 @@ export default async function HolidaysPage({
           {packJob && (
             <div className="space-y-3 border-t border-border p-4" data-testid="holiday-pack-job" data-state={packJob.state}>
               <BulkJobWatch running={packRunning} />
-              <p className="text-sm font-medium">
-                {packRunning
-                  ? t('packLoad.jobRunning', { done: packJob.steps_done, total: packJob.steps_total })
-                  : packJob.state === 'completed'
+              {packProgress ? (
+                <HolidayPackJobProgress job={packProgress} />
+              ) : (
+                <p className="text-sm font-medium">
+                  {packJob.state === 'completed'
                     ? t('packLoad.jobCompleted')
                     : packJob.state === 'cancelled'
                       ? t('packLoad.jobCancelled')
                       : t('packLoad.jobFailed')}
-              </p>
-              {packJob.error && <ErrorBanner message={packJob.error} />}
+                </p>
+              )}
+              {/* A stopped load has no result (finalize never ran): say what it kept. Its stored error is only
+                  "Stopped at your request." in English, so the translated lines stand in for it. */}
+              {packJob.state === 'cancelled' ? (
+                <p className="text-sm" data-testid="holiday-pack-stopped">
+                  {packStoppedAdded > 0 ? t('packLoad.stoppedKept', { count: packStoppedAdded }) : t('packLoad.stoppedNone')}
+                </p>
+              ) : (
+                packJob.error && <ErrorBanner message={packJob.error} />
+              )}
               {packResult && (
                 <>
                   <p className="text-sm">

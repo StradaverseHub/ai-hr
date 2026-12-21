@@ -6,6 +6,7 @@ import { AttendanceSettingsNavigation } from '@/components/attendance-settings-n
 import { PageHeader, ErrorBanner, pageWideCls } from '@/components/ui';
 import { listAttendancePolicies } from '@/core/attendance';
 import { CompanyPolicyCard,CompanyPolicyEditPanel,CompanyPolicyViewPanel } from '../../../attendance-policy/company-policy-card';
+import { BackupShiftCoverageCard } from '../../../attendance-policy/backup-shift-coverage-card';
 import { policyLastUpdated } from '../../../attendance-policy/policy-last-updated';
 import { resolveSchedulePanel, SCHEDULE_PANEL_ANCHOR } from '../../../attendance-policy/schedule-panel';
 export default async function CompanyPolicies({searchParams}:{searchParams:Promise<{error?:string;policy?:string;viewPolicy?:string}>}) {
@@ -17,5 +18,6 @@ export default async function CompanyPolicies({searchParams}:{searchParams:Promi
  {!panel&&<ErrorBanner message={sp.error}/>}
  <CompanyPolicyCard companies={companies} policies={policies} lastUpdated={lastUpdated}/>
  {panel&&company&&policy&&<section id={SCHEDULE_PANEL_ANCHOR} className="scroll-mt-6">{panel.kind==='policy-edit'?<CompanyPolicyEditPanel company={company} policy={policy} error={sp.error}/>:<CompanyPolicyViewPanel company={company} policy={policy} error={sp.error}/>}</section>}
+ <BackupShiftCoverageCard s={s} companyIds={ids}/>
  </div>;
 }

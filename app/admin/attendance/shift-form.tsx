@@ -10,6 +10,7 @@ import { SectionCard, LabelValue, LabelValueList } from '@/components/ui/section
 import { ShiftTimeFields } from '@/components/shift-time-fields';
 import { ShiftColorPicker } from '@/components/shift-color-picker';
 import { scheduleGroupSectionHref } from './schedule/sections';
+import { ShiftPaySettings } from '../attendance-policy/shift-pay-settings';
 import { createShiftAction, updateShiftAction } from './shift-actions';
 
 const LIST = '/admin/attendance';
@@ -35,7 +36,7 @@ export type ShiftRuleOption = Awaited<ReturnType<typeof listAttendanceRules>>[nu
  * days it is worked is set by its Schedule Group." (the reporter's own words, from the mockup header).
  *
  * ── D1-D8 OF THE APPROVED PLAN, IN ONE PLACE ─────────────────────────────────────────────────────────────
- * THREE sections now, not four, plus a closed fourth:
+ * THREE sections in the shift form, then a fourth with its own:
  *   1. SHIFT INFORMATION — name, label (code), colour, description, category, and — READ ONLY — the
  *      Schedule Group this shift belongs to and the working days actually in force, with a link to change
  *      them on the Group's own page. (components/ui/section-card.tsx LabelValueList/LabelValue, the r427
@@ -45,8 +46,8 @@ export type ShiftRuleOption = Awaited<ReturnType<typeof listAttendanceRules>>[nu
  *      accepted clocking and the daily cut-off.                       (components/shift-time-fields.tsx)
  *   3. BREAKS — an always-visible table, one row per break, Flexible as the ONE way to set a break.
  *                                                                      (components/shift-time-fields.tsx)
- *   4. OVERTIME AND PAY FOR THIS SHIFT — the overtime schedule and the shift premium, behind a closed
- *      <details> that stays MOUNTED (never a conditional render — see the note below).
+ *   4. OVERTIME AND PAY FOR THIS SHIFT — the overtime schedule and the shift premium. A SEPARATE form with
+ *      its own save (a7d320fa, ../attendance-policy/shift-pay-settings.tsx), so the shift form never posts them.
  *
  * GONE (D1/D2/D3/D4): the Mon–Sun working-day row (now the Schedule Group's own "Working Days" section),
  * the Schedule Group picker (now the Group's own "Shifts in this group" — changed FROM the group, not the
@@ -58,9 +59,7 @@ export type ShiftRuleOption = Awaited<ReturnType<typeof listAttendanceRules>>[nu
  * a FULL-ROW OVERWRITE for the fields still on screen; every field that left the screen (the week, the
  * group, the three reference boxes, the whole-shift switch) now PRESERVES on an absent post
  * (core/roster.ts normalizeShiftInput), the same undefined-means-preserve contract 88e94371 established for
- * otRule / ruleId. The overtime schedule stays MOUNTED behind its <details> for the same old reason: a
- * <details> hides children without unmounting them, and a conditional render would delete every window on
- * the next save.
+ * otRule / ruleId.
  *
  * Server component: it RENDERS ShiftTimeFields and ShiftOtWindowFields as JSX (never imports+calls them),
  * keeping the RSC boundary clean.
@@ -225,6 +224,9 @@ export async function ShiftForm({
           </Link>
         </div>
       </form>
+
+      {/* ── SECTION 4 · OVERTIME AND PAY (a7d320fa) — its own form and save; a new shift has it once it is added. */}
+      {editing && <ShiftPaySettings shift={editing} otWindows={otWindows} />}
 
       <div className="space-y-1">
         <p className="text-xs text-muted-foreground">{t('breakPaidHint')}</p>

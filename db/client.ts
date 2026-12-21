@@ -14,6 +14,7 @@ import {createBackgroundReadAdmission} from './background-read-admission';
 import {createTenantWriteAdmission} from './tenant-write-admission';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {cancelStatementsAtDeadline,currentDatabaseReadDeadline,currentDatabaseWorkload,databaseReadSignal,inIdempotentDatabaseRead,withBackgroundDatabaseWork} from './workload';
+import {observedPermit} from './permit-observation';
 import {applicationDatabaseBudget,databaseAdmissionShares,databaseConnectionLifetime} from './capacity';
 import {applicationDatabaseUrl} from './pooling';
 import {executePrepared} from './prepared-read';
@@ -243,10 +244,11 @@ export function createDb(connectionString: string, options?: { max?: number; adm
   }) as typeof client;
   const snapshotDb = drizzle(snapshotClient);
   const configuredPoolMax = client.options.max;
+  const backgroundCapacity = Math.max(1, Math.floor(configuredPoolMax / 4));
   let admission = admissionByPool.get(client);
   if (!admission) {
     admission = createDatabaseAdmission({capacity: configuredPoolMax,
-      backgroundCapacity: Math.max(1, Math.floor(configuredPoolMax / 4)), maxWaiting: applicationBudget.maxWaiting,
+      backgroundCapacity, maxWaiting: applicationBudget.maxWaiting,
       maxBackgroundWaiting:Math.floor(applicationBudget.maxWaiting/4),waitMs: options?.admissionWaitMs ?? applicationBudget.waitMs,
       ...databaseAdmissionShares(configuredPoolMax,applicationBudget.maxWaiting,applicationBudget.role)});
     admissionByPool.set(client, admission);
@@ -254,7 +256,7 @@ export function createDb(connectionString: string, options?: { max?: number; adm
   const poolAdmission = admission;
   /** This pool's permit for one unit of work, asked for again after a refusal where retriesAdmission allows it. */
   function admit(tenant: string, workload: DatabaseWorkload, signal?: AbortSignal, options?: { ignoreTenantCap?: boolean }): Promise<() => void> {
-    const acquire = () => poolAdmission.acquire(tenant, workload, signal, options);
+    const acquire = () => observedPermit(poolAdmission, workload, backgroundCapacity, () => poolAdmission.acquire(tenant, workload, signal, options));
     return retriesAdmission(workload) ? retryAdmissionRefusal(acquire, signal) : acquire();
   }
   let backgroundReads=backgroundReadsByPool.get(client);
@@ -464,7 +466,8 @@ export function createDb(connectionString: string, options?: { max?: number; adm
           // join's further carriers are nested in the first exactly as a fallback owner is, so one request holds at most
           // the pool size, one carrier for the page and its concurrent fallbacks: never more than its owners would hold
           // with the join off.
-          release = await poolAdmission.acquire(ctx.tenantId, currentDatabaseWorkload(), readSignal, nestedInTenant(ctx.tenantId));
+          const workload = currentDatabaseWorkload();
+          release = await observedPermit(poolAdmission, workload, backgroundCapacity, () => poolAdmission.acquire(ctx.tenantId, workload, readSignal, nestedInTenant(ctx.tenantId)));
           held = true; permits.held++;
           const control: { current?: SharedReadCarrierControl } = {};
           const carrierClient = new Proxy(client!, { get(target, property, receiver) {
