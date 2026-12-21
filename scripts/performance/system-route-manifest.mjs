@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 export const aiCentreRoutes=Object.freeze(['/assistant','/policies','/assistant?view=how','/assistant?view=privacy','/assistant?view=tools']);
 export const attendanceReadRoutes=Object.freeze(['/attendance','/attendance/daily']);
 export const architectureHrReadRoutes=Object.freeze(['/analytics','/roster','/admin/job-descriptions']);
-const aiAdminRoutes=['/assistant?view=insights','/control-tower/loops','/control-tower/loops/payroll-cycle','/control-tower/exceptions','/control-tower/readiness','/control-tower/agents','/control-tower/agents/features','/control-tower/agents/assistant','/control-tower/agents/allowances','/control-tower/agents/runs'];
+const aiAdminRoutes=['/assistant?view=insights','/control-tower/loops','/control-tower/loops/payroll-cycle','/control-tower/exceptions','/control-tower/readiness','/control-tower/agents','/control-tower/agents/features','/control-tower/agents/assistant','/control-tower/agents/allowances','/control-tower/agents/runs','/control-tower/teams'];
 export const employeeRoutes=Object.freeze([
  ...aiCentreRoutes,...attendanceReadRoutes,
  '/','/me','/claims','/leave','/attendance/individual','/me/payslip','/notices','/performance/home','/lifecycle',
