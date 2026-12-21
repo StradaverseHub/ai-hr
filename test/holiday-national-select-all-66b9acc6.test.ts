@@ -72,6 +72,13 @@ describe('66b9acc6 stage 3 — every state ticked is National; nothing ticked is
     expect(rows[0]).toMatchObject({ id: created.id, state: null, holidaySetId: null, name: 'Fictional Merdeka' });
   });
 
+  it('all 16 plus an unknown label is refused, not quietly made National', async () => {
+    await expect(
+      createHoliday(ctx, { country: 'MY', holidayDate: '2027-08-30', name: 'Fictional Atlantis', states: [...ALL, 'Atlantis'] }),
+    ).rejects.toThrow(/Unknown state/);
+    expect(await rowsOf()).toHaveLength(0);
+  });
+
   it('15 ticked writes 15 state rows in one set', async () => {
     const created = await createHoliday(ctx, { country: 'MY', holidayDate: '2027-09-01', name: 'Fictional Most States', states: ALL_BUT_SABAH });
     const rows = await rowsOf();

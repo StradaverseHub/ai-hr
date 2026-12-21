@@ -1884,7 +1884,9 @@ function holidayScopeStates(
 function nationalWhenEveryPackState(scopes: (string | null)[], country: string): (string | null)[] {
   const pack = statesForCountries([country]);
   if (!pack.size || scopes.includes(null)) return scopes;
-  return scopes.length >= pack.size && [...pack].every((st) => scopes.includes(st)) ? [null] : scopes;
+  // Exactly the pack: an unknown label alongside is left for the writer to refuse, never silently dropped.
+  const named = new Set(scopes);
+  return named.size === pack.size && [...named].every((st) => st !== null && pack.has(st)) ? [null] : scopes;
 }
 
 /** 2f9fa1de — National together with a state for the same holiday on the same date is a duplicate: a national row
