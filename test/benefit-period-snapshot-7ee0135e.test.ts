@@ -36,7 +36,7 @@ import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { createMovementEvent, movementHistory, reverseMovementEvent } from '../core/movement';
 import { createEligibilityRule, createEntitlementTemplate } from '../core/entitlement-template';
-import { PROFILE_RECALC_REASON_PREFIX, reprojectEntitlementForEmployment } from '../core/leave';
+import { PROFILE_RECALC_REASON_PREFIX, openLeaveYear, reprojectEntitlementForEmployment } from '../core/leave';
 import { sweepDueMovements } from '../core/movement-apply';
 import { benefitEffectivePeriodsFor } from '../core/benefit-effective';
 import { employeeAssignmentOverviewFor } from '../core/read';
@@ -46,6 +46,7 @@ import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base 
 
 const HIRED = '2024-01-01';
 const PROMOTED = '2025-12-31';
+const PARITY_AS_OF = '2026-06-30';
 const BANDS = [{ fromYears: 0, toYears: null, days: 14 }];
 const BANDS_JG2 = [{ fromYears: 0, toYears: null, days: 18 }];
 
@@ -121,8 +122,11 @@ describe('7ee0135e Stage 2 · the outgoing period is recorded inside the movemen
     const run = async (code: string, off: boolean) => {
       toggle.off = off;
       const id = await hire(code);
+      // The 2026 leave year is opened on JG1 (14 days), so the backdated promotion to JG2 (18 days) has a posted
+      // entitlement to correct: the recompute must post a profile-recalc ledger row and an audit row.
+      await openLeaveYear(adminCtx(b), { year: 2026, employmentIds: [id] });
       await promote(id);
-      await reprojectEntitlementForEmployment(adminCtx(b), { employmentId: id, trigger: 'movement_recorded', gradeBefore: { gradeId: jg1 }, changeEffectiveOn: PROMOTED });
+      await reprojectEntitlementForEmployment(adminCtx(b), { employmentId: id, asOf: PARITY_AS_OF, trigger: 'movement_recorded', gradeBefore: { gradeId: jg1 }, changeEffectiveOn: PROMOTED });
       toggle.off = false;
       const ledger = await owner.db.select().from(schema.leaveLedger).where(eq(schema.leaveLedger.employmentId, id));
       const audit = await owner.db.select().from(schema.leaveEntitlementRecalcAudit).where(eq(schema.leaveEntitlementRecalcAudit.employmentId, id));
