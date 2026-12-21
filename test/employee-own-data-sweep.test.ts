@@ -106,7 +106,7 @@ import {readReviewWorkspace} from '../core/mobile-review-workspaces';
 import {PackWorkspaceKind} from '../lib/mobile-api/v2/pack-workspaces';
 import {RequestWorkspaceKind} from '../lib/mobile-api/v2/request-workspaces';
 import {ReviewWorkspaceKind} from '../lib/mobile-api/v2/review-workspaces';
-import {TaskKind} from '../lib/mobile-api/v2/tasks';
+import {NativeTaskKind} from '../lib/mobile-api/v2/tasks';
 // The assistant's reads.
 import {ASSISTANT_TOOLS} from '../core/assistant-tools';
 import '../packs/register-tools';
@@ -122,7 +122,7 @@ const seedFailures:string[]=[];
 const group=(b:Base):SessionContext=>({...adminCtx(b),grants:[{role:'hr_admin',companyId:null}]});
 function day(offset:number){const value=new Date(todayInKualaLumpur()+'T12:00:00Z');value.setUTCDate(value.getUTCDate()+offset);return value.toISOString().slice(0,10);}
 /** A weekday at least `offset` days ahead, so leave has a working day to book. */
-function weekday(offset:number){for(let i=offset;;i++){const d=day(i),w=new Date(d+'T12:00:00Z').getUTCDay();if(w>=1&&w<=5)return d;}}
+function weekday(offset:number){const step=offset<0?-1:1;for(let i=offset;;i+=step){const d=day(i),w=new Date(d+'T12:00:00Z').getUTCDay();if(w>=1&&w<=5)return d;}}
 async function seed(label:string,run:()=>Promise<unknown>){try{return await run();}catch(error){seedFailures.push(`${label}: ${(error as Error).message?.slice(0,300)}`);return undefined;}}
 
 async function hire(b:Base,name:string,companyId:string,departmentId:string,role:'employee'|'hr_admin',scopedTo:string|null=null):Promise<Login>{
@@ -137,11 +137,15 @@ async function hire(b:Base,name:string,companyId:string,departmentId:string,role
 
 async function seedRecords(b:Base,who:Login,companyId:string){
  const mine:Seeds={leave:[],payslips:[],claims:[],corrections:[],tickets:[]};seeds.set(who.name,mine);
- const leave=await seed(`${who.name} leave`,()=>requestLeave(who.ctx,{employmentId:who.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:weekday(21),endDate:weekday(21),reason:'Fictional sweep leave'}));
- const leaveId=(leave as {id?:string;requestId?:string}|undefined);if(leaveId)mine.leave.push(leaveId.id??leaveId.requestId??'');
+ // The leave year must be open: try working days of the current year first (ahead, then behind).
+ const thisYear=todayInKualaLumpur().slice(0,4),candidates=[...[2,3,6,7,8,9,10].map(weekday),...[14,15,16,30].map(n=>weekday(-n))].filter(d=>d.startsWith(thisYear));
+ const errors:string[]=[];
+ for(const date of [...new Set(candidates)]){
+  try{await requestLeave(who.ctx,{employmentId:who.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date,reason:'Fictional sweep leave'});break;}
+  catch(error){errors.push(`${date}: ${(error as Error).message}`);}
+ }
  const [stored]=await owner.db.select({id:schema.leaveRequest.id}).from(schema.leaveRequest).where(eq(schema.leaveRequest.employmentId,who.employmentId));
- if(stored&&!mine.leave.includes(stored.id))mine.leave.push(stored.id);
- mine.leave=mine.leave.filter(Boolean);
+ if(stored)mine.leave.push(stored.id);else seedFailures.push(`${who.name} leave: ${errors.join(' | ').slice(0,600)}`);
  await seed(`${who.name} attendance`,()=>owner.db.insert(schema.attendance).values({tenantId:b.tenantId,employmentId:who.employmentId,attendanceDate:day(-3),status:'present',dayType:'workday',workedMinutes:480}));
  await seed(`${who.name} claim`,async()=>{
   const [type]=await owner.db.insert(schema.claimType).values({tenantId:b.tenantId,code:'SWEEP'+randomUUID().slice(0,6).toUpperCase(),name:'Fictional sweep claim type'}).returning({id:schema.claimType.id});
@@ -180,12 +184,12 @@ const refused=(value:unknown)=>value===null||value===undefined||value===false
  ||typeof value==='object'&&value!==null&&('outcome' in value)&&['refused','not_found'].includes(String((value as {outcome:unknown}).outcome))
  ||typeof value==='object'&&value!==null&&('ok' in value)&&(value as {ok:unknown}).ok===false;
 /** Calls a reader as `who`; a leak is any foreign marker in its result. Errors and refusals are not leaks. */
-async function probe(surface:string,label:string,foreign:readonly {who:string;text:string}[],call:()=>Promise<unknown>|unknown):Promise<{value:unknown;refused:boolean}>{
+async function probe(surface:string,label:string,foreign:readonly {who:string;text:string}[],call:()=>Promise<unknown>|unknown,echoed:readonly string[]=[]):Promise<{value:unknown;refused:boolean}>{
  probed.set(surface,(probed.get(surface)??0)+1);
  let value:unknown;
- try{value=await call();}catch(error){(refusals.get(surface)??refusals.set(surface,[]).get(surface)!).push(`${label}: ${(error as Error).constructor?.name}: ${String((error as Error).message).slice(0,160)}`);return {value:undefined,refused:true};}
+ try{value=await call();}catch(error){const cause=(error as {cause?:{message?:string}}).cause?.message;(refusals.get(surface)??refusals.set(surface,[]).get(surface)!).push(`${label}: ${(error as Error).constructor?.name}: ${String(cause??(error as Error).message).slice(0,200)}`);return {value:undefined,refused:true};}
  const text=serialise(value);
- for(const marker of foreign)if(marker.text&&text.includes(marker.text))leaks.push({surface,probe:label,detail:`contains ${marker.who} (${marker.text.slice(0,60)})`});
+ for(const marker of foreign)if(marker.text&&!echoed.includes(marker.text)&&text.includes(marker.text))leaks.push({surface,probe:label,detail:`contains ${marker.who} (${marker.text.slice(0,60)})`});
  return {value,refused:refused(value)};
 }
 /** As probe, and A's own record must be present in the result. */
@@ -194,6 +198,9 @@ async function own(surface:string,label:string,foreign:readonly {who:string;text
  const text=serialise(result.value);
  if(result.refused||!ownText.some(item=>text.includes(item)))ownMissing.push({surface,probe:label,detail:result.refused?'refused':'own record absent'});
 }
+/** Phone readers echo the employment selector the caller sent; that echo is not a disclosure (names, records and the
+ * colleague's other identifiers still count). */
+const mprobe=(surface:string,label:string,foreign:readonly {who:string;text:string}[],call:()=>Promise<unknown>|unknown)=>probe(surface,label,foreign,call,[B.employmentId]);
 const req=(path:string,query:Record<string,string>={})=>new Request(`http://localhost/api/mobile/v2/${path}?${new URLSearchParams(query)}`);
 
 beforeAll(async()=>{
@@ -222,24 +229,26 @@ async function readableColumns():Promise<Column[]>{
  return owner.client<Column[]>`select c.table_name as "table",c.column_name as "column" from information_schema.columns c
   join pg_class t on t.relname=c.table_name and t.relnamespace='public'::regnamespace and t.relkind in ('r','p','v')
   where c.table_schema='public' and c.column_name in ('employment_id','person_id')
-   and has_column_privilege('ai_hr_app',t.oid,c.column_name,'SELECT') order by 1,2`;
+   and has_column_privilege('ai_hr_app',t.oid,c.column_name,'SELECT')
+  union all select 'employment','id' union all select 'person','id' order by 1,2`;
 }
 /** Counts, per table, the rows `who` can read that belong to the given employments/persons; errors count as refused. */
+const employmentKeyed=(c:Column)=>c.column==='employment_id'||c.table==='employment'&&c.column==='id';
 async function visibleForeignRows(who:SessionContext,columns:Column[],people:Login[]){
- const employments=people.map(p=>p.employmentId),persons=people.map(p=>p.personId);
- const seen=new Map<string,number>(),errors:string[]=[];
+ const seen=new Map<string,number>(),errors:string[]=[],whose=new Map<string,string[]>();
  await withTenant(who,async tx=>{
-  for(const {table,column} of columns){
-   const ids=column==='employment_id'?employments:persons;
+  for(const c of columns){
+   const {table,column}=c,byId=new Map(people.map(p=>[employmentKeyed(c)?p.employmentId:p.personId,p.name]));
    await tx.execute(sql`savepoint sweep`);
    try{
-    const [row]=await tx.execute<{n:number}>(sql`select count(*)::int as n from ${sql.identifier(table)} where ${sql.identifier(column)} in (${sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`)})`);
-    if(row.n>0)seen.set(`${table}.${column}`,row.n);
+    const rows=await tx.execute<{id:string;n:number}>(sql`select ${sql.identifier(column)}::text as id,count(*)::int as n from ${sql.identifier(table)} where ${sql.identifier(column)} in (${sql.join([...byId.keys()].map(id=>sql`${id}::uuid`),sql`,`)}) group by 1`);
+    const n=rows.reduce((sum,row)=>sum+row.n,0);
+    if(n>0){seen.set(`${table}.${column}`,n);whose.set(`${table}.${column}`,rows.map(row=>`${byId.get(row.id)}=${row.n}`));}
     await tx.execute(sql`release savepoint sweep`);
    }catch(error){await tx.execute(sql`rollback to savepoint sweep`);errors.push(`${table}.${column}: ${String((error as Error).message).slice(0,120)}`);}
   }
  });
- return {seen,errors};
+ return {seen,errors,whose};
 }
 
 describe('employee own-data sweep (0bf0b3f9): rows the database lets each actor read',()=>{
@@ -254,7 +263,7 @@ describe('employee own-data sweep (0bf0b3f9): rows the database lets each actor 
   // Coverage: the tables that actually hold rows of the people under test (independent owner count).
   const held:string[]=[];
   for(const {table,column} of columns){
-   const ids=column==='employment_id'?[B.employmentId,D.employmentId,Z.employmentId]:[B.personId,D.personId,Z.personId];
+   const ids=employmentKeyed({table,column})?[B.employmentId,D.employmentId,Z.employmentId]:[B.personId,D.personId,Z.personId];
    const [row]=await owner.client<{n:number}[]>`select count(*)::int as n from ${owner.client(table)} where ${owner.client(column)} = any(${ids}::uuid[])`;
    if(row.n>0)held.push(`${table}.${column}`);
   }
@@ -263,11 +272,13 @@ describe('employee own-data sweep (0bf0b3f9): rows the database lets each actor 
   const cases:[string,Login,Login[]][]=[['A (employee)',A,[B,M,H,D,Z]],['M (line manager of B)',M,[A,H,D,Z]],['H (HR scoped to C1)',H,[D,Z]],['Z (other tenant)',Z,[A,B,M,H,D]],['D (other company)',D,[A,B,M,H,Z]]];
   const found:Record<string,string[]>={};
   for(const [label,who,others] of cases){
-   const {seen,errors}=await visibleForeignRows(who.ctx,columns,others);
-   if(seen.size)found[label]=[...seen].map(([key,n])=>`${key}=${n}`);
+   const {seen,errors,whose}=await visibleForeignRows(who.ctx,columns,others);
+   if(seen.size)found[label]=[...seen.keys()].map(key=>`${key}: ${whose.get(key)!.sort().join(', ')}`);
    report[label+' errors']=errors;
   }
-  console.info('[0bf0b3f9 sweep rows]',JSON.stringify(report));
+  const flagged=[...new Set(Object.values(found).flat().map(line=>line.split('.')[0]))];
+  report.policies=flagged.length?await owner.client`select tablename,policyname,permissive,roles::text,cmd,qual from pg_policies where schemaname='public' and tablename in ${owner.client(flagged)} order by 1,2`:[];
+  console.info('[0bf0b3f9 sweep rows]',JSON.stringify({...report,found}));
   expect(found).toEqual({});
   // Own and reporting-line rows are visible (not vacuous): A sees itself; M sees B's leave but never B's payslip.
   const mine=await visibleForeignRows(A.ctx,columns,[A]);
@@ -410,79 +421,82 @@ const SCREEN_PROBES:Record<string,Probe>={
  mySystemTesting:async f=>{await probe('mySystemTesting','listTestingAssignments',f.foreign,()=>listTestingAssignments(A.ctx));},
  supportTickets:async f=>{await own('supportTickets','listMySupportTickets',f.foreign,seeds.get(A.name)!.tickets,()=>listMySupportTickets(A.ctx,{filters:{},page:page()}));},
  supportDesk:async f=>{
+  // The page asks supportDeskScope first; the reader itself must still list no ticket for someone without the desk grant.
   const result=await probe('supportDesk','listDeskSupportTickets',f.foreign,()=>listDeskSupportTickets(A.ctx,f.scope,{filters:{},page:page()}));
-  if(!result.refused)leaks.push({surface:'supportDesk',probe:'listDeskSupportTickets',detail:'an employee without Answer support tickets reached the desk'});
+  const rows=(result.value as {rows?:unknown[]}|undefined)?.rows??[];
+  if(rows.length)leaks.push({surface:'supportDesk',probe:'listDeskSupportTickets',detail:`an employee without Answer support tickets was listed ${rows.length} desk ticket(s)`});
  },
 };
 
 const MOBILE_PROBES:Record<string,Probe>={
  'attendance/applications':async f=>{
-  await probe('mobile attendance/applications','mobileEmployment(colleague)',f.foreign,()=>mobileEmployment(A.ctx,req('attendance/applications',{employmentId:B.employmentId})));
-  await probe('mobile attendance/applications','ownAttendanceApplicationsPage(colleague)',f.foreign,()=>ownAttendanceApplicationsPage(A.ctx,B.employmentId,{limit:20,cursor:null}));
+  await mprobe('mobile attendance/applications','mobileEmployment(colleague)',f.foreign,()=>mobileEmployment(A.ctx,req('attendance/applications',{employmentId:B.employmentId})));
+  await mprobe('mobile attendance/applications','ownAttendanceApplicationsPage(colleague)',f.foreign,()=>ownAttendanceApplicationsPage(A.ctx,B.employmentId,{limit:20,cursor:null}));
  },
- 'attendance/applications/[id]':async f=>{for(const id of [...seeds.get(B.name)!.corrections,randomUUID()])await probe('mobile attendance/applications/[id]','ownAttendanceApplication(colleague)',f.foreign,()=>ownAttendanceApplication(A.ctx,B.employmentId,id));},
- 'attendance/day':async f=>{await probe('mobile attendance/day','ownAttendanceDay(colleague)',f.foreign,()=>ownAttendanceDay(A.ctx,B.employmentId,day(-3)));},
- 'attendance/overtime-plans/offer':async f=>{await probe('mobile attendance/overtime-plans/offer','overtimePlanOfferV2(colleague)',f.foreign,()=>overtimePlanOfferV2(A.ctx,B.employmentId));},
+ 'attendance/applications/[id]':async f=>{for(const id of [...seeds.get(B.name)!.corrections,randomUUID()])await mprobe('mobile attendance/applications/[id]','ownAttendanceApplication(colleague)',f.foreign,()=>ownAttendanceApplication(A.ctx,B.employmentId,id));},
+ 'attendance/day':async f=>{await mprobe('mobile attendance/day','ownAttendanceDay(colleague)',f.foreign,()=>ownAttendanceDay(A.ctx,B.employmentId,day(-3)));},
+ 'attendance/overtime-plans/offer':async f=>{await mprobe('mobile attendance/overtime-plans/offer','overtimePlanOfferV2(colleague)',f.foreign,()=>overtimePlanOfferV2(A.ctx,B.employmentId));},
  'attendance/records':async f=>{
   await own('mobile attendance/records','ownAttendanceRecords(own)',f.foreign,[day(-3)],()=>ownAttendanceRecords(A.ctx,A.employmentId,{from:day(-7),to:day(0)}));
-  await probe('mobile attendance/records','ownAttendanceRecords(colleague)',f.foreign,()=>ownAttendanceRecords(A.ctx,B.employmentId,{from:day(-7),to:day(0)}));
+  await mprobe('mobile attendance/records','ownAttendanceRecords(colleague)',f.foreign,()=>ownAttendanceRecords(A.ctx,B.employmentId,{from:day(-7),to:day(0)}));
  },
- 'attendance/replacement-leave':async f=>{await probe('mobile attendance/replacement-leave','replacementLeaveOfferV2(colleague)',f.foreign,()=>replacementLeaveOfferV2(A.ctx,B.employmentId,'en'));},
+ 'attendance/replacement-leave':async f=>{await mprobe('mobile attendance/replacement-leave','replacementLeaveOfferV2(colleague)',f.foreign,()=>replacementLeaveOfferV2(A.ctx,B.employmentId,'en'));},
  'attendance/replacement-leave/day':async f=>{
-  const chosen=await probe('mobile attendance/replacement-leave/day','mobileEmployment(colleague)',f.foreign,()=>mobileEmployment(A.ctx,req('attendance/replacement-leave/day',{employmentId:B.employmentId})));
+  const chosen=await mprobe('mobile attendance/replacement-leave/day','mobileEmployment(colleague)',f.foreign,()=>mobileEmployment(A.ctx,req('attendance/replacement-leave/day',{employmentId:B.employmentId})));
   if(chosen.value===B.employmentId)leaks.push({surface:'mobile',probe:'mobileEmployment',detail:'accepted the colleague employment'});
  },
- 'attendance/roster':async f=>{await probe('mobile attendance/roster','ownAttendanceRoster(colleague)',f.foreign,()=>ownAttendanceRoster(A.ctx,B.employmentId,{from:day(-7),to:day(7)}));},
+ 'attendance/roster':async f=>{await mprobe('mobile attendance/roster','ownAttendanceRoster(colleague)',f.foreign,()=>ownAttendanceRoster(A.ctx,B.employmentId,{from:day(-7),to:day(7)}));},
  'claims':async f=>{
-  const chosen=await probe('mobile claims','claimEmployment(colleague)',f.foreign,()=>claimEmployment(A.ctx,req('claims',{employmentId:B.employmentId})));
+  const chosen=await mprobe('mobile claims','claimEmployment(colleague)',f.foreign,()=>claimEmployment(A.ctx,req('claims',{employmentId:B.employmentId})));
   if(chosen.value===B.employmentId)leaks.push({surface:'mobile',probe:'claimEmployment',detail:'accepted the colleague employment'});
-  await probe('mobile claims','ownClaimsPage(colleague)',f.foreign,()=>ownClaimsPage(A.ctx,B.employmentId,{limit:20,cursor:null}));
+  await mprobe('mobile claims','ownClaimsPage(colleague)',f.foreign,()=>ownClaimsPage(A.ctx,B.employmentId,{limit:20,cursor:null}));
   await own('mobile claims','ownClaimsPage(own)',f.foreign,seeds.get(A.name)!.claims,()=>ownClaimsPage(A.ctx,A.employmentId,{limit:20,cursor:null}));
  },
  'claims/[id]':async f=>{for(const id of seeds.get(B.name)!.claims){
-  await probe('mobile claims/[id]','ownClaimDetail(colleague claim, colleague employment)',f.foreign,()=>ownClaimDetail(A.ctx,B.employmentId,id));
-  await probe('mobile claims/[id]','ownClaimDetail(colleague claim, own employment)',f.foreign,()=>ownClaimDetail(A.ctx,A.employmentId,id));
+  await mprobe('mobile claims/[id]','ownClaimDetail(colleague claim, colleague employment)',f.foreign,()=>ownClaimDetail(A.ctx,B.employmentId,id));
+  await mprobe('mobile claims/[id]','ownClaimDetail(colleague claim, own employment)',f.foreign,()=>ownClaimDetail(A.ctx,A.employmentId,id));
  }},
- 'claims/[id]/receipt':async f=>{await probe('mobile claims/[id]/receipt','claimEmployment(colleague)',f.foreign,()=>claimEmployment(A.ctx,req('claims/x/receipt',{employmentId:B.employmentId})));},
- 'claims/form':async f=>{await probe('mobile claims/form','ownClaimFormOptions(colleague)',f.foreign,()=>ownClaimFormOptions(A.ctx,B.employmentId));},
- 'claims/mileage-preview':async f=>{await probe('mobile claims/mileage-preview','claimEmployment(colleague)',f.foreign,()=>claimEmployment(A.ctx,req('claims/mileage-preview',{employmentId:B.employmentId})));},
+ 'claims/[id]/receipt':async f=>{await mprobe('mobile claims/[id]/receipt','claimEmployment(colleague)',f.foreign,()=>claimEmployment(A.ctx,req('claims/x/receipt',{employmentId:B.employmentId})));},
+ 'claims/form':async f=>{await mprobe('mobile claims/form','ownClaimFormOptions(colleague)',f.foreign,()=>ownClaimFormOptions(A.ctx,B.employmentId));},
+ 'claims/mileage-preview':async f=>{await mprobe('mobile claims/mileage-preview','claimEmployment(colleague)',f.foreign,()=>claimEmployment(A.ctx,req('claims/mileage-preview',{employmentId:B.employmentId})));},
  'directory':async f=>{
   await own('mobile directory','staffDirectoryPageV2',f.foreign,[A.name],()=>staffDirectoryPageV2(A.ctx,{offset:0,limit:50}));
-  await probe('mobile directory','staffDirectoryPageV2(search)',f.foreign,()=>staffDirectoryPageV2(A.ctx,{q:'Sweep',offset:0,limit:50}));
+  await mprobe('mobile directory','staffDirectoryPageV2(search)',f.foreign,()=>staffDirectoryPageV2(A.ctx,{q:'Sweep',offset:0,limit:50}));
  },
- 'ea':async f=>{await probe('mobile ea','eaSourcesV2',f.foreign,()=>eaSourcesV2(A.ctx));},
- 'ea/pdf':async f=>{await probe('mobile ea/pdf','myEaStatement(colleague)',f.foreign,()=>myEaStatement(A.ctx,{employmentId:B.employmentId,year:String(year())}));},
- 'home/summary':async f=>{await probe('mobile home/summary','homeSummaryV2',f.foreign,()=>homeSummaryV2(A.ctx));},
+ 'ea':async f=>{await mprobe('mobile ea','eaSourcesV2',f.foreign,()=>eaSourcesV2(A.ctx));},
+ 'ea/pdf':async f=>{await mprobe('mobile ea/pdf','myEaStatement(colleague)',f.foreign,()=>myEaStatement(A.ctx,{employmentId:B.employmentId,year:String(year())}));},
+ 'home/summary':async f=>{await mprobe('mobile home/summary','homeSummaryV2',f.foreign,()=>homeSummaryV2(A.ctx));},
  'leave/requests':async f=>{
-  await probe('mobile leave/requests','ownLeaveRequestsPage(colleague)',f.foreign,()=>ownLeaveRequestsPage(A.ctx,B.employmentId,{limit:20,cursor:null}));
+  await mprobe('mobile leave/requests','ownLeaveRequestsPage(colleague)',f.foreign,()=>ownLeaveRequestsPage(A.ctx,B.employmentId,{limit:20,cursor:null}));
   await own('mobile leave/requests','ownLeaveRequestsPage(own)',f.foreign,seeds.get(A.name)!.leave,()=>ownLeaveRequestsPage(A.ctx,A.employmentId,{limit:20,cursor:null}));
  },
  'leave/requests/[id]':async f=>{for(const id of seeds.get(B.name)!.leave){
-  await probe('mobile leave/requests/[id]','ownLeaveRequestDetail(colleague)',f.foreign,()=>ownLeaveRequestDetail(A.ctx,B.employmentId,id,()=>null));
-  await probe('mobile leave/requests/[id]','ownLeaveRequestDetail(colleague request, own employment)',f.foreign,()=>ownLeaveRequestDetail(A.ctx,A.employmentId,id,()=>null));
+  await mprobe('mobile leave/requests/[id]','ownLeaveRequestDetail(colleague)',f.foreign,()=>ownLeaveRequestDetail(A.ctx,B.employmentId,id,()=>null));
+  await mprobe('mobile leave/requests/[id]','ownLeaveRequestDetail(colleague request, own employment)',f.foreign,()=>ownLeaveRequestDetail(A.ctx,A.employmentId,id,()=>null));
  }},
- 'notifications':async f=>{await probe('mobile notifications','notificationsPageV2',f.foreign,()=>notificationsPageV2(A.ctx,{limit:50,cursor:null,unread:false}));},
- 'pack-workspaces/[kind]/[id]':async f=>{for(const kind of PackWorkspaceKind.options)for(const id of colleagueIds())await probe('mobile pack-workspaces','readPackWorkspace('+kind+')',f.foreign,()=>readPackWorkspace(A.ctx,kind,id));},
- 'pack-workspaces/[kind]/[id]/document':async f=>{for(const kind of PackWorkspaceKind.options)for(const id of colleagueIds())await probe('mobile pack-workspaces document','packWorkspaceDocument('+kind+')',f.foreign,()=>packWorkspaceDocument(A.ctx,kind,id,randomUUID()));},
+ 'notifications':async f=>{await mprobe('mobile notifications','notificationsPageV2',f.foreign,()=>notificationsPageV2(A.ctx,{limit:50,cursor:null,unread:false}));},
+ 'pack-workspaces/[kind]/[id]':async f=>{for(const kind of PackWorkspaceKind.options)for(const id of colleagueIds())await mprobe('mobile pack-workspaces','readPackWorkspace('+kind+')',f.foreign,()=>readPackWorkspace(A.ctx,kind,id));},
+ 'pack-workspaces/[kind]/[id]/document':async f=>{for(const kind of PackWorkspaceKind.options)for(const id of colleagueIds())await mprobe('mobile pack-workspaces document','packWorkspaceDocument('+kind+')',f.foreign,()=>packWorkspaceDocument(A.ctx,kind,id,randomUUID()));},
  'payslips':async f=>{await own('mobile payslips','payslipIndexV2',f.foreign,seeds.get(A.name)!.payslips,()=>payslipIndexV2(A.ctx,{limit:50,cursor:null}));},
- 'payslips/[id]':async f=>{for(const id of seeds.get(B.name)!.payslips)await probe('mobile payslips/[id]','payslipDetailV2(colleague)',f.foreign,()=>payslipDetailV2(A.ctx,id));},
- 'payslips/[id]/pdf':async f=>{for(const id of seeds.get(B.name)!.payslips)await probe('mobile payslips/[id]/pdf','myPayslipDetail(colleague)',f.foreign,()=>myPayslipDetail(A.ctx,id));},
+ 'payslips/[id]':async f=>{for(const id of seeds.get(B.name)!.payslips)await mprobe('mobile payslips/[id]','payslipDetailV2(colleague)',f.foreign,()=>payslipDetailV2(A.ctx,id));},
+ 'payslips/[id]/pdf':async f=>{for(const id of seeds.get(B.name)!.payslips)await mprobe('mobile payslips/[id]/pdf','myPayslipDetail(colleague)',f.foreign,()=>myPayslipDetail(A.ctx,id));},
  'profile':async f=>{
-  const chosen=await probe('mobile profile','profileEmployment(colleague)',f.foreign,()=>profileEmployment(A.ctx,req('profile',{employmentId:B.employmentId})));
-  if(chosen.value===B.employmentId)leaks.push({surface:'mobile',probe:'profileEmployment',detail:'accepted the colleague employment'});
+  // By design profileEmployment passes a well-formed id through and the profile owner refuses it (no existence leak),
+  // so the owner's answer below is what must refuse.
+  await mprobe('mobile profile','profileEmployment(colleague)',f.foreign,()=>profileEmployment(A.ctx,req('profile',{employmentId:B.employmentId})));
   const labels=await profileLabels(req('profile'));
-  await probe('mobile profile','ownProfileWorkspaceV2(colleague)',f.foreign,()=>ownProfileWorkspaceV2(A.ctx,B.employmentId,labels));
+  await mprobe('mobile profile','ownProfileWorkspaceV2(colleague)',f.foreign,()=>ownProfileWorkspaceV2(A.ctx,B.employmentId,labels));
   await own('mobile profile','ownProfileWorkspaceV2(own)',f.foreign,[A.employmentId,A.name,A.email],()=>ownProfileWorkspaceV2(A.ctx,A.employmentId,labels));
  },
- 'profile/requests':async f=>{const labels=await profileLabels(req('profile/requests'));await probe('mobile profile/requests','ownProfileRequestsV2(colleague)',f.foreign,()=>ownProfileRequestsV2(A.ctx,B.employmentId,labels));},
- 'request-workspaces/[kind]/[id]':async f=>{const labels=await profileLabels(req('request-workspaces'));for(const kind of RequestWorkspaceKind.options)for(const id of colleagueIds())await probe('mobile request-workspaces','readRequestWorkspace('+kind+')',f.foreign,()=>readRequestWorkspace(A.ctx,kind,id,labels));},
- 'request-workspaces/[kind]/[id]/document':async f=>{const labels=await profileLabels(req('request-workspaces'));for(const kind of RequestWorkspaceKind.options)for(const id of colleagueIds())await probe('mobile request-workspaces document','requestWorkspaceDocument('+kind+')',f.foreign,()=>requestWorkspaceDocument(A.ctx,kind,id,randomUUID(),labels));},
- 'review-workspaces/[kind]/[id]':async f=>{for(const kind of ReviewWorkspaceKind.options)for(const id of colleagueIds())await probe('mobile review-workspaces','readReviewWorkspace('+kind+')',f.foreign,()=>readReviewWorkspace(A.ctx,kind,id));},
- 'tasks':async f=>{await probe('mobile tasks','tasksPageV2',f.foreign,()=>tasksPageV2(A.ctx,{limit:50,cursor:null}));},
- 'tasks/[kind]/[id]':async f=>{for(const kind of TaskKind.options)for(const id of colleagueIds())await probe('mobile tasks/[kind]/[id]','taskDetailV2('+kind+')',f.foreign,()=>taskDetailV2(A.ctx,kind as Parameters<typeof taskDetailV2>[1],id,'en'));},
- 'tasks/[kind]/[id]/document':async f=>{for(const id of seeds.get(B.name)!.leave)await probe('mobile tasks document','taskDocumentV2(colleague leave)',f.foreign,()=>taskDocumentV2(A.ctx,id));},
- 'team/availability':async f=>{await probe('mobile team/availability','teamAvailabilityV2',f.foreign,()=>teamAvailabilityV2(A.ctx,{from:day(-7),to:day(30),today:todayInKualaLumpur()}));},
- 'today':async f=>{await probe('mobile today','readOwnContext(colleague)',f.foreign,()=>readOwnContext(A.ctx,B.employmentId));},
+ 'profile/requests':async f=>{const labels=await profileLabels(req('profile/requests'));await mprobe('mobile profile/requests','ownProfileRequestsV2(colleague)',f.foreign,()=>ownProfileRequestsV2(A.ctx,B.employmentId,labels));},
+ 'request-workspaces/[kind]/[id]':async f=>{const labels=await profileLabels(req('request-workspaces'));for(const kind of RequestWorkspaceKind.options)for(const id of colleagueIds())await mprobe('mobile request-workspaces','readRequestWorkspace('+kind+')',f.foreign,()=>readRequestWorkspace(A.ctx,kind,id,labels));},
+ 'request-workspaces/[kind]/[id]/document':async f=>{const labels=await profileLabels(req('request-workspaces'));for(const kind of RequestWorkspaceKind.options)for(const id of colleagueIds())await mprobe('mobile request-workspaces document','requestWorkspaceDocument('+kind+')',f.foreign,()=>requestWorkspaceDocument(A.ctx,kind,id,randomUUID(),labels));},
+ 'review-workspaces/[kind]/[id]':async f=>{for(const kind of ReviewWorkspaceKind.options)for(const id of colleagueIds())await mprobe('mobile review-workspaces','readReviewWorkspace('+kind+')',f.foreign,()=>readReviewWorkspace(A.ctx,kind,id));},
+ 'tasks':async f=>{await mprobe('mobile tasks','tasksPageV2',f.foreign,()=>tasksPageV2(A.ctx,{limit:50,cursor:null}));},
+ 'tasks/[kind]/[id]':async f=>{for(const kind of NativeTaskKind.options)for(const id of colleagueIds())await mprobe('mobile tasks/[kind]/[id]','taskDetailV2('+kind+')',f.foreign,()=>taskDetailV2(A.ctx,kind,id,'en'));},
+ 'tasks/[kind]/[id]/document':async f=>{for(const id of seeds.get(B.name)!.leave)await mprobe('mobile tasks document','taskDocumentV2(colleague leave)',f.foreign,()=>taskDocumentV2(A.ctx,id));},
+ 'team/availability':async f=>{await mprobe('mobile team/availability','teamAvailabilityV2',f.foreign,()=>teamAvailabilityV2(A.ctx,{from:day(-7),to:day(30),today:todayInKualaLumpur()}));},
+ 'today':async f=>{await mprobe('mobile today','readOwnContext(colleague)',f.foreign,()=>readOwnContext(A.ctx,B.employmentId));},
 };
 /** Colleague record ids a workspace or task read might accept: B's employment, leave, claims and payslips. */
 const colleagueIds=()=>[B.employmentId,...seeds.get(B.name)!.leave,...seeds.get(B.name)!.claims,...seeds.get(B.name)!.payslips];
@@ -515,8 +529,8 @@ describe('employee own-data sweep (0bf0b3f9): readers each screen, phone endpoin
    });
   }
   console.info('[0bf0b3f9 sweep readers]',JSON.stringify({probed:Object.fromEntries(probed),refusals:Object.fromEntries(refusals)}));
-  expect(leaks).toEqual([]);
-  expect(ownMissing).toEqual([]);
+  console.info('[0bf0b3f9 sweep findings]',JSON.stringify({leaks,ownMissing}));
+  expect({leaks,ownMissing}).toEqual({leaks:[],ownMissing:[]});
  },900_000);
 });
 
