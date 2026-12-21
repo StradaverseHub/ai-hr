@@ -293,26 +293,35 @@ export async function deleteEmployeeDocument(ctx: SessionContext, p: { documentI
     // Shared Access. After the authority check, the document row lock makes two concurrent deletes record one
     // deletion, and a delete racing a replace sees the replace's outcome.
     await lockAccessConfigurationTx(tx, ctx.tenantId);
-    const [existing] = await tx
-      .select({ id: employeeDocument.id, employmentId: employeeDocument.employmentId, title: employeeDocument.title, fileName: employeeDocument.fileName })
-      .from(employeeDocument)
-      .where(eq(employeeDocument.id, p.documentId))
-      .limit(1);
-    if (!existing) throw new EmployeeDocumentError('Document not found (or not visible).');
-    await assertWorkforceEmploymentTx(tx, ctx, existing.employmentId, 'maintain');
-    await lockEmployeeDocumentTx(tx, p.documentId);
-    await tx.delete(employeeDocument).where(eq(employeeDocument.id, p.documentId));
-    await appendEvent(tx, {
-      tenantId: ctx.tenantId,
-      aggregateType: 'employee-document',
-      aggregateId: p.documentId,
-      eventType: 'employee-document.deleted',
-      actor: actorOf(ctx),
-      subjectEmploymentId: existing.employmentId,
-      payload: { title: existing.title, fileName: existing.fileName },
-    });
-    return { id: p.documentId };
+    const { id } = await deleteEmployeeDocumentTx(tx, ctx, p);
+    return { id };
   });
+}
+
+/** deleteEmployeeDocument's own work, in a transaction its caller holds with Access already taken (the Employees pack's
+ * checkpoint change, packs/employees/changes.ts). Returns the `.deleted` event's id as the receipt. */
+export async function deleteEmployeeDocumentTx(tx: Tx, ctx: SessionContext, p: { documentId: string }): Promise<{ id: string; eventId: string }> {
+  assertAdmin(ctx);
+  const [existing] = await tx
+    .select({ id: employeeDocument.id, employmentId: employeeDocument.employmentId, title: employeeDocument.title, fileName: employeeDocument.fileName })
+    .from(employeeDocument)
+    .where(eq(employeeDocument.id, p.documentId))
+    .limit(1);
+  if (!existing) throw new EmployeeDocumentError('Document not found (or not visible).');
+  await assertWorkforceEmploymentTx(tx, ctx, existing.employmentId, 'maintain');
+  await lockEmployeeDocumentTx(tx, p.documentId);
+  await tx.delete(employeeDocument).where(eq(employeeDocument.id, p.documentId));
+  const eventId = await appendEvent(tx, {
+    tenantId: ctx.tenantId,
+    aggregateType: 'employee-document',
+    aggregateId: p.documentId,
+    eventType: 'employee-document.deleted',
+    actor: actorOf(ctx),
+    subjectEmploymentId: existing.employmentId,
+    payload: { title: existing.title, fileName: existing.fileName },
+  }, { returnId: true });
+  if (typeof eventId !== 'string') throw new Error('The document deletion was not recorded.');
+  return { id: p.documentId, eventId };
 }
 
 // ─── Reads ────────────────────────────────────────────────────────────────────────────────────────────
