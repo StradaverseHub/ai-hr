@@ -3,7 +3,7 @@
  *
  *  1. The card shows the document; the deletion happens only when the person confirms it, through the owner, and is
  *     recorded as the Documents tab records it.
- *  2. A document changed on the page after the card was drawn is not deleted: the card is refused as changed.
+ *  2. A document changed on the page after the card was drawn is not deleted: the card is refused as stale.
  *  3. A filed letter or contract is not offered, and an employee is not offered the change.
  *  4. Nothing is sent to the model but whether it was deleted. */
 import {randomUUID} from 'node:crypto';
@@ -75,8 +75,8 @@ describe('deleting a document through the checkpoint',()=>{
   const id=await add();
   const card=cardOf(await run(hr,{documentId:id}));
   await updateEmployeeDocumentMeta(group(),{documentId:id,title:'Fictional renamed offer'});
-  const answer=await confirm(hr,card).catch((error:unknown)=>error);
-  expect(JSON.stringify(answer)).toMatch(/changed/);
+  // The checkpoint's fresh preview no longer matches the card: refused as stale before the owner is called.
+  expect(await confirm(hr,card)).toMatchObject({outcome:'refused',reason:'stale'});
   expect(await stillThere(id)).toBe(true);
   expect(await deletions(id)).toBe(0);
  });
