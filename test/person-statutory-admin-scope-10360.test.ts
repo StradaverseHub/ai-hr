@@ -15,10 +15,11 @@ import {withTenant,type SessionContext} from '../db/client';
 import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {createCompany,createDepartment} from '../core/admin';
 import {hireEmployee} from '../core/org';
+import {setTp3ProfileMY,setOthersStatutoryMY,NoStatutoryProfileError,StatutorySubjectNotFoundError} from '../localization/my/statutory';
 
 const HIRED='2024-01-02';
 let b:Base,c2:string;
-const ids:Record<'P1'|'P2'|'P12'|'P3'|'L'|'H1'|'G',string>={} as never;
+const ids:Record<'P1'|'P2'|'P12'|'P3'|'L'|'Q'|'H1'|'G',string>={} as never;
 let H1:SessionContext,G:SessionContext,E:SessionContext;
 const group=(base:Base):SessionContext=>({tenantId:base.tenantId,userId:base.adminUserId,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:null}]});
 
@@ -45,6 +46,9 @@ beforeAll(async()=>{
  await owner.db.execute(sql`update public.employment set terminated_on='2024-06-30' where id=${p3.employmentId}::uuid`);
  const [l]=await owner.db.insert(schema.person).values({tenantId:b.tenantId,fullName:'Scope Login Only',primaryEmail:`login-only.${randomUUID().slice(0,8)}@scope.test`}).returning({id:schema.person.id});
  ids.L=l.id;await createAppUser(b.tenantId,ids.L,'employee');
+ // Q: an employment-less person with no statutory row yet (visible to every HR administrator of the tenant).
+ const [q]=await owner.db.insert(schema.person).values({tenantId:b.tenantId,fullName:'Scope No Profile',primaryEmail:`no-profile.${randomUUID().slice(0,8)}@scope.test`}).returning({id:schema.person.id});
+ ids.Q=q.id;
  for(const [k,personId] of Object.entries({P1:ids.P1,P2:ids.P2,P12:ids.P12,P3:ids.P3,L:ids.L}))
   await owner.db.execute(sql`insert into public.employee_statutory_my(tenant_id,person_id,ic_number,tax_number,bank_account_no)
    values(${b.tenantId}::uuid,${personId}::uuid,${'90010110'+String(Object.keys(ids).indexOf(k)).padStart(4,'0')},${'SG'+k},${'514000'+k})
@@ -91,6 +95,27 @@ describe('10360: person and statutory rows follow the HR administrator\'s compan
   expect(row.n).toBe(1);
   const seen=await withTenant(H1,async tx=>(await tx.execute(sql`select 1 from person where id=${hired.personId}::uuid`)).length);
   expect(seen).toBe(1);
+ });
+
+ it('a native statutory save for another company\'s person refuses exactly like an unknown person, and "no profile yet" stays for a person the administrator can see',async()=>{
+  const refusal=async(ctx:SessionContext,personId:string,save:'tp3'|'others')=>{
+   try{
+    if(save==='tp3')await setTp3ProfileMY(ctx,{personId,tp3Year:2026,tp3NetRemuneration:1000});
+    else await setOthersStatutoryMY(ctx,{personId,subjectToHrdf:true});
+    return {name:'none',message:''};
+   }catch(e){return {name:(e as Error).name,message:(e as Error).message};}
+  };
+  const notFound={name:'StatutorySubjectNotFoundError',message:new StatutorySubjectNotFoundError().message};
+  for(const save of ['tp3','others'] as const){
+   // Another company's person (who has a statutory row) and a person id that exists nowhere: the same answer.
+   expect(await refusal(H1,ids.P2,save),`${save}: C2 person`).toEqual(notFound);
+   expect(await refusal(H1,randomUUID(),save),`${save}: unknown person`).toEqual(notFound);
+   // A person the C1 administrator can see, with no statutory row yet: the real explanation.
+   expect(await refusal(H1,ids.Q,save),`${save}: visible person without a profile`).toEqual({name:'NoStatutoryProfileError',message:new NoStatutoryProfileError().message});
+  }
+  // The refusals changed nothing (independent owner read).
+  const [row]=await owner.client<{n:number}[]>`select count(*)::int as n from employee_statutory_my where person_id=${ids.P2}::uuid and tp3_year is null and subject_to_hrdf is distinct from true`;
+  expect(row.n).toBe(1);
  });
 
  it('a C1 administrator can no longer lock a C2-only person or their statutory row for change (FOR UPDATE applies the rule)',async()=>{
