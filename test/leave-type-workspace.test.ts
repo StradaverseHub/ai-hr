@@ -61,9 +61,11 @@ describe('c979aa8b · entitlements page renders the two-pane workspace', () => {
     expect(pageSrc).toMatch(/import \{ AddLeaveTypeCancel \} from '@\/components\/leave-type-add-dialog'/);
     expect(pageSrc).toContain('<LeaveTypeWorkspace');
     // Left-panel list entries carry the visual config (colour dot / icon) alongside identity.
-    for (const field of ['color: lt.color ?? null', 'icon: lt.icon ?? null', 'archived: !!lt.archivedAt', 'category: categoryOf(lt)']) {
+    for (const field of ['color: lt.color ?? null', 'icon: lt.icon ?? null', 'archived: !!lt.archivedAt']) {
       expect(pageSrc).toContain(field);
     }
+    // a32e894e Stage 1 — and no category: the rail is one A–Z list.
+    expect(pageSrc).not.toContain('categoryOf(');
     // The panels slot map: every type's LeaveTypePanel, server actions bound as before.
     expect(pageSrc).toContain('panels={Object.fromEntries(');
     // a6fe37fc Round 5 — the slot's contents are `<LeaveTypeTabs>` now (`components/leave-type-panel.tsx`
