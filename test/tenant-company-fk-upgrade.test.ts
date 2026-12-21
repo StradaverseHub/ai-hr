@@ -4475,6 +4475,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   expect(afterPerformancePrivileges.policies.filter(isEpochOwner).map(row=>({qual:row.qual,with_check:row.with_check}))).toEqual([{qual:epochOwnerQual,with_check:epochOwnerQual}]);
   expect(beforePerformancePrivileges.policies.filter(isEpochOwner).map(row=>({qual:row.qual,with_check:row.with_check}))).toEqual([{qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}]);
   const restoreEpochOwner=(row:PolicyRow):PolicyRow=>isEpochOwner(row)?{...row,qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}:row;
+  // 10360 (board 0bf0b3f9 D3) scoped employee_statutory_my_rls USING's administrator arm to the administrator's companies
+  // (and employment-less persons); WITH CHECK and every other column are unchanged. Checked here, then compared as it was.
+  const isStatutoryMy=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename==='employee_statutory_my'&&row.policyname==='employee_statutory_my_rls';
+  const beforeStatutoryMy=beforePerformancePrivileges.policies.find(isStatutoryMy)!,afterStatutoryMy=afterPerformancePrivileges.policies.find(isStatutoryMy)!;
+  expect(beforeStatutoryMy.qual).toContain('(app.is_admin() OR app.is_self_person(person_id)');
+  for(const part of ['( SELECT app.is_group_admin() AS is_group_admin)','( SELECT app.admin_company_ids() AS admin_company_ids)','( SELECT app.employed_person_ids() AS employed_person_ids)','app.is_self_person(person_id)','app.can_admin_payroll_for(e.company_id)'])
+   expect(afterStatutoryMy.qual).toContain(part);
+  expect(afterStatutoryMy.qual).not.toContain('(app.is_admin() OR');
+  expect({...afterStatutoryMy,qual:beforeStatutoryMy.qual}).toEqual(beforeStatutoryMy);
+  const restoreStatutoryMy=(row:PolicyRow):PolicyRow=>isStatutoryMy(row)?{...row,qual:beforeStatutoryMy.qual}:row;
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
     row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
@@ -4485,7 +4495,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
      .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row)
-     .map(restoreEpochOwner),
+     .map(restoreEpochOwner).map(restoreStatutoryMy),
   };
   // 10010 drops 2126's two row-trigger epoch functions (replaced by statement-trigger functions, listed as added).
   const droppedBy10010=['app.company_org_identity_changed()','app.company_org_source_changed()'];
