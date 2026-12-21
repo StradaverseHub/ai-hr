@@ -153,7 +153,10 @@ describe('runtime: sources one by one',()=>{
  it('a delegate and Approve On Behalf follow the turn',async()=>{
   const f=await routed('any_one');
   const stand=await actor('Fictional delegate',{role:'manager'}),own=await actor('Fictional delegate report');
+  // The stand-in must hold Z's approval level (R51): give both one direct report.
+  const zOwn=await actor('Fictional Z report');
   await reports(own,stand);
+  await reports(zOwn,f.z);
   await setReportingLine(adminCtx(base),{subordinateEmploymentId:f.z.employmentId,managerEmploymentId:stand.employmentId,lineType:'delegate',validFrom:'2020-01-01',validTo:null,reason:'Fictional cover',scopes:[{module:'attendance',taskType:'attendance.correction'}]});
   const hr=await actor('Fictional acting HR',{role:'hr_admin',roleCompanyId:base.companyId});
   // Source 3 (Z) is not active yet: neither Z's delegate nor HR on Z's behalf may act.
