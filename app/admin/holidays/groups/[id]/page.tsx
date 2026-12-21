@@ -5,12 +5,13 @@ import { getHolidayGroup, listGroupHolidayIds, listHolidayGroups, listHolidays }
 // 0e276da0 (r269) — the same read the Locations screen uses, so the calendar's own screen says the same
 // thing without anything being attached to it.
 import { holidayCalendarCoverage } from '@/core/holidays';
-import { PageHeader, ErrorBanner } from '@/components/ui';
+import { PageHeader, ErrorBanner, pageWideCls } from '@/components/ui';
 import { HolidayGroupForm } from '@/components/holiday-group-form';
 import { HolidayCoverageWarning } from '@/components/holiday-coverage-warning';
 import { updateHolidayGroupAction } from '../../../actions';
 
-/** 66b8f5a8 — dedicated holiday-group EDIT page. Group info section + holiday tick-list, prefilled. */
+/** 66b9acc6 (stage 1): full width (pageWideCls), like the Holiday Groups list.
+ *  66b8f5a8 — dedicated holiday-group EDIT page. Group info section + holiday tick-list, prefilled. */
 export default async function EditHolidayGroupPage({
   params,
   searchParams,
@@ -41,7 +42,7 @@ export default async function EditHolidayGroupPage({
     .map((g) => ({ id: g.id, name: g.name }));
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className={pageWideCls}>
       <PageHeader title={t('editTitle')} back={{ href: '/admin/holidays/groups', label: t('back') }} />
       <ErrorBanner message={error} />
       {/* 0e276da0 — the gap, visible here without attaching anything. WARN, never block: Save is

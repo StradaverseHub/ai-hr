@@ -1788,9 +1788,9 @@ export async function createHoliday(
   p = { ...p, states: p.states ? [...p.states] : undefined };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
   assertHolidayAdmin(ctx);
-  const scopes = holidayScopeStates(p.states, p.state);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.holidayDate)) throw new Error('Holiday date must be YYYY-MM-DD');
   const country = isoCode(p.country, 'MY', 'Country');
+  const scopes = nationalWhenEveryPackState(holidayScopeStates(p.states, p.state), country);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.holidayDate)) throw new Error('Holiday date must be YYYY-MM-DD');
   const name = cleanName(p.name, 'Holiday name');
   return withTenant(ctx, async (tx) => {
     const holidaySetId = scopes.length > 1 ? randomUUID() : null;
@@ -1854,19 +1854,37 @@ function assertHolidayAdmin(ctx: SessionContext) {
   if (!isAdmin(ctx)) throw new Error(HOLIDAY_ADMIN_MESSAGE);
 }
 const NATIONAL_OR_STATES_MESSAGE = 'A holiday is either National or for one or more states, not both.';
+/** 66b9acc6 (stage 3) — an EMPTY National / State selection is no longer National: the Holidays dialog now offers
+ *  "Select all (National)", and saving with nothing ticked is refused here and in saveHolidayAction. */
+export const HOLIDAY_STATES_REQUIRED_MESSAGE = 'Choose at least one state, or Select all for a National holiday.';
 const HOLIDAY_SET_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** 2f9fa1de — the dialog's National / State choice as the rows to write: [null] is National, otherwise the distinct
  *  states in the order given. `states` wins; `state` is the older single-value input. National with a state is
- *  refused as a duplicate. */
+ *  refused as a duplicate.
+ *
+ *  66b9acc6 (stage 3) — `states: []` (nothing ticked) is REFUSED rather than read as National: National is `[null]`
+ *  (the dialog's "Select all (National)"), or every state of the country's pack (nationalWhenEveryPackState). The
+ *  older single `state` input is unchanged: null or '' there is still National. */
 function holidayScopeStates(
   states: readonly (string | null | undefined)[] | undefined,
   state: string | null | undefined,
 ): (string | null)[] {
+  if (states !== undefined && states.length === 0) throw new Error(HOLIDAY_STATES_REQUIRED_MESSAGE);
   const cleaned = (states ?? [state ?? null]).map((s) => (typeof s === 'string' ? s.trim() : '') || null);
   const named = [...new Set(cleaned.filter((s): s is string => s !== null))];
   if (named.length && cleaned.includes(null)) throw new DuplicateError(NATIONAL_OR_STATES_MESSAGE);
   return named.length ? named : [null];
+}
+
+/** 66b9acc6 (stage 3) — every state and federal territory of the country's pack ticked IS a National holiday: one
+ *  National row, not one row per state. The two are not the same — a National row also reaches staff with no state
+ *  on their record — and the owner chose "all ticked = National". A country whose pack lists no states is National
+ *  only, so nothing changes for it. Pure; bounded by the pack. */
+function nationalWhenEveryPackState(scopes: (string | null)[], country: string): (string | null)[] {
+  const pack = statesForCountries([country]);
+  if (!pack.size || scopes.includes(null)) return scopes;
+  return scopes.length >= pack.size && [...pack].every((st) => scopes.includes(st)) ? [null] : scopes;
 }
 
 /** 2f9fa1de — National together with a state for the same holiday on the same date is a duplicate: a national row
@@ -2066,7 +2084,7 @@ export async function updateHoliday(
   }
   const nextName = p.name !== undefined ? cleanName(p.name, 'Holiday name') : undefined;
   const nextType = p.holidayType !== undefined ? cleanHolidayType(p.holidayType) : undefined;
-  const nextStates =
+  const requestedStates =
     p.states !== undefined ? holidayScopeStates(p.states, null) : p.state !== undefined ? holidayScopeStates(undefined, p.state) : undefined;
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
@@ -2096,6 +2114,8 @@ export async function updateHoliday(
       .for('update');
     const before = befores.find((r) => r.id === p.id);
     if (!before) throw new Error('Holiday not found');
+    // 66b9acc6 (stage 3) — every pack state ticked is National (one row), judged against the row's own country.
+    const nextStates = requestedStates && nationalWhenEveryPackState(requestedStates, before.country);
 
     // def44f29 — a National / State move. Checked against the BEFORE row because the refusal is about what
     // the row already is: a business-group or holiday-group row cannot take a state (single-axis,

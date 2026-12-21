@@ -169,6 +169,10 @@ export default async function HolidaysPage({
     nationalState: t('nationalStateLabel'),
     nationalStateHint: t('nationalStateHint'),
     national: t('national'),
+    // 66b9acc6 (stage 3) — nothing ticked is not National any more; every state ticked is.
+    statesNone: t('statesNone'),
+    nationalHoliday: t('nationalHoliday'),
+    statesRequired: t('statesRequired'),
     statesSearch: t('statesSearch'),
     statesSelectAll: t('statesSelectAll'),
     statesClear: t('statesClear'),

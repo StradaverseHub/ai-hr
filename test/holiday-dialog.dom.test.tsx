@@ -52,6 +52,9 @@ const ADD_LABELS: HolidayDialogLabels = {
   nationalState: en.nationalStateLabel,
   nationalStateHint: en.nationalStateHint,
   national: en.national,
+  statesNone: en.statesNone,
+  nationalHoliday: en.nationalHoliday,
+  statesRequired: en.statesRequired,
   statesSearch: en.statesSearch,
   statesSelectAll: en.statesSelectAll,
   statesClear: en.statesClear,
@@ -148,11 +151,14 @@ describe('def44f29 / 2f9fa1de — Add holiday opens a dialog over the list', () 
 
     expect(field<HTMLInputElement>(dialog, 'input[name="name"]').value).toBe('');
     expect(field<HTMLInputElement>(dialog, 'input[name="holidayDate"]').value).toBe('2026-09-11');
-    // National / State: a multi-select reading National with nothing picked, the marker on the form, no state posted.
+    // National / State: a multi-select with NOTHING picked on Add (66b9acc6: that is not National any more), the
+    // marker on the form, no state and no National posted, and a note saying what to do.
     const picker = within(dialog).getByRole('button', { name: en.nationalStateLabel });
-    expect(picker).toHaveTextContent(en.national);
+    expect(picker).toHaveTextContent(en.statesNone);
     expect(field<HTMLInputElement>(dialog, 'input[name="statesPosted"]').value).toBe('1');
+    expect(dialog.querySelector('input[name="statesNational"]')).toBeNull();
     expect(postedStates(dialog)).toEqual([]);
+    expect(within(dialog).getByText(en.statesRequired)).toBeInTheDocument();
     expect(within(dialog).getByText(en.nationalStateHint)).toBeInTheDocument();
     // Every state of the pack is offered, in the pack's order, and the search narrows them.
     await user.click(picker);
@@ -235,6 +241,69 @@ describe('def44f29 / 2f9fa1de — Add holiday opens a dialog over the list', () 
     expect(within(dialog).queryByRole('button', { name: en.nationalStateLabel })).toBeNull();
     expect(within(dialog).getByDisplayValue(en.national)).toBeDisabled();
     expect(field<HTMLInputElement>(dialog, 'input[name="statesPosted"]').value).toBe('1');
+    // 66b9acc6 — a country with no states stays National only, and says so to the action.
+    expect(field<HTMLInputElement>(dialog, 'input[name="statesNational"]').value).toBe('1');
+  });
+});
+
+describe('66b9acc6 (stage 3) — every state ticked is National; nothing ticked is not', () => {
+  it('Select all (National) ticks every state: no states posted, statesNational posted, a National holiday badge', async () => {
+    const user = userEvent.setup();
+    mountAdd();
+    await user.click(screen.getByRole('button', { name: en.addHoliday }));
+    const dialog = screen.getByRole('dialog');
+    const picker = within(dialog).getByRole('button', { name: en.nationalStateLabel });
+    await user.click(picker);
+    // Even with a search narrowing the list, Select all (National) ticks the WHOLE pack.
+    await user.type(within(dialog).getByPlaceholderText(en.statesSearch), 'Sab');
+    await user.click(within(dialog).getByRole('button', { name: en.statesSelectAll }));
+    expect(en.statesSelectAll).toMatch(/National/);
+    expect(postedStates(dialog)).toEqual([]);
+    expect(field<HTMLInputElement>(dialog, 'input[name="statesNational"]').value).toBe('1');
+    expect(picker).toHaveTextContent(en.nationalHoliday);
+    expect(within(dialog).getByTestId('holiday-national-badge')).toHaveTextContent(en.nationalHoliday);
+    expect(within(dialog).queryByText(en.statesRequired)).toBeNull();
+  });
+
+  it('an existing National holiday opens with every state ticked; unticking one makes it a holiday for the rest', async () => {
+    const user = userEvent.setup();
+    mountEdit({ initial: { name: 'Merdeka', holidayDate: '2026-08-31', states: [], holidayType: 'public', country: 'MY', active: true, tentative: false } });
+    await user.click(screen.getByRole('button', { name: en.edit }));
+    const dialog = screen.getByRole('dialog');
+    const picker = within(dialog).getByRole('button', { name: en.nationalStateLabel });
+    expect(picker).toHaveTextContent(en.nationalHoliday);
+    expect(field<HTMLInputElement>(dialog, 'input[name="statesNational"]').value).toBe('1');
+    expect(postedStates(dialog)).toEqual([]);
+    await user.click(picker);
+    const ticked = within(dialog)
+      .getAllByRole('checkbox')
+      .filter((b) => (MY_STATES as readonly string[]).includes(b.closest('label')?.textContent ?? ''));
+    expect(ticked).toHaveLength(MY_STATES.length);
+    for (const box of ticked) expect(box).toBeChecked();
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Sabah' }));
+    expect(dialog.querySelector('input[name="statesNational"]')).toBeNull();
+    expect(within(dialog).queryByTestId('holiday-national-badge')).toBeNull();
+    expect(postedStates(dialog)).toEqual(MY_STATES.filter((st) => st !== 'Sabah'));
+    expect(picker).toHaveTextContent(fill(en.statesSelected, 'count', String(MY_STATES.length - 1)));
+  });
+
+  it('clearing every state shows the note, and the save posts the marker with no state (the action refuses it)', async () => {
+    const user = userEvent.setup();
+    save.mockResolvedValue({ ok: false, error: en.statesRequired });
+    mountEdit({ initial: { name: 'Merdeka', holidayDate: '2026-08-31', states: [], holidayType: 'public', country: 'MY', active: true, tentative: false } });
+    await user.click(screen.getByRole('button', { name: en.edit }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: en.nationalStateLabel }));
+    await user.click(within(dialog).getByRole('button', { name: en.statesClear }));
+    expect(within(dialog).getByText(en.statesRequired)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: en.save }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    const posted = save.mock.calls[0]![1] as FormData;
+    expect(posted.get('statesPosted')).toBe('1');
+    expect(posted.get('statesNational')).toBeNull();
+    expect(posted.getAll('states')).toEqual([]);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
   });
 });
 

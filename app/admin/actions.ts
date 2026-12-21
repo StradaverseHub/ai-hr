@@ -1354,7 +1354,20 @@ export async function saveHolidayAction(
   const state = formData.has('state') ? String(formData.get('state') ?? '').trim() || null : undefined;
   // 2f9fa1de — National / State is a multi-select. `statesPosted` says the picker was on the form, so no `states`
   // at all means National; without it the older single `state` field (or nothing: leave the scope alone) applies.
-  const states = formData.has('statesPosted') ? formData.getAll('states').map((v) => String(v).trim()).filter(Boolean) : undefined;
+  //
+  // 66b9acc6 (stage 3) — NATIONAL IS CHOSEN, NOT LEFT BLANK. The picker posts `statesNational` (and no `states`) when
+  // every state is ticked ("Select all (National)") or the country has no states; that is one National row. The
+  // marker with NO state and no National is refused here, in the dialog, before the service refuses it too
+  // (core/admin.ts holidayScopeStates).
+  const states: (string | null)[] | undefined = formData.has('statesPosted')
+    ? formData.get('statesNational') === '1'
+      ? [null]
+      : formData.getAll('states').map((v) => String(v).trim()).filter(Boolean)
+    : undefined;
+  if (states && states.length === 0) {
+    const t = await getTranslations('admin.holidays');
+    return { ok: false, error: t('statesRequired') };
+  }
   // 2f9fa1de — "Gazetted Public Holiday" is the stored `tentative` flag inverted (gazetted = !tentative). The box
   // shows for Public Holidays only; when it was not on the form, an edit leaves the flag alone and an add is gazetted.
   const tentative = formData.has('gazettedPosted')

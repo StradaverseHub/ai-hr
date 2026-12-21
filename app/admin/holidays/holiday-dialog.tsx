@@ -66,6 +66,16 @@ import { saveHolidayAction, type HolidaySaveResult } from '../actions';
  *   · "GAZETTED PUBLIC HOLIDAY" replaces the Tentative box and is its inverse (gazetted = !tentative; the stored
  *     column is unchanged). Public Holidays only; ticked by default on Add (owner decision). It posts
  *     `gazettedPosted` so an unticked box is told apart from a box that was not shown.
+ *
+ * 66b9acc6 (stage 3) — NATIONAL IS EVERY STATE TICKED, AND NOTHING TICKED IS NOT A CHOICE:
+ *   · The picker's bulk control reads "Select all (National)" and ticks every state of the pack (not only the rows a
+ *     search shows). With every state ticked the trigger and a badge say "National holiday", and the form posts
+ *     `statesNational` and NO `states`: one National row, not one row per state.
+ *   · Some states ticked posts those states, as before. NOTHING ticked shows a note and is refused by the action and
+ *     the service ("Choose at least one state, or Select all for a National holiday.").
+ *   · An existing National holiday opens with every state ticked. Add opens with nothing ticked, so National is a
+ *     deliberate choice rather than the default an untouched picker used to mean.
+ *   · A country whose pack lists no states stays National only (read-only), and posts `statesNational`.
  */
 
 /** Every visible string, resolved by the server page. Add and Edit pass different title/hint. */
@@ -78,9 +88,16 @@ export type HolidayDialogLabels = {
   nationalState: string;
   /** Under the picker: what National means and what choosing states does. */
   nationalStateHint: string;
-  /** The picker's text when nothing is chosen: National. */
+  /** National, for a country with no states (read-only field). */
   national: string;
+  /** 66b9acc6 — the picker's text when nothing is chosen (not a valid choice). */
+  statesNone: string;
+  /** 66b9acc6 — the trigger text and badge when every state is ticked. */
+  nationalHoliday: string;
+  /** 66b9acc6 — the note under the picker when nothing is ticked. */
+  statesRequired: string;
   statesSearch: string;
+  /** 66b9acc6 — "Select all (National)". */
   statesSelectAll: string;
   statesClear: string;
   /** "{count} states" with the placeholder left in; filled here. */
@@ -200,7 +217,11 @@ function HolidayForm({
   );
   const [name, setName] = useState(initial.name);
   const [holidayDate, setHolidayDate] = useState(initial.holidayDate);
-  const [holidayStates, setHolidayStates] = useState<string[]>(initial.states);
+  // 66b9acc6 — an existing National holiday (an Edit with no states) opens with every state ticked; Add opens with
+  // nothing ticked. A fixed-scope row never shows the picker, so its states are never read.
+  const [holidayStates, setHolidayStates] = useState<string[]>(() =>
+    id && initial.states.length === 0 ? [...(statesByCountry[initial.country] ?? [])] : initial.states,
+  );
   const [holidayType, setHolidayType] = useState(initial.holidayType);
   const [country, setCountry] = useState(initial.country);
   const [active, setActive] = useState(initial.active);
@@ -208,6 +229,9 @@ function HolidayForm({
   const [scopeOwner, setScopeOwner] = useState('');
 
   const stateOptions = statesByCountry[country] ?? [];
+  // 66b9acc6 — National is every state of the country ticked (or a country with no states at all).
+  const isNational = stateOptions.length === 0 || stateOptions.every((s) => holidayStates.includes(s));
+  const noneChosen = stateOptions.length > 0 && holidayStates.length === 0;
   const countryLabel = countryOptions.find((o) => o.value === country)?.label ?? country;
   const isCompany = holidayType === 'company';
   const isPublic = holidayType === 'public';
@@ -309,8 +333,12 @@ function HolidayForm({
               onChange={(e) => {
                 const next = e.target.value;
                 setCountry(next);
-                // A state belongs to one country: switching country drops the states the new one lacks.
-                setHolidayStates((chosen) => chosen.filter((s) => (statesByCountry[next] ?? []).includes(s)));
+                // A state belongs to one country: switching country drops the states the new one lacks. National
+                // (every state ticked) stays National: every state of the new country is ticked.
+                const nextOptions = statesByCountry[next] ?? [];
+                setHolidayStates((chosen) =>
+                  isNational ? [...nextOptions] : chosen.filter((s) => nextOptions.includes(s)),
+                );
               }}
               className={inputCls}
             >
@@ -373,23 +401,48 @@ function HolidayForm({
         <p role="note" className="text-xs text-amber-700 dark:text-amber-400">{labels.companyTypeNeedsScope}</p>
       ) : (
         <div className="flex flex-col gap-1.5" data-testid="holiday-states">
-          {/* The marker says the picker was on the form: no `states` under it means National. */}
+          {/* The marker says the picker was on the form. 66b9acc6: National posts `statesNational` and no `states`;
+              the marker with neither is an empty choice, which the action refuses. */}
           <input type="hidden" name="statesPosted" value="1" />
+          {isNational && <input type="hidden" name="statesNational" value="1" />}
           {stateOptions.length > 0 ? (
-            <MultiSelectPopover
-              label={labels.nationalState}
-              allLabel={labels.national}
-              options={stateOptions.map((s) => ({ id: s, name: s }))}
-              selected={new Set(holidayStates)}
-              // Kept in the pack's order, whatever order they were ticked in.
-              onChange={(next) => setHolidayStates(stateOptions.filter((s) => next.has(s)))}
-              name="states"
-              searchPlaceholder={labels.statesSearch}
-              selectAllLabel={labels.statesSelectAll}
-              clearAllLabel={labels.statesClear}
-              selectedCount={(n) => (n === 1 ? holidayStates[0] ?? '' : labels.statesSelectedTemplate.replace('{count}', String(n)))}
-              emptyLabelFor={(q) => labels.statesNoMatchTemplate.replace('{query}', q)}
-            />
+            <>
+              <MultiSelectPopover
+                label={labels.nationalState}
+                allLabel={labels.statesNone}
+                options={stateOptions.map((s) => ({ id: s, name: s }))}
+                selected={new Set(holidayStates)}
+                // Kept in the pack's order, whatever order they were ticked in.
+                onChange={(next) => setHolidayStates(stateOptions.filter((s) => next.has(s)))}
+                // Every state ticked is National: no `states` are posted, `statesNational` is.
+                name={isNational ? undefined : 'states'}
+                searchPlaceholder={labels.statesSearch}
+                selectAllLabel={labels.statesSelectAll}
+                selectAllScope="all"
+                clearAllLabel={labels.statesClear}
+                selectedCount={(n) =>
+                  n === stateOptions.length
+                    ? labels.nationalHoliday
+                    : n === 1
+                      ? holidayStates[0] ?? ''
+                      : labels.statesSelectedTemplate.replace('{count}', String(n))
+                }
+                emptyLabelFor={(q) => labels.statesNoMatchTemplate.replace('{query}', q)}
+              />
+              {isNational && (
+                <span
+                  data-testid="holiday-national-badge"
+                  className="w-fit rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-700 dark:text-emerald-400"
+                >
+                  {labels.nationalHoliday}
+                </span>
+              )}
+              {noneChosen && (
+                <p role="note" className="text-xs text-amber-700 dark:text-amber-400">
+                  {labels.statesRequired}
+                </p>
+              )}
+            </>
           ) : (
             <Field label={labels.nationalState}>
               <input className={inputCls} value={labels.national} readOnly disabled />

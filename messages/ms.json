@@ -14267,7 +14267,7 @@
       "editTitle": "Sunting cuti",
       "editHint": "Ubah mana-mana butiran di sini dan Simpan. Negara kekal seperti yang direkodkan. Cuti dan kehadiran mengikut cuti yang disimpan secara automatik.",
       "nationalStateLabel": "Kebangsaan / Negeri",
-      "nationalStateHint": "Kebangsaan terpakai kepada semua orang. Pilih satu atau lebih negeri untuk mengenakan cuti ini hanya kepada kakitangan yang bekerja di negeri tersebut; cuti untuk beberapa negeri disimpan dan disenaraikan sekali.",
+      "nationalStateHint": "Tandakan setiap negeri dan wilayah persekutuan (Pilih semua) untuk cuti kebangsaan, yang terpakai kepada semua orang. Tandakan beberapa negeri untuk mengenakan cuti ini hanya kepada kakitangan yang bekerja di negeri tersebut; cuti untuk beberapa negeri disimpan dan disenaraikan sekali.",
       "scopeFixedHint": "Cuti ini milik [[groupRoot.oneLower]] atau kumpulan cuti. Kebangsaan / Negeri tidak boleh ditukar di sini.",
       "edit": "Sunting",
       "cancel": "Batal",
@@ -14336,8 +14336,8 @@
         "statusPending": "Belum diputuskan"
       },
       "statesSearch": "Cari negeri",
-      "statesSelectAll": "Pilih semua",
-      "statesClear": "Kosongkan (Kebangsaan)",
+      "statesSelectAll": "Pilih semua (Kebangsaan)",
+      "statesClear": "Kosongkan semua",
       "statesSelected": "{count} negeri",
       "statesNoMatch": "Tiada negeri sepadan dengan “{query}”.",
       "gazettedLabel": "Cuti Umum Diwartakan",
@@ -14345,7 +14345,10 @@
       "appliesToLabel": "Terpakai kepada",
       "appliesToPlaceholder": "Pilih Kumpulan Cuti…",
       "appliesToHint": "Cuti [[legalEntity.one]] ditambah di atas kalendar Kumpulan Cuti yang dipilih, untuk kakitangan dalam kumpulan itu sahaja. Ia tidak pernah terpakai kepada semua orang.",
-      "companyTypeNeedsScope": "Cuti [[legalEntity.one]] mesti dimiliki oleh Kumpulan Cuti. Untuk menjadikan cuti ini sedemikian, alih keluar dan tambahkannya semula untuk Kumpulan Cuti."
+      "companyTypeNeedsScope": "Cuti [[legalEntity.one]] mesti dimiliki oleh Kumpulan Cuti. Untuk menjadikan cuti ini sedemikian, alih keluar dan tambahkannya semula untuk Kumpulan Cuti.",
+      "statesNone": "Pilih negeri",
+      "nationalHoliday": "Cuti kebangsaan",
+      "statesRequired": "Pilih sekurang-kurangnya satu negeri, atau Pilih semua untuk cuti kebangsaan."
     },
     "users": {
       "accessible": "Boleh akses",
@@ -15904,7 +15907,7 @@
       "parentGroupHint": "Kumpulan yang mempunyai induk mewarisi keseluruhan kalendar induk dan sentiasa segerak apabila induk berubah. Satu peringkat pewarisan sahaja.",
       "inheritsFrom": "Mewarisi daripada {name}",
       "holidaysSectionTitle": "Pemilihan cuti",
-      "holidaysSectionHint": "Tandakan cuti daripada senarai induk yang tergolong dalam kumpulan ini. Cuti negeri Malaysia automatik masih dikira di atas pilihan anda.",
+      "holidaysSectionHint": "Tandakan cuti daripada senarai induk yang dimiliki oleh kumpulan ini, tahun demi tahun. Pilih semua dan Nyahpilih semua hanya mengubah tahun tersebut. Cuti negeri Malaysia automatik masih terpakai di atas pilihan anda.",
       "selectCol": "Pilih",
       "dateCol": "Tarikh",
       "holidayNameCol": "Nama cuti",
@@ -15921,7 +15924,14 @@
       "holidaysCol": "Cuti",
       "employeesCol": "Pekerja",
       "holidaysColHint": "Cuti yang dipegang oleh kumpulan ini sendiri: yang ditanda dan hari tambahannya sendiri.",
-      "employeesColHint": "Pekerja yang kalendar cutinya hari ini ialah kumpulan ini."
+      "employeesColHint": "Pekerja yang kalendar cutinya hari ini ialah kumpulan ini.",
+      "automaticBoxTitle": "Cuti automatik (akan ditamatkan dalam Peringkat 2)",
+      "automaticBoxHint": "Tetapan ini masih menambah cuti secara automatik di atas tandaan di bawah. Ia akan ditamatkan dalam Peringkat 2; sehingga itu ia berfungsi seperti biasa.",
+      "yearSelectAll": "Pilih semua",
+      "yearDeselectAll": "Nyahpilih semua",
+      "yearSelectedOf": "{selected} daripada {total} dipilih",
+      "yearSelectAllAria": "Pilih semua cuti tahun {year}",
+      "yearDeselectAllAria": "Nyahpilih semua cuti tahun {year}"
     },
     "holidayCoverage": {
       "summaryEmpty": "Tiada cuti umum",

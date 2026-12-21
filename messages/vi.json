@@ -14267,7 +14267,7 @@
       "editTitle": "Sửa ngày lễ",
       "editHint": "Thay đổi bất kỳ chi tiết nào ở đây rồi Lưu. Quốc gia giữ nguyên như đã ghi. Nghỉ phép và chấm công tự động theo ngày lễ đã lưu.",
       "nationalStateLabel": "Toàn quốc / Bang",
-      "nationalStateHint": "Toàn quốc áp dụng cho mọi người. Chọn một hoặc nhiều bang để ngày lễ này chỉ áp dụng cho nhân viên làm việc tại các bang đó; ngày lễ cho nhiều bang được lưu và hiển thị một lần.",
+      "nationalStateHint": "Đánh dấu mọi bang và lãnh thổ liên bang (Chọn tất cả) cho ngày lễ toàn quốc, áp dụng cho mọi người. Đánh dấu một số bang để ngày lễ này chỉ áp dụng cho nhân viên làm việc tại các bang đó; ngày lễ cho nhiều bang được lưu và hiển thị một lần.",
       "scopeFixedHint": "Ngày lễ này thuộc về một [[groupRoot.oneLower]] hoặc nhóm ngày lễ. Không thể thay đổi Toàn quốc / Bang tại đây.",
       "edit": "Sửa",
       "cancel": "Hủy",
@@ -14336,8 +14336,8 @@
         "statusPending": "Đang chờ"
       },
       "statesSearch": "Tìm bang",
-      "statesSelectAll": "Chọn tất cả",
-      "statesClear": "Xóa (Toàn quốc)",
+      "statesSelectAll": "Chọn tất cả (Toàn quốc)",
+      "statesClear": "Xóa tất cả",
       "statesSelected": "{count} bang",
       "statesNoMatch": "Không có bang nào khớp với “{query}”.",
       "gazettedLabel": "Ngày lễ công đã được công bố chính thức",
@@ -14345,7 +14345,10 @@
       "appliesToLabel": "Áp dụng cho",
       "appliesToPlaceholder": "Chọn nhóm ngày lễ…",
       "appliesToHint": "Ngày nghỉ của [[legalEntity.oneLower]] được thêm vào lịch của nhóm ngày lễ đã chọn, chỉ cho nhân viên thuộc nhóm đó. Ngày này không bao giờ áp dụng cho mọi người.",
-      "companyTypeNeedsScope": "Ngày nghỉ của [[legalEntity.oneLower]] phải thuộc về một nhóm ngày lễ. Để chuyển ngày lễ này, hãy xóa và thêm lại cho một nhóm ngày lễ."
+      "companyTypeNeedsScope": "Ngày nghỉ của [[legalEntity.oneLower]] phải thuộc về một nhóm ngày lễ. Để chuyển ngày lễ này, hãy xóa và thêm lại cho một nhóm ngày lễ.",
+      "statesNone": "Chọn bang",
+      "nationalHoliday": "Ngày lễ toàn quốc",
+      "statesRequired": "Hãy chọn ít nhất một bang, hoặc Chọn tất cả cho ngày lễ toàn quốc."
     },
     "users": {
       "accessible": "Có thể truy cập",
@@ -15904,7 +15907,7 @@
       "parentGroupHint": "Một nhóm có nhóm cha sẽ kế thừa toàn bộ lịch của nhóm cha và luôn đồng bộ khi nhóm cha thay đổi. Chỉ một cấp kế thừa.",
       "inheritsFrom": "Kế thừa từ {name}",
       "holidaysSectionTitle": "Chọn ngày lễ",
-      "holidaysSectionHint": "Đánh dấu các ngày lễ từ danh sách chính thuộc về nhóm này. Các ngày lễ bang Malaysia tự động vẫn áp dụng bên cạnh lựa chọn của bạn.",
+      "holidaysSectionHint": "Đánh dấu các ngày lễ trong danh sách chính thuộc nhóm này, theo từng năm. Chọn tất cả và Bỏ chọn tất cả chỉ thay đổi năm đó. Ngày lễ bang Malaysia tự động vẫn áp dụng thêm vào lựa chọn của bạn.",
       "selectCol": "Chọn",
       "dateCol": "Ngày",
       "holidayNameCol": "Tên ngày lễ",
@@ -15921,7 +15924,14 @@
       "holidaysCol": "Ngày lễ",
       "employeesCol": "Nhân viên",
       "holidaysColHint": "Ngày lễ do chính nhóm này nắm giữ: các ngày được chọn và ngày bổ sung riêng của nhóm.",
-      "employeesColHint": "Nhân viên có lịch ngày lễ hôm nay là nhóm này."
+      "employeesColHint": "Nhân viên có lịch ngày lễ hôm nay là nhóm này.",
+      "automaticBoxTitle": "Ngày lễ tự động (sẽ ngừng ở Giai đoạn 2)",
+      "automaticBoxHint": "Các thiết lập này vẫn tự động thêm ngày lễ ngoài những ngày được đánh dấu bên dưới. Chúng sẽ ngừng ở Giai đoạn 2; đến lúc đó vẫn hoạt động như trước.",
+      "yearSelectAll": "Chọn tất cả",
+      "yearDeselectAll": "Bỏ chọn tất cả",
+      "yearSelectedOf": "Đã chọn {selected} / {total}",
+      "yearSelectAllAria": "Chọn tất cả ngày lễ của năm {year}",
+      "yearDeselectAllAria": "Bỏ chọn tất cả ngày lễ của năm {year}"
     },
     "holidayCoverage": {
       "summaryEmpty": "Không có ngày lễ công",

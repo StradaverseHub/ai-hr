@@ -14267,7 +14267,7 @@
       "editTitle": "Edit holiday",
       "editHint": "Change any detail here and Save. Country stays as recorded. Leave and attendance follow the saved holiday automatically.",
       "nationalStateLabel": "National / State",
-      "nationalStateHint": "National applies to everyone. Choose one or more states to apply this holiday only to staff working in those states; a holiday for several states is saved and listed once.",
+      "nationalStateHint": "Tick every state and federal territory (Select all) for a National holiday, which applies to everyone. Tick some states to apply this holiday only to staff working in those states; a holiday for several states is saved and listed once.",
       "scopeFixedHint": "This holiday belongs to a [[groupRoot.oneLower]] or holiday group. Its National / State cannot be changed here.",
       "edit": "Edit",
       "cancel": "Cancel",
@@ -14336,8 +14336,8 @@
         "statusPending": "Pending"
       },
       "statesSearch": "Search states",
-      "statesSelectAll": "Select all",
-      "statesClear": "Clear (National)",
+      "statesSelectAll": "Select all (National)",
+      "statesClear": "Clear all",
       "statesSelected": "{count} states",
       "statesNoMatch": "No state matches “{query}”.",
       "gazettedLabel": "Gazetted Public Holiday",
@@ -14345,7 +14345,10 @@
       "appliesToLabel": "Applies to",
       "appliesToPlaceholder": "Select a Holiday Group…",
       "appliesToHint": "A [[legalEntity.one]] Holiday is added on top of the chosen Holiday Group’s calendar, for the staff on that group only. It never applies to everyone.",
-      "companyTypeNeedsScope": "A [[legalEntity.one]] Holiday must belong to a Holiday Group. To make this holiday one, remove it and add it again for a Holiday Group."
+      "companyTypeNeedsScope": "A [[legalEntity.one]] Holiday must belong to a Holiday Group. To make this holiday one, remove it and add it again for a Holiday Group.",
+      "statesNone": "Choose states",
+      "nationalHoliday": "National holiday",
+      "statesRequired": "Choose at least one state, or Select all for a National holiday."
     },
     "users": {
       "accessible": "Can access",
@@ -15904,7 +15907,7 @@
       "parentGroupHint": "A group with a parent inherits the parent's whole calendar and stays in sync when the parent changes. One level of inheritance only.",
       "inheritsFrom": "Inherits from {name}",
       "holidaysSectionTitle": "Holiday selection",
-      "holidaysSectionHint": "Tick the holidays from the master list that belong to this group. Automatic Malaysian state holidays still apply on top of your selection.",
+      "holidaysSectionHint": "Tick the holidays from the master list that belong to this group, year by year. Select all and Deselect all change only that year. Automatic Malaysian state holidays still apply on top of your selection.",
       "selectCol": "Select",
       "dateCol": "Date",
       "holidayNameCol": "Holiday name",
@@ -15921,7 +15924,14 @@
       "holidaysCol": "Holidays",
       "employeesCol": "Employees",
       "holidaysColHint": "Holidays this group holds itself: ticked and its own extra days.",
-      "employeesColHint": "Employees whose holiday calendar today is this group."
+      "employeesColHint": "Employees whose holiday calendar today is this group.",
+      "automaticBoxTitle": "Automatic holidays (being retired in Stage 2)",
+      "automaticBoxHint": "These settings still add holidays automatically on top of the ticks below. They will be retired in Stage 2; until then they work as before.",
+      "yearSelectAll": "Select all",
+      "yearDeselectAll": "Deselect all",
+      "yearSelectedOf": "{selected} of {total} selected",
+      "yearSelectAllAria": "Select all holidays of {year}",
+      "yearDeselectAllAria": "Deselect all holidays of {year}"
     },
     "holidayCoverage": {
       "summaryEmpty": "No public holidays",

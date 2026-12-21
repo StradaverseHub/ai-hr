@@ -1,11 +1,12 @@
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import { listHolidayGroups, listHolidays } from '@/core/admin';
-import { PageHeader, ErrorBanner } from '@/components/ui';
+import { PageHeader, ErrorBanner, pageWideCls } from '@/components/ui';
 import { HolidayGroupForm } from '@/components/holiday-group-form';
 import { createHolidayGroupAction } from '../../../actions';
 
-/** 66b8f5a8 — dedicated "Add New" holiday-group page (not a popup). Group info section + holiday tick-list. */
+/** 66b9acc6 (stage 1): full width (pageWideCls), like the Holiday Groups list.
+ *  66b8f5a8 — dedicated "Add New" holiday-group page (not a popup). Group info section + holiday tick-list. */
 export default async function NewHolidayGroupPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const s = await requireAdmin();
   const t = await getTranslations('admin.holidayGroups');
@@ -15,7 +16,7 @@ export default async function NewHolidayGroupPage({ searchParams }: { searchPara
   const parentCandidates = groups.filter((g) => !g.parentGroupId).map((g) => ({ id: g.id, name: g.name }));
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className={pageWideCls}>
       <PageHeader title={t('newTitle')} back={{ href: '/admin/holidays/groups', label: t('back') }} />
       <ErrorBanner message={error} />
       <HolidayGroupForm

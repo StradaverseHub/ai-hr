@@ -14267,7 +14267,7 @@
       "editTitle": "编辑假期",
       "editHint": "在此更改任何详情并保存。国家保持原记录。休假和考勤会自动跟随已保存的假期。",
       "nationalStateLabel": "全国 / 州属",
-      "nationalStateHint": "全国适用于所有人。选择一个或多个州属后，此假期仅适用于在这些州工作的员工；适用于多个州属的假期只保存并列出一次。",
+      "nationalStateHint": "勾选所有州属和联邦直辖区（全选）即为全国假期，适用于所有人。只勾选部分州属时，此假期仅适用于在这些州工作的员工；适用于多个州属的假期只保存并列出一次。",
       "scopeFixedHint": "此假期属于[[groupRoot.oneLower]]或假期组。其全国 / 州属无法在此更改。",
       "edit": "编辑",
       "cancel": "取消",
@@ -14336,8 +14336,8 @@
         "statusPending": "待审批"
       },
       "statesSearch": "搜索州属",
-      "statesSelectAll": "全选",
-      "statesClear": "清除（全国）",
+      "statesSelectAll": "全选（全国）",
+      "statesClear": "全部清除",
       "statesSelected": "{count} 个州属",
       "statesNoMatch": "没有与“{query}”匹配的州属。",
       "gazettedLabel": "已宪报公布的公共假期",
@@ -14345,7 +14345,10 @@
       "appliesToLabel": "适用于",
       "appliesToPlaceholder": "选择假期组…",
       "appliesToHint": "[[legalEntity.one]]假期会添加到所选假期组的日历上，仅适用于该组员工，绝不适用于所有人。",
-      "companyTypeNeedsScope": "[[legalEntity.one]]假期必须属于某个假期组。若要将此假期改为[[legalEntity.one]]假期，请先移除，再为假期组重新添加。"
+      "companyTypeNeedsScope": "[[legalEntity.one]]假期必须属于某个假期组。若要将此假期改为[[legalEntity.one]]假期，请先移除，再为假期组重新添加。",
+      "statesNone": "选择州属",
+      "nationalHoliday": "全国假期",
+      "statesRequired": "请至少选择一个州属，或选择“全选”设为全国假期。"
     },
     "users": {
       "accessible": "可访问",
@@ -15904,7 +15907,7 @@
       "parentGroupHint": "拥有父组的组会继承父组的整个日历，并在父组变动时保持同步。仅支持一级继承。",
       "inheritsFrom": "继承自 {name}",
       "holidaysSectionTitle": "假期选择",
-      "holidaysSectionHint": "从主列表中勾选属于该组的假期。自动的马来西亚州属假期仍会在您的选择之外照常生效。",
+      "holidaysSectionHint": "按年份勾选主列表中属于此组的假期。“全选”和“取消全选”只更改该年份。马来西亚州属的自动假期仍会在您的选择之外适用。",
       "selectCol": "选择",
       "dateCol": "日期",
       "holidayNameCol": "假期名称",
@@ -15921,7 +15924,14 @@
       "holidaysCol": "假期",
       "employeesCol": "员工",
       "holidaysColHint": "此组自身包含的假期：勾选的假期及其自有的额外假日。",
-      "employeesColHint": "今天的假期日历为此组的员工。"
+      "employeesColHint": "今天的假期日历为此组的员工。",
+      "automaticBoxTitle": "自动假期（将在第 2 阶段停用）",
+      "automaticBoxHint": "这些设置仍会在下方勾选的假期之外自动加入假期。它们将在第 2 阶段停用，在此之前照常生效。",
+      "yearSelectAll": "全选",
+      "yearDeselectAll": "取消全选",
+      "yearSelectedOf": "已选 {selected} / {total}",
+      "yearSelectAllAria": "全选 {year} 年的假期",
+      "yearDeselectAllAria": "取消全选 {year} 年的假期"
     },
     "holidayCoverage": {
       "summaryEmpty": "没有公共假期",
