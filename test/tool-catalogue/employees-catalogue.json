@@ -65,6 +65,48 @@
   "checkpoint": null
  },
  {
+  "name": "employees.delete_document",
+  "pack": "employees",
+  "effect": "change",
+  "purpose": "Delete one ordinary document, with its file, from another employee's record. The person confirms it on the card. A filed letter or contract is not offered.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "documentId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "documentId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "deleted",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": false,
+    "why": "The file is deleted. The deletion is recorded, and the document can be added again from the Documents tab."
+   },
+   "movesMoney": false,
+   "affects": "others",
+   "regulated": false,
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": false,
+   "revision": 1,
+   "humanInputs": []
+  }
+ },
+ {
   "name": "employees.documents",
   "pack": "employees",
   "effect": "read",

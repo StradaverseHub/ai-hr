@@ -2647,3 +2647,22 @@ One read and one team. No migration, and it grants nothing.
 - The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
   approval of these fields; the standing approval covers no field change.
 - Not in this part: running the loop, reminders to the employee or manager, work permits and contracts ending.
+
+### P2-5 Deleting an employee's document
+
+Owner, 21 December 2026, chose the Employees changes as the next slice ("Employees changes (Recommended)").
+
+- `employees.delete_document`: deletes one ordinary document, with its file, from another employee's record, through
+  the checkpoint. The person confirms the card; nothing is typed. It cannot be undone: the file is gone, the deletion is
+  recorded as the Documents tab records it, and the document can be added again there. The model is told only whether
+  it was deleted.
+- There is no reviewed source for a deletion. The change uses the document-details source's subject check (an ordinary
+  document of another employee whom the caller maintains; never a filed letter or contract, never the caller's own),
+  and draws its digest over the document row as it stands. Confirm re-reads the row and deletes through the owner's own
+  `deleteEmployeeDocumentTx`, split out of `deleteEmployeeDocument` with no change to what it does.
+- Still pending, and why:
+  - uploading or replacing a document: a person chooses the file, and a card cannot carry one;
+  - the caller's own profile change request and the bank details: the reviewed sources exist
+    (`prepareOwnProfileChangeRequestReviewTx`, `bank-maintenance-source.ts`), but every new value is the person's, and a
+    card today takes only a reason, a remark or a decision. These need a card that lets the person type each field's
+    value, with the field's own checks, which is its own slice.

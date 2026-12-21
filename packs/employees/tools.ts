@@ -16,8 +16,11 @@
  * (approving one writes the new values into the record, and stays in Personnel), and changing an ordinary document's
  * title, category or description.
  *
- * Upload, replace and delete of a document, the caller's own profile change request (its new values are the person's
- * and the form takes files) and the bank details stay on the pending list until the Employee service team's slice.
+ * P2-5 adds deleting an ordinary document (./changes.ts): the person confirms it on the card, and nothing is typed.
+ *
+ * Upload and replace of a document (a person chooses the file, which a card cannot carry), the caller's own profile
+ * change request and the bank details (their new values are the person's, and a card holds only short text the person
+ * types) stay on the pending list.
  *
  * P2-4 adds what the Compliance team watches for one company (./compliance.ts): probations that end soon with no decision,
  * and passports that expire soon, as dates and where each stands. No name, record id or passport detail is offered.
@@ -30,9 +33,9 @@ import {withTenant,type SessionContext} from '../../db/client';
 import {employment} from '../../db/schema';
 import {defineTool,registerPackTools,type ToolContract,type ToolField,type ToolInternalRule} from '../../core/tool-contract';
 import type {DisclosureClass,FieldType} from '../../core/semantic-model/types';
-import {REJECT_PROFILE_REQUEST_STEPS,UPDATE_DOCUMENT_DETAILS_STEPS} from './changes';
+import {DELETE_DOCUMENT_STEPS,REJECT_PROFILE_REQUEST_STEPS,UPDATE_DOCUMENT_DETAILS_STEPS} from './changes';
 import {ComplianceCompanyRefused} from './compliance';
-import {complianceDeadlines,decideProfileChange,listEmployeeDocuments,myProfile,myProfileChangeRequests,pendingProfileTaskMetadata,updateEmployeeDocumentMeta} from './service';
+import {complianceDeadlines,decideProfileChange,deleteEmployeeDocument,listEmployeeDocuments,myProfile,myProfileChangeRequests,pendingProfileTaskMetadata,updateEmployeeDocumentMeta} from './service';
 
 const f=(name:string,type:FieldType,disclosure:DisclosureClass,meaning:string,extra:Partial<Pick<ToolField,'values'|'of'|'screen'>>={}):ToolField=>
  ({name,type,disclosure,meaning,...extra});
@@ -166,6 +169,18 @@ const updateDocumentDetails=defineTool({
  output:{shape:'object',audience:'visible_scope',fields:[f('saved','boolean','full','Whether the new details are saved.')]},
 });
 
+const deleteDocument=defineTool({
+ name:'employees.delete_document',pack:'employees',effect:'change',
+ purpose:'Delete one ordinary document, with its file, from another employee\'s record. The person confirms it on the card. A filed letter or contract is not offered.',
+ owner:'packs/employees/service.ts#deleteEmployeeDocument',ownerFunction:deleteEmployeeDocument,
+ input:z.strictObject({documentId:id}),
+ // Nothing is typed: the card shows the document, and the person confirms or leaves it.
+ revision:1,humanInputs:[],steps:DELETE_DOCUMENT_STEPS,
+ facts:{undo:{possible:false,why:'The file is deleted. The deletion is recorded, and the document can be added again from the Documents tab.'},
+  movesMoney:false,affects:'others',regulated:false,alwaysAPerson:null,changesControls:false,decision:false},
+ output:{shape:'object',audience:'visible_scope',fields:[f('deleted','boolean','full','Whether the document is deleted.')]},
+});
+
 // ── Compliance (P2-4): the deadlines one company must keep ─────────────────────
 
 const deadlines=defineTool({
@@ -187,12 +202,12 @@ const deadlines=defineTool({
 });
 
 export const EMPLOYEES_TOOLS:readonly ToolContract[]=Object.freeze([documents,ownProfileGaps,ownProfileRequests,profileRequestsToDecide,
- rejectProfileRequest,updateDocumentDetails,deadlines]);
+ rejectProfileRequest,updateDocumentDetails,deadlines,deleteDocument]);
 
 /** Facade functions that are not tools, by name with the reason (see LEAVE_TOOL_INTERNAL): there is no pattern form. */
 export const EMPLOYEES_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'A composition variant: it runs only inside a transaction its caller already holds, so no tool call can run it on its own.',names:[
-  'employeeDocumentMetadataSubjectTx','fileAcceptedContractDocumentTx','fileLetterArtifactTx','prepareEmployeeDocumentMetadataTx']},
+  'deleteEmployeeDocumentTx','employeeDocumentMetadataSubjectTx','fileAcceptedContractDocumentTx','fileLetterArtifactTx','prepareEmployeeDocumentMetadataTx']},
  {reason:'A pure check or clean-up the document forms share; it reads and changes no record.',names:['normalizeEmployeeDocumentMetadata','resolveDocumentUpload']},
  {reason:'Opens a document\'s file: a person opens it on the Documents tab, where the download is audited. No file is given to a model.',names:['getEmployeeDocument']},
 ]);
