@@ -35670,7 +35670,8 @@
         "securityCenter": "Pusat Keselamatan",
         "people": "Kakitangan",
         "lifecycle": "Kitaran Hayat Pekerja",
-        "supportTickets": "Tiket Sokongan"
+        "supportTickets": "Tiket Sokongan",
+        "aiCentre": "AI Centre"
       },
       "rows": {
         "securityPermissions": "Keselamatan & Kebenaran",
@@ -35678,7 +35679,8 @@
         "movementHistory": "Sejarah pergerakan",
         "profileReview": "Semakan Permintaan Perubahan Pekerja",
         "probation": "Percubaan",
-        "supportTickets": "Meja Sokongan (jawab tiket)"
+        "supportTickets": "Meja Sokongan (jawab tiket)",
+        "workforceInsights": "Wawasan tenaga kerja (kecekapan pasukan)"
       },
       "help": {
         "intro": "Hanya tindakan yang dikuatkuasakan oleh sistem boleh ditandakan. Skop [[legalEntity.oneLower]] digunakan pada kebenaran peringkat [[legalEntity.oneLower]].",
@@ -35687,7 +35689,8 @@
         "movementHistory": "Padam peristiwa pergerakan yang direkodkan. Memerlukan Edit pada rekod pekerja.",
         "profileReview": "Putuskan permintaan perubahan profil yang layak.",
         "probation": "Tetapkan Percubaan untuk semua [[legalEntity.otherLower]] yang layak. Seluruh pelanggan.",
-        "supportTickets": "Baca, balas, tugaskan dan tutup tiket sokongan [[legalEntity.otherLower]] yang dipilih di Meja Sokongan. Pentadbir HR dan Pentadbir Sistem mempunyainya secara lalai."
+        "supportTickets": "Baca, balas, tugaskan dan tutup tiket sokongan [[legalEntity.otherLower]] yang dipilih di Meja Sokongan. Pentadbir HR dan Pentadbir Sistem mempunyainya secara lalai.",
+        "workforceInsights": "Buka halaman kecekapan pasukan dalam AI Centre, yang membandingkan orangnya sebagai satu kumpulan dengan ejennya, dan tetapkan masa standardnya. Untuk seluruh kumpulan. Hanya pentadbir Sistem memilikinya secara lalai."
       }
     },
     "members": {
@@ -35781,7 +35784,8 @@
       "movementDelete": "Padam peristiwa pergerakan pekerjaan",
       "probationModule": "Urus Percubaan untuk semua [[legalEntity.otherLower]]",
       "profileReview": "Semak perubahan profil yang layak",
-      "supportTicketAnswer": "Jawab tiket sokongan bagi [[legalEntity.otherLower]] yang dipilih"
+      "supportTicketAnswer": "Jawab tiket sokongan bagi [[legalEntity.otherLower]] yang dipilih",
+      "workforceInsights": "Lihat kecekapan pasukan dan tetapkan masa standard"
     },
     "workforceReadOnly": "Anda boleh melihat rekod pekerja ini. Kebenaran Tenaga Kerja semasa anda tidak membenarkan perubahan.",
     "workforceCommandHint": "Anda boleh menukar ID Pekerja. Maklumat lain pada halaman ini hanya boleh dilihat.",
