@@ -2540,3 +2540,24 @@ stores them by team key, so a later team needs no new table.
   transaction of their own. The new access rules are timed at 71 companies (`test/team-settings-10270-timing.test.ts`).
 
 A group administrator changes these; the service checks it again in the database, and an agent's step is refused.
+
+### P1-7 The team efficiency page
+
+Owner, 21 December 2026: "Work log first", then, asked how to get people's time per item, "Standard time". No new work
+log: the loops' runs, cases and fixes, the AI Centre change reviews and payroll already record what the page counts, so a
+second log would copy them. Migration 10280.
+
+- **Workforce insights** (`ai.workforce_insights`) is a new tenant-wide permission. Only its holders open the page or set
+  its standard times. Initial holders are the System administrator groups; nobody else until an administrator grants it.
+  The page's wording waits for the owner's lawyer before any customer's people are given it.
+- **What is counted**, per kind of work and for the whole group: the loops' runs (agents' time measured from their start
+  and end), the follow-ups people closed (kept as the agent prepared them, or changed), the clock-out fixes a loop made and
+  those people undid or changed, the draft runs the card prepared, and payroll closes, which are always a person's.
+  "Not recorded" means no record holds that count yet; a person opening a draft run by hand is one.
+- **People's time** is the standard minutes a holder sets for a kind of work, times its items, shown as an estimate.
+  Nobody's own working time is recorded. The total is given only when every counted kind has a standard time.
+- **Suggestions** are rules over these counts with at least 20 items: all items kept as prepared (the person's check may
+  not be needed), more than 1% of an agent's items undone or changed (a person is still needed), and an agent with no run
+  in three months. None is about a named person, and none about staffing: the plan's staffing line is left out.
+- The reader `app.ai_team_efficiency` is a SECURITY DEFINER function because the change reviews have no application
+  grant. It refuses anyone without the permission and an agent's step, and returns totals only, no person or company.

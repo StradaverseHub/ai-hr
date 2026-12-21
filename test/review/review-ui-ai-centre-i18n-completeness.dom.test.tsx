@@ -53,6 +53,8 @@ const SAME_AS_ENGLISH_ALLOWED: Readonly<Record<string, readonly string[]>> = { m
   'aiCentre.quality.gaps.status',
   // AI-native P1-4 (Teams): Malay writes Audit as English does.
   'aiCentre.teams.loop.audit',
+  // AI-native P1-7 (team efficiency): Malay abbreviates minutes as English does.
+  'aiCentre.teams.efficiency.minutes',
   // AI-native batch (Exceptions grouped): Malay writes Bonus and Zakat as English does.
   'aiCentre.exceptions.grouped.component.bonus', 'aiCentre.exceptions.grouped.component.zakat', SKBBK],
   zh: [LOOP_STEP, ...PHASE2],

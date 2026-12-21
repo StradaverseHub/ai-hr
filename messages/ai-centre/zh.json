@@ -2580,6 +2580,100 @@
           "full": "该团队已有 20 名成员。",
           "unavailable": "无法保存。请重试。"
         }
+      },
+      "efficiency": {
+        "open": "效率",
+        "back": "返回团队",
+        "title": "薪资团队效率",
+        "description": "团队人员（作为整体）与其代理在同类工作上的对比。",
+        "restricted": "只有拥有“劳动力洞察”权限的人员才能查看此页面。管理员可在 Security Center › 角色 中授予。",
+        "notRecorded": "未记录",
+        "notSet": "未设置",
+        "minutes": "{minutes} 分钟",
+        "period": "{from} 至 {to}",
+        "items": "{count, plural, other {# 项}}",
+        "measured": "实测 {time}",
+        "agentCorrected": "{count} 项被人员撤销或更改",
+        "kept": "{count} 项按准备内容保留",
+        "changed": "{count} 项已更改",
+        "estimated": "约 {time}",
+        "alwaysPerson": "始终由人员处理",
+        "noPersonStep": "无人员步骤",
+        "range": {
+          "label": "期间",
+          "this_month": "本月",
+          "last_month": "上月",
+          "last_3_months": "最近 3 个月"
+        },
+        "totals": {
+          "title": "合计",
+          "agentItems": "代理完成的项目",
+          "personItems": "人员完成的项目",
+          "agentTime": "代理用时（实测）",
+          "personTime": "人员用时（估算）"
+        },
+        "estimateNote": "人员用时为估算值：每类工作的标准时间乘以项目数。不记录任何人的实际工作时间。代理用时根据其运行记录实测。",
+        "byKind": "按工作类型",
+        "agents": "代理",
+        "people": "人员",
+        "standard": {
+          "title": "标准时间",
+          "field": "{kind}的标准分钟数",
+          "unit": "分钟/项",
+          "save": "保存",
+          "saved": "已保存。",
+          "refused": {
+            "access": "只有拥有劳动力洞察权限的人员可以更改此项。",
+            "invalid": "请输入 1 到 480 之间的整数分钟，或留空。",
+            "unavailable": "无法保存。请重试。"
+          }
+        },
+        "shape": {
+          "agent": "代理的工作",
+          "person": "人员跟进",
+          "both": "代理与人员",
+          "person_only": "始终由人员处理"
+        },
+        "kind": {
+          "pre_salary_checks": {
+            "name": "薪前检查"
+          },
+          "pre_salary_follow_up": {
+            "name": "薪前跟进"
+          },
+          "clock_out_fixes": {
+            "name": "漏打下班卡修正"
+          },
+          "draft_runs": {
+            "name": "为人员准备的草稿批次"
+          },
+          "salary_checks": {
+            "name": "薪资检查"
+          },
+          "salary_follow_up": {
+            "name": "薪资跟进"
+          },
+          "payroll_close": {
+            "name": "薪资结算"
+          },
+          "audit_checks": {
+            "name": "审计检查"
+          }
+        },
+        "countNote": "计数为整个集团的总数，来自循环、AI Centre 变更审核和薪资的记录。“未记录”表示尚无记录包含该计数。",
+        "suggestions": {
+          "title": "建议",
+          "help": "每条建议针对一类工作，而非针对某个人。由人员决定是否采纳。",
+          "none": "暂无建议。建议需要该期间至少 {min} 个项目。",
+          "check_may_be_redundant": "{kind}：人员按代理准备的内容保留了全部 {count} 项。人员检查可能不再需要。",
+          "agent_unused": "{kind}：代理在最近 3 个月内未运行。",
+          "agent_often_corrected": "{kind}：人员撤销或更改了代理 {count} 项中的 {corrected} 项。仍需要人员检查。"
+        },
+        "rules": {
+          "group": "人员按整体计数。此处不会点名、评分或排名任何人。",
+          "decide": "本页面提供建议，由人员决定。它从不说某个具名人员不再需要。",
+          "access": "成为团队成员不会获得新的权限。"
+        }
       }
     }
   },

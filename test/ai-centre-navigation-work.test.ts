@@ -69,6 +69,7 @@ import SalaryLoopPage from '../app/control-tower/loops/payroll-cycle/salary/page
 import PayrollLoopSettingsPage from '../app/control-tower/loops/payroll-cycle/settings/page';
 import AuditLoopPage from '../app/control-tower/loops/loop_payroll_audit/page';
 import TeamsPage from '../app/control-tower/teams/page';
+import TeamEfficiencyPage from '../app/control-tower/teams/efficiency/page';
 import ExceptionsPage from '../app/control-tower/exceptions/page';
 import ReadinessPage from '../app/control-tower/readiness/page';
 import WorkersPage from '../app/control-tower/agents/features/page';
@@ -99,6 +100,7 @@ const ROUTES:readonly Route[]=[
  {id:'/control-tower/loops/payroll-cycle/settings',personas:['admin'],group:'control-tower',page:page(PayrollLoopSettingsPage)},
  {id:'/control-tower/loops/loop_payroll_audit',personas:['admin'],group:'control-tower',page:page(AuditLoopPage)},
  {id:'/control-tower/teams',personas:['admin'],group:'control-tower',page:page(TeamsPage)},
+ {id:'/control-tower/teams/efficiency',personas:['admin'],group:'control-tower',page:page(TeamEfficiencyPage)},
  {id:'/control-tower/exceptions',personas:['admin'],group:'control-tower',page:page(ExceptionsPage)},
  {id:'/control-tower/readiness',personas:['admin'],group:'control-tower',page:page(ReadinessPage)},
  {id:'/control-tower/agents/features (Administration)',personas:['admin'],group:'control-tower',page:page(WorkersPage)},

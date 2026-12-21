@@ -22,7 +22,8 @@ import { TeamSettings } from './team-settings';
  *
  * P1-5: while a company's month is ready to start, the Pre-salary loop also offers to open its draft run.
  * P1-6: the team's autonomy choice decides whether it does (core/teams/settings.ts): Suggest names the ready companies and
- * links Payroll Process, Off offers nothing. */
+ * links Payroll Process, Off offers nothing.
+ * P1-7: a link to the team's efficiency page, which says itself who may read it. */
 const TONE: Readonly<Record<StageState, string | undefined>> = { done: DONE, working: undefined, needs_person: ATTENTION, not_yet: 'text-muted-foreground', off: 'text-muted-foreground' };
 const LINK = 'inline-flex min-h-9 items-center text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11';
 
@@ -41,6 +42,7 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
         <div>
           <h2 id="team-payroll" className="text-lg font-semibold">{t('payroll.name')}</h2>
           <p className="text-sm text-muted-foreground">{t('payroll.job', { month })}</p>
+          <Link href="/control-tower/teams/efficiency" className={LINK}>{t('efficiency.open')}</Link>
         </div>
         <ul aria-label={t('agents')} data-team-agents className="grid list-none gap-3 p-0 sm:grid-cols-2">
           {PAYROLL_TEAM.agents.map(agent => (

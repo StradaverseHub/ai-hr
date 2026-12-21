@@ -71,8 +71,8 @@ describe('Ops and Strata placement never grants authority',()=>{
   '/control-tower/loops/[loop]/promote',
   // AI Centre restructure (4 Nov 2026): Administration › Build list.
   '/control-tower/agents/build-list',
-  // AI-native rebuild P1-4: Operations › Teams.
-  '/control-tower/teams'];
+  // AI-native rebuild P1-4: Operations › Teams; P1-7: its efficiency page.
+  '/control-tower/teams','/control-tower/teams/efficiency'];
  it.each(CONTROL_TOWER_PAGES)('places %s under AI Centre (shared), owned by the AI Centre row',path=>{
   expect(navigationPlacement(path)).toEqual({area:'shared'});
   const links=[{href:'/'},{href:'/me'},{href:'/assistant',ownedSubpaths:['/control-tower']},{href:'/approvals'},{href:'/admin/personnel'}];
