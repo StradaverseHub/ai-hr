@@ -90,9 +90,9 @@ const STUBS = ['app/admin/leave-config/records/entitlement/page.tsx', 'app/admin
  * test/leave-config-map.test.ts: three exceptions bought nothing that one map entry did not.
  */
 // r378: importer bookmarks are guarded redirects, not duplicate row pages.
+// 623cd002 — bf-import left this list: it is Import Carry Forward's real page (a row and a group) again.
 const IMPORT_ALIASES = {
   'app/admin/leave-config/history-import/page.tsx': 'history',
-  'app/admin/leave-config/bf-import/page.tsx': 'bf',
 } as const;
 const SETTINGS_HUB = 'app/admin/leave-config/settings/page.tsx';
 /**
@@ -151,7 +151,8 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // Entitlements (its editor was a pop-up on that screen), so the two `toEqual`s above moved together.
     // 73772a36 — TWELVE: Leave Management took a row (a Leave > HR row since revision 3) and a group in the same commit.
     // f03e1456 — THIRTEEN: Leave Reasons took a row (a Leave > Settings card) and a group in the same commit.
-    expect(ROWS).toHaveLength(13);
+    // 623cd002 — FOURTEEN: Import Carry Forward took its row (a Leave > Settings card) and its group back together.
+    expect(ROWS).toHaveLength(14);
   });
 
   it('5ca446db — the Leave Inquiry door is the only child with no map group, and it is where r269 put it', () => {
@@ -175,13 +176,15 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // 73772a36 — UPDATED, NOT LOOSENED: Leave Management is appended below Special Setting.
     // 67ecc50f — UPDATED, NOT LOOSENED: Leave Data Import (now the last Settings card) is appended below it.
     // f03e1456 — UPDATED, NOT LOOSENED: Leave Reasons sits between Special Setting and Leave Management.
-    expect(CHILDREN.map((c) => c.labelKey).slice(-6)).toEqual([
+    // 623cd002 — UPDATED, NOT LOOSENED: Import Carry Forward is appended directly after Import Leave History.
+    expect(CHILDREN.map((c) => c.labelKey).slice(-7)).toEqual([
       'leaveCompanyRules',
       'employeeLeaveInquiry',
       'leaveSpecialSetting',
       'leaveReasons',
       'leaveManagement',
       'leaveDataImport',
+      'leaveBfImport',
     ]);
     // Its route is registered, unmoved, and on its OWN column — not on leaveConfig.
     expect(REGISTERED_ROUTES.has('/leave/employee-balances')).toBe(true);
@@ -236,8 +239,11 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
       '/admin/leave-config/reasons',
       // 73772a36 — Leave Management, after Leave Reasons as its row is (a Leave > HR row since revision 3).
       '/admin/leave-config/leave-management',
-      // 67ecc50f — r378's canonical importer, LAST as its Settings card is; guarded aliases are verified below.
+      // 67ecc50f — r378's canonical importer (91a2a986: Import Leave History), as its Settings card is; the guarded
+      // alias is verified below.
       '/admin/leave-config/data-import',
+      // 623cd002 — Import Carry Forward, LAST as its Settings card is.
+      '/admin/leave-config/bf-import',
     ]);
   });
 
@@ -355,7 +361,8 @@ describe('§C · every page\'s heading is its submenu row, and its description i
       // 73772a36 — FIFTEEN, with `leaveManagement`: the one screen of its own row.
       // f03e1456 — SIXTEEN, with `leaveReasons`: the one screen of its own row.
       // 9fc1a7ab — EIGHTEEN (batch12), with Leave Configuration's `leavePolicy` and `employeeAssignment` tabs.
-      expect(ids).toHaveLength(18);
+      // 623cd002 — NINETEEN, with `leaveBfImport` back as the one screen of its own row (Import Carry Forward).
+      expect(ids).toHaveLength(19);
     for (const id of ids) {
       const group = leaveConfigGroupOf(id);
       const header = await leaveConfigPageHeader(id);
@@ -410,7 +417,9 @@ describe('§C · every page\'s heading is its submenu row, and its description i
       // sentence ("Change an employee's balance by hand… and load balances from a file"): that row is
       // about changing balances and this one changes none, so sharing the sentence would tell an
       // administrator the opposite of what the tool does.
-      leaveDataImport: 'admin.leaveDataImport.pageDescription',
+      // 91a2a986 — UPDATED, NOT LOOSENED: the row is Import Leave History, so it reads the history sentence;
+      // `admin.leaveDataImport.pageDescription` (which also described carry forward) is retired in place.
+      leaveDataImport: 'admin.leaveConfigHistoryImport.pageDescription',
       // db55d08a (r369) — its own namespace, the house shape. It must NOT borrow EITHER neighbour's
       // sentence, and the two failures would read differently: Leave History Data Import's sentence says
       // this loads past leave records (it creates none at all), and Leave Adjustments' says it changes a
@@ -453,10 +462,13 @@ describe('§C · every page\'s heading is its submenu row, and its description i
     expect(en.nav.leaveBalanceHealth).toBe('Leave Balance Health');
     expect(en.nav.leaveAdjustments).toBe('Leave Adjustments');
     // 3f15ffdb (r362) — the reporter's own words for the row they asked for, kept verbatim.
-    expect(en.nav.leaveHistoryImport).toBe('Leave History Data Import');
+    // 91a2a986 — UPDATED: the reporter now asks for "Import Leave History" (values only; keys unchanged).
+    expect(en.nav.leaveHistoryImport).toBe('Import Leave History');
+    expect(en.nav.leaveDataImport).toBe('Import Leave History');
     // db55d08a (r369) — the reporter's own words again, kept verbatim: they asked for "Leave B/F Data
     // Import" and B/F is the abbreviation their own template uses, so it is not expanded here.
-    expect(en.nav.leaveBfImport).toBe('Leave B/F Data Import');
+    // 623cd002 — UPDATED: the reporter now asks for "Import Carry Forward" (values only; keys unchanged).
+    expect(en.nav.leaveBfImport).toBe('Import Carry Forward');
     expect(en.nav.leaveGenerate).toBe('Generate Entitlement');
     expect(en.nav.leaveEarnedAccrual).toBe('Run Earned Accrual');
     expect(en.nav.leaveApprovalWorkflow).toBe('Approval Workflow');
@@ -605,7 +617,9 @@ describe('§D · the moves, and what deliberately did not move', () => {
     // on the two records/* stubs on the way through. Nothing else is owned by anyone.
     const SUB_SCREENS: Record<string, string[]> = {
       leaveAdjustments: [LEAVE_CONFIG_RECORDS_HREF],
-      leaveDataImport: ['/admin/leave-config/history-import', '/admin/leave-config/bf-import'],
+      // 623cd002 — bf-import is Import Carry Forward's own row again, so Import Leave History owns only the
+      // retired history-import address.
+      leaveDataImport: ['/admin/leave-config/history-import'],
     };
     for (const g of LEAVE_CONFIG_MAP) {
       const row = ROWS.find((r) => r.labelKey === g.navKey)!;
@@ -698,10 +712,13 @@ describe('§E · the strings, six locales', () => {
     // `/admin/leave-config/import` and every stored role config are untouched, and both are asserted
     // below so a rename that quietly moved the screen would fail here.
     expect(en.admin.leaveConfigMap.item.importLeaveData).toBe('Leave Balance Import');
-    expect(en.admin.leaveConfigMap.item.leaveHistoryImport).toBe('Leave History Data Import');
+    // 91a2a986 / 623cd002 — UPDATED: the reporter's new names; values only, ids and routes unchanged.
+    expect(en.admin.leaveConfigMap.item.leaveHistoryImport).toBe('Import Leave History');
+    expect(en.admin.leaveConfigMap.item.leaveDataImport).toBe('Import Leave History');
     // db55d08a (r369) — the tab label equals the row label for a group of one, exactly as its neighbour's
     // does: there is one screen, so there is one name for it.
-    expect(en.admin.leaveConfigMap.item.leaveBfImport).toBe('Leave B/F Data Import');
+    expect(en.admin.leaveConfigMap.item.leaveBfImport).toBe('Import Carry Forward');
+    expect(en.admin.leaveConfigMap.item.leaveBfImport).toBe(en.nav.leaveBfImport);
     expect(LEAVE_CONFIG_MAP.flatMap((g) => g.items).find((i) => i.id === 'importLeaveData')!.href).toBe(
       '/admin/leave-config/import',
     );

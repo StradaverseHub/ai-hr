@@ -480,9 +480,9 @@
     "fileStructureMapping": "File Structure Mapping",
     "attendanceBreakdown": "Attendance Breakdown",
     "systemTesting": "System Testing",
-    "leaveHistoryImport": "Leave History Data Import",
-    "leaveBfImport": "Leave B/F Data Import",
-    "leaveDataImport": "Leave Data Import",
+    "leaveHistoryImport": "Import Leave History",
+    "leaveBfImport": "Import Carry Forward",
+    "leaveDataImport": "Import Leave History",
     "myLeave": "My Leave",
     "leaveOverview": "Leave Request",
     "leaveHistory": "Leave Request Status",
@@ -13599,7 +13599,7 @@
       "close": "Close",
       "import": {
         "title": "Import leave data",
-        "description": "Upload a CSV or Excel file of leave BALANCE movements (opening balances, carry-forward, ad-hoc credits) — or paste them — preview each row, then import only the valid ones. Past leave RECORDS are loaded on Leave History Data Import instead.",
+        "description": "Upload a CSV or Excel file of leave BALANCE movements (opening balances, carry-forward, ad-hoc credits) — or paste them — preview each row, then import only the valid ones. Past leave RECORDS are loaded on Import Leave History instead.",
         "csvData": "Leave data (CSV)",
         "csvPlaceholder": "employee_id,leave_type,transaction_type,days,effective_date\nE1001,ANNUAL,adjustment,5,2026-01-01",
         "loadSample": "Load sample",
@@ -16585,9 +16585,9 @@
         "ledgerArchive": "Balance record",
         "leaveCredit": "Credits",
         "leaveCreditRules": "Rules",
-        "leaveHistoryImport": "Leave History Data Import",
-        "leaveBfImport": "Leave B/F Data Import",
-        "leaveDataImport": "Leave Data Import",
+        "leaveHistoryImport": "Import Leave History",
+        "leaveBfImport": "Import Carry Forward",
+        "leaveDataImport": "Import Leave History",
         "leavePolicy": "Leave Policy",
         "employeeAssignment": "Employee Assignment"
       }
@@ -17354,14 +17354,14 @@
       "sequenceTitle": "The order to load a migration in",
       "sequence1": "Generate the leave year’s entitlements first.",
       "sequence2": "Load the brought-forward figures here.",
-      "sequence3": "Load the leave taken, on Leave History Data Import.",
+      "sequence3": "Load the leave taken, on Import Leave History.",
       "sequence4": "Spot-check five to ten employees against their own Leave Balance.",
       "modeQuestion": "What should the figures in the file do?",
       "modeQuestionHint": "Changing this re-checks the file, so the effect shown below always belongs to the answer above.",
       "mode": {
         "replace": {
           "label": "Replace (recommended)",
-          "hint": "The figure in the file becomes the brought-forward figure. It removes only what a previous B/F import put there — never leave, accruals or adjustments recorded any other way.",
+          "hint": "The figure in the file becomes the brought-forward figure. It removes only what a previous carry-forward import put there — never leave, accruals or adjustments recorded any other way.",
           "short": "Replace"
         },
         "add": {
@@ -17371,7 +17371,7 @@
         }
       },
       "modeReadout": {
-        "replace": "Replace: each figure below replaces what a previous B/F import put there.",
+        "replace": "Replace: each figure below replaces what a previous carry-forward import put there.",
         "add": "Add to existing: each figure below is added to what is already brought forward."
       },
       "impactTitle": "What Brought Forward will read afterwards",
@@ -17398,7 +17398,7 @@
       "pageDescription": "Load the brought-forward days a leave year opens with, from a file. No leave record is created and no leave is deducted."
     },
     "leaveDataImport": {
-      "title": "Leave Data Import",
+      "title": "Import Leave History",
       "chooseType": "Choose Import Type in Step 1",
       "changeType": "Changing type clears the unfinished file and results.",
       "noSelection": "Choose a type before downloading a template or continuing.",
@@ -17414,10 +17414,11 @@
       "failed": "Failed",
       "details": "Details",
       "pasted": "Pasted data",
-      "history": "Leave History Data Import",
-      "bf": "Leave B/F Data Import",
+      "history": "Import Leave History",
+      "bf": "Import Carry Forward",
       "pageDescription": "Load past leave records or opening brought-forward figures using their existing workflows.",
-      "wrongType": "This file does not match the selected Import Type. Change the selection in Step 1 or download its template."
+      "wrongType": "This file is not a leave history file. A carry-forward file belongs on Import Carry Forward; otherwise download this page's template.",
+      "wrongTypeCarryForward": "This file is not a carry-forward file. A leave history file belongs on Import Leave History; otherwise download this page's template."
     },
     "leaveCreditRegister": {
       "available": "Available",
@@ -17704,7 +17705,7 @@
         "credit": "Credit",
         "debit": "Debit",
         "source_adjustment": "Leave Adjustments",
-        "source_bfImport": "Leave B/F Data Import",
+        "source_bfImport": "Import Carry Forward",
         "source_other": "Other manual entry",
         "notRecorded": "Not recorded",
         "reversedLine": "By {name} on {date}",

@@ -114,8 +114,10 @@ describe('296fc027 · Replacement Leave configuration page', () => {
       // f03e1456 — Leave Reasons, after Special Setting.
       '/admin/leave-config/reasons',
       // 73772a36 (revision 3) — Leave Management left the Settings cards for Leave > HR.
-      // 67ecc50f — Leave Data Import, the last Settings card.
+      // 67ecc50f — Leave Data Import, the last Settings card (91a2a986: Import Leave History).
       '/admin/leave-config/data-import',
+      // 623cd002 — Import Carry Forward, now the last Settings card.
+      '/admin/leave-config/bf-import',
     ]);
     // The approved consolidation changes menu placement, keeping the existing guarded route.
     expect(REGISTERED_ROUTES.has('/admin/leave-config/company-rules')).toBe(true);
