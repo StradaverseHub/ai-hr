@@ -356,6 +356,7 @@ describe('payroll (D3) and the leave projection', () => {
       .insert(schema.leaveType)
       .values({ allowNegativeBalance: true, tenantId: b.tenantId, code: 'UNPAID', name: 'Unpaid', paid: false, counting: 'working_days', durations: ['full_day', 'half_day_am', 'half_day_pm'] })
       .returning({ id: schema.leaveType.id });
+    await grant(unpaid.id, '20.00'); // approval still checks the type's own ledger
     const r = await apply({ leaveTypeId: unpaid.id, halfDayEdge: 'first' });
     expect(r.days).toBe(5.5);
     await decideLeave(adminCtx(b), { leaveRequestId: r.leaveRequestId, decision: 'approved' });

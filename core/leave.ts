@@ -968,16 +968,16 @@ export type LeaveDurationType = 'full_day' | 'half_day_am' | 'half_day_pm' | 'ho
 // absence days, the payroll time-off subset, the slot clash) keeps working, and an unpaid edge half is valued at
 // the day rate like the rest of the leave (owner decision D3). `days` remains the deduction source of truth.
 export type LeaveHalfDayEdge = 'first' | 'last';
-export const LEAVE_HALF_DAY_EDGES: readonly LeaveHalfDayEdge[] = ['first', 'last'] as const;
-export function isLeaveHalfDayEdge(v: unknown): v is LeaveHalfDayEdge {
+// The three helpers below stay private to the leave owner (not facade exports, so not tool candidates).
+function isLeaveHalfDayEdge(v: unknown): v is LeaveHalfDayEdge {
   return v === 'first' || v === 'last';
 }
 /** The single-date half-day duration an edge stands for: 'first' is the afternoon off, 'last' the morning off. */
-export function leaveHalfDayEdgeSlot(edge: LeaveHalfDayEdge): 'half_day_pm' | 'half_day_am' {
+function leaveHalfDayEdgeSlot(edge: LeaveHalfDayEdge): 'half_day_pm' | 'half_day_am' {
   return edge === 'first' ? 'half_day_pm' : 'half_day_am';
 }
 /** The date that carries the half day, or null when the request has none. */
-export function leaveHalfDayEdgeDate(span: { startDate: string; endDate: string; halfDayEdge?: string | null }): string | null {
+function leaveHalfDayEdgeDate(span: { startDate: string; endDate: string; halfDayEdge?: string | null }): string | null {
   return span.halfDayEdge === 'first' ? span.startDate : span.halfDayEdge === 'last' ? span.endDate : null;
 }
 
