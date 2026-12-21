@@ -2441,7 +2441,16 @@ export function employeeAssignmentOverviewFor(
   ctx: SessionContext,
   p: { employmentId: string; asOf: string },
 ): Promise<EmployeeAssignmentRow[] | null> {
-  return withTenant(ctx, async (tx) => {
+  return withTenant(ctx, (tx) => employeeAssignmentOverviewTx(tx, p));
+}
+
+/** 7ee0135e — the same answer inside a caller's transaction, so the Profile > Leave "Benefit Effective" card reads
+ * it beside Employment History in one tenant session rather than opening a second one. Row security is the
+ * caller's session, exactly as above. */
+export async function employeeAssignmentOverviewTx(
+  tx: Tx,
+  p: { employmentId: string; asOf: string },
+): Promise<EmployeeAssignmentRow[] | null> {
     const [types, [emp]] = await Promise.all([
       tx
         .select({ id: leaveType.id, name: leaveType.name, eligibility: leaveType.eligibility, probationEligibility: leaveType.probationEligibility })
@@ -2478,7 +2487,6 @@ export function employeeAssignmentOverviewFor(
         hasTables: resolver.hasTemplatesFor(t.id),
       };
     });
-  });
 }
 
 /**

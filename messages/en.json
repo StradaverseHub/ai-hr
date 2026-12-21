@@ -2476,7 +2476,23 @@
       "socsoAutoSecondUnknown": "Second Category: age on joining PERKESO not known (add the date of birth).",
       "eisAutoApplies": "EIS applies.",
       "eisAutoNotApplicable": "EIS not applicable.",
-      "eisAutoAge60": "EIS not applicable: aged 60 or over."
+      "eisAutoAge60": "EIS not applicable: aged 60 or over.",
+      "benefitEffective": {
+        "title": "Benefit Effective",
+        "intro": "Each row is one Job Grade period from Employment History. The entitlement tables come from Leave Configuration, and only the current period's tables are known.",
+        "colStart": "Start Date",
+        "colEnd": "End Date",
+        "colGrade": "Job Grade",
+        "colTable": "Entitlement Table",
+        "notRecorded": "Not recorded",
+        "noTable": "No table",
+        "defaultTable": "(default table)",
+        "noTablesConfigured": "No leave type has entitlement tables.",
+        "tableLine": "{leaveType}: {table}",
+        "changeGrade": "Change Job Grade",
+        "changeTables": "Change entitlement tables",
+        "empty": "No Job Grade periods to show."
+      }
     },
     "import": {
       "title": "Import employees",

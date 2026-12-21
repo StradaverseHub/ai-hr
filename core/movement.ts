@@ -1239,7 +1239,10 @@ export async function latestAppliedMovementForCorrectionDateTx(tx: Tx, tenantId:
 /** Batched canonical lifecycle projection for an already-authorized report snapshot. All database
  * reads are outside the employment loop; projectRows consumes the same preloaded facts as History.
  * No correction affordances, current compensation or employee names are exposed by this seam. */
-export async function movementReportFactsTx(tx: Tx, tenantId: string, employmentIds: readonly string[], asOfDates: readonly string[] = []) {
+export async function movementReportFactsTx(tx: Tx, tenantId: string, employmentIds: readonly string[], asOfDates: readonly string[] = [],
+  /** 7ee0135e — also place the grade on the hire date and on every row's own Effective Date, from the same
+   * in-memory replay, so a caller that needs grade periods does not have to guess its dates before the read. */
+  options: {placeAtRowDates?: boolean} = {}) {
   const ids = [...new Set(employmentIds)];
   if (ids.length > 10000) throw new Error('Movement report scope exceeds 10000 employments.');
   if (!ids.length) return [];
@@ -1290,7 +1293,7 @@ export async function movementReportFactsTx(tx: Tx, tenantId: string, employment
       return !!previous&&previous.basicSalary!==current.basicSalary;
     });
     facts.push({employmentId: emp.id, hireDate:emp.hiredOn,
-      placements:[...new Set(asOfDates)].map(date=>{
+      placements:[...new Set([...asOfDates,...(options.placeAtRowDates?[emp.hiredOn,...projected.rows.map(row=>row.effectiveDate)]:[])])].map(date=>{
         return {date,...gradeEvidence.at(date)};
       }),rows: projected.rows.map(row => ({
       id: row.id, kind: row.kind, behaviourKind: projected.resolvedTypes.get(row.kind)?.behaviourKind ?? row.kind,
