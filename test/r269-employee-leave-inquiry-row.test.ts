@@ -377,7 +377,7 @@ describe('DEBUG suspend locator', () => {
       const el = n as ReactElement<Record<string, unknown>>;
       const name = typeof el.type === 'function' ? (el.type as { name?: string }).name : String(el.type);
       if (isAsync(el.type)) stacks.push('UNSETTLED ASYNC ' + name + ' at ' + path);
-      for (const [k, v] of Object.entries(el.props ?? {})) walk(v, path + '>' + name + '.' + k, depth + 1);
+      for (const [k, v] of Object.entries(el.props ?? {})) { walk(v, path + '>' + name + '.' + k, depth + 1); if (v && typeof v === 'object' && !isValidElement(v) && !Array.isArray(v)) for (const [k2, v2] of Object.entries(v as Record<string, unknown>)) walk(v2, path + '>' + name + '.' + k + '.' + k2, depth + 1); }
     };
     walk(tree, 'root', 0);
     const wrap = (n: unknown) => createElement(NextIntlClientProvider, { locale: 'en', timeZone: 'Asia/Kuala_Lumpur', messages: CATALOGUES.en as never, children: n as never });
@@ -390,7 +390,7 @@ describe('DEBUG suspend locator', () => {
       if (!suspends(n)) return;
       const el = n as ReactElement<Record<string, unknown>>;
       const name = typeof el.type === 'function' ? ((el.type as { displayName?: string; name?: string }).displayName ?? (el.type as { name?: string }).name) : typeof el.type === 'string' ? el.type : String((el.type as { $$typeof?: symbol })?.$$typeof ?? el.type);
-      const kids = Object.entries(el.props ?? {}).filter(([, v]) => isValidElement(v) || Array.isArray(v));
+      const kids: [string, unknown][] = []; for (const [k, v] of Object.entries(el.props ?? {})) { if (isValidElement(v) || Array.isArray(v)) kids.push([k, v]); else if (v && typeof v === 'object' && !(v instanceof Date)) for (const [k2, v2] of Object.entries(v as Record<string, unknown>)) if (isValidElement(v2) || Array.isArray(v2)) kids.push([k + '.' + k2, v2]); }
       const before = found.length;
       for (const [k, v] of kids) hunt(v, path + '>' + name + '.' + k, depth + 1);
       if (found.length === before) found.push(path + '>' + name + ' props=' + Object.keys(el.props ?? {}).join(','));
