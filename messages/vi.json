@@ -13483,18 +13483,23 @@
       "archiveGradeConfirmDescription": "Nó sẽ bị ẩn khỏi danh mục. Nhân viên và chính sách đang dùng vẫn giữ tham chiếu.",
       "archiveConfirmLabel": "Lưu trữ",
       "archivedBadge": "đã lưu trữ",
+      "removedBadge": "đã xóa",
       "belowMinimumBadge": "dưới mức tối thiểu",
       "policyBadge": "chính sách",
       "save": "Lưu",
       "cancel": "Hủy",
       "unsavedChanges": "Chưa lưu thay đổi",
       "unarchive": "Bỏ lưu trữ",
+      "restore": "Khôi phục",
       "archive": "Lưu trữ",
       "deleteTypeConfirmTitle": "Xóa loại nghỉ phép này?",
       "deleteTypeConfirmDescription": "Thao tác này sẽ xóa vĩnh viễn loại nghỉ phép và toàn bộ cấu hình của nó. Không thể hoàn tác.",
       "deleteTypeCascadeRules": "Các quy tắc phê duyệt sau sẽ bị xóa cùng: {names}.",
       "deleteTypeCascadeBalanceSource": "{names} hiện lấy số dư phép từ loại này. Xóa nó sẽ xóa thiết lập đó — {names} không bị xóa, nhưng sẽ cần một nguồn số dư mới trước khi có người xin phép.",
       "deleteConfirmLabel": "Xóa",
+      "deleteLeaveTypeTitle": "Xóa loại nghỉ phép?",
+      "deleteLeaveTypeBody": "Bạn có chắc muốn xóa loại nghỉ phép này? Thao tác này sẽ xóa loại nghỉ phép đã chọn.",
+      "deleteLeaveTypeHistory": "Nhân viên có hồ sơ nghỉ phép thuộc loại này, nên lịch sử được giữ lại cho kiểm toán và bảng lương. Loại này sẽ ngừng sử dụng và bị xóa khỏi danh sách này.",
       "delete": "Xóa",
       "statutoryMinimum": "Mức tối thiểu pháp định (MY)",
       "daysValue": "{days} ngày",
@@ -13572,6 +13577,10 @@
       "affectsPayrollDeductionLabel": "Ảnh hưởng đến khấu trừ lương",
       "affectsPayrollDeductionHelp": "Được đặt tự động: nghỉ không lương làm giảm lương, các loại nghỉ có lương thì không. Mục này phản ánh loại nghỉ có được trả lương hay không và không thể chỉnh sửa tại đây.",
       "sendToPayrollLabel": "Gửi đến mô-đun bảng lương",
+      "sendToPayrollHelp": "Gửi thông báo cho bảng lương khi nghỉ phép loại này được duyệt. Không bao giờ đặt số tiền.",
+      "unpaidLeaveTitle": "Nghỉ không lương",
+      "unpaidLeaveLabel": "Nghỉ không lương: bảng lương trừ số ngày nghỉ vào lương",
+      "unpaidLeaveHelp": "Đánh dấu: bảng lương tính số ngày nghỉ là không lương và trừ vào lương trước khi tính EPF, SOCSO, EIS và PCB. Không đánh dấu: lương vẫn trả như bình thường. Đây là thiết lập Có lương của loại nghỉ phép này, trước đây nằm ở Thông tin cơ bản; áp dụng cho nghỉ phép từ nay về sau.",
       "payrollImpactHelp": "Mô-đun nghỉ phép chỉ đánh dấu ảnh hưởng khi phê duyệt; mô-đun bảng lương tính khoản khấu trừ thực tế.",
       "backdatingSectionTitle": "Nghỉ phép đặt ngày lùi",
       "backdatingLimitDaysLabel": "Giới hạn đặt ngày lùi (ngày)",
@@ -14107,6 +14116,7 @@
       "workspaceSearchNoMatch": "Không có loại nghỉ phép nào khớp với tìm kiếm.",
       "workspaceRailCollapse": "Thu gọn danh sách loại nghỉ phép",
       "workspaceRailExpand": "Mở danh sách loại nghỉ phép",
+      "workspaceRemovedLink": "Loại nghỉ phép đã xóa ({count})",
       "workspaceUnsavedDot": "Thay đổi chưa lưu",
       "workspaceLeaveUnsavedTitle": "Rời đi mà không lưu?",
       "workspaceLeaveUnsavedDescription": "Loại nghỉ phép này có thay đổi chưa được lưu. Nếu rời đi bây giờ, các thay đổi sẽ bị mất.",
@@ -16236,6 +16246,8 @@
       "templateLeaveType": "Loại phép",
       "pickLeaveType": "Chọn loại phép",
       "effectiveFrom": "Hiệu lực từ",
+      "scheduleLater": "Lên lịch cho ngày sau",
+      "scheduleLaterCancel": "Không lên lịch: dùng ngày thông thường",
       "createTemplate": "Tạo bảng",
       "saveNewVersion": "Lưu thành phiên bản mới",
       "supersedeNote": "Phiên bản này đã có hiệu lực. Đặt một ngày SAU đó thì khi lưu, phiên bản này được đóng vào ngày đó và một phiên bản mới bắt đầu, nên không có số liệu đã tính nào thay đổi. Lưu mà không đổi ngày thì phiên bản này được cập nhật tại chỗ.",
@@ -16570,7 +16582,7 @@
     "leaveConfigMap": {
       "label": "Các thẻ của trang này",
       "item": {
-        "leaveTypes": "Loại nghỉ phép",
+        "leaveTypes": "Thông tin cơ bản",
         "companyRules": "Quy định của [[legalEntity.oneLower]]",
         "specialSetting": "Trừ lương nửa ngày",
         "entitlementTables": "Bảng định mức",
@@ -16591,7 +16603,8 @@
         "leaveBfImport": "Nhập dữ liệu B/F phép",
         "leaveDataImport": "Nhập dữ liệu nghỉ phép",
         "leavePolicy": "Chính sách nghỉ phép",
-        "employeeAssignment": "Phân bổ nhân viên"
+        "employeeAssignment": "Phân bổ nhân viên",
+        "leavePayrollImpact": "Ảnh hưởng bảng lương"
       }
     },
     "leaveConfigRecords": {
@@ -16608,14 +16621,16 @@
         "eligibility": "Ai đủ điều kiện",
         "entitlement": "Được hưởng bao nhiêu",
         "application": "Cách nộp đơn",
-        "approvers": "Ai phê duyệt"
+        "approvers": "Ai phê duyệt",
+        "payroll": "Ảnh hưởng bảng lương"
       },
       "tabHint": {
         "identity": "Loại nghỉ phép này tên là gì và hoạt động ra sao.",
         "eligibility": "Ai được nghỉ loại này. Để trống một trường nghĩa là không giới hạn.",
         "entitlement": "Bao nhiêu ngày, và ai áp dụng bảng định mức nào.",
         "application": "Những điều kiện đơn xin nghỉ loại này phải đáp ứng. Nút Lưu sẽ lưu mọi thẻ đã thay đổi trong tab này.",
-        "approvers": "Ai duyệt đơn của loại nghỉ phép này: quy tắc đầu tiên phù hợp với nhân viên và độ dài đơn sẽ chọn mẫu phê duyệt. Mẫu được tạo trên màn hình Chuỗi phê duyệt."
+        "approvers": "Ai duyệt đơn của loại nghỉ phép này: quy tắc đầu tiên phù hợp với nhân viên và độ dài đơn sẽ chọn mẫu phê duyệt. Mẫu được tạo trên màn hình Chuỗi phê duyệt.",
+        "payroll": "Bảng lương xử lý loại nghỉ phép này thế nào. Lưu sẽ lưu mọi thẻ đã thay đổi trên tab này."
       },
       "moreSettings": {
         "title": "Cài đặt khác",
@@ -16707,8 +16722,8 @@
         "inactive": "Không hoạt động"
       },
       "duplicate": {
-        "button": "Nhân bản thành loại nghỉ phép mới",
-        "title": "Nhân bản {name} thành loại nghỉ phép mới",
+        "button": "Sao chép",
+        "title": "Sao chép {name} thành loại nghỉ phép mới",
         "intro": "Đặt mã và tên riêng cho loại nghỉ phép mới. Loại này bắt đầu ở trạng thái không hoạt động, nên không được cung cấp cho nhân viên hay được xử lý cho đến khi bạn kích hoạt nó tại Chính sách nghỉ phép › Xem lại & Kích hoạt.",
         "code": "Mã",
         "name": "Tên",
@@ -16730,7 +16745,9 @@
         "employeesWithBalance": "{count} nhân viên vẫn còn số dư của loại này.",
         "keepsRecords": "Lưu trữ giữ lại mọi hồ sơ. Loại nghỉ phép sẽ không còn được cung cấp cho nhân viên và không còn được xử lý bởi Tạo định mức hoặc tích lũy.",
         "confirm": "Lưu trữ",
-        "cancel": "Hủy"
+        "cancel": "Hủy",
+        "deleteAttachedIntro": "Vẫn gắn với loại nghỉ phép này hôm nay:",
+        "deleteKeepsRecords": "Không gì bị xóa vĩnh viễn: đơn, số dư và lịch sử vẫn còn, phiếu lương và báo cáo cũ không thay đổi. Bạn có thể khôi phục từ Loại nghỉ phép đã xóa ở cuối danh sách."
       },
       "review": {
         "title": "Xem lại & Kích hoạt",

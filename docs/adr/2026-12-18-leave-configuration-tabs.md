@@ -94,3 +94,27 @@ Three more warnings, which never refuse and never block activation, because each
 
 Emergency Leave stays exempt. The Leave Policy tab's application step, which the Application rules "Edit" opens, now
 shows the minimum beside the maximum consecutive leave with its "Edit in Step 1" link, like the other moved settings.
+
+## Amendment 2026-12-21 — five tabs, no step buttons on the first (board a32e894e, Stage 1)
+
+Owner-approved plan, screens only (no figure changes, no migration):
+
+- The tabs are 1 Basic Information (was Leave Type), 2 Leave Policy, 3 Entitlement Table, 4 Employee Assignment,
+  5 Payroll Impact. Payroll Impact is NOT a new route: it is the leave types page drawn with `?view=payroll`
+  (`LEAVE_PAYROLL_IMPACT_HREF`), so it shares the page's guard, reads and writers and needs no new read budget or
+  route registration. Its map id is `leavePayrollImpact` (the retired `payrollImpact` id stays Company rules' section).
+- Basic Information has no step buttons: its three steps (identity, eligibility, approvers) are drawn one after another
+  inside ONE save panel with one Save. The step keys stay (storage keys, `openStep` deep links scroll to the section).
+  Every sub-form keeps its own marker; only changed cards are sent.
+- Description and Paid left the details card. `identity=1` no longer forwards `paid`, and forwards `description` only
+  when the form carries it (saved descriptions are kept). Paid is the Payroll Impact tab's "Unpaid leave" on its own
+  card with a new `paidSetting=1` marker (`paid = unpaid !== 'on'`), beside the unchanged `payrollImpact=1` card. Paid
+  still drives unpaid-day counting in payroll (core/payroll.ts `unpaidDaysByEmployment`).
+- Application Timing lost the two custom message boxes (backdating, advance notice). The submit and edit guards pass no
+  custom text to `LeaveBackdatingNotAllowedError` / `LeaveAdvanceNoticeRequiredError`, so employees see the standard
+  message; the action forwards those message keys only when a form carries the field, so stored JSONB is kept.
+  The minimum-days message and the apply-time notice (F29) are unchanged.
+- The entitlement table form hides Effective from behind "Schedule for a later date"; the hidden `validFrom` keeps
+  posting today on create and the version's own date on edit.
+- Header: Delete and Copy on every type, no Archive button. Delete on a type with records opens the archive pre-check
+  worded as a delete and posts the existing archive action (history kept); without records it deletes as before.

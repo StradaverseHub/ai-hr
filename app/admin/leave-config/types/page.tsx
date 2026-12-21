@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
-import { listLeaveTypes, listCompanies, listLeaveTypeCategories, listLeaveTypeApplicationRules } from '@/core/read';
+import { listLeaveTypes, listCompanies, listLeaveTypeApplicationRules } from '@/core/read';
 import { readTypeSensitivity } from '@/core/ai-sensitivity';
 // r288 (686dc512) → r299 (3de1453a) — WHAT THE EARNED SWEEP IS ACTUALLY DECIDED ON, read from the engine that
 // decides it: the earned-method family, and the ONE predicate for "Earned Accrual applies to this type"
@@ -18,8 +18,7 @@ import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
 import { Card, ErrorBanner, Field, PageHeader, SectionHeader, btnPrimary, inputCls } from '@/components/ui';
 import { LeaveTypeWorkspace } from '@/components/leave-type-workspace';
-import { AddLeaveTypeCancel, AddLeaveTypeCategoryField } from '@/components/leave-type-add-dialog';
-import { LEAVE_CATEGORIES, leaveCategoryFor } from '@/lib/leave-category';
+import { AddLeaveTypeCancel } from '@/components/leave-type-add-dialog';
 import {
   EntitlementTablesBlock,
   loadEntitlementTablesData,
@@ -38,6 +37,8 @@ import {
   LEAVE_POLICY_HREF,
   leaveTypeStepHref,
   leaveWorkspaceStepsFor,
+  LEAVE_PAYROLL_VIEW_PARAM,
+  LEAVE_PAYROLL_VIEW_VALUE,
   type LeaveWorkspaceStep,
 } from '@/lib/leave-configuration-tabs';
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
@@ -139,6 +140,8 @@ export default async function LeaveConfigTypesPage({
      *  setting's "Edit in Step 1" (Step 1 of the Leave Type tab). */
     openStep?: string;
     openType?: string;
+    /** a32e894e Stage 1 — `?view=payroll` draws the Payroll Impact tab (the fifth), from the same page. */
+    view?: string;
     [LEAVE_POLICY_VIEW]?: LeavePolicyViewMark;
   }>;
 }) {
@@ -146,7 +149,13 @@ export default async function LeaveConfigTypesPage({
   const sp = await searchParams;
   /** 9fc1a7ab — which Leave Configuration tab this render is: Leave Type (`type`) or Leave Policy (`policy`). */
   const policyMark = sp[LEAVE_POLICY_VIEW];
-  const view: 'type' | 'policy' = policyMark ? 'policy' : 'type';
+  // a32e894e Stage 1 — Payroll Impact is this page's third view, picked by `?view=payroll` (no new route: the same
+  // requireAdmin above, the same reads, the same writers). It only chooses which section is drawn; it grants nothing.
+  const view: 'type' | 'policy' | 'payroll' = policyMark
+    ? 'policy'
+    : sp[LEAVE_PAYROLL_VIEW_PARAM] === LEAVE_PAYROLL_VIEW_VALUE
+      ? 'payroll'
+      : 'type';
   const here = view === 'policy' ? LEAVE_POLICY_HREF : leaveConfigScreenHref('leaveTypes');
   /*
    * 9fc1a7ab — OLD ADDRESSES KEPT AS REDIRECTS. `?editTemplate=` / `?editRule=` opened the tables block on the leave
@@ -183,15 +192,15 @@ export default async function LeaveConfigTypesPage({
   // only consumer here; Generate Entitlement reads it for the dialog now (generate/page.tsx).
   // 50d9b809 — `sharedGroups` LEFT this destructure WITH the editor it fed (Leave Settings › Shared Leave
   // Groups reads its own catalogue now). Name and element left together, so no later slot shifts.
-  const [types, companies, profileOptionsAll, typeCategories, applicationRules] = await Promise.all([
+  const [types, companies, profileOptionsAll, applicationRules] = await Promise.all([
     listLeaveTypes(s, { includeArchived: true }),
     listCompanies(s),
     // The picker values for the eight org fields come from the SAME master list the profile Organisation
     // Assignment screen reads. b3170ce6: read every row (one query, as before) so the page can offer every
     // ACTIVE choice whatever its company scope, and still name a saved choice that was since switched off.
     listAllProfileOptions(s),
-    // 030d6d8d — each type's category, for the rail's groups only (one statement; listLeaveTypes stays without it).
-    listLeaveTypeCategories(s),
+    // a32e894e Stage 1 — 030d6d8d's category read STOOD HERE (listLeaveTypeCategories, for the rail's groups only). The
+    // rail is one A–Z list now, so the page no longer reads the category: one statement fewer.
     // 0a9934e0 stage 1 — each type's minimum days per application and whether it has applications (one statement).
     listLeaveTypeApplicationRules(s),
   ]);
@@ -374,16 +383,11 @@ export default async function LeaveConfigTypesPage({
 
   // The rail's order is decided here, on the server, so the desktop list and the mobile dropdown (one
   // `items` prop) get one ordering: active types first, then archived, each A–Z case-insensitively.
-  // 030d6d8d — active types are grouped by category in the panel's order (lib/leave-category.ts), A–Z within each;
-  // archived types stay one A–Z list, because the rail shows them as one Archived group. The workspace keeps this
-  // order inside every group. A type created between the two reads, which the category read did not see, takes
-  // the rule's answer, as the database gave it.
-  const categoryById = new Map(typeCategories.map((row) => [row.id, row.category]));
-  const categoryOf = (lt: (typeof types)[number]) => categoryById.get(lt.id) ?? leaveCategoryFor(lt);
+  // a32e894e Stage 1 (owner-approved plan) — no grouping: the active types are ONE A–Z list (030d6d8d's category groups
+  // are gone), then the removed (archived) types, A–Z, which the rail lists under "Removed leave types" at its foot.
   const workspaceItems = [...types].sort(
     (a, b) =>
       Number(!!a.archivedAt) - Number(!!b.archivedAt) ||
-      (a.archivedAt ? 0 : LEAVE_CATEGORIES.indexOf(categoryOf(a)) - LEAVE_CATEGORIES.indexOf(categoryOf(b))) ||
       a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
   );
 
@@ -551,7 +555,7 @@ export default async function LeaveConfigTypesPage({
             Object.entries(setupParams).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
           ).toString()}
         />
-        {policyMark ? policyMark.map : <LeaveConfigMap current="leaveTypes" />}
+        {policyMark ? policyMark.map : <LeaveConfigMap current={view === 'payroll' ? 'leavePayrollImpact' : 'leaveTypes'} />}
       </div>
       <ErrorBanner message={duplicateSource ? undefined : error} />
       {archiveCheck && (
@@ -646,7 +650,6 @@ export default async function LeaveConfigTypesPage({
             name: lt.name,
             code: lt.code,
             archived: !!lt.archivedAt,
-            category: categoryOf(lt),
             color: lt.color ?? null,
             icon: lt.icon ?? null,
             // The r209 finding READ rather than recomputed, so the badge and the card are one derivation.
@@ -814,8 +817,10 @@ export default async function LeaveConfigTypesPage({
             /* The SAME create form and the SAME `createLeaveTypeAction` the old screen posts. Its
                redirect carries #type-<new id>, which this workspace reads to select the new type. */
             <form action={createLeaveTypeAction} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
-              {/* 030d6d8d — the category of the "+ Add New Leave" button that opened the dialog, as a hidden field. */}
-              <AddLeaveTypeCategoryField />
+              {/* a32e894e Stage 1 — no category field: the database fills the stored category (030d6d8d's hidden field is
+                  gone with the category groups). Paid is not asked here any more (it is "Unpaid leave" on Payroll
+                  Impact); a new type starts paid, exactly as the checkbox's default did. */}
+              <input type="hidden" name="paid" value="on" />
               {/* A failed save redirects back with ?error= while the dialog is still open, so the
                   page-level banner would sit behind the modal — mirror it where the admin is looking. */}
               {error && (
@@ -835,14 +840,7 @@ export default async function LeaveConfigTypesPage({
               <Field label={t('nameLabel')}>
                 <input name="name" required placeholder={t('namePlaceholder')} className={inputCls} />
               </Field>
-              <Field label={t('descriptionLabel')} className="sm:col-span-2">
-                <textarea
-                  name="description"
-                  rows={2}
-                  placeholder={t('descriptionPlaceholder')}
-                  className={`${inputCls} h-auto min-h-[3.25rem] resize-y`}
-                />
-              </Field>
+              {/* a32e894e Stage 1 — Description is no longer asked for (saved descriptions are kept). */}
               <Field label={t('statusLabel')}>
                 <select name="active" defaultValue="active" className={inputCls}>
                   <option value="active">{t('statusActive')}</option>
@@ -850,18 +848,7 @@ export default async function LeaveConfigTypesPage({
                 </select>
               </Field>
               {/* 5dce39eb — no Leave Unit field: createLeaveTypeAction reads an absent leaveUnit as 'day', the
-                  column default. Status and Paid share the row the unit used to split. */}
-              <Field label={t('paidLabel')}>
-                <div className="flex h-9 items-center">
-                  <input
-                    type="checkbox"
-                    name="paid"
-                    defaultChecked
-                    aria-label={t('paidLabel')}
-                    className="size-4 rounded"
-                  />
-                </div>
-              </Field>
+                  column default. a32e894e — no Paid field either (posted as the hidden `paid` above). */}
               <div className="col-span-full mt-1 flex justify-end gap-2">
                 <AddLeaveTypeCancel>{t('cancel')}</AddLeaveTypeCancel>
                 <ActionButton actionKind="saving" className={btnPrimary}>{t('save')}</ActionButton>

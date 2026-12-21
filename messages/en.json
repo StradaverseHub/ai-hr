@@ -13483,18 +13483,23 @@
       "archiveGradeConfirmDescription": "It will be hidden from the catalog. Employees and policies already using it keep their reference.",
       "archiveConfirmLabel": "Archive",
       "archivedBadge": "archived",
+      "removedBadge": "removed",
       "belowMinimumBadge": "below minimum",
       "policyBadge": "policy",
       "save": "Save",
       "cancel": "Cancel",
       "unsavedChanges": "Unsaved changes",
       "unarchive": "Unarchive",
+      "restore": "Restore",
       "archive": "Archive",
       "deleteTypeConfirmTitle": "Delete this leave type?",
       "deleteTypeConfirmDescription": "This permanently removes the leave type and everything configured on it. It cannot be undone.",
       "deleteTypeCascadeRules": "These approval rules will be removed with it: {names}.",
       "deleteTypeCascadeBalanceSource": "{names} currently takes its leave balance from this type. Deleting it clears that setting — {names} is not deleted, but it will need a new balance source before anyone applies for it.",
       "deleteConfirmLabel": "Delete",
+      "deleteLeaveTypeTitle": "Delete Leave Type?",
+      "deleteLeaveTypeBody": "Are you sure you want to delete this leave type? This action will delete the selected leave type.",
+      "deleteLeaveTypeHistory": "Employees have leave records for this type, so its history is kept for audit and payroll. It will be removed from use and from this list.",
       "delete": "Delete",
       "statutoryMinimum": "Statutory minimum (MY)",
       "daysValue": "{days} days",
@@ -13572,6 +13577,10 @@
       "affectsPayrollDeductionLabel": "Affects payroll deduction",
       "affectsPayrollDeductionHelp": "Set automatically: unpaid leave types reduce pay, paid types do not. This reflects whether the type is paid and cannot be edited here.",
       "sendToPayrollLabel": "Send to payroll module",
+      "sendToPayrollHelp": "Sends payroll a notice when leave of this type is approved. It never sets an amount.",
+      "unpaidLeaveTitle": "Unpaid leave",
+      "unpaidLeaveLabel": "Unpaid leave: payroll deducts the days taken from pay",
+      "unpaidLeaveHelp": "Ticked: payroll counts the days taken as unpaid and deducts them from pay before EPF, SOCSO, EIS and PCB are worked out. Not ticked: salary continues as normal. This is the leave type's Paid setting, which used to be on Basic Information; it applies to leave from now on.",
       "payrollImpactHelp": "The leave module only flags the impact on approval; the payroll module computes the actual deduction.",
       "backdatingSectionTitle": "Backdated leave",
       "backdatingLimitDaysLabel": "Backdating limit (days)",
@@ -14107,6 +14116,7 @@
       "workspaceSearchNoMatch": "No leave type matches your search.",
       "workspaceRailCollapse": "Fold the leave type list away",
       "workspaceRailExpand": "Open the leave type list",
+      "workspaceRemovedLink": "Removed leave types ({count})",
       "workspaceUnsavedDot": "Unsaved changes",
       "workspaceLeaveUnsavedTitle": "Leave without saving?",
       "workspaceLeaveUnsavedDescription": "This leave type has changes that are not saved. If you leave now, they will be lost.",
@@ -16236,6 +16246,8 @@
       "templateLeaveType": "Leave type",
       "pickLeaveType": "Choose a leave type",
       "effectiveFrom": "Effective from",
+      "scheduleLater": "Schedule for a later date",
+      "scheduleLaterCancel": "Don't schedule: use the usual date",
       "createTemplate": "Create table",
       "saveNewVersion": "Save as a new version",
       "supersedeNote": "This version is already in force. Give it a LATER date and saving closes it on that date and starts a new one, so nothing already worked out changes. Save without changing the date and this version is updated in place.",
@@ -16570,7 +16582,7 @@
     "leaveConfigMap": {
       "label": "Tabs of this page",
       "item": {
-        "leaveTypes": "Leave Type",
+        "leaveTypes": "Basic Information",
         "companyRules": "[[legalEntity.one]] rules",
         "specialSetting": "Half-day deduction",
         "entitlementTables": "Entitlement Table",
@@ -16591,7 +16603,8 @@
         "leaveBfImport": "Leave B/F Data Import",
         "leaveDataImport": "Leave Data Import",
         "leavePolicy": "Leave Policy",
-        "employeeAssignment": "Employee Assignment"
+        "employeeAssignment": "Employee Assignment",
+        "leavePayrollImpact": "Payroll Impact"
       }
     },
     "leaveConfigRecords": {
@@ -16608,14 +16621,16 @@
         "eligibility": "Who is eligible",
         "entitlement": "What they are entitled to",
         "application": "How it is applied for",
-        "approvers": "Who approves it"
+        "approvers": "Who approves it",
+        "payroll": "Payroll Impact"
       },
       "tabHint": {
         "identity": "What this leave type is called, and how it behaves.",
         "eligibility": "Who may take this leave at all. Leave a field empty to mean anyone.",
         "entitlement": "How many days, and who receives which table.",
         "application": "What an application for this leave type has to satisfy. Save saves every changed card on this tab.",
-        "approvers": "Who approves requests for this leave type: the first rule that fits the employee and the length of the request chooses the approval template. Templates are built on the Approval chain screen."
+        "approvers": "Who approves requests for this leave type: the first rule that fits the employee and the length of the request chooses the approval template. Templates are built on the Approval chain screen.",
+        "payroll": "What payroll does with this leave type. Save saves every changed card on this tab."
       },
       "moreSettings": {
         "title": "More settings",
@@ -16707,8 +16722,8 @@
         "inactive": "Inactive"
       },
       "duplicate": {
-        "button": "Duplicate as new leave type",
-        "title": "Duplicate {name} as a new leave type",
+        "button": "Copy",
+        "title": "Copy {name} as a new leave type",
         "intro": "Give the new leave type its own code and name. It starts inactive, so it is not offered to employees or processed until you make it active on Leave Policy › Review & Activate.",
         "code": "Code",
         "name": "Name",
@@ -16730,7 +16745,9 @@
         "employeesWithBalance": "{count} employees still have a balance in it.",
         "keepsRecords": "Archiving keeps every record. The leave type stops being offered to employees and is no longer processed by Generate Entitlement or accrual.",
         "confirm": "Archive",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "deleteAttachedIntro": "Still attached to this leave type today:",
+        "deleteKeepsRecords": "Nothing is erased: applications, balances and history stay, and past payslips and reports do not change. You can bring it back from Removed leave types at the foot of the list."
       },
       "review": {
         "title": "Review & Activate",

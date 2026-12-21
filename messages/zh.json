@@ -13483,18 +13483,23 @@
       "archiveGradeConfirmDescription": "它将从目录中隐藏。已使用它的员工和政策仍保留引用。",
       "archiveConfirmLabel": "归档",
       "archivedBadge": "已归档",
+      "removedBadge": "已移除",
       "belowMinimumBadge": "低于最低标准",
       "policyBadge": "政策",
       "save": "保存",
       "cancel": "取消",
       "unsavedChanges": "更改尚未保存",
       "unarchive": "取消归档",
+      "restore": "恢复",
       "archive": "归档",
       "deleteTypeConfirmTitle": "删除此休假类型？",
       "deleteTypeConfirmDescription": "此操作将永久删除该假期类型及其所有配置，且无法撤销。",
       "deleteTypeCascadeRules": "以下审批规则将随之删除：{names}。",
       "deleteTypeCascadeBalanceSource": "{names} 目前从此类型获取假期余额。删除后该设置将被清除——{names} 不会被删除，但在有人申请之前需要重新指定余额来源。",
       "deleteConfirmLabel": "删除",
+      "deleteLeaveTypeTitle": "删除假期类型？",
+      "deleteLeaveTypeBody": "确定要删除此假期类型吗？此操作将删除所选的假期类型。",
+      "deleteLeaveTypeHistory": "员工有此类型的假期记录，因此其历史将为审计和薪资而保留。它将停止使用并从此列表中移除。",
       "delete": "删除",
       "statutoryMinimum": "法定最低标准 (MY)",
       "daysValue": "{days} 天",
@@ -13572,6 +13577,10 @@
       "affectsPayrollDeductionLabel": "影响薪资扣减",
       "affectsPayrollDeductionHelp": "自动设定：无薪假会扣减薪资，带薪假则不会。此项反映该假期类型是否带薪，无法在此编辑。",
       "sendToPayrollLabel": "发送至薪资模块",
+      "sendToPayrollHelp": "此类型的假期获批时向薪资模块发送通知。它从不设定金额。",
+      "unpaidLeaveTitle": "无薪假",
+      "unpaidLeaveLabel": "无薪假：薪资从工资中扣除所休天数",
+      "unpaidLeaveHelp": "勾选：薪资将所休天数计为无薪，并在计算 EPF、SOCSO、EIS 和 PCB 之前从工资中扣除。不勾选：工资照常发放。这是此假期类型的“带薪”设置，原先位于基本信息；从现在起的假期适用。",
       "payrollImpactHelp": "假期模块仅在批准时标记影响；实际扣减由薪资模块计算。",
       "backdatingSectionTitle": "回溯休假",
       "backdatingLimitDaysLabel": "回溯天数上限（天）",
@@ -14107,6 +14116,7 @@
       "workspaceSearchNoMatch": "没有与搜索匹配的休假类型。",
       "workspaceRailCollapse": "收起假期类型列表",
       "workspaceRailExpand": "展开假期类型列表",
+      "workspaceRemovedLink": "已移除的假期类型（{count}）",
       "workspaceUnsavedDot": "有未保存的更改",
       "workspaceLeaveUnsavedTitle": "不保存就离开？",
       "workspaceLeaveUnsavedDescription": "此休假类型有尚未保存的更改。现在离开，这些更改将丢失。",
@@ -16236,6 +16246,8 @@
       "templateLeaveType": "假期类型",
       "pickLeaveType": "选择假期类型",
       "effectiveFrom": "生效日期",
+      "scheduleLater": "安排在以后的日期",
+      "scheduleLaterCancel": "不安排：使用通常的日期",
       "createTemplate": "创建额度表",
       "saveNewVersion": "保存为新版本",
       "supersedeNote": "此版本已经生效。填入较晚的日期，保存时会在该日关闭本版本并开启新版本，已计算的数据不受影响。若不更改日期直接保存，则会就地更新此版本。",
@@ -16570,7 +16582,7 @@
     "leaveConfigMap": {
       "label": "本页的标签页",
       "item": {
-        "leaveTypes": "假期类型",
+        "leaveTypes": "基本信息",
         "companyRules": "[[legalEntity.one]]规则",
         "specialSetting": "半天扣除",
         "entitlementTables": "额度表",
@@ -16591,7 +16603,8 @@
         "leaveBfImport": "休假结转数据导入",
         "leaveDataImport": "休假数据导入",
         "leavePolicy": "假期政策",
-        "employeeAssignment": "员工分配"
+        "employeeAssignment": "员工分配",
+        "leavePayrollImpact": "薪资影响"
       }
     },
     "leaveConfigRecords": {
@@ -16608,14 +16621,16 @@
         "eligibility": "谁可以享有",
         "entitlement": "可享有多少",
         "application": "如何申请",
-        "approvers": "由谁审批"
+        "approvers": "由谁审批",
+        "payroll": "薪资影响"
       },
       "tabHint": {
         "identity": "此休假类型的名称及其行为方式。",
         "eligibility": "谁可以申请此类休假。留空表示不限。",
         "entitlement": "多少天，以及谁适用哪张额度表。",
         "application": "此类休假的申请必须满足的条件。“保存”会一并保存此标签页上所有已更改的卡片。",
-        "approvers": "谁审批此假期类型的申请：第一条符合员工和申请天数的规则决定所用的审批模板。模板在“审批链”页面创建。"
+        "approvers": "谁审批此假期类型的申请：第一条符合员工和申请天数的规则决定所用的审批模板。模板在“审批链”页面创建。",
+        "payroll": "薪资如何处理此假期类型。保存会保存此标签页上所有更改的卡片。"
       },
       "moreSettings": {
         "title": "更多设置",
@@ -16707,8 +16722,8 @@
         "inactive": "停用"
       },
       "duplicate": {
-        "button": "复制为新假期类型",
-        "title": "将 {name} 复制为新假期类型",
+        "button": "复制",
+        "title": "将 {name} 复制为新的假期类型",
         "intro": "为新假期类型设置自己的代码和名称。它创建后为停用状态，在您于“假期政策 › 审核与启用”中启用之前，不会提供给员工，也不会被处理。",
         "code": "代码",
         "name": "名称",
@@ -16730,7 +16745,9 @@
         "employeesWithBalance": "仍有 {count} 名员工在此假期中有余额。",
         "keepsRecords": "归档会保留所有记录。该假期类型将不再提供给员工，也不再由“生成额度”或累计处理。",
         "confirm": "归档",
-        "cancel": "取消"
+        "cancel": "取消",
+        "deleteAttachedIntro": "今天仍与此假期类型关联：",
+        "deleteKeepsRecords": "不会抹除任何内容：申请、余额和历史均保留，过去的工资单和报表不变。您可以在列表底部的“已移除的假期类型”中恢复它。"
       },
       "review": {
         "title": "审核与启用",

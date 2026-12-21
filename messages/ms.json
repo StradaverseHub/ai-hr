@@ -13483,18 +13483,23 @@
       "archiveGradeConfirmDescription": "Ia akan disembunyikan daripada katalog. Pekerja dan dasar yang sudah menggunakannya kekal rujukannya.",
       "archiveConfirmLabel": "Arkib",
       "archivedBadge": "diarkibkan",
+      "removedBadge": "dibuang",
       "belowMinimumBadge": "di bawah minimum",
       "policyBadge": "dasar",
       "save": "Simpan",
       "cancel": "Batal",
       "unsavedChanges": "Perubahan belum disimpan",
       "unarchive": "Nyaharkib",
+      "restore": "Pulihkan",
       "archive": "Arkib",
       "deleteTypeConfirmTitle": "Padam jenis cuti ini?",
       "deleteTypeConfirmDescription": "Ini membuang jenis cuti ini dan semua tetapannya secara kekal. Tindakan ini tidak boleh dibatalkan.",
       "deleteTypeCascadeRules": "Peraturan kelulusan berikut akan dibuang bersamanya: {names}.",
       "deleteTypeCascadeBalanceSource": "{names} kini mengambil baki cutinya daripada jenis ini. Membuangnya akan mengosongkan tetapan itu — {names} tidak dibuang, tetapi ia memerlukan sumber baki baharu sebelum sesiapa memohon.",
       "deleteConfirmLabel": "Padam",
+      "deleteLeaveTypeTitle": "Padam Jenis Cuti?",
+      "deleteLeaveTypeBody": "Adakah anda pasti mahu memadam jenis cuti ini? Tindakan ini akan memadam jenis cuti yang dipilih.",
+      "deleteLeaveTypeHistory": "Pekerja mempunyai rekod cuti untuk jenis ini, jadi sejarahnya disimpan untuk audit dan gaji. Ia akan dikeluarkan daripada penggunaan dan daripada senarai ini.",
       "delete": "Padam",
       "statutoryMinimum": "Minimum berkanun (MY)",
       "daysValue": "{days} hari",
@@ -13572,6 +13577,10 @@
       "affectsPayrollDeductionLabel": "Menjejaskan potongan gaji",
       "affectsPayrollDeductionHelp": "Ditetapkan secara automatik: cuti tanpa gaji mengurangkan gaji, jenis cuti bergaji tidak. Ini mencerminkan sama ada jenis cuti itu bergaji dan tidak boleh disunting di sini.",
       "sendToPayrollLabel": "Hantar ke modul gaji",
+      "sendToPayrollHelp": "Menghantar notis kepada modul gaji apabila cuti jenis ini diluluskan. Ia tidak pernah menetapkan amaun.",
+      "unpaidLeaveTitle": "Cuti tanpa gaji",
+      "unpaidLeaveLabel": "Cuti tanpa gaji: modul gaji menolak hari yang diambil daripada gaji",
+      "unpaidLeaveHelp": "Ditanda: modul gaji mengira hari yang diambil sebagai tanpa gaji dan menolaknya daripada gaji sebelum KWSP, PERKESO, SIP dan PCB dikira. Tidak ditanda: gaji diteruskan seperti biasa. Ini ialah tetapan Bergaji jenis cuti ini, yang dahulunya dalam Maklumat Asas; ia terpakai kepada cuti mulai sekarang.",
       "payrollImpactHelp": "Modul cuti hanya menanda kesan semasa kelulusan; modul gaji mengira potongan sebenar.",
       "backdatingSectionTitle": "Cuti diundurkan tarikh",
       "backdatingLimitDaysLabel": "Had pengunduran tarikh (hari)",
@@ -14107,6 +14116,7 @@
       "workspaceSearchNoMatch": "Tiada jenis cuti yang sepadan dengan carian anda.",
       "workspaceRailCollapse": "Lipat senarai jenis cuti",
       "workspaceRailExpand": "Buka senarai jenis cuti",
+      "workspaceRemovedLink": "Jenis cuti yang dibuang ({count})",
       "workspaceUnsavedDot": "Perubahan belum disimpan",
       "workspaceLeaveUnsavedTitle": "Tinggalkan tanpa menyimpan?",
       "workspaceLeaveUnsavedDescription": "Jenis cuti ini mempunyai perubahan yang belum disimpan. Jika anda keluar sekarang, perubahan itu akan hilang.",
@@ -16236,6 +16246,8 @@
       "templateLeaveType": "Jenis cuti",
       "pickLeaveType": "Pilih jenis cuti",
       "effectiveFrom": "Berkuat kuasa dari",
+      "scheduleLater": "Jadualkan untuk tarikh kemudian",
+      "scheduleLaterCancel": "Jangan jadualkan: guna tarikh biasa",
       "createTemplate": "Cipta jadual",
       "saveNewVersion": "Simpan sebagai versi baharu",
       "supersedeNote": "Versi ini sudah berkuat kuasa. Beri tarikh yang LEBIH LEWAT dan menyimpan akan menutupnya pada tarikh itu lalu memulakan versi baharu, jadi tiada apa yang telah dikira berubah. Simpan tanpa menukar tarikh dan versi ini dikemas kini terus.",
@@ -16570,7 +16582,7 @@
     "leaveConfigMap": {
       "label": "Tab halaman ini",
       "item": {
-        "leaveTypes": "Jenis Cuti",
+        "leaveTypes": "Maklumat Asas",
         "companyRules": "Peraturan [[legalEntity.oneLower]]",
         "specialSetting": "Potongan separuh hari",
         "entitlementTables": "Jadual Kelayakan",
@@ -16591,7 +16603,8 @@
         "leaveBfImport": "Import Data B/F Cuti",
         "leaveDataImport": "Import Data Cuti",
         "leavePolicy": "Polisi Cuti",
-        "employeeAssignment": "Penugasan Pekerja"
+        "employeeAssignment": "Penugasan Pekerja",
+        "leavePayrollImpact": "Kesan Gaji"
       }
     },
     "leaveConfigRecords": {
@@ -16608,14 +16621,16 @@
         "eligibility": "Siapa yang layak",
         "entitlement": "Apa kelayakan mereka",
         "application": "Cara ia dipohon",
-        "approvers": "Siapa yang meluluskan"
+        "approvers": "Siapa yang meluluskan",
+        "payroll": "Kesan Gaji"
       },
       "tabHint": {
         "identity": "Nama jenis cuti ini dan cara ia berfungsi.",
         "eligibility": "Siapa yang boleh mengambil cuti ini. Medan yang dibiarkan kosong bermaksud sesiapa sahaja.",
         "entitlement": "Berapa hari, dan siapa menerima jadual yang mana.",
         "application": "Syarat yang mesti dipenuhi oleh permohonan cuti jenis ini. Simpan menyimpan setiap kad yang diubah pada tab ini.",
-        "approvers": "Siapa yang meluluskan permohonan bagi jenis cuti ini: peraturan pertama yang sepadan dengan pekerja dan tempoh permohonan memilih templat kelulusan. Templat dibina di skrin Rantaian kelulusan."
+        "approvers": "Siapa yang meluluskan permohonan bagi jenis cuti ini: peraturan pertama yang sepadan dengan pekerja dan tempoh permohonan memilih templat kelulusan. Templat dibina di skrin Rantaian kelulusan.",
+        "payroll": "Apa yang modul gaji lakukan dengan jenis cuti ini. Simpan menyimpan setiap kad yang diubah dalam tab ini."
       },
       "moreSettings": {
         "title": "Tetapan lain",
@@ -16707,7 +16722,7 @@
         "inactive": "Tidak aktif"
       },
       "duplicate": {
-        "button": "Salin sebagai jenis cuti baharu",
+        "button": "Salin",
         "title": "Salin {name} sebagai jenis cuti baharu",
         "intro": "Beri jenis cuti baharu kod dan nama sendiri. Ia bermula tidak aktif, jadi tidak ditawarkan kepada pekerja atau diproses sehingga anda mengaktifkannya di Polisi Cuti › Semak & Aktifkan.",
         "code": "Kod",
@@ -16730,7 +16745,9 @@
         "employeesWithBalance": "{count} pekerja masih mempunyai baki di dalamnya.",
         "keepsRecords": "Pengarkiban menyimpan setiap rekod. Jenis cuti tidak lagi ditawarkan kepada pekerja dan tidak lagi diproses oleh Jana Kelayakan atau akruan.",
         "confirm": "Arkibkan",
-        "cancel": "Batal"
+        "cancel": "Batal",
+        "deleteAttachedIntro": "Masih terikat dengan jenis cuti ini hari ini:",
+        "deleteKeepsRecords": "Tiada apa yang dihapuskan: permohonan, baki dan sejarah kekal, dan slip gaji serta laporan lalu tidak berubah. Anda boleh memulihkannya daripada Jenis cuti yang dibuang di bahagian bawah senarai."
       },
       "review": {
         "title": "Semak & Aktifkan",
