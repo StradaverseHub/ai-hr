@@ -5125,7 +5125,8 @@ async function readLeaveHolidayWarningWindows(
   for(const segment of segments)for(const window of holidayCalendarWindows(segment.from,segment.to,periods)){
     const eff=await effectiveHolidayState(tx,employmentId,segment.companyId,window.from);
     if(!eff||eff.skipCompleteness)continue;
-    const years=yearsSpanned(window.from,window.to).filter(year=>{
+    // 66b9acc6 (stage 2) — a year the employee's Holiday Group has saved is its ticks, not the gazette: no gazette guard.
+    const years=yearsSpanned(window.from,window.to).filter(year=>!eff.tickedYears?.includes(year)).filter(year=>{
       const key=JSON.stringify([eff.country,eff.state,year]);if(seen.has(key))return false;seen.add(key);return true;
     });
     const warnings = await readHolidayCompletenessWarnings(tx, eff.country, eff.state, years);

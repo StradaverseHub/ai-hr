@@ -15,6 +15,21 @@ takes SHARE UPDATE EXCLUSIVE; precedent 8910). The ADD COLUMN's ACCESS EXCLUSIVE
 batch commits, so the exclusive window is the validation scan of a column that is NULL on every row; `lock_timeout` 5 s.
 Every existing row is NULL, so both hold at once; no data script, grant, policy, function, trigger or index changes.
 This entry carries no deployment authority.
+# Holiday Groups: every group's current calendar written in as its ticks, year by year (board 66b9acc6 stage 2), 21 December 2026
+
+Reserve `10320_holiday_group_year_ticks`, journal index `13720`, timestamp `1795495010320`, SQL SHA-256
+`e183fc7380d2256c15d2ce3836fb7edfb2cc1bd26e1c0d2afbfd9eae004bd592`. PROVISIONAL: the number is to be confirmed by the release coordinator (10300, 10310 and
+10330 belong to other builders). Built on main `0b67a68b18`, whose journal ended at `10270_ai_team_settings` (index `13670`); main `f77b647dd2` (batch24) then added `10280_ai_team_efficiency` (index `13680`), which this branch carries before 10320. Every
+lower five-digit migration that ships must reach an installation before this one, since a lower number arriving after a
+higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation. Applies as the restricted owner (the owner of `holiday_group_holiday`).
+
+Data only: one set-based `INSERT … SELECT … ON CONFLICT DO NOTHING` into the existing `holiday_group_holiday` (grants and
+row security unchanged; no column, constraint, policy, function or trigger definition changes; `holiday_group.archetype`,
+`states` and `parent_group_id` are kept). The 0547 `replacement_holiday_dirty` row trigger is disabled for the insert and
+enabled again in the same migration, as 10230 did, because it would re-queue every employment of the tenant once per
+inserted row. Run the read-only rehearsal on the target first (`scripts/rehearse-holiday-group-year-ticks.sql` over read-only psql as the migration owner, or `scripts/rehearse-holiday-group-year-ticks.ts`); any
+differing employment-year stops the release. This entry carries no deployment authority.
 
 # AI-native phase 1: the team efficiency page, 21 December 2026
 

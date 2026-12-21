@@ -26,7 +26,7 @@
  * Holiday Group (`scopeOwner`); the country shows its name.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import messages from '../messages/en.json';
 import { MY_STATES } from '../localization/my/holidays';
@@ -52,6 +52,9 @@ const ADD_LABELS: HolidayDialogLabels = {
   nationalState: en.nationalStateLabel,
   nationalStateHint: en.nationalStateHint,
   national: en.national,
+  statesNone: en.statesNone,
+  nationalHoliday: en.nationalHoliday,
+  statesRequired: en.statesRequired,
   statesSearch: en.statesSearch,
   statesSelectAll: en.statesSelectAll,
   statesClear: en.statesClear,
@@ -148,11 +151,14 @@ describe('def44f29 / 2f9fa1de — Add holiday opens a dialog over the list', () 
 
     expect(field<HTMLInputElement>(dialog, 'input[name="name"]').value).toBe('');
     expect(field<HTMLInputElement>(dialog, 'input[name="holidayDate"]').value).toBe('2026-09-11');
-    // National / State: a multi-select reading National with nothing picked, the marker on the form, no state posted.
+    // National / State: a multi-select with NOTHING picked on Add (66b9acc6: that is not National any more), the
+    // marker on the form, no state and no National posted, and a note saying what to do.
     const picker = within(dialog).getByRole('button', { name: en.nationalStateLabel });
-    expect(picker).toHaveTextContent(en.national);
+    expect(picker).toHaveTextContent(en.statesNone);
     expect(field<HTMLInputElement>(dialog, 'input[name="statesPosted"]').value).toBe('1');
+    expect(dialog.querySelector('input[name="statesNational"]')).toBeNull();
     expect(postedStates(dialog)).toEqual([]);
+    expect(within(dialog).getByText(en.statesRequired)).toBeInTheDocument();
     expect(within(dialog).getByText(en.nationalStateHint)).toBeInTheDocument();
     // Every state of the pack is offered, in the pack's order, and the search narrows them.
     await user.click(picker);
@@ -235,6 +241,138 @@ describe('def44f29 / 2f9fa1de — Add holiday opens a dialog over the list', () 
     expect(within(dialog).queryByRole('button', { name: en.nationalStateLabel })).toBeNull();
     expect(within(dialog).getByDisplayValue(en.national)).toBeDisabled();
     expect(field<HTMLInputElement>(dialog, 'input[name="statesPosted"]').value).toBe('1');
+    // 66b9acc6 — a country with no states stays National only, and says so to the action.
+    expect(field<HTMLInputElement>(dialog, 'input[name="statesNational"]').value).toBe('1');
+  });
+});
+
+describe('66b9acc6 (stage 3) — every state ticked is National; nothing ticked is not', () => {
+  it('Select all (National) ticks every state: no states posted, statesNational posted, a National holiday badge', async () => {
+    const user = userEvent.setup();
+    mountAdd();
+    await user.click(screen.getByRole('button', { name: en.addHoliday }));
+    const dialog = screen.getByRole('dialog');
+    const picker = within(dialog).getByRole('button', { name: en.nationalStateLabel });
+    await user.click(picker);
+    // Even with a search narrowing the list, Select all (National) ticks the WHOLE pack.
+    await user.type(within(dialog).getByPlaceholderText(en.statesSearch), 'Sab');
+    await user.click(within(dialog).getByRole('button', { name: en.statesSelectAll }));
+    expect(en.statesSelectAll).toMatch(/National/);
+    expect(postedStates(dialog)).toEqual([]);
+    expect(field<HTMLInputElement>(dialog, 'input[name="statesNational"]').value).toBe('1');
+    expect(picker).toHaveTextContent(en.nationalHoliday);
+    expect(within(dialog).getByTestId('holiday-national-badge')).toHaveTextContent(en.nationalHoliday);
+    expect(within(dialog).queryByText(en.statesRequired)).toBeNull();
+  });
+
+  it('an existing National holiday opens with every state ticked; unticking one makes it a holiday for the rest', async () => {
+    const user = userEvent.setup();
+    mountEdit({ initial: { name: 'Merdeka', holidayDate: '2026-08-31', states: [], holidayType: 'public', country: 'MY', active: true, tentative: false } });
+    await user.click(screen.getByRole('button', { name: en.edit }));
+    const dialog = screen.getByRole('dialog');
+    const picker = within(dialog).getByRole('button', { name: en.nationalStateLabel });
+    expect(picker).toHaveTextContent(en.nationalHoliday);
+    expect(field<HTMLInputElement>(dialog, 'input[name="statesNational"]').value).toBe('1');
+    expect(postedStates(dialog)).toEqual([]);
+    await user.click(picker);
+    const ticked = within(dialog)
+      .getAllByRole('checkbox')
+      .filter((b) => (MY_STATES as readonly string[]).includes(b.closest('label')?.textContent ?? ''));
+    expect(ticked).toHaveLength(MY_STATES.length);
+    for (const box of ticked) expect(box).toBeChecked();
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Sabah' }));
+    expect(dialog.querySelector('input[name="statesNational"]')).toBeNull();
+    expect(within(dialog).queryByTestId('holiday-national-badge')).toBeNull();
+    expect(postedStates(dialog)).toEqual(MY_STATES.filter((st) => st !== 'Sabah'));
+    expect(picker).toHaveTextContent(fill(en.statesSelected, 'count', String(MY_STATES.length - 1)));
+  });
+
+  it('clearing every state shows the note, and the save posts the marker with no state (the action refuses it)', async () => {
+    const user = userEvent.setup();
+    save.mockResolvedValue({ ok: false, error: en.statesRequired });
+    mountEdit({ initial: { name: 'Merdeka', holidayDate: '2026-08-31', states: [], holidayType: 'public', country: 'MY', active: true, tentative: false } });
+    await user.click(screen.getByRole('button', { name: en.edit }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: en.nationalStateLabel }));
+    await user.click(within(dialog).getByRole('button', { name: en.statesClear }));
+    expect(within(dialog).getByText(en.statesRequired)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: en.save }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    const posted = save.mock.calls[0]![1] as FormData;
+    expect(posted.get('statesPosted')).toBe('1');
+    expect(posted.get('statesNational')).toBeNull();
+    expect(posted.getAll('states')).toEqual([]);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe('66b9acc6 (stage 2) — Add offers the new holiday to the Holiday Groups that set its year up', () => {
+  const GROUP_LABELS: HolidayDialogLabels = {
+    ...ADD_LABELS,
+    addToGroupsTemplate: fill(en.addToGroups, 'year', '{year}'),
+    addToGroupsHint: en.addToGroupsHint,
+  };
+  const YEAR_GROUPS = {
+    'MY|2026': [
+      { id: 'g-sabah', name: 'Fictional Sabah Office', states: ['Sabah'], national: true },
+      { id: 'g-kl', name: 'Fictional KL Office', states: ['Kuala Lumpur'], national: true },
+    ],
+    'MY|2027': [{ id: 'g-next', name: 'Fictional Next Year Office', states: [], national: true }],
+  };
+  const offered = (dialog: HTMLElement) =>
+    [...dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"][name="addToGroups"]')].filter((b) => b.checked).map((b) => b.value);
+
+  it('a National holiday pre-ticks every group of its year; the list names the year; the choice is posted', async () => {
+    const user = userEvent.setup();
+    mountAdd({ labels: GROUP_LABELS, yearGroups: YEAR_GROUPS });
+    await user.click(screen.getByRole('button', { name: en.addHoliday }));
+    const dialog = screen.getByRole('dialog');
+    const list = within(dialog).getByTestId('holiday-add-to-groups');
+    expect(list).toHaveTextContent(fill(en.addToGroups, 'year', '2026'));
+    // Nothing chosen yet: nothing pre-ticked.
+    expect(offered(dialog)).toEqual([]);
+    await user.click(within(dialog).getByRole('button', { name: en.nationalStateLabel }));
+    await user.click(within(dialog).getByRole('button', { name: en.statesSelectAll }));
+    expect(offered(dialog)).toEqual(['g-sabah', 'g-kl']);
+  });
+
+  it('a state holiday pre-ticks only the groups already using one of its states, and HR can change any box', async () => {
+    const user = userEvent.setup();
+    save.mockResolvedValue({ ok: false, error: 'stop' });
+    mountAdd({ labels: GROUP_LABELS, yearGroups: YEAR_GROUPS });
+    await user.click(screen.getByRole('button', { name: en.addHoliday }));
+    const dialog = screen.getByRole('dialog');
+    await pickStates(user, dialog, ['Sabah']);
+    expect(offered(dialog)).toEqual(['g-sabah']);
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Fictional KL Office' }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Fictional Sabah Office' }));
+    expect(offered(dialog)).toEqual(['g-kl']);
+    fireEvent.change(field<HTMLInputElement>(dialog, 'input[name="name"]'), { target: { value: 'Fictional Harvest' } });
+    await user.click(within(dialog).getByRole('button', { name: en.save }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect((save.mock.calls[0]![1] as FormData).getAll('addToGroups')).toEqual(['g-kl']);
+  });
+
+  it('follows the date to another year, and is not offered on Edit or for a Company Holiday', async () => {
+    const user = userEvent.setup();
+    mountAdd({ labels: GROUP_LABELS, yearGroups: YEAR_GROUPS });
+    await user.click(screen.getByRole('button', { name: en.addHoliday }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(field<HTMLInputElement>(dialog, 'input[name="holidayDate"]'), { target: { value: '2027-02-01' } });
+    expect(within(dialog).getByTestId('holiday-add-to-groups')).toHaveTextContent('Fictional Next Year Office');
+    fireEvent.change(field<HTMLInputElement>(dialog, 'input[name="holidayDate"]'), { target: { value: '2028-02-01' } });
+    expect(within(dialog).queryByTestId('holiday-add-to-groups')).toBeNull();
+    fireEvent.change(field<HTMLInputElement>(dialog, 'input[name="holidayDate"]'), { target: { value: '2026-02-01' } });
+    fireEvent.change(field<HTMLSelectElement>(dialog, 'select[name="holidayType"]'), { target: { value: 'company' } });
+    expect(within(dialog).queryByTestId('holiday-add-to-groups')).toBeNull();
+  });
+
+  it('Edit never offers the list', async () => {
+    const user = userEvent.setup();
+    mountEdit({ labels: { ...GROUP_LABELS, title: en.editTitle, hint: en.editHint }, yearGroups: YEAR_GROUPS });
+    await user.click(screen.getByRole('button', { name: en.edit }));
+    expect(within(screen.getByRole('dialog')).queryByTestId('holiday-add-to-groups')).toBeNull();
   });
 });
 
