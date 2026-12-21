@@ -130,7 +130,10 @@ describe('7ee0135e Stage 2 · the outgoing period is recorded inside the movemen
       toggle.off = false;
       const ledger = await owner.db.select().from(schema.leaveLedger).where(eq(schema.leaveLedger.employmentId, id));
       const audit = await owner.db.select().from(schema.leaveEntitlementRecalcAudit).where(eq(schema.leaveEntitlementRecalcAudit.employmentId, id));
-      const strip = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).filter(([k]) => !/^(id|employmentId|personId|ledgerId|createdAt|updatedAt|postedAt|recordedAt|sourceId|requestId)$/.test(k)).sort(([a], [x]) => a.localeCompare(x)));
+      // The profile-recalc reason carries a per-posting id (sys:profile_recalc:<uuid>); it is normalised, every other
+      // value — days, dates, entry type, reason kind, grades, entitlements — is compared exactly.
+      const norm = (v: unknown) => (typeof v === 'string' ? v.replace(new RegExp(`^(${PROFILE_RECALC_REASON_PREFIX}:)[0-9a-f-]{36}$`), '$1<id>') : v);
+      const strip = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).filter(([k]) => !/^(id|employmentId|personId|ledgerId|createdAt|updatedAt|postedAt|recordedAt|sourceId|requestId)$/.test(k)).map(([k, v]) => [k, norm(v)]).sort(([a], [x]) => String(a).localeCompare(String(x))));
       const order = (rows: Record<string, unknown>[]) => rows.map(strip).map((r) => JSON.stringify(r)).sort();
       return { id, ledger: order(ledger), audit: order(audit) };
     };
