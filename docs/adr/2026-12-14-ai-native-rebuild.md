@@ -2541,6 +2541,30 @@ stores them by team key, so a later team needs no new table.
 
 A group administrator changes these; the service checks it again in the database, and an agent's step is refused.
 
+### P1-7 The team efficiency page
+
+Owner, 21 December 2026: "Work log first", then, asked how to get people's time per item, "Standard time". No new work
+log: the loops' runs, cases and fixes, the AI Centre change reviews and payroll already record what the page counts, so a
+second log would copy them. Migration 10280.
+
+- **Workforce insights** (`ai.workforce_insights`) is a new tenant-wide permission. Only its holders open the page or set
+  its standard times. It is installed with no holders, as the owner was told: nobody, System administrators included,
+  sees the figures until an administrator grants it in Security Center › Roles, and the page's wording waits for the
+  owner's lawyer before any customer's people are given it.
+  This holds for every existing customer. A tenant set up later gets the platform's usual defaults, in which the System
+  Administrators group holds every permission, this one included (`app.access_install_defaults`).
+- **What is counted**, per kind of work and for the whole group: the loops' runs (agents' time measured from their start
+  and end), the follow-ups people closed (kept as the agent prepared them, or changed), the clock-out fixes a loop made and
+  those people undid or changed, the draft runs the card prepared, and payroll closes, which are always a person's.
+  "Not recorded" means no record holds that count yet; a person opening a draft run by hand is one.
+- **People's time** is the standard minutes a holder sets for a kind of work, times its items, shown as an estimate.
+  Nobody's own working time is recorded. The total is given only when every counted kind has a standard time.
+- **Suggestions** are rules over these counts with at least 20 items: all items kept as prepared (the person's check may
+  not be needed), more than 1% of an agent's items undone or changed (a person is still needed), and an agent with no run
+  in three months. None is about a named person, and none about staffing: the plan's staffing line is left out.
+- The reader `app.ai_team_efficiency` is a SECURITY DEFINER function because the change reviews have no application
+  grant. It refuses anyone without the permission and an agent's step, and returns totals only, no person or company.
+
 ### P2-1 The Employees pack and the documents read
 
 Owner, 21 December 2026, asked how phase 2 should start: "Grant the catalogue line". The core Employees catalogue row
@@ -2580,3 +2604,21 @@ functions the new contracts describe.
   the same digest at confirm, and the source then reviews and writes the person's real words.
 - Still pending: the caller's own change request (its values are the person's and the form takes files), the bank
   details, and document upload, replace and delete. The Employee service team's slice takes them up.
+
+### P2-3 The Employee service team, first part
+
+Like the Payroll team's first part (P1-4): `core/teams/definitions.ts` says what the team is, and AI Centre › Operations ›
+Teams shows it. It grants nothing, and there is no migration.
+
+- Two agents: the Helpdesk, which only reads and answers an employee's questions about their own profile, leave, claims
+  and pay date; and the Clerk, which gathers the requests that wait for HR, checks the records and prepares document
+  details as a card for a person to confirm.
+- Two loops, six stages. Deciding a request and referring a question to HR are a person's, with no tool. No stage names
+  a decision contract or one an agent skill may never name.
+- Its loops do not run yet, so its stages show no state (a stage is never "Done" without a record), and the page reads
+  nothing more for it.
+- It has no stored settings: `TEAM_KEYS`, the teams whose autonomy, members and standard times can be saved, stays
+  Payroll only, so nothing can be set for a team that does not act. `TEAMS` lists every team the page shows.
+- Not in this part: running its loops, an agent skill for it (agent skills are a closed list, and a new one is an owner
+  decision with its own change), the caller's own profile change request, the bank details, and document upload,
+  replace and delete.

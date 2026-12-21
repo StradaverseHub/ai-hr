@@ -4,7 +4,7 @@ import { Card, PageHeader, pageWideCls } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { requireAdmin } from '@/lib/authz';
 import { payrollCycleOverview } from '@/core/loops/payroll-cycle-views';
-import { PAYROLL_TEAM } from '@/core/teams/definitions';
+import { EMPLOYEE_SERVICE_TEAM, PAYROLL_TEAM } from '@/core/teams/definitions';
 import { PAYROLL_LOOP_HREF, currentStage, payrollStages, type StageState } from '@/core/teams/payroll-stages';
 import { OperationsTabs } from '../operations-tabs';
 import { ATTENTION, DONE, pill } from '../loops/payroll-cycle/loop-states';
@@ -22,7 +22,10 @@ import { TeamSettings } from './team-settings';
  *
  * P1-5: while a company's month is ready to start, the Pre-salary loop also offers to open its draft run.
  * P1-6: the team's autonomy choice decides whether it does (core/teams/settings.ts): Suggest names the ready companies and
- * links Payroll Process, Off offers nothing. */
+ * links Payroll Process, Off offers nothing.
+ * P1-7: a link to the team's efficiency page, which says itself who may read it.
+ * P2-3: the Employee service team, first part: its agents and its loops' stages, with no state, because its loops do not
+ * run yet. It reads nothing, so the page's reads are unchanged. */
 const TONE: Readonly<Record<StageState, string | undefined>> = { done: DONE, working: undefined, needs_person: ATTENTION, not_yet: 'text-muted-foreground', off: 'text-muted-foreground' };
 const LINK = 'inline-flex min-h-9 items-center text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11';
 
@@ -41,6 +44,7 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
         <div>
           <h2 id="team-payroll" className="text-lg font-semibold">{t('payroll.name')}</h2>
           <p className="text-sm text-muted-foreground">{t('payroll.job', { month })}</p>
+          <Link href="/control-tower/teams/efficiency" className={LINK}>{t('efficiency.open')}</Link>
         </div>
         <ul aria-label={t('agents')} data-team-agents className="grid list-none gap-3 p-0 sm:grid-cols-2">
           {PAYROLL_TEAM.agents.map(agent => (
@@ -82,6 +86,37 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
             </Card>
           );
         })}
+      </section>
+      <section aria-labelledby="team-employee-service" data-team="employee_service" className="space-y-4">
+        <div>
+          <h2 id="team-employee-service" className="text-lg font-semibold">{t('employeeService.name')}</h2>
+          <p className="text-sm text-muted-foreground">{t('employeeService.job')}</p>
+        </div>
+        <ul aria-label={t('agentsOf', { team: t('employeeService.name') })} data-team-agents className="grid list-none gap-3 p-0 sm:grid-cols-2">
+          {EMPLOYEE_SERVICE_TEAM.agents.map(agent => (
+            <li key={agent.key} data-team-agent={agent.key}><Card className="h-full p-4">
+              <h3 className="text-sm font-semibold">{t(`agent.${agent.key}.name`)}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{t(`agent.${agent.key}.role`)}</p>
+            </Card></li>
+          ))}
+        </ul>
+        <p data-testid="employee-service-not-running" className="rounded-lg border border-border p-3 text-sm">{t('employeeService.notRunning')}</p>
+        {EMPLOYEE_SERVICE_TEAM.loops.map(loop => (
+          <Card key={loop.key} data-team-loop={loop.key} className="p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 className="text-base font-semibold">{t(`loop.${loop.key}`)}</h3>
+              <span className="text-sm text-muted-foreground">{t('runBy', { agent: t(`agent.${loop.agent}.name`) })}</span>
+            </div>
+            <ol className="mt-3 flex list-none flex-col gap-2 p-0 lg:flex-row">
+              {loop.stages.map(stage => (
+                <li key={stage.key} data-team-stage={stage.key} className="flex min-w-0 flex-1 flex-col items-start gap-2 rounded-lg border border-border p-3">
+                  <p className="text-sm font-medium">{t(`stage.${stage.key}`)}</p>
+                  <p className="text-xs text-muted-foreground">{t(`by.${stage.by}`)}</p>
+                </li>
+              ))}
+            </ol>
+          </Card>
+        ))}
       </section>
     </div>
   );
