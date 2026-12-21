@@ -305,6 +305,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13660,version:'7',when:1795495010260,tag:'10260_leave_cc_names_helper',breakpoints:true},
  // 20 Dec 2026 (AI-native P1-6, 10270) — ai_team_setting and ai_team_member: an AI Centre team's autonomy choice and its people. Additive.
  {idx:13670,version:'7',when:1795495010270,tag:'10270_ai_team_settings',breakpoints:true},
+ // 21 Dec 2026 (board 29246f3d stage 2, 10310) — toil_policy.expiry_basis: a new enum type and a NOT NULL DEFAULT 'approval_date' column on an existing company-keyed table. No company/tenant key, no backfill.
+ {idx:13710,version:'7',when:1795495010310,tag:'10310_toil_expiry_basis',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
