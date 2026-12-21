@@ -480,9 +480,9 @@
     "fileStructureMapping": "Pemetaan Struktur Fail",
     "attendanceBreakdown": "Pecahan Kehadiran",
     "systemTesting": "Ujian Sistem",
-    "leaveHistoryImport": "Import Data Sejarah Cuti",
-    "leaveBfImport": "Import Data B/F Cuti",
-    "leaveDataImport": "Import Data Cuti",
+    "leaveHistoryImport": "Import Sejarah Cuti",
+    "leaveBfImport": "Import Bawa Ke Hadapan",
+    "leaveDataImport": "Import Sejarah Cuti",
     "myLeave": "Cuti Saya",
     "leaveOverview": "Permohonan Cuti",
     "leaveHistory": "Status Permohonan Cuti",
@@ -13599,7 +13599,7 @@
       "close": "Tutup",
       "import": {
         "title": "Import data cuti",
-        "description": "Muat naik fail CSV atau Excel bagi pergerakan BAKI cuti (baki pembukaan, bawa hadapan, kredit ad-hoc) — atau tampal — pratonton setiap baris, kemudian import hanya yang sah. REKOD cuti lampau dimuatkan melalui Import Data Sejarah Cuti sebaliknya.",
+        "description": "Muat naik fail CSV atau Excel bagi pergerakan BAKI cuti (baki pembukaan, bawa hadapan, kredit ad-hoc) — atau tampal — pratonton setiap baris, kemudian import hanya yang sah. REKOD cuti lampau dimuatkan melalui Import Sejarah Cuti sebaliknya.",
         "csvData": "Data cuti (CSV)",
         "csvPlaceholder": "employee_id,leave_type,transaction_type,days,effective_date\nE1001,ANNUAL,adjustment,5,2026-01-01",
         "loadSample": "Muat sampel",
@@ -16596,9 +16596,9 @@
         "ledgerArchive": "Rekod baki",
         "leaveCredit": "Kredit",
         "leaveCreditRules": "Peraturan",
-        "leaveHistoryImport": "Import Data Sejarah Cuti",
-        "leaveBfImport": "Import Data B/F Cuti",
-        "leaveDataImport": "Import Data Cuti",
+        "leaveHistoryImport": "Import Sejarah Cuti",
+        "leaveBfImport": "Import Bawa Ke Hadapan",
+        "leaveDataImport": "Import Sejarah Cuti",
         "leavePolicy": "Polisi Cuti",
         "employeeAssignment": "Penugasan Pekerja"
       }
@@ -17365,14 +17365,14 @@
       "sequenceTitle": "Susunan memuatkan satu migrasi",
       "sequence1": "Jana kelayakan tahun cuti terlebih dahulu.",
       "sequence2": "Muatkan angka bawa hadapan di sini.",
-      "sequence3": "Muatkan cuti yang telah diambil, di Import Data Sejarah Cuti.",
+      "sequence3": "Muatkan cuti yang telah diambil, di Import Sejarah Cuti.",
       "sequence4": "Periksa lima hingga sepuluh pekerja terhadap Baki Cuti mereka sendiri.",
       "modeQuestion": "Apa yang perlu dilakukan oleh angka dalam fail?",
       "modeQuestionHint": "Menukar ini akan menyemak semula fail, jadi kesan di bawah sentiasa milik jawapan di atas.",
       "mode": {
         "replace": {
           "label": "Ganti (disyorkan)",
-          "hint": "Angka dalam fail menjadi angka bawa hadapan. Ia hanya membuang apa yang diletakkan oleh import B/F terdahulu — bukan cuti, akruan atau pelarasan yang direkodkan dengan cara lain.",
+          "hint": "Angka dalam fail menjadi angka bawa hadapan. Ia hanya membuang apa yang diletakkan oleh import bawa ke hadapan terdahulu — bukan cuti, akruan atau pelarasan yang direkodkan dengan cara lain.",
           "short": "Ganti"
         },
         "add": {
@@ -17382,7 +17382,7 @@
         }
       },
       "modeReadout": {
-        "replace": "Ganti: setiap angka di bawah menggantikan apa yang diletakkan oleh import B/F terdahulu.",
+        "replace": "Ganti: setiap angka di bawah menggantikan apa yang diletakkan oleh import bawa ke hadapan terdahulu.",
         "add": "Tambah kepada yang ada: setiap angka di bawah ditambah kepada yang sudah dibawa hadapan."
       },
       "impactTitle": "Apa yang akan dibaca oleh Bawa Hadapan selepas ini",
@@ -17409,7 +17409,7 @@
       "pageDescription": "Muatkan hari bawa hadapan yang membuka tahun cuti, daripada fail. Tiada rekod cuti dicipta dan tiada cuti ditolak."
     },
     "leaveDataImport": {
-      "title": "Import Data Cuti",
+      "title": "Import Sejarah Cuti",
       "chooseType": "Pilih Jenis Import pada Langkah 1",
       "changeType": "Menukar jenis memadam fail dan hasil yang belum selesai.",
       "noSelection": "Pilih jenis sebelum memuat turun templat atau meneruskan.",
@@ -17426,9 +17426,10 @@
       "details": "Butiran",
       "pasted": "Data ditampal",
       "history": "Import Sejarah Cuti",
-      "bf": "Import B/F Cuti",
+      "bf": "Import Bawa Ke Hadapan",
       "pageDescription": "Muatkan rekod cuti terdahulu atau baki dibawa ke hadapan melalui aliran kerja sedia ada.",
-      "wrongType": "Fail ini tidak sepadan dengan Jenis Import dipilih. Tukar pilihan pada Langkah 1 atau muat turun templatnya."
+      "wrongType": "Fail ini bukan fail sejarah cuti. Fail bawa ke hadapan dimuatkan di Import Bawa Ke Hadapan; jika tidak, muat turun templat halaman ini.",
+      "wrongTypeCarryForward": "Fail ini bukan fail bawa ke hadapan. Fail sejarah cuti dimuatkan di Import Sejarah Cuti; jika tidak, muat turun templat halaman ini."
     },
     "leaveCreditRegister": {
       "available": "Tersedia",
@@ -17715,7 +17716,7 @@
         "credit": "Kredit",
         "debit": "Debit",
         "source_adjustment": "Pelarasan Cuti",
-        "source_bfImport": "Import Data B/F Cuti",
+        "source_bfImport": "Import Bawa Ke Hadapan",
         "source_other": "Catatan manual lain",
         "notRecorded": "Tidak direkodkan",
         "reversedLine": "Oleh {name} pada {date}",

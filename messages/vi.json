@@ -480,9 +480,9 @@
     "fileStructureMapping": "Ánh xạ cấu trúc tệp",
     "attendanceBreakdown": "Phân tách chấm công",
     "systemTesting": "Kiểm thử hệ thống",
-    "leaveHistoryImport": "Nhập dữ liệu lịch sử nghỉ phép",
-    "leaveBfImport": "Nhập dữ liệu B/F phép",
-    "leaveDataImport": "Nhập dữ liệu nghỉ phép",
+    "leaveHistoryImport": "Nhập lịch sử nghỉ phép",
+    "leaveBfImport": "Nhập phép chuyển sang",
+    "leaveDataImport": "Nhập lịch sử nghỉ phép",
     "myLeave": "Nghỉ phép của tôi",
     "leaveOverview": "Đơn xin nghỉ phép",
     "leaveHistory": "Trạng thái đơn xin nghỉ phép",
@@ -13599,7 +13599,7 @@
       "close": "Đóng",
       "import": {
         "title": "Nhập dữ liệu nghỉ phép",
-        "description": "Tải lên tệp CSV hoặc Excel các biến động SỐ DƯ nghỉ phép (số dư đầu kỳ, chuyển tiếp, tín dụng đặc biệt) — hoặc dán vào — xem trước từng dòng, sau đó chỉ nhập các dòng hợp lệ. Các BẢN GHI nghỉ phép trước đây được nạp bằng Nhập dữ liệu lịch sử nghỉ phép.",
+        "description": "Tải lên tệp CSV hoặc Excel các biến động SỐ DƯ nghỉ phép (số dư đầu kỳ, chuyển tiếp, tín dụng đặc biệt) — hoặc dán vào — xem trước từng dòng, sau đó chỉ nhập các dòng hợp lệ. Các BẢN GHI nghỉ phép trước đây được nạp bằng Nhập lịch sử nghỉ phép.",
         "csvData": "Dữ liệu nghỉ phép (CSV)",
         "csvPlaceholder": "employee_id,leave_type,transaction_type,days,effective_date\nE1001,ANNUAL,adjustment,5,2026-01-01",
         "loadSample": "Tải mẫu",
@@ -16596,9 +16596,9 @@
         "ledgerArchive": "Bản ghi số dư",
         "leaveCredit": "Tín dụng",
         "leaveCreditRules": "Quy tắc",
-        "leaveHistoryImport": "Nhập dữ liệu lịch sử nghỉ phép",
-        "leaveBfImport": "Nhập dữ liệu B/F phép",
-        "leaveDataImport": "Nhập dữ liệu nghỉ phép",
+        "leaveHistoryImport": "Nhập lịch sử nghỉ phép",
+        "leaveBfImport": "Nhập phép chuyển sang",
+        "leaveDataImport": "Nhập lịch sử nghỉ phép",
         "leavePolicy": "Chính sách nghỉ phép",
         "employeeAssignment": "Phân bổ nhân viên"
       }
@@ -17365,14 +17365,14 @@
       "sequenceTitle": "Thứ tự tải dữ liệu chuyển đổi",
       "sequence1": "Tạo quyền hưởng của năm phép trước.",
       "sequence2": "Tải các con số chuyển sang tại đây.",
-      "sequence3": "Tải số phép đã dùng, ở Nhập dữ liệu lịch sử phép.",
+      "sequence3": "Tải số phép đã dùng, ở Nhập lịch sử nghỉ phép.",
       "sequence4": "Kiểm tra ngẫu nhiên năm đến mười nhân viên với Số dư phép của chính họ.",
       "modeQuestion": "Các con số trong tệp nên làm gì?",
       "modeQuestionHint": "Thay đổi lựa chọn này sẽ kiểm tra lại tệp, nên tác động hiển thị bên dưới luôn thuộc về câu trả lời ở trên.",
       "mode": {
         "replace": {
           "label": "Thay thế (khuyến nghị)",
-          "hint": "Con số trong tệp trở thành con số chuyển sang. Nó chỉ xoá những gì một lần nhập B/F trước đã đặt vào — không phải ngày phép, số tích luỹ hay điều chỉnh được ghi theo cách khác.",
+          "hint": "Con số trong tệp trở thành con số chuyển sang. Nó chỉ xoá những gì một lần nhập phép chuyển sang trước đã đặt vào — không phải ngày phép, số tích luỹ hay điều chỉnh được ghi theo cách khác.",
           "short": "Thay thế"
         },
         "add": {
@@ -17382,7 +17382,7 @@
         }
       },
       "modeReadout": {
-        "replace": "Thay thế: mỗi con số bên dưới thay thế những gì một lần nhập B/F trước đã đặt vào.",
+        "replace": "Thay thế: mỗi con số bên dưới thay thế những gì một lần nhập phép chuyển sang trước đã đặt vào.",
         "add": "Cộng thêm vào hiện có: mỗi con số bên dưới được cộng vào số đã chuyển sang."
       },
       "impactTitle": "Chuyển sang sẽ hiển thị bao nhiêu sau đó",
@@ -17409,7 +17409,7 @@
       "pageDescription": "Tải số ngày chuyển sang mà một năm phép bắt đầu với, từ một tệp. Không tạo bản ghi phép nào và không trừ ngày phép nào."
     },
     "leaveDataImport": {
-      "title": "Nhập dữ liệu nghỉ phép",
+      "title": "Nhập lịch sử nghỉ phép",
       "chooseType": "Chọn loại nhập ở Bước 1",
       "changeType": "Đổi loại sẽ xóa tệp và kết quả chưa hoàn tất.",
       "noSelection": "Chọn loại trước khi tải mẫu hoặc tiếp tục.",
@@ -17426,9 +17426,10 @@
       "details": "Chi tiết",
       "pasted": "Dữ liệu đã dán",
       "history": "Nhập lịch sử nghỉ phép",
-      "bf": "Nhập số dư nghỉ phép chuyển sang",
+      "bf": "Nhập phép chuyển sang",
       "pageDescription": "Nhập lịch sử nghỉ phép hoặc số dư đầu kỳ bằng quy trình hiện có.",
-      "wrongType": "Tệp không khớp với loại nhập đã chọn. Đổi lựa chọn ở Bước 1 hoặc tải mẫu tương ứng."
+      "wrongType": "Tệp này không phải tệp lịch sử nghỉ phép. Tệp phép chuyển sang thuộc về Nhập phép chuyển sang; nếu không, hãy tải mẫu của trang này.",
+      "wrongTypeCarryForward": "Tệp này không phải tệp phép chuyển sang. Tệp lịch sử nghỉ phép thuộc về Nhập lịch sử nghỉ phép; nếu không, hãy tải mẫu của trang này."
     },
     "leaveCreditRegister": {
       "available": "Khả dụng",
@@ -17715,7 +17716,7 @@
         "credit": "Cộng",
         "debit": "Trừ",
         "source_adjustment": "Điều chỉnh nghỉ phép",
-        "source_bfImport": "Nhập dữ liệu chuyển sang (B/F)",
+        "source_bfImport": "Nhập phép chuyển sang",
         "source_other": "Bút toán thủ công khác",
         "notRecorded": "Không được ghi lại",
         "reversedLine": "Bởi {name} vào {date}",

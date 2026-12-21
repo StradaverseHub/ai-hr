@@ -33,7 +33,10 @@ describe('r392 · Leave Request Status', () => {
     const self = leavePack.navNodes!.find((n) => n.group === 'main')!;
     expect(self.children.find((c) => c.labelKey === 'leaveHistory')?.href).toBe('/leave/history');
     const en = cat('en');
-    expect(en.nav.leaveHistoryImport).toBe('Leave History Data Import');
-    expect(en.admin.leaveDataImport.history).toBe('Leave History Data Import');
+    // 91a2a986 — the admin import screen is now "Import Leave History" (its own rename); it stays distinct
+    // from the employee's Leave Request Status row.
+    expect(en.nav.leaveHistoryImport).toBe('Import Leave History');
+    expect(en.admin.leaveDataImport.history).toBe('Import Leave History');
+    expect(en.nav.leaveHistoryImport).not.toBe(en.nav.leaveHistory);
   });
 });
