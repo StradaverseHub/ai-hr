@@ -4289,6 +4289,14 @@
       "half_day_pm": "Second Half",
       "hourly": "Hourly"
     },
+    "halfDayEdge": {
+      "label": "Half day",
+      "none": "None",
+      "first": "First day: afternoon off",
+      "last": "Last day: morning off",
+      "firstNotWorkingDay": "The first day of this leave ({date}) is not a working day, so it cannot be a half day. Start the leave on a working day.",
+      "lastNotWorkingDay": "The last day of this leave ({date}) is not a working day, so it cannot be a half day. End the leave on a working day."
+    },
     "fieldHours": "Hours",
     "fieldFromTime": "From time",
     "fieldToTime": "To time",
@@ -4391,7 +4399,9 @@
       "cancellationAlreadyApproved": "This leave is already approved. Use Cancel dates to ask for it to be cancelled.",
       "reasonUnavailable": "The selected reason is no longer available. Choose another reason.",
       "reasonNotListed": "Choose a reason from the list.",
-      "leaveTypeApplicationTooShort": "{typeName} needs at least {minDays} day(s) per application; this one counts {days}. Please apply for more days."
+      "leaveTypeApplicationTooShort": "{typeName} needs at least {minDays} day(s) per application; this one counts {days}. Please apply for more days.",
+      "halfDayEdgeFirstNotWorkingDay": "The first day of this leave ({date}) is not a working day, so it cannot be a half day. Start the leave on a working day.",
+      "halfDayEdgeLastNotWorkingDay": "The last day of this leave ({date}) is not a working day, so it cannot be a half day. End the leave on a working day."
     },
     "documentLabel": "Supporting document",
     "documentHint": "Required for some leave types (e.g. a medical certificate). Allowed types and size limits depend on the selected leave type.",

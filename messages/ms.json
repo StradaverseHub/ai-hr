@@ -4289,6 +4289,14 @@
       "half_day_pm": "Separuh hari kedua",
       "hourly": "Mengikut jam"
     },
+    "halfDayEdge": {
+      "label": "Separuh hari",
+      "none": "Tiada",
+      "first": "Hari pertama: cuti waktu petang",
+      "last": "Hari terakhir: cuti waktu pagi",
+      "firstNotWorkingDay": "Hari pertama cuti ini ({date}) bukan hari bekerja, jadi ia tidak boleh menjadi separuh hari. Mulakan cuti pada hari bekerja.",
+      "lastNotWorkingDay": "Hari terakhir cuti ini ({date}) bukan hari bekerja, jadi ia tidak boleh menjadi separuh hari. Tamatkan cuti pada hari bekerja."
+    },
     "fieldHours": "Jam",
     "fieldFromTime": "Masa mula",
     "fieldToTime": "Masa tamat",
@@ -4391,7 +4399,9 @@
       "cancellationAlreadyApproved": "Cuti ini telah diluluskan. Gunakan Batal tarikh untuk meminta pembatalan.",
       "reasonUnavailable": "Sebab yang dipilih tidak lagi tersedia. Pilih sebab lain.",
       "reasonNotListed": "Pilih sebab daripada senarai.",
-      "leaveTypeApplicationTooShort": "{typeName} memerlukan sekurang-kurangnya {minDays} hari bagi setiap permohonan; permohonan ini mengira {days}. Sila mohon lebih banyak hari."
+      "leaveTypeApplicationTooShort": "{typeName} memerlukan sekurang-kurangnya {minDays} hari bagi setiap permohonan; permohonan ini mengira {days}. Sila mohon lebih banyak hari.",
+      "halfDayEdgeFirstNotWorkingDay": "Hari pertama cuti ini ({date}) bukan hari bekerja, jadi ia tidak boleh menjadi separuh hari. Mulakan cuti pada hari bekerja.",
+      "halfDayEdgeLastNotWorkingDay": "Hari terakhir cuti ini ({date}) bukan hari bekerja, jadi ia tidak boleh menjadi separuh hari. Tamatkan cuti pada hari bekerja."
     },
     "documentLabel": "Dokumen sokongan",
     "documentHint": "Diperlukan untuk sesetengah jenis cuti (cth. sijil perubatan). Jenis dan had saiz fail bergantung pada jenis cuti yang dipilih.",

@@ -6,6 +6,7 @@ import { Field, inputCls } from './ui';
 // 4a1abc4a: the per-date preview quotes a fraction of a day ("Yes (0.5)"); the ledger row it becomes reads
 // "0.50", so the preview says it the same way.
 import { DAY_DASH, formatDays } from '@/lib/day-format';
+import { HalfDayEdgeField, effectiveHalfDayEdge, type HalfDayEdge, type HalfDayEdgeChoice } from './leave/half-day-edge-field';
 
 /** Employee apply-popup day-by-day panel: one row per date in the requested span. `status` mirrors
  *  core/leave.ts LeaveApplyDayStatus (rest and off day are ONE bucket, matching dayWeight's Phase-A collapse)
@@ -33,6 +34,8 @@ export type LeavePreview = {
    *  leave pack's modules are server-side (the ADR-0080 ratchet). The shape crosses the boundary as plain
    *  serialisable data on the preview action's return value, which is the only thing that may cross it. */
   overrides?: LeaveOverrideNotice[];
+  /** b19e17cd D2 — the chosen half-day date is not a day this type counts; the submission will refuse it. */
+  halfDayEdgeNotWorkingDay?: { date: string; edge: HalfDayEdge };
 };
 
 /** One configured exception the employee must be told about — and, unless it merely refuses, agree to. */
@@ -197,6 +200,8 @@ export function LeaveDurationFields({
     startDate: string;
     endDate: string;
     durationType: Duration;
+    /** b19e17cd — sent only when a half day on the first or last date is chosen. */
+    halfDayEdge?: HalfDayEdge;
     /** 2e1666ba Part 3 — sent only for an Event / Lifetime Quota type. */
     eventDate?: string;
   }) => Promise<LeavePreview | null>;
@@ -234,6 +239,8 @@ export function LeaveDurationFields({
   // the same window on submit (the `required` attributes + the service-boundary throw are the real gates).
   const [fromTime, setFromTime] = useState('');
   const [toTime, setToTime] = useState('');
+  // b19e17cd — the "Half day" choice of a multi-day full-day leave (None / first day / last day).
+  const [halfDayEdgeChoice, setHalfDayEdgeChoice] = useState<HalfDayEdgeChoice>('');
   const [preview, setPreview] = useState<LeavePreview | null>(null);
   const [isPreviewing, startPreviewTransition] = useTransition();
   const [summary, setSummary] = useState<LeaveApplySummary | null>(null);
@@ -289,6 +296,9 @@ export function LeaveDurationFields({
   // for such a type, so every other type's preview and summary calls are exactly as before.
   const eventQuotaType = selected?.eventQuota ?? null;
   const sentEventDate = eventQuotaType && eventDate ? eventDate : undefined;
+  // b19e17cd — the half day the form posts: only on a full-day span over more than one date, and only a side the
+  // selected type offers (First/Second Half ticked; never Maternity or the Emergency decomposition).
+  const sentHalfDayEdge = effectiveHalfDayEdge(selected, effectiveDuration, start, end, halfDayEdgeChoice) || undefined;
 
   // Hourly-leave time window (0129): mirror the server's hoursBetween for the live total. Normalize via
   // slice(0, 5) (the seconds hazard) and only show a positive elapsed span. null hides the badge.
@@ -331,6 +341,7 @@ export function LeaveDurationFields({
           startDate: start,
           endDate,
           durationType: effectiveDuration,
+          ...(sentHalfDayEdge ? { halfDayEdge: sentHalfDayEdge } : {}),
           ...(sentEventDate ? { eventDate: sentEventDate } : {}),
         });
         if (req !== previewReq.current) return; // a newer request has since been issued — drop this reply
@@ -339,7 +350,7 @@ export function LeaveDurationFields({
     }, 300);
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previewAction, employeeOptions, employmentId, typeId, effectiveDuration, start, end, sentEventDate]);
+  }, [previewAction, employeeOptions, employmentId, typeId, effectiveDuration, start, end, sentEventDate, sentHalfDayEdge]);
 
   // Employee apply-popup enhancement: the entitlement summary for the selected leave type (rendered as
   // Pending approval / Available since r76; the action's payload is unchanged).
@@ -564,6 +575,25 @@ export function LeaveDurationFields({
           </div>
         )}
       </div>
+
+      {/* b19e17cd — "Half day" on the first or last date of a multi-day full-day leave. Shown only when the span
+          has more than one date and the type offers a side; the preview above counts the half day as 0.5. */}
+      <HalfDayEdgeField
+        type={selected}
+        duration={effectiveDuration}
+        start={start}
+        end={end}
+        value={halfDayEdgeChoice}
+        onChange={setHalfDayEdgeChoice}
+        className="sm:col-span-2"
+      />
+      {preview?.halfDayEdgeNotWorkingDay && (
+        <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-foreground sm:col-span-2">
+          {t(preview.halfDayEdgeNotWorkingDay.edge === 'first' ? 'halfDayEdge.firstNotWorkingDay' : 'halfDayEdge.lastNotWorkingDay', {
+            date: fmtDate(preview.halfDayEdgeNotWorkingDay.date),
+          })}
+        </p>
+      )}
 
       {/* Allow Unpaid Leave (a7fab30b): tell the employee how many days will be UNPAID before they submit —
           the reporter's point is that this must not first appear on a payslip. Rendered only when the split
