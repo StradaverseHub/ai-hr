@@ -84,7 +84,11 @@ employee could see nothing, and nothing in the product said what the role actual
   (`app.is_admin()`), so a company-scoped administrator could insert a statutory row for a person of another company who
   has none (an UPDATE needs the row to be visible, which it no longer is). Other read rules on employee or person data
   that still have an unscoped `app.is_admin()` arm are printed by `test/person-statutory-admin-scope-10360.test.ts`
-  (`[10360 follow-ups]`) and listed in the build report.
+  (`[10360 follow-ups]`). On 21 Dec 2026 that list was nine rules: `employee_tp3_rls`, `tp1_relief_rls`,
+  `employee_dependent_rls`, `person_emergency_contact_rls`, `person_photo_rls` (unscoped administrator arm beside the
+  visible-person set); `domain_event_read` and `overtime_assignment_employment_read` (beside the visible-employment set);
+  `payroll_employee_result_history_rls` and `pii_key_rls` (administrator only, any company). Each needs the same scoping
+  as a separate owner-approved change.
 - **By design, recorded in the sweep:** the tenant's login directory (`app_user`, tenant_isolation 0016) is readable by
   every login of the same tenant; a line manager is the derived head of department of everyone in their department
   (0109/0121, D1), so sees their employment, leave, attendance and claims, never their payslip, statutory or pay rows.
