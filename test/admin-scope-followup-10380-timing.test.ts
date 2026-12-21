@@ -33,6 +33,8 @@ const STATEMENTS=[
  ['family','select count(*)::int as n from employee_dependent t','none','employee_dependent'],
  ['emergency contacts / person','select count(*)::int as n from person_emergency_contact t join person p on p.id=t.person_id','person','person_emergency_contact'],
  ['photo','select count(*)::int as n from person_photo t','none','person_photo'],
+ // The real photo read: one person's photo by person_id (the photo route and the directory), here the persona's own.
+ ['own photo',"select count(*)::int as n from person_photo t where t.person_id='$PERSON'",'none','person_photo'],
  ['result history / employment','select count(*)::int as n from payroll_employee_result_history t join employment e on e.id=t.employment_id','employment','payroll_employee_result_history'],
  ['pii key','select count(*)::int as n from pii_key t','none','pii_key'],
 ] as const;
@@ -63,11 +65,18 @@ beforeAll(async()=>{
 },CASE_TIMEOUT);
 afterAll(closeAll);
 
-type Timed={n:number;executionMs:number;planningMs:number};
+type PlanNode={'Node Type':string;'Relation Name'?:string;Filter?:string;'Index Cond'?:string;Plans?:PlanNode[]};
+type Timed={n:number;executionMs:number;planningMs:number;filters:string[]};
+/** Every scan's relation, index condition and filter, in plan order: shows which row-security clause runs first. */
+function filters(node:PlanNode):string[]{
+ const own=node['Relation Name']?[`${node['Node Type']} ${node['Relation Name']}${node['Index Cond']?' index '+node['Index Cond']:''}${node.Filter?' filter '+node.Filter:''}`]:[];
+ return [...own,...(node.Plans??[]).flatMap(filters)];
+}
 const ROLLBACK=new Error('rollback the rule swap');
 /** One statement under the old or new rule texts, as ai_hr_app with the persona's claims, in a transaction rolled back after. */
-async function timed(ctx:SessionContext,rule:'old'|'new',statement:string):Promise<Timed>{
+async function timed(ctx:SessionContext,rule:'old'|'new',template:string):Promise<Timed>{
  let out:Timed|undefined;
+ const statement=template.replace('$PERSON',String(ctx.personId));
  try{
   await owner.client.begin(async tx=>{
    await tx.unsafe(`set local statement_timeout = '120s'`);
@@ -78,8 +87,8 @@ async function timed(ctx:SessionContext,rule:'old'|'new',statement:string):Promi
    const [count]=await tx.unsafe(statement) as unknown as {n:number}[];
    for(let warm=0;warm<2;warm++)await tx.unsafe(`explain (analyze, format json) ${statement}`);
    const rows=await tx.unsafe(`explain (analyze, buffers, format json) ${statement}`);
-   const plan=((rows[0] as Record<string,unknown>)['QUERY PLAN'] as [{'Execution Time':number;'Planning Time':number}])[0];
-   out={n:count.n,executionMs:plan['Execution Time'],planningMs:plan['Planning Time']};
+   const plan=((rows[0] as Record<string,unknown>)['QUERY PLAN'] as [{'Execution Time':number;'Planning Time':number;Plan:PlanNode}])[0];
+   out={n:count.n,executionMs:plan['Execution Time'],planningMs:plan['Planning Time'],filters:filters(plan.Plan)};
    throw ROLLBACK;
   });
  }catch(error){if(error!==ROLLBACK)throw error;}
@@ -104,6 +113,7 @@ async function expected(persona:Persona,label:string,rule:'old'|'new'):Promise<n
   const col=table==='pii_key'?'t.subject_employment_id':'t.employment_id';
   where=!admin?'false':rule==='new'&&scoped?`exists(select 1 from employment y where y.id=${col} and y.company_id='${single}' and y.voided_at is null)`:'true';
  }else where=rule==='new'||!admin?personRule('t.person_id'):'true';
+ if(label==='own photo')where+=` and t.person_id='${ctx.personId}'`;
  const from=join==='person'?`${table} t join person p on p.id=t.person_id and p.voided_at is null and ${personRule('p.id')}`
   :join==='employment'?`${table} t join employment e on e.id=t.employment_id and e.voided_at is null and ${employmentRule}`:`${table} t`;
  const [row]=await owner.client.unsafe(`select count(*)::int as n from ${from} where t.tenant_id='${t}' and ${where}`) as unknown as {n:number}[];
@@ -139,12 +149,18 @@ describe('10380 old vs new rule text at group scale (71 companies, 1,000 employm
     expect(after.n,`${persona} ${label}: new count`).toBe(await expected(persona,label,'new'));
     const adminOnly=table==='payroll_employee_result_history'||table==='pii_key';
     if(!(persona==='employee'&&adminOnly))expect(after.n,`${persona} ${label}: non-vacuous`).toBeGreaterThan(0);
+    if(table==='person_photo')for(const [rule,t] of [['old',before],['new',after]] as const)
+     console.log('POLICY_PLAN_10380 '+JSON.stringify({persona,label,rule,scans:t.filters}));
     if(after.n<before.n)narrowed++;
    }
   }
   for(const [label] of STATEMENTS){
    // The group administrator, the all-companies administrator and the employee read under the new text at the old cost.
    for(const persona of ['group','multi','employee'] as const){
+    // Known cost, recorded in the ADR: an employee counting the whole photo table no longer stops at their own row
+    // before the restrictive access_person_photo_current_read clause (app.principal_snapshot_current(), 0579) runs on
+    // each photo row. No screen reads photos that way; the real read ('own photo') keeps the old cost.
+    if(persona==='employee'&&label==='photo')continue;
     const {before,after}=results.get(`${persona}|${label}`)!;
     expect(after.executionMs,`${persona} ${label}: the new text costs no more than the old`).toBeLessThanOrEqual(before.executionMs*1.5+25);
    }

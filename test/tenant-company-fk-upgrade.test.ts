@@ -2573,7 +2573,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   // 7245 restored the 0676 text after 7240's restatement (expectedPersonQuals[1]); 10360 then scoped its administrator
   // arm (expectedPersonQuals[2]). Nothing else of the policy changed.
   expect(afterPerson?.qual).toBe(expectedPersonQuals[2]);
-  expect({...afterPerson,qual:expectedPersonQuals[0]}).toEqual(beforePerson);
+  // 10380 then scoped its WITH CHECK the same way (asserted with the other 10380 rules below).
+  expect(afterPerson?.with_check).toContain('app.is_group_admin()');
+  expect({...afterPerson,qual:expectedPersonQuals[0],with_check:beforePerson?.with_check}).toEqual(beforePerson);
   // 7280 replaced only the per-row delegation term of five leave read policies with the once-per-statement set.
   const delegatedLeavePolicies=['leave_request_rls','leave_approval_step_rls','leave_request_date_rls','replacement_leave_request_rls','replacement_leave_request_date_rls'];
   const isDelegatedLeavePolicy=(row:(typeof beforePerformancePrivileges.policies)[number])=>row.schemaname==='public'&&delegatedLeavePolicies.includes(String(row.policyname));

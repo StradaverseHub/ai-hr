@@ -92,7 +92,15 @@ No per-row authority call is added (`test/read-cost-policy-authority.test.ts`); 
 new pieces are InitPlans, a hashed sub-plan over `employed_person_ids()` and, for a scoped administrator only, a
 correlated `EXISTS` on `employment`. `test/admin-scope-followup-10380-timing.test.ts` times the old and new USING texts on
 the 71-company / 1,000-employment fixture for the group, all-companies, one-company administrator and an employee; the
-measured table is in the branch report (lines `POLICY_TIMING_10380`).
+measured table is in the branch report (lines `POLICY_TIMING_10380`). Measured on Actions (run 50867038859): the group and
+all-companies administrators read at the old cost or less (result history and PII keys got cheaper); the one-company
+administrator's reads narrow to their company and mostly got cheaper (emergency contacts 165 to 12 ms, result history
+136 to 14 ms). One known cost: an employee counting the whole photo table went from 0.6 to 45 ms at 1,003 photos,
+because the restrictive `access_person_photo_current_read` clause (`app.principal_snapshot_current()`, 0579) now runs on
+every photo row instead of only the employee's own. No screen reads photos that way; the one-person read (the photo route
+and directory) is timed separately and keeps the old cost. That restrictive clause is also why the all-companies
+administrator's whole-table photo count takes about 3.3 s under both the old and the new text: a pre-existing cost, not
+changed here.
 
 ## Owner decisions
 

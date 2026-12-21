@@ -28,6 +28,7 @@ export function rule10380(table:string,policy:string):{using:string|null;check:s
  let using:string|null=null,check:string|null=null;
  for(const raw of lines){
   const line=raw.replace(/;$/,'');
+  if(line==='')continue; // the file's final newline after the last statement
   if(line.startsWith(' USING ('))using=line.slice(' USING ('.length,-1);
   else if(line.startsWith(' WITH CHECK ('))check=line.slice(' WITH CHECK ('.length,-1);
   else throw new Error(`unexpected line in 10380 ${table}.${policy}: ${raw}`);
