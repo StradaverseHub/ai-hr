@@ -8,9 +8,11 @@ import { LEAVE_CONFIG_MAP } from '../components/leave-config-map';
 import { SCREENS } from '../lib/permissions';
 import {
   LEAVE_ASSIGNMENT_HREF,
+  LEAVE_PAYROLL_IMPACT_HREF,
   LEAVE_POLICY_HREF,
   LEAVE_WORKSPACE_STEPS,
   leaveConfigTabHref,
+  leaveWorkspaceStacked,
   leaveTypeStepHref,
   leaveWorkspaceStepIn,
   selectedLeaveTypeFrom,
@@ -28,7 +30,9 @@ const read = (p: string) => readFileSync(p, 'utf8');
 const ID = '0b6c3a52-4d1e-4a39-9e51-7f1c2d3e4f50';
 
 describe('9fc1a7ab · the Leave Configuration tab row', () => {
-  it('is four tabs in the approved order, each on its own address, under the one leaveConfig permission', () => {
+  // a32e894e Stage 1 — a fifth tab, Payroll Impact, after Employee Assignment: the types page's payroll view (no new
+  // route, so the same leaveConfig permission and guard).
+  it('is five tabs in the approved order, under the one leaveConfig permission', () => {
     const group = LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!;
     expect(group.navKey).toBe('leaveEntitlements');
     expect(group.items.map((i) => [i.id, i.href])).toEqual([
@@ -36,7 +40,9 @@ describe('9fc1a7ab · the Leave Configuration tab row', () => {
       ['leavePolicy', LEAVE_POLICY_HREF],
       ['entitlementTables', '/admin/leave-config/entitlement-tables'],
       ['employeeAssignment', LEAVE_ASSIGNMENT_HREF],
+      ['leavePayrollImpact', LEAVE_PAYROLL_IMPACT_HREF],
     ]);
+    expect(LEAVE_PAYROLL_IMPACT_HREF).toBe('/admin/leave-config/types?view=payroll');
     const owners = SCREENS.filter((s) => s.routes.includes(LEAVE_POLICY_HREF) || s.routes.includes(LEAVE_ASSIGNMENT_HREF));
     expect(owners.map((s) => s.screenKey)).toEqual(['leaveConfig']);
     expect(owners[0].routes).toEqual(expect.arrayContaining(['/admin/leave-config/types', LEAVE_POLICY_HREF, LEAVE_ASSIGNMENT_HREF]));
@@ -58,6 +64,11 @@ describe('9fc1a7ab · which workspace tab draws which step', () => {
   it('Leave Type keeps the type, who is eligible and who approves it; Leave Policy the rules and Review & Activate', () => {
     expect(LEAVE_WORKSPACE_STEPS.type).toEqual(['identity', 'eligibility', 'approvers']);
     expect(LEAVE_WORKSPACE_STEPS.policy).toEqual(['entitlement', 'application', 'review']);
+    // a32e894e — Payroll Impact draws its one section; Basic Information (type) draws its steps stacked.
+    expect(LEAVE_WORKSPACE_STEPS.payroll).toEqual(['payroll']);
+    expect(leaveWorkspaceStacked('type')).toBe(true);
+    expect(leaveWorkspaceStacked('policy')).toBe(false);
+    expect(leaveWorkspaceStacked('payroll')).toBe(false);
     // Every one of the five stored steps is on exactly one tab.
     const all = [...LEAVE_WORKSPACE_STEPS.type, ...LEAVE_WORKSPACE_STEPS.policy].filter((s) => s !== 'review');
     expect(new Set(all).size).toBe(5);

@@ -137,9 +137,14 @@ describe('e1a51aea · reusable sub-step control', () => {
     expect(tabsSrc).toContain(
       "export const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const",
     );
+    // a32e894e Stage 1 — the three Basic Information steps (identity, eligibility, approvers) are STACKED on their
+    // own tab (one save) and hidden only off it: `hiddenStep(key)` is `!stacked && activeTab !== key`.
+    const STACKED = ['identity', 'eligibility', 'approvers'];
+    expect(tabsSrc).toContain("const hiddenStep = (key: TabKey) => !stacked && activeTab !== key;");
     for (const key of TABS) {
       expect(tabsSrc.includes(`{drawn('${key}') && (`), `tab '${key}' gated`).toBe(true);
-      expect(tabsSrc.includes(`hidden={activeTab !== '${key}'}`), `tab '${key}' hidden unless active`).toBe(true);
+      const gate = STACKED.includes(key) ? `hidden={hiddenStep('${key}')}` : `hidden={activeTab !== '${key}'}`;
+      expect(tabsSrc.includes(gate), `tab '${key}' hidden unless active`).toBe(true);
     }
     // NO nested bar: the sub-step walk is the thing being replaced, so re-creating one inside a tab would
     // reintroduce exactly the arrangement IA §1.2 names as the defect.

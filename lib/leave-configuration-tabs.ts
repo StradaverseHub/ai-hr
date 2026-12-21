@@ -13,22 +13,35 @@
  */
 
 /** The leave type workspace's step keys (app/admin/leave-config/types/leave-type-tabs.tsx `TAB_KEYS`) plus the Leave
- *  Policy tab's read-only Review & Activate step. The keys are storage keys, so the existing five keep their names. */
-export type LeaveWorkspaceStep = 'identity' | 'eligibility' | 'entitlement' | 'application' | 'approvers' | 'review';
+ *  Policy tab's read-only Review & Activate step. The keys are storage keys, so the existing five keep their names.
+ *  a32e894e Stage 1 adds `payroll`, the Payroll Impact tab's one section. */
+export type LeaveWorkspaceStep = 'identity' | 'eligibility' | 'entitlement' | 'application' | 'approvers' | 'review' | 'payroll';
 
-/** Which workspace a leave type page draws. `type` is the Leave Type tab, `policy` the Leave Policy tab. */
-export type LeaveWorkspaceView = 'type' | 'policy';
+/** Which workspace a leave type page draws. `type` is the Basic Information tab (was Leave Type), `policy` the Leave
+ *  Policy tab, `payroll` the Payroll Impact tab (a32e894e Stage 1). */
+export type LeaveWorkspaceView = 'type' | 'policy' | 'payroll';
 
 /**
  * The steps of each workspace tab, in walk order.
  *  · Leave Type — what the leave is: name, code, paid, icon and colour (identity), Who is eligible, Who approves it.
  *  · Leave Policy — the rules governing it: cycle, earning, rounding, carry forward and balance (the `entitlement`
  *    step), application rules, then Review & Activate.
+ *
+ * a32e894e Stage 1 (owner-approved plan) — the Leave Type tab is renamed Basic Information and has NO step buttons:
+ * its three steps are drawn one after another on the page (Basic Information, Who is eligible, Who approves it), with
+ * one Save for the tab. The step keys stay (storage keys, deep links). The fifth tab, Payroll Impact, draws one
+ * section: "Send to payroll module" and "Unpaid leave" (the leave type's Paid setting, moved off Basic Information).
  */
 export const LEAVE_WORKSPACE_STEPS: Record<LeaveWorkspaceView, readonly LeaveWorkspaceStep[]> = {
   type: ['identity', 'eligibility', 'approvers'],
   policy: ['entitlement', 'application', 'review'],
+  payroll: ['payroll'],
 };
+
+/** a32e894e — the workspace tabs whose steps are drawn one after another, with no step buttons and one Save. */
+export function leaveWorkspaceStacked(view: LeaveWorkspaceView): boolean {
+  return view === 'type';
+}
 
 export function leaveWorkspaceStepsFor(view: LeaveWorkspaceView): readonly LeaveWorkspaceStep[] {
   return LEAVE_WORKSPACE_STEPS[view];
@@ -42,6 +55,14 @@ export function leaveWorkspaceStepIn(view: LeaveWorkspaceView, step: string | nu
 
 /** The address of Employee Assignment for one leave type. */
 export const LEAVE_ASSIGNMENT_HREF = '/admin/leave-config/assignment';
+/**
+ * a32e894e Stage 1 — Payroll Impact, the fifth tab. It is the leave types page drawn in its payroll view, selected by
+ * this query value (no new route: same guard, same reads, same writers as the Basic Information tab). The view only
+ * picks which section is drawn; it grants nothing.
+ */
+export const LEAVE_PAYROLL_VIEW_PARAM = 'view';
+export const LEAVE_PAYROLL_VIEW_VALUE = 'payroll';
+export const LEAVE_PAYROLL_IMPACT_HREF = `/admin/leave-config/types?${LEAVE_PAYROLL_VIEW_PARAM}=${LEAVE_PAYROLL_VIEW_VALUE}`;
 export const LEAVE_POLICY_HREF = '/admin/leave-config/policy';
 /** The Leave Type tab's address (the leave types page). */
 export const LEAVE_TYPE_HREF = '/admin/leave-config/types';

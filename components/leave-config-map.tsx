@@ -49,6 +49,7 @@
  */
 import Link from '@/components/intent-link';
 import { LeaveConfigTabLink } from '@/components/leave-config-tab-link';
+import { LEAVE_PAYROLL_IMPACT_HREF } from '@/lib/leave-configuration-tabs';
 import { LEAVE_SETTINGS_DESTINATIONS, LEAVE_SETTINGS_HREF } from '@/packs/leave';
 import { getTranslations } from 'next-intl/server';
 
@@ -99,6 +100,14 @@ export type LeaveConfigScreenId =
   | 'leavePolicy'
   | 'entitlementTables'
   | 'employeeAssignment'
+  /**
+   * a32e894e Stage 1 — `leavePayrollImpact`, the FIFTH tab (Payroll Impact), after Employee Assignment. Not a new
+   * route: it is the leave types page drawn in its payroll view (`/admin/leave-config/types?view=payroll`,
+   * lib/leave-configuration-tabs.ts LEAVE_PAYROLL_IMPACT_HREF), so it has the same guard, reads and writers as the
+   * Basic Information tab. A different id from `payrollImpact`, the retired Payroll impact screen whose settings
+   * are Company rules' section of that name.
+   */
+  | 'leavePayrollImpact'
   /**
    * 50d9b809 — `sharedGroups` (`/admin/leave-config/shared-groups`), the Shared Leave Groups page: the
    * group catalogue that was a pop-up on the Entitlements screen, given a Leave Settings card and a page of
@@ -314,6 +323,8 @@ export const LEAVE_CONFIG_MAP: Group[] = [
       { id: 'leavePolicy', href: '/admin/leave-config/policy' },
       { id: 'entitlementTables', href: '/admin/leave-config/entitlement-tables' },
       { id: 'employeeAssignment', href: '/admin/leave-config/assignment' },
+      // a32e894e Stage 1 — Payroll Impact, the fifth tab: the types page's payroll view (no new route).
+      { id: 'leavePayrollImpact', href: LEAVE_PAYROLL_IMPACT_HREF },
       // 7f69bd71 — `{ id: 'entitlementArchive', href: '/admin/leave-config/records/entitlement' }` STOOD
       // HERE (10b59703's third tab) and is DELIBERATELY GONE: the reporter's complaint was that a
       // read-only record has no business sitting beside the two tabs somebody uses every day. The record

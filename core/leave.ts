@@ -3889,7 +3889,8 @@ export async function requestLeave(
       // rule (keyed by its config field name) through the typed error so the localizer renders it verbatim;
       // absent ⇒ the built-in localized default. A future rule follows the same look-up-then-pass-through
       // pattern (customMessages[ruleKey]) plus a branch in the action-layer localizer.
-      throw new LeaveBackdatingNotAllowedError(limit!, lt?.name, lt?.customMessages?.backdatingLimitDays || undefined);
+      // a32e894e Stage 1 (owner-approved plan): the custom message is no longer shown (its box is gone from Application Timing); the standard message, which names the rule and the limit, is. Stored text is kept, unread.
+      throw new LeaveBackdatingNotAllowedError(limit!, lt?.name, undefined);
     }
 
     // Minimum advance-notice rule (0159 / feedback 0b0fb6c3). Non-HR users are blocked when the request's
@@ -4041,7 +4042,8 @@ export async function requestLeave(
         throw new LeaveAdvanceNoticeRequiredError(
           minAdvance!,
           lt?.name,
-          lt?.customMessages?.minAdvanceDays || undefined,
+          // a32e894e Stage 1 (owner-approved plan): the custom message is no longer shown (its box is gone from Application Timing); the standard message, which names the rule and the limit, is. Stored text is kept, unread.
+          undefined,
           // 7daac043: which reading refused them, so the standard message says "working day(s)" when that is
           // what was counted. A custom message still wins — it is rendered verbatim, never re-worded.
           minAdvanceDayType,
@@ -8879,7 +8881,8 @@ async function editLeaveRequestInTransaction(
       throw new LeaveBackdatingNotAllowedError(
         lt.backdatingLimitDays!,
         lt.name,
-        lt.customMessages?.backdatingLimitDays || undefined,
+        // a32e894e Stage 1 (owner-approved plan): the custom message is no longer shown (its box is gone from Application Timing); the standard message, which names the rule and the limit, is. Stored text is kept, unread.
+        undefined,
       );
     }
     // 7daac043 — the notice gate reads its configured UNIT here too, with the same guarded resolution as
@@ -8904,7 +8907,8 @@ async function editLeaveRequestInTransaction(
       throw new LeaveAdvanceNoticeRequiredError(
         lt.minAdvanceDays!,
         lt.name,
-        lt.customMessages?.minAdvanceDays || undefined,
+        // a32e894e Stage 1 (owner-approved plan): the custom message is no longer shown (its box is gone from Application Timing); the standard message, which names the rule and the limit, is. Stored text is kept, unread.
+        undefined,
         editDayType,
       );
     }

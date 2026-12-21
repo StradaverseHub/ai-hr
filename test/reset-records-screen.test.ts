@@ -238,7 +238,8 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
   it('Entitlements and Leave Adjustments have two tabs each and neither names a record', () => {
     const byGroup = Object.fromEntries(LEAVE_CONFIG_MAP.map((g) => [g.id, g.items.map((i) => i.id)]));
     // 9fc1a7ab — the Entitlements row became Leave Configuration with four tabs; still no record tab.
-    expect(byGroup.entitlements).toEqual(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment']);
+    // a32e894e Stage 1 — five, with Payroll Impact.
+    expect(byGroup.entitlements).toEqual(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment', 'leavePayrollImpact']);
     expect(byGroup.adjustments).toEqual(['adjustments', 'importLeaveData']);
     const hrefs = LEAVE_CONFIG_MAP.flatMap((g) => g.items.map((i) => i.href));
     expect(hrefs).not.toContain('/admin/leave-config/records/entitlement');
@@ -632,8 +633,9 @@ describe('7f69bd71 — Leave Adjustments and Entitlements render two tabs; the f
     // 9fc1a7ab — the row is Leave Configuration now: four tabs, still no Configuration record.
     for (const current of ['leaveTypes', 'entitlementTables'] as const) {
       const html = await renderTabs(current);
-      expect(count(html, '<li ')).toBe(4);
-      expect(html).toContain('Leave Type');
+      // a32e894e Stage 1 — five tabs; tab 1 is named Basic Information.
+      expect(count(html, '<li ')).toBe(5);
+      expect(html).toContain('Basic Information');
       expect(html).toContain('Entitlement Table');
       expect(html).not.toContain('Configuration record');
       expect(html).not.toContain('/admin/leave-config/records');
