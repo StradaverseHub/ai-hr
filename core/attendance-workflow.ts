@@ -17,6 +17,7 @@ import { CATEGORY_EMPLOYMENT_COLUMN, EMPLOYMENT_PROFILE_CATEGORIES } from './pro
 import { labelUsableByCompany, visibleLabelIdsCondition } from './system-labels';
 import { ATTENDANCE_APPLICATION_TYPES, type AttendanceWorkflowOptions } from '../lib/attendance-workflow';
 import { uuidArrayParam } from '../db/sql-arrays';
+import { actorDisplayNamesTx } from './actor-display-names';
 import { hasGrantFor, withEffectiveGrants } from '../lib/authz-model';
 import { AttendanceWorkflowError, attendanceScopesOverlap, attendanceCriteriaGroups, attendanceStageLevelNumber, validateAttendanceWorkflow, type AttendanceWorkflowInput, type AttendanceApplicationType, type AttendanceResolvedStage, type AttendanceResolvedApprover, type AttendanceSkippedLevel, type AttendanceCriteriaGroup } from '../lib/attendance-workflow';
 import { ATTENDANCE_PREVIEW_ROW_LIMIT, ATTENDANCE_PREVIEW_HISTORY_LIMIT, ATTENDANCE_SUPERIOR_PROBLEMS, type AttendanceSuperiorProblem, type AttendanceWorkflowPreviewEmployee, type AttendanceWorkflowPreviewWarning } from '../lib/attendance-workflow-preview';
@@ -1039,15 +1040,21 @@ export async function generateAttendanceWorkflowPreview(ctx:SessionContext,linea
   return{id:stored.id,generatedAt:stored.generatedAt,totalMatching:total,warningCount};
  });
 }
-const previewHeader={id:previewSnapshot.id,lineageId:previewSnapshot.lineageId,templateVersion:previewSnapshot.templateVersion,generatedAt:previewSnapshot.generatedAt,totalMatching:previewSnapshot.totalMatching,warningCount:previewSnapshot.warningCount,truncated:previewSnapshot.truncated,generatedBy:sql<string|null>`(select p.full_name from app_user u join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where u.id=attendance_workflow_preview.generated_by_user_id and u.tenant_id=attendance_workflow_preview.tenant_id)`.as('generatedBy')};
+const previewHeader={id:previewSnapshot.id,lineageId:previewSnapshot.lineageId,templateVersion:previewSnapshot.templateVersion,generatedAt:previewSnapshot.generatedAt,totalMatching:previewSnapshot.totalMatching,warningCount:previewSnapshot.warningCount,truncated:previewSnapshot.truncated,generatedByUserId:previewSnapshot.generatedByUserId};
+// 0bf0b3f9 D3 option A: who generated a preview is named through app.actor_display_names (one call per page), not a
+// person join under row security, so a company-scoped administrator still sees the generator's name.
+async function withPreviewGeneratorNames<T extends {generatedByUserId:string|null}>(tx:Tx,rows:readonly T[]){
+ const names=await actorDisplayNamesTx(tx,rows.map(r=>r.generatedByUserId));
+ return rows.map(({generatedByUserId,...rest})=>({...rest,generatedBy:generatedByUserId?names.get(generatedByUserId.toLowerCase())??null:null}));
+}
 /** Latest stored previews of a workflow the caller manages (RLS: administrator of every workflow company). */
 export async function listAttendanceWorkflowPreviews(ctx:SessionContext,lineageId:string,companyIds:string[]){
  if(!await getAttendanceWorkflow(ctx,lineageId,companyIds,true))return null;
- return withTenant(ctx,tx=>tx.select(previewHeader).from(previewSnapshot).where(eq(previewSnapshot.lineageId,lineageId)).orderBy(desc(previewSnapshot.generatedAt),desc(previewSnapshot.id)).limit(ATTENDANCE_PREVIEW_HISTORY_LIMIT));
+ return withTenant(ctx,async tx=>withPreviewGeneratorNames(tx,await tx.select(previewHeader).from(previewSnapshot).where(eq(previewSnapshot.lineageId,lineageId)).orderBy(desc(previewSnapshot.generatedAt),desc(previewSnapshot.id)).limit(ATTENDANCE_PREVIEW_HISTORY_LIMIT)));
 }
 /** One stored preview (the latest when no id is given). */
 export async function getAttendanceWorkflowPreview(ctx:SessionContext,lineageId:string,companyIds:string[],previewId?:string){
  if(previewId!==undefined&&!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(previewId))return null;
  if(!await getAttendanceWorkflow(ctx,lineageId,companyIds,true))return null;
- return withTenant(ctx,async tx=>(await tx.select({...previewHeader,companyIds:previewSnapshot.companyIds,employees:previewSnapshot.employees,warnings:previewSnapshot.warnings}).from(previewSnapshot).where(and(eq(previewSnapshot.lineageId,lineageId),previewId?eq(previewSnapshot.id,previewId):undefined)).orderBy(desc(previewSnapshot.generatedAt),desc(previewSnapshot.id)).limit(1))[0]??null);
+ return withTenant(ctx,async tx=>(await withPreviewGeneratorNames(tx,await tx.select({...previewHeader,companyIds:previewSnapshot.companyIds,employees:previewSnapshot.employees,warnings:previewSnapshot.warnings}).from(previewSnapshot).where(and(eq(previewSnapshot.lineageId,lineageId),previewId?eq(previewSnapshot.id,previewId):undefined)).orderBy(desc(previewSnapshot.generatedAt),desc(previewSnapshot.id)).limit(1)))[0]??null);
 }
