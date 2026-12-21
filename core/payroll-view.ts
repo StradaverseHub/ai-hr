@@ -1240,7 +1240,7 @@ export async function latestProcessedPayslipPeriodTx(tx: Tx, p: ProcessedPayslip
   let retained: string | null = null;
   for (let offset = 0; offset < companies.length; offset += 100) {
     const chunk = sql`array[${sql.join(companies.slice(offset, offset + 100).map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]`;
-    const [hit] = await tx.execute<{ pay_period: string }>(sql`select "month"."pay_period" from (
+    const [hit]: { pay_period: string }[] = await tx.execute<{ pay_period: string }>(sql`select "month"."pay_period" from (
       select distinct ${payrollBatch.payPeriod} as "pay_period" from ${payrollBatch}
       where ${payrollBatch.companyId} = any(${chunk}) and ${periodFilter(p.year, p.month) ?? sql`true`}
         and ${payrollBatch.payPeriod} > ${retained ?? live ?? ''}
