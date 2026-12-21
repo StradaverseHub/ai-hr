@@ -2541,3 +2541,25 @@ changes. The module stays core: never billable and never switched off, so the pa
   caller cannot see is refused, not answered as "no documents".
 - Upload, rename, replace and delete stay on the pending list until the chat prepares them as cards and the Employee
   service team declares an agent for them. The profile (personal details, family, bank) is the next slice.
+
+### P2-2 The profile, without its values
+
+Built under the owner's 20 December request ("build all the phases ... and release it to staging"); no new owner
+decision was needed. The profile service (`core/profile`) stays the spine's: the facade re-exports only the four
+functions the new contracts describe.
+
+- `employees.own_profile_gaps` (self): which of ten details of the caller's own profile are filled in (work and
+  personal email, phone, home address, date of birth, gender, marital status, emergency contact, bank account,
+  children). No value leaves: the person reads and changes them on My Profile.
+- `employees.own_profile_requests` (self): the caller's own change requests, as the fields each one names and whether it
+  waits, was approved or was rejected. The new values and the approver's reason stay on My Profile.
+- `employees.profile_requests_to_decide` (assigned approver): who asked and when, from the same reader as the Approvals
+  inbox. The new values are reviewed in Personnel.
+- Two changes, each through the checkpoint and an ADR-0151 reviewed source, with every word typed by the person on the
+  card (`humanInputs`): `employees.reject_profile_request` (the reason; nothing in the record changes, and approving
+  stays in Personnel because it writes the new values) and `employees.update_document_details` (title, category,
+  description; a field left out stays as it is, and the file is not touched). Both sources bind what the person typed
+  into their digest, so the card is drawn with the person's words held at a fixed stand-in; the record unchanged gives
+  the same digest at confirm, and the source then reviews and writes the person's real words.
+- Still pending: the caller's own change request (its values are the person's and the form takes files), the bank
+  details, and document upload, replace and delete. The Employee service team's slice takes them up.
