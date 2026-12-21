@@ -15,6 +15,15 @@ export type TeamStage=Readonly<{key:PayrollStageKey;
 export type TeamLoop=Readonly<{key:PayrollLoopKey;agent:TeamAgentKey;stages:readonly TeamStage[]}>;
 export type TeamDefinition=Readonly<{id:'payroll';agents:readonly Readonly<{key:TeamAgentKey;readOnly:boolean}>[];loops:readonly TeamLoop[]}>;
 
+/** P1-6: what a person may set for a team (./settings.ts, migration 10270). "Do and tell me" is not here: agents may not make
+ * changes on their own yet. */
+export const TEAM_DIALS=Object.freeze(['off','suggest','ask_first'] as const);
+export type TeamDial=(typeof TEAM_DIALS)[number];
+/** What a member does for the team. It names a duty and grants nothing. */
+export const TEAM_DUTIES=Object.freeze(['approves','exceptions'] as const);
+export type TeamDuty=(typeof TEAM_DUTIES)[number];
+export const MAX_TEAM_MEMBERS=20;
+
 export const PAYROLL_TEAM:TeamDefinition=Object.freeze({
  id:'payroll' as const,
  agents:Object.freeze([{key:'preparer' as const,readOnly:false},{key:'auditor' as const,readOnly:true}]),
@@ -38,3 +47,8 @@ export const PAYROLL_TEAM:TeamDefinition=Object.freeze({
    {key:'report',by:'agent',tools:[]}])},
  ]),
 });
+
+/** The teams that exist. A later team joins here and needs no new table. */
+export const TEAM_KEYS=Object.freeze([PAYROLL_TEAM.id] as const);
+export type TeamKey=(typeof TEAM_KEYS)[number];
+export const isTeamKey=(value:unknown):value is TeamKey=>TEAM_KEYS.some(key=>key===value);

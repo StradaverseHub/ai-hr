@@ -1347,6 +1347,9 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/control-tower/loops/[loop]/promote',
       // AI-native rebuild P1-4 — AI Centre › Operations › Teams. Same requireAdmin guard as its siblings.
       '/control-tower/teams',
+      // AI-native P1-7 — the team's efficiency page. Same requireAdmin guard; the page itself reads only for a holder of
+      // Workforce insights (ai.workforce_insights) and shows anyone else a notice.
+      '/control-tower/teams/efficiency',
       '/payroll/configuration',
       // R17 31646c85: Statutory Configuration split into per-body sub-menus (EPF/SOCSO/EIS/PCB/HRDF),
       // each a real sub-route under the same scopedAdmin guard as the index.

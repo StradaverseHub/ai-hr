@@ -8,7 +8,10 @@ import { PAYROLL_TEAM } from '@/core/teams/definitions';
 import { PAYROLL_LOOP_HREF, currentStage, payrollStages, type StageState } from '@/core/teams/payroll-stages';
 import { OperationsTabs } from '../operations-tabs';
 import { ATTENTION, DONE, pill } from '../loops/payroll-cycle/loop-states';
+import { isGroupAdmin } from '@/lib/authz-model';
+import { readTeam } from '@/core/teams/settings';
 import { StartRunCard } from './start-run-card';
+import { TeamSettings } from './team-settings';
 
 /** AI-native rebuild, phase 1 slice P1-4 — AI Centre › Operations › Teams.
  *
@@ -17,14 +20,17 @@ import { StartRunCard } from './start-run-card';
  * read under the viewer's row-level security; nothing here reads or computes pay. Guarded by
  * requireAdmin, as every Operations page is. AI Centre, never Noveri.
  *
- * P1-5: while a company's month is ready to start, the Pre-salary loop also offers to open its draft run. */
+ * P1-5: while a company's month is ready to start, the Pre-salary loop also offers to open its draft run.
+ * P1-6: the team's autonomy choice decides whether it does (core/teams/settings.ts): Suggest names the ready companies and
+ * links Payroll Process, Off offers nothing.
+ * P1-7: a link to the team's efficiency page, which says itself who may read it. */
 const TONE: Readonly<Record<StageState, string | undefined>> = { done: DONE, working: undefined, needs_person: ATTENTION, not_yet: 'text-muted-foreground', off: 'text-muted-foreground' };
 const LINK = 'inline-flex min-h-9 items-center text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11';
 
 export default async function TeamsPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const s = await requireAdmin();
   const query = await searchParams;
-  const [t, f, view] = await Promise.all([getTranslations('aiCentre.teams'), getFormatter(), payrollCycleOverview(s, { period: query.period })]);
+  const [t, f, view, team] = await Promise.all([getTranslations('aiCentre.teams'), getFormatter(), payrollCycleOverview(s, { period: query.period }), readTeam(s, PAYROLL_TEAM.id)]);
   const stages = payrollStages(view);
   const ready = view.companies.filter(company => company.salary.state === 'ready_to_start').map(company => ({ id: company.companyId, name: company.companyName }));
   const month = f.dateTime(new Date(`${view.period}-01T00:00:00Z`), { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -36,6 +42,7 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
         <div>
           <h2 id="team-payroll" className="text-lg font-semibold">{t('payroll.name')}</h2>
           <p className="text-sm text-muted-foreground">{t('payroll.job', { month })}</p>
+          <Link href="/control-tower/teams/efficiency" className={LINK}>{t('efficiency.open')}</Link>
         </div>
         <ul aria-label={t('agents')} data-team-agents className="grid list-none gap-3 p-0 sm:grid-cols-2">
           {PAYROLL_TEAM.agents.map(agent => (
@@ -45,6 +52,7 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
             </Card></li>
           ))}
         </ul>
+        <TeamSettings team={PAYROLL_TEAM.id} dial={team.dial} members={team.members} editable={isGroupAdmin(s)} />
         {view.companies.length === 0 ? <Card className="p-4 text-sm text-muted-foreground">{t('noCompanies')}</Card> : PAYROLL_TEAM.loops.map(loop => {
           const at = currentStage(stages, loop.stages.map(stage => stage.key));
           return (
@@ -66,7 +74,12 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
                   );
                 })}
               </ol>
-              {loop.key === 'preSalary' && ready.length > 0 && <StartRunCard companies={ready} period={view.period} />}
+              {loop.key === 'preSalary' && ready.length > 0 && team.dial === 'ask_first' && <StartRunCard companies={ready} period={view.period} />}
+              {loop.key === 'preSalary' && ready.length > 0 && team.dial === 'suggest' && (
+                <p data-testid="start-run-suggested" className="mt-3 rounded-lg border border-border p-3 text-sm">
+                  {t('settings.suggested', { count: ready.length, companies: f.list(ready.slice(0, 5).map(company => company.name)) })} <Link href="/payroll" className="font-medium text-primary hover:underline">{t('startRun.openPayroll')}</Link>
+                </p>
+              )}
               <Link href={`${PAYROLL_LOOP_HREF[loop.key]}?period=${view.period}`} aria-label={t('openLoop', { loop: t(`loop.${loop.key}`) })} className={cn(LINK, 'mt-2')}>{t('open')}</Link>
             </Card>
           );

@@ -28,8 +28,9 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-/** The ceiling this page was built to, as measured: one Payroll cycle overview and one Audit loop summary. Only goes down. */
-const BUDGET={transactions:2,statements:40};
+/** The ceiling this page was built to, as measured: one Payroll cycle overview, one Audit loop
+ * summary and the team's settings (P1-6: one transaction, its dial and its members). Only goes down. */
+const BUDGET={transactions:3,statements:44};
 /** No statement is sent once per company: the overview repeats one at most once per loop or month it shows. */
 const MAX_REPEATS=8;
 let b:Base,fixture:ScaleFixture;

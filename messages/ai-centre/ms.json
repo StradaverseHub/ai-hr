@@ -2532,7 +2532,147 @@
           "expired": "Semakan ini telah tamat tempoh. Semak semula.",
           "aiStopped": "AI Centre dihentikan atau telah mencapai hadnya. Buka larian di halaman Proses Gaji.",
           "busy": "Larian ini sedang dibuka. Muat semula halaman untuk melihat hasilnya.",
-          "unavailable": "Ini tidak dapat dilakukan. Cuba lagi, atau buka larian di halaman Proses Gaji."
+          "unavailable": "Ini tidak dapat dilakukan. Cuba lagi, atau buka larian di halaman Proses Gaji.",
+          "teamOff": "Pasukan gaji dimatikan. Hidupkannya, atau buka larian di halaman Proses Gaji.",
+          "suggestOnly": "Pasukan gaji ditetapkan kepada Cadangkan. Buka larian di halaman Proses Gaji."
+        }
+      },
+      "settings": {
+        "dial": {
+          "title": "Autonomi",
+          "off": {
+            "name": "Mati",
+            "help": "Pasukan tidak menawarkan apa-apa. Semakannya terus berjalan: matikannya di halaman Gelung."
+          },
+          "suggest": {
+            "name": "Cadangkan",
+            "help": "Pasukan memberitahu syarikat yang sudah sedia. Anda membuka draf larian sendiri di halaman Proses Gaji."
+          },
+          "ask_first": {
+            "name": "Tanya dahulu",
+            "help": "Pasukan menyediakan draf larian di sini, dan membukanya hanya selepas seseorang mengesahkan."
+          }
+        },
+        "members": {
+          "title": "Ahli",
+          "help": "Orang yang meluluskan atau mengendalikan pengecualian untuk pasukan ini. Menjadi ahli tidak memberi akses baharu.",
+          "none": "Belum ada ahli.",
+          "noLogin": "Log masuk dimatikan",
+          "remove": "Buang",
+          "removeNamed": "Buang {name}, {duty}",
+          "search": "Nama atau ID Pekerja",
+          "find": "Cari",
+          "notFound": "Tiada orang dengan log masuk yang sepadan.",
+          "person": "Orang",
+          "duty": "Tugas mereka",
+          "add": "Tambah"
+        },
+        "duty": {
+          "approves": "Meluluskan",
+          "exceptions": "Mengendalikan pengecualian"
+        },
+        "hiddenPerson": "Orang yang anda tiada akses",
+        "saved": "Disimpan.",
+        "suggested": "{count, plural, other {# syarikat sedia}} untuk draf larian: {companies}.",
+        "refused": {
+          "access": "Hanya pentadbir kumpulan boleh mengubah ini.",
+          "invalid": "Pilih orang dengan log masuk aktif.",
+          "full": "Pasukan ini sudah mempunyai 20 ahli.",
+          "unavailable": "Ini tidak dapat disimpan. Cuba lagi."
+        }
+      },
+      "efficiency": {
+        "open": "Kecekapan",
+        "back": "Kembali ke Pasukan",
+        "title": "Kecekapan pasukan gaji",
+        "description": "Orang dalam pasukan, sebagai satu kumpulan, di sebelah ejennya pada jenis kerja yang sama.",
+        "restricted": "Hanya orang yang mempunyai kebenaran Wawasan tenaga kerja boleh melihat halaman ini. Pentadbir boleh memberikannya di Security Center › Peranan.",
+        "notRecorded": "Tidak direkodkan",
+        "notSet": "Tidak ditetapkan",
+        "minutes": "{minutes} min",
+        "period": "{from} hingga {to}",
+        "items": "{count, plural, other {# item}}",
+        "measured": "{time} diukur",
+        "agentCorrected": "{count} dibatalkan atau diubah oleh orang",
+        "kept": "{count} dikekalkan seperti disediakan",
+        "changed": "{count} diubah",
+        "estimated": "kira-kira {time}",
+        "alwaysPerson": "Sentiasa seseorang",
+        "noPersonStep": "Tiada langkah orang",
+        "range": {
+          "label": "Tempoh",
+          "this_month": "Bulan ini",
+          "last_month": "Bulan lepas",
+          "last_3_months": "3 bulan lepas"
+        },
+        "totals": {
+          "title": "Jumlah",
+          "agentItems": "Item yang dibuat oleh ejen",
+          "personItems": "Item yang dibuat oleh orang",
+          "agentTime": "Masa ejen, diukur",
+          "personTime": "Masa orang, anggaran"
+        },
+        "estimateNote": "Masa orang ialah anggaran: masa standard setiap jenis kerja didarab dengan itemnya. Masa kerja sebenar seseorang tidak direkodkan. Masa ejen diukur daripada lariannya.",
+        "byKind": "Mengikut jenis kerja",
+        "agents": "Ejen",
+        "people": "Orang",
+        "standard": {
+          "title": "Masa standard",
+          "field": "Minit standard untuk {kind}",
+          "unit": "min setiap item",
+          "save": "Simpan",
+          "saved": "Disimpan.",
+          "refused": {
+            "access": "Hanya orang yang mempunyai Wawasan tenaga kerja boleh mengubah ini.",
+            "invalid": "Masukkan minit penuh dari 1 hingga 480, atau biarkan kosong.",
+            "unavailable": "Ini tidak dapat disimpan. Cuba lagi."
+          }
+        },
+        "shape": {
+          "agent": "Kerja ejen",
+          "person": "Susulan oleh seseorang",
+          "both": "Ejen dan orang",
+          "person_only": "Sentiasa seseorang"
+        },
+        "kind": {
+          "pre_salary_checks": {
+            "name": "Semakan pra-gaji"
+          },
+          "pre_salary_follow_up": {
+            "name": "Susulan pra-gaji"
+          },
+          "clock_out_fixes": {
+            "name": "Pembetulan log keluar yang tertinggal"
+          },
+          "draft_runs": {
+            "name": "Draf larian disediakan untuk seseorang"
+          },
+          "salary_checks": {
+            "name": "Semakan gaji"
+          },
+          "salary_follow_up": {
+            "name": "Susulan gaji"
+          },
+          "payroll_close": {
+            "name": "Penutupan gaji"
+          },
+          "audit_checks": {
+            "name": "Semakan audit"
+          }
+        },
+        "countNote": "Kiraan adalah untuk seluruh kumpulan, daripada rekod gelung, semakan perubahan AI Centre dan gaji. \"Tidak direkodkan\" bermaksud belum ada rekod yang menyimpan kiraan itu.",
+        "suggestions": {
+          "title": "Cadangan",
+          "help": "Setiap satu tentang jenis kerja, bukan tentang seseorang. Seseorang memutuskan sama ada untuk bertindak.",
+          "none": "Belum ada cadangan. Satu cadangan memerlukan sekurang-kurangnya {min} item dalam tempoh ini.",
+          "check_may_be_redundant": "{kind}: orang mengekalkan kesemua {count} item seperti yang disediakan oleh ejen. Semakan oleh seseorang mungkin tidak diperlukan.",
+          "agent_unused": "{kind}: ejen tidak berjalan dalam 3 bulan lepas.",
+          "agent_often_corrected": "{kind}: orang membatalkan atau mengubah {corrected} daripada {count} item ejen. Semakan oleh seseorang masih diperlukan."
+        },
+        "rules": {
+          "group": "Orang dikira sebagai satu kumpulan. Tiada apa-apa di sini menamakan, memberi markah atau menyusun kedudukan seseorang.",
+          "decide": "Halaman ini mencadangkan; seseorang yang memutuskan. Ia tidak pernah mengatakan seseorang yang dinamakan tidak diperlukan.",
+          "access": "Menjadi ahli pasukan tidak memberi akses baharu."
         }
       }
     }

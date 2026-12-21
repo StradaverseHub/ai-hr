@@ -53,6 +53,8 @@ const SAME_AS_ENGLISH_ALLOWED: Readonly<Record<string, readonly string[]>> = { m
   'aiCentre.quality.gaps.status',
   // AI-native P1-4 (Teams): Malay writes Audit as English does.
   'aiCentre.teams.loop.audit',
+  // AI-native P1-7 (team efficiency): Malay abbreviates minutes as English does.
+  'aiCentre.teams.efficiency.minutes',
   // AI-native batch (Exceptions grouped): Malay writes Bonus and Zakat as English does.
   'aiCentre.exceptions.grouped.component.bonus', 'aiCentre.exceptions.grouped.component.zakat', SKBBK],
   zh: [LOOP_STEP, ...PHASE2],
@@ -109,7 +111,7 @@ describe('AI centre catalogue completeness', () => {
     const messages = (locale === 'en' ? en : LOCALES[locale as keyof typeof LOCALES]) as Dict;
     const errors: string[] = [];
     const t = createTranslator({ locale, messages: messages as never, onError: e => { errors.push(e.message); } });
-    const values = { name: 'Noveri', osName: 'Noveri OS', count: 2, n: 1, total: 9, area: 'Leave', version: 3, rate: '50%', active: 1, blocked: 1, attention: 2, overdue: 0, dueSoon: 1, when: '2 Nov 2026', date: '2 Nov 2026',
+    const values = { name: 'Noveri', duty: 'Approves', osName: 'Noveri OS', count: 2, n: 1, total: 9, area: 'Leave', version: 3, rate: '50%', active: 1, blocked: 1, attention: 2, overdue: 0, dueSoon: 1, when: '2 Nov 2026', date: '2 Nov 2026',
       // Arguments of the live-chat wiring copy (aiCentre.conversation, PR 197), added by claude/teras-review-fixes.
       time: '3:00 pm', reads: 'your leave balances',
       // Arguments of the leave application card title (aiCentre.conversation.leaveApply*Title, issue 10).

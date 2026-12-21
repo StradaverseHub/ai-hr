@@ -2532,7 +2532,147 @@
           "expired": "This check has expired. Check it again.",
           "aiStopped": "AI Centre is stopped or has reached its limit. Open the run on the Payroll Process page.",
           "busy": "This is already being opened. Reload the page to see the result.",
-          "unavailable": "This could not be done. Try again, or open the run on the Payroll Process page."
+          "unavailable": "This could not be done. Try again, or open the run on the Payroll Process page.",
+          "teamOff": "The Payroll team is off. Turn it on, or open the run on the Payroll Process page.",
+          "suggestOnly": "The Payroll team is set to Suggest. Open the run on the Payroll Process page."
+        }
+      },
+      "settings": {
+        "dial": {
+          "title": "Autonomy",
+          "off": {
+            "name": "Off",
+            "help": "The team offers nothing. Its checks keep running: turn those off on the Loops page."
+          },
+          "suggest": {
+            "name": "Suggest",
+            "help": "The team says which companies are ready. You open the draft run yourself on the Payroll Process page."
+          },
+          "ask_first": {
+            "name": "Ask first",
+            "help": "The team prepares the draft run here, and opens it only after a person confirms."
+          }
+        },
+        "members": {
+          "title": "Members",
+          "help": "The people who approve or handle exceptions for this team. Being a member gives no new access.",
+          "none": "No members yet.",
+          "noLogin": "Login turned off",
+          "remove": "Remove",
+          "removeNamed": "Remove {name}, {duty}",
+          "search": "Name or Employee ID",
+          "find": "Find",
+          "notFound": "No one with a login matches.",
+          "person": "Person",
+          "duty": "What they do",
+          "add": "Add"
+        },
+        "duty": {
+          "approves": "Approves",
+          "exceptions": "Handles exceptions"
+        },
+        "hiddenPerson": "A person you do not have access to",
+        "saved": "Saved.",
+        "suggested": "{count, plural, one {# company is} other {# companies are}} ready for a draft run: {companies}.",
+        "refused": {
+          "access": "Only a group administrator can change this.",
+          "invalid": "Choose a person with an active login.",
+          "full": "This team already has 20 members.",
+          "unavailable": "This could not be saved. Try again."
+        }
+      },
+      "efficiency": {
+        "open": "Efficiency",
+        "back": "Back to Teams",
+        "title": "Payroll team efficiency",
+        "description": "The team's people, as a group, beside its agents on the same kinds of work.",
+        "restricted": "Only people with the Workforce insights permission can see this page. An administrator can grant it in Security Center › Roles.",
+        "notRecorded": "Not recorded",
+        "notSet": "Not set",
+        "minutes": "{minutes} min",
+        "period": "{from} to {to}",
+        "items": "{count, plural, one {# item} other {# items}}",
+        "measured": "{time} measured",
+        "agentCorrected": "{count} undone or changed by people",
+        "kept": "{count} kept as prepared",
+        "changed": "{count} changed",
+        "estimated": "about {time}",
+        "alwaysPerson": "Always a person",
+        "noPersonStep": "No person step",
+        "range": {
+          "label": "Period",
+          "this_month": "This month",
+          "last_month": "Last month",
+          "last_3_months": "Last 3 months"
+        },
+        "totals": {
+          "title": "Totals",
+          "agentItems": "Items done by agents",
+          "personItems": "Items done by people",
+          "agentTime": "Agents' time, measured",
+          "personTime": "People's time, estimated"
+        },
+        "estimateNote": "People's time is an estimate: each kind of work's standard time times its items. Nobody's own working time is recorded. Agents' time is measured from their runs.",
+        "byKind": "By kind of work",
+        "agents": "Agents",
+        "people": "People",
+        "standard": {
+          "title": "Standard time",
+          "field": "Standard minutes for {kind}",
+          "unit": "min per item",
+          "save": "Save",
+          "saved": "Saved.",
+          "refused": {
+            "access": "Only people with Workforce insights can change this.",
+            "invalid": "Enter whole minutes from 1 to 480, or leave it empty.",
+            "unavailable": "This could not be saved. Try again."
+          }
+        },
+        "shape": {
+          "agent": "Agent's work",
+          "person": "A person's follow-up",
+          "both": "Agents and people",
+          "person_only": "Always a person"
+        },
+        "kind": {
+          "pre_salary_checks": {
+            "name": "Pre-salary checks"
+          },
+          "pre_salary_follow_up": {
+            "name": "Pre-salary follow-up"
+          },
+          "clock_out_fixes": {
+            "name": "Missed clock-out fixes"
+          },
+          "draft_runs": {
+            "name": "Draft runs prepared for a person"
+          },
+          "salary_checks": {
+            "name": "Salary checks"
+          },
+          "salary_follow_up": {
+            "name": "Salary follow-up"
+          },
+          "payroll_close": {
+            "name": "Payroll close"
+          },
+          "audit_checks": {
+            "name": "Audit checks"
+          }
+        },
+        "countNote": "Counts are for the whole group, from what the loops, the AI Centre change reviews and payroll record. \"Not recorded\" means no record holds that count yet.",
+        "suggestions": {
+          "title": "Suggestions",
+          "help": "Each is about a kind of work, never about a person. A person decides whether to act on it.",
+          "none": "Nothing to suggest yet. A suggestion needs at least {min} items in the period.",
+          "check_may_be_redundant": "{kind}: people kept all {count} items as the agent prepared them. The person's check may not be needed.",
+          "agent_unused": "{kind}: the agent did not run in the last 3 months.",
+          "agent_often_corrected": "{kind}: people undid or changed {corrected} of the agent's {count} items. A person's check is still needed."
+        },
+        "rules": {
+          "group": "People are counted as a group. Nothing here names, scores or ranks a person.",
+          "decide": "The page suggests; a person decides. It never says a named person is not needed.",
+          "access": "Being on a team gives no new access."
         }
       }
     }

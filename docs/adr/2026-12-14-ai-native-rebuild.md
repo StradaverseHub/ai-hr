@@ -2524,6 +2524,47 @@ part in it and no migration is needed.
 
 The card's sealed token shares its code with the chat's card (`core/change-cards/box.ts`), each under its own domain.
 
+### P1-6 The team's autonomy choice and its people
+
+Owner, 20 December 2026 ("Build those now", then "Payroll team first"): members and three autonomy choices. Migration 10270
+stores them by team key, so a later team needs no new table.
+
+- **Off** offers nothing. **Suggest** names the companies that are ready and links Payroll Process. **Ask first** (the
+  default) offers the draft-run card. The card's prepare and confirm both ask the choice, so turning the team down also
+  stops a card prepared before. The loops' own checks keep their own switches.
+- **"Do and tell me" is left out** until agents may make changes on their own, and **the team's spend limit** until a team
+  uses a paid model: today both would do nothing.
+- **Members** have a duty (approves, handles exceptions). Membership grants nothing and sends nothing yet. Names are read
+  under the viewer's row security and are not stored.
+- **Read cost.** The Teams page's ceiling goes from 40 statements in two transactions to 44 in three: the settings are one
+  transaction of their own. The new access rules are timed at 71 companies (`test/team-settings-10270-timing.test.ts`).
+
+A group administrator changes these; the service checks it again in the database, and an agent's step is refused.
+
+### P1-7 The team efficiency page
+
+Owner, 21 December 2026: "Work log first", then, asked how to get people's time per item, "Standard time". No new work
+log: the loops' runs, cases and fixes, the AI Centre change reviews and payroll already record what the page counts, so a
+second log would copy them. Migration 10280.
+
+- **Workforce insights** (`ai.workforce_insights`) is a new tenant-wide permission. Only its holders open the page or set
+  its standard times. It is installed with no holders, as the owner was told: nobody, System administrators included,
+  sees the figures until an administrator grants it in Security Center › Roles, and the page's wording waits for the
+  owner's lawyer before any customer's people are given it.
+  This holds for every existing customer. A tenant set up later gets the platform's usual defaults, in which the System
+  Administrators group holds every permission, this one included (`app.access_install_defaults`).
+- **What is counted**, per kind of work and for the whole group: the loops' runs (agents' time measured from their start
+  and end), the follow-ups people closed (kept as the agent prepared them, or changed), the clock-out fixes a loop made and
+  those people undid or changed, the draft runs the card prepared, and payroll closes, which are always a person's.
+  "Not recorded" means no record holds that count yet; a person opening a draft run by hand is one.
+- **People's time** is the standard minutes a holder sets for a kind of work, times its items, shown as an estimate.
+  Nobody's own working time is recorded. The total is given only when every counted kind has a standard time.
+- **Suggestions** are rules over these counts with at least 20 items: all items kept as prepared (the person's check may
+  not be needed), more than 1% of an agent's items undone or changed (a person is still needed), and an agent with no run
+  in three months. None is about a named person, and none about staffing: the plan's staffing line is left out.
+- The reader `app.ai_team_efficiency` is a SECURITY DEFINER function because the change reviews have no application
+  grant. It refuses anyone without the permission and an agent's step, and returns totals only, no person or company.
+
 ### P2-1 The Employees pack and the documents read
 
 Owner, 21 December 2026, asked how phase 2 should start: "Grant the catalogue line". The core Employees catalogue row

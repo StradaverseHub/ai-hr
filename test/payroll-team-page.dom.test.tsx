@@ -19,7 +19,7 @@ import th from '../messages/th.json';
 type Locale='en'|'ms'|'zh'|'vi'|'ta'|'th';
 const CATALOGUES:Record<Locale,unknown>={en,ms,zh,vi:vi_,ta,th};
 const messagesFor=(locale:Locale)=>withAiCentre(locale,CATALOGUES[locale] as Record<string,unknown>) as Record<string,any>;
-const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'ta'|'th',session:null as unknown,reads:[] as (string|undefined)[],companies:[] as unknown[]}));
+const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'ta'|'th',session:null as unknown,reads:[] as (string|undefined)[],companies:[] as unknown[],team:{dial:'ask_first',members:[]} as {dial:string;members:unknown[]}}));
 vi.mock('next/link',()=>({default:({children,prefetch:_prefetch,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next-intl/server',async()=>{
  const {createTranslator,createFormatter}=await import('next-intl');
@@ -28,26 +28,28 @@ vi.mock('next-intl/server',async()=>{
 });
 vi.mock('next/navigation',()=>({
  redirect:vi.fn((url:string)=>{throw Object.assign(Error('NEXT_REDIRECT'),{url});}),
- usePathname:()=>'/control-tower/teams',useSearchParams:()=>new URLSearchParams(),useRouter:()=>({refresh:vi.fn(),push:vi.fn(),prefetch:vi.fn()}),
+ usePathname:()=>'/control-tower/teams',useSearchParams:()=>new URLSearchParams(),useRouter:()=>({refresh:vi.fn(),push:vi.fn(),prefetch:vi.fn(),replace:vi.fn()}),
 }));
 vi.mock('../lib/session',()=>({getSession:async()=>state.session}));
 vi.mock('../core/entitlements',()=>({isModuleEnabled:()=>true,isModuleEnabledOrFalse:()=>true}));
 vi.mock('../core/loops/payroll-cycle-views',()=>({payrollCycleOverview:async(_ctx:unknown,options:{period?:string})=>{
  state.reads.push(options.period);return {period:'2026-11',companies:state.companies,audit:null};}}));
-const posts=vi.hoisted(()=>({prepare:vi.fn(),confirm:vi.fn(),discard:vi.fn()}));
-vi.mock('../app/control-tower/teams/actions',()=>({prepareStartRunAction:posts.prepare,confirmStartRunAction:posts.confirm,discardStartRunAction:posts.discard}));
+vi.mock('../core/teams/settings',()=>({readTeam:async()=>state.team}));
+const posts=vi.hoisted(()=>({prepare:vi.fn(),confirm:vi.fn(),discard:vi.fn(),dial:vi.fn(),add:vi.fn(),remove:vi.fn(),search:vi.fn()}));
+vi.mock('../app/control-tower/teams/actions',()=>({prepareStartRunAction:posts.prepare,confirmStartRunAction:posts.confirm,discardStartRunAction:posts.discard,
+ setTeamDialAction:posts.dial,addTeamMemberAction:posts.add,removeTeamMemberAction:posts.remove,searchTeamLoginsAction:posts.search}));
 import TeamsPage from '../app/control-tower/teams/page';
 
 const check=(key:string,open=0,waiting=0)=>({key,status:'open',open,waiting,warnings:0,info:0});
 const COMPANY={companyId:'00000000-0000-4000-8000-0000000000c1',companyName:'Fictional A Sdn Bhd',preSalary:{state:'open',checks:[check('timesheets'),check('claims',0,9),check('setup',2)]},
  salary:{state:'before_cut_off',runs:[]}};
 const session=(role:'hr_admin'|'manager'|'employee')=>({tenantId:'t',userId:'u',personId:'p',roles:[role],grants:[{role,companyId:null}]});
-async function show(locale:Locale='en',role:'hr_admin'|'manager'|'employee'='hr_admin'){
- state.locale=locale;state.session=session(role);
+async function show(locale:Locale='en',role:'hr_admin'|'manager'|'employee'='hr_admin',companyId:string|null=null){
+ state.locale=locale;state.session={...session(role),grants:[{role,companyId}]};
  const node=await TeamsPage({searchParams:Promise.resolve({period:'2026-11'})}) as ReactNode;
  return render(<NextIntlClientProvider locale={locale} messages={messagesFor(locale) as any} timeZone="Asia/Kuala_Lumpur" onError={error=>{throw error;}}>{node}</NextIntlClientProvider>);
 }
-afterEach(()=>{cleanup();state.reads=[];state.companies=[COMPANY];for(const post of Object.values(posts))post.mockReset();});
+afterEach(()=>{cleanup();state.reads=[];state.companies=[COMPANY];state.team={dial:'ask_first',members:[]};for(const post of Object.values(posts))post.mockReset();});
 state.companies=[COMPANY];
 const loopOf=(key:string)=>document.querySelector(`[data-team-loop="${key}"]`) as HTMLElement;
 
@@ -116,7 +118,51 @@ describe('opening the month\'s draft run (P1-5)',()=>{
   expect(screen.getByRole('button',{name:'Check'})).toBeInTheDocument();
  });
  it('has words for every refusal in every language',()=>{
-  const reasons=['access','monthClosed','alreadyHasRun','noCycle','usePayrollProcess','changed','expired','aiStopped','busy','unavailable'];
+  const reasons=['access','monthClosed','alreadyHasRun','noCycle','usePayrollProcess','changed','expired','aiStopped','busy','unavailable','teamOff','suggestOnly'];
   for(const locale of ['en','ms','zh','vi','ta','th'] as const)expect(Object.keys(messagesFor(locale).aiCentre.teams.startRun.refused).sort(),locale).toEqual([...reasons].sort());
+ });
+});
+
+describe('the team\'s settings (P1-6)',()=>{
+ const READY={...COMPANY,salary:{state:'ready_to_start',runs:[]}};
+ const AISHA={appUserId:'00000000-0000-4000-8000-0000000000a1',duty:'approves',name:'Fictional Aisha',active:true};
+ const panel=()=>within(document.querySelector('[data-team-settings="payroll"]') as HTMLElement);
+ it('lets a group administrator choose Off, Suggest or Ask first, and offers no "Do and tell me"',async()=>{
+  posts.dial.mockResolvedValue({kind:'saved'});await show();
+  expect(panel().getAllByRole('radio').map(node=>node.textContent)).toEqual(['Off','Suggest','Ask first']);
+  expect(panel().getByRole('radio',{name:'Ask first'})).toBeChecked();
+  fireEvent.click(panel().getByRole('radio',{name:'Suggest'}));
+  expect(await screen.findByText('Saved.')).toBeInTheDocument();
+  expect(posts.dial).toHaveBeenCalledWith({team:'payroll',dial:'suggest'});
+ });
+ it('shows a one-company administrator the settings with no control',async()=>{
+  state.team={dial:'suggest',members:[AISHA]};await show('en','hr_admin',COMPANY.companyId);
+  expect(panel().getByText('Fictional Aisha')).toBeInTheDocument();
+  expect(panel().getByText('Suggest')).toBeInTheDocument();
+  expect(panel().queryAllByRole('radio')).toEqual([]);expect(panel().queryAllByRole('button')).toEqual([]);
+ });
+ it('says who a member is, without a name the viewer may not read, and when a login is off',async()=>{
+  state.team={dial:'ask_first',members:[{...AISHA,active:false},{...AISHA,appUserId:'00000000-0000-4000-8000-0000000000a2',name:null}]};await show();
+  expect(panel().getByText('Login turned off')).toBeInTheDocument();
+  expect(panel().getByText('A person you do not have access to')).toBeInTheDocument();
+ });
+ it('finds a person with a login and adds them with a duty, and removes one',async()=>{
+  state.team={dial:'ask_first',members:[AISHA]};
+  posts.search.mockResolvedValue({kind:'found',logins:[{appUserId:'b1',name:'Fictional Bala',employeeCode:'FX-2'}]});posts.add.mockResolvedValue({kind:'saved'});posts.remove.mockResolvedValue({kind:'refused',reason:'access'});
+  await show();
+  fireEvent.change(panel().getByRole('searchbox'),{target:{value:'Bala'}});
+  fireEvent.click(panel().getByRole('button',{name:'Find'}));
+  fireEvent.click(await panel().findByRole('button',{name:'Add'}));
+  expect(await panel().findByText('Saved.')).toBeInTheDocument();
+  expect(posts.add).toHaveBeenCalledWith({team:'payroll',appUserId:'b1',duty:'approves'});
+  fireEvent.click(panel().getByRole('button',{name:'Remove Fictional Aisha, Approves'}));
+  expect(await panel().findByRole('alert')).toHaveTextContent('Only a group administrator can change this.');
+ });
+ it('on Suggest names the ready companies with no button to open; on Off says nothing of them',async()=>{
+  state.companies=[READY];state.team={dial:'suggest',members:[]};await show();
+  expect(screen.queryByTestId('start-run')).toBeNull();
+  expect(screen.getByTestId('start-run-suggested')).toHaveTextContent('1 company is ready for a draft run: Fictional A Sdn Bhd.');
+  cleanup();state.team={dial:'off',members:[]};await show();
+  expect(screen.queryByTestId('start-run')).toBeNull();expect(screen.queryByTestId('start-run-suggested')).toBeNull();
  });
 });
