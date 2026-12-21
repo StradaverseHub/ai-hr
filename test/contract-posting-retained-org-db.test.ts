@@ -86,6 +86,8 @@ it.each(['before','after','at-boundary'] as const)('reapplies a real retained co
  const suffix=randomUUID().replaceAll('-',''),log='_test_retained_org_'+suffix,fn='_test_retained_org_probe_'+suffix,trigger='zzz_test_retained_org_'+suffix;
  const captureLog='_test_retained_capture_'+suffix,captureFn='_test_retained_capture_probe_'+suffix,captureTrigger='test_retained_capture_'+suffix,wrongJobId=randomUUID();
  const[foreignAssignment]=await owner.db.execute<{id:string}>(sql`select id from public.assignment where tenant_id=${f.b.tenantId}::uuid and employment_id=${foreignEmploymentId}::uuid and valid_to is null and superseded_at is null`);
+ // Migration 10250: the same protected record as one row of a multi-row INSERT keeps its own proof.
+ const rowsLog='_test_retained_rows_'+suffix,rowsFn='_test_retained_rows_probe_'+suffix,rowsTrigger='zzz_test_retained_rows_'+suffix;
  for(const value of [queued.jobId,f.employee.employmentId,before.assignmentId,unitId,foreignEmploymentId,foreignAssignment.id,wrongJobId])expect(value).toMatch(/^[0-9a-f-]{36}$/i);
  try{
   // A permanent TEST-ONLY trigger is visible to the genuine separate plain-owner backend.
@@ -129,7 +131,7 @@ it.each(['before','after','at-boundary'] as const)('reapplies a real retained co
    CREATE FUNCTION app.${fn}() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,pg_temp AS $probe$
    DECLARE permit app.contract_posting_assignment_org_permit;
    BEGIN
-    IF NEW.employment_id::text<>TG_ARGV[1] OR current_setting('app.bulk_job',true) IS DISTINCT FROM TG_ARGV[0] THEN RETURN NEW;END IF;
+    IF NEW.employment_id::text<>TG_ARGV[1] OR current_setting('app.bulk_job',true) IS DISTINCT FROM TG_ARGV[0] OR current_setting('test.rows_probe',true)='on' THEN RETURN NEW;END IF;
     SELECT p.* INTO permit FROM app.contract_posting_assignment_org_permit p WHERE p.job_id=TG_ARGV[0]::uuid AND p.tenant_id=NEW.tenant_id AND p.employment_id=NEW.employment_id;
     IF permit.id IS NULL THEN RETURN NEW;END IF;
     IF permit.retained_assignment_id::text<>TG_ARGV[2] OR permit.inserted_id IS DISTINCT FROM NEW.id
@@ -143,13 +145,58 @@ it.each(['before','after','at-boundary'] as const)('reapplies a real retained co
     RETURN NEW;
    END $probe$;
    REVOKE ALL ON FUNCTION app.${fn}() FROM PUBLIC,ai_hr_app;
-   CREATE TRIGGER ${trigger} AFTER INSERT ON public.assignment FOR EACH ROW EXECUTE FUNCTION app.${fn}('${queued.jobId}','${f.employee.employmentId}','${before.assignmentId}','${unitId}');`);
+   CREATE TRIGGER ${trigger} AFTER INSERT ON public.assignment FOR EACH ROW EXECUTE FUNCTION app.${fn}('${queued.jobId}','${f.employee.employmentId}','${before.assignmentId}','${unitId}');
+   CREATE TABLE app.${rowsLog}(form text NOT NULL,consumed boolean,tags integer,events integer,refusal text);
+   REVOKE ALL ON app.${rowsLog} FROM PUBLIC,ai_hr_app;
+   -- Runs last among the BEFORE triggers of the genuine boundary INSERT, tries each form in a subtransaction that is
+   -- always rolled back, and then lets the genuine INSERT continue unchanged.
+   CREATE FUNCTION app.${rowsFn}() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,pg_temp AS $probe$
+   DECLARE permit app.contract_posting_assignment_org_permit;seen app.contract_posting_assignment_org_permit;form text;consumed boolean;tags integer;events integer;tags0 integer;events0 integer;refusal text;other public.assignment;
+   BEGIN
+    IF NEW.employment_id::text<>TG_ARGV[1] OR current_setting('app.bulk_job',true) IS DISTINCT FROM TG_ARGV[0] OR current_setting('test.rows_probe',true)='on' THEN RETURN NEW;END IF;
+    SELECT p.* INTO permit FROM app.contract_posting_assignment_org_permit p WHERE p.job_id=TG_ARGV[0]::uuid AND p.tenant_id=NEW.tenant_id AND p.employment_id=NEW.employment_id AND p.inserted_id IS NULL;
+    IF permit.id IS NULL THEN RETURN NEW;END IF;
+    SELECT count(*) INTO tags0 FROM public.employment_organisation_classification c WHERE c.tenant_id=NEW.tenant_id;
+    SELECT count(*) INTO events0 FROM public.domain_event d WHERE d.tenant_id=NEW.tenant_id AND d.event_type='employment.organisation-tagged';
+    PERFORM set_config('test.rows_probe','on',true);
+    FOREACH form IN ARRAY ARRAY['one row','with an ended row','with another person'] LOOP
+     consumed:=NULL;tags:=NULL;events:=NULL;refusal:=NULL;
+     BEGIN
+      IF form='one row' THEN INSERT INTO public.assignment SELECT NEW.*;
+      ELSIF form='with an ended row' THEN INSERT INTO public.assignment SELECT NEW.* UNION ALL SELECT (jsonb_populate_record(NEW,jsonb_build_object('id',gen_random_uuid(),'superseded_at',now()))).*;
+      ELSE
+       SELECT a.* INTO STRICT other FROM public.assignment a WHERE a.id=TG_ARGV[2]::uuid;
+       UPDATE public.assignment a SET superseded_at=now() WHERE a.id=other.id;
+       INSERT INTO public.assignment SELECT NEW.* UNION ALL SELECT (jsonb_populate_record(other,jsonb_build_object('id',gen_random_uuid(),'valid_from',NEW.valid_from))).*;
+      END IF;
+      SELECT p.* INTO seen FROM app.contract_posting_assignment_org_permit p WHERE p.id=permit.id;
+      consumed:=seen.inserted_id=NEW.id AND seen.inserted_hash=app.bulk_job_value_digest(to_jsonb(NEW));
+      SELECT count(*)-tags0 INTO tags FROM public.employment_organisation_classification c WHERE c.tenant_id=NEW.tenant_id;
+      SELECT count(*)-events0 INTO events FROM public.domain_event d WHERE d.tenant_id=NEW.tenant_id AND d.event_type='employment.organisation-tagged';
+      RAISE EXCEPTION 'Rollback only this probe' USING ERRCODE='ZX002';
+     EXCEPTION WHEN SQLSTATE 'ZX002' THEN NULL;WHEN insufficient_privilege THEN refusal:=SQLERRM;
+     END;
+     INSERT INTO app.${rowsLog} VALUES(form,consumed,tags,events,refusal);
+    END LOOP;
+    PERFORM set_config('test.rows_probe','off',true);
+    RETURN NEW;
+   END $probe$;
+   REVOKE ALL ON FUNCTION app.${rowsFn}() FROM PUBLIC,ai_hr_app;
+   CREATE TRIGGER ${rowsTrigger} BEFORE INSERT ON public.assignment FOR EACH ROW EXECUTE FUNCTION app.${rowsFn}('${queued.jobId}','${f.employee.employmentId}','${foreignAssignment.id}');`);
   await finishContractPostingJob(queued.jobId,f.approver,'contract_posting_apply');
   expect(await readContractSharedPostingApprovalJob(f.approver,queued.jobId)).toMatchObject({jobState:'completed',postingStatus:'approved',applicationState:'applied'});
   const captures=await owner.client.unsafe<{row_count:number;negative_checks:number;actual_frame:boolean}[]>(`select * from app.${captureLog}`);
   expect(captures).toHaveLength(1);expect(captures[0].row_count).toBeGreaterThan(1);expect(captures[0]).toMatchObject({negative_checks:4,actual_frame:true});
   const observed=await owner.client.unsafe<{inserted_id:string;retained_id:string;kind:string;actual_frame:boolean}[]>(`select * from app.${log}`);
   expect(observed).toHaveLength(1);expect(observed[0]).toMatchObject({retained_id:before.assignmentId,kind:'boundary',actual_frame:true});
+  // 10250: in a multi-row statement the protected record still uses its own permit, exactly as by itself, and gives the
+  // approver, who may not maintain anybody, no right over the other person's record in the same statement.
+  const forms=await owner.client.unsafe<{form:string;consumed:boolean|null;tags:number|null;events:number|null;refusal:string|null}[]>(`select * from app.${rowsLog}`);
+  expect(forms).toHaveLength(3);
+  const form=(name:string)=>{const{form:_,...rest}=forms.find(row=>row.form===name)!;return rest;};
+  expect(form('one row')).toMatchObject({consumed:true,refusal:null});
+  expect(form('with an ended row')).toEqual(form('one row'));
+  expect(form('with another person')).toEqual({consumed:null,tags:null,events:null,refusal:'Organisation write scope is unavailable'});
   const final=await facts();expect(final.assignmentId).toBe(observed[0].inserted_id);expect(final.assignmentId).not.toBe(before.assignmentId);
   expect(final).toEqual({...before,assignmentId:observed[0].inserted_id,counter:5,start:f.newStart,end:f.newEnd});
   const reapplied=await owner.db.execute<{boundaries:{date:string;insertedId:string;liftedId:string}[]}>(sql`select payload->'boundaries' as boundaries from public.domain_event where tenant_id=${f.b.tenantId}::uuid and subject_employment_id=${f.employee.employmentId}::uuid and event_type='employment.information.boundary.reapplied' order by sequence`);
@@ -163,6 +210,6 @@ it.each(['before','after','at-boundary'] as const)('reapplies a real retained co
   expect(await owner.db.execute(sql`select to_jsonb(d) as row from public.domain_event d where tenant_id=${f.b.tenantId}::uuid and subject_employment_id=${f.employee.employmentId}::uuid and event_type='employment.information.corrected' order by sequence`)).toEqual(correctionsBefore);
   const[remaining]=await owner.db.execute<{n:number}>(sql`select count(*)::int as n from app.contract_posting_assignment_org_permit where tenant_id=${f.b.tenantId}::uuid and job_id=${queued.jobId}::uuid`);expect(remaining.n).toBe(0);
  }finally{
-  await owner.client.unsafe(`DROP TRIGGER IF EXISTS ${captureTrigger} ON app.contract_posting_assignment_org_before;DROP FUNCTION IF EXISTS app.${captureFn}();DROP TABLE IF EXISTS app.${captureLog};DROP TRIGGER IF EXISTS ${trigger} ON public.assignment;DROP FUNCTION IF EXISTS app.${fn}();DROP TABLE IF EXISTS app.${log};`);
+  await owner.client.unsafe(`DROP TRIGGER IF EXISTS ${captureTrigger} ON app.contract_posting_assignment_org_before;DROP FUNCTION IF EXISTS app.${captureFn}();DROP TABLE IF EXISTS app.${captureLog};DROP TRIGGER IF EXISTS ${trigger} ON public.assignment;DROP FUNCTION IF EXISTS app.${fn}();DROP TABLE IF EXISTS app.${log};DROP TRIGGER IF EXISTS ${rowsTrigger} ON public.assignment;DROP FUNCTION IF EXISTS app.${rowsFn}();DROP TABLE IF EXISTS app.${rowsLog};`);
  }
 },180_000);

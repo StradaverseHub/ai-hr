@@ -34,6 +34,16 @@ export function pgSqlState(e: unknown): string | undefined {
   return pgErrorChain(e).find((l) => /^[0-9A-Z]{5}$/.test(l.code ?? ''))?.code;
 }
 
+/**
+ * True only for a statement that reached statement_timeout. SQLSTATE 57014 is shared with an operator's cancel
+ * (pg_cancel_backend) and only the server's sentence tells them apart, so any other sentence, including the same
+ * one in another lc_messages language, is NOT a timeout: the caller must then treat it as a request to stop.
+ */
+export function isStatementTimeout(e: unknown): boolean {
+  const detail = pgErrorDetail(e);
+  return detail.sqlState === '57014' && detail.message === 'canceling statement due to statement timeout';
+}
+
 /** True when `e` is, or wraps, a database or driver failure: a SQLSTATE anywhere in the chain, drizzle's own
  *  wrapper (which is also what a dropped connection arrives as, with no SQLSTATE at all), or a Node network
  *  error such as ECONNREFUSED from a pool that never reached a query — whose message names the host and port. */

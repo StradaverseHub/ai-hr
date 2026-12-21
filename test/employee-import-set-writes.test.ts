@@ -9,23 +9,30 @@
  *    asserted to, so the measurement itself is known to see the old form.
  * 2. Equivalence: the same file imported row by row and in groups gives the same result, the same saved rows and the
  *    same events, including a file with refused rows.
- * 3. processCompanyOrganisationRun, which still writes one assignment at a time, stays without a product caller.
+ * 3. A statement timeout ends grouping, a cancel stops the file, and the other multi-row writer of assignment (the hire
+ *    correction) keeps its tags, with a published Group structure (migration 10250).
+ * 4. processCompanyOrganisationRun, which still writes one assignment at a time, stays without a product caller.
  * Fictional fixtures only.
  */
 import {readdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {eq} from 'drizzle-orm';
+import {and,eq,inArray,isNull,sql} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import type {SessionContext} from '../db/client';
 import {withTenant} from '../db/client';
 import * as schema from '../db/schema';
 import {createBusinessUnit} from '../core/admin';
 import {commitEmployeeImport,type ImportRecord} from '../core/import';
+import {correctHireDetails} from '../core/hire-correction';
+import {correctInformation,previewInformationCorrection} from '../core/information-correction';
+import {createMovementEvent} from '../core/movement';
+import {hireEmployee} from '../core/org';
 import {companyOrganisationRunReport,decideCompanyOrganisationRun,prepareCompanyOrganisationRun,processCompanyOrganisationRun} from '../core/company-organisation';
 import {createPolicy} from '../core/payroll-policy';
 import {setLabelGlobal} from '../core/system-labels';
 import {queueRowUpdate,runRowBlockTx} from '../db/row-write-batch';
+import {isStatementTimeout} from '../lib/db-error';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,seedEntitlement,setModule,type Base} from './harness';
 
 type Tenant={base:Base;ctx:SessionContext;companies:{id:string;name:string}[]};
@@ -95,8 +102,8 @@ function mixed(t:Tenant,count:number):ImportRecord[]{
 const family=(count:number)=>Array.from({length:count},(_,i)=>i).filter(i=>i%6===2).map(i=>({employee_code:`ISW${String(i).padStart(4,'0')}`,full_name:`Spouse of person ${i}`,relationship:'spouse',date_of_birth:'1990-05-05',gender:'female',is_beneficiary:'no'}));
 
 const revision=async(t:Tenant)=>Number((await owner.client<{r:string}[]>`select coalesce((select revision from company_organisation_source_epoch where tenant_id=${t.base.tenantId}::uuid),0)::text as r`)[0].r);
-async function run(t:Tenant,records:ImportRecord[],groups:boolean,dependentRecords:Record<string,string>[]=[]){
- if(groups)delete process.env[SWITCH];else process.env[SWITCH]='1';
+async function run(t:Tenant,records:ImportRecord[],groups:boolean|number,dependentRecords:Record<string,string>[]=[]){
+ if(groups===true)delete process.env[SWITCH];else process.env[SWITCH]=String(groups||1);
  const before=await revision(t);
  const [{since}]=await owner.client<{since:string}[]>`select coalesce(max(sequence),0)::text as since from domain_event where tenant_id=${t.base.tenantId}::uuid`;
  const result=await commitEmployeeImport(t.ctx,{companyId:t.base.companyId,records,...(dependentRecords.length?{dependentRecords}:{})});
@@ -218,6 +225,149 @@ describe('a file saved in groups equals the same file saved row by row',()=>{
    await owner.client.unsafe('drop trigger import_set_test_refuse on compensation');
    await owner.client.unsafe('drop function public.import_set_test_refuse()');
   }
+ },180_000);
+});
+
+describe('a statement timeout or a cancel while a group is saved',()=>{
+ const TIMEOUT='canceling statement due to statement timeout',ROWS=30,GROUP=10;
+ /** Salary statements stop with SQLSTATE 57014 and `message`: every multi-row one, and ISW0005's own when `row` is given.
+  * Sequences keep counting through the rollbacks, so they give the statements that were really tried. */
+ async function stopped<T>(message:string,row:string|null,work:(tried:()=>Promise<{groups:number;rows:number}>)=>Promise<T>){
+  await owner.client.unsafe(`create sequence public.import_stop_groups;create sequence public.import_stop_rows;
+   create function public.import_set_test_stop() returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$ begin
+    if (select count(*) from new_rows)>1 then perform nextval('public.import_stop_groups');raise exception using errcode='57014',message=TG_ARGV[0];end if;
+    perform nextval('public.import_stop_rows');
+    if exists(select 1 from new_rows n join employment e on e.id=n.employment_id where e.employee_code='ISW0005') and TG_ARGV[1]<>'' then raise exception using errcode='57014',message=TG_ARGV[1];end if;
+    return null; end $$;
+   create trigger import_set_test_stop after insert on compensation referencing new table as new_rows for each statement execute function public.import_set_test_stop('${message}','${row??''}')`);
+  const count=async(name:string)=>(await owner.client.unsafe<{n:number}[]>(`select case when is_called then last_value else 0 end::int as n from public.${name}`))[0].n;
+  try{return await work(async()=>({groups:await count('import_stop_groups'),rows:await count('import_stop_rows')}));}
+  finally{await owner.client.unsafe('drop trigger import_set_test_stop on compensation;drop function public.import_set_test_stop();drop sequence public.import_stop_groups;drop sequence public.import_stop_rows');}
+ }
+ const file=(t:Tenant)=>Array.from({length:ROWS},(_,i)=>plain(t,i,1));
+ const nothingKept=async(t:Tenant,result:Awaited<ReturnType<typeof run>>['result'])=>{
+  expect(result.imported).toBe(0);
+  // The stop names no row: the whole file was cancelled, and says so.
+  expect(result.failed).toHaveLength(ROWS);
+  expect(new Set(result.failed.map(f=>f.outcome))).toEqual(new Set(['cancelled']));
+  expect(result.fileErrors).toHaveLength(1);
+  const [left]=await owner.client<{n:number}[]>`select count(*)::int as n from employment where tenant_id=${t.base.tenantId}::uuid and employee_code like 'ISW%'`;
+  expect(left.n).toBe(0);
+ };
+
+ it('the first group timeout saves the rest of the file row by row, without trying another group',async()=>{
+  const t=await build(false);
+  await stopped(TIMEOUT,null,async tried=>{
+   const {result,moved}=await run(t,file(t),GROUP);
+   expect(result.failed).toEqual([]);expect(result.imported).toBe(ROWS);
+   expect(await tried()).toEqual({groups:1,rows:ROWS});
+   expect(moved).toBeGreaterThanOrEqual(4*ROWS);
+  });
+ },180_000);
+
+ it('a second timeout stops the file',async()=>{
+  const t=await build(false);
+  await stopped(TIMEOUT,TIMEOUT,async tried=>{
+   const {result}=await run(t,file(t),GROUP);
+   await nothingKept(t,result);
+   expect(await tried()).toEqual({groups:1,rows:6});
+  });
+ },180_000);
+
+ for(const [name,message] of [['an operator cancel','canceling statement due to user request'],['a message this code does not know','annulation de la requete (delai depasse)']] as const)it(`${name} stops the file at once`,async()=>{
+  const t=await build(false);
+  await stopped(message,null,async tried=>{
+   const {result}=await run(t,file(t),GROUP);
+   await nothingKept(t,result);
+   expect(await tried()).toEqual({groups:1,rows:0});
+  });
+ },180_000);
+
+ it('a cancel while the rows are saved one by one stops the file',async()=>{
+  const t=await build(false);
+  await stopped(TIMEOUT,'canceling statement due to user request',async tried=>{
+   const {result}=await run(t,file(t),GROUP);
+   await nothingKept(t,result);
+   expect(await tried()).toEqual({groups:1,rows:6});
+  });
+ },180_000);
+
+ it('knows the real timeout of this server, and nothing else, as a timeout',async()=>{
+  const b=await seedBase();
+  const error=await withTenant(adminCtx(b),async tx=>{await tx.execute(sql`select set_config('statement_timeout','50',true)`);await tx.execute(sql`select pg_sleep(5)`);}).then(()=>null,(e:unknown)=>e);
+  expect(isStatementTimeout(error)).toBe(true);
+  const of=(code:string,message:string)=>Object.assign(new Error('Failed query'),{cause:Object.assign(new Error(message),{code})});
+  expect(isStatementTimeout(of('57014',TIMEOUT))).toBe(true);
+  for(const other of [of('57014','canceling statement due to user request'),of('57014',''),of('55P03',TIMEOUT),new Error(TIMEOUT),null])expect(isStatementTimeout(other)).toBe(false);
+ });
+});
+
+describe('a multi-row assignment INSERT with a published Group structure (migration 10250)',()=>{
+ type Tags={companyId:string;businessUnitId:string|null;status:string};
+ type Payload={companyId:string;before:Tags|null;after:Tags;effectiveOn:string;trigger:string};
+ const HIRED='2026-03-02',LATER='2026-05-01';
+ async function tenant(){
+  const t=await build(true),admin=adminCtx(t.base);
+  await owner.withTenant(admin,tx=>tx.update(schema.department).set({isGlobal:true}).where(inArray(schema.department.id,[t.base.deptA,t.base.deptB])));
+  return{t,admin,first:t.companies[0].id,second:t.companies[1].id};
+ }
+ const hire=async(ctx:SessionContext,b:Base,code:string)=>(await hireEmployee(ctx,{person:{fullName:`Fictional ${code}`,primaryEmail:`${code.toLowerCase()}@fixture.test`},employeeCode:code,companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:HIRED})).employmentId;
+ const tagEvents=async(id:string)=>(await owner.client<{payload:Payload}[]>`select payload from domain_event where subject_employment_id=${id}::uuid and event_type='employment.organisation-tagged' order by sequence`).map(r=>r.payload);
+ const supersede=(tx:Parameters<Parameters<typeof withTenant>[1]>[0],id:string)=>tx.update(schema.assignment).set({supersededAt:new Date()}).where(and(eq(schema.assignment.employmentId,id),isNull(schema.assignment.supersededAt)));
+
+ it('a hire correction over several records tags each of them, in date order',async()=>{
+  const {t,admin,first,second}=await tenant(),id=await hire(admin,t.base,'ROWS-CORRECT');
+  await createMovementEvent(admin,{employmentId:id,kind:'transfer',effectiveDate:LATER,departmentId:t.base.deptB,remarks:'Fictional later transfer'});
+  const before=await tagEvents(id);
+  expect(before.every(p=>p.companyId===first)).toBe(true);
+  await correctHireDetails(admin,{employmentId:id,changes:{},hireInformation:{companyId:second},reason:'Fictional correction of the original company'});
+  const rows=await owner.client<{company:string;day:string;statement:string}[]>`select company_id::text as company,valid_from::text as day,xmin::text||':'||cmin::text as statement from assignment where employment_id=${id}::uuid and superseded_at is null order by valid_from`;
+  expect(rows.map(r=>[r.day,r.company])).toEqual([[HIRED,second],[LATER,second]]);
+  // The correction writes both records with one statement, so this is the multi-row route.
+  expect(new Set(rows.map(r=>r.statement)).size).toBe(1);
+  const added=(await tagEvents(id)).slice(before.length);
+  expect(added.map(p=>[p.effectiveOn,p.companyId,p.after.companyId,p.after.status,p.trigger])).toEqual([[HIRED,second,second,'ready','assignment'],[LATER,second,second,'ready','assignment']]);
+  const kept=await owner.client<{day:string;company:string}[]>`select effective_on::text as day,company_id::text as company from employment_organisation_classification where employment_id=${id}::uuid and company_id=${second}::uuid order by effective_on`;
+  expect(kept.map(r=>[r.day,r.company])).toEqual([[HIRED,second],[LATER,second]]);
+ },180_000);
+
+ it('several records of one employment in one statement give the tags and events of one statement each',async()=>{
+  const {t,admin,first,second}=await tenant();
+  const ids=[await hire(admin,t.base,'ROWS-TOGETHER'),await hire(admin,t.base,'ROWS-SINGLY')];
+  const added:Payload[][]=[];
+  for(const [i,id] of ids.entries()){
+   const before=(await tagEvents(id)).length;
+   const records=[{from:HIRED,to:LATER},{from:LATER,to:null}].map(r=>({tenantId:t.base.tenantId,employmentId:id,departmentId:t.base.deptA,companyId:second,employmentType:'full_time' as const,validFrom:r.from,validTo:r.to}));
+   await withTenant(admin,async tx=>{
+    await supersede(tx,id);
+    if(i===0)await tx.insert(schema.assignment).values(records);else for(const r of records)await tx.insert(schema.assignment).values(r);
+   });
+   added.push((await tagEvents(id)).slice(before));
+  }
+  expect(added[0]).toEqual(added[1]);
+  expect(added[0].map(p=>[p.effectiveOn,p.before?.companyId,p.after.companyId])).toEqual([[HIRED,first,second],[LATER,second,second]]);
+  // The second record's earlier tags are the ones the first record of the same statement just got.
+  expect(added[0][1].before).toEqual(added[0][0].after);
+ },180_000);
+
+ it('one record outside the organisation write scope refuses the whole statement, in the words of the row route',async()=>{
+  const {t,admin,second}=await tenant();
+  const good=await hire(admin,t.base,'ROWS-GOOD'),bad=await hire(admin,t.base,'ROWS-BAD');
+  const state=async()=>owner.client`select a.id,a.employment_id,a.company_id,a.superseded_at,(select count(*)::int from employment_organisation_classification c where c.employment_id=a.employment_id) as tags from assignment a where a.employment_id=any(${[good,bad]}::uuid[]) order by a.id`;
+  // A correction dated later records that this person belonged to the first company until then, so the organisation owner
+  // refuses a record that names the second company on the hire date.
+  const later={employmentId:bad,changes:{employmentType:'part_time' as const},reason:'Fictional dated correction',effectiveOn:LATER};
+  const review=await previewInformationCorrection(admin,later);
+  await correctInformation(admin,{...later,fingerprint:review.fingerprint,method:'manual'});
+  const before=Array.from(await state());
+  const record=(id:string)=>({tenantId:t.base.tenantId,employmentId:id,departmentId:t.base.deptA,companyId:second,employmentType:'full_time' as const,validFrom:HIRED,validTo:null});
+  const refusal={cause:{code:'42501',message:'Organisation write scope is unavailable'}};
+  await expect(withTenant(admin,async tx=>{await supersede(tx,bad);await tx.insert(schema.assignment).values(record(bad));})).rejects.toMatchObject(refusal);
+  await expect(withTenant(admin,async tx=>{await supersede(tx,good);await supersede(tx,bad);await tx.insert(schema.assignment).values([record(good),record(bad)]);})).rejects.toMatchObject(refusal);
+  expect(Array.from(await state())).toEqual(before);
+  // The good record alone is accepted, so the refusal above came from the other one.
+  await withTenant(admin,async tx=>{await supersede(tx,good);await tx.insert(schema.assignment).values(record(good));});
+  expect((await tagEvents(good)).at(-1)?.after.companyId).toBe(second);
  },180_000);
 });
 
