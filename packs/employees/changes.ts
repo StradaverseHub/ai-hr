@@ -7,6 +7,11 @@
  *  - employees.reject_profile_request   core/assistant-actions/profile-request-rejection-source.ts (decideProfileChange);
  *  - employees.update_document_details  core/assistant-actions/document-metadata-source.ts (updateEmployeeDocumentMeta).
  *
+ * P2-6 adds employees.request_profile_change, through core/assistant-actions/own-profile-change-source.ts
+ * (requestProfileChange): the model names which details of the caller's own profile, and the person types every new
+ * value on the card. The card's digest is drawn over those fields as they stand (the My Profile form's own baselines);
+ * at confirm the source reviews and submits the person's values, checked by the profile owner as My Profile checks them.
+ *
  * P2-5 adds employees.delete_document. It has no reviewed source of its own: its subject is the document-details source's
  * (an ordinary document of another employee whom the caller maintains, never a filed letter or contract), and its digest
  * is drawn here over the document row as it stands (its row version). Confirm re-reads it under the document's lock and
@@ -41,6 +46,13 @@ import {ToolChangeInputError,ToolChangeRefusedError,type ToolChangePreview,type 
 import {isApprovalDecisionRefusal} from '../../core/approvals';
 import {EssProfileError} from '../../lib/personnel-ess-model';
 import {EmployeeDocumentError,deleteEmployeeDocumentTx,prepareEmployeeDocumentMetadataTx} from './service';
+import {lockOwnProfileValueSubjectTx,readOwnProfileWorkspace} from '../../core/profile-edit';
+import {
+ OwnProfileChangeSourceUnavailable,confirmOwnProfileChangeSourceTx,prepareOwnProfileChangeSourceTx,reconcileOwnProfileChangeSourceTx,
+} from '../../core/assistant-actions/own-profile-change-source';
+import {OWN_PROFILE_CHANGE_ACTION} from '../../lib/assistant-actions/own-profile-change-contract';
+import {personnelField,type PersonnelFieldDescriptor} from '../../lib/personnel-field-registry';
+import type {EssScalar} from '../../lib/personnel-ess-model';
 
 const digest=(...parts:readonly (string|null)[])=>createHash('sha256').update(JSON.stringify(parts),'utf8').digest('hex');
 /** Who the digest was drawn for: a review is one person's. */
@@ -54,6 +66,7 @@ const inputIssue=(contract:string,path:string,message:string)=>
 /** The sources' own "needs another look" and the owners' native refusals mean the same to a card: the person does it on
  * the product's page. Any other error is a fault and is thrown. */
 const isRefusal=(error:unknown)=>error instanceof ProfileRequestRejectionUnavailable||error instanceof DocumentMetadataUnavailable
+ ||error instanceof OwnProfileChangeSourceUnavailable
  ||error instanceof EmployeeDocumentError
  // The profile service's own refusals, which the rejection source passes through: a request that is the caller's own,
  // is no longer pending, or that the caller may not decide.
@@ -212,3 +225,99 @@ export const DELETE_DOCUMENT_STEPS:ToolChangeSteps<DeleteInput>=Object.freeze({
   return {deleted:true as const};
  }),
 });
+
+// ── employees.request_profile_change (P2-6) ─────────────────────────────────────
+
+const REQUEST_PROFILE='employees.request_profile_change',MY_PROFILE='use_my_profile';
+/** At most this many details in one request from a card. */
+export const PROFILE_REQUEST_FIELDS_MAX=20;
+type RequestInput={employmentId:string;fieldIds:string[];fieldValues?:string};
+/** Records kept as rows of their own (dependants, qualifications, emergency contacts) are changed on My Profile. */
+const REGISTER_OWNERS=new Set(['dependent','qualification','emergency']);
+const ownRequestSubject=(employmentId:string,requestId:string|null):ToolChangeSubject=>({kind:'profile_change_request',id:requestId,employmentId:employmentId.toLowerCase()});
+
+/** One value as the person typed it, in the field's own type. An empty value clears the detail. Null when it is not one. */
+function typedValue(field:PersonnelFieldDescriptor,raw:unknown):EssScalar|undefined{
+ if(typeof raw!=='string')return undefined;
+ const text=raw.trim();
+ if(!text)return null;
+ if(field.type==='boolean')return text==='true'?true:text==='false'?false:undefined;
+ if(field.type==='number'||field.type==='currency'){const value=Number(text);return Number.isFinite(value)?value:undefined;}
+ return text;
+}
+/** The person's values: a JSON object of one string per field the request names, and nothing else. */
+function personValues(input:RequestInput):Record<string,EssScalar>|null{
+ if(typeof input.fieldValues!=='string')return null;
+ let parsed:unknown;
+ try{parsed=JSON.parse(input.fieldValues);}catch{return null;}
+ if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))return null;
+ const given=parsed as Record<string,unknown>,keys=Object.keys(given);
+ if(keys.length!==input.fieldIds.length||!input.fieldIds.every(id=>Object.hasOwn(given,id)))return null;
+ const out:Record<string,EssScalar>={};
+ for(const id of input.fieldIds){
+  const field=personnelField(id),value=field?typedValue(field,given[id]):undefined;
+  if(value===undefined)return null;
+  out[id]=value;
+ }
+ return out;
+}
+/** The named details as the caller's own My Profile offers them for a request HR approves, with the form's own baseline
+ * for each; null when one is not offered that way (not visible, not editable, saved at once, needs a file, or a record
+ * kept as rows). */
+async function requestableTx(tx:Tx,ctx:SessionContext,input:RequestInput){
+ const ids=[...new Set(input.fieldIds)];
+ if(ids.length!==input.fieldIds.length)return null;
+ const workspace=await readOwnProfileWorkspace(ctx,{employmentId:input.employmentId},undefined,tx);
+ const visible=new Set(workspace.visible??[]),editable=new Set(workspace.editable);
+ const fields=[];
+ for(const id of ids){
+  const field=personnelField(id),owner=field?.ess.binding?.owner,approval=workspace.approvals?.[id];
+  if(!field||!owner||REGISTER_OWNERS.has(owner)||!visible.has(id)||!editable.has(id)||!approval?.required||approval.attachmentRequired)return null;
+  fields.push({fieldId:id,label:field.label,type:field.type,current:workspace.values[id]??null,before:workspace.baselines[id]??null});
+ }
+ return {employmentId:workspace.employmentId,fields};
+}
+const requestDigest=(found:NonNullable<Awaited<ReturnType<typeof requestableTx>>>)=>
+ digest(REQUEST_PROFILE+':source:v1',found.employmentId,JSON.stringify(found.fields.map(({fieldId,before})=>[fieldId,before])));
+
+/** Ask HR to change details of the caller's own profile, bank details included where the company's profile settings
+ * offer them for a request. The model names which details; every new value is the person's, typed on the card. HR
+ * approves or rejects it as usual, and nothing in the record changes until then. */
+export const REQUEST_PROFILE_CHANGE_STEPS:ToolChangeSteps<RequestInput>=Object.freeze({
+ async lock(tx:Tx,ctx:SessionContext,input:RequestInput){
+  // Confirm only: the values are the person's, one per named detail, each in the detail's own type.
+  if(!personValues(input))throw inputIssue(REQUEST_PROFILE,'fieldValues','The person types one value for each detail named, in its own type.');
+  // The profile owner's own locks, in its order: Access shared, the person's leave dependencies, then the person.
+  await lockOwnProfileValueSubjectTx(tx,ctx,input.employmentId);
+ },
+ preview:(tx:Tx,ctx:SessionContext,input:RequestInput)=>previewed(MY_PROFILE,async()=>{
+  const found=await requestableTx(tx,ctx,input);
+  if(!found)return refused(MY_PROFILE);
+  // The card shows each detail as it stands now; the person types the new values there.
+  return {allowed:true as const,review:Object.freeze({fields:found.fields.map(({fieldId,label,type,current})=>({fieldId,label,type,current}))}),
+   reviewedDigest:reviewedFor(REQUEST_PROFILE,ctx,requestDigest(found)),companyId:await companyOf(tx,found.employmentId),
+   subject:ownRequestSubject(found.employmentId,null),subjectIsCaller:true};
+ }),
+ commit:(tx:Tx,ctx:SessionContext,input:RequestInput,reviewed:Readonly<{reviewedDigest:string}>)=>written(MY_PROFILE,async()=>{
+  const values=personValues(input);
+  if(!values)throw new ToolChangeRefusedError('values_required');
+  const found=await requestableTx(tx,ctx,input);
+  if(!found||reviewedFor(REQUEST_PROFILE,ctx,requestDigest(found))!==reviewed.reviewedDigest)throw changed();
+  const human={action:OWN_PROFILE_CHANGE_ACTION,contractVersion:1 as const,employmentId:found.employmentId,
+   proposal:{v:2 as const,fields:found.fields.map(({fieldId,before})=>({fieldId,before,value:values[fieldId]})),registers:[]}};
+  const source=await prepareOwnProfileChangeSourceTx(tx,ctx,human);
+  const sent=await confirmOwnProfileChangeSourceTx(tx,ctx,human,{action:OWN_PROFILE_CHANGE_ACTION,contractVersion:1,reviewedDigest:source.reviewedDigest});
+  return {kind:'profile_change_requested',targetId:sent.requestId,eventId:sent.requestedEventId,subject:ownRequestSubject(sent.employmentId,sent.requestId)};
+ }),
+ reconcile:(tx:Tx,ctx:SessionContext,receipt:ToolChangeReceipt)=>written(MY_PROFILE,async()=>{
+  const reference=referenceOf(receipt,MY_PROFILE);
+  const now=await reconcileOwnProfileChangeSourceTx(tx,ctx,{kind:'submitted',requestId:reference.subjectId,requestedEventId:reference.eventId,
+   employmentId:reference.employmentId,currentStatus:'pending',replayed:false});
+  return {currentStatus:now.currentStatus};
+ }),
+});
+async function companyOf(tx:Tx,employmentId:string):Promise<string>{
+ const [row]=await tx.select({companyId:employment.companyId}).from(employment).where(eq(employment.id,employmentId)).limit(1);
+ if(!row)throw new OwnProfileChangeSourceUnavailable();
+ return row.companyId;
+}

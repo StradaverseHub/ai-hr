@@ -336,6 +336,61 @@
   }
  },
  {
+  "name": "employees.request_profile_change",
+  "pack": "employees",
+  "effect": "change",
+  "purpose": "Ask HR to change details of the caller's own profile, bank details included where the company offers them for a request. Name the details by their personnel field ids; the person types every new value on the card. HR approves or rejects it, and nothing changes until then.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "employmentId": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "fieldIds": {
+     "minItems": 1,
+     "maxItems": 20,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^[a-z_]+\\.[a-z0-9_]+\\.[a-z0-9_]+$"
+     }
+    }
+   },
+   "required": [
+    "employmentId",
+    "fieldIds"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "currentStatus",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": false,
+    "why": "HR approves or rejects the request. The person can send another request with other values."
+   },
+   "movesMoney": false,
+   "affects": "self",
+   "regulated": false,
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": false,
+   "revision": 1,
+   "humanInputs": [
+    "fieldValues"
+   ]
+  }
+ },
+ {
   "name": "employees.update_document_details",
   "pack": "employees",
   "effect": "change",

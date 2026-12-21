@@ -54,6 +54,7 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  // Employees: the person's own profile.
  'employees.own_profile_gaps':'own_record',
  'employees.own_profile_requests':'own_record',
+ 'employees.request_profile_change':'own_record',
  // Employees: Approvals.
  'employees.profile_requests_to_decide':'approvals',
  'employees.reject_profile_request':'approvals',
@@ -133,6 +134,7 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  // Employees: My Profile, and Approvals.
  'employees.own_profile_gaps':'/me',
  'employees.own_profile_requests':'/me',
+ 'employees.request_profile_change':'/me',
  'employees.profile_requests_to_decide':'/approvals',
  'employees.reject_profile_request':'/approvals',
  // Claims: the person's own claims, drafts and limits.

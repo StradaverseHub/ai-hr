@@ -2664,3 +2664,25 @@ Owner, 21 December 2026, chose the Employees changes as the next slice ("Employe
     (`prepareOwnProfileChangeRequestReviewTx`, `bank-maintenance-source.ts`), but every new value is the person's, and a
     card today takes only a reason, a remark or a decision. These need a card that lets the person type each field's
     value, with the field's own checks, which is its own slice.
+
+### P2-6 Asking HR to change one's own profile
+
+Owner, 21 December 2026: "Build the next slice", after P2-5 named the own profile change request as next.
+
+- `employees.request_profile_change`: the caller asks HR to change details of their own profile, through the
+  checkpoint. The model names the details by personnel field id; it sends no values. The person types every new value
+  on the card (`fieldValues`, one string per named detail, turned into the field's own type). Confirming files one
+  pending request, as My Profile files it; nothing in the record changes until HR approves it on the usual page. The
+  model is told only where the request stands.
+- Offered only for details the caller's My Profile shows, lets them edit, and sends to HR for approval without a
+  required file. A detail saved at once, one needing a file, and the rows kept as records of their own (dependants,
+  qualifications, emergency contacts) stay on My Profile. The caller's own bank details are covered the same way, when
+  the company's profile settings send them to HR.
+- The card's digest is drawn over each named detail's My Profile baseline. At confirm the change re-reads them, refuses
+  the card if any moved, and files the request through the reviewed source (`own-profile-change-source.ts`), whose
+  profile owner checks the values as My Profile checks them.
+- The chat does not draw cards for the Employees changes yet (P2-2 to P2-6 are contracts with proofs). When it does, a
+  card that lets the person type each named detail's value is part of that step, as the owner's design call.
+- Still pending: uploading or replacing a document (a card cannot carry a file), and HR maintaining another employee's
+  bank details (`bank-maintenance-source.ts`), which is a decision-grade change to how a person is paid and needs the
+  owner's call on whether a card may do it.
