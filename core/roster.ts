@@ -15,6 +15,7 @@ export { ShiftNotInScheduleGroupError, groupRuleIdTx, assertShiftsAllowedForEmpl
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { afterRowSaved, queueRowUpdate } from '../db/row-write-batch';
 import { appendEvent, actorOf } from '../db/events';
 import {
   attendance,
@@ -1710,7 +1711,7 @@ export async function setEmploymentScheduleGroupTx(
     if (!rule) throw new ScheduleGroupNotFoundError();
   }
 
-  await tx
+  if (!queueRowUpdate(tx, employment, p.employmentId, { attendanceRuleId: ruleId })) await tx
     .update(employment)
     .set({ attendanceRuleId: ruleId })
     .where(eq(employment.id, p.employmentId));
@@ -1719,6 +1720,8 @@ export async function setEmploymentScheduleGroupTx(
   // `employment.attendance_rule_id` out of the transaction's own snapshot, so it judges the group being
   // assigned without needing a second signature or a second copy of the rule. A throw rolls the UPDATE
   // back. Clearing (`ruleId === null`) cannot refuse — an employment in no group is unconstrained.
+  // Inside an import group the check runs once the group's rows are saved (afterRowSaved), so it still reads them.
+  const eventId = await afterRowSaved(tx, async () => {
   const shiftIds = await currentShiftIdsForEmploymentTx(tx, p.employmentId, todayInKualaLumpur());
   await assertShiftsAllowedForEmploymentsTx(
     tx,
@@ -1726,7 +1729,7 @@ export async function setEmploymentScheduleGroupTx(
     {existingReferences:true}, // A group edit does not create a new assignment of an archived source.
   );
 
-  const eventId = await appendEvent(tx, {
+  return appendEvent(tx, {
     tenantId: ctx.tenantId,
     aggregateType: 'employment',
     aggregateId: p.employmentId,
@@ -1735,6 +1738,7 @@ export async function setEmploymentScheduleGroupTx(
     subjectEmploymentId: p.employmentId,
     payload: { before: emp.before ?? null, after: ruleId },
   }, { returnId: options?.returnEventId === true });
+  });
   return { id: p.employmentId, attendanceRuleId: ruleId, changed: true, ...(eventId ? {eventId} : {}) };
 }
 

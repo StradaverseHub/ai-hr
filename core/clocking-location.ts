@@ -41,6 +41,7 @@
  */
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { queueRowUpdate } from '../db/row-write-batch';
 import { actorOf, appendEvent } from '../db/events';
 import { isGroupAdmin, withEffectiveGrants } from '../lib/authz-model';
 import { validateStateFor } from './state-vocabulary';
@@ -896,12 +897,13 @@ export function setAttendancePhotoSetting(
       .where(eq(employment.id, p.employmentId))
       .limit(1);
     if (!before) throw new Error('Employment not found');
-    const updated = await tx
+    const queued = queueRowUpdate(tx, employment, p.employmentId, { attendancePhotoSetting: p.setting });
+    const updated = queued ? [] : await tx
       .update(employment)
       .set({ attendancePhotoSetting: p.setting })
       .where(eq(employment.id, p.employmentId))
       .returning({ id: employment.id });
-    if (!updated.length) throw new Error('Employment not found, or you may not change it.');
+    if (!queued && !updated.length) throw new Error('Employment not found, or you may not change it.');
     // Substrate (ADR-0006): consistent with attendance.card.assigned/cleared and
     // attendance.device.registered/revoked — a per-employee attendance-capture RULE change, not a punch.
     await appendEvent(tx, {

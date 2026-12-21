@@ -192,3 +192,42 @@ worker stays on `last-ok`. This amendment is recovery, not a substitute for that
 
 **Owner step.** The helper's bytes change, so the owner reinstalls it and its sudoers digest once, as for the
 2 December amendment.
+
+## Amendment, 19 December 2026: keep only the running and previous worker releases
+
+**Context.** The reviewed update flow unpacks every release into an immutable `/opt/aihr-import/releases/<source>` and
+never deletes one. On 19 December 2026 staging held 29 releases at about 1.1 GB each (31 GB), and its disk was at 97%
+with about 10 GB free. The owner asked that the upgrade keep only the current and previous releases. The existing old
+copies are removed by the owner by hand; this amendment covers future upgrades only.
+
+**Decision.** After a successful `upgrade`, the helper prunes old releases. Nothing about admission, the fixed modes,
+the signed statement, the lease binding or the sudoers line changes, and no mode or argument is added.
+- **When.** Only after the unchanged `activate` returned (three stable observations, `worker-install-v2.json`) and
+  `signed-upgrade.json` is written, still under the shared queue lock. `check` never prunes; a refused upgrade never
+  reaches it.
+- **Precondition, read again.** The unit names exactly the new release; the live service runs it (`validate_service`),
+  active and running with no restart; the new receipt names this source, `serviceStable: true` and the running
+  `MainPID`; and an optional `/opt/aihr-import/current` link points at the new release. Any difference refuses pruning.
+- **Kept.** The new release and `previousWorkerSource`, the source the unit named before the drain (in the resume state
+  that may be a release behind `last-ok`).
+- **Candidates.** Only direct children of `releases/` whose name is a 40-hex source and that are real (`lstat`, never
+  followed) root-protected directories carrying a `worker-install-v2.json` receipt. Odd names, links, plain files and
+  unaccepted releases (a failed activation kept for administrator recovery) are listed as retained and left alone.
+- **How.** Each candidate is renamed into the root-private `signed-upgrade-work/` before `shutil.rmtree`, so a partial
+  delete never leaves a damaged release under its own name; the next prune finishes such leftovers. Attempt records in
+  `upgrades/` stay, so a removed source still cannot be re-installed without administrator recovery.
+- **Failure.** Any error is caught and reported in the output's `releasePrune.error`; the upgrade still reports
+  `activated: true` and exits 0. It never rolls back or fails an activation that succeeded.
+
+**Controls.** `test/fixtures/aihr-worker-signed-upgrade-tests.py` now runs 79 controls. The 12 new ones cover: removing
+older accepted releases while keeping the new and replaced ones; nothing to remove; a symlink (its target untouched),
+an odd name, a plain file and an unaccepted release left alone; refusal when the unit, the live service, the receipt's
+PID or the `current` link is not the new release (the upgrade still succeeds); pruning with a `current` link at the new
+release; a delete failure reported and its leftover finished by the next prune; `check` and a refused upgrade never
+pruning; and pruning after resume-after-activation keeping the worker it replaced. The fixture's `activate` now leaves
+the effects of the real one (unit, live service, receipt).
+
+**Owner step.** The helper's bytes change, so its sudoers `sha256:` digest changes. The owner reinstalls the helper and
+the sudoers line with password sudo in a config-only window, as for the earlier amendments. Until then the installed
+helper does not prune.
+

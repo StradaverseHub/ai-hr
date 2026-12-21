@@ -36,6 +36,7 @@ import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {payrollReadAccessCheck,payrollReadAccessExitCode} from '../core/payroll-read-access-check';
 import {adminCtx,owner} from './harness';
+import {vacuumHorizonHolders,waitForVacuumHorizon} from './helpers/vacuum-horizon';
 import {a1,actors,approverId,b,beta,betaChild,buildFixture,day,leaf,level1,level2,other,root,teardownFixture} from './access-effective-company-fixture';
 
 const STEP='admin_scope_memo';
@@ -968,6 +969,9 @@ describe('administration-scope fast path (9660)',()=>{
  },900_000);
 
 
+ const companySizes=async()=>Object.fromEntries((await owner.client<{rel:string;pages:number}[]>`select c.relname as rel,(pg_relation_size(c.oid)/current_setting('block_size')::int)::int as pages
+  from pg_class c where c.oid='public.company'::regclass or c.oid in (select indexrelid from pg_index where indrelid='public.company'::regclass) order by 1`).map(r=>[r.rel,r.pages]));
+
  it('costs no more than the previous bodies per call, from a loop and from a caller re-planned per row, with generic plans; served costs no more on the first call for a pair and less on the later ones (a memo that keeps nothing fails it)',async()=>{
   // Each measurement: 280 calls (the 70 companies four times) from a PL/pgSQL loop, as the application role, the memo
   // cleared first, timed in two parts: the first 70 calls (each pair's first: served, it walks and keeps the answer)
@@ -1050,9 +1054,8 @@ describe('administration-scope fast path (9660)',()=>{
   const scaleTenant=randomUUID();
   // The company table and its indexes, as later files in this worker's database will find them: the cleanup below must
   // leave them no larger (a deeper index or dead pages would change their plans and buffer counts).
-  const companySizes=async()=>Object.fromEntries((await owner.client<{rel:string;pages:number}[]>`select c.relname as rel,(pg_relation_size(c.oid)/current_setting('block_size')::int)::int as pages
-   from pg_class c where c.oid='public.company'::regclass or c.oid in (select indexrelid from pg_index where indrelid='public.company'::regclass) order by 1`).map(r=>[r.rel,r.pages]));
   const sizesBefore=await companySizes();
+  let held:string[]=[];
   const scaleResults:Record<string,{previous:{ms:number;visible:number};served:{ms:number;visible:number;memo:boolean}}>={};
   await owner.client`insert into tenant(id,workos_org_id,name) values(${scaleTenant}::uuid,${'fixture_scale_'+scaleTenant},'Fictional scale tenant 9660')`;
   try{
@@ -1137,12 +1140,16 @@ describe('administration-scope fast path (9660)',()=>{
    await owner.client`delete from payroll_read_access_tenant where tenant_id=${scaleTenant}::uuid`;
    await owner.client`delete from company where tenant_id=${scaleTenant}::uuid and parent_company_id is not null and id not in (select parent_company_id from company where tenant_id=${scaleTenant}::uuid and parent_company_id is not null)`;
    await owner.client`delete from company where tenant_id=${scaleTenant}::uuid and parent_company_id is not null`;
-   await owner.client`delete from company where tenant_id=${scaleTenant}::uuid`;
+   const[last]=await owner.client<{xid:string}[]>`delete from company where tenant_id=${scaleTenant}::uuid returning pg_current_xact_id()::text as xid`;
    // The tenant row stays: other tables' rows refer to it, and the worker's database is its own. The table is left as
    // it was found: dead rows vacuumed (the trailing pages returned), statistics refreshed, indexes rebuilt.
+   // The root, inserted first and deleted last, sits by the original pages: a snapshot older than its delete (an
+   // autovacuum ANALYZE) keeps it and its page, so wait for those to end (gate 50630374893; proven by the next test).
+   if(last)held=await waitForVacuumHorizon(owner.client,last.xid,60_000);
    await owner.client.unsafe('vacuum (analyze) public.company').simple();
    await owner.client.unsafe('reindex table public.company').simple();
   }
+  expect(held,'sessions that kept the cleanup from removing the deleted companies for 60 seconds').toEqual([]);
   const sizesAfter=await companySizes();
   for(const[rel,pages]of Object.entries(sizesBefore))expect(sizesAfter[rel],`${rel} pages after the 5,000-company case`).toBeLessThanOrEqual(pages);
   console.log(`[access-admin-scope] 5,000 companies, ms per 1,000 first calls ${JSON.stringify(scaleResults)}`);
@@ -1245,6 +1252,49 @@ describe('administration-scope fast path (9660)',()=>{
   }
  },1_800_000);
 
+
+ it('leaves the company table one page larger when an older snapshot meets the last delete, names that session, and returns the page once it ends',async()=>{
+  const tenant=randomUUID(),pages=async()=>(await companySizes()).company;
+  const vacuum=()=>owner.client.unsafe('vacuum (analyze) public.company').simple();
+  await owner.client`insert into tenant(id,workos_org_id,name) values(${tenant}::uuid,${'fixture_horizon_'+tenant},'Fictional cleanup tenant 9660')`;
+  const before=await pages();
+  const holder=postgres(process.env.TEST_MIGRATION_DATABASE_URL!,{max:1,onnotice:()=>{},connection:{application_name:'fixture_snapshot_holder'}});
+  let held=0;
+  try{
+   const[top]=await owner.client<{id:string}[]>`insert into company(tenant_id,legal_name) values(${tenant}::uuid,'Fictional Cleanup Root Bhd') returning id::text as id`;
+   await owner.client`insert into company(tenant_id,legal_name,parent_company_id) select ${tenant}::uuid,'Fictional Cleanup Company '||g||' Sdn Bhd',${top.id}::uuid from generate_series(1,4999) g`;
+   // The last row deleted: one on the first page the table gained (page numbers start at 0).
+   const[kept]=await owner.client<{id:string}[]>`select id::text as id from company where tenant_id=${tenant}::uuid and parent_company_id is not null and (ctid::text::point)[0]=${before} limit 1`;
+   expect(kept).toBeDefined();
+   const grown=await pages();
+   expect(grown).toBeGreaterThan(before+10);
+   await owner.client`delete from company where tenant_id=${tenant}::uuid and parent_company_id is not null and id<>${kept.id}::uuid`;
+   let last='';
+   await holder.begin('isolation level repeatable read',async tx=>{
+    // The snapshot only, as an ANALYZE of another table holds: a lock on company would stop VACUUM returning any page.
+    await tx`select count(*) from tenant`;
+    await owner.client`delete from company where id=${kept.id}::uuid`;
+    last=(await owner.client<{xid:string}[]>`delete from company where id=${top.id}::uuid returning pg_current_xact_id()::text as xid`)[0].xid;
+    await vacuum();
+    held=await pages();
+    const named=await waitForVacuumHorizon(owner.client,last,300);
+    expect(named.some(h=>h.includes('fixture_snapshot_holder')),JSON.stringify(named)).toBe(true);
+   });
+   console.log(`[access-admin-scope] company pages with an older snapshot open ${JSON.stringify({before,grown,held})}`);
+   // The bulk of the deleted rows went; the one the snapshot could still see kept its page.
+   expect(held).toBe(before+1);
+   expect(await waitForVacuumHorizon(owner.client,last,60_000)).toEqual([]);
+   await vacuum();
+   expect(await pages()).toBeLessThanOrEqual(before);
+   expect((await vacuumHorizonHolders(owner.client,last)).filter(h=>h.includes('fixture_snapshot_holder'))).toEqual([]);
+  }finally{
+   await holder.end({timeout:5});
+   await owner.client`delete from company where tenant_id=${tenant}::uuid and parent_company_id is not null`;
+   await owner.client`delete from company where tenant_id=${tenant}::uuid`;
+   await vacuum();
+   await owner.client.unsafe('reindex table public.company').simple();
+  }
+ },600_000);
 
  it('times a reader that calls app.is_admin_for once per row over 1,000 employments (POLICY_TIMING_9660)',async()=>{
   const reader=async(ctx:SessionContext)=>withTenant(ctx,async tx=>{

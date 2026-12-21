@@ -1,7 +1,6 @@
 import CompanyPolicyPage from '../app/admin/attendance/settings/company-policy/page';
-import WorkOvertimePage from '../app/admin/attendance/settings/work-schedule-overtime/page';
 import DevicesPage from '../app/admin/attendance/settings/registered-devices/page';
-import {COMPANY_POLICY,WORK_SCHEDULE_OVERTIME,REGISTERED_DEVICES} from '../app/admin/attendance-policy/schedule-panel';
+import {ATTENDANCE_SETTINGS,COMPANY_POLICY,STATUTORY_OVERTIME,REGISTERED_DEVICES} from '../app/admin/attendance-policy/schedule-panel';
 /**
  * 6d091cc0 (r301) — Attendance › Schedule › General becomes the ONE schedule setup page.
  *
@@ -262,7 +261,6 @@ const toMarkup = async (tree: unknown) =>
 type SP = { error?: string; policy?: string; viewPolicy?: string };
 const renderSchedule = async (sp: SP = {}) => toMarkup(await (sp.policy||sp.viewPolicy?CompanyPolicyPage:SchedulePage)({ searchParams: Promise.resolve(sp) }));
 const renderCompany=async(sp:SP={})=>toMarkup(await CompanyPolicyPage({searchParams:Promise.resolve(sp)}));
-const renderOvertime=async()=>toMarkup(await WorkOvertimePage({searchParams:Promise.resolve({})}));
 const renderDevices=async()=>toMarkup(await DevicesPage({searchParams:Promise.resolve({})}));
 
 /** 665de026 — the three per-Schedule-Group screens the list now links to. */
@@ -344,7 +342,6 @@ describe('A. the Schedule page is the LIST, and keeps every card that is not per
     const html=await renderSchedule();expect(elementById(html,'schedule-groups')).toContain(esc(SC.groupTitle));
     for(const id of ['shifts-available','company-policy-settings','work-schedule-overtime','not-configured-here','registered-devices'])expect(html).not.toContain(`id="${id}"`);
     expect(elementById(await renderCompany(),'company-policy-settings')).toContain(esc(SC.policyTitle));
-    expect(elementById(await renderOvertime(),'work-schedule-overtime')).toContain(esc(SC.wsOtTitle));
     expect(await renderDevices()).toContain('id="registered-devices"');
   });
 
@@ -357,7 +354,7 @@ describe('A. the Schedule page is the LIST, and keeps every card that is not per
     expect(html).not.toContain(`>${esc(SC.groupLibraryLink)}<`);
   });
 
-  it('Work Schedule & Overtime Rates retains rates and backup coverage while devices live at their separate destination', async () => {
+  it('backup coverage is on Company Policy Settings (a7d320fa) while devices live at their separate destination', async () => {
     const hire = await hireEmployee(ADMIN, {
       person: { fullName: 'Dev Holder', primaryEmail: `dev_${randomUUID().slice(0, 8)}@t.local` },
       companyId: b.companyId,
@@ -366,17 +363,10 @@ describe('A. the Schedule page is the LIST, and keeps every card that is not per
       hiredOn: '2024-01-01',
     });
     await registerDevice(ADMIN, { employmentId: hire.employmentId, label: 'Pixel 9' });
-    const card = elementById(await renderOvertime(), 'work-schedule-overtime');
-    expect(card, 'the moved devices must not be advertised inside the overtime card').not.toContain(esc(SC.wsOtHint));
-    const rates = elementById(card, 'overtime-rates');
-    expect(rates, 'the overtime rates are on the card').toContain(esc(en.admin.attendancePolicy.otRatesTitle));
-    expect(rates, 'with the publish form returning to the PLAIN Schedule path').toContain(
-      `name="returnTo" value="${WORK_SCHEDULE_OVERTIME}"`,
-    );
     const devices = elementById(await renderDevices(), 'registered-devices');
     expect(devices).toContain('Pixel 9');
     expect(rowNaming(devices, 'Dev Holder'), 'each device row has Revoke').toContain(`>${en.admin.attendancePolicy.devRevoke}</button>`);
-    const coverage = elementById(card, 'backup-shift-coverage');
+    const coverage = elementById(await renderCompany(), 'backup-shift-coverage');
     expect(coverage).toContain(esc(en.admin.attendancePolicy.coverageTitle));
     expect(coverage, 'the hire has no backup shift, so the coverage gap names them').toContain('Dev Holder');
   });
@@ -625,15 +615,15 @@ describe('E. every writer stays on the record — and the two row actions that h
     const missing = await redirectOf(() => revokeDeviceAction(fd({ deviceId: randomUUID() })));
     expect(missing.startsWith(`${REGISTERED_DEVICES}?error=`), missing).toBe(true);
 
-    // The overtime-rates form posts returnTo = the card's value; the statutory action accepts only a path with
-    // no ? or #, so this is the check that the card's choice actually reaches the General tab. Refused on purpose
+    // The overtime-rates form posts returnTo = its own tab (a7d320fa); the statutory action accepts only a path with
+    // no ? or #, so this is the check that the tab's choice actually reaches it. Refused on purpose
     // (no version), so nothing is published.
     const refusedOt = await redirectOf(() =>
       setStatutoryComponentAction(
-        fd({ returnTo: WORK_SCHEDULE_OVERTIME, body: 'ot', effectiveFrom: todayInKualaLumpur(), version: '', wageCeiling: '4000' }),
+        fd({ returnTo: STATUTORY_OVERTIME, body: 'ot', effectiveFrom: todayInKualaLumpur(), version: '', wageCeiling: '4000' }),
       ),
     );
-    expect(refusedOt.startsWith(`${WORK_SCHEDULE_OVERTIME}?error=`), refusedOt).toBe(true);
+    expect(refusedOt.startsWith(`${STATUTORY_OVERTIME}?error=`), refusedOt).toBe(true);
   });
 });
 
@@ -802,7 +792,7 @@ describe('G. General has scoped ownership; standalone and create forms retain fu
 describe('H. the old addresses are guarded redirects to the matching card', () => {
   it('each redirects to its anchor on the General tab', async () => {
     expect(await redirectOf(() => OldScheduleGroupPage())).toBe(`${SCHEDULE}#schedule-groups`);
-    expect(await redirectOf(() => OldWorkSchedulePage())).toBe(`${WORK_SCHEDULE_OVERTIME}#work-schedule-overtime`);
+    expect(await redirectOf(() => OldWorkSchedulePage())).toBe(ATTENDANCE_SETTINGS);
     // 665de026 — the two rule stubs point at the PAGES that replaced the panel, so every bookmark written
     // against 88e94371's own routes or r301's panel parameters still lands on the right screen.
     expect(await redirectOf(() => OldNewRulePage())).toBe(`${SCHEDULE}/new`);
@@ -825,7 +815,7 @@ describe('H. the old addresses are guarded redirects to the matching card', () =
   });
 
   it('every retained anchor occurs once at its owning destination',async()=>{
-    for(const [html,id] of [[await renderSchedule(),'schedule-groups'],[await renderOvertime(),'work-schedule-overtime'],[await renderCompany({policy:b.companyId}),'schedule-panel'],[await renderDevices(),'registered-devices']] as const)expect(html.split(` id="${id}"`).length-1,id).toBe(1);
+    for(const [html,id] of [[await renderSchedule(),'schedule-groups'],[await renderCompany(),'backup-shift-coverage'],[await renderCompany({policy:b.companyId}),'schedule-panel'],[await renderDevices(),'registered-devices']] as const)expect(html.split(` id="${id}"`).length-1,id).toBe(1);
     expect(await redirectOf(()=>SchedulePage({searchParams:Promise.resolve({policy:b.companyId})}))).toBe(`${COMPANY_POLICY}?policy=${b.companyId}#schedule-panel`);
   });
 });

@@ -1,14 +1,15 @@
-/** Board 0c726f32 — System Configuration > Holiday › Load Malaysia public holidays: the two server actions at group
+/** Board 0c726f32 — System Configuration > Holiday › Load Malaysia public holidays: its server actions at group
  * scale (ADR 0181 read budgets; FUTURE-BUILD-CONTRACT "Database read cost"; docs/SCALE-AND-RELEASE-RULES.md).
  *
- * previewHolidayPackAction and startHolidayPackLoadAction (app/admin/holidays/pack-load-actions.ts) are measured on the
+ * previewHolidayPackAction, startHolidayPackLoadAction and stopHolidayPackLoadAction (app/admin/holidays/pack-load-actions.ts) are measured on the
  * fictional 71-company group fixture (test/helpers/ai-centre-scale-fixture.ts) with 3,000 employments, for the group
  * administrator, an administrator granted all 71 companies one by one, and a one-company administrator:
  *  - transactions and statements stay within BUDGETS and do not grow with the persona's company count (the authority
  *    check is one company read plus one country read; the classification is one holiday read for the year's dates);
  *  - the preview is right: every published row is "to add" on an empty calendar, and a row already present under the
  *    same name is "already there" (independent expected counts from the published arrays);
- *  - start queues exactly one holiday_pack_load job and writes no holiday in the request.
+ *  - start queues exactly one holiday_pack_load job and writes no holiday in the request;
+ *  - stop records the request on that one job and reads it back.
  * Database time is printed as `HOLIDAY_PACK_BUDGET {json}` lines.
  *
  * BUDGETS are set for the first CI measurement and are to be lowered to the measured values (with room for variance)
@@ -26,18 +27,19 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
-import {previewHolidayPackAction,startHolidayPackLoadAction} from '../app/admin/holidays/pack-load-actions';
+import {previewHolidayPackAction,startHolidayPackLoadAction,stopHolidayPackLoadAction} from '../app/admin/holidays/pack-load-actions';
 import {MY_HOLIDAYS_2027,MY_STATE_HOLIDAYS_2027} from '../localization/my/holidays';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {explainStatements,observeStatements} from './helpers/statement-observer';
 
-type Key='previewHolidayPackAction'|'startHolidayPackLoadAction';
+type Key='previewHolidayPackAction'|'startHolidayPackLoadAction'|'stopHolidayPackLoadAction';
 /** Measured on CI (71-company fixture, every persona): preview 1 transaction / 5 statements and start 1 / 6 since the company
  * read shares the caller's transaction (20 Dec 2026; 2 / 6 and 2 / 7 before). Budgets only go down. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  previewHolidayPackAction:{transactions:1,statements:5},
  startHolidayPackLoadAction:{transactions:1,statements:6},
+ stopHolidayPackLoadAction:{transactions:1,statements:3},
 };
 type Persona='group'|'multi'|'single';
 const PUBLISHED=MY_HOLIDAYS_2027.length+MY_STATE_HOLIDAYS_2027.length;
@@ -96,6 +98,10 @@ describe('0c726f32: Load Malaysia public holidays at group scale',()=>{
    if(!r.ok)continue;
    const jobs=await owner.client<{kind:string;state:string}[]>`select kind,state from bulk_job where id=${r.jobId}::uuid`;
    expect(jobs).toEqual([{kind:'holiday_pack_load',state:'queued'}]);
+   const stopped=await measure('stopHolidayPackLoadAction',persona,()=>stopHolidayPackLoadAction(r.jobId));
+   expect(stopped.result).toEqual({ok:true});
+   const [asked]=await owner.client<{stop:boolean}[]>`select cancel_requested_at is not null as stop from bulk_job where id=${r.jobId}::uuid`;
+   expect(asked.stop).toBe(true);
    // One load per tenant at a time: clear this one so the next persona's admission is measured too.
    await owner.client`delete from bulk_job where id=${r.jobId}::uuid`;
   }

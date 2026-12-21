@@ -281,7 +281,8 @@ export async function deleteShiftAction(formData: FormData) {
 
 export async function saveShiftPayAction(formData: FormData) {
   const s = await getSession();
-  const target = '/admin/attendance/settings/work-schedule-overtime';
+  // a7d320fa — the editor is section 4 of the shift's own page. The posted id only ever becomes one path segment.
+  const target = `${BASE}/${encodeURIComponent(String(formData.get('shiftId') ?? ''))}`;
   try {
     const kind = String(formData.get('differentialKind') ?? '');
     const raw = String(formData.get('differentialValue') ?? '').trim();

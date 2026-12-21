@@ -47,6 +47,7 @@ import { isCalendarDate } from '../lib/calendar-date';
  */
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type Tx, withTenant, type SessionContext } from '../db/client';
+import { queueRowUpdate } from '../db/row-write-batch';
 import { actorOf, appendEvent, subjectEmploymentForPerson } from '../db/events';
 import { company,domainEvent,employeeDependent,employeeQualification,personEmergencyContact,employeeStatutoryMy, employment, person, profileChangeRequest,profileChangeAttachment,personPhoto } from '../db/schema';
 import { assertCanDecide, assertAssignedWorkPrincipalTx, isApprovalDecisionRefusal } from './approvals';
@@ -739,7 +740,7 @@ export async function setPersonComplianceFields(
     }
     if (Object.keys(writeSet).length === 0) return { id: personId };
 
-    await tx
+    if (!queueRowUpdate(tx, person, personId, { ...writeSet, ...maritalStatusSourceReset(writeSet) })) await tx
       .update(person)
       .set({ ...writeSet, ...maritalStatusSourceReset(writeSet) })
       .where(eq(person.id, personId));

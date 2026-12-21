@@ -50,6 +50,16 @@ JOBS_DATABASE_URL=... node scripts/performance/slow-work-report.mjs --logs web.l
 
 Jobs finished before this change have totals but no `queuedMs`/`workMs`; the report says "not recorded yet".
 
+Connection waits are recorded on the same `metrics` ([decision](adr/2026-12-20-bulk-job-timeout-recording.md)). A job that
+never waited has none of these keys:
+
+| Key | Meaning |
+|---|---|
+| `connectionTimeoutLongest` | Most connection timeouts in a row in the job's life |
+| `connectionTimeoutStreak`, `connectionTimeoutAt` | The latest run of timeouts, and the retry number it was written at (an old pair is ignored) |
+| `secondConnectionRequests` | Times a unit asked for another background connection while it held every one its pool has |
+| `secondConnectionTimeouts` | How many of those requests timed out |
+
 ## Reading it
 
 Each slow row carries a likely cause from its time split:

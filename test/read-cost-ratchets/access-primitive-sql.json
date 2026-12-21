@@ -50,7 +50,7 @@
  "core/digest/daily-digest.ts | is_admin_for": 1,
  "core/employee-draft.ts | is_admin_for": 2,
  "core/employee-home-configuration.ts | is_admin_for": 2,
- "core/employee-import-set.ts | is_admin_for": 3,
+ "core/employee-import-set.ts | is_admin_for": 2,
  "core/employment-cost-allocations.ts | access_workforce_company": 2,
  "core/employment-test-record.ts | is_admin_for": 2,
  "core/entitlement-template.ts | is_admin_for": 1,

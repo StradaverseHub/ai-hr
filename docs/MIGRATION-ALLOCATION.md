@@ -8,6 +8,21 @@ Replaces the body of `app.leave_approval_cc_enqueue()` only: an event the Leave 
 "Leave helper" where it said "System". Guarded by the exact 8970 body. No table, data, policy, trigger or grant changes.
 Source reservation only; it carries no deployment authority.
 
+# Employee import: Group structure tags of a group of hires in one statement (access sweep Part 1.2 follow-up), 20 December 2026
+
+Reserve `10250_import_tag_set`, journal index `13650`, timestamp `1795495010250`, SQL SHA-256
+`29c993e7084e1a435fac48496adfe8c9d667c568ede947c5773f2b99cfed17bf`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on main `8b0d69853c`; applies after 10240 (`10240_information_documents_history_set`, never amended). Every lower
+five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher
+one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes
+and every competing reservation. Applies as the restricted owner (the owner of `assignment` and of the functions).
+
+Trigger functions and triggers only: `app.company_org_assignment_record()` (6431) restated with one early return, two new
+private functions (`app.company_org_assignment_framed`, `app.company_org_assignment_record_rows`), and the assignment
+trigger split into its INSERT and UPDATE parts beside a new statement trigger. The migration stops if the installed
+6431 bodies or the trigger differ. No table, column, index, policy, application grant or existing row changes. This entry
+carries no deployment authority.
+
 # Access sweep Part 1.3: retained documents ask the payroll history set once, 20 December 2026
 
 Reserve `10240_information_documents_history_set`, journal index `13640`, timestamp `1795495010240`, SQL SHA-256

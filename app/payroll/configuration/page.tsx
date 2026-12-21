@@ -29,7 +29,7 @@ export default async function StatutoryConfigPage({
 
   // Old deep-links: ?section=epf used to switch the single page into the EPF inline editor. The page is now
   // split into per-body sub-routes (31646c85), so bounce any legacy section link to that body's own tab.
-  if (section && (STATUTORY_BODIES as readonly string[]).includes(section) && section !== 'ot') {
+  if (section && (STATUTORY_BODIES as readonly string[]).includes(section)) {
     redirect(`${BASE}/${section}`);
   }
 
@@ -132,9 +132,8 @@ export default async function StatutoryConfigPage({
         <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {/* Rung 5c (D4): the per-body links render from the acting company's pack (its `overview`
               configuration sections) instead of a hardcoded MY body list. For MY the `overview` set is
-              epf/socso/eis/pcb/hrdf in that order — byte-identical to the old
-              `STATUTORY_BODIES.filter((b) => b !== 'ot')` grid (SKBBK is a routed section but rides the
-              SOCSO bands, so it is not independently versioned and stays out of this grid). */}
+              epf/socso/eis/pcb/hrdf/ot in that order (SKBBK is a routed section but rides the SOCSO
+              bands, so it is not independently versioned and stays out of this grid). */}
           {pack.configSections.filter((sec) => sec.overview).map((sec) => {
             const c = components[sec.key as StatutoryBody];
             return (

@@ -2,15 +2,16 @@
  * Migration 10010: sizing measurement, reported, not gated (integrator decision, 17 December 2026).
  * docs/adr/2026-12-14-access-primitive-sweep.md, 17 December amendment ("Hard precondition").
  *
- * A synchronous employee import writes one statement per row, so it leaves 4 organisation source epoch versions per
- * hire in one transaction. Statement-level bumps do not merge them. This logs the served path's per-call reads (the
+ * Until 20 December 2026 a synchronous employee import wrote one statement per row, so it left 4 organisation source
+ * epoch versions per hire in one transaction. It now saves its rows in groups (core/employee-import-set.ts), so a
+ * 1,000-hire file leaves a handful; test/employee-import-set-writes.test.ts asserts that count. This logs the served path's per-call reads (the
  * serve decision with its epoch sub-read, and the epoch row by key) in that tenant:
  * - from another connection while the import's transaction is still open (its versions cannot be pruned yet), every
  *   5 seconds, with the largest reading kept;
  * - right after a committed 1,000-hire import, before any vacuum (first read, which may prune the page, and second);
  * - again after a manual VACUUM.
- * It sizes the writer rewrite that production `precomputed` waits for. The only assertions are that the import
- * happened and the reads were measured.
+ * It sized the writer rewrite that production `precomputed` waits for, and now reports its effect. The only assertions
+ * are that the import happened and the reads were measured.
  */
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {commitEmployeeImport} from '../core/import';

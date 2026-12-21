@@ -10,14 +10,12 @@ import Link from '@/components/intent-link';
  * sub-route (server component) that loads only its own body's data and surfaces that body's own built-in
  * version record (ADR-0037 #6).
  *
- * 'ot' is deliberately NOT a tab — overtime rates are owned by the Attendance Policy screen (feedback
- * e776d17d), not statutory settings. Respect hazard H1: filter 'ot' at render sites only; never remove it
- * from STATUTORY_BODIES.
+ * 'ot' is a tab again since board a7d320fa: the statutory overtime rates came back from Attendance (e776d17d).
  */
 export async function StatutoryTabs({
   active,
 }: {
-  active: 'overview' | 'epf' | 'socso' | 'skbbk' | 'eis' | 'pcb' | 'hrdf';
+  active: 'overview' | 'epf' | 'socso' | 'skbbk' | 'eis' | 'pcb' | 'hrdf' | 'ot';
 }) {
   const t = await getTranslations('payroll.config');
   const tabs = STATUTORY_SUBMENU.map(tab=>({...tab,label:t(tab.labelKey)}));
