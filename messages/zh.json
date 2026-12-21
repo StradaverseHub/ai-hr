@@ -480,9 +480,9 @@
     "fileStructureMapping": "文件结构映射",
     "attendanceBreakdown": "考勤分解",
     "systemTesting": "系统测试",
-    "leaveHistoryImport": "休假历史数据导入",
-    "leaveBfImport": "休假结转数据导入",
-    "leaveDataImport": "休假数据导入",
+    "leaveHistoryImport": "导入休假历史",
+    "leaveBfImport": "导入休假结转",
+    "leaveDataImport": "导入休假历史",
     "myLeave": "我的休假",
     "leaveOverview": "休假申请",
     "leaveHistory": "休假申请状态",
@@ -13599,7 +13599,7 @@
       "close": "关闭",
       "import": {
         "title": "导入休假数据",
-        "description": "上传休假余额变动的 CSV 或 Excel 文件（期初余额、结转、临时额度）—— 或粘贴内容 —— 预览每一行，然后仅导入有效的行。过往的休假记录请改用“休假历史数据导入”加载。",
+        "description": "上传休假余额变动的 CSV 或 Excel 文件（期初余额、结转、临时额度）—— 或粘贴内容 —— 预览每一行，然后仅导入有效的行。过往的休假记录请改用“导入休假历史”加载。",
         "csvData": "休假数据（CSV）",
         "csvPlaceholder": "employee_id,leave_type,transaction_type,days,effective_date\nE1001,ANNUAL,adjustment,5,2026-01-01",
         "loadSample": "加载示例",
@@ -16596,9 +16596,9 @@
         "ledgerArchive": "余额记录",
         "leaveCredit": "额度",
         "leaveCreditRules": "规则",
-        "leaveHistoryImport": "休假历史数据导入",
-        "leaveBfImport": "休假结转数据导入",
-        "leaveDataImport": "休假数据导入",
+        "leaveHistoryImport": "导入休假历史",
+        "leaveBfImport": "导入休假结转",
+        "leaveDataImport": "导入休假历史",
         "leavePolicy": "假期政策",
         "employeeAssignment": "员工分配"
       }
@@ -17365,7 +17365,7 @@
       "sequenceTitle": "迁移数据的载入顺序",
       "sequence1": "先生成该休假年度的权益。",
       "sequence2": "在此载入结转数字。",
-      "sequence3": "在休假历史数据导入中载入已使用的休假。",
+      "sequence3": "在导入休假历史中载入已使用的休假。",
       "sequence4": "抽查五到十名员工，与其本人的休假余额核对。",
       "modeQuestion": "文件中的数字应当如何处理？",
       "modeQuestionHint": "更改此项会重新校验文件，因此下方显示的影响始终对应上方的选择。",
@@ -17409,7 +17409,7 @@
       "pageDescription": "从文件载入休假年度开始时的结转天数。不会创建任何休假记录，也不会扣减任何休假。"
     },
     "leaveDataImport": {
-      "title": "休假数据导入",
+      "title": "导入休假历史",
       "chooseType": "在步骤 1 选择导入类型",
       "changeType": "切换类型会清除未完成的文件和结果。",
       "noSelection": "选择类型后才能下载模板或继续。",
@@ -17425,10 +17425,11 @@
       "failed": "失败",
       "details": "详情",
       "pasted": "粘贴的数据",
-      "history": "休假历史数据导入",
-      "bf": "休假结转数据导入",
+      "history": "导入休假历史",
+      "bf": "导入休假结转",
       "pageDescription": "使用现有流程导入历史休假记录或期初结转余额。",
-      "wrongType": "此文件与所选导入类型不符。请在步骤 1 更改类型或下载对应模板。"
+      "wrongType": "此文件不是休假历史文件。结转文件请在“导入休假结转”中导入；否则请下载本页模板。",
+      "wrongTypeCarryForward": "此文件不是结转文件。休假历史文件请在“导入休假历史”中导入；否则请下载本页模板。"
     },
     "leaveCreditRegister": {
       "available": "可用",
@@ -17715,7 +17716,7 @@
         "credit": "增加",
         "debit": "扣减",
         "source_adjustment": "假期调整",
-        "source_bfImport": "假期结转数据导入",
+        "source_bfImport": "导入休假结转",
         "source_other": "其他手动记录",
         "notRecorded": "未记录",
         "reversedLine": "由 {name} 于 {date}",

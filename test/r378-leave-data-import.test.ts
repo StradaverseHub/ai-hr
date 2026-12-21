@@ -13,12 +13,22 @@ describe('selected leave import contract', () => {
     expect(() => requireLeaveImportHeaders('history', history)).not.toThrow();
     expect(() => requireLeaveImportHeaders('bf', bf)).not.toThrow();
   });
-  it('refuses wrong and conflicting files before any writes', () => {
-    expect(() => requireLeaveImportHeaders('history', bf)).toThrow('Step 1');
-    expect(() => requireLeaveImportHeaders('bf', history)).toThrow('Step 1');
-    expect(() => requireLeaveImportHeaders('history', [...history, 'B/F Days'])).toThrow();
-    expect(() => requireLeaveImportHeaders('bf', [...bf, 'Leave Start Date'])).toThrow();
-    expect(() => requireLeaveImportHeaders('unknown', bf)).toThrow('Step 1');
+  // 91a2a986 / 623cd002 — UPDATED, NOT LOOSENED: each page has a fixed type now, so the refusal names the card
+  // the file belongs on instead of a Step 1 choice that no longer exists.
+  it('refuses wrong and conflicting files before any writes, naming the right card', () => {
+    expect(() => requireLeaveImportHeaders('history', bf)).toThrow('A carry-forward file belongs on Import Carry Forward');
+    expect(() => requireLeaveImportHeaders('bf', history)).toThrow('A leave history file belongs on Import Leave History');
+    expect(() => requireLeaveImportHeaders('history', [...history, 'B/F Days'])).toThrow('Import Carry Forward');
+    expect(() => requireLeaveImportHeaders('bf', [...bf, 'Leave Start Date'])).toThrow('Import Leave History');
+    expect(() => requireLeaveImportHeaders('unknown', bf)).toThrow('Unknown leave import type');
+    for (const t of ['history', 'bf']) expect(() => requireLeaveImportHeaders(t, [])).toThrow();
+  });
+  it('each server action checks its own fixed type', async () => {
+    const { readFileSync } = await import('node:fs');
+    const history = readFileSync('app/admin/leave-config/history-import/actions.ts', 'utf8');
+    const carry = readFileSync('app/admin/leave-config/bf-import/actions.ts', 'utf8');
+    expect(history.match(/requireLeaveImportHeaders\('history', headers\)/g)).toHaveLength(2);
+    expect(carry.match(/requireLeaveImportHeaders\('bf', headers\)/g)).toHaveLength(2);
   });
   it('preserves accepted aliases, any order and unrelated extra columns', () => {
     const aliases = history.map(header => header === 'Employee No.' ? 'Employee Code' : header === 'Leave Reference' ? 'Leave Ref' : header === 'Number of Day' ? 'No of Days' : header).reverse();
