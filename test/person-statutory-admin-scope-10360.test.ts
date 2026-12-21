@@ -137,7 +137,10 @@ describe('10360: person and statutory rows follow the HR administrator\'s compan
   expect(still).toEqual({person:0,statutory:0});
   // Bounded: more than one page of ids is refused by the function; the helper sends page-sized parts instead.
   const tooMany=Array.from({length:ACTOR_NAME_LIMIT+1},()=>randomUUID());
-  await expect(withTenant(H1,tx=>tx.execute(sql`select * from app.actor_display_names(${`{${tooMany.join(',')}}`}::uuid[])`))).rejects.toThrow(/Too many actors/);
+  // Drizzle wraps the database error ("Failed query: …"); the refusal itself is the cause.
+  const refused=await withTenant(H1,tx=>tx.execute(sql`select * from app.actor_display_names(${`{${tooMany.join(',')}}`}::uuid[])`)).then(()=>null,(error:unknown)=>error as {cause?:{code?:string;message?:string}});
+  expect(refused?.cause?.code).toBe('54000');
+  expect(refused?.cause?.message).toMatch(/Too many actors/);
   expect((await withTenant(H1,tx=>actorDisplayNamesTx(tx,[...tooMany,G.userId!]))).get(G.userId!)).toBe(expected.g);
   // Not PUBLIC; the application role may run it.
   const [acl]=await owner.client<{pub:boolean;app:boolean}[]>`select exists(select 1 from pg_proc p cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
