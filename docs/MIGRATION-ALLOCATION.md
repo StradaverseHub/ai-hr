@@ -1,7 +1,7 @@
 # Leave configuration Stages 2 and 3: carry forward per entitlement table and the unpaid-leave pay item, 21 December 2026
 
 Requested `10350_entitlement_table_carry_and_unpaid_pay_item`, journal index `13750`, timestamp `1795495010350`, SQL SHA-256
-`5a41df9ca6c670a9f626306242694aa8fe4bdb985958b75ec827314e30435f7e`. Five-digit numbering. PROVISIONAL: the brief proposed
+`5e4b0927ac048e142f34b40dfe34020fca0037613afd0d688b727dd54c7adb55`. Five-digit numbering. PROVISIONAL: the brief proposed
 10340, which `node .github/ci/check-migration-collisions.mjs --local --next` reported as taken (`10340_attendance_sequential_sources`),
 so the next free slot was used. To be confirmed by the release coordinator; carries no deployment authority. Stacked on
 board a32e894e Stage 1 (PR 619), whose journal ends at `10280_ai_team_efficiency` (index `13680`); it must reach an

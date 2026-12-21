@@ -18,6 +18,10 @@ import { cancelTableCarryAction, confirmTableCarryAction } from '@/app/admin/lea
  * leave year that has not opened. The comparison shows counts, day totals and at most three anonymised examples per
  * table; never a name.
  */
+/** The summary keys are flat in the catalogue (admin.entitlementTemplates is a flat string map): `carryNone` reads
+ * `tableCarrySummaryCarryNone`. Typed, so the template literal names only keys that exist. */
+const capitalize = <K extends string>(k: K) => (k.charAt(0).toUpperCase() + k.slice(1)) as Capitalize<K>;
+
 export async function TableCarryCard({
   s,
   typeId: leaveTypeId,
@@ -39,11 +43,11 @@ export async function TableCarryCard({
   const comparison = compare ? await compareTableCarry(s, { leaveTypeId }) : null;
   const carryText = (c: TableCarry | null) => {
     const m = tableCarrySummary(c);
-    return t(`tableCarrySummary.${m.key}`, { days: m.days ?? 0, percent: m.percent ?? 0 });
+    return t(`tableCarrySummary${capitalize(m.key)}`, { days: m.days ?? 0, percent: m.percent ?? 0 });
   };
   const expiryText = (c: TableCarry | null) => {
     const m = tableCarryExpirySummary(c);
-    return t(`tableCarryExpirySummary.${m.key}`, { months: m.months ?? 0, month: m.month ?? 0, day: m.day ?? 0 });
+    return t(`tableCarrySummary${capitalize(m.key)}`, { months: m.months ?? 0, month: m.month ?? 0, day: m.day ?? 0 });
   };
   return (
     <Card>

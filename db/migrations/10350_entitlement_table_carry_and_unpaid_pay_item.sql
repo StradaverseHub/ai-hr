@@ -92,7 +92,7 @@ BEGIN
      THEN t.carry_forward_expiry_day END END AS xday
   FROM public.leave_type t
  ), seed AS (
-  SELECT r.id,
+  SELECT
    CASE
     WHEN NOT r.ruled THEN 'fixed'
     WHEN NOT (coalesce(r.pct,0) > 0 OR coalesce(r.en, r.mx > 0)) THEN 'none'

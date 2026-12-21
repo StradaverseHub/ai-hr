@@ -16487,19 +16487,15 @@
       "tableCarryCancelTitle": "保留假期类型的结转？",
       "tableCarryCancelDescription": "{year} 假期年度尚未开启，因此仍可撤回。结转将继续按假期类型自身设置进行。",
       "tableCarryCancel": "撤回切换",
-      "tableCarrySummary": {
-        "carryNone": "不结转",
-        "carryFixed": "固定：最多 {days} 天",
-        "carryFixedRanges": "固定：按服务年限段设定天数",
-        "carryPercent": "未用余额的 {percent}%",
-        "carryPercentCapped": "未用余额的 {percent}%，最多 {days} 天",
-        "carryUnset": "假期类型设置"
-      },
-      "tableCarryExpirySummary": {
-        "expiryNever": "永不到期",
-        "expiryMonths": "年度结束后 {months} 个月到期",
-        "expiryDate": "于 {day}/{month} 到期"
-      }
+      "tableCarrySummaryCarryNone": "不结转",
+      "tableCarrySummaryCarryFixed": "固定：最多 {days} 天",
+      "tableCarrySummaryCarryFixedRanges": "固定：按服务年限段设定天数",
+      "tableCarrySummaryCarryPercent": "未用余额的 {percent}%",
+      "tableCarrySummaryCarryPercentCapped": "未用余额的 {percent}%，最多 {days} 天",
+      "tableCarrySummaryCarryUnset": "假期类型设置",
+      "tableCarrySummaryExpiryNever": "永不到期",
+      "tableCarrySummaryExpiryMonths": "年度结束后 {months} 个月到期",
+      "tableCarrySummaryExpiryDate": "于 {day}/{month} 到期"
     },
     "entitlementSelection": {
       "selectButton": "选择符合资格的员工",

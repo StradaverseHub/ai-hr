@@ -16487,19 +16487,15 @@
       "tableCarryCancelTitle": "Giữ chuyển phép của loại phép?",
       "tableCarryCancelDescription": "Năm phép {year} chưa mở nên vẫn có thể rút lại. Chuyển phép sẽ tiếp tục theo cài đặt riêng của loại phép.",
       "tableCarryCancel": "Rút lại chuyển đổi",
-      "tableCarrySummary": {
-        "carryNone": "Không chuyển phép",
-        "carryFixed": "Cố định: tối đa {days} ngày",
-        "carryFixedRanges": "Cố định: số ngày theo từng khoảng thâm niên",
-        "carryPercent": "{percent}% số dư chưa dùng",
-        "carryPercentCapped": "{percent}% số dư chưa dùng, tối đa {days} ngày",
-        "carryUnset": "Cài đặt của loại phép"
-      },
-      "tableCarryExpirySummary": {
-        "expiryNever": "không hết hạn",
-        "expiryMonths": "hết hạn {months} tháng sau khi kết thúc năm",
-        "expiryDate": "hết hạn vào {day}/{month}"
-      }
+      "tableCarrySummaryCarryNone": "Không chuyển phép",
+      "tableCarrySummaryCarryFixed": "Cố định: tối đa {days} ngày",
+      "tableCarrySummaryCarryFixedRanges": "Cố định: số ngày theo từng khoảng thâm niên",
+      "tableCarrySummaryCarryPercent": "{percent}% số dư chưa dùng",
+      "tableCarrySummaryCarryPercentCapped": "{percent}% số dư chưa dùng, tối đa {days} ngày",
+      "tableCarrySummaryCarryUnset": "Cài đặt của loại phép",
+      "tableCarrySummaryExpiryNever": "không hết hạn",
+      "tableCarrySummaryExpiryMonths": "hết hạn {months} tháng sau khi kết thúc năm",
+      "tableCarrySummaryExpiryDate": "hết hạn vào {day}/{month}"
     },
     "entitlementSelection": {
       "selectButton": "Chọn nhân viên đủ điều kiện",

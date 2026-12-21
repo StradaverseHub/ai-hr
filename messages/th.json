@@ -16487,19 +16487,15 @@
       "tableCarryCancelTitle": "คงการยกยอดของประเภทการลา?",
       "tableCarryCancelDescription": "ปีวันลา {year} ยังไม่เปิด จึงยังยกเลิกได้ การยกยอดจะเป็นไปตามการตั้งค่าของประเภทการลาต่อไป",
       "tableCarryCancel": "ยกเลิกการเปลี่ยน",
-      "tableCarrySummary": {
-        "carryNone": "ไม่ยกยอด",
-        "carryFixed": "คงที่: สูงสุด {days} วัน",
-        "carryFixedRanges": "คงที่: กำหนดวันตามช่วงอายุงาน",
-        "carryPercent": "{percent}% ของยอดที่ไม่ได้ใช้",
-        "carryPercentCapped": "{percent}% ของยอดที่ไม่ได้ใช้ สูงสุด {days} วัน",
-        "carryUnset": "การตั้งค่าประเภทการลา"
-      },
-      "tableCarryExpirySummary": {
-        "expiryNever": "ไม่หมดอายุ",
-        "expiryMonths": "หมดอายุ {months} เดือนหลังสิ้นปี",
-        "expiryDate": "หมดอายุวันที่ {day}/{month}"
-      }
+      "tableCarrySummaryCarryNone": "ไม่ยกยอด",
+      "tableCarrySummaryCarryFixed": "คงที่: สูงสุด {days} วัน",
+      "tableCarrySummaryCarryFixedRanges": "คงที่: กำหนดวันตามช่วงอายุงาน",
+      "tableCarrySummaryCarryPercent": "{percent}% ของยอดที่ไม่ได้ใช้",
+      "tableCarrySummaryCarryPercentCapped": "{percent}% ของยอดที่ไม่ได้ใช้ สูงสุด {days} วัน",
+      "tableCarrySummaryCarryUnset": "การตั้งค่าประเภทการลา",
+      "tableCarrySummaryExpiryNever": "ไม่หมดอายุ",
+      "tableCarrySummaryExpiryMonths": "หมดอายุ {months} เดือนหลังสิ้นปี",
+      "tableCarrySummaryExpiryDate": "หมดอายุวันที่ {day}/{month}"
     },
     "entitlementSelection": {
       "selectButton": "เลือกพนักงานที่มีสิทธิ์",

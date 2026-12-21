@@ -16487,19 +16487,15 @@
       "tableCarryCancelTitle": "Kekalkan bawa ke hadapan jenis cuti?",
       "tableCarryCancelDescription": "Tahun cuti {year} belum dibuka, jadi ini masih boleh ditarik balik. Bawa ke hadapan akan terus mengikut tetapan jenis cuti.",
       "tableCarryCancel": "Tarik balik pertukaran",
-      "tableCarrySummary": {
-        "carryNone": "Tiada bawa ke hadapan",
-        "carryFixed": "Tetap: sehingga {days} hari",
-        "carryFixedRanges": "Tetap: hari ditetapkan bagi setiap julat perkhidmatan",
-        "carryPercent": "{percent}% daripada baki yang tidak digunakan",
-        "carryPercentCapped": "{percent}% daripada baki yang tidak digunakan, sehingga {days} hari",
-        "carryUnset": "Tetapan jenis cuti"
-      },
-      "tableCarryExpirySummary": {
-        "expiryNever": "tidak luput",
-        "expiryMonths": "luput {months} bulan selepas tahun berakhir",
-        "expiryDate": "luput pada {day}/{month}"
-      }
+      "tableCarrySummaryCarryNone": "Tiada bawa ke hadapan",
+      "tableCarrySummaryCarryFixed": "Tetap: sehingga {days} hari",
+      "tableCarrySummaryCarryFixedRanges": "Tetap: hari ditetapkan bagi setiap julat perkhidmatan",
+      "tableCarrySummaryCarryPercent": "{percent}% daripada baki yang tidak digunakan",
+      "tableCarrySummaryCarryPercentCapped": "{percent}% daripada baki yang tidak digunakan, sehingga {days} hari",
+      "tableCarrySummaryCarryUnset": "Tetapan jenis cuti",
+      "tableCarrySummaryExpiryNever": "tidak luput",
+      "tableCarrySummaryExpiryMonths": "luput {months} bulan selepas tahun berakhir",
+      "tableCarrySummaryExpiryDate": "luput pada {day}/{month}"
     },
     "entitlementSelection": {
       "selectButton": "Pilih Pekerja Layak",

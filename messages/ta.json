@@ -16487,19 +16487,15 @@
       "tableCarryCancelTitle": "விடுப்பு வகையின் முன்கொண்டு செல்லலை வைத்திருக்கவா?",
       "tableCarryCancelDescription": "{year} விடுப்பு ஆண்டு இன்னும் திறக்கப்படவில்லை, எனவே இதைத் திரும்பப் பெறலாம். முன்கொண்டு செல்லல் விடுப்பு வகையின் அமைப்பையே பின்பற்றும்.",
       "tableCarryCancel": "மாற்றத்தைத் திரும்பப் பெறு",
-      "tableCarrySummary": {
-        "carryNone": "முன்கொண்டு செல்லல் இல்லை",
-        "carryFixed": "நிலையானது: {days} நாட்கள் வரை",
-        "carryFixedRanges": "நிலையானது: சேவை வரம்பு வாரியாக நாட்கள்",
-        "carryPercent": "பயன்படுத்தாத இருப்பின் {percent}%",
-        "carryPercentCapped": "பயன்படுத்தாத இருப்பின் {percent}%, {days} நாட்கள் வரை",
-        "carryUnset": "விடுப்பு வகை அமைப்பு"
-      },
-      "tableCarryExpirySummary": {
-        "expiryNever": "காலாவதியாகாது",
-        "expiryMonths": "ஆண்டு முடிந்து {months} மாதங்களில் காலாவதியாகும்",
-        "expiryDate": "{day}/{month} அன்று காலாவதியாகும்"
-      }
+      "tableCarrySummaryCarryNone": "முன்கொண்டு செல்லல் இல்லை",
+      "tableCarrySummaryCarryFixed": "நிலையானது: {days} நாட்கள் வரை",
+      "tableCarrySummaryCarryFixedRanges": "நிலையானது: சேவை வரம்பு வாரியாக நாட்கள்",
+      "tableCarrySummaryCarryPercent": "பயன்படுத்தாத இருப்பின் {percent}%",
+      "tableCarrySummaryCarryPercentCapped": "பயன்படுத்தாத இருப்பின் {percent}%, {days} நாட்கள் வரை",
+      "tableCarrySummaryCarryUnset": "விடுப்பு வகை அமைப்பு",
+      "tableCarrySummaryExpiryNever": "காலாவதியாகாது",
+      "tableCarrySummaryExpiryMonths": "ஆண்டு முடிந்து {months} மாதங்களில் காலாவதியாகும்",
+      "tableCarrySummaryExpiryDate": "{day}/{month} அன்று காலாவதியாகும்"
     },
     "entitlementSelection": {
       "selectButton": "தகுதியான ஊழியர்களைத் தேர்ந்தெடு",

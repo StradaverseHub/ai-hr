@@ -138,6 +138,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  // employee picks from; a person keeps it through the screen (Confirm), like the other Leave Settings lists.
  "app/admin/leave-config/reasons/actions.ts":{"createLeaveReasonAction":"backlog:confirm","renameLeaveReasonAction":"backlog:confirm","setLeaveReasonActiveAction":"backlog:confirm"},
  "app/admin/leave-config/types/approval-rules-actions.ts":{"convertLeaveApprovalAssignmentsAction":"backlog:approve","previewLeaveTypeApprovalAction":"backlog:automatic","saveLeaveTypeApprovalRulesAction":"backlog:approve","searchLeaveRuleEmployeesAction":"backlog:automatic"},
+ "app/admin/leave-config/types/carry-and-payroll-actions.ts":{"cancelTableCarryAction":"backlog:approve","confirmTableCarryAction":"backlog:approve","setLeaveTypeUnpaidPayItemAction":"backlog:approve"},
  // Board 16282297 phase B: the new leave type set-up's Complete. It re-reads the Review and refuses an unfinished set-up;
  // it writes nothing, and it is the last press of a walk a person makes, like creating the type (Confirm).
  "app/admin/leave-config/types/setup/actions.ts":{"completeLeaveTypeSetupAction":"backlog:confirm"},

@@ -16487,19 +16487,15 @@
       "tableCarryCancelTitle": "Keep the leave type's carry forward?",
       "tableCarryCancelDescription": "Leave year {year} has not opened, so this can still be taken back. Carry forward will keep following the leave type's own setting.",
       "tableCarryCancel": "Take back the switch",
-      "tableCarrySummary": {
-        "carryNone": "No carry forward",
-        "carryFixed": "Fixed: up to {days} days",
-        "carryFixedRanges": "Fixed: days set per service range",
-        "carryPercent": "{percent}% of the unused balance",
-        "carryPercentCapped": "{percent}% of the unused balance, up to {days} days",
-        "carryUnset": "Leave type setting"
-      },
-      "tableCarryExpirySummary": {
-        "expiryNever": "never expires",
-        "expiryMonths": "expires {months} months after the year ends",
-        "expiryDate": "expires on {day}/{month}"
-      }
+      "tableCarrySummaryCarryNone": "No carry forward",
+      "tableCarrySummaryCarryFixed": "Fixed: up to {days} days",
+      "tableCarrySummaryCarryFixedRanges": "Fixed: days set per service range",
+      "tableCarrySummaryCarryPercent": "{percent}% of the unused balance",
+      "tableCarrySummaryCarryPercentCapped": "{percent}% of the unused balance, up to {days} days",
+      "tableCarrySummaryCarryUnset": "Leave type setting",
+      "tableCarrySummaryExpiryNever": "never expires",
+      "tableCarrySummaryExpiryMonths": "expires {months} months after the year ends",
+      "tableCarrySummaryExpiryDate": "expires on {day}/{month}"
     },
     "entitlementSelection": {
       "selectButton": "Select Eligible Employees",
