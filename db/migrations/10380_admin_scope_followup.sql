@@ -140,7 +140,7 @@ $admin_scope_10380_grants$;
 --> statement-breakpoint
 ALTER POLICY employee_tp3_rls ON public.employee_tp3
  USING (tenant_id = app.current_tenant_id() AND (((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM employment e WHERE e.person_id = employee_tp3.person_id AND e.tenant_id = app.current_tenant_id() AND e.company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])) OR NOT (person_id IN (SELECT unnest((SELECT app.employed_person_ids()))))))) OR person_id = ANY ((SELECT app.visible_person_ids())::uuid[])))
- WITH CHECK (tenant_id = app.current_tenant_id() AND ((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM employment e WHERE e.person_id = employee_tp3.person_id AND e.tenant_id = app.current_tenant_id() AND e.company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])) OR NOT (person_id IN (SELECT unnest((SELECT app.employed_person_ids())))))))));
+ WITH CHECK (tenant_id = app.current_tenant_id() AND ((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM employment e WHERE e.person_id = employee_tp3.person_id AND e.tenant_id = app.current_tenant_id() AND e.company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])) OR NOT (person_id IN (SELECT unnest((SELECT app.employed_person_ids()))))))));
 --> statement-breakpoint
 ALTER POLICY tp1_relief_rls ON public.tp1_relief
  USING (tenant_id = app.current_tenant_id() AND (((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM employment e WHERE e.person_id = tp1_relief.person_id AND e.tenant_id = app.current_tenant_id() AND e.company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])) OR NOT (person_id IN (SELECT unnest((SELECT app.employed_person_ids()))))))) OR person_id = ANY ((SELECT app.visible_person_ids())::uuid[])))
@@ -148,7 +148,7 @@ ALTER POLICY tp1_relief_rls ON public.tp1_relief
 --> statement-breakpoint
 ALTER POLICY employee_dependent_rls ON public.employee_dependent
  USING (tenant_id = app.current_tenant_id() AND (((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND NOT (person_id IN (SELECT unnest((SELECT app.employed_person_ids())))))) OR person_id = ANY ((SELECT app.visible_person_ids())::uuid[])))
- WITH CHECK (tenant_id = app.current_tenant_id() AND ((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM employment e WHERE e.person_id = employee_dependent.person_id AND e.tenant_id = app.current_tenant_id() AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])) OR NOT (person_id IN (SELECT unnest((SELECT app.employed_person_ids())))))))));
+ WITH CHECK (tenant_id = app.current_tenant_id() AND ((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM employment e WHERE e.person_id = employee_dependent.person_id AND e.tenant_id = app.current_tenant_id() AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])) OR NOT (person_id IN (SELECT unnest((SELECT app.employed_person_ids()))))))));
 --> statement-breakpoint
 ALTER POLICY person_emergency_contact_rls ON public.person_emergency_contact
  USING (tenant_id = app.current_tenant_id() AND (((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND NOT (person_id IN (SELECT unnest((SELECT app.employed_person_ids())))))) OR person_id = ANY ((SELECT app.visible_person_ids())::uuid[])))
@@ -156,7 +156,7 @@ ALTER POLICY person_emergency_contact_rls ON public.person_emergency_contact
 --> statement-breakpoint
 ALTER POLICY person_photo_rls ON public.person_photo
  USING (tenant_id = app.current_tenant_id() AND (((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND NOT (person_id IN (SELECT unnest((SELECT app.employed_person_ids())))))) OR person_id = ANY ((SELECT app.visible_person_ids())::uuid[])))
- WITH CHECK (tenant_id = app.current_tenant_id() AND ((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM employment e WHERE e.person_id = person_photo.person_id AND e.tenant_id = app.current_tenant_id() AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])) OR NOT (person_id IN (SELECT unnest((SELECT app.employed_person_ids())))))))));
+ WITH CHECK (tenant_id = app.current_tenant_id() AND ((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM employment e WHERE e.person_id = person_photo.person_id AND e.tenant_id = app.current_tenant_id() AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])) OR NOT (person_id IN (SELECT unnest((SELECT app.employed_person_ids()))))))));
 --> statement-breakpoint
 ALTER POLICY overtime_assignment_employment_read ON public.overtime_pattern_assignment_employment
  USING (tenant_id=app.current_tenant_id() AND((SELECT app.is_group_admin()) OR employment_id=ANY((SELECT app.visible_employment_ids())::uuid[]) OR app.can_admin_payroll_employment(employment_id)));
@@ -173,4 +173,4 @@ ALTER POLICY person_rls ON public.person
  WITH CHECK (tenant_id = app.current_tenant_id() AND (((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM employment e WHERE e.person_id = person.id AND e.tenant_id = app.current_tenant_id() AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])) OR NOT (id IN (SELECT unnest((SELECT app.employed_person_ids()))))))) OR app.is_self_person(id)));
 --> statement-breakpoint
 ALTER POLICY employee_statutory_my_rls ON public.employee_statutory_my
- WITH CHECK (tenant_id = app.current_tenant_id() AND ((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM employment e WHERE e.person_id = employee_statutory_my.person_id AND e.tenant_id = app.current_tenant_id() AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])) OR NOT (person_id IN (SELECT unnest((SELECT app.employed_person_ids())))))))));
+ WITH CHECK (tenant_id = app.current_tenant_id() AND ((SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM employment e WHERE e.person_id = employee_statutory_my.person_id AND e.tenant_id = app.current_tenant_id() AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])) OR NOT (person_id IN (SELECT unnest((SELECT app.employed_person_ids()))))))));
