@@ -380,6 +380,23 @@ describe('DEBUG suspend locator', () => {
       for (const [k, v] of Object.entries(el.props ?? {})) walk(v, path + '>' + name + '.' + k, depth + 1);
     };
     walk(tree, 'root', 0);
+    const wrap = (n: unknown) => createElement(NextIntlClientProvider, { locale: 'en', timeZone: 'Asia/Kuala_Lumpur', messages: CATALOGUES.en as never, children: n as never });
+    const suspends = (n: unknown) => { try { renderToStaticMarkup(wrap(n)); return false; } catch (e) { return String(e).includes('suspended'); } };
+    const found: string[] = [];
+    const hunt = (n: unknown, path: string, depth: number): void => {
+      if (depth > 80 || !n) return;
+      if (Array.isArray(n)) { n.forEach((c, i) => hunt(c, path + '[' + i + ']', depth + 1)); return; }
+      if (!isValidElement(n)) return;
+      if (!suspends(n)) return;
+      const el = n as ReactElement<Record<string, unknown>>;
+      const name = typeof el.type === 'function' ? ((el.type as { displayName?: string; name?: string }).displayName ?? (el.type as { name?: string }).name) : typeof el.type === 'string' ? el.type : String((el.type as { $$typeof?: symbol })?.$$typeof ?? el.type);
+      const kids = Object.entries(el.props ?? {}).filter(([, v]) => isValidElement(v) || Array.isArray(v));
+      const before = found.length;
+      for (const [k, v] of kids) hunt(v, path + '>' + name + '.' + k, depth + 1);
+      if (found.length === before) found.push(path + '>' + name + ' props=' + Object.keys(el.props ?? {}).join(','));
+    };
+    hunt(tree, 'root', 0);
+    console.log('DEBUG_SUSPENDER ' + JSON.stringify(found));
     console.log('DEBUG_ASYNC_NODES ' + JSON.stringify(stacks));
     try {
       const stream = await renderToReadableStream(
