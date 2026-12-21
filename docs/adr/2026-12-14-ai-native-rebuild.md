@@ -2523,3 +2523,21 @@ confirms it. The owner's preview runs again at confirm, so a month opened elsewh
 part in it and no migration is needed.
 
 The card's sealed token shares its code with the chat's card (`core/change-cards/box.ts`), each under its own domain.
+
+### P2-1 The Employees pack and the documents read
+
+Owner, 21 December 2026, asked how phase 2 should start: "Grant the catalogue line". The core Employees catalogue row
+becomes pack-backed. That one line of `packs/catalog.ts` is an approved replacement in the frozen-runtime comparison
+(`test/combined-board-baseline-restricted-upgrade.test.ts`), beside the unlock line; nothing else in the catalogue
+changes. The module stays core: never billable and never switched off, so the pack adds no menu and no switch.
+
+- `packs/employees` owns the employee document store (`employee_document`); the person and employment records stay the
+  spine every module reads and belong to no pack. Its facade wraps `core/employee-documents` unchanged.
+  `test/employees-pack-drift.test.ts` keeps new importers on the facade; the eleven files that imported the store before
+  the pack are listed and the list only shrinks.
+- One read, `employees.documents`, for administrators (Personnel): one employee's documents with title, category, type,
+  size and who added or changed them. Titles and categories pass the sensitive-label screen. The typed description, the
+  file name and the file are never offered, and opening a file stays a person's audited download. An employment the
+  caller cannot see is refused, not answered as "no documents".
+- Upload, rename, replace and delete stay on the pending list until the chat prepares them as cards and the Employee
+  service team declares an agent for them. The profile (personal details, family, bank) is the next slice.

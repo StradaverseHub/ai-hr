@@ -1,0 +1,77 @@
+[
+ {
+  "name": "employees.documents",
+  "pack": "employees",
+  "effect": "read",
+  "purpose": "The documents kept on one employee's record, newest first: each one's title, category, type, size and who added or last changed it. No file contents.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "employmentId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "employmentId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "id",
+     "disclosure": "never"
+    },
+    {
+     "path": "employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "title",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "category",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "description",
+     "disclosure": "never"
+    },
+    {
+     "path": "fileName",
+     "disclosure": "never"
+    },
+    {
+     "path": "mimeType",
+     "disclosure": "full"
+    },
+    {
+     "path": "sizeBytes",
+     "disclosure": "full"
+    },
+    {
+     "path": "uploadedBy",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "uploadedAt",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "updatedBy",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "updatedAt",
+     "disclosure": "minimum"
+    }
+   ]
+  },
+  "checkpoint": null
+ }
+]

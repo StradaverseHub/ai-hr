@@ -439,6 +439,13 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
    frozen:"  { key: 'payroll.unlock_enabled', moduleCode: 'payroll', scope: 'platform', valueType: 'boolean', defaultValue: false, defaultOnInstall: false, customerVisible: true, description: 'Allow unlocking a closed payroll run back to processed. Reverses the statutory freeze; enabling is an audited platform action.', sortOrder: 20 },\n",
    approved:"  { key: 'payroll.unlock_enabled', moduleCode: 'payroll', scope: 'tenant', valueType: 'boolean', defaultValue: false, defaultOnInstall: false, customerVisible: true, description: 'Allow unlocking a closed payroll run back to processed. Group admins control this tenant-wide setting; changes are audited.', sortOrder: 20 },\n",
   };
+  // AI-native Phase 2 (owner decision, 21 December 2026, "Grant the catalogue line"): ONE more approved line replacement. The
+  // core Employees row becomes pack-backed (packs/employees, the People and documents tool contracts' service facade); the
+  // module stays core, never billable and never switched off. Mapped back like the unlock line; nothing else may differ.
+  const employeesPackLine={
+   frozen:"  { code: 'employees', name: 'Employees', category: 'core', description: 'Person and employment records — the spine every module reads.', dependsOn: [], billable: false, isCore: true, parentModule: null, packBacked: false, sortOrder: 10 },",
+   approved:"  { code: 'employees', name: 'Employees', category: 'core', description: 'Person and employment records — the spine every module reads.', dependsOn: [], billable: false, isCore: true, parentModule: null, packBacked: true, sortOrder: 10 },",
+  };
   for(const [file,additions]of Object.entries(leafAdditions)){
    const archived=readFileSync(join(source,file),'utf8');let prepared=readFileSync(join(root,file),'utf8');
    for(const addition of additions){
@@ -451,8 +458,12 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     expect(prepared.split(unlockScopeLine.approved),'the approved unlock line occurs exactly once').toHaveLength(2);
     expect(prepared.includes(unlockScopeLine.frozen),'the frozen unlock line is replaced, not kept beside it').toBe(false);
     prepared=prepared.replace(unlockScopeLine.approved,unlockScopeLine.frozen);
+    expect(archived.split(employeesPackLine.frozen),'F8 carries the frozen Employees line exactly once').toHaveLength(2);
+    expect(prepared.split(employeesPackLine.approved),'the approved Employees line occurs exactly once').toHaveLength(2);
+    expect(prepared.includes(employeesPackLine.frozen),'the frozen Employees line is replaced, not kept beside it').toBe(false);
+    prepared=prepared.replace(employeesPackLine.approved,employeesPackLine.frozen);
    }
-   expect(withFrozenPostgresPatchHash(file,prepared,archived,root),file+' only the exact approved additive leaf (and, for the catalogue, the one approved unlock line) differs').toBe(archived);
+   expect(withFrozenPostgresPatchHash(file,prepared,archived,root),file+' only the exact approved additive leaf (and, for the catalogue, the approved unlock and Employees lines) differs').toBe(archived);
   }
   symlinkSync(realpathSync(join(root,'node_modules')),join(source,'node_modules'),'dir');
   const currentJournal=JSON.parse(readFileSync(join(root,'db/migrations/meta/_journal.json'),'utf8')) as Journal;

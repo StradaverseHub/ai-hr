@@ -51,6 +51,8 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  'payroll.start_run':'admin',
  'payroll.tax_holds':'admin',
  'payroll.unpaid_transactions':'admin',
+ // Employees: Personnel (administration).
+ 'employees.documents':'admin',
  // Attendance: the person's own requests.
  'attendance.cancel_own_request':'own_record',
  'attendance.own_requests':'own_record',
@@ -113,6 +115,8 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  // Attendance: Employee Attendance, and Application History.
  'attendance.month_summary':'/attendance',
  'attendance.applications':'/attendance/application-history',
+ // Employees: Personnel › an employee › Documents.
+ 'employees.documents':'/admin/personnel',
  // Claims: the person's own claims, drafts and limits.
  'claims.cancel_own_request':'/claims',
  'claims.own_limits':'/claims',
