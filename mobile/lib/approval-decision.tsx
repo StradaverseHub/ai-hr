@@ -106,7 +106,7 @@ export function TaskRow({ item }: { item: TaskItemV2 }) {
   return <View style={{ paddingVertical: 14, borderBottomWidth: 1, borderColor: palette.border, gap: 6 }}>
     {body}
     <Pressable accessibilityRole="link" accessibilityLabel={`${t('openOnWeb')}: ${label}`} onPress={() => openOnWeb(webPathOf(item))}
-      style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderWidth: 1, borderColor: palette.border, borderRadius: 999 }}>
+      style={{ alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center', paddingHorizontal: 12, borderWidth: 1, borderColor: palette.border, borderRadius: 999 }}>
       <Text style={{ color: palette.accent }}>{t('openOnWeb')}</Text>
     </Pressable>
   </View>;

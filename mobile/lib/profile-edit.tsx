@@ -77,7 +77,7 @@ function ChoiceField({ field, label, value, disabled, onChange }: { field: Profi
       {options.length > 12 && <TextInput accessibilityLabel={t('profileSearch')} placeholder={t('profileSearch')} value={query} onChangeText={setQuery} autoCorrect={false}
         placeholderTextColor={palette.muted} style={{ color: palette.text, minHeight: 48, borderWidth: 1, borderColor: palette.border, borderRadius: radius, padding: 12, fontSize: 16 }} />}
       {shown.map((o) => <Pressable key={o.value} accessibilityRole="radio" accessibilityLabel={o.label} accessibilityState={{ checked: o.value === value }}
-        onPress={() => { onChange(o.value); setOpen(false); setQuery(''); }} style={{ minHeight: 44, justifyContent: 'center' }}>
+        onPress={() => { onChange(o.value); setOpen(false); setQuery(''); }} style={{ minHeight: 48, justifyContent: 'center' }}>
         <Text style={{ color: o.value === value ? palette.accent : palette.text, fontSize: 16 }}>{o.label}</Text>
       </Pressable>)}
       {value !== null && !options.some((o) => o.value === value) && <Muted>{t('profileRecordedValue', { value })}</Muted>}

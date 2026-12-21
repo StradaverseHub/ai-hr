@@ -11,4 +11,17 @@ config.resolver.extraNodeModules = {
   ...config.resolver.extraNodeModules,
   zod: path.resolve(__dirname, 'node_modules/zod'),
 };
+// A store build never offers the preview catalogue (lib/company-connection.tsx ignores it), but a static import is
+// bundled whether used or not. Resolve it to an empty list so the store app does not carry the test company setup.
+if (process.env.EXPO_PUBLIC_AIHR_STORE_BUILD === '1') {
+  const previewCatalogue = path.resolve(__dirname, 'connections/profiles.json');
+  const storeCatalogue = path.resolve(__dirname, 'connections/store-catalogue.json');
+  const upstream = config.resolver.resolveRequest;
+  config.resolver.resolveRequest = (context, moduleName, platform) => {
+    const resolved = (upstream ?? context.resolveRequest)(context, moduleName, platform);
+    return resolved.type === 'sourceFile' && path.resolve(resolved.filePath) === previewCatalogue
+      ? { type: 'sourceFile', filePath: storeCatalogue }
+      : resolved;
+  };
+}
 module.exports = config;
