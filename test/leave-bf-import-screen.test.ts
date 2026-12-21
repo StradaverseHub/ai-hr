@@ -300,7 +300,8 @@ describe('db55d08a — the contract, and the computed keys the coverage guard ca
     }
     // The hint under Replace has to say what it does NOT do, or the reader is surprised by the one thing
     // the mode deliberately leaves alone.
-    expect(en.admin.leaveBfImport.mode.replace.hint).toMatch(/previous B\/F import/);
+    // 623cd002 — UPDATED: the screen is Import Carry Forward, so the hint says "a previous carry-forward import".
+    expect(en.admin.leaveBfImport.mode.replace.hint).toMatch(/previous carry-forward import/);
   });
 
   it('every reachable upload-failure message resolves for the permissive single-sheet Leave decoder', () => {

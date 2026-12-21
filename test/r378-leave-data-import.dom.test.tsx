@@ -31,7 +31,8 @@ beforeEach(() => vi.clearAllMocks());
 describe('Import Leave History (91a2a986) — history only', () => {
   it('opens straight on its steps: no Import Type to choose', () => {
     wrap(<LeaveHistoryImport runs={[]} />);
-    expect(screen.queryByRole('radio')).toBeNull();
+    // The combined screen's Import Type radios (name leaveImportType) are gone; the island's own radios stay.
+    expect(document.querySelector('input[name="leaveImportType"]')).toBeNull();
     expect(screen.queryByText(messages.admin.leaveDataImport.chooseType)).toBeNull();
     expect(screen.getByRole('textbox')).toBeInTheDocument();
   });

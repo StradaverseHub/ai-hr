@@ -176,7 +176,7 @@ describe('Leave Settings > Import Leave History and Import Carry Forward > Impor
   const {container}=wrap(await resolveAsync(await LeaveHistoryImportPage({searchParams:Promise.resolve({})})));
   expect(screen.getByRole('heading',{level:1,name:'Import Leave History'})).toBeInTheDocument();
   expect(screen.getByText(en.admin.leaveConfigHistoryImport.pageDescription)).toBeInTheDocument();
-  expect(screen.queryByRole('radio')).toBeNull();expect(screen.queryByText(en.admin.leaveDataImport.chooseType)).toBeNull();
+  expect(document.querySelector('input[name="leaveImportType"]')).toBeNull();expect(screen.queryByText(en.admin.leaveDataImport.chooseType)).toBeNull();
   expect(screen.getByText('Batch 2D84E6B0')).toBeInTheDocument();expect(screen.queryByText('Batch 7F3A2C19')).toBeNull();
   expect(screen.queryByText('bf-2026.csv')).toBeNull();
   expect(screen.getAllByText('Imported by').length).toBeGreaterThan(0);
