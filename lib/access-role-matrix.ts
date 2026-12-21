@@ -14,7 +14,7 @@ import {AccessPermissionError,type AccessCapability,type CapabilityGrant,type Co
 export const ROLE_ACTIONS=['view','add','edit','delete'] as const;
 export type RoleAction=(typeof ROLE_ACTIONS)[number];
 export type RoleMatrixCell={capabilityId:string;actions:readonly RoleAction[];requires:readonly string[]};
-export type RoleMatrixRow={key:string;module:'securityCenter'|'people'|'lifecycle'|'supportTickets';cells:readonly RoleMatrixCell[]};
+export type RoleMatrixRow={key:string;module:'securityCenter'|'people'|'lifecycle'|'supportTickets'|'aiCentre';cells:readonly RoleMatrixCell[]};
 
 export const ROLE_PERMISSION_MATRIX:readonly RoleMatrixRow[]=[
  {key:'securityPermissions',module:'securityCenter',cells:[{capabilityId:'access.configure',actions:['view','add','edit','delete'],requires:[]}]},
@@ -28,6 +28,11 @@ export const ROLE_PERMISSION_MATRIX:readonly RoleMatrixRow[]=[
  // Board 132ddc4b: one permission opens the Support Desk and every desk command (read, reply, assign, resolve, close),
  // per company scope. Delete stays unavailable: no one deletes a ticket.
  {key:'supportTickets',module:'supportTickets',cells:[{capabilityId:'support.ticket.answer',actions:['view','add','edit'],requires:[]}]},
+ // AI-native P1-7 (10280): "Workforce insights" opens a team's efficiency page and sets its standard times, for the whole
+ // group (tenant scope). Initial holders are System administrators only. Setting a standard time for a kind of work that has
+ // none adds one, and changing it edits it, so the one cell covers View, Add and Edit: a cell's actions are always adjoining
+ // columns, because the role editor draws each cell as one checkbox across them.
+ {key:'workforceInsights',module:'aiCentre',cells:[{capabilityId:'ai.workforce_insights',actions:['view','add','edit'],requires:[]}]},
 ];
 
 /** The protected recovery authority is never a matrix cell; its holders come from the real role owner. */

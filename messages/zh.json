@@ -35678,7 +35678,8 @@
         "securityCenter": "安全中心",
         "people": "人员",
         "lifecycle": "员工生命周期",
-        "supportTickets": "支持工单"
+        "supportTickets": "支持工单",
+        "aiCentre": "AI Centre"
       },
       "rows": {
         "securityPermissions": "安全与权限",
@@ -35686,7 +35687,8 @@
         "movementHistory": "异动历史",
         "profileReview": "员工变更申请审核",
         "probation": "试用期",
-        "supportTickets": "支持服务台（回复工单）"
+        "supportTickets": "支持服务台（回复工单）",
+        "workforceInsights": "劳动力洞察（团队效率）"
       },
       "help": {
         "intro": "只有系统已强制执行的操作才能勾选。[[legalEntity.oneLower]]范围适用于[[legalEntity.oneLower]]级权限。",
@@ -35695,7 +35697,8 @@
         "movementHistory": "删除已记录的异动事件。需要员工记录的编辑权限。",
         "profileReview": "决定符合条件的资料变更申请。",
         "probation": "为所有有权[[legalEntity.otherLower]]配置试用期。适用于整个客户。",
-        "supportTickets": "在支持服务台阅读、回复、分派并关闭所选[[legalEntity.otherLower]]的支持工单。HR 管理员和系统管理员默认拥有此权限。"
+        "supportTickets": "在支持服务台阅读、回复、分派并关闭所选[[legalEntity.otherLower]]的支持工单。HR 管理员和系统管理员默认拥有此权限。",
+        "workforceInsights": "打开 AI Centre 中团队的效率页面（将团队人员作为整体与其代理进行比较），并设置标准时间。适用于整个集团。默认只有系统管理员拥有此权限。"
       }
     },
     "members": {
@@ -35789,7 +35792,8 @@
       "movementDelete": "删除员工异动事件",
       "probationModule": "管理所有[[legalEntity.otherLower]]的试用期",
       "profileReview": "审核符合条件的资料更改",
-      "supportTicketAnswer": "回复所选[[legalEntity.otherLower]]的支持工单"
+      "supportTicketAnswer": "回复所选[[legalEntity.otherLower]]的支持工单",
+      "workforceInsights": "查看团队效率并设置标准时间"
     },
     "workforceReadOnly": "您可以查看此员工记录。您当前的人事权限不允许修改。",
     "workforceCommandHint": "您可以修改员工编号。此页的其他资料仅供查看。",
