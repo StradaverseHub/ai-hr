@@ -6,8 +6,8 @@
  * The fields of the leave type's first tab in two columns: on the left Name, Code, Paid and Description; on the right
  * Icon, Colour, Leave Cycle (with the event quota numbers) and "Send to payroll" (bcf3c0ce removed "Employees can
  * apply": eligibility alone decides who may apply). The category is
- * not asked: it came from the "+ Add New Leave" button that created the type (030d6d8d). The rarely changed settings
- * of that tab ("More settings") stay on the tab.
+ * not asked: it came from the "+ Add New Leave" button that created the type (030d6d8d). 808b50ea removed the tab's
+ * "More settings" section and the note here that pointed to it; "Keep this type's name from the AI" is under Name on the tab.
  *
  * NEXT CHECKS, THEN SAVES, THEN MOVES ON, and nothing is kept in the browser:
  *   1. required fields and the code's shape, here, so a blank Name never reaches the server;
@@ -248,7 +248,6 @@ export function LeaveTypeSetupBasicStep({
           </label>
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">{ts('basicMoreSettingsNote')}</p>
       <div className="flex justify-end">
         <button type="submit" className={btnPrimary} disabled={busy} data-testid="setup-next">
           {busy ? ts('saving') : ts('next')}

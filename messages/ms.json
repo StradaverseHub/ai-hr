@@ -14105,6 +14105,8 @@
       "workspaceSearchLabel": "Cari jenis cuti",
       "workspaceSearchPlaceholder": "Cari mengikut nama atau kod",
       "workspaceSearchNoMatch": "Tiada jenis cuti yang sepadan dengan carian anda.",
+      "workspaceRailCollapse": "Lipat senarai jenis cuti",
+      "workspaceRailExpand": "Buka senarai jenis cuti",
       "workspaceUnsavedDot": "Perubahan belum disimpan",
       "workspaceLeaveUnsavedTitle": "Tinggalkan tanpa menyimpan?",
       "workspaceLeaveUnsavedDescription": "Jenis cuti ini mempunyai perubahan yang belum disimpan. Jika anda keluar sekarang, perubahan itu akan hilang.",

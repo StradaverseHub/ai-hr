@@ -220,7 +220,7 @@ export type LeaveTypeTabsData = {
 /** 5bd47b9c stage 2 — an always-open Step 1 section (A Basic Information, B Visual Appearance, C Leave Cycle). */
 function Step1Section({ testId, title, children }: { testId: string; title: string; children: ReactNode }) {
   return (
-    <section data-testid={testId} className="space-y-2 rounded-lg border border-border p-3">
+    <section data-testid={testId} className="space-y-3 rounded-lg border border-border p-4">
       <h3 className="text-sm font-medium text-foreground">{title}</h3>
       {children}
     </section>
@@ -266,7 +266,7 @@ function Step1Fold({
       onChangeCapture={() => setOpen(true)}
       className="group rounded-lg border border-border"
     >
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="block text-sm font-medium text-foreground">{title}</span>
           <span data-testid={`${testId}-summary`} className="block truncate text-xs text-muted-foreground group-open:hidden">
@@ -275,7 +275,7 @@ function Step1Fold({
         </span>
         <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
-      <div className="space-y-2 border-t border-border p-3">{children}</div>
+      <div className="space-y-3 border-t border-border p-4">{children}</div>
     </details>
   );
 }
@@ -532,6 +532,8 @@ export function LeaveTypeTabs({
   // silently switch those rules off. Mirrors the service guard as a local literal.
   const codeLocked =
     (STATUTORY_APPLY_SEEDED_CODES as readonly string[]).includes(code) || code === 'EMERGENCY';
+  /** 808b50ea — the AI name card's form id: the box under Name posts with that card (HTML `form` attribute). */
+  const aiFormId = `ai-sensitive-${id}`;
 
   /** 9fc1a7ab — the steps this workspace tab draws, in walk order, and the one storage field it remembers its step
    *  in (the Leave Type and Leave Policy tabs share `leaveTypeCards:<id>`; each keeps its own field so neither moves
@@ -905,7 +907,7 @@ export function LeaveTypeTabs({
                 ) : null}
               </div>
             </CardHeader>
-            <CardContent id={`tab-identity-${id}`} className="space-y-3">
+            <CardContent id={`tab-identity-${id}`} className="space-y-4">
               <p className="text-xs text-muted-foreground">{tTabs('tabHint.identity')}</p>
               {/* F6 + F32 — code, name, paid, description, icon and colour, always shown (73cbffa1 retired the
                   Rename toggle; 5dce39eb removed Reason and Leave Unit). Keyed on the stored values so a
@@ -921,8 +923,30 @@ export function LeaveTypeTabs({
                 paid={paid}
                 icon={icon}
                 color={color}
+                aiSensitive={aiSensitive}
+                aiFormId={aiFormId}
                 updateTypeAction={updateTypeAction}
               />
+              {/* 808b50ea (owner decision 21 Dec 2026) — "Keep this type's name from the AI" left the More Settings
+                  section, which is gone, and is drawn as one line under Name in Basic Information. It is still its
+                  OWN card: this form carries the same `aiSensitivity=1` marker, `id` and preserved `name`, and the box
+                  under Name belongs to it through the HTML `form` attribute (it cannot sit inside this <form>, because
+                  the details card around it is a form too). So the details card never posts the mark, and the mark is
+                  sent, by the tab's one Save, only when the box changed. Keyed on the stored mark so a save remounts it
+                  clean. */}
+              <TabCardForm
+                kind="type"
+                key={aiSensitive ? 'ai-on' : 'ai-off'}
+                id={aiFormId}
+                data-testid="ai-sensitive-card"
+                action={updateTypeAction}
+              >
+                <input type="hidden" name="id" value={id} />
+                {/* preserve the name — this form does not edit it */}
+                <input type="hidden" name="name" value={name} />
+                {/* marker: tells the action to touch the AI sensitive mark (tri-state guard, AI-native S6b) */}
+                <input type="hidden" name="aiSensitivity" value="1" />
+              </TabCardForm>
 
               {/* F8 — the leave year cycle. Its own form and its own `yearCycle=1` marker: the cycle is
                   decided BEFORE the rules that operate inside it, and it is a property of the type. */}
@@ -1021,7 +1045,7 @@ export function LeaveTypeTabs({
 
               {/* 5bd47b9c stage 2 (owner-approved plan) — Step 1 in its final sections: A Basic Information and B Visual
                   Appearance (the identity form), C Leave Cycle, then the leave rules D-H as folding sections with a one-line
-                  summary, I Payroll Impact folded, J More Settings closed. A fold opens by itself when a card inside changes or
+                  summary, I Payroll Impact folded (808b50ea removed J More Settings; its one setting is under Name). A fold opens by itself when a card inside changes or
                   reports a problem. 0a9934e0 stage 1 built D-H, in the plan's order. The settings MOVED here from tabs 3 and 4 (each keeps its own form, marker and
                   service path), so each is edited in one place; tabs 3 and 4 show a read-only line with "Edit in Step 1". */}
               <Step1Fold testId="step1-application-limits" title={tTabs('step1Rules.limitsTitle')} summary={limitsSummary}>
@@ -1070,7 +1094,7 @@ export function LeaveTypeTabs({
                 )}
               {/* F19 — how much in ONE GO, and the unit it is read in. `maxConsecutive=1`. */}
               <div className="space-y-2 rounded-lg border border-border bg-background p-3">
-                <span className="text-xs font-medium text-muted-foreground">
+                <span className="text-sm font-medium text-foreground">
                   {t('conditionStep.maxConsecutiveTitle')}
                 </span>
                 <MaxConsecutiveForm
@@ -1126,7 +1150,7 @@ export function LeaveTypeTabs({
                   `dayTypeInclusion=1`. Always editable here: the old screen put a summary behind an
                   Edit button, which is the extra click #165baee5 removed from the criteria form. */}
               <div className="space-y-2 rounded-lg border border-border bg-background p-3">
-                <span className="text-xs font-medium text-muted-foreground">
+                <span className="text-sm font-medium text-foreground">
                   {t('dayTypeInclusion.sectionTitle')}
                 </span>
                 <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
@@ -1175,7 +1199,7 @@ export function LeaveTypeTabs({
                   limit it does not render. */}
               {code !== 'EMERGENCY' && (
                 <div className="space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">{t('backdatingSectionTitle')}</span>
+                  <span className="text-sm font-medium text-foreground">{t('backdatingSectionTitle')}</span>
                   <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
@@ -1211,7 +1235,7 @@ export function LeaveTypeTabs({
                   for Emergency Leave for the same reason as backdating. */}
               {code !== 'EMERGENCY' && (
                 <div className="space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">{t('advanceNoticeSectionTitle')}</span>
+                  <span className="text-sm font-medium text-foreground">{t('advanceNoticeSectionTitle')}</span>
                   <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
@@ -1323,44 +1347,6 @@ export function LeaveTypeTabs({
                 <p className="text-xs text-muted-foreground">{t('affectsPayrollDeductionHelp')}</p>
               </Step1Fold>
 
-              {/* 5dce39eb (owner-approved plan) — MORE SETTINGS, closed by default, at the bottom of the tab. Since
-                  bcf3c0ce it holds one setting, "Keep this type's name from the AI" (Employee Tab Placement and
-                  Employee Leave View Configuration left with the item). A closed <details> hides its children
-                  without unmounting them, so nothing inside loses what was typed when the section is folded away. */}
-              <details data-testid="more-settings" className="group rounded-lg border border-border">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-medium text-foreground [&::-webkit-details-marker]:hidden">
-                  <span>{tTabs('moreSettings.title')}</span>
-                  <ChevronDown
-                    aria-hidden
-                    className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-                  />
-                </summary>
-                <div className="space-y-3 border-t border-border p-3">
-                  <p className="text-xs text-muted-foreground">{tTabs('moreSettings.hint')}</p>
-                  {/* AI-native S6b — "Keep this type's name from the AI". MOVED here from the identity form;
-                      nothing else about it changed: the same `aiSensitivity=1` marker (so an unticked box is a
-                      real "no" and every other form leaves the mark alone), the same `aiSensitive` box, the
-                      same action and service path. Keyed on the stored mark so a save remounts it clean. */}
-                  <TabCardForm
-                    kind="type"
-                    key={aiSensitive ? 'ai-on' : 'ai-off'}
-                    action={updateTypeAction}
-                    className="space-y-2 rounded-lg bg-background p-3"
-                  >
-                    <input type="hidden" name="id" value={id} />
-                    {/* preserve the name — this form does not edit it */}
-                    <input type="hidden" name="name" value={name} />
-                    {/* marker: tells the action to touch the AI sensitive mark (tri-state guard, AI-native S6b) */}
-                    <input type="hidden" name="aiSensitivity" value="1" />
-                    <label className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" name="aiSensitive" defaultChecked={aiSensitive} className="size-4 rounded" />
-                      {t('aiSensitiveLabel')}
-                    </label>
-                    <p className="text-xs text-muted-foreground">{t('aiSensitiveHelp')}</p>
-                  </TabCardForm>
-
-                </div>
-              </details>
             </CardContent>
             <TabSaveBar />
           </Card>
@@ -1374,13 +1360,13 @@ export function LeaveTypeTabs({
             <CardHeader>
               <CardTitle>{tTabs('tab.eligibility')}</CardTitle>
             </CardHeader>
-            <CardContent id={`tab-eligibility-${id}`} className="space-y-3">
+            <CardContent id={`tab-eligibility-${id}`} className="space-y-4">
               <p className="text-xs text-muted-foreground">{tTabs('tabHint.eligibility')}</p>
               {/* F13 — the gate: gender, marital status, minimum service, probation and the eight
                   organisation-assignment axes. ONE form, ONE `eligibility=1` marker. Saving stays an
                   explicit Save: a mis-click quietly changing who may take leave is not worth one click. */}
               <div className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">{t('eligibilityTitle')}</span>
+                <span className="text-sm font-medium text-foreground">{t('eligibilityTitle')}</span>
                 <TabCardForm kind="type" action={updateTypeAction} className="space-y-3 rounded-lg bg-background p-3">
                   <input type="hidden" name="id" value={id} />
                   {/* preserve the name — this form does not edit it */}
@@ -1482,7 +1468,7 @@ export function LeaveTypeTabs({
             <CardHeader>
               <CardTitle>{stepLabel('entitlement')}</CardTitle>
             </CardHeader>
-            <CardContent id={`tab-entitlement-${id}`} className="space-y-3">
+            <CardContent id={`tab-entitlement-${id}`} className="space-y-4">
               <p className="text-xs text-muted-foreground">{view === 'policy' ? tTabs('policyTabHint.entitlement') : tTabs('tabHint.entitlement')}</p>
               {/* 6aee1d91 — THE SEPARATION THE REPORTER ASKED FOR, at the top of the tab and in the approved
                   words: tab 2 decides whether an employee may take this leave type at all; the benefit
@@ -1498,7 +1484,7 @@ export function LeaveTypeTabs({
               {/* F9 — how days are earned, and how the figure is tidied. MOVED HERE from General setting:
                   this is the first half of "how many days" and the tables below are the second. */}
               <div className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">{t('subStep.earning')}</span>
+                <span className="text-sm font-medium text-foreground">{t('subStep.earning')}</span>
                 <EarningMethodForm
                   t={t}
                   rules={rules}
@@ -1518,7 +1504,7 @@ export function LeaveTypeTabs({
               {/* F20 F21 F22 — the BALANCE rules. They were on the old Condition step's application-rule
                   grid; they are not application rules, they are what an application is measured against. */}
               <div className="space-y-2 rounded-lg border border-border bg-background p-3">
-                <span className="text-xs font-medium text-muted-foreground">{t('negativeBalanceSectionTitle')}</span>
+                <span className="text-sm font-medium text-foreground">{t('negativeBalanceSectionTitle')}</span>
                 <NegativeBalanceForm
                   t={t}
                   id={id}
@@ -1540,7 +1526,7 @@ export function LeaveTypeTabs({
                 />
               </div>
               <div className="space-y-1.5 rounded-lg border border-border bg-background p-3">
-                <span className="text-xs font-medium text-muted-foreground">{t('allowUplSectionTitle')}</span>
+                <span className="text-sm font-medium text-foreground">{t('allowUplSectionTitle')}</span>
                 <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                   <input type="hidden" name="id" value={id} />
                   {/* preserve the name — this form does not edit it */}
@@ -1582,14 +1568,14 @@ export function LeaveTypeTabs({
             <CardHeader>
               <CardTitle>{stepLabel('application')}</CardTitle>
             </CardHeader>
-            <CardContent id={`tab-application-${id}`} className="space-y-3">
+            <CardContent id={`tab-application-${id}`} className="space-y-4">
               <p className="text-xs text-muted-foreground">{tTabs('tabHint.application')}</p>
               {/* A multi-column flow rather than a grid: a grid row is as tall as its tallest card, which
                   stranded empty space under the short ones. Each card carries `break-inside-avoid`. */}
               <div className="columns-1 gap-3 md:columns-2 xl:columns-3">
                 {/* F14 — allowed durations (full day is always available). `durations=1`. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">{t('allowedDurationsLabel')}</span>
+                  <span className="text-sm font-medium text-foreground">{t('allowedDurationsLabel')}</span>
                   <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
@@ -1618,7 +1604,7 @@ export function LeaveTypeTabs({
 
                 {/* F15 — supporting document. `document=1`. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">{t('documentSectionTitle')}</span>
+                  <span className="text-sm font-medium text-foreground">{t('documentSectionTitle')}</span>
                   <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
@@ -1682,7 +1668,7 @@ export function LeaveTypeTabs({
 
                 {/* F18 — how much of this type in a YEAR. `applicationLimits=1`. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">
+                  <span className="text-sm font-medium text-foreground">
                     {t('conditionStep.applicationLimitsTitle')}
                   </span>
                   <ApplicationLimitsForm
@@ -1720,7 +1706,7 @@ export function LeaveTypeTabs({
                     whole set is REPLACED on save (a partial write is how a rule HR believes they turned
                     off stays on). The two triggers are the closed set core/leave.ts already detects. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">{t('overrideSectionTitle')}</span>
+                  <span className="text-sm font-medium text-foreground">{t('overrideSectionTitle')}</span>
                   <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
@@ -1776,7 +1762,7 @@ export function LeaveTypeTabs({
 
                 {/* F23 — may an employee double-book a date. `duplicatePolicy=1`. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">{t('duplicatePolicySectionTitle')}</span>
+                  <span className="text-sm font-medium text-foreground">{t('duplicatePolicySectionTitle')}</span>
                   <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
@@ -1820,7 +1806,7 @@ export function LeaveTypeTabs({
                 {/* F29 — the message an employee sees on the apply form. `applyNotice=1`. It is about
                     applying, so it lands here rather than in the old Custom Settings step. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
-                  <span className="text-xs font-medium text-muted-foreground">{t('applyNoticeSectionTitle')}</span>
+                  <span className="text-sm font-medium text-foreground">{t('applyNoticeSectionTitle')}</span>
                   <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
@@ -1858,7 +1844,7 @@ export function LeaveTypeTabs({
                     (dormant) and switching it back on restores them. */}
                 {!isEmergencyType && (
                   <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
-                    <span className="text-xs font-medium text-muted-foreground">{t('cancelApprovedSectionTitle')}</span>
+                    <span className="text-sm font-medium text-foreground">{t('cancelApprovedSectionTitle')}</span>
                     <p className="text-xs text-muted-foreground">{t('cancelApprovedSectionHelp')}</p>
                     <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                       <input type="hidden" name="id" value={id} />
@@ -1938,7 +1924,7 @@ export function LeaveTypeTabs({
             <CardHeader>
               <CardTitle>{tTabs('tab.approvers')}</CardTitle>
             </CardHeader>
-            <CardContent id={`tab-approvers-${id}`} className="space-y-3">
+            <CardContent id={`tab-approvers-${id}`} className="space-y-4">
               <p className="text-xs text-muted-foreground">{tTabs('tabHint.approvers')}</p>
               {/* a6fe37fc ROUND 4 — THE READ-OUT ROUND 2 DEFERRED, and the reason this tab can answer
                   its own title. Server-composed above (app/admin/leave-config/approval-readout.tsx):
@@ -1953,7 +1939,7 @@ export function LeaveTypeTabs({
                   leave type. Same form, same `partialApproval=1` marker, same column. The old screen
                   KEEPS ITS COPY this round; Round 5 is where it stops being editable in two places. */}
               <div className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">{t('partialApprovalSectionTitle')}</span>
+                <span className="text-sm font-medium text-foreground">{t('partialApprovalSectionTitle')}</span>
                 <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
                   <input type="hidden" name="id" value={id} />
                   {/* preserve the name — this form does not edit it */}
@@ -2019,9 +2005,10 @@ const asColorToken = (v: string | null): LeaveColorToken | '' =>
  * 5dce39eb (owner-approved plan) — "Reason for change" and "Leave Unit" are GONE from this form, and with them
  * the `leaveUnit=1` marker. With the select gone, a marker left behind would make every identity save write
  * 'day' over an Hour type; without it a save here leaves leave_unit untouched, so an Hour type stays Hour.
- * The event simply carries no reason. "Keep this type's name from the AI" moved to More settings at the bottom of the
- * tab, in its own form with its own `aiSensitivity=1` marker; this form no longer carries that marker, so an
- * identity save leaves the AI mark exactly as it is (absent marker = column untouched).
+ * The event simply carries no reason. "Keep this type's name from the AI" has its own form with its own
+ * `aiSensitivity=1` marker; this form never carries that marker, so an identity save leaves the AI mark exactly as it
+ * is (absent marker = column untouched). 808b50ea: its box is DRAWN here, under Name, but belongs to that other form
+ * through the HTML `form` attribute, so `new FormData(thisForm)` never includes it.
  *
  * ⚠️ WHAT REPLACED THE RENAME TOGGLE. 3ac01b97 (owner-approved plan) moved this card's Save and Discard into the tab's
  * one save bar (tab-save.tsx): Save is greyed out until something on the tab changes, the bar counts the changed
@@ -2041,6 +2028,8 @@ function LeaveTypeIdentityForm({
   paid,
   icon,
   color,
+  aiSensitive,
+  aiFormId,
   updateTypeAction,
 }: {
   id: string;
@@ -2051,6 +2040,9 @@ function LeaveTypeIdentityForm({
   paid: boolean;
   icon: string | null;
   color: string | null;
+  /** 808b50ea — the stored AI name mark, and the id of the separate card form its box under Name posts with. */
+  aiSensitive: boolean;
+  aiFormId: string;
   updateTypeAction: Action;
 }) {
   const t = useTranslations('admin.leave');
@@ -2066,7 +2058,7 @@ function LeaveTypeIdentityForm({
   // 3ac01b97 — a change to the Name, Code or Paid setting still asks "Save changes?" before the tab saves; the other
   // fields here do not.
   return (
-    <TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} action={updateTypeAction} className="space-y-3">
+    <TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} action={updateTypeAction} className="space-y-4">
       <input type="hidden" name="id" value={id} />
       {/* marker: tells the action to touch name / description / paid / code (tri-state guard) */}
       <input type="hidden" name="identity" value="1" />
@@ -2075,7 +2067,7 @@ function LeaveTypeIdentityForm({
       <input type="hidden" name="visual" value="1" />
       {/* 5bd47b9c stage 2 — A. Basic Information: Name and Code side by side (required), Description full width, Paid
           leave as a switch. Same fields, names and markers as before; only the arrangement changed. */}
-      <fieldset data-testid="step1-basic-info" className="space-y-2 rounded-lg border border-border p-3">
+      <fieldset data-testid="step1-basic-info" className="space-y-3 rounded-lg border border-border p-4">
         <legend className="px-1 text-sm font-medium text-foreground">{tTabs('step1Layout.basicTitle')}</legend>
         <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
           <Field label={t('nameLabel')} required requiredAriaLabel={tTabs('step1Layout.required')}>
@@ -2113,6 +2105,23 @@ function LeaveTypeIdentityForm({
               />
             )}
           </Field>
+          {/* 808b50ea — "Keep this type's name from the AI", one line under Name. `form={aiFormId}` makes the box part
+              of the AI card's own form (rendered beside this one), so this details card never posts it. Keyed on the
+              stored mark so a save that changes it redraws the box from what is stored. */}
+          <div data-testid="ai-sensitive-line" className="space-y-0.5 sm:col-span-2">
+            <label className="flex items-center gap-2 text-sm text-foreground">
+              <input
+                key={aiSensitive ? 'ai-on' : 'ai-off'}
+                type="checkbox"
+                name="aiSensitive"
+                form={aiFormId}
+                defaultChecked={aiSensitive}
+                className="size-4 rounded"
+              />
+              {t('aiSensitiveLabel')}
+            </label>
+            <p className="pl-6 text-xs text-muted-foreground">{t('aiSensitiveHelp')}</p>
+          </div>
           <Field label={t('descriptionLabel')} className="sm:col-span-2">
             <textarea
               name="description"
@@ -2139,7 +2148,7 @@ function LeaveTypeIdentityForm({
       </fieldset>
       {/* 5bd47b9c stage 2 — B. Visual Appearance: Icon and Colour together, a live preview, and the note that they are
           appearance only. */}
-      <fieldset data-testid="step1-visual" className="space-y-2 rounded-lg border border-border p-3">
+      <fieldset data-testid="step1-visual" className="space-y-3 rounded-lg border border-border p-4">
         <legend className="px-1 text-sm font-medium text-foreground">{tTabs('step1Layout.visualTitle')}</legend>
         <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
           <LeaveIconPicker t={t} value={selIcon} onChange={setSelIcon} color={selColor} code={code} />

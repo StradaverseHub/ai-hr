@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { ChevronDown, Search } from 'lucide-react';
+import { ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LEAVE_COLORS, LEAVE_ICONS, isLeaveColorToken, isLeaveIconKey } from '@/lib/leave-visual';
 import { LEAVE_CATEGORIES, LEAVE_CATEGORY_LABEL_KEYS, type LeaveCategory } from '@/lib/leave-category';
@@ -52,6 +52,9 @@ const unfolded = (folded: ReadonlySet<RailGroup>, group: RailGroup): ReadonlySet
   return next;
 };
 
+/** 808b50ea — where the rail's folded state is remembered (this browser only). */
+export const RAIL_FOLDED_KEY = 'leaveTypeRailFolded';
+
 /**
  * Leave Type configuration workspace (feedback c979aa8b): an internal LEFT PANEL listing every leave type
  * (colour dot / icon + name, selected one highlighted via the sidebar's aria-current + accent pattern,
@@ -99,6 +102,12 @@ const unfolded = (folded: ReadonlySet<RailGroup>, group: RailGroup): ReadonlySet
  *   · a dot marks the type with unsaved changes (reported by its tabs through LeaveTypeUnsavedContext);
  *   · choosing another type, or following a link off the page, while it holds unsaved changes asks "Leave without
  *     saving?" — Stay keeps the edits; closing or reloading the tab gets the browser's own warning.
+ *
+ * 808b50ea (owner-approved plan) — THE RAIL FOLDS AWAY, from tablet width up (phones already have the drop-down). The
+ * button beside the search folds the list to a narrow strip naming the selected leave type, and the panel beside it
+ * takes the width it gave up. Clicking the strip, or its button, opens the list again. The choice is remembered in
+ * this browser (RAIL_FOLDED_KEY). Folding only hides the list: selection, the hash, search and the unsaved-changes
+ * guard are unchanged, and the global menu is not touched.
  */
 export function LeaveTypeWorkspace({
   items,
@@ -139,6 +148,25 @@ export function LeaveTypeWorkspace({
   const hasUnsaved = Object.values(unsaved).some((n) => n > 0);
   // Set once the administrator has answered "Leave without saving", so the browser does not ask a second time.
   const leaving = useRef(false);
+  // 808b50ea — the rail folded away to a narrow strip (tablet width and up), so the settings take the full width. A
+  // per-browser UI preference, remembered in localStorage: not a business fact, never sent to the server.
+  const navId = `${railId}-nav`;
+  const [railFolded, setRailFolded] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(RAIL_FOLDED_KEY) === '1') setRailFolded(true);
+    } catch {
+      /* storage unavailable ⇒ the list starts open */
+    }
+  }, []);
+  const foldRail = (folded: boolean) => {
+    setRailFolded(folded);
+    try {
+      window.localStorage.setItem(RAIL_FOLDED_KEY, folded ? '1' : '0');
+    } catch {
+      /* storage write blocked ⇒ the fold still works, it is simply not remembered */
+    }
+  };
 
   const toggle = (group: RailGroup) =>
     setFolded((prev) => {
@@ -364,14 +392,49 @@ export function LeaveTypeWorkspace({
         </div>
       </div>
 
+      {/* 808b50ea — the folded rail: a narrow strip naming the selected type. The strip and its button open the list. */}
+      {railFolded ? (
+        <nav
+          id={navId}
+          aria-label={t('workspaceTypeListLabel')}
+          data-testid="leave-type-rail-folded"
+          className="hidden w-11 shrink-0 flex-col items-center gap-2 md:sticky md:top-4 md:flex md:max-h-[calc(100vh-2rem)] md:self-start lg:static lg:max-h-none lg:min-h-0 lg:self-stretch"
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => foldRail(false)}
+            aria-expanded={false}
+            aria-controls={navId}
+            aria-label={t('workspaceRailExpand')}
+            title={t('workspaceRailExpand')}
+            data-testid="leave-type-rail-toggle"
+            className="size-8 p-0"
+          >
+            <PanelLeftOpen aria-hidden className="size-4" />
+          </Button>
+          <button
+            type="button"
+            onClick={() => foldRail(false)}
+            title={t('workspaceRailExpand')}
+            data-testid="leave-type-rail-strip"
+            className="min-h-0 flex-1 rounded-md px-1 py-2 text-xs font-medium text-muted-foreground transition-colors [writing-mode:vertical-rl] hover:bg-accent/60 hover:text-foreground"
+          >
+            <span className="line-clamp-1">{items.find((i) => i.id === selected)?.name ?? t('workspaceTypeListLabel')}</span>
+          </button>
+        </nav>
+      ) : (
       {/* Desktop: the internal left panel — the category groups, each with its Add New Leave, then Archived. It
           stays in view (sticky) while the panel beside it scrolls through the steps. */}
       <nav
+        id={navId}
         aria-label={t('workspaceTypeListLabel')}
         className="hidden w-56 shrink-0 flex-col gap-3 md:sticky md:top-4 md:flex md:max-h-[calc(100vh-2rem)] md:self-start lg:static lg:max-h-none lg:min-h-0 lg:self-stretch"
       >
-        {/* 5bd47b9c — search by name or code. */}
-        <label className="relative block shrink-0">
+        {/* 5bd47b9c — search by name or code; 808b50ea — beside it, the button that folds the list away. */}
+        <div className="flex shrink-0 items-center gap-1">
+        <label className="relative block min-w-0 flex-1">
           <span className="sr-only">{t('workspaceSearchLabel')}</span>
           <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -384,6 +447,21 @@ export function LeaveTypeWorkspace({
             className={`${inputCls} w-full pl-8`}
           />
         </label>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => foldRail(true)}
+          aria-expanded
+          aria-controls={navId}
+          aria-label={t('workspaceRailCollapse')}
+          title={t('workspaceRailCollapse')}
+          data-testid="leave-type-rail-toggle"
+          className="size-8 shrink-0 p-0"
+        >
+          <PanelLeftClose aria-hidden className="size-4" />
+        </Button>
+        </div>
         <div ref={railRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
           {searching && shownGroups.length === 0 ? (
             <p role="status" className="px-1 py-2 text-xs text-muted-foreground">{t('workspaceSearchNoMatch')}</p>
@@ -431,6 +509,7 @@ export function LeaveTypeWorkspace({
             action, and a group is defined over these very types. */}
         {sharedGroups ? <div className="mt-auto flex flex-col gap-2">{sharedGroups}</div> : null}
       </nav>
+      )}
 
       {/* Right workspace: the selected type's step-flow panel — never swapped for the add form (8cc268c4). */}
       <div className="min-w-0 flex-1 md:border-l md:border-border md:pl-4 lg:flex lg:min-h-0 lg:flex-col lg:overflow-hidden">

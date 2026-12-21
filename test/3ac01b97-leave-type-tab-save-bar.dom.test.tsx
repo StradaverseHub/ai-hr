@@ -246,9 +246,8 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     const saveTab = saveSpy();
     const { view } = mount('en', 'identity', saveTab);
     await user.click(within(cardWith(view.container, 'payrollImpact')).getByRole('checkbox', { name: en.admin.leave.sendToPayrollLabel }));
-    // The AI mark sits in the closed More settings section (5dce39eb; since bcf3c0ce its only setting): open it.
-    await user.click(view.container.querySelector('details[data-testid="more-settings"] > summary') as HTMLElement);
-    await user.click(cardWith(view.container, 'aiSensitivity').querySelector('input[name="aiSensitive"]') as HTMLInputElement);
+    // 808b50ea — the AI box is one line under Name (More settings is gone); it posts with its own card (HTML `form`).
+    await user.click(view.container.querySelector('input[type="checkbox"][name="aiSensitive"]') as HTMLInputElement);
     await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
@@ -256,9 +255,10 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     const { leaveTypeId, cards } = saveTab.mock.calls[0][0];
     expect(leaveTypeId).toBe(LEAVE_TYPE);
     expect(cards.map((c) => c.kind)).toEqual(['type', 'type']);
-    expect(fieldsOf(cards[0])).toMatchObject({ payrollImpact: '1', sendToPayroll: 'on', name: 'Compassionate Leave' });
-    expect(fieldsOf(cards[1])).toMatchObject({ aiSensitivity: '1' });
-    expect(fieldsOf(cards[1])).not.toHaveProperty('aiSensitive');
+    // Screen order: the AI card (under Name) comes before the payroll card.
+    expect(fieldsOf(cards[0])).toMatchObject({ aiSensitivity: '1' });
+    expect(fieldsOf(cards[0])).not.toHaveProperty('aiSensitive');
+    expect(fieldsOf(cards[1])).toMatchObject({ payrollImpact: '1', sendToPayroll: 'on', name: 'Compassionate Leave' });
     // Stays on the same tab and says so.
     await waitFor(() => expect(within(visibleBar()).getByText(BAR.saved)).toBeTruthy());
     expect(panel(view.container, 'identity').hidden).toBe(false);

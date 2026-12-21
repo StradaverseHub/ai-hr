@@ -213,13 +213,13 @@ const ORDER = [
   'step1-application-timing',
   'step1-application-fields',
   'step1-payroll-impact',
-  'more-settings',
+  // 808b50ea — J More Settings is gone; its one setting is a line inside A Basic Information (pinned below).
 ] as const;
 const FOLDS = ORDER.slice(3, 9);
 const byId = (c: HTMLElement, id: string) => c.querySelector(`[data-testid="${id}"]`) as HTMLElement;
 
 describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
-  it.each(LOCALES)('%s — A to J in order, no missing message', (loc) => {
+  it.each(LOCALES)('%s — A to I in order (808b50ea removed J), no missing message', (loc) => {
     const { view, errors } = mount(loc, 'identity');
     const found = ORDER.map((id) => byId(panel(view.container, 'identity'), id));
     expect(found.every(Boolean), 'every section is on Step 1').toBe(true);
@@ -248,7 +248,8 @@ describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
     );
     expect(byId(view.container, 'step1-application-fields-summary').textContent).toContain(en.admin.leaveConfigTypes.step1Rules.required);
     expect(byId(view.container, 'step1-payroll-impact-summary').textContent).toBe(L.payrollSendOn);
-    expect((byId(view.container, 'more-settings') as HTMLDetailsElement).open).toBe(false);
+    expect(byId(view.container, 'more-settings'), '808b50ea — no More settings section').toBeNull();
+    expect(byId(view.container, 'step1-basic-info').contains(byId(view.container, 'ai-sensitive-line'))).toBe(true);
   });
 
   it('a fold opens by itself when a field inside changes', () => {

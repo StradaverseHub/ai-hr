@@ -397,13 +397,25 @@ function withMountedComponents(body: string, seen = new Set<string>()): string {
   return out;
 }
 
-/** Every `<form>` in the two new files, each with its mounted components folded in. */
+/**
+ * 808b50ea — a control drawn OUTSIDE a form that posts with it through the HTML `form` attribute (the AI name box,
+ * drawn under Name but owned by the AI card's form, `id={aiFormId}`). It belongs to that form's scope, and only to it.
+ */
+function associatedControls(body: string): string {
+  const id = body.match(/\sid=\{(\w+)\}/)?.[1];
+  if (!id) return '';
+  return [tabsSrc, formsSrc]
+    .flatMap((src) => [...src.matchAll(new RegExp(`<input[^>]*?\\sform=\\{${id}\\}[^>]*?/>`, 'g'))].map((m) => m[0]))
+    .join('\n');
+}
+
+/** Every `<form>` in the two new files, each with its mounted components (and 808b50ea's associated controls) folded in. */
 const FORM_SCOPES = [tabsSrc, formsSrc].flatMap((src) =>
   src
     .split('<form')
     .slice(1)
     .map((chunk) => chunk.slice(0, chunk.indexOf('</form>')))
-    .map((body) => ({ body, scope: withMountedComponents(body) })),
+    .map((body) => ({ body, scope: `${withMountedComponents(body)}\n${associatedControls(body)}` })),
 );
 
 const scopeCarrying = (marker: string): string | null =>
@@ -705,7 +717,9 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     expect(identityForm).not.toContain('name="leaveUnit"');
     expect(identityForm).not.toContain('name="leaveUnitValue"');
     expect(identityForm).not.toContain('name="aiSensitivity"');
-    expect(identityForm).not.toContain('name="aiSensitive"');
+    // 808b50ea — the AI box is DRAWN under Name inside this form's markup, but belongs to the AI card's own form
+    // through the HTML `form` attribute, so the identity card never posts it.
+    expect(identityForm).toMatch(/name="aiSensitive"\s+form=\{aiFormId\}/);
     expect(identityForm).not.toContain('name="reason"');
     expect(identityForm).toContain('name="id" value={id}');
     // 5bd47b9c stage 2 — the Name input gained the live-preview onChange, so its attributes sit on separate lines.
@@ -758,15 +772,15 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
  * (an Hour type stays Hour, a save with no reason still records its event) in
  * test/5dce39eb-leave-type-identity-save.test.ts.
  */
-describe('5dce39eb · tab 1 — no Reason, no Leave Unit, and a closed More settings section', () => {
+describe('5dce39eb → 808b50ea · tab 1 — no Reason, no Leave Unit, and no More settings section', () => {
   const tab1 = tabsSrc.slice(
     tabsSrc.indexOf("{drawn('identity') && ("),
     tabsSrc.indexOf("{drawn('eligibility') && ("),
   );
-  const moreStart = tab1.indexOf('<details data-testid="more-settings"');
-  const moreEnd = tab1.indexOf('</details>', moreStart);
-  const more = tab1.slice(moreStart, moreEnd);
-  const outside = tab1.slice(0, moreStart) + tab1.slice(moreEnd);
+  // 808b50ea — the AI card's own form, right after the identity form; its box is drawn under Name.
+  const aiStart = tab1.indexOf('id={aiFormId}');
+  const aiCard = tab1.slice(tab1.lastIndexOf('<form', aiStart), tab1.indexOf('</form>', aiStart));
+  const outside = tab1.slice(0, tab1.lastIndexOf('<form', aiStart)) + tab1.slice(tab1.indexOf('</form>', aiStart));
 
   it('the screen renders no Reason input and no Leave Unit control anywhere', () => {
     expect(newScreen).not.toContain('name="reason"');
@@ -775,41 +789,37 @@ describe('5dce39eb · tab 1 — no Reason, no Leave Unit, and a closed More sett
     expect(newScreen).not.toContain("t('leaveUnitLabel')");
   });
 
-  it('More settings is a <details> at the BOTTOM of tab 1, closed by default (no open attribute)', () => {
-    expect(moreStart, 'the More settings section is on tab 1').toBeGreaterThan(-1);
-    expect(moreEnd).toBeGreaterThan(moreStart);
-    const openTag = tab1.slice(moreStart, tab1.indexOf('>', moreStart));
-    expect(openTag).not.toMatch(/\bopen\b/);
-    expect(more).toContain("tTabs('moreSettings.title')");
-    // Nothing configurable follows it on the tab: it is the last section.
-    expect(tab1.slice(moreEnd)).not.toContain('<form');
+  it('808b50ea — More settings is gone: no section, no heading, no hint', () => {
+    expect(tabsSrc).not.toContain('data-testid="more-settings"');
+    expect(tabsSrc).not.toContain("tTabs('moreSettings.title')");
+    expect(tabsSrc).not.toContain("tTabs('moreSettings.hint')");
   });
 
-  it('holds only the AI box (bcf3c0ce removed Employee Tab Placement and Employee Leave View Configuration)', () => {
-    expect(more).toContain('<input type="hidden" name="aiSensitivity" value="1" />');
-    expect(more).toContain('name="aiSensitive" defaultChecked={aiSensitive}');
-    const bodies = more
-      .split('<form')
-      .slice(1)
-      .map((chunk) => chunk.slice(0, chunk.indexOf('</form>')));
-    expect(bodies).toHaveLength(1); // the AI form, and nothing else
-    for (const body of bodies) {
-      expect(body).toContain('action={updateTypeAction}');
-      expect(body).toContain('name="id" value={id}');
-      expect(body).toContain('name="name" value={name}');
-      // 3ac01b97 — no Save of its own: the tab's one save bar saves it with the tab's other changed cards.
-      expect(body).not.toContain("{t('save')}");
-    }
+  it('808b50ea — the AI card keeps its own form, marker, id and preserved name; its box is under Name', () => {
+    expect(aiStart, 'the AI card is on tab 1').toBeGreaterThan(-1);
+    expect(aiCard).toContain('<input type="hidden" name="aiSensitivity" value="1" />');
+    expect(aiCard).toContain('action={updateTypeAction}');
+    expect(aiCard).toContain('name="id" value={id}');
+    expect(aiCard).toContain('name="name" value={name}');
+    // 3ac01b97 — no Save of its own: the tab's one save bar saves it with the tab's other changed cards.
+    expect(aiCard).not.toContain("{t('save')}");
+    // The box: in the identity form's Basic Information, after Name and before Description, joined to the AI card.
+    const identity = tabsSrc.slice(tabsSrc.indexOf('function LeaveTypeIdentityForm('));
+    const nameAt = identity.indexOf('name="name"');
+    const boxAt = identity.indexOf('name="aiSensitive"');
+    expect(boxAt).toBeGreaterThan(nameAt);
+    expect(identity.slice(boxAt, boxAt + 80)).toContain('form={aiFormId}');
+    expect(identity.slice(boxAt)).toContain('defaultChecked={aiSensitive}');
   });
 
-  it('the removed settings appear nowhere on the screen, and the others stay outside the section', () => {
+  it('the removed settings appear nowhere on the screen, and the others keep their own forms', () => {
     expect(outside).not.toContain('name="aiSensitivity"');
     for (const gone of ['name="placement"', 'name="placementValue"', 'name="visibility"', 'name="employeeCanApply"', 'ViewConfigSection', 'essView_', 'formula_']) {
       expect(newScreen, gone).not.toContain(gone);
     }
     for (const marker of ['yearCycle', 'payrollImpact']) {
       expect(outside, marker).toContain(`<input type="hidden" name="${marker}" value="1" />`);
-      expect(more, marker).not.toContain(`name="${marker}"`);
+      expect(aiCard, marker).not.toContain(`name="${marker}"`);
     }
     // The one line of help that replaces them (not a setting), before Payroll Impact.
     expect(outside).toContain("tTabs('employeeAccessNote')");
@@ -868,9 +878,8 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     'tabHint.entitlement',
     'tabHint.application',
     'tabHint.approvers',
-    // 5dce39eb — the collapsed section at the bottom of tab 1.
-    'moreSettings.title',
-    'moreSettings.hint',
+    // 5dce39eb's `moreSettings.title` / `moreSettings.hint` STOOD HERE: 808b50ea removed the section, and the two keys
+    // are retired in place in all six catalogues (nothing renders them).
   ];
   it.each(LOCALES)('%s carries every admin.leaveConfigTypes key with real text', async (loc) => {
     const messages = (await import(`../messages/${loc}.json`)).default as Record<string, unknown>;

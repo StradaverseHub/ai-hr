@@ -14105,6 +14105,8 @@
       "workspaceSearchLabel": "விடுப்பு வகைகளைத் தேடு",
       "workspaceSearchPlaceholder": "பெயர் அல்லது குறியீட்டால் தேடு",
       "workspaceSearchNoMatch": "உங்கள் தேடலுக்குப் பொருந்தும் விடுப்பு வகை இல்லை.",
+      "workspaceRailCollapse": "விடுப்பு வகை பட்டியலை மடக்கு",
+      "workspaceRailExpand": "விடுப்பு வகை பட்டியலைத் திற",
       "workspaceUnsavedDot": "சேமிக்கப்படாத மாற்றங்கள்",
       "workspaceLeaveUnsavedTitle": "சேமிக்காமல் வெளியேறவா?",
       "workspaceLeaveUnsavedDescription": "இந்த விடுப்பு வகையில் சேமிக்கப்படாத மாற்றங்கள் உள்ளன. இப்போது வெளியேறினால் அவை இழக்கப்படும்.",
