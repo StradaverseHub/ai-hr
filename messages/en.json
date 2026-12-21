@@ -14617,7 +14617,9 @@
         "leaveApproveOnBehalf": "Lists only approvers in [[legalEntity.otherLower]] where you hold leave.approve_on_behalf (HR Admin and Super Admin by default). Each decision needs a note and is recorded as taken on behalf of the approver.",
         "supportTickets": "Every signed-in account can submit tickets and sees only its own tickets and drafts. The Support Desk is for people whose role has Answer support tickets (Roles and User Groups), for the [[legalEntity.otherLower]] it covers; by default HR administrators and System administrators.",
         "supportDesk": "Needs Answer support tickets (Roles and User Groups), given by default to HR administrators and System administrators. Shows only the tickets of the [[legalEntity.otherLower]] that permission covers.",
-        "payrollTransactionSubmission": "Only logins a payroll administrator granted for a [[legalEntity.oneLower]] (submitters, with the Pay Items they may key) or named as its reviewers. Submitters see their own submissions only and get no other payroll screen or data; reviewers see the submissions of their [[legalEntity.otherLower]]. Settings are for payroll administrators."
+        "payrollTransactionSubmission": "Only logins a payroll administrator granted for a [[legalEntity.oneLower]] (submitters, with the Pay Items they may key) or named as its reviewers. Submitters see their own submissions only and get no other payroll screen or data; reviewers see the submissions of their [[legalEntity.otherLower]]. Settings are for payroll administrators.",
+        "orgChart": "Everyone can open it. You see yourself; line managers and heads of department also see their reports; HR administrators see the [[legalEntity.otherLower]] they administer.",
+        "employeeMasterReports": "Needs a report permission. Without one, the reports refuse to run."
       },
       "scopedTo": "Scoped to {company} and its sub-[[legalEntity.otherLower]]",
       "screen": {
@@ -35634,6 +35636,26 @@
     },
     "builtInHelp": "This default role keeps its members from Users & roles. You can change its permissions and add more users here.",
     "details": "Role details",
+    "dataAccess": {
+      "title": "Employee data access",
+      "intro": "Who this role lets its users see. This panel is for information only; nothing here can be changed.",
+      "own": {
+        "label": "Own record",
+        "text": "Always on. Every employee sees their own records in every module.",
+        "note": "This is not a tickbox, because self-service, leave and payslips depend on it. To hide or lock individual fields, use",
+        "link": "Profile Requests"
+      },
+      "reportingLine": {
+        "label": "Reporting line",
+        "text": "Line managers and heads of department also see their reports. This follows the organisation structure, not this role."
+      },
+      "company": {
+        "label": "[[legalEntity.one]]",
+        "text": "Other employees' records only through a [[legalEntity.oneLower]]-scoped grant:",
+        "none": "None",
+        "grant": "{permission} · {scope}"
+      }
+    },
     "matrix": {
       "title": "Permissions",
       "area": "Module / sub-menu",

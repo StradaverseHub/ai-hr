@@ -155,7 +155,7 @@ export const SCREENS: readonly ScreenEntry[] = [
   {screenKey:'loginActivation',href:'/admin/users',labelKey:'admin.users.activation.screen',guard:'requireGroupAdministration',routes:['/admin/users/activation/[personId]'],hasScopeNote:true},
   {screenKey:'accessConfiguration',href:'/admin/users/access',labelKey:'accessConfiguration.title',guard:'requireAccessConfiguration',routes:['/admin/users/access','/admin/security-center/roles','/admin/security-center/roles/[groupId]'],hasScopeNote:true},
   {screenKey:'myTasks',href:'/tasks',labelKey:'nav.myTasks',guard:'scopedSession',routes:['/tasks'],hasScopeNote:true},
-  {screenKey:'employeeMasterReports',href:'/reports/employee-master',labelKey:'employeeMasterReports.title',guard:'scopedSession',routes:['/reports/employee-master','/reports/employee-master/[id]']},
+  {screenKey:'employeeMasterReports',href:'/reports/employee-master',labelKey:'employeeMasterReports.title',guard:'scopedSession',hasScopeNote:true,routes:['/reports/employee-master','/reports/employee-master/[id]']},
   {screenKey:'performanceHome',href:'/performance/home',labelKey:'nav.performanceTalent',guard:'scopedSession',routes:['/performance/home'],hasScopeNote:true},
   {screenKey:'onehrAssignments',href:'/me/performance',labelKey:'onehr.assignments',guard:'scopedSession',routes:['/performance/workspace','/performance/calibration','/performance/department','/performance/assessment/feedback/[requestId]','/performance/assessment/calibration/[sessionId]','/performance/led','/performance/calibration/talent-box'],hasScopeNote:true},
   // D-P1-32 PT-X2: the Performance & Talent employee/leader tab routes. Each page adds its tab's gate (404 when hidden).
@@ -251,7 +251,7 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/personnel'],
     hasScopeNote: true,
   },
-  { screenKey: 'orgChart', href: '/org', labelKey: 'nav.orgChart', guard: 'scopedSession', routes: ['/org'] },
+  { screenKey: 'orgChart', href: '/org', labelKey: 'nav.orgChart', guard: 'scopedSession', routes: ['/org'], hasScopeNote: true },
   {
     // a7cbd895: the /leave screen is now labelled "My Absence" in the sidebar — the matrix column
     // follows the nav label. screenKey stays 'leave' (it may key stored role configs); label-only.

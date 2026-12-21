@@ -14617,7 +14617,9 @@
         "leaveApproveOnBehalf": "仅列出您持有 leave.approve_on_behalf 权限的[[legalEntity.otherLower]]中的审批人（默认 HR 管理员和超级管理员）。每项决定都需要备注，并记录为代表审批人作出。",
         "supportTickets": "每个已登录账户都可以提交工单，并且只能看到自己的工单和草稿。支持服务台供角色拥有“回复支持工单”权限（角色和用户组）的人员使用，仅限该权限覆盖的[[legalEntity.otherLower]]；默认是 HR 管理员和系统管理员。",
         "supportDesk": "需要“回复支持工单”权限（角色和用户组），默认授予 HR 管理员和系统管理员。只显示该权限覆盖的[[legalEntity.otherLower]]的工单。",
-        "payrollTransactionSubmission": "Only logins a payroll administrator granted for a [[legalEntity.oneLower]] (submitters, with the Pay Items they may key) or named as its reviewers. Submitters see their own submissions only and get no other payroll screen or data; reviewers see the submissions of their [[legalEntity.otherLower]]. Settings are for payroll administrators."
+        "payrollTransactionSubmission": "Only logins a payroll administrator granted for a [[legalEntity.oneLower]] (submitters, with the Pay Items they may key) or named as its reviewers. Submitters see their own submissions only and get no other payroll screen or data; reviewers see the submissions of their [[legalEntity.otherLower]]. Settings are for payroll administrators.",
+        "orgChart": "所有人都可打开。你只能看到自己；直属经理和部门主管还能看到其下属；HR 管理员可看到其管理的[[legalEntity.otherLower]]。",
+        "employeeMasterReports": "需要报表权限。没有权限时，报表将拒绝运行。"
       },
       "scopedTo": "范围限定为 {company} 及其子[[legalEntity.otherLower]]",
       "screen": {
@@ -35634,6 +35636,26 @@
     },
     "builtInHelp": "此默认角色的成员来自“用户与角色”。您可以在此更改其权限并添加更多用户。",
     "details": "角色详情",
+    "dataAccess": {
+      "title": "员工数据访问",
+      "intro": "此角色的用户可以看到哪些人。此面板仅供参考，此处无法更改任何内容。",
+      "own": {
+        "label": "本人记录",
+        "text": "始终开启。每位员工都能在每个模块中查看自己的记录。",
+        "note": "这不是勾选框，因为自助服务、休假和工资单都依赖于它。如需隐藏或锁定个别字段，请使用",
+        "link": "资料变更申请"
+      },
+      "reportingLine": {
+        "label": "汇报关系",
+        "text": "直属经理和部门主管也能看到其下属。这取决于组织架构，而不是此角色。"
+      },
+      "company": {
+        "label": "[[legalEntity.one]]",
+        "text": "只有通过限定[[legalEntity.oneLower]]范围的授权才能查看其他员工的记录：",
+        "none": "无",
+        "grant": "{permission} · {scope}"
+      }
+    },
     "matrix": {
       "title": "权限",
       "area": "模块 / 子菜单",

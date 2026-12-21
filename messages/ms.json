@@ -14617,7 +14617,9 @@
         "leaveApproveOnBehalf": "Hanya menyenaraikan pelulus dalam [[legalEntity.otherLower]] di mana anda memegang leave.approve_on_behalf (HR Admin dan Super Admin secara lalai). Setiap keputusan memerlukan nota dan direkodkan sebagai dibuat bagi pihak pelulus.",
         "supportTickets": "Setiap akaun yang log masuk boleh menghantar tiket dan hanya melihat tiket serta drafnya sendiri. Meja Sokongan adalah untuk mereka yang peranannya mempunyai Jawab tiket sokongan (Peranan dan Kumpulan Pengguna), bagi [[legalEntity.otherLower]] yang diliputinya; secara lalai pentadbir HR dan Pentadbir Sistem.",
         "supportDesk": "Memerlukan Jawab tiket sokongan (Peranan dan Kumpulan Pengguna), yang diberikan secara lalai kepada pentadbir HR dan Pentadbir Sistem. Hanya menunjukkan tiket [[legalEntity.otherLower]] yang diliputi oleh kebenaran itu.",
-        "payrollTransactionSubmission": "Only logins a payroll administrator granted for a [[legalEntity.oneLower]] (submitters, with the Pay Items they may key) or named as its reviewers. Submitters see their own submissions only and get no other payroll screen or data; reviewers see the submissions of their [[legalEntity.otherLower]]. Settings are for payroll administrators."
+        "payrollTransactionSubmission": "Only logins a payroll administrator granted for a [[legalEntity.oneLower]] (submitters, with the Pay Items they may key) or named as its reviewers. Submitters see their own submissions only and get no other payroll screen or data; reviewers see the submissions of their [[legalEntity.otherLower]]. Settings are for payroll administrators.",
+        "orgChart": "Semua orang boleh membukanya. Anda melihat diri anda; pengurus barisan dan ketua jabatan juga melihat orang bawahan mereka; pentadbir HR melihat [[legalEntity.otherLower]] yang mereka tadbir.",
+        "employeeMasterReports": "Memerlukan kebenaran laporan. Tanpanya, laporan tidak akan dijalankan."
       },
       "scopedTo": "Diskopkan kepada {company} dan anak [[legalEntity.otherLower]]nya",
       "screen": {
@@ -35634,6 +35636,26 @@
     },
     "builtInHelp": "Peranan lalai ini mengekalkan ahlinya daripada Pengguna & peranan. Anda boleh menukar kebenarannya dan menambah pengguna lain di sini.",
     "details": "Butiran peranan",
+    "dataAccess": {
+      "title": "Akses data pekerja",
+      "intro": "Siapa yang boleh dilihat oleh pengguna peranan ini. Panel ini untuk maklumat sahaja; tiada apa yang boleh diubah di sini.",
+      "own": {
+        "label": "Rekod sendiri",
+        "text": "Sentiasa aktif. Setiap pekerja melihat rekod mereka sendiri dalam setiap modul.",
+        "note": "Ini bukan kotak tanda, kerana layan diri, cuti dan slip gaji bergantung padanya. Untuk menyembunyikan atau mengunci medan tertentu, gunakan",
+        "link": "Permintaan Profil"
+      },
+      "reportingLine": {
+        "label": "Garis pelaporan",
+        "text": "Pengurus barisan dan ketua jabatan juga melihat orang bawahan mereka. Ini mengikut struktur organisasi, bukan peranan ini."
+      },
+      "company": {
+        "label": "[[legalEntity.one]]",
+        "text": "Rekod pekerja lain hanya melalui pemberian akses berskop [[legalEntity.oneLower]]:",
+        "none": "Tiada",
+        "grant": "{permission} · {scope}"
+      }
+    },
     "matrix": {
       "title": "Kebenaran",
       "area": "Modul / sub-menu",
