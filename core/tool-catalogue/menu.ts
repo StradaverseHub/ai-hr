@@ -60,6 +60,7 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  // Employees: Personnel (administration).
  'employees.documents':'admin',
  'employees.update_document_details':'admin',
+ 'employees.compliance_deadlines':'admin',
  // Attendance: the person's own requests.
  'attendance.cancel_own_request':'own_record',
  'attendance.own_requests':'own_record',
@@ -125,6 +126,8 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  // Employees: Personnel › an employee › Documents.
  'employees.documents':'/admin/personnel',
  'employees.update_document_details':'/admin/personnel',
+ // Employees: Personnel, where each probation and passport is kept (P2-4).
+ 'employees.compliance_deadlines':'/admin/personnel',
  // Employees: My Profile, and Approvals.
  'employees.own_profile_gaps':'/me',
  'employees.own_profile_requests':'/me',

@@ -19,6 +19,9 @@
  * Upload, replace and delete of a document, the caller's own profile change request (its new values are the person's
  * and the form takes files) and the bank details stay on the pending list until the Employee service team's slice.
  *
+ * P2-4 adds what the Compliance team watches for one company (./compliance.ts): probations that end soon with no decision,
+ * and passports that expire soon, as dates and where each stands. No name, record id or passport detail is offered.
+ *
  * Server-only, like `./service`; packs/register-tools.ts is the one importer.
  */
 import {eq} from 'drizzle-orm';
@@ -28,7 +31,8 @@ import {employment} from '../../db/schema';
 import {defineTool,registerPackTools,type ToolContract,type ToolField,type ToolInternalRule} from '../../core/tool-contract';
 import type {DisclosureClass,FieldType} from '../../core/semantic-model/types';
 import {REJECT_PROFILE_REQUEST_STEPS,UPDATE_DOCUMENT_DETAILS_STEPS} from './changes';
-import {decideProfileChange,listEmployeeDocuments,myProfile,myProfileChangeRequests,pendingProfileTaskMetadata,updateEmployeeDocumentMeta} from './service';
+import {ComplianceCompanyRefused} from './compliance';
+import {complianceDeadlines,decideProfileChange,listEmployeeDocuments,myProfile,myProfileChangeRequests,pendingProfileTaskMetadata,updateEmployeeDocumentMeta} from './service';
 
 const f=(name:string,type:FieldType,disclosure:DisclosureClass,meaning:string,extra:Partial<Pick<ToolField,'values'|'of'|'screen'>>={}):ToolField=>
  ({name,type,disclosure,meaning,...extra});
@@ -162,8 +166,28 @@ const updateDocumentDetails=defineTool({
  output:{shape:'object',audience:'visible_scope',fields:[f('saved','boolean','full','Whether the new details are saved.')]},
 });
 
+// ── Compliance (P2-4): the deadlines one company must keep ─────────────────────
+
+const deadlines=defineTool({
+ name:'employees.compliance_deadlines',pack:'employees',effect:'read',
+ purpose:'For one company the caller administers: probations that end within 30 days with no decision for that end date, and passports that expire within 90 days, soonest first. Each is a date and where it stands; no name or passport detail.',
+ owner:'packs/employees/service.ts#complianceDeadlines',ownerFunction:complianceDeadlines,
+ input:z.strictObject({companyId:id}),
+ call:(owner,ctx,input)=>owner(ctx,{companyId:input.companyId}),
+ output:{shape:'object',audience:'admin',fields:[
+  f('today','date','full','The HR date the deadlines are counted from.'),
+  f('probations','list','full','Each probation that ends soon with no decision.',{of:[
+   f('endsOn','date','minimum','When the probation ends.'),f('overdue','boolean','full','Whether the end date has passed.'),
+   f('stage','enum','full','Where its review stands.',{values:['none','with_manager','with_hr']})]}),
+  f('moreProbations','boolean','full','Whether more probations end soon than are listed.'),
+  f('passports','list','full','Each passport that expires soon.',{of:[
+   f('expiresOn','date','minimum','When the passport expires.'),f('expired','boolean','full','Whether it has already expired.')]}),
+  f('morePassports','boolean','full','Whether more passports expire soon than are listed.')]},
+ refusals:[{code:'subject_not_authorised',when:error=>error instanceof ComplianceCompanyRefused}],
+});
+
 export const EMPLOYEES_TOOLS:readonly ToolContract[]=Object.freeze([documents,ownProfileGaps,ownProfileRequests,profileRequestsToDecide,
- rejectProfileRequest,updateDocumentDetails]);
+ rejectProfileRequest,updateDocumentDetails,deadlines]);
 
 /** Facade functions that are not tools, by name with the reason (see LEAVE_TOOL_INTERNAL): there is no pattern form. */
 export const EMPLOYEES_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([

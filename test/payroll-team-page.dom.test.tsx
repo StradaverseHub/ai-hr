@@ -99,10 +99,23 @@ describe('the Teams page',()=>{
   // No settings for it yet: only the Payroll team's panel is drawn.
   expect(document.querySelectorAll('[data-team-settings]')).toHaveLength(1);
  });
+ it('shows the Compliance team\'s one reading agent and its deadline stages with no state (P2-4)',async()=>{
+  await show();
+  const section=document.querySelector('[data-team="compliance"]') as HTMLElement,team=within(section);
+  expect(team.getByRole('heading',{name:'Compliance team'})).toBeInTheDocument();
+  expect(within(team.getByRole('list',{name:'Agents of the Compliance team'})).getAllByRole('heading').map(node=>node.textContent)).toEqual(['Watcher']);
+  expect(team.getByTestId('compliance-not-running')).toHaveTextContent(/only reads/);
+  const stages=within(section.querySelector('[data-team-loop="deadlines"]') as HTMLElement).getAllByRole('listitem');
+  expect(stages.map(item=>item.querySelector('p')?.textContent)).toEqual(['Find the deadlines','Check the documents','Follow up','Record the outcome']);
+  expect(stages.filter(item=>within(item).queryByText('A person')).map(item=>item.querySelector('p')?.textContent)).toEqual(['Follow up','Record the outcome']);
+  expect(section.querySelectorAll('[data-stage-state]')).toHaveLength(0);
+  expect(document.querySelectorAll('[data-team-settings]')).toHaveLength(1);
+ });
  it.each(['en','ms','zh','vi','ta','th'] as const)('renders in %s with every message, never naming Noveri',async locale=>{
   await show(locale);
   expect(document.querySelectorAll('[data-team="payroll"] [data-team-stage]')).toHaveLength(14);
   expect(document.querySelectorAll('[data-team="employee_service"] [data-team-stage]')).toHaveLength(6);
+  expect(document.querySelectorAll('[data-team="compliance"] [data-team-stage]')).toHaveLength(4);
   expect(document.body.textContent).not.toMatch(/Noveri|aiCentre\./);
  });
 });
