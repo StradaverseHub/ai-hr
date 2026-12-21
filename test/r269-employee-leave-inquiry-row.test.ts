@@ -365,6 +365,33 @@ afterAll(async () => {
   await closeAll();
 });
 
+describe('DEBUG suspend locator', () => {
+  it('prints the component stack of whatever suspends', async () => {
+    const tree = await settle(await EntitlementsPage({ searchParams: Promise.resolve({}) }));
+    const { renderToReadableStream } = await import('react-dom/server');
+    const stacks: string[] = [];
+    const walk = (n: unknown, path: string, depth: number): void => {
+      if (depth > 60 || !n) return;
+      if (Array.isArray(n)) { n.forEach((c, i) => walk(c, path + '[' + i + ']', depth + 1)); return; }
+      if (!isValidElement(n)) return;
+      const el = n as ReactElement<Record<string, unknown>>;
+      const name = typeof el.type === 'function' ? (el.type as { name?: string }).name : String(el.type);
+      if (isAsync(el.type)) stacks.push('UNSETTLED ASYNC ' + name + ' at ' + path);
+      for (const [k, v] of Object.entries(el.props ?? {})) walk(v, path + '>' + name + '.' + k, depth + 1);
+    };
+    walk(tree, 'root', 0);
+    console.log('DEBUG_ASYNC_NODES ' + JSON.stringify(stacks));
+    try {
+      const stream = await renderToReadableStream(
+        createElement(NextIntlClientProvider, { locale: 'en', timeZone: 'Asia/Kuala_Lumpur', messages: CATALOGUES.en as never, children: tree as never }),
+        { onError: (e: unknown, info: { componentStack?: string }) => { console.log('DEBUG_ONERROR ' + String(e) + ' STACK ' + info?.componentStack); } },
+      );
+      await stream.allReady;
+    } catch (e) { console.log('DEBUG_CATCH ' + String(e)); }
+    expect(true).toBe(true);
+  });
+});
+
 describe('5ca446db — the Entitlements page renders, for real, with no way out to the inquiry screen', () => {
   it('renders its heading and its two tabs, and carries NO link to /leave/employee-balances', async () => {
     const html = visible(
