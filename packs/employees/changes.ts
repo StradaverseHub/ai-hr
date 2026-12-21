@@ -32,6 +32,8 @@ import type {AssignedSubject} from '../../core/assistant-actions/generic-assigne
 import {PROFILE_REQUEST_REJECTION_ACTION} from '../../lib/assistant-actions/profile-request-rejection-contract';
 import {DOCUMENT_METADATA_ACTION} from '../../lib/assistant-actions/document-metadata-contract';
 import {ToolChangeInputError,ToolChangeRefusedError,type ToolChangePreview,type ToolChangeReceipt,type ToolChangeSteps,type ToolChangeSubject} from '../../core/tool-contract';
+import {isApprovalDecisionRefusal} from '../../core/approvals';
+import {EssProfileError} from '../../lib/personnel-ess-model';
 import {EmployeeDocumentError,prepareEmployeeDocumentMetadataTx} from './service';
 
 const digest=(...parts:readonly (string|null)[])=>createHash('sha256').update(JSON.stringify(parts),'utf8').digest('hex');
@@ -46,7 +48,10 @@ const inputIssue=(contract:string,path:string,message:string)=>
 /** The sources' own "needs another look" and the owners' native refusals mean the same to a card: the person does it on
  * the product's page. Any other error is a fault and is thrown. */
 const isRefusal=(error:unknown)=>error instanceof ProfileRequestRejectionUnavailable||error instanceof DocumentMetadataUnavailable
- ||error instanceof EmployeeDocumentError;
+ ||error instanceof EmployeeDocumentError
+ // The profile service's own refusals, which the rejection source passes through: a request that is the caller's own,
+ // is no longer pending, or that the caller may not decide.
+ ||error instanceof EssProfileError||isApprovalDecisionRefusal(error,'profile change');
 async function previewed(code:string,work:()=>Promise<ToolChangePreview>){
  try{return await work();}catch(error){if(isRefusal(error))return refused(code);throw error;}
 }
