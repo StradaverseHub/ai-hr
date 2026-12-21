@@ -2470,6 +2470,11 @@
         "job": "Menjawab soalan pekerja tentang rekod mereka sendiri dan mengumpul permohonan yang menunggu HR. Seorang manusia memutuskan setiap permohonan.",
         "notRunning": "Gelung pasukan ini belum berjalan. Setiap perubahan yang disediakannya menunggu pengesahan seseorang."
       },
+      "compliance": {
+        "name": "Pasukan pematuhan",
+        "job": "Memantau tarikh akhir yang perlu dipatuhi setiap [[legalEntity.oneLower]]: tempoh percubaan yang tamat tanpa keputusan, dan pasport yang akan tamat tempoh. Seorang manusia membuat susulan dan merekodkan setiap keputusan.",
+        "notRunning": "Gelung pasukan ini belum berjalan. Ia hanya membaca; susulan dan rekod keputusan kekal pada seseorang."
+      },
       "agent": {
         "preparer": {
           "name": "Penyedia",
@@ -2486,6 +2491,10 @@
         "clerk": {
           "name": "Kerani",
           "role": "Mengumpul permohonan, menyemak rekod dan menyediakan butiran dokumen untuk disahkan oleh seseorang."
+        },
+        "watcher": {
+          "name": "Pemantau",
+          "role": "Mencari tarikh akhir yang hampir tiba dan menyemak rekod yang disimpan untuknya. Ia tidak mengubah apa-apa."
         }
       },
       "loop": {
@@ -2493,7 +2502,8 @@
         "salary": "Gaji",
         "audit": "Audit",
         "questions": "Soalan",
-        "requests": "Permohonan"
+        "requests": "Permohonan",
+        "deadlines": "Tarikh akhir"
       },
       "by": {
         "agent": "Ejen AI",
@@ -2520,7 +2530,11 @@
         "gatherRequests": "Kumpul permohonan",
         "checkRecords": "Semak rekod",
         "decideRequest": "Putuskan",
-        "recordDetails": "Rekod butiran"
+        "recordDetails": "Rekod butiran",
+        "findDeadlines": "Cari tarikh akhir",
+        "checkDocuments": "Semak dokumen",
+        "followUp": "Buat susulan",
+        "recordOutcome": "Rekod keputusan"
       },
       "state": {
         "done": "Selesai",

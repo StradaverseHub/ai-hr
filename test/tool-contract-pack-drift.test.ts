@@ -72,7 +72,8 @@ const CONVERTED:Readonly<Record<string,Converted>>={
  employees:{facade:employeesFacade,pending:employeesPending,pendingFile:'test/tool-contract-coverage/employees-pending.json',
   internal:employeesInternal,internalFile:'test/tool-contract-coverage/employees-internal.json',
   // The one read refuses an employment the caller cannot see, by reading it as the caller (db/client, db/schema).
-  toolsImports:['drizzle-orm','zod','./service','./changes','../../db/client','../../db/schema','../../core/tool-contract','../../core/semantic-model/types']},
+  // P2-4: the compliance read's refusal class comes from the pack's own ./compliance.
+  toolsImports:['drizzle-orm','zod','./service','./changes','./compliance','../../db/client','../../db/schema','../../core/tool-contract','../../core/semantic-model/types']},
  leave:{facade:leaveFacade,pending:leavePending,pendingFile:'test/tool-contract-coverage/leave-pending.json',
   internal:leaveInternal,internalFile:'test/tool-contract-coverage/leave-internal.json',
   toolsImports:['zod','./service','./changes','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date','../../db/client',

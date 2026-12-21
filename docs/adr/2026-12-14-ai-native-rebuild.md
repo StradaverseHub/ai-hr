@@ -2622,3 +2622,28 @@ Teams shows it. It grants nothing, and there is no migration.
 - Not in this part: running its loops, an agent skill for it (agent skills are a closed list, and a new one is an owner
   decision with its own change), the caller's own profile change request, the bank details, and document upload,
   replace and delete.
+
+### P2-4 The Compliance team, first part, and the deadlines read
+
+One read and one team. No migration, and it grants nothing.
+
+- `employees.compliance_deadlines` (packs/employees/compliance.ts): for one company, to an administrator who may view
+  its employee records (owner, 21 Dec 2026, "Admins who can view": `app.is_admin()` then the Workforce owner's company
+  check, which replaced a per-row admin check in batch24), the
+  probations that end within 30 days with no decision for that end date, and the passports that expire within 90 days,
+  soonest first, at most 100 of each. Each is a date and where it stands: a probation's review is not started, with the
+  manager or with HR, and whether the date has passed. No name, record id or passport detail is offered, and the dates
+  are held (`minimum`), not sent as written. The person opens the employee's record in Personnel to act.
+- Probations come from their one owner, `probationDecisionFacts` in core/employment-review.ts, with the probation-ending
+  loop's own rule for "decided" (a decision recorded for the current end date). A resignation that is pending or an
+  ended employment is left out. Passports are the recorded expiry on the employee's statutory record, read as the
+  caller under row-level security. "Today" is the HR date.
+- Only an administrator of the company may read it, and the database decides that (`app.is_admin_for`). Anyone else,
+  and a company that does not exist, is refused rather than answered as empty.
+- The Compliance team (`COMPLIANCE_TEAM`): one agent, the Watcher, which only reads, and one loop, Deadlines, of four
+  stages. It finds the deadlines and checks the records kept for them; following up and recording the outcome (the
+  probation decision on its review, a renewed passport's details) are a person's, with no tool. Its loop does not run
+  yet, so the Teams page shows its stages with no state, and it has no settings (`TEAM_KEYS` stays Payroll only).
+- The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
+  approval of these fields; the standing approval covers no field change.
+- Not in this part: running the loop, reminders to the employee or manager, work permits and contracts ending.
