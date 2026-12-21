@@ -20,5 +20,5 @@ export {
 } from '../../core/employee-documents';
 export { complianceDeadlines } from './compliance';
 export {
-  decideProfileChange, myProfile, myProfileChangeRequests, pendingProfileTaskMetadata,
+  decideProfileChange, myProfile, myProfileChangeRequests, pendingProfileTaskMetadata, requestProfileChange,
 } from '../../core/profile';
