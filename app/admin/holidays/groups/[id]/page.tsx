@@ -36,10 +36,15 @@ export default async function EditHolidayGroupPage({
   // 0e276da0 — what THIS calendar would cost the staff of any location attached to it. Only a
   // stand-alone (Custom) calendar can cost anything, so the component renders nothing for the others.
   const thisCoverage = coverage.find((c) => c.groupId === id);
-  // Only parentless groups (excluding self) may be a parent (single-level nesting — service-enforced too).
-  const parentCandidates = groups
-    .filter((g) => !g.parentGroupId && g.id !== id)
-    .map((g) => ({ id: g.id, name: g.name }));
+  // 66b9acc6 (stage 2) — the stored automatic rule, only to say what an unsaved year follows (D1): the parent's when
+  // the group has one. No control edits it any more.
+  const parent = group.parentGroupId ? groups.find((g) => g.id === group.parentGroupId) : undefined;
+  const ruleSource = parent ?? group;
+  const automaticRule = {
+    archetype: ruleSource.archetype ?? 'standard',
+    states: (ruleSource.states as string[] | null) ?? [],
+    parentName: parent?.name ?? null,
+  };
 
   return (
     <div className={pageWideCls}>
@@ -56,13 +61,10 @@ export default async function EditHolidayGroupPage({
           code: group.code,
           description: group.description,
           active: group.active,
-          states: (group.states as string[]) ?? [],
-          archetype: group.archetype ?? 'standard',
-          parentGroupId: group.parentGroupId,
         }}
         holidays={holidays}
         selectedIds={selectedIds}
-        parentCandidates={parentCandidates}
+        automaticRule={automaticRule}
       />
     </div>
   );

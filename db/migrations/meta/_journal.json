@@ -8989,6 +8989,13 @@
       "when": 1795495010270,
       "tag": "10270_ai_team_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 13720,
+      "version": "7",
+      "when": 1795495010320,
+      "tag": "10320_holiday_group_year_ticks",
+      "breakpoints": true
     }
   ]
 }

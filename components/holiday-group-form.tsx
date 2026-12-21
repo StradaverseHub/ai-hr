@@ -2,7 +2,6 @@ import { ActionButton } from '@/components/ui/action-button';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { Card, Field, SectionHeader, btnPrimary, inputCls } from '@/components/ui';
-import { countryPacks } from '@/localization/registry';
 import { groupHolidaySets, type HolidaySet } from '@/lib/holiday-sets';
 import { HolidayGroupYearPicker, type HolidayGroupPickerYear } from '@/components/holiday-group-year-picker';
 
@@ -27,56 +26,59 @@ export type HolidayGroupFormValue = {
   code: string | null;
   description: string | null;
   active: boolean;
-  states: string[];
+};
+
+/** 66b9acc6 (stage 2) — what a year the group has NOT saved still gives (owner decision D1): the stored automatic
+ *  rule, read only to say it in words. The parent's Kind and states when the group has a parent; a new group has none. */
+export type HolidayGroupAutomaticRule = {
   archetype: string;
-  parentGroupId: string | null;
+  states: string[];
+  parentName: string | null;
 };
 
 /**
  * 66b8f5a8 — the dedicated Holiday Group add/edit form (shared by /groups/new and /groups/[id]).
- * Section 1 (Holiday group information): code, name, description, status — PLUS the state engine controls
- * (member states, kind, parent group) which are KEPT so Malaysian state auto-resolution + parent-to-child
- * inheritance keep working (the plan's compliance decision). Section 2 (Holiday selection): the reporter's
- * tick-list — every master holiday with a checkbox; ticked holidays are UNIONed with the automatic
- * state/archetype/inheritance result at resolution.
+ * Section 1 (Holiday group information): code, name, description, status. Section 2 (Holiday selection): the
+ * reporter's tick-list — every master holiday with a checkbox.
  *
  * 66b9acc6 (stage 1) — screens only, nobody's holidays change:
  *   · Both pages are full width (pageWideCls), not a max-w-4xl column.
  *   · The tick list is grouped by year (components/holiday-group-year-picker.tsx): folding sections, "x of y
  *     selected", per-year Select all / Deselect all as client-side helpers, the same `holidayIds` post. A holiday
  *     for several states shows once with its states; each line says National, its states, or its fixed scope.
- *   · Kind, Parent Group and Member States STAY (removing them changes who gets which holiday — stage 2, which needs
- *     owner decisions), inside a box labelled "Automatic holidays (being retired in Stage 2)". Their field names and
- *     values are unchanged, so the actions and the service read exactly what they read before.
+ *
+ * 66b9acc6 (stage 2; owner decisions D1–D3, 21 Dec 2026) — the Kind, Parent Group and Member States controls are gone.
+ * A group is the holidays ticked for each year: a saved year is exactly its ticks plus the group's own extra days
+ * (core/holidays.ts). Migration 10320 wrote every group's existing calendar in as ticks, so the page opens with what
+ * each year already gave. A year with nothing ticked says "Not set up yet" and what its employees follow meanwhile
+ * (the stored rule, `automaticRule`); a ticked year short of 11 public holidays carries the s.60D warning.
  */
 export async function HolidayGroupForm({
   action,
   value,
   holidays,
   selectedIds,
-  parentCandidates,
+  automaticRule,
 }: {
   action: (formData: FormData) => void | Promise<void>;
   value: HolidayGroupFormValue;
   holidays: PickableHoliday[];
   selectedIds: string[];
-  parentCandidates: { id: string; name: string }[];
+  automaticRule: HolidayGroupAutomaticRule;
 }) {
   const t = await getTranslations('admin.holidayGroups');
   const th = await getTranslations('admin.holidays');
   const selected = new Set(selectedIds);
-  // Rung 5b (ADR-0080 D4/D6): the member-state options come from the registered packs' state
-  // vocabulary (the rung-5a countryPacks() union pattern for tenant-level reads with no acting
-  // company — MY-only today, so byte-identical to the old MY_STATES import). Order is the packs'
-  // declared order.
-  const stateOptions = countryPacks().flatMap((p) => p.states);
-
-  const ARCHETYPES = ['standard', 'extended', 'custom'] as const;
-  const archetypeLabel: Record<(typeof ARCHETYPES)[number], string> = {
-    standard: t('archetype.standard'),
-    extended: t('archetype.extended'),
-    custom: t('archetype.custom'),
-  };
+  // 66b9acc6 (stage 2) — what an unsaved year follows, in words (D1).
+  const followRule =
+    automaticRule.archetype === 'custom'
+      ? t('notSetUpRuleCustom')
+      : automaticRule.states.length
+        ? t('notSetUpRuleStates', { states: automaticRule.states.join(', ') })
+        : t('notSetUpRuleNational');
+  const notSetUp = automaticRule.parentName
+    ? t('notSetUpParent', { parent: automaticRule.parentName, rule: followRule })
+    : t('notSetUp', { rule: followRule });
   const HOLIDAY_TYPES = ['public', 'company', 'optional'] as const;
   const typeLabel: Record<(typeof HOLIDAY_TYPES)[number], string> = {
     public: th('holidayType.public'),
@@ -85,9 +87,6 @@ export async function HolidayGroupForm({
   };
   const typeOf = (v: string): (typeof HOLIDAY_TYPES)[number] =>
     (HOLIDAY_TYPES as readonly string[]).includes(v) ? (v as (typeof HOLIDAY_TYPES)[number]) : 'public';
-  const currentArchetype = (ARCHETYPES as readonly string[]).includes(value.archetype)
-    ? (value.archetype as (typeof ARCHETYPES)[number])
-    : 'standard';
 
   // 66b9acc6 — one line per holiday SET (2f9fa1de), grouped by the year of its date, oldest year first. listHolidays
   // orders by date, so each year's lines stay in date order. The scope label is the Holidays list's own: a company or
@@ -112,6 +111,7 @@ export async function HolidayGroupForm({
       name: h.name,
       scopeLabel: scopeLabelOf(h),
       typeLabel: typeLabel[typeOf(h.holidayType)],
+      isPublic: typeOf(h.holidayType) === 'public',
     });
   }
   const years = [...byYear.values()].sort((x, y) => x.year.localeCompare(y.year));
@@ -146,54 +146,6 @@ export async function HolidayGroupForm({
             {t('activeLabel')}
           </label>
         </div>
-        {/* State engine controls — KEPT for Malaysian state auto-resolution + inheritance (66b9acc6: retired in
-            stage 2, which needs owner decisions; until then they sit in their own labelled box). */}
-        <fieldset
-          className="mx-4 mb-4 rounded-md border border-dashed border-border px-4 pb-4 pt-2"
-          data-testid="holiday-group-automatic-box"
-        >
-          <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {t('automaticBoxTitle')}
-          </legend>
-          <p className="mb-3 text-xs text-muted-foreground">{t('automaticBoxHint')}</p>
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-            <Field label={t('archetypeLabel')}>
-              <select name="archetype" defaultValue={currentArchetype} className={inputCls}>
-                {ARCHETYPES.map((a) => (
-                  <option key={a} value={a}>
-                    {archetypeLabel[a]}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label={t('parentGroupLabel')}>
-              <select name="parentGroupId" defaultValue={value.parentGroupId ?? ''} className={inputCls}>
-                <option value="">{t('parentGroupNone')}</option>
-                {parentCandidates
-                  .filter((p) => p.id !== value.id)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-              </select>
-            </Field>
-            <Field label={t('statesLabel')}>
-              <select name="states" multiple defaultValue={value.states} className={`${inputCls} h-32`}>
-                {stateOptions.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
-          <ul className="mt-3 space-y-1 text-xs text-muted-foreground">
-            <li>{t('archetypeHint')}</li>
-            <li>{t('parentGroupHint')}</li>
-            <li>{t('statesHint')}</li>
-          </ul>
-        </fieldset>
       </Card>
 
       {/* Section 2 — Holiday selection (tick-list) */}
@@ -219,6 +171,8 @@ export async function HolidayGroupForm({
               selectedOfTemplate: t('yearSelectedOf', { selected: '{selected}', total: '{total}' }),
               selectAllYearTemplate: t('yearSelectAllAria', { year: '{year}' }),
               deselectAllYearTemplate: t('yearDeselectAllAria', { year: '{year}' }),
+              notSetUp,
+              fewPublicTemplate: t('yearFewPublic', { count: '{count}', year: '{year}' }),
             }}
           />
         )}

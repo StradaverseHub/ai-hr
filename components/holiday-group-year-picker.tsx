@@ -24,6 +24,11 @@ import { cn } from '@/lib/utils';
  * indeterminate and, until someone clicks it, posts exactly the rows that were ticked — nothing selected before is
  * dropped by opening and saving the page.
  *
+ * 66b9acc6 (stage 2) — A YEAR IS WHAT IS TICKED IN IT. A year with nothing ticked is not set up: it says so and names
+ * what its employees follow meanwhile (the group's older automatic rule, owner decision D1), and the moment one box
+ * is ticked that text goes, because saving makes the year exactly its ticks. A year with ticks but fewer than 11
+ * public holiday dates carries the s.60D warning (it does not block saving).
+ *
  * Presentation only: every word arrives translated from the server form (components/holiday-group-form.tsx).
  */
 
@@ -37,6 +42,8 @@ export type HolidayGroupPickerLine = {
   /** "National", the states of the set, or a company / holiday-group scope — resolved on the server. */
   scopeLabel: string;
   typeLabel: string;
+  /** 66b9acc6 (stage 2) — a Public Holiday line: counts toward the s.60D minimum of 11 dates a year. */
+  isPublic?: boolean;
 };
 
 export type HolidayGroupPickerYear = { year: string; lines: HolidayGroupPickerLine[] };
@@ -54,7 +61,14 @@ export type HolidayGroupPickerLabels = {
   /** "Select all holidays of {year}" etc. — accessible names for the year buttons, placeholder filled here. */
   selectAllYearTemplate: string;
   deselectAllYearTemplate: string;
+  /** 66b9acc6 (stage 2) — shown on a year with nothing ticked: "Not set up yet: employees follow …". */
+  notSetUp?: string;
+  /** "Only {count} public holidays are ticked for {year} …" with both placeholders left in; filled here. */
+  fewPublicTemplate?: string;
 };
+
+/** s.60D: at least 11 gazetted public holidays a year. */
+export const MINIMUM_PUBLIC_HOLIDAYS = 11;
 
 export function HolidayGroupYearPicker({
   years,
@@ -102,6 +116,9 @@ export function HolidayGroupYearPicker({
           const picked = y.lines.filter((l) => l.ids.some((id) => selected.has(id))).length;
           const isOpen = open.has(y.year);
           const panelId = `holiday-group-year-${y.year}`;
+          const publicDates = new Set(
+            y.lines.filter((l) => l.isPublic && l.ids.some((id) => selected.has(id))).map((l) => l.holidayDate),
+          ).size;
           return (
             <section key={y.year} data-testid={`holiday-group-year-${y.year}`} aria-label={y.year}>
               <div className="flex flex-wrap items-center gap-3 bg-muted/30 px-4 py-2.5">
@@ -147,6 +164,19 @@ export function HolidayGroupYearPicker({
                   </button>
                 </div>
               </div>
+              {picked === 0 && labels.notSetUp ? (
+                <p className="px-4 py-2 text-xs text-muted-foreground" data-testid="holiday-group-year-not-set-up">
+                  {labels.notSetUp}
+                </p>
+              ) : picked > 0 && publicDates < MINIMUM_PUBLIC_HOLIDAYS && labels.fewPublicTemplate ? (
+                <p
+                  role="status"
+                  className="px-4 py-2 text-xs text-amber-700 dark:text-amber-400"
+                  data-testid="holiday-group-year-few-public"
+                >
+                  {labels.fewPublicTemplate.replace('{count}', String(publicDates)).replace('{year}', y.year)}
+                </p>
+              ) : null}
               <div id={panelId} hidden={!isOpen} className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>

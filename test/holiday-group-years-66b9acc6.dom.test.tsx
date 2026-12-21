@@ -10,14 +10,15 @@
  *  - A holiday for several states is ONE line with its states, ticking posts every row of the set; a set ticked only
  *    in part (the old flat list allowed it) keeps exactly its ticked rows until someone clicks it.
  *  - Each line says National / its states (stage 3: the same label as the Holidays page).
- *  - Kind, Parent Group and Member States stay, inside the "Automatic holidays (being retired in Stage 2)" box,
- *    posting the same fields as before.
+ *  - Stage 2: Kind, Parent Group and Member States are gone (nothing posts them); a year with nothing ticked says
+ *    "Not set up yet" and what its employees follow meanwhile (D1), and a ticked year short of 11 public holiday
+ *    dates carries the s.60D warning.
  *
  * The post itself (holidayIds → setGroupHolidays) is unchanged and proved against Postgres in
  * test/holiday-group-tick-list.test.ts. jsdom computes no layout: the full-width page is a rendered-screen check.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import messages from '../messages/en.json';
@@ -48,7 +49,6 @@ vi.mock('@/components/ui/action-button', () => ({
 }));
 
 import { HolidayGroupForm, type PickableHoliday } from '../components/holiday-group-form';
-import { MY_STATES } from '../localization/my/holidays';
 
 const g = messages.admin.holidayGroups;
 const h = messages.admin.holidays;
@@ -76,13 +76,14 @@ const HOLIDAYS: PickableHoliday[] = [
   row('a27-3', '2027-07-22', 'Fictional Sarawak Day', 'Sarawak'),
 ];
 
-async function mount(selectedIds: string[], holidays = HOLIDAYS) {
+const RULE = { archetype: 'extended', states: ['Sabah'], parentName: null as string | null };
+async function mount(selectedIds: string[], holidays = HOLIDAYS, automaticRule = RULE) {
   const el = await HolidayGroupForm({
     action: vi.fn(),
-    value: { id: 'g-1', name: 'Fictional KL Office', code: null, description: null, active: true, states: ['Sabah'], archetype: 'extended', parentGroupId: null },
+    value: { id: 'g-1', name: 'Fictional KL Office', code: null, description: null, active: true },
     holidays,
     selectedIds,
-    parentCandidates: [{ id: 'g-2', name: 'Fictional Parent' }],
+    automaticRule,
   });
   const view = render(el);
   return view.container.querySelector('form')!;
@@ -162,18 +163,51 @@ describe('66b9acc6 stage 1 — Holiday Group tick list by year', () => {
     expect(within(year('2027')).getByRole('button', { name: '2027' })).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('keeps Kind, Parent Group and Member States in the labelled Automatic holidays box, posting the same fields', async () => {
-    const form = await mount([]);
-    const box = screen.getByTestId('holiday-group-automatic-box');
-    expect(within(box).getByText(g.automaticBoxTitle)).toBeInTheDocument();
-    expect(g.automaticBoxTitle).toBe('Automatic holidays (being retired in Stage 2)');
-    expect(box.querySelector('select[name="archetype"]')).not.toBeNull();
-    expect(box.querySelector('select[name="parentGroupId"]')).not.toBeNull();
-    const states = box.querySelector('select[name="states"]') as HTMLSelectElement;
-    expect([...states.options].map((o) => o.value)).toEqual([...MY_STATES]);
+});
+
+describe('66b9acc6 stage 2 — a year is what is ticked in it', () => {
+  const notSetUpWith = (rule: string) => g.notSetUp.replace('{rule}', rule);
+
+  it('no Kind, Parent Group or Member States control is on the page, and nothing posts them', async () => {
+    const form = await mount(['a26-1']);
+    expect(screen.queryByTestId('holiday-group-automatic-box')).toBeNull();
+    for (const name of ['archetype', 'parentGroupId', 'states']) expect(form.querySelector(`[name="${name}"]`), name).toBeNull();
     const fd = new FormData(form);
-    expect(fd.get('archetype')).toBe('extended');
-    expect(fd.getAll('states')).toEqual(['Sabah']);
-    expect(fd.get('parentGroupId')).toBe('');
+    expect([...new Set([...fd.keys()])].sort()).toEqual(['active', 'code', 'description', 'holidayIds', 'id', 'name']);
+  });
+
+  it('an unticked year says Not set up yet and names the stored rule; ticking one box removes it', async () => {
+    const user = userEvent.setup();
+    await mount(['a26-1']);
+    const expected = notSetUpWith(g.notSetUpRuleStates.replace('{states}', 'Sabah'));
+    expect(within(year('2027')).getByTestId('holiday-group-year-not-set-up')).toHaveTextContent(expected);
+    expect(within(year('2026')).queryByTestId('holiday-group-year-not-set-up')).toBeNull();
+    await user.click(within(year('2027')).getByRole('button', { name: g.yearSelectAllAria.replace('{year}', '2027') }));
+    expect(within(year('2027')).queryByTestId('holiday-group-year-not-set-up')).toBeNull();
+  });
+
+  it('a new group (no stored rule) follows National only; a linked group names its parent; Custom names its extras', async () => {
+    await mount([], HOLIDAYS, { archetype: 'standard', states: [], parentName: null });
+    expect(within(year('2026')).getByTestId('holiday-group-year-not-set-up')).toHaveTextContent(notSetUpWith(g.notSetUpRuleNational));
+    cleanup();
+    await mount([], HOLIDAYS, { archetype: 'standard', states: [], parentName: 'Fictional Parent' });
+    expect(within(year('2026')).getByTestId('holiday-group-year-not-set-up')).toHaveTextContent(
+      g.notSetUpParent.replace('{parent}', 'Fictional Parent').replace('{rule}', g.notSetUpRuleNational),
+    );
+    cleanup();
+    await mount([], HOLIDAYS, { archetype: 'custom', states: [], parentName: null });
+    expect(within(year('2026')).getByTestId('holiday-group-year-not-set-up')).toHaveTextContent(notSetUpWith(g.notSetUpRuleCustom));
+  });
+
+  it('a ticked year with fewer than 11 public holiday dates carries the s.60D warning; 11 dates clear it', async () => {
+    await mount(['a26-1', 'a26-5']);
+    expect(within(year('2026')).getByTestId('holiday-group-year-few-public')).toHaveTextContent(
+      g.yearFewPublic.replace('{count}', '2').replace('{year}', '2026'),
+    );
+    cleanup();
+    const eleven = Array.from({ length: 11 }, (_, i) => row(`p${i}`, `2029-${String(i + 1).padStart(2, '0')}-01`, `Fictional Day ${i}`));
+    await mount(eleven.map((r) => r.id), eleven);
+    expect(within(year('2029')).queryByTestId('holiday-group-year-few-public')).toBeNull();
+    expect(within(year('2029')).queryByTestId('holiday-group-year-not-set-up')).toBeNull();
   });
 });

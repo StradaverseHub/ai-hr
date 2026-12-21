@@ -1783,9 +1783,12 @@ export function listHolidayYears(ctx: SessionContext) {
  *  holiday on that date (or the other way round): a holiday is national or for some states, never both. */
 export async function createHoliday(
   ctx: SessionContext,
-  p: CreateHolidayInput & { states?: readonly (string | null)[] },
+  // 66b9acc6 (stage 2) — `addToGroupIds`: the Holiday Groups the Holidays dialog ticked the new holiday into (the groups
+  // that already have ticks in its year). Written in the SAME transaction through addGroupHolidaysTx (setGroupHolidaysTx:
+  // same locks, checks and holiday-group.holidays.set event), so the holiday and its group ticks commit together.
+  p: CreateHolidayInput & { states?: readonly (string | null)[]; addToGroupIds?: readonly string[] },
 ) {
-  p = { ...p, states: p.states ? [...p.states] : undefined };
+  p = { ...p, states: p.states ? [...p.states] : undefined, addToGroupIds: p.addToGroupIds ? [...p.addToGroupIds] : undefined };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
   assertHolidayAdmin(ctx);
   const country = isoCode(p.country, 'MY', 'Country');
@@ -1804,7 +1807,11 @@ export async function createHoliday(
     // One row per state through the one writer (validation, locks, insert, holiday.created): at most one per state of
     // the country's pack, so the loop is bounded by the pack, never by data.
     const ids: string[] = [];
-    for (const state of scopes) ids.push((await createHolidayTx(tx, ctx, { ...p, state, holidaySetId })).id);
+    const { addToGroupIds, ...row } = p;
+    for (const state of scopes) ids.push((await createHolidayTx(tx, ctx, { ...row, state, holidaySetId })).id);
+    // One write per group the admin ticked (bounded by the tenant's Holiday Groups, never by employees or rows).
+    for (const groupId of [...new Set((addToGroupIds ?? []).map((g) => g.trim()).filter(Boolean))])
+      await addGroupHolidaysTx(tx, ctx, { groupId, holidayIds: ids });
     return { id: ids[0], ids, holidaySetId };
   });
 }
@@ -2549,9 +2556,14 @@ export async function createHolidayGroup(
   ctx: SessionContext,
   // 66b8f5a8 — code/description/active are the new master fields (migration 0190); holidayIds is the
   // reporter's tick-list (persisted to the holiday_group_holiday junction). All optional/backward compatible.
+  //
+  // 66b9acc6 (stage 2) — `states` is optional. The screen no longer offers Member States, Kind or Parent Group: a group
+  // is the holidays ticked for each year. Omitted, the group stores no states, Kind 'standard' and no parent, so a year
+  // it has not saved gives National holidays only (owner decision D1); no state is required. A caller that still passes
+  // `states` (API, tests) keeps the older checks, including the refusal of an empty list for a standard calendar.
   p: {
     name: string;
-    states: string[];
+    states?: string[];
     archetype?: string;
     parentGroupId?: string | null;
     code?: string | null;
@@ -2560,7 +2572,7 @@ export async function createHolidayGroup(
     holidayIds?: string[];
   },
 ) {
-  p = { ...p, states: p.states.slice(), holidayIds: p.holidayIds?.slice() };
+  p = { ...p, states: p.states?.slice(), holidayIds: p.holidayIds?.slice() };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
   assertHolidayAdmin(ctx);
   const name = cleanName(p.name, 'Group name');
@@ -2573,7 +2585,10 @@ export async function createHolidayGroup(
     await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
     // Inside the tx: the vocabulary depends on which countries this tenant operates in.
-    const states = cleanHolidayGroupStates(p.states, archetype, !!parentGroupId, await tenantCompanyCountries(tx));
+    const states =
+      p.states === undefined && p.archetype === undefined && !parentGroupId
+        ? []
+        : cleanHolidayGroupStates(p.states, archetype, !!parentGroupId, await tenantCompanyCountries(tx));
     let parentName: string | null = null;
     if (parentGroupId) parentName = await assertValidParentGroup(tx, ctx.tenantId, parentGroupId);
     const [row] = await tx
@@ -2650,7 +2665,10 @@ export async function updateHolidayGroup(
         : (before.states as string[]);
     // A standard/extended calendar still needs ≥1 gazette state even if only the archetype changed —
     // unless a parent supplies the gazette source (R18 a519a96e).
-    if (archetype !== 'custom' && states.length === 0 && !parentGroupId)
+    // 66b9acc6 (stage 2) — checked only when the caller changes one of the three. The screen no longer posts them, so a
+    // save from it keeps whatever is stored (a group created on the new screen stores none: National in unsaved years).
+    const automaticChanged = p.states !== undefined || p.archetype !== undefined || p.parentGroupId !== undefined;
+    if (automaticChanged && archetype !== 'custom' && states.length === 0 && !parentGroupId)
       throw new Error('A standard or extended holiday calendar must include at least one state.');
     let parentName: string | null = null;
     if (parentGroupId && parentGroupId !== before.parentGroupId) {

@@ -26,7 +26,7 @@
  * Holiday Group (`scopeOwner`); the country shows its name.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import messages from '../messages/en.json';
 import { MY_STATES } from '../localization/my/holidays';
@@ -304,6 +304,75 @@ describe('66b9acc6 (stage 3) — every state ticked is National; nothing ticked 
     expect(posted.getAll('states')).toEqual([]);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe('66b9acc6 (stage 2) — Add offers the new holiday to the Holiday Groups that set its year up', () => {
+  const GROUP_LABELS: HolidayDialogLabels = {
+    ...ADD_LABELS,
+    addToGroupsTemplate: fill(en.addToGroups, 'year', '{year}'),
+    addToGroupsHint: en.addToGroupsHint,
+  };
+  const YEAR_GROUPS = {
+    'MY|2026': [
+      { id: 'g-sabah', name: 'Fictional Sabah Office', states: ['Sabah'], national: true },
+      { id: 'g-kl', name: 'Fictional KL Office', states: ['Kuala Lumpur'], national: true },
+    ],
+    'MY|2027': [{ id: 'g-next', name: 'Fictional Next Year Office', states: [], national: true }],
+  };
+  const offered = (dialog: HTMLElement) =>
+    [...dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"][name="addToGroups"]')].filter((b) => b.checked).map((b) => b.value);
+
+  it('a National holiday pre-ticks every group of its year; the list names the year; the choice is posted', async () => {
+    const user = userEvent.setup();
+    mountAdd({ labels: GROUP_LABELS, yearGroups: YEAR_GROUPS });
+    await user.click(screen.getByRole('button', { name: en.addHoliday }));
+    const dialog = screen.getByRole('dialog');
+    const list = within(dialog).getByTestId('holiday-add-to-groups');
+    expect(list).toHaveTextContent(fill(en.addToGroups, 'year', '2026'));
+    // Nothing chosen yet: nothing pre-ticked.
+    expect(offered(dialog)).toEqual([]);
+    await user.click(within(dialog).getByRole('button', { name: en.nationalStateLabel }));
+    await user.click(within(dialog).getByRole('button', { name: en.statesSelectAll }));
+    expect(offered(dialog)).toEqual(['g-sabah', 'g-kl']);
+  });
+
+  it('a state holiday pre-ticks only the groups already using one of its states, and HR can change any box', async () => {
+    const user = userEvent.setup();
+    save.mockResolvedValue({ ok: false, error: 'stop' });
+    mountAdd({ labels: GROUP_LABELS, yearGroups: YEAR_GROUPS });
+    await user.click(screen.getByRole('button', { name: en.addHoliday }));
+    const dialog = screen.getByRole('dialog');
+    await pickStates(user, dialog, ['Sabah']);
+    expect(offered(dialog)).toEqual(['g-sabah']);
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Fictional KL Office' }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Fictional Sabah Office' }));
+    expect(offered(dialog)).toEqual(['g-kl']);
+    fireEvent.change(field<HTMLInputElement>(dialog, 'input[name="name"]'), { target: { value: 'Fictional Harvest' } });
+    await user.click(within(dialog).getByRole('button', { name: en.save }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect((save.mock.calls[0]![1] as FormData).getAll('addToGroups')).toEqual(['g-kl']);
+  });
+
+  it('follows the date to another year, and is not offered on Edit or for a Company Holiday', async () => {
+    const user = userEvent.setup();
+    mountAdd({ labels: GROUP_LABELS, yearGroups: YEAR_GROUPS });
+    await user.click(screen.getByRole('button', { name: en.addHoliday }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(field<HTMLInputElement>(dialog, 'input[name="holidayDate"]'), { target: { value: '2027-02-01' } });
+    expect(within(dialog).getByTestId('holiday-add-to-groups')).toHaveTextContent('Fictional Next Year Office');
+    fireEvent.change(field<HTMLInputElement>(dialog, 'input[name="holidayDate"]'), { target: { value: '2028-02-01' } });
+    expect(within(dialog).queryByTestId('holiday-add-to-groups')).toBeNull();
+    fireEvent.change(field<HTMLInputElement>(dialog, 'input[name="holidayDate"]'), { target: { value: '2026-02-01' } });
+    fireEvent.change(field<HTMLSelectElement>(dialog, 'select[name="holidayType"]'), { target: { value: 'company' } });
+    expect(within(dialog).queryByTestId('holiday-add-to-groups')).toBeNull();
+  });
+
+  it('Edit never offers the list', async () => {
+    const user = userEvent.setup();
+    mountEdit({ labels: { ...GROUP_LABELS, title: en.editTitle, hint: en.editHint }, yearGroups: YEAR_GROUPS });
+    await user.click(screen.getByRole('button', { name: en.edit }));
+    expect(within(screen.getByRole('dialog')).queryByTestId('holiday-add-to-groups')).toBeNull();
   });
 });
 

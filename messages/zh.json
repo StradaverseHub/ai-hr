@@ -14348,7 +14348,9 @@
       "companyTypeNeedsScope": "[[legalEntity.one]]假期必须属于某个假期组。若要将此假期改为[[legalEntity.one]]假期，请先移除，再为假期组重新添加。",
       "statesNone": "选择州属",
       "nationalHoliday": "全国假期",
-      "statesRequired": "请至少选择一个州属，或选择“全选”设为全国假期。"
+      "statesRequired": "请至少选择一个州属，或选择“全选”设为全国假期。",
+      "addToGroups": "添加到{year}年的假期组",
+      "addToGroupsHint": "这些组已设置该年度，因此只有在此处勾选，假期才会适用于其员工。默认勾选：全国假期勾选所有组，州假期勾选已使用这些州的组。"
     },
     "users": {
       "accessible": "可访问",
@@ -15893,21 +15895,9 @@
       "descriptionLabel": "描述",
       "descriptionPlaceholder": "可选",
       "activeLabel": "启用",
-      "statesLabel": "成员州属",
-      "statesHint": "该组会自动包含这些马来西亚州属的公共假期。按住 Ctrl（或 Cmd）可多选。",
-      "archetypeLabel": "类型",
-      "archetype": {
-        "standard": "标准",
-        "extended": "扩展",
-        "custom": "自定义"
-      },
-      "archetypeHint": "标准 = 仅官方公布的假期。扩展 = 官方假期加上[[legalEntity.oneLower]]自定义的额外假期。自定义 = 仅您手动挑选的假期。",
-      "parentGroupLabel": "父组",
-      "parentGroupNone": "无（基础组）",
-      "parentGroupHint": "拥有父组的组会继承父组的整个日历，并在父组变动时保持同步。仅支持一级继承。",
       "inheritsFrom": "继承自 {name}",
       "holidaysSectionTitle": "假期选择",
-      "holidaysSectionHint": "按年份勾选主列表中属于此组的假期。“全选”和“取消全选”只更改该年份。马来西亚州属的自动假期仍会在您的选择之外适用。",
+      "holidaysSectionHint": "按年份勾选属于此组的假期。已勾选的年份即为这些假期（加上本组自己的额外假日）。“全选”和“取消全选”只更改该年份。",
       "selectCol": "选择",
       "dateCol": "日期",
       "holidayNameCol": "假期名称",
@@ -15925,13 +15915,20 @@
       "employeesCol": "员工",
       "holidaysColHint": "此组自身包含的假期：勾选的假期及其自有的额外假日。",
       "employeesColHint": "今天的假期日历为此组的员工。",
-      "automaticBoxTitle": "自动假期（将在第 2 阶段停用）",
-      "automaticBoxHint": "这些设置仍会在下方勾选的假期之外自动加入假期。它们将在第 2 阶段停用，在此之前照常生效。",
       "yearSelectAll": "全选",
       "yearDeselectAll": "取消全选",
       "yearSelectedOf": "已选 {selected} / {total}",
       "yearSelectAllAria": "全选 {year} 年的假期",
-      "yearDeselectAllAria": "取消全选 {year} 年的假期"
+      "yearDeselectAllAria": "取消全选 {year} 年的假期",
+      "notSetUp": "尚未设置：在您勾选本年度假期之前，员工按{rule}休假。",
+      "notSetUpParent": "尚未设置：在您勾选本年度假期之前，员工按{parent}的假期（{rule}）休假。",
+      "notSetUpRuleNational": "全国公共假期",
+      "notSetUpRuleStates": "全国公共假期及{states}的假期",
+      "notSetUpRuleCustom": "仅本组自己的额外假日",
+      "yearFewPublic": "{year}年仅勾选了{count}个公共假期日期。《雇佣法》（第60D条）规定每年至少11天；请确认这是有意为之。",
+      "notSetUpSummary": "{year}年：{groups, plural, other {#个假期组}}尚未设置本年度，涉及{employees, plural, other {#名员工}}。",
+      "notSetUpSummaryHint": "在假期组的年度设置完成之前，其员工保留该组原有的自动假期。请打开该组并勾选该年度的假期。",
+      "notSetUpYears": "尚未设置：{years}"
     },
     "holidayCoverage": {
       "summaryEmpty": "没有公共假期",

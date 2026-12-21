@@ -1,3 +1,19 @@
+# Holiday Groups: every group's current calendar written in as its ticks, year by year (board 66b9acc6 stage 2), 21 December 2026
+
+Reserve `10320_holiday_group_year_ticks`, journal index `13720`, timestamp `1795495010320`, SQL SHA-256
+`e183fc7380d2256c15d2ce3836fb7edfb2cc1bd26e1c0d2afbfd9eae004bd592`. PROVISIONAL: the number is to be confirmed by the release coordinator (10300, 10310 and
+10330 belong to other builders). Built on main `0b67a68b18`, whose journal ends at `10270_ai_team_settings` (index `13670`). Every
+lower five-digit migration that ships must reach an installation before this one, since a lower number arriving after a
+higher one is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation. Applies as the restricted owner (the owner of `holiday_group_holiday`).
+
+Data only: one set-based `INSERT … SELECT … ON CONFLICT DO NOTHING` into the existing `holiday_group_holiday` (grants and
+row security unchanged; no column, constraint, policy, function or trigger definition changes; `holiday_group.archetype`,
+`states` and `parent_group_id` are kept). The 0547 `replacement_holiday_dirty` row trigger is disabled for the insert and
+enabled again in the same migration, as 10230 did, because it would re-queue every employment of the tenant once per
+inserted row. Run the read-only rehearsal `scripts/rehearse-holiday-group-year-ticks.ts` on the target first; any
+differing employment-year stops the release. This entry carries no deployment authority.
+
 # AI-native phase 1: an AI Centre team's settings, 20 December 2026
 
 Reserve `10270_ai_team_settings`, journal index `13670`, timestamp `1795495010270`, SQL SHA-256

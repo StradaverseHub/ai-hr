@@ -796,6 +796,10 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13660,when:1795495010260,tag:'10260_leave_cc_names_helper'},
  // 20 Dec 2026 (AI-native P1-6, 10270) — ai_team_setting and ai_team_member: an AI Centre team's autonomy choice and its people. Additive.
  {idx:13670,when:1795495010270,tag:'10270_ai_team_settings'},
+ // 21 Dec 2026 (board 66b9acc6 stage 2, 10320) — System Configuration > Holiday Groups: every group's current calendar is
+ // written in as its ticks per loaded year (one INSERT … SELECT … ON CONFLICT DO NOTHING, replacement_holiday_dirty held
+ // for the insert as 10230 did). Data only: no table, column, grant, policy or trigger definition change.
+ {idx:13720,when:1795495010320,tag:'10320_holiday_group_year_ticks'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -926,6 +930,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10250_import_tag_set':'29c993e7084e1a435fac48496adfe8c9d667c568ede947c5773f2b99cfed17bf',
  '10260_leave_cc_names_helper':'a92ca6464df11e17426e4ea3b4e565a86308fe81c76e11bee80733464d1108ce',
  '10270_ai_team_settings':'ad4f8e79912b6bac351966dffeb99e2f4bfef53fcc800b656f46180a4af77851',
+ '10320_holiday_group_year_ticks':'e183fc7380d2256c15d2ce3836fb7edfb2cc1bd26e1c0d2afbfd9eae004bd592',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

@@ -116,6 +116,10 @@ export type HolidayDialogLabels = {
   appliesToHint: string;
   /** Shown when an unscoped row is switched to Company Holiday on Edit. */
   companyTypeNeedsScope: string;
+  /** 66b9acc6 (stage 2) — "Add to Holiday Groups for {year}" with the placeholder left in; filled here. */
+  addToGroupsTemplate?: string;
+  /** Under that list: what ticking a group does. */
+  addToGroupsHint?: string;
   submit: string;
   saving: string;
   cancel: string;
@@ -141,6 +145,10 @@ export type HolidayDialogInitial = {
 
 export type HolidayDialogOption = { value: string; label: string };
 
+/** 66b9acc6 (stage 2) — a Holiday Group that has set a year up: the states it ticks there and whether it ticks a
+ *  National holiday. Keyed by `${country}|${year}` in `yearGroups`. */
+export type HolidayDialogYearGroup = { id: string; name: string; states: readonly string[]; national: boolean };
+
 type FormProps = {
   /** null = adding; an id = editing that holiday (any row of its set). */
   id: string | null;
@@ -155,6 +163,8 @@ type FormProps = {
   typeOptions: readonly HolidayDialogOption[];
   /** What a Company Holiday may belong to on Add: the Holiday Groups, as `group:<id>` values. */
   scopeOwners: readonly HolidayDialogOption[];
+  /** 66b9acc6 (stage 2) — on Add: per `${country}|${year}`, the groups with ticks in that year (absent on Edit). */
+  yearGroups?: Readonly<Record<string, readonly HolidayDialogYearGroup[]>>;
   filter: HolidayDialogFilter;
   labels: HolidayDialogLabels;
 };
@@ -202,6 +212,7 @@ function HolidayForm({
   statesByCountry,
   typeOptions,
   scopeOwners,
+  yearGroups,
   filter,
   labels,
   nameRef,
@@ -239,6 +250,17 @@ function HolidayForm({
   // row cannot become one here (the service refuses; the hint says how).
   const asksOwner = isCompany && !id && !fixedScope;
   const companyNeedsScope = isCompany && !!id && !fixedScope;
+
+  // 66b9acc6 (stage 2) — A GROUP YEAR IS ITS TICKS. A new National or state holiday reaches a Holiday Group's staff in
+  // a year the group has set up only if the group ticks it, so Add lists those groups (the ones with ticks in the
+  // holiday's year and country) and pre-ticks them: every group for a National holiday, the groups already ticking one
+  // of its states for a state holiday. The admin can change any box; the choice is kept per group while the dialog is
+  // open. Posted as `addToGroups`; createHoliday writes the ticks in the same transaction.
+  const holidayYear = /^\d{4}/.test(holidayDate) ? holidayDate.slice(0, 4) : '';
+  const offeredGroups = !id && !fixedScope && !isCompany ? (yearGroups?.[`${country}|${holidayYear}`] ?? []) : [];
+  const [groupChoice, setGroupChoice] = useState<Record<string, boolean>>({});
+  const preTicked = (g: HolidayDialogYearGroup) => isNational || g.states.some((st) => holidayStates.includes(st));
+  const groupTicked = (g: HolidayDialogYearGroup) => groupChoice[g.id] ?? preTicked(g);
 
   // The close goes through a ref so the effect fires once per RESULT (each submit returns a fresh object)
   // rather than every time the parent hands down a new arrow. The action has already revalidated the
@@ -450,6 +472,30 @@ function HolidayForm({
           )}
           <p className="text-xs text-muted-foreground">{labels.nationalStateHint}</p>
         </div>
+      )}
+
+      {offeredGroups.length > 0 && (
+        <fieldset className="flex flex-col gap-1.5" data-testid="holiday-add-to-groups">
+          <legend className="mb-1 text-sm font-medium">
+            {(labels.addToGroupsTemplate ?? '').replace('{year}', holidayYear)}
+          </legend>
+          <div className="flex max-h-40 flex-col gap-1 overflow-y-auto rounded-md border border-border p-2">
+            {offeredGroups.map((g) => (
+              <label key={g.id} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="addToGroups"
+                  value={g.id}
+                  checked={groupTicked(g)}
+                  onChange={(e) => setGroupChoice((prev) => ({ ...prev, [g.id]: e.target.checked }))}
+                  className="size-4"
+                />
+                {g.name}
+              </label>
+            ))}
+          </div>
+          {labels.addToGroupsHint && <p className="text-xs text-muted-foreground">{labels.addToGroupsHint}</p>}
+        </fieldset>
       )}
 
       <div className="flex flex-col gap-3">
