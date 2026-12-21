@@ -555,7 +555,14 @@ export default async function LeaveConfigTypesPage({
             Object.entries(setupParams).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
           ).toString()}
         />
-        {policyMark ? policyMark.map : <LeaveConfigMap current={view === 'payroll' ? 'leavePayrollImpact' : 'leaveTypes'} />}
+        {policyMark ? (
+          policyMark.map
+        ) : view !== 'payroll' ? (
+          <LeaveConfigMap current="leaveTypes" />
+        ) : (
+          // a32e894e Stage 1 — the Payroll Impact tab is this page's `?view=payroll` (no new route).
+          <LeaveConfigMap current="leavePayrollImpact" />
+        )}
       </div>
       <ErrorBanner message={duplicateSource ? undefined : error} />
       {archiveCheck && (

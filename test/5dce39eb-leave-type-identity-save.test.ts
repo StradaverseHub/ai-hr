@@ -103,7 +103,8 @@ async function latestUpdatedPayload(id: string): Promise<Record<string, unknown>
   return (rows.at(-1)?.payload ?? {}) as Record<string, unknown>;
 }
 
-/** Exactly what the identity form on tab 1 posts now: identity + visual markers, no leaveUnit, no reason, no AI box. */
+/** Exactly what the identity form on tab 1 posts now: identity + visual markers, no leaveUnit, no reason, no AI box.
+ *  a32e894e Stage 1 — and no Paid or Description (Paid moved to Payroll Impact; stored descriptions are kept). */
 const identityPost = (id: string, c: string, name: string): FormData =>
   fd([
     ['id', id],
@@ -113,8 +114,6 @@ const identityPost = (id: string, c: string, name: string): FormData =>
     ['icon', ''],
     ['color', ''],
     ['name', name],
-    ['paid', 'on'],
-    ['description', 'Hourly study release (fictional).'],
   ]);
 
 beforeAll(async () => {
@@ -134,6 +133,7 @@ describe('5dce39eb · the identity save after Reason and Leave Unit were removed
     const c = code();
     const { id } = await createLeaveType(adminCtx(b), { category: 'extended', code: c, name: 'Study Release (fictional)', paid: true, leaveUnit: 'hour' });
     expect((await row(id)).leaveUnit, 'fixture is an Hour type').toBe('hour');
+    await owner.db.update(schema.leaveType).set({ description: 'Hourly study release (fictional).' }).where(eq(schema.leaveType.id, id));
     const before = await updatedEvents(id);
 
     const to = await run(() => updateLeaveTypeAction(identityPost(id, c, 'Exam Release (fictional)')));
@@ -229,11 +229,9 @@ describe('5dce39eb · the Add Leave Type dialog without its Leave Unit field', (
     const to = await run(() =>
       createLeaveTypeAction(
         fd([
-          // 030d6d8d: the dialog posts the category of the "+ Add New Leave" it was opened from.
-          ['category', 'special_event'],
+          // a32e894e Stage 1: the one "+ Add New Leave" posts no category and no Description; Paid rides a hidden "on".
           ['code', c],
           ['name', 'Graduation Leave (fictional)'],
-          ['description', ''],
           ['active', 'active'],
           ['paid', 'on'],
         ]),
@@ -248,6 +246,7 @@ describe('5dce39eb · the Add Leave Type dialog without its Leave Unit field', (
     expect(to).toContain(`/admin/leave-config/types?setup=${created.id}&step=basic`);
     expect(created.leaveUnit).toBe('day');
     expect(created.paid).toBe(true);
-    expect(created.category).toBe('special_event');
+    // The database trigger leave_type_category_fill gives "Graduation" its category by the rule.
+    expect(created.category).toBeTruthy();
   });
 });

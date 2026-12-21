@@ -84,11 +84,12 @@ describe('c979aa8b · internal left panel: list + highlight + Add Leave + mobile
     expect(workspaceSrc).toContain('bg-accent');
   });
 
-  it('defaults to the first type and offers Add New Leave at the foot of every category group', () => {
+  it('defaults to the first type and offers ONE Add New Leave on the rail (a32e894e: no category groups)', () => {
     expect(workspaceSrc).toContain("useState<string>(items[0]?.id ?? '')");
-    // 8cc268c4: an Add button opens the dialog instead of swapping the right pane. 030d6d8d: one per category
-    // group, opening the dialog for that category.
-    expect(workspaceSrc).toMatch(/onClick=\{\(\) => openAdd\(addTo\)\}/);
+    // 8cc268c4: an Add button opens the dialog instead of swapping the right pane. a32e894e: one on the rail (030d6d8d's
+    // one per category group is gone).
+    expect(workspaceSrc).toContain('data-testid="leave-type-add"');
+    expect(workspaceSrc).not.toContain('openAdd(addTo)');
   });
 
   it('collapses to a dropdown on mobile (the chosen small-screen treatment)', () => {
@@ -105,9 +106,9 @@ describe('8cc268c4 · Add New Leave opens the pop-up (no right-pane swap)', () =
     // dialog, and the post-save hash effect can dismiss it.
     expect(workspaceSrc).toContain('const [addOpen, setAddOpen] = useState(false)');
     expect(dialogSrc).toMatch(/<Dialog\.Root open=\{open\} onOpenChange=\{onOpenChange\}>/);
-    expect(workspaceSrc).toMatch(/<LeaveTypeAddDialog\s+open=\{addOpen\}\s+onOpenChange=\{setAddOpen\}/);
-    // Title (030d6d8d: it names the category) + the untouched server-rendered form as the dialog body.
-    expect(dialogSrc).toMatch(/<Dialog\.Title[^>]*>\s*\{category \? t\('addNewLeaveDialogTitle', \{ category: label\(category\) \}\)/);
+    expect(workspaceSrc).toMatch(/<LeaveTypeAddDialog open=\{addOpen\} onOpenChange=\{setAddOpen\}/);
+    // Title (a32e894e: "Add New Leave", no category) + the untouched server-rendered form as the dialog body.
+    expect(dialogSrc).toContain("<Dialog.Title className=\"text-base font-semibold\">{t('addNewLeaveChooserTitle')}</Dialog.Title>");
     expect(dialogSrc).toMatch(/<div className="mt-4">\{form\}<\/div>/);
     expect(workspaceSrc).toContain('form={addForm}');
     // The sentinel path is GONE: no ADD constant, no conditional right-pane swap — the right workspace
@@ -119,10 +120,9 @@ describe('8cc268c4 · Add New Leave opens the pop-up (no right-pane swap)', () =
   });
 
   it('desktop and mobile both trigger the one dialog', () => {
-    // 030d6d8d: each group's button names its category; the phone's names none, so the dialog asks first.
-    expect(workspaceSrc.match(/onClick=\{\(\) => openAdd\(addTo\)\}/g) ?? []).toHaveLength(1);
-    expect(workspaceSrc.match(/onClick=\{\(\) => openAdd\(null\)\}/g) ?? []).toHaveLength(1);
-    expect(workspaceSrc).toMatch(/const openAdd = \(category: LeaveCategory \| null\) => \{\s*setAddCategory\(category\);\s*setAddOpen\(true\);/);
+    // a32e894e: the rail's one button and the phone's both open the same dialog, which asks for no category.
+    expect(workspaceSrc.match(/onClick=\{openAdd\}/g) ?? []).toHaveLength(2);
+    expect(workspaceSrc).toContain('const openAdd = () => setAddOpen(true);');
   });
 
   it('offers Cancel: the ✕ close plus the exported AddLeaveTypeCancel the form footer mounts', () => {
@@ -157,17 +157,17 @@ describe('8cc268c4 · Add New Leave opens the pop-up (no right-pane swap)', () =
 });
 
 describe('1bd9a911 · left-side type list: A–Z order + its own scrollbar', () => {
-  it('the page sorts the workspace list active-first, by category, then A–Z (server-side, so desktop + mobile agree)', () => {
+  it('the page sorts the workspace list active-first, then A–Z (server-side, so desktop + mobile agree)', () => {
     // The sort lives on the page, on a display copy of `types`, and feeds the workspace's items prop.
     expect(pageSrc).toContain('const workspaceItems = [...types].sort(');
     expect(pageSrc).toContain('Number(!!a.archivedAt) - Number(!!b.archivedAt)');
-    // 030d6d8d — the category order, between the two.
-    expect(pageSrc).toContain('LEAVE_CATEGORIES.indexOf(categoryOf(a)) - LEAVE_CATEGORIES.indexOf(categoryOf(b))');
+    // a32e894e — 030d6d8d's category order between the two is gone: one A–Z list.
+    expect(pageSrc).not.toContain('LEAVE_CATEGORIES');
     expect(pageSrc).toContain("a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })");
     expect(pageSrc).toContain('items={workspaceItems.map((lt) => ({');
     // `panels` stays keyed by id off the unsorted list — order is irrelevant there, so it is untouched.
     expect(pageSrc).toContain('panels={Object.fromEntries(');
-    // The client keeps its plain first-item default: items[0] is now the first ACTIVE type of the first category.
+    // The client keeps its plain first-item default: items[0] is the first ACTIVE type A–Z.
     expect(workspaceSrc).toContain("useState<string>(items[0]?.id ?? '')");
   });
 
@@ -180,8 +180,9 @@ describe('1bd9a911 · left-side type list: A–Z order + its own scrollbar', () 
     expect(nav).toContain('md:sticky');
     expect(nav).toMatch(/md:max-h-\[/);
     // Shared Leave Groups stays OUTSIDE the scrolling area, at the bottom of the nav.
-    const areaEnd = workspaceSrc.indexOf('</div>', workspaceSrc.indexOf('})}', workspaceSrc.indexOf('{shownGroups.map(')));
-    expect(areaEnd).toBeGreaterThan(workspaceSrc.indexOf('{shownGroups.map('));
+    const listAt = workspaceSrc.indexOf('{shownRemoved.map(row)}');
+    expect(listAt).toBeGreaterThan(workspaceSrc.indexOf('<div ref={railRef}'));
+    const areaEnd = workspaceSrc.indexOf('</div>', listAt);
     expect(workspaceSrc.indexOf('className="mt-auto', areaEnd)).toBeGreaterThan(areaEnd);
   });
 
@@ -190,8 +191,8 @@ describe('1bd9a911 · left-side type list: A–Z order + its own scrollbar', () 
     expect(workspaceSrc).toContain('<div ref={railRef}');
     expect(workspaceSrc).toContain('railRef.current?.querySelector(\'[aria-current="true"]\')');
     expect(workspaceSrc).toContain("scrollIntoView({ block: 'nearest' })");
-    // …re-run whenever the selection changes (hash deep-link, just-added type, click) or a group unfolds.
-    expect(workspaceSrc).toMatch(/scrollIntoView[\s\S]{0,80}\}, \[selected, folded\]\);/);
+    // …re-run whenever the selection changes (hash deep-link, just-added type, click) or the removed list opens.
+    expect(workspaceSrc).toMatch(/scrollIntoView[\s\S]{0,80}\}, \[selected, removedOpen\]\);/);
   });
 });
 
@@ -232,7 +233,7 @@ describe('c979aa8b · workspace strings exist in every locale', () => {
     for (const loc of LOCALES) {
       const msgs = JSON.parse(readFileSync(resolve(here, `../messages/${loc}.json`), 'utf8'));
       const leave = msgs?.admin?.leave ?? {};
-      for (const key of ['workspaceTypeListLabel', 'workspaceStepsLabel', 'addNewLeaveDialogTitle']) {
+      for (const key of ['workspaceTypeListLabel', 'workspaceStepsLabel', 'addNewLeaveChooserTitle', 'workspaceRemovedLink']) {
         expect(typeof leave[key], `${loc}.admin.leave.${key}`).toBe('string');
         expect((leave[key] as string).length, `${loc}.admin.leave.${key} non-empty`).toBeGreaterThan(0);
       }

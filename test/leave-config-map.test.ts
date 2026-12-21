@@ -33,7 +33,8 @@ const mapItems = LEAVE_CONFIG_MAP.flatMap((g) => g.items);
 
 describe('a6fe37fc — the leave configuration map', () => {
   it('points only at routes the permission registry actually declares', () => {
-    const undeclared = mapItems.filter((i) => !declaredRoutes.has(i.href)).map((i) => i.href);
+    // a32e894e Stage 1 — Payroll Impact is a VIEW of the Leave Type page (`?view=payroll`), so its route is that page's.
+    const undeclared = mapItems.filter((i) => !declaredRoutes.has(i.href.split('?')[0])).map((i) => i.href);
     // A menu entry outside the screen key's routes is a link that renders and then refuses.
     expect(undeclared).toEqual([]);
   });
@@ -207,7 +208,8 @@ describe('a6fe37fc — the leave configuration map', () => {
     // records sub-screen (its own test: test/reset-records-screen.test.ts). Put either back and this fails.
     // 9fc1a7ab — Leave Configuration: four tabs, in the approved order (Leave Type · Leave Policy · Entitlement Table ·
     // Employee Assignment).
-    expect(byGroup.entitlements).toEqual<LeaveConfigScreenId[]>(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment']);
+    // a32e894e Stage 1 — and a fifth, Payroll Impact.
+    expect(byGroup.entitlements).toEqual<LeaveConfigScreenId[]>(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment', 'leavePayrollImpact']);
     // r279 — one screen, so no tab row is drawn for it (`LeaveConfigMap` returns null below two items).
     expect(byGroup.balanceHealth).toEqual<LeaveConfigScreenId[]>(['balanceHealth']);
     // 50d9b809 — one screen, so no tab row is drawn for it; the page carries only the Back to Leave Settings link.

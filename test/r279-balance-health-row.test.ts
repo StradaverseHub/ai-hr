@@ -197,7 +197,8 @@ describe('r279 §A — the row, the page, and the mount that moved', () => {
     // leave type at once, which is the one thing neither of those tabs does, so it is a row beside them.
     const ent = LEAVE_CONFIG_MAP.find((g) => g.navKey === 'leaveEntitlements')!;
     // 9fc1a7ab — Leave Configuration (this group) has four tabs now; Balance Health is still not one of them.
-    expect(ent.items.map((i) => i.id)).toEqual(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment']);
+    // a32e894e Stage 1 — five, with Payroll Impact; still not Balance Health.
+    expect(ent.items.map((i) => i.id)).toEqual(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment', 'leavePayrollImpact']);
     expect(ent.items.map((i) => i.href), 'Balance Health must not be a tab of Entitlements').not.toContain(HEALTH_HREF);
     //
     // AND NOT MAPLESS. Its own group, of ONE item, at the position its row sits in — which keeps the

@@ -361,7 +361,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     expect(group, 'every Leave Config row is a group; this one must be too').toBeTruthy();
     expect(group.items.map((i) => i.href)).toEqual([BALANCE_HEALTH_ROW.href]);
     // 9fc1a7ab — Leave Configuration has four tabs now; still none of them is Balance Health.
-    expect(LEAVE_CONFIG_MAP.find((g) => g.navKey === 'leaveEntitlements')!.items).toHaveLength(4);
+    // a32e894e Stage 1 — five, with Payroll Impact.
+    expect(LEAVE_CONFIG_MAP.find((g) => g.navKey === 'leaveEntitlements')!.items).toHaveLength(5);
     expect(DESTINATIONS.children.find((c) => c.labelKey === 'leaveEntitlements')!.ownedSubpaths).not.toContain(
       BALANCE_HEALTH_ROW.href,
     );
@@ -440,7 +441,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     for (const group of LEAVE_CONFIG_MAP) {
       const row = DESTINATIONS.children.find((c) => c.labelKey === group.navKey)!;
       expect(row, `${group.navKey} has no fly-out row`).toBeTruthy();
-      const tabs = group.items.slice(1).map((i) => i.href);
+      // a32e894e Stage 1 — a tab that is a VIEW of another tab's page (`?view=payroll`) adds no path to own.
+      const tabs = group.items.slice(1).map((i) => i.href).filter((h) => !h.includes('?'));
       expect(row.ownedSubpaths ?? [], `${group.navKey} ownedSubpaths must be exactly its other tabs (plus its named sub-screen)`).toEqual([
         ...tabs,
         ...(SUB_SCREENS[group.navKey] ?? []),

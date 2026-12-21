@@ -33,19 +33,18 @@ const LOCALES = Object.keys(CATALOGUES) as Locale[];
 const L = (loc: Locale) => (CATALOGUES[loc] as unknown as { admin: { leave: Record<string, string> } }).admin.leave;
 const EN = L('en');
 
-const item = (id: string, name: string, code: string, category: LeaveTypeWorkspaceItem['category']): LeaveTypeWorkspaceItem => ({
+const item = (id: string, name: string, code: string): LeaveTypeWorkspaceItem => ({
   id,
   name,
   code,
   archived: false,
-  category,
   color: null,
   icon: null,
 });
 const ITEMS: LeaveTypeWorkspaceItem[] = [
-  item('al', 'Annual Leave (fictional)', 'AL_FIC', 'statutory'),
-  item('sl', 'Sick Leave (fictional)', 'SL_FIC', 'statutory'),
-  item('st', 'Study Leave (fictional)', 'STUDY_FIC', 'extended'),
+  item('al', 'Annual Leave (fictional)', 'AL_FIC'),
+  item('sl', 'Sick Leave (fictional)', 'SL_FIC'),
+  item('st', 'Study Leave (fictional)', 'STUDY_FIC'),
 ];
 
 function FakePanel({ id, name }: { id: string; name: string }) {

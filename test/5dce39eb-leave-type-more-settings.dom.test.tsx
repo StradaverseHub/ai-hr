@@ -191,8 +191,10 @@ describe('808b50ea (was 5dce39eb + bcf3c0ce) · no More settings; the AI box is 
     const note = screen.getByTestId('employee-access-note');
     expect(note.textContent).toBe(m.leaveConfigTypes.employeeAccessNote);
     expect(m.leaveConfigTypes.employeeAccessNote.trim()).not.toBe('');
+    // a32e894e Stage 1 — the payroll card left tab 1 for the Payroll Impact tab, which is not drawn until opened.
+    expect(formWithMarker(view.container, 'payrollImpact'), 'payroll card is on Payroll Impact').toBeFalsy();
     // The other tab-1 settings keep their own forms; none of them carries the AI box.
-    for (const marker of ['identity', 'yearCycle', 'payrollImpact']) {
+    for (const marker of ['identity', 'yearCycle']) {
       const form = formWithMarker(view.container, marker);
       expect(form, `${marker} form rendered`).toBeTruthy();
       expect(new FormData(form).has('aiSensitive'), `${marker} never posts the AI box`).toBe(false);
@@ -231,7 +233,8 @@ describe('5dce39eb · Reason for change and Leave Unit are gone', () => {
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     const [fd] = sentForms(action);
     expect([...fd.keys()].sort()).toEqual(
-      ['code', 'color', 'description', 'icon', 'id', 'identity', 'name', 'paid', 'visual'].sort(),
+      // a32e894e Stage 1 — Description and Paid are no longer posted by this card.
+      ['code', 'color', 'icon', 'id', 'identity', 'name', 'visual'].sort(),
     );
     expect(fd.get('name')).toBe('Exam Release');
     expect(fd.has('leaveUnit')).toBe(false);
@@ -252,18 +255,25 @@ describe('5dce39eb → 808b50ea · the AI box (now under Name) posts what it pos
     expect([...fd.keys()].sort()).toEqual(['aiSensitivity', 'id', 'name']);
   });
 
-  it('changing the payroll card and the AI box sends both in one save, in screen order, and nothing else', async () => {
+  // a32e894e Stage 1 — the payroll card this case used left tab 1 (Payroll Impact), so the second card is the identity
+  // card: a Name change and the AI box go in one save, in screen order, and nothing else.
+  it('changing the Name and the AI box sends both in one save, in screen order, and nothing else', async () => {
     const user = userEvent.setup();
     const action = saveSpy();
     const { view } = mount('en', typeData(), action);
-    await user.click(
-      within(formWithMarker(view.container, 'payrollImpact')).getByRole('checkbox', { name: M('en').leave.sendToPayrollLabel, hidden: true }),
-    );
+    const m = M('en').leave;
+    const identity = formWithMarker(view.container, 'identity');
+    const ai = formWithMarker(view.container, 'aiSensitivity');
+    const nameInput = within(identity).getByRole('textbox', { name: m.nameLabel }) as HTMLInputElement;
+    await user.type(nameInput, ' Plus');
     await user.click(aiBox(view.container));
     await waitFor(() => expect(screen.getByTestId('tab-save-bar').textContent).toContain('2 cards changed'));
     await pressSave(user);
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: m.saveConfirmConfirm }));
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     const sent = sentForms(action);
-    expect(sent.map((fd) => (fd.has('aiSensitivity') ? 'ai' : fd.has('payrollImpact') ? 'payroll' : 'other'))).toEqual(['ai', 'payroll']);
+    const expected = identity.compareDocumentPosition(ai) & Node.DOCUMENT_POSITION_FOLLOWING ? ['identity', 'ai'] : ['ai', 'identity'];
+    expect(sent.map((fd) => (fd.has('aiSensitivity') ? 'ai' : fd.has('identity') ? 'identity' : 'other'))).toEqual(expected);
   });
 });

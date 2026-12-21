@@ -104,11 +104,16 @@ describe('a6fe37fc R2 · storage-key tripwire — the guard c9e18c7e deleted, re
   });
 
   it('shows exactly one tab at a time, each on its own key (3ac01b97: a tab once left stays drawn, hidden)', () => {
-    for (const key of tabKeysFromSource()) {
+    // a32e894e Stage 1 — identity, eligibility and approvers are STACKED on the Basic Information tab (one save), and
+    // hidden only off it (`hiddenStep`); a sixth section, payroll (the Payroll Impact tab), is gated like the others.
+    const STACKED = ['identity', 'eligibility', 'approvers'];
+    expect(tabsSrc).toContain('const hiddenStep = (key: TabKey) => !stacked && activeTab !== key;');
+    for (const key of [...tabKeysFromSource(), 'payroll']) {
       // Drawn when it is the active tab or one the administrator has left (its unsaved edits are kept), and hidden
       // whenever another tab is the active one.
       expect(tabsSrc.includes(`{drawn('${key}') && (`), `section for '${key}' drawn on its own key`).toBe(true);
-      expect(tabsSrc.includes(`hidden={activeTab !== '${key}'}`), `section for '${key}' hidden unless active`).toBe(true);
+      const gate = STACKED.includes(key) ? `hidden={hiddenStep('${key}')}` : `hidden={activeTab !== '${key}'}`;
+      expect(tabsSrc.includes(gate), `section for '${key}' hidden unless active`).toBe(true);
     }
     expect(tabsSrc).toContain('const drawn = (key: TabKey) => key === activeTab || leftTabs.has(key);');
   });
@@ -161,6 +166,10 @@ const MARKERS = [
   // off the identity form into its own form under More settings — which is exactly that case.
   'aiSensitivity',
   'payrollImpact',
+  // a32e894e Stage 1 — Paid left Basic Information for the Payroll Impact tab as "Unpaid leave". Its OWN marker:
+  // the identity card no longer posts `paid`, so an identity save leaves Paid exactly as stored, and only the
+  // Unpaid leave card (which always draws the box) may write it.
+  'paidSetting',
   // 0a9934e0 stage 1 — Step 1's application-rule sections. Three NEW markers, none merged into a neighbour:
   // `minDays` (the new Minimum days per application), `counting` (Leave Duration Calculation, now HR-writable)
   // and `applicationFields` (Attachment / Reason Required or Optional, which left the document card on tab 4).
@@ -208,7 +217,7 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     expect(newScreen).toContain(`<input type="hidden" name="${marker}" value="1" />`);
   });
 
-  it('renders the 28 listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields)', () => {
+  it('renders the listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting)', () => {
     const count = [...newScreen.matchAll(/name="[a-zA-Z]+" value="1"/g)].length;
     expect(count, 'a marker was added, dropped or merged').toBe(MARKERS.length);
   });
@@ -303,11 +312,14 @@ const ORG_PICKERS: PostedField = {
 const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   // updateLeaveTypeAction — `identityFields`. 5dce39eb removed the optional audit `reason` input: the action
   // still reads it (an absent reason ⇒ the event carries none), but no form here posts it any more.
-  identity: [posted('description'), posted('paid'), posted('code')],
+  // a32e894e Stage 1 — Description and Paid left Basic Information. The action now forwards `description` only when
+  // a form posts it (none does here: stored descriptions are kept) and reads Paid under `paidSetting` alone.
+  identity: [posted('code')],
   yearCycle: [posted('yearCycleValue')],
   visual: [posted('color'), posted('icon')],
   aiSensitivity: [posted('aiSensitive')],
   payrollImpact: [posted('sendToPayroll')],
+  paidSetting: [posted('unpaid')],
   eligibility: [
     posted('gender'),
     posted('maritalStatus'),
@@ -355,8 +367,10 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   applicationLimits: [posted('maxDaysPerLeaveYear'), posted('maxDaysPeriod')],
   maxConsecutive: [posted('maxConsecutiveDays'), posted('maxConsecutiveUnit')],
   // Each rule's custom message rides ITS OWN rule's marker — one sub-form, one atomic save.
-  backdating: [posted('backdatingLimitDays'), posted('customMessageBackdating')],
-  minAdvance: [posted('minAdvanceDays'), posted('minAdvanceDayType'), posted('customMessageMinAdvance')],
+  // a32e894e Stage 1 — the backdating and advance-notice custom message inputs are gone: the action forwards those
+  // two keys only when posted, so the stored text is kept, and core/leave.ts no longer delivers it.
+  backdating: [posted('backdatingLimitDays')],
+  minAdvance: [posted('minAdvanceDays'), posted('minAdvanceDayType')],
   overrideRules: [postedPerKey('override_'), postedPerKey('overrideOn_')],
   duplicatePolicy: [posted('duplicatePolicyValue')],
   dayTypeInclusion: [postedPerKey('dayType_')],
@@ -525,13 +539,19 @@ describe('a6fe37fc R2 · rule 3 — the left rail is re-created, not dropped', (
 });
 
 describe('a6fe37fc R2 · the two settings that move onto the leave type', () => {
-  it('Send to payroll module is on tab 1, with its marker and its field', () => {
+  // a32e894e Stage 1 — Send to payroll module moved from tab 1 to the Payroll Impact tab, beside "Unpaid leave".
+  it('Send to payroll module is on the Payroll Impact tab, with its marker and its field (and Unpaid leave beside it)', () => {
     const tab1 = tabsSrc.slice(
       tabsSrc.indexOf("{drawn('identity') && ("),
       tabsSrc.indexOf("{drawn('eligibility') && ("),
     );
-    expect(tab1).toContain('name="payrollImpact" value="1"');
-    expect(tab1).toContain('name="sendToPayroll"');
+    expect(tab1).not.toContain('name="payrollImpact"');
+    const payroll = tabsSrc.slice(tabsSrc.indexOf("{drawn('payroll') && ("), tabsSrc.indexOf("{drawn('review') && ("));
+    expect(payroll.length).toBeGreaterThan(500);
+    expect(payroll).toContain('name="payrollImpact" value="1"');
+    expect(payroll).toContain('name="sendToPayroll"');
+    expect(payroll).toContain('name="paidSetting" value="1"');
+    expect(payroll).toContain('name="unpaid" defaultChecked={!paid}');
   });
 
   it('Per-date approval is on tab 5, with its marker and its field', () => {
@@ -570,7 +590,7 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
   // They are in §3.1 now, and they are pinned here. A function absent from the table is invisible to a
   // table-keyed guard: when a surface is found missing, the DOCUMENT is half the fix.
   it.each([
-    ['F6 details', 'name="description"'],
+    // a32e894e Stage 1 — F6 Description left Basic Information (stored values kept); pinned as absent below.
     ['F8 leave year type', 'name="yearCycleValue"'],
     ['F9 earning method', 'name="method"'],
     ['F9 accrual day', 'name="accrualDay"'],
@@ -602,12 +622,19 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     ['F23 duplicate policy', 'name="duplicatePolicyValue"'],
     ['F24 day types', 'name={`dayType_${k}`}'],
     ['F25 override rules', 'name={`override_${row.trigger}`}'],
-    ['F29 backdating message', 'name="customMessageBackdating"'],
-    ['F29 notice message', 'name="customMessageMinAdvance"'],
+    // a32e894e Stage 1 — the backdating and advance-notice messages were removed (owner-approved); the minimum-days
+    // message and the apply-time notice stay.
+    ['F29 minimum days message', 'name="customMessageMinDays"'],
     ['F29 apply-time message', 'name="customMessageApplyNotice"'],
+    ['a32e894e unpaid leave (was Paid)', 'name="unpaid"'],
     ['F32 visual', 'name="icon"'],
   ])('%s survived the move (%s)', (_fn, field) => {
     expect(newScreen).toContain(field);
+  });
+
+  it('a32e894e Stage 1 — Description, Paid (as a box) and the two timing messages are off the screen on purpose', () => {
+    for (const gone of ['name="description"', 'name="paid"', 'name="customMessageBackdating"', 'name="customMessageMinAdvance"'])
+      expect(newScreen, gone).not.toContain(gone);
   });
 
   it('F11 the entitlement tables are MOUNTED, not re-implemented; F12 run accrual left a pointer behind', () => {
@@ -728,13 +755,14 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     expect(identityForm).toContain('<LeaveIconPicker');
     expect(identityForm).toContain('<LeaveColourPicker');
     // 3ac01b97 — the dirty-gated Save + Discard moved to the tab's one save bar (tab-save.tsx), and a change to the
-    // Name, Code or Paid setting still asks "Save changes?" there: the identity card names those three fields.
+    // Name or Code still asks "Save changes?" there. a32e894e: Paid moved to the Unpaid leave card, which names it.
     expect(identityForm).not.toContain('<ConfirmSubmit');
     expect(identityForm).not.toContain("{t('discardChanges')}");
     expect(rawTabsSrc).toContain(
       '<TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} action={updateTypeAction}',
     );
-    expect(rawTabsSrc).toContain("const IDENTITY_CONFIRM_FIELDS = ['code', 'name', 'paid'];");
+    expect(rawTabsSrc).toContain("const IDENTITY_CONFIRM_FIELDS = ['code', 'name'];");
+    expect(rawTabsSrc).toContain("const UNPAID_CONFIRM_FIELDS = ['unpaid'];");
     // Archive / Unarchive / Delete are SIBLING forms in the card header, never nested in the identity form.
     expect(identityForm).not.toContain('archiveTypeAction');
     expect(identityForm).not.toContain('deleteTypeAction');
@@ -817,13 +845,13 @@ describe('5dce39eb → 808b50ea · tab 1 — no Reason, no Leave Unit, and no Mo
     for (const gone of ['name="placement"', 'name="placementValue"', 'name="visibility"', 'name="employeeCanApply"', 'ViewConfigSection', 'essView_', 'formula_']) {
       expect(newScreen, gone).not.toContain(gone);
     }
-    for (const marker of ['yearCycle', 'payrollImpact']) {
+    // a32e894e Stage 1 — payrollImpact left tab 1 for the Payroll Impact tab (pinned above).
+    for (const marker of ['yearCycle']) {
       expect(outside, marker).toContain(`<input type="hidden" name="${marker}" value="1" />`);
       expect(aiCard, marker).not.toContain(`name="${marker}"`);
     }
-    // The one line of help that replaces them (not a setting), before Payroll Impact.
+    // The one line of help that replaces them (not a setting).
     expect(outside).toContain("tTabs('employeeAccessNote')");
-    expect(outside.indexOf("tTabs('employeeAccessNote')")).toBeLessThan(outside.indexOf('name="payrollImpact"'));
   });
 
   it('bcf3c0ce — the action ignores the four retired markers and no longer forwards their settings', () => {
@@ -898,7 +926,8 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     const en = JSON.parse(read('messages/en.json')) as {
       admin: { leaveConfigTypes: { tab: Record<string, string>; tabHint: Record<string, string> } };
     };
-    const keys = tabKeysFromSource();
+    // a32e894e Stage 1 — plus `payroll`, the Payroll Impact tab's section (not a TAB_KEYS step: it is drawn by its view).
+    const keys = [...tabKeysFromSource(), 'payroll'];
     expect(Object.keys(en.admin.leaveConfigTypes.tab).sort()).toEqual([...keys].sort());
     expect(Object.keys(en.admin.leaveConfigTypes.tabHint).sort()).toEqual([...keys].sort());
   });
@@ -910,11 +939,19 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
  * this pins the shape: every tab ends in the one bar, and no card form keeps a submit button of its own.
  */
 describe('3ac01b97 · one Save per tab', () => {
-  it('each of the five tabs is a save panel that ends in the one save bar', () => {
-    for (const key of tabKeysFromSource()) {
+  // a32e894e Stage 1 — the three Basic Information steps are StepPanels: a save panel of their own off that tab, and on it
+  // sections of ONE StackedPanel (one panel, one bar). Payroll Impact is a save panel like the others.
+  it('each tab is a save panel that ends in the one save bar (Basic Information: one panel for its three sections)', () => {
+    for (const key of ['entitlement', 'application', 'payroll']) {
       expect(rawTabsSrc).toContain(`<TabSavePanel key={\`${key}-\${discards.${key} ?? 0}\`} tab="${key}"`);
     }
-    expect(rawTabsSrc.match(/<TabSaveBar \/>/g)).toHaveLength(tabKeysFromSource().length);
+    for (const key of ['identity', 'eligibility', 'approvers']) {
+      expect(rawTabsSrc).toContain(`<StepPanel key={\`${key}-\${discards.${key} ?? 0}\`} stacked={stacked} tab="${key}"`);
+    }
+    expect(rawTabsSrc.match(/\{stacked \? null : <TabSaveBar \/>\}/g)).toHaveLength(3);
+    // 3 per-step bars (off the stacked tab) + the StackedPanel's one + entitlement, application, payroll.
+    expect(rawTabsSrc.match(/<TabSaveBar \/>/g)).toHaveLength(7);
+    expect(rawTabsSrc).toContain('<TabSavePanel tab="identity">');
   });
 
   it('no card form on the screen has a submit button of its own', () => {
