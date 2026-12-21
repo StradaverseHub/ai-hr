@@ -19,6 +19,11 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 
 /** First ceilings (rule 15): generous until the CI runner's values are recorded from POLICY_TIMING_10380 lines. */
 const LIMITS={executionMs:4000,planningMs:400};
+/** The whole-table photo count pays the pre-existing restrictive access_person_photo_current_read clause
+ * (app.principal_snapshot_current(), 0579) on every row: 3.3 s and 5.2 s for the all-companies administrator under the
+ * OLD text as well (runs 50867038859, 50874139078). Not changed by 10380, so it gets its own ceiling; the ratio below
+ * still holds it to the old text's cost. */
+const PHOTO_SCAN_LIMIT_MS=15000;
 const CASE_TIMEOUT=900_000;
 type Fixture={policies:{table:string;policy:string;newQual:string}[]};
 const R395=JSON.parse(readFileSync('test/fixtures/r395-policy-quals.json','utf8')) as Fixture;
@@ -142,7 +147,7 @@ describe('10380 old vs new rule text at group scale (71 companies, 1,000 employm
     for(const [rule,t] of [['old',before],['new',after]] as const)
      console.log('POLICY_TIMING_10380 '+JSON.stringify({persona,label,rule,count:t.n,executionMs:round(t.executionMs),planningMs:round(t.planningMs)}));
     for(const t of [before,after]){
-     expect(t.executionMs,`${persona} ${label}: execution ms`).toBeLessThanOrEqual(LIMITS.executionMs);
+     expect(t.executionMs,`${persona} ${label}: execution ms`).toBeLessThanOrEqual(label==='photo'?PHOTO_SCAN_LIMIT_MS:LIMITS.executionMs);
      expect(t.planningMs,`${persona} ${label}: planning ms`).toBeLessThanOrEqual(LIMITS.planningMs);
     }
     expect(before.n,`${persona} ${label}: old count`).toBe(await expected(persona,label,'old'));

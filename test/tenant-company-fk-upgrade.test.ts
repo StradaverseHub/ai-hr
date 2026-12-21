@@ -4506,7 +4506,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   for(const part of ['( SELECT app.is_group_admin() AS is_group_admin)','( SELECT app.admin_company_ids() AS admin_company_ids)','( SELECT app.employed_person_ids() AS employed_person_ids)','app.is_self_person(person_id)','app.can_admin_payroll_for(e.company_id)'])
    expect(afterStatutoryMy.qual).toContain(part);
   expect(afterStatutoryMy.qual).not.toContain('(app.is_admin() OR');
-  expect({...afterStatutoryMy,qual:beforeStatutoryMy.qual}).toEqual(beforeStatutoryMy);
+  // 10380 then scoped its WITH CHECK (asserted with the other 10380 rules below).
+  expect({...afterStatutoryMy,qual:beforeStatutoryMy.qual,with_check:beforeStatutoryMy.with_check}).toEqual(beforeStatutoryMy);
   const restoreStatutoryMy=(row:PolicyRow):PolicyRow=>isStatutoryMy(row)?{...row,qual:beforeStatutoryMy.qual}:row;
   // 10380 (board 0bf0b3f9 follow-up) scoped the administrator arm of eight rules (USING and, where they have one, WITH
   // CHECK) and the WITH CHECK of person_rls and employee_statutory_my_rls: each now names the group administrator and no
