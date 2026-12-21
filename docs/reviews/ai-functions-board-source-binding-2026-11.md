@@ -2398,3 +2398,5 @@ Staging batch25 with PR 610 (board 29246f3d, 10310): provider-data closure 85415
 Staging batch25 with PR 621 (test only), PR 622 (board 3eb2a3f8, 10340) and PR 619 head 0fa60219ec: provider-data closure a2dec311… → 0dfc8308… . No tool field, contract, purpose or transport change; digest-only re-bind under the standing staging approval.
 
 Staging batch25 with main 08492575f2 (PR 624, Transaction View): provider-data closure 0dfc8308… → 9b1d5950… . No tool field, contract, purpose or transport change; digest-only re-bind under the standing staging approval.
+
+Staging batch25 with PR 625 (payroll-view OFFSET fix) and PR 626 (board 0bf0b3f9 security fix, 10360): provider-data closure 9b1d5950… → 8e8e93a9… . No tool field, contract, purpose or transport change; digest-only re-bind under the standing staging approval.
