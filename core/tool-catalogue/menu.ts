@@ -51,6 +51,16 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  'payroll.start_run':'admin',
  'payroll.tax_holds':'admin',
  'payroll.unpaid_transactions':'admin',
+ // Employees: the person's own profile.
+ 'employees.own_profile_gaps':'own_record',
+ 'employees.own_profile_requests':'own_record',
+ // Employees: Approvals.
+ 'employees.profile_requests_to_decide':'approvals',
+ 'employees.reject_profile_request':'approvals',
+ // Employees: Personnel (administration).
+ 'employees.documents':'admin',
+ 'employees.update_document_details':'admin',
+ 'employees.compliance_deadlines':'admin',
  // Attendance: the person's own requests.
  'attendance.cancel_own_request':'own_record',
  'attendance.own_requests':'own_record',
@@ -113,6 +123,16 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  // Attendance: Employee Attendance, and Application History.
  'attendance.month_summary':'/attendance',
  'attendance.applications':'/attendance/application-history',
+ // Employees: Personnel › an employee › Documents.
+ 'employees.documents':'/admin/personnel',
+ 'employees.update_document_details':'/admin/personnel',
+ // Employees: Personnel, where each probation and passport is kept (P2-4).
+ 'employees.compliance_deadlines':'/admin/personnel',
+ // Employees: My Profile, and Approvals.
+ 'employees.own_profile_gaps':'/me',
+ 'employees.own_profile_requests':'/me',
+ 'employees.profile_requests_to_decide':'/approvals',
+ 'employees.reject_profile_request':'/approvals',
  // Claims: the person's own claims, drafts and limits.
  'claims.cancel_own_request':'/claims',
  'claims.own_limits':'/claims',

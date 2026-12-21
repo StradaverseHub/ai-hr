@@ -89,7 +89,9 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // change, leaves the list with the same three. The counts are unchanged.
 // AI-native P1-4, Teams (owner decision, 21 Dec 2026, "List like siblings"): +1 entry, page:/control-tower/teams (semantic,
 // corpus; its guide gap is closed by admin-ai-payroll-loops), beside the other AI Centre pages: 376/365/238/4/359.
-const CEILING={entries:376,semantic:365,guide:238,readiness:4,corpus:359} as const;
+// AI-native P1-7, Efficiency (owner decision, 21 Dec 2026, "List like siblings"): +1 entry, page:/control-tower/teams/efficiency
+// (semantic, corpus; its guide gap is closed by admin-ai-payroll-loops), beside Teams: 377/366/238/4/360.
+const CEILING={entries:377,semantic:366,guide:238,readiness:4,corpus:360} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

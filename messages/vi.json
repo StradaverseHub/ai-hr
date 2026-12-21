@@ -35675,7 +35675,8 @@
         "securityCenter": "Trung tâm bảo mật",
         "people": "Nhân sự",
         "lifecycle": "Vòng đời nhân viên",
-        "supportTickets": "Phiếu hỗ trợ"
+        "supportTickets": "Phiếu hỗ trợ",
+        "aiCentre": "AI Centre"
       },
       "rows": {
         "securityPermissions": "Bảo mật & Quyền",
@@ -35683,7 +35684,8 @@
         "movementHistory": "Lịch sử biến động",
         "profileReview": "Duyệt yêu cầu thay đổi của nhân viên",
         "probation": "Thử việc",
-        "supportTickets": "Bộ phận hỗ trợ (trả lời phiếu)"
+        "supportTickets": "Bộ phận hỗ trợ (trả lời phiếu)",
+        "workforceInsights": "Thông tin lực lượng lao động (hiệu quả nhóm)"
       },
       "help": {
         "intro": "Chỉ những thao tác hệ thống đã thực thi mới có thể chọn. Phạm vi [[legalEntity.oneLower]] áp dụng cho quyền cấp [[legalEntity.oneLower]].",
@@ -35692,7 +35694,8 @@
         "movementHistory": "Xóa các sự kiện biến động đã ghi. Cần quyền Sửa hồ sơ nhân viên.",
         "profileReview": "Quyết định các yêu cầu thay đổi hồ sơ đủ điều kiện.",
         "probation": "Cấu hình Thử việc cho mọi [[legalEntity.otherLower]] được hưởng. Toàn khách hàng.",
-        "supportTickets": "Đọc, trả lời, phân công và đóng phiếu hỗ trợ của các [[legalEntity.otherLower]] đã chọn trên Bộ phận hỗ trợ. Quản trị viên HR và Quản trị viên hệ thống có quyền này theo mặc định."
+        "supportTickets": "Đọc, trả lời, phân công và đóng phiếu hỗ trợ của các [[legalEntity.otherLower]] đã chọn trên Bộ phận hỗ trợ. Quản trị viên HR và Quản trị viên hệ thống có quyền này theo mặc định.",
+        "workforceInsights": "Mở trang hiệu quả của nhóm trong AI Centre, trang so sánh nhân sự của nhóm (theo cả nhóm) với các tác nhân, và đặt thời gian chuẩn. Áp dụng cho toàn tập đoàn. Mặc định chỉ quản trị viên Hệ thống có quyền này."
       }
     },
     "members": {
@@ -35786,7 +35789,8 @@
       "movementDelete": "Xóa sự kiện thay đổi việc làm",
       "probationModule": "Quản lý Thử việc cho mọi [[legalEntity.otherLower]]",
       "profileReview": "Xét duyệt thay đổi hồ sơ đủ điều kiện",
-      "supportTicketAnswer": "Trả lời phiếu hỗ trợ cho các [[legalEntity.otherLower]] đã chọn"
+      "supportTicketAnswer": "Trả lời phiếu hỗ trợ cho các [[legalEntity.otherLower]] đã chọn",
+      "workforceInsights": "Xem hiệu quả nhóm và đặt thời gian chuẩn"
     },
     "workforceReadOnly": "Bạn có thể xem hồ sơ nhân viên này. Quyền nhân sự hiện tại của bạn không cho phép thay đổi.",
     "workforceCommandHint": "Bạn có thể đổi mã nhân viên. Các thông tin khác trên trang này chỉ được xem.",
