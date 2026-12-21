@@ -516,6 +516,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13660,version:'7',when:1795495010260,tag:'10260_leave_cc_names_helper',breakpoints:true},
  // 20 Dec 2026 (AI-native P1-6, 10270) — ai_team_setting and ai_team_member: an AI Centre team's autonomy choice and its people. Additive.
  {idx:13670,version:'7',when:1795495010270,tag:'10270_ai_team_settings',breakpoints:true},
+ // 21 Dec 2026 (AI-native P1-7, 10280) — the team efficiency page: the Workforce insights permission, ai_team_standard_time and app.ai_team_efficiency. Additive.
+ {idx:13680,version:'7',when:1795495010280,tag:'10280_ai_team_efficiency',breakpoints:true},
  // 21 Dec 2026 (board 66b9acc6 stage 2, 10320) — a Holiday Group's current calendar written in as its ticks, year by year (data only, re-queue trigger held). No table, column or company/tenant key.
  {idx:13720,version:'7',when:1795495010320,tag:'10320_holiday_group_year_ticks',breakpoints:true},
 ];
@@ -2139,6 +2141,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.support_ticket_answerers(uuid,uuid)',app:false},
    {fn:'app.support_ticket_answerer_ids(uuid)',app:true},
    {fn:'app.support_ticket_desk_recipients(uuid)',app:true},
+   // 10280 (AI-native P1-7): the team efficiency counts, for a Workforce insights holder.
+   {fn:'app.ai_team_efficiency(text,timestamp with time zone,timestamp with time zone)',app:true},
    // 9110 (189d139a): budget sharing within a Business Unit — the exemption's save and attachments, a review's transfers,
    // and the transfer commands (lock, raise, decide, reverse); the pair check, row read and Exemptions section stay owner-only.
    {fn:'app.reward_budget_sharing_section(uuid,uuid)',app:false},
@@ -3633,6 +3637,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10270 (AI-native P1-6): a team's autonomy choice (never deleted) and its people (added and removed).
    'ai_team_setting':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
    'ai_team_member':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
+   // 10280 (AI-native P1-7): a team's standard minutes per kind of work, set by a Workforce insights holder.
+   'ai_team_standard_time':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -4029,6 +4035,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"ai_team_member",name:"ai_team_member_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND cardinality((SELECT app.payroll_admin_company_ids())) > 0",check:null},
    {table:"ai_team_member",name:"ai_team_member_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.is_group_admin()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND added_by_user_id = (SELECT app.current_user_id())"},
    {table:"ai_team_member",name:"ai_team_member_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.is_group_admin()) AND (SELECT app.principal_snapshot_current()) IS TRUE",check:null},
+   // 10280 (AI-native P1-7): a team's standard times. A Workforce insights holder reads and writes them, as themselves.
+   {table:"ai_team_standard_time",name:"ai_team_standard_time_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE",check:null},
+   {table:"ai_team_standard_time",name:"ai_team_standard_time_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE AND (SELECT app.principal_snapshot_current()) IS TRUE AND changed_by_user_id = (SELECT app.current_user_id())"},
+   {table:"ai_team_standard_time",name:"ai_team_standard_time_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE AND (SELECT app.principal_snapshot_current()) IS TRUE",check:"tenant_id = (SELECT app.current_tenant_id()) AND changed_by_user_id = (SELECT app.current_user_id())"},
+   {table:"ai_team_standard_time",name:"ai_team_standard_time_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.access_capability_allowed('ai.workforce_insights'::text, NULL::uuid)) IS TRUE AND (SELECT app.principal_snapshot_current()) IS TRUE",check:null},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));
