@@ -796,10 +796,10 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13660,when:1795495010260,tag:'10260_leave_cc_names_helper'},
  // 20 Dec 2026 (AI-native P1-6, 10270) — ai_team_setting and ai_team_member: an AI Centre team's autonomy choice and its people. Additive.
  {idx:13670,when:1795495010270,tag:'10270_ai_team_settings'},
- // 21 Dec 2026 (7ee0135e Stage 2, 10330) — benefit_period_snapshot: the entitlement tables a Job Grade period had as it ended. Additive.
- {idx:13730,when:1795495010330,tag:'10330_benefit_period_snapshot'},
  // 21 Dec 2026 (AI-native P1-7, 10280) — the team efficiency page: the Workforce insights permission, ai_team_standard_time and app.ai_team_efficiency. Additive.
  {idx:13680,when:1795495010280,tag:'10280_ai_team_efficiency'},
+ // 21 Dec 2026 (7ee0135e Stage 2, 10330) — benefit_period_snapshot: the entitlement tables a Job Grade period had as it ended. Additive.
+ {idx:13730,when:1795495010330,tag:'10330_benefit_period_snapshot'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -930,8 +930,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10250_import_tag_set':'29c993e7084e1a435fac48496adfe8c9d667c568ede947c5773f2b99cfed17bf',
  '10260_leave_cc_names_helper':'a92ca6464df11e17426e4ea3b4e565a86308fe81c76e11bee80733464d1108ce',
  '10270_ai_team_settings':'ad4f8e79912b6bac351966dffeb99e2f4bfef53fcc800b656f46180a4af77851',
- '10330_benefit_period_snapshot':'ea215047337e770f60898ab4342cc7d1d7cf212cf008622e3b338b9d7a526b5a',
  '10280_ai_team_efficiency':'5729177cf7878570deb0b59e7ff22ae515d3858b4501525d1fe4592e7dbc0515',
+ '10330_benefit_period_snapshot':'ea215047337e770f60898ab4342cc7d1d7cf212cf008622e3b338b9d7a526b5a',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
