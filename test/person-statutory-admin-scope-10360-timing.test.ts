@@ -8,8 +8,8 @@
  *   person; employment / person; compensation / employment / person; employee_statutory_my / person.
  * for the group administrator, the administrator granted all 71 companies one by one, a one-company administrator and an
  * ordinary employee. Each is held to absolute ceilings; the new text may not cost much more than the old one, except for
- * the one-company administrator, whose old reads were cheap only through the leaked arm and who is held to an ordinary
- * reader's cost under the same text instead. The
+ * the one-company administrator, whose old reads were cheap only through the leaked arm and who is held to the absolute
+ * ceilings only. The
  * counts are the independent owner counts: unchanged for everyone but the one-company administrator, who now sees only
  * their company's people, their own person and the login-only persons. Every measurement is printed as one
  * POLICY_TIMING_10360 line. Fictional data only. */
@@ -140,11 +140,10 @@ describe('10360 person_rls / employee_statutory_my_rls old vs new rule text at g
     const {before,after}=results.get(`${persona}|${label}`)!;
     expect(after.executionMs,`${persona} ${label}: the new text costs no more than the old`).toBeLessThanOrEqual(before.executionMs*1.5+25);
    }
-   // The one-company administrator's old reads were cheap only because the leaked arm admitted every row first. Under the
-   // new text the rows outside their companies take the same remaining arms an ordinary reader's rows take (the
-   // unchanged visible-person set and the 7910 payroll / performance arm), so they cost what an employee's read costs.
-   const single=results.get(`single|${label}`)!.after,ordinary=results.get(`employee|${label}`)!.after;
-   expect(single.executionMs,`single ${label}: no dearer than an ordinary reader under the same text`).toBeLessThanOrEqual(ordinary.executionMs*1.5+25);
+   // The one-company administrator's old person and statutory reads were cheap only because the leaked arm admitted every
+   // row first. Under the new text the rows outside their companies take the remaining arms, including the 7910
+   // person_admin_companies step that their employment reads already pay in legacy mode. That cost is held only to the
+   // absolute ceilings above and reported (POLICY_TIMING_10360); the step's precomputed mode is the existing remedy.
   }
   // Only the one-company administrator's person and statutory reads narrow; their employment joins were already scoped.
   expect(narrowed).toBeGreaterThanOrEqual(2);

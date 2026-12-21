@@ -85,19 +85,22 @@ REVOKE ALL ON FUNCTION app.employed_person_ids() FROM PUBLIC;
 -- grants too; without them the rule fails closed (permission denied), never open. app.is_admin() and app.is_group_admin()
 -- (0016) were never revoked from PUBLIC, so every such role can already execute them.
 DO $person_statutory_admin_scope_grants$
-DECLARE fn regprocedure;r record;
+DECLARE fn regprocedure;tabs regclass[];r record;
 BEGIN
- FOREACH fn IN ARRAY ARRAY['app.employed_person_ids()','app.admin_company_ids()']::regprocedure[] LOOP
+ -- employed_person_ids() is read by both rules; admin_company_ids() only by the statutory rule (7360 already granted it
+ -- to that table's readers' role ai_hr_app), so no other role gains it.
+ FOR fn,tabs IN VALUES ('app.employed_person_ids()'::regprocedure,ARRAY['public.person'::regclass,'public.employee_statutory_my'::regclass]),
+  ('app.admin_company_ids()'::regprocedure,ARRAY['public.employee_statutory_my'::regclass]) LOOP
   FOR r IN
    SELECT DISTINCT g.grantee FROM (
     SELECT a.grantee FROM pg_catalog.pg_class c CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) a
-     WHERE c.oid IN ('public.person'::regclass,'public.employee_statutory_my'::regclass) AND (a.grantee<>c.relowner OR c.relforcerowsecurity)
+     WHERE c.oid = ANY (tabs) AND (a.grantee<>c.relowner OR c.relforcerowsecurity)
     UNION ALL
     SELECT a.grantee FROM pg_catalog.pg_class c JOIN pg_catalog.pg_attribute att ON att.attrelid=c.oid AND att.attacl IS NOT NULL
      CROSS JOIN LATERAL pg_catalog.aclexplode(att.attacl) a
-     WHERE c.oid IN ('public.person'::regclass,'public.employee_statutory_my'::regclass) AND (a.grantee<>c.relowner OR c.relforcerowsecurity)
+     WHERE c.oid = ANY (tabs) AND (a.grantee<>c.relowner OR c.relforcerowsecurity)
     UNION ALL
-    SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid IN ('public.person'::regclass,'public.employee_statutory_my'::regclass) AND c.relforcerowsecurity
+    SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid = ANY (tabs) AND c.relforcerowsecurity
    ) g WHERE g.grantee<>0 ORDER BY 1
   LOOP
    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO %I',fn,pg_catalog.pg_get_userbyid(r.grantee));

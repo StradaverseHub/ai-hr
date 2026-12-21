@@ -1,7 +1,7 @@
 # Employee data access (board 0bf0b3f9, D3): company-scoped HR administrators and person / statutory rows, 21 December 2026
 
 Requested `10360_person_statutory_admin_scope`, journal index `13760`, timestamp `1795495010360`, SQL SHA-256
-`f8610054e19b98e2bf9c77cfb134cb663e53e7665aeed9d828231f5986d0b30a`. PROVISIONAL: the number is to be confirmed by the release coordinator; 10340 and 10350 are
+`473f6770b14512c3a833a9d904e6982bc59e7d76c7204832f753b5118da8edbb`. PROVISIONAL: the number is to be confirmed by the release coordinator; 10340 and 10350 are
 claimed on other branches. Built on main `f77b647dd2`, whose journal ends at `10280_ai_team_efficiency` (index `13680`). Every lower
 five-digit migration that ships must reach an installation before this one, since a lower number arriving after a higher one
 is applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and every

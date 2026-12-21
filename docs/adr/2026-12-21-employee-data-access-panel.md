@@ -79,7 +79,12 @@ employee could see nothing, and nothing in the product said what the role actual
   statement, reached only by a company-scoped HR administrator. `test/person-statutory-admin-scope-10360-timing.test.ts`
   times old and new text on the 71-company scale fixture. The arm reads `app.admin_company_ids()`, the once-per-statement
   `is_admin_for` set, so it benefits from the access-primitive sweep's `is_admin_for` fast path (ADR 2026-12-14, Part 1.2)
-  without depending on it.
+  without depending on it. Measured on Actions (run 50834021976, 1,000 employments): the group, all-companies and
+  employee readers are unchanged; a one-company administrator's person read went from 0.6 ms to 177 ms, statutory from
+  4 ms to 192 ms, and employment joined to person from 161 ms to 326 ms. Their old person reads were cheap only through
+  the leaked arm; rows outside their companies now take the 7910 person_admin_companies step, which in legacy mode is
+  evaluated per employment row. Switching that step to precomputed is the existing remedy and needs its own operator
+  decision. Recorded as a known cost, not hidden.
 - **Not changed, follow-ups for the owner:** WITH CHECK of both rules still accepts any HR administrator
   (`app.is_admin()`), so a company-scoped administrator could insert a statutory row for a person of another company who
   has none (an UPDATE needs the row to be visible, which it no longer is). Other read rules on employee or person data
