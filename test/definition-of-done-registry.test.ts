@@ -87,7 +87,9 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Board a7d320fa (owner decision, 20 Dec 2026, "yes approve"): page:/payroll/configuration/ot (semantic, guide, corpus) is listed
 // beside its six Statutory Configuration siblings; page:/admin/attendance/settings/work-schedule-overtime, removed in the same
 // change, leaves the list with the same three. The counts are unchanged.
-const CEILING={entries:375,semantic:364,guide:238,readiness:4,corpus:358} as const;
+// AI-native P1-4, Teams (owner decision, 21 Dec 2026, "List like siblings"): +1 entry, page:/control-tower/teams (semantic,
+// corpus; its guide gap is closed by admin-ai-payroll-loops), beside the other AI Centre pages: 376/365/238/4/359.
+const CEILING={entries:376,semantic:365,guide:238,readiness:4,corpus:359} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

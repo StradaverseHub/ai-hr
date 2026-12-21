@@ -29,3 +29,7 @@ Từ 3 kỳ lương sạch đã đóng, mỗi cảnh báo biến động lương
 Việc học tắt cho đến khi được bật, mỗi lần thay đổi được lưu thành một phiên bản mới, và khoảng đã học của người nghỉ việc bị xóa 3 tháng sau khi kỳ lương cuối cùng của họ đóng. Phiếu lương của họ vẫn được giữ.
 
 Quản trị viên tập đoàn bật việc học cho từng công ty trong [Cài đặt chu kỳ lương](/control-tower/loops/payroll-cycle/settings), nơi hiển thị chế độ và mọi thay đổi; bất kỳ quản trị viên lương nào cũng có thể tắt, và mỗi thay đổi được ghi vào gói hồ sơ của vòng lặp kiểm toán. Tháng đầu tiên và tháng cuối cùng của một người tại công ty, cùng mọi tháng có nghỉ không lương, vắng mặt hoặc tính lương theo tỷ lệ, không bao giờ được dùng để học. Khi công tắc dừng của Trung tâm AI đang bật, không có gì được học hay hiển thị.
+
+## Nhóm Tiền lương
+
+[Nhóm](/control-tower/teams), trong mục Vận hành của AI Centre, hiển thị Nhóm Tiền lương phụ trách ba vòng lặp này: tiến độ từng giai đoạn trong tháng của mỗi công ty, các thành viên và nhiệm vụ của họ, và mức độ nhóm được tự làm. Mọi thay đổi vẫn chờ một người xác nhận.

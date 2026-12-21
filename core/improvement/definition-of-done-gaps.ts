@@ -37,6 +37,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'action:leave.adjustment.apply','action:notifications.email_preferences.save',
  ],
  'semantic,corpus':[
+ // AI-native P1-4 (owner decision, 21 Dec 2026, "List like siblings"): AI Centre › Operations › Teams, beside the other AI Centre
+ // pages. Its semantic read would be a new AI guidance purpose; its guide gap is closed by admin-ai-payroll-loops.
+ 'page:/control-tower/teams',
  // a9cfdca9 (owner exception, 10 Dec 2026, "Record gap like siblings"; listed like 0735d1b7 and 6c833a14): Role / User Groups ships with its guide link
  // (admin-users-roles-audit); a semantic read of access configuration would be a new AI guidance purpose.
  'page:/admin/security-center/roles',

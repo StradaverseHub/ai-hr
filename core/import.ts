@@ -9,7 +9,7 @@ import type {AllocationImportRecords,AllocationImportPreview} from '../lib/cost-
 import {lockAccessConfigurationTx,withAccessDisplayRead} from './access-configuration-lock';
 import {lockLeaveDependencyConfigurationTx,LeaveDependencyUnavailable} from './leave-dependency-lock';
 import {DatabaseAdmissionError} from '../db/admission';
-import {pgSqlState} from '../lib/db-error';
+import {isStatementTimeout,pgSqlState} from '../lib/db-error';
 import {cancelledFileMessage,cancelledRowMessage,ownerRefusalColumn,EMPLOYEE_IMPORT_SAVE_REPORT_LIMIT,type EmployeeImportSaveReportRow} from '../lib/employee-import-report';
 import {workforceCompanies,workforceEmploymentPredicate,assertWorkforceCompanyTx,WorkforceAccessError} from './workforce-access';
 import {PERSONNEL_PAY_MODES,PERSONNEL_PAYMENT_TERMS,PERSONNEL_EPF_CITIZENSHIPS} from '../lib/personnel-choice-vocabulary';
@@ -1597,13 +1597,17 @@ export async function commitEmployeeImport(
   // so the file's one transaction leaves a fixed number of organisation epoch versions per group, not several per
   // person. The group never decides a refusal: one that cannot be saved as a whole is undone and halved, in file
   // order, until its rows take the per-row path above, which words exactly its own refusal.
+  // A statement over a whole group can reach the statement time limit where one row would not. The first such timeout
+  // ends grouping for this file, so it costs one wait, not one per halving; a timeout of a single row then stops the
+  // file, as does a cancel at any point (isStatementTimeout).
+  let groupTimedOut=false;
   const saveGroup=async(group:readonly EmployeeHireStep[]):Promise<void>=>{
-    if(group.length<=EMPLOYEE_IMPORT_FILE_ROW_FALLBACK){for(const step of group)await saveRow(step.index);return;}
+    if(groupTimedOut||group.length<=EMPLOYEE_IMPORT_FILE_ROW_FALLBACK){for(const step of group)await saveRow(step.index);return;}
     let saved:Awaited<ReturnType<typeof applyEmployeeHireGroupTx>>;
     try{saved=await inReleasedRowSavepointTx(tx,savepoint=>applyEmployeeHireGroupTx(savepoint,ctx,group,{attemptId}));}
     catch(e){
-      // A statement over the whole group can reach the statement time limit where one row would not: halve that too.
-      if(isTransientImportError(e)&&pgSqlState(e)!=='57014')throw e;
+      if(isStatementTimeout(e)){groupTimedOut=true;await saveGroup(group);return;}
+      if(isTransientImportError(e))throw e;
       const half=Math.ceil(group.length/2);
       await saveGroup(group.slice(0,half));await saveGroup(group.slice(half));
       return;
@@ -1616,7 +1620,7 @@ export async function commitEmployeeImport(
   for (const [index, row] of resolved.entries()) {
     if (!row.result.ok) continue;
     const step:EmployeeImportPlanStep={kind:'employee',rowNum:row.result.rowNum,index,email:row.result.email,row,family:familyByRow.get(index)??[]};
-    if(groupMax<2||!isEmployeeImportSetShape(step,allocationPreview)){await flush();await saveRow(index);continue;}
+    if(groupTimedOut||groupMax<2||!isEmployeeImportSetShape(step,allocationPreview)){await flush();await saveRow(index);continue;}
     group.push(step);
     if(group.length>=groupMax)await flush();
   }

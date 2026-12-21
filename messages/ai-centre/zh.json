@@ -2455,7 +2455,7 @@
       "title": "团队",
       "description": "谁来完成工作：每个团队的 AI 代理、它们遵循的步骤，以及只能由人完成的步骤。",
       "agents": "代理",
-      "noCompanies": "没有可显示的公司。您需要是某家公司的管理员。",
+      "noCompanies": "没有可显示的[[legalEntity.oneLower]]。您需要是某家[[legalEntity.oneLower]]的管理员。",
       "runBy": "由{agent}执行",
       "open": "查看详情",
       "openLoop": "查看详情：{loop}",
@@ -2509,30 +2509,76 @@
       },
       "startRun": {
         "intro": "本月可以开始。请先检查，然后打开薪资草稿批次。",
-        "company": "公司",
+        "company": "[[legalEntity.one]]",
         "prepare": "检查",
         "checking": "正在检查…",
         "cardTitle": "为{company}打开草稿批次？",
         "month": "月份",
         "cycle": "薪资周期",
         "paymentDate": "付款日期",
-        "cardNote": "这会为整个公司打开一份草稿。它不进行计算，也不向任何人付款。您可以在薪资流程页面删除该草稿。",
+        "cardNote": "这会为整个[[legalEntity.oneLower]]打开一份草稿。它不进行计算，也不向任何人付款。您可以在薪资流程页面删除该草稿。",
         "confirm": "打开草稿批次",
         "opening": "正在打开…",
         "discard": "暂不",
         "done": "{company}的草稿批次已打开。",
         "openPayroll": "前往薪资流程",
         "refused": {
-          "access": "您无权执行此操作。您需要负责该公司的薪资，并有权使用 AI Centre。",
+          "access": "您无权执行此操作。您需要负责该[[legalEntity.oneLower]]的薪资，并有权使用 AI Centre。",
           "monthClosed": "本月已结算。",
           "alreadyHasRun": "本月已有薪资批次。",
-          "noCycle": "该公司没有常规薪资周期。请先设置。",
-          "usePayrollProcess": "该公司有多个薪资周期。请在薪资流程页面打开批次。",
+          "noCycle": "该[[legalEntity.oneLower]]没有常规薪资周期。请先设置。",
+          "usePayrollProcess": "该[[legalEntity.oneLower]]有多个薪资周期。请在薪资流程页面打开批次。",
           "changed": "检查后情况有变。请重新检查。",
           "expired": "此次检查已过期。请重新检查。",
           "aiStopped": "AI Centre已停止或已达到上限。请在薪资流程页面打开批次。",
           "busy": "正在打开中。请重新加载页面查看结果。",
-          "unavailable": "无法完成此操作。请重试，或在薪资流程页面打开批次。"
+          "unavailable": "无法完成此操作。请重试，或在薪资流程页面打开批次。",
+          "teamOff": "薪资团队已关闭。请将其开启，或在薪资流程页面打开批次。",
+          "suggestOnly": "薪资团队设为“建议”。请在薪资流程页面打开批次。"
+        }
+      },
+      "settings": {
+        "dial": {
+          "title": "自主程度",
+          "off": {
+            "name": "关闭",
+            "help": "团队不提供任何操作。其检查仍会运行：请在循环页面关闭。"
+          },
+          "suggest": {
+            "name": "建议",
+            "help": "团队会说明哪些[[legalEntity.otherLower]]已就绪。您自行在薪资流程页面打开草稿批次。"
+          },
+          "ask_first": {
+            "name": "先询问",
+            "help": "团队在此准备草稿批次，经人员确认后才会打开。"
+          }
+        },
+        "members": {
+          "title": "成员",
+          "help": "为该团队审批或处理异常的人员。成为成员不会获得新的权限。",
+          "none": "尚无成员。",
+          "noLogin": "登录已停用",
+          "remove": "移除",
+          "removeNamed": "移除{name}，{duty}",
+          "search": "姓名或员工编号",
+          "find": "查找",
+          "notFound": "没有符合条件且拥有登录账号的人员。",
+          "person": "人员",
+          "duty": "职责",
+          "add": "添加"
+        },
+        "duty": {
+          "approves": "审批",
+          "exceptions": "处理异常"
+        },
+        "hiddenPerson": "您无权查看的人员",
+        "saved": "已保存。",
+        "suggested": "{count, plural, other {# 家[[legalEntity.oneLower]]}}可以打开草稿批次：{companies}。",
+        "refused": {
+          "access": "只有集团管理员可以更改此项。",
+          "invalid": "请选择拥有有效登录账号的人员。",
+          "full": "该团队已有 20 名成员。",
+          "unavailable": "无法保存。请重试。"
         }
       }
     }

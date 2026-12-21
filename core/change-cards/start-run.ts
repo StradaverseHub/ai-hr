@@ -16,6 +16,7 @@ import {toolByName,type ToolContract} from '../tool-contract';
 import {PHASE_ZERO_DIAL,confirmContractChange,contractChangeSteps,declineChange,personRunServer} from '../checkpoint/contract-path';
 import {ChangeGuardRefusal,prepareChange,type ChangePreview} from '../checkpoint/path';
 import {ChangeReviewError} from '../checkpoint/record';
+import {teamDial} from '../teams/settings';
 import {sealedBox} from './box';
 
 const CONTRACT='payroll.start_run',BOX=sealedBox('teras:start-run-card:v1','sr1');
@@ -23,7 +24,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,PER
 /** What the card shows, from the owner's preview. */
 export type StartRunView=Readonly<{company:string;payPeriod:string;cycle:string;paymentDate:string}>;
 /** Why nothing happened: each is a messages key under aiCentre.teams.startRun.refused. */
-export type StartRunRefusal='access'|'monthClosed'|'alreadyHasRun'|'noCycle'|'usePayrollProcess'|'changed'|'expired'|'aiStopped'|'busy'|'unavailable';
+export type StartRunRefusal='access'|'monthClosed'|'alreadyHasRun'|'noCycle'|'usePayrollProcess'|'changed'|'expired'|'aiStopped'|'busy'|'unavailable'|'teamOff'|'suggestOnly';
 export type StartRunPrepared=Readonly<{kind:'card';token:string;view:StartRunView}>|Readonly<{kind:'refused';reason:StartRunRefusal}>;
 export type StartRunResult=Readonly<{kind:'done'}>|Readonly<{kind:'discarded'}>|Readonly<{kind:'refused';reason:StartRunRefusal}>;
 const refused=(reason:StartRunRefusal)=>Object.freeze({kind:'refused' as const,reason});
@@ -40,6 +41,12 @@ function openToken(ctx:SessionContext,token:unknown,now:number):Opened|StartRunR
  return e<=now?'expired':Object.freeze({reviewId:r,digest:d,confirmKey:c});
 }
 const contractOf=():ToolContract=>{const found=toolByName(CONTRACT);if(!found)throw Error('no contract named '+CONTRACT);return found;};
+/** The Payroll team's autonomy choice (P1-6). Only Ask first lets this card change anything, so both steps ask it: a card
+ * prepared before the team was turned down is refused at confirm too. */
+async function teamRefusal(ctx:SessionContext):Promise<StartRunRefusal|null>{
+ const dial=await teamDial(ctx,'payroll');
+ return dial==='ask_first'?null:dial==='off'?'teamOff':'suggestOnly';
+}
 /** The checkpoint's refusals that end in an answer; anything else is a fault and is thrown. */
 function answerFor(error:unknown):ReturnType<typeof refused>{
  if(error instanceof ChangeGuardRefusal)return refused(error.code==='ai_stopped'?'aiStopped':'access');
@@ -52,6 +59,8 @@ function answerFor(error:unknown):ReturnType<typeof refused>{
 export async function prepareStartRun(ctx:SessionContext,input:Readonly<{companyId:unknown;payPeriod:unknown}>):Promise<StartRunPrepared>{
  if(!ctx.userId||ctx.agent)return refused('access');
  if(typeof input.companyId!=='string'||!UUID.test(input.companyId)||typeof input.payPeriod!=='string'||!PERIOD.test(input.payPeriod))return refused('unavailable');
+ const stopped=await teamRefusal(ctx);
+ if(stopped)return refused(stopped);
  const contract=contractOf(),owner=contractChangeSteps(contract);
  let seen:ChangePreview|null=null;
  try{
@@ -73,6 +82,8 @@ export async function prepareStartRun(ctx:SessionContext,input:Readonly<{company
 export async function confirmStartRun(ctx:SessionContext,token:unknown,now=Date.now()):Promise<StartRunResult>{
  const card=openToken(ctx,token,now);
  if(typeof card==='string')return refused(card);
+ const stopped=await teamRefusal(ctx);
+ if(stopped)return refused(stopped);
  try{
   const result=await confirmContractChange(ctx,contractOf(),card.reviewId,card.confirmKey,{},{shownDigest:card.digest});
   if(result.outcome==='committed')return Object.freeze({kind:'done' as const});
