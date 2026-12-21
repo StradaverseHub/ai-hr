@@ -3343,6 +3343,8 @@ export function plannedAbsences(
         days: leaveRequest.days,
         durationType: leaveRequest.durationType,
         hours: leaveRequest.hours,
+        // b19e17cd Stage 2: read for halfDayEdgeDate below and NOT returned on the pill.
+        halfDayEdge: leaveRequest.halfDayEdge,
         // Leave Calendar Blocked View (c238010b): the hourly window, so the dashboard calendar can render an
         // hourly pill's exact start/end in its hover tooltip. NULL for full/half-day rows (time cols unset).
         fromTime: leaveRequest.fromTime,
@@ -3386,8 +3388,11 @@ export function plannedAbsences(
       .orderBy(leaveRequest.startDate);
 
     type LeaveRow = (typeof leaves)[number];
-    type Leave = Omit<LeaveRow, 'cancelRuleRole' | 'cancelRuleAllowed' | 'cancelRuleNoticeDays' | 'cancelRuleUnpaidDays' | 'cancelRuleCounting' | 'cancelRuleDayTypeInclusion'> & {
+    type Leave = Omit<LeaveRow, 'cancelRuleRole' | 'cancelRuleAllowed' | 'cancelRuleNoticeDays' | 'cancelRuleUnpaidDays' | 'cancelRuleCounting' | 'cancelRuleDayTypeInclusion' | 'halfDayEdge'> & {
       candidateCancelDates: string[];
+      /** b19e17cd Stage 2: the request's half day (first → its start date, the afternoon off 'pm'; last → its end date,
+       *  the morning off 'am'), or null. The same on every pill of the request; a pill shows it only when its run holds it. */
+      halfDayEdgeDay: { date: string; half: 'am' | 'pm' } | null;
     };
     // r301 (83511d3b) — the type's Cancel Approved Leave rule for one row, through the ONE resolver.
     const cancelSettingFor = (l: LeaveRow) =>
@@ -3506,7 +3511,12 @@ export function plannedAbsences(
     const expandedLeaves: Leave[] = [];
     for (const row of leaves) {
       // r301 — the rule columns were read for the candidate list only; the pill carries no new fields.
-      const { cancelRuleRole: _r, cancelRuleAllowed: _a, cancelRuleNoticeDays: _n, cancelRuleUnpaidDays: _u, cancelRuleCounting: _c, cancelRuleDayTypeInclusion: _i, ...l } = row;
+      const { cancelRuleRole: _r, cancelRuleAllowed: _a, cancelRuleNoticeDays: _n, cancelRuleUnpaidDays: _u, cancelRuleCounting: _c, cancelRuleDayTypeInclusion: _i, halfDayEdge, ...rest } = row;
+      // b19e17cd Stage 2: the edge date off the request's own span, before the per-date runs rewrite start/end.
+      const halfDayEdgeDay = rest.durationType !== 'full_day' ? null
+        : halfDayEdge === 'first' ? { date: rest.startDate, half: 'pm' as const }
+        : halfDayEdge === 'last' ? { date: rest.endDate, half: 'am' as const } : null;
+      const l = { ...rest, halfDayEdgeDay };
       const candidateCancelDates = candidatesFor(l.id);
       // A per-date request that is APPROVED with per-date rows → emit one leave per contiguous approved run.
       if (hasDateRows.has(l.id) && l.status === 'approved') {

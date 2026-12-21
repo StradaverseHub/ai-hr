@@ -13,6 +13,7 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import type { OwnLeaveInputs } from './own-leave-inputs';
 import { sharedReadWindow, sharedSnapshotValue } from '../db/shared-read';
 import { sharedCalendarWindowInputs, stagedHomeReads, type CalendarWindowInputs } from './calendar-window-inputs';
+import { displayedLeavePresence, leaveEdgePresenceFlagSql } from './leave-edge-presence';
 import {assertReadCompositionPrincipalTx} from './read-composition-principal';
 import { lockAccessConfigurationTx, lockAccessConfigurationWriteTx } from './access-configuration-lock';
 import { lockLeaveDependenciesTx, lockLeaveDependenciesWaitTx, lockLeaveDependencyReadConfigurationTx, LeaveDependencyUnavailable } from './leave-dependency-lock';
@@ -7185,9 +7186,11 @@ async function approvedLeaveCalendarPresence(
     () => leaveCalendarPresenceWindowRows(tx, empIds[0], wide.from, wide.to)).then(rows => rows[status]).catch(() => null) : null);
   const rows = all ? all.filter(row => row.date >= from && row.date <= to && (!fullDayOnly || row.presence === 'full_day'))
     : await leaveCalendarPresenceRows(tx, empIds, from, to, fullDayOnly, status);
+  // b19e17cd Stage 2: a display shows the edge date of a full-day request as a half day; absence relief (fullDayOnly,
+  // approvedLeaveDates) keeps the function's own full day, so nothing it relieves moves (core/leave-edge-presence.ts).
   for(const row of rows){
    let dates=out.get(row.employmentId);if(!dates)out.set(row.employmentId,(dates=new Map()));
-   dates.set(row.date,row.presence);
+   dates.set(row.date,fullDayOnly?row.presence:displayedLeavePresence(row.presence,row.edge));
   }
   return out;
 }
@@ -7195,17 +7198,20 @@ async function approvedLeaveCalendarPresence(
 async function leaveCalendarPresenceRows(tx: Tx, empIds: string[], from: string, to: string, fullDayOnly: boolean, status: 'approved' | 'pending') {
   // Preserve the established child-date/span distinction in one INVOKER reader. A purpose-bound
   // Home projection may compose it without granting coworkers access to the underlying leave rows.
-  return await tx.execute(sql`SELECT employment_id::text AS "employmentId",on_date::text AS date,presence
-   FROM app.leave_calendar_presence(${JSON.stringify(empIds)}::jsonb,${from}::date,${to}::date,${status})
-   WHERE (${!fullDayOnly} OR presence='full_day') ORDER BY employment_id,on_date`) as unknown as {employmentId:string;date:string;presence:'full_day'|'part_day'}[];
+  return await tx.execute(sql`SELECT p.employment_id::text AS "employmentId",p.on_date::text AS date,p.presence,
+    ${fullDayOnly?sql`false`:leaveEdgePresenceFlagSql('p',status)} AS edge
+   FROM app.leave_calendar_presence(${JSON.stringify(empIds)}::jsonb,${from}::date,${to}::date,${status}) p
+   WHERE (${!fullDayOnly} OR p.presence='full_day') ORDER BY p.employment_id,p.on_date`) as unknown as {employmentId:string;date:string;presence:'full_day'|'part_day';edge:boolean}[];
 }
 
 /** leaveCalendarPresenceRows as one jsonb array inside a bundled statement (the Home greeting's own facts,
  *  docs/adr/2026-11-10-home-request-read-scope.md decision 13): the same reader call, filter, projection and order. */
 export function leaveCalendarPresenceRowsJsonSql(empIds: string[], from: string, to: string, fullDayOnly: boolean, status: 'approved' | 'pending' = 'approved'): SQL {
-  return sql`(SELECT coalesce(jsonb_agg(jsonb_build_object('employmentId',employment_id::text,'date',on_date::text,'presence',presence) ORDER BY employment_id,on_date),'[]'::jsonb)
-   FROM app.leave_calendar_presence(${JSON.stringify(empIds)}::jsonb,${from}::date,${to}::date,${status})
-   WHERE (${!fullDayOnly} OR presence='full_day'))`;
+  // A display (fullDayOnly false) shows an edge date as a half day, as approvedLeaveCalendarPresence does.
+  const presence = fullDayOnly ? sql`p.presence` : sql`CASE WHEN p.presence='full_day' AND ${leaveEdgePresenceFlagSql('p', status)} THEN 'part_day' ELSE p.presence END`;
+  return sql`(SELECT coalesce(jsonb_agg(jsonb_build_object('employmentId',p.employment_id::text,'date',p.on_date::text,'presence',${presence}) ORDER BY p.employment_id,p.on_date),'[]'::jsonb)
+   FROM app.leave_calendar_presence(${JSON.stringify(empIds)}::jsonb,${from}::date,${to}::date,${status}) p
+   WHERE (${!fullDayOnly} OR p.presence='full_day'))`;
 }
 /** approvedLeavePresenceByEmploymentTx's map over rows read by leaveCalendarPresenceRowsJsonSql (fullDayOnly false,
  *  approved), built by the same loop. A row in another form refuses rather than decoding to a nearby value. */
@@ -7223,18 +7229,19 @@ export function approvedLeavePresenceFromRows(value: unknown): Map<string, Map<s
 
 async function leaveCalendarPresenceWindowRows(tx: Tx, employmentId: string, from: string, to: string) {
   const ids = JSON.stringify([employmentId]);
-  const rows = await tx.execute(sql`SELECT status,employment_id::text AS "employmentId",on_date::text AS date,presence FROM (
-   SELECT 'approved' AS status,p.*,1 AS part FROM app.leave_calendar_presence(${ids}::jsonb,${from}::date,${to}::date,'approved') p
+  const rows = await tx.execute(sql`SELECT status,employment_id::text AS "employmentId",on_date::text AS date,presence,edge FROM (
+   SELECT 'approved' AS status,p.*,${leaveEdgePresenceFlagSql('p','approved')} AS edge,1 AS part FROM app.leave_calendar_presence(${ids}::jsonb,${from}::date,${to}::date,'approved') p
    UNION ALL
-   SELECT 'pending' AS status,p.*,2 AS part FROM app.leave_calendar_presence(${ids}::jsonb,${from}::date,${to}::date,'pending') p
-  ) both_statuses ORDER BY part,employment_id,on_date`) as unknown as {status:'approved'|'pending';employmentId:string;date:string;presence:'full_day'|'part_day'}[];
-  const strip = (status: 'approved' | 'pending') => rows.filter(row => row.status === status).map(({ employmentId, date, presence }) => ({ employmentId, date, presence }));
+   SELECT 'pending' AS status,p.*,${leaveEdgePresenceFlagSql('p','pending')} AS edge,2 AS part FROM app.leave_calendar_presence(${ids}::jsonb,${from}::date,${to}::date,'pending') p
+  ) both_statuses ORDER BY part,employment_id,on_date`) as unknown as {status:'approved'|'pending';employmentId:string;date:string;presence:'full_day'|'part_day';edge:boolean}[];
+  const strip = (status: 'approved' | 'pending') => rows.filter(row => row.status === status).map(({ employmentId, date, presence, edge }) => ({ employmentId, date, presence, edge }));
   return { approved: strip('approved'), pending: strip('pending') };
 }
 
 /** Existing Attendance/Payroll consumers exclude partial days from full-day absence relief. */
-async function approvedLeaveDates(tx: Tx, empIds: string[], from: string, to: string): Promise<Map<string, Set<string>>> {
-  const presence = await approvedLeaveCalendarPresence(tx, empIds, from, to, true);
+async function approvedLeaveDates(tx: Tx, empIds: string[], from: string, to: string, pre?: CalendarWindowInputs | null): Promise<Map<string, Set<string>>> {
+  // fullDayOnly: the edge date of a half-day-edge request stays a relieved full day here (b19e17cd, D3).
+  const presence = await approvedLeaveCalendarPresence(tx, empIds, from, to, true, 'approved', pre);
   return new Map([...presence].map(([id, dates]) => [id, new Set(dates.keys())]));
 }
 
@@ -7271,13 +7278,20 @@ export function nextApprovedLeavePresenceSql(employmentId:string,today:string){
  return sql`
   SELECT candidate."requestId",candidate.date,candidate.duration FROM (
    SELECT ${leaveRequest.id} AS "requestId",${leaveRequestDate.leaveDate}::text AS date,
-    CASE WHEN ${leaveRequest.durationType}='full_day' THEN 'full_day' ELSE 'part_day' END AS duration
+    CASE WHEN ${leaveRequest.durationType}<>'full_day' THEN 'part_day'
+     WHEN ${leaveRequest.halfDayEdge}='first' AND ${leaveRequestDate.leaveDate}=${leaveRequest.startDate} THEN 'part_day'
+     WHEN ${leaveRequest.halfDayEdge}='last' AND ${leaveRequestDate.leaveDate}=${leaveRequest.endDate} THEN 'part_day'
+     ELSE 'full_day' END AS duration
    FROM ${leaveRequestDate} INNER JOIN ${leaveRequest} ON ${leaveRequest.id}=${leaveRequestDate.leaveRequestId}
    WHERE ${leaveRequest.employmentId}=${employmentId}::uuid AND ${leaveRequestDate.status}='approved'
     AND ${leaveRequestDate.leaveDate}>=${today}::date
    UNION ALL
    SELECT ${leaveRequest.id} AS "requestId",greatest(${leaveRequest.startDate},${today}::date)::text AS date,
-    CASE WHEN ${leaveRequest.durationType}='full_day' THEN 'full_day' ELSE 'part_day' END AS duration
+    -- b19e17cd Stage 2: the edge date of a full-day request is a half day.
+    CASE WHEN ${leaveRequest.durationType}<>'full_day' THEN 'part_day'
+     WHEN ${leaveRequest.halfDayEdge}='first' AND greatest(${leaveRequest.startDate},${today}::date)=${leaveRequest.startDate} THEN 'part_day'
+     WHEN ${leaveRequest.halfDayEdge}='last' AND greatest(${leaveRequest.startDate},${today}::date)=${leaveRequest.endDate} THEN 'part_day'
+     ELSE 'full_day' END AS duration
    FROM ${leaveRequest} WHERE ${leaveRequest.employmentId}=${employmentId}::uuid AND ${leaveRequest.status}='approved'
     AND ${leaveRequest.endDate}>=${today}::date
     AND NOT EXISTS(SELECT 1 FROM ${leaveRequestDate} WHERE ${leaveRequestDate.leaveRequestId}=${leaveRequest.id})
