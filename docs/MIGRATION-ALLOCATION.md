@@ -1,3 +1,18 @@
+# Profile > Leave Benefit Effective: the entitlement tables a Job Grade period had as it ended (board 7ee0135e, stage 2), 21 December 2026
+
+Reserve `10330_benefit_period_snapshot`, journal index `13730`, timestamp `1795495010330`, SQL SHA-256
+`ea215047337e770f60898ab4342cc7d1d7cf212cf008622e3b338b9d7a526b5a`. PROVISIONAL: the number is to be confirmed by the
+release coordinator (10300, 10310 and 10320 are held by other builders). Built on main `0b67a68b18`, whose journal ends at
+`10270_ai_team_settings` (index `13670`). Every lower five-digit migration that ships must reach an installation before this
+one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Additive: one new table `benefit_period_snapshot` (write-once; only `replaced_at` changes) with two indexes, row security
+enabled (not forced, as its sibling `leave_entitlement_recalc_audit`), three policies (administrator read for the employments
+they see, administrator insert, replaced-only update) and grants (SELECT, INSERT; UPDATE of `replaced_at` only; no DELETE).
+No foreign key beyond the tenant. No existing table, row, policy, function or grant changes, and no backfill.
+This entry carries no deployment authority.
+
 # Holiday Groups: every group's current calendar written in as its ticks, year by year (board 66b9acc6 stage 2), 21 December 2026
 
 Reserve `10320_holiday_group_year_ticks`, journal index `13720`, timestamp `1795495010320`, SQL SHA-256

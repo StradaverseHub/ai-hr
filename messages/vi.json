@@ -2476,7 +2476,23 @@
       "socsoAutoSecondUnknown": "Loại Thứ hai: không rõ tuổi khi tham gia PERKESO (hãy thêm ngày sinh).",
       "eisAutoApplies": "Áp dụng EIS.",
       "eisAutoNotApplicable": "Không áp dụng EIS.",
-      "eisAutoAge60": "Không áp dụng EIS: từ 60 tuổi trở lên."
+      "eisAutoAge60": "Không áp dụng EIS: từ 60 tuổi trở lên.",
+      "benefitEffective": {
+        "title": "Phúc lợi có hiệu lực",
+        "intro": "Mỗi dòng là một giai đoạn Cấp bậc từ Lịch sử làm việc. Bảng định mức lấy từ Cấu hình nghỉ phép: giai đoạn hiện tại hiển thị bảng của hôm nay, giai đoạn đã qua hiển thị bảng được ghi nhận khi giai đoạn đó kết thúc.",
+        "colStart": "Ngày bắt đầu",
+        "colEnd": "Ngày kết thúc",
+        "colGrade": "Cấp bậc",
+        "colTable": "Bảng định mức",
+        "notRecorded": "Chưa ghi nhận",
+        "noTable": "Không có bảng",
+        "defaultTable": "(bảng mặc định)",
+        "noTablesConfigured": "Không loại nghỉ phép nào có bảng định mức.",
+        "tableLine": "{leaveType}: {table}",
+        "changeGrade": "Đổi Cấp bậc",
+        "changeTables": "Đổi bảng định mức",
+        "empty": "Không có giai đoạn Cấp bậc nào để hiển thị."
+      }
     },
     "import": {
       "title": "Nhập nhân viên",

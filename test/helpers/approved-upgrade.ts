@@ -805,6 +805,8 @@ export const APPROVED_UPGRADE_TAIL=[
  // written in as its ticks per loaded year (one INSERT … SELECT … ON CONFLICT DO NOTHING, replacement_holiday_dirty held
  // for the insert as 10230 did). Data only: no table, column, grant, policy or trigger definition change.
  {idx:13720,when:1795495010320,tag:'10320_holiday_group_year_ticks'},
+ // 21 Dec 2026 (7ee0135e Stage 2, 10330) — benefit_period_snapshot: the entitlement tables a Job Grade period had as it ended. Additive.
+ {idx:13730,when:1795495010330,tag:'10330_benefit_period_snapshot'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -938,6 +940,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10280_ai_team_efficiency':'5729177cf7878570deb0b59e7ff22ae515d3858b4501525d1fe4592e7dbc0515',
  '10300_leave_half_day_edge':'bd302952d08b0fe88c9ba1a2c2305ec064f4dad403608a196a39a6998290964e',
  '10320_holiday_group_year_ticks':'e183fc7380d2256c15d2ce3836fb7edfb2cc1bd26e1c0d2afbfd9eae004bd592',
+ '10330_benefit_period_snapshot':'ea215047337e770f60898ab4342cc7d1d7cf212cf008622e3b338b9d7a526b5a',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

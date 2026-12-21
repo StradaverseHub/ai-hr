@@ -2476,7 +2476,23 @@
       "socsoAutoSecondUnknown": "第二类别：加入 PERKESO 时的年龄未知（请填写出生日期）。",
       "eisAutoApplies": "适用就业保险。",
       "eisAutoNotApplicable": "不适用就业保险。",
-      "eisAutoAge60": "不适用就业保险：年满 60 岁。"
+      "eisAutoAge60": "不适用就业保险：年满 60 岁。",
+      "benefitEffective": {
+        "title": "福利生效记录",
+        "intro": "每一行是工作经历中的一个职级期间。额度表来自休假配置：当前期间显示今天的额度表，过去的期间显示该期间结束时记录的额度表。",
+        "colStart": "开始日期",
+        "colEnd": "结束日期",
+        "colGrade": "职级",
+        "colTable": "额度表",
+        "notRecorded": "未记录",
+        "noTable": "无额度表",
+        "defaultTable": "（默认表）",
+        "noTablesConfigured": "没有任何假期类型设有额度表。",
+        "tableLine": "{leaveType}：{table}",
+        "changeGrade": "更改职级",
+        "changeTables": "更改额度表",
+        "empty": "没有可显示的职级期间。"
+      }
     },
     "import": {
       "title": "导入员工",
