@@ -2,8 +2,8 @@
 
 Reserve `10310_toil_expiry_basis`, journal index `13710`, timestamp `1795495010310`, SQL SHA-256
 `8a4b84bd164dc97ffc9d96e9edd4aac547782b3cae7d197438f7db402d5b922b`. PROVISIONAL: the number is to be confirmed by the
-release coordinator. Five-digit numbering. Built on main `0b67a68b18`, whose journal ends at `10270_ai_team_settings` (index
-`13670`); 10280–10300, 10320 and 10330 belong to other builders. Every lower five-digit migration that ships must reach an
+release coordinator. Five-digit numbering. Built on main `0b67a68b18`, then merged with main `f77b647dd2`, whose journal ends at
+`10280_ai_team_efficiency` (index `13680`); 10290, 10300, 10320 and 10330 belong to other builders. Every lower five-digit migration that ships must reach an
 installation before this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission
 must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
 
@@ -11,6 +11,16 @@ Additive: one enum type `toil_expiry_basis` and one column `toil_policy.expiry_b
 catalogue-only default with no table rewrite, bounded by `lock_timeout`). No backfill, no data change; `toil_accrual.expires_on`
 is untouched. The column is covered by `toil_policy`'s existing row security and table-level grants (0076); no grant, policy,
 trigger or function changes. Applies as the restricted owner. Source reservation only; it carries no deployment authority.
+# AI-native phase 1: the team efficiency page, 21 December 2026
+
+Requested `10280_ai_team_efficiency`, journal index `13680`, timestamp `1795495010280`, SQL SHA-256
+`5729177cf7878570deb0b59e7ff22ae515d3858b4501525d1fe4592e7dbc0515`. Five-digit numbering. Stacked on `10270_ai_team_settings` (index `13670`); it must reach an
+installation after 10270. Reservation requested from the release coordinator on 21 December 2026.
+
+Additive: the tenant-wide permission `ai.workforce_insights` ("Workforce insights") with grants to the System administrator
+groups only, one new table `ai_team_standard_time` with forced row security, grants and the 9520 person-only trigger, and
+the SECURITY DEFINER reader `app.ai_team_efficiency`, which returns tenant-wide counts per kind of work and no person. No
+existing table, row, policy or function changes. Source reservation only; it carries no deployment authority.
 
 # AI-native phase 1: an AI Centre team's settings, 20 December 2026
 

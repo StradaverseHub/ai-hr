@@ -2540,3 +2540,110 @@ stores them by team key, so a later team needs no new table.
   transaction of their own. The new access rules are timed at 71 companies (`test/team-settings-10270-timing.test.ts`).
 
 A group administrator changes these; the service checks it again in the database, and an agent's step is refused.
+
+### P1-7 The team efficiency page
+
+Owner, 21 December 2026: "Work log first", then, asked how to get people's time per item, "Standard time". No new work
+log: the loops' runs, cases and fixes, the AI Centre change reviews and payroll already record what the page counts, so a
+second log would copy them. Migration 10280.
+
+- **Workforce insights** (`ai.workforce_insights`) is a new tenant-wide permission. Only its holders open the page or set
+  its standard times. It is installed with no holders, as the owner was told: nobody, System administrators included,
+  sees the figures until an administrator grants it in Security Center › Roles, and the page's wording waits for the
+  owner's lawyer before any customer's people are given it.
+  This holds for every existing customer. A tenant set up later gets the platform's usual defaults, in which the System
+  Administrators group holds every permission, this one included (`app.access_install_defaults`).
+- **What is counted**, per kind of work and for the whole group: the loops' runs (agents' time measured from their start
+  and end), the follow-ups people closed (kept as the agent prepared them, or changed), the clock-out fixes a loop made and
+  those people undid or changed, the draft runs the card prepared, and payroll closes, which are always a person's.
+  "Not recorded" means no record holds that count yet; a person opening a draft run by hand is one.
+- **People's time** is the standard minutes a holder sets for a kind of work, times its items, shown as an estimate.
+  Nobody's own working time is recorded. The total is given only when every counted kind has a standard time.
+- **Suggestions** are rules over these counts with at least 20 items: all items kept as prepared (the person's check may
+  not be needed), more than 1% of an agent's items undone or changed (a person is still needed), and an agent with no run
+  in three months. None is about a named person, and none about staffing: the plan's staffing line is left out.
+- The reader `app.ai_team_efficiency` is a SECURITY DEFINER function because the change reviews have no application
+  grant. It refuses anyone without the permission and an agent's step, and returns totals only, no person or company.
+
+### P2-1 The Employees pack and the documents read
+
+Owner, 21 December 2026, asked how phase 2 should start: "Grant the catalogue line". The core Employees catalogue row
+becomes pack-backed. That one line of `packs/catalog.ts` is an approved replacement in the frozen-runtime comparison
+(`test/combined-board-baseline-restricted-upgrade.test.ts`), beside the unlock line; nothing else in the catalogue
+changes. The module stays core: never billable and never switched off, so the pack adds no menu and no switch.
+
+- `packs/employees` owns the employee document store (`employee_document`); the person and employment records stay the
+  spine every module reads and belong to no pack. Its facade wraps `core/employee-documents` unchanged.
+  `test/employees-pack-drift.test.ts` keeps new importers on the facade; the seventeen files that imported the store before
+  the pack are listed and the list only shrinks.
+- One read, `employees.documents`, for administrators (Personnel): one employee's documents with title, category, type,
+  size and who added or changed them. Titles and categories pass the sensitive-label screen. The typed description, the
+  file name and the file are never offered, and opening a file stays a person's audited download. An employment the
+  caller cannot see is refused, not answered as "no documents".
+- Upload, rename, replace and delete stay on the pending list until the chat prepares them as cards and the Employee
+  service team declares an agent for them. The profile (personal details, family, bank) is the next slice.
+
+### P2-2 The profile, without its values
+
+Built under the owner's 20 December request ("build all the phases ... and release it to staging"); no new owner
+decision was needed. The profile service (`core/profile`) stays the spine's: the facade re-exports only the four
+functions the new contracts describe.
+
+- `employees.own_profile_gaps` (self): which of ten details of the caller's own profile are filled in (work and
+  personal email, phone, home address, date of birth, gender, marital status, emergency contact, bank account,
+  children). No value leaves: the person reads and changes them on My Profile.
+- `employees.own_profile_requests` (self): the caller's own change requests, as the fields each one names and whether it
+  waits, was approved or was rejected. The new values and the approver's reason stay on My Profile.
+- `employees.profile_requests_to_decide` (assigned approver): who asked and when, from the same reader as the Approvals
+  inbox. The new values are reviewed in Personnel.
+- Two changes, each through the checkpoint and an ADR-0151 reviewed source, with every word typed by the person on the
+  card (`humanInputs`): `employees.reject_profile_request` (the reason; nothing in the record changes, and approving
+  stays in Personnel because it writes the new values) and `employees.update_document_details` (title, category,
+  description; a field left out stays as it is, and the file is not touched). Both sources bind what the person typed
+  into their digest, so the card is drawn with the person's words held at a fixed stand-in; the record unchanged gives
+  the same digest at confirm, and the source then reviews and writes the person's real words.
+- Still pending: the caller's own change request (its values are the person's and the form takes files), the bank
+  details, and document upload, replace and delete. The Employee service team's slice takes them up.
+
+### P2-3 The Employee service team, first part
+
+Like the Payroll team's first part (P1-4): `core/teams/definitions.ts` says what the team is, and AI Centre › Operations ›
+Teams shows it. It grants nothing, and there is no migration.
+
+- Two agents: the Helpdesk, which only reads and answers an employee's questions about their own profile, leave, claims
+  and pay date; and the Clerk, which gathers the requests that wait for HR, checks the records and prepares document
+  details as a card for a person to confirm.
+- Two loops, six stages. Deciding a request and referring a question to HR are a person's, with no tool. No stage names
+  a decision contract or one an agent skill may never name.
+- Its loops do not run yet, so its stages show no state (a stage is never "Done" without a record), and the page reads
+  nothing more for it.
+- It has no stored settings: `TEAM_KEYS`, the teams whose autonomy, members and standard times can be saved, stays
+  Payroll only, so nothing can be set for a team that does not act. `TEAMS` lists every team the page shows.
+- Not in this part: running its loops, an agent skill for it (agent skills are a closed list, and a new one is an owner
+  decision with its own change), the caller's own profile change request, the bank details, and document upload,
+  replace and delete.
+
+### P2-4 The Compliance team, first part, and the deadlines read
+
+One read and one team. No migration, and it grants nothing.
+
+- `employees.compliance_deadlines` (packs/employees/compliance.ts): for one company, to an administrator who may view
+  its employee records (owner, 21 Dec 2026, "Admins who can view": `app.is_admin()` then the Workforce owner's company
+  check, which replaced a per-row admin check in batch24), the
+  probations that end within 30 days with no decision for that end date, and the passports that expire within 90 days,
+  soonest first, at most 100 of each. Each is a date and where it stands: a probation's review is not started, with the
+  manager or with HR, and whether the date has passed. No name, record id or passport detail is offered, and the dates
+  are held (`minimum`), not sent as written. The person opens the employee's record in Personnel to act.
+- Probations come from their one owner, `probationDecisionFacts` in core/employment-review.ts, with the probation-ending
+  loop's own rule for "decided" (a decision recorded for the current end date). A resignation that is pending or an
+  ended employment is left out. Passports are the recorded expiry on the employee's statutory record, read as the
+  caller under row-level security. "Today" is the HR date.
+- Only an administrator of the company may read it, and the database decides that (`app.is_admin_for`). Anyone else,
+  and a company that does not exist, is refused rather than answered as empty.
+- The Compliance team (`COMPLIANCE_TEAM`): one agent, the Watcher, which only reads, and one loop, Deadlines, of four
+  stages. It finds the deadlines and checks the records kept for them; following up and recording the outcome (the
+  probation decision on its review, a renewed passport's details) are a person's, with no tool. Its loop does not run
+  yet, so the Teams page shows its stages with no state, and it has no settings (`TEAM_KEYS` stays Payroll only).
+- The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
+  approval of these fields; the standing approval covers no field change.
+- Not in this part: running the loop, reminders to the employee or manager, work permits and contracts ending.

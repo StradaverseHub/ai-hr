@@ -33,3 +33,5 @@ Quản trị viên tập đoàn bật việc học cho từng công ty trong [C�
 ## Nhóm Tiền lương
 
 [Nhóm](/control-tower/teams), trong mục Vận hành của AI Centre, hiển thị Nhóm Tiền lương phụ trách ba vòng lặp này: tiến độ từng giai đoạn trong tháng của mỗi công ty, các thành viên và nhiệm vụ của họ, và mức độ nhóm được tự làm. Mọi thay đổi vẫn chờ một người xác nhận.
+
+[Hiệu quả](/control-tower/teams/efficiency) hiển thị nhân sự của nhóm, tính theo cả nhóm, đặt cạnh các tác nhân trên cùng loại công việc. Chỉ người có quyền Thông tin lực lượng lao động mới xem được; quản trị viên có thể cấp quyền trong Security Center › Vai trò.

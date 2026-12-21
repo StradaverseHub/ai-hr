@@ -26,7 +26,7 @@ export function SlideConfirm({label,disabled,onConfirm}:{label:string;disabled?:
       <Text accessible={false} style={{color:palette.text,textAlign:'center',paddingLeft:52,paddingRight:18,fontSize:15,fontWeight:'600'}}>{label}</Text>
       <Animated.View {...responder.panHandlers} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{position:'absolute',left:7,width:52,height:52,borderRadius:design.clockLayout==='punch'?3:26,backgroundColor:accent.button,alignItems:'center',justifyContent:'center',transform:[{translateX:x}]}}><Text style={{fontSize:25,color:accent.onButton}}>→</Text></Animated.View>
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}. ${armed?t('confirmAction'):t('useTapConfirmation')}`} accessibilityState={{disabled:!!disabled}} disabled={disabled} onPress={()=>armed?confirm():setArmed(true)} style={{minHeight:44,justifyContent:'center',alignItems:'center'}}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}. ${armed?t('confirmAction'):t('useTapConfirmation')}`} accessibilityState={{disabled:!!disabled}} disabled={disabled} onPress={()=>armed?confirm():setArmed(true)} style={{minHeight:48,justifyContent:'center',alignItems:'center'}}>
       <Text style={{color:palette.accent,fontSize:13}}>{armed?t('confirmAction'):t('useTapConfirmation')}</Text>
     </Pressable>
   </View>;
