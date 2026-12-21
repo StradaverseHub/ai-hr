@@ -1,11 +1,10 @@
 # Leave configuration Stages 2 and 3: carry forward per entitlement table and the unpaid-leave pay item, 21 December 2026
 
-Requested `10350_entitlement_table_carry_and_unpaid_pay_item`, journal index `13750`, timestamp `1795495010350`, SQL SHA-256
-`5e4b0927ac048e142f34b40dfe34020fca0037613afd0d688b727dd54c7adb55`. Five-digit numbering. PROVISIONAL: the brief proposed
-10340, which `node .github/ci/check-migration-collisions.mjs --local --next` reported as taken (`10340_attendance_sequential_sources`),
-so the next free slot was used. To be confirmed by the release coordinator; carries no deployment authority. Stacked on
-board a32e894e Stage 1 (PR 619), whose journal ends at `10280_ai_team_efficiency` (index `13680`); it must reach an
-installation after 10280 and after any 10290–10340 the coordinator places before it.
+Allocated `10370_entitlement_table_carry_and_unpaid_pay_item`, journal index `13770`, timestamp `1795495010370`, SQL SHA-256
+`3bf8c42b135a415bb3da656c5ccd42a9ebe791d1bbd1a5d005705b631ca9d77b`. Five-digit numbering. PROVISIONAL: number 10370 allocated by the release coordinator 22 Dec 2026, above 10360 from
+0bf0b3f9 in batch25. First requested as 10340 (taken: `10340_attendance_sequential_sources`), then built as 10350, which
+would have arrived below the applied 10360 and been skipped. Carries no deployment authority. Stacked on board a32e894e
+Stage 1 (PR 619), whose journal ends at `10280_ai_team_efficiency` (index `13680`); it must reach an installation after 10360.
 
 `entitlement_template` gains seven nullable carry forward columns (method, days, percentage, expiry), CHECKs added NOT VALID
 and validated in their own statements, seeded in one set-based statement from each table's leave type's current setting.

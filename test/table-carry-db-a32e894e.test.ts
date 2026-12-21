@@ -1,5 +1,5 @@
 /** Board a32e894e Stages 2 and 3 against a real database (all names invented):
- *  - the 10350 seed statement and the TypeScript seed rule give each table the same carry;
+ *  - the 10370 seed statement and the TypeScript seed rule give each table the same carry;
  *  - a table created without a carry starts with its leave type's; a successor inherits it; a posted one is kept;
  *  - the year opening: unswitched, and switched with tables equal to the type, post the SAME carry rows; a switched
  *    type with a different table carry follows the table only from the switch year; confirming never rewrites a
@@ -66,12 +66,12 @@ const ledgerRows = async (employmentId: string) =>
 const fullLedger = () =>
   owner.client.unsafe(`select to_jsonb(l)::text as row from public.leave_ledger l where tenant_id = $1 order by id`, [b.tenantId]);
 
-/** The 10350 seed statement, exactly as the migration file holds it. */
+/** The 10370 seed statement, exactly as the migration file holds it. */
 const SEED_SQL = (() => {
-  const text = readFileSync('db/migrations/10350_entitlement_table_carry_and_unpaid_pay_item.sql', 'utf8');
+  const text = readFileSync('db/migrations/10370_entitlement_table_carry_and_unpaid_pay_item.sql', 'utf8');
   const start = text.indexOf('DO $seed$');
   const end = text.indexOf('END $seed$;') + 'END $seed$;'.length;
-  if (start < 0 || end < start) throw new Error('the 10350 seed statement was not found');
+  if (start < 0 || end < start) throw new Error('the 10370 seed statement was not found');
   return text.slice(start, end);
 })();
 

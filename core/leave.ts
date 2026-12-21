@@ -9530,7 +9530,7 @@ export const leaveTypeRuleColumns = {
   entitlementRoundingMethod: leaveType.entitlementRoundingMethod,
   entitlementRoundingThreshold: leaveType.entitlementRoundingThreshold,
   entitlementRoundingBands: leaveType.entitlementRoundingBands,
-  // a32e894e Stage 2 (migration 10350): the carry forward switch. In this map so every carry reader (openLeaveYear,
+  // a32e894e Stage 2 (migration 10370): the carry forward switch. In this map so every carry reader (openLeaveYear,
   // the earned cycle boundary, the expiry sweep, the breakdown and the Carry Forward report) reads it off the type row
   // it already selects; `carryPolicyForOpening` is the one place it is acted on. Not a rule: see LeaveTypeRules.
   carryByTableFromYear: leaveType.carryByTableFromYear,

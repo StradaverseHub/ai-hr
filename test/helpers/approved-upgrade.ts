@@ -798,8 +798,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13670,when:1795495010270,tag:'10270_ai_team_settings'},
  // 21 Dec 2026 (AI-native P1-7, 10280) — the team efficiency page: the Workforce insights permission, ai_team_standard_time and app.ai_team_efficiency. Additive.
  {idx:13680,when:1795495010280,tag:'10280_ai_team_efficiency'},
- // 21 Dec 2026 (board a32e894e Stages 2-3, PROVISIONAL 10350) — entitlement_template gains its own carry forward (seven nullable columns, CHECKs NOT VALID then validated, seeded set-based from each leave type's current setting); leave_type gains the carry switch and the unpaid-leave pay item (four nullable columns, all NULL; FK to pay_component ON DELETE SET NULL). No table, grant or policy change.
- {idx:13750,when:1795495010350,tag:'10350_entitlement_table_carry_and_unpaid_pay_item'},
+ // 21 Dec 2026 (board a32e894e Stages 2-3, 10370, allocated by the release coordinator 22 Dec 2026) — entitlement_template gains its own carry forward (seven nullable columns, CHECKs NOT VALID then validated, seeded set-based from each leave type's current setting); leave_type gains the carry switch and the unpaid-leave pay item (four nullable columns, all NULL; FK to pay_component ON DELETE SET NULL). No table, grant or policy change.
+ {idx:13770,when:1795495010370,tag:'10370_entitlement_table_carry_and_unpaid_pay_item'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -931,7 +931,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10260_leave_cc_names_helper':'a92ca6464df11e17426e4ea3b4e565a86308fe81c76e11bee80733464d1108ce',
  '10270_ai_team_settings':'ad4f8e79912b6bac351966dffeb99e2f4bfef53fcc800b656f46180a4af77851',
  '10280_ai_team_efficiency':'5729177cf7878570deb0b59e7ff22ae515d3858b4501525d1fe4592e7dbc0515',
- '10350_entitlement_table_carry_and_unpaid_pay_item':'5e4b0927ac048e142f34b40dfe34020fca0037613afd0d688b727dd54c7adb55',
+ '10370_entitlement_table_carry_and_unpaid_pay_item':'3bf8c42b135a415bb3da656c5ccd42a9ebe791d1bbd1a5d005705b631ca9d77b',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1489,8 +1489,8 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'10140_leave_on_behalf',table:'leave_approval_step',columns:['acting_mode','on_behalf_of_employment_id','decided_by_user_id']},
  // f03e1456 (10190): no application that predates it chose a listed reason; its typed reason stays text.
  {tag:'10190_leave_reason',table:'leave_request',columns:['leave_reason_id']},
- // a32e894e (10350): no leave type that predates it reads carry forward from its tables or names an unpaid-leave pay item.
- {tag:'10350_entitlement_table_carry_and_unpaid_pay_item',table:'leave_type',columns:['unpaid_pay_item_id','carry_by_table_from_year','carry_by_table_confirmed_at','carry_by_table_confirmed_by']},
+ // a32e894e (10370): no leave type that predates it reads carry forward from its tables or names an unpaid-leave pay item.
+ {tag:'10370_entitlement_table_carry_and_unpaid_pay_item',table:'leave_type',columns:['unpaid_pay_item_id','carry_by_table_from_year','carry_by_table_confirmed_at','carry_by_table_confirmed_by']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.

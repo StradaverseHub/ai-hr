@@ -1,7 +1,7 @@
 # Carry forward per entitlement table, and the unpaid-leave pay item (board a32e894e Stages 2 and 3)
 
 Date: 21 December 2026. Status: built on branch `claude/leave-config-s23-a32e894e` (stacked on PR 619, Stage 1),
-migration 10350 (provisional number), not installed. The owner's decisions of 21 December 2026 on item a32e894e are the
+migration 10370 (provisional number), not installed. The owner's decisions of 21 December 2026 on item a32e894e are the
 requirement. This record grants no deployment authority and changes no balance, payslip or role assignment.
 
 ## Context
@@ -19,7 +19,7 @@ unpaid leave as one switch; HR asked for the deduction to print under one of the
    (`core/leave-table-carry.ts tableCarryPolicy`). Versions carry it: a successor inherits it unless a new one is posted;
    copying tables copies it. Two tables of one type are independent. The leave type's own Carry Forward form left the
    screen; its stored setting is kept and still applies until the switch below.
-2. **Nothing changes on day one.** Migration 10350 seeds every table version, in one set-based statement, with the carry
+2. **Nothing changes on day one.** Migration 10370 seeds every table version, in one set-based statement, with the carry
    its leave type resolves to today (`tableCarryFromRules` is the same rule in TypeScript). New tables are seeded the same
    way when no carry is posted.
 3. **The switch is per leave type, HR-confirmed, from the next leave year.** `leave_type.carry_by_table_from_year` (with

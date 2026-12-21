@@ -287,7 +287,7 @@ export async function createEntitlementTemplate(
     name: string;
     serviceBands: ServiceBand[];
     validFrom: string;
-    /** a32e894e Stage 2 — the table's own carry forward. Absent ⇒ its leave type's carry today (the 10350 seed rule),
+    /** a32e894e Stage 2 — the table's own carry forward. Absent ⇒ its leave type's carry today (the 10370 seed rule),
      *  so a table created without the new fields starts exactly where every existing table started. */
     carry?: TableCarry;
   },
@@ -338,7 +338,7 @@ export async function createEntitlementTemplate(
 
 /**
  * a32e894e Stage 2 — the carry a NEW table of this leave type starts with when none is posted: what the leave type
- * resolves to today (`tableCarryFromRules`, the rule migration 10350 seeded every existing table with). The columns
+ * resolves to today (`tableCarryFromRules`, the rule migration 10370 seeded every existing table with). The columns
  * are the ones `hasAnyLeaveTypeRule` and the carry overlay read, selected here rather than through core/leave.ts's
  * `leaveTypeRuleColumns` because core/leave.ts imports this module.
  */

@@ -1,5 +1,5 @@
 /** Board a32e894e Stages 2 and 3 (owner decisions, 21 December 2026) — the pure halves:
- *  - carry forward per entitlement table: the seed rule (migration 10350 in TypeScript), the one switch every reader
+ *  - carry forward per entitlement table: the seed rule (migration 10370 in TypeScript), the one switch every reader
  *    asks (`carryPolicyForOpening`), parity for unswitched types and for switched types whose tables equal the type,
  *    two tables of one type differing, the form reader and validator, and the screen summaries;
  *  - the unpaid-leave pay item: the parts are a label (shares of the same amount), and the payslip rows read them back;

@@ -8,7 +8,7 @@
  * maximum balance, rounding and the earning method stay on the leave type.
  *
  * NOTHING CHANGES ON DAY ONE, AND NOTHING CHANGES SILENTLY AFTER IT:
- *  · migration 10350 seeds every table version with the carry its leave type resolves to today (`tableCarryFromRules`
+ *  · migration 10370 seeds every table version with the carry its leave type resolves to today (`tableCarryFromRules`
  *    is the same rule, in TypeScript, for tables created afterwards);
  *  · the engines keep reading the LEAVE TYPE's carry until HR confirms that leave type, after a read-only comparison
  *    (core/table-carry.ts). The confirmation names the first leave year that uses the tables
@@ -78,7 +78,7 @@ const finite = (v: string | number | null | undefined): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-/** A stored row's carry, or null when the row has none (a version written before 10350 ran, or a bad method). */
+/** A stored row's carry, or null when the row has none (a version written before 10370 ran, or a bad method). */
 export function tableCarryFromColumns(row: TableCarryColumns | null | undefined): TableCarry | null {
   if (!row || !isTableCarryMethod(row.carryMethod)) return null;
   const int = (v: number | null | undefined) => (typeof v === 'number' && Number.isInteger(v) ? v : null);
@@ -118,7 +118,7 @@ export function tableCarryColumns(c: TableCarry | null): {
 }
 
 /**
- * THE SEED: the carry a leave type resolves to TODAY, expressed as a table carry. Migration 10350 runs this rule in
+ * THE SEED: the carry a leave type resolves to TODAY, expressed as a table carry. Migration 10370 runs this rule in
  * SQL for every table version that exists; `createEntitlementTemplate` runs it for a table created afterwards without
  * a carry of its own. Same branches as the engine (`applyLeaveTypeRules` + `carryEnabled`):
  *  · a leave type with rules of its own: off ⇒ No Carry Forward; a percentage ⇒ Percentage (its maximum, when set,

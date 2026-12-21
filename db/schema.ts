@@ -1534,14 +1534,14 @@ export const leaveType = pgTable('leave_type', {
   // read-only from !paid (no second stored column). Default false; the migration/seed backfill it true for
   // existing unpaid (paid=false) types so they emit the signal by default.
   sendToPayroll: boolean('send_to_payroll').notNull().default(false),
-  // a32e894e Stage 3 (migration 10350) — the deduction pay item the Payroll Impact tab names for UNPAID LEAVE of this
+  // a32e894e Stage 3 (migration 10370) — the deduction pay item the Payroll Impact tab names for UNPAID LEAVE of this
   // type. A LABEL, never a rule: the payslip shows the unpaid-leave deduction of this type's days under the item's code
   // and name, and the history export reports it under that item. The amount and its EPF, SOCSO, EIS and PCB treatment
   // are worked out exactly as before (core/payroll.ts `unpaidDeduction`, which stays pre-statutory). NULL (every row
   // today) ⇒ the payslip is unchanged. The service accepts only a non-archived `kind = 'deduction'` item of the same
   // tenant; ON DELETE SET NULL returns the type to the unnamed line rather than refusing the pay item's delete.
   unpaidPayItemId: uuid('unpaid_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
-  // a32e894e Stage 2 (migration 10350) — THE CARRY FORWARD SWITCH. NULL (every row today) ⇒ the engines read this
+  // a32e894e Stage 2 (migration 10370) — THE CARRY FORWARD SWITCH. NULL (every row today) ⇒ the engines read this
   // leave type's own carry forward, exactly as before. A year ⇒ carry forward posted at leave-year openings in that
   // calendar year and later is read from each employee's entitlement table (core/leave-table-carry.ts
   // `carryPolicyForOpening`). Written only by `confirmTableCarry` (core/table-carry.ts) after HR has seen the
@@ -2226,11 +2226,11 @@ export const entitlementTemplate = pgTable(
      *  stops reading per-band carry (see applyLeaveTypeRules) — so there is exactly one carry rule per
      *  leave type and this table adds none. */
     serviceBands: jsonb('service_bands').notNull(),
-    /** a32e894e Stage 2 (migration 10350) — THIS TABLE'S OWN CARRY FORWARD, dated with the version like its bands.
+    /** a32e894e Stage 2 (migration 10370) — THIS TABLE'S OWN CARRY FORWARD, dated with the version like its bands.
      *  The note above ("no second carry definition") is superseded for carry by the owner's 21 December 2026
      *  decision: 'none' | 'fixed' | 'percent'; `carry_days` is the table's figure for a service range without its own
      *  Carry Forward Days (Fixed Days) or the limit on such a range (Percentage); `carry_percent` 1..100; the expiry
-     *  in the leave type's own four columns' shape. 10350 seeds every version with its leave type's carry, and NOTHING
+     *  in the leave type's own four columns' shape. 10370 seeds every version with its leave type's carry, and NOTHING
      *  READS IT until HR confirms the leave type (`leave_type.carry_by_table_from_year`, core/leave-table-carry.ts).
      *  NULL method ⇒ this version has no carry of its own and the leave type's applies. */
     carryMethod: text('carry_method').$type<'none' | 'fixed' | 'percent'>(),

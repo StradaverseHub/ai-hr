@@ -1,6 +1,7 @@
 -- Board a32e894e Stages 2 and 3 (owner decisions of 21 December 2026): carry forward per entitlement table, and the
--- Payroll Impact tab's unpaid-leave pay item. PROVISIONAL number 10350 (journal index 13750, when 1795495010350), to be
--- confirmed by the release coordinator (docs/MIGRATION-ALLOCATION.md). It carries no deployment authority.
+-- Payroll Impact tab's unpaid-leave pay item. Number 10370 (journal index 13770, when 1795495010370), allocated by the
+-- release coordinator on 22 December 2026, above 10360 (0bf0b3f9, batch25); first proposed as 10350
+-- (docs/MIGRATION-ALLOCATION.md). It carries no deployment authority.
 -- ADR: docs/adr/2026-12-21-entitlement-table-carry-forward.md.
 --
 -- 1. Preflight (read-only). The seed runs as the tables' owner, which row security skips unless it is forced; forced,
@@ -38,7 +39,7 @@ DO $preflight$
 BEGIN
  IF (SELECT c.relforcerowsecurity FROM pg_catalog.pg_class c WHERE c.oid='public.entitlement_template'::regclass)
   OR (SELECT c.relforcerowsecurity FROM pg_catalog.pg_class c WHERE c.oid='public.leave_type'::regclass) THEN
-  RAISE EXCEPTION '10350: row security is forced on entitlement_template or leave_type, so the owner''s seed would see no row' USING ERRCODE='55000';
+  RAISE EXCEPTION '10370: row security is forced on entitlement_template or leave_type, so the owner''s seed would see no row' USING ERRCODE='55000';
  END IF;
 END $preflight$;
 --> statement-breakpoint
@@ -128,9 +129,9 @@ BEGIN
  WHERE et.valid_to IS NULL
   AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(et.service_bands)='array' THEN et.service_bands ELSE '[]'::jsonb END) b
    WHERE jsonb_typeof(b->'carryForwardDays')='number');
- RAISE NOTICE '10350: seeded the carry forward of % entitlement table version(s): % No Carry Forward, % Fixed Days, % Percentage, each from its leave type',
+ RAISE NOTICE '10370: seeded the carry forward of % entitlement table version(s): % No Carry Forward, % Fixed Days, % Percentage, each from its leave type',
   n_none+n_fixed+n_percent,n_none,n_fixed,n_percent;
- RAISE NOTICE '10350: % running table(s) hold a per-range Carry Forward Days figure; nothing reads the table carry until HR confirms the leave type after the comparison',
+ RAISE NOTICE '10370: % running table(s) hold a per-range Carry Forward Days figure; nothing reads the table carry until HR confirms the leave type after the comparison',
   n_ignored;
 END $seed$;
 --> statement-breakpoint

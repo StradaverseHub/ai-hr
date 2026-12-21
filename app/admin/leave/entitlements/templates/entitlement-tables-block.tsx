@@ -154,7 +154,7 @@ export type EntitlementTablesData = {
     /** a4c7243d stage 1 — the type's own carry forward / maximum balance when it has rules of its own (the tier
      *  values are then not read), else null. Derived from the rule columns `listLeaveTypes` already projects. */
     ownTierRules: LeaveTypeOwnTierRules | null;
-    /** a32e894e Stage 2 — the carry a NEW table of this type starts with (its leave type's, as migration 10350 seeded
+    /** a32e894e Stage 2 — the carry a NEW table of this type starts with (its leave type's, as migration 10370 seeded
      *  every existing table), and the leave year the tables' carry is used from (null until HR confirms the type). */
     seedCarry: TableCarry;
     carryFromYear: number | null;
