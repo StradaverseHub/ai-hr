@@ -269,6 +269,43 @@ describe('Transaction View History reads at 70 companies and 1,000 employments',
   await setStepMode('p4_history_filter','precomputed');
   expect(await read()).toEqual({documents:retained,asked:0});
  },180_000);
+
+ it('ignores a far-future empty month without building every retained document', async()=>{
+  // A batch whose month was mistyped far into the future ("292610" for "202610") and holds no payslip the reader can
+  // see. Before, that month made every History open build every retained document in scope to keep one.
+  const FUTURE='2926-10';
+  const measured:Record<string,{now:string|null;before:string|null;snapshotRowsNow:number;snapshotRowsBefore:number}>={};
+  for(const [role,ctx] of Object.entries({all:roles.all,narrow:roles.narrow})){
+   class Done{constructor(readonly value:typeof measured[string]){}}
+   try{
+    await owner.db.transaction(async tx=>{
+     const [pp]=await tx.execute<{id:string}>(sql`insert into pay_period(tenant_id,company_id,period,status) values(${b.tenantId}::uuid,${f.companies[0]}::uuid,${FUTURE},'closed') returning id`);
+     await tx.execute(sql`insert into payroll_batch(tenant_id,company_id,pay_period_id,pay_period,batch_date,status,released_at,run_type,run_seq)
+      values(${b.tenantId}::uuid,${f.companies[0]}::uuid,${pp.id}::uuid,${FUTURE},'2926-10-25','closed',now(),'regular',1)`);
+     await tx.execute(sql`set local role ai_hr_app`);
+     const c=ctx();
+     await tx.execute(sql`select set_config('app.tenant_id',${c.tenantId},true),set_config('app.user_id',${c.userId??''},true),set_config('app.roles',${(c.roles??[]).join(',')},true),
+      set_config('app.grants',${JSON.stringify(c.grants??(c.roles??[]).map(r=>({role:r,companyId:null})))},true),set_config('app.agent_principal_id','',true),
+      set_config('app.payroll_tax_basis_reader','1',true),set_config('app.payroll_import_tax_basis_reader','1',true),set_config('jit','off',true)`);
+     // Rows the document function fetched from the retained snapshot table in this transaction.
+     const snapshotRows=async()=>Number((await tx.execute<{n:number}>(sql`select coalesce(sum(coalesce(seq_tup_read,0)+coalesce(idx_tup_fetch,0)),0)::int as n
+      from pg_stat_xact_all_tables where relname='information_payslip_snapshot'`))[0]?.n??0);
+     const scope={companyIds:f.companies};
+     const s0=await snapshotRows();const now=await latestProcessedPayslipPeriodTx(tx as unknown as Tx,role==='narrow'?{companyIds:[f.companies[0]]}:scope);
+     const s1=await snapshotRows();const before=await previousLatestTx(tx as unknown as Tx,role==='narrow'?{companyIds:[f.companies[0]]}:scope);
+     const s2=await snapshotRows();
+     throw new Done({now,before,snapshotRowsNow:s1-s0,snapshotRowsBefore:s2-s1});
+    });
+   }catch(error){if(!(error instanceof Done))throw error;measured[role]=error.value;}
+  }
+  console.info('TRANSACTION_VIEW_FUTURE_MONTH',JSON.stringify(measured));
+  // Same answer as the previous reader, and the empty future month is not the answer.
+  expect(measured.all.now).toBe(measured.all.before);expect(measured.all.now).toBe(LATE);
+  expect(measured.narrow.now).toBe(measured.narrow.before);expect(measured.narrow.now).toBe(LATE);
+  // The previous reader built every retained document in scope; this one asks only the months newer than the live answer.
+  expect(measured.all.snapshotRowsBefore).toBeGreaterThan(0);
+  expect(measured.all.snapshotRowsNow).toBeLessThan(measured.all.snapshotRowsBefore/4);
+ },180_000);
 });
 
 /** Owner-session work that leaves nothing behind (reference functions live in pg_temp, settings are local). */
