@@ -18,27 +18,16 @@ import {withTenant,type SessionContext,type Tx} from '../../db/client';
 import {actorOf,appendEvent} from '../../db/events';
 import {instantFromKualaLumpurLocal,todayInKualaLumpur,addCalendarMonths} from '../../lib/hr-date';
 import {isTeamKey,type TeamKey} from './definitions';
+import {MAX_STANDARD_MINUTES,PAYROLL_WORK,isWorkKind,type WorkKind,type WorkShape} from './efficiency-limits';
+// The work kinds and the limit live in ./efficiency-limits, which a browser component may import: this file reaches
+// the database client.
+export {MAX_STANDARD_MINUTES,PAYROLL_WORK,isWorkKind,type WorkKind,type WorkShape} from './efficiency-limits';
 
 export const WORKFORCE_INSIGHTS='ai.workforce_insights' as const;
-/** Who does a kind of work: agents, people, or both. `person_only` work is never offered to an agent. */
-export type WorkShape='agent'|'person'|'both'|'person_only';
-export const PAYROLL_WORK=Object.freeze([
- {kind:'pre_salary_checks',shape:'agent'},
- {kind:'pre_salary_follow_up',shape:'person'},
- {kind:'clock_out_fixes',shape:'both'},
- {kind:'draft_runs',shape:'agent'},
- {kind:'salary_checks',shape:'agent'},
- {kind:'salary_follow_up',shape:'person'},
- {kind:'payroll_close',shape:'person_only'},
- {kind:'audit_checks',shape:'agent'},
-] as const satisfies readonly {kind:string;shape:WorkShape}[]);
-export type WorkKind=(typeof PAYROLL_WORK)[number]['kind'];
-export const isWorkKind=(value:unknown):value is WorkKind=>PAYROLL_WORK.some(work=>work.kind===value);
 export const EFFICIENCY_RANGES=Object.freeze(['this_month','last_month','last_3_months'] as const);
 export type EfficiencyRange=(typeof EFFICIENCY_RANGES)[number];
 /** The fewest items a suggestion is made from. */
 export const MIN_ITEMS=20;
-export const MAX_STANDARD_MINUTES=480;
 
 export type WorkRow=Readonly<{kind:WorkKind;shape:WorkShape;
  agentItems:number|null;agentSeconds:number|null;agentUndone:number|null;agentChanged:number|null;
