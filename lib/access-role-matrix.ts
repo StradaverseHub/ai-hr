@@ -29,8 +29,10 @@ export const ROLE_PERMISSION_MATRIX:readonly RoleMatrixRow[]=[
  // per company scope. Delete stays unavailable: no one deletes a ticket.
  {key:'supportTickets',module:'supportTickets',cells:[{capabilityId:'support.ticket.answer',actions:['view','add','edit'],requires:[]}]},
  // AI-native P1-7 (10280): "Workforce insights" opens a team's efficiency page and sets its standard times, for the whole
- // group (tenant scope). Initial holders are System administrators only.
- {key:'workforceInsights',module:'aiCentre',cells:[{capabilityId:'ai.workforce_insights',actions:['view','edit'],requires:[]}]},
+ // group (tenant scope). Initial holders are System administrators only. Setting a standard time for a kind of work that has
+ // none adds one, and changing it edits it, so the one cell covers View, Add and Edit: a cell's actions are always adjoining
+ // columns, because the role editor draws each cell as one checkbox across them.
+ {key:'workforceInsights',module:'aiCentre',cells:[{capabilityId:'ai.workforce_insights',actions:['view','add','edit'],requires:[]}]},
 ];
 
 /** The protected recovery authority is never a matrix cell; its holders come from the real role owner. */
