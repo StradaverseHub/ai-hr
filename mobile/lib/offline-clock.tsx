@@ -204,7 +204,7 @@ export function OfflineClockBanner({offline,server}:{offline:OfflineClock;server
    <Text style={{color:palette.text,lineHeight:22}}>{offline.waiting===1?t('offlineSendingOne'):t('offlineSending',{n:offline.waiting})}</Text>
    <Muted>{t('offlinePaused')}</Muted>
   </Banner>
-  {offline.retryable&&<Pressable accessibilityRole="button" accessibilityState={{disabled:offline.busy}} disabled={offline.busy} onPress={offline.retry} style={{minHeight:44,justifyContent:'center'}}>
+  {offline.retryable&&<Pressable accessibilityRole="button" accessibilityState={{disabled:offline.busy}} disabled={offline.busy} onPress={offline.retry} style={{minHeight:48,justifyContent:'center'}}>
    <Text style={{color:palette.accent,fontWeight:'600'}}>{t('offlineRetryNow')}</Text>
   </Pressable>}
  </View>;
@@ -235,7 +235,7 @@ export function SavedOfflinePunches({offline}:{offline:OfflineClock}){
     {(claim.state==='held'||claim.state==='not_recorded'||claim.state==='undeliverable')&&<Muted>{offlineReason(claim.reason)}</Muted>}
     {claim.state==='undeliverable'&&<>
      <Muted>{t('offlineAskHr')}</Muted>
-     <Pressable accessibilityRole="button" accessibilityState={{disabled:offline.busy}} disabled={offline.busy} onPress={()=>confirmRemove(claim.requestId)} style={{minHeight:44,justifyContent:'center',alignSelf:'flex-start'}}>
+     <Pressable accessibilityRole="button" accessibilityState={{disabled:offline.busy}} disabled={offline.busy} onPress={()=>confirmRemove(claim.requestId)} style={{minHeight:48,justifyContent:'center',alignSelf:'flex-start'}}>
       <Text style={{color:tones.danger,textDecorationLine:'underline'}}>{t('offlineRemove')}</Text>
      </Pressable>
     </>}

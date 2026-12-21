@@ -74,7 +74,7 @@ export default function Directory() {
 
 function ContactButton({ icon, label, onPress }: { icon: 'mail' | 'phone'; label: string; onPress: () => void }) {
   const { palette } = useTenantDesign();
-  return <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }, pressed && { opacity: 0.6 }]}>
+  return <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }, pressed && { opacity: 0.6 }]}>
     <Icon name={icon} color={palette.accent} size={18} /><Text style={{ color: palette.accent, fontSize: 15 }}>{label}</Text>
   </Pressable>;
 }

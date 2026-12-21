@@ -184,10 +184,10 @@ export function ShiftReminderSetting() {
     </View>
     <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
       {state ? <Muted>{t(state)}</Muted> : null}
-      {blocked ? <Pressable accessibilityRole="button" disabled={busy} onPress={view === 'denied' ? openNotificationSettings : allow} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center' }}>
+      {blocked ? <Pressable accessibilityRole="button" disabled={busy} onPress={view === 'denied' ? openNotificationSettings : allow} style={{ minHeight: 48, minWidth: 48, justifyContent: 'center' }}>
         <Text style={{ color: palette.accent, fontWeight: '600' }}>{t('reminderAllowShort')}</Text>
       </Pressable> : null}
-      <Pressable accessibilityRole="button" accessibilityLabel={t('moreInfo')} accessibilityHint={detail} accessibilityState={{ expanded: info }} onPress={() => setInfo(!info)} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('moreInfo')} accessibilityHint={detail} accessibilityState={{ expanded: info }} onPress={() => setInfo(!info)} style={{ minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center' }}>
         <Text style={{ color: palette.accent, fontSize: 16 }}>ⓘ</Text>
       </Pressable>
     </View>
