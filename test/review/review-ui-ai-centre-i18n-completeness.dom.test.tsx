@@ -172,7 +172,9 @@ describe('AI centre catalogue completeness', () => {
       // AI-native S3b: the dates a leave change card names (aiCentre.conversation.change.titles.*).
       dates: 'Thu, Nov 5 to Fri, Nov 6',
       // AI-native P1-4: the agent that runs a loop (aiCentre.teams.runBy).
-      agent: 'Preparer' };
+      agent: 'Preparer',
+      // AI-native P2-3: the team whose agents a list names (aiCentre.teams.agentsOf).
+      team: 'Employee service team' };
     for (const key of Object.keys(flat(messages))) t(key as never, values as never);
     expect(errors).toEqual([]);
   });
