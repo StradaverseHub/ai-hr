@@ -2724,3 +2724,43 @@ Phase 3 starts with On/Off Boarding. One read, no change, no team, no screen and
   not tools.
 - The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
   approval of these fields.
+
+### P3-2 The Recruitment pack and its first reads
+
+Owner, 22 December 2026: "Build the next slice". Two reads, no change, no team, no screen and no migration.
+
+- **Which pages.** The recruiter's and hiring manager's pages sit under one menu row (`/recruitment`), which the menu
+  shows to recruitment administrators and to anyone on a job team, scheduled to interview or asked to approve, looked
+  up per person (`recruitmentTeamPresence`). No menu area for tools expresses that: `own_record` would offer the tools
+  to every employee, and `admin` is not the row's rule. Their overview and job list also check each company one by one.
+  So the first reads are the employee's own referral pages, My referrals (`/me/referrals`), whose owners already answer
+  each person with their own data through the 5857 definer functions. The area is `own_record`, and the tools are
+  offered only while the billable Recruitment module is active.
+- `recruitment.own_referrals` wraps `myReferrals` (My referrals tab). Audience `visible_scope`, because each row is about
+  an outside person, the candidate. Newest first, at most fifty:
+  - `referrals` (full), each with `candidate` (name, `minimum`: always a placeholder the person sees restored; none
+    once the candidate's data was removed), `job` (label, `minimum`, sensitive-label screen), `referredOn` (date,
+    `minimum`, the Kuala Lumpur day from the HR date owner), `status` (enum, full: in review, interviewing, offer,
+    hired, not progressing, removed) and `reward` (enum, full: none, if hired, waiting, approved, sent, not payable);
+  - `moreReferrals` (boolean, full).
+- `recruitment.referral_jobs` wraps `referralPortal` (the portal tab). Audience `self`: the jobs are company postings
+  about no person. In the portal's own order, at most fifty:
+  - `eligible` (boolean, full): whether the caller may refer anyone;
+  - `jobs` (full), each with `title` (label, `minimum`, sensitive-label screen), `employmentType` (enum, full),
+    `recruitmentType` (enum, full) and `hasReward` (boolean, full);
+  - `moreJobs` (boolean, full).
+- **Never sent:** record ids, job numbers, the company, the work location, job levels and description HR typed, every
+  reward amount, currency and pay month, and anything about a candidate beyond the held name: the owners return no
+  e-mail, phone, resume, reason or HR note, and the contracts map only the fields above.
+- The pack's drift guard (`test/recruitment-pack-drift.test.ts`) now counts `tools.ts` as declared pack surface beside
+  the facade and the client-safe wiring, so `packs/register-tools.ts` may load it; a new check pins the tools file's own
+  imports of the pack to `./service`. The allowlist stays empty.
+- Like My referrals itself, the reads answer a person with no active employment in a company with Recruitment with
+  "may not refer" and nothing else; the menu hides the row from them, the catalogue (which reads no per-person query)
+  does not.
+- Still pending: every other recruitment read and every change, including referring a candidate (the form takes the
+  candidate's contact details, a typed reason and a file); the recruiter's, hiring manager's and interviewer's pages until
+  a menu area can express the Recruitment row's rule; and the public careers and agency pages, which have no login.
+  Functions that only run inside a caller's transaction are marked as not tools.
+- The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
+  approval of these fields.

@@ -37,6 +37,7 @@ import * as employeesFacade from '../packs/employees/service';
 import * as leaveFacade from '../packs/leave/service';
 import * as lifecycleFacade from '../packs/lifecycle/service';
 import * as payrollFacade from '../packs/payroll/service';
+import * as recruitmentFacade from '../packs/recruitment/service';
 import {TEAM_AWAY_MAX_DAYS} from '../packs/leave/tools';
 import attendanceInternal from './tool-contract-coverage/attendance-internal.json';
 import attendancePending from './tool-contract-coverage/attendance-pending.json';
@@ -50,6 +51,8 @@ import lifecycleInternal from './tool-contract-coverage/lifecycle-internal.json'
 import lifecyclePending from './tool-contract-coverage/lifecycle-pending.json';
 import payrollInternal from './tool-contract-coverage/payroll-internal.json';
 import payrollPending from './tool-contract-coverage/payroll-pending.json';
+import recruitmentInternal from './tool-contract-coverage/recruitment-internal.json';
+import recruitmentPending from './tool-contract-coverage/recruitment-pending.json';
 import {runImportRatchet} from './helpers/import-ratchet';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
@@ -84,6 +87,10 @@ const CONVERTED:Readonly<Record<string,Converted>>={
  lifecycle:{facade:lifecycleFacade,pending:lifecyclePending,pendingFile:'test/tool-contract-coverage/lifecycle-pending.json',
   internal:lifecycleInternal,internalFile:'test/tool-contract-coverage/lifecycle-internal.json',
   // P3-1: one read of the caller's own work; the HR date decides what is overdue (lib/hr-date).
+  toolsImports:['zod','./service','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
+ recruitment:{facade:recruitmentFacade,pending:recruitmentPending,pendingFile:'test/tool-contract-coverage/recruitment-pending.json',
+  internal:recruitmentInternal,internalFile:'test/tool-contract-coverage/recruitment-internal.json',
+  // P3-2: two reads of the caller's own referral pages; the HR date gives the day a referral was made (lib/hr-date).
   toolsImports:['zod','./service','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
 };
 const sorted=(names:readonly string[])=>names.slice().sort();
