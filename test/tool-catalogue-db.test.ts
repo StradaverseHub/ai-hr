@@ -73,9 +73,9 @@ const OTHER_OWN=['attendance.cancel_own_request','attendance.own_requests','atte
 const OTHER_LEAD=['attendance.decide_request','attendance.team_today','claims.decide_request','claims.requests_to_decide'];
 const OTHER_ADMIN=['attendance.applications','attendance.month_summary','payroll.draft_checks','payroll.readiness','payroll.run_gaps','payroll.runs',
  'payroll.skipped_employees','payroll.start_run','payroll.tax_holds','payroll.unpaid_transactions'];
-// Phase 2 (P2-1 to P2-5): the Employees tools, placed by the same menu (own record, approvals, admin). The module is on
+// Phase 2 (P2-1 to P2-6): the Employees tools, placed by the same menu (own record, approvals, admin). The module is on
 // in these tenants. They add names only: opening a session still costs the same one statement.
-const EMPLOYEES_OWN=['employees.own_profile_gaps','employees.own_profile_requests'];
+const EMPLOYEES_OWN=['employees.own_profile_gaps','employees.own_profile_requests','employees.request_profile_change'];
 const EMPLOYEES_APPROVALS=['employees.profile_requests_to_decide','employees.reject_profile_request'];
 const EMPLOYEES_ADMIN=['employees.compliance_deadlines','employees.delete_document','employees.documents','employees.update_document_details'];
 const OWN=sorted(LEAVE_OWN,OTHER_OWN,EMPLOYEES_OWN),LEAD=sorted(OWN,LEAVE_TEAM,LEAVE_APPROVALS,OTHER_LEAD,EMPLOYEES_APPROVALS);
