@@ -1240,11 +1240,13 @@ export async function latestProcessedPayslipPeriodTx(tx: Tx, p: ProcessedPayslip
   let retained: string | null = null;
   for (let offset = 0; offset < companies.length; offset += 100) {
     const chunk = sql`array[${sql.join(companies.slice(offset, offset + 100).map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]`;
-    const [hit]: { pay_period: string }[] = await tx.execute<{ pay_period: string }>(sql`select "month"."pay_period" from (
+    // The candidate months are materialized newest first, and the scan stops at the first month with a document.
+    const [hit]: { pay_period: string }[] = await tx.execute<{ pay_period: string }>(sql`with "month" as materialized (
       select distinct ${payrollBatch.payPeriod} as "pay_period" from ${payrollBatch}
       where ${payrollBatch.companyId} = any(${chunk}) and ${periodFilter(p.year, p.month) ?? sql`true`}
         and ${payrollBatch.payPeriod} > ${retained ?? live ?? ''}
-      order by 1 desc offset 0) "month"
+      order by 1 desc)
+     select "month"."pay_period" from "month"
      where exists(select 1 from app.information_payslip_documents(${chunk}, left("month"."pay_period", 4)::integer,
        substring("month"."pay_period", 6, 2)::integer, ${cycle ?? null}::text, ${p.employmentId ?? null}::uuid, true) as d(document)
        ${p.payrollCycleId ? sql`where d.document->'batch'->>'payroll_cycle_id' = ${p.payrollCycleId}` : sql``})
