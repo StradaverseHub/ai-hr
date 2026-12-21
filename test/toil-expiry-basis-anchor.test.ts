@@ -77,7 +77,7 @@ describe('the refusal for a credit already expired on approval (D2)', () => {
   it('one credit reads as the approved plan sentence, and is a not-eligible refusal', () => {
     const e = new ToilCreditExpiredOnApprovalError([{ workedDate: '2026-04-02', expiresOn: '2026-06-01' }], '2026-06-03');
     expect(e.message).toBe(
-      "Under this company's rule this credit expired on 01-Jun. Reject it, or HR can add it by hand with its own expiry date.",
+      "Under this company's rule this credit expired on 01-Jun. Reject it, or HR can add it by hand from Add Replacement Credit.",
     );
     // A ToilNotEligibleError: the attendance auto path swallows it, so the approval goes through and the overtime
     // stays payable, exactly as for any other credit that is not granted.
@@ -104,7 +104,7 @@ describe('the refusal for a credit already expired on approval (D2)', () => {
     ).catch((e: unknown) => e);
     expect(two).toBeInstanceOf(ToilCreditExpiredOnApprovalError);
     expect((two as Error).message).toBe(
-      "Under this company's rule the credits for 04-Jul (expired on 14-Jul), 12-Jul (expired on 22-Jul) have already expired, so nothing in this request is granted. Reject it, or HR can add them by hand with their own expiry dates.",
+      "Under this company's rule the credits for 04-Jul (expired on 14-Jul), 12-Jul (expired on 22-Jul) have already expired, so nothing in this request is granted. Reject it, or HR can add them by hand from Add Replacement Credit.",
     );
 
     // One expired date out of several still names its date, since "this credit" would not say which.
@@ -116,7 +116,7 @@ describe('the refusal for a credit already expired on approval (D2)', () => {
       grant,
     ).catch((e: unknown) => e);
     expect((one as Error).message).toBe(
-      "Under this company's rule the credit for 04-Jul (expired on 14-Jul) has already expired, so nothing in this request is granted. Reject it, or HR can add it by hand with its own expiry date.",
+      "Under this company's rule the credit for 04-Jul (expired on 14-Jul) has already expired, so nothing in this request is granted. Reject it, or HR can add it by hand from Add Replacement Credit.",
     );
 
     await expect(grantEachOrRefuseExpired([{ workedDate: '2026-07-11', expiresOn: null }], grant)).resolves.toEqual(['2026-07-11']);
@@ -164,5 +164,15 @@ describe('the Rules tab, the save action and the messages', () => {
       for (const k of KEYS) expect(rl[k]?.trim(), `${locale} ${k}`).toBeTruthy();
       expect(rl.expiryHint, locale).toContain('{basis}');
     }
+  });
+});
+
+describe('hrGrantExpiry: what HR\'s Add would freeze, and whether the form warns', () => {
+  it('Applied Date on HR\'s Add counts from the day worked; past expiry warns, today does not', async () => {
+    const { hrGrantExpiry } = await import('../lib/replacement-credit-expiry');
+    expect(hrGrantExpiry({ expiryBasis: 'applied_date', expiryUnit: 'days', expiryDays: 30 }, '2026-08-09', '2026-09-17')).toEqual({ expiresOn: '2026-09-08', expired: true });
+    expect(hrGrantExpiry({ expiryBasis: 'worked_date', expiryUnit: 'days', expiryDays: 30 }, '2026-08-18', '2026-09-17')).toEqual({ expiresOn: '2026-09-17', expired: false });
+    expect(hrGrantExpiry({ expiryBasis: 'approval_date', expiryUnit: 'days', expiryDays: 1 }, '2026-01-04', '2026-09-17')).toEqual({ expiresOn: '2026-09-18', expired: false });
+    expect(hrGrantExpiry({ expiryBasis: 'worked_date', expiryUnit: 'months', expiryDays: 90, expiryMonths: 1 }, '2026-01-31', '2026-03-01')).toEqual({ expiresOn: '2026-02-28', expired: true });
   });
 });

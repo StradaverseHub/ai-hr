@@ -17094,6 +17094,7 @@
         "dayKind": "{kind} for this employee.",
         "workingDay": "This is an ordinary working day for this employee. Only a rest day, off day or public holiday can earn a Replacement Credit.",
         "overtime": "This date already has {hours} hour(s) of overtime recorded for this employee. Once credited, that overtime will not also be paid, because the day is being given back as leave instead.",
+        "expiredOnGrant": "Under the expiry rule this credit's expiry date ({date}) has already passed, so the credit will expire straight away. Change the date, or save anyway.",
         "alreadyCredited": "This employee already has a Replacement Credit for this date.",
         "policyOff": "Replacement Credit is switched off for this employee's [[legalEntity.oneLower]]. Switch it on in the Rules tab first.",
         "firstScheduleConsent": "This employee is within the First Schedule, so statutory overtime pay applies. A credit needs their recorded agreement to take leave instead of that pay, and any credit they do not use will be paid out when it expires.",

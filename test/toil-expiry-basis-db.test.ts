@@ -226,7 +226,7 @@ describe('a credit already expired on its approval day is refused (D2)', () => {
     const err = await accrueToil(ctx, { employmentId, workedDate: REST_DAY, approvedOn: APPROVED_ON }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ToilCreditExpiredOnApprovalError);
     expect((err as Error).message).toBe(
-      "Under this company's rule this credit expired on 05-Jul. Reject it, or HR can add it by hand with its own expiry date.",
+      "Under this company's rule this credit expired on 05-Jul. Reject it, or HR can add it by hand from Add Replacement Credit.",
     );
     expect(await accrualsFor(employmentId)).toHaveLength(0);
   });
@@ -279,7 +279,7 @@ describe('a credit already expired on its approval day is refused (D2)', () => {
     }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ToilCreditExpiredOnApprovalError);
     expect((err as Error).message).toBe(
-      "Under this company's rule the credit for 04-Jul (expired on 22-Jul) has already expired, so nothing in this request is granted. Reject it, or HR can add it by hand with its own expiry date.",
+      "Under this company's rule the credit for 04-Jul (expired on 22-Jul) has already expired, so nothing in this request is granted. Reject it, or HR can add it by hand from Add Replacement Credit.",
     );
     expect(await accrualsFor(employmentId)).toHaveLength(0); // 11-Jul was not granted either
     const [req] = await listReplacementLeaveRequests(ctx, employmentId);

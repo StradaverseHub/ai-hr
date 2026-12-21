@@ -97,6 +97,9 @@ export type LeaveCreditHrMode = {
   alreadyCredited: string;
   /** ⚠️ MONEY — the per-row note that recorded overtime will not also be paid once the day is credited. */
   overtimeNote: (minutes: number) => string;
+  /** 29246f3d stage 2, owner option (a) · the per-row warning when the credit would already be past its expiry on the
+   *  day it is granted, or null. A warning only: it never blocks the save. */
+  expiredNote?: (workedDate: string) => string | null;
   /** The shell's own refusal (own record, policy off, First Schedule not allowed) — blocks the submit. */
   blocked: boolean;
 };
@@ -938,6 +941,15 @@ export function LeaveCreditRequestTable({
                       <td colSpan={7} className="px-3 pb-2">
                         <p className="border-l-2 border-amber-500 pl-2 text-xs text-amber-800 dark:text-amber-300" data-testid="leave-credit-row-overtime">
                           {hr.overtimeNote(d?.view?.overtimeMinutes ?? 0)}
+                        </p>
+                      </td>
+                    </tr>
+                  )}
+                  {hr && r.workedDate && hr.expiredNote?.(r.workedDate) && (
+                    <tr>
+                      <td colSpan={7} className="px-3 pb-2">
+                        <p className="border-l-2 border-amber-500 pl-2 text-xs text-amber-800 dark:text-amber-300" data-testid="leave-credit-row-expired">
+                          {hr.expiredNote(r.workedDate)}
                         </p>
                       </td>
                     </tr>
