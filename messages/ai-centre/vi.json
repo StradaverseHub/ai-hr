@@ -2470,6 +2470,11 @@
         "job": "Trả lời câu hỏi của nhân viên về hồ sơ của chính họ và tập hợp các yêu cầu đang chờ bộ phận nhân sự. Mọi yêu cầu đều do một người quyết định.",
         "notRunning": "Các vòng lặp của nhóm này chưa chạy. Mọi thay đổi nhóm chuẩn bị đều chờ một người xác nhận."
       },
+      "compliance": {
+        "name": "Nhóm tuân thủ",
+        "job": "Theo dõi các thời hạn mỗi công ty phải tuân thủ: thời gian thử việc sắp kết thúc mà chưa có quyết định, và hộ chiếu sắp hết hạn. Một người theo dõi và ghi nhận mọi kết quả.",
+        "notRunning": "Các vòng lặp của nhóm này chưa chạy. Nhóm chỉ đọc; việc theo dõi và ghi nhận kết quả vẫn do một người thực hiện."
+      },
       "agent": {
         "preparer": {
           "name": "Người chuẩn bị",
@@ -2486,6 +2491,10 @@
         "clerk": {
           "name": "Thư ký",
           "role": "Tập hợp yêu cầu, kiểm tra hồ sơ và chuẩn bị thông tin tài liệu để một người xác nhận."
+        },
+        "watcher": {
+          "name": "Người theo dõi",
+          "role": "Tìm các thời hạn sắp đến và kiểm tra hồ sơ được lưu cho chúng. Không thay đổi gì."
         }
       },
       "loop": {
@@ -2493,7 +2502,8 @@
         "salary": "Chạy lương",
         "audit": "Kiểm toán",
         "questions": "Câu hỏi",
-        "requests": "Yêu cầu"
+        "requests": "Yêu cầu",
+        "deadlines": "Thời hạn"
       },
       "by": {
         "agent": "Tác nhân AI",
@@ -2520,7 +2530,10 @@
         "gatherRequests": "Tập hợp yêu cầu",
         "checkRecords": "Kiểm tra hồ sơ",
         "decideRequest": "Quyết định",
-        "recordDetails": "Ghi thông tin"
+        "recordDetails": "Ghi thông tin",
+        "findDeadlines": "Tìm các thời hạn",
+        "followUp": "Theo dõi",
+        "recordOutcome": "Ghi nhận kết quả"
       },
       "state": {
         "done": "Hoàn tất",

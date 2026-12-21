@@ -2470,6 +2470,11 @@
         "job": "Answers employees' questions about their own records and gathers the requests that wait for HR. A person decides every request.",
         "notRunning": "This team's loops are not running yet. Every change it prepares waits for a person to confirm it."
       },
+      "compliance": {
+        "name": "Compliance team",
+        "job": "Watches the deadlines each company must keep: probations that end with no decision, and passports that expire. A person follows up and records every outcome.",
+        "notRunning": "This team's loops are not running yet. It only reads; following up and recording the outcome stay with a person."
+      },
       "agent": {
         "preparer": {
           "name": "Preparer",
@@ -2486,6 +2491,10 @@
         "clerk": {
           "name": "Clerk",
           "role": "Gathers requests, checks the records and prepares document details for a person to confirm."
+        },
+        "watcher": {
+          "name": "Watcher",
+          "role": "Finds the deadlines that come up soon and checks the records kept for them. It changes nothing."
         }
       },
       "loop": {
@@ -2493,7 +2502,8 @@
         "salary": "Salary",
         "audit": "Audit",
         "questions": "Questions",
-        "requests": "Requests"
+        "requests": "Requests",
+        "deadlines": "Deadlines"
       },
       "by": {
         "agent": "AI agent",
@@ -2520,7 +2530,10 @@
         "gatherRequests": "Gather requests",
         "checkRecords": "Check the records",
         "decideRequest": "Decide",
-        "recordDetails": "Record details"
+        "recordDetails": "Record details",
+        "findDeadlines": "Find the deadlines",
+        "followUp": "Follow up",
+        "recordOutcome": "Record the outcome"
       },
       "state": {
         "done": "Done",

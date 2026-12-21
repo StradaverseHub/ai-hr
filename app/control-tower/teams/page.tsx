@@ -4,7 +4,7 @@ import { Card, PageHeader, pageWideCls } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { requireAdmin } from '@/lib/authz';
 import { payrollCycleOverview } from '@/core/loops/payroll-cycle-views';
-import { EMPLOYEE_SERVICE_TEAM, PAYROLL_TEAM } from '@/core/teams/definitions';
+import { COMPLIANCE_TEAM, EMPLOYEE_SERVICE_TEAM, PAYROLL_TEAM } from '@/core/teams/definitions';
 import { PAYROLL_LOOP_HREF, currentStage, payrollStages, type StageState } from '@/core/teams/payroll-stages';
 import { OperationsTabs } from '../operations-tabs';
 import { ATTENTION, DONE, pill } from '../loops/payroll-cycle/loop-states';
@@ -25,7 +25,8 @@ import { TeamSettings } from './team-settings';
  * links Payroll Process, Off offers nothing.
  * P1-7: a link to the team's efficiency page, which says itself who may read it.
  * P2-3: the Employee service team, first part: its agents and its loops' stages, with no state, because its loops do not
- * run yet. It reads nothing, so the page's reads are unchanged. */
+ * run yet. It reads nothing, so the page's reads are unchanged.
+ * P2-4: the Compliance team, first part, drawn the same way (PlannedTeam, below). */
 const TONE: Readonly<Record<StageState, string | undefined>> = { done: DONE, working: undefined, needs_person: ATTENTION, not_yet: 'text-muted-foreground', off: 'text-muted-foreground' };
 const LINK = 'inline-flex min-h-9 items-center text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11';
 
@@ -87,37 +88,47 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
           );
         })}
       </section>
-      <section aria-labelledby="team-employee-service" data-team="employee_service" className="space-y-4">
-        <div>
-          <h2 id="team-employee-service" className="text-lg font-semibold">{t('employeeService.name')}</h2>
-          <p className="text-sm text-muted-foreground">{t('employeeService.job')}</p>
-        </div>
-        <ul aria-label={t('agentsOf', { team: t('employeeService.name') })} data-team-agents className="grid list-none gap-3 p-0 sm:grid-cols-2">
-          {EMPLOYEE_SERVICE_TEAM.agents.map(agent => (
-            <li key={agent.key} data-team-agent={agent.key}><Card className="h-full p-4">
-              <h3 className="text-sm font-semibold">{t(`agent.${agent.key}.name`)}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{t(`agent.${agent.key}.role`)}</p>
-            </Card></li>
-          ))}
-        </ul>
-        <p data-testid="employee-service-not-running" className="rounded-lg border border-border p-3 text-sm">{t('employeeService.notRunning')}</p>
-        {EMPLOYEE_SERVICE_TEAM.loops.map(loop => (
-          <Card key={loop.key} data-team-loop={loop.key} className="p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h3 className="text-base font-semibold">{t(`loop.${loop.key}`)}</h3>
-              <span className="text-sm text-muted-foreground">{t('runBy', { agent: t(`agent.${loop.agent}.name`) })}</span>
-            </div>
-            <ol className="mt-3 flex list-none flex-col gap-2 p-0 lg:flex-row">
-              {loop.stages.map(stage => (
-                <li key={stage.key} data-team-stage={stage.key} className="flex min-w-0 flex-1 flex-col items-start gap-2 rounded-lg border border-border p-3">
-                  <p className="text-sm font-medium">{t(`stage.${stage.key}`)}</p>
-                  <p className="text-xs text-muted-foreground">{t(`by.${stage.by}`)}</p>
-                </li>
-              ))}
-            </ol>
-          </Card>
-        ))}
-      </section>
+      <PlannedTeam team={EMPLOYEE_SERVICE_TEAM} slug="employee-service" words="employeeService" t={t} />
+      <PlannedTeam team={COMPLIANCE_TEAM} slug="compliance" words="compliance" t={t} />
     </div>
+  );
+}
+
+type Words = Awaited<ReturnType<typeof getTranslations>>;
+type PlannedTeamDefinition = typeof EMPLOYEE_SERVICE_TEAM | typeof COMPLIANCE_TEAM;
+/** A team whose loops do not run yet (P2-3, P2-4): its agents and stages, with no state and no settings. It reads nothing. */
+function PlannedTeam({ team, slug, words, t }: { team: PlannedTeamDefinition; slug: string; words: 'employeeService' | 'compliance'; t: Words }) {
+  return (
+    <section aria-labelledby={`team-${slug}`} data-team={team.id} className="space-y-4">
+      <div>
+        <h2 id={`team-${slug}`} className="text-lg font-semibold">{t(`${words}.name`)}</h2>
+        <p className="text-sm text-muted-foreground">{t(`${words}.job`)}</p>
+      </div>
+      <ul aria-label={t('agentsOf', { team: t(`${words}.name`) })} data-team-agents className="grid list-none gap-3 p-0 sm:grid-cols-2">
+        {team.agents.map(agent => (
+          <li key={agent.key} data-team-agent={agent.key}><Card className="h-full p-4">
+            <h3 className="text-sm font-semibold">{t(`agent.${agent.key}.name`)}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{t(`agent.${agent.key}.role`)}</p>
+          </Card></li>
+        ))}
+      </ul>
+      <p data-testid={`${slug}-not-running`} className="rounded-lg border border-border p-3 text-sm">{t(`${words}.notRunning`)}</p>
+      {team.loops.map(loop => (
+        <Card key={loop.key} data-team-loop={loop.key} className="p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h3 className="text-base font-semibold">{t(`loop.${loop.key}`)}</h3>
+            <span className="text-sm text-muted-foreground">{t('runBy', { agent: t(`agent.${loop.agent}.name`) })}</span>
+          </div>
+          <ol className="mt-3 flex list-none flex-col gap-2 p-0 lg:flex-row">
+            {loop.stages.map(stage => (
+              <li key={stage.key} data-team-stage={stage.key} className="flex min-w-0 flex-1 flex-col items-start gap-2 rounded-lg border border-border p-3">
+                <p className="text-sm font-medium">{t(`stage.${stage.key}`)}</p>
+                <p className="text-xs text-muted-foreground">{t(`by.${stage.by}`)}</p>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      ))}
+    </section>
   );
 }

@@ -3,7 +3,7 @@
  * stage is done only on a recorded fact: nothing recorded is "not started". */
 import {describe,expect,it} from 'vitest';
 import type {PayrollCycleOverview} from '../core/loops/payroll-cycle-views';
-import {EMPLOYEE_SERVICE_TEAM,PAYROLL_TEAM,TEAMS,TEAM_KEYS,type PayrollStageKey} from '../core/teams/definitions';
+import {COMPLIANCE_TEAM,EMPLOYEE_SERVICE_TEAM,PAYROLL_TEAM,TEAMS,TEAM_KEYS,type PayrollStageKey} from '../core/teams/definitions';
 import {NEVER_AN_AGENT_SKILL} from '../core/agent-run';
 import {currentStage,payrollStages,type StageState} from '../core/teams/payroll-stages';
 import {toolByName} from '../core/tool-contract';
@@ -59,6 +59,23 @@ describe('the Employee service team (P2-3)',()=>{
  it('gives the Helpdesk reads only, and has no stored settings yet',()=>{
   for(const stage of stages.filter(item=>item.agent==='helpdesk'))for(const name of stage.tools)expect(toolByName(name)?.effect,name).toBe('read');
   expect(EMPLOYEE_SERVICE_TEAM.agents.find(agent=>agent.key==='helpdesk')?.readOnly).toBe(true);
+  expect(TEAM_KEYS).toEqual(['payroll']);
+ });
+});
+
+describe('the Compliance team (P2-4)',()=>{
+ const stages=COMPLIANCE_TEAM.loops.flatMap(loop=>loop.stages.map(stage=>({...stage,agent:loop.agent})));
+ it('only reads, with registered contracts, and leaves following up and the outcome to a person with no tool',()=>{
+  const tools=stages.flatMap(stage=>stage.tools);
+  expect(tools).toEqual(['employees.compliance_deadlines','employees.documents']);
+  for(const name of tools){
+   const contract=toolByName(name);
+   expect(contract,name).toBeDefined();
+   expect(contract?.effect,name).toBe('read');
+   expect(NEVER_AN_AGENT_SKILL,name).not.toContain(name);
+  }
+  expect(COMPLIANCE_TEAM.agents).toEqual([{key:'watcher',readOnly:true}]);
+  expect(stages.filter(stage=>stage.by==='person').map(stage=>[stage.key,stage.tools])).toEqual([['followUp',[]],['recordOutcome',[]]]);
   expect(TEAM_KEYS).toEqual(['payroll']);
  });
 });

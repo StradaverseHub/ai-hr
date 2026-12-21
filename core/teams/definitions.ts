@@ -71,8 +71,28 @@ export const EMPLOYEE_SERVICE_TEAM:ServiceTeamDefinition=Object.freeze({
    {key:'recordDetails' as const,by:'agent' as const,tools:['employees.update_document_details']}])},
  ]),
 });
+/** P2-4: the Compliance team, first part. One agent, the Watcher, only reads: it finds one company's deadlines (probations
+ * ending with no decision, passports expiring) and checks the records kept for them. Following up and recording the outcome
+ * (a probation's decision on its review, a renewed passport's details) are a person's, with no tool. Its loop is not
+ * running yet, and it has no settings, like the Employee service team. */
+export type ComplianceAgentKey='watcher';
+export type ComplianceLoopKey='deadlines';
+export type ComplianceStageKey='findDeadlines'|'checkRecords'|'followUp'|'recordOutcome';
+export type ComplianceTeamDefinition=Readonly<{id:'compliance';agents:readonly Readonly<{key:ComplianceAgentKey;readOnly:boolean}>[];
+ loops:readonly Readonly<{key:ComplianceLoopKey;agent:ComplianceAgentKey;stages:readonly Readonly<{key:ComplianceStageKey;by:'agent'|'person';tools:readonly string[]}>[]}>[]}>;
+export const COMPLIANCE_TEAM:ComplianceTeamDefinition=Object.freeze({
+ id:'compliance' as const,
+ agents:Object.freeze([{key:'watcher' as const,readOnly:true}]),
+ loops:Object.freeze([
+  {key:'deadlines' as const,agent:'watcher' as const,stages:Object.freeze([
+   {key:'findDeadlines' as const,by:'agent' as const,tools:['employees.compliance_deadlines']},
+   {key:'checkRecords' as const,by:'agent' as const,tools:['employees.documents']},
+   {key:'followUp' as const,by:'person' as const,tools:[]},
+   {key:'recordOutcome' as const,by:'person' as const,tools:[]}])},
+ ]),
+});
 /** Every team the Teams page shows, in its order. */
-export const TEAMS=Object.freeze([PAYROLL_TEAM,EMPLOYEE_SERVICE_TEAM] as const);
+export const TEAMS=Object.freeze([PAYROLL_TEAM,EMPLOYEE_SERVICE_TEAM,COMPLIANCE_TEAM] as const);
 
 /** The teams whose settings can be stored. A later team joins here and needs no new table. */
 export const TEAM_KEYS=Object.freeze([PAYROLL_TEAM.id] as const);

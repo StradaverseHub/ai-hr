@@ -1,5 +1,70 @@
 [
  {
+  "name": "employees.compliance_deadlines",
+  "pack": "employees",
+  "effect": "read",
+  "purpose": "For one company the caller administers: probations that end within 30 days with no decision for that end date, and passports that expire within 90 days, soonest first. Each is a date and where it stands; no name or passport detail.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "companyId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "companyId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "today",
+     "disclosure": "full"
+    },
+    {
+     "path": "probations",
+     "disclosure": "full"
+    },
+    {
+     "path": "probations.endsOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "probations.overdue",
+     "disclosure": "full"
+    },
+    {
+     "path": "probations.stage",
+     "disclosure": "full"
+    },
+    {
+     "path": "moreProbations",
+     "disclosure": "full"
+    },
+    {
+     "path": "passports",
+     "disclosure": "full"
+    },
+    {
+     "path": "passports.expiresOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "passports.expired",
+     "disclosure": "full"
+    },
+    {
+     "path": "morePassports",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
   "name": "employees.documents",
   "pack": "employees",
   "effect": "read",

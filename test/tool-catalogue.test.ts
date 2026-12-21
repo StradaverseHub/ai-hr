@@ -64,7 +64,7 @@ const TOIL={enabledModules:['attendance','toil']};
 // (managerUp, like every Approvals row: the owner itself answers a manager with nothing); Personnel the document details.
 const EMPLOYEES_OWN=['employees.own_profile_gaps','employees.own_profile_requests'];
 const EMPLOYEES_APPROVALS=['employees.profile_requests_to_decide','employees.reject_profile_request'];
-const EMPLOYEES_ADMIN=['employees.documents','employees.update_document_details'];
+const EMPLOYEES_ADMIN=['employees.compliance_deadlines','employees.documents','employees.update_document_details'];
 const ALL_EMPLOYEES=sorted(EMPLOYEES_OWN,EMPLOYEES_APPROVALS,EMPLOYEES_ADMIN);
 const EMPLOYEES_NO_PERSON=sorted(EMPLOYEES_APPROVALS,EMPLOYEES_ADMIN);
 
@@ -97,7 +97,7 @@ describe('the catalogue',()=>{
  });
 
  it('matches the pinned Attendance, Claims, Employees and Payroll catalogues, byte for byte',()=>{
-  for(const [pack,count] of [['attendance',7],['claims',6],['employees',6],['payroll',9]] as const){
+  for(const [pack,count] of [['attendance',7],['claims',6],['employees',7],['payroll',9]] as const){
    const pinned=readFileSync(new URL('./tool-catalogue/'+pack+'-catalogue.json',import.meta.url),'utf8');
    expect(JSON.stringify(toolCatalogue(pack),null,1)+'\n',pack).toBe(pinned);
    expect(JSON.parse(pinned),pack).toHaveLength(count);
