@@ -133,7 +133,8 @@ describe('standard times',()=>{
   const saved=await observeStatements(()=>setStandardTimeAction({team:'payroll',kind:'pre_salary_follow_up',minutes:6}));
   expect(saved.result).toEqual({kind:'saved'});
   expect(await setStandardTimeAction({team:'payroll',kind:'pre_salary_follow_up',minutes:6})).toEqual({kind:'saved'});
-  const read=await observeStatements(()=>readTeamEfficiency(await as(holder),'payroll','this_month',NOW));
+  const holderCtx=await as(holder);
+  const read=await observeStatements(()=>readTeamEfficiency(holderCtx,'payroll','this_month',NOW));
   const view=read.result;
   expect(row(view,'pre_salary_follow_up')).toMatchObject({standardMinutes:6,personMinutes:150});
   // One counted kind still has no standard time, so the total is not given.

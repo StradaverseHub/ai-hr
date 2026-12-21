@@ -94,7 +94,7 @@ export async function readTeamEfficiency(ctx:SessionContext,team:unknown,range:u
   const counted=new Map((await tx.execute<Record<string,unknown>&{work_kind:string}>(sql`select * from app.ai_team_efficiency(${team},${instant(from)}::timestamptz,${instant(to)}::timestamptz)`))
    .map(row=>[row.work_kind,row]));
   const rows:WorkRow[]=PAYROLL_WORK.map(({kind,shape})=>{
-   const row=counted.get(kind)??{};
+   const row:Record<string,unknown>=counted.get(kind)??{};
    const personItems=num(row.person_items),standard=minutes.get(kind)??null;
    return Object.freeze({kind,shape,agentItems:num(row.agent_items),agentSeconds:num(row.agent_seconds),agentUndone:num(row.agent_undone),agentChanged:num(row.agent_changed),
     personItems,personKept:num(row.person_kept),personChanged:num(row.person_changed),standardMinutes:standard,
