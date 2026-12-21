@@ -29,3 +29,7 @@ Mulai 3 larian bersih yang ditutup, setiap bendera perubahan gaji bersih pada ha
 Pembelajaran dimatikan sehingga ia dihidupkan, setiap perubahannya disimpan sebagai versi baharu, dan julat yang dipelajari bagi pekerja yang berhenti dipadam 3 bulan selepas gaji terakhir mereka ditutup. Slip gaji mereka disimpan.
 
 Pentadbir kumpulan menghidupkannya bagi setiap syarikat dalam [Tetapan kitaran gaji](/control-tower/loops/payroll-cycle/settings), yang menunjukkan mod dan setiap perubahan; mana-mana pentadbir gaji boleh mematikannya, dan setiap perubahan direkodkan dalam pek gelung audit. Bulan pertama dan terakhir seseorang dengan syarikat, serta mana-mana bulan dengan cuti tanpa gaji, ketidakhadiran atau prorata, tidak pernah dipelajari. Semasa suis henti Pusat AI dihidupkan, tiada apa-apa dipelajari atau ditunjukkan.
+
+## Pasukan Gaji
+
+[Pasukan](/control-tower/teams), di bawah Operasi dalam Pusat AI, menunjukkan Pasukan Gaji yang menjalankan tiga gelung ini: kedudukan setiap peringkat bulan bagi setiap syarikat, ahli pasukan dan tugas mereka, dan sejauh mana pasukan boleh bertindak sendiri. Setiap perubahan masih menunggu seseorang.
