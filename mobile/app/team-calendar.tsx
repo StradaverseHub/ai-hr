@@ -62,11 +62,11 @@ export default function TeamCalendar() {
   return <Screen back onRefresh={team.reload}>
     <Title>{t('qaTeamCalendar')}</Title>
     {shown && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('calPrevMonth')} hitSlop={8} onPress={() => { setSelected(null); setMonth(shiftMonth(shown, -1)); }} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('calPrevMonth')} hitSlop={8} onPress={() => { setSelected(null); setMonth(shiftMonth(shown, -1)); }} style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }}>
         <Text style={{ color: palette.accent, fontSize: 28 }}>‹</Text>
       </Pressable>
       <Text accessibilityRole="header" style={{ color: palette.text, fontSize: 18, fontWeight: '700' }}>{fmtMonth(shown)}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('calNextMonth')} hitSlop={8} onPress={() => { setSelected(null); setMonth(shiftMonth(shown, 1)); }} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'flex-end' }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('calNextMonth')} hitSlop={8} onPress={() => { setSelected(null); setMonth(shiftMonth(shown, 1)); }} style={{ minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'flex-end' }}>
         <Text style={{ color: palette.accent, fontSize: 28 }}>›</Text>
       </Pressable>
     </View>}

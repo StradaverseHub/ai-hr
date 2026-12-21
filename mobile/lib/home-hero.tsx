@@ -76,14 +76,14 @@ export function HomeHero({ name, unread, refreshToken }: { name: string | null; 
         <Text accessibilityRole="header" numberOfLines={1} style={{ color: on, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 }}>{first ?? t('helloNoName')}</Text>
       </View>
       <Tactile label={unread > 0 ? `${t('tabInbox')}, ${t('unreadCount', { n: unread })}` : t('tabInbox')} onPress={() => router.navigate('/inbox' as Href)}
-        style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: tint(on as string, 0.12, 'transparent') }}>
+        style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: tint(on as string, 0.12, 'transparent') }}>
         <Icon name="bell" color={on} size={22} />
         {unread > 0 && <View style={{ position: 'absolute', top: 6, right: 6, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: '#E5484D', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: palette.button }}>
           <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{unread > 99 ? '99+' : unread}</Text>
         </View>}
       </Tactile>
       <Tactile label={t('profileOpen')} onPress={() => router.push('/profile')}
-        style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: on }}>
+        style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: on }}>
         <Text style={{ color: palette.button, fontSize: 16, fontWeight: '800' }}>{initials(name)}</Text>
       </Tactile>
     </View>
@@ -152,7 +152,7 @@ function ClockHeroView({ view }: { view: HomeClockView }) {
       {view.busy && <Text accessibilityLiveRegion="polite" style={{ color: on, fontSize: 14 }}>{t('preparingClock')}</Text>}
       {done && !view.busy && <Text accessibilityRole="alert" style={{ color: on, fontSize: 15, fontWeight: '700' }}>✓ {t('clockRecorded')} · {done}</Text>}
       {view.message && !view.busy && <Text accessibilityRole="alert" style={{ color: on, fontSize: 14, lineHeight: 20 }}>{view.message}</Text>}
-      {view.finishOnClockTab && <Pressable accessibilityRole="button" accessibilityLabel={t('finishOnClockTab')} onPress={() => router.navigate('/clock' as Href)} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      {view.finishOnClockTab && <Pressable accessibilityRole="button" accessibilityLabel={t('finishOnClockTab')} onPress={() => router.navigate('/clock' as Href)} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Text style={{ color: on, fontSize: 15, fontWeight: '700', textDecorationLine: 'underline' }}>{t('finishOnClockTab')}</Text><Icon name="chevron" color={on} size={13} />
       </Pressable>}
     </>}
@@ -277,12 +277,12 @@ export function PayslipCard({ refreshToken }: { refreshToken: number }) {
         <Text accessibilityLabel={shown ? fmtMoney(latest.net) : t('amountHidden')} style={{ color: palette.text, fontSize: 28, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: shown ? -0.5 : 2 }}>
           {shown ? fmtMoney(latest.net) : '••••••'}
         </Text>
-        <Tactile label={shown ? t('hideAmount') : t('showAmount')} onPress={() => setShown(!shown)} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border }}>
+        <Tactile label={shown ? t('hideAmount') : t('showAmount')} onPress={() => setShown(!shown)} style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border }}>
           <Icon name={shown ? 'eyeOff' : 'eye'} color={palette.accent} size={20} />
         </Tactile>
       </View>
       <Tactile label={t('payViewPayslip')} onPress={() => router.push({ pathname: '/pay/[id]', params: { id: latest.id } })}
-        style={{ minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: tint(palette.accent, 0.1, palette.bg) }}>
+        style={{ minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: tint(palette.accent, 0.1, palette.bg) }}>
         <Text style={{ color: palette.accent, fontSize: 15, fontWeight: '700' }}>{t('payViewPayslip')}</Text>
       </Tactile>
     </View>}
@@ -293,7 +293,7 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
   const { palette } = useTenantDesign();
   return <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 }}>
     <Text accessibilityRole="header" style={{ color: palette.text, fontSize: 19, fontWeight: '800', letterSpacing: -0.3 }}>{title}</Text>
-    {action && onAction ? <Pressable accessibilityRole="button" accessibilityLabel={action} hitSlop={10} onPress={onAction} style={{ minHeight: 44, justifyContent: 'center' }}>
+    {action && onAction ? <Pressable accessibilityRole="button" accessibilityLabel={action} hitSlop={10} onPress={onAction} style={{ minHeight: 48, justifyContent: 'center' }}>
       <Text style={{ color: palette.accent, fontSize: 15, fontWeight: '600' }}>{action}</Text>
     </Pressable> : null}
   </View>;

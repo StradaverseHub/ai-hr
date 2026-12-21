@@ -43,5 +43,6 @@
  "10150_support_ticket_answer_access.sql": "test/support-tickets-10150-policy-timing.test.ts",
  "10190_leave_reason.sql": "test/leave-reasons-10190-scale.test.ts",
  "10270_ai_team_settings.sql": "test/team-settings-10270-timing.test.ts",
+ "10280_ai_team_efficiency.sql": "test/team-efficiency-10280-scale.test.ts",
  "10330_benefit_period_snapshot.sql": "test/benefit-period-snapshot-10330-timing.test.ts"
 }
