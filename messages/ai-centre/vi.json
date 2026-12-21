@@ -2472,7 +2472,7 @@
       },
       "compliance": {
         "name": "Nhóm tuân thủ",
-        "job": "Theo dõi các thời hạn mỗi công ty phải tuân thủ: thời gian thử việc sắp kết thúc mà chưa có quyết định, và hộ chiếu sắp hết hạn. Một người theo dõi và ghi nhận mọi kết quả.",
+        "job": "Theo dõi các thời hạn mỗi [[legalEntity.oneLower]] phải tuân thủ: thời gian thử việc sắp kết thúc mà chưa có quyết định, và hộ chiếu sắp hết hạn. Một người theo dõi và ghi nhận mọi kết quả.",
         "notRunning": "Các vòng lặp của nhóm này chưa chạy. Nhóm chỉ đọc; việc theo dõi và ghi nhận kết quả vẫn do một người thực hiện."
       },
       "agent": {
