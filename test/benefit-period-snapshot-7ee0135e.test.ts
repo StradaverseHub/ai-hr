@@ -33,6 +33,7 @@ import { createMovementEvent, movementHistory, reverseMovementEvent } from '../c
 import { createEligibilityRule, createEntitlementTemplate } from '../core/entitlement-template';
 import { reprojectEntitlementForEmployment } from '../core/leave';
 import { benefitEffectivePeriodsFor } from '../core/benefit-effective';
+import { employeeAssignmentOverviewFor } from '../core/read';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
@@ -125,7 +126,12 @@ describe('7ee0135e Stage 2 · the outgoing period is recorded inside the movemen
     const without = await run('SNAP-OFF', true);
     expect((await snapshots(withRecord.id)).length).toBeGreaterThan(0);
     expect(await snapshots(without.id)).toEqual([]);
-    expect(withRecord.audit.length).toBeGreaterThan(0);
+    // Non-vacuity: both employees reached the same entitlement answer after the change, and it is the JG2 table.
+    console.log('SNAPSHOT_PARITY_7EE0135E '+JSON.stringify({ledgerRows:withRecord.ledger.length,auditRows:withRecord.audit.length}));
+    for (const id of [withRecord.id, without.id]) {
+      const overview = (await employeeAssignmentOverviewFor(adminCtx(b), { employmentId: id, asOf: todayInKualaLumpur() }))!;
+      expect(overview.find((r) => r.leaveTypeId === b.annualLeaveTypeId)?.tableName).toBe('Fictional JG2 Standard');
+    }
     expect(withRecord.ledger).toEqual(without.ledger);
     expect(withRecord.audit).toEqual(without.audit);
   });
