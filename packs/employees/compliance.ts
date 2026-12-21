@@ -5,7 +5,7 @@
  * employee's record in the product to act.
  *
  * Read-only, as the caller, under row-level security. Only an administrator of the company may read it, which the
- * database decides (app.is_admin_for). Probations come from their one owner, core/employment-review.ts
+ * database decides (app.admin_company_ids(), the set of companies the caller administers). Probations come from their one owner, core/employment-review.ts
  * probationDecisionFacts, with the probation-ending loop's own rule for "decided" (core/loops/probation-ending.ts).
  * Passports are the recorded expiry on the employee's statutory record. "Today" is the HR date. */
 import {and,asc,eq,gt,isNotNull,isNull,lte,or,sql} from 'drizzle-orm';
@@ -38,7 +38,9 @@ export async function complianceDeadlines(ctx:SessionContext,input:{companyId:st
  const passports=await withTenant(ctx,async tx=>{
   // The company as the caller sees it: a group administrator is an administrator "for" any id, so a company that does not
   // exist must be refused here rather than answered as having no deadlines.
-  const [admin]=await tx.select({ok:sql<boolean>`coalesce(app.is_admin_for(${company.id}),false)`}).from(company).where(eq(company.id,companyId)).limit(1);
+  // The companies the caller administers are read once for the statement (app.admin_company_ids(), migration 7360), never
+  // a per-row access function.
+  const [admin]=await tx.select({ok:sql<boolean>`coalesce(${company.id} = any((select app.admin_company_ids())),false)`}).from(company).where(eq(company.id,companyId)).limit(1);
   if(!admin?.ok)throw new ComplianceCompanyRefused();
   return tx.select({expiresOn:employeeStatutoryMy.passportExpiryDate}).from(employment)
    .innerJoin(employeeStatutoryMy,eq(employeeStatutoryMy.personId,employment.personId))
