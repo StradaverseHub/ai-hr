@@ -10,7 +10,7 @@
  * Passports are the recorded expiry on the employee's statutory record. "Today" is the HR date. */
 import {and,asc,eq,gt,isNotNull,isNull,lte,or,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../../db/client';
-import {employeeStatutoryMy,employment} from '../../db/schema';
+import {company,employeeStatutoryMy,employment} from '../../db/schema';
 import {probationDecisionFacts} from '../../core/employment-review';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {addHrDays} from '../../lib/today/audience';
@@ -36,7 +36,9 @@ export async function complianceDeadlines(ctx:SessionContext,input:{companyId:st
  const companyId=input.companyId.toLowerCase(),today=todayInKualaLumpur(input.now);
  const passportHorizon=addHrDays(today,PASSPORT_LOOKAHEAD_DAYS),probationHorizon=addHrDays(today,PROBATION_LOOKAHEAD_DAYS);
  const passports=await withTenant(ctx,async tx=>{
-  const [admin]=await tx.execute<{ok:boolean}>(sql`select coalesce(app.is_admin_for(${companyId}::uuid),false) as ok`);
+  // The company as the caller sees it: a group administrator is an administrator "for" any id, so a company that does not
+  // exist must be refused here rather than answered as having no deadlines.
+  const [admin]=await tx.select({ok:sql<boolean>`coalesce(app.is_admin_for(${company.id}),false)`}).from(company).where(eq(company.id,companyId)).limit(1);
   if(!admin?.ok)throw new ComplianceCompanyRefused();
   return tx.select({expiresOn:employeeStatutoryMy.passportExpiryDate}).from(employment)
    .innerJoin(employeeStatutoryMy,eq(employeeStatutoryMy.personId,employment.personId))

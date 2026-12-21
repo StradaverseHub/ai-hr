@@ -2532,6 +2532,7 @@
         "decideRequest": "决定",
         "recordDetails": "记录详情",
         "findDeadlines": "找出期限",
+        "checkDocuments": "核对文件",
         "followUp": "跟进",
         "recordOutcome": "记录结果"
       },

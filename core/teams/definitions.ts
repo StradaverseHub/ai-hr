@@ -77,7 +77,7 @@ export const EMPLOYEE_SERVICE_TEAM:ServiceTeamDefinition=Object.freeze({
  * running yet, and it has no settings, like the Employee service team. */
 export type ComplianceAgentKey='watcher';
 export type ComplianceLoopKey='deadlines';
-export type ComplianceStageKey='findDeadlines'|'checkRecords'|'followUp'|'recordOutcome';
+export type ComplianceStageKey='findDeadlines'|'checkDocuments'|'followUp'|'recordOutcome';
 export type ComplianceTeamDefinition=Readonly<{id:'compliance';agents:readonly Readonly<{key:ComplianceAgentKey;readOnly:boolean}>[];
  loops:readonly Readonly<{key:ComplianceLoopKey;agent:ComplianceAgentKey;stages:readonly Readonly<{key:ComplianceStageKey;by:'agent'|'person';tools:readonly string[]}>[]}>[]}>;
 export const COMPLIANCE_TEAM:ComplianceTeamDefinition=Object.freeze({
@@ -86,7 +86,7 @@ export const COMPLIANCE_TEAM:ComplianceTeamDefinition=Object.freeze({
  loops:Object.freeze([
   {key:'deadlines' as const,agent:'watcher' as const,stages:Object.freeze([
    {key:'findDeadlines' as const,by:'agent' as const,tools:['employees.compliance_deadlines']},
-   {key:'checkRecords' as const,by:'agent' as const,tools:['employees.documents']},
+   {key:'checkDocuments' as const,by:'agent' as const,tools:['employees.documents']},
    {key:'followUp' as const,by:'person' as const,tools:[]},
    {key:'recordOutcome' as const,by:'person' as const,tools:[]}])},
  ]),

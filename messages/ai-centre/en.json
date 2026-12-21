@@ -2532,6 +2532,7 @@
         "decideRequest": "Decide",
         "recordDetails": "Record details",
         "findDeadlines": "Find the deadlines",
+        "checkDocuments": "Check the documents",
         "followUp": "Follow up",
         "recordOutcome": "Record the outcome"
       },

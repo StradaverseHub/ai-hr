@@ -106,7 +106,7 @@ describe('the Teams page',()=>{
   expect(within(team.getByRole('list',{name:'Agents of the Compliance team'})).getAllByRole('heading').map(node=>node.textContent)).toEqual(['Watcher']);
   expect(team.getByTestId('compliance-not-running')).toHaveTextContent(/only reads/);
   const stages=within(section.querySelector('[data-team-loop="deadlines"]') as HTMLElement).getAllByRole('listitem');
-  expect(stages.map(item=>item.querySelector('p')?.textContent)).toEqual(['Find the deadlines','Check the records','Follow up','Record the outcome']);
+  expect(stages.map(item=>item.querySelector('p')?.textContent)).toEqual(['Find the deadlines','Check the documents','Follow up','Record the outcome']);
   expect(stages.filter(item=>within(item).queryByText('A person')).map(item=>item.querySelector('p')?.textContent)).toEqual(['Follow up','Record the outcome']);
   expect(section.querySelectorAll('[data-stage-state]')).toHaveLength(0);
   expect(document.querySelectorAll('[data-team-settings]')).toHaveLength(1);
