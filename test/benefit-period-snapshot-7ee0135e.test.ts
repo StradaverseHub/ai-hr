@@ -6,13 +6,18 @@
  *     outgoing period, and the card's past row names them; the current row keeps today's answer.
  *   • Rolling the promotion back marks its record replaced, and the card returns to the earlier single row.
  *   • The recompute and the leave ledger are byte-identical with and without the record being written: nothing that
- *     decides entitlement reads it.
+ *     decides entitlement reads it. Non-vacuous: the annual table differs by grade (14 → 18 days), the employee holds
+ *     the type from hire, and the backdated promotion's recompute posts profile-recalc ledger and audit rows.
+ *   • The scheduled sweep (owner connection, no login: the system writer) records the outgoing period of a
+ *     future-dated promotion when it puts it into effect.
+ *   • A snapshot insert that fails (INSERT privilege withdrawn for the test) is confined to its savepoint: the
+ *     movement still commits, the grade changes and nothing is recorded.
  *   • The new table: another tenant, a non-administrator and an administrator of another company read nothing, and a
  *     non-administrator cannot insert.
  * Expected values are written out literally here, independent of the code under test.
  */
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const toggle = vi.hoisted(() => ({ off: false }));
@@ -31,10 +36,12 @@ import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { createMovementEvent, movementHistory, reverseMovementEvent } from '../core/movement';
 import { createEligibilityRule, createEntitlementTemplate } from '../core/entitlement-template';
-import { reprojectEntitlementForEmployment } from '../core/leave';
+import { PROFILE_RECALC_REASON_PREFIX, reprojectEntitlementForEmployment } from '../core/leave';
+import { sweepDueMovements } from '../core/movement-apply';
 import { benefitEffectivePeriodsFor } from '../core/benefit-effective';
 import { employeeAssignmentOverviewFor } from '../core/read';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { addCalendarDays } from '../lib/hr-date-calendar';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 const HIRED = '2024-01-01';
@@ -72,6 +79,7 @@ async function hire(code: string, companyId = b.companyId, departmentId = b.dept
   const { employmentId } = await hireEmployee(ctx, {
     person: { fullName: 'Fictional Snapshot ' + code, primaryEmail: `${randomUUID()}@fixture.test` },
     companyId, departmentId, employmentType: 'full_time', hiredOn: HIRED, employeeCode: code, gradeId: jg1,
+    grantLeaveTypes: [{ id: b.annualLeaveTypeId, code: 'ANNUAL' }],
   });
   await setCompensation(ctx, { employmentId, basicSalary: 3000, effectiveFrom: HIRED });
   return employmentId;
@@ -118,7 +126,7 @@ describe('7ee0135e Stage 2 · the outgoing period is recorded inside the movemen
       toggle.off = false;
       const ledger = await owner.db.select().from(schema.leaveLedger).where(eq(schema.leaveLedger.employmentId, id));
       const audit = await owner.db.select().from(schema.leaveEntitlementRecalcAudit).where(eq(schema.leaveEntitlementRecalcAudit.employmentId, id));
-      const strip = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).filter(([k]) => !/^(id|employmentId|ledgerId|createdAt|updatedAt|postedAt|recordedAt|sourceId|requestId)$/.test(k)).sort(([a], [x]) => a.localeCompare(x)));
+      const strip = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).filter(([k]) => !/^(id|employmentId|personId|ledgerId|createdAt|updatedAt|postedAt|recordedAt|sourceId|requestId)$/.test(k)).sort(([a], [x]) => a.localeCompare(x)));
       const order = (rows: Record<string, unknown>[]) => rows.map(strip).map((r) => JSON.stringify(r)).sort();
       return { id, ledger: order(ledger), audit: order(audit) };
     };
@@ -126,14 +134,62 @@ describe('7ee0135e Stage 2 · the outgoing period is recorded inside the movemen
     const without = await run('SNAP-OFF', true);
     expect((await snapshots(withRecord.id)).length).toBeGreaterThan(0);
     expect(await snapshots(without.id)).toEqual([]);
-    // Non-vacuity: both employees reached the same entitlement answer after the change, and it is the JG2 table.
-    console.log('SNAPSHOT_PARITY_7EE0135E '+JSON.stringify({ledgerRows:withRecord.ledger.length,auditRows:withRecord.audit.length}));
+    // Non-vacuity: the grade change's recompute really posted — ledger rows, profile-recalc ledger rows and audit rows.
+    const recalcPosted = withRecord.ledger.filter((row) => (JSON.parse(row) as { reason?: string }).reason?.startsWith(`${PROFILE_RECALC_REASON_PREFIX}:`));
+    console.log('SNAPSHOT_PARITY_7EE0135E '+JSON.stringify({ledgerRows:withRecord.ledger.length,recalcLedgerRows:recalcPosted.length,auditRows:withRecord.audit.length}));
+    expect(withRecord.ledger.length).toBeGreaterThan(0);
+    expect(recalcPosted.length).toBeGreaterThan(0);
+    expect(withRecord.audit.length).toBeGreaterThan(0);
+    expect(without.audit.length).toBe(withRecord.audit.length);
     for (const id of [withRecord.id, without.id]) {
       const overview = (await employeeAssignmentOverviewFor(adminCtx(b), { employmentId: id, asOf: todayInKualaLumpur() }))!;
       expect(overview.find((r) => r.leaveTypeId === b.annualLeaveTypeId)?.tableName).toBe('Fictional JG2 Standard');
     }
     expect(withRecord.ledger).toEqual(without.ledger);
     expect(withRecord.audit).toEqual(without.audit);
+  });
+});
+
+describe('7ee0135e Stage 2 · the scheduled sweep records as the system writer', () => {
+  it('a future-dated promotion applied by sweepDueMovements on the owner connection records the old grade\'s table', async () => {
+    const id = await hire('SNAP-SWEEP');
+    const effective = addCalendarDays(todayInKualaLumpur(), 30);
+    await createMovementEvent(adminCtx(b), { employmentId: id, kind: 'promotion', effectiveDate: effective, gradeId: jg2, remarks: 'Fictional future promotion' });
+    // Scheduled, not yet in effect: still JG1, nothing recorded.
+    expect((await owner.db.select({ gradeId: schema.employment.gradeId }).from(schema.employment).where(eq(schema.employment.id, id)))[0].gradeId).toBe(jg1);
+    expect(await snapshots(id)).toEqual([]);
+    // The shape scripts/review-sweep.ts builds: tenant set, administrator role, NO login — actorOf() gives { type: 'system' }.
+    const system: SessionContext = { tenantId: b.tenantId, roles: ['hr_admin'], entitlements: adminCtx(b).entitlements };
+    expect(await sweepDueMovements(system, { today: effective }, owner.withTenant)).toMatchObject({ applied: 1, failed: 0 });
+    expect((await owner.db.select({ gradeId: schema.employment.gradeId }).from(schema.employment).where(eq(schema.employment.id, id)))[0].gradeId).toBe(jg2);
+    const applied = await owner.db.select({ actorType: schema.domainEvent.actorType, actorId: schema.domainEvent.actorId }).from(schema.domainEvent)
+      .where(and(eq(schema.domainEvent.subjectEmploymentId, id), eq(schema.domainEvent.eventType, 'employment.movement.applied')));
+    expect(applied).toEqual([{ actorType: 'system', actorId: null }]);
+    const annual = (await snapshots(id)).filter((r) => r.leaveTypeId === b.annualLeaveTypeId);
+    expect(annual).toHaveLength(1);
+    expect(annual[0]).toMatchObject({ tenantId: b.tenantId, periodStart: HIRED, periodEnd: addCalendarDays(effective, -1), gradeId: jg1, templateName: 'Fictional JG1 Standard', viaDefault: false, replacedAt: null });
+  });
+});
+
+describe('7ee0135e Stage 2 · a failed snapshot write never fails the movement', () => {
+  it('with the INSERT privilege withdrawn the insert errors inside its savepoint and the promotion still commits', async () => {
+    const id = await hire('SNAP-FAIL');
+    await owner.db.execute(sql`revoke insert on benefit_period_snapshot from ai_hr_app`);
+    try {
+      // Non-vacuity: the insert really fails on this connection — outside a savepoint it would abort the transaction.
+      await expect(withTenant(adminCtx(b), (tx) => tx.insert(schema.benefitPeriodSnapshot).values({
+        tenantId: b.tenantId, employmentId: id, periodStart: '2024-01-01', periodEnd: '2024-06-30', leaveTypeId: b.annualLeaveTypeId, movementId: randomUUID(),
+      }))).rejects.toThrow();
+      await promote(id);
+    } finally {
+      await owner.db.execute(sql`grant insert on benefit_period_snapshot to ai_hr_app`);
+    }
+    expect((await owner.db.select({ gradeId: schema.employment.gradeId }).from(schema.employment).where(eq(schema.employment.id, id)))[0].gradeId).toBe(jg2);
+    expect((await movementHistory(adminCtx(b), id)).filter((r) => r.kind === 'promotion')).toHaveLength(1);
+    expect(await snapshots(id)).toEqual([]);
+    const card = (await benefitEffectivePeriodsFor(adminCtx(b), id, todayInKualaLumpur()))!;
+    expect(card.map((p) => [p.startDate, p.endDate, p.gradeName])).toEqual([[PROMOTED, null, 'JG2'], [HIRED, '2025-12-30', 'JG1']]);
+    expect(card[1].tables).toBeNull();
   });
 });
 

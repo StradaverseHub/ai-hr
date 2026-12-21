@@ -2441,27 +2441,28 @@ export function employeeAssignmentOverviewFor(
   ctx: SessionContext,
   p: { employmentId: string; asOf: string },
 ): Promise<EmployeeAssignmentRow[] | null> {
-  return withTenant(ctx, (tx) => employeeAssignmentOverviewTx(tx, p));
+  return withTenant(ctx, (tx) => employeeAssignmentOverviewTx(tx, { ...p, tenantId: ctx.tenantId }));
 }
 
 /** 7ee0135e — the same answer inside a caller's transaction, so the Profile > Leave "Benefit Effective" card reads
  * it beside Employment History in one tenant session rather than opening a second one. Row security is the
- * caller's session, exactly as above. */
+ * caller's session, exactly as above. The catalogue and employee reads also name the tenant explicitly, because the
+ * Stage 2 recorder runs inside the scheduled sweep's owner-connection transaction, where row security does not bind. */
 export async function employeeAssignmentOverviewTx(
   tx: Tx,
-  p: { employmentId: string; asOf: string },
+  p: { tenantId: string; employmentId: string; asOf: string },
 ): Promise<EmployeeAssignmentRow[] | null> {
     const [types, [emp]] = await Promise.all([
       tx
         .select({ id: leaveType.id, name: leaveType.name, eligibility: leaveType.eligibility, probationEligibility: leaveType.probationEligibility })
         .from(leaveType)
-        .where(isNull(leaveType.archivedAt))
+        .where(and(eq(leaveType.tenantId, p.tenantId), isNull(leaveType.archivedAt)))
         .orderBy(asc(leaveType.name)),
       tx
         .select({ employmentId: employment.id, ...applyMenuEmpColumns })
         .from(employment)
         .innerJoin(person, eq(person.id, employment.personId))
-        .where(eq(employment.id, p.employmentId))
+        .where(and(eq(employment.tenantId, p.tenantId), eq(employment.id, p.employmentId)))
         .limit(1),
     ]);
     if (!emp) return null;
