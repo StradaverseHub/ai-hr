@@ -2627,7 +2627,8 @@ Teams shows it. It grants nothing, and there is no migration.
 
 One read and one team. No migration, and it grants nothing.
 
-- `employees.compliance_deadlines` (packs/employees/compliance.ts): for one company the caller administers, the
+- `employees.compliance_deadlines` (packs/employees/compliance.ts): for one company whose employee records the caller may
+  view (the Workforce owner's company check, as the other Employees reads use; batch24 replaced a per-row admin check), the
   probations that end within 30 days with no decision for that end date, and the passports that expire within 90 days,
   soonest first, at most 100 of each. Each is a date and where it stands: a probation's review is not started, with the
   manager or with HR, and whether the date has passed. No name, record id or passport detail is offered, and the dates
