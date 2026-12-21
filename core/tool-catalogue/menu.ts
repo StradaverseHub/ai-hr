@@ -40,6 +40,36 @@ export const MENU_AREA_RULES:Readonly<Record<MenuArea,(ctx:SessionContext)=>bool
 
 /** Each registered contract's menu area, by name. */
 export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
+ // Payroll: the person's own pay date.
+ 'payroll.own_next_payday':'own_record',
+ // Payroll: administration.
+ 'payroll.draft_checks':'admin',
+ 'payroll.readiness':'admin',
+ 'payroll.run_gaps':'admin',
+ 'payroll.runs':'admin',
+ 'payroll.skipped_employees':'admin',
+ 'payroll.start_run':'admin',
+ 'payroll.tax_holds':'admin',
+ 'payroll.unpaid_transactions':'admin',
+ // Attendance: the person's own requests.
+ 'attendance.cancel_own_request':'own_record',
+ 'attendance.own_requests':'own_record',
+ 'attendance.request_correction':'own_record',
+ // Attendance: My Team.
+ 'attendance.team_today':'team',
+ // Attendance: Approvals.
+ 'attendance.decide_request':'approvals',
+ // Attendance: administration.
+ 'attendance.applications':'admin',
+ 'attendance.month_summary':'admin',
+ // Claims: My Claims.
+ 'claims.cancel_own_request':'own_record',
+ 'claims.own_limits':'own_record',
+ 'claims.own_statuses':'own_record',
+ 'claims.submit_own_draft':'own_record',
+ // Claims: Approvals.
+ 'claims.decide_request':'approvals',
+ 'claims.requests_to_decide':'approvals',
  // Leave: My Leave.
  'leave.apply':'own_record',
  'leave.balance':'own_record',
@@ -61,6 +91,36 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
 
 /** The menu row each registered contract is reached from: its href, exactly as the shell inventory spells it. */
 export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
+ // My Payslips.
+ 'payroll.own_next_payday':'/me/payslip',
+ // Payroll: Payroll Process, and Transaction View.
+ 'payroll.draft_checks':'/payroll',
+ 'payroll.readiness':'/payroll',
+ 'payroll.run_gaps':'/payroll',
+ 'payroll.runs':'/payroll',
+ 'payroll.skipped_employees':'/payroll',
+ 'payroll.start_run':'/payroll',
+ 'payroll.tax_holds':'/payroll',
+ 'payroll.unpaid_transactions':'/payroll/transaction-view',
+ // My Attendance › Attendance Request, and Approval Status.
+ 'attendance.request_correction':'/attendance/requests',
+ 'attendance.cancel_own_request':'/attendance/request-status',
+ 'attendance.own_requests':'/attendance/request-status',
+ // My Team.
+ 'attendance.team_today':'/manage/my-team',
+ // Approvals.
+ 'attendance.decide_request':'/approvals',
+ // Attendance: Employee Attendance, and Application History.
+ 'attendance.month_summary':'/attendance',
+ 'attendance.applications':'/attendance/application-history',
+ // Claims: the person's own claims, drafts and limits.
+ 'claims.cancel_own_request':'/claims',
+ 'claims.own_limits':'/claims',
+ 'claims.own_statuses':'/claims',
+ 'claims.submit_own_draft':'/claims',
+ // Approvals.
+ 'claims.decide_request':'/approvals',
+ 'claims.requests_to_decide':'/approvals',
  // My Leave › Leave Request: the balance cards, the apply form and its preview.
  'leave.apply':'/leave',
  'leave.balance':'/leave',

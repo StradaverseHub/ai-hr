@@ -1,0 +1,573 @@
+[
+ {
+  "name": "payroll.draft_checks",
+  "pack": "payroll",
+  "effect": "read",
+  "purpose": "Who on one draft run still has a gap before it is calculated: no salary, a pay mode with no calculation, no statutory profile, or no bank account.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "runId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "runId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "missingSalary",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "missingSalary.employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "missingSalary.name",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "missingSalary.employeeCode",
+     "disclosure": "never"
+    },
+    {
+     "path": "unpayablePayMode",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "unpayablePayMode.employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "unpayablePayMode.name",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "unpayablePayMode.employeeCode",
+     "disclosure": "never"
+    },
+    {
+     "path": "noRate",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "noRate.employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "noRate.name",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "noRate.employeeCode",
+     "disclosure": "never"
+    },
+    {
+     "path": "missingStatutory",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "missingStatutory.employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "missingStatutory.name",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "missingStatutory.employeeCode",
+     "disclosure": "never"
+    },
+    {
+     "path": "missingBank",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "missingBank.employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "missingBank.name",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "missingBank.employeeCode",
+     "disclosure": "never"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "payroll.own_next_payday",
+  "pack": "payroll",
+  "effect": "read",
+  "purpose": "The caller's own next recorded pay date under one of their employments, or none when no calculated run includes them yet. No amount.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "employmentId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "employmentId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "paymentDate",
+     "disclosure": "minimum"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "payroll.readiness",
+  "pack": "payroll",
+  "effect": "read",
+  "purpose": "Whether one company is ready to run payroll for a month: each set-up check as ready, a warning or a blocker.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "companyId": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "payPeriod": {
+     "type": "string",
+     "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])$"
+    }
+   },
+   "required": [
+    "companyId",
+    "payPeriod"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "ready",
+     "disclosure": "full"
+    },
+    {
+     "path": "blockers",
+     "disclosure": "full"
+    },
+    {
+     "path": "warnings",
+     "disclosure": "full"
+    },
+    {
+     "path": "checks",
+     "disclosure": "full"
+    },
+    {
+     "path": "checks.key",
+     "disclosure": "full"
+    },
+    {
+     "path": "checks.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "checks.href",
+     "disclosure": "never"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "payroll.run_gaps",
+  "pack": "payroll",
+  "effect": "read",
+  "purpose": "For calculated runs: how many employees still wait to be calculated again and how many are held for a tax review.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "runIds": {
+     "minItems": 1,
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "required": [
+    "runIds"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "runId",
+     "disclosure": "never"
+    },
+    {
+     "path": "waiting",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "held",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "known",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "payroll.runs",
+  "pack": "payroll",
+  "effect": "read",
+  "purpose": "The payroll runs of one month in the caller's companies, with each run's type, status, number of employees and pay date. No amounts.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "companyIds": {
+     "minItems": 1,
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "payPeriod": {
+     "type": "string",
+     "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])$"
+    }
+   },
+   "required": [
+    "companyIds",
+    "payPeriod"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "id",
+     "disclosure": "never"
+    },
+    {
+     "path": "companyId",
+     "disclosure": "never"
+    },
+    {
+     "path": "company",
+     "disclosure": "full"
+    },
+    {
+     "path": "payPeriod",
+     "disclosure": "full"
+    },
+    {
+     "path": "runType",
+     "disclosure": "full"
+    },
+    {
+     "path": "cycle",
+     "disclosure": "full"
+    },
+    {
+     "path": "status",
+     "disclosure": "full"
+    },
+    {
+     "path": "employees",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "paymentDate",
+     "disclosure": "full"
+    },
+    {
+     "path": "imported",
+     "disclosure": "full"
+    },
+    {
+     "path": "needsRecalculation",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "payroll.skipped_employees",
+  "pack": "payroll",
+  "effect": "read",
+  "purpose": "The employees a calculated run left out, and why.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "runIds": {
+     "minItems": 1,
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "required": [
+    "runIds"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "batchId",
+     "disclosure": "never"
+    },
+    {
+     "path": "employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "name",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "employeeCode",
+     "disclosure": "never"
+    },
+    {
+     "path": "reason",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "payroll.start_run",
+  "pack": "payroll",
+  "effect": "change",
+  "purpose": "Open a month's first regular payroll run for a whole company, as a draft. It calculates and pays nothing: a person does that on the Payroll Process page.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "companyId": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "payPeriod": {
+     "type": "string",
+     "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])$"
+    },
+    "paymentDate": {
+     "type": "string",
+     "format": "date"
+    }
+   },
+   "required": [
+    "companyId",
+    "payPeriod"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "currentStatus",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": true,
+    "how": "Delete the draft on the Payroll Process page before it is calculated."
+   },
+   "movesMoney": false,
+   "affects": "many",
+   "regulated": true,
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": false,
+   "revision": 1,
+   "humanInputs": []
+  }
+ },
+ {
+  "name": "payroll.tax_holds",
+  "pack": "payroll",
+  "effect": "read",
+  "purpose": "The employees a run held for an income tax review, and whether each is still waiting.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "runIds": {
+     "minItems": 1,
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "required": [
+    "runIds"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "batchId",
+     "disclosure": "never"
+    },
+    {
+     "path": "companyId",
+     "disclosure": "never"
+    },
+    {
+     "path": "employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "name",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "employeeCode",
+     "disclosure": "never"
+    },
+    {
+     "path": "period",
+     "disclosure": "full"
+    },
+    {
+     "path": "outstanding",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "canReviewTax",
+     "disclosure": "full"
+    },
+    {
+     "path": "reason",
+     "disclosure": "never"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "payroll.unpaid_transactions",
+  "pack": "payroll",
+  "effect": "read",
+  "purpose": "Pay transactions entered for a month that no payslip has picked up yet, per employee, and whether that month's run has already passed them.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "companyIds": {
+     "minItems": 1,
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "payPeriod": {
+     "type": "string",
+     "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])$"
+    }
+   },
+   "required": [
+    "companyIds",
+    "payPeriod"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "employeeName",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "employeeCode",
+     "disclosure": "never"
+    },
+    {
+     "path": "companyId",
+     "disclosure": "never"
+    },
+    {
+     "path": "company",
+     "disclosure": "full"
+    },
+    {
+     "path": "payPeriod",
+     "disclosure": "full"
+    },
+    {
+     "path": "count",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "totalAmount",
+     "disclosure": "never"
+    },
+    {
+     "path": "currency",
+     "disclosure": "never"
+    },
+    {
+     "path": "oldestTxnDate",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "runState",
+     "disclosure": "full"
+    },
+    {
+     "path": "arrivedAfterProcessing",
+     "disclosure": "full"
+    },
+    {
+     "path": "intendedCycleName",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ }
+]

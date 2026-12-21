@@ -118,7 +118,9 @@ describe('guards are unchanged by the merge',()=>{
   // the AI v2 P2-2b Audit loop page (app/control-tower/loops/loop_payroll_audit/page.tsx), and AI v2 P2-1's promote page
   // (app/control-tower/loops/[loop]/promote/page.tsx).
   // AI Centre restructure (4 Nov 2026): plus Administration › Build list (app/control-tower/agents/build-list/page.tsx).
-  expect(pages.length).toBe(23);
+  // AI-native rebuild P1-4: plus Operations › Teams (app/control-tower/teams/page.tsx).
+  expect(pages.length).toBe(24);
+  expect(pages).toContain(path.join('app/control-tower/teams','page.tsx'));
   expect(pages).toContain(path.join('app/control-tower/loops','[loop]','promote','page.tsx'));
   expect(pages).toEqual(expect.arrayContaining([path.join('app/control-tower/loops','page.tsx'),path.join('app/control-tower/loops','[loop]','page.tsx'),
    path.join('app/control-tower/loops','loop_payroll_audit','page.tsx')]));

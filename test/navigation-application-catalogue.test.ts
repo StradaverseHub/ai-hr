@@ -16,7 +16,8 @@ describe('composed application navigation declarations, not permission or execut
   // Board 73772a36 (revision 3) adds Leave Management as a Leave > HR rail row (+1): it left the Settings cards.
   // Board 6e7d2d2f adds Payroll › Transaction Submission as a shell row (+1): 237.
   // Board a7d320fa adds the Overtime tab of Statutory Configuration as a submenu (+1): 238.
-  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(238);
+  // AI-native rebuild P1-4 adds AI Centre > Operations > Teams as a submenu (+1): 239.
+  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(239);
   expect(app.declarations.slice(0,shell.declarations.length)).toEqual(shell.declarations);
   // Board 8fa0a31d: the overview row's binding is retired; the moved Security Center rows keep their identities, in the
   // revision-2 menu order.
@@ -32,10 +33,10 @@ describe('composed application navigation declarations, not permission or execut
   expect(app.declarations.find(row=>row.id==='shell.myReferrals')).toMatchObject({sourceOwner:'lib/navigation/shell-inventory.ts',sourceKey:'shell-slot:myReferrals',declaredHref:'/me/referrals'});
   const sources:object[]=[...CENTRE_TABS,...Object.values(CENTRE_SECTIONS).flat(),...PAYROLL_CYCLE_PAGES,...SECURITY_PAGES,...PERFORMANCE_AREA_TABS];
   for(const registry of MODULE_SUBMENU_REGISTRIES)sources.push(...registry.items);
-  expect(sources).toHaveLength(62);
+  expect(sources).toHaveLength(63);
   for(const descriptor of sources)expect(app.declarations.filter(row=>row.descriptor===descriptor)).toHaveLength(1);
-  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(238);
-  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(238);
+  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(239);
+  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(239);
   // Board f25224d0 (Reward Desk v42): the menu's own lines; earlier rows became owned subpaths and Quick actions entries.
   expect(app.declarations.find(row=>row.id==='shell.rewardDeskHome')).toMatchObject({
    sourceOwner:'packs/rewards/index.ts',sourceKey:'shell-slot:rewardDeskHome',declaredHref:'/rewards',

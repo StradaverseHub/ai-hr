@@ -1,0 +1,503 @@
+[
+ {
+  "name": "attendance.applications",
+  "pack": "attendance",
+  "effect": "read",
+  "purpose": "One page of attendance and overtime requests in the caller's companies, newest first, for an administrator checking what still waits before payroll.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "companyIds": {
+     "minItems": 1,
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "status": {
+     "type": "string",
+     "enum": [
+      "pending",
+      "approved",
+      "rejected",
+      "cancelled",
+      "withdrawn"
+     ]
+    },
+    "attendanceFrom": {
+     "type": "string",
+     "format": "date"
+    },
+    "attendanceTo": {
+     "type": "string",
+     "format": "date"
+    },
+    "page": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000
+    }
+   },
+   "required": [
+    "companyIds"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "requests",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "requests.id",
+     "disclosure": "never"
+    },
+    {
+     "path": "requests.employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "requests.companyId",
+     "disclosure": "never"
+    },
+    {
+     "path": "requests.company",
+     "disclosure": "full"
+    },
+    {
+     "path": "requests.employee",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "requests.employeeCode",
+     "disclosure": "never"
+    },
+    {
+     "path": "requests.attendanceDate",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "requests.submittedAt",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "requests.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "requests.applicationType",
+     "disclosure": "full"
+    },
+    {
+     "path": "total",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "hasNext",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "attendance.cancel_own_request",
+  "pack": "attendance",
+  "effect": "change",
+  "purpose": "Cancel the caller's own attendance request while it still waits for a decision. Not for overtime plans.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "requestId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "currentStatus",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": false,
+    "why": "A cancelled request stays cancelled. The person can send a new one, which is approved again."
+   },
+   "movesMoney": false,
+   "affects": "self",
+   "regulated": false,
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": false,
+   "revision": 1,
+   "humanInputs": []
+  }
+ },
+ {
+  "name": "attendance.decide_request",
+  "pack": "attendance",
+  "effect": "change",
+  "purpose": "Approve or reject another person's attendance or overtime request that waits for the caller's decision.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "requestId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "currentStatus",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": false,
+    "why": "A decision cannot be taken back here. An administrator can withdraw an approved request before payroll uses the day."
+   },
+   "movesMoney": true,
+   "affects": "others",
+   "regulated": true,
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": true,
+   "revision": 1,
+   "humanInputs": [
+    "decision",
+    "rejectReason"
+   ]
+  }
+ },
+ {
+  "name": "attendance.month_summary",
+  "pack": "attendance",
+  "effect": "read",
+  "purpose": "One page of each employee's attendance for a month: days present, late, absent and on leave, hours, overtime and limits passed.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "month": {
+     "type": "string",
+     "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])$"
+    },
+    "companyIds": {
+     "minItems": 1,
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "page": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000
+    }
+   },
+   "required": [
+    "month",
+    "companyIds"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "employees",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "employees.employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "employees.name",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "employees.employeeCode",
+     "disclosure": "never"
+    },
+    {
+     "path": "employees.present",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "employees.late",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "employees.halfDay",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "employees.absent",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "employees.leaveDays",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "employees.workedMinutes",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "employees.otWorkday",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "employees.otRestDay",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "employees.otHoliday",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "employees.otCapExceeded",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "employees.over45hWeek",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "total",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "hasNext",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "attendance.own_requests",
+  "pack": "attendance",
+  "effect": "read",
+  "purpose": "The caller's own 25 newest attendance and overtime requests under one of their employments, and where each stands.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "employmentId": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "status": {
+     "type": "string",
+     "enum": [
+      "pending",
+      "approved",
+      "rejected",
+      "cancelled"
+     ]
+    }
+   },
+   "required": [
+    "employmentId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "id",
+     "disclosure": "never"
+    },
+    {
+     "path": "attendanceDate",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "requestKind",
+     "disclosure": "full"
+    },
+    {
+     "path": "status",
+     "disclosure": "full"
+    },
+    {
+     "path": "proposedCheckIn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "proposedCheckOut",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "plannedStartTime",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "plannedEndTime",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "requestedOtMinutes",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "createdAt",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "decidedAt",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "hasAttachment",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "attendance.request_correction",
+  "pack": "attendance",
+  "effect": "change",
+  "purpose": "Ask for the caller's own attendance on one day to be corrected, or for planned overtime. It goes to their approver; nothing is recorded until then.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "employmentId": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "date": {
+     "type": "string",
+     "format": "date"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "incomplete_entry",
+      "short_hours",
+      "absent",
+      "other",
+      "self_overtime"
+     ]
+    },
+    "checkIn": {
+     "type": "string",
+     "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "checkOut": {
+     "type": "string",
+     "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "plannedStart": {
+     "type": "string",
+     "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "plannedEnd": {
+     "type": "string",
+     "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+    }
+   },
+   "required": [
+    "employmentId",
+    "date",
+    "kind"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "currentStatus",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": true,
+    "onlyBy": "affected_person",
+    "how": "Cancel the request while it still waits for a decision. An overtime plan is withdrawn on the Approval Status page.",
+    "with": [
+     "attendance.cancel_own_request"
+    ]
+   },
+   "movesMoney": false,
+   "affects": "self",
+   "regulated": true,
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": false,
+   "revision": 1,
+   "humanInputs": [
+    "reason",
+    "remark"
+   ]
+  }
+ },
+ {
+  "name": "attendance.team_today",
+  "pack": "attendance",
+  "effect": "read",
+  "purpose": "How many of the caller's own team are present, late, on a half day or absent today. Counts only, no names.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "date",
+     "disclosure": "full"
+    },
+    {
+     "path": "present",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "late",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "halfDay",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "absent",
+     "disclosure": "minimum"
+    }
+   ]
+  },
+  "checkpoint": null
+ }
+]

@@ -1,12 +1,12 @@
 /** AI-native rebuild, slice S2 — the tool session and the five fixed tools, as real fixture users on fictional data.
  *
- *  1. Read budget: opening a session is one transaction with one statement after its identity statement, for six,
- *     ten or twelve tools alike, and none at all when nothing could be offered. find and describe send nothing, and
+ *  1. Read budget: opening a session is one transaction with one statement after its identity statement, however
+ *     many tools the role is offered, and none at all when nothing could be offered. find and describe send nothing, and
  *     run sends nothing before the checkpoint's prepare step (test/checkpoint-leave-db.test.ts runs that end to end).
  *     read sends the kernel's own statements in one read-only snapshot: a balance in 2 transactions where the kernel
  *     alone takes 3 (own) or 4 (a team member's). preview is the kernel's one read-only transaction. Invalid input
  *     sends none.
- *  2. Each role sees the Leave tools its menu leads to; a switched-off module hides them all, and Leave Credit History
+ *  2. Each role sees the tools its menu leads to; a switched-off module hides its own, and Leave Credit History
  *     needs the paid `toil` add-on, which these fixture tenants do not have until a test switches it on.
  *  3. Isolation: another tenant's administrator, naming this tenant's company, gets an empty session, and the tools
  *     answer it as if no tool existed. So does a context claiming a role its login does not hold.
@@ -67,7 +67,16 @@ const LEAVE_TEAM=['leave.team_away'];
 const LEAVE_APPROVALS=['leave.decide_request','leave.requests_to_decide','leave.team_presence_for_request'];
 const LEAVE_ADMIN=['leave.set_team_minimum','leave.team_minimums'];
 const sorted=(...lists:string[][])=>lists.flat().sort();
-const WITHOUT_TOIL=sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN);
+// Phase 1: the Claims, Attendance and Payroll tools, placed by the same menu. Every one of those modules is on in these tenants.
+const OTHER_OWN=['attendance.cancel_own_request','attendance.own_requests','attendance.request_correction',
+ 'claims.cancel_own_request','claims.own_limits','claims.own_statuses','claims.submit_own_draft','payroll.own_next_payday'];
+const OTHER_LEAD=['attendance.decide_request','attendance.team_today','claims.decide_request','claims.requests_to_decide'];
+const OTHER_ADMIN=['attendance.applications','attendance.month_summary','payroll.draft_checks','payroll.readiness','payroll.run_gaps','payroll.runs',
+ 'payroll.skipped_employees','payroll.start_run','payroll.tax_holds','payroll.unpaid_transactions'];
+const OWN=sorted(LEAVE_OWN,OTHER_OWN),LEAD=sorted(OWN,LEAVE_TEAM,LEAVE_APPROVALS,OTHER_LEAD);
+const WITHOUT_TOIL=sorted(LEAD,LEAVE_ADMIN,OTHER_ADMIN);
+/** Every pack with a registered contract, for the incident switch. */
+const ALL_PACKS=[...new Set(listTools().map(contract=>contract.pack))].join(',');
 const EMPTY={companyId:null,tools:[]};
 // The driver's own array-type lookup, sent once on each connection the pool newly opens, is connection set-up and not
 // part of any read: whether it appears depends on the pool, not on the work observed.
@@ -130,8 +139,8 @@ beforeAll(async()=>{
 afterAll(closeAll);
 
 describe('opening a session',()=>{
- it('costs one transaction and one statement, for six, ten or twelve tools alike',async()=>{
-  const expected:[Login,string[]][]=[[applicant,LEAVE_OWN],[boss,sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS)],[hr,WITHOUT_TOIL]];
+ it('costs one transaction and one statement, however many tools the role is offered',async()=>{
+  const expected:[Login,string[]][]=[[applicant,OWN],[boss,LEAD],[hr,WITHOUT_TOIL]];
   for(const [who,names] of expected){
    const observed=await observeStatements(()=>open(who));
    expect(toolNames(observed.result)).toEqual(names);
@@ -143,8 +152,11 @@ describe('opening a session',()=>{
   }
  });
 
- it('sends nothing when nothing could be offered: Leave switched off, or no login to prove',async()=>{
+ it('sends nothing when nothing could be offered: every module switched off, or no login to prove',async()=>{
+  // Leave off hides the Leave tools and no other.
   process.env.MODULE_KILL='leave';
+  expect(toolNames(await open(applicant))).toEqual(OTHER_OWN);
+  process.env.MODULE_KILL=ALL_PACKS;
   for(const who of [applicant,hr]){
    const observed=await observeStatements(()=>open(who));
    expect(observed.result).toEqual(EMPTY);
@@ -177,7 +189,7 @@ describe('opening a session',()=>{
    // A session made after the grant, as a real sign-in would be: its snapshot is resolved from the tenant's rows.
    const withToil={...applicant.ctx,entitlements:(await entitledCtx(b,['employee'])).entitlements} as SessionContext;
    const observed=await observeStatements(()=>openToolSession(withToil,{companyId:b.companyId}));
-   expect(toolNames(observed.result)).toEqual(sorted(LEAVE_OWN,LEAVE_CREDIT));
+   expect(toolNames(observed.result)).toEqual(sorted(OWN,LEAVE_CREDIT));
    expect(observed.transactions).toBe(1);
    expect(observed.statements).toHaveLength(2);
    const found=findTool(observed.result,{query:'credit history'});
@@ -194,7 +206,7 @@ describe('opening a session',()=>{
 describe('the fixed tools in a session',()=>{
  it('answer a hidden tool exactly as a tool that does not exist, and reach no owner for either',async()=>{
   const session=await open(applicant);
-  const hidden=[...LEAVE_CREDIT,...LEAVE_TEAM,...LEAVE_APPROVALS,...LEAVE_ADMIN];
+  const hidden=[...LEAVE_CREDIT,...LEAVE_TEAM,...LEAVE_APPROVALS,...LEAVE_ADMIN,...OTHER_LEAD,...OTHER_ADMIN];
   for(const name of hidden)expect(toolNames(session)).not.toContain(name);
   const ask=async(tool:'describe'|'read'|'preview'|'run',name:string):Promise<FixedToolReply>=>
    tool==='describe'?describeTool(session,{name}):tool==='read'?readTool(session,{name,input:{}}):tool==='preview'?previewTool(session,{name,input:{}}):runTool(session,{name,input:{}});

@@ -105,8 +105,14 @@ fi
 # 20-26 MB in contexts), and two of those plus concurrent TRUNCATE commits passed the 2 GiB cap. The kernel then killed
 # a backend (memory.events oom_kill 1, "terminated by signal 9") and the whole DB shard failed (gates 47484514395,
 # 47488031426, 47492768680). Query results and memory limits are unchanged; only freed memory is returned.
+# MALLOC_TRIM_THRESHOLD_: setting the threshold above also pins glibc's trim threshold at its 128 KiB default, so a backend
+# whose heap top moves around that size gives memory back and faults it in again on every function call. A session stays
+# in that state for many reads: the same payroll read took 1,022 ms instead of 327 ms (20 Dec 2026, 16,159-121,119 page
+# faults per read; 0-114 with this limit, same medians for old and new policy text). At most 4 MiB of freed heap top stays
+# with each backend; the large blocks above are still mmap'd and returned, so the shard OOM protection is unchanged.
 docker run -d --name "$name" --label "aihr-owner=$name" --network host \
   --memory="$memory_bytes" --memory-swap="$memory_bytes" --shm-size=128m -e MALLOC_MMAP_THRESHOLD_=131072 \
+  -e MALLOC_TRIM_THRESHOLD_=4194304 \
   ${clock_args[@]+"${clock_args[@]}"} \
   -e POSTGRES_HOST_AUTH_METHOD=trust -e TZ=Asia/Kuala_Lumpur "$image" \
   -c listen_addresses=127.0.0.1 -c port=5433 -c fsync=off -c synchronous_commit=off \

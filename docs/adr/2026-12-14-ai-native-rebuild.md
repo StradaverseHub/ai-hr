@@ -2444,3 +2444,82 @@ The owner approved four follow-ups on 20 December 2026. Three are built with thi
   the employee cannot see. `leave.balance` already reads through that view; `leave.preview_application` does not. If the
   setting ever returns, the preview must withhold `balanceAvailable`, `balanceAfter`, `availableBalance`,
   `availableAfter` and `unpaidDays` with it.
+
+## Build order, phases 1 to 4 (20 December 2026)
+
+On 20 December 2026 the owner asked for all phases to be built directly and released to staging. So a phase no longer
+waits for the measured result of the one before it **to be built and released to staging**. The measures in the Phases
+table still decide what reaches a customer.
+
+Slices are built in this order, each with its own pull request and its own staging release:
+
+1. Phase 1: Claims tools (P1-1), Attendance tools, Payroll tools; then the Payroll team's skills, its three loops, the
+   Teams screens and the efficiency page.
+2. Phase 2: People and documents tools; the Employee service and Compliance teams; Ask on every page and on mobile; then
+   the old chat stack is removed.
+3. Phase 3: On/Off Boarding and Recruitment tools; the Joiners and leavers team; improvement loops 2 and 3; then the old
+   review pages and registries are removed.
+4. Phase 4: customers' own skills and teams; Performance and Rewards tools.
+
+Not covered by that request, and unchanged:
+
+- no production release, and no switch-on for any customer;
+- no real customer data, no provider key and no model planner;
+- the gates that let an agent carry out a change by itself stay off: every change waits for a person;
+- the efficiency page's wording waits for the lawyer.
+
+### P1-1 Claims
+
+Six contracts: the caller's own claims and limits, the claims that wait for the caller, and three changes (cancel an own
+claim, send an own draft, decide a claim). Each change is the claims service's own function, reached through the
+ADR-0151 reviewed sources. No contract takes an amount as input, and a read gives amounts as a range. A decision and the
+reason for a rejection are the person's, typed on the card. No migration.
+
+Left on the pending list on purpose: marking reimbursements paid, claim types, limits and mileage rates (pay rules stay
+with a person), and the reimbursements list, which carries bank account numbers. The chat does not prepare these changes
+as cards yet, and no agent is declared for them: the Payroll team's slice does both.
+
+### P1-2 Attendance
+
+Seven contracts: the caller's own requests, today's team counts, a month summary and the requests that still wait (both for
+administrators), and three changes (ask for a correction or overtime, cancel an own waiting request, decide a request). A
+request records no clock time: the service writes the day only when a person approves it. The reason, the remark and the
+decision are the person's, typed on the card. No migration.
+
+Clocking in or out, and every step of it, is marked as not a tool: a person clocks for themselves. Schedules, attendance
+rules, overtime patterns, allowances and the clocking import stay on the pending list.
+
+`prepareAttendanceCorrectionRequestTx` gained one option, so that a preview joins the Access lock the checkpoint already
+holds instead of asking for it exclusively. Its existing callers are unchanged.
+
+### P1-3 Payroll
+
+Nine contracts: the caller's own next pay date, and for payroll administrators the month's runs, set-up readiness, who still
+has a gap on a draft, who waits or was left out, tax holds, pay transactions no payslip has picked up, and one change that
+opens a month's first regular run as a draft. No migration.
+
+The payroll engine stays the only thing that calculates money. No contract calculates, approves, closes, reopens or deletes a
+run, and no amount is given to a model. A read for a company the caller does not run payroll for is refused, because row
+security would otherwise answer "nothing there".
+
+`createBatch` gained an optional transaction, so the checkpoint can run it; its existing callers are unchanged.
+
+### P1-4 The Payroll team, first part
+
+`core/teams/definitions.ts` says what the Payroll team is: two agents (Preparer, Auditor), three loops, fourteen stages and
+the contracts each stage uses. It grants nothing. Approving, preparing files and closing are a person's, with no tool.
+
+AI Centre › Operations › Teams shows it for one month. Where a stage stands comes from the records the existing loops already
+keep, so there is no migration and no new job. A stage with no record is "Not started", never "Done".
+
+Not in this part: members, the team's dial and spend limit (they need stored settings), agents running the stages
+themselves, and the efficiency page.
+
+### P1-5 Opening the month's draft run from the team's page
+
+While a company's month is ready to start, the Pre-salary loop offers an administrator a card: "Check" prepares
+`payroll.start_run` through the checkpoint and shows the company, month, cycle and payment date; "Open the draft run"
+confirms it. The owner's preview runs again at confirm, so a month opened elsewhere in between is refused. No model has a
+part in it and no migration is needed.
+
+The card's sealed token shares its code with the chat's card (`core/change-cards/box.ts`), each under its own domain.

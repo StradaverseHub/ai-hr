@@ -4455,9 +4455,11 @@ async function prepareAttendanceCorrectionInputTx(
  return {employmentId:p.employmentId,date:p.date,clockChanges,checkIn,checkOut,requestedOtMinutes,reason,plannedStartTime,plannedEndTime,otReasonCategory,remark,requestKind,unclockedWork};
 }
 /** Canonical preflight for supplied transactions and reviewed work always takes exclusive Access. */
-export async function prepareAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,input:AttendanceCorrectionRequestInput){
+/** `access` 'held': the caller already holds the Access lock (a checkpoint preview holds it shared), so this never asks for
+ * it exclusively. Omitted: the exclusive lock, as before. */
+export async function prepareAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,input:AttendanceCorrectionRequestInput,access:'exclusive'|'held'='exclusive'){
  const current=captureAttendanceContext(ctx);
- const data=await prepareAttendanceCorrectionInputTx(tx,current,input);
+ const data=await prepareAttendanceCorrectionInputTx(tx,current,input,access);
  const source=await prepareAttendanceCorrectionInsertSourceTx(tx,current,data);
  const workflow=await prepareAttendanceWorkflowSnapshotTx(tx,current,data.employmentId,attendanceApplicationType({
   requestKind:data.requestKind,proposedCheckIn:data.checkIn,proposedCheckOut:data.checkOut,

@@ -1,0 +1,76 @@
+/** AI-native rebuild P1-4 — the Payroll team's definition and its stage states (core/teams). Fictional overviews; no
+ * database. The definition names only registered contracts, the Auditor only reads, and pay decisions are a person's. A
+ * stage is done only on a recorded fact: nothing recorded is "not started". */
+import {describe,expect,it} from 'vitest';
+import type {PayrollCycleOverview} from '../core/loops/payroll-cycle-views';
+import {PAYROLL_TEAM,type PayrollStageKey} from '../core/teams/definitions';
+import {currentStage,payrollStages,type StageState} from '../core/teams/payroll-stages';
+import {toolByName} from '../core/tool-contract';
+import en from '../messages/ai-centre/en.json';
+import '../packs/register-all';
+import '../packs/register-tools';
+
+type Over=Record<string,unknown>;
+const check=(key:string,over:Over={})=>({key,status:'done',open:0,waiting:0,warnings:0,info:0,...over});
+const run=(over:Over={})=>({runType:'regular',status:'processed',evaluated:true,exceptions:0,flagged:0,bank:'match',...over});
+const company=(pre:Over={},salary:Over={})=>({companyId:'c',companyName:'Fictional Sdn Bhd',preSalary:{state:'open',checks:[],...pre},salary:{state:'before_cut_off',runs:[],...salary}});
+const audit=(over:Over={})=>({loop:{on:true},companies:[{}],totals:{companiesDone:1,openFindings:0,captures:3,...over}});
+const view=(companies:readonly unknown[],auditView:unknown=null)=>({period:'2026-11',companies,audit:auditView}) as unknown as PayrollCycleOverview;
+const states=(of:PayrollCycleOverview)=>Object.fromEntries(Object.entries(payrollStages(of)).map(([key,value])=>[key,value.open?[value.state,value.open]:value.state])) as Record<PayrollStageKey,StageState|[StageState,number]>;
+const PRE=['timesheets','claims','setup'];
+
+describe('the definition',()=>{
+ const stages=PAYROLL_TEAM.loops.flatMap(loop=>loop.stages.map(stage=>({...stage,agent:loop.agent})));
+ it('names registered contracts only, and each stage once',()=>{
+  expect(new Set(stages.map(stage=>stage.key)).size).toBe(14);
+  const tools=stages.flatMap(stage=>stage.tools);
+  expect(tools.length).toBeGreaterThan(5);
+  for(const name of tools)expect(toolByName(name),name).toBeDefined();
+ });
+ it('gives the Auditor reads only, and leaves approving, files and closing to a person with no tool',()=>{
+  for(const stage of stages.filter(item=>item.agent==='auditor'))for(const name of stage.tools)expect(toolByName(name)?.effect,name).toBe('read');
+  expect(stages.filter(stage=>stage.by==='person').map(stage=>[stage.key,stage.tools])).toEqual([['approval',[]],['files',[]],['close',[]]]);
+  expect(stages.filter(stage=>stage.by==='engine').map(stage=>stage.key)).toEqual(['calculate']);
+ });
+ it('has a name on screen for every stage, agent and loop',()=>{
+  const words=en.aiCentre.teams;
+  expect(Object.keys(words.stage).sort()).toEqual(stages.map(stage=>stage.key).sort());
+  expect(Object.keys(words.agent).sort()).toEqual(PAYROLL_TEAM.agents.map(agent=>agent.key).sort());
+  expect(Object.keys(words.loop).sort()).toEqual(PAYROLL_TEAM.loops.map(loop=>loop.key).sort());
+ });
+});
+
+describe('where the stages stand',()=>{
+ it('says nothing is done when nothing is recorded, or no company is in view',()=>{
+  for(const of of [view([]),view([company()])])expect(new Set(Object.values(states(of)))).toEqual(new Set(['not_yet']));
+ });
+ it('counts what is open and what waits, and stops at the first stage that is not done',()=>{
+  const of=view([company({checks:[check('timesheets',{open:3}),check('claims',{waiting:9}),check('setup',{open:1})]})]),stages=payrollStages(of);
+  expect(states(of)).toMatchObject({collect:'done',routine:['needs_person',3],chase:['working',9],readiness:['needs_person',1],handOver:'not_yet',calculate:'not_yet',approval:'not_yet'});
+  expect(currentStage(stages,PAYROLL_TEAM.loops[0].stages.map(stage=>stage.key))).toBe('routine');
+ });
+ it('does not call inputs collected while one company has no record',()=>{
+  expect(states(view([company({checks:PRE.map(key=>check(key))}),company()]))).toMatchObject({collect:'working',routine:'working',readiness:'working',handOver:'not_yet'});
+ });
+ it('waits for a person to start, then to approve, and counts what must be explained',()=>{
+  expect(states(view([company({},{state:'ready_to_start'})]))).toMatchObject({calculate:['needs_person',1],explain:'not_yet'});
+  expect(states(view([company({},{state:'in_progress',runs:[run({flagged:5,exceptions:2,bank:'total_mismatch'})]})])))
+   .toMatchObject({calculate:'done',explain:['needs_person',5],hold:['needs_person',2],approval:['needs_person',1],files:['needs_person',1],close:['needs_person',1]});
+  // Another company has not been calculated: nothing about the month is finished.
+  expect(states(view([company({},{state:'done',runs:[run({status:'closed'})]}),company()]))).toMatchObject({calculate:['needs_person',1],explain:'working',approval:'working',close:'working'});
+  // A run whose checks were never evaluated is not explained.
+  expect(states(view([company({},{state:'in_progress',runs:[run({evaluated:false})]})]))).toMatchObject({explain:'working',hold:'working'});
+ });
+ it('starts the audit only after every run is closed, and is done only with nothing open',()=>{
+  const closed=company({state:'done',checks:PRE.map(key=>check(key))},{state:'done',runs:[run({status:'closed'})]});
+  expect(states(view([closed],audit()))).toMatchObject({handOver:'done',close:'done',compare:'done',match:'done',report:'done'});
+  expect(states(view([closed],audit({openFindings:2,companiesDone:0})))).toMatchObject({report:['needs_person',2]});
+  expect(states(view([closed]))).toMatchObject({compare:'not_yet',report:'not_yet'});
+  expect(states(view([company({},{state:'in_progress',runs:[run()]})],audit()))).toMatchObject({compare:'not_yet',match:'not_yet',report:'not_yet'});
+ });
+ it('shows a loop that is off as off',()=>{
+  const stages=payrollStages(view([company({state:'off'},{state:'off'})]));
+  expect([stages.collect.state,stages.calculate.state]).toEqual(['off','off']);
+  expect(currentStage(stages,PAYROLL_TEAM.loops[0].stages.map(stage=>stage.key))).toBeNull();
+ });
+});

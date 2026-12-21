@@ -1345,6 +1345,8 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/control-tower/loops/payroll-cycle/salary',
       '/control-tower/loops/payroll-cycle/settings',
       '/control-tower/loops/[loop]/promote',
+      // AI-native rebuild P1-4 — AI Centre › Operations › Teams. Same requireAdmin guard as its siblings.
+      '/control-tower/teams',
       '/payroll/configuration',
       // R17 31646c85: Statutory Configuration split into per-body sub-menus (EPF/SOCSO/EIS/PCB/HRDF),
       // each a real sub-route under the same scopedAdmin guard as the index.

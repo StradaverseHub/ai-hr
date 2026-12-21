@@ -10,4 +10,7 @@
  * test/tool-contract-pack-drift.test.ts pins both that nothing else imports it and that every pack listed here is
  * covered.
  */
+import './attendance/tools';
+import './claims/tools';
 import './leave/tools';
+import './payroll/tools';
