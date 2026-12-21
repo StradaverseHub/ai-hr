@@ -41,3 +41,19 @@ employee could see nothing, and nothing in the product said what the role actual
 - Function Access gains the scope notes for Org Chart and Employee Master Reports.
 - New wording in all six locales; the non-English translations need translation review.
 - A new screen reached by every signed-in role, or a new phone endpoint, needs a sweep case before the build passes.
+
+## Sweep findings (first run, 21 December 2026)
+
+- **Open leak, blocks release (D3): a company-scoped HR administrator reads other companies' people and statutory
+  identifiers.** An HR administrator scoped to company C1 reads `person` and `employee_statutory_my` rows (IC/passport,
+  EPF, SOCSO and tax numbers) of an employee of company C2 in the same group. Both policies admit any caller for whom
+  `app.is_admin()` is true, and `app.is_admin()` (0016) is true for an `hr_admin` grant of *any* company. The 0492
+  remediation scoped the payroll branch to `can_admin_payroll_for(company)` but kept the unscoped `is_admin()` branch.
+  The fix is a policy change (`app.is_admin_for(e.company_id)` through the person's employments), so it needs a
+  migration; the 0bf0b3f9 build adds none, and the sweep stays red on this case until the owning access work fixes it
+  (see the access-primitive sweep, ADR 2026-12-14).
+- **By design, recorded in the sweep:** the tenant's login directory (`app_user`, tenant_isolation 0016) is readable by
+  every login of the same tenant; a line manager is the derived head of department of everyone in their department
+  (0109/0121, D1), so sees their employment, leave, attendance and claims, never their payslip, statutory or pay rows.
+- **Readers:** no screen reader, phone endpoint, assistant tool or pack read contract returned a colleague, another
+  company or another tenant to an ordinary employee, and each returned the employee's own record where it has one.

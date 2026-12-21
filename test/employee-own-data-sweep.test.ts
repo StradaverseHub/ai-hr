@@ -232,6 +232,18 @@ async function readableColumns():Promise<Column[]>{
    and has_column_privilege('ai_hr_app',t.oid,c.column_name,'SELECT')
   union all select 'employment','id' union all select 'person','id' order by 1,2`;
 }
+/** Visibility that is by design and therefore not a leak; each entry names its owner. Anything else the row layer
+ * finds fails the sweep. Keep this list short: a new entry needs an owner decision, not a test edit. */
+function acknowledgedVisibility(who:Login,key:string,person:string):string|null{
+ // app_user is the tenant's login directory: tenant_isolation (0016) lets every login of the tenant read it, which the
+ // directory, mentions and assignment pickers rely on. Same tenant only: Z never sees T1 and T1 never sees Z.
+ if(key==='app_user.person_id'&&person!==Z.name&&who!==Z)return 'tenant login directory, tenant_isolation 0016';
+ // D1 (owner, 0bf0b3f9): reporting-line and head-of-department visibility is separately authorised. M manages B, so the
+ // derived head-of-department rule (0109/0121 heads_department_of) shows M everyone in department B, H included.
+ if(who===M&&person===H.name&&!key.startsWith('payslip')&&!key.startsWith('employee_statutory')&&!key.startsWith('compensation'))return 'head of department B, D1';
+ return null;
+}
+
 /** Counts, per table, the rows `who` can read that belong to the given employments/persons; errors count as refused. */
 const employmentKeyed=(c:Column)=>c.column==='employment_id'||c.table==='employment'&&c.column==='id';
 async function visibleForeignRows(who:SessionContext,columns:Column[],people:Login[]){
@@ -270,15 +282,18 @@ describe('employee own-data sweep (0bf0b3f9): rows the database lets each actor 
   expect(held.length,held.join(', ')).toBeGreaterThanOrEqual(10);
   const report:Record<string,unknown>={held};
   const cases:[string,Login,Login[]][]=[['A (employee)',A,[B,M,H,D,Z]],['M (line manager of B)',M,[A,H,D,Z]],['H (HR scoped to C1)',H,[D,Z]],['Z (other tenant)',Z,[A,B,M,H,D]],['D (other company)',D,[A,B,M,H,Z]]];
-  const found:Record<string,string[]>={};
+  const found:Record<string,string[]>={},acknowledged:Record<string,string[]>={};
   for(const [label,who,others] of cases){
    const {seen,errors,whose}=await visibleForeignRows(who.ctx,columns,others);
-   if(seen.size)found[label]=[...seen.keys()].map(key=>`${key}: ${whose.get(key)!.sort().join(', ')}`);
+   for(const key of seen.keys())for(const entry of whose.get(key)!.sort()){
+    const person=entry.slice(0,entry.lastIndexOf('=')),reason=acknowledgedVisibility(who,key,person);
+    ((reason?acknowledged:found)[label]??=[]).push(reason?`${key}: ${person} (${reason})`:`${key}: ${entry}`);
+   }
    report[label+' errors']=errors;
   }
   const flagged=[...new Set(Object.values(found).flat().map(line=>line.split('.')[0]))];
   report.policies=flagged.length?await owner.client`select tablename,policyname,permissive,roles::text,cmd,qual from pg_policies where schemaname='public' and tablename in ${owner.client(flagged)} order by 1,2`:[];
-  console.info('[0bf0b3f9 sweep rows]',JSON.stringify({...report,found}));
+  console.info('[0bf0b3f9 sweep rows]',JSON.stringify({...report,acknowledged,found}));
   expect(found).toEqual({});
   // Own and reporting-line rows are visible (not vacuous): A sees itself; M sees B's leave but never B's payslip.
   const mine=await visibleForeignRows(A.ctx,columns,[A]);
