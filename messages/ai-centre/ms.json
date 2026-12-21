@@ -2472,7 +2472,7 @@
       },
       "compliance": {
         "name": "Pasukan pematuhan",
-        "job": "Memantau tarikh akhir yang perlu dipatuhi setiap syarikat: tempoh percubaan yang tamat tanpa keputusan, dan pasport yang akan tamat tempoh. Seorang manusia membuat susulan dan merekodkan setiap keputusan.",
+        "job": "Memantau tarikh akhir yang perlu dipatuhi setiap [[legalEntity.oneLower]]: tempoh percubaan yang tamat tanpa keputusan, dan pasport yang akan tamat tempoh. Seorang manusia membuat susulan dan merekodkan setiap keputusan.",
         "notRunning": "Gelung pasukan ini belum berjalan. Ia hanya membaca; susulan dan rekod keputusan kekal pada seseorang."
       },
       "agent": {
