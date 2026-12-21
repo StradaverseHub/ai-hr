@@ -148,8 +148,11 @@ describe('08bc6841 · the Condition step REUSES the SubStepBar (two sub-steps in
     );
     for (const key of ['eligibility', 'application'] as const) {
       expect(tabsSrc.includes(`{drawn('${key}') && (`), `tab '${key}' gated`).toBe(true);
-      expect(tabsSrc.includes(`hidden={activeTab !== '${key}'}`), `tab '${key}' hidden unless active`).toBe(true);
     }
+    // a32e894e Stage 1 — Who is eligible is a section of the stacked Basic Information tab (hidden only where a tab has
+    // step buttons); Leave Application Rules stays a Leave Policy step, shown only while active.
+    expect(tabsSrc.includes(`hidden={hiddenStep('eligibility')}`), `tab 'eligibility' hidden unless active or stacked`).toBe(true);
+    expect(tabsSrc.includes(`hidden={activeTab !== 'application'}`), `tab 'application' hidden unless active`).toBe(true);
     expect(tabsSrc).not.toContain('<SubStepBar');
     expect(tabsSrc).not.toContain('ESS_SUB_STEP_KEYS');
   });
