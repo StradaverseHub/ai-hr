@@ -1,3 +1,20 @@
+# Employee data access follow-up (board 0bf0b3f9): the other admin-scope rules, 22 December 2026
+
+Requested `10380_admin_scope_followup`, journal index `13780`, timestamp `1795495010380`, SQL SHA-256
+`c2128999928e05593a0c92706e92faf42e22f63a2091fe0540d5c15dafd9223c`. PROVISIONAL: reserved by the coordinator for this number; built on main `2ca8ac125c`, where 10360 (PR 626) is merged. It must apply after `10360_person_statutory_admin_scope` (it reads
+`app.employed_person_ids()` and restates the WITH CHECK of the two rules 10360 scoped) and after a32e894e's `10370`, which
+lives on another branch and is not added here. Every lower five-digit migration that ships must reach an installation
+before this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must
+recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted
+owner.
+
+Changes only existing row rules, each guarded by the exact text it replaces: the unscoped `app.is_admin()` arm of
+`employee_tp3_rls`, `tp1_relief_rls`, `employee_dependent_rls`, `person_emergency_contact_rls`, `person_photo_rls`,
+`overtime_assignment_employment_read`, `payroll_employee_result_history_rls` and `pii_key_rls` (USING and, where they have
+one, WITH CHECK), and the WITH CHECK of `person_rls` and `employee_statutory_my_rls`. `domain_event_read` is left as it is
+(owner decision, ADR-0182 Phase 2). No table, data, function, role or command changes; EXECUTE grants on existing readers
+only to roles already holding the affected tables. Source reservation only; it carries no deployment authority.
+
 # Leave: a half day on the first or last day of a multi-day leave (board b19e17cd, stage 1), 21 December 2026
 
 Reserve `10300_leave_half_day_edge`, journal index `13700`, timestamp `1795495010300`, SQL SHA-256

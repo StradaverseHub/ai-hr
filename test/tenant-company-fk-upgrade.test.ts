@@ -530,6 +530,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13740,version:'7',when:1795495010340,tag:'10340_attendance_sequential_sources',breakpoints:true},
  // 21 Dec 2026 (board 0bf0b3f9 D3, 10360, PROVISIONAL) — person_rls / employee_statutory_my_rls: a company-scoped HR administrator reads only the people of companies they administer (and employment-less persons); app.employed_person_ids.
  {idx:13760,version:'7',when:1795495010360,tag:'10360_person_statutory_admin_scope',breakpoints:true},
+ // 22 Dec 2026 (board 0bf0b3f9 follow-up, 10380, PROVISIONAL; after 10360 and a32e894e's 10370) — the other admin-only and person/employment rules (TP3, TP1, family, contacts, photo, overtime members, result history, PII keys) and the WITH CHECK of person_rls / employee_statutory_my_rls follow the HR administrator's companies.
+ {idx:13780,version:'7',when:1795495010380,tag:'10380_admin_scope_followup',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -4504,6 +4506,30 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   expect(afterStatutoryMy.qual).not.toContain('(app.is_admin() OR');
   expect({...afterStatutoryMy,qual:beforeStatutoryMy.qual}).toEqual(beforeStatutoryMy);
   const restoreStatutoryMy=(row:PolicyRow):PolicyRow=>isStatutoryMy(row)?{...row,qual:beforeStatutoryMy.qual}:row;
+  // 10380 (board 0bf0b3f9 follow-up) scoped the administrator arm of eight rules (USING and, where they have one, WITH
+  // CHECK) and the WITH CHECK of person_rls and employee_statutory_my_rls: each now names the group administrator and no
+  // bare app.is_admin() arm. Names, roles, commands and every other column are unchanged. Checked here, then compared as
+  // they were (the exact texts are pinned by test/admin-scope-followup-10380.test.ts).
+  const scoped10380:Record<string,{policy:string;using:boolean;check:boolean}>={
+   employee_tp3:{policy:'employee_tp3_rls',using:true,check:true},tp1_relief:{policy:'tp1_relief_rls',using:true,check:true},
+   employee_dependent:{policy:'employee_dependent_rls',using:true,check:true},person_emergency_contact:{policy:'person_emergency_contact_rls',using:true,check:true},
+   person_photo:{policy:'person_photo_rls',using:true,check:true},overtime_pattern_assignment_employment:{policy:'overtime_assignment_employment_read',using:true,check:false},
+   payroll_employee_result_history:{policy:'payroll_employee_result_history_rls',using:true,check:true},pii_key:{policy:'pii_key_rls',using:true,check:true},
+   person:{policy:'person_rls',using:false,check:true},employee_statutory_my:{policy:'employee_statutory_my_rls',using:false,check:true},
+  };
+  const isScoped10380=(row:PolicyRow)=>row.schemaname==='public'&&Object.hasOwn(scoped10380,String(row.tablename))&&scoped10380[String(row.tablename)].policy===row.policyname;
+  const before10380=new Map(beforePerformancePrivileges.policies.filter(isScoped10380).map(row=>[String(row.tablename),row]));
+  expect([...before10380.keys()].sort()).toEqual(Object.keys(scoped10380).sort());
+  for(const row of afterPerformancePrivileges.policies.filter(isScoped10380)){
+   const spec=scoped10380[String(row.tablename)],before=before10380.get(String(row.tablename))!;
+   for(const [changed,text] of [[spec.using,row.qual],[spec.check,row.with_check]] as const){
+    if(!changed)continue;
+    expect(String(text),String(row.policyname)).toContain('app.is_group_admin()');
+    expect(String(text).replace(/\s+/g,' '),String(row.policyname)).not.toMatch(/(?:\(|OR )\s*(?:\( SELECT )?app\.is_admin\(\)(?: AS is_admin\))?\s*(?:OR|\))/);
+   }
+   expect({...row,qual:before.qual,with_check:before.with_check},String(row.policyname)).toEqual(before);
+  }
+  const restore10380=(row:PolicyRow):PolicyRow=>{if(!isScoped10380(row))return row;const before=before10380.get(String(row.tablename))!;return {...row,qual:before.qual,with_check:before.with_check};};
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
     row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
@@ -4514,7 +4540,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
      .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row)
-     .map(restoreEpochOwner).map(restoreStatutoryMy),
+     .map(restoreEpochOwner).map(restoreStatutoryMy).map(restore10380),
   };
   // 10010 drops 2126's two row-trigger epoch functions (replaced by statement-trigger functions, listed as added).
   const droppedBy10010=['app.company_org_identity_changed()','app.company_org_source_changed()'];

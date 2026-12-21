@@ -9038,6 +9038,13 @@
       "when": 1795495010360,
       "tag": "10360_person_statutory_admin_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 13780,
+      "version": "7",
+      "when": 1795495010380,
+      "tag": "10380_admin_scope_followup",
+      "breakpoints": true
     }
   ]
 }
