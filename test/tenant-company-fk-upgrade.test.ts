@@ -2145,7 +2145,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.ai_team_efficiency(text,timestamp with time zone,timestamp with time zone)',app:true},
    // 10360 (board 0bf0b3f9 D3): the persons of the tenant that have an employment, read once per statement by person_rls and
    // employee_statutory_my_rls for a company-scoped HR administrator; evaluated under every role reading either table.
-   {fn:'app.employed_person_ids()',app:true},
+   {fn:'app.employed_person_ids()',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
    // 9110 (189d139a): budget sharing within a Business Unit — the exemption's save and attachments, a review's transfers,
    // and the transfer commands (lock, raise, decide, reverse); the pair check, row read and Exemptions section stay owner-only.
    {fn:'app.reward_budget_sharing_section(uuid,uuid)',app:false},
