@@ -2544,7 +2544,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    const out:string[]=[];
    for(const expression of [
     `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and (((select app.is_admin()) or (id=any((select app.visible_person_ids())::uuid[]))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and (app.can_admin_payroll_for(e.company_id) or app.can_admin_perfcomp_for(e.company_id))))))`,
-    `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and ((select app.is_admin()) or (id in(select unnest((select app.access_visible_person_ids())))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and e.company_id=any((select app.employment_partner_companies())::uuid[])))))`]){
+    `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and ((select app.is_admin()) or (id in(select unnest((select app.access_visible_person_ids())))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and e.company_id=any((select app.employment_partner_companies())::uuid[])))))`,
+    // 10360 (board 0bf0b3f9 D3): the administrator arm scoped to the group administrator, or a company-scoped administrator
+    // for persons with no employment (the rest of their people pass the visible-person set).
+    `(voided_at is null) and ((tenant_id=app.current_tenant_id()) and ((((select app.is_group_admin()) or ((select app.is_admin()) and not (id in (select unnest((select app.employed_person_ids())))))) or (id=any((select app.visible_person_ids())::uuid[]))) or (exists(select 1 from employment e where e.person_id=person.id and e.tenant_id=app.current_tenant_id() and (app.can_admin_payroll_for(e.company_id) or app.can_admin_perfcomp_for(e.company_id))))))`]){
     await tx.unsafe('create policy performance_expected_person on public.person for select to ai_hr_app using ('+expression+')');
     const [row]=await tx<{qual:string}[]>`select qual from pg_policies where schemaname='public' and tablename='person' and policyname='performance_expected_person'`;
     out.push(row.qual);await tx.unsafe('drop policy performance_expected_person on public.person');
@@ -2554,8 +2557,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const isPersonPolicy=(row:(typeof beforePerformancePrivileges.policies)[number])=>row.schemaname==='public'&&row.tablename==='person'&&row.policyname==='person_rls';
   const beforePerson=beforePerformancePrivileges.policies.find(isPersonPolicy),afterPerson=afterPerformancePrivileges.policies.find(isPersonPolicy);
   expect(beforePerson?.qual).toBe(expectedPersonQuals[0]);
-  // 7245 restored the 0676 text after 7240's restatement (expectedPersonQuals[1]).
-  expect(afterPerson?.qual).toBe(expectedPersonQuals[0]);
+  // 7245 restored the 0676 text after 7240's restatement (expectedPersonQuals[1]); 10360 then scoped its administrator
+  // arm (expectedPersonQuals[2]). Nothing else of the policy changed.
+  expect(afterPerson?.qual).toBe(expectedPersonQuals[2]);
   expect({...afterPerson,qual:expectedPersonQuals[0]}).toEqual(beforePerson);
   // 7280 replaced only the per-row delegation term of five leave read policies with the once-per-statement set.
   const delegatedLeavePolicies=['leave_request_rls','leave_approval_step_rls','leave_request_date_rls','replacement_leave_request_rls','replacement_leave_request_date_rls'];

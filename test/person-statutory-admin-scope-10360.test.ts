@@ -84,12 +84,13 @@ describe('10360: person and statutory rows follow the HR administrator\'s compan
   expect(await visible(E)).toEqual({person:['P1'],statutory:['P1']});
  });
 
- it('a C1 administrator can still create a person and read it back in the same statement (the hire\'s INSERT … RETURNING)',async()=>{
-  const created=await withTenant(H1,tx=>tx.insert(schema.person).values({tenantId:b.tenantId,fullName:'Scope New Hire',primaryEmail:`new-hire.${randomUUID().slice(0,8)}@scope.test`})
-   .returning({id:schema.person.id}));
-  expect(created).toHaveLength(1);
-  const [row]=await owner.client<{n:number}[]>`select count(*)::int as n from person where id=${created[0].id}::uuid`;
+ it('a C1 administrator can still hire into C1 (person INSERT … RETURNING before its employment) and then sees the new person',async()=>{
+  const hired=await hireEmployee(H1,{person:{fullName:'Scope New Hire',primaryEmail:`new-hire.${randomUUID().slice(0,8)}@scope.test`},
+   companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:HIRED});
+  const [row]=await owner.client<{n:number}[]>`select count(*)::int as n from person where id=${hired.personId}::uuid`;
   expect(row.n).toBe(1);
+  const seen=await withTenant(H1,async tx=>(await tx.execute(sql`select 1 from person where id=${hired.personId}::uuid`)).length);
+  expect(seen).toBe(1);
  });
 
  it('a C1 administrator can no longer lock a C2-only person or their statutory row for change (FOR UPDATE applies the rule)',async()=>{

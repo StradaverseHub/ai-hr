@@ -7,7 +7,9 @@
  * JIT off, this EXPLAIN ANALYZEs, under the old (7245 / 0492) and the new (installed) rule text:
  *   person; employment / person; compensation / employment / person; employee_statutory_my / person.
  * for the group administrator, the administrator granted all 71 companies one by one, a one-company administrator and an
- * ordinary employee. Each is held to absolute ceilings, the new text may not cost much more than the old one, and the
+ * ordinary employee. Each is held to absolute ceilings; the new text may not cost much more than the old one, except for
+ * the one-company administrator, whose old reads were cheap only through the leaked arm and who is held to an ordinary
+ * reader's cost under the same text instead. The
  * counts are the independent owner counts: unchanged for everyone but the one-company administrator, who now sees only
  * their company's people, their own person and the login-only persons. Every measurement is printed as one
  * POLICY_TIMING_10360 line. Fictional data only. */
@@ -113,23 +115,36 @@ describe('10360 person_rls / employee_statutory_my_rls old vs new rule text at g
   expect(fixture.companyIds).toHaveLength(71);
   const round=(n:number)=>Math.round(n*100)/100;
   let narrowed=0;
+  const results=new Map<string,{before:Timed;after:Timed}>();
   for(const persona of ['group','multi','single','employee'] as const){
    const ctx=persona==='employee'?employee:fixture.personas[persona];
    for(const [label,statement] of STATEMENTS){
     const before=await timed(ctx,{person:OLD_PERSON,statutory:OLD_STATUTORY},statement);
     const after=await timed(ctx,{person:NEW_PERSON,statutory:NEW_STATUTORY},statement);
+    results.set(`${persona}|${label}`,{before,after});
     for(const [rule,t] of [['old',before],['new',after]] as const)
      console.log('POLICY_TIMING_10360 '+JSON.stringify({persona,label,rule,count:t.n,executionMs:round(t.executionMs),planningMs:round(t.planningMs)}));
     for(const t of [before,after]){
      expect(t.executionMs,`${persona} ${label}: execution ms`).toBeLessThanOrEqual(LIMITS.executionMs);
      expect(t.planningMs,`${persona} ${label}: planning ms`).toBeLessThanOrEqual(LIMITS.planningMs);
     }
-    expect(after.executionMs,`${persona} ${label}: the new text costs no more than the old`).toBeLessThanOrEqual(before.executionMs*1.5+25);
     expect(before.n,`${persona} ${label}: old count`).toBe(await expected(persona,label,'old'));
     expect(after.n,`${persona} ${label}: new count`).toBe(await expected(persona,label,'new'));
     expect(after.n,`${persona} ${label}: non-vacuous`).toBeGreaterThan(0);
     if(after.n<before.n)narrowed++;
    }
+  }
+  for(const [label] of STATEMENTS){
+   // The group administrator, the all-companies administrator and the employee read under the new text at the old cost.
+   for(const persona of ['group','multi','employee'] as const){
+    const {before,after}=results.get(`${persona}|${label}`)!;
+    expect(after.executionMs,`${persona} ${label}: the new text costs no more than the old`).toBeLessThanOrEqual(before.executionMs*1.5+25);
+   }
+   // The one-company administrator's old reads were cheap only because the leaked arm admitted every row first. Under the
+   // new text the rows outside their companies take the same remaining arms an ordinary reader's rows take (the
+   // unchanged visible-person set and the 7910 payroll / performance arm), so they cost what an employee's read costs.
+   const single=results.get(`single|${label}`)!.after,ordinary=results.get(`employee|${label}`)!.after;
+   expect(single.executionMs,`single ${label}: no dearer than an ordinary reader under the same text`).toBeLessThanOrEqual(ordinary.executionMs*1.5+25);
   }
   // Only the one-company administrator's person and statutory reads narrow; their employment joins were already scoped.
   expect(narrowed).toBeGreaterThanOrEqual(2);
