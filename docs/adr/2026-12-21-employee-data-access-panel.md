@@ -100,6 +100,27 @@ employee could see nothing, and nothing in the product said what the role actual
 - **Readers:** no screen reader, phone endpoint, assistant tool or pack read contract returned a colleague, another
   company or another tenant to an ordinary employee, and each returned the employee's own record where it has one.
 
+## Who did this: actor names (owner 22 December 2026, option A "Show name only")
+
+With 10360 a company-scoped administrator no longer reads the person row of an actor outside their companies, so
+history screens that joined `app_user` to `person` under the reader's row security showed a raw login id or a blank.
+10360 therefore also adds `app.actor_display_names(uuid[])`: login id to the person's current full name, nothing else.
+
+- **Who may call it:** any signed-in user of the tenant (EXECUTE to `ai_hr_app` only, never PUBLIC). The function only
+  maps login ids of the caller's tenant to names; it grants no row. Each screen keeps its own authorization and decides
+  which history rows, and so which actor ids, a reader sees, so a name is shown only beside a row the reader is
+  already allowed to see. Names are not treated as private between companies of one group: the tenant's login
+  directory is already readable by every login (sweep, by design).
+- **Bounds:** 2,000 distinct ids per call (one page, `lib/pagination.ts` ALL_ROW_CEILING), more refused; one
+  set-based statement; voided persons stay unnamed; other tenants' ids return nothing; it does not depend on, and does
+  not open, the caller's view of the person row.
+- **Ratchets:** it calls no per-row access function, so the function-authority ratchet needs no entry and no owner
+  exception; it reads no policy.
+- **Readers switched (one call per page through `core/actor-display-names.ts`):** payroll tax-basis batches, history
+  and notices, and queued group runs; the job architecture and job document reviewer pickers; the Audit Trail lists;
+  back pay runs; earned-leave (TOIL) credit history; attendance application history; compensation history. The other
+  readers that join `app_user` to `person` for a name are listed in the build report as remaining.
+
 ## Plan notes
 
 - Stage 3 needed one migration after all; the plan assumed none. It is the D3 fix above, with its own focused test

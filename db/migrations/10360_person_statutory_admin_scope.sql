@@ -68,6 +68,9 @@ BEGIN
  IF to_regprocedure('app.employed_person_ids()') IS NOT NULL THEN
   RAISE EXCEPTION 'app.employed_person_ids() already exists' USING ERRCODE='55000';
  END IF;
+ IF to_regprocedure('app.actor_display_names(uuid[])') IS NOT NULL THEN
+  RAISE EXCEPTION 'app.actor_display_names(uuid[]) already exists' USING ERRCODE='55000';
+ END IF;
 END;
 $person_statutory_admin_scope_predecessor$;
 --> statement-breakpoint
@@ -144,3 +147,28 @@ ALTER POLICY employee_statutory_my_rls ON public.employee_statutory_my USING (
   )
  )
 );
+--> statement-breakpoint
+-- WHO DID THIS (owner 22 December 2026, option A "Show name only"). History screens name the login that acted by
+-- joining app_user to person under the reader's row security. With the scoping above, a company-scoped administrator no
+-- longer sees the person row of an actor outside their companies (often a group administrator employed in the root
+-- company), so those screens showed a raw id or a blank. app.actor_display_names maps login ids to the person's current
+-- full name and nothing else (no email, IC, code or employment), within the caller's tenant, for a signed-in caller. It
+-- grants no row: the screens keep their own authorization and decide which history rows, and so which actor ids, a
+-- reader sees; this only names those ids. Voided persons stay unnamed, as person_rls hides them from everyone. Input is
+-- bounded to one page (2,000 distinct ids, lib/pagination.ts ALL_ROW_CEILING); more is refused. One set-based statement.
+CREATE FUNCTION app.actor_display_names(p_user_ids uuid[]) RETURNS TABLE(id uuid, full_name text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF coalesce(cardinality(p_user_ids),0)>2000 THEN
+  RAISE EXCEPTION 'Too many actors to name at once' USING ERRCODE='54000';
+ END IF;
+ RETURN QUERY
+  SELECT u.id,p.full_name::text FROM public.app_user u JOIN public.person p ON p.id=u.person_id AND p.tenant_id=u.tenant_id
+  WHERE u.id=ANY(p_user_ids) AND u.tenant_id=app.current_tenant_id() AND p.voided_at IS NULL
+   AND app.current_tenant_id() IS NOT NULL AND app.current_user_id() IS NOT NULL;
+END
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.actor_display_names(uuid[]) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.actor_display_names(uuid[]) TO ai_hr_app;

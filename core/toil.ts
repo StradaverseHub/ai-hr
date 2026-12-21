@@ -21,7 +21,6 @@ import { earnedCycleStart } from './leave';
 import { lockAccessConfigurationWriteTx, accessLockModeHeldTx } from './access-configuration-lock';
 import { lockLeaveDependenciesTx, lockLeaveDependencyConfigurationTx, lockLeaveDependencyReadConfigurationTx, LeaveDependencyUnavailable } from './leave-dependency-lock';
 import {
-  appUser,
   attendance,
   company,
   compensation,
@@ -792,6 +791,7 @@ export function extendedMinutesAfterShiftEnd(p: { otMinutes: number | null; calc
 // A second copy in the component would have been the alternative, and two implementations of "240 minutes is
 // half a day, rounded down, capped at one" agree only until a company changes a threshold. See that file.
 import { extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
+import { actorDisplayNamesTx } from './actor-display-names';
 // r406 — `leaveCreditWindowCredit` joins the re-export: the one Leave Credit row window → days step.
 export { eligibleExtendedMinutes, extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
 
@@ -3339,15 +3339,8 @@ export async function listLeaveCreditMovements(
     }
     // Actor names: app_user → person.
     const userIds = [...new Set(ledger.map((r) => r.actorId).filter((x): x is string => x != null))];
-    const nameByUser = new Map<string, string>();
-    if (userIds.length) {
-      const us = await tx
-        .select({ id: appUser.id, name: person.fullName })
-        .from(appUser)
-        .leftJoin(person, eq(person.id, appUser.personId))
-        .where(inArray(appUser.id, userIds));
-      for (const u of us) if (u.name) nameByUser.set(u.id, u.name);
-    }
+    // 0bf0b3f9 D3 option A: names through app.actor_display_names, not the reader's own person rows.
+    const nameByUser = await actorDisplayNamesTx(tx, userIds);
 
     const statusOf = (a: Acc): LeaveCreditStatus =>
       a.status === 'taken'
@@ -3532,10 +3525,12 @@ async function earnedCreditRegisterTx(tx:Tx,ctx:SessionContext,p:CreditRegisterR
     }
     const creditIds=accruals.map(x=>x.lot.ledgerEntryId).filter((x):x is string=>!!x);
     const ledger=creditIds.length?await tx.select().from(leaveLedger).where(inArray(leaveLedger.id,creditIds)):[];
-    const grantActors=await tx.select({event:{id:domainEvent.id,aggregateId:domainEvent.aggregateId,occurredAt:domainEvent.occurredAt,subjectEmploymentId:domainEvent.subjectEmploymentId,actorType:domainEvent.actorType},name:person.fullName}).from(domainEvent)
-      .leftJoin(appUser,eq(appUser.id,domainEvent.actorId)).leftJoin(person,eq(person.id,appUser.personId))
+    const grantEvents=await tx.select({event:{id:domainEvent.id,aggregateId:domainEvent.aggregateId,occurredAt:domainEvent.occurredAt,subjectEmploymentId:domainEvent.subjectEmploymentId,actorType:domainEvent.actorType},actorId:domainEvent.actorId}).from(domainEvent)
       .where(and(inArray(domainEvent.subjectEmploymentId,empIds),eq(domainEvent.tenantId,ctx.tenantId)))
       .orderBy(asc(domainEvent.sequence));
+    // 0bf0b3f9 D3 option A: the acting login's name through app.actor_display_names, once for these events.
+    const grantActorNames=await actorDisplayNamesTx(tx,grantEvents.map(row=>row.actorId));
+    const grantActors=grantEvents.map(({event,actorId})=>({event,name:actorId?grantActorNames.get(actorId)??null:null}));
     // The employee can read their grant event, but RLS deliberately hides the HR actor's person row.
     // The name-only reader independently checks login ownership of each lot, and returns only the same
     // grant event selected below. It does not make that actor's profile readable.

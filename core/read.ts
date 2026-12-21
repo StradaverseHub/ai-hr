@@ -230,6 +230,7 @@ import { employmentStatusSql, type EmploymentStatusColumns } from './employment-
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { SIGNATORY_SEARCH_LIMIT, type SignatoryCandidate } from '../lib/signatory-candidate';
 import { directSuperiorRevision } from '../lib/direct-superior-period';
+import { actorDisplayNamesTx } from './actor-display-names';
 
 // Unpaginated — returns the whole employee set (transfer-target dropdowns, the payroll batch picker,
 // etc.). Do NOT swap in the paginated `listEmployeesPage`: the payroll picker needs every active
@@ -7100,27 +7101,32 @@ export function auditEvents(ctx: SessionContext, f: AuditFilters = {}): Promise<
   // The upper bound is the shared "All" ceiling (fc776376): a reader who asks for everything gets
   // everything up to the ceiling, and the pager says on screen when that truncates.
   const limit = Math.min(f.limit ?? 100, ALL_ROW_CEILING);
-  return withTenant(ctx, (tx) =>
-    tx
+  return withTenant(ctx, async (tx) =>
+    namedAuditActorsTx(tx, await tx
       .select({
         id: domainEvent.id,
         aggregateType: domainEvent.aggregateType,
         aggregateId: domainEvent.aggregateId,
         eventType: domainEvent.eventType,
         actorType: domainEvent.actorType,
-        actorName: person.fullName,
+        actorId: domainEvent.actorId,
         payload: domainEvent.payload,
         occurredAt: domainEvent.occurredAt,
         sequence: domainEvent.sequence,
       })
       .from(domainEvent)
-      .leftJoin(appUser, eq(appUser.id, domainEvent.actorId))
-      .leftJoin(person, eq(person.id, appUser.personId))
       .where(auditWhere(f))
       .orderBy(desc(domainEvent.occurredAt), desc(domainEvent.sequence))
       .limit(limit)
-      .offset(f.offset ?? 0),
+      .offset(f.offset ?? 0)),
   ) as Promise<AuditRow[]>;
+}
+
+/** 0bf0b3f9 D3 option A: the acting login's name through app.actor_display_names, one call per page, instead of the
+ *  reader's own person rows (a company-scoped administrator no longer reads other companies' people). */
+async function namedAuditActorsTx<T extends { actorId: string | null }>(tx: Tx, rows: T[]): Promise<(Omit<T, 'actorId'> & { actorName: string | null })[]> {
+  const names = await actorDisplayNamesTx(tx, rows.map((row) => row.actorId));
+  return rows.map(({ actorId, ...row }) => ({ ...row, actorName: actorId ? names.get(actorId) ?? null : null }));
 }
 
 /** How many ledger rows match `f`, ignoring limit/offset — the pager's total. */
@@ -7162,17 +7168,15 @@ export function auditEventsPage(
           aggregateId: domainEvent.aggregateId,
           eventType: domainEvent.eventType,
           actorType: domainEvent.actorType,
-          actorName: person.fullName,
+          actorId: domainEvent.actorId,
           payload: domainEvent.payload,
           occurredAt: domainEvent.occurredAt,
           sequence: domainEvent.sequence,
         })
         .from(domainEvent)
-        .leftJoin(appUser, eq(appUser.id, domainEvent.actorId))
-        .leftJoin(person, eq(person.id, appUser.personId))
         .where(and(where, seek))
         .orderBy(...(backwards ? [asc(domainEvent.occurredAt), asc(domainEvent.sequence)] : [desc(domainEvent.occurredAt), desc(domainEvent.sequence)]))
-        .limit(keysetReadLimit(q)) as Promise<AuditRow[]>;
+        .limit(keysetReadLimit(q)).then((rows) => namedAuditActorsTx(tx, rows)) as Promise<AuditRow[]>;
     };
     const cursor = { after: q.after, before: q.before, last: q.last };
     let fetched = await read(cursor), anchorFound = true;

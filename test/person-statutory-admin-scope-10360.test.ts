@@ -15,6 +15,7 @@ import {withTenant,type SessionContext} from '../db/client';
 import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {createCompany,createDepartment} from '../core/admin';
 import {hireEmployee} from '../core/org';
+import {actorDisplayNamesTx,ACTOR_NAME_LIMIT} from '../core/actor-display-names';
 import {setTp3ProfileMY,setOthersStatutoryMY,NoStatutoryProfileError,StatutorySubjectNotFoundError} from '../localization/my/statutory';
 
 const HIRED='2024-01-02';
@@ -116,6 +117,31 @@ describe('10360: person and statutory rows follow the HR administrator\'s compan
   // The refusals changed nothing (independent owner read).
   const [row]=await owner.client<{n:number}[]>`select count(*)::int as n from employee_statutory_my where person_id=${ids.P2}::uuid and tp3_year is null and subject_to_hrdf is distinct from true`;
   expect(row.n).toBe(1);
+ });
+
+ it('app.actor_display_names: names only, same tenant only, bounded, and it opens no person row',async()=>{
+  // Logins: G (group administrator, employed in C1), P2's own login (C2 only), a login of another tenant, an unknown id.
+  const p2User=await createAppUser(b.tenantId,ids.P2,'employee');
+  const other=await seedBase();
+  const names=await withTenant(H1,async tx=>actorDisplayNamesTx(tx,[G.userId!,p2User,other.adminUserId,randomUUID(),null]));
+  const [expected]=await owner.client<{g:string;p2:string}[]>`select (select full_name from person where id=${ids.G}::uuid) as g,(select full_name from person where id=${ids.P2}::uuid) as p2`;
+  expect(Object.fromEntries(names)).toEqual({[G.userId!]:expected.g,[p2User]:expected.p2});
+  // Exactly two columns: the login id and the name. Nothing else about the person comes back.
+  const [shape]=await owner.client<{r:string}[]>`select pg_get_function_result('app.actor_display_names(uuid[])'::regprocedure) as r`;
+  expect(shape.r).toBe('TABLE(id uuid, full_name text)');
+  // Naming P2 does not let the C1 administrator read P2's person or statutory row.
+  const still=await withTenant(H1,async tx=>({
+   person:(await tx.execute(sql`select 1 from person where id=${ids.P2}::uuid`)).length,
+   statutory:(await tx.execute(sql`select 1 from employee_statutory_my where person_id=${ids.P2}::uuid`)).length}));
+  expect(still).toEqual({person:0,statutory:0});
+  // Bounded: more than one page of ids is refused by the function; the helper sends page-sized parts instead.
+  const tooMany=Array.from({length:ACTOR_NAME_LIMIT+1},()=>randomUUID());
+  await expect(withTenant(H1,tx=>tx.execute(sql`select * from app.actor_display_names(${`{${tooMany.join(',')}}`}::uuid[])`))).rejects.toThrow(/Too many actors/);
+  expect((await withTenant(H1,tx=>actorDisplayNamesTx(tx,[...tooMany,G.userId!]))).get(G.userId!)).toBe(expected.g);
+  // Not PUBLIC; the application role may run it.
+  const [acl]=await owner.client<{pub:boolean;app:boolean}[]>`select exists(select 1 from pg_proc p cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+   where p.oid='app.actor_display_names(uuid[])'::regprocedure and a.grantee=0) as pub,has_function_privilege('ai_hr_app','app.actor_display_names(uuid[])','EXECUTE') as app`;
+  expect(acl).toEqual({pub:false,app:true});
  });
 
  it('a C1 administrator can no longer lock a C2-only person or their statutory row for change (FOR UPDATE applies the rule)',async()=>{
