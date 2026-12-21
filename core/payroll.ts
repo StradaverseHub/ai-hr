@@ -191,6 +191,7 @@ import {
 import { defaultCategoryOfBucket, resolveDisplayCategory, type PayDisplayCategory } from './pay-display-category';
 import { resolveAssignedPolicy, resolveAssignedPoliciesTx } from './payroll-policy';
 import { buildStatutoryTraceLines, readEarlierRunLiability } from './statutory-trace';
+import { unpaidLeavePayItemParts } from './payslip-absence-lines';
 import {
   applyOvertimeCaps,
   applyOvertimeCapsDetailed,
@@ -2115,6 +2116,11 @@ export async function unpaidDaysByEmployment(
   // unpaidTimeOffDivisor values with its own formula. The batch loop queries this subset only for employments
   // whose config sets a distinct time-off divisor, so the default path issues no extra query.
   timeOffOnly = false,
+  // a32e894e Stage 3 — when given, collects the employments whose counted rows include a leave type that names an
+  // unpaid-leave pay item (leave_type.unpaid_pay_item_id). Read off the SAME statement as an extra aggregate, so the
+  // default path issues no further query and the day totals are the identical figures; only when this set is
+  // non-empty does the caller ask `unpaidDaysByPayItem` for the per-item split (a label, never an amount rule).
+  itemisedOut?: Set<string>,
 ): Promise<Map<string, number>> {
   // ADR-0068 §4A: for a per-date-approval request, deduct only the APPROVED dates, not the raw request span —
   // reading leave_request.days would count a mid-span rejected date as unpaid leave. We keep the current
@@ -2139,6 +2145,7 @@ export async function unpaidDaysByEmployment(
     .select({
       employmentId: leaveRequest.employmentId,
       days: sql<string>`coalesce(sum(${unpaidDaysExpr}), 0)`,
+      itemised: sql<boolean>`coalesce(bool_or(${leaveType.unpaidPayItemId} is not null), false)`,
     })
     .from(leaveRequest)
     .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
@@ -2188,8 +2195,76 @@ export async function unpaidDaysByEmployment(
       ),
     )
     .groupBy(leaveRequest.employmentId);
+  if (itemisedOut) for (const r of rows) if (r.itemised === true) itemisedOut.add(r.employmentId);
   return new Map(rows.map((r) => [r.employmentId, Number(r.days)]));
 }
+
+/**
+ * a32e894e Stage 3 — THE UNPAID-LEAVE DAYS EACH NAMED PAY ITEM COVERS, by employment, for the same window and the
+ * same rows `unpaidDaysByEmployment` counts (the identical predicate, restated through `unpaidLeaveRowsWhere`), limited
+ * to leave types whose Payroll Impact tab names a deduction pay item. The item's code and name are read here, as they
+ * are now, and recorded on the payslip so a later rename never rewrites an issued slip.
+ *
+ * A LABEL, NEVER AN AMOUNT: the caller shares the unpaid-leave amount it already computed across these days; nothing
+ * here feeds `unpaidDeduction`, the statutory bases or net pay. Asked only for employments `unpaidDaysByEmployment`
+ * reported as itemised, so a tenant that names no item never issues this query.
+ */
+async function unpaidDaysByPayItem(
+  tx: Tx,
+  periodStart: string,
+  periodEnd: string,
+  employmentIds: string[],
+): Promise<Map<string, Array<{ payItemId: string; code: string; name: string; days: number }>>> {
+  const out = new Map<string, Array<{ payItemId: string; code: string; name: string; days: number }>>();
+  if (employmentIds.length === 0) return out;
+  const perDateDays = sql<string>`coalesce(
+    (select sum(lrd.days) from leave_request_date lrd
+      where lrd.leave_request_id = ${leaveRequest.id} and lrd.status = 'approved'),
+    ${leaveRequest.days}
+  )`;
+  const unpaidDaysExpr = sql<string>`case
+    when ${leaveType.paid} = false or ${leaveRequest.allowanceEligible} = false then ${perDateDays}
+    else coalesce(${leaveRequest.unpaidDays}, 0)
+  end`;
+  const rows = await tx
+    .select({
+      employmentId: leaveRequest.employmentId,
+      payItemId: payComponent.id,
+      code: payComponent.code,
+      name: payComponent.name,
+      days: sql<string>`coalesce(sum(${unpaidDaysExpr}), 0)`,
+    })
+    .from(leaveRequest)
+    .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
+    .innerJoin(payComponent, eq(payComponent.id, leaveType.unpaidPayItemId))
+    .where(
+      and(
+        eq(leaveRequest.status, 'approved'),
+        or(
+          eq(leaveType.paid, false),
+          eq(leaveRequest.allowanceEligible, false),
+          sql`${leaveRequest.unpaidDays} > 0`,
+        ),
+        leaveDaysAreThisSystems(),
+        gte(leaveRequest.startDate, periodStart),
+        lte(leaveRequest.startDate, periodEnd),
+        inArray(leaveRequest.employmentId, employmentIds),
+        // The item is a deduction of this tenant (RLS) — the write refuses any other, and this read agrees.
+        eq(payComponent.kind, 'deduction'),
+      ),
+    )
+    .groupBy(leaveRequest.employmentId, payComponent.id, payComponent.code, payComponent.name)
+    .orderBy(leaveRequest.employmentId, payComponent.code, payComponent.id);
+  for (const r of rows) {
+    const days = Number(r.days);
+    if (!(days > 0)) continue;
+    const list = out.get(r.employmentId) ?? [];
+    list.push({ payItemId: r.payItemId, code: r.code, name: r.name, days });
+    out.set(r.employmentId, list);
+  }
+  return out;
+}
+
 
 /** ADR-0068 §4A / §8 test #6 — the unpaid-leave days payroll would deduct for a period, by employment. A thin
  *  session wrapper around unpaidDaysByEmployment so the span-consumer correctness test can assert a per-date
@@ -5214,6 +5289,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // queried after it. Absent/calendar config ⇒ one group == [M-01 … M-end] (byte-identical to the legacy query).
     const leaveWindowByEmp = new Map<string, { start: string; end: string }>();
     const unpaidByEmp = new Map<string, number>();
+    // a32e894e Stage 3 — the unpaid days each named deduction pay item covers, by employment (empty unless a leave
+    // type's Payroll Impact tab names one). A LABEL for the payslip: it never reaches an amount.
+    const unpaidPayItemDaysByEmp = new Map<string, Array<{ payItemId: string; code: string; name: string; days: number }>>();
     // f3148da1 Step 5 (R17 gap-fix reinstatement) — the PARTIAL-DAY (time-off) subset of unpaidByEmp, populated
     // ONLY for employments whose policy configures a distinct unpaidTimeOffDivisor (see the group query below).
     const unpaidTimeOffByEmp = new Map<string, number>();
@@ -5344,10 +5422,21 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         if (arr) arr.push(e.employmentId);
         else groups.set(key, [e.employmentId]);
       }
+      // a32e894e Stage 3 — employments whose counted unpaid days include a leave type naming an unpaid-leave pay
+      // item, read off the same statement; only they (and only then) get the per-item split below.
+      const itemisedEmp = new Set<string>();
       for (const [key, ids] of groups) {
         const [start, end] = key.split('|');
-        const part = await unpaidDaysByEmployment(tx, start, end, ids);
+        const part = await unpaidDaysByEmployment(tx, start, end, ids, false, itemisedEmp);
         for (const [k, v] of part) unpaidByEmp.set(k, v);
+      }
+      if (itemisedEmp.size > 0) {
+        for (const [key, ids] of groups) {
+          const scoped = ids.filter((id) => itemisedEmp.has(id));
+          if (scoped.length === 0) continue;
+          const [start, end] = key.split('|');
+          for (const [k, v] of await unpaidDaysByPayItem(tx, start, end, scoped)) unpaidPayItemDaysByEmp.set(k, v);
+        }
       }
       // f3148da1 Step 5 (R17 gap-fix reinstatement) — UNPAID TIME OFF: for employments whose policy configures
       // a DISTINCT unpaidTimeOffDivisor, also count the PARTIAL-DAY unpaid subset (half-day / hourly requests)
@@ -7876,6 +7965,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // reduced wage) — the treatment a `kind='deduction'` pay code could never have, because a pay code is
       // applied after the statutory calculation. See the item's build note.
       const unpaidDeduction = round2(unpaidLeaveAmount + absentAmount + txnUnpaid);
+      // a32e894e Stage 3 — which named pay item each ringgit of `unpaidLeaveAmount` prints under. Computed AFTER
+      // `unpaidDeduction`, from it and nothing else, so no amount can depend on it.
+      const unpaidParts = unpaidLeavePayItemParts(unpaidLeaveAmount, unpaidDaysAll, unpaidPayItemDaysByEmp.get(e.employmentId) ?? []);
       const normalWage = round2(basic + allowance + overtime); // regular monthly remuneration
       // r382: resolve CASH after the same wage reductions the saved result uses, before any
       // statutory probe. Post-tax deductions do not decide whether an earning exists. Reimbursements
@@ -9189,8 +9281,18 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           // is also its own record (payslipAbsenceLines reads THIS blob, never today's policy), so a slip
           // stamped now keeps its named lines for ever even if the switch is later turned off — which is
           // correct, and another reason not to stamp before the employer has asked for it.
-          ...(deductAbsentDays && !isAdditionalRun && unpaidLeaveAmount > 0
-            ? { unpaidLeave: { days: unpaidDaysAll, amount: unpaidLeaveAmount } }
+          // a32e894e Stage 3 — AND WHEN HR HAS NAMED A DEDUCTION PAY ITEM for a leave type's unpaid leave (its
+          // Payroll Impact tab), that is the employer asking for the line, so it is stamped whether or not the
+          // absence switch is on, with `parts` naming the share each item covers (shared by days, never more than
+          // the line). The amount is `unpaidLeaveAmount`, already inside `unpaidDeduction` above: the statutory
+          // bases, net pay and every total are exactly what they are without the item. No item ⇒ `unpaidParts` is
+          // empty and this is the e2632276 stamp, byte for byte.
+          ...(!isAdditionalRun && unpaidLeaveAmount > 0 && (deductAbsentDays || unpaidParts.length > 0)
+            ? {
+                unpaidLeave: unpaidParts.length > 0
+                  ? { days: unpaidDaysAll, amount: unpaidLeaveAmount, parts: unpaidParts }
+                  : { days: unpaidDaysAll, amount: unpaidLeaveAmount },
+              }
             : {}),
           ...(deductAbsentDays && !isAdditionalRun && absentAmount > 0
             ? { absent: { days: absentDays, amount: absentAmount } }

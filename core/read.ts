@@ -138,6 +138,7 @@ import {
   // identical; the AS-OF is not — see mayAppearInApplyMenu.
   type ProbationEligibility,
 } from './leave';
+import { carryPolicyForOpening } from './leave-table-carry';
 import {
   buildTemplateEntitlementResolver,
   emptyTemplateEntitlementResolver,
@@ -1979,6 +1980,8 @@ export function listLeaveTypes(
         hrRemarkRequired: leaveType.hrRemarkRequired,
         // Unpaid payroll-impact: gates the on-approval payroll signal — feeds the admin "Payroll impact" sub-form.
         sendToPayroll: leaveType.sendToPayroll,
+        // a32e894e Stage 3 — the deduction pay item unpaid leave of this type prints under (Payroll Impact tab).
+        unpaidPayItemId: leaveType.unpaidPayItemId,
         // Configurable backdated-leave restriction (0133): feeds the admin panel's "Backdating limit (days)"
         // input (MUST be projected here or the input renders empty on every reload — "my setting didn't save").
         backdatingLimitDays: leaveType.backdatingLimitDays,
@@ -5379,7 +5382,9 @@ export async function leaveEntitlementBreakdownTx(
     // sentence names the very band `eligibleDays` below was read from, measured at the SAME date (cycle start).
     const serviceYearsAtCycleStart = serviceYearsAt(emp.hiredOn, cycleStart);
     const band = templates.bandFor(employmentId, leaveTypeId, serviceYearsAtCycleStart);
-    const policy = applyLeaveTypeRules(policyForDatedReader(band, type), type);
+    // a32e894e Stage 2 — the carry the cycle opening at `cycleStart` posted: the employee's table's once HR
+    // confirmed the type for that year, the leave type's otherwise (the same switch the engine asks).
+    const policy = carryPolicyForOpening(applyLeaveTypeRules(policyForDatedReader(band, type), type), band, type, cycleStart);
     // 31e39d74 — the WINNER, not just its band. `bandFor` above returns null both when nothing is
     // configured and when the employee's service length falls outside every band of a table that DOES
     // apply to them; only `winnerFor` separates "no table" from "a table with no band for you", and the

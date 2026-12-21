@@ -8996,6 +8996,13 @@
       "when": 1795495010280,
       "tag": "10280_ai_team_efficiency",
       "breakpoints": true
+    },
+    {
+      "idx": 13750,
+      "version": "7",
+      "when": 1795495010350,
+      "tag": "10350_entitlement_table_carry_and_unpaid_pay_item",
+      "breakpoints": true
     }
   ]
 }

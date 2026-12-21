@@ -5309,6 +5309,11 @@ export async function duplicateLeaveType(
       createdAt: _createdAt,
       pendingYearCycleJobId: _pendingJob,
       defaultEntitlementTemplateLineageId: _defaultLineage,
+      // a32e894e Stage 2 — the carry forward switch is a confirmation HR gives one leave type after seeing its
+      // comparison, not a setting: the copy starts on its own carry forward and is confirmed on its own.
+      carryByTableFromYear: _carryFromYear,
+      carryByTableConfirmedAt: _carryConfirmedAt,
+      carryByTableConfirmedBy: _carryConfirmedBy,
       ...settingColumns
     } = getTableColumns(leaveType);
     const [source] = await tx

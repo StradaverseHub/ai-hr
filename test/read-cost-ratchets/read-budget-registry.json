@@ -261,5 +261,8 @@
  "app/control-tower/teams/actions.ts#removeTeamMemberAction": "test/team-settings-db.test.ts",
  "app/control-tower/teams/actions.ts#searchTeamLoginsAction": "test/team-settings-db.test.ts",
  "app/control-tower/teams/efficiency/page.tsx": "test/team-efficiency-10280-scale.test.ts",
- "app/control-tower/teams/efficiency/actions.ts#setStandardTimeAction": "test/team-efficiency-db.test.ts"
+ "app/control-tower/teams/efficiency/actions.ts#setStandardTimeAction": "test/team-efficiency-db.test.ts",
+ "app/admin/leave-config/types/carry-and-payroll-actions.ts#confirmTableCarryAction": "test/table-carry-read-budget-a32e894e.test.ts",
+ "app/admin/leave-config/types/carry-and-payroll-actions.ts#cancelTableCarryAction": "test/table-carry-read-budget-a32e894e.test.ts",
+ "app/admin/leave-config/types/carry-and-payroll-actions.ts#setLeaveTypeUnpaidPayItemAction": "test/table-carry-read-budget-a32e894e.test.ts"
 }
