@@ -100,7 +100,7 @@ describe('the assistant agent goal with a half day on its edge',()=>{
   const source={skill:'leave.apply_for_me',goal:view,offer:[{tool:'preview',name:'leave.preview_application'},{tool:'run',name:'leave.apply'}],steps:[],last:null,resumed:null};
   const request=agentPlannerRequest(source);
   expect(JSON.parse(request.user).goal.halfDayEdge).toBe('first');
-  expect((request.tool.parameters as {properties:{input:{anyOf:{properties:Record<string,{enum?:unknown[]}>}[]}}}).properties.input.anyOf[0].properties.halfDayEdge.enum)
+  expect((request.tool.parameters as unknown as {properties:{input:{anyOf:{properties:Record<string,{enum?:unknown[]}>}[]}}}).properties.input.anyOf[0].properties.halfDayEdge.enum)
    .toEqual(['first','last',null]);
  });
 });
