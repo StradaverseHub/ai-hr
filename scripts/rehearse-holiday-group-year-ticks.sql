@@ -35,48 +35,49 @@
 begin transaction isolation level repeatable read read only;
 -- REHEARSAL BODY START
 with
+-- 10320's own SELECT, verbatim (core/holiday-group-year-ticks.ts).
 tk_new as (
-  SELECT g.tenant_id, g.id AS holiday_group_id, h.id AS holiday_id
-  FROM holiday_group g
-  LEFT JOIN holiday_group p ON p.id = g.parent_group_id
-  JOIN holiday h ON h.tenant_id = g.tenant_id
-  WHERE (
-      h.holiday_group_id = g.id
-      OR (p.id IS NOT NULL AND h.holiday_group_id = p.id)
-      OR EXISTS (
-        SELECT 1 FROM holiday_group_holiday j
-        WHERE j.holiday_id = h.id AND (j.holiday_group_id = g.id OR (p.id IS NOT NULL AND j.holiday_group_id = p.id))
-      )
-      OR (
-        (CASE WHEN g.parent_group_id IS NOT NULL THEN p.archetype ELSE g.archetype END) <> 'custom'
-        AND h.company_id IS NULL AND h.holiday_group_id IS NULL
-        AND (
-          h.state IS NULL
-          OR coalesce(
-            (SELECT bool_or(s.value = h.state::text)
-             FROM jsonb_array_elements_text(
-               CASE WHEN jsonb_typeof(CASE WHEN g.parent_group_id IS NOT NULL THEN p.states ELSE g.states END) = 'array'
-                    THEN (CASE WHEN g.parent_group_id IS NOT NULL THEN p.states ELSE g.states END)
-                    ELSE '[]'::jsonb END) AS s(value)),
-            false)
-        )
+SELECT g.tenant_id, g.id AS holiday_group_id, h.id AS holiday_id
+FROM holiday_group g
+LEFT JOIN holiday_group p ON p.id = g.parent_group_id
+JOIN holiday h ON h.tenant_id = g.tenant_id
+WHERE (
+    h.holiday_group_id = g.id
+    OR (p.id IS NOT NULL AND h.holiday_group_id = p.id)
+    OR EXISTS (
+      SELECT 1 FROM holiday_group_holiday j
+      WHERE j.holiday_id = h.id AND (j.holiday_group_id = g.id OR (p.id IS NOT NULL AND j.holiday_group_id = p.id))
+    )
+    OR (
+      (CASE WHEN g.parent_group_id IS NOT NULL THEN p.archetype ELSE g.archetype END) <> 'custom'
+      AND h.company_id IS NULL AND h.holiday_group_id IS NULL
+      AND (
+        h.state IS NULL
+        OR coalesce(
+          (SELECT bool_or(s.value = h.state::text)
+           FROM jsonb_array_elements_text(
+             CASE WHEN jsonb_typeof(CASE WHEN g.parent_group_id IS NOT NULL THEN p.states ELSE g.states END) = 'array'
+                  THEN (CASE WHEN g.parent_group_id IS NOT NULL THEN p.states ELSE g.states END)
+                  ELSE '[]'::jsonb END) AS s(value)),
+          false)
       )
     )
-    AND (
-      EXISTS (
-        SELECT 1 FROM holiday gz
-        WHERE gz.tenant_id = h.tenant_id AND gz.country = h.country
-          AND gz.company_id IS NULL AND gz.holiday_group_id IS NULL
-          AND gz.holiday_date >= date_trunc('year', h.holiday_date)::date
-          AND gz.holiday_date < (date_trunc('year', h.holiday_date) + interval '1 year')::date
-      )
-      OR EXISTS (
-        SELECT 1 FROM holiday_group_holiday oj JOIN holiday oh ON oh.id = oj.holiday_id
-        WHERE oj.holiday_group_id = g.id AND oh.country = h.country
-          AND oh.holiday_date >= date_trunc('year', h.holiday_date)::date
-          AND oh.holiday_date < (date_trunc('year', h.holiday_date) + interval '1 year')::date
-      )
+  )
+  AND (
+    EXISTS (
+      SELECT 1 FROM holiday gz
+      WHERE gz.tenant_id = h.tenant_id AND gz.country = h.country
+        AND gz.company_id IS NULL AND gz.holiday_group_id IS NULL
+        AND gz.holiday_date >= date_trunc('year', h.holiday_date)::date
+        AND gz.holiday_date < (date_trunc('year', h.holiday_date) + interval '1 year')::date
     )
+    OR EXISTS (
+      SELECT 1 FROM holiday_group_holiday oj JOIN holiday oh ON oh.id = oj.holiday_id
+      WHERE oj.holiday_group_id = g.id AND oh.country = h.country
+        AND oh.holiday_date >= date_trunc('year', h.holiday_date)::date
+        AND oh.holiday_date < (date_trunc('year', h.holiday_date) + interval '1 year')::date
+    )
+  )
 ),
 -- 10320's rows with what the counts need.
 ov as (
