@@ -43,6 +43,7 @@ import {
   type ToilAccrualSource,
   type ToilAccrualStatus,
   type ToilExpiryAction,
+  type ToilExpiryBasis,
   type ToilExpiryUnit,
   type ToilReplacementLeaveFrom,
   type ToilWorkedDayKind,
@@ -145,7 +146,7 @@ export class ToilOrdinaryWorkingDayError extends ToilNotEligibleError {
   readonly dates: string[];
   constructor(dates: string[]) {
     super(
-      `Only a rest day, off day or public holiday can earn a Leave Credit. ${dates.join(', ')} ${
+      `Only a rest day, off day or public holiday can earn a Replacement Credit. ${dates.join(', ')} ${
         dates.length === 1 ? 'is an ordinary working day' : 'are ordinary working days'
       } for this employee.`,
     );
@@ -168,7 +169,7 @@ export class ToilExtendedHoursBelowThresholdError extends ToilNotEligibleError {
   readonly halfDayMinutes: number;
   constructor(date: string, countedMinutes: number, halfDayMinutes: number) {
     super(
-      `${date} is an ordinary working day. Extended hours after the scheduled shift end earn a Leave Credit only from ${halfDayMinutes} minutes; this day counted ${countedMinutes}.`,
+      `${date} is an ordinary working day. Extended hours after the scheduled shift end earn a Replacement Credit only from ${halfDayMinutes} minutes; this day counted ${countedMinutes}.`,
     );
     this.name = 'ToilExtendedHoursBelowThresholdError';
     this.countedMinutes = countedMinutes;
@@ -271,6 +272,101 @@ export function resolveExpiry(
   return (policy.expiryUnit ?? 'days') === 'months'
     ? addMonths(grantDate, policy.expiryMonths ?? 3)
     : addDays(grantDate, policy.expiryDays);
+}
+
+/**
+ * 29246f3d stage 2 · THE ONE PLACE the company's Expiry Date Basis picks the date `resolveExpiry` counts from.
+ *
+ *  · 'approval_date' (the default, and every company's setting on release: owner decision D3) — the approval day,
+ *    the 00307068 rule, so an unchanged company's expiry is byte-identical to before;
+ *  · 'worked_date' — the day the overtime was worked;
+ *  · 'applied_date' — the day the employee applied (`requested_on`). Where nobody applied (a manager's roster
+ *    election, an HR-added credit) the caller passes the worked date, the only date in evidence: the same
+ *    fallback `requested_on` itself already records.
+ *
+ * Pure: the caller has already reduced the approval instant to a Kuala Lumpur date.
+ */
+export function expiryAnchor(
+  policy: { expiryBasis?: ToilExpiryBasis | null },
+  dates: { workedDate: string; requestedOn: string; approvedOnDate: string },
+): string {
+  switch (policy.expiryBasis ?? 'approval_date') {
+    case 'worked_date':
+      return dates.workedDate;
+    case 'applied_date':
+      return dates.requestedOn;
+    default:
+      return dates.approvedOnDate;
+  }
+}
+export const TOIL_EXPIRY_BASES: readonly ToilExpiryBasis[] = ['approval_date', 'worked_date', 'applied_date'];
+
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "01-Jun", with the year added when it differs from the reference year ("01-Jun-2025"). */
+function shortDay(date: string, referenceYear: string): string {
+  const [y, m, d] = date.split('-');
+  return `${d}-${SHORT_MONTHS[Number(m) - 1]}${y === referenceYear ? '' : `-${y}`}`;
+}
+
+/**
+ * 29246f3d stage 2 · owner decision D2 (21 December 2026): a credit whose expiry, counted from the company's basis,
+ * falls BEFORE the day it is approved is not granted. Nothing is written, so the day's overtime stays payable exactly
+ * as for any rejected credit. HR can still add it by hand with an expiry they type (the override skips this check).
+ *
+ * Extends `ToilNotEligibleError`, so `maybeAutoAccrueOnApprovalTx` swallows it (an attendance approval is never
+ * blocked by its credit) and every existing not-eligible surface shows the sentence. Carries every expired date, so
+ * an approval covering several dates can be refused as a whole naming all of them (no partial grant).
+ */
+export class ToilCreditExpiredOnApprovalError extends ToilNotEligibleError {
+  readonly expired: readonly { workedDate: string; expiresOn: string }[];
+  readonly approvedOnDate: string;
+  constructor(
+    expired: readonly { workedDate: string; expiresOn: string }[],
+    approvedOnDate: string,
+    /** Name each worked date even when only one expired: the grant covered several dates. */
+    opts: { listDates?: boolean } = {},
+  ) {
+    const year = approvedOnDate.slice(0, 4);
+    const one = expired.length === 1;
+    super(
+      one && !opts.listDates
+        ? `Under this company's rule this credit expired on ${shortDay(expired[0].expiresOn, year)}. Reject it, or HR can add it by hand with its own expiry date.`
+        : `Under this company's rule the ${one ? 'credit' : 'credits'} for ${expired
+            .map((e) => `${shortDay(e.workedDate, year)} (expired on ${shortDay(e.expiresOn, year)})`)
+            .join(', ')} ${one ? 'has' : 'have'} already expired, so nothing in this request is granted. Reject it, or HR can add ${
+            one ? 'it by hand with its own expiry date' : 'them by hand with their own expiry dates'
+          }.`,
+    );
+    this.name = 'ToilCreditExpiredOnApprovalError';
+    this.expired = expired.map((e) => ({ ...e }));
+    this.approvedOnDate = approvedOnDate;
+  }
+}
+/**
+ * Run one grant per date and refuse the whole set when any of them had already expired on approval: every expired
+ * date is collected first, then one error names them all. Only `ToilCreditExpiredOnApprovalError` is collected (it is
+ * thrown before the executor writes anything); every other refusal still stops at once. The caller's transaction rolls
+ * back on the throw, so nothing from the other dates survives either.
+ */
+export async function grantEachOrRefuseExpired<T, R>(
+  items: readonly T[],
+  grant: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = [];
+  const expired: { workedDate: string; expiresOn: string }[] = [];
+  let approvedOnDate = '';
+  for (const item of items) {
+    try {
+      results.push(await grant(item));
+    } catch (e) {
+      if (!(e instanceof ToilCreditExpiredOnApprovalError)) throw e;
+      expired.push(...e.expired);
+      approvedOnDate = e.approvedOnDate;
+    }
+  }
+  if (expired.length > 0)
+    throw new ToilCreditExpiredOnApprovalError(expired, approvedOnDate, { listDates: items.length > 1 });
+  return results;
 }
 // premium_equivalent banks the worked time uplifted by the day-type OT multiplier (itself contractual for
 // TOIL; the exact EA ½/1-day rest-day rule governs cash pay, not in-lieu banking).
@@ -384,6 +480,9 @@ export type ToilPolicyInput = {
   expiryUnit?: ToilExpiryUnit;
   /** The count when the unit is 'months'. Ignored — but preserved — when the unit is 'days'. */
   expiryMonths?: number;
+  /** 29246f3d stage 2: the date the period is counted from. Omitted ⇒ the stored basis is kept (a new row gets
+   *  'approval_date', today's rule). */
+  expiryBasis?: ToilExpiryBasis;
   /** Employee-submitted requests. OFF by default; enforced server-side, never only in the UI. */
   employeeRequestEnabled?: boolean;
   /** RECORDED ONLY — nothing validates against it and the page says so on screen. */
@@ -474,6 +573,8 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
   const expiryMonths = p.expiryMonths ?? 3;
   if (!Number.isInteger(expiryMonths) || expiryMonths < 1 || expiryMonths > 24)
     throw new Error('Expiry months must be a whole number between 1 and 24.');
+  if (p.expiryBasis !== undefined && !TOIL_EXPIRY_BASES.includes(p.expiryBasis))
+    throw new Error('Choose an expiry date basis: Approval Date, Overtime Date or Applied Date.');
   // ── r334 928f0454 · the extended-hours thresholds, VALIDATED HERE because this is the only writer ────
   //
   // Bounded at one calendar day (1440) rather than at an OT-hours ceiling: the figure being described is a
@@ -516,6 +617,8 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
         carryForwardAtYearEnd: p.carryForwardAtYearEnd,
         expiryUnit: p.expiryUnit ?? 'days',
         expiryMonths,
+        // 29246f3d stage 2: a new row with no basis gets today's rule (also the column default).
+        expiryBasis: p.expiryBasis ?? 'approval_date',
         employeeRequestEnabled: p.employeeRequestEnabled ?? false,
         replacementLeaveFrom: p.replacementLeaveFrom ?? 'overtime',
         requestEligibility,
@@ -542,6 +645,9 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
           // update is the single most repeatable bug on this function — 0113 left the note; this obeys it.
           expiryUnit: p.expiryUnit ?? 'days',
           expiryMonths,
+          // 29246f3d stage 2 — IN THE UPDATE SET, and PRESERVED WHEN OMITTED like replacementLeaveFrom: a caller that
+          // predates the setting (module install, older tests) must not silently move a company back to Approval Date.
+          ...(p.expiryBasis !== undefined ? { expiryBasis: p.expiryBasis } : {}),
           employeeRequestEnabled: p.employeeRequestEnabled ?? false,
           // 3fb1a611 (r299) — PRESERVED WHEN OMITTED, the one exception to this upsert's full-replace
           // contract. The Leave Credit Rules tab no longer shows "Replacement leave from" (nothing reads it),
@@ -588,6 +694,7 @@ export type ToilPolicyView = Omit<
   ToilPolicyInput,
   | 'expiryUnit'
   | 'expiryMonths'
+  | 'expiryBasis'
   | 'employeeRequestEnabled'
   | 'replacementLeaveFrom'
   | 'requestEligibility'
@@ -600,6 +707,7 @@ export type ToilPolicyView = Omit<
   isDefault: boolean;
   expiryUnit: ToilExpiryUnit;
   expiryMonths: number;
+  expiryBasis: ToilExpiryBasis;
   employeeRequestEnabled: boolean;
   replacementLeaveFrom: ToilReplacementLeaveFrom;
   requestEligibility: ReplacementRequestEligibility | null;
@@ -624,6 +732,8 @@ const POLICY_DEFAULTS = {
   // would render one thing and save another.
   expiryUnit: 'days' as ToilExpiryUnit,
   expiryMonths: 3,
+  // 29246f3d stage 2 — MUST match the column default in migration 10310.
+  expiryBasis: 'approval_date' as ToilExpiryBasis,
   employeeRequestEnabled: false,
   replacementLeaveFrom: 'overtime' as ToilReplacementLeaveFrom,
   requestEligibility: null as ReplacementRequestEligibility | null,
@@ -656,6 +766,7 @@ export function listToilPolicies(ctx: SessionContext, companyIds: string[]): Pro
             carryForwardAtYearEnd: r.carryForwardAtYearEnd,
             expiryUnit: r.expiryUnit,
             expiryMonths: r.expiryMonths,
+            expiryBasis: r.expiryBasis,
             employeeRequestEnabled: r.employeeRequestEnabled,
             replacementLeaveFrom: r.replacementLeaveFrom,
             requestEligibility: r.requestEligibility ?? null,
@@ -1104,16 +1215,16 @@ export async function bankToilCreditTx(
   if(dated){const [entity]=await tx.select({country:company.country}).from(company).where(eq(company.id,dated.companyId)).limit(1);
     if(!entity||entity.country!==p.country)throw new ToilNotEligibleError('The dated source country changed.');}
   const formula=dated?{kind:'legacy' as const}:await provenToilDurationTx(tx,ctx,p.employmentId,p.workedDate,p.formulaClaimWindow);
-  if(formula.kind==='formula'&&p.workedDayKind!==formula.recordedWorkedDayKind)throw new ToilNotEligibleError('Leave Credit day classification must match the recorded Attendance calculation.');
-  if(formula.kind==='formula'&&(p.companyId!==formula.companyId||!Number.isSafeInteger(p.otMinutes)||p.otMinutes<0||p.otMinutes>formula.minutes))throw new ToilNotEligibleError('The Leave Credit must use the proven source company and a reviewed subset of its current formula duration.');
-  if(formula.kind==='formula'&&p.workedDayKind==='workday'&&(formula.afterShiftMinutes===null||p.otMinutes>formula.afterShiftMinutes))throw new ToilNotEligibleError('Extended Leave Credit must be a reviewed subset of the recorded post-shift formula duration.');
+  if(formula.kind==='formula'&&p.workedDayKind!==formula.recordedWorkedDayKind)throw new ToilNotEligibleError('Replacement Credit day classification must match the recorded Attendance calculation.');
+  if(formula.kind==='formula'&&(p.companyId!==formula.companyId||!Number.isSafeInteger(p.otMinutes)||p.otMinutes<0||p.otMinutes>formula.minutes))throw new ToilNotEligibleError('The Replacement Credit must use the proven source company and a reviewed subset of its current formula duration.');
+  if(formula.kind==='formula'&&p.workedDayKind==='workday'&&(formula.afterShiftMinutes===null||p.otMinutes>formula.afterShiftMinutes))throw new ToilNotEligibleError('Extended Replacement Credit must be a reviewed subset of the recorded post-shift formula duration.');
   // Counted subsets already passed through the canonical break/grace/tier owner. Never expand them here.
   if(formula.kind==='formula'&&await payrollStartedForDatesTx(tx,[p.workedDate,
     ...(formula.audit.datedAllocations??[]).filter(part=>part.minutes>0).map(part=>part.date)]))
-    throw new ToilNotEligibleError('Payroll for this worked period has already started. Release and remove an unfinalized draft run before electing Leave Credit; closed Payroll cannot be changed.');
+    throw new ToilNotEligibleError('Payroll for this worked period has already started. Release and remove an unfinalized draft run before electing Replacement Credit; closed Payroll cannot be changed.');
 
   if(dated&&await payrollStartedForDatesTx(tx,[p.workedDate,...dated.parts.map(part=>part.date)]))
-    throw new ToilNotEligibleError('Payroll for this worked period has already started. Release and remove an unfinalized draft run before electing Leave Credit; closed Payroll cannot be changed.');
+    throw new ToilNotEligibleError('Payroll for this worked period has already started. Release and remove an unfinalized draft run before electing Replacement Credit; closed Payroll cannot be changed.');
 
   // 2 · the company policy must be enabled.
   const [policy] = await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId, p.companyId)).limit(1);
@@ -1189,6 +1300,8 @@ export async function bankToilCreditTx(
   // It can only ever LENGTHEN a credit's life: approval never precedes the day worked, so approvedOn::date
   // is always on or after workedDate and the resulting expiry is always on or after the old one. Nobody
   // loses a day. Migration 0354 applies the same one-way rule to rows already banked, via GREATEST.
+  // 29246f3d stage 2: that holds for the default basis, Approval Date. A company that chooses Overtime Date or Applied
+  // Date counts from an earlier day on purpose, and a credit already expired on approval is refused below.
   //
   // 296fc027 · the period is now a NUMBER PLUS A UNIT, and `resolveExpiry` is the only reader of the three
   // columns that carry it. Still frozen onto the accrual below and never re-derived, so changing the
@@ -1197,9 +1310,6 @@ export async function bankToilCreditTx(
   // r299 fix pass — a date from an instant goes through todayInKualaLumpur (CLAUDE.md §8): the UTC date froze
   // an expiry one day early for any approval between midnight and 08:00 in Malaysia.
   const approvedOnDate = todayInKualaLumpur(approvedOn);
-  // 3fb1a611: HR may type the expiry on the Add Leave Credit form (validated by the caller); every other path
-  // resolves it from the policy exactly as before.
-  const expiresOn = p.expiresOnOverride ?? resolveExpiry(approvedOnDate, policy);
 
   // 00307068 · the REQUEST date, which is a different question with two honest answers.
   //  • auto path — the employee really did ask: the attendance correction they filed IS the request, so its
@@ -1215,6 +1325,16 @@ export async function bankToilCreditTx(
   //  • 296fc027 employee path — there IS a request, and it is the replacement-leave request the employee
   //    filed. Its submission date is passed in, for the same reason the auto path passes its own.
   const requestedOn = p.requestedOn ?? p.workedDate;
+  // 3fb1a611: HR may type the expiry on the Add Replacement Credit form (validated by the caller); every other path
+  // resolves it from the policy. 29246f3d stage 2: counted from the company's Expiry Date Basis (`expiryAnchor`);
+  // 'approval_date', every company's setting on release, is the approval day exactly as before.
+  const expiryAnchorOn = expiryAnchor(policy, { workedDate: p.workedDate, requestedOn, approvedOnDate });
+  const expiresOn = p.expiresOnOverride ?? resolveExpiry(expiryAnchorOn, policy);
+  // Owner decision D2: a credit already expired on its approval day is refused before anything is written, so the
+  // day's overtime stays payable. Never reached under 'approval_date' (the period is at least one day). HR's typed
+  // expiry is HR's own decision and is not second-guessed here.
+  if (p.expiresOnOverride === undefined && expiresOn < approvedOnDate)
+    throw new ToilCreditExpiredOnApprovalError([{ workedDate: p.workedDate, expiresOn }], approvedOnDate);
   // Phase-B #14: premium_equivalent banking for a First-Schedule employee can over/under-bank vs the exact
   // s.60(3) split-rule cash — flag the risk (the convert-to-pay path still reconciles to the exact statutory
   // entitlement; this surfaces the divergence at the banking decision).
@@ -1295,6 +1415,10 @@ export async function bankToilCreditTx(
       eligible,
       forcedConvertOnExpiry: eligible,
       expiresOn,
+      // 29246f3d stage 2 · AUDIT ONLY: the basis the expiry was counted from and the date it picked (absent when HR
+      // typed the expiry, which then owes nothing to either).
+      expiryBasis: policy.expiryBasis,
+      ...(p.expiresOnOverride === undefined ? { expiryAnchorOn } : { expiresOnTypedByHr: true }),
       carryForwardAtYearEnd: policy.carryForwardAtYearEnd,
       // 3fb1a611: which path minted it, the day that earned it, the ledger row it wrote and — for a
       // hand-added credit — the reason HR gave.
@@ -2321,10 +2445,10 @@ export async function previewLeaveCredit(
   ctx: SessionContext,
   p: { employmentId: string; workedDate: string; approvedOn?: Date },
 ): Promise<LeaveCreditPreview> {
-  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may add a Leave Credit.');
+  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may add a Replacement Credit.');
   if (!ISO_DATE.test(p.workedDate)) throw new LeaveCreditError('Enter a valid date worked.');
   return withTenant(ctx, async (tx) => {
-    await assertAdminForEmploymentTx(tx, p.employmentId, 'add a Leave Credit');
+    await assertAdminForEmploymentTx(tx, p.employmentId, 'add a Replacement Credit');
     const [emp] = await tx
       .select({ companyId: employment.companyId, country: company.country, personId: employment.personId })
       .from(employment)
@@ -2332,7 +2456,7 @@ export async function previewLeaveCredit(
       .where(eq(employment.id, p.employmentId))
       .limit(1);
     if (!emp) throw new LeaveCreditError('That employee could not be found.');
-    assertNotOwnRecord(ctx, emp.personId, 'add a Leave Credit');
+    assertNotOwnRecord(ctx, emp.personId, 'add a Replacement Credit');
     const formula=await provenToilDurationTx(tx,ctx,p.employmentId,p.workedDate);
     if(formula.kind==='formula'){emp.companyId=formula.companyId;emp.country=formula.country;}
     const kind = formula.kind==='formula'?formula.recordedWorkedDayKind:await resolveWorkedDayKindTx(tx, p.employmentId, p.workedDate);
@@ -2364,7 +2488,11 @@ export async function previewLeaveCredit(
       overtimeMinutes: formula.kind==='formula'?formula.minutes:await overtimeMinutesOnTx(tx, p.employmentId, p.workedDate),
       // The same arithmetic bankToilCreditTx applies on save (approval instant → resolveExpiry), so the date
       // the form pre-fills is the date an untouched save freezes.
-      defaultExpiresOn: policy?.enabled ? resolveExpiry(approvedOnDate, policy) : null,
+      // 29246f3d stage 2: counted from the company's basis; nobody applied for an HR-added credit, so Applied Date is the
+      // date worked here, as on save.
+      defaultExpiresOn: policy?.enabled
+        ? resolveExpiry(expiryAnchor(policy, { workedDate: p.workedDate, requestedOn: p.workedDate, approvedOnDate }), policy)
+        : null,
       policyEnabled: policy?.enabled === true,
       firstSchedule: await firstScheduleEligibleTx(tx, { employmentId: p.employmentId, country: emp.country, asOf: p.workedDate }),
       allowFirstSchedule: policy?.allowFirstScheduleEligible === true,
@@ -2417,14 +2545,14 @@ export async function grantLeaveCredit(
 ): Promise<GrantLeaveCreditResult> {
   p=structuredClone(p);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
-  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may add a Leave Credit.');
+  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may add a Replacement Credit.');
   assertModuleEnabled(ctx, 'toil');
   const today = p.today ?? todayInKualaLumpur();
   const days = round2(Number(p.days));
   if (!Number.isFinite(days) || days <= 0 || days > 366)
     throw new LeaveCreditError('The credit amount must be more than 0 and no more than 366 days.');
   const reason = p.reason?.trim();
-  if (!reason) throw new LeaveCreditError('A reason is required when adding a Leave Credit.');
+  if (!reason) throw new LeaveCreditError('A reason is required when adding a Replacement Credit.');
   if (!ISO_DATE.test(p.workedDate ?? '')) throw new LeaveCreditError('Enter the date worked.');
   if (p.workedDate > today) throw new LeaveCreditError('The date worked cannot be in the future.');
   const expiresOn = p.expiresOn?.trim() || undefined;
@@ -2435,7 +2563,7 @@ export async function grantLeaveCredit(
 
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
-    await assertAdminForEmploymentTx(tx, p.employmentId, 'add a Leave Credit');
+    await assertAdminForEmploymentTx(tx, p.employmentId, 'add a Replacement Credit');
     // This command can create the replacement catalogue type as well as bank credit.
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     await lockLeaveDependenciesTx(tx,ctx.tenantId,[p.employmentId]);
@@ -2452,7 +2580,7 @@ export async function grantLeaveCredit(
       .where(eq(employment.id, p.employmentId))
       .limit(1);
     if (!emp) throw new LeaveCreditError('That employee could not be found.');
-    assertNotOwnRecord(ctx, emp.personId, 'add a Leave Credit');
+    assertNotOwnRecord(ctx, emp.personId, 'add a Replacement Credit');
     // r299 fix pass — a credit is for a day the employee WORKED for this employment.
     if (p.workedDate < emp.hiredOn || (emp.terminatedOn != null && p.workedDate > emp.terminatedOn)) {
       throw new LeaveCreditError(`The date worked must fall within this employee's service (${emp.hiredOn} onwards${emp.terminatedOn ? `, until ${emp.terminatedOn}` : ''}).`);
@@ -2483,7 +2611,7 @@ export async function grantLeaveCredit(
       }
       if (days !== extended.days) {
         throw new LeaveCreditError(
-          `${p.workedDate} is an ordinary working day: its extended hours earn exactly ${extended.days} day. A Leave Credit for a working day cannot be more or less than the hours worked past the scheduled shift end allow.`,
+          `${p.workedDate} is an ordinary working day: its extended hours earn exactly ${extended.days} day. A Replacement Credit for a working day cannot be more or less than the hours worked past the scheduled shift end allow.`,
         );
       }
       extendedCounted = extended.countedMinutes;
@@ -2563,7 +2691,7 @@ export async function leaveCreditGrantContext(
   ctx: SessionContext,
   p: { employmentId: string; today?: string },
 ): Promise<LeaveCreditGrantContext> {
-  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may add a Leave Credit.');
+  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may add a Replacement Credit.');
   return withTenant(ctx, (tx) => leaveCreditGrantContextTx(tx, ctx, p));
 }
 
@@ -2573,10 +2701,10 @@ export async function leaveCreditGrantContextTx(
   ctx: SessionContext,
   p: { employmentId: string; today?: string },
 ): Promise<LeaveCreditGrantContext> {
-  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may add a Leave Credit.');
+  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may add a Replacement Credit.');
   const today = p.today ?? todayInKualaLumpur();
   {
-    await assertAdminForEmploymentTx(tx, p.employmentId, 'add a Leave Credit');
+    await assertAdminForEmploymentTx(tx, p.employmentId, 'add a Replacement Credit');
     const [emp] = await tx
       .select({ companyId: employment.companyId, country: company.country, personId: employment.personId })
       .from(employment)
@@ -2648,9 +2776,9 @@ export function leaveCreditClaimReview(ctx:SessionContext,p:{employmentId:string
   return withTenant(ctx,tx=>leaveCreditClaimReviewTx(tx,ctx,p));
 }
 export function leaveCreditGrantClaimReview(ctx:SessionContext,p:{employmentId:string;workedDate:string;claimStart?:string;claimEnd?:string}) {
-  if(!isAdminCtx(ctx))throw new ToilSweepForbiddenError('Only an HR administrator may add a Leave Credit.');
+  if(!isAdminCtx(ctx))throw new ToilSweepForbiddenError('Only an HR administrator may add a Replacement Credit.');
   if(!ISO_DATE.test(p.workedDate))return Promise.resolve<LeaveCreditClaimReview>({basis:'unavailable',reason:'unavailable'});
-  return withTenant(ctx,async tx=>{await assertAdminForEmploymentTx(tx,p.employmentId,'review a Leave Credit');return leaveCreditClaimReviewTx(tx,ctx,p);});
+  return withTenant(ctx,async tx=>{await assertAdminForEmploymentTx(tx,p.employmentId,'review a Replacement Credit');return leaveCreditClaimReviewTx(tx,ctx,p);});
 }
 
 /**
@@ -2669,7 +2797,7 @@ export async function leaveCreditGrantDayFacts(
   ctx: SessionContext,
   p: { employmentId: string; workedDate: string },
 ): Promise<LeaveCreditGrantDayFacts> {
-  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may add a Leave Credit.');
+  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may add a Replacement Credit.');
   if (!ISO_DATE.test(p.workedDate)) throw new LeaveCreditError('Enter a valid date worked.');
   return withTenant(ctx, (tx) => leaveCreditGrantDayFactsTx(tx, ctx, p));
 }
@@ -2680,10 +2808,10 @@ export async function leaveCreditGrantDayFactsTx(
   ctx: SessionContext,
   p: { employmentId: string; workedDate: string },
 ): Promise<LeaveCreditGrantDayFacts> {
-  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may add a Leave Credit.');
+  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may add a Replacement Credit.');
   if (!ISO_DATE.test(p.workedDate)) throw new LeaveCreditError('Enter a valid date worked.');
   {
-    await assertAdminForEmploymentTx(tx, p.employmentId, 'add a Leave Credit');
+    await assertAdminForEmploymentTx(tx, p.employmentId, 'add a Replacement Credit');
 
     const dated=await provenDatedToilQualificationTx(tx,ctx,{employmentId:p.employmentId,date:p.workedDate,mixedOnly:true});
     const formula=dated?{kind:'legacy' as const}:await provenToilDurationTx(tx,ctx,p.employmentId,p.workedDate);
@@ -2794,11 +2922,11 @@ export async function grantLeaveCreditRowsTx(
 ): Promise<GrantLeaveCreditRowsResult> {
   p=structuredClone(p);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
-  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may add a Leave Credit.');
+  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may add a Replacement Credit.');
   assertModuleEnabled(ctx, 'toil');
   const today = p.today ?? todayInKualaLumpur();
   const reason = p.reason?.trim();
-  if (!reason) throw new LeaveCreditError('A reason is required when adding a Leave Credit.');
+  if (!reason) throw new LeaveCreditError('A reason is required when adding a Replacement Credit.');
   if (!p.rows || p.rows.length === 0) throw new LeaveCreditError('Add at least one date worked.');
   for (const r of p.rows) {
     if (!ISO_DATE.test(r.workedDate ?? '')) throw new LeaveCreditError('Enter the date worked for every row.');
@@ -2816,7 +2944,7 @@ export async function grantLeaveCreditRowsTx(
 
   {
     await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
-    await assertAdminForEmploymentTx(tx, p.employmentId, 'add a Leave Credit');
+    await assertAdminForEmploymentTx(tx, p.employmentId, 'add a Replacement Credit');
     // This command can create the replacement catalogue type as well as bank credit.
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     await lockLeaveDependenciesTx(tx,ctx.tenantId,[p.employmentId]);
@@ -2833,7 +2961,7 @@ export async function grantLeaveCreditRowsTx(
       .where(eq(employment.id, p.employmentId))
       .limit(1);
     if (!emp) throw new LeaveCreditError('That employee could not be found.');
-    assertNotOwnRecord(ctx, emp.personId, 'add a Leave Credit');
+    assertNotOwnRecord(ctx, emp.personId, 'add a Replacement Credit');
     const outside = dates.filter((d) => d < emp.hiredOn || (emp.terminatedOn != null && d > emp.terminatedOn));
     if (outside.length > 0) {
       throw new LeaveCreditError(
@@ -2900,7 +3028,7 @@ export async function grantLeaveCreditRowsTx(
       )
       .orderBy(asc(toilAccrual.workedDate));
     if (already.length > 0) {
-      throw new LeaveCreditError(`This employee already has a Leave Credit for ${already.map((a) => a.workedDate).join(', ')}.`);
+      throw new LeaveCreditError(`This employee already has a Replacement Credit for ${already.map((a) => a.workedDate).join(', ')}.`);
     }
 
     // ⚠️ MONEY (r406 verify D1/D3) — a pending overtime claim or pending Leave Credit request on these dates.
@@ -2925,7 +3053,8 @@ export async function grantLeaveCreditRowsTx(
 
     const out: GrantLeaveCreditRowsResult['rows'] = [];
     let expiresOn = '';
-    for (const d of derived) {
+    // 29246f3d stage 2 (D2): one date already expired on approval refuses the whole set, naming every expired date.
+    await grantEachOrRefuseExpired(derived, async (d) => {
       const overtime = overtimeByDate.get(d.row.workedDate) ?? 0;
       const res = await bankToilCreditTx(tx, ctx, {
         employmentId: p.employmentId,
@@ -2960,7 +3089,7 @@ export async function grantLeaveCreditRowsTx(
         eligibleMinutes: d.countedMinutes,
         overtimeSuppressedMinutes: overtime,
       });
-    }
+    });
     const overtimeDates = out.filter((r) => r.overtimeSuppressedMinutes > 0).map((r) => r.workedDate).sort();
     return {
       rows: out,
@@ -3009,9 +3138,9 @@ export async function reverseLeaveCredit(
 ): Promise<ReverseLeaveCreditResult> {
   p=structuredClone(p);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
-  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may reverse a Leave Credit.');
+  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may reverse a Replacement Credit.');
   const reason = p.reason?.trim();
-  if (!reason) throw new LeaveCreditError('A reason is required when reversing a Leave Credit.');
+  if (!reason) throw new LeaveCreditError('A reason is required when reversing a Replacement Credit.');
   const today = p.today ?? todayInKualaLumpur();
 
   return withTenant(ctx, async (tx) => {
@@ -3019,30 +3148,30 @@ export async function reverseLeaveCredit(
     // Legacy fallback may create the replacement catalogue type. Own configuration first.
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     const [initial] = await tx.select({id:toilAccrual.id,employmentId:toilAccrual.employmentId}).from(toilAccrual).where(eq(toilAccrual.id, p.accrualId)).limit(1);
-    if (!initial) throw new LeaveCreditError('That Leave Credit could not be found.');
-    await assertAdminForEmploymentTx(tx,initial.employmentId,'reverse a Leave Credit');
+    if (!initial) throw new LeaveCreditError('That Replacement Credit could not be found.');
+    await assertAdminForEmploymentTx(tx,initial.employmentId,'reverse a Replacement Credit');
     await lockLeaveDependenciesTx(tx,ctx.tenantId,[initial.employmentId]);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${ctx.tenantId+':'+initial.employmentId},0))`);
     const [acc] = await tx.select().from(toilAccrual).where(eq(toilAccrual.id, initial.id)).limit(1).for('update');
-    if (!acc) throw new LeaveCreditError('That Leave Credit could not be found.');
+    if (!acc) throw new LeaveCreditError('That Replacement Credit could not be found.');
     if(acc.employmentId!==initial.employmentId)throw new LeaveDependencyUnavailable();
-    await assertAdminForEmploymentTx(tx, acc.employmentId, 'reverse a Leave Credit');
+    await assertAdminForEmploymentTx(tx, acc.employmentId, 'reverse a Replacement Credit');
     const [owner] = await tx
       .select({ personId: employment.personId })
       .from(employment)
       .where(eq(employment.id, acc.employmentId))
       .limit(1);
-    assertNotOwnRecord(ctx, owner?.personId, 'reverse a Leave Credit');
-    if (acc.status === 'reversed') throw new LeaveCreditError('That Leave Credit has already been reversed.');
+    assertNotOwnRecord(ctx, owner?.personId, 'reverse a Replacement Credit');
+    if (acc.status === 'reversed') throw new LeaveCreditError('That Replacement Credit has already been reversed.');
     if (acc.status === 'taken' || (acc.status === 'active' && Number(acc.daysTaken) > 0)) {
       throw new LeaveCreditError(
-        'That Leave Credit has been used by Replacement Leave, so it cannot be reversed. Cancel the leave that used it first.',
+        'That Replacement Credit has been used by Replacement Leave, so it cannot be reversed. Cancel the leave that used it first.',
       );
     }
-    if (acc.status === 'lapsed') throw new LeaveCreditError(`That Leave Credit expired on ${acc.expiresOn} and cannot be reversed.`);
+    if (acc.status === 'lapsed') throw new LeaveCreditError(`That Replacement Credit expired on ${acc.expiresOn} and cannot be reversed.`);
     if (acc.status === 'converted_to_pay')
-      throw new LeaveCreditError(`That Leave Credit was paid out when it expired on ${acc.expiresOn} and cannot be reversed.`);
-    if (acc.expiresOn < today) throw new LeaveCreditError(`That Leave Credit expired on ${acc.expiresOn} and cannot be reversed.`);
+      throw new LeaveCreditError(`That Replacement Credit was paid out when it expired on ${acc.expiresOn} and cannot be reversed.`);
+    if (acc.expiresOn < today) throw new LeaveCreditError(`That Replacement Credit expired on ${acc.expiresOn} and cannot be reversed.`);
     // r299 fix pass — a reversal only puts the overtime back if payroll has not already worked that date out
     // without it. See payrollRunHoldingOvertimeTx.
     const {readOvertimeSettlementForDayTx,readOvertimeToilSettlementDatesTx,releaseOvertimeSettlementTx}=await import('../packs/attendance/service');
@@ -3087,10 +3216,10 @@ export async function reverseLeaveCredit(
       })
       .where(and(eq(toilAccrual.id, acc.id), eq(toilAccrual.status, 'active'), eq(toilAccrual.daysTaken, acc.daysTaken)))
       .returning({ id: toilAccrual.id });
-    if (updated.length !== 1) throw new LeaveCreditError('That Leave Credit changed while it was being reversed. Reload and try again.');
+    if (updated.length !== 1) throw new LeaveCreditError('That Replacement Credit changed while it was being reversed. Reload and try again.');
     // Release only this exact TOIL owner after the canonical accrual is actually reversed in this transaction.
     if(recordedSource?.settlement?.mode==='toil'){
-      if(recordedSource.settlement.toilAccrualId!==acc.id)throw new LeaveCreditError('The recorded overtime claim belongs to another Leave Credit.');
+      if(recordedSource.settlement.toilAccrualId!==acc.id)throw new LeaveCreditError('The recorded overtime claim belongs to another Replacement Credit.');
       await releaseOvertimeSettlementTx(tx,ctx,{settlementId:recordedSource.settlement.id,expectedRevision:recordedSource.settlement.revision,reason});
     }
 
@@ -4390,5 +4519,5 @@ export async function appendReplacementYearClosedMarkersTx(tx: Tx, ctx: SessionC
 /** Attendance cannot rewrite the evidence of a credit still owned by Leave Credits. */
 export async function assertNoDependentAttendanceCreditTx(tx:Tx,employmentId:string,date:string){
   const [credit]=await tx.select({id:toilAccrual.id}).from(toilAccrual).where(and(eq(toilAccrual.employmentId,employmentId),eq(toilAccrual.workedDate,date),ne(toilAccrual.status,'reversed'))).limit(1);
-  if(credit)throw new Error('This day has a dependent Leave Credit. Review and reverse that credit through Leave Credits before correcting this attendance day.');
+  if(credit)throw new Error('This day has a dependent Replacement Credit. Review and reverse that credit through Replacement Credits before correcting this attendance day.');
 }

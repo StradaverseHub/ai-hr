@@ -1,3 +1,17 @@
+# Replacement Credit Expiry Date Basis (board 29246f3d stage 2), 21 December 2026
+
+Reserve `10310_toil_expiry_basis`, journal index `13710`, timestamp `1795495010310`, SQL SHA-256
+`8a4b84bd164dc97ffc9d96e9edd4aac547782b3cae7d197438f7db402d5b922b`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Five-digit numbering. Built on main `0b67a68b18`, whose journal ends at `10270_ai_team_settings` (index
+`13670`); 10280–10300, 10320 and 10330 belong to other builders. Every lower five-digit migration that ships must reach an
+installation before this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission
+must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
+
+Additive: one enum type `toil_expiry_basis` and one column `toil_policy.expiry_basis` (NOT NULL DEFAULT `'approval_date'`, a
+catalogue-only default with no table rewrite, bounded by `lock_timeout`). No backfill, no data change; `toil_accrual.expires_on`
+is untouched. The column is covered by `toil_policy`'s existing row security and table-level grants (0076); no grant, policy,
+trigger or function changes. Applies as the restricted owner. Source reservation only; it carries no deployment authority.
+
 # AI-native phase 1: an AI Centre team's settings, 20 December 2026
 
 Reserve `10270_ai_team_settings`, journal index `13670`, timestamp `1795495010270`, SQL SHA-256

@@ -58,11 +58,11 @@ export class ClaimOverlapError extends Error {
 
 /** Direction 1 — an overtime claim already exists for these dates, so a Leave Credit cannot be claimed. */
 export const OT_BLOCKS_CREDIT_MESSAGE = (dates: string[]) =>
-  `An overtime claim is already open for ${dates.join(', ')}. The same hours cannot be both paid as overtime and banked as a Leave Credit — withdraw the overtime claim, or wait for it to be rejected, before claiming a credit for ${dates.length === 1 ? 'that date' : 'those dates'}.`;
+  `An overtime claim is already open for ${dates.join(', ')}. The same hours cannot be both paid as overtime and banked as a Replacement Credit — withdraw the overtime claim, or wait for it to be rejected, before claiming a credit for ${dates.length === 1 ? 'that date' : 'those dates'}.`;
 
 /** Direction 2 — a Leave Credit claim already exists for these dates, so overtime cannot be claimed. */
 export const CREDIT_BLOCKS_OT_MESSAGE = (dates: string[]) =>
-  `A Leave Credit request is already open for ${dates.join(', ')}. The same hours cannot be both banked as a Leave Credit and paid as overtime — withdraw the Leave Credit request, or wait for it to be rejected, before claiming overtime for ${dates.length === 1 ? 'that date' : 'those dates'}.`;
+  `A Replacement Credit request is already open for ${dates.join(', ')}. The same hours cannot be both banked as a Replacement Credit and paid as overtime — withdraw the Replacement Credit request, or wait for it to be rejected, before claiming overtime for ${dates.length === 1 ? 'that date' : 'those dates'}.`;
 
 /**
  * Which of `dates` already carry a LIVE overtime claim for this employment.
@@ -153,7 +153,7 @@ export async function assertNoCreditClaimForDatesTx(tx: Tx, employmentId: string
 
 /** Direction 2b — the date already holds a banked Leave Credit (from any source), so overtime cannot be claimed. */
 export const CREDIT_BANKED_BLOCKS_OT_MESSAGE = (dates: string[]) =>
-  `${dates.join(', ')} ${dates.length === 1 ? 'is' : 'are'} already credited as a Leave Credit by HR, so overtime cannot also be claimed for ${dates.length === 1 ? 'that date' : 'those dates'}. Ask HR to reverse the credit first if the day should be paid as overtime instead.`;
+  `${dates.join(', ')} ${dates.length === 1 ? 'is' : 'are'} already credited as a Replacement Credit by HR, so overtime cannot also be claimed for ${dates.length === 1 ? 'that date' : 'those dates'}. Ask HR to reverse the credit first if the day should be paid as overtime instead.`;
 
 /**
  * Which of `dates` hold an HR-entered Leave Credit (`hr_manual_grant`), banked and not reversed. Sorted.
@@ -189,7 +189,7 @@ export async function bankedCreditDatesTx(tx: Tx, employmentId: string, dates: s
  * plan's behaviour.
  */
 export const PENDING_CLAIM_BLOCKS_GRANT_MESSAGE = (dates: string[]) =>
-  `${dates.join(', ')} ${dates.length === 1 ? 'has' : 'have'} an overtime claim or a Leave Credit request still waiting for a decision. Approve or reject it first, then add the credit, so the same hours are not lost or counted twice.`;
+  `${dates.join(', ')} ${dates.length === 1 ? 'has' : 'have'} an overtime claim or a Replacement Credit request still waiting for a decision. Approve or reject it first, then add the credit, so the same hours are not lost or counted twice.`;
 
 export async function assertNoPendingClaimForGrantTx(tx: Tx, employmentId: string, dates: string[]): Promise<void> {
   const ot = await liveOvertimeClaimDatesTx(tx, employmentId, dates, ['pending']);

@@ -331,7 +331,7 @@ describe('r406 · HR refusals — each writes nothing', () => {
     await grantLeaveCreditRows(ctx, { employmentId: e.employmentId, rows: [ROWS[1]], reason: 'First', today: TODAY });
     const again = await refusal(grantLeaveCreditRows(ctx, { employmentId: e.employmentId, rows: [ROWS[0], ROWS[1]], reason: 'Again', today: TODAY }));
     expect(again).toBeInstanceOf(LeaveCreditError);
-    expect(again!.message).toMatch(new RegExp(`already has a Leave Credit for ${OFF_DAY}`));
+    expect(again!.message).toMatch(new RegExp(`already has a Replacement Credit for ${OFF_DAY}`));
     const twice = await refusal(grantLeaveCreditRows(ctx, { employmentId: e.employmentId, rows: [ROWS[0], ROWS[0]], reason: 'Twice', today: TODAY }));
     expect(twice).toBeInstanceOf(LeaveCreditError);
     expect(twice!.message).toMatch(/only once/);

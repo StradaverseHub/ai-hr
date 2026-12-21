@@ -263,7 +263,7 @@ describe('D3 · Leave Adjustments on Replacement Leave: main without the module,
     for (const ids of [[rl], [b.annualLeaveTypeId, rl]]) {
       const attempt = adjust(ctx, ids, emp.employmentId);
       await expect(attempt).rejects.toBeInstanceOf(LeaveAdjustmentError);
-      await expect(attempt).rejects.toThrow(/Leave Credit/);
+      await expect(attempt).rejects.toThrow(/Replacement Credit/);
     }
     expect(await rlRows(emp.employmentId, rl)).toHaveLength(0);
     await expect(adjust(ctx, [b.annualLeaveTypeId], emp.employmentId)).resolves.toMatchObject({ written: 1 });
@@ -308,7 +308,7 @@ describe('D3 · Leave import on Replacement Leave: main without the module, refu
     const ctx = await ctxWithToil(true);
     const preview = await validateLeaveImport(ctx, { records });
     expect(preview.rows[0].ok).toBe(false);
-    expect(preview.rows[0].errors.join(' ')).toMatch(/Leave Credit/);
+    expect(preview.rows[0].errors.join(' ')).toMatch(/Replacement Credit/);
     expect(preview.rows[1].ok).toBe(true);
     await commitLeaveImport(ctx, { records });
     expect(await rlRows()).toHaveLength(0);

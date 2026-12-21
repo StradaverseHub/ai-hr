@@ -16,7 +16,7 @@ const f=(name:string,type:FieldType,disclosure:DisclosureClass,meaning:string,ex
 const freeze=<T>(value:T):T=>{if(value&&typeof value==='object'){for(const child of Object.values(value))freeze(child);Object.freeze(value);}return value;};
 
 export const TOIL_ENTITIES:readonly SemanticEntity[]=freeze([
- {id:'leave_credit_request',label:'Leave Credit request',
+ {id:'leave_credit_request',label:'Replacement Credit request',
   meaning:'One of the caller\'s own requests for replacement leave (time off in lieu) for a date they worked, sent for approval. The leave service counts the days; nothing is credited until it is approved.',
   module:'toil',sensitivity:'ordinary',audience:'self',rls:'own_employment',
   owners:['packs/leave/service.ts#replacementRequestAvailability','packs/leave/service.ts#workedDayKindForEmployment','packs/leave/service.ts#leaveCreditClaimReview'],
