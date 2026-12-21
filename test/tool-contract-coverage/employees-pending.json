@@ -1,6 +1,5 @@
 [
  "addEmployeeDocument",
  "deleteEmployeeDocument",
- "replaceEmployeeDocumentContent",
- "updateEmployeeDocumentMeta"
+ "replaceEmployeeDocumentContent"
 ]

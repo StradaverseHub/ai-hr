@@ -59,9 +59,14 @@ const PAYROLL_ADMIN=['payroll.draft_checks','payroll.readiness','payroll.run_gap
 const ALL_PAYROLL=sorted(PAYROLL_OWN,PAYROLL_ADMIN);
 // Time Off In Lieu needs Leave and Attendance (packs/catalog.ts).
 const TOIL={enabledModules:['attendance','toil']};
-// Employees (phase 2, P2-1): a core module, so every administrator has its one read, from Personnel.
-const EMPLOYEES_ADMIN=['employees.documents'];
-const ALL_EMPLOYEES=EMPLOYEES_ADMIN;
+// Employees (phase 2): a core module, so it needs no snapshot. P2-1: every administrator has the documents read, from
+// Personnel. P2-2: everyone with a person record has their own profile (My Profile); Approvals has the profile requests
+// (managerUp, like every Approvals row: the owner itself answers a manager with nothing); Personnel the document details.
+const EMPLOYEES_OWN=['employees.own_profile_gaps','employees.own_profile_requests'];
+const EMPLOYEES_APPROVALS=['employees.profile_requests_to_decide','employees.reject_profile_request'];
+const EMPLOYEES_ADMIN=['employees.documents','employees.update_document_details'];
+const ALL_EMPLOYEES=sorted(EMPLOYEES_OWN,EMPLOYEES_APPROVALS,EMPLOYEES_ADMIN);
+const EMPLOYEES_NO_PERSON=sorted(EMPLOYEES_APPROVALS,EMPLOYEES_ADMIN);
 
 // Every row of the shell's menu inventory, by href, with the role rule its row and its group put on it: each place an
 // href appears, so that a page listed twice must carry the same rule in both.
@@ -92,7 +97,7 @@ describe('the catalogue',()=>{
  });
 
  it('matches the pinned Attendance, Claims, Employees and Payroll catalogues, byte for byte',()=>{
-  for(const [pack,count] of [['attendance',7],['claims',6],['employees',1],['payroll',9]] as const){
+  for(const [pack,count] of [['attendance',7],['claims',6],['employees',6],['payroll',9]] as const){
    const pinned=readFileSync(new URL('./tool-catalogue/'+pack+'-catalogue.json',import.meta.url),'utf8');
    expect(JSON.stringify(toolCatalogue(pack),null,1)+'\n',pack).toBe(pinned);
    expect(JSON.parse(pinned),pack).toHaveLength(count);
@@ -217,21 +222,21 @@ describe('the caller filter, before its query',()=>{
  });
 
  it('offers each role the Leave tools its menu leads to',()=>{
-  expect(names(caller(['employee']))).toEqual(LEAVE_OWN);
-  expect(names(caller(['manager']))).toEqual(sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS));
-  for(const role of ['hr_admin','super_admin'])expect(names(caller([role])),role).toEqual(sorted(EMPLOYEES_ADMIN,WITHOUT_TOIL));
+  expect(names(caller(['employee']))).toEqual(sorted(EMPLOYEES_OWN,LEAVE_OWN));
+  expect(names(caller(['manager']))).toEqual(sorted(EMPLOYEES_OWN,EMPLOYEES_APPROVALS,LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS));
+  for(const role of ['hr_admin','super_admin'])expect(names(caller([role])),role).toEqual(sorted(ALL_EMPLOYEES,WITHOUT_TOIL));
   // The add-on needs Attendance, so these callers have its tools too.
-  expect(names(caller(['employee'],{snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_OWN,LEAVE_OWN,LEAVE_CREDIT));
-  expect(names(caller(['manager'],{snapshot:{enabledModules:['attendance']}}))).toEqual(sorted(ATTENDANCE_OWN,ATTENDANCE_TEAM,LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS));
-  expect(names(caller(['hr_admin'],{snapshot:TOIL}))).toEqual(sorted(ALL_ATTENDANCE,EMPLOYEES_ADMIN,ALL_LEAVE));
+  expect(names(caller(['employee'],{snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_OWN,EMPLOYEES_OWN,LEAVE_OWN,LEAVE_CREDIT));
+  expect(names(caller(['manager'],{snapshot:{enabledModules:['attendance']}}))).toEqual(sorted(ATTENDANCE_OWN,ATTENDANCE_TEAM,EMPLOYEES_OWN,EMPLOYEES_APPROVALS,LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS));
+  expect(names(caller(['hr_admin'],{snapshot:TOIL}))).toEqual(sorted(ALL_ATTENDANCE,ALL_EMPLOYEES,ALL_LEAVE));
   // Payroll: everyone their own pay date; the runs are administration, never a manager's.
   for(const role of ['employee','manager'])expect(names(caller([role],{snapshot:{enabledModules:['payroll']}})).filter(name=>name.startsWith('payroll.')),role).toEqual(PAYROLL_OWN);
   expect(names(caller(['hr_admin'],{snapshot:{enabledModules:['payroll']}})).filter(name=>name.startsWith('payroll.'))).toEqual(ALL_PAYROLL);
   // A login with no person record has no pages of its own: an administrator still has the rest.
   expect(names(caller(['employee'],{personId:undefined,snapshot:TOIL}))).toEqual([]);
-  expect(names(caller(['hr_admin'],{personId:undefined,snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_TEAM,ATTENDANCE_ADMIN,EMPLOYEES_ADMIN,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN));
+  expect(names(caller(['hr_admin'],{personId:undefined,snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_TEAM,ATTENDANCE_ADMIN,EMPLOYEES_NO_PERSON,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN));
   // Roles the menu does not know offer nothing beyond the person's own pages.
-  expect(names(caller(['auditor']))).toEqual(LEAVE_OWN);
+  expect(names(caller(['auditor']))).toEqual(sorted(EMPLOYEES_OWN,LEAVE_OWN));
  });
 
  it('offers Leave Credit History only with the paid toil add-on, exactly as the menu does',()=>{
@@ -247,19 +252,19 @@ describe('the caller filter, before its query',()=>{
   process.env.MODULE_KILL='toil';
   expect(credit(TOIL)).toBe(false);
   // The rest of Leave does not depend on the add-on.
-  expect(names(caller(['employee'],{snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_OWN,LEAVE_OWN));
+  expect(names(caller(['employee'],{snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_OWN,EMPLOYEES_OWN,LEAVE_OWN));
  });
 
  it('hides an employee\'s Leave tools when the Leave module is switched off',()=>{
   process.env.MODULE_KILL='leave';
-  expect(names(caller(['employee']))).toEqual([]);
-  // The Employees pack does not depend on Leave: an administrator keeps its read.
-  expect(names(caller(['hr_admin']))).toEqual(EMPLOYEES_ADMIN);
+  // The Employees pack does not depend on Leave: an employee keeps their profile, an administrator all of it.
+  expect(names(caller(['employee']))).toEqual(EMPLOYEES_OWN);
+  expect(names(caller(['hr_admin']))).toEqual(ALL_EMPLOYEES);
   // Leave needs Employees: switching that off takes Leave with it, as it does in the menu.
   process.env.MODULE_KILL='employees';
   expect(names(caller(['employee']))).toEqual([]);
   process.env.MODULE_KILL='claims';
-  expect(names(caller(['employee']))).toEqual(LEAVE_OWN);
+  expect(names(caller(['employee']))).toEqual(sorted(EMPLOYEES_OWN,LEAVE_OWN));
  });
 
  it('opens a billable pack only when it is active for the tenant, as the menu does',()=>{
@@ -278,20 +283,20 @@ describe('the caller filter, before its query',()=>{
  });
 
  it('offers the Claims tools only where Claims is active, each to the role its menu row is for',()=>{
-  expect(names(caller(['employee'],{snapshot:CLAIMS}))).toEqual(sorted(CLAIMS_OWN,LEAVE_OWN));
-  expect(names(caller(['manager'],{snapshot:CLAIMS}))).toEqual(sorted(ALL_CLAIMS,LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS));
-  expect(names(caller(['hr_admin'],{snapshot:CLAIMS}))).toEqual(sorted(ALL_CLAIMS,EMPLOYEES_ADMIN,WITHOUT_TOIL));
-  expect(names(caller(['hr_admin'],{personId:undefined,snapshot:CLAIMS}))).toEqual(sorted(CLAIMS_APPROVALS,EMPLOYEES_ADMIN,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN));
-  expect(names(caller(['hr_admin']))).toEqual(sorted(EMPLOYEES_ADMIN,WITHOUT_TOIL));
+  expect(names(caller(['employee'],{snapshot:CLAIMS}))).toEqual(sorted(CLAIMS_OWN,EMPLOYEES_OWN,LEAVE_OWN));
+  expect(names(caller(['manager'],{snapshot:CLAIMS}))).toEqual(sorted(ALL_CLAIMS,EMPLOYEES_OWN,EMPLOYEES_APPROVALS,LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS));
+  expect(names(caller(['hr_admin'],{snapshot:CLAIMS}))).toEqual(sorted(ALL_CLAIMS,ALL_EMPLOYEES,WITHOUT_TOIL));
+  expect(names(caller(['hr_admin'],{personId:undefined,snapshot:CLAIMS}))).toEqual(sorted(CLAIMS_APPROVALS,EMPLOYEES_NO_PERSON,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN));
+  expect(names(caller(['hr_admin']))).toEqual(sorted(ALL_EMPLOYEES,WITHOUT_TOIL));
   process.env.MODULE_KILL='claims';
-  expect(names(caller(['hr_admin'],{snapshot:CLAIMS}))).toEqual(sorted(EMPLOYEES_ADMIN,WITHOUT_TOIL));
+  expect(names(caller(['hr_admin'],{snapshot:CLAIMS}))).toEqual(sorted(ALL_EMPLOYEES,WITHOUT_TOIL));
  });
 
  it('hides what it cannot decide: no snapshot, an exempt context, or another tenant\'s snapshot',()=>{
   // No snapshot, or an exemption marker: a paid module cannot be confirmed. Leave is a core module and needs neither.
   for(const over of [{entitlements:undefined},{entitlements:undefined,entitlementsExempt:'seeding'}] as Partial<Ctx>[]){
    expect(packInMenu(caller(['employee'],over),'claims',COMPANY)).toBe(false);
-   expect(names(caller(['employee'],over))).toEqual(LEAVE_OWN);
+   expect(names(caller(['employee'],over))).toEqual(sorted(EMPLOYEES_OWN,LEAVE_OWN));
   }
   // A snapshot of another tenant on this context: nothing at all, Leave included.
   expect(packInMenu(caller(['hr_admin'],{snapshot:{tenantId:OTHER_TENANT,enabledModules:['claims']}}),'claims',COMPANY)).toBe(false);
