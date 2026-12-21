@@ -120,6 +120,9 @@ history screens that joined `app_user` to `person` under the reader's row securi
   and notices, and queued group runs; the job architecture and job document reviewer pickers; the Audit Trail lists;
   back pay runs; earned-leave (TOIL) credit history; attendance application history; compensation history. The other
   readers that join `app_user` to `person` for a name are listed in the build report as remaining.
+- **Audit Trail cost:** the Audit Trail page keeps its budget of one page statement plus its count. The name is an
+  output expression of the page statement (evaluated only for the rows returned, one id per call), and the User
+  filter names its actors in the same statement, in parts of at most 2000 ids, so the dropdown and the rows agree.
 
 ## Plan notes
 
