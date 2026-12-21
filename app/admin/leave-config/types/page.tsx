@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import { ActionButton } from '@/components/ui/action-button';
+import type { ReactNode } from 'react';
 import { buildOrgEligibilityOptions } from '@/lib/leave-org-eligibility-options';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -326,6 +328,19 @@ export default async function LeaveConfigTypesPage({
       : { active: true, rulesByLeaveType: new Map(), adminCompanyIds: [], cutover: null };
   // After the conversion the old assignments are archived and decide nothing: the read-out is not read.
   const approvalReadout = rulesView.active ? null : await loadLeaveTypeApprovalReadout(s, companyOptions);
+  /**
+   * a32e894e Stage 1 — the Basic Information tab now draws Who approves it on first paint (its three steps are
+   * stacked), so each type's read-out is rendered HERE, already resolved, rather than handed down as an async server
+   * element inside a prop. Same component, same output: `LeaveTypeApprovalReadout` only awaits its translations. The
+   * read-out data is still read ONCE above; this only lays it out per type.
+   */
+  const approvalReadoutNodes = new Map<string, ReactNode>(
+    approvalReadout
+      ? await Promise.all(
+          types.map(async (lt) => [lt.id, await LeaveTypeApprovalReadout({ data: approvalReadout, leaveTypeId: lt.id })] as const),
+        )
+      : [],
+  );
   /**
    * d2736b4c part 2 — TAB 5's PRIORITY RULES, ALSO PREPARED ONCE FOR THE PAGE. One read of every leave type's
    * current rules and the cutover; after the conversion, one catalogue read, one template read and one read of the
@@ -808,7 +823,7 @@ export default async function LeaveConfigTypesPage({
                       leaveTypeId={lt.id}
                       rules={rulesFor(lt.id)}
                       data={rulesData ?? { active: false } as ApprovalRulesEditorData}
-                      readout={approvalReadout && <LeaveTypeApprovalReadout data={approvalReadout} leaveTypeId={lt.id} />}
+                      readout={approvalReadoutNodes.get(lt.id) ?? null}
                     />
                   }
                   updateTypeAction={updateLeaveTypeAction}
