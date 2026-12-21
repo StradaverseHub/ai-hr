@@ -160,6 +160,12 @@ export default (phase: string) => withNextIntl({
     ...nextConfig.experimental,
     // Skip persistent Turbopack dependency tracking during production compilation.
     ...(phase === PHASE_PRODUCTION_BUILD && { turbopackFileSystemCacheForBuild: false }),
+    // ADR-0184, amended 22 December 2026 (owner: "Turn off server source maps if the runs pass"). Turbopack wrote
+    // about 15,800 server source maps (1.3 GB, 8,993 of them byte-identical copies) and held them in memory while
+    // compiling, so the build peaked at about 11.8 GiB on a 16 GB runner and the available-memory floor failed by luck.
+    // Without them: peak 7.95 GiB and 6.06/6.25 GiB available (focused builds 50864418495, 50864424429). Production
+    // stack traces now point at compiled server chunks, not source files. Guarded by test/next-build-source-maps.test.ts.
+    ...(phase === PHASE_PRODUCTION_BUILD && { turbopackSourceMaps: false }),
   },
   // Both canonical pnpm build and direct Next builds pass this validating boundary.
   // No selector means five explicit empty substitutions, despite inherited or dotenv values.
