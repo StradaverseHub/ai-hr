@@ -9003,6 +9003,13 @@
       "when": 1795495010300,
       "tag": "10300_leave_half_day_edge",
       "breakpoints": true
+    },
+    {
+      "idx": 13720,
+      "version": "7",
+      "when": 1795495010320,
+      "tag": "10320_holiday_group_year_ticks",
+      "breakpoints": true
     }
   ]
 }

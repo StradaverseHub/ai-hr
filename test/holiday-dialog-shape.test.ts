@@ -30,6 +30,9 @@
  * and one `states` per state, the action reads the marker's presence (legacy `state` still read when it is absent),
  * and the service writes one row per state as one set. The Tentative box became "Gazetted Public Holiday" (its
  * inverse), the country select shows names, and the dialog's labels grew accordingly (8).
+ *
+ * 66b9acc6 (stage 3): every state ticked is National — the island posts `statesNational` and no `states`; nothing
+ * ticked is refused by the action (translated) and the service.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -164,6 +167,9 @@ describe('def44f29 — Add / Edit holiday is a dialog over the list', () => {
       'nationalStateLabel',
       'nationalStateHint',
       'national',
+      'statesNone',
+      'nationalHoliday',
+      'statesRequired',
       'statesSearch',
       'statesSelectAll',
       'statesClear',
@@ -192,13 +198,20 @@ describe('def44f29 — Add / Edit holiday is a dialog over the list', () => {
   it('5. the National / State contract holds across island, action and service', () => {
     // The island: exactly one states picker, rendered only when the row's scope is not fixed and the holiday is not
     // a Company Holiday; it posts a marker so "no states" (National) is told apart from "not on the form".
-    expect(dialog.match(/name="states"/g) ?? [], 'exactly one states picker').toHaveLength(1);
+    // 66b9acc6 (stage 3): the picker posts `states` only when NOT National; National posts `statesNational` instead,
+    // and nothing ticked is refused (no longer National).
+    expect(dialog.match(/name=\{isNational \? undefined : 'states'\}/g) ?? [], 'exactly one states picker').toHaveLength(1);
     expect(dialog.match(/name="statesPosted"/g) ?? []).toHaveLength(1);
+    expect(dialog.match(/name="statesNational"/g) ?? []).toHaveLength(1);
     expect(dialog, 'the single-state select is gone').not.toContain('name="state"');
-    expect(dialog).toMatch(/fixedScope \? \([\s\S]*?readOnly disabled[\s\S]*?\) : asksOwner \? \([\s\S]*?name="scopeOwner"[\s\S]*?name="statesPosted"[\s\S]*?name="states"/);
-    expect(dialog).toContain('allLabel={labels.national}');
-    // The action: presence decides. Marker = the multi-select (no states = National); else the older single field.
+    expect(dialog).toMatch(/fixedScope \? \([\s\S]*?readOnly disabled[\s\S]*?\) : asksOwner \? \([\s\S]*?name="scopeOwner"[\s\S]*?name="statesPosted"[\s\S]*?name="statesNational"[\s\S]*?: 'states'\}/);
+    expect(dialog).toContain('allLabel={labels.statesNone}');
+    expect(dialog).toContain('selectAllScope="all"');
+    // The action: presence decides. Marker = the multi-select (statesNational = National, none = refused); else the
+    // older single field.
     expect(actions).toContain("formData.has('statesPosted')");
+    expect(actions).toContain("formData.get('statesNational') === '1'");
+    expect(actions).toContain("t('statesRequired')");
     expect(actions).toContain("formData.getAll('states')");
     expect(actions).toContain("formData.has('state')");
     expect(actions).toMatch(/state: state \?\? null/);
@@ -257,7 +270,7 @@ describe('def44f29 — Add / Edit holiday is a dialog over the list', () => {
       const h = JSON.parse(read(`messages/${loc}.json`)).admin.holidays;
       for (const k of ['editTitle', 'editHint', 'nationalStateLabel', 'nationalStateHint', 'scopeFixedHint', 'edit', 'cancel', 'saving', 'close',
         'statesSearch', 'statesSelectAll', 'statesClear', 'statesSelected', 'statesNoMatch', 'gazettedLabel', 'gazettedHint',
-        'appliesToLabel', 'appliesToPlaceholder', 'appliesToHint', 'companyTypeNeedsScope']) {
+        'appliesToLabel', 'appliesToPlaceholder', 'appliesToHint', 'companyTypeNeedsScope', 'statesNone', 'nationalHoliday', 'statesRequired']) {
         expect(typeof h[k], `${loc}: admin.holidays.${k}`).toBe('string');
         expect(h[k].length, `${loc}: admin.holidays.${k} is non-empty`).toBeGreaterThan(0);
       }

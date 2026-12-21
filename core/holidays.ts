@@ -204,7 +204,7 @@ export async function effectiveHolidayState(
   employmentId: string,
   companyId?: string,
   onDate = todayInKualaLumpur(),
-): Promise<{ country: string; state: string | null; skipCompleteness?: boolean; states?:string[] } | null> {
+): Promise<{ country: string; state: string | null; skipCompleteness?: boolean; states?:string[]; tickedYears?: number[] } | null> {
   const calendar=await holidayCalendarOnTx(tx,employmentId,onDate);
   const datedCompany=companyId??(await companySegmentsForPeriod(tx,employmentId,onDate,onDate))[0]?.companyId;
   const [emp] = await tx
@@ -221,6 +221,10 @@ export async function effectiveHolidayState(
       empGroupParentId: holidayGroup.parentGroupId,
       empGroupParentArchetype: empGroupParent.archetype,
       empGroupParentStates: empGroupParent.states,
+      // 66b9acc6 (stage 2) — the years the assigned group has SAVED (at least one ticked holiday of this country): in
+      // those years holidayDatesFor gives exactly the ticks, not the gazette, so the s.60D gazette guard does not
+      // apply to them (the group page warns per year instead). Same statement, one correlated read.
+      tickedYears: sql<number[] | null>`(select array_agg(distinct extract(year from th.holiday_date)::int) from holiday_group_holiday tj join holiday th on th.id = tj.holiday_id where tj.holiday_group_id = ${holidayGroup.id} and th.country = ${company.country})`,
     })
     .from(employment)
     .innerJoin(company, eq(company.id, datedCompany??employment.companyId))
@@ -238,10 +242,13 @@ export async function effectiveHolidayState(
   // the gazette in holidayDatesFor — so the "gazette < 11" warning would be false noise. Suppress it to
   // keep effectiveHolidayState and holidayDatesFor in agreement. Extended is deliberately NOT suppressed:
   // an extended group still includes the gazette, so the warning stays meaningful.
-  if (effEmpGroupArchetype === 'custom') return { country: emp.country, state: null, skipCompleteness: true,states:[] };
+  // 66b9acc6 — a saved year is the group's ticks in BOTH readers; leave.ts drops these years from the gazette guard.
+  const tickedYears = (emp.tickedYears ?? []).map(Number).sort((x, y) => x - y);
+  const saved = tickedYears.length ? { tickedYears } : {};
+  if (effEmpGroupArchetype === 'custom') return { country: emp.country, state: null, skipCompleteness: true,states:[], ...saved };
   const groupFirst = Array.isArray(effEmpGroupStates) ? (effEmpGroupStates as string[])[0] : undefined;
   const state = groupFirst ?? emp.ws ?? emp.cds ?? null;
-  return { country: emp.country, state,states:Array.isArray(effEmpGroupStates)?effEmpGroupStates:state?[state]:[] };
+  return { country: emp.country, state,states:Array.isArray(effEmpGroupStates)?effEmpGroupStates:state?[state]:[], ...saved };
 }
 
 type HolidayCompletenessEvent = {
@@ -334,14 +341,14 @@ export async function originalHolidayCalendarFor(tx:Tx,p:HolidayWindow,pre?:Cale
  }
  return originalHolidayCalendarForWindow(p,liveOriginalCalendarReads(tx));
 }
-async function originalHolidayCalendarForWindow(p:HolidayWindow,reads:OriginalCalendarReads):Promise<OriginalHoliday[]>{
+async function originalHolidayCalendarForWindow(p:HolidayWindow,reads:OriginalCalendarReads,mode:GroupYearMode='current'):Promise<OriginalHoliday[]>{
  const result:OriginalHoliday[]=[];
  const segments=await reads.segments(p);
  const periods=await reads.periods(p);
  for(const segment of segments)for(const window of holidayCalendarWindows(segment.from,segment.to,periods))for(const year of yearsSpanned(window.from,window.to)){
   const startDate=window.from>`${year}-01-01`?window.from:`${year}-01-01`;
   const endDate=window.to<`${year}-12-31`?window.to:`${year}-12-31`;
-  result.push(...(await originalCalendarForYear(reads,{...p,startDate,endDate},segment.companyId,window.calendar)).map(h=>({...h,companyId:segment.companyId})));
+  result.push(...(await originalCalendarForYear(reads,{...p,startDate,endDate},segment.companyId,window.calendar,mode)).map(h=>({...h,companyId:segment.companyId})));
  }
  return uniqueOriginalHolidays(result);
 }
@@ -351,6 +358,35 @@ export async function holidayDatesFor(tx:Tx,p:HolidayWindow,pre?:CalendarWindowI
  const originals=await originalHolidayDatesFor(tx,p,pre);
  const replacements=await replacementHolidayDatesByEmployment(tx,{employmentIds:[p.employmentId],startDate:p.startDate,endDate:p.endDate},pre);
  return new Set([...originals,...replacements.get(p.employmentId)??[]]);
+}
+
+/** 66b9acc6 (stage 2) — the switch rehearsal (core/holiday-group-year-rehearsal.ts). Both sides run the ONE resolution
+ *  code path above, on live reads, never a copy of it:
+ *   · automaticHolidayCalendarFor — the calendar as it is before the switch (every year on the pre-Stage-2 path);
+ *   · overlaidHolidayCalendarFor — the calendar after it, with `overlay` (the ticks migration 10320 would insert, per
+ *     group) added to what the tick reads return, exactly as the inserted rows would be.
+ *  Read-only: nothing is written. Not for screens or requests (it skips the shared-window caches on purpose). */
+export type HolidayTickOverlayRow = OriginalHoliday & { country: string; scoped: boolean };
+export function automaticHolidayCalendarFor(tx: Tx, p: HolidayWindow): Promise<OriginalHoliday[]> {
+  return originalHolidayCalendarForWindow(p, liveOriginalCalendarReads(tx), 'automatic');
+}
+export function overlaidHolidayCalendarFor(
+  tx: Tx,
+  p: HolidayWindow,
+  overlay: ReadonlyMap<string, readonly HolidayTickOverlayRow[]>,
+): Promise<OriginalHoliday[]> {
+  const live = liveOriginalCalendarReads(tx);
+  const added = (groupIds: string[], from: string, to: string, country: string, scopedOnly: boolean): OriginalHoliday[] =>
+    groupIds.flatMap((g) =>
+      (overlay.get(g) ?? [])
+        .filter((h) => h.date >= from && h.date <= to && h.country === country && (!scopedOnly || h.scoped))
+        .map((h) => ({ id: h.id, date: h.date, name: h.name, holidayType: h.holidayType, tentative: h.tentative, active: h.active })),
+    );
+  return originalHolidayCalendarForWindow(p, {
+    ...live,
+    ticked: async (ids, from, to, country) => [...(await live.ticked(ids, from, to, country)), ...added(ids, from, to, country, false)],
+    tickedScoped: async (ids, from, to, country) => [...(await live.tickedScoped(ids, from, to, country)), ...added(ids, from, to, country, true)],
+  }, 'current');
 }
 
 export type HolidayCalendarProvenance={
@@ -391,6 +427,9 @@ type OriginalCalendarReads = {
   groupScoped(startDate: string, endDate: string, country: string, chainIds: string[]): Promise<OriginalHoliday[]>;
   /** `holiday_group_holiday ⋈ holiday` rows ticked into one of the groups, in [start, end] of `country`. */
   ticked(chainIds: string[], startDate: string, endDate: string, country: string): Promise<OriginalHoliday[]>;
+  /** 66b9acc6 (stage 2) — the same, limited to ticked rows that are themselves company- or Holiday-Group-scoped (not
+   *  the public gazette). Read only for a saved year under a company-wide calendar. */
+  tickedScoped(groupIds: string[], startDate: string, endDate: string, country: string): Promise<OriginalHoliday[]>;
   /** Company-scoped rows in [from, to] of `country` whose company is `companyId` or one of its ancestors. */
   companyScoped(from: string, to: string, country: string, companyId: string): Promise<OriginalHoliday[]>;
   /** The public gazette in [start, end] of `country`: national rows, plus `states`' rows when any are given. */
@@ -446,6 +485,19 @@ function liveOriginalCalendarReads(tx: Tx): OriginalCalendarReads {
               gte(holiday.holidayDate, startDate),
               lte(holiday.holidayDate, endDate),
               eq(holiday.country, country),
+            ),
+          ),
+    tickedScoped: async (groupIds, startDate, endDate, country) => tx
+          .select(ORIGINAL_HOLIDAY_COLUMNS)
+          .from(holidayGroupHoliday)
+          .innerJoin(holiday, eq(holiday.id, holidayGroupHoliday.holidayId))
+          .where(
+            and(
+              inArray(holidayGroupHoliday.holidayGroupId, groupIds),
+              gte(holiday.holidayDate, startDate),
+              lte(holiday.holidayDate, endDate),
+              eq(holiday.country, country),
+              or(isNotNull(holiday.companyId), isNotNull(holiday.holidayGroupId)),
             ),
           ),
     companyScoped: async (from, to, country, companyId) => tx
@@ -515,6 +567,13 @@ function preloadedOriginalCalendarReads(w: CalendarWindowInputs): OriginalCalend
         return h && within(h, startDate, endDate, country) ? [original(h)] : [];
       });
     },
+    tickedScoped: async (groupIds, startDate, endDate, country) => {
+      const byId = new Map(w.holidays.map((h) => [h.id, h]));
+      return w.ticks.filter((t) => groupIds.includes(t.holidayGroupId)).flatMap((t) => {
+        const h = byId.get(t.holidayId);
+        return h && within(h, startDate, endDate, country) && (h.companyId !== null || h.holidayGroupId !== null) ? [original(h)] : [];
+      });
+    },
     companyScoped: async (from, to, country, companyId) => w.holidays
       .filter((h) => within(h, from, to, country) && h.companyId !== null && h.descendantOf.includes(companyId)).map(original),
     gazette: async (startDate, endDate, country, states) => w.holidays
@@ -523,15 +582,54 @@ function preloadedOriginalCalendarReads(w: CalendarWindowInputs): OriginalCalend
   };
 }
 
+/** 66b9acc6 (stage 2) — 'current' is the resolver every reader uses. 'automatic' is the pre-Stage-2 resolution (a
+ *  group's stored states / Kind / Parent Group, ticks only ADDED), kept for the switch rehearsal's "today" side
+ *  (core/holiday-group-year-rehearsal.ts) and identical to the path an unsaved year still takes. */
+export type GroupYearMode = 'current' | 'automatic';
+
 async function originalCalendarForYear(
   reads: OriginalCalendarReads,
   { employmentId, startDate, endDate }: HolidayWindow,
   companyId: string,
   calendar: HolidayCalendarPeriod | null = null,
+  mode: GroupYearMode = 'current',
 ): Promise<OriginalHoliday[]> {
   const row = await reads.yearRow(employmentId, companyId, calendar);
   if (!row) return [];
   const emp = row;
+
+  // ── 66b9acc6 (stage 2; ADR-0067/0086 addendum, owner decisions D1–D3 of 21 Dec 2026) — A SAVED YEAR IS ITS TICKS ──
+  // A Holiday Group is a custom calendar chosen year by year. A year in which the group itself (NOT its parent: D2, a
+  // linked group's parent holidays were copied in as its own ticks by migration 10320) has at least one ticked holiday
+  // of the employee's country is a SAVED year: the calendar is exactly the ticked holidays plus the group's own extra
+  // days. A company-wide calendar (Step 1 below) still takes priority, as before: under it the group adds its own extra
+  // days and its ticks — for a group of stored Kind Standard/Extended only the ticks that are themselves company- or
+  // group-scoped (the gazette written in by 10320 is the calendar the company one replaces). A year with NO tick (D1, rule 9) falls through to the pre-Stage-2 path
+  // below, unchanged: the group's stored Member States / Kind / Parent Group (a new group stores none, so National
+  // only). That read of the group's whole year doubles as the own-tick read the fall-through needs, so an unsaved year
+  // costs the statements it always did.
+  const year = startDate.slice(0, 4);
+  const ownYearTicks: OriginalHoliday[] =
+    mode === 'current' && emp.empHolidayGroupId
+      ? await reads.ticked([emp.empHolidayGroupId], `${year}-01-01`, `${year}-12-31`, emp.country)
+      : [];
+  if (ownYearTicks.length > 0) {
+    const ownId = emp.empHolidayGroupId!;
+    const ownTicks = ownYearTicks.filter((h) => h.date >= startDate && h.date <= endDate);
+    const ownExtras = await reads.groupScoped(startDate, endDate, emp.country, [ownId]);
+    const overrideRows = await reads.companyScoped(`${year}-01-01`, `${year}-12-31`, emp.country, emp.companyId);
+    if (overrideRows.length > 0) {
+      // Under a company-wide calendar the old rule added the chain's extra days and ticks. Migration 10320 wrote a
+      // Standard/Extended group's gazette in as ticks too, and those must not reach through a company calendar, so for
+      // such a group only the ticks that are themselves company- or group-scoped count. A group whose stored Kind is
+      // Custom (its parent's when linked) never had gazette written in: all its ticks count, exactly as before.
+      const storedKind = emp.empGroupParentId ? emp.empGroupParentArchetype : emp.empGroupArchetype;
+      const reaching =
+        storedKind === 'custom' ? ownTicks : await reads.tickedScoped([ownId], startDate, endDate, emp.country);
+      return uniqueOriginalHolidays([...overrideRows.filter((h) => h.date >= startDate && h.date <= endDate), ...ownExtras, ...reaching]);
+    }
+    return uniqueOriginalHolidays([...ownTicks, ...ownExtras]);
+  }
 
   // ── R18 a519a96e — group INHERITANCE + group-scoped "additional days" ─────────────────────────────
   // Effective substitution: when the directly-assigned group has a PARENT, the parent's archetype +
@@ -560,9 +658,15 @@ async function originalCalendarForYear(
   // (group-SCOPED "additional day" rows keyed on holiday.holiday_group_id), these reference ANY master
   // holiday (national/state/company/other-group rows) — so a group can pick up, e.g., another state's
   // holiday without owning it. Additive to every return path (empty chain ⇒ no-op, byte-identical).
-  const chainTicked: OriginalHoliday[] = chainIds.length
-    ? await reads.ticked(chainIds, startDate, endDate, emp.country)
-    : [];
+  // 66b9acc6 — in 'current' mode this is an UNSAVED year, so the group's own ticks in it are none (read above); only
+  // a parent's ticks can remain. 'automatic' mode reads the whole chain exactly as before Stage 2.
+  const chainTicked: OriginalHoliday[] = !chainIds.length
+    ? []
+    : mode === 'current'
+      ? emp.empGroupParentId
+        ? await reads.ticked([emp.empGroupParentId], startDate, endDate, emp.country)
+        : []
+      : await reads.ticked(chainIds, startDate, endDate, emp.country);
   // Fold the ticked dates into chainExtras so EVERY resolution branch below (which already spreads
   // ...chainExtras into its result Set) unions them without further edits.
   chainExtras.push(...chainTicked);
@@ -910,6 +1014,10 @@ export function holidayCalendarCoverage(
     };
     for (const r of tickedRows) addDate(r.gid, r.d);
     for (const r of extraRows) addDate(r.gid, r.d);
+    // 66b9acc6 (stage 2) — a group with its own ticks in the year has SAVED it: its staff get exactly those ticks plus
+    // its own extra days (holidayDatesFor), so for that year it stands alone like a Custom calendar, parent or not.
+    // Judged against the gazette its stored states describe (what the group used to follow).
+    const savedGroups = new Set(tickedRows.map((r) => r.gid));
 
     return groups.map((g) => {
       // R18 a519a96e substitution, mirroring the resolver: with a parent set, the PARENT's archetype and
@@ -918,14 +1026,15 @@ export function holidayCalendarCoverage(
       const rawStates = g.parentId ? g.parentStates : g.states;
       const states = Array.isArray(rawStates) ? (rawStates as string[]) : [];
       const chainIds = [g.id, ...(g.parentId ? [g.parentId] : [])];
+      const saved = savedGroups.has(g.id);
       const held = new Set<string>();
-      for (const gid of chainIds) for (const d of datesByGroup.get(gid) ?? []) held.add(d);
+      for (const gid of saved ? [g.id] : chainIds) for (const d of datesByGroup.get(gid) ?? []) held.add(d);
       const applicable = gazetteRows.filter((r) => r.state === null || states.includes(r.state));
       return {
         groupId: g.id,
         name: g.name,
         archetype,
-        standalone: archetype === 'custom',
+        standalone: saved || archetype === 'custom',
         country,
         year,
         states,
