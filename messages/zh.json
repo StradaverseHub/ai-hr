@@ -4289,6 +4289,14 @@
       "half_day_pm": "下半天",
       "hourly": "按小时"
     },
+    "halfDayEdge": {
+      "label": "半天",
+      "none": "无",
+      "first": "第一天：下午休假",
+      "last": "最后一天：上午休假",
+      "firstNotWorkingDay": "此假期的第一天（{date}）不是工作日，因此不能设为半天。请从工作日开始休假。",
+      "lastNotWorkingDay": "此假期的最后一天（{date}）不是工作日，因此不能设为半天。请在工作日结束休假。"
+    },
     "fieldHours": "小时",
     "fieldFromTime": "起始时间",
     "fieldToTime": "结束时间",
@@ -4391,7 +4399,9 @@
       "cancellationAlreadyApproved": "此休假已获批准。请使用“取消日期”申请取消。",
       "reasonUnavailable": "所选原因已不可用。请选择其他原因。",
       "reasonNotListed": "请从列表中选择原因。",
-      "leaveTypeApplicationTooShort": "{typeName} 每次申请至少需要 {minDays} 天；本申请计为 {days} 天。请申请更多天数。"
+      "leaveTypeApplicationTooShort": "{typeName} 每次申请至少需要 {minDays} 天；本申请计为 {days} 天。请申请更多天数。",
+      "halfDayEdgeFirstNotWorkingDay": "此假期的第一天（{date}）不是工作日，因此不能设为半天。请从工作日开始休假。",
+      "halfDayEdgeLastNotWorkingDay": "此假期的最后一天（{date}）不是工作日，因此不能设为半天。请在工作日结束休假。"
     },
     "documentLabel": "证明文件",
     "documentHint": "某些请假类型需要（例如医疗证明）。允许的文件类型和大小限制取决于所选的请假类型。",

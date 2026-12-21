@@ -103,7 +103,7 @@ describe('the model planner over a recorded ModelClient',()=>{
   expect(parameters.required).toEqual(['tool','name','input']);
   expect(parameters.properties.tool.enum).toEqual(['read','preview','run','finish']);
   expect(parameters.properties.name.enum).toEqual([...OFFER.map(row=>row.name),null]);
-  expect(Object.keys(parameters.properties.input.anyOf[0].properties)).toEqual(['employmentId','leaveTypeId','leaveRequestId','startDate','endDate','durationType']);
+  expect(Object.keys(parameters.properties.input.anyOf[0].properties)).toEqual(['employmentId','leaveTypeId','leaveRequestId','startDate','endDate','durationType','halfDayEdge']);
  });
  it('parses valid replies: a read, a preview with every key, a change, and finish',async()=>{
   const after=input({steps:[{seq:1,tool:'read',contract:'leave.balance',state:'done',answer:null,reason:null}],last:READ_LAST});
