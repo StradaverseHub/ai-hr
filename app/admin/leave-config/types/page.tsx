@@ -58,6 +58,7 @@ import { LEAVE_APPROVAL_FALLBACK_CHAIN, leaveRuleCatalogue, leaveRuleEmployeeLab
 import { listApprovalTemplates } from '@/core/leave-approval-template';
 import { listUnpaidPayItemChoices } from '@/core/leave-unpaid-pay-item';
 import { PayrollImpactItems } from './payroll-impact-items';
+import { tableCarryCardHref } from '../entitlement-tables/table-carry-card';
 import { leaveRuleGroups } from '@/lib/leave-approval-rules';
 import { approvalTemplateLabels } from '../approval-chains/labels';
 import { levelsSummary } from '../approval-chains/page-data';
@@ -803,7 +804,7 @@ export default async function LeaveConfigTypesPage({
                   payrollItemsSection={view === 'payroll' ? (
                     <PayrollImpactItems typeId={lt.id} current={lt.unpaidPayItemId ?? null} choices={unpaidPayItemChoices} />
                   ) : null}
-                  carryTablesHref={`${leaveConfigScreenHref('entitlementTables')}?leaveType=${encodeURIComponent(lt.id)}#table-carry-compare`}
+                  carryTablesHref={tableCarryCardHref(lt.id)}
                   archiveCheckHref={view === 'type' ? typeHref(lt.id, `archiveCheck=${lt.id}`) : undefined}
                   duplicateHref={view === 'type' ? typeHref(lt.id, `duplicate=${lt.id}`) : undefined}
                   /* a6fe37fc Round 4 — tab 5's read-out, sliced per type from the ONE rule set read

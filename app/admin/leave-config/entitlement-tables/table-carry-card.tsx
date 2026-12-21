@@ -7,6 +7,7 @@ import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { compareTableCarry } from '@/core/table-carry';
 import { tableCarryExpirySummary, tableCarrySummary, type TableCarry } from '@/core/leave-table-carry';
 import { cancelTableCarryAction, confirmTableCarryAction } from '@/app/admin/leave-config/types/carry-and-payroll-actions';
+import { leaveConfigScreenHref } from '@/components/leave-config-map';
 
 /**
  * a32e894e Stage 2 — CARRY FORWARD BY ENTITLEMENT TABLE, on the Entitlement tables tab when it is filtered to one leave
@@ -18,6 +19,12 @@ import { cancelTableCarryAction, confirmTableCarryAction } from '@/app/admin/lea
  * leave year that has not opened. The comparison shows counts, day totals and at most three anonymised examples per
  * table; never a name.
  */
+/** Where this card sits for one leave type: its Entitlement tables, at the comparison. The one owner of the
+ * `#table-carry-compare` anchor, resolved through the screen map; the leave type's Step 1 carry note links here. */
+export function tableCarryCardHref(leaveTypeId: string): string {
+  return `${leaveConfigScreenHref('entitlementTables')}?leaveType=${encodeURIComponent(leaveTypeId)}#table-carry-compare`;
+}
+
 /** The summary keys are flat in the catalogue (admin.entitlementTemplates is a flat string map): `carryNone` reads
  * `tableCarrySummaryCarryNone`. Typed, so the template literal names only keys that exist. */
 const capitalize = <K extends string>(k: K) => (k.charAt(0).toUpperCase() + k.slice(1)) as Capitalize<K>;
