@@ -1,11 +1,11 @@
 /** AI-native rebuild, phase 3 slice P3-1 — the Lifecycle reads, on a real On/Off Boarding (V9) case, as real fixture
  * logins on fictional data.
  *
- *  1. The leaver reads their own offboarding as where it stands, the last working day and their own task; the task
- *     assigned to someone else is not theirs. No name, employee number, case number or date leaves unheld.
+ *  1. The leaver reads their own offboarding (lifecycle.my_work) as where it stands, the last working day and their own
+ *     task; the task assigned to someone else is not theirs. No name, employee number, case number or date leaves unheld.
  *  2. The person a task is assigned to reads it on the leaver's case, with who the case is about held.
  *  3. A colleague with no case and no assignment, and a login of another tenant, read nothing.
- *  4. The tool session offers both reads only while On/Off Boarding is active, and the model's reply carries no held
+ *  4. The tool session offers the read only while On/Off Boarding is active, and the model's reply carries no held
  *     value. */
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
@@ -71,54 +71,55 @@ beforeEach(async()=>{
  caseNumber=submitted.number;employeeNo=submitted.facts.employeeNo;
 },120_000);
 
+const NOTHING={ownCases:[],assigned:[],moreAssigned:false};
+type Work={ownCases:unknown[];assigned:unknown[];moreAssigned:boolean};
+
 describe('the caller\'s own case',()=>{
  it('reads the leaver\'s offboarding as where it stands, the last working day and their own task, with nothing personal unheld',async()=>{
-  const {product,sent}=await read(leaver,'lifecycle.own_case');
-  expect(product).toEqual([expect.objectContaining({module:'offboarding',state:'submitted',joinDate:null,lastDay,documents:[],equipment:[],
+  const {product,sent}=await read(leaver,'lifecycle.my_work');
+  const work=product as Work;
+  expect(work.ownCases).toEqual([expect.objectContaining({module:'offboarding',state:'submitted',joinDate:null,lastDay,documents:[],equipment:[],
    tasks:[{name:'Fictional handover note',status:'todo',dueOn:lastDay,overdue:true,required:true}]})]);
-  // The desk's task is assigned to someone else: it is not the leaver's to do.
+  // The desk's task is assigned to someone else: it is not the leaver's to do, nor work assigned to the leaver.
+  expect(work.assigned).toEqual([]);
   expect(JSON.stringify(product)).not.toContain('Fictional desk clearance');
-  for(const hidden of [LEAVER,caseId,caseNumber,employeeNo,lastDay,'Fictional handover note'])expect(sent,hidden).not.toContain(hidden);
   expect(employeeNo.length).toBeGreaterThan(0);
- });
-
- it('reads nothing for a caller with no case of their own',async()=>{
-  for(const who of [desk,colleague])expect((await read(who,'lifecycle.own_case')).product,who.userId).toEqual([]);
+  for(const hidden of [LEAVER,caseId,caseNumber,employeeNo,lastDay,'Fictional handover note'])expect(sent,hidden).not.toContain(hidden);
  });
 });
 
 describe('the work assigned to the caller',()=>{
  it('reads the desk\'s task on the leaver\'s case, with who it is about held',async()=>{
-  const {product,sent}=await read(desk,'lifecycle.assigned_work');
-  expect(product).toEqual({more:false,cases:[expect.objectContaining({module:'offboarding',state:'submitted',employee:LEAVER,joinDate:null,lastDay,
-   tasks:[{name:'Fictional desk clearance',status:'todo',dueOn:lastDay,overdue:true}]})]});
+  const {product,sent}=await read(desk,'lifecycle.my_work');
+  expect(product).toEqual({ownCases:[],moreAssigned:false,assigned:[expect.objectContaining({module:'offboarding',state:'submitted',employee:LEAVER,
+   joinDate:null,lastDay,tasks:[{name:'Fictional desk clearance',status:'todo',dueOn:lastDay,overdue:true}]})]});
   expect(JSON.stringify(product)).not.toContain('Fictional handover note');
   for(const hidden of [LEAVER,caseId,caseNumber,employeeNo,lastDay,'Fictional desk clearance'])expect(sent,hidden).not.toContain(hidden);
  });
 
- it('reads nothing for the leaver, a colleague with no assignment, or a login of another tenant',async()=>{
-  for(const who of [leaver,colleague])expect((await read(who,'lifecycle.assigned_work')).product,who.userId).toEqual({cases:[],more:false});
+ it('reads nothing for a colleague with no case and no assignment, or a login of another tenant',async()=>{
+  expect((await read(colleague,'lifecycle.my_work')).product).toEqual(NOTHING);
   const foreignBase=await seedBase();
   await setModule(foreignBase.tenantId,'assistant','active');
   await setModule(foreignBase.tenantId,'lifecycle','active');
   const foreign=await login(foreignBase,'Fictional Other Tenant Employee');
-  expect((await read(foreign,'lifecycle.own_case')).product).toEqual([]);
-  expect((await read(foreign,'lifecycle.assigned_work')).product).toEqual({cases:[],more:false});
+  expect((await read(foreign,'lifecycle.my_work')).product).toEqual(NOTHING);
  });
 });
 
 describe('the tool session',()=>{
- it('offers both reads while On/Off Boarding is active, and the model\'s reply holds every personal value',async()=>{
+ it('offers the read while On/Off Boarding is active, and the model\'s reply holds every personal value',async()=>{
   const session=await openToolSession(leaver.ctx,{companyId:b.companyId});
-  expect(session.tools.map(entry=>entry.name).filter(name=>name.startsWith('lifecycle.'))).toEqual(['lifecycle.assigned_work','lifecycle.own_case']);
-  const reply=await readTool(session,{name:'lifecycle.own_case',input:{}});
-  expect(reply).toMatchObject({ok:true,tool:'read',name:'lifecycle.own_case'});
+  expect(session.tools.map(entry=>entry.name).filter(name=>name.startsWith('lifecycle.'))).toEqual(['lifecycle.my_work']);
+  const reply=await readTool(session,{name:'lifecycle.my_work',input:{}});
+  expect(reply).toMatchObject({ok:true,tool:'read',name:'lifecycle.my_work'});
   for(const hidden of [LEAVER,caseId,caseNumber,employeeNo,lastDay,'Fictional handover note'])expect(JSON.stringify(reply),hidden).not.toContain(hidden);
-  // The model may not pass anything: the reads take no input.
-  expect(await readTool(session,{name:'lifecycle.own_case',input:{employmentId:leaver.employmentId}})).toMatchObject({ok:false,refusal:{kind:'invalid_input'}});
+  // The model may not pass anything: the read takes no input.
+  expect(await readTool(session,{name:'lifecycle.my_work',input:{employmentId:leaver.employmentId}})).toMatchObject({ok:false,refusal:{kind:'invalid_input'}});
 
   await setModule(b.tenantId,'lifecycle','disabled');
-  const off=await openToolSession({...leaver.ctx,...await entitledCtx(b,['employee']),userId:leaver.userId,personId:leaver.personId,roles:['employee']},{companyId:b.companyId});
+  // The same login, with the tenant's modules read again after the switch-off.
+  const off=await openToolSession({...leaver.ctx,entitlements:(await entitledCtx(b,['employee'])).entitlements},{companyId:b.companyId});
   expect(off.tools.map(entry=>entry.name).filter(name=>name.startsWith('lifecycle.'))).toEqual([]);
  });
 });

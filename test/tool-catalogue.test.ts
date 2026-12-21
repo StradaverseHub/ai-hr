@@ -67,9 +67,9 @@ const EMPLOYEES_APPROVALS=['employees.profile_requests_to_decide','employees.rej
 const EMPLOYEES_ADMIN=['employees.compliance_deadlines','employees.delete_document','employees.documents','employees.update_document_details'];
 const ALL_EMPLOYEES=sorted(EMPLOYEES_OWN,EMPLOYEES_APPROVALS,EMPLOYEES_ADMIN);
 const EMPLOYEES_NO_PERSON=sorted(EMPLOYEES_APPROVALS,EMPLOYEES_ADMIN);
-// Lifecycle (phase 3, P3-1): both reads sit on My onboarding & offboarding, the person's own page, offered only where the
+// Lifecycle (phase 3, P3-1): the one read sits on My onboarding & offboarding, the person's own page, offered only where the
 // billable On/Off Boarding module is active. The owner shows each person only their own case and the work assigned to them.
-const LIFECYCLE_OWN=['lifecycle.assigned_work','lifecycle.own_case'];
+const LIFECYCLE_OWN=['lifecycle.my_work'];
 const LIFECYCLE={enabledModules:['lifecycle']};
 
 // Every row of the shell's menu inventory, by href, with the role rule its row and its group put on it: each place an
@@ -101,7 +101,7 @@ describe('the catalogue',()=>{
  });
 
  it('matches the pinned Attendance, Claims, Employees and Payroll catalogues, byte for byte',()=>{
-  for(const [pack,count] of [['attendance',7],['claims',6],['employees',9],['lifecycle',2],['payroll',9]] as const){
+  for(const [pack,count] of [['attendance',7],['claims',6],['employees',9],['lifecycle',1],['payroll',9]] as const){
    const pinned=readFileSync(new URL('./tool-catalogue/'+pack+'-catalogue.json',import.meta.url),'utf8');
    expect(JSON.stringify(toolCatalogue(pack),null,1)+'\n',pack).toBe(pinned);
    expect(JSON.parse(pinned),pack).toHaveLength(count);
@@ -296,7 +296,7 @@ describe('the caller filter, before its query',()=>{
   expect(names(caller(['hr_admin'],{snapshot:CLAIMS}))).toEqual(sorted(ALL_EMPLOYEES,WITHOUT_TOIL));
  });
 
- it('offers the Lifecycle reads only where On/Off Boarding is active, to anyone with a person record',()=>{
+ it('offers the Lifecycle read only where On/Off Boarding is active, to anyone with a person record',()=>{
   const lifecycle=(ctx:Ctx)=>names(ctx).filter(name=>name.startsWith('lifecycle.'));
   for(const role of ['employee','manager','hr_admin'])expect(lifecycle(caller([role],{snapshot:LIFECYCLE})),role).toEqual(LIFECYCLE_OWN);
   expect(names(caller(['employee'],{snapshot:LIFECYCLE}))).toEqual(sorted(EMPLOYEES_OWN,LEAVE_OWN,LIFECYCLE_OWN));

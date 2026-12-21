@@ -83,7 +83,7 @@ const CONVERTED:Readonly<Record<string,Converted>>={
    '../../core/my-team-scope','../../core/employee-home']},
  lifecycle:{facade:lifecycleFacade,pending:lifecyclePending,pendingFile:'test/tool-contract-coverage/lifecycle-pending.json',
   internal:lifecycleInternal,internalFile:'test/tool-contract-coverage/lifecycle-internal.json',
-  // P3-1: two reads of the caller's own work; the HR date decides what is overdue (lib/hr-date).
+  // P3-1: one read of the caller's own work; the HR date decides what is overdue (lib/hr-date).
   toolsImports:['zod','./service','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
 };
 const sorted=(names:readonly string[])=>names.slice().sort();

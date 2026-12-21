@@ -1,9 +1,9 @@
 [
  {
-  "name": "lifecycle.assigned_work",
+  "name": "lifecycle.my_work",
   "pack": "lifecycle",
   "effect": "read",
-  "purpose": "The onboarding and offboarding tasks and item returns assigned to the caller on other employees' cases, soonest due first, at most twenty-five cases: who each case is about, its join date or last working day, and each piece of work with where it stands and whether it is overdue.",
+  "purpose": "The caller's own onboarding or offboarding (where it stands, the date, their tasks, documents, items to return and equipment), and the tasks and item returns assigned to them on other employees' cases, soonest due first, at most twenty-five cases. No employee or case number.",
   "input": {
    "type": "object",
    "properties": {},
@@ -14,199 +14,185 @@
    "shape": "object",
    "fields": [
     {
-     "path": "cases",
+     "path": "ownCases",
      "disclosure": "full"
     },
     {
-     "path": "cases.module",
+     "path": "ownCases.module",
      "disclosure": "full"
     },
     {
-     "path": "cases.state",
+     "path": "ownCases.state",
      "disclosure": "full"
     },
     {
-     "path": "cases.employee",
+     "path": "ownCases.joinDate",
      "disclosure": "minimum"
     },
     {
-     "path": "cases.joinDate",
+     "path": "ownCases.lastDay",
      "disclosure": "minimum"
     },
     {
-     "path": "cases.lastDay",
-     "disclosure": "minimum"
-    },
-    {
-     "path": "cases.tasks",
+     "path": "ownCases.tasks",
      "disclosure": "full"
     },
     {
-     "path": "cases.tasks.name",
+     "path": "ownCases.tasks.name",
      "disclosure": "minimum",
      "screen": "sensitive_label"
     },
     {
-     "path": "cases.tasks.status",
+     "path": "ownCases.tasks.status",
      "disclosure": "full"
     },
     {
-     "path": "cases.tasks.dueOn",
+     "path": "ownCases.tasks.dueOn",
      "disclosure": "minimum"
     },
     {
-     "path": "cases.tasks.overdue",
+     "path": "ownCases.tasks.overdue",
      "disclosure": "full"
     },
     {
-     "path": "cases.returns",
+     "path": "ownCases.tasks.required",
      "disclosure": "full"
     },
     {
-     "path": "cases.returns.name",
+     "path": "ownCases.documents",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.documents.name",
      "disclosure": "minimum",
      "screen": "sensitive_label"
     },
     {
-     "path": "cases.returns.kind",
+     "path": "ownCases.documents.status",
      "disclosure": "full"
     },
     {
-     "path": "cases.returns.status",
+     "path": "ownCases.returns",
      "disclosure": "full"
     },
     {
-     "path": "cases.returns.dueOn",
-     "disclosure": "minimum"
-    },
-    {
-     "path": "cases.returns.overdue",
-     "disclosure": "full"
-    },
-    {
-     "path": "more",
-     "disclosure": "full"
-    }
-   ]
-  },
-  "checkpoint": null
- },
- {
-  "name": "lifecycle.own_case",
-  "pack": "lifecycle",
-  "effect": "read",
-  "purpose": "The caller's own onboarding or offboarding: where each case stands, the join date or last working day, the caller's tasks and documents, the company items to return and the equipment handed over. No employee number, case number or supervisor.",
-  "input": {
-   "type": "object",
-   "properties": {},
-   "required": [],
-   "additionalProperties": false
-  },
-  "output": {
-   "shape": "list",
-   "fields": [
-    {
-     "path": "module",
-     "disclosure": "full"
-    },
-    {
-     "path": "state",
-     "disclosure": "full"
-    },
-    {
-     "path": "joinDate",
-     "disclosure": "minimum"
-    },
-    {
-     "path": "lastDay",
-     "disclosure": "minimum"
-    },
-    {
-     "path": "tasks",
-     "disclosure": "full"
-    },
-    {
-     "path": "tasks.name",
+     "path": "ownCases.returns.name",
      "disclosure": "minimum",
      "screen": "sensitive_label"
     },
     {
-     "path": "tasks.status",
+     "path": "ownCases.returns.kind",
      "disclosure": "full"
     },
     {
-     "path": "tasks.dueOn",
+     "path": "ownCases.returns.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "ownCases.returns.dueOn",
      "disclosure": "minimum"
     },
     {
-     "path": "tasks.overdue",
+     "path": "ownCases.returns.overdue",
      "disclosure": "full"
     },
     {
-     "path": "tasks.required",
+     "path": "ownCases.returns.reported",
      "disclosure": "full"
     },
     {
-     "path": "documents",
+     "path": "ownCases.equipment",
      "disclosure": "full"
     },
     {
-     "path": "documents.name",
+     "path": "ownCases.equipment.name",
      "disclosure": "minimum",
      "screen": "sensitive_label"
     },
     {
-     "path": "documents.status",
+     "path": "ownCases.equipment.kind",
      "disclosure": "full"
     },
     {
-     "path": "returns",
+     "path": "ownCases.equipment.handedOver",
      "disclosure": "full"
     },
     {
-     "path": "returns.name",
-     "disclosure": "minimum",
-     "screen": "sensitive_label"
-    },
-    {
-     "path": "returns.kind",
+     "path": "ownCases.equipment.receipt",
      "disclosure": "full"
     },
     {
-     "path": "returns.status",
+     "path": "assigned",
      "disclosure": "full"
     },
     {
-     "path": "returns.dueOn",
+     "path": "assigned.module",
+     "disclosure": "full"
+    },
+    {
+     "path": "assigned.state",
+     "disclosure": "full"
+    },
+    {
+     "path": "assigned.employee",
      "disclosure": "minimum"
     },
     {
-     "path": "returns.overdue",
+     "path": "assigned.joinDate",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "assigned.lastDay",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "assigned.tasks",
      "disclosure": "full"
     },
     {
-     "path": "returns.reported",
-     "disclosure": "full"
-    },
-    {
-     "path": "equipment",
-     "disclosure": "full"
-    },
-    {
-     "path": "equipment.name",
+     "path": "assigned.tasks.name",
      "disclosure": "minimum",
      "screen": "sensitive_label"
     },
     {
-     "path": "equipment.kind",
+     "path": "assigned.tasks.status",
      "disclosure": "full"
     },
     {
-     "path": "equipment.handedOver",
+     "path": "assigned.tasks.dueOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "assigned.tasks.overdue",
      "disclosure": "full"
     },
     {
-     "path": "equipment.receipt",
+     "path": "assigned.returns",
+     "disclosure": "full"
+    },
+    {
+     "path": "assigned.returns.name",
+     "disclosure": "minimum",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "assigned.returns.kind",
+     "disclosure": "full"
+    },
+    {
+     "path": "assigned.returns.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "assigned.returns.dueOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "assigned.returns.overdue",
+     "disclosure": "full"
+    },
+    {
+     "path": "moreAssigned",
      "disclosure": "full"
     }
    ]

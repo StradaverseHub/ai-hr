@@ -2687,37 +2687,38 @@ Owner, 21 December 2026: "Build the next slice", after P2-5 named the own profil
   bank details (`bank-maintenance-source.ts`), which is a decision-grade change to how a person is paid and needs the
   owner's call on whether a card may do it.
 
-### P3-1 The Lifecycle pack and its first reads
+### P3-1 The Lifecycle pack and its first read
 
 Owner, 20 December 2026: "build all the phases ... and release it to staging"; 21 December 2026: "Build the next slice".
-Phase 3 starts with On/Off Boarding. Two reads, no change, no team, no screen and no migration.
+Phase 3 starts with On/Off Boarding. One read, no change, no team, no screen and no migration.
 
 - **Which system.** On/Off Boarding runs on the V9 workflow and the native onboarding cases it shows. The older hub
   (`/lifecycle`) and its worklist read the earlier `lc_case` records; the menu no longer shows them (the shell replaces
-  their rows with the V9 hierarchy, and the menu catalogue marks My Lifecycle as replaced). So the reads wrap `v9OwnWork`,
+  their rows with the V9 hierarchy, and the menu catalogue marks My Lifecycle as replaced). So the read wraps `v9OwnWork`,
   the owner My onboarding & offboarding (`/me/lifecycle`) renders, and not `getMyOnboarding` or `lifecycleWorklist`. The
   database decides what the caller sees (`app.lc_v9_work`, `app.onboarding_v9_work`): their own cases, and only the
   tasks and items assigned to them on anyone else's.
-- `lifecycle.own_case` (self): each of the caller's own cases as onboarding or offboarding and where it stands, the
-  join date or last working day, the caller's tasks (status, due date, whether overdue and required), the documents HR
-  sent (status), the company items to return (kind, status, due date, whether reported) and the equipment handed over
-  (kind, handed over, the caller's receipt).
-- `lifecycle.assigned_work` (others): the cases with work assigned to the caller, soonest due first, at most 25, each
-  with who it is about, the case's date, and each assigned task or item return with its status, due date and whether it
-  is overdue. "Overdue" is counted from the HR date.
+- `lifecycle.my_work` gives both parts of that page. A contract wraps one owner function, so the two parts are one read:
+  - its own cases: each as onboarding or offboarding and where it stands, the join date or last working day, the
+    caller's tasks (status, due date, whether overdue and required), the documents HR sent (status), the company items
+    to return (kind, status, due date, whether reported) and the equipment handed over (kind, handed over, the caller's
+    receipt);
+  - the work assigned to the caller on other employees' cases, soonest due first, at most 25 cases, each with who it is
+    about, the case's date, and each assigned task or item return with its status, due date and whether it is overdue.
+  "Overdue" is counted from the HR date. Because part of the answer is about other people, its audience is theirs.
 - **Sent as written:** the kind of case, where it stands, statuses, kinds and the yes/no facts. **Held:** every date
   and the employee's name (`minimum`), and every task, document and item name, which is company wording, also passes
   the sensitive-label screen. **Never sent:** the employee number, the case number, record ids, the supervisor, the
   company, a reason or note a person typed, document contents and files.
-- Both sit on My onboarding & offboarding, the person's own page, and are offered only while the billable On/Off
-  Boarding module is active. That row is no longer drawn in the rail: people reach the page from My Tasks, the
-  documents HR sends and the case emails. The owner shows each person only their own work, so an employee with no case
-  and no assignment reads nothing.
+- It sits on My onboarding & offboarding, the person's own page, and is offered only while the billable On/Off Boarding
+  module is active. That row is no longer drawn in the rail: people reach the page from My Tasks, the documents HR sends
+  and the case emails. The owner shows each person only their own work, so an employee with no case and no assignment
+  reads nothing.
 - Still pending: the HR registers (New Joiners and Leavers, from `v9Workspace` and the native onboarding list), whose
   menu rows are shown by On/Off Boarding module access, which no menu area for tools can express yet, and whose
   workspace read loads the whole configuration; the native onboarding tasks HR's teams do, which My Tasks reads
   (`onboardingTasks`); every change (tasks, items, documents, cases); requisitions and assets; and the resignation
-  journey. The Joiners and leavers team is the next slice. Functions that only run inside a caller's transaction, and
-  the task bundle's query fragments, are marked as not tools.
+  journey. Functions that only run inside a caller's transaction, and the task bundle's query fragments, are marked as
+  not tools.
 - The new output fields change what the model may be given, so the staging re-bind for this slice needs the owner's own
   approval of these fields.
