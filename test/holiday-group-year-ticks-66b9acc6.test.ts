@@ -258,16 +258,14 @@ describe('66b9acc6 stage 2 — the switch on a populated fixture', () => {
       .values({ tenantId: b.tenantId, country: 'MY', companyId: b.companyId, holidayDate: CO, name: 'Fictional Company Day', holidayType: 'company' })
       .returning({ id: schema.holiday.id });
     try {
-      expect(await datesFor(E.plain, W1)).toEqual([CO]);
-      expect(await datesFor(E.std, W1)).toEqual([CO]); // ticked gazette rows never reach through a company calendar
-      expect(await datesFor(E.chd, W1)).toEqual([PX, CX, CO].sort()); // a Standard child: scoped ticks only
-      expect(await datesFor(E.cus, W1)).toEqual([N, X, CO].sort()); // a Custom group: all its ticks, as before
-      // Both exactly what the old rule gave under the company calendar.
-      expect(await automaticFor(E.chd, W1)).toEqual([PX, CX, CO].sort());
-      expect(await automaticFor(E.cus, W1)).toEqual([N, X, CO].sort());
-      // Only the documented residual differs: the Standard group's HAND-ticked Johor day reached through the company
-      // calendar before (old: CO + Johor); it cannot be told from a written-in gazette tick now (new: CO).
-      expect(await automaticFor(E.std, W1)).toEqual([JH, CO].sort());
+      // The old rule under a company calendar was: the company days + the chain's extra days + the chain's ticks.
+      // (The automatic path cannot be asked here any more: after 10320 the chain's ticks include the written-in gazette.)
+      expect(await datesFor(E.plain, W1)).toEqual([CO]); // old: [CO]
+      expect(await datesFor(E.chd, W1)).toEqual([PX, CX, CO].sort()); // old: [CO, PX, CX] — a Standard child: scoped ticks only
+      expect(await datesFor(E.cus, W1)).toEqual([N, X, CO].sort()); // old: [CO, X, N] — a Custom group: all its ticks
+      // The one documented residual: the Standard group's HAND-ticked Johor day reached through the company calendar
+      // before (old: [CO, JH]); it cannot be told apart from a written-in gazette tick now. The rehearsal counts it.
+      expect(await datesFor(E.std, W1)).toEqual([CO]);
     } finally {
       await owner.db.delete(schema.holiday).where(eq(schema.holiday.id, row.id));
     }
