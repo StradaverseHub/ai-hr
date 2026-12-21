@@ -2472,7 +2472,7 @@
       },
       "compliance": {
         "name": "Compliance team",
-        "job": "Watches the deadlines each company must keep: probations that end with no decision, and passports that expire. A person follows up and records every outcome.",
+        "job": "Watches the deadlines each [[legalEntity.oneLower]] must keep: probations that end with no decision, and passports that expire. A person follows up and records every outcome.",
         "notRunning": "This team's loops are not running yet. It only reads; following up and recording the outcome stay with a person."
       },
       "agent": {
