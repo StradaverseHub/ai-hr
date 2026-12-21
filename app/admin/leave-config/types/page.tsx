@@ -210,7 +210,19 @@ export default async function LeaveConfigTypesPage({
   ]);
   const applicationRulesById = new Map(applicationRules.map((r) => [r.id, r]));
   // a32e894e Stage 3 — the deduction pay items Unpaid Leave may be shown under: one read, only on the Payroll Impact tab.
+  /**
+   * a32e894e Stage 3 — the Payroll Impact tab's pay items, RESOLVED HERE per type (the approval read-out's pattern,
+   * Stage 1): an async server component is never handed down through a non-children prop of the client tabs. The
+   * choices are read once for the page; `PayrollImpactItems` only awaits its translations. Payroll view only.
+   */
   const unpaidPayItemChoices = view === 'payroll' ? await listUnpaidPayItemChoices(s) : [];
+  const payrollItemsNodes = new Map<string, ReactNode>(
+    view === 'payroll'
+      ? await Promise.all(
+          types.map(async (lt) => [lt.id, await PayrollImpactItems({ typeId: lt.id, current: lt.unpaidPayItemId ?? null, choices: unpaidPayItemChoices })] as const),
+        )
+      : [],
+  );
   // AI-native S6b: every type's "Keep this type's name from the AI" mark, in one read for the whole list.
   const aiMarks = await readTypeSensitivity(s, types.map((lt) => ({ kind: 'leave_type' as const, id: lt.id })));
 
@@ -815,9 +827,7 @@ export default async function LeaveConfigTypesPage({
                   openTab={openStepFor(lt.id)}
                   accrualPointer={accrualPointer}
                   reviewSection={view === 'policy' ? reviewSectionFor(lt) : null}
-                  payrollItemsSection={view === 'payroll' ? (
-                    <PayrollImpactItems typeId={lt.id} current={lt.unpaidPayItemId ?? null} choices={unpaidPayItemChoices} />
-                  ) : null}
+                  payrollItemsSection={payrollItemsNodes.get(lt.id) ?? null}
                   carryTablesHref={tableCarryCardHref(lt.id)}
                   archiveCheckHref={view === 'type' ? typeHref(lt.id, `archiveCheck=${lt.id}`) : undefined}
                   duplicateHref={view === 'type' ? typeHref(lt.id, `duplicate=${lt.id}`) : undefined}
