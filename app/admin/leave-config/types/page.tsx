@@ -803,6 +803,7 @@ export default async function LeaveConfigTypesPage({
                   payrollItemsSection={view === 'payroll' ? (
                     <PayrollImpactItems typeId={lt.id} current={lt.unpaidPayItemId ?? null} choices={unpaidPayItemChoices} />
                   ) : null}
+                  carryTablesHref={`${leaveConfigScreenHref('entitlementTables')}?leaveType=${encodeURIComponent(lt.id)}#table-carry-compare`}
                   archiveCheckHref={view === 'type' ? typeHref(lt.id, `archiveCheck=${lt.id}`) : undefined}
                   duplicateHref={view === 'type' ? typeHref(lt.id, `duplicate=${lt.id}`) : undefined}
                   /* a6fe37fc Round 4 — tab 5's read-out, sliced per type from the ONE rule set read

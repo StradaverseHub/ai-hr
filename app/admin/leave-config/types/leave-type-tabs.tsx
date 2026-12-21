@@ -359,6 +359,7 @@ export function LeaveTypeTabs({
   view,
   reviewSection,
   payrollItemsSection,
+  carryTablesHref,
   archiveCheckHref,
   duplicateHref,
   updateTypeAction,
@@ -406,6 +407,10 @@ export function LeaveTypeTabs({
   /** a32e894e Stage 3 — the Payroll Impact tab's pay items (Unpaid Leave's deduction pay item; Taken Leave and Negative
    *  Leave "Not used by payroll today"), composed on the server with its own form (payroll-impact-items.tsx). */
   payrollItemsSection?: ReactNode;
+  /** a32e894e Stage 2 — where carry forward lives now: this type's Entitlement tables, at the comparison. Resolved on
+   *  the server through leaveConfigScreenHref (components/leave-config-map is server-only), so the link and the menu
+   *  give one answer. Absent: the note shows no link. */
+  carryTablesHref?: string;
   /** 9fc1a7ab — where Archive goes first: the page's archive check for this type (employees still covered,
    *  future-dated table versions, pending applications, balances), which then posts the existing archive action. */
   archiveCheckHref?: string;
@@ -1253,9 +1258,11 @@ export function LeaveTypeTabs({
               <Step1Fold testId="step1-carry-forward" title={tTabs('step1Rules.carryTitle')} summary={tTabs('step1Rules.carryInTablesSummary')}>
                 <p data-testid="carry-in-tables-note" className="text-xs text-muted-foreground">
                   {tTabs('step1Rules.carryInTables', { current: carrySummary })}{' '}
-                  <Link href={`/admin/leave-config/entitlement-tables?leaveType=${id}#table-carry-compare`} className="font-medium text-primary hover:underline">
-                    {tTabs('step1Rules.carryInTablesLink')}
-                  </Link>
+                  {carryTablesHref ? (
+                    <Link href={carryTablesHref} className="font-medium text-primary hover:underline">
+                      {tTabs('step1Rules.carryInTablesLink')}
+                    </Link>
+                  ) : null}
                 </p>
               </Step1Fold>
 

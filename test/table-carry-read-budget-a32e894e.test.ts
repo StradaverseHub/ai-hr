@@ -47,15 +47,15 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 
 type Key='confirmTableCarryAction'|'cancelTableCarryAction'|'setLeaveTypeUnpaidPayItemAction';
-/** Recorded budgets: the largest (transactions, statements) over every persona below. Budgets only go down; raising
- * one needs an ADR note. First values are the ceilings this change was built to; the measured values from the CI
- * runner are printed (CARRY32E894E_BUDGET) and recorded here once measured. Confirm re-runs the comparison inside its
- * one transaction: the leave type, the active employments, the posted openings, the table resolver's reads and one
- * grouped balance statement, whatever the number of employees. */
+/** Recorded budgets: the largest (transactions, statements) over every persona below, as measured on the GitHub
+ * runner (run 50820763383, 21 December 2026: confirm 1/15 for all three personas, cancel 1/6, pay item name 1/6 and
+ * clear 1/5). Budgets only go down; raising one needs an ADR note. Confirm re-runs the comparison inside its one
+ * transaction: the leave type, the active employments, the posted openings, the table resolver's reads and one grouped
+ * balance statement, whatever the number of employees. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- confirmTableCarryAction:{transactions:2,statements:40},
- cancelTableCarryAction:{transactions:2,statements:16},
- setLeaveTypeUnpaidPayItemAction:{transactions:2,statements:16},
+ confirmTableCarryAction:{transactions:1,statements:15},
+ cancelTableCarryAction:{transactions:1,statements:6},
+ setLeaveTypeUnpaidPayItemAction:{transactions:1,statements:6},
 };
 type Persona='group'|'multi'|'single';
 const PERSONAS:Persona[]=['group','multi','single'];
