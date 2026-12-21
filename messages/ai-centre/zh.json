@@ -2456,7 +2456,7 @@
       "description": "谁来完成工作：每个团队的 AI 代理、它们遵循的步骤，以及只能由人完成的步骤。",
       "agents": "代理",
       "agentsOf": "{team}的代理",
-      "noCompanies": "没有可显示的公司。您需要是某家公司的管理员。",
+      "noCompanies": "没有可显示的[[legalEntity.oneLower]]。您需要是某家[[legalEntity.oneLower]]的管理员。",
       "runBy": "由{agent}执行",
       "open": "查看详情",
       "openLoop": "查看详情：{loop}",
@@ -2544,25 +2544,25 @@
       },
       "startRun": {
         "intro": "本月可以开始。请先检查，然后打开薪资草稿批次。",
-        "company": "公司",
+        "company": "[[legalEntity.one]]",
         "prepare": "检查",
         "checking": "正在检查…",
         "cardTitle": "为{company}打开草稿批次？",
         "month": "月份",
         "cycle": "薪资周期",
         "paymentDate": "付款日期",
-        "cardNote": "这会为整个公司打开一份草稿。它不进行计算，也不向任何人付款。您可以在薪资流程页面删除该草稿。",
+        "cardNote": "这会为整个[[legalEntity.oneLower]]打开一份草稿。它不进行计算，也不向任何人付款。您可以在薪资流程页面删除该草稿。",
         "confirm": "打开草稿批次",
         "opening": "正在打开…",
         "discard": "暂不",
         "done": "{company}的草稿批次已打开。",
         "openPayroll": "前往薪资流程",
         "refused": {
-          "access": "您无权执行此操作。您需要负责该公司的薪资，并有权使用 AI Centre。",
+          "access": "您无权执行此操作。您需要负责该[[legalEntity.oneLower]]的薪资，并有权使用 AI Centre。",
           "monthClosed": "本月已结算。",
           "alreadyHasRun": "本月已有薪资批次。",
-          "noCycle": "该公司没有常规薪资周期。请先设置。",
-          "usePayrollProcess": "该公司有多个薪资周期。请在薪资流程页面打开批次。",
+          "noCycle": "该[[legalEntity.oneLower]]没有常规薪资周期。请先设置。",
+          "usePayrollProcess": "该[[legalEntity.oneLower]]有多个薪资周期。请在薪资流程页面打开批次。",
           "changed": "检查后情况有变。请重新检查。",
           "expired": "此次检查已过期。请重新检查。",
           "aiStopped": "AI Centre已停止或已达到上限。请在薪资流程页面打开批次。",
@@ -2581,7 +2581,7 @@
           },
           "suggest": {
             "name": "建议",
-            "help": "团队会说明哪些公司已就绪。您自行在薪资流程页面打开草稿批次。"
+            "help": "团队会说明哪些[[legalEntity.otherLower]]已就绪。您自行在薪资流程页面打开草稿批次。"
           },
           "ask_first": {
             "name": "先询问",
@@ -2608,7 +2608,7 @@
         },
         "hiddenPerson": "您无权查看的人员",
         "saved": "已保存。",
-        "suggested": "{count, plural, other {# 家公司}}可以打开草稿批次：{companies}。",
+        "suggested": "{count, plural, other {# 家[[legalEntity.oneLower]]}}可以打开草稿批次：{companies}。",
         "refused": {
           "access": "只有集团管理员可以更改此项。",
           "invalid": "请选择拥有有效登录账号的人员。",
