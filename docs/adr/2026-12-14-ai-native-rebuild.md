@@ -2551,6 +2551,8 @@ second log would copy them. Migration 10280.
   its standard times. It is installed with no holders, as the owner was told: nobody, System administrators included,
   sees the figures until an administrator grants it in Security Center › Roles, and the page's wording waits for the
   owner's lawyer before any customer's people are given it.
+  This holds for every existing customer. A tenant set up later gets the platform's usual defaults, in which the System
+  Administrators group holds every permission, this one included (`app.access_install_defaults`).
 - **What is counted**, per kind of work and for the whole group: the loops' runs (agents' time measured from their start
   and end), the follow-ups people closed (kept as the agent prepared them, or changed), the clock-out fixes a loop made and
   those people undid or changed, the draft runs the card prepared, and payroll closes, which are always a person's.

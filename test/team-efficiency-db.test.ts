@@ -28,6 +28,7 @@ import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,typ
 const MAX={read:{transactions:1,statements:6},set:12};
 /** 15 December 2026, midday in Kuala Lumpur: "this month" is December 2026. */
 const NOW=new Date('2026-12-15T04:00:00Z');
+let installedForSystemAdministrators=0;
 let b:Base,hr:string,holder:string,sysAdmin:string,worker:string,employmentId:string;
 const group=()=>({...adminCtx(b),grants:[{role:'hr_admin' as const,companyId:null}]});
 async function login(name:string,role:'hr_admin'|'employee'|'super_admin'){
@@ -78,10 +79,19 @@ beforeEach(async()=>{
  sysAdmin=(await login('Fictional System Administrator','super_admin')).userId;
  worker=(await login('Fictional Worker','employee')).userId;
  await owner.db.execute(sql`insert into access_user_override(tenant_id,user_id,capability_id,effect) values(${b.tenantId}::uuid,${holder}::uuid,'ai.workforce_insights','allow')`);
+ // A tenant set up after 10280 gives its System Administrators every permission, this one included (access_install_defaults).
+ // Existing customers' groups got no grant from 10280, so their administrators do not hold it: the fixture is made like them.
+ const [installed]=await owner.db.execute<{n:number}>(sql`select count(*)::int as n from access_group_grant a join access_group g on g.id=a.group_id
+  where a.tenant_id=${b.tenantId}::uuid and a.capability_id='ai.workforce_insights' and g.system_administrator and a.retired_at is null`);
+ installedForSystemAdministrators=installed?.n??0;
+ await owner.db.execute(sql`update access_group_grant set retired_at=now() where tenant_id=${b.tenantId}::uuid and capability_id='ai.workforce_insights' and retired_at is null`);
  await records(b.tenantId,b.companyId,hr,employmentId);
 },120_000);
 
 describe('who reads the figures',()=>{
+ it('a new tenant\'s System Administrators hold it from set-up; existing customers\' groups were given nothing',()=>{
+  expect(installedForSystemAdministrators).toBeGreaterThan(0);
+ });
  it('only a holder; not a System administrator before a grant, a group administrator without it, an employee or an agent step',async()=>{
   expect((await readTeamEfficiency(await as(holder),'payroll','this_month',NOW)).allowed).toBe(true);
   for(const who of [sysAdmin,hr,worker]){
