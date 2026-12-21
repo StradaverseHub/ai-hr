@@ -2455,7 +2455,7 @@
       "title": "Nhóm",
       "description": "Ai thực hiện công việc: các tác nhân AI của mỗi nhóm, các bước chúng làm theo và các bước chỉ con người được làm.",
       "agents": "Tác nhân",
-      "noCompanies": "Không có công ty nào để hiển thị. Bạn cần là quản trị viên của một công ty.",
+      "noCompanies": "Không có [[legalEntity.oneLower]] nào để hiển thị. Bạn cần là quản trị viên của một [[legalEntity.oneLower]].",
       "runBy": "Do {agent} thực hiện",
       "open": "Mở chi tiết",
       "openLoop": "Mở chi tiết: {loop}",
@@ -2509,30 +2509,76 @@
       },
       "startRun": {
         "intro": "Tháng này đã sẵn sàng bắt đầu. Hãy kiểm tra, rồi mở kỳ lương nháp.",
-        "company": "Công ty",
+        "company": "[[legalEntity.one]]",
         "prepare": "Kiểm tra",
         "checking": "Đang kiểm tra…",
         "cardTitle": "Mở kỳ lương nháp cho {company}?",
         "month": "Tháng",
         "cycle": "Chu kỳ lương",
         "paymentDate": "Ngày thanh toán",
-        "cardNote": "Thao tác này mở bản nháp cho toàn công ty. Nó không tính toán và không trả lương cho ai. Bạn có thể xóa bản nháp trên trang Quy trình tính lương.",
+        "cardNote": "Thao tác này mở bản nháp cho toàn [[legalEntity.oneLower]]. Nó không tính toán và không trả lương cho ai. Bạn có thể xóa bản nháp trên trang Quy trình tính lương.",
         "confirm": "Mở kỳ lương nháp",
         "opening": "Đang mở…",
         "discard": "Để sau",
         "done": "Kỳ lương nháp của {company} đã được mở.",
         "openPayroll": "Đến trang Quy trình tính lương",
         "refused": {
-          "access": "Bạn không có quyền thực hiện việc này. Bạn cần phụ trách lương của công ty này và có quyền dùng AI Centre.",
+          "access": "Bạn không có quyền thực hiện việc này. Bạn cần phụ trách lương của [[legalEntity.oneLower]] này và có quyền dùng AI Centre.",
           "monthClosed": "Tháng này đã đóng.",
           "alreadyHasRun": "Tháng này đã có kỳ lương.",
-          "noCycle": "Công ty này chưa có chu kỳ lương thường kỳ. Hãy thiết lập trước.",
-          "usePayrollProcess": "Công ty này có nhiều chu kỳ lương. Hãy mở kỳ lương trên trang Quy trình tính lương.",
+          "noCycle": "[[legalEntity.one]] này chưa có chu kỳ lương thường kỳ. Hãy thiết lập trước.",
+          "usePayrollProcess": "[[legalEntity.one]] này có nhiều chu kỳ lương. Hãy mở kỳ lương trên trang Quy trình tính lương.",
           "changed": "Có thay đổi kể từ lần kiểm tra này. Hãy kiểm tra lại.",
           "expired": "Lần kiểm tra này đã hết hạn. Hãy kiểm tra lại.",
           "aiStopped": "AI Centre đã dừng hoặc đã đạt giới hạn. Hãy mở kỳ lương trên trang Quy trình tính lương.",
           "busy": "Kỳ lương đang được mở. Tải lại trang để xem kết quả.",
-          "unavailable": "Không thể thực hiện. Hãy thử lại, hoặc mở kỳ lương trên trang Quy trình tính lương."
+          "unavailable": "Không thể thực hiện. Hãy thử lại, hoặc mở kỳ lương trên trang Quy trình tính lương.",
+          "teamOff": "Nhóm tính lương đang tắt. Hãy bật nhóm, hoặc mở kỳ lương trên trang Quy trình tính lương.",
+          "suggestOnly": "Nhóm tính lương đang đặt ở mức Gợi ý. Hãy mở kỳ lương trên trang Quy trình tính lương."
+        }
+      },
+      "settings": {
+        "dial": {
+          "title": "Mức tự chủ",
+          "off": {
+            "name": "Tắt",
+            "help": "Nhóm không đề nghị gì. Các kiểm tra vẫn chạy: hãy tắt chúng trên trang Vòng lặp."
+          },
+          "suggest": {
+            "name": "Gợi ý",
+            "help": "Nhóm cho biết [[legalEntity.oneLower]] nào đã sẵn sàng. Bạn tự mở kỳ lương nháp trên trang Quy trình tính lương."
+          },
+          "ask_first": {
+            "name": "Hỏi trước",
+            "help": "Nhóm chuẩn bị kỳ lương nháp tại đây và chỉ mở sau khi có người xác nhận."
+          }
+        },
+        "members": {
+          "title": "Thành viên",
+          "help": "Những người phê duyệt hoặc xử lý ngoại lệ cho nhóm này. Là thành viên không cấp thêm quyền truy cập.",
+          "none": "Chưa có thành viên.",
+          "noLogin": "Đăng nhập đã tắt",
+          "remove": "Xóa",
+          "removeNamed": "Xóa {name}, {duty}",
+          "search": "Tên hoặc mã nhân viên",
+          "find": "Tìm",
+          "notFound": "Không có ai có tài khoản đăng nhập khớp.",
+          "person": "Người",
+          "duty": "Nhiệm vụ",
+          "add": "Thêm"
+        },
+        "duty": {
+          "approves": "Phê duyệt",
+          "exceptions": "Xử lý ngoại lệ"
+        },
+        "hiddenPerson": "Người bạn không có quyền xem",
+        "saved": "Đã lưu.",
+        "suggested": "{count, plural, other {# [[legalEntity.oneLower]]}} sẵn sàng cho kỳ lương nháp: {companies}.",
+        "refused": {
+          "access": "Chỉ quản trị viên tập đoàn mới thay đổi được mục này.",
+          "invalid": "Hãy chọn người có tài khoản đăng nhập đang hoạt động.",
+          "full": "Nhóm này đã có 20 thành viên.",
+          "unavailable": "Không thể lưu. Hãy thử lại."
         }
       }
     }

@@ -2455,7 +2455,7 @@
       "title": "Teams",
       "description": "Who does the work: each team's AI agents, the steps they follow, and the steps only a person may do.",
       "agents": "Agents",
-      "noCompanies": "No company to show. You need to be an administrator of a company.",
+      "noCompanies": "No [[legalEntity.oneLower]] to show. You need to be an administrator of a [[legalEntity.oneLower]].",
       "runBy": "Run by {agent}",
       "open": "Open details",
       "openLoop": "Open details: {loop}",
@@ -2509,30 +2509,76 @@
       },
       "startRun": {
         "intro": "The month is ready to start. Check it, then open the draft payroll run.",
-        "company": "Company",
+        "company": "[[legalEntity.one]]",
         "prepare": "Check",
         "checking": "Checking…",
         "cardTitle": "Open a draft run for {company}?",
         "month": "Month",
         "cycle": "Payroll cycle",
         "paymentDate": "Payment date",
-        "cardNote": "This opens a draft for the whole company. It calculates nothing and pays nobody. You can delete the draft on the Payroll Process page.",
+        "cardNote": "This opens a draft for the whole [[legalEntity.oneLower]]. It calculates nothing and pays nobody. You can delete the draft on the Payroll Process page.",
         "confirm": "Open the draft run",
         "opening": "Opening…",
         "discard": "Not now",
         "done": "The draft run for {company} is open.",
         "openPayroll": "Go to Payroll Process",
         "refused": {
-          "access": "You do not have access to do this. You need to run payroll for this company and have access to AI Centre.",
+          "access": "You do not have access to do this. You need to run payroll for this [[legalEntity.oneLower]] and have access to AI Centre.",
           "monthClosed": "This month is closed.",
           "alreadyHasRun": "This month already has a payroll run.",
-          "noCycle": "This company has no regular payroll cycle. Set one up first.",
-          "usePayrollProcess": "This company has more than one payroll cycle. Open the run on the Payroll Process page.",
+          "noCycle": "This [[legalEntity.oneLower]] has no regular payroll cycle. Set one up first.",
+          "usePayrollProcess": "This [[legalEntity.oneLower]] has more than one payroll cycle. Open the run on the Payroll Process page.",
           "changed": "Something changed since this was checked. Check it again.",
           "expired": "This check has expired. Check it again.",
           "aiStopped": "AI Centre is stopped or has reached its limit. Open the run on the Payroll Process page.",
           "busy": "This is already being opened. Reload the page to see the result.",
-          "unavailable": "This could not be done. Try again, or open the run on the Payroll Process page."
+          "unavailable": "This could not be done. Try again, or open the run on the Payroll Process page.",
+          "teamOff": "The Payroll team is off. Turn it on, or open the run on the Payroll Process page.",
+          "suggestOnly": "The Payroll team is set to Suggest. Open the run on the Payroll Process page."
+        }
+      },
+      "settings": {
+        "dial": {
+          "title": "Autonomy",
+          "off": {
+            "name": "Off",
+            "help": "The team offers nothing. Its checks keep running: turn those off on the Loops page."
+          },
+          "suggest": {
+            "name": "Suggest",
+            "help": "The team says which [[legalEntity.otherLower]] are ready. You open the draft run yourself on the Payroll Process page."
+          },
+          "ask_first": {
+            "name": "Ask first",
+            "help": "The team prepares the draft run here, and opens it only after a person confirms."
+          }
+        },
+        "members": {
+          "title": "Members",
+          "help": "The people who approve or handle exceptions for this team. Being a member gives no new access.",
+          "none": "No members yet.",
+          "noLogin": "Login turned off",
+          "remove": "Remove",
+          "removeNamed": "Remove {name}, {duty}",
+          "search": "Name or Employee ID",
+          "find": "Find",
+          "notFound": "No one with a login matches.",
+          "person": "Person",
+          "duty": "What they do",
+          "add": "Add"
+        },
+        "duty": {
+          "approves": "Approves",
+          "exceptions": "Handles exceptions"
+        },
+        "hiddenPerson": "A person you do not have access to",
+        "saved": "Saved.",
+        "suggested": "{count, plural, one {# [[legalEntity.oneLower]] is} other {# [[legalEntity.otherLower]] are}} ready for a draft run: {companies}.",
+        "refused": {
+          "access": "Only a group administrator can change this.",
+          "invalid": "Choose a person with an active login.",
+          "full": "This team already has 20 members.",
+          "unavailable": "This could not be saved. Try again."
         }
       }
     }

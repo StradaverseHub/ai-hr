@@ -29,3 +29,7 @@ From 3 clean closed runs, each net-swing flag on the [Salary payroll loop](/cont
 Learning is off until it is switched on, every change of it is kept as a new version, and a leaver's learned range is deleted 3 months after their final pay closes. Their payslips are kept.
 
 A group administrator switches it on per company in [Payroll cycle settings](/control-tower/loops/payroll-cycle/settings), which shows the mode and every change; any payroll administrator can switch it off, and each change is captured in the Audit loop's pack. A person's first and last month with the company, and any month with unpaid leave, absence or proration, are never learned from. While AI Centre's stop switch is on, nothing is learned or shown.
+
+## The Payroll team
+
+[Teams](/control-tower/teams), under Operations in AI Centre, shows the Payroll team that works these three loops: where each stage of the month stands for each company, the team's people and their duties, and how much the team may do by itself. Every change still waits for a person.

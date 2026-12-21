@@ -15,7 +15,11 @@ it('retains disjoint fallback lanes, three non-group reads and the explicit boun
  expect(navigationRoutesForIteration(pool,{role:'companyHR',ordinal:0,actors:2,iteration:1})).toEqual(pool.slice(6,9));
  expect(navigationRoutesForIteration(pool,{role:'groupHR',ordinal:0,actors:2,iteration:0})).toEqual(pool.slice(0,7));
  expect(navigationRoutesForIteration(pool,{role:'groupHR',ordinal:1,actors:2,iteration:0})).toEqual(pool.slice(7));
- expect(scheduler().slots('groupHR')).toBe(7);expect(scheduler().slots('groupHR',0,0)).toBe(11);expect(scheduler().slots('groupHR',1,0)).toBe(11);for(const role of roles.slice(0,3))expect(scheduler().slots(role)).toBe(3);
+ // AI-native P1-4: /control-tower/teams joined both HR pools (74/77 routes). Company HR's three first-cycle reads per actor
+ // still miss it, so Group HR's first-cycle share grows from 22 to 23 routes: actor 0 keeps 11, actor 1 goes from 11 to 12,
+ // the bound (createSteadyRouteScheduler refuses more than 12). One route of first-cycle headroom remains; the cardinality
+ // test below proves the next one is revised within the bound and the one after refuses, so nothing is dropped.
+ expect(scheduler().slots('groupHR')).toBe(7);expect(scheduler().slots('groupHR',0,0)).toBe(11);expect(scheduler().slots('groupHR',1,0)).toBe(12);for(const role of roles.slice(0,3))expect(scheduler().slots(role)).toBe(3);
 });
 it('preserves actual first-cycle Group HR priority routes during ramp without consuming steady obligations',()=>{
  const s=scheduler(),first=firstGroupNavigationRoutes(routePools,counts);
@@ -56,11 +60,13 @@ it.each([1000,5000])('models actual 500 actor offsets and first-cycle priorities
  const bounded=planSteadyRouteCoverage({pools:routePools,users,thinkTimeMs,steadyHoldMs:300000});
  expect(bounded.protocol).toBe(navigationProtocol);expect(bounded.groupReadSlots).toBe(thinkTimeMs===5000?8:7);
  // Independent lower-budget counterexample: the slow seven-slot model completes only
- // 75 of the current 76 Group HR obligations. No route or native mutation is dropped.
+ // 76 of the current 77 Group HR obligations (77 since AI-native P1-4 added /control-tower/teams; the route left over moved
+ // from /admin/claims/limits to /admin/claims/forms because the pool shifted by one). The bounded plan below still completes
+ // every route of every role at both think times. No route or native mutation is dropped.
  if(thinkTimeMs===5000){
   const lower=modelSteadyRouteCapacity({pools:routePools,users,thinkTimeMs,steadyHoldMs:300000,groupReadSlots:7});
   expect(lower.feasible).toBe(false);
-  expect(lower.rows.find(row=>row.role==='groupHR')).toEqual({role:'groupHR',required:76,completed:75,pending:['/admin/claims/limits'],inflight:[]});
+  expect(lower.rows.find(row=>row.role==='groupHR')).toEqual({role:'groupHR',required:77,completed:76,pending:['/admin/claims/forms'],inflight:[]});
   expect(lower.rows.filter(row=>row.role!=='groupHR').every(row=>row.completed===row.required)).toBe(true);
  }
  for(const [getMs,postMs]of [[900,400],[1000,500]]){

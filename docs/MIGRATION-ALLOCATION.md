@@ -1,3 +1,14 @@
+# AI-native phase 1: an AI Centre team's settings, 20 December 2026
+
+Reserve `10270_ai_team_settings`, journal index `13670`, timestamp `1795495010270`, SQL SHA-256
+`ad4f8e79912b6bac351966dffeb99e2f4bfef53fcc800b656f46180a4af77851`. Five-digit numbering. Built on main `77bf2d9fd8`, whose journal
+ends at `10260_leave_cc_names_helper` (index `13660`). It must reach an installation after 10250 and 10260. Number reserved by the
+release coordinator on 20 December 2026.
+
+Additive: two new tables, `ai_team_setting` (a team's autonomy choice) and `ai_team_member` (its people and their duty),
+with forced row security, grants and the 9520 person-only trigger. No existing table, row, policy or function changes.
+Source reservation only; it carries no deployment authority.
+
 # AI-native phase 0 follow-ups: the leave copy email names the AI helper, 20 December 2026
 
 Reserve `10260_leave_cc_names_helper`, journal index `13660`, timestamp `1795495010260`, SQL SHA-256
