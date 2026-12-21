@@ -305,6 +305,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13660,version:'7',when:1795495010260,tag:'10260_leave_cc_names_helper',breakpoints:true},
  // 20 Dec 2026 (AI-native P1-6, 10270) — ai_team_setting and ai_team_member: an AI Centre team's autonomy choice and its people. Additive.
  {idx:13670,version:'7',when:1795495010270,tag:'10270_ai_team_settings',breakpoints:true},
+ // 21 Dec 2026 (AI-native P1-7, 10280) — the team efficiency page: the Workforce insights permission, ai_team_standard_time and app.ai_team_efficiency. Additive.
+ {idx:13680,version:'7',when:1795495010280,tag:'10280_ai_team_efficiency',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -441,6 +443,13 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
    frozen:"  { key: 'payroll.unlock_enabled', moduleCode: 'payroll', scope: 'platform', valueType: 'boolean', defaultValue: false, defaultOnInstall: false, customerVisible: true, description: 'Allow unlocking a closed payroll run back to processed. Reverses the statutory freeze; enabling is an audited platform action.', sortOrder: 20 },\n",
    approved:"  { key: 'payroll.unlock_enabled', moduleCode: 'payroll', scope: 'tenant', valueType: 'boolean', defaultValue: false, defaultOnInstall: false, customerVisible: true, description: 'Allow unlocking a closed payroll run back to processed. Group admins control this tenant-wide setting; changes are audited.', sortOrder: 20 },\n",
   };
+  // AI-native Phase 2 (owner decision, 21 December 2026, "Grant the catalogue line"): ONE more approved line replacement. The
+  // core Employees row becomes pack-backed (packs/employees, the People and documents tool contracts' service facade); the
+  // module stays core, never billable and never switched off. Mapped back like the unlock line; nothing else may differ.
+  const employeesPackLine={
+   frozen:"  { code: 'employees', name: 'Employees', category: 'core', description: 'Person and employment records — the spine every module reads.', dependsOn: [], billable: false, isCore: true, parentModule: null, packBacked: false, sortOrder: 10 },",
+   approved:"  { code: 'employees', name: 'Employees', category: 'core', description: 'Person and employment records — the spine every module reads.', dependsOn: [], billable: false, isCore: true, parentModule: null, packBacked: true, sortOrder: 10 },",
+  };
   for(const [file,additions]of Object.entries(leafAdditions)){
    const archived=readFileSync(join(source,file),'utf8');let prepared=readFileSync(join(root,file),'utf8');
    for(const addition of additions){
@@ -453,8 +462,12 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     expect(prepared.split(unlockScopeLine.approved),'the approved unlock line occurs exactly once').toHaveLength(2);
     expect(prepared.includes(unlockScopeLine.frozen),'the frozen unlock line is replaced, not kept beside it').toBe(false);
     prepared=prepared.replace(unlockScopeLine.approved,unlockScopeLine.frozen);
+    expect(archived.split(employeesPackLine.frozen),'F8 carries the frozen Employees line exactly once').toHaveLength(2);
+    expect(prepared.split(employeesPackLine.approved),'the approved Employees line occurs exactly once').toHaveLength(2);
+    expect(prepared.includes(employeesPackLine.frozen),'the frozen Employees line is replaced, not kept beside it').toBe(false);
+    prepared=prepared.replace(employeesPackLine.approved,employeesPackLine.frozen);
    }
-   expect(withFrozenPostgresPatchHash(file,prepared,archived,root),file+' only the exact approved additive leaf (and, for the catalogue, the one approved unlock line) differs').toBe(archived);
+   expect(withFrozenPostgresPatchHash(file,prepared,archived,root),file+' only the exact approved additive leaf (and, for the catalogue, the approved unlock and Employees lines) differs').toBe(archived);
   }
   symlinkSync(realpathSync(join(root,'node_modules')),join(source,'node_modules'),'dir');
   const currentJournal=JSON.parse(readFileSync(join(root,'db/migrations/meta/_journal.json'),'utf8')) as Journal;
@@ -762,6 +775,7 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     'public.reward_yer_branch':()=>['branch_rating_id','updated_at'],
     'public.reward_branch_legacy':()=>['recorded_at'],
     // 10150 (132ddc4b) grants "Answer support tickets" to each administrator group with a fresh grant id at the time it ran.
+    // 10280 (AI-native P1-7) grants "Workforce insights" the same way, to each System administrator group.
     'public.access_group_grant':row=>row.capability_id==='support.ticket.answer'?['id','created_at']:[],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{

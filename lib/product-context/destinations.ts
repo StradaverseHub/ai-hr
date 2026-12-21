@@ -334,7 +334,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/control-tower/agents/runs','admin',null],['/control-tower/agents/spending','admin',null],['/control-tower/exceptions','admin',null],
  ['/control-tower/how-it-works','admin',null],['/control-tower/loops','admin',null],['/control-tower/loops/loop_payroll_audit','admin',null],
  ['/control-tower/loops/payroll-cycle','admin',null],['/control-tower/loops/payroll-cycle/salary','admin',null],['/control-tower/loops/payroll-cycle/settings','admin',null],
- ['/control-tower/readiness','admin',null],['/control-tower/teams','admin',null],
+ ['/control-tower/readiness','admin',null],['/control-tower/teams','admin',null],['/control-tower/teams/efficiency','admin',null],
  ['/delegations','everyone',null],['/feedback','everyone',null],['/knowledge-base','everyone',null],['/leave','admin','leave'],
  ['/leave/credit','everyone','leave'],['/leave/credit-details','everyone','leave'],['/leave/details','everyone','leave'],
  ['/leave/employee-balances','admin','leave'],['/leave/employee-records','admin','leave'],['/leave/history','everyone','leave'],
