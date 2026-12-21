@@ -1015,6 +1015,9 @@
         "provider_error": "Pusat AI tidak dapat menjawab sekarang. Sila cuba lagi."
       },
       "letterRequestTitle": "Permohonan {letterType}",
+      "askPage": {
+        "unavailable": "Menjawab dengan alat halaman ini sendiri belum tersedia lagi, jadi Pusat AI menjawab seperti biasa."
+      },
       "privacy": {
         "strict": "“Jangan hantar sebarang nama kepada AI” dihidupkan, jadi tiada nama dihantar kepada AI untuk jawapan ini: nama orang dan nama jenis cuti, tuntutan dan item gaji telah digantikan dengan pemegang tempat. Nama yang dipaparkan di sini diisi semula pada skrin ini sahaja.",
         "unavailable": "Tetapan privasi tidak dapat disemak, jadi tiada nama dihantar kepada AI untuk jawapan ini: nama orang dan nama jenis cuti, tuntutan dan item gaji telah digantikan dengan pemegang tempat. Nama yang dipaparkan di sini diisi semula pada skrin ini sahaja."

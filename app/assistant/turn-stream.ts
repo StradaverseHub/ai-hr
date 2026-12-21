@@ -90,9 +90,11 @@ async function boundedJson(request:Request):Promise<unknown>{
 export async function handleTurnStream(request:Request):Promise<Response>{
  const origin=Date.now();
  if(!isSameOriginBrowserRequest(request))return new Response(null,{status:403});
- const body=await boundedJson(request) as {question?:unknown;previousConversationToken?:unknown}|null;
+ const body=await boundedJson(request) as {question?:unknown;previousConversationToken?:unknown;page?:unknown}|null;
  const question=typeof body?.question==='string'?body.question.trim():'';
  const token=body?.previousConversationToken;
+ // AI-native P2-7 (D4): the floating chat posts its page's menu area; only a closed key is kept (core/teras-wiring/turn.ts).
+ const page=body&&typeof body==='object'&&body.page&&typeof body.page==='object'&&!Array.isArray(body.page)?{area:(body.page as {area?:unknown}).area??null}:undefined;
  if(!body||typeof body!=='object'||!question||question.length>MAX_QUESTION_CHARS||token!==undefined&&typeof token!=='string')return new Response(null,{status:400});
  let session:SessionContext,conversationScope:string,route:ConversationRoute;
  try{
@@ -136,7 +138,7 @@ export async function handleTurnStream(request:Request):Promise<Response>{
     const {ConversationTurnError,runConversationTurn}=await import('@/core/teras-wiring/turn');
     try{
      const continuation=await withoutDeletedChat(session,token);
-     const turn=await runConversationTurn(session,harness,{question,companyId,locale:await getLocale(),...(continuation===undefined?{}:{continuation})},writer);
+     const turn=await runConversationTurn(session,harness,{question,companyId,locale:await getLocale(),...(continuation===undefined?{}:{continuation}),...(page?{page}:{})},writer);
      flush();
      // A person who left never sees this turn, so it is not stored in the chat; its trace and accounting are kept.
      if(isGone())return;

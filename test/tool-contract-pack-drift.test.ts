@@ -387,7 +387,8 @@ describe('the slice is additive',()=>{
   // Slice S3b. The card's pure module (types, its check) is the one the turn, the sealed turn card, the runner, task
   // memory, the reply and the preparer read; the server parts each have one reader.
   const prepare=runImportRatchet({root,scan,boundary:'core/change-cards/prepare',allowedImporters:cards,allowlist:[]});
-  expect(prepare.importers,'core/change-cards/prepare gained an importer').toEqual(['core/harness/tools.ts']);
+  // AI-native P2-7: and the floating chat's run on the fixed tools (core/teras-wiring/fixed-tools.ts), for the same cards.
+  expect(prepare.importers,'core/change-cards/prepare gained an importer').toEqual(['core/harness/tools.ts','core/teras-wiring/fixed-tools.ts']);
   const confirm=runImportRatchet({root,scan,boundary:'core/change-cards/confirm',allowedImporters:cards,allowlist:[]});
   expect(confirm.importers,'core/change-cards/confirm gained an importer').toEqual(['app/assistant/change-card-actions.ts']);
   const token=runImportRatchet({root,scan,boundary:'core/change-cards/token',allowedImporters:cards,allowlist:[]});
@@ -415,18 +416,20 @@ describe('the slice is additive',()=>{
    'core/agent-run/today.ts','core/change-cards/confirm.ts','core/change-cards/prepare.ts','core/change-cards/start-run.ts','core/tool-catalogue/fixed-tools.ts','scripts/ai-retention-runner.ts']);
   expect(readFileSync(root+'scripts/ai-retention-runner.ts','utf8').match(/core\/checkpoint\/[a-z-]+/g)).toEqual(['core/checkpoint/expiry']);
  });
- it('the catalogue\'s only run-time caller is the agent runner of slice S4',()=>{
-  // Importers outside the catalogue itself: the agent runner (its runner and its grant) and nothing else.
+ it('the catalogue\'s only run-time callers are the agent runner of slice S4 and the floating chat of P2-7',()=>{
+  // Importers outside the catalogue itself: the agent runner (its runner and its grant) and, AI-native P2-7 (Ask on every
+  // page, owner 22 December 2026), the floating chat's fixed tools in the Teras wiring. Nothing else.
   const result=runImportRatchet({root,scan,boundary:'core/tool-catalogue',allowedImporters:catalogue,allowlist:[]});
-  expect([...result.importers].sort(),'core/tool-catalogue gained a run-time importer other than the agent runner (core/agent-run/grant.ts, runner.ts).')
-   .toEqual(['core/agent-run/grant.ts','core/agent-run/runner.ts']);
+  expect([...result.importers].sort(),'core/tool-catalogue gained a run-time importer other than the agent runner (core/agent-run/grant.ts, runner.ts) and core/teras-wiring/fixed-tools.ts.')
+   .toEqual(['core/agent-run/grant.ts','core/agent-run/runner.ts','core/teras-wiring/fixed-tools.ts']);
  });
- it('the harness, the Teras wiring and the app import none of them',()=>{
+ it('the harness, the Teras wiring and the app import none of them, but the floating chat\'s fixed tools reach the catalogue',()=>{
   const live=['core/harness','core/teras-wiring','app'];
   for(const entry of live)expect(statSync(new URL('../'+entry,import.meta.url)).isDirectory(),entry+' is where the live chat runs').toBe(true);
   for(const boundary of [...tools,'core/tool-catalogue','core/checkpoint']){
    const result=runImportRatchet({root,scan:live,boundary,allowedImporters:()=>false,allowlist:[]});
-   expect(result.importers,boundary+' is imported by the live chat').toEqual([]);
+   // AI-native P2-7: one module of the wiring, loaded only for a switched-on company, opens the caller's tool session.
+   expect(result.importers,boundary+' is imported by the live chat').toEqual(boundary==='core/tool-catalogue'?['core/teras-wiring/fixed-tools.ts']:[]);
   }
  });
  it('the kernel imports no pack: packs hand their contracts to it',()=>{

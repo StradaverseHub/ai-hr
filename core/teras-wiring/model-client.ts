@@ -8,9 +8,14 @@
  * (lib/ai/teras-harness-policy.ts): the gateway refuses it unless the owner approval binds the current
  * provider-data source digest. No provider adapter is added; the route is the one the tenant chose. OpenRouter
  * requests carry data_collection=deny and zdr=true (lib/ai/providers/openrouter-policy.ts); the direct routes are
- * admitted only when the administrator attested their account terms (./turn.ts). */
+ * admitted only when the administrator attested their account terms (./turn.ts).
+ *
+ * AI-native P2-7: a turn on the five fixed tools (./fixed-tools.ts, Ask on every page) is prepared under its own contract
+ * `ask_page_turn_v1` (lib/ai/ask-page-policy.ts) instead, with the same admission, settlement and limits. Declared and not
+ * approved: the gateway refuses it as unreviewed until the owner approves it, so ./turn.ts does not choose it before then. */
 import {converse,converseStream} from '../../lib/ai';
 import {fromStrictArguments,TERAS_HARNESS_CONTRACT} from '../../lib/ai/teras-harness-policy';
+import {ASK_PAGE_CONTRACT} from '../../lib/ai/ask-page-policy';
 import type {ConverseStreamEvent,ResolvedAiConfig} from '../../lib/ai/types';
 import {preparePrivateAiTask,withAiRunObserver} from '../ai-governance';
 import type {HarnessMessage,ModelClient,ModelRequest,ModelResponse,ModelStreamEvent} from '../harness/model-client';
@@ -33,7 +38,7 @@ function harnessEvent(event:ConverseStreamEvent):ModelStreamEvent{
  return event.kind==='response'?{kind:'response'}:{kind:'content'};
 }
 
-export function gatewayModelClient(configuration:ResolvedAiConfig,totals:ModelClientTotals):ModelClient{
+export function gatewayModelClient(configuration:ResolvedAiConfig,totals:ModelClientTotals,contract:'teras_harness'|'ask_page'='teras_harness'):ModelClient{
  let lastCredits=0;
  // OpenRouter reports its account charge per call; it is the turn's spend figure for the harness budget.
  const observed=withAiRunObserver(configuration,{observation(value){lastCredits=value.accountCostCredits??0;}});
@@ -43,7 +48,8 @@ export function gatewayModelClient(configuration:ResolvedAiConfig,totals:ModelCl
   const declared=new Map(request.tools.map(tool=>[tool.name,tool.parameters as Record<string,unknown>]));
   const source={version:1 as const,messages:request.messages.map(sourceMessage),tools:request.tools.map(tool=>({name:tool.name,description:tool.description,parameters:tool.parameters})),
    maxOutputTokens:request.maxOutputTokens,timeoutMs:Math.min(HARNESS_SPEC.budgets.callTimeoutMs,120_000)};
-  const prepared=await preparePrivateAiTask(observed,TERAS_HARNESS_CONTRACT,async()=>source);
+  const prepared=contract==='ask_page'?await preparePrivateAiTask(observed,ASK_PAGE_CONTRACT,async()=>source)
+   :await preparePrivateAiTask(observed,TERAS_HARNESS_CONTRACT,async()=>source);
   try{
    if(prepared.operation!=='conversation')throw new Error('The prepared AI request could not be confirmed.');
    lastCredits=0;totals.calls++;
