@@ -366,10 +366,24 @@ const isAsync = (f: unknown) => typeof f === 'function' && (f as { constructor?:
 async function settle(node: ReactNode): Promise<ReactNode> {
   if (Array.isArray(node)) return Promise.all(node.map(settle));
   if (!isValidElement(node)) return node;
-  const el = node as ReactElement<{ children?: ReactNode }>;
+  const el = node as ReactElement<Record<string, unknown>>;
   if (isAsync(el.type)) return settle(await (el.type as (p: unknown) => Promise<ReactNode>)(el.props));
-  if (el.props && el.props.children !== undefined) return cloneElement(el, { children: await settle(el.props.children) });
-  return node;
+  // a32e894e — server components also travel as OTHER props (a client island's slots: `panels`, the approval rules
+  // section). Basic Information now draws its three steps at once, so a slot that used to wait for its tab renders
+  // on the first paint: settle every element-valued prop (and a record of them), as the RSC renderer resolves them.
+  const props = el.props ?? {};
+  const next: Record<string, unknown> = {};
+  let changed = false;
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'children' ? v !== undefined : isValidElement(v) || Array.isArray(v)) {
+      next[k] = await settle(v as ReactNode);
+      changed = true;
+    } else if (v && typeof v === 'object' && !isValidElement(v) && Object.values(v).some((x) => isValidElement(x))) {
+      next[k] = Object.fromEntries(await Promise.all(Object.entries(v).map(async ([kk, vv]) => [kk, await settle(vv as ReactNode)])));
+      changed = true;
+    }
+  }
+  return changed ? cloneElement(el, next) : node;
 }
 function toMarkup(tree: ReactNode): string {
   return renderToStaticMarkup(

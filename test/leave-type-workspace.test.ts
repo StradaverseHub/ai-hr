@@ -57,7 +57,8 @@ describe('c979aa8b · entitlements page renders the two-pane workspace', () => {
     // 8cc268c4: the page also imports AddLeaveTypeCancel for the dialog form's footer; 030d6d8d: from the dialog's
     // own file, with the hidden category field.
     expect(pageSrc).toMatch(/import \{ LeaveTypeWorkspace \} from '@\/components\/leave-type-workspace'/);
-    expect(pageSrc).toMatch(/import \{ AddLeaveTypeCancel, AddLeaveTypeCategoryField \} from '@\/components\/leave-type-add-dialog'/);
+    // a32e894e Stage 1 — the category field went with the category groups; Cancel stays.
+    expect(pageSrc).toMatch(/import \{ AddLeaveTypeCancel \} from '@\/components\/leave-type-add-dialog'/);
     expect(pageSrc).toContain('<LeaveTypeWorkspace');
     // Left-panel list entries carry the visual config (colour dot / icon) alongside identity.
     for (const field of ['color: lt.color ?? null', 'icon: lt.icon ?? null', 'archived: !!lt.archivedAt', 'category: categoryOf(lt)']) {

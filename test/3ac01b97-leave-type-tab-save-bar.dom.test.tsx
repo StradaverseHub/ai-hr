@@ -366,7 +366,8 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
     expect(saveTab).not.toHaveBeenCalled();
     expect(within(visibleBar()).getByRole('alert').textContent).toBe(BAR.failed);
     expect(backdating.getAttribute('data-card-problem')).toBe('true');
-    expect(cardWith(view.container, 'payrollImpact').getAttribute('data-card-problem')).toBeNull();
+    // The valid card (the AI box's) carries no problem.
+    expect(cardWith(view.container, 'aiSensitivity').getAttribute('data-card-problem')).toBeNull();
   });
 
   it('the server refuses one card: its message shows on that card, and the changes stay to fix and save again', async () => {

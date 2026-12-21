@@ -115,7 +115,10 @@ describe('a6fe37fc R2 · storage-key tripwire — the guard c9e18c7e deleted, re
       const gate = STACKED.includes(key) ? `hidden={hiddenStep('${key}')}` : `hidden={activeTab !== '${key}'}`;
       expect(tabsSrc.includes(gate), `section for '${key}' hidden unless active`).toBe(true);
     }
-    expect(tabsSrc).toContain('const drawn = (key: TabKey) => key === activeTab || leftTabs.has(key);');
+    // a32e894e — on the stacked Basic Information tab every one of its steps is drawn at once.
+    expect(tabsSrc).toContain(
+      'const drawn = (key: TabKey) => (stacked ? (steps as readonly string[]).includes(key) : key === activeTab || leftTabs.has(key));',
+    );
   });
 });
 
