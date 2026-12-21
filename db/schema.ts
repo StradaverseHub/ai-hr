@@ -2669,6 +2669,11 @@ export const leaveRequest = pgTable(
     // metadata for display + audit; `days` remains the single deduction source of truth. NOT NULL
     // DEFAULT 'full_day' backfills existing rows to the prior full-day behaviour.
     durationType: text('duration_type').notNull().default('full_day'),
+    // b19e17cd (migration 10300): a half day on the edge of a multi-day full-day request — 'first' = the
+    // afternoon off on start_date, 'last' = the morning off on end_date. NULL (every existing row) ⇒ none. The
+    // row stays duration_type 'full_day'; `days` already counts the edge date as 0.5. CHECKs: the two values,
+    // and only on a full_day row.
+    halfDayEdge: text('half_day_edge'),
     // ADR-0048: original hours for an 'hourly' request (null otherwise). Kept because round(hours/8,2)
     // can be lossy (1h → 0.13), so the displayed "1h" is recovered from here, not back-computed from days.
     hours: numeric('hours', { precision: 4, scale: 2 }),

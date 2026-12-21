@@ -1,3 +1,18 @@
+# Leave: a half day on the first or last day of a multi-day leave (board b19e17cd, stage 1), 21 December 2026
+
+Reserve `10300_leave_half_day_edge`, journal index `13700`, timestamp `1795495010300`, SQL SHA-256
+`00b9bf314f839210174543fa566c39aa502d94802a40b36adc467b0d5ec3920b`. PROVISIONAL: the number is to be confirmed by the
+release coordinator. Built on main `0b67a68b18`, whose journal ends at `10270_ai_team_settings` (index `13670`); another
+branch claims 10280, so 10300 leaves room. Every lower five-digit migration that ships must reach an installation before
+this one, since a lower number arriving after a higher one is applied would be silently skipped. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner
+(the owner of `leave_request`).
+
+Additive: one nullable column `leave_request.half_day_edge` (text) and two CHECK constraints
+(`leave_request_half_day_edge_check`: NULL, 'first' or 'last'; `leave_request_half_day_edge_full_day_check`: only on a
+`full_day` row with `start_date <= end_date`). Every existing row is NULL, so both hold at once; no data script, grant,
+policy, function, trigger or index changes. This entry carries no deployment authority.
+
 # AI-native phase 1: an AI Centre team's settings, 20 December 2026
 
 Reserve `10270_ai_team_settings`, journal index `13670`, timestamp `1795495010270`, SQL SHA-256

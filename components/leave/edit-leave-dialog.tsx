@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Pencil } from 'lucide-react';
 import { Button, Field, inputCls } from '../ui';
 import { LeaveReasonField, type LeaveReasonChoice } from './leave-reason-field';
+import { HalfDayEdgeField, type HalfDayEdgeChoice } from './half-day-edge-field';
 
 type Action = (fd: FormData) => void | Promise<void>;
 
@@ -38,6 +39,8 @@ export function EditLeaveDialog({
     durationType: Duration;
     startDate: string;
     endDate: string;
+    /** b19e17cd — the request's half day on its first or last date, if any. */
+    halfDayEdge?: string | null;
     fromTime?: string | null;
     toTime?: string | null;
     reason?: string | null;
@@ -56,6 +59,9 @@ export function EditLeaveDialog({
   const [end, setEnd] = useState(current.endDate);
   const [fromTime, setFromTime] = useState((current.fromTime ?? '').slice(0, 5));
   const [toTime, setToTime] = useState((current.toTime ?? '').slice(0, 5));
+  const [halfDayEdge, setHalfDayEdge] = useState<HalfDayEdgeChoice>(
+    current.halfDayEdge === 'first' || current.halfDayEdge === 'last' ? current.halfDayEdge : '',
+  );
 
   const selected = types.find((x) => x.id === typeId);
   const allowed = new Set<Duration>(['full_day', ...((selected?.durations ?? []) as Duration[])]);
@@ -168,6 +174,16 @@ export function EditLeaveDialog({
                 <input type="hidden" name="endDate" value={start} readOnly />
               )}
             </div>
+
+            {/* b19e17cd — change or remove the half day on the first or last date (always posted). */}
+            <HalfDayEdgeField
+              type={selected}
+              duration={effectiveDuration}
+              start={start}
+              end={end}
+              value={halfDayEdge}
+              onChange={setHalfDayEdge}
+            />
 
             <LeaveReasonField reasons={reasons} current={{ reason: current.reason }} />
             <Field label={t('employeeRemarkLabel')}>

@@ -4289,6 +4289,14 @@
       "half_day_pm": "Nửa ngày sau",
       "hourly": "Theo giờ"
     },
+    "halfDayEdge": {
+      "label": "Nửa ngày",
+      "none": "Không",
+      "first": "Ngày đầu: nghỉ buổi chiều",
+      "last": "Ngày cuối: nghỉ buổi sáng",
+      "firstNotWorkingDay": "Ngày đầu tiên của kỳ nghỉ này ({date}) không phải ngày làm việc, nên không thể là nửa ngày. Hãy bắt đầu kỳ nghỉ vào một ngày làm việc.",
+      "lastNotWorkingDay": "Ngày cuối cùng của kỳ nghỉ này ({date}) không phải ngày làm việc, nên không thể là nửa ngày. Hãy kết thúc kỳ nghỉ vào một ngày làm việc."
+    },
     "fieldHours": "Số giờ",
     "fieldFromTime": "Từ giờ",
     "fieldToTime": "Đến giờ",
@@ -4391,7 +4399,9 @@
       "cancellationAlreadyApproved": "Kỳ nghỉ này đã được duyệt. Hãy dùng Hủy ngày để yêu cầu hủy.",
       "reasonUnavailable": "Lý do đã chọn không còn khả dụng. Hãy chọn lý do khác.",
       "reasonNotListed": "Hãy chọn lý do trong danh sách.",
-      "leaveTypeApplicationTooShort": "{typeName} cần ít nhất {minDays} ngày cho mỗi đơn; đơn này tính {days} ngày. Vui lòng đăng ký thêm ngày."
+      "leaveTypeApplicationTooShort": "{typeName} cần ít nhất {minDays} ngày cho mỗi đơn; đơn này tính {days} ngày. Vui lòng đăng ký thêm ngày.",
+      "halfDayEdgeFirstNotWorkingDay": "Ngày đầu tiên của kỳ nghỉ này ({date}) không phải ngày làm việc, nên không thể là nửa ngày. Hãy bắt đầu kỳ nghỉ vào một ngày làm việc.",
+      "halfDayEdgeLastNotWorkingDay": "Ngày cuối cùng của kỳ nghỉ này ({date}) không phải ngày làm việc, nên không thể là nửa ngày. Hãy kết thúc kỳ nghỉ vào một ngày làm việc."
     },
     "documentLabel": "Tài liệu hỗ trợ",
     "documentHint": "Bắt buộc đối với một số loại nghỉ phép (ví dụ: giấy chứng nhận y tế). Loại tệp và giới hạn kích thước được phép tùy thuộc vào loại nghỉ phép đã chọn.",

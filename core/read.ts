@@ -2514,6 +2514,8 @@ const leaveRequestSelection = {
   // they must not be merged.
   unpaidDays: leaveRequest.unpaidDays,
   durationType: leaveRequest.durationType,
+  // b19e17cd — the half day on the first or last date, so the request summary can say which ("(afternoon)").
+  halfDayEdge: leaveRequest.halfDayEdge,
   hours: leaveRequest.hours,
   // Hourly-leave time window (0129): surfaced on the admin/leave history table AND the approvals inbox
   // (app/approvals/page.tsx) so the approver sees the actual window (09:00–11:00), not a bare days
@@ -6330,6 +6332,8 @@ export function leaveRequestsFor(ctx: SessionContext, employmentId: string, loca
         endDate: leaveRequest.endDate,
         days: leaveRequest.days,
         durationType: leaveRequest.durationType,
+        // b19e17cd — the half day on the first or last date, shown on the employee's own history row.
+        halfDayEdge: leaveRequest.halfDayEdge,
         hours: leaveRequest.hours,
         // Hourly-leave time window (0129): the employee sees their own window on the /me history row.
         fromTime: leaveRequest.fromTime,
