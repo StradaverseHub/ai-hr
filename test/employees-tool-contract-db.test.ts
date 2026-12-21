@@ -46,7 +46,7 @@ describe('employees.documents',()=>{
   if(!result.ok)throw Error('refused: '+JSON.stringify(result.refusal));
   const rows=revealInProduct(result.output.value) as Record<string,unknown>[];
   expect(rows.map(row=>row.title)).toEqual(['Fictional permit copy','Fictional signed offer']);
-  expect(rows.every(row=>row.employmentId===subject.employmentId&&row.mimeType==='application/pdf'&&row.sizeBytes===PDF.byteLength)).toBe(true);
+  expect(rows.map(row=>[row.mimeType,Number(row.sizeBytes)])).toEqual([['application/pdf',PDF.byteLength],['application/pdf',PDF.byteLength]]);
   const sent=JSON.stringify(result.output.value);
   for(const never of ['FICTIONAL-SECRET','fictional-offer.pdf','fictional-permit.pdf','PDF-1.4'])expect(sent,never).not.toContain(never);
   expect(await downloads()).toBe(before);

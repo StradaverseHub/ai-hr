@@ -2533,7 +2533,7 @@ changes. The module stays core: never billable and never switched off, so the pa
 
 - `packs/employees` owns the employee document store (`employee_document`); the person and employment records stay the
   spine every module reads and belong to no pack. Its facade wraps `core/employee-documents` unchanged.
-  `test/employees-pack-drift.test.ts` keeps new importers on the facade; the eleven files that imported the store before
+  `test/employees-pack-drift.test.ts` keeps new importers on the facade; the seventeen files that imported the store before
   the pack are listed and the list only shrinks.
 - One read, `employees.documents`, for administrators (Personnel): one employee's documents with title, category, type,
   size and who added or changed them. Titles and categories pass the sensitive-label screen. The typed description, the
