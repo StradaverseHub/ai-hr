@@ -7,7 +7,7 @@
  *  - forged posts are refused on the server: an administrator granted every company one by one, a one-company administrator, an
  *    employee, a group-wide administrator without every company's payroll, another customer's shift;
  *  - the windows cannot be ended without a finished check, while anybody's check of the shift runs, with an open difference, with a
- *    company of fewer than three closed months nobody accepted, after a setting or a closed month changed, or on a date that is
+ *    company of fewer than three closed months or without a compared day nobody accepted, after a setting or a closed month changed, or on a date that is
  *    not in the future; each refusal changes nothing;
  *  - until they have an end date the windows can be changed, never emptied, and a change makes the check out of date;
  *  - the database says the same without the service, once per statement, keeps finished reports as they are and dated windows as
@@ -237,25 +237,29 @@ describe('cd72cebb: the page and its actions at group scale',()=>{
   expect(await dates()).toEqual([day(366),day(366)]);
  },300_000);
 
- it('shows each company\'s closed months and people, and waits for a reason where people are on the shift with fewer than three',async()=>{
-  const [full,one,none,empty]=fixture.operatingCompanyIds;
-  const id=await finishedCheck(0,3,[{companyId:full,months:3,people:3},{companyId:one,months:1,people:2},{companyId:none,months:0,people:4},{companyId:empty,months:2,people:0}]);
+ it('shows each company\'s closed months and people, and waits for a reason where people are on the shift with fewer than three, or without a compared day',async()=>{
+  const [full,one,none,empty,idle]=fixture.operatingCompanyIds;
+  const id=await finishedCheck(0,3,[{companyId:full,months:3,people:3},{companyId:one,months:1,people:2},{companyId:none,months:0,people:4},{companyId:empty,months:2,people:0},{companyId:idle,months:3,people:6}]);
   const {companies,openCompanies}=(await shiftWindowRetirementView(session('group'),shiftId))!.check!.report!,months=(count:number)=>[3,2,1].slice(3-count).map(back=>monthBefore(hrDay.today(),back));
-  expect(openCompanies).toBe(2);
-  expect(companies.slice(0,2).every(row=>row.short&&row.accepted===null),'the open ones first').toBe(true);
-  expect(new Map(companies.map(row=>[row.companyId,[row.people,row.compared,row.months,row.short]]))).toEqual(new Map([[full,[3,3,months(3),false]],[one,[2,0,months(1),true]],[none,[4,0,[],true]]]));
+  expect(openCompanies).toBe(3);
+  expect(companies.slice(0,3).every(row=>row.asks!==null&&row.accepted===null),'the open ones first').toBe(true);
+  expect(new Map(companies.map(row=>[row.companyId,[row.people,row.compared,row.months,row.asks]]))).toEqual(new Map([[full,[3,3,months(3),null]],[one,[2,0,months(1),'fewMonths']],[none,[4,0,[],'fewMonths']],[idle,[6,0,months(3),'nothingCompared']]]));
   const seen=JSON.stringify(await page());
-  expect(seen).toContain('admin.shiftWindows.blockedCompanies{\\"count\\":2}');expect(seen).toContain('admin.shiftWindows.noClosedMonths');expect(seen).toContain('admin.shiftWindows.people');
+  expect(seen).toContain('admin.shiftWindows.blockedCompanies{\\"count\\":3}');expect(seen).toContain('admin.shiftWindows.noClosedMonths');
+  expect(seen).toContain('admin.shiftWindows.reasonFewMonths{\\"months\\":3}');expect(seen).toContain('admin.shiftWindows.reasonNoDay');expect(seen).toContain('admin.shiftWindows.enoughMonths');expect(seen).toContain('admin.shiftWindows.people');
   expect(seen,'no end date to choose yet').not.toContain('"name":"retiredFrom"');
   expect(await end(id)).toMatchObject(refused('companies'));
   for(const [reason,ids,code] of [[' ',[one],'reason'],['x'.repeat(501),[one],'reason'],['Fictional',[],'companyChoice'],['Fictional',['nobody'],'companyChoice'],['Fictional',[randomUUID()],'companyChoice'],
    ['Fictional',[one,full],'companyChoice'],['Fictional',[empty],'companyChoice']] as const)expect(await acceptCompanies(id,ids,reason)).toMatchObject(refused(code));
   expect(await measure('acceptCompanies',()=>acceptCompanies(id,[one],' New team, first month '))).toMatchObject({toast:'admin.shiftWindows.companiesAcceptedToast{"count":1}',error:null});
-  expect(await end(id),'one company is still open').toMatchObject(refused('companies'));
+  expect(await end(id),'two companies are still open').toMatchObject(refused('companies'));
   expect(await acceptCompanies(id,[one,none])).toMatchObject({toast:'admin.shiftWindows.companiesAcceptedToast{"count":1}'});
+  expect(await end(id),'three closed months, and no day compared').toMatchObject(refused('companies'));
+  expect(await acceptCompanies(id,[idle],'Nobody worked on it yet')).toMatchObject({toast:'admin.shiftWindows.companiesAcceptedToast{"count":1}'});
   expect(JSON.stringify(await page())).toContain('New team, first month');
   const events=await owner.db.select({payload:schema.domainEvent.payload}).from(schema.domainEvent).where(sql`${schema.domainEvent.aggregateId}=${shiftId} and ${schema.domainEvent.eventType}='shift.ot-windows.companies-accepted'`).orderBy(schema.domainEvent.occurredAt);
-  expect(events.map(event=>event.payload)).toEqual([{comparisonId:id,companies:[{companyId:one,months:[monthBefore(hrDay.today(),1)],people:2}],reason:'New team, first month'},{comparisonId:id,companies:[{companyId:none,months:[],people:4}],reason:'Fictional reason'}]);
+  expect(events.map(event=>event.payload)).toEqual([{comparisonId:id,companies:[{companyId:one,months:[monthBefore(hrDay.today(),1)],people:2,asks:'fewMonths'}],reason:'New team, first month'},{comparisonId:id,companies:[{companyId:none,months:[],people:4,asks:'fewMonths'}],reason:'Fictional reason'},
+   {comparisonId:id,companies:[{companyId:idle,months:[1,2,3].map(back=>monthBefore(hrDay.today(),back)),people:6,asks:'nothingCompared'}],reason:'Nobody worked on it yet'}]);
   expect(await end(id)).toMatchObject({error:null});
   expect(await dates()).toEqual([day(5),day(5)]);
  },300_000);
@@ -329,6 +333,13 @@ describe('cd72cebb: the database holds the same rules without the service',()=>{
   const short=fixture.operatingCompanyIds[1],second=await finishedCheck(0,0,[{companyId:short,months:2,people:1}]);
   expect(await code(retire(session('group'),day(5))),'a company with two closed months').toBe('23514');
   await acceptCompanies(second,[short]);
+  // Three closed months, and not one of the company's days in the check: the same reason is asked for, and can be given.
+  const idle=fixture.operatingCompanyIds[2],third=await finishedCheck(0,1,[{companyId:fixture.operatingCompanyIds[0],months:3,people:1},{companyId:idle,months:3,people:1}]),group=session('group');
+  const companyAcceptance=(companyId:string)=>withTenant(group,tx=>tx.insert(schema.shiftOtWindowComparisonCompanyAcceptance).values({comparisonId:third,companyId,tenantId:b.tenantId,reason:'Fictional',acceptedByUserId:group.userId!}));
+  expect(await code(retire(group,day(5))),'a company without a compared day').toBe('23514');
+  expect(await code(companyAcceptance(fixture.operatingCompanyIds[0])),'three months and a compared day').toBe('23514');
+  expect(await code(retire(group,day(5)))).toBe('23514');
+  expect(await code(companyAcceptance(idle))).toBe('accepted');
   await startShiftWindowComparison(groupAdmin(b),{shiftId});
   expect(await code(retire(session('group'),day(5))),'another administrator\'s check is running').toBe('23514');
   await owner.client`update shift_ot_window_comparison set stopped_at=now() where shift_id=${shiftId}::uuid and completed_at is null`;

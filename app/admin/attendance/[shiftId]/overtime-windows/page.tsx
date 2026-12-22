@@ -184,7 +184,7 @@ async function Report({ shiftId, report, open }: { shiftId: string; report: Shif
 }
 
 /** Each company with employees on the shift: how many, how many of them were compared, over which closed months. One with fewer
- *  than three closed months is accepted with a reason of its own. */
+ *  than three closed months, or without a single compared day, is accepted with a reason of its own. */
 async function Companies({ shiftId, comparisonId, companies, mayAccept }: { shiftId: string; comparisonId: string; companies: ShiftWindowReportCompany[]; mayAccept: boolean }) {
   const t = await getTranslations('admin.shiftWindows');
   const table = (
@@ -203,10 +203,10 @@ async function Companies({ shiftId, comparisonId, companies, mayAccept }: { shif
           {companies.map((row) => {
             const name = row.name ?? '—';
             return (
-              <tr key={row.companyId} data-short-history={row.short ? '' : undefined}>
+              <tr key={row.companyId} data-company-asks={row.asks ?? undefined}>
                 <td className="px-3 py-1.5 align-top">
                   <label className="flex items-start gap-2">
-                    {mayAccept && row.short && row.accepted === null && (
+                    {mayAccept && row.asks !== null && row.accepted === null && (
                       <input type="checkbox" name="companyId" value={row.companyId} aria-label={t('chooseCompany', { name })} className="mt-0.5 size-4 accent-primary" />
                     )}
                     <span>{name}</span>
@@ -215,7 +215,8 @@ async function Companies({ shiftId, comparisonId, companies, mayAccept }: { shif
                 <td className="px-3 py-1.5 text-right align-top tabular-nums">{row.people}</td>
                 <td className="px-3 py-1.5 text-right align-top tabular-nums">{row.compared}</td>
                 <td className="px-3 py-1.5 align-top">{row.months.length > 0 ? monthNames(row.months) : t('noClosedMonths')}</td>
-                <td className="px-3 py-1.5 align-top">{!row.short ? t('enoughMonths') : row.accepted === null ? t('reasonNeeded') : t('accepted', { reason: row.accepted })}</td>
+                <td className="px-3 py-1.5 align-top">{row.accepted !== null ? t('accepted', { reason: row.accepted }) : row.asks === 'fewMonths' ? t('reasonFewMonths', { months: SHIFT_WINDOW_MONTHS })
+                  : row.asks === 'nothingCompared' ? t('reasonNoDay') : t('enoughMonths')}</td>
               </tr>
             );
           })}

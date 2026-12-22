@@ -30,7 +30,7 @@ type Step = { employmentId: string; code: string | null };
 type Months = ShiftWindowSettings['months'];
 /** `shiftId` is repeated here: the kernel clears a finished job's input and keeps its plan. `people`: employees on the shift, per
  *  company that has any. */
-type Plan = { shiftId: string; months: Months; people: Record<string, number>; digest: string };
+type Plan = { shiftId: string; months: Months; runIds: string[]; people: Record<string, number>; digest: string };
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const REFUSED = 'This check can no longer run for this shift. Open the shift and start it again.';
 
@@ -70,7 +70,7 @@ async function nominateTx(tx: Tx, ctx: SessionContext, shiftId: string, months: 
 
 /** The employee's candidate days that a closed run of the compared months paid overtime for, with that run's company and month. The
  *  day belongs to the month of the overtime cut-off, which may differ from the attendance cut-off. */
-async function closedDaysTx(tx: Tx, ctx: SessionContext, p: { employmentId: string; shiftId: string; months: Months }): Promise<Map<string, { companyId: string; month: string }>> {
+async function closedDaysTx(tx: Tx, ctx: SessionContext, p: { employmentId: string; shiftId: string; months: Months; runIds: readonly string[] }): Promise<Map<string, { companyId: string; month: string }>> {
   const range = closedMonthsRange(p.months), owned = new Map<string, { companyId: string; month: string }>();
   if (!range) return owned;
   const rows = await tx.execute<{ date: string }>(sql`with asked(id) as (select ${p.employmentId}::uuid)
@@ -82,9 +82,10 @@ async function closedDaysTx(tx: Tx, ctx: SessionContext, p: { employmentId: stri
     const companyId = companies.get(`${entry.employmentId}|${entry.date}`)?.companyId;
     if (companyId && p.months[companyId]) byCompany.set(companyId, [...(byCompany.get(companyId) ?? []), entry]);
   }
+  const counted = new Set(p.runIds);
   // The employers of one employee: one in practice, two after a transfer.
   for (const [companyId, days] of byCompany) for (const run of await closedBatchesCoveringAttendanceDates(tx, { companyId, entries: days, cutOff: 'overtime' })) {
-    if (p.months[companyId].includes(run.payPeriod)) for (const entry of run.entries) if (!owned.has(entry.date)) owned.set(entry.date, { companyId, month: run.payPeriod });
+    if (counted.has(run.batchId) && p.months[companyId].includes(run.payPeriod)) for (const entry of run.entries) if (!owned.has(entry.date)) owned.set(entry.date, { companyId, month: run.payPeriod });
   }
   return owned;
 }
@@ -108,7 +109,7 @@ export const shiftWindowComparisonJobHandler: BulkJobHandler<Step> = {
         const settings = await shiftWindowSettingsTx(tx, ctx, input.shiftId);
         if (!settings.windows) return refused;
         const { steps, people } = await nominateTx(tx, ctx, input.shiftId, settings.months);
-        return { steps: steps.map((payload, index) => ({ kind: 'employee', rowNum: index + 1, payload })), plan: { shiftId: input.shiftId, months: settings.months, people, digest: settings.digest } satisfies Plan, counters: { employees: steps.length } };
+        return { steps: steps.map((payload, index) => ({ kind: 'employee', rowNum: index + 1, payload })), plan: { shiftId: input.shiftId, months: settings.months, runIds: settings.runIds, people, digest: settings.digest } satisfies Plan, counters: { employees: steps.length } };
       });
     } catch (error) {
       if (error instanceof ShiftWindowRetirementRefused) return refused;
@@ -128,8 +129,8 @@ export const shiftWindowComparisonJobHandler: BulkJobHandler<Step> = {
     await assertShiftWindowPayrollTx(tx, ctx);
   },
   async applyStepTx(tx, ctx, job, step): Promise<BulkJobStepOutcome> {
-    const input = inputOf(job), { employmentId } = step.payload, { months } = job.plan as Plan;
-    const owned = await closedDaysTx(tx, ctx, { employmentId, shiftId: input.shiftId, months });
+    const input = inputOf(job), { employmentId } = step.payload, { months, runIds } = job.plan as Plan;
+    const owned = await closedDaysTx(tx, ctx, { employmentId, shiftId: input.shiftId, months, runIds });
     const compared = await compareShiftWindowDaysTx(tx, ctx, { employmentId, shiftId: input.shiftId, dates: [...owned.keys()] });
     const byMonth = new Map<string, { companyId: string; month: string; days: typeof compared }>();
     for (const day of compared) {

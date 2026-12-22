@@ -5432,7 +5432,7 @@ export const shiftOtWindowComparisonCompany = pgTable(
     tenantId: tenantId(),
     /** The company's last closed payroll months ("YYYY-MM"), newest first, at most three. */
     months: jsonb('months').$type<string[]>().notNull(),
-    /** Its employees who were or can be on the shift. */
+    /** Its employees who were or can be on the shift. With any, fewer than three months or no day compared asks for a reason. */
     people: integer('people').notNull(),
     shortHistory: boolean('short_history').notNull().generatedAlwaysAs(sql`people > 0 AND jsonb_array_length(months) < 3`),
   },

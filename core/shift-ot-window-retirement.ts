@@ -9,7 +9,9 @@
  * have.
  *
  * Two things need a reason before the windows can end: an employee whose overtime would differ, and a company with employees on
- * the shift and fewer than three closed payroll months, whose equal result says little.
+ * the shift about which the check can say little: fewer than three closed payroll months, or no day compared at all. A closed month
+ * is one that a regular run made here closed: imported payroll history and bonus or adjustment runs show nothing about how
+ * attendance was counted (the same rule as board 94b2edd0, core/overtime-rules-switch.ts).
  *
  * A shift is shared by every company of the customer, so only a group-wide HR administrator who may also read the payroll of
  * every company may check and end them. Any administrator who can open the shift reads its windows.
@@ -18,7 +20,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
-import { shiftOtWindow, shiftOtWindowComparison, shiftOtWindowComparisonAcceptance, shiftOtWindowComparisonCompany, shiftOtWindowComparisonCompanyAcceptance, shiftOtWindowComparisonLine } from '../db/schema';
+import { shiftOtWindow, shiftOtWindowComparison, shiftOtWindowComparisonAcceptance, shiftOtWindowComparisonCompanyAcceptance, shiftOtWindowComparisonLine } from '../db/schema';
 import { isAdmin, isGroupAdmin, withEffectiveGrants } from '../lib/authz-model';
 import { bulkJobActive, type BulkJobState } from '../lib/bulk-job';
 import { isCalendarDate } from '../lib/calendar-date';
@@ -61,8 +63,10 @@ export async function assertShiftWindowPayrollTx(tx: Tx, ctx: SessionContext): P
 }
 
 export type ShiftWindowSettings = {
-  /** Pay months ("YYYY-MM") per company, newest first: its last three with a closed run. */
+  /** Pay months ("YYYY-MM") per company, newest first: its last three with a closed regular run that was not imported. */
   months: Record<string, string[]>;
+  /** Those runs. A bonus run or an imported one of the same month pays none of the days compared. */
+  runIds: string[];
   windows: number;
   digest: string;
 };
@@ -89,16 +93,16 @@ export async function shiftWindowSettingsTx(tx: Tx, ctx: SessionContext, shiftId
       (select md5(string_agg(k.id::text,',' order by k.id)) from public.attendance_clock_policy_revision k where k.tenant_id=${tenant}) as clocks,
       (select md5(string_agg((to_jsonb(p)-'{created_at,updated_at}'::text[])::text,',' order by p.company_id)) from public.attendance_policy p where p.tenant_id=${tenant}) as policies`);
   if (!row?.shift) return refuse('shiftNotFound');
-  const closed = await tx.execute<{ company_id: string; period: string; stamp: string }>(sql`
-    select company_id,period,stamp from (select b.company_id,b.pay_period as period,md5(string_agg(concat_ws(':',b.id,extract(epoch from b.closed_at)),',' order by b.id)) as stamp,
+  const closed = await tx.execute<{ company_id: string; period: string; stamp: string; ids: string[] }>(sql`
+    select company_id,period,stamp,ids from (select b.company_id,b.pay_period as period,array_agg(b.id::text order by b.id) as ids,md5(string_agg(concat_ws(':',b.id,extract(epoch from b.closed_at)),',' order by b.id)) as stamp,
       row_number() over (partition by b.company_id order by b.pay_period desc) as n
-      from public.payroll_batch b where b.tenant_id=${tenant} and b.status='closed' and b.pay_period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' and b.pay_period<=${todayInKualaLumpur().slice(0, 7)}
+      from public.payroll_batch b where b.tenant_id=${tenant} and b.status='closed' and b.run_type='regular' and b.history_import_attempt_id is null and b.pay_period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' and b.pay_period<=${todayInKualaLumpur().slice(0, 7)}
       group by b.company_id,b.pay_period) m where n<=${SHIFT_WINDOW_MONTHS} order by company_id,period desc`);
   const months: Record<string, string[]> = {};
   for (const month of closed) (months[month.company_id] ??= []).push(month.period);
   const digest = createHash('sha256').update(JSON.stringify([row.shift, row.window_rows, row.rules, row.rows, row.revisions, row.patterns, row.clocks, row.policies,
     Array.from(closed, (month) => [month.company_id, month.period, month.stamp])])).digest('hex');
-  return { months, windows: row.windows, digest };
+  return { months, runIds: closed.flatMap((month) => month.ids), windows: row.windows, digest };
 }
 
 /**
@@ -154,8 +158,9 @@ export function startShiftWindowComparison(ctx: SessionContext, p: { shiftId: st
   });
 }
 
-/** One company of a report. `short`: employees on the shift and fewer than three closed months, so it needs a reason. */
-export type ShiftWindowReportCompany = { companyId: string; name: string | null; people: number; compared: number; months: string[]; short: boolean; accepted: string | null };
+/** Why a company with employees on the shift needs a reason: fewer than three closed months, or none of its days was compared. */
+export type ShiftWindowCompanyAsks = 'fewMonths' | 'nothingCompared';
+export type ShiftWindowReportCompany = { companyId: string; name: string | null; people: number; compared: number; months: string[]; asks: ShiftWindowCompanyAsks | null; accepted: string | null };
 export type ShiftWindowReportRow = { employmentId: string; name: string | null; code: string | null; recordedMinutes: number; proposedMinutes: number; differs: boolean;
   /** Days compared, and days that could not be (each of those is in `days` with why). */
   compared: number; notCompared: number; days: ShiftWindowDay[]; accepted: string | null };
@@ -200,15 +205,19 @@ async function checksOfShiftTx(tx: Tx, ctx: SessionContext, shiftId: string): Pr
     .where(and(eq(c.tenantId, ctx.tenantId), eq(c.shiftId, shiftId), sql`(${c.completedAt} is not null or ${c.stoppedAt} is null)`)).orderBy(running, desc(c.createdAt), desc(c.id));
   return { finished: rows.find((row) => !row.running) ?? null, running: rows.find((row) => row.running) ?? null };
 }
+/** The companies `c` of one check, each with what it asks a reason for. app.guard_shift_ot_window_retirement (10470) asks the same. */
+const companyAsksSql = (reportId: string) => sql<ShiftWindowCompanyAsks | null>`case when c.short_history then 'fewMonths' when c.people>0
+  and c.company_id not in (select l.company_id from public.shift_ot_window_comparison_line l where l.comparison_id=${reportId}::uuid and l.days_compared>0) then 'nothingCompared' end`;
 async function reportCompaniesTx(tx: Tx, reportId: string): Promise<ShiftWindowReportCompany[]> {
-  const rows = await tx.execute<{ company_id: string; name: string | null; people: number; compared: number; months: string[]; short: boolean; accepted: string | null }>(sql`
+  const rows = await tx.execute<{ company_id: string; name: string | null; people: number; compared: number; months: string[]; asks: ShiftWindowCompanyAsks | null; accepted: string | null }>(sql`
     with compared as (select l.company_id,count(distinct l.employment_id)::int as n from public.shift_ot_window_comparison_line l
-        where l.comparison_id=${reportId}::uuid and l.days_compared>0 group by l.company_id)
-    select c.company_id,co.legal_name as name,c.people,coalesce(n.n,0) as compared,c.months,c.short_history as short,a.reason as accepted
+        where l.comparison_id=${reportId}::uuid and l.days_compared>0 group by l.company_id),
+      listed as (select c.company_id,co.legal_name as name,c.people,coalesce(n.n,0) as compared,c.months,${companyAsksSql(reportId)} as asks,a.reason as accepted
     from public.shift_ot_window_comparison_company c left join compared n on n.company_id=c.company_id left join public.company co on co.id=c.company_id
       left join public.shift_ot_window_comparison_company_acceptance a on a.comparison_id=c.comparison_id and a.company_id=c.company_id
-    where c.comparison_id=${reportId}::uuid and (c.people>0 or n.n>0) order by (c.short_history and a.reason is null) desc,c.short_history desc,co.legal_name,c.company_id`);
-  return rows.map((row) => ({ companyId: row.company_id, name: row.name, people: row.people, compared: row.compared, months: [...row.months].sort(), short: row.short, accepted: row.accepted }));
+    where c.comparison_id=${reportId}::uuid and (c.people>0 or n.n>0))
+    select * from listed order by (asks is not null and accepted is null) desc,asks is not null desc,name,company_id`);
+  return rows.map((row) => ({ companyId: row.company_id, name: row.name, people: row.people, compared: row.compared, months: [...row.months].sort(), asks: row.asks, accepted: row.accepted }));
 }
 async function reportTx(tx: Tx, report: StoredReport, digest: string): Promise<ShiftWindowReport> {
   const companies = await reportCompaniesTx(tx, report.id);
@@ -231,7 +240,7 @@ async function reportTx(tx: Tx, report: StoredReport, digest: string): Promise<S
     employees: total?.employees ?? 0, days: total?.total_compared ?? 0, notCompared: total?.total_not_compared ?? 0, differing: total?.differing ?? 0, open: total?.open ?? 0, listed: total?.listed ?? 0,
     rows: rows.flatMap((row) => row.employment_id === null ? [] : [{ employmentId: row.employment_id, name: row.name, code: row.code, recordedMinutes: row.recorded,
       proposedMinutes: row.proposed, differs: row.differs, compared: row.compared, notCompared: row.not_compared, days: row.days ?? [], accepted: row.accepted }]),
-    companies, openCompanies: companies.filter((company) => company.short && company.accepted === null).length,
+    companies, openCompanies: companies.filter((company) => company.asks !== null && company.accepted === null).length,
   };
 }
 
@@ -287,7 +296,7 @@ export function acceptShiftWindowDifferences(ctx: SessionContext, p: { shiftId: 
   });
 }
 
-/** Accepts companies whose employees are on the shift and whose payroll has fewer than three closed months to compare. */
+/** Accepts companies with employees on the shift about which the check says little (ShiftWindowCompanyAsks). */
 export function acceptShiftWindowCompanies(ctx: SessionContext, p: { shiftId: string; comparisonId: string; companyIds: readonly string[]; reason: string }): Promise<{ accepted: number }> {
   const reason = reasonOf(p.reason), ids = chosen(p.companyIds), { shiftId, comparisonId } = p;
   return withAttendanceTenant(ctx, async (tx) => {
@@ -297,13 +306,14 @@ export function acceptShiftWindowCompanies(ctx: SessionContext, p: { shiftId: st
     if (!ids.length || ids.length > MAX_COMPANIES || !ids.every(isUuid)) refuse('companyChoice');
     await assertShiftWindowPayrollTx(tx, ctx);
     const { report } = await answeredReportTx(tx, ctx, { shiftId, comparisonId });
-    const c = shiftOtWindowComparisonCompany, a = shiftOtWindowComparisonCompanyAcceptance;
-    const short = await tx.select({ id: c.companyId, months: c.months, people: c.people }).from(c).where(and(eq(c.comparisonId, report.id), eq(c.shortHistory, true), inArray(c.companyId, ids)));
-    if (short.length !== ids.length) refuse('companyChoice');
-    const saved = await tx.insert(a).values(short.map((row) => ({ comparisonId: report.id, companyId: row.id, tenantId: ctx.tenantId, reason, acceptedByUserId: ctx.userId! })))
+    const a = shiftOtWindowComparisonCompanyAcceptance;
+    const asking = Array.from(await tx.execute<{ id: string; months: string[]; people: number; asks: ShiftWindowCompanyAsks | null }>(sql`select c.company_id as id,c.months,c.people,${companyAsksSql(report.id)} as asks
+      from public.shift_ot_window_comparison_company c where c.comparison_id=${report.id}::uuid and c.company_id in (select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)::uuid)`)).filter((row) => row.asks !== null);
+    if (asking.length !== ids.length) refuse('companyChoice');
+    const saved = await tx.insert(a).values(asking.map((row) => ({ comparisonId: report.id, companyId: row.id, tenantId: ctx.tenantId, reason, acceptedByUserId: ctx.userId! })))
       .onConflictDoNothing().returning({ id: a.companyId });
     if (saved.length) await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'shift', aggregateId: shiftId, eventType: 'shift.ot-windows.companies-accepted', actor: actorOf(ctx),
-      payload: { comparisonId: report.id, companies: short.filter((row) => saved.some((done) => done.id === row.id)).sort((x, y) => (x.id < y.id ? -1 : 1)).map((row) => ({ companyId: row.id, months: row.months, people: row.people })), reason } });
+      payload: { comparisonId: report.id, companies: asking.filter((row) => saved.some((done) => done.id === row.id)).sort((x, y) => (x.id < y.id ? -1 : 1)).map((row) => ({ companyId: row.id, months: row.months, people: row.people, asks: row.asks })), reason } });
     return { accepted: saved.length };
   });
 }
@@ -311,7 +321,7 @@ export function acceptShiftWindowCompanies(ctx: SessionContext, p: { shiftId: st
 /**
  * Sets the date from which the shift's windows no longer apply. Refused while any check of the shift is running, and unless the
  * latest finished one still matches the settings, every difference is zero or accepted, and every company with employees on the
- * shift is in it with three closed months or accepted. It changes that date and nothing else: no window is deleted, no day is
+ * shift is in it with three closed months and a compared day, or accepted. It changes that date and nothing else: no window is deleted, no day is
  * recalculated. Same locks, in the same order, as every other save of a shift.
  */
 export function endShiftWindows(ctx: SessionContext, p: { shiftId: string; comparisonId: string; retiredFrom: string }): Promise<{ retiredFrom: string }> {
@@ -331,9 +341,9 @@ export function endShiftWindows(ctx: SessionContext, p: { shiftId: string; compa
     await assertShiftWindowPayrollTx(tx, ctx);
     const settings = await shiftWindowSettingsTx(tx, ctx, shiftId);
     if (settings.digest !== report.settingsDigest) refuse('changed');
-    const c = shiftOtWindowComparisonCompany, ca = shiftOtWindowComparisonCompanyAcceptance;
-    const companies = await tx.select({ id: c.companyId, people: c.people, short: c.shortHistory, reason: ca.reason }).from(c)
-      .leftJoin(ca, and(eq(ca.comparisonId, c.comparisonId), eq(ca.companyId, c.companyId))).where(eq(c.comparisonId, report.id));
+    const companies = await tx.execute<{ id: string; people: number; asks: ShiftWindowCompanyAsks | null; reason: string | null }>(sql`select c.company_id as id,c.people,${companyAsksSql(report.id)} as asks,a.reason
+      from public.shift_ot_window_comparison_company c left join public.shift_ot_window_comparison_company_acceptance a on a.comparison_id=c.comparison_id and a.company_id=c.company_id
+      where c.comparison_id=${report.id}::uuid`);
     // An assignment is not a setting: a company whose first employee came onto the shift after the check was never asked about.
     const asked = new Set(companies.filter((row) => row.people > 0).map((row) => row.id));
     if ((await companiesOnShiftTx(tx, ctx, shiftId, settings.months)).some((id) => !asked.has(id))) refuse('changed');
@@ -341,7 +351,7 @@ export function endShiftWindows(ctx: SessionContext, p: { shiftId: string; compa
     const [open] = await tx.select({ id: l.employmentId }).from(l).leftJoin(a, and(eq(a.comparisonId, l.comparisonId), eq(a.employmentId, l.employmentId)))
       .where(and(eq(l.comparisonId, report.id), eq(l.differs, true), isNull(a.employmentId))).limit(1);
     if (open) refuse('differences');
-    if (companies.some((row) => row.short && row.reason === null)) refuse('companies');
+    if (companies.some((row) => row.asks !== null && row.reason === null)) refuse('companies');
     const ended = await tx.update(shiftOtWindow).set({ retiredFrom, updatedAt: new Date() }).where(and(eq(shiftOtWindow.shiftId, shiftId), eq(shiftOtWindow.tenantId, ctx.tenantId), isNull(shiftOtWindow.retiredFrom)))
       .returning({ id: shiftOtWindow.id });
     if (ended.length !== windows.length) throw new Error('The end date was not saved for every overtime window.');

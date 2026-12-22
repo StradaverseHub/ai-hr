@@ -28,7 +28,8 @@ rule: dropping it changes overtime on every shift that has one.
    gets the same date. A dated row can be neither changed nor removed on its own; the database refuses it.
 4. **The check is a background job on the bulk-job kernel** (`shift_ot_window_comparison`, default lane, one at a time per
    customer), only for the shift asked about. For each employee with a worked working day on the shift it takes the days that
-   closed runs paid in the last three closed payroll months of each company, asks the day's own calculation owner twice, with
+   closed runs paid in the last three closed payroll months of each company (its own months, and only its own employees' attendance
+   over them), asks the day's own calculation owner twice, with
    the schedules as they are and with the same schedules minus the windows, and stores the differences by employee, company and
    month. It writes its own report and nothing else, and takes no exclusive lock. The report row exists from the moment the
    check is started, because a background job is visible only to the person who started it: the windows cannot be ended while
@@ -39,10 +40,12 @@ rule: dropping it changes overtime on every shift that has one.
    from the overtime settings) is **not compared**: it is stored and shown with its reason, counted apart from the compared
    days, and holds nothing.
 6. **Too little closed payroll is not "no difference".** The report keeps, per company, its closed months (at most three) and
-   its employees who were or can be on the shift: by shift, roster or rotation, or by a recorded day. A company with such
-   employees and fewer than three closed months must be accepted with a reason.
+   its employees who were or can be on the shift: by shift, roster or rotation, or by a recorded day. A closed month is one that
+   a regular run made here closed, as in 94b2edd0: imported payroll history, a bonus run and an adjustment run show nothing about
+   how attendance was counted, and pay none of the days compared. A company with such employees must be accepted with a reason
+   when it has fewer than three closed months, and also when not one of its days was compared, however many months it has.
 7. **HR ends the windows on a future date** (tomorrow to 366 days ahead). The server refuses while any check of the shift is
-   running, and unless the latest finished one leaves no difference and no such company without a reason, covers every company
+   running, and unless the latest finished one leaves no difference and no company of decision 6 without a reason, covers every company
    with employees on the shift now, and its digest still matches the shift, its windows, the Schedule Groups and their dated
    settings, the Overtime Patterns of companies whose calculation rules come from them (94b2edd0), the clocking rules, the
    company attendance policies and the closed months. The digest is compared under the configuration locks every shift save takes. A trigger asks the authority, the date, a running check, the open differences
@@ -69,8 +72,8 @@ One owner for "work this day out again with one setting changed" is worth making
 - A rolled-back application of the previous release ignores the date, so a window that has already ended would apply again under
   it until the new release returns. It cannot change a dated window: the database refuses the save.
 - The import worker must be upgraded with the application (a new job kind). The check waits in the queue until it is.
-- A shift with no employees gives an empty report and can be ended. One whose employees' company has closed nothing yet compares
-  nothing, and waits for a reason.
+- A shift with no employees gives an empty report and can be ended. One whose employees' company has closed nothing yet, or went
+  live with imported payroll months, compares nothing, and waits for a reason.
 - A company whose first employee comes onto the shift after the check makes the check out of date.
 - Nobody can stop another administrator's check. Ending waits until it finishes or its job ends.
 

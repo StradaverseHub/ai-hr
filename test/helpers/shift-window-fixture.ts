@@ -1,6 +1,8 @@
 /** Board cd72cebb, Stage 1 — shared setup of the suites about a shift's overtime windows ending: closed pay months, real ticks of
  * the bulk-job worker, and a digest of what the check must leave alone. Dates are counted from today through the HR date owner,
  * because the database accepts an end date in the future of its own clock only. All names are invented. */
+import {randomUUID} from 'node:crypto';
+import {and,eq} from 'drizzle-orm';
 import {expect} from 'vitest';
 import type {SessionContext} from '../../db/client';
 import * as s from '../../db/schema';
@@ -13,12 +15,19 @@ import {adminCtx,owner,type Base} from '../harness';
 export const groupAdmin=(b:Base):SessionContext=>({...adminCtx(b),grants:[{role:'hr_admin',companyId:null}]});
 /** The pay month `back` calendar months before the month of `today`. */
 export const monthBefore=(today:string,back:number)=>new Date(Date.UTC(Number(today.slice(0,4)),Number(today.slice(5,7))-1-back,1)).toISOString().slice(0,7);
-/** A closed run of the month that paid these employees (the run and its payslips only). */
-export async function closeMonth(b:Base,period:string,employmentIds:readonly string[],companyId=b.companyId):Promise<string>{
- const [at]=await owner.db.insert(s.payPeriod).values({tenantId:b.tenantId,companyId,period,status:'closed'}).returning({id:s.payPeriod.id});
- const [batch]=await owner.db.insert(s.payrollBatch).values({tenantId:b.tenantId,companyId,payPeriodId:at.id,payPeriod:period,batchDate:`${period}-25`,status:'closed',closedAt:new Date()}).returning({id:s.payrollBatch.id});
+/** A closed run of the month that paid these employees (the run and its payslips only): a regular run made here, or a bonus run, or
+ * one that imported payroll history left behind. */
+export async function closeMonth(b:Base,period:string,employmentIds:readonly string[],companyId=b.companyId,kind:'regular'|'bonus'|'imported'='regular'):Promise<string>{
+ const same=and(eq(s.payPeriod.companyId,companyId),eq(s.payPeriod.period,period));
+ const at=(await owner.db.select({id:s.payPeriod.id}).from(s.payPeriod).where(same))[0]??(await owner.db.insert(s.payPeriod).values({tenantId:b.tenantId,companyId,period,status:'closed'}).returning({id:s.payPeriod.id}))[0];
+ const [batch]=await owner.db.insert(s.payrollBatch).values({tenantId:b.tenantId,companyId,payPeriodId:at.id,payPeriod:period,batchDate:`${period}-25`,runType:kind==='bonus'?'bonus':'regular',runSeq:kind==='bonus'?2:1,status:'closed',closedAt:new Date()}).returning({id:s.payrollBatch.id});
  if(employmentIds.length)await owner.db.insert(s.payslip).values(employmentIds.map(employmentId=>({tenantId:b.tenantId,batchId:batch.id,employmentId,basicSalary:'5000.00',grossPay:'5000.00',
   netPay:'5000.00',totalDeductions:'0.00',employerCost:'5000.00',statutory:{fixture:'fictional closed run'}})));
+ // The import itself is not the subject: only that the run names one. Its row guards are held off for this one statement.
+ if(kind==='imported')await owner.client.begin(async tx=>{
+  await tx`set local session_replication_role=replica`;
+  expect(await tx`update payroll_batch set history_import_attempt_id=${randomUUID()}::uuid where id=${batch.id}::uuid returning id`).toHaveLength(1);
+ });
  return batch.id;
 }
 export async function finishJob(id:string):Promise<{state:string;error:string|null;steps:number}>{

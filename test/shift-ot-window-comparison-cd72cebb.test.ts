@@ -7,7 +7,9 @@
  *  - The check lists what the last three closed months of each company would have been without the windows, employee by employee,
  *    against figures worked out by hand here, and writes nothing but its own report.
  *  - A day neither way can work out is listed as not compared, with why, and never counted as the same.
- *  - Every company with employees on the shift is in the report; one with fewer than three closed months needs a reason.
+ *  - Every company with employees on the shift is in the report; one with fewer than three closed months, or without one compared
+ *    day, needs a reason. Imported payroll history and bonus runs are no closed months, and pay none of the days compared.
+ *  - A company's attendance is read over its own closed months, never over another company's.
  *  - A day belongs to the month whose overtime cut-off holds it.
  *  - Days worked out by a Schedule Group's own overtime setting are compared through that owner, whether the calculation rules are
  *    the setting's own or an Overtime Pattern's (94b2edd0); a changed pattern makes the check out of date only for the latter.
@@ -144,7 +146,7 @@ describe('cd72cebb: the check of closed payroll without the windows',()=>{
   expect(row('unpaid')).toBeUndefined();expect(row('elsewhere')).toBeUndefined();
   expect(report).toMatchObject({current:true,employees:8,days:3+3+1+1+1+1+1+1,notCompared:0,listed:8,differing:5,open:5,openCompanies:1});
   // `unpaid` is on the shift and on no closed payslip: one of the people, not one of those compared.
-  expect(report.companies).toMatchObject([{companyId:other.id,people:1,compared:1,months:[period(2)],short:true,accepted:null},{companyId:b.companyId,people:8,compared:7,months:[period(3),period(2),period(1)],short:false}]);
+  expect(report.companies).toMatchObject([{companyId:other.id,people:1,compared:1,months:[period(2)],asks:'fewMonths',accepted:null},{companyId:b.companyId,people:8,compared:7,months:[period(3),period(2),period(1)],asks:null}]);
 
   const differing=['late','early','changed','measured','other'].map(name=>ids[name]),from=day(5);
   await expect(endShiftWindows(ctx,{shiftId,comparisonId:report.id,retiredFrom:from})).rejects.toMatchObject({code:'differences'});
@@ -177,7 +179,7 @@ describe('cd72cebb: the check of closed payroll without the windows',()=>{
   expect(report).toMatchObject({employees:1,days:1,notCompared:3,listed:2,differing:0,open:0,openCompanies:0});
   expect(report.rows.find(row=>row.employmentId===finished)).toMatchObject({recordedMinutes:45,proposedMinutes:45,differs:false,compared:1,notCompared:1,days:[missing('11')]});
   expect(report.rows.find(row=>row.employmentId===unfinished)).toMatchObject({recordedMinutes:0,proposedMinutes:0,differs:false,compared:0,notCompared:2,days:[missing('10'),missing('11')]});
-  expect(report.companies).toMatchObject([{companyId:b.companyId,people:2,compared:1,short:false}]);
+  expect(report.companies).toMatchObject([{companyId:b.companyId,people:2,compared:1,asks:null}]);
   // It says nothing about the windows, so it does not hold the end date either.
   expect(await endShiftWindows(ctx,{shiftId,comparisonId:report.id,retiredFrom:day(1)})).toEqual({retiredFrom:day(1)});
  },240_000);
@@ -195,7 +197,7 @@ describe('cd72cebb: the check of closed payroll without the windows',()=>{
   const {report,steps}=await checkShift(ctx,shiftId),end=(comparisonId:string)=>endShiftWindows(ctx,{shiftId,comparisonId,retiredFrom:day(1)});
   expect(steps).toBe(0);
   expect(report).toMatchObject({months:[],current:true,employees:0,days:0,listed:0,differing:0,open:0,rows:[],openCompanies:1});
-  expect(report.companies).toMatchObject([{companyId:b.companyId,people:1,compared:0,months:[],short:true,accepted:null}]);
+  expect(report.companies).toMatchObject([{companyId:b.companyId,people:1,compared:0,months:[],asks:'fewMonths',accepted:null}]);
   await expect(end(report.id),'nothing was compared, which is not the same as no difference').rejects.toMatchObject({code:'companies'});
   await acceptShiftWindowCompanies(ctx,{shiftId,comparisonId:report.id,companyIds:[b.companyId],reason:'Fictional new company'});
   // The first employee of another company comes onto the shift.
@@ -205,6 +207,58 @@ describe('cd72cebb: the check of closed payroll without the windows',()=>{
   await expect(end(report.id)).rejects.toMatchObject({code:'changed'});
   await assignDefaultShift(adminCtx(b),{employmentId:later,shiftId:await shiftWith([])});
   expect(await end(report.id)).toEqual({retiredFrom:day(1)});
+ },240_000);
+
+ it('counts neither imported payroll history nor a bonus run as a closed month, and asks a reason where no day was compared',async()=>{
+  const shiftId=await shiftWith(),period=(back:number)=>monthBefore(hrDay.today(),back),at=(back:number)=>`${period(back)}-10`;
+  const company=async(name:string)=>{
+   const [{id}]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:`Fictional ${name} Sdn Bhd`}).returning({id:schema.company.id});
+   const [team]=await owner.db.insert(schema.department).values({tenantId:b.tenantId,companyId:id,name:`Fictional ${name} team`}).returning({id:schema.department.id});
+   return {id,worker:await hireOn(shiftId,`Fictional ${name} worker`,{companyId:id,departmentId:team.id})};
+  };
+  const imported=await company('Imported'),bonus=await company('Bonus'),unpaid=await company('Unpaid'),idle=await company('Idle'),plain=await company('Plain');
+  // Everyone but the idle company's worker would have 120 minutes instead of 60 on every day below.
+  for(const [{worker},months] of [[imported,[1,2,3]],[bonus,[1]],[unpaid,[1]],[plain,[1,2,3]]] as const)for(const back of months)expect(await work(worker,at(back),'09:00','20:00')).toBe(60);
+  for(const back of [1,2,3]){
+   await closeMonth(b,period(back),[imported.worker],imported.id,'imported');
+   await closeMonth(b,period(back),[],unpaid.id);
+   await closeMonth(b,period(back),[idle.worker],idle.id);
+   await closeMonth(b,period(back),[plain.worker],plain.id);
+  }
+  await closeMonth(b,period(1),[bonus.worker],bonus.id,'bonus');
+  // The regular run of that month did not pay this worker; the bonus run did, and paid none of their overtime.
+  await closeMonth(b,period(1),[unpaid.worker],unpaid.id,'bonus');
+
+  const {report}=await checkShift(ctx,shiftId),three=[period(3),period(2),period(1)];
+  expect(new Map(report.companies.map(row=>[row.companyId,[row.months,row.people,row.compared,row.asks]]))).toEqual(new Map([
+   [imported.id,[[],1,0,'fewMonths']],[bonus.id,[[],1,0,'fewMonths']],[unpaid.id,[three,1,0,'nothingCompared']],[idle.id,[three,1,0,'nothingCompared']],[plain.id,[three,1,1,null]]]));
+  expect(report).toMatchObject({months:three,employees:1,days:3,differing:1,openCompanies:4});
+  expect(report.companies.slice(0,4).every(row=>row.asks!==null),'the open ones first').toBe(true);
+  const end=()=>endShiftWindows(ctx,{shiftId,comparisonId:report.id,retiredFrom:day(3)}),accept=(...companies:{id:string}[])=>acceptShiftWindowCompanies(ctx,{shiftId,comparisonId:report.id,companyIds:companies.map(row=>row.id),reason:'Fictional reason'});
+  await acceptShiftWindowDifferences(ctx,{shiftId,comparisonId:report.id,employmentIds:[plain.worker],reason:'Fictional reason'});
+  await expect(accept(plain),'three months and compared days: nothing to accept').rejects.toMatchObject({code:'companyChoice'});
+  expect(await accept(imported,bonus)).toEqual({accepted:2});
+  await expect(end(),'two companies without a compared day').rejects.toMatchObject({code:'companies'});
+  expect(await accept(idle)).toEqual({accepted:1});
+  await expect(end()).rejects.toMatchObject({code:'companies'});
+  expect(await accept(unpaid)).toEqual({accepted:1});
+  expect(await end()).toEqual({retiredFrom:day(3)});
+ },480_000);
+
+ it('reads each company over its own closed months: one that last closed a payroll long ago does not widen the others',async()=>{
+  const shiftId=await shiftWith(),period=(back:number)=>monthBefore(hrDay.today(),back),at=(back:number)=>`${period(back)}-10`;
+  const [old]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Dormant Sdn Bhd'}).returning({id:schema.company.id});
+  const [team]=await owner.db.insert(schema.department).values({tenantId:b.tenantId,companyId:old.id,name:'Fictional dormant team'}).returning({id:schema.department.id});
+  const now=await hireOn(shiftId,'Fictional now'),earlier=await hireOn(shiftId,'Fictional earlier'),dormant=await hireOn(shiftId,'Fictional dormant',{companyId:old.id,departmentId:team.id});
+  // Two of them worked twenty months ago, a month the dormant company closed; only the first worked in a month the main company compares.
+  expect(await work(now,at(1),'09:00','20:00')).toBe(60);
+  for(const employmentId of [earlier,dormant])expect(await work(employmentId,at(20),'09:00','20:00')).toBe(60);
+  for(const back of [1,2,3])await closeMonth(b,period(back),[now,earlier]);
+  for(const back of [20,21,22])await closeMonth(b,period(back),[dormant],old.id);
+  const {report,steps}=await checkShift(ctx,shiftId);
+  expect(steps,'the one who worked only outside the months of their own company is not opened').toBe(2);
+  expect(report.rows.map(row=>[row.employmentId,row.days.map(entry=>entry.date)]).sort()).toEqual([[now,[at(1)]],[dormant,[at(20)]]].sort());
+  expect(new Map(report.companies.map(row=>[row.companyId,[row.months,row.people,row.compared,row.asks]]))).toEqual(new Map([[b.companyId,[[period(3),period(2),period(1)],2,1,null]],[old.id,[[period(22),period(21),period(20)],1,1,null]]]));
  },240_000);
 
  it('takes a day into the month Payroll paid its overtime in, where overtime and attendance close on different days',async()=>{

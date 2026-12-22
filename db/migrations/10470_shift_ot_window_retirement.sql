@@ -7,13 +7,14 @@
 --  1. shift_ot_window.retired_from: the first date on which the window no longer applies; NULL (every existing row) = it applies
 --     to every date, exactly as today. The rows stay as history. A trigger lets the date be set once, by a group-wide HR
 --     administrator, on a future date, when no check of the shift is running and the latest finished one leaves nothing
---     without a reason (a difference, or a company with fewer than three closed months); after that the row can be neither
---     changed nor removed (a shift nobody ever used can still be deleted, and takes its rows with it).
+--     without a reason (a difference, or a company about which the check says little: fewer than three closed months, or not one
+--     day compared); after that the row can be neither changed nor removed (a shift nobody ever used can still be deleted, and
+--     takes its rows with it).
 --  2. The check: shift_ot_window_comparison (one stored report of one shift, there from the moment it is started, so that every
 --     administrator's check is seen by the others), _company (a company's closed months and its employees on the shift), _line
 --     (an employee's closed month: overtime minutes as recorded for pay and as they would be without the windows, and the days
 --     that could not be compared), _acceptance (an employee's difference accepted with a reason) and _company_acceptance (a
---     company with too little closed payroll accepted with a reason). A background job writes the report and nothing else.
+--     company about which the check says little accepted with a reason). A background job writes the report and nothing else.
 --  3. The two bundled own-schedule reads (5082, 5083) also return the date. Each body is the applied one with that one field
 --     added; the migration stops if the installed body is not the reviewed one.
 --  4. One bulk_job_kind row for the check (tenant_queue: one runs at a time per customer).
@@ -60,7 +61,8 @@ CREATE INDEX shift_ot_window_comparison_shift_idx ON public.shift_ot_window_comp
 --> statement-breakpoint
 -- One company: `months`, its last closed payroll months ("YYYY-MM", newest first, at most three), and `people`, its employees who
 -- were or can be on the shift. `short_history`: it has such employees and fewer than three closed months to compare, so an
--- equal result says little about it and retiring the windows waits for a reason.
+-- equal result says little about it and retiring the windows waits for a reason. The same holds for a company with such employees
+-- and no line that compared a day (asked from the lines, which are written after this row).
 CREATE TABLE public.shift_ot_window_comparison_company (
   comparison_id uuid NOT NULL,
   company_id uuid NOT NULL,
@@ -184,8 +186,8 @@ CREATE POLICY shift_ot_window_comparison_company_acceptance_insert ON public.shi
  WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_group_admin()) AND (SELECT app.current_agent_principal()) IS NULL
   AND accepted_by_user_id = (SELECT app.current_user_id()));
 --> statement-breakpoint
--- A finished report keeps its figures; only a difference, or a company with too little closed payroll, of a finished report can be
--- accepted. Asked once for all the rows a statement adds, never once per row; one wrong row refuses the whole statement.
+-- A finished report keeps its figures; only a difference, or a company with fewer than three closed months or without a compared day,
+-- of a finished report can be accepted. Asked once for all the rows a statement adds, never once per row; one wrong row refuses the whole statement.
 CREATE FUNCTION app.guard_shift_ot_window_comparison_rows() RETURNS trigger LANGUAGE plpgsql
  SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE outside boolean;refused boolean;
@@ -197,7 +199,8 @@ BEGIN
  ELSIF TG_TABLE_NAME='shift_ot_window_comparison_company_acceptance' THEN
   SELECT bool_or(r.id IS NULL),bool_or(r.completed_at IS NULL OR c.company_id IS NULL) INTO outside,refused FROM added a
    LEFT JOIN public.shift_ot_window_comparison r ON r.id=a.comparison_id AND r.tenant_id=a.tenant_id
-   LEFT JOIN public.shift_ot_window_comparison_company c ON c.comparison_id=a.comparison_id AND c.company_id=a.company_id AND c.short_history;
+   LEFT JOIN public.shift_ot_window_comparison_company c ON c.comparison_id=a.comparison_id AND c.company_id=a.company_id AND c.people>0
+    AND (c.short_history OR NOT EXISTS(SELECT 1 FROM public.shift_ot_window_comparison_line l WHERE l.comparison_id=c.comparison_id AND l.company_id=c.company_id AND l.days_compared>0));
  ELSE
   SELECT bool_or(r.id IS NULL),bool_or(r.completed_at IS NOT NULL OR r.stopped_at IS NOT NULL OR r.created_by_user_id IS DISTINCT FROM (SELECT app.current_user_id()))
    INTO outside,refused FROM added a LEFT JOIN public.shift_ot_window_comparison r ON r.id=a.comparison_id AND r.tenant_id=a.tenant_id;
@@ -206,7 +209,7 @@ BEGIN
  IF refused AND TG_TABLE_NAME='shift_ot_window_comparison_acceptance' THEN
   RAISE EXCEPTION 'Accept a difference of a finished check' USING ERRCODE='23514';END IF;
  IF refused AND TG_TABLE_NAME='shift_ot_window_comparison_company_acceptance' THEN
-  RAISE EXCEPTION 'Accept a company with fewer than three closed months of a finished check' USING ERRCODE='23514';END IF;
+  RAISE EXCEPTION 'Accept a company with fewer than three closed months, or without a compared day, of a finished check' USING ERRCODE='23514';END IF;
  IF refused THEN RAISE EXCEPTION 'A finished check keeps its figures' USING ERRCODE='23514';END IF;
  RETURN NULL;
 END $$;
@@ -255,9 +258,10 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.shift_ot_window_comparison_line l WHERE l.comparison_id=report.id AND l.differs
   AND NOT EXISTS(SELECT 1 FROM public.shift_ot_window_comparison_acceptance a WHERE a.comparison_id=l.comparison_id AND a.employment_id=l.employment_id)) THEN
   RAISE EXCEPTION 'Every difference must be zero or accepted with a reason' USING ERRCODE='23514';END IF;
- IF EXISTS(SELECT 1 FROM public.shift_ot_window_comparison_company c WHERE c.comparison_id=report.id AND c.short_history
+ IF EXISTS(SELECT 1 FROM public.shift_ot_window_comparison_company c WHERE c.comparison_id=report.id AND c.people>0
+  AND (c.short_history OR NOT EXISTS(SELECT 1 FROM public.shift_ot_window_comparison_line l WHERE l.comparison_id=c.comparison_id AND l.company_id=c.company_id AND l.days_compared>0))
   AND NOT EXISTS(SELECT 1 FROM public.shift_ot_window_comparison_company_acceptance a WHERE a.comparison_id=c.comparison_id AND a.company_id=c.company_id)) THEN
-  RAISE EXCEPTION 'A company with fewer than three closed months must be accepted with a reason' USING ERRCODE='23514';END IF;
+  RAISE EXCEPTION 'A company with fewer than three closed months, or without a compared day, must be accepted with a reason' USING ERRCODE='23514';END IF;
  RETURN NEW;
 END $$;
 --> statement-breakpoint
