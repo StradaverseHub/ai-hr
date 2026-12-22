@@ -6,7 +6,7 @@ import { listMasterSubmissions, listSubmissions, submissionAccess, submissionPer
 import { isSubmissionStatus, PAY_PERIOD_RE, SUBMISSION_STATUSES } from '@/lib/payroll-txn-submission-model';
 import { keysetPageState, parseKeysetPageQuery } from '@/lib/pagination';
 import { todayInKualaLumpur } from '@/lib/hr-date';
-import { Card, ErrorBanner, Field, PageHeader, buttonVariants, inputCls, pageWideCls, Button } from '@/components/ui';
+import { Button, Card, ErrorBanner, Field, PageHeader, btnPrimary, inputCls, pageWideCls } from '@/components/ui';
 import { NewSubmissionForm } from '../transaction-submission/submission-client';
 import { MasterSubmissionTable, SubmissionTable } from '../transaction-submission/submission-list';
 
@@ -67,7 +67,7 @@ export default async function MyTransactionSubmissionPage({ searchParams }: {
   return (
     <div className={pageWideCls}>
       <PageHeader title={t('myTitle')} description={canSubmit || !access.coordinates ? t('description') : t('coordinateDescription')}
-        actions={canSubmit && !creating ? <Link className={buttonVariants({})} href={`${BASE}?create=1`}>{t('newSubmission')}</Link> : undefined} />
+        actions={canSubmit && !creating ? <Link className={btnPrimary} href={`${BASE}?create=1`}>{t('newSubmission')}</Link> : undefined} />
       {sp.error && <ErrorBanner message={t(`error.${CREATE_ERRORS.includes(sp.error) ? sp.error : 'unexpected'}` as never)} />}
       {creating && <Card className="p-4"><NewSubmissionForm companies={access.submitCompanies} payPeriod={thisMonth} choices={choices} /></Card>}
       {!canSubmit && !coordinate && <p className="text-sm text-muted-foreground" data-submit-access-ended>{t('noSubmitGrant')}</p>}

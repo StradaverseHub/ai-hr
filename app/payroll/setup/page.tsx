@@ -146,6 +146,8 @@ export default async function PayrollSetupPage({
     // dedicated statutory-mapping module; stored eaFormLine data and the EA report are untouched.
     { key: 'statutory', href: '/payroll/configuration' },
     { key: 'corrections', href: '/payroll/setup/correction-controls' },
+    // 6e7d2d2f — payroll partners, who do not reach this page, open it from Payroll > Transaction Submission.
+    { key: 'transactionSubmission', href: '/payroll/setup/transaction-submission' },
   ] as const;
 
   return (
