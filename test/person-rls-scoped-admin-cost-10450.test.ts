@@ -158,6 +158,7 @@ function personScans(n:Node,acc={loops:0}){
 type Timed={executionMs:number;planningMs:number;subPlans:{name:string;loops:number}[];personLoops:number};
 async function timed(r:Reader,using:string,statement:string,unanalyzed=false):Promise<Timed>{
  return asReader(r,using,async tx=>{
+  if(statement===COUNTS.rescan)for(const setting of FORCED_RESCAN)await tx.unsafe(`set local ${setting} = off`);
   await tx.unsafe(statement);
   const rows=await tx.unsafe(`explain (analyze, buffers, format json) ${statement}`);
   const root=((rows[0] as Record<string,unknown>)['QUERY PLAN'] as [{'Execution Time':number;'Planning Time':number;Plan:Node}])[0];
@@ -165,7 +166,11 @@ async function timed(r:Reader,using:string,statement:string,unanalyzed=false):Pr
  },unanalyzed);
 }
 
-const COUNTS={person:'select count(*) from person p',join:'select count(*) from employment e join person p on p.id=e.person_id'} as const;
+const COUNTS={person:'select count(*) from person p',join:'select count(*) from employment e join person p on p.id=e.person_id',
+ // The batch26 gate's plan shape, forced: person scanned again for each of 1,000 employments, so person_rls is tested
+ // about 3.1 M times (the gate: 1,946 rescans, 2.0 M rows). The planner chose it there from stale statistics.
+ rescan:"select count(*) from employment e join person p on p.id=e.person_id where e.employee_code like 'PRC-0%'"} as const;
+const FORCED_RESCAN=['enable_hashjoin','enable_mergejoin','enable_material','enable_indexscan','enable_bitmapscan','enable_memoize'];
 const round=(n:number)=>Math.round(n*100)/100;
 async function measure(phase:'stale'|'analyzed'){
  const unanalyzed=phase==='stale'&&superuser;
@@ -190,9 +195,15 @@ async function measure(phase:'stale'|'analyzed'){
   expect(after.planningMs,`${phase} ${r.label} ${label}: new planning ms`).toBeLessThanOrEqual(LIMITS.planningMs);
   expect(after.executionMs,`${phase} ${r.label} ${label}: the new text costs no more than the old`).toBeLessThanOrEqual(before.executionMs*1.5+25);
   if((SCOPED as readonly string[]).includes(r.label)){
-   // A company-scoped administrator's person_rls sub-plans run once per scan of person under the new text, never per row.
-   for(const s of after.subPlans)expect(s.loops,`${phase} ${r.label} ${label}: ${s.name} runs once per person scan`).toBeLessThanOrEqual(Math.max(1,after.personLoops));
-   expect(after.executionMs,`${phase} ${r.label} ${label}: the new text costs no more than the old`).toBeLessThanOrEqual(before.executionMs+25);
+   // A company-scoped administrator's person_rls sub-plans are built once per statement under the new text, never per
+   // row, however often person is scanned.
+   for(const s of after.subPlans)expect(s.loops,`${phase} ${r.label} ${label}: ${s.name} runs once`).toBeLessThanOrEqual(1);
+   // Where person is scanned once, both texts hash their sets and cost the same; where it is rescanned per employment
+   // (the gate's plan), each old test walks the visible-person array and each new one probes three hash tables.
+   if(label==='rescan'){
+    expect(after.personLoops,`${phase} ${r.label}: person rescanned per employment`).toBeGreaterThanOrEqual(900);
+    expect(after.executionMs,`${phase} ${r.label} rescan: the new text is at most half the old`).toBeLessThanOrEqual(before.executionMs*0.5);
+   }else expect(after.executionMs,`${phase} ${r.label} ${label}: the new text costs no more than the old`).toBeLessThanOrEqual(before.executionMs*1.1+25);
   }
  }
 }
@@ -221,7 +232,10 @@ describe('10450 person_rls: company-scoped HR administrators decided by once-per
   const t=b.tenantId,[c4,c5,c6,c7]=[4,5,6,7].map(i=>companies[i]);
   // Independent owner expectations (row security off) for the non-vacuity checks below.
   const personsOf=async(where:string)=>(await owner.client.unsafe(`select p.id::text as id from person p where p.tenant_id='${t}' and p.voided_at is null and (${where}) order by p.id`) as unknown as {id:string}[]).map(r=>r.id);
-  const employedIn=(cs:string[])=>`exists(select 1 from employment x where x.person_id=p.id and x.company_id in (${cs.map(c=>`'${c}'`).join(',')}))`;
+  // A company-scoped grant covers the company and its descendants (buildScaleFixture's C1–C6 are regional holding
+  // companies with operating companies under them).
+  const employedIn=(cs:string[])=>`exists(select 1 from employment x where x.person_id=p.id and x.company_id in (with recursive t(id) as (
+   select unnest(array[${cs.map(c=>`'${c}'`).join(',')}]::uuid[]) union select c.id from company c join t on c.parent_company_id=t.id) select id from t))`;
   const unemployed='not exists(select 1 from employment x where x.person_id=p.id)';
   const byLabel=Object.fromEntries(readers.map(r=>[r.label,r]));
   const expected:Record<string,string[]>={
