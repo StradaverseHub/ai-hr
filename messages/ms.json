@@ -2491,7 +2491,53 @@
         "tableLine": "{leaveType}: {table}",
         "changeGrade": "Tukar Gred Jawatan",
         "changeTables": "Tukar jadual kelayakan",
-        "empty": "Tiada tempoh Gred Jawatan untuk dipaparkan."
+        "empty": "Tiada tempoh Gred Jawatan untuk dipaparkan.",
+        "gradeLockedLabel": "Sebab Gred Jawatan dikunci",
+        "gradeLockedNote": "Berubah melalui Profil › Pergerakan",
+        "gradeLockedHelp": "Gred Jawatan tidak boleh diubah pada kad ini. Untuk mengubahnya, rekodkan peristiwa di Profil › Pergerakan.",
+        "footer": "Tarikh Tamat kosong sehingga Gred Jawatan baharu bermula; baris sebelumnya kemudian tamat pada hari sebelumnya. Tiada apa-apa pada kad ini yang mengubah Gred Jawatan.",
+        "editStart": "Edit tarikh mula",
+        "editTitle": "Edit tarikh mula · {grade}",
+        "newStart": "Tarikh mula baharu",
+        "reason": "Sebab",
+        "reasonHint": "Sebab tarikh ini dibetulkan",
+        "preview": "Selepas disimpan: {grade} bermula {start}, dan baris {previous} tamat {end}.",
+        "previewWaiting": "Masukkan tarikh yang memenuhi semakan di bawah untuk melihat hasilnya.",
+        "alsoChanged": {
+          "salary": "Peristiwa ini juga mengubah gaji. Perubahan gaji turut berpindah ke tarikh baharu, tetapi gaji kekal seperti sedia ada bagi setiap bulan sehingga dan termasuk bulan gaji terakhir yang telah ditutup.",
+          "otherDetails": "Peristiwa ini juga mengubah butiran lain, seperti jabatan atau ketua langsung. Perubahan itu turut berpindah ke tarikh baharu.",
+          "both": "Peristiwa ini juga mengubah gaji dan butiran lain, seperti jabatan atau ketua langsung. Perubahan itu turut berpindah ke tarikh baharu, tetapi gaji kekal seperti sedia ada bagi setiap bulan sehingga dan termasuk bulan gaji terakhir yang telah ditutup."
+        },
+        "checkedHere": "Disemak di sini",
+        "checkAfterPrevious": "Selepas tarikh mula baris sebelumnya ({date})",
+        "checkNotFuture": "Tidak lewat daripada hari ini; perubahan masa hadapan dijadualkan di Sejarah Pekerjaan",
+        "checkDifferent": "Berbeza daripada tarikh mula semasa",
+        "checkedOnSave": "Disemak oleh Sejarah Pekerjaan semasa anda menyimpan",
+        "saveCheckGroupJoin": "Tidak sebelum Tarikh Menyertai Kumpulan",
+        "saveCheckSameDate": "Tiada peristiwa lain pada tarikh yang sama mengubah butiran yang sama",
+        "saveCheckClosedPayroll": "Perpindahan ke bulan gaji yang telah ditutup memerlukan pengesahan anda; gaji yang ditutup kekal seperti yang dibayar",
+        "closedPayrollConfirm": "Saya mengesahkan perubahan ini. Gaji yang ditutup kekal seperti yang dibayar.",
+        "uncertain": "Kami tidak dapat mengesahkan sama ada perubahan ini telah disimpan. Semak Sejarah Pekerjaan sebelum mencuba lagi.",
+        "openHistory": "Buka Sejarah Pekerjaan",
+        "cancel": "Batal",
+        "save": "Simpan",
+        "saved": "Tarikh mula disimpan: {date}. Sejarah Pekerjaan menunjukkan tarikh yang sama.",
+        "startLocked": {
+          "firstPeriod": "Tarikh Menyertai Kumpulan. Ubah melalui Pembetulan Tarikh Menyertai Kumpulan di Sejarah Pekerjaan.",
+          "laterEvent": "Terdapat peristiwa Sejarah Pekerjaan yang lebih baharu. Betulkannya di Sejarah Pekerjaan.",
+          "otherSource": "Tarikh mula ini tidak boleh dibetulkan di sini. Betulkannya di Sejarah Pekerjaan."
+        },
+        "refusal": {
+          "reasonRequired": "Masukkan sebab pembetulan.",
+          "invalidDate": "Masukkan tarikh mula yang sah.",
+          "notAfterPrevious": "Tarikh mula mesti selepas tarikh mula baris sebelumnya ({date}).",
+          "afterToday": "Tarikh mula tidak boleh lewat daripada hari ini. Jadualkan perubahan masa hadapan di Sejarah Pekerjaan.",
+          "sameDate": "Ini sudah pun tarikh mula semasa.",
+          "firstPeriod": "Ini ialah Tarikh Menyertai Kumpulan. Ubah melalui Pembetulan Tarikh Menyertai Kumpulan di Sejarah Pekerjaan.",
+          "laterEvent": "Terdapat peristiwa Sejarah Pekerjaan yang lebih baharu. Betulkannya di Sejarah Pekerjaan.",
+          "otherSource": "Tarikh mula ini tidak boleh dibetulkan di sini. Betulkannya di Sejarah Pekerjaan.",
+          "periodChanged": "Tempoh Gred Jawatan ini telah berubah sejak halaman dibuka. Tutup kotak ini, muat semula halaman dan cuba lagi."
+        }
       }
     },
     "import": {

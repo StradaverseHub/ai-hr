@@ -2491,7 +2491,53 @@
         "tableLine": "{leaveType}: {table}",
         "changeGrade": "Change Job Grade",
         "changeTables": "Change entitlement tables",
-        "empty": "No Job Grade periods to show."
+        "empty": "No Job Grade periods to show.",
+        "gradeLockedLabel": "Why the Job Grade is locked",
+        "gradeLockedNote": "Changes through Profile › Movement",
+        "gradeLockedHelp": "The Job Grade cannot be changed on this card. To change it, record an event in Profile › Movement.",
+        "footer": "End Date is blank until a new Job Grade starts; the earlier row then ends the day before. Nothing on this card changes a Job Grade.",
+        "editStart": "Edit start date",
+        "editTitle": "Edit start date · {grade}",
+        "newStart": "New start date",
+        "reason": "Reason",
+        "reasonHint": "Why the date is being corrected",
+        "preview": "After saving: {grade} starts {start}, and the {previous} row ends {end}.",
+        "previewWaiting": "Enter a date that meets the checks below to see the result.",
+        "alsoChanged": {
+          "salary": "This event also changed the salary. The salary change moves to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.",
+          "otherDetails": "This event also changed other details, such as the department or superior. Those changes move to the new date too.",
+          "both": "This event also changed the salary and other details, such as the department or superior. Those changes move to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month."
+        },
+        "checkedHere": "Checked here",
+        "checkAfterPrevious": "After the previous row’s start date ({date})",
+        "checkNotFuture": "Not later than today; a future change is scheduled in Employment History",
+        "checkDifferent": "Different from the current start date",
+        "checkedOnSave": "Checked by Employment History when you save",
+        "saveCheckGroupJoin": "Not before the Group Join Date",
+        "saveCheckSameDate": "No other event on the same date changes the same details",
+        "saveCheckClosedPayroll": "A move into a closed payroll month needs your confirmation; closed payroll stays as paid",
+        "closedPayrollConfirm": "I confirm this change. Closed payroll stays as paid.",
+        "uncertain": "We could not confirm whether this change was saved. Check Employment History before trying again.",
+        "openHistory": "Open Employment History",
+        "cancel": "Cancel",
+        "save": "Save",
+        "saved": "Start date saved: {date}. Employment History shows the same date.",
+        "startLocked": {
+          "firstPeriod": "Group Join Date. Change it through Group Join Date Correction in Employment History.",
+          "laterEvent": "A later Employment History event exists. Correct it in Employment History.",
+          "otherSource": "This start date cannot be corrected here. Correct it in Employment History."
+        },
+        "refusal": {
+          "reasonRequired": "Enter a reason for the correction.",
+          "invalidDate": "Enter a valid start date.",
+          "notAfterPrevious": "The start date must be after the previous row’s start date ({date}).",
+          "afterToday": "The start date cannot be later than today. Schedule a future change in Employment History.",
+          "sameDate": "This is already the start date.",
+          "firstPeriod": "This is the Group Join Date. Change it through Group Join Date Correction in Employment History.",
+          "laterEvent": "A later Employment History event exists. Correct it in Employment History.",
+          "otherSource": "This start date cannot be corrected here. Correct it in Employment History.",
+          "periodChanged": "This Job Grade period has changed since the page was opened. Close this box, reload the page and try again."
+        }
       }
     },
     "import": {

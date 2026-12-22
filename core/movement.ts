@@ -1243,7 +1243,10 @@ export async function latestAppliedMovementForCorrectionDateTx(tx: Tx, tenantId:
 export async function movementReportFactsTx(tx: Tx, tenantId: string, employmentIds: readonly string[], asOfDates: readonly string[] = [],
   /** 7ee0135e — also place the grade on the hire date and on every row's own Effective Date, from the same
    * in-memory replay, so a caller that needs grade periods does not have to guess its dates before the read. */
-  options: {placeAtRowDates?: boolean} = {}) {
+  options: {placeAtRowDates?: boolean;
+    /** 7ee0135e r2 — also say, per row, whether Employment History may correct it IN PLACE as the most recent event
+     * that changed this employee's details, and whether a later such event exists. In memory, from the same rows. */
+    inPlaceCorrection?: boolean} = {}) {
   const ids = [...new Set(employmentIds)];
   if (ids.length > 10000) throw new Error('Movement report scope exceeds 10000 employments.');
   if (!ids.length) return [];
@@ -1293,6 +1296,7 @@ export async function movementReportFactsTx(tx: Tx, tenantId: string, employment
       const previous=(compByEmployment.get(emp.id)??[]).filter(candidate=>!candidate.supersededAt&&candidate.validFrom<current.validFrom&&candidate.validTo===current.validFrom).at(-1);
       return !!previous&&previous.basicSalary!==current.basicSalary;
     });
+    const inPlace=options.inPlaceCorrection?inPlaceCorrectionReader(projected.rows,groupOf,projected.resolvedTypes):null;
     facts.push({employmentId: emp.id, hireDate:emp.hiredOn,
       placements:[...new Set([...asOfDates,...(options.placeAtRowDates?[emp.hiredOn,...projected.rows.map(row=>row.effectiveDate)]:[])])].map(date=>{
         return {date,...gradeEvidence.at(date)};
@@ -1300,6 +1304,7 @@ export async function movementReportFactsTx(tx: Tx, tenantId: string, employment
       id: row.id, kind: row.kind, behaviourKind: projected.resolvedTypes.get(row.kind)?.behaviourKind ?? row.kind,
       effectiveDate: row.effectiveDate, endDate: row.endDate, sequence: row.sequence,
       status: projected.statusOf(row), remarks: row.remarks, salaryChanged:salaryChanged(row),
+      ...(inPlace?{inPlaceCorrection:inPlace(row)}:{}),
       // References carry no salary values; consumers can resolve dated compensation through its owner.
       events: (eventsByGroup.get(row.groupId ?? row.id) ?? []).map(event => ({
         id: event.id, eventType: event.eventType, aggregateId: event.aggregateId,
@@ -1552,6 +1557,32 @@ function correctabilityOf(row: ProjectedRow, group: RawEvent[], isLatest: boolea
   const canReverse = supported && !row.reversed;
   const canEdit = canReverse && (!stateChanging || ((isComparisonKind(behaviour) || ['resignation','termination','probationExtension','joinDateChange','groupJoinDateCorrection','blacklist'].includes(behaviour)) && isLatest));
   return { canReverse, canEdit, stateChanging };
+}
+
+/**
+ * 7ee0135e r2 — for one employee's projected rows: may this row be corrected in place, as the most recent event that
+ * changed the employee's details (`editable`, the same correctabilityOf rule the correction itself applies), and is
+ * there a later one (`laterEvent`)? "Later" is dated later, or recorded later: either would have to be stepped back
+ * over and replayed. A Direct Superior change dated earlier is its own dated record and is not "later"
+ * (laterReplayPlanTx keeps it in place too). A pending movement changed nothing yet, so it never counts.
+ */
+function inPlaceCorrectionReader(rows: ProjectedRow[], groupOf: (row: ProjectedRow) => RawEvent[],
+  resolvedTypes: Awaited<ReturnType<typeof projectRows>>['resolvedTypes']) {
+  const behaviourOf = (row: ProjectedRow, group: RawEvent[]) => resolvedTypes.get(recordedMovementKind(row, group))?.behaviourKind ?? null;
+  const changing = rows.flatMap((row) => {
+    const group = groupOf(row), changes = group.filter(eventChangesMovementState);
+    if (!changes.length || row.reversed || (row.scheduled && !row.appliedAt)) return [];
+    return [{ id: row.id, date: row.effectiveDate, recorded: Math.max(...group.map((event) => event.sequence)),
+      superiorOnly: isStandaloneDirectSuperiorChange(behaviourOf(row, group), changes) }];
+  });
+  return (row: ProjectedRow): { editable: boolean; laterEvent: boolean } => {
+    const self = changing.find((candidate) => candidate.id === row.id);
+    if (!self) return { editable: false, laterEvent: false };
+    const laterEvent = changing.some((other) => other.id !== self.id
+      && (other.date > self.date || (other.recorded > self.recorded && !(other.superiorOnly && other.date < self.date))));
+    const group = groupOf(row);
+    return { editable: correctabilityOf(row, group, !laterEvent, behaviourOf(row, group)).canEdit, laterEvent };
+  };
 }
 
 /** The end of the sequence span of the LAST non-reversed, state-changing movement — the only one an edit
