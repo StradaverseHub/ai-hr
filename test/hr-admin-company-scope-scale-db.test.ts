@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { withTenant, type SessionContext } from '../db/client';
+import { preparedReadCounts } from '../db/prepared-read';
 import * as schema from '../db/schema';
 import { accountTaskStatement, accountTaskStatementSections, readAccountTaskBundle } from '../core/account-task-bundle';
 import { pendingResignationTaskMetadata } from '../core/offboarding';
@@ -69,7 +70,13 @@ it('reads the companies of an HR role once and offers exactly their employees, b
   expect(owners.queries.filter((query) => query.sql.includes('can_admin_employment'))).toHaveLength(0);
 
   const modules = { attendance: true, claims: true, performance: false, rewards: false, lifecycle: false }, read = { personal: false, notices: false };
+  // A process keeps the plans of two texts of this statement (db/prepared-read.ts). This role's text is a third one: it is
+  // sent without a name, so it never takes the place of the text every employee sends.
+  const named = () => { const sent = preparedReadCounts().get('account-tasks'); return (sent?.prepared ?? 0) + (sent?.overflow ?? 0); }, before = named();
   const bundle = await readAccountTaskBundle(ctx, modules, read);
+  expect(named(), 'the statement of an HR role for named companies').toBe(before);
+  await readAccountTaskBundle({ ...ctx, roles: ['manager'], grants: [{ role: 'manager', companyId: null }] }, modules, read);
+  expect(named(), 'the statement of a manager').toBe(before + 1);
   expect(ids(bundle?.leave), 'Home\'s statement: leave').toEqual(leave);
   expect(ids(bundle?.resignations), 'Home\'s statement: resignations').toEqual(resignations);
   const text = await withTenant(ctx, async (tx) => new PgDialect().sqlToQuery(accountTaskStatement(accountTaskStatementSections(tx, ctx, modules, read), ctx)).sql);

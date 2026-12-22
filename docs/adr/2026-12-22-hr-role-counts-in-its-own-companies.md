@@ -93,6 +93,9 @@ has not been tested:
 - A request that such a person used to clear at the HR level now waits for HR of the employee's company. Where a company has no
   HR Admin of its own, group HR or a Super Admin clears it.
 - An HR Admin of named companies pays one short question per decision. Group-wide HR and everyone else pay nothing.
+- Home's to-do statement has a third text, for an HR role given for named companies. A web process keeps the plans of the
+  first two texts it sends (`PREPARED_READ_TEXT_LIMITS`, a memory limit the owner set), so the third is sent unnamed and is
+  planned on every call: it must not take the place of the text every employee sends.
 - `test/hr-admin-company-scope-scale-db.test.ts` holds the lists to one read of the role's companies, on 70 companies and
   1,050 employees.
 - Rollback: the previous release runs unchanged; there is no schema change.

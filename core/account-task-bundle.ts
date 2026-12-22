@@ -144,8 +144,12 @@ export async function readAccountTaskBundle(ctx:SessionContext,modules:AccountTa
    // The Claims and Attendance owners scope this setting to their read for the same reason: JIT compile time. With it,
    // the statement's generic plan from its first call (db/prepared-read.ts genericPlanSettingsStatement).
    await tx.execute(sql.raw(genericPlanSettingsStatement()));
-   // A named prepared statement (db/prepared-read.ts): it planned in 106-269 ms on every call on staging.
-   const [result]=await executePrepared<Record<string,unknown>>(tx,accountTaskStatement(accountTaskStatementSections(tx,ctx,modules,read),ctx),'account-tasks');
+   const statement=accountTaskStatement(accountTaskStatementSections(tx,ctx,modules,read),ctx);
+   // A named prepared statement (db/prepared-read.ts): it planned in 106-269 ms on every call on staging. A process keeps
+   // only its first two texts (PREPARED_READ_TEXT_LIMITS), so the text of an HR role given for named companies, which few
+   // people send, is sent unnamed: it must not take the place of an employee's or a group administrator's.
+   const [result]=callerAdministeredCompaniesSql(ctx)?await tx.execute<Record<string,unknown>>(statement)
+    :await executePrepared<Record<string,unknown>>(tx,statement,'account-tasks');
    return result;
   },{readOnlySnapshot:true});
  }catch{
