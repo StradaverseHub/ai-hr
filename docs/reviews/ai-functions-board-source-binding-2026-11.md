@@ -2400,3 +2400,9 @@ Staging batch25 with PR 621 (test only), PR 622 (board 3eb2a3f8, 10340) and PR 6
 Staging batch25 with main 08492575f2 (PR 624, Transaction View): provider-data closure 0dfc8308… → 9b1d5950… . No tool field, contract, purpose or transport change; digest-only re-bind under the standing staging approval.
 
 Staging batch25 without PR 626 (owner 22 Dec: "Release without it"), with PR 625: provider-data closure 9b1d5950… → 90decbe4… . No tool field, contract, purpose or transport change; digest-only re-bind under the standing staging approval.
+
+Staging batch26 with PR 628 (P3-2 Recruitment reads) and PR 630 (P2-7 Ask on every page): provider-data closure 90decbe4… → 542b3480… (2007 files). PR 628 adds recruitment.own_referrals and recruitment.referral_jobs. The owner approved their fields for staging on 22 Dec 2026 at 01:01Z, answering "Approve for staging (Recommended)": statuses, reward state, types and flags sent as written; candidate name, job titles and referral date held; ids, numbers, amounts and contact details never sent. PR 630 adds a new provider contract, recorded below. Production needs its own approval.
+
+### ask_page_turn_v1 owner approval
+
+PR 630 (P2-7 Ask on every page, web) adds the provider-data contract `ask_page_turn_v1`, the protected HARNESS_SPEC v35 with its runner hooks, and the fallback note. The owner approved all three for staging on 22 Dec 2026 at 01:11:34Z, answering "Approve for staging (Recommended)" in the AI REVAMP session, verified as the owner's own answer in that session's transcript. The contract sends tool names, purposes and schemas, each tool's menu page path, the person's screened words, and each tool's output only in its per-tool approved form. It never sends ids, numbers, notes or the open page. Staging only. `AIHR_ASK_EVERY_PAGE_COMPANIES` stays unset, so no company uses it until a separate, leased config change. Production needs its own approval.
