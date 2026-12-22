@@ -82,10 +82,11 @@ describe('296fc027 · Replacement Leave configuration page', () => {
     expect(stub).toContain('/admin/leave-config/leave-credit/rules');
   });
 
-  it('3fb1a611 — the two halves 296fc027 split are the two TABS of one row, and the split in GATING survives', () => {
+  it('3fb1a611 / 75bdb706 — the two halves 296fc027 split are two screens (HR list, Settings card), and the split in GATING survives', () => {
     // 296fc027 split CONFIGURATION from the ledger + settlement sweeps and gated them differently on purpose.
-    // 3fb1a611 puts both under Leave Credit ("one screen per fact") and keeps the difference: the Rules tab
-    // draws its form only when the module is on; the Credits tab (sweeps) also opens in a wind-down view.
+    // 3fb1a611 put both under Leave Credit as two tabs; 75bdb706 made the rules a Leave > Settings card. The difference
+    // survives both: the configuration draws its form only when the module is on; the credits list (sweeps) also opens
+    // in a wind-down view.
     expect(REGISTERED_ROUTES.has('/admin/leave-config/leave-credit')).toBe(true);
     expect(REGISTERED_ROUTES.has('/admin/leave-config/leave-credit/rules')).toBe(true);
     expect(REGISTERED_ROUTES.has('/admin/toil'), '/admin/toil is a redirect stub now').toBe(false);
@@ -113,6 +114,8 @@ describe('296fc027 · Replacement Leave configuration page', () => {
       '/admin/leave-config/special-setting',
       // f03e1456 — Leave Reasons, after Special Setting.
       '/admin/leave-config/reasons',
+      // 75bdb706 — Replacement Credit Configuration, after Leave Reasons.
+      '/admin/leave-config/leave-credit/rules',
       // 73772a36 (revision 3) — Leave Management left the Settings cards for Leave > HR.
       // 67ecc50f — Leave Data Import, the last Settings card (91a2a986: Import Leave History).
       '/admin/leave-config/data-import',

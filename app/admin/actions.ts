@@ -337,6 +337,7 @@ const TOIL_POLICY = '/admin/leave-config/leave-credit';
 // 3fb1a611 (r299) — REPOINTED AGAIN, at Leave Credit's Rules tab. The replacement-leave policy left Company
 // rules entirely (not re-gated there); the three banners moved with the form, so `?saved=` / `?warning=` /
 // `?error=` land on the screen the change was made on.
+// 75bdb706 — the same address is Leave › Settings › Replacement Credit Configuration now (it left the HR row's tabs).
 const LEAVE_REPLACEMENT = '/admin/leave-config/leave-credit/rules';
 // 639bf4a5 (r336) — `/admin/locations` is a guarded redirect stub; read from the shared contract so the
 // actions cannot land on the old address. rev 2 (r338): the register is Attendance › Locations again and

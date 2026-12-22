@@ -398,6 +398,7 @@
     "employeeLeaveInquiry": "Tra cứu nghỉ phép nhân viên",
     "leaveSpecialSetting": "Thiết lập đặc biệt",
     "leaveReasons": "Lý do nghỉ phép",
+    "replacementCreditConfig": "Cấu hình tín dụng nghỉ bù",
     "holidays": "Ngày lễ",
     "payroll": "Bảng lương",
     "payrollGuide": "Hướng dẫn quy trình",
@@ -16159,15 +16160,14 @@
       "expiryUnitMonths": "Month(s)",
       "expiryDays": "Number of days",
       "expiryMonths": "Number of months",
-      "expiryHint": "Tính từ ngày được chọn trong Cơ sở tính ngày hết hạn (hiện tại: {basis}). Tháng được tính theo tháng dương lịch. Cả hai số đều được giữ lại, nên đổi đơn vị rồi đổi lại không làm mất số còn lại. Thay đổi này chỉ ảnh hưởng đến tín dụng cấp sau đó — tín dụng đang có giữ nguyên ngày hết hạn đã cấp.",
+      "expiryHint": "Khi phê duyệt chậm, Ngày làm thêm giờ và Ngày gửi yêu cầu làm tín dụng có hiệu lực ngắn hơn. Thay đổi áp dụng cho tín dụng được cấp sau đó.",
       "expiryBasis": "Cơ sở tính ngày hết hạn",
       "expiryBasisApproval": "Ngày phê duyệt",
       "expiryBasisWorked": "Ngày làm thêm giờ",
-      "expiryBasisApplied": "Ngày nộp đơn",
-      "expiryBasisApprovalHint": "Ngày phê duyệt: tính từ ngày tín dụng được phê duyệt. Đây là quy tắc ban đầu của mọi [[legalEntity.oneLower]].",
-      "expiryBasisWorkedHint": "Ngày làm thêm giờ: tính từ ngày làm thêm giờ.",
-      "expiryBasisAppliedHint": "Ngày nộp đơn: tính từ ngày nhân viên nộp đơn xin tín dụng. Nếu không có đơn (quản lý chọn ngày trên lịch làm việc, hoặc HR thêm tín dụng thủ công), tính từ ngày làm việc.",
-      "expiryBasisWarning": "Khi phê duyệt chậm, Ngày làm thêm giờ và Ngày nộp đơn cho nhân viên thời gian sử dụng ngắn hơn Ngày phê duyệt. Tín dụng đã hết hạn vào ngày được phê duyệt sẽ không được cấp, và ngày đó vẫn được trả lương làm thêm giờ. Với nhân viên thuộc Phụ lục Thứ nhất, tín dụng chưa dùng vẫn được trả bằng tiền khi hết hạn, bất kể cơ sở nào.",
+      "expiryBasisApplied": "Ngày gửi yêu cầu",
+      "expiryBasisApprovalHint": "Ngày phê duyệt: từ ngày tín dụng được phê duyệt.",
+      "expiryBasisWorkedHint": "Ngày làm thêm giờ: từ ngày làm thêm giờ.",
+      "expiryBasisAppliedHint": "Ngày gửi yêu cầu: từ ngày nhân viên gửi yêu cầu (ngày làm việc nếu HR hoặc quản lý thêm tín dụng).",
       "leaveFrom": "Replacement leave from",
       "leaveFromWorkingHours": "Working hours",
       "leaveFromOvertime": "Overtime",
@@ -17064,6 +17064,9 @@
     "leaveConfigLeaveCredit": {
       "pageDescription": "Tín dụng có được khi làm việc vào ngày nghỉ hằng tuần, ngày nghỉ hoặc ngày lễ, và Nghỉ bù sử dụng tín dụng đó."
     },
+    "leaveConfigReplacementCredit": {
+      "pageDescription": "Ai được nhận tín dụng, cách nhận và tín dụng có hiệu lực bao lâu, theo từng [[legalEntity.oneLower]]."
+    },
     "leaveCredit": {
       "addButton": "+ Thêm tín dụng nghỉ bù",
       "moduleOffTitle": "Tín dụng nghỉ bù chưa được bật cho tài khoản này",
@@ -17161,10 +17164,10 @@
         "overtime": "Ngày này đã ghi nhận {hours} giờ làm thêm cho nhân viên này. Khi đã ghi tín dụng, khoản làm thêm đó sẽ không được trả thêm, vì ngày đó được bù lại bằng nghỉ phép.",
         "expiredOnGrant": "Theo quy tắc hết hạn, ngày hết hạn của tín dụng này ({date}) đã qua, nên tín dụng sẽ hết hạn ngay. Đổi ngày, hoặc vẫn lưu.",
         "alreadyCredited": "Nhân viên này đã có tín dụng nghỉ bù cho ngày này.",
-        "policyOff": "Tín dụng nghỉ bù đang tắt cho [[legalEntity.oneLower]] của nhân viên này. Hãy bật trong thẻ Quy tắc trước.",
+        "policyOff": "Tín dụng nghỉ bù đang tắt cho [[legalEntity.oneLower]] của nhân viên này. Hãy bật trong Nghỉ phép › Cài đặt › Cấu hình tín dụng nghỉ bù trước.",
         "firstScheduleConsent": "Nhân viên này thuộc Phụ lục Thứ nhất nên được hưởng tiền làm thêm theo luật. Tín dụng cần có sự đồng ý đã ghi nhận của họ để nhận nghỉ phép thay cho khoản tiền đó, và tín dụng không dùng sẽ được trả thành tiền khi hết hạn.",
         "firstScheduleConsentLabel": "Nhân viên đã đồng ý nhận ngày này làm nghỉ phép thay cho tiền làm thêm theo luật.",
-        "firstScheduleBlocked": "Nhân viên này thuộc Phụ lục Thứ nhất và [[legalEntity.oneLower]] không cho phép dùng tín dụng nghỉ bù thay cho tiền làm thêm theo luật. Hãy thay đổi trong thẻ Quy tắc trước.",
+        "firstScheduleBlocked": "Nhân viên này thuộc Phụ lục Thứ nhất và [[legalEntity.oneLower]] không cho phép dùng tín dụng nghỉ bù thay cho tiền làm thêm theo luật. Hãy thay đổi trong Nghỉ phép › Cài đặt › Cấu hình tín dụng nghỉ bù trước.",
         "extendedShort": "Đây là một ngày làm việc bình thường. Nhân viên này chỉ được tính {minutes} phút sau giờ kết thúc ca theo lịch, thấp hơn ngưỡng nửa ngày của [[legalEntity.oneLower]], nên ngày này không thể nhận tín dụng nghỉ bù.",
         "extendedEarned": "Nhân viên này đã làm {minutes} phút được tính sau giờ kết thúc ca theo lịch, được hưởng {days} ngày. Số tín dụng được cố định theo con số đó và không thể thay đổi ở đây.",
         "descriptionRows": "Ghi có cho một ngày nhân viên đã làm việc. Khoản ghi có được thêm ngay lập tức.",
@@ -17173,7 +17176,7 @@
         "checkingEmployee": "Đang kiểm tra nhân viên này…",
         "ownRecord": "Bạn không thể thêm Tín dụng nghỉ bù vào hồ sơ của chính mình. Một quản trị viên HR khác phải thực hiện."
       },
-      "rulesIntro": "Ai được nhận tín dụng nghỉ bù, cách nhận và tín dụng có hiệu lực bao lâu, theo từng [[legalEntity.oneLower]]. Thay đổi ở đây áp dụng cho tín dụng cấp sau đó; tín dụng đã cấp giữ nguyên ngày hết hạn."
+      "rulesIntro": "Thay đổi ở đây áp dụng cho tín dụng nghỉ bù cấp sau đó; tín dụng đã cấp giữ nguyên ngày hết hạn."
     },
     "systemTesting": {
       "title": "Kiểm thử hệ thống",

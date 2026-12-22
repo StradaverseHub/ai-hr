@@ -13,23 +13,16 @@ import { Card, Field, SectionHeader, btnPrimary, inputCls } from '@/components/u
 import { CompanyFilterSelect } from '@/components/company-filter-select';
 import { ReplacementEligibilityPicker } from '@/components/replacement-eligibility-picker';
 import { setToilPolicyAction } from '../../actions';
-import type { ToilExpiryBasis } from '@/db/schema';
-
-/** 29246f3d stage 2: the message key naming each Expiry Date Basis choice. */
-const EXPIRY_BASIS_LABEL: Record<ToilExpiryBasis, 'expiryBasisApproval' | 'expiryBasisWorked' | 'expiryBasisApplied'> = {
-  approval_date: 'expiryBasisApproval',
-  worked_date: 'expiryBasisWorked',
-  applied_date: 'expiryBasisApplied',
-};
 
 /**
- * 3fb1a611 (r299) · THE RULES TAB of Leave Config › Leave Credit (`/admin/leave-config/leave-credit/rules`,
- * mounted by that route's page) — who can earn a credit, how it is earned and how long it lasts, per company.
+ * THE FORM OF Leave › Settings › Replacement Credit Configuration (`/admin/leave-config/leave-credit/rules`, mounted
+ * by that route's page) — who can earn a credit, how it is earned and how long it lasts, per company. 3fb1a611 (r299)
+ * built it as the Rules tab of Leave Credit; 75bdb706 moved the entry point to Leave › Settings and changed no field.
  *
  * MOVED, NOT COPIED, from Company rules (F38 there), which no longer draws it at all. The form is the same
  * absolute-set form posting the same `setToilPolicyAction` with the same field names and the same `?company=`
  * narrowing (20e759a0: with nine companies the section is 180 controls). The eligibility the customer entered
- * in August is still stored and is what this tab shows.
+ * in August is still stored and is what this screen shows.
  *
  * ONE CONTROL LEFT BEHIND, deliberately: "Replacement leave from". Nothing reads it (core/toil.ts wrote it,
  * nothing validated against it, and the old screen said so on its face). The form no longer posts it, and
@@ -191,7 +184,8 @@ export async function LeaveCreditRulesTab({
                     </Field>
                   </div>
                   {/* 29246f3d stage 2 · Expiry Date Basis: which date the period above is counted from. core/toil.ts
-                      `expiryAnchor` is the one reader; every company starts on Approval Date (today's rule). */}
+                      `expiryAnchor` is the one reader; every company starts on Approval Date (today's rule).
+                      75bdb706 — `applied_date` is labelled Submitted Date; the stored value did not change. */}
                   <div className="grid grid-cols-1 gap-3 px-0 pt-3 sm:grid-cols-3">
                     <Field label={tr('expiryBasis')}>
                       <select name="expiryBasis" defaultValue={p.expiryBasis} className={inputCls} data-testid="leave-credit-expiry-basis">
@@ -206,10 +200,7 @@ export async function LeaveCreditRulesTab({
                     <li>{tr('expiryBasisWorkedHint')}</li>
                     <li>{tr('expiryBasisAppliedHint')}</li>
                   </ul>
-                  <p className="mt-1.5 text-xs text-amber-700/90 dark:text-amber-300/80">{tr('expiryBasisWarning')}</p>
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    {tr('expiryHint', { basis: tr(EXPIRY_BASIS_LABEL[p.expiryBasis]) })}
-                  </p>
+                  <p className="mt-1.5 text-xs text-muted-foreground" data-testid="leave-credit-expiry-note">{tr('expiryHint')}</p>
                 </div>
 
                 <label className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-500/25 dark:bg-amber-500/5">

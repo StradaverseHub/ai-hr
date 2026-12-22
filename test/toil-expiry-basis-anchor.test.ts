@@ -134,22 +134,23 @@ describe('the refusal for a credit already expired on approval (D2)', () => {
   });
 });
 
-describe('the Rules tab, the save action and the messages', () => {
+describe('the configuration form, the save action and the messages', () => {
   const read = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
   const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'];
   const KEYS = [
     'expiryBasis', 'expiryBasisApproval', 'expiryBasisWorked', 'expiryBasisApplied',
-    'expiryBasisApprovalHint', 'expiryBasisWorkedHint', 'expiryBasisAppliedHint', 'expiryBasisWarning',
+    'expiryBasisApprovalHint', 'expiryBasisWorkedHint', 'expiryBasisAppliedHint',
     'expiryHint', 'footnote',
   ];
 
-  it('the drop-down posts the three choices, shows a hint per choice and the shorter-life warning', () => {
+  it('the drop-down posts the three choices, shows a one-line hint per choice and one short note', () => {
     const src = read('app/admin/leave-config/leave-credit/rules-tab.tsx');
     expect(src).toContain('name="expiryBasis" defaultValue={p.expiryBasis}');
     for (const v of TOIL_EXPIRY_BASES) expect(src).toContain(`<option value="${v}">`);
-    for (const k of ['expiryBasisApprovalHint', 'expiryBasisWorkedHint', 'expiryBasisAppliedHint', 'expiryBasisWarning'])
+    for (const k of ['expiryBasisApprovalHint', 'expiryBasisWorkedHint', 'expiryBasisAppliedHint', 'expiryHint'])
       expect(src).toContain(`tr('${k}')`);
-    expect(src).toContain("tr('expiryHint', { basis:");
+    // 75bdb706 — the shorter-life warning and the "counted from" sentence became the one note, `expiryHint`.
+    expect(src).not.toContain('expiryBasisWarning');
   });
 
   it('the action reads the basis by presence, so a form without it keeps the stored basis', () => {
@@ -157,13 +158,26 @@ describe('the Rules tab, the save action and the messages', () => {
     expect(read('core/toil.ts')).toContain('...(p.expiryBasis !== undefined ? { expiryBasis: p.expiryBasis } : {}),');
   });
 
-  it('every locale has every string, and the hint names the chosen basis', () => {
+  it('every locale has every string, the merged warning is gone, and English reads Submitted Date (75bdb706)', () => {
     for (const locale of LOCALES) {
       const rl = (JSON.parse(read(`messages/${locale}.json`)) as { admin: { replacementLeave: Record<string, string> } }).admin
         .replacementLeave;
       for (const k of KEYS) expect(rl[k]?.trim(), `${locale} ${k}`).toBeTruthy();
-      expect(rl.expiryHint, locale).toContain('{basis}');
+      expect(rl.expiryBasisWarning, locale).toBeUndefined();
+      // The note is a plain sentence now: a leftover placeholder would be printed as text or refused at render.
+      expect(rl.expiryHint, locale).not.toContain('{');
+      // The hints and the note name the choices by the labels the drop-down shows.
+      expect(rl.expiryBasisApprovalHint.startsWith(rl.expiryBasisApproval), locale).toBe(true);
+      expect(rl.expiryBasisWorkedHint.startsWith(rl.expiryBasisWorked), locale).toBe(true);
+      expect(rl.expiryBasisAppliedHint.startsWith(rl.expiryBasisApplied), locale).toBe(true);
+      expect(rl.expiryHint.toLowerCase(), locale).toContain(rl.expiryBasisApplied.toLowerCase());
     }
+    const en = (JSON.parse(read('messages/en.json')) as { admin: { replacementLeave: Record<string, string> } }).admin.replacementLeave;
+    expect(en.expiryBasisApplied).toBe('Submitted Date');
+    expect(en.expiryBasisApprovalHint).toBe('Approval Date: from the day the credit is approved.');
+    expect(en.expiryBasisWorkedHint).toBe('Overtime Date: from the day the overtime was worked.');
+    expect(en.expiryBasisAppliedHint).toBe('Submitted Date: from the day the employee submitted the request (the day worked when HR or a manager adds the credit).');
+    expect(en.expiryHint).toBe("Overtime Date and Submitted Date shorten a credit's life when approval is slow. Changes apply to credits granted afterwards.");
   });
 });
 
