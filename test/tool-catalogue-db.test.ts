@@ -72,8 +72,11 @@ const LEAVE_APPROVALS=['leave.decide_request','leave.requests_to_decide','leave.
 const LEAVE_ADMIN=['leave.set_team_minimum','leave.team_minimums'];
 const sorted=(...lists:string[][])=>lists.flat().sort();
 // Phase 1: the Claims, Attendance and Payroll tools, placed by the same menu. Every one of those modules is on in these tenants.
+// Phase 4 (P4-1): the person's own Performance reads; Performance is on in these tenants too (packs/catalog.ts gates it with
+// no environment switch).
 const OTHER_OWN=['attendance.cancel_own_request','attendance.own_requests','attendance.request_correction',
- 'claims.cancel_own_request','claims.own_limits','claims.own_statuses','claims.submit_own_draft','payroll.own_next_payday'];
+ 'claims.cancel_own_request','claims.own_limits','claims.own_statuses','claims.submit_own_draft','payroll.own_next_payday',
+ 'performance.own_check_ins','performance.own_goals'];
 const OTHER_LEAD=['attendance.decide_request','attendance.team_today','claims.decide_request','claims.requests_to_decide'];
 const OTHER_ADMIN=['attendance.applications','attendance.month_summary','payroll.draft_checks','payroll.readiness','payroll.run_gaps','payroll.runs',
  'payroll.skipped_employees','payroll.start_run','payroll.tax_holds','payroll.unpaid_transactions'];

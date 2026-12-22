@@ -109,11 +109,16 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  'leave.team_minimums':'admin',
  // Lifecycle: My onboarding & offboarding, which shows the person's own case and the work assigned to them (P3-1).
  'lifecycle.my_work':'own_record',
+ // Performance: My Performance, the person's own goals and check-ins, reached from Performance & Talent (P4-1).
+ 'performance.own_check_ins':'own_record',
+ 'performance.own_goals':'own_record',
  // Recruitment: My referrals, which shows the person's own referrals and the jobs they may refer someone to (P3-2).
  'recruitment.own_referrals':'own_record',
  'recruitment.referral_jobs':'own_record',
  // Recruitment: the recruiter's and hiring manager's pages, Recruitment › Approvals (P3-4).
  'recruitment.my_approvals':'module_staff',
+ // Rewards: Approvals, whose Rewards card lists the reviews waiting at the caller's own approval step (P4-2).
+ 'rewards.reviews_waiting':'approvals',
 });
 
 /** The menu row each registered contract is reached from: its href, exactly as the shell inventory spells it. */
@@ -181,11 +186,16 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  'leave.team_minimums':'/admin/leave-config/settings',
  // My onboarding & offboarding: the person's own case, and the tasks for other people's cases assigned to them.
  'lifecycle.my_work':'/me/lifecycle',
+ // Performance & Talent: its row owns My Performance (/me/performance), which shows the person's own goals and check-ins.
+ 'performance.own_check_ins':'/performance/home',
+ 'performance.own_goals':'/performance/home',
  // My referrals: the referral portal's jobs, and the person's own referrals (its My referrals tab).
  'recruitment.own_referrals':'/me/referrals',
  'recruitment.referral_jobs':'/me/referrals',
  // Recruitment, the staff row: Recruitment › Approvals, the offer and requisition steps waiting for the caller.
  'recruitment.my_approvals':'/recruitment',
+ // Approvals: its Rewards card.
+ 'rewards.reviews_waiting':'/approvals',
 });
 
 /** The module a contract's menu row needs beyond the contract's own pack, by name. Absent: none. */
