@@ -11,7 +11,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'attendanceDateOverridesTx','attendanceDayCalculationTx','attendanceFormulaResultStateTx','attendanceGroupPolicyOnTx','attendanceOnBehalfSubjectTx',
   'attendancePolicyCalendarTx','attendancePolicyCompleteApprovedPlanSetTx','attendancePolicyExecutionContextTx','attendancePolicyImportRoutesTx',
   'attendancePolicyPlanProtectionDatesTx','attendancePolicyRawInputTx','attendanceWorkflowCatalogueTx','attendanceWorkflowForTx',
-  'attendanceWorkflowsForTx','canApproveOnBehalfForCompanyTx','canonicalOvertimeInputTx','canonicalOvertimePayrollInputTx',
+  'attendanceWorkflowsForTx','autoPreplannedPlanOutdatedTx','canApproveOnBehalfForCompanyTx','canonicalOvertimeInputTx','canonicalOvertimePayrollInputTx',
   'canonicalOvertimeToilInputTx','captureCanonicalOvertimePersonnelContextTx','captureNativeClockInTx','captureOfflineClockTx','checkInTx',
   'checkOutTx','clockAttendanceDateTx','clockCaptureEffectiveAtTx','clockCaptureInstantTx','clockScheduleForTx','compareShiftWindowDaysTx','countOfflineClaimsAwaitingReviewTx',
   'countOpenOfflineContextsTx','currentShiftIdsForEmploymentTx','decideAttendanceWorkflowStageTx','decideClockingDaysTx',
