@@ -4,9 +4,9 @@
  *  1. The BG CEO seat holder reads the review waiting at their step (rewards.reviews_waiting): the kind, the step, the
  *     business unit, the cycle, the company and the step's calendar due date, overdue by the HR date. The business unit,
  *     cycle, company and date leave held; no record id, pay figure, budget or typed reason leaves at all.
- *  2. The people the review does not wait for read nothing: the BU CEO who submitted it, the Executive Chairman whose step
- *     comes later, the Rewards administrator, a manager with no seat and a login of another tenant. A context that claims a
- *     role its login does not hold is refused before the owner is reached.
+ *  2. The people the review does not wait for read nothing: the BU CEO who submitted it, the CTRO and the Executive
+ *     Chairman whose steps come later, the Rewards administrator, a manager with no seat and a login of another tenant.
+ *     A context that claims a role its login does not hold is refused before the owner is reached.
  *  3. The tool session offers the read to a manager only while Rewards is active, never to an employee's menu, and the
  *     model's reply carries no held value and takes no input. */
 import {randomUUID} from 'node:crypto';
@@ -35,7 +35,7 @@ type Login={employmentId:string;personId:string;userId:string;ctx:SessionContext
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 const UNIT='Fictional Rewards Tool Unit',CYCLE='Fictional Annual Compensation Review',SALARY=5000;
 let b:Base,admin:SessionContext,unitId:string,buId:string,companyName:string,cycleName:string,bgDue:string;
-const seats:Partial<Record<'bu'|'bg'|'ec',Login>>={};
+const seats:Partial<Record<'bu'|'bg'|'ctro'|'ec',Login>>={};
 const group=(base:Base)=>({...adminCtx(base),grants:[{role:'hr_admin' as const,companyId:null}]}) as SessionContext;
 
 /** An employed person in the review's business unit with a login of the given role. */
@@ -76,8 +76,9 @@ beforeEach(async()=>{
   await setCompensation(admin,{employmentId:hire.employmentId,basicSalary:SALARY,effectiveFrom:`${year-2}-01-01`});
  }
  unitId=await createApprovedRewardUnit(admin,{name:CYCLE,year,companyId:b.companyId,businessUnitId:buId,snapshotDate:today});
- // The BU CEO an employee; the BG CEO and the Executive Chairman managers, so that their menu has Approvals.
- for(const [role,as] of [['bu','employee'],['bg','manager'],['ec','manager']] as const){
+ // Every approval step is held, as a submission needs. The BU CEO and the CTRO are employees; the BG CEO and the
+ // Executive Chairman are managers, so that their menu has Approvals.
+ for(const [role,as] of [['bu','employee'],['bg','manager'],['ctro','employee'],['ec','manager']] as const){
   seats[role]=await login(b,`Fictional ${role} approver`,as,buId);
   await setRewardMember(admin,unitId,(await view()).unit.revision,seats[role]!.userId,role);
  }
@@ -124,8 +125,8 @@ describe('the reviews waiting at the caller\'s step',()=>{
  });
 
  it('reads nothing for the people the review does not wait for, or for another tenant',async()=>{
-  // The BU CEO who submitted it, and the Executive Chairman whose step comes later.
-  for(const role of ['bu','ec'] as const)expect((await read(seats[role]!.ctx)).product,role).toEqual(NOTHING);
+  // The BU CEO who submitted it, and the CTRO and the Executive Chairman whose steps come later.
+  for(const role of ['bu','ctro','ec'] as const)expect((await read(seats[role]!.ctx)).product,role).toEqual(NOTHING);
   // The Rewards administrator holds the payroll hand-off, not this step; a manager with no seat holds nothing.
   expect((await read({...admin,grants:[{role:'hr_admin',companyId:null}]} as SessionContext)).product).toEqual(NOTHING);
   expect((await read((await login(b,'Fictional manager without a seat','manager')).ctx)).product).toEqual(NOTHING);
