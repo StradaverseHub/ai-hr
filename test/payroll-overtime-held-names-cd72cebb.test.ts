@@ -51,11 +51,11 @@ describe('a held payroll run says who and when',()=>{
   const error=await refusal(generatePayslips(ctx,{batchId:batch.batchId}));
   expect(error).toMatchObject({name:'OvertimePayrollError',code:'unavailable'});
   expect(overtimeHeldOf(error)).toEqual({more:0,days:[
-   {employeeName:'Fictional Held One',employeeCode:'HELD01',date:`${PERIOD}-04`,remedies:['correct']},
-   {employeeName:'Fictional Held One',employeeCode:'HELD01',date:`${PERIOD}-12`,remedies:['correct']},
-   {employeeName:'Fictional Held Two',employeeCode:'HELD02',date:`${PERIOD}-12`,remedies:['correct']}]});
+   {employeeName:'Fictional Held One',employeeCode:'HELD01',date:`${PERIOD}-04`,remedies:['clock']},
+   {employeeName:'Fictional Held One',employeeCode:'HELD01',date:`${PERIOD}-12`,remedies:['clock']},
+   {employeeName:'Fictional Held Two',employeeCode:'HELD02',date:`${PERIOD}-12`,remedies:['clock']}]});
   // These days have no clock times at all, so the one remedy that fits is said, and no other.
-  expect(error.message).toBe('Payroll cannot use the overtime of 3 days yet. Correct the missing clock-in or clock-out: Fictional Held One (HELD01) 04-May-2026, Fictional Held One (HELD01) 12-May-2026, Fictional Held Two (HELD02) 12-May-2026. Then try again.');
+  expect(error.message).toBe('Payroll cannot use the overtime of 3 days yet. The clock times are missing, were entered by HR or came from a file: Fictional Held One (HELD01) 04-May-2026, Fictional Held One (HELD01) 12-May-2026, Fictional Held Two (HELD02) 12-May-2026. The overtime calculation cannot use them yet. If the day is still being worked, wait for the clock-out. If the employee’s own clock times were complete, restore them. Otherwise, if at least 1 minute of overtime was worked and that day’s Overtime Setting allows backdated overtime without clocking, remove the clock times and use Record unclocked work. Then try again.');
   expect((await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId,batch.batchId)))).toHaveLength(0);
  });
 
@@ -70,7 +70,7 @@ describe('a held payroll run says who and when',()=>{
   expect(overtimeHeldOf(error)).toMatchObject({more:3});
   expect(overtimeHeldOf(error)!.days.map(d=>d.date)).toEqual(dates.slice(0,OVERTIME_HELD_SHOWN));
   expect(error.message).toContain('Fictional Late Hold (HELD09) 10-May-2026.');
-  expect(error.message).toContain('For 3 more days: decide any waiting overtime request, withdraw any approved overtime plan made under an earlier Overtime Setting or company, or correct the attendance. If none of these applies, open the day in Attendance Records and save it with a reason: that counts it again.');
+  expect(error.message).toContain('For 3 more days: decide any waiting overtime request, or withdraw any approved overtime plan made under an earlier Overtime Setting or company. If neither applies and the clock times are the employee’s own, open the day in Attendance Records and save it with a reason: that counts it again.');
   expect(error.message).not.toContain('11-May-2026');
   expect((await owner.db.select({status:schema.payrollBatch.status}).from(schema.payrollBatch).where(eq(schema.payrollBatch.id,batch.batchId)))[0].status).toBe('processed');
  });
@@ -93,19 +93,19 @@ describe('the sentence',()=>{
  const held=(name:string,date:string,remedies?:OvertimeHeldRemedy[]):OvertimeHeldDay=>({employeeName:name,employeeCode:null,date,...(remedies?{remedies}:{})});
  it('counts one day, falls back to the code alone, names every remedy when the cause is not known, and still reads when nobody can be named',()=>{
   expect(overtimeHeldMessage({days:[{employeeName:'HELD30',employeeCode:'HELD30',date:'2026-05-01'}],more:0}))
-   .toBe('Payroll cannot use the overtime of 1 day yet. For HELD30 01-May-2026: decide any waiting overtime request, withdraw any approved overtime plan made under an earlier Overtime Setting or company, or correct the attendance. If none of these applies, open the day in Attendance Records and save it with a reason: that counts it again. Then try again.');
+   .toBe('Payroll cannot use the overtime of 1 day yet. For HELD30 01-May-2026: decide any waiting overtime request, or withdraw any approved overtime plan made under an earlier Overtime Setting or company. If neither applies and the clock times are the employee’s own, open the day in Attendance Records and save it with a reason: that counts it again. Then try again.');
   expect(overtimeHeldNames({days:[{employeeName:'Fictional Codeless',employeeCode:null,date:'2026-05-01'}]})).toBe('Fictional Codeless 01-May-2026');
   expect(overtimeHeldMessage({days:[],more:2})).toContain('the overtime of 2 days yet. For 2 more days: decide');
  });
  it('says each remedy with the days it fits, a day with two causes under both',()=>{
-  const text=overtimeHeldMessage({more:0,days:[held('Fictional Waiting','2026-05-01',['decide']),held('Fictional Outdated','2026-05-02',['withdraw']),held('Fictional Both','2026-05-03',['withdraw','correct']),held('Fictional Unknown','2026-05-04')]});
+  const text=overtimeHeldMessage({more:0,days:[held('Fictional Waiting','2026-05-01',['decide']),held('Fictional Outdated','2026-05-02',['withdraw']),held('Fictional Both','2026-05-03',['withdraw','clock']),held('Fictional Unknown','2026-05-04')]});
   expect(text).toBe('Payroll cannot use the overtime of 4 days yet. Decide the waiting overtime request: Fictional Waiting 01-May-2026. '
    +'Withdraw the approved overtime plan made under an earlier Overtime Setting or company: Fictional Outdated 02-May-2026, Fictional Both 03-May-2026. Its overtime is then paid only after a new overtime request is approved. '
-   +'Correct the missing clock-in or clock-out: Fictional Both 03-May-2026. For Fictional Unknown 04-May-2026: decide any waiting overtime request, withdraw any approved overtime plan made under an earlier Overtime Setting or company, or correct the attendance. If none of these applies, open the day in Attendance Records and save it with a reason: that counts it again. Then try again.');
+   +'The clock times are missing, were entered by HR or came from a file: Fictional Both 03-May-2026. The overtime calculation cannot use them yet. If the day is still being worked, wait for the clock-out. If the employee’s own clock times were complete, restore them. Otherwise, if at least 1 minute of overtime was worked and that day’s Overtime Setting allows backdated overtime without clocking, remove the clock times and use Record unclocked work. For Fictional Unknown 04-May-2026: decide any waiting overtime request, or withdraw any approved overtime plan made under an earlier Overtime Setting or company. If neither applies and the clock times are the employee’s own, open the day in Attendance Records and save it with a reason: that counts it again. Then try again.');
  });
  it('says of a day longer than the last range of its pattern what frees it, and what a changed pattern does not do',()=>{
   expect(overtimeHeldMessage({more:0,days:[held('Fictional Long Day','2026-05-06',['range'])]})).toBe('Payroll cannot use the overtime of 1 day yet. The overtime is longer than the last range of the Overtime Pattern: Fictional Long Day 06-May-2026. '
-   +'Correct the clock times or the approved overtime if they are wrong. In Overtime Patterns, leave the last “To” blank so that later days are counted; a changed pattern starts today at the earliest and does not change an earlier day. Then try again.');
+   +'If the approved overtime is wrong, withdraw it and approve a new request. In Overtime Patterns, leave the last “To” blank so that later days are counted; a changed pattern starts today at the earliest and does not change an earlier day. Then try again.');
  });
  it('says of a day clocked under the earlier company only what still frees it: the transfer itself',()=>{
   expect(overtimeHeldMessage({more:0,days:[held('Fictional Moved','2026-05-05',['moved'])]})).toBe('Payroll cannot use the overtime of 1 day yet. In Employment History, change the transfer’s Effective Date to a later day, or roll the transfer back: Fictional Moved 05-May-2026. '
@@ -119,7 +119,7 @@ describe('the sentence',()=>{
  const LOCALES=['en','ms','zh','ta','th','vi'] as const;
  it.each(LOCALES)('%s: the close and the process text say each remedy with its days, and leave no placeholder',async locale=>{
   const t=createTranslator({locale,messages:(await import(`../messages/${locale}.json`)).default,namespace:'payroll.overtimeHeld'}),say:OvertimeHeldSay=(key,values)=>t(key,values);
-  const days=[held('Fictional Waiting','2026-05-01',['decide']),held('Fictional Outdated','2026-05-02',['withdraw']),held('Fictional Missing','2026-05-03',['correct']),held('Fictional Moved','2026-05-05',['moved']),held('Fictional Long Day','2026-05-06',['range']),held('Fictional Unknown','2026-05-04')];
+  const days=[held('Fictional Waiting','2026-05-01',['decide']),held('Fictional Outdated','2026-05-02',['withdraw']),held('Fictional Missing','2026-05-03',['clock']),held('Fictional Moved','2026-05-05',['moved']),held('Fictional Long Day','2026-05-06',['range']),held('Fictional Unknown','2026-05-04')];
   for(const doing of ['close','process'] as const){
    const text=overtimeHeldText({days,more:7},doing,say);
    for(const key of OVERTIME_HELD_REMEDIES)expect(text,key).toContain(t(key,{names:overtimeHeldNames({days:days.filter(d=>d.remedies?.[0]===key)})}));

@@ -2,7 +2,7 @@
  * Board cd72cebb with 94b2edd0 — a day whose overtime is longer than the last range of its Overtime Pattern. Payroll refuses it
  * (rangeNotCovered), and the refusal says so for that day, with what HR can do and what a changed pattern does not do:
  *
- *  - a corrected clock-out, or another approved overtime, brings the minutes back into the ranges and frees the day;
+ *  - where approved overtime is paid, withdrawing it and approving another one inside the ranges frees the day;
  *  - a changed pattern cannot start before today, and counting the earlier day again leaves it as it was; later days are counted;
  *  - a request that waits, is approved or is withdrawn still counts the day again, with ranges as without;
  *  - a company that keeps its own calculation rules (not switched over) never holds a run for this.
@@ -45,7 +45,7 @@ async function askFor(who:{employmentId:string;personId:string},date:string,unti
 }
 
 describe('overtime longer than the last range of its pattern',()=>{
- it('the refusal names the day and this cause; a changed pattern leaves it as it is and counts later days; the corrected clock-out is paid',async()=>{
+ it('the refusal names the day and this cause; a changed pattern leaves it as it is and counts later days; a corrected clock-out does not free it',async()=>{
   await steps.intersect({autoMethod:'actual'});
   const who=await onShortRange('Fictional Long Day'),date=day(2);
   await steps.clocked(who.employmentId,date);
@@ -53,7 +53,7 @@ describe('overtime longer than the last range of its pattern',()=>{
   expect(await steps.heldBy(batch)).toEqual([['Fictional Long Day',date,['range']]]);
   const error=await generatePayslips(ctx,{batchId:batch}).then(()=>null,(caught:unknown)=>caught as Error);
   expect(overtimeHeldOf(error)?.days).toHaveLength(1);
-  expect(error!.message).toMatch(/^Payroll cannot use the overtime of 1 day yet\. The overtime is longer than the last range of the Overtime Pattern: Fictional Long Day \([^)]+\) \d{2}-[A-Z][a-z]{2}-\d{4}\. Correct the clock times/);
+  expect(error!.message).toMatch(/^Payroll cannot use the overtime of 1 day yet\. The overtime is longer than the last range of the Overtime Pattern: Fictional Long Day \([^)]+\) \d{2}-[A-Z][a-z]{2}-\d{4}\. If the approved overtime is wrong/);
   expect(error!.message).not.toContain('save it with a reason');
 
   // HR leaves the last range open. Neither the pattern nor its Eligibility can start on the earlier day.
@@ -68,20 +68,21 @@ describe('overtime longer than the last range of its pattern',()=>{
   expect(await markOf(who.employmentId,day(5))).toBe('recorded');
   expect(transferableMinutes(await countedOvertime(ctx,who.employmentId,day(5)))).toBe(90);
 
-  // The clock-out was wrong: 18:45, so 45 minutes, inside the range. 0.75 hours at RM 40.
+  // The clock-out was wrong: 18:45, so 45 minutes, inside the range. But a time HR corrects is not counted under an Overtime Setting,
+  // so the text does not advise it; the day is then held for its clock times.
   const clocks=await attendanceClockData(ctx,who.employmentId,date);
   const {correctionId}=await requestAttendanceCorrection(ctx,{employmentId:who.employmentId,date,reason:'Fictional gate log',
    clockChanges:{version:1,baseline:clocks.baseline,entries:[{punchAt:'09:00',direction:'in'},{punchAt:'18:45',direction:'out'}]}});
   await approveBy({ctx},correctionId);
-  expect(await steps.heldBy(batch)).toBeNull();
-  expect(await steps.paid(who,date,batch)).toBe('30.00');
+  expect(await steps.heldBy(batch)).toEqual([['Fictional Long Day',date,['clock']]]);
  },300_000);
 
  it('where approved overtime is paid: waiting, approved beyond the range, withdrawn, rejected and approved within it, each counts the day again',async()=>{
   await steps.intersect();
   const who=await onShortRange('Fictional Long Plan'),date=day(2);
+  onDay(1);const plan=await requestOvertime(b,who,date);
   await steps.clocked(who.employmentId,date);onDay(4);
-  const batch=await steps.runOf(date),plan=await requestOvertime(b,who,date);
+  const batch=await steps.runOf(date);
   expect(await steps.heldBy(batch)).toEqual([['Fictional Long Plan',date,['decide']]]);
   await approveBy(approver,plan);
   expect(await steps.heldBy(batch)).toEqual([['Fictional Long Plan',date,['range']]]);
@@ -89,7 +90,9 @@ describe('overtime longer than the last range of its pattern',()=>{
   expect(await markOf(who.employmentId,date),'the withdrawal alone frees the day').toBe('recorded');
   expect(await steps.heldBy(batch)).toBeNull();
   expect(await steps.paid(who,date,batch)).toBe('0.00');
+  // Filing a request leaves a counted day as it is; saving the day while the request waits holds it again.
   const refused=await askFor(who,date,'19:00',60);
+  await steps.saveDay(who.employmentId,date);
   expect(await markOf(who.employmentId,date)).toBe('refused');
   await rejectBy(approver,refused);
   expect(await markOf(who.employmentId,date),'the rejection alone frees the day').toBe('recorded');

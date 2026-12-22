@@ -59,7 +59,7 @@ describe('after a change of the Overtime Setting',()=>{
   // The morning of the day itself: clocked in, and Payroll is processed.
   await clock(who.employmentId,date,'in');onDay(4);
   const batch=await runOf(date);
-  expect(await heldBy(batch)).toEqual([['Fictional Ahead',date,['withdraw','correct']]]);
+  expect(await heldBy(batch)).toEqual([['Fictional Ahead',date,['withdraw','clock']]]);
   expect(await effectOf(plan.id)).toEqual({outcome:'filedAgain',tooOld:null});
   await withdraw(plan.id);
   // This date, and the two days the next fourteen have gained since the job last ran.
@@ -221,7 +221,7 @@ describe('what HR is shown',()=>{
   for(const who of [waiting,stale,fine])await clocked(who.employmentId,date);
   await clock(unfinished.employmentId,date,'in');
   onDay(5);
-  expect(await heldBy(await runOf(date))).toEqual([['Fictional A Waiting',date,['decide']],['Fictional B Outdated',date,['withdraw']],['Fictional C Unfinished',date,['correct']]]);
+  expect(await heldBy(await runOf(date))).toEqual([['Fictional A Waiting',date,['decide']],['Fictional B Outdated',date,['withdraw']],['Fictional C Unfinished',date,['clock']]]);
  },300_000);
 
  it('lists outdated approved plans of past dates until the payroll month that pays their overtime is closed, with the total beyond the twenty named',async()=>{

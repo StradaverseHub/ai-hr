@@ -79,14 +79,20 @@ is paid is decided by clocking and the Schedule Group's overtime rules, and that
 16. **A held payroll run says who.** A run refused because of undecided or incomplete overtime days names the first ten employees
     and dates and counts the rest. The run's result page reads them through `app.payroll_run_review` (7100), restated in 10460
     with that one field added, so the names reach only a reader who administers that company's payroll. Each day shown carries what
-    frees it: decide the waiting request, withdraw the approved plan made under an earlier Overtime Setting or employer, or correct
-    the missing clock time (`packs/attendance/held-overtime-remedies.ts`). A day clocked before a transfer with an earlier date was
+    frees it: decide the waiting request, withdraw the approved plan made under an earlier Overtime Setting or employer, or what a day
+    without the employee's own complete clock times needs (`packs/attendance/held-overtime-remedies.ts`). A day clocked before a transfer with an earlier date was
     entered keeps its record under the former employer (0551), and every one of those steps is refused for it or changes nothing.
     Only the transfer frees it, so the text names that alone: change its Effective Date to a later day, or roll it back. A day no
-    record explains is told the first three, and that saving the day counts it again.
+    record explains is told the first two, and that saving the day counts it again when the clock times are the employee's own.
+    A clock time that is missing, entered or corrected by HR, or imported: a dated Overtime Setting counts captured clockings only
+    (ADR-0134), so adding, correcting or importing one leaves the day held, and the text does not advise it. It names what does free
+    the day: a clock-out the employee still makes, their own complete clockings restored, or, without clock times, approved unclocked
+    work. That last one needs a setting that allows backdated overtime without clocking and at least one minute of overtime. A day
+    without overtime, or under another setting, has no step. Whether clock times HR approved or imported should count is with the
+    owner, as a separate item. `test/overtime-held-clock-cd72cebb.test.ts` follows each piece of advice until the day is free.
     A day longer than the last range of its Overtime Pattern (94b2edd0, `rangeNotCovered`, only where the rules come from patterns)
-    is read from the calculation the Attendance owner already recorded. The text says to correct the clock times or the approved
-    overtime if they are wrong, and to leave the last "To" blank for later days. It also says that a changed pattern starts today at
+    is read from the calculation the Attendance owner already recorded. The text says to withdraw an approved overtime
+    that is wrong and approve a new one, and to leave the last "To" blank for later days. It also says that a changed pattern starts today at
     the earliest and does not change an earlier day: activation, assignment and the database (0551) refuse a past start, and
     counting the day again uses the version of that day. When the times are right and overtime is paid on them, no step frees such a
     day; how it is paid is with the owner, and the text does not claim one.
