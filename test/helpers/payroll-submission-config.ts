@@ -89,7 +89,8 @@ export async function submissionWorld() {
       processing_started_at = ${status === 'processing' ? new Date().toISOString() : null}::timestamptz, closed_at = ${status === 'closed' ? new Date().toISOString() : null}::timestamptz where id = ${id}::uuid`;
   };
   const txns = (employmentId: string) => owner.client<{ id: string; amount: string; batch_id: string | null; intended_cycle_id: string | null; source: string; source_ref: string | null; component_id: string }[]>`
-    select id, amount::text as amount, batch_id, intended_cycle_id, source, source_ref, component_id from payroll_individual_txn where employment_id = ${employmentId}::uuid order by created_at, id`;
+    select id, amount::text as amount, batch_id, intended_cycle_id, source, source_ref, component_id from payroll_individual_txn where employment_id = ${employmentId}::uuid
+    order by created_at, payroll_individual_txn.amount, id`;
 
   /** A submission of one company with these rows, sent by `by`. */
   const send = async (by: SessionContext, p: { companyId?: string; payrollCycleId?: string | null; period?: string; lines: ReturnType<typeof lineOf>[] }): Promise<{ id: string; reference: string }> => {

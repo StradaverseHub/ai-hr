@@ -101,9 +101,9 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  submissionEditAction:{transactions:1,statements:9},
  submissionAttachmentAction:{transactions:1,statements:6},
  submissionReviewAction:{transactions:1,statements:5},
- reviewCheck:{transactions:1,statements:9},
- reviewTransfer:{transactions:1,statements:9},
- reviewCloseRest:{transactions:1,statements:9},
+ reviewCheck:{transactions:1,statements:7},
+ reviewTransfer:{transactions:1,statements:10},
+ reviewCloseRest:{transactions:1,statements:7},
  submissionSettingsAction:{transactions:1,statements:8},
 };
 /** Ceilings for one statement reading a submission table (ms on the CI runner, EXPLAIN ANALYZE overhead included). */

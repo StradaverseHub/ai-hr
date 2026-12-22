@@ -431,13 +431,15 @@ export async function getSubmission(s: SessionContext, id: string, opts: { lineF
     // Reviewers see what was sent: another person's draft, or one discarded before it was ever sent, is not theirs to read.
     if (!mine && (h.is_reviewer !== true || h.status === 'draft' || Number(h.round) === 0)) return null;
     const cycleId = (h.payroll_cycle_id as string | null) ?? null, period = h.period as PeriodRead;
-    // With each row, what the latest check found, while that check is still about the submission as it stands.
-    const lines = await tx.execute<Record<string, unknown>>(sql`select l.*, p.code as pay_item_code, p.name as pay_item_name,
-        c.line_id is not null as checked, c.problem as check_problem, c.amount::text as check_amount, c.same_txn_id as check_same
-      from payroll_txn_submission_line l join pay_component p on p.id = l.component_id
-      left join payroll_txn_submission_check_line c on c.line_id = l.id and l.txn_id is null and l.closed_at is null and c.job_id = (select k.job_id
-        from payroll_txn_submission_check k join payroll_txn_submission x on x.id = k.submission_id and x.version = k.submission_version where k.submission_id = ${id}::uuid)
-      where l.submission_id = ${id}::uuid and l.line_no >= ${lineFrom} order by l.line_no limit ${SUBMISSION_LINES_PAGE + 1}`);
+    // With each row, what the latest check found, while that check is still about the submission as it stands: read once for the page.
+    const lines = await tx.execute<Record<string, unknown>>(sql`with page as materialized (select l.*, p.code as pay_item_code, p.name as pay_item_name
+        from payroll_txn_submission_line l join pay_component p on p.id = l.component_id
+        where l.submission_id = ${id}::uuid and l.line_no >= ${lineFrom} order by l.line_no limit ${SUBMISSION_LINES_PAGE + 1})
+      select page.*, (select jsonb_object_agg(c.line_id, jsonb_build_object('problem', c.problem, 'amount', c.amount::text, 'same', c.same_txn_id)) from payroll_txn_submission_check_line c
+          where c.line_id = any (array(select o.id from page o where o.txn_id is null and o.closed_at is null)) and c.job_id = (select k.job_id
+            from payroll_txn_submission_check k join payroll_txn_submission x on x.id = k.submission_id and x.version = k.submission_version where k.submission_id = ${id}::uuid)
+        ) -> page.id::text as found
+      from page order by page.line_no`);
     const tally = { n: h.line_total, dup: h.line_duplicates, prev: h.prev_line_from as number | null };
     const importJob = importJobOf(h.import_job as ImportJobRow | null);
     const attachments = await tx.execute<{ id: string; file_name: string; size_bytes: number; uploaded_at: Date | string; name: string | null }>(sql`
@@ -473,7 +475,7 @@ export async function getSubmission(s: SessionContext, id: string, opts: { lineF
         duplicateOf: l.duplicate_of_submission_id ? { submissionId: String(l.duplicate_of_submission_id), reference: String(l.duplicate_of_reference ?? '') }
           : l.duplicate_of_txn_id ? { txnId: String(l.duplicate_of_txn_id) } : null,
         closedReason: (l.closed_reason as string | null) ?? null,
-        check: l.checked === true ? { problem: (l.check_problem as TransferProblem | null) ?? null, amount: (l.check_amount as string | null) ?? null, sameTxnId: (l.check_same as string | null) ?? null } : null,
+        check: foundOf(l.found as FoundRow),
       })),
       attachments: attachments.map((a) => ({ id: a.id, fileName: a.file_name, sizeBytes: Number(a.size_bytes), uploadedAt: iso(a.uploaded_at)!, uploadedBy: a.name ?? '—' })),
       history: history.map((a) => ({ action: a.action, actor: a.name ?? '—', at: iso(a.created_at)!, reason: a.reason, round: Number(a.round), counts: a.counts })),
@@ -486,6 +488,8 @@ export async function getSubmission(s: SessionContext, id: string, opts: { lineF
   }, { readOnlySnapshot: true });
 }
 
+type FoundRow = { problem: TransferProblem | null; amount: string | null; same: string | null } | null;
+const foundOf = (f: FoundRow): SubmissionLineRow['check'] => (f ? { problem: f.problem ?? null, amount: f.amount ?? null, sameTxnId: f.same ?? null } : null);
 type ReviewJobs = { transfer_running: boolean; check_running: boolean } | null;
 type SentUnderRow = { round: number; name: string; masters: { name?: string }[] | null; items: { code?: string }[] | null };
 type CheckRow = { finished: boolean; checked_by_name: string | null; finished_at: string | null; rows: number; employees: number; total: string; valid_rows: number; valid_employees: number;
@@ -556,8 +560,6 @@ export async function readSubmissionAttachment(s: SessionContext, id: string): P
 // ── Submissions: commands ───────────────────────────────────────────────────────────────────────────────────────────
 type Locked = { id: string; tenant_id: string; company_id: string; pay_period: string; payroll_cycle_id: string | null; reference: string; status: SubmissionStatus; version: number;
   round: number; submitted_by: string; transfer_job_id: string | null; rest_closed_at: Date | string | null; company?: string | null; import_job_id?: string | null;
-  /** For a reviewer: whether a transfer or a check of the submission is running, whoever started it. */
-  jobs?: ReviewJobs;
   /** Read with the lock (one statement): the submitter's person (Q8), the company's cut-off day (Q3), the state of the
    *  submission's background import, with `tally` its row count and highest row number, and with `period` the company's
    *  cycles and runs of the month. */
@@ -580,8 +582,7 @@ async function lockTx(tx: Tx, s: SessionContext, id: unknown, expectedVersion: u
       ${submissionFactsSql(opts.tally === true, opts.period === true)}
       x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) as is_reviewer,
       x.company_id = any ((select app.payroll_txn_submit_company_ids())::uuid[]) as granted,
-      ${role === 'reviewer' ? sql`app.payroll_txn_submission_own_pay(x.id)` : sql`false`} as own_pay,
-      ${role === 'reviewer' ? sql`(select to_jsonb(j) from app.payroll_txn_submission_jobs(x.id) j)` : sql`null::jsonb`} as jobs
+      ${role === 'reviewer' ? sql`app.payroll_txn_submission_own_pay(x.id)` : sql`false`} as own_pay
     from payroll_txn_submission x where x.id = ${id}::uuid and x.tenant_id = ${s.tenantId}::uuid for update`);
   if (!row) throw new SubmissionError('notFound');
   if (role === 'submitter' && (row.submitted_by !== me || !row.granted)) throw new SubmissionError('forbidden');
@@ -595,6 +596,9 @@ async function lockTx(tx: Tx, s: SessionContext, id: unknown, expectedVersion: u
   return { ...row, version: Number(row.version), round: Number(row.round), line_count: Number(row.line_count ?? 0), max_line_no: Number(row.max_line_no ?? 0),
     cutoff_day: row.cutoff_day == null ? null : Number(row.cutoff_day) };
 }
+/** Whether a transfer or a check of the submission is running, whoever started it. Asked in a statement AFTER lockTx's: the
+ *  locking statement itself still sees the jobs as they were before it waited for the lock. */
+const jobsSql = (id: string) => sql`(select to_jsonb(j) from app.payroll_txn_submission_jobs(${id}::uuid) j)`;
 async function bumpTx(tx: Tx, row: Locked, set: ReturnType<typeof sql>): Promise<number> {
   try {
     const [r] = await tx.execute<{ version: number }>(sql`update payroll_txn_submission set ${set}, version = version + 1, updated_at = now()
@@ -1009,11 +1013,12 @@ export async function decideSubmission(s: SessionContext, p: { id: unknown; expe
     if (!canTransition('reviewer', row.status, next) || row.status === next) throw new SubmissionError('notEditable');
     if (p.decision === 'confirm') assertPeriodOpen(row.period, row.payroll_cycle_id);
     if (p.decision === 'return' && isTransferable(row.status)) {
-      if (row.jobs?.transfer_running) throw new SubmissionError('transferRunning');
       // The submitter gets the rows back clean. Marked while the submission is still HR's: the row guard asks that.
-      const [n] = await tx.execute<{ done: number }>(sql`with cleared as (update payroll_txn_submission_line set transfer_error = null, updated_at = now()
+      const [n] = await tx.execute<{ done: number; jobs: ReviewJobs }>(sql`with cleared as (update payroll_txn_submission_line set transfer_error = null, updated_at = now()
           where submission_id = ${row.id}::uuid and txn_id is null and transfer_error is not null returning 1)
-        select count(*)::int as done, (select count(*) from cleared) as cleared from payroll_txn_submission_line where submission_id = ${row.id}::uuid and txn_id is not null`);
+        select count(*)::int as done, (select count(*) from cleared) as cleared, ${jobsSql(row.id)} as jobs
+        from payroll_txn_submission_line where submission_id = ${row.id}::uuid and txn_id is not null`);
+      if (n?.jobs?.transfer_running) throw new SubmissionError('transferRunning');
       if (Number(n?.done ?? 0) > 0) throw new SubmissionError('alreadyTransferred');
     }
     const set = p.decision === 'start' ? sql`status = 'in_review', review_started_by = ${userOf(s)}::uuid, review_started_at = now()`
@@ -1048,12 +1053,12 @@ export async function startSubmissionCheck(s: SessionContext, p: { id: unknown; 
   return withTenant(s, async (tx) => {
     const row = await lockTx(tx, s, p.id, p.expectedVersion, 'reviewer', { period: true });
     if (!isTransferable(row.status) || row.rest_closed_at) throw new SubmissionError('notEditable');
-    if (row.jobs?.transfer_running) throw new SubmissionError('transferRunning');
-    assertPeriodOpen(row.period, row.payroll_cycle_id);
-    const [now] = await tx.execute<{ open: number; last_job: string | null }>(sql`select
+    const [now] = await tx.execute<{ open: number; last_job: string | null; jobs: ReviewJobs }>(sql`select ${jobsSql(row.id)} as jobs,
         (select count(*)::int from payroll_txn_submission_line where submission_id = ${row.id}::uuid and txn_id is null and closed_at is null) as open,
         (select job_id from payroll_txn_submission_check where submission_id = ${row.id}::uuid) as last_job`);
-    if (row.jobs?.check_running && now?.last_job) return { jobId: now.last_job, existing: true };
+    if (now?.jobs?.transfer_running) throw new SubmissionError('transferRunning');
+    assertPeriodOpen(row.period, row.payroll_cycle_id);
+    if (now?.jobs?.check_running && now.last_job) return { jobId: now.last_job, existing: true };
     if (!Number(now?.open ?? 0)) throw new SubmissionError('noLines');
     const job = await admitJobTx(tx, s, row, PAYROLL_TXN_SUBMISSION_CHECK_JOB, `payroll-txn-submission-check:${row.id}:${row.version}:${now?.last_job ?? ''}`);
     await tx.execute(sql`insert into payroll_txn_submission_check (submission_id, tenant_id, company_id, submitter_user_id, submission_version, job_id, checked_by, checked_by_name)
@@ -1092,15 +1097,15 @@ export async function startSubmissionTransfer(s: SessionContext, p: { id: unknow
     // The rows are written by Individual Transaction's own writer under this session: a payroll administrator of the company.
     const row = await lockTx(tx, s, p.id, undefined, 'reviewer', { period: true });
     if (!isTransferable(row.status) || row.rest_closed_at) throw new SubmissionError('notEditable');
-    if (row.transfer_job_id && row.jobs?.transfer_running) return { jobId: row.transfer_job_id, existing: true };
-    if (p.expectedVersion !== undefined && Number(p.expectedVersion) !== row.version) throw new SubmissionError('stale');
-    assertPeriodOpen(row.period, row.payroll_cycle_id);
-    if (row.jobs?.check_running) throw new SubmissionError('checkRunning');
-    const [found] = await tx.execute<{ open: number; valid: number; finished: boolean | null }>(sql`select count(*)::int as open, count(*) filter (where c.line_id is not null and c.problem is null)::int as valid,
+    const [found] = await tx.execute<{ open: number; valid: number; finished: boolean | null; jobs: ReviewJobs }>(sql`select ${jobsSql(row.id)} as jobs, count(*)::int as open, count(*) filter (where c.line_id is not null and c.problem is null)::int as valid,
         (select k.finished_at is not null from payroll_txn_submission_check k where k.submission_id = ${row.id}::uuid and k.submission_version = ${row.version}) as finished
       from payroll_txn_submission_line l left join payroll_txn_submission_check_line c on c.line_id = l.id
         and c.job_id = (select k.job_id from payroll_txn_submission_check k where k.submission_id = ${row.id}::uuid and k.submission_version = ${row.version} and k.finished_at is not null)
       where l.submission_id = ${row.id}::uuid and l.txn_id is null and l.closed_at is null`);
+    if (row.transfer_job_id && found?.jobs?.transfer_running) return { jobId: row.transfer_job_id, existing: true };
+    if (p.expectedVersion !== undefined && Number(p.expectedVersion) !== row.version) throw new SubmissionError('stale');
+    assertPeriodOpen(row.period, row.payroll_cycle_id);
+    if (found?.jobs?.check_running) throw new SubmissionError('checkRunning');
     const open = Number(found?.open ?? 0), valid = Number(found?.valid ?? 0);
     if (!open) throw new SubmissionError('noLines');
     if (found?.finished !== true) throw new SubmissionError('checkFirst');
@@ -1122,9 +1127,9 @@ export async function closeRemainingLines(s: SessionContext, p: { id: unknown; e
   return withTenant(s, async (tx) => {
     let row = await lockTx(tx, s, p.id, p.expectedVersion, 'reviewer');
     if (!isTransferable(row.status) || row.rest_closed_at) throw new SubmissionError('notEditable');
-    if (row.jobs?.transfer_running) throw new SubmissionError('transferRunning');
-    const [n] = await tx.execute<{ done: number; open: number }>(sql`select count(*) filter (where txn_id is not null)::int as done, count(*) filter (where txn_id is null and closed_at is null)::int as open
-      from payroll_txn_submission_line where submission_id = ${row.id}::uuid`);
+    const [n] = await tx.execute<{ done: number; open: number; jobs: ReviewJobs }>(sql`select count(*) filter (where txn_id is not null)::int as done, count(*) filter (where txn_id is null and closed_at is null)::int as open,
+        ${jobsSql(row.id)} as jobs from payroll_txn_submission_line where submission_id = ${row.id}::uuid`);
+    if (n?.jobs?.transfer_running) throw new SubmissionError('transferRunning');
     // Nothing transferred: the submission is returned or transferred again, not closed.
     if (!Number(n?.done ?? 0)) throw new SubmissionError('notEditable');
     if (!Number(n?.open ?? 0)) throw new SubmissionError('noLines');

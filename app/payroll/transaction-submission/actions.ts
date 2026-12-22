@@ -149,7 +149,7 @@ export async function submissionReviewAction(input: { op: 'start' | 'return' | '
   try {
     if (input.op === 'check') return { ok: true, jobId: (await startSubmissionCheck(s, input)).jobId };
     if (input.op === 'transfer') return { ok: true, jobId: (await startSubmissionTransfer(s, { id: input.id, expectedVersion: input.expectedVersion, validOnly: input.validOnly === true })).jobId };
-    if (input.op === 'closeRest') return { ok: true, version: (await closeRemainingLines(s, input)).version };
+    if (input.op === 'closeRest') return { ok: true, version: (await closeRemainingLines(s, { id: input.id, expectedVersion: input.expectedVersion, reason: input.reason })).version };
     if (!['start', 'return', 'reject', 'confirm'].includes(input.op)) return { ok: false, code: 'invalid' };
     const r = await decideSubmission(s, { id: input.id, expectedVersion: input.expectedVersion, decision: input.op as 'start' | 'return' | 'reject' | 'confirm', reason: input.reason });
     return { ok: true, version: r.version };

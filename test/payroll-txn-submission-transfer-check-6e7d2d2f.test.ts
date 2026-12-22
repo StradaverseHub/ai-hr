@@ -10,6 +10,7 @@
  *  - ONLY HR reads a check: the submitter never learns what a Pay Item prices. */
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
+import type postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
@@ -34,8 +35,15 @@ const act = async (by: SessionContext, id: string, decision: 'start' | 'return' 
 const start = async (by: SessionContext, id: string, validOnly?: boolean) => startSubmissionTransfer(by, { id, expectedVersion: await versionOf(id), ...(validOnly === undefined ? {} : { validOnly }) });
 const closeRest = async (by: SessionContext, id: string, reason: string) => closeRemainingLines(by, { id, expectedVersion: await versionOf(id), reason });
 const detail = async (id: string, by: SessionContext = hr) => (await getSubmission(by, id))!;
-const page = { size: 25, limit: 25, last: false, exactCount: false };
+const page = { size: 25 as const, limit: 25, last: false, exactCount: false };
 const money = async () => (await owner.client<{ n: number }[]>`select count(*)::int as n from payroll_individual_txn where tenant_id = ${w.base.tenantId}::uuid`)[0].n;
+/** A fixture write the application's own guards refuse, as the owner with triggers off. */
+const asFixture = (write: (tx: postgres.TransactionSql) => Promise<unknown>) => owner.client.begin(async (tx) => {
+  await tx`set local session_replication_role = replica`;
+  await write(tx);
+});
+/** A closed payroll opened again (what reopening leaves behind; the reopening itself is not what these tests exercise). */
+const reopen = (run: string) => asFixture((tx) => tx`update payroll_batch set status = 'processed', closed_at = null where id = ${run}::uuid`);
 /** Confirmed: 1,000.00 for someone employed all month and 500.00 dated after the leaver's last day. */
 async function oneGoodOneBad(): Promise<string> {
   const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '1000.00'), lineOf(leaver.id, comm, '500.00', day(25))] });
@@ -88,7 +96,7 @@ describe('6e7d2d2f stage 2: the check says what Individual Transaction would', (
     await owner.db.update(schema.employment).set({ companyId: companyB }).where(eq(schema.employment.id, moved.id));
     await owner.db.insert(schema.payrollExclusion).values({ tenantId: w.base.tenantId, companyId: w.companyA, employmentId: excluded.id, effectiveFrom: `${PERIOD}-01`, reason: 'Fictional exclusion' });
     await owner.db.update(schema.payComponent).set({ archivedAt: new Date() }).where(eq(schema.payComponent.id, archived));
-    await owner.db.update(schema.payComponent).set({ appliedCompanyIds: [companyB] }).where(eq(schema.payComponent.id, limited));
+    await asFixture((tx) => tx`update pay_component set applied_company_ids = array[${companyB}::uuid] where id = ${limited}::uuid`);
     await owner.db.update(schema.payComponent).set({ rule: { kind: 'per_hour', rate: 10 } }).where(eq(schema.payComponent.id, priced));
     const run = await w.run({ status: 'draft' });
     await owner.client`update payroll_batch set scope = ${JSON.stringify({ employmentIds: [worker.id, leaver.id, moved.id, excluded.id] })}::text::jsonb where id = ${run}::uuid`;
@@ -205,7 +213,7 @@ describe('6e7d2d2f stage 2: transferring', () => {
     expect(await codeOf(check(hr, id))).toBe('periodClosed');
     expect(await codeOf(start(hr, id))).toBe('periodClosed');
     // Reopened, it goes through once.
-    await w.setRun(run, 'processed');
+    await reopen(run);
     await transfer(hr, id);
     expect([await statusOf(id), (await w.txns(worker.id)).map((t) => t.amount)]).toEqual(['transferred', ['10.00']]);
   });
@@ -295,7 +303,7 @@ describe('6e7d2d2f stage 2: after confirming', () => {
 
     // The end: no check, transfer, return or second closing, by the service or directly, even with the row valid again.
     await leaves(leaver.id, null);
-    await w.setRun(run, 'processed');
+    await reopen(run);
     for (const again of [() => check(hr, id), () => start(hr, id, true), () => closeRest(hr, id, 'Again'), () => act(hr, id, 'return', 'Again')]) expect(await codeOf(again())).toMatch(/^(notEditable|alreadyTransferred)$/);
     const [, closed] = x.lines;
     expect(await sqlStateOf(direct(hr, sql`update payroll_txn_submission_line set closed_at = null, closed_by = null, closed_reason = null where id = ${closed.id}::uuid`))).toBe('42501');

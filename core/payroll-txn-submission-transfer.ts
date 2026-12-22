@@ -149,7 +149,8 @@ export const payrollTxnSubmissionTransferJobHandler: BulkJobHandler<Step> = {
   },
   async finalize(ctx, job) {
     const outcome = await withTenant(ctx, (tx) => recordTransferOutcomeTx(tx, ctx, job));
-    return { result: outcome, counters: outcome.status ? { rows: outcome.rows, transferred: outcome.transferred, failed: outcome.failed } : {} };
+    const counters: Record<string, number> = outcome.status ? { rows: outcome.rows, transferred: outcome.transferred, failed: outcome.failed } : {};
+    return { result: outcome, counters };
   },
   // The job stopped before it could finish (its budget ran out, or it was cancelled): the rows it did transfer are on
   // record, so the submission says what happened. Without the person's access any more, the next check and transfer do.
@@ -235,7 +236,7 @@ export const payrollTxnSubmissionCheckJobHandler: BulkJobHandler<CheckStep> = {
     }
     return { steps, plan: { submissionId }, counters: { total: lines.length } };
   },
-  async applyStepTx(tx, ctx, job, step) {
+  async applyStepTx(tx, ctx, job, step): Promise<BulkJobStepOutcome> {
     const submissionId = submissionIdOf(job), { from, to } = step.payload ?? {};
     if (!Number.isInteger(from) || !Number.isInteger(to)) throw new Error('This check is not valid. Start it again.');
     const lines = await tx.execute<{ id: string; company_id: string; employment_id: string; component_id: string; txn_date: string; unit: string | null; quantity: string | null;
