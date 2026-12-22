@@ -10,10 +10,12 @@
  */
 import {eq} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
-import type {SessionContext} from '../db/client';
+import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {cancelPlannedOvertime} from '../core/attendance';
+import {confirmAssignedAttendanceSourceTx,prepareAssignedAttendanceSourceTx} from '../core/assistant-actions/assigned-decision-sources';
 import {createMovementEvent,movementHistory,reverseMovementEvent} from '../core/movement';
+import {ASSIGNED_ATTENDANCE_DECISION_ACTION} from '../lib/assistant-actions/assigned-decision-contract';
 import {OvertimeOwnerError} from '../packs/attendance/overtime-patterns';
 import {generatePayslips} from '../packs/payroll/service';
 import {closeAll,migrateTestDb,owner,type Base} from './harness';
@@ -68,6 +70,23 @@ describe('ending a request that waited on a day already worked',()=>{
    await approveBy(approver,await requestOvertime(b,who,date));
    expect(await paid(who,date,batch)).toBe(PAID);
   }
+ },300_000);
+
+ // The assistant decides inside its own transaction and accepts the decision only when the event was written by that transaction
+ // itself. Counting the day again uses a savepoint, which must not move the event into a sub-transaction.
+ it('rejected through the assistant: its receipt names the rejection, and the run is free',async()=>{
+  await intersect();
+  const date=day(2),waiting=await twoWaiting(date),batch=await runOf(date);
+  for(const {who,id} of waiting){
+   const human={action:ASSIGNED_ATTENDANCE_DECISION_ACTION,contractVersion:1 as const,employmentId:who.employmentId,subjectId:id,decision:'rejected' as const,note:'Fictional refusal'};
+   const done=await withTenant(approver.ctx,async tx=>{
+    const {reviewedDigest}=await prepareAssignedAttendanceSourceTx(tx,approver.ctx,human);
+    return confirmAssignedAttendanceSourceTx(tx,approver.ctx,human,reviewedDigest);
+   });
+   expect(done.receipt).toMatchObject({subjectId:id,decision:'rejected',recorded:'final',currentStatus:'rejected'});
+  }
+  expect(await marks(waiting,date)).toEqual(['recorded','recorded']);
+  expect(await heldBy(batch)).toBeNull();
  },300_000);
 
  it('rejected by an approver without an HR role: counted when they manage the employee; otherwise the day waits, and HR counts it by saving the day',async()=>{
